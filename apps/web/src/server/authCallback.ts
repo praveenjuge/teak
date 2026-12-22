@@ -1,31 +1,12 @@
-import {
-  CookieSessionStorage,
-  createAuthService,
-  type HeadersBag,
-} from "@workos/authkit-session";
+import type { HeadersBag } from "@workos/authkit-session";
 import { Effect } from "effect";
-import { Cookies } from "effect/http";
 import { authMethodCookie } from "@/lib/auth-method";
 import { appReturnPath, signInPath } from "@/lib/authUrls";
 import { serializeCookie } from "@/lib/cookie";
 import { getSafeNextPath } from "@/lib/safe-next-path";
 import { sessionHintCookie } from "@/lib/session-hint";
+import { authkit, setCookiesIn } from "./requestSession";
 import { configureWorkos } from "./workos";
-
-class RequestCookies extends CookieSessionStorage<Request, Response> {
-  getCookie(request: Request, name: string) {
-    return Effect.runPromise(
-      Effect.sync(
-        () =>
-          Cookies.parseHeader(request.headers.get("cookie") ?? "")[name] ?? null
-      )
-    );
-  }
-}
-
-const authkit = createAuthService<Request, Response>({
-  sessionStorageFactory: (config) => new RequestCookies(config),
-});
 
 // AuthKit emits a session and a verifier deletion as distinct Set-Cookie values.
 function redirect(location: URL, status: number, headers?: HeadersBag) {
@@ -33,10 +14,8 @@ function redirect(location: URL, status: number, headers?: HeadersBag) {
     status,
     headers: { "Cache-Control": "no-store", Location: location.href },
   });
-  for (const [name, values] of Object.entries(headers ?? {})) {
-    for (const value of Array.isArray(values) ? values : [values]) {
-      response.headers.append(name, value);
-    }
+  for (const cookie of setCookiesIn(headers)) {
+    response.headers.append("Set-Cookie", cookie);
   }
   return response;
 }

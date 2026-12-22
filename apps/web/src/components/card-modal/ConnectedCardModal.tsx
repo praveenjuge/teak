@@ -1,5 +1,5 @@
 import { useId } from "react";
-import { useAppAuth } from "@/components/providers/AppDataProvider";
+import { usePageSession } from "@/components/providers/AppDataProvider";
 import { EffectView } from "@/components/ui/EffectView";
 import { useStableHandlers } from "@/hooks/useStableHandlers";
 import type { ClientCard } from "@/lib/cardTypes";
@@ -38,7 +38,7 @@ export function ConnectedCardModal({
   steps = NO_STEPS,
 }: ConnectedCardModalProps) {
   const id = useId();
-  const { isAuthenticated, isLoading } = useAppAuth();
+  const signedIn = usePageSession().phase === "ready";
   const { openCard } = useStableHandlers({
     openCard: (opened: string) => onOpenCard?.(opened),
   });
@@ -79,7 +79,7 @@ export function ConnectedCardModal({
         onOpenCard: onOpenCard ? openCard : null,
         open,
         openOrigin,
-        signedIn: isAuthenticated && !isLoading,
+        signedIn,
         steps: onStep ? steps : NO_STEPS,
       }}
     />

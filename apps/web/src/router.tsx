@@ -6,6 +6,7 @@ import { AppStoreProvider, type DehydratedEntry } from "@/lib/appStore";
 import { routerAtom } from "@/lib/routerAtom";
 import { parseSearch, stringifySearch } from "@/lib/routerSearch";
 import { routeTree } from "./routeTree.gen";
+import type { RequestSession } from "./server/requestSession";
 import type { ServerTimings } from "./server/serverTiming";
 
 function PageError({ error }: ErrorComponentProps) {
@@ -55,6 +56,12 @@ declare module "@tanstack/react-router" {
 
 declare module "@tanstack/react-start" {
   interface Register {
-    server: { requestContext: { nonce: string; timings?: ServerTimings } };
+    server: {
+      requestContext: {
+        nonce: string;
+        session?: RequestSession;
+        timings?: ServerTimings;
+      };
+    };
   }
 }

@@ -1,33 +1,16 @@
-import {
-  afterAll,
-  afterEach,
-  beforeAll,
-  expect,
-  mock,
-  spyOn,
-  test,
-} from "bun:test";
+import { afterAll, afterEach, beforeAll, expect, spyOn, test } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
+import { Effect } from "effect";
 import type { Root } from "react-dom/client";
 
 GlobalRegistrator.register({ url: "http://localhost:3000/cards?view=grid" });
-
-const session = { user: { id: "user_A" }, sessionId: "session_A" };
-const accessToken: { error?: Error; refresh?: () => Promise<string> } = {};
-mock.module("@workos/authkit-tanstack-react-start/client", () => ({
-  AuthKitProvider: ({ children }: { children: unknown }) => children,
-  useAuth: () => ({ ...session, loading: false }),
-  useAccessToken: () => ({
-    error: accessToken.error,
-    refresh: () => accessToken.refresh?.() ?? Promise.resolve("token"),
-  }),
-}));
 
 const { act } = await import("react");
 const { createRoot } = await import("react-dom/client");
 const { accountQueries } = await import("@/lib/queries/account");
 const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
-const { AppAuthProvider } = await import("../AppDataProvider");
+const { setAppApiTokenSource } = await import("@/lib/appApi");
+const { sessionAtom } = await import("@/lib/sessionAtom");
 const { WorkosAuthBoundary } = await import("../WorkosAuthBoundary");
 
 const profile = { id: "teak_A", email: "a@example.test" };
@@ -36,8 +19,17 @@ const me = (value: typeof profile) => ({ data: value });
 let root: Root | undefined;
 let container: HTMLDivElement;
 let transport: Awaited<ReturnType<typeof createAppTransport>>;
-let authState = { isAuthenticated: true, isLoading: false };
-let answerAuth: ((isAuthenticated: boolean) => void) | undefined;
+
+// `lib/accessToken.ts` keeps this up to date in the app.
+const setSession = (
+  session: Partial<{ failed: boolean; phase: "checking" | "ready" | "ended" }>
+) =>
+  transport.client.registry.update(sessionAtom, (current) => ({
+    ...current,
+    ...session,
+  }));
+const answerAuth = (accepted: boolean) =>
+  setSession({ phase: accepted ? "ready" : "ended" });
 
 beforeAll(() => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
@@ -46,19 +38,11 @@ afterEach(async () => {
   await act(() => root?.unmount());
   root = undefined;
   container.remove();
-  accessToken.error = undefined;
-  accessToken.refresh = undefined;
+  setAppApiTokenSource(null);
   transport.client.clear();
 });
 afterAll(async () => {
   await GlobalRegistrator.unregister();
-});
-
-const fetchAccessToken = async () => "token";
-const useSignedIn = () => ({
-  isLoading: false,
-  isAuthenticated: true,
-  fetchAccessToken,
 });
 
 const serverProfile = (value: unknown) => {
@@ -68,34 +52,28 @@ const serverProfile = (value: unknown) => {
   );
 };
 
-// The backend answering is the session token arriving: until then the app
-// API is still signing in.
-async function mount(authOf = useSignedIn, { backendAnswers = true } = {}) {
-  authState = backendAnswers
-    ? { isAuthenticated: authOf().isAuthenticated, isLoading: false }
-    : { isAuthenticated: false, isLoading: true };
-  answerAuth = (isAuthenticated) => {
-    authState = { isAuthenticated, isLoading: false };
-    root?.render(tree());
-  };
+// Until the first session token arrives the app API is still signing in.
+async function mount(phase: "checking" | "ready" | "ended" = "ready") {
+  transport.client.registry.set(sessionAtom, {
+    failed: false,
+    phase,
+    sessionId: "session_A",
+    userId: "user_A",
+  });
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
-  await render();
+  await act(() =>
+    root?.render(
+      <transport.Provider>
+        <WorkosAuthBoundary loading={<p>App frame</p>}>
+          <p>Vault open</p>
+        </WorkosAuthBoundary>
+      </transport.Provider>
+    )
+  );
   await act(transport.settle);
 }
-
-const tree = () => (
-  <transport.Provider>
-    <AppAuthProvider value={authState}>
-      <WorkosAuthBoundary loading={<p>App frame</p>}>
-        <p>Vault open</p>
-      </WorkosAuthBoundary>
-    </AppAuthProvider>
-  </transport.Provider>
-);
-
-const render = () => act(() => root?.render(tree()));
 
 const ensureCalls = () =>
   transport.calls.filter((call) => call.path === "bootstrapAccount");
@@ -112,10 +90,10 @@ const button = (name: string) => {
 
 test("shows the app frame, not the vault, until the backend accepts the session", async () => {
   transport = await createAppTransport();
-  await mount(useSignedIn, { backendAnswers: false });
+  await mount("checking");
   expect(text()).toBe("App frame");
 
-  await act(() => answerAuth?.(true));
+  await act(() => answerAuth(true));
   await act(() => transport.reply("getMe", me(profile)));
   expect(text()).toBe("Vault open");
 });
@@ -123,10 +101,10 @@ test("shows the app frame, not the vault, until the backend accepts the session"
 test("opens the vault from the server's profile while the backend checks the session", async () => {
   transport = await createAppTransport();
   serverProfile(profile);
-  await mount(useSignedIn, { backendAnswers: false });
+  await mount("checking");
   expect(text()).toBe("Vault open");
 
-  await act(() => answerAuth?.(true));
+  await act(() => answerAuth(true));
   await act(() => transport.reply("getMe", me(profile)));
   expect(text()).toBe("Vault open");
   expect(ensureCalls()).toHaveLength(0);
@@ -157,18 +135,14 @@ const firePendingTimeouts = async (
 test("keeps the vault it opened early when the backend is slow to accept the session", async () => {
   transport = await createAppTransport();
   serverProfile(profile);
-  await firePendingTimeouts(() =>
-    mount(useSignedIn, { backendAnswers: false })
-  );
+  await firePendingTimeouts(() => mount("checking"));
 
   expect(text()).toBe("Vault open");
 });
 
 test("gives up on a session the backend never checks when nothing opened early", async () => {
   transport = await createAppTransport();
-  await firePendingTimeouts(() =>
-    mount(useSignedIn, { backendAnswers: false })
-  );
+  await firePendingTimeouts(() => mount("checking"));
 
   expect(text()).toContain("We couldn't check your session.");
   expect(text()).not.toContain("Vault open");
@@ -185,7 +159,7 @@ test("waits for a cold backend that answers the session check after 10 s", async
     return timers.length;
   }) as never);
   try {
-    await mount(useSignedIn, { backendAnswers: false });
+    await mount("checking");
   } finally {
     setTimeoutSpy.mockRestore();
   }
@@ -198,7 +172,7 @@ test("waits for a cold backend that answers the session check after 10 s", async
   });
   expect(text()).not.toContain("We couldn't check your session.");
 
-  await act(() => answerAuth?.(true));
+  await act(() => answerAuth(true));
   await act(() => transport.reply("getMe", me(profile)));
   expect(text()).toBe("Vault open");
 });
@@ -213,13 +187,13 @@ test("bootstraps after the backend accepts the session when the server found no 
     transport.reply("getMe", me(profile));
     return Promise.resolve({ status: "ok", teakUserId: profile.id });
   });
-  await mount(useSignedIn, { backendAnswers: false });
+  await mount("checking");
   expect(text()).toBe("App frame");
   expect(ensureCalls()).toHaveLength(0);
 
   // biome-ignore lint/suspicious/noDocumentCookie: the AuthKit callback leaves this cookie, which the boundary reads
   document.cookie = "teak_auth_method=GoogleOAuth";
-  await act(() => answerAuth?.(true));
+  await act(() => answerAuth(true));
   expect(ensureCalls().map((call) => call.args)).toEqual([
     { body: { authMethod: "GoogleOAuth", platform: "web" } },
   ]);
@@ -231,10 +205,10 @@ test("bootstraps after the backend accepts the session when the server found no 
 test("asks to sign in again when the backend rejects a session the server opened", async () => {
   transport = await createAppTransport();
   serverProfile(profile);
-  await mount(useSignedIn, { backendAnswers: false });
+  await mount("checking");
   expect(text()).toBe("Vault open");
 
-  await act(() => answerAuth?.(false));
+  await act(() => answerAuth(false));
   expect(text()).toContain("Please sign in again.");
   expect(text()).not.toContain("Vault open");
 });
@@ -242,8 +216,8 @@ test("asks to sign in again when the backend rejects a session the server opened
 test("sends a vault the server opened for another owner to sign-in", async () => {
   transport = await createAppTransport();
   serverProfile(profile);
-  await mount(useSignedIn, { backendAnswers: false });
-  await act(() => answerAuth?.(true));
+  await mount("checking");
+  await act(() => answerAuth(true));
 
   await act(() => transport.reply("getMe", me({ ...profile, id: "teak_B" })));
 
@@ -313,6 +287,7 @@ test("runs ensureUser again from Try again after it fails", async () => {
     transport.reply("getMe", me(profile));
     return Promise.resolve({ status: "ok", teakUserId: profile.id });
   });
+  setAppApiTokenSource(() => Effect.succeed("token"));
   await mount();
   await act(async () => undefined);
   expect(text()).toContain("We couldn't check your session.");
@@ -355,7 +330,7 @@ test("sends a vault whose owner changed to sign-in", async () => {
 
 test("sends a session the backend rejects to sign-in with its current page", async () => {
   transport = await createAppTransport();
-  await mount(() => ({ ...useSignedIn(), isAuthenticated: false }));
+  await mount("ended");
 
   expect(text()).toContain("Please sign in again.");
   expect(transport.requests).toHaveLength(0);
@@ -375,8 +350,7 @@ test("keeps the vault open when a token refresh fails on a dropped connection", 
   await mount();
   expect(text()).toContain("Vault open");
 
-  accessToken.error = new TypeError("Failed to fetch");
-  await render();
+  await act(() => setSession({ failed: true }));
 
   expect(text()).toContain("Vault open");
   expect(text()).not.toContain("We couldn't check your session.");
@@ -384,8 +358,8 @@ test("keeps the vault open when a token refresh fails on a dropped connection", 
 
 test("offers a retry when no token arrives before the vault opens", async () => {
   transport = await createAppTransport();
-  accessToken.error = new TypeError("Failed to fetch");
-  await mount(useSignedIn, { backendAnswers: false });
+  await mount("checking");
+  await act(() => setSession({ failed: true }));
 
   expect(text()).toContain("We couldn't check your session. Please try again.");
   expect(text()).not.toContain("Vault open");
@@ -394,14 +368,12 @@ test("offers a retry when no token arrives before the vault opens", async () => 
 test("opens the vault once a token arrives after a failed retry", async () => {
   transport = await createAppTransport();
   transport.seed("getMe", me(profile));
-  accessToken.error = new TypeError("Failed to fetch");
-  accessToken.refresh = () => Promise.reject(new TypeError("Failed to fetch"));
-  await mount(useSignedIn, { backendAnswers: false });
+  await mount("checking");
+  await act(() => setSession({ failed: true }));
   await act(() => button("Try again").click());
   expect(text()).toContain("We couldn't check your session.");
 
-  accessToken.error = undefined;
-  await act(() => answerAuth?.(true));
+  await act(() => setSession({ failed: false, phase: "ready" }));
 
   expect(text()).toContain("Vault open");
 });
