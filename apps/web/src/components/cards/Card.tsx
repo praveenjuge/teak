@@ -2,14 +2,9 @@ import { useTranslations } from "@teak/i18n/react";
 import { doneActionLabel } from "@teak/shared/linkCategories";
 import type { DragEvent, KeyboardEvent } from "react";
 import { memo, useRef } from "react";
-import {
-  ArrowUpRight,
-  Check,
-  CircleCheck,
-  Ellipsis,
-  Heart,
-} from "vadivam-react";
+import { ArrowUpRight, Check, CircleCheck, Ellipsis, Heart } from "vadivam";
 import { CardContent, Card as UICard } from "@/components/ui/card";
+import { IconSvg } from "@/components/ui/IconSvg";
 import { useAppStore } from "@/lib/appStore";
 import { openCardLink } from "@/lib/openCardLink";
 import { cardQueries } from "@/lib/queries/cards";
@@ -443,7 +438,7 @@ export const Card = memo(function Card({
                 : "border-foreground/25 bg-background"
             )}
           >
-            {isSelected ? <Check className="size-3.5" /> : null}
+            {isSelected ? <IconSvg className="size-3.5" icon={Check} /> : null}
           </span>
         )}
 
@@ -461,7 +456,7 @@ export const Card = memo(function Card({
               tabIndex={-1}
               type="button"
             >
-              <Check className="size-3.5" strokeWidth={2.5} />
+              <IconSvg className="size-3.5" icon={Check} strokeWidth={2.5} />
             </button>
           </ShortcutTooltip>
         ) : null}
@@ -481,7 +476,7 @@ export const Card = memo(function Card({
                 label={t("menu.openLink")}
                 onClick={openLink}
               >
-                <ArrowUpRight />
+                <IconSvg icon={ArrowUpRight} />
               </QuickActionButton>
             )}
             {offers("favorite") && (
@@ -494,11 +489,14 @@ export const Card = memo(function Card({
                 pressed={Boolean(card.isFavorited)}
                 shortcut={[cardActionKeyName("favorite") ?? ""]}
               >
-                <Heart className={cardActionIconClass("favorite", card)} />
+                <IconSvg
+                  className={cardActionIconClass("favorite", card)}
+                  icon={Heart}
+                />
               </QuickActionButton>
             )}
             <QuickActionButton {...menu.trigger} label={t("menu.moreActions")}>
-              <Ellipsis />
+              <IconSvg icon={Ellipsis} />
             </QuickActionButton>
           </div>
         )}
@@ -522,12 +520,12 @@ function CardMarks({
     <span className="flex shrink-0 items-center gap-1" data-card-marks="">
       {doneLabel ? (
         <span className={CARD_MARK}>
-          <CircleCheck aria-label={doneLabel} role="img" />
+          <IconSvg aria-label={doneLabel} icon={CircleCheck} role="img" />
         </span>
       ) : null}
       {isFavorited ? (
         <span aria-hidden="true" className={CARD_MARK}>
-          <Heart className="fill-destructive text-destructive" />
+          <IconSvg className="fill-destructive text-destructive" icon={Heart} />
         </span>
       ) : null}
     </span>

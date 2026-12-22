@@ -1,8 +1,9 @@
 import { useTranslations } from "@teak/i18n/react";
 import type { MouseEvent } from "react";
 import { useSyncExternalStore } from "react";
-import { CircleExclamationPoint, LoaderCircle } from "vadivam-react";
+import { CircleExclamationPoint, LoaderCircle } from "vadivam";
 import { Button } from "@/components/ui/button";
+import { IconSvg } from "@/components/ui/IconSvg";
 import {
   type PendingUpload,
   pendingUploads,
@@ -44,7 +45,7 @@ export function PendingUploadFailure({
         role="alert"
         title={reason}
       >
-        <CircleExclamationPoint aria-hidden className="size-4" />
+        <IconSvg aria-hidden className="size-4" icon={CircleExclamationPoint} />
         {t("failed")}
       </p>
       <div className="flex gap-2">
@@ -79,7 +80,10 @@ export function PendingUploadMark({
   return (
     <>
       <div className="absolute inset-0 z-10 flex items-center justify-center">
-        <LoaderCircle className="text-muted-foreground size-4 animate-spin" />
+        <IconSvg
+          className="text-muted-foreground size-4 animate-spin"
+          icon={LoaderCircle}
+        />
       </div>
       {upload ? (
         <div

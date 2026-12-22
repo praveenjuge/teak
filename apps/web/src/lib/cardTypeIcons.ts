@@ -1,6 +1,8 @@
+import type { CardType } from "@teak/shared/constants";
 import {
   File,
   FileText,
+  type IconNode,
   Image,
   Link,
   Palette,
@@ -8,6 +10,7 @@ import {
   Video,
   Volume2,
 } from "vadivam";
+
 export const cardTypeIcons = {
   text: FileText,
   link: Link,
@@ -17,4 +20,4 @@ export const cardTypeIcons = {
   document: File,
   palette: Palette,
   quote: Quote,
-};
+} satisfies Record<CardType, IconNode>;

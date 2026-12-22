@@ -9,9 +9,10 @@ import { Schema } from "effect";
 import * as Html from "effect/ui/html/Html";
 import type { KeyboardEvent, ReactNode, RefObject } from "react";
 import { useId, useMemo } from "react";
-import { ChevronDown, EyeOff, Pencil } from "vadivam-react";
+import { ChevronDown, EyeOff, Pencil } from "vadivam";
 import { EffectView } from "@/components/ui/EffectView";
 import { Icon } from "@/components/ui/Icon";
+import { IconSvg } from "@/components/ui/IconSvg";
 import { Spinner } from "@/components/ui/spinner";
 import type { CardHighlight } from "@/hooks/useCardHighlights";
 import { cardTypeIcons } from "@/lib/cardTypeIcons";
@@ -397,7 +398,7 @@ export function CardMetadataPanel({
                 className="text-muted-foreground inline-flex items-center gap-1 text-xs"
                 title={t("hiddenHint")}
               >
-                <EyeOff aria-hidden="true" className="size-3" />
+                <IconSvg aria-hidden="true" className="size-3" icon={EyeOff} />
                 {t("hidden")}
               </span>
             )
@@ -513,7 +514,7 @@ export function CardMetadataPanel({
                         onClick={onEditLink}
                         type="button"
                       >
-                        <Pencil />
+                        <IconSvg icon={Pencil} />
                       </button>
                     </ShortcutTooltip>
                   ) : null}
@@ -559,12 +560,13 @@ export function CardMetadataPanel({
               type="button"
             >
               {isDetailsOpen ? td("fewerDetails") : td("moreDetails")}
-              <ChevronDown
+              <IconSvg
                 aria-hidden="true"
                 className={cn(
                   "size-3 transition-transform",
                   isDetailsOpen && "rotate-180"
                 )}
+                icon={ChevronDown}
               />
             </button>
           ) : null}

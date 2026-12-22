@@ -7,25 +7,12 @@ import {
 } from "@teak/shared";
 import { Record, Schema } from "effect";
 import * as Html from "effect/ui/html/Html";
-import {
-  Aperture,
-  Archive,
-  Banknote,
-  CircleSlash,
-  Folder,
-  Globe,
-  Parentheses,
-  ScanText,
-  Search,
-  Sparkles,
-  Star,
-  Tag,
-} from "vadivam";
+import { Search } from "vadivam";
 import { EffectView } from "@/components/ui/EffectView";
 import { Icon } from "@/components/ui/Icon";
-import { cardTypeIcons } from "@/lib/cardTypeIcons";
 import { cn } from "../../lib/utils";
 
+import { filterIcons } from "../search/filterChips";
 import {
   describeKeywordChip,
   describeQualifierChip,
@@ -38,21 +25,7 @@ interface SmartFolderQueryProps {
   query: string;
 }
 
-const icons = {
-  ...cardTypeIcons,
-  tag: Tag,
-  site: Globe,
-  folder: Folder,
-  is: Star,
-  like: Sparkles,
-  mood: Aperture,
-  price: Banknote,
-  ocr: ScanText,
-  archived: Archive,
-  missing: CircleSlash,
-  group: Parentheses,
-  words: Search,
-};
+const icons = { ...filterIcons, words: Search };
 function qualifierIcon(q: SearchQualifier): keyof typeof icons {
   if (q.key === "type") {
     return q.value;

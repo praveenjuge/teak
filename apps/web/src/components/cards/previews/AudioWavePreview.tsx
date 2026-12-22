@@ -1,5 +1,6 @@
 import { AUDIO_WAVE_BARS, getAudioWaveHeight } from "@teak/shared/audioWave";
-import { Play } from "vadivam-react";
+import { Play } from "vadivam";
+import { IconSvg } from "@/components/ui/IconSvg";
 import { cn } from "../../../lib/utils";
 import { CARD_TILE } from "../cardDisplay";
 
@@ -50,9 +51,10 @@ export function AudioWavePreview({
   return (
     <div className={cn(CARD_TILE, "bg-muted flex items-center gap-3 px-4")}>
       <span className="bg-foreground text-background flex size-9 shrink-0 items-center justify-center rounded-full">
-        <Play
+        <IconSvg
           aria-hidden="true"
           className="size-3.5 translate-x-px fill-current"
+          icon={Play}
         />
       </span>
       <div className="flex h-12 min-w-0 flex-1 items-center justify-between gap-px overflow-hidden">

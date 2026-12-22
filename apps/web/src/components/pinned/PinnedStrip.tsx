@@ -2,7 +2,8 @@ import { useTranslations } from "@teak/i18n/react";
 import { Effect } from "effect";
 import type { KeyboardEvent, ReactNode } from "react";
 import { useMemo, useRef, useState } from "react";
-import { Pin } from "vadivam-react";
+import { Pin } from "vadivam";
+import { IconSvg } from "@/components/ui/IconSvg";
 import type { ClientCard } from "@/lib/cardTypes";
 import type {
   CardGridSource,
@@ -217,7 +218,7 @@ export function PinnedStrip({
         className="bg-background text-muted-foreground absolute -top-3 left-3 flex size-6 items-center justify-center rounded-full border shadow-xs sm:left-4"
         data-pinned-badge=""
       >
-        <Pin className="size-3" />
+        <IconSvg className="size-3" icon={Pin} />
       </span>
       <h2 className="sr-only" id="pinned-strip-title">
         {t("title")}
