@@ -88,7 +88,7 @@ const savedNote = (answer: V1Result<"createCard">): SavedNote => {
 /** The placeholder each note shows while it saves. */
 const notePlaceholders = new WeakMap<NoteToSave, string>();
 
-const createNote = v1Write(
+export const createNote = v1Write(
   "createCard",
   ({ content, trashedDuplicate, type }: NoteToSave) => {
     const body = {
@@ -128,8 +128,6 @@ const createNote = v1Write(
     },
   }
 );
-
-export const useCreateNote = () => useMutation(createNote).run;
 
 const TEXT_EDITS = new Set(["content", "url", "notes", "metadataTitle"]);
 
