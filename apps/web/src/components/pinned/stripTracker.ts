@@ -1,8 +1,9 @@
-import { Deferred, Effect, Queue, Schema, Stream } from "effect";
+import { Deferred, Effect, Queue, Schedule, Schema, Stream } from "effect";
 import * as Mount from "effect/ui/Mount";
 import * as UiSchema from "effect/ui/UiSchema";
 import { listen, whenIdle } from "@/lib/scoped";
-import { cardElement, cardIdOf } from "../cards/cardElement";
+import { CARD_ID_ATTRIBUTE, cardElement, cardIdOf } from "../cards/cardElement";
+import { GRID_SELECTOR } from "../grids/gridFocus";
 
 /** `Sortable`'s marks, spelled here so its code can load later. */
 export const LIST = "data-sortable-list";
@@ -14,6 +15,76 @@ export const StripReport = UiSchema.TaggedEnum({
   /** Cards can be dragged now. */
   Sortable: {},
 });
+
+const MENU = "[role=menu]";
+
+const menuGone = Effect.sync(() => document.querySelector(MENU) === null).pipe(
+  Effect.repeat({
+    schedule: Schedule.spaced("16 millis"),
+    until: (gone) => gone,
+  }),
+  Effect.timeoutOption("1 second")
+);
+
+/**
+ * Gives the focus to `cardId` once the focused card left the row and the
+ * menu that sent it away closed, unless something else took it meanwhile.
+ */
+const focusAfter = (cardId: string) => {
+  const { pathname } = window.location;
+  return Effect.andThen(
+    menuGone,
+    Effect.sync(() => {
+      const free =
+        document.activeElement === null ||
+        document.activeElement === document.body;
+      if (free && window.location.pathname === pathname) {
+        const card =
+          cardElement(document, cardId) ??
+          document.querySelector<HTMLElement>(
+            `${GRID_SELECTOR} [${CARD_ID_ATTRIBUTE}]`
+          );
+        card?.focus({ preventScroll: true });
+      }
+    })
+  );
+};
+
+/**
+ * Follows which of the row's cards has the focus, also while that card's
+ * menu is open, and passes it on when the card leaves the row: to the next
+ * pinned card, or to the card itself in the grid once the row is gone.
+ */
+const passFocusOn = (list: HTMLElement) =>
+  Effect.gen(function* () {
+    let held: string | null = null;
+    const inMenu = (target: EventTarget | null) =>
+      target instanceof Element && target.closest(MENU) !== null;
+    yield* listen(document, "focusin", ({ target }: FocusEvent) => {
+      if (target instanceof Element && list.contains(target)) {
+        held = target.closest(`[${ITEM}]`)?.getAttribute(ITEM) ?? null;
+      } else if (!inMenu(target)) {
+        held = null;
+      }
+    });
+    yield* listen(document, "pointerdown", ({ target }: PointerEvent) => {
+      if (!(inMenu(target) || list.contains(target as Node))) {
+        held = null;
+      }
+    });
+    yield* Effect.addFinalizer(() =>
+      held === null ? Effect.void : Effect.forkDetach(focusAfter(held))
+    );
+    return (before: readonly string[], now: readonly string[]) => {
+      if (held === null || now.includes(held)) {
+        return Effect.void;
+      }
+      const place = Math.min(before.indexOf(held), now.length - 1);
+      const next = now[place] ?? held;
+      held = null;
+      return Effect.forkDetach(focusAfter(next));
+    };
+  });
 
 /**
  * Alt with an arrow moves the focused card, and so does dragging it, whose
@@ -54,6 +125,8 @@ export const TrackStrip = Mount.makeStream(
           }
         });
 
+        const left = yield* passFocusOn(list);
+
         const idle = yield* Deferred.make<void>();
         yield* whenIdle(Deferred.succeed(idle, undefined));
         yield* Deferred.await(idle).pipe(
@@ -67,16 +140,18 @@ export const TrackStrip = Mount.makeStream(
         );
 
         yield* Stream.runForEach(changes, (next) =>
-          Effect.sync(() => {
+          Effect.suspend(() => {
             if (next.ids === ids) {
-              return;
+              return Effect.void;
             }
+            const before = ids;
             ({ ids } = next);
             // The browser drops focus from an element that moves in the page.
             if (refocus !== null) {
               cardElement(list, refocus)?.focus();
               refocus = null;
             }
+            return left(before, ids);
           })
         ).pipe(Effect.forkScoped);
       })
