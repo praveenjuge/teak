@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { cardDialogStage } from "../../lib/cardTypes";
 import { cn } from "../../lib/utils";
 
@@ -54,22 +53,6 @@ export function cardModalFrameClass(
     stage === "compact" &&
       "md:h-[min(40rem,calc(100dvh-4rem))] md:w-[min(64rem,calc(100vw-8rem))]"
   );
-}
-
-export function useCardModalFrameClass(
-  card?: (FramedCard & { id: string }) | null
-): string {
-  const [sized, setSized] = useState<{ id?: string; short: boolean }>({
-    short: false,
-  });
-  const short =
-    sized.id === card?.id && sized.id !== undefined
-      ? sized.short
-      : isShortNote(card);
-  if (sized.id !== card?.id) {
-    setSized({ id: card?.id, short });
-  }
-  return cardModalFrameClass(card, short);
 }
 
 const WIDEST_HALF_WIDTH = "min(41rem, 50vw - 4rem)";

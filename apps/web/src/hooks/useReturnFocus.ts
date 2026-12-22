@@ -1,6 +1,6 @@
 import { useRef } from "react";
 
-function focusedElement(): HTMLElement | null {
+export function focusedElement(): HTMLElement | null {
   if (typeof document === "undefined") {
     return null;
   }
@@ -9,6 +9,18 @@ function focusedElement(): HTMLElement | null {
     ? focused
     : null;
 }
+
+/** Focuses `target`, unless something else took the focus meanwhile. */
+export const giveFocusBack = (target: HTMLElement | null | undefined) => {
+  if (
+    target?.isConnected &&
+    (target.tabIndex < 0 ||
+      document.activeElement === document.body ||
+      target.closest("[role=dialog]")?.contains(document.activeElement))
+  ) {
+    target.focus({ preventScroll: true });
+  }
+};
 
 /**
  * Gives focus back to what had it when a dialog opened, once the dialog's
@@ -29,13 +41,6 @@ export function useDialogReturnFocus(open: boolean) {
     }
     const target = returnTo.current?.isConnected ? returnTo.current : fallback;
     returnTo.current = null;
-    if (
-      target &&
-      (target.tabIndex < 0 ||
-        document.activeElement === document.body ||
-        target.closest("[role=dialog]")?.contains(document.activeElement))
-    ) {
-      target.focus({ preventScroll: true });
-    }
+    giveFocusBack(target);
   };
 }

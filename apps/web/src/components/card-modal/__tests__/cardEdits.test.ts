@@ -1,0 +1,108 @@
+import { describe, expect, test } from "bun:test";
+import type { ClientCard } from "@/lib/cardTypes";
+import { englishTranslator } from "@/lib/englishTranslators";
+import {
+  caughtUp,
+  NO_EDITS,
+  saveEnded,
+  saveStarted,
+  saveStateOf,
+  unsavedUpdates,
+  withEdit,
+} from "../cardEdits";
+import { emptiedContentNotice } from "../cardModalText";
+
+const cardOf = (extra: Partial<ClientCard> = {}) =>
+  ({ content: "Hello", id: "a", type: "text", ...extra }) as ClientCard;
+
+describe("unsavedUpdates", () => {
+  test("lists an edit that differs from the card", () => {
+    expect(
+      unsavedUpdates({ notes: "old" }, { pending: { notes: "new" }, saved: {} })
+    ).toEqual([{ field: "notes", value: "new" }]);
+  });
+
+  test("skips an edit back to what the card already has", () => {
+    const same = { pending: { notes: "same" }, saved: {} };
+    expect(unsavedUpdates({ notes: "same" }, same)).toEqual([]);
+    expect(unsavedUpdates({}, { pending: { notes: "" }, saved: {} })).toEqual(
+      []
+    );
+  });
+
+  test("doesn't send a value again while its save is on its way back", () => {
+    const edits = { pending: { content: "ab" }, saved: { content: "ab" } };
+    expect(unsavedUpdates({ content: "a" }, edits)).toEqual([]);
+  });
+
+  test("saves an undo to an earlier value once the card has moved on", () => {
+    const edits = { pending: { content: "ab" }, saved: {} };
+    expect(unsavedUpdates({ content: "abc" }, edits)).toEqual([
+      { field: "content", value: "ab" },
+    ]);
+  });
+
+  test("never saves a link title someone has cleared", () => {
+    const card = { metadataTitle: "My name for it" };
+    const titled = (metadataTitle: string) =>
+      unsavedUpdates(card, { pending: { metadataTitle }, saved: {} });
+    expect(titled("")).toEqual([]);
+    expect(titled("   ")).toEqual([]);
+    expect(titled("A new name")).toEqual([
+      { field: "metadataTitle", value: "A new name" },
+    ]);
+  });
+
+  test("an emptied note isn't saved", () => {
+    const edits = withEdit(NO_EDITS, "content", " \n ");
+    expect(unsavedUpdates(cardOf(), edits)).toEqual([]);
+  });
+});
+
+test("a save says so until the card read again has its value", () => {
+  const written = withEdit(NO_EDITS, "notes", "New");
+  expect(saveStateOf(cardOf(), written)).toBe("unsaved");
+  const sending = saveStarted(written);
+  expect(saveStateOf(cardOf(), sending)).toBe("saving");
+  const saved = saveEnded(sending, {
+    current: true,
+    failed: false,
+    sent: [{ field: "notes", value: "New" }],
+  });
+  expect(saveStateOf(cardOf(), saved)).toBe("saved");
+  const read = caughtUp({ notes: "New" }, saved);
+  expect(read.pending.notes).toBeUndefined();
+  expect(read.saved.notes).toBeUndefined();
+});
+
+test("text typed during a save outlives the card read after it", () => {
+  const typing = {
+    ...withEdit(NO_EDITS, "notes", "New note"),
+    saved: { notes: "New" },
+  };
+  const read = caughtUp({ notes: "New" }, typing);
+  expect(read.pending.notes).toBe("New note");
+  expect(unsavedUpdates({ notes: "New" }, read)).toEqual([
+    { field: "notes", value: "New note" },
+  ]);
+});
+
+test("a save that fails for a card left behind leaves the open one alone", () => {
+  const sending = saveStarted(saveStarted(NO_EDITS));
+  const ended = saveEnded(sending, { current: false, failed: true, sent: [] });
+  expect(ended.failed).toBe(false);
+  expect(saveStateOf(cardOf(), ended)).toBe("saving");
+});
+
+test.each([
+  ["text", "Empty notes aren't saved. The note keeps its last text."],
+  ["quote", "Empty quotes aren't saved. The quote keeps its last text."],
+] as const)("leaving an emptied %s says it isn't saved", (type, notice) => {
+  expect(
+    emptiedContentNotice(
+      cardOf({ type }),
+      "  \n",
+      englishTranslator("cardModal")
+    )
+  ).toBe(notice);
+});

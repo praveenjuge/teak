@@ -24,10 +24,7 @@ import { CardTile, TileCard } from "./CardTile";
 import { getCardAccessibleLabel } from "./cardAccessibleLabel";
 import { cardActionIconClass } from "./cardActionIcons";
 import {
-  CopyCard,
   cardCommands,
-  OpenCardLink,
-  RefreshCard,
   RemoveUpload,
   RetryUpload,
   WarmCard,
@@ -35,6 +32,7 @@ import {
 import { isCardProcessing, tileColor } from "./cardDisplay";
 import { CARD_ID_ATTRIBUTE } from "./cardElement";
 import { longPress, openIntent } from "./cardGestures";
+import { CopyCard, OpenCardLink, RefreshCard } from "./cardItemCommands";
 import { type CardMenuPick, cardMenuEntries } from "./cardMenuEntries";
 import { pendingMark, uploadFailure } from "./pendingUpload";
 import { isOptimisticCard } from "./types";

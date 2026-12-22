@@ -210,7 +210,3 @@ export const processingStage = (
     ? (value as ProcessingStage)
     : undefined;
 };
-
-export type GetCurrentValue = (
-  field: "content" | "url" | "notes" | "aiSummary" | "metadataTitle"
-) => string | undefined;

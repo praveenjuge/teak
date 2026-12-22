@@ -3,7 +3,6 @@ import type { SyncEvent } from "@teak/api/sync";
 import type { CardType } from "@teak/shared/constants";
 import { MAX_PINNED_CARDS } from "@teak/shared/pins";
 import { Effect } from "effect";
-import { useCallback } from "react";
 import { isOptimisticCard } from "@/components/cards/types";
 import { sendV1Write, v1Mutation, v1Write } from "@/lib/appQueries";
 import { type AppStore, useMutation } from "@/lib/appStore";
@@ -288,16 +287,6 @@ export const writeCardField = (store: AppStore) => {
     change.field === "isFavorited" ? favorite(change) : update(change);
 };
 
-export const useUpdateCardField = () => {
-  const update = useMutation(updateCardField).run;
-  const favorite = useMutation(setCardFavorite).run;
-  return useCallback(
-    (change: CardFieldUpdate) =>
-      change.field === "isFavorited" ? favorite(change) : update(change),
-    [favorite, update]
-  );
-};
-
 export interface BulkUpdateResult {
   failedIds: string[];
   updatedIds: string[];
@@ -513,11 +502,9 @@ export const reorderPinnedCards = v1Write(
  * A card was opened, for `sort=opened`. Nothing on screen reads it, so it
  * runs at once instead of waiting behind (or holding up) the card's edits.
  */
-const recordCardOpened = v1Mutation("recordCardOpened", {
+export const recordCardOpened = v1Mutation("recordCardOpened", {
   invalidates: "none",
   ordered: false,
 });
-
-export const useRecordCardOpened = () => useMutation(recordCardOpened).mutate;
 
 export const useReorderPinnedCards = () => useMutation(reorderPinnedCards).run;
