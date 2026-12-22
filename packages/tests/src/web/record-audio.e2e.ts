@@ -37,10 +37,14 @@ test("a recording is thrown away with Escape, or saved as an audio card", {
   await gotoApp(browser, "/");
   await browser.evaluate(hum);
 
+  const newButton = screen
+    .getByRole("navigation", "Menu")
+    .getByRole("button", "New");
   await startRecording(screen);
   expect(await browser.evaluate(microphoneIsOn)).toBe(true);
   await browser.keyboard.press("Escape");
   await expect(screen.getByRole("dialog")).toHaveCount(0);
+  await expect(newButton).toBeFocused();
   await expect.poll(() => browser.evaluate(microphoneIsOn)).toBe(false);
 
   await startRecording(screen);
@@ -50,6 +54,7 @@ test("a recording is thrown away with Escape, or saved as an audio card", {
     timeout: 30_000,
   });
   await expect(screen.getByRole("dialog")).toHaveCount(0);
+  await expect(newButton).toBeFocused();
   await expect.poll(() => browser.evaluate(microphoneIsOn)).toBe(false);
   await expect
     .poll(

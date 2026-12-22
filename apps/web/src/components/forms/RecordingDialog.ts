@@ -21,7 +21,7 @@ import {
   dismissRecorder,
   downloadRecording,
   giveFocusBack,
-  recorderAtom,
+  recorderDialogAtom,
   retrySaving,
   stopRecording,
 } from "./recorder";
@@ -60,7 +60,7 @@ class Act extends Command.Service<Act>()("recording/Act", {
   );
 }
 
-const Recorder = UiAtom.share(recorderAtom, { name: "Recorder" });
+const Recorder = UiAtom.share(recorderDialogAtom, { name: "Recorder" });
 
 /** Records from the microphone, and keeps what it recorded until it's saved. */
 export const RecordingDialog = Html.component({
