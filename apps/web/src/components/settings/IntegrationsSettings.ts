@@ -1,10 +1,11 @@
-import { Schema } from "effect";
+import { Cause, Schema } from "effect";
 import * as Html from "effect/ui/html/Html";
 import { ArrowUpRight } from "vadivam";
 import { I18n, type Translations } from "@/lib/i18n";
 import { Icon } from "../ui/Icon";
-import { ApiKeysSection } from "./ApiKeysSection";
-import { EmailSection } from "./EmailSection";
+import { ApiKeys, ApiKeysSection } from "./ApiKeysSection";
+import { EmailSaving, EmailSection } from "./EmailSection";
+import { failedRead, LoadFailed } from "./LoadFailed";
 import { settingsList, settingsPage } from "./settingsView";
 
 const ALL_APPS_URL = "https://teakvault.com/apps";
@@ -104,16 +105,21 @@ export const IntegrationsSettings = Html.component({
   name: "IntegrationsSettings",
   model: Schema.Struct({}),
   message: Schema.Never,
-  reads: { i18n: I18n },
+  reads: { email: EmailSaving, i18n: I18n, keys: ApiKeys },
 }).make({
   init: () => ({}),
   update: ($) => $.model,
-  view: (h) =>
-    settingsPage(
+  view: (h) => {
+    const failed = failedRead(h.reads.email, h.reads.keys);
+    if (failed) {
+      return LoadFailed(h, { props: { error: Cause.squash(failed.cause) } });
+    }
+    return settingsPage(
       h,
       h.reads.i18n.t("settings.pages")("integrations.title"),
       EmailSection(h, {}),
       apps(h, h.reads.i18n),
       ApiKeysSection(h, {})
-    ),
+    );
+  },
 });
