@@ -6,6 +6,7 @@ import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Command from "effect/ui/Command";
 import * as Component from "effect/ui/Component";
 import * as Html from "effect/ui/html/Html";
+import * as HtmlCommand from "effect/ui/html/HtmlCommand";
 import * as Mount from "effect/ui/Mount";
 import * as UiSchema from "effect/ui/UiSchema";
 import { Ellipsis, Folder, FolderPlus, FolderSearch, Plus } from "vadivam";
@@ -52,7 +53,8 @@ const Message = UiSchema.TaggedEnum({
     show: Schema.Boolean,
   },
   ClickedNew: {},
-  FinishedNew: {},
+  FinishedNew: { focused: Schema.Boolean },
+  Refocused: {},
   ToggledMenu: { id: Schema.String, open: Schema.Boolean },
   PickedEdit: { focusQuery: Schema.Boolean, id: Schema.String },
   PickedColor: {
@@ -112,6 +114,7 @@ const Tip = Component.lazy("SidebarTip", () =>
   )
 );
 
+const newButton = Html.ref("NewFolderButton", "button");
 const rowId = (id: string) => `sidebar-folder-${id}`;
 
 type H = Html.H<typeof Message.Type>;
@@ -210,7 +213,13 @@ export const FolderTree = Html.component({
             )
           : $.evolve({ creating: true });
       },
-      FinishedNew: ($) => $.evolve({ creating: false }),
+      FinishedNew: ($, { focused }) => {
+        const next = $.evolve({ creating: false });
+        return focused
+          ? next.run(HtmlCommand.focus(newButton, () => Message.Refocused()))
+          : next;
+      },
+      Refocused: ($) => $.model,
       ToggledMenu: ($, { id, open }) => {
         if (open) {
           return $.evolve({ menu: id, menuLoaded: true });
@@ -438,6 +447,7 @@ export const FolderTree = Html.component({
                   .children(t("emptyHint")),
                 h.button
                   .attr("type", "button")
+                  .ref(newButton)
                   .class(
                     "bg-sidebar-accent text-sidebar-foreground ring-sidebar-ring hover:bg-sidebar-border mt-2.5 inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-[12px] font-medium outline-hidden transition-colors focus-visible:ring-2 [&>svg]:size-3.5"
                   )
@@ -457,6 +467,7 @@ export const FolderTree = Html.component({
               title: newFolder,
               type: "button",
             })
+            .ref(newButton)
             .class(
               "text-sidebar-foreground ring-sidebar-ring hover:bg-sidebar-accent hover:text-sidebar-accent-foreground absolute top-3.5 right-3 flex aspect-square w-5 items-center justify-center rounded-md p-0 outline-hidden transition-colors group-data-[collapsible=icon]:hidden after:absolute after:-inset-2 focus-visible:ring-2 md:after:hidden [&>svg]:size-3.5 [&>svg]:shrink-0 [&>svg]:opacity-50 [&>svg]:transition-opacity hover:[&>svg]:opacity-100"
             )
@@ -470,7 +481,9 @@ export const FolderTree = Html.component({
             NewFolder(h, {
               key: "new-folder",
               props: {},
-              onEmit: { Done: () => Message.FinishedNew() },
+              onEmit: {
+                Done: ({ focused }) => Message.FinishedNew({ focused }),
+              },
             })
         ),
         model.tip &&

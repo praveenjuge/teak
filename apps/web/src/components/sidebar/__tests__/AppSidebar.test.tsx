@@ -129,3 +129,30 @@ test("deleting the open folder leaves its page and then deletes it", async () =>
     { args: { params: { folderId: "travel" } }, path: "deleteFolder" },
   ]);
 });
+
+test.each([
+  ["with folders", [folder]],
+  ["without folders", []],
+])(
+  "leaving the new folder's name with Escape goes back to its button, %s",
+  async (_name, items) => {
+    await render("/", { items });
+    const button = () =>
+      [...document.querySelectorAll<HTMLButtonElement>("button")].find(
+        (item) =>
+          item.dataset.slot !== "sidebar-menu-button" &&
+          (item.title || item.textContent) === "New folder"
+      );
+    await click(button());
+    const input = document.querySelector<HTMLInputElement>("form input");
+    expect(document.activeElement).toBe(input);
+    await act(async () => {
+      input?.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Escape", bubbles: true })
+      );
+      await transport.settle();
+    });
+    expect(document.querySelector("form input")).toBeNull();
+    expect(document.activeElement).toBe(button() as HTMLElement);
+  }
+);
