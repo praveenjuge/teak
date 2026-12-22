@@ -1,15 +1,13 @@
-import { RegistryContext } from "@effect/atom-react/RegistryContext";
-import { Context, Effect } from "effect";
-import * as AtomRegistry from "effect/reactivity/AtomRegistry";
+import { Effect } from "effect";
 import type * as Component from "effect/ui/Component";
 import * as BrowserHost from "effect/ui/html/BrowserHost";
 import type * as Html from "effect/ui/html/Html";
 import * as HtmlHydrate from "effect/ui/html/HtmlHydrate";
 import * as HtmlServer from "effect/ui/html/HtmlServer";
 import type * as View from "effect/ui/View";
-import { useContext, useId, useRef, useState } from "react";
-import { AppStoreContext } from "@/lib/appStore/react";
-import { type AppServices, StoreService } from "@/lib/appStore/ui";
+import { useId, useRef, useState } from "react";
+import type { AppServices } from "@/lib/appStore/ui";
+import { useAppServices } from "@/lib/appStore/useAppServices";
 import { useElementScope, useScopedLayout } from "@/lib/scoped";
 
 // The route owns fetching. Render a synchronous snapshot of its props on the
@@ -42,19 +40,7 @@ export function EffectView<
   onEmit?: (event: Events) => void;
 }) {
   const key = useId();
-  const registry = useContext(RegistryContext);
-  const store = useContext(AppStoreContext);
-  // A view with no store above it (an error page) runs no command that asks
-  // for one.
-  const [services] = useState(() =>
-    Context.make(AtomRegistry.AtomRegistry, registry).pipe(
-      Context.merge(
-        store
-          ? Context.make(StoreService, store)
-          : (Context.empty() as Context.Context<StoreService>)
-      )
-    )
-  );
+  const services = useAppServices();
   const latest = useRef({ props, onEmit });
   latest.current = { props, onEmit };
   const update = useRef<((next: Props) => void) | undefined>(undefined);

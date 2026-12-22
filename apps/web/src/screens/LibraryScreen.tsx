@@ -1,6 +1,5 @@
 import { Effect } from "effect";
 import { useComposerRequests } from "@/components/forms";
-import { SidebarToggle } from "@/components/sidebar";
 import { useScoped } from "@/lib/scoped";
 import { useCardQueryParamState } from "../hooks/useCardQueryParamState";
 import { useLibraryUrl } from "../hooks/useLibraryUrl";
@@ -44,7 +43,6 @@ export function LibraryScreen({
     <CardsScreen
       addToFolderId={url.addToFolderId}
       folderId={folderId}
-      headerLeading={<SidebarToggle className="-ml-2" />}
       onAddCardsToFolder={url.onAddCardsToFolder}
       onAddToFolderDone={url.onAddToFolderDone}
       onCloseCard={closeCard}

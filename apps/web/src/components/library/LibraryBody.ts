@@ -8,7 +8,7 @@ import { TrashRetentionNote } from "../cards/TrashControls";
 import { CardsGrid } from "../feedback/CardSkeleton";
 import { VaultSetupState } from "../feedback/VaultSetupState";
 import { SmartQueryChips } from "../folders/SmartQueryChips";
-import { smartQueryProps } from "../folders/useSmartQueryChips";
+import { smartQueryProps } from "../folders/smartQueryProps";
 import { ComposerProps } from "../forms/Composer";
 import { LibraryGrid } from "../grids/LibraryGrid";
 import { SelectableGridProps } from "../grids/SelectableGrid";

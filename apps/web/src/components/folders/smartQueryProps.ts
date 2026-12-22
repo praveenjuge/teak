@@ -1,4 +1,3 @@
-import { useTranslations } from "@teak/i18n/react";
 import {
   formatSearchQualifier,
   parseSearchQuery,
@@ -101,18 +100,4 @@ export function smartQueryProps(
       className
     ),
   };
-}
-
-/** `smartQueryProps` for the search header React still draws. */
-export function useSmartQueryChips(props: SmartFolderQueryProps) {
-  const words = {
-    "cards.types": useTranslations("cards.types"),
-    "folders.smartQuery": useTranslations("folders.smartQuery"),
-    search: useTranslations("search"),
-  };
-  return smartQueryProps(
-    props,
-    ((namespace: keyof typeof words) =>
-      words[namespace]) as unknown as Translations["t"]
-  );
 }

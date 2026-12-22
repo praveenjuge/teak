@@ -234,7 +234,7 @@ test("words typed before the search box's code arrives still search", async ({
     release = resolve;
   });
   let holding = false;
-  await browser.route(/\/assets\/SearchField-[^/]+\.js$/, async (route) => {
+  await browser.route(/\/assets\/LibraryHeader-[^/]+\.js$/, async (route) => {
     holding = true;
     await held;
     await route.continue();

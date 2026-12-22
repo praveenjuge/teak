@@ -1,7 +1,7 @@
 import { Record, Schema } from "effect";
 import * as Html from "effect/ui/html/Html";
 import { Icon } from "@/components/ui/Icon";
-import { smartQueryIcons } from "./useSmartQueryChips";
+import { smartQueryIcons } from "./smartQueryProps";
 
 const Chip = Schema.Struct({
   icon: Schema.Literals(Record.keys(smartQueryIcons)),

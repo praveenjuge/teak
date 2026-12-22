@@ -53,6 +53,7 @@ import { reportSearch } from "@/lib/searchAnalytics";
 import { meaningAtom, rankingAtom } from "@/lib/searchRequests";
 import type { LibrarySort, SearchUrlState } from "@/lib/searchUrlState";
 import { noPendingUploads, pendingUploads } from "@/lib/upload/pendingUploads";
+import { makeHeader } from "./header";
 import { narrowsBeyondWords, searchChips, searchResults } from "./results";
 import { makeVaultSetup } from "./vaultSetup";
 
@@ -503,17 +504,48 @@ export const makeLibraryPage = (
     return { from, next: Boolean(next), previous: Boolean(previous) };
   });
 
+  /** Where Revisit can start, if this page has it. */
+  const revisitAtom = Atom.make((get): "empty" | "ready" | undefined => {
+    const { showArchivedOnly, showTrashOnly } = get(searchAtom).searchState;
+    if (showArchivedOnly || showTrashOnly) {
+      return;
+    }
+    return get(displayAtom).length === 0 && get(listAtom).answered
+      ? "empty"
+      : "ready";
+  });
+  const saveableAtom = Atom.make((get) => {
+    const { searchState, searchTerms } = get(searchAtom);
+    return buildSmartFolderQuery({
+      folder: get(folderAtom),
+      tag: searchState.tagFilter,
+      terms: searchTerms,
+      types: searchState.filterTags,
+      view: get(inputAtom).view,
+    });
+  });
+  const headerPageAtom = Atom.make((get) => {
+    const { folderId, view } = get(inputAtom);
+    return {
+      folder: get(folderAtom),
+      folderNames: get(folderNamesAtom),
+      inFolder: Boolean(folderId),
+      revisit: get(revisitAtom),
+      saves: get(saveableAtom) !== null,
+      search: get(searchAtom),
+      similarTitle: get(similarityAtom)?.title,
+      smartQuery: get(smartQueryAtom),
+      trash: view === "trash" && !folderId,
+      view,
+    };
+  });
+
   const viewAtom = Atom.make((get) => {
     const shown = get(searchAtom);
-    const { searchState, searchTerms } = shown;
-    const { folderId, selectedCardId, view } = get(inputAtom);
+    const { searchState } = shown;
+    const { folderId, selectedCardId } = get(inputAtom);
     const folder = get(folderAtom);
     const cards = get(displayAtom);
-    const revisits = !(
-      searchState.showArchivedOnly || searchState.showTrashOnly
-    );
-    const offer: "empty" | "ready" =
-      cards.length === 0 && get(listAtom).answered ? "empty" : "ready";
     return {
       addToFolder: get(addToFolderAtom),
       body: get(bodyAtom),
@@ -526,20 +558,13 @@ export const makeLibraryPage = (
         searchState.hexFilters.length > 0 ||
         searchState.timeFilter !== null,
       revisit: {
-        offer: revisits ? offer : undefined,
-        open: shown.librarySort === "revisit" && revisits,
+        open: shown.librarySort === "revisit" && get(revisitAtom) !== undefined,
         queryArgs: folderId && !folder ? null : argsOf(get(argsAtom)),
       },
-      saveableQuery: buildSmartFolderQuery({
-        folder,
-        tag: searchState.tagFilter,
-        terms: searchTerms,
-        types: searchState.filterTags,
-        view,
-      }),
+      header: get(headerAtom),
+      saveableQuery: get(saveableAtom),
       search: shown,
       selectedCard: cards.find(({ id }) => id === selectedCardId) ?? null,
-      similarTitle: get(similarityAtom)?.title,
       steps: get(stepsAtom),
     };
   });
@@ -587,6 +612,13 @@ export const makeLibraryPage = (
     }
     setSort(next);
   };
+
+  const { headerAtom, onHeader } = makeHeader(
+    registry,
+    headerPageAtom,
+    search,
+    sort
+  );
 
   const follow = <A>(
     atom: Atom.Atom<A>,
@@ -683,6 +715,7 @@ export const makeLibraryPage = (
         .find((chip) => chip.key === key)
         ?.remove(search),
     loadMore,
+    onHeader,
     /** Shows only this type of card. */
     pickType: (type: string) => search.addFilter(type as CardType),
     pickTag: (tag: string) =>
@@ -731,7 +764,6 @@ export const makeLibraryPage = (
       search.show({ q: `like:${cardId}`, tag: "", types: [] });
       captureEvent("similar_search_opened", { source: "panel" });
     },
-    sort,
     step,
     toggleRelated: () =>
       registry.set(showRelatedAtom, !registry.get(showRelatedAtom)),

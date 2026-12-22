@@ -3,31 +3,25 @@ import { Schema } from "effect";
 import * as Html from "effect/ui/html/Html";
 import { FolderSearch, Pencil } from "vadivam";
 import { buttonVariants } from "@/components/ui/buttonVariants";
-import { EffectView } from "@/components/ui/EffectView";
 import { Icon } from "@/components/ui/Icon";
 import { I18n } from "@/lib/i18n";
-import {
-  FOLDER_DOT_CLASSES,
-  FOLDER_ICON_CLASSES,
-  type FolderSummary,
-} from "../../lib/folders";
+import { FOLDER_DOT_CLASSES, FOLDER_ICON_CLASSES } from "../../lib/folders";
 
 const Edit = Schema.TaggedStruct("Edit", {});
-const Title = Html.component({
+/** Null when it's gone, undefined until it's known. */
+export const TitleFolder = Schema.NullOr(
+  Schema.Struct({
+    cardCount: Schema.NullOr(Schema.Number),
+    color: Schema.NullOr(Schema.Literals(FOLDER_COLORS)),
+    kind: Schema.Literals(["manual", "smart"]),
+    name: Schema.String,
+  })
+);
+
+/** A folder's name over its page, with what edits it. */
+export const FolderTitle = Html.component({
   name: "FolderTitle",
-  props: Schema.Struct({
-    /** Null when it's gone, undefined until it's known. */
-    folder: Schema.optional(
-      Schema.NullOr(
-        Schema.Struct({
-          cardCount: Schema.NullOr(Schema.Number),
-          color: Schema.NullOr(Schema.Literals(FOLDER_COLORS)),
-          kind: Schema.Literals(["manual", "smart"]),
-          name: Schema.String,
-        })
-      )
-    ),
-  }),
+  props: Schema.Struct({ folder: Schema.optional(TitleFolder) }),
   model: Schema.Null,
   message: Edit,
   events: Edit,
@@ -97,21 +91,3 @@ const Title = Html.component({
       );
   },
 });
-
-export function FolderPageTitle({
-  folder,
-  onEditFolder,
-  onEditSearch,
-}: {
-  folder: FolderSummary | null | undefined;
-  onEditFolder: () => void;
-  onEditSearch: () => void;
-}) {
-  return (
-    <EffectView
-      component={Title}
-      onEmit={folder?.kind === "smart" ? onEditSearch : onEditFolder}
-      props={{ folder }}
-    />
-  );
-}
