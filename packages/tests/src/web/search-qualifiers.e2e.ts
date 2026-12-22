@@ -71,7 +71,7 @@ test("suggestions turn qualifiers into chips that survive a reload", async ({
   await expect(card(REPO)).toBeVisible();
   await expect(card(NOTES)).toBeVisible();
   await expect(card(ELSEWHERE)).not.toBeVisible();
-  await expect(browser).toHaveURL(/q=site%3Aqualifiers\.example/);
+  await expect(browser).toHaveURL(/q=site%3Aqualifiers\.example(&|$)/);
 
   await search.fill("tag:qualified");
   await search.press("Enter");
