@@ -84,9 +84,15 @@ export const DeckActions = Html.component({
   update: ($, event) => ($.props.pending ? null : $.emit(event)),
   view: (h) => {
     const p = h.props;
+    // Not `disabled`, which would drop focus from the button just pressed and
+    // leave the deck deaf to its keys.
     const button = h.button
-      .attrs({ type: "button", "data-slot": "button" })
-      .disabled(p.pending);
+      .attrs({
+        "aria-disabled": p.pending ? "true" : undefined,
+        "data-slot": "button",
+        type: "button",
+      })
+      .class("aria-disabled:cursor-default aria-disabled:opacity-50");
     const kbd = h.kbd
       .attr("data-slot", "kbd")
       .class(

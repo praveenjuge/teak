@@ -1,7 +1,6 @@
-import { Queue, Schema, Stream } from "effect";
+import { Schema, Stream } from "effect";
 import * as Html from "effect/ui/html/Html";
 import { Dialog } from "effect/ui/kit/Dialog";
-import * as Mount from "effect/ui/Mount";
 import * as Subscription from "effect/ui/Subscription";
 import * as UiSchema from "effect/ui/UiSchema";
 import { buttonVariants } from "@/components/ui/buttonVariants";
@@ -13,7 +12,6 @@ import {
   platformKey,
   SAVE_NOTE_KEYS,
 } from "@/lib/keyboardShortcuts";
-import { listen } from "@/lib/scoped";
 import { MarkdownEditor } from "./MarkdownEditor";
 import type { CardLinkOptions } from "./types";
 import { countWords, formatWordCount } from "./wordCount";
@@ -44,30 +42,6 @@ const Message = UiSchema.TaggedEnum({
   Told: { event: Events },
   Toggled: {},
 });
-
-/**
- * Keeps Escape in the dialog, for the card's React dialog behind it hears
- * Escape on the document first. What Escape already closed inside (a list
- * over the text) has cancelled it.
- */
-const OwnEscape = Mount.makeStream("OwnEscape", {}, (node: HTMLElement) =>
-  Stream.callback<null>((queue) =>
-    listen(
-      node.closest("[data-focus-editor]") ?? node,
-      "keydown",
-      (event: KeyboardEvent) => {
-        if (event.key !== "Escape" || event.isComposing) {
-          return;
-        }
-        event.stopPropagation();
-        if (!event.defaultPrevented) {
-          event.preventDefault();
-          Queue.offerUnsafe(queue, null);
-        }
-      }
-    )
-  )
-);
 
 /** One note over the whole screen; its chrome fades while you type. */
 export const FocusEditorView = Html.component({
@@ -274,7 +248,6 @@ export const FocusEditorView = Html.component({
               .children(t("focus.description")),
             h.div
               .class("relative flex h-dvh w-full flex-col")
-              .onMount(OwnEscape().pipe(Mount.map(requestClose)))
               .children(chrome, editor, words)
           );
         return h.div
