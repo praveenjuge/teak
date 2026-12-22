@@ -4,7 +4,6 @@ import { useTranslations } from "@teak/i18n/react";
 import { captureEvent } from "@teak/shared/analytics";
 import { captureClientException } from "@teak/shared/clientTelemetry";
 import { getPolarPlanIds } from "@teak/shared/polarPlans";
-import { sanitizeExternalUrl } from "@teak/shared/utils/safeUrl";
 import { Effect } from "effect";
 import {
   createContext,
@@ -156,25 +155,6 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
 
   const settings = useSettingsController({
     load,
-    onOpenExternal: (url) => {
-      const safeUrl = sanitizeExternalUrl(url);
-      if (!safeUrl) {
-        throw new Error("Invalid portal URL");
-      }
-      window.location.assign(safeUrl);
-    },
-    onDownloadFile: (url) => {
-      // Use an anchor click rather than window.open: the artifact is served
-      // with Content-Disposition: attachment, and an anchor click is not
-      // blocked by the popup blocker after an awaited action call.
-      const anchor = document.createElement("a");
-      anchor.href = url;
-      anchor.rel = "noopener";
-      anchor.target = "_blank";
-      document.body.appendChild(anchor);
-      anchor.click();
-      anchor.remove();
-    },
     onSignOut: signOut,
   });
   const checkout = useCheckout(settings.hasPremium);

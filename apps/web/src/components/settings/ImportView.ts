@@ -287,7 +287,7 @@ function failures(h: H, p: P) {
 
 const initial = { dragging: false, example: false };
 export const ImportView = Html.component({
-  name: "ImportPanel",
+  name: "ImportView",
   props: Props,
   model: Model,
   message: Message,
