@@ -1,3 +1,4 @@
+import { Effect } from "effect";
 import type { Fragment } from "effect/sql/Statement";
 import { randomBytes, runCryptoSync } from "../../services/crypto";
 import {
@@ -16,8 +17,7 @@ import { vaultRows, vaultRun } from "../vault/vaultSql";
 // documents. Rows are encoded with the table codec (src/backend/documents/codec.ts), so a
 // written row reads back as the document it was, and a patch writes only the
 // columns it changes (the FTS5 triggers re-index a search row only when its
-// text changes). Every call is synchronous: writes run inside the vault's
-// transaction.
+// text changes). No call waits: writes run inside the vault's transaction.
 
 const CODECS = new Map<AnyTable, TableCodec>();
 
@@ -61,12 +61,14 @@ const withoutUndefined = (document: Fields): StoredDocument =>
     Object.entries(document).filter(([, value]) => value !== undefined)
   );
 
-const encode = (codec: TableCodec, document: StoredDocument): Row => {
+const encode = (
+  codec: TableCodec,
+  document: StoredDocument
+): Effect.Effect<Row> => {
   const encoded = encodeDocument(codec, document);
-  if ("error" in encoded) {
-    throw new Error(`${codec.name}: ${encoded.error}`);
-  }
-  return encoded.row;
+  return "error" in encoded
+    ? Effect.die(new Error(`${codec.name}: ${encoded.error}`))
+    : Effect.succeed(encoded.row);
 };
 
 export class VaultDocs {
@@ -82,18 +84,31 @@ export class VaultDocs {
     return this.db.sql;
   }
 
-  all<D = StoredDocument>(table: AnyTable, rest?: Fragment): D[] {
+  all<D = StoredDocument>(
+    table: AnyTable,
+    rest?: Fragment
+  ): Effect.Effect<D[]> {
     const { sql } = this.db;
-    return vaultRows<Row>(
-      sql<Row>`SELECT * FROM ${sql(codecOf(table).name)} ${rest ?? sql``}`
-    ).map((row) => decodeRow(codecOf(table), row) as D);
+    const codec = codecOf(table);
+    return Effect.map(
+      vaultRows<Row>(
+        sql<Row>`SELECT * FROM ${sql(codec.name)} ${rest ?? sql``}`
+      ),
+      (rows) => rows.map((row) => decodeRow(codec, row) as D)
+    );
   }
 
-  first<D = StoredDocument>(table: AnyTable, rest?: Fragment): D | null {
-    return this.all<D>(table, rest)[0] ?? null;
+  first<D = StoredDocument>(
+    table: AnyTable,
+    rest?: Fragment
+  ): Effect.Effect<D | null> {
+    return Effect.map(this.all<D>(table, rest), (found) => found[0] ?? null);
   }
 
-  get<D = StoredDocument>(table: AnyTable, id: string): D | null {
+  get<D = StoredDocument>(
+    table: AnyTable,
+    id: string
+  ): Effect.Effect<D | null> {
     const { sql } = this.db;
     return this.first<D>(
       table,
@@ -101,47 +116,68 @@ export class VaultDocs {
     );
   }
 
-  insert<T extends AnyTable>(table: T, fields: FieldsOf<T>): string {
-    const codec = codecOf(table);
-    const id = newDocumentId();
-    const row = encode(codec, {
-      ...withoutUndefined(fields),
-      _id: id,
-      _creationTime: nextCreationTime(this.now()),
-    });
-    const { sql } = this.db;
-    vaultRun(sql`INSERT INTO ${sql(codec.name)} ${sql.insert(row)}`);
-    this.db.changed?.(codec.name, id);
-    return id;
-  }
-
-  patch<T extends AnyTable>(table: T, id: string, fields: FieldsOf<T>): void {
-    const current = this.get(table, id);
-    if (!current) {
-      throw new Error(`patch on missing document ${id}`);
-    }
-    this.write(table, id, current, { ...current, ...fields });
-  }
-
-  replace<T extends AnyTable>(table: T, id: string, value: FieldsOf<T>): void {
-    const current = this.get(table, id);
-    if (!current) {
-      throw new Error(`replace on missing document ${id}`);
-    }
-    this.write(table, id, current, {
-      ...value,
-      _id: current._id,
-      _creationTime: current._creationTime,
+  insert<T extends AnyTable>(
+    table: T,
+    fields: FieldsOf<T>
+  ): Effect.Effect<string> {
+    return Effect.gen({ self: this }, function* () {
+      const codec = codecOf(table);
+      const id = newDocumentId();
+      const row = yield* encode(codec, {
+        ...withoutUndefined(fields),
+        _id: id,
+        _creationTime: nextCreationTime(this.now()),
+      });
+      const { sql } = this.db;
+      yield* vaultRun(sql`INSERT INTO ${sql(codec.name)} ${sql.insert(row)}`);
+      this.db.changed?.(codec.name, id);
+      return id;
     });
   }
 
-  delete(table: AnyTable, id: string): void {
-    const codec = codecOf(table);
-    const { sql } = this.db;
-    vaultRun(
-      sql`DELETE FROM ${sql(codec.name)} WHERE ${sql(codec.key)} = ${id}`
-    );
-    this.db.changed?.(codec.name, id);
+  patch<T extends AnyTable>(
+    table: T,
+    id: string,
+    fields: FieldsOf<T>
+  ): Effect.Effect<void> {
+    return Effect.gen({ self: this }, function* () {
+      const current = yield* this.get(table, id);
+      if (!current) {
+        return yield* Effect.die(new Error(`patch on missing document ${id}`));
+      }
+      yield* this.write(table, id, current, { ...current, ...fields });
+    });
+  }
+
+  replace<T extends AnyTable>(
+    table: T,
+    id: string,
+    value: FieldsOf<T>
+  ): Effect.Effect<void> {
+    return Effect.gen({ self: this }, function* () {
+      const current = yield* this.get(table, id);
+      if (!current) {
+        return yield* Effect.die(
+          new Error(`replace on missing document ${id}`)
+        );
+      }
+      yield* this.write(table, id, current, {
+        ...value,
+        _id: current._id,
+        _creationTime: current._creationTime,
+      });
+    });
+  }
+
+  delete(table: AnyTable, id: string): Effect.Effect<void> {
+    return Effect.gen({ self: this }, function* () {
+      const codec = codecOf(table);
+      const { sql } = this.db;
+      yield* vaultRun(
+        sql`DELETE FROM ${sql(codec.name)} WHERE ${sql(codec.key)} = ${id}`
+      );
+      this.db.changed?.(codec.name, id);
+    });
   }
 
   private write(
@@ -149,27 +185,29 @@ export class VaultDocs {
     id: string,
     current: StoredDocument,
     next: Fields
-  ): void {
-    const codec = codecOf(table);
-    const before = encode(codec, current);
-    const after = encode(codec, withoutUndefined(next));
-    const changed = Object.keys(after).filter(
-      (name) => after[name] !== before[name]
-    );
-    if (changed.length === 0) {
-      return;
-    }
-    const { sql } = this.db;
-    const set = Object.fromEntries(
-      changed.map((name) => [name, after[name] ?? null])
-    );
-    vaultRun(
-      sql`UPDATE ${sql(codec.name)} SET ${sql.update(set)} WHERE ${sql(codec.key)} = ${id}`
-    );
-    const openedOnly =
-      codec.name === "cards" &&
-      changed.length === 1 &&
-      changed[0] === "opened_at";
-    this.db.changed?.(openedOnly ? "card_opens" : codec.name, id);
+  ): Effect.Effect<void> {
+    return Effect.gen({ self: this }, function* () {
+      const codec = codecOf(table);
+      const before = yield* encode(codec, current);
+      const after = yield* encode(codec, withoutUndefined(next));
+      const changed = Object.keys(after).filter(
+        (name) => after[name] !== before[name]
+      );
+      if (changed.length === 0) {
+        return;
+      }
+      const { sql } = this.db;
+      const set = Object.fromEntries(
+        changed.map((name) => [name, after[name] ?? null])
+      );
+      yield* vaultRun(
+        sql`UPDATE ${sql(codec.name)} SET ${sql.update(set)} WHERE ${sql(codec.key)} = ${id}`
+      );
+      const openedOnly =
+        codec.name === "cards" &&
+        changed.length === 1 &&
+        changed[0] === "opened_at";
+      this.db.changed?.(openedOnly ? "card_opens" : codec.name, id);
+    });
   }
 }

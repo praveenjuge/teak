@@ -1,5 +1,6 @@
 import type { Doc } from "@teak/api/appApi/model";
 import { documentTextObjectKey, searchPrefix } from "@teak/shared/documentText";
+import { Effect } from "effect";
 import { patchCard } from "../../../backend/cards/cardWrites";
 import { cards } from "../../../backend/vault/schema";
 import type { WriteContext } from "../../../backend/writes/context";
@@ -12,7 +13,7 @@ type CardDoc = Doc<"cards">;
 const digestOfKey = (key: string): string | null =>
   /\/document-text\/([a-f0-9]{64})\.txt$/.exec(key)?.[1] ?? null;
 
-export const saveDocumentText = (
+export const saveDocumentText = Effect.fnUntraced(function* (
   ctx: WriteContext,
   args: {
     cardId: string;
@@ -21,10 +22,10 @@ export const saveDocumentText = (
     text: string;
     truncated: boolean;
   }
-): boolean => {
-  const card = ctx.docs.get<CardDoc>(cards, args.cardId);
+): Effect.fn.Return<boolean> {
+  const card = yield* ctx.docs.get<CardDoc>(cards, args.cardId);
   if (!card || ctx.account.deleting) {
-    queueObjectDeletion(ctx, args.key);
+    yield* queueObjectDeletion(ctx, args.key);
     return false;
   }
   if (
@@ -35,9 +36,9 @@ export const saveDocumentText = (
       digestOfKey(args.key) ?? ""
     )
   ) {
-    throw new Error("document_text_invalid_key");
+    return yield* Effect.die(new Error("document_text_invalid_key"));
   }
-  writeTextRow(ctx, textRowOf(ctx, card._id, "document"), {
+  yield* writeTextRow(ctx, yield* textRowOf(ctx, card._id, "document"), {
     cardId: card._id,
     kind: "document",
     text: searchPrefix(args.text),
@@ -53,11 +54,11 @@ export const saveDocumentText = (
     return true;
   }
   if (card.documentTextKey && card.documentTextKey !== args.key) {
-    queueObjectDeletion(ctx, card.documentTextKey);
+    yield* queueObjectDeletion(ctx, card.documentTextKey);
   }
-  return patchCard(ctx, card._id, {
+  return yield* patchCard(ctx, card._id, {
     documentTextKey: args.key,
     hasExtractedText: true,
     extractedTextCharCount: args.charCount,
   });
-};
+});

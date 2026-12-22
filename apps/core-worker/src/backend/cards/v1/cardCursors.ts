@@ -1,6 +1,7 @@
 import { shuffleRank } from "@teak/shared/search/shuffle";
 import { savedAtOf } from "@teak/shared/search/sort";
-import { Result } from "effect";
+import { Effect } from "effect";
+import type { V1Error } from "../../reads/v1/envelope";
 import type { CardDoc } from "../finish";
 import { invalidInput } from "./cardParams";
 
@@ -30,12 +31,10 @@ export type ApiCursor =
 const isFiniteNumber = (value: unknown): value is number =>
   typeof value === "number" && Number.isFinite(value);
 
-const parseBase64Json = (cursor: string): Record<string, unknown> | null =>
-  Result.try(() => JSON.parse(atob(cursor))).pipe(
-    Result.getOrElse(() => {
-      throw invalidCursor();
-    })
-  );
+const parseBase64Json = (
+  cursor: string
+): Effect.Effect<Record<string, unknown> | null, V1Error> =>
+  Effect.try({ try: () => JSON.parse(atob(cursor)), catch: invalidCursor });
 
 export const encodeCursor = (cursor: ApiCursor): string =>
   btoa(JSON.stringify(cursor));
@@ -60,13 +59,15 @@ const decodeList = (parsed: Record<string, unknown>): ApiCursor | null => {
   };
 };
 
-export const decodeCursor = (cursor?: string): ApiCursor => {
+export const decodeCursor = Effect.fnUntraced(function* (
+  cursor?: string
+): Effect.fn.Return<ApiCursor, V1Error> {
   if (!cursor) {
     return { mode: "start" };
   }
-  const parsed = parseBase64Json(cursor);
+  const parsed = yield* parseBase64Json(cursor);
   if (!parsed || typeof parsed !== "object") {
-    throw invalidCursor();
+    return yield* Effect.fail(invalidCursor());
   }
   let decoded: ApiCursor | null = null;
   if (parsed.mode === "list") {
@@ -91,10 +92,10 @@ export const decodeCursor = (cursor?: string): ApiCursor => {
     };
   }
   if (!decoded) {
-    throw invalidCursor();
+    return yield* Effect.fail(invalidCursor());
   }
   return decoded;
-};
+});
 
 export const matchAnchorOf = (card: CardDoc): MatchAnchor => ({
   id: String(card._id),
@@ -106,17 +107,19 @@ export const listAnchorOf = (card: CardDoc): ListAnchor => ({
   savedAt: savedAtOf(card),
 });
 
-export const relevanceCursorRanked = (
+export const relevanceCursorRanked = Effect.fnUntraced(function* (
   cursor: string | undefined
-): boolean | undefined => {
+): Effect.fn.Return<boolean | undefined> {
   if (!cursor) {
     return;
   }
-  return Result.try(() => {
-    const decoded = decodeCursor(cursor);
-    return decoded.mode === "relevance" ? decoded.ranked : undefined;
-  }).pipe(Result.getOrUndefined);
-};
+  return yield* decodeCursor(cursor).pipe(
+    Effect.map((decoded) =>
+      decoded.mode === "relevance" ? decoded.ranked : undefined
+    ),
+    Effect.orElseSucceed(() => undefined)
+  );
+});
 
 export interface ShuffleWalkPosition {
   page: string | null;
@@ -140,16 +143,16 @@ export const encodeShuffleCursor = (
     )
   );
 
-export const decodeShuffleCursor = (
+export const decodeShuffleCursor = Effect.fnUntraced(function* (
   seed: number,
   cursor: string | undefined
-): ShuffleApiCursor => {
+): Effect.fn.Return<ShuffleApiCursor, V1Error> {
   if (!cursor) {
     return { mode: "start" };
   }
-  const parsed = parseBase64Json(cursor);
+  const parsed = yield* parseBase64Json(cursor);
   if (parsed?.mode !== "shuffle" || parsed.seed !== seed) {
-    throw invalidCursor();
+    return yield* Effect.fail(invalidCursor());
   }
   if (parsed.position && typeof parsed.position === "object") {
     const position = parsed.position as Record<string, unknown>;
@@ -168,8 +171,8 @@ export const decodeShuffleCursor = (
   if (isFiniteNumber(parsed.rank) && typeof parsed.id === "string") {
     return { mode: "after", rank: parsed.rank, id: parsed.id };
   }
-  throw invalidCursor();
-};
+  return yield* Effect.fail(invalidCursor());
+});
 
 export const isAfterShuffleAnchor = (
   seed: number,
@@ -192,13 +195,15 @@ export type ChangesCursor =
 export const encodeChangesCursor = (cursor: ChangesCursor): string =>
   btoa(JSON.stringify({ v: 2, ...cursor }));
 
-export const decodeChangesCursor = (cursor?: string): ChangesCursor => {
+export const decodeChangesCursor = Effect.fnUntraced(function* (
+  cursor?: string
+): Effect.fn.Return<ChangesCursor, V1Error> {
   if (!cursor) {
     return { phase: "cards", cursor: null };
   }
-  const value = parseBase64Json(cursor);
+  const value = yield* parseBase64Json(cursor);
   if (value?.v !== 2) {
-    throw invalidCursor();
+    return yield* Effect.fail(invalidCursor());
   }
   if (
     value.phase === "cards" &&
@@ -221,5 +226,5 @@ export const decodeChangesCursor = (cursor?: string): ChangesCursor => {
       };
     }
   }
-  throw invalidCursor();
-};
+  return yield* Effect.fail(invalidCursor());
+});

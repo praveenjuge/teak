@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, test } from "bun:test";
 import { documentSize, type Value } from "@teak/api/appApi/wireValue";
+import { Effect } from "effect";
 import { listTags } from "../tags/queries";
 import { callApp, callV1 } from "../test/readCalls";
 import { doc, type Scenario, scenario, userDoc } from "../test/vaultScenario";
@@ -242,7 +243,7 @@ describe("tags", () => {
         tagRow(`tag${String(index).padStart(3, "0")}`)
       )
     );
-    const listing = listTags(local.stores);
+    const listing = Effect.runSync(listTags(local.stores));
     expect(listing.isComplete).toBe(true);
     expect(listing.items).toHaveLength(600);
     expect(listing.items.at(-1)).toEqual({ name: "tag599", count: 1 });

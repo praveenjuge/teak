@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { Effect } from "effect";
 import {
   decodeChangesCursor,
   decodeCursor,
@@ -14,8 +15,10 @@ import {
 
 const raw = (value: unknown) => btoa(JSON.stringify(value));
 
-const refused = (decode: () => unknown) =>
-  expect(decode).toThrow("Query parameter `cursor` is invalid");
+const refused = (decode: () => Effect.Effect<unknown, unknown>) =>
+  expect(() => Effect.runSync(decode())).toThrow(
+    "Query parameter `cursor` is invalid"
+  );
 
 describe("list, match and relevance cursors", () => {
   test("read back what they wrote", () => {
@@ -26,14 +29,18 @@ describe("list, match and relevance cursors", () => {
       { mode: "match", anchor: { id: "k1", savedAt: 5 } },
       { mode: "relevance", offset: 20, ranked: true },
     ] as const) {
-      expect(decodeCursor(encodeCursor(cursor))).toEqual(cursor);
+      expect(Effect.runSync(decodeCursor(encodeCursor(cursor)))).toEqual(
+        cursor
+      );
     }
-    expect(decodeCursor()).toEqual({ mode: "start" });
+    expect(Effect.runSync(decodeCursor())).toEqual({ mode: "start" });
   });
 
   test("floor a relevance offset at zero", () => {
     expect(
-      decodeCursor(raw({ mode: "relevance", offset: -3.5, ranked: false }))
+      Effect.runSync(
+        decodeCursor(raw({ mode: "relevance", offset: -3.5, ranked: false }))
+      )
     ).toEqual({ mode: "relevance", offset: 0, ranked: false });
   });
 
@@ -60,12 +67,16 @@ describe("shuffle cursors", () => {
       mode: "walk",
       position: { segment: 2, page: null },
     } as const;
-    expect(decodeShuffleCursor(7, encodeShuffleCursor(7, walk))).toEqual(walk);
+    expect(
+      Effect.runSync(decodeShuffleCursor(7, encodeShuffleCursor(7, walk)))
+    ).toEqual(walk);
     const after = { mode: "after", rank: 0.25, id: "k1" } as const;
-    expect(decodeShuffleCursor(7, encodeShuffleCursor(7, after))).toEqual(
-      after
-    );
-    expect(decodeShuffleCursor(7, undefined)).toEqual({ mode: "start" });
+    expect(
+      Effect.runSync(decodeShuffleCursor(7, encodeShuffleCursor(7, after)))
+    ).toEqual(after);
+    expect(Effect.runSync(decodeShuffleCursor(7, undefined))).toEqual({
+      mode: "start",
+    });
   });
 
   test("refuse another seed's cursor, or a position that isn't one", () => {
@@ -91,9 +102,14 @@ describe("changes cursors", () => {
       { phase: "tombstones" },
       { phase: "tombstones", after: { creationTime: 3, deletedAt: 4 } },
     ] as const) {
-      expect(decodeChangesCursor(encodeChangesCursor(cursor))).toEqual(cursor);
+      expect(
+        Effect.runSync(decodeChangesCursor(encodeChangesCursor(cursor)))
+      ).toEqual(cursor);
     }
-    expect(decodeChangesCursor()).toEqual({ phase: "cards", cursor: null });
+    expect(Effect.runSync(decodeChangesCursor())).toEqual({
+      phase: "cards",
+      cursor: null,
+    });
   });
 
   test("refuse another version, or a phase that isn't the feed's shape", () => {

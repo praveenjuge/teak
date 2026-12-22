@@ -1,5 +1,6 @@
 import type { Doc } from "@teak/api/appApi/model";
 import { MAX_FOLDER_RULES, MAX_FOLDERS_PER_CARD } from "@teak/shared/folders";
+import { Effect } from "effect";
 import { patchCard } from "../cards/cardWrites";
 import {
   autoTagsForJoinedFolders,
@@ -13,9 +14,11 @@ import { ruleTextFor } from "./rules";
 type CardDoc = Doc<"cards">;
 type FolderDoc = Doc<"folders">;
 
-const activeFilingFolders = (ctx: WriteContext): FolderDoc[] => {
+const activeFilingFolders = Effect.fnUntraced(function* (
+  ctx: WriteContext
+): Effect.fn.Return<FolderDoc[]> {
   const found: FolderDoc[] = [];
-  const rows = ctx.docs.all<FolderDoc>(
+  const rows = yield* ctx.docs.all<FolderDoc>(
     folders,
     ctx.docs.sql`WHERE has_rules = 1 ORDER BY creation_time, id`
   );
@@ -33,7 +36,7 @@ const activeFilingFolders = (ctx: WriteContext): FolderDoc[] => {
     }
   }
   return found.sort((a, b) => a.createdAt - b.createdAt);
-};
+});
 
 export interface AutoFileResult {
   filedFolderIds: string[];
@@ -49,19 +52,19 @@ export interface AutoFileResult {
  * card as it will be after the caller's own patch; the caller writes the
  * result with it.
  */
-export const autoFileCard = (
+export const autoFileCard = Effect.fnUntraced(function* (
   ctx: WriteContext,
   card: CardDoc,
   transcript?: string
-): AutoFileResult => {
+): Effect.fn.Return<AutoFileResult> {
   if (card.isDeleted === true) {
     return { filedFolderIds: [] };
   }
-  const filing = activeFilingFolders(ctx);
+  const filing = yield* activeFilingFolders(ctx);
   if (filing.length === 0) {
     return { filedFolderIds: [] };
   }
-  const text = ruleTextFor(ctx, card, transcript);
+  const text = yield* ruleTextFor(ctx, card, transcript);
   const current: string[] = card.folderIds ?? [];
   const next = [...current];
   const filedFolderIds: string[] = [];
@@ -72,10 +75,10 @@ export const autoFileCard = (
     if (next.includes(folder._id)) {
       continue;
     }
-    if (readApplication(ctx, card._id, folder._id)?.filed === true) {
+    if ((yield* readApplication(ctx, card._id, folder._id))?.filed === true) {
       continue;
     }
-    const matches = buildRuleMatcher(ctx, folder.autoFileQuery ?? "");
+    const matches = yield* buildRuleMatcher(ctx, folder.autoFileQuery ?? "");
     if (!matches?.(card, text)) {
       continue;
     }
@@ -85,26 +88,26 @@ export const autoFileCard = (
   if (filedFolderIds.length === 0) {
     return { filedFolderIds };
   }
-  const { tags } = autoTagsForJoinedFolders(ctx, card, next, current);
+  const { tags } = yield* autoTagsForJoinedFolders(ctx, card, next, current);
   return { filedFolderIds, folderIds: next, ...(tags ? { tags } : {}) };
-};
+});
 
-export const applyAutoFileRulesToCard = (
+export const applyAutoFileRulesToCard = Effect.fnUntraced(function* (
   ctx: WriteContext,
   cardId: string
-): string[] => {
-  const card = ctx.docs.get<CardDoc>(cards, cardId);
+): Effect.fn.Return<string[]> {
+  const card = yield* ctx.docs.get<CardDoc>(cards, cardId);
   if (!card || ctx.account.deleting) {
     return [];
   }
-  const result = autoFileCard(ctx, card);
+  const result = yield* autoFileCard(ctx, card);
   if (!result.folderIds) {
     return [];
   }
-  patchCard(ctx, card._id, {
+  yield* patchCard(ctx, card._id, {
     folderIds: result.folderIds as CardDoc["folderIds"],
     ...(result.tags ? { tags: result.tags } : {}),
     updatedAt: ctx.now,
   });
   return result.filedFolderIds;
-};
+});

@@ -13,6 +13,7 @@ import {
   accountWriteRun,
 } from "../account/context";
 import { SETTINGS_APP_WRITES } from "../account/settings";
+import { thrownBy } from "../background/causeMessage";
 import { backgroundContext } from "../background/context";
 import { LINK_PASTE_APP_WRITES } from "../background/links/pasteLinks";
 import { applyBulkCardAction } from "../cards/bulk";
@@ -34,12 +35,7 @@ import { TAG_APP_WRITES } from "../tags/appWrites";
 import { UPLOAD_APP_WRITES } from "../uploads/registry";
 import { type AppWrites, appWrite } from "./appWrite";
 import { refuse, type WriteContext } from "./context";
-import {
-  type PrepareContext,
-  runWrite,
-  vaultWrite,
-  type WriteStores,
-} from "./run";
+import { type PrepareContext, vaultWrite, type WriteStores } from "./run";
 
 const cardType = Schema.Literals(cardTypes as unknown as [string, ...string[]]);
 
@@ -84,7 +80,9 @@ const bulkAction = Schema.Literals(BULK_CARD_ACTIONS);
 const CARD_APP_WRITES: AppWrites = {
   "cards:createCard": appWrite(
     Schema.Struct(createCardArgs),
-    (ctx, args) => createFor(ctx, args).cardId
+    Effect.fnUntraced(function* (ctx, args) {
+      return (yield* createFor(ctx, args)).cardId;
+    })
   ),
   "cards:createCardWithOutcome": appWrite(
     Schema.Struct({
@@ -103,10 +101,10 @@ const CARD_APP_WRITES: AppWrites = {
       value: Schema.optional(Schema.Any),
       tagToRemove: Schema.optional(Schema.String),
     }),
-    (ctx, args) => {
-      updateCardField(ctx, args, { source: "app" });
+    Effect.fnUntraced(function* (ctx, args) {
+      yield* updateCardField(ctx, args, { source: "app" });
       return null;
-    }
+    })
   ),
   "cards:bulkUpdateCards": appWrite(
     Schema.Struct({
@@ -126,25 +124,25 @@ const CARD_APP_WRITES: AppWrites = {
   ),
   "cards:permanentDeleteCard": appWrite(
     Schema.Struct({ id: DocumentId }),
-    (ctx, { id }) => {
-      permanentDeleteCard(ctx, id);
+    Effect.fnUntraced(function* (ctx, { id }) {
+      yield* permanentDeleteCard(ctx, id);
       return null;
-    }
+    })
   ),
   "cards:emptyTrash": appWrite(Schema.Struct({}), (ctx) => emptyTrash(ctx)),
   "cards:setCardPinned": appWrite(
     Schema.Struct({ cardId: DocumentId, pinned: Schema.Boolean }),
-    (ctx, { cardId, pinned }) => {
-      setCardPinned(ctx, cardId, pinned);
+    Effect.fnUntraced(function* (ctx, { cardId, pinned }) {
+      yield* setCardPinned(ctx, cardId, pinned);
       return null;
-    }
+    })
   ),
   "cards:reorderPinnedCards": appWrite(
     Schema.Struct({ cardIds: Schema.mutable(Schema.Array(DocumentId)) }),
-    (ctx, { cardIds }) => {
-      reorderPinnedCards(ctx, cardIds);
+    Effect.fnUntraced(function* (ctx, { cardIds }) {
+      yield* reorderPinnedCards(ctx, cardIds);
       return null;
-    }
+    })
   ),
 };
 
@@ -196,12 +194,6 @@ export const accountContext = (
       session: prepare.session,
       teakUserId,
       vault: stores.vault,
-    },
-    vault: (work) => {
-      if (!teakUserId) {
-        throw refuse("UNAUTHENTICATED", "User must be authenticated");
-      }
-      return runWrite(stores, { ...prepare, teakUserId }, work);
     },
     writing: (work) =>
       teakUserId
@@ -274,11 +266,8 @@ export const appWriteAnswer = Effect.fn("appWriteAnswer")(function* (
     Effect.map((result) =>
       appAnswer(200, toWireJson((result ?? null) as Value))
     ),
-    // D1's own error, or what the write threw, is the failure answered.
-    Effect.catchTag("GlobalDatabaseFailed", (failed) =>
-      appFailureAnswer(failed.cause, "write")
-    ),
-    Effect.catchDefect((defect) => appFailureAnswer(defect, "write"))
+    // D1's own error, or what stopped the write, is the failure answered.
+    Effect.catchCause((cause) => appFailureAnswer(thrownBy(cause), "write"))
   );
 });
 

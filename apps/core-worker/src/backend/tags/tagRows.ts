@@ -1,5 +1,6 @@
 import type { Doc } from "@teak/api/appApi/model";
 import { tagKey } from "@teak/shared/tags";
+import { Effect } from "effect";
 import { writeMeta } from "../vault/meta";
 import { cardSearchTags } from "../vault/schema";
 import type { WriteContext } from "../writes/context";
@@ -36,17 +37,17 @@ const rowFieldsOf = (card: CardDoc) => ({
   sourceUpdatedAt: card.updatedAt,
 });
 
-export const markTagsChanged = (ctx: WriteContext) => {
-  writeMeta(ctx.vault, TAGS_CHANGED_KEY, String(ctx.now));
-};
+export const markTagsChanged = Effect.fnUntraced(function* (ctx: WriteContext) {
+  yield* writeMeta(ctx.vault, TAGS_CHANGED_KEY, String(ctx.now));
+});
 
-export const syncCardTagRows = (
+export const syncCardTagRows = Effect.fnUntraced(function* (
   ctx: WriteContext,
   cardId: string,
   card: CardDoc | null
-) => {
+) {
   const { sql } = ctx.docs;
-  const existing = ctx.docs.all<TagDoc>(
+  const existing = yield* ctx.docs.all<TagDoc>(
     cardSearchTags,
     sql`WHERE card_id = ${cardId} ORDER BY creation_time`
   );
@@ -56,7 +57,7 @@ export const syncCardTagRows = (
   const kept = new Set<string>();
   for (const row of existing) {
     if (!(fields && wanted.has(row.tag)) || kept.has(row.tag)) {
-      ctx.docs.delete(cardSearchTags, row._id);
+      yield* ctx.docs.delete(cardSearchTags, row._id);
       changed = true;
       continue;
     }
@@ -73,19 +74,24 @@ export const syncCardTagRows = (
     }
     if (Object.keys(patch).length > 0) {
       patch.sourceUpdatedAt = fields.sourceUpdatedAt;
-      ctx.docs.patch(cardSearchTags, row._id, patch);
+      yield* ctx.docs.patch(cardSearchTags, row._id, patch);
       changed = true;
     }
   }
   if (fields) {
     for (const [tag, label] of wanted) {
       if (!kept.has(tag)) {
-        ctx.docs.insert(cardSearchTags, { cardId, tag, ...fields, label });
+        yield* ctx.docs.insert(cardSearchTags, {
+          cardId,
+          tag,
+          ...fields,
+          label,
+        });
         changed = true;
       }
     }
   }
   if (changed) {
-    markTagsChanged(ctx);
+    yield* markTagsChanged(ctx);
   }
-};
+});

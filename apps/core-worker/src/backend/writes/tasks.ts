@@ -1,3 +1,4 @@
+import { Effect } from "effect";
 import { ACCOUNT_TASKS } from "../account/tasks";
 import { registerDispatchKind } from "../background/dispatch";
 import { LINK_TASKS } from "../background/links/pasteLinks";
@@ -17,12 +18,12 @@ export const VAULT_TASKS: VaultTasks = {
 
 registerDispatchKind("vaultTask", {
   delivery: "task",
-  run: (ctx, row) => {
+  run: Effect.fnUntraced(function* (ctx, row) {
     const { args, name } = row.params as VaultTaskParams;
     const run = VAULT_TASKS[name];
     if (!run) {
-      throw new Error(`unknown vault task ${name}`);
+      return yield* Effect.die(new Error(`unknown vault task ${name}`));
     }
-    run(ctx, args);
-  },
+    yield* run(ctx, args);
+  }),
 });

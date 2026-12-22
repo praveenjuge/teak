@@ -34,6 +34,7 @@ import {
   DocumentId,
   InvalidCursorError,
   paginationOpts,
+  type ReadError,
 } from "../reads/appApi";
 import type { ReadContext } from "../reads/context";
 import { decodePageCursor } from "../reads/pagination";
@@ -116,6 +117,9 @@ export const searchCardsPaginatedArgs = Schema.Struct({
 
 export type SearchCardsPaginatedArgs = typeof searchCardsPaginatedArgs.Type;
 
+/** Why a search has no page: a refused argument, a bad cursor, no file signing. */
+export type SearchFailure = FilesNotConfigured | InvalidCursorError | ReadError;
+
 const FOLDER_FILTER_SCAN_BATCH = 200;
 const SHUFFLE_ROW_LIMIT = 2000;
 
@@ -125,7 +129,9 @@ const emptyPage = (): SearchPage => ({
   continueCursor: null,
 });
 
-const decodeOffset = (cursor: string | null): number => {
+const decodeOffset = Effect.fnUntraced(function* (
+  cursor: string | null
+): Effect.fn.Return<number, InvalidCursorError> {
   const position = decodePageCursor<{ offset?: unknown }>(cursor);
   if (position === null) {
     return 0;
@@ -135,10 +141,10 @@ const decodeOffset = (cursor: string | null): number => {
   }
   const { offset } = position;
   if (typeof offset !== "number" || !Number.isFinite(offset) || offset < 0) {
-    throw new InvalidCursorError();
+    return yield* Effect.fail(new InvalidCursorError());
   }
   return Math.floor(offset);
-};
+});
 
 /** Cards as finished, without signed URLs: the ordered sorts sign only their page. */
 export const unsigned: AttachCardUrls = (_env, cards) =>
@@ -150,7 +156,7 @@ const orderedSearchPage = Effect.fnUntraced(function* (
   sort: CardOrderSort,
   attach: AttachCardUrls
 ) {
-  const offset = decodeOffset(args.paginationOpts.cursor);
+  const offset = yield* decodeOffset(args.paginationOpts.cursor);
   const ordered = Effect.gen(function* () {
     const found = new Map<string, CardWithUrls>();
     let cursor: string | null = null;
@@ -181,14 +187,12 @@ const orderedSearchPage = Effect.fnUntraced(function* (
   if (readCache && isCacheableOrdering(args)) {
     const ids = yield* readCache.orderedIds(
       orderingKey(ctx, args, sort),
-      Effect.map(Effect.orDie(ordered), (cards) =>
-        cards.map((card) => card._id)
-      )
+      Effect.map(ordered, (cards) => cards.map((card) => card._id))
     );
     total = ids.length;
     pageCards = yield* finishedCards(
       ctx,
-      loadCards(ctx, ids.slice(offset, offset + numItems)),
+      yield* loadCards(ctx, ids.slice(offset, offset + numItems)),
       attach
     );
   } else {
@@ -230,7 +234,7 @@ export const searchPaginated: (
   ctx: ReadContext,
   args: SearchCardsPaginatedArgs,
   attach: AttachCardUrls
-) => Effect.Effect<SearchPage, FilesNotConfigured> = Effect.fn(
+) => Effect.Effect<SearchPage, SearchFailure> = Effect.fn(
   "search.searchPaginated"
 )(function* (
   ctx: ReadContext,
@@ -247,7 +251,7 @@ export const searchPaginated: (
   const { showTrashOnly, createdAtRange: range } = args;
   const sort: CardListSort = normalizeCardListSort(args.sort);
   const order = sort === "oldest" ? "asc" : "desc";
-  const view = expandFolderSearch(
+  const view = yield* expandFolderSearch(
     ctx,
     args.folderId,
     args.searchQuery ?? "",
@@ -257,7 +261,7 @@ export const searchPaginated: (
     return emptyPage();
   }
   const parsed = parseSearchQuery(view.searchQuery);
-  const resolved = resolveSearch(ctx, parsed, {
+  const resolved = yield* resolveSearch(ctx, parsed, {
     archived: args.showArchivedOnly ? "only" : "exclude",
     favoritesOnly: args.favoritesOnly,
     folderId: view.folderId,
@@ -278,12 +282,16 @@ export const searchPaginated: (
   const tag = resolved.tags[0] ?? "";
   const readExpressionText = expressionTextReader(ctx, parsed.expression);
   const keepQualified = (cards: CardDoc[]) =>
-    cards.filter((card) => resolved.matches(card, readExpressionText(card)));
+    Effect.filter(cards, (card) =>
+      Effect.map(readExpressionText(card), (text) =>
+        resolved.matches(card, text)
+      )
+    );
   const numItems = clampPageSize(args.paginationOpts.numItems);
   const { cursor } = args.paginationOpts;
   const endCursor = args.paginationOpts.endCursor;
-  ensureValidRange(range);
-  const visualFilters = normalizeVisualFilterArgs(args);
+  yield* ensureValidRange(range);
+  const visualFilters = yield* normalizeVisualFilterArgs(args);
   const savedAtBounds = range ? { gte: range.start, lt: range.end } : undefined;
   const cardFilters = {
     types,
@@ -294,38 +302,35 @@ export const searchPaginated: (
 
   const shuffle = sort === "shuffle";
   const seed = isShuffleSeed(args.shuffleSeed) ? args.shuffleSeed : 0;
-  const offsetPage = <T>(
+  const offsetPage = Effect.fnUntraced(function* <T>(
     ordered: T[],
-    load: (items: T[]) => MaybeMeaning[]
-  ): Effect.Effect<SearchPage, FilesNotConfigured> => {
-    const offset = Math.min(decodeOffset(cursor), ordered.length);
-    const cards = load(ordered.slice(offset, offset + numItems));
+    load: (items: T[]) => Effect.Effect<MaybeMeaning[]>
+  ): Effect.fn.Return<SearchPage, FilesNotConfigured | InvalidCursorError> {
+    const offset = Math.min(yield* decodeOffset(cursor), ordered.length);
+    const cards = yield* load(ordered.slice(offset, offset + numItems));
     const isDone = ordered.length <= offset + numItems;
-    return Effect.map(finishPage(cards), (page) => ({
-      page,
+    return {
+      page: yield* finishPage(cards),
       isDone,
       continueCursor: offsetCursor(isDone, offset + numItems),
-    }));
-  };
-  const shuffleWalkPage = (
+    };
+  });
+  const shuffleWalkPage = Effect.fnUntraced(function* (
     walk: Omit<ShuffleWalkOptions, "seed" | "includeHidden">,
-    keep?: (cards: CardDoc[]) => CardDoc[]
-  ): Effect.Effect<SearchPage, FilesNotConfigured> => {
-    const result = pageShuffleWalk(
+    keep?: (cards: CardDoc[]) => Effect.Effect<CardDoc[]>
+  ): Effect.fn.Return<SearchPage, FilesNotConfigured | InvalidCursorError> {
+    const result = yield* pageShuffleWalk(
       ctx,
       { ...walk, includeHidden, seed },
       cursor,
       keep ? Math.max(numItems, FOLDER_FILTER_SCAN_BATCH) : numItems
     );
-    return Effect.map(
-      finishPage(keep ? keep(result.cards) : result.cards),
-      (page) => ({
-        page,
-        isDone: result.continueCursor === null,
-        continueCursor: result.continueCursor,
-      })
-    );
-  };
+    return {
+      page: yield* finishPage(keep ? yield* keep(result.cards) : result.cards),
+      isDone: result.continueCursor === null,
+      continueCursor: result.continueCursor,
+    };
+  });
   const inView = (card: CardDoc) => {
     if (showTrashOnly) {
       return card.isDeleted === true;
@@ -345,7 +350,7 @@ export const searchPaginated: (
     const { similarity } = resolved;
     const request = similarityRequest(similarity);
     if (request.kind === "like") {
-      const anchor = loadCard(ctx, request.cardId);
+      const anchor = yield* loadCard(ctx, request.cardId);
       if (!anchor || anchor.isDeleted === true) {
         return emptyPage();
       }
@@ -354,7 +359,7 @@ export const searchPaginated: (
     if (!ranking) {
       return emptyPage();
     }
-    const similar = loadSimilarCards(ctx, {
+    const similar = yield* loadSimilarCards(ctx, {
       userId,
       similarity,
       ranking,
@@ -373,7 +378,9 @@ export const searchPaginated: (
       ordered = similar.sort((a, b) => compareCardsBySavedAt(a, b, sort));
     }
     return yield* offsetPage(ordered, (cards) =>
-      cards.map((card) => ({ ...card, matchedByMeaning: true as const }))
+      Effect.succeed(
+        cards.map((card) => ({ ...card, matchedByMeaning: true as const }))
+      )
     );
   }
 
@@ -394,9 +401,11 @@ export const searchPaginated: (
           favoritesOnly: list.favoritesOnly,
         });
       if (shuffle) {
-        return yield* shuffleWalkPage(list.list, keepFiltered);
+        return yield* shuffleWalkPage(list.list, (cards) =>
+          Effect.succeed(keepFiltered(cards))
+        );
       }
-      const listed = pageKeyed(ctx, cardListRange(list.list, order), {
+      const listed = yield* pageKeyed(ctx, cardListRange(list.list, order), {
         cursor,
         endCursor,
         numItems,
@@ -413,7 +422,7 @@ export const searchPaginated: (
       userId,
       sort,
       seed,
-      offset: clampSearchOffset(decodeOffset(cursor)),
+      offset: clampSearchOffset(yield* decodeOffset(cursor)),
       pageSize: numItems,
       searchQuery,
       visualFilters,
@@ -425,25 +434,29 @@ export const searchPaginated: (
 
   if (tag) {
     const keepTagMatches = (cards: CardDoc[]) =>
-      applyCardLevelFilters(keepQualified(cards).filter(inView), cardFilters);
+      Effect.map(keepQualified(cards), (kept) =>
+        applyCardLevelFilters(kept.filter(inView), cardFilters)
+      );
     const tagRange = (rangeOrder: "asc" | "desc") =>
       tagCardRange(
         { tag, scope, types, favoritesOnly, savedAt: savedAtBounds },
         rangeOrder
       );
     if (shuffle) {
-      const rows = takeRange(ctx, tagRange("desc"), SHUFFLE_ROW_LIMIT);
+      const rows = yield* takeRange(ctx, tagRange("desc"), SHUFFLE_ROW_LIMIT);
       const cardIds = Array.from(new Set(rows.map((row) => row.cardId)));
       return yield* offsetPage(
         shuffleBySeed(cardIds, seed, (id) => id),
-        (pageIds) => keepTagMatches(loadCards(ctx, pageIds))
+        Effect.fnUntraced(function* (pageIds) {
+          return yield* keepTagMatches(yield* loadCards(ctx, pageIds));
+        })
       );
     }
     const filtersCards =
       Boolean(folderId) ||
       visualFilters.hasVisualFilters ||
       resolved.hasCardFilters;
-    const rows = pageKeyed(ctx, tagRange(order), {
+    const rows = yield* pageKeyed(ctx, tagRange(order), {
       cursor,
       endCursor,
       numItems: filtersCards
@@ -452,8 +465,8 @@ export const searchPaginated: (
     });
     return {
       page: yield* finishPage(
-        keepTagMatches(
-          loadCards(
+        yield* keepTagMatches(
+          yield* loadCards(
             ctx,
             rows.rows.map((row) => row.cardId)
           )
@@ -471,18 +484,19 @@ export const searchPaginated: (
     );
 
   if (folderId && shuffle) {
-    const rows = takeRange(ctx, folderRange("desc"), SHUFFLE_ROW_LIMIT);
+    const rows = yield* takeRange(ctx, folderRange("desc"), SHUFFLE_ROW_LIMIT);
     return yield* offsetPage(
       shuffleBySeed(
         rows.map((row) => row.cardId),
         seed,
         (id) => id
       ),
-      (pageIds) =>
-        applyCardLevelFilters(
-          keepQualified(loadCards(ctx, pageIds)),
+      Effect.fnUntraced(function* (pageIds) {
+        return applyCardLevelFilters(
+          yield* keepQualified(yield* loadCards(ctx, pageIds)),
           cardFilters
-        )
+        );
+      })
     );
   }
 
@@ -490,13 +504,13 @@ export const searchPaginated: (
     folderId &&
     (visualFilters.hasVisualFilters || favoritesOnly || resolved.hasCardFilters)
   ) {
-    const rows = pageKeyed(ctx, folderRange(order), {
+    const rows = yield* pageKeyed(ctx, folderRange(order), {
       cursor,
       endCursor,
       numItems: Math.max(numItems, FOLDER_FILTER_SCAN_BATCH),
     });
-    const cards = keepQualified(
-      loadCards(
+    const cards = yield* keepQualified(
+      yield* loadCards(
         ctx,
         rows.rows.map((row) => row.cardId)
       )
@@ -519,7 +533,9 @@ export const searchPaginated: (
         ? sites[0]
         : undefined;
     const keepMatches = (cards: CardDoc[]) =>
-      applyCardLevelFilters(keepQualified(cards), cardFilters);
+      Effect.map(keepQualified(cards), (kept) =>
+        applyCardLevelFilters(kept, cardFilters)
+      );
     if (shuffle) {
       return yield* shuffleWalkPage(
         { scope, favoritesOnly, types: scanTypes, savedAt: savedAtBounds },
@@ -552,27 +568,27 @@ export const searchPaginated: (
       !favoritesOnly &&
       resolved.phrases.length === 0 &&
       !visualFilters.hasVisualFilters;
-    const rows = pageKeyed(ctx, driver, {
+    const rows = yield* pageKeyed(ctx, driver, {
       cursor,
       endCursor,
       numItems: exact ? numItems : Math.max(numItems, FOLDER_FILTER_SCAN_BATCH),
     });
     return {
-      page: yield* finishPage(keepMatches(rows.rows)),
+      page: yield* finishPage(yield* keepMatches(rows.rows)),
       isDone: rows.isDone,
       continueCursor: rows.continueCursor,
     };
   }
 
   if (folderId) {
-    const rows = pageKeyed(ctx, folderRange(order), {
+    const rows = yield* pageKeyed(ctx, folderRange(order), {
       cursor,
       endCursor,
       numItems,
     });
     return {
       page: yield* finishPage(
-        loadCards(
+        yield* loadCards(
           ctx,
           rows.rows.map((row) => row.cardId)
         )
@@ -591,7 +607,7 @@ export const searchPaginated: (
     });
   }
 
-  const listed = pageKeyed(
+  const listed = yield* pageKeyed(
     ctx,
     cardListRange(
       { scope, favoritesOnly, types, savedAt: savedAtBounds },

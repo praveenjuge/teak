@@ -27,9 +27,15 @@ import {
   parsePaletteHex,
 } from "@teak/shared/utils/colorUtils";
 import { assertSafeExternalUrl } from "@teak/shared/utils/safeUrl";
-import { Result } from "effect";
+import { Effect } from "effect";
+import type { ReadError } from "../reads/appApi";
 import { cards } from "../vault/schema";
-import { appError, refuse, type WriteContext } from "../writes/context";
+import {
+  appError,
+  checked,
+  refuse,
+  type WriteContext,
+} from "../writes/context";
 import {
   queueBackendEvent,
   queueCardProcessing,
@@ -101,24 +107,24 @@ interface UpdateResult {
 export const HIGHLIGHTED_URL_MESSAGE =
   "Remove this link's highlights before changing its URL";
 
-export const validateTextCardContent = (content: string): string =>
-  Result.try(() => validateMarkdownContent(content)).pipe(
-    Result.getOrElse((error) => {
-      if (error instanceof MarkdownContentError) {
-        throw refuse(error.code, error.message);
-      }
-      throw error;
-    })
+export const validateTextCardContent = (
+  content: string
+): Effect.Effect<string, ReadError> =>
+  checked(
+    () => validateMarkdownContent(content),
+    (error) =>
+      error instanceof MarkdownContentError
+        ? refuse(error.code, error.message)
+        : null
   );
 
-export const normalizeCardTags = (
+export const normalizeCardTags = Effect.fnUntraced(function* (
   tags: readonly unknown[],
   previousTags: readonly string[] = [],
-  /** Imported tags keep the names their file wrote, `#` and all. */
   { asWritten = false }: { asWritten?: boolean } = {}
-): string[] | undefined => {
+): Effect.fn.Return<string[] | undefined, ReadError> {
   if (tags.some((tag) => typeof tag !== "string")) {
-    throw refuse("INVALID_INPUT", "Tags must be strings");
+    return yield* Effect.fail(refuse("INVALID_INPUT", "Tags must be strings"));
   }
   const named = tags as string[];
   const normalized = normalizeTagList(
@@ -127,31 +133,33 @@ export const normalizeCardTags = (
   );
   const problem = explainInvalidCardTags(normalized, previousTags);
   if (problem) {
-    throw refuse("INVALID_INPUT", problem);
+    return yield* Effect.fail(refuse("INVALID_INPUT", problem));
   }
   return normalized.length > 0 ? normalized : undefined;
-};
+});
 
 export type ReprocessLimitName = "cardReprocessPerCard" | "cardReprocess";
 
-export const assertReprocessAllowed = (
+export const assertReprocessAllowed = Effect.fnUntraced(function* (
   ctx: WriteContext,
   name: ReprocessLimitName,
   result: LimitResult,
   messages: Record<ReprocessLimitName, string>
-): void => {
+): Effect.fn.Return<void, ReadError> {
   if (result.ok) {
     return;
   }
-  throw appError({
-    code: CARD_ERROR_CODES.RATE_LIMITED,
-    message: messages[name],
-    limit: RATE_LIMIT_CONFIG[name].capacity,
-    ...(typeof result.retryAfter === "number"
-      ? { retryAt: ctx.now + result.retryAfter }
-      : {}),
-  });
-};
+  return yield* Effect.fail(
+    appError({
+      code: CARD_ERROR_CODES.RATE_LIMITED,
+      message: messages[name],
+      limit: RATE_LIMIT_CONFIG[name].capacity,
+      ...(typeof result.retryAfter === "number"
+        ? { retryAt: ctx.now + result.retryAfter }
+        : {}),
+    })
+  );
+});
 
 const REPROCESS_LIMIT_MESSAGES: Record<ReprocessLimitName, string> = {
   cardReprocessPerCard: "This card is already queued for reprocessing",
@@ -164,20 +172,20 @@ const REPROCESS_LIMIT_MESSAGES: Record<ReprocessLimitName, string> = {
  * already queued and will pick the edit up, or `"skipped"` once the account
  * spent its refresh budget (refused instead for a new URL).
  */
-const reserveEditReprocess = (
+const reserveEditReprocess = Effect.fnUntraced(function* (
   ctx: WriteContext,
   cardId: string,
   { refuseWhenSpent = false }: { refuseWhenSpent?: boolean } = {}
-): number | null | "skipped" => {
+): Effect.fn.Return<number | null | "skipped", ReadError> {
   const perCardArgs = { key: cardId, reserve: true } as const;
   const accountArgs = { key: ctx.teakUserId, reserve: true } as const;
-  if (!checkLimit(ctx, "cardReprocessPerCard", perCardArgs).ok) {
+  if (!(yield* checkLimit(ctx, "cardReprocessPerCard", perCardArgs)).ok) {
     return null;
   }
-  const account = checkLimit(ctx, "cardReprocess", accountArgs);
+  const account = yield* checkLimit(ctx, "cardReprocess", accountArgs);
   if (!account.ok) {
     if (refuseWhenSpent) {
-      assertReprocessAllowed(
+      yield* assertReprocessAllowed(
         ctx,
         "cardReprocess",
         account,
@@ -186,10 +194,10 @@ const reserveEditReprocess = (
     }
     return "skipped";
   }
-  const perCard = spendLimit(ctx, "cardReprocessPerCard", perCardArgs);
-  const reserved = spendLimit(ctx, "cardReprocess", accountArgs);
+  const perCard = yield* spendLimit(ctx, "cardReprocessPerCard", perCardArgs);
+  const reserved = yield* spendLimit(ctx, "cardReprocess", accountArgs);
   return Math.max(perCard.retryAfter ?? 0, reserved.retryAfter ?? 0);
-};
+});
 
 interface CardEditState {
   card: CardDoc;
@@ -203,29 +211,33 @@ const INVALID_PALETTE_COLOR = {
   message: "A color must be a hex code, such as #FF5500",
 };
 
-const assertPaletteEditable = (card: CardDoc) => {
+const assertPaletteEditable = Effect.fnUntraced(function* (card: CardDoc) {
   if (card.type !== "palette") {
-    throw refuse(
-      "TYPE_MISMATCH",
-      "Only palette cards have colors you can change"
+    return yield* Effect.fail(
+      refuse("TYPE_MISMATCH", "Only palette cards have colors you can change")
     );
   }
   if (card.isDeleted) {
-    throw refuse(
-      "CONFLICT",
-      "Restore this card from Trash before changing its colors"
+    return yield* Effect.fail(
+      refuse(
+        "CONFLICT",
+        "Restore this card from Trash before changing its colors"
+      )
     );
   }
-};
+});
 
-const paletteEditHex = (card: CardDoc, value: unknown): string => {
-  assertPaletteEditable(card);
+const paletteEditHex = Effect.fnUntraced(function* (
+  card: CardDoc,
+  value: unknown
+): Effect.fn.Return<string, ReadError> {
+  yield* assertPaletteEditable(card);
   const hex = typeof value === "string" ? parsePaletteHex(value) : null;
   if (!hex) {
-    throw appError(INVALID_PALETTE_COLOR);
+    return yield* Effect.fail(appError(INVALID_PALETTE_COLOR));
   }
   return hex;
-};
+});
 
 const setPaletteColors = (
   state: CardEditState,
@@ -237,23 +249,27 @@ const setPaletteColors = (
   state.updateData.colorHues = colorHues;
 };
 
-const assertPaletteSize = (
+const assertPaletteSize = Effect.fnUntraced(function* (
   before: CardDoc["colors"],
   after: CardDoc["colors"]
-) => {
+) {
   if (!after?.length) {
-    throw refuse("INVALID_INPUT", "A palette needs at least one color");
+    return yield* Effect.fail(
+      refuse("INVALID_INPUT", "A palette needs at least one color")
+    );
   }
   if (
     after.length > MAX_PALETTE_COLORS &&
     after.length > (before?.length ?? 0)
   ) {
-    throw refuse(
-      "INVALID_INPUT",
-      `A palette holds up to ${MAX_PALETTE_COLORS} colors`
+    return yield* Effect.fail(
+      refuse(
+        "INVALID_INPUT",
+        `A palette holds up to ${MAX_PALETTE_COLORS} colors`
+      )
     );
   }
-};
+});
 
 const readyArticle = (card: CardDoc) =>
   card.article?.status === "ready" ? card.article : undefined;
@@ -276,20 +292,23 @@ const droppedArticleFields = (card: CardDoc): Record<string, unknown> => {
   };
 };
 
-const discardArticleObjects = (ctx: WriteContext, card: CardDoc) => {
+const discardArticleObjects = Effect.fnUntraced(function* (
+  ctx: WriteContext,
+  card: CardDoc
+) {
   const previous = readyArticle(card);
   if (!previous) {
     return;
   }
-  deleteArticleTextRow(ctx, card._id);
-  queueObjectDeletion(ctx, [previous.textKey, ...previous.imageKeys]);
-};
+  yield* deleteArticleTextRow(ctx, card._id);
+  yield* queueObjectDeletion(ctx, [previous.textKey, ...previous.imageKeys]);
+});
 
-const applyCardFieldEdit = (
+const applyCardFieldEdit = Effect.fnUntraced(function* (
   ctx: WriteContext,
   state: CardEditState,
   { field, value, tagToRemove }: CardFieldEdit
-): boolean => {
+): Effect.fn.Return<boolean, ReadError> {
   const card = state.card;
   const pendingMetadata = (cardType: CardDoc["type"]) =>
     state.processingStatus
@@ -309,7 +328,7 @@ const applyCardFieldEdit = (
       if (typeof nextContent === "string" && card.type === "quote") {
         nextContent = normalizeQuoteContent(nextContent).text;
       } else if (typeof nextContent === "string" && card.type === "text") {
-        nextContent = validateTextCardContent(nextContent);
+        nextContent = yield* validateTextCardContent(nextContent);
       }
       if (nextContent === card.content) {
         return false;
@@ -334,7 +353,7 @@ const applyCardFieldEdit = (
         return false;
       }
       if (card.hasHighlights) {
-        throw refuse("CONFLICT", HIGHLIGHTED_URL_MESSAGE);
+        return yield* Effect.fail(refuse("CONFLICT", HIGHLIGHTED_URL_MESSAGE));
       }
       state.updateData.url = nextUrl;
       const baseStatus = state.processingStatus
@@ -388,7 +407,9 @@ const applyCardFieldEdit = (
     case "metadataTitle": {
       const parsed = parseCardTitle(value);
       if (parsed.kind === "invalid") {
-        throw refuse("INVALID_INPUT", "Title must be a string or null");
+        return yield* Effect.fail(
+          refuse("INVALID_INPUT", "Title must be a string or null")
+        );
       }
       state.updateData.metadataTitle =
         parsed.kind === "title" ? parsed.title : undefined;
@@ -407,7 +428,7 @@ const applyCardFieldEdit = (
 
     case "tags":
       state.updateData.tags = Array.isArray(value)
-        ? normalizeCardTags(value, card.tags)
+        ? yield* normalizeCardTags(value, card.tags)
         : undefined;
       return true;
 
@@ -427,11 +448,11 @@ const applyCardFieldEdit = (
     }
 
     case "addColor": {
-      assertPaletteEditable(card);
+      yield* assertPaletteEditable(card);
       const color =
         typeof value === "string" ? paletteColorFromHex(value) : null;
       if (!color) {
-        throw appError(INVALID_PALETTE_COLOR);
+        return yield* Effect.fail(appError(INVALID_PALETTE_COLOR));
       }
       const hex = normalizeHexColor(color.hex);
       const colors = card.colors ?? [];
@@ -443,7 +464,7 @@ const applyCardFieldEdit = (
     }
 
     case "removeColor": {
-      const hex = paletteEditHex(card, value);
+      const hex = yield* paletteEditHex(card, value);
       const colors = card.colors ?? [];
       const kept = colors.filter(
         (color) => normalizeHexColor(color.hex) !== hex
@@ -456,37 +477,43 @@ const applyCardFieldEdit = (
     }
 
     default:
-      throw new Error(`Unsupported field: ${field satisfies never}`);
+      return yield* Effect.die(
+        new Error(`Unsupported field: ${field satisfies never}`)
+      );
   }
-};
+});
 
-const assertCanMarkDone = (card: CardDoc) => {
+const assertCanMarkDone = Effect.fnUntraced(function* (card: CardDoc) {
   if (card.isDeleted) {
-    throw refuse(
-      "CONFLICT",
-      "Restore this card from Trash before marking it done"
+    return yield* Effect.fail(
+      refuse("CONFLICT", "Restore this card from Trash before marking it done")
     );
   }
   if (card.type !== "link") {
-    throw refuse("TYPE_MISMATCH", "Only link cards can be marked done");
+    return yield* Effect.fail(
+      refuse("TYPE_MISMATCH", "Only link cards can be marked done")
+    );
   }
-};
+});
 
-export const loadOwnedCard = (ctx: WriteContext, cardId: string): CardDoc => {
-  const card = ctx.docs.get<CardDoc>(cards, cardId);
+export const loadOwnedCard = Effect.fnUntraced(function* (
+  ctx: WriteContext,
+  cardId: string
+): Effect.fn.Return<CardDoc, ReadError> {
+  const card = yield* ctx.docs.get<CardDoc>(cards, cardId);
   if (!card) {
-    throw refuse("NOT_FOUND", "Card not found");
+    return yield* Effect.fail(refuse("NOT_FOUND", "Card not found"));
   }
   return card;
-};
+});
 
-export const updateCardFields = (
+export const updateCardFields = Effect.fnUntraced(function* (
   ctx: WriteContext,
   cardId: string,
   edits: CardFieldEdit[],
   options: UpdateOptions = {}
-): UpdateResult => {
-  const card = loadOwnedCard(ctx, cardId);
+): Effect.fn.Return<UpdateResult, ReadError> {
+  const card = yield* loadOwnedCard(ctx, cardId);
   const state: CardEditState = {
     card,
     processingStatus: card.processingStatus as ProcessingStatus | undefined,
@@ -496,7 +523,7 @@ export const updateCardFields = (
 
   let changed = false;
   for (const edit of edits) {
-    if (applyCardFieldEdit(ctx, state, edit)) {
+    if (yield* applyCardFieldEdit(ctx, state, edit)) {
       changed = true;
       state.card = { ...state.card, ...state.updateData } as CardDoc;
     }
@@ -506,11 +533,11 @@ export const updateCardFields = (
     return { pipelineDelayMs: null };
   }
   if ("colors" in state.updateData) {
-    assertPaletteSize(card.colors, state.card.colors);
+    yield* assertPaletteSize(card.colors, state.card.colors);
   }
 
   const reservation = state.shouldSchedulePipeline
-    ? reserveEditReprocess(ctx, cardId, {
+    ? yield* reserveEditReprocess(ctx, cardId, {
         refuseWhenSpent: "url" in state.updateData,
       })
     : null;
@@ -521,7 +548,7 @@ export const updateCardFields = (
   }
   const pipelineDelayMs = reservation === "skipped" ? null : reservation;
 
-  patchCard(ctx, cardId, {
+  yield* patchCard(ctx, cardId, {
     ...state.updateData,
     ...(state.processingStatus
       ? { processingStatus: state.processingStatus }
@@ -529,20 +556,23 @@ export const updateCardFields = (
     updatedAt: ctx.now,
   } as CardPatch);
   if ("url" in state.updateData) {
-    queueObjectDeletion(ctx, card.pageArchive?.storageKey);
-    queueObjectDeletion(ctx, card.pendingPageSnapshotKey);
-    deleteLinkCheckRows(ctx, cardId);
-    discardArticleObjects(ctx, card);
+    yield* queueObjectDeletion(ctx, card.pageArchive?.storageKey);
+    yield* queueObjectDeletion(ctx, card.pendingPageSnapshotKey);
+    yield* deleteLinkCheckRows(ctx, cardId);
+    yield* discardArticleObjects(ctx, card);
   }
 
   if (pipelineDelayMs !== null && !options.deferPipelineSchedule) {
-    queueCardProcessing(ctx, cardId, { delayMs: pipelineDelayMs, reset: true });
+    yield* queueCardProcessing(ctx, cardId, {
+      delayMs: pipelineDelayMs,
+      reset: true,
+    });
   }
 
   return { pipelineDelayMs };
-};
+});
 
-export const updateCardField = (
+export const updateCardField = Effect.fnUntraced(function* (
   ctx: WriteContext,
   {
     cardId,
@@ -556,9 +586,9 @@ export const updateCardField = (
     value?: unknown;
   },
   options: UpdateOptions = {}
-): UpdateResult => {
+): Effect.fn.Return<UpdateResult, ReadError> {
   if (isEditableCardField(field)) {
-    return updateCardFields(
+    return yield* updateCardFields(
       ctx,
       cardId,
       [{ field, value, tagToRemove }],
@@ -566,7 +596,7 @@ export const updateCardField = (
     );
   }
 
-  const card = loadOwnedCard(ctx, cardId);
+  const card = yield* loadOwnedCard(ctx, cardId);
   const updateData: CardPatch & { updatedAt: number } = { updatedAt: ctx.now };
 
   switch (field) {
@@ -593,7 +623,7 @@ export const updateCardField = (
 
     case "restore":
       if (!card.isDeleted) {
-        throw new Error("Card is not deleted");
+        return yield* Effect.die(new Error("Card is not deleted"));
       }
       updateData.isDeleted = undefined;
       updateData.deletedAt = undefined;
@@ -618,7 +648,7 @@ export const updateCardField = (
 
     case "done":
     case "undone":
-      assertCanMarkDone(card);
+      yield* assertCanMarkDone(card);
       if ((field === "done") === (card.completedAt !== undefined)) {
         return { pipelineDelayMs: null };
       }
@@ -626,21 +656,25 @@ export const updateCardField = (
       break;
 
     default:
-      throw new Error(`Unsupported field: ${field satisfies never}`);
+      return yield* Effect.die(
+        new Error(`Unsupported field: ${field satisfies never}`)
+      );
   }
 
   if (field === "restore") {
     if (ctx.account.deleting) {
-      throw refuse(
-        "ACCOUNT_DELETION_IN_PROGRESS",
-        "Account deletion is already in progress"
+      return yield* Effect.fail(
+        refuse(
+          "ACCOUNT_DELETION_IN_PROGRESS",
+          "Account deletion is already in progress"
+        )
       );
     }
-    assertCardCapacity(ctx, ctx.account.hasPremium, cardId);
+    yield* assertCardCapacity(ctx, ctx.account.hasPremium, cardId);
   }
-  patchCard(ctx, cardId, updateData);
+  yield* patchCard(ctx, cardId, updateData);
   if (field === "archive" || field === "delete") {
-    queueBackendEvent(
+    yield* queueBackendEvent(
       ctx,
       field === "archive" ? "card_archived" : "card_deleted",
       ctx.teakUserId,
@@ -649,4 +683,4 @@ export const updateCardField = (
   }
 
   return { pipelineDelayMs: null };
-};
+});

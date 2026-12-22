@@ -1,5 +1,5 @@
 import type { Doc } from "@teak/api/appApi/model";
-import { Schema } from "effect";
+import { Effect, Schema } from "effect";
 import { readOwnCard } from "../cards/reads";
 import { type AppReads, appRead, DocumentId, ReadError } from "../reads/appApi";
 import type { ReadContext } from "../reads/context";
@@ -39,19 +39,22 @@ const importSummary = (job: ImportJobDoc) => ({
   ...(job.completedAt === undefined ? {} : { completedAt: job.completedAt }),
 });
 
-const importFailureSamples = (ctx: ReadContext, jobId: string) => {
+const importFailureSamples = Effect.fnUntraced(function* (
+  ctx: ReadContext,
+  jobId: string
+) {
   if (!ctx.teakUserId) {
-    throw unauthenticated();
+    return yield* Effect.fail(unauthenticated());
   }
-  const job = vaultDocument<ImportJobDoc>(
+  const job = yield* vaultDocument<ImportJobDoc>(
     ctx.vault,
     importJobs,
     ctx.vault.sql`WHERE id = ${jobId} LIMIT 1`
   );
   if (!job) {
-    throw new Error("Import job not found");
+    return yield* Effect.die(new Error("Import job not found"));
   }
-  const items = vaultDocuments<ImportItemDoc>(
+  const items = yield* vaultDocuments<ImportItemDoc>(
     ctx.vault,
     importJobItems,
     ctx.vault
@@ -62,29 +65,40 @@ const importFailureSamples = (ctx: ReadContext, jobId: string) => {
     item: item.content || item.fileName || `Item ${item.sourceIndex + 1}`,
     reason: item.failureReason ?? "Import failed",
   }));
-};
+});
 
-const linkCheck = (ctx: ReadContext, cardId: string) => {
-  if (!readOwnCard(ctx, cardId)) {
+const linkCheck = Effect.fnUntraced(function* (
+  ctx: ReadContext,
+  cardId: string
+) {
+  if (!(yield* readOwnCard(ctx, cardId))) {
     return null;
   }
-  const rows = vaultRows<{ outcome: string | null; checkedAt: number | null }>(
+  const rows = yield* vaultRows<{
+    outcome: string | null;
+    checkedAt: number | null;
+  }>(
     ctx.vault.sql<{
       outcome: string | null;
       checkedAt: number | null;
     }>`SELECT outcome, checked_at AS "checkedAt" FROM link_checks WHERE card_id = ${cardId} LIMIT 2`
   );
   if (rows.length > 1) {
-    throw new Error("unique() query returned more than one result");
+    return yield* Effect.die(
+      new Error("unique() query returned more than one result")
+    );
   }
   const [row] = rows;
   return row?.outcome === "dead" && row.checkedAt !== null
     ? { checkedAt: row.checkedAt, outcome: "dead" as const }
     : null;
-};
+});
 
-const linkPaste = (ctx: ReadContext, jobId: string) => {
-  const job = vaultDocument<LinkPasteDoc>(
+const linkPaste = Effect.fnUntraced(function* (
+  ctx: ReadContext,
+  jobId: string
+) {
+  const job = yield* vaultDocument<LinkPasteDoc>(
     ctx.vault,
     linkPasteJobs,
     ctx.vault.sql`WHERE id = ${jobId} LIMIT 1`
@@ -102,25 +116,31 @@ const linkPaste = (ctx: ReadContext, jobId: string) => {
     omittedOverLimit: job.omittedOverLimit,
     omittedRepeats: job.omittedRepeats,
   };
-};
+});
 
 export const JOBS_READS: AppReads = {
-  "dataExport:getLatestExport": appRead(Schema.Struct({}), (ctx) =>
-    ctx.teakUserId ? readLatestExport(ctx) : null
+  "dataExport:getLatestExport": appRead(
+    Schema.Struct({}),
+    Effect.fnUntraced(function* (ctx) {
+      return ctx.teakUserId ? yield* readLatestExport(ctx) : null;
+    })
   ),
 
-  "dataImport:getLatestImport": appRead(Schema.Struct({}), (ctx) => {
-    if (!ctx.teakUserId) {
-      return null;
-    }
-    const job = vaultDocument<ImportJobDoc>(
-      ctx.vault,
-      importJobs,
-      ctx.vault
-        .sql`ORDER BY created_at DESC, creation_time DESC, id DESC LIMIT 1`
-    );
-    return job ? importSummary(job) : null;
-  }),
+  "dataImport:getLatestImport": appRead(
+    Schema.Struct({}),
+    Effect.fnUntraced(function* (ctx) {
+      if (!ctx.teakUserId) {
+        return null;
+      }
+      const job = yield* vaultDocument<ImportJobDoc>(
+        ctx.vault,
+        importJobs,
+        ctx.vault
+          .sql`ORDER BY created_at DESC, creation_time DESC, id DESC LIMIT 1`
+      );
+      return job ? importSummary(job) : null;
+    })
+  ),
 
   "dataImport:getImportFailureSamples": appRead(
     Schema.Struct({ jobId: DocumentId }),
@@ -129,11 +149,15 @@ export const JOBS_READS: AppReads = {
 
   "card/linkCheck:getLinkCheck": appRead(
     Schema.Struct({ cardId: DocumentId }),
-    (ctx, { cardId }) => (ctx.teakUserId ? linkCheck(ctx, cardId) : null)
+    Effect.fnUntraced(function* (ctx, { cardId }) {
+      return ctx.teakUserId ? yield* linkCheck(ctx, cardId) : null;
+    })
   ),
 
   "card/pasteLinks:getLinkPaste": appRead(
     Schema.Struct({ jobId: DocumentId }),
-    (ctx, { jobId }) => (ctx.teakUserId ? linkPaste(ctx, jobId) : null)
+    Effect.fnUntraced(function* (ctx, { jobId }) {
+      return ctx.teakUserId ? yield* linkPaste(ctx, jobId) : null;
+    })
   ),
 };

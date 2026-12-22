@@ -413,23 +413,23 @@ export const finishedCards = (
 
 const MAX_TEXT_ROWS_PER_CARD = 33;
 
-export const readCardTranscript = (
+export const readCardTranscript = Effect.fnUntraced(function* (
   ctx: Pick<ReadContext, "vault">,
   card: Pick<CardDoc, "_id" | "aiTranscriptCharCount">
-): string | undefined => {
+): Effect.fn.Return<string | undefined> {
   if (card.aiTranscriptCharCount === undefined) {
     return;
   }
-  const rows = vaultDocuments<Doc<"cardTextContents">>(
+  const rows = (yield* vaultDocuments<Doc<"cardTextContents">>(
     ctx.vault,
     cardTextContents,
     ctx.vault
       .sql`WHERE card_id = ${card._id} ORDER BY creation_time, id LIMIT ${MAX_TEXT_ROWS_PER_CARD}`
-  )
+  ))
     .filter((row) => row.kind === "transcript")
     .sort((left, right) => (left.part ?? 0) - (right.part ?? 0));
   return rows.length ? rows.map((row) => row.text).join("") : undefined;
-};
+});
 
 const articleUrls = (
   env: ReadEnv,
@@ -460,7 +460,7 @@ export const finishedCardDetail = Effect.fn("cards.finishedCardDetail")(
     if (!withUrls) {
       return yield* Effect.die(new Error("A card's detail is missing"));
     }
-    const aiTranscript = readCardTranscript(ctx, card);
+    const aiTranscript = yield* readCardTranscript(ctx, card);
     const article = yield* articleUrls(ctx.env, card);
     const detail: CardWithUrls = {
       ...withUrls,

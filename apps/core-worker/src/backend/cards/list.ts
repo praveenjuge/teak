@@ -1,5 +1,6 @@
 import type { CardType } from "@teak/shared/constants";
 import { isCardHidden } from "@teak/shared/tags";
+import type { Effect } from "effect";
 import type { ReadContext } from "../reads/context";
 import { cards, folderCards } from "../vault/schema";
 import {
@@ -98,7 +99,7 @@ export const takeCardList = (
   options: CardListOptions,
   order: "asc" | "desc",
   limit: number
-): CardDoc[] =>
+): Effect.Effect<CardDoc[]> =>
   vaultDocuments<CardDoc>(
     ctx.vault,
     cards,

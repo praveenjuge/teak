@@ -87,7 +87,8 @@ export const registerObjectInVault = (
 ): Promise<boolean> =>
   inVault(
     call,
-    (ctx, registered: boolean) => registered && !ctx.account.closed,
+    (ctx, registered: boolean) =>
+      Effect.succeed(registered && !ctx.account.closed),
     {
       prepare: (bg) => runRejectingAsThrown(registerOwnedObject(bg, args)),
     }

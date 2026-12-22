@@ -3,6 +3,7 @@ import {
   mergeProcessingStages,
   stageFailed,
 } from "@teak/shared/processingStatus";
+import { Effect } from "effect";
 import { patchCard } from "../../../backend/cards/cardWrites";
 import { cards } from "../../../backend/vault/schema";
 import type { WriteContext } from "../../../backend/writes/context";
@@ -22,7 +23,7 @@ const isWaveformBars = (values: number[], count: number) =>
     (value) => Number.isInteger(value) && value >= 0 && value <= 100
   );
 
-export const updateCardMediaFacts = (
+export const updateCardMediaFacts = Effect.fnUntraced(function* (
   ctx: WriteContext,
   args: {
     cardId: string;
@@ -31,7 +32,7 @@ export const updateCardMediaFacts = (
     waveform?: { detail: number[]; grid: number[] };
     width?: number;
   }
-) => {
+) {
   if (
     args.waveform &&
     !(
@@ -39,9 +40,9 @@ export const updateCardMediaFacts = (
       isWaveformBars(args.waveform.detail, FILES_WAVEFORM_BARS.detail)
     )
   ) {
-    throw new Error("invalid_waveform");
+    return yield* Effect.die(new Error("invalid_waveform"));
   }
-  const card = cardOf(ctx, args.cardId);
+  const card = yield* cardOf(ctx, args.cardId);
   if (!card) {
     return null;
   }
@@ -59,14 +60,14 @@ export const updateCardMediaFacts = (
   if (Object.keys(missing).length === 0) {
     return null;
   }
-  patchCard(ctx, args.cardId, {
+  yield* patchCard(ctx, args.cardId, {
     fileMetadata: { ...current, ...missing },
     updatedAt: ctx.now,
   });
   return null;
-};
+});
 
-export const updateCardThumbnail = (
+export const updateCardThumbnail = Effect.fnUntraced(function* (
   ctx: WriteContext,
   args: {
     cardId: string;
@@ -77,13 +78,13 @@ export const updateCardThumbnail = (
     scrubKey?: string;
     thumbnailKey: string;
   }
-) => {
-  const card = cardOf(ctx, args.cardId);
+) {
+  const card = yield* cardOf(ctx, args.cardId);
   if (!card) {
     return null;
   }
   if ((args.scrubKey === undefined) !== (args.scrub === undefined)) {
-    throw new Error("scrub_key_and_size_go_together");
+    return yield* Effect.die(new Error("scrub_key_and_size_go_together"));
   }
   const updates: {
     fileMetadata?: FileMetadata;
@@ -114,19 +115,19 @@ export const updateCardThumbnail = (
         }),
     };
   }
-  patchCard(ctx, args.cardId, updates);
+  yield* patchCard(ctx, args.cardId, updates);
   return null;
-};
+});
 
-export const markCardRenderablesFailed = (
+export const markCardRenderablesFailed = Effect.fnUntraced(function* (
   ctx: WriteContext,
   { cardId, error }: { cardId: string; error: string }
-): null => {
-  const card = cardOf(ctx, cardId);
+): Effect.fn.Return<null> {
+  const card = yield* cardOf(ctx, cardId);
   if (!card) {
     return null;
   }
-  patchCard(ctx, cardId, {
+  yield* patchCard(ctx, cardId, {
     processingStatus: mergeProcessingStages(card.processingStatus, {
       renderables: stageFailed(
         ctx.now,
@@ -136,17 +137,17 @@ export const markCardRenderablesFailed = (
     }),
     updatedAt: ctx.now,
   });
-  queueCardProcessingFailed(ctx, {
+  yield* queueCardProcessingFailed(ctx, {
     cardType: card.type,
     errorClass: error,
     stage: "renderables",
     userId: ctx.teakUserId,
   });
   return null;
-};
+});
 
 /** An image's size and EXIF, and its colors when it has them, in one write. */
-export const updateCardFileMetadata = (
+export const updateCardFileMetadata = Effect.fnUntraced(function* (
   ctx: WriteContext,
   {
     cardId,
@@ -161,12 +162,12 @@ export const updateCardFileMetadata = (
     height: number;
     width: number;
   }
-): null => {
-  const card = cardOf(ctx, cardId);
+): Effect.fn.Return<null> {
+  const card = yield* cardOf(ctx, cardId);
   if (!card) {
     return null;
   }
-  patchCard(ctx, cardId, {
+  yield* patchCard(ctx, cardId, {
     fileMetadata: {
       ...(card.fileMetadata || {}),
       width,
@@ -177,20 +178,20 @@ export const updateCardFileMetadata = (
     updatedAt: ctx.now,
   });
   return null;
-};
+});
 
-export const updateCardFilePreview = (
+export const updateCardFilePreview = Effect.fnUntraced(function* (
   ctx: WriteContext,
   {
     cardId,
     preview,
   }: { cardId: string; preview: NonNullable<FileMetadata["preview"]> }
-): null => {
-  const card = cardOf(ctx, cardId);
+): Effect.fn.Return<null> {
+  const card = yield* cardOf(ctx, cardId);
   if (!card) {
     return null;
   }
-  patchCard(ctx, cardId, {
+  yield* patchCard(ctx, cardId, {
     fileMetadata: {
       ...(card.fileMetadata || {}),
       preview: { ...(card.fileMetadata?.preview || {}), ...preview },
@@ -198,4 +199,4 @@ export const updateCardFilePreview = (
     updatedAt: ctx.now,
   });
   return null;
-};
+});

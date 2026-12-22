@@ -5,9 +5,10 @@ import {
   RecordPartRequest,
   ResumeImportRequest,
 } from "@teak/api/schemas/transfers";
+import { Effect } from "effect";
 import type { V1Write, V1WriteCall } from "../cards/v1/writes";
 import { decodeInput } from "../reads/v1/appBacked";
-import { V1Error, v1Json } from "../reads/v1/envelope";
+import { v1Json } from "../reads/v1/envelope";
 import { appBackedWrite, noContent } from "../writes/v1/appBacked";
 
 const importUpload = (result: unknown) => {
@@ -26,10 +27,11 @@ export const TRANSFER_V1_WRITES: Partial<
     input: (call) => decodeInput(PrepareMultipartUploadRequest, call.body),
   }),
   recordMultipartPart: appBackedWrite("fileUploads:recordMultipartPart", {
-    input: (call) => ({
-      ...decodeInput(RecordPartRequest, call.body),
-      sessionId: call.params.sessionId,
-    }),
+    input: (call) =>
+      Effect.map(decodeInput(RecordPartRequest, call.body), (part) => ({
+        ...part,
+        sessionId: call.params.sessionId,
+      })),
     output: noContent,
   }),
   completeMultipartUpload: appBackedWrite(
@@ -45,10 +47,11 @@ export const TRANSFER_V1_WRITES: Partial<
     output: importUpload,
   }),
   recordImportPart: appBackedWrite("dataImport:recordImportPart", {
-    input: (call) => ({
-      ...decodeInput(RecordPartRequest, call.body),
-      ...jobOf(call, "importId"),
-    }),
+    input: (call) =>
+      Effect.map(decodeInput(RecordPartRequest, call.body), (part) => ({
+        ...part,
+        ...jobOf(call, "importId"),
+      })),
     output: noContent,
   }),
   completeImport: appBackedWrite("importUpload:completeImportUpload", {
@@ -69,7 +72,10 @@ export const TRANSFER_V1_WRITES: Partial<
     input: (call) => jobOf(call, "exportId"),
     output: (link) => {
       if (link === null) {
-        throw new V1Error(404, "NOT_FOUND", "No export ready to download");
+        return v1Json(404, {
+          code: "NOT_FOUND",
+          error: "No export ready to download",
+        });
       }
       return v1Json(200, link);
     },

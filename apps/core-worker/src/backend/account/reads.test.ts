@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, test } from "bun:test";
 import { POLAR_PLAN_IDS } from "@teak/shared/polarPlans";
+import { Effect } from "effect";
 import { USER_ID } from "../test/authKit";
 import { callApp, callV1, session } from "../test/readCalls";
 import {
@@ -79,7 +80,7 @@ beforeAll(async () => {
   world = await scenario();
   await world.put("users", [userDoc({ name: "Stored Name" })]);
   await world.put("cards", cardsOf(3));
-  writeLocale(world.stores.vault, "de");
+  Effect.runSync(writeLocale(world.stores.vault, "de"));
 });
 
 describe("auth", () => {

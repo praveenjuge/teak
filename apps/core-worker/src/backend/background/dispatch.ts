@@ -8,8 +8,9 @@ import {
   MAX_DISPATCH_ITEMS,
   type WorkflowName,
 } from "../../protocol";
+import type { ReadError } from "../reads/appApi";
 import { workflowDispatches } from "../vault/schema";
-import { vaultRun } from "../vault/vaultSql";
+import { outcomeOf, vaultRun } from "../vault/vaultSql";
 import type { WriteContext } from "../writes/context";
 import { insertDispatch } from "../writes/outbox";
 import { causeMessage, runRejectingAsThrown } from "./causeMessage";
@@ -18,7 +19,11 @@ import type { BackgroundContext } from "./context";
 export type DispatchRow = Doc<"workflowDispatches">;
 
 export type DispatchKindSpec = {
-  onFailure?: (ctx: WriteContext, row: DispatchRow, error: string) => void;
+  onFailure?: (
+    ctx: WriteContext,
+    row: DispatchRow,
+    error: string
+  ) => Effect.Effect<void, ReadError>;
 } & (
   | {
       delivery: "workflow";
@@ -26,11 +31,11 @@ export type DispatchKindSpec = {
         ctx: WriteContext,
         row: DispatchRow,
         status: "complete" | "errored"
-      ) => void;
+      ) => Effect.Effect<void, ReadError>;
       prepare?: (
         ctx: WriteContext,
         row: DispatchRow
-      ) => { skip: string } | { terminate: string[] };
+      ) => Effect.Effect<{ skip: string } | { terminate: string[] }, ReadError>;
       staleAfterMs: number;
       workflow: WorkflowName;
     }
@@ -48,7 +53,10 @@ export type DispatchKindSpec = {
     }
   | {
       delivery: "task";
-      run: (ctx: WriteContext, row: DispatchRow) => void;
+      run: (
+        ctx: WriteContext,
+        row: DispatchRow
+      ) => Effect.Effect<unknown, ReadError>;
     }
 );
 
@@ -73,14 +81,14 @@ const DEAD_LETTER_RETRY_MS = 24 * 60 * 60 * 1000;
 registerDispatchKind("deleteObjects", {
   deliveredAfterMs: 60 * 60 * 1000,
   delivery: "delete-objects",
-  onFailure: (ctx, row) => {
-    insertDispatch(ctx, {
+  onFailure: Effect.fnUntraced(function* (ctx, row) {
+    yield* insertDispatch(ctx, {
       delayMs: DEAD_LETTER_RETRY_MS,
       key: "deleteObjects",
       keys: row.keys ?? [],
       kind: "deleteObjects",
     });
-  },
+  }),
 });
 
 export const DISPATCH_RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
@@ -92,13 +100,13 @@ const RECONCILE_EVERY_MS = 60 * 60 * 1000;
 const retryDelayMs = (attempts: number) =>
   Math.min(60 * 60 * 1000, 30_000 * 2 ** Math.max(0, attempts - 1));
 
-const patchRow = (
+const patchRow = Effect.fnUntraced(function* (
   ctx: WriteContext,
   id: string,
   fields: Partial<DispatchRow>
-) => {
-  ctx.docs.patch(workflowDispatches, id, fields);
-};
+) {
+  yield* ctx.docs.patch(workflowDispatches, id, fields);
+});
 
 const readRows = (
   ctx: Pick<WriteContext, "docs">,
@@ -114,35 +122,33 @@ const readRows = (
 const errorText = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
 
-export const runTask = (
+export const runTask = Effect.fnUntraced(function* (
   ctx: WriteContext,
   row: DispatchRow,
   spec: Extract<DispatchKindSpec, { delivery: "task" }>
-) => {
-  ctx.docs.delete(workflowDispatches, row._id);
-  const attempt = Result.try(() => ctx.savepoint(() => spec.run(ctx, row)));
+) {
+  yield* ctx.docs.delete(workflowDispatches, row._id);
+  const attempt = yield* outcomeOf(ctx.savepoint(spec.run(ctx, row)));
   if (Result.isFailure(attempt)) {
-    const error = attempt.failure;
-
-    console.error("[vault] task failed", {
-      error: errorText(error),
+    yield* Effect.logError("[vault] task failed", {
+      error: errorText(attempt.failure),
       kind: row.kind,
     });
   }
-};
+});
 
 type Claimed =
   | { id: string; item: DispatchItem; kind: "item" }
   | { id: string; kind: "call"; row: DispatchRow };
 
-const claimRow = (
+const claimRow = Effect.fnUntraced(function* (
   ctx: WriteContext,
   row: DispatchRow,
   captureEvents: boolean
-): Claimed | null => {
+): Effect.fn.Return<Claimed | null, ReadError> {
   const spec = dispatchSpecFor(row.kind);
   if (!spec) {
-    patchRow(ctx, row._id, {
+    yield* patchRow(ctx, row._id, {
       error: "unknown_dispatch_kind",
       finishedAt: ctx.now,
       state: "failed",
@@ -150,7 +156,7 @@ const claimRow = (
     return null;
   }
   if (spec.delivery === "analytics-event") {
-    ctx.docs.delete(workflowDispatches, row._id);
+    yield* ctx.docs.delete(workflowDispatches, row._id);
     return captureEvents && row.params
       ? {
           id: row._id,
@@ -166,11 +172,11 @@ const claimRow = (
       : null;
   }
   if (spec.delivery === "task") {
-    runTask(ctx, row, spec);
+    yield* runTask(ctx, row, spec);
     return null;
   }
   if (spec.delivery === "delete-objects" || spec.delivery === "call") {
-    patchRow(ctx, row._id, {
+    yield* patchRow(ctx, row._id, {
       attempts: (row.attempts ?? 0) + 1,
       sentAt: ctx.now,
       state: "sent",
@@ -184,17 +190,17 @@ const claimRow = (
         };
   }
   const prepared = spec.prepare
-    ? spec.prepare(ctx, row)
+    ? yield* spec.prepare(ctx, row)
     : { terminate: [] as string[] };
   if ("skip" in prepared) {
-    patchRow(ctx, row._id, {
+    yield* patchRow(ctx, row._id, {
       error: prepared.skip,
       finishedAt: ctx.now,
       state: "done",
     });
     return null;
   }
-  patchRow(ctx, row._id, {
+  yield* patchRow(ctx, row._id, {
     attempts: (row.attempts ?? 0) + 1,
     lastReconciledAt: undefined,
     ...(row.reset ? { reset: undefined } : {}),
@@ -214,65 +220,84 @@ const claimRow = (
     },
     kind: "item",
   };
-};
+});
 
-const claim = (ctx: WriteContext, captureEvents: boolean): Claimed[] => {
-  const rows = readRows(
+const claim = Effect.fnUntraced(function* (
+  ctx: WriteContext,
+  captureEvents: boolean
+): Effect.fn.Return<Claimed[], ReadError> {
+  const rows = yield* readRows(
     ctx,
     ctx.docs.sql`state = ${"pending"} AND not_before <= ${ctx.now}`,
     MAX_DISPATCH_ITEMS
   );
-  return rows.flatMap((row) => {
-    const claimed = claimRow(ctx, row, captureEvents);
-    return claimed ? [claimed] : [];
-  });
-};
+  return yield* Effect.map(
+    Effect.forEach(
+      rows,
+      Effect.fnUntraced(function* (row) {
+        const claimed = yield* claimRow(ctx, row, captureEvents);
+        return claimed ? [claimed] : [];
+      })
+    ),
+    (found) => found.flat()
+  );
+});
 
-const handleRunFailure = (
+const handleRunFailure = Effect.fnUntraced(function* (
   ctx: WriteContext,
   row: DispatchRow,
   error: string
-) => {
-  dispatchSpecFor(row.kind)?.onFailure?.(ctx, row, error);
-};
+) {
+  const spec = dispatchSpecFor(row.kind);
+  if (spec?.onFailure) {
+    yield* spec.onFailure(ctx, row, error);
+  }
+});
 
-const release = (ctx: WriteContext, ids: string[], error: string) => {
+const release = Effect.fnUntraced(function* (
+  ctx: WriteContext,
+  ids: string[],
+  error: string
+) {
   for (const id of ids) {
-    const row = ctx.docs.get<DispatchRow>(workflowDispatches, id);
+    const row = yield* ctx.docs.get<DispatchRow>(workflowDispatches, id);
     if (row?.state !== "sent") {
       continue;
     }
     const attempts = row.attempts ?? 1;
     if (attempts >= MAX_DISPATCH_ATTEMPTS) {
-      patchRow(ctx, id, {
+      yield* patchRow(ctx, id, {
         error: `dispatch_failed:${error}`.slice(0, 300),
         finishedAt: ctx.now,
         state: "failed",
       });
-      console.error("[dispatch] dead-lettered", {
+      yield* Effect.logError("[dispatch] dead-lettered", {
         attempts,
         error: error.slice(0, 200),
         kind: row.kind,
       });
-      handleRunFailure(ctx, row, "dispatch_failed");
+      yield* handleRunFailure(ctx, row, "dispatch_failed");
       continue;
     }
-    patchRow(ctx, id, {
+    yield* patchRow(ctx, id, {
       error: error.slice(0, 300),
       notBefore: ctx.now + retryDelayMs(attempts),
       state: "pending",
     });
   }
-};
+});
 
-const markDelivered = (ctx: WriteContext, ids: string[]) => {
+const markDelivered = Effect.fnUntraced(function* (
+  ctx: WriteContext,
+  ids: string[]
+) {
   for (const id of ids) {
-    const row = ctx.docs.get<DispatchRow>(workflowDispatches, id);
+    const row = yield* ctx.docs.get<DispatchRow>(workflowDispatches, id);
     if (row?.state === "sent") {
-      patchRow(ctx, id, { finishedAt: ctx.now, state: "done" });
+      yield* patchRow(ctx, id, { finishedAt: ctx.now, state: "done" });
     }
   }
-};
+});
 
 const attempt = <A>(run: () => PromiseLike<A>) =>
   Effect.tryPromise({
@@ -321,10 +346,12 @@ const sendItems = Effect.fnUntraced(function* (
     failed = retryable();
     error = errorText(sent.failure);
   }
-  yield* bg.writing((ctx) => {
-    markDelivered(ctx, delivered);
-    release(ctx, failed, error);
-  });
+  yield* bg.writing(
+    Effect.fnUntraced(function* (ctx) {
+      yield* markDelivered(ctx, delivered);
+      yield* release(ctx, failed, error);
+    })
+  );
 });
 
 const runCalls = Effect.fnUntraced(function* (
@@ -337,35 +364,41 @@ const runCalls = Effect.fnUntraced(function* (
       if (spec?.delivery !== "call") {
         return yield* Effect.fail(new Error("not_a_call"));
       }
-      yield* Effect.suspend(() => {
+      yield* Effect.gen(function* () {
         const ran = spec.run(bg, row);
-        return Effect.isEffect(ran) ? ran : attempt(() => ran);
+        yield* Effect.isEffect(ran) ? ran : attempt(() => ran);
       });
-      yield* bg.writing((ctx) => {
-        markDelivered(ctx, [id]);
-      });
+      yield* bg.writing(
+        Effect.fnUntraced(function* (ctx) {
+          yield* markDelivered(ctx, [id]);
+        })
+      );
     }).pipe(
       Effect.catchCause((cause) =>
-        bg.writing((ctx) => {
-          release(ctx, [id], causeMessage(cause));
-        })
+        bg.writing(
+          Effect.fnUntraced(function* (ctx) {
+            yield* release(ctx, [id], causeMessage(cause));
+          })
+        )
       )
     );
   }
 });
 
-const reclaimInterruptedCalls = (ctx: WriteContext) => {
-  const interrupted = readRows(
+const reclaimInterruptedCalls = Effect.fnUntraced(function* (
+  ctx: WriteContext
+) {
+  const interrupted = (yield* readRows(
     ctx,
     ctx.docs.sql`state = ${"sent"} AND sent_at < ${ctx.now - CALL_LEASE_MS}`,
     MAX_DISPATCH_ITEMS
-  ).filter((row) => dispatchSpecFor(row.kind)?.delivery === "call");
-  release(
+  )).filter((row) => dispatchSpecFor(row.kind)?.delivery === "call");
+  yield* release(
     ctx,
     interrupted.map((row) => row._id),
     "interrupted"
   );
-};
+});
 
 export const outboxFlush = Effect.fn("outboxFlush")(function* (
   bg: BackgroundContext
@@ -398,22 +431,20 @@ export const outboxFlush = Effect.fn("outboxFlush")(function* (
 export const flushOutbox = (bg: BackgroundContext): Promise<void> =>
   runRejectingAsThrown(outboxFlush(bg));
 
-export const completeRun = (
+export const completeRun = Effect.fnUntraced(function* (
   ctx: WriteContext,
   {
     error,
     instanceId,
     status,
   }: { error?: string; instanceId: string; status: "complete" | "errored" }
-) => {
-  const row = ctx.docs
-    .all<DispatchRow>(
-      workflowDispatches,
-      ctx.docs.sql`WHERE instance_id = ${instanceId} LIMIT 10`
-    )
-    .find(
-      (candidate) => candidate.state === "pending" || candidate.state === "sent"
-    );
+) {
+  const row = (yield* ctx.docs.all<DispatchRow>(
+    workflowDispatches,
+    ctx.docs.sql`WHERE instance_id = ${instanceId} LIMIT 10`
+  )).find(
+    (candidate) => candidate.state === "pending" || candidate.state === "sent"
+  );
   if (!row) {
     return null;
   }
@@ -422,45 +453,48 @@ export const completeRun = (
     row.state === "sent" &&
     (row.attempts ?? 1) < MAX_DISPATCH_ATTEMPTS
   ) {
-    patchRow(ctx, row._id, {
+    yield* patchRow(ctx, row._id, {
       error: WORKFLOW_INSTANCE_MISSING,
       notBefore: ctx.now,
       state: "pending",
     });
     return null;
   }
-  patchRow(ctx, row._id, {
+  yield* patchRow(ctx, row._id, {
     finishedAt: ctx.now,
     state: status === "complete" ? "done" : "failed",
     ...(error ? { error: error.slice(0, 300) } : {}),
   });
   if (status === "errored") {
-    handleRunFailure(ctx, row, "workflow_failed");
+    yield* handleRunFailure(ctx, row, "workflow_failed");
   }
   const spec = dispatchSpecFor(row.kind);
-  if (spec?.delivery === "workflow") {
-    spec.onRunEnded?.(ctx, row, status);
+  if (spec?.delivery === "workflow" && spec.onRunEnded) {
+    yield* spec.onRunEnded(ctx, row, status);
   }
   return null;
-};
+});
 
 const workflowSpec = (row: DispatchRow) => {
   const spec = dispatchSpecFor(row.kind);
   return spec?.delivery === "workflow" && row.instanceId ? spec : null;
 };
 
-const staleRuns = (ctx: WriteContext): DispatchRow[] =>
-  readRows(
+const staleRuns = Effect.fnUntraced(function* (
+  ctx: WriteContext
+): Effect.fn.Return<DispatchRow[]> {
+  return (yield* readRows(
     ctx,
     ctx.docs
       .sql`state = ${"sent"} AND (last_reconciled_at IS NULL OR last_reconciled_at < ${ctx.now - RECONCILE_EVERY_MS})`,
     1000
-  ).filter((row) => {
+  )).filter((row) => {
     const spec = workflowSpec(row);
     return (
       spec !== null && (row.sentAt ?? ctx.now) < ctx.now - spec.staleAfterMs
     );
   });
+});
 
 export const staleRunsReconcile = Effect.fn("staleRunsReconcile")(function* (
   bg: BackgroundContext
@@ -478,51 +512,53 @@ export const staleRunsReconcile = Effect.fn("staleRunsReconcile")(function* (
       }))
     )
   );
-  yield* bg.writing((ctx) => {
-    const open: string[] = [];
-    for (const ending of endings) {
-      if (ending.status === "running") {
-        open.push(ending.instanceId);
-        continue;
+  yield* bg.writing(
+    Effect.fnUntraced(function* (ctx) {
+      const open: string[] = [];
+      for (const ending of endings) {
+        if (ending.status === "running") {
+          open.push(ending.instanceId);
+          continue;
+        }
+        yield* completeRun(ctx, {
+          instanceId: ending.instanceId,
+          status: ending.status,
+          ...(ending.status === "errored" ? { error: ending.error } : {}),
+        });
       }
-      completeRun(ctx, {
-        instanceId: ending.instanceId,
-        status: ending.status,
-        ...(ending.status === "errored" ? { error: ending.error } : {}),
-      });
-    }
-    for (const row of stale) {
-      if (open.includes(row.instanceId as string)) {
-        patchRow(ctx, row._id, { lastReconciledAt: ctx.now });
+      for (const row of stale) {
+        if (open.includes(row.instanceId as string)) {
+          yield* patchRow(ctx, row._id, { lastReconciledAt: ctx.now });
+        }
       }
-    }
-  });
+    })
+  );
 });
 
 export const reconcileStaleRuns = (bg: BackgroundContext): Promise<void> =>
   runRejectingAsThrown(staleRunsReconcile(bg));
 
-export const pruneOutbox = (ctx: WriteContext) => {
-  const sentDeletes = ctx.docs.all<DispatchRow>(
+export const pruneOutbox = Effect.fnUntraced(function* (ctx: WriteContext) {
+  const sentDeletes = yield* ctx.docs.all<DispatchRow>(
     workflowDispatches,
     ctx.docs
       .sql`WHERE kind = ${"deleteObjects"} AND state = ${"sent"} AND sent_at < ${ctx.now - 60 * 60 * 1000} LIMIT 200`
   );
-  markDelivered(
+  yield* markDelivered(
     ctx,
     sentDeletes.map((row) => row._id)
   );
-  vaultRun(
+  yield* vaultRun(
     ctx.vault
       .sql`DELETE FROM workflow_dispatches WHERE state IN ('done', 'failed') AND finished_at < ${ctx.now - DISPATCH_RETENTION_MS}`
   );
-};
+});
 
-export const nextDispatchAt = (
+export const nextDispatchAt = Effect.fnUntraced(function* (
   ctx: Pick<WriteContext, "docs">
-): number | null => {
-  const [due] = readRows(ctx, ctx.docs.sql`state = ${"pending"}`, 1);
-  const sent = readRows(ctx, ctx.docs.sql`state = ${"sent"}`, 1000);
+): Effect.fn.Return<number | null> {
+  const [due] = yield* readRows(ctx, ctx.docs.sql`state = ${"pending"}`, 1);
+  const sent = yield* readRows(ctx, ctx.docs.sql`state = ${"sent"}`, 1000);
   const checks = sent.flatMap((row) => {
     const spec = workflowSpec(row);
     if (!spec) {
@@ -546,4 +582,4 @@ export const nextDispatchAt = (
     (at): at is number => typeof at === "number"
   );
   return times.length > 0 ? Math.min(...times) : null;
-};
+});

@@ -6,7 +6,7 @@ import {
   SIMILAR_MIN_SCORE,
 } from "@teak/shared/search/semantic";
 import { tokenizeSearchInput } from "@teak/shared/search/tokenization";
-import { Schema } from "effect";
+import { Effect, Schema } from "effect";
 import type { CardDoc } from "../cards/finish";
 import { appRead } from "../reads/appApi";
 import type { ReadContext } from "../reads/context";
@@ -19,17 +19,17 @@ import { movedTranscriptSearchText } from "./documentSearch";
  * `loadSimilarCards`: cards that pass `keep` and clear the floor, closest
  * first, up to 100.
  */
-export const loadSimilarCards = (
+export const loadSimilarCards = Effect.fnUntraced(function* (
   ctx: Pick<ReadContext, "vault">,
   options: {
     keep: (card: CardDoc, searchableText?: string) => boolean;
     ranking: SemanticRanking;
-    readText?: (card: CardDoc) => string | undefined;
+    readText?: (card: CardDoc) => Effect.Effect<string | undefined>;
     similarity: SearchSimilarity;
     text: string;
     userId: string;
   }
-): CardDoc[] => {
+): Effect.fn.Return<CardDoc[]> {
   const { similarity } = options;
   const words = tokenizeSearchInput(options.text).map((word) =>
     word.toLowerCase()
@@ -53,7 +53,7 @@ export const loadSimilarCards = (
     seen.add(match.cardId);
     return true;
   });
-  const loaded = loadCardMap(
+  const loaded = yield* loadCardMap(
     ctx,
     candidates.map((match) => match.cardId)
   );
@@ -67,8 +67,8 @@ export const loadSimilarCards = (
       continue;
     }
     const searchableText =
-      options.readText?.(card) ??
-      (words.length > 0 ? readTranscript(card) : undefined);
+      (options.readText ? yield* options.readText(card) : undefined) ??
+      (words.length > 0 ? yield* readTranscript(card) : undefined);
     if (!options.keep(card, searchableText)) {
       continue;
     }
@@ -81,7 +81,7 @@ export const loadSimilarCards = (
     cards.push(card);
   }
   return cards;
-};
+});
 
 const ANCHOR_TITLE_MAX = 300;
 
@@ -99,12 +99,12 @@ const anchorTitle = (card: CardDoc): string =>
 
 export const similarAnchorSummary = appRead(
   Schema.Struct({ cardId: Schema.String }),
-  (ctx, { cardId }) => {
-    const card = ctx.teakUserId ? loadCard(ctx, cardId) : null;
+  Effect.fnUntraced(function* (ctx, { cardId }) {
+    const card = ctx.teakUserId ? yield* loadCard(ctx, cardId) : null;
     if (!card || card.isDeleted) {
       return { status: "unavailable" as const };
     }
-    const [embedding] = vaultRows<{ hash: string | null }>(
+    const [embedding] = yield* vaultRows<{ hash: string | null }>(
       ctx.vault.sql<{
         hash: string | null;
       }>`SELECT hash FROM card_embeddings WHERE card_id = ${card._id} LIMIT 1`
@@ -116,5 +116,5 @@ export const similarAnchorSummary = appRead(
           : "ok",
       title: anchorTitle(card),
     };
-  }
+  })
 );

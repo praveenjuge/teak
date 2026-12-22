@@ -13,6 +13,7 @@ import {
 } from "../backend/background/dispatch";
 import { createCardForUser } from "../backend/cards/createCard";
 import { inboundEmailSettings, users } from "../backend/global/schema";
+import type { ReadError } from "../backend/reads/appApi";
 import type { GlobalDb } from "../backend/reads/context";
 import { documentsOfRows } from "../backend/reads/documents";
 import { finalizeUpload } from "../backend/uploads/finalize";
@@ -133,11 +134,11 @@ interface Ingested {
   uploads: PendingAttachment[];
 }
 
-const createBodyCard = (
+const createBodyCard = Effect.fnUntraced(function* (
   ctx: WriteContext,
   plan: Exclude<EmailCardPlan, { kind: "empty" }>
-) =>
-  createCardForUser(
+) {
+  return (yield* createCardForUser(
     ctx,
     plan.kind === "link"
       ? {
@@ -158,9 +159,10 @@ const createBodyCard = (
       source: "email",
       ...(plan.kind === "link" && plan.notes ? { skipResave: true } : {}),
     }
-  ).cardId;
+  )).cardId;
+});
 
-const ingestWrite = (
+const ingestWrite = Effect.fnUntraced(function* (
   ctx: WriteContext,
   {
     attachments,
@@ -171,13 +173,16 @@ const ingestWrite = (
     messageKey: string;
     plan: EmailCardPlan;
   }
-): Ingested => {
-  const [existing] = ctx.docs.all<ReceiptDoc>(
+): Effect.fn.Return<Ingested, ReadError> {
+  const [existing] = yield* ctx.docs.all<ReceiptDoc>(
     inboundEmailReceipts,
     ctx.docs.sql`WHERE message_key = ${messageKey} LIMIT 1`
   );
   if (existing) {
-    queueInboundEvent(ctx, { event: "email_received", outcome: "duplicate" });
+    yield* queueInboundEvent(ctx, {
+      event: "email_received",
+      outcome: "duplicate",
+    });
     const uploads = (existing.pendingAttachments ?? []).filter(
       (attachment) =>
         attachment.state !== "done" && attachment.state !== "dropped"
@@ -208,9 +213,12 @@ const ingestWrite = (
     uploads: [],
   });
 
-  if (!spendLimit(ctx, "inboundEmailPerAccount", { key: ctx.teakUserId }).ok) {
-    receipt("dropped_rate", []);
-    queueInboundEvent(ctx, {
+  if (
+    !(yield* spendLimit(ctx, "inboundEmailPerAccount", { key: ctx.teakUserId }))
+      .ok
+  ) {
+    yield* receipt("dropped_rate", []);
+    yield* queueInboundEvent(ctx, {
       event: "email_received",
       outcome: "dropped_rate",
     });
@@ -219,22 +227,22 @@ const ingestWrite = (
 
   const cardIds: string[] = [];
   if (plan.kind !== "empty") {
-    const attempt = Result.try(() =>
-      cardIds.push(ctx.savepoint(() => createBodyCard(ctx, plan)))
+    const attempt = yield* Effect.result(
+      ctx.savepoint(createBodyCard(ctx, plan))
     );
-    if (Result.isFailure(attempt)) {
-      const error = attempt.failure;
-
-      if (errorCode(error) !== CARD_ERROR_CODES.CARD_LIMIT_REACHED) {
+    if (Result.isSuccess(attempt)) {
+      cardIds.push(attempt.success);
+    } else {
+      if (errorCode(attempt.failure) !== CARD_ERROR_CODES.CARD_LIMIT_REACHED) {
         // RATE_LIMITED included: nothing is kept, and the sender retries.
-        throw error;
+        return yield* Effect.fail(attempt.failure);
       }
-      receipt("dropped_limit", []);
-      queueInboundEvent(ctx, {
+      yield* receipt("dropped_limit", []);
+      yield* queueInboundEvent(ctx, {
         event: "email_received",
         outcome: "dropped_limit",
       });
-      queueBackendEvent(ctx, "card_limit_reached", ctx.teakUserId, {
+      yield* queueBackendEvent(ctx, "card_limit_reached", ctx.teakUserId, {
         source: "email",
       });
       return dropped();
@@ -247,10 +255,10 @@ const ingestWrite = (
     queueInboundEvent(ctx, { event: "email_attachment_skipped", reason });
   for (const attachment of attachments.slice(0, MAX_ATTACHMENTS)) {
     if (atLimit) {
-      skip("limit");
+      yield* skip("limit");
       continue;
     }
-    const result = Result.try(() =>
+    const result = yield* Effect.result(
       planPendingUpload(ctx, {
         fileName: attachment.fileName,
         fileSize: attachment.size,
@@ -272,18 +280,18 @@ const ingestWrite = (
       const code = errorCode(error);
       if (code === CARD_ERROR_CODES.CARD_LIMIT_REACHED) {
         atLimit = true;
-        skip("limit");
+        yield* skip("limit");
       } else if (code && code in FILE_SKIP_REASONS) {
-        skip(FILE_SKIP_REASONS[code] as "format" | "size");
+        yield* skip(FILE_SKIP_REASONS[code] as "format" | "size");
       } else {
-        throw error;
+        return yield* Effect.fail(error);
       }
     }
   }
 
   const saved = cardIds.length > 0 || pending.length > 0;
-  const receiptId = receipt(saved ? "saved" : "empty", cardIds, pending);
-  queueInboundEvent(ctx, {
+  const receiptId = yield* receipt(saved ? "saved" : "empty", cardIds, pending);
+  yield* queueInboundEvent(ctx, {
     event: "email_received",
     outcome: saved ? "saved" : "empty",
   });
@@ -293,7 +301,7 @@ const ingestWrite = (
     status: saved ? "saved" : "empty",
     uploads: pending,
   };
-};
+});
 
 const inboundMessageKey = Effect.fnUntraced(function* (
   userId: string,
@@ -582,16 +590,16 @@ registerDispatchKind(RETRY_KIND, {
   },
 });
 
-export const pruneInboundReceipts = (
+export const pruneInboundReceipts = Effect.fnUntraced(function* (
   ctx: WriteContext
-): { deleted: number; hasMore: boolean } => {
-  const expired = vaultRows<{ id: string }>(
+): Effect.fn.Return<{ deleted: number; hasMore: boolean }> {
+  const expired = yield* vaultRows<{ id: string }>(
     ctx.vault.sql<{
       id: string;
     }>`SELECT id FROM inbound_email_receipts WHERE created_at < ${ctx.now - RECEIPT_RETENTION_MS} LIMIT ${PRUNE_BATCH}`
   );
   for (const { id } of expired) {
-    ctx.docs.delete(inboundEmailReceipts, id);
+    yield* ctx.docs.delete(inboundEmailReceipts, id);
   }
   return { deleted: expired.length, hasMore: expired.length === PRUNE_BATCH };
-};
+});

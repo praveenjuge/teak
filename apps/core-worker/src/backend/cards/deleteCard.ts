@@ -1,5 +1,7 @@
 import type { Doc } from "@teak/api/appApi/model";
 import { TRASH_RETENTION_MS } from "@teak/shared/constants";
+import { Effect } from "effect";
+import type { ReadError } from "../reads/appApi";
 import { countTrashedCards } from "../search/reads";
 import {
   cards,
@@ -23,45 +25,51 @@ const EMPTY_TRASH_PAGE_SIZE = 25;
 export const EMPTY_TRASH_RATE_LIMITED_MESSAGE =
   "Trash was emptied a few times just now. Try again in a minute.";
 
-const recordCardTombstone = (ctx: WriteContext, cardId: string) => {
-  ctx.docs.insert(cardTombstones, {
+const recordCardTombstone = Effect.fnUntraced(function* (
+  ctx: WriteContext,
+  cardId: string
+) {
+  yield* ctx.docs.insert(cardTombstones, {
     cardId,
     deletedAt: ctx.now,
   });
-  const expired = ctx.docs.all<Doc<"cardTombstones">>(
+  const expired = yield* ctx.docs.all<Doc<"cardTombstones">>(
     cardTombstones,
     ctx.docs
       .sql`WHERE deleted_at < ${ctx.now - CARD_TOMBSTONE_RETENTION_MS} ORDER BY deleted_at, creation_time LIMIT ${PRUNE_ON_WRITE_LIMIT}`
   );
   for (const row of expired) {
-    ctx.docs.delete(cardTombstones, row._id);
+    yield* ctx.docs.delete(cardTombstones, row._id);
   }
-};
+});
 
-const deleteCardFolderRuleRows = (ctx: WriteContext, cardId: string) => {
-  const applications = ctx.docs.all<Doc<"folderRuleApplications">>(
+const deleteCardFolderRuleRows = Effect.fnUntraced(function* (
+  ctx: WriteContext,
+  cardId: string
+): Effect.fn.Return<void> {
+  const applications = yield* ctx.docs.all<Doc<"folderRuleApplications">>(
     folderRuleApplications,
     ctx.docs
       .sql`WHERE card_id = ${cardId} ORDER BY folder_id, creation_time LIMIT ${FOLDER_RULE_CLEANUP_BATCH_SIZE + 1}`
   );
   for (const row of applications.slice(0, FOLDER_RULE_CLEANUP_BATCH_SIZE)) {
-    ctx.docs.delete(folderRuleApplications, row._id);
+    yield* ctx.docs.delete(folderRuleApplications, row._id);
   }
-  const changes = ctx.docs.all<Doc<"folderRuleRunChanges">>(
+  const changes = yield* ctx.docs.all<Doc<"folderRuleRunChanges">>(
     folderRuleRunChanges,
     ctx.docs
       .sql`WHERE card_id = ${cardId} ORDER BY creation_time LIMIT ${FOLDER_RULE_CLEANUP_BATCH_SIZE + 1}`
   );
   for (const row of changes.slice(0, FOLDER_RULE_CLEANUP_BATCH_SIZE)) {
-    ctx.docs.delete(folderRuleRunChanges, row._id);
+    yield* ctx.docs.delete(folderRuleRunChanges, row._id);
   }
   if (
     applications.length > FOLDER_RULE_CLEANUP_BATCH_SIZE ||
     changes.length > FOLDER_RULE_CLEANUP_BATCH_SIZE
   ) {
-    ctx.schedule(() => deleteCardFolderRuleRows(ctx, cardId));
+    yield* ctx.schedule(deleteCardFolderRuleRows(ctx, cardId));
   }
-};
+});
 
 export const cardStorageObjectKeys = (card: CardDoc): string[] => {
   const metadata = card.metadata as
@@ -111,65 +119,74 @@ export const cardStorageObjectKeys = (card: CardDoc): string[] => {
   );
 };
 
-const deleteCardForever = (ctx: WriteContext, card: CardDoc) => {
-  ctx.docs.delete(cards, card._id);
-  deleteCardFolderRuleRows(ctx, card._id);
-  recordCardTombstone(ctx, card._id);
-  onCardChanged(ctx, card._id, card);
-  queueObjectDeletion(ctx, cardStorageObjectKeys(card));
-};
+const deleteCardForever = Effect.fnUntraced(function* (
+  ctx: WriteContext,
+  card: CardDoc
+) {
+  yield* ctx.docs.delete(cards, card._id);
+  yield* deleteCardFolderRuleRows(ctx, card._id);
+  yield* recordCardTombstone(ctx, card._id);
+  yield* onCardChanged(ctx, card._id, card);
+  yield* queueObjectDeletion(ctx, cardStorageObjectKeys(card));
+});
 
-export const permanentDeleteCard = (
+export const permanentDeleteCard = Effect.fnUntraced(function* (
   ctx: WriteContext,
   cardId: string,
   options: { requireTrashed?: boolean } = {}
-) => {
-  const card = ctx.docs.get<CardDoc>(cards, cardId);
+) {
+  const card = yield* ctx.docs.get<CardDoc>(cards, cardId);
   if (!card) {
-    throw refuse("NOT_FOUND", "Card not found");
+    return yield* Effect.fail(refuse("NOT_FOUND", "Card not found"));
   }
   if (options.requireTrashed && !card.isDeleted) {
-    throw refuse(
-      "NOT_IN_TRASH",
-      "Move the card to Trash before deleting it permanently"
+    return yield* Effect.fail(
+      refuse(
+        "NOT_IN_TRASH",
+        "Move the card to Trash before deleting it permanently"
+      )
     );
   }
-  deleteCardForever(ctx, card);
-};
+  yield* deleteCardForever(ctx, card);
+});
 
-export const emptyTrash = (ctx: WriteContext) => {
-  const limited = spendLimit(ctx, "emptyTrash", { key: ctx.teakUserId });
+export const emptyTrash = Effect.fnUntraced(function* (ctx: WriteContext) {
+  const limited = yield* spendLimit(ctx, "emptyTrash", { key: ctx.teakUserId });
   if (!limited.ok) {
-    throw appError({
-      code: "RATE_LIMITED",
-      message: EMPTY_TRASH_RATE_LIMITED_MESSAGE,
-      retryAt: ctx.now + limited.retryAfter,
-    });
+    return yield* Effect.fail(
+      appError({
+        code: "RATE_LIMITED",
+        message: EMPTY_TRASH_RATE_LIMITED_MESSAGE,
+        retryAt: ctx.now + limited.retryAfter,
+      })
+    );
   }
-  const trash = countTrashedCards(ctx);
+  const trash = yield* countTrashedCards(ctx);
   if (trash.count > 0) {
     const startedAt = ctx.now;
-    const trashed = vaultRows<{ id: string; deletedAt: number | null }>(
+    const trashed = (yield* vaultRows<{ id: string; deletedAt: number | null }>(
       ctx.vault.sql<{
         id: string;
         deletedAt: number | null;
       }>`SELECT id, deleted_at AS "deletedAt" FROM cards WHERE is_deleted = 1 ORDER BY saved_at, creation_time`
-    ).filter((card) => (card.deletedAt ?? 0) <= startedAt);
-    const deletePage = (offset: number) => {
+    )).filter((card) => (card.deletedAt ?? 0) <= startedAt);
+    const deletePage = Effect.fnUntraced(function* (
+      offset: number
+    ): Effect.fn.Return<void, ReadError> {
       for (const { id } of trashed.slice(
         offset,
         offset + EMPTY_TRASH_PAGE_SIZE
       )) {
-        const card = ctx.docs.get<CardDoc>(cards, id);
+        const card = yield* ctx.docs.get<CardDoc>(cards, id);
         if (card?.isDeleted === true && (card.deletedAt ?? 0) <= startedAt) {
-          permanentDeleteCard(ctx, id, { requireTrashed: true });
+          yield* permanentDeleteCard(ctx, id, { requireTrashed: true });
         }
       }
       if (offset + EMPTY_TRASH_PAGE_SIZE < trashed.length) {
-        ctx.schedule(() => deletePage(offset + EMPTY_TRASH_PAGE_SIZE));
+        yield* ctx.schedule(deletePage(offset + EMPTY_TRASH_PAGE_SIZE));
       }
-    };
-    ctx.schedule(() => deletePage(0));
+    });
+    yield* ctx.schedule(deletePage(0));
   }
   return trash;
-};
+});

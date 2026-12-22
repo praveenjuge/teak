@@ -3,6 +3,7 @@ import {
   filesCardKeyPrefix,
   parseFilesKeyPrefix,
 } from "@teak/shared/files/storage";
+import { Effect } from "effect";
 import { type CardPatch, patchCard } from "../../../backend/cards/cardWrites";
 import { cards } from "../../../backend/vault/schema";
 import type { WriteContext } from "../../../backend/writes/context";
@@ -28,7 +29,7 @@ export const ownerKeyPrefix = (ctx: WriteContext, userId: string) =>
  * `assertArchivedRawReference`: a raw payload the Core Worker archived
  * must name this card's own key for that kind and digest.
  */
-export const assertArchivedRawReference = (
+export const assertArchivedRawReference = Effect.fnUntraced(function* (
   ctx: WriteContext,
   card: Pick<CardDoc, "_id">,
   kind: "linkCategory" | "linkPreview",
@@ -36,37 +37,42 @@ export const assertArchivedRawReference = (
     | { raw?: unknown; rawSha256?: string; rawStorageKey?: string }
     | null
     | undefined
-): void => {
+): Effect.fn.Return<void> {
   if (part?.rawStorageKey === undefined || part.raw !== undefined) {
     return;
   }
   const digest = part.rawSha256;
   if (!(digest && /^[a-f0-9]{64}$/.test(digest))) {
-    throw new Error(
-      digest
-        ? "raw_metadata_invalid_key"
-        : "raw_metadata_card_namespace_mismatch"
+    return yield* Effect.die(
+      new Error(
+        digest
+          ? "raw_metadata_invalid_key"
+          : "raw_metadata_card_namespace_mismatch"
+      )
     );
   }
   if (!/^[a-z0-9]+$/i.test(card._id)) {
-    throw new Error("raw_metadata_invalid_key");
+    return yield* Effect.die(new Error("raw_metadata_invalid_key"));
   }
   const key = `${ownerKeyPrefix(ctx, ctx.teakUserId)}/${card._id}/raw-${kind}/${digest}.json`;
   if (part.rawStorageKey !== key) {
-    throw new Error("raw_metadata_card_namespace_mismatch");
+    return yield* Effect.die(new Error("raw_metadata_card_namespace_mismatch"));
   }
-};
+});
 
-export const commitCardStorageSwap = (
+export const commitCardStorageSwap = Effect.fnUntraced(function* (
   ctx: WriteContext,
   cardId: string,
   patch: CardPatch,
   storage: { introduced: string[]; replaced: string[] }
-): boolean => {
-  const committed = patchCard(ctx, cardId, patch);
-  queueObjectDeletion(ctx, committed ? storage.replaced : storage.introduced);
+): Effect.fn.Return<boolean> {
+  const committed = yield* patchCard(ctx, cardId, patch);
+  yield* queueObjectDeletion(
+    ctx,
+    committed ? storage.replaced : storage.introduced
+  );
   return committed;
-};
+});
 
 const collectMediaStorageRefs = (
   mediaItems: StoredLinkPreview["media"] | undefined
@@ -141,7 +147,7 @@ const carryStoredObjects = (
   return replaced;
 };
 
-export const updateCardMetadata = (
+export const updateCardMetadata = Effect.fnUntraced(function* (
   ctx: WriteContext,
   {
     cardId,
@@ -154,8 +160,8 @@ export const updateCardMetadata = (
     refresh?: boolean;
     status: "completed" | "failed";
   }
-) => {
-  const existingCard = cardOf(ctx, cardId);
+) {
+  const existingCard = yield* cardOf(ctx, cardId);
   if (!existingCard) {
     console.error(`Card ${cardId} not found for metadata update`);
     return;
@@ -166,13 +172,13 @@ export const updateCardMetadata = (
       "[linkMetadata] Refresh couldn't read the page; kept the stored preview",
       { cardId, error: linkPreview?.error }
     );
-    return patchCard(ctx, cardId, {
+    return yield* patchCard(ctx, cardId, {
       metadataStatus: "completed",
       updatedAt: ctx.now,
     });
   }
   const next = linkPreview ? { ...linkPreview } : undefined;
-  assertArchivedRawReference(ctx, existingCard, "linkPreview", next);
+  yield* assertArchivedRawReference(ctx, existingCard, "linkPreview", next);
   const replacedRefs = carryStoredObjects(previous, next);
 
   const existingCategory = existingCard.metadata?.linkCategory;
@@ -218,13 +224,13 @@ export const updateCardMetadata = (
     (ref): ref is string =>
       ref !== undefined && ref !== "" && !previousRefs.has(ref)
   );
-  return commitCardStorageSwap(ctx, cardId, updateFields, {
+  return yield* commitCardStorageSwap(ctx, cardId, updateFields, {
     introduced: introducedRefs,
     replaced: replacedRefs,
   });
-};
+});
 
-export const updateCardScreenshot = (
+export const updateCardScreenshot = Effect.fnUntraced(function* (
   ctx: WriteContext,
   {
     cardId,
@@ -241,8 +247,8 @@ export const updateCardScreenshot = (
     screenshotUpdatedAt: number;
     screenshotWidth?: number;
   }
-) => {
-  const card = cardOf(ctx, cardId);
+) {
+  const card = yield* cardOf(ctx, cardId);
   if (card?.type !== "link") {
     return null;
   }
@@ -259,7 +265,7 @@ export const updateCardScreenshot = (
   const sameScreenshot =
     existingLinkPreview.screenshotStorageKey === screenshotStorageKey;
   const bytes = screenshotBytes ?? (sameScreenshot ? previousBytes : undefined);
-  commitCardStorageSwap(
+  yield* commitCardStorageSwap(
     ctx,
     cardId,
     {
@@ -282,9 +288,9 @@ export const updateCardScreenshot = (
     }
   );
   return null;
-};
+});
 
-export const updateCardPreviewImage = (
+export const updateCardPreviewImage = Effect.fnUntraced(function* (
   ctx: WriteContext,
   args: {
     cardId: string;
@@ -294,8 +300,8 @@ export const updateCardPreviewImage = (
     imageUrl: string;
     imageWidth: number;
   }
-) => {
-  const card = cardOf(ctx, args.cardId);
+) {
+  const card = yield* cardOf(ctx, args.cardId);
   const preview = card?.metadata?.linkPreview;
   if (
     card?.type !== "link" ||
@@ -303,10 +309,10 @@ export const updateCardPreviewImage = (
     preview.imageUrl !== args.imageUrl ||
     preview.imageStorageKey
   ) {
-    queueObjectDeletion(ctx, args.imageStorageKey);
+    yield* queueObjectDeletion(ctx, args.imageStorageKey);
     return false;
   }
-  return commitCardStorageSwap(
+  return yield* commitCardStorageSwap(
     ctx,
     args.cardId,
     {
@@ -324,13 +330,13 @@ export const updateCardPreviewImage = (
     },
     { introduced: [args.imageStorageKey], replaced: [] }
   );
-};
+});
 
-export const getCardForLinkFetch = (
+export const getCardForLinkFetch = Effect.fnUntraced(function* (
   ctx: WriteContext,
   { cardId }: { cardId: string }
-) => {
-  const card = cardOf(ctx, cardId);
+) {
+  const card = yield* cardOf(ctx, cardId);
   if (!card) {
     return null;
   }
@@ -343,13 +349,13 @@ export const getCardForLinkFetch = (
       ? { classify: { status: card.processingStatus.classify.status } }
       : undefined,
   };
-};
+});
 
-export const getCardForScreenshot = (
+export const getCardForScreenshot = Effect.fnUntraced(function* (
   ctx: WriteContext,
   { cardId }: { cardId: string }
-) => {
-  const card = cardOf(ctx, cardId);
+) {
+  const card = yield* cardOf(ctx, cardId);
   if (!card) {
     return null;
   }
@@ -370,4 +376,4 @@ export const getCardForScreenshot = (
         }
       : undefined,
   };
-};
+});

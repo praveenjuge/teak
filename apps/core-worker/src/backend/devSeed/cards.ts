@@ -60,20 +60,21 @@ export const SCENARIO_MARKER = "teak-scenario";
 
 type CardDoc = Doc<"cards">;
 
-export const seededCardByUrl = (
+export const seededCardByUrl = Effect.fnUntraced(function* (
   ctx: WriteContext,
   url: string
-): CardDoc | null => {
+): Effect.fn.Return<CardDoc | null> {
   const key = urlKey(url);
   if (!key) {
     return null;
   }
   return (
-    ctx.docs
-      .all<CardDoc>(cards, ctx.docs.sql`WHERE url_key = ${key}`)
-      .find((card) => card.url === url) ?? null
+    (yield* ctx.docs.all<CardDoc>(
+      cards,
+      ctx.docs.sql`WHERE url_key = ${key}`
+    )).find((card) => card.url === url) ?? null
   );
-};
+});
 
 export const link = (
   url: string,

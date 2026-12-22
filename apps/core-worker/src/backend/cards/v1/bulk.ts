@@ -12,10 +12,11 @@ import {
   cardTypes,
 } from "@teak/shared/constants";
 import { isSafeExternalUrl, UnsafeUrlError } from "@teak/shared/utils/safeUrl";
-import { Result } from "effect";
+import { Effect, Result } from "effect";
 import { type ApiCardSource, changeSourceFor } from "../../auth/v1Caller";
 import { isDocumentId, ReadError } from "../../reads/appApi";
 import { cards } from "../../vault/schema";
+import { outcomeOf } from "../../vault/vaultSql";
 import { refuse, type WriteContext } from "../../writes/context";
 import { queueBackendEvent, queueCardProcessing } from "../../writes/outbox";
 import { applyCardAction, normalizeBulkTags } from "../bulk";
@@ -55,35 +56,40 @@ const bulkCardSource = (payload: Record<string, unknown>) => ({
   sourceUrl: payload.sourceUrl as string | undefined,
 });
 
-const assertBulkCreatePayload = (payload: Record<string, unknown>) => {
+const assertBulkCreatePayload = Effect.fnUntraced(function* (
+  payload: Record<string, unknown>
+) {
   const content =
     typeof payload.content === "string" ? payload.content : undefined;
   const url = typeof payload.url === "string" ? payload.url.trim() : undefined;
   const type =
     typeof payload.cardType === "string" ? payload.cardType : undefined;
   if (type && !cardTypes.includes(type as CardType)) {
-    throw refuse(
-      "INVALID_INPUT",
-      "Each create item `cardType` must be a valid card type"
+    return yield* Effect.fail(
+      refuse(
+        "INVALID_INPUT",
+        "Each create item `cardType` must be a valid card type"
+      )
     );
   }
   if (url && !isSafeExternalUrl(url)) {
-    throw refuse(
-      "INVALID_INPUT",
-      "Each create item `url` must use the http or https scheme"
+    return yield* Effect.fail(
+      refuse(
+        "INVALID_INPUT",
+        "Each create item `url` must use the http or https scheme"
+      )
     );
   }
   for (const key of ["pageSnapshotKey", "sourceUrl", "sourceTitle"] as const) {
     if (payload[key] !== undefined && typeof payload[key] !== "string") {
-      throw refuse(
-        "INVALID_INPUT",
-        `Each create item \`${key}\` must be a string`
+      return yield* Effect.fail(
+        refuse("INVALID_INPUT", `Each create item \`${key}\` must be a string`)
       );
     }
   }
   const oversized = explainOversizedText(payload);
   if (oversized) {
-    throw refuse("CONTENT_TOO_LARGE", oversized);
+    return yield* Effect.fail(refuse("CONTENT_TOO_LARGE", oversized));
   }
   const tags = bulkItemTags(payload);
   const createError =
@@ -96,29 +102,34 @@ const assertBulkCreatePayload = (payload: Record<string, unknown>) => {
       tags,
     });
   if (createError) {
-    throw refuse("INVALID_INPUT", createError);
+    return yield* Effect.fail(refuse("INVALID_INPUT", createError));
   }
-};
+});
 
-const requireActiveBulkCard = (ctx: WriteContext, cardId: string): CardDoc => {
-  const card = ctx.docs.get<CardDoc>(cards, cardId);
+const requireActiveBulkCard = Effect.fnUntraced(function* (
+  ctx: WriteContext,
+  cardId: string
+): Effect.fn.Return<CardDoc, ReadError> {
+  const card = yield* ctx.docs.get<CardDoc>(cards, cardId);
   if (!card || card.isDeleted === true) {
-    throw refuse("NOT_FOUND", "Card not found");
+    return yield* Effect.fail(refuse("NOT_FOUND", "Card not found"));
   }
   return card;
-};
+});
 
-const assertBulkUpdatePayload = (
+const assertBulkUpdatePayload = Effect.fnUntraced(function* (
   payload: Record<string, unknown>,
   card: CardDoc
-) => {
+) {
   if (
     payload.url !== undefined &&
     !(typeof payload.url === "string" && isSafeExternalUrl(payload.url.trim()))
   ) {
-    throw refuse(
-      "INVALID_INPUT",
-      "Each update item `url` must be an http or https URL"
+    return yield* Effect.fail(
+      refuse(
+        "INVALID_INPUT",
+        "Each update item `url` must be an http or https URL"
+      )
     );
   }
   if (
@@ -126,27 +137,26 @@ const assertBulkUpdatePayload = (
     card.type !== "text" &&
     !payload.content.trim()
   ) {
-    throw refuse(
-      "INVALID_INPUT",
-      "Text content cannot be empty for this card type"
+    return yield* Effect.fail(
+      refuse("INVALID_INPUT", "Text content cannot be empty for this card type")
     );
   }
   const oversized = explainOversizedText(payload);
   if (oversized) {
-    throw refuse("CONTENT_TOO_LARGE", oversized);
+    return yield* Effect.fail(refuse("CONTENT_TOO_LARGE", oversized));
   }
-};
+});
 
 /**
  * The folders of an `addToFolder`, `removeFromFolder` or `moveToFolder`
  * item, resolved as `applyBulkCardAction` does: a smart folder can't be the
  * target, and moving out of one only adds the card to the target.
  */
-const bulkItemFolders = (
+const bulkItemFolders = Effect.fnUntraced(function* (
   ctx: WriteContext,
   operation: BulkCardOperation,
   payload: Record<string, unknown>
-) => {
+) {
   if (
     operation !== "addToFolder" &&
     operation !== "removeFromFolder" &&
@@ -154,17 +164,17 @@ const bulkItemFolders = (
   ) {
     return null;
   }
-  const folder = requireFolderForUser(ctx, String(payload.folderId));
+  const folder = yield* requireFolderForUser(ctx, String(payload.folderId));
   if (folder.kind === "smart") {
-    throw smartFolderMembership();
+    return yield* Effect.fail(smartFolderMembership());
   }
   const fromFolder =
     operation === "moveToFolder" && typeof payload.fromFolderId === "string"
-      ? requireFolderForUser(ctx, payload.fromFolderId)
+      ? yield* requireFolderForUser(ctx, payload.fromFolderId)
       : undefined;
   const addOnly = operation === "moveToFolder" && onlyAddsToTarget(fromFolder);
   return { addOnly, folder, fromFolder: addOnly ? undefined : fromFolder };
-};
+});
 
 interface BulkArgs {
   acceptedSnapshots: ReadonlySet<string>;
@@ -173,27 +183,27 @@ interface BulkArgs {
   operation: BulkCardOperation;
 }
 
-const runItem = (
+const runItem = Effect.fnUntraced(function* (
   ctx: WriteContext,
   { acceptedSnapshots, cardSource, operation }: BulkArgs,
   item: unknown,
   index: number
-): Record<string, unknown> => {
+): Effect.fn.Return<Record<string, unknown>, ReadError> {
   const problem = bulkItemProblem(operation, item);
   if (problem) {
-    throw refuse("INVALID_INPUT", problem);
+    return yield* Effect.fail(refuse("INVALID_INPUT", problem));
   }
   const payload = item as Record<string, unknown>;
   switch (operation) {
     case "create": {
-      assertBulkCreatePayload(payload);
+      yield* assertBulkCreatePayload(payload);
       let requestedType: CardType | undefined;
       if (typeof payload.cardType === "string") {
         requestedType = payload.cardType as CardType;
       } else if (typeof payload.url === "string" && payload.url.trim()) {
         requestedType = "link";
       }
-      const { cardId, outcome, wasArchived } = createCardForUser(
+      const { cardId, outcome, wasArchived } = yield* createCardForUser(
         ctx,
         {
           content: typeof payload.content === "string" ? payload.content : "",
@@ -223,14 +233,17 @@ const runItem = (
     case "update": {
       const cardId = String(payload.cardId ?? "");
       if (!isCardId(cardId)) {
-        throw refuse("NOT_FOUND", "Card not found");
+        return yield* Effect.fail(refuse("NOT_FOUND", "Card not found"));
       }
       const tags = bulkItemTags(payload);
       const tagError = explainInvalidTags(tags);
       if (tagError) {
-        throw refuse("INVALID_INPUT", tagError);
+        return yield* Effect.fail(refuse("INVALID_INPUT", tagError));
       }
-      assertBulkUpdatePayload(payload, requireActiveBulkCard(ctx, cardId));
+      yield* assertBulkUpdatePayload(
+        payload,
+        yield* requireActiveBulkCard(ctx, cardId)
+      );
       const edits: CardFieldEdit[] = [];
       if (typeof payload.content === "string") {
         edits.push({ field: "content", value: payload.content });
@@ -244,11 +257,11 @@ const runItem = (
       if (tags !== undefined) {
         edits.push({ field: "tags", value: tags });
       }
-      const { pipelineDelayMs } = updateCardFields(ctx, cardId, edits, {
+      const { pipelineDelayMs } = yield* updateCardFields(ctx, cardId, edits, {
         deferPipelineSchedule: true,
       });
       if (pipelineDelayMs !== null) {
-        queueCardProcessing(ctx, cardId, {
+        yield* queueCardProcessing(ctx, cardId, {
           delayMs: pipelineDelayMs,
           reset: true,
         });
@@ -258,7 +271,7 @@ const runItem = (
     default: {
       const cardId = String(payload.cardId ?? "");
       if (!isCardId(cardId)) {
-        throw refuse("NOT_FOUND", "Card not found");
+        return yield* Effect.fail(refuse("NOT_FOUND", "Card not found"));
       }
       let action: BulkCardAction = operation;
       if (operation === "favorite") {
@@ -266,7 +279,7 @@ const runItem = (
       }
       const tags =
         action === "addTags" || action === "removeTags"
-          ? normalizeBulkTags(
+          ? yield* normalizeBulkTags(
               Array.isArray(payload.tags)
                 ? payload.tags.filter(
                     (value): value is string => typeof value === "string"
@@ -276,13 +289,13 @@ const runItem = (
             )
           : undefined;
       if (action !== "delete" && action !== "restore") {
-        requireActiveBulkCard(ctx, cardId);
+        yield* requireActiveBulkCard(ctx, cardId);
       }
-      const folders = bulkItemFolders(ctx, operation, payload);
+      const folders = yield* bulkItemFolders(ctx, operation, payload);
       if (folders?.addOnly) {
         action = "addToFolder";
       }
-      applyCardAction(ctx, {
+      yield* applyCardAction(ctx, {
         cardId,
         action,
         tags,
@@ -293,19 +306,24 @@ const runItem = (
       return { index, status: "success", cardId };
     }
   }
-};
+});
 
-export const executeBulkCards = (ctx: WriteContext, args: BulkArgs) => {
+export const executeBulkCards = Effect.fnUntraced(function* (
+  ctx: WriteContext,
+  args: BulkArgs
+) {
   const results: Record<string, unknown>[] = [];
   const failedIds: string[] = [];
   let succeeded = 0;
   let stoppedAtLimit = false;
 
   for (const [index, item] of args.items.entries()) {
-    const attempted = Result.try(() => {
-      results.push(ctx.savepoint(() => runItem(ctx, args, item, index)));
-      succeeded += 1;
-    });
+    const attempted = yield* outcomeOf(
+      Effect.gen(function* () {
+        results.push(yield* ctx.savepoint(runItem(ctx, args, item, index)));
+        succeeded += 1;
+      })
+    );
     if (Result.isFailure(attempted)) {
       const error = attempted.failure;
       let message = "Bulk operation failed";
@@ -335,7 +353,7 @@ export const executeBulkCards = (ctx: WriteContext, args: BulkArgs) => {
   }
 
   if (stoppedAtLimit) {
-    queueBackendEvent(ctx, "card_limit_reached", ctx.teakUserId, {
+    yield* queueBackendEvent(ctx, "card_limit_reached", ctx.teakUserId, {
       source: args.cardSource,
     });
   }
@@ -349,4 +367,4 @@ export const executeBulkCards = (ctx: WriteContext, args: BulkArgs) => {
       failed: args.items.length - succeeded,
     },
   };
-};
+});

@@ -6,6 +6,7 @@ import {
   MAX_FOLDERS_PER_USER,
   normalizeFolderName,
 } from "@teak/shared/folders";
+import { Effect } from "effect";
 import { insertFolder } from "../../../backend/folders/folders";
 import { readLiveFolders } from "../../../backend/folders/queries";
 import { folders } from "../../../backend/vault/schema";
@@ -37,22 +38,21 @@ export const restoreImportFolderCache = (
   cache.count = snapshot.count;
 };
 
-const liveFolderNamed = (
+const liveFolderNamed = Effect.fnUntraced(function* (
   ctx: WriteContext,
   nameKey: string
-): FolderDoc | undefined =>
-  ctx.docs
-    .all<FolderDoc>(
-      folders,
-      ctx.docs.sql`WHERE name_key = ${nameKey} ORDER BY creation_time, id`
-    )
-    .find((folder) => folder.deletingAt === undefined);
+): Effect.fn.Return<FolderDoc | undefined> {
+  return (yield* ctx.docs.all<FolderDoc>(
+    folders,
+    ctx.docs.sql`WHERE name_key = ${nameKey} ORDER BY creation_time, id`
+  )).find((folder) => folder.deletingAt === undefined);
+});
 
-export const getOrCreateImportFolderIds = (
+export const getOrCreateImportFolderIds = Effect.fnUntraced(function* (
   ctx: WriteContext,
   names: readonly string[],
   cache: ImportFolderCache
-): string[] => {
+): Effect.fn.Return<string[]> {
   const ids: string[] = [];
   for (const raw of names) {
     if (explainInvalidFolderName(raw)) {
@@ -63,13 +63,13 @@ export const getOrCreateImportFolderIds = (
     let id = cache.ids.get(nameKey);
     if (id === undefined) {
       id = null;
-      const existing = liveFolderNamed(ctx, nameKey);
+      const existing = yield* liveFolderNamed(ctx, nameKey);
       if (existing) {
         id = existing.kind === "manual" ? existing._id : null;
       } else {
-        cache.count ??= readLiveFolders(ctx).length;
+        cache.count ??= (yield* readLiveFolders(ctx)).length;
         if (cache.count < MAX_FOLDERS_PER_USER) {
-          id = insertFolder(ctx, name, undefined, undefined);
+          id = yield* insertFolder(ctx, name, undefined, undefined);
           cache.count += 1;
         }
       }
@@ -80,4 +80,4 @@ export const getOrCreateImportFolderIds = (
     }
   }
   return ids.slice(0, MAX_FOLDERS_PER_CARD);
-};
+});

@@ -77,7 +77,7 @@ const searchCards = appRead(
     limit: Schema.optional(Schema.Finite),
     sort: Schema.Literals(["newest", "oldest"]).pipe(Schema.optional),
   }),
-  (ctx, args) => {
+  Effect.fnUntraced(function* (ctx, args) {
     const userId = ctx.teakUserId;
     if (!userId) {
       return [];
@@ -89,15 +89,15 @@ const searchCards = appRead(
     const limit = clampSearchLimit(args.limit);
     const sort = normalizeCardListSort(args.sort);
     const order = sort === "oldest" ? "asc" : "desc";
-    ensureValidRange(range);
-    const visualFilters = normalizeVisualFilterArgs(args);
+    yield* ensureValidRange(range);
+    const visualFilters = yield* normalizeVisualFilterArgs(args);
     const finish = (list: CardDoc[]) => finishedCards(ctx, list);
 
     if (searchQuery?.trim()) {
       const command = resolveQuickSearchCommand(searchQuery);
       if (command) {
         const view = quickCommandList(command, favoritesOnly);
-        const listed = takeCardList(
+        const listed = yield* takeCardList(
           ctx,
           {
             ...view.list,
@@ -108,7 +108,7 @@ const searchCards = appRead(
           order,
           limit
         );
-        return finish(
+        return yield* finish(
           applyCardLevelFilters(keepVisible(listed), {
             types,
             favoritesOnly: view.favoritesOnly,
@@ -123,7 +123,7 @@ const searchCards = appRead(
         createdAtRange: range,
         visualFilters,
       };
-      const found = searchCardsByDocument(ctx, {
+      const found = yield* searchCardsByDocument(ctx, {
         userId,
         searchQuery,
         isDeleted: showTrashOnly ? true : undefined,
@@ -134,7 +134,7 @@ const searchCards = appRead(
         resultFilter: (card) =>
           applyCardLevelFilters([card], filters).length === 1,
       });
-      return finish(
+      return yield* finish(
         applyCardLevelFilters(found, filters)
           .sort((a, b) => compareCardsBySavedAt(a, b, sort))
           .slice(0, limit)
@@ -142,8 +142,8 @@ const searchCards = appRead(
     }
 
     if (visualFilters.hasVisualFilters) {
-      return finish(
-        findVisualMatches(ctx, {
+      return yield* finish(
+        (yield* findVisualMatches(ctx, {
           scope,
           types,
           favoritesOnly,
@@ -151,13 +151,13 @@ const searchCards = appRead(
           visualFilters,
           limit: Math.max(limit * 3, limit + 40),
           sort,
-        }).slice(0, limit)
+        })).slice(0, limit)
       );
     }
 
-    return finish(
+    return yield* finish(
       keepVisible(
-        takeCardList(
+        yield* takeCardList(
           ctx,
           { scope, favoritesOnly, types, savedAt: savedAtOfRange(range) },
           order,
@@ -165,7 +165,7 @@ const searchCards = appRead(
         )
       )
     );
-  }
+  })
 );
 
 const RUNNING_STAGES = new Set(["pending", "in_progress"]);
@@ -215,7 +215,7 @@ const TOP_SITES_MAX_LIMIT = 20;
 
 const listTopSites = appRead(
   Schema.Struct({ limit: Schema.optional(Schema.Finite) }),
-  (ctx, args) => {
+  Effect.fnUntraced(function* (ctx, args) {
     if (!ctx.teakUserId) {
       return [];
     }
@@ -227,8 +227,8 @@ const listTopSites = appRead(
       takeRange(ctx, cardListRange({ types: [type] }, "desc"), count);
     const counts = new Map<string, number>();
     for (const card of keepVisible([
-      ...ofType("link", TOP_SITES_SCAN_LIMIT),
-      ...ofType("text", TOP_SITES_TEXT_SCAN_LIMIT),
+      ...(yield* ofType("link", TOP_SITES_SCAN_LIMIT)),
+      ...(yield* ofType("text", TOP_SITES_TEXT_SCAN_LIMIT)),
     ])) {
       const host = cardUrlHost(card);
       if (host) {
@@ -242,7 +242,7 @@ const listTopSites = appRead(
     }))
       .sort((a, b) => b.count - a.count || a.host.localeCompare(b.host))
       .slice(0, limit);
-  }
+  })
 );
 
 const TRASH_COUNT_BYTES = 8 * 1024 * 1024;
@@ -261,12 +261,14 @@ const TRASHED_CARDS: KeyedRange<CardDoc> = {
  * first. It stops at `TRASH_COUNT_LIMIT` cards or once it has read 8 MiB of
  * them, and a page that stops says there may be more without looking.
  */
-export const countTrashedCards = (ctx: Pick<ReadContext, "vault">) => {
+export const countTrashedCards = Effect.fnUntraced(function* (
+  ctx: Pick<ReadContext, "vault">
+) {
   let count = 0;
   let bytes = 0;
   let cursor: string | null = null;
   while (true) {
-    const batch: RowPage<CardDoc> = pageKeyed(ctx, TRASHED_CARDS, {
+    const batch: RowPage<CardDoc> = yield* pageKeyed(ctx, TRASHED_CARDS, {
       cursor,
       numItems: TRASH_COUNT_BATCH,
     });
@@ -282,28 +284,33 @@ export const countTrashedCards = (ctx: Pick<ReadContext, "vault">) => {
     }
     cursor = batch.continueCursor;
   }
-};
+});
 
-const trashCount = appRead(Schema.Struct({}), (ctx) =>
-  ctx.teakUserId ? countTrashedCards(ctx) : { count: 0, more: false }
+const trashCount = appRead(
+  Schema.Struct({}),
+  Effect.fnUntraced(function* (ctx) {
+    return ctx.teakUserId
+      ? yield* countTrashedCards(ctx)
+      : { count: 0, more: false };
+  })
 );
 
 const findDuplicateCard = appRead(
   Schema.Struct({ url: Schema.String }),
-  (ctx, args) => {
+  Effect.fnUntraced(function* (ctx, args) {
     const userId = ctx.teakUserId;
     const key = urlKey(args.url);
     if (!(userId && key)) {
       return null;
     }
-    const duplicate = vaultDocument<CardDoc>(
+    const duplicate = yield* vaultDocument<CardDoc>(
       ctx.vault,
       cards,
       ctx.vault
         .sql`WHERE url_key = ${key} AND is_deleted IS NULL ORDER BY creation_time DESC, id DESC LIMIT 1`
     );
     return duplicate ? finishedCardDetail(ctx, duplicate) : null;
-  }
+  })
 );
 
 const UNAUTHENTICATED_ERROR = {
@@ -317,7 +324,7 @@ const getFileDownloadUrl = appRead(
     if (!ctx.teakUserId) {
       return yield* Effect.fail(new ReadError(UNAUTHENTICATED_ERROR));
     }
-    const card = loadCard(ctx, args.cardId);
+    const card = yield* loadCard(ctx, args.cardId);
     if (!card) {
       // A plain error, which the app API answers as a 500.
       return yield* Effect.fail(new Error("Card not found"));

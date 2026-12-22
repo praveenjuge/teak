@@ -1,4 +1,4 @@
-import { Schema } from "effect";
+import { Effect, Schema } from "effect";
 import { type AppReads, appRead, DocumentId } from "../reads/appApi";
 import { listCardHighlights } from "./queries";
 
@@ -8,7 +8,10 @@ import { listCardHighlights } from "./queries";
 export const HIGHLIGHT_READS: AppReads = {
   "highlight/highlights:listForCard": appRead(
     Schema.Struct({ cardId: DocumentId }),
-    (ctx, { cardId }) =>
-      ctx.teakUserId ? (listCardHighlights(ctx, cardId) ?? []) : []
+    Effect.fnUntraced(function* (ctx, { cardId }) {
+      return ctx.teakUserId
+        ? ((yield* listCardHighlights(ctx, cardId)) ?? [])
+        : [];
+    })
   ),
 };

@@ -119,7 +119,9 @@ describe("bootstrapUser", () => {
           platform: "web",
         })
     );
-    expect(vaultSetupStartedAt(world.stores.vault)).toBeNumber();
+    expect(
+      Effect.runSync(vaultSetupStartedAt(world.stores.vault))
+    ).toBeNumber();
     const outbox = documents(world, vault.workflowDispatches);
     expect(outbox.map((row) => row.kind)).toEqual([
       "analyticsEvent",

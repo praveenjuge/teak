@@ -1,3 +1,4 @@
+import { Effect } from "effect";
 import type { VaultTasks } from "../writes/taskTypes";
 import {
   runTagOperationBatch,
@@ -5,10 +6,10 @@ import {
 } from "./tagOperations";
 
 export const TAG_TASKS: VaultTasks = {
-  [TAG_OPERATION_BATCH_TASK]: (
+  [TAG_OPERATION_BATCH_TASK]: Effect.fnUntraced(function* (
     ctx,
     { operationId }: { operationId: string }
-  ) => {
-    runTagOperationBatch(ctx, operationId);
-  },
+  ) {
+    yield* runTagOperationBatch(ctx, operationId);
+  }),
 };

@@ -1,6 +1,7 @@
 import type { Doc } from "@teak/api/appApi/model";
 import type { CardType } from "@teak/shared/constants";
 import { shuffleDescends, shuffleStart } from "@teak/shared/search/shuffle";
+import { Effect } from "effect";
 import type { CardDoc } from "../cards/finish";
 import {
   type CardListOptions,
@@ -12,6 +13,7 @@ import {
   scopeArchived,
   scopeDeleted,
 } from "../cards/list";
+import type { InvalidCursorError } from "../reads/appApi";
 import type { ReadContext } from "../reads/context";
 import { decodePageCursor, encodePageCursor } from "../reads/pagination";
 import { cardSearchTags, cards, folderCards } from "../vault/schema";
@@ -135,11 +137,13 @@ export const tagCardRange = (
   };
 };
 
-export const takeRange = <T>(
+export const takeRange = Effect.fnUntraced(function* <T>(
   ctx: Pick<ReadContext, "vault">,
   range: KeyedRange<T>,
   limit: number
-): T[] => pageKeyed(ctx, range, { cursor: null, numItems: limit }).rows;
+): Effect.fn.Return<T[], InvalidCursorError> {
+  return (yield* pageKeyed(ctx, range, { cursor: null, numItems: limit })).rows;
+});
 
 export interface ShuffleWalkOptions {
   favoritesOnly?: boolean;
@@ -226,21 +230,28 @@ const decodeWalk = (seed: number, cursor: string | null): WalkPosition => {
   return { segment: walk.segment, after: walk.after };
 };
 
-export const pageShuffleWalk = (
+export const pageShuffleWalk = Effect.fnUntraced(function* (
   ctx: Pick<ReadContext, "vault">,
   options: ShuffleWalkOptions,
   cursor: string | null,
   numItems: number
-): { cards: CardDoc[]; continueCursor: string | null } => {
+): Effect.fn.Return<
+  { cards: CardDoc[]; continueCursor: string | null },
+  InvalidCursorError
+> {
   const position = decodeWalk(options.seed, cursor);
   const segments = archiveStates(options).length * 2;
   if (position.segment >= segments) {
     return { cards: [], continueCursor: null };
   }
-  const page = pageKeyed(ctx, shuffleSegmentRange(options, position.segment), {
-    cursor: position.after,
-    numItems,
-  });
+  const page = yield* pageKeyed(
+    ctx,
+    shuffleSegmentRange(options, position.segment),
+    {
+      cursor: position.after,
+      numItems,
+    }
+  );
   let next: WalkPosition | null = null;
   if (!page.isDone) {
     next = { segment: position.segment, after: page.continueCursor };
@@ -253,4 +264,4 @@ export const pageShuffleWalk = (
       ? encodePageCursor({ walk: { seed: options.seed, ...next } })
       : null,
   };
-};
+});

@@ -4,6 +4,7 @@ import {
   codePointLength,
   truncateCodePoints,
 } from "@teak/shared/utils/codePoints";
+import { Effect } from "effect";
 import { cardTextContents } from "../../../backend/vault/schema";
 import type { WriteContext } from "../../../backend/writes/context";
 
@@ -55,27 +56,33 @@ const splitTextByBytes = (
 const transcriptPreview = (text: string): string =>
   truncateCodePoints(text.trim(), TRANSCRIPT_PREVIEW_CHARS);
 
-const cardTextRows = (ctx: WriteContext, cardId: string): TextRow[] =>
+const cardTextRows = (
+  ctx: WriteContext,
+  cardId: string
+): Effect.Effect<TextRow[]> =>
   ctx.docs.all<TextRow>(
     cardTextContents,
     ctx.docs
       .sql`WHERE card_id = ${cardId} ORDER BY creation_time, id LIMIT ${MAX_TEXT_ROWS_PER_CARD}`
   );
 
-export const textRowOf = (
+export const textRowOf = Effect.fnUntraced(function* (
   ctx: WriteContext,
   cardId: string,
   kind: "article" | "document"
-): TextRow | null =>
-  cardTextRows(ctx, cardId).find((row) => row.kind === kind) ?? null;
+): Effect.fn.Return<TextRow | null> {
+  return (
+    (yield* cardTextRows(ctx, cardId)).find((row) => row.kind === kind) ?? null
+  );
+});
 
-export const writeTextRow = (
+export const writeTextRow = Effect.fnUntraced(function* (
   ctx: WriteContext,
   existing: TextRow | null,
   row: NewTextRow
-): void => {
+): Effect.fn.Return<void> {
   if (!existing) {
-    ctx.docs.insert(cardTextContents, row);
+    yield* ctx.docs.insert(cardTextContents, row);
     return;
   }
   if (
@@ -84,43 +91,45 @@ export const writeTextRow = (
     existing.charCount !== row.charCount ||
     existing.truncated !== row.truncated
   ) {
-    ctx.docs.replace(cardTextContents, existing._id, row);
+    yield* ctx.docs.replace(cardTextContents, existing._id, row);
   }
-};
+});
 
-const deleteTranscriptRows = (
+const deleteTranscriptRows = Effect.fnUntraced(function* (
   ctx: WriteContext,
   card: Pick<CardDoc, "_id" | "aiTranscriptCharCount">
-) => {
+) {
   if (card.aiTranscriptCharCount === undefined) {
     return;
   }
-  for (const row of cardTextRows(ctx, card._id)) {
+  for (const row of yield* cardTextRows(ctx, card._id)) {
     if (row.kind === "transcript") {
-      ctx.docs.delete(cardTextContents, row._id);
+      yield* ctx.docs.delete(cardTextContents, row._id);
     }
   }
-};
+});
 
 export const CLEARED_TRANSCRIPT = {
   aiTranscriptCharCount: undefined,
   aiTranscriptPreview: undefined,
 } as const;
 
-export const clearCardTranscript = (
+export const clearCardTranscript = Effect.fnUntraced(function* (
   ctx: WriteContext,
   card: Pick<CardDoc, "_id" | "aiTranscriptCharCount">
-): typeof CLEARED_TRANSCRIPT => {
-  deleteTranscriptRows(ctx, card);
+): Effect.fn.Return<typeof CLEARED_TRANSCRIPT> {
+  yield* deleteTranscriptRows(ctx, card);
   return CLEARED_TRANSCRIPT;
-};
+});
 
-export const storeCardTranscript = (
+export const storeCardTranscript = Effect.fnUntraced(function* (
   ctx: WriteContext,
   card: Pick<CardDoc, "_id" | "aiTranscriptCharCount">,
   transcript: string
-): Pick<CardDoc, "aiTranscriptCharCount" | "aiTranscriptPreview"> => {
-  deleteTranscriptRows(ctx, card);
+): Effect.fn.Return<
+  Pick<CardDoc, "aiTranscriptCharCount" | "aiTranscriptPreview">
+> {
+  yield* deleteTranscriptRows(ctx, card);
   if (!transcript) {
     return CLEARED_TRANSCRIPT;
   }
@@ -130,7 +139,7 @@ export const storeCardTranscript = (
   const stored = truncated ? parts.join("") : transcript;
   const charCount = codePointLength(stored);
   for (const [part, text] of parts.entries()) {
-    ctx.docs.insert(cardTextContents, {
+    yield* ctx.docs.insert(cardTextContents, {
       cardId: card._id,
       kind: "transcript",
       text,
@@ -143,4 +152,4 @@ export const storeCardTranscript = (
     aiTranscriptCharCount: charCount,
     aiTranscriptPreview: transcriptPreview(stored),
   };
-};
+});

@@ -11,9 +11,10 @@ import {
   compareCardsBySavedAt,
 } from "@teak/shared/search/sort";
 import { matchesVisualFilters } from "@teak/shared/search/visualFilters";
-import { Effect, Result } from "effect";
+import { Effect } from "effect";
 import type { FilesNotConfigured } from "../cards/fileUrls";
 import type { CardDoc, CardWithUrls } from "../cards/finish";
+import type { ReadError } from "../reads/appApi";
 import type { ReadContext } from "../reads/context";
 import { encodePageCursor } from "../reads/pagination";
 import { cachedRelevanceScores, cachedSemanticRanking } from "./caches";
@@ -27,10 +28,10 @@ import {
   searchCardsByDocument,
   searchCardsByOcrText,
 } from "./documentSearch";
-import type { normalizeVisualFilterArgs } from "./filters";
+import type { VisualFilterState } from "./filters";
 import { type CardSearchDocument, SEARCH_INDEX_RESULT_LIMIT } from "./fts";
 import type { searchCardsPaginatedArgs } from "./paginated";
-import type { resolveSearch } from "./planner";
+import type { ResolvedSearch } from "./planner";
 
 // A keyword search, with meaning matches fused in when a ranking is cached,
 // ordered by date, relevance or a seeded shuffle and paged by offset into
@@ -63,13 +64,13 @@ export interface SearchPageInput {
   offset: number;
   pageSize: number;
   parsed: ReturnType<typeof parseSearchQuery>;
-  readExpressionText: (card: CardDoc) => string | undefined;
-  resolved: NonNullable<ReturnType<typeof resolveSearch>>;
+  readExpressionText: (card: CardDoc) => Effect.Effect<string | undefined>;
+  resolved: ResolvedSearch;
   searchQuery: string;
   seed: number;
   sort: CardListSort;
   userId: string;
-  visualFilters: ReturnType<typeof normalizeVisualFilterArgs>;
+  visualFilters: VisualFilterState;
 }
 
 export const searchPage = Effect.fn("search.searchPage")(function* (
@@ -112,7 +113,7 @@ export const searchPage = Effect.fn("search.searchPage")(function* (
     matchedByMeaning: ReadonlySet<string>
   ) {
     const slice = ordered.slice(offset, offset + pageSize);
-    const loaded = loadCardMap(
+    const loaded = yield* loadCardMap(
       ctx,
       slice.flatMap((candidate) => (candidate.card ? [] : [candidate.cardId]))
     );
@@ -153,23 +154,18 @@ export const searchPage = Effect.fn("search.searchPage")(function* (
           matchesFilters(candidate.card, candidate.searchableText);
     let candidates: SearchCandidate[] = [];
     if (keywordSearch) {
-      candidates = Result.try(() =>
-        searchCandidatesByDocument(ctx, {
-          ...searchArgs,
-          keepDocument,
-          resultFilter: matchesFilters,
-        })
-      ).pipe(
-        Result.getOrElse((error) => {
-          if (!isSearchTooBroad(error)) {
-            throw error;
-          }
-          // Read the index's full 1,024 without filters, then filter.
-          return searchCandidatesByDocument(ctx, {
+      candidates = yield* searchCandidatesByDocument(ctx, {
+        ...searchArgs,
+        keepDocument,
+        resultFilter: matchesFilters,
+      }).pipe(
+        // Read the index's full 1,024 without filters, then filter.
+        Effect.catchIf(isSearchTooBroad, () =>
+          searchCandidatesByDocument(ctx, {
             ...searchArgs,
             limit: SEARCH_INDEX_RESULT_LIMIT,
-          });
-        })
+          })
+        )
       );
     }
     const matched = candidates
@@ -182,7 +178,7 @@ export const searchPage = Effect.fn("search.searchPage")(function* (
         matched.map((candidate) => [candidate.cardId, candidate] as const)
       );
       const meaningMatches = new Map<string, CardDoc>();
-      const { matches: semantic, minScore } = loadSemanticMatches(
+      const { matches: semantic, minScore } = yield* loadSemanticMatches(
         ctx,
         searchArgs,
         ranking,
@@ -235,15 +231,15 @@ export const searchPage = Effect.fn("search.searchPage")(function* (
   }
 
   const searchTexts = new Map<string, string>();
-  const readKeywordMatches = (options: {
+  const readKeywordMatches = Effect.fnUntraced(function* (options: {
     limit: number;
     resultFilter?: typeof matchesFilters;
-  }): CardDoc[] => {
+  }): Effect.fn.Return<CardDoc[], ReadError> {
     const read = { ...searchArgs, ...options, searchTexts };
     if (!resolved.ocrText) {
-      return searchCardsByDocument(ctx, read);
+      return yield* searchCardsByDocument(ctx, read);
     }
-    const imageMatches = searchCardsByOcrText(ctx, {
+    const imageMatches = yield* searchCardsByOcrText(ctx, {
       ...read,
       searchQuery: resolved.ocrText,
     });
@@ -251,24 +247,19 @@ export const searchPage = Effect.fn("search.searchPage")(function* (
       return imageMatches;
     }
     const wordMatches = new Set(
-      searchCardsByDocument(ctx, read).map((card) => card._id)
+      (yield* searchCardsByDocument(ctx, read)).map((card) => card._id)
     );
     return imageMatches.filter((card) => wordMatches.has(card._id));
-  };
+  });
   let searchResults: CardDoc[] = [];
   if (keywordSearch) {
-    searchResults = Result.try(() =>
-      readKeywordMatches({
-        limit: SEARCH_PAGE_CANDIDATE_LIMIT,
-        resultFilter: matchesFilters,
-      })
-    ).pipe(
-      Result.getOrElse((error) => {
-        if (!isSearchTooBroad(error)) {
-          throw error;
-        }
-        return readKeywordMatches({ limit: SEARCH_INDEX_RESULT_LIMIT });
-      })
+    searchResults = yield* readKeywordMatches({
+      limit: SEARCH_PAGE_CANDIDATE_LIMIT,
+      resultFilter: matchesFilters,
+    }).pipe(
+      Effect.catchIf(isSearchTooBroad, () =>
+        readKeywordMatches({ limit: SEARCH_INDEX_RESULT_LIMIT })
+      )
     );
   }
   const uniqueResults = searchResults
@@ -286,7 +277,7 @@ export const searchPage = Effect.fn("search.searchPage")(function* (
       resolved.matchesWords(
         searchTexts.get(card._id) ?? buildCardSearchText(card)
       );
-    const { matches: semantic, minScore } = loadSemanticMatches(
+    const { matches: semantic, minScore } = yield* loadSemanticMatches(
       ctx,
       searchArgs,
       ranking,

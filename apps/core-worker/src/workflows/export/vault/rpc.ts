@@ -1,6 +1,7 @@
 import { RpcTarget } from "cloudflare:workers";
 import type { Doc } from "@teak/api/appApi/model";
 import { MAX_HIGHLIGHTS_PER_CARD } from "@teak/shared/highlights/constants";
+import { Effect } from "effect";
 import { inVault, type VaultCall } from "../../../backend/background/vaultCall";
 import { readLiveFolders } from "../../../backend/folders/queries";
 import {
@@ -84,22 +85,22 @@ const isSnapshotPosition = (value: unknown): value is SnapshotPosition => {
   );
 };
 
-const snapshotPage = (
+const snapshotPage = Effect.fnUntraced(function* (
   ctx: WriteContext,
   {
     cursor,
     jobId,
     numItems,
   }: { cursor: string | null; jobId: string; numItems: number }
-) => {
-  if (!readExportJob(ctx, jobId)) {
-    throw new Error("Export job not found");
+) {
+  if (!(yield* readExportJob(ctx, jobId))) {
+    return yield* Effect.die(new Error("Export job not found"));
   }
   const from = decodePageCursor(cursor, isSnapshotPosition);
   const rows =
     from === "end"
       ? []
-      : ctx.docs.all<CardDoc>(
+      : yield* ctx.docs.all<CardDoc>(
           cards,
           ctx.docs
             .sql`${from ? ctx.docs.sql`WHERE (created_at < ${from.createdAt} OR created_at = ${from.createdAt} AND creation_time < ${from.creationTime} OR created_at = ${from.createdAt} AND creation_time = ${from.creationTime} AND id < ${from.id})` : ctx.docs.sql``} ORDER BY created_at DESC, creation_time DESC, id DESC LIMIT ${Math.max(1, Math.floor(numItems)) + 1}`
@@ -129,7 +130,7 @@ const snapshotPage = (
     cardIds,
     addedBytes,
   };
-};
+});
 
 const loadCardHighlights = (ctx: WriteContext, cardId: string) =>
   ctx.docs.all<HighlightDoc>(
@@ -138,14 +139,14 @@ const loadCardHighlights = (ctx: WriteContext, cardId: string) =>
       .sql`WHERE card_id = ${cardId} ORDER BY created_at, creation_time LIMIT ${MAX_HIGHLIGHTS_PER_CARD * 2}`
   );
 
-const exportHighlights = (
+const exportHighlights = Effect.fnUntraced(function* (
   ctx: WriteContext,
   { cardIds, jobId }: { cardIds: string[]; jobId: string }
-) => {
+) {
   if (cardIds.length > MAX_EXPORT_CARDS_PER_READ) {
-    throw new Error("Too many cards in one read");
+    return yield* Effect.die(new Error("Too many cards in one read"));
   }
-  const job = readExportJob(ctx, jobId);
+  const job = yield* readExportJob(ctx, jobId);
   const found: {
     cardId: string;
     highlights: {
@@ -162,11 +163,11 @@ const exportHighlights = (
       break;
     }
     read += 1;
-    const card = job ? readCard(ctx, cardId) : null;
+    const card = job ? yield* readCard(ctx, cardId) : null;
     if (!(card?.hasHighlights && isActiveCard(card))) {
       continue;
     }
-    const rows = loadCardHighlights(ctx, card._id).map((row) => {
+    const rows = (yield* loadCardHighlights(ctx, card._id)).map((row) => {
       units += row.quote.length + (row.note?.length ?? 0);
       return {
         quote: row.quote,
@@ -180,14 +181,17 @@ const exportHighlights = (
     }
   }
   return { cards: found, read };
-};
+});
 
-const isCanceled = (ctx: WriteContext, jobId: string) => {
-  const job = readExportJob(ctx, jobId);
+const isCanceled = Effect.fnUntraced(function* (
+  ctx: WriteContext,
+  jobId: string
+) {
+  const job = yield* readExportJob(ctx, jobId);
   return Boolean(
     !job || job.cancelRequested || job.status === EXPORT_STATUS.CANCELED
   );
-};
+});
 
 export class ExportVault extends RpcTarget {
   readonly #call: VaultCall;
@@ -206,18 +210,18 @@ export class ExportVault extends RpcTarget {
   }) {
     return inVault(
       this.#call,
-      (ctx, artifactKey: string) => {
-        if (isCanceled(ctx, jobId)) {
+      Effect.fnUntraced(function* (ctx: WriteContext, artifactKey: string) {
+        if (yield* isCanceled(ctx, jobId)) {
           return { canceled: true as const };
         }
-        ctx.docs.patch(exportJobs, jobId, {
+        yield* ctx.docs.patch(exportJobs, jobId, {
           status: EXPORT_STATUS.RUNNING,
           startedAt: ctx.now,
           updatedAt: ctx.now,
           ...(workflowId ? { workflowId } : {}),
         });
         return { canceled: false as const, artifactKey };
-      },
+      }),
       {
         prepare: (bg) =>
           buildArtifactKey(bg.env, bg.teakUserId, jobId, bg.now()),
@@ -234,17 +238,20 @@ export class ExportVault extends RpcTarget {
     processedCount?: number;
     stage?: "snapshotting" | "archiving";
   }) {
-    return inVault(this.#call, (ctx) => {
-      if (!readExportJob(ctx, jobId)) {
+    return inVault(
+      this.#call,
+      Effect.fnUntraced(function* (ctx: WriteContext) {
+        if (!(yield* readExportJob(ctx, jobId))) {
+          return null;
+        }
+        yield* ctx.docs.patch(exportJobs, jobId, {
+          updatedAt: ctx.now,
+          ...(processedCount === undefined ? {} : { processedCount }),
+          ...(stage === undefined ? {} : { stage }),
+        });
         return null;
-      }
-      ctx.docs.patch(exportJobs, jobId, {
-        updatedAt: ctx.now,
-        ...(processedCount === undefined ? {} : { processedCount }),
-        ...(stage === undefined ? {} : { stage }),
-      });
-      return null;
-    });
+      })
+    );
   }
 
   getExportSnapshotPage(args: {
@@ -262,18 +269,27 @@ export class ExportVault extends RpcTarget {
     cardIds: string[];
     jobId: string;
   }) {
-    return inVault(this.#call, (ctx) => {
-      if (cardIds.length > MAX_EXPORT_CARDS_PER_READ) {
-        throw new Error("Too many cards in one read");
-      }
-      if (!readExportJob(ctx, jobId)) {
-        return [];
-      }
-      return cardIds.flatMap((cardId) => {
-        const card = readCard(ctx, cardId);
-        return card && isActiveCard(card) ? [exportCardRow(card)] : [];
-      });
-    });
+    return inVault(
+      this.#call,
+      Effect.fnUntraced(function* (ctx) {
+        if (cardIds.length > MAX_EXPORT_CARDS_PER_READ) {
+          return yield* Effect.die(new Error("Too many cards in one read"));
+        }
+        if (!(yield* readExportJob(ctx, jobId))) {
+          return [];
+        }
+        return yield* Effect.map(
+          Effect.forEach(
+            cardIds,
+            Effect.fnUntraced(function* (cardId) {
+              const card = yield* readCard(ctx, cardId);
+              return card && isActiveCard(card) ? [exportCardRow(card)] : [];
+            })
+          ),
+          (found) => found.flat()
+        );
+      })
+    );
   }
 
   getExportHighlights(args: { cardIds: string[]; jobId: string }) {
@@ -281,13 +297,16 @@ export class ExportVault extends RpcTarget {
   }
 
   getExportFolderNames({ jobId }: { jobId: string }) {
-    return inVault(this.#call, (ctx) =>
-      readExportJob(ctx, jobId)
-        ? readLiveFolders(ctx).map((folder) => ({
-            id: folder._id,
-            name: folder.name,
-          }))
-        : []
+    return inVault(
+      this.#call,
+      Effect.fnUntraced(function* (ctx) {
+        return (yield* readExportJob(ctx, jobId))
+          ? (yield* readLiveFolders(ctx)).map((folder) => ({
+              id: folder._id,
+              name: folder.name,
+            }))
+          : [];
+      })
     );
   }
 
@@ -302,10 +321,13 @@ export class ExportVault extends RpcTarget {
     failureClass: ExportFailureClass;
     jobId: string;
   }) {
-    return inVault(this.#call, (ctx) => {
-      failExportJob(ctx, jobId, failureClass);
-      return null;
-    });
+    return inVault(
+      this.#call,
+      Effect.fnUntraced(function* (ctx) {
+        yield* failExportJob(ctx, jobId, failureClass);
+        return null;
+      })
+    );
   }
 
   registerObject(args: { exportJobId?: string; key: string; userId: string }) {

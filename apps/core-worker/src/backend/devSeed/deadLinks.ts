@@ -208,13 +208,15 @@ export const deadLinksPack: SeedPack = {
   seed: Effect.fn("devSeed.deadLinks")(function* (bg, { origin }) {
     const { archives, defs } = deadLinksScenario(bg, deadLinksOrigin(origin));
     const marker = defs[0]?.url;
-    const seeded = yield* bg.writing((ctx) => {
-      if (marker && seededCardByUrl(ctx, marker)) {
-        return false;
-      }
-      insertCompletedCards(ctx, defs, { hasPremium: true });
-      return true;
-    });
+    const seeded = yield* bg.writing(
+      Effect.fnUntraced(function* (ctx) {
+        if (marker && (yield* seededCardByUrl(ctx, marker))) {
+          return false;
+        }
+        yield* insertCompletedCards(ctx, defs, { hasPremium: true });
+        return true;
+      })
+    );
     if (!seeded) {
       return ALREADY_SEEDED;
     }

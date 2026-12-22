@@ -1,5 +1,6 @@
 import type { Doc } from "@teak/api/appApi/model";
 import { MAX_HIGHLIGHTS_PER_CARD } from "@teak/shared/highlights/constants";
+import { Effect } from "effect";
 import type { Fragment } from "effect/sql/Statement";
 import type { AnyTable } from "../schema/table";
 import {
@@ -27,59 +28,74 @@ const rowsWhere = <D>(
   table: AnyTable,
   where: Fragment,
   limit: number
-): (D & { _id: string })[] =>
+): Effect.Effect<(D & { _id: string })[]> =>
   ctx.docs.all<D & { _id: string }>(
     table,
     ctx.docs.sql`WHERE ${where} ORDER BY creation_time LIMIT ${limit}`
   );
 
-const uniqueRow = <D>(
+const uniqueRow = Effect.fnUntraced(function* <D>(
   ctx: WriteContext,
   table: AnyTable,
   where: Fragment
-): (D & { _id: string }) | null => {
-  const rows = rowsWhere<D>(ctx, table, where, 2);
+): Effect.fn.Return<(D & { _id: string }) | null> {
+  const rows = yield* rowsWhere<D>(ctx, table, where, 2);
   if (rows.length > 1) {
-    throw new Error("unique() query returned more than one result");
+    return yield* Effect.die(
+      new Error("unique() query returned more than one result")
+    );
   }
   return rows[0] ?? null;
-};
+});
 
-export const deleteCardTextRows = (ctx: WriteContext, cardId: string) => {
-  for (const row of rowsWhere(
+export const deleteCardTextRows = Effect.fnUntraced(function* (
+  ctx: WriteContext,
+  cardId: string
+) {
+  for (const row of yield* rowsWhere(
     ctx,
     cardTextContents,
     ctx.docs.sql`card_id = ${cardId}`,
     MAX_TEXT_ROWS_PER_CARD
   )) {
-    ctx.docs.delete(cardTextContents, row._id);
+    yield* ctx.docs.delete(cardTextContents, row._id);
   }
-};
+});
 
-export const deleteArticleTextRow = (ctx: WriteContext, cardId: string) => {
-  const row = rowsWhere<Doc<"cardTextContents">>(
+export const deleteArticleTextRow = Effect.fnUntraced(function* (
+  ctx: WriteContext,
+  cardId: string
+) {
+  const row = (yield* rowsWhere<Doc<"cardTextContents">>(
     ctx,
     cardTextContents,
     ctx.docs.sql`card_id = ${cardId}`,
     MAX_TEXT_ROWS_PER_CARD
-  ).find((text) => text.kind === "article");
+  )).find((text) => text.kind === "article");
   if (row) {
-    ctx.docs.delete(cardTextContents, row._id);
+    yield* ctx.docs.delete(cardTextContents, row._id);
   }
-};
+});
 
-export const deleteLinkCheckRows = (ctx: WriteContext, cardId: string) => {
-  const row = uniqueRow(ctx, linkChecks, ctx.docs.sql`card_id = ${cardId}`);
-  if (row) {
-    ctx.docs.delete(linkChecks, row._id);
-  }
-};
-
-export const deleteLinkedPdfRowsAsLink = (
+export const deleteLinkCheckRows = Effect.fnUntraced(function* (
   ctx: WriteContext,
   cardId: string
-) => {
-  const row = uniqueRow<Doc<"linkedPdfs">>(
+) {
+  const row = yield* uniqueRow(
+    ctx,
+    linkChecks,
+    ctx.docs.sql`card_id = ${cardId}`
+  );
+  if (row) {
+    yield* ctx.docs.delete(linkChecks, row._id);
+  }
+});
+
+export const deleteLinkedPdfRowsAsLink = Effect.fnUntraced(function* (
+  ctx: WriteContext,
+  cardId: string
+) {
+  const row = yield* uniqueRow<Doc<"linkedPdfs">>(
     ctx,
     linkedPdfs,
     ctx.docs.sql`source_card_id = ${cardId}`
@@ -88,30 +104,37 @@ export const deleteLinkedPdfRowsAsLink = (
     return;
   }
   if (row.status !== "done") {
-    queueObjectDeletion(ctx, row.fileKey);
+    yield* queueObjectDeletion(ctx, row.fileKey);
   }
-  ctx.docs.delete(linkedPdfs, row._id);
-};
+  yield* ctx.docs.delete(linkedPdfs, row._id);
+});
 
-export const deleteLinkedPdfRowsAsDocument = (
+export const deleteLinkedPdfRowsAsDocument = Effect.fnUntraced(function* (
   ctx: WriteContext,
   cardId: string
-) => {
-  const row = uniqueRow(ctx, linkedPdfs, ctx.docs.sql`card_id = ${cardId}`);
+) {
+  const row = yield* uniqueRow(
+    ctx,
+    linkedPdfs,
+    ctx.docs.sql`card_id = ${cardId}`
+  );
   if (row) {
-    ctx.docs.delete(linkedPdfs, row._id);
+    yield* ctx.docs.delete(linkedPdfs, row._id);
   }
-};
+});
 
-export const deleteCardHighlightRows = (ctx: WriteContext, cardId: string) => {
-  for (const row of ctx.docs.all<Doc<"highlights">>(
+export const deleteCardHighlightRows = Effect.fnUntraced(function* (
+  ctx: WriteContext,
+  cardId: string
+) {
+  for (const row of yield* ctx.docs.all<Doc<"highlights">>(
     highlights,
     ctx.docs
       .sql`WHERE card_id = ${cardId} ORDER BY created_at, creation_time LIMIT ${MAX_HIGHLIGHTS_PER_CARD * 2}`
   )) {
-    ctx.docs.delete(highlights, row._id);
+    yield* ctx.docs.delete(highlights, row._id);
   }
-};
+});
 
 const embeddingRow = (ctx: WriteContext, cardId: string) =>
   uniqueRow<Doc<"cardEmbeddings">>(
@@ -120,42 +143,48 @@ const embeddingRow = (ctx: WriteContext, cardId: string) =>
     ctx.docs.sql`card_id = ${cardId}`
   );
 
-export const markCardForEmbedding = (ctx: WriteContext, cardId: string) => {
-  const row = embeddingRow(ctx, cardId);
+export const markCardForEmbedding = Effect.fnUntraced(function* (
+  ctx: WriteContext,
+  cardId: string
+) {
+  const row = yield* embeddingRow(ctx, cardId);
   if (row?.pendingVectorDeleteAt !== undefined) {
     return;
   }
   const dueAt = ctx.now + EMBED_DEBOUNCE_MS;
   if (row) {
-    ctx.docs.patch(cardEmbeddings, row._id, {
+    yield* ctx.docs.patch(cardEmbeddings, row._id, {
       attempts: undefined,
       dueAt,
       lastError: undefined,
     });
   } else {
-    ctx.docs.insert(cardEmbeddings, { cardId, dueAt });
+    yield* ctx.docs.insert(cardEmbeddings, { cardId, dueAt });
   }
-};
+});
 
 /**
  * `tombstoneCardEmbedding`: a deleted card's vector is due to be deleted
  * (the embedding job deletes it). A card never
  * embedded just loses its row.
  */
-export const tombstoneCardEmbedding = (ctx: WriteContext, cardId: string) => {
-  const row = embeddingRow(ctx, cardId);
+export const tombstoneCardEmbedding = Effect.fnUntraced(function* (
+  ctx: WriteContext,
+  cardId: string
+) {
+  const row = yield* embeddingRow(ctx, cardId);
   if (!row || row.pendingVectorDeleteAt !== undefined) {
     return;
   }
   if (row.shard === undefined) {
-    ctx.docs.delete(cardEmbeddings, row._id);
+    yield* ctx.docs.delete(cardEmbeddings, row._id);
     return;
   }
-  ctx.docs.patch(cardEmbeddings, row._id, {
+  yield* ctx.docs.patch(cardEmbeddings, row._id, {
     dueAt: undefined,
     pendingVectorDeleteAt: ctx.now,
   });
-};
+});
 
 const EMBEDDING_TEXT_FIELDS = [
   "aiOcrText",

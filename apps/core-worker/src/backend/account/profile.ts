@@ -171,22 +171,24 @@ export const readCardEntitlement = (
   userId: string
 ): Promise<boolean> => runRejectingAsThrown(cardEntitlement(ctx, userId));
 
-export const readFreeCardAllowance = (ctx: Pick<ReadContext, "vault">) => {
+export const readFreeCardAllowance = Effect.fnUntraced(function* (
+  ctx: Pick<ReadContext, "vault">
+) {
   const cardCount =
-    vaultRow<{ n: number }>(
+    (yield* vaultRow<{ n: number }>(
       ctx.vault.sql<{
         n: number;
       }>`SELECT count(*) AS "n" FROM cards WHERE is_deleted IS NULL`
-    )?.n ?? 0;
+    ))?.n ?? 0;
   return { cardCount, canCreateCard: cardCount < FREE_TIER_LIMIT };
-};
+});
 
 export const cardAllowance = Effect.fn("profile.cardAllowance")(function* (
   ctx: Pick<ReadContext, "env" | "global" | "now" | "vault">,
   userId: string
 ) {
   const hasPremium = yield* cardEntitlement(ctx, userId);
-  const { canCreateCard, cardCount } = readFreeCardAllowance(ctx);
+  const { canCreateCard, cardCount } = yield* readFreeCardAllowance(ctx);
   return {
     hasPremium,
     cardCount,
@@ -200,8 +202,9 @@ export const readCardAllowance = (
   userId: string
 ) => runRejectingAsThrown(cardAllowance(ctx, userId));
 
-export const readAccountLocale = (ctx: Pick<ReadContext, "vault">): string =>
-  readLocale(ctx.vault);
+export const readAccountLocale = (
+  ctx: Pick<ReadContext, "vault">
+): Effect.Effect<string> => readLocale(ctx.vault);
 
 export const appBaseUrl = (
   ctx: Pick<ReadContext, "env">,

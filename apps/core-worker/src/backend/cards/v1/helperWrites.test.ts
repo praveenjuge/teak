@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, test } from "bun:test";
+import { Effect } from "effect";
 import { callV1, session } from "../../test/readCalls";
 import {
   newId,
@@ -40,7 +41,7 @@ describe("Vault setup", () => {
       status: "ready",
       startedAt: null,
     });
-    startVaultSetup(world.stores.vault, 1234);
+    Effect.runSync(startVaultSetup(world.stores.vault, 1234));
     expect((await read("getVaultSetup")).body).toEqual({
       status: "running",
       startedAt: 1234,

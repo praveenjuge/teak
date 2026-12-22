@@ -60,8 +60,11 @@ export const newestJobs = (ctx: VaultReader, status?: string) =>
       .sql`${status ? ctx.vault.sql`WHERE status = ${status}` : ctx.vault.sql``} ORDER BY created_at DESC, creation_time DESC, id DESC LIMIT ${RECENT_JOBS_SCAN}`
   );
 
-export const lastSuccessfulAt = (ctx: VaultReader, recent: ExportJobDoc[]) => {
-  const byStatus = vaultDocuments<ExportJobDoc>(
+export const lastSuccessfulAt = Effect.fnUntraced(function* (
+  ctx: VaultReader,
+  recent: ExportJobDoc[]
+) {
+  const byStatus = yield* vaultDocuments<ExportJobDoc>(
     ctx.vault,
     exportJobs,
     ctx.vault
@@ -77,13 +80,15 @@ export const lastSuccessfulAt = (ctx: VaultReader, recent: ExportJobDoc[]) => {
     }
   }
   return latest;
-};
+});
 
-export const readLatestExport = (ctx: Pick<ReadContext, "now" | "vault">) => {
+export const readLatestExport = Effect.fnUntraced(function* (
+  ctx: Pick<ReadContext, "now" | "vault">
+) {
   const { now } = ctx;
-  const jobs = newestJobs(ctx);
+  const jobs = yield* newestJobs(ctx);
   const latest = jobs[0];
-  const spentAt = lastSuccessfulAt(ctx, jobs);
+  const spentAt = yield* lastSuccessfulAt(ctx, jobs);
   const active = jobs.find((job) =>
     ACTIVE_EXPORT_STATUSES.includes(job.status)
   );
@@ -96,7 +101,7 @@ export const readLatestExport = (ctx: Pick<ReadContext, "now" | "vault">) => {
     canStartNew: !active && withinQuota,
     quotaResetMs: Math.max(remaining, 0),
   };
-};
+});
 
 /**
  * `readExportDownloadUrl`: a link signed for the advertised 15 minutes, or
@@ -107,7 +112,7 @@ export const exportDownloadLink = Effect.fn("jobs.exportDownloadLink")(
     ctx: Pick<ReadContext, "env" | "now" | "teakUserId" | "vault">,
     jobId: string
   ) {
-    const [job] = vaultDocuments<ExportJobDoc>(
+    const [job] = yield* vaultDocuments<ExportJobDoc>(
       ctx.vault,
       exportJobs,
       ctx.vault.sql`WHERE id = ${jobId} LIMIT 1`

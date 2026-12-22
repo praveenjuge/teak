@@ -1,4 +1,5 @@
 import { RATE_LIMIT_CONFIG } from "@teak/shared/rateLimits";
+import { Effect } from "effect";
 import { rateLimits } from "../vault/schema";
 import type { WriteContext } from "./context";
 
@@ -26,24 +27,29 @@ interface BucketRow {
   value: number;
 }
 
-const bucketConfig = (name: LimitName): TokenBucket => {
+const bucketConfig = Effect.fnUntraced(function* (
+  name: LimitName
+): Effect.fn.Return<TokenBucket> {
   const config = RATE_LIMIT_CONFIG[name] as TokenBucket & { kind: string };
   if (config.kind !== "token bucket") {
-    throw new Error(`${name} is not a token bucket`);
+    return yield* Effect.die(new Error(`${name} is not a token bucket`));
   }
   return config;
-};
+});
 
-const bucketOf = (
+const bucketOf = Effect.fnUntraced(function* (
   ctx: WriteContext,
   name: LimitName,
   key: string | undefined
-): BucketRow | null =>
-  ctx.docs.all<BucketRow>(
-    rateLimits,
-    ctx.docs
-      .sql`WHERE name = ${name} AND ${key === undefined ? ctx.docs.sql`limit_key IS NULL` : ctx.docs.sql`limit_key = ${key}`} ORDER BY creation_time LIMIT 1`
-  )[0] ?? null;
+): Effect.fn.Return<BucketRow | null> {
+  return (
+    (yield* ctx.docs.all<BucketRow>(
+      rateLimits,
+      ctx.docs
+        .sql`WHERE name = ${name} AND ${key === undefined ? ctx.docs.sql`limit_key IS NULL` : ctx.docs.sql`limit_key = ${key}`} ORDER BY creation_time LIMIT 1`
+    ))[0] ?? null
+  );
+});
 
 const evaluate = (
   existing: BucketRow | null,
@@ -68,32 +74,37 @@ const evaluate = (
   return { status: { ok: true, retryAfter } as LimitResult, value };
 };
 
-export const checkLimit = (
+export const checkLimit = Effect.fnUntraced(function* (
   ctx: WriteContext,
   name: LimitName,
   { key, reserve = false }: LimitArgs = {}
-): LimitResult =>
-  evaluate(bucketOf(ctx, name, key), bucketConfig(name), ctx.now, reserve)
-    .status;
+): Effect.fn.Return<LimitResult> {
+  return evaluate(
+    yield* bucketOf(ctx, name, key),
+    yield* bucketConfig(name),
+    ctx.now,
+    reserve
+  ).status;
+});
 
-export const spendLimit = (
+export const spendLimit = Effect.fnUntraced(function* (
   ctx: WriteContext,
   name: LimitName,
   { key, reserve = false }: LimitArgs = {}
-): LimitResult => {
-  const existing = bucketOf(ctx, name, key);
+): Effect.fn.Return<LimitResult> {
+  const existing = yield* bucketOf(ctx, name, key);
   const { status, value } = evaluate(
     existing,
-    bucketConfig(name),
+    yield* bucketConfig(name),
     ctx.now,
     reserve
   );
   if (status.ok) {
     if (existing) {
-      ctx.docs.patch(rateLimits, existing._id, { ts: ctx.now, value });
+      yield* ctx.docs.patch(rateLimits, existing._id, { ts: ctx.now, value });
     } else {
-      ctx.docs.insert(rateLimits, { name, key, ts: ctx.now, value });
+      yield* ctx.docs.insert(rateLimits, { name, key, ts: ctx.now, value });
     }
   }
   return status;
-};
+});

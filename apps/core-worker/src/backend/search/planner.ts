@@ -23,6 +23,7 @@ import { buildCardSearchText } from "@teak/shared/search/searchText";
 import { tokenizeSearchInput } from "@teak/shared/search/tokenization";
 import { isCardHidden, isHiddenTagList, tagKey } from "@teak/shared/tags";
 import { cardUrlHost } from "@teak/shared/utils/urlHost";
+import { Effect } from "effect";
 import type { CardDoc } from "../cards/finish";
 import type { CardListScope } from "../cards/list";
 import type { ReadContext } from "../reads/context";
@@ -54,7 +55,9 @@ export const expressionTextReader = (
 ) => {
   const readsWords = expressionHasWords(expression);
   let remaining = EXPRESSION_TEXT_READ_BUDGET_CHARS;
-  return (card: CardDoc): string | undefined => {
+  return Effect.fnUntraced(function* (
+    card: CardDoc
+  ): Effect.fn.Return<string | undefined> {
     const movedTranscript = card.aiTranscriptCharCount ?? 0;
     const fileText =
       card.hasExtractedText === true
@@ -68,14 +71,14 @@ export const expressionTextReader = (
       return;
     }
     remaining -= chars;
-    return readSearchDocument(ctx, card._id)?.searchableText;
-  };
+    return (yield* readSearchDocument(ctx, card._id))?.searchableText;
+  });
 };
 
 export const readSearchDocument = (
   ctx: Pick<ReadContext, "vault">,
   cardId: string
-): SearchDocument | null =>
+): Effect.Effect<SearchDocument | null> =>
   vaultDocument<SearchDocument>(
     ctx.vault,
     cardSearchDocuments,
@@ -165,58 +168,58 @@ export const matchesCardSearch = (
   );
 };
 
-export const readLiveFolder = (
+export const readLiveFolder = Effect.fnUntraced(function* (
   ctx: Pick<ReadContext, "vault">,
   folderId: string
-): FolderDoc | null => {
-  const folder = vaultDocument<FolderDoc>(
+): Effect.fn.Return<FolderDoc | null> {
+  const folder = yield* vaultDocument<FolderDoc>(
     ctx.vault,
     folders,
     ctx.vault.sql`WHERE id = ${folderId} LIMIT 1`
   );
   return folder && folder.deletingAt === undefined ? folder : null;
-};
+});
 
-export const resolveFolderNames = (
+export const resolveFolderNames = Effect.fnUntraced(function* (
   ctx: Pick<ReadContext, "vault">,
   nameKeys: readonly string[]
-): string[] | null => {
+): Effect.fn.Return<string[] | null> {
   const folderIds: string[] = [];
   for (const nameKey of nameKeys) {
-    const live = vaultDocuments<FolderDoc>(
+    const live = (yield* vaultDocuments<FolderDoc>(
       ctx.vault,
       folders,
       ctx.vault.sql`WHERE name_key = ${nameKey} ORDER BY creation_time, id`
-    ).find((folder) => folder.deletingAt === undefined);
+    )).find((folder) => folder.deletingAt === undefined);
     if (!live || live.kind === "smart") {
       return null;
     }
     folderIds.push(live._id);
   }
   return folderIds;
-};
+});
 
-const resolveExpressionFolders = (
+const resolveExpressionFolders = Effect.fnUntraced(function* (
   ctx: Pick<ReadContext, "vault">,
   expression: SearchExpression | undefined
-): Map<string, string | null> => {
+): Effect.fn.Return<Map<string, string | null>> {
   const named = new Map<string, string | null>();
   for (const name of expressionFolderNames(expression)) {
-    named.set(name, resolveFolderNames(ctx, [name])?.[0] ?? null);
+    named.set(name, (yield* resolveFolderNames(ctx, [name]))?.[0] ?? null);
   }
   return named;
-};
+});
 
-export const expandFolderSearch = (
+export const expandFolderSearch = Effect.fnUntraced(function* (
   ctx: Pick<ReadContext, "vault">,
   folderId: string | undefined,
   searchQuery: string,
   folderQuery?: string
-): { folderId?: string; searchQuery: string } | null => {
+): Effect.fn.Return<{ folderId?: string; searchQuery: string } | null> {
   if (!folderId) {
     return { searchQuery };
   }
-  const folder = readLiveFolder(ctx, folderId);
+  const folder = yield* readLiveFolder(ctx, folderId);
   if (!folder) {
     return null;
   }
@@ -228,7 +231,7 @@ export const expandFolderSearch = (
     searchQuery
   );
   return combined === null ? null : { searchQuery: combined };
-};
+});
 
 export const narrowTypesForQuery = (
   parsed: Pick<
@@ -295,11 +298,11 @@ export interface ResolvedSearch {
   types?: CardType[];
 }
 
-export const resolveSearch = (
+export const resolveSearch = Effect.fnUntraced(function* (
   ctx: Pick<ReadContext, "vault">,
   parsed: ParsedSearchQuery,
   view: SearchViewFilters
-): ResolvedSearch | null => {
+): Effect.fn.Return<ResolvedSearch | null> {
   const trash = view.trash === true;
   const types = narrowTypesForQuery(parsed, view.types);
   if (types === null) {
@@ -315,13 +318,13 @@ export const resolveSearch = (
 
   const folderIds: string[] = [];
   if (view.folderId) {
-    const folder = readLiveFolder(ctx, view.folderId);
+    const folder = yield* readLiveFolder(ctx, view.folderId);
     if (!folder) {
       return null;
     }
     folderIds.push(folder._id);
   }
-  const named = resolveFolderNames(ctx, parsed.folders);
+  const named = yield* resolveFolderNames(ctx, parsed.folders);
   if (!named) {
     return null;
   }
@@ -330,7 +333,7 @@ export const resolveSearch = (
       folderIds.push(folderId);
     }
   }
-  const expressionFolders = resolveExpressionFolders(ctx, expression);
+  const expressionFolders = yield* resolveExpressionFolders(ctx, expression);
 
   const tags = Array.from(
     new Set([view.tag ?? "", ...parsed.tags].map(tagKey))
@@ -421,4 +424,4 @@ export const resolveSearch = (
     trash,
     types,
   };
-};
+});

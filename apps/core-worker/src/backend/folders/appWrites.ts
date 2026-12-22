@@ -1,5 +1,5 @@
 import { FOLDER_COLORS } from "@teak/shared/folders";
-import { Schema } from "effect";
+import { Effect, Schema } from "effect";
 import {
   requireFolderForUser,
   setCardFolders,
@@ -72,9 +72,9 @@ export const FOLDER_APP_WRITES: AppWrites = {
   ),
   "folders:undoFolderRuleRun": appWrite(
     Schema.Struct({ folderId: DocumentId, runId: DocumentId }),
-    (ctx, { folderId, runId }) => {
-      requireFolderForUser(ctx, folderId);
-      return undoFolderRuleRun(ctx, folderId, runId);
-    }
+    Effect.fnUntraced(function* (ctx, { folderId, runId }) {
+      yield* requireFolderForUser(ctx, folderId);
+      return yield* undoFolderRuleRun(ctx, folderId, runId);
+    })
   ),
 };

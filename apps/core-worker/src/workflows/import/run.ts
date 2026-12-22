@@ -51,7 +51,9 @@ import type { getWorkflowJob } from "./vault/jobs";
 
 export type ImportOutcome = "canceled" | "completed" | "failed";
 
-type WorkflowJob = NonNullable<ReturnType<typeof getWorkflowJob>>;
+type WorkflowJob = NonNullable<
+  Effect.Success<ReturnType<typeof getWorkflowJob>>
+>;
 type StagedState = NonNullable<WorkflowJob["stagedItems"]>;
 
 export type StagedItem = Omit<

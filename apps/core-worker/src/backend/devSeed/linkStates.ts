@@ -43,27 +43,31 @@ const seedLinks = (
   patches: readonly (Partial<CardDoc> | undefined)[]
 ) =>
   bg
-    .writing((ctx) => {
-      const marker = defs[0]?.url;
-      if (marker && seededCardByUrl(ctx, marker)) {
-        return false;
-      }
-      const { ids } = insertCompletedCards(ctx, defs, { hasPremium: true });
-      for (const [index, cardId] of ids.entries()) {
-        const patch = patches[index];
-        const card = ctx.docs.get<CardDoc>(cards, cardId);
-        if (patch && card) {
-          patchCard(ctx, cardId, {
-            ...patch,
-            processingStatus: {
-              ...(card.processingStatus ?? {}),
-              ...patch.processingStatus,
-            },
-          });
+    .writing(
+      Effect.fnUntraced(function* (ctx) {
+        const marker = defs[0]?.url;
+        if (marker && (yield* seededCardByUrl(ctx, marker))) {
+          return false;
         }
-      }
-      return true;
-    })
+        const { ids } = yield* insertCompletedCards(ctx, defs, {
+          hasPremium: true,
+        });
+        for (const [index, cardId] of ids.entries()) {
+          const patch = patches[index];
+          const card = yield* ctx.docs.get<CardDoc>(cards, cardId);
+          if (patch && card) {
+            yield* patchCard(ctx, cardId, {
+              ...patch,
+              processingStatus: {
+                ...(card.processingStatus ?? {}),
+                ...patch.processingStatus,
+              },
+            });
+          }
+        }
+        return true;
+      })
+    )
     .pipe(
       Effect.map(
         (seeded): SeedResult =>

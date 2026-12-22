@@ -6,6 +6,7 @@ import {
 } from "@teak/shared/search/semantic";
 import { isCardHidden } from "@teak/shared/tags";
 import { cardSiteHost } from "@teak/shared/utils/urlHost";
+import { Effect } from "effect";
 import { type CardDoc, readCardTranscript } from "../cards/finish";
 import { scopeArchived } from "../cards/list";
 import { ReadError } from "../reads/appApi";
@@ -81,14 +82,14 @@ const indexFilters = (
 const matchLimitOf = (limit: number) =>
   Math.min(SEARCH_INDEX_RESULT_LIMIT, Math.max(1, limit));
 
-const keepSearchDocuments = (
+const keepSearchDocuments = Effect.fnUntraced(function* (
   ctx: Pick<ReadContext, "vault">,
   args: DocumentSearchArgs,
   documents: CardSearchDocument[]
-) => {
+) {
   const cardsById = new Map<string, CardDoc>();
   const matchLimit = matchLimitOf(args.limit);
-  const loaded = loadCardMap(
+  const loaded = yield* loadCardMap(
     ctx,
     documents.map((document) => document.cardId)
   );
@@ -112,20 +113,20 @@ const keepSearchDocuments = (
     documents.length === SEARCH_INDEX_RESULT_LIMIT &&
     cardsById.size < matchLimit
   ) {
-    throw searchTooBroad();
+    return yield* Effect.fail(searchTooBroad());
   }
   return { cardsById, matchLimit };
-};
+});
 
-export const searchCardsByDocument = (
+export const searchCardsByDocument = Effect.fnUntraced(function* (
   ctx: Pick<ReadContext, "vault">,
   args: DocumentSearchArgs
-): CardDoc[] => {
+): Effect.fn.Return<CardDoc[], ReadError> {
   const archived = archiveMatch(args);
-  const found = keepSearchDocuments(
+  const found = yield* keepSearchDocuments(
     ctx,
     args,
-    searchDocuments(
+    yield* searchDocuments(
       ctx,
       "searchableText",
       args.searchQuery,
@@ -134,7 +135,7 @@ export const searchCardsByDocument = (
     )
   );
   if (found.cardsById.size < found.matchLimit) {
-    addCardsFoundByFileText(ctx, args, archived, {
+    yield* addCardsFoundByFileText(ctx, args, archived, {
       has: (cardId) => found.cardsById.has(cardId),
       wanted: () => found.matchLimit - found.cardsById.size,
       add: (card, searchableText) => {
@@ -144,7 +145,7 @@ export const searchCardsByDocument = (
     });
   }
   return Array.from(found.cardsById.values());
-};
+});
 
 export interface SearchCandidate {
   card?: CardDoc;
@@ -166,15 +167,15 @@ export const searchCandidateOf = (
   searchableText,
 });
 
-export const searchCandidatesByDocument = (
+export const searchCandidatesByDocument = Effect.fnUntraced(function* (
   ctx: Pick<ReadContext, "vault">,
   args: Omit<DocumentSearchArgs, "searchTexts"> & {
     keepDocument?: (document: CardSearchDocument, savedAt: number) => boolean;
   }
-): SearchCandidate[] => {
+): Effect.fn.Return<SearchCandidate[], ReadError> {
   const archived = archiveMatch(args);
   const matchLimit = matchLimitOf(args.limit);
-  const documents = searchDocuments(
+  const documents = yield* searchDocuments(
     ctx,
     "searchableText",
     args.searchQuery,
@@ -201,10 +202,10 @@ export const searchCandidatesByDocument = (
     documents.length === SEARCH_INDEX_RESULT_LIMIT &&
     found.size < matchLimit
   ) {
-    throw searchTooBroad();
+    return yield* Effect.fail(searchTooBroad());
   }
   if (found.size < matchLimit) {
-    addCardsFoundByFileText(ctx, args, archived, {
+    yield* addCardsFoundByFileText(ctx, args, archived, {
       has: (cardId) => found.has(cardId),
       wanted: () => matchLimit - found.size,
       add: (card, searchableText) =>
@@ -212,40 +213,46 @@ export const searchCandidatesByDocument = (
     });
   }
   return Array.from(found.values());
-};
+});
 
-export const searchCardsByOcrText = (
+export const searchCardsByOcrText = Effect.fnUntraced(function* (
   ctx: Pick<ReadContext, "vault">,
   args: DocumentSearchArgs
-): CardDoc[] => {
+): Effect.fn.Return<CardDoc[], ReadError> {
   const archived = archiveMatch(args);
   return Array.from(
-    keepSearchDocuments(
+    (yield* keepSearchDocuments(
       ctx,
       args,
-      searchDocuments(
+      yield* searchDocuments(
         ctx,
         "ocrText",
         args.searchQuery,
         indexFilters(args, archived),
         SEARCH_INDEX_RESULT_LIMIT
       )
-    ).cardsById.values()
+    )).cardsById.values()
   );
-};
+});
 
 const TRANSCRIPT_SEARCH_READ_BUDGET_CHARS = 2 * 1024 * 1024;
 
 export const movedTranscriptSearchText = (ctx: Pick<ReadContext, "vault">) => {
   let remaining = TRANSCRIPT_SEARCH_READ_BUDGET_CHARS;
-  return (card: CardDoc): string | undefined => {
+  return Effect.fnUntraced(function* (
+    card: CardDoc
+  ): Effect.fn.Return<string | undefined> {
     const chars = card.aiTranscriptCharCount;
     if (chars === undefined || chars > remaining) {
       return;
     }
     remaining -= chars;
-    return buildCardSearchText(card, undefined, readCardTranscript(ctx, card));
-  };
+    return buildCardSearchText(
+      card,
+      undefined,
+      yield* readCardTranscript(ctx, card)
+    );
+  });
 };
 
 const matchesSearchIndexFilters = (
@@ -266,7 +273,7 @@ const matchesSearchIndexFilters = (
   (args.urlHost === undefined ||
     (cardSiteHost(card) ?? undefined) === args.urlHost);
 
-export const loadSemanticMatches = (
+export const loadSemanticMatches = Effect.fnUntraced(function* (
   ctx: Pick<ReadContext, "vault">,
   args: Pick<
     DocumentSearchArgs,
@@ -282,11 +289,11 @@ export const loadSemanticMatches = (
   cardsById: Pick<Map<string, CardDoc>, "has" | "set">,
   options: {
     keep: (card: CardDoc, searchableText?: string) => boolean;
-    readText?: (card: CardDoc) => string | undefined;
+    readText?: (card: CardDoc) => Effect.Effect<string | undefined>;
     withText?: boolean;
     wordsMatched: boolean;
   }
-): { matches: SemanticRanking; minScore: number } => {
+): Effect.fn.Return<{ matches: SemanticRanking; minScore: number }> {
   const archived = archiveMatch(args);
   const floor = options.wordsMatched
     ? SEMANTIC_MIN_SCORE
@@ -294,7 +301,7 @@ export const loadSemanticMatches = (
   const wanted = ranking.filter(
     (match) => !cardsById.has(match.cardId) && match.score >= floor
   );
-  const loadedById = loadCardMap(
+  const loadedById = yield* loadCardMap(
     ctx,
     wanted.map((match) => match.cardId)
   );
@@ -308,11 +315,17 @@ export const loadSemanticMatches = (
       : null;
   });
   const readTranscript = movedTranscriptSearchText(ctx);
-  const texts = loaded.map((card) =>
-    card
-      ? (options.readText?.(card) ??
-        (options.withText ? readTranscript(card) : undefined))
-      : undefined
+  const texts = yield* Effect.forEach(
+    loaded,
+    Effect.fnUntraced(function* (card) {
+      if (!card) {
+        return;
+      }
+      const text = options.readText ? yield* options.readText(card) : undefined;
+      return (
+        text ?? (options.withText ? yield* readTranscript(card) : undefined)
+      );
+    })
   );
   const kept = ranking.flatMap((match, index) => {
     const card = loaded[index];
@@ -330,14 +343,14 @@ export const loadSemanticMatches = (
     matches: ranking.filter((match) => cardsById.has(match.cardId)),
     minScore,
   };
-};
+});
 
 const FILE_TEXT_SEARCH_LIMIT = (4 * 1024 * 1024) / SEARCH_PREFIX_MAX_BYTES;
 
 const TEXT_KIND_BY_CARD_TYPE: Partial<Record<string, "article" | "document">> =
   { document: "document", link: "article" };
 
-const addCardsFoundByFileText = (
+const addCardsFoundByFileText = Effect.fnUntraced(function* (
   ctx: Pick<ReadContext, "vault">,
   args: DocumentSearchArgs,
   archived: ArchiveMatch,
@@ -346,18 +359,18 @@ const addCardsFoundByFileText = (
     has: (cardId: string) => boolean;
     wanted: () => number;
   }
-) => {
+) {
   const kind = TEXT_KIND_BY_CARD_TYPE[args.type ?? ""];
   if (args.type !== undefined && !kind) {
     return;
   }
-  const rows = searchTextContents(
+  const rows = (yield* searchTextContents(
     ctx,
     args.searchQuery,
     { userId: args.userId, kind },
     FILE_TEXT_SEARCH_LIMIT
-  ).filter((row) => !found.has(row.cardId));
-  const loaded = loadCardMap(
+  )).filter((row) => !found.has(row.cardId));
+  const loaded = yield* loadCardMap(
     ctx,
     rows.map((row) => row.cardId)
   );
@@ -377,4 +390,4 @@ const addCardsFoundByFileText = (
       found.add(card, searchableText);
     }
   }
-};
+});

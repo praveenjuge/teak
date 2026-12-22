@@ -80,11 +80,11 @@ const signMissingParts = (
   );
 };
 
-const findActiveSession = (
+const findActiveSession = Effect.fnUntraced(function* (
   ctx: WriteContext,
   file: { fileLastModified: number; fileName: string; fileSize: number }
-): SessionDoc | null => {
-  const [session] = ctx.docs.all<SessionDoc>(
+): Effect.fn.Return<SessionDoc | null> {
+  const [session] = yield* ctx.docs.all<SessionDoc>(
     fileUploadSessions,
     ctx.docs
       .sql`WHERE teak_user_id = ${ctx.teakUserId} AND file_name = ${file.fileName} AND file_size = ${file.fileSize} AND file_last_modified = ${file.fileLastModified} AND import_job_id IS NULL ORDER BY creation_time DESC LIMIT 1`
@@ -94,14 +94,17 @@ const findActiveSession = (
     session.expiresAt > ctx.now
     ? session
     : null;
-};
+});
 
-const sessionForOwner = (ctx: WriteContext, sessionId: string) => {
-  const session = readSession(ctx, sessionId);
+const sessionForOwner = Effect.fnUntraced(function* (
+  ctx: WriteContext,
+  sessionId: string
+) {
+  const session = yield* readSession(ctx, sessionId);
   return session?.teakUserId === ctx.teakUserId && !session.importJobId
     ? session
     : null;
-};
+});
 
 const prepareArgs = Schema.Struct({
   fileName: Schema.String,
@@ -116,7 +119,7 @@ const prepareMultipartUpload = Effect.fn("uploads.prepareMultipart")(function* (
   bg: BackgroundContext,
   args: PrepareArgs
 ) {
-  validateUploadRequest({
+  yield* validateUploadRequest({
     fileName: args.fileName,
     fileSize: args.fileSize,
     mimeType: args.fileType,
@@ -156,21 +159,23 @@ const prepareMultipartUpload = Effect.fn("uploads.prepareMultipart")(function* (
   }
   const { uploadId } = created.data;
   const sessionId = yield* bg
-    .writing((ctx) => {
-      ensureCardQuotaAvailable(ctx);
-      return ctx.docs.insert(fileUploadSessions, {
-        ...args,
-        sourceKey,
-        uploadId,
-        teakUserId: ctx.teakUserId,
-        createdAt: ctx.now,
-        expiresAt: ctx.now + SESSION_TTL_MS,
-        partSize: MULTIPART_PART_SIZE,
-        parts: [],
-        status: "uploading",
-        updatedAt: ctx.now,
-      });
-    })
+    .writing(
+      Effect.fnUntraced(function* (ctx) {
+        yield* ensureCardQuotaAvailable(ctx);
+        return yield* ctx.docs.insert(fileUploadSessions, {
+          ...args,
+          sourceKey,
+          uploadId,
+          teakUserId: ctx.teakUserId,
+          createdAt: ctx.now,
+          expiresAt: ctx.now + SESSION_TTL_MS,
+          partSize: MULTIPART_PART_SIZE,
+          parts: [],
+          status: "uploading",
+          updatedAt: ctx.now,
+        });
+      })
+    )
     .pipe(
       Effect.onError(() =>
         coreOp(bg.env, (core) =>
@@ -194,11 +199,11 @@ const prepareMultipartUpload = Effect.fn("uploads.prepareMultipart")(function* (
   return started;
 });
 
-export const recordSessionPart = (
+export const recordSessionPart = Effect.fnUntraced(function* (
   ctx: WriteContext,
   session: SessionDoc,
   args: { etag: string; partNumber: number; size: number }
-) => {
+) {
   const totalParts = Math.ceil(session.fileSize / session.partSize);
   const expectedSize =
     args.partNumber === totalParts
@@ -211,23 +216,25 @@ export const recordSessionPart = (
     args.size !== expectedSize ||
     !ETAG_PATTERN.test(args.etag)
   ) {
-    throw refuse("INVALID_INPUT", "Uploaded part metadata is invalid");
+    return yield* Effect.fail(
+      refuse("INVALID_INPUT", "Uploaded part metadata is invalid")
+    );
   }
   const parts = session.parts
     .filter((part) => part.partNumber !== args.partNumber)
     .concat({ partNumber: args.partNumber, etag: args.etag, size: args.size })
     .sort((left, right) => left.partNumber - right.partNumber);
-  ctx.docs.patch(fileUploadSessions, session._id, {
+  yield* ctx.docs.patch(fileUploadSessions, session._id, {
     parts,
     updatedAt: ctx.now,
   });
-};
+});
 
-const recordMultipartPart = (
+const recordMultipartPart = Effect.fnUntraced(function* (
   ctx: WriteContext,
   args: { etag: string; partNumber: number; sessionId: string; size: number }
-) => {
-  const session = readSession(ctx, args.sessionId);
+) {
+  const session = yield* readSession(ctx, args.sessionId);
   if (
     !session ||
     session.importJobId ||
@@ -235,11 +242,11 @@ const recordMultipartPart = (
     session.status !== "uploading" ||
     session.expiresAt <= ctx.now
   ) {
-    throw refuse("NOT_FOUND", "Upload expired");
+    return yield* Effect.fail(refuse("NOT_FOUND", "Upload expired"));
   }
-  recordSessionPart(ctx, session, args);
+  yield* recordSessionPart(ctx, session, args);
   return null;
-};
+});
 
 const completeMultipartUpload = Effect.fn("uploads.completeMultipart")(
   function* (bg: BackgroundContext, sessionId: string) {
@@ -307,13 +314,20 @@ export const MULTIPART_APP_WRITES: AppWrites = {
 };
 
 export const MULTIPART_ACCOUNT_WRITES: AccountWrites = {
-  "fileUploads:prepareMultipartUpload": accountWrite(prepareArgs, (ctx, args) =>
-    prepareMultipartUpload(ownerBackground(ctx), args)
+  "fileUploads:prepareMultipartUpload": accountWrite(
+    prepareArgs,
+    Effect.fnUntraced(function* (ctx, args) {
+      return yield* prepareMultipartUpload(yield* ownerBackground(ctx), args);
+    })
   ),
   "fileUploads:completeMultipartUpload": accountWrite(
     Schema.Struct({ sessionId: DocumentId }),
-    (ctx, { sessionId }) =>
-      completeMultipartUpload(ownerBackground(ctx), sessionId)
+    Effect.fnUntraced(function* (ctx, { sessionId }) {
+      return yield* completeMultipartUpload(
+        yield* ownerBackground(ctx),
+        sessionId
+      );
+    })
   ),
 };
 

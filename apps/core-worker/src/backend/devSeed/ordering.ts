@@ -1,3 +1,4 @@
+import { Effect } from "effect";
 import {
   type CompletedCardDef,
   insertCompletedCards,
@@ -83,16 +84,18 @@ export const orderingPack: SeedPack = {
   description:
     "1,000 cards saved over ten years but inserted in shuffled order; each names its index and saved date. 200 per page.",
   seed: (bg, { page }) =>
-    bg.writing((ctx) => {
-      const pageCards = orderingScenarioPage(page);
-      if (pageCards.length === 0) {
-        return ALREADY_SEEDED;
-      }
-      const marker = pageCards.find((card) => card.url)?.url;
-      if (marker && seededCardByUrl(ctx, marker)) {
-        return ALREADY_SEEDED;
-      }
-      insertCompletedCards(ctx, pageCards, { hasPremium: true });
-      return { status: "seeded", cards: pageCards.length };
-    }),
+    bg.writing(
+      Effect.fnUntraced(function* (ctx) {
+        const pageCards = orderingScenarioPage(page);
+        if (pageCards.length === 0) {
+          return ALREADY_SEEDED;
+        }
+        const marker = pageCards.find((card) => card.url)?.url;
+        if (marker && (yield* seededCardByUrl(ctx, marker))) {
+          return ALREADY_SEEDED;
+        }
+        yield* insertCompletedCards(ctx, pageCards, { hasPremium: true });
+        return { status: "seeded", cards: pageCards.length };
+      })
+    ),
 };

@@ -1,3 +1,4 @@
+import { Effect } from "effect";
 import { type AccountContext, requireOwner } from "../account/context";
 import {
   type BackgroundContext,
@@ -9,13 +10,15 @@ import type { V1WriteCall } from "../cards/v1/writes";
 // the signed-in owner's (or the API caller's) vault, D1 and Core Worker.
 
 /** The signed-in owner's background work; refuses a signed-out call. */
-export const ownerBackground = (ctx: AccountContext): BackgroundContext => {
+export const ownerBackground = Effect.fnUntraced(function* (
+  ctx: AccountContext
+): Effect.fn.Return<BackgroundContext> {
   requireOwner(ctx);
   if (!ctx.background) {
-    throw new Error("background_not_available");
+    return yield* Effect.die(new Error("background_not_available"));
   }
   return ctx.background;
-};
+});
 
 export const v1Background = (call: V1WriteCall): BackgroundContext =>
   backgroundContext(call.stores, call.prepare.env, call.prepare.teakUserId);

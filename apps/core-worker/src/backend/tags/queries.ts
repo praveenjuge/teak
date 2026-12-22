@@ -1,4 +1,5 @@
 import type { Doc } from "@teak/api/appApi/model";
+import { Effect } from "effect";
 import type { ReadContext } from "../reads/context";
 import { readMeta } from "../vault/meta";
 import { tagOperations } from "../vault/schema";
@@ -16,9 +17,13 @@ export interface TagCountItem {
   name: string;
 }
 
-const countTags = (ctx: VaultReader) => {
+const countTags = Effect.fnUntraced(function* (ctx: VaultReader) {
   const { sql } = ctx.vault;
-  const rows = vaultRows<{ count: number; label: string | null; name: string }>(
+  const rows = yield* vaultRows<{
+    count: number;
+    label: string | null;
+    name: string;
+  }>(
     sql`SELECT tag AS name, count(*) AS count, (SELECT l.label FROM card_search_tags l WHERE l.tag = card_search_tags.tag AND l.label IS NOT NULL AND l.is_deleted IS NULL AND l.is_archived IS NULL ORDER BY l.source_updated_at DESC, l.creation_time DESC LIMIT 1) AS label FROM card_search_tags WHERE is_deleted IS NULL AND is_archived IS NULL GROUP BY tag`
   );
   const items: TagCountItem[] = rows
@@ -36,26 +41,30 @@ const countTags = (ctx: VaultReader) => {
     items: items.slice(0, MAX_TAGS_LISTED),
     isComplete: items.length <= MAX_TAGS_LISTED,
   };
-};
-
-const tagsChangedAt = (ctx: VaultReader): number => {
-  const value = readMeta(ctx.vault, TAGS_CHANGED_KEY);
-  return value === undefined ? 0 : Number(value);
-};
-
-export const listTagSummary = (ctx: VaultReader) => ({
-  ...countTags(ctx),
-  computedAt: tagsChangedAt(ctx),
-  isRefreshing: false,
 });
 
-export const listTags = (ctx: VaultReader) => {
-  const { items, isComplete } = countTags(ctx);
+const tagsChangedAt = Effect.fnUntraced(function* (
+  ctx: VaultReader
+): Effect.fn.Return<number> {
+  const value = yield* readMeta(ctx.vault, TAGS_CHANGED_KEY);
+  return value === undefined ? 0 : Number(value);
+});
+
+export const listTagSummary = Effect.fnUntraced(function* (ctx: VaultReader) {
+  return {
+    ...(yield* countTags(ctx)),
+    computedAt: yield* tagsChangedAt(ctx),
+    isRefreshing: false,
+  };
+});
+
+export const listTags = Effect.fnUntraced(function* (ctx: VaultReader) {
+  const { items, isComplete } = yield* countTags(ctx);
   return {
     items: items.map(({ name, count: n }) => ({ name, count: n })),
     isComplete,
   };
-};
+});
 
 export interface TagOperationSummary {
   _id: string;
@@ -91,27 +100,27 @@ const tagOperationSummary = (
     : { completedAt: operation.completedAt }),
 });
 
-export const getTagOperation = (
+export const getTagOperation = Effect.fnUntraced(function* (
   ctx: Pick<ReadContext, "teakUserId" | "vault">,
   operationId: string
-): TagOperationSummary | null => {
-  const operation = vaultDocumentById<TagOperationDoc>(
+): Effect.fn.Return<TagOperationSummary | null> {
+  const operation = yield* vaultDocumentById<TagOperationDoc>(
     ctx.vault,
     tagOperations,
     operationId
   );
   return operation ? tagOperationSummary(operation) : null;
-};
+});
 
 /** `tags:getLatestTagOperation`, for a signed-in caller. */
-export const getLatestTagOperation = (
+export const getLatestTagOperation = Effect.fnUntraced(function* (
   ctx: VaultReader
-): TagOperationSummary | null => {
+): Effect.fn.Return<TagOperationSummary | null> {
   const { sql } = ctx.vault;
-  const latest = vaultDocument<TagOperationDoc>(
+  const latest = yield* vaultDocument<TagOperationDoc>(
     ctx.vault,
     tagOperations,
     sql`ORDER BY created_at DESC, creation_time DESC, id DESC LIMIT 1`
   );
   return latest ? tagOperationSummary(latest) : null;
-};
+});

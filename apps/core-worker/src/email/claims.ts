@@ -4,6 +4,8 @@ import {
   type EmailReceivedOutcome,
   resolveSizeBucket,
 } from "@teak/shared/analytics";
+import { Effect } from "effect";
+import type { ReadError } from "../backend/reads/appApi";
 import { inboundEmailReceipts } from "../backend/vault/schema";
 import { refuse, type WriteContext } from "../backend/writes/context";
 import {
@@ -31,50 +33,53 @@ export interface EmailAttachmentClaim {
   receiptId: string;
 }
 
-export const queueInboundEvent = (
+export const queueInboundEvent = Effect.fnUntraced(function* (
   ctx: WriteContext,
   args:
     | { event: "email_received"; outcome: EmailReceivedOutcome }
     | { event: "email_attachment_skipped"; reason: EmailAttachmentSkipReason }
     | { event: "email_attachment_saved"; kind: string; sizeBytes: number }
-): void => {
+): Effect.fn.Return<void> {
   if (args.event === "email_received") {
-    queueBackendEvent(ctx, args.event, ctx.teakUserId, {
+    yield* queueBackendEvent(ctx, args.event, ctx.teakUserId, {
       outcome: args.outcome,
     });
   } else if (args.event === "email_attachment_skipped") {
-    queueBackendEvent(ctx, args.event, ctx.teakUserId, {
+    yield* queueBackendEvent(ctx, args.event, ctx.teakUserId, {
       reason: args.reason,
     });
   } else {
-    queueBackendEvent(ctx, args.event, ctx.teakUserId, {
+    yield* queueBackendEvent(ctx, args.event, ctx.teakUserId, {
       kind: args.kind,
       size_bucket: resolveSizeBucket(args.sizeBytes),
     });
   }
-};
+});
 
 export const readReceipt = (ctx: WriteContext, receiptId: string) =>
   ctx.docs.get<ReceiptDoc>(inboundEmailReceipts, receiptId);
 
-const loadAttachment = (ctx: WriteContext, claim: EmailAttachmentClaim) => {
-  const receipt = readReceipt(ctx, claim.receiptId);
+const loadAttachment = Effect.fnUntraced(function* (
+  ctx: WriteContext,
+  claim: EmailAttachmentClaim
+) {
+  const receipt = yield* readReceipt(ctx, claim.receiptId);
   const attachments = receipt?.pendingAttachments ?? [];
   const position = attachments.findIndex(
     (attachment) => attachment.index === claim.index
   );
   const attachment = attachments[position];
   if (!(receipt && attachment)) {
-    throw refuse("NOT_FOUND", "No such attachment");
+    return yield* Effect.fail(refuse("NOT_FOUND", "No such attachment"));
   }
   return { attachment, attachments, position, receipt };
-};
+});
 
-export const checkEmailAttachmentClaim = (
+export const checkEmailAttachmentClaim = Effect.fnUntraced(function* (
   ctx: WriteContext,
   claim: EmailAttachmentClaim
-): string | null => {
-  const { attachment } = loadAttachment(ctx, claim);
+): Effect.fn.Return<string | null, ReadError> {
+  const { attachment } = yield* loadAttachment(ctx, claim);
   if (attachment.state === "done" && attachment.cardId) {
     return attachment.cardId;
   }
@@ -82,17 +87,19 @@ export const checkEmailAttachmentClaim = (
     attachment.state !== "pending" ||
     attachment.claimToken !== claim.claimToken
   ) {
-    throw refuse("IN_PROGRESS", "Another finalize owns this attachment");
+    return yield* Effect.fail(
+      refuse("IN_PROGRESS", "Another finalize owns this attachment")
+    );
   }
   return null;
-};
+});
 
-export const completeEmailAttachment = (
+export const completeEmailAttachment = Effect.fnUntraced(function* (
   ctx: WriteContext,
   claim: EmailAttachmentClaim,
   cardId: string
-): void => {
-  const { attachments, position, receipt } = loadAttachment(ctx, claim);
+): Effect.fn.Return<void, ReadError> {
+  const { attachments, position, receipt } = yield* loadAttachment(ctx, claim);
   const next = [...attachments];
   const {
     claimToken: _token,
@@ -100,19 +107,19 @@ export const completeEmailAttachment = (
     ...rest
   } = attachments[position] as PendingAttachment;
   next[position] = { ...rest, cardId: cardId as never, state: "done" };
-  ctx.docs.patch(inboundEmailReceipts, receipt._id, {
+  yield* ctx.docs.patch(inboundEmailReceipts, receipt._id, {
     cardIds: [...receipt.cardIds, cardId],
     pendingAttachments: next,
   });
-};
+});
 
-const updateAttachment = (
+const updateAttachment = Effect.fnUntraced(function* (
   ctx: WriteContext,
   receipt: ReceiptDoc,
   index: number,
   change: Partial<PendingAttachment>
-) => {
-  ctx.docs.patch(inboundEmailReceipts, receipt._id, {
+) {
+  yield* ctx.docs.patch(inboundEmailReceipts, receipt._id, {
     pendingAttachments: (receipt.pendingAttachments ?? []).map((attachment) =>
       attachment.index === index
         ? (Object.fromEntries(
@@ -123,7 +130,7 @@ const updateAttachment = (
         : attachment
     ),
   });
-};
+});
 
 export type ClaimResult =
   | { cardId: string; status: "saved" }
@@ -138,7 +145,7 @@ export type ClaimResult =
       userId: string;
     };
 
-export const claimEmailAttachment = (
+export const claimEmailAttachment = Effect.fnUntraced(function* (
   ctx: WriteContext,
   {
     claimToken,
@@ -146,13 +153,15 @@ export const claimEmailAttachment = (
     index,
     receiptKey,
   }: { claimToken?: string; fileKey: string; index: number; receiptKey: string }
-): ClaimResult => {
-  const receipt = readReceipt(ctx, receiptKey);
+): Effect.fn.Return<ClaimResult, ReadError> {
+  const receipt = yield* readReceipt(ctx, receiptKey);
   const attachment = receipt?.pendingAttachments?.find(
     (pending) => pending.index === index
   );
   if (!(receipt && attachment && attachment.fileKey === fileKey)) {
-    throw refuse("NOT_FOUND", "No such attachment on this email");
+    return yield* Effect.fail(
+      refuse("NOT_FOUND", "No such attachment on this email")
+    );
   }
   if (attachment.state === "done" && attachment.cardId) {
     return { cardId: attachment.cardId, status: "saved" };
@@ -168,7 +177,7 @@ export const claimEmailAttachment = (
     return { status: "in_progress" };
   }
   const token = uuidUnsafe();
-  updateAttachment(ctx, receipt, index, {
+  yield* updateAttachment(ctx, receipt, index, {
     claimToken: token,
     claimedAt: ctx.now,
     state: "pending",
@@ -182,31 +191,31 @@ export const claimEmailAttachment = (
     status: "claimed",
     userId: ctx.teakUserId,
   };
-};
+});
 
-export const releaseEmailAttachment = (
+export const releaseEmailAttachment = Effect.fnUntraced(function* (
   ctx: WriteContext,
   { claimToken, index, receiptId }: EmailAttachmentClaim
-): null => {
-  const receipt = readReceipt(ctx, receiptId);
+): Effect.fn.Return<null> {
+  const receipt = yield* readReceipt(ctx, receiptId);
   const attachment = receipt?.pendingAttachments?.find(
     (pending) => pending.index === index
   );
   if (receipt && attachment?.claimToken === claimToken) {
-    updateAttachment(ctx, receipt, index, {
+    yield* updateAttachment(ctx, receipt, index, {
       claimToken: undefined,
       claimedAt: undefined,
       state: "unclaimed",
     });
   }
   return null;
-};
+});
 
 /**
  * `dropEmailAttachment`: one that won't be saved (the card limit, or a file
  * that isn't what it said): its upload is deleted and it's never retried.
  */
-export const dropEmailAttachment = (
+export const dropEmailAttachment = Effect.fnUntraced(function* (
   ctx: WriteContext,
   {
     claimToken,
@@ -214,20 +223,20 @@ export const dropEmailAttachment = (
     reason,
     receiptId,
   }: EmailAttachmentClaim & { reason: EmailAttachmentSkipReason }
-): null => {
-  const receipt = readReceipt(ctx, receiptId);
+): Effect.fn.Return<null> {
+  const receipt = yield* readReceipt(ctx, receiptId);
   const attachment = receipt?.pendingAttachments?.find(
     (pending) => pending.index === index
   );
   if (!(receipt && attachment?.claimToken === claimToken)) {
     return null;
   }
-  updateAttachment(ctx, receipt, index, {
+  yield* updateAttachment(ctx, receipt, index, {
     claimToken: undefined,
     claimedAt: undefined,
     state: "dropped",
   });
-  queueObjectDeletion(ctx, attachment.fileKey);
-  queueInboundEvent(ctx, { event: "email_attachment_skipped", reason });
+  yield* queueObjectDeletion(ctx, attachment.fileKey);
+  yield* queueInboundEvent(ctx, { event: "email_attachment_skipped", reason });
   return null;
-};
+});

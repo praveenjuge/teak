@@ -158,12 +158,16 @@ describe("API keys", () => {
 
   test("stops at ten active keys, and at the minting limit", async () => {
     for (let i = 0; i < 10; i++) {
-      vaultRun(world.writeStores.vault.sql`DELETE FROM rate_limits`);
+      Effect.runSync(
+        vaultRun(world.writeStores.vault.sql`DELETE FROM rate_limits`)
+      );
       expect(
         (await writeApp(world, "apiKeys:createUserApiKey", {})).status
       ).toBe(200);
     }
-    vaultRun(world.writeStores.vault.sql`DELETE FROM rate_limits`);
+    Effect.runSync(
+      vaultRun(world.writeStores.vault.sql`DELETE FROM rate_limits`)
+    );
     const full = await writeApp(world, "apiKeys:createUserApiKey", {});
     expect(full.status).toBe(500);
     const revoked = await writeApp(world, "apiKeys:revokeAllUserApiKeys");
@@ -412,7 +416,7 @@ describe("Account deletion", () => {
     });
     const [owner] = await selectRows(global(), globalSchema.users);
     expect(owner?.deletionStartedAt).toBe(state?.startedAt ?? -1);
-    expect(vaultIsDeleting(world.writeStores)).toBe(true);
+    expect(Effect.runSync(vaultIsDeleting(world.writeStores))).toBe(true);
     expect(
       (await writeApp(world, "accountDeletion:deleteMyAccount")).status
     ).toBe(200);
@@ -468,7 +472,7 @@ describe("Account deletion", () => {
     const [owner] = await selectRows(global(), globalSchema.users);
     expect(owner?.deletedAt).toBeNumber();
     expect(owner?.name).toBeNull();
-    expect(vaultIsDeleting(world.writeStores)).toBe(false);
+    expect(Effect.runSync(vaultIsDeleting(world.writeStores))).toBe(false);
     expect(outbox().map((row) => row.kind)).toEqual(
       expect.arrayContaining([
         "deleteAnalyticsPerson",

@@ -14,11 +14,13 @@ import {
   tagKey,
   typedTagName,
 } from "@teak/shared/tags";
+import { Effect } from "effect";
 import { patchCard } from "../cards/cardWrites";
 import {
   autoTagsForJoinedFolders,
   readApplication,
 } from "../cards/folderMembership";
+import type { ReadError } from "../reads/appApi";
 import { isDocumentId } from "../reads/appApi";
 import {
   cards,
@@ -58,40 +60,46 @@ const hasRules = (fields: Pick<FolderDoc, "autoFileQuery" | "autoTags">) =>
   (fields.autoTags?.length ?? 0) > 0 || fields.autoFileQuery !== undefined;
 
 /** Saved auto-tags stay as written, `#` and all; new ones lose leading `#`s. */
-const normalizeAutoTags = (
+const normalizeAutoTags = Effect.fnUntraced(function* (
   tags: readonly string[],
   saved: readonly string[] = []
-): string[] => {
+): Effect.fn.Return<string[], ReadError> {
   const savedKeys = new Set(saved.map(tagKey));
   for (const tag of tags) {
     // The name storage keeps (`normalizeTagList`), checked before it's saved.
     const name = savedKeys.has(tagKey(tag)) ? tag.trim() : typedTagName(tag);
     const reason = explainInvalidTagName(name);
     if (reason) {
-      throw invalidInput(reason);
+      return yield* Effect.fail(invalidInput(reason));
     }
   }
   const normalized = normalizeTagList(tags, saved);
   if (normalized.length > MAX_FOLDER_AUTO_TAGS) {
-    throw invalidInput(FOLDER_ERROR_MESSAGES.TOO_MANY_AUTO_TAGS);
+    return yield* Effect.fail(
+      invalidInput(FOLDER_ERROR_MESSAGES.TOO_MANY_AUTO_TAGS)
+    );
   }
   return normalized;
-};
+});
 
-const ruleFolders = (ctx: WriteContext): FolderDoc[] =>
+const ruleFolders = (ctx: WriteContext): Effect.Effect<FolderDoc[]> =>
   ctx.docs.all<FolderDoc>(
     folders,
     ctx.docs.sql`WHERE has_rules = 1 ORDER BY creation_time, id`
   );
 
-export const assertRuleFolderAvailable = (ctx: WriteContext): void => {
-  const live = ruleFolders(ctx).filter(
+export const assertRuleFolderAvailable = Effect.fnUntraced(function* (
+  ctx: WriteContext
+): Effect.fn.Return<void, ReadError> {
+  const live = (yield* ruleFolders(ctx)).filter(
     (folder) => folder.deletingAt === undefined
   );
   if (live.length >= MAX_FOLDER_RULES) {
-    throw refuse("RULE_LIMIT", FOLDER_ERROR_MESSAGES.TOO_MANY_RULES);
+    return yield* Effect.fail(
+      refuse("RULE_LIMIT", FOLDER_ERROR_MESSAGES.TOO_MANY_RULES)
+    );
   }
-};
+});
 
 export interface FolderRulePlan {
   patch: Partial<FolderDoc>;
@@ -99,14 +107,14 @@ export interface FolderRulePlan {
   runTags: boolean;
 }
 
-export const planFolderRuleChange = (
+export const planFolderRuleChange = Effect.fnUntraced(function* (
   ctx: WriteContext,
   folder: Pick<
     FolderDoc,
     "autoFilePaused" | "autoFileQuery" | "autoTags" | "hasRules" | "kind"
   >,
   input: FolderRuleInput
-): FolderRulePlan => {
+): Effect.fn.Return<FolderRulePlan, ReadError> {
   const touches =
     input.autoTags !== undefined ||
     input.autoFileQuery !== undefined ||
@@ -115,7 +123,9 @@ export const planFolderRuleChange = (
     return { patch: {}, runFile: false, runTags: false };
   }
   if (folder.kind !== "manual") {
-    throw invalidInput(FOLDER_ERROR_MESSAGES.RULES_ON_SMART_FOLDER);
+    return yield* Effect.fail(
+      invalidInput(FOLDER_ERROR_MESSAGES.RULES_ON_SMART_FOLDER)
+    );
   }
   const next = {
     autoTags: folder.autoTags,
@@ -123,7 +133,7 @@ export const planFolderRuleChange = (
     autoFilePaused: folder.autoFilePaused,
   };
   if (input.autoTags !== undefined) {
-    const tags = normalizeAutoTags(input.autoTags, folder.autoTags);
+    const tags = yield* normalizeAutoTags(input.autoTags, folder.autoTags);
     next.autoTags = tags.length > 0 ? tags : undefined;
   }
   if (input.autoFileQuery !== undefined) {
@@ -133,7 +143,10 @@ export const planFolderRuleChange = (
     } else if (
       parseSearchQuery(input.autoFileQuery).canonical !== folder.autoFileQuery
     ) {
-      next.autoFileQuery = normalizeAutoFileQuery(ctx, input.autoFileQuery);
+      next.autoFileQuery = yield* normalizeAutoFileQuery(
+        ctx,
+        input.autoFileQuery
+      );
     }
   }
   if (input.autoFileEnabled !== undefined && next.autoFileQuery !== undefined) {
@@ -158,7 +171,7 @@ export const planFolderRuleChange = (
   }
   const nextHasRules = hasRules(next);
   if (nextHasRules && folder.hasRules !== true) {
-    assertRuleFolderAvailable(ctx);
+    yield* assertRuleFolderAvailable(ctx);
   }
   if (nextHasRules !== (folder.hasRules === true)) {
     patch.hasRules = nextHasRules ? true : undefined;
@@ -174,14 +187,14 @@ export const planFolderRuleChange = (
   const runFile =
     isFiling && (!wasFiling || next.autoFileQuery !== folder.autoFileQuery);
   return { patch, runFile, runTags };
-};
+});
 
-export const ruleTextFor = (
+export const ruleTextFor = Effect.fnUntraced(function* (
   ctx: WriteContext,
   card: CardDoc,
   transcript?: string
-): string => {
-  const rows = ctx.docs.all<Doc<"cardTextContents">>(
+): Effect.fn.Return<string> {
+  const rows = yield* ctx.docs.all<Doc<"cardTextContents">>(
     cardTextContents,
     ctx.docs
       .sql`WHERE card_id = ${card._id} ORDER BY creation_time, id LIMIT ${MAX_TEXT_ROWS_PER_CARD}`
@@ -200,20 +213,20 @@ export const ruleTextFor = (
         ? parts.map((row) => row.text).join("")
         : undefined)
   );
-};
+});
 
-const readBatch = <D extends { _id: string }>(
+const readBatch = Effect.fnUntraced(function* <D extends { _id: string }>(
   ctx: WriteContext,
   table: typeof cards | typeof folderCards,
   folderId: string | undefined,
   cursor: string | undefined
-): { continueCursor: string; isDone: boolean; page: D[] } => {
+): Effect.fn.Return<{ continueCursor: string; isDone: boolean; page: D[] }> {
   const { sql } = ctx.docs;
   const clauses = [
     ...(folderId === undefined ? [] : [sql`folder_id = ${folderId}`]),
     ...(cursor ? [sql`id > ${cursor}`] : []),
   ];
-  const rows = ctx.docs.all<D>(
+  const rows = yield* ctx.docs.all<D>(
     table,
     sql`${clauses.length > 0 ? sql`WHERE ${sql.and(clauses)}` : sql``} ORDER BY id LIMIT ${FOLDER_RULE_BATCH_SIZE + 1}`
   );
@@ -223,22 +236,25 @@ const readBatch = <D extends { _id: string }>(
     isDone: rows.length <= FOLDER_RULE_BATCH_SIZE,
     continueCursor: page.at(-1)?._id ?? cursor ?? "",
   };
-};
+});
 
-export const startFolderRuleRun = (
+export const startFolderRuleRun = Effect.fnUntraced(function* (
   ctx: WriteContext,
   folder: FolderDoc,
   requested: { runFile: boolean; runTags: boolean }
-): string | undefined => {
+): Effect.fn.Return<string | undefined> {
   let plan = requested;
   if (!(plan.runFile || plan.runTags)) {
     return;
   }
   const { now } = ctx;
   if (folder.ruleRunId) {
-    const previous = ctx.docs.get<RunDoc>(folderRuleRuns, folder.ruleRunId);
+    const previous = yield* ctx.docs.get<RunDoc>(
+      folderRuleRuns,
+      folder.ruleRunId
+    );
     if (previous?.status === "running") {
-      ctx.docs.patch(folderRuleRuns, previous._id, {
+      yield* ctx.docs.patch(folderRuleRuns, previous._id, {
         status: "superseded",
         cursor: undefined,
         updatedAt: now,
@@ -255,7 +271,7 @@ export const startFolderRuleRun = (
       };
     }
   }
-  const runId = ctx.docs.insert(folderRuleRuns, {
+  const runId = yield* ctx.docs.insert(folderRuleRuns, {
     folderId: folder._id,
     status: "running",
     phase: plan.runTags ? "tag" : "file",
@@ -266,25 +282,25 @@ export const startFolderRuleRun = (
     updatedAt: now,
     expiresAt: now + FOLDER_RULE_RUN_UNDO_MS,
   });
-  ctx.docs.patch(folders, folder._id, { ruleRunId: runId });
+  yield* ctx.docs.patch(folders, folder._id, { ruleRunId: runId });
   const fileAfterTags = plan.runFile;
-  ctx.schedule(() => runFolderRuleBatch(ctx, runId, fileAfterTags));
+  yield* ctx.schedule(runFolderRuleBatch(ctx, runId, fileAfterTags));
   return runId;
-};
+});
 
-const recordRunChange = (
+const recordRunChange = Effect.fnUntraced(function* (
   ctx: WriteContext,
   run: RunDoc,
   cardId: string,
   change: { addedTags: string[]; filed: boolean }
-) => {
-  ctx.docs.insert(folderRuleRunChanges, {
+) {
+  yield* ctx.docs.insert(folderRuleRunChanges, {
     runId: run._id,
     cardId,
     ...(change.filed ? { filed: true as const } : {}),
     addedTags: change.addedTags,
   });
-};
+});
 
 interface RunCounts {
   changed: number;
@@ -298,23 +314,27 @@ const addedCounts = (run: RunDoc, counts: RunCounts) => ({
   changedCount: (run.changedCount ?? 0) + counts.changed,
 });
 
-const finishRun = (ctx: WriteContext, run: RunDoc, counts: RunCounts) => {
-  ctx.docs.patch(folderRuleRuns, run._id, {
+const finishRun = Effect.fnUntraced(function* (
+  ctx: WriteContext,
+  run: RunDoc,
+  counts: RunCounts
+) {
+  yield* ctx.docs.patch(folderRuleRuns, run._id, {
     status: "done",
     cursor: undefined,
     ...addedCounts(run, counts),
     updatedAt: ctx.now,
     completedAt: ctx.now,
   });
-};
+});
 
-const tagFolderCards = (
+const tagFolderCards = Effect.fnUntraced(function* (
   ctx: WriteContext,
   run: RunDoc,
   folder: FolderDoc,
   counts: RunCounts
-) => {
-  const batch = readBatch<Doc<"folderCards">>(
+) {
+  const batch = yield* readBatch<Doc<"folderCards">>(
     ctx,
     folderCards,
     folder._id,
@@ -324,52 +344,55 @@ const tagFolderCards = (
     if (row.isDeleted === true) {
       continue;
     }
-    const card = ctx.docs.get<CardDoc>(cards, row.cardId);
+    const card = yield* ctx.docs.get<CardDoc>(cards, row.cardId);
     if (!card || card.isDeleted === true) {
       continue;
     }
-    const result = autoTagsForJoinedFolders(ctx, card, [folder._id], []);
+    const result = yield* autoTagsForJoinedFolders(ctx, card, [folder._id], []);
     const addedTags = result.added.get(folder._id) ?? [];
     if (result.tags && addedTags.length > 0) {
-      patchCard(ctx, card._id, { tags: result.tags, updatedAt: ctx.now });
-      recordRunChange(ctx, run, card._id, { addedTags, filed: false });
+      yield* patchCard(ctx, card._id, {
+        tags: result.tags,
+        updatedAt: ctx.now,
+      });
+      yield* recordRunChange(ctx, run, card._id, { addedTags, filed: false });
       counts.tagged += 1;
       counts.changed += 1;
     }
   }
   return batch;
-};
+});
 
-const fileMatchingCards = (
+const fileMatchingCards = Effect.fnUntraced(function* (
   ctx: WriteContext,
   run: RunDoc,
   folder: FolderDoc,
   matches: RuleMatcher,
   counts: RunCounts
-) => {
-  const batch = readBatch<CardDoc>(ctx, cards, undefined, run.cursor);
+) {
+  const batch = yield* readBatch<CardDoc>(ctx, cards, undefined, run.cursor);
   for (const card of batch.page) {
     const current: string[] = card.folderIds ?? [];
     if (
       card.isDeleted === true ||
       current.includes(folder._id) ||
       current.length >= MAX_FOLDERS_PER_CARD ||
-      !matches(card, ruleTextFor(ctx, card))
+      !matches(card, yield* ruleTextFor(ctx, card))
     ) {
       continue;
     }
-    if (readApplication(ctx, card._id, folder._id)?.filed === true) {
+    if ((yield* readApplication(ctx, card._id, folder._id))?.filed === true) {
       continue;
     }
     const next = [...current, folder._id];
-    const result = autoTagsForJoinedFolders(ctx, card, next, current);
+    const result = yield* autoTagsForJoinedFolders(ctx, card, next, current);
     const addedTags = result.added.get(folder._id) ?? [];
-    patchCard(ctx, card._id, {
+    yield* patchCard(ctx, card._id, {
       folderIds: next as CardDoc["folderIds"],
       ...(result.tags ? { tags: result.tags } : {}),
       updatedAt: ctx.now,
     });
-    recordRunChange(ctx, run, card._id, { addedTags, filed: true });
+    yield* recordRunChange(ctx, run, card._id, { addedTags, filed: true });
     counts.filed += 1;
     counts.changed += 1;
     if (addedTags.length > 0) {
@@ -377,25 +400,25 @@ const fileMatchingCards = (
     }
   }
   return batch;
-};
+});
 
-export const runFolderRuleBatch = (
+export const runFolderRuleBatch = Effect.fnUntraced(function* (
   ctx: WriteContext,
   runId: string,
   fileAfterTags: boolean
-): void => {
-  const run = ctx.docs.get<RunDoc>(folderRuleRuns, runId);
+): Effect.fn.Return<void> {
+  const run = yield* ctx.docs.get<RunDoc>(folderRuleRuns, runId);
   if (run?.status !== "running") {
     return;
   }
-  const folder = ctx.docs.get<FolderDoc>(folders, run.folderId);
+  const folder = yield* ctx.docs.get<FolderDoc>(folders, run.folderId);
   if (
     !folder ||
     folder.deletingAt !== undefined ||
     folder.ruleRunId !== runId ||
     ctx.account.deleting
   ) {
-    ctx.docs.patch(folderRuleRuns, runId, {
+    yield* ctx.docs.patch(folderRuleRuns, runId, {
       status: "superseded",
       cursor: undefined,
       updatedAt: ctx.now,
@@ -406,83 +429,88 @@ export const runFolderRuleBatch = (
   const counts: RunCounts = { changed: 0, filed: 0, tagged: 0 };
   let batch: { continueCursor: string; isDone: boolean };
   if (run.phase === "tag") {
-    batch = tagFolderCards(ctx, run, folder, counts);
+    batch = yield* tagFolderCards(ctx, run, folder, counts);
     if (batch.isDone && fileAfterTags && folder.autoFileQuery !== undefined) {
-      ctx.docs.patch(folderRuleRuns, runId, {
+      yield* ctx.docs.patch(folderRuleRuns, runId, {
         phase: "file",
         cursor: undefined,
         ...addedCounts(run, counts),
         updatedAt: ctx.now,
       });
-      ctx.schedule(() => runFolderRuleBatch(ctx, runId, fileAfterTags));
+      yield* ctx.schedule(runFolderRuleBatch(ctx, runId, fileAfterTags));
       return;
     }
   } else {
     const matches =
       folder.autoFileQuery !== undefined && folder.autoFilePaused !== true
-        ? buildRuleMatcher(ctx, folder.autoFileQuery)
+        ? yield* buildRuleMatcher(ctx, folder.autoFileQuery)
         : null;
     if (!matches) {
-      finishRun(ctx, run, counts);
+      yield* finishRun(ctx, run, counts);
       return;
     }
-    batch = fileMatchingCards(ctx, run, folder, matches, counts);
+    batch = yield* fileMatchingCards(ctx, run, folder, matches, counts);
   }
 
   if (batch.isDone) {
-    finishRun(ctx, run, counts);
+    yield* finishRun(ctx, run, counts);
     return;
   }
-  ctx.docs.patch(folderRuleRuns, runId, {
+  yield* ctx.docs.patch(folderRuleRuns, runId, {
     cursor: batch.continueCursor,
     ...addedCounts(run, counts),
     updatedAt: ctx.now,
   });
-  ctx.schedule(() => runFolderRuleBatch(ctx, runId, fileAfterTags));
-};
+  yield* ctx.schedule(runFolderRuleBatch(ctx, runId, fileAfterTags));
+});
 
 const runNotFound = () =>
   refuse("NOT_FOUND", FOLDER_ERROR_MESSAGES.RULE_RUN_NOT_FOUND);
 
-export const undoFolderRuleRun = (
+export const undoFolderRuleRun = Effect.fnUntraced(function* (
   ctx: WriteContext,
   folderId: string,
   runId: string
-): FolderRuleRunSummary => {
+): Effect.fn.Return<FolderRuleRunSummary, ReadError> {
   const run = isDocumentId(runId)
-    ? ctx.docs.get<RunDoc>(folderRuleRuns, runId)
+    ? yield* ctx.docs.get<RunDoc>(folderRuleRuns, runId)
     : null;
   if (!run || run.folderId !== folderId) {
-    throw runNotFound();
+    return yield* Effect.fail(runNotFound());
   }
   if (run.status !== "undoing" && run.status !== "undone") {
     if (run.status !== "running" && ctx.now >= run.expiresAt) {
-      throw refuse("CONFLICT", FOLDER_ERROR_MESSAGES.RULE_RUN_EXPIRED);
+      return yield* Effect.fail(
+        refuse("CONFLICT", FOLDER_ERROR_MESSAGES.RULE_RUN_EXPIRED)
+      );
     }
-    ctx.docs.patch(folderRuleRuns, run._id, {
+    yield* ctx.docs.patch(folderRuleRuns, run._id, {
       status: "undoing",
       phase: "undo",
       cursor: undefined,
       updatedAt: ctx.now,
     });
-    ctx.schedule(() => undoFolderRuleBatch(ctx, run._id));
+    yield* ctx.schedule(undoFolderRuleBatch(ctx, run._id));
   }
-  return requireRuleRun(ctx, folderId, run._id);
-};
+  return yield* requireRuleRun(ctx, folderId, run._id);
+});
 
-export const undoFolderRuleBatch = (ctx: WriteContext, runId: string): void => {
-  const run = ctx.docs.get<RunDoc>(folderRuleRuns, runId);
+export const undoFolderRuleBatch = Effect.fnUntraced(function* (
+  ctx: WriteContext,
+  runId: string
+): Effect.fn.Return<void> {
+  const run = yield* ctx.docs.get<RunDoc>(folderRuleRuns, runId);
   if (run?.status !== "undoing" || ctx.account.deleting) {
     return;
   }
-  const changes = ctx.docs.all<Doc<"folderRuleRunChanges">>(
+  const changes = yield* ctx.docs.all<Doc<"folderRuleRunChanges">>(
     folderRuleRunChanges,
     ctx.docs
       .sql`WHERE run_id = ${runId} ORDER BY creation_time, id LIMIT ${FOLDER_RULE_BATCH_SIZE}`
   );
   for (const change of changes) {
-    ctx.docs.delete(folderRuleRunChanges, change._id);
-    const card = ctx.docs.get<CardDoc>(cards, change.cardId);
+    yield* ctx.docs.delete(folderRuleRunChanges, change._id);
+    const card = yield* ctx.docs.get<CardDoc>(cards, change.cardId);
     if (!card) {
       continue;
     }
@@ -496,7 +524,7 @@ export const undoFolderRuleBatch = (ctx: WriteContext, runId: string): void => {
     const tagsChanged = tags.length !== (card.tags ?? []).length;
     const foldersChanged = folderIds.length !== (card.folderIds ?? []).length;
     if (tagsChanged || foldersChanged) {
-      patchCard(ctx, card._id, {
+      yield* patchCard(ctx, card._id, {
         ...(tagsChanged ? { tags: tags.length > 0 ? tags : undefined } : {}),
         ...(foldersChanged
           ? { folderIds: folderIds.length > 0 ? folderIds : undefined }
@@ -506,50 +534,50 @@ export const undoFolderRuleBatch = (ctx: WriteContext, runId: string): void => {
     }
   }
   if (changes.length < FOLDER_RULE_BATCH_SIZE) {
-    ctx.docs.patch(folderRuleRuns, runId, {
+    yield* ctx.docs.patch(folderRuleRuns, runId, {
       status: "undone",
       updatedAt: ctx.now,
       completedAt: ctx.now,
     });
     return;
   }
-  ctx.docs.patch(folderRuleRuns, runId, { updatedAt: ctx.now });
-  ctx.schedule(() => undoFolderRuleBatch(ctx, runId));
-};
+  yield* ctx.docs.patch(folderRuleRuns, runId, { updatedAt: ctx.now });
+  yield* ctx.schedule(undoFolderRuleBatch(ctx, runId));
+});
 
-export const deleteFolderRuleRows = (
+export const deleteFolderRuleRows = Effect.fnUntraced(function* (
   ctx: WriteContext,
   folderId: string
-): boolean => {
-  const applications = ctx.docs.all<Doc<"folderRuleApplications">>(
+): Effect.fn.Return<boolean> {
+  const applications = yield* ctx.docs.all<Doc<"folderRuleApplications">>(
     folderRuleApplications,
     ctx.docs
       .sql`WHERE folder_id = ${folderId} ORDER BY creation_time, id LIMIT ${FOLDER_RULE_CLEANUP_BATCH_SIZE}`
   );
   for (const row of applications) {
-    ctx.docs.delete(folderRuleApplications, row._id);
+    yield* ctx.docs.delete(folderRuleApplications, row._id);
   }
   if (applications.length === FOLDER_RULE_CLEANUP_BATCH_SIZE) {
     return false;
   }
-  const runs = ctx.docs.all<RunDoc>(
+  const runs = yield* ctx.docs.all<RunDoc>(
     folderRuleRuns,
     ctx.docs
       .sql`WHERE folder_id = ${folderId} ORDER BY created_at, creation_time, id LIMIT ${FOLDER_RULE_CLEANUP_RUNS}`
   );
   for (const run of runs) {
-    const changes = ctx.docs.all<Doc<"folderRuleRunChanges">>(
+    const changes = yield* ctx.docs.all<Doc<"folderRuleRunChanges">>(
       folderRuleRunChanges,
       ctx.docs
         .sql`WHERE run_id = ${run._id} ORDER BY creation_time, id LIMIT ${FOLDER_RULE_CLEANUP_BATCH_SIZE}`
     );
     for (const change of changes) {
-      ctx.docs.delete(folderRuleRunChanges, change._id);
+      yield* ctx.docs.delete(folderRuleRunChanges, change._id);
     }
     if (changes.length === FOLDER_RULE_CLEANUP_BATCH_SIZE) {
       return false;
     }
-    ctx.docs.delete(folderRuleRuns, run._id);
+    yield* ctx.docs.delete(folderRuleRuns, run._id);
   }
   return runs.length < FOLDER_RULE_CLEANUP_RUNS;
-};
+});

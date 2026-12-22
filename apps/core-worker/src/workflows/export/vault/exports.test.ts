@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, test } from "bun:test";
+import { Effect } from "effect";
 import { flushOutbox } from "../../../backend/background/dispatch";
 import {
   backgroundFor,
@@ -210,9 +211,11 @@ describe("the weekly expiry", () => {
       cleanupExpiredExports(backgroundFor(world, core))
     ).rejects.toThrow("export_artifact_delete_failed:1");
     expect(
-      vaultRows(
-        world.writeStores.vault
-          .sql`SELECT status FROM export_jobs WHERE status = 'ready'`
+      Effect.runSync(
+        vaultRows(
+          world.writeStores.vault
+            .sql`SELECT status FROM export_jobs WHERE status = 'ready'`
+        )
       )
     ).toHaveLength(1);
   });

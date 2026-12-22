@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import { TAG_OPERATION_STALL_MS } from "@teak/shared/tags";
+import { Effect } from "effect";
 import { insertCard, type NewCard } from "../cards/cardWrites";
 import { createCardForUser } from "../cards/createCard";
 import { callApp, callV1 } from "../test/readCalls";
@@ -65,7 +66,7 @@ const card = (id: string) =>
 const operation = (id: string) =>
   documents(world, vault.tagOperations).find((row) => row._id === id);
 
-const summary = () => listTagSummary(world.stores).items;
+const summary = () => Effect.runSync(listTagSummary(world.stores)).items;
 
 const tagCounts = () =>
   Object.fromEntries(summary().map((item) => [item.name, item.count]));
@@ -313,10 +314,12 @@ describe("tag operations", () => {
         error: "Another tag change is still running",
       },
     });
-    new VaultDocs(world.writeStores.vault).patch(
-      vault.tagOperations,
-      first._id,
-      { updatedAt: Date.now() - TAG_OPERATION_STALL_MS - 1 }
+    Effect.runSync(
+      new VaultDocs(world.writeStores.vault).patch(
+        vault.tagOperations,
+        first._id,
+        { updatedAt: Date.now() - TAG_OPERATION_STALL_MS - 1 }
+      )
     );
     const second = await start("delete", "b");
     expect(second.body.status).toBe("running");

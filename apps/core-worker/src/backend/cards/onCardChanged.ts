@@ -5,6 +5,7 @@ import {
   CARD_SEARCH_TEXT_FIELDS,
   highlightSearchText,
 } from "@teak/shared/search/searchText";
+import { Effect } from "effect";
 import { syncCardTagRows } from "../tags/tagRows";
 import { cardSearchDocuments, cards } from "../vault/schema";
 import { vaultRows } from "../vault/vaultSql";
@@ -66,21 +67,29 @@ export const CARD_CHANGE_FIELDS: ReadonlySet<string> = new Set([
   "highlightCount",
 ]);
 
-const searchRowOf = (ctx: WriteContext, cardId: string): SearchDoc | null => {
-  const rows = ctx.docs.all<SearchDoc>(
+const searchRowOf = Effect.fnUntraced(function* (
+  ctx: WriteContext,
+  cardId: string
+): Effect.fn.Return<SearchDoc | null> {
+  const rows = yield* ctx.docs.all<SearchDoc>(
     cardSearchDocuments,
     ctx.docs.sql`WHERE card_id = ${cardId} ORDER BY creation_time LIMIT 2`
   );
   if (rows.length > 1) {
-    throw new Error("unique() query returned more than one result");
+    return yield* Effect.die(
+      new Error("unique() query returned more than one result")
+    );
   }
   return rows[0] ?? null;
-};
+});
 
-const highlightTextOf = (ctx: WriteContext, card: CardDoc) =>
-  card.hasHighlights
+const highlightTextOf = Effect.fnUntraced(function* (
+  ctx: WriteContext,
+  card: CardDoc
+) {
+  return card.hasHighlights
     ? highlightSearchText(
-        vaultRows<{ note: string | null; quote: string }>(
+        yield* vaultRows<{ note: string | null; quote: string }>(
           ctx.vault.sql<{
             note: string | null;
             quote: string;
@@ -88,62 +97,63 @@ const highlightTextOf = (ctx: WriteContext, card: CardDoc) =>
         )
       )
     : undefined;
+});
 
-const cardGone = (
+const cardGone = Effect.fnUntraced(function* (
   ctx: WriteContext,
   cardId: string,
   existing: SearchDoc | null,
   previousCard: CardDoc | undefined
-) => {
+) {
   if (existing) {
-    ctx.docs.delete(cardSearchDocuments, existing._id);
+    yield* ctx.docs.delete(cardSearchDocuments, existing._id);
   }
   if (
     !previousCard ||
     previousCard.hasExtractedText ||
     previousCard.aiTranscriptCharCount !== undefined
   ) {
-    deleteCardTextRows(ctx, cardId);
+    yield* deleteCardTextRows(ctx, cardId);
   }
   if (!previousCard || previousCard.type === "link") {
-    deleteLinkedPdfRowsAsLink(ctx, cardId);
-    deleteLinkCheckRows(ctx, cardId);
+    yield* deleteLinkedPdfRowsAsLink(ctx, cardId);
+    yield* deleteLinkCheckRows(ctx, cardId);
   }
   if (!previousCard || previousCard.hasHighlights) {
-    deleteCardHighlightRows(ctx, cardId);
+    yield* deleteCardHighlightRows(ctx, cardId);
   }
   if (!previousCard || previousCard.type === "document") {
-    deleteLinkedPdfRowsAsDocument(ctx, cardId);
+    yield* deleteLinkedPdfRowsAsDocument(ctx, cardId);
   }
   if (deletedCardMayHaveFolderRows(previousCard)) {
-    syncCardFolderRows(ctx, cardId, null);
+    yield* syncCardFolderRows(ctx, cardId, null);
   }
-  scheduleDeletedCardLinkCleanup(ctx, cardId);
-  syncCardTagRows(ctx, cardId, null);
-  tombstoneCardEmbedding(ctx, cardId);
-};
+  yield* scheduleDeletedCardLinkCleanup(ctx, cardId);
+  yield* syncCardTagRows(ctx, cardId, null);
+  yield* tombstoneCardEmbedding(ctx, cardId);
+});
 
-export const onCardChanged = (
+export const onCardChanged = Effect.fnUntraced(function* (
   ctx: WriteContext,
   cardId: string,
   previousCard?: CardDoc
-): void => {
-  const card = ctx.docs.get<CardDoc>(cards, cardId);
-  const existing = searchRowOf(ctx, cardId);
+): Effect.fn.Return<void> {
+  const card = yield* ctx.docs.get<CardDoc>(cards, cardId);
+  const existing = yield* searchRowOf(ctx, cardId);
   if (ctx.account.deleting) {
     return;
   }
 
   if (!card) {
-    cardGone(ctx, cardId, existing, previousCard);
+    yield* cardGone(ctx, cardId, existing, previousCard);
     return;
   }
 
   if (cardFolderRowsMayChange(previousCard, card)) {
-    syncCardFolderRows(ctx, cardId, card);
+    yield* syncCardFolderRows(ctx, cardId, card);
   }
   if (cardLinksMayChange(previousCard, card)) {
-    scheduleCardLinkSync(ctx, cardId);
+    yield* scheduleCardLinkSync(ctx, cardId);
   }
 
   const { isHidden, urlHost } = deriveCardFields(card);
@@ -152,8 +162,8 @@ export const onCardChanged = (
     searchableText: buildCardSearchText(
       card,
       undefined,
-      readCardTranscript({ vault: ctx.vault }, card),
-      highlightTextOf(ctx, card)
+      yield* readCardTranscript({ vault: ctx.vault }, card),
+      yield* highlightTextOf(ctx, card)
     ),
     ocrText: card.aiOcrText,
     isDeleted: card.isDeleted,
@@ -181,18 +191,18 @@ export const onCardChanged = (
       existing.isHidden !== value.isHidden ||
       existing.urlHost !== value.urlHost
     ) {
-      ctx.docs.replace(cardSearchDocuments, existing._id, value);
+      yield* ctx.docs.replace(cardSearchDocuments, existing._id, value);
     }
   } else {
-    ctx.docs.insert(cardSearchDocuments, value);
+    yield* ctx.docs.insert(cardSearchDocuments, value);
   }
   if (
     existing?.searchableText !== value.searchableText ||
     existing.type !== value.type ||
     (previousCard && embeddingInputsChanged(previousCard, card))
   ) {
-    markCardForEmbedding(ctx, cardId);
+    yield* markCardForEmbedding(ctx, cardId);
   }
 
-  syncCardTagRows(ctx, cardId, card);
-};
+  yield* syncCardTagRows(ctx, cardId, card);
+});

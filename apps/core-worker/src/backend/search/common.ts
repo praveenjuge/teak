@@ -1,5 +1,6 @@
 import type { CardType } from "@teak/shared/constants";
 import { savedAtOf } from "@teak/shared/search/sort";
+import { Effect } from "effect";
 import type { CardDoc } from "../cards/finish";
 import type { CardListScope } from "../cards/list";
 import type { ReadContext } from "../reads/context";
@@ -34,11 +35,13 @@ export const isSavedAtInRange = (
 ): boolean => !range || (savedAt >= range.start && savedAt < range.end);
 
 /** `ensureValidRange`: a plain error, answered as a 500. */
-export const ensureValidRange = (range?: CreatedAtRange) => {
+export const ensureValidRange = Effect.fnUntraced(function* (
+  range?: CreatedAtRange
+) {
   if (range && range.start >= range.end) {
-    throw new Error("Invalid createdAtRange");
+    return yield* Effect.die(new Error("Invalid createdAtRange"));
   }
-};
+});
 
 export const flagEquals = (column: Column, value: true | undefined) =>
   value === undefined ? isNull(column) : eq(column, true);
@@ -51,26 +54,26 @@ export const cardSavedAt = (card: CardDoc) => savedAtOf(card);
 // Durable Object SQLite and D1 bind at most 100 parameters per statement.
 const ID_BATCH = 90;
 
-export const loadCards = (
+export const loadCards = Effect.fnUntraced(function* (
   ctx: Pick<ReadContext, "vault">,
   cardIds: readonly string[]
-): CardDoc[] => {
-  const byId = loadCardMap(ctx, cardIds);
+): Effect.fn.Return<CardDoc[]> {
+  const byId = yield* loadCardMap(ctx, cardIds);
   return cardIds.flatMap((id) => {
     const card = byId.get(id);
     return card ? [card] : [];
   });
-};
+});
 
-export const loadCardMap = (
+export const loadCardMap = Effect.fnUntraced(function* (
   ctx: Pick<ReadContext, "vault">,
   cardIds: readonly string[]
-): Map<string, CardDoc> => {
+): Effect.fn.Return<Map<string, CardDoc>> {
   const unique = [...new Set(cardIds)];
   const byId = new Map<string, CardDoc>();
   for (let start = 0; start < unique.length; start += ID_BATCH) {
     const batch = unique.slice(start, start + ID_BATCH);
-    for (const card of vaultDocuments<CardDoc>(
+    for (const card of yield* vaultDocuments<CardDoc>(
       ctx.vault,
       cards,
       ctx.vault.sql`WHERE id IN ${ctx.vault.sql.in(batch)}`
@@ -79,12 +82,14 @@ export const loadCardMap = (
     }
   }
   return byId;
-};
+});
 
-export const loadCard = (
+export const loadCard = Effect.fnUntraced(function* (
   ctx: Pick<ReadContext, "vault">,
   cardId: string
-): CardDoc | null => loadCardMap(ctx, [cardId]).get(cardId) ?? null;
+): Effect.fn.Return<CardDoc | null> {
+  return (yield* loadCardMap(ctx, [cardId])).get(cardId) ?? null;
+});
 
 export type KeyValue = number | string | null;
 

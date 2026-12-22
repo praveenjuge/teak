@@ -1,5 +1,6 @@
 import type { Doc } from "@teak/api/appApi/model";
 import { MAX_FOLDERS_PER_CARD } from "@teak/shared/folders";
+import { Effect } from "effect";
 import { folderCards, folders } from "../vault/schema";
 import type { WriteContext } from "../writes/context";
 
@@ -46,12 +47,12 @@ export const cardFolderRowsMayChange = (
 export const deletedCardMayHaveFolderRows = (previous: CardDoc | undefined) =>
   !previous || hasFolders(previous);
 
-export const syncCardFolderRows = (
+export const syncCardFolderRows = Effect.fnUntraced(function* (
   ctx: WriteContext,
   cardId: string,
   card: CardDoc | null
-) => {
-  const existingRows = ctx.docs.all<FolderCardDoc>(
+) {
+  const existingRows = yield* ctx.docs.all<FolderCardDoc>(
     folderCards,
     ctx.docs
       .sql`WHERE card_id = ${cardId} ORDER BY folder_id, creation_time LIMIT ${MAX_FOLDERS_PER_CARD * 2}`
@@ -61,7 +62,7 @@ export const syncCardFolderRows = (
   const seen = new Set<string>();
   for (const row of existingRows) {
     if (!(card && wanted.has(row.folderId)) || seen.has(row.folderId)) {
-      ctx.docs.delete(folderCards, row._id);
+      yield* ctx.docs.delete(folderCards, row._id);
       continue;
     }
     seen.add(row.folderId);
@@ -73,7 +74,7 @@ export const syncCardFolderRows = (
       row.cardCreatedAt !== fields.cardCreatedAt ||
       row.cardSavedAt !== fields.cardSavedAt
     ) {
-      ctx.docs.patch(folderCards, row._id, fields);
+      yield* ctx.docs.patch(folderCards, row._id, fields);
     }
   }
 
@@ -83,11 +84,11 @@ export const syncCardFolderRows = (
       if (seen.has(folderId)) {
         continue;
       }
-      const folder = ctx.docs.get<Doc<"folders">>(folders, folderId);
+      const folder = yield* ctx.docs.get<Doc<"folders">>(folders, folderId);
       if (!folder) {
         continue;
       }
-      ctx.docs.insert(folderCards, {
+      yield* ctx.docs.insert(folderCards, {
         folderId,
         cardId,
         ...fields,
@@ -95,4 +96,4 @@ export const syncCardFolderRows = (
       });
     }
   }
-};
+});

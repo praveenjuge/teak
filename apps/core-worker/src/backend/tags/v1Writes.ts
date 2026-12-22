@@ -55,10 +55,10 @@ export const TAG_V1_WRITES: Partial<Record<PublicApiOperationId, V1Write>> = {
   mergeTags: startOperation("merge"),
   deleteTag: startOperation("delete"),
   requestTagSummary: (call) =>
-    Effect.as(
-      vaultWrite(call.stores, call.prepare, (ctx) => requestTagSummary(ctx)),
-      { status: 204, body: null }
-    ),
+    Effect.as(vaultWrite(call.stores, call.prepare, requestTagSummary), {
+      status: 204,
+      body: null,
+    }),
 };
 
 /**

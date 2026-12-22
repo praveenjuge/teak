@@ -1,4 +1,5 @@
 import type { AppApiFunctionName } from "@teak/api/appApi/contract";
+import type { Effect } from "effect";
 import type { AppArgs } from "../reads/appApi";
 import type { WriteContext } from "./context";
 
@@ -9,7 +10,7 @@ import type { WriteContext } from "./context";
 
 export interface AppWrite<A = unknown> {
   args: AppArgs<A>;
-  run: (ctx: WriteContext, args: A) => unknown;
+  run: (ctx: WriteContext, args: A) => Effect.Effect<unknown, unknown>;
   /**
    * What a signed-out call is answered with, where the write doesn't
    * refuse it.
@@ -19,7 +20,7 @@ export interface AppWrite<A = unknown> {
 
 export const appWrite = <S extends AppArgs<unknown>>(
   args: S,
-  run: (ctx: WriteContext, args: S["Type"]) => unknown,
+  run: (ctx: WriteContext, args: S["Type"]) => Effect.Effect<unknown, unknown>,
   options: { signedOut?: unknown } = {}
 ): AppWrite => ({
   args,

@@ -2,7 +2,9 @@ import { SEARCH_PREFIX_MAX_BYTES } from "@teak/shared/documentText";
 import { buildCardSearchText } from "@teak/shared/search/searchText";
 import { isCardHidden } from "@teak/shared/tags";
 import { cardSiteHost } from "@teak/shared/utils/urlHost";
+import { Effect } from "effect";
 import type { ReadContext } from "../../reads/context";
+import type { V1Error } from "../../reads/v1/envelope";
 import {
   type ArchivedFilter,
   cardListScope,
@@ -86,11 +88,11 @@ interface Found {
   matchLimit: number;
 }
 
-const keepSearchDocuments = (
+const keepSearchDocuments = Effect.fnUntraced(function* (
   ctx: Pick<ReadContext, "vault">,
   args: BudgetedSearch,
-  read: (limit: number) => CardSearchDocument[]
-): Found => {
+  read: (limit: number) => Effect.Effect<CardSearchDocument[]>
+): Effect.fn.Return<Found, V1Error> {
   const found = new Map<string, CardDoc>();
   const matchLimit = Math.min(
     SEARCH_INDEX_RESULT_LIMIT,
@@ -99,14 +101,14 @@ const keepSearchDocuments = (
   const budget = args.scanBudget;
   const sourceLimit = Math.min(SEARCH_INDEX_RESULT_LIMIT, budget.remaining);
   if (sourceLimit <= 0) {
-    throw searchTooBroad();
+    return yield* Effect.fail(searchTooBroad());
   }
-  const documents = read(sourceLimit);
+  const documents = yield* read(sourceLimit);
   budget.remaining -= documents.length;
   if (documents.length === sourceLimit) {
     budget.hitSearchLimit = true;
   }
-  const loaded = loadCardMap(
+  const loaded = yield* loadCardMap(
     ctx,
     documents.map((document) => document.cardId)
   );
@@ -127,16 +129,16 @@ const keepSearchDocuments = (
   // ran out, so a full read short of the matches it wanted can't prove it saw
   // them all.
   if (documents.length === sourceLimit && found.size < matchLimit) {
-    throw searchTooBroad();
+    return yield* Effect.fail(searchTooBroad());
   }
   return { cards: found, matchLimit };
-};
+});
 
-const addCardsFoundByFileText = (
+const addCardsFoundByFileText = Effect.fnUntraced(function* (
   ctx: Pick<ReadContext, "vault">,
   args: BudgetedSearch,
   found: Found
-) => {
+) {
   const kind = TEXT_KIND_BY_CARD_TYPE[args.type ?? ""];
   if (args.type !== undefined && !kind) {
     return;
@@ -145,7 +147,7 @@ const addCardsFoundByFileText = (
   if (textLimit <= 0) {
     return;
   }
-  const rows = searchTextContents(
+  const rows = yield* searchTextContents(
     ctx,
     args.searchQuery,
     { userId: args.userId, kind },
@@ -153,7 +155,7 @@ const addCardsFoundByFileText = (
   );
   args.scanBudget.textRemaining = textLimit - rows.length;
   const fresh = rows.filter((row) => !found.cards.has(row.cardId));
-  const loaded = loadCardMap(
+  const loaded = yield* loadCardMap(
     ctx,
     fresh.map((row) => row.cardId)
   );
@@ -173,13 +175,13 @@ const addCardsFoundByFileText = (
       found.cards.set(card._id, card);
     }
   }
-};
+});
 
-export const searchCardsByDocument = (
+export const searchCardsByDocument = Effect.fnUntraced(function* (
   ctx: Pick<ReadContext, "vault">,
   args: BudgetedSearch
-): CardDoc[] => {
-  const found = keepSearchDocuments(ctx, args, (limit) =>
+): Effect.fn.Return<CardDoc[], V1Error> {
+  const found = yield* keepSearchDocuments(ctx, args, (limit) =>
     searchDocuments(
       ctx,
       "searchableText",
@@ -189,16 +191,24 @@ export const searchCardsByDocument = (
     )
   );
   if (found.cards.size < found.matchLimit) {
-    addCardsFoundByFileText(ctx, args, found);
+    yield* addCardsFoundByFileText(ctx, args, found);
   }
   return [...found.cards.values()];
-};
+});
 
-export const searchCardsByOcrText = (
+export const searchCardsByOcrText = Effect.fnUntraced(function* (
   ctx: Pick<ReadContext, "vault">,
   args: BudgetedSearch
-): CardDoc[] => [
-  ...keepSearchDocuments(ctx, args, (limit) =>
-    searchDocuments(ctx, "ocrText", args.searchQuery, indexFilters(args), limit)
-  ).cards.values(),
-];
+): Effect.fn.Return<CardDoc[], V1Error> {
+  return [
+    ...(yield* keepSearchDocuments(ctx, args, (limit) =>
+      searchDocuments(
+        ctx,
+        "ocrText",
+        args.searchQuery,
+        indexFilters(args),
+        limit
+      )
+    )).cards.values(),
+  ];
+});

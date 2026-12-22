@@ -3,6 +3,7 @@ import type {
   ServerEventCatalog,
   ServerEventName,
 } from "@teak/shared/analytics";
+import { Effect } from "effect";
 import {
   cardProcessingInstanceId,
   MAX_DISPATCH_DELETE_KEYS,
@@ -52,7 +53,7 @@ interface NewDispatch {
 export const insertDispatch = (
   ctx: WriteContext,
   { delayMs = 0, ...fields }: NewDispatch
-): string =>
+): Effect.Effect<string> =>
   ctx.docs.insert(workflowDispatches, {
     ...fields,
     createdAt: ctx.now,
@@ -65,24 +66,24 @@ export interface VaultTaskParams {
   name: string;
 }
 
-export const queueVaultTask = (
+export const queueVaultTask = Effect.fnUntraced(function* (
   ctx: WriteContext,
   delayMs: number,
   name: string,
   args: unknown
-): void => {
-  insertDispatch(ctx, {
+): Effect.fn.Return<void> {
+  yield* insertDispatch(ctx, {
     delayMs,
     key: `task:${name}`,
     kind: "vaultTask",
     params: { args, name } satisfies VaultTaskParams,
   });
-};
+});
 
-export const queueObjectDeletion = (
+export const queueObjectDeletion = Effect.fnUntraced(function* (
   ctx: WriteContext,
   keys: string | undefined | readonly (string | undefined)[]
-): number => {
+): Effect.fn.Return<number> {
   const listed = typeof keys === "object" ? keys : [keys];
   const usable = [
     ...new Set(listed.filter((key): key is string => Boolean(key))),
@@ -91,28 +92,30 @@ export const queueObjectDeletion = (
     assertKeyInNamespace(ctx.env, key);
   }
   for (let i = 0; i < usable.length; i += MAX_DISPATCH_DELETE_KEYS) {
-    insertDispatch(ctx, {
+    yield* insertDispatch(ctx, {
       key: "deleteObjects",
       keys: usable.slice(i, i + MAX_DISPATCH_DELETE_KEYS),
       kind: "deleteObjects",
     });
   }
   return usable.length;
-};
+});
 
 /**
  * `queueBackendEvent`: one backend analytics event for the Core Worker to
  * send to PostHog. The dispatcher sends it only where capture is on
  * (`POSTHOG_PROJECT_TOKEN`).
  */
-export const queueBackendEvent = <Name extends ServerEventName>(
+export const queueBackendEvent = Effect.fnUntraced(function* <
+  Name extends ServerEventName,
+>(
   ctx: WriteContext,
   event: Name,
   distinctId: string | undefined,
   properties: ServerEventCatalog[Name],
   set?: Record<string, unknown>
-): void => {
-  insertDispatch(ctx, {
+): Effect.fn.Return<void> {
+  yield* insertDispatch(ctx, {
     key: "analytics",
     kind: "analyticsEvent",
     params: {
@@ -124,9 +127,9 @@ export const queueBackendEvent = <Name extends ServerEventName>(
       uuid: uuidUnsafe(),
     },
   });
-};
+});
 
-export const queueCardOutcome = (
+export const queueCardOutcome = Effect.fnUntraced(function* (
   ctx: WriteContext,
   args: {
     cardId?: string;
@@ -136,40 +139,47 @@ export const queueCardOutcome = (
     source?: string;
     userId?: string;
   }
-): void => {
+): Effect.fn.Return<void> {
   const properties = {
     card_type: args.cardType ?? "unknown",
     source: args.source ?? "unknown",
   };
   if (args.outcome === "success") {
-    queueBackendEvent(ctx, "card_created", args.userId, properties);
+    yield* queueBackendEvent(ctx, "card_created", args.userId, properties);
   } else {
-    queueBackendEvent(ctx, "card_create_failed", args.userId, {
+    yield* queueBackendEvent(ctx, "card_create_failed", args.userId, {
       ...properties,
       error_class: args.errorClass,
     });
   }
-};
+});
 
-const runOf = (ctx: WriteContext, card: CardDoc): DispatchDoc | null => {
+const runOf = Effect.fnUntraced(function* (
+  ctx: WriteContext,
+  card: CardDoc
+): Effect.fn.Return<DispatchDoc | null> {
   const rev = card.processingRev;
   if (!rev) {
     return null;
   }
-  const [row] = ctx.docs.all<DispatchDoc>(
+  const [row] = yield* ctx.docs.all<DispatchDoc>(
     workflowDispatches,
     ctx.docs
       .sql`WHERE instance_id = ${cardProcessingInstanceId(card._id, rev)} ORDER BY creation_time LIMIT 1`
   );
   return row ?? null;
-};
+});
 
 /**
  * `isCardRunInFlight`: the card's current run was handed to the Worker and
  * hasn't finished, so a new run would drop its work.
  */
-export const isCardRunInFlight = (ctx: WriteContext, card: CardDoc) =>
-  runOf(ctx, card)?.state === "sent";
+export const isCardRunInFlight = Effect.fnUntraced(function* (
+  ctx: WriteContext,
+  card: CardDoc
+) {
+  return (yield* runOf(ctx, card))?.state === "sent";
+});
 
 interface CardRunParams {
   archiveOnly?: true;
@@ -180,7 +190,7 @@ interface CardRunParams {
   rev: number;
 }
 
-export const queueCardProcessing = (
+export const queueCardProcessing = Effect.fnUntraced(function* (
   ctx: WriteContext,
   cardId: string,
   options: {
@@ -191,12 +201,12 @@ export const queueCardProcessing = (
     refresh?: boolean;
     reset?: boolean;
   } = {}
-): { instanceId: string; rev: number } | null => {
-  const card = ctx.docs.get<CardDoc>(cards, cardId);
+): Effect.fn.Return<{ instanceId: string; rev: number } | null> {
+  const card = yield* ctx.docs.get<CardDoc>(cards, cardId);
   if (!card) {
     return null;
   }
-  const current = runOf(ctx, card);
+  const current = yield* runOf(ctx, card);
   const replacedRow = current?.state === "pending" ? current : null;
   const replaced =
     replacedRow?.kind === "cardProcessing"
@@ -220,9 +230,9 @@ export const queueCardProcessing = (
     narrow && (options.archiveOnly === true || replaced?.archiveOnly === true);
   const articleOnly = narrow && !archiveOnly;
   const rev = (card.processingRev ?? 0) + 1;
-  ctx.docs.patch(cards, cardId, { processingRev: rev });
+  yield* ctx.docs.patch(cards, cardId, { processingRev: rev });
   const instanceId = cardProcessingInstanceId(cardId, rev);
-  insertDispatch(ctx, {
+  yield* insertDispatch(ctx, {
     cardId,
     delayMs: options.delayMs,
     instanceId,
@@ -240,7 +250,7 @@ export const queueCardProcessing = (
     ...(reset ? { reset: true as const } : {}),
   });
   return { instanceId, rev };
-};
+});
 
 export const pendingCardRuns = (
   ctx: Pick<WriteContext, "docs">,

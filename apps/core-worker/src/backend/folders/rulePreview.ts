@@ -24,7 +24,7 @@ import { buildCardSearchText } from "@teak/shared/search/searchText";
 import { tokenizeSearchInput } from "@teak/shared/search/tokenization";
 import { isCardHidden, isHiddenTagList, tagKey } from "@teak/shared/tags";
 import { cardUrlHost } from "@teak/shared/utils/urlHost";
-import { Result } from "effect";
+import { Effect, Result } from "effect";
 import type { CardDoc } from "../cards/finish";
 import { ReadError } from "../reads/appApi";
 import type { ReadContext } from "../reads/context";
@@ -41,20 +41,21 @@ const PREVIEW_READ_BATCH = 50;
 const invalidInput = (message: string) =>
   new ReadError({ code: "INVALID_INPUT", message });
 
-const folderNamed = (
+const folderNamed = Effect.fnUntraced(function* (
   ctx: VaultReader,
   nameKey: string
-): FolderDoc | undefined =>
-  vaultDocuments<FolderDoc>(
+): Effect.fn.Return<FolderDoc | undefined> {
+  return (yield* vaultDocuments<FolderDoc>(
     ctx.vault,
     folders,
     ctx.vault.sql`WHERE name_key = ${nameKey} ORDER BY creation_time, id`
-  ).find((folder) => folder.deletingAt === undefined);
+  )).find((folder) => folder.deletingAt === undefined);
+});
 
-export const normalizeSmartFolderQuery = (
+export const normalizeSmartFolderQuery = Effect.fnUntraced(function* (
   ctx: VaultReader,
   query: string
-): string => {
+): Effect.fn.Return<string, ReadError> {
   const parsed = parseSearchQuery(query);
   const command =
     parsed.qualifiers.length === 0 &&
@@ -70,11 +71,13 @@ export const normalizeSmartFolderQuery = (
     return "is:archived";
   }
   if (command === "trash") {
-    throw invalidInput(FOLDER_ERROR_MESSAGES.SMART_FOLDER_TRASH);
+    return yield* Effect.fail(
+      invalidInput(FOLDER_ERROR_MESSAGES.SMART_FOLDER_TRASH)
+    );
   }
   const invalid = explainInvalidSmartFolderQuery(parsed.canonical);
   if (invalid) {
-    throw invalidInput(invalid);
+    return yield* Effect.fail(invalidInput(invalid));
   }
   for (const qualifier of [
     ...parsed.qualifiers,
@@ -83,33 +86,41 @@ export const normalizeSmartFolderQuery = (
     if (qualifier.key !== "folder") {
       continue;
     }
-    const named = folderNamed(ctx, folderNameKey(qualifier.value));
+    const named = yield* folderNamed(ctx, folderNameKey(qualifier.value));
     if (!named) {
-      throw invalidInput(`No folder named ${qualifier.value}`);
+      return yield* Effect.fail(
+        invalidInput(`No folder named ${qualifier.value}`)
+      );
     }
     if (named.kind === "smart") {
-      throw invalidInput(FOLDER_ERROR_MESSAGES.SMART_FOLDER_IN_QUERY);
+      return yield* Effect.fail(
+        invalidInput(FOLDER_ERROR_MESSAGES.SMART_FOLDER_IN_QUERY)
+      );
     }
   }
   return parsed.canonical;
-};
+});
 
-export const normalizeAutoFileQuery = (
+export const normalizeAutoFileQuery = Effect.fnUntraced(function* (
   ctx: VaultReader,
   raw: string
-): string => {
+): Effect.fn.Return<string, ReadError> {
   if (!raw.trim()) {
-    throw invalidInput(FOLDER_ERROR_MESSAGES.EMPTY_RULE_QUERY);
+    return yield* Effect.fail(
+      invalidInput(FOLDER_ERROR_MESSAGES.EMPTY_RULE_QUERY)
+    );
   }
   const parsed = parseSearchQuery(raw);
   if (
     parsed.similarity ||
     parsed.qualifiers.some((q) => q.key === "like" || q.key === "mood")
   ) {
-    throw invalidInput(FOLDER_ERROR_MESSAGES.RULE_QUERY_SIMILARITY);
+    return yield* Effect.fail(
+      invalidInput(FOLDER_ERROR_MESSAGES.RULE_QUERY_SIMILARITY)
+    );
   }
-  return normalizeSmartFolderQuery(ctx, raw);
-};
+  return yield* normalizeSmartFolderQuery(ctx, raw);
+});
 
 const narrowTypes = (
   parsed: ParsedSearchQuery
@@ -136,20 +147,20 @@ const narrowTypes = (
   return narrowed;
 };
 
-const resolveFolderNames = (
+const resolveFolderNames = Effect.fnUntraced(function* (
   ctx: VaultReader,
   nameKeys: readonly string[]
-): string[] | null => {
+): Effect.fn.Return<string[] | null> {
   const ids: string[] = [];
   for (const nameKey of nameKeys) {
-    const folder = folderNamed(ctx, nameKey);
+    const folder = yield* folderNamed(ctx, nameKey);
     if (!folder || folder.kind === "smart") {
       return null;
     }
     ids.push(folder._id);
   }
   return ids;
-};
+});
 
 const cardHasTag = (card: CardDoc, key: string) =>
   [...(card.tags ?? []), ...(card.aiTags ?? [])].some(
@@ -158,10 +169,10 @@ const cardHasTag = (card: CardDoc, key: string) =>
 
 export type RuleMatcher = (card: CardDoc, text: string) => boolean;
 
-export const buildRuleMatcher = (
+export const buildRuleMatcher = Effect.fnUntraced(function* (
   ctx: Pick<ReadContext, "teakUserId" | "vault">,
   autoFileQuery: string
-): RuleMatcher | null => {
+): Effect.fn.Return<RuleMatcher | null> {
   const parsed = parseSearchQuery(autoFileQuery);
   if (parsed.similarity) {
     return null;
@@ -171,7 +182,7 @@ export const buildRuleMatcher = (
     return null;
   }
   const folderIds: string[] = [];
-  const named = resolveFolderNames(ctx, parsed.folders);
+  const named = yield* resolveFolderNames(ctx, parsed.folders);
   if (!named) {
     return null;
   }
@@ -183,7 +194,10 @@ export const buildRuleMatcher = (
   const { expression, phrases, prices, ocrTexts, sites } = parsed;
   const expressionFolders = new Map<string, string | null>();
   for (const name of expressionFolderNames(expression)) {
-    expressionFolders.set(name, resolveFolderNames(ctx, [name])?.[0] ?? null);
+    expressionFolders.set(
+      name,
+      (yield* resolveFolderNames(ctx, [name]))?.[0] ?? null
+    );
   }
   const tags = Array.from(new Set(["", ...parsed.tags].map(tagKey))).filter(
     Boolean
@@ -275,16 +289,16 @@ export const buildRuleMatcher = (
     (!parsed.archived || card.isArchived === true) &&
     matchesCard(card, text) &&
     matchesWords(text);
-};
+});
 
-const newestCards = (
+const newestCards = Effect.fnUntraced(function* (
   ctx: VaultReader
-): { capped: boolean; page: CardDoc[] } => {
+): Effect.fn.Return<{ capped: boolean; page: CardDoc[] }> {
   const page: CardDoc[] = [];
   let bytes = 0;
   while (page.length < PREVIEW_LIMIT) {
     const want = Math.min(PREVIEW_READ_BATCH, PREVIEW_LIMIT - page.length);
-    const batch = vaultDocuments<CardDoc>(
+    const batch = yield* vaultDocuments<CardDoc>(
       ctx.vault,
       cards,
       ctx.vault
@@ -302,22 +316,20 @@ const newestCards = (
     }
   }
   return { capped: true, page };
-};
+});
 
 export type RulePreview =
   | { capped: boolean; matches: number }
   | { error: string };
 
 /** `previewFolderRule`, for a signed-in caller. */
-export const previewFolderRule = (
+export const previewFolderRule = Effect.fnUntraced(function* (
   ctx: Pick<ReadContext, "teakUserId" | "vault">,
   query: string
-): RulePreview => {
-  const canonicalResult = Result.try(() => normalizeAutoFileQuery(ctx, query));
-  if (Result.isFailure(canonicalResult)) {
-    const error = canonicalResult.failure;
-
-    const data = error instanceof ReadError ? error.data : undefined;
+): Effect.fn.Return<RulePreview> {
+  const normalized = yield* Effect.result(normalizeAutoFileQuery(ctx, query));
+  if (Result.isFailure(normalized)) {
+    const { data } = normalized.failure;
     const message =
       data && typeof data === "object" && !Array.isArray(data)
         ? (data as { message?: unknown }).message
@@ -325,11 +337,10 @@ export const previewFolderRule = (
     if (typeof message === "string") {
       return { error: message };
     }
-    throw error;
+    return yield* Effect.die(normalized.failure);
   }
-  const canonical: string = canonicalResult.success;
-  const matches = buildRuleMatcher(ctx, canonical);
-  const { capped, page } = newestCards(ctx);
+  const matches = yield* buildRuleMatcher(ctx, normalized.success);
+  const { capped, page } = yield* newestCards(ctx);
   let count = 0;
   for (const card of page) {
     if (matches?.(card, buildCardSearchText(card))) {
@@ -337,4 +348,4 @@ export const previewFolderRule = (
     }
   }
   return { matches: count, capped };
-};
+});

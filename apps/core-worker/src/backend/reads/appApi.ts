@@ -31,12 +31,12 @@ export type AppArgs<A = unknown> = Schema.Decoder<A>;
 
 export interface AppRead<A = unknown> {
   args: AppArgs<A>;
-  run: (ctx: ReadContext, args: A) => unknown;
+  run: (ctx: ReadContext, args: A) => Effect.Effect<unknown, unknown>;
 }
 
 export const appRead = <S extends AppArgs<unknown>>(
   args: S,
-  run: (ctx: ReadContext, args: S["Type"]) => unknown
+  run: (ctx: ReadContext, args: S["Type"]) => Effect.Effect<unknown, unknown>
 ): AppRead => ({ args, run: run as AppRead["run"] });
 
 export type AppReads = Partial<Record<AppApiFunctionName, AppRead>>;

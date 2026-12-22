@@ -9,7 +9,8 @@ import type {
   ReadEnv,
   SessionCaller,
 } from "../reads/context";
-import { refuse, type WriteContext } from "../writes/context";
+import { refuse } from "../writes/context";
+import type { VaultWork } from "../writes/run";
 
 // App functions whose truth is in D1 or another service, not the vault: API
 // keys, Save by email's switch, billing links, signed-in devices, connected
@@ -44,14 +45,13 @@ export interface AccountContext {
   /** The verified session; null for a signed-out call. */
   session: SessionCaller | null;
   teakUserId: string | null;
-  vault: <T>(work: (ctx: WriteContext) => T) => Promise<T>;
   /**
-   * `vault` as an Effect: refused signed out, failing with D1's error when
-   * the write's own D1 reads fail; what `work` throws is a defect.
+   * A write in the owner's vault: refused signed out, failing with D1's
+   * error when the write's own D1 reads fail, or with what `work` refuses.
    */
-  writing: <T>(
-    work: (ctx: WriteContext) => T
-  ) => Effect.Effect<T, ReadError | GlobalDatabaseFailed>;
+  writing: <A, E>(
+    work: VaultWork<A, E>
+  ) => Effect.Effect<A, E | ReadError | GlobalDatabaseFailed>;
 }
 
 export type AccountOutcome = Promise<unknown> | Effect.Effect<unknown, unknown>;

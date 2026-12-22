@@ -26,24 +26,25 @@ const READ_TTL = Duration.minutes(2);
 const READ_CAPACITY = 16;
 
 /** Computes one read, for the request that asks for it. */
-class ReadLookup extends Context.Service<ReadLookup, Effect.Effect<unknown>>()(
-  "teak/backend/search/ReadLookup"
-) {}
+class ReadLookup extends Context.Service<
+  ReadLookup,
+  Effect.Effect<unknown, unknown>
+>()("teak/backend/search/ReadLookup") {}
 
 export interface VaultReadCache {
   /** A whole first page of the grid, from the cache or by running `compute`. */
-  readonly firstPage: <A>(
+  readonly firstPage: <A, E>(
     key: string,
-    compute: Effect.Effect<A>
-  ) => Effect.Effect<A>;
+    compute: Effect.Effect<A, E>
+  ) => Effect.Effect<A, E>;
   /**
    * The card IDs of an ordering, from the cache or by running `compute`.
    * `key` names every argument that changes the result.
    */
-  readonly orderedIds: (
+  readonly orderedIds: <E>(
     key: string,
-    compute: Effect.Effect<readonly string[]>
-  ) => Effect.Effect<readonly string[]>;
+    compute: Effect.Effect<readonly string[], E>
+  ) => Effect.Effect<readonly string[], E>;
   /** Reports a vault write to `table`. */
   readonly written: (table: string) => void;
 }
@@ -55,7 +56,7 @@ export const makeVaultReadCache = (): VaultReadCache =>
       const cache = yield* Cache.make<
         string,
         unknown,
-        never,
+        unknown,
         ReadLookup,
         "lookup"
       >({
@@ -71,10 +72,12 @@ export const makeVaultReadCache = (): VaultReadCache =>
       reactivity.registerUnsafe([LIBRARY_KEY], () =>
         Effect.runSync(Cache.invalidateAll(cache))
       );
-      const cached = <A>(key: string, compute: Effect.Effect<A>) =>
+      // A key's lookup always answers, or refuses, as its own `compute` does.
+      const cached = <A, E>(key: string, compute: Effect.Effect<A, E>) =>
         Cache.get(cache, key).pipe(
           Effect.provideService(ReadLookup, compute),
-          Effect.map((value) => value as A)
+          Effect.map((value) => value as A),
+          Effect.mapError((error) => error as E)
         );
       return {
         firstPage: (key, compute) => cached(`page:${key}`, compute),

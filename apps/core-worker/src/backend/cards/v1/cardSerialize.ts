@@ -5,6 +5,7 @@ import { cardDisplayTitle, cardPreviewText } from "@teak/shared/cardTitle";
 import { isLinkPrice } from "@teak/shared/price";
 import { isCardHidden } from "@teak/shared/tags";
 import { cardAppUrl } from "@teak/shared/webRoutes";
+import { Effect } from "effect";
 import { appBaseUrl } from "../../reads/appUrl";
 import type { ReadContext, ReadEnv } from "../../reads/context";
 import { cardLinks, cards } from "../../vault/schema";
@@ -308,13 +309,16 @@ export const serializeListCard = (
 export const withTranscripts = <T extends CardWithUrls>(
   ctx: Pick<ReadContext, "vault">,
   list: T[]
-): T[] =>
-  list.map((card) => {
-    const transcript = readCardTranscript(ctx, card);
-    return transcript === undefined
-      ? card
-      : { ...card, aiTranscript: transcript };
-  });
+): Effect.Effect<T[]> =>
+  Effect.forEach(
+    list,
+    Effect.fnUntraced(function* (card) {
+      const transcript = yield* readCardTranscript(ctx, card);
+      return transcript === undefined
+        ? card
+        : { ...card, aiTranscript: transcript };
+    })
+  );
 
 const BACKLINK_SCAN_LIMIT = 500;
 const API_LINK_LIMIT = 100;
@@ -327,29 +331,31 @@ const readCard = (ctx: Pick<ReadContext, "vault">, id: string) =>
     ctx.vault.sql`WHERE id = ${id} LIMIT 1`
   );
 
-export const loadCardLinks = (
+export const loadCardLinks = Effect.fnUntraced(function* (
   ctx: Pick<ReadContext, "vault">,
   card: CardDoc
-): CardLinks => {
+): Effect.fn.Return<CardLinks> {
   const titles = new Map<string, string | undefined>();
-  const lookup = (rawId: string): string | undefined => {
+  const lookup = Effect.fnUntraced(function* (
+    rawId: string
+  ): Effect.fn.Return<string | undefined> {
     if (titles.has(rawId)) {
       return titles.get(rawId);
     }
     if (titles.size >= TITLE_LOOKUP_LIMIT) {
       return;
     }
-    const target = readCard(ctx, rawId);
+    const target = yield* readCard(ctx, rawId);
     const title =
       target && !target.isDeleted ? cardDisplayTitle(target) : undefined;
     titles.set(rawId, title);
     return title;
-  };
-  const linkedCard = (linked: CardDoc) => {
+  });
+  const linkedCard = Effect.fnUntraced(function* (linked: CardDoc) {
     const firstLine = (linked.content ?? "").trimStart().split(/\r?\n/, 1)[0];
     const found = new Map<string, string>();
     for (const id of parseCardLinkIds(firstLine)) {
-      const title = lookup(id);
+      const title = yield* lookup(id);
       if (title !== undefined) {
         found.set(id, title);
       }
@@ -362,35 +368,42 @@ export const loadCardLinks = (
       ),
       type: linked.type,
     };
-  };
-  const ids = card.type === "text" ? parseCardLinkIds(card.content) : [];
-  const links = ids.slice(0, API_LINK_LIMIT).map((rawId): CardLinkTarget => {
-    const target = readCard(ctx, rawId);
-    if (!target || target.isDeleted) {
-      return { id: rawId, missing: true, title: null, type: null };
-    }
-    return { ...linkedCard(target), missing: false };
   });
-  const rows = vaultDocuments<Doc<"cardLinks">>(
+  const ids = card.type === "text" ? parseCardLinkIds(card.content) : [];
+  const links = yield* Effect.forEach(
+    ids.slice(0, API_LINK_LIMIT),
+    Effect.fnUntraced(function* (rawId): Effect.fn.Return<CardLinkTarget> {
+      const target = yield* readCard(ctx, rawId);
+      if (!target || target.isDeleted) {
+        return { id: rawId, missing: true, title: null, type: null };
+      }
+      return { ...(yield* linkedCard(target)), missing: false };
+    })
+  );
+  const rows = yield* vaultDocuments<Doc<"cardLinks">>(
     ctx.vault,
     cardLinks,
     ctx.vault
       .sql`WHERE to_card_id = ${card._id} ORDER BY creation_time DESC, id DESC LIMIT ${BACKLINK_SCAN_LIMIT}`
   );
-  const visible = rows
-    .map((row) => readCard(ctx, row.fromCardId))
+  const visible = (yield* Effect.forEach(rows, (row) =>
+    readCard(ctx, row.fromCardId)
+  ))
     .filter(
       (source): source is CardDoc =>
         source !== null && !source.isDeleted && !isCardHidden(source)
     )
     .sort((left, right) => right.updatedAt - left.updatedAt);
   return {
-    backlinks: visible
-      .slice(0, API_LINK_LIMIT)
-      .map((source) => ({ ...linkedCard(source), missing: false })),
+    backlinks: yield* Effect.forEach(
+      visible.slice(0, API_LINK_LIMIT),
+      Effect.fnUntraced(function* (source) {
+        return { ...(yield* linkedCard(source)), missing: false };
+      })
+    ),
     backlinksTruncated:
       visible.length > API_LINK_LIMIT || rows.length === BACKLINK_SCAN_LIMIT,
     links,
     linksTruncated: ids.length > API_LINK_LIMIT,
   };
-};
+});

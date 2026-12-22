@@ -11,6 +11,7 @@ import { type CardOrderSort, isCardOrderSort } from "@teak/shared/search/sort";
 import { isSafeExternalUrl } from "@teak/shared/utils/safeUrl";
 import { urlKey } from "@teak/shared/utils/urlKey";
 import { Effect, Result } from "effect";
+import type { InvalidCursorError } from "../../reads/appApi";
 import type { ReadContext } from "../../reads/context";
 import { decodePageCursor, encodePageCursor } from "../../reads/pagination";
 import {
@@ -91,17 +92,17 @@ const emptyList = (extras: Record<string, unknown> = {}) =>
     ...extras,
   });
 
-const loadCard = (
+const loadCard = Effect.fnUntraced(function* (
   ctx: ReadContext,
   call: V1Call,
   { includeTrashed = false } = {}
-): CardDoc => {
-  const card = readOwnCard(ctx, call.params.cardId);
+): Effect.fn.Return<CardDoc, V1Error> {
+  const card = yield* readOwnCard(ctx, call.params.cardId);
   if (!card || (card.isDeleted && !includeTrashed)) {
-    throw notFound();
+    return yield* Effect.fail(notFound());
   }
   return card;
-};
+});
 
 interface ListArgs {
   folderId?: string;
@@ -109,13 +110,13 @@ interface ListArgs {
   semanticRanking?: SemanticRanking;
 }
 
-const searchOptions = (
+const searchOptions = Effect.fnUntraced(function* (
   ctx: ReadContext,
   { folderId, options, semanticRanking }: ListArgs,
   extra: { folderIds: string[]; limit?: number; sort?: "newest" | "oldest" }
-): SearchOptions => {
+): Effect.fn.Return<SearchOptions, V1Error> {
   const qualifiers = options.qualifiers ?? {};
-  const normalized = normalizeCardsQueryOptions({
+  const normalized = yield* normalizeCardsQueryOptions({
     archived: options.archived,
     showTrashOnly: options.showTrashOnly,
     styleFilters: options.styleFilters,
@@ -137,7 +138,7 @@ const searchOptions = (
     prices: qualifiers.prices,
     sites: qualifiers.sites,
     tags: qualifiers.tags,
-    ...resolveQueryExpression(ctx, qualifiers.expression),
+    ...(yield* resolveQueryExpression(ctx, qualifiers.expression)),
     folderId,
     ...extra,
     sort:
@@ -157,9 +158,9 @@ const searchOptions = (
       ? { similarity, ranking: semanticRanking ?? [] }
       : undefined,
   };
-};
+});
 
-const searchCardsPage = (
+const searchCardsPage = Effect.fnUntraced(function* (
   ctx: ReadContext,
   args: ListArgs,
   page: {
@@ -167,24 +168,24 @@ const searchCardsPage = (
     limit: number;
     relevance?: { scores?: RelevanceScore[] };
   }
-): CardsPage => {
-  const folderIds = resolveFolderNames(
+): Effect.fn.Return<CardsPage, V1Error> {
+  const folderIds = yield* resolveFolderNames(
     ctx,
     args.options.qualifiers?.folderNames ?? []
   );
   if (!folderIds) {
     return { items: [], pageInfo: { nextCursor: null, hasMore: false } };
   }
-  return searchPage(
+  return yield* searchPage(
     ctx,
-    searchOptions(ctx, args, { folderIds, limit: page.limit }),
+    yield* searchOptions(ctx, args, { folderIds, limit: page.limit }),
     {
-      cursor: decodeCursor(page.cursor),
+      cursor: yield* decodeCursor(page.cursor),
       hasCursor: Boolean(page.cursor),
       relevance: page.relevance,
     }
   );
-};
+});
 
 const relevanceForPage = Effect.fn("v1.relevanceForPage")(function* (
   ctx: ReadContext,
@@ -192,11 +193,11 @@ const relevanceForPage = Effect.fn("v1.relevanceForPage")(function* (
   text: string
 ) {
   const answer = (value: { scores?: RelevanceScore[] }) => value;
-  const pinned = relevanceCursorRanked(args.options.cursor);
+  const pinned = yield* relevanceCursorRanked(args.options.cursor);
   if (pinned === false) {
     return answer({});
   }
-  const candidates = searchCardsPage(ctx, args, {
+  const candidates = yield* searchCardsPage(ctx, args, {
     limit: RELEVANCE_CANDIDATE_LIMIT,
     relevance: {},
   });
@@ -217,8 +218,11 @@ const relevanceForPage = Effect.fn("v1.relevanceForPage")(function* (
   return answer(outcome === "ok" ? { scores: scores ?? [] } : {});
 });
 
-const scannedPage = (ctx: ReadContext, args: ListArgs): CardsPage => {
-  const named = resolveFolderNames(
+const scannedPage = Effect.fnUntraced(function* (
+  ctx: ReadContext,
+  args: ListArgs
+): Effect.fn.Return<CardsPage, InvalidCursorError | V1Error> {
+  const named = yield* resolveFolderNames(
     ctx,
     args.options.qualifiers?.folderNames ?? []
   );
@@ -227,7 +231,7 @@ const scannedPage = (ctx: ReadContext, args: ListArgs): CardsPage => {
   }
   const [firstFolder, ...otherFolders] = named;
   const folderId = args.folderId ?? firstFolder;
-  const options = searchOptions(
+  const options = yield* searchOptions(
     ctx,
     { ...args, folderId },
     { folderIds: args.folderId ? named : otherFolders }
@@ -243,10 +247,10 @@ const scannedPage = (ctx: ReadContext, args: ListArgs): CardsPage => {
       PUBLIC_API_MAX_LIMIT,
       MAX_QUERY_SCAN - scannedRows
     );
-    const scan = scanCards(
+    const scan = yield* scanCards(
       ctx,
       { ...options },
-      decodeCursor(cursor),
+      yield* decodeCursor(cursor),
       scanLimit
     );
     const rowsRead = Math.max(0, Math.min(scanLimit, scan.scannedRows));
@@ -284,14 +288,14 @@ const scannedPage = (ctx: ReadContext, args: ListArgs): CardsPage => {
     items,
     pageInfo: { hasMore, nextCursor: hasMore ? nextCursor : null },
   };
-};
+});
 
-const shuffledPage = (
+const shuffledPage = Effect.fnUntraced(function* (
   ctx: ReadContext,
   args: ListArgs,
   seed: number
-): CardsPage => {
-  const folderIds = resolveFolderNames(
+): Effect.fn.Return<CardsPage, InvalidCursorError | V1Error> {
+  const folderIds = yield* resolveFolderNames(
     ctx,
     args.options.qualifiers?.folderNames ?? []
   );
@@ -307,9 +311,9 @@ const shuffledPage = (
       hasMore = false;
       break;
     }
-    const page = shufflePage(
+    const page = yield* shufflePage(
       ctx,
-      searchOptions(ctx, args, {
+      yield* searchOptions(ctx, args, {
         folderIds,
         limit: args.options.limit - items.length,
         sort: "newest",
@@ -325,7 +329,7 @@ const shuffledPage = (
     items,
     pageInfo: { hasMore, nextCursor: hasMore ? (cursor ?? null) : null },
   };
-};
+});
 
 const isOrderedPosition = (
   value: unknown
@@ -341,22 +345,22 @@ const isOrderedPosition = (
  * `ORDERED_SORT_CARD_LIMIT`, newest first), put in order, then paged by
  * position. The cursor holds the sort, so it can't continue another one.
  */
-const orderedPage = (
+const orderedPage = Effect.fnUntraced(function* (
   ctx: ReadContext,
   args: ListArgs,
   sort: CardOrderSort,
   searches: boolean
-): CardsPage => {
+): Effect.fn.Return<CardsPage, InvalidCursorError | V1Error> {
   let position: { offset: number; sort: CardOrderSort } | "end" | null;
   const positionResult = Result.try(() =>
     decodePageCursor(args.options.cursor, isOrderedPosition)
   );
   if (Result.isFailure(positionResult)) {
-    throw invalidCursor();
+    return yield* Effect.fail(invalidCursor());
   }
   position = positionResult.success;
   if (position !== null && position !== "end" && position.sort !== sort) {
-    throw invalidCursor();
+    return yield* Effect.fail(invalidCursor());
   }
   let offset = 0;
   if (position === "end") {
@@ -364,10 +368,13 @@ const orderedPage = (
   } else if (position) {
     offset = position.offset;
   }
-  const order = (): CardDoc[] => {
+  const order = Effect.fnUntraced(function* (): Effect.fn.Return<
+    CardDoc[],
+    InvalidCursorError | V1Error
+  > {
     const found = new Map<string, CardDoc>();
     if (args.options.pinnedOnly && !searches) {
-      for (const card of pinnedPage(ctx, args).items) {
+      for (const card of (yield* pinnedPage(ctx, args)).items) {
         found.set(card._id, card);
       }
     } else {
@@ -383,11 +390,11 @@ const orderedPage = (
           },
         };
         const read = searches
-          ? searchCardsPage(ctx, pageArgs, {
+          ? yield* searchCardsPage(ctx, pageArgs, {
               cursor,
               limit: PUBLIC_API_MAX_LIMIT,
             })
-          : scannedPage(ctx, pageArgs);
+          : yield* scannedPage(ctx, pageArgs);
         for (const card of read.items) {
           found.set(card._id, card);
         }
@@ -400,23 +407,23 @@ const orderedPage = (
       [...found.values()].slice(0, ORDERED_SORT_CARD_LIMIT),
       sort
     );
-  };
+  });
   const { limit } = args.options;
   const { readCache } = ctx.vault;
   let total: number;
   let items: CardDoc[];
   if (readCache && !searches && !args.options.pinnedOnly) {
     const { cursor: _cursor, limit: _limit, ...filters } = args.options;
-    const ids = Effect.runSync(
-      readCache.orderedIds(
-        JSON.stringify(["v1", sort, args.folderId ?? null, filters]),
-        Effect.sync(() => order().map((card) => card._id))
-      )
+    const ids = yield* readCache.orderedIds(
+      JSON.stringify(["v1", sort, args.folderId ?? null, filters]),
+      Effect.gen(function* () {
+        return (yield* order()).map((card) => card._id);
+      })
     );
     total = ids.length;
-    items = loadCards(ctx, ids.slice(offset, offset + limit));
+    items = yield* loadCards(ctx, ids.slice(offset, offset + limit));
   } else {
-    const ordered = order();
+    const ordered = yield* order();
     total = ordered.length;
     items = ordered.slice(offset, offset + limit);
   }
@@ -430,42 +437,50 @@ const orderedPage = (
         : null,
     },
   };
-};
+});
 
-const pinnedPage = (ctx: ReadContext, args: ListArgs): CardsPage => {
+const pinnedPage = Effect.fnUntraced(function* (
+  ctx: ReadContext,
+  args: ListArgs
+): Effect.fn.Return<CardsPage, V1Error> {
   const empty = { items: [], pageInfo: { nextCursor: null, hasMore: false } };
   if (args.options.showTrashOnly || args.options.archived === "only") {
     return empty;
   }
-  const folderIds = resolveFolderNames(
+  const folderIds = yield* resolveFolderNames(
     ctx,
     args.options.qualifiers?.folderNames ?? []
   );
   if (!folderIds) {
     return empty;
   }
-  const options = searchOptions(ctx, args, { folderIds });
+  const options = yield* searchOptions(ctx, args, { folderIds });
   return {
-    items: pinnedCards(ctx, { ...options, pinned: true }),
+    items: yield* pinnedCards(ctx, { ...options, pinned: true }),
     pageInfo: { nextCursor: null, hasMore: false },
   };
-};
+});
 
-const resolveFolder = (
+const resolveFolder = Effect.fnUntraced(function* (
   ctx: ReadContext,
   call: V1Call,
   options: CardsQueryOptions
-): { folderId?: string; options: CardsQueryOptions } | null => {
+): Effect.fn.Return<
+  { folderId?: string; options: CardsQueryOptions } | null,
+  V1Error
+> {
   if (!options.folder) {
     return { options };
   }
-  const folder = vaultDocument<Doc<"folders">>(
+  const folder = yield* vaultDocument<Doc<"folders">>(
     ctx.vault,
     folders,
     ctx.vault.sql`WHERE id = ${options.folder} AND deleting_at IS NULL LIMIT 1`
   );
   if (!folder) {
-    throw new V1Error(404, "NOT_FOUND", "Folder not found");
+    return yield* Effect.fail(
+      new V1Error(404, "NOT_FOUND", "Folder not found")
+    );
   }
   if (folder.kind !== "smart") {
     return { folderId: folder._id, options };
@@ -480,8 +495,8 @@ const resolveFolder = (
   const params = new URLSearchParams(call.query);
   params.set("q", combined);
   params.delete("folder");
-  return { options: parseCardsQueryOptions(params) };
-};
+  return { options: yield* parseCardsQueryOptions(params) };
+});
 
 /** The most cards `GET /v1/cards?id=` answers in one call. */
 export const MAX_CARD_IDS = PUBLIC_API_MAX_LIMIT;
@@ -526,11 +541,11 @@ const cardsById = Effect.fn("v1.listCardsById")(function* (
     return emptyList();
   }
   const found = new Map(
-    vaultDocuments<CardDoc>(
+    (yield* vaultDocuments<CardDoc>(
       ctx.vault,
       cards,
       sql`${whereClause(and(inArray(cards.id, ids), isNull(cards.isDeleted)))}`
-    ).map((card) => [card._id, card])
+    )).map((card) => [card._id, card])
   );
   const ordered = ids.flatMap((id) => {
     const card = found.get(id as CardDoc["_id"]);
@@ -538,7 +553,7 @@ const cardsById = Effect.fn("v1.listCardsById")(function* (
   });
   const finished = yield* finishedCards(ctx, ordered);
   const items = include.has("processing")
-    ? withTranscripts(ctx, finished)
+    ? yield* withTranscripts(ctx, finished)
     : finished;
   return v1Json(200, {
     items: items.map((card) =>
@@ -563,8 +578,8 @@ const listCards = Effect.fn("v1.listCards")(function* (
   if (call.query.has("id")) {
     return yield* cardsById(ctx, call, include);
   }
-  const parsed = parseCardsQueryOptions(call.query);
-  const resolved = resolveFolder(ctx, call, parsed);
+  const parsed = yield* parseCardsQueryOptions(call.query);
+  const resolved = yield* resolveFolder(ctx, call, parsed);
   if (!resolved) {
     return emptyList();
   }
@@ -618,30 +633,30 @@ const listCards = Effect.fn("v1.listCards")(function* (
   let relevanceRanked: boolean | undefined;
   let page: CardsPage;
   if (isCardOrderSort(options.sort)) {
-    page = orderedPage(ctx, args, options.sort, Boolean(searches));
+    page = yield* orderedPage(ctx, args, options.sort, Boolean(searches));
   } else if (options.pinnedOnly && !(searches || options.sort === "shuffle")) {
-    page = pinnedPage(ctx, args);
+    page = yield* pinnedPage(ctx, args);
   } else if (options.sort === "shuffle" && options.shuffleSeed !== undefined) {
-    page = shuffledPage(ctx, args, options.shuffleSeed);
+    page = yield* shuffledPage(ctx, args, options.shuffleSeed);
   } else if (searches) {
     const relevance =
       options.searchQuery && bestMatchText
         ? yield* relevanceForPage(ctx, args, bestMatchText)
         : undefined;
     relevanceRanked = relevance ? relevance.scores !== undefined : undefined;
-    page = searchCardsPage(ctx, args, {
+    page = yield* searchCardsPage(ctx, args, {
       cursor: options.cursor,
       limit: options.limit,
       relevance,
     });
   } else {
-    page = scannedPage(ctx, args);
+    page = yield* scannedPage(ctx, args);
   }
   const finished = yield* finishedCards(ctx, page.items);
   const items = include.has("processing")
-    ? withTranscripts(ctx, finished)
+    ? yield* withTranscripts(ctx, finished)
     : finished;
-  const highlightMatches = matchHighlights(ctx, items, [
+  const highlightMatches = yield* matchHighlights(ctx, items, [
     options.searchQuery ?? "",
     ...(options.qualifiers?.phrases ?? []),
   ]);
@@ -686,8 +701,8 @@ const listCardChanges = Effect.fn("v1.listCardChanges")(function* (
       )
     );
   }
-  const limit = parseLimit(call.query.get("limit"));
-  const decoded = decodeChangesCursor(
+  const limit = yield* parseLimit(call.query.get("limit"));
+  const decoded = yield* decodeChangesCursor(
     parseOptionalString(call.query.get("cursor"))
   );
   const active: CardDoc[] = [];
@@ -695,13 +710,15 @@ const listCardChanges = Effect.fn("v1.listCardChanges")(function* (
   let tombstoneAfter: TombstoneCursor | undefined;
   const respond = (pageInfo: { hasMore: boolean; nextCursor: string | null }) =>
     finishedCards(ctx, active).pipe(
-      Effect.map((finished) =>
-        v1Json(200, {
-          deletedIds,
-          items: withTranscripts(ctx, finished).map((card) =>
-            serializeCard(ctx.env, card, call.url)
-          ),
-          pageInfo,
+      Effect.flatMap(
+        Effect.fnUntraced(function* (finished) {
+          return v1Json(200, {
+            deletedIds,
+            items: (yield* withTranscripts(ctx, finished)).map((card) =>
+              serializeCard(ctx.env, card, call.url)
+            ),
+            pageInfo,
+          });
         })
       )
     );
@@ -710,7 +727,7 @@ const listCardChanges = Effect.fn("v1.listCardChanges")(function* (
     const rows =
       position === "end"
         ? []
-        : vaultDocuments<CardDoc>(
+        : yield* vaultDocuments<CardDoc>(
             ctx.vault,
             cards,
             sql`${whereClause(
@@ -756,7 +773,7 @@ const listCardChanges = Effect.fn("v1.listCardChanges")(function* (
     });
   }
   const lowerBound = Math.max(since, tombstoneAfter?.deletedAt ?? since);
-  const tombstones = vaultDocuments<Doc<"cardTombstones">>(
+  const tombstones = yield* vaultDocuments<Doc<"cardTombstones">>(
     ctx.vault,
     cardTombstones,
     ctx.vault
@@ -792,21 +809,24 @@ const changesAfter = ([updatedAt, creationTime, id]: ChangesPosition) =>
     )
   );
 
-const findDuplicateCard = (ctx: ReadContext, call: V1Call) => {
+const findDuplicateCard = Effect.fnUntraced(function* (
+  ctx: ReadContext,
+  call: V1Call
+) {
   const url = call.query.get("url")?.trim();
   if (!url || url.length > 8192 || !isSafeExternalUrl(url)) {
-    throw invalidInput("Provide an HTTP or HTTPS URL");
+    return yield* Effect.fail(invalidInput("Provide an HTTP or HTTPS URL"));
   }
   const key = urlKey(url);
   const [row] = key
-    ? vaultRows<{ id: string }>(
+    ? yield* vaultRows<{ id: string }>(
         ctx.vault.sql<{
           id: string;
         }>`SELECT id FROM cards WHERE url_key = ${key} AND is_deleted IS NULL ORDER BY creation_time DESC, id DESC LIMIT 1`
       )
     : [];
   return v1Json(200, { cardId: row?.id ?? null });
-};
+});
 
 const getCard = Effect.fn("v1.getCard")(function* (
   ctx: ReadContext,
@@ -818,7 +838,7 @@ const getCard = Effect.fn("v1.getCard")(function* (
       invalidInput("Query parameter `includeTrashed` must be `true` or `false`")
     );
   }
-  const card = loadCard(ctx, call, {
+  const card = yield* loadCard(ctx, call, {
     includeTrashed: includeTrashed === "true",
   });
   return v1Json(
@@ -827,7 +847,7 @@ const getCard = Effect.fn("v1.getCard")(function* (
       ctx.env,
       yield* finishedCardDetail(ctx, card),
       call.url,
-      loadCardLinks(ctx, card)
+      yield* loadCardLinks(ctx, card)
     )
   );
 });
@@ -844,7 +864,7 @@ const getCardContent = Effect.fn("v1.getCardContent")(function* (
       )
     );
   }
-  const card = loadCard(ctx, call);
+  const card = yield* loadCard(ctx, call);
   return v1Json(
     200,
     yield* cardContent(

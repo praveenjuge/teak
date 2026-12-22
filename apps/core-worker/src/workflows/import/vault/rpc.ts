@@ -1,4 +1,5 @@
 import { RpcTarget } from "cloudflare:workers";
+import { Effect } from "effect";
 import { inVault, type VaultCall } from "../../../backend/background/vaultCall";
 import { registerObjectInVault } from "../../cardProcessing/vault/ownership";
 import {
@@ -51,9 +52,12 @@ export class ImportVault extends RpcTarget {
   }
 
   finishImportJob(args: Parameters<typeof finishImportJob>[1]) {
-    return inVault(this.#call, (ctx) => {
-      finishImportJob(ctx, args);
-      return null;
-    });
+    return inVault(
+      this.#call,
+      Effect.fnUntraced(function* (ctx) {
+        yield* finishImportJob(ctx, args);
+        return null;
+      })
+    );
   }
 }

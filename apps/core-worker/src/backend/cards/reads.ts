@@ -19,25 +19,28 @@ import {
   takeCardList,
 } from "./list";
 
-export const readOwnCard = (
+export const readOwnCard = Effect.fnUntraced(function* (
   ctx: Pick<ReadContext, "teakUserId" | "vault">,
   cardId: string
-): CardDoc | null => {
+): Effect.fn.Return<CardDoc | null> {
   if (!ctx.teakUserId) {
     return null;
   }
-  const card = vaultDocument<CardDoc>(
+  const card = yield* vaultDocument<CardDoc>(
     ctx.vault,
     cards,
     ctx.vault.sql`WHERE id = ${cardId} LIMIT 1`
   );
   return card;
-};
+});
 
-const cardDetail = (ctx: ReadContext, cardId: string) => {
-  const card = readOwnCard(ctx, cardId);
-  return card ? finishedCardDetail(ctx, card) : Effect.succeed(null);
-};
+const cardDetail = Effect.fnUntraced(function* (
+  ctx: ReadContext,
+  cardId: string
+) {
+  const card = yield* readOwnCard(ctx, cardId);
+  return card ? yield* finishedCardDetail(ctx, card) : null;
+});
 
 const viewScope = (
   view: "all" | "favorites" | "archive" | "trash" | undefined
@@ -55,12 +58,12 @@ export const CARD_READS: AppReads = {
       favoritesOnly: Schema.optional(Schema.Boolean),
       limit: Schema.optional(Schema.Finite),
     }),
-    (ctx, args) => {
+    Effect.fnUntraced(function* (ctx, args) {
       if (!ctx.teakUserId) {
         return [];
       }
       const list = keepVisible(
-        takeCardList(
+        yield* takeCardList(
           ctx,
           {
             favoritesOnly: args.favoritesOnly,
@@ -70,8 +73,8 @@ export const CARD_READS: AppReads = {
           clampSearchLimit(args.limit)
         )
       );
-      return finishedCards(ctx, list);
-    }
+      return yield* finishedCards(ctx, list);
+    })
   ),
 
   "cards:getCard": appRead(Schema.Struct({ id: DocumentId }), (ctx, args) =>
@@ -83,18 +86,21 @@ export const CARD_READS: AppReads = {
     (ctx, args) => cardDetail(ctx, args.id.trim())
   ),
 
-  "cards:getPinnedCards": appRead(Schema.Struct({}), (ctx) => {
-    if (!ctx.teakUserId) {
-      return [];
-    }
-    const pinned = vaultDocuments<CardDoc>(
-      ctx.vault,
-      cards,
-      ctx.vault
-        .sql`WHERE pin_position IS NOT NULL AND pin_position >= ${Number.NEGATIVE_INFINITY} ORDER BY pin_position, creation_time, id LIMIT ${MAX_PINNED_CARDS + 1}`
-    );
-    return finishedCards(ctx, keepVisible(pinned));
-  }),
+  "cards:getPinnedCards": appRead(
+    Schema.Struct({}),
+    Effect.fnUntraced(function* (ctx) {
+      if (!ctx.teakUserId) {
+        return [];
+      }
+      const pinned = yield* vaultDocuments<CardDoc>(
+        ctx.vault,
+        cards,
+        ctx.vault
+          .sql`WHERE pin_position IS NOT NULL AND pin_position >= ${Number.NEGATIVE_INFINITY} ORDER BY pin_position, creation_time, id LIMIT ${MAX_PINNED_CARDS + 1}`
+      );
+      return yield* finishedCards(ctx, keepVisible(pinned));
+    })
+  ),
 
   "cards:viewHasHiddenCards": appRead(
     Schema.Struct({
@@ -103,12 +109,12 @@ export const CARD_READS: AppReads = {
       ),
       folderId: Schema.optional(DocumentId),
     }),
-    (ctx, args) => {
+    Effect.fnUntraced(function* (ctx, args) {
       if (!ctx.teakUserId) {
         return false;
       }
       if (args.folderId) {
-        const folder = vaultDocument<{ userId: string }>(
+        const folder = yield* vaultDocument<{ userId: string }>(
           ctx.vault,
           folders,
           ctx.vault.sql`WHERE id = ${args.folderId} LIMIT 1`
@@ -116,14 +122,14 @@ export const CARD_READS: AppReads = {
         if (!folder || folder.userId !== ctx.teakUserId) {
           return false;
         }
-        const [row] = vaultQuery<{ cardId: string }>(
+        const [row] = yield* vaultQuery<{ cardId: string }>(
           ctx.vault,
           sql`SELECT card_id AS "cardId" FROM ${folderCards} ${whereClause(folderCardRowsWhere(args.folderId, {}))} ${orderBy(...folderCardRowsOrder("desc"))} LIMIT ${1}`
         );
-        const card = row ? readOwnCard(ctx, row.cardId) : null;
+        const card = row ? yield* readOwnCard(ctx, row.cardId) : null;
         return card !== null && isCardHidden(card);
       }
-      const card = vaultDocument<CardDoc>(
+      const card = yield* vaultDocument<CardDoc>(
         ctx.vault,
         cards,
         sql`${whereClause(
@@ -135,6 +141,6 @@ export const CARD_READS: AppReads = {
         )} ${orderBy(...cardListOrder("desc"))} LIMIT ${1}`
       );
       return card !== null && isCardHidden(card);
-    }
+    })
   ),
 };

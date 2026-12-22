@@ -6,6 +6,7 @@ import type { V1WriteCall } from "../../cards/v1/writes";
 import {
   type AppBacked,
   decodeInput,
+  givenInput,
   publicShape,
 } from "../../reads/v1/appBacked";
 import { type V1Answer, v1Json } from "../../reads/v1/envelope";
@@ -26,9 +27,10 @@ export const appBackedWrite =
   ) =>
   (call: V1WriteCall): Effect.Effect<V1Answer, unknown> =>
     Effect.gen(function* () {
+      const given = yield* givenInput(input(call));
       const account = ACCOUNT_WRITES[fn];
       if (account) {
-        const args = decodeInput(account.args, input(call));
+        const args = yield* decodeInput(account.args, given);
         const ctx = accountContext(call.stores, {
           ...call.prepare,
           requestUrl: call.url,
@@ -41,7 +43,7 @@ export const appBackedWrite =
       if (!write) {
         return yield* Effect.die(new Error(`the backend has no write ${fn}`));
       }
-      const args = decodeInput(write.args, input(call));
+      const args = yield* decodeInput(write.args, given);
       const result = yield* vaultWrite(call.stores, call.prepare, (ctx) =>
         write.run(ctx, args)
       );

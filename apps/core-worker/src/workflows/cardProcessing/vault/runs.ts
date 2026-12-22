@@ -9,6 +9,7 @@ import {
   mergeProcessingStages,
   stagePending,
 } from "@teak/shared/processingStatus";
+import { Effect } from "effect";
 import {
   type DispatchRow,
   registerDispatchKind,
@@ -27,16 +28,22 @@ type CardDoc = Doc<"cards">;
 
 const paramsOf = (row: DispatchRow) => row.params as CardProcessingParams;
 
-const cardOf = (ctx: WriteContext, row: DispatchRow) =>
-  row.cardId ? ctx.docs.get<CardDoc>(cards, row.cardId) : null;
+const cardOf = Effect.fnUntraced(function* (
+  ctx: WriteContext,
+  row: DispatchRow
+) {
+  return row.cardId ? yield* ctx.docs.get<CardDoc>(cards, row.cardId) : null;
+});
 
-const previousSentInstances = (ctx: WriteContext, row: DispatchRow) =>
-  ctx.docs
-    .all<DispatchRow>(
-      workflowDispatches,
-      ctx.docs
-        .sql`WHERE key = ${row.key} AND created_at < ${row.createdAt + 1} ORDER BY created_at DESC LIMIT 20`
-    )
+const previousSentInstances = Effect.fnUntraced(function* (
+  ctx: WriteContext,
+  row: DispatchRow
+) {
+  return (yield* ctx.docs.all<DispatchRow>(
+    workflowDispatches,
+    ctx.docs
+      .sql`WHERE key = ${row.key} AND created_at < ${row.createdAt + 1} ORDER BY created_at DESC LIMIT 20`
+  ))
     .filter(
       (other) =>
         other._id !== row._id &&
@@ -44,12 +51,13 @@ const previousSentInstances = (ctx: WriteContext, row: DispatchRow) =>
         other.instanceId !== undefined
     )
     .map((other) => other.instanceId as string);
+});
 
-const takeSnapshotWaitingAfterRun = (
+const takeSnapshotWaitingAfterRun = Effect.fnUntraced(function* (
   ctx: WriteContext,
   row: DispatchRow
-): string | null => {
-  const card = cardOf(ctx, row);
+): Effect.fn.Return<string | null> {
+  const card = yield* cardOf(ctx, row);
   if (
     !card ||
     (card.processingRev ?? 0) !== row.rev ||
@@ -64,18 +72,22 @@ const takeSnapshotWaitingAfterRun = (
   ) {
     return null;
   }
-  patchCard(ctx, card._id, {
+  yield* patchCard(ctx, card._id, {
     processingStatus: mergeProcessingStages(card.processingStatus, {
       archive: stagePending(),
       article: stagePending(),
     }),
   });
   return card._id;
-};
+});
 
-const failCardRun = (ctx: WriteContext, row: DispatchRow, error: string) => {
+const failCardRun = Effect.fnUntraced(function* (
+  ctx: WriteContext,
+  row: DispatchRow,
+  error: string
+) {
   const params = paramsOf(row);
-  const card = cardOf(ctx, row);
+  const card = yield* cardOf(ctx, row);
   if (!card || (card.processingRev ?? 0) !== row.rev) {
     return;
   }
@@ -86,7 +98,7 @@ const failCardRun = (ctx: WriteContext, row: DispatchRow, error: string) => {
   const articleSeparately =
     !(narrowed || archiveSeparately) &&
     articleSkipReason(card, { refresh }) === null;
-  markUnfinishedCardStagesFailed(
+  yield* markUnfinishedCardStagesFailed(
     ctx,
     {
       cardId: card._id,
@@ -101,19 +113,22 @@ const failCardRun = (ctx: WriteContext, row: DispatchRow, error: string) => {
     error
   );
   if (archiveSeparately || articleSeparately) {
-    queueCardProcessing(ctx, card._id, {
+    yield* queueCardProcessing(ctx, card._id, {
       ...(archiveSeparately ? { archiveOnly: true } : { articleOnly: true }),
       ...(refresh ? { refresh: true } : {}),
     });
   }
-};
+});
 
-const fileCardWithoutAiTags = (ctx: WriteContext, row: DispatchRow) => {
+const fileCardWithoutAiTags = Effect.fnUntraced(function* (
+  ctx: WriteContext,
+  row: DispatchRow
+) {
   const params = paramsOf(row);
   if (params.archiveOnly === true || params.articleOnly === true) {
     return;
   }
-  const card = cardOf(ctx, row);
+  const card = yield* cardOf(ctx, row);
   if (
     !card ||
     card.isDeleted === true ||
@@ -124,35 +139,35 @@ const fileCardWithoutAiTags = (ctx: WriteContext, row: DispatchRow) => {
   }
   const metadata = card.processingStatus?.metadata?.status;
   if (metadata !== "pending" && metadata !== "in_progress") {
-    applyAutoFileRulesToCard(ctx, card._id);
+    yield* applyAutoFileRulesToCard(ctx, card._id);
   }
-};
+});
 
 registerDispatchKind("cardProcessing", {
   delivery: "workflow",
   onFailure: failCardRun,
-  onRunEnded: (ctx, row, status) => {
+  onRunEnded: Effect.fnUntraced(function* (ctx, row, status) {
     if (status === "complete") {
-      const waiting = takeSnapshotWaitingAfterRun(ctx, row);
+      const waiting = yield* takeSnapshotWaitingAfterRun(ctx, row);
       if (waiting) {
-        queueCardProcessing(ctx, waiting, { archiveOnly: true });
+        yield* queueCardProcessing(ctx, waiting, { archiveOnly: true });
       }
     }
-    fileCardWithoutAiTags(ctx, row);
-  },
+    yield* fileCardWithoutAiTags(ctx, row);
+  }),
   // A run a newer save superseded, or whose card is gone, never starts.
-  prepare: (ctx, row) => {
-    const card = ctx.docs.get<CardDoc>(cards, paramsOf(row).cardId);
+  prepare: Effect.fnUntraced(function* (ctx, row) {
+    const card = yield* ctx.docs.get<CardDoc>(cards, paramsOf(row).cardId);
     if (!card || (card.processingRev ?? 0) !== row.rev) {
       return { skip: card ? "superseded" : "card_missing" };
     }
     if (row.reset) {
-      initializeCardProcessingState(ctx, card._id, {
+      yield* initializeCardProcessingState(ctx, card._id, {
         refresh: paramsOf(row).refresh === true,
       });
     }
-    return { terminate: previousSentInstances(ctx, row) };
-  },
+    return { terminate: yield* previousSentInstances(ctx, row) };
+  }),
   staleAfterMs: 60 * 60 * 1000,
   workflow: "card-processing",
 });

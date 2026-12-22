@@ -7,7 +7,7 @@ import {
   UndoThumbnailRequest,
 } from "@teak/api/schemas/cardHelpers";
 import { parseFilesImagePath } from "@teak/shared/files/images";
-import { Result } from "effect";
+import { Effect, Result } from "effect";
 import { readText, settings } from "../../../services/config";
 import type { ReadEnv } from "../../reads/context";
 import { decodeInput } from "../../reads/v1/appBacked";
@@ -24,11 +24,11 @@ const unknownMediaUrl = () =>
  * link's path names both, and an object link is the key under `FILES_BASE`.
  * The handler still checks that the card owns the key.
  */
-const mediaKeyOf = (env: ReadEnv, url: string) => {
+const mediaKeyOf = Effect.fnUntraced(function* (env: ReadEnv, url: string) {
   const parsed = URL.parse(url);
   const base = URL.parse(readText(env, settings.filesBase) ?? "");
   if (!(parsed && base) || parsed.origin !== base.origin) {
-    throw unknownMediaUrl();
+    return yield* Effect.fail(unknownMediaUrl());
   }
   const image = parseFilesImagePath(parsed.pathname);
   if (image) {
@@ -41,36 +41,39 @@ const mediaKeyOf = (env: ReadEnv, url: string) => {
       : ""
   );
   if (Result.isFailure(keyResult)) {
-    throw unknownMediaUrl();
+    return yield* Effect.fail(unknownMediaUrl());
   }
   const key = keyResult.success;
   if (!key) {
-    throw unknownMediaUrl();
+    return yield* Effect.fail(unknownMediaUrl());
   }
   return { key, rendition: undefined };
-};
+});
 
 export const CARD_HELPER_V1_WRITES: Partial<
   Record<PublicApiOperationId, V1Write>
 > = {
   emptyTrash: appBackedWrite("cards:emptyTrash"),
   refreshCardMediaUrl: appBackedWrite("cards:refreshCardMediaUrl", {
-    input: (call) => {
-      const { url, ...body } = decodeInput(RefreshMediaUrlRequest, call.body);
-      const fromUrl = url ? mediaKeyOf(call.read.env, url) : undefined;
+    input: Effect.fnUntraced(function* (call) {
+      const { url, ...body } = yield* decodeInput(
+        RefreshMediaUrlRequest,
+        call.body
+      );
+      const fromUrl = url ? yield* mediaKeyOf(call.read.env, url) : undefined;
       const rendition = body.rendition ?? fromUrl?.rendition;
       return {
         key: body.key ?? fromUrl?.key,
         ...(rendition ? { rendition } : {}),
         cardId: call.params.cardId,
       };
-    },
+    }),
   }),
   requestLibraryMeaning: appBackedWrite(
     "search/semanticActions:requestSemanticResults",
     {
-      input: (call) => {
-        const body = decodeInput(LibraryMeaningRequest, call.body);
+      input: Effect.fnUntraced(function* (call) {
+        const body = yield* decodeInput(LibraryMeaningRequest, call.body);
         return {
           searchQuery: body.q,
           ...(body.folder ? { folderId: body.folder } : {}),
@@ -78,22 +81,24 @@ export const CARD_HELPER_V1_WRITES: Partial<
             ? {}
             : { folderQuery: body.folderQuery }),
         };
-      },
+      }),
     }
   ),
   requestLibraryRelevance: appBackedWrite(
     "search/relevanceActions:requestRelevanceScores",
     {
-      input: (call) => libraryAppArgs(decodeInput(LibrarySearch, call.body)),
+      input: (call) =>
+        Effect.map(decodeInput(LibrarySearch, call.body), libraryAppArgs),
     }
   ),
   undoCardThumbnail: appBackedWrite(
     "card/thumbnailOverride:undoThumbnailChange",
     {
-      input: (call) => ({
-        ...decodeInput(UndoThumbnailRequest, call.body),
-        cardId: call.params.cardId,
-      }),
+      input: (call) =>
+        Effect.map(decodeInput(UndoThumbnailRequest, call.body), (body) => ({
+          ...body,
+          cardId: call.params.cardId,
+        })),
     }
   ),
   checkCardLink: appBackedWrite("card/linkCheck:checkCardLinkForOpen", {

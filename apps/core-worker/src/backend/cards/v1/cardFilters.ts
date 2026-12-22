@@ -14,10 +14,15 @@ import {
 import { savedAtOf } from "@teak/shared/search/sort";
 import { matchesVisualFilters } from "@teak/shared/search/visualFilters";
 import { isHiddenTagList, tagKey } from "@teak/shared/tags";
+import { Effect } from "effect";
 import type { ReadContext } from "../../reads/context";
+import type { V1Error } from "../../reads/v1/envelope";
 import type { SemanticRanking } from "../../search/caches";
 import { type ArchivedFilter, cardListScope } from "../../search/common";
-import { normalizeVisualFilterArgs } from "../../search/filters";
+import {
+  normalizeVisualFilterArgs,
+  readVisualFilters,
+} from "../../search/filters";
 import {
   type CardSearchFilter,
   expressionTextReader,
@@ -119,12 +124,12 @@ export const isAfterMatchAnchor = (
     sort
   ) > 0;
 
-export const normalizeCardsQueryOptions = (
+export const normalizeCardsQueryOptions = Effect.fnUntraced(function* (
   args: Omit<
     SearchOptions,
     "includeHidden" | "revealTags" | "keepSearchOrder" | "semantic"
   >
-): SearchOptions => {
+): Effect.fn.Return<SearchOptions, V1Error> {
   const tags = [
     ...new Set((args.tags ?? []).map(normalizeTag).filter(Boolean)),
   ] as string[];
@@ -134,7 +139,7 @@ export const normalizeCardsQueryOptions = (
   const revealTags = revealedByTags
     ? []
     : expressionRevealTags(args.expression);
-  const visual = normalizeVisualFilterArgs(args);
+  const visual = yield* normalizeVisualFilterArgs(args);
   const normalized: SearchOptions = {
     archived: args.archived,
     ...(args.expression
@@ -176,12 +181,14 @@ export const normalizeCardsQueryOptions = (
     normalized.createdBefore !== undefined &&
     normalized.createdAfter > normalized.createdBefore
   ) {
-    throw invalidInput(
-      "`createdAfter` must be less than or equal to `createdBefore`"
+    return yield* Effect.fail(
+      invalidInput(
+        "`createdAfter` must be less than or equal to `createdBefore`"
+      )
     );
   }
   return normalized;
-};
+});
 
 const searchFilters = new WeakMap<SearchOptions, CardSearchFilter>();
 const textReaders = new WeakMap<SearchOptions, TextReader>();
@@ -245,11 +252,11 @@ export const matchesStructuredFilters = (
   }
   return (
     Boolean(card.isDeleted) === Boolean(options.showTrashOnly) &&
-    matchesVisualFilters(card, normalizeVisualFilterArgs(options))
+    matchesVisualFilters(card, readVisualFilters(options))
   );
 };
 
-export type TextReader = (card: CardDoc) => string | undefined;
+export type TextReader = (card: CardDoc) => Effect.Effect<string | undefined>;
 
 export const readTextFor = (
   ctx: Pick<ReadContext, "vault">,
@@ -267,28 +274,33 @@ export const matchesStructuredFiltersWithText = (
   ctx: Pick<ReadContext, "vault">,
   card: CardDoc,
   options: SearchOptions
-): boolean =>
-  matchesStructuredFilters(card, options, readTextFor(ctx, options)(card));
+): Effect.Effect<boolean> =>
+  Effect.map(readTextFor(ctx, options)(card), (text) =>
+    matchesStructuredFilters(card, options, text)
+  );
 
 export const resolveFolderNames = (
   ctx: Pick<ReadContext, "teakUserId" | "vault">,
   nameKeys: readonly string[]
-): string[] | null => resolveFolderNamesFor(ctx, nameKeys);
+): Effect.Effect<string[] | null> => resolveFolderNamesFor(ctx, nameKeys);
 
-export const resolveQueryExpression = (
+export const resolveQueryExpression = Effect.fnUntraced(function* (
   ctx: Pick<ReadContext, "teakUserId" | "vault">,
   text: string | undefined
-): {
+): Effect.fn.Return<{
   expression: SearchExpression | undefined;
   expressionFolders: ReadonlyMap<string, string | null> | undefined;
-} => {
+}> {
   const expression = text ? parseSearchQuery(text).expression : undefined;
   if (!expression) {
     return { expression, expressionFolders: undefined };
   }
   const expressionFolders = new Map<string, string | null>();
   for (const name of expressionFolderNames(expression)) {
-    expressionFolders.set(name, resolveFolderNames(ctx, [name])?.[0] ?? null);
+    expressionFolders.set(
+      name,
+      (yield* resolveFolderNames(ctx, [name]))?.[0] ?? null
+    );
   }
   return { expression, expressionFolders };
-};
+});

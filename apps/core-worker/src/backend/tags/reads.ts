@@ -1,4 +1,4 @@
-import { Schema } from "effect";
+import { Effect, Schema } from "effect";
 import { type AppReads, appRead } from "../reads/appApi";
 import {
   getLatestTagOperation,
@@ -10,17 +10,24 @@ import {
 // no one is signed in.
 
 export const TAG_READS: AppReads = {
-  "tags:listTagSummary": appRead(Schema.Struct({}), (ctx) =>
-    ctx.teakUserId ? listTagSummary(ctx) : null
+  "tags:listTagSummary": appRead(
+    Schema.Struct({}),
+    Effect.fnUntraced(function* (ctx) {
+      return ctx.teakUserId ? yield* listTagSummary(ctx) : null;
+    })
   ),
 
   "tags:getTagOperation": appRead(
     Schema.Struct({ operationId: Schema.String }),
-    (ctx, { operationId }) =>
-      ctx.teakUserId ? getTagOperation(ctx, operationId) : null
+    Effect.fnUntraced(function* (ctx, { operationId }) {
+      return ctx.teakUserId ? yield* getTagOperation(ctx, operationId) : null;
+    })
   ),
 
-  "tags:getLatestTagOperation": appRead(Schema.Struct({}), (ctx) =>
-    ctx.teakUserId ? getLatestTagOperation(ctx) : null
+  "tags:getLatestTagOperation": appRead(
+    Schema.Struct({}),
+    Effect.fnUntraced(function* (ctx) {
+      return ctx.teakUserId ? yield* getLatestTagOperation(ctx) : null;
+    })
   ),
 };

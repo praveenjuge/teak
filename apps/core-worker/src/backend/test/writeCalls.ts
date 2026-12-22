@@ -106,13 +106,15 @@ export const documents = <D = Record<string, any>>(
   table: AnyTable
 ): D[] => {
   const docs = new VaultDocs(world.writeStores.vault);
-  return docs.all<D>(table);
+  return Effect.runSync(docs.all<D>(table));
 };
 
 export const searchHits = (world: Scenario, match: string): string[] => {
   const { sql } = world.writeStores.vault;
-  return vaultRows<{ card_id: string }>(
-    sql`SELECT d.card_id FROM card_search_fts f JOIN card_search_documents d ON d.seq = f.rowid WHERE card_search_fts MATCH ${match}`
+  return Effect.runSync(
+    vaultRows<{ card_id: string }>(
+      sql`SELECT d.card_id FROM card_search_fts f JOIN card_search_documents d ON d.seq = f.rowid WHERE card_search_fts MATCH ${match}`
+    )
   ).map((row) => row.card_id);
 };
 
@@ -152,9 +154,7 @@ export const runTasks = (world: Scenario, now: number = Date.now()) =>
           return;
         }
         for (const row of due) {
-          yield* Effect.promise(() =>
-            bg.write((ctx) => runTask(ctx, row, spec))
-          );
+          yield* bg.writing((ctx) => runTask(ctx, row, spec));
         }
       }
     })

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import { filesCardKeyPrefix } from "@teak/shared/files/storage";
+import { Effect } from "effect";
 import {
   type BackgroundEnv,
   backgroundContext,
@@ -96,12 +97,14 @@ const endRun = async (
 ) => {
   await flushOutbox(bg());
   const run = runs(id).find((row) => row.state === "sent");
-  await bg().write((ctx) =>
-    completeRun(ctx, {
-      instanceId: run?.instanceId as string,
-      status,
-      ...(error ? { error } : {}),
-    })
+  await Effect.runPromise(
+    bg().writing((ctx) =>
+      completeRun(ctx, {
+        instanceId: run?.instanceId as string,
+        status,
+        ...(error ? { error } : {}),
+      })
+    )
   );
   return run;
 };
@@ -205,11 +208,13 @@ describe("a card's run", () => {
       type: "link",
     });
     await flushOutbox(bg());
-    await bg().write((ctx) =>
-      ctx.docs.patch(vault.cards, id, {
-        pendingPageSnapshotKey: `${PREFIX}/${id}/page-snapshot/s.html`,
-        pendingPageSnapshotAt: now,
-      })
+    await Effect.runPromise(
+      bg().writing((ctx) =>
+        ctx.docs.patch(vault.cards, id, {
+          pendingPageSnapshotKey: `${PREFIX}/${id}/page-snapshot/s.html`,
+          pendingPageSnapshotAt: now,
+        })
+      )
     );
     await endRun(id, "complete");
     expect(card(id)?.processingRev).toBe(2);
@@ -338,10 +343,12 @@ describe("the AI backfill", () => {
 
   test("gives up on a card after a day of attempts", async () => {
     const id = await putWaiting({ aiBackfillAttempts: 4 });
-    expect(await bg().write(claimAiBackfillCards)).toEqual({
-      cards: [],
-      exhausted: 1,
-    });
+    expect(await Effect.runPromise(bg().writing(claimAiBackfillCards))).toEqual(
+      {
+        cards: [],
+        exhausted: 1,
+      }
+    );
     expect(card(id)).toMatchObject({
       aiTags: [],
       processingStatus: {
@@ -350,7 +357,9 @@ describe("the AI backfill", () => {
     });
     expect(card(id)?.aiPending).toBeUndefined();
     const other = await putWaiting({ aiBackfillAttempts: 2 });
-    await bg().write((ctx) => releaseAiBackfillCards(ctx, [other]));
+    await Effect.runPromise(
+      bg().writing((ctx) => releaseAiBackfillCards(ctx, [other]))
+    );
     expect(card(other)?.aiBackfillAttempts).toBe(1);
   });
 });

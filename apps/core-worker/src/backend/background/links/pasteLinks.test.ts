@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, test } from "bun:test";
 import type { AppApiFunctionName } from "@teak/api/appApi/contract";
 import { toWireJson, type Value } from "@teak/api/appApi/wireValue";
 import { FREE_TIER_LIMIT } from "@teak/shared/constants";
+import { Effect } from "effect";
 import { appAnswer, appFailure, parseAppArgs } from "../../reads/appApi";
 import {
   doc,
@@ -227,9 +228,11 @@ describe("saving batches", () => {
   });
 
   test("retries a link that failed for no stated reason, then gives up on it", async () => {
-    vaultRun(
-      world.stores.vault
-        .sql`CREATE TRIGGER refuse_cards BEFORE INSERT ON cards BEGIN SELECT RAISE(ABORT, 'no'); END`
+    Effect.runSync(
+      vaultRun(
+        world.stores.vault
+          .sql`CREATE TRIGGER refuse_cards BEFORE INSERT ON cards BEGIN SELECT RAISE(ABORT, 'no'); END`
+      )
     );
     await paste(links(1));
     let at = NOW;

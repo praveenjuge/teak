@@ -19,13 +19,16 @@ import { insertDispatch } from "../../../backend/writes/outbox";
 
 const ANCHOR_KIND = "anchorPendingHighlights";
 
-export const queueHighlightAnchoring = (ctx: WriteContext, cardId: string) => {
-  insertDispatch(ctx, {
+export const queueHighlightAnchoring = Effect.fnUntraced(function* (
+  ctx: WriteContext,
+  cardId: string
+) {
+  yield* insertDispatch(ctx, {
     key: `highlights:${cardId}`,
     kind: ANCHOR_KIND,
     params: { cardId },
   });
-};
+});
 
 registerDispatchKind(ANCHOR_KIND, {
   delivery: "call",

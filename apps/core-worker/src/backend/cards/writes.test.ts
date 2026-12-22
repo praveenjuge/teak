@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, setSystemTime, test } from "bun:test";
 import { FREE_TIER_LIMIT } from "@teak/shared/constants";
+import { Effect } from "effect";
 import { listTagSummary } from "../tags/queries";
 import {
   putActiveCards,
@@ -35,7 +36,7 @@ const edit = (cardId: string, field: string, value?: unknown, extra = {}) =>
 const card = (id: string) =>
   documents(world, vault.cards).find((row) => row._id === id);
 
-const summary = () => listTagSummary(world.stores).items;
+const summary = () => Effect.runSync(listTagSummary(world.stores)).items;
 
 const tagCounts = () =>
   Object.fromEntries(summary().map((item) => [item.name, item.count]));
@@ -204,10 +205,12 @@ describe("deleting for good", () => {
   test("takes the card's rows with it and leaves a tombstone", async () => {
     const id = await create({ content: "gone soon", tags: ["x"] });
     const [ledger] = documents(world, vault.cardEmbeddings);
-    new VaultDocs(world.writeStores.vault).patch(
-      vault.cardEmbeddings,
-      ledger?._id,
-      { shard: 1, hash: "h", dueAt: undefined }
+    Effect.runSync(
+      new VaultDocs(world.writeStores.vault).patch(
+        vault.cardEmbeddings,
+        ledger?._id,
+        { shard: 1, hash: "h", dueAt: undefined }
+      )
     );
     const answer = await writeApp(world, "cards:permanentDeleteCard", { id });
     expect(answer.body).toBeNull();

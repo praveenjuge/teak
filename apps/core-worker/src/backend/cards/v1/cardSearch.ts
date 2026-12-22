@@ -1,7 +1,9 @@
 import type { CardType } from "@teak/shared/constants";
 import { fuseRankings } from "@teak/shared/search/semantic";
 import { isCardHidden, isHiddenTagList, tagKey } from "@teak/shared/tags";
+import { Effect } from "effect";
 import type { ReadContext } from "../../reads/context";
+import type { V1Error } from "../../reads/v1/envelope";
 import {
   type ArchivedFilter,
   flagEquals,
@@ -60,10 +62,10 @@ export interface QueryMatches {
   hitScanBudget: boolean;
 }
 
-export const searchCardsByQuery = (
+export const searchCardsByQuery = Effect.fnUntraced(function* (
   ctx: Ctx,
   options: SearchOptions
-): QueryMatches => {
+): Effect.fn.Return<QueryMatches, V1Error> {
   const userId = ctx.teakUserId ?? "";
   const sort = normalizeSort(options.sort);
   const keep = (card: CardDoc, searchableText?: string) =>
@@ -72,11 +74,11 @@ export const searchCardsByQuery = (
     const { similarity, ranking } = options.similarity;
     if (
       similarity.kind === "like" &&
-      !isSimilarAnchorAvailable(ctx, similarity.cardId)
+      !(yield* isSimilarAnchorAvailable(ctx, similarity.cardId))
     ) {
       return { cards: [], hitScanBudget: false };
     }
-    const similar = loadSimilarCards(ctx, {
+    const similar = yield* loadSimilarCards(ctx, {
       userId,
       similarity,
       ranking,
@@ -114,15 +116,17 @@ export const searchCardsByQuery = (
       resultFilter: keep,
     };
     if (!ocrText) {
-      found.push(searchCardsByDocument(ctx, read));
+      found.push(yield* searchCardsByDocument(ctx, read));
       continue;
     }
-    const imageMatches = searchCardsByOcrText(ctx, {
+    const imageMatches = yield* searchCardsByOcrText(ctx, {
       ...read,
       searchQuery: ocrText,
     });
     const wordMatches = searchQuery
-      ? new Set(searchCardsByDocument(ctx, read).map((card) => card._id))
+      ? new Set(
+          (yield* searchCardsByDocument(ctx, read)).map((card) => card._id)
+        )
       : null;
     found.push(
       wordMatches
@@ -156,7 +160,7 @@ export const searchCardsByQuery = (
   const cardsById = new Map<string, CardDoc>(
     unique.map((card) => [card._id, card] as const)
   );
-  const { matches, minScore } = loadSemanticMatches(
+  const { matches, minScore } = yield* loadSemanticMatches(
     ctx,
     { ...indexFilters, type: options.type },
     semantic.ranking,
@@ -177,11 +181,11 @@ export const searchCardsByQuery = (
     cards: options.keepSearchOrder ? fused : sortCards(fused, sort),
     hitScanBudget,
   };
-};
+});
 
 const TAG_CARD_CHUNK = 64;
 
-const searchCardsByExactTag = (
+const searchCardsByExactTag = Effect.fnUntraced(function* (
   ctx: Pick<ReadContext, "vault">,
   args: {
     archived?: ArchivedFilter;
@@ -191,13 +195,13 @@ const searchCardsByExactTag = (
     isDeleted?: true;
     isFavorited?: boolean;
     limit: number;
-    resultFilter: (card: CardDoc) => boolean;
+    resultFilter: (card: CardDoc) => Effect.Effect<boolean>;
     scanBudget: { remaining: number };
     sort: "newest" | "oldest";
     tag: string;
     type?: CardType;
   }
-): CardDoc[] => {
+): Effect.fn.Return<CardDoc[], V1Error> {
   const tag = tagKey(args.tag);
   if (!tag) {
     return [];
@@ -210,7 +214,7 @@ const searchCardsByExactTag = (
   const t = cardSearchTags;
   const indexed = archived !== "any";
   const by = args.sort === "oldest" ? asc : desc;
-  const rows = vaultQuery<{
+  const rows = yield* vaultQuery<{
     cardId: string;
     isFavorited: number | null;
     type: string;
@@ -235,11 +239,11 @@ const searchCardsByExactTag = (
   // the whole range.
   const loaded = new Map<string, CardDoc>();
   let loadedThrough = 0;
-  const cardFor = (index: number) => {
+  const cardFor = Effect.fnUntraced(function* (index: number) {
     if (index >= loadedThrough) {
       loadedThrough = index + TAG_CARD_CHUNK;
       const chunk = rows.slice(index, loadedThrough);
-      for (const [id, card] of loadCardMap(
+      for (const [id, card] of yield* loadCardMap(
         ctx,
         chunk.map((row) => row.cardId)
       )) {
@@ -247,11 +251,11 @@ const searchCardsByExactTag = (
       }
     }
     return loaded.get(rows[index]?.cardId ?? "");
-  };
+  });
   const found = new Map<string, CardDoc>();
   for (const [index, row] of rows.entries()) {
     if (args.scanBudget.remaining <= 0) {
-      throw searchTooBroad();
+      return yield* Effect.fail(searchTooBroad());
     }
     args.scanBudget.remaining -= 1;
     if (
@@ -261,11 +265,11 @@ const searchCardsByExactTag = (
     ) {
       continue;
     }
-    const card = cardFor(index);
+    const card = yield* cardFor(index);
     if (
       card &&
       (includeHidden || !isCardHidden(card)) &&
-      args.resultFilter(card)
+      (yield* args.resultFilter(card))
     ) {
       found.set(card._id, card);
       if (found.size >= matchLimit) {
@@ -274,14 +278,14 @@ const searchCardsByExactTag = (
     }
   }
   return [...found.values()];
-};
+});
 
-export const searchCardsByTag = (
+export const searchCardsByTag = Effect.fnUntraced(function* (
   ctx: Pick<ReadContext, "vault">,
   options: SearchOptions,
   limit: number,
   anchor: MatchAnchor | undefined
-): { cards: CardDoc[]; hasMore: boolean } => {
+): Effect.fn.Return<{ cards: CardDoc[]; hasMore: boolean }, V1Error> {
   const tag = normalizeTag(options.tag);
   if (!tag) {
     return { cards: [], hasMore: false };
@@ -294,7 +298,7 @@ export const searchCardsByTag = (
     createdAfter = Math.max(createdAfter ?? anchor.savedAt, anchor.savedAt);
   }
   const scanBudget = { remaining: 4096 };
-  const found = (options.types ?? [options.type]).map((type) =>
+  const found = yield* Effect.forEach(options.types ?? [options.type], (type) =>
     searchCardsByExactTag(ctx, {
       scanBudget,
       tag,
@@ -307,9 +311,12 @@ export const searchCardsByTag = (
       limit: limit + 1,
       sort,
       includeHidden: options.includeHidden,
-      resultFilter: (card) =>
-        (!anchor || isAfterMatchAnchor(card, anchor, sort)) &&
-        matchesStructuredFiltersWithText(ctx, card, options),
+      resultFilter: Effect.fnUntraced(function* (card) {
+        return (
+          (!anchor || isAfterMatchAnchor(card, anchor, sort)) &&
+          (yield* matchesStructuredFiltersWithText(ctx, card, options))
+        );
+      }),
     })
   );
   const sorted = sortCards(
@@ -321,4 +328,4 @@ export const searchCardsByTag = (
     sort
   );
   return { cards: sorted.slice(0, limit), hasMore: sorted.length > limit };
-};
+});

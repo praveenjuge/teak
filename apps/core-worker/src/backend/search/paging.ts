@@ -1,3 +1,4 @@
+import { Effect } from "effect";
 import { InvalidCursorError } from "../reads/appApi";
 import type { ReadContext } from "../reads/context";
 import {
@@ -47,28 +48,28 @@ const isKey = (value: unknown, length: number): value is KeyValue[] =>
       part === null || typeof part === "number" || typeof part === "string"
   );
 
-export const decodeKey = (
+export const decodeKey = Effect.fnUntraced(function* (
   cursor: string | null | undefined,
   length: number
-): KeyValue[] | "end" | null => {
+): Effect.fn.Return<KeyValue[] | "end" | null, InvalidCursorError> {
   const position = decodePageCursor<unknown>(cursor);
   if (position === null || position === "end") {
     return position;
   }
   if (!isKey(position, length)) {
-    throw new InvalidCursorError();
+    return yield* Effect.fail(new InvalidCursorError());
   }
   return position;
-};
+});
 
-export const pageKeyed = <T>(
+export const pageKeyed = Effect.fnUntraced(function* <T>(
   ctx: Pick<ReadContext, "vault">,
   range: KeyedRange<T>,
   args: PaginationArgs
-): RowPage<T> => {
-  const start = decodeKey(args.cursor, range.columns.length);
+): Effect.fn.Return<RowPage<T>, InvalidCursorError> {
+  const start = yield* decodeKey(args.cursor, range.columns.length);
   const end = args.endCursor
-    ? decodeKey(args.endCursor, range.columns.length)
+    ? yield* decodeKey(args.endCursor, range.columns.length)
     : null;
   if (start === "end") {
     return { rows: [], isDone: true, continueCursor: END_CURSOR };
@@ -86,13 +87,13 @@ export const pageKeyed = <T>(
   )}`;
   if (end && args.endCursor) {
     return {
-      rows: vaultDocuments<T>(ctx.vault, range.table, base),
+      rows: yield* vaultDocuments<T>(ctx.vault, range.table, base),
       isDone: end === "end",
       continueCursor: args.endCursor,
     };
   }
   const limit = Math.max(1, Math.floor(args.numItems));
-  const rows = vaultDocuments<T>(
+  const rows = yield* vaultDocuments<T>(
     ctx.vault,
     range.table,
     sql`${base} LIMIT ${limit}`
@@ -106,4 +107,4 @@ export const pageKeyed = <T>(
     isDone: false,
     continueCursor: encodePageCursor(range.keyOf(last)),
   };
-};
+});

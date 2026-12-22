@@ -85,16 +85,6 @@ const accountContext = (env: ReadEnv, signedIn: boolean): AccountContext => {
   return {
     ...shared,
     read: { ...shared, vault: world.writeStores.vault },
-    vault: (work) => {
-      if (!teakUserId) {
-        throw refuse("UNAUTHENTICATED", "User must be authenticated");
-      }
-      return runWrite(
-        world.writeStores,
-        { env, global: world.writeStores.global, now: clock, teakUserId },
-        work
-      );
-    },
     writing: (work) =>
       teakUserId
         ? vaultWrite(
@@ -301,16 +291,16 @@ describe("where opening a link goes", () => {
           now: clock,
           teakUserId: TEAK_USER,
         },
-        (ctx) => {
+        Effect.fnUntraced(function* (ctx) {
           const [row] = rows();
-          ctx.docs.patch(vault.linkChecks, row?._id as string, {
+          yield* ctx.docs.patch(vault.linkChecks, row?._id as string, {
             outcome: "dead",
             reason: "http_404",
             httpStatus: 404,
             checkedAt: clock,
             checkingUntil: undefined,
           });
-        }
+        })
       );
     };
     const waiting = open(cardId);
@@ -347,12 +337,12 @@ describe("where opening a link goes", () => {
           now: NOW,
           teakUserId: TEAK_USER,
         },
-        (ctx) => {
-          ctx.docs.patch(vault.cards, cardId, {
+        Effect.fnUntraced(function* (ctx) {
+          yield* ctx.docs.patch(vault.cards, cardId, {
             url: "https://other.example.com/",
           });
-          vaultRun(ctx.vault.sql`DELETE FROM link_checks`);
-        }
+          yield* vaultRun(ctx.vault.sql`DELETE FROM link_checks`);
+        })
       );
       return workerSays({
         outcome: "dead",

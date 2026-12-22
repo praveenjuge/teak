@@ -18,6 +18,7 @@ import {
 import { documents, writeApp } from "../test/writeCalls";
 import * as vault from "../vault/schema";
 import { vaultRun } from "../vault/vaultSql";
+import type { WriteContext } from "../writes/context";
 import {
   insertDispatch,
   queueBackendEvent,
@@ -29,7 +30,7 @@ import { type BackgroundEnv, backgroundContext } from "./context";
 import { flushOutbox, nextDispatchAt, reconcileStaleRuns } from "./dispatch";
 import { EMBEDDING_ALARM_JOB } from "./embeddings";
 import { dueVaultSweeps, runCrons, startVaultSweep } from "./sweeps";
-import { guarded, type inVault } from "./vaultCall";
+import { guarded } from "./vaultCall";
 import { runVaultSweeps } from "./vaultSweeps";
 
 const cronLayer = (env: Pick<Env, "GLOBAL_DB"> & QueuesEnv) =>
@@ -96,10 +97,11 @@ describe("a run's calls into the vault", () => {
   test("refuses a guarded write without its guard, or on a stale revision, and settles either way", async () => {
     const id = await createCard({ content: "Hello", type: "text" });
     settledCalls.length = 0;
-    const title = (ctx: Parameters<Parameters<typeof inVault>[1]>[0]) => {
-      ctx.docs.patch(vault.cards, id, { metadataTitle: "New" });
-      return true;
-    };
+    const title = (ctx: WriteContext) =>
+      Effect.as(
+        ctx.docs.patch(vault.cards, id, { metadataTitle: "New" }),
+        true
+      );
     await expect(guarded(callWith(), title)).rejects.toMatchObject({
       message: "This call needs the run's guard",
       name: "VaultCallError",
@@ -140,9 +142,11 @@ describe("outbox dispatcher", () => {
     const row = outbox().find((entry) => entry.kind === "cardProcessing");
     expect(row).toMatchObject({ attempts: 1, error: "busy", state: "pending" });
     expect(row?.notBefore).toBe(now + 30_000);
-    const due = nextDispatchAt({
-      docs: new VaultDocs(world.writeStores.vault),
-    });
+    const due = Effect.runSync(
+      nextDispatchAt({
+        docs: new VaultDocs(world.writeStores.vault),
+      })
+    );
     expect(due).toBe(now + 30_000);
   });
 
@@ -151,9 +155,13 @@ describe("outbox dispatcher", () => {
       content: "https://example.com",
       type: "link",
     });
-    await bg().write((ctx) => {
-      ctx.docs.patch(vault.cards, id, { processingRev: 99 });
-    });
+    await Effect.runPromise(
+      bg().writing(
+        Effect.fnUntraced(function* (ctx) {
+          yield* ctx.docs.patch(vault.cards, id, { processingRev: 99 });
+        })
+      )
+    );
     const core = fakeCoreBindings();
     await flushOutbox(bg(core.env));
     expect(core.runs).toEqual([]);
@@ -179,12 +187,14 @@ describe("outbox dispatcher", () => {
 
   test("runs the backend's own kinds itself", async () => {
     const ops = fakeOps(() => ({ deleted: 1 }));
-    await bg().write((ctx) =>
-      insertDispatch(ctx, {
-        key: "purgeUserVectors",
-        kind: "purgeUserVectors",
-        params: { ids: ["k_embedded"], shard: 0 },
-      })
+    await Effect.runPromise(
+      bg().writing((ctx) =>
+        insertDispatch(ctx, {
+          key: "purgeUserVectors",
+          kind: "purgeUserVectors",
+          params: { ids: ["k_embedded"], shard: 0 },
+        })
+      )
     );
     await flushOutbox(bg({ CORE: ops.fetcher, ...fakeCoreBindings().env }));
     expect(ops.calls).toEqual([
@@ -195,23 +205,31 @@ describe("outbox dispatcher", () => {
     );
   });
   test("retries a call whose execution was cut off", async () => {
-    await bg().write((ctx) =>
-      insertDispatch(ctx, {
-        key: "purgeUserVectors",
-        kind: "purgeUserVectors",
-        params: { ids: ["k_embedded"], shard: 0 },
-      })
+    await Effect.runPromise(
+      bg().writing((ctx) =>
+        insertDispatch(ctx, {
+          key: "purgeUserVectors",
+          kind: "purgeUserVectors",
+          params: { ids: ["k_embedded"], shard: 0 },
+        })
+      )
     );
     const id = outbox()[0]?._id as string;
-    await bg().write((ctx) => {
-      ctx.docs.patch(vault.workflowDispatches, id, {
-        attempts: 1,
-        sentAt: now - 11 * 60 * 1000,
-        state: "sent",
-      });
-    });
+    await Effect.runPromise(
+      bg().writing(
+        Effect.fnUntraced(function* (ctx) {
+          yield* ctx.docs.patch(vault.workflowDispatches, id, {
+            attempts: 1,
+            sentAt: now - 11 * 60 * 1000,
+            state: "sent",
+          });
+        })
+      )
+    );
     expect(
-      nextDispatchAt({ docs: new VaultDocs(world.writeStores.vault) })
+      Effect.runSync(
+        nextDispatchAt({ docs: new VaultDocs(world.writeStores.vault) })
+      )
     ).toBe(now - 60 * 1000);
     const ops = fakeOps(() => ({ deleted: 1 }));
     await flushOutbox(bg({ CORE: ops.fetcher, ...fakeCoreBindings().env }));
@@ -229,11 +247,20 @@ describe("outbox dispatcher", () => {
 describe("vault tasks", () => {
   test("runs a queued task once, when it is due", async () => {
     const runAt = now + 60_000;
-    await bg().write((ctx) => {
-      queueVaultTask(ctx, runAt - ctx.now, "folders.deleteFolderBatch", {
-        folderId: "missing",
-      });
-    });
+    await Effect.runPromise(
+      bg().writing(
+        Effect.fnUntraced(function* (ctx) {
+          yield* queueVaultTask(
+            ctx,
+            runAt - ctx.now,
+            "folders.deleteFolderBatch",
+            {
+              folderId: "missing",
+            }
+          );
+        })
+      )
+    );
     expect(outbox()).toMatchObject([
       {
         kind: "vaultTask",
@@ -255,13 +282,17 @@ describe("vault tasks", () => {
   });
 
   test("drops a task that throws without stopping the rest", async () => {
-    await bg().write((ctx) => {
-      queueVaultTask(ctx, 0, "no.suchTask", {});
-      queueBackendEvent(ctx, "card_created", TEAK_USER, {
-        card_type: "text",
-        source: "test",
-      });
-    });
+    await Effect.runPromise(
+      bg().writing(
+        Effect.fnUntraced(function* (ctx) {
+          yield* queueVaultTask(ctx, 0, "no.suchTask", {});
+          yield* queueBackendEvent(ctx, "card_created", TEAK_USER, {
+            card_type: "text",
+            source: "test",
+          });
+        })
+      )
+    );
     const posthog = capturePostHog();
     try {
       await flushOutbox(
@@ -282,12 +313,14 @@ describe("embeddings", () => {
     const env = { CORE: ops.fetcher };
     now += 31_000;
     expect(
-      nextAlarmJobAt({
-        docs: new VaultDocs(world.writeStores.vault),
-        env: { ...world.env, ...env },
-        now,
-        vault: world.writeStores.vault,
-      })
+      Effect.runSync(
+        nextAlarmJobAt({
+          docs: new VaultDocs(world.writeStores.vault),
+          env: { ...world.env, ...env },
+          now,
+          vault: world.writeStores.vault,
+        })
+      )
     ).not.toBeNull();
     await Effect.runPromise(EMBEDDING_ALARM_JOB.run(bg(env)));
     expect(ops.calls.map((call) => call.op)).toEqual(["embed-upsert"]);
@@ -296,8 +329,10 @@ describe("embeddings", () => {
     expect(row).toMatchObject({ cardId: id, shard: 0 });
     expect(row?.dueAt).toBeUndefined();
     expect(row?.hash).toBeString();
-    await bg().write((ctx) =>
-      ctx.docs.patch(vault.cardEmbeddings, row?._id as string, { dueAt: now })
+    await Effect.runPromise(
+      bg().writing((ctx) =>
+        ctx.docs.patch(vault.cardEmbeddings, row?._id as string, { dueAt: now })
+      )
     );
     await Effect.runPromise(EMBEDDING_ALARM_JOB.run(bg(env)));
     expect(ops.calls).toHaveLength(1);
@@ -333,8 +368,10 @@ describe("embeddings", () => {
     const ops = fakeOps((op) => {
       if (op === "embed-upsert") {
         const { sql } = world.writeStores.vault;
-        vaultRun(sql`DELETE FROM card_embeddings WHERE card_id = ${id}`);
-        vaultRun(sql`DELETE FROM cards WHERE id = ${id}`);
+        Effect.runSync(
+          vaultRun(sql`DELETE FROM card_embeddings WHERE card_id = ${id}`)
+        );
+        Effect.runSync(vaultRun(sql`DELETE FROM cards WHERE id = ${id}`));
       }
       return { deleted: 1 };
     });
@@ -479,13 +516,20 @@ describe("sweeps", () => {
   test("deletes cards Trash kept past its retention", async () => {
     const old = await createCard({ content: "Old", type: "text" });
     const recent = await createCard({ content: "Recent", type: "text" });
-    await bg().write((ctx) => {
-      ctx.docs.patch(vault.cards, old, {
-        deletedAt: now - 31 * 86_400_000,
-        isDeleted: true,
-      });
-      ctx.docs.patch(vault.cards, recent, { deletedAt: now, isDeleted: true });
-    });
+    await Effect.runPromise(
+      bg().writing(
+        Effect.fnUntraced(function* (ctx) {
+          yield* ctx.docs.patch(vault.cards, old, {
+            deletedAt: now - 31 * 86_400_000,
+            isDeleted: true,
+          });
+          yield* ctx.docs.patch(vault.cards, recent, {
+            deletedAt: now,
+            isDeleted: true,
+          });
+        })
+      )
+    );
     expect(
       await runVaultSweeps(bg(), ["cleanupOldDeletedCards", "unknown"])
     ).toEqual({

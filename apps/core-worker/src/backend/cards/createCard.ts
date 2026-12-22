@@ -28,6 +28,8 @@ import {
 import { extractUrlFromContent } from "@teak/shared/utils/linkDetection";
 import { assertSafeExternalUrl } from "@teak/shared/utils/safeUrl";
 import { urlKey } from "@teak/shared/utils/urlKey";
+import { Effect } from "effect";
+import type { ReadError } from "../reads/appApi";
 import { cards } from "../vault/schema";
 import { appError, refuse, type WriteContext } from "../writes/context";
 import {
@@ -99,7 +101,9 @@ const CLIENT_FILE_METADATA_FIELDS = {
   recordingTimestamp: "number",
 } as const;
 
-const takeClientFileMetadata = (metadata: Record<string, unknown>) => {
+const takeClientFileMetadata = Effect.fnUntraced(function* (
+  metadata: Record<string, unknown>
+) {
   const taken: Record<string, string | number> = {};
   for (const [field, expected] of Object.entries(CLIENT_FILE_METADATA_FIELDS)) {
     const value = metadata[field];
@@ -107,13 +111,15 @@ const takeClientFileMetadata = (metadata: Record<string, unknown>) => {
       continue;
     }
     if (typeof value !== expected) {
-      throw refuse("INVALID_INPUT", `metadata.${field} must be a ${expected}`);
+      return yield* Effect.fail(
+        refuse("INVALID_INPUT", `metadata.${field} must be a ${expected}`)
+      );
     }
     taken[field] = value as string | number;
     delete metadata[field];
   }
   return Object.keys(taken).length > 0 ? taken : undefined;
-};
+});
 
 export const resolveCreatedCardType = ({
   providedType,
@@ -139,70 +145,80 @@ export const userKeyPrefix = (ctx: WriteContext) =>
     ctx.teakUserId
   );
 
-const assertClientKeysInUserNamespace = (
+const assertClientKeysInUserNamespace = Effect.fnUntraced(function* (
   ctx: WriteContext,
   keys: Record<string, string | undefined>
-) => {
+) {
   const userPrefix = `${userKeyPrefix(ctx)}/`;
   for (const [label, key] of Object.entries(keys)) {
     if (key !== undefined && !key.startsWith(userPrefix)) {
-      throw refuse(
-        "INVALID_STORAGE_KEY",
-        `${label} does not belong to the current user`
+      return yield* Effect.fail(
+        refuse(
+          "INVALID_STORAGE_KEY",
+          `${label} does not belong to the current user`
+        )
       );
     }
   }
-};
+});
 
-export const authorizeCardSave = (ctx: WriteContext) => {
-  const limited = spendLimit(ctx, "cardCreation", { key: ctx.teakUserId });
+export const authorizeCardSave = Effect.fnUntraced(function* (
+  ctx: WriteContext
+) {
+  const limited = yield* spendLimit(ctx, "cardCreation", {
+    key: ctx.teakUserId,
+  });
   if (!limited.ok) {
-    throw appError({
-      code: CARD_ERROR_CODES.RATE_LIMITED,
-      message: CARD_ERROR_MESSAGES.RATE_LIMITED,
-      retryAt: ctx.now + limited.retryAfter,
-    });
+    return yield* Effect.fail(
+      appError({
+        code: CARD_ERROR_CODES.RATE_LIMITED,
+        message: CARD_ERROR_MESSAGES.RATE_LIMITED,
+        retryAt: ctx.now + limited.retryAfter,
+      })
+    );
   }
   if (ctx.account.deleting) {
-    throw refuse(
-      "ACCOUNT_DELETION_IN_PROGRESS",
-      "Account deletion is already in progress"
+    return yield* Effect.fail(
+      refuse(
+        "ACCOUNT_DELETION_IN_PROGRESS",
+        "Account deletion is already in progress"
+      )
     );
   }
   return { hasPremium: ctx.account.hasPremium };
-};
+});
 
-export const findCardByUrl = (
+export const findCardByUrl = Effect.fnUntraced(function* (
   ctx: WriteContext,
   url: string,
   trashed: boolean
-): CardDoc | null => {
+): Effect.fn.Return<CardDoc | null> {
   const key = urlKey(url);
   if (!key) {
     return null;
   }
   return (
-    ctx.docs.all<CardDoc>(
+    (yield* ctx.docs.all<CardDoc>(
       cards,
       ctx.docs
         .sql`WHERE url_key = ${key} AND ${trashed ? ctx.docs.sql`is_deleted = 1` : ctx.docs.sql`is_deleted IS NULL`} ORDER BY creation_time DESC LIMIT 1`
-    )[0] ?? null
+    ))[0] ?? null
   );
-};
+});
 
-const resaveCard = (
+const resaveCard = Effect.fnUntraced(function* (
   ctx: WriteContext,
   card: CardDoc,
   {
     pageSnapshotKey,
     source,
   }: { pageSnapshotKey?: string; source: CardCreationSource }
-): CreateCardOutcome => {
+): Effect.fn.Return<CreateCardOutcome> {
   const wasArchived = card.isArchived === true;
   const frozen =
     pageSnapshotKey !== undefined && pageArchiveSkipReason(card) === "frozen";
   if (frozen) {
-    queueObjectDeletion(ctx, pageSnapshotKey);
+    yield* queueObjectDeletion(ctx, pageSnapshotKey);
   }
   const snapshot =
     pageSnapshotKey && !frozen
@@ -216,13 +232,13 @@ const resaveCard = (
     card.pendingPageSnapshotKey &&
     card.pendingPageSnapshotKey !== pageSnapshotKey
   ) {
-    queueObjectDeletion(ctx, card.pendingPageSnapshotKey);
+    yield* queueObjectDeletion(ctx, card.pendingPageSnapshotKey);
   }
   const archiveNow =
     snapshot !== null &&
     pageArchiveSkipReason({ ...card, ...snapshot }) === null &&
-    !isCardRunInFlight(ctx, card);
-  patchCard(ctx, card._id, {
+    !(yield* isCardRunInFlight(ctx, card));
+  yield* patchCard(ctx, card._id, {
     savedAt: ctx.now,
     updatedAt: ctx.now,
     ...(wasArchived ? { isArchived: undefined, archivedAt: undefined } : {}),
@@ -237,9 +253,9 @@ const resaveCard = (
       : {}),
   } as CardPatch);
   if (archiveNow) {
-    queueCardProcessing(ctx, card._id, { archiveOnly: true });
+    yield* queueCardProcessing(ctx, card._id, { archiveOnly: true });
   }
-  queueBackendEvent(ctx, "card_resaved", ctx.teakUserId, {
+  yield* queueBackendEvent(ctx, "card_resaved", ctx.teakUserId, {
     source,
     was_archived: wasArchived,
   });
@@ -248,26 +264,28 @@ const resaveCard = (
     outcome: "resaved",
     ...(wasArchived ? { wasArchived: true } : {}),
   };
-};
+});
 
-export const createCardForUser = (
+export const createCardForUser = Effect.fnUntraced(function* (
   ctx: WriteContext,
   args: CreateCardArgs,
   options: {
     importedVisibleFields?: ImportedVisibleFields;
-    resolveFolderIds?: () => string[];
+    resolveFolderIds?: () => Effect.Effect<string[], ReadError>;
     skipResave?: boolean;
     source?: CardCreationSource;
     trashedDuplicate?: TrashedDuplicate;
   } = {}
-): CreateCardOutcome => {
+): Effect.fn.Return<CreateCardOutcome, ReadError> {
   const source = options.source ?? "unknown";
   const tags =
     args.tags &&
-    normalizeCardTags(args.tags, [], { asWritten: source === "import" });
-  const { hasPremium } = authorizeCardSave(ctx);
+    (yield* normalizeCardTags(args.tags, [], {
+      asWritten: source === "import",
+    }));
+  const { hasPremium } = yield* authorizeCardSave(ctx);
 
-  assertClientKeysInUserNamespace(ctx, {
+  yield* assertClientKeysInUserNamespace(ctx, {
     fileKey: args.fileKey,
     thumbnailKey: args.thumbnailKey,
   });
@@ -283,7 +301,7 @@ export const createCardForUser = (
     ? stageCompleted(ctx.now, 1)
     : stagePending();
 
-  const fileMetadata = takeClientFileMetadata(processedMetadata);
+  const fileMetadata = yield* takeClientFileMetadata(processedMetadata);
   for (const field of PIPELINE_OWNED_METADATA_FIELDS) {
     delete processedMetadata[field];
   }
@@ -306,7 +324,7 @@ export const createCardForUser = (
     finalContent = quoteNormalization.text;
   }
   if (cardType === "text") {
-    finalContent = validateTextCardContent(finalContent);
+    finalContent = yield* validateTextCardContent(finalContent);
   }
 
   const pageSnapshotKey =
@@ -319,32 +337,32 @@ export const createCardForUser = (
     !(args.fileKey || args.thumbnailKey) &&
     isBareLinkContent(args.content, finalUrl)
   ) {
-    const existing = findCardByUrl(ctx, finalUrl, false);
+    const existing = yield* findCardByUrl(ctx, finalUrl, false);
     if (existing) {
-      return resaveCard(ctx, existing, { pageSnapshotKey, source });
+      return yield* resaveCard(ctx, existing, { pageSnapshotKey, source });
     }
     const trashed = options.trashedDuplicate
-      ? findCardByUrl(ctx, finalUrl, true)
+      ? yield* findCardByUrl(ctx, finalUrl, true)
       : null;
     if (trashed && options.trashedDuplicate === "report") {
       if (pageSnapshotKey) {
-        queueObjectDeletion(ctx, pageSnapshotKey);
+        yield* queueObjectDeletion(ctx, pageSnapshotKey);
       }
       return { cardId: trashed._id, outcome: "inTrash" };
     }
     if (trashed) {
-      updateCardField(ctx, { cardId: trashed._id, field: "restore" });
-      const restored = ctx.docs.get<CardDoc>(cards, trashed._id);
+      yield* updateCardField(ctx, { cardId: trashed._id, field: "restore" });
+      const restored = yield* ctx.docs.get<CardDoc>(cards, trashed._id);
       if (restored) {
         return {
-          ...resaveCard(ctx, restored, { pageSnapshotKey, source }),
+          ...(yield* resaveCard(ctx, restored, { pageSnapshotKey, source })),
           wasTrashed: true,
         };
       }
     }
   }
 
-  assertCardCapacity(ctx, hasPremium);
+  yield* assertCardCapacity(ctx, hasPremium);
 
   let resolvedColors = args.colors;
   if (!resolvedColors && cardType === "palette") {
@@ -363,7 +381,7 @@ export const createCardForUser = (
   const imported = options.importedVisibleFields;
   const importedTitle = truncateCardTitle(imported?.metadataTitle ?? "");
   const { resolveFolderIds } = options;
-  const cardId = insertCard(
+  const cardId = yield* insertCard(
     ctx,
     {
       content: finalContent,
@@ -419,12 +437,12 @@ export const createCardForUser = (
     {
       hasPremium,
       finish: resolveFolderIds
-        ? (inserted) => {
-            const folderIds = resolveFolderIds();
+        ? Effect.fnUntraced(function* (inserted) {
+            const folderIds = yield* resolveFolderIds();
             if (!folderIds.length) {
               return;
             }
-            const { tags: folderTags } = autoTagsForJoinedFolders(
+            const { tags: folderTags } = yield* autoTagsForJoinedFolders(
               ctx,
               inserted,
               folderIds,
@@ -434,12 +452,12 @@ export const createCardForUser = (
               folderIds: folderIds as CardDoc["folderIds"],
               ...(folderTags ? { tags: folderTags } : {}),
             };
-          }
+          })
         : undefined,
     }
   );
-  queueCardProcessing(ctx, cardId);
-  queueCardOutcome(ctx, {
+  yield* queueCardProcessing(ctx, cardId);
+  yield* queueCardOutcome(ctx, {
     cardId,
     cardType,
     outcome: "success",
@@ -447,4 +465,4 @@ export const createCardForUser = (
     userId: ctx.teakUserId,
   });
   return { cardId, outcome: "created" };
-};
+});

@@ -85,13 +85,16 @@ export const libraryAppArgs = (
 export const CARD_LIBRARY_V1_READS: V1Reads = {
   listLibraryCards: Effect.fn("v1.listLibraryCards")(function* (ctx, call) {
     const { cachedRelevance, cursor, gridPreview, limit, ...search } =
-      contractQuery("listLibraryCards", call.query) as LibrarySearchInput & {
+      (yield* contractQuery(
+        "listLibraryCards",
+        call.query
+      )) as LibrarySearchInput & {
         cachedRelevance?: boolean;
         cursor?: string;
         gridPreview?: boolean;
         limit?: number;
       };
-    const args = decodeInput(searchCardsPaginatedArgs, {
+    const args = yield* decodeInput(searchCardsPaginatedArgs, {
       ...libraryAppArgs(search),
       paginationOpts: { cursor: cursor ?? null, numItems: limit ?? 50 },
       ...(cachedRelevance ? { useRelevanceScores: true } : {}),
@@ -100,7 +103,7 @@ export const CARD_LIBRARY_V1_READS: V1Reads = {
       const page = yield* searchPaginated(ctx, args, attachGridFileUrls);
       const parsed = parseSearchQuery(search.q ?? "");
       const preview = gridPreview && !search.q && !search.folderQuery;
-      const highlightMatches = matchHighlights(
+      const highlightMatches = yield* matchHighlights(
         ctx,
         page.page as unknown as CardDoc[],
         [parsed.text, ...parsed.phrases]

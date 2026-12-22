@@ -81,8 +81,13 @@ const bg = (env: Partial<BackgroundEnv> = {}) =>
 
 const signUpAndRun = async (env: Partial<BackgroundEnv>) => {
   const context = bg(env);
-  await context.write((ctx) =>
-    setUpNewAccount(ctx, { email: "reader@example.com", teakUserId: TEAK_USER })
+  await Effect.runPromise(
+    context.writing((ctx) =>
+      setUpNewAccount(ctx, {
+        email: "reader@example.com",
+        teakUserId: TEAK_USER,
+      })
+    )
   );
   const [row] = documents(world, vault.workflowDispatches).filter(
     (dispatch) => dispatch.kind === "addOnboardingCards"
@@ -146,7 +151,7 @@ describe("addOnboardingCards", () => {
         (row) => row.kind === "document"
       )?.text
     ).toBe(PDF_TEXT);
-    expect(vaultSetupStartedAt(world.stores.vault)).toBeNull();
+    expect(Effect.runSync(vaultSetupStartedAt(world.stores.vault))).toBeNull();
   });
 
   test("a second run adds nothing and deletes what it stored", async () => {

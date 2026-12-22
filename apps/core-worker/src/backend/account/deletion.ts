@@ -23,7 +23,7 @@ import { vaultExec, vaultRows } from "../vault/vaultSql";
 import { ignoreNotFound, workosCall } from "../workos/client";
 import { appError, refuse, type WriteContext } from "../writes/context";
 import { insertDispatch, queueObjectDeletion } from "../writes/outbox";
-import { vaultWrite, type WriteStores } from "../writes/run";
+import { type VaultWork, vaultWrite, type WriteStores } from "../writes/run";
 import { newDocumentId } from "../writes/store";
 import {
   type AccountContext,
@@ -95,8 +95,11 @@ const ownerRows = (
     db.sql<UserRow>`SELECT id, teak_user_id AS "teakUserId", workos_user_id AS "workosUserId", identity_origin AS "identityOrigin", deleted_at AS "deletedAt" FROM users WHERE ${db.sql(column === "teakUserId" ? "teak_user_id" : "workos_user_id")} = ${value} LIMIT 2`
   );
 
-export const vaultIsDeleting = (stores: Pick<WriteStores, "vault">) =>
-  readMeta(stores.vault, DELETING_KEY) !== undefined;
+export const vaultIsDeleting = Effect.fnUntraced(function* (
+  stores: Pick<WriteStores, "vault">
+) {
+  return (yield* readMeta(stores.vault, DELETING_KEY)) !== undefined;
+});
 
 const markVaultDeleting = (ctx: WriteContext) =>
   addMeta(ctx.vault, DELETING_KEY, String(ctx.now));
@@ -193,7 +196,7 @@ export class DeletionStageRefused extends Schema.TaggedError<DeletionStageRefuse
   { message: Schema.String }
 ) {}
 
-const deletionWrite = <T>(deps: DeletionDeps, work: (ctx: WriteContext) => T) =>
+const deletionWrite = <A, E>(deps: DeletionDeps, work: VaultWork<A, E>) =>
   Effect.suspend(() =>
     vaultWrite(
       deps.stores,
@@ -248,15 +251,17 @@ const accessAndBilling = Effect.fn("accountDeletion.accessAndBilling")(
 
 const CARD_BATCH = 200;
 
-const deleteStoredRows = (ctx: WriteContext): boolean => {
-  const cardDocs = ctx.docs.all<Doc<"cards">>(
+const deleteStoredRows = Effect.fnUntraced(function* (
+  ctx: WriteContext
+): Effect.fn.Return<boolean> {
+  const cardDocs = yield* ctx.docs.all<Doc<"cards">>(
     cards,
     ctx.docs.sql`LIMIT ${CARD_BATCH}`
   );
   if (cardDocs.length) {
     for (const card of cardDocs) {
-      queueObjectDeletion(ctx, cardStorageObjectKeys(card));
-      ctx.docs.delete(cards, card._id);
+      yield* queueObjectDeletion(ctx, cardStorageObjectKeys(card));
+      yield* ctx.docs.delete(cards, card._id);
     }
     return true;
   }
@@ -264,9 +269,9 @@ const deleteStoredRows = (ctx: WriteContext): boolean => {
     parseFilesKeyPrefix(ctx.env.R2_KEY_PREFIX),
     ctx.teakUserId
   );
-  const imports = ctx.docs.all<Doc<"importJobs">>(importJobs);
+  const imports = yield* ctx.docs.all<Doc<"importJobs">>(importJobs);
   for (const job of imports) {
-    queueObjectDeletion(ctx, [
+    yield* queueObjectDeletion(ctx, [
       job.sourceKey,
       job.reportKey,
       ...Array.from(
@@ -276,37 +281,37 @@ const deleteStoredRows = (ctx: WriteContext): boolean => {
       ),
     ]);
   }
-  const items = vaultRows<{ key: string | null }>(
+  const items = yield* vaultRows<{ key: string | null }>(
     ctx.vault.sql<{
       key: string | null;
     }>`SELECT extracted_file_key AS "key" FROM import_job_items`
   );
-  queueObjectDeletion(
+  yield* queueObjectDeletion(
     ctx,
     items.map((item) => item.key ?? undefined)
   );
-  const exports = vaultRows<{ key: string | null }>(
+  const exports = yield* vaultRows<{ key: string | null }>(
     ctx.vault.sql<{
       key: string | null;
     }>`SELECT artifact_key AS "key" FROM export_jobs`
   );
-  queueObjectDeletion(
+  yield* queueObjectDeletion(
     ctx,
     exports.flatMap(({ key }) =>
       key ? [key, `${key}.checkpoint.json`, `${key}.result.json`] : []
     )
   );
-  const uploads = vaultRows<{ key: string }>(
+  const uploads = yield* vaultRows<{ key: string }>(
     ctx.vault.sql<{
       key: string;
     }>`SELECT source_key AS "key" FROM file_upload_sessions`
   );
-  queueObjectDeletion(
+  yield* queueObjectDeletion(
     ctx,
     uploads.map((upload) => upload.key)
   );
   return false;
-};
+});
 
 const VAULT_DATA_TABLES = [
   ...DOCUMENT_TABLES.filter((spec) => spec.home === "vault").map(
@@ -317,9 +322,9 @@ const VAULT_DATA_TABLES = [
 
 const PURGE_IDS_PER_ROW = 500;
 
-const queueVectorPurge = (ctx: WriteContext) => {
+const queueVectorPurge = Effect.fnUntraced(function* (ctx: WriteContext) {
   const byShard = new Map<number, string[]>();
-  for (const row of vaultRows<{ cardId: string; shard: number | null }>(
+  for (const row of yield* vaultRows<{ cardId: string; shard: number | null }>(
     ctx.vault.sql<{
       cardId: string;
       shard: number | null;
@@ -331,14 +336,14 @@ const queueVectorPurge = (ctx: WriteContext) => {
   }
   for (const [shard, ids] of byShard) {
     for (let start = 0; start < ids.length; start += PURGE_IDS_PER_ROW) {
-      insertDispatch(ctx, {
+      yield* insertDispatch(ctx, {
         kind: "purgeUserVectors",
         key: "purgeUserVectors",
         params: { ids: ids.slice(start, start + PURGE_IDS_PER_ROW), shard },
       });
     }
   }
-};
+});
 
 /**
  * The account's data: the vault emptied (its stored objects and vectors
@@ -351,14 +356,17 @@ const accountData = Effect.fn("accountDeletion.accountData")(function* (
   while (yield* deletionWrite(deps, deleteStoredRows)) {
     // One batch of cards per write.
   }
-  yield* deletionWrite(deps, (ctx) => {
-    queueVectorPurge(ctx);
-    for (const table of VAULT_DATA_TABLES) {
-      vaultExec(ctx.vault, sql`DELETE FROM ${table}`);
-    }
-    claimVaultSetup(ctx.vault);
-    clearLocale(ctx.vault);
-  });
+  yield* deletionWrite(
+    deps,
+    Effect.fnUntraced(function* (ctx) {
+      yield* queueVectorPurge(ctx);
+      for (const table of VAULT_DATA_TABLES) {
+        yield* vaultExec(ctx.vault, sql`DELETE FROM ${table}`);
+      }
+      yield* claimVaultSetup(ctx.vault);
+      yield* clearLocale(ctx.vault);
+    })
+  );
   const { global, teakUserId } = deps;
   const d1 = global.sql;
   const objects = yield* asGlobalFailure(
@@ -471,7 +479,7 @@ const finalize = Effect.fn("accountDeletion.finalize")(function* (
       d1`DELETE FROM account_deletion_states WHERE id = ${state.id}`,
     ])
   );
-  yield* Effect.sync(() => deleteMeta(deps.stores.vault, DELETING_KEY));
+  yield* deleteMeta(deps.stores.vault, DELETING_KEY);
 });
 
 export const accountDeletion = Effect.fn("accountDeletion")(function* (
@@ -479,7 +487,7 @@ export const accountDeletion = Effect.fn("accountDeletion")(function* (
 ) {
   const stored = yield* readState(deps.global, deps.teakUserId);
   if (!stored) {
-    yield* Effect.sync(() => deleteMeta(deps.stores.vault, DELETING_KEY));
+    yield* deleteMeta(deps.stores.vault, DELETING_KEY);
     return null;
   }
   let state: StateRow = stored;

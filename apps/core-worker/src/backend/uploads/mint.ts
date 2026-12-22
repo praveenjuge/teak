@@ -14,12 +14,18 @@ import {
   MarkdownContentError,
   validateMarkdownByteLength,
 } from "@teak/shared/markdown";
-import { Effect, Result } from "effect";
+import { Effect } from "effect";
 import { registerOwnedObject } from "../../workflows/cardProcessing/vault/ownership";
 import { readFreeCardAllowance } from "../account/profile";
 import type { BackgroundContext } from "../background/context";
 import { type CoreEnv, uploadUrl } from "../background/core";
-import { appError, refuse, type WriteContext } from "../writes/context";
+import type { ReadError } from "../reads/appApi";
+import {
+  appError,
+  checked,
+  refuse,
+  type WriteContext,
+} from "../writes/context";
 
 // A signed URL a client (or the Core Worker, for an email's attachment) PUTs
 // a file to before its card exists: `mintPendingUpload` and
@@ -31,58 +37,65 @@ import { appError, refuse, type WriteContext } from "../writes/context";
 
 export const UPLOAD_URL_EXPIRES_IN_SECONDS = 60 * 10;
 
+/** What a shared file check threw, as the refusal the apps show. */
+export const fileRefusal = (error: unknown): ReadError | null => {
+  if (error instanceof FileFormatValidationError) {
+    return refuse(fileUploadErrorCode(error), error.message);
+  }
+  if (error instanceof MarkdownContentError) {
+    return refuse(error.code, error.message);
+  }
+  return null;
+};
+
 export const validateUploadRequest = (args: {
   fileName: string;
   fileSize: number;
   mimeType: string;
 }) =>
-  Result.try(() => {
+  checked(() => {
     const validated = validateUploadFile(args);
     if (isMarkdownFileName(validated.fileName)) {
       validateMarkdownByteLength(args.fileSize);
     }
     return validated;
-  }).pipe(
-    Result.getOrElse((error) => {
-      if (error instanceof FileFormatValidationError) {
-        throw refuse(fileUploadErrorCode(error), error.message);
-      }
-      if (error instanceof MarkdownContentError) {
-        throw refuse(error.code, error.message);
-      }
-      throw error;
-    })
-  );
+  }, fileRefusal);
 
-export const ensureCardQuotaAvailable = (ctx: WriteContext): void => {
+export const ensureCardQuotaAvailable = Effect.fnUntraced(function* (
+  ctx: WriteContext
+): Effect.fn.Return<void, ReadError> {
   if (ctx.account.deleting) {
-    throw refuse(
-      "ACCOUNT_DELETION_IN_PROGRESS",
-      "Account deletion is already in progress"
+    return yield* Effect.fail(
+      refuse(
+        "ACCOUNT_DELETION_IN_PROGRESS",
+        "Account deletion is already in progress"
+      )
     );
   }
   if (ctx.account.hasPremium) {
     return;
   }
-  if (!readFreeCardAllowance(ctx).canCreateCard) {
-    throw appError({
-      code: CARD_ERROR_CODES.CARD_LIMIT_REACHED,
-      message: CARD_ERROR_MESSAGES.CARD_LIMIT_REACHED,
-    });
+  if (!(yield* readFreeCardAllowance(ctx)).canCreateCard) {
+    return yield* Effect.fail(
+      appError({
+        code: CARD_ERROR_CODES.CARD_LIMIT_REACHED,
+        message: CARD_ERROR_MESSAGES.CARD_LIMIT_REACHED,
+      })
+    );
   }
-};
+});
 
 export interface PendingUpload {
   fileName: string;
   key: string;
 }
 
-export const planPendingUpload = (
+export const planPendingUpload = Effect.fnUntraced(function* (
   ctx: WriteContext,
   args: { fileName: string; fileSize: number; mimeType: string }
-): PendingUpload => {
-  const { fileName } = validateUploadRequest(args);
-  ensureCardQuotaAvailable(ctx);
+): Effect.fn.Return<PendingUpload, ReadError> {
+  const { fileName } = yield* validateUploadRequest(args);
+  yield* ensureCardQuotaAvailable(ctx);
   return {
     fileName,
     key: buildCardObjectKey({
@@ -93,7 +106,7 @@ export const planPendingUpload = (
       fileName,
     }),
   };
-};
+});
 
 export const signPendingUpload = (
   env: CoreEnv,

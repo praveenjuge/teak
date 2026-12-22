@@ -119,10 +119,12 @@ export const callVault = (
     settled: () => Effect.runPromise(Effect.void),
   };
   if (name === "completeDispatch") {
-    return inVault(call, (ctx) => {
-      completeRun(ctx, args as Parameters<typeof completeRun>[1]);
-      return null;
-    });
+    return inVault(call, (ctx) =>
+      Effect.as(
+        completeRun(ctx, args as Parameters<typeof completeRun>[1]),
+        null
+      )
+    );
   }
   for (const target of [
     new CardProcessingVault(call),

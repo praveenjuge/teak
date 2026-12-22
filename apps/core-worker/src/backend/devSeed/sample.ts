@@ -1,4 +1,5 @@
 import type { Doc } from "@teak/api/appApi/model";
+import { Effect } from "effect";
 import {
   isOnboardingCard,
   ONBOARDING_CARDS,
@@ -142,15 +143,17 @@ export const samplePack: SeedPack = {
   description:
     "The dev account's sample cards: notes, links (processed as a save would), quotes and palettes, one note in Trash. Seeded only while every card is a getting-started card.",
   seed: (bg) =>
-    bg.writing((ctx) => {
-      const existing = ctx.docs.all<Doc<"cards">>(
-        cards,
-        ctx.docs.sql`LIMIT ${ONBOARDING_CARDS.length + 1}`
-      );
-      if (existing.some((card) => !isOnboardingCard(card))) {
-        return ALREADY_SEEDED;
-      }
-      insertCompletedCards(ctx, DEV_SEED_CARDS);
-      return { status: "seeded", cards: DEV_SEED_CARDS.length };
-    }),
+    bg.writing(
+      Effect.fnUntraced(function* (ctx) {
+        const existing = yield* ctx.docs.all<Doc<"cards">>(
+          cards,
+          ctx.docs.sql`LIMIT ${ONBOARDING_CARDS.length + 1}`
+        );
+        if (existing.some((card) => !isOnboardingCard(card))) {
+          return ALREADY_SEEDED;
+        }
+        yield* insertCompletedCards(ctx, DEV_SEED_CARDS);
+        return { status: "seeded", cards: DEV_SEED_CARDS.length };
+      })
+    ),
 };

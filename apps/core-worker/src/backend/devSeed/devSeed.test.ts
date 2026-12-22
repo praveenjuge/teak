@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, test } from "bun:test";
+import { Effect } from "effect";
 import { setUpNewAccount } from "../account/signup";
 import { createApp } from "../app";
 import { type BackgroundEnv, backgroundContext } from "../background/context";
@@ -37,14 +38,16 @@ const seed = (input: DevSeedInput, env: BackgroundEnv = localEnv()) =>
 const cards = () => documents(world, vault.cards);
 
 const signUp = async () => {
-  await backgroundContext(world.writeStores, localEnv(), TEAK_USER).write(
-    (ctx) => {
-      setUpNewAccount(ctx, {
-        email: "reader@example.com",
-        teakUserId: TEAK_USER,
-      });
-      insertOnboardingCards(ctx, { createdAt: ctx.now, stored: [] });
-    }
+  await Effect.runPromise(
+    backgroundContext(world.writeStores, localEnv(), TEAK_USER).writing(
+      Effect.fnUntraced(function* (ctx) {
+        yield* setUpNewAccount(ctx, {
+          email: "reader@example.com",
+          teakUserId: TEAK_USER,
+        });
+        yield* insertOnboardingCards(ctx, { createdAt: ctx.now, stored: [] });
+      })
+    )
   );
 };
 

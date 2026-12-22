@@ -21,8 +21,7 @@ import {
 } from "../reads/appApi";
 import type { ReadEnv } from "../reads/context";
 import * as vault from "../vault/schema";
-import type { WriteContext } from "../writes/context";
-import { runWrite, vaultWrite } from "../writes/run";
+import { runWrite, type VaultWork, vaultWrite } from "../writes/run";
 import { callVault, type Settled, settle } from "./fakeCore";
 import {
   doc,
@@ -152,7 +151,6 @@ export const action = (name: AppApiFunctionName, args: unknown, now = NOW) =>
       const ctx: AccountContext = {
         ...read,
         read: { ...read, vault: kit.world.writeStores.vault },
-        vault: (work) => runWrite(kit.world.writeStores, prepare(now), work),
         writing: (work) =>
           vaultWrite(kit.world.writeStores, prepare(now), work),
       };
@@ -173,7 +171,7 @@ export const recordPart = (args: unknown, now = NOW) =>
       }
       return asResponse(
         yield* answered(() =>
-          runWrite(kit.world.writeStores, prepare(now), (ctx) =>
+          vaultWrite(kit.world.writeStores, prepare(now), (ctx) =>
             write.run(ctx, parsed.args)
           )
         )
@@ -194,7 +192,7 @@ export const value = <T = any>(answer: Settled): T => {
   return answer.value as T;
 };
 
-export const write = <T>(work: (ctx: WriteContext) => T, now = NOW) =>
+export const write = <A, E>(work: VaultWork<A, E>, now = NOW) =>
   runWrite(kit.world.writeStores, prepare(now), work);
 
 export const jobs = () => documents(kit.world, vault.importJobs);

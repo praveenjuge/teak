@@ -188,7 +188,9 @@ export const ACCOUNT_READS: AppReads = {
       ? listApiKeys(ctx.global, teakUserId)
       : Effect.succeed([]);
   }),
-  "auth:getAuthMode": appRead(Schema.Struct({}), (ctx) => authConfig(ctx)),
+  "auth:getAuthMode": appRead(Schema.Struct({}), (ctx) =>
+    Effect.succeed(authConfig(ctx))
+  ),
 
   "auth:getAuthUser": appRead(Schema.Struct({}), (ctx) => profileOf(ctx)),
 
@@ -219,14 +221,14 @@ export const ACCOUNT_READS: AppReads = {
       }
       return {
         hasPremium: false,
-        canCreateCard: readFreeCardAllowance(ctx).canCreateCard,
+        canCreateCard: (yield* readFreeCardAllowance(ctx)).canCreateCard,
       };
     })
   ),
 
-  "billing:getBillingStatus": appRead(Schema.Struct({}), (ctx) => ({
-    enabled: !billingDisabled(ctx),
-  })),
+  "billing:getBillingStatus": appRead(Schema.Struct({}), (ctx) =>
+    Effect.succeed({ enabled: !billingDisabled(ctx) })
+  ),
 
   "billing:getSubscriptionStatus": appRead(Schema.Struct({}), (ctx) =>
     ctx.teakUserId && !billingDisabled(ctx)
@@ -237,8 +239,11 @@ export const ACCOUNT_READS: AppReads = {
       : Effect.succeed(null)
   ),
 
-  "settings/preferences:getPreferences": appRead(Schema.Struct({}), (ctx) =>
-    ctx.teakUserId ? { locale: readAccountLocale(ctx) } : null
+  "settings/preferences:getPreferences": appRead(
+    Schema.Struct({}),
+    Effect.fnUntraced(function* (ctx) {
+      return ctx.teakUserId ? { locale: yield* readAccountLocale(ctx) } : null;
+    })
   ),
 
   "inbound/settings:getMine": appRead(Schema.Struct({}), (ctx) =>
@@ -253,11 +258,14 @@ export const ACCOUNT_READS: AppReads = {
     (ctx, args) => listConnections(ctx, args.paginationOpts)
   ),
 
-  "card/vaultSetup:getVaultSetup": appRead(Schema.Struct({}), (ctx) => {
-    if (!ctx.teakUserId) {
-      return null;
-    }
-    const startedAt = vaultSetupStartedAt(ctx.vault);
-    return startedAt === null ? null : { startedAt, status: "running" };
-  }),
+  "card/vaultSetup:getVaultSetup": appRead(
+    Schema.Struct({}),
+    Effect.fnUntraced(function* (ctx) {
+      if (!ctx.teakUserId) {
+        return null;
+      }
+      const startedAt = yield* vaultSetupStartedAt(ctx.vault);
+      return startedAt === null ? null : { startedAt, status: "running" };
+    })
+  ),
 };

@@ -1,5 +1,5 @@
 import { MAX_FOLDER_CARD_IDS } from "@teak/shared/folders";
-import { Result } from "effect";
+import { Effect, Result } from "effect";
 import {
   applyFolderMembership,
   type FolderMembershipAction,
@@ -7,7 +7,9 @@ import {
   requireFolderForUser,
   smartFolderMembership,
 } from "../cards/folderMembership";
+import type { ReadError } from "../reads/appApi";
 import { isDocumentId } from "../reads/appApi";
+import { outcomeOf } from "../vault/vaultSql";
 import { errorCode, refuse, type WriteContext } from "../writes/context";
 
 export interface FolderMembershipResult {
@@ -16,7 +18,7 @@ export interface FolderMembershipResult {
   updatedIds: string[];
 }
 
-export const applyFolderMembershipToCards = (
+export const applyFolderMembershipToCards = Effect.fnUntraced(function* (
   ctx: WriteContext,
   args: {
     action: FolderMembershipAction;
@@ -24,24 +26,28 @@ export const applyFolderMembershipToCards = (
     folderId: string;
     fromFolderId?: string;
   }
-): FolderMembershipResult => {
+): Effect.fn.Return<FolderMembershipResult, ReadError> {
   const cardIds = Array.from(new Set(args.cardIds));
   if (cardIds.length === 0) {
-    throw refuse("INVALID_INPUT", "Choose at least one card");
-  }
-  if (cardIds.length > MAX_FOLDER_CARD_IDS) {
-    throw refuse(
-      "INVALID_INPUT",
-      `Change at most ${MAX_FOLDER_CARD_IDS} cards at a time`
+    return yield* Effect.fail(
+      refuse("INVALID_INPUT", "Choose at least one card")
     );
   }
-  const folder = requireFolderForUser(ctx, args.folderId);
+  if (cardIds.length > MAX_FOLDER_CARD_IDS) {
+    return yield* Effect.fail(
+      refuse(
+        "INVALID_INPUT",
+        `Change at most ${MAX_FOLDER_CARD_IDS} cards at a time`
+      )
+    );
+  }
+  const folder = yield* requireFolderForUser(ctx, args.folderId);
   if (folder.kind === "smart") {
-    throw smartFolderMembership();
+    return yield* Effect.fail(smartFolderMembership());
   }
   const fromFolder =
     args.action === "move" && args.fromFolderId
-      ? requireFolderForUser(ctx, args.fromFolderId)
+      ? yield* requireFolderForUser(ctx, args.fromFolderId)
       : undefined;
   const action =
     args.action === "move" && onlyAddsToTarget(fromFolder)
@@ -54,17 +60,19 @@ export const applyFolderMembershipToCards = (
     folderLimitIds: [],
   };
   for (const cardId of cardIds) {
-    const attempted = Result.try(() => {
-      ctx.savepoint(() =>
-        applyFolderMembership(ctx, {
-          action,
-          cardId,
-          folderId: folder._id,
-          fromFolderId: fromFolder?._id,
-        })
-      );
-      result.updatedIds.push(cardId);
-    });
+    const attempted = yield* outcomeOf(
+      Effect.gen(function* () {
+        yield* ctx.savepoint(
+          applyFolderMembership(ctx, {
+            action,
+            cardId,
+            folderId: folder._id,
+            fromFolderId: fromFolder?._id,
+          })
+        );
+        result.updatedIds.push(cardId);
+      })
+    );
     if (Result.isFailure(attempted)) {
       const error = attempted.failure;
       result.failedIds.push(cardId);
@@ -74,7 +82,7 @@ export const applyFolderMembershipToCards = (
     }
   }
   return result;
-};
+});
 
 /**
  * `changeFolderCardsForUser`: the API's add and remove, which take any
@@ -82,25 +90,25 @@ export const applyFolderMembershipToCards = (
  * The backend can't tell a card's ID from another table's, so a well-shaped ID
  * of something else fails in its place in the list.
  */
-export const changeFolderCards = (
+export const changeFolderCards = Effect.fnUntraced(function* (
   ctx: WriteContext,
   args: { action: "add" | "remove"; cardIds: string[]; folderId: string }
-): FolderMembershipResult => {
+): Effect.fn.Return<FolderMembershipResult, ReadError> {
   const valid: string[] = [];
   const invalid: string[] = [];
   for (const id of args.cardIds) {
     (isDocumentId(id) ? valid : invalid).push(id);
   }
   if (valid.length === 0) {
-    if (requireFolderForUser(ctx, args.folderId).kind === "smart") {
-      throw smartFolderMembership();
+    if ((yield* requireFolderForUser(ctx, args.folderId)).kind === "smart") {
+      return yield* Effect.fail(smartFolderMembership());
     }
     return { updatedIds: [], failedIds: invalid, folderLimitIds: [] };
   }
-  const result = applyFolderMembershipToCards(ctx, {
+  const result = yield* applyFolderMembershipToCards(ctx, {
     action: args.action,
     cardIds: valid,
     folderId: args.folderId,
   });
   return { ...result, failedIds: [...result.failedIds, ...invalid] };
-};
+});

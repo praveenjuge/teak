@@ -4,6 +4,7 @@ import {
   type ProcessingStatus,
 } from "@teak/shared/processingStatus";
 import { buildColorFacets } from "@teak/shared/utils/colorUtils";
+import { Effect } from "effect";
 import { type CardPatch, patchCard } from "../../../backend/cards/cardWrites";
 import { autoFileCard } from "../../../backend/folders/autoFile";
 import { cards } from "../../../backend/vault/schema";
@@ -29,10 +30,10 @@ export interface UpdateCardAiArgs {
   visualStyles?: string[];
 }
 
-export const updateCardAI = (
+export const updateCardAI = Effect.fnUntraced(function* (
   ctx: WriteContext,
   args: UpdateCardAiArgs
-): boolean => {
+): Effect.fn.Return<boolean> {
   const {
     cardId,
     processingStatus,
@@ -41,7 +42,7 @@ export const updateCardAI = (
     aiTranscript,
     ...rest
   } = args;
-  const card = ctx.docs.get<CardDoc>(cards, cardId);
+  const card = yield* ctx.docs.get<CardDoc>(cards, cardId);
   if (!card || ctx.account.deleting) {
     return false;
   }
@@ -53,20 +54,20 @@ export const updateCardAI = (
     ...(aiOcrText === undefined ? {} : { aiOcrText: aiOcrText || undefined }),
     ...(aiTranscript === undefined
       ? {}
-      : storeCardTranscript(ctx, card, aiTranscript)),
+      : yield* storeCardTranscript(ctx, card, aiTranscript)),
   };
   const aiDone =
     writesAiOutput ||
     ((aiOcrText !== undefined || aiTranscript !== undefined) &&
       (card.aiTags !== undefined || card.aiSummary !== undefined));
   const filed = aiDone
-    ? autoFileCard(
+    ? yield* autoFileCard(
         ctx,
         { ...card, ...updates } as CardDoc,
         aiTranscript || undefined
       )
     : undefined;
-  return patchCard(ctx, cardId, {
+  return yield* patchCard(ctx, cardId, {
     ...updates,
     ...(filed?.folderIds
       ? { folderIds: filed.folderIds as CardDoc["folderIds"] }
@@ -82,16 +83,16 @@ export const updateCardAI = (
         }),
     updatedAt: ctx.now,
   });
-};
+});
 
-export const updateCardColors = (
+export const updateCardColors = Effect.fnUntraced(function* (
   ctx: WriteContext,
   { cardId, colors }: { cardId: string; colors?: CardDoc["colors"] }
-): null => {
-  const card = ctx.docs.get<CardDoc>(cards, cardId);
+): Effect.fn.Return<null> {
+  const card = yield* ctx.docs.get<CardDoc>(cards, cardId);
   if (!card) {
     return null;
   }
-  patchCard(ctx, cardId, { ...colorFields(colors), updatedAt: ctx.now });
+  yield* patchCard(ctx, cardId, { ...colorFields(colors), updatedAt: ctx.now });
   return null;
-};
+});

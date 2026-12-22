@@ -26,20 +26,23 @@ import {
   readImportJob,
 } from "./jobs";
 
-const failImportRun = (ctx: WriteContext, row: DispatchRow) => {
+const failImportRun = Effect.fnUntraced(function* (
+  ctx: WriteContext,
+  row: DispatchRow
+) {
   const { jobId } = row.params as { jobId: string };
-  const job = readImportJob(ctx, jobId);
+  const job = yield* readImportJob(ctx, jobId);
   if (!(job && isActiveImport(job.status))) {
     return;
   }
   if (!ctx.account.deleting) {
-    finishImportJob(ctx, {
+    yield* finishImportJob(ctx, {
       failureClass: "import_workflow_failed",
       jobId,
       status: "failed",
     });
   }
-  queueObjectDeletion(
+  yield* queueObjectDeletion(
     ctx,
     importStagedPartKeys(
       importUserKeyPrefix(ctx.env, ctx.teakUserId),
@@ -47,7 +50,7 @@ const failImportRun = (ctx: WriteContext, row: DispatchRow) => {
       job.stagedItems
     )
   );
-};
+});
 
 registerDispatchKind("import", {
   delivery: "workflow",
@@ -85,21 +88,25 @@ const cleanup = Effect.fn("cleanupImportJob")(function* (
   bg: BackgroundContext,
   jobId: string
 ) {
-  const found = yield* bg.writing((ctx) => {
-    const job = readImportJob(ctx, jobId);
-    return job ? { job, session: importSession(ctx, jobId) } : null;
-  });
+  const found = yield* bg.writing(
+    Effect.fnUntraced(function* (ctx) {
+      const job = yield* readImportJob(ctx, jobId);
+      return job ? { job, session: yield* importSession(ctx, jobId) } : null;
+    })
+  );
   if (!found) {
     return;
   }
   const { job, session } = found;
   yield* abortImportUpload(bg, job.sourceKey, session?.uploadId);
-  yield* bg.writing((ctx) => {
-    queueImportJobObjects(ctx, job);
-    if (session) {
-      ctx.docs.delete(fileUploadSessions, session._id);
-    }
-  });
+  yield* bg.writing(
+    Effect.fnUntraced(function* (ctx) {
+      yield* queueImportJobObjects(ctx, job);
+      if (session) {
+        yield* ctx.docs.delete(fileUploadSessions, session._id);
+      }
+    })
+  );
   while (
     (yield* bg.writing((ctx) => deleteItemsPage(ctx, jobId, CLEANUP_PAGE))) > 0
   ) {
@@ -149,8 +156,10 @@ export const expireAbandonedImportUploads = (
         }
       }
       if (failed > 0) {
-        throw new Error(
-          `Import cleanup incomplete for ${failed} jobs; retry required`
+        return yield* Effect.die(
+          new Error(
+            `Import cleanup incomplete for ${failed} jobs; retry required`
+          )
         );
       }
       return expired;
