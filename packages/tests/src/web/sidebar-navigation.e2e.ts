@@ -135,8 +135,10 @@ test("on a phone the sidebar is a drawer that closes after navigating", async ({
   });
   await toggle.click();
   await expect(drawer).toBeVisible({ timeout: 30_000 });
+  await expect(drawer.getByRole("link", "Everything")).toBeFocused();
   await browser.keyboard.press("Escape");
   await expect(drawer).toHaveCount(0);
+  await expect(toggle).toBeFocused();
 
   await screen.getByRole("button", "Toggle sidebar").click();
   await drawer.getByRole("link", "Archive").click();

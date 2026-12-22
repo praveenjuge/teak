@@ -1,7 +1,6 @@
 import { useTranslations } from "@teak/i18n/react";
 import type { ReactNode } from "react";
 import { PanelLeft } from "vadivam-react";
-import { AppLink } from "@/components/AppLink";
 import { LogoMark } from "@/components/LogoMark";
 import {
   Sidebar,
@@ -78,19 +77,15 @@ export function AppSidebar({
     return (
       <SidebarMenuItem key={view}>
         <SidebarMenuButton
+          aria-current={isActive ? "page" : undefined}
+          href={href}
           isActive={isActive}
-          render={
-            <AppLink
-              aria-current={isActive ? "page" : undefined}
-              href={href}
-              onClick={handleNavigate}
-            >
-              <Icon />
-              <span>{label}</span>
-            </AppLink>
-          }
+          onClick={handleNavigate}
           tooltip={goToTooltip(view, label)}
-        />
+        >
+          <Icon />
+          <span>{label}</span>
+        </SidebarMenuButton>
       </SidebarMenuItem>
     );
   };
@@ -105,18 +100,14 @@ export function AppSidebar({
         <SidebarMenu className="w-auto">
           <SidebarMenuItem>
             <SidebarMenuButton
+              aria-label={t("home")}
               className="h-8 w-auto px-[7px] group-data-[collapsible=icon]:h-8! group-data-[collapsible=icon]:px-[7px]! hover:bg-transparent active:bg-transparent [&>svg]:size-[18px] [&>svg]:opacity-100"
-              render={
-                <AppLink
-                  aria-label={t("home")}
-                  href={GO_TO.all.href}
-                  onClick={handleNavigate}
-                >
-                  <LogoMark />
-                </AppLink>
-              }
+              href={GO_TO.all.href}
+              onClick={handleNavigate}
               tooltip="Teak"
-            />
+            >
+              <LogoMark />
+            </SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>
         <span className="flex-1 group-data-[collapsible=icon]:hidden" />
@@ -146,19 +137,15 @@ export function AppSidebar({
             {PRIMARY_VIEWS.map(viewItem)}
             <SidebarMenuItem>
               <SidebarMenuButton
+                aria-current={isTagsActive ? "page" : undefined}
+                href={GO_TO.tags.href}
                 isActive={isTagsActive}
-                render={
-                  <AppLink
-                    aria-current={isTagsActive ? "page" : undefined}
-                    href={GO_TO.tags.href}
-                    onClick={handleNavigate}
-                  >
-                    <TagsIcon />
-                    <span>{t("tags")}</span>
-                  </AppLink>
-                }
+                onClick={handleNavigate}
                 tooltip={goToTooltip("tags", t("tags"))}
-              />
+              >
+                <TagsIcon />
+                <span>{t("tags")}</span>
+              </SidebarMenuButton>
             </SidebarMenuItem>
           </SidebarMenu>
         </SidebarGroup>
@@ -173,20 +160,16 @@ export function AppSidebar({
           {SECONDARY_VIEWS.map(viewItem)}
           <SidebarMenuItem>
             <SidebarMenuButton
+              aria-current={isSettingsActive ? "page" : undefined}
+              aria-label={t("settings")}
+              href={GO_TO.settings.href}
               isActive={isSettingsActive}
-              render={
-                <AppLink
-                  aria-current={isSettingsActive ? "page" : undefined}
-                  aria-label={t("settings")}
-                  href={GO_TO.settings.href}
-                  onClick={handleNavigate}
-                >
-                  <SettingsIcon />
-                  <span>{t("settings")}</span>
-                </AppLink>
-              }
+              onClick={handleNavigate}
               tooltip={goToTooltip("settings", t("settings"))}
-            />
+            >
+              <SettingsIcon />
+              <span>{t("settings")}</span>
+            </SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>
       </SidebarFooter>

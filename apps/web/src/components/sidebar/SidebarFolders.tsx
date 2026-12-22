@@ -10,7 +10,6 @@ import {
   FolderSearch,
   Plus,
 } from "vadivam-react";
-import { AppLink } from "@/components/AppLink";
 import {
   SidebarGroup,
   SidebarGroupAction,
@@ -318,36 +317,14 @@ export function SidebarFolders({
               }}
             >
               <SidebarMenuButton
+                aria-current={isActive ? "page" : undefined}
                 className={cn(
                   isDropTarget &&
                     "bg-sidebar-accent text-sidebar-accent-foreground ring-sidebar-ring ring-1"
                 )}
+                href={folderPath(folder.id)}
                 isActive={isActive}
-                render={
-                  <AppLink
-                    aria-current={isActive ? "page" : undefined}
-                    href={folderPath(folder.id)}
-                    onClick={navigate}
-                  >
-                    {/* Wrapped, so the folder's color wins over the menu's icon style. */}
-                    <span
-                      aria-hidden="true"
-                      className="flex size-3.5 shrink-0 items-center justify-center"
-                    >
-                      <FolderIcon
-                        className={cn(
-                          "size-3.5",
-                          folder.color
-                            ? FOLDER_ICON_CLASSES[folder.color]
-                            : "text-sidebar-foreground opacity-55"
-                        )}
-                      />
-                    </span>
-                    <span dir="auto" title={folder.name}>
-                      {folder.name}
-                    </span>
-                  </AppLink>
-                }
+                onClick={navigate}
                 tooltip={
                   !isSmart && (folder.cardCount ?? 0) > 0
                     ? {
@@ -365,7 +342,25 @@ export function SidebarFolders({
                       }
                     : folder.name
                 }
-              />
+              >
+                {/* Wrapped, so the folder's color wins over the menu's icon style. */}
+                <span
+                  aria-hidden="true"
+                  className="flex size-3.5 shrink-0 items-center justify-center"
+                >
+                  <FolderIcon
+                    className={cn(
+                      "size-3.5",
+                      folder.color
+                        ? FOLDER_ICON_CLASSES[folder.color]
+                        : "text-sidebar-foreground opacity-55"
+                    )}
+                  />
+                </span>
+                <span dir="auto" title={folder.name}>
+                  {folder.name}
+                </span>
+              </SidebarMenuButton>
               {!isSmart && (folder.cardCount ?? 0) > 0 && (
                 <SidebarMenuBadge className="transition-opacity not-pointer-fine:right-8 group-has-data-popup-open/menu-item:opacity-0 max-md:right-8 md:group-focus-within/menu-item:opacity-0 md:group-hover/menu-item:opacity-0">
                   {folder.cardCount ?? 0}
