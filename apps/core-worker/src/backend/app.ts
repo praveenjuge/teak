@@ -3,6 +3,7 @@ import { fromPromise, runEntryPoint } from "../boundary/entry";
 import { answerJson } from "../boundary/route";
 import { makeRouter, route } from "../boundary/router";
 import { Vaults } from "../services";
+import { log } from "../services/logging";
 import { syncSocket } from "../sync/route";
 import type { KeySet } from "./auth/jwksCache";
 import {
@@ -164,7 +165,9 @@ export const createApp = ({
       )
     ).catch((error: unknown) => {
       // The router reported it (`runEntryPoint`); the caller gets a 500.
-      console.error("[backend] unhandled", error);
+      log.error("[backend] unhandled", {
+        error: error instanceof Error ? error : String(error),
+      });
       return withNoStore(
         request,
         jsonError("INTERNAL", "Something went wrong", 500)

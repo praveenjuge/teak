@@ -1,10 +1,10 @@
 import { Effect, Result } from "effect";
-import { AiCallFailed, aiFailure, runAi } from "../ai/aiEffect";
+import { AiCallFailed, aiFailure } from "../ai/aiEffect";
 import { generateText, hasText } from "../ai/models";
 import type { WorkersAi } from "../ai/workersAi";
 import { errorMessage } from "../errors";
 import type { CoreEnv as Env } from "../index";
-import { InvalidOpInput, OpFailure, runOpEffect } from "../opFailure";
+import { InvalidOpInput, OpFailure } from "../opFailure";
 import {
   type FilesImageMetadataResult,
   IMAGE_LANGUAGE_RULES,
@@ -140,8 +140,6 @@ export const imageForAi = (
     }
     return { bytes, contentType, dataUrl: toDataUrl(bytes, contentType) };
   });
-export const loadImageForAi = (...args: Parameters<typeof imageForAi>) =>
-  runOpEffect(imageForAi(...args));
 
 interface VisionJsonRequest<T> {
   frequencyPenalty?: number;
@@ -280,9 +278,6 @@ export const generateImageMetadata = (
       image ?? (yield* imageForAi(env, origin, sourceKey, now, imageFetch));
     return yield* imageMetadata(imageDataUrl, title);
   });
-export const generateImageMetadataForOp = (
-  ...args: Parameters<typeof generateImageMetadata>
-) => runAi(args[0], generateImageMetadata(...args));
 
 export const IMAGE_TEXT_SYSTEM_PROMPT = `You read the text in images. Answer directly without thinking step by step.
 
@@ -323,12 +318,6 @@ export const imageText = (
     system: IMAGE_TEXT_SYSTEM_PROMPT,
   }).pipe(Effect.map(({ value }) => value.text));
 
-export const readImageText = (
-  env: Env,
-  imageDataUrl: string,
-  functionId: string
-): Promise<string> => runAi(env, imageText(imageDataUrl, functionId));
-
 export const extractImageText = (
   env: Env,
   { origin, sourceKey }: { origin: string; sourceKey: string },
@@ -345,6 +334,3 @@ export const extractImageText = (
     );
     return { text: yield* imageText(dataUrl, "teak.ai.ocr.image") };
   });
-export const extractImageTextForOp = (
-  ...args: Parameters<typeof extractImageText>
-) => runAi(args[0], extractImageText(...args));

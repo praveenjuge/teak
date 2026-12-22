@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import { Effect } from "effect";
-import { flushOutbox } from "../../../backend/background/dispatch";
+import { outboxFlush } from "../../../backend/background/dispatch";
 import {
   backgroundFor,
   fakeCore,
@@ -90,7 +90,7 @@ describe("the export Workflow's calls", () => {
   test("a run that died fails its export; failExport ends it as told", async () => {
     await start();
     const jobId = jobs()[0]?._id as string;
-    await flushOutbox(backgroundFor(world, core));
+    await Effect.runPromise(outboxFlush(backgroundFor(world, core)));
     await call("completeDispatch", {
       instanceId: `export-${jobId}`,
       status: "errored",

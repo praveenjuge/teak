@@ -107,9 +107,3 @@ export const tikTokVideo = (
       title,
     });
   });
-
-export const fetchTikTokVideo = (
-  url: string,
-  deps: RemoteFetchDeps
-): Promise<SocialPostMetadata | null> =>
-  Effect.runPromise(tikTokVideo(url, deps));

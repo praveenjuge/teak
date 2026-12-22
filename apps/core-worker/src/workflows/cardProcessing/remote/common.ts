@@ -14,10 +14,9 @@ import {
   safeHttpClientLayer,
 } from "../../../http/safeHttpClient";
 import { sanitizeText } from "../../../linkPreview/parsing";
-import { runObserved } from "../../../services/observability";
 
 export interface RemoteFetchDeps extends SafeHttpDeps {
-  takeArxivSlot?: () => Promise<boolean>;
+  takeArxivSlot?: Effect.Effect<boolean>;
   timeoutMs?: number;
 }
 
@@ -302,36 +301,6 @@ export const orRemoteFallback =
         logRemoteFailure(error).pipe(Effect.as(fallback))
       )
     );
-
-export const fetchRemoteText = (
-  url: string,
-  deps: RemoteFetchDeps,
-  options: RemoteTextOptions
-): Promise<RemoteResponse> =>
-  runObserved(
-    remoteText(url, deps, options).pipe(
-      Effect.catch((error: RemoteFetchError) =>
-        logRemoteFailure(error).pipe(
-          Effect.as({ status: remoteFailureStatus(error), text: null })
-        )
-      )
-    )
-  );
-
-export const fetchRemoteJson = <T>(
-  url: string,
-  deps: RemoteFetchDeps,
-  options: { maxBytes?: number } = {}
-): Promise<{ data: T | null; status: number }> =>
-  runObserved(
-    remoteJson<T>(url, deps, options).pipe(
-      Effect.catch((error: RemoteJsonError) =>
-        logRemoteFailure(error).pipe(
-          Effect.as({ data: null, status: remoteFailureStatus(error) })
-        )
-      )
-    )
-  );
 
 export const factValue = (value: unknown): string | undefined =>
   typeof value === "string" || typeof value === "number"

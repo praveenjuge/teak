@@ -1,9 +1,12 @@
 import { describe, expect, test } from "bun:test";
+import { it } from "@teak/effect-test";
 import {
   isSameUserNamespace,
   isValidObjectKey,
   parseFilesKeyPrefix,
 } from "@teak/shared/files/storage";
+import { Effect } from "effect";
+import { failed, failureText } from "../test/effects";
 import {
   asFilesOpError,
   checkSignedExpiry,
@@ -17,10 +20,10 @@ import {
   filesOpOutcome,
   hexDigestsMatch,
   MULTIPART_PART_ROUTE,
+  multipartPartUrlCheck,
   signMultipartPartUrl,
   signUploadUrl,
-  verifyMultipartPartUrl,
-  verifyUploadUrl,
+  uploadUrlCheck,
 } from "./index";
 
 const SECRET = "test-secret";
@@ -50,82 +53,96 @@ describe("signature primitives", () => {
 });
 
 describe("single-file upload URLs", () => {
-  test("binds the type and size it was signed with", async () => {
-    const { url } = await signUploadUrl(
-      {
-        base: BASE,
-        contentType: "image/png",
-        key: KEY,
-        secret: SECRET,
-        size: 9,
-      },
-      NOW
-    );
-    expect(
-      await verifyUploadUrl(SECRET, new URL(url), "text/plain", NOW)
-    ).toEqual({ contentType: "image/png", key: KEY, ok: true, size: 9 });
-    const forged = new URL(url);
-    forged.searchParams.set("sz", "10");
-    expect(
-      await verifyUploadUrl(SECRET, forged, "image/png", NOW)
-    ).toMatchObject({ code: "AUTH_INVALID", ok: false, status: 403 });
-  });
-
-  test("an unbound type takes the request's own", async () => {
-    const { url } = await signUploadUrl(
-      { base: BASE, contentType: null, key: KEY, secret: SECRET },
-      NOW
-    );
-    expect(
-      await verifyUploadUrl(SECRET, new URL(url), "Image/JPEG; q=1", NOW)
-    ).toMatchObject({ contentType: "image/jpeg", ok: true, size: null });
-    expect(
-      await verifyUploadUrl(SECRET, new URL(url), null, NOW)
-    ).toMatchObject({ code: "INVALID_INPUT", status: 400 });
-  });
-
-  test("reads a request type as type/subtype, ignoring its parameters", async () => {
-    const { url } = await signUploadUrl(
-      { base: BASE, contentType: null, key: KEY, secret: SECRET },
-      NOW
-    );
-    const verdict = async (type: string) =>
-      (await verifyUploadUrl(SECRET, new URL(url), type, NOW)).ok;
-    expect(await verdict("text/plain")).toBe(true);
-    expect(await verdict("text/plain ;charset=utf-8")).toBe(true);
-    expect(await verdict("Text/Plain; a=1\nb=2")).toBe(true);
-    expect(await verdict("text")).toBe(false);
-    expect(await verdict("te xt/plain")).toBe(false);
-    expect(await verdict("text/pl@in")).toBe(false);
-    expect(await verdict(`text/${"a".repeat(260)}`)).toBe(false);
-  });
-
-  test("refuses keys outside the user and export roots, and long lives", async () => {
-    const { url } = await signUploadUrl(
-      {
-        base: BASE,
-        contentType: null,
-        key: "secrets/x",
-        secret: SECRET,
-      },
-      NOW
-    );
-    expect(
-      await verifyUploadUrl(SECRET, new URL(url), "text/plain", NOW)
-    ).toMatchObject({ code: "INVALID_INPUT", status: 400 });
-    await expect(
-      signUploadUrl(
+  it.live("binds the type and size it was signed with", () =>
+    Effect.gen(function* () {
+      const { url } = yield* signUploadUrl(
         {
           base: BASE,
-          contentType: null,
+          contentType: "image/png",
           key: KEY,
           secret: SECRET,
-          ttlSeconds: 3600,
+          size: 9,
         },
         NOW
-      )
-    ).rejects.toThrow("invalid_upload_ttl");
-  });
+      );
+      expect(
+        yield* uploadUrlCheck(SECRET, new URL(url), "text/plain", NOW)
+      ).toEqual({ contentType: "image/png", key: KEY, ok: true, size: 9 });
+      const forged = new URL(url);
+      forged.searchParams.set("sz", "10");
+      expect(
+        yield* uploadUrlCheck(SECRET, forged, "image/png", NOW)
+      ).toMatchObject({ code: "AUTH_INVALID", ok: false, status: 403 });
+    })
+  );
+
+  it.live("an unbound type takes the request's own", () =>
+    Effect.gen(function* () {
+      const { url } = yield* signUploadUrl(
+        { base: BASE, contentType: null, key: KEY, secret: SECRET },
+        NOW
+      );
+      expect(
+        yield* uploadUrlCheck(SECRET, new URL(url), "Image/JPEG; q=1", NOW)
+      ).toMatchObject({ contentType: "image/jpeg", ok: true, size: null });
+      expect(
+        yield* uploadUrlCheck(SECRET, new URL(url), null, NOW)
+      ).toMatchObject({ code: "INVALID_INPUT", status: 400 });
+    })
+  );
+
+  it.live("reads a request type as type/subtype, ignoring its parameters", () =>
+    Effect.gen(function* () {
+      const { url } = yield* signUploadUrl(
+        { base: BASE, contentType: null, key: KEY, secret: SECRET },
+        NOW
+      );
+      const verdict = (type: string) =>
+        Effect.gen(function* () {
+          return (yield* uploadUrlCheck(SECRET, new URL(url), type, NOW)).ok;
+        });
+      expect(yield* verdict("text/plain")).toBe(true);
+      expect(yield* verdict("text/plain ;charset=utf-8")).toBe(true);
+      expect(yield* verdict("Text/Plain; a=1\nb=2")).toBe(true);
+      expect(yield* verdict("text")).toBe(false);
+      expect(yield* verdict("te xt/plain")).toBe(false);
+      expect(yield* verdict("text/pl@in")).toBe(false);
+      expect(yield* verdict(`text/${"a".repeat(260)}`)).toBe(false);
+    })
+  );
+
+  it.live(
+    "refuses keys outside the user and export roots, and long lives",
+    () =>
+      Effect.gen(function* () {
+        const { url } = yield* signUploadUrl(
+          {
+            base: BASE,
+            contentType: null,
+            key: "secrets/x",
+            secret: SECRET,
+          },
+          NOW
+        );
+        expect(
+          yield* uploadUrlCheck(SECRET, new URL(url), "text/plain", NOW)
+        ).toMatchObject({ code: "INVALID_INPUT", status: 400 });
+        expect(
+          yield* failureText(
+            signUploadUrl(
+              {
+                base: BASE,
+                contentType: null,
+                key: KEY,
+                secret: SECRET,
+                ttlSeconds: 3600,
+              },
+              NOW
+            )
+          )
+        ).toContain("invalid_upload_ttl");
+      })
+  );
 });
 
 describe("multipart part URLs", () => {
@@ -157,90 +174,104 @@ describe("multipart part URLs", () => {
       NOW
     );
 
-  test("the Worker accepts what the backend signs", async () => {
-    const url = await part({ partNumber: 3 });
-    expect(await verifyMultipartPartUrl(SECRET, new URL(url), NOW)).toEqual({
-      key: KEY,
-      ok: true,
-      partNumber: 3,
-      size: null,
-      uploadId: "up/1",
-    });
-  });
+  it.live("the Worker accepts what the backend signs", () =>
+    Effect.gen(function* () {
+      const url = yield* part({ partNumber: 3 });
+      expect(yield* multipartPartUrlCheck(SECRET, new URL(url), NOW)).toEqual({
+        key: KEY,
+        ok: true,
+        partNumber: 3,
+        size: null,
+        uploadId: "up/1",
+      });
+    })
+  );
 
-  test("the backend and the Worker share the part and lifetime limits", async () => {
-    await expect(
-      part({ partNumber: FILES_MULTIPART_MAX_PARTS + 1 })
-    ).rejects.toThrow("invalid_multipart_capability");
-    await expect(
-      part({ ttlSeconds: FILES_MULTIPART_URL_MAX_TTL_SECONDS + 1 })
-    ).rejects.toThrow("invalid_multipart_capability");
-    const sized = await part({
-      size: 64 * 1024 * 1024,
-      ttlSeconds: FILES_MULTIPART_SIZED_URL_MAX_TTL_SECONDS,
-    });
-    expect(
-      await verifyMultipartPartUrl(SECRET, new URL(sized), NOW)
-    ).toMatchObject({ ok: true, size: 64 * 1024 * 1024 });
-  });
+  it.live("the backend and the Worker share the part and lifetime limits", () =>
+    Effect.gen(function* () {
+      expect(
+        yield* failureText(part({ partNumber: FILES_MULTIPART_MAX_PARTS + 1 }))
+      ).toContain("invalid_multipart_capability");
+      expect(
+        yield* failureText(
+          part({ ttlSeconds: FILES_MULTIPART_URL_MAX_TTL_SECONDS + 1 })
+        )
+      ).toContain("invalid_multipart_capability");
+      const sized = yield* part({
+        size: 64 * 1024 * 1024,
+        ttlSeconds: FILES_MULTIPART_SIZED_URL_MAX_TTL_SECONDS,
+      });
+      expect(
+        yield* multipartPartUrlCheck(SECRET, new URL(sized), NOW)
+      ).toMatchObject({ ok: true, size: 64 * 1024 * 1024 });
+    })
+  );
 
-  test("refuses a part number past the limit even when signed", async () => {
-    const url = new URL(await part({ partNumber: 1 }));
-    url.pathname = url.pathname.replace(/\/1$/u, "/101");
-    expect(await verifyMultipartPartUrl(SECRET, url, NOW)).toMatchObject({
-      ok: false,
-      status: 403,
-    });
-  });
+  it.live("refuses a part number past the limit even when signed", () =>
+    Effect.gen(function* () {
+      const url = new URL(yield* part({ partNumber: 1 }));
+      url.pathname = url.pathname.replace(/\/1$/u, "/101");
+      expect(yield* multipartPartUrlCheck(SECRET, url, NOW)).toMatchObject({
+        ok: false,
+        status: 403,
+      });
+    })
+  );
 });
 
 describe("op outcomes", () => {
   const fail = (code: FilesErrorCode, detail: string) => () =>
     Promise.reject(new FilesOpError({ code, detail, retryable: false }));
 
-  test("reads a result, a decline and a failure", async () => {
-    expect(await filesOpOutcome(() => Promise.resolve({ a: 1 }))).toEqual({
-      data: { a: 1 },
-      kind: "ok",
-    });
-    expect(await filesOpOutcome(fail("NOT_FOUND", "gone"))).toEqual({
-      code: "NOT_FOUND",
-      kind: "declined",
-      message: "gone",
-    });
-    expect(
-      await filesOpOutcome(fail("CONFLICT", "changed"), ["CONFLICT"])
-    ).toMatchObject({ kind: "declined" });
-    await expect(filesOpOutcome(fail("CONFLICT", "changed"))).rejects.toThrow(
-      "CONFLICT: changed"
-    );
-  });
+  it.live("reads a result, a decline and a failure", () =>
+    Effect.gen(function* () {
+      expect(yield* filesOpOutcome(() => Promise.resolve({ a: 1 }))).toEqual({
+        data: { a: 1 },
+        kind: "ok",
+      });
+      expect(yield* filesOpOutcome(fail("NOT_FOUND", "gone"))).toEqual({
+        code: "NOT_FOUND",
+        kind: "declined",
+        message: "gone",
+      });
+      expect(
+        yield* filesOpOutcome(fail("CONFLICT", "changed"), ["CONFLICT"])
+      ).toMatchObject({ kind: "declined" });
+      expect(
+        yield* failureText(filesOpOutcome(fail("CONFLICT", "changed")))
+      ).toContain("CONFLICT: changed");
+    })
+  );
 
-  test("a failure that crossed RPC keeps its fields, not its class", async () => {
-    const crossed = Object.assign(new Error("AI_CAPACITY: busy"), {
-      aiFacts: {
-        usage: { inputTokens: 3, outputTokens: 1 },
-        validationRetryCount: 0,
-      },
-      code: "AI_CAPACITY",
-      detail: "busy",
-      retryable: true,
-    });
-    crossed.name = "FilesOpError";
-    const failure = asFilesOpError(crossed);
-    expect(failure).toBeInstanceOf(FilesOpError);
-    expect(failure).toMatchObject({ code: "AI_CAPACITY", retryable: true });
-    expect(failure?.aiFacts?.usage).toEqual({
-      inputTokens: 3,
-      outputTokens: 1,
-    });
-    await expect(
-      filesOpOutcome(() => Promise.reject(crossed))
-    ).rejects.toBeInstanceOf(FilesOpError);
-    await expect(
-      filesOpOutcome(() => Promise.reject(new Error("socket closed")))
-    ).rejects.toThrow("socket closed");
-  });
+  it.live("a failure that crossed RPC keeps its fields, not its class", () =>
+    Effect.gen(function* () {
+      const crossed = Object.assign(new Error("AI_CAPACITY: busy"), {
+        aiFacts: {
+          usage: { inputTokens: 3, outputTokens: 1 },
+          validationRetryCount: 0,
+        },
+        code: "AI_CAPACITY",
+        detail: "busy",
+        retryable: true,
+      });
+      crossed.name = "FilesOpError";
+      const failure = asFilesOpError(crossed);
+      expect(failure).toBeInstanceOf(FilesOpError);
+      expect(failure).toMatchObject({ code: "AI_CAPACITY", retryable: true });
+      expect(failure?.aiFacts?.usage).toEqual({
+        inputTokens: 3,
+        outputTokens: 1,
+      });
+      expect(
+        yield* failed(filesOpOutcome(() => Promise.reject(crossed)))
+      ).toBeInstanceOf(FilesOpError);
+      expect(
+        yield* failureText(
+          filesOpOutcome(() => Promise.reject(new Error("socket closed")))
+        )
+      ).toContain("socket closed");
+    })
+  );
 
   test("a failure carries its code, even once only its message is left", () => {
     const failure = new FilesOpError({

@@ -1,4 +1,6 @@
 import { describe, expect, test } from "bun:test";
+import { it, runTest } from "@teak/effect-test";
+import { Effect } from "effect";
 import { MAX_AI_METADATA_INPUT_CHARS } from "../../protocol";
 import {
   createCardVault,
@@ -42,72 +44,86 @@ const setup = (answer: OpAnswer) => {
 };
 
 describe("AI metadata generation", () => {
-  test("sends bounded prompts and records each call without its text", async () => {
-    const { events, fakes, job, telemetry } = setup({
-      data: {
-        summary: "Useful.",
-        tags: ["Design", "design"],
-        usage: { inputTokens: 18, outputTokens: 7 },
-        validationRetryCount: 1,
-      },
-    });
-    const oversized = "x".repeat(MAX_AI_METADATA_INPUT_CHARS * 2);
+  it.live("sends bounded prompts and records each call without its text", () =>
+    Effect.gen(function* () {
+      const { events, fakes, job, telemetry } = setup({
+        data: {
+          summary: "Useful.",
+          tags: ["Design", "design"],
+          usage: { inputTokens: 18, outputTokens: 7 },
+          validationRetryCount: 1,
+        },
+      });
+      const oversized = "x".repeat(MAX_AI_METADATA_INPUT_CHARS * 2);
 
-    expect(
-      await runStep(generateTextMetadata(job, telemetry, oversized, "Title"))
-    ).toEqual({
-      aiSummary: "Useful.",
-      aiTags: ["design"],
-    });
-    expect(
-      await runStep(
-        generateLinkMetadata(job, telemetry, oversized, "https://example.com")
-      )
-    ).toEqual({ aiSummary: "Useful.", aiTags: ["design"] });
-    await telemetry.flush();
+      expect(
+        yield* Effect.promise(() =>
+          runStep(generateTextMetadata(job, telemetry, oversized, "Title"))
+        )
+      ).toEqual({
+        aiSummary: "Useful.",
+        aiTags: ["design"],
+      });
+      expect(
+        yield* Effect.promise(() =>
+          runStep(
+            generateLinkMetadata(
+              job,
+              telemetry,
+              oversized,
+              "https://example.com"
+            )
+          )
+        )
+      ).toEqual({ aiSummary: "Useful.", aiTags: ["design"] });
+      yield* telemetry.flush;
 
-    expect(
-      fakes.calls.map((call) => (call.params.prompt as string).length)
-    ).toEqual([MAX_AI_METADATA_INPUT_CHARS, MAX_AI_METADATA_INPUT_CHARS]);
-    expect(events).toMatchObject([
-      {
-        $ai_input_tokens: 18,
-        $ai_is_error: false,
-        $ai_output_tokens: 7,
-        $ai_provider: "cloudflare",
-        $ai_span_name: "teak.ai.metadata.text",
-        $ai_total_cost_usd: expect.any(Number),
-        $ai_trace_id: job.cardId,
-        event: "$ai_generation",
-      },
-      { $ai_span_name: "teak.ai.metadata.link" },
-    ]);
-    expect(JSON.stringify(events)).not.toContain("Useful.");
-    expect(JSON.stringify(events)).not.toContain("xxxx");
-  });
+      expect(
+        fakes.calls.map((call) => (call.params.prompt as string).length)
+      ).toEqual([MAX_AI_METADATA_INPUT_CHARS, MAX_AI_METADATA_INPUT_CHARS]);
+      expect(events).toMatchObject([
+        {
+          $ai_input_tokens: 18,
+          $ai_is_error: false,
+          $ai_output_tokens: 7,
+          $ai_provider: "cloudflare",
+          $ai_span_name: "teak.ai.metadata.text",
+          $ai_total_cost_usd: expect.any(Number),
+          $ai_trace_id: job.cardId,
+          event: "$ai_generation",
+        },
+        { $ai_span_name: "teak.ai.metadata.link" },
+      ]);
+      expect(JSON.stringify(events)).not.toContain("Useful.");
+      expect(JSON.stringify(events)).not.toContain("xxxx");
+    })
+  );
 
   test.each([
     ["zh-CN", "zh"],
     ["us", undefined],
-  ])(
-    "the op's language %p arrives as aiLanguage %p",
-    async (language, expected) => {
-      const { job, telemetry } = setup({
-        data: {
-          summary: "디자인 노트.",
-          tags: ["디자인"],
-          validationRetryCount: 0,
-          ...(language === undefined ? {} : { language }),
-        },
-      });
-      expect(
-        await runStep(generateTextMetadata(job, telemetry, "디자인"))
-      ).toEqual({
-        aiSummary: "디자인 노트.",
-        aiTags: ["디자인"],
-        ...(expected ? { aiLanguage: expected } : {}),
-      });
-    }
+  ])("the op's language %p arrives as aiLanguage %p", (language, expected) =>
+    runTest(
+      Effect.gen(function* () {
+        const { job, telemetry } = setup({
+          data: {
+            summary: "디자인 노트.",
+            tags: ["디자인"],
+            validationRetryCount: 0,
+            ...(language === undefined ? {} : { language }),
+          },
+        });
+        expect(
+          yield* Effect.promise(() =>
+            runStep(generateTextMetadata(job, telemetry, "디자인"))
+          )
+        ).toEqual({
+          aiSummary: "디자인 노트.",
+          aiTags: ["디자인"],
+          ...(expected ? { aiLanguage: expected } : {}),
+        });
+      })
+    )
   );
 
   test.each([
@@ -127,27 +143,30 @@ describe("AI metadata generation", () => {
       name: "a malformed success",
       tokens: false,
     },
-  ])("defers $name, recorded as an error", async (row) => {
-    const { events, job, telemetry } = setup(row.answer as OpAnswer);
-    let failure: unknown;
-    try {
-      await runStep(generateTextMetadata(job, telemetry, "Text"));
-    } catch (error) {
-      failure = error;
-    }
-    await telemetry.flush();
-    expect(events).toMatchObject([{ $ai_is_error: true }]);
-    if (row.tokens) {
-      expect(events[0]).toMatchObject({
-        $ai_input_tokens: 24,
-        $ai_output_tokens: 6,
-      });
-    } else {
-      expect(events[0]?.$ai_input_tokens).toBeUndefined();
-    }
-    expect(isAiMetadataDeferredError(failure)).toBe(true);
-    expect(isAiProviderCapacityError(failure)).toBe(row.capacity);
-  });
+  ])("defers $name, recorded as an error", (row) =>
+    runTest(
+      Effect.gen(function* () {
+        const { events, job, telemetry } = setup(row.answer as OpAnswer);
+        const failure = yield* Effect.promise(() =>
+          runStep(generateTextMetadata(job, telemetry, "Text")).catch(
+            (error: unknown) => error
+          )
+        );
+        yield* Effect.promise(() => Effect.runPromise(telemetry.flush));
+        expect(events).toMatchObject([{ $ai_is_error: true }]);
+        if (row.tokens) {
+          expect(events[0]).toMatchObject({
+            $ai_input_tokens: 24,
+            $ai_output_tokens: 6,
+          });
+        } else {
+          expect(events[0]?.$ai_input_tokens).toBeUndefined();
+        }
+        expect(isAiMetadataDeferredError(failure)).toBe(true);
+        expect(isAiProviderCapacityError(failure)).toBe(row.capacity);
+      })
+    )
+  );
 
   test("tells provider capacity from validation failures by the op's code", () => {
     const capacity = opError("AI_CAPACITY");

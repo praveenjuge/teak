@@ -1,15 +1,13 @@
-import {
-  FILES_UPLOAD_MAX_BYTES,
-  isValidObjectKey,
-} from "@teak/shared/files/storage";
+import { FILES_UPLOAD_MAX_BYTES } from "@teak/shared/files/storage";
 import {
   arxivPdfUrl,
   isArxivHost,
   isArxivPdfUrl,
   parseArxivId,
 } from "@teak/shared/utils/arxiv";
-import { type Cause, Effect, Result } from "effect";
-import { InvalidOpInput, type OpFailure, runOpEffect } from "../opFailure";
+import { type Cause, Effect, Result, Schema } from "effect";
+import { InvalidOpInput, type OpFailure } from "../opFailure";
+import { ObjectKey, opInput } from "../opParams";
 import type { FilesLinkedPdfParams, FilesLinkedPdfResult } from "../protocol";
 import { FilesBucket, type R2ReadFailed } from "../services";
 import { TEAKBOT_USER_AGENT } from "../userAgent";
@@ -19,20 +17,15 @@ import { discardResponse } from "./linkFetcher";
 const MAX_REDIRECTS = 3;
 const DOWNLOAD_TIMEOUT_MS = 120_000;
 
-export const parseLinkedPdfParams = (
-  params: Record<string, unknown>
-): FilesLinkedPdfParams => {
-  const { destinationKey, url } = params;
-  if (
-    typeof url !== "string" ||
-    !isArxivPdfUrl(url) ||
-    typeof destinationKey !== "string" ||
-    !isValidObjectKey(destinationKey)
-  ) {
-    throw new InvalidOpInput("invalid_linked_pdf_params");
-  }
-  return { destinationKey, url };
-};
+export const parseLinkedPdfParams = opInput(
+  Schema.Struct({
+    destinationKey: ObjectKey,
+    url: Schema.String.check(
+      Schema.makeFilter((url: string) => isArxivPdfUrl(url))
+    ),
+  }),
+  "invalid_linked_pdf_params"
+);
 
 const isAllowedHop = (url: URL) =>
   url.protocol === "https:" && isArxivHost(url.hostname);
@@ -151,10 +144,3 @@ export const linkedPdf = (
     }
     return yield* downloadPdf(env, params, id, fetcher);
   });
-
-export const storeLinkedPdf = (
-  env: { BUCKET: R2Bucket },
-  params: FilesLinkedPdfParams,
-  fetcher: typeof fetch = fetch
-): Promise<FilesLinkedPdfResult> =>
-  runOpEffect(linkedPdf(env, params, fetcher));

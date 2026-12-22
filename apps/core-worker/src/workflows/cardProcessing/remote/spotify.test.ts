@@ -1,12 +1,10 @@
 import { describe, expect, test } from "bun:test";
+import { it, runTest } from "@teak/effect-test";
 import { buildRawSelectorMap } from "@teak/shared/linkCategory/enrichment";
+import { Effect } from "effect";
 import { richSiteJson } from "../../../test/richSites";
 import { jsonResponse, socialFetch } from "../../../test/socialFetch";
-import {
-  fetchSpotifyDetails,
-  fetchSpotifyTitle,
-  parseSpotifyUrl,
-} from "./spotify";
+import { parseSpotifyUrl, spotifyDetails, spotifyTitle } from "./spotify";
 
 const oembedUrl = (page: string) =>
   `https://open.spotify.com/oembed?url=${encodeURIComponent(page)}`;
@@ -46,77 +44,85 @@ describe("parseSpotifyUrl", () => {
 });
 
 describe("fetchSpotifyDetails", () => {
-  test("a track: artist from its tag, cover from oEmbed", async () => {
-    const fixture = richSiteJson("spotify-track.json");
-    const { deps, requests } = socialFetch((url) =>
-      url === oembedUrl(TRACK) ? jsonResponse(fixture) : undefined
-    );
+  it.live("a track: artist from its tag, cover from oEmbed", () =>
+    Effect.gen(function* () {
+      const fixture = richSiteJson("spotify-track.json");
+      const { deps, requests } = socialFetch((url) =>
+        url === oembedUrl(TRACK) ? jsonResponse(fixture) : undefined
+      );
 
-    const details = await fetchSpotifyDetails(
-      `${TRACK}?si=share`,
-      tags({ "meta[name='music:musician_description']": "Rick Astley" }),
-      deps
-    );
+      const details = yield* spotifyDetails(
+        `${TRACK}?si=share`,
+        tags({ "meta[name='music:musician_description']": "Rick Astley" }),
+        deps
+      );
 
-    expect(requests).toEqual([oembedUrl(TRACK)]);
-    expect(details).toEqual({
-      source: "spotify",
-      facts: [
-        { label: "Artist", value: "Rick Astley" },
-        { label: "Type", value: "Track" },
-      ],
-      imageUrl: fixture.thumbnail_url,
-    });
-  });
+      expect(requests).toEqual([oembedUrl(TRACK)]);
+      expect(details).toEqual({
+        source: "spotify",
+        facts: [
+          { label: "Artist", value: "Rick Astley" },
+          { label: "Type", value: "Track" },
+        ],
+        imageUrl: fixture.thumbnail_url,
+      });
+    })
+  );
 
-  test("an album: artist from the description", async () => {
-    const { deps } = socialFetch(() =>
-      jsonResponse(richSiteJson("spotify-album.json"))
-    );
+  it.live("an album: artist from the description", () =>
+    Effect.gen(function* () {
+      const { deps } = socialFetch(() =>
+        jsonResponse(richSiteJson("spotify-album.json"))
+      );
 
-    const details = await fetchSpotifyDetails(
-      ALBUM,
-      tags({
-        "meta[property='og:description']":
-          "Carly Rae Jepsen · album · 2015 · 15 songs",
-      }),
-      deps
-    );
+      const details = yield* spotifyDetails(
+        ALBUM,
+        tags({
+          "meta[property='og:description']":
+            "Carly Rae Jepsen · album · 2015 · 15 songs",
+        }),
+        deps
+      );
 
-    expect(details?.facts).toEqual([
-      { label: "Artist", value: "Carly Rae Jepsen" },
-      { label: "Type", value: "Album" },
-    ]);
-  });
+      expect(details?.facts).toEqual([
+        { label: "Artist", value: "Carly Rae Jepsen" },
+        { label: "Type", value: "Album" },
+      ]);
+    })
+  );
 
-  test("a cover off Spotify's image hosts is dropped", async () => {
-    const { deps } = socialFetch(() =>
-      jsonResponse({ thumbnail_url: "https://tracker.example/pixel.png" })
-    );
+  it.live("a cover off Spotify's image hosts is dropped", () =>
+    Effect.gen(function* () {
+      const { deps } = socialFetch(() =>
+        jsonResponse({ thumbnail_url: "https://tracker.example/pixel.png" })
+      );
 
-    const details = await fetchSpotifyDetails(TRACK, tags({}), deps);
+      const details = yield* spotifyDetails(TRACK, tags({}), deps);
 
-    expect(details?.imageUrl).toBeUndefined();
-  });
+      expect(details?.imageUrl).toBeUndefined();
+    })
+  );
 });
 
 describe("fetchSpotifyTitle", () => {
-  test("names an album whose page is only the web player", async () => {
-    const { deps, requests } = socialFetch((url) =>
-      url === oembedUrl(ALBUM)
-        ? jsonResponse(richSiteJson("spotify-album.json"))
-        : undefined
-    );
+  it.live("names an album whose page is only the web player", () =>
+    Effect.gen(function* () {
+      const { deps, requests } = socialFetch((url) =>
+        url === oembedUrl(ALBUM)
+          ? jsonResponse(richSiteJson("spotify-album.json"))
+          : undefined
+      );
 
-    const title = await fetchSpotifyTitle(
-      `${ALBUM}?si=share`,
-      "Spotify – Web Player",
-      deps
-    );
+      const title = yield* spotifyTitle(
+        `${ALBUM}?si=share`,
+        "Spotify – Web Player",
+        deps
+      );
 
-    expect(requests).toEqual([oembedUrl(ALBUM)]);
-    expect(title).toBe("Emotion (Deluxe)");
-  });
+      expect(requests).toEqual([oembedUrl(ALBUM)]);
+      expect(title).toBe("Emotion (Deluxe)");
+    })
+  );
 
   test.each([
     [ALBUM, "Emotion (Deluxe) - Album by Carly Rae Jepsen | Spotify"],
@@ -124,9 +130,15 @@ describe("fetchSpotifyTitle", () => {
       "https://example.com/album/1DFixLWuPkv3KT3TnV35m3",
       "Spotify – Web Player",
     ],
-  ])("leaves %s alone", async (url, pageTitle) => {
-    const { deps, requests } = socialFetch(() => jsonResponse({ title: "x" }));
-    expect(await fetchSpotifyTitle(url, pageTitle, deps)).toBeUndefined();
-    expect(requests).toEqual([]);
-  });
+  ])("leaves %s alone", (url, pageTitle) =>
+    runTest(
+      Effect.gen(function* () {
+        const { deps, requests } = socialFetch(() =>
+          jsonResponse({ title: "x" })
+        );
+        expect(yield* spotifyTitle(url, pageTitle, deps)).toBeUndefined();
+        expect(requests).toEqual([]);
+      })
+    )
+  );
 });

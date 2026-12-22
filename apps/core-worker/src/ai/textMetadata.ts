@@ -15,8 +15,6 @@ import {
   TEXT_METADATA_MODEL_ID,
   validationRetryPrompt,
 } from "../protocol";
-import { runObserved } from "../services/observability";
-import { currentAiUsageContext } from "./aiUsage";
 import { generateText, hasText, workersAiFailureOf } from "./models";
 import { WorkersAi, workersAiThrown } from "./workersAi";
 
@@ -68,9 +66,8 @@ export const generateTextMetadata = (
 ): Effect.Effect<
   FilesTextMetadataOpResult,
   OpFailure | WorkersAiProviderFailed
-> => {
-  const usage = currentAiUsageContext();
-  return Effect.gen(function* () {
+> =>
+  Effect.gen(function* () {
     const prompt = params.prompt;
     if (
       typeof prompt !== "string" ||
@@ -103,7 +100,6 @@ export const generateTextMetadata = (
               // Gemma 4 thinks by default, and its reasoning shares max_tokens.
               chat_template_kwargs: { enable_thinking: false },
             },
-            ...(usage ? { usage } : {}),
           },
           [
             { role: "system", content: system },
@@ -147,11 +143,3 @@ export const generateTextMetadata = (
       count += 1;
     }
   });
-};
-
-export const generateTextMetadataForOp = (
-  env: FilesOpsEnv,
-  op: "generate-text-metadata" | "generate-link-metadata",
-  params: Record<string, unknown>
-): Promise<FilesTextMetadataOpResult> =>
-  runObserved(generateTextMetadata(env, op, params));

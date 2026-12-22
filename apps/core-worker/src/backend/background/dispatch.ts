@@ -13,7 +13,7 @@ import { workflowDispatches } from "../vault/schema";
 import { outcomeOf, vaultRun } from "../vault/vaultSql";
 import type { WriteContext } from "../writes/context";
 import { insertDispatch } from "../writes/outbox";
-import { causeMessage, runRejectingAsThrown } from "./causeMessage";
+import { causeMessage } from "./causeMessage";
 import type { BackgroundContext } from "./context";
 
 export type DispatchRow = Doc<"workflowDispatches">;
@@ -49,7 +49,7 @@ export type DispatchKindSpec = {
       run: (
         bg: BackgroundContext,
         row: DispatchRow
-      ) => Promise<void> | Effect.Effect<void, unknown>;
+      ) => Effect.Effect<void, unknown>;
     }
   | {
       delivery: "task";
@@ -299,12 +299,6 @@ const markDelivered = Effect.fnUntraced(function* (
   }
 });
 
-const attempt = <A>(run: () => PromiseLike<A>) =>
-  Effect.tryPromise({
-    try: run,
-    catch: (e) => e,
-  });
-
 const sendItems = Effect.fnUntraced(function* (
   bg: BackgroundContext,
   claimed: Extract<Claimed, { kind: "item" }>[]
@@ -319,12 +313,10 @@ const sendItems = Effect.fnUntraced(function* (
           item.type !== "analytics-event" && !accepted?.has(index)
       )
       .map(({ id }) => id);
-  const sent = yield* attempt(() =>
-    dispatchVaultItems(
-      bg.env,
-      bg.teakUserId,
-      claimed.map(({ item }) => item)
-    )
+  const sent = yield* dispatchVaultItems(
+    bg.env,
+    bg.teakUserId,
+    claimed.map(({ item }) => item)
   ).pipe(Effect.result);
   let failed: string[];
   let delivered: string[] = [];
@@ -364,10 +356,7 @@ const runCalls = Effect.fnUntraced(function* (
       if (spec?.delivery !== "call") {
         return yield* Effect.fail(new Error("not_a_call"));
       }
-      yield* Effect.gen(function* () {
-        const ran = spec.run(bg, row);
-        yield* Effect.isEffect(ran) ? ran : attempt(() => ran);
-      });
+      yield* Effect.suspend(() => spec.run(bg, row));
       yield* bg.writing(
         Effect.fnUntraced(function* (ctx) {
           yield* markDelivered(ctx, [id]);
@@ -426,10 +415,6 @@ export const outboxFlush = Effect.fn("outboxFlush")(function* (
     );
   }
 });
-
-/** `outboxFlush` as a Promise: it rejects as a write threw. */
-export const flushOutbox = (bg: BackgroundContext): Promise<void> =>
-  runRejectingAsThrown(outboxFlush(bg));
 
 export const completeRun = Effect.fnUntraced(function* (
   ctx: WriteContext,
@@ -503,14 +488,12 @@ export const staleRunsReconcile = Effect.fn("staleRunsReconcile")(function* (
   if (stale.length === 0) {
     return;
   }
-  const endings = yield* attempt(() =>
-    runEndings(
-      bg.env,
-      stale.map((row) => ({
-        instanceId: row.instanceId as string,
-        workflow: (workflowSpec(row) as { workflow: string }).workflow,
-      }))
-    )
+  const endings = yield* runEndings(
+    bg.env,
+    stale.map((row) => ({
+      instanceId: row.instanceId as string,
+      workflow: (workflowSpec(row) as { workflow: string }).workflow,
+    }))
   );
   yield* bg.writing(
     Effect.fnUntraced(function* (ctx) {
@@ -534,9 +517,6 @@ export const staleRunsReconcile = Effect.fn("staleRunsReconcile")(function* (
     })
   );
 });
-
-export const reconcileStaleRuns = (bg: BackgroundContext): Promise<void> =>
-  runRejectingAsThrown(staleRunsReconcile(bg));
 
 export const pruneOutbox = Effect.fnUntraced(function* (ctx: WriteContext) {
   const sentDeletes = yield* ctx.docs.all<DispatchRow>(

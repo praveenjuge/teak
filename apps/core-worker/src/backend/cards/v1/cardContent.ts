@@ -187,9 +187,6 @@ export const storedText = Effect.fn("storedText")(function* (
   return text;
 });
 
-export const readStoredText = (env: ReadEnv, key: string): Promise<string> =>
-  Effect.runPromise(storedText(env, key));
-
 const withSignedArticleImages = (
   env: ReadEnv,
   markdown: string,

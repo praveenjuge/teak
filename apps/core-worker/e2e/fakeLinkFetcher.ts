@@ -53,7 +53,7 @@ const invalidRequest = () =>
   Response.json({ error: "invalid_request" }, { status: 400 });
 
 /** Every asset of a page, which the fake never fetches. */
-const noAsset = () => Effect.runPromise(Effect.succeed(null));
+const noAsset = () => Effect.succeed(null);
 
 const archiveJob = (request: Request) =>
   Effect.gen(function* () {

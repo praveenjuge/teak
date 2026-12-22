@@ -261,17 +261,3 @@ export const importJsonPage = (
       };
     })
   );
-
-/** `importJsonPage` as a Promise: an R2 read failure throws its cause. */
-export const readImportJson = (
-  bucket: R2Bucket,
-  key: string,
-  directory: ZipDirectory,
-  entry: ZipCentralEntry,
-  cursor: number
-): Promise<ImportJsonPage> =>
-  Effect.runPromise(
-    importJsonPage(bucket, key, directory, entry, cursor).pipe(
-      Effect.catchTag("R2ReadFailed", (failed) => Effect.die(failed.cause))
-    )
-  );

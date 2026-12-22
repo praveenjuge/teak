@@ -1,17 +1,18 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
+import { it } from "@teak/effect-test";
 import { buildRawSelectorMap } from "@teak/shared/linkCategory/enrichment";
 import { Effect } from "effect";
 import { jsonResponse, socialFetch } from "../../../test/socialFetch";
 import { feedItems } from "./feed";
 import {
+  enclosureFor,
   findFeedUrl,
   findJsonLdAudio,
   findPageAudio,
   itunesLookupUrl,
   matchFeedItem,
   parseApplePodcastUrl,
-  resolveEnclosure,
 } from "./resolveEnclosure";
 
 const fixture = (name: string) =>
@@ -155,21 +156,23 @@ describe("Apple Podcasts", () => {
     expect(parseApplePodcastUrl(url)).toBeNull();
   });
 
-  test("finds the episode in the iTunes lookup", async () => {
-    const lookup = itunesLookupUrl("1500000000");
-    const { deps, requests } = socialFetch((url) =>
-      url === lookup
-        ? jsonResponse(JSON.parse(fixture("itunes-lookup.json")))
-        : undefined
-    );
+  it.live("finds the episode in the iTunes lookup", () =>
+    Effect.gen(function* () {
+      const lookup = itunesLookupUrl("1500000000");
+      const { deps, requests } = socialFetch((url) =>
+        url === lookup
+          ? jsonResponse(JSON.parse(fixture("itunes-lookup.json")))
+          : undefined
+      );
 
-    expect(await resolveEnclosure(input(APPLE), deps)).toEqual({
-      mimeType: "audio/mpeg",
-      source: "apple",
-      url: AUDIO,
-    });
-    expect(requests).toEqual([lookup]);
-  });
+      expect(yield* enclosureFor(input(APPLE), deps)).toEqual({
+        mimeType: "audio/mpeg",
+        source: "apple",
+        url: AUDIO,
+      });
+      expect(requests).toEqual([lookup]);
+    })
+  );
 });
 
 describe("the show's feed", () => {
@@ -207,61 +210,71 @@ describe("the show's feed", () => {
     ).toMatchObject({ url: "https://cdn.example.com/audio/episode-1.m4a" });
   });
 
-  test("an episode page with only a feed link resolves through the feed", async () => {
-    const { deps, requests } = socialFetch((url) =>
-      url === FEED ? xml(fixture("rss.xml")) : undefined
-    );
+  it.live(
+    "an episode page with only a feed link resolves through the feed",
+    () =>
+      Effect.gen(function* () {
+        const { deps, requests } = socialFetch((url) =>
+          url === FEED ? xml(fixture("rss.xml")) : undefined
+        );
 
-    expect(
-      await resolveEnclosure(input(EPISODE, { raw: [rssLink(FEED)] }), deps)
-    ).toEqual({ mimeType: "audio/mpeg", source: "feed", url: AUDIO });
-    expect(requests).toEqual([FEED]);
-  });
+        expect(
+          yield* enclosureFor(input(EPISODE, { raw: [rssLink(FEED)] }), deps)
+        ).toEqual({ mimeType: "audio/mpeg", source: "feed", url: AUDIO });
+        expect(requests).toEqual([FEED]);
+      })
+  );
 });
 
-describe("resolveEnclosure", () => {
-  test("the page's own audio wins and nothing is fetched", async () => {
-    const { deps, requests } = socialFetch(() => undefined);
+describe("enclosureFor", () => {
+  it.live("the page's own audio wins and nothing is fetched", () =>
+    Effect.gen(function* () {
+      const { deps, requests } = socialFetch(() => undefined);
 
-    const found = await resolveEnclosure(
-      input(EPISODE, {
-        entities: [
-          episodeJsonLd({ contentUrl: "https://cdn.example.com/ld.mp3" }),
-        ],
-        raw: [ogAudio("https://cdn.example.com/og.mp3"), rssLink(FEED)],
-      }),
-      deps
-    );
-
-    expect(found).toMatchObject({ source: "og_audio" });
-    expect(requests).toEqual([]);
-  });
-
-  test("JSON-LD comes before the feed", async () => {
-    const { deps, requests } = socialFetch(() => undefined);
-
-    expect(
-      await resolveEnclosure(
+      const found = yield* enclosureFor(
         input(EPISODE, {
           entities: [
             episodeJsonLd({ contentUrl: "https://cdn.example.com/ld.mp3" }),
           ],
-          raw: [rssLink(FEED)],
+          raw: [ogAudio("https://cdn.example.com/og.mp3"), rssLink(FEED)],
         }),
         deps
-      )
-    ).toMatchObject({ source: "json_ld" });
-    expect(requests).toEqual([]);
-  });
+      );
 
-  test("a feed link to a private address is refused", async () => {
-    const { deps, requests } = socialFetch(() => xml(fixture("rss.xml")), {
-      addresses: ["10.0.0.5"],
-    });
+      expect(found).toMatchObject({ source: "og_audio" });
+      expect(requests).toEqual([]);
+    })
+  );
 
-    expect(
-      await resolveEnclosure(input(EPISODE, { raw: [rssLink(FEED)] }), deps)
-    ).toBeNull();
-    expect(requests).toEqual([]);
-  });
+  it.live("JSON-LD comes before the feed", () =>
+    Effect.gen(function* () {
+      const { deps, requests } = socialFetch(() => undefined);
+
+      expect(
+        yield* enclosureFor(
+          input(EPISODE, {
+            entities: [
+              episodeJsonLd({ contentUrl: "https://cdn.example.com/ld.mp3" }),
+            ],
+            raw: [rssLink(FEED)],
+          }),
+          deps
+        )
+      ).toMatchObject({ source: "json_ld" });
+      expect(requests).toEqual([]);
+    })
+  );
+
+  it.live("a feed link to a private address is refused", () =>
+    Effect.gen(function* () {
+      const { deps, requests } = socialFetch(() => xml(fixture("rss.xml")), {
+        addresses: ["10.0.0.5"],
+      });
+
+      expect(
+        yield* enclosureFor(input(EPISODE, { raw: [rssLink(FEED)] }), deps)
+      ).toBeNull();
+      expect(requests).toEqual([]);
+    })
+  );
 });

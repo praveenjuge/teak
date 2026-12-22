@@ -1,7 +1,6 @@
 import { SAFE_FETCH_MAX_DURATION_MS } from "@teak/shared/files/ssrf";
 import { Effect } from "effect";
 import { FETCHER_JOB_HEADER } from "../../fetcher/src/protocol";
-import { runOpEffect } from "../opFailure";
 import { Containers } from "../services/containers";
 import {
   CONTAINER_START_ALLOWANCE_MS,
@@ -65,12 +64,3 @@ export const fetcherPost = (
   fetcherJson(path, body, timeoutMs).pipe(
     Effect.provide(Containers.layer(env, random))
   );
-
-export const postToFetcher = (
-  env: LinkFetcherEnv,
-  path: string,
-  body: unknown,
-  random: () => number = Math.random,
-  timeoutMs = DEFAULT_TIMEOUT_MS
-): Promise<Response> =>
-  runOpEffect(fetcherPost(env, path, body, random, timeoutMs));

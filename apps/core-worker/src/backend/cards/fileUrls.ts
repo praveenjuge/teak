@@ -11,8 +11,9 @@ import {
   parseFilesKeyPrefix,
 } from "@teak/shared/files/storage";
 import { Data, Effect } from "effect";
-import { buildImageSigningPayload, hmacSha256HexEffect } from "../../protocol";
+import { buildImageSigningPayload } from "../../protocol";
 import { readSecret, readText, settings } from "../../services/config";
+import { hmacSha256Hex } from "../../services/crypto";
 import type { ReadEnv } from "../reads/context";
 
 // Signed file links, in 6-hour expiry buckets, so the same file signed in
@@ -89,7 +90,7 @@ const signingConfig = (
 };
 
 const hmac = (secret: string, payload: string) =>
-  hmacSha256HexEffect(secret, payload);
+  hmacSha256Hex(secret, payload);
 
 const signObjectUrl = Effect.fnUntraced(function* (
   env: ReadEnv,
@@ -165,15 +166,3 @@ export const imageUrl = (
   key && isInNamespace(env, key)
     ? signImageUrl(env, key, rendition)
     : Effect.succeed(null);
-
-export const tryResolveObjectUrl = (
-  ...args: Parameters<typeof objectUrl>
-): Promise<string | null> => Effect.runPromise(objectUrl(...args));
-
-export const resolveDownloadUrl = (
-  ...args: Parameters<typeof downloadUrl>
-): Promise<string | null> => Effect.runPromise(downloadUrl(...args));
-
-export const tryResolveImageUrl = (
-  ...args: Parameters<typeof imageUrl>
-): Promise<string | null> => Effect.runPromise(imageUrl(...args));

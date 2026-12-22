@@ -77,16 +77,11 @@ const resizeEffect = Effect.fn("resizeWithPhoton")(function* (
   );
 });
 
-export const resizeWithPhoton = (
-  asset: FetchedAsset,
-  width: number
-): FetchedAsset | null => Effect.runSync(resizeEffect(asset, width));
-
 export const createPhotonResizer = (
   wasm: Uint8Array<ArrayBuffer>
 ): ResizeImage => {
   if (!initPhoton.initialized) {
     initPhoton.sync({ module: new WebAssembly.Module(wasm) });
   }
-  return (asset, width) => Effect.runPromise(resizeEffect(asset, width));
+  return resizeEffect;
 };

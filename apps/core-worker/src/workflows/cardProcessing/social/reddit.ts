@@ -251,9 +251,3 @@ export const redditPost = (
     }
     return fromRedditJson(url, post);
   });
-
-export const fetchRedditPost = (
-  url: string,
-  deps: RemoteFetchDeps
-): Promise<SocialPostMetadata | null> =>
-  Effect.runPromise(redditPost(url, deps));

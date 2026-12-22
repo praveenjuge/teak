@@ -342,7 +342,7 @@ export const reportAuthFailures = Effect.fn("crons.reportAuthFailures")(
     }));
     for (let start = 0; start < items.length; start += 100) {
       const batch = items.slice(start, start + 100);
-      yield* Effect.tryPromise(() => sendCronEvents(env, batch));
+      yield* sendCronEvents(env, batch);
     }
     return items.length;
   }

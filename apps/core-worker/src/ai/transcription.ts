@@ -2,6 +2,7 @@ import { Effect, Layer } from "effect";
 import { AiError, TranscriptionModel } from "effect/ai";
 import { tryCall } from "../boundary/call";
 import { errorMessage } from "../errors";
+import { OpFailure } from "../opFailure";
 import { FILES_TRANSCRIPT_MAX_BYTES } from "../protocol";
 import { isAudioDecodeError } from "./transcript";
 
@@ -14,7 +15,10 @@ import { isAudioDecodeError } from "./transcript";
 
 export type OpenRecording = (
   key: string
-) => Promise<{ body: ReadableStream; contentType: string | null }>;
+) => Effect.Effect<
+  { body: ReadableStream; contentType: string | null },
+  OpFailure | { readonly cause: unknown }
+>;
 
 export interface WorkersAiTranscriptionOptions {
   readonly openRecording: OpenRecording;
@@ -65,17 +69,17 @@ const audioOf = (
     });
   }
   if (data instanceof URL && data.protocol === BUCKET_PROTOCOL) {
-    return Effect.tryPromise({
-      try: () => open(decodeURIComponent(data.pathname)),
-      catch: (cause) =>
-        fail(
+    return open(decodeURIComponent(data.pathname)).pipe(
+      Effect.mapError((error) => {
+        const cause = error instanceof OpFailure ? error : error.cause;
+        return fail(
           "transcribe",
           new AiError.InvalidUserInputError({
             description: `recording_unreadable: ${errorMessage(cause)}`,
           }),
           cause
-        ),
-    }).pipe(
+        );
+      }),
       Effect.map(({ body, contentType }) => ({
         body,
         contentType: mediaType || contentType || "audio/mpeg",

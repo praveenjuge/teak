@@ -11,9 +11,9 @@ import type { Fragment } from "effect/sql/Statement";
 import { cardEmbeddings, cards, cardTextContents } from "../vault/schema";
 import type { WriteContext } from "../writes/context";
 import type { AlarmJob, AlarmReadContext } from "./alarm";
-import { causeMessage, runRejectingAsThrown } from "./causeMessage";
+import { causeMessage } from "./causeMessage";
 import type { BackgroundContext, BackgroundEnv } from "./context";
-import { callCoreOp, isCoreConfigured } from "./core";
+import { coreOp, isCoreConfigured } from "./core";
 import { buildEmbeddingText, embeddingHash } from "./embeddingText";
 
 // Search by meaning's ledger, kept up by the vault's alarm. A card write marks
@@ -254,29 +254,21 @@ const recordFailures = Effect.fnUntraced(function* (
   }
 });
 
-const attempt = <A>(run: () => PromiseLike<A>) =>
-  Effect.tryPromise({
-    try: run,
-    catch: (e) => e,
-  });
-
 const deleteVectorIds = Effect.fnUntraced(function* (
   env: BackgroundEnv,
   shard: number,
   ids: string[]
 ) {
   for (let start = 0; start < ids.length; start += VECTOR_DELETE_MAX_IDS) {
-    const outcome = yield* attempt(() =>
-      callCoreOp(
-        env,
-        (core) =>
-          core.vectorDelete({
-            ids: ids.slice(start, start + VECTOR_DELETE_MAX_IDS),
-            shard,
-          }),
-        { timeoutMs: 30_000 }
-      )
-    );
+    const outcome = yield* coreOp(
+      env,
+      (core) =>
+        core.vectorDelete({
+          ids: ids.slice(start, start + VECTOR_DELETE_MAX_IDS),
+          shard,
+        }),
+      { timeoutMs: 30_000 }
+    ).pipe(Effect.mapError(({ cause }) => cause));
     if (outcome.kind !== "ok") {
       return yield* Effect.fail(new Error(`vector_delete_${outcome.code}`));
     }
@@ -305,7 +297,7 @@ export const dueCardsEmbedding = Effect.fn("dueCardsEmbedding")(function* (
         return;
       }
       const text = item.text;
-      const hash = yield* attempt(() => embeddingHash(text, item.type));
+      const hash = yield* embeddingHash(text, item.type);
       if (hash !== item.hash) {
         toEmbed.push({ hash, item });
         return;
@@ -338,22 +330,20 @@ export const dueCardsEmbedding = Effect.fn("dueCardsEmbedding")(function* (
       if (!namespace) {
         return yield* Effect.fail(new Error("vector_namespace_invalid"));
       }
-      const outcome = yield* attempt(() =>
-        callCoreOp(
-          bg.env,
-          (core) =>
-            core.embedUpsert({
-              items: batch.map(({ item }) => ({
-                id: item.cardId,
-                text: item.text,
-                type: item.type,
-              })),
-              namespace,
-              shard: CURRENT_VECTOR_SHARD,
-            }),
-          { timeoutMs: 60_000 }
-        )
-      );
+      const outcome = yield* coreOp(
+        bg.env,
+        (core) =>
+          core.embedUpsert({
+            items: batch.map(({ item }) => ({
+              id: item.cardId,
+              text: item.text,
+              type: item.type,
+            })),
+            namespace,
+            shard: CURRENT_VECTOR_SHARD,
+          }),
+        { timeoutMs: 60_000 }
+      ).pipe(Effect.mapError(({ cause }) => cause));
       if (outcome.kind !== "ok") {
         return yield* Effect.fail(new Error(`embed_upsert_${outcome.code}`));
       }
@@ -395,9 +385,6 @@ export const dueCardsEmbedding = Effect.fn("dueCardsEmbedding")(function* (
     );
   }
 });
-
-export const embedDueCards = (bg: BackgroundContext): Promise<void> =>
-  runRejectingAsThrown(dueCardsEmbedding(bg));
 
 export const tombstonedVectorsDeletion = Effect.fn("tombstonedVectorsDeletion")(
   function* (bg: BackgroundContext) {
@@ -459,9 +446,6 @@ export const tombstonedVectorsDeletion = Effect.fn("tombstonedVectorsDeletion")(
     );
   }
 );
-
-export const deleteTombstonedVectors = (bg: BackgroundContext): Promise<void> =>
-  runRejectingAsThrown(tombstonedVectorsDeletion(bg));
 
 const nextEmbeddingAt = Effect.fnUntraced(function* (
   ctx: AlarmReadContext

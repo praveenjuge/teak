@@ -8,7 +8,6 @@ import {
   asGlobalFailure,
   type GlobalDatabaseFailed,
 } from "../../services/globalDatabase";
-import { runRejectingAsThrown } from "../background/causeMessage";
 import { billingSubscriptions, users } from "../global/schema";
 import { appBaseUrl as appBaseUrlFor } from "../reads/appUrl";
 import type { ReadContext, ReadEnv } from "../reads/context";
@@ -59,11 +58,6 @@ export const ownerRow = Effect.fn("profile.ownerRow")(function* (
   return rows[0] ?? null;
 });
 
-export const readOwnerRow = (
-  ctx: Pick<ReadContext, "global">,
-  teakUserId: string
-): Promise<UserDoc | null> => runRejectingAsThrown(ownerRow(ctx, teakUserId));
-
 export interface SessionProfileUser {
   _id: string;
   email: string;
@@ -101,10 +95,6 @@ export const profileOf = Effect.fn("profile.session")(function* (
   };
   return profile;
 });
-
-export const sessionProfile = (
-  ctx: Pick<ReadContext, "global" | "session" | "teakUserId">
-): Promise<SessionProfileUser | null> => runRejectingAsThrown(profileOf(ctx));
 
 /**
  * Polar's `getCurrentSubscription`: the customer's one subscription that
@@ -149,12 +139,6 @@ export const currentSubscription = Effect.fn("profile.currentSubscription")(
   }
 );
 
-export const readCurrentSubscription = (
-  ctx: Pick<ReadContext, "global" | "now">,
-  userId: string
-): Promise<SubscriptionDoc | null> =>
-  runRejectingAsThrown(currentSubscription(ctx, userId));
-
 export const cardEntitlement = (
   ctx: Pick<ReadContext, "env" | "global" | "now">,
   userId: string
@@ -165,11 +149,6 @@ export const cardEntitlement = (
         currentSubscription(ctx, userId),
         isApprovedActiveSubscription
       );
-
-export const readCardEntitlement = (
-  ctx: Pick<ReadContext, "env" | "global" | "now">,
-  userId: string
-): Promise<boolean> => runRejectingAsThrown(cardEntitlement(ctx, userId));
 
 export const readFreeCardAllowance = Effect.fnUntraced(function* (
   ctx: Pick<ReadContext, "vault">
@@ -196,11 +175,6 @@ export const cardAllowance = Effect.fn("profile.cardAllowance")(function* (
     canCreateCard: hasPremium || canCreateCard,
   };
 });
-
-export const readCardAllowance = (
-  ctx: Pick<ReadContext, "env" | "global" | "now" | "vault">,
-  userId: string
-) => runRejectingAsThrown(cardAllowance(ctx, userId));
 
 export const readAccountLocale = (
   ctx: Pick<ReadContext, "vault">

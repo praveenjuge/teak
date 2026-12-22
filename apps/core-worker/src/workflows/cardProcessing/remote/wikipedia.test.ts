@@ -1,9 +1,11 @@
 import { describe, expect, test } from "bun:test";
+import { it, runTest } from "@teak/effect-test";
+import { Effect } from "effect";
 import { richSiteJson } from "../../../test/richSites";
 import { jsonResponse, socialFetch } from "../../../test/socialFetch";
 import {
-  fetchWikipediaDetails,
   parseWikipediaUrl,
+  wikipediaDetails,
   wikipediaSummaryUrl,
 } from "./wikipedia";
 
@@ -56,58 +58,64 @@ describe("parseWikipediaUrl", () => {
 });
 
 describe("fetchWikipediaDetails", () => {
-  test("reads the description, lead image, last edit and extract", async () => {
-    const fixture = richSiteJson("wikipedia-en.json");
-    const { deps, requests } = answer(SUMMARY, fixture);
+  it.live("reads the description, lead image, last edit and extract", () =>
+    Effect.gen(function* () {
+      const fixture = richSiteJson("wikipedia-en.json");
+      const { deps, requests } = answer(SUMMARY, fixture);
 
-    const details = await fetchWikipediaDetails(ARTICLE, deps);
+      const details = yield* wikipediaDetails(ARTICLE, deps);
 
-    expect(requests).toEqual([SUMMARY]);
-    expect(details).toEqual({
-      source: "wikipedia",
-      facts: [
-        { label: "About", value: "English mathematician (1815–1852)" },
-        { label: "Updated", value: "Oct 15, 2026" },
-      ],
-      imageUrl: fixture.originalimage.source,
-      summary: fixture.extract,
-    });
-  });
+      expect(requests).toEqual([SUMMARY]);
+      expect(details).toEqual({
+        source: "wikipedia",
+        facts: [
+          { label: "About", value: "English mathematician (1815–1852)" },
+          { label: "Updated", value: "Oct 15, 2026" },
+        ],
+        imageUrl: fixture.originalimage.source,
+        summary: fixture.extract,
+      });
+    })
+  );
 
-  test("labels a disambiguation page and gives it no image", async () => {
-    const fixture = richSiteJson("wikipedia-disambiguation.json");
-    const { deps } = answer(
-      "https://en.wikipedia.org/api/rest_v1/page/summary/Mercury",
-      {
-        ...fixture,
-        thumbnail: { source: "https://upload.wikimedia.org/x.png" },
-      }
-    );
+  it.live("labels a disambiguation page and gives it no image", () =>
+    Effect.gen(function* () {
+      const fixture = richSiteJson("wikipedia-disambiguation.json");
+      const { deps } = answer(
+        "https://en.wikipedia.org/api/rest_v1/page/summary/Mercury",
+        {
+          ...fixture,
+          thumbnail: { source: "https://upload.wikimedia.org/x.png" },
+        }
+      );
 
-    const details = await fetchWikipediaDetails(
-      "https://en.wikipedia.org/wiki/Mercury",
-      deps
-    );
+      const details = yield* wikipediaDetails(
+        "https://en.wikipedia.org/wiki/Mercury",
+        deps
+      );
 
-    expect(details?.facts).toEqual([
-      { label: "Page", value: "Disambiguation" },
-      { label: "Updated", value: "Oct 13, 2026" },
-    ]);
-    expect(details?.imageUrl).toBeUndefined();
-  });
+      expect(details?.facts).toEqual([
+        { label: "Page", value: "Disambiguation" },
+        { label: "Updated", value: "Oct 13, 2026" },
+      ]);
+      expect(details?.imageUrl).toBeUndefined();
+    })
+  );
 
-  test("an image off Wikimedia is dropped", async () => {
-    const { deps } = answer(SUMMARY, {
-      description: "Test",
-      originalimage: { source: "https://attacker.example/x.png" },
-      thumbnail: { source: "http://upload.wikimedia.org/x.png" },
-      type: "standard",
-    });
+  it.live("an image off Wikimedia is dropped", () =>
+    Effect.gen(function* () {
+      const { deps } = answer(SUMMARY, {
+        description: "Test",
+        originalimage: { source: "https://attacker.example/x.png" },
+        thumbnail: { source: "http://upload.wikimedia.org/x.png" },
+        type: "standard",
+      });
 
-    const details = await fetchWikipediaDetails(ARTICLE, deps);
+      const details = yield* wikipediaDetails(ARTICLE, deps);
 
-    expect(details?.imageUrl).toBeUndefined();
-  });
+      expect(details?.imageUrl).toBeUndefined();
+    })
+  );
 
   test.each([
     ["a body that isn't JSON", () => new Response("<html>")],
@@ -115,26 +123,32 @@ describe("fetchWikipediaDetails", () => {
       "a body over 256 KiB",
       () => jsonResponse({ extract: "x".repeat(300 * 1024) }),
     ],
-  ])("%s gives nothing", async (_name: string, respond: () => Response) => {
-    const { deps } = socialFetch(() => respond());
+  ])("%s gives nothing", (_name: string, respond: () => Response) =>
+    runTest(
+      Effect.gen(function* () {
+        const { deps } = socialFetch(() => respond());
 
-    expect(await fetchWikipediaDetails(ARTICLE, deps)).toBeNull();
-  });
+        expect(yield* wikipediaDetails(ARTICLE, deps)).toBeNull();
+      })
+    )
+  );
 
-  test("a redirect to a private address is refused", async () => {
-    const { deps, requests } = socialFetch(
-      (url) =>
-        url === SUMMARY
-          ? Response.redirect("https://internal.example/", 302)
-          : jsonResponse({ description: "secret" }),
-      { addresses: ["93.184.216.34"] }
-    );
-    const resolveDns = async (hostname: string) =>
-      hostname === "internal.example" ? ["10.0.0.5"] : ["93.184.216.34"];
+  it.live("a redirect to a private address is refused", () =>
+    Effect.gen(function* () {
+      const { deps, requests } = socialFetch(
+        (url) =>
+          url === SUMMARY
+            ? Response.redirect("https://internal.example/", 302)
+            : jsonResponse({ description: "secret" }),
+        { addresses: ["93.184.216.34"] }
+      );
+      const resolveDns = async (hostname: string) =>
+        hostname === "internal.example" ? ["10.0.0.5"] : ["93.184.216.34"];
 
-    expect(
-      await fetchWikipediaDetails(ARTICLE, { ...deps, resolveDns })
-    ).toBeNull();
-    expect(requests).toEqual([SUMMARY]);
-  });
+      expect(
+        yield* wikipediaDetails(ARTICLE, { ...deps, resolveDns })
+      ).toBeNull();
+      expect(requests).toEqual([SUMMARY]);
+    })
+  );
 });

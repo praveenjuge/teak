@@ -1,9 +1,10 @@
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { Effect } from "effect";
 import { opRun } from "./ops";
+import { runObserved } from "./services/observability";
 import { runOp } from "./test/opsHarness";
 import { FakeBucket } from "./test/testsupport";
-import { callFilesOp } from "./workflows/filesOps";
+import { filesOp } from "./workflows/filesOps";
 
 const realFetch = globalThis.fetch;
 afterEach(() => {
@@ -177,10 +178,12 @@ describe("a Worker without its public origin", () => {
   });
 
   test("still runs ops that sign nothing", async () => {
-    const outcome = await callFilesOp(env(new FakeBucket()), {
-      op: "head-object",
-      params: { key: "users/u1/a.png" },
-    });
+    const outcome = await Effect.runPromise(
+      filesOp(env(new FakeBucket()), {
+        op: "head-object",
+        params: { key: "users/u1/a.png" },
+      })
+    );
     expect(outcome).toEqual({ data: { exists: false }, kind: "ok" });
   });
 
@@ -188,10 +191,12 @@ describe("a Worker without its public origin", () => {
     const errors = spyOn(console, "error").mockImplementation(() => undefined);
     try {
       await expect(
-        callFilesOp(env(new FakeBucket()), {
-          op: "analyze-image",
-          params: { sourceKey: "users/u1/a.png" },
-        })
+        runObserved(
+          filesOp(env(new FakeBucket()), {
+            op: "analyze-image",
+            params: { sourceKey: "users/u1/a.png" },
+          })
+        )
       ).rejects.toThrow("INTERNAL: internal_operation_failed");
       expect(JSON.stringify(errors.mock.calls)).toContain(
         "files_public_origin_not_configured"

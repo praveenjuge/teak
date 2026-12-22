@@ -54,7 +54,7 @@ export interface AccountContext {
   ) => Effect.Effect<A, E | ReadError | GlobalDatabaseFailed>;
 }
 
-export type AccountOutcome = Promise<unknown> | Effect.Effect<unknown, unknown>;
+export type AccountOutcome = Effect.Effect<unknown, unknown>;
 
 export interface AccountWrite<A = unknown> {
   args: AppArgs<A>;

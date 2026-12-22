@@ -64,18 +64,14 @@ export interface FetchedAsset {
 export interface PageArchiveDeps {
   fetchAsset: (
     url: string,
-    kind: "font" | "image",
-    signal?: AbortSignal
-  ) => Promise<FetchedAsset | null>;
-  fetchText: (
-    url: string,
-    signal?: AbortSignal
-  ) => Promise<FetchedAsset | null>;
+    kind: "font" | "image"
+  ) => Effect.Effect<FetchedAsset | null, unknown>;
+  fetchText: (url: string) => Effect.Effect<FetchedAsset | null, unknown>;
   images?: {
     resize: (
       asset: FetchedAsset,
       width: number
-    ) => Promise<FetchedAsset | null>;
+    ) => Effect.Effect<FetchedAsset | null, unknown>;
   };
 }
 
@@ -87,7 +83,6 @@ export interface BuildPageArchiveInput extends PageArchiveDeps {
   maxInputBytes?: number;
   maxRequests?: number;
   pageUrl: string;
-  signal?: AbortSignal;
   source: PageArchiveSource;
 }
 
@@ -491,9 +486,7 @@ const loadStylesheets = Effect.fnUntraced(function* (
       return null;
     }
     count += 1;
-    return yield* Effect.tryPromise((signal) =>
-      deps.fetchText(url, signal)
-    ).pipe(
+    return yield* deps.fetchText(url).pipe(
       Effect.flatMap((fetched) =>
         Effect.try(() => {
           if (
@@ -781,9 +774,7 @@ const fetchAssets = (
         if (!budget.take()) {
           return;
         }
-        const fetched = yield* Effect.tryPromise((signal) =>
-          deps.fetchAsset(url, kind, signal)
-        );
+        const fetched = yield* deps.fetchAsset(url, kind);
         if (!(fetched && budget.spend(fetched.body.byteLength))) {
           return;
         }
@@ -792,9 +783,9 @@ const fetchAssets = (
           kind === "image" &&
           images &&
           (fetched.width ?? 0) > PAGE_ARCHIVE_IMAGE_WIDTH
-            ? yield* Effect.tryPromise(() =>
-                images.resize(fetched, PAGE_ARCHIVE_IMAGE_WIDTH)
-              ).pipe(Effect.catch(() => Effect.succeed(null)))
+            ? yield* images
+                .resize(fetched, PAGE_ARCHIVE_IMAGE_WIDTH)
+                .pipe(Effect.orElseSucceed(() => null))
             : null;
         const encoded = yield* Effect.try(() => dataUri(resized ?? fetched));
         assets.set(url, { dataUri: encoded, kind, references: 0 });
@@ -950,11 +941,3 @@ export const pageArchive = Effect.fnUntraced(function* (
     dropIndex += 1;
   }
 });
-
-export const buildPageArchive = (
-  input: BuildPageArchiveInput
-): Promise<PageArchive> =>
-  Effect.runPromise(
-    pageArchive(input).pipe(Effect.mapError((error) => error.cause)),
-    { signal: input.signal }
-  );

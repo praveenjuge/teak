@@ -9,7 +9,7 @@ import { Hex } from "effect/encoding";
 // value, safe to share between requests on Workers) and need nothing.
 // Randomness uses a provided SecureRandom when there is one, so tests can
 // seed it, and WebCrypto's otherwise. Code that is not on Effect yet runs
-// through `runCrypto` / `runCryptoSync`.
+// through `runCryptoSync`.
 
 export type CryptoServices =
   | Digest.Digest
@@ -26,11 +26,6 @@ export const cryptoLayer: Layer.Layer<CryptoServices> = Layer.mergeAll(
 export const cryptoContext = Effect.runSync(
   Layer.buildWithScope(cryptoLayer, Scope.makeUnsafe())
 );
-
-export const runCrypto = <A>(
-  effect: Effect.Effect<A, never, CryptoServices>
-): Promise<A> =>
-  Effect.runPromise(Effect.provideContext(effect, cryptoContext));
 
 export const runCryptoSync = <A>(
   effect: Effect.Effect<A, never, CryptoServices>

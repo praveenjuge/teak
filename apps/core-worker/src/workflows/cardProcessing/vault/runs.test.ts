@@ -5,7 +5,7 @@ import {
   type BackgroundEnv,
   backgroundContext,
 } from "../../../backend/background/context";
-import { completeRun, flushOutbox } from "../../../backend/background/dispatch";
+import { completeRun, outboxFlush } from "../../../backend/background/dispatch";
 import { fakeCoreBindings } from "../../../backend/test/coreBindings";
 import { serveVault } from "../../../backend/test/fakeCore";
 import {
@@ -95,7 +95,7 @@ const endRun = async (
   status: "complete" | "errored",
   error?: string
 ) => {
-  await flushOutbox(bg());
+  await Effect.runPromise(outboxFlush(bg()));
   const run = runs(id).find((row) => row.state === "sent");
   await Effect.runPromise(
     bg().writing((ctx) =>
@@ -147,7 +147,7 @@ describe("a card's run", () => {
     ]);
     expect(card(id)?.aiTags).toEqual(["dessert"]);
 
-    await flushOutbox(bg());
+    await Effect.runPromise(outboxFlush(bg()));
     const reset = card(id);
     expect(reset?.aiTags).toBeUndefined();
     expect(reset?.aiSummary).toBeUndefined();
@@ -207,7 +207,7 @@ describe("a card's run", () => {
       content: "https://example.com/post",
       type: "link",
     });
-    await flushOutbox(bg());
+    await Effect.runPromise(outboxFlush(bg()));
     await Effect.runPromise(
       bg().writing((ctx) =>
         ctx.docs.patch(vault.cards, id, {

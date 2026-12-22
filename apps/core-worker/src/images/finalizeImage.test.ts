@@ -1,7 +1,9 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect } from "bun:test";
+import { it } from "@teak/effect-test";
 import { Effect } from "effect";
 import { MediaStoreFailed } from "../media/mediaJobs";
 import { OpFailure } from "../opFailure";
+import { failed, failureText } from "../test/effects";
 import {
   FakeBucket,
   fakeRendererPool,
@@ -10,7 +12,7 @@ import {
   rendererError,
   rendererResponse,
 } from "../test/testsupport";
-import { finalizeImage, finalizeImageUpload } from "./finalizeImage";
+import { finalizeImage } from "./finalizeImage";
 import { ImageFetchFailed } from "./imageFacts";
 
 const SECRET = "finalize-test-secret";
@@ -54,7 +56,7 @@ const makeEnv = ({
         return Promise.resolve({ ...info, fileSize: bytes.length });
       },
     },
-  } as unknown as Parameters<typeof finalizeImageUpload>[0] & {
+  } as unknown as Parameters<typeof finalizeImage>[0] & {
     rendererCalls: RendererCall[];
   };
 };
@@ -62,12 +64,12 @@ const makeEnv = ({
 const failingProbe = (async () =>
   new Response(null, { status: 503 })) as typeof fetch;
 
-const runOp = async (
+const runOp = (
   env: ReturnType<typeof makeEnv>,
   params: Record<string, unknown> = {},
   imageFetch: typeof fetch = failingProbe
 ) =>
-  await finalizeImageUpload(
+  finalizeImage(
     env,
     {
       destinationKey: DEST_KEY,
@@ -80,196 +82,228 @@ const runOp = async (
   );
 
 describe("finalize-image-upload", () => {
-  test("commits a decodable image and returns trusted facts", async () => {
-    const env = makeEnv({ info: { format: "png", height: 24, width: 32 } });
-    const result = await runOp(env);
+  it.live("commits a decodable image and returns trusted facts", () =>
+    Effect.gen(function* () {
+      const env = makeEnv({ info: { format: "png", height: 24, width: 32 } });
+      const result = yield* runOp(env);
 
-    expect(result.decodedFormat).toBe("image/png");
-    expect(result.width).toBe(32);
-    expect(result.height).toBe(24);
-    expect(result.destinationKey).toBe(DEST_KEY);
-    expect(result.storedFileSize).toBe(makePng(32, 24).length);
-    expect((env.BUCKET as unknown as FakeBucket).storedBytes(DEST_KEY)).toEqual(
-      makePng(32, 24)
-    );
-    const put =
-      (env.BUCKET as unknown as FakeBucket).puts.find(
-        (entry) => entry.key === DEST_KEY
-      ) ?? null;
-    expect(put?.httpMetadata).toEqual({ contentType: "image/png" });
-  });
+      expect(result.decodedFormat).toBe("image/png");
+      expect(result.width).toBe(32);
+      expect(result.height).toBe(24);
+      expect(result.destinationKey).toBe(DEST_KEY);
+      expect(result.storedFileSize).toBe(makePng(32, 24).length);
+      expect(
+        (env.BUCKET as unknown as FakeBucket).storedBytes(DEST_KEY)
+      ).toEqual(makePng(32, 24));
+      const put =
+        (env.BUCKET as unknown as FakeBucket).puts.find(
+          (entry) => entry.key === DEST_KEY
+        ) ?? null;
+      expect(put?.httpMetadata).toEqual({ contentType: "image/png" });
+    })
+  );
 
-  test("rejects spoofed MIME types that do not decode as images", async () => {
-    const env = makeEnv({
-      contentType: "text/plain",
-      info: { format: "text", height: 10, width: 10 },
-    });
-    await expect(runOp(env)).rejects.toThrow("not_an_image");
-  });
+  it.live("rejects spoofed MIME types that do not decode as images", () =>
+    Effect.gen(function* () {
+      const env = makeEnv({
+        contentType: "text/plain",
+        info: { format: "text", height: 10, width: 10 },
+      });
+      expect(yield* failureText(runOp(env))).toContain("not_an_image");
+    })
+  );
 
-  test("stores the decoded image type instead of client upload metadata", async () => {
-    const env = makeEnv({
-      contentType: "image/png",
-      info: { format: "jpeg", height: 24, width: 32 },
-    });
-    const result = await runOp(env);
-    const put = (env.BUCKET as unknown as FakeBucket).puts.find(
-      (entry) => entry.key === DEST_KEY
-    );
+  it.live(
+    "stores the decoded image type instead of client upload metadata",
+    () =>
+      Effect.gen(function* () {
+        const env = makeEnv({
+          contentType: "image/png",
+          info: { format: "jpeg", height: 24, width: 32 },
+        });
+        const result = yield* runOp(env);
+        const put = (env.BUCKET as unknown as FakeBucket).puts.find(
+          (entry) => entry.key === DEST_KEY
+        );
 
-    expect(result.decodedFormat).toBe("image/jpeg");
-    expect(result.storedMimeType).toBe("image/jpeg");
-    expect(put?.httpMetadata?.contentType).toBe("image/jpeg");
-  });
+        expect(result.decodedFormat).toBe("image/jpeg");
+        expect(result.storedMimeType).toBe("image/jpeg");
+        expect(put?.httpMetadata?.contentType).toBe("image/jpeg");
+      })
+  );
 
-  test("never decodes a small file whose header declares too many pixels", async () => {
-    // 2100×2100 of one colour compresses to a few kilobytes; decoding it
-    // needs tens of megabytes, and 8000×8000 needs 580 MB.
-    const bytes = makePng(2100, 2100);
-    expect(bytes.length).toBeLessThan(1024 * 1024);
-    const env = makeEnv({ bytes, info: new Error("decode failed") });
-    await expect(runOp(env)).rejects.toThrow("not_an_image");
-    expect(env.rendererCalls).toEqual([]);
-    expect(
-      (env.BUCKET as unknown as FakeBucket).storedBytes(DEST_KEY)
-    ).toBeNull();
-  });
+  it.live(
+    "never decodes a small file whose header declares too many pixels",
+    () =>
+      Effect.gen(function* () {
+        // 2100×2100 of one colour compresses to a few kilobytes; decoding it
+        // needs tens of megabytes, and 8000×8000 needs 580 MB.
+        const bytes = makePng(2100, 2100);
+        expect(bytes.length).toBeLessThan(1024 * 1024);
+        const env = makeEnv({ bytes, info: new Error("decode failed") });
+        expect(yield* failureText(runOp(env))).toContain("not_an_image");
+        expect(env.rendererCalls).toEqual([]);
+        expect(
+          (env.BUCKET as unknown as FakeBucket).storedBytes(DEST_KEY)
+        ).toBeNull();
+      })
+  );
 
-  test("rejects structurally plausible images with corrupt pixel data", async () => {
-    const bytes = makePng(32, 24).slice();
-    bytes[45] = ((bytes[45] ?? 0) + 1) % 256;
-    const env = makeEnv({
-      bytes,
-      info: new Error("decode failed"),
-    });
+  it.live("rejects structurally plausible images with corrupt pixel data", () =>
+    Effect.gen(function* () {
+      const bytes = makePng(32, 24).slice();
+      bytes[45] = ((bytes[45] ?? 0) + 1) % 256;
+      const env = makeEnv({
+        bytes,
+        info: new Error("decode failed"),
+      });
 
-    await expect(runOp(env)).rejects.toThrow("not_an_image");
-    expect(env.rendererCalls.map((call) => call.path)).toEqual([
-      "/animation/palette?frames=1",
-    ]);
-    expect(
-      (env.BUCKET as unknown as FakeBucket).storedBytes(DEST_KEY)
-    ).toBeNull();
-  });
+      expect(yield* failureText(runOp(env))).toContain("not_an_image");
+      expect(env.rendererCalls.map((call) => call.path)).toEqual([
+        "/animation/palette?frames=1",
+      ]);
+      expect(
+        (env.BUCKET as unknown as FakeBucket).storedBytes(DEST_KEY)
+      ).toBeNull();
+    })
+  );
 
-  test("accepts an image Cloudflare rejects once the renderer decodes it", async () => {
-    const env = makeEnv({
-      info: new Error("decode failed"),
-      renderer: () =>
-        rendererResponse({
-          facts: {
-            audioCodec: null,
-            durationSeconds: null,
-            format: "png_pipe",
-            hasAudio: false,
-            hasVideo: true,
-            height: 24,
-            videoCodec: "png",
-            width: 32,
-          },
-          palette: ["#112233"],
-        }),
-    });
-    const result = await runOp(env);
-    expect(result).toMatchObject({
-      decodedFormat: "image/png",
-      height: 24,
-      width: 32,
-    });
-  });
+  it.live(
+    "accepts an image Cloudflare rejects once the renderer decodes it",
+    () =>
+      Effect.gen(function* () {
+        const env = makeEnv({
+          info: new Error("decode failed"),
+          renderer: () =>
+            rendererResponse({
+              facts: {
+                audioCodec: null,
+                durationSeconds: null,
+                format: "png_pipe",
+                hasAudio: false,
+                hasVideo: true,
+                height: 24,
+                videoCodec: "png",
+                width: 32,
+              },
+              palette: ["#112233"],
+            }),
+        });
+        const result = yield* runOp(env);
+        expect(result).toMatchObject({
+          decodedFormat: "image/png",
+          height: 24,
+          width: 32,
+        });
+      })
+  );
 
-  test("an unreachable renderer fails the fallback for a retry, not as not_an_image", async () => {
-    const env = makeEnv({
-      info: new Error("decode failed"),
-      renderer: () => rendererError(500, "internal"),
-    });
-    await expect(runOp(env)).rejects.toMatchObject({
-      message: expect.stringContaining("renderer_unavailable"),
-    });
-  });
+  it.live(
+    "an unreachable renderer fails the fallback for a retry, not as not_an_image",
+    () =>
+      Effect.gen(function* () {
+        const env = makeEnv({
+          info: new Error("decode failed"),
+          renderer: () => rendererError(500, "internal"),
+        });
+        expect(yield* failed(runOp(env))).toMatchObject({
+          message: expect.stringContaining("renderer_unavailable"),
+        });
+      })
+  );
 
-  test("rejects oversized dimensions", async () => {
-    const env = makeEnv({
-      info: { format: "jpeg", height: 24_000, width: 20_000 },
-    });
-    await expect(runOp(env)).rejects.toThrow("image_dimensions_too_large");
-  });
+  it.live("rejects oversized dimensions", () =>
+    Effect.gen(function* () {
+      const env = makeEnv({
+        info: { format: "jpeg", height: 24_000, width: 20_000 },
+      });
+      expect(yield* failureText(runOp(env))).toContain(
+        "image_dimensions_too_large"
+      );
+    })
+  );
 
-  test("detects source changes between upload and finalization", async () => {
-    const env = makeEnv({ info: { format: "png", height: 24, width: 32 } });
-    await expect(runOp(env, { expectedSize: 999_999 })).rejects.toThrow(
-      "source_changed"
-    );
-  });
+  it.live("detects source changes between upload and finalization", () =>
+    Effect.gen(function* () {
+      const env = makeEnv({ info: { format: "png", height: 24, width: 32 } });
+      expect(
+        yield* failureText(runOp(env, { expectedSize: 999_999 }))
+      ).toContain("source_changed");
+    })
+  );
 
-  test("refuses to promote bytes replaced after decode verification", async () => {
-    const bucket = new FakeBucket();
-    const png = makePng(32, 24);
-    bucket.objects.set(SOURCE_KEY, {
-      bytes: png,
-      httpMetadata: { contentType: "image/png" },
-    });
-    let decodeCount = 0;
-    const env = {
-      BUCKET: bucket as unknown as R2Bucket,
-      FILES_SIGNING_SECRET: SECRET,
-      IMAGES: {
-        info: (stream: ReadableStream<Uint8Array>) => {
-          decodeCount += 1;
-          void stream.cancel();
-          if (decodeCount === 1) {
-            bucket.objects.set(SOURCE_KEY, {
-              bytes: new TextEncoder().encode("malicious replacement"),
-              httpMetadata: { contentType: "text/plain" },
+  it.live("refuses to promote bytes replaced after decode verification", () =>
+    Effect.gen(function* () {
+      const bucket = new FakeBucket();
+      const png = makePng(32, 24);
+      bucket.objects.set(SOURCE_KEY, {
+        bytes: png,
+        httpMetadata: { contentType: "image/png" },
+      });
+      let decodeCount = 0;
+      const env = {
+        BUCKET: bucket as unknown as R2Bucket,
+        FILES_SIGNING_SECRET: SECRET,
+        IMAGES: {
+          info: (stream: ReadableStream<Uint8Array>) => {
+            decodeCount += 1;
+            void stream.cancel();
+            if (decodeCount === 1) {
+              bucket.objects.set(SOURCE_KEY, {
+                bytes: new TextEncoder().encode("malicious replacement"),
+                httpMetadata: { contentType: "text/plain" },
+              });
+            }
+            return Promise.resolve({
+              fileSize: png.length,
+              format: "png",
+              height: 24,
+              width: 32,
             });
-          }
-          return Promise.resolve({
-            fileSize: png.length,
-            format: "png",
-            height: 24,
-            width: 32,
-          });
+          },
         },
-      },
-    } as unknown as Parameters<typeof finalizeImageUpload>[0] & {
-      rendererCalls: RendererCall[];
-    };
+      } as unknown as Parameters<typeof finalizeImage>[0] & {
+        rendererCalls: RendererCall[];
+      };
 
-    await expect(runOp(env)).rejects.toThrow("source_changed");
-    expect(bucket.storedBytes(DEST_KEY)).toBeNull();
-  });
+      expect(yield* failureText(runOp(env))).toContain("source_changed");
+      expect(bucket.storedBytes(DEST_KEY)).toBeNull();
+    })
+  );
 });
 
 describe("finalizeImage failures", () => {
-  test("a failed copy is a MediaStoreFailed, thrown as its cause by the op", async () => {
-    const env = makeEnv({ info: { format: "png", height: 24, width: 32 } });
-    const putError = new Error("r2 put down");
-    (env.BUCKET as unknown as { put: () => Promise<never> }).put = () =>
-      Promise.reject(putError);
+  it.live(
+    "a failed copy is a MediaStoreFailed, thrown as its cause by the op",
+    () =>
+      Effect.gen(function* () {
+        const env = makeEnv({ info: { format: "png", height: 24, width: 32 } });
+        const putError = new Error("r2 put down");
+        (env.BUCKET as unknown as { put: () => Promise<never> }).put = () =>
+          Promise.reject(putError);
 
-    const failure = await Effect.runPromise(
-      Effect.flip(
-        finalizeImage(
-          env,
-          { destinationKey: DEST_KEY, sourceKey: SOURCE_KEY },
-          "https://files.teakvault.com",
-          failingProbe,
-          NOW
-        )
-      )
-    );
-    expect(failure).toBeInstanceOf(MediaStoreFailed);
-    expect((failure as MediaStoreFailed).key).toBe(DEST_KEY);
-    await expect(runOp(env)).rejects.toBe(putError);
-  });
+        const failure = yield* Effect.flip(
+          finalizeImage(
+            env,
+            { destinationKey: DEST_KEY, sourceKey: SOURCE_KEY },
+            "https://files.teakvault.com",
+            failingProbe,
+            NOW
+          )
+        );
+        expect(failure).toBeInstanceOf(MediaStoreFailed);
+        expect((failure as MediaStoreFailed).key).toBe(DEST_KEY);
+        expect(yield* failed(runOp(env))).toBe(putError);
+      })
+  );
 
-  test("an unreachable URL probe is an ImageFetchFailed", async () => {
-    const env = makeEnv({
-      info: { format: "image/svg+xml", height: 1, width: 1 },
-    });
-    const fetchError = new Error("probe offline");
-    const failure = await Effect.runPromise(
-      Effect.flip(
+  it.live("an unreachable URL probe is an ImageFetchFailed", () =>
+    Effect.gen(function* () {
+      const env = makeEnv({
+        info: { format: "image/svg+xml", height: 1, width: 1 },
+      });
+      const fetchError = new Error("probe offline");
+      const failure = yield* Effect.flip(
         finalizeImage(
           env,
           { destinationKey: DEST_KEY, sourceKey: SOURCE_KEY },
@@ -277,16 +311,16 @@ describe("finalizeImage failures", () => {
           (() => Promise.reject(fetchError)) as unknown as typeof fetch,
           NOW
         )
-      )
-    );
-    expect(failure).toBeInstanceOf(ImageFetchFailed);
-    expect((failure as ImageFetchFailed).cause).toBe(fetchError);
-  });
+      );
+      expect(failure).toBeInstanceOf(ImageFetchFailed);
+      expect((failure as ImageFetchFailed).cause).toBe(fetchError);
+    })
+  );
 
-  test("a changed source is OpFailure source_changed", async () => {
-    const env = makeEnv({ info: { format: "png", height: 24, width: 32 } });
-    const failure = await Effect.runPromise(
-      Effect.flip(
+  it.live("a changed source is OpFailure source_changed", () =>
+    Effect.gen(function* () {
+      const env = makeEnv({ info: { format: "png", height: 24, width: 32 } });
+      const failure = yield* Effect.flip(
         finalizeImage(
           env,
           {
@@ -298,9 +332,9 @@ describe("finalizeImage failures", () => {
           failingProbe,
           NOW
         )
-      )
-    );
-    expect(failure).toBeInstanceOf(OpFailure);
-    expect((failure as OpFailure).code).toBe("source_changed");
-  });
+      );
+      expect(failure).toBeInstanceOf(OpFailure);
+      expect((failure as OpFailure).code).toBe("source_changed");
+    })
+  );
 });

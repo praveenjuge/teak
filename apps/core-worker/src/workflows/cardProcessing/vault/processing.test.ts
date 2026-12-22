@@ -3,11 +3,12 @@ import { articleTextObjectKey } from "@teak/shared/article";
 import { documentTextObjectKey } from "@teak/shared/documentText";
 import { sha256Hex } from "@teak/shared/files/hash";
 import { filesCardKeyPrefix } from "@teak/shared/files/storage";
+import { Effect } from "effect";
 import {
   type BackgroundEnv,
   backgroundContext,
 } from "../../../backend/background/context";
-import { flushOutbox } from "../../../backend/background/dispatch";
+import { outboxFlush } from "../../../backend/background/dispatch";
 import * as globalSchema from "../../../backend/global/schema";
 import { fakeCoreBindings } from "../../../backend/test/coreBindings";
 import { bucketServing } from "../../../backend/test/coreOps";
@@ -343,7 +344,9 @@ describe("a run's writes", () => {
       outbox().find((row) => row.kind === "anchorPendingHighlights")
     ).toMatchObject({ params: { cardId: id }, state: "pending" });
     const { bucket, read } = bucketServing(markdown);
-    await flushOutbox(bg({ BUCKET: bucket, ...fakeCoreBindings().env }));
+    await Effect.runPromise(
+      outboxFlush(bg({ BUCKET: bucket, ...fakeCoreBindings().env }))
+    );
     expect(read).toEqual([textKey]);
     const [row] = documents(world, vault.highlights);
     expect(row).toMatchObject({

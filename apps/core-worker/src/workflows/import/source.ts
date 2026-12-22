@@ -11,19 +11,13 @@ import {
 } from "@teak/shared/markdown";
 import { Effect, Result } from "effect";
 import { tryCall } from "../../boundary/call";
-import {
-  InvalidOpInput,
-  OpFailure,
-  opError,
-  runOpEffect,
-} from "../../opFailure";
+import { InvalidOpInput, OpFailure, opError } from "../../opFailure";
 import {
   FILES_IMPORT_PAGE_BYTES,
   FILES_IMPORT_PAGE_ITEMS,
   type FilesImportIndexParams,
   type FilesImportIndexResult,
   type FilesImportMarkdownParams,
-  type FilesImportMarkdownResult,
 } from "../../protocol";
 import {
   ArchiveEntryTooLargeError,
@@ -215,10 +209,6 @@ export const importIndex = Effect.fn("importIndex")(function* (
     sourceEtag: meta.httpEtag,
   };
 });
-export const indexImportSource = (
-  bucket: R2Bucket,
-  input: unknown
-): Promise<FilesImportIndexResult> => runOpEffect(importIndex(bucket, input));
 
 export const importMarkdown = Effect.fn("importMarkdown")(function* (
   bucket: R2Bucket,
@@ -296,9 +286,3 @@ export const importMarkdown = Effect.fn("importMarkdown")(function* (
   }
   return yield* Effect.fail(error);
 });
-
-export const readImportMarkdown = (
-  bucket: R2Bucket,
-  input: unknown
-): Promise<FilesImportMarkdownResult> =>
-  runOpEffect(importMarkdown(bucket, input));

@@ -25,9 +25,14 @@ export interface InboundMessage {
   readonly to: string;
 }
 
+/** One log line about a delivery: outcomes and counts, never content. */
+export interface EmailLogEntry {
+  readonly event: string;
+  readonly [field: string]: unknown;
+}
+
 export interface Deps {
-  /** Structured log line: outcomes and counts only, never content. */
-  log: (entry: Record<string, unknown>) => void;
+  log: (entry: EmailLogEntry) => Effect.Effect<void>;
   /**
    * Stores one attachment at the key the backend planned; fails with what
    * the bucket threw, `ObjectWriteBlockedError` for an account being deleted.

@@ -149,24 +149,25 @@ export const emailDelivery = Effect.fn("email.delivery")(function* (
   env: InboundEmailEnv,
   deps: Deps
 ) {
-  const reject = (reason: string, rejection: string) => {
-    message.setReject(rejection);
-    deps.log({ event: "inbound_email", outcome: "rejected", reason });
-  };
+  const reject = (reason: string, rejection: string) =>
+    Effect.suspend(() => {
+      message.setReject(rejection);
+      return deps.log({ event: "inbound_email", outcome: "rejected", reason });
+    });
   if (
     !isSaveAddress(message.to, inboundEmailDomain(env.INBOUND_EMAIL_DOMAIN))
   ) {
-    return reject("unknown_address", REJECT_UNKNOWN_ADDRESS);
+    return yield* reject("unknown_address", REJECT_UNKNOWN_ADDRESS);
   }
   if (isAutomated(message)) {
-    return deps.log({
+    return yield* deps.log({
       event: "inbound_email",
       outcome: "skipped",
       reason: "automated",
     });
   }
   if (message.rawSize > MAX_MESSAGE_BYTES) {
-    return reject("too_big", REJECT_TOO_BIG);
+    return yield* reject("too_big", REJECT_TOO_BIG);
   }
   const inbound = env.BACKEND_INBOUND;
   if (!inbound) {
@@ -178,12 +179,12 @@ export const emailDelivery = Effect.fn("email.delivery")(function* (
     PostalMime.parse(message.raw)
   ).pipe(Effect.option);
   if (Option.isNone(parsed)) {
-    return reject("unreadable", REJECT_UNREADABLE);
+    return yield* reject("unreadable", REJECT_UNREADABLE);
   }
   const email = parsed.value;
   const verdict = verifySender(email);
   if (!verdict.ok) {
-    return reject(verdict.reason, REJECT_CANT_SAVE);
+    return yield* reject(verdict.reason, REJECT_CANT_SAVE);
   }
   const attachments = selectAttachments(email);
   const result = yield* ingestEmail(
@@ -197,9 +198,9 @@ export const emailDelivery = Effect.fn("email.delivery")(function* (
     )
   );
   if (result.kind === "unknown_sender") {
-    return reject("unknown_sender", REJECT_CANT_SAVE);
+    return yield* reject("unknown_sender", REJECT_CANT_SAVE);
   }
-  deps.log({
+  yield* deps.log({
     attachments: attachments.length,
     event: "inbound_email",
     outcome: result.status,
@@ -215,20 +216,13 @@ export const emailDelivery = Effect.fn("email.delivery")(function* (
     result.uploads,
     attachments
   );
-  deps.log({ event: "inbound_email_attachments", ...counts });
+  yield* deps.log({ event: "inbound_email_attachments", ...counts });
   if (isIncomplete(counts)) {
     return yield* new DeliveryError({ message: "attachments_incomplete" });
   }
 });
 
-/** {@link emailDelivery} as a Promise: rejects with its failure. */
-export const handleEmail = (
-  message: InboundMessage,
-  env: InboundEmailEnv,
-  deps: Deps
-): Promise<void> => Effect.runPromise(emailDelivery(message, env, deps));
-
 export const emailDeps = (putObject: Deps["putObject"]): Deps => ({
-  log: (entry) => console.log(JSON.stringify(entry)),
+  log: (entry) => Effect.logInfo(entry.event, entry),
   putObject,
 });

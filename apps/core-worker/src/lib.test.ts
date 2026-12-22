@@ -1,5 +1,7 @@
-import { describe, expect, test } from "bun:test";
-import { verifySignedFileRequest } from "./lib";
+import { describe, expect } from "bun:test";
+import { it } from "@teak/effect-test";
+import { Effect } from "effect";
+import { signedFileCheck } from "./lib";
 import { FILE_SIGNING_TEST_VECTOR } from "./protocol/testVectors";
 
 const {
@@ -18,59 +20,63 @@ describe("files proxy verification", () => {
     cd: "inline",
   };
 
-  test("accepts a valid unexpired token", async () => {
-    const result = await verifySignedFileRequest(SECRET, params, 1_699_999_999);
-    expect(result).toEqual({ ok: true });
-  });
+  it.live("accepts a valid unexpired token", () =>
+    Effect.gen(function* () {
+      const result = yield* signedFileCheck(SECRET, params, 1_699_999_999);
+      expect(result).toEqual({ ok: true });
+    })
+  );
 
-  test("rejects expired tokens", async () => {
-    const result = await verifySignedFileRequest(
-      SECRET,
-      { ...params, exp: "1700000001" },
-      1_700_000_002
-    );
-    expect(result).toMatchObject({ ok: false, status: 410 });
-  });
-
-  test("rejects tampered signatures", async () => {
-    for (const tampered of [
-      { ...params, sig: `${VECTOR_DIGEST.slice(0, -1)}0` },
-      { ...params, ct: "text/html" },
-      { ...params, cd: "attachment" },
-      { ...params, key: "users/other/cards/file/y.png" },
-    ]) {
-      const result = await verifySignedFileRequest(
+  it.live("rejects expired tokens", () =>
+    Effect.gen(function* () {
+      const result = yield* signedFileCheck(
         SECRET,
-        tampered,
-        1_699_999_999
+        { ...params, exp: "1700000001" },
+        1_700_000_002
       );
-      expect(result).toMatchObject({ ok: false, status: 403 });
-    }
-  });
+      expect(result).toMatchObject({ ok: false, status: 410 });
+    })
+  );
 
-  test("rejects missing or malformed parameters", async () => {
-    expect(
-      await verifySignedFileRequest(SECRET, { key: "", exp: EXP, sig: "00" })
-    ).toMatchObject({ ok: false, status: 401 });
-    expect(
-      await verifySignedFileRequest(SECRET, { key: KEY, exp: null, sig: "00" })
-    ).toMatchObject({ ok: false, status: 401 });
-    expect(
-      await verifySignedFileRequest(SECRET, { key: KEY, exp: EXP, sig: null })
-    ).toMatchObject({ ok: false, status: 401 });
-    expect(
-      await verifySignedFileRequest(SECRET, {
-        key: KEY,
-        exp: "nope",
-        sig: "00",
-      })
-    ).toMatchObject({ ok: false, status: 403 });
-    expect(
-      await verifySignedFileRequest(SECRET, {
-        key: KEY,
-        exp: "0x10",
-        sig: "zz",
-      })
-    ).toMatchObject({ ok: false, status: 403 });
-  });
+  it.live("rejects tampered signatures", () =>
+    Effect.gen(function* () {
+      for (const tampered of [
+        { ...params, sig: `${VECTOR_DIGEST.slice(0, -1)}0` },
+        { ...params, ct: "text/html" },
+        { ...params, cd: "attachment" },
+        { ...params, key: "users/other/cards/file/y.png" },
+      ]) {
+        const result = yield* signedFileCheck(SECRET, tampered, 1_699_999_999);
+        expect(result).toMatchObject({ ok: false, status: 403 });
+      }
+    })
+  );
+
+  it.live("rejects missing or malformed parameters", () =>
+    Effect.gen(function* () {
+      expect(
+        yield* signedFileCheck(SECRET, { key: "", exp: EXP, sig: "00" })
+      ).toMatchObject({ ok: false, status: 401 });
+      expect(
+        yield* signedFileCheck(SECRET, { key: KEY, exp: null, sig: "00" })
+      ).toMatchObject({ ok: false, status: 401 });
+      expect(
+        yield* signedFileCheck(SECRET, { key: KEY, exp: EXP, sig: null })
+      ).toMatchObject({ ok: false, status: 401 });
+      expect(
+        yield* signedFileCheck(SECRET, {
+          key: KEY,
+          exp: "nope",
+          sig: "00",
+        })
+      ).toMatchObject({ ok: false, status: 403 });
+      expect(
+        yield* signedFileCheck(SECRET, {
+          key: KEY,
+          exp: "0x10",
+          sig: "zz",
+        })
+      ).toMatchObject({ ok: false, status: 403 });
+    })
+  );
 });

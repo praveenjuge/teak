@@ -317,12 +317,6 @@ export const appReadAnswer = Effect.fn("appReadAnswer")(function* (
   );
 });
 
-export const runAppRead = (
-  read: AppRead,
-  ctx: ReadContext,
-  body: string
-): Promise<ReadResponse> => Effect.runPromise(appReadAnswer(read, ctx, body));
-
 export const DocumentId = Schema.String.check(
   Schema.isPattern(/^[0-9a-z]{31,37}$/u)
 );

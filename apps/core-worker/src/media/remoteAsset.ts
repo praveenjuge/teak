@@ -1,11 +1,11 @@
-import { isValidObjectKey } from "@teak/shared/files/storage";
-import { Effect } from "effect";
+import { Effect, Schema } from "effect";
 import {
   FETCHER_HEADERS,
   FETCHER_PATH,
   type FetcherRequest,
 } from "../../fetcher/src/protocol";
-import { InvalidOpInput, runOpEffect } from "../opFailure";
+import type { InvalidOpInput } from "../opFailure";
+import { boundedText, ObjectKey, opInput, type RawOpParams } from "../opParams";
 import {
   FILES_REMOTE_ASSET_MAX_BYTES,
   FILES_REMOTE_ASSET_MAX_URL_LENGTH,
@@ -33,32 +33,36 @@ export interface RemoteAssetEnv extends LinkFetcherEnv {
 
 const MAX_CONTENT_TYPE_LENGTH = 255;
 
+const readRemoteAsset = opInput(
+  Schema.Struct({
+    destinationKey: ObjectKey,
+    fallbackContentType: Schema.optional(
+      Schema.String.check(Schema.isMaxLength(MAX_CONTENT_TYPE_LENGTH))
+    ),
+    kind: Schema.Literals(["image", "video"]),
+    pageUrl: Schema.optional(
+      Schema.String.check(
+        Schema.makeFilter((url: string) => isRemoteAssetPageUrl(url))
+      )
+    ),
+    url: boundedText(FILES_REMOTE_ASSET_MAX_URL_LENGTH),
+  }),
+  "invalid_remote_asset_params"
+);
+
 export const parseRemoteAssetParams = (
-  params: Record<string, unknown>
-): FilesRemoteAssetParams => {
-  const { destinationKey, fallbackContentType, kind, pageUrl, url } = params;
-  if (
-    (kind !== "image" && kind !== "video") ||
-    typeof url !== "string" ||
-    !url ||
-    url.length > FILES_REMOTE_ASSET_MAX_URL_LENGTH ||
-    typeof destinationKey !== "string" ||
-    !isValidObjectKey(destinationKey) ||
-    (fallbackContentType !== undefined &&
-      (typeof fallbackContentType !== "string" ||
-        fallbackContentType.length > MAX_CONTENT_TYPE_LENGTH)) ||
-    !(pageUrl === undefined || isRemoteAssetPageUrl(pageUrl))
-  ) {
-    throw new InvalidOpInput("invalid_remote_asset_params");
-  }
-  return {
-    destinationKey,
-    kind,
-    url,
-    ...(fallbackContentType ? { fallbackContentType } : {}),
-    ...(pageUrl ? { pageUrl } : {}),
-  };
-};
+  params: RawOpParams
+): Effect.Effect<FilesRemoteAssetParams, InvalidOpInput> =>
+  Effect.map(
+    readRemoteAsset(params),
+    ({ destinationKey, fallbackContentType, kind, pageUrl, url }) => ({
+      destinationKey,
+      kind,
+      url,
+      ...(fallbackContentType ? { fallbackContentType } : {}),
+      ...(pageUrl ? { pageUrl } : {}),
+    })
+  );
 
 const positiveDimension = (value: string | null): number | undefined => {
   const parsed = Number(value);
@@ -158,10 +162,3 @@ export const remoteAsset = (
       ...(width && height ? { height, width } : {}),
     };
   });
-
-export const storeRemoteAsset = (
-  env: RemoteAssetEnv,
-  params: FilesRemoteAssetParams,
-  random: () => number = Math.random
-): Promise<FilesRemoteAssetResult> =>
-  runOpEffect(remoteAsset(env, params, random));

@@ -51,9 +51,6 @@ export const alarmJobs = Effect.fn("alarmJobs")(function* (
   }
 });
 
-export const runAlarmJobs = (bg: BackgroundContext): Promise<void> =>
-  Effect.runPromise(alarmJobs(bg));
-
 export const nextAlarmJobAt = Effect.fnUntraced(function* (
   ctx: AlarmReadContext
 ): Effect.fn.Return<number | null> {

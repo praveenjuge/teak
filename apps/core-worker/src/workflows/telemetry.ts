@@ -2,7 +2,7 @@ import type { PostHogBatch } from "@teak/api/posthog";
 import type { ServerEventCatalog } from "@teak/shared/analytics";
 import { Effect } from "effect";
 import { estimateWorkersAiCostUsd } from "../ai/aiPricing";
-import { aiUsageNow } from "../ai/aiUsage";
+import { AiUsage } from "../ai/aiUsage";
 import { errorMessage } from "../errors";
 import { filesOpErrorCode, isTransientFilesOpCode } from "../protocol";
 import {
@@ -21,7 +21,7 @@ import { causeOf, StepNonRetryable } from "./step";
 export const WORKERS_AI_PROVIDER = "cloudflare";
 
 export interface WorkflowTelemetry {
-  flush: () => Promise<void>;
+  flush: Effect.Effect<void>;
   record: <Name extends "$ai_generation" | "card_processing_completed">(
     event: Name,
     properties: ServerEventCatalog[Name],
@@ -35,7 +35,7 @@ export const createWorkflowTelemetry = (
 ): WorkflowTelemetry => {
   const batch: PostHogBatch = createWorkerBatch(env, options);
   return {
-    flush: () => Effect.runPromise(batch.flush.pipe(Effect.asVoid)),
+    flush: Effect.ignoreCause(batch.flush),
     record: (event, properties, distinctId) => {
       batch.capture({
         distinctId,
@@ -57,22 +57,21 @@ export const withWorkflowTelemetry = <A, E, R>(
   Effect.acquireUseRelease(
     Effect.sync(() => createWorkflowTelemetry(env)),
     use,
-    (telemetry) =>
-      Effect.promise(() => telemetry.flush().catch(() => undefined))
+    (telemetry) => telemetry.flush
   );
 
-interface AiUsage {
+interface TokenUsage {
   audioSeconds?: number;
   inputTokens?: number;
   outputTokens?: number;
 }
 
-const usageOf = (value: unknown): AiUsage | undefined =>
+const usageOf = (value: unknown): TokenUsage | undefined =>
   value && typeof value === "object" && "usage" in value
-    ? ((value as { usage?: AiUsage }).usage ?? undefined)
+    ? ((value as { usage?: TokenUsage }).usage ?? undefined)
     : undefined;
 
-const failureUsage = (error: unknown): AiUsage | undefined => {
+const failureUsage = (error: unknown): TokenUsage | undefined => {
   const cause = causeOf(error);
   return cause && typeof cause === "object" && "aiFacts" in cause
     ? usageOf((cause as { aiFacts?: unknown }).aiFacts)
@@ -86,8 +85,8 @@ export const observeAiGeneration = <A, E, R>(
 ): Effect.Effect<A, E, R> =>
   Effect.gen(function* () {
     const startedAt = Date.now();
-    const owner = (yield* aiUsageNow)?.userId;
-    const record = (usage: AiUsage | undefined, error?: unknown) =>
+    const owner = (yield* AiUsage)?.userId;
+    const record = (usage: TokenUsage | undefined, error?: unknown) =>
       telemetry.record(
         "$ai_generation",
         {

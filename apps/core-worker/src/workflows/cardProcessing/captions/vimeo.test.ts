@@ -1,10 +1,12 @@
 import { describe, expect, test } from "bun:test";
+import { it, runTest } from "@teak/effect-test";
+import { Effect } from "effect";
 import { jsonResponse, socialFetch } from "../../../test/socialFetch";
-import { fetchVideoCaptions } from "./index";
+import { lookupVideoCaptions } from "./index";
 import {
   chooseVimeoTrack,
-  fetchVimeoCaptions,
   parseVimeoUrl,
+  vimeoCaptions,
   vimeoTrackUrl,
 } from "./vimeo";
 
@@ -120,31 +122,33 @@ describe("vimeoTrackUrl", () => {
 });
 
 describe("fetchVimeoCaptions", () => {
-  test("reads the chosen track as the transcript", async () => {
-    const { deps, requests } = site({
-      [CONFIG]: () =>
-        jsonResponse(
-          config([
-            {
-              kind: "subtitles",
-              lang: "de",
-              url: "https://captions.vimeo.com/de.vtt",
-            },
-            { kind: "subtitles", lang: "en", url: TRACK },
-          ])
-        ),
-      [TRACK]: () => new Response(VTT),
-    });
+  it.live("reads the chosen track as the transcript", () =>
+    Effect.gen(function* () {
+      const { deps, requests } = site({
+        [CONFIG]: () =>
+          jsonResponse(
+            config([
+              {
+                kind: "subtitles",
+                lang: "de",
+                url: "https://captions.vimeo.com/de.vtt",
+              },
+              { kind: "subtitles", lang: "en", url: TRACK },
+            ])
+          ),
+        [TRACK]: () => new Response(VTT),
+      });
 
-    expect(await fetchVimeoCaptions({ id: "76979871" }, deps)).toEqual({
-      captions: {
-        auto: false,
-        language: "en",
-        text: "Here we make videos look good.",
-      },
-    });
-    expect(requests).toEqual([CONFIG, TRACK]);
-  });
+      expect(yield* vimeoCaptions({ id: "76979871" }, deps)).toEqual({
+        captions: {
+          auto: false,
+          language: "en",
+          text: "Here we make videos look good.",
+        },
+      });
+      expect(requests).toEqual([CONFIG, TRACK]);
+    })
+  );
 
   test.each([
     [
@@ -155,59 +159,71 @@ describe("fetchVimeoCaptions", () => {
         ),
       "no_captions",
     ],
-  ])("%s gives no transcript (%s)", async (_name, respond, reason) => {
-    const { deps, requests } = site({ [CONFIG]: respond });
+  ])("%s gives no transcript (%s)", (_name, respond, reason) =>
+    runTest(
+      Effect.gen(function* () {
+        const { deps, requests } = site({ [CONFIG]: respond });
 
-    expect<unknown>(await fetchVimeoCaptions({ id: "76979871" }, deps)).toEqual(
-      { reason }
-    );
-    expect(requests).toEqual([CONFIG]);
-  });
+        expect<unknown>(yield* vimeoCaptions({ id: "76979871" }, deps)).toEqual(
+          { reason }
+        );
+        expect(requests).toEqual([CONFIG]);
+      })
+    )
+  );
 
-  test("a redirect to a private address is refused", async () => {
-    const { deps } = socialFetch(
-      (url) =>
-        url === CONFIG
-          ? Response.redirect("https://internal.example/", 302)
-          : undefined,
-      { addresses: ["93.184.216.34"] }
-    );
-    const resolveDns = async (hostname: string) =>
-      hostname === "internal.example" ? ["10.0.0.5"] : ["93.184.216.34"];
+  it.live("a redirect to a private address is refused", () =>
+    Effect.gen(function* () {
+      const { deps } = socialFetch(
+        (url) =>
+          url === CONFIG
+            ? Response.redirect("https://internal.example/", 302)
+            : undefined,
+        { addresses: ["93.184.216.34"] }
+      );
+      const resolveDns = async (hostname: string) =>
+        hostname === "internal.example" ? ["10.0.0.5"] : ["93.184.216.34"];
 
-    expect(
-      await fetchVimeoCaptions({ id: "76979871" }, { ...deps, resolveDns })
-    ).toEqual({ reason: "unreachable" });
-  });
+      expect(
+        yield* vimeoCaptions({ id: "76979871" }, { ...deps, resolveDns })
+      ).toEqual({ reason: "unreachable" });
+    })
+  );
 });
 
 describe("fetchVideoCaptions", () => {
-  test("a YouTube or any other link asks nothing", async () => {
-    const { deps, requests } = site({});
+  it.live("a YouTube or any other link asks nothing", () =>
+    Effect.gen(function* () {
+      const { deps, requests } = site({});
 
-    expect(
-      await fetchVideoCaptions(
-        "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
-        deps
-      )
-    ).toBeNull();
-    expect(
-      await fetchVideoCaptions("https://example.com/talk", deps)
-    ).toBeNull();
-    expect(requests).toEqual([]);
-  });
+      expect(
+        yield* lookupVideoCaptions(
+          "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+          deps
+        )
+      ).toBeNull();
+      expect(
+        yield* lookupVideoCaptions("https://example.com/talk", deps)
+      ).toBeNull();
+      expect(requests).toEqual([]);
+    })
+  );
 
-  test("an unlisted video asks with its hash", async () => {
-    const { deps, requests } = site({
-      [`${CONFIG}?h=1a2b3c4d5e`]: () =>
-        jsonResponse(config([{ lang: "en", url: TRACK }])),
-      [TRACK]: () => new Response(VTT),
-    });
+  it.live("an unlisted video asks with its hash", () =>
+    Effect.gen(function* () {
+      const { deps, requests } = site({
+        [`${CONFIG}?h=1a2b3c4d5e`]: () =>
+          jsonResponse(config([{ lang: "en", url: TRACK }])),
+        [TRACK]: () => new Response(VTT),
+      });
 
-    expect(
-      (await fetchVideoCaptions("https://vimeo.com/76979871/1a2b3c4d5e", deps))
-        ?.text
-    ).toBe("Here we make videos look good.");
-    expect(requests[0]).toBe(`${CONFIG}?h=1a2b3c4d5e`);
-  });
+      expect(
+        (yield* lookupVideoCaptions(
+          "https://vimeo.com/76979871/1a2b3c4d5e",
+          deps
+        ))?.text
+      ).toBe("Here we make videos look good.");
+      expect(requests[0]).toBe(`${CONFIG}?h=1a2b3c4d5e`);
+    })
+  );
 });
