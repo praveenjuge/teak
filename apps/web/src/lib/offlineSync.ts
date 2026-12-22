@@ -9,6 +9,8 @@ import { V1Failed } from "./v1Errors";
 // none of the journal's code.
 
 export interface OfflineJournal {
+  /** The cards the library gains when what's waiting here syncs. */
+  readonly waitingCards: Effect.Effect<number>;
   readonly write: (event: SyncEvent) => Effect.Effect<void, unknown>;
 }
 
@@ -25,6 +27,30 @@ export const setOfflineJournal = (next: OfflineJournal) => {
 
 const browserOffline = () =>
   typeof navigator !== "undefined" && navigator.onLine === false;
+
+/**
+ * Whether a card saved now would sync to a full library and be refused, with
+ * no one there to hear it: the browser is offline, and `cardCount` with the
+ * cards waiting to sync is at the plan's limit.
+ */
+export const fullOffline = (
+  account:
+    | { readonly cardCount?: number; readonly cardLimit?: number | null }
+    | null
+    | undefined
+): Effect.Effect<boolean> =>
+  Effect.suspend(() => {
+    const { cardCount, cardLimit } = account ?? {};
+    return browserOffline() &&
+      journal !== null &&
+      cardCount !== undefined &&
+      typeof cardLimit === "number"
+      ? Effect.map(
+          journal.waitingCards,
+          (waiting) => cardCount + waiting >= cardLimit
+        )
+      : Effect.succeed(false);
+  });
 
 /**
  * Whether a write never reached Teak: the network failed before any answer.

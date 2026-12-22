@@ -28,7 +28,16 @@ export interface OfflineJournalOptions {
   readonly token: Effect.Effect<string | null>;
   readonly unsentKey: StoredKey<boolean>;
   readonly userId: string;
+  /** The cards the unsent entries add to the library. */
+  readonly waitingKey: StoredKey<number>;
 }
+
+/** How many cards an entry adds to the library once it syncs. */
+const CARDS_ADDED: Partial<Record<SyncEvent["event"], number>> = {
+  CardRestored: 1,
+  CardSaved: 1,
+  CardTrashed: -1,
+};
 
 const RETRY = Schedule.min([
   Schedule.exponential("5 seconds", 2),
@@ -39,7 +48,16 @@ const RETRY = Schedule.min([
 export const followOfflineJournal = Effect.fnUntraced(function* (
   options: OfflineJournalOptions
 ) {
-  const { identityKey, unsentKey } = options;
+  const { identityKey, unsentKey, waitingKey } = options;
+  const waitingCards = Effect.map(
+    waitingKey.read,
+    Option.getOrElse(() => 0)
+  );
+  const addWaiting = (cards: number) =>
+    waitingCards.pipe(
+      Effect.flatMap((waiting) => waitingKey.write(waiting + cards)),
+      Effect.ignore
+    );
   const identity = Effect.gen(function* () {
     const kept = yield* identityKey.read;
     if (Option.isSome(kept)) {
@@ -69,6 +87,8 @@ export const followOfflineJournal = Effect.fnUntraced(function* (
   const kick = Effect.asVoid(Queue.offer(kicks, undefined));
 
   const syncing = Effect.gen(function* () {
+    // What is journaled while this sync runs is left for the next one.
+    const sending = yield* waitingCards;
     const synced = yield* syncOnce({
       apiBase: options.apiBase,
       token: options.token,
@@ -77,6 +97,7 @@ export const followOfflineJournal = Effect.fnUntraced(function* (
       return yield* Effect.fail("unsent" as const);
     }
     yield* unsentKey.write(false).pipe(Effect.ignore);
+    yield* addWaiting(-sending);
     yield* options.onSynced;
   }).pipe(Effect.retry(RETRY));
 
@@ -89,13 +110,14 @@ export const followOfflineJournal = Effect.fnUntraced(function* (
       journalWrite(event).pipe(Effect.provide(context))
     ).pipe(
       Effect.andThen(unsentKey.write(true).pipe(Effect.ignore)),
+      Effect.andThen(addWaiting(CARDS_ADDED[event.event] ?? 0)),
       Effect.andThen(kick)
     );
 
   yield* listen(window, "online", () => {
     Queue.offerUnsafe(kicks, undefined);
   });
-  yield* resource(() => options.open({ write }));
+  yield* resource(() => options.open({ waitingCards, write }));
   const unsent = yield* unsentKey.read;
   if (Option.getOrElse(unsent, () => false)) {
     yield* kick;

@@ -19,7 +19,7 @@ import { readsLocally } from "./localLibrary/reader";
 import { onlineAtom } from "./network";
 import { setOfflineJournal } from "./offlineSync";
 import { appApiBase } from "./public-env";
-import { Flag, storedKey, Text } from "./storage";
+import { Count, Flag, storedKey, Text } from "./storage";
 import { runUploads } from "./upload/uploads";
 import { getModelContext } from "./webmcpContext";
 
@@ -110,10 +110,24 @@ const offlineJournal = (userId: string) =>
               token: appAccessToken,
               unsentKey: storedKey("local", `teak.sync.unsent.${userId}`, Flag),
               userId,
+              waitingKey: storedKey(
+                "local",
+                `teak.sync.waiting.${userId}`,
+                Count
+              ),
             })
         )
       : Effect.void;
   });
+
+/**
+ * Loads the toasts' code, which otherwise comes with the first toast: once
+ * offline it can't, and nothing could say so or say why a note stayed.
+ */
+const toastsBeforeOffline = running(
+  () => import("@/components/ui/ToastStack"),
+  () => Effect.void
+);
 
 /**
  * Says so while the browser is offline: changes made meanwhile show at once
@@ -186,6 +200,7 @@ export const accountServices = Effect.all(
     followAccountLanguage,
     liveLibrary,
     offlineNotice,
+    toastsBeforeOffline,
     webMcpTools,
     runUploads,
     runFileDropZone,

@@ -44,6 +44,7 @@ mock.module("@/components/ui/toast", () => ({ toast }));
 // A save waits for these; loaded here so a slow import can't outlast settle().
 const { markdownTools } = await import("@/lib/markdownLater");
 await Effect.runPromise(markdownTools);
+const { setOfflineJournal } = await import("../../../lib/offlineSync");
 const { composerDraftKey } = await import("../../../lib/composerDraft");
 
 const DRAFT_KEY = composerDraftKey("user_a");
@@ -207,4 +208,46 @@ it.live(
       );
       expect(textarea().value).toBe("");
     })
+);
+
+it.live(
+  "offline, keeps a note the free plan has no room for once the waiting ones sync",
+  () =>
+    Effect.gen(function* () {
+      transport.seed("getMe", {
+        data: {
+          id: "user_a",
+          email: "a@example.com",
+          canCreateCard: true,
+          cardCount: 198,
+          cardLimit: 200,
+        },
+      });
+      const written: unknown[] = [];
+      const close = setOfflineJournal({
+        waitingCards: Effect.sync(() => written.length),
+        write: (event) => Effect.sync(() => void written.push(event)),
+      });
+      Object.defineProperty(navigator, "onLine", {
+        configurable: true,
+        get: () => false,
+      });
+      yield* Effect.addFinalizer(() =>
+        Effect.sync(() => {
+          close();
+          Reflect.deleteProperty(navigator, "onLine");
+        })
+      );
+      yield* mount();
+      for (const note of ["First", "Second"]) {
+        yield* type(transport, note);
+        yield* pressSave(transport);
+        expect(textarea().value).toBe("");
+      }
+      yield* type(transport, "Third");
+      yield* pressSave(transport);
+      expect(written).toHaveLength(2);
+      expect(textarea().value).toBe("Third");
+      expect(toast.error.mock.calls[0]?.[0]).toContain("limit");
+    }).pipe(Effect.scoped)
 );

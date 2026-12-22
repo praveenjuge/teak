@@ -1,5 +1,7 @@
 import { captureEvent } from "@teak/shared/analytics";
 import {
+  CARD_ERROR_CODES,
+  CARD_ERROR_MESSAGES,
   LINK_PASTE_ACTIVE_CODE,
   LINK_PASTE_LIMIT,
   LINK_PASTE_MAX_INPUT,
@@ -11,11 +13,12 @@ import { MANUAL_CLOSE_TOAST_OPTIONS } from "@/constants/toast";
 import { v1Mutation } from "@/lib/appQueries";
 import { dataOf } from "@/lib/appStore/store";
 import { type AppServices, writer } from "@/lib/appStore/ui";
-import { createNote } from "@/lib/cardMutations";
+import { createNote, type NoteToSave } from "@/lib/cardMutations";
 import { markdownTools } from "@/lib/markdownLater";
+import { fullOffline } from "@/lib/offlineSync";
 import { fire } from "@/lib/scoped";
 import { serverErrorMessage } from "@/lib/serverErrors";
-import { isRefusedWith } from "@/lib/v1Errors";
+import { isRefusedWith, V1Refusal } from "@/lib/v1Errors";
 import {
   accountAtom,
   addPasteJob,
@@ -35,6 +38,29 @@ export interface SaveNoteOptions {
   readonly onRestored?: Effect.Effect<void, never, AppServices>;
   readonly via?: "text_form" | "empty_search";
 }
+
+/**
+ * `createNote`, refused as the server would when the plan is full and the
+ * browser offline: a synced refusal reaches no one, and the note is gone.
+ */
+const noteWriter = Effect.gen(function* () {
+  const create = yield* writer(createNote);
+  const account = dataOf(yield* Atom.get(accountAtom));
+  return (note: NoteToSave) =>
+    Effect.flatMap(fullOffline(account), (full) =>
+      full
+        ? Effect.fail(
+            new V1Refusal({
+              code: CARD_ERROR_CODES.CARD_LIMIT_REACHED,
+              details: {},
+              message: CARD_ERROR_MESSAGES.CARD_LIMIT_REACHED,
+              operationId: "createCard",
+              status: 400,
+            })
+          )
+        : create(note)
+    );
+});
 
 const openAction = (label: string, cardId: string, open?: OpenCard) =>
   open ? { action: { label, onClick: () => open(cardId) } } : {};
@@ -62,7 +88,7 @@ const restoreFromTrash = (
     const { noteCaptureSavedMessage, prepareNoteCapture } =
       yield* markdownTools;
     const capture = prepareNoteCapture(text);
-    const create = yield* writer(createNote);
+    const create = yield* noteWriter;
     yield* Effect.matchEffect(
       create({ ...capture, trashedDuplicate: "restore" }),
       {
@@ -108,7 +134,7 @@ export const saveNote = (
     const { noteCaptureSavedMessage, prepareNoteCapture } =
       yield* markdownTools;
     const capture = prepareNoteCapture(text);
-    const create = yield* writer(createNote);
+    const create = yield* noteWriter;
     return yield* Effect.matchEffect(
       create({ ...capture, trashedDuplicate: "report" }),
       {

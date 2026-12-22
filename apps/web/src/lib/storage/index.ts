@@ -111,6 +111,8 @@ export const removeNow = <A>(stored: StoredKey<A>): boolean =>
 
 export const Text: Schema.Codec<string, string> = Schema.String;
 
+export const Count: Schema.Codec<number, string> = Schema.FiniteFromString;
+
 export const Flag: Schema.Codec<boolean, string> = Schema.String.pipe(
   Schema.decodeTo(
     Schema.Boolean,

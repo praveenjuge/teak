@@ -32,6 +32,7 @@ afterEach(() => close());
 const journaling = () => {
   const written: SyncEvent[] = [];
   close = setOfflineJournal({
+    waitingCards: Effect.succeed(0),
     write: (entry) => Effect.sync(() => void written.push(entry)),
   });
   return written;
@@ -98,7 +99,10 @@ describe("offline-capable writes", () => {
 
   it.live("a journal that can't write leaves the original failure", () =>
     Effect.gen(function* () {
-      close = setOfflineJournal({ write: () => Effect.fail("blocked") });
+      close = setOfflineJournal({
+        waitingCards: Effect.succeed(0),
+        write: () => Effect.fail("blocked"),
+      });
       const answer = yield* run(
         offlineCapable(event, Effect.fail(unreachable), "queued")
       );
