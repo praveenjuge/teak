@@ -3,31 +3,28 @@ import { captureEvent } from "@teak/shared/analytics";
 import { captureClientException } from "@teak/shared/clientTelemetry";
 import { normalizeErrorClass } from "@teak/shared/telemetry";
 import { Data, Effect } from "effect";
-import { useMemo, useRef, useState } from "react";
+import { useState } from "react";
 import { toast } from "@/components/ui/toast";
-import { v1Mutation } from "@/lib/appQueries";
-import { skipToken, useMutation, useQuery } from "@/lib/appStore";
+import { v1Mutation, v1PageItems } from "@/lib/appQueries";
+import {
+  skipToken,
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+} from "@/lib/appStore";
 import { accountQueries } from "@/lib/queries/account";
 import { dataQueries } from "@/lib/queries/data";
 import { fire } from "@/lib/scoped";
 import { TOAST_IDS } from "../constants/toast";
 import { reserveCheckoutTab } from "../lib/checkout-tab";
-import type { ConnectionTarget } from "../lib/securitySessions";
 import { ALL_SETTINGS_DATA, type SettingsData } from "../lib/settingsSections";
-import { useDeviceSessions } from "./useDeviceSessions";
-import { useServerErrors } from "./useServerErrors";
 
 export class ExportUnavailable extends Data.TaggedError("ExportUnavailable") {
   override readonly message = "Download is not available.";
 }
 
-export class AccountChanged extends Data.TaggedError("AccountChanged") {
-  override readonly message = "This account changed. Please try again.";
-}
-
 interface UseSettingsControllerOptions {
   load?: SettingsData;
-  onDeleteAccount: Effect.Effect<void, unknown>;
   onDownloadFile?: (url: string) => void;
   onOpenExternal: (url: string) => void;
   onSignOut: Effect.Effect<void, unknown>;
@@ -35,61 +32,24 @@ interface UseSettingsControllerOptions {
 
 export function useSettingsController({
   load = ALL_SETTINGS_DATA,
-  onDeleteAccount,
   onDownloadFile,
   onOpenExternal,
   onSignOut,
 }: UseSettingsControllerOptions) {
   const t = useTranslations("hooks.settings");
-  const errors = useServerErrors();
   const user = useQuery(accountQueries.me()).data;
   const [signOutLoading, setSignOutLoading] = useState(false);
-  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
-  const [deleteLoading, setDeleteLoading] = useState(false);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
   const createCustomerPortal = useMutation(
     v1Mutation("createBillingPortal", { invalidates: "none" })
   ).run;
   const keys = useQuery(
     accountQueries.apiKeys(load.apiKeys ? {} : skipToken)
   ).data;
-  const connectionUserId = user?.id;
-  const devices = useDeviceSessions(
-    load.sessions ? connectionUserId : undefined
-  );
-  const revokeAuthkitSession = useMutation(v1Mutation("revokeSession")).run;
-  const revokeOtherAuthkitSessions = useMutation(
-    v1Mutation("revokeOtherSessions")
-  ).run;
-  // Never signs out this device: the server skips the calling session.
-  const handleRevokeOtherSessions = () =>
-    revokeOtherAuthkitSessions({}).pipe(
-      Effect.tap(() =>
-        devices.isCurrentIdentity() ? devices.refreshSessions() : Effect.void
-      )
-    );
-  const handleRevokeSession = (sessionId: string, current: boolean) =>
-    revokeAuthkitSession({ params: { sessionId } }).pipe(
-      Effect.andThen(
-        Effect.suspend(() => {
-          if (!devices.isCurrentIdentity()) {
-            return Effect.void;
-          }
-          return current ? onSignOut : devices.refreshSessions();
-        })
-      )
-    );
-  const connectionIdentity = useMemo(
-    () =>
-      connectionUserId
-        ? { key: connectionUserId, cacheKey: crypto.randomUUID() }
-        : undefined,
-    [connectionUserId]
-  );
-  const activeConnectionIdentity = useRef(connectionIdentity?.cacheKey);
-  activeConnectionIdentity.current = connectionIdentity?.cacheKey;
-  const disconnectConsent = useMutation(v1Mutation("disconnectConnection")).run;
-
+  const sessions = useInfiniteQuery({
+    ...accountQueries.sessions(load.sessions && user ? {} : skipToken),
+    select: v1PageItems,
+    throwOnError: false,
+  });
   const exportState = useQuery(
     dataQueries.latestExport(load.exportState ? {} : skipToken)
   ).data;
@@ -133,16 +93,6 @@ export function useSettingsController({
       )
     );
 
-  const handleRevokeOAuthConnection = (target: ConnectionTarget) =>
-    Effect.suspend(() =>
-      connectionIdentity &&
-      connectionIdentity.cacheKey === activeConnectionIdentity.current
-        ? Effect.asVoid(
-            disconnectConsent({ params: { consentId: target.consentId } })
-          )
-        : Effect.fail(new AccountChanged())
-    );
-
   // Opens Polar's portal in a new tab, as checkout does. The tab is opened
   // inside the click, before the portal link exists.
   const handleCreateCustomerPortal = () => {
@@ -176,29 +126,6 @@ export function useSettingsController({
       );
   };
 
-  const openDeleteDialog = (open: boolean) => {
-    if (open) {
-      setDeleteError(null);
-    }
-    setDeleteDialogOpen(open);
-  };
-
-  const handleDeleteAccount = () =>
-    Effect.suspend(() => {
-      setDeleteLoading(true);
-      setDeleteError(null);
-      return onDeleteAccount;
-    }).pipe(
-      Effect.match({
-        onFailure: (error) => {
-          captureClientException(error, { operation: "account.delete" });
-          setDeleteError(errors.message(error, t("deleteAccountFailed")));
-        },
-        onSuccess: () => setDeleteDialogOpen(false),
-      }),
-      Effect.ensuring(Effect.sync(() => setDeleteLoading(false)))
-    );
-
   const handleSignOut = () => {
     setSignOutLoading(true);
     fire(
@@ -216,28 +143,19 @@ export function useSettingsController({
 
   return {
     cardCount: user?.cardCount ?? 0,
-    deleteDialogError: deleteError,
-    deleteDialogOpen,
-    deleteLoading,
     email: user?.email,
     name: user?.name,
     exportState,
     handleCancelExport,
     handleCreateCustomerPortal,
-    handleDeleteAccount,
     handleDownloadExport,
-    handleRevokeOAuthConnection,
     handleSignOut,
     handleStartExport,
     hasPremium: user ? user.plan === "pro" : undefined,
     accountLoading: user === undefined,
     keys,
-    connectionIdentity,
-    ...devices,
-    handleRevokeOtherSessions,
-    handleRevokeSession,
-    setDeleteDialogOpen: openDeleteDialog,
-    setDeleteError,
+    sessions: user ? sessions.data : undefined,
+    sessionsHasMore: Boolean(user) && sessions.hasNextPage,
     signOutLoading,
   };
 }

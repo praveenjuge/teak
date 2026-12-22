@@ -21,10 +21,6 @@ import {
   useLanguageSetting,
 } from "@/hooks/useLanguageSetting";
 import { useSettingsController } from "@/hooks/useSettingsController";
-import {
-  deleteAccountAndLeave,
-  LEAVE_AFTER_DELETION_URL,
-} from "@/lib/accountDeletion";
 import { v1Mutation } from "@/lib/appQueries";
 import { skipToken, useMutation, useQuery } from "@/lib/appStore";
 import { reserveCheckoutTab } from "@/lib/checkout-tab";
@@ -152,8 +148,6 @@ function useSettingsDataToLoad(): SettingsData {
 }
 
 export function SettingsProvider({ children }: { children: ReactNode }) {
-  const t = useTranslations("app.settings");
-  const deleteMyAccount = useMutation(v1Mutation("deleteMe")).run;
   const load = useSettingsDataToLoad();
   const emailSaving = useQuery(
     accountQueries.emailSaving(load.inboundEmail ? {} : skipToken)
@@ -162,14 +156,6 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
 
   const settings = useSettingsController({
     load,
-    onDeleteAccount: Effect.suspend(() =>
-      deleteAccountAndLeave({
-        deleteAccount: deleteMyAccount({}),
-        leave: () => window.location.assign(LEAVE_AFTER_DELETION_URL),
-        onDeleted: () => toast.success(t("deletionRequested")),
-        signOut,
-      })
-    ),
     onOpenExternal: (url) => {
       const safeUrl = sanitizeExternalUrl(url);
       if (!safeUrl) {

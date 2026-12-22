@@ -1,7 +1,6 @@
 export * from "./AppearanceSettings";
 export * from "./CustomerPortalButton";
 export * from "./DataSettings";
-export * from "./DeleteAccountDialog";
 export * from "./ExportPanel";
 export * from "./ImportPanel";
 export * from "./IntegrationsSettings";
