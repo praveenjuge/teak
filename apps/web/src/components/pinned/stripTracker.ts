@@ -18,7 +18,10 @@ export const StripReport = UiSchema.TaggedEnum({
 
 const MENU = "[role=menu]";
 
-const menuGone = Effect.sync(() => document.querySelector(MENU) === null).pipe(
+// A closed menu can stay in the page.
+const menuGone = Effect.sync(
+  () => document.querySelector(`${MENU}[data-open]`) === null
+).pipe(
   Effect.repeat({
     schedule: Schedule.spaced("16 millis"),
     until: (gone) => gone,

@@ -95,6 +95,9 @@ test("an unpinned card passes the focus on, and takes it in the grid once the ro
   await mount(["a", "b", "c"]);
   const grid = document.body.appendChild(document.createElement("div"));
   grid.dataset.slot = "card-grid";
+  // The header's closed menu stays in the page, and holds nothing up.
+  const closed = document.body.appendChild(document.createElement("div"));
+  closed.setAttribute("role", "menu");
   const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 60));
   await act(() => tile("b").focus());
   await show(["a", "c"]);
