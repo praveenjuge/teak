@@ -126,6 +126,7 @@ The backend is an effect/http router (`src/backend/app.ts`, routes in `src/bound
 - AI prompts contain card data. Preserve `collectLog: false` and `skipCache: true`. Whisper streams bypass the gateway because it refuses audio streams.
 - Match trace spans to `wrangler workflows instances describe` by order. The instance ID appears only on the Logs tab.
 - Create the MCP app assets with `bun run build:mcp-app` before testing `resources/read` outside the dev stack.
+- The card view (`mcp-app`) is one `effect/ui` component sent whole into another app's chat, so watch its size (`ls -l assets/mcp-app/index.html` after a build). `messagesPlugin.mts` keeps only its own messages, already compiled.
 
 </Visibility>
 
