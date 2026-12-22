@@ -7,13 +7,16 @@ import { Plus, Sparkles, X } from "vadivam";
 import { buttonVariants } from "@/components/ui/buttonVariants";
 import { EffectView } from "@/components/ui/EffectView";
 import { Icon } from "@/components/ui/Icon";
+import { cardTagCommands } from "@/lib/cardTagCommands";
 import {
-  cardTagCommands,
-  RemoveAiTag,
-  SetCardTags,
-  TellAlreadyTagged,
-} from "@/lib/cardTagCommands";
-import { addTagToCard, tagsWithout } from "@/lib/cardTags";
+  addTypedTag,
+  afterSentTags,
+  noTagEdits,
+  removeTag,
+  sameTags,
+  TagEdits,
+  TaggedCard,
+} from "@/lib/cardTagEdits";
 import type { ClientCard } from "@/lib/cardTypes";
 import { I18n, type Translations } from "@/lib/i18n";
 import { translateServerMessage } from "@/lib/serverErrors";
@@ -32,34 +35,16 @@ const Message = UiSchema.TaggedEnum({
   Typed: { value: Schema.String },
 });
 const Close = Schema.TaggedStruct("Close", {});
-const Tags = Schema.Array(Schema.String);
 const Props = Schema.Struct({
   /**
    * Null while the card is unknown: nothing is written then, since a whole
    * new tag list would replace the tags it has.
    */
-  card: Schema.NullOr(
-    Schema.Struct({
-      aiTags: Tags,
-      id: Schema.String,
-      isHidden: Schema.Boolean,
-      tags: Tags,
-    })
-  ),
+  card: Schema.NullOr(TaggedCard),
   open: Schema.Boolean,
 });
-const Model = Schema.Struct({
-  error: Schema.NullOr(Schema.String),
-  input: Schema.String,
-  /** The tags last sent, until the card shows them. */
-  pending: Schema.NullOr(Tags),
-});
-const empty: typeof Model.Type = { error: null, input: "", pending: null };
 type H = Html.H<typeof Message.Type>;
 type T = TeakTranslator<"modals.tagManagement">;
-
-const sameTags = (a: readonly string[], b: readonly string[]) =>
-  a.length === b.length && a.every((tag, index) => tag === b[index]);
 
 function chips(h: H, tags: readonly string[], t: T, ai: boolean) {
   if (!tags.length) {
@@ -98,7 +83,7 @@ function chips(h: H, tags: readonly string[], t: T, ai: boolean) {
 }
 function tagField(
   h: H,
-  { input, error }: typeof Model.Type,
+  { input, error }: typeof TagEdits.Type,
   i18n: Translations
 ) {
   const t = i18n.t("modals.tagManagement");
@@ -150,14 +135,14 @@ function tagField(
 /** Adds and removes one card's tags. */
 const CardTags = Html.component({
   name: "TagManagement",
-  model: Model,
+  model: TagEdits,
   props: Props,
   message: Message,
   events: Close,
   reads: { i18n: I18n },
 })
   .make({
-    init: () => empty,
+    init: () => noTagEdits,
     onPropsChange: ({ card }, { card: before }) => {
       if (card?.id !== before?.id) {
         return Message.ChangedCard();
@@ -172,47 +157,22 @@ const CardTags = Html.component({
         if (!card) {
           return $.model;
         }
-        const tags = $.model.pending ?? card.tags;
-        const result = addTagToCard({ ...card, tags }, $.model.input);
-        switch (result.kind) {
-          case "exists":
-            return $.evolve({ error: null, input: "" }).run(
-              TellAlreadyTagged.make({ tag: result.existing })
-            );
-          case "invalid":
-            return $.evolve({ error: result.message });
-          case "add":
-            return $.set({ error: null, input: "", pending: result.tags }).run(
-              SetCardTags.make({
-                cardId: card.id,
-                hiddenBy: result.hides ? result.tag : null,
-                tags: result.tags,
-              })
-            );
-          default:
-            return $.model;
-        }
+        const { command, edits } = addTypedTag(card, $.model);
+        const next = $.set(edits);
+        return command ? next.run(command) : next;
       },
-      ChangedCard: ($) => $.set(empty),
+      ChangedCard: ($) => $.set(noTagEdits),
       ChangedTags: ($) => $.evolve({ pending: null }),
       ClickedClose: ($) => $.emit(Close.make({})),
-      ClickedRemove: ($, { ai, tag }) => {
+      ClickedRemove: ($, clicked) => {
         const { card } = $.props;
         if (!card) {
           return $.model;
         }
-        if (ai) {
-          return $.run(RemoveAiTag.make({ cardId: card.id, tag }));
-        }
-        const tags = tagsWithout($.model.pending ?? card.tags, [tag]);
-        return $.evolve({ error: null, pending: tags }).run(
-          SetCardTags.make({ cardId: card.id, hiddenBy: null, tags })
-        );
+        const { command, edits } = removeTag(card, $.model, clicked);
+        return $.set(edits).run(command);
       },
-      SentTags: ($, { saved, tags }) =>
-        !saved && $.model.pending && sameTags($.model.pending, tags)
-          ? $.evolve({ pending: null })
-          : $.model,
+      SentTags: ($, sent) => afterSentTags($.model, sent),
       Typed: ($, { value }) => $.evolve({ error: null, input: value }),
     },
     view: (h, model) => {

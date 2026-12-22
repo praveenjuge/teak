@@ -1,4 +1,3 @@
-import { useIntlLocale, useTranslations } from "@teak/i18n/react";
 import {
   type PageArchiveFailureReason,
   toPageArchiveFailureReason,
@@ -8,10 +7,10 @@ import { Schema } from "effect";
 import * as Html from "effect/ui/html/Html";
 import { Tooltip, TooltipEvents } from "effect/ui/kit/Tooltip";
 import { Info } from "vadivam";
-import { EffectView } from "@/components/ui/EffectView";
 import { Icon } from "@/components/ui/Icon";
 import { type ClientCard, processingStage } from "@/lib/cardTypes";
 import { US_ENGLISH_LOCALE } from "@/lib/englishTranslators";
+import { I18n, type Translations } from "@/lib/i18n";
 
 export type PageArchiveRowState =
   | { bytes: number; kind: "saved"; textOnly: boolean }
@@ -56,35 +55,48 @@ const FAILURE_MESSAGES = {
   unreachable: "archiveFailedUnreachable",
 } as const satisfies Record<PageArchiveFailureReason, string>;
 
-const ArchiveRow = Html.component({
+const savedValue = (
+  { bytes, textOnly }: Extract<PageArchiveRowState, { kind: "saved" }>,
+  { intl, t }: Translations
+) =>
+  textOnly
+    ? t("cardModal.details")("archiveTextOnly")
+    : formatBytes(bytes, intl ?? US_ENGLISH_LOCALE);
+
+const RowState = Schema.declare(
+  (value: unknown): value is PageArchiveRowState =>
+    typeof value === "object" && value !== null && "kind" in value
+);
+
+/** How Teak's own copy of a saved page is doing. */
+export const PageArchiveRow = Html.component({
   name: "PageArchiveRow",
-  props: Schema.Struct({
-    label: Schema.String,
-    value: Schema.String,
-    saving: Schema.Boolean,
-    reason: Schema.NullOr(Schema.String),
-  }),
+  props: Schema.Struct({ state: RowState }),
   model: Schema.Boolean,
   message: TooltipEvents,
+  reads: { i18n: I18n },
 }).make({
   init: () => false,
   update: (_, event) => event._tag === "RequestedOpen",
   view: (h, open) => {
-    const { label, value, saving, reason } = h.props;
+    const { state } = h.props;
+    const { i18n } = h.reads;
+    const t = i18n.t("cardModal.details");
     const content = () => {
-      if (saving) {
+      if (state.kind === "saved") {
+        return savedValue(state, i18n);
+      }
+      if (state.kind === "saving") {
         return h.span
           .class("text-muted-foreground inline-flex items-center gap-2")
           .children(
             h.span
               .attrs({ "aria-hidden": "true", "data-slot": "skeleton" })
               .class("bg-accent fallback:rounded-md h-3 w-12 animate-pulse"),
-            value
+            t("archiveSaving")
           );
       }
-      if (!reason) {
-        return value;
-      }
+      const reason = t(FAILURE_MESSAGES[state.reason]);
       return Tooltip(h, {
         props: { open, delay: 300, side: "left", sideOffset: 0 },
         onEmit: (event) => event,
@@ -121,7 +133,7 @@ const ArchiveRow = Html.component({
           return h.div
             .class("text-muted-foreground inline-flex items-center gap-1")
             .children(
-              h.span.children(value),
+              h.span.children(t("archiveFailed")),
               trigger,
               tip
                 .positioner(
@@ -135,40 +147,10 @@ const ArchiveRow = Html.component({
     return h.div
       .class("flex min-h-7 items-center justify-between gap-4")
       .children(
-        h.dt.class("text-muted-foreground shrink-0").children(label),
+        h.dt.class("text-muted-foreground shrink-0").children(t("archive")),
         h.dd
           .class("min-w-0 truncate text-right whitespace-nowrap")
           .children(content())
       );
   },
 });
-
-export function PageArchiveRow({ card }: { card: ClientCard }) {
-  const t = useTranslations("cardModal.details");
-  const locale = useIntlLocale(US_ENGLISH_LOCALE);
-  const state = pageArchiveRowState(card);
-  if (!state) {
-    return null;
-  }
-  let value: string;
-  if (state.kind === "saved") {
-    value = state.textOnly
-      ? t("archiveTextOnly")
-      : formatBytes(state.bytes, locale);
-  } else {
-    value = state.kind === "saving" ? t("archiveSaving") : t("archiveFailed");
-  }
-  return (
-    <EffectView
-      component={ArchiveRow}
-      key={state.kind}
-      props={{
-        label: t("archive"),
-        value,
-        saving: state.kind === "saving",
-        reason:
-          state.kind === "failed" ? t(FAILURE_MESSAGES[state.reason]) : null,
-      }}
-    />
-  );
-}

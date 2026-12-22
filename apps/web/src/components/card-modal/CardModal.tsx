@@ -1,5 +1,6 @@
 import { useIntlLocale, useTranslations } from "@teak/i18n/react";
 
+import { captureEvent } from "@teak/shared/analytics";
 import { urlHostForDisplay } from "@teak/shared/utils/urlHost";
 import { Effect } from "effect";
 import { useMemo, useRef, useState } from "react";
@@ -8,6 +9,7 @@ import type {
   HighlightJump,
   ReaderHighlightControls,
 } from "@/components/card-previews/ArticleReader";
+import { EffectView } from "@/components/ui/EffectView";
 import { IconSvg } from "@/components/ui/IconSvg";
 import { toast } from "@/components/ui/toast";
 import type { CardHighlightsControl } from "@/hooks/useCardHighlights";
@@ -37,13 +39,8 @@ import {
 } from "../lazyDialogs";
 import { useGlobalFileDrop } from "../providers/GlobalFileDropProvider";
 import type { CardLinkOptions } from "../text-editor/types";
+import type { SavePdfControl } from "./CardActionsMenu";
 import { CardDialog } from "./CardDialog";
-import {
-  type CardBacklinks,
-  CardMetadataPanel,
-  type CardTagsControl,
-  type SavePdfControl,
-} from "./CardMetadataPanel";
 import {
   GutterNavButton,
   MobileCardActionBar,
@@ -52,6 +49,11 @@ import {
   TrashActions,
 } from "./CardModalActions";
 import { CardModalSkeleton } from "./CardModalSkeleton";
+import {
+  type CardBacklinks,
+  CardPanel,
+  type CardPanelEvent,
+} from "./CardPanel";
 import { SidebarTitle, useScrolledPast } from "./CardSidebarHeader";
 import { CardStageMain, useStageView } from "./CardStage";
 import { formatAddedDate, getCardHeading } from "./cardHeading";
@@ -70,6 +72,7 @@ import { EMPTY_CONTENT_TOAST_ID, useLeaveGuard } from "./useLeaveGuard";
 import { useSaveStatus } from "./useSaveStatus";
 
 const AUTOSAVE_DELAY_MS = 800;
+const NO_HIGHLIGHTS: never[] = [];
 
 interface CardModalProps {
   backlinks?: CardBacklinks;
@@ -100,7 +103,6 @@ interface CardModalProps {
   savePdf?: SavePdfControl;
   saveState: CardSaveState;
   steps?: { next: boolean; previous: boolean };
-  tags: Omit<CardTagsControl, "inputRef">;
   updateContent: (value: string) => void;
   updateNotes: (value: string) => void;
   updateTitle: (value: string | undefined) => void;
@@ -133,7 +135,6 @@ export function CardModal({
   savePdf,
   saveState,
   steps,
-  tags,
   isDownloading,
   isReprocessing,
   linkThumbnail,
@@ -158,8 +159,6 @@ export function CardModal({
   };
   const card = useRetainedWhileClosing(cardProp, open);
   const contentRef = useRef<HTMLElement>(null);
-  const notesRef = useRef<HTMLTextAreaElement>(null);
-  const tagInputRef = useRef<HTMLInputElement>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
   const isMobile = useIsMobile();
   const asideRef = useRef<HTMLElement>(null);
@@ -348,14 +347,10 @@ export function CardModal({
   });
 
   const linkHandlers = useStableHandlers({
-    openBacklink: (linkedCardId: string) => {
-      void goTo(() => onOpenCard?.(linkedCardId));
-    },
     openPill: (linkedCardId: string) => {
       void goTo(() => cardLinks?.onOpenCard?.(linkedCardId));
     },
   });
-  const openLinkedCard = onOpenCard ? linkHandlers.openBacklink : undefined;
   const guardedCardLinks = useMemo(
     () =>
       cardLinks && {
@@ -385,7 +380,6 @@ export function CardModal({
     isDownloading,
     isMobile,
     isReprocessing,
-    notesRef,
     onMoreLikeThis,
     onReprocess,
     openFolders: () => setNested("folders"),
@@ -395,7 +389,6 @@ export function CardModal({
     savePdf,
     stage,
     step,
-    tagInputRef,
   });
   const heading = card
     ? getCardHeading(card, { link: tLinkTitle, t: tHeading, types })
@@ -465,6 +458,50 @@ export function CardModal({
         typeTitle={tDetails("showAllOfType", { type: card.type ?? "card" })}
       />
     ) : null;
+
+  const onPanelEvent = (event: CardPanelEvent) => {
+    switch (event._tag) {
+      case "ChangedNotes":
+        editNotes(event.value);
+        break;
+      case "LeftNotes":
+        commit();
+        break;
+      case "PickedTag":
+        onTagClick?.(event.tag);
+        break;
+      case "ClickedFolders":
+        setNested("folders");
+        break;
+      case "ClickedEditLink":
+        setNested("link");
+        break;
+      case "ClickedReplaceImage":
+        imageInputRef.current?.click();
+        break;
+      case "ClickedResetImage":
+        imageControl?.reset();
+        break;
+      case "Jumped":
+        jumpToHighlight(event.id);
+        break;
+      case "Removed": {
+        const removed = highlights?.highlights?.find(
+          ({ id }) => id === event.id
+        );
+        if (highlights && removed) {
+          fire(highlights.remove(removed));
+        }
+        break;
+      }
+      case "OpenedBacklink":
+        captureEvent("card_backlink_opened");
+        void goTo(() => onOpenCard?.(event.id));
+        break;
+      default:
+        break;
+    }
+  };
 
   let shows: "title" | "description" | null = null;
   if (heading) {
@@ -588,47 +625,27 @@ export function CardModal({
                     />
                   ) : null}
                 </div>
-                <CardMetadataPanel
-                  addedInHeader={!showTitle}
-                  backlinks={backlinks}
-                  card={card}
-                  getCurrentValue={getCurrentValue}
-                  highlights={
-                    highlights?.highlights
-                      ? {
-                          items: highlights.highlights,
-                          onJump: stage.available ? jumpToHighlight : undefined,
-                          onRemove: (highlight) => {
-                            fire(highlights.remove(highlight));
-                          },
-                        }
-                      : undefined
-                  }
-                  image={
-                    imageControl
+                <EffectView
+                  component={CardPanel}
+                  onEmit={onPanelEvent}
+                  props={{
+                    addedInHeader: !showTitle,
+                    backlinks: (onOpenCard && backlinks) || null,
+                    canEditLink: Boolean(
+                      card.type === "link" && card.url && !isDeleted
+                    ),
+                    canJump: stage.available,
+                    card,
+                    highlights: highlights?.highlights ?? NO_HIGHLIGHTS,
+                    image: imageControl
                       ? {
                           busy: imageControl.isBusy,
-                          onReplace: () => imageInputRef.current?.click(),
-                          onReset: card.thumbnailOverridden
-                            ? imageControl.reset
-                            : undefined,
+                          canReset: Boolean(card.thumbnailOverridden),
                         }
-                      : undefined
-                  }
-                  notesRef={notesRef}
-                  onCommit={commit}
-                  onEditLink={
-                    card.type === "link" && card.url && !isDeleted
-                      ? () => setNested("link")
-                      : undefined
-                  }
-                  onNotesChange={editNotes}
-                  onOpenCard={openLinkedCard}
-                  onOpenFolders={
-                    isDeleted ? undefined : () => setNested("folders")
-                  }
-                  onTagClick={onTagClick}
-                  tags={{ ...tags, inputRef: tagInputRef }}
+                      : null,
+                    notes: getCurrentValue("notes") ?? "",
+                    summary: getCurrentValue("aiSummary") ?? null,
+                  }}
                 />
               </aside>
             </div>

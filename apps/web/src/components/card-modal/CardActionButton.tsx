@@ -13,6 +13,7 @@ import {
   FolderPlus,
   Heart,
   LoaderCircle,
+  Pencil,
 } from "vadivam";
 import { EffectView } from "@/components/ui/EffectView";
 import { Icon } from "@/components/ui/Icon";
@@ -27,6 +28,7 @@ const icons = {
   done: Circle,
   copy: Copy,
   folder: FolderPlus,
+  editLink: Pencil,
 };
 const Message = UiSchema.TaggedEnum({
   Activate: {},
@@ -42,6 +44,7 @@ const Props = Schema.Struct({
     "done",
     "copy",
     "folder",
+    "editLink",
   ]),
   label: Schema.String,
   caption: Schema.optional(Schema.String),
@@ -54,7 +57,8 @@ const Props = Schema.Struct({
   side: Schema.optional(Schema.Literals(["right", "left"])),
   style: Schema.optional(Schema.String),
 });
-const Action = Html.component({
+/** A card action's button, with its tooltip. */
+export const ActionButton = Html.component({
   name: "CardActionButton",
   props: Props,
   model: Schema.Boolean,
@@ -156,7 +160,7 @@ export function CardActionButton({
   onClick,
   ...props
 }: typeof Props.Type & { onClick: () => void }) {
-  return <EffectView component={Action} onEmit={onClick} props={props} />;
+  return <EffectView component={ActionButton} onEmit={onClick} props={props} />;
 }
 
 function ariaState(value?: boolean) {

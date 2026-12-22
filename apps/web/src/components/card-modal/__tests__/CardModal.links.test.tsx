@@ -68,13 +68,6 @@ async function renderModal({
           runAction={() => Effect.succeed(true)}
           saveChanges={saveChanges}
           saveState="idle"
-          tags={{
-            addTag: () => undefined,
-            removeAiTag: () => undefined,
-            removeTag: () => undefined,
-            setInput: () => undefined,
-            input: "",
-          }}
           updateContent={() => undefined}
           updateNotes={() => undefined}
           updateTitle={() => undefined}

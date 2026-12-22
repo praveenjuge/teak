@@ -14,7 +14,6 @@ import {
 } from "../../hooks/useCardActions";
 import { useCardLinkEditor } from "../../hooks/useCardLinkEditor";
 import { useCardModal } from "../../hooks/useCardModal";
-import { useCardTagEditor } from "../../hooks/useCardTagEditor";
 import { useLinkThumbnail } from "../../hooks/useLinkThumbnail";
 import { useReprocessCard } from "../../hooks/useReprocessCard";
 import { useSaveLinkedPdf } from "../../hooks/useSaveLinkedPdf";
@@ -78,7 +77,6 @@ export function ConnectedCardModal({
     getCurrentValue,
     isDownloading,
   } = useCardModal(cardId, { card: resolvedCard });
-  const tagEditor = useCardTagEditor(card);
 
   const cardLinks = useCardLinkEditor({
     currentCardId: card?.id,
@@ -201,7 +199,6 @@ export function ConnectedCardModal({
       }
       saveState={saveState}
       steps={steps}
-      tags={tagEditor}
       updateContent={updateContent}
       updateNotes={updateNotes}
       updateTitle={updateTitle}

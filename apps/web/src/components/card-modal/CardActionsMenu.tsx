@@ -36,9 +36,13 @@ import {
   cardActionShortcut,
 } from "../../lib/cardActions";
 import { matchesMenuShortcut } from "../../lib/menuShortcuts";
-import type { SavePdfControl } from "./CardMetadataPanel";
 import { ACTION_CELL_CLASS } from "./CardSidebarHeader";
 import { HEADER_ICON_CLASS } from "./HeaderIconButton";
+
+export interface SavePdfControl {
+  isSaving: boolean;
+  save: () => void;
+}
 
 interface CardActionsMenuProps {
   canCopy: boolean;
