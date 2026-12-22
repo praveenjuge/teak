@@ -297,7 +297,7 @@ test("a save answered after the dialog reopened for another folder leaves it alo
     answer({ id: "folder_1", name: "Type", ruleRunId: null });
     await transport.settle();
   });
-  expect(told).toEqual([]);
+  expect(told).toEqual(["Saved"]);
   expect(labelled("Name").value).toBe("Maps");
 });
 
