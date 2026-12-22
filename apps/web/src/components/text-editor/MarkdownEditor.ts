@@ -82,30 +82,29 @@ const reportsFrom = (node: HTMLElement) => {
   return { reports, tell };
 };
 
-const isTypingInStandIn = (node: HTMLElement) =>
-  document.activeElement?.matches("[data-editor-fallback]") === true &&
-  node.closest("fieldset")?.contains(document.activeElement) === true;
+/** The stand-in, while someone is writing in it. */
+const standInInUse = (node: HTMLElement) => {
+  const focused = document.activeElement;
+  return focused instanceof HTMLTextAreaElement &&
+    focused.matches("[data-editor-fallback]") &&
+    node.closest("fieldset")?.contains(focused)
+    ? focused
+    : null;
+};
 
 const AttachEditor = Mount.make(
   "AttachRichEditor",
-  { args: { options: OptionsSchema, shown: Schema.Boolean } },
+  { args: { options: OptionsSchema } },
   (node: HTMLElement, first, changes) =>
     Effect.gen(function* () {
       const { reports, tell } = reportsFrom(node);
       let { options } = first;
       let editor: RichEditor | undefined;
-      let takeCaret: (() => void) | undefined;
       yield* Effect.forkScoped(
         Stream.runForEach(changes, (next) =>
           Effect.sync(() => {
             options = next.options;
             editor?.show(options);
-            // In the turn the stand-in goes, so no keystroke lands on the
-            // page between the two.
-            if (next.shown) {
-              takeCaret?.();
-              takeCaret = undefined;
-            }
           })
         )
       );
@@ -115,13 +114,23 @@ const AttachEditor = Mount.make(
         yield* Effect.yieldNow;
       }
       const { attachRichEditor } = yield* richEditor;
-      const isTyping = isTypingInStandIn(node);
       editor = yield* attachRichEditor(
         node,
-        { ...options, autoFocus: options.autoFocus && !isTyping },
+        {
+          ...options,
+          autoFocus: options.autoFocus && standInInUse(node) === null,
+        },
         reports
       );
-      takeCaret = isTyping ? editor.focusAtEnd : undefined;
+      // What was written while it attached.
+      editor.show(options);
+      const standIn = standInInUse(node);
+      if (standIn) {
+        // Shown and focused in this turn, before the stand-in goes, so no
+        // keystroke lands on the page between the two.
+        node.parentElement?.classList.remove("hidden");
+        editor.focusAt(standIn.value, standIn.selectionEnd);
+      }
       tell("editor-ready");
       return Component.noop;
     })
@@ -352,7 +361,6 @@ export const MarkdownEditor = Html.component({
                   t,
                   value: props.value,
                 },
-                shown: !covered,
               })
             )
         );

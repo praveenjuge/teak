@@ -178,7 +178,12 @@ const Show = Mount.make("Show", {}, () =>
       ],
       { concurrency: "unbounded" }
     )
-  ).pipe(Effect.as(Message.Shown()))
+  ).pipe(
+    // What was typed before the page was live is reported right after this
+    // mounts. The stored draft joins it then, or that report would replace it.
+    Effect.andThen(Effect.sleep(0)),
+    Effect.as(Message.Shown())
+  )
 );
 
 /** Says when the account, or a pasted list of links, changes what fits. */

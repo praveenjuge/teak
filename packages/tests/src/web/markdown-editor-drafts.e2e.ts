@@ -1,3 +1,4 @@
+import type { WebRoute } from "@e2e-dev/web";
 import { Effect } from "effect";
 import { appPath, reloadApp } from "../helpers/app";
 import { describe } from "../helpers/test";
@@ -35,6 +36,37 @@ describe("Markdown editor: drafts and saving", {
     expect(await count()).toBe(before);
   });
 
+  const slowScripts = (delay: number) => (route: WebRoute) =>
+    Effect.runPromise(
+      Effect.sleep(delay).pipe(
+        Effect.andThen(Effect.tryPromise(() => route.continue())),
+        // The page left before its script came.
+        Effect.ignore
+      )
+    );
+
+  test("text typed before a slow page is live joins the stored draft", async ({
+    browser,
+    library: _signedIn,
+    screen,
+  }) => {
+    const composer = screen.getByRole("group", "Markdown content editor");
+    await (await getBlockEditor(composer)).fill("kept from before");
+    await browser.route(/\/assets\/[^?]+\.js/, slowScripts(1500));
+    await browser.goto("about:blank");
+    const loaded = browser.goto(appPath("/"));
+    await browser.locator("[data-editor-fallback]").click();
+    // Done typing well before any script arrives.
+    await browser.keyboard.type("typed early");
+    await loaded;
+    const both = /^kept from before\s*typed early$/;
+    await expect(await getBlockEditor(composer)).toHaveText(both);
+
+    await browser.unroute(/\/assets\/[^?]+\.js/);
+    await reloadApp(browser);
+    await expect(await getBlockEditor(composer)).toHaveText(both);
+  });
+
   for (const delay of [100, 900]) {
     test(`typing while the page loads stays in the composer (scripts ${delay} ms late)`, async ({
       browser,
@@ -42,15 +74,7 @@ describe("Markdown editor: drafts and saving", {
       screen,
     }) => {
       await library.create(generateTestContent("Already here"));
-      await browser.route(/\/assets\/[^?]+\.js/, (route) =>
-        Effect.runPromise(
-          Effect.sleep(delay).pipe(
-            Effect.andThen(Effect.tryPromise(() => route.continue())),
-            // The page left before its script came.
-            Effect.ignore
-          )
-        )
-      );
+      await browser.route(/\/assets\/[^?]+\.js/, slowScripts(delay));
       const loaded = browser.goto(appPath("/"));
       // Drawn by the server, so it takes keys before any script has run.
       await browser.locator("[data-editor-fallback]").click();
@@ -63,7 +87,6 @@ describe("Markdown editor: drafts and saving", {
       }
       await loaded;
       const more = text.replaceAll("these", "those");
-      const both = new RegExp(`^${text}\\s*${more}$`);
       const composer = screen.getByRole("group", "Markdown content editor");
       const editor = await getBlockEditor(composer);
       await expect(editor).toHaveText(text);
@@ -82,13 +105,22 @@ describe("Markdown editor: drafts and saving", {
         await browser.keyboard.type(character);
       }
       await reloaded;
-      await expect(editor).toHaveText(both);
+      // The draft may be back before the click, which then lands inside it:
+      // wherever that is, every key is there, in one piece.
+      const around = async () => {
+        const written = (await editor.textContent()) ?? "";
+        return written.includes(more)
+          ? written.replace(more, "").trim()
+          : `Not in one piece: ${written}`;
+      };
+      await expect.poll(around).toBe(text);
       await expect(editor).toBeFocused();
       expect(new URL(await browser.url()).search).toBe("");
 
       await browser.unroute(/\/assets\/[^?]+\.js/);
       await reloadApp(browser);
-      await expect(await getBlockEditor(composer)).toHaveText(both);
+      await getBlockEditor(composer);
+      await expect.poll(around).toBe(text);
     });
   }
 

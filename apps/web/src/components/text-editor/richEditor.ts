@@ -5,6 +5,7 @@ import { isSafeExternalUrl } from "@teak/shared/utils/safeUrl";
 import { Editor, Extension } from "@tiptap/core";
 import Placeholder from "@tiptap/extension-placeholder";
 import { Markdown } from "@tiptap/markdown";
+import type { Node } from "@tiptap/pm/model";
 import {
   type EditorState,
   NodeSelection,
@@ -76,8 +77,11 @@ export interface RichEditorReports {
 
 export interface RichEditor {
   readonly editor: Editor;
-  /** Focuses now: Tiptap's own command waits a frame. */
-  readonly focusAtEnd: () => void;
+  /**
+   * Focuses now, where the caret was in the note's Markdown; Tiptap's own
+   * command waits a frame.
+   */
+  readonly focusAt: (markdown: string, caret: number) => void;
   readonly show: (next: RichEditorOptions) => void;
 }
 
@@ -344,6 +348,32 @@ const replaceDocument = (
   );
 };
 
+/** In no note: Unicode keeps it for private use. */
+const CARET = "\uE000";
+
+/** Where a caret in the Markdown is in the document made from it. */
+const selectionAt = (doc: Node, markdown: string, caret: number) => {
+  if (caret >= markdown.length) {
+    return Selection.atEnd(doc);
+  }
+  const marked = doc.type.schema.nodeFromJSON(
+    prepareMarkdownDocument(
+      markdown.slice(0, caret) + CARET + markdown.slice(caret)
+    ).document
+  );
+  let at: number | undefined;
+  marked.descendants((node, position) => {
+    const offset = node.text?.indexOf(CARET) ?? -1;
+    if (offset >= 0) {
+      at = position + offset;
+    }
+    return at === undefined;
+  });
+  return at === undefined
+    ? Selection.atEnd(doc)
+    : Selection.near(doc.resolve(Math.min(at, doc.content.size)));
+};
+
 export const attachRichEditor = Effect.fnUntraced(function* (
   element: HTMLElement,
   initial: RichEditorOptions,
@@ -522,9 +552,11 @@ export const attachRichEditor = Effect.fnUntraced(function* (
 
   return {
     editor: instance,
-    focusAtEnd: () => {
+    focusAt: (markdown, caret) => {
       const { state, view } = instance;
-      view.dispatch(state.tr.setSelection(Selection.atEnd(state.doc)));
+      view.dispatch(
+        state.tr.setSelection(selectionAt(state.doc, markdown, caret))
+      );
       view.focus();
     },
     show: (next) => {

@@ -193,3 +193,18 @@ test("Escape closes an open list first, then is left for the dialog around the e
   expect(options()).toHaveLength(0);
   expect(press(dom, "Escape")).toBe(true);
 });
+
+test("takes the caret over from Markdown, wherever it was", () => {
+  const value = "# Title\n\nSome **bold** words\n\n- one\n- two";
+  const { editor, focusAt } = attach({ value });
+  const before = (caret: number) => {
+    focusAt(value, caret);
+    const { $from } = editor.state.selection;
+    return $from.parent.textContent.slice(0, $from.parentOffset);
+  };
+  expect(before(value.indexOf("ds\n"))).toBe("Some bold wor");
+  expect(before(value.indexOf("ld**"))).toBe("Some bo");
+  expect(before(value.indexOf("Some"))).toBe("");
+  expect(before(value.indexOf("ne\n"))).toBe("o");
+  expect(before(value.length)).toBe("two");
+});
