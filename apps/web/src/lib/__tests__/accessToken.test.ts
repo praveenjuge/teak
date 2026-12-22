@@ -146,10 +146,14 @@ const withPage = (
     }).pipe(Effect.scoped, Effect.provide(TestClock.layer()))
   );
 
-/** Lets fetch's promises run; the test clock doesn't move for them. */
+/**
+ * Lets fetch's promises and forked fibers run; the test clock doesn't move
+ * for them. Several short waits, as on a busy machine one can end before a
+ * fiber that was forked ahead of it has started.
+ */
 const settled = Effect.promise(
-  () => new Promise<void>((resolve) => setTimeout(resolve, 5))
-);
+  () => new Promise<void>((resolve) => setTimeout(resolve, 2))
+).pipe(Effect.repeat({ times: 3 }));
 const after = (duration: `${number} seconds`) =>
   Effect.andThen(TestClock.adjust(duration), settled);
 const gives = (token: string | null) => () => Response.json({ token });
