@@ -1,4 +1,4 @@
-import { afterEach, expect, jest, mock, test } from "bun:test";
+import { afterEach, expect, mock, test } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import type { Root } from "react-dom/client";
 import type { CardProps } from "../types";
@@ -13,6 +13,9 @@ const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
 const transport = await createAppTransport();
 const { Card } = await import("../Card");
 
+const wait = (millis: number) =>
+  new Promise((resolve) => setTimeout(resolve, millis));
+
 let root: Root;
 let host: HTMLDivElement;
 const card = {
@@ -22,6 +25,8 @@ const card = {
   content: "Read this",
 } as const;
 const mount = async (props: Partial<CardProps> = {}) => {
+  // A card that takes the focus reads itself, ready to open.
+  transport.seed("getCard", null);
   host = document.body.appendChild(document.createElement("div"));
   root = createRoot(host);
   await act(() =>
@@ -57,9 +62,9 @@ const press = (
 const show = async (open: () => void) => {
   await act(async () => {
     open();
-    await import("../CardMenuPopup");
+    await import("../CardMenu");
   });
-  await act(() => window.happyDOM.waitUntilComplete());
+  await act(() => wait(40));
   expect(host.querySelector("[role=menu]")).not.toBeNull();
 };
 test("More and the keyboard context menu share actions, restore focus on Escape and dispatch once", async () => {
@@ -143,21 +148,17 @@ test("touch scrolling cancels the hold and a stationary long press opens actions
       })
     );
   };
-  jest.useFakeTimers();
-  try {
-    touch("touchstart", 5);
-    touch("touchmove", 35);
-    await act(() => jest.advanceTimersByTime(500));
-    expect(host.querySelector("[role=menu]")).toBeNull();
-    touch("touchstart", 5);
-    await act(async () => {
-      jest.advanceTimersByTime(500);
-      await import("../CardMenuPopup");
-    });
-    expect(host.querySelector("[role=menu]")).not.toBeNull();
-    await act(() => tile().click());
-    expect(onClick).not.toHaveBeenCalled();
-  } finally {
-    jest.useRealTimers();
-  }
+  touch("touchstart", 5);
+  touch("touchmove", 35);
+  await act(() => wait(550));
+  expect(host.querySelector("[role=menu]")).toBeNull();
+  touch("touchstart", 5);
+  await act(() => wait(550));
+  await act(async () => {
+    await import("../CardMenu");
+    await wait(40);
+  });
+  expect(host.querySelector("[role=menu]")).not.toBeNull();
+  await act(() => tile().click());
+  expect(onClick).not.toHaveBeenCalled();
 });

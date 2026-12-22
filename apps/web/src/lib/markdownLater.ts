@@ -50,7 +50,8 @@ export const warmMarkdownTools = (): void => {
   whenIdle(() => fire(markdownTools));
 };
 
-const subscribe = (listener: () => void) => {
+/** Loads the tools once the page is idle, and calls `listener` when they arrive. */
+export const onMarkdownTools = (listener: () => void) => {
   listeners.add(listener);
   warmMarkdownTools();
   return () => {
@@ -70,7 +71,7 @@ const ignore = () => () => undefined;
  */
 export const useMarkdownTools = (needed = true): MarkdownTools | null =>
   useSyncExternalStore(
-    needed ? subscribe : ignore,
+    needed ? onMarkdownTools : ignore,
     needed ? loadedMarkdownTools : stayNull,
     stayNull
   );

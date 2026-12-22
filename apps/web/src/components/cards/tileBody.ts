@@ -10,12 +10,12 @@ import {
 import { isGifCard } from "@/lib/cardTypes";
 import { getFaviconUrl } from "../media/faviconUrl";
 import { getWaveformBarHeights } from "./audioWaveBars";
-import type { TileBody } from "./CardTile";
 import {
   formatDuration,
   getFileFormatBadge,
   mediaAspectRatio,
 } from "./cardDisplay";
+import type { TileBody } from "./drawTile";
 import type { LinkCardImage } from "./linkCardImage";
 import type { TilePicture } from "./tilePicture";
 import type { CardWithUrls } from "./types";

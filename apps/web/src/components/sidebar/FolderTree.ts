@@ -108,8 +108,8 @@ const FolderMenu = Component.lazy("FolderMenu", () =>
 const Tip = Component.lazy("SidebarTip", () =>
   Effect.runPromise(
     Effect.map(
-      Effect.tryPromise(() => import("../shortcuts/TipPopup")),
-      (module) => module.TipPopup
+      Effect.tryPromise(() => import("../shortcuts/shortcutTipView")),
+      (module) => module.ShortcutTipView
     )
   )
 );

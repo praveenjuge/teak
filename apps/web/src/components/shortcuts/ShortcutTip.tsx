@@ -1,13 +1,13 @@
 import { createPortal } from "react-dom";
 import { EffectView } from "@/components/ui/EffectView";
-import { TipPopup, type TipProps } from "./TipPopup";
+import { type ShortcutTipProps, ShortcutTipView } from "./shortcutTipView";
 
 export function ShortcutTip({
   onClose,
   ...props
-}: typeof TipProps.Type & { onClose: () => void }) {
+}: typeof ShortcutTipProps.Type & { onClose: () => void }) {
   return createPortal(
-    <EffectView component={TipPopup} onEmit={onClose} props={props} />,
+    <EffectView component={ShortcutTipView} onEmit={onClose} props={props} />,
     document.body
   );
 }

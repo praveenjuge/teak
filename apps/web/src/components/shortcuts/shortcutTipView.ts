@@ -10,7 +10,7 @@ import {
 } from "@/components/ui/tooltipStyles";
 import { I18n } from "@/lib/i18n";
 
-export const TipProps = Schema.Struct({
+export const ShortcutTipProps = Schema.Struct({
   anchor: Schema.String,
   keys: Schema.Array(Schema.String),
   label: Schema.String,
@@ -22,13 +22,13 @@ export const TipProps = Schema.Struct({
 const Close = UiSchema.TaggedEnum({ Close: {} });
 
 /**
- * A tooltip's popup, placed by the id of the control it names. It loads on its
- * own, so a page that opens no tooltip doesn't wait for it.
+ * A button's name and shortcut, placed by the button's id: only the popup is
+ * drawn here, so it can load with the first button pointed at.
  */
-export const TipPopup = Html.component({
+export const ShortcutTipView = Html.component({
   name: "ShortcutTip",
   reads: { i18n: I18n },
-  props: TipProps,
+  props: ShortcutTipProps,
   model: Schema.Struct({}),
   message: Close,
   events: Close,

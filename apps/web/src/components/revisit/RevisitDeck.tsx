@@ -21,11 +21,12 @@ import {
   type RevisitDeck as RevisitDeckState,
 } from "../../hooks/useRevisitDeck";
 import { cn } from "../../lib/utils";
-import { CardBody } from "../cards/CardBody";
+import { CardTile } from "../cards/CardTile";
 import { getCardAccessibleLabel } from "../cards/cardAccessibleLabel";
 import { mediaAspectRatio } from "../cards/cardDisplay";
 import { cardTypeLabel } from "../cards/cardTypeLabel";
 import type { CardWithUrls } from "../cards/types";
+import { useGridTileSizes } from "../media/gridTileWidth";
 import { DeckActions, DeckHeader, DeckNotice } from "./RevisitControls";
 
 export const REVISIT_SWIPE_THRESHOLD = 96;
@@ -99,12 +100,16 @@ const deckCardWidth = (card: CardWithUrls): string => {
 };
 
 function DeckCard({ card }: { card: CardWithUrls }) {
+  const sizes = useGridTileSizes();
   return (
     <div
       className="max-h-(--revisit-card-height)"
       style={{ width: deckCardWidth(card) }}
     >
-      <CardBody card={card} isPriority />
+      <EffectView
+        component={CardTile}
+        props={{ card, isPriority: true, marked: false, sizes }}
+      />
     </div>
   );
 }

@@ -11,7 +11,8 @@ const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
 const transport = await createAppTransport();
 const { act } = await import("react");
 const { createRoot } = await import("react-dom/client");
-const { CardBody } = await import("../CardBody");
+const { EffectView } = await import("@/components/ui/EffectView");
+const { CardTile } = await import("../CardTile");
 const { HOVER_VIDEO_RELEASE_MS } = await import("../tileVideo");
 
 const FILES = "https://files.teakvault.com/cards";
@@ -41,7 +42,15 @@ async function renderTile(card: object) {
   await act(() =>
     root?.render(
       <transport.Provider>
-        <CardBody card={card as never} isPriority={false} />
+        <EffectView
+          component={CardTile}
+          props={{
+            card: card as never,
+            isPriority: false,
+            marked: true,
+            sizes: "",
+          }}
+        />
       </transport.Provider>
     )
   );

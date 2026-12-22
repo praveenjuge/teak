@@ -54,7 +54,7 @@ describe("Card tiles", () => {
 
     const more = link.getByRole("button", "More actions");
     await more.click();
-    const menu = browser.locator('[role="menu"]');
+    const menu = browser.locator('[role="menu"][aria-label="More actions"]');
     await expect(menu).toBeVisible();
     await expect(more).toHaveAttribute("aria-expanded", "true");
     await more.click();

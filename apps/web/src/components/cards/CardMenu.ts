@@ -1,7 +1,8 @@
-import { Schema } from "effect";
+import { Effect, Schema } from "effect";
 import * as Html from "effect/ui/html/Html";
 import { Menu, MenuInteraction } from "effect/ui/kit/Menu";
 import { Rect } from "effect/ui/kit/Positioning";
+import * as Mount from "effect/ui/Mount";
 import * as UiSchema from "effect/ui/UiSchema";
 import {
   Archive,
@@ -22,10 +23,32 @@ import {
   Tag,
   Trash,
 } from "vadivam";
-import { EffectView } from "@/components/ui/EffectView";
 import { Icon } from "@/components/ui/Icon";
 import { runMenuItemShortcut } from "@/lib/menuShortcuts";
-import type { CardMenuEntry, CardMenuOpening } from "./CardMenu";
+import { listen } from "@/lib/scoped";
+
+/**
+ * Runs the item whose shortcut is pressed. It listens on the document, since
+ * type-to-find hears keys at the view's root before the menu itself does.
+ */
+const runShortcuts = Mount.make(
+  "RunMenuShortcuts",
+  {},
+  (element: HTMLDivElement) =>
+    Effect.andThen(
+      listen<Document, KeyboardEvent>(
+        element.ownerDocument,
+        "keydown",
+        (event) => {
+          if (event.target instanceof Node && element.contains(event.target)) {
+            runMenuItemShortcut(event, element);
+          }
+        },
+        { capture: true }
+      ),
+      Effect.never
+    )
+);
 
 const icons = {
   Archive,
@@ -58,11 +81,15 @@ const Item = Schema.Struct({
     Schema.Struct({ keys: Schema.String, label: Schema.String })
   ),
 });
+const Entry = Schema.Union([Item, Schema.Struct({ separator: Schema.String })]);
+export type CardMenuEntry = typeof Entry.Type;
+
 const Message = UiSchema.TaggedEnum({
   Pick: { value: Schema.String },
   Close: { restore: Schema.Boolean },
 });
-const Actions = Html.component({
+/** A card's actions, from its More button, a right click or a long press. */
+export const CardMenu = Html.component({
   name: "GridCardActions",
   props: Schema.Struct({
     id: Schema.String,
@@ -70,9 +97,7 @@ const Actions = Html.component({
     anchor: Schema.Union([Schema.String, Rect]),
     context: Schema.Boolean,
     method: MenuInteraction,
-    entries: Schema.Array(
-      Schema.Union([Item, Schema.Struct({ separator: Schema.String })])
-    ),
+    entries: Schema.Array(Entry),
   }),
   model: Schema.Struct({ open: Schema.Boolean }),
   message: Message,
@@ -86,7 +111,7 @@ const Actions = Html.component({
   view: (h, state) => {
     const p = h.props;
     const slot = p.context ? "context-menu" : "dropdown-menu";
-    return Menu(h, {
+    const menu = Menu(h, {
       props: {
         id: p.id,
         items: p.entries.flatMap((entry) =>
@@ -187,57 +212,6 @@ const Actions = Html.component({
               )
           ),
     });
+    return h.div.class("contents").onMount(runShortcuts()).children(menu);
   },
 });
-
-export function CardMenuPopup({
-  entries,
-  opening,
-  id,
-  label,
-  onClose,
-}: {
-  entries: CardMenuEntry[];
-  opening: CardMenuOpening;
-  id: string;
-  label: string;
-  onClose: (restore: boolean) => void;
-}) {
-  const { anchor, context, method } = opening;
-  return (
-    <div className="contents" onKeyDownCapture={runMenuItemShortcut}>
-      <EffectView
-        component={Actions}
-        onEmit={(event) => {
-          if (event._tag === "Close") {
-            onClose(event.restore);
-            return;
-          }
-          const entry = entries.find(
-            (row) => "id" in row && row.id === event.value
-          );
-          if (entry && "id" in entry && !entry.disabled) {
-            entry.onSelect();
-          }
-        }}
-        props={{
-          id,
-          label,
-          context,
-          method,
-          anchor:
-            typeof anchor === "string"
-              ? anchor
-              : { ...anchor, width: 0, height: 0 },
-          entries: entries.map((entry) => {
-            if ("separator" in entry) {
-              return entry;
-            }
-            const { onSelect: _, ...item } = entry;
-            return item;
-          }),
-        }}
-      />
-    </div>
-  );
-}
