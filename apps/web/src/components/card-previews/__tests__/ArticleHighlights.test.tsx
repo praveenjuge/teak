@@ -5,6 +5,7 @@ import { markdownToReaderText } from "@teak/shared/highlights/readerText";
 import { Effect } from "effect";
 import type { Root } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
+import type { ReaderHighlightControls } from "../ArticleReader";
 
 // The reader's text cache reads a Response's stream, which needs Bun's own
 // streams: every article is put in it before happy-dom replaces them.
@@ -33,7 +34,7 @@ const {
 
 const IMAGE_URL = "https://files.test/rose.webp?sig=1";
 
-const card = (textKey: string, fields: Record<string, unknown> = {}) =>
+const card = (textKey: string, textUrl = "https://files.test/article.md") =>
   ({
     aiTags: [],
     article: {
@@ -41,7 +42,7 @@ const card = (textKey: string, fields: Record<string, unknown> = {}) =>
       imageUrls: [IMAGE_URL],
       key: textKey,
       readingMinutes: 3,
-      textUrl: "https://files.test/article.md",
+      textUrl,
       title: "Gardens in spring",
       wordCount: 600,
     },
@@ -51,7 +52,6 @@ const card = (textKey: string, fields: Record<string, unknown> = {}) =>
     type: "link",
     updatedAt: 1,
     url: "https://example.com/gardens",
-    ...fields,
   }) as never;
 
 const FIXTURES: Record<string, string> = {
@@ -147,9 +147,8 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
 const { act } = await import("react");
 const { createRoot } = await import("react-dom/client");
-const { ARTICLE_BODY_ATTRIBUTE, ArticleReader } = await import(
-  "../ArticleReader"
-);
+const { ArticleReader } = await import("../ArticleReader");
+const { ARTICLE_BODY_ATTRIBUTE } = await import("../readerMarks");
 
 describe("the server's reader text", () => {
   test.each(Object.entries(FIXTURES))(
@@ -186,6 +185,9 @@ describe("selecting in the reader", () => {
     document.body.innerHTML = "";
   });
 
+  const controls = {
+    current: null as ReaderHighlightControls | null,
+  };
   const mount = async (create = mock(() => Effect.succeed(true))) => {
     const key = keyOf("select");
     const host = document.createElement("div");
@@ -196,6 +198,7 @@ describe("selecting in the reader", () => {
         <transport.Provider>
           <ArticleReader
             card={card(key)}
+            highlightControlsRef={controls}
             highlights={{
               create,
               highlights: [],
@@ -237,6 +240,38 @@ describe("selecting in the reader", () => {
       expect.objectContaining({ quote: "marigolds" })
     );
     expect(window.getSelection()?.isCollapsed).toBe(true);
+  });
+
+  const selectBold = (body: HTMLElement) =>
+    act(async () => {
+      const range = document.createRange();
+      range.selectNodeContents(body.querySelector("strong") as HTMLElement);
+      window.getSelection()?.removeAllRanges();
+      window.getSelection()?.addRange(range);
+      document.dispatchEvent(new Event("selectionchange"));
+      await window.happyDOM.waitUntilComplete();
+    });
+
+  test("the modal's keys highlight a selection, or put it away first", async () => {
+    const { body, host, create } = await mount();
+    const button = () => host.querySelector('button[aria-keyshortcuts="H"]');
+    expect(controls.current?.dismiss()).toBe(false);
+
+    await selectBold(body);
+    expect(button()).not.toBeNull();
+    let dismissed: boolean | undefined;
+    await act(() => {
+      dismissed = controls.current?.dismiss();
+    });
+    expect(dismissed).toBe(true);
+    expect(button()).toBeNull();
+    expect(create).not.toHaveBeenCalled();
+    expect(controls.current?.dismiss()).toBe(false);
+
+    await selectBold(body);
+    await act(() => controls.current?.highlightSelection());
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(button()).toBeNull();
   });
 
   test("offsets of a selection across bold text map to its plain-text range", async () => {
@@ -297,12 +332,15 @@ describe("a highlight's open note across the save", () => {
     const updateNote = mock(
       (_highlight: unknown, _note: string) => Effect.void
     );
-    const render = async (highlights: never[]) => {
+    const render = async (
+      highlights: never[],
+      textUrl = "https://files.test/article.md"
+    ) => {
       await act(async () => {
         root?.render(
           <transport.Provider>
             <ArticleReader
-              card={card(keyOf("select"))}
+              card={card(keyOf("select"), textUrl)}
               highlights={{
                 create: mock(() => Effect.succeed(true)),
                 highlights,
@@ -420,6 +458,22 @@ describe("a highlight's open note across the save", () => {
     });
     expect(updateNote.mock.calls.at(-1)?.[0]).toMatchObject({ id: "h9" });
     expect(updateNote.mock.calls.at(-1)?.[1]).toBe("my note");
+  });
+
+  test("keeps a draft when the same article gets a fresh signed URL", async () => {
+    const { field, render, row } = await openPendingNote();
+    await render([row("h9")]);
+    await type(field(), "my note");
+    await render([row("h9")], "https://files.test/article.md?sig=2");
+    expect(field().value).toBe("my note");
+  });
+
+  test("saves a note still being typed when the reader closes", async () => {
+    const { field, updateNote } = await openPendingNote();
+    await type(field(), "half a thought");
+    await act(() => root?.unmount());
+    root = undefined;
+    expect(updateNote.mock.calls.at(-1)?.[1]).toBe("half a thought");
   });
 
   test("shows the note of the row it merged into when the reader typed nothing", async () => {

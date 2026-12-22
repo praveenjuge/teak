@@ -1,127 +1,521 @@
 import "@/styles/typeset.css";
-import { useIntlLocale, useTranslations } from "@teak/i18n/react";
 import { captureEvent } from "@teak/shared/analytics";
+import { articleWordsBucket } from "@teak/shared/article";
 import {
-  articleWordsBucket,
-  parseArticleImageToken,
-} from "@teak/shared/article";
+  HIGHLIGHT_NOTE_COUNTER_FROM,
+  highlightLength,
+  MAX_HIGHLIGHT_NOTE_CHARS,
+  MAX_HIGHLIGHTS_PER_CARD,
+} from "@teak/shared/highlights/constants";
 import { sanitizeExternalUrl } from "@teak/shared/utils/safeUrl";
 import { urlHostForDisplay } from "@teak/shared/utils/urlHost";
-import { Effect } from "effect";
-import type { RefObject } from "react";
-import { createContext, useContext, useMemo, useRef, useState } from "react";
-import { ResilientMediaImage } from "@/components/media";
+import { Effect, Schema } from "effect";
+import * as Command from "effect/ui/Command";
+import * as Component from "effect/ui/Component";
+import * as Html from "effect/ui/html/Html";
+import * as HtmlSubscription from "effect/ui/html/HtmlSubscription";
+import * as UiSchema from "effect/ui/UiSchema";
+import { type RefObject, useRef, useState } from "react";
 import { getFaviconUrl } from "@/components/media/faviconUrl";
 import { EffectView } from "@/components/ui/EffectView";
+import {
+  type CardHighlight,
+  findOpenHighlight,
+  type NewHighlight,
+} from "@/hooks/cardHighlights";
 import type { CardHighlightsControl } from "@/hooks/useCardHighlights";
-import { type ClientCard, processingStage } from "@/lib/cardTypes";
+import { MOBILE_BREAKPOINT } from "@/hooks/useIsMobile";
+import type { ClientCard } from "@/lib/cardTypes";
 import { US_ENGLISH_LOCALE } from "@/lib/englishTranslators";
+import { I18n } from "@/lib/i18n";
 import { openCardLink, opensThroughLinkCheck } from "@/lib/openCardLink";
-import { useScoped } from "@/lib/scoped";
-import { cn } from "@/lib/utils";
+import { fire, resource, useScoped } from "@/lib/scoped";
 import {
-  ArticleHighlights,
-  type HighlightJump,
-  type ReaderHighlightControls,
-} from "./ArticleHighlights";
+  HighlightButton,
+  HighlightNote,
+  NoteAction,
+} from "./ArticleHighlightControls";
 import {
-  ArticleFooter,
-  ArticleHeading,
-  ArticleMessage,
-  ArticleSkeleton,
+  articleBody,
+  articleFacts,
+  articleFooter,
+  articleMessage,
+  articleSkeleton,
+  articleTitle,
   READING_COLUMN,
 } from "./ArticleReaderView";
+import { articleReaderState } from "./articleReaderState";
 import {
-  cachedFileTextPreview,
-  requestFileTextPreview,
-} from "./fileTextPreviewCache";
+  LoadedText,
+  LoadPreviewText,
+  PreviewText,
+  previewTextNow,
+} from "./previewText";
 import {
-  type MarkdownImage,
-  type MarkdownRenderOptions,
-  renderMarkdownTokens,
-} from "./MarkdownRenderer";
-import { useMarkdownTokens } from "./offThread";
-
-/**
- * The attribute on the reader's root `<article>`. Phase 8's highlight layer
- * finds the reader by it, then the article body (`ARTICLE_BODY_ATTRIBUTE`),
- * whose text is the Markdown as the reader renders it: the header, title and
- * footer sit outside the body, so offsets into its text never count them.
- */
-export const ARTICLE_READER_ATTRIBUTE = "data-article-reader";
-export const ARTICLE_BODY_ATTRIBUTE = "data-article-body";
+  ARTICLE_BODY_ATTRIBUTE,
+  ARTICLE_READER_ATTRIBUTE,
+  Box,
+  Jump,
+  Mark,
+  ReaderMarks,
+  Selected,
+  Span,
+} from "./readerMarks";
 
 const ARTICLE_MAX_BYTES = 2.5 * 1024 * 1024;
+const NO_IMAGES: readonly string[] = [];
+const NO_HIGHLIGHTS: readonly CardHighlight[] = [];
 
-export type ArticleReaderState =
-  | { kind: "ready" }
-  | { kind: "preparing" }
-  | { kind: "failed" }
-  | { kind: "none" };
+const isObject = (value: unknown) =>
+  typeof value === "object" && value !== null;
+const Card = Schema.declare<ClientCard>((value): value is ClientCard =>
+  isObject(value)
+);
+const Highlight = Schema.declare<CardHighlight>(
+  (value): value is CardHighlight => isObject(value)
+);
+const Highlights = Schema.declare<readonly CardHighlight[]>(Array.isArray);
+const Passage = Schema.declare<NewHighlight>((value): value is NewHighlight =>
+  isObject(value)
+);
 
-export const articleReaderState = (
-  card: Pick<ClientCard, "article" | "processingStatus" | "type">
-): ArticleReaderState => {
-  if (card.type !== "link") {
-    return { kind: "none" };
+/** What the modal's keys ask of the reader. A new `seq` asks again. */
+const Request = Schema.Struct({
+  kind: Schema.Literals(["dismiss", "highlight"]),
+  seq: Schema.Number,
+});
+
+const Local = UiSchema.TaggedEnum({
+  PropsChanged: {
+    article: Schema.Boolean,
+    asked: Schema.Boolean,
+    url: Schema.Boolean,
+  },
+  ClickedRetry: {},
+  ClickedHighlight: {},
+  ClickedOriginal: {},
+  Narrowed: { narrow: Schema.Boolean },
+  Note: { action: NoteAction },
+});
+const Message = Schema.Union([LoadedText, Mark, Local]);
+
+const Events = UiSchema.TaggedEnum({
+  /** A passage is selected or a note is open, which Escape puts away first. */
+  Busy: { busy: Schema.Boolean },
+  Created: { input: Passage },
+  Removed: { highlight: Highlight },
+  Retried: {},
+  SavedNote: { highlight: Highlight, note: Schema.String },
+  /** A note being typed, not saved yet. */
+  Typed: { highlight: Highlight, note: Schema.String },
+});
+
+const OpenOriginal = Command.make(
+  "OpenOriginal",
+  { args: { card: Card } },
+  ({ card }) =>
+    Effect.sync(() => {
+      openCardLink(card);
+      return Component.noop;
+    })
+);
+
+const ClearSelection = Command.make("ClearSelection", {}, () =>
+  Effect.sync(() => {
+    window.getSelection()?.removeAllRanges();
+    return Component.noop;
+  })
+);
+
+const TrackOpened = Command.make(
+  "TrackOpened",
+  { args: { category: Schema.String, words: Schema.Number } },
+  ({ category, words }) =>
+    Effect.sync(() => {
+      captureEvent("reader_opened", {
+        category: category as never,
+        surface: "modal",
+        words_bucket: articleWordsBucket(words),
+      });
+      return Component.noop;
+    })
+);
+
+const textNow = ({ article }: ClientCard): PreviewText =>
+  article?.key
+    ? previewTextNow(article.key, true)
+    : { _tag: article ? "Failed" : "Loading" };
+
+/** What has to run for `text`: load it, or count the article as opened. */
+const commandsFor = (card: ClientCard, text: PreviewText) => {
+  const { article } = card;
+  if (text._tag === "Loading" && article?.key && article.textUrl) {
+    return [
+      LoadPreviewText.make({
+        cacheKey: article.key,
+        fileUrl: article.textUrl,
+        markdown: true,
+        maxBytes: ARTICLE_MAX_BYTES,
+      }),
+    ];
   }
-  if (card.article) {
-    return { kind: "ready" };
-  }
-  const stage = processingStage(card, "article")?.status;
-  if (stage === "pending" || stage === "in_progress") {
-    return { kind: "preparing" };
-  }
-  return stage === "failed" ? { kind: "failed" } : { kind: "none" };
+  return text._tag === "Markdown" && article?.wordCount !== undefined
+    ? [
+        TrackOpened.make({
+          category: card.linkCategory ?? "none",
+          words: article.wordCount,
+        }),
+      ]
+    : [];
 };
 
-const useArticleMarkdown = (
-  textKey: string | undefined,
-  url: string | undefined
-) => {
-  const cached = textKey ? cachedFileTextPreview(textKey) : undefined;
-  const [attempt, setAttempt] = useState(0);
-  const [loaded, setLoaded] = useState<{
-    key: string;
-    markdown: string | null;
-  } | null>(null);
-  const retry = () => {
-    setLoaded(null);
-    setAttempt((count) => count + 1);
-  };
+const Opened = Schema.Struct({ box: Box, span: Span });
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `attempt` loads the article again after a failure
-  useScoped(
-    () =>
-      !(textKey && url) || cachedFileTextPreview(textKey) !== undefined
-        ? Effect.void
-        : requestFileTextPreview({
-            cacheKey: textKey,
-            fileUrl: url,
-            maxBytes: ARTICLE_MAX_BYTES,
-          }).pipe(
-            Effect.orElseSucceed(() => null),
-            Effect.flatMap((markdown) =>
-              Effect.sync(() => setLoaded({ key: textKey, markdown }))
+const openRow = (
+  highlights: readonly CardHighlight[] | null,
+  opened: typeof Opened.Type | null
+) =>
+  opened
+    ? findOpenHighlight([...(highlights ?? NO_HIGHLIGHTS)], opened.span)
+    : undefined;
+
+/**
+ * The Read tab: a link's article in one typographic default, the highlights
+ * in it, and their notes.
+ */
+const Reader = Html.component({
+  name: "ArticleReader",
+  props: Schema.Struct({
+    canRetry: Schema.Boolean,
+    card: Card,
+    full: Schema.Boolean,
+    /** `null` when the article can't be highlighted. */
+    highlights: Schema.NullOr(Highlights),
+    jump: Schema.NullOr(Jump),
+    request: Schema.NullOr(Request),
+    retrying: Schema.Boolean,
+    title: Schema.NullOr(Schema.String),
+  }),
+  model: Schema.Struct({
+    /** The open note's text once it is typed in. */
+    draft: Schema.NullOr(Schema.String),
+    narrow: Schema.Boolean,
+    opened: Schema.NullOr(Opened),
+    selected: Schema.NullOr(Selected),
+    text: PreviewText,
+    touch: Schema.Boolean,
+  }),
+  message: Message,
+  events: Events,
+  reads: { i18n: I18n },
+}).make({
+  init: ($) => {
+    const text = textNow($.props.card);
+    return $.set({
+      draft: null,
+      narrow: false,
+      opened: null,
+      selected: null,
+      text,
+      touch: false,
+    }).run(...commandsFor($.props.card, text));
+  },
+  onPropsChange: (props, previous) => {
+    const { article } = props.card;
+    const last = previous.card.article;
+    return Local.PropsChanged({
+      article: article?.key !== last?.key,
+      asked:
+        props.request !== null && props.request.seq !== previous.request?.seq,
+      url: article?.textUrl !== last?.textUrl,
+    });
+  },
+  update: ($, message) => {
+    const { card, full, highlights, request } = $.props;
+    const { draft, opened, selected } = $.model;
+    const row = openRow(highlights, opened);
+    const saved = (note: string | null) =>
+      row && note !== null ? [Events.SavedNote({ highlight: row, note })] : [];
+    const closeNote = () =>
+      $.evolve({ draft: null, opened: null }).emit(
+        ...saved(draft),
+        Events.Busy({ busy: selected !== null })
+      );
+    const highlight = () => {
+      const articleKey = card.article?.key;
+      if (!(selected && articleKey) || full || highlights === null) {
+        return $.model;
+      }
+      const { left: _left, top: _top, ...passage } = selected;
+      return $.evolve({ selected: null })
+        .emit(
+          Events.Created({ input: { articleKey, ...passage } }),
+          Events.Busy({ busy: opened !== null })
+        )
+        .run(ClearSelection.make());
+    };
+    switch (message._tag) {
+      case "LoadedText":
+        return message.cacheKey === card.article?.key
+          ? $.evolve({ text: message.text }).run(
+              ...commandsFor(card, message.text)
+            )
+          : $.model;
+      case "PropsChanged": {
+        if (message.article) {
+          const text = textNow(card);
+          return $.evolve({ draft: null, opened: null, selected: null, text })
+            .emit(Events.Busy({ busy: false }))
+            .run(...commandsFor(card, text));
+        }
+        // A fresh URL for an article already shown changes nothing.
+        if (message.url && $.model.text._tag !== "Markdown") {
+          const text = textNow(card);
+          return $.evolve({ text }).run(...commandsFor(card, text));
+        }
+        if (message.asked) {
+          if (request?.kind === "highlight") {
+            return highlight();
+          }
+          return opened
+            ? closeNote()
+            : $.evolve({ selected: null })
+                .emit(Events.Busy({ busy: false }))
+                .run(ClearSelection.make());
+        }
+        // The highlight is gone, so its note is too.
+        return opened && !row
+          ? $.evolve({ draft: null, opened: null }).emit(
+              Events.Busy({ busy: selected !== null })
+            )
+          : $.model;
+      }
+      case "ClickedRetry": {
+        if (!card.article) {
+          return $.emit(Events.Retried());
+        }
+        const text = textNow(card);
+        return $.evolve({ text }).run(...commandsFor(card, text));
+      }
+      case "ClickedOriginal":
+        return $.run(OpenOriginal.make({ card }));
+      case "ClickedHighlight":
+        return highlight();
+      case "Narrowed":
+        return $.evolve({ narrow: message.narrow });
+      case "SelectedText":
+        return $.evolve({ selected: message.selected }).emit(
+          Events.Busy({ busy: message.selected !== null || opened !== null })
+        );
+      case "Moved":
+        return opened
+          ? $.evolve({ opened: { box: message.box, span: opened.span } })
+          : $.model;
+      case "Pressed": {
+        const { hit, touch } = message;
+        if (!hit) {
+          return $.evolve({ touch });
+        }
+        const same = hit.span.id === row?.id;
+        return $.evolve({
+          draft: same ? draft : null,
+          opened: hit,
+          touch,
+        }).emit(...(same ? [] : saved(draft)), Events.Busy({ busy: true }));
+      }
+      default:
+        switch (message.action._tag) {
+          case "Input":
+            return row
+              ? $.evolve({ draft: message.action.value }).emit(
+                  Events.Typed({ highlight: row, note: message.action.value })
+                )
+              : $.model;
+          case "Save":
+            return $.emit(...saved(draft ?? row?.note ?? ""));
+          case "Remove":
+            return row
+              ? $.evolve({ draft: null, opened: null }).emit(
+                  Events.Removed({ highlight: row }),
+                  Events.Busy({ busy: selected !== null })
+                )
+              : $.model;
+          case "Closed":
+            return closeNote();
+          default:
+            return $.model;
+        }
+    }
+  },
+  view: (h, model) => {
+    const { canRetry, card, full, highlights, jump, retrying } = h.props;
+    const { i18n } = h.reads;
+    const t = i18n.t("cardPreviews.reader");
+    const state = articleReaderState(card);
+    const article = card.article ?? undefined;
+    if (state.kind === "none") {
+      return h.div.class("contents");
+    }
+    if (
+      state.kind === "preparing" ||
+      (state.kind === "ready" && model.text._tag === "Loading")
+    ) {
+      const note = state.kind === "preparing" ? t("preparing") : null;
+      return articleSkeleton(h, { label: note ?? t("loading"), note });
+    }
+    if (state.kind === "failed" || model.text._tag !== "Markdown" || !article) {
+      const failed = state.kind === "failed";
+      return articleMessage(h, {
+        message: t(failed ? "failed" : "loadFailed"),
+        retry:
+          failed && !canRetry
+            ? null
+            : {
+                click: Local.ClickedRetry(),
+                disabled: failed && retrying,
+                label: i18n.t("common")("tryAgain"),
+              },
+      });
+    }
+
+    const title = article.title ?? h.props.title;
+    const imageUrls = article.imageUrls ?? NO_IMAGES;
+    const host = urlHostForDisplay(card.url);
+    const savedAt = card.archive?.capturedAt ?? card.savedAt ?? card.createdAt;
+    const date = new Date(savedAt).toLocaleDateString(
+      i18n.intl ?? US_ENGLISH_LOCALE,
+      { day: "numeric", month: "short", year: "numeric" }
+    );
+    const facts = [
+      host,
+      article.byline,
+      t("minutes", { minutes: Math.max(1, article.readingMinutes) }),
+    ].filter((fact): fact is string => Boolean(fact));
+
+    const th = i18n.t("cardPreviews.highlights");
+    const sheet = model.touch || model.narrow;
+    const { opened, selected } = model;
+    const row = openRow(highlights, opened);
+    const anchor = h.id("highlight");
+    const note = () => {
+      if (!(opened && row)) {
+        return null;
+      }
+      const draft = model.draft ?? row.note ?? "";
+      const used = highlightLength(draft);
+      const { height, left, top, width } = opened.box;
+      return [
+        // A real anchor follows the article on scroll, without putting
+        // anything in the text.
+        !sheet &&
+          h.span
+            .attrs({
+              "aria-hidden": "true",
+              id: anchor,
+              style: `left:${left}px;top:${top}px;width:${width}px;height:${height}px`,
+            })
+            .class("pointer-events-none absolute"),
+        HighlightNote(h, {
+          key: `${opened.span.start}-${opened.span.end}`,
+          props: {
+            anchor,
+            autoFocus: !row.note,
+            close: i18n.t("ui")("close"),
+            count:
+              used > HIGHLIGHT_NOTE_COUNTER_FROM
+                ? th("noteCount", {
+                    count: used,
+                    max: MAX_HIGHLIGHT_NOTE_CHARS,
+                  })
+                : "",
+            draft,
+            label: th("noteLabel"),
+            placeholder: th("notePlaceholder"),
+            quote: row.quote,
+            remove: th("remove"),
+            sheet,
+            title: th("highlight"),
+          },
+          onEmit: (action) => Local.Note({ action }),
+        }),
+      ];
+    };
+
+    return (
+      h.article
+        // The title and the body each take their own text's direction: the
+        // header's site name is Latin, so one `dir="auto"` on the whole
+        // article would read an Arabic article left to right.
+        .class(READING_COLUMN, "relative")
+        .attrs({
+          [ARTICLE_READER_ATTRIBUTE]: card.id,
+          lang: article.lang ?? undefined,
+        })
+        .onMount(
+          ReaderMarks({
+            activeId: row?.id ?? null,
+            highlights: highlights ?? NO_HIGHLIGHTS,
+            jump,
+            unsupported: th("unsupported"),
+            version: `${article.key}:${imageUrls.length}:${title ?? ""}`,
+          })
+        )
+        .children(
+          articleFacts(h, {
+            facts,
+            host: host ?? null,
+            icon: getFaviconUrl(host) ?? null,
+          }),
+          title && articleTitle(h, title),
+          h.div
+            .class("typeset typeset-reader mt-6")
+            .attrs({ [ARTICLE_BODY_ATTRIBUTE]: "", dir: "auto" })
+            .children(
+              h.lazy(articleBody, model.text.tokens, card.id, imageUrls, title)
             ),
-            Effect.forkScoped
-          ),
-    [textKey, url, attempt]
-  );
+          highlights &&
+            selected &&
+            HighlightButton(h, {
+              props: {
+                disabled: full,
+                label: th("highlight"),
+                left: selected.left,
+                limit: th("limitReached", { max: MAX_HIGHLIGHTS_PER_CARD }),
+                sheet,
+                top: selected.top,
+              },
+              onEmit: () => Local.ClickedHighlight(),
+            }),
+          note(),
+          articleFooter(h, {
+            href: sanitizeExternalUrl(card.url) ?? null,
+            open: opensThroughLinkCheck(card) ? Local.ClickedOriginal() : null,
+            savedFrom: t.markup("savedFrom", {
+              date,
+              host: host ?? "",
+              link: (chunks) => `{link}${chunks}{link}`,
+            }),
+            shortened: article.truncated ? t("shortened") : null,
+          })
+        )
+    );
+  },
+  subscriptions: () => [
+    HtmlSubscription.onMediaQuery(
+      `(max-width: ${MOBILE_BREAKPOINT - 1}px)`,
+      (narrow) => Local.Narrowed({ narrow })
+    ),
+  ],
+});
 
-  if (!textKey) {
-    return { retry, status: "missing" as const };
-  }
-  if (cached !== undefined) {
-    return { markdown: cached, retry, status: "ready" as const };
-  }
-  if (loaded?.key !== textKey) {
-    return { retry, status: "loading" as const };
-  }
-  return loaded.markdown === null
-    ? { retry, status: "error" as const }
-    : { markdown: loaded.markdown, retry, status: "ready" as const };
-};
+export type HighlightJump = typeof Jump.Type;
+
+/** The reader's part of the modal's keys. */
+export interface ReaderHighlightControls {
+  /** Puts away an open note or the selection. False when there is neither. */
+  dismiss: () => boolean;
+  highlightSelection: () => void;
+}
 
 interface ArticleReaderProps {
   card: ClientCard;
@@ -133,211 +527,108 @@ interface ArticleReaderProps {
   title?: string;
 }
 
-const NO_IMAGES: readonly string[] = [];
-
-interface ReaderImages {
-  cardId: string;
-  imageUrls: readonly string[];
-}
-
-const ReaderImagesContext = createContext<ReaderImages>({
-  cardId: "",
-  imageUrls: NO_IMAGES,
-});
-
-function ReaderImage({ alt, src, title: caption }: MarkdownImage) {
-  const { cardId, imageUrls } = useContext(ReaderImagesContext);
-  // Only the article's own images: a reference to an image it doesn't have,
-  const index = parseArticleImageToken(src);
-  const url = index === null ? undefined : imageUrls[index];
-  if (!url || index === null) {
-    return null;
-  }
-  return (
-    <span className="reader-figure">
-      <ResilientMediaImage
-        alt={alt}
-        cardId={cardId}
-        className="h-auto w-full rounded-lg"
-        loading="lazy"
-        src={url}
-      />
-      {caption ? <span className="reader-caption">{caption}</span> : null}
-    </span>
-  );
-}
-
-const READER_RENDER_OPTIONS: MarkdownRenderOptions = {
-  demoteH1: true,
-  image: (image) => <ReaderImage {...image} />,
-  link: ({ children, href }) => (
-    <a href={href} rel="noopener noreferrer" target="_blank">
-      {children}
-    </a>
-  ),
-  table: (table) => <div className="reader-table">{table}</div>,
-};
-
-/**
- * The Read tab: a link's article in one typographic default. It renders
- * the extracted Markdown, never the page's HTML: GFM, the article's own
- * images, and links only over http, https and mailto.
- */
 export function ArticleReader({
   card,
-  highlights,
   highlightControlsRef,
   highlightJump,
+  highlights,
   onRetry,
   retrying,
-  title: fallbackTitle,
+  title,
 }: ArticleReaderProps) {
-  const t = useTranslations("cardPreviews.reader");
-  const tc = useTranslations("common");
-  const locale = useIntlLocale(US_ENGLISH_LOCALE);
-  const state = articleReaderState(card);
-  const article = card.article ?? undefined;
-  const loaded = useArticleMarkdown(article?.key, article?.textUrl);
-  const imageUrls = article?.imageUrls ?? NO_IMAGES;
-  const title = article?.title ?? fallbackTitle;
-  const rootRef = useRef<HTMLElement>(null);
-  const bodyRef = useRef<HTMLDivElement>(null);
+  const [request, setRequest] = useState<typeof Request.Type | null>(null);
+  const busy = useRef<boolean>(false);
+  const typed = useRef<{ highlight: CardHighlight; note: string } | null>(null);
+  const control = useRef(highlights);
+  control.current = highlights;
 
-  const category = card.linkCategory ?? "none";
-  const wordCount = article?.wordCount;
-  const opened = loaded.status === "ready";
   useScoped(
     () =>
-      Effect.sync(() => {
-        if (opened && wordCount !== undefined) {
-          captureEvent("reader_opened", {
-            category,
-            surface: "modal",
-            words_bucket: articleWordsBucket(wordCount),
-          });
+      resource(() => {
+        if (!highlightControlsRef) {
+          return;
+        }
+        const ask = (kind: (typeof Request.Type)["kind"]) =>
+          setRequest((last) => ({ kind, seq: (last?.seq ?? 0) + 1 }));
+        highlightControlsRef.current = {
+          dismiss: () => {
+            if (!busy.current) {
+              return false;
+            }
+            ask("dismiss");
+            return true;
+          },
+          highlightSelection: () => ask("highlight"),
+        };
+        return () => {
+          highlightControlsRef.current = null;
+        };
+      }),
+    [highlightControlsRef]
+  );
+  // A note still being typed when the reader closes is saved.
+  useScoped(
+    () =>
+      resource(() => () => {
+        if (typed.current && control.current) {
+          fire(
+            control.current.updateNote(
+              typed.current.highlight,
+              typed.current.note
+            )
+          );
         }
       }),
-    [opened, wordCount, category]
+    []
   );
 
-  const markdown = loaded.status === "ready" ? loaded.markdown : undefined;
-  const tokens = useMarkdownTokens(markdown);
-  const body = useMemo(
-    () =>
-      tokens === undefined
-        ? null
-        : renderMarkdownTokens(tokens, {
-            ...READER_RENDER_OPTIONS,
-            openingTitle: title,
-          }),
-    [tokens, title]
-  );
-  const images = useMemo<ReaderImages>(
-    () => ({ cardId: card.id, imageUrls }),
-    [card.id, imageUrls]
-  );
-
-  if (state.kind === "none") {
-    return null;
-  }
-  if (
-    state.kind === "preparing" ||
-    (state.kind === "ready" &&
-      (loaded.status === "loading" ||
-        (loaded.status === "ready" && body === null)))
-  ) {
-    const note = state.kind === "preparing" ? t("preparing") : null;
-    return (
-      <EffectView
-        component={ArticleSkeleton}
-        key="skeleton"
-        props={{ label: note ?? t("loading"), note }}
-      />
-    );
-  }
-  if (state.kind === "failed" || loaded.status !== "ready" || !article) {
-    const failed = state.kind === "failed";
-    const retry = failed ? onRetry : loaded.retry;
-    return (
-      <EffectView
-        component={ArticleMessage}
-        onEmit={retry}
-        props={{
-          message: t(failed ? "failed" : "loadFailed"),
-          retry: retry ? tc("tryAgain") : null,
-          disabled: failed && Boolean(retrying),
-        }}
-      />
-    );
-  }
-
-  const host = urlHostForDisplay(card.url);
-  const savedAt = card.archive?.capturedAt ?? card.savedAt ?? card.createdAt;
-  const date = new Date(savedAt).toLocaleDateString(locale, {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
-  const facts = [
-    host,
-    article.byline,
-    t("minutes", { minutes: Math.max(1, article.readingMinutes) }),
-  ].filter((fact): fact is string => Boolean(fact));
+  const handle = (event: typeof Events.Type) => {
+    switch (event._tag) {
+      case "Busy":
+        busy.current = event.busy;
+        break;
+      case "Retried":
+        onRetry?.();
+        break;
+      case "Typed":
+        typed.current = event;
+        break;
+      case "Created":
+        if (highlights) {
+          fire(highlights.create(event.input));
+        }
+        break;
+      case "SavedNote":
+        typed.current = null;
+        if (highlights) {
+          fire(highlights.updateNote(event.highlight, event.note));
+        }
+        break;
+      default:
+        typed.current = null;
+        if (highlights) {
+          fire(highlights.remove(event.highlight));
+        }
+        break;
+    }
+  };
 
   return (
-    // The title and the body each take their own text's direction: the
-    // header's site name is Latin, so one `dir="auto"` on the whole article
-    // would read an Arabic article left to right.
-    <article
-      className={cn(READING_COLUMN, "relative")}
-      lang={article.lang ?? undefined}
-      ref={rootRef}
-      {...{ [ARTICLE_READER_ATTRIBUTE]: card.id }}
-    >
-      <EffectView
-        component={ArticleHeading}
-        props={{
-          title: title ?? null,
-          host: host ?? null,
-          icon: getFaviconUrl(host) ?? null,
-          facts,
-        }}
-      />
-      <div
-        className="typeset typeset-reader mt-6"
-        dir="auto"
-        ref={bodyRef}
-        {...{ [ARTICLE_BODY_ATTRIBUTE]: "" }}
-      >
-        <ReaderImagesContext.Provider value={images}>
-          {body}
-        </ReaderImagesContext.Provider>
-      </div>
-      {highlights ? (
-        <ArticleHighlights
-          articleKey={article.key ?? ""}
-          bodyRef={bodyRef}
-          control={highlights}
-          controlsRef={highlightControlsRef}
-          jump={highlightJump}
-          rootRef={rootRef}
-          version={`${article.key}:${imageUrls.length}:${title ?? ""}`}
-        />
-      ) : null}
-      <EffectView
-        component={ArticleFooter}
-        onEmit={() => openCardLink(card)}
-        props={{
-          shortened: article.truncated ? t("shortened") : null,
-          href: sanitizeExternalUrl(card.url) ?? null,
-          archived: opensThroughLinkCheck(card),
-          savedFrom: t.markup("savedFrom", {
-            date,
-            host: host ?? "",
-            link: (chunks) => `{link}${chunks}{link}`,
-          }),
-        }}
-      />
-    </article>
+    <EffectView
+      component={Reader}
+      onEmit={handle}
+      props={{
+        canRetry: onRetry !== undefined,
+        card,
+        full: highlights?.isFull ?? false,
+        highlights: highlights
+          ? (highlights.highlights ?? NO_HIGHLIGHTS)
+          : null,
+        jump: highlightJump ?? null,
+        request,
+        retrying: retrying ?? false,
+        title: title ?? null,
+      }}
+    />
   );
 }

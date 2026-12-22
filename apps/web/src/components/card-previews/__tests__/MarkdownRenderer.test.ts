@@ -1,9 +1,12 @@
 import { describe, expect, test } from "bun:test";
-import { renderToStaticMarkup } from "react-dom/server";
-import { renderMarkdown } from "../MarkdownRenderer";
+import {
+  type MarkdownRenderOptions,
+  renderMarkdown,
+} from "../MarkdownRenderer";
+import { markupOf } from "./markup";
 
-const html = (source: string) =>
-  renderToStaticMarkup(<div>{renderMarkdown(source)}</div>);
+const html = (source: string, options?: MarkdownRenderOptions<never>) =>
+  markupOf((h) => renderMarkdown(h, source, options));
 
 describe("renderMarkdown", () => {
   test("renders a GFM table with alignment", () => {
@@ -17,14 +20,16 @@ describe("renderMarkdown", () => {
     const out = html("- [x] done\n- [ ] todo");
     expect(out).toContain('<ul class="contains-task-list">');
     expect(out).toContain('<li class="task-list-item"><input');
-    expect(out).toContain('checked=""');
-    expect(out).toContain("disabled");
+    expect(out).toMatch(/<input type="checkbox"[^>]* checked/u);
+    expect(out.match(/ disabled/gu)).toHaveLength(2);
   });
 
   test("keeps strikethrough and autolinks", () => {
     const out = html("~~old~~ https://example.com");
     expect(out).toContain("<del>old</del>");
-    expect(out).toContain('<a href="https://example.com">');
+    expect(out).toContain(
+      '<a href="https://example.com" rel="noopener noreferrer">'
+    );
   });
 
   test("drops unsafe links but keeps their text", () => {
@@ -59,14 +64,10 @@ describe("renderMarkdown", () => {
   });
 
   test("demotes h1 and drops an opening heading that repeats the title", () => {
-    const out = renderToStaticMarkup(
-      <div>
-        {renderMarkdown("# Title\n\n# Other", {
-          demoteH1: true,
-          openingTitle: "title",
-        })}
-      </div>
-    );
+    const out = html("# Title\n\n# Other", {
+      demoteH1: true,
+      openingTitle: "title",
+    });
     expect(out).not.toContain("Title");
     expect(out).toContain("<h2>Other</h2>");
   });
