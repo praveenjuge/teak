@@ -57,9 +57,7 @@ describe("the first page load", () => {
 
   test("the rich editor itself imports Tiptap, so the check can fail", () => {
     expect(
-      staticTiptapImports(
-        source("components/text-editor/RichMarkdownEditor.tsx")
-      ).length
+      staticTiptapImports(source("components/text-editor/richEditor.ts")).length
     ).toBeGreaterThan(0);
   });
 });

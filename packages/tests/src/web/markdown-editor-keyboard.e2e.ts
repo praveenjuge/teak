@@ -183,6 +183,27 @@ describe("Markdown editor: keyboard and slash commands", {
     await composer.getByRole("option", "Heading 3").click();
     await blocks.pressSequentially("On top");
     await expect(browser.locator(`${COMPOSER_EDITOR} h3`)).toHaveText("On top");
+
+    await browser.keyboard.press("ControlOrMeta+a");
+    await browser.keyboard.press("ControlOrMeta+k");
+    await screen.getByRole("textbox", "Link URL").waitFor({ state: "visible" });
+    const cutOff = () =>
+      browser.evaluate(() =>
+        [
+          ...document.querySelectorAll(
+            ".teak-editor-formatting :is(button, input)"
+          ),
+        ].flatMap((control) => {
+          const { height, left, top, width } = control.getBoundingClientRect();
+          const middle = top + height / 2;
+          return [left + 6, left + width - 6].every((x) =>
+            control.contains(document.elementFromPoint(x, middle))
+          )
+            ? []
+            : [control.getAttribute("aria-label") ?? control.textContent];
+        })
+      );
+    await expect.poll(cutOff).toEqual([]);
   });
 
   test("every slash command shows an icon", async ({
