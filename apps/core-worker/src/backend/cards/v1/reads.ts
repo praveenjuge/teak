@@ -10,7 +10,7 @@ import {
 import { type CardOrderSort, isCardOrderSort } from "@teak/shared/search/sort";
 import { isSafeExternalUrl } from "@teak/shared/utils/safeUrl";
 import { urlKey } from "@teak/shared/utils/urlKey";
-import { Effect, Result } from "effect";
+import { Effect } from "effect";
 import type { InvalidCursorError } from "../../reads/appApi";
 import type { ReadContext } from "../../reads/context";
 import { decodePageCursor, encodePageCursor } from "../../reads/pagination";
@@ -351,14 +351,10 @@ const orderedPage = Effect.fnUntraced(function* (
   sort: CardOrderSort,
   searches: boolean
 ): Effect.fn.Return<CardsPage, InvalidCursorError | V1Error> {
-  let position: { offset: number; sort: CardOrderSort } | "end" | null;
-  const positionResult = Result.try(() =>
-    decodePageCursor(args.options.cursor, isOrderedPosition)
-  );
-  if (Result.isFailure(positionResult)) {
-    return yield* Effect.fail(invalidCursor());
-  }
-  position = positionResult.success;
+  const position = yield* decodePageCursor(
+    args.options.cursor,
+    isOrderedPosition
+  ).pipe(Effect.mapError(() => invalidCursor()));
   if (position !== null && position !== "end" && position.sort !== sort) {
     return yield* Effect.fail(invalidCursor());
   }
@@ -723,7 +719,7 @@ const listCardChanges = Effect.fn("v1.listCardChanges")(function* (
       )
     );
   if (decoded.phase === "cards") {
-    const position = decodePageCursor(decoded.cursor, isChangesPosition);
+    const position = yield* decodePageCursor(decoded.cursor, isChangesPosition);
     const rows =
       position === "end"
         ? []

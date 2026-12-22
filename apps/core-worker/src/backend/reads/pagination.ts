@@ -1,4 +1,4 @@
-import { Result } from "effect";
+import { Effect } from "effect";
 import { InvalidCursorError } from "./appApi";
 
 // The backend's pagination cursors: `tk1.` and base64 JSON of where the page
@@ -22,14 +22,14 @@ export const encodePageCursor = (position: unknown): string =>
 
 /**
  * Where a page starts: `null` for the first page, `"end"` past the last,
- * or the position a cursor holds. Throws InvalidCursorError for a cursor
+ * or the position a cursor holds. Fails with InvalidCursorError for a cursor
  * the backend didn't write, or, given `isPosition`, one whose position isn't
  * the shape the read writes.
  */
-export const decodePageCursor = <T>(
+export const decodePageCursor = Effect.fnUntraced(function* <T>(
   cursor: string | null | undefined,
   isPosition?: (value: unknown) => value is T
-): T | "end" | null => {
+): Effect.fn.Return<T | "end" | null, InvalidCursorError> {
   if (!cursor) {
     return null;
   }
@@ -37,20 +37,18 @@ export const decodePageCursor = <T>(
     return "end";
   }
   if (!cursor.startsWith(PREFIX)) {
-    throw new InvalidCursorError();
+    return yield* Effect.fail(new InvalidCursorError());
   }
-  const positionResult = Result.try(() =>
-    JSON.parse(decodeURIComponent(atob(cursor.slice(PREFIX.length))))
-  );
-  if (Result.isFailure(positionResult)) {
-    throw new InvalidCursorError();
-  }
-  const position: unknown = positionResult.success;
+  const position: unknown = yield* Effect.try({
+    try: () =>
+      JSON.parse(decodeURIComponent(atob(cursor.slice(PREFIX.length)))),
+    catch: () => new InvalidCursorError(),
+  });
   if (isPosition && !isPosition(position)) {
-    throw new InvalidCursorError();
+    return yield* Effect.fail(new InvalidCursorError());
   }
   return position as T;
-};
+});
 
 export const lastPage = <T>(page: T[]): Page<T> => ({
   page,

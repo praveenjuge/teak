@@ -6,8 +6,8 @@ import type { VaultReadCache } from "../search/readCache";
 
 // What every read runs with: the caller's vault (its SQLite, through Effect
 // SQL), D1 `teak-global`, the deployment values reads depend on, and
-// who is calling. Reads run inside the caller's UserVault,
-// so vault queries are synchronous SQLite calls in place.
+// who is calling. Reads run inside the caller's UserVault, so a vault query
+// is an Effect that never waits (`vault/vaultSql.ts`).
 
 /**
  * The caller's vault: the UserVault's SQLite (bun:sqlite in tests), through

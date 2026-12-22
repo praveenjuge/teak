@@ -437,12 +437,14 @@ export const searchPage = Effect.fnUntraced(function* (
 
 const SHUFFLE_SET_ROWS = 2000;
 
-const walkSegment = (cursor: string): number | null => {
-  const position = decodePageCursor<{ walk?: { segment?: unknown } }>(cursor);
+const walkSegment = Effect.fnUntraced(function* (cursor: string) {
+  const position = yield* decodePageCursor<{ walk?: { segment?: unknown } }>(
+    cursor
+  );
   const segment =
     position && position !== "end" ? position.walk?.segment : undefined;
   return typeof segment === "number" ? segment : null;
-};
+});
 
 export const shufflePage = Effect.fnUntraced(function* (
   ctx: Ctx,
@@ -541,7 +543,7 @@ export const shufflePage = Effect.fnUntraced(function* (
     position.segment >= segments ||
     (cursor.mode === "walk" &&
       (position.page === null ||
-        walkSegment(position.page) !== position.segment))
+        (yield* walkSegment(position.page)) !== position.segment))
   ) {
     return yield* Effect.fail(invalidCursor());
   }
@@ -566,7 +568,7 @@ export const shufflePage = Effect.fnUntraced(function* (
     next
       ? {
           mode: "walk",
-          position: { segment: walkSegment(next) ?? 0, page: next },
+          position: { segment: (yield* walkSegment(next)) ?? 0, page: next },
         }
       : null
   );

@@ -465,7 +465,7 @@ export const getFailureReportRows = Effect.fnUntraced(function* (
     limit,
   }: { cursor: string | null; jobId: string; limit: number }
 ) {
-  const after = decodePageCursor(cursor, isItemPosition);
+  const after = yield* decodePageCursor(cursor, isItemPosition);
   if (after === "end") {
     return lastPage<ImportItemDoc>([]);
   }

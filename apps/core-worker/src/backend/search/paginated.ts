@@ -132,7 +132,7 @@ const emptyPage = (): SearchPage => ({
 const decodeOffset = Effect.fnUntraced(function* (
   cursor: string | null
 ): Effect.fn.Return<number, InvalidCursorError> {
-  const position = decodePageCursor<{ offset?: unknown }>(cursor);
+  const position = yield* decodePageCursor<{ offset?: unknown }>(cursor);
   if (position === null) {
     return 0;
   }

@@ -208,9 +208,12 @@ const shuffleSegmentRange = (
  * seed; one for another seed, or one that doesn't hold a walk, starts the
  * walk over. A cursor the backend didn't write is refused.
  */
-const decodeWalk = (seed: number, cursor: string | null): WalkPosition => {
+const decodeWalk = Effect.fnUntraced(function* (
+  seed: number,
+  cursor: string | null
+): Effect.fn.Return<WalkPosition, InvalidCursorError> {
   const start = { segment: 0, after: null };
-  const position = decodePageCursor<{
+  const position = yield* decodePageCursor<{
     walk?: WalkPosition & { seed?: unknown };
   }>(cursor);
   const walk =
@@ -228,7 +231,7 @@ const decodeWalk = (seed: number, cursor: string | null): WalkPosition => {
     return start;
   }
   return { segment: walk.segment, after: walk.after };
-};
+});
 
 export const pageShuffleWalk = Effect.fnUntraced(function* (
   ctx: Pick<ReadContext, "vault">,
@@ -239,7 +242,7 @@ export const pageShuffleWalk = Effect.fnUntraced(function* (
   { cards: CardDoc[]; continueCursor: string | null },
   InvalidCursorError
 > {
-  const position = decodeWalk(options.seed, cursor);
+  const position = yield* decodeWalk(options.seed, cursor);
   const segments = archiveStates(options).length * 2;
   if (position.segment >= segments) {
     return { cards: [], continueCursor: null };

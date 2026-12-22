@@ -52,7 +52,7 @@ export const decodeKey = Effect.fnUntraced(function* (
   cursor: string | null | undefined,
   length: number
 ): Effect.fn.Return<KeyValue[] | "end" | null, InvalidCursorError> {
-  const position = decodePageCursor<unknown>(cursor);
+  const position = yield* decodePageCursor<unknown>(cursor);
   if (position === null || position === "end") {
     return position;
   }

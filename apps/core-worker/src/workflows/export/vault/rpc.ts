@@ -96,7 +96,7 @@ const snapshotPage = Effect.fnUntraced(function* (
   if (!(yield* readExportJob(ctx, jobId))) {
     return yield* Effect.die(new Error("Export job not found"));
   }
-  const from = decodePageCursor(cursor, isSnapshotPosition);
+  const from = yield* decodePageCursor(cursor, isSnapshotPosition);
   const rows =
     from === "end"
       ? []
