@@ -1,37 +1,28 @@
 import { useAtomValue } from "@effect/atom-react";
 import { useTranslations } from "@teak/i18n/react";
 import { Effect } from "effect";
-import {
-  type ReactNode,
-  Suspense,
-  useCallback,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
-import { PageHeader, PageTitle } from "@/components/app-shell/PageHeader";
+import { useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import type { CardWithUrls } from "@/components/cards";
-import { AddCardButton } from "@/components/forms/AddCardActions";
+import { addCardActions } from "@/components/forms/addCard";
 import { makeGridFocus } from "@/components/grids/gridFocus";
 import type { EmptyLibraryEvent } from "@/components/library/EmptyLibrary";
 import {
   LibraryBody,
   type LibraryBodyEvent,
 } from "@/components/library/LibraryBody";
-import { CardsSearchHeader } from "@/components/search";
+import { effectIsland } from "@/components/ui/EffectIsland";
 import { EffectView } from "@/components/ui/EffectView";
 import { toast } from "@/components/ui/toast";
 import { skipToken, useAppStore, useQuery } from "@/lib/appStore";
-import { useAppScoped } from "@/lib/appStore/useAppEffects";
+import { useAppFire, useAppScoped } from "@/lib/appStore/useAppEffects";
 import type { SearchUrlUpdate, SearchUrlWriteOptions } from "@/lib/cardsSearch";
 import type { ClientCard } from "@/lib/cardTypes";
 import { clipFolderName } from "@/lib/clipFolderName";
-import { lazyWithPreload } from "@/lib/lazyWithPreload";
 import { type LibraryInput, makeLibraryPage } from "@/lib/libraryPage";
 import { cardQueries } from "@/lib/queries/cards";
 import { useScopedLayout } from "@/lib/scoped";
 import { LazyConnectedCardModal as ConnectedCardModal } from "../components/card-modal/LazyCardModal";
-import { EmptyTrashButton } from "../components/cards/TrashControls";
 import {
   type CardOpenOrigin,
   isOptimisticCard,
@@ -45,29 +36,27 @@ import { LazyRevisitDeck } from "../components/revisit/LazyRevisitDeck";
 import type { CloseCardOptions } from "../hooks/useCardQueryParamState";
 import { useDocumentTitle } from "../hooks/useDocumentTitle";
 import { useStableHandlers } from "../hooks/useStableHandlers";
-import {
-  type LibraryView,
-  libraryViewLabel,
-  libraryViewSearchPlaceholder,
-} from "../lib/libraryViews";
+import type { LibraryView } from "../lib/libraryViews";
 import type { SearchUrlState } from "../lib/searchUrlState";
 
-const FolderPageTitle =
-  import.meta.env.SSR || process.env.NODE_ENV === "test"
-    ? (await import("@/components/folders/FolderPageTitle")).FolderPageTitle
-    : lazyWithPreload(
-        Effect.map(
-          Effect.tryPromise(
-            () => import("@/components/folders/FolderPageTitle")
-          ),
-          (module) => module.FolderPageTitle
-        )
-      );
+const LibraryHeader = effectIsland({
+  load: Effect.map(
+    Effect.tryPromise(() => import("@/components/library/LibraryHeader")),
+    (module) => module.LibraryHeader
+  ),
+  server:
+    import.meta.env.SSR || process.env.NODE_ENV === "test"
+      ? {
+          component: (await import("@/components/library/LibraryHeader"))
+            .LibraryHeader,
+          html: await import("effect/ui/html/HtmlServer"),
+        }
+      : undefined,
+});
 
 interface CardsScreenProps {
   addToFolderId?: string;
   folderId?: string;
-  headerLeading?: ReactNode;
   onAddCardsToFolder: (folderId: string) => void;
   onAddToFolderDone: (folderId: string, added: boolean) => void;
   onCloseCard: (options?: CloseCardOptions) => void;
@@ -124,7 +113,6 @@ function useLibraryPage(props: CardsScreenProps) {
 export function CardsScreen(props: CardsScreenProps) {
   const {
     folderId,
-    headerLeading,
     onAddCardsToFolder,
     onAddToFolderDone,
     onCloseCard,
@@ -134,12 +122,11 @@ export function CardsScreen(props: CardsScreenProps) {
     onSearchEverything,
     onSwitchCard,
     selectedCardId,
-    view = "all",
   } = props;
   const t = useTranslations("screens.cards");
-  const tv = useTranslations("lib.libraryViews");
+  const fire = useAppFire();
   const { page, shown } = useLibraryPage(props);
-  const { body, cards, folder, revisit, saveableQuery, search } = shown;
+  const { body, cards, folder, revisit, saveableQuery } = shown;
   const [gridFocus] = useState(makeGridFocus);
   const [tagCardId, setTagCardId] = useState<string | null>(null);
   const [folderDialog, setFolderDialog] = useState<
@@ -186,14 +173,6 @@ export function CardsScreen(props: CardsScreenProps) {
   }
   useDocumentTitle(folderTabTitle);
 
-  const editFolder = useCallback(
-    () => setFolderDialog({ mode: "edit", focusQuery: false }),
-    []
-  );
-  const editSmartFolder = useCallback(
-    () => setFolderDialog({ mode: "edit", focusQuery: true }),
-    []
-  );
   const handlers = useStableHandlers({ onOpenCard });
 
   const onEmptyEvent = (event: typeof EmptyLibraryEvent.Type) => {
@@ -202,7 +181,7 @@ export function CardsScreen(props: CardsScreenProps) {
         onAddCardsToFolder(event.folderId);
         break;
       case "EditedSmartFolder":
-        editSmartFolder();
+        setFolderDialog({ focusQuery: true, mode: "edit" });
         break;
       case "Reread":
         page.retry();
@@ -280,52 +259,29 @@ export function CardsScreen(props: CardsScreenProps) {
     },
   });
 
-  let title: ReactNode = <PageTitle>{libraryViewLabel(view, tv)}</PageTitle>;
-  let placeholder = libraryViewSearchPlaceholder(view, tv);
-  if (folderId) {
-    title = (
-      <Suspense fallback={<PageTitle>{folder?.name}</PageTitle>}>
-        <FolderPageTitle
-          folder={folder}
-          onEditFolder={editFolder}
-          onEditSearch={editSmartFolder}
-        />
-      </Suspense>
-    );
-    placeholder = folder
-      ? t("searchFolder", { folder: clipFolderName(folder.name) })
-      : t("searchThisFolder");
-  }
-
   return (
     <div className="relative">
-      {folderId && folder === null ? (
-        <PageHeader leading={headerLeading} title={title} />
-      ) : (
-        <CardsSearchHeader
-          HeaderActions={
-            body.trash ? (
-              <EffectView component={EmptyTrashButton} props={{}} />
-            ) : (
-              <AddCardButton />
-            )
-          }
-          leading={headerLeading}
-          lockedQuery={body.smartQuery ?? undefined}
-          onSaveSearch={
-            saveableQuery === null
-              ? undefined
-              : () => setFolderDialog({ mode: "save", query: saveableQuery })
-          }
-          onSortChange={page.sort}
-          placeholder={placeholder}
-          revisit={revisit.offer}
-          search={page.search}
-          shown={search}
-          similarAnchorTitle={shown.similarTitle}
-          title={title}
-        />
-      )}
+      <LibraryHeader
+        onEmit={(event) =>
+          // Before the next key: the box shows only the words its page holds.
+          flushSync(() =>
+            page.onHeader(event, {
+              editFolder: () =>
+                setFolderDialog({
+                  focusQuery: folder?.kind === "smart",
+                  mode: "edit",
+                }),
+              pickNew: (value) => fire(addCardActions[value]),
+              saveSearch: () => {
+                if (saveableQuery !== null) {
+                  setFolderDialog({ mode: "save", query: saveableQuery });
+                }
+              },
+            })
+          )
+        }
+        props={shown.header}
+      />
 
       <EffectView
         component={LibraryBody}
