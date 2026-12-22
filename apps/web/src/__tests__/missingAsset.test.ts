@@ -1,18 +1,59 @@
 import { describe, expect, test } from "bun:test";
-import { missingAssetResponse } from "../server/missingAsset";
+import { Effect, Layer, Option } from "effect";
+import { appAssetResponse } from "../server/missingAsset";
+import { WorkerPlatform } from "../server/runtime";
 
-describe("a file under /assets that reaches the Worker", () => {
-  test("is a plain 404 that's never cached, not a rendered page", async () => {
-    const response = missingAssetResponse(
-      new Request("https://teak.test/app/assets/LibraryScreen-old123.js")
-    );
-    expect(response?.status).toBe(404);
-    expect(response?.headers.get("cache-control")).toBe("no-store");
-    expect(response?.headers.get("content-type")).toContain("text/plain");
-    expect(await response?.text()).toBe("Not found");
+const IMMUTABLE = "public, max-age=31536000, immutable";
+
+// Static assets as Cloudflare answers them: public/_headers' rule for
+// /app/assets lands on the 404 page as well as on a file.
+const ASSETS = {
+  fetch: (request: Request) =>
+    Promise.resolve(
+      new URL(request.url).pathname === "/app/assets/index-new1.js"
+        ? new Response("code", { headers: { "Cache-Control": IMMUTABLE } })
+        : new Response("<h1>Page not found</h1>", {
+            status: 404,
+            headers: {
+              "Cache-Control": IMMUTABLE,
+              "Content-Type": "text/html",
+            },
+          })
+    ),
+};
+
+const answer = (pathname: string, env: object = { ASSETS }) =>
+  Effect.runPromise(
+    appAssetResponse(new Request(`https://teak.test${pathname}`)).pipe(
+      Effect.provide(
+        Layer.succeed(
+          WorkerPlatform,
+          WorkerPlatform.of({ env, waitUntil: () => undefined })
+        )
+      ),
+      Effect.map(Option.getOrNull)
+    )
+  );
+
+describe("the app's built files", () => {
+  test("a file this deploy has is served as the static assets answer it", async () => {
+    const response = await answer("/app/assets/index-new1.js");
+    expect(response?.status).toBe(200);
+    expect(response?.headers.get("cache-control")).toBe(IMMUTABLE);
+    expect(await response?.text()).toBe("code");
   });
 
-  test("leaves every other path to the app", () => {
+  test("a missing file is a plain 404 that's never cached", async () => {
+    for (const env of [{ ASSETS }, {}]) {
+      const response = await answer("/app/assets/LibraryScreen-old123.js", env);
+      expect(response?.status).toBe(404);
+      expect(response?.headers.get("cache-control")).toBe("no-store");
+      expect(response?.headers.get("content-type")).toContain("text/plain");
+      expect(await response?.text()).toBe("Not found");
+    }
+  });
+
+  test("leaves every other path to the app", async () => {
     for (const path of [
       "/",
       "/app/assets",
@@ -20,9 +61,7 @@ describe("a file under /assets that reaches the Worker", () => {
       "/app/settings/assets/x.js",
       "/app/ingest/e",
     ]) {
-      expect(
-        missingAssetResponse(new Request(`https://app.teak.test${path}`))
-      ).toBeNull();
+      expect(await answer(path)).toBeNull();
     }
   });
 });

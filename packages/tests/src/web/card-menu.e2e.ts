@@ -92,6 +92,9 @@ test("a card's buttons stay in reach as its details scroll, and its keys work af
   const id = await library.create(generateTestContent("Pinned buttons"), {
     notes: "A long line of notes.\n".repeat(60),
   });
+  // Short enough that the details scroll past the buttons with the notes alone,
+  // before the card has a summary or tags.
+  await browser.setViewport({ height: 420, width: 1280 });
   await gotoApp(browser, `/?card=${id}`);
   const dialog = screen.getByRole("dialog");
   const pinned = browser.locator('[data-testid="pinned-card-actions"]');
@@ -105,10 +108,21 @@ test("a card's buttons stay in reach as its details scroll, and its keys work af
   await expect(dialog.getByRole("button", "Favorite")).toBeVisible();
   await expect(pinned).toBeHidden();
 
+  await expect(dialog.getByRole("textbox", "Notes")).toHaveValue(
+    /A long line of notes/u
+  );
   await scrollDetails(10_000);
   const favorite = pinned.getByRole("button", "Favorite");
   await expect(favorite).toBeVisible();
-  await favorite.click();
+  // `click` first scrolls to where a sticky button would be without sticking,
+  // which at times is the top of the details.
+  const at = await favorite.boundingBox();
+  await browser.mouse.move(
+    (at?.x ?? 0) + (at?.width ?? 0) / 2,
+    (at?.y ?? 0) + (at?.height ?? 0) / 2
+  );
+  await browser.mouse.down();
+  await browser.mouse.up();
   await expect(pinned.getByRole("button", "Unfavorite")).toBeFocused();
 
   await scrollDetails(0);
