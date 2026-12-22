@@ -12,18 +12,16 @@ afterAll(() => GlobalRegistrator.unregister());
 // doesn't wait for, so a check waits for its outcome, up to two seconds.
 const eventually = async (check: () => void) => {
   const deadline = Date.now() + 2000;
-  while (true) {
+  while (Date.now() < deadline) {
     await window.happyDOM.waitUntilComplete();
     try {
       check();
       return;
-    } catch (error) {
-      if (Date.now() > deadline) {
-        throw error;
-      }
+    } catch {
+      await new Promise((resolve) => setTimeout(resolve, 5));
     }
-    await new Promise((resolve) => setTimeout(resolve, 5));
   }
+  check();
 };
 
 test("pending uploads, replacement, cancelable undo and cleanup", async () => {
