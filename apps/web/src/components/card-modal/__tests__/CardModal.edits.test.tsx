@@ -16,10 +16,10 @@ mock.module("../CardMetadataPanel", () => ({
   ...realPanel,
   CardMetadataPanel: () => null,
 }));
-mock.module("../../text-editor/LoadedMarkdownTextEditor", () => ({
-  default: () => {
-    throw new Promise(() => undefined);
-  },
+mock.module("../../text-editor/richEditorLater", () => ({
+  loadedRichEditor: () => null,
+  preloadMarkdownTextEditor: () => Promise.resolve(),
+  richEditor: Effect.never,
 }));
 mock.module("../../folders/CardFoldersDialog", () => ({
   CardFoldersDialog: () => null,

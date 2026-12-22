@@ -3,7 +3,7 @@ import { doneActionLabel } from "@teak/shared/linkCategories";
 import { Effect } from "effect";
 import type { KeyboardEvent, RefObject } from "react";
 import { useRef } from "react";
-import type { ReaderHighlightControls } from "@/components/card-previews/ArticleHighlights";
+import type { ReaderHighlightControls } from "@/components/card-previews/ArticleReader";
 import type { ClientCard, GetCurrentValue } from "@/lib/cardTypes";
 import { fire, useScoped } from "@/lib/scoped";
 import type { RunnableCardActionId } from "../../hooks/useCardActions";

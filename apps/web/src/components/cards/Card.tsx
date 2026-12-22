@@ -35,7 +35,7 @@ import {
   textPreviewKey,
 } from "../card-previews/fileTextPreviewCache";
 import { ShortcutTooltip } from "../shortcuts/ShortcutTooltip";
-import { preloadMarkdownTextEditor } from "../text-editor/MarkdownTextEditor";
+import { preloadMarkdownTextEditor } from "../text-editor/richEditorLater";
 import { CardBody } from "./CardBody";
 import { type CardMenuEntry, QuickActionButton, useCardMenu } from "./CardMenu";
 import { getCardAccessibleLabel } from "./cardAccessibleLabel";

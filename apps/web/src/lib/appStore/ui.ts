@@ -12,6 +12,7 @@ import {
   type InfiniteQueryOptions,
   type MutationOptions,
   mutation,
+  type QueryKey,
   type QueryOptions,
   skipToken,
 } from "./store";
@@ -152,12 +153,45 @@ export const sharePages = <
     Selecting<InfiniteData<Page, Param>, Selected>
 ) => UiAtom.share(pagesAtom(options), { name });
 
-export const fetchNextPage = (
-  options: InfiniteQueryOptions<never, never>
-): Effect.Effect<void, unknown, StoreService> =>
+/** A list per input, as `shareQueries` is a read per input. */
+export const sharePagesBy = <
+  const Name extends string,
+  Input,
+  Page,
+  Param,
+  Selected = InfiniteData<Page, Param>,
+>(
+  name: Name,
+  options: (
+    input: Input
+  ) => InfiniteQueryOptions<Page, Param> &
+    Selecting<InfiniteData<Page, Param>, Selected>
+) =>
+  UiAtom.family(
+    Atom.family((input: Input) => pagesAtom(options(input))),
+    { name }
+  );
+
+export const fetchNextPage = (options: {
+  readonly queryKey: QueryKey;
+}): Effect.Effect<void, unknown, StoreService> =>
   StoreService.use((store) =>
     store.fetchNextPage(store.entry(options.queryKey))
   );
+
+/** Reads a query again now, every loaded page of a list included. */
+export const readAgain = (options: {
+  readonly queryKey: QueryKey;
+}): Effect.Effect<void, never, StoreService> =>
+  StoreService.use((store) =>
+    store.invalidateQueries({ queryKey: options.queryKey })
+  );
+
+/** Finishes `effect` even if the Command that runs it stops first. */
+export const detached = <A, E, R>(
+  effect: Effect.Effect<A, E, R>
+): Effect.Effect<A, E, R> =>
+  effect.pipe(Effect.forkDetach, Effect.flatMap(Fiber.join));
 
 /**
  * Sends a write made by `v1Mutation`, for a Command's layer:
@@ -172,8 +206,5 @@ export const writer = <Result, Variables, OnMutate>(
     StoreService,
     (store) =>
       (variables: Variables): Effect.Effect<Result, unknown> =>
-        mutation(store, options, variables).pipe(
-          Effect.forkDetach,
-          Effect.flatMap(Fiber.join)
-        )
+        detached(mutation(store, options, variables))
   );

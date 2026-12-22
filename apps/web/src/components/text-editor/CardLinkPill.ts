@@ -1,5 +1,6 @@
 import type { TeakTranslator } from "@teak/i18n";
 import { cardTypes } from "@teak/shared/constants";
+import { APP_BASE_PATH } from "@teak/shared/webRoutes";
 import { NodeView, type NodeViewRendererProps } from "@tiptap/core";
 import { Effect, Schema } from "effect";
 import * as BrowserHost from "effect/ui/html/BrowserHost";
@@ -66,7 +67,7 @@ const Pill = Html.component({
     const { cardId, missing, title, hint, type, canOpen, selected } = h.props;
     const element = canOpen
       ? h.a
-          .attrs({ href: cardHref(cardId), tabindex: "-1" })
+          .attrs({ href: APP_BASE_PATH + cardHref(cardId), tabindex: "-1" })
           .on("click", Open.make({ cardId }), { preventDefault: true })
       : h.span;
     return element

@@ -3,7 +3,7 @@ import { Schema } from "effect";
 import * as Html from "effect/ui/html/Html";
 import { PanelLeft, Search } from "vadivam";
 import { CardsGridSkeleton } from "@/components/feedback/CardSkeleton";
-import { searchFieldClassName } from "@/components/search/SearchBar";
+import { searchFieldClassName } from "@/components/search/searchFieldClass";
 import { LogoMark } from "@/components/ui/brand";
 import { EffectView } from "@/components/ui/EffectView";
 import { Icon } from "@/components/ui/Icon";

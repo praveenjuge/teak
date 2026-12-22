@@ -1,57 +1,54 @@
-import { Effect } from "effect";
-import { Suspense, useDeferredValue, useRef, useState } from "react";
-import { lazyWithPreload } from "../../lib/lazyWithPreload";
-import {
-  EditorFieldset,
-  MarkdownStandIn,
-  type StandInFocus,
-} from "./MarkdownStandIn";
+import { flushSync } from "react-dom";
+import { EffectView } from "@/components/ui/EffectView";
+import { MarkdownEditor } from "./MarkdownEditor";
 import type { MarkdownTextEditorProps } from "./types";
 
-const LoadedMarkdownTextEditor = lazyWithPreload(
-  Effect.map(
-    Effect.tryPromise(() => import("./LoadedMarkdownTextEditor")),
-    (module) => module.default
-  )
-);
-
-export const preloadMarkdownTextEditor = LoadedMarkdownTextEditor.preload;
-
 export function MarkdownTextEditor(props: MarkdownTextEditorProps) {
-  const standInFocus = useRef(false);
-  const [Editor] = useState(
-    () => LoadedMarkdownTextEditor.loaded() ?? LoadedMarkdownTextEditor
-  );
-  const [startsEmpty] = useState(() => props.value === "");
-  const [activated, setActivated] = useState(false);
-  const wantsEditor =
-    props.variant !== "compact" ||
-    !startsEmpty ||
-    activated ||
-    props.autoFocus === true ||
-    props.value !== "";
-  const showEditor = useDeferredValue(wantsEditor, !startsEmpty);
-  const standIn = (
-    <StandIn
-      {...props}
-      focus={standInFocus}
-      onFocus={() => setActivated(true)}
-    />
-  );
-  const content = showEditor ? (
-    <Editor {...props} standInFocus={standInFocus} />
-  ) : (
-    standIn
-  );
-  return <Suspense fallback={standIn}>{content}</Suspense>;
-}
-
-function StandIn(
-  props: MarkdownTextEditorProps & { focus: StandInFocus; onFocus: () => void }
-) {
   return (
-    <EditorFieldset {...props}>
-      <MarkdownStandIn {...props} />
-    </EditorFieldset>
+    <EffectView
+      component={MarkdownEditor}
+      onEmit={(event) => {
+        switch (event._tag) {
+          case "Changed":
+            // React would leave the render for later, since the editor's own
+            // event isn't a keystroke to it. A key that closes the card in
+            // between would then close it without this edit.
+            flushSync(() => props.onChange(event.markdown));
+            break;
+          case "FullScreen":
+            props.onOpenFullScreen?.();
+            break;
+          case "LimitExceeded":
+            props.onLimitExceeded?.();
+            break;
+          case "OpenCard":
+            props.cardLinks?.onOpenCard?.(event.cardId);
+            break;
+          case "PasteFiles":
+            props.onPasteFiles?.(event.files);
+            break;
+          case "Save":
+            props.onSaveShortcut?.();
+            break;
+          default:
+            break;
+        }
+      }}
+      props={{
+        ariaLabel: props.ariaLabel,
+        autoFocus: props.autoFocus ?? false,
+        blurOnEscape: props.blurOnEscape ?? false,
+        cardLinks: props.cardLinks,
+        className: props.className,
+        disabled: props.disabled ?? false,
+        minHeight: props.minHeight,
+        placeholder: props.placeholder,
+        takesFiles: Boolean(props.onPasteFiles),
+        takesFullScreen: Boolean(props.onOpenFullScreen),
+        takesSave: Boolean(props.onSaveShortcut),
+        value: props.value,
+        variant: props.variant ?? "document",
+      }}
+    />
   );
 }

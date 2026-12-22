@@ -196,7 +196,7 @@ const Toolbar = Html.component({
     h.div
       .attrs({ "aria-label": h.props.toolbar, role: "toolbar" })
       .class(
-        "teak-editor-formatting bg-popover text-popover-foreground flex flex-wrap items-center gap-1 rounded-xl border p-1 shadow-md"
+        "teak-editor-formatting max-w-[calc(100dvw-1rem)] bg-popover text-popover-foreground flex flex-wrap items-center gap-1 rounded-xl border p-1 shadow-md"
       )
       .children(
         formats.map((tool) => control(h, h.props, state, tool)),
@@ -217,8 +217,12 @@ function mountToolbar(editor: Editor, props: Data) {
     }
     const dom = editor.view.dom;
     const element = dom.ownerDocument.createElement("div");
+    // The top layer, so a narrow composer doesn't cut the bar off.
+    element.popover = "manual";
+    element.className = "m-0 overflow-visible border-0 bg-transparent p-0";
     element.style.visibility = "hidden";
-    element.style.position = "absolute";
+    element.style.position = "fixed";
+    element.style.inset = "auto";
     const pluginKey = new PluginKey("teakFormatting");
     let selection: { from: number; to: number } | null = null;
     const enabled = () =>
@@ -350,8 +354,12 @@ function mountToolbar(editor: Editor, props: Data) {
           shouldShow: visible,
           options: {
             placement: "top",
+            strategy: "fixed",
             offset: 8,
             onShow: () => {
+              if ("showPopover" in element) {
+                element.showPopover();
+              }
               if (selection) {
                 focusLink();
               }
@@ -373,8 +381,23 @@ function mountToolbar(editor: Editor, props: Data) {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
         openLink();
+      } else if (event.key === "Escape" && selection && !event.isComposing) {
+        // The link field is open but hasn't got the focus yet.
+        event.preventDefault();
+        event.stopPropagation();
+        closeLink();
       }
     });
+    yield* listen(
+      dom.ownerDocument,
+      "scroll",
+      () => {
+        if (element.isConnected && !editor.isDestroyed) {
+          position("updatePosition");
+        }
+      },
+      { capture: true, passive: true }
+    );
     // Keep Escape and Enter inside the link editor, even in a card dialog.
     yield* listen(element, "keydown", (event: KeyboardEvent) => {
       if (

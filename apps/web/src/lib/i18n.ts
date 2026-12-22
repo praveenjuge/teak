@@ -6,7 +6,9 @@ import {
   type UiLocale,
   withEnglishFallback,
 } from "@teak/i18n";
+import { Effect } from "effect";
 import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import * as UiAtom from "effect/ui/UiAtom";
 import { type LocaleState, localeAtom } from "./localeAtom";
 
@@ -41,6 +43,12 @@ export const makeTranslations = ({
 export const translationsAtom = Atom.make((get) =>
   makeTranslations(get(localeAtom))
 ).pipe(Atom.keepAlive);
+
+/** The language now, for the words a Command shows itself. */
+export const currentTranslations = Effect.map(
+  AtomRegistry.AtomRegistry,
+  (registry) => () => registry.get(translationsAtom)
+);
 
 /** What a component lists in `reads` to show text in the app's language. */
 export const I18n = UiAtom.share(translationsAtom, { name: "I18n" });

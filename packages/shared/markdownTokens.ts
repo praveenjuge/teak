@@ -9,7 +9,7 @@ import {
 /**
  * Teak's one Markdown parse: marked with GFM and footnotes. The web app
  * renders its tokens (apps/web/src/components/card-previews/
- * MarkdownRenderer.tsx), and the reader's text, which highlights anchor to,
+ * MarkdownRenderer.ts), and the reader's text, which highlights anchor to,
  * is read from the same tokens (highlights/readerText.ts).
  */
 

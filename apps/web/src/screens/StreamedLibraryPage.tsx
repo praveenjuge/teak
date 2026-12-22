@@ -1,3 +1,4 @@
+import { Effect } from "effect";
 import { type ReactNode, Suspense, use } from "react";
 import { PathPageSkeleton } from "@/components/app-shell/AppShellSkeleton";
 import { type DehydratedEntry, useAppStore } from "@/lib/appStore";
@@ -6,6 +7,37 @@ import type { PageLoad } from "@/lib/pageQueries";
 // Each streamed answer goes into the store once, however often React
 // renders the screen while it hydrates.
 const stored = new WeakSet<readonly DehydratedEntry[]>();
+
+type Tracked<T> = Promise<T> & {
+  reason?: unknown;
+  status?: string;
+  value?: T;
+};
+
+/**
+ * Lets `use` read an answer that is already here without suspending, by
+ * React's own convention for a promise's fields. A boundary that suspends
+ * as it hydrates loses the server's HTML to the next update above it, and
+ * the whole library would be built again, with anything typed so far lost.
+ */
+const track = <T,>(promise: Promise<T>): Promise<T> => {
+  const tracked: Tracked<T> = promise;
+  if (tracked.status === undefined) {
+    tracked.status = "pending";
+    Effect.runFork(
+      Effect.match(
+        Effect.tryPromise({ try: () => promise, catch: (reason) => reason }),
+        {
+          onFailure: (reason) =>
+            Object.assign(tracked, { reason, status: "rejected" }),
+          onSuccess: (value) =>
+            Object.assign(tracked, { status: "fulfilled", value }),
+        }
+      )
+    );
+  }
+  return promise;
+};
 
 function AwaitScreen({
   children,
@@ -43,7 +75,7 @@ export function StreamedLibraryPage({
   }
   return (
     <Suspense fallback={<PathPageSkeleton />}>
-      <AwaitScreen screen={load.screen}>{children}</AwaitScreen>
+      <AwaitScreen screen={track(load.screen)}>{children}</AwaitScreen>
     </Suspense>
   );
 }

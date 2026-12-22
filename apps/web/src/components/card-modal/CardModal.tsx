@@ -7,7 +7,7 @@ import { X } from "vadivam";
 import type {
   HighlightJump,
   ReaderHighlightControls,
-} from "@/components/card-previews/ArticleHighlights";
+} from "@/components/card-previews/ArticleReader";
 import {
   Dialog,
   DialogClose,

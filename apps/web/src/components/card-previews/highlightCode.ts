@@ -4,7 +4,7 @@ import { common, createLowlight } from "lowlight";
  * Code highlighting with lowlight (highlight.js grammars). The page never
  * loads this file itself: code is highlighted in the text preview worker
  * (`lib/textPreviewWorker.ts`), and only where there is no worker (tests)
- * or the worker fails is this loaded on its own (`offThread.ts`).
+ * or the worker fails is this loaded on its own (`previewText.ts`).
  */
 
 const highlighter = createLowlight(common);

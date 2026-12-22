@@ -3,7 +3,6 @@ import { SETTINGS_PATHS } from "@teak/shared/webRoutes";
 import { Effect } from "effect";
 import {
   DataSettings,
-  DeleteAccountDialog,
   IntegrationsSettings,
   PlanSettings,
   SecuritySettings,
@@ -52,31 +51,7 @@ export function IntegrationsPage() {
 }
 
 export function SecurityPage() {
-  const { settings } = useSettings();
-  return (
-    <>
-      <SecuritySettings
-        connectionIdentity={settings.connectionIdentity}
-        onDeleteClick={() => settings.setDeleteDialogOpen(true)}
-        onLoadMoreSessions={settings.loadMoreSessions}
-        onRetrySessions={settings.retrySessions}
-        onRevokeConnection={settings.handleRevokeOAuthConnection}
-        onRevokeOtherSessions={settings.handleRevokeOtherSessions}
-        onRevokeSession={settings.handleRevokeSession}
-        sessions={settings.sessions}
-        sessionsError={settings.sessionsError}
-        sessionsHasMore={settings.sessionsHasMore}
-        sessionsLoadingMore={settings.sessionsLoadingMore}
-      />
-      <DeleteAccountDialog
-        error={settings.deleteDialogError}
-        loading={settings.deleteLoading}
-        onDelete={settings.handleDeleteAccount}
-        onOpenChange={settings.setDeleteDialogOpen}
-        open={settings.deleteDialogOpen}
-      />
-    </>
-  );
+  return <EffectView component={SecuritySettings} props={{}} />;
 }
 
 export function DataPage() {

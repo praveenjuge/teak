@@ -3,9 +3,8 @@ import * as Html from "effect/ui/html/Html";
 import { Menu } from "effect/ui/kit/Menu";
 import * as UiSchema from "effect/ui/UiSchema";
 import { X } from "vadivam";
-import { EffectView } from "@/components/ui/EffectView";
 import { Icon } from "@/components/ui/Icon";
-import { type FilterChip, filterIcons, moreFiltersClass } from "./filterChips";
+import { filterIcons, moreFiltersClass } from "./filterChips";
 
 const Message = UiSchema.TaggedEnum({
   Toggle: { open: Schema.Boolean },
@@ -19,7 +18,7 @@ const Row = Schema.Struct({
   excluded: Schema.optional(Schema.Boolean),
   icon: Schema.Literals([...Record.keys(filterIcons), "hex"] as const),
 });
-const Filters = Html.component({
+export const FilterMenu = Html.component({
   name: "FilterMenu",
   props: Schema.Struct({ label: Schema.String, items: Schema.Array(Row) }),
   model: Schema.Boolean,
@@ -108,35 +107,3 @@ const Filters = Html.component({
     });
   },
 });
-
-export function FilterMenu({
-  chips,
-  label,
-}: {
-  chips: FilterChip[];
-  label: string;
-}) {
-  return (
-    <EffectView
-      component={Filters}
-      onEmit={(event) => {
-        if (event._tag === "Remove") {
-          chips.find((chip) => chip.key === event.value)?.onRemove();
-        }
-      }}
-      props={{
-        label,
-        items: chips.map(
-          ({ key, ariaLabel, label: text, prefix, excluded, icon }) => ({
-            value: key,
-            ariaLabel,
-            label: text,
-            prefix,
-            excluded,
-            icon,
-          })
-        ),
-      }}
-    />
-  );
-}

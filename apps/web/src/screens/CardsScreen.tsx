@@ -597,17 +597,10 @@ export function CardsScreen({
           {...searchBarProps}
           HeaderActions={isTrashView ? <EmptyTrashButton /> : <AddCardButton />}
           leading={headerLeading}
-          lockedChips={
-            folder && isSmartFolder ? (
-              <Suspense fallback={null}>
-                <SmartFolderQuery
-                  className="max-w-[45%] shrink-0"
-                  folderNames={folderNames}
-                  inline
-                  query={folder.query ?? ""}
-                />
-              </Suspense>
-            ) : undefined
+          lockedQuery={
+            folder && isSmartFolder
+              ? { folderNames, query: folder.query ?? "" }
+              : undefined
           }
           onSaveSearch={
             saveableQuery === null

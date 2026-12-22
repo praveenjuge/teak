@@ -348,7 +348,8 @@ Precondition: a card holding this run's marker ([capture](./web.md#capture) or t
 - **Results.** Marker + Enter: no count line above the grid; with related cards, "Hide related" → "Show related".
 - **Tag chip in a card.** Tap tag `verify tag 🎉 with spaces` in a card dialog: dialog closes, chip "Remove tag verify tag 🎉 with spaces", URL `q=tag:"…"` without `card=`.
 - **Types.** "type:quote": `/?type=quote`, "Remove type Quote"; checking "Palette" gives `type=quote%2Cpalette`; reload keeps both. "type:notes" → "Remove type Text"; "type:banana" → dashed "No type named banana".
-- **Suggestions.** "ty" opens "Search suggestions"; Escape closes only it.
+- **Suggestions.** "ty" opens "Search suggestions"; Escape closes only it, and typing or ArrowDown opens it again. Enter takes the highlighted suggestion, or searches when none is.
+- **Early typing.** The box shows with the page, before its code (`SearchField-*.js`) loads; words typed meanwhile still search.
 - **Command palette.** Press Ctrl+K or ⌘K and check focus in “Search commands, folders and cards”. Search for a folder and press Enter. Repeat with a unique card title. Escape returns to the library.
 - **Card actions.** Focus a tile, press Shift+F10, then Escape. Focus returns to the tile. Open More actions twice to toggle the same menu. Right-click the tile and choose Select. Cancel selection. On touch, scroll across a tile and check the menu stays closed, then hold to open it.
 - **Selection.** Focus a card and press X. Open More actions and press Escape. Selection remains active. Cancel selection to leave without changing a card.
