@@ -37,29 +37,38 @@ describe("lockfile sync", () => {
   });
 });
 
+// Bun's install can take more than the default 5 s while other suites run.
+const INSTALL_TIMEOUT_MS = 30_000;
+
 layer(ScriptServices, { excludeTestServices: true })(
   "lockfile sync against the staged snapshot",
   (it) => {
-    it.effect("committed bun.lock matches the manifests", () =>
-      Effect.gen(function* () {
-        const result = yield* runFrozenCheck(yield* stagedSnapshot);
-        expect(result.output).not.toContain("lockfile had changes");
-        expect(result.ok).toBe(true);
-      })
+    it.effect(
+      "committed bun.lock matches the manifests",
+      () =>
+        Effect.gen(function* () {
+          const result = yield* runFrozenCheck(yield* stagedSnapshot);
+          expect(result.output).not.toContain("lockfile had changes");
+          expect(result.ok).toBe(true);
+        }),
+      INSTALL_TIMEOUT_MS
     );
 
-    it.effect("a lockfile that disagrees with a manifest is rejected", () =>
-      Effect.gen(function* () {
-        const fs = yield* FileSystem.FileSystem;
-        const dir = yield* stagedSnapshot;
-        const manifest = join(dir, "apps/docs/package.json");
-        const docs = JSON.parse(yield* fs.readFileString(manifest));
-        docs.dependencies = { ...docs.dependencies, "left-pad": "1.3.0" };
-        yield* fs.writeFileString(manifest, JSON.stringify(docs, null, 2));
-        const result = yield* runFrozenCheck(dir);
-        expect(result.ok).toBe(false);
-        expect(result.output).toContain("lockfile had changes");
-      })
+    it.effect(
+      "a lockfile that disagrees with a manifest is rejected",
+      () =>
+        Effect.gen(function* () {
+          const fs = yield* FileSystem.FileSystem;
+          const dir = yield* stagedSnapshot;
+          const manifest = join(dir, "apps/docs/package.json");
+          const docs = JSON.parse(yield* fs.readFileString(manifest));
+          docs.dependencies = { ...docs.dependencies, "left-pad": "1.3.0" };
+          yield* fs.writeFileString(manifest, JSON.stringify(docs, null, 2));
+          const result = yield* runFrozenCheck(dir);
+          expect(result.ok).toBe(false);
+          expect(result.output).toContain("lockfile had changes");
+        }),
+      INSTALL_TIMEOUT_MS
     );
   }
 );
