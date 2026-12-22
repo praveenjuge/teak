@@ -1,5 +1,6 @@
 import { useTranslations } from "@teak/i18n/react";
-import { Upload } from "vadivam-react";
+import { Upload } from "vadivam";
+import { IconSvg } from "@/components/ui/IconSvg";
 
 interface GlobalFileDropOverlayProps {
   isDragActive: boolean;
@@ -21,7 +22,7 @@ export function GlobalFileDropOverlay({
     >
       <div className="border-primary/60 absolute inset-2 rounded-xl border-2 border-dashed" />
       <div className="bg-primary text-primary-foreground absolute top-4 left-1/2 flex -translate-x-1/2 items-center gap-2 rounded-full px-4 py-1.5 text-xs shadow-sm">
-        <Upload className="size-3.5" />
+        <IconSvg className="size-3.5" icon={Upload} />
         <span className="font-medium">{t("dropFiles")}</span>
       </div>
     </div>

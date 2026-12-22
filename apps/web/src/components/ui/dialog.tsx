@@ -1,7 +1,8 @@
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 import { useTranslations } from "@teak/i18n/react";
 import type * as React from "react";
-import { XIcon } from "vadivam-react";
+import { X } from "vadivam";
+import { IconSvg } from "@/components/ui/IconSvg";
 
 import { cn } from "../../lib/utils";
 
@@ -73,7 +74,7 @@ function DialogContent({
             className="text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-ring absolute top-3 right-3 flex size-7 items-center justify-center rounded-md transition-colors focus-visible:ring-2 focus-visible:outline-hidden disabled:pointer-events-none [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0"
             data-slot="dialog-close"
           >
-            <XIcon aria-hidden="true" />
+            <IconSvg aria-hidden="true" icon={X} />
           </DialogPrimitive.Close>
         ) : null}
       </DialogPrimitive.Popup>

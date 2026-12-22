@@ -3,7 +3,7 @@ import { useIntlLocale, useTranslations } from "@teak/i18n/react";
 import { urlHostForDisplay } from "@teak/shared/utils/urlHost";
 import { Effect } from "effect";
 import { useMemo, useRef, useState } from "react";
-import { X } from "vadivam-react";
+import { X } from "vadivam";
 import type {
   HighlightJump,
   ReaderHighlightControls,
@@ -15,6 +15,7 @@ import {
   DialogDescription,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { IconSvg } from "@/components/ui/IconSvg";
 import { toast } from "@/components/ui/toast";
 import type { CardHighlightsControl } from "@/hooks/useCardHighlights";
 import type { PaletteColorsControl } from "@/hooks/usePaletteColors";
@@ -446,7 +447,7 @@ export function CardModal({
           shortcut={["Esc"]}
           style={isMobile ? undefined : GUTTER_CLOSE_STYLE}
         >
-          <X />
+          <IconSvg icon={X} />
         </HeaderIconButton>
       }
     />

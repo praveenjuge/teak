@@ -12,7 +12,8 @@ import {
   Quote,
   Table,
   Type,
-} from "vadivam-react";
+} from "vadivam";
+import { IconSvg } from "@/components/ui/IconSvg";
 import { insertNewTable } from "./tableEditing";
 
 export interface SlashCommandSuggestionItem {
@@ -41,45 +42,69 @@ function block(
 }
 
 export const commands: SlashCommandSuggestionItem[] = [
-  block("text", "Text", ["p", "paragraph"], <Type />, (chain) =>
+  block("text", "Text", ["p", "paragraph"], <IconSvg icon={Type} />, (chain) =>
     chain.setParagraph()
   ),
-  block("h1", "Heading 1", ["title", "big", "large"], <Heading1 />, (chain) =>
-    chain.setHeading({ level: 1 })
+  block(
+    "h1",
+    "Heading 1",
+    ["title", "big", "large"],
+    <IconSvg icon={Heading1} />,
+    (chain) => chain.setHeading({ level: 1 })
   ),
-  block("h2", "Heading 2", ["subtitle", "medium"], <Heading2 />, (chain) =>
-    chain.setHeading({ level: 2 })
+  block(
+    "h2",
+    "Heading 2",
+    ["subtitle", "medium"],
+    <IconSvg icon={Heading2} />,
+    (chain) => chain.setHeading({ level: 2 })
   ),
-  block("h3", "Heading 3", ["subtitle", "small"], <Heading3 />, (chain) =>
-    chain.setHeading({ level: 3 })
+  block(
+    "h3",
+    "Heading 3",
+    ["subtitle", "small"],
+    <IconSvg icon={Heading3} />,
+    (chain) => chain.setHeading({ level: 3 })
   ),
-  block("bulletList", "Bullet List", ["unordered"], <List />, (chain) =>
-    chain.toggleBulletList()
+  block(
+    "bulletList",
+    "Bullet List",
+    ["unordered"],
+    <IconSvg icon={List} />,
+    (chain) => chain.toggleBulletList()
   ),
-  block("orderedList", "Numbered List", ["ordered"], <ListOrdered />, (chain) =>
-    chain.toggleOrderedList()
+  block(
+    "orderedList",
+    "Numbered List",
+    ["ordered"],
+    <IconSvg icon={ListOrdered} />,
+    (chain) => chain.toggleOrderedList()
   ),
   block(
     "taskList",
     "Task List",
     ["todo", "checkbox"],
-    <ListChecks />,
+    <IconSvg icon={ListChecks} />,
     (chain) => chain.toggleTaskList()
   ),
-  block("blockquote", "Quote", ["blockquote"], <Quote />, (chain) =>
-    chain.setParagraph().toggleBlockquote()
+  block(
+    "blockquote",
+    "Quote",
+    ["blockquote"],
+    <IconSvg icon={Quote} />,
+    (chain) => chain.setParagraph().toggleBlockquote()
   ),
-  block("codeBlock", "Code", ["codeblock"], <Code />, (chain) =>
+  block("codeBlock", "Code", ["codeblock"], <IconSvg icon={Code} />, (chain) =>
     chain.toggleCodeBlock({ language: "plaintext" })
   ),
-  block("divider", "Divider", [], <Minus />, (chain) =>
+  block("divider", "Divider", [], <IconSvg icon={Minus} />, (chain) =>
     chain.setHorizontalRule()
   ),
   {
     id: "table",
     title: "Table",
     keywords: ["grid", "columns", "rows"],
-    icon: <Table />,
+    icon: <IconSvg icon={Table} />,
     command: insertNewTable,
   },
 ];

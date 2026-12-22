@@ -2,17 +2,8 @@ import type { V1Schema } from "@teak/api/operations";
 import type { CardTileText } from "@teak/shared/cardTileText";
 import type { CardType } from "@teak/shared/constants";
 import { type FileFormat, inferFileFormat } from "@teak/shared/fileFormats";
-import {
-  File,
-  FileText,
-  Image,
-  Link,
-  Palette,
-  Quote,
-  type VadivamIcon,
-  Video,
-  Volume2,
-} from "vadivam-react";
+import type { IconNode } from "vadivam";
+import { cardTypeIcons } from "./cardTypeIcons";
 import { type LinkTitleTranslator, resolveLinkTitle } from "./linkTitle";
 import { loadedMarkdownTools, roughPlainText } from "./markdownLater";
 
@@ -38,7 +29,6 @@ interface CardTypeSpec {
   dialogStage: "media" | "text" | "compact";
   editableText: boolean;
   file: boolean;
-  icon: VadivamIcon;
   pictureTile: boolean;
   stage: StagePadding;
 }
@@ -51,7 +41,6 @@ const CARD_TYPE_SPECS = {
     dialogStage: "text",
     editableText: true,
     file: false,
-    icon: FileText,
     pictureTile: false,
     stage: "mx-auto w-full max-w-3xl px-5 pt-5 pb-6 md:px-10 md:pt-10 md:pb-12",
   },
@@ -59,7 +48,6 @@ const CARD_TYPE_SPECS = {
     dialogStage: "media",
     editableText: false,
     file: false,
-    icon: Link,
     pictureTile: false,
     stage: "px-5 pt-5 pb-6 md:px-10 md:pt-8 md:pb-10",
   },
@@ -67,7 +55,6 @@ const CARD_TYPE_SPECS = {
     dialogStage: "media",
     editableText: false,
     file: true,
-    icon: Image,
     pictureTile: true,
     stage: "flex min-h-full items-center justify-center p-4 md:h-full md:p-8",
   },
@@ -75,7 +62,6 @@ const CARD_TYPE_SPECS = {
     dialogStage: "media",
     editableText: false,
     file: true,
-    icon: Video,
     pictureTile: true,
     stage:
       "flex items-center justify-center bg-black max-md:aspect-video md:h-full",
@@ -84,7 +70,6 @@ const CARD_TYPE_SPECS = {
     dialogStage: "compact",
     editableText: false,
     file: true,
-    icon: Volume2,
     pictureTile: false,
     stage: CENTERED_STAGE,
   },
@@ -92,7 +77,6 @@ const CARD_TYPE_SPECS = {
     dialogStage: "media",
     editableText: false,
     file: true,
-    icon: File,
     pictureTile: true,
     stage: (card) =>
       cardFileFormat(card)?.preview === "pdf" && card.fileUrl
@@ -103,7 +87,6 @@ const CARD_TYPE_SPECS = {
     dialogStage: "compact",
     editableText: false,
     file: false,
-    icon: Palette,
     pictureTile: false,
     stage: CENTERED_STAGE,
   },
@@ -111,7 +94,6 @@ const CARD_TYPE_SPECS = {
     dialogStage: "compact",
     editableText: true,
     file: false,
-    icon: Quote,
     pictureTile: false,
     stage: CENTERED_STAGE,
   },
@@ -143,8 +125,10 @@ export const showsPictureTile = (type: string | undefined): boolean =>
   specOf(type)?.pictureTile === true;
 
 /** The icon for a card type; a note's for one it doesn't know. */
-export const cardTypeIcon = (type: string | undefined): VadivamIcon =>
-  specOf(type)?.icon ?? FileText;
+export const cardTypeIcon = (type: string | undefined): IconNode =>
+  type && type in cardTypeIcons
+    ? cardTypeIcons[type as CardType]
+    : cardTypeIcons.text;
 
 interface FileCard {
   fileName?: string | null;

@@ -1,6 +1,7 @@
 import { siteIconUrl } from "@teak/shared/files/siteIcons";
 import { useState } from "react";
-import { Globe } from "vadivam-react";
+import { Globe } from "vadivam";
+import { IconSvg } from "@/components/ui/IconSvg";
 import { filesOrigin } from "@/lib/public-env";
 import { cn } from "@/lib/utils";
 
@@ -23,12 +24,13 @@ export function SiteFavicon({
   const src = getFaviconUrl(hostname);
   if (!src || failedFor === src) {
     return (
-      <Globe
+      <IconSvg
         aria-hidden="true"
         className={cn(
           "text-muted-foreground fallback:size-3.5 shrink-0",
           className
         )}
+        icon={Globe}
       />
     );
   }

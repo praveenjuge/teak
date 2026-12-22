@@ -5,6 +5,7 @@ import { useId, useRef } from "react";
 import { resource, useScoped, useScopedLayout } from "@/lib/scoped";
 import { cardTypeIcon } from "../../lib/cardTypes";
 import { Button } from "../ui/button";
+import { IconSvg } from "../ui/IconSvg";
 import type { EditorAnchor } from "./editorPosition";
 import { trackEditorPosition } from "./editorPosition";
 import type { CardLinkSuggestion } from "./types";
@@ -152,32 +153,32 @@ export function CardLinkMenu({
         ref={listRef}
         role="listbox"
       >
-        {items.map((item, index) => {
-          const Icon = cardTypeIcon(item.type);
-          return (
-            <Button
-              aria-selected={selected === index}
-              className="w-full justify-start"
-              id={`${id}-${index}`}
-              key={item.id}
-              onClick={() => {
-                onChoose(item);
-              }}
-              onMouseDown={(event) => {
-                event.preventDefault();
-              }}
-              role="option"
-              title={item.title}
-              type="button"
-              variant={selected === index ? "secondary" : "ghost"}
-            >
-              <Icon aria-hidden className="text-muted-foreground" />
-              <span className="min-w-0 truncate" dir="auto">
-                {item.title}
-              </span>
-            </Button>
-          );
-        })}
+        {items.map((item, index) => (
+          <Button
+            aria-selected={selected === index}
+            className="w-full justify-start"
+            id={`${id}-${index}`}
+            key={item.id}
+            onClick={() => {
+              onChoose(item);
+            }}
+            onMouseDown={(event) => {
+              event.preventDefault();
+            }}
+            role="option"
+            title={item.title}
+            type="button"
+            variant={selected === index ? "secondary" : "ghost"}
+          >
+            <IconSvg
+              className="text-muted-foreground"
+              icon={cardTypeIcon(item.type)}
+            />
+            <span className="min-w-0 truncate" dir="auto">
+              {item.title}
+            </span>
+          </Button>
+        ))}
       </div>
       {message}
     </div>

@@ -1,10 +1,11 @@
 import { useTranslations } from "@teak/i18n/react";
 import { Effect } from "effect";
 import { useState } from "react";
-import { Trash } from "vadivam-react";
+import { Trash } from "vadivam";
 import { ConfirmDialog } from "@/components/lazyDialogs";
 import { useLibraryCommand } from "@/components/providers/LibraryCommandsProvider";
 import { Button } from "@/components/ui/button";
+import { IconSvg } from "@/components/ui/IconSvg";
 import { toast } from "@/components/ui/toast";
 import { v1Mutation } from "@/lib/appQueries";
 import { useMutation, useQuery } from "@/lib/appStore";
@@ -48,7 +49,7 @@ export function EmptyTrashControl({
         type="button"
         variant="ghost"
       >
-        <Trash />
+        <IconSvg icon={Trash} />
         <span className="max-sm:sr-only">{t("button")}</span>
       </Button>
       <ConfirmDialog

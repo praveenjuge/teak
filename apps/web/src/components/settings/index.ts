@@ -3,7 +3,6 @@ export * from "./AppearanceSettings";
 export * from "./CustomerPortalButton";
 export * from "./DataSettings";
 export * from "./DeleteAccountDialog";
-export * from "./ErrorAlert";
 export * from "./ExportPanel";
 export * from "./ImportPanel";
 export * from "./InboundEmailPanel";

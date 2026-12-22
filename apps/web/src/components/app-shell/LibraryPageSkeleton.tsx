@@ -1,4 +1,5 @@
-import { Search } from "vadivam-react";
+import { Search } from "vadivam";
+import { IconSvg } from "@/components/ui/IconSvg";
 import { CardsGridSkeleton } from "../feedback/CardSkeleton";
 import { searchFieldClassName } from "../search";
 import { SidebarToggle } from "../sidebar";
@@ -23,7 +24,10 @@ export function LibraryPageSkeleton({
             className="relative min-w-0 flex-1 max-sm:hidden"
           >
             <div className={searchFieldClassName}>
-              <Search className="text-muted-foreground size-4 shrink-0" />
+              <IconSvg
+                className="text-muted-foreground size-4 shrink-0"
+                icon={Search}
+              />
               <span className="text-muted-foreground truncate px-0.5 text-sm">
                 {searchPlaceholder}
               </span>

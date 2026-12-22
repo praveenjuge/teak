@@ -17,18 +17,9 @@ import {
   useRef,
   useState,
 } from "react";
-import {
-  Archive,
-  Circle,
-  CircleCheck,
-  Icon,
-  Search,
-  Split,
-  Star,
-  type Tag,
-  X,
-} from "vadivam-react";
+import { type IconNode, ListFilter, Search, Split, X } from "vadivam";
 import { Button } from "@/components/ui/button";
+import { IconSvg } from "@/components/ui/IconSvg";
 import { Input } from "@/components/ui/input";
 import { Kbd } from "@/components/ui/kbd";
 import { useAdoptTypedValue } from "@/hooks/useAdoptTypedValue";
@@ -48,7 +39,6 @@ import {
 } from "../../lib/searchUrlState";
 import { PageHeader } from "../app-shell/PageHeader";
 import { type FilterChip, filterIcons, moreFiltersClass } from "./filterChips";
-import { QUALIFIER_ICONS } from "./qualifierIcons";
 import {
   buildSearchSuggestions,
   continuesOperator,
@@ -104,23 +94,26 @@ function preventBlur(e: React.MouseEvent) {
   e.preventDefault();
 }
 
-const IS_ICONS: Partial<Record<string, typeof Tag>> = {
-  archived: Archive,
-  done: CircleCheck,
-  todo: Circle,
-};
-
-const suggestionIcon = (suggestion: SearchSuggestion) => {
-  if (suggestion.type) {
-    return cardTypeIcon(suggestion.type);
+const suggestionIcon = ({ insert, key, type }: SearchSuggestion): IconNode => {
+  if (type) {
+    return cardTypeIcon(type);
   }
-  if (suggestion.key === "OR") {
-    return Split;
+  switch (key) {
+    case "OR":
+      return Split;
+    case "type":
+      return ListFilter;
+    case "text":
+      return filterIcons.ocr;
+    case "is": {
+      const state = insert.replace(/^-?is:/, "");
+      return state === "archived" || state === "done" || state === "todo"
+        ? filterIcons[state]
+        : filterIcons.is;
+    }
+    default:
+      return filterIcons[key];
   }
-  if (suggestion.key === "is") {
-    return IS_ICONS[suggestion.insert.replace(/^-?is:/, "")] ?? Star;
-  }
-  return QUALIFIER_ICONS[suggestion.key];
 };
 
 const MAX_INLINE_CHIPS = 3;
@@ -220,12 +213,7 @@ function FilterChipButton({ chip }: { chip: FilterChip }) {
           style={{ backgroundColor: chip.label }}
         />
       ) : (
-        <Icon
-          iconNode={filterIcons[chip.icon].map(([, attrs]) => [
-            "path",
-            { d: String(attrs.d ?? "") },
-          ])}
-        />
+        <IconSvg icon={filterIcons[chip.icon]} />
       )}
       {chip.prefix ? (
         <span className="text-muted-foreground shrink-0">{chip.prefix}</span>
@@ -241,7 +229,7 @@ function FilterChipButton({ chip }: { chip: FilterChip }) {
       >
         {chip.label}
       </span>
-      <X aria-hidden="true" className="opacity-50" />
+      <IconSvg aria-hidden="true" className="opacity-50" icon={X} />
     </button>
   );
 }
@@ -611,7 +599,7 @@ export function SearchBar({
             type="button"
             variant="ghost"
           >
-            <Search className="size-4" />
+            <IconSvg className="size-4" icon={Search} />
           </Button>
           {mobileOpen ? (
             <Button
@@ -686,9 +674,10 @@ export function SearchBar({
           data-search-field=""
           htmlFor={inputId}
         >
-          <Search
+          <IconSvg
             aria-hidden="true"
             className="text-muted-foreground group-focus-within/search:text-foreground size-4 shrink-0"
+            icon={Search}
           />
           {lockedChips}
           {inlineChips.length > 0 && (
@@ -742,7 +731,7 @@ export function SearchBar({
               onMouseDown={preventBlur}
               type="button"
             >
-              <X className="size-3.5" />
+              <IconSvg className="size-3.5" icon={X} />
             </button>
           ) : (
             !focused && (
@@ -775,7 +764,6 @@ export function SearchBar({
                 </div>
                 {group.items.map((suggestion) => {
                   const index = suggestions.indexOf(suggestion);
-                  const Icon = suggestionIcon(suggestion);
                   const isActive = index === active;
                   return (
                     // biome-ignore lint/a11y/useFocusableInteractive: combobox options stay unfocused; the input moves through them with aria-activedescendant
@@ -793,9 +781,10 @@ export function SearchBar({
                       onMouseMove={() => setActive(index)}
                       role="option"
                     >
-                      <Icon
+                      <IconSvg
                         aria-hidden="true"
                         className="text-muted-foreground size-4 shrink-0"
+                        icon={suggestionIcon(suggestion)}
                       />
                       <span
                         className={cn(

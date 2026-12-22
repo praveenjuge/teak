@@ -4,8 +4,9 @@ import type { CardType } from "@teak/shared/constants";
 import { isCardOrderSort } from "@teak/shared/search/sort";
 import { Effect } from "effect";
 import { Suspense, useState } from "react";
-import { Dices, SlidersHorizontal } from "vadivam-react";
+import { Dices, SlidersHorizontal } from "vadivam";
 import { Button } from "@/components/ui/button";
+import { IconSvg } from "@/components/ui/IconSvg";
 import { lazyWithPreload } from "@/lib/lazyWithPreload";
 import type { LibrarySort } from "../../lib/searchUrlState";
 import { cn } from "../../lib/utils";
@@ -74,7 +75,10 @@ export function ViewMenu(props: ViewMenuProps) {
       type="button"
       variant="ghost"
     >
-      <SlidersHorizontal className={cn("size-4", changed && "text-primary")} />
+      <IconSvg
+        className={cn("size-4", changed && "text-primary")}
+        icon={SlidersHorizontal}
+      />
       <span aria-hidden="true" className="max-lg:hidden">
         {t("viewMenu.label")}
       </span>
@@ -116,7 +120,7 @@ export function ReshuffleButton({ onReshuffle }: { onReshuffle: () => void }) {
           type="button"
           variant="ghost"
         >
-          <Dices className="size-4" />
+          <IconSvg className="size-4" icon={Dices} />
         </Button>
       }
     >

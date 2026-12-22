@@ -1,6 +1,7 @@
 import { useTranslations } from "@teak/i18n/react";
 import type { ReactNode } from "react";
-import { File } from "vadivam-react";
+import { File } from "vadivam";
+import { IconSvg } from "@/components/ui/IconSvg";
 import { cn } from "../../../lib/utils";
 import { ResilientMediaImage } from "../../media";
 import { CardFooter } from "../CardFooter";
@@ -73,9 +74,10 @@ export function GridDocumentPreview({
             "bg-muted flex flex-col items-center justify-center gap-2"
           )}
         >
-          <File
+          <IconSvg
             aria-hidden="true"
             className="text-muted-foreground size-9"
+            icon={File}
             strokeWidth={1.5}
           />
           {formatBadge ? (
@@ -88,7 +90,11 @@ export function GridDocumentPreview({
       <CardFooter
         detail={formatBadge}
         icon={
-          <File aria-hidden="true" className="text-muted-foreground size-4" />
+          <IconSvg
+            aria-hidden="true"
+            className="text-muted-foreground size-4"
+            icon={File}
+          />
         }
         marks={marks}
         title={fileName ?? ""}
