@@ -1,6 +1,7 @@
 import type { SVGProps } from "react";
 import { BrandSvg } from "./BrandSvg";
-import { wordmarkPaths } from "./wordmarkPaths";
+import { brandPaths } from "./brandPaths";
+import { WORDMARK_PATHS } from "./wordmarkShapes";
 
 const LOGO_COLORS = {
   default: "rgba(0,0,0,0.4)",
@@ -36,7 +37,7 @@ export function Wordmark({
       viewBox="0 0 290 92"
       width={width}
     >
-      {wordmarkPaths()}
+      {brandPaths(WORDMARK_PATHS)}
     </BrandSvg>
   );
 }

@@ -7,7 +7,6 @@ import {
 import { Effect } from "effect";
 import { Fragment, type ReactNode, useCallback, useRef, useState } from "react";
 import { AppLoading } from "@/components/app-shell/AppLoading";
-import { Button } from "@/components/ui/button";
 import { useSignOut } from "@/hooks/useSignOut";
 import { v1Mutation } from "@/lib/appQueries";
 import { skipToken, useAppStore, useMutation, useQuery } from "@/lib/appStore";
@@ -51,7 +50,6 @@ export function WorkosAuthBoundary({
   loading?: ReactNode;
 }) {
   const t = useTranslations("providers.auth");
-  const tc = useTranslations("common");
   const { user, sessionId, loading } = useAuth();
   const { error: tokenError, refresh } = useAccessToken();
   const auth = useAppAuth();
@@ -221,22 +219,34 @@ export function WorkosAuthBoundary({
     return loadingState;
   }
   return (
-    <StatusScreen
-      action={tc("tryAgain")}
+    <BlockedScreen
       message={t(`blocked.${BLOCKED_MESSAGE_KEYS[blocked]}`)}
-      onAction={retryBootstrap}
-      role="status"
-    >
-      <BlockedSignOutButton label={t("signOut")} />
-    </StatusScreen>
+      onRetry={retryBootstrap}
+    />
   );
 }
 
-function BlockedSignOutButton({ label }: { label: string }) {
+function BlockedScreen({
+  message,
+  onRetry,
+}: {
+  message: string;
+  onRetry: () => void;
+}) {
+  const t = useTranslations("providers.auth");
+  const tc = useTranslations("common");
   const { signOut, signingOut } = useSignOut();
   return (
-    <Button disabled={signingOut} onClick={signOut} variant="ghost">
-      {label}
-    </Button>
+    <StatusScreen
+      action={tc("tryAgain")}
+      message={message}
+      onAction={onRetry}
+      role="status"
+      secondary={{
+        label: t("signOut"),
+        disabled: signingOut,
+        onClick: signOut,
+      }}
+    />
   );
 }
