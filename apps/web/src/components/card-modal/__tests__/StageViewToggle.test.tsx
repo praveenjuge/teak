@@ -9,13 +9,22 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 const { act } = await import("react");
 const { createRoot } = await import("react-dom/client");
 const { StageViewToggle } = await import("../CardStage");
+const { EffectView } = await import("@/components/ui/EffectView");
 
 test("Preview and Read keep one selected view while arrow keys move focus", async () => {
   const host = document.body.appendChild(document.createElement("div"));
   const root = createRoot(host);
-  const setView = mock(() => undefined);
+  const setView = mock((_view: "preview" | "read") => undefined);
   const render = (view: "preview" | "read") =>
-    act(() => root.render(<StageViewToggle stage={{ setView, view }} />));
+    act(() =>
+      root.render(
+        <EffectView
+          component={StageViewToggle}
+          onEmit={(event) => setView(event.view)}
+          props={{ view }}
+        />
+      )
+    );
   try {
     await render("preview");
     const group = host.querySelector(

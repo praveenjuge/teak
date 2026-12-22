@@ -4,7 +4,7 @@ import { Menu } from "effect/ui/kit/Menu";
 import * as UiSchema from "effect/ui/UiSchema";
 import { Ellipsis, Trash } from "vadivam";
 import { Icon } from "@/components/ui/Icon";
-import { type CardHighlight, isAnchored } from "@/hooks/cardHighlights";
+import { type CardHighlight, isAnchored } from "@/lib/cardHighlights";
 import { CardHighlights } from "@/lib/cardSchema";
 import { I18n } from "@/lib/i18n";
 

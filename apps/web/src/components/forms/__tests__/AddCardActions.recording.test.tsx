@@ -163,6 +163,32 @@ test("dismissing the dialog while recording discards the recording", async () =>
   expect(dialog()).toBeNull();
 });
 
+test("the dialog keeps its last words while it closes", async () => {
+  await start();
+  await act(async () => {
+    grantMicrophone?.();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+  const description = document.querySelector('[role="dialog"] p');
+  const recording = description?.textContent;
+  const seen: (string | null)[] = [];
+  const observer = new MutationObserver(() =>
+    seen.push(description?.textContent ?? null)
+  );
+  if (description) {
+    observer.observe(description, {
+      characterData: true,
+      childList: true,
+      subtree: true,
+    });
+  }
+  await dismiss();
+  observer.disconnect();
+
+  expect(recording).toBeTruthy();
+  expect(seen).toEqual([]);
+});
+
 test("a recording that fails to save stays in the dialog, to save again or download", async () => {
   uploadFile.mockImplementationOnce(() =>
     Effect.succeed({ error: "Upload failed", success: false })

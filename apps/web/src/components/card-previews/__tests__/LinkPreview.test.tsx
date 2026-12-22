@@ -9,7 +9,7 @@ const { act } = await import("react");
 const { hydrateRoot } = await import("react-dom/client");
 const { renderToString } = await import("react-dom/server");
 const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
-const { LinkPreview } = await import("../LinkPreview");
+const { Preview } = await import("./views");
 afterAll(() => GlobalRegistrator.unregister());
 
 test("a preview retries expired media once, falls back to a screenshot and accepts a replacement", async () => {
@@ -29,7 +29,12 @@ test("a preview retries expired media once, falls back to a screenshot and accep
   };
   const view = (
     <transport.Provider>
-      <LinkPreview card={card as never} showScreenshot thumbnail={{ onFile }} />
+      <Preview
+        card={card as never}
+        onEmit={(event) =>
+          event._tag === "DroppedImage" ? onFile(event.file) : undefined
+        }
+      />
     </transport.Provider>
   );
   const container = document.body.appendChild(document.createElement("div"));

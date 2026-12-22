@@ -12,6 +12,7 @@ import * as Html from "effect/ui/html/Html";
 import * as UiSchema from "effect/ui/UiSchema";
 import type * as View from "effect/ui/View";
 import { ChevronDown, EyeOff, LoaderCircle } from "vadivam";
+import { RemoveHighlight } from "@/components/card-previews/highlightCommands";
 import { Icon } from "@/components/ui/Icon";
 import { kbdGroup } from "@/components/ui/parts";
 import { dataOf } from "@/lib/appStore/store";
@@ -77,12 +78,12 @@ export const panelEvents = {
   LeftNotes: {},
   OpenedBacklink: { id: Schema.String },
   PickedTag: { tag: Schema.String },
-  Removed: { id: Schema.String },
 };
 const Events = UiSchema.TaggedEnum(panelEvents);
 const Message = UiSchema.TaggedEnum({
   ...panelEvents,
   ClickedColor: { hex: Schema.String },
+  RemovedHighlight: { id: Schema.String },
   ToggledDetails: {},
 });
 type H = Html.H<typeof Message.Type>;
@@ -488,6 +489,14 @@ export const CardPanel = Html.component({
             KeepDetailsOpen.make({ open: detailsOpen })
           );
         }
+        case "RemovedHighlight": {
+          const highlight = $.props.highlights.find(
+            ({ id }) => id === event.id
+          );
+          return highlight
+            ? $.run(RemoveHighlight.make({ highlight }))
+            : $.model;
+        }
         case "ClickedColor": {
           const t = $.reads.i18n.t("lib.clipboard");
           return $.run(
@@ -525,7 +534,7 @@ export const CardPanel = Html.component({
               onEmit: (event) =>
                 event._tag === "Jumped"
                   ? Message.Jumped({ id: event.id })
-                  : Message.Removed({ id: event.id }),
+                  : Message.RemovedHighlight({ id: event.id }),
               props: {
                 canJump: p.canJump,
                 canRemove: !card.isDeleted,

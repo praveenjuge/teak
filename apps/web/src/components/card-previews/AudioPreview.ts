@@ -1,5 +1,4 @@
 import type { TeakTranslator } from "@teak/i18n";
-import { useTranslations } from "@teak/i18n/react";
 import { Effect, Option, Queue, Schema, Stream } from "effect";
 import * as Command from "effect/ui/Command";
 import * as Component from "effect/ui/Component";
@@ -19,7 +18,6 @@ import {
   resumeAt,
 } from "@/components/media/freshMedia";
 import { buttonVariants } from "@/components/ui/buttonVariants";
-import { EffectView } from "@/components/ui/EffectView";
 import { Icon } from "@/components/ui/Icon";
 import type { ClientCard } from "@/lib/cardTypes";
 import { formatClockTime } from "@/lib/clockTime";
@@ -30,10 +28,6 @@ import {
   getWaveformBarHeights,
   isWaveformBars,
 } from "../cards/audioWaveBars";
-
-interface AudioPreviewProps {
-  card: ClientCard;
-}
 
 // The browser owns playback. Only its timing and playing state belong in the
 // model, so the server snapshot never has to serialize a media element.
@@ -236,7 +230,7 @@ function controls(h: H, p: P, state: State) {
     );
 }
 
-const Player = Html.component({
+export const AudioPreview = Html.component({
   name: "AudioPreview",
   props: Props,
   model: Model,
@@ -353,8 +347,3 @@ export const audioPreviewProps = (
     heights: getWaveformBarHeights(card.id, detail, AUDIO_WAVE_DETAIL_BARS),
   };
 };
-
-export function AudioPreview({ card }: AudioPreviewProps) {
-  const t = useTranslations("cardPreviews.audio");
-  return <EffectView component={Player} props={audioPreviewProps(card, t)} />;
-}

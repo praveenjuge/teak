@@ -50,7 +50,7 @@ const { createRoot } = await import("react-dom/client");
 const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
 const transport = await createAppTransport();
 const { EffectView } = await import("@/components/ui/EffectView");
-const { FileTextPreview } = await import("../FileTextPreview");
+const { FileTextPreview, fileTextProps } = await import("../FileTextPreview");
 const { SourceCode } = await import("../SourceCode");
 
 let root: ReturnType<typeof createRoot> | undefined;
@@ -77,10 +77,13 @@ const until = async (done: () => boolean) => {
   }
 };
 const file = (cardId: string) => (
-  <FileTextPreview
-    cardId={cardId}
-    fileUrl={`https://files.test/${cardId}`}
-    format={{ preview: "markdown" } as never}
+  <EffectView
+    component={FileTextPreview}
+    props={fileTextProps({
+      cardId,
+      fileUrl: `https://files.test/${cardId}`,
+      format: { preview: "markdown" } as never,
+    })}
   />
 );
 const code = (text: string, language: string | null) => (

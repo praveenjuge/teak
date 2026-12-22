@@ -8,7 +8,7 @@ afterAll(() => GlobalRegistrator.unregister());
 const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
 const { act } = await import("react");
 const { createRoot } = await import("react-dom/client");
-const { AudioPreview } = await import("../AudioPreview");
+const { Preview } = await import("./views");
 
 test("recording uses the uploaded duration until metadata arrives, resumes once and disables controls if the new URL fails", async () => {
   const transport = await createAppTransport();
@@ -29,7 +29,7 @@ test("recording uses the uploaded duration until metadata arrives, resumes once 
     await act(() =>
       root.render(
         <transport.Provider>
-          <AudioPreview card={card} />
+          <Preview card={card} />
         </transport.Provider>
       )
     );

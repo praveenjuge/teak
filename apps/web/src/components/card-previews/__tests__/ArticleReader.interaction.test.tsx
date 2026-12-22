@@ -19,7 +19,8 @@ const { hydrateRoot } = await import("react-dom/client");
 const { renderToString } = await import("react-dom/server");
 const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
 const transport = await createAppTransport();
-const { ArticleReader } = await import("../ArticleReader");
+const { makeReader } = await import("./views");
+const Reader = makeReader();
 afterAll(() => GlobalRegistrator.unregister());
 
 async function hydrate(view: React.ReactElement) {
@@ -43,7 +44,8 @@ test("a preparing article can fail, retry and disable repeated attempts", async 
   const retry = mock(() => undefined);
   const view = (status: string, retrying = false) => (
     <transport.Provider>
-      <ArticleReader
+      <Reader
+        canRetry
         card={
           {
             id: "link",
@@ -51,7 +53,7 @@ test("a preparing article can fail, retry and disable repeated attempts", async 
             processingStatus: { article: { status } },
           } as never
         }
-        onRetry={retry}
+        onEmit={(event) => (event._tag === "Retried" ? retry() : undefined)}
         retrying={retrying}
       />
     </transport.Provider>
@@ -80,7 +82,7 @@ test("the archived original preserves its address and only intercepts primary an
   window.open = open as never;
   const { container, unmount } = await hydrate(
     <transport.Provider>
-      <ArticleReader
+      <Reader
         card={
           {
             archive: { capturedAt: 1 },

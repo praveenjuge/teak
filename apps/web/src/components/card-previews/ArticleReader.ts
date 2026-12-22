@@ -15,22 +15,15 @@ import * as Component from "effect/ui/Component";
 import * as Html from "effect/ui/html/Html";
 import * as HtmlSubscription from "effect/ui/html/HtmlSubscription";
 import * as UiSchema from "effect/ui/UiSchema";
-import { type RefObject, useRef, useState } from "react";
 import { getFaviconUrl } from "@/components/media/faviconUrl";
-import { EffectView } from "@/components/ui/EffectView";
-import {
-  type CardHighlight,
-  findOpenHighlight,
-  type NewHighlight,
-} from "@/hooks/cardHighlights";
-import type { CardHighlightsControl } from "@/hooks/useCardHighlights";
 import { MOBILE_BREAKPOINT } from "@/hooks/useIsMobile";
+import { type CardHighlight, findOpenHighlight } from "@/lib/cardHighlights";
 import { CardHighlights, OpenedCard } from "@/lib/cardSchema";
 import type { ClientCard } from "@/lib/cardTypes";
 import { US_ENGLISH_LOCALE } from "@/lib/englishTranslators";
 import { I18n } from "@/lib/i18n";
-import { openCardLink, opensThroughLinkCheck } from "@/lib/openCardLink";
-import { fire, resource, useScoped } from "@/lib/scoped";
+import { opensThroughLinkCheck } from "@/lib/openCardLink";
+import { OpenOriginal } from "@/lib/openOriginal";
 import {
   HighlightButton,
   HighlightNote,
@@ -46,6 +39,12 @@ import {
   READING_COLUMN,
 } from "./ArticleReaderView";
 import { articleReaderState } from "./articleReaderState";
+import {
+  CreateHighlight,
+  RemoveHighlight,
+  SaveHighlightNote,
+  SaveTypedNote,
+} from "./highlightCommands";
 import {
   LoadedText,
   LoadPreviewText,
@@ -67,17 +66,8 @@ const ARTICLE_MAX_BYTES = 2.5 * 1024 * 1024;
 const NO_IMAGES: readonly string[] = [];
 const NO_HIGHLIGHTS: readonly CardHighlight[] = [];
 
-const isObject = (value: unknown) =>
-  typeof value === "object" && value !== null;
-const Highlight = Schema.declare<CardHighlight>(
-  (value): value is CardHighlight => isObject(value)
-);
-const Passage = Schema.declare<NewHighlight>((value): value is NewHighlight =>
-  isObject(value)
-);
-
 /** What the modal's keys ask of the reader. A new `seq` asks again. */
-const Request = Schema.Struct({
+export const ReaderRequest = Schema.Struct({
   kind: Schema.Literals(["dismiss", "highlight"]),
   seq: Schema.Number,
 });
@@ -96,26 +86,12 @@ const Local = UiSchema.TaggedEnum({
 });
 const Message = Schema.Union([LoadedText, Mark, Local]);
 
-const Events = UiSchema.TaggedEnum({
+export const readerEvents = {
   /** A passage is selected or a note is open, which Escape puts away first. */
-  Busy: { busy: Schema.Boolean },
-  Created: { input: Passage },
-  Removed: { highlight: Highlight },
+  ReaderBusy: { busy: Schema.Boolean },
   Retried: {},
-  SavedNote: { highlight: Highlight, note: Schema.String },
-  /** A note being typed, not saved yet. */
-  Typed: { highlight: Highlight, note: Schema.String },
-});
-
-const OpenOriginal = Command.make(
-  "OpenOriginal",
-  { args: { card: OpenedCard } },
-  ({ card }) =>
-    Effect.sync(() => {
-      openCardLink(card);
-      return Component.noop;
-    })
-);
+};
+const Events = UiSchema.TaggedEnum(readerEvents);
 
 const ClearSelection = Command.make("ClearSelection", {}, () =>
   Effect.sync(() => {
@@ -180,7 +156,7 @@ const openRow = (
  * The Read tab: a link's article in one typographic default, the highlights
  * in it, and their notes.
  */
-const Reader = Html.component({
+export const ArticleReader = Html.component({
   name: "ArticleReader",
   props: Schema.Struct({
     canRetry: Schema.Boolean,
@@ -189,7 +165,7 @@ const Reader = Html.component({
     /** `null` when the article can't be highlighted. */
     highlights: Schema.NullOr(CardHighlights),
     jump: Schema.NullOr(Jump),
-    request: Schema.NullOr(Request),
+    request: Schema.NullOr(ReaderRequest),
     retrying: Schema.Boolean,
     title: Schema.NullOr(Schema.String),
   }),
@@ -231,13 +207,14 @@ const Reader = Html.component({
     const { card, full, highlights, request } = $.props;
     const { draft, opened, selected } = $.model;
     const row = openRow(highlights, opened);
-    const saved = (note: string | null) =>
-      row && note !== null ? [Events.SavedNote({ highlight: row, note })] : [];
+    const save = (note: string | null) =>
+      row && note !== null
+        ? [SaveHighlightNote.make({ highlight: row, note })]
+        : [];
     const closeNote = () =>
-      $.evolve({ draft: null, opened: null }).emit(
-        ...saved(draft),
-        Events.Busy({ busy: selected !== null })
-      );
+      $.evolve({ draft: null, opened: null })
+        .emit(Events.ReaderBusy({ busy: selected !== null }))
+        .run(...save(draft));
     const highlight = () => {
       const articleKey = card.article?.key;
       if (!(selected && articleKey) || full || highlights === null) {
@@ -245,11 +222,14 @@ const Reader = Html.component({
       }
       const { left: _left, top: _top, ...passage } = selected;
       return $.evolve({ selected: null })
-        .emit(
-          Events.Created({ input: { articleKey, ...passage } }),
-          Events.Busy({ busy: opened !== null })
-        )
-        .run(ClearSelection.make());
+        .emit(Events.ReaderBusy({ busy: opened !== null }))
+        .run(
+          CreateHighlight.make({
+            cardId: card.id,
+            input: { articleKey, ...passage },
+          }),
+          ClearSelection.make()
+        );
     };
     switch (message._tag) {
       case "LoadedText":
@@ -262,7 +242,7 @@ const Reader = Html.component({
         if (message.article) {
           const text = textNow(card);
           return $.evolve({ draft: null, opened: null, selected: null, text })
-            .emit(Events.Busy({ busy: false }))
+            .emit(Events.ReaderBusy({ busy: false }))
             .run(...commandsFor(card, text));
         }
         // A fresh URL for an article already shown changes nothing.
@@ -277,13 +257,13 @@ const Reader = Html.component({
           return opened
             ? closeNote()
             : $.evolve({ selected: null })
-                .emit(Events.Busy({ busy: false }))
+                .emit(Events.ReaderBusy({ busy: false }))
                 .run(ClearSelection.make());
         }
         // The highlight is gone, so its note is too.
         return opened && !row
           ? $.evolve({ draft: null, opened: null }).emit(
-              Events.Busy({ busy: selected !== null })
+              Events.ReaderBusy({ busy: selected !== null })
             )
           : $.model;
       }
@@ -302,7 +282,9 @@ const Reader = Html.component({
         return $.evolve({ narrow: message.narrow });
       case "SelectedText":
         return $.evolve({ selected: message.selected }).emit(
-          Events.Busy({ busy: message.selected !== null || opened !== null })
+          Events.ReaderBusy({
+            busy: message.selected !== null || opened !== null,
+          })
         );
       case "Moved":
         return opened
@@ -318,24 +300,21 @@ const Reader = Html.component({
           draft: same ? draft : null,
           opened: hit,
           touch,
-        }).emit(...(same ? [] : saved(draft)), Events.Busy({ busy: true }));
+        })
+          .emit(Events.ReaderBusy({ busy: true }))
+          .run(...(same ? [] : save(draft)));
       }
       default:
         switch (message.action._tag) {
           case "Input":
-            return row
-              ? $.evolve({ draft: message.action.value }).emit(
-                  Events.Typed({ highlight: row, note: message.action.value })
-                )
-              : $.model;
+            return row ? $.evolve({ draft: message.action.value }) : $.model;
           case "Save":
-            return $.emit(...saved(draft ?? row?.note ?? ""));
+            return $.run(...save(draft ?? row?.note ?? ""));
           case "Remove":
             return row
-              ? $.evolve({ draft: null, opened: null }).emit(
-                  Events.Removed({ highlight: row }),
-                  Events.Busy({ busy: selected !== null })
-                )
+              ? $.evolve({ draft: null, opened: null })
+                  .emit(Events.ReaderBusy({ busy: selected !== null }))
+                  .run(RemoveHighlight.make({ highlight: row }))
               : $.model;
           case "Closed":
             return closeNote();
@@ -467,6 +446,14 @@ const Reader = Html.component({
           h.div
             .class("typeset typeset-reader mt-6")
             .attrs({ [ARTICLE_BODY_ATTRIBUTE]: "", dir: "auto" })
+            .onMount(
+              SaveTypedNote({
+                typed:
+                  row && model.draft !== null
+                    ? { highlight: row, note: model.draft }
+                    : null,
+              })
+            )
             .children(
               h.lazy(articleBody, model.text.tokens, card.id, imageUrls, title)
             ),
@@ -504,128 +491,3 @@ const Reader = Html.component({
     ),
   ],
 });
-
-export type HighlightJump = typeof Jump.Type;
-
-/** The reader's part of the modal's keys. */
-export interface ReaderHighlightControls {
-  /** Puts away an open note or the selection. False when there is neither. */
-  dismiss: () => boolean;
-  highlightSelection: () => void;
-}
-
-interface ArticleReaderProps {
-  card: ClientCard;
-  highlightControlsRef?: RefObject<ReaderHighlightControls | null>;
-  highlightJump?: HighlightJump | null;
-  highlights?: CardHighlightsControl;
-  onRetry?: () => void;
-  retrying?: boolean;
-  title?: string;
-}
-
-export function ArticleReader({
-  card,
-  highlightControlsRef,
-  highlightJump,
-  highlights,
-  onRetry,
-  retrying,
-  title,
-}: ArticleReaderProps) {
-  const [request, setRequest] = useState<typeof Request.Type | null>(null);
-  const busy = useRef<boolean>(false);
-  const typed = useRef<{ highlight: CardHighlight; note: string } | null>(null);
-  const control = useRef(highlights);
-  control.current = highlights;
-
-  useScoped(
-    () =>
-      resource(() => {
-        if (!highlightControlsRef) {
-          return;
-        }
-        const ask = (kind: (typeof Request.Type)["kind"]) =>
-          setRequest((last) => ({ kind, seq: (last?.seq ?? 0) + 1 }));
-        highlightControlsRef.current = {
-          dismiss: () => {
-            if (!busy.current) {
-              return false;
-            }
-            ask("dismiss");
-            return true;
-          },
-          highlightSelection: () => ask("highlight"),
-        };
-        return () => {
-          highlightControlsRef.current = null;
-        };
-      }),
-    [highlightControlsRef]
-  );
-  // A note still being typed when the reader closes is saved.
-  useScoped(
-    () =>
-      resource(() => () => {
-        if (typed.current && control.current) {
-          fire(
-            control.current.updateNote(
-              typed.current.highlight,
-              typed.current.note
-            )
-          );
-        }
-      }),
-    []
-  );
-
-  const handle = (event: typeof Events.Type) => {
-    switch (event._tag) {
-      case "Busy":
-        busy.current = event.busy;
-        break;
-      case "Retried":
-        onRetry?.();
-        break;
-      case "Typed":
-        typed.current = event;
-        break;
-      case "Created":
-        if (highlights) {
-          fire(highlights.create(event.input));
-        }
-        break;
-      case "SavedNote":
-        typed.current = null;
-        if (highlights) {
-          fire(highlights.updateNote(event.highlight, event.note));
-        }
-        break;
-      default:
-        typed.current = null;
-        if (highlights) {
-          fire(highlights.remove(event.highlight));
-        }
-        break;
-    }
-  };
-
-  return (
-    <EffectView
-      component={Reader}
-      onEmit={handle}
-      props={{
-        canRetry: onRetry !== undefined,
-        card,
-        full: highlights?.isFull ?? false,
-        highlights: highlights
-          ? (highlights.highlights ?? NO_HIGHLIGHTS)
-          : null,
-        jump: highlightJump ?? null,
-        request,
-        retrying: retrying ?? false,
-        title: title ?? null,
-      }}
-    />
-  );
-}

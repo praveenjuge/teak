@@ -3,7 +3,6 @@ import { Effect } from "effect";
 import { useCallback, useRef } from "react";
 import { useAppAuth } from "@/components/providers/AppDataProvider";
 import { useCopyCard } from "@/hooks/useCardClipboard";
-import { useCardHighlights } from "@/hooks/useCardHighlights";
 import { skipToken, useQuery } from "@/lib/appStore";
 import type { RunnableCardActionId } from "@/lib/cardRunner";
 import type { ClientCard } from "@/lib/cardTypes";
@@ -89,12 +88,15 @@ export function ConnectedCardModal({
     )
   ).data;
 
-  const highlights = useCardHighlights(
-    hydratedCard?.id,
+  const mayHaveHighlights =
     canHydrateCard &&
-      hydratedCard?.type === "link" &&
-      ((hydratedCard.highlightCount ?? 0) > 0 || Boolean(hydratedCard.article))
-  );
+    hydratedCard?.type === "link" &&
+    ((hydratedCard.highlightCount ?? 0) > 0 || Boolean(hydratedCard.article));
+  const highlights = useQuery(
+    cardQueries.highlights(
+      mayHaveHighlights ? { cardId: hydratedCard.id } : skipToken
+    )
+  ).data;
   const linkThumbnail = useLinkThumbnail(card?.id);
   const { isSaving: isSavingPdf, save: savePdf } = useSaveLinkedPdf(onOpenCard);
 

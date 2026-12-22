@@ -44,6 +44,14 @@ describe("Reading a saved article", () => {
       screen.getByRole("link", "Open original ↗", { exact: false })
     ).toBeVisible();
 
+    const scrolled = () =>
+      browser.evaluate(
+        () => document.querySelector("[role=dialog] main")?.scrollTop ?? -1
+      );
+    await reader.getByText("Planting calendar").hover();
+    await expect.poll(scrolled).toBeGreaterThan(0);
+    const place = await scrolled();
+
     await browser.keyboard.press("r");
     await expect(preview).toHaveAttribute("aria-pressed", "true");
     await expect(screen.getByText("Planting calendar")).toBeHidden();
@@ -51,5 +59,7 @@ describe("Reading a saved article", () => {
     await browser.keyboard.press("r");
     await expect(read).toHaveAttribute("aria-pressed", "true");
     await expect(reader.getByRole("heading", LONG_READ)).toBeVisible();
+    // Each view comes back where it was left.
+    await expect.poll(scrolled).toBe(place);
   });
 });

@@ -1,6 +1,6 @@
 import { captureEvent } from "@teak/shared/analytics";
 import { captureClientException } from "@teak/shared/clientTelemetry";
-import { Effect, Fiber, Stream } from "effect";
+import { Effect, Fiber, Option, Stream } from "effect";
 import * as Atom from "effect/reactivity/Atom";
 import { toast } from "@/components/ui/toast";
 import { dataOf } from "@/lib/appStore/store";
@@ -46,6 +46,15 @@ const IDLE: RecorderState = {
 
 export const recorderAtom = Atom.make(IDLE).pipe(Atom.keepAlive);
 
+/** What the dialog shows: it keeps its last words while it closes. */
+export const recorderDialogAtom = Atom.make((get): RecorderState => {
+  const now = get(recorderAtom);
+  const before = get.self<RecorderState>();
+  return now.open || Option.isNone(before)
+    ? now
+    : { ...before.value, open: false };
+});
+
 const change = (next: Partial<RecorderState>) =>
   Atom.update(recorderAtom, (now) => ({ ...now, ...next }));
 
@@ -56,21 +65,26 @@ const start = (kind: "record" | "save") =>
     return change({ job: { id: jobs, kind } });
   });
 
-const openDialog = Effect.suspend(() => {
+/**
+ * What has the focus now. A menu goes away with its pick, so for a menu it's
+ * the button that opened it.
+ */
+const focusedNow = () => {
   const focused = document.activeElement;
-  return Atom.update(recorderAtom, (now) =>
-    now.open
-      ? now
-      : {
-          ...now,
-          open: true,
-          returnTo:
-            focused instanceof HTMLElement && focused !== document.body
-              ? focused
-              : null,
-        }
-  );
-});
+  if (!(focused instanceof HTMLElement) || focused === document.body) {
+    return null;
+  }
+  const opener = focused
+    .closest("[role=menu]")
+    ?.getAttribute("aria-labelledby");
+  return opener ? document.getElementById(opener) : focused;
+};
+
+const openDialog = Atom.update(recorderAtom, (now) =>
+  now.open
+    ? now
+    : { ...now, open: true, returnTo: now.returnTo ?? focusedNow() }
+);
 
 // Chrome and Safari expose different MediaRecorder containers: Chromium
 // records WebM/Opus while Safari only records MP4/AAC. Pick the first
@@ -262,6 +276,8 @@ export const recordAudio = Effect.gen(function* () {
     toast.error(t("forms.addCardActions")("microphoneUnsupported"));
     return;
   }
+  // Now, before the dialog's code loads: a menu closes in the meantime.
+  yield* change({ returnTo: focusedNow() });
   yield* start("record");
 });
 

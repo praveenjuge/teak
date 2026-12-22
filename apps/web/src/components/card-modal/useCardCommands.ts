@@ -2,7 +2,6 @@ import { useTranslations } from "@teak/i18n/react";
 import { Effect } from "effect";
 import type { RefObject } from "react";
 import { useRef } from "react";
-import type { ReaderHighlightControls } from "@/components/card-previews/ArticleReader";
 import type { ClientCard, GetCurrentValue } from "@/lib/cardTypes";
 import { fire, useScoped } from "@/lib/scoped";
 import { type CardActionId, cardActionAvailable } from "../../lib/cardActions";
@@ -10,10 +9,10 @@ import { cardCopyKind, cardCopyText } from "../../lib/cardCopy";
 import type { RunnableCardActionId } from "../../lib/cardRunner";
 import { isFileCardType } from "../../lib/cardTypes";
 import { copyText } from "../../lib/clipboard";
-import type { useStageView } from "./CardStage";
 import type { CardControl, Controls } from "./cardControls";
 import { cardModalKeyAction, focusPanelField } from "./cardModalKeys";
 import type { useCardSteps } from "./useCardSteps";
+import type { useStageView } from "./useStageView";
 
 export interface SavePdfControl {
   isSaving: boolean;
@@ -37,6 +36,8 @@ interface CardCommandsOptions {
   copyImage?: () => void;
   downloadFile: () => void;
   getCurrentValue: GetCurrentValue;
+  /** Highlights the passage selected in the article. */
+  highlightSelection: () => void;
   isDownloading?: boolean;
   isMobile: boolean;
   isReprocessing?: boolean;
@@ -44,7 +45,6 @@ interface CardCommandsOptions {
   onReprocess?: () => void;
   openFolders: () => void;
   openLink: () => void;
-  readerControls: RefObject<ReaderHighlightControls | null>;
   runAction: (action: RunnableCardActionId) => Effect.Effect<boolean>;
   savePdf?: SavePdfControl;
   stage: Pick<ReturnType<typeof useStageView>, "available" | "toggle" | "view">;
@@ -61,6 +61,7 @@ export function useCardCommands({
   copyImage,
   downloadFile,
   getCurrentValue,
+  highlightSelection,
   isDownloading,
   isMobile,
   isReprocessing,
@@ -68,7 +69,6 @@ export function useCardCommands({
   onReprocess,
   openFolders,
   openLink,
-  readerControls,
   runAction,
   savePdf,
   stage,
@@ -211,7 +211,7 @@ export function useCardCommands({
         break;
       case "highlight":
         if (stage.view === "read") {
-          readerControls.current?.highlightSelection();
+          highlightSelection();
         }
         break;
       default:

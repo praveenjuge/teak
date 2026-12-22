@@ -16,7 +16,7 @@ transport.onCall(() => refreshMediaUrl());
 
 const { act } = await import("react");
 const { createRoot } = await import("react-dom/client");
-const { VideoPreview } = await import("../VideoPreview");
+const { Preview } = await import("./views");
 
 let root: Root | undefined;
 afterEach(async () => {
@@ -33,7 +33,7 @@ const render = async () => {
   await act(() =>
     root?.render(
       <transport.Provider>
-        <VideoPreview
+        <Preview
           card={
             {
               fileName: "clip.mp4",

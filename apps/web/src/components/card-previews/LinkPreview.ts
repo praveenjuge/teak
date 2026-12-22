@@ -262,7 +262,7 @@ function attachments(h: H, p: P) {
   );
 }
 
-export const LinkPreviewView = Html.component({
+export const LinkPreview = Html.component({
   name: "LinkPreview",
   props: Props,
   model: Model,

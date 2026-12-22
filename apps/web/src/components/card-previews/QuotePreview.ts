@@ -1,33 +1,25 @@
-import { useTranslations } from "@teak/i18n/react";
 import { Schema } from "effect";
 import * as Html from "effect/ui/html/Html";
-import { EffectView } from "@/components/ui/EffectView";
-import type { ClientCard, GetCurrentValue } from "@/lib/cardTypes";
-
-interface QuotePreviewProps {
-  card: ClientCard;
-  getCurrentValue?: GetCurrentValue;
-  onContentChange: (content: string) => void;
-  readOnly?: boolean;
-}
+import { I18n } from "@/lib/i18n";
 
 const Change = Schema.TaggedStruct("Change", { value: Schema.String });
-const Quote = Html.component({
+/** A quote between large marks, edited in place. */
+export const QuotePreview = Html.component({
   name: "QuotePreview",
   props: Schema.Struct({
-    value: Schema.String,
-    label: Schema.String,
-    placeholder: Schema.String,
     readOnly: Schema.Boolean,
+    value: Schema.String,
   }),
   model: Schema.Null,
   message: Change,
   events: Change,
+  reads: { i18n: I18n },
 }).make({
   init: () => null,
   update: ($, event) => $.emit(event),
   view: (h) => {
     const p = h.props;
+    const { t } = h.reads.i18n;
     const mark = h.span
       .attr("aria-hidden", "true")
       .class(
@@ -36,8 +28,8 @@ const Quote = Html.component({
     const field = h.textarea
       .attrs({
         "data-slot": "textarea",
-        "aria-label": p.label,
-        placeholder: p.placeholder,
+        "aria-label": t("cards.types")("quote"),
+        placeholder: t("cardPreviews.quote")("placeholder"),
         readonly: p.readOnly ? "" : undefined,
       })
       .class(
@@ -60,28 +52,3 @@ const Quote = Html.component({
       );
   },
 });
-export function QuotePreview({
-  card,
-  onContentChange,
-  getCurrentValue,
-  readOnly = false,
-}: QuotePreviewProps) {
-  const t = useTranslations("cardPreviews.quote");
-  const tTypes = useTranslations("cards.types");
-  const currentContent = getCurrentValue
-    ? getCurrentValue("content")
-    : card.content;
-
-  return (
-    <EffectView
-      component={Quote}
-      onEmit={({ value }) => onContentChange(value)}
-      props={{
-        value: currentContent || "",
-        label: tTypes("quote"),
-        placeholder: t("placeholder"),
-        readOnly,
-      }}
-    />
-  );
-}
