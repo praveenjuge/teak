@@ -1,13 +1,19 @@
+import type { TeakTranslator } from "@teak/i18n";
 import { useTranslations } from "@teak/i18n/react";
 import { Effect, Schema } from "effect";
 import * as Component from "effect/ui/Component";
 import * as Html from "effect/ui/html/Html";
 import * as Mount from "effect/ui/Mount";
-import { useState } from "react";
-import { useMediaUrlRecovery } from "@/components/media";
+import {
+  Media,
+  mediaOf,
+  Refreshed,
+  RefreshMedia,
+  refreshable,
+  refreshed,
+} from "@/components/media/freshMedia";
 import { EffectView } from "@/components/ui/EffectView";
 import type { ClientCard } from "@/lib/cardTypes";
-import { fire } from "@/lib/scoped";
 
 interface ImagePreviewProps {
   card: ClientCard;
@@ -27,7 +33,12 @@ export const MEDIA_LOADING_CLASS = "animate-pulse bg-muted";
 
 const Loaded = Schema.TaggedStruct("Loaded", {});
 const Failed = Schema.TaggedStruct("Failed", {});
-const ImageEvent = Schema.Union([Loaded, Failed]);
+const Message = Schema.Union([
+  Loaded,
+  Failed,
+  Refreshed,
+  Schema.TaggedStruct("SourceChanged", {}),
+]);
 // Cached images can finish before the load listener is attached.
 const checkLoaded = Mount.make(
   "CheckPreviewImage",
@@ -40,6 +51,7 @@ const checkLoaded = Mount.make(
 const Picture = Html.component({
   name: "ImagePreview",
   props: Schema.Struct({
+    cardId: Schema.String,
     src: Schema.NullOr(Schema.String),
     width: Schema.Number,
     height: Schema.Number,
@@ -47,21 +59,41 @@ const Picture = Html.component({
     alt: Schema.String,
     unavailable: Schema.String,
   }),
-  model: Schema.Struct({ loaded: Schema.Boolean }),
-  message: ImageEvent,
-  events: Failed,
+  model: Schema.Struct({ loaded: Schema.Boolean, media: Media }),
+  message: Message,
 }).make({
-  init: () => ({ loaded: false }),
-  update: ($, event) =>
-    event._tag === "Loaded" ? $.evolve({ loaded: true }) : $.emit(event),
-  view: (h, { loaded }) => {
+  init: ($) => ({ loaded: false, media: mediaOf($.props.src) }),
+  onPropsChange: (props, previous) =>
+    props.src === previous.src ? undefined : { _tag: "SourceChanged" },
+  update: ($, event) => {
+    const { media } = $.model;
+    switch (event._tag) {
+      case "Loaded":
+        return $.evolve({ loaded: true });
+      case "SourceChanged":
+        return { loaded: false, media: mediaOf($.props.src) };
+      case "Refreshed":
+        return { loaded: false, media: refreshed(media, event) };
+      default: {
+        const { cardId } = $.props;
+        return media.src && refreshable(media, cardId)
+          ? $.evolve({ media: { ...media, retried: true } }).run(
+              RefreshMedia.make({ cardId, url: media.src })
+            )
+          : $.evolve({ media: { ...media, failed: true } });
+      }
+    }
+  },
+  view: (h, { loaded, media }) => {
     const p = h.props;
-    if (!p.src) {
+    if (!media.src || media.failed) {
       return h.p.class("text-muted-foreground text-sm").children(p.unavailable);
     }
+    // A new picture is a new element, so its load is checked again.
     const image = h.img
+      .key(media.src)
       .attrs({
-        src: p.src,
+        src: media.src,
         width: String(p.width),
         height: String(p.height),
         alt: p.alt,
@@ -92,43 +124,27 @@ const Picture = Html.component({
   },
 });
 
+export const imagePreviewProps = (
+  card: ClientCard,
+  t: TeakTranslator<"cardPreviews.image">
+) => {
+  const { fileWidth: width, fileHeight: height } = card;
+  return {
+    cardId: card.id,
+    src: card.detailUrl ?? card.thumbnailUrl ?? card.fileUrl ?? null,
+    width: width ?? 512,
+    height: height ?? 512,
+    tall:
+      typeof width === "number" &&
+      typeof height === "number" &&
+      width > 0 &&
+      height / width >= TALL_IMAGE_RATIO,
+    alt: imageAltText(card, t("alt")),
+    unavailable: card.fileName || t("unavailable"),
+  };
+};
+
 export function ImagePreview({ card }: ImagePreviewProps) {
   const t = useTranslations("cardPreviews.image");
-  const src = card.detailUrl ?? card.thumbnailUrl ?? card.fileUrl;
-  const media = useMediaUrlRecovery({ cardId: card.id, src });
-  const [failed, setFailed] = useState<string | null>(null);
-  const url = media.src ?? null;
-  const { fileWidth: width, fileHeight: height } = card;
-  const tall =
-    typeof width === "number" &&
-    typeof height === "number" &&
-    width > 0 &&
-    height / width >= TALL_IMAGE_RATIO;
-  return (
-    <EffectView
-      component={Picture}
-      key={url}
-      onEmit={() => {
-        if (url) {
-          fire(
-            Effect.tap(media.retry(url), (retrying) =>
-              Effect.sync(() => {
-                if (!retrying) {
-                  setFailed(url);
-                }
-              })
-            )
-          );
-        }
-      }}
-      props={{
-        src: failed === url ? null : url,
-        width: width ?? 512,
-        height: height ?? 512,
-        tall,
-        alt: imageAltText(card, t("alt")),
-        unavailable: card.fileName || t("unavailable"),
-      }}
-    />
-  );
+  return <EffectView component={Picture} props={imagePreviewProps(card, t)} />;
 }

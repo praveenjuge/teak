@@ -1,17 +1,29 @@
+import type { TeakTranslator } from "@teak/i18n";
 import { useTranslations } from "@teak/i18n/react";
-import { Effect, Queue, Schema, Stream } from "effect";
+import { Effect, Option, Queue, Schema, Stream } from "effect";
+import * as Command from "effect/ui/Command";
+import * as Component from "effect/ui/Component";
 import * as Html from "effect/ui/html/Html";
 import * as Mount from "effect/ui/Mount";
+import * as Renderer from "effect/ui/Renderer";
 import * as UiSchema from "effect/ui/UiSchema";
-import { useRef, useState } from "react";
 import { Pause, Play, Sparkles } from "vadivam";
-import { useMediaUrlRecovery } from "@/components/media";
+import {
+  Media,
+  mediaOf,
+  Refreshed,
+  RefreshMedia,
+  Resume,
+  refreshable,
+  refreshed,
+  resumeAt,
+} from "@/components/media/freshMedia";
 import { buttonVariants } from "@/components/ui/buttonVariants";
 import { EffectView } from "@/components/ui/EffectView";
 import { Icon } from "@/components/ui/Icon";
 import type { ClientCard } from "@/lib/cardTypes";
 import { formatClockTime } from "@/lib/clockTime";
-import { fire, listen } from "@/lib/scoped";
+import { listen } from "@/lib/scoped";
 import {
   AUDIO_WAVE_BAR_WIDTH_PX,
   AUDIO_WAVE_DETAIL_BARS,
@@ -25,25 +37,48 @@ interface AudioPreviewProps {
 
 // The browser owns playback. Only its timing and playing state belong in the
 // model, so the server snapshot never has to serialize a media element.
-const AudioNode = Schema.declare<HTMLAudioElement>(
-  (value): value is HTMLAudioElement => value instanceof HTMLAudioElement
-);
-const Action = UiSchema.TaggedEnum({
-  Attached: { audio: AudioNode },
-  Metadata: { audio: AudioNode },
-  Failed: { audio: AudioNode, playing: Schema.Boolean },
-  Toggle: {},
-  Seek: { position: Schema.Number },
-});
 const Signal = UiSchema.TaggedEnum({
-  Error: { audio: AudioNode },
+  Error: { time: Schema.Number },
+  Metadata: {},
   Playing: { playing: Schema.Boolean },
   Time: { time: Schema.Number },
   Duration: { duration: Schema.Number },
   Ended: { time: Schema.Number },
 });
-const Message = Schema.Union([Action, Signal]);
+const Action = UiSchema.TaggedEnum({
+  Toggle: {},
+  Seek: { position: Schema.Number },
+  SourceChanged: {},
+});
+const Message = Schema.Union([Action, Signal, Refreshed]);
 type Message = typeof Message.Type;
+
+const audioRef = Html.ref("AudioPreviewPlayer", "audio");
+const withAudio = (use: (audio: HTMLAudioElement) => Effect.Effect<void>) =>
+  Renderer.Refs.use((refs) => refs.lookup(audioRef)).pipe(
+    Effect.flatMap(Option.match({ onNone: () => Effect.void, onSome: use })),
+    Effect.as(Component.noop)
+  );
+const TogglePlayback = Command.make("TogglePlayback", {}, () =>
+  withAudio((audio) =>
+    audio.paused
+      ? Effect.ignore(Effect.tryPromise(() => audio.play()))
+      : Effect.sync(() => audio.pause())
+  )
+);
+const SeekTo = Command.make(
+  "SeekTo",
+  { args: { time: Schema.Number } },
+  ({ time }) =>
+    withAudio((audio) =>
+      Effect.sync(() => {
+        audio.currentTime = time;
+      })
+    )
+);
+const ResumePlayback = Command.make("ResumePlayback", { args: Resume }, (at) =>
+  withAudio((audio) => resumeAt(audio, at))
+);
 
 const playback = Mount.makeStream(
   "AudioPlayback",
@@ -60,11 +95,10 @@ const playback = Mount.makeStream(
             send(Signal.Duration({ duration: audio.duration }));
           }
         };
-        send(Action.Attached({ audio }));
         yield* listen(audio, "durationchange", duration);
         yield* listen(audio, "loadedmetadata", () => {
           duration();
-          send(Action.Metadata({ audio }));
+          send(Signal.Metadata());
         });
         yield* listen(audio, "play", () =>
           send(Signal.Playing({ playing: true }))
@@ -78,13 +112,16 @@ const playback = Mount.makeStream(
         yield* listen(audio, "ended", () =>
           send(Signal.Ended({ time: audio.currentTime }))
         );
-        yield* listen(audio, "error", () => send(Signal.Error({ audio })));
+        yield* listen(audio, "error", () =>
+          send(Signal.Error({ time: audio.currentTime }))
+        );
         duration();
       })
     )
 );
 
 const Props = Schema.Struct({
+  cardId: Schema.String,
   src: Schema.NullOr(Schema.String),
   name: Schema.NullOr(Schema.String),
   transcript: Schema.NullOr(Schema.String),
@@ -92,7 +129,6 @@ const Props = Schema.Struct({
   duration: Schema.Number,
   heights: Schema.Array(Schema.String),
   real: Schema.Boolean,
-  failed: Schema.Boolean,
   failure: Schema.String,
   play: Schema.String,
   pause: Schema.String,
@@ -103,12 +139,14 @@ const Model = Schema.Struct({
   playing: Schema.Boolean,
   time: Schema.Number,
   duration: Schema.Number,
+  media: Media,
+  resume: Schema.NullOr(Resume),
 });
 type H = Html.H<Message>;
 type P = typeof Props.Type;
 type State = typeof Model.Type;
 
-function waveform(h: H, p: P, { duration, time }: State) {
+function waveform(h: H, p: P, { duration, media, time }: State) {
   const played =
     duration > 0
       ? Math.round(Math.min(time / duration, 1) * p.heights.length)
@@ -142,7 +180,7 @@ function waveform(h: H, p: P, { duration, time }: State) {
     .class(
       "absolute inset-0 h-full w-full cursor-pointer opacity-0 disabled:cursor-default"
     )
-    .disabled(p.failed || duration <= 0)
+    .disabled(media.failed || duration <= 0)
     .value(String(Math.min(time, duration)))
     .on("input", ({ value }) => Action.Seek({ position: Number(value) }));
   return h.div
@@ -164,10 +202,11 @@ function clock({ duration, time, playing }: State) {
 }
 
 function controls(h: H, p: P, state: State) {
-  if (!p.src) {
+  const { failed, src } = state.media;
+  if (!src) {
     return null;
   }
-  const playing = !p.failed && state.playing;
+  const playing = !failed && state.playing;
   const button = h.button
     .attrs({
       "data-slot": "button",
@@ -175,7 +214,7 @@ function controls(h: H, p: P, state: State) {
       "aria-label": playing ? p.pause : p.play,
     })
     .class(buttonVariants({ size: "icon", className: "size-11" }))
-    .disabled(p.failed)
+    .disabled(failed)
     .on("click", Action.Toggle())
     .children(
       Icon(h, playing ? Pause : Play, { class: "size-4 fill-current" })
@@ -191,7 +230,8 @@ function controls(h: H, p: P, state: State) {
         .class("text-muted-foreground shrink-0 text-xs tabular-nums")
         .children(clock(state)),
       h.audio
-        .attrs({ hidden: "", preload: "metadata", src: p.src })
+        .ref(audioRef)
+        .attrs({ hidden: "", preload: "metadata", src })
         .onMount(playback())
     );
 }
@@ -201,36 +241,56 @@ const Player = Html.component({
   props: Props,
   model: Model,
   message: Message,
-  events: Action,
 }).make({
-  init: ($) => ({ playing: false, time: 0, duration: $.props.duration }),
-  update: ($, event) => {
-    switch (event._tag) {
-      case "Error":
-        return $.evolve({ playing: false }).emit(
-          Action.Failed({ audio: event.audio, playing: $.model.playing })
-        );
-      case "Seek":
-        return $.evolve({ time: event.position }).emit(event);
-      case "Playing":
-        return $.evolve({ playing: event.playing });
-      case "Time":
-        return $.evolve({ time: event.time });
-      case "Duration":
-        return $.evolve({ duration: event.duration });
-      case "Ended":
-        return $.evolve({
-          time: 0,
-          playing: false,
-          duration: $.model.duration || event.time,
-        });
-      default:
-        return $.emit(event);
-    }
+  init: ($) => ({
+    playing: false,
+    time: 0,
+    duration: $.props.duration,
+    media: mediaOf($.props.src),
+    resume: null,
+  }),
+  onPropsChange: (props, previous) =>
+    props.src === previous.src ? undefined : Action.SourceChanged(),
+  update: {
+    SourceChanged: ($) =>
+      $.evolve({ media: mediaOf($.props.src), resume: null }),
+    Refreshed: ($, event) =>
+      $.evolve({ media: refreshed($.model.media, event) }),
+    Error: ($, { time }) => {
+      const { media, playing } = $.model;
+      const { cardId } = $.props;
+      const stopped = $.evolve({ playing: false });
+      return media.src && refreshable(media, cardId)
+        ? stopped
+            .evolve({
+              media: { ...media, retried: true },
+              resume: time > 0 ? { playing, time } : null,
+            })
+            .run(RefreshMedia.make({ cardId, url: media.src }))
+        : stopped.evolve({ media: { ...media, failed: true } });
+    },
+    Metadata: ($) => {
+      const { resume } = $.model;
+      return resume
+        ? $.evolve({ resume: null }).run(ResumePlayback.make(resume))
+        : $.model;
+    },
+    Toggle: ($) => $.run(TogglePlayback.make()),
+    Seek: ($, { position }) =>
+      $.evolve({ time: position }).run(SeekTo.make({ time: position })),
+    Playing: ($, { playing }) => $.evolve({ playing }),
+    Time: ($, { time }) => $.evolve({ time }),
+    Duration: ($, { duration }) => $.evolve({ duration }),
+    Ended: ($, { time }) =>
+      $.evolve({
+        time: 0,
+        playing: false,
+        duration: $.model.duration || time,
+      }),
   },
   view: (h, state) => {
     const p = h.props;
-    const caption = p.failed
+    const caption = state.media.failed
       ? h.p
           .attr("role", "status")
           .class("text-muted-foreground px-3 text-sm")
@@ -269,66 +329,32 @@ const Player = Html.component({
   },
 });
 
+export const audioPreviewProps = (
+  card: ClientCard,
+  t: TeakTranslator<"cardPreviews.audio">
+) => {
+  const detail = card.audioWaveform?.detail;
+  return {
+    cardId: card.id,
+    src: card.fileUrl ?? null,
+    name: card.fileName ?? null,
+    duration: card.fileDuration ?? 0,
+    transcript: card.aiTranscript ?? null,
+    transcriptLabel: t("transcript"),
+    play: t("play"),
+    pause: t("pause"),
+    seek: t("seek"),
+    seekPosition: t("seekPosition", {
+      current: "{current}",
+      duration: "{duration}",
+    }),
+    failure: t("loadFailed"),
+    real: isWaveformBars(detail, AUDIO_WAVE_DETAIL_BARS),
+    heights: getWaveformBarHeights(card.id, detail, AUDIO_WAVE_DETAIL_BARS),
+  };
+};
+
 export function AudioPreview({ card }: AudioPreviewProps) {
   const t = useTranslations("cardPreviews.audio");
-  const media = useMediaUrlRecovery({ cardId: card.id, src: card.fileUrl });
-  const ref = useRef<HTMLAudioElement | null>(null);
-  const [failed, setFailed] = useState(false);
-  function handle(event: typeof Action.Type) {
-    const audio = ref.current;
-    switch (event._tag) {
-      case "Attached":
-        ref.current = event.audio;
-        break;
-      case "Metadata":
-        media.resume(event.audio);
-        break;
-      case "Failed":
-        fire(
-          Effect.tap(media.onError(event.audio, event.playing), (retrying) =>
-            Effect.sync(() => setFailed(!retrying))
-          )
-        );
-        break;
-      case "Toggle":
-        if (audio?.paused) {
-          fire(Effect.ignore(Effect.tryPromise(() => audio.play())));
-        } else {
-          audio?.pause();
-        }
-        break;
-      case "Seek":
-        if (audio) {
-          audio.currentTime = event.position;
-        }
-        break;
-      default:
-        break;
-    }
-  }
-  const detail = card.audioWaveform?.detail;
-  return (
-    <EffectView
-      component={Player}
-      onEmit={handle}
-      props={{
-        src: media.src ?? null,
-        name: card.fileName ?? null,
-        duration: card.fileDuration ?? 0,
-        transcript: card.aiTranscript ?? null,
-        transcriptLabel: t("transcript"),
-        play: t("play"),
-        pause: t("pause"),
-        seek: t("seek"),
-        seekPosition: t("seekPosition", {
-          current: "{current}",
-          duration: "{duration}",
-        }),
-        failed,
-        failure: t("loadFailed"),
-        real: isWaveformBars(detail, AUDIO_WAVE_DETAIL_BARS),
-        heights: getWaveformBarHeights(card.id, detail, AUDIO_WAVE_DETAIL_BARS),
-      }}
-    />
-  );
+  return <EffectView component={Player} props={audioPreviewProps(card, t)} />;
 }
