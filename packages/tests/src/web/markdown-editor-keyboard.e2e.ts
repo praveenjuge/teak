@@ -1,3 +1,4 @@
+import { reloadApp } from "../helpers/app";
 import { describe } from "../helpers/test";
 import {
   COMPOSER_EDITOR,
@@ -142,6 +143,46 @@ describe("Markdown editor: keyboard and slash commands", {
     ).toHaveCount(0);
     await expect(screen.getByRole("button", "Save")).toBeEnabled();
     expect(await count()).toBe(before);
+  });
+
+  test("the composer's slash menu opens over the cards around it", async ({
+    browser,
+    screen,
+    library,
+  }) => {
+    await library.createMany(
+      Array.from({ length: 12 }, () => ({
+        content: generateTestContent("Neighbour"),
+      }))
+    );
+    await reloadApp(browser);
+    const composer = screen.getByRole("group", "Markdown content editor");
+    await goToEnd(browser, COMPOSER_EDITOR);
+    const blocks = await getBlockEditor(composer);
+    await blocks.pressSequentially("/");
+    await composer.getByRole("option", "Heading 3").waitFor({
+      state: "visible",
+    });
+    const covered = () =>
+      browser.evaluate(() => {
+        const list = document.querySelector('[role="listbox"]');
+        const room = list?.parentElement?.getBoundingClientRect();
+        return [...(list?.children ?? [])].flatMap((option) => {
+          const { bottom, left, top, width } = option.getBoundingClientRect();
+          if (!room || top < room.top || bottom > room.bottom) {
+            return [];
+          }
+          const hit = document.elementFromPoint(
+            left + width / 2,
+            (top + bottom) / 2
+          );
+          return option.contains(hit) ? [] : [option.textContent];
+        });
+      });
+    await expect.poll(covered).toEqual([]);
+    await composer.getByRole("option", "Heading 3").click();
+    await blocks.pressSequentially("On top");
+    await expect(browser.locator(`${COMPOSER_EDITOR} h3`)).toHaveText("On top");
   });
 
   test("every slash command shows an icon", async ({

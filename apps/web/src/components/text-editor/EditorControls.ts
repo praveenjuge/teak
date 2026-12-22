@@ -1,4 +1,4 @@
-import { useTranslations } from "@teak/i18n/react";
+import type { TeakTranslator } from "@teak/i18n";
 import { isSafeExternalUrl } from "@teak/shared/utils/safeUrl";
 import type { Editor } from "@tiptap/core";
 import { BubbleMenuPlugin } from "@tiptap/extension-bubble-menu";
@@ -12,7 +12,7 @@ import { Code, Italic, LetterB, Link, Strikethrough } from "vadivam";
 import { buttonVariants } from "@/components/ui/buttonVariants";
 import { Icon } from "@/components/ui/Icon";
 import { ariaKeyShortcut, platformKey } from "@/lib/keyboardShortcuts";
-import { inNextFrame, listen, resource, useScoped } from "@/lib/scoped";
+import { inNextFrame, listen, resource } from "@/lib/scoped";
 
 const formats = [
   { id: "bold", icon: LetterB, keys: ["Mod", "B"] },
@@ -392,23 +392,20 @@ function mountToolbar(editor: Editor, props: Data) {
     });
   });
 }
-export function EditorFormatting({ editor }: { editor: Editor }) {
-  const t = useTranslations("textEditor.formatting");
-  const link = useTranslations("textEditor.linkEditor");
-  useScoped(
-    () =>
-      mountToolbar(editor, {
-        toolbar: t("toolbar"),
-        bold: t("bold"),
-        italic: t("italic"),
-        strikethrough: t("strikethrough"),
-        inlineCode: t("inlineCode"),
-        editLink: t("editLink"),
-        url: link("url"),
-        apply: link("apply"),
-        invalidUrl: link("invalidUrl"),
-      }),
-    [editor, t, link]
-  );
-  return null;
-}
+
+/** The formatting bubble over a selection, for as long as the Scope lives. */
+export const editorFormatting = (
+  editor: Editor,
+  t: TeakTranslator<"textEditor">
+) =>
+  mountToolbar(editor, {
+    toolbar: t("formatting.toolbar"),
+    bold: t("formatting.bold"),
+    italic: t("formatting.italic"),
+    strikethrough: t("formatting.strikethrough"),
+    inlineCode: t("formatting.inlineCode"),
+    editLink: t("formatting.editLink"),
+    url: t("linkEditor.url"),
+    apply: t("linkEditor.apply"),
+    invalidUrl: t("linkEditor.invalidUrl"),
+  });

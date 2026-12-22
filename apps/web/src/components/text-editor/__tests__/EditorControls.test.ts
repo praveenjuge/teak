@@ -2,14 +2,13 @@ import { afterAll, expect, test } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 
 GlobalRegistrator.register({ url: "http://localhost:3000" });
-Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
-const { act } = await import("react");
-const { createRoot } = await import("react-dom/client");
 const { Editor } = await import("@tiptap/core");
 const { documentExtensions, prepareMarkdownDocument } = await import(
   "../markdownDocument"
 );
-const { EditorFormatting } = await import("../EditorControls");
+const { englishTranslator } = await import("@/lib/englishTranslators");
+const { runInScope } = await import("@/lib/scoped");
+const { editorFormatting } = await import("../EditorControls");
 afterAll(() => GlobalRegistrator.unregister());
 test("format controls track marks, hold the original selection during a link edit and clean up on unmount", async () => {
   const container = document.body.appendChild(document.createElement("div"));
@@ -19,9 +18,9 @@ test("format controls track marks, hold the original selection during a link edi
     extensions: documentExtensions(),
     content: prepareMarkdownDocument("First Second").document,
   });
-  const mount = container.appendChild(document.createElement("div"));
-  const root = createRoot(mount);
-  await act(() => root.render(<EditorFormatting editor={editor} />));
+  const close = runInScope(
+    editorFormatting(editor, englishTranslator("textEditor"))
+  );
   editor.commands.setTextSelection({ from: 1, to: 6 });
   await window.happyDOM.waitUntilComplete();
   const bold = host.querySelector<HTMLButtonElement>(
@@ -70,7 +69,7 @@ test("format controls track marks, hold the original selection during a link edi
   expect(host.querySelector("a")?.getAttribute("href")).toBe(
     "https://example.com"
   );
-  await act(() => root.unmount());
+  close();
   expect(host.querySelector("[role=toolbar]")).toBeNull();
   editor.destroy();
   container.remove();

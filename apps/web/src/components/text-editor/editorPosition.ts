@@ -1,18 +1,20 @@
-import { Effect, Queue, Stream } from "effect";
+import { Effect, Queue, Schema, Stream } from "effect";
+import { Component, Mount } from "effect/ui";
 import * as Positioning from "effect/ui/kit/Positioning";
 
 export interface EditorAnchor {
   clientRect?: (() => DOMRect | null) | null;
   dom: HTMLElement;
+  /** "table" sits over the top right corner; a function gives the room a menu at the caret may use. */
+  placement?:
+    | "table"
+    | ((caret: DOMRect, editor: HTMLElement) => Positioning.Rect);
 }
 
 // Tiptap's virtual caret moves when a surrounding scroller moves, even
 // though the editor's selection hasn't changed.
-export function trackEditorPosition(
-  element: HTMLElement,
-  anchor: EditorAnchor,
-  placement?: "table" | ((rect: DOMRect) => Positioning.Rect)
-) {
+function editorPosition(element: HTMLElement, anchor: EditorAnchor) {
+  const { placement } = anchor;
   const measure = () => {
     const rect = anchor.clientRect?.() ?? anchor.dom.getBoundingClientRect();
     return placement === "table"
@@ -34,10 +36,9 @@ export function trackEditorPosition(
           {
             anchor: rect,
             positionMethod: "fixed",
-            topLayer: false,
             align: "start",
             sideOffset: 4,
-            collisionBoundary: placement?.(rect) ?? {
+            collisionBoundary: placement?.(rect, anchor.dom) ?? {
               x: 0,
               y: 0,
               width: window.innerWidth,
@@ -78,8 +79,22 @@ export function trackEditorPosition(
     ],
     { concurrency: "unbounded" }
   ).pipe(Stream.map(measure));
-  return Positioning.trackPosition(element, measure(), changes).pipe(
-    Stream.runDrain,
-    Effect.forkScoped
-  );
+  return Positioning.trackPosition(element, measure(), changes);
 }
+
+export const EditorAnchorSchema = Schema.declare(
+  (value: unknown): value is EditorAnchor =>
+    typeof value === "object" && value !== null && "dom" in value
+);
+
+/** Keeps an element at its place in the editor while either one moves. */
+export const FollowEditor = Mount.make(
+  "FollowEditor",
+  { args: { anchor: EditorAnchorSchema } },
+  (node: HTMLElement, _args, changes) =>
+    changes.pipe(
+      Stream.switchMap(({ anchor }) => editorPosition(node, anchor)),
+      Stream.runDrain,
+      Effect.as(Component.noop)
+    )
+);
