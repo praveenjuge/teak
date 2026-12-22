@@ -5,7 +5,6 @@ import * as HtmlCommand from "effect/ui/html/HtmlCommand";
 import * as UiSchema from "effect/ui/UiSchema";
 import type { RefObject } from "react";
 import { useState } from "react";
-import { DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { cardTypeIcons } from "@/lib/cardTypeIcons";
 import { observeIntersection, useScoped } from "@/lib/scoped";
 import { cn } from "../../lib/utils";
@@ -188,10 +187,7 @@ export function SidebarTitle({
         {!showTitle && added ? (
           <>
             <span aria-hidden="true">·</span>
-            <DialogDescription
-              className="text-xs"
-              render={<span className="truncate">{added}</span>}
-            />
+            <span className="truncate">{added}</span>
           </>
         ) : null}
         {/* Always in the page, so screen readers hear "Saving…", "Saved"
@@ -222,29 +218,22 @@ export function SidebarTitle({
             }
           }}
         >
-          {/* Names the dialog; hidden from reading so the title isn't heard
-              twice, as this heading and as the "Title" field below. */}
-          <DialogTitle aria-hidden="true" className="sr-only">
-            {title}
-          </DialogTitle>
           <EffectView
             component={TitleField}
             onEmit={({ value }) => onTitleChange(value)}
             props={{ label, placeholder, value: titleValue }}
           />
         </div>
-      ) : (
-        <DialogTitle
-          className={cn(
-            "line-clamp-3 text-base leading-snug font-semibold break-words",
-            !showTitle && "sr-only"
-          )}
+      ) : null}
+      {showTitle && !editable ? (
+        <h2
+          className="line-clamp-3 text-base leading-snug font-semibold break-words"
           dir="auto"
           title={title}
         >
           {title}
-        </DialogTitle>
-      )}
+        </h2>
+      ) : null}
     </div>
   );
 }

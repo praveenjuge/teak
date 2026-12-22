@@ -1,7 +1,7 @@
 import { useTranslations } from "@teak/i18n/react";
 import { doneActionLabel } from "@teak/shared/linkCategories";
 import { Effect } from "effect";
-import type { KeyboardEvent, RefObject } from "react";
+import type { RefObject } from "react";
 import { useRef } from "react";
 import type { ReaderHighlightControls } from "@/components/card-previews/ArticleReader";
 import type { ClientCard, GetCurrentValue } from "@/lib/cardTypes";
@@ -31,7 +31,7 @@ interface CardCommandsOptions {
   card: ClientCard | null | undefined;
   cardId?: string | null;
   closeAfterAction: (options?: { keepsCard?: boolean }) => Promise<void>;
-  contentRef: RefObject<HTMLDivElement | null>;
+  contentRef: RefObject<HTMLElement | null>;
   copyImage?: () => void;
   downloadFile: () => void;
   getCurrentValue: GetCurrentValue;
@@ -165,7 +165,7 @@ export function useCardCommands({
     openFolders();
   };
 
-  const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+  const handleKeyDown = (event: KeyboardEvent) => {
     if (
       event.defaultPrevented ||
       !card ||
@@ -176,7 +176,7 @@ export function useCardCommands({
     const action = cardModalKeyAction({
       altKey: event.altKey,
       ctrlKey: event.ctrlKey,
-      isComposing: event.nativeEvent.isComposing,
+      isComposing: event.isComposing,
       key: event.key,
       metaKey: event.metaKey,
       repeat: event.repeat,

@@ -1,8 +1,7 @@
-import { Effect, Schema } from "effect";
+import { Schema } from "effect";
 import * as Html from "effect/ui/html/Html";
 import { Menu, MenuInteraction } from "effect/ui/kit/Menu";
 import { Rect } from "effect/ui/kit/Positioning";
-import * as Mount from "effect/ui/Mount";
 import * as UiSchema from "effect/ui/UiSchema";
 import {
   Archive,
@@ -24,31 +23,7 @@ import {
   Trash,
 } from "vadivam";
 import { Icon } from "@/components/ui/Icon";
-import { runMenuItemShortcut } from "@/lib/menuShortcuts";
-import { listen } from "@/lib/scoped";
-
-/**
- * Runs the item whose shortcut is pressed. It listens on the document, since
- * type-to-find hears keys at the view's root before the menu itself does.
- */
-const runShortcuts = Mount.make(
-  "RunMenuShortcuts",
-  {},
-  (element: HTMLDivElement) =>
-    Effect.andThen(
-      listen<Document, KeyboardEvent>(
-        element.ownerDocument,
-        "keydown",
-        (event) => {
-          if (event.target instanceof Node && element.contains(event.target)) {
-            runMenuItemShortcut(event, element);
-          }
-        },
-        { capture: true }
-      ),
-      Effect.never
-    )
-);
+import { runShortcuts } from "@/lib/runMenuShortcuts";
 
 const icons = {
   Archive,

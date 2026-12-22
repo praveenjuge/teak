@@ -4,7 +4,6 @@ import { captureClientException } from "@teak/shared/clientTelemetry";
 import { Effect } from "effect";
 import {
   createContext,
-  type KeyboardEvent,
   type ReactNode,
   Suspense,
   useCallback,
@@ -17,7 +16,6 @@ import { Plus } from "vadivam";
 import { useGlobalFileDrop } from "@/components/providers/GlobalFileDropProvider";
 import { Button } from "@/components/ui/button";
 import { IconSvg } from "@/components/ui/IconSvg";
-import { SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar";
 import { toast } from "@/components/ui/toast";
 import { useCanCreateCard } from "@/hooks/useCanCreateCard";
 import { useFileUpload } from "@/hooks/useFileUpload";
@@ -33,20 +31,6 @@ interface AddCardProviderProps {
   children: ReactNode;
   onNewNote?: () => void;
   onSuccess?: () => void;
-}
-
-const NEW_MENU_TRIGGER_CLASS = "data-popup-open:bg-sidebar-accent";
-
-export function NewMenuPlaceholder() {
-  const t = useTranslations("forms.addCardActions");
-  return (
-    <SidebarMenuItem>
-      <SidebarMenuButton disabled type="button">
-        <IconSvg icon={Plus} />
-        <span>{t("new")}</span>
-      </SidebarMenuButton>
-    </SidebarMenuItem>
-  );
 }
 
 interface AudioRecordingFormat {
@@ -467,64 +451,46 @@ const NewMenu = lazyWithPreload(
   )
 );
 
-function NewButton({
-  controls,
-  phone = false,
-  className,
-}: {
-  controls: AddCardControls;
-  phone?: boolean;
-  className?: string;
-}) {
+/** What New can do, for the sidebar; null outside a provider. */
+export const useAddCardControls = () => useContext(AddCardContext);
+
+/** The phone header's New button; the sidebar has its own. */
+export function AddCardButton({ className }: { className?: string }) {
   const t = useTranslations("forms.addCardActions");
+  const controls = useAddCardControls();
   const [activated, setActivated] = useState(false);
-  const props = {
-    "aria-expanded": false,
-    "aria-haspopup": "menu" as const,
-    "aria-label": t("new"),
-    type: "button" as const,
-    className: phone
-      ? cn("text-muted-foreground size-9 shrink-0 md:hidden", className)
-      : NEW_MENU_TRIGGER_CLASS,
-    onClick: () => setActivated(true),
-    onKeyDown: (event: KeyboardEvent<HTMLButtonElement>) => {
-      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-        event.preventDefault();
-        setActivated(true);
-      }
-    },
-  };
-  const trigger = phone ? (
-    <Button {...props} size="icon" variant="ghost">
+  if (!controls) {
+    return null;
+  }
+  const buttonClass = cn(
+    "text-muted-foreground size-9 shrink-0 md:hidden",
+    className
+  );
+  const trigger = (
+    <Button
+      aria-expanded={false}
+      aria-haspopup="menu"
+      aria-label={t("new")}
+      className={buttonClass}
+      onClick={() => setActivated(true)}
+      onKeyDown={(event) => {
+        if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+          event.preventDefault();
+          setActivated(true);
+        }
+      }}
+      size="icon"
+      type="button"
+      variant="ghost"
+    >
       <IconSvg className="size-4" icon={Plus} />
     </Button>
-  ) : (
-    <SidebarMenuButton {...props} tooltip={{ label: t("new") }}>
-      <IconSvg icon={Plus} />
-      <span>{t("new")}</span>
-    </SidebarMenuButton>
   );
   return activated ? (
     <Suspense fallback={trigger}>
-      <NewMenu className={props.className} controls={controls} phone={phone} />
+      <NewMenu className={buttonClass} controls={controls} />
     </Suspense>
   ) : (
     trigger
   );
-}
-
-export function AddCardActions() {
-  const controls = useContext(AddCardContext);
-  return controls ? (
-    <SidebarMenuItem>
-      <NewButton controls={controls} />
-    </SidebarMenuItem>
-  ) : null;
-}
-
-export function AddCardButton({ className }: { className?: string }) {
-  const controls = useContext(AddCardContext);
-  return controls ? (
-    <NewButton className={className} controls={controls} phone />
-  ) : null;
 }
