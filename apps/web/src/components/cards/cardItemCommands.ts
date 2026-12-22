@@ -1,4 +1,4 @@
-import { Effect, Schema } from "effect";
+import { Effect, Fiber, Schema } from "effect";
 import * as Command from "effect/ui/Command";
 import { toast } from "@/components/ui/toast";
 import { v1Mutation } from "@/lib/appQueries";
@@ -19,7 +19,11 @@ export class CopyCard extends Command.Service<CopyCard>()("cards/Copy", {
       const store = yield* StoreService;
       const t = yield* currentTranslations;
       return (args) =>
-        copyCard(store, args.card, { t: t().t("hooks.clipboard") });
+        copyCard(store, args.card, { t: t().t("hooks.clipboard") }).pipe(
+          // At once: a browser only lets a page copy just after a press.
+          Effect.forkDetach({ startImmediately: true }),
+          Effect.flatMap(Fiber.join)
+        );
     })
   );
 }

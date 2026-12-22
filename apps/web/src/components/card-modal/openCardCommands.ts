@@ -52,8 +52,8 @@ export const outcomes = {
   SentEdits: {
     cardId: Schema.String,
     failed: Schema.Boolean,
-    /** Whether the card is left once they are saved. */
-    leaving: Schema.Boolean,
+    /** The opening that is left once they are saved, if one is. */
+    leaving: Schema.NullOr(Schema.Finite),
     /** Someone asked to save, so a notification says that it worked. */
     asked: Schema.Boolean,
     sent: Schema.Array(TextUpdate),
@@ -69,7 +69,11 @@ export const OpenCardById = Schema.declare(
 
 const withCardId = { cardId: Schema.String };
 
-/** Sends a card's edits, each on its own, so one refused keeps the others. */
+/**
+ * Sends a card's edits, each on its own, so one refused keeps the others. They
+ * join the queue of writes together: one held back for the answer to another
+ * could land after a newer edit, and undo it.
+ */
 export const sendEdits = Effect.gen(function* () {
   const save = yield* writer(updateCardField);
   const words = yield* currentTranslations;
@@ -77,14 +81,19 @@ export const sendEdits = Effect.gen(function* () {
     Effect.gen(function* () {
       const sent: TextUpdate[] = [];
       const errors: unknown[] = [];
-      for (const update of updates) {
-        yield* save({ cardId, ...update }).pipe(
-          Effect.match({
-            onFailure: (error) => errors.push(error),
-            onSuccess: () => sent.push(update),
-          })
-        );
-      }
+      yield* Effect.forEach(
+        updates,
+        (update) =>
+          Effect.match(save({ cardId, ...update }), {
+            onFailure: (error) => {
+              errors.push(error);
+            },
+            onSuccess: () => {
+              sent.push(update);
+            },
+          }),
+        { concurrency: "unbounded", discard: true }
+      );
       if (errors.length > 0) {
         for (const error of errors) {
           captureClientException(error, { operation: "card.update" });
@@ -99,7 +108,7 @@ export class SendEdits extends Command.Service<SendEdits>()("card/SendEdits", {
   args: {
     ...withCardId,
     asked: Schema.Boolean,
-    leaving: Schema.Boolean,
+    leaving: Schema.NullOr(Schema.Finite),
     updates: Schema.Array(TextUpdate),
   },
   success: Outcome,

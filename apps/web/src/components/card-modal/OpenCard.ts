@@ -138,6 +138,8 @@ const Model = Schema.Struct({
   landing: Schema.Boolean,
   leaving: Schema.NullOr(Leaving),
   nested: Schema.NullOr(Nested),
+  /** Counts the cards opened and closed, the same card again included. */
+  opening: Schema.Finite,
   origin: Schema.optional(Schema.String),
   reader: Schema.Struct({
     /** A passage is selected or a note is open. */
@@ -487,6 +489,7 @@ export const OpenCard = Html.component({
       downloading: false,
       edits: NO_EDITS,
       image: null,
+      opening: 0,
       origin: originOf(props),
       refreshing: [],
       returnTo: null,
@@ -524,7 +527,7 @@ export const OpenCard = Html.component({
               SendEdits.make({
                 asked,
                 cardId,
-                leaving: toLeave !== null,
+                leaving: toLeave ? $.model.opening : null,
                 updates: unsaved,
               })
             )
@@ -745,6 +748,7 @@ export const OpenCard = Html.component({
               ...NO_EDITS,
               saving: edits.saving + (left && updates.length > 0 ? 1 : 0),
             },
+            opening: $.model.opening + 1,
             origin: opened ? originOf($.props) : $.model.origin,
           });
           return left && updates.length > 0
@@ -752,7 +756,7 @@ export const OpenCard = Html.component({
                 SendEdits.make({
                   asked: false,
                   cardId: left.id,
-                  leaving: false,
+                  leaving: null,
                   updates,
                 })
               )
@@ -795,12 +799,13 @@ export const OpenCard = Html.component({
           sent,
         }) => {
           const current = sentFor === cardId;
-          const heading = current && toLeave ? leaving : null;
+          // The same card, reopened since, is not the one to leave.
+          const heading = toLeave === $.model.opening ? leaving : null;
           const ended = saveEnded(edits, { current, failed, sent });
           const next = $.evolve({
             // The card may have had these edits before the save was answered.
             edits: current && card ? caughtUp(card, ended) : ended,
-            leaving: current && toLeave ? null : leaving,
+            leaving: heading ? null : leaving,
             refused: heading ? failed : $.model.refused,
             slow: ended.saving > 0 && $.model.slow,
           });
