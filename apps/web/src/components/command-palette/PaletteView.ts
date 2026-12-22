@@ -29,6 +29,7 @@ import {
 } from "vadivam";
 import { dialogBackdrop, dialogPopup } from "@/components/ui/dialogStyles";
 import { Icon } from "@/components/ui/Icon";
+import { kbdGroup, skeleton } from "@/components/ui/parts";
 import { cardTypeIcons } from "@/lib/cardTypeIcons";
 
 const icons = {
@@ -115,27 +116,11 @@ function contents(h: H, row: Option) {
   const hint =
     row.keys &&
     row.keys.length > 0 &&
-    h.span
-      .attr("aria-hidden", "true")
-      .class("ml-auto inline-flex items-center gap-1 pointer-coarse:hidden")
-      .children(
-        row.keys.flatMap((key, i) => {
-          const kbd = h.kbd
-            .attr("data-slot", "kbd")
-            .class(
-              "bg-muted text-muted-foreground pointer-events-none inline-flex h-4 w-fit min-w-4 items-center justify-center rounded-sm border px-1 font-sans text-[10px] leading-none font-medium select-none"
-            )
-            .children(key);
-          return i && row.value.startsWith("view:")
-            ? [
-                h.span
-                  .class("text-muted-foreground text-xs")
-                  .children(h.props.thenLabel),
-                kbd,
-              ]
-            : [kbd];
-        })
-      );
+    kbdGroup(h, row.keys, {
+      class: "ml-auto pointer-coarse:hidden",
+      key: "h-4 min-w-4 text-[10px]",
+      between: row.value.startsWith("view:") ? h.props.thenLabel : undefined,
+    });
   return [
     glyph,
     row.icon === "smart" && h.span.class("sr-only").children(h.props.smart),
@@ -166,8 +151,8 @@ function cardStatus(h: H) {
         h.div
           .class("flex h-7 items-center gap-2")
           .children(
-            h.div.class("bg-accent size-4 animate-pulse rounded-sm"),
-            h.div.class("bg-accent h-3.5 w-2/3 animate-pulse rounded-md")
+            skeleton(h, "size-4 rounded-sm"),
+            skeleton(h, "h-3.5 w-2/3")
           )
       )
     );
