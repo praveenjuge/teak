@@ -17,6 +17,7 @@ import {
   type CardFieldUpdate,
   cardAfterFieldUpdate,
   cardWithFolderIds,
+  placeCardInSearchQueries,
   updateCardInSearchQueries,
   updateCardsInSearchQueries,
 } from "@/lib/cardQueryOptimisticUpdates";
@@ -470,9 +471,13 @@ export const setCardPinned = v1Write(
         return;
       }
       if (!pinned) {
+        const unpinned = current.find((card) => card.id === cardId);
         updatePinned(client, (cards) =>
           cards.filter((card) => card.id !== cardId)
         );
+        if (unpinned) {
+          placeCardInSearchQueries(client, { ...unpinned, isPinned: false });
+        }
         return;
       }
       const card: ClientCard | null =

@@ -42,6 +42,7 @@ test("typing a link title and pressing Enter saves it and keeps the card open", 
 }) => {
   const url = `https://example.com/title-${Date.now()}`;
   const id = await library.create(url, { cardType: "link", url });
+  const newer = await library.create("Title neighbour");
   await gotoApp(browser, `/?card=${id}`);
   const dialog = screen.getByRole("dialog");
   const title = dialog.getByRole("textbox", "Title");
@@ -54,6 +55,12 @@ test("typing a link title and pressing Enter saves it and keeps the card open", 
   await expect
     .poll(async () => (await library.client.cards.get(id)).metadataTitle)
     .toBe("Reading list");
+  // The dialog still hears its keys.
+  await expect(dialog.getByRole("button", "Previous card")).toBeEnabled();
+  await browser.keyboard.press("ArrowLeft");
+  await expect
+    .poll(async () => new URL(await browser.url()).searchParams.get("card"))
+    .toBe(newer);
 });
 
 test("Escape closes the card actions menu and restores focus to its trigger", async ({

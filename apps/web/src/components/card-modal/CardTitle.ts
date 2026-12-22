@@ -1,6 +1,7 @@
 import { Effect, Schema } from "effect";
+import * as Command from "effect/ui/Command";
+import * as Component from "effect/ui/Component";
 import * as Html from "effect/ui/html/Html";
-import * as HtmlCommand from "effect/ui/html/HtmlCommand";
 import * as Mount from "effect/ui/Mount";
 import * as UiSchema from "effect/ui/UiSchema";
 import { OpenedCard } from "@/lib/cardSchema";
@@ -17,7 +18,6 @@ export const SaveStatus = Schema.NullOr(
   Schema.Literals(["error", "saved", "saving"])
 );
 
-const titleRef = Html.ref("CardTitle", "textarea");
 const events = {
   /** Null once the title is cleared: the card's own shows again. */
   ChangedTitle: { value: Schema.NullOr(Schema.String) },
@@ -28,10 +28,23 @@ export const titleEvents = events;
 const Events = UiSchema.TaggedEnum(events);
 const Message = UiSchema.TaggedEnum({
   ...events,
-  Blurred: {},
   BlurredField: {},
   PressedEnter: {},
 });
+
+/** Out of the title to its dialog, which goes on hearing the card's keys. */
+const LeaveField = Command.make("LeaveTitleField", {}, () =>
+  Effect.sync(() => {
+    const field = document.activeElement;
+    if (field instanceof HTMLTextAreaElement) {
+      field
+        .closest<HTMLElement>("[role=dialog]")
+        ?.focus({ preventScroll: true });
+      field.blur();
+    }
+    return Component.noop;
+  })
+);
 
 // A long title scrolls while it is edited, and shows its start again after.
 const ShowStart = Mount.make(
@@ -65,9 +78,7 @@ export const CardTitle = Html.component({
   update: ($, event) => {
     switch (event._tag) {
       case "PressedEnter":
-        return $.run(HtmlCommand.blur(titleRef, () => Message.Blurred()));
-      case "Blurred":
-        return $.model;
+        return $.run(LeaveField.make({}));
       case "BlurredField": {
         const { card, title } = $.props;
         const { titleValue } = describeCard(card, title, $.reads.i18n);
@@ -149,7 +160,6 @@ export const CardTitle = Html.component({
         );
     }
     const field = h.textarea
-      .ref(titleRef)
       .onMount(ShowStart())
       .attrs({
         "aria-label": t("header.titleLabel"),

@@ -35,6 +35,8 @@ export const makeGridFocus = () => {
       const grid = document.querySelector<HTMLElement>(GRID_SELECTOR);
       const element =
         cardElement(grid, cardId) ??
+        // Pinned while it was open, it moved to the row above the grid.
+        cardElement(document, cardId) ??
         nearestRemainingCardIds(
           before.find((ids) => ids.includes(cardId)) ?? [],
           shown,

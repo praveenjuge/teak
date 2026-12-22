@@ -1,6 +1,7 @@
 import { Context, Effect, Option, Schedule, Stream } from "effect";
 import * as Atom from "effect/reactivity/Atom";
 import * as AtomRegistry from "effect/reactivity/AtomRegistry";
+import { cardElement } from "@/components/cards/cardElement";
 import { isOptimisticCard } from "@/components/cards/types";
 import { addSharedText, requestFocus } from "@/components/forms/composerState";
 import { makeGridFocus } from "@/components/grids/gridFocus";
@@ -88,7 +89,10 @@ const makeScreen = (get: Atom.AtomContext, store: AppStore, key: string) => {
           Effect.sync(() => {
             const deck = registry.get(page.viewAtom).revisit.open;
             if (!(deck ? focusRevisitDeck() : gridFocus.returnTo(left))) {
-              giveFocusBack(focused);
+              // A card unpinned while it was open left the row for the grid.
+              giveFocusBack(
+                focused?.isConnected ? focused : cardElement(document, left)
+              );
             }
             focused = null;
           })

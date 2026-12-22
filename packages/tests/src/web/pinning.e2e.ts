@@ -113,6 +113,44 @@ test("cards pin to a row above Everything, reorder, and leave it when archived",
   ).toHaveCount(0);
 });
 
+test("a card unpinned while open stays on the page and takes the focus back", async ({
+  browser,
+  screen,
+  library,
+}) => {
+  const title = `Pinboard open ${run}`;
+  const id = await library.create(title);
+  await library.create(`Pinboard newer ${run}`);
+  await library.waitForProcessing(library.ids);
+  const strip = screen.getByRole("region", "Pinned");
+  const card = screen.getByRole("button", `Text: ${title}`, { exact: false });
+  const toggleAndClose = async (action: string) => {
+    await browser.keyboard.press("Enter");
+    const dialog = screen.getByRole("dialog");
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole("button", "More actions").click();
+    await screen.getByRole("menuitem", action, { exact: false }).click();
+    await expect(screen.getByRole("menu")).toBeHidden();
+    await browser.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    await expect(card).toBeFocused();
+  };
+
+  // The list as the server would send it again never comes, so the card is
+  // where it belongs without it.
+  await gotoApp(browser, "/");
+  await expect(card).toBeVisible({ timeout: 30_000 });
+  await browser.route(/\/v1\/library\/cards/u, () => new Promise(() => null));
+  await card.focus();
+  await toggleAndClose("Pin to top");
+  await expect(strip.getByRole("button", `Text: ${title}`)).toBeFocused();
+  await toggleAndClose("Unpin");
+  await expect(strip).toBeHidden();
+  await expect
+    .poll(async () => (await library.client.cards.get(id)).isPinned)
+    .toBe(false);
+});
+
 test("a 13th pin is refused with a message", async ({
   browser,
   screen,

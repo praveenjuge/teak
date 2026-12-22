@@ -46,3 +46,16 @@ test("a card that went is still placed once the list changed again", () => {
   expect(focus.returnTo("b")).toBe(true);
   expect(focused()).toBe("c");
 });
+
+test("a card pinned while it was open takes the focus in its row", () => {
+  const focus = makeGridFocus();
+  focus.shows(["a", "b"]);
+  focus.opened();
+  show("a");
+  const row = document.createElement("div");
+  row.innerHTML = '<div data-card-id="b" tabindex="-1"></div>';
+  document.body.prepend(row);
+  focus.shows(["a"]);
+  expect(focus.returnTo("b")).toBe(true);
+  expect(focused()).toBe("b");
+});

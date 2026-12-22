@@ -7,6 +7,7 @@ import {
   applyCardFieldUpdate,
   cardAfterFieldUpdate,
   cardMatchesSearchQuery,
+  placeCardInSearchQueries,
   updateCardInSearchQueries,
 } from "../cardQueryOptimisticUpdates";
 import type { ClientCard } from "../cardTypes";
@@ -65,6 +66,51 @@ const cacheWith = (
 };
 
 describe("card query optimistic updates", () => {
+  it("puts an unpinned card back in its place, once, where the list is loaded", () => {
+    const at = (id: string, savedAt: number) => card({ id, savedAt });
+    const pages = [[at("e", 50), at("d", 40)], [at("b", 20)]];
+    const main: GridArgs = { excludePinned: true };
+    const tagged: GridArgs = { excludePinned: true, tag: "other" };
+    const words: GridArgs = { excludePinned: true, searchQuery: "design" };
+    const place = (savedAt: number, hasMore = false) => {
+      const { client, grid } = cacheWith(
+        [main, tagged, words].map((args) => ({ args, pages }))
+      );
+      if (hasMore) {
+        const { queryKey } = cardQueries.search(main);
+        client.setQueryData(queryKey, (data) =>
+          data
+            ? {
+                ...data,
+                pages: data.pages.map((page) => ({
+                  ...page,
+                  pageInfo: { hasMore: true, nextCursor: "more" },
+                })),
+              }
+            : data
+        );
+      }
+      placeCardInSearchQueries(client, at("x", savedAt));
+      placeCardInSearchQueries(client, at("x", savedAt));
+      for (const args of [tagged, words]) {
+        expect(grid(args)).toHaveLength(2);
+        expect(grid(args, 1)).toHaveLength(1);
+      }
+      return [0, 1].map((page) => grid(main, page)?.map(({ id }) => id));
+    };
+    expect(place(60)).toEqual([["x", "e", "d"], ["b"]]);
+    expect(place(45)).toEqual([["e", "x", "d"], ["b"]]);
+    expect(place(30)).toEqual([
+      ["e", "d"],
+      ["x", "b"],
+    ]);
+    expect(place(10)).toEqual([
+      ["e", "d"],
+      ["b", "x"],
+    ]);
+    expect(place(10, true)).toEqual([["e", "d"], ["b"]]);
+  });
+
   it("matches the same favorite and search filters as the rendered list", () => {
     expect(cardMatchesSearchQuery(card(), { favorited: true })).toBe(true);
     expect(

@@ -525,7 +525,8 @@ test("the title folds pasted lines and saves on Enter outside composition", asyn
   expect(document.activeElement).toBe(field("Title"));
   const enter = await press("Enter", field("Title"));
   expect(enter.defaultPrevented).toBe(true);
-  expect(document.activeElement).not.toBe(field("Title"));
+  // Its dialog has the focus, so it goes on hearing the card's keys.
+  expect(document.activeElement?.getAttribute("role")).toBe("dialog");
   expect(writes).toEqual([
     {
       args: {

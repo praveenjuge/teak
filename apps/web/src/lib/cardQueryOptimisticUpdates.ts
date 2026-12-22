@@ -436,6 +436,43 @@ export function addCardToSearchQueries(client: AppStore, newCard: ClientCard) {
   }
 }
 
+const savedTime = (card: ClientCard) => card.savedAt ?? card.createdAt;
+
+/**
+ * Puts a card back where the newest-first lists show it, such as an unpinned
+ * one. A list that isn't loaded that far shows it once it is.
+ */
+export function placeCardInSearchQueries(client: AppStore, card: ClientCard) {
+  for (const { query, data, queryKey } of searchesIn(client)) {
+    if (
+      !listsNewestFirst(query.sort) ||
+      query.q?.trim() ||
+      query.folderQuery !== undefined ||
+      !cardMatchesSearchQuery(card, query) ||
+      data.pages.some(({ items }) => items.some(({ id }) => id === card.id))
+    ) {
+      continue;
+    }
+    const goesBefore = ({ items }: V1Page<ClientCard>) =>
+      items.findIndex((other) => savedTime(other) < savedTime(card));
+    const found = data.pages.findIndex((page) => goesBefore(page) >= 0);
+    const last = data.pages.length - 1;
+    const at = found < 0 && !data.pages[last]?.pageInfo.hasMore ? last : found;
+    const page = data.pages[at];
+    if (!page) {
+      continue;
+    }
+    const index = found < 0 ? page.items.length : goesBefore(page);
+    client.setQueryData<CardPages>(queryKey, {
+      ...data,
+      pages: data.pages.with(at, {
+        ...page,
+        items: page.items.toSpliced(index, 0, card),
+      }),
+    });
+  }
+}
+
 const bareLinkKey = (content: string): string | undefined => {
   const { url, cleanedContent } = extractUrlFromContent(content);
   return url && cleanedContent === url ? (urlKey(url) ?? url) : undefined;
