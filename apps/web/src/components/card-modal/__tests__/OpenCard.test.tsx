@@ -623,6 +623,31 @@ test("a PDF saved after its page was left still says so", async () => {
   expect(said.map(({ message }) => message)).toEqual(["PDF saved"]);
 });
 
+for (const [notesAre, saves] of [
+  ["saved", true],
+  ["refused too", false],
+] as const) {
+  test(`a refused text is gone from the card once closed, its notes ${notesAre}`, async () => {
+    const card = cardOf();
+    await transport.reply("getCard", card);
+    answer = (_path, { body }: { body: { content?: string } }) =>
+      body.content || !saves
+        ? refuse()
+        : Promise.resolve({ ...card, notes: "New note" });
+    await quietly(async () => {
+      await show({ card: null, cardId: card.id, signedIn: true });
+      await type(field("Markdown content"), "Refused");
+      await type(notes(), "New note");
+      await show({ cardId: null, open: false });
+      await until(() => writes.length > 1);
+      await settle();
+    });
+    await show({ cardId: card.id, open: true });
+    expect(field("Markdown content").value).toBe("A note");
+    expect(notes().value).toBe(saves ? "New note" : "Old note");
+  });
+}
+
 test("a picture copied after its page was left still says so", async () => {
   const { clipboard } = navigator;
   const { ClipboardItem: realItem } = globalThis;
