@@ -1,5 +1,4 @@
-import { describe, expect } from "bun:test";
-import { it } from "@teak/effect-test";
+import { describe, expect, it } from "@teak/effect-test";
 import { Effect, Exit, Layer } from "effect";
 import { WorkersAi } from "../ai/workersAi";
 import type { Env } from "../backend/env";
@@ -37,18 +36,20 @@ describe("FilesBucket", () => {
     const keys: string[] = [];
     const reads = () => {
       const failure = failures.shift();
-      return failure ? Promise.reject(failure) : Promise.resolve(answer);
+      return failure
+        ? Effect.promise(() => Promise.reject(failure))
+        : Effect.promise(() => Promise.resolve(answer));
     };
     return {
       keys,
       bucket: {
         get: (key: string) => {
           keys.push(key);
-          return reads();
+          return Effect.runPromise(reads());
         },
         head: (key: string) => {
           keys.push(key);
-          return reads();
+          return Effect.runPromise(reads());
         },
       } as unknown as R2Bucket,
     };
@@ -189,8 +190,10 @@ describe("bindingsLayer", () => {
     Effect.gen(function* () {
       const fake = Layer.succeed(Vaults, {
         call: (_userId, run) =>
-          Effect.promise(async () =>
-            run({ appliedMigrations: async () => 42 } as never)
+          Effect.promise(() =>
+            Promise.resolve(
+              run({ appliedMigrations: () => Promise.resolve(42) } as never)
+            )
           ),
         stub: () => ({}) as never,
       });

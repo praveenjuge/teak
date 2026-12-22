@@ -1,5 +1,5 @@
-import { describe, expect, test } from "bun:test";
-import { it, runTest } from "@teak/effect-test";
+import { test } from "bun:test";
+import { describe, expect, it, runTest } from "@teak/effect-test";
 import { Effect } from "effect";
 import { jsonResponse, socialFetch } from "../../../test/socialFetch";
 import { lookupVideoCaptions } from "./index";
@@ -53,7 +53,7 @@ describe("parseVimeoUrl", () => {
     expect(parseVimeoUrl(url)).toBeNull();
   });
 
-  test("drops a hash that isn't hex", () => {
+  it("drops a hash that isn't hex", () => {
     expect(parseVimeoUrl("https://vimeo.com/76979871?h=../../x")).toEqual({
       id: "76979871",
     });
@@ -66,7 +66,7 @@ describe("chooseVimeoTrack", () => {
     ...fields,
   });
 
-  test("English, then the uploader's default, then the first", () => {
+  it("English, then the uploader's default, then the first", () => {
     expect(
       chooseVimeoTrack([
         track({ default: true, lang: "de" }),
@@ -85,7 +85,7 @@ describe("chooseVimeoTrack", () => {
     ).toBe("de");
   });
 
-  test("captions (the spoken language) before subtitles, a person before automatic", () => {
+  it("captions (the spoken language) before subtitles, a person before automatic", () => {
     expect(
       chooseVimeoTrack([
         track({ kind: "subtitles", lang: "en" }),
@@ -100,7 +100,7 @@ describe("chooseVimeoTrack", () => {
     ).toBe("es");
   });
 
-  test("a track without a file is skipped", () => {
+  it("a track without a file is skipped", () => {
     expect(chooseVimeoTrack([{ lang: "en" }])).toBeUndefined();
   });
 });
@@ -181,8 +181,10 @@ describe("fetchVimeoCaptions", () => {
             : undefined,
         { addresses: ["93.184.216.34"] }
       );
-      const resolveDns = async (hostname: string) =>
-        hostname === "internal.example" ? ["10.0.0.5"] : ["93.184.216.34"];
+      const resolveDns = (hostname: string) =>
+        Promise.resolve(
+          hostname === "internal.example" ? ["10.0.0.5"] : ["93.184.216.34"]
+        );
 
       expect(
         yield* vimeoCaptions({ id: "76979871" }, { ...deps, resolveDns })

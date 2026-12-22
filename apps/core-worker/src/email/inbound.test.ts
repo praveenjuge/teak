@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, test } from "bun:test";
+import { beforeEach, describe, expect, it } from "@teak/effect-test";
 import { Effect } from "effect";
 import { backgroundContext } from "../backend/background/context";
 import type { Env } from "../backend/env";
@@ -80,12 +80,16 @@ const settings = (enabled: boolean) =>
     updatedAt: 1,
   });
 
-beforeEach(async () => {
-  world = await scenario();
-  ops = [];
-  await world.put("users", [userDoc()]);
-  await world.put("inboundEmailSettings", [settings(true)]);
-});
+beforeEach(() =>
+  Effect.runPromise(
+    Effect.gen(function* () {
+      world = yield* scenario();
+      ops = [];
+      yield* world.put("users", [userDoc()]);
+      yield* world.put("inboundEmailSettings", [settings(true)]);
+    })
+  )
+);
 
 const email = (fields: Record<string, unknown> = {}) => ({
   v: 1,
@@ -109,72 +113,100 @@ const events = () =>
     ]);
 
 describe("an email from a sender with Save by email on", () => {
-  test("delivered again, is answered from its receipt and saved once", async () => {
-    await serveInboundEmail(env(), email());
-    const again = await serveInboundEmail(env(), email());
-    expect(again).toEqual({
-      status: 200,
-      body: { receiptKey: null, status: "duplicate", uploads: [] },
-    });
-    expect(documents(world, vault.cards)).toHaveLength(1);
-  });
+  it.live("delivered again, is answered from its receipt and saved once", () =>
+    Effect.gen(function* () {
+      yield* Effect.promise(() => serveInboundEmail(env(), email()));
+      const again = yield* Effect.promise(() =>
+        serveInboundEmail(env(), email())
+      );
+      expect(again).toEqual({
+        status: 200,
+        body: { receiptKey: null, status: "duplicate", uploads: [] },
+      });
+      expect(documents(world, vault.cards)).toHaveLength(1);
+    })
+  );
 
-  test("a file Teak won't take is skipped, the rest saved", async () => {
-    const answer = await serveInboundEmail(
-      env(),
-      email({
-        attachments: [
-          {
-            fileName: "setup.exe",
-            index: 0,
-            mimeType: "application/x-msdownload",
-            size: 10,
-          },
-        ],
-      })
-    );
-    expect(answer.body).toMatchObject({ status: "saved", uploads: [] });
-    expect(events()).toContainEqual(["email_attachment_skipped", "format"]);
-  });
+  it.live("a file Teak won't take is skipped, the rest saved", () =>
+    Effect.gen(function* () {
+      const answer = yield* Effect.promise(() =>
+        serveInboundEmail(
+          env(),
+          email({
+            attachments: [
+              {
+                fileName: "setup.exe",
+                index: 0,
+                mimeType: "application/x-msdownload",
+                size: 10,
+              },
+            ],
+          })
+        )
+      );
+      expect(answer.body).toMatchObject({ status: "saved", uploads: [] });
+      expect(events()).toContainEqual(["email_attachment_skipped", "format"]);
+    })
+  );
 });
 
 describe("an email Teak won't save", () => {
-  test("from an address no account signs in with is refused", async () => {
-    expect(
-      await serveInboundEmail(env(), email({ from: "someone@example.org" }))
-    ).toEqual({ status: 404, body: { error: "unknown_sender" } });
-    expect(documents(world, vault.cards)).toEqual([]);
-  });
+  it.live("from an address no account signs in with is refused", () =>
+    Effect.gen(function* () {
+      expect(
+        yield* Effect.promise(() =>
+          serveInboundEmail(env(), email({ from: "someone@example.org" }))
+        )
+      ).toEqual({ status: 404, body: { error: "unknown_sender" } });
+      expect(documents(world, vault.cards)).toEqual([]);
+    })
+  );
 
-  test("from an account with Save by email off is refused", async () => {
-    world = await scenario();
-    await world.put("users", [userDoc()]);
-    await world.put("inboundEmailSettings", [settings(false)]);
-    expect((await serveInboundEmail(env(), email())).status).toBe(404);
-  });
+  it.live("from an account with Save by email off is refused", () =>
+    Effect.gen(function* () {
+      world = yield* scenario();
+      yield* world.put("users", [userDoc()]);
+      yield* world.put("inboundEmailSettings", [settings(false)]);
+      expect(
+        (yield* Effect.promise(() => serveInboundEmail(env(), email()))).status
+      ).toBe(404);
+    })
+  );
 
-  test("from an unverified address is refused", async () => {
-    world = await scenario();
-    await world.put("users", [userDoc({ emailVerified: false })]);
-    await world.put("inboundEmailSettings", [settings(true)]);
-    expect((await serveInboundEmail(env(), email())).status).toBe(404);
-  });
+  it.live("from an unverified address is refused", () =>
+    Effect.gen(function* () {
+      world = yield* scenario();
+      yield* world.put("users", [userDoc({ emailVerified: false })]);
+      yield* world.put("inboundEmailSettings", [settings(true)]);
+      expect(
+        (yield* Effect.promise(() => serveInboundEmail(env(), email()))).status
+      ).toBe(404);
+    })
+  );
 
-  test("that isn't a message is refused as invalid", async () => {
-    expect(await serveInboundEmail(env(), { v: 2 })).toEqual({
-      status: 400,
-      body: { error: "invalid_payload" },
-    });
-  });
+  it.live("that isn't a message is refused as invalid", () =>
+    Effect.gen(function* () {
+      expect(
+        yield* Effect.promise(() => serveInboundEmail(env(), { v: 2 }))
+      ).toEqual({
+        status: 400,
+        body: { error: "invalid_payload" },
+      });
+    })
+  );
 
-  test("an attachment no receipt holds is unknown", async () => {
-    expect(
-      await serveInboundAttachment(env(), {
-        v: 1,
-        receiptKey: `${TEAK_USER}:nope`,
-        index: 0,
-        fileKey: "k",
-      })
-    ).toEqual({ status: 404, body: { error: "unknown_attachment" } });
-  });
+  it.live("an attachment no receipt holds is unknown", () =>
+    Effect.gen(function* () {
+      expect(
+        yield* Effect.promise(() =>
+          serveInboundAttachment(env(), {
+            v: 1,
+            receiptKey: `${TEAK_USER}:nope`,
+            index: 0,
+            fileKey: "k",
+          })
+        )
+      ).toEqual({ status: 404, body: { error: "unknown_attachment" } });
+    })
+  );
 });

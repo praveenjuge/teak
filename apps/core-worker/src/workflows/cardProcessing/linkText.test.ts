@@ -1,4 +1,5 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, it } from "@teak/effect-test";
+import { Effect } from "effect";
 import type { FilesOp } from "../../ops";
 import {
   createCardVault,
@@ -41,14 +42,18 @@ const setup = (
 };
 
 describe("link image text", () => {
-  test("AI paused: no image is sent and the card stays unread", async () => {
-    const { fakes, read, saved } = setup(
-      linkCard({ imageStorageKey: OG_IMAGE }),
-      {},
-      { AI_PAUSED: "true" }
-    );
-    expect(await read()).toEqual({ status: "skipped" });
-    expect(fakes.calls).toEqual([]);
-    expect(saved()).toBeUndefined();
-  });
+  it.live("AI paused: no image is sent and the card stays unread", () =>
+    Effect.gen(function* () {
+      const { fakes, read, saved } = setup(
+        linkCard({ imageStorageKey: OG_IMAGE }),
+        {},
+        { AI_PAUSED: "true" }
+      );
+      expect(yield* Effect.promise(() => read())).toEqual({
+        status: "skipped",
+      });
+      expect(fakes.calls).toEqual([]);
+      expect(saved()).toBeUndefined();
+    })
+  );
 });

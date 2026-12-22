@@ -1,4 +1,5 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, it } from "@teak/effect-test";
+import { Effect } from "effect";
 import { createApp } from "../app";
 import type { Env } from "../env";
 import * as globalSchema from "../global/schema";
@@ -22,51 +23,55 @@ import { serveWrite, type WriteCall } from "../writes/serve";
 // `POST /v1/oauth/disconnect` in the backend: a Connect grant disconnects
 // itself with its own token.
 
-const authKit = await fakeAuthKit();
+const authKit = await Effect.runPromise(fakeAuthKit());
 const issuer = fakeConnectIssuer();
 const app = createApp({ keySet: () => authKit.keySet });
 const APP = "connect_app_cli";
 let world: Scenario;
 let workos: string[];
 
-beforeEach(async () => {
-  world = await scenario();
-  await world.put("users", [userDoc()]);
-  workos = [];
-  // WorkOS's Management API: the user authorized the CLI's app.
-  issuer.install((input, init) => {
-    const request = new Request(input, init);
-    workos.push(`${request.method} ${new URL(request.url).pathname}`);
-    return Promise.resolve(
-      request.method === "DELETE"
-        ? new Response(null, { status: 204 })
-        : Response.json({
-            data: [
-              {
-                object: "authorized_connect_application",
-                id: "authorized_connect_app_01",
-                granted_scopes: [],
-                application: {
-                  object: "connect_application",
-                  application_type: "oauth",
-                  client_id: CONNECT_CLIENT,
-                  id: APP,
-                  name: "Teak CLI",
-                  description: null,
-                  scopes: [],
-                  redirect_uris: [],
-                  uses_pkce: true,
-                  is_first_party: true,
-                  created_at: "2026-12-01T00:00:00.000Z",
-                  updated_at: "2026-12-01T00:00:00.000Z",
-                },
-              },
-            ],
-            list_metadata: {},
-          })
-    );
-  });
-});
+beforeEach(() =>
+  Effect.runPromise(
+    Effect.gen(function* () {
+      world = yield* scenario();
+      yield* world.put("users", [userDoc()]);
+      workos = [];
+      // WorkOS's Management API: the user authorized the CLI's app.
+      issuer.install((input, init) => {
+        const request = new Request(input, init);
+        workos.push(`${request.method} ${new URL(request.url).pathname}`);
+        return Promise.resolve(
+          request.method === "DELETE"
+            ? new Response(null, { status: 204 })
+            : Response.json({
+                data: [
+                  {
+                    object: "authorized_connect_application",
+                    id: "authorized_connect_app_01",
+                    granted_scopes: [],
+                    application: {
+                      object: "connect_application",
+                      application_type: "oauth",
+                      client_id: CONNECT_CLIENT,
+                      id: APP,
+                      name: "Teak CLI",
+                      description: null,
+                      scopes: [],
+                      redirect_uris: [],
+                      uses_pkce: true,
+                      is_first_party: true,
+                      created_at: "2026-12-01T00:00:00.000Z",
+                      updated_at: "2026-12-01T00:00:00.000Z",
+                    },
+                  },
+                ],
+                list_metadata: {},
+              })
+        );
+      });
+    })
+  )
+);
 
 afterEach(() => {
   issuer.restore();
@@ -88,48 +93,56 @@ const env = () =>
     },
   }) as unknown as Env;
 
-const disconnect = async (token: string) =>
-  await app.fetch(
-    new Request("https://teak-api.test/v1/oauth/disconnect", {
-      headers: { Authorization: `Bearer ${token}` },
-      method: "POST",
-    }),
-    env()
+const disconnect = (token: string) =>
+  Effect.promise(() =>
+    app.fetch(
+      new Request("https://teak-api.test/v1/oauth/disconnect", {
+        headers: { Authorization: `Bearer ${token}` },
+        method: "POST",
+      }),
+      env()
+    )
   );
 
-const consent = async () => {
-  const [row] = await selectRows(
+const consent = Effect.fnUntraced(function* () {
+  const [row] = yield* selectRows(
     testGlobal(world.d1),
     globalSchema.workosConsents,
     eq(globalSchema.workosConsents.consentId, CONSENT_ID)
   );
   return row;
-};
+});
 
 describe("POST /v1/oauth/disconnect", () => {
-  test("an expired token disconnects its own grant", async () => {
-    const past = Math.floor(Date.now() / 1000) - 3600;
-    const response = await disconnect(
-      await issuer.sign({ exp: past, iat: past - 300 })
-    );
-    expect(response.status).toBe(204);
-    expect(workos).toContain(
-      `DELETE /user_management/users/${USER_ID}/authorized_applications/${APP}`
-    );
-    expect(await consent()).toMatchObject({
-      clientId: CONNECT_CLIENT,
-      userId: TEAK_USER,
-    });
-    expect((await consent())?.revokedAt).toBeNumber();
+  it.live("an expired token disconnects its own grant", () =>
+    Effect.gen(function* () {
+      const past = Math.floor(Date.now() / 1000) - 3600;
+      const response = yield* disconnect(
+        yield* Effect.promise(() => issuer.sign({ exp: past, iat: past - 300 }))
+      );
+      expect(response.status).toBe(204);
+      expect(workos).toContain(
+        `DELETE /user_management/users/${USER_ID}/authorized_applications/${APP}`
+      );
+      expect(yield* consent()).toMatchObject({
+        clientId: CONNECT_CLIENT,
+        userId: TEAK_USER,
+      });
+      expect((yield* consent())?.revokedAt).toBeNumber();
 
-    workos.length = 0;
-    expect((await disconnect(await issuer.sign())).status).toBe(204);
-    expect(workos).toEqual([]);
-  });
+      workos.length = 0;
+      expect(
+        (yield* disconnect(yield* Effect.promise(() => issuer.sign()))).status
+      ).toBe(204);
+      expect(workos).toEqual([]);
+    })
+  );
 
-  test("refuses a token that isn't the issuer's", async () => {
-    const response = await disconnect("not-a-token");
-    expect(response.status).toBe(401);
-    expect(workos).toEqual([]);
-  });
+  it.live("refuses a token that isn't the issuer's", () =>
+    Effect.gen(function* () {
+      const response = yield* disconnect("not-a-token");
+      expect(response.status).toBe(401);
+      expect(workos).toEqual([]);
+    })
+  );
 });

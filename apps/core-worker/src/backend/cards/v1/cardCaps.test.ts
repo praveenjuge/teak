@@ -1,4 +1,5 @@
-import { beforeAll, describe, expect, test } from "bun:test";
+import { beforeAll, describe, expect, it } from "@teak/effect-test";
+import { Effect } from "effect";
 import { serveRead } from "../../reads/serve";
 import {
   doc,
@@ -59,47 +60,53 @@ const notes = Array.from({ length: 1030 }, (_, index) => {
 });
 const LATE = 1_000_000 + 1000 * 200;
 
-beforeAll(async () => {
-  world = await scenario();
-  await world.put("cards", [...images, ...links, ...notes]);
-  await world.put("cardSearchDocuments", notes.map(searchDocument));
-  await world.put("folders", [folder]);
-  await world.put(
-    "folderCards",
-    [...images, ...links].map((entry) =>
-      doc("folderCards", {
-        folderId: folder._id,
-        cardId: entry._id,
-        type: entry.type,
-        cardCreatedAt: entry.createdAt,
-        cardSavedAt: entry.savedAt,
-        addedAt: entry.savedAt,
-      })
-    )
-  );
-  await world.put(
-    "cardSearchTags",
-    Array.from({ length: 4100 }, (_, index) =>
-      doc("cardSearchTags", {
-        cardId: `k_missing_${index}`,
-        tag: "bulk",
-        type: "link",
-        cardCreatedAt: index,
-        cardSavedAt: index,
-        sourceUpdatedAt: index,
-      })
-    )
-  );
-});
+beforeAll(() =>
+  Effect.runPromise(
+    Effect.gen(function* () {
+      world = yield* scenario();
+      yield* world.put("cards", [...images, ...links, ...notes]);
+      yield* world.put("cardSearchDocuments", notes.map(searchDocument));
+      yield* world.put("folders", [folder]);
+      yield* world.put(
+        "folderCards",
+        [...images, ...links].map((entry) =>
+          doc("folderCards", {
+            folderId: folder._id,
+            cardId: entry._id,
+            type: entry.type,
+            cardCreatedAt: entry.createdAt,
+            cardSavedAt: entry.savedAt,
+            addedAt: entry.savedAt,
+          })
+        )
+      );
+      yield* world.put(
+        "cardSearchTags",
+        Array.from({ length: 4100 }, (_, index) =>
+          doc("cardSearchTags", {
+            cardId: `k_missing_${index}`,
+            tag: "bulk",
+            type: "link",
+            cardCreatedAt: index,
+            cardSavedAt: index,
+            sourceUpdatedAt: index,
+          })
+        )
+      );
+    })
+  )
+);
 
-const listCards = async (query: string) => {
-  const answer = await serveRead(world.stores, world.env, {
-    kind: "v1",
-    operationId: "listCards",
-    params: {},
-    teakUserId: TEAK_USER,
-    url: `https://api.teak.test/v1/cards?${query}`,
-  });
+const listCards = Effect.fnUntraced(function* (query: string) {
+  const answer = yield* Effect.promise(() =>
+    serveRead(world.stores, world.env, {
+      kind: "v1",
+      operationId: "listCards",
+      params: {},
+      teakUserId: TEAK_USER,
+      url: `https://api.teak.test/v1/cards?${query}`,
+    })
+  );
   return {
     status: answer.status,
     body: JSON.parse(answer.body) as {
@@ -109,7 +116,7 @@ const listCards = async (query: string) => {
       pageInfo: { hasMore: boolean; nextCursor: string | null };
     },
   };
-};
+});
 
 const ids = (items: { id: string }[]) => items.map((item) => item.id);
 const imageIds = images.map((entry) => entry._id).reverse();
@@ -120,39 +127,51 @@ const TOO_BROAD = {
 };
 
 describe("a listing reads at most 100 rows a scan", () => {
-  test("a filter the index doesn't cover answers an empty page with a cursor", async () => {
-    const first = await listCards("archived=include&type=image");
-    expect(first.body.items).toEqual([]);
-    expect(first.body.pageInfo.hasMore).toBe(true);
-    const cursor = encodeURIComponent(first.body.pageInfo.nextCursor ?? "");
-    const next = await listCards(
-      `archived=include&type=image&cursor=${cursor}`
-    );
-    expect(ids(next.body.items)).toEqual(imageIds);
-    // That scan read 100 rows too, so older notes may still hold images.
-    expect(next.body.pageInfo.hasMore).toBe(true);
-  });
+  it.live(
+    "a filter the index doesn't cover answers an empty page with a cursor",
+    () =>
+      Effect.gen(function* () {
+        const first = yield* listCards("archived=include&type=image");
+        expect(first.body.items).toEqual([]);
+        expect(first.body.pageInfo.hasMore).toBe(true);
+        const cursor = encodeURIComponent(first.body.pageInfo.nextCursor ?? "");
+        const next = yield* listCards(
+          `archived=include&type=image&cursor=${cursor}`
+        );
+        expect(ids(next.body.items)).toEqual(imageIds);
+        // That scan read 100 rows too, so older notes may still hold images.
+        expect(next.body.pageInfo.hasMore).toBe(true);
+      })
+  );
 
-  test("a type the index covers reads only that type's rows", async () => {
-    const { body } = await listCards("type=image");
-    expect(ids(body.items)).toEqual(imageIds);
-    expect(body.pageInfo.hasMore).toBe(false);
-  });
+  it.live("a type the index covers reads only that type's rows", () =>
+    Effect.gen(function* () {
+      const { body } = yield* listCards("type=image");
+      expect(ids(body.items)).toEqual(imageIds);
+      expect(body.pageInfo.hasMore).toBe(false);
+    })
+  );
 });
 
 describe("searches past the read budgets are too broad", () => {
-  test("a keyword read that fills 1,024 results without enough matches", async () => {
-    expect(
-      await listCards(`q=tomato&mode=keyword&createdAfter=${LATE}`)
-    ).toEqual({ status: 400, body: TOO_BROAD as never });
-  });
+  it.live(
+    "a keyword read that fills 1,024 results without enough matches",
+    () =>
+      Effect.gen(function* () {
+        expect(
+          yield* listCards(`q=tomato&mode=keyword&createdAfter=${LATE}`)
+        ).toEqual({ status: 400, body: TOO_BROAD as never });
+      })
+  );
 
-  test("a tag read past 4,096 rows", async () => {
-    expect(await listCards("tag=bulk")).toEqual({
-      status: 400,
-      body: TOO_BROAD as never,
-    });
-  });
+  it.live("a tag read past 4,096 rows", () =>
+    Effect.gen(function* () {
+      expect(yield* listCards("tag=bulk")).toEqual({
+        status: 400,
+        body: TOO_BROAD as never,
+      });
+    })
+  );
 });
 
 describe("shuffle cursors", () => {
@@ -168,69 +187,77 @@ describe("shuffle cursors", () => {
       btoa(JSON.stringify({ mode: "shuffle", seed: 5, position }))
     );
 
-  test("refuses a walk cursor the backend didn't write", async () => {
-    for (const position of [
-      { segment: 1, page: null },
-      { segment: 0, page: "a-foreign-page-cursor" },
-    ]) {
-      expect(
-        await listCards(
-          `sort=shuffle&shuffleSeed=5&cursor=${shuffleCursor(position)}`
-        )
-      ).toEqual(invalid as never);
-    }
-  });
-
-  test("continues from its own cursor through every card once", async () => {
-    const seen: string[] = [];
-    let cursor = "";
-    for (let read = 0; read < 200; read += 1) {
-      const { status, body } = await listCards(
-        `sort=shuffle&shuffleSeed=5&limit=100&type=image&type=link${cursor}`
-      );
-      expect(status).toBe(200);
-      seen.push(...ids(body.items));
-      if (!body.pageInfo.nextCursor) {
-        break;
+  it.live("refuses a walk cursor the backend didn't write", () =>
+    Effect.gen(function* () {
+      for (const position of [
+        { segment: 1, page: null },
+        { segment: 0, page: "a-foreign-page-cursor" },
+      ]) {
+        expect(
+          yield* listCards(
+            `sort=shuffle&shuffleSeed=5&cursor=${shuffleCursor(position)}`
+          )
+        ).toEqual(invalid as never);
       }
-      cursor = `&cursor=${encodeURIComponent(body.pageInfo.nextCursor)}`;
-    }
-    expect(seen).toHaveLength(images.length + links.length);
-    expect(new Set(seen).size).toBe(seen.length);
-  });
+    })
+  );
+
+  it.live("continues from its own cursor through every card once", () =>
+    Effect.gen(function* () {
+      const seen: string[] = [];
+      let cursor = "";
+      for (let read = 0; read < 200; read += 1) {
+        const { status, body } = yield* listCards(
+          `sort=shuffle&shuffleSeed=5&limit=100&type=image&type=link${cursor}`
+        );
+        expect(status).toBe(200);
+        seen.push(...ids(body.items));
+        if (!body.pageInfo.nextCursor) {
+          break;
+        }
+        cursor = `&cursor=${encodeURIComponent(body.pageInfo.nextCursor)}`;
+      }
+      expect(seen).toHaveLength(images.length + links.length);
+      expect(new Set(seen).size).toBe(seen.length);
+    })
+  );
 });
 
 describe("a listing's words read file text", () => {
   // Each scan window has its own 2 MiB budget for the text a query's words
   // read.
-  test("with a fresh budget for each scan window", async () => {
-    const own = await scenario();
-    const big = (content: string) =>
-      card({ type: "text", content, aiTranscriptCharCount: 1_200_000 });
-    const filler = () => card({ type: "text", content: "filler" });
-    saved = 5_000_000;
-    const older = [filler(), filler(), filler(), filler(), filler()];
-    const second = big("second transcript");
-    const middle = Array.from({ length: 99 }, filler);
-    const first = big("first transcript");
-    await own.put("cards", [...older, second, ...middle, first]);
-    await own.put(
-      "cardSearchDocuments",
-      [first, second].map((entry) => ({
-        ...searchDocument(entry),
-        searchableText: `${entry.content} about tomato`,
-      }))
-    );
-    const answer = await serveRead(own.stores, own.env, {
-      kind: "v1",
-      operationId: "listCards",
-      params: {},
-      teakUserId: TEAK_USER,
-      url: "https://api.teak.test/v1/cards?q=-tomato&limit=100",
-    });
-    const found = ids(JSON.parse(answer.body).items);
-    expect(found).toHaveLength(100);
-    expect(found).not.toContain(first._id);
-    expect(found).not.toContain(second._id);
-  });
+  it.live("with a fresh budget for each scan window", () =>
+    Effect.gen(function* () {
+      const own = yield* scenario();
+      const big = (content: string) =>
+        card({ type: "text", content, aiTranscriptCharCount: 1_200_000 });
+      const filler = () => card({ type: "text", content: "filler" });
+      saved = 5_000_000;
+      const older = [filler(), filler(), filler(), filler(), filler()];
+      const second = big("second transcript");
+      const middle = Array.from({ length: 99 }, filler);
+      const first = big("first transcript");
+      yield* own.put("cards", [...older, second, ...middle, first]);
+      yield* own.put(
+        "cardSearchDocuments",
+        [first, second].map((entry) => ({
+          ...searchDocument(entry),
+          searchableText: `${entry.content} about tomato`,
+        }))
+      );
+      const answer = yield* Effect.promise(() =>
+        serveRead(own.stores, own.env, {
+          kind: "v1",
+          operationId: "listCards",
+          params: {},
+          teakUserId: TEAK_USER,
+          url: "https://api.teak.test/v1/cards?q=-tomato&limit=100",
+        })
+      );
+      const found = ids(JSON.parse(answer.body).items);
+      expect(found).toHaveLength(100);
+      expect(found).not.toContain(first._id);
+      expect(found).not.toContain(second._id);
+    })
+  );
 });

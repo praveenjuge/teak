@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, it } from "@teak/effect-test";
 import { Effect, Layer } from "effect";
 import { fetcherJson } from "../media/linkFetcher";
 import { INSTANCE_BUSY_STATUS } from "../media/mediaRenderer";
@@ -29,67 +29,69 @@ const post = (path: string) => ({
 });
 
 describe("Containers", () => {
-  test("post tries the next instance while one is busy", async () => {
-    const { namespace, seen } = fakeNamespace((name) =>
-      name === "fetcher-0"
-        ? new Response(null, { status: INSTANCE_BUSY_STATUS })
-        : new Response("ok")
-    );
-    const containers = Containers.make(
-      { LINK_FETCHER: namespace, LINK_FETCHER_INSTANCES: "2" },
-      () => 0
-    );
-    const response = await Effect.runPromise(
-      containers.post("fetcher", post("/hop"))
-    );
-    expect(await response.text()).toBe("ok");
-    expect(seen).toEqual(["fetcher-0 POST /hop", "fetcher-1 POST /hop"]);
-  });
+  it.live("post tries the next instance while one is busy", () =>
+    Effect.gen(function* () {
+      const { namespace, seen } = fakeNamespace((name) =>
+        name === "fetcher-0"
+          ? new Response(null, { status: INSTANCE_BUSY_STATUS })
+          : new Response("ok")
+      );
+      const containers = Containers.make(
+        { LINK_FETCHER: namespace, LINK_FETCHER_INSTANCES: "2" },
+        () => 0
+      );
+      const response = yield* containers.post("fetcher", post("/hop"));
+      expect(yield* Effect.promise(() => response.text())).toBe("ok");
+      expect(seen).toEqual(["fetcher-0 POST /hop", "fetcher-1 POST /hop"]);
+    })
+  );
 
-  test("post fails as unavailable without the binding", async () => {
-    const containers = Containers.make({});
-    const failure = await Effect.runPromise(
-      Effect.flip(containers.post("renderer", post("/pdf")))
-    );
-    expect(failure.message).toBe("renderer_unavailable:binding_missing");
-  });
+  it.live("post fails as unavailable without the binding", () =>
+    Effect.gen(function* () {
+      const containers = Containers.make({});
+      const failure = yield* Effect.flip(
+        containers.post("renderer", post("/pdf"))
+      );
+      expect(failure.message).toBe("renderer_unavailable:binding_missing");
+    })
+  );
 
-  test("probe answers undefined when the binding is missing or fails", async () => {
-    const failing = {
-      get: () => ({ fetch: () => Promise.reject(new Error("down")) }),
-      idFromName: (name: string) => ({ name }),
-    } as unknown as DurableObjectNamespace;
-    expect(
-      await Effect.runPromise(
-        Containers.make({}).probe("renderer", "/health", 1000)
-      )
-    ).toBeUndefined();
-    expect(
-      await Effect.runPromise(
-        Containers.make({ MEDIA_RENDERER: failing }).probe(
+  it.live("probe answers undefined when the binding is missing or fails", () =>
+    Effect.gen(function* () {
+      const failing = {
+        get: () => ({ fetch: () => Promise.reject(new Error("down")) }),
+        idFromName: (name: string) => ({ name }),
+      } as unknown as DurableObjectNamespace;
+      expect(
+        yield* Containers.make({}).probe("renderer", "/health", 1000)
+      ).toBeUndefined();
+      expect(
+        yield* Containers.make({ MEDIA_RENDERER: failing }).probe(
           "renderer",
           "/health",
           1000
         )
-      )
-    ).toBeUndefined();
-  });
+      ).toBeUndefined();
+    })
+  );
 
-  test("callers can be given a fake Containers service", async () => {
-    const posted: string[] = [];
-    const fake = Layer.succeed(Containers, {
-      post: (host, request) => {
-        posted.push(`${host} ${request.path}`);
-        return Effect.succeed(Response.json({ fetched: true }));
-      },
-      probe: () => Effect.succeed(undefined),
-    });
-    const response = await Effect.runPromise(
-      fetcherJson("/hop", { url: "https://example.com" }).pipe(
-        Effect.provide(fake)
-      )
-    );
-    expect(await response.json()).toEqual({ fetched: true });
-    expect(posted).toEqual(["fetcher /hop"]);
-  });
+  it.live("callers can be given a fake Containers service", () =>
+    Effect.gen(function* () {
+      const posted: string[] = [];
+      const fake = Layer.succeed(Containers, {
+        post: (host, request) => {
+          posted.push(`${host} ${request.path}`);
+          return Effect.succeed(Response.json({ fetched: true }));
+        },
+        probe: () => Effect.succeed(undefined),
+      });
+      const response = yield* fetcherJson("/hop", {
+        url: "https://example.com",
+      }).pipe(Effect.provide(fake));
+      expect(yield* Effect.promise(() => response.json())).toEqual({
+        fetched: true,
+      });
+      expect(posted).toEqual(["fetcher /hop"]);
+    })
+  );
 });

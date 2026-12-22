@@ -12,7 +12,7 @@ export const CONSENT_ID = "app_consent_01TEAKAPITEST";
 export const API_RESOURCE = "https://teakvault.com/api";
 export const MCP_RESOURCE = "https://teakvault.com/mcp";
 
-const keys = await rsaKeyPair("connect");
+const keys = await Effect.runPromise(rsaKeyPair("connect"));
 const { jwk } = keys;
 
 export const fakeConnectIssuer = () => {
@@ -36,17 +36,19 @@ export const fakeConnectIssuer = () => {
   };
   const sign = (claims: TestClaims = {}) => {
     const now = Math.floor(Date.now() / 1000);
-    return signJwt(privateKey, {
-      iss: CONNECT_ISSUER,
-      aud: API_RESOURCE,
-      sub: USER_ID,
-      sid: CONSENT_ID,
-      client_id: CONNECT_CLIENT,
-      scope: "openid profile email offline_access",
-      iat: now,
-      exp: now + 300,
-      ...claims,
-    });
+    return Effect.runPromise(
+      signJwt(privateKey, {
+        iss: CONNECT_ISSUER,
+        aud: API_RESOURCE,
+        sub: USER_ID,
+        sid: CONSENT_ID,
+        client_id: CONNECT_CLIENT,
+        scope: "openid profile email offline_access",
+        iat: now,
+        exp: now + 300,
+        ...claims,
+      })
+    );
   };
   return { install, restore, sign };
 };

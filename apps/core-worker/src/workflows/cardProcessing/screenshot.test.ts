@@ -1,4 +1,5 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, it } from "@teak/effect-test";
+import { Effect } from "effect";
 import type { FilesOp } from "../../ops";
 import {
   CARD_ID,
@@ -67,28 +68,33 @@ const setup = (
 };
 
 describe("screenshot", () => {
-  test("renders the cached page, stores it, and completes the stage", async () => {
-    const { capture, backend, fakes, history } = setup(linkCard(), {
-      "capture-screenshot": CAPTURED,
-      "fetch-link-page": PAGE,
-    });
+  it.live("renders the cached page, stores it, and completes the stage", () =>
+    Effect.gen(function* () {
+      const { capture, backend, fakes, history } = setup(linkCard(), {
+        "capture-screenshot": CAPTURED,
+        "fetch-link-page": PAGE,
+      });
 
-    expect(await capture()).toEqual({ status: "captured" });
-    const params = fakes.calls.find((call) => call.op === "capture-screenshot")
-      ?.params as Record<string, string>;
-    expect(params.destinationKey).toContain(`/${CARD_ID}/screenshot/`);
-    expect(backend.callsTo("registerObject")[0]?.args).toEqual({
-      key: params.destinationKey,
-      userId: USER_ID,
-    });
-    expect(backend.callsTo("updateCardScreenshot")[0]?.args).toMatchObject({
-      screenshotBytes: CAPTURED_BYTES,
-      screenshotHeight: 900,
-      screenshotStorageKey: params.destinationKey,
-      screenshotWidth: 1440,
-    });
-    expect(history()).toEqual(["in_progress", "completed"]);
-  });
+      expect(yield* Effect.promise(() => capture())).toEqual({
+        status: "captured",
+      });
+      const params = fakes.calls.find(
+        (call) => call.op === "capture-screenshot"
+      )?.params as Record<string, string>;
+      expect(params.destinationKey).toContain(`/${CARD_ID}/screenshot/`);
+      expect(backend.callsTo("registerObject")[0]?.args).toEqual({
+        key: params.destinationKey,
+        userId: USER_ID,
+      });
+      expect(backend.callsTo("updateCardScreenshot")[0]?.args).toMatchObject({
+        screenshotBytes: CAPTURED_BYTES,
+        screenshotHeight: 900,
+        screenshotStorageKey: params.destinationKey,
+        screenshotWidth: 1440,
+      });
+      expect(history()).toEqual(["in_progress", "completed"]);
+    })
+  );
 
   const ARCHIVE_KEY = `users/u/cards/${CARD_ID}/page-archive/r1-archive.html`;
   const archivedCard = (kind: "full" | "text_only") =>
@@ -96,26 +102,32 @@ describe("screenshot", () => {
       pageArchive: { kind, storageKey: ARCHIVE_KEY },
     });
 
-  test("falls back to the page when the saved copy is declined, under the same key", async () => {
-    const { capture, backend, fakes } = setup(archivedCard("full"), {
-      "capture-screenshot": (params) =>
-        params.archiveKey
-          ? { declined: "NOT_FOUND", message: "source_not_found" }
-          : CAPTURED,
-      "fetch-link-page": PAGE,
-    });
+  it.live(
+    "falls back to the page when the saved copy is declined, under the same key",
+    () =>
+      Effect.gen(function* () {
+        const { capture, backend, fakes } = setup(archivedCard("full"), {
+          "capture-screenshot": (params) =>
+            params.archiveKey
+              ? { declined: "NOT_FOUND", message: "source_not_found" }
+              : CAPTURED,
+          "fetch-link-page": PAGE,
+        });
 
-    expect(await capture()).toEqual({ status: "captured" });
-    expect(fakes.opsCalled()).toEqual([
-      "capture-screenshot",
-      "fetch-link-page",
-      "capture-screenshot",
-    ]);
-    const [fromCopy, fromPage] = fakes.calls
-      .filter((call) => call.op === "capture-screenshot")
-      .map((call) => call.params as Record<string, string>);
-    expect(fromPage?.htmlGzipBase64).toBeDefined();
-    expect(fromPage?.destinationKey).toBe(fromCopy?.destinationKey);
-    expect(backend.callsTo("registerObject")).toHaveLength(1);
-  });
+        expect(yield* Effect.promise(() => capture())).toEqual({
+          status: "captured",
+        });
+        expect(fakes.opsCalled()).toEqual([
+          "capture-screenshot",
+          "fetch-link-page",
+          "capture-screenshot",
+        ]);
+        const [fromCopy, fromPage] = fakes.calls
+          .filter((call) => call.op === "capture-screenshot")
+          .map((call) => call.params as Record<string, string>);
+        expect(fromPage?.htmlGzipBase64).toBeDefined();
+        expect(fromPage?.destinationKey).toBe(fromCopy?.destinationKey);
+        expect(backend.callsTo("registerObject")).toHaveLength(1);
+      })
+  );
 });

@@ -1,4 +1,5 @@
-import { afterEach, describe, expect, setSystemTime, test } from "bun:test";
+import { setSystemTime } from "bun:test";
+import { afterEach, describe, expect, it } from "@teak/effect-test";
 import { Effect } from "effect";
 import { unzipSync } from "fflate";
 import { runStep } from "../../test/cardProcessingKit";
@@ -160,123 +161,137 @@ afterEach(() => {
 });
 
 describe("runExport", () => {
-  test("a library over the card cap fails the job before the archive", async () => {
-    const backend = exportBackend([card("c1")]);
-    const test = setup(backend, {
-      handlers: {
-        getExportSnapshotPage: () => ({
-          addedBytes: 0,
-          cardIds: Array.from({ length: 10_001 }, (_, index) => `c${index}`),
-          cursor: null,
-          isDone: true,
-        }),
-      },
-    });
-
-    expect(
-      await runStep(runExport(test.run, { backend: test.backend }))
-    ).toEqual({
-      status: "failed",
-    });
-
-    expect(backend.job).toMatchObject({
-      failureClass: "cap_exceeded",
-      status: "failed",
-    });
-    expect(test.bucket.objects.has(ARTIFACT_KEY)).toBe(false);
-  });
-
-  test("the archive and its manifest are what the cards hold", async () => {
-    const seeded = (): FakeCard[] => [
-      {
-        ...card("c5", "photo one.png"),
-        aiSummary: "A tiny square",
-        aiTags: ["square"],
-        folderIds: ["f1", "f2"],
-        isFavorited: true,
-        notes: 'first, "quoted"',
-        tags: ["design", "secret"],
-      },
-      { ...card("c4"), content: "Line one\nLine two", tags: ["a,b"] },
-      { ...card("c3"), isDeleted: true },
-      {
-        ...card("c2"),
-        content: "https://example.com/page",
-        type: "link",
-        url: "https://example.com/page",
-      },
-      { ...card("c1", "missing.pdf"), type: "document" },
-    ];
-    const folders = [
-      { id: "f1", name: "Work" },
-      { id: "f2", name: "Ideas" },
-    ];
-    const build = async () => {
-      setSystemTime(new Date("2026-10-16T12:00:00.000Z"));
-      const backend = exportBackend(seeded(), { folders, pageSize: 2 });
-      const test = setup(backend);
-      test.bucket.objects.set("users/u1/cards/c5/file/photo one.png", {
-        bytes: makePng(2, 2),
+  it.live("a library over the card cap fails the job before the archive", () =>
+    Effect.gen(function* () {
+      const backend = exportBackend([card("c1")]);
+      const test = setup(backend, {
+        handlers: {
+          getExportSnapshotPage: () => ({
+            addedBytes: 0,
+            cardIds: Array.from({ length: 10_001 }, (_, index) => `c${index}`),
+            cursor: null,
+            isDone: true,
+          }),
+        },
       });
-      await runStep(runExport(test.run, { backend: test.backend }));
-      return {
-        artifact: test.bucket.storedBytes(ARTIFACT_KEY) as Uint8Array,
-        job: backend.job,
-        manifests: test.bucket.puts
-          .filter((put) => put.key === MANIFEST_KEY)
-          .map((put) => new TextDecoder().decode(put.bytes)),
-      };
-    };
 
-    const stepState = await build();
-    const again = await build();
+      expect(
+        yield* Effect.promise(() =>
+          runStep(runExport(test.run, { backend: test.backend }))
+        )
+      ).toEqual({
+        status: "failed",
+      });
 
-    expect(stepState.manifests).toHaveLength(2);
-    expect(again.artifact).toEqual(stepState.artifact);
-    const entries = archiveEntries(stepState.artifact);
-    expect(Object.keys(entries)).toEqual([
-      "manifest.json",
-      "cards.json",
-      "bookmarks.html",
-      "cards.csv",
-      "files/c5-photo-one.png",
-    ]);
-    expect(stepState.job).toMatchObject({
-      cardCount: 4,
-      filesIncluded: 1,
-      filesOmitted: 1,
-    });
-  });
-  test("a cancel that lands while the archive builds deletes the built archive", async () => {
-    const backend = exportBackend([card("c1", "kept.png")]);
-    const test = setup(backend);
-    test.bucket.objects.set("users/u1/cards/c1/file/kept.png", {
-      bytes: makePng(1, 1),
-    });
+      expect(backend.job).toMatchObject({
+        failureClass: "cap_exceeded",
+        status: "failed",
+      });
+      expect(test.bucket.objects.has(ARTIFACT_KEY)).toBe(false);
+    })
+  );
 
-    expect(
-      await runStep(
-        runExport(test.run, {
-          backend: test.backend,
-          ops: (spec) =>
-            filesOp(test.env, spec).pipe(
-              Effect.tap(() =>
-                Effect.sync(() => {
-                  if (spec.op === "build-export") {
-                    backend.job.cancelRequested = true;
-                  }
-                })
-              )
-            ),
-        })
-      )
-    ).toEqual({ status: "canceled" });
+  it.live("the archive and its manifest are what the cards hold", () =>
+    Effect.gen(function* () {
+      const seeded = (): FakeCard[] => [
+        {
+          ...card("c5", "photo one.png"),
+          aiSummary: "A tiny square",
+          aiTags: ["square"],
+          folderIds: ["f1", "f2"],
+          isFavorited: true,
+          notes: 'first, "quoted"',
+          tags: ["design", "secret"],
+        },
+        { ...card("c4"), content: "Line one\nLine two", tags: ["a,b"] },
+        { ...card("c3"), isDeleted: true },
+        {
+          ...card("c2"),
+          content: "https://example.com/page",
+          type: "link",
+          url: "https://example.com/page",
+        },
+        { ...card("c1", "missing.pdf"), type: "document" },
+      ];
+      const folders = [
+        { id: "f1", name: "Work" },
+        { id: "f2", name: "Ideas" },
+      ];
+      const build = Effect.fnUntraced(function* () {
+        setSystemTime(new Date("2026-10-16T12:00:00.000Z"));
+        const backend = exportBackend(seeded(), { folders, pageSize: 2 });
+        const test = setup(backend);
+        test.bucket.objects.set("users/u1/cards/c5/file/photo one.png", {
+          bytes: makePng(2, 2),
+        });
+        yield* Effect.promise(() =>
+          runStep(runExport(test.run, { backend: test.backend }))
+        );
+        return {
+          artifact: test.bucket.storedBytes(ARTIFACT_KEY) as Uint8Array,
+          job: backend.job,
+          manifests: test.bucket.puts
+            .filter((put) => put.key === MANIFEST_KEY)
+            .map((put) => new TextDecoder().decode(put.bytes)),
+        };
+      });
 
-    expect(backend.job.status).toBe("canceled");
-    expect(
-      [...test.bucket.objects.keys()].filter((key) =>
-        key.startsWith(ARTIFACT_KEY)
-      )
-    ).toEqual([]);
-  });
+      const stepState = yield* build();
+      const again = yield* build();
+
+      expect(stepState.manifests).toHaveLength(2);
+      expect(again.artifact).toEqual(stepState.artifact);
+      const entries = archiveEntries(stepState.artifact);
+      expect(Object.keys(entries)).toEqual([
+        "manifest.json",
+        "cards.json",
+        "bookmarks.html",
+        "cards.csv",
+        "files/c5-photo-one.png",
+      ]);
+      expect(stepState.job).toMatchObject({
+        cardCount: 4,
+        filesIncluded: 1,
+        filesOmitted: 1,
+      });
+    })
+  );
+  it.live(
+    "a cancel that lands while the archive builds deletes the built archive",
+    () =>
+      Effect.gen(function* () {
+        const backend = exportBackend([card("c1", "kept.png")]);
+        const test = setup(backend);
+        test.bucket.objects.set("users/u1/cards/c1/file/kept.png", {
+          bytes: makePng(1, 1),
+        });
+
+        expect(
+          yield* Effect.promise(() =>
+            runStep(
+              runExport(test.run, {
+                backend: test.backend,
+                ops: (spec) =>
+                  filesOp(test.env, spec).pipe(
+                    Effect.tap(() =>
+                      Effect.sync(() => {
+                        if (spec.op === "build-export") {
+                          backend.job.cancelRequested = true;
+                        }
+                      })
+                    )
+                  ),
+              })
+            )
+          )
+        ).toEqual({ status: "canceled" });
+
+        expect(backend.job.status).toBe("canceled");
+        expect(
+          [...test.bucket.objects.keys()].filter((key) =>
+            key.startsWith(ARTIFACT_KEY)
+          )
+        ).toEqual([]);
+      })
+  );
 });

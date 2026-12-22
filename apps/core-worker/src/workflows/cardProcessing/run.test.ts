@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, it } from "@teak/effect-test";
 import { Effect } from "effect";
 import { SCRAPE_ELEMENTS } from "../../linkPreview/selectors";
 import type { FilesOp } from "../../ops";
@@ -15,6 +15,7 @@ import {
   testEnv,
   textMetadataAnswer,
 } from "../../test/cardProcessingKit";
+import { failureText } from "../../test/effects";
 import { createFakeStep } from "../../test/fakeStep";
 import { TEST_VAULT } from "../../test/fakeVault";
 import { opError } from "../../test/opsHarness";
@@ -22,14 +23,16 @@ import { FakeBucket } from "../../test/testsupport";
 import type { CardProcessingDeps } from "./context";
 import { AI_CAPACITY_RETRIES, runCardProcessing } from "./run";
 
-const gzipBase64 = async (text: string) => {
+const gzipBase64 = Effect.fnUntraced(function* (text: string) {
   const bytes = new Uint8Array(
-    await new Response(
-      new Blob([text]).stream().pipeThrough(new CompressionStream("gzip"))
-    ).arrayBuffer()
+    yield* Effect.promise(() =>
+      new Response(
+        new Blob([text]).stream().pipeThrough(new CompressionStream("gzip"))
+      ).arrayBuffer()
+    )
   );
   return btoa(String.fromCharCode(...bytes));
-};
+});
 
 const PAGE_HTML = `<html><head>
   <title>Fallback</title>
@@ -37,15 +40,17 @@ const PAGE_HTML = `<html><head>
   <meta property="og:description" content="About good things">
 </head><body></body></html>`;
 
-const linkPage = async () => ({
-  data: {
-    charset: "utf-8",
-    fetched: true,
-    htmlGzipBase64: await gzipBase64(PAGE_HTML),
-    pageUrl: "https://example.com/article",
-    selectors: buildSelectorResultsFromHtml(PAGE_HTML, SCRAPE_ELEMENTS),
-    source: "static",
-  },
+const linkPage = Effect.fnUntraced(function* () {
+  return {
+    data: {
+      charset: "utf-8",
+      fetched: true,
+      htmlGzipBase64: yield* gzipBase64(PAGE_HTML),
+      pageUrl: "https://example.com/article",
+      selectors: buildSelectorResultsFromHtml(PAGE_HTML, SCRAPE_ELEMENTS),
+      source: "static",
+    },
+  };
 });
 
 const clefAnswer = (decision: null) => ({
@@ -147,113 +152,125 @@ const linkCard = (url = "https://example.com/article") =>
   });
 
 describe("card processing", () => {
-  test("a text card: classify, then metadata, each marked in progress first", async () => {
-    const card = makeCard({ content: "Notes about typography" });
-    const { backend, fakeStep, ops, run } = setup(card, {
-      "generate-text-metadata": textMetadataAnswer(["type", "fonts"]),
-    });
+  it.live(
+    "a text card: classify, then metadata, each marked in progress first",
+    () =>
+      Effect.gen(function* () {
+        const card = makeCard({ content: "Notes about typography" });
+        const { backend, fakeStep, ops, run } = setup(card, {
+          "generate-text-metadata": textMetadataAnswer(["type", "fonts"]),
+        });
 
-    const result = await run();
+        const result = yield* Effect.promise(() => run());
 
-    expect(fakeStep.names()).toEqual([
-      "load card",
-      "classify",
-      "generate metadata",
-      "emit completion",
-      "report complete",
-    ]);
-    expect(stageHistory(backend.stageWrites, "classify")).toEqual([
-      "in_progress",
-      "completed",
-    ]);
-    expect(stageHistory(backend.stageWrites, "metadata")).toEqual([
-      "in_progress",
-      "completed",
-    ]);
-    expect(card.aiTags).toEqual(["type", "fonts"]);
-    expect(ops.opsCalled()).toEqual([
-      "decide-card-type",
-      "generate-text-metadata",
-    ]);
-    expect(result).toMatchObject({
-      classification: { type: "text" },
-      metadata: { aiTagsCount: 2, mode: "completed" },
-      mode: "completed",
-    });
-    expect(reported(backend)).toEqual(["complete"]);
-  });
+        expect(fakeStep.names()).toEqual([
+          "load card",
+          "classify",
+          "generate metadata",
+          "emit completion",
+          "report complete",
+        ]);
+        expect(stageHistory(backend.stageWrites, "classify")).toEqual([
+          "in_progress",
+          "completed",
+        ]);
+        expect(stageHistory(backend.stageWrites, "metadata")).toEqual([
+          "in_progress",
+          "completed",
+        ]);
+        expect(card.aiTags).toEqual(["type", "fonts"]);
+        expect(ops.opsCalled()).toEqual([
+          "decide-card-type",
+          "generate-text-metadata",
+        ]);
+        expect(result).toMatchObject({
+          classification: { type: "text" },
+          metadata: { aiTagsCount: 2, mode: "completed" },
+          mode: "completed",
+        });
+        expect(reported(backend)).toEqual(["complete"]);
+      })
+  );
 
-  test("every card-processing write carries the run's revision", async () => {
-    const { backend, run } = setup(makeCard({ content: "Some text" }), {
-      "generate-text-metadata": textMetadataAnswer(),
-    });
-    await run();
-    const writes = backend.calls.filter(
-      (call) => call.kind === "mutation" && call.name !== "completeDispatch"
-    );
-    expect(writes.length).toBeGreaterThan(0);
-    for (const write of writes) {
-      expect(write.guard).toEqual({ cardId: CARD_ID, rev: 1 });
-    }
-  });
+  it.live("every card-processing write carries the run's revision", () =>
+    Effect.gen(function* () {
+      const { backend, run } = setup(makeCard({ content: "Some text" }), {
+        "generate-text-metadata": textMetadataAnswer(),
+      });
+      yield* Effect.promise(() => run());
+      const writes = backend.calls.filter(
+        (call) => call.kind === "mutation" && call.name !== "completeDispatch"
+      );
+      expect(writes.length).toBeGreaterThan(0);
+      for (const write of writes) {
+        expect(write.guard).toEqual({ cardId: CARD_ID, rev: 1 });
+      }
+    })
+  );
 
-  test("a link card: metadata, categorization, AI metadata, then its screenshot", async () => {
-    const card = linkCard();
-    const page = await linkPage();
-    const { backend, fakeStep, ops, run } = setup(card, {
-      "capture-screenshot": { data: { height: 900, width: 1440 } },
-      "extract-image-text": { data: { text: "A good article\nRead more" } },
-      "fetch-link-page": page,
-      "generate-link-metadata": textMetadataAnswer(["article"]),
-    });
+  it.live(
+    "a link card: metadata, categorization, AI metadata, then its screenshot",
+    () =>
+      Effect.gen(function* () {
+        const card = linkCard();
+        const page = yield* linkPage();
+        const { backend, fakeStep, ops, run } = setup(card, {
+          "capture-screenshot": { data: { height: 900, width: 1440 } },
+          "extract-image-text": { data: { text: "A good article\nRead more" } },
+          "fetch-link-page": page,
+          "generate-link-metadata": textMetadataAnswer(["article"]),
+        });
 
-    await run();
+        yield* Effect.promise(() => run());
 
-    expect(fakeStep.names()).toEqual([
-      "load card",
-      "classify",
-      "fetch link metadata",
-      "categorize",
-      "generate metadata",
-      "emit completion",
-      "archive page",
-      "capture screenshot",
-      "read link image text",
-      "extract article",
-      "report complete",
-    ]);
-    const screenshotKey = (
-      card.metadata as { linkPreview: { screenshotStorageKey: string } }
-    ).linkPreview.screenshotStorageKey;
-    expect(
-      ops.calls
-        .filter((call) => call.op === "extract-image-text")
-        .map((call) => call.params.sourceKey)
-    ).toEqual([screenshotKey]);
-    expect(card.aiOcrText).toBe("A good article\nRead more");
-    expect(card.ocrCheckedAt).toEqual(expect.any(Number));
-    expect(
-      (card.metadata as { linkPreview: { title: string } }).linkPreview.title
-    ).toBe("A good article");
-    expect(stageHistory(backend.stageWrites, "categorize")).toEqual([
-      "in_progress",
-      "completed",
-    ]);
-    expect(stageHistory(backend.stageWrites, "screenshot")).toEqual([
-      "in_progress",
-      "completed",
-    ]);
-    expect(ops.opsCalled().filter((op) => op === "fetch-link-page")).toEqual([
-      "fetch-link-page",
-      "fetch-link-page",
-    ]);
-    const capture = ops.calls.find((call) => call.op === "capture-screenshot");
-    expect(capture?.params).toEqual({
-      archiveKey: (card.pageArchive as { storageKey: string }).storageKey,
-      destinationKey: expect.stringContaining("/screenshot/"),
-    });
-    expect(backend.callsTo("updateCardScreenshot")).toHaveLength(1);
-  });
+        expect(fakeStep.names()).toEqual([
+          "load card",
+          "classify",
+          "fetch link metadata",
+          "categorize",
+          "generate metadata",
+          "emit completion",
+          "archive page",
+          "capture screenshot",
+          "read link image text",
+          "extract article",
+          "report complete",
+        ]);
+        const screenshotKey = (
+          card.metadata as { linkPreview: { screenshotStorageKey: string } }
+        ).linkPreview.screenshotStorageKey;
+        expect(
+          ops.calls
+            .filter((call) => call.op === "extract-image-text")
+            .map((call) => call.params.sourceKey)
+        ).toEqual([screenshotKey]);
+        expect(card.aiOcrText).toBe("A good article\nRead more");
+        expect(card.ocrCheckedAt).toEqual(expect.any(Number));
+        expect(
+          (card.metadata as { linkPreview: { title: string } }).linkPreview
+            .title
+        ).toBe("A good article");
+        expect(stageHistory(backend.stageWrites, "categorize")).toEqual([
+          "in_progress",
+          "completed",
+        ]);
+        expect(stageHistory(backend.stageWrites, "screenshot")).toEqual([
+          "in_progress",
+          "completed",
+        ]);
+        expect(
+          ops.opsCalled().filter((op) => op === "fetch-link-page")
+        ).toEqual(["fetch-link-page", "fetch-link-page"]);
+        const capture = ops.calls.find(
+          (call) => call.op === "capture-screenshot"
+        );
+        expect(capture?.params).toEqual({
+          archiveKey: (card.pageArchive as { storageKey: string }).storageKey,
+          destinationKey: expect.stringContaining("/screenshot/"),
+        });
+        expect(backend.callsTo("updateCardScreenshot")).toHaveLength(1);
+      })
+  );
 
   const EPISODE_HTML = `<html><head>
   <title>Episode 42</title>
@@ -270,7 +287,7 @@ describe("card processing", () => {
         : new Response("missing", { status: 404 })
     );
 
-  const podcastRun = async (
+  const podcastRun = Effect.fnUntraced(function* (
     step?: Parameters<typeof createFakeStep>[0],
     processAudio: OpAnswer | (() => OpAnswer) = {
       data: {
@@ -278,7 +295,7 @@ describe("card processing", () => {
         transcript: { status: "completed", text: "Today, leaves." },
       },
     }
-  ) => {
+  ) {
     const card = linkCard("https://example.com/podcast/episode-42");
     const ctx = setup(
       card,
@@ -290,7 +307,7 @@ describe("card processing", () => {
           data: {
             charset: "utf-8",
             fetched: true,
-            htmlGzipBase64: await gzipBase64(EPISODE_HTML),
+            htmlGzipBase64: yield* gzipBase64(EPISODE_HTML),
             pageUrl: "https://example.com/podcast/episode-42",
             selectors: buildSelectorResultsFromHtml(
               EPISODE_HTML,
@@ -309,64 +326,70 @@ describe("card processing", () => {
       }
     );
     return { card, ...ctx };
-  };
-
-  test("a podcast link's transcript comes after the run has completed", async () => {
-    const { card, backend, fakeStep, run } = await podcastRun();
-
-    const result = await run();
-
-    expect(
-      (card.metadata as { linkCategory: { category: string } }).linkCategory
-        .category
-    ).toBe("podcast");
-    expect(fakeStep.names()).toEqual([
-      "load card",
-      "classify",
-      "fetch link metadata",
-      "categorize",
-      "generate metadata",
-      "emit completion",
-      "find podcast episode",
-      "transcribe podcast",
-      "archive page",
-      "capture screenshot",
-      "read link image text",
-      "extract article",
-      "report complete",
-    ]);
-    expect(
-      Object.values(card.processingStatus ?? {}).map((stage) => stage.status)
-    ).not.toContain("in_progress");
-    expect(
-      fakeStep.records.find((record) => record.name === "transcribe podcast")
-    ).toMatchObject({ outcome: "ok" });
-    expect(card.aiTranscript).toBe("Today, leaves.");
-    expect(card.workflowArtifactKeys).toEqual([]);
-    expect(result).toMatchObject({ mode: "completed" });
-    expect(reported(backend)).toEqual(["complete"]);
   });
+
+  it.live("a podcast link's transcript comes after the run has completed", () =>
+    Effect.gen(function* () {
+      const { card, backend, fakeStep, run } = yield* podcastRun();
+
+      const result = yield* Effect.promise(() => run());
+
+      expect(
+        (card.metadata as { linkCategory: { category: string } }).linkCategory
+          .category
+      ).toBe("podcast");
+      expect(fakeStep.names()).toEqual([
+        "load card",
+        "classify",
+        "fetch link metadata",
+        "categorize",
+        "generate metadata",
+        "emit completion",
+        "find podcast episode",
+        "transcribe podcast",
+        "archive page",
+        "capture screenshot",
+        "read link image text",
+        "extract article",
+        "report complete",
+      ]);
+      expect(
+        Object.values(card.processingStatus ?? {}).map((stage) => stage.status)
+      ).not.toContain("in_progress");
+      expect(
+        fakeStep.records.find((record) => record.name === "transcribe podcast")
+      ).toMatchObject({ outcome: "ok" });
+      expect(card.aiTranscript).toBe("Today, leaves.");
+      expect(card.workflowArtifactKeys).toEqual([]);
+      expect(result).toMatchObject({ mode: "completed" });
+      expect(reported(backend)).toEqual(["complete"]);
+    })
+  );
 
   const finalError = (message: string) =>
     Object.assign(new Error(message), { name: "NonRetryableError" });
 
-  test("a screenshot that fails for good is recorded failed and the run completes", async () => {
-    const card = linkCard();
-    const { backend, run } = setup(card, {
-      "capture-screenshot": { throws: finalError("renderer_refused") },
-      "fetch-link-page": await linkPage(),
-      "generate-link-metadata": textMetadataAnswer(["article"]),
-    });
+  it.live(
+    "a screenshot that fails for good is recorded failed and the run completes",
+    () =>
+      Effect.gen(function* () {
+        const card = linkCard();
+        const { backend, run } = setup(card, {
+          "capture-screenshot": { throws: finalError("renderer_refused") },
+          "fetch-link-page": yield* linkPage(),
+          "generate-link-metadata": textMetadataAnswer(["article"]),
+        });
 
-    const result = await run();
+        const result = yield* Effect.promise(() => run());
 
-    expect(result).toMatchObject({ mode: "completed" });
-    expect(card.processingStatus?.screenshot).toMatchObject({
-      error: "screenshot_error",
-      status: "failed",
-    });
-    expect(reported(backend)).toEqual(["complete"]);
-  });
+        expect(result).toMatchObject({ mode: "completed" });
+        expect(card.processingStatus?.screenshot).toMatchObject({
+          error: "screenshot_error",
+          status: "failed",
+        });
+        expect(reported(backend)).toEqual(["complete"]);
+      })
+  );
 
   const refreshedLink = () =>
     makeCard({
@@ -380,412 +403,473 @@ describe("card processing", () => {
       },
     });
 
-  test("a refresh that can't read the page keeps the stored preview and finishes", async () => {
-    const card = refreshedLink();
-    const { backend, fakeStep, ops, run } = setup(
-      card,
-      {
-        "capture-screenshot": { data: { height: 900, width: 1440 } },
-        "fetch-link-page": { declined: "RENDERER_UNAVAILABLE" },
-        "generate-link-metadata": textMetadataAnswer(["article"]),
-      },
-      { refresh: true }
-    );
-
-    expect(await run()).toMatchObject({ mode: "completed" });
-    expect(
-      ops.opsCalled().filter((op) => op === "fetch-link-page").length
-    ).toBeGreaterThan(2);
-    expect(fakeStep.names()).toContain("keep link preview after refresh");
-    expect(card.metadataStatus).toBe("completed");
-    expect(
-      (card.metadata as { linkPreview: { title: string } }).linkPreview.title
-    ).toBe("Stored title");
-    expect(card.processingStatus?.categorize?.status).toBe("completed");
-    expect(reported(backend)).toEqual(["complete"]);
-  });
-
-  test("a metadata-only run regenerates the AI metadata and nothing else", async () => {
-    const card = makeCard({
-      content: "https://example.com/article",
-      metadata: { linkPreview: { status: "success", title: "Kept" } },
-      processingStatus: {
-        categorize: { status: "completed" },
-        classify: { confidence: 0.9, status: "completed" },
-        metadata: { status: "pending" },
-        renderables: { status: "completed" },
-        screenshot: { status: "completed" },
-      },
-      type: "link",
-      url: "https://example.com/article",
-    });
-    const { backend, fakeStep, ops, run } = setup(
-      card,
-      { "generate-link-metadata": textMetadataAnswer(["article"]) },
-      { metadataOnly: true }
-    );
-
-    await run();
-
-    expect(fakeStep.names()).toEqual([
-      "load card",
-      "generate metadata",
-      "report complete",
-    ]);
-    expect(ops.opsCalled()).toEqual(["generate-link-metadata"]);
-    expect(card.aiTags).toEqual(["article"]);
-    expect(
-      backend.stageWrites.filter((write) => write.stage !== "metadata")
-    ).toEqual([]);
-  });
-
-  test("an image card: renderables, palette, then metadata, one after another", async () => {
-    const card = makeCard({
-      fileKey: "users/x/cards/c/file/a.png",
-      fileMetadata: {
-        fileName: "a.png",
-        height: 600,
-        mimeType: "image/png",
-        width: 800,
-      },
-      processingStatus: {
-        categorize: { status: "completed" },
-        classify: { confidence: 0.97, status: "completed" },
-        metadata: { status: "pending" },
-        renderables: { status: "pending" },
-      },
-      type: "image",
-    });
-    const { backend, fakeStep, run } = setup(card, {
-      "analyze-image": {
-        data: { height: 600, palette: ["#112233"], width: 800 },
-      },
-      "generate-image-metadata": {
-        data: { summary: "A photo", tags: ["sky"] },
-      },
-    });
-
-    await run();
-
-    expect(fakeStep.names()).toEqual([
-      "load card",
-      "generate renderables",
-      "extract palette",
-      "generate metadata",
-      "emit completion",
-      "report complete",
-    ]);
-    expect(stageHistory(backend.stageWrites, "renderables")).toEqual([
-      "in_progress",
-      "completed",
-    ]);
-    expect(card.aiSummary).toBe("A photo");
-  });
-
-  test("a video card: its thumbnail before metadata, which reads it", async () => {
-    const card = makeCard({
-      fileKey: "users/x/cards/c/file/a.mp4",
-      fileMetadata: { fileName: "a.mp4", mimeType: "video/mp4" },
-      processingStatus: {
-        classify: { status: "completed" },
-        metadata: { status: "pending" },
-        renderables: { status: "pending" },
-      },
-      type: "video",
-    });
-    const { fakeStep, ops, run } = setup(card, {
-      "extract-video-frame": {
-        data: {
-          durationSeconds: 12,
-          facts: null,
-          originalHeight: 720,
-          originalWidth: 1280,
-          palette: [],
-          scrub: null,
-        },
-      },
-      "generate-image-metadata": {
-        data: { summary: "A clip", tags: ["clip"] },
-      },
-      "process-audio": {
-        data: {
-          facts: { durationSeconds: 12 },
-          peaks: null,
-          transcript: { reason: "no_audio", status: "skipped" },
-        },
-      },
-    });
-
-    await run();
-
-    expect(fakeStep.names()).toEqual([
-      "load card",
-      "generate renderables",
-      "generate metadata",
-      "emit completion",
-      "report complete",
-    ]);
-    const frame = ops.calls.find((call) => call.op === "extract-video-frame");
-    const metadata = ops.calls.find(
-      (call) => call.op === "generate-image-metadata"
-    );
-    expect(metadata?.params.sourceKey).toBe(frame?.params.destinationKey);
-  });
-
-  test("an audio card: its transcript becomes the metadata", async () => {
-    const card = makeCard({
-      fileKey: "users/x/cards/c/file/a.m4a",
-      fileMetadata: { fileName: "a.m4a", mimeType: "audio/mp4" },
-      type: "audio",
-    });
-    const { fakeStep, run } = setup(card, {
-      "generate-text-metadata": textMetadataAnswer(["podcast"]),
-      "process-audio": {
-        data: {
-          facts: { durationSeconds: 95 },
-          peaks: null,
-          transcript: {
-            status: "completed",
-            text: "Welcome to the show about gardens.",
-          },
-        },
-      },
-    });
-
-    await run();
-
-    expect(fakeStep.names()).toEqual([
-      "load card",
-      "classify",
-      "generate metadata",
-      "emit completion",
-      "report complete",
-    ]);
-    expect(card.aiTranscript).toBe("Welcome to the show about gardens.");
-    expect(card.aiTags).toEqual(["podcast"]);
-  });
-
-  test("a document card: metadata and renderables run side by side", async () => {
-    const card = makeCard({
-      fileKey: "users/x/cards/c/file/a.pdf",
-      fileMetadata: { fileName: "a.pdf", mimeType: "application/pdf" },
-      processingStatus: {
-        classify: { status: "completed" },
-        metadata: { status: "pending" },
-        renderables: { status: "pending" },
-      },
-      type: "document",
-    });
-    let renderStarted: () => void = () => undefined;
-    const rendering = new Promise<void>((resolve) => {
-      renderStarted = resolve;
-    });
-    let metadataStarted: () => void = () => undefined;
-    const generating = new Promise<void>((resolve) => {
-      metadataStarted = resolve;
-    });
-    const answers = createFakeOps({
-      "generate-text-metadata": textMetadataAnswer(["report"]),
-      inspect: {
-        data: {
-          facts: { pageCount: 1 },
-          text: "Quarterly report for the freight team",
-        },
-      },
-      "render-pdf-thumbnail": { data: { height: 1100, width: 850 } },
-    });
-    const gatedOps: typeof answers.ops = (spec) =>
+  it.live(
+    "a refresh that can't read the page keeps the stored preview and finishes",
+    () =>
       Effect.gen(function* () {
-        if (spec.op === "generate-text-metadata") {
-          metadataStarted();
-          yield* Effect.promise(() => rendering);
-        }
-        if (spec.op === "render-pdf-thumbnail") {
-          renderStarted();
-          yield* Effect.promise(() => generating);
-        }
-        return yield* answers.ops(spec);
-      });
-    const backend = createCardVault(card);
-    const fakeStep = createFakeStep();
-    const env = testEnv();
-    await runStep(
-      runCardProcessing(
-        {
-          env,
-          instanceId: `card-${CARD_ID}-1`,
-          params: {
-            cardId: CARD_ID,
-            vault: TEST_VAULT,
-            rev: 1,
+        const card = refreshedLink();
+        const { backend, fakeStep, ops, run } = setup(
+          card,
+          {
+            "capture-screenshot": { data: { height: 900, width: 1440 } },
+            "fetch-link-page": { declined: "RENDERER_UNAVAILABLE" },
+            "generate-link-metadata": textMetadataAnswer(["article"]),
           },
-          step: fakeStep.step,
-        },
-        testDeps(env, backend.binding, gatedOps)
-      )
-    );
+          { refresh: true }
+        );
 
-    expect(fakeStep.names()).toContain("generate metadata");
-    expect(fakeStep.names()).toContain("generate renderables");
-    expect(card.thumbnailKey).toBeString();
-    expect(card.aiTags).toEqual(["report"]);
-    expect(backend.callsTo("saveDocumentText")).toHaveLength(1);
-  });
+        expect(yield* Effect.promise(() => run())).toMatchObject({
+          mode: "completed",
+        });
+        expect(
+          ops.opsCalled().filter((op) => op === "fetch-link-page").length
+        ).toBeGreaterThan(2);
+        expect(fakeStep.names()).toContain("keep link preview after refresh");
+        expect(card.metadataStatus).toBe("completed");
+        expect(
+          (card.metadata as { linkPreview: { title: string } }).linkPreview
+            .title
+        ).toBe("Stored title");
+        expect(card.processingStatus?.categorize?.status).toBe("completed");
+        expect(reported(backend)).toEqual(["complete"]);
+      })
+  );
 
-  test("a failed metadata step waits for the renderables beside it before the run reports", async () => {
-    const card = makeCard({
-      fileKey: "users/x/cards/c/file/a.pdf",
-      fileMetadata: { fileName: "a.pdf", mimeType: "application/pdf" },
-      processingStatus: {
-        classify: { status: "completed" },
-        metadata: { status: "pending" },
-        renderables: { status: "pending" },
-      },
-      type: "document",
-    });
-    let release: () => void = () => undefined;
-    const rendering = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    const answers = createFakeOps({
-      inspect: { data: { text: "" } },
-      "render-pdf-thumbnail": { data: { height: 1100, width: 850 } },
-    });
-    const gatedOps: typeof answers.ops = (spec) =>
+  it.live(
+    "a metadata-only run regenerates the AI metadata and nothing else",
+    () =>
       Effect.gen(function* () {
-        if (spec.op === "render-pdf-thumbnail") {
-          yield* Effect.promise(() => rendering);
-        }
-        return yield* answers.ops(spec);
-      });
-    const broken = Object.assign(new Error("metadata broke"), {
-      name: "NonRetryableError",
-    });
-    const fakeStep = createFakeStep({
-      failures: { "generate metadata": { error: broken, times: 1 } },
-    });
-    const backend = createCardVault(card);
-    const env = testEnv();
-    const running = runStep(
-      runCardProcessing(
-        {
-          env,
-          instanceId: `card-${CARD_ID}-1`,
-          params: {
-            cardId: CARD_ID,
-            vault: TEST_VAULT,
-            rev: 1,
+        const card = makeCard({
+          content: "https://example.com/article",
+          metadata: { linkPreview: { status: "success", title: "Kept" } },
+          processingStatus: {
+            categorize: { status: "completed" },
+            classify: { confidence: 0.9, status: "completed" },
+            metadata: { status: "pending" },
+            renderables: { status: "completed" },
+            screenshot: { status: "completed" },
           },
-          step: fakeStep.step,
+          type: "link",
+          url: "https://example.com/article",
+        });
+        const { backend, fakeStep, ops, run } = setup(
+          card,
+          { "generate-link-metadata": textMetadataAnswer(["article"]) },
+          { metadataOnly: true }
+        );
+
+        yield* Effect.promise(() => run());
+
+        expect(fakeStep.names()).toEqual([
+          "load card",
+          "generate metadata",
+          "report complete",
+        ]);
+        expect(ops.opsCalled()).toEqual(["generate-link-metadata"]);
+        expect(card.aiTags).toEqual(["article"]);
+        expect(
+          backend.stageWrites.filter((write) => write.stage !== "metadata")
+        ).toEqual([]);
+      })
+  );
+
+  it.live(
+    "an image card: renderables, palette, then metadata, one after another",
+    () =>
+      Effect.gen(function* () {
+        const card = makeCard({
+          fileKey: "users/x/cards/c/file/a.png",
+          fileMetadata: {
+            fileName: "a.png",
+            height: 600,
+            mimeType: "image/png",
+            width: 800,
+          },
+          processingStatus: {
+            categorize: { status: "completed" },
+            classify: { confidence: 0.97, status: "completed" },
+            metadata: { status: "pending" },
+            renderables: { status: "pending" },
+          },
+          type: "image",
+        });
+        const { backend, fakeStep, run } = setup(card, {
+          "analyze-image": {
+            data: { height: 600, palette: ["#112233"], width: 800 },
+          },
+          "generate-image-metadata": {
+            data: { summary: "A photo", tags: ["sky"] },
+          },
+        });
+
+        yield* Effect.promise(() => run());
+
+        expect(fakeStep.names()).toEqual([
+          "load card",
+          "generate renderables",
+          "extract palette",
+          "generate metadata",
+          "emit completion",
+          "report complete",
+        ]);
+        expect(stageHistory(backend.stageWrites, "renderables")).toEqual([
+          "in_progress",
+          "completed",
+        ]);
+        expect(card.aiSummary).toBe("A photo");
+      })
+  );
+
+  it.live("a video card: its thumbnail before metadata, which reads it", () =>
+    Effect.gen(function* () {
+      const card = makeCard({
+        fileKey: "users/x/cards/c/file/a.mp4",
+        fileMetadata: { fileName: "a.mp4", mimeType: "video/mp4" },
+        processingStatus: {
+          classify: { status: "completed" },
+          metadata: { status: "pending" },
+          renderables: { status: "pending" },
         },
-        testDeps(env, backend.binding, gatedOps)
-      )
-    );
-    setTimeout(release, 20);
+        type: "video",
+      });
+      const { fakeStep, ops, run } = setup(card, {
+        "extract-video-frame": {
+          data: {
+            durationSeconds: 12,
+            facts: null,
+            originalHeight: 720,
+            originalWidth: 1280,
+            palette: [],
+            scrub: null,
+          },
+        },
+        "generate-image-metadata": {
+          data: { summary: "A clip", tags: ["clip"] },
+        },
+        "process-audio": {
+          data: {
+            facts: { durationSeconds: 12 },
+            peaks: null,
+            transcript: { reason: "no_audio", status: "skipped" },
+          },
+        },
+      });
 
-    await expect(running).rejects.toThrow("metadata broke");
-    const names = fakeStep.names();
-    expect(names).toContain("generate renderables");
-    expect(names.indexOf("generate renderables")).toBeLessThan(
-      names.indexOf("report errored")
-    );
-    expect(card.thumbnailKey).toBeString();
-    expect(card.processingStatus?.renderables?.status).toBe("completed");
-    expect(reported(backend)).toEqual(["errored"]);
-  });
+      yield* Effect.promise(() => run());
 
-  test("Workers AI capacity retries the metadata step 30 s longer each time", async () => {
-    let calls = 0;
-    const card = makeCard({ content: "Busy day" });
-    const { fakeStep, run } = setup(card, {
-      "generate-text-metadata": () => {
-        calls += 1;
-        return calls <= 2
-          ? { throws: opError("AI_CAPACITY") }
-          : textMetadataAnswer(["busy"]);
-      },
-    });
+      expect(fakeStep.names()).toEqual([
+        "load card",
+        "generate renderables",
+        "generate metadata",
+        "emit completion",
+        "report complete",
+      ]);
+      const frame = ops.calls.find((call) => call.op === "extract-video-frame");
+      const metadata = ops.calls.find(
+        (call) => call.op === "generate-image-metadata"
+      );
+      expect(metadata?.params.sourceKey).toBe(frame?.params.destinationKey);
+    })
+  );
 
-    await run();
+  it.live("an audio card: its transcript becomes the metadata", () =>
+    Effect.gen(function* () {
+      const card = makeCard({
+        fileKey: "users/x/cards/c/file/a.m4a",
+        fileMetadata: { fileName: "a.m4a", mimeType: "audio/mp4" },
+        type: "audio",
+      });
+      const { fakeStep, run } = setup(card, {
+        "generate-text-metadata": textMetadataAnswer(["podcast"]),
+        "process-audio": {
+          data: {
+            facts: { durationSeconds: 95 },
+            peaks: null,
+            transcript: {
+              status: "completed",
+              text: "Welcome to the show about gardens.",
+            },
+          },
+        },
+      });
 
-    expect(
-      fakeStep.delays.filter((delay) => delay.name === "generate metadata")
-    ).toEqual([
-      { attempt: 1, delay: "30 seconds", name: "generate metadata" },
-      { attempt: 2, delay: "60 seconds", name: "generate metadata" },
-    ]);
-    expect(card.aiTags).toEqual(["busy"]);
-  });
+      yield* Effect.promise(() => run());
 
-  test("capacity that outlasts the retries leaves the card to the backfill", async () => {
-    const card = makeCard({ content: "Still busy" });
-    const { fakeStep, run } = setup(card, {
-      "generate-text-metadata": {
-        throws: opError("AI_CAPACITY"),
-      },
-    });
+      expect(fakeStep.names()).toEqual([
+        "load card",
+        "classify",
+        "generate metadata",
+        "emit completion",
+        "report complete",
+      ]);
+      expect(card.aiTranscript).toBe("Welcome to the show about gardens.");
+      expect(card.aiTags).toEqual(["podcast"]);
+    })
+  );
 
-    const result = await run();
+  it.live("a document card: metadata and renderables run side by side", () =>
+    Effect.gen(function* () {
+      const card = makeCard({
+        fileKey: "users/x/cards/c/file/a.pdf",
+        fileMetadata: { fileName: "a.pdf", mimeType: "application/pdf" },
+        processingStatus: {
+          classify: { status: "completed" },
+          metadata: { status: "pending" },
+          renderables: { status: "pending" },
+        },
+        type: "document",
+      });
+      let renderStarted: () => void = () => undefined;
+      const rendering = new Promise<void>((resolve) => {
+        renderStarted = resolve;
+      });
+      let metadataStarted: () => void = () => undefined;
+      const generating = new Promise<void>((resolve) => {
+        metadataStarted = resolve;
+      });
+      const answers = createFakeOps({
+        "generate-text-metadata": textMetadataAnswer(["report"]),
+        inspect: {
+          data: {
+            facts: { pageCount: 1 },
+            text: "Quarterly report for the freight team",
+          },
+        },
+        "render-pdf-thumbnail": { data: { height: 1100, width: 850 } },
+      });
+      const gatedOps: typeof answers.ops = (spec) =>
+        Effect.gen(function* () {
+          if (spec.op === "generate-text-metadata") {
+            metadataStarted();
+            yield* Effect.promise(() => rendering);
+          }
+          if (spec.op === "render-pdf-thumbnail") {
+            renderStarted();
+            yield* Effect.promise(() => generating);
+          }
+          return yield* answers.ops(spec);
+        });
+      const backend = createCardVault(card);
+      const fakeStep = createFakeStep();
+      const env = testEnv();
+      yield* Effect.promise(() =>
+        runStep(
+          runCardProcessing(
+            {
+              env,
+              instanceId: `card-${CARD_ID}-1`,
+              params: {
+                cardId: CARD_ID,
+                vault: TEST_VAULT,
+                rev: 1,
+              },
+              step: fakeStep.step,
+            },
+            testDeps(env, backend.binding, gatedOps)
+          )
+        )
+      );
 
-    expect(
-      fakeStep.records.find((record) => record.name === "generate metadata")
-    ).toMatchObject({ attempts: AI_CAPACITY_RETRIES + 1, outcome: "ok" });
-    expect(result).toMatchObject({ metadata: { mode: "deferred" } });
-    expect(card.processingStatus?.metadata?.status).toBe("pending");
-    expect(card.aiTags).toBeUndefined();
-  });
+      expect(fakeStep.names()).toContain("generate metadata");
+      expect(fakeStep.names()).toContain("generate renderables");
+      expect(card.thumbnailKey).toBeString();
+      expect(card.aiTags).toEqual(["report"]);
+      expect(backend.callsTo("saveDocumentText")).toHaveLength(1);
+    })
+  );
 
-  test("AI paused defers to the backfill", async () => {
-    const card = makeCard({ content: "Paused" });
-    const { ops, run } = setup(card, {}, { aiPaused: true });
-    await run();
-    expect(ops.calls).toEqual([]);
-    expect(card.processingStatus?.metadata?.status).toBe("pending");
-  });
+  it.live(
+    "a failed metadata step waits for the renderables beside it before the run reports",
+    () =>
+      Effect.gen(function* () {
+        const card = makeCard({
+          fileKey: "users/x/cards/c/file/a.pdf",
+          fileMetadata: { fileName: "a.pdf", mimeType: "application/pdf" },
+          processingStatus: {
+            classify: { status: "completed" },
+            metadata: { status: "pending" },
+            renderables: { status: "pending" },
+          },
+          type: "document",
+        });
+        let release: () => void = () => undefined;
+        const rendering = new Promise<void>((resolve) => {
+          release = resolve;
+        });
+        const answers = createFakeOps({
+          inspect: { data: { text: "" } },
+          "render-pdf-thumbnail": { data: { height: 1100, width: 850 } },
+        });
+        const gatedOps: typeof answers.ops = (spec) =>
+          Effect.gen(function* () {
+            if (spec.op === "render-pdf-thumbnail") {
+              yield* Effect.promise(() => rendering);
+            }
+            return yield* answers.ops(spec);
+          });
+        const broken = Object.assign(new Error("metadata broke"), {
+          name: "NonRetryableError",
+        });
+        const fakeStep = createFakeStep({
+          failures: { "generate metadata": { error: broken, times: 1 } },
+        });
+        const backend = createCardVault(card);
+        const env = testEnv();
+        const running = runStep(
+          runCardProcessing(
+            {
+              env,
+              instanceId: `card-${CARD_ID}-1`,
+              params: {
+                cardId: CARD_ID,
+                vault: TEST_VAULT,
+                rev: 1,
+              },
+              step: fakeStep.step,
+            },
+            testDeps(env, backend.binding, gatedOps)
+          )
+        );
+        setTimeout(release, 20);
 
-  test("a run whose revision was replaced before it started writes nothing", async () => {
-    const card = makeCard({ content: "Edited", processingRev: 2 });
-    const { backend, fakeStep, run } = setup(card, {}, { rev: 1 });
+        expect(yield* failureText(Effect.promise(() => running))).toContain(
+          "metadata broke"
+        );
+        const names = fakeStep.names();
+        expect(names).toContain("generate renderables");
+        expect(names.indexOf("generate renderables")).toBeLessThan(
+          names.indexOf("report errored")
+        );
+        expect(card.thumbnailKey).toBeString();
+        expect(card.processingStatus?.renderables?.status).toBe("completed");
+        expect(reported(backend)).toEqual(["errored"]);
+      })
+  );
 
-    expect(await run()).toEqual({ mode: "skipped", reason: "superseded" });
-    expect(fakeStep.names()).toEqual(["load card", "report complete"]);
-    expect(
-      backend.calls.filter(
-        (call) => call.kind === "mutation" && call.name !== "completeDispatch"
-      )
-    ).toEqual([]);
-  });
+  it.live(
+    "Workers AI capacity retries the metadata step 30 s longer each time",
+    () =>
+      Effect.gen(function* () {
+        let calls = 0;
+        const card = makeCard({ content: "Busy day" });
+        const { fakeStep, run } = setup(card, {
+          "generate-text-metadata": () => {
+            calls += 1;
+            return calls <= 2
+              ? { throws: opError("AI_CAPACITY") }
+              : textMetadataAnswer(["busy"]);
+          },
+        });
 
-  test("an edit during the run stops it before its next write", async () => {
-    const card = makeCard({ content: "Being edited" });
-    const { backend, run } = setup(card, {
-      "generate-text-metadata": () => {
-        card.processingRev = 2;
-        return textMetadataAnswer();
-      },
-    });
+        yield* Effect.promise(() => run());
 
-    expect(await run()).toEqual({ mode: "skipped", reason: "superseded" });
-    expect(card.aiTags).toBeUndefined();
-    expect(backend.callsTo("updateCardAI")).toHaveLength(1);
-    expect(reported(backend)).toEqual(["complete"]);
-  });
+        expect(
+          fakeStep.delays.filter((delay) => delay.name === "generate metadata")
+        ).toEqual([
+          { attempt: 1, delay: "30 seconds", name: "generate metadata" },
+          { attempt: 2, delay: "60 seconds", name: "generate metadata" },
+        ]);
+        expect(card.aiTags).toEqual(["busy"]);
+      })
+  );
 
-  test("a card deleted before the run starts is skipped", async () => {
-    const { backend, run } = setup(null, {});
-    expect(await run()).toEqual({ mode: "skipped", reason: "card_missing" });
-    expect(reported(backend)).toEqual(["complete"]);
-  });
+  it.live(
+    "capacity that outlasts the retries leaves the card to the backfill",
+    () =>
+      Effect.gen(function* () {
+        const card = makeCard({ content: "Still busy" });
+        const { fakeStep, run } = setup(card, {
+          "generate-text-metadata": {
+            throws: opError("AI_CAPACITY"),
+          },
+        });
 
-  test("a failing stage reports the run errored", async () => {
-    const card = makeCard({ content: "Notes about typography" });
-    const { backend, run } = setup(card, {
-      "generate-text-metadata": { throws: new Error("model down") },
-    });
+        const result = yield* Effect.promise(() => run());
 
-    await expect(run()).rejects.toThrow("model down");
-    expect(reported(backend)).toEqual(["errored"]);
-  });
+        expect(
+          fakeStep.records.find((record) => record.name === "generate metadata")
+        ).toMatchObject({ attempts: AI_CAPACITY_RETRIES + 1, outcome: "ok" });
+        expect(result).toMatchObject({ metadata: { mode: "deferred" } });
+        expect(card.processingStatus?.metadata?.status).toBe("pending");
+        expect(card.aiTags).toBeUndefined();
+      })
+  );
+
+  it.live("AI paused defers to the backfill", () =>
+    Effect.gen(function* () {
+      const card = makeCard({ content: "Paused" });
+      const { ops, run } = setup(card, {}, { aiPaused: true });
+      yield* Effect.promise(() => run());
+      expect(ops.calls).toEqual([]);
+      expect(card.processingStatus?.metadata?.status).toBe("pending");
+    })
+  );
+
+  it.live(
+    "a run whose revision was replaced before it started writes nothing",
+    () =>
+      Effect.gen(function* () {
+        const card = makeCard({ content: "Edited", processingRev: 2 });
+        const { backend, fakeStep, run } = setup(card, {}, { rev: 1 });
+
+        expect(yield* Effect.promise(() => run())).toEqual({
+          mode: "skipped",
+          reason: "superseded",
+        });
+        expect(fakeStep.names()).toEqual(["load card", "report complete"]);
+        expect(
+          backend.calls.filter(
+            (call) =>
+              call.kind === "mutation" && call.name !== "completeDispatch"
+          )
+        ).toEqual([]);
+      })
+  );
+
+  it.live("an edit during the run stops it before its next write", () =>
+    Effect.gen(function* () {
+      const card = makeCard({ content: "Being edited" });
+      const { backend, run } = setup(card, {
+        "generate-text-metadata": () => {
+          card.processingRev = 2;
+          return textMetadataAnswer();
+        },
+      });
+
+      expect(yield* Effect.promise(() => run())).toEqual({
+        mode: "skipped",
+        reason: "superseded",
+      });
+      expect(card.aiTags).toBeUndefined();
+      expect(backend.callsTo("updateCardAI")).toHaveLength(1);
+      expect(reported(backend)).toEqual(["complete"]);
+    })
+  );
+
+  it.live("a card deleted before the run starts is skipped", () =>
+    Effect.gen(function* () {
+      const { backend, run } = setup(null, {});
+      expect(yield* Effect.promise(() => run())).toEqual({
+        mode: "skipped",
+        reason: "card_missing",
+      });
+      expect(reported(backend)).toEqual(["complete"]);
+    })
+  );
+
+  it.live("a failing stage reports the run errored", () =>
+    Effect.gen(function* () {
+      const card = makeCard({ content: "Notes about typography" });
+      const { backend, run } = setup(card, {
+        "generate-text-metadata": { throws: new Error("model down") },
+      });
+
+      expect(yield* failureText(Effect.promise(() => run()))).toContain(
+        "model down"
+      );
+      expect(reported(backend)).toEqual(["errored"]);
+    })
+  );
 });
 
 describe("archive page", () => {
@@ -818,198 +902,226 @@ describe("archive page", () => {
   const archiveCalls = (ops: ReturnType<typeof setup>["ops"]) =>
     ops.calls.filter((call) => call.op === "archive-page");
 
-  test("comes after a link's completion, and records the copy under a key registered first", async () => {
-    const card = makeCard({
-      content: "https://example.com/article",
-      processingStatus: {
-        archive: { status: "pending" },
-        categorize: { status: "pending" },
-        classify: { status: "pending" },
-        metadata: { status: "pending" },
-        renderables: { status: "completed" },
-      },
-      metadataStatus: "pending",
-      type: "link",
-      url: "https://example.com/article",
-    });
-    const { backend, fakeStep, ops, run } = setup(card, {
-      "capture-screenshot": { data: { height: 900, width: 1440 } },
-      "extract-image-text": { data: { text: "" } },
-      "fetch-link-page": await linkPage(),
-      "generate-link-metadata": textMetadataAnswer(["article"]),
-    });
+  it.live(
+    "comes after a link's completion, and records the copy under a key registered first",
+    () =>
+      Effect.gen(function* () {
+        const card = makeCard({
+          content: "https://example.com/article",
+          processingStatus: {
+            archive: { status: "pending" },
+            categorize: { status: "pending" },
+            classify: { status: "pending" },
+            metadata: { status: "pending" },
+            renderables: { status: "completed" },
+          },
+          metadataStatus: "pending",
+          type: "link",
+          url: "https://example.com/article",
+        });
+        const { backend, fakeStep, ops, run } = setup(card, {
+          "capture-screenshot": { data: { height: 900, width: 1440 } },
+          "extract-image-text": { data: { text: "" } },
+          "fetch-link-page": yield* linkPage(),
+          "generate-link-metadata": textMetadataAnswer(["article"]),
+        });
 
-    await run();
+        yield* Effect.promise(() => run());
 
-    expect(fakeStep.names().slice(-5)).toEqual([
-      "archive page",
-      "capture screenshot",
-      "read link image text",
-      "extract article",
-      "report complete",
-    ]);
-    const [call] = archiveCalls(ops);
-    const key = call?.params.destinationKey as string;
-    expect(key).toEndWith("/page-archive/r1-archive.html");
-    expect(call?.params).toMatchObject({ url: "https://example.com/article" });
-    expect(call?.params.snapshotKey).toBeUndefined();
-    expect(
-      backend.callsTo("registerObject").map((registered) => registered.args.key)
-    ).toContain(key);
-    expect(card.pageArchive).toMatchObject({
-      bytes: 2048,
-      kind: "full",
-      source: "server",
-      sourceUrl: "https://example.com/article",
-      storageKey: key,
-    });
-    expect(stageHistory(backend.stageWrites, "archive")).toEqual([
-      "in_progress",
-      "completed",
-    ]);
-  });
+        expect(fakeStep.names().slice(-5)).toEqual([
+          "archive page",
+          "capture screenshot",
+          "read link image text",
+          "extract article",
+          "report complete",
+        ]);
+        const [call] = archiveCalls(ops);
+        const key = call?.params.destinationKey as string;
+        expect(key).toEndWith("/page-archive/r1-archive.html");
+        expect(call?.params).toMatchObject({
+          url: "https://example.com/article",
+        });
+        expect(call?.params.snapshotKey).toBeUndefined();
+        expect(
+          backend
+            .callsTo("registerObject")
+            .map((registered) => registered.args.key)
+        ).toContain(key);
+        expect(card.pageArchive).toMatchObject({
+          bytes: 2048,
+          kind: "full",
+          source: "server",
+          sourceUrl: "https://example.com/article",
+          storageKey: key,
+        });
+        expect(stageHistory(backend.stageWrites, "archive")).toEqual([
+          "in_progress",
+          "completed",
+        ]);
+      })
+  );
 
-  test("uses the extension's snapshot, then lets it go", async () => {
-    const card = processedLink({
-      pendingPageSnapshotAt: ARCHIVED_AT,
-      pendingPageSnapshotKey: SNAPSHOT_KEY,
-    });
-    const { ops, run } = setup(card, {}, { archiveOnly: true });
+  it.live("uses the extension's snapshot, then lets it go", () =>
+    Effect.gen(function* () {
+      const card = processedLink({
+        pendingPageSnapshotAt: ARCHIVED_AT,
+        pendingPageSnapshotKey: SNAPSHOT_KEY,
+      });
+      const { ops, run } = setup(card, {}, { archiveOnly: true });
 
-    await run();
+      yield* Effect.promise(() => run());
 
-    expect(archiveCalls(ops)[0]?.params.snapshotKey).toBe(SNAPSHOT_KEY);
-    expect(card.pageArchive).toMatchObject({ source: "extension" });
-    expect(card.pendingPageSnapshotKey).toBeUndefined();
-  });
+      expect(archiveCalls(ops)[0]?.params.snapshotKey).toBe(SNAPSHOT_KEY);
+      expect(card.pageArchive).toMatchObject({ source: "extension" });
+      expect(card.pendingPageSnapshotKey).toBeUndefined();
+    })
+  );
 
-  test("a page the fetcher can't have fails the stage at once, and the run completes", async () => {
-    const card = processedLink();
-    const { backend, ops, run } = setup(
-      card,
-      { "archive-page": { data: { reason: "blocked_url", stored: false } } },
-      { archiveOnly: true }
-    );
+  it.live(
+    "a page the fetcher can't have fails the stage at once, and the run completes",
+    () =>
+      Effect.gen(function* () {
+        const card = processedLink();
+        const { backend, ops, run } = setup(
+          card,
+          {
+            "archive-page": { data: { reason: "blocked_url", stored: false } },
+          },
+          { archiveOnly: true }
+        );
 
-    await run();
+        yield* Effect.promise(() => run());
 
-    expect(archiveCalls(ops)).toHaveLength(1);
-    expect(card.processingStatus?.archive).toMatchObject({
-      error: "blocked_url",
-      status: "failed",
-    });
-    expect(card.pageArchive).toBeUndefined();
-    expect(reported(backend)).toEqual(["complete"]);
-  });
+        expect(archiveCalls(ops)).toHaveLength(1);
+        expect(card.processingStatus?.archive).toMatchObject({
+          error: "blocked_url",
+          status: "failed",
+        });
+        expect(card.pageArchive).toBeUndefined();
+        expect(reported(backend)).toEqual(["complete"]);
+      })
+  );
 
-  test("a site that is briefly down is asked again 30 seconds later, and its page saved", async () => {
-    const card = processedLink();
-    let calls = 0;
-    const { fakeStep, ops, run } = setup(
-      card,
-      {
-        "archive-page": (params) => {
-          calls += 1;
-          return calls === 1
-            ? { data: { reason: "http_error", status: 503, stored: false } }
-            : archivedPage(params);
-        },
-      },
-      { archiveOnly: true }
-    );
+  it.live(
+    "a site that is briefly down is asked again 30 seconds later, and its page saved",
+    () =>
+      Effect.gen(function* () {
+        const card = processedLink();
+        let calls = 0;
+        const { fakeStep, ops, run } = setup(
+          card,
+          {
+            "archive-page": (params) => {
+              calls += 1;
+              return calls === 1
+                ? { data: { reason: "http_error", status: 503, stored: false } }
+                : archivedPage(params);
+            },
+          },
+          { archiveOnly: true }
+        );
 
-    await run();
+        yield* Effect.promise(() => run());
 
-    expect(archiveCalls(ops)).toHaveLength(2);
-    expect(
-      fakeStep.delays
-        .filter((delay) => delay.name === "archive page")
-        .map((delay) => delay.delay)
-    ).toEqual(["30 seconds"]);
-    expect(card.pageArchive).toMatchObject({ kind: "full" });
-    expect(card.processingStatus?.archive?.status).toBe("completed");
-  });
+        expect(archiveCalls(ops)).toHaveLength(2);
+        expect(
+          fakeStep.delays
+            .filter((delay) => delay.name === "archive page")
+            .map((delay) => delay.delay)
+        ).toEqual(["30 seconds"]);
+        expect(card.pageArchive).toMatchObject({ kind: "full" });
+        expect(card.processingStatus?.archive?.status).toBe("completed");
+      })
+  );
 
-  test("a busy fetcher is retried three times, then the stage fails and the card completes", async () => {
-    const card = makeCard({
-      content: "https://example.com/article",
-      processingStatus: {
-        archive: { status: "pending" },
-        categorize: { status: "pending" },
-        classify: { status: "pending" },
-        metadata: { status: "pending" },
-        renderables: { status: "completed" },
-      },
-      metadataStatus: "pending",
-      type: "link",
-      url: "https://example.com/article",
-    });
-    const { backend, fakeStep, ops, run } = setup(card, {
-      "archive-page": {
-        throws: new Error("files_worker_error:RENDERER_UNAVAILABLE:503:wf"),
-      },
-      "capture-screenshot": { data: { height: 900, width: 1440 } },
-      "extract-image-text": { data: { text: "" } },
-      "fetch-link-page": await linkPage(),
-      "generate-link-metadata": textMetadataAnswer(["article"]),
-    });
+  it.live(
+    "a busy fetcher is retried three times, then the stage fails and the card completes",
+    () =>
+      Effect.gen(function* () {
+        const card = makeCard({
+          content: "https://example.com/article",
+          processingStatus: {
+            archive: { status: "pending" },
+            categorize: { status: "pending" },
+            classify: { status: "pending" },
+            metadata: { status: "pending" },
+            renderables: { status: "completed" },
+          },
+          metadataStatus: "pending",
+          type: "link",
+          url: "https://example.com/article",
+        });
+        const { backend, fakeStep, ops, run } = setup(card, {
+          "archive-page": {
+            throws: new Error("files_worker_error:RENDERER_UNAVAILABLE:503:wf"),
+          },
+          "capture-screenshot": { data: { height: 900, width: 1440 } },
+          "extract-image-text": { data: { text: "" } },
+          "fetch-link-page": yield* linkPage(),
+          "generate-link-metadata": textMetadataAnswer(["article"]),
+        });
 
-    const result = await run();
+        const result = yield* Effect.promise(() => run());
 
-    expect(archiveCalls(ops)).toHaveLength(4);
-    expect(archiveCalls(ops).map((call) => call.params.lean)).toEqual([
-      undefined,
-      undefined,
-      true,
-      true,
-    ]);
-    expect(
-      fakeStep.delays
-        .filter((delay) => delay.name === "archive page")
-        .map((delay) => delay.delay)
-    ).toEqual(["30 seconds", "30 seconds", "30 seconds"]);
-    expect(fakeStep.names().slice(-6)).toEqual([
-      "archive page",
-      "mark archive failed",
-      "capture screenshot",
-      "read link image text",
-      "extract article",
-      "report complete",
-    ]);
-    expect(card.processingStatus?.archive).toMatchObject({
-      error: "unreachable",
-      status: "failed",
-    });
-    expect(card.processingStatus?.metadata?.status).toBe("completed");
-    expect(result).toMatchObject({ mode: "completed" });
-    expect(reported(backend)).toEqual(["complete"]);
-  });
+        expect(archiveCalls(ops)).toHaveLength(4);
+        expect(archiveCalls(ops).map((call) => call.params.lean)).toEqual([
+          undefined,
+          undefined,
+          true,
+          true,
+        ]);
+        expect(
+          fakeStep.delays
+            .filter((delay) => delay.name === "archive page")
+            .map((delay) => delay.delay)
+        ).toEqual(["30 seconds", "30 seconds", "30 seconds"]);
+        expect(fakeStep.names().slice(-6)).toEqual([
+          "archive page",
+          "mark archive failed",
+          "capture screenshot",
+          "read link image text",
+          "extract article",
+          "report complete",
+        ]);
+        expect(card.processingStatus?.archive).toMatchObject({
+          error: "unreachable",
+          status: "failed",
+        });
+        expect(card.processingStatus?.metadata?.status).toBe("completed");
+        expect(result).toMatchObject({ mode: "completed" });
+        expect(reported(backend)).toEqual(["complete"]);
+      })
+  );
 
-  test("a card edited while it archives: the copy is deleted and the run ends as replaced", async () => {
-    const card = processedLink();
-    const { ops, run } = setup(
-      card,
-      {
-        "archive-page": (params) => {
-          card.processingRev = 2;
-          return archivedPage(params);
-        },
-        "delete-object": { data: { deleted: true } },
-      },
-      { archiveOnly: true }
-    );
+  it.live(
+    "a card edited while it archives: the copy is deleted and the run ends as replaced",
+    () =>
+      Effect.gen(function* () {
+        const card = processedLink();
+        const { ops, run } = setup(
+          card,
+          {
+            "archive-page": (params) => {
+              card.processingRev = 2;
+              return archivedPage(params);
+            },
+            "delete-object": { data: { deleted: true } },
+          },
+          { archiveOnly: true }
+        );
 
-    const result = await run();
+        const result = yield* Effect.promise(() => run());
 
-    const written = archiveCalls(ops)[0]?.params.destinationKey;
-    expect(
-      ops.calls
-        .filter((call) => call.op === "delete-object")
-        .map((call) => call.params.key)
-    ).toEqual([written]);
-    expect(card.pageArchive).toBeUndefined();
-    expect(result).toEqual({ mode: "skipped", reason: "superseded" });
-  });
+        const written = archiveCalls(ops)[0]?.params.destinationKey;
+        expect(
+          ops.calls
+            .filter((call) => call.op === "delete-object")
+            .map((call) => call.params.key)
+        ).toEqual([written]);
+        expect(card.pageArchive).toBeUndefined();
+        expect(result).toEqual({ mode: "skipped", reason: "superseded" });
+      })
+  );
 });
 
 describe("article steps", () => {
@@ -1071,117 +1183,134 @@ describe("article steps", () => {
     },
   });
 
-  test("an article-only run extracts the article, stores it by content and summarizes it", async () => {
-    const card = archivedLink();
-    const bucket = new FakeBucket();
-    const { backend, fakeStep, ops, run } = setup(
-      card,
-      {
-        "extract-article": anArticle(640),
-        "generate-link-metadata": textMetadataAnswer(
-          ["new", "tags"],
-          "From the article"
-        ),
-      },
-      { articleOnly: true, bucket }
-    );
+  it.live(
+    "an article-only run extracts the article, stores it by content and summarizes it",
+    () =>
+      Effect.gen(function* () {
+        const card = archivedLink();
+        const bucket = new FakeBucket();
+        const { backend, fakeStep, ops, run } = setup(
+          card,
+          {
+            "extract-article": anArticle(640),
+            "generate-link-metadata": textMetadataAnswer(
+              ["new", "tags"],
+              "From the article"
+            ),
+          },
+          { articleOnly: true, bucket }
+        );
 
-    const result = await run();
+        const result = yield* Effect.promise(() => run());
 
-    expect(fakeStep.names()).toEqual([
-      "load card",
-      "extract article",
-      "summarize article",
-      "report complete",
-    ]);
-    expect(result).toEqual({ article: "article", mode: "article_only" });
-    const [saved] = backend.callsTo("saveArticleText");
-    const textKey = saved?.args.textKey as string;
-    expect(textKey).toMatch(
-      /\/k57card0+1\/article-text\/r1-[a-f0-9]{64}\.md$/u
-    );
-    const article = saved?.args.article as { imageKeys: string[] };
-    const imageKeys = article.imageKeys;
-    expect(imageKeys).toHaveLength(1);
-    expect(imageKeys[0]).toMatch(/\/article-image\/r1-[a-f0-9]{64}\.webp$/u);
-    expect(saved?.args).toMatchObject({
-      article: { byline: "Ada", lang: "en", title: "Gardens", wordCount: 640 },
-      charCount: Array.from("Gardens\n\nPlant in spring. A rose").length,
-      searchText: "Gardens\n\nPlant in spring. A rose",
-      truncated: false,
-    });
-    const registered = backend
-      .callsTo("registerObject")
-      .map((call) => call.args.key);
-    expect(registered).toEqual([imageKeys[0], textKey]);
-    expect(new TextDecoder().decode(bucket.objects.get(textKey)?.bytes)).toBe(
-      MARKDOWN
-    );
-    expect(card.aiSummary).toBe("From the article");
-    expect(card.aiTags).toEqual(["kept"]);
-    const prompt = String(
-      ops.calls.find((call) => call.op === "generate-link-metadata")?.params
-        .prompt
-    );
-    expect(prompt).toContain("Article: Gardens");
-    expect(stageHistory(backend.stageWrites, "article")).toEqual([
-      "in_progress",
-      "completed",
-    ]);
-  });
+        expect(fakeStep.names()).toEqual([
+          "load card",
+          "extract article",
+          "summarize article",
+          "report complete",
+        ]);
+        expect(result).toEqual({ article: "article", mode: "article_only" });
+        const [saved] = backend.callsTo("saveArticleText");
+        const textKey = saved?.args.textKey as string;
+        expect(textKey).toMatch(
+          /\/k57card0+1\/article-text\/r1-[a-f0-9]{64}\.md$/u
+        );
+        const article = saved?.args.article as { imageKeys: string[] };
+        const imageKeys = article.imageKeys;
+        expect(imageKeys).toHaveLength(1);
+        expect(imageKeys[0]).toMatch(
+          /\/article-image\/r1-[a-f0-9]{64}\.webp$/u
+        );
+        expect(saved?.args).toMatchObject({
+          article: {
+            byline: "Ada",
+            lang: "en",
+            title: "Gardens",
+            wordCount: 640,
+          },
+          charCount: Array.from("Gardens\n\nPlant in spring. A rose").length,
+          searchText: "Gardens\n\nPlant in spring. A rose",
+          truncated: false,
+        });
+        const registered = backend
+          .callsTo("registerObject")
+          .map((call) => call.args.key);
+        expect(registered).toEqual([imageKeys[0], textKey]);
+        expect(
+          new TextDecoder().decode(bucket.objects.get(textKey)?.bytes)
+        ).toBe(MARKDOWN);
+        expect(card.aiSummary).toBe("From the article");
+        expect(card.aiTags).toEqual(["kept"]);
+        const prompt = String(
+          ops.calls.find((call) => call.op === "generate-link-metadata")?.params
+            .prompt
+        );
+        expect(prompt).toContain("Article: Gardens");
+        expect(stageHistory(backend.stageWrites, "article")).toEqual([
+          "in_progress",
+          "completed",
+        ]);
+      })
+  );
 
-  test("a highlighted link keeps its copy and article on Refresh details and on a re-save", async () => {
-    const extracted = {
-      extractedAt: CAPTURED_AT + 1000,
-      imageKeys: [],
-      readingMinutes: 3,
-      status: "ready",
-      textKey: "users/x/cards/k/article-text/r1-old.md",
-      wordCount: 640,
-    };
-    const refreshed = archivedLink({
-      article: extracted,
-      hasHighlights: true,
-      highlightCount: 2,
-      processingRev: 2,
-    });
-    const refresh = setup(
-      refreshed,
-      {},
-      { archiveOnly: true, refresh: true, rev: 2 }
-    );
-    expect(await refresh.run()).toEqual({
-      archive: "skipped:frozen",
-      article: "skipped:frozen",
-      mode: "archive_only",
-    });
-    expect(refresh.ops.opsCalled()).toEqual([]);
-    expect(refreshed.pageArchive).toMatchObject({ storageKey: ARCHIVE_KEY });
-    expect(refreshed.article).toEqual(extracted);
+  it.live(
+    "a highlighted link keeps its copy and article on Refresh details and on a re-save",
+    () =>
+      Effect.gen(function* () {
+        const extracted = {
+          extractedAt: CAPTURED_AT + 1000,
+          imageKeys: [],
+          readingMinutes: 3,
+          status: "ready",
+          textKey: "users/x/cards/k/article-text/r1-old.md",
+          wordCount: 640,
+        };
+        const refreshed = archivedLink({
+          article: extracted,
+          hasHighlights: true,
+          highlightCount: 2,
+          processingRev: 2,
+        });
+        const refresh = setup(
+          refreshed,
+          {},
+          { archiveOnly: true, refresh: true, rev: 2 }
+        );
+        expect(yield* Effect.promise(() => refresh.run())).toEqual({
+          archive: "skipped:frozen",
+          article: "skipped:frozen",
+          mode: "archive_only",
+        });
+        expect(refresh.ops.opsCalled()).toEqual([]);
+        expect(refreshed.pageArchive).toMatchObject({
+          storageKey: ARCHIVE_KEY,
+        });
+        expect(refreshed.article).toEqual(extracted);
 
-    const resaved = archivedLink({
-      article: extracted,
-      hasHighlights: true,
-      highlightCount: 1,
-      pendingPageSnapshotAt: CAPTURED_AT + 5000,
-      pendingPageSnapshotKey: `users/x/cards/upload-pending-v2/page-snapshot/${"b".repeat(8)}`,
-    });
-    const resave = setup(resaved, {}, { archiveOnly: true });
-    expect(await resave.run()).toEqual({
-      archive: "skipped:frozen",
-      article: "skipped:frozen",
-      mode: "archive_only",
-    });
-    expect(resave.ops.opsCalled()).toEqual([]);
-    expect(resaved.pageArchive).toMatchObject({ storageKey: ARCHIVE_KEY });
+        const resaved = archivedLink({
+          article: extracted,
+          hasHighlights: true,
+          highlightCount: 1,
+          pendingPageSnapshotAt: CAPTURED_AT + 5000,
+          pendingPageSnapshotKey: `users/x/cards/upload-pending-v2/page-snapshot/${"b".repeat(8)}`,
+        });
+        const resave = setup(resaved, {}, { archiveOnly: true });
+        expect(yield* Effect.promise(() => resave.run())).toEqual({
+          archive: "skipped:frozen",
+          article: "skipped:frozen",
+          mode: "archive_only",
+        });
+        expect(resave.ops.opsCalled()).toEqual([]);
+        expect(resaved.pageArchive).toMatchObject({ storageKey: ARCHIVE_KEY });
 
-    const plain = archivedLink({ article: extracted, processingRev: 2 });
-    const unfrozen = setup(
-      plain,
-      { "extract-article": anArticle(150) },
-      { archiveOnly: true, refresh: true, rev: 2 }
-    );
-    await unfrozen.run();
-    expect(unfrozen.ops.opsCalled()).toContain("archive-page");
-  });
+        const plain = archivedLink({ article: extracted, processingRev: 2 });
+        const unfrozen = setup(
+          plain,
+          { "extract-article": anArticle(150) },
+          { archiveOnly: true, refresh: true, rev: 2 }
+        );
+        yield* Effect.promise(() => unfrozen.run());
+        expect(unfrozen.ops.opsCalled()).toContain("archive-page");
+      })
+  );
 });

@@ -1,6 +1,6 @@
-import { describe, expect, test } from "bun:test";
 import { crc32, deflateSync } from "node:zlib";
 import { PhotonImage } from "@cf-wasm/photon";
+import { describe, expect, it } from "@teak/effect-test";
 import { Effect } from "effect";
 import { MAX_SVG_SOURCE_BYTES as RENDERER_MAX_SVG_SOURCE_BYTES } from "../../container/src/jobs/svg";
 import { makePng } from "../test/testsupport";
@@ -49,11 +49,11 @@ const png = (
 };
 
 describe("decodePng", () => {
-  test("the Worker and the renderer share one SVG size limit", () => {
+  it("the Worker and the renderer share one SVG size limit", () => {
     expect(MAX_SVG_SOURCE_BYTES).toBe(RENDERER_MAX_SVG_SOURCE_BYTES);
   });
 
-  test("decodes RGBA with every filter the same as Photon", () => {
+  it("decodes RGBA with every filter the same as Photon", () => {
     // Rows use filters 0 to 4 in turn.
     const rows = [0, 1, 2, 3, 4].map((filter, y) => [
       filter,
@@ -75,7 +75,7 @@ describe("decodePng", () => {
     }
   });
 
-  test("decodes RGB, grey and grey with alpha", () => {
+  it("decodes RGB, grey and grey with alpha", () => {
     expect(Array.from(decodePng(png(1, 1, 2, [[0, 1, 2, 3]])).pixels)).toEqual([
       1, 2, 3, 255,
     ]);
@@ -87,7 +87,7 @@ describe("decodePng", () => {
     ]);
   });
 
-  test("decodes a palette image with transparency", () => {
+  it("decodes a palette image with transparency", () => {
     const bytes = png(
       2,
       1,
@@ -103,7 +103,7 @@ describe("decodePng", () => {
     ]);
   });
 
-  test("unpacks 1-bit palette rows, padded to a byte, as Photon does", () => {
+  it("unpacks 1-bit palette rows, padded to a byte, as Photon does", () => {
     // 10 pixels a row: 0b10110000 0b01000000 and 0b01001111 0b11000000.
     const bytes = png(
       10,
@@ -126,14 +126,14 @@ describe("decodePng", () => {
     }
   });
 
-  test("scales 2-bit grey to 0-255", () => {
+  it("scales 2-bit grey to 0-255", () => {
     const bytes = png(4, 1, 0, [[0, 0b0001_1011]], [], 2);
     expect(
       Array.from(decodePng(bytes).pixels).filter((_, index) => index % 4 === 0)
     ).toEqual([0, 85, 170, 255]);
   });
 
-  test("reads the high byte of 16-bit samples", () => {
+  it("reads the high byte of 16-bit samples", () => {
     const bytes = png(
       1,
       1,
@@ -147,7 +147,7 @@ describe("decodePng", () => {
     ]);
   });
 
-  test("refuses what isn't a PNG, and interlaced PNGs", () => {
+  it("refuses what isn't a PNG, and interlaced PNGs", () => {
     expect(() => decodePng(new Uint8Array([1, 2, 3]))).toThrow(
       "png_signature_invalid"
     );
@@ -156,8 +156,10 @@ describe("decodePng", () => {
     expect(() => decodePng(interlaced)).toThrow("png_interlaced");
   });
 
-  test("paletteFromPng names the colour of a sample", async () => {
-    const palette = await Effect.runPromise(paletteFromPng(makePng(8, 8)));
-    expect(palette.length).toBeGreaterThan(0);
-  });
+  it.live("paletteFromPng names the colour of a sample", () =>
+    Effect.gen(function* () {
+      const palette = yield* paletteFromPng(makePng(8, 8));
+      expect(palette.length).toBeGreaterThan(0);
+    })
+  );
 });

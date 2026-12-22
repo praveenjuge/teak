@@ -1,4 +1,6 @@
-import { beforeEach, describe, expect, test } from "bun:test";
+import { test } from "bun:test";
+import { beforeEach, describe, expect, it } from "@teak/effect-test";
+import { Effect } from "effect";
 import { freezeObject, gatedEnv } from "../../deletionGate";
 import type { FilesOp } from "../../ops";
 import {
@@ -12,6 +14,7 @@ import {
   testEnv,
   testJob,
 } from "../../test/cardProcessingKit";
+import { failureText } from "../../test/effects";
 import { FakeBucket, withObjectGates } from "../../test/testsupport";
 import { type FilesOpRunner, filesOp } from "../filesOps";
 import { createWorkflowTelemetry } from "../telemetry";
@@ -167,138 +170,184 @@ beforeEach(() => {
 });
 
 describe("transcribePodcastEpisode", () => {
-  test("stores the transcript and a summary and tags from what is said", async () => {
-    const ctx = setup(podcastCard());
+  it.live(
+    "stores the transcript and a summary and tags from what is said",
+    () =>
+      Effect.gen(function* () {
+        const ctx = setup(podcastCard());
 
-    expect(await ctx.run()).toEqual({ transcribed: true });
+        expect(yield* Effect.promise(() => ctx.run())).toEqual({
+          transcribed: true,
+        });
 
-    const saved = ctx.backend.callsTo(UPDATE_AI).at(-1);
-    expect(saved?.args).toMatchObject({
-      aiLanguage: "en",
-      aiSummary: "An episode about leaves",
-      aiTags: ["leaves", "botany"],
-      aiTranscript: "Today we talk about leaves.",
-    });
-    expect(saved?.args.processingStatus).toBeUndefined();
-    expect(saved?.guard).toMatchObject({ rev: 1 });
-    expect(aiPrompts[0]).toContain("Title: Episode 42: Leaves");
-    expect(aiPrompts[0]).toContain("Transcript: Today we talk about leaves.");
-    expect(ctx.siteRequests).toEqual([AUDIO]);
-    expectCleanedUp(ctx);
-  });
+        const saved = ctx.backend.callsTo(UPDATE_AI).at(-1);
+        expect(saved?.args).toMatchObject({
+          aiLanguage: "en",
+          aiSummary: "An episode about leaves",
+          aiTags: ["leaves", "botany"],
+          aiTranscript: "Today we talk about leaves.",
+        });
+        expect(saved?.args.processingStatus).toBeUndefined();
+        expect(saved?.guard).toMatchObject({ rev: 1 });
+        expect(aiPrompts[0]).toContain("Title: Episode 42: Leaves");
+        expect(aiPrompts[0]).toContain(
+          "Transcript: Today we talk about leaves."
+        );
+        expect(ctx.siteRequests).toEqual([AUDIO]);
+        expectCleanedUp(ctx);
+      })
+  );
 
-  test("audio the worker declines gets no transcript and is deleted", async () => {
-    const ctx = setup(podcastCard(), {
-      processAudio: { declined: "UNSUPPORTED_TYPE", message: "undecodable" },
-    });
+  it.live("audio the worker declines gets no transcript and is deleted", () =>
+    Effect.gen(function* () {
+      const ctx = setup(podcastCard(), {
+        processAudio: { declined: "UNSUPPORTED_TYPE", message: "undecodable" },
+      });
 
-    expect(await ctx.run()).toEqual({
-      reason: "worker_declined",
-      transcribed: false,
-    });
-    expect(ctx.backend.callsTo(UPDATE_AI)).toEqual([]);
-    expectCleanedUp(ctx);
-  });
+      expect(yield* Effect.promise(() => ctx.run())).toEqual({
+        reason: "worker_declined",
+        transcribed: false,
+      });
+      expect(ctx.backend.callsTo(UPDATE_AI)).toEqual([]);
+      expectCleanedUp(ctx);
+    })
+  );
 
-  test("a summary that fails keeps the transcript and the page's summary", async () => {
-    aiFails = true;
-    const ctx = setup(
-      podcastCard({ aiSummary: "From the page", aiTags: ["page"] })
-    );
+  it.live(
+    "a summary that fails keeps the transcript and the page's summary",
+    () =>
+      Effect.gen(function* () {
+        aiFails = true;
+        const ctx = setup(
+          podcastCard({ aiSummary: "From the page", aiTags: ["page"] })
+        );
 
-    expect(await ctx.run()).toEqual({ transcribed: true });
-    const saved = ctx.backend.callsTo(UPDATE_AI).at(-1)?.args;
-    expect(saved?.aiTranscript).toBe("Today we talk about leaves.");
-    expect(saved?.aiSummary).toBeUndefined();
-    expect(saved?.aiTags).toBeUndefined();
-    expect(saved).not.toHaveProperty("aiLanguage");
-    expect(ctx.card).toMatchObject({
-      aiSummary: "From the page",
-      aiTags: ["page"],
-      aiTranscript: "Today we talk about leaves.",
-    });
-    expectCleanedUp(ctx);
-  });
+        expect(yield* Effect.promise(() => ctx.run())).toEqual({
+          transcribed: true,
+        });
+        const saved = ctx.backend.callsTo(UPDATE_AI).at(-1)?.args;
+        expect(saved?.aiTranscript).toBe("Today we talk about leaves.");
+        expect(saved?.aiSummary).toBeUndefined();
+        expect(saved?.aiTags).toBeUndefined();
+        expect(saved).not.toHaveProperty("aiLanguage");
+        expect(ctx.card).toMatchObject({
+          aiSummary: "From the page",
+          aiTags: ["page"],
+          aiTranscript: "Today we talk about leaves.",
+        });
+        expectCleanedUp(ctx);
+      })
+  );
 
-  test("audio that can't be deleted stays listed on the card", async () => {
-    const ctx = setup(podcastCard());
-    ctx.bucket.delete = () => {
-      throw new Error("r2 unavailable");
-    };
+  it.live("audio that can't be deleted stays listed on the card", () =>
+    Effect.gen(function* () {
+      const ctx = setup(podcastCard());
+      ctx.bucket.delete = () => {
+        throw new Error("r2 unavailable");
+      };
 
-    expect(await ctx.run()).toEqual({ transcribed: true });
-    const calls = ctx.tracked();
-    expect(calls.map((call) => call.stored)).toEqual([true]);
-    expect(ctx.card.workflowArtifactKeys).toEqual([calls[0]?.key]);
-  });
+      expect(yield* Effect.promise(() => ctx.run())).toEqual({
+        transcribed: true,
+      });
+      const calls = ctx.tracked();
+      expect(calls.map((call) => call.stored)).toEqual([true]);
+      expect(ctx.card.workflowArtifactKeys).toEqual([calls[0]?.key]);
+    })
+  );
 
-  test("a busy renderer throws for the step's retry, after deleting the audio", async () => {
-    const ctx = setup(podcastCard(), {
-      processAudio: { throws: new Error("files_worker_error:BUSY:503:x") },
-    });
+  it.live(
+    "a busy renderer throws for the step's retry, after deleting the audio",
+    () =>
+      Effect.gen(function* () {
+        const ctx = setup(podcastCard(), {
+          processAudio: { throws: new Error("files_worker_error:BUSY:503:x") },
+        });
 
-    await expect(ctx.run()).rejects.toThrow("BUSY");
-    expectCleanedUp(ctx);
-  });
+        expect(yield* failureText(Effect.promise(() => ctx.run()))).toContain(
+          "BUSY"
+        );
+        expectCleanedUp(ctx);
+      })
+  );
 
-  test("past the owner's hourly limit nothing is downloaded", async () => {
-    const ctx = setup(podcastCard(), {
-      handlers: {
-        takePodcastTranscriptSlot: () => false,
-      },
-    });
+  it.live("past the owner's hourly limit nothing is downloaded", () =>
+    Effect.gen(function* () {
+      const ctx = setup(podcastCard(), {
+        handlers: {
+          takePodcastTranscriptSlot: () => false,
+        },
+      });
 
-    expect(await ctx.run()).toEqual({
-      reason: "rate_limited",
-      transcribed: false,
-    });
-    expect(ctx.siteRequests).toEqual([]);
-    expect(ctx.tracked()).toEqual([]);
-  });
+      expect(yield* Effect.promise(() => ctx.run())).toEqual({
+        reason: "rate_limited",
+        transcribed: false,
+      });
+      expect(ctx.siteRequests).toEqual([]);
+      expect(ctx.tracked()).toEqual([]);
+    })
+  );
 
   test.each([
     ["a card in Trash", podcastCard({ isDeleted: true }), {}, "not_podcast"],
     ["AI paused", podcastCard(), { aiPaused: true }, "ai_off"],
-  ])("%s asks nothing", async (_name, fields, options, reason) => {
-    const ctx = setup(fields, options);
+  ])("%s asks nothing", (_name, fields, options, reason) =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        const ctx = setup(fields, options);
 
-    expect(await ctx.run()).toEqual({ reason, transcribed: false });
-    expect(ctx.siteRequests).toEqual([]);
-    expect(ctx.tracked()).toEqual([]);
-  });
+        expect(yield* Effect.promise(() => ctx.run())).toEqual({
+          reason,
+          transcribed: false,
+        });
+        expect(ctx.siteRequests).toEqual([]);
+        expect(ctx.tracked()).toEqual([]);
+      })
+    )
+  );
 
-  test("an account being deleted fences the episode's key, so no audio is stored", async () => {
-    let env: ReturnType<typeof setup>["env"] | undefined;
-    const ctx = setup(podcastCard(), {
-      handlers: {
-        registerObject: async (args) => {
-          if (env) {
-            await freezeObject(env, String(args.key));
-          }
-          return true;
-        },
-      },
-    });
-    env = ctx.env;
+  it.live(
+    "an account being deleted fences the episode's key, so no audio is stored",
+    () =>
+      Effect.gen(function* () {
+        let env: ReturnType<typeof setup>["env"] | undefined;
+        const ctx = setup(podcastCard(), {
+          handlers: {
+            registerObject: (args) =>
+              Promise.resolve(env && freezeObject(env, String(args.key))).then(
+                () => true
+              ),
+          },
+        });
+        env = ctx.env;
 
-    expect(await ctx.run()).toEqual({ reason: "blocked", transcribed: false });
-    expect(ctx.bucket.multipartUploads.size).toBe(0);
-    expect(ctx.bucket.multipartCompletions).toEqual([]);
-    expect(ctx.fakes.calls).toEqual([]);
-    expect(ctx.backend.callsTo(UPDATE_AI)).toEqual([]);
-  });
+        expect(yield* Effect.promise(() => ctx.run())).toEqual({
+          reason: "blocked",
+          transcribed: false,
+        });
+        expect(ctx.bucket.multipartUploads.size).toBe(0);
+        expect(ctx.bucket.multipartCompletions).toEqual([]);
+        expect(ctx.fakes.calls).toEqual([]);
+        expect(ctx.backend.callsTo(UPDATE_AI)).toEqual([]);
+      })
+  );
 
-  test("an edit during transcription refuses the write and still deletes the audio", async () => {
-    const ctx = setup(podcastCard(), {
-      processAudio: () => {
-        ctx.card.processingRev = 2;
-        return transcribed("Today we talk about leaves.");
-      },
-    });
+  it.live(
+    "an edit during transcription refuses the write and still deletes the audio",
+    () =>
+      Effect.gen(function* () {
+        const ctx = setup(podcastCard(), {
+          processAudio: () => {
+            ctx.card.processingRev = 2;
+            return transcribed("Today we talk about leaves.");
+          },
+        });
 
-    await expect(ctx.run()).rejects.toThrow("stale_processing_revision");
-    expect(ctx.card.aiTranscript).toBeUndefined();
-    expect(ctx.bucket.objects.size).toBe(0);
-    expectCleanedUp(ctx);
-  });
+        expect(yield* failureText(Effect.promise(() => ctx.run()))).toContain(
+          "stale_processing_revision"
+        );
+        expect(ctx.card.aiTranscript).toBeUndefined();
+        expect(ctx.bucket.objects.size).toBe(0);
+        expectCleanedUp(ctx);
+      })
+  );
 });

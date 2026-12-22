@@ -1,4 +1,3 @@
-import { describe, expect, test } from "bun:test";
 import { PUBLIC_API_BODIES } from "@teak/api/bodies";
 import {
   PUBLIC_API_OPERATIONS,
@@ -6,6 +5,7 @@ import {
 } from "@teak/api/contract";
 import { API_OPERATIONS } from "@teak/api/openapi/document";
 import { checkV1Body, checkV1Query } from "@teak/api/requestCheck";
+import { describe, expect, it } from "@teak/effect-test";
 import { Effect } from "effect";
 import { authorizedCaller, type V1Caller } from "../../auth/v1Caller";
 import type { Env } from "../../env";
@@ -29,7 +29,7 @@ import { serveV1Operation } from "./operation";
 // code, and the same message for one bad value (with several, each side
 // may name a different one first).
 
-const authKit = await fakeAuthKit();
+const authKit = await Effect.runPromise(fakeAuthKit());
 let world: Scenario;
 const card = doc("cards", {
   type: "text",
@@ -147,17 +147,17 @@ const probesFor = (id: PublicApiOperationId): Probe[] => {
   return probes;
 };
 
-const disagreements = async (id: PublicApiOperationId) => {
-  await seed();
+const disagreements = Effect.fnUntraced(function* (id: PublicApiOperationId) {
+  yield* seed();
   const { method } = PUBLIC_API_OPERATIONS[id];
-  const headers = { Authorization: `Bearer ${await authKit.sign()}` };
-  const caller = (await Effect.runPromise(
-    authorizedCaller(
-      env(),
-      new Request("https://teak-api.test/v1/me", { headers }),
-      "api",
-      { keySet: authKit.keySet }
-    )
+  const headers = {
+    Authorization: `Bearer ${yield* Effect.promise(() => authKit.sign())}`,
+  };
+  const caller = (yield* authorizedCaller(
+    env(),
+    new Request("https://teak-api.test/v1/me", { headers }),
+    "api",
+    { keySet: authKit.keySet }
   )) as V1Caller;
   const found: string[] = [];
   for (const probe of probesFor(id)) {
@@ -167,28 +167,32 @@ const disagreements = async (id: PublicApiOperationId) => {
     const contract =
       checkV1Query(id, url) ??
       (probe.body === undefined ? null : checkV1Body(id, probe.body));
-    const response = await serveV1Operation(env(), caller, {
-      body: method === "GET" ? "" : (probe.body ?? ""),
-      idempotencyKey: null,
-      method,
-      operationId: id,
-      params: Object.fromEntries(
-        [...PUBLIC_API_OPERATIONS[id].path.matchAll(/\{(\w+)\}/g)].map(
-          ([, name]) => [
-            name,
-            pathFor(id).split("/")[
-              PUBLIC_API_OPERATIONS[id].path.split("/").indexOf(`{${name}}`)
-            ] as string,
-          ]
-        )
-      ),
-      url: url.href,
-    });
+    const response = yield* Effect.promise(() =>
+      serveV1Operation(env(), caller, {
+        body: method === "GET" ? "" : (probe.body ?? ""),
+        idempotencyKey: null,
+        method,
+        operationId: id,
+        params: Object.fromEntries(
+          [...PUBLIC_API_OPERATIONS[id].path.matchAll(/\{(\w+)\}/g)].map(
+            ([, name]) => [
+              name,
+              pathFor(id).split("/")[
+                PUBLIC_API_OPERATIONS[id].path.split("/").indexOf(`{${name}}`)
+              ] as string,
+            ]
+          )
+        ),
+        url: url.href,
+      })
+    );
     if (!contract) {
       continue;
     }
     const label = probe.query || probe.body;
-    const vault = (await response.json().catch(() => ({}))) as {
+    const vault = (yield* Effect.promise(() =>
+      response.json().catch(() => ({}))
+    )) as {
       code?: string;
       error?: string;
     };
@@ -204,35 +208,44 @@ const disagreements = async (id: PublicApiOperationId) => {
     }
   }
   return found;
-};
+});
 
-const seed = async () => {
-  world = await scenario();
-  await world.put("users", [userDoc()]);
-  await world.put("cards", [card]);
-  await world.put("folders", [folder]);
-};
+const seed = Effect.fnUntraced(function* () {
+  world = yield* scenario();
+  yield* world.put("users", [userDoc()]);
+  yield* world.put("cards", [card]);
+  yield* world.put("folders", [folder]);
+});
 
 describe("the /v1 contract decodes as the vault does", () => {
   for (const id of [...CONTRACT_DECODES].sort()) {
-    test(id, async () => {
-      expect(await disagreements(id)).toEqual([]);
-    });
+    it.live(id, () =>
+      Effect.gen(function* () {
+        expect(yield* disagreements(id)).toEqual([]);
+      })
+    );
   }
 });
 
 // `PARITY_REPORT=1 bun test contractParity` lists what still differs for the
 // operations the vault judges alone.
 describe.skipIf(!process.env.PARITY_REPORT)("not decoded yet", () => {
-  test("report", async () => {
-    for (const id of Object.keys(API_OPERATIONS) as PublicApiOperationId[]) {
-      if (CONTRACT_DECODES.has(id) || id === "bootstrapAccount") {
-        continue;
-      }
-      const found = await disagreements(id);
-      if (found.length > 0) {
-        console.log(`\n## ${id} (${found.length})\n${found.join("\n")}`);
-      }
-    }
-  }, 600_000);
+  it.live(
+    "report",
+    () =>
+      Effect.gen(function* () {
+        for (const id of Object.keys(
+          API_OPERATIONS
+        ) as PublicApiOperationId[]) {
+          if (CONTRACT_DECODES.has(id) || id === "bootstrapAccount") {
+            continue;
+          }
+          const found = yield* disagreements(id);
+          if (found.length > 0) {
+            console.log(`\n## ${id} (${found.length})\n${found.join("\n")}`);
+          }
+        }
+      }),
+    600_000
+  );
 });

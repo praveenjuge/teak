@@ -1,4 +1,6 @@
-import { describe, expect, test } from "bun:test";
+import { test } from "bun:test";
+import { describe, expect, it } from "@teak/effect-test";
+import { Effect } from "effect";
 import { createApp } from "./app";
 import type { Env } from "./env";
 import { fakeBucket } from "./test/bucket";
@@ -14,51 +16,66 @@ const listBackups = (
   env: Partial<Env>,
   token: string | null = TOKEN
 ) =>
-  app.request(
-    `/internal/accounts/${userId}/backups`,
-    { headers: token ? { Authorization: `Bearer ${token}` } : {} },
-    {
-      WORKOS_CLIENT_ID: "client",
-      GLOBAL_DB: fakeD1(globalDb),
-      VAULT_BACKUPS: fakeBucket().bucket,
-      ...env,
-    } as Env
+  Effect.promise(() =>
+    app.request(
+      `/internal/accounts/${userId}/backups`,
+      { headers: token ? { Authorization: `Bearer ${token}` } : {} },
+      {
+        WORKOS_CLIENT_ID: "client",
+        GLOBAL_DB: fakeD1(globalDb),
+        VAULT_BACKUPS: fakeBucket().bucket,
+        ...env,
+      } as Env
+    )
   );
 
 describe("the /internal routes", () => {
-  test("answer the admin token", async () => {
-    // nosemgrep: codacy.yaml.security.hard-coded-tokens
-    const response = await listBackups("teak_owner", {
-      TEAK_API_ADMIN_TOKEN: TOKEN,
-    });
-    expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ backups: [] });
-  });
+  it.live("answer the admin token", () =>
+    Effect.gen(function* () {
+      // nosemgrep: codacy.yaml.security.hard-coded-tokens
+      const response = yield* listBackups("teak_owner", {
+        TEAK_API_ADMIN_TOKEN: TOKEN,
+      });
+      expect(response.status).toBe(200);
+      expect(yield* Effect.promise(() => response.json())).toEqual({
+        backups: [],
+      });
+    })
+  );
 
-  test("don't exist where no admin token is set", async () => {
-    const response = await listBackups("teak_owner", {});
-    expect(response.status).toBe(404);
-  });
+  it.live("don't exist where no admin token is set", () =>
+    Effect.gen(function* () {
+      const response = yield* listBackups("teak_owner", {});
+      expect(response.status).toBe(404);
+    })
+  );
 
   test.each([
     ["no token", null],
     ["another token", "not-the-token"],
-  ])("refuse %s", async (_, token) => {
-    const response = await listBackups(
-      "teak_owner",
-      { TEAK_API_ADMIN_TOKEN: TOKEN },
-      token
-    );
-    expect(response.status).toBe(401);
-  });
+  ])("refuse %s", (_, token) =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        const response = yield* listBackups(
+          "teak_owner",
+          { TEAK_API_ADMIN_TOKEN: TOKEN },
+          token
+        );
+        expect(response.status).toBe(401);
+      })
+    )
+  );
 
   test.each(["__healthz__", "user%20one", "a".repeat(129)])(
     "refuse %s as a user ID",
-    async (userId) => {
-      const response = await listBackups(userId, {
-        TEAK_API_ADMIN_TOKEN: TOKEN,
-      });
-      expect(response.status).toBe(400);
-    }
+    (userId) =>
+      Effect.runPromise(
+        Effect.gen(function* () {
+          const response = yield* listBackups(userId, {
+            TEAK_API_ADMIN_TOKEN: TOKEN,
+          });
+          expect(response.status).toBe(400);
+        })
+      )
   );
 });

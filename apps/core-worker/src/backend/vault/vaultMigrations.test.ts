@@ -1,5 +1,5 @@
 import { Database } from "bun:sqlite";
-import { describe, expect, test } from "bun:test";
+import { describe, expect, it } from "@teak/effect-test";
 import { Effect } from "effect";
 import { SqlClient } from "effect/sql";
 import {
@@ -20,13 +20,11 @@ const run = <A, E>(
   db: Database,
   effect: Effect.Effect<A, E, SqlClient.SqlClient>
 ) =>
-  Effect.runPromise(
-    effect.pipe(
-      Effect.provideService(
-        SqlClient.SqlClient,
-        vaultSqlClient(
-          fakeState(db).state.storage as unknown as DurableObjectStorage
-        )
+  effect.pipe(
+    Effect.provideService(
+      SqlClient.SqlClient,
+      vaultSqlClient(
+        fakeState(db).state.storage as unknown as DurableObjectStorage
       )
     )
   );
@@ -59,46 +57,58 @@ const ledger = (db: Database) =>
     .all() as { migration_id: number; name: string }[];
 
 describe("vault migrations", () => {
-  test("migrate an empty vault, once", async () => {
-    const db = new Database(":memory:");
-    const ran = await run(db, migrateVault);
-    expect(ran).toHaveLength(VAULT_MIGRATIONS);
-    expect(await run(db, migrateVault)).toEqual([]);
-    expect(await run(db, appliedVaultMigrations)).toBe(VAULT_MIGRATIONS);
-    expect(
-      db
-        .query(
-          "SELECT count(*) AS n FROM pragma_table_info('cards') WHERE name = 'opened_at'"
-        )
-        .get()
-    ).toEqual({ n: 1 });
-  });
+  it.live("migrate an empty vault, once", () =>
+    Effect.gen(function* () {
+      const db = new Database(":memory:");
+      const ran = yield* run(db, migrateVault);
+      expect(ran).toHaveLength(VAULT_MIGRATIONS);
+      expect(yield* run(db, migrateVault)).toEqual([]);
+      expect(yield* run(db, appliedVaultMigrations)).toBe(VAULT_MIGRATIONS);
+      expect(
+        db
+          .query(
+            "SELECT count(*) AS n FROM pragma_table_info('cards') WHERE name = 'opened_at'"
+          )
+          .get()
+      ).toEqual({ n: 1 });
+    })
+  );
 
-  test("adopt a Drizzle-migrated vault's ledger without running anything again", async () => {
-    const db = drizzleMigrated(VAULT_MIGRATIONS);
-    expect(await run(db, migrateVault)).toEqual([]);
-    expect(ledger(db)).toEqual(
-      VAULT_MIGRATION_FILES.map(([name], index) => ({
-        migration_id: index + 1,
-        name,
-      }))
-    );
-  });
+  it.live(
+    "adopt a Drizzle-migrated vault's ledger without running anything again",
+    () =>
+      Effect.gen(function* () {
+        const db = drizzleMigrated(VAULT_MIGRATIONS);
+        expect(yield* run(db, migrateVault)).toEqual([]);
+        expect(ledger(db)).toEqual(
+          VAULT_MIGRATION_FILES.map(([name], index) => ({
+            migration_id: index + 1,
+            name,
+          }))
+        );
+      })
+  );
 
-  test("run only what a Drizzle-migrated vault hadn't run yet", async () => {
-    const db = drizzleMigrated(VAULT_MIGRATIONS - 1);
-    expect(await run(db, migrateVault)).toEqual([
-      [VAULT_MIGRATIONS, VAULT_MIGRATION_FILES.at(-1)?.[0]],
-    ]);
-    expect(await run(db, appliedVaultMigrations)).toBe(VAULT_MIGRATIONS);
-  });
+  it.live("run only what a Drizzle-migrated vault hadn't run yet", () =>
+    Effect.gen(function* () {
+      const db = drizzleMigrated(VAULT_MIGRATIONS - 1);
+      expect(yield* run(db, migrateVault)).toEqual([
+        [VAULT_MIGRATIONS, VAULT_MIGRATION_FILES.at(-1)?.[0]],
+      ]);
+      expect(yield* run(db, appliedVaultMigrations)).toBe(VAULT_MIGRATIONS);
+    })
+  );
 
-  test("a failed migration leaves nothing behind", async () => {
-    const db = drizzleMigrated(VAULT_MIGRATIONS - 1);
-    db.run("ALTER TABLE cards ADD COLUMN opened_at integer");
-    await expect(run(db, migrateVault)).rejects.toThrow();
-    expect(ledger(db).map((row) => row.migration_id)).toEqual(
-      Array.from({ length: VAULT_MIGRATIONS - 1 }, (_, index) => index + 1)
-    );
-  });
+  it.live("a failed migration leaves nothing behind", () =>
+    Effect.gen(function* () {
+      const db = drizzleMigrated(VAULT_MIGRATIONS - 1);
+      db.run("ALTER TABLE cards ADD COLUMN opened_at integer");
+      yield* Effect.promise(() =>
+        expect(Effect.runPromise(run(db, migrateVault))).rejects.toThrow()
+      );
+      expect(ledger(db).map((row) => row.migration_id)).toEqual(
+        Array.from({ length: VAULT_MIGRATIONS - 1 }, (_, index) => index + 1)
+      );
+    })
+  );
 });

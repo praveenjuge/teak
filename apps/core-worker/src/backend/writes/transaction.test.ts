@@ -12,9 +12,13 @@ import { transact } from "./transaction";
 
 let world: Scenario;
 
-beforeEach(async () => {
-  world = await scenario();
-});
+beforeEach(() =>
+  Effect.runPromise(
+    Effect.gen(function* () {
+      world = yield* scenario();
+    })
+  )
+);
 
 const write = <A, E>(work: VaultWork<A, E>) =>
   vaultWrite(

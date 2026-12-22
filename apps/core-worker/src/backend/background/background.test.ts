@@ -1,10 +1,11 @@
-import { beforeEach, describe, expect, test } from "bun:test";
+import { beforeEach, describe, expect, it } from "@teak/effect-test";
 import { WORKFLOW_INSTANCE_MISSING } from "@teak/shared/files/cardProcessing";
 import { Effect, Layer } from "effect";
 import { filesSuccessEnvelope } from "../../protocol";
 import { PendingCleanupFailed } from "../../queues/r2Events";
 import { GlobalDatabase, Queues } from "../../services";
 import type { QueuesEnv } from "../../services/queues";
+import { failed } from "../../test/effects";
 import type { Env } from "../env";
 import { capturePostHog, fakeCoreBindings } from "../test/coreBindings";
 import { coreOps } from "../test/coreOps";
@@ -44,11 +45,15 @@ const cronLayer = (env: Pick<Env, "GLOBAL_DB"> & QueuesEnv) =>
 let world: Scenario;
 let now: number;
 
-beforeEach(async () => {
-  world = await scenario();
-  await world.put("users", [userDoc()]);
-  now = Date.now() + 5000;
-});
+beforeEach(() =>
+  Effect.runPromise(
+    Effect.gen(function* () {
+      world = yield* scenario();
+      yield* world.put("users", [userDoc()]);
+      now = Date.now() + 5000;
+    })
+  )
+);
 
 /** Signed ops answered by `answer`, by op name. */
 const fakeOps = (answer: (op: string, params: any) => unknown) => {
@@ -75,11 +80,11 @@ const bg = (env: Partial<BackgroundEnv> = {}) =>
     () => now
   );
 
-const createCard = async (args: Record<string, unknown>) => {
-  const answer = await writeApp(world, "cards:createCard", args);
+const createCard = Effect.fnUntraced(function* (args: Record<string, unknown>) {
+  const answer = yield* writeApp(world, "cards:createCard", args);
   expect(answer.status).toBe(200);
   return answer.body as string;
-};
+});
 
 const outbox = () => documents(world, vault.workflowDispatches);
 
@@ -93,133 +98,157 @@ describe("a run's calls into the vault", () => {
     }),
   });
 
-  test("refuses a guarded write without its guard, or on a stale revision, and settles either way", async () => {
-    const id = await createCard({ content: "Hello", type: "text" });
-    settledCalls.length = 0;
-    const title = (ctx: WriteContext) =>
-      Effect.as(
-        ctx.docs.patch(vault.cards, id, { metadataTitle: "New" }),
-        true
-      );
-    await expect(guarded(callWith(), title)).rejects.toMatchObject({
-      message: "This call needs the run's guard",
-      name: "VaultCallError",
-    });
-    await expect(
-      guarded(callWith({ cardId: id, rev: 99 }), title)
-    ).rejects.toMatchObject({ code: "stale_processing_revision" });
-    expect(await guarded(callWith({ cardId: id, rev: 1 }), title)).toBe(true);
-    expect(settledCalls).toHaveLength(3);
-    expect(
-      documents(world, vault.cards).find((row) => row._id === id)
-    ).toMatchObject({ metadataTitle: "New" });
-  });
+  it.live(
+    "refuses a guarded write without its guard, or on a stale revision, and settles either way",
+    () =>
+      Effect.gen(function* () {
+        const id = yield* createCard({ content: "Hello", type: "text" });
+        settledCalls.length = 0;
+        const title = (ctx: WriteContext) =>
+          Effect.as(
+            ctx.docs.patch(vault.cards, id, { metadataTitle: "New" }),
+            true
+          );
+        expect(
+          yield* failed(Effect.promise(() => guarded(callWith(), title)))
+        ).toMatchObject({
+          message: "This call needs the run's guard",
+          name: "VaultCallError",
+        });
+        expect(
+          yield* failed(
+            Effect.promise(() =>
+              guarded(callWith({ cardId: id, rev: 99 }), title)
+            )
+          )
+        ).toMatchObject({ code: "stale_processing_revision" });
+        expect(
+          yield* Effect.promise(() =>
+            guarded(callWith({ cardId: id, rev: 1 }), title)
+          )
+        ).toBe(true);
+        expect(settledCalls).toHaveLength(3);
+        expect(
+          documents(world, vault.cards).find((row) => row._id === id)
+        ).toMatchObject({ metadataTitle: "New" });
+      })
+  );
 });
 
 describe("outbox dispatcher", () => {
-  test("drops analytics events where capture is off, sends them where on", async () => {
-    await createCard({ content: "Hello", type: "text" });
-    const posthog = capturePostHog();
-    try {
-      await Effect.runPromise(outboxFlush(bg(fakeCoreBindings().env)));
-      expect(posthog.events).toEqual([]);
-      expect(outbox().some((row) => row.kind === "analyticsEvent")).toBe(false);
-      await createCard({ content: "Again", type: "text" });
-      await Effect.runPromise(
-        outboxFlush(
-          bg({ ...fakeCoreBindings().env, POSTHOG_PROJECT_TOKEN: "phc_test" })
-        )
-      );
-      expect(posthog.events).toContain("card_created");
-    } finally {
-      posthog.restore();
-    }
-  });
-
-  test("puts a refused run back with a backoff", async () => {
-    await createCard({ content: "https://example.com", type: "link" });
-    const core = fakeCoreBindings({ refuse: () => "busy" });
-    await Effect.runPromise(outboxFlush(bg(core.env)));
-    const row = outbox().find((entry) => entry.kind === "cardProcessing");
-    expect(row).toMatchObject({ attempts: 1, error: "busy", state: "pending" });
-    expect(row?.notBefore).toBe(now + 30_000);
-    const due = Effect.runSync(
-      nextDispatchAt({
-        docs: new VaultDocs(world.writeStores.vault),
+  it.live(
+    "drops analytics events where capture is off, sends them where on",
+    () =>
+      Effect.gen(function* () {
+        yield* createCard({ content: "Hello", type: "text" });
+        const posthog = capturePostHog();
+        yield* Effect.gen(function* () {
+          yield* outboxFlush(bg(fakeCoreBindings().env));
+          expect(posthog.events).toEqual([]);
+          expect(outbox().some((row) => row.kind === "analyticsEvent")).toBe(
+            false
+          );
+          yield* createCard({ content: "Again", type: "text" });
+          yield* outboxFlush(
+            bg({ ...fakeCoreBindings().env, POSTHOG_PROJECT_TOKEN: "phc_test" })
+          );
+          expect(posthog.events).toContain("card_created");
+        }).pipe(
+          Effect.ensuring(
+            Effect.sync(() => {
+              posthog.restore();
+            })
+          )
+        );
       })
-    );
-    expect(due).toBe(now + 30_000);
-  });
+  );
 
-  test("never starts a run a newer save replaced", async () => {
-    const id = await createCard({
-      content: "https://example.com",
-      type: "link",
-    });
-    await Effect.runPromise(
-      bg().writing(
+  it.live("puts a refused run back with a backoff", () =>
+    Effect.gen(function* () {
+      yield* createCard({ content: "https://example.com", type: "link" });
+      const core = fakeCoreBindings({ refuse: () => "busy" });
+      yield* outboxFlush(bg(core.env));
+      const row = outbox().find((entry) => entry.kind === "cardProcessing");
+      expect(row).toMatchObject({
+        attempts: 1,
+        error: "busy",
+        state: "pending",
+      });
+      expect(row?.notBefore).toBe(now + 30_000);
+      const due = yield* nextDispatchAt({
+        docs: new VaultDocs(world.writeStores.vault),
+      });
+      expect(due).toBe(now + 30_000);
+    })
+  );
+
+  it.live("never starts a run a newer save replaced", () =>
+    Effect.gen(function* () {
+      const id = yield* createCard({
+        content: "https://example.com",
+        type: "link",
+      });
+      yield* bg().writing(
         Effect.fnUntraced(function* (ctx) {
           yield* ctx.docs.patch(vault.cards, id, { processingRev: 99 });
         })
-      )
-    );
-    const core = fakeCoreBindings();
-    await Effect.runPromise(outboxFlush(bg(core.env)));
-    expect(core.runs).toEqual([]);
-    expect(outbox().find((row) => row.kind === "cardProcessing")).toMatchObject(
-      {
+      );
+      const core = fakeCoreBindings();
+      yield* outboxFlush(bg(core.env));
+      expect(core.runs).toEqual([]);
+      expect(
+        outbox().find((row) => row.kind === "cardProcessing")
+      ).toMatchObject({
         error: "superseded",
         state: "done",
-      }
-    );
-  });
+      });
+    })
+  );
 
-  test("looks up silent runs, and resends one Workflows lost", async () => {
-    await createCard({ content: "https://example.com", type: "link" });
-    await Effect.runPromise(outboxFlush(bg(fakeCoreBindings().env)));
-    const row = outbox().find((entry) => entry.kind === "cardProcessing");
-    now += 2 * 60 * 60 * 1000;
-    await Effect.runPromise(staleRunsReconcile(bg(fakeCoreBindings().env)));
-    expect(outbox().find((entry) => entry._id === row?._id)).toMatchObject({
-      error: WORKFLOW_INSTANCE_MISSING,
-      state: "pending",
-    });
-  });
+  it.live("looks up silent runs, and resends one Workflows lost", () =>
+    Effect.gen(function* () {
+      yield* createCard({ content: "https://example.com", type: "link" });
+      yield* outboxFlush(bg(fakeCoreBindings().env));
+      const row = outbox().find((entry) => entry.kind === "cardProcessing");
+      now += 2 * 60 * 60 * 1000;
+      yield* staleRunsReconcile(bg(fakeCoreBindings().env));
+      expect(outbox().find((entry) => entry._id === row?._id)).toMatchObject({
+        error: WORKFLOW_INSTANCE_MISSING,
+        state: "pending",
+      });
+    })
+  );
 
-  test("runs the backend's own kinds itself", async () => {
-    const ops = fakeOps(() => ({ deleted: 1 }));
-    await Effect.runPromise(
-      bg().writing((ctx) =>
+  it.live("runs the backend's own kinds itself", () =>
+    Effect.gen(function* () {
+      const ops = fakeOps(() => ({ deleted: 1 }));
+      yield* bg().writing((ctx) =>
         insertDispatch(ctx, {
           key: "purgeUserVectors",
           kind: "purgeUserVectors",
           params: { ids: ["k_embedded"], shard: 0 },
         })
-      )
-    );
-    await Effect.runPromise(
-      outboxFlush(bg({ CORE: ops.fetcher, ...fakeCoreBindings().env }))
-    );
-    expect(ops.calls).toEqual([
-      { op: "vector-delete", params: { ids: ["k_embedded"], shard: 0 } },
-    ]);
-    expect(outbox().find((row) => row.kind === "purgeUserVectors")?.state).toBe(
-      "done"
-    );
-  });
-  test("retries a call whose execution was cut off", async () => {
-    await Effect.runPromise(
-      bg().writing((ctx) =>
+      );
+      yield* outboxFlush(bg({ CORE: ops.fetcher, ...fakeCoreBindings().env }));
+      expect(ops.calls).toEqual([
+        { op: "vector-delete", params: { ids: ["k_embedded"], shard: 0 } },
+      ]);
+      expect(
+        outbox().find((row) => row.kind === "purgeUserVectors")?.state
+      ).toBe("done");
+    })
+  );
+  it.live("retries a call whose execution was cut off", () =>
+    Effect.gen(function* () {
+      yield* bg().writing((ctx) =>
         insertDispatch(ctx, {
           key: "purgeUserVectors",
           kind: "purgeUserVectors",
           params: { ids: ["k_embedded"], shard: 0 },
         })
-      )
-    );
-    const id = outbox()[0]?._id as string;
-    await Effect.runPromise(
-      bg().writing(
+      );
+      const id = outbox()[0]?._id as string;
+      yield* bg().writing(
         Effect.fnUntraced(function* (ctx) {
           yield* ctx.docs.patch(vault.workflowDispatches, id, {
             attempts: 1,
@@ -227,35 +256,29 @@ describe("outbox dispatcher", () => {
             state: "sent",
           });
         })
-      )
-    );
-    expect(
-      Effect.runSync(
-        nextDispatchAt({ docs: new VaultDocs(world.writeStores.vault) })
-      )
-    ).toBe(now - 60 * 1000);
-    const ops = fakeOps(() => ({ deleted: 1 }));
-    await Effect.runPromise(
-      outboxFlush(bg({ CORE: ops.fetcher, ...fakeCoreBindings().env }))
-    );
-    expect(outbox().find((row) => row._id === id)).toMatchObject({
-      error: "interrupted",
-      state: "pending",
-    });
-    now += 31_000;
-    await Effect.runPromise(
-      outboxFlush(bg({ CORE: ops.fetcher, ...fakeCoreBindings().env }))
-    );
-    expect(ops.calls).toHaveLength(1);
-    expect(outbox().find((row) => row._id === id)?.state).toBe("done");
-  });
+      );
+      expect(
+        yield* nextDispatchAt({ docs: new VaultDocs(world.writeStores.vault) })
+      ).toBe(now - 60 * 1000);
+      const ops = fakeOps(() => ({ deleted: 1 }));
+      yield* outboxFlush(bg({ CORE: ops.fetcher, ...fakeCoreBindings().env }));
+      expect(outbox().find((row) => row._id === id)).toMatchObject({
+        error: "interrupted",
+        state: "pending",
+      });
+      now += 31_000;
+      yield* outboxFlush(bg({ CORE: ops.fetcher, ...fakeCoreBindings().env }));
+      expect(ops.calls).toHaveLength(1);
+      expect(outbox().find((row) => row._id === id)?.state).toBe("done");
+    })
+  );
 });
 
 describe("vault tasks", () => {
-  test("runs a queued task once, when it is due", async () => {
-    const runAt = now + 60_000;
-    await Effect.runPromise(
-      bg().writing(
+  it.live("runs a queued task once, when it is due", () =>
+    Effect.gen(function* () {
+      const runAt = now + 60_000;
+      yield* bg().writing(
         Effect.fnUntraced(function* (ctx) {
           yield* queueVaultTask(
             ctx,
@@ -266,31 +289,31 @@ describe("vault tasks", () => {
             }
           );
         })
-      )
-    );
-    expect(outbox()).toMatchObject([
-      {
-        kind: "vaultTask",
-        notBefore: runAt,
-        params: {
-          args: { folderId: "missing" },
-          name: "folders.deleteFolderBatch",
+      );
+      expect(outbox()).toMatchObject([
+        {
+          kind: "vaultTask",
+          notBefore: runAt,
+          params: {
+            args: { folderId: "missing" },
+            name: "folders.deleteFolderBatch",
+          },
+          state: "pending",
         },
-        state: "pending",
-      },
-    ]);
-    const core = fakeCoreBindings();
-    await Effect.runPromise(outboxFlush(bg(core.env)));
-    expect(outbox()).toHaveLength(1);
-    now = runAt;
-    await Effect.runPromise(outboxFlush(bg(core.env)));
-    expect(outbox()).toEqual([]);
-    expect(core.runs).toEqual([]);
-  });
+      ]);
+      const core = fakeCoreBindings();
+      yield* outboxFlush(bg(core.env));
+      expect(outbox()).toHaveLength(1);
+      now = runAt;
+      yield* outboxFlush(bg(core.env));
+      expect(outbox()).toEqual([]);
+      expect(core.runs).toEqual([]);
+    })
+  );
 
-  test("drops a task that throws without stopping the rest", async () => {
-    await Effect.runPromise(
-      bg().writing(
+  it.live("drops a task that throws without stopping the rest", () =>
+    Effect.gen(function* () {
+      yield* bg().writing(
         Effect.fnUntraced(function* (ctx) {
           yield* queueVaultTask(ctx, 0, "no.suchTask", {});
           yield* queueBackendEvent(ctx, "card_created", TEAK_USER, {
@@ -298,120 +321,131 @@ describe("vault tasks", () => {
             source: "test",
           });
         })
-      )
-    );
-    const posthog = capturePostHog();
-    try {
-      await Effect.runPromise(
-        outboxFlush(
+      );
+      const posthog = capturePostHog();
+      yield* Effect.gen(function* () {
+        yield* outboxFlush(
           bg({ ...fakeCoreBindings().env, POSTHOG_PROJECT_TOKEN: "phc" })
+        );
+      }).pipe(
+        Effect.ensuring(
+          Effect.sync(() => {
+            posthog.restore();
+          })
         )
       );
-    } finally {
-      posthog.restore();
-    }
-    expect(outbox()).toEqual([]);
-    expect(posthog.events).toEqual(["card_created"]);
-  });
+      expect(outbox()).toEqual([]);
+      expect(posthog.events).toEqual(["card_created"]);
+    })
+  );
 });
 
 describe("embeddings", () => {
-  test("embeds a due card once, and skips unchanged text", async () => {
-    const id = await createCard({ content: "Teak keeps ideas", type: "text" });
-    const ops = fakeOps(() => ({ upserted: 1 }));
-    const env = { CORE: ops.fetcher };
-    now += 31_000;
-    expect(
-      Effect.runSync(
-        nextAlarmJobAt({
+  it.live("embeds a due card once, and skips unchanged text", () =>
+    Effect.gen(function* () {
+      const id = yield* createCard({
+        content: "Teak keeps ideas",
+        type: "text",
+      });
+      const ops = fakeOps(() => ({ upserted: 1 }));
+      const env = { CORE: ops.fetcher };
+      now += 31_000;
+      expect(
+        yield* nextAlarmJobAt({
           docs: new VaultDocs(world.writeStores.vault),
           env: { ...world.env, ...env },
           now,
           vault: world.writeStores.vault,
         })
-      )
-    ).not.toBeNull();
-    await Effect.runPromise(EMBEDDING_ALARM_JOB.run(bg(env)));
-    expect(ops.calls.map((call) => call.op)).toEqual(["embed-upsert"]);
-    expect(ops.calls[0]?.params.items[0]).toMatchObject({ id, type: "text" });
-    const row = documents(world, vault.cardEmbeddings)[0];
-    expect(row).toMatchObject({ cardId: id, shard: 0 });
-    expect(row?.dueAt).toBeUndefined();
-    expect(row?.hash).toBeString();
-    await Effect.runPromise(
-      bg().writing((ctx) =>
+      ).not.toBeNull();
+      yield* EMBEDDING_ALARM_JOB.run(bg(env));
+      expect(ops.calls.map((call) => call.op)).toEqual(["embed-upsert"]);
+      expect(ops.calls[0]?.params.items[0]).toMatchObject({ id, type: "text" });
+      const row = documents(world, vault.cardEmbeddings)[0];
+      expect(row).toMatchObject({ cardId: id, shard: 0 });
+      expect(row?.dueAt).toBeUndefined();
+      expect(row?.hash).toBeString();
+      yield* bg().writing((ctx) =>
         ctx.docs.patch(vault.cardEmbeddings, row?._id as string, { dueAt: now })
-      )
-    );
-    await Effect.runPromise(EMBEDDING_ALARM_JOB.run(bg(env)));
-    expect(ops.calls).toHaveLength(1);
-  });
+      );
+      yield* EMBEDDING_ALARM_JOB.run(bg(env));
+      expect(ops.calls).toHaveLength(1);
+    })
+  );
 
-  test("backs off a failed embed", async () => {
-    await createCard({ content: "Teak keeps ideas", type: "text" });
-    const failing = coreOps({
-      fetch: async () =>
-        Response.json(
-          {
-            error: {
-              code: "RATE_LIMITED",
-              message: "slow",
-              requestId: "x",
-              retryable: true,
-            },
-            ok: false,
-          },
-          { status: 429 }
-        ),
-    });
-    now += 31_000;
-    await Effect.runPromise(EMBEDDING_ALARM_JOB.run(bg({ CORE: failing })));
-    const row = documents(world, vault.cardEmbeddings)[0];
-    expect(row?.attempts).toBe(1);
-    expect(row?.dueAt).toBe(now + 60_000);
-  });
+  it.live("backs off a failed embed", () =>
+    Effect.gen(function* () {
+      yield* createCard({ content: "Teak keeps ideas", type: "text" });
+      const failing = coreOps({
+        fetch: () =>
+          Promise.resolve(
+            Response.json(
+              {
+                error: {
+                  code: "RATE_LIMITED",
+                  message: "slow",
+                  requestId: "x",
+                  retryable: true,
+                },
+                ok: false,
+              },
+              { status: 429 }
+            )
+          ),
+      });
+      now += 31_000;
+      yield* EMBEDDING_ALARM_JOB.run(bg({ CORE: failing }));
+      const row = documents(world, vault.cardEmbeddings)[0];
+      expect(row?.attempts).toBe(1);
+      expect(row?.dueAt).toBe(now + 60_000);
+    })
+  );
 
-  test("deletes a vector written for a card deleted mid-upsert", async () => {
-    const id = await createCard({ content: "Short lived", type: "text" });
-    now += 31_000;
-    const ops = fakeOps((op) => {
-      if (op === "embed-upsert") {
-        const { sql } = world.writeStores.vault;
-        Effect.runSync(
-          vaultRun(sql`DELETE FROM card_embeddings WHERE card_id = ${id}`)
-        );
-        Effect.runSync(vaultRun(sql`DELETE FROM cards WHERE id = ${id}`));
-      }
-      return { deleted: 1 };
-    });
-    await Effect.runPromise(EMBEDDING_ALARM_JOB.run(bg({ CORE: ops.fetcher })));
-    expect(documents(world, vault.cardEmbeddings)).toEqual([]);
-    expect(ops.calls.map((call) => call.op)).toEqual([
-      "embed-upsert",
-      "vector-delete",
-    ]);
-    expect(ops.calls[1]?.params).toEqual({ ids: [id], shard: 0 });
-  });
+  it.live("deletes a vector written for a card deleted mid-upsert", () =>
+    Effect.gen(function* () {
+      const id = yield* createCard({ content: "Short lived", type: "text" });
+      now += 31_000;
+      const ops = fakeOps((op) => {
+        if (op === "embed-upsert") {
+          const { sql } = world.writeStores.vault;
+          Effect.runSync(
+            vaultRun(sql`DELETE FROM card_embeddings WHERE card_id = ${id}`)
+          );
+          Effect.runSync(vaultRun(sql`DELETE FROM cards WHERE id = ${id}`));
+        }
+        return { deleted: 1 };
+      });
+      yield* EMBEDDING_ALARM_JOB.run(bg({ CORE: ops.fetcher }));
+      expect(documents(world, vault.cardEmbeddings)).toEqual([]);
+      expect(ops.calls.map((call) => call.op)).toEqual([
+        "embed-upsert",
+        "vector-delete",
+      ]);
+      expect(ops.calls[1]?.params).toEqual({ ids: [id], shard: 0 });
+    })
+  );
 
-  test("deletes a deleted card's vector", async () => {
-    await world.put("cardEmbeddings", [
-      doc("cardEmbeddings", {
-        cardId: "k_gone",
-        pendingVectorDeleteAt: now,
-        shard: 0,
-      }),
-    ]);
-    const ops = fakeOps(() => ({ deleted: 1 }));
-    await Effect.runPromise(EMBEDDING_ALARM_JOB.run(bg({ CORE: ops.fetcher })));
-    expect(ops.calls).toEqual([
-      { op: "vector-delete", params: { ids: ["k_gone"], shard: 0 } },
-    ]);
-    expect(documents(world, vault.cardEmbeddings)).toHaveLength(0);
-  });
+  it.live("deletes a deleted card's vector", () =>
+    Effect.gen(function* () {
+      yield* world.put("cardEmbeddings", [
+        doc("cardEmbeddings", {
+          cardId: "k_gone",
+          pendingVectorDeleteAt: now,
+          shard: 0,
+        }),
+      ]);
+      const ops = fakeOps(() => ({ deleted: 1 }));
+      yield* EMBEDDING_ALARM_JOB.run(bg({ CORE: ops.fetcher }));
+      expect(ops.calls).toEqual([
+        { op: "vector-delete", params: { ids: ["k_gone"], shard: 0 } },
+      ]);
+      expect(documents(world, vault.cardEmbeddings)).toHaveLength(0);
+    })
+  );
 });
 
 describe("sweeps", () => {
-  test("picks each tick's tasks by schedule", () => {
+  it("picks each tick's tasks by schedule", () => {
     // Monday 2026-12-07 01:00: everything, weekly tasks included.
     expect(dueVaultSweeps(Date.UTC(2026, 11, 7, 1, 0))).toEqual(
       expect.arrayContaining([
@@ -437,7 +471,7 @@ describe("sweeps", () => {
     expect(dueVaultSweeps(Date.UTC(2026, 11, 7, 4, 0))).toEqual([]);
   });
 
-  test("every task shares four rounds a day, so each account gets four messages", () => {
+  it("every task shares four rounds a day, so each account gets four messages", () => {
     const rounds = Array.from({ length: 24 * 4 }, (_, quarter) => ({
       at: quarter * 15,
       tasks: dueVaultSweeps(Date.UTC(2026, 11, 7, 0, quarter * 15)),
@@ -446,87 +480,86 @@ describe("sweeps", () => {
     expect(rounds[0]?.tasks.length).toBe(13);
   });
 
-  test("fans out to every live account", async () => {
-    const sent: unknown[] = [];
-    const sweeps = {
-      sendBatch: (messages: { body: unknown }[]) => {
-        sent.push(...messages.map((message) => message.body));
-        return Promise.resolve();
-      },
-    };
-    await world.put("users", [
-      userDoc({
-        teakUserId: "teak_gone",
-        deletedAt: 1,
-        workosUserId: "user_01TEAKAPIGONE",
-      }),
-    ]);
-    const sweepEnv = { GLOBAL_DB: world.d1, SWEEPS: sweeps } as unknown as Env;
-    await Effect.runPromise(
-      startVaultSweep(sweepEnv, ["cleanupOldDeletedCards"]).pipe(
-        Effect.provide(cronLayer(sweepEnv))
-      )
-    );
-    expect(sent).toMatchObject([
-      { tasks: ["cleanupOldDeletedCards"], teakUserId: TEAK_USER },
-    ]);
-  });
-
-  test("runs the weekly pending-upload sweep once, on its tick", async () => {
-    const swept: number[] = [];
-    const deps = {
-      sweepStalePendingUploads: () => {
-        swept.push(1);
-        return Effect.succeed({ complete: true, deleted: 0 });
-      },
-    };
-    const ctx = { waitUntil: () => undefined };
-    const monday01 = Date.UTC(2026, 11, 7, 1, 0, 20);
-    const sent: unknown[] = [];
-    const env = {
-      GLOBAL_DB: world.d1,
-      SWEEPS: {
+  it.live("fans out to every live account", () =>
+    Effect.gen(function* () {
+      const sent: unknown[] = [];
+      const sweeps = {
         sendBatch: (messages: { body: unknown }[]) => {
           sent.push(...messages.map((message) => message.body));
           return Promise.resolve();
         },
-      },
-    } as unknown as Parameters<typeof runCrons>[0];
-    await Effect.runPromise(
-      runCrons(env, monday01, ctx, deps).pipe(Effect.provide(cronLayer(env)))
-    );
-    expect(swept).toHaveLength(1);
-    await Effect.runPromise(
-      runCrons(env, Date.UTC(2026, 11, 7, 1, 15), ctx, deps).pipe(
+      };
+      yield* world.put("users", [
+        userDoc({
+          teakUserId: "teak_gone",
+          deletedAt: 1,
+          workosUserId: "user_01TEAKAPIGONE",
+        }),
+      ]);
+      const sweepEnv = {
+        GLOBAL_DB: world.d1,
+        SWEEPS: sweeps,
+      } as unknown as Env;
+      yield* startVaultSweep(sweepEnv, ["cleanupOldDeletedCards"]).pipe(
+        Effect.provide(cronLayer(sweepEnv))
+      );
+      expect(sent).toMatchObject([
+        { tasks: ["cleanupOldDeletedCards"], teakUserId: TEAK_USER },
+      ]);
+    })
+  );
+
+  it.live("runs the weekly pending-upload sweep once, on its tick", () =>
+    Effect.gen(function* () {
+      const swept: number[] = [];
+      const deps = {
+        sweepStalePendingUploads: () => {
+          swept.push(1);
+          return Effect.succeed({ complete: true, deleted: 0 });
+        },
+      };
+      const ctx = { waitUntil: () => undefined };
+      const monday01 = Date.UTC(2026, 11, 7, 1, 0, 20);
+      const sent: unknown[] = [];
+      const env = {
+        GLOBAL_DB: world.d1,
+        SWEEPS: {
+          sendBatch: (messages: { body: unknown }[]) => {
+            sent.push(...messages.map((message) => message.body));
+            return Promise.resolve();
+          },
+        },
+      } as unknown as Parameters<typeof runCrons>[0];
+      yield* runCrons(env, monday01, ctx, deps).pipe(
         Effect.provide(cronLayer(env))
-      )
-    );
-    await Effect.runPromise(
-      runCrons(env, Date.UTC(2026, 11, 8, 1, 0), ctx, deps).pipe(
+      );
+      expect(swept).toHaveLength(1);
+      yield* runCrons(env, Date.UTC(2026, 11, 7, 1, 15), ctx, deps).pipe(
         Effect.provide(cronLayer(env))
-      )
-    );
-    expect(swept).toHaveLength(1);
-    sent.length = 0;
-    await Effect.runPromise(
-      runCrons(env, monday01, ctx, {
+      );
+      yield* runCrons(env, Date.UTC(2026, 11, 8, 1, 0), ctx, deps).pipe(
+        Effect.provide(cronLayer(env))
+      );
+      expect(swept).toHaveLength(1);
+      sent.length = 0;
+      yield* runCrons(env, monday01, ctx, {
         sweepStalePendingUploads: () =>
           Effect.fail(
             new PendingCleanupFailed({ cause: new Error("list failed") })
           ),
-      }).pipe(Effect.provide(cronLayer(env)))
-    );
-    // A failed sweep doesn't stop the backend's jobs.
-    expect(sent).toMatchObject([
-      { tasks: expect.arrayContaining(["sweepOrphanedObjects"]) },
-    ]);
-  });
+      }).pipe(Effect.provide(cronLayer(env)));
+      // A failed sweep doesn't stop the backend's jobs.
+      expect(sent).toMatchObject([
+        { tasks: expect.arrayContaining(["sweepOrphanedObjects"]) },
+      ]);
+    })
+  );
 
-  test("deletes cards Trash kept past its retention", async () => {
-    const old = await createCard({ content: "Old", type: "text" });
-    const recent = await createCard({ content: "Recent", type: "text" });
-    await Effect.runPromise(
-      bg().writing(
+  it.live("deletes cards Trash kept past its retention", () =>
+    Effect.gen(function* () {
+      const old = yield* createCard({ content: "Old", type: "text" });
+      const recent = yield* createCard({ content: "Recent", type: "text" });
+      yield* bg().writing(
         Effect.fnUntraced(function* (ctx) {
           yield* ctx.docs.patch(vault.cards, old, {
             deletedAt: now - 31 * 86_400_000,
@@ -537,43 +570,43 @@ describe("sweeps", () => {
             isDeleted: true,
           });
         })
-      )
-    );
-    expect(
-      await Effect.runPromise(
-        vaultSweeps(bg(), ["cleanupOldDeletedCards", "unknown"])
-      )
-    ).toEqual({
-      failed: ["unknown"],
-    });
-    expect(documents(world, vault.cards).map((card) => card._id)).toEqual([
-      recent,
-    ]);
-    expect(
-      outbox().some(
-        (row) => row.kind === "deleteObjects" || row.kind === "cardProcessing"
-      )
-    ).toBe(true);
-  });
+      );
+      expect(
+        yield* vaultSweeps(bg(), ["cleanupOldDeletedCards", "unknown"])
+      ).toEqual({
+        failed: ["unknown"],
+      });
+      expect(documents(world, vault.cards).map((card) => card._id)).toEqual([
+        recent,
+      ]);
+      expect(
+        outbox().some(
+          (row) => row.kind === "deleteObjects" || row.kind === "cardProcessing"
+        )
+      ).toBe(true);
+    })
+  );
 
-  test("clears expired search caches", async () => {
-    await world.put("semanticSearchResults", [
-      doc("semanticSearchResults", {
-        createdAt: 1,
-        expiresAt: now - 1,
-        key: "a",
-        ranking: [],
-      }),
-      doc("semanticSearchResults", {
-        createdAt: 1,
-        expiresAt: now + 60_000,
-        key: "b",
-        ranking: [],
-      }),
-    ]);
-    await Effect.runPromise(vaultSweeps(bg(), ["cleanupSemanticSearchCache"]));
-    expect(
-      documents(world, vault.semanticSearchResults).map((row) => row.key)
-    ).toEqual(["b"]);
-  });
+  it.live("clears expired search caches", () =>
+    Effect.gen(function* () {
+      yield* world.put("semanticSearchResults", [
+        doc("semanticSearchResults", {
+          createdAt: 1,
+          expiresAt: now - 1,
+          key: "a",
+          ranking: [],
+        }),
+        doc("semanticSearchResults", {
+          createdAt: 1,
+          expiresAt: now + 60_000,
+          key: "b",
+          ranking: [],
+        }),
+      ]);
+      yield* vaultSweeps(bg(), ["cleanupSemanticSearchCache"]);
+      expect(
+        documents(world, vault.semanticSearchResults).map((row) => row.key)
+      ).toEqual(["b"]);
+    })
+  );
 });

@@ -1,5 +1,4 @@
-import { describe, expect } from "bun:test";
-import { it } from "@teak/effect-test";
+import { describe, expect, it } from "@teak/effect-test";
 import { Effect } from "effect";
 import { strToU8, zipSync } from "fflate";
 import { failureText } from "../test/effects";
@@ -84,7 +83,7 @@ describe("shared ranged ZIP reader", () => {
             return {
               size,
               httpEtag: '"zip64"',
-              arrayBuffer: async () => bytes.buffer,
+              arrayBuffer: () => Promise.resolve(bytes.buffer),
               body: new Response(bytes).body,
             };
           },

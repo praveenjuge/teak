@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, it } from "@teak/effect-test";
 import { Effect, Option } from "effect";
 import {
   forwardMetrics,
@@ -33,18 +33,21 @@ interface Sent {
 
 const captureFetch = (status = 200) => {
   const sent: Sent[] = [];
-  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
-    const request = new Request(input, init);
-    sent.push({
-      body: await request.text(),
-      headers: request.headers,
-      url: request.url,
-    });
-    return new Response("{}", {
-      status,
-      headers: { "content-type": "application/json" },
-    });
-  }) as typeof fetch;
+  globalThis.fetch = ((input: RequestInfo | URL, init?: RequestInit) =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        const request = new Request(input, init);
+        sent.push({
+          body: yield* Effect.promise(() => request.text()),
+          headers: request.headers,
+          url: request.url,
+        });
+        return new Response("{}", {
+          status,
+          headers: { "content-type": "application/json" },
+        });
+      })
+    )) as typeof fetch;
   return sent;
 };
 
@@ -130,7 +133,7 @@ const exportedSpans = (sent: Sent[]) =>
     .flatMap((scope) => scope.spans);
 
 describe("sampledParent", () => {
-  test("reads a sampled traceparent and ignores an unsampled one", () => {
+  it("reads a sampled traceparent and ignores an unsampled one", () => {
     const sampled = sampledParent(
       new Headers({ traceparent: traceparent("01") })
     );
@@ -145,114 +148,127 @@ describe("sampledParent", () => {
 });
 
 describe("a route in an app's sampled trace", () => {
-  test("exports its spans to PostHog in the app's trace, allow-listed", async () => {
-    const sent = captureFetch();
-    const { ctx, settled } = invocation();
-    const response = await app.request(
-      "/cards/c1",
-      { headers: { traceparent: traceparent("01") } },
-      env("phc_test"),
-      ctx
-    );
-    expect(await response.text()).toBe("ok");
-    await settled();
-    const posted = sent.filter((r) => r.url === POSTHOG_TRACES_URL);
-    expect(posted).toHaveLength(1);
-    expect(posted[0]?.headers.get("authorization")).toBe("Bearer phc_test");
-    const spans = exportedSpans(sent);
-    expect(spans.map((span) => span.name).sort()).toEqual([
-      "GET /cards/:id",
-      "vault.read",
-    ]);
-    expect(spans.every((span) => span.traceId === TRACE_ID)).toBe(true);
-    const route = spans.find((span) => span.name === "GET /cards/:id");
-    expect(route?.parentSpanId).toBe(PARENT_ID);
-    const keys = spans.flatMap((span) => span.attributes.map((a) => a.key));
-    expect(keys).toContain("teak.operation");
-    expect(keys).toContain("http.route");
-    expect(keys).not.toContain("url.full");
-  });
-
-  test("exports nothing when the app didn't sample, or there's no token", async () => {
-    const sent = captureFetch();
-    for (const [headers, token] of [
-      [{ traceparent: traceparent("00") }, "phc_test"],
-      [{}, "phc_test"],
-      [{ traceparent: traceparent("01") }, undefined],
-    ] as const) {
+  it.live("exports its spans to PostHog in the app's trace, allow-listed", () =>
+    Effect.gen(function* () {
+      const sent = captureFetch();
       const { ctx, settled } = invocation();
-      const response = await app.request(
-        "/cards/c1",
-        { headers },
-        env(token),
-        ctx
+      const response = yield* Effect.promise(() =>
+        app.request(
+          "/cards/c1",
+          { headers: { traceparent: traceparent("01") } },
+          env("phc_test"),
+          ctx
+        )
       );
-      expect(response.status).toBe(200);
-      await settled();
-    }
-    expect(sent.filter((r) => r.url === POSTHOG_TRACES_URL)).toHaveLength(0);
-  });
+      expect(yield* Effect.promise(() => response.text())).toBe("ok");
+      yield* Effect.promise(() => settled());
+      const posted = sent.filter((r) => r.url === POSTHOG_TRACES_URL);
+      expect(posted).toHaveLength(1);
+      expect(posted[0]?.headers.get("authorization")).toBe("Bearer phc_test");
+      const spans = exportedSpans(sent);
+      expect(spans.map((span) => span.name).sort()).toEqual([
+        "GET /cards/:id",
+        "vault.read",
+      ]);
+      expect(spans.every((span) => span.traceId === TRACE_ID)).toBe(true);
+      const route = spans.find((span) => span.name === "GET /cards/:id");
+      expect(route?.parentSpanId).toBe(PARENT_ID);
+      const keys = spans.flatMap((span) => span.attributes.map((a) => a.key));
+      expect(keys).toContain("teak.operation");
+      expect(keys).toContain("http.route");
+      expect(keys).not.toContain("url.full");
+    })
+  );
+
+  it.live(
+    "exports nothing when the app didn't sample, or there's no token",
+    () =>
+      Effect.gen(function* () {
+        const sent = captureFetch();
+        for (const [headers, token] of [
+          [{ traceparent: traceparent("00") }, "phc_test"],
+          [{}, "phc_test"],
+          [{ traceparent: traceparent("01") }, undefined],
+        ] as const) {
+          const { ctx, settled } = invocation();
+          const response = yield* Effect.promise(() =>
+            app.request("/cards/c1", { headers }, env(token), ctx)
+          );
+          expect(response.status).toBe(200);
+          yield* Effect.promise(() => settled());
+        }
+        expect(sent.filter((r) => r.url === POSTHOG_TRACES_URL)).toHaveLength(
+          0
+        );
+      })
+  );
 });
 
 describe("the trace into the vault", () => {
-  test("a vault call in an exported trace hands the vault its traceparent", async () => {
-    captureFetch();
-    for (const [flags, token, expected] of [
-      ["01", "phc_test", new RegExp(`^00-${TRACE_ID}-[0-9a-f]{16}-01$`)],
-      ["00", "phc_test", /^none$/],
-      ["01", undefined, /^none$/],
-    ] as const) {
-      const { ctx, settled } = invocation();
-      const response = await app.request(
-        "/vault",
-        { headers: { traceparent: traceparent(flags) } },
-        env(token),
-        ctx
-      );
-      const text = await response.text();
-      await settled();
-      expect(text).toMatch(expected);
-      expect(text.includes(PARENT_ID)).toBe(false);
-    }
-  });
+  it.live(
+    "a vault call in an exported trace hands the vault its traceparent",
+    () =>
+      Effect.gen(function* () {
+        captureFetch();
+        for (const [flags, token, expected] of [
+          ["01", "phc_test", new RegExp(`^00-${TRACE_ID}-[0-9a-f]{16}-01$`)],
+          ["00", "phc_test", /^none$/],
+          ["01", undefined, /^none$/],
+        ] as const) {
+          const { ctx, settled } = invocation();
+          const response = yield* Effect.promise(() =>
+            app.request(
+              "/vault",
+              { headers: { traceparent: traceparent(flags) } },
+              env(token),
+              ctx
+            )
+          );
+          const text = yield* Effect.promise(() => response.text());
+          yield* Effect.promise(() => settled());
+          expect(text).toMatch(expected);
+          expect(text.includes(PARENT_ID)).toBe(false);
+        }
+      })
+  );
 
-  test("the vault exports its spans under the traceparent it was handed", async () => {
-    const sent = captureFetch();
-    const pending: Promise<unknown>[] = [];
-    await Effect.runPromise(
-      Effect.void.pipe(
-        Effect.withSpan("UserVault.serveRead", {
-          attributes: { "teak.operation": "getCard", "card.content": "x" },
-        }),
-        inVaultTrace(
-          traceparent("01"),
-          { POSTHOG_PROJECT_TOKEN: "phc_test" },
-          (promise) => pending.push(promise)
-        )
-      )
-    );
-    await Promise.all(pending);
-    const [span] = exportedSpans(sent);
-    expect(span).toMatchObject({
-      name: "UserVault.serveRead",
-      parentSpanId: PARENT_ID,
-      traceId: TRACE_ID,
-    });
-    expect(span?.attributes.map((a) => a.key)).toEqual(["teak.operation"]);
-    sent.length = 0;
-    await Effect.runPromise(
-      Effect.void.pipe(
-        Effect.withSpan("quiet"),
-        inVaultTrace(undefined, { POSTHOG_PROJECT_TOKEN: "phc_test" }, () => {
-          throw new Error("nothing to flush");
-        }),
-        inVaultTrace(traceparent("01"), {}, () => {
-          throw new Error("nothing to flush");
-        })
-      )
-    );
-    expect(sent).toHaveLength(0);
-  });
+  it.live(
+    "the vault exports its spans under the traceparent it was handed",
+    () =>
+      Effect.gen(function* () {
+        const sent = captureFetch();
+        const pending: Promise<unknown>[] = [];
+        yield* Effect.void.pipe(
+          Effect.withSpan("UserVault.serveRead", {
+            attributes: { "teak.operation": "getCard", "card.content": "x" },
+          }),
+          inVaultTrace(
+            traceparent("01"),
+            { POSTHOG_PROJECT_TOKEN: "phc_test" },
+            (promise) => pending.push(promise)
+          )
+        );
+        yield* Effect.promise(() => Promise.all(pending));
+        const [span] = exportedSpans(sent);
+        expect(span).toMatchObject({
+          name: "UserVault.serveRead",
+          parentSpanId: PARENT_ID,
+          traceId: TRACE_ID,
+        });
+        expect(span?.attributes.map((a) => a.key)).toEqual(["teak.operation"]);
+        sent.length = 0;
+        yield* Effect.void.pipe(
+          Effect.withSpan("quiet"),
+          inVaultTrace(undefined, { POSTHOG_PROJECT_TOKEN: "phc_test" }, () => {
+            throw new Error("nothing to flush");
+          }),
+          inVaultTrace(traceparent("01"), {}, () => {
+            throw new Error("nothing to flush");
+          })
+        );
+        expect(sent).toHaveLength(0);
+      })
+  );
 });
 
 describe("the OTLP proxy", () => {
@@ -263,63 +279,77 @@ describe("the OTLP proxy", () => {
     path = OTLP_TRACES_PATH
   ) => {
     const { ctx, settled } = invocation();
-    return app
-      .request(
-        path,
-        { method: "POST", body, headers: { "content-type": contentType } },
-        env(token),
-        ctx
-      )
-      .then(async (response) => {
-        await settled();
-        return response;
-      });
+    return Effect.promise(() =>
+      app
+        .request(
+          path,
+          { method: "POST", body, headers: { "content-type": contentType } },
+          env(token),
+          ctx
+        )
+        .then((response) =>
+          Effect.runPromise(
+            Effect.gen(function* () {
+              yield* Effect.promise(() => settled());
+              return response;
+            })
+          )
+        )
+    );
   };
 
-  test("passes OTLP JSON on to PostHog with the token", async () => {
-    const sent = captureFetch();
-    const response = await post(
-      '{"resourceSpans":[]}',
-      "application/json",
-      "phc_test"
-    );
-    expect(response.status).toBe(200);
-    expect(response.headers.get("access-control-allow-origin")).toBe("*");
-    const posted = sent.filter((r) => r.url === POSTHOG_TRACES_URL);
-    expect(posted).toHaveLength(1);
-    expect(posted[0]?.body).toBe('{"resourceSpans":[]}');
-    expect(posted[0]?.headers.get("authorization")).toBe("Bearer phc_test");
-  });
+  it.live("passes OTLP JSON on to PostHog with the token", () =>
+    Effect.gen(function* () {
+      const sent = captureFetch();
+      const response = yield* post(
+        '{"resourceSpans":[]}',
+        "application/json",
+        "phc_test"
+      );
+      expect(response.status).toBe(200);
+      expect(response.headers.get("access-control-allow-origin")).toBe("*");
+      const posted = sent.filter((r) => r.url === POSTHOG_TRACES_URL);
+      expect(posted).toHaveLength(1);
+      expect(posted[0]?.body).toBe('{"resourceSpans":[]}');
+      expect(posted[0]?.headers.get("authorization")).toBe("Bearer phc_test");
+    })
+  );
 
-  test("refuses other bodies and big ones, and drops spans without a token", async () => {
-    const sent = captureFetch();
-    expect((await post("x", "text/plain", "phc_test")).status).toBe(415);
-    expect(
-      (
-        await post(
-          new Uint8Array(OTLP_MAX_BODY_BYTES + 1),
-          "application/x-protobuf",
-          "phc_test"
-        )
-      ).status
-    ).toBe(413);
-    expect((await post("{}", "application/json")).status).toBe(204);
-    expect(sent.filter((r) => r.url === POSTHOG_TRACES_URL)).toHaveLength(0);
-  });
+  it.live(
+    "refuses other bodies and big ones, and drops spans without a token",
+    () =>
+      Effect.gen(function* () {
+        const sent = captureFetch();
+        expect((yield* post("x", "text/plain", "phc_test")).status).toBe(415);
+        expect(
+          (yield* post(
+            new Uint8Array(OTLP_MAX_BODY_BYTES + 1),
+            "application/x-protobuf",
+            "phc_test"
+          )).status
+        ).toBe(413);
+        expect((yield* post("{}", "application/json")).status).toBe(204);
+        expect(sent.filter((r) => r.url === POSTHOG_TRACES_URL)).toHaveLength(
+          0
+        );
+      })
+  );
 
-  test("passes metrics on to PostHog's metrics endpoint", async () => {
-    const sent = captureFetch();
-    const response = await post(
-      '{"resourceMetrics":[]}',
-      "application/json",
-      "phc_test",
-      OTLP_METRICS_PATH
-    );
-    expect(response.status).toBe(200);
-    const posted = sent.filter((r) => r.url === POSTHOG_METRICS_URL);
-    expect(posted).toHaveLength(1);
-    expect(posted[0]?.body).toBe('{"resourceMetrics":[]}');
-    expect(posted[0]?.headers.get("authorization")).toBe("Bearer phc_test");
-    expect(sent.filter((r) => r.url === POSTHOG_TRACES_URL)).toHaveLength(0);
-  });
+  it.live("passes metrics on to PostHog's metrics endpoint", () =>
+    Effect.gen(function* () {
+      const sent = captureFetch();
+      const response = yield* post(
+        '{"resourceMetrics":[]}',
+        "application/json",
+        "phc_test",
+        OTLP_METRICS_PATH
+      );
+      expect(response.status).toBe(200);
+      const posted = sent.filter((r) => r.url === POSTHOG_METRICS_URL);
+      expect(posted).toHaveLength(1);
+      expect(posted[0]?.body).toBe('{"resourceMetrics":[]}');
+      expect(posted[0]?.headers.get("authorization")).toBe("Bearer phc_test");
+      expect(sent.filter((r) => r.url === POSTHOG_TRACES_URL)).toHaveLength(0);
+    })
+  );
 });

@@ -1,5 +1,5 @@
-import { beforeEach, describe, expect, test } from "bun:test";
 import { toWireJson, type Value } from "@teak/api/appApi/wireValue";
+import { beforeEach, describe, expect, it } from "@teak/effect-test";
 import { Effect } from "effect";
 import {
   type FilesLinkCheckResult,
@@ -7,7 +7,12 @@ import {
   filesSuccessEnvelope,
 } from "../../../protocol";
 import { type AccountContext, accountWriteRun } from "../../account/context";
-import { appAnswer, appFailure, parseAppArgs } from "../../reads/appApi";
+import {
+  appAnswer,
+  appFailure,
+  appOutcome,
+  parseAppArgs,
+} from "../../reads/appApi";
 import type { ReadEnv } from "../../reads/context";
 import { coreOps } from "../../test/coreOps";
 import {
@@ -21,8 +26,7 @@ import { documents, testSession } from "../../test/writeCalls";
 import * as vault from "../../vault/schema";
 import { vaultRun } from "../../vault/vaultSql";
 import { refuse } from "../../writes/context";
-import { runWrite, vaultWrite } from "../../writes/run";
-import { runRejectingAsThrown } from "../causeMessage";
+import { vaultWrite } from "../../writes/run";
 import {
   LINK_CHECK_ALIVE_TTL_MS,
   LINK_CHECK_DEAD_TTL_MS,
@@ -44,31 +48,43 @@ const NOW = Date.now();
 const ARCHIVE_KEY = "users/abc123/cards/card1/page-archive/page.html.gz";
 const URL = "https://www.example.com/story";
 
-beforeEach(async () => {
-  world = await scenario();
-  await world.put("users", [userDoc()]);
-  clock = NOW;
-  duringWait = undefined;
-  workerCalls = [];
-  workerAnswer = () =>
-    workerSays({ outcome: "alive", reason: "ok", httpStatus: 200 });
-  world.env.CORE = coreOps({
-    fetch: async (_url: string, init: RequestInit) => {
-      workerCalls.push(JSON.parse(String(init.body)));
-      return await workerAnswer();
-    },
-  });
-});
+beforeEach(() =>
+  Effect.runPromise(
+    Effect.gen(function* () {
+      world = yield* scenario();
+      yield* world.put("users", [userDoc()]);
+      clock = NOW;
+      duringWait = undefined;
+      workerCalls = [];
+      workerAnswer = () =>
+        workerSays({ outcome: "alive", reason: "ok", httpStatus: 200 });
+      world.env.CORE = coreOps({
+        fetch: (_url: string, init: RequestInit) =>
+          Effect.runPromise(
+            Effect.gen(function* () {
+              workerCalls.push(JSON.parse(String(init.body)));
+              return yield* Effect.promise(() =>
+                Promise.resolve(workerAnswer())
+              );
+            })
+          ),
+      });
+    })
+  )
+);
 
 const workerSays = (result: FilesLinkCheckResult) =>
   Response.json(filesSuccessEnvelope("req", result));
 
 const deps: LinkCheckDeps = {
   now: () => clock,
-  sleep: async (ms) => {
-    clock += ms;
-    await duringWait?.();
-  },
+  sleep: (ms) =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        clock += ms;
+        yield* Effect.promise(() => Promise.resolve(duringWait?.()));
+      })
+    ),
 };
 
 const accountContext = (env: ReadEnv, signedIn: boolean): AccountContext => {
@@ -96,10 +112,10 @@ const accountContext = (env: ReadEnv, signedIn: boolean): AccountContext => {
   };
 };
 
-const open = async (
+const open = Effect.fnUntraced(function* (
   cardId: unknown,
   { env = world.env, signedIn = true } = {}
-) => {
+) {
   const write = linkCheckWrites(deps)["card/linkCheck:checkCardLinkForOpen"];
   if (!write) {
     throw new Error("missing write");
@@ -109,19 +125,22 @@ const open = async (
   if ("answer" in parsed) {
     response = parsed.answer;
   } else {
-    try {
-      const result = await runRejectingAsThrown(
-        accountWriteRun(write, accountContext(env, signedIn), parsed.args)
-      );
-      response = appAnswer(200, toWireJson((result ?? null) as Value));
-    } catch (error) {
-      response = appFailure(error, "write");
-    }
+    response = yield* appOutcome(() =>
+      accountWriteRun(write, accountContext(env, signedIn), parsed.args)
+    ).pipe(
+      Effect.match({
+        onFailure: (error) => appFailure(error, "write"),
+        onSuccess: (result) =>
+          appAnswer(200, toWireJson((result ?? null) as Value)),
+      })
+    );
   }
   return { status: response.status, body: JSON.parse(response.body) as any };
-};
+});
 
-const linkCard = async (fields: Record<string, unknown> = {}) => {
+const linkCard = Effect.fnUntraced(function* (
+  fields: Record<string, unknown> = {}
+) {
   const card = doc("cards", {
     type: "link",
     content: URL,
@@ -138,12 +157,12 @@ const linkCard = async (fields: Record<string, unknown> = {}) => {
     },
     ...fields,
   });
-  await world.put("cards", [card]);
+  yield* world.put("cards", [card]);
   return card._id;
-};
+});
 
-const checkRow = async (cardId: string, fields: Record<string, unknown>) =>
-  await world.put("linkChecks", [doc("linkChecks", { cardId, ...fields })]);
+const checkRow = (cardId: string, fields: Record<string, unknown>) =>
+  world.put("linkChecks", [doc("linkChecks", { cardId, ...fields })]);
 
 const rows = () => documents(world, vault.linkChecks);
 
@@ -154,234 +173,280 @@ const signedArchive = expect.stringMatching(
 );
 
 describe("where opening a link goes", () => {
-  test("a card that isn't a safe link answers unavailable", async () => {
-    const note = await linkCard({ type: "text", url: undefined });
-    const trashed = await linkCard({ isDeleted: true, deletedAt: 1 });
-    const unsafe = await linkCard({ url: "javascript:alert(1)" });
-    for (const cardId of [note, trashed, unsafe, "not-a-card"]) {
-      expect(await open(cardId)).toEqual({
-        status: 200,
-        body: { target: "unavailable" },
+  it.live("a card that isn't a safe link answers unavailable", () =>
+    Effect.gen(function* () {
+      const note = yield* linkCard({ type: "text", url: undefined });
+      const trashed = yield* linkCard({ isDeleted: true, deletedAt: 1 });
+      const unsafe = yield* linkCard({ url: "javascript:alert(1)" });
+      for (const cardId of [note, trashed, unsafe, "not-a-card"]) {
+        expect(yield* open(cardId)).toEqual({
+          status: 200,
+          body: { target: "unavailable" },
+        });
+      }
+      expect(workerCalls).toEqual([]);
+    })
+  );
+
+  it.live(
+    "a fresh answer is reused: alive opens the original, dead the archive",
+    () =>
+      Effect.gen(function* () {
+        const alive = yield* linkCard();
+        yield* checkRow(alive, {
+          outcome: "alive",
+          reason: "ok",
+          httpStatus: 200,
+          checkedAt: NOW - LINK_CHECK_ALIVE_TTL_MS + 1000,
+        });
+        expect((yield* open(alive)).body).toEqual({
+          target: "original",
+          url: URL,
+          outcome: "cached_alive",
+          reason: "ok",
+        });
+        const dead = yield* linkCard();
+        yield* checkRow(dead, {
+          outcome: "dead",
+          reason: "http_404",
+          httpStatus: 404,
+          checkedAt: NOW - LINK_CHECK_DEAD_TTL_MS + 1000,
+        });
+        expect((yield* open(dead)).body).toEqual({
+          target: "archive",
+          url: URL,
+          archiveUrl: signedArchive,
+          capturedAt: 5000,
+          kind: "full",
+          sourceHost: "example.com",
+          outcome: "cached_dead",
+          reason: "http_404",
+        });
+        expect(workerCalls).toEqual([]);
+      })
+  );
+
+  it.live(
+    "a Worker that fails or declines is unsure, opens the original and keeps no row",
+    () =>
+      Effect.gen(function* () {
+        const cardId = yield* linkCard();
+        workerAnswer = () => new Response("nope", { status: 502 });
+        expect((yield* open(cardId)).body).toEqual({
+          target: "original",
+          url: URL,
+          outcome: "unsure",
+          reason: "worker_error",
+        });
+        expect(rows()).toEqual([]);
+        workerAnswer = () =>
+          Response.json(
+            filesErrorEnvelope({
+              code: "NOT_FOUND",
+              message: "no",
+              requestId: "req",
+            }),
+            { status: 404 }
+          );
+        expect((yield* open(cardId)).body).toEqual({
+          target: "original",
+          url: URL,
+          outcome: "unsure",
+          reason: "worker_declined",
+        });
+        expect(rows()).toEqual([]);
+      })
+  );
+
+  it.live(
+    "an unsure answer keeps the last outcome and only releases the claim",
+    () =>
+      Effect.gen(function* () {
+        const cardId = yield* linkCard();
+        yield* checkRow(cardId, {
+          outcome: "dead",
+          reason: "dns",
+          checkedAt: NOW - LINK_CHECK_DEAD_TTL_MS - 1,
+        });
+        workerAnswer = () =>
+          workerSays({ outcome: "unsure", reason: "timeout" });
+        expect((yield* open(cardId)).body).toMatchObject({
+          target: "original",
+          outcome: "unsure",
+          reason: "timeout",
+        });
+        expect(rows()).toEqual([
+          expect.objectContaining({ outcome: "dead", reason: "dns" }),
+        ]);
+        expect(rows()[0]?.checkingUntil).toBeUndefined();
+      })
+  );
+
+  it.live("without the Core Worker it opens the original, unsure", () =>
+    Effect.gen(function* () {
+      const cardId = yield* linkCard();
+      expect(
+        (yield* open(cardId, { env: { ...world.env, CORE: undefined } })).body
+      ).toEqual({
+        target: "original",
+        url: URL,
+        outcome: "unsure",
+        reason: "unconfigured",
       });
-    }
-    expect(workerCalls).toEqual([]);
-  });
+      expect(rows()).toEqual([]);
+    })
+  );
 
-  test("a fresh answer is reused: alive opens the original, dead the archive", async () => {
-    const alive = await linkCard();
-    await checkRow(alive, {
-      outcome: "alive",
-      reason: "ok",
-      httpStatus: 200,
-      checkedAt: NOW - LINK_CHECK_ALIVE_TTL_MS + 1000,
-    });
-    expect((await open(alive)).body).toEqual({
-      target: "original",
-      url: URL,
-      outcome: "cached_alive",
-      reason: "ok",
-    });
-    const dead = await linkCard();
-    await checkRow(dead, {
-      outcome: "dead",
-      reason: "http_404",
-      httpStatus: 404,
-      checkedAt: NOW - LINK_CHECK_DEAD_TTL_MS + 1000,
-    });
-    expect((await open(dead)).body).toEqual({
-      target: "archive",
-      url: URL,
-      archiveUrl: signedArchive,
-      capturedAt: 5000,
-      kind: "full",
-      sourceHost: "example.com",
-      outcome: "cached_dead",
-      reason: "http_404",
-    });
-    expect(workerCalls).toEqual([]);
-  });
+  it.live(
+    "past 30 checks a minute it opens the original without checking",
+    () =>
+      Effect.gen(function* () {
+        const cards: string[] = [];
+        for (let index = 0; index < 31; index += 1) {
+          cards.push(yield* linkCard());
+        }
+        for (const cardId of cards.slice(0, 30)) {
+          expect((yield* open(cardId)).body.outcome).toBe("alive");
+        }
+        expect((yield* open(cards[30])).body).toEqual({
+          target: "original",
+          url: URL,
+          outcome: "unsure",
+          reason: "rate_limited",
+        });
+        expect(workerCalls).toHaveLength(30);
+      })
+  );
 
-  test("a Worker that fails or declines is unsure, opens the original and keeps no row", async () => {
-    const cardId = await linkCard();
-    workerAnswer = () => new Response("nope", { status: 502 });
-    expect((await open(cardId)).body).toEqual({
-      target: "original",
-      url: URL,
-      outcome: "unsure",
-      reason: "worker_error",
-    });
-    expect(rows()).toEqual([]);
-    workerAnswer = () =>
-      Response.json(
-        filesErrorEnvelope({
-          code: "NOT_FOUND",
-          message: "no",
-          requestId: "req",
-        }),
-        { status: 404 }
-      );
-    expect((await open(cardId)).body).toEqual({
-      target: "original",
-      url: URL,
-      outcome: "unsure",
-      reason: "worker_declined",
-    });
-    expect(rows()).toEqual([]);
-  });
-
-  test("an unsure answer keeps the last outcome and only releases the claim", async () => {
-    const cardId = await linkCard();
-    await checkRow(cardId, {
-      outcome: "dead",
-      reason: "dns",
-      checkedAt: NOW - LINK_CHECK_DEAD_TTL_MS - 1,
-    });
-    workerAnswer = () => workerSays({ outcome: "unsure", reason: "timeout" });
-    expect((await open(cardId)).body).toMatchObject({
-      target: "original",
-      outcome: "unsure",
-      reason: "timeout",
-    });
-    expect(rows()).toEqual([
-      expect.objectContaining({ outcome: "dead", reason: "dns" }),
-    ]);
-    expect(rows()[0]?.checkingUntil).toBeUndefined();
-  });
-
-  test("without the Core Worker it opens the original, unsure", async () => {
-    const cardId = await linkCard();
-    expect(
-      (await open(cardId, { env: { ...world.env, CORE: undefined } })).body
-    ).toEqual({
-      target: "original",
-      url: URL,
-      outcome: "unsure",
-      reason: "unconfigured",
-    });
-    expect(rows()).toEqual([]);
-  });
-
-  test("past 30 checks a minute it opens the original without checking", async () => {
-    const cards: string[] = [];
-    for (let index = 0; index < 31; index += 1) {
-      cards.push(await linkCard());
-    }
-    for (const cardId of cards.slice(0, 30)) {
-      expect((await open(cardId)).body.outcome).toBe("alive");
-    }
-    expect((await open(cards[30])).body).toEqual({
-      target: "original",
-      url: URL,
-      outcome: "unsure",
-      reason: "rate_limited",
-    });
-    expect(workerCalls).toHaveLength(30);
-  });
-
-  test("while another open checks, it waits for that answer", async () => {
-    const cardId = await linkCard();
-    await checkRow(cardId, { checkingUntil: NOW + 5000 });
-    duringWait = async () => {
-      duringWait = undefined;
-      await runWrite(
-        world.writeStores,
-        {
-          env: world.env,
-          global: world.writeStores.global,
-          now: clock,
-          teakUserId: TEAK_USER,
-        },
-        Effect.fnUntraced(function* (ctx) {
-          const [row] = rows();
-          yield* ctx.docs.patch(vault.linkChecks, row?._id as string, {
-            outcome: "dead",
-            reason: "http_404",
-            httpStatus: 404,
-            checkedAt: clock,
-            checkingUntil: undefined,
-          });
-        })
-      );
-    };
-    const waiting = open(cardId);
-    expect((await waiting).body).toMatchObject({
-      target: "archive",
-      outcome: "cached_dead",
-      reason: "http_404",
-    });
-    expect(clock).toBe(NOW + 250);
-    expect(workerCalls).toEqual([]);
-  });
-
-  test("a check still running after the wait opens the original, unsure", async () => {
-    const cardId = await linkCard();
-    await checkRow(cardId, { checkingUntil: NOW + 60_000 });
-    expect((await open(cardId)).body).toEqual({
-      target: "original",
-      url: URL,
-      outcome: "unsure",
-      reason: "in_flight",
-    });
-    expect(clock).toBeGreaterThanOrEqual(NOW + 4000);
-    expect(workerCalls).toEqual([]);
-  });
-
-  test("a link edited during its check keeps no row for the old link", async () => {
-    const cardId = await linkCard();
-    workerAnswer = async () => {
-      await runWrite(
-        world.writeStores,
-        {
-          env: world.env,
-          global: world.writeStores.global,
-          now: NOW,
-          teakUserId: TEAK_USER,
-        },
-        Effect.fnUntraced(function* (ctx) {
-          yield* ctx.docs.patch(vault.cards, cardId, {
-            url: "https://other.example.com/",
-          });
-          yield* vaultRun(ctx.vault.sql`DELETE FROM link_checks`);
-        })
-      );
-      return workerSays({
-        outcome: "dead",
+  it.live("while another open checks, it waits for that answer", () =>
+    Effect.gen(function* () {
+      const cardId = yield* linkCard();
+      yield* checkRow(cardId, { checkingUntil: NOW + 5000 });
+      duringWait = () =>
+        Effect.runPromise(
+          Effect.gen(function* () {
+            duringWait = undefined;
+            yield* vaultWrite(
+              world.writeStores,
+              {
+                env: world.env,
+                global: world.writeStores.global,
+                now: clock,
+                teakUserId: TEAK_USER,
+              },
+              Effect.fnUntraced(function* (ctx) {
+                const [row] = rows();
+                yield* ctx.docs.patch(vault.linkChecks, row?._id as string, {
+                  outcome: "dead",
+                  reason: "http_404",
+                  httpStatus: 404,
+                  checkedAt: clock,
+                  checkingUntil: undefined,
+                });
+              })
+            );
+          })
+        );
+      const waiting = Effect.runPromise(open(cardId));
+      expect((yield* Effect.promise(() => waiting)).body).toMatchObject({
+        target: "archive",
+        outcome: "cached_dead",
         reason: "http_404",
-        httpStatus: 404,
       });
-    };
-    expect((await open(cardId)).body).toMatchObject({
-      target: "archive",
-      outcome: "dead",
-    });
-    expect(rows()).toEqual([]);
-  });
+      expect(clock).toBe(NOW + 250);
+      expect(workerCalls).toEqual([]);
+    })
+  );
 
-  test("a card deleted during its check keeps no row", async () => {
-    const cardId = await linkCard();
-    workerAnswer = async () => {
-      await runWrite(
-        world.writeStores,
-        {
-          env: world.env,
-          global: world.writeStores.global,
-          now: NOW,
-          teakUserId: TEAK_USER,
-        },
-        (ctx) => ctx.docs.delete(vault.cards, cardId)
-      );
-      return workerSays({ outcome: "alive", reason: "ok", httpStatus: 200 });
-    };
-    await open(cardId);
-    expect(rows()).toEqual([]);
-  });
+  it.live(
+    "a check still running after the wait opens the original, unsure",
+    () =>
+      Effect.gen(function* () {
+        const cardId = yield* linkCard();
+        yield* checkRow(cardId, { checkingUntil: NOW + 60_000 });
+        expect((yield* open(cardId)).body).toEqual({
+          target: "original",
+          url: URL,
+          outcome: "unsure",
+          reason: "in_flight",
+        });
+        expect(clock).toBeGreaterThanOrEqual(NOW + 4000);
+        expect(workerCalls).toEqual([]);
+      })
+  );
 
-  test("refuses a signed-out caller, and checks its arguments", async () => {
-    const cardId = await linkCard();
-    expect(await open(cardId, { signedIn: false })).toMatchObject({
-      status: 401,
-      body: { code: "UNAUTHENTICATED" },
-    });
-    expect((await open(42)).status).toBe(400);
-  });
+  it.live("a link edited during its check keeps no row for the old link", () =>
+    Effect.gen(function* () {
+      const cardId = yield* linkCard();
+      workerAnswer = () =>
+        Effect.runPromise(
+          Effect.gen(function* () {
+            yield* vaultWrite(
+              world.writeStores,
+              {
+                env: world.env,
+                global: world.writeStores.global,
+                now: NOW,
+                teakUserId: TEAK_USER,
+              },
+              Effect.fnUntraced(function* (ctx) {
+                yield* ctx.docs.patch(vault.cards, cardId, {
+                  url: "https://other.example.com/",
+                });
+                yield* vaultRun(ctx.vault.sql`DELETE FROM link_checks`);
+              })
+            );
+            return workerSays({
+              outcome: "dead",
+              reason: "http_404",
+              httpStatus: 404,
+            });
+          })
+        );
+      expect((yield* open(cardId)).body).toMatchObject({
+        target: "archive",
+        outcome: "dead",
+      });
+      expect(rows()).toEqual([]);
+    })
+  );
+
+  it.live("a card deleted during its check keeps no row", () =>
+    Effect.gen(function* () {
+      const cardId = yield* linkCard();
+      workerAnswer = () =>
+        Effect.runPromise(
+          Effect.gen(function* () {
+            yield* vaultWrite(
+              world.writeStores,
+              {
+                env: world.env,
+                global: world.writeStores.global,
+                now: NOW,
+                teakUserId: TEAK_USER,
+              },
+              (ctx) => ctx.docs.delete(vault.cards, cardId)
+            );
+            return workerSays({
+              outcome: "alive",
+              reason: "ok",
+              httpStatus: 200,
+            });
+          })
+        );
+      yield* open(cardId);
+      expect(rows()).toEqual([]);
+    })
+  );
+
+  it.live("refuses a signed-out caller, and checks its arguments", () =>
+    Effect.gen(function* () {
+      const cardId = yield* linkCard();
+      expect(yield* open(cardId, { signedIn: false })).toMatchObject({
+        status: 401,
+        body: { code: "UNAUTHENTICATED" },
+      });
+      expect((yield* open(42)).status).toBe(400);
+    })
+  );
 });

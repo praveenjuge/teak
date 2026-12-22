@@ -1,9 +1,9 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, it } from "@teak/effect-test";
 import { Effect } from "effect";
 import { InvalidOpInput, OpFailure, OpInternal, opError } from "./opFailure";
 
 describe("OpFailure", () => {
-  test("is a tagged error that keeps its code, answer and message", () => {
+  it("is a tagged error that keeps its code, answer and message", () => {
     const failure = new OpFailure("source_not_found");
     expect(failure).toBeInstanceOf(Error);
     expect(failure._tag).toBe("OpFailure");
@@ -12,7 +12,7 @@ describe("OpFailure", () => {
     expect(failure.answer).toEqual({ code: "NOT_FOUND", retryable: false });
   });
 
-  test("carries a message, AI facts and a cause when given", () => {
+  it("carries a message, AI facts and a cause when given", () => {
     const cause = new Error("busy");
     const failure = new OpFailure("ai_capacity", {
       aiFacts: { validationRetryCount: 1 },
@@ -25,30 +25,36 @@ describe("OpFailure", () => {
     expect(failure.answer.retryable).toBe(false);
   });
 
-  test("subclasses keep the tag, so catchTag handles them", async () => {
-    const code = await Effect.runPromise(
-      Effect.gen(function* () {
+  it.live("subclasses keep the tag, so catchTag handles them", () =>
+    Effect.gen(function* () {
+      const code = yield* Effect.gen(function* () {
         return yield* new InvalidOpInput("invalid_key");
       }).pipe(
         Effect.catchTag("OpFailure", (failure) =>
           Effect.succeed(`${failure.answer.code}:${failure.message}`)
         )
-      )
-    );
-    expect(code).toBe("INVALID_INPUT:invalid_key");
-  });
+      );
+      expect(code).toBe("INVALID_INPUT:invalid_key");
+    })
+  );
 
-  test("runPromise rejects with the failure itself, so async callers still throw it", async () => {
-    const failure = new OpFailure("vector_rate_limited");
-    const rejected = await Effect.runPromise(Effect.fail(failure)).catch(
-      (error: unknown) => error
-    );
-    expect(rejected).toBe(failure);
-  });
+  it.live(
+    "runPromise rejects with the failure itself, so async callers still throw it",
+    () =>
+      Effect.gen(function* () {
+        const failure = new OpFailure("vector_rate_limited");
+        const rejected = yield* Effect.promise(() =>
+          Effect.runPromise(Effect.fail(failure)).catch(
+            (error: unknown) => error
+          )
+        );
+        expect(rejected).toBe(failure);
+      })
+  );
 });
 
 describe("opError", () => {
-  test("keeps an OpFailure and wraps anything else as OpInternal", () => {
+  it("keeps an OpFailure and wraps anything else as OpInternal", () => {
     const failure = new OpFailure("source_changed");
     expect(opError(failure)).toBe(failure);
     const bug = new TypeError("boom");

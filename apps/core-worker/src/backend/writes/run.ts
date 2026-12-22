@@ -116,17 +116,3 @@ const inTransaction = <A, E>(
 export const isGlobalDatabaseFailed = (
   error: unknown
 ): error is GlobalDatabaseFailed => error instanceof GlobalDatabaseFailed;
-
-/** `vaultWrite` as a Promise: it rejects with D1's error or what stopped `work`. */
-export const runWrite = <A, E>(
-  stores: WriteStores,
-  prepare: PrepareContext,
-  work: VaultWork<A, E>
-): Promise<A> =>
-  Effect.runPromise(
-    vaultWrite(stores, prepare, work).pipe(
-      Effect.catchIf(isGlobalDatabaseFailed, (failed) =>
-        Effect.die(failed.cause)
-      )
-    )
-  );

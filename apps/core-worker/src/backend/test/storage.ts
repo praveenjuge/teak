@@ -132,12 +132,10 @@ export const wakeVaultState = Effect.fn("wakeVaultState")(function* (
   return { alarm: fake.alarm, vault };
 });
 export const wakeVaultWithState = (db: Database, env: Partial<Env> = {}) =>
-  Effect.runPromise(wakeVaultState(db, env));
+  wakeVaultState(db, env);
 
 export const wakeVault = (db: Database, env: Partial<Env> = {}) =>
-  Effect.runPromise(
-    Effect.map(wakeVaultState(db, env), (state) => state.vault)
-  );
+  Effect.map(wakeVaultState(db, env), (state) => state.vault);
 
 export const testVault = (db: Database): VaultDb => {
   const readCache = makeVaultReadCache();
@@ -214,54 +212,50 @@ export const selectRows = <R = Record<string, unknown>>(
   db: GlobalDb,
   table: AnyTable,
   where?: Fragment
-): Promise<R[]> =>
-  Effect.runPromise(
-    Effect.gen(function* () {
-      const { sql } = db;
-      const { columns, name } = tableConfig(table);
-      const rows = yield* sql<
-        Record<string, unknown>
-      >`SELECT * FROM ${sql(name)} ${whereClause(where)}`;
-      return rows.map(
-        (row) =>
-          Object.fromEntries(
-            Object.entries(columns).map(([field, column]) => [
-              field,
-              fieldValue(column, row[column.name]),
-            ])
-          ) as R
-      );
-    })
-  );
+): Effect.Effect<R[], unknown> =>
+  Effect.gen(function* () {
+    const { sql } = db;
+    const { columns, name } = tableConfig(table);
+    const rows = yield* sql<
+      Record<string, unknown>
+    >`SELECT * FROM ${sql(name)} ${whereClause(where)}`;
+    return rows.map(
+      (row) =>
+        Object.fromEntries(
+          Object.entries(columns).map(([field, column]) => [
+            field,
+            fieldValue(column, row[column.name]),
+          ])
+        ) as R
+    );
+  });
 
 export const updateRows = (
   db: GlobalDb,
   table: AnyTable,
   fields: Record<string, unknown>,
   where: Fragment
-): Promise<void> =>
-  Effect.runPromise(
-    Effect.gen(function* () {
-      const { sql } = db;
-      const { columns, name } = tableConfig(table);
-      const set = Object.fromEntries(
-        Object.entries(fields).map(([field, value]) => {
-          const column = columns[field];
-          if (!column) {
-            throw new Error(`${name} has no field ${field}`);
-          }
-          if (typeof value === "boolean") {
-            return [column.name, Number(value)];
-          }
-          return [
-            column.name,
-            column.kind === "json" ? JSON.stringify(value) : value,
-          ];
-        })
-      );
-      yield* sql`UPDATE ${sql(name)} SET ${sql.update(set)} WHERE ${where}`;
-    })
-  );
+): Effect.Effect<void, unknown> =>
+  Effect.gen(function* () {
+    const { sql } = db;
+    const { columns, name } = tableConfig(table);
+    const set = Object.fromEntries(
+      Object.entries(fields).map(([field, value]) => {
+        const column = columns[field];
+        if (!column) {
+          throw new Error(`${name} has no field ${field}`);
+        }
+        if (typeof value === "boolean") {
+          return [column.name, Number(value)];
+        }
+        return [
+          column.name,
+          column.kind === "json" ? JSON.stringify(value) : value,
+        ];
+      })
+    );
+    yield* sql`UPDATE ${sql(name)} SET ${sql.update(set)} WHERE ${where}`;
+  });
 
 export const migrationStatements = (text: string): string[] =>
   text

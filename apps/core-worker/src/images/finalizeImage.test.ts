@@ -1,5 +1,4 @@
-import { describe, expect } from "bun:test";
-import { it } from "@teak/effect-test";
+import { describe, expect, it } from "@teak/effect-test";
 import { Effect } from "effect";
 import { MediaStoreFailed } from "../media/mediaJobs";
 import { OpFailure } from "../opFailure";
@@ -61,8 +60,8 @@ const makeEnv = ({
   };
 };
 
-const failingProbe = (async () =>
-  new Response(null, { status: 503 })) as typeof fetch;
+const failingProbe = (() =>
+  Promise.resolve(new Response(null, { status: 503 }))) as typeof fetch;
 
 const runOp = (
   env: ReturnType<typeof makeEnv>,

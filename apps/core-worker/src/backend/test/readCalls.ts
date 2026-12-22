@@ -28,25 +28,23 @@ export const callApp = (
     env = {},
   }: { caller?: SessionCaller | null; env?: Partial<ReadEnv> & object } = {}
 ) =>
-  Effect.runPromise(
-    Effect.gen(function* () {
-      const response = yield* readAnswer(
-        world.stores,
-        { ...world.env, ...env },
-        {
-          kind: "app",
-          name,
-          body: JSON.stringify(args),
-          requestUrl: "https://api.teakvault.com/app",
-          session: caller,
-        }
-      );
-      return {
-        status: response.status,
-        body: JSON.parse(response.body) as any,
-      };
-    })
-  );
+  Effect.gen(function* () {
+    const response = yield* readAnswer(
+      world.stores,
+      { ...world.env, ...env },
+      {
+        kind: "app",
+        name,
+        body: JSON.stringify(args),
+        requestUrl: "https://api.teakvault.com/app",
+        session: caller,
+      }
+    );
+    return {
+      status: response.status,
+      body: JSON.parse(response.body) as any,
+    };
+  });
 
 export const callV1 = (
   world: Scenario,
@@ -58,23 +56,21 @@ export const callV1 = (
     env = {},
   }: { caller?: SessionCaller | null; env?: Partial<ReadEnv> & object } = {}
 ) =>
-  Effect.runPromise(
-    Effect.gen(function* () {
-      const response = yield* readAnswer(
-        world.stores,
-        { ...world.env, ...env },
-        {
-          kind: "v1",
-          operationId,
-          params,
-          session: caller,
-          teakUserId: TEAK_USER,
-          url,
-        }
-      );
-      return {
-        status: response.status,
-        body: JSON.parse(response.body) as any,
-      };
-    })
-  );
+  Effect.gen(function* () {
+    const response = yield* readAnswer(
+      world.stores,
+      { ...world.env, ...env },
+      {
+        kind: "v1",
+        operationId,
+        params,
+        session: caller,
+        teakUserId: TEAK_USER,
+        url,
+      }
+    );
+    return {
+      status: response.status,
+      body: JSON.parse(response.body) as any,
+    };
+  });

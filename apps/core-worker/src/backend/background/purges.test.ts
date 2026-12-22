@@ -1,5 +1,4 @@
-import { describe, expect } from "bun:test";
-import { it } from "@teak/effect-test";
+import { describe, expect, it } from "@teak/effect-test";
 import { Effect } from "effect";
 import { failureText } from "../../test/effects";
 import { analyticsPersonDeletion } from "./purges";
@@ -14,15 +13,18 @@ const row = { params: { distinctId: "user_1" } } as never;
 
 const posthog = (answer: () => Response) => {
   const requests: { body: unknown; init: RequestInit; url: string }[] = [];
-  const fetcher = (async (input: RequestInfo | URL, init?: RequestInit) => {
-    const request = new Request(input, init);
-    requests.push({
-      body: await request.json(),
-      init: { ...init, headers: Object.fromEntries(request.headers) },
-      url: request.url,
-    });
-    return answer();
-  }) as typeof fetch;
+  const fetcher = ((input: RequestInfo | URL, init?: RequestInit) =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        const request = new Request(input, init);
+        requests.push({
+          body: yield* Effect.promise(() => request.json()),
+          init: { ...init, headers: Object.fromEntries(request.headers) },
+          url: request.url,
+        });
+        return answer();
+      })
+    )) as typeof fetch;
   return { fetcher, requests };
 };
 

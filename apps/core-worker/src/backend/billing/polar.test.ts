@@ -1,5 +1,5 @@
-import { beforeEach, describe, expect, spyOn, test } from "bun:test";
-import { it } from "@teak/effect-test";
+import { spyOn } from "bun:test";
+import { beforeEach, describe, expect, it } from "@teak/effect-test";
 import { POLAR_PLAN_IDS } from "@teak/shared/polarPlans";
 import { Effect } from "effect";
 import { Webhook } from "standardwebhooks";
@@ -20,10 +20,14 @@ const PRODUCT = POLAR_PLAN_IDS.production.monthly;
 let world: Scenario;
 let events: PolarAccountEvent[];
 
-beforeEach(async () => {
-  world = await scenario();
-  events = [];
-});
+beforeEach(() =>
+  Effect.runPromise(
+    Effect.gen(function* () {
+      world = yield* scenario();
+      events = [];
+    })
+  )
+);
 
 const env = (extra: Partial<Env> = {}) =>
   ({
@@ -125,29 +129,31 @@ const subscription = (modifiedAt: string, status = "active") => ({
 
 let messages = 0;
 
-const deliver = async (
+const deliver = Effect.fnUntraced(function* (
   payload: unknown,
   {
     secret = SECRET,
     extra = {},
   }: { extra?: Partial<Env>; secret?: string } = {}
-) => {
+) {
   const body = JSON.stringify(payload);
   const id = `msg_${++messages}`;
   const at = new Date();
-  return await app.fetch(
-    new Request("https://teak-api.test/polar/events", {
-      method: "POST",
-      headers: {
-        "webhook-id": id,
-        "webhook-timestamp": String(Math.floor(at.getTime() / 1000)),
-        "webhook-signature": new Webhook(btoa(secret)).sign(id, at, body),
-      },
-      body,
-    }),
-    env(extra)
+  return yield* Effect.promise(() =>
+    app.fetch(
+      new Request("https://teak-api.test/polar/events", {
+        method: "POST",
+        headers: {
+          "webhook-id": id,
+          "webhook-timestamp": String(Math.floor(at.getTime() / 1000)),
+          "webhook-signature": new Webhook(btoa(secret)).sign(id, at, body),
+        },
+        body,
+      }),
+      env(extra)
+    )
   );
-};
+});
 
 const subscriptions = () =>
   selectRows(testGlobal(world.d1), globalSchema.billingSubscriptions);
@@ -155,15 +161,13 @@ const subscriptions = () =>
 describe("POST /polar/events", () => {
   it.live("mirrors a new subscription and reports the checkout", () =>
     Effect.gen(function* () {
-      const answer = yield* Effect.promise(() =>
-        deliver({
-          type: "subscription.created",
-          timestamp: "2026-12-02T00:00:00Z",
-          data: subscription("2026-12-02T00:00:00Z"),
-        })
-      );
+      const answer = yield* deliver({
+        type: "subscription.created",
+        timestamp: "2026-12-02T00:00:00Z",
+        data: subscription("2026-12-02T00:00:00Z"),
+      });
       expect(answer.status).toBe(202);
-      const [row] = yield* Effect.promise(() => subscriptions());
+      const [row] = yield* subscriptions();
       expect(row).toMatchObject({
         id: "sub_1",
         customerId: "cus_1",
@@ -182,23 +186,19 @@ describe("POST /polar/events", () => {
 
   it.live("skips an update older than the stored row", () =>
     Effect.gen(function* () {
-      yield* Effect.promise(() =>
-        deliver({
-          type: "subscription.updated",
-          timestamp: "2026-12-03T00:00:00Z",
-          data: subscription("2026-12-03T00:00:00Z", "past_due"),
-        })
-      );
-      yield* Effect.promise(() =>
-        deliver({
-          type: "subscription.updated",
-          timestamp: "2026-12-02T00:00:00Z",
-          data: subscription("2026-12-02T00:00:00Z", "active"),
-        })
-      );
-      expect(
-        (yield* Effect.promise(() => subscriptions())).map((row) => row.status)
-      ).toEqual(["past_due"]);
+      yield* deliver({
+        type: "subscription.updated",
+        timestamp: "2026-12-03T00:00:00Z",
+        data: subscription("2026-12-03T00:00:00Z", "past_due"),
+      });
+      yield* deliver({
+        type: "subscription.updated",
+        timestamp: "2026-12-02T00:00:00Z",
+        data: subscription("2026-12-02T00:00:00Z", "active"),
+      });
+      expect((yield* subscriptions()).map((row) => row.status)).toEqual([
+        "past_due",
+      ]);
     })
   );
 
@@ -211,68 +211,56 @@ describe("POST /polar/events", () => {
           global: testGlobal(world.d1),
           now: Date.now(),
         };
-        yield* Effect.promise(() =>
-          world.put("polar:customers", [
-            { id: "cus_1", userId: TEAK_USER, metadata: {} },
-          ])
-        );
-        yield* Effect.promise(() =>
-          deliver({
-            type: "subscription.created",
-            timestamp: "2026-12-02T00:00:00Z",
-            data: subscription("2026-12-02T00:00:00Z"),
-          })
-        );
+        yield* world.put("polar:customers", [
+          { id: "cus_1", userId: TEAK_USER, metadata: {} },
+        ]);
+        yield* deliver({
+          type: "subscription.created",
+          timestamp: "2026-12-02T00:00:00Z",
+          data: subscription("2026-12-02T00:00:00Z"),
+        });
         expect(yield* cardEntitlement(ctx, TEAK_USER)).toBe(false);
-        yield* Effect.promise(() =>
-          deliver({
-            type: "product.created",
-            timestamp: "2026-12-02T00:00:00Z",
-            data: product,
-          })
-        );
+        yield* deliver({
+          type: "product.created",
+          timestamp: "2026-12-02T00:00:00Z",
+          data: product,
+        });
         expect(yield* cardEntitlement(ctx, TEAK_USER)).toBe(true);
       })
   );
 
   it.live("keeps Polar's microsecond times in the stored ISO form", () =>
     Effect.gen(function* () {
-      yield* Effect.promise(() =>
-        deliver({
-          type: "subscription.updated",
-          timestamp: "2026-12-04T09:30:15.123456Z",
-          data: subscription("2026-12-04T09:30:15.123456Z"),
-        })
-      );
-      const [row] = yield* Effect.promise(() => subscriptions());
+      yield* deliver({
+        type: "subscription.updated",
+        timestamp: "2026-12-04T09:30:15.123456Z",
+        data: subscription("2026-12-04T09:30:15.123456Z"),
+      });
+      const [row] = yield* subscriptions();
       expect(row?.modifiedAt).toBe("2026-12-04T09:30:15.123Z");
     })
   );
 
   it.live("acknowledges a signed event type it doesn't know", () =>
     Effect.gen(function* () {
-      const answer = yield* Effect.promise(() =>
-        deliver({
-          type: "subscription.reticulated",
-          timestamp: "2026-12-02T00:00:00Z",
-          data: {},
-        })
-      );
+      const answer = yield* deliver({
+        type: "subscription.reticulated",
+        timestamp: "2026-12-02T00:00:00Z",
+        data: {},
+      });
       expect(answer.status).toBe(202);
-      expect(yield* Effect.promise(() => subscriptions())).toEqual([]);
+      expect(yield* subscriptions()).toEqual([]);
       expect(events).toEqual([]);
     })
   );
 
   it.live("reports a revoked subscription as the end of Pro", () =>
     Effect.gen(function* () {
-      const answer = yield* Effect.promise(() =>
-        deliver({
-          type: "subscription.revoked",
-          timestamp: "2026-12-05T00:00:00Z",
-          data: subscription("2026-12-05T00:00:00Z", "canceled"),
-        })
-      );
+      const answer = yield* deliver({
+        type: "subscription.revoked",
+        timestamp: "2026-12-05T00:00:00Z",
+        data: subscription("2026-12-05T00:00:00Z", "canceled"),
+      });
       expect(answer.status).toBe(202);
       expect(events).toEqual([
         { event: "subscription_ended", plan: "free", teakUserId: TEAK_USER },
@@ -282,45 +270,7 @@ describe("POST /polar/events", () => {
 
   it.live("refuses a signature it can't verify", () =>
     Effect.gen(function* () {
-      const forged = yield* Effect.promise(() =>
-        deliver(
-          {
-            type: "product.created",
-            timestamp: "2026-12-02T00:00:00Z",
-            data: product,
-          },
-          { secret: "someone-else" }
-        )
-      );
-      expect(forged.status).toBe(403);
-      expect(yield* Effect.promise(() => subscriptions())).toEqual([]);
-    })
-  );
-
-  // Unsigned requests are scanners, not Polar, so they don't page anyone;
-  // a bad signature may be a rotated secret and stays an error.
-  test("refuses an unsigned request with a warning, not an error", async () => {
-    const warn = spyOn(console, "warn").mockImplementation(() => undefined);
-    const error = spyOn(console, "error").mockImplementation(() => undefined);
-    try {
-      const unsigned = await app.fetch(
-        new Request("https://teak-api.test/polar/events", {
-          method: "POST",
-          body: "{}",
-        }),
-        env()
-      );
-      expect(unsigned.status).toBe(403);
-      const logged = (calls: unknown[][]) =>
-        calls
-          .flat()
-          .map((part) => Bun.inspect(part))
-          .join(" ");
-      expect(logged(warn.mock.calls)).toContain(
-        "[polar] webhook verification failed"
-      );
-      expect(logged(error.mock.calls)).not.toContain("[polar]");
-      await deliver(
+      const forged = yield* deliver(
         {
           type: "product.created",
           timestamp: "2026-12-02T00:00:00Z",
@@ -328,12 +278,56 @@ describe("POST /polar/events", () => {
         },
         { secret: "someone-else" }
       );
-      expect(logged(error.mock.calls)).toContain(
-        "[polar] webhook verification failed"
+      expect(forged.status).toBe(403);
+      expect(yield* subscriptions()).toEqual([]);
+    })
+  );
+
+  // Unsigned requests are scanners, not Polar, so they don't page anyone;
+  // a bad signature may be a rotated secret and stays an error.
+  it.live("refuses an unsigned request with a warning, not an error", () =>
+    Effect.gen(function* () {
+      const warn = spyOn(console, "warn").mockImplementation(() => undefined);
+      const error = spyOn(console, "error").mockImplementation(() => undefined);
+      yield* Effect.gen(function* () {
+        const unsigned = yield* Effect.promise(() =>
+          app.fetch(
+            new Request("https://teak-api.test/polar/events", {
+              method: "POST",
+              body: "{}",
+            }),
+            env()
+          )
+        );
+        expect(unsigned.status).toBe(403);
+        const logged = (calls: unknown[][]) =>
+          calls
+            .flat()
+            .map((part) => Bun.inspect(part))
+            .join(" ");
+        expect(logged(warn.mock.calls)).toContain(
+          "[polar] webhook verification failed"
+        );
+        expect(logged(error.mock.calls)).not.toContain("[polar]");
+        yield* deliver(
+          {
+            type: "product.created",
+            timestamp: "2026-12-02T00:00:00Z",
+            data: product,
+          },
+          { secret: "someone-else" }
+        );
+        expect(logged(error.mock.calls)).toContain(
+          "[polar] webhook verification failed"
+        );
+      }).pipe(
+        Effect.ensuring(
+          Effect.sync(() => {
+            warn.mockRestore();
+            error.mockRestore();
+          })
+        )
       );
-    } finally {
-      warn.mockRestore();
-      error.mockRestore();
-    }
-  });
+    })
+  );
 });

@@ -1,6 +1,7 @@
-import { describe, expect, test } from "bun:test";
 import { resolve } from "node:path";
+import { describe, expect, it } from "@teak/effect-test";
 import { RATE_LIMIT_CONFIG } from "@teak/shared/rateLimits";
+import { Effect } from "effect";
 import { unstable_readConfig } from "wrangler";
 import type { V1Caller, V1Refusal } from "../backend/auth/v1Caller";
 import {
@@ -101,151 +102,197 @@ const statusOf = (outcome: Awaited<ReturnType<typeof applyEdgeRateLimit>>) =>
   "response" in outcome ? outcome.response.status : "forwarded";
 
 describe("a known user", () => {
-  test("is checked once, charged to one bucket across their keys, and handed over", async () => {
-    const shared = env();
-    const { authorize, checked } = backend();
-    const outcome = await applyEdgeRateLimit(
-      request("/api/v1/cards", { key: KEY_A }),
-      shared,
-      authorize
-    );
-    await applyEdgeRateLimit(
-      request("/api/v1/cards", { key: KEY_B }),
-      shared,
-      authorize
-    );
-    expect(checked).toEqual([`api:${KEY_A}`, `api:${KEY_B}`]);
-    expect(shared.api.keys).toEqual(["user:teak-user-1", "user:teak-user-1"]);
-    expect(outcome).toEqual({
-      handoff: {
-        auth: { resource: "api", result: callerFor("teak-user-1") },
-        charge: "owner",
-      },
-    });
-  });
+  it.live(
+    "is checked once, charged to one bucket across their keys, and handed over",
+    () =>
+      Effect.gen(function* () {
+        const shared = env();
+        const { authorize, checked } = backend();
+        const outcome = yield* Effect.promise(() =>
+          applyEdgeRateLimit(
+            request("/api/v1/cards", { key: KEY_A }),
+            shared,
+            authorize
+          )
+        );
+        yield* Effect.promise(() =>
+          applyEdgeRateLimit(
+            request("/api/v1/cards", { key: KEY_B }),
+            shared,
+            authorize
+          )
+        );
+        expect(checked).toEqual([`api:${KEY_A}`, `api:${KEY_B}`]);
+        expect(shared.api.keys).toEqual([
+          "user:teak-user-1",
+          "user:teak-user-1",
+        ]);
+        expect(outcome).toEqual({
+          handoff: {
+            auth: { resource: "api", result: callerFor("teak-user-1") },
+            charge: "owner",
+          },
+        });
+      })
+  );
 
-  test("on /mcp and /api/mcp, is checked for the MCP resource", async () => {
-    const { authorize, checked } = backend();
-    for (const path of ["/mcp", "/api/mcp"]) {
-      await applyEdgeRateLimit(
-        request(path, { key: KEY_A, body: "{}" }),
-        env(),
-        authorize
-      );
-    }
-    expect(checked).toEqual([`mcp:${KEY_A}`, `mcp:${KEY_A}`]);
-  });
+  it.live("on /mcp and /api/mcp, is checked for the MCP resource", () =>
+    Effect.gen(function* () {
+      const { authorize, checked } = backend();
+      for (const path of ["/mcp", "/api/mcp"]) {
+        yield* Effect.promise(() =>
+          applyEdgeRateLimit(
+            request(path, { key: KEY_A, body: "{}" }),
+            env(),
+            authorize
+          )
+        );
+      }
+      expect(checked).toEqual([`mcp:${KEY_A}`, `mcp:${KEY_A}`]);
+    })
+  );
 
-  test(
+  it.live(
     "refused on /mcp, answers a JSON-RPC error even when the body stalls",
-    async () => {
-      const body = new ReadableStream<Uint8Array>({
-        start(controller) {
-          controller.enqueue(new TextEncoder().encode('{"id":1,'));
-        },
-      });
-      const outcome = await applyEdgeRateLimit(
-        new Request("https://teakvault.com/mcp", {
-          method: "POST",
-          body,
-          headers: { Authorization: `Bearer ${KEY_A}` },
-          duplex: "half",
-        } as RequestInit & { duplex: "half" }),
-        env({ api: new FakeLimiter(0) }),
-        backend().authorize
-      );
-      const response = "response" in outcome ? outcome.response : null;
-      expect(response?.status).toBe(429);
-      expect(response?.headers.get("retry-after")).toBe("60");
-      expect(await response?.json()).toMatchObject({
-        jsonrpc: "2.0",
-        id: null,
-        error: { code: -31_429 },
-      });
-    },
+    () =>
+      Effect.gen(function* () {
+        const body = new ReadableStream<Uint8Array>({
+          start(controller) {
+            controller.enqueue(new TextEncoder().encode('{"id":1,'));
+          },
+        });
+        const outcome = yield* Effect.promise(() =>
+          applyEdgeRateLimit(
+            new Request("https://teakvault.com/mcp", {
+              method: "POST",
+              body,
+              headers: { Authorization: `Bearer ${KEY_A}` },
+              duplex: "half",
+            } as RequestInit & { duplex: "half" }),
+            env({ api: new FakeLimiter(0) }),
+            backend().authorize
+          )
+        );
+        const response = "response" in outcome ? outcome.response : null;
+        expect(response?.status).toBe(429);
+        expect(response?.headers.get("retry-after")).toBe("60");
+        expect(
+          yield* Effect.promise(() => Promise.resolve(response?.json()))
+        ).toMatchObject({
+          jsonrpc: "2.0",
+          id: null,
+          error: { code: -31_429 },
+        });
+      }),
     MCP_BODY_READ_TIMEOUT_MS + 1000
   );
 });
 
 describe("requests without a known user", () => {
-  test("a refused credential is limited per address, and its refusal handed over", async () => {
-    const shared = env();
-    const outcome = await applyEdgeRateLimit(
-      request("/api/v1/cards", { key: STRANGER_KEY }),
-      shared,
-      backend().authorize
-    );
-    expect(shared.unknown.keys).toEqual([`ip:${CLIENT_IP}`]);
-    expect(shared.api.keys).toEqual([]);
-    expect(outcome).toEqual({
-      handoff: {
-        auth: { resource: "api", result: INVALID },
-        charge: "unknown_credential",
-      },
-    });
-  });
-
-  test("a request without a credential is limited per address, and nothing is checked", async () => {
-    const shared = env();
-    const { authorize, checked } = backend();
-    const outcome = await applyEdgeRateLimit(
-      request("/api/openapi.json"),
-      shared,
-      authorize
-    );
-    expect(checked).toEqual([]);
-    expect(shared.api.keys).toEqual([`ip:${CLIENT_IP}`]);
-    expect(outcome).toEqual({ handoff: { charge: null } });
-  });
-
-  test("rotating IPv6 addresses inside one /64 cannot outrun the address limit", async () => {
-    const shared = env({ unknown: new FakeLimiter(2) });
-    const statuses: (number | "forwarded")[] = [];
-    for (const address of [
-      "2001:db8:abcd:12::1",
-      "2001:0DB8:ABCD:0012:ffff:0:0:2",
-      "2001:db8:abcd:12:dead:beef:1:3",
-    ]) {
-      statuses.push(
-        statusOf(
-          await applyEdgeRateLimit(
-            request("/api/v1/cards", { key: STRANGER_KEY, address }),
+  it.live(
+    "a refused credential is limited per address, and its refusal handed over",
+    () =>
+      Effect.gen(function* () {
+        const shared = env();
+        const outcome = yield* Effect.promise(() =>
+          applyEdgeRateLimit(
+            request("/api/v1/cards", { key: STRANGER_KEY }),
             shared,
             backend().authorize
           )
-        )
-      );
-    }
-    expect(statuses).toEqual(["forwarded", "forwarded", 429]);
-    expect(new Set(shared.unknown.keys)).toEqual(
-      new Set(["ip:2001:db8:abcd:12::/64"])
-    );
-  });
+        );
+        expect(shared.unknown.keys).toEqual([`ip:${CLIENT_IP}`]);
+        expect(shared.api.keys).toEqual([]);
+        expect(outcome).toEqual({
+          handoff: {
+            auth: { resource: "api", result: INVALID },
+            charge: "unknown_credential",
+          },
+        });
+      })
+  );
+
+  it.live(
+    "a request without a credential is limited per address, and nothing is checked",
+    () =>
+      Effect.gen(function* () {
+        const shared = env();
+        const { authorize, checked } = backend();
+        const outcome = yield* Effect.promise(() =>
+          applyEdgeRateLimit(request("/api/openapi.json"), shared, authorize)
+        );
+        expect(checked).toEqual([]);
+        expect(shared.api.keys).toEqual([`ip:${CLIENT_IP}`]);
+        expect(outcome).toEqual({ handoff: { charge: null } });
+      })
+  );
+
+  it.live(
+    "rotating IPv6 addresses inside one /64 cannot outrun the address limit",
+    () =>
+      Effect.gen(function* () {
+        const shared = env({ unknown: new FakeLimiter(2) });
+        const statuses: (number | "forwarded")[] = [];
+        for (const address of [
+          "2001:db8:abcd:12::1",
+          "2001:0DB8:ABCD:0012:ffff:0:0:2",
+          "2001:db8:abcd:12:dead:beef:1:3",
+        ]) {
+          statuses.push(
+            statusOf(
+              yield* Effect.promise(() =>
+                applyEdgeRateLimit(
+                  request("/api/v1/cards", { key: STRANGER_KEY, address }),
+                  shared,
+                  backend().authorize
+                )
+              )
+            )
+          );
+        }
+        expect(statuses).toEqual(["forwarded", "forwarded", 429]);
+        expect(new Set(shared.unknown.keys)).toEqual(
+          new Set(["ip:2001:db8:abcd:12::/64"])
+        );
+      })
+  );
 });
 
 describe("when the edge cannot limit", () => {
-  test("a failing limiter charges nothing, so the backend charges its own", async () => {
-    const outcome = await applyEdgeRateLimit(
-      request("/api/v1/cards", { key: KEY_A }),
-      env({ api: new FakeLimiter(5, true) }),
-      backend().authorize
-    );
-    expect(outcome).toEqual({
-      handoff: {
-        auth: { resource: "api", result: callerFor("teak-user-1") },
-        charge: null,
-      },
-    });
-  });
+  it.live(
+    "a failing limiter charges nothing, so the backend charges its own",
+    () =>
+      Effect.gen(function* () {
+        const outcome = yield* Effect.promise(() =>
+          applyEdgeRateLimit(
+            request("/api/v1/cards", { key: KEY_A }),
+            env({ api: new FakeLimiter(5, true) }),
+            backend().authorize
+          )
+        );
+        expect(outcome).toEqual({
+          handoff: {
+            auth: { resource: "api", result: callerFor("teak-user-1") },
+            charge: null,
+          },
+        });
+      })
+  );
 
-  test("a failing check is limited per address and handed over unchecked", async () => {
-    const outcome = await applyEdgeRateLimit(
-      request("/api/v1/cards", { key: KEY_A }),
-      env(),
-      () => Promise.reject(new Error("D1 unavailable"))
-    );
-    expect(outcome).toEqual({ handoff: { charge: null } });
-  });
+  it.live(
+    "a failing check is limited per address and handed over unchecked",
+    () =>
+      Effect.gen(function* () {
+        const outcome = yield* Effect.promise(() =>
+          applyEdgeRateLimit(
+            request("/api/v1/cards", { key: KEY_A }),
+            env(),
+            () => Promise.reject(new Error("D1 unavailable"))
+          )
+        );
+        expect(outcome).toEqual({ handoff: { charge: null } });
+      })
+  );
 });
 
 describe("configuration", () => {
@@ -256,7 +303,7 @@ describe("configuration", () => {
     config.ratelimits.map((binding) => [binding.name, binding])
   );
 
-  test("the production limiters count what the code reports", () => {
+  it("the production limiters count what the code reports", () => {
     expect(limiters.API_REQUEST_LIMITER?.simple).toEqual({
       limit: EDGE_API_REQUEST_LIMIT,
       period: 60,
@@ -267,7 +314,7 @@ describe("configuration", () => {
     });
   });
 
-  test("the edge limits match the backend limits they stand in for", () => {
+  it("the edge limits match the backend limits they stand in for", () => {
     expect(EDGE_API_REQUEST_LIMIT).toBe(
       RATE_LIMIT_CONFIG.publicApiRequests.capacity
     );

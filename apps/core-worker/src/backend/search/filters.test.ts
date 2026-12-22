@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, test } from "bun:test";
+import { beforeAll, describe, expect, it } from "@teak/effect-test";
 import { SEARCH_MAX_VISUAL_FILTERS_PER_DIMENSION } from "@teak/shared/search/constants";
 import { Effect } from "effect";
 import type { ReadContext } from "../reads/context";
@@ -31,18 +31,22 @@ const filler = Array.from({ length: 1000 }, (_, index) =>
   image(10_000 + index, { colorHues: ["green"] })
 );
 
-beforeAll(async () => {
-  const world = await scenario();
-  await world.put("cards", [
-    oldRed,
-    redPalette,
-    hiddenRed,
-    blue,
-    newRed,
-    ...filler,
-  ]);
-  ctx = { vault: world.stores.vault };
-});
+beforeAll(() =>
+  Effect.runPromise(
+    Effect.gen(function* () {
+      const world = yield* scenario();
+      yield* world.put("cards", [
+        oldRed,
+        redPalette,
+        hiddenRed,
+        blue,
+        newRed,
+        ...filler,
+      ]);
+      ctx = { vault: world.stores.vault };
+    })
+  )
+);
 
 const red = Effect.runSync(normalizeVisualFilterArgs({ hueFilters: ["red"] }));
 const ids = (cards: { _id: string }[]) => cards.map((card) => card._id);
@@ -50,7 +54,7 @@ const matches = (args: Parameters<typeof findVisualMatches>[1]) =>
   ids(Effect.runSync(findVisualMatches(ctx, args)));
 
 describe("findVisualMatches", () => {
-  test("stops each type's scan at 1,000 rows, in the sort's order", () => {
+  it("stops each type's scan at 1,000 rows, in the sort's order", () => {
     expect(matches({ visualFilters: red, limit: 10 })).toEqual(
       ids([redPalette])
     );
@@ -63,7 +67,7 @@ describe("findVisualMatches", () => {
     ).toEqual(ids([oldRed, redPalette, newRed]));
   });
 
-  test("drops hidden cards and keeps the saved-date range", () => {
+  it("drops hidden cards and keeps the saved-date range", () => {
     expect(
       matches({
         visualFilters: red,
@@ -76,23 +80,23 @@ describe("findVisualMatches", () => {
 });
 
 describe("normalizeVisualFilterArgs", () => {
-  test("refuses an invalid hex and keeps 24 values a dimension", () => {
-    expect(() =>
-      Effect.runSync(normalizeVisualFilterArgs({ hexFilters: ["#zzz"] }))
-    ).toThrow("Invalid hexFilters");
-    const hexes = Array.from(
-      { length: 30 },
-      (_, index) => `#${index.toString(16).padStart(6, "0")}`
-    );
-    const state = Effect.runSync(
-      normalizeVisualFilterArgs({ hexFilters: hexes })
-    );
-    expect(state.hexFilters).toHaveLength(
-      SEARCH_MAX_VISUAL_FILTERS_PER_DIMENSION
-    );
-    expect(state.hasVisualFilters).toBe(true);
-    expect(Effect.runSync(normalizeVisualFilterArgs({})).hasVisualFilters).toBe(
-      false
-    );
-  });
+  it.live("refuses an invalid hex and keeps 24 values a dimension", () =>
+    Effect.gen(function* () {
+      expect(() =>
+        Effect.runSync(normalizeVisualFilterArgs({ hexFilters: ["#zzz"] }))
+      ).toThrow("Invalid hexFilters");
+      const hexes = Array.from(
+        { length: 30 },
+        (_, index) => `#${index.toString(16).padStart(6, "0")}`
+      );
+      const state = yield* normalizeVisualFilterArgs({ hexFilters: hexes });
+      expect(state.hexFilters).toHaveLength(
+        SEARCH_MAX_VISUAL_FILTERS_PER_DIMENSION
+      );
+      expect(state.hasVisualFilters).toBe(true);
+      expect((yield* normalizeVisualFilterArgs({})).hasVisualFilters).toBe(
+        false
+      );
+    })
+  );
 });

@@ -1,5 +1,5 @@
-import { describe, expect, test } from "bun:test";
-import { it, runTest } from "@teak/effect-test";
+import { test } from "bun:test";
+import { describe, expect, it, runTest } from "@teak/effect-test";
 import { sha256Hex } from "@teak/shared/files/hash";
 import { Effect } from "effect";
 import { makeFetcher } from "../../../fetcher/src/handler";
@@ -251,13 +251,18 @@ describe("link metadata", () => {
           {
             wrapVault: (binding) => ({
               ...binding,
-              call: async (vault, name, args, guard) => {
-                if (name === "updateCardMetadata" && refusals > 0) {
-                  refusals -= 1;
-                  throw new Error("the backend unavailable");
-                }
-                return await binding.call(vault, name, args, guard);
-              },
+              call: (vault, name, args, guard) =>
+                Effect.runPromise(
+                  Effect.gen(function* () {
+                    if (name === "updateCardMetadata" && refusals > 0) {
+                      refusals -= 1;
+                      throw new Error("the backend unavailable");
+                    }
+                    return yield* Effect.promise(() =>
+                      binding.call(vault, name, args, guard)
+                    );
+                  })
+                ),
             }),
           }
         );
@@ -526,25 +531,30 @@ describe("link page cache on refresh", () => {
       spec.op === ("fetch-link-page" satisfies FilesOp)
         ? filesOp(env, spec)
         : fakes.ops(spec);
-    const process = async (refresh: boolean) => {
-      const card = linkCard();
-      const backend = createCardVault(card);
-      const deps = testDeps(env, backend.binding, ops, {
-        pinnedFetch: createContainerPinnedFetch(env),
-        resolveDns: () => Promise.resolve([PUBLIC]),
-      });
-      const job = {
-        ...testJob(env, deps),
-        ...(refresh ? { refresh: true } : {}),
-      };
-      expect(await runStep(fetchLinkMetadata(job))).toEqual({
-        status: "success",
-      });
-      const saved = backend.callsTo("updateCardMetadata").at(-1)?.args as {
-        linkPreview: { title?: string };
-      };
-      return saved.linkPreview.title;
-    };
+    const process = (refresh: boolean) =>
+      Effect.runPromise(
+        Effect.gen(function* () {
+          const card = linkCard();
+          const backend = createCardVault(card);
+          const deps = testDeps(env, backend.binding, ops, {
+            pinnedFetch: createContainerPinnedFetch(env),
+            resolveDns: () => Promise.resolve([PUBLIC]),
+          });
+          const job = {
+            ...testJob(env, deps),
+            ...(refresh ? { refresh: true } : {}),
+          };
+          expect(
+            yield* Effect.promise(() => runStep(fetchLinkMetadata(job)))
+          ).toEqual({
+            status: "success",
+          });
+          const saved = backend.callsTo("updateCardMetadata").at(-1)?.args as {
+            linkPreview: { title?: string };
+          };
+          return saved.linkPreview.title;
+        })
+      );
     return { network, process, site };
   };
 

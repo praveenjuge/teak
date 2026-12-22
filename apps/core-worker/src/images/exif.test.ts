@@ -1,5 +1,5 @@
-import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
+import { describe, expect, it } from "@teak/effect-test";
 import { Effect } from "effect";
 import { heifExifLocation, parseTiffExif, readExifFacts } from "./exif";
 
@@ -85,7 +85,7 @@ const heifWithEmptyExtents = (items: number): Uint8Array => {
 };
 
 describe("heifExifLocation", () => {
-  test("gives up at once on an iloc whose extents claim more than the box holds", () => {
+  it("gives up at once on an iloc whose extents claim more than the box holds", () => {
     const heif = heifWithEmptyExtents(40_000);
     expect(heif.length).toBeLessThan(256 * 1024);
     const started = performance.now();
@@ -95,21 +95,27 @@ describe("heifExifLocation", () => {
 });
 
 describe("readExifFacts", () => {
-  test("reads camera, exposure and capture time from a JPEG but never its GPS location", async () => {
-    const jpeg = fixture("fixture-exif.jpg");
-    const { read, size } = readerOf(jpeg);
-    const facts = await Effect.runPromise(readExifFacts(read, size));
-    expect(facts).toEqual(FIXTURE_FACTS);
-  });
+  it.live(
+    "reads camera, exposure and capture time from a JPEG but never its GPS location",
+    () =>
+      Effect.gen(function* () {
+        const jpeg = fixture("fixture-exif.jpg");
+        const { read, size } = readerOf(jpeg);
+        const facts = yield* readExifFacts(read, size);
+        expect(facts).toEqual(FIXTURE_FACTS);
+      })
+  );
 
-  test("returns null for images without EXIF", async () => {
-    for (const name of ["fixture.png", "fixture.heic"]) {
-      const { read, size } = readerOf(fixture(name));
-      expect(await Effect.runPromise(readExifFacts(read, size))).toBeNull();
-    }
-  });
+  it.live("returns null for images without EXIF", () =>
+    Effect.gen(function* () {
+      for (const name of ["fixture.png", "fixture.heic"]) {
+        const { read, size } = readerOf(fixture(name));
+        expect(yield* readExifFacts(read, size)).toBeNull();
+      }
+    })
+  );
 
-  test("ignores corrupt IFD offsets instead of throwing", () => {
+  it("ignores corrupt IFD offsets instead of throwing", () => {
     const tiff = tiffFromJpeg(fixture("fixture-exif.jpg"));
     const corrupt = tiff.slice();
     new DataView(corrupt.buffer).setUint32(4, 0xff_ff_ff_00, tiff[0] === 0x49);
@@ -117,14 +123,14 @@ describe("readExifFacts", () => {
     expect(parseTiffExif(tiff.slice(0, 20))).toBeNull();
   });
 
-  test("keeps the camera's clock time and stores a west-of-UTC offset as negative minutes", () => {
+  it("keeps the camera's clock time and stores a west-of-UTC offset as negative minutes", () => {
     const facts = parseTiffExif(withOffset("-08:00"));
     expect(facts?.takenAtClock).toBe(FIXTURE_FACTS.takenAtClock);
     expect(facts?.takenAtOffset).toBe(-480);
     expect(facts).not.toHaveProperty("takenAt");
   });
 
-  test("leaves out an offset that is not a real zone and reads the time as UTC", () => {
+  it("leaves out an offset that is not a real zone and reads the time as UTC", () => {
     for (const offset of ["+25:00", "+05:75"]) {
       const facts = parseTiffExif(withOffset(offset));
       expect(facts?.takenAtClock).toBe(FIXTURE_FACTS.takenAtClock);

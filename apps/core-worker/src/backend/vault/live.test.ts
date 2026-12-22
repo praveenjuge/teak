@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, it } from "@teak/effect-test";
 import { Effect } from "effect";
 import { liveFeed, liveMessage } from "./live";
 
@@ -39,10 +39,11 @@ const message = (ws: FakeSocket, frame: unknown) =>
 const watch = (ws: FakeSocket, id: number) =>
   message(ws, { _tag: "Request", id, tag: "WatchLibrary", headers: [] });
 
-const settle = () => new Promise((resolve) => setTimeout(resolve, 80));
+const settle = () =>
+  Effect.promise(() => new Promise((resolve) => setTimeout(resolve, 80)));
 
 describe("live library socket", () => {
-  test("a subscription starts with a resync change", () => {
+  it("a subscription starts with a resync change", () => {
     const ws = socket();
     watch(ws, 1);
     expect(ws.sent).toEqual([
@@ -54,82 +55,98 @@ describe("live library socket", () => {
     ]);
   });
 
-  test("writes in one burst reach every subscription as one change", async () => {
-    const a = socket();
-    const b = socket();
-    watch(a, 1);
-    watch(b, 7);
-    a.sent = [];
-    b.sent = [];
-    const feed = liveFeed(stateWith([a, b]));
-    feed.note("cards", "card1");
-    feed.note("cards", "card2");
-    feed.note("cards", "card1");
-    feed.note("folders", "folder1");
-    // Internal tables change behind every request and are never pushed.
-    feed.note("rate_limits", "x");
-    feed.note("card_search_documents", "y");
-    await settle();
-    const change = {
-      cardIds: ["card1", "card2"],
-      tables: ["folders"],
-      resync: false,
-    };
-    expect(a.sent).toEqual([{ _tag: "Chunk", requestId: 1, values: [change] }]);
-    expect(b.sent).toEqual([{ _tag: "Chunk", requestId: 7, values: [change] }]);
-  });
+  it.live("writes in one burst reach every subscription as one change", () =>
+    Effect.gen(function* () {
+      const a = socket();
+      const b = socket();
+      watch(a, 1);
+      watch(b, 7);
+      a.sent = [];
+      b.sent = [];
+      const feed = liveFeed(stateWith([a, b]));
+      feed.note("cards", "card1");
+      feed.note("cards", "card2");
+      feed.note("cards", "card1");
+      feed.note("folders", "folder1");
+      // Internal tables change behind every request and are never pushed.
+      feed.note("rate_limits", "x");
+      feed.note("card_search_documents", "y");
+      yield* settle();
+      const change = {
+        cardIds: ["card1", "card2"],
+        tables: ["folders"],
+        resync: false,
+      };
+      expect(a.sent).toEqual([
+        { _tag: "Chunk", requestId: 1, values: [change] },
+      ]);
+      expect(b.sent).toEqual([
+        { _tag: "Chunk", requestId: 7, values: [change] },
+      ]);
+    })
+  );
 
-  test("writes only to internal tables push nothing", async () => {
-    const ws = socket();
-    watch(ws, 1);
-    ws.sent = [];
-    const feed = liveFeed(stateWith([ws]));
-    feed.note("rate_limits", "x");
-    feed.note("workflow_dispatches", "y");
-    await settle();
-    expect(ws.sent).toEqual([]);
-  });
+  it.live("writes only to internal tables push nothing", () =>
+    Effect.gen(function* () {
+      const ws = socket();
+      watch(ws, 1);
+      ws.sent = [];
+      const feed = liveFeed(stateWith([ws]));
+      feed.note("rate_limits", "x");
+      feed.note("workflow_dispatches", "y");
+      yield* settle();
+      expect(ws.sent).toEqual([]);
+    })
+  );
 
-  test("an interrupted subscription gets no more changes", async () => {
-    const ws = socket();
-    watch(ws, 1);
-    message(ws, { _tag: "Interrupt", requestId: 1, interruptors: [] });
-    ws.sent = [];
-    const feed = liveFeed(stateWith([ws]));
-    feed.note("cards", "card1");
-    await settle();
-    expect(ws.sent).toEqual([]);
-  });
+  it.live("an interrupted subscription gets no more changes", () =>
+    Effect.gen(function* () {
+      const ws = socket();
+      watch(ws, 1);
+      message(ws, { _tag: "Interrupt", requestId: 1, interruptors: [] });
+      ws.sent = [];
+      const feed = liveFeed(stateWith([ws]));
+      feed.note("cards", "card1");
+      yield* settle();
+      expect(ws.sent).toEqual([]);
+    })
+  );
 
-  test("a socket past its age closes instead of getting a change", async () => {
-    const ws = socket(Date.now() - 2 * 60 * 60 * 1000);
-    watch(ws, 1);
-    ws.sent = [];
-    const feed = liveFeed(stateWith([ws]));
-    feed.note("cards", "card1");
-    await settle();
-    expect(ws.sent).toEqual([]);
-    expect(ws.closed?.[0]).toBe(4001);
-  });
+  it.live("a socket past its age closes instead of getting a change", () =>
+    Effect.gen(function* () {
+      const ws = socket(Date.now() - 2 * 60 * 60 * 1000);
+      watch(ws, 1);
+      ws.sent = [];
+      const feed = liveFeed(stateWith([ws]));
+      feed.note("cards", "card1");
+      yield* settle();
+      expect(ws.sent).toEqual([]);
+      expect(ws.closed?.[0]).toBe(4001);
+    })
+  );
 
-  test("pings get pongs; unknown procedures fail; bad frames are skipped", () => {
-    const ws = socket();
-    message(ws, { _tag: "Ping" });
-    message(ws, { _tag: "Request", id: 3, tag: "DropTables", headers: [] });
-    message(ws, { _tag: "Ack", requestId: 3 });
-    message(ws, { nonsense: true });
-    expect(ws.sent).toEqual([
-      { _tag: "Pong" },
-      {
-        _tag: "Exit",
-        requestId: 3,
-        exit: {
-          _tag: "Failure",
-          cause: [{ _tag: "Die", defect: "Unknown procedure DropTables" }],
-        },
-      },
-    ]);
-    Effect.runSync(liveMessage(ws as unknown as WebSocket, "not json"));
-    expect(ws.closed?.[0]).toBe(1003);
-  });
+  it.live(
+    "pings get pongs; unknown procedures fail; bad frames are skipped",
+    () =>
+      Effect.gen(function* () {
+        const ws = socket();
+        message(ws, { _tag: "Ping" });
+        message(ws, { _tag: "Request", id: 3, tag: "DropTables", headers: [] });
+        message(ws, { _tag: "Ack", requestId: 3 });
+        message(ws, { nonsense: true });
+        expect(ws.sent).toEqual([
+          { _tag: "Pong" },
+          {
+            _tag: "Exit",
+            requestId: 3,
+            exit: {
+              _tag: "Failure",
+              cause: [{ _tag: "Die", defect: "Unknown procedure DropTables" }],
+            },
+          },
+        ]);
+        yield* liveMessage(ws as unknown as WebSocket, "not json");
+        expect(ws.closed?.[0]).toBe(1003);
+      })
+  );
 });

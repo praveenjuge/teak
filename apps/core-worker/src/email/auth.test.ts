@@ -1,27 +1,40 @@
-import { describe, expect, test } from "bun:test";
+import { test } from "bun:test";
+import { describe, expect, it } from "@teak/effect-test";
+import { Effect } from "effect";
 import PostalMime from "postal-mime";
 import { fixture } from "../test/emailSupport";
 import { parseAuthResults, type SenderRejection, verifySender } from "./auth";
 
-const verdictFor = async (name: string) =>
-  verifySender(await PostalMime.parse(fixture(name)));
+const verdictFor = Effect.fnUntraced(function* (name: string) {
+  return verifySender(
+    yield* Effect.promise(() => PostalMime.parse(fixture(name)))
+  );
+});
 
 describe("verifySender", () => {
-  test("a sender whose domain passed DMARC at Cloudflare is the From address", async () => {
-    expect(await verdictFor("plain.eml")).toEqual({
-      from: "ada.example@gmail.com",
-      ok: true,
-    });
-  });
+  it.live(
+    "a sender whose domain passed DMARC at Cloudflare is the From address",
+    () =>
+      Effect.gen(function* () {
+        expect(yield* verdictFor("plain.eml")).toEqual({
+          from: "ada.example@gmail.com",
+          ok: true,
+        });
+      })
+  );
 
   test.each<[string, SenderRejection]>([
     ["dmarc-fail.eml", "dmarc_fail"],
     ["from-mismatch.eml", "dmarc_domain_mismatch"],
     ["no-cloudflare.eml", "no_cloudflare_results"],
     ["two-from.eml", "multiple_from"],
-  ])("%s is refused (%s)", async (name, reason) => {
-    expect(await verdictFor(name)).toEqual({ ok: false, reason });
-  });
+  ])("%s is refused (%s)", (name, reason) =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        expect(yield* verdictFor(name)).toEqual({ ok: false, reason });
+      })
+    )
+  );
 
   test.each<[string, string, SenderRejection]>([
     ["no DMARC result at all", "", "dmarc_fail"],
@@ -30,33 +43,47 @@ describe("verifySender", () => {
       "\r\n dmarc=pass policy.dmarc=none;",
       "dmarc_domain_mismatch",
     ],
-  ])("Cloudflare's header with %s is refused", async (_name, dmarc, reason) => {
-    const eml = fixture("plain.eml").replace(
-      "\r\n dmarc=pass header.from=gmail.com policy.dmarc=none;",
-      dmarc
-    );
-    expect(eml).not.toContain("header.from=gmail.com");
-    expect(verifySender(await PostalMime.parse(eml))).toEqual({
-      ok: false,
-      reason,
-    });
-  });
+  ])("Cloudflare's header with %s is refused", (_name, dmarc, reason) =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        const eml = fixture("plain.eml").replace(
+          "\r\n dmarc=pass header.from=gmail.com policy.dmarc=none;",
+          dmarc
+        );
+        expect(eml).not.toContain("header.from=gmail.com");
+        expect(
+          verifySender(yield* Effect.promise(() => PostalMime.parse(eml)))
+        ).toEqual({
+          ok: false,
+          reason,
+        });
+      })
+    )
+  );
 
-  test("a forged mx.cloudflare.net pass below Cloudflare's own fail still fails", async () => {
-    expect(await verdictFor("forged-below.eml")).toEqual({
-      ok: false,
-      reason: "dmarc_fail",
-    });
-  });
+  it.live(
+    "a forged mx.cloudflare.net pass below Cloudflare's own fail still fails",
+    () =>
+      Effect.gen(function* () {
+        expect(yield* verdictFor("forged-below.eml")).toEqual({
+          ok: false,
+          reason: "dmarc_fail",
+        });
+      })
+  );
 
-  test("only the topmost authentication header counts, and it must be Cloudflare's", async () => {
-    expect(await verdictFor("foreign-topmost.eml")).toEqual({
-      ok: false,
-      reason: "no_cloudflare_results",
-    });
-  });
+  it.live(
+    "only the topmost authentication header counts, and it must be Cloudflare's",
+    () =>
+      Effect.gen(function* () {
+        expect(yield* verdictFor("foreign-topmost.eml")).toEqual({
+          ok: false,
+          reason: "no_cloudflare_results",
+        });
+      })
+  );
 
-  test("a From header without an address is refused", () => {
+  it("a From header without an address is refused", () => {
     expect(
       verifySender({
         headers: [
@@ -69,7 +96,7 @@ describe("verifySender", () => {
       })
     ).toEqual({ ok: false, reason: "no_from" });
   });
-  test("case doesn't matter in the address or the verdict's domain", () => {
+  it("case doesn't matter in the address or the verdict's domain", () => {
     expect(
       verifySender({
         headers: [
@@ -83,7 +110,7 @@ describe("verifySender", () => {
     ).toEqual({ from: "ada@example.com", ok: true });
   });
 
-  test("a second DMARC result that fails refuses the message", () => {
+  it("a second DMARC result that fails refuses the message", () => {
     expect(
       verifySender({
         headers: [
@@ -100,7 +127,7 @@ describe("verifySender", () => {
 });
 
 describe("parseAuthResults", () => {
-  test("reads Cloudflare's ARC results, comments and all", () => {
+  it("reads Cloudflare's ARC results, comments and all", () => {
     const parsed = parseAuthResults(
       "i=1; mx.cloudflare.net; dkim=pass header.d=gmail.com; dmarc=pass header.from=gmail.com policy.dmarc=none; spf=pass (mx.cloudflare.net: domain of a@gmail.com designates 1.2.3.4 as permitted sender; really) smtp.mailfrom=a@gmail.com",
       true

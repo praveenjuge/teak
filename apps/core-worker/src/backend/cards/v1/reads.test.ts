@@ -1,5 +1,6 @@
-import { beforeAll, describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
+import { beforeAll, describe, expect, it } from "@teak/effect-test";
+import { Effect } from "effect";
 import type { ReadEnv } from "../../reads/context";
 import { serveRead } from "../../reads/serve";
 import { bucketServing } from "../../test/coreOps";
@@ -75,39 +76,46 @@ const all = [soup, bread, link, linker, archived, trashed, hidden];
 const live = [linker, link, bread, soup];
 const tombstoneId = "k_gone_for_good";
 
-beforeAll(async () => {
-  world = await scenario();
-  await world.put("cards", all);
-  await world.put("cardSearchDocuments", all.map(searchDocument));
-  await world.put("cardLinks", [
-    doc("cardLinks", {
-      fromCardId: linker._id,
-      toCardId: soup._id,
-      createdAt: saved,
-    }),
-  ]);
-  await world.put("cardSearchTags", [
-    ...[soup, bread].map((entry) =>
-      doc("cardSearchTags", {
-        cardId: entry._id,
-        tag: "recipes",
-        type: "text",
-        isFavorited: (entry as { isFavorited?: true }).isFavorited,
-        cardCreatedAt: entry.createdAt,
-        cardSavedAt: entry.savedAt,
-        sourceUpdatedAt: entry.updatedAt,
-      })
-    ),
-  ]);
-  await world.put("cardTombstones", [
-    doc("cardTombstones", {
-      cardId: tombstoneId,
-      deletedAt: 50_000,
-    }),
-  ]);
-});
+beforeAll(() =>
+  Effect.runPromise(
+    Effect.gen(function* () {
+      world = yield* scenario();
+      yield* world.put("cards", all);
+      yield* world.put("cardSearchDocuments", all.map(searchDocument));
+      yield* world.put("cardLinks", [
+        doc("cardLinks", {
+          fromCardId: linker._id,
+          toCardId: soup._id,
+          createdAt: saved,
+        }),
+      ]);
+      yield* world.put("cardSearchTags", [
+        ...[soup, bread].map((entry) =>
+          doc("cardSearchTags", {
+            cardId: entry._id,
+            tag: "recipes",
+            type: "text",
+            isFavorited: (entry as { isFavorited?: true }).isFavorited,
+            cardCreatedAt: entry.createdAt,
+            cardSavedAt: entry.savedAt,
+            sourceUpdatedAt: entry.updatedAt,
+          })
+        ),
+      ]);
+      yield* world.put("cardTombstones", [
+        doc("cardTombstones", {
+          cardId: tombstoneId,
+          deletedAt: 50_000,
+        }),
+      ]);
+    })
+  )
+);
 
-const v1 = async (path: string, env: ReadEnv = world.env) => {
+const v1 = Effect.fnUntraced(function* (
+  path: string,
+  env: ReadEnv = world.env
+) {
   const url = `https://api.teak.test${path}`;
   const { pathname } = new URL(url);
   const [, , resource, cardId, rest] = pathname.split("/");
@@ -120,208 +128,243 @@ const v1 = async (path: string, env: ReadEnv = world.env) => {
     operationId = rest === "content" ? "getCardContent" : "getCard";
   }
   expect(resource).toBe("cards");
-  const answer = await serveRead(world.stores, env, {
-    kind: "v1",
-    operationId: operationId as "listCards",
-    params: cardId ? { cardId } : {},
-    teakUserId: TEAK_USER,
-    url,
-  });
+  const answer = yield* Effect.promise(() =>
+    serveRead(world.stores, env, {
+      kind: "v1",
+      operationId: operationId as "listCards",
+      params: cardId ? { cardId } : {},
+      teakUserId: TEAK_USER,
+      url,
+    })
+  );
   return {
     status: answer.status,
     body: JSON.parse(answer.body) as any,
   };
-};
+});
 
 const ids = (body: { items: { id: string }[] }) =>
   body.items.map((item) => item.id);
 
 describe("GET /v1/cards", () => {
-  test("pages with its own cursor until the list ends", async () => {
-    const first = await v1("/v1/cards?limit=3");
-    expect(first.body.pageInfo.hasMore).toBe(true);
-    const cursor = encodeURIComponent(first.body.pageInfo.nextCursor);
-    const second = await v1(`/v1/cards?limit=3&cursor=${cursor}`);
-    expect([...ids(first.body), ...ids(second.body)]).toEqual(
-      live.map((c) => c._id)
-    );
-    expect(second.body.pageInfo).toEqual({ hasMore: false, nextCursor: null });
-  });
-
-  test("finds cards by any word, the last as a prefix, keeping filters", async () => {
-    const found = await v1("/v1/cards?q=tomat&mode=keyword");
-    expect(ids(found.body)).toEqual([soup._id]);
-    expect(found.body.searchMode).toBe("keyword");
-    expect(new Set(ids((await v1("/v1/cards?q=basil%20sourdo")).body))).toEqual(
-      new Set([soup._id, bread._id])
-    );
-    expect(ids((await v1("/v1/cards?q=tomato&archived=include")).body)).toEqual(
-      [archived._id, soup._id]
-    );
-  });
-
-  test("titles each card as the apps show it, with its text's start", async () => {
-    const listed = (await v1("/v1/cards")).body.items as Record<
-      string,
-      unknown
-    >[];
-    const byId = new Map(listed.map((item) => [item.id, item]));
-    expect(byId.get(soup._id)).toMatchObject({
-      title: "Tomato soup with basil",
-      previewText: "Tomato soup with basil",
-      aspectRatio: null,
-    });
-    expect(byId.get(link._id)).toMatchObject({ title: "example.com" });
-    expect(byId.get(linker._id)).toMatchObject({
-      title: "See Broth",
-      previewText: "See Broth",
-    });
-    const one = await v1(`/v1/cards/${soup._id}`);
-    expect(one.body).toMatchObject({
-      title: "Tomato soup with basil",
-      previewText: "Tomato soup with basil",
-      fileDuration: null,
-      imageExif: null,
-    });
-  });
-
-  test("says when a title was typed", async () => {
-    const listed = (await v1("/v1/cards")).body.items as Record<
-      string,
-      unknown
-    >[];
-    expect(listed.find((item) => item.id === bread._id)).toMatchObject({
-      title: "Bread log",
-      metadataTitleEdited: true,
-    });
-    expect((await v1(`/v1/cards/${soup._id}`)).body.metadataTitleEdited).toBe(
-      false
-    );
-  });
-
-  test("refuses bad parameters as the API does", async () => {
-    const cases: [string, string][] = [
-      [
-        "/v1/cards?limit=0",
-        "Query parameter `limit` must be a whole number from 1 to 100",
-      ],
-      [
-        "/v1/cards?sort=shuffle",
-        "Query parameter `shuffleSeed` is required with `sort=shuffle` and must be a whole number from 0 to 2147483647",
-      ],
-      [
-        "/v1/cards?include=everything",
-        "Query parameter `include` must contain only: content, metadata, processing",
-      ],
-      ["/v1/cards?cursor=not-ours", "Query parameter `cursor` is invalid"],
-      [
-        "/v1/cards?createdAfter=yesterday",
-        "Query parameter `createdAfter` must be a Unix time in milliseconds",
-      ],
-      ["/v1/cards/changes", "Query parameter `since` is required"],
-      [
-        "/v1/cards/changes?since=2026-01-01",
-        "Query parameter `since` must be a Unix time in milliseconds",
-      ],
-    ];
-    for (const [path, error] of cases) {
-      expect(await v1(path)).toEqual({
-        status: 400,
-        body: { code: "INVALID_INPUT", error },
+  it.live("pages with its own cursor until the list ends", () =>
+    Effect.gen(function* () {
+      const first = yield* v1("/v1/cards?limit=3");
+      expect(first.body.pageInfo.hasMore).toBe(true);
+      const cursor = encodeURIComponent(first.body.pageInfo.nextCursor);
+      const second = yield* v1(`/v1/cards?limit=3&cursor=${cursor}`);
+      expect([...ids(first.body), ...ids(second.body)]).toEqual(
+        live.map((c) => c._id)
+      );
+      expect(second.body.pageInfo).toEqual({
+        hasMore: false,
+        nextCursor: null,
       });
-    }
-    expect((await v1("/v1/cards?folder=nope")).status).toBe(404);
-  });
+    })
+  );
+
+  it.live(
+    "finds cards by any word, the last as a prefix, keeping filters",
+    () =>
+      Effect.gen(function* () {
+        const found = yield* v1("/v1/cards?q=tomat&mode=keyword");
+        expect(ids(found.body)).toEqual([soup._id]);
+        expect(found.body.searchMode).toBe("keyword");
+        expect(
+          new Set(ids((yield* v1("/v1/cards?q=basil%20sourdo")).body))
+        ).toEqual(new Set([soup._id, bread._id]));
+        expect(
+          ids((yield* v1("/v1/cards?q=tomato&archived=include")).body)
+        ).toEqual([archived._id, soup._id]);
+      })
+  );
+
+  it.live("titles each card as the apps show it, with its text's start", () =>
+    Effect.gen(function* () {
+      const listed = (yield* v1("/v1/cards")).body.items as Record<
+        string,
+        unknown
+      >[];
+      const byId = new Map(listed.map((item) => [item.id, item]));
+      expect(byId.get(soup._id)).toMatchObject({
+        title: "Tomato soup with basil",
+        previewText: "Tomato soup with basil",
+        aspectRatio: null,
+      });
+      expect(byId.get(link._id)).toMatchObject({ title: "example.com" });
+      expect(byId.get(linker._id)).toMatchObject({
+        title: "See Broth",
+        previewText: "See Broth",
+      });
+      const one = yield* v1(`/v1/cards/${soup._id}`);
+      expect(one.body).toMatchObject({
+        title: "Tomato soup with basil",
+        previewText: "Tomato soup with basil",
+        fileDuration: null,
+        imageExif: null,
+      });
+    })
+  );
+
+  it.live("says when a title was typed", () =>
+    Effect.gen(function* () {
+      const listed = (yield* v1("/v1/cards")).body.items as Record<
+        string,
+        unknown
+      >[];
+      expect(listed.find((item) => item.id === bread._id)).toMatchObject({
+        title: "Bread log",
+        metadataTitleEdited: true,
+      });
+      expect(
+        (yield* v1(`/v1/cards/${soup._id}`)).body.metadataTitleEdited
+      ).toBe(false);
+    })
+  );
+
+  it.live("refuses bad parameters as the API does", () =>
+    Effect.gen(function* () {
+      const cases: [string, string][] = [
+        [
+          "/v1/cards?limit=0",
+          "Query parameter `limit` must be a whole number from 1 to 100",
+        ],
+        [
+          "/v1/cards?sort=shuffle",
+          "Query parameter `shuffleSeed` is required with `sort=shuffle` and must be a whole number from 0 to 2147483647",
+        ],
+        [
+          "/v1/cards?include=everything",
+          "Query parameter `include` must contain only: content, metadata, processing",
+        ],
+        ["/v1/cards?cursor=not-ours", "Query parameter `cursor` is invalid"],
+        [
+          "/v1/cards?createdAfter=yesterday",
+          "Query parameter `createdAfter` must be a Unix time in milliseconds",
+        ],
+        ["/v1/cards/changes", "Query parameter `since` is required"],
+        [
+          "/v1/cards/changes?since=2026-01-01",
+          "Query parameter `since` must be a Unix time in milliseconds",
+        ],
+      ];
+      for (const [path, error] of cases) {
+        expect(yield* v1(path)).toEqual({
+          status: 400,
+          body: { code: "INVALID_INPUT", error },
+        });
+      }
+      expect((yield* v1("/v1/cards?folder=nope")).status).toBe(404);
+    })
+  );
 });
 
 describe("GET /v1/cards?id=", () => {
-  test("answers exactly those cards outside Trash, in the order asked", async () => {
-    const { body, status } = await v1(
-      `/v1/cards?id=${hidden._id}&id=missing&id=${trashed._id}&id=${archived._id}&id=${soup._id}&id=${hidden._id}&include=metadata`
-    );
-    expect(status).toBe(200);
-    expect(ids(body)).toEqual([hidden._id, archived._id, soup._id]);
-    expect(body.pageInfo).toEqual({ hasMore: false, nextCursor: null });
-    expect(body.items[2]).toHaveProperty("thumbnailUrl");
-  });
+  it.live("answers exactly those cards outside Trash, in the order asked", () =>
+    Effect.gen(function* () {
+      const { body, status } = yield* v1(
+        `/v1/cards?id=${hidden._id}&id=missing&id=${trashed._id}&id=${archived._id}&id=${soup._id}&id=${hidden._id}&include=metadata`
+      );
+      expect(status).toBe(200);
+      expect(ids(body)).toEqual([hidden._id, archived._id, soup._id]);
+      expect(body.pageInfo).toEqual({ hasMore: false, nextCursor: null });
+      expect(body.items[2]).toHaveProperty("thumbnailUrl");
+    })
+  );
 
-  test("refuses other parameters and more than 100 ids", async () => {
-    const mixed = await v1(`/v1/cards?id=${soup._id}&q=tomato`);
-    expect(mixed.status).toBe(400);
-    expect(JSON.stringify(mixed.body)).toContain("`q`");
-    const many = Array.from({ length: 101 }, (_, at) => `id=c${at}`).join("&");
-    expect((await v1(`/v1/cards?${many}`)).status).toBe(400);
-  });
+  it.live("refuses other parameters and more than 100 ids", () =>
+    Effect.gen(function* () {
+      const mixed = yield* v1(`/v1/cards?id=${soup._id}&q=tomato`);
+      expect(mixed.status).toBe(400);
+      expect(JSON.stringify(mixed.body)).toContain("`q`");
+      const many = Array.from({ length: 101 }, (_, at) => `id=c${at}`).join(
+        "&"
+      );
+      expect((yield* v1(`/v1/cards?${many}`)).status).toBe(400);
+    })
+  );
 });
 
 describe("GET /v1/cards/{cardId}?includeTrashed", () => {
-  test("finds a card in Trash only when asked", async () => {
-    expect((await v1(`/v1/cards/${trashed._id}`)).status).toBe(404);
-    expect(
-      (await v1(`/v1/cards/${trashed._id}?includeTrashed=false`)).status
-    ).toBe(404);
-    const found = await v1(`/v1/cards/${trashed._id}?includeTrashed=true`);
-    expect(found.status).toBe(200);
-    expect(found.body).toMatchObject({ id: trashed._id, isDeleted: true });
-    expect(await v1(`/v1/cards/${trashed._id}?includeTrashed=yes`)).toEqual({
-      status: 400,
-      body: {
-        code: "INVALID_INPUT",
-        error: "Query parameter `includeTrashed` must be `true` or `false`",
-      },
-    });
-  });
+  it.live("finds a card in Trash only when asked", () =>
+    Effect.gen(function* () {
+      expect((yield* v1(`/v1/cards/${trashed._id}`)).status).toBe(404);
+      expect(
+        (yield* v1(`/v1/cards/${trashed._id}?includeTrashed=false`)).status
+      ).toBe(404);
+      const found = yield* v1(`/v1/cards/${trashed._id}?includeTrashed=true`);
+      expect(found.status).toBe(200);
+      expect(found.body).toMatchObject({ id: trashed._id, isDeleted: true });
+      expect(yield* v1(`/v1/cards/${trashed._id}?includeTrashed=yes`)).toEqual({
+        status: 400,
+        body: {
+          code: "INVALID_INPUT",
+          error: "Query parameter `includeTrashed` must be `true` or `false`",
+        },
+      });
+    })
+  );
 });
 
 describe("GET /v1/cards/changes", () => {
-  test("pages through tombstones one at a time, ties on deletion time included", async () => {
-    const later = [
-      doc("cardTombstones", {
-        cardId: "k_gone_a",
-        deletedAt: 60_000,
-      }),
-      doc("cardTombstones", {
-        cardId: "k_gone_b",
-        deletedAt: 60_000,
-      }),
-      doc("cardTombstones", {
-        cardId: "k_gone_c",
-        deletedAt: 70_000,
-      }),
-    ];
-    await world.put("cardTombstones", later);
-    const seen: string[] = [];
-    let cursor = "";
-    for (let page = 0; page < 10; page += 1) {
-      const { body } = await v1(
-        `/v1/cards/changes?since=55000&limit=1${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`
-      );
-      seen.push(...body.deletedIds);
-      if (!body.pageInfo.hasMore) {
-        break;
-      }
-      cursor = body.pageInfo.nextCursor;
-    }
-    expect(seen).toEqual(["k_gone_a", "k_gone_b", "k_gone_c"]);
-  });
+  it.live(
+    "pages through tombstones one at a time, ties on deletion time included",
+    () =>
+      Effect.gen(function* () {
+        const later = [
+          doc("cardTombstones", {
+            cardId: "k_gone_a",
+            deletedAt: 60_000,
+          }),
+          doc("cardTombstones", {
+            cardId: "k_gone_b",
+            deletedAt: 60_000,
+          }),
+          doc("cardTombstones", {
+            cardId: "k_gone_c",
+            deletedAt: 70_000,
+          }),
+        ];
+        yield* world.put("cardTombstones", later);
+        const seen: string[] = [];
+        let cursor = "";
+        for (let page = 0; page < 10; page += 1) {
+          const { body } = yield* v1(
+            `/v1/cards/changes?since=55000&limit=1${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`
+          );
+          seen.push(...body.deletedIds);
+          if (!body.pageInfo.hasMore) {
+            break;
+          }
+          cursor = body.pageInfo.nextCursor;
+        }
+        expect(seen).toEqual(["k_gone_a", "k_gone_b", "k_gone_c"]);
+      })
+  );
 });
 
 describe("GET /v1/cards/changes cursors", () => {
-  test("refuses a backend cursor whose position isn't the feed's shape", async () => {
-    const inner = `tk1.${btoa(encodeURIComponent(JSON.stringify({})))}`;
-    const cursor = btoa(
-      JSON.stringify({ v: 2, phase: "cards", cursor: inner })
-    );
-    expect(
-      await v1(`/v1/cards/changes?since=0&cursor=${encodeURIComponent(cursor)}`)
-    ).toEqual({
-      status: 400,
-      body: {
-        code: "INVALID_INPUT",
-        error: "Query parameter `cursor` is invalid",
-      },
-    });
-  });
+  it.live(
+    "refuses a backend cursor whose position isn't the feed's shape",
+    () =>
+      Effect.gen(function* () {
+        const inner = `tk1.${btoa(encodeURIComponent(JSON.stringify({})))}`;
+        const cursor = btoa(
+          JSON.stringify({ v: 2, phase: "cards", cursor: inner })
+        );
+        expect(
+          yield* v1(
+            `/v1/cards/changes?since=0&cursor=${encodeURIComponent(cursor)}`
+          )
+        ).toEqual({
+          status: 400,
+          body: {
+            code: "INVALID_INPUT",
+            error: "Query parameter `cursor` is invalid",
+          },
+        });
+      })
+  );
 });
 
 describe("GET /v1/cards/{cardId}/content from storage", () => {
@@ -355,49 +398,62 @@ describe("GET /v1/cards/{cardId}/content from storage", () => {
     BUCKET: bucketServing(body).bucket,
   });
 
-  beforeAll(async () => {
-    await world.put("cards", [documentCard, articleCard]);
-    await world.put("cardTextContents", [
-      textRow(documentCard, "document", {
-        text: "The whole document",
-        sourceKey: textKey,
+  beforeAll(() =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        yield* world.put("cards", [documentCard, articleCard]);
+        yield* world.put("cardTextContents", [
+          textRow(documentCard, "document", {
+            text: "The whole document",
+            sourceKey: textKey,
+            charCount: full.length,
+            truncated: false,
+          }),
+          textRow(articleCard, "article", {
+            text: "An article.",
+            charCount: markdown.length,
+            truncated: false,
+          }),
+        ]);
+      })
+    )
+  );
+
+  it.live("reads a document's whole text from storage", () =>
+    Effect.gen(function* () {
+      expect(
+        (yield* v1(`/v1/cards/${documentCard._id}/content`, coreServing(full)))
+          .body
+      ).toEqual({
+        cardId: documentCard._id,
+        kind: "document",
+        text: full,
         charCount: full.length,
         truncated: false,
-      }),
-      textRow(articleCard, "article", {
-        text: "An article.",
-        charCount: markdown.length,
-        truncated: false,
-      }),
-    ]);
-  });
+      });
+    })
+  );
 
-  test("reads a document's whole text from storage", async () => {
-    expect(
-      (await v1(`/v1/cards/${documentCard._id}/content`, coreServing(full)))
-        .body
-    ).toEqual({
-      cardId: documentCard._id,
-      kind: "document",
-      text: full,
-      charCount: full.length,
-      truncated: false,
-    });
-  });
-
-  test("falls back to the searchable start, truncated, when the text doesn't match its digest", async () => {
-    const { body } = await v1(
-      `/v1/cards/${documentCard._id}/content`,
-      coreServing("Something else entirely")
-    );
-    expect(body).toMatchObject({ text: "The whole document", truncated: true });
-  });
+  it.live(
+    "falls back to the searchable start, truncated, when the text doesn't match its digest",
+    () =>
+      Effect.gen(function* () {
+        const { body } = yield* v1(
+          `/v1/cards/${documentCard._id}/content`,
+          coreServing("Something else entirely")
+        );
+        expect(body).toMatchObject({
+          text: "The whole document",
+          truncated: true,
+        });
+      })
+  );
 });
 
 describe("linkPublishedAt", () => {
   const now = Date.parse("2026-12-07T12:00:00Z");
 
-  test("reads the date a page gives and returns it as an ISO time", () => {
+  it("reads the date a page gives and returns it as an ISO time", () => {
     expect(plausiblePublishedAt("2024-03-05", now)).toBe(
       "2024-03-05T00:00:00.000Z"
     );
@@ -409,7 +465,7 @@ describe("linkPublishedAt", () => {
     );
   });
 
-  test("drops a date it can't read, one before 1990 or one over 36 hours ahead", () => {
+  it("drops a date it can't read, one before 1990 or one over 36 hours ahead", () => {
     expect(plausiblePublishedAt(undefined, now)).toBeNull();
     expect(plausiblePublishedAt("  ", now)).toBeNull();
     expect(plausiblePublishedAt("last Tuesday", now)).toBeNull();

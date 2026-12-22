@@ -1,5 +1,4 @@
-import { describe, expect } from "bun:test";
-import { it } from "@teak/effect-test";
+import { describe, expect, it } from "@teak/effect-test";
 import type { PinnedFetch } from "@teak/shared/files/ssrf";
 import { Effect } from "effect";
 import { makeFetcher } from "../../fetcher/src/handler";
@@ -42,21 +41,22 @@ const network = (
     } as unknown as DurableObjectNamespace,
     LINK_FETCHER_INSTANCES: "1",
   } satisfies ArchivePageEnv;
-  const archive = async (options: { lean?: true } = {}) => {
-    const result = await Effect.runPromise(
-      archivePage(env, {
-        capturedAt: 1,
-        destinationKey: DESTINATION,
-        url: PAGE_URL,
-        ...options,
+  const archive = (options: { lean?: true } = {}) =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        const result = yield* archivePage(env, {
+          capturedAt: 1,
+          destinationKey: DESTINATION,
+          url: PAGE_URL,
+          ...options,
+        });
+        const stored = bucket.objects.get(DESTINATION)?.bytes;
+        return {
+          html: stored ? new TextDecoder().decode(stored) : "",
+          result,
+        };
       })
     );
-    const stored = bucket.objects.get(DESTINATION)?.bytes;
-    return {
-      html: stored ? new TextDecoder().decode(stored) : "",
-      result,
-    };
-  };
   return { archive, requested };
 };
 

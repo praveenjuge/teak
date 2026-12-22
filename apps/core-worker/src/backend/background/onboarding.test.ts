@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, test } from "bun:test";
+import { beforeEach, describe, expect, it } from "@teak/effect-test";
 import { filesCardKeyPrefix } from "@teak/shared/files/storage";
 import { Effect } from "effect";
 import { filesSuccessEnvelope } from "../../protocol";
@@ -26,10 +26,14 @@ import { bucketServing, coreOps } from "../test/coreOps";
 
 let world: Scenario;
 
-beforeEach(async () => {
-  world = await scenario();
-  await world.put("users", [userDoc()]);
-});
+beforeEach(() =>
+  Effect.runPromise(
+    Effect.gen(function* () {
+      world = yield* scenario();
+      yield* world.put("users", [userDoc()]);
+    })
+  )
+);
 
 const STORED = `${filesCardKeyPrefix("", TEAK_USER)}/stored/`;
 const PDF_TEXT = "Search by color, type, tag and site.";
@@ -79,15 +83,13 @@ const fakeCore = ({ declines = false } = {}) => {
 const bg = (env: Partial<BackgroundEnv> = {}) =>
   backgroundContext(world.writeStores, { ...world.env, ...env }, TEAK_USER);
 
-const signUpAndRun = async (env: Partial<BackgroundEnv>) => {
+const signUpAndRun = Effect.fnUntraced(function* (env: Partial<BackgroundEnv>) {
   const context = bg(env);
-  await Effect.runPromise(
-    context.writing((ctx) =>
-      setUpNewAccount(ctx, {
-        email: "reader@example.com",
-        teakUserId: TEAK_USER,
-      })
-    )
+  yield* context.writing((ctx) =>
+    setUpNewAccount(ctx, {
+      email: "reader@example.com",
+      teakUserId: TEAK_USER,
+    })
   );
   const [row] = documents(world, vault.workflowDispatches).filter(
     (dispatch) => dispatch.kind === "addOnboardingCards"
@@ -96,95 +98,103 @@ const signUpAndRun = async (env: Partial<BackgroundEnv>) => {
   if (spec?.delivery !== "call" || !row) {
     throw new Error("addOnboardingCards isn't a registered call");
   }
-  await runDispatchCall(spec.run(context, row as never));
+  yield* runDispatchCall(spec.run(context, row as never));
   return { context, row, spec };
-};
+});
 
 const cardsBy = () =>
   new Map(documents(world, vault.cards).map((card) => [card.onboarding, card]));
 
 const runDispatchCall = (ran: Promise<void> | Effect.Effect<void, unknown>) =>
-  Effect.isEffect(ran) ? Effect.runPromise(ran) : ran;
+  Effect.isEffect(ran) ? ran : Effect.promise(() => ran);
 
 describe("addOnboardingCards", () => {
-  test("stores the files and adds every card, finished, in Start here", async () => {
-    const core = fakeCore();
-    await signUpAndRun({ BUCKET: core.bucket, CORE: core.fetcher });
+  it.live("stores the files and adds every card, finished, in Start here", () =>
+    Effect.gen(function* () {
+      const core = fakeCore();
+      yield* signUpAndRun({ BUCKET: core.bucket, CORE: core.fetcher });
 
-    const stored = core.ops.find((op) => op.op === "store-onboarding-files");
-    const keys = stored?.params.cards.flatMap((card: any) =>
-      card.files.map((file: any) => file.key)
-    );
-    expect(keys.every((key: string) => key.startsWith(STORED))).toBe(true);
-    const owned = await selectRows<{ key: string }>(
-      world.stores.global,
-      accountStorageObjects
-    );
-    expect(owned.map((row) => row.key).sort()).toEqual([...keys].sort());
+      const stored = core.ops.find((op) => op.op === "store-onboarding-files");
+      const keys = stored?.params.cards.flatMap((card: any) =>
+        card.files.map((file: any) => file.key)
+      );
+      expect(keys.every((key: string) => key.startsWith(STORED))).toBe(true);
+      const owned = yield* selectRows<{ key: string }>(
+        world.stores.global,
+        accountStorageObjects
+      );
+      expect(owned.map((row) => row.key).sort()).toEqual([...keys].sort());
 
-    const folders = documents(world, vault.folders);
-    expect(folders.map((folder) => [folder.name, folder.kind])).toEqual([
-      ["Start here", "manual"],
-      ["Moodboard", "smart"],
-    ]);
-    const cards = cardsBy();
-    expect([...cards.keys()].sort()).toEqual(
-      ONBOARDING_CARDS.map((card) => card.onboarding).sort()
-    );
-    for (const card of cards.values()) {
-      expect(card.tags).toEqual([ONBOARDING_TAG]);
-      expect(card.folderIds).toEqual([folders[0]?._id]);
-      expect(card.metadataStatus).toBe("completed");
-    }
-    const image = cards.get("image");
-    expect(image?.fileKey).toStartWith(`${STORED}file/`);
-    expect(image?.fileMetadata.fileSize).toBe(4096);
-    expect(cards.get("audio")?.aiTranscriptCharCount).toBeGreaterThan(0);
-    expect(
-      cards.get("link")?.metadata.linkPreview.screenshotStorageKey
-    ).toStartWith(`${STORED}screenshot/`);
-    const document = cards.get("document");
-    expect(document?.hasExtractedText).toBe(true);
-    expect(core.puts).toHaveLength(1);
-    expect(
-      documents(world, vault.cardTextContents).find(
-        (row) => row.kind === "document"
-      )?.text
-    ).toBe(PDF_TEXT);
-    expect(Effect.runSync(vaultSetupStartedAt(world.stores.vault))).toBeNull();
-  });
+      const folders = documents(world, vault.folders);
+      expect(folders.map((folder) => [folder.name, folder.kind])).toEqual([
+        ["Start here", "manual"],
+        ["Moodboard", "smart"],
+      ]);
+      const cards = cardsBy();
+      expect([...cards.keys()].sort()).toEqual(
+        ONBOARDING_CARDS.map((card) => card.onboarding).sort()
+      );
+      for (const card of cards.values()) {
+        expect(card.tags).toEqual([ONBOARDING_TAG]);
+        expect(card.folderIds).toEqual([folders[0]?._id]);
+        expect(card.metadataStatus).toBe("completed");
+      }
+      const image = cards.get("image");
+      expect(image?.fileKey).toStartWith(`${STORED}file/`);
+      expect(image?.fileMetadata.fileSize).toBe(4096);
+      expect(cards.get("audio")?.aiTranscriptCharCount).toBeGreaterThan(0);
+      expect(
+        cards.get("link")?.metadata.linkPreview.screenshotStorageKey
+      ).toStartWith(`${STORED}screenshot/`);
+      const document = cards.get("document");
+      expect(document?.hasExtractedText).toBe(true);
+      expect(core.puts).toHaveLength(1);
+      expect(
+        documents(world, vault.cardTextContents).find(
+          (row) => row.kind === "document"
+        )?.text
+      ).toBe(PDF_TEXT);
+      expect(yield* vaultSetupStartedAt(world.stores.vault)).toBeNull();
+    })
+  );
 
-  test("a second run adds nothing and deletes what it stored", async () => {
-    const core = fakeCore();
-    const { context, row, spec } = await signUpAndRun({
-      BUCKET: core.bucket,
-      CORE: core.fetcher,
-    });
-    if (spec.delivery !== "call") {
-      throw new Error("not a call");
-    }
-    await runDispatchCall(spec.run(context, row as never));
-    expect(documents(world, vault.cards)).toHaveLength(ONBOARDING_CARDS.length);
-    expect(core.ops.at(-1)?.op).toBe("delete-objects");
-  });
+  it.live("a second run adds nothing and deletes what it stored", () =>
+    Effect.gen(function* () {
+      const core = fakeCore();
+      const { context, row, spec } = yield* signUpAndRun({
+        BUCKET: core.bucket,
+        CORE: core.fetcher,
+      });
+      if (spec.delivery !== "call") {
+        throw new Error("not a call");
+      }
+      yield* runDispatchCall(spec.run(context, row as never));
+      expect(documents(world, vault.cards)).toHaveLength(
+        ONBOARDING_CARDS.length
+      );
+      expect(core.ops.at(-1)?.op).toBe("delete-objects");
+    })
+  );
 
-  test("without stored files, adds the cards that need none", async () => {
-    const core = fakeCore({ declines: true });
-    await signUpAndRun({ BUCKET: core.bucket, CORE: core.fetcher });
-    const cards = cardsBy();
-    expect([...cards.keys()].sort()).toEqual([
-      "link",
-      "palette",
-      "quote",
-      "welcome",
-    ]);
-    // The link is processed instead of shown finished.
-    expect(cards.get("link")?.metadataStatus).toBe("pending");
-    expect(cards.get("link")?.metadata).toBeUndefined();
-    expect(
-      documents(world, vault.workflowDispatches).some(
-        (dispatch) => dispatch.kind === "cardProcessing"
-      )
-    ).toBe(true);
-  });
+  it.live("without stored files, adds the cards that need none", () =>
+    Effect.gen(function* () {
+      const core = fakeCore({ declines: true });
+      yield* signUpAndRun({ BUCKET: core.bucket, CORE: core.fetcher });
+      const cards = cardsBy();
+      expect([...cards.keys()].sort()).toEqual([
+        "link",
+        "palette",
+        "quote",
+        "welcome",
+      ]);
+      // The link is processed instead of shown finished.
+      expect(cards.get("link")?.metadataStatus).toBe("pending");
+      expect(cards.get("link")?.metadata).toBeUndefined();
+      expect(
+        documents(world, vault.workflowDispatches).some(
+          (dispatch) => dispatch.kind === "cardProcessing"
+        )
+      ).toBe(true);
+    })
+  );
 });
