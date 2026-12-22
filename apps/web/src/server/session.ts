@@ -1,7 +1,10 @@
-import { Result } from "effect";
+import { SESSION_HINT_COOKIE } from "@teak/shared/sessionHint";
+import { Effect, Result } from "effect";
+import { Cookies } from "effect/http";
 import { serializeCookie } from "@/lib/cookie";
 import { sessionHintCookies } from "@/lib/session-hint";
 import { SHARE_ACTION_PATH } from "@/lib/share/sharedContent";
+import { openSession, RequestSession } from "./requestSession";
 import { configureWorkos } from "./workos";
 
 /**
@@ -38,8 +41,8 @@ const PUBLIC_PATHS = new Set([SHARE_ACTION_PATH]);
  */
 export function signInGuard(request: Request): Response | null {
   const url = new URL(request.url);
-  // AuthKit's middleware runs on every path and checks its settings until
-  // they pass, so public paths configure it too; only the rest need it.
+  // The session opens on every path, so public paths configure AuthKit too;
+  // only the rest need it.
   const config = Result.try(() => configureWorkos());
   if (Result.isFailure(config)) {
     return PUBLIC_PATHS.has(url.pathname) ? null : signInUnavailable();
@@ -53,3 +56,61 @@ export function signInGuard(request: Request): Response | null {
   }
   return null;
 }
+
+/**
+ * The response with the session's cookies. They go before the response's
+ * own, so a page that sets the session itself (the sign-in callback, signing
+ * out) has the last word.
+ */
+const withSessionCookies = (
+  response: Response,
+  session: RequestSession
+): Response => {
+  const hints = Result.try(() =>
+    sessionHintHeaders(
+      Cookies.parseHeader(session.request.headers.get("cookie") ?? "")[
+        SESSION_HINT_COOKIE
+      ],
+      configureWorkos().origin,
+      session.auth.user !== null
+    )
+  ).pipe(Result.getOrElse(() => []));
+  const cookies = [...session.cookies, ...hints];
+  if (cookies.length === 0) {
+    return response;
+  }
+  const own = response.headers.getSetCookie();
+  const answered = new Response(response.body, response);
+  answered.headers.delete("Set-Cookie");
+  for (const cookie of [...cookies, ...own]) {
+    answered.headers.append("Set-Cookie", cookie);
+  }
+  return answered;
+};
+
+/**
+ * Answers `request` with its session open: refuses it when sign-in can't
+ * work here, and sends the session's cookies and hint with the response.
+ */
+export const withSession = <E, R>(
+  request: Request,
+  respond: (session: RequestSession) => Effect.Effect<Response, E, R>
+): Effect.Effect<Response, E, R> =>
+  Effect.gen(function* () {
+    const refused = signInGuard(request);
+    if (refused) {
+      return refused;
+    }
+    const session = yield* openSession(request).pipe(
+      // Only a public path gets here without sign-in configured.
+      Effect.orElseSucceed(() =>
+        PUBLIC_PATHS.has(new URL(request.url).pathname)
+          ? new RequestSession(request)
+          : null
+      )
+    );
+    if (!session) {
+      return signInUnavailable();
+    }
+    return withSessionCookies(yield* respond(session), session);
+  });

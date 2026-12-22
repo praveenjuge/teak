@@ -4,7 +4,7 @@
  *
  * Creates a throwaway, already-verified WorkOS user with a random password,
  * signs in with the password grant, and seals the tokens into the session
- * cookie the web app's AuthKit SDK (@workos/authkit-tanstack-react-start)
+ * cookie the web app (@workos/authkit-session, apps/web/src/server/requestSession.ts)
  * reads (the SDK's own `sessionEncryption.sealData` with the web's
  * WORKOS_COOKIE_PASSWORD and ttl 0, cookie `wos-session`). Callers must
  * always run `cleanup()`, which deletes the WorkOS user. Nothing here logs emails, passwords, tokens, or cookies.

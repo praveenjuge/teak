@@ -4,7 +4,6 @@ import { AppShell } from "@/components/app-shell/AppShell";
 import AuthenticatedAppProvider from "@/components/providers/AuthenticatedAppProvider";
 import { validateAppSearch } from "@/lib/appSearch";
 import { isPageLoad, loadAppSession } from "@/lib/appSession";
-import { SIDEBAR_DEFAULT_WIDTH } from "@/lib/sidebarState";
 
 // The signed-in app with its sidebar. The session loads once per page load;
 // `router.invalidate()` reloads it, as a language change does.
@@ -21,13 +20,9 @@ export const Route = createFileRoute("/_app")({
 
 function AppLayout() {
   const session = Route.useLoaderData();
-  const sidebar =
-    "unavailable" in session
-      ? { defaultOpen: true, defaultWidth: SIDEBAR_DEFAULT_WIDTH }
-      : session.sidebar;
   return (
     <AuthenticatedAppProvider session={session}>
-      <AppShell {...sidebar}>
+      <AppShell {...session.sidebar}>
         <Outlet />
       </AppShell>
     </AuthenticatedAppProvider>

@@ -14,12 +14,14 @@ import { appAssetResponse } from "./server/missingAsset";
 import { runWeb } from "./server/runtime";
 import { createNonce, withSecurityHeaders } from "./server/securityHeaders";
 import { currentTimings, ServerTimings, timed } from "./server/serverTiming";
+import { withSession } from "./server/session";
+import { sessionTokenResponse } from "./server/sessionToken";
 import { siteResponse } from "./server/site/serveSite";
 
 /**
  * Start's stream handler, timed: Start calls it once the router's loaders
- * have run, and it answers once React's shell is ready. The time from
- * AuthKit's answer (start.ts) to the call is `loaders`; the call itself is
+ * have run, and it answers once React's shell is ready. The time from the
+ * session opening to the call is `loaders`; the call itself is
  * `render`.
  */
 const timedStreamHandler = defineHandlerCallback((context) => {
@@ -68,18 +70,27 @@ const serve = Effect.fn("web.request")(
     }
     const nonce = createNonce();
     const timings = new ServerTimings(yield* Clock.currentTimeMillis);
-    const handled = handle(request, {
-      context: { nonce, timings },
-      // Cloudflare turns a page's preload and preconnect `Link` headers
-      // into 103 Early Hints for the next visit, so the stylesheet, font,
-      // files host and main scripts start loading before the page is
-      // rendered (server/earlyHints.ts).
-      responseLinkHeader: { filter: keepsLinkHint },
-    });
-    const response =
-      handled instanceof Response
-        ? handled
-        : yield* Effect.promise(() => handled);
+    const response = yield* withSession(request, (session) =>
+      Effect.gen(function* () {
+        timings.since("auth", "start");
+        timings.mark("authed");
+        const token = yield* sessionTokenResponse(request, session);
+        if (Option.isSome(token)) {
+          return token.value;
+        }
+        const handled = handle(request, {
+          context: { nonce, session, timings },
+          // Cloudflare turns a page's preload and preconnect `Link` headers
+          // into 103 Early Hints for the next visit, so the stylesheet, font,
+          // files host and main scripts start loading before the page is
+          // rendered (server/earlyHints.ts).
+          responseLinkHeader: { filter: keepsLinkHint },
+        });
+        return handled instanceof Response
+          ? handled
+          : yield* Effect.promise(() => handled);
+      })
+    );
     yield* Effect.annotateCurrentSpan(
       "http.response.status_code",
       response.status

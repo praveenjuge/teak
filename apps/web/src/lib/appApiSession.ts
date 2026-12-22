@@ -21,7 +21,7 @@ export const currentTokenSource = Effect.suspend(() =>
 );
 
 /**
- * Called by the auth provider once AuthKit is up. Requests made before then
+ * Called once the page's session is up (`lib/accessToken.ts`). Requests made before then
  * (a route's prewarm as the page boots) wait for it.
  */
 export const setAppApiTokenSource = (source: TokenSource | null) => {
@@ -41,6 +41,12 @@ export const appAccessToken: Effect.Effect<string | null> =
   currentTokenSource.pipe(
     Effect.flatMap((source) => source({ forceRefresh: false }))
   );
+
+/** Asks for a new access token now, for a "Try again" after one failed. */
+export const renewAppSession: Effect.Effect<void> = currentTokenSource.pipe(
+  Effect.flatMap((source) => source({ forceRefresh: true })),
+  Effect.asVoid
+);
 
 let onSessionRejected: () => void = () => undefined;
 

@@ -27,7 +27,7 @@ process.env.VITE_PUBLIC_WORKOS_REDIRECT_URI =
   "http://localhost:3142/app/callback";
 process.env.NODE_ENV = "development";
 process.env.VITE_PUBLIC_API_URL = "https://callback-tests.example/api";
-const { getAuthkit } = await import("@workos/authkit-tanstack-react-start");
+const { authkit, setCookiesIn } = await import("../server/requestSession");
 const { configureWorkos } = await import("../server/workos");
 const { Route } = await import("../routes/callback");
 
@@ -120,15 +120,13 @@ const network = ((input: RequestInfo | URL) => {
 // state bound to its PKCE cookie.
 async function startedSignIn() {
   const { redirectUri } = configureWorkos();
-  const authkit = await getAuthkit();
   const started = await authkit.createSignIn(undefined, {
     redirectUri,
     returnPathname: "/app/settings?tab=account",
   });
   const state = new URL(started.url).searchParams.get("state") ?? "";
   const cookie =
-    started.response?.headers
-      .getSetCookie()
+    setCookiesIn(started.headers)
       .find((value) => value.startsWith("wos-auth-verifier-"))
       ?.split(";")[0] ?? "";
   return { state, cookie };
@@ -155,7 +153,7 @@ afterEach(() => {
 });
 
 describe("sign-in callback", () => {
-  test("returns to the deep link with a session the existing middleware can open", async () => {
+  test("returns to the deep link with a session the next request can open", async () => {
     const response = await finishSignIn();
     expect(response.status).toBe(307);
     expect(response.headers.get("location")).toBe(
@@ -176,7 +174,6 @@ describe("sign-in callback", () => {
             cookie.includes("Max-Age=0")
         )
     ).toBe(true);
-    const authkit = await getAuthkit();
     const { auth } = await authkit.withAuth(
       new Request("http://localhost:3142/app/settings", {
         headers: { cookie: session?.split(";")[0] ?? "" },

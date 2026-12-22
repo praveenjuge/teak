@@ -32,6 +32,7 @@ export {
 export {
   AppApi,
   appAccessToken,
+  renewAppSession,
   setAppApiSessionRejectedHandler,
   setAppApiTokenSource,
   setWorkerTransport,
