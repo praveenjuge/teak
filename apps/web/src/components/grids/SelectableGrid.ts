@@ -57,6 +57,18 @@ const MAX_SUGGESTED_TAGS = 40;
 
 const Folder = Schema.Struct({ id: Schema.String, name: Schema.String });
 
+export const SelectableGridProps = {
+  /** The page is for picking cards to add to this folder. */
+  addToFolder: Schema.NullOr(Folder),
+  cards: Schema.Array(TileCard),
+  /** The folder the page shows, when a card can be taken out of it. */
+  folder: Schema.NullOr(Folder),
+  hasMore: Schema.Boolean,
+  loadingMore: Schema.Boolean,
+  resetKey: Schema.String,
+  view: Schema.Literals(["archive", "library", "trash"]),
+};
+
 const Asked = UiSchema.TaggedEnum({
   Tags: { mode: Schema.Literals(["add", "remove"]) },
   PickFolder: { mode: Schema.Literals(["add", "move"]) },
@@ -125,16 +137,8 @@ const suggestedTags = (cards: readonly ClientCard[]) => {
 export const SelectableGrid = Html.component({
   name: "SelectableGrid",
   props: Schema.Struct({
-    /** The page is for picking cards to add to this folder. */
-    addToFolder: Schema.NullOr(Folder),
-    cards: Schema.Array(TileCard),
+    ...SelectableGridProps,
     composerHeight: Schema.NullOr(Schema.Number),
-    /** The folder the page shows, when a card can be taken out of it. */
-    folder: Schema.NullOr(Folder),
-    hasMore: Schema.Boolean,
-    loadingMore: Schema.Boolean,
-    resetKey: Schema.String,
-    view: Schema.Literals(["archive", "library", "trash"]),
   }),
   model: Schema.Struct({
     /** The last dialog, which stays while it closes. */

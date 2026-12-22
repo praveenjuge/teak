@@ -1,6 +1,5 @@
 import { useIntlLocale, useTranslations, useUiLocale } from "@teak/i18n/react";
 import { useCallback, useMemo } from "react";
-import type { RemovableSearchChip } from "@/components/search/NoSearchResults";
 import { describeKeywordChip } from "@/components/search/searchSuggestions";
 import { skipToken, useAppStore, useQuery } from "@/lib/appStore";
 import {
@@ -12,6 +11,12 @@ import {
 import { tagQueries } from "@/lib/queries/tags";
 import { timeFilterLabel } from "../lib/timeFilterLabel";
 import type { UseCardsSearchControllerResult } from "./useCardsSearchController";
+
+interface RemovableSearchChip {
+  key: string;
+  label: string;
+  onRemove: () => void;
+}
 
 export function useNoResultsHelp({
   controller,
