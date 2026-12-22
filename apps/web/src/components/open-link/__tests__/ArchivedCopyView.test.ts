@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
-import { renderToStaticMarkup } from "react-dom/server";
+import { Effect } from "effect";
+import * as HtmlServer from "effect/ui/html/HtmlServer";
 
 if (!GlobalRegistrator.isRegistered) {
   GlobalRegistrator.register({
@@ -8,8 +9,6 @@ if (!GlobalRegistrator.isRegistered) {
     url: "https://teakvault.com/app/open/k1",
   });
 }
-Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
-
 const { ArchiveFrame } = await import("../ArchivedCopyView");
 
 const ARCHIVE_URL =
@@ -18,9 +17,13 @@ const ARCHIVE_URL =
 describe("the archived copy's frame", () => {
   test("loads the copy sandboxed, with no scripts, no same origin and no referrer", () => {
     const container = document.createElement("div");
-    container.innerHTML = renderToStaticMarkup(
-      <ArchiveFrame host="example.com" src={ARCHIVE_URL} />
-    );
+    container.innerHTML = Effect.runSync(
+      HtmlServer.renderToHtml(
+        ArchiveFrame,
+        { src: ARCHIVE_URL, title: "Archived copy of example.com" },
+        { budget: 0 }
+      )
+    ).html;
     const frame = container.querySelector("iframe");
     expect(frame?.getAttribute("sandbox")).toBe(
       "allow-popups allow-popups-to-escape-sandbox"

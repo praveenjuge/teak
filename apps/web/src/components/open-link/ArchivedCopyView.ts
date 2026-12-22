@@ -1,17 +1,16 @@
-import { useIntlLocale, useTranslations } from "@teak/i18n/react";
 import { APP_BASE_PATH } from "@teak/shared/webRoutes";
 import { Effect, Schema } from "effect";
 import { FetchHttpClient, HttpClient } from "effect/http";
+import * as Command from "effect/ui/Command";
 import * as Html from "effect/ui/html/Html";
 import { Menu } from "effect/ui/kit/Menu";
-import { useState } from "react";
+import * as UiSchema from "effect/ui/UiSchema";
 import { Archive, Ellipsis } from "vadivam";
 import { badgeVariants } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/buttonVariants";
-import { EffectView } from "@/components/ui/EffectView";
 import { Icon } from "@/components/ui/Icon";
+import { I18n } from "@/lib/i18n";
 import { cardHref } from "@/lib/libraryUrl";
-import { useScoped } from "@/lib/scoped";
 
 /**
  * The archived page never runs in Teak's origin: it loads from the files host
@@ -21,13 +20,13 @@ import { useScoped } from "@/lib/scoped";
 export const ARCHIVE_FRAME_SANDBOX =
   "allow-popups allow-popups-to-escape-sandbox";
 
-export interface ArchivedCopy {
-  archiveUrl?: string;
-  capturedAt: number;
-  cardId: string;
-  host: string;
-  url: string;
-}
+export const ArchivedCopy = Schema.Struct({
+  archiveUrl: Schema.optional(Schema.String),
+  capturedAt: Schema.Number,
+  cardId: Schema.String,
+  host: Schema.String,
+  url: Schema.String,
+});
 
 const Toggle = Schema.TaggedStruct("Toggle", { open: Schema.Boolean });
 const Bar = Html.component({
@@ -142,38 +141,7 @@ const Bar = Html.component({
   },
 });
 
-export function ArchivedCopyBar({
-  capturedAt,
-  cardId,
-  host,
-  url,
-}: Omit<ArchivedCopy, "archiveUrl">) {
-  const t = useTranslations("screens.openLink");
-  const locale = useIntlLocale();
-  const date = new Intl.DateTimeFormat(locale, {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  }).format(capturedAt);
-  const detail = t("noLongerAvailable", { date, host });
-  return (
-    <EffectView
-      component={Bar}
-      props={{
-        title: t("archivedCopy"),
-        detail,
-        short: t("noLongerAvailableShort"),
-        original: t("tryOriginal"),
-        card: t("openInTeak"),
-        more: t("moreActions"),
-        url,
-        href: APP_BASE_PATH + cardHref(cardId),
-      }}
-    />
-  );
-}
-
-const Frame = Html.component({
+export const ArchiveFrame = Html.component({
   name: "ArchiveFrame",
   props: Schema.Struct({ title: Schema.String, src: Schema.String }),
   model: Schema.Null,
@@ -191,16 +159,6 @@ const Frame = Html.component({
       })
     ),
 });
-export function ArchiveFrame({ host, src }: { host: string; src: string }) {
-  const t = useTranslations("screens.openLink");
-  return (
-    <EffectView
-      component={Frame}
-      props={{ src, title: t("frameTitle", { host }) }}
-    />
-  );
-}
-
 const Missing = Html.component({
   name: "ArchiveMissing",
   props: Schema.Struct({
@@ -228,56 +186,79 @@ const Missing = Html.component({
           .children(h.props.label)
       ),
 });
-export function ArchiveMissing({ url }: { url: string }) {
-  const t = useTranslations("screens.openLink");
-  return (
-    <EffectView
-      component={Missing}
-      props={{ url, text: t("archiveMissing"), label: t("tryOriginal") }}
-    />
-  );
-}
+const Message = UiSchema.TaggedEnum({
+  Checked: { found: Schema.Boolean },
+});
 
-type FrameStatus = "loading" | "ready" | "missing";
+// A cross-origin frame can't say it failed, so ask first.
+const CheckCopy = Command.make(
+  "CheckArchivedCopy",
+  { args: { url: Schema.String } },
+  ({ url }) =>
+    HttpClient.head(url).pipe(
+      Effect.map(({ status }) => status >= 200 && status < 300),
+      Effect.orElseSucceed(() => false),
+      Effect.map((found) => Message.Checked({ found })),
+      Effect.provide(FetchHttpClient.layer),
+      // No `traceparent`: the files host answers a plain HEAD, and a custom
+      // header would make it a CORS preflight it refuses.
+      Effect.provideService(HttpClient.TracerPropagationEnabled, false)
+    )
+);
 
-export function ArchivedCopyView(copy: ArchivedCopy) {
-  const { archiveUrl, host, url } = copy;
-  const [status, setStatus] = useState<FrameStatus>(
-    archiveUrl ? "loading" : "missing"
-  );
-
-  useScoped(
-    () =>
-      archiveUrl
-        ? // A cross-origin frame can't say it failed, so ask first.
-          HttpClient.head(archiveUrl).pipe(
-            Effect.map((response) =>
-              response.status >= 200 && response.status < 300
-                ? "ready"
-                : "missing"
-            ),
-            Effect.orElseSucceed(() => "missing" as const),
-            Effect.flatMap((status) => Effect.sync(() => setStatus(status))),
-            Effect.provide(FetchHttpClient.layer),
-            // No `traceparent`: the files host answers a plain HEAD, and a
-            // custom header would make it a CORS preflight it refuses.
-            Effect.provideService(HttpClient.TracerPropagationEnabled, false),
-            Effect.forkScoped
-          )
-        : Effect.sync(() => setStatus("missing")),
-    [archiveUrl]
-  );
-
-  let body = <div className="min-h-0 flex-1 bg-white" />;
-  if (status === "ready" && archiveUrl) {
-    body = <ArchiveFrame host={host} src={archiveUrl} />;
-  } else if (status === "missing") {
-    body = <ArchiveMissing url={url} />;
-  }
-  return (
-    <div className="bg-background flex h-dvh flex-col">
-      <ArchivedCopyBar {...copy} />
-      {body}
-    </div>
-  );
-}
+/** The copy Teak kept of a page that is gone, under a bar that says so. */
+export const ArchivedCopyView = Html.component({
+  name: "ArchivedCopy",
+  props: ArchivedCopy,
+  model: Schema.Literals(["loading", "ready", "missing"]),
+  message: Message,
+  reads: { i18n: I18n },
+}).make({
+  init: ($) =>
+    $.props.archiveUrl
+      ? $.set("loading").run(CheckCopy.make({ url: $.props.archiveUrl }))
+      : $.set("missing"),
+  update: {
+    Checked: ($, { found }) => $.set(found ? "ready" : "missing"),
+  },
+  view: (h, status) => {
+    const { archiveUrl, capturedAt, cardId, host, url } = h.props;
+    const { i18n } = h.reads;
+    const t = i18n.t("screens.openLink");
+    const date = new Intl.DateTimeFormat(i18n.intl, {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+    }).format(capturedAt);
+    const body = () => {
+      if (status === "missing") {
+        return Missing(h, {
+          key: "missing",
+          props: { label: t("tryOriginal"), text: t("archiveMissing"), url },
+        });
+      }
+      return status === "ready" && archiveUrl
+        ? ArchiveFrame(h, {
+            key: "frame",
+            props: { src: archiveUrl, title: t("frameTitle", { host }) },
+          })
+        : h.div.class("min-h-0 flex-1 bg-white").children();
+    };
+    return h.div.class("bg-background flex h-dvh flex-col").children(
+      Bar(h, {
+        key: "bar",
+        props: {
+          card: t("openInTeak"),
+          detail: t("noLongerAvailable", { date, host }),
+          href: APP_BASE_PATH + cardHref(cardId),
+          more: t("moreActions"),
+          original: t("tryOriginal"),
+          short: t("noLongerAvailableShort"),
+          title: t("archivedCopy"),
+          url,
+        },
+      }),
+      body()
+    );
+  },
+});

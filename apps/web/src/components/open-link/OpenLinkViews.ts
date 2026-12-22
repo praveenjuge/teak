@@ -1,11 +1,18 @@
-import { APP_BASE_PATH } from "@teak/shared/webRoutes";
 import { Schema } from "effect";
+import * as Component from "effect/ui/Component";
 import * as Html from "effect/ui/html/Html";
 import * as UiSchema from "effect/ui/UiSchema";
 import { Globe } from "vadivam";
 import { buttonVariants } from "@/components/ui/buttonVariants";
 import { Icon } from "@/components/ui/Icon";
 import { wordmark } from "@/components/wordmarkView";
+import { I18n } from "@/lib/i18n";
+import {
+  follow,
+  link,
+  linkMessages,
+  navigationCommands,
+} from "@/lib/navigation";
 
 const optional = Schema.NullOr(Schema.String);
 const OpenOriginal = Schema.TaggedStruct("OpenOriginal", {});
@@ -77,52 +84,41 @@ export const CheckingLink = Html.component({
   },
 });
 
-const Home = UiSchema.TaggedEnum({ Preload: {}, Navigate: {} });
+const Message = UiSchema.TaggedEnum(linkMessages);
+
 export const UnavailableCard = Html.component({
   name: "UnavailableCard",
-  props: Schema.Struct({
-    title: Schema.String,
-    body: Schema.String,
-    back: Schema.String,
-  }),
-  model: Schema.Struct({}),
-  message: Home,
-  events: Home,
-}).make({
-  init: () => ({}),
-  update: ($, event) => $.emit(event),
-  view: (h) =>
-    h.main
-      .class("bg-background flex min-h-dvh items-center justify-center p-6")
-      .children(
-        h.div
-          .class("flex max-w-xs flex-col items-center gap-6 text-center")
-          .children(
-            wordmark(h, "text-foreground h-6 w-auto"),
-            h.div
-              .class("space-y-2")
-              .children(
-                h.h1
-                  .class("text-foreground text-lg font-semibold")
-                  .children(h.props.title),
-                h.p
-                  .class("text-muted-foreground text-base text-balance")
-                  .children(h.props.body)
-              ),
-            h.a
-              .attr("href", `${APP_BASE_PATH}/`)
-              .class(buttonVariants({ className: "min-w-32", size: "lg" }))
-              .on("focus", Home.Preload())
-              .on("pointerenter", Home.Preload())
-              .on(
-                "click",
-                ({ button, ctrl, shift, alt, meta }) =>
-                  button !== 0 || ctrl || shift || alt || meta
-                    ? undefined
-                    : Home.Navigate(),
-                { preventDefault: true }
-              )
-              .children(h.props.back)
-          )
-      ),
-});
+  model: Schema.Null,
+  message: Message,
+  reads: { i18n: I18n },
+})
+  .make({
+    init: () => null,
+    update: ($, message) => $.run(follow(message)),
+    view: (h) => {
+      const t = h.reads.i18n.t("screens.openLink");
+      return h.main
+        .class("bg-background flex min-h-dvh items-center justify-center p-6")
+        .children(
+          h.div
+            .class("flex max-w-xs flex-col items-center gap-6 text-center")
+            .children(
+              wordmark(h, "text-foreground h-6 w-auto"),
+              h.div
+                .class("space-y-2")
+                .children(
+                  h.h1
+                    .class("text-foreground text-lg font-semibold")
+                    .children(t("unavailable")),
+                  h.p
+                    .class("text-muted-foreground text-base text-balance")
+                    .children(t("unavailableBody"))
+                ),
+              link(h, "/")
+                .class(buttonVariants({ className: "min-w-32", size: "lg" }))
+                .children(t("backToTeak"))
+            )
+        );
+    },
+  })
+  .pipe(Component.provide(navigationCommands));

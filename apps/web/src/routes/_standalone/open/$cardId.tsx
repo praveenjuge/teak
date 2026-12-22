@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { EffectView } from "@/components/ui/EffectView";
 import { titleHead } from "@/lib/pageTitle";
 import { OpenLinkScreen } from "@/screens/OpenLinkScreen";
 
@@ -12,5 +13,7 @@ export const Route = createFileRoute("/_standalone/open/$cardId")({
 
 function OpenLinkPage() {
   const { cardId } = Route.useParams();
-  return <OpenLinkScreen cardId={cardId} key={cardId} />;
+  return (
+    <EffectView component={OpenLinkScreen} key={cardId} props={{ cardId }} />
+  );
 }

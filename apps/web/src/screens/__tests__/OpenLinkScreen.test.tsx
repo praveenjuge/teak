@@ -23,10 +23,13 @@ const transport = await createAppTransport();
 
 const { act } = await import("react");
 const { createRoot } = await import("react-dom/client");
-const { TestRouter, testRouter } = await import("@/__tests__/helpers/router");
+const { testRouter } = await import("@/__tests__/helpers/router");
 const { OpenLinkScreen, OPEN_LINK_LIMIT_MS, OPEN_LINK_SLOW_MS } = await import(
   "../OpenLinkScreen"
 );
+
+const { EffectView } = await import("@/components/ui/EffectView");
+const { routerAtom } = await import("@/lib/routerAtom");
 
 let root: Root | undefined;
 let container: HTMLDivElement;
@@ -67,6 +70,7 @@ const settle = () => transport.settle();
 
 const open = async (answer: () => Promise<unknown>) => {
   const router = testRouter("/open/k1");
+  transport.client.registry.set(routerAtom, router);
   checkAnswer = answer;
   transport.seed("getCard", cardAnswer);
   container = document.createElement("div");
@@ -74,11 +78,9 @@ const open = async (answer: () => Promise<unknown>) => {
   root = createRoot(container);
   await act(async () => {
     root?.render(
-      <TestRouter router={router}>
-        <transport.Provider>
-          <OpenLinkScreen cardId="k1" />
-        </transport.Provider>
-      </TestRouter>
+      <transport.Provider>
+        <EffectView component={OpenLinkScreen} props={{ cardId: "k1" }} />
+      </transport.Provider>
     );
     await Promise.resolve();
   });
