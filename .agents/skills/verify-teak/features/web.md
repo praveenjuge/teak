@@ -190,7 +190,7 @@ User docs: [Features → Card types](../../../../apps/docs/content/docs/features
 - Sidebar "New" ("+" when collapsed); phones: the header's "+" "New" (not on Trash).
 - Ctrl+K: "New note", "Upload files".
 
-**Proved by** `bunx e2e run src/web/markdown-editor-blocks.e2e.ts src/web/focus-mode.e2e.ts src/web/paste-links.e2e.ts src/web/upload-files.e2e.ts` from `packages/tests` (Text, Link, Focus editor).
+**Proved by** `bunx e2e run src/web/markdown-editor-blocks.e2e.ts src/web/focus-mode.e2e.ts src/web/paste-links.e2e.ts src/web/upload-files.e2e.ts src/web/markdown-editor-drafts.e2e.ts src/web/record-audio.e2e.ts` from `packages/tests` (Text, Link, Focus editor).
 
 Preconditions: signed in on `/` ([sign-in](./web.md#sign-in-and-sign-out)), grid loaded, no card with this run's marker.
 
@@ -201,7 +201,7 @@ Preconditions: signed in on `/` ([sign-in](./web.md#sign-in-and-sign-out)), grid
 - **Quote.** `"verify-<run-id> quote"`: "Quote: verify-<run-id> quote", dialog "Quote".
 - **Blockquote.** `> verify-<run-id> a quote` (no type sent; the AI may make it a quote): once "Quote: …", tile and dialog read "verify-<run-id> a quote" without the `>`. `> a` then `> b` lose both markers.
 - **Palette.** `#2050D0 #F4A261 verify-<run-id>`: "Text: …", then "Palette: …" within 30 s. One code beside words stays text unless the note says "palette".
-- **Draft.** Type "verify-<run-id> draft", reload: kept (localStorage `teak:composer-draft:<user id>`; if unstorable, closing the tab asks). Save, reload: empty.
+- **Draft.** Type "verify-<run-id> draft", reload: kept (localStorage `teak:composer-draft:<user id>`; if unstorable, closing the tab asks). Save, reload: empty. With a draft kept, reload with scripts slowed (`page.route` on `/assets/*.js`) and type before the page is live: both texts stay, and the caret stays where you clicked when the full editor takes over.
 - **Esc.** Escape leaves the composer with text kept; "x" or "/" then runs its shortcut. An open slash or `[[` menu closes first.
 - **New menu.** "New": "Note or link", "Upload files", "Record audio" with N, U, R (`exact: false`). Press Escape and check focus returns to New. Reopen and press N to start composing. Close the composer, then press "r" with nothing focused: "Recording audio"; `?` lists R under "Anywhere".
 - **Phones and narrow windows.** 740 × 900: "u" opens the chooser (`filechooser`), "r" the recorder; Ctrl+K option "Upload files" (tap, not Enter). `devices['iPhone 13']`: header "Search", "View", "New", no key letters. `/?q=design`: no composer, first card at the top of the grid.
@@ -214,7 +214,7 @@ Preconditions: signed in on `/` ([sign-in](./web.md#sign-in-and-sign-out)), grid
 
 **Gotchas:**
 
-- "Save" and "Focus" appear only with content; scope "Save" to the composer. Typing before it's ready can be lost.
+- "Save" and "Focus" appear only with content; scope "Save" to the composer. Typing before it's ready is kept.
 - A leading `# `, `- `, `> ` or `/` always saves as text.
 - Text with a URL becomes a link card that keeps its text; trailing punctuation isn't part of the link, brackets the URL opens (`…/wiki/Teak_(wood)`) are.
 - A draft splits into links only when every non-empty line is one http(s) URL (plain, self-titled, or `<…>`), at least two.
