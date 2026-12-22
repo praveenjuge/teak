@@ -1,4 +1,4 @@
-import { Effect, Schema } from "effect";
+import { Effect, Queue, Schema, Stream } from "effect";
 import * as Component from "effect/ui/Component";
 import * as Html from "effect/ui/html/Html";
 import * as HtmlCommand from "effect/ui/html/HtmlCommand";
@@ -8,6 +8,7 @@ import * as UiSchema from "effect/ui/UiSchema";
 import { highlightLayer } from "@/components/card-previews/highlightCommands";
 import { I18n, type Translations } from "@/lib/i18n";
 import { LINK_THUMBNAIL_ACCEPT } from "@/lib/linkThumbnail";
+import { listen } from "@/lib/scoped";
 import { ActionButton } from "./CardActionButton";
 import { CardActionsMenu } from "./CardActionsMenu";
 import { CardSidebar, sidebarEvents, sidebarProps } from "./CardSidebar";
@@ -23,6 +24,7 @@ import {
 import { cardFrame, sidebarSkeleton, stageSkeleton } from "./cardFrame";
 import { describeCard } from "./cardHeading";
 import { CARD_MODAL_SURFACE_CLASS } from "./cardModalFrame";
+import { cardModalKeyAction, DialogKey } from "./cardModalKeys";
 import { saveStateLabel } from "./cardModalText";
 
 const imageInput = Html.ref("LinkImage", "input");
@@ -36,26 +38,57 @@ const Shown = Schema.Struct({
 type Shown = typeof Shown.Type;
 
 const { ClickedReplaceImage, ...passedOn } = sidebarEvents;
-const events = {
+export const cardDialogEvents = {
   ...passedOn,
   ...stageEvents,
-  Closed: {},
+  /** A key that does something to the card was pressed. */
+  Keyed: { action: DialogKey, repeat: Schema.Boolean },
   PickedImage: { file: Schema.instanceOf(File) },
-  /** The dialog is on the page. */
-  Ready: {},
   RequestedClose: { reason: DialogDismissReason },
 };
-const Events = UiSchema.TaggedEnum(events);
-export type CardDialogEvent = typeof Events.Type;
+const Events = UiSchema.TaggedEnum(cardDialogEvents);
 const Message = UiSchema.TaggedEnum({
-  ...events,
+  ...cardDialogEvents,
   ClickedReplaceImage,
   OpenedPicker: {},
 });
 type H = Html.H<typeof Message.Type>;
 
-const SayReady = Mount.make("SayReady", {}, (_node: HTMLDivElement) =>
-  Effect.succeed(Message.Ready())
+/**
+ * Hears the card's keys on the dialog, after what is in it: a menu or a field
+ * that uses a key itself keeps it.
+ */
+const HearKeys = Mount.makeStream(
+  "HearCardKeys",
+  { args: { ready: Schema.Boolean } },
+  (surface: HTMLElement, first, changes) =>
+    Stream.callback<typeof Message.cases.Keyed.Type>((queue) =>
+      Effect.gen(function* () {
+        let { ready } = first;
+        yield* listen<Element, KeyboardEvent>(
+          surface.closest("[data-card-frame]") ?? surface,
+          "keydown",
+          (event) => {
+            const action =
+              ready && !event.defaultPrevented
+                ? cardModalKeyAction(event)
+                : null;
+            if (action) {
+              event.preventDefault();
+              Queue.offerUnsafe(
+                queue,
+                Message.Keyed({ action, repeat: event.repeat })
+              );
+            }
+          }
+        );
+        yield* Stream.runForEach(changes, (next) =>
+          Effect.sync(() => {
+            ({ ready } = next);
+          })
+        );
+      })
+    )
 );
 
 const press = (control: CardControl) => Message.Pressed({ control });
@@ -170,7 +203,7 @@ export const CardDialog = Html.component({
       const surface = h.div
         .key("surface")
         .class(CARD_MODAL_SURFACE_CLASS)
-        .onMount(SayReady())
+        .onMount(HearKeys({ ready: shown !== null }))
         .children(
           shown && mobile && phoneHeader(h, i18n, shown),
           h.div
@@ -218,10 +251,7 @@ export const CardDialog = Html.component({
           shows: shows ?? undefined,
           title: about ? about.title : t("loadingTitle"),
         },
-        {
-          close: (reason) => Message.RequestedClose({ reason }),
-          closed: () => Message.Closed(),
-        },
+        (reason) => Message.RequestedClose({ reason }),
         [
           shown?.panel.image &&
             h.input

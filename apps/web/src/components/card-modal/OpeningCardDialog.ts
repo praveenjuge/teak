@@ -7,7 +7,6 @@ import { cardFrame, sidebarSkeleton, stageSkeleton } from "./cardFrame";
 import { CARD_MODAL_SURFACE_CLASS } from "./cardModalFrame";
 
 const Message = UiSchema.TaggedEnum({
-  Closed: {},
   RequestedClose: { reason: DialogDismissReason },
 });
 
@@ -38,10 +37,7 @@ export const OpeningCardDialog = Html.component({
         open,
         title: t("cardModal.header")("openingCard"),
       },
-      {
-        close: (reason) => Message.RequestedClose({ reason }),
-        closed: () => Message.Closed(),
-      },
+      (reason) => Message.RequestedClose({ reason }),
       [
         h.div
           .class(CARD_MODAL_SURFACE_CLASS)

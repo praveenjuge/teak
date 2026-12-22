@@ -29,7 +29,7 @@ export const cardFrame = <M>(
     shows?: "description" | "title";
     title: string;
   },
-  on: { close: (reason: DialogDismissReason) => M; closed: () => M },
+  close: (reason: DialogDismissReason) => M,
   children: View.Children<M>
 ) => {
   const hiddenIf = (hidden: boolean) => (hidden ? "true" : undefined);
@@ -38,9 +38,9 @@ export const cardFrame = <M>(
     // tile, which may not be the one that opened the dialog.
     props: { finalFocus: false, id, initialFocus: false, open },
     onEmit: {
-      RequestedClose: ({ reason }) => on.close(reason),
+      RequestedClose: ({ reason }) => close(reason),
       RequestedOpen: () => undefined,
-      Settled: (settled) => (settled.open ? undefined : on.closed()),
+      Settled: () => undefined,
     },
     view: (d) =>
       h.div.class("contents").children(

@@ -1,21 +1,9 @@
-import { captureEvent } from "@teak/shared/analytics";
-import { Effect } from "effect";
-import { useCallback, useRef } from "react";
+import { useId } from "react";
 import { usePageSession } from "@/components/providers/AppDataProvider";
-import { useCopyCard } from "@/hooks/useCardClipboard";
-import { skipToken, useQuery } from "@/lib/appStore";
-import type { RunnableCardActionId } from "@/lib/cardRunner";
+import { EffectView } from "@/components/ui/EffectView";
+import { useStableHandlers } from "@/hooks/useStableHandlers";
 import type { ClientCard } from "@/lib/cardTypes";
-import { cardQueries } from "@/lib/queries/cards";
-import { useScoped } from "@/lib/scoped";
-import { useCardActions } from "../../hooks/useCardActions";
-import { useCardLinkEditor } from "../../hooks/useCardLinkEditor";
-import { useCardModal } from "../../hooks/useCardModal";
-import { useLinkThumbnail } from "../../hooks/useLinkThumbnail";
-import { useReprocessCard } from "../../hooks/useReprocessCard";
-import { useSaveLinkedPdf } from "../../hooks/useSaveLinkedPdf";
-import { CardModal } from "./CardModal";
-import { shouldReportInvalidHydratedCard } from "./cardHydrationState";
+import { OpenCard, type OpenCardEvent } from "./OpenCard";
 
 export interface ConnectedCardModalProps {
   card?: ClientCard | null;
@@ -32,162 +20,68 @@ export interface ConnectedCardModalProps {
   steps?: { next: boolean; previous: boolean };
 }
 
+const NO_STEPS = { next: false, previous: false };
+
+/** The open card's dialog, for the library screen. */
 export function ConnectedCardModal({
+  card = null,
   cardId,
-  card: cardData,
-  open,
   onCancel,
   onCardTypeClick,
   onInvalidCard,
+  onMoreLikeThis,
   onOpenCard,
   onStep,
   onTagClick,
-  onMoreLikeThis,
+  open,
   openOrigin,
-  steps,
+  steps = NO_STEPS,
 }: ConnectedCardModalProps) {
+  const id = useId();
   const signedIn = usePageSession().phase === "ready";
-  const canHydrateCard = Boolean(cardId && open && signedIn);
-
-  const hydratedCard = useQuery(
-    cardQueries.byUrlId(canHydrateCard ? { id: cardId as string } : skipToken)
-  ).data;
-
-  const resolvedCard =
-    hydratedCard ?? (cardData?.contentIsExcerpt ? null : cardData) ?? null;
-  const { pendingCardId: reprocessingCardId, reprocess } = useReprocessCard();
-
-  const {
-    card,
-    updateContent,
-    updateNotes,
-    updateTitle,
-    openLink,
-    downloadFile,
-    saveChanges,
-    saveState,
-    hasUnsavedChanges,
-    getCurrentValue,
-    isDownloading,
-  } = useCardModal(cardId, { card: resolvedCard });
-
-  const cardLinks = useCardLinkEditor({
-    currentCardId: card?.id,
-    onOpenCard,
-    value: card?.type === "text" ? (getCurrentValue("content") ?? "") : "",
+  const { openCard } = useStableHandlers({
+    openCard: (opened: string) => onOpenCard?.(opened),
   });
-  const backlinks = useQuery(
-    cardQueries.backlinks(
-      canHydrateCard && hydratedCard?.id
-        ? { cardId: hydratedCard.id }
-        : skipToken
-    )
-  ).data;
-
-  const mayHaveHighlights =
-    canHydrateCard &&
-    hydratedCard?.type === "link" &&
-    ((hydratedCard.highlightCount ?? 0) > 0 || Boolean(hydratedCard.article));
-  const highlights = useQuery(
-    cardQueries.highlights(
-      mayHaveHighlights ? { cardId: hydratedCard.id } : skipToken
-    )
-  ).data;
-  const linkThumbnail = useLinkThumbnail(card?.id);
-  const { isSaving: isSavingPdf, save: savePdf } = useSaveLinkedPdf(onOpenCard);
-
-  const { copyImage: copyCardImage } = useCopyCard();
-  const actions = useCardActions();
-  const runAction = useCallback(
-    (action: RunnableCardActionId) =>
-      card ? actions.run(action, card, "dialog") : Effect.succeed(false),
-    [actions, card]
-  );
-
-  const openedCardIdRef = useRef<string | null>(null);
-  const openedCard = open && card?.id ? card : null;
-  useScoped(
-    () =>
-      Effect.sync(() => {
-        if (!openedCard) {
-          openedCardIdRef.current = null;
-          return;
-        }
-        if (openedCardIdRef.current === openedCard.id) {
-          return;
-        }
-        openedCardIdRef.current = openedCard.id;
-        captureEvent("card_opened", {
-          card_type: openedCard.type,
-          surface: "web",
-        });
-      }),
-    [openedCard]
-  );
-
-  useScoped(
-    () =>
-      Effect.sync(() => {
-        if (
-          shouldReportInvalidHydratedCard({
-            cardId,
-            hasCardData: Boolean(cardData),
-            hydratedCard,
-            open,
-            signedIn,
-          })
-        ) {
-          onInvalidCard?.();
-        }
-      }),
-    [cardData, cardId, hydratedCard, onInvalidCard, open, signedIn]
-  );
-
+  const onEmit = (event: OpenCardEvent) => {
+    switch (event._tag) {
+      case "Close":
+        onCancel?.();
+        break;
+      case "FindSimilar":
+        onMoreLikeThis?.(event.cardId);
+        break;
+      case "NoSuchCard":
+        onInvalidCard?.();
+        break;
+      case "OpenCard":
+        onOpenCard?.(event.cardId);
+        break;
+      case "PickTag":
+        onTagClick?.(event.tag);
+        break;
+      case "PickType":
+        onCardTypeClick?.(event.type);
+        break;
+      default:
+        onStep?.(event.direction);
+    }
+  };
   return (
-    <CardModal
-      backlinks={backlinks}
-      card={card}
-      cardId={cardId}
-      cardLinks={card?.type === "text" ? cardLinks : undefined}
-      copyImage={card ? () => copyCardImage(card) : undefined}
-      downloadFile={downloadFile}
-      getCurrentValue={getCurrentValue}
-      hasUnsavedChanges={hasUnsavedChanges}
-      highlights={card?.type === "link" ? highlights : undefined}
-      isDownloading={isDownloading}
-      isReprocessing={Boolean(cardId && reprocessingCardId === cardId)}
-      linkThumbnail={card?.type === "link" ? linkThumbnail : undefined}
-      onCancel={onCancel}
-      onCardTypeClick={onCardTypeClick}
-      onMoreLikeThis={onMoreLikeThis}
-      onOpenCard={onOpenCard}
-      onReprocess={
-        cardId
-          ? () => {
-              void reprocess(cardId);
-            }
-          : undefined
-      }
-      onStep={onStep}
-      onTagClick={onTagClick}
-      open={open}
-      openLink={openLink}
-      openOrigin={openOrigin}
-      runAction={runAction}
-      saveChanges={saveChanges}
-      savePdf={
-        card?.type === "link" && card.linkPdfUrl
-          ? {
-              isSaving: isSavingPdf(card.id),
-              save: () => void savePdf(card.id),
-            }
-          : undefined
-      }
-      saveState={saveState}
-      steps={steps}
-      updateContent={updateContent}
-      updateNotes={updateNotes}
-      updateTitle={updateTitle}
+    <EffectView
+      component={OpenCard}
+      onEmit={onEmit}
+      props={{
+        canFindSimilar: onMoreLikeThis !== undefined,
+        canPickType: onCardTypeClick !== undefined,
+        card,
+        cardId,
+        id,
+        onOpenCard: onOpenCard ? openCard : null,
+        open,
+        openOrigin,
+        signedIn,
+        steps: onStep ? steps : NO_STEPS,
+      }}
     />
   );
 }

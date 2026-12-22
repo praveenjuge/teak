@@ -1,3 +1,4 @@
+import { Schema } from "effect";
 import { type CardActionId, cardActionsForKey } from "../../lib/cardActions";
 import {
   DIALOG_KEYS,
@@ -8,6 +9,9 @@ import { isTypingTarget, OPEN_OVERLAYS } from "../../lib/keyboardShortcuts";
 import { isApplePlatform, isModKey } from "../../lib/platform";
 
 export type CardModalKeyAction = DialogKeyAction | CardActionId;
+export const DialogKey = Schema.declare(
+  (value: unknown): value is CardModalKeyAction => typeof value === "string"
+);
 
 const PANEL_FIELD = "data-panel-field";
 type PanelField = "notes" | "tags";

@@ -1,8 +1,8 @@
 import type { TeakTranslator } from "@teak/i18n";
-import type { ClientCard, GetCurrentValue } from "@/lib/cardTypes";
+import type { ClientCard } from "@/lib/cardTypes";
 import { englishTranslator } from "@/lib/englishTranslators";
-import type { CardSaveState } from "../../hooks/useCardModal";
 import { hasEditableText } from "../../lib/cardTypes";
+import type { CardSaveState } from "./cardEdits";
 
 export type CardModalTranslator = TeakTranslator<"cardModal">;
 
@@ -30,14 +30,14 @@ export function saveStateLabel(
 
 export function emptiedContentNotice(
   card: ClientCard | null | undefined,
-  getCurrentValue: GetCurrentValue,
+  content: string | undefined,
   t: CardModalTranslator
 ): string | null {
   if (
     !(card && hasEditableText(card.type)) ||
     card.isDeleted ||
     !card.content?.trim() ||
-    (getCurrentValue("content") ?? "").trim()
+    content?.trim()
   ) {
     return null;
   }

@@ -1,12 +1,10 @@
 import type { TeakTranslator } from "@teak/i18n";
-import { useTranslations } from "@teak/i18n/react";
 import { Data, Effect } from "effect";
 import { FetchHttpClient, HttpClient } from "effect/http";
-import { useCallback } from "react";
 import { isOptimisticCard } from "@/components/cards/types";
 import { toast } from "@/components/ui/toast";
 import { appCall } from "@/lib/appApi";
-import { type AppStore, useAppStore } from "@/lib/appStore";
+import type { AppStore } from "@/lib/appStore";
 import {
   type CopyableCard as CardToCopy,
   cardCopyKind,
@@ -20,7 +18,6 @@ import {
 } from "@/lib/clipboard";
 import { englishTranslator } from "@/lib/englishTranslators";
 import { cardQueries } from "@/lib/queries/cards";
-import { fire } from "@/lib/scoped";
 import { sizeSvgRoot } from "@/lib/svgSize";
 
 export type ClipboardTranslator = TeakTranslator<"hooks.clipboard">;
@@ -214,22 +211,6 @@ export const copyCardContentToClipboard = (
     );
   });
 
-export function useCardClipboard(options: CopyCardContentOptions = {}) {
-  const { copyImageToastId } = options;
-  const t = useTranslations("hooks.clipboard");
-
-  const handleCopyImage = useCallback(
-    (content: CopyContent, isImage: boolean) => {
-      fire(
-        copyCardContentToClipboard(content, isImage, { copyImageToastId, t })
-      );
-    },
-    [copyImageToastId, t]
-  );
-
-  return { handleCopyImage };
-}
-
 export interface CopyableCard extends CardToCopy {
   contentIsExcerpt?: boolean;
   fileUrl?: string | null;
@@ -284,17 +265,3 @@ export const copyCard = (
       ? copyCardContentToClipboard(text, false, options)
       : Effect.void;
   });
-
-export function useCopyCard() {
-  const store = useAppStore();
-  const t = useTranslations("hooks.clipboard");
-  const copyImage = useCallback(
-    (card: CopyableCard) => fire(copyCardImage(card, { t })),
-    [t]
-  );
-  const copy = useCallback(
-    (card: CopyableCard) => fire(copyCard(store, card, { t })),
-    [store, t]
-  );
-  return { copy, copyImage };
-}
