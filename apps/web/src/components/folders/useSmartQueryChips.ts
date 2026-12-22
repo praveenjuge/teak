@@ -6,6 +6,7 @@ import {
   searchExpressionParts,
 } from "@teak/shared";
 import { Search } from "vadivam";
+import type { Translations } from "../../lib/i18n";
 import { cn } from "../../lib/utils";
 import { filterIcons } from "../search/filterChips";
 import {
@@ -42,15 +43,13 @@ interface SmartQueryChip {
 }
 
 /** What `SmartQueryChips` shows for a saved search. */
-export function useSmartQueryChips({
-  className,
-  folderNames,
-  inline = false,
-  query,
-}: SmartFolderQueryProps) {
-  const t = useTranslations("folders.smartQuery");
-  const tSearch = useTranslations("search");
-  const types = useTranslations("cards.types");
+export function smartQueryProps(
+  { className, folderNames, inline = false, query }: SmartFolderQueryProps,
+  words: Translations["t"]
+) {
+  const t = words("folders.smartQuery");
+  const tSearch = words("search");
+  const types = words("cards.types");
   const parsed = parseSearchQuery(query);
   const qualifierChip = (
     qualifier: SearchQualifier,
@@ -102,4 +101,18 @@ export function useSmartQueryChips({
       className
     ),
   };
+}
+
+/** `smartQueryProps` for the search header React still draws. */
+export function useSmartQueryChips(props: SmartFolderQueryProps) {
+  const words = {
+    "cards.types": useTranslations("cards.types"),
+    "folders.smartQuery": useTranslations("folders.smartQuery"),
+    search: useTranslations("search"),
+  };
+  return smartQueryProps(
+    props,
+    ((namespace: keyof typeof words) =>
+      words[namespace]) as unknown as Translations["t"]
+  );
 }

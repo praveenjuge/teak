@@ -2,7 +2,6 @@ import { Schema } from "effect";
 import * as Html from "effect/ui/html/Html";
 import { I18n } from "@/lib/i18n";
 import { GRID_COLUMNS_TEMPLATE, GRID_GUTTER } from "../grids/gridColumns";
-import { EffectView } from "../ui/EffectView";
 import { skeleton } from "../ui/parts";
 
 const SKELETON_OPACITIES = [
@@ -66,7 +65,3 @@ export const CardsGrid = Html.component({
         )
       ),
 });
-
-export function CardsGridSkeleton() {
-  return <EffectView component={CardsGrid} props={{}} />;
-}

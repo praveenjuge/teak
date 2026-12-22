@@ -8,18 +8,19 @@ import {
   Suspense,
   useCallback,
   useMemo,
-  useRef,
   useState,
   useSyncExternalStore,
 } from "react";
 import { PageHeader, PageTitle } from "@/components/app-shell/PageHeader";
 import type { CardWithUrls } from "@/components/cards";
-import { CardsGridSkeleton } from "@/components/feedback/CardSkeleton";
-import { VaultSetupState } from "@/components/feedback/VaultSetupState";
-import { AddCardForm } from "@/components/forms";
 import { AddCardButton } from "@/components/forms/AddCardActions";
-import { useSaveSearchAsNote } from "@/components/forms/useSaveNote";
-import { MasonryGrid, type MasonryGridHandle } from "@/components/grids";
+import { makeGridFocus } from "@/components/grids/gridFocus";
+import type { EmptyLibraryEvent } from "@/components/library/EmptyLibrary";
+import { emptyOf } from "@/components/library/emptyState";
+import {
+  LibraryBody,
+  type LibraryBodyEvent,
+} from "@/components/library/LibraryBody";
 import { CardsSearchHeader } from "@/components/search";
 import { EffectView } from "@/components/ui/EffectView";
 import { toast } from "@/components/ui/toast";
@@ -36,18 +37,18 @@ import { clipFolderName } from "@/lib/clipFolderName";
 import { lazyWithPreload } from "@/lib/lazyWithPreload";
 import { cardQueries, keepSamePage, libraryCards } from "@/lib/queries/cards";
 import { folderQueries } from "@/lib/queries/folders";
+import { useScopedLayout } from "@/lib/scoped";
 import { noPendingUploads, pendingUploads } from "@/lib/upload/pendingUploads";
 import { LazyConnectedCardModal as ConnectedCardModal } from "../components/card-modal/LazyCardModal";
+import { EmptyTrashButton } from "../components/cards/TrashControls";
 import {
-  EmptyTrashButton,
-  TrashRetentionNote,
-} from "../components/cards/TrashControls";
-import type { CardOpenOrigin } from "../components/cards/types";
+  type CardOpenOrigin,
+  isOptimisticCard,
+} from "../components/cards/types";
 import {
   FolderNameDialog,
   TagManagementModal,
 } from "../components/lazyDialogs";
-import { PinnedStrip } from "../components/pinned";
 import { focusRevisitDeck } from "../components/revisit/focusRevisitDeck";
 import { LazyRevisitDeck } from "../components/revisit/LazyRevisitDeck";
 import { useCardActions } from "../hooks/useCardActions";
@@ -80,17 +81,6 @@ import {
 import { gridCardsQueryArgs } from "../lib/pinnedCards";
 import type { SearchUrlState } from "../lib/searchUrlState";
 
-// Populated libraries don't need the empty-state renderer on first load.
-const CardsEmptyState =
-  import.meta.env.SSR || process.env.NODE_ENV === "test"
-    ? (await import("./CardsEmptyState")).CardsEmptyState
-    : lazyWithPreload(
-        Effect.map(
-          Effect.tryPromise(() => import("./CardsEmptyState")),
-          (module) => module.CardsEmptyState
-        )
-      );
-
 const FolderPageTitle =
   import.meta.env.SSR || process.env.NODE_ENV === "test"
     ? (await import("@/components/folders/FolderPageTitle")).FolderPageTitle
@@ -100,31 +90,6 @@ const FolderPageTitle =
             () => import("@/components/folders/FolderPageTitle")
           ),
           (module) => module.FolderPageTitle
-        )
-      );
-
-const SmartFolderQuery =
-  import.meta.env.SSR || process.env.NODE_ENV === "test"
-    ? (await import("@/components/folders/SmartFolderQuery")).SmartFolderQuery
-    : lazyWithPreload(
-        Effect.map(
-          Effect.tryPromise(
-            () => import("@/components/folders/SmartFolderQuery")
-          ),
-          (module) => module.SmartFolderQuery
-        )
-      );
-
-const RelatedResultsToggle =
-  import.meta.env.SSR || process.env.NODE_ENV === "test"
-    ? (await import("@/components/search/RelatedResultsToggle"))
-        .RelatedResultsToggle
-    : lazyWithPreload(
-        Effect.map(
-          Effect.tryPromise(
-            () => import("@/components/search/RelatedResultsToggle")
-          ),
-          (module) => module.RelatedResultsToggle
         )
       );
 
@@ -180,11 +145,7 @@ export function CardsScreen({
   const [tagManagementCardId, setTagManagementCardId] = useState<string | null>(
     null
   );
-  const gridRef = useRef<MasonryGridHandle | null>(null);
-  const returnFocusToGrid = useCallback(
-    (cardId: string) => gridRef.current?.returnFocusTo(cardId) ?? false,
-    []
-  );
+  const [gridFocus] = useState(makeGridFocus);
   const folder: FolderSummary | null | undefined = useQuery(
     folderQueries.folder(folderId ? { folderId } : skipToken)
   ).data;
@@ -196,15 +157,12 @@ export function CardsScreen({
   const isFolderView = Boolean(folderId);
   const isSmartFolder = folder?.kind === "smart";
   const gridAddToFolder = useMemo(
-    () =>
-      addToFolder ? { id: addToFolder.id, name: addToFolder.name } : undefined,
+    () => (addToFolder ? { id: addToFolder.id, name: addToFolder.name } : null),
     [addToFolder]
   );
   const gridFolder = useMemo(
     () =>
-      folder && !isSmartFolder
-        ? { id: folder.id, name: folder.name }
-        : undefined,
+      folder && !isSmartFolder ? { id: folder.id, name: folder.name } : null,
     [folder, isSmartFolder]
   );
   const vaultSetup = useVaultSetup();
@@ -461,23 +419,7 @@ export function CardsScreen({
     toast.error(t("cardNotFound"));
   }, [onCloseCard, t]);
 
-  const composerHandlers = useStableHandlers({ onOpenCard });
-  const gridHandlers = useStableHandlers({
-    onAddToFolderDone: (added: boolean) => {
-      if (addToFolder) {
-        onAddToFolderDone(addToFolder.id, added);
-      }
-    },
-    onCardClick: handleCardClick,
-    onEditTags: setTagManagementCardId,
-    onLoadMore: requestMoreCards,
-  });
-
-  const addCardForm = useMemo(
-    () => <AddCardForm onOpenCard={composerHandlers.onOpenCard} />,
-    [composerHandlers]
-  );
-
+  const handlers = useStableHandlers({ onOpenCard });
   // The routes name each view's tab; a folder's tab takes the folder's name
   // once it loads, which the route can't know.
   let folderTabTitle: string | undefined;
@@ -504,14 +446,6 @@ export function CardsScreen({
       !searchController.isSearchPending &&
       !semanticSearch.isPending,
   });
-  const searchNote = useSaveSearchAsNote({
-    noteText:
-      showTrashOnly || showArchivedOnly || view === "favorites" || isFolderView
-        ? null
-        : noResultsHelp.noteText,
-    onOpenCard: composerHandlers.onOpenCard,
-  });
-
   let title: ReactNode = (
     <PageTitle>{libraryViewLabel(view ?? "all", tv)}</PageTitle>
   );
@@ -574,8 +508,137 @@ export function CardsScreen({
     );
     return [...waiting.map((upload) => upload.card), ...displayCards];
   }, [displayCards, showsNewCards, uploads]);
-  const content = (
-    <>
+  useScopedLayout(
+    () =>
+      Effect.sync(() =>
+        gridFocus.shows(
+          gridCards
+            .map((card) => card.id as string)
+            .filter((cardId) => !isOptimisticCard(cardId))
+        )
+      ),
+    [gridCards, gridFocus]
+  );
+
+  const smartQuery = useMemo(
+    () => (isSmartFolder ? { folderNames, query: folder?.query ?? "" } : null),
+    [folder?.query, folderNames, isSmartFolder]
+  );
+  const savesNote = !(
+    showTrashOnly ||
+    showArchivedOnly ||
+    view === "favorites" ||
+    isFolderView
+  );
+  const body = {
+    empty: emptyOf({
+      folder,
+      hasNoFilters,
+      hasNoSearchFilters,
+      hidden: viewHasHiddenCards,
+      inFolder: isFolderView,
+      loading:
+        (isFolderView && folder === undefined) ||
+        cardsPending ||
+        isSeekingFirstMatch ||
+        searchController.isSearchPending ||
+        semanticSearch.isPending,
+      results: {
+        canSearchEverything: isFolderView || (view ?? "all") !== "all",
+        chips: noResultsHelp.chips.map(({ key, label }) => ({ key, label })),
+        hasFilters: noResultsHelp.hasFilters,
+        noteText: savesNote ? noResultsHelp.noteText : null,
+        query: searchTerms,
+        suggestion: noResultsHelp.suggestion,
+        todo: Boolean(listsTodo),
+      },
+      showsArchive: showArchivedOnly,
+      similar: similarity
+        ? {
+            like: similarity.kind === "like",
+            outcome:
+              similarAnchor?.status === "pending"
+                ? "pending"
+                : semanticSearch.outcome,
+          }
+        : null,
+      vaultLoading: vaultSetup === "loading",
+      view: view ?? "all",
+    }),
+    grid: {
+      addToFolder: gridAddToFolder,
+      cards: gridCards as CardWithUrls[],
+      folder: gridFolder,
+      hasMore: cardsHaveMore,
+      loadingMore: cardsLoadingMore,
+      resetKey,
+      view: gridView,
+    },
+    onOpenCard: handlers.onOpenCard,
+    // Empty, so hidden, while the vault is set up.
+    pinned: pinned.cards as CardWithUrls[],
+    related: showsRelatedToggle ? showRelated : null,
+    settingUp: showVaultSetup,
+    showsComposer: showsNewCards,
+    smartQuery,
+    trash: isTrashView,
+  };
+  const onBodyEvent = (event: LibraryBodyEvent) => {
+    switch (event._tag) {
+      case "Opened":
+        if (event.fromGrid) {
+          gridFocus.opened();
+        }
+        handleCardClick(event.card, event.from ?? undefined);
+        break;
+      case "EditedTags":
+        setTagManagementCardId(event.card.id);
+        break;
+      case "LeftFolder":
+        if (addToFolder) {
+          onAddToFolderDone(addToFolder.id, event.added);
+        }
+        break;
+      case "NeededMore":
+        requestMoreCards();
+        break;
+      case "ToggledRelated":
+        setShowRelated(!showRelated);
+        break;
+      default:
+        onEmptyEvent(event.event);
+    }
+  };
+  const onEmptyEvent = (event: typeof EmptyLibraryEvent.Type) => {
+    switch (event._tag) {
+      case "AddedCards":
+        onAddCardsToFolder(event.folderId);
+        break;
+      case "EditedSmartFolder":
+        editSmartFolder();
+        break;
+      case "Retried":
+        semanticSearch.retry();
+        break;
+      case "WentToEverything":
+        onNavigateView("all");
+        break;
+      case "ClearedSearch":
+        clearAllFilters();
+        break;
+      case "RemovedChip":
+        noResultsHelp.chips.find(({ key }) => key === event.key)?.onRemove();
+        break;
+      case "SearchedEverything":
+        onSearchEverything();
+        break;
+      default:
+        noResultsHelp.applySuggestion(event.search);
+    }
+  };
+
+  return (
+    <div className="relative">
       {folderMissing ? (
         <PageHeader leading={headerLeading} title={title} />
       ) : (
@@ -607,115 +670,7 @@ export function CardsScreen({
         />
       )}
 
-      {folder && isSmartFolder ? (
-        <Suspense fallback={<div aria-hidden className="mb-3 h-6 sm:hidden" />}>
-          <SmartFolderQuery
-            className="mb-3 sm:hidden"
-            folderNames={folderNames}
-            query={folder.query ?? ""}
-          />
-        </Suspense>
-      ) : null}
-
-      {isTrashView && !showVaultSetup ? (
-        <EffectView component={TrashRetentionNote} props={{}} />
-      ) : null}
-
-      {showVaultSetup ? (
-        <EffectView component={VaultSetupState} props={{}} />
-      ) : null}
-
-      {showsRelatedToggle ? (
-        <Suspense fallback={<div aria-hidden className="mb-3 h-7" />}>
-          <RelatedResultsToggle
-            onShowRelatedChange={setShowRelated}
-            showRelated={showRelated}
-          />
-        </Suspense>
-      ) : null}
-
-      {/* Empty, so hidden, while the vault is set up. */}
-      <EffectView
-        component={PinnedStrip}
-        onEmit={(event) =>
-          event._tag === "Opened"
-            ? handleCardClick(event.card, event.from ?? undefined)
-            : setTagManagementCardId(event.card.id)
-        }
-        props={{ cards: pinned.cards as CardWithUrls[] }}
-      />
-
-      {!showVaultSetup && gridCards.length > 0 && (
-        <MasonryGrid
-          addCardForm={showsNewCards ? addCardForm : undefined}
-          addToFolder={gridAddToFolder}
-          filteredCards={gridCards}
-          folder={gridFolder}
-          hasMore={cardsHaveMore}
-          isLoadingMore={cardsLoadingMore}
-          onAddToFolderDone={gridHandlers.onAddToFolderDone}
-          onCardClick={gridHandlers.onCardClick}
-          onEditTags={gridHandlers.onEditTags}
-          onLoadMore={gridHandlers.onLoadMore}
-          ref={gridRef}
-          resetKey={resetKey}
-          view={gridView}
-        />
-      )}
-
-      {/* No auth gate: the server never knows the client's auth state, and the
-          queries already render loading until they have cards. */}
-      {!showVaultSetup && gridCards.length === 0 ? (
-        <Suspense fallback={<CardsGridSkeleton />}>
-          <CardsEmptyState
-            folder={folder}
-            hasNoFilters={hasNoFilters}
-            hasNoSearchFilters={hasNoSearchFilters}
-            isFolderView={isFolderView}
-            isLoading={
-              (isFolderView && folder === undefined) ||
-              cardsPending ||
-              isSeekingFirstMatch ||
-              searchController.isSearchPending ||
-              semanticSearch.isPending
-            }
-            listsTodo={Boolean(listsTodo)}
-            noResults={{
-              chips: noResultsHelp.chips,
-              hasFilters: noResultsHelp.hasFilters,
-              onClearAll: clearAllFilters,
-              onSaveAsNote: searchNote.save,
-              onSearchEverything:
-                isFolderView || (view ?? "all") !== "all"
-                  ? onSearchEverything
-                  : undefined,
-              onUseSuggestion: noResultsHelp.applySuggestion,
-              query: searchTerms,
-              savingNote: searchNote.saving,
-              suggestion: noResultsHelp.suggestion,
-              todo: Boolean(listsTodo),
-            }}
-            onAddCardsToFolder={onAddCardsToFolder}
-            onEditSmartFolder={editSmartFolder}
-            onGoToEverything={() => onNavigateView("all")}
-            onOpenCard={composerHandlers.onOpenCard}
-            showArchivedOnly={showArchivedOnly}
-            similar={
-              similarity
-                ? {
-                    anchorPending: similarAnchor?.status === "pending",
-                    like: similarity.kind === "like",
-                    outcome: semanticSearch.outcome,
-                    retry: semanticSearch.retry,
-                  }
-                : null
-            }
-            vaultLoading={vaultSetup === "loading"}
-            view={view}
-            viewHasHiddenCards={viewHasHiddenCards}
-          />
-        </Suspense>
-      ) : null}
+      <EffectView component={LibraryBody} onEmit={onBodyEvent} props={body} />
 
       {revisit.revisiting ? (
         <LazyRevisitDeck
@@ -743,7 +698,7 @@ export function CardsScreen({
         openOrigin={
           openOrigin?.cardId === selectedCardId ? openOrigin.origin : undefined
         }
-        returnFocus={revisit.revisiting ? focusRevisitDeck : returnFocusToGrid}
+        returnFocus={revisit.revisiting ? focusRevisitDeck : gridFocus.returnTo}
         steps={stepping.steps}
       />
 
@@ -788,8 +743,6 @@ export function CardsScreen({
         }}
         open={!!tagManagementCardId}
       />
-    </>
+    </div>
   );
-
-  return <div className="relative">{content}</div>;
 }
