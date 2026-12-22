@@ -1,6 +1,13 @@
 #!/usr/bin/env bun
-import { Console, Effect, Exit, FileSystem, Option } from "effect";
-import { readWorkosWebConfig } from "../../apps/web/src/lib/workos-config";
+import {
+  ConfigProvider,
+  Console,
+  Effect,
+  Exit,
+  FileSystem,
+  Option,
+} from "effect";
+import { workosWebConfig } from "../../apps/web/src/lib/workos-config";
 import { runScript } from "../lib/runtime.ts";
 
 const WEB_ENV_PATH = new URL("../../apps/web/.env.local", import.meta.url)
@@ -106,8 +113,12 @@ export const validateWebEnvContent = (
       expandEnvReferences(lookup(key) ?? "", lookup),
     ])
   );
-  const authConfig = Effect.runSync(
-    Effect.exit(Effect.try(() => readWorkosWebConfig(authEnvironment)))
+  const authConfig = Effect.runSyncExit(
+    Effect.provideService(
+      workosWebConfig,
+      ConfigProvider.ConfigProvider,
+      ConfigProvider.fromEnv({ env: authEnvironment })
+    )
   );
   if (Exit.isFailure(authConfig)) {
     issues.push({
