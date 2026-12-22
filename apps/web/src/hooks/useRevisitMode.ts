@@ -3,8 +3,8 @@ import { Effect } from "effect";
 import { useCallback, useRef } from "react";
 import { useScoped } from "@/lib/scoped";
 import type { BulkRunResult } from "../lib/bulkCardActions";
+import type { BulkActionOptions } from "../lib/cardRunner";
 import type { LibrarySort } from "../lib/searchUrlState";
-import type { BulkActionOptions } from "./useCardActions";
 import type { SearchUrlWriteOptions } from "./useCardsSearchController";
 
 export interface UseRevisitModeOptions {

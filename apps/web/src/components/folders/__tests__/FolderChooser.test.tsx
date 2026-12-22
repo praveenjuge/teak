@@ -8,7 +8,8 @@ const { act } = await import("react");
 const { createRoot } = await import("react-dom/client");
 const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
 const transport = await createAppTransport();
-const { FolderPickerDialog } = await import("../FolderPickerDialog");
+const { EffectView } = await import("@/components/ui/EffectView");
+const { FolderPicker } = await import("../FolderPicker");
 const { CardFoldersDialog } = await import("../CardFoldersDialog");
 
 const folder = (id: string, name: string) => ({
@@ -82,15 +83,13 @@ const saves = () => transport.calls.map(({ args, path }) => [path, args]);
 
 test("the picker wraps through Create and leaves Enter to the IME", async () => {
   const picked = mock();
-  const closed = mock();
   await show(
-    <FolderPickerDialog
-      excludeFolderId="maps"
-      mode="add"
-      onOpenChange={closed}
-      onPick={picked}
-      open
-      selectedCount={2}
+    <EffectView
+      component={FolderPicker}
+      onEmit={(event) =>
+        event._tag === "Chose" && picked({ id: event.id, name: event.name })
+      }
+      props={{ count: 2, except: "maps", mode: "add" }}
     />
   );
   expect(document.body.textContent).not.toContain("Maps");
@@ -106,18 +105,17 @@ test("the picker wraps through Create and leaves Enter to the IME", async () => 
   await press("Enter");
   expect(saves()).toEqual([["createFolder", { body: { name: "Fo" } }]]);
   expect(picked).toHaveBeenCalledWith({ id: "fo", name: "Fo" });
-  expect(closed).toHaveBeenCalledWith(false);
 });
 
 test("the picker picks the highlighted folder", async () => {
   const picked = mock();
   await show(
-    <FolderPickerDialog
-      mode="move"
-      onOpenChange={() => undefined}
-      onPick={picked}
-      open
-      selectedCount={1}
+    <EffectView
+      component={FolderPicker}
+      onEmit={(event) =>
+        event._tag === "Chose" && picked({ id: event.id, name: event.name })
+      }
+      props={{ count: 1, except: null, mode: "move" }}
     />
   );
   await press("ArrowDown");

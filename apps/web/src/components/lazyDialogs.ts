@@ -1,13 +1,6 @@
 import { Effect } from "effect";
 import { onDemand } from "../lib/lazyWithPreload";
 
-export const BulkTagsDialog = onDemand(
-  Effect.map(
-    Effect.tryPromise(() => import("./selection/BulkTagsDialog")),
-    (module) => module.BulkTagsDialog
-  )
-);
-
 export const CardFoldersDialog = onDemand(
   Effect.map(
     Effect.tryPromise(() => import("./folders/CardFoldersDialog")),
@@ -33,13 +26,6 @@ export const FolderNameDialog = onDemand(
   Effect.map(
     Effect.tryPromise(() => import("./folders/FolderNameDialog")),
     (module) => module.FolderNameDialog
-  )
-);
-
-export const FolderPickerDialog = onDemand(
-  Effect.map(
-    Effect.tryPromise(() => import("./folders/FolderPickerDialog")),
-    (module) => module.FolderPickerDialog
   )
 );
 

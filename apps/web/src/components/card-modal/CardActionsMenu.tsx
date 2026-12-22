@@ -28,13 +28,13 @@ import { EffectView } from "@/components/ui/EffectView";
 import { Icon } from "@/components/ui/Icon";
 import type { ClientCard } from "@/lib/cardTypes";
 import { listen, useScopedLayout } from "@/lib/scoped";
-import type { RunnableCardActionId } from "../../hooks/useCardActions";
 import {
   type CardActionId,
   cardActionAvailable,
   cardActionLabel,
   cardActionShortcut,
 } from "../../lib/cardActions";
+import type { RunnableCardActionId } from "../../lib/cardRunner";
 import { matchesMenuShortcut } from "../../lib/menuShortcuts";
 import { ACTION_CELL_CLASS } from "./CardSidebarHeader";
 import { HEADER_ICON_CLASS } from "./HeaderIconButton";

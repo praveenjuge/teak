@@ -5,13 +5,11 @@ import { useAppAuth } from "@/components/providers/AppDataProvider";
 import { useCopyCard } from "@/hooks/useCardClipboard";
 import { useCardHighlights } from "@/hooks/useCardHighlights";
 import { skipToken, useQuery } from "@/lib/appStore";
+import type { RunnableCardActionId } from "@/lib/cardRunner";
 import type { ClientCard } from "@/lib/cardTypes";
 import { cardQueries } from "@/lib/queries/cards";
 import { useScoped } from "@/lib/scoped";
-import {
-  type RunnableCardActionId,
-  useCardActions,
-} from "../../hooks/useCardActions";
+import { useCardActions } from "../../hooks/useCardActions";
 import { useCardLinkEditor } from "../../hooks/useCardLinkEditor";
 import { useCardModal } from "../../hooks/useCardModal";
 import { useLinkThumbnail } from "../../hooks/useLinkThumbnail";

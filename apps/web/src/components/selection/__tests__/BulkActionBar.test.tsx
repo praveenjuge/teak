@@ -1,6 +1,5 @@
 import { afterEach, expect, mock, test } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
-import type { ComponentProps } from "react";
 
 if (!GlobalRegistrator.isRegistered) {
   GlobalRegistrator.register({ url: "http://localhost:3000" });
@@ -8,23 +7,33 @@ if (!GlobalRegistrator.isRegistered) {
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 const { act } = await import("react");
 const { createRoot } = await import("react-dom/client");
+const { EffectView } = await import("@/components/ui/EffectView");
 const { BulkActionBar } = await import("../BulkActionBar");
 let root: ReturnType<typeof createRoot>;
 afterEach(async () => {
   await act(() => root.unmount());
   document.body.innerHTML = "";
 });
-async function show(props: Partial<ComponentProps<typeof BulkActionBar>> = {}) {
+const plain = {
+  addToFolder: null as { id: string; name: string } | null,
+  allFavorited: false,
+  busy: false,
+  count: 2,
+  folder: null,
+  view: "library" as "archive" | "library" | "trash",
+};
+async function show(props: Partial<typeof plain> = {}) {
   root = createRoot(document.body.appendChild(document.createElement("div")));
   const onAction = mock((_action: string) => undefined);
   const onCancel = mock(() => undefined);
   await act(() =>
     root.render(
-      <BulkActionBar
-        onAction={onAction}
-        onCancel={onCancel}
-        selectedCount={2}
-        {...props}
+      <EffectView
+        component={BulkActionBar}
+        onEmit={(event) =>
+          event._tag === "Acted" ? onAction(event.action) : onCancel()
+        }
+        props={{ ...plain, ...props }}
       />
     )
   );
@@ -55,7 +64,7 @@ test("F in an all-favorite selection runs Unfavorite once and closes the menu", 
 });
 test("empty folder selection keeps Cancel available and prevents submitting", async () => {
   const { onAction, onCancel } = await show({
-    selectedCount: 0,
+    count: 0,
     addToFolder: { id: "folder", name: "Reading" },
   });
   const [submit, cancel] = document.querySelectorAll("button");

@@ -80,13 +80,11 @@ mock.module("@teak/shared/analytics", () => ({
 }));
 
 let pinnedNow: { id: string; isPinned: boolean }[] = [];
-mock.module("../usePinnedCards", () => ({
-  usePinnedCards: () => pinnedNow,
-}));
 
 const { act } = await import("react");
 const { createRoot } = await import("react-dom/client");
 const { useCardActions } = await import("../useCardActions");
+const { cardQueries } = await import("@/lib/queries/cards");
 
 let root: Root | undefined;
 let actions = {} as ReturnType<typeof useCardActions>;
@@ -107,6 +105,9 @@ afterEach(async () => {
 });
 
 async function render() {
+  transport.client.setQueryData(cardQueries.pinned().queryKey, {
+    items: pinnedNow,
+  } as never);
   root = createRoot(document.createElement("div"));
   await act(() =>
     root?.render(

@@ -1,7 +1,6 @@
 import { Schema } from "effect";
 import * as Html from "effect/ui/html/Html";
 import * as UiSchema from "effect/ui/UiSchema";
-import { EffectView } from "@/components/ui/EffectView";
 import { I18n } from "@/lib/i18n";
 import { FolderChooser } from "./FolderChooser";
 
@@ -11,7 +10,7 @@ const Event = UiSchema.TaggedEnum({
 });
 
 /** Picks the folder to add or move the selected cards to. */
-const FolderPicker = Html.component({
+export const FolderPicker = Html.component({
   name: "FolderPicker",
   model: Schema.Null,
   props: Schema.Struct({
@@ -43,32 +42,3 @@ const FolderPicker = Html.component({
     });
   },
 });
-
-export function FolderPickerDialog({
-  excludeFolderId,
-  mode,
-  onOpenChange,
-  onPick,
-  open,
-  selectedCount,
-}: {
-  excludeFolderId?: string;
-  mode: "add" | "move";
-  onOpenChange: (open: boolean) => void;
-  onPick: (folder: { id: string; name: string }) => void;
-  open: boolean;
-  selectedCount: number;
-}) {
-  return open ? (
-    <EffectView
-      component={FolderPicker}
-      onEmit={(event) => {
-        onOpenChange(false);
-        if (event._tag === "Chose") {
-          onPick({ id: event.id, name: event.name });
-        }
-      }}
-      props={{ count: selectedCount, except: excludeFolderId ?? null, mode }}
-    />
-  ) : null;
-}

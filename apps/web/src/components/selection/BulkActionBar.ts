@@ -1,4 +1,3 @@
-import { useTranslations } from "@teak/i18n/react";
 import { BULK_CARD_ACTIONS } from "@teak/shared/bulkCardActions";
 import { Schema } from "effect";
 import * as Html from "effect/ui/html/Html";
@@ -22,30 +21,16 @@ import {
   X,
 } from "vadivam";
 import { buttonVariants } from "@/components/ui/buttonVariants";
-import { EffectView } from "@/components/ui/EffectView";
 import { Icon } from "@/components/ui/Icon";
-import {
-  type CardView,
-  type SelectionAction,
-  selectionShortcut,
-} from "../../lib/cardActions";
-import { runMenuItemShortcut } from "../../lib/menuShortcuts";
+import { type SelectionAction, selectionShortcut } from "../../lib/cardActions";
+import { I18n, type Translations } from "../../lib/i18n";
+import { runShortcuts } from "../../lib/runMenuShortcuts";
 
-export interface BulkBarFolder {
-  id: string;
-  name: string;
-}
-
-interface BulkActionBarProps {
-  addToFolder?: BulkBarFolder;
-  allFavorited?: boolean;
-  folder?: BulkBarFolder;
-  isBusy?: boolean;
-  onAction: (action: SelectionAction) => void;
-  onCancel: () => void;
-  selectedCount: number;
-  view?: CardView;
-}
+/** The folder the page shows, or the one cards are being added to. */
+export const BarFolder = Schema.Struct({
+  id: Schema.String,
+  name: Schema.String,
+});
 
 const PRIMARY = {
   library: "archive",
@@ -79,12 +64,12 @@ const icons = {
   deleteForever: Trash,
   cancel: X,
 };
-const Action = Schema.Literals([
+const SelectionActions = Schema.Literals([
   ...BULK_CARD_ACTIONS,
   "deleteForever",
   "copyLinks",
-  "cancel",
 ]);
+const Action = Schema.Union([SelectionActions, Schema.Literal("cancel")]);
 const Item = Schema.Struct({
   value: Action,
   label: Schema.String,
@@ -93,14 +78,17 @@ const Item = Schema.Struct({
   ),
 });
 const Props = Schema.Struct({
-  disabled: Schema.Boolean,
-  count: Schema.String,
-  primary: Item,
-  remove: Schema.optional(Item),
-  cancel: Item,
-  items: Schema.Array(Item),
-  more: Schema.String,
-  moreLabel: Schema.String,
+  /** The bar only adds the picked cards to this folder. */
+  addToFolder: Schema.NullOr(BarFolder),
+  allFavorited: Schema.Boolean,
+  busy: Schema.Boolean,
+  count: Schema.Number,
+  folder: Schema.NullOr(BarFolder),
+  view: Schema.Literals(["archive", "library", "trash"]),
+});
+const Event = UiSchema.TaggedEnum({
+  Acted: { action: SelectionActions },
+  Cancelled: {},
 });
 const Message = UiSchema.TaggedEnum({
   Toggle: { open: Schema.Boolean },
@@ -114,30 +102,17 @@ const Model = Schema.Struct({
 type H = Html.H<typeof Message.Type>;
 type State = typeof Model.Type;
 
-export function BulkActionBar({
-  addToFolder,
-  allFavorited = false,
-  folder,
-  selectedCount,
-  onAction,
-  onCancel,
-  view = "library",
-  isBusy = false,
-}: BulkActionBarProps) {
-  const t = useTranslations("selection.bar");
-  const tc = useTranslations("common");
+const isDisabled = ({ busy, count }: typeof Props.Type) => count === 0 || busy;
+
+function contents(p: typeof Props.Type, { t: words }: Translations) {
+  const { addToFolder, allFavorited, count, folder, view } = p;
+  const t = words("selection.bar");
   const context = { allSelectedFavorited: allFavorited, view };
   const item = (value: SelectionAction, label: string) => ({
     value,
     label,
     shortcut: selectionShortcut(value, context),
   });
-  const primary = addToFolder
-    ? {
-        value: "addToFolder" as const,
-        label: t("addToNamedFolder", { folder: addToFolder.name }),
-      }
-    : item(PRIMARY[view], t(PRIMARY[view]));
   const items: (typeof Item.Type)[] = [];
   if (!addToFolder && view !== "trash") {
     for (const action of menuActions) {
@@ -154,56 +129,33 @@ export function BulkActionBar({
       }
     }
   }
-  const disabled = selectedCount === 0 || isBusy;
-  // Match the listed shortcuts before the Menu's typeahead sees a letter.
-  return (
-    <div
-      className="contents"
-      onKeyDownCapture={(event) => {
-        if (
-          event.target instanceof Element &&
-          event.target.closest('[role="menu"]')
-        ) {
-          runMenuItemShortcut(event);
+  return {
+    disabled: isDisabled(p),
+    count:
+      addToFolder && count === 0
+        ? t("chooseCards")
+        : t("selectedCount", { count }),
+    primary: addToFolder
+      ? {
+          value: "addToFolder" as const,
+          label: t("addToNamedFolder", { folder: addToFolder.name }),
         }
-      }}
-    >
-      <EffectView
-        component={Bar}
-        onEmit={(event) => {
-          if (event._tag !== "Run") {
-            return;
-          }
-          if (event.value === "cancel") {
-            onCancel();
-          } else if (!disabled) {
-            onAction(event.value);
-          }
-        }}
-        props={{
-          disabled,
-          count:
-            addToFolder && selectedCount === 0
-              ? t("chooseCards")
-              : t("selectedCount", { count: selectedCount }),
-          primary,
-          remove:
-            view === "trash" && !addToFolder
-              ? item("deleteForever", t("deleteForever"))
-              : undefined,
-          cancel: {
-            value: "cancel",
-            label: t("cancelSelection"),
-            shortcut: { label: "Esc", keys: "Escape" },
-          },
-          items,
-          more: tc("more"),
-          moreLabel: t("moreActions"),
-        }}
-      />
-    </div>
-  );
+      : item(PRIMARY[view], t(PRIMARY[view])),
+    remove:
+      view === "trash" && !addToFolder
+        ? item("deleteForever", t("deleteForever"))
+        : undefined,
+    cancel: {
+      value: "cancel" as const,
+      label: t("cancelSelection"),
+      shortcut: { label: "Esc", keys: "Escape" },
+    },
+    items,
+    more: words("common")("more"),
+    moreLabel: t("moreActions"),
+  };
 }
+type Contents = ReturnType<typeof contents>;
 
 function control(
   h: H,
@@ -297,7 +249,7 @@ function control(
         ),
   });
 }
-function moreMenu(h: H, state: State, p: typeof Props.Type) {
+function moreMenu(h: H, state: State, p: Contents) {
   return Menu(h, {
     props: {
       open: state.open,
@@ -380,17 +332,21 @@ function moreMenu(h: H, state: State, p: typeof Props.Type) {
             .positioner(
               h.div.class("m-0 overflow-visible border-0 bg-transparent p-0")
             )
-            .children(popup)
+            .children(
+              h.div.class("contents").onMount(runShortcuts()).children(popup)
+            )
         );
     },
   });
 }
-const Bar = Html.component({
+/** What can be done to the picked cards, across the top of the page. */
+export const BulkActionBar = Html.component({
   name: "BulkActionBar",
   props: Props,
   message: Message,
-  events: Message,
+  events: Event,
   model: Model,
+  reads: { i18n: I18n },
 }).make({
   init: () => ({ open: false, tip: null }),
   update: {
@@ -401,10 +357,18 @@ const Bar = Html.component({
       }
       return $.model.tip === value ? $.evolve({ tip: null }) : $.model;
     },
-    Run: ($, event) => $.set({ open: false, tip: null }).emit(event),
+    Run: ($, { value }) => {
+      const closed = $.set({ open: false, tip: null });
+      if (value === "cancel") {
+        return closed.emit(Event.Cancelled());
+      }
+      return isDisabled($.props)
+        ? closed
+        : closed.emit(Event.Acted({ action: value }));
+    },
   },
   view: (h, state) => {
-    const p = h.props;
+    const p = contents(h.props, h.reads.i18n);
     return h.div
       .class(
         "fade-in-0 animate-in bg-background fixed top-0 right-0 left-(--teak-content-left) z-50 border-b pt-[env(safe-area-inset-top)] transition-[left] duration-150 ease-out"

@@ -5,11 +5,8 @@ import { useMemo, useRef, useState } from "react";
 import { Pin } from "vadivam";
 import { IconSvg } from "@/components/ui/IconSvg";
 import type { ClientCard } from "@/lib/cardTypes";
-import type {
-  CardGridSource,
-  GridCardAction,
-} from "../../hooks/useCardActions";
 import { type CardActionId, STRIP_CARD_ACTIONS } from "../../lib/cardActions";
+import type { CardGridSource, GridCardAction } from "../../lib/cardRunner";
 import { type GridKeyContext, gridKeyAction } from "../../lib/gridKeys";
 import { movedIds } from "../../lib/pinnedCards";
 import { useScoped, whenIdle } from "../../lib/scoped";

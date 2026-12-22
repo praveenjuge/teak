@@ -1,41 +1,23 @@
-import { useTranslations } from "@teak/i18n/react";
 import { MAX_BULK_TAGS, MAX_TAG_NAME_LENGTH } from "@teak/shared/tags";
 import { Schema } from "effect";
 import * as Html from "effect/ui/html/Html";
 import * as UiSchema from "effect/ui/UiSchema";
-import { useId } from "react";
 import {
   fieldClass,
   tagDialog,
   tagInputClass,
 } from "@/components/tags/tagDialog";
 import { buttonVariants } from "@/components/ui/buttonVariants";
-import { EffectView } from "@/components/ui/EffectView";
 import { explainInvalidTagEdit, parseTagList } from "@/lib/cardTags";
-
-interface BulkTagsDialogProps {
-  mode: "add" | "remove";
-  onOpenChange: (open: boolean) => void;
-  onSubmit: (tags: string[]) => void;
-  open: boolean;
-  selectedCount: number;
-  suggestions?: string[];
-}
+import { I18n, type Translations } from "@/lib/i18n";
 
 const Props = Schema.Struct({
-  open: Schema.Boolean,
+  /** How many cards are picked. */
+  count: Schema.Number,
   mode: Schema.Literals(["add", "remove"]),
+  open: Schema.Boolean,
+  /** Tags the picked cards have, to remove with a click. */
   suggestions: Schema.Array(Schema.String),
-  title: Schema.String,
-  description: Schema.String,
-  close: Schema.String,
-  cancel: Schema.String,
-  submit: Schema.String,
-  label: Schema.String,
-  placeholder: Schema.String,
-  inputId: Schema.String,
-  tooLong: Schema.String,
-  tooMany: Schema.String,
 });
 const Model = Schema.Struct({
   input: Schema.String,
@@ -52,9 +34,28 @@ const Message = UiSchema.TaggedEnum({
   Submit: {},
   Reset: {},
 });
+// One is on the page at a time.
+const INPUT_ID = "bulk-tags";
 type H = Html.H<typeof Message.Type>;
 type Data = typeof Props.Type;
 type State = typeof Model.Type;
+
+/** What the dialog says. */
+function wording({ count, mode }: Data, { t: words }: Translations) {
+  const t = words("selection.tagsDialog");
+  const adds = mode === "add";
+  return {
+    title: t(adds ? "addTitle" : "removeTitle", { count }),
+    description: t(adds ? "addDescription" : "removeDescription"),
+    label: t("label"),
+    cancel: words("common")("cancel"),
+    close: words("ui")("close"),
+    placeholder: t(adds ? "addPlaceholder" : "removePlaceholder"),
+    submit: t(adds ? "addSubmit" : "removeSubmit"),
+    tooLong: t("tagTooLong", { max: MAX_TAG_NAME_LENGTH }),
+    tooMany: t("tooManyTags", { max: MAX_BULK_TAGS }),
+  };
+}
 
 function edit(p: Data, { input, picked }: State) {
   // Removing names tags as cards have them, so a typed `#old` stays `#old`.
@@ -70,7 +71,7 @@ function edit(p: Data, { input, picked }: State) {
       : picked;
   const tags = parseTagList([...picked, input].join(","), existing);
   const invalid = explainInvalidTagEdit(tags, p.mode);
-  const problem = invalid ? p[invalid.kind] : null;
+  const problem = invalid?.kind ?? null;
   return { tags, problem, canSubmit: tags.length > 0 && !problem };
 }
 function choices(h: H, p: Data, picked: readonly string[]) {
@@ -100,15 +101,15 @@ function choices(h: H, p: Data, picked: readonly string[]) {
     })
   );
 }
-function form(h: H, p: Data, state: State) {
+function form(h: H, p: Data, state: State, words: ReturnType<typeof wording>) {
   const { problem, canSubmit } = edit(p, state);
   const field = h.div.class("space-y-2").children(
-    h.label.attr("for", p.inputId).class("sr-only").children(p.label),
+    h.label.attr("for", INPUT_ID).class("sr-only").children(words.label),
     h.input
       .attrs({
-        id: p.inputId,
+        id: INPUT_ID,
         autofocus: "",
-        placeholder: p.placeholder,
+        placeholder: words.placeholder,
         "data-slot": "input",
       })
       .class(fieldClass, tagInputClass)
@@ -118,7 +119,7 @@ function form(h: H, p: Data, state: State) {
       h.p
         .attr("role", "alert")
         .class("text-destructive text-sm")
-        .children(problem)
+        .children(words[problem])
   );
   const footer = h.div
     .attr("data-slot", "dialog-footer")
@@ -128,12 +129,12 @@ function form(h: H, p: Data, state: State) {
         .attrs({ type: "button", "data-slot": "button" })
         .class(buttonVariants({ variant: "outline" }))
         .on("click", Message.Close())
-        .children(p.cancel),
+        .children(words.cancel),
       h.button
         .attrs({ type: "submit", "data-slot": "button" })
         .class(buttonVariants())
         .disabled(!canSubmit)
-        .children(p.submit)
+        .children(words.submit)
     );
   return h.form
     .class("space-y-4")
@@ -141,12 +142,14 @@ function form(h: H, p: Data, state: State) {
     .children(choices(h, p, state.picked), field, footer);
 }
 const empty = () => ({ input: "", picked: [] });
-const BulkEditor = Html.component({
+/** Adds tags to the picked cards, or takes some off them. */
+export const BulkTagsDialog = Html.component({
   name: "BulkTags",
   props: Props,
   model: Model,
   message: Message,
   events: Action,
+  reads: { i18n: I18n },
 }).make({
   init: empty,
   onPropsChange: (next, prev) =>
@@ -172,48 +175,11 @@ const BulkEditor = Html.component({
         : $.model;
     },
   },
-  view: (h, state) =>
-    tagDialog(h, h.props, Message.Close(), () => form(h, h.props, state)),
+  view: (h, state) => {
+    const { props } = h;
+    const words = wording(props, h.reads.i18n);
+    return tagDialog(h, { ...words, open: props.open }, Message.Close(), () =>
+      form(h, props, state, words)
+    );
+  },
 });
-export function BulkTagsDialog({
-  mode,
-  open,
-  onOpenChange,
-  onSubmit,
-  selectedCount,
-  suggestions = [],
-}: BulkTagsDialogProps) {
-  const t = useTranslations("selection.tagsDialog");
-  const tc = useTranslations("common");
-  const ui = useTranslations("ui");
-  const inputId = useId();
-  const isAdd = mode === "add";
-  return (
-    <EffectView
-      component={BulkEditor}
-      onEmit={(action) => {
-        onOpenChange(false);
-        if (action._tag === "Save") {
-          onSubmit([...action.tags]);
-        }
-      }}
-      props={{
-        mode,
-        open,
-        suggestions,
-        inputId,
-        title: isAdd
-          ? t("addTitle", { count: selectedCount })
-          : t("removeTitle", { count: selectedCount }),
-        description: isAdd ? t("addDescription") : t("removeDescription"),
-        label: t("label"),
-        cancel: tc("cancel"),
-        close: ui("close"),
-        placeholder: isAdd ? t("addPlaceholder") : t("removePlaceholder"),
-        submit: isAdd ? t("addSubmit") : t("removeSubmit"),
-        tooLong: t("tagTooLong", { max: MAX_TAG_NAME_LENGTH }),
-        tooMany: t("tooManyTags", { max: MAX_BULK_TAGS }),
-      }}
-    />
-  );
-}

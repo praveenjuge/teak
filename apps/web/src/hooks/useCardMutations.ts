@@ -7,6 +7,7 @@ import { useCallback } from "react";
 import { isOptimisticCard } from "@/components/cards/types";
 import { sendV1Write, v1Mutation, v1Write } from "@/lib/appQueries";
 import { type AppStore, useMutation } from "@/lib/appStore";
+import { writeTo } from "@/lib/appStore/ui";
 import { answeredCard, cardCreated, cardWrite } from "@/lib/cardRefresh";
 import type { ClientCard } from "@/lib/cardTypes";
 import { NEW_CARD_READS } from "@/lib/newCard";
@@ -54,7 +55,8 @@ const updatePinned = (
   );
 };
 
-const pinnedCards = (client: AppStore) =>
+/** The pinned cards as last read, in order. */
+export const cachedPins = (client: AppStore) =>
   client.getQueryData<PinnedList>(PINNED)?.items as ClientCard[] | undefined;
 
 export interface NoteToSave {
@@ -278,6 +280,14 @@ const setCardFavorite = v1Write("setCardFavorite", sendCardField, {
   optimistic: applyCardFieldUpdate,
 });
 
+/** Sends one card edit from code that has the store. */
+export const writeCardField = (store: AppStore) => {
+  const update = writeTo(store, updateCardField);
+  const favorite = writeTo(store, setCardFavorite);
+  return (change: CardFieldUpdate) =>
+    change.field === "isFavorited" ? favorite(change) : update(change);
+};
+
 export const useUpdateCardField = () => {
   const update = useMutation(updateCardField).run;
   const favorite = useMutation(setCardFavorite).run;
@@ -361,7 +371,7 @@ const BULK_READS: Partial<Record<BulkUpdate["action"], readonly string[]>> = {
   unfavorite: FIELD_READS.isFavorited,
 };
 
-const bulkUpdateCards = v1Write("bulkCards", sendBulk, {
+export const bulkUpdateCards = v1Write("bulkCards", sendBulk, {
   invalidates: cardWrite((update: BulkUpdate) => ({
     cardIds: update.cardIds,
     edit: (card) =>
@@ -381,7 +391,7 @@ const bulkUpdateCards = v1Write("bulkCards", sendBulk, {
 
 export const useBulkUpdateCards = () => useMutation(bulkUpdateCards).run;
 
-const permanentDeleteCard = v1Write(
+export const permanentDeleteCard = v1Write(
   "deleteCard",
   ({ id }: { id: string }) =>
     Effect.asVoid(
@@ -401,9 +411,6 @@ const permanentDeleteCard = v1Write(
     },
   }
 );
-
-export const usePermanentDeleteCard = () =>
-  useMutation(permanentDeleteCard).run;
 
 export const setCardFolders = v1Mutation("setCardFolders", {
   invalidates: cardWrite(
@@ -446,7 +453,7 @@ export const addCardsToFolder = v1Mutation("addCardsToFolder", {
   },
 });
 
-const setCardPinned = v1Write(
+export const setCardPinned = v1Write(
   "setCardPinned",
   ({ cardId, pinned }: { cardId: string; pinned: boolean }) =>
     offlineCapable(
@@ -466,7 +473,7 @@ const setCardPinned = v1Write(
       })
     ),
     optimistic: (client, { cardId, pinned }) => {
-      const current = pinnedCards(client);
+      const current = cachedPins(client);
       let changed: ClientCard | null = null;
       updateCardInSearchQueries(client, cardId, (card) => {
         changed = { ...card, isPinned: pinned };
@@ -490,9 +497,7 @@ const setCardPinned = v1Write(
   }
 );
 
-export const useSetCardPinned = () => useMutation(setCardPinned).run;
-
-const reorderPinnedCards = v1Write(
+export const reorderPinnedCards = v1Write(
   "reorderPinnedCards",
   ({ cardIds }: { cardIds: string[] }) =>
     Effect.asVoid(sendV1Write("reorderPinnedCards", { body: { cardIds } })),

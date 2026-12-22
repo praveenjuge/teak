@@ -49,7 +49,7 @@ import {
 import { PinnedStrip } from "../components/pinned";
 import { focusRevisitDeck } from "../components/revisit/focusRevisitDeck";
 import { LazyRevisitDeck } from "../components/revisit/LazyRevisitDeck";
-import { type GridCardAction, useCardActions } from "../hooks/useCardActions";
+import { useCardActions } from "../hooks/useCardActions";
 import type { CloseCardOptions } from "../hooks/useCardQueryParamState";
 import { useCardStepping } from "../hooks/useCardStepping";
 import { useDocumentTitle } from "../hooks/useDocumentTitle";
@@ -66,6 +66,7 @@ import { useSemanticSearch } from "../hooks/useSemanticSearch";
 import { useStableHandlers } from "../hooks/useStableHandlers";
 import { useViewHasHiddenCards } from "../hooks/useViewHasHiddenCards";
 import type { CardView } from "../lib/cardActions";
+import type { GridCardAction } from "../lib/cardRunner";
 import {
   buildSmartFolderQuery,
   type FolderSummary,
@@ -467,7 +468,6 @@ export function CardsScreen({
         onAddToFolderDone(addToFolder.id, added);
       }
     },
-    onBulkAction: actions.runBulk,
     onCardAction: (
       action: GridCardAction,
       card: ClientCard,
@@ -480,7 +480,7 @@ export function CardsScreen({
       }
     },
     onCardClick: handleCardClick,
-    onDeleteForever: actions.deleteForever,
+    onEditTags: setTagManagementCardId,
     onLoadMore: requestMoreCards,
   });
 
@@ -638,7 +638,11 @@ export function CardsScreen({
       ) : null}
 
       {/* Empty, so hidden, while the vault is set up. */}
-      <PinnedStrip {...gridHandlers} {...pinned.strip} />
+      <PinnedStrip
+        onCardAction={gridHandlers.onCardAction}
+        onCardClick={gridHandlers.onCardClick}
+        {...pinned.strip}
+      />
 
       {!showVaultSetup && gridCards.length > 0 && (
         <MasonryGrid
@@ -648,7 +652,10 @@ export function CardsScreen({
           folder={gridFolder}
           hasMore={cardsHaveMore}
           isLoadingMore={cardsLoadingMore}
-          {...gridHandlers}
+          onAddToFolderDone={gridHandlers.onAddToFolderDone}
+          onCardClick={gridHandlers.onCardClick}
+          onEditTags={gridHandlers.onEditTags}
+          onLoadMore={gridHandlers.onLoadMore}
           ref={gridRef}
           resetKey={resetKey}
           view={gridView}

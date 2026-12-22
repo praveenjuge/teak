@@ -193,6 +193,15 @@ export const detached = <A, E, R>(
 ): Effect.Effect<A, E, R> =>
   effect.pipe(Effect.forkDetach, Effect.flatMap(Fiber.join));
 
+/** As `writer`, for code that already has the store. */
+export const writeTo =
+  <Result, Variables, OnMutate>(
+    store: AppStore,
+    options: MutationOptions<Result, Variables, OnMutate>
+  ) =>
+  (variables: Variables): Effect.Effect<Result, unknown> =>
+    detached(mutation(store, options, variables));
+
 /**
  * Sends a write made by `v1Mutation`, for a Command's layer:
  * `toLayer(Effect.map(writer(v1Mutation("updateMe")), (send) => ...))`.
@@ -201,10 +210,4 @@ export const detached = <A, E, R>(
  */
 export const writer = <Result, Variables, OnMutate>(
   options: MutationOptions<Result, Variables, OnMutate>
-) =>
-  Effect.map(
-    StoreService,
-    (store) =>
-      (variables: Variables): Effect.Effect<Result, unknown> =>
-        detached(mutation(store, options, variables))
-  );
+) => Effect.map(StoreService, (store) => writeTo(store, options));

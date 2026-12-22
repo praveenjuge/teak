@@ -16,12 +16,12 @@ import type { CardHighlightsControl } from "@/hooks/useCardHighlights";
 import type { ClientCard, GetCurrentValue } from "@/lib/cardTypes";
 import { US_ENGLISH_LOCALE } from "@/lib/englishTranslators";
 import { after, fire, listen, resource, useScoped } from "@/lib/scoped";
-import type { RunnableCardActionId } from "../../hooks/useCardActions";
 import type { CardSaveState } from "../../hooks/useCardModal";
 import { useIsMobile } from "../../hooks/useIsMobile";
 import type { LinkThumbnailControl } from "../../hooks/useLinkThumbnail";
 import { useRetainedWhileClosing } from "../../hooks/useRetainedWhileClosing";
 import { useStableHandlers } from "../../hooks/useStableHandlers";
+import type { RunnableCardActionId } from "../../lib/cardRunner";
 import { hasEditableText } from "../../lib/cardTypes";
 import {
   firstFile,

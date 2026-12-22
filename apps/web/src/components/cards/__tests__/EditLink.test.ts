@@ -5,7 +5,7 @@ if (!GlobalRegistrator.isRegistered) {
   GlobalRegistrator.register({ url: "http://localhost:3000" });
 }
 
-const { editedLinkUrl } = await import("../EditLinkDialog");
+const { editedLinkUrl } = await import("../EditLink");
 
 describe("editedLinkUrl", () => {
   test("keeps http and https links, trimmed, and refuses the rest", () => {

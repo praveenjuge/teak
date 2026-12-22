@@ -6,7 +6,6 @@ import { useRef } from "react";
 import type { ReaderHighlightControls } from "@/components/card-previews/ArticleReader";
 import type { ClientCard, GetCurrentValue } from "@/lib/cardTypes";
 import { fire, useScoped } from "@/lib/scoped";
-import type { RunnableCardActionId } from "../../hooks/useCardActions";
 import {
   type CardActionId,
   cardActionAvailable,
@@ -14,6 +13,7 @@ import {
   cardActionLabel,
 } from "../../lib/cardActions";
 import { cardCopyKind, cardCopyText } from "../../lib/cardCopy";
+import type { RunnableCardActionId } from "../../lib/cardRunner";
 import { isFileCardType } from "../../lib/cardTypes";
 import { copyText } from "../../lib/clipboard";
 import { CardActionsMenu, type SavePdfControl } from "./CardActionsMenu";

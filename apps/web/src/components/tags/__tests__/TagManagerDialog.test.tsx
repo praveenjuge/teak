@@ -257,20 +257,25 @@ test("Undo on a tag that hid the card takes only that tag off", async () => {
 });
 
 test("removing picked and typed tags preserves existing leading hashes, deduplicates, and clears picks on reopen", async () => {
+  const { EffectView } = await import("@/components/ui/EffectView");
   const { BulkTagsDialog } = await import("../../selection/BulkTagsDialog");
   const container = document.body.appendChild(document.createElement("div"));
   const root = createRoot(container);
-  const submit = mock(() => undefined);
+  const submit = mock((_tags: string[]) => undefined);
   const open = async (visible: boolean) => {
     await act(() =>
       root.render(
-        <BulkTagsDialog
-          mode="remove"
-          onOpenChange={() => undefined}
-          onSubmit={submit}
-          open={visible}
-          selectedCount={2}
-          suggestions={["#old", "manual"]}
+        <EffectView
+          component={BulkTagsDialog}
+          onEmit={(event) =>
+            event._tag === "Save" ? submit([...event.tags]) : undefined
+          }
+          props={{
+            count: 2,
+            mode: "remove",
+            open: visible,
+            suggestions: ["#old", "manual"],
+          }}
         />
       )
     );
