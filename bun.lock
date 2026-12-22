@@ -156,7 +156,6 @@
         "@tiptap/suggestion": "3.35.2",
         "@workos-inc/node": "catalog:",
         "@workos/authkit-session": "catalog:",
-        "@workos/authkit-tanstack-react-start": "0.12.1",
         "effect": "catalog:",
         "lowlight": "3.3.0",
         "marked": "catalog:",
@@ -1535,8 +1534,6 @@
     "@workos-inc/node": ["@workos-inc/node@12.4.2", "", {}, "sha512-1kRAnvVN/gAXUzwMy1X2SAD0c1kahXG+QeY4cnNkhwY0yc/XSy+dq8q1wbnJoOgYDgNQrUPvK5wpED1PCW7mWg=="],
 
     "@workos/authkit-session": ["@workos/authkit-session@0.9.3", "", { "dependencies": { "iron-webcrypto": "^2.0.0", "jose": "^6.2.0", "valibot": "^1.3.1" }, "peerDependencies": { "@workos-inc/node": "^8.0.0 || ^9.0.0 || ^10.0.0 || ^11.0.0 || ^12.0.0" } }, "sha512-RWz9TzhZKWrnXUyKWPuY5QldqE7AZASBUAuECEz0EEAgdnm6hAM9vMq/bq5DMI3ni5929NM9qPf3eRfsb+rjrg=="],
-
-    "@workos/authkit-tanstack-react-start": ["@workos/authkit-tanstack-react-start@0.12.1", "", { "dependencies": { "@workos/authkit-session": "^0.9.1" }, "peerDependencies": { "@tanstack/react-router": ">=1.0.0", "@tanstack/react-start": ">=1.168.25", "@workos-inc/node": "^10.7.0 || ^11.0.0 || ^12.0.0", "react": "^18.0 || ^19.0", "react-dom": "^18.0 || ^19.0" } }, "sha512-mFWj1gO/+IKGyiB+h1Md0Jx3J2UH8bAWpoRTnyscA2P/8HLh/coSGZG81Y2mg1QCydqr3dH5ofzU7ZF/qoFOuw=="],
 
     "@workos/emulate": ["@workos/emulate@0.21.0", "", { "dependencies": { "@hono/node-server": "^2.1.1", "@zxcvbn-ts/core": "^2.1.0", "@zxcvbn-ts/language-common": "^2.0.1", "@zxcvbn-ts/language-en": "^2.1.0", "chalk": "^5.6.2", "hono": "^4", "semver": "^7.7.4", "yaml": "^2.8.2" }, "bin": { "workos-emulate": "dist/cli.js" } }, "sha512-HTvTb5cr3hYyj/UkdvONQOgyIOJqkLAbirrI0t3++N2tgikNn9vJPQbuRQwGjooVS+jjzykeVUOExsHh6q1QEw=="],
 

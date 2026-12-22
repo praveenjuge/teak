@@ -31,30 +31,19 @@ process.env.VITE_PUBLIC_WORKOS_REDIRECT_URI =
 process.env.NODE_ENV = "development";
 process.env.VITE_PUBLIC_API_URL = "https://sign-up-tests.example/api";
 
-// AuthKit's server functions read the session and hand the PKCE cookie to
-// the response through Start's request context, which only a running app
-// has. Here the session is set by the test, and the same AuthKit service the
-// server functions use builds the real authorization URL.
-const sdk = await import("@workos/authkit-tanstack-react-start");
-let sessionUser: { id: string } | null = null;
-type UrlOptions = Parameters<typeof sdk.getSignInUrl>[0];
-const authorizeUrl =
-  (screen: "createSignIn" | "createSignUp") => async (options?: UrlOptions) => {
-    const data = options?.data;
-    const authkit = await sdk.getAuthkit();
-    const urlOptions =
-      typeof data === "string" ? { returnPathname: data } : data;
-    const { url } =
-      screen === "createSignIn"
-        ? await authkit.createSignIn(undefined, urlOptions)
-        : await authkit.createSignUp(undefined, urlOptions);
-    return url;
-  };
-mock.module("@workos/authkit-tanstack-react-start", () => ({
-  ...sdk,
-  getAuth: async () => ({ user: sessionUser }),
-  getSignInUrl: authorizeUrl("createSignIn"),
-  getSignUpUrl: authorizeUrl("createSignUp"),
+// server.ts opens the session and puts it on the request's context, which
+// only a running app has; here the test sets it.
+const requestSession = await import("../server/requestSession");
+type Session = InstanceType<typeof requestSession.RequestSession>;
+let session: Session;
+const sessionOf = (user: { id: string } | null, cookie = "") =>
+  new requestSession.RequestSession(
+    new Request("http://localhost:3142/app/", { headers: { cookie } }),
+    { user } as Session["auth"]
+  );
+mock.module("../server/requestSession", () => ({
+  ...requestSession,
+  currentSession: () => session,
 }));
 
 mock.module("cloudflare:workers", () => ({
@@ -100,7 +89,7 @@ beforeEach(() => {
   clock += 10 * 60_000;
   setSystemTime(clock);
   globalThis.fetch = offline;
-  sessionUser = null;
+  session = sessionOf(null);
 });
 afterEach(() => {
   globalThis.fetch = originalFetch;
@@ -138,13 +127,35 @@ describe("WorkOS Initiate login URI", () => {
     }
   );
 
+  test("binds the sign-in to this browser with a short-lived cookie", async () => {
+    const response = await signIn("http://localhost:3142/app/sign-in");
+    const state = authorizeParams(response).get("state") ?? "";
+    expect(session.cookies).toHaveLength(1);
+    expect(session.cookies[0]).toStartWith("wos-auth-verifier-");
+    expect(session.cookies[0]).toContain(`=${encodeURIComponent(state)};`);
+    expect(session.cookies[0]).toContain("HttpOnly");
+  });
+
+  test("clears sign-ins left unfinished once they pile up", async () => {
+    const names = Array.from(
+      { length: 12 },
+      (_, index) => `wos-auth-verifier-${index.toString(16).padStart(8, "0")}`
+    );
+    session = sessionOf(null, names.map((name) => `${name}=old`).join("; "));
+    await signIn("http://localhost:3142/app/sign-in");
+    const [started, ...cleared] = session.cookies;
+    expect(started).not.toContain("Max-Age=0");
+    expect(cleared.map((cookie) => cookie.split("=")[0])).toEqual(names);
+    expect(cleared.every((cookie) => cookie.includes("Max-Age=0"))).toBe(true);
+  });
+
   // A signed-in visit with a protocol-relative next goes home: sign-in-entry's
   // end-to-end spec.
 
   test.each(["/sign-in?renew=1&next=%2Fsettings", "/sign-in?reauth=1"])(
     "lets a signed-in visit to %s start AuthKit",
     async (path) => {
-      sessionUser = { id: "user_test" };
+      session = sessionOf({ id: "user_test" });
       const response = await signIn(`http://localhost:3142${path}`);
       expect(authorizeParams(response).get("screen_hint")).toBe("sign-in");
     }

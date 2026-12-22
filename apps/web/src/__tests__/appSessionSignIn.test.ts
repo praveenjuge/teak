@@ -3,7 +3,7 @@ import { isRedirect } from "@tanstack/react-router";
 
 // Start's compiler turns a server function into an RPC; here its handler
 // runs directly, signed out.
-const sdk = await import("@workos/authkit-tanstack-react-start");
+const requestSession = await import("../server/requestSession");
 const start = await import("@tanstack/react-start");
 mock.module("@tanstack/react-start", () => ({
   ...start,
@@ -11,9 +11,10 @@ mock.module("@tanstack/react-start", () => ({
     validator: () => ({ handler: (handler: unknown) => handler }),
   }),
 }));
-mock.module("@workos/authkit-tanstack-react-start", () => ({
-  ...sdk,
-  getAuth: async () => ({ user: null }),
+mock.module("../server/requestSession", () => ({
+  ...requestSession,
+  currentSession: () =>
+    new requestSession.RequestSession(new Request("http://localhost/app/")),
 }));
 
 const { loadAppSession } = await import("../lib/appSession");

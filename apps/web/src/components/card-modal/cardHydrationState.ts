@@ -2,25 +2,18 @@ interface InvalidHydratedCardState<HydratedCard> {
   cardId: string | null;
   hasCardData: boolean;
   hydratedCard: HydratedCard | null | undefined;
-  isAuthenticated: boolean;
-  isAuthLoading: boolean;
   open: boolean;
+  signedIn: boolean;
 }
 
 export function shouldReportInvalidHydratedCard<HydratedCard>({
   cardId,
   hasCardData,
   hydratedCard,
-  isAuthenticated,
-  isAuthLoading,
   open,
+  signedIn,
 }: InvalidHydratedCardState<HydratedCard>) {
   return Boolean(
-    open &&
-      cardId &&
-      !hasCardData &&
-      !isAuthLoading &&
-      isAuthenticated &&
-      hydratedCard === null
+    open && cardId && !hasCardData && signedIn && hydratedCard === null
   );
 }

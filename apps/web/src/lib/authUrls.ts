@@ -9,6 +9,9 @@ export const SIGN_IN_ROUTES: ReadonlySet<string> = new Set([
   SIGN_UP_PATH,
 ]);
 
+/** Where a page gets a new access token (`server/sessionToken.ts`). */
+export const SESSION_TOKEN_PATH = `${APP_BASE_PATH}/session/token`;
+
 export const NEXT_PARAM = "next";
 
 /**

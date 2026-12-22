@@ -1,7 +1,7 @@
 import { captureEvent } from "@teak/shared/analytics";
 import { Effect } from "effect";
 import { useCallback, useRef } from "react";
-import { useAppAuth } from "@/components/providers/AppDataProvider";
+import { usePageSession } from "@/components/providers/AppDataProvider";
 import { useCopyCard } from "@/hooks/useCardClipboard";
 import { skipToken, useQuery } from "@/lib/appStore";
 import type { RunnableCardActionId } from "@/lib/cardRunner";
@@ -48,10 +48,8 @@ export function ConnectedCardModal({
   returnFocus,
   steps,
 }: ConnectedCardModalProps) {
-  const { isAuthenticated, isLoading: isAuthLoading } = useAppAuth();
-  const canHydrateCard = Boolean(
-    cardId && open && !isAuthLoading && isAuthenticated
-  );
+  const signedIn = usePageSession().phase === "ready";
+  const canHydrateCard = Boolean(cardId && open && signedIn);
 
   const hydratedCard = useQuery(
     cardQueries.byUrlId(canHydrateCard ? { id: cardId as string } : skipToken)
@@ -137,23 +135,14 @@ export function ConnectedCardModal({
             cardId,
             hasCardData: Boolean(cardData),
             hydratedCard,
-            isAuthenticated,
-            isAuthLoading,
             open,
+            signedIn,
           })
         ) {
           onInvalidCard?.();
         }
       }),
-    [
-      cardData,
-      cardId,
-      hydratedCard,
-      isAuthenticated,
-      isAuthLoading,
-      onInvalidCard,
-      open,
-    ]
+    [cardData, cardId, hydratedCard, onInvalidCard, open, signedIn]
   );
 
   return (

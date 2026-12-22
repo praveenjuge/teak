@@ -1,13 +1,10 @@
 import type { V1Result } from "@teak/api/operations";
 import { useTranslations } from "@teak/i18n/react";
-import {
-  useAccessToken,
-  useAuth,
-} from "@workos/authkit-tanstack-react-start/client";
 import { Effect } from "effect";
 import { Fragment, type ReactNode, useCallback, useRef, useState } from "react";
 import { AppLoading } from "@/components/app-shell/AppLoading";
 import { useSignOut } from "@/hooks/useSignOut";
+import { renewAppSession } from "@/lib/appApi";
 import { v1Mutation } from "@/lib/appQueries";
 import { skipToken, useAppStore, useMutation, useQuery } from "@/lib/appStore";
 import { readAuthMethod } from "@/lib/auth-method";
@@ -16,7 +13,7 @@ import { keepLibrarySnapshot } from "@/lib/librarySnapshot";
 import { accountQueries } from "@/lib/queries/account";
 import { after, resource, useScoped, useScopedLayout } from "@/lib/scoped";
 import { StatusScreen } from "../StatusScreen";
-import { useAppAuth } from "./AppDataProvider";
+import { usePageSession } from "./AppDataProvider";
 import { AuthUnavailable } from "./AuthUnavailable";
 import { PostHogIdentify } from "./PostHogIdentify";
 
@@ -50,11 +47,9 @@ export function WorkosAuthBoundary({
   loading?: ReactNode;
 }) {
   const t = useTranslations("providers.auth");
-  const { user, sessionId, loading } = useAuth();
-  const { error: tokenError, refresh } = useAccessToken();
-  const auth = useAppAuth();
+  const { failed: tokenFailed, phase, sessionId, userId } = usePageSession();
   const ensureWithSignup = useMutation(v1Mutation("bootstrapAccount")).run;
-  const identity = user ? `${user.id}:${sessionId ?? ""}` : null;
+  const identity = userId ? `${userId}:${sessionId ?? ""}` : null;
   const established = useRef(identity);
   if (established.current === null && identity) {
     established.current = identity;
@@ -63,9 +58,8 @@ export function WorkosAuthBoundary({
     established.current !== null &&
     identity !== null &&
     established.current !== identity;
-  const signedIn = auth.isAuthenticated && identity !== null && !changed;
-  const awaitingToken =
-    auth.isLoading && !loading && identity !== null && !changed;
+  const signedIn = phase === "ready" && identity !== null && !changed;
+  const awaitingToken = phase === "checking" && identity !== null && !changed;
   const profile = useQuery(
     accountQueries.me(signedIn || awaitingToken ? {} : skipToken)
   ).data;
@@ -101,8 +95,7 @@ export function WorkosAuthBoundary({
   // A vault opened early is already in use, so a slow session check must not
   // tear it down; a rejected session still closes it below.
   const waiting =
-    loading ||
-    (auth.isLoading && !openEarly) ||
+    (phase === "checking" && !openEarly) ||
     (signedIn &&
       (profile === undefined || (needsBootstrap && blocked === null)));
   useScoped(
@@ -157,20 +150,18 @@ export function WorkosAuthBoundary({
       Effect.runFork(bootstrapFor(identity));
     }
   };
-  const authLost = failed || (tokenError && !auth.isAuthenticated);
+  const authLost = failed || (tokenFailed && phase !== "ready");
   if (authLost) {
     return (
       <AuthUnavailable
         retry={() => {
           Effect.runFork(
-            Effect.tryPromise(() => refresh()).pipe(
-              Effect.flatMap(() =>
-                Effect.sync(() => {
-                  setFailed(false);
-                  retryBootstrap();
-                })
-              ),
-              Effect.ignore
+            Effect.andThen(
+              renewAppSession,
+              Effect.sync(() => {
+                setFailed(false);
+                retryBootstrap();
+              })
             )
           );
         }}
@@ -180,10 +171,10 @@ export function WorkosAuthBoundary({
   if (timedOut) {
     return <AuthUnavailable />;
   }
-  if (loading || (auth.isLoading && !openEarly) || changed) {
+  if ((phase === "checking" && !openEarly) || changed) {
     return loadingState;
   }
-  if (!(openEarly || (user && auth.isAuthenticated))) {
+  if (!(openEarly || (userId && phase === "ready"))) {
     return (
       <AuthUnavailable
         action={t("signIn")}

@@ -37,7 +37,6 @@
     "@tiptap/suggestion": "3.35.2",
     "@workos-inc/node": "catalog:",
     "@workos/authkit-session": "catalog:",
-    "@workos/authkit-tanstack-react-start": "0.12.1",
     "effect": "catalog:",
     "lowlight": "3.3.0",
     "marked": "catalog:",

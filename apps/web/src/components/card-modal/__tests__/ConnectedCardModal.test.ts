@@ -5,27 +5,16 @@ const baseState = {
   cardId: "card-123",
   hasCardData: false,
   hydratedCard: null,
-  isAuthenticated: true,
-  isAuthLoading: false,
   open: true,
+  signedIn: true,
 };
 
 describe("connected card modal hydration", () => {
-  test("keeps deep links open while authentication is loading", () => {
+  test("keeps deep links open until the session is ready", () => {
     expect(
       shouldReportInvalidHydratedCard({
         ...baseState,
-        isAuthenticated: false,
-        isAuthLoading: true,
-      })
-    ).toBe(false);
-  });
-
-  test("does not invalidate a card from an unauthenticated null result", () => {
-    expect(
-      shouldReportInvalidHydratedCard({
-        ...baseState,
-        isAuthenticated: false,
+        signedIn: false,
       })
     ).toBe(false);
   });

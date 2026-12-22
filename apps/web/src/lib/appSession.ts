@@ -7,9 +7,8 @@ import {
   type PartialMessages,
   type UiLocale,
 } from "@teak/i18n";
-import { getAuth, getSignInUrl } from "@workos/authkit-tanstack-react-start";
-import type { AuthKitProviderProps } from "@workos/authkit-tanstack-react-start/client";
 import { Effect } from "effect";
+import { beginSignIn, currentSession } from "@/server/requestSession";
 import { runWeb } from "@/server/runtime";
 import { timed } from "@/server/serverTiming";
 import { configureWorkos } from "@/server/workos";
@@ -24,8 +23,8 @@ import {
 } from "./sidebarState";
 
 export interface AppSession {
-  accessToken?: string;
-  initialAuth: NonNullable<AuthKitProviderProps["initialAuth"]>;
+  /** Covers the page's first reads; `lib/accessToken.ts` renews it. */
+  accessToken: string;
   locale: UiLocale;
   /**
    * The language's messages, left out for English: the app's code already
@@ -33,10 +32,11 @@ export interface AppSession {
    * them twice.
    */
   messages?: PartialMessages;
+  sessionId: string;
   sidebar: { defaultOpen: boolean; defaultWidth: number };
+  /** The person's WorkOS user id. */
+  userId: string;
 }
-
-export type AppSessionResult = AppSession | { unavailable: true };
 
 /**
  * Whether the router is rendering a page load on the server. A later
@@ -69,29 +69,22 @@ export const loadAppSession = createServerFn({ method: "GET" })
     return { pageLoad: pageLoad === true, path };
   })
   .handler(
-    ({ data }): Promise<AppSessionResult> =>
+    ({ data }): Promise<AppSession> =>
       runWeb(
         Effect.gen(function* () {
-          const auth = yield* Effect.tryPromise(() => getAuth()).pipe(
-            Effect.orElseSucceed(() => null)
-          );
-          if (!auth) {
-            return { unavailable: true } as const;
-          }
+          const session = currentSession();
+          const { auth } = session;
           if (!auth.user) {
             // A page load goes straight to hosted AuthKit, with its PKCE cookie;
             // a client navigation can't follow that cross-origin hop, so it goes
             // through /sign-in as a page load, since only the server answers it.
             if (data.pageLoad) {
               throw redirect({
-                href: yield* Effect.promise(() =>
-                  getSignInUrl({
-                    data: {
-                      returnPathname: appReturnPath(getSafeNextPath(data.path)),
-                      redirectUri: configureWorkos().redirectUri,
-                    },
-                  })
-                ),
+                href: yield* beginSignIn(session, {
+                  screen: "sign-in",
+                  returnPathname: appReturnPath(getSafeNextPath(data.path)),
+                  redirectUri: configureWorkos().redirectUri,
+                }),
               });
             }
             throw redirect({
@@ -99,7 +92,6 @@ export const loadAppSession = createServerFn({ method: "GET" })
               reloadDocument: true,
             });
           }
-          const { accessToken, ...initialAuth } = auth;
           const locale = localeFromCookie(getCookie(LOCALE_COOKIE));
           const messages =
             locale === "en"
@@ -108,10 +100,11 @@ export const loadAppSession = createServerFn({ method: "GET" })
                   timed("messages")
                 );
           return {
-            accessToken,
-            initialAuth,
+            accessToken: auth.accessToken,
             locale,
             ...(messages ? { messages } : {}),
+            sessionId: auth.sessionId,
+            userId: auth.user.id,
             sidebar: {
               defaultOpen: sidebarOpenFromCookie(
                 getCookie(SIDEBAR_COOKIE_NAME)
