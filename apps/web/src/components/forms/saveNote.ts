@@ -1,0 +1,232 @@
+import { captureEvent } from "@teak/shared/analytics";
+import {
+  LINK_PASTE_ACTIVE_CODE,
+  LINK_PASTE_LIMIT,
+  LINK_PASTE_MAX_INPUT,
+} from "@teak/shared/constants";
+import { Effect } from "effect";
+import * as Atom from "effect/reactivity/Atom";
+import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
+import { toast } from "@/components/ui/toast";
+import { MANUAL_CLOSE_TOAST_OPTIONS } from "@/constants/toast";
+import { createNote } from "@/hooks/useCardMutations";
+import { v1Mutation } from "@/lib/appQueries";
+import { dataOf } from "@/lib/appStore/store";
+import { type StoreService, writer } from "@/lib/appStore/ui";
+import { markdownTools } from "@/lib/markdownLater";
+import { fire } from "@/lib/scoped";
+import { serverErrorMessage } from "@/lib/serverErrors";
+import { isRefusedWith } from "@/lib/v1Errors";
+import {
+  accountAtom,
+  addPasteJob,
+  draftAtom,
+  restoreDraft,
+  savePrompts,
+  setDraft,
+  whileSaving,
+} from "./composerState";
+
+export type OpenCard = (cardId: string) => void;
+
+type Services = AtomRegistry.AtomRegistry | StoreService;
+
+export interface SaveNoteOptions {
+  readonly onNotSaved?: Effect.Effect<void, never, Services>;
+  /** Opens a card the note was already in, from its notification. */
+  readonly onOpenCard?: OpenCard;
+  readonly onRestored?: Effect.Effect<void, never, Services>;
+  readonly via?: "text_form" | "empty_search";
+}
+
+const openAction = (label: string, cardId: string, open?: OpenCard) =>
+  open ? { action: { label, onClick: () => open(cardId) } } : {};
+
+const sayFailed = (error: unknown, toastId: string, fallback: string) =>
+  Effect.map(savePrompts, ({ showCreateFailure, t }) => {
+    if (!showCreateFailure(error, { id: toastId })) {
+      // A plain Error here is the transport's own text ("The request failed
+      // (500)"), which isn't for people; server reasons still come through.
+      toast.error(serverErrorMessage(t("errors"), error, fallback), {
+        id: toastId,
+      });
+    }
+  });
+
+const restoreFromTrash = (
+  text: string,
+  toastId: string,
+  { onOpenCard, onRestored = Effect.void }: SaveNoteOptions
+) =>
+  Effect.gen(function* () {
+    const { t: words } = yield* savePrompts;
+    const t = words("forms.addCard");
+    toast.loading(t("restoring"), { id: toastId });
+    const { noteCaptureSavedMessage, prepareNoteCapture } =
+      yield* markdownTools;
+    const capture = prepareNoteCapture(text);
+    const create = yield* writer(createNote);
+    yield* Effect.matchEffect(
+      create({ ...capture, trashedDuplicate: "restore" }),
+      {
+        onFailure: (error) => {
+          console.error("Failed to restore card:", error);
+          return sayFailed(error, toastId, t("restoreFailed"));
+        },
+        onSuccess: (saved) => {
+          let message = noteCaptureSavedMessage(capture, words("textEditor"));
+          if (saved.wasTrashed) {
+            message = t("restoredFromTrash");
+          } else if (saved.outcome === "resaved") {
+            message = t("resaved");
+          }
+          toast.success(message, {
+            id: toastId,
+            ...openAction(t("open"), saved.cardId, onOpenCard),
+          });
+          return onRestored;
+        },
+      }
+    );
+  });
+
+/** Saves a note and says how it went; false when it wasn't saved. */
+export const saveNote = (
+  text: string,
+  options: SaveNoteOptions = {}
+): Effect.Effect<boolean, never, Services> =>
+  Effect.gen(function* () {
+    const { onNotSaved = Effect.void, onOpenCard, via = "text_form" } = options;
+    const { t: words } = yield* savePrompts;
+    const services = yield* Effect.context<Services>();
+    const t = words("forms.addCard");
+    const toastId = toast.loading(
+      navigator.onLine ? words("common")("saving") : t("savingOffline")
+    );
+    captureEvent("card_create_submitted", {
+      card_type: "text",
+      source: "web",
+      via,
+    });
+    const { noteCaptureSavedMessage, prepareNoteCapture } =
+      yield* markdownTools;
+    const capture = prepareNoteCapture(text);
+    const create = yield* writer(createNote);
+    return yield* Effect.matchEffect(
+      create({ ...capture, trashedDuplicate: "report" }),
+      {
+        onFailure: (error) => {
+          console.error("Failed to create card:", error);
+          return onNotSaved.pipe(
+            Effect.andThen(sayFailed(error, toastId, t("saveFailed"))),
+            Effect.as(false)
+          );
+        },
+        onSuccess: (saved) => {
+          if (saved.outcome === "inTrash") {
+            // Nothing was saved: the toast offers the card in Trash instead
+            // of a second copy.
+            toast.info(t("inTrash"), {
+              ...MANUAL_CLOSE_TOAST_OPTIONS,
+              action: {
+                label: t("restore"),
+                onClick: () =>
+                  fire(
+                    Effect.provideContext(
+                      restoreFromTrash(text, toastId, options),
+                      services
+                    )
+                  ),
+              },
+              id: toastId,
+            });
+            return Effect.as(onNotSaved, false);
+          }
+          if (saved.outcome === "resaved") {
+            toast.success(
+              saved.wasArchived ? t("resavedFromArchive") : t("resaved"),
+              {
+                id: toastId,
+                ...openAction(t("open"), saved.cardId, onOpenCard),
+              }
+            );
+          } else {
+            toast.success(
+              noteCaptureSavedMessage(capture, words("textEditor")),
+              { id: toastId }
+            );
+          }
+          return Effect.succeed(true);
+        },
+      }
+    );
+  });
+
+const saveLinks = (submitted: string, links: readonly string[]) =>
+  Effect.gen(function* () {
+    const { t: words } = yield* savePrompts;
+    const t = words("forms.pasteLinks");
+    const urls = links.slice(0, LINK_PASTE_MAX_INPUT);
+    const toastId = toast.loading(
+      t("progress", {
+        done: 0,
+        total: Math.min(links.length, LINK_PASTE_LIMIT),
+      })
+    );
+    captureEvent("card_create_submitted", {
+      card_type: "link",
+      source: "web",
+      via: "link_paste",
+    });
+    const start = yield* writer(v1Mutation("startLinkPaste"));
+    yield* Effect.matchEffect(start({ body: { urls } }), {
+      onFailure: (error) => {
+        console.error("Failed to start saving links:", error);
+        toast.error(
+          isRefusedWith(error, LINK_PASTE_ACTIVE_CODE)
+            ? t("active")
+            : t("failed"),
+          { id: toastId }
+        );
+        return restoreDraft(submitted);
+      },
+      onSuccess: ({ id }) =>
+        addPasteJob({
+          extraOmitted: links.length - urls.length,
+          jobId: id,
+          toastId,
+        }),
+    });
+  });
+
+/**
+ * Saves the draft. It is read once the Markdown tools are here, and cleared
+ * in the same turn, so saving again while they load finds nothing left.
+ */
+export const submitDraft = (onOpenCard?: OpenCard) =>
+  Effect.gen(function* () {
+    const tools = yield* markdownTools;
+    const submitted = yield* Atom.get(draftAtom);
+    if (!submitted.trim()) {
+      return;
+    }
+    const links = tools.extractLinkList(submitted);
+    const account = dataOf(yield* Atom.get(accountAtom));
+    if (!links && account?.canCreateCard === false) {
+      const { showUpgradeToast } = yield* savePrompts;
+      showUpgradeToast();
+      return;
+    }
+    yield* setDraft("");
+    yield* whileSaving(
+      links
+        ? saveLinks(submitted, links)
+        : saveNote(submitted, {
+            onNotSaved: restoreDraft(submitted),
+            onOpenCard,
+            onRestored: Effect.flatMap(Atom.get(draftAtom), (now) =>
+              now.trim() === submitted.trim() ? setDraft("") : Effect.void
+            ),
+          })
+    );
+  });

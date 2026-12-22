@@ -1,3 +1,4 @@
+import { Effect } from "effect";
 import { appPath, reloadApp } from "../helpers/app";
 import { describe } from "../helpers/test";
 import { DIALOG_EDITOR, getBlockEditor, goToEnd } from "./editor-library";
@@ -41,10 +42,15 @@ describe("Markdown editor: drafts and saving", {
       screen,
     }) => {
       await library.create(generateTestContent("Already here"));
-      await browser.route(/\/assets\/[^?]+\.js/, async (route) => {
-        await new Promise((resolve) => setTimeout(resolve, delay));
-        await route.continue();
-      });
+      await browser.route(/\/assets\/[^?]+\.js/, (route) =>
+        Effect.runPromise(
+          Effect.sleep(delay).pipe(
+            Effect.andThen(Effect.tryPromise(() => route.continue())),
+            // The page left before its script came.
+            Effect.ignore
+          )
+        )
+      );
       const loaded = browser.goto(appPath("/"));
       // Drawn by the server, so it takes keys before any script has run.
       await browser.locator("[data-editor-fallback]").click();
@@ -56,15 +62,33 @@ describe("Markdown editor: drafts and saving", {
         await browser.keyboard.type(character);
       }
       await loaded;
+      const more = text.replaceAll("these", "those");
+      const both = new RegExp(`^${text}\\s*${more}$`);
       const composer = screen.getByRole("group", "Markdown content editor");
       const editor = await getBlockEditor(composer);
       await expect(editor).toHaveText(text);
       await expect(editor).toBeFocused();
       expect(new URL(await browser.url()).search).toBe("");
 
+      // Again, now that the browser holds a draft the server knows nothing of.
+      await browser.goto("about:blank");
+      const reloaded = browser.goto(appPath("/"));
+      await browser
+        .locator(
+          "[data-new-note-composer] :is(textarea, [contenteditable=true])"
+        )
+        .click();
+      for (const character of more) {
+        await browser.keyboard.type(character);
+      }
+      await reloaded;
+      await expect(editor).toHaveText(both);
+      await expect(editor).toBeFocused();
+      expect(new URL(await browser.url()).search).toBe("");
+
       await browser.unroute(/\/assets\/[^?]+\.js/);
       await reloadApp(browser);
-      await expect(await getBlockEditor(composer)).toHaveText(text);
+      await expect(await getBlockEditor(composer)).toHaveText(both);
     });
   }
 
