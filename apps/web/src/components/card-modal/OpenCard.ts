@@ -798,7 +798,8 @@ export const OpenCard = Html.component({
           const heading = current && toLeave ? leaving : null;
           const ended = saveEnded(edits, { current, failed, sent });
           const next = $.evolve({
-            edits: ended,
+            // The card may have had these edits before the save was answered.
+            edits: current && card ? caughtUp(card, ended) : ended,
             leaving: current && toLeave ? null : leaving,
             refused: heading ? failed : $.model.refused,
             slow: ended.saving > 0 && $.model.slow,

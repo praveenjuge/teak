@@ -192,6 +192,7 @@ export class Download extends Command.Service<Download>()("card/Download", {
                 link.remove();
               },
             }),
+            detached,
             Effect.as(Outcome.Downloaded())
           )
     )
@@ -248,6 +249,7 @@ export class SavePdf extends Command.Service<SavePdf>()("card/SavePdf", {
               });
             },
           }),
+          detached,
           Effect.as(Outcome.SavedPdf({ cardId }))
         );
     })

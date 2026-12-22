@@ -3,7 +3,7 @@ import * as Command from "effect/ui/Command";
 import { toast } from "@/components/ui/toast";
 import { copyCard } from "@/hooks/useCardClipboard";
 import { v1Mutation } from "@/lib/appQueries";
-import { StoreService, writer } from "@/lib/appStore/ui";
+import { detached, StoreService, writer } from "@/lib/appStore/ui";
 import { currentTranslations } from "@/lib/i18n";
 import { openCardLink } from "@/lib/openCardLink";
 import { getReprocessErrorMessage } from "@/lib/reprocessError";
@@ -59,7 +59,8 @@ export class RefreshCard extends Command.Service<RefreshCard>()(
                 )
               );
             },
-          })
+          }),
+          detached
         );
     })
   );
