@@ -1,13 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import { SUPPORTED_LOCALES } from "@teak/i18n";
-import { renderToStaticMarkup } from "react-dom/server";
-import {
-  type AppMessages,
-  createAppTranslator,
-  resolveAppLocale,
-} from "../i18n";
+import { Effect } from "effect";
+import { HtmlServer } from "effect/ui/html";
+import { HtmlLocator, HtmlScene } from "effect/ui/html/testing";
+import { type AppMessages, resolveAppLocale } from "../i18n";
 import { type CardView, viewFromToolResult } from "../model";
-import { TeakView } from "../views";
+import { TeakView, TeakViewEvents } from "../views";
 import { linkCard, noteCard, paletteCard } from "./fixtures";
 
 const catalog = async (locale: string): Promise<AppMessages> => {
@@ -17,18 +15,28 @@ const catalog = async (locale: string): Promise<AppMessages> => {
   return { cards: { types: messages.cards.types }, mcpApp: messages.mcpApp };
 };
 
+const propsFor = async (view: CardView, locale = "en") => ({
+  locale: resolveAppLocale(locale),
+  messages: await catalog(locale),
+  view,
+});
+
 const render = async (view: CardView, locale = "en") => {
-  const messages = await catalog(locale);
-  const opened: string[] = [];
-  const html = renderToStaticMarkup(
-    <TeakView
-      messages={messages}
-      onOpen={(url) => opened.push(url)}
-      t={createAppTranslator(resolveAppLocale(locale), messages)}
-      view={view}
-    />
+  const { html } = await Effect.runPromise(
+    HtmlServer.renderToHtml(TeakView, await propsFor(view, locale), {
+      static: true,
+    })
   );
-  return { html, opened };
+  return { html };
+};
+
+type Scene = Effect.Success<ReturnType<typeof HtmlScene.make<typeof TeakView>>>;
+
+const inScene = async (view: CardView, steps: (scene: Scene) => void) => {
+  const props = await propsFor(view);
+  await Effect.runPromise(
+    Effect.scoped(Effect.map(HtmlScene.make(TeakView, props), steps))
+  );
 };
 
 const search = viewFromToolResult({
@@ -92,6 +100,36 @@ describe("TeakView", () => {
       );
     }
   );
+});
+
+describe("pressing and failing", () => {
+  const image = HtmlLocator.role("img", { name: "Variable fonts, explained" });
+
+  const detail = viewFromToolResult({
+    result: { structuredContent: linkCard },
+  });
+
+  test("a tile asks to open its card in Teak", () =>
+    inScene(search, (scene) => {
+      scene
+        .click("Variable fonts, explained")
+        .emitted(TeakViewEvents.Opened({ url: linkCard.appUrl }));
+    }));
+
+  test("a card opens in Teak or at its source", () =>
+    inScene(detail, (scene) => {
+      scene
+        .click(HtmlLocator.role("button", { name: "Open in Teak" }))
+        .emitted(TeakViewEvents.Opened({ url: linkCard.appUrl }))
+        .click(HtmlLocator.role("button", { name: "Visit source" }))
+        .emitted(TeakViewEvents.Opened({ url: linkCard.url }));
+    }));
+
+  test("an image that fails to load goes away", () =>
+    inScene(detail, (scene) => {
+      scene.expect(image).toExist();
+      scene.fire(image, "error").expect(image).toBeAbsent();
+    }));
 });
 
 describe("resolveAppLocale", () => {

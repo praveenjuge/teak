@@ -1,41 +1,52 @@
 import type { TeakToolName } from "@teak/api/mcp/catalog";
 import { type CardType, cardTypes } from "@teak/shared/constants";
+import * as Schema from "effect/Schema";
 import type { Card } from "teak-sdk";
 
 export type { CardType } from "@teak/shared/constants";
 
 const CARD_TYPES = cardTypes;
 
-export interface TeakCard {
-  aiSummary: string | null;
-  appUrl: string | null;
-  colors: Array<{ hex: string; name?: string }>;
-  content: string;
-  fileName: string | null;
-  id: string;
-  imageUrl: string | null;
-  isFavorited: boolean;
-  notes: string | null;
-  siteName: string | null;
-  tags: string[];
-  title: string | null;
-  type: CardType;
-  url: string | null;
-}
+const TeakCard = Schema.Struct({
+  aiSummary: Schema.NullOr(Schema.String),
+  appUrl: Schema.NullOr(Schema.String),
+  colors: Schema.Array(
+    Schema.Struct({ hex: Schema.String, name: Schema.optional(Schema.String) })
+  ),
+  content: Schema.String,
+  fileName: Schema.NullOr(Schema.String),
+  id: Schema.String,
+  imageUrl: Schema.NullOr(Schema.String),
+  isFavorited: Schema.Boolean,
+  notes: Schema.NullOr(Schema.String),
+  siteName: Schema.NullOr(Schema.String),
+  tags: Schema.Array(Schema.String),
+  title: Schema.NullOr(Schema.String),
+  type: Schema.Literals(CARD_TYPES),
+  url: Schema.NullOr(Schema.String),
+});
+export type TeakCard = typeof TeakCard.Type;
 
-export type ListSource = "favorites" | "pinned" | "recent" | "search";
+const ListSource = Schema.Literals(["favorites", "pinned", "recent", "search"]);
+export type ListSource = typeof ListSource.Type;
 
-export type CardView =
-  | { kind: "loading" }
-  | { kind: "error" }
-  | {
-      kind: "list";
-      cards: TeakCard[];
-      query: string | null;
-      source: ListSource;
-    }
-  | { kind: "card"; card: TeakCard }
-  | { kind: "saved"; card: TeakCard; resaved: boolean };
+export const CardView = Schema.Union([
+  Schema.Struct({ kind: Schema.Literal("loading") }),
+  Schema.Struct({ kind: Schema.Literal("error") }),
+  Schema.Struct({
+    kind: Schema.Literal("list"),
+    cards: Schema.Array(TeakCard),
+    query: Schema.NullOr(Schema.String),
+    source: ListSource,
+  }),
+  Schema.Struct({ kind: Schema.Literal("card"), card: TeakCard }),
+  Schema.Struct({
+    kind: Schema.Literal("saved"),
+    card: TeakCard,
+    resaved: Schema.Boolean,
+  }),
+]);
+export type CardView = typeof CardView.Type;
 
 type JsonObject = Record<string, unknown>;
 /**
