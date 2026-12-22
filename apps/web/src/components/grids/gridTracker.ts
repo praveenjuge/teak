@@ -10,6 +10,7 @@ import {
   observeResize,
 } from "@/lib/scoped";
 import { cardElement, cardElements, cardIdOf } from "../cards/cardElement";
+import { rememberedGrid, rememberGrid } from "./gridMemory";
 import { windowAround } from "./masonryWindow";
 
 export const KEY_ATTRIBUTE = "data-masonry-key";
@@ -66,10 +67,13 @@ export const TrackGrid = Mount.makeStream(
       /** The card that takes the focus if the focused one goes. */
       active: Schema.NullOr(Schema.String),
       columnWidth: Schema.Number,
+      /** The list the grid shows, to find it again as it was. */
+      listKey: Schema.String,
       shown: Schema.Array(Schema.String),
+      visible: Schema.Number,
     },
   },
-  (grid: HTMLElement, _args, changes) =>
+  (grid: HTMLElement, args, changes) =>
     Stream.callback<typeof GridReport.Type>((queue) =>
       Effect.gen(function* () {
         const send = (report: typeof GridReport.Type) => {
@@ -88,7 +92,8 @@ export const TrackGrid = Mount.makeStream(
           }
         };
 
-        let heights: typeof Heights.Type = { byKey: new Map(), width: 0 };
+        let heights: typeof Heights.Type = rememberedGrid(args.listKey)
+          ?.heights ?? { byKey: new Map(), width: 0 };
         // A new column width wraps text anew, so every card counts again.
         const measure = (cells: Iterable<Element>, width: number) => {
           const held = heights.width === width ? heights.byKey : null;
@@ -119,6 +124,15 @@ export const TrackGrid = Mount.makeStream(
           }
         });
         yield* Effect.addFinalizer(() => Effect.sync(() => cells.disconnect()));
+
+        let { listKey, visible } = args;
+        yield* Effect.addFinalizer(() =>
+          Effect.sync(() => {
+            if (frame) {
+              rememberGrid(listKey, { frame, heights, visible });
+            }
+          })
+        );
 
         let focused: string | null = null;
         let holdsFocus = false;
@@ -164,8 +178,9 @@ export const TrackGrid = Mount.makeStream(
         yield* listen(grid, "keydown", onKeyDown);
         follow();
 
-        yield* Stream.runForEach(changes, ({ active, columnWidth }) =>
+        yield* Stream.runForEach(changes, ({ active, columnWidth, ...list }) =>
           Effect.sync(() => {
+            ({ listKey, visible } = list);
             if (columnWidth > 0) {
               for (const cell of grid.children) {
                 cells.observe(cell);

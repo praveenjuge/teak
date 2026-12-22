@@ -411,6 +411,7 @@ export const makeLibraryPage = (
   const gridAtom = Atom.make((get) => {
     const { resetKey, searchState } = get(searchAtom);
     const { hasMore, loadingMore } = get(listAtom);
+    const { folderId } = get(inputAtom);
     const folder = get(folderAtom);
     let view: CardView = "library";
     if (searchState.showTrashOnly) {
@@ -427,7 +428,7 @@ export const makeLibraryPage = (
           : null,
       hasMore,
       loadingMore,
-      resetKey,
+      resetKey: `${folderId ?? ""}::${resetKey}`,
       view,
     };
   });

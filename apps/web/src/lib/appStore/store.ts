@@ -248,6 +248,8 @@ class Entry {
   options: AnyQueryOptions | undefined;
   observers = 0;
   generation = 0;
+  /** The read a change overtook while nothing on screen waited for it. */
+  overtaken = -1;
   reading: Fiber.Fiber<void, unknown> | undefined;
   pollTimer: ReturnType<typeof setTimeout> | undefined;
   gcTimer: ReturnType<typeof setTimeout> | undefined;
@@ -426,7 +428,11 @@ export class AppStore {
     if (next === undefined) {
       return current;
     }
-    entry.updatedAt = Date.now();
+    // A change to what is held doesn't make it newer: a list marked stale
+    // still reads again when a screen shows it.
+    if (current === undefined) {
+      entry.updatedAt = Date.now();
+    }
     entry.state = {
       ...entry.state,
       result: AsyncResult.success(next, {
@@ -439,6 +445,9 @@ export class AppStore {
   observe(entry: Entry): () => void {
     entry.observers += 1;
     clearTimeout(entry.gcTimer);
+    if (entry.overtaken === entry.generation) {
+      entry.reading = undefined;
+    }
     if (
       entry.options &&
       entry.options.queryFn !== skipToken &&
@@ -629,7 +638,7 @@ export class AppStore {
           },
           onSuccess: (value) =>
             Effect.sync(() => {
-              entry.updatedAt = Date.now();
+              entry.updatedAt = entry.overtaken === generation ? 0 : Date.now();
               settle({
                 fetchingNextPage: false,
                 result: AsyncResult.success(
@@ -680,7 +689,7 @@ export class AppStore {
   invalidateQueries(filter: QueryFilter = {}): Effect.Effect<void> {
     return Effect.suspend(() => {
       const shown = this.findAll(filter).filter((entry) => {
-        entry.updatedAt = 0;
+        markStale(entry);
         return entry.observers > 0;
       });
       const reads = shown.flatMap((entry) => {
@@ -697,7 +706,7 @@ export class AppStore {
 
   /** Marks a read stale, and reads it again now when a screen shows it. */
   private readAgain(entry: Entry) {
-    entry.updatedAt = 0;
+    markStale(entry);
     if (entry.observers > 0) {
       entry.reading = undefined;
       this.start(entry);
@@ -797,6 +806,13 @@ export class AppStore {
     }
   }
 }
+
+const markStale = (entry: Entry) => {
+  entry.updatedAt = 0;
+  if (entry.observers === 0 && entry.reading) {
+    entry.overtaken = entry.generation;
+  }
+};
 
 const isFresh = (entry: Entry, staleTimeMs = 0) =>
   AsyncResult.isSuccess(entry.state.result) &&

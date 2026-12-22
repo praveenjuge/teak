@@ -84,3 +84,54 @@ test("pages read one at a time", async () => {
   expect(store.registry.get(atom).hasNextPage).toBe(false);
   hide();
 });
+
+test("a change to a stale list nobody shows doesn't make it fresh", async () => {
+  const store = makeStore();
+  let answer = ["old"];
+  const options = {
+    queryKey: ["app", "list"],
+    queryFn: () => Effect.sync(() => answer),
+    staleTimeMs: 5000,
+  };
+  await Effect.runPromise(store.prefetch(options));
+  answer = ["restored", "old"];
+  await Effect.runPromise(store.invalidateQueries());
+  store.setQueryData(options.queryKey, (held: string[] | undefined) => [
+    ...(held ?? []),
+  ]);
+
+  const atom = queryAtom(options);
+  const hide = store.registry.mount(atom);
+  await settle();
+  expect(dataOf(store.registry.get(atom))).toEqual(answer);
+  hide();
+});
+
+test("a read that a change overtook unseen runs again once it shows", async () => {
+  const store = makeStore();
+  let answer = ["old"];
+  const options = {
+    queryKey: ["app", "list"],
+    queryFn: () =>
+      Effect.suspend(() => {
+        const now = answer;
+        return Effect.as(Effect.sleep(3), now);
+      }),
+    staleTimeMs: 5000,
+  };
+  for (const showsWhileReading of [true, false]) {
+    answer = ["old"];
+    store.clear();
+    const early = Effect.runPromise(store.prefetch(options));
+    answer = ["restored", "old"];
+    await Effect.runPromise(store.invalidateQueries());
+    if (!showsWhileReading) {
+      await early;
+    }
+    const atom = queryAtom(options);
+    const hide = store.registry.mount(atom);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(dataOf(store.registry.get(atom))).toEqual(answer);
+    hide();
+  }
+});

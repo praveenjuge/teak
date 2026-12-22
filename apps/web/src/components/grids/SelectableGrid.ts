@@ -16,7 +16,7 @@ import {
   LazyEditLink,
 } from "../cards/cardDialogs";
 import { type CardWithUrls, isOptimisticCard } from "../cards/types";
-import { CardGrid, CardGridEvent, GRID_BATCH } from "./CardGrid";
+import { CardGrid, CardGridEvent, firstVisible } from "./CardGrid";
 import {
   type BulkTarget,
   CopyLinks,
@@ -160,7 +160,7 @@ export const SelectableGrid = Html.component({
       busy: false,
       selected: [],
       selecting: $.props.addToFolder !== null,
-      visible: Math.min(GRID_BATCH, $.props.cards.length),
+      visible: firstVisible($.props.resetKey, $.props.cards.length),
     }),
     onPropsChange: (props, previous) =>
       props.addToFolder && props.addToFolder.id !== previous.addToFolder?.id

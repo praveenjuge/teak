@@ -15,6 +15,7 @@ import {
   GRID_COLUMNS_TEMPLATE,
   GRID_GUTTER,
 } from "./gridColumns";
+import { rememberedGrid } from "./gridMemory";
 import { priorityCardIds } from "./gridPriority";
 import {
   Frame,
@@ -30,6 +31,10 @@ import { columnWidthOf, keysInWindow, planMasonry } from "./masonryWindow";
 export const COMPOSER_KEY = "add-form";
 /** As many cards as show at first, and as many more at each end. */
 export const GRID_BATCH = SEARCH_DEFAULT_CARD_LIMIT;
+
+/** How many cards a list shows at first: as many as when it was left. */
+export const firstVisible = (listKey: string, cards: number) =>
+  Math.min(rememberedGrid(listKey)?.visible || GRID_BATCH, cards);
 
 export const CardGridEvent = UiSchema.TaggedEnum({
   Card: { card: TileCard, event: GridCardEvent },
@@ -92,13 +97,16 @@ export const CardGrid = Html.component({
   events: CardGridEvent,
   reads: { i18n: I18n },
 }).make({
-  init: ($) => ({
-    active: null,
-    frame: null,
-    heights: null,
-    requested: false,
-    visible: Math.min(GRID_BATCH, $.props.cards.length),
-  }),
+  init: ({ props }) => {
+    const before = rememberedGrid(props.resetKey);
+    return {
+      active: null,
+      frame: before?.frame ?? null,
+      heights: before?.heights ?? null,
+      requested: false,
+      visible: firstVisible(props.resetKey, props.cards.length),
+    };
+  },
   onPropsChange: (props, previous) => {
     const reset = props.resetKey !== previous.resetKey;
     const settled =
@@ -172,6 +180,7 @@ export const CardGrid = Html.component({
       folderId,
       hasMore,
       loadingMore,
+      resetKey,
       selected,
       selecting,
     } = h.props;
@@ -284,7 +293,9 @@ export const CardGrid = Html.component({
           TrackGrid({
             active: active?.cardId ?? null,
             columnWidth,
+            listKey: resetKey,
             shown,
+            visible,
           }).pipe(Mount.map((report) => report))
         )
         .children(shown.map(cell)),
