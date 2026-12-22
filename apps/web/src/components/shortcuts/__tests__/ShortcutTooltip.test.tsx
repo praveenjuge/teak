@@ -46,3 +46,41 @@ test("keyboard focus shows a button's name and shortcut until it's pressed, and 
   }
   expect(shown()).toBeNull();
 });
+
+test("a tooltip that is off stays away until it's turned on", async () => {
+  const host = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(host);
+  const render = (disabled: boolean) =>
+    act(() =>
+      root.render(
+        <ShortcutTooltip
+          disabled={disabled}
+          keys={["G", "E"]}
+          label="Travel"
+          note="12"
+          sequence
+        >
+          <button type="button">Travel</button>
+        </ShortcutTooltip>
+      )
+    );
+  const focus = () =>
+    act(async () => {
+      host.querySelector("button")?.blur();
+      host.querySelector("button")?.focus();
+      await Bun.sleep(20);
+    });
+  try {
+    await render(true);
+    await focus();
+    expect(document.querySelector("[data-slot=tooltip-content]")).toBeNull();
+    await render(false);
+    await focus();
+    expect(
+      document.querySelector("[data-slot=tooltip-content]")?.textContent
+    ).toBe("Travel12GthenE");
+  } finally {
+    await act(() => root.unmount());
+    host.remove();
+  }
+});

@@ -3,13 +3,8 @@ import { useIntlLocale, useTranslations } from "@teak/i18n/react";
 import type { FolderColor } from "@teak/shared/folders";
 import { Effect } from "effect";
 import { type ComponentProps, Suspense, useRef, useState } from "react";
-import {
-  Ellipsis,
-  Folder,
-  FolderPlus,
-  FolderSearch,
-  Plus,
-} from "vadivam-react";
+import { Ellipsis, Folder, FolderPlus, FolderSearch, Plus } from "vadivam";
+import { IconSvg } from "@/components/ui/IconSvg";
 import {
   SidebarGroup,
   SidebarGroupAction,
@@ -70,7 +65,7 @@ function FolderMenuTrigger({ label, onOpenChange, open }: MenuProps) {
       }}
       showOnHover
     >
-      <Ellipsis />
+      <IconSvg icon={Ellipsis} />
     </SidebarMenuAction>
   );
 }
@@ -248,7 +243,7 @@ export function SidebarFolders({
           onClick={openCreate}
           title={t("newFolder")}
         >
-          <Plus />
+          <IconSvg icon={Plus} />
           <span className="sr-only">{t("newFolder")}</span>
         </SidebarGroupAction>
       )}
@@ -265,7 +260,7 @@ export function SidebarFolders({
                 onClick={openCreate}
                 type="button"
               >
-                <FolderPlus aria-hidden="true" />
+                <IconSvg aria-hidden="true" icon={FolderPlus} />
                 {t("newFolder")}
               </button>
             </div>
@@ -273,16 +268,15 @@ export function SidebarFolders({
               aria-label={t("newFolder")}
               className="hidden group-data-[collapsible=icon]:flex"
               onClick={openCreate}
-              tooltip={t("newFolder")}
+              tooltip={{ label: t("newFolder") }}
             >
-              <FolderPlus />
+              <IconSvg icon={FolderPlus} />
             </SidebarMenuButton>
           </SidebarMenuItem>
         )}
         {folders?.map((folder) => {
           const isActive = folder.id === activeFolderId;
           const isSmart = folder.kind === "smart";
-          const FolderIcon = isSmart ? FolderSearch : Folder;
           const isDropTarget = dropFolderId === folder.id;
           return (
             <SidebarMenuItem
@@ -325,36 +319,27 @@ export function SidebarFolders({
                 href={folderPath(folder.id)}
                 isActive={isActive}
                 onClick={navigate}
-                tooltip={
-                  !isSmart && (folder.cardCount ?? 0) > 0
-                    ? {
-                        className: "flex items-center gap-2",
-                        children: (
-                          <>
-                            <span dir="auto">{folder.name}</span>
-                            <span className="tabular-nums opacity-60">
-                              {(folder.cardCount ?? 0).toLocaleString(
-                                intlLocale
-                              )}
-                            </span>
-                          </>
-                        ),
-                      }
-                    : folder.name
-                }
+                tooltip={{
+                  label: folder.name,
+                  note:
+                    !isSmart && (folder.cardCount ?? 0) > 0
+                      ? (folder.cardCount ?? 0).toLocaleString(intlLocale)
+                      : undefined,
+                }}
               >
                 {/* Wrapped, so the folder's color wins over the menu's icon style. */}
                 <span
                   aria-hidden="true"
                   className="flex size-3.5 shrink-0 items-center justify-center"
                 >
-                  <FolderIcon
+                  <IconSvg
                     className={cn(
                       "size-3.5",
                       folder.color
                         ? FOLDER_ICON_CLASSES[folder.color]
                         : "text-sidebar-foreground opacity-55"
                     )}
+                    icon={isSmart ? FolderSearch : Folder}
                   />
                 </span>
                 <span dir="auto" title={folder.name}>

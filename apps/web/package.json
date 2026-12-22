@@ -45,8 +45,7 @@
     "posthog-js": "1.458.6",
     "react": "catalog:",
     "react-dom": "catalog:",
-    "vadivam": "catalog:",
-    "vadivam-react": "catalog:"
+    "vadivam": "catalog:"
   },
   "devDependencies": {
     "@babel/core": "8.1.5",

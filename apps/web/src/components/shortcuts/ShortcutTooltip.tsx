@@ -1,7 +1,7 @@
 import { Effect } from "effect";
 import {
-  type ComponentProps,
   cloneElement,
+  type HTMLAttributes,
   type ReactElement,
   Suspense,
   useId,
@@ -51,10 +51,16 @@ const holdsKeyboardFocus = (element: Element) =>
   element.matches(":focus-visible") ||
   element.querySelector(":focus-visible") !== null;
 
-interface ShortcutTooltipProps {
-  children: ReactElement<ComponentProps<"button">>;
+export interface ShortcutTooltipProps {
+  children: ReactElement<HTMLAttributes<HTMLElement>>;
+  delay?: number;
+  disabled?: boolean;
   keys?: readonly string[];
   label: string;
+  /** Shown quietly after the label, like a folder's count. */
+  note?: string;
+  /** The keys are pressed one after the other, not together. */
+  sequence?: boolean;
   side?: "top" | "right" | "bottom" | "left";
 }
 
@@ -64,22 +70,24 @@ interface ShortcutTooltipProps {
  */
 export function ShortcutTooltip({
   children,
+  delay = HOVER_DELAY_MS,
+  disabled = false,
   keys = [],
   label,
+  note,
+  sequence,
   side = "bottom",
 }: ShortcutTooltipProps) {
   const apple = useIsApplePlatform();
   const ownId = useId();
   const [state, setState] = useState<TipState>("unused");
-  const open = state === "open";
+  const open = state === "open" && !disabled;
   const close = () =>
     setState((current) => (current === "open" ? "closed" : resting(current)));
   useScoped(
     () =>
-      state === "waiting"
-        ? after(HOVER_DELAY_MS, () => setState("open"))
-        : Effect.void,
-    [state]
+      state === "waiting" ? after(delay, () => setState("open")) : Effect.void,
+    [delay, state]
   );
 
   const button = children.props;
@@ -101,7 +109,7 @@ export function ShortcutTooltip({
         },
         onFocus(event) {
           button.onFocus?.(event);
-          if (holdsKeyboardFocus(event.currentTarget)) {
+          if (!disabled && holdsKeyboardFocus(event.currentTarget)) {
             setState("open");
           }
         },
@@ -111,7 +119,7 @@ export function ShortcutTooltip({
         },
         onPointerEnter(event) {
           button.onPointerEnter?.(event);
-          if (event.pointerType !== "touch" && !open) {
+          if (!(disabled || open) && event.pointerType !== "touch") {
             fire(Effect.ignore(Effect.tryPromise(Tip.preload)));
             setState("waiting");
           }
@@ -129,8 +137,10 @@ export function ShortcutTooltip({
             anchor={id}
             keys={keys.map((key) => platformKey(key, apple))}
             label={label}
+            note={note}
             onClose={close}
             open={open}
+            sequence={sequence}
             side={side}
           />
         </Suspense>
