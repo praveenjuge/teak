@@ -11,11 +11,6 @@ if (!GlobalRegistrator.isRegistered) {
 }
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
-const realPanel = await import("../CardMetadataPanel");
-mock.module("../CardMetadataPanel", () => ({
-  ...realPanel,
-  CardMetadataPanel: () => null,
-}));
 mock.module("../../text-editor/richEditorLater", () => ({
   loadedRichEditor: () => null,
   preloadMarkdownTextEditor: () => Promise.resolve(),
@@ -84,13 +79,6 @@ async function render(
           runAction={() => Effect.succeed(true)}
           saveChanges={async () => true}
           saveState="idle"
-          tags={{
-            addTag: () => undefined,
-            removeAiTag: () => undefined,
-            removeTag: () => undefined,
-            setInput: () => undefined,
-            input: "",
-          }}
           updateContent={updateContent}
           updateNotes={() => undefined}
           updateTitle={() => undefined}

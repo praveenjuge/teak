@@ -12,6 +12,7 @@ import * as UiSchema from "effect/ui/UiSchema";
 import { Plus, X } from "vadivam";
 import { buttonVariants } from "@/components/ui/buttonVariants";
 import { Icon } from "@/components/ui/Icon";
+import { OpenedCard } from "@/lib/cardSchema";
 import type { ClientCard } from "@/lib/cardTypes";
 import { CopyText } from "@/lib/clipboardCommand";
 import { I18n } from "@/lib/i18n";
@@ -19,11 +20,6 @@ import { paletteEditing, paletteHasColor } from "@/lib/paletteColors";
 import { AddColor, RemoveColor } from "./paletteCommands";
 
 const DEFAULT_PICKER_HEX = "#FF5500";
-
-const PaletteCard = Schema.declare(
-  (value: unknown): value is ClientCard =>
-    typeof value === "object" && value !== null && "id" in value
-);
 
 const Message = UiSchema.TaggedEnum({
   Added: { ok: Schema.Boolean },
@@ -296,7 +292,7 @@ const proposed = (
 /** A palette's colors: press one to copy it, add one, or remove one. */
 export const Palette = Html.component({
   name: "Palette",
-  props: Schema.Struct({ card: PaletteCard }),
+  props: Schema.Struct({ card: OpenedCard }),
   model: Model,
   message: Message,
   reads: { i18n: I18n },

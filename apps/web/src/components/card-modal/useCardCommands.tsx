@@ -16,15 +16,14 @@ import {
 import { cardCopyKind, cardCopyText } from "../../lib/cardCopy";
 import { isFileCardType } from "../../lib/cardTypes";
 import { copyText } from "../../lib/clipboard";
-import { CardActionsMenu } from "./CardActionsMenu";
-import type { SavePdfControl } from "./CardMetadataPanel";
+import { CardActionsMenu, type SavePdfControl } from "./CardActionsMenu";
 import type {
   PrimaryAction,
   RenderMenu,
   SidebarAction,
 } from "./CardModalActions";
 import type { useStageView } from "./CardStage";
-import { cardModalKeyAction } from "./cardModalKeys";
+import { cardModalKeyAction, focusPanelField } from "./cardModalKeys";
 import type { useCardSteps } from "./useCardSteps";
 
 interface CardCommandsOptions {
@@ -38,7 +37,6 @@ interface CardCommandsOptions {
   isDownloading?: boolean;
   isMobile: boolean;
   isReprocessing?: boolean;
-  notesRef: RefObject<HTMLTextAreaElement | null>;
   onMoreLikeThis?: (cardId: string) => void;
   onReprocess?: () => void;
   openFolders: () => void;
@@ -48,7 +46,6 @@ interface CardCommandsOptions {
   savePdf?: SavePdfControl;
   stage: Pick<ReturnType<typeof useStageView>, "available" | "toggle" | "view">;
   step: ReturnType<typeof useCardSteps>;
-  tagInputRef: RefObject<HTMLInputElement | null>;
 }
 
 export function useCardCommands({
@@ -62,7 +59,6 @@ export function useCardCommands({
   isDownloading,
   isMobile,
   isReprocessing,
-  notesRef,
   onMoreLikeThis,
   onReprocess,
   openFolders,
@@ -72,7 +68,6 @@ export function useCardCommands({
   savePdf,
   stage,
   step,
-  tagInputRef,
 }: CardCommandsOptions) {
   const t = useTranslations("cardModal");
   const tc = useTranslations("common");
@@ -156,10 +151,6 @@ export function useCardCommands({
     );
   };
 
-  const focusPanelField = (field: "notes" | "tags") => {
-    (field === "notes" ? notesRef : tagInputRef).current?.focus();
-  };
-
   const openFoldersFromMenu = () => {
     contentRef.current?.focus();
     openFolders();
@@ -196,7 +187,7 @@ export function useCardCommands({
         break;
       case "addTags":
         if (can("addTags")) {
-          focusPanelField("tags");
+          focusPanelField(contentRef.current, "tags");
         }
         break;
       case "select":
@@ -212,7 +203,7 @@ export function useCardCommands({
         break;
       case "focusNotes":
         if (!isDeleted) {
-          focusPanelField("notes");
+          focusPanelField(contentRef.current, "notes");
         }
         break;
       case "open":

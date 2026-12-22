@@ -9,6 +9,17 @@ import { isApplePlatform, isModKey } from "../../lib/platform";
 
 export type CardModalKeyAction = DialogKeyAction | CardActionId;
 
+const PANEL_FIELD = "data-panel-field";
+type PanelField = "notes" | "tags";
+
+/** Marks a field in the card's panel that a key moves the focus to. */
+export const panelFieldAttribute = (field: PanelField) => ({
+  [PANEL_FIELD]: field,
+});
+
+export const focusPanelField = (dialog: Element | null, field: PanelField) =>
+  dialog?.querySelector<HTMLElement>(`[${PANEL_FIELD}="${field}"]`)?.focus();
+
 /**
  * On Apple platforms Backspace is the Delete key (⌫). ⌘↵ (Ctrl+Enter
  * elsewhere) opens the card, except in a field, where it saves.

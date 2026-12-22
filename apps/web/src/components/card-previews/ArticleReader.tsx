@@ -25,6 +25,7 @@ import {
 } from "@/hooks/cardHighlights";
 import type { CardHighlightsControl } from "@/hooks/useCardHighlights";
 import { MOBILE_BREAKPOINT } from "@/hooks/useIsMobile";
+import { CardHighlights, OpenedCard } from "@/lib/cardSchema";
 import type { ClientCard } from "@/lib/cardTypes";
 import { US_ENGLISH_LOCALE } from "@/lib/englishTranslators";
 import { I18n } from "@/lib/i18n";
@@ -68,13 +69,9 @@ const NO_HIGHLIGHTS: readonly CardHighlight[] = [];
 
 const isObject = (value: unknown) =>
   typeof value === "object" && value !== null;
-const Card = Schema.declare<ClientCard>((value): value is ClientCard =>
-  isObject(value)
-);
 const Highlight = Schema.declare<CardHighlight>(
   (value): value is CardHighlight => isObject(value)
 );
-const Highlights = Schema.declare<readonly CardHighlight[]>(Array.isArray);
 const Passage = Schema.declare<NewHighlight>((value): value is NewHighlight =>
   isObject(value)
 );
@@ -112,7 +109,7 @@ const Events = UiSchema.TaggedEnum({
 
 const OpenOriginal = Command.make(
   "OpenOriginal",
-  { args: { card: Card } },
+  { args: { card: OpenedCard } },
   ({ card }) =>
     Effect.sync(() => {
       openCardLink(card);
@@ -187,10 +184,10 @@ const Reader = Html.component({
   name: "ArticleReader",
   props: Schema.Struct({
     canRetry: Schema.Boolean,
-    card: Card,
+    card: OpenedCard,
     full: Schema.Boolean,
     /** `null` when the article can't be highlighted. */
-    highlights: Schema.NullOr(Highlights),
+    highlights: Schema.NullOr(CardHighlights),
     jump: Schema.NullOr(Jump),
     request: Schema.NullOr(Request),
     retrying: Schema.Boolean,
