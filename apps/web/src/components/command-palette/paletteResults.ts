@@ -1,20 +1,5 @@
-import { useTranslations } from "@teak/i18n/react";
-import { Effect } from "effect";
-import { useMemo, useState } from "react";
-import { EffectView } from "@/components/ui/EffectView";
-import { useIsApplePlatform } from "@/hooks/useIsApplePlatform";
-import {
-  type InfiniteQueryResult,
-  skipToken,
-  useInfiniteQuery,
-} from "@/lib/appStore";
 import { platformKey } from "@/lib/keyboardShortcuts";
-import { useScoped } from "@/lib/scoped";
 import type { AppCommand } from "@/lib/shortcutOverlays";
-import { useBillingEnabled } from "../../hooks/useBillingEnabled";
-import { useDebouncedValue } from "../../hooks/useDebouncedValue";
-import { useFolders } from "../../hooks/useFolders";
-import { useNetworkStatus } from "../../hooks/useNetworkStatus";
 import {
   APP_ACTIONS,
   appActionKeys,
@@ -24,14 +9,11 @@ import {
   goToKeys,
   isLibraryViewTarget,
 } from "../../lib/appCommands";
-import { REMOTE_SEARCH_DEBOUNCE_MS } from "../../lib/cardsSearchState";
 import {
-  PALETTE_CARD_LIMIT,
   PALETTE_MIN_CARD_QUERY_LENGTH,
   type PaletteCard,
   paletteActions,
   paletteCardHost,
-  paletteCardSearchArgs,
   paletteCardTitle,
 } from "../../lib/commandPalette";
 import {
@@ -40,14 +22,13 @@ import {
   type FolderSummary,
   folderPath,
 } from "../../lib/folders";
+import type { Translations } from "../../lib/i18n";
 import { libraryViewLabel } from "../../lib/libraryViews";
-import { cardQueries } from "../../lib/queries/cards";
 import {
   SETTINGS_SECTION_KEYWORDS,
   type SettingsSection,
-  visibleSettingsSections,
 } from "../../lib/settingsSections";
-import { type Option, PaletteView } from "./PaletteView";
+import type { Option } from "./PaletteView";
 
 export type PaletteCardsState =
   | { status: "idle" }
@@ -181,26 +162,30 @@ export function rankPaletteGroups(
   return ranked;
 }
 
-interface ResultsProps {
-  cards: PaletteCardsState;
-  folders: readonly FolderSummary[] | undefined;
-  pathname: string | null;
-  query: string;
-  settingsSections: readonly SettingsSection[];
+interface ResultsInput {
+  readonly apple: boolean;
+  readonly cards: PaletteCardsState;
+  readonly folders: readonly FolderSummary[] | undefined;
+  readonly i18n: Translations;
+  readonly pathname: string | null;
+  readonly query: string;
+  readonly settingsSections: readonly SettingsSection[];
 }
 
-function useResults({
+/** The palette's rows for the words typed, and what picking each one does. */
+export function paletteResults({
+  apple,
   cards,
   folders,
+  i18n,
   pathname,
   query,
   settingsSections,
-}: ResultsProps) {
-  const apple = useIsApplePlatform();
-  const tLinkTitle = useTranslations("lib.linkTitle");
-  const t = useTranslations("commandPalette");
-  const tViews = useTranslations("lib.libraryViews");
-  const tSettingsNav = useTranslations("settings.nav");
+}: ResultsInput) {
+  const tLinkTitle = i18n.t("lib.linkTitle");
+  const t = i18n.t("commandPalette");
+  const tViews = i18n.t("lib.libraryViews");
+  const tSettingsNav = i18n.t("settings.nav");
   const trimmed = query.trim();
   const placeLabel = (target: GoToTarget) =>
     isLibraryViewTarget(target)
@@ -326,123 +311,4 @@ function useResults({
     return { id: group.value, heading: group.heading, options };
   });
   return { commands, results };
-}
-
-function usePaletteCards(query: string, pathname: string | null) {
-  const { isOnline } = useNetworkStatus();
-  const trimmed = query.trim();
-  const [debounced] = useDebouncedValue(trimmed, REMOTE_SEARCH_DEBOUNCE_MS);
-  const active = debounced.length >= PALETTE_MIN_CARD_QUERY_LENGTH;
-  const args = useMemo(
-    () => (active ? paletteCardSearchArgs(debounced, pathname) : skipToken),
-    [active, debounced, pathname]
-  );
-  const {
-    data: firstPage,
-    error,
-  }: InfiniteQueryResult<PaletteCard[] | undefined> = useInfiniteQuery({
-    ...cardQueries.search(args, PALETTE_CARD_LIMIT),
-    select: (data) => data.pages[0]?.items as PaletteCard[] | undefined,
-    throwOnError: false,
-  });
-  const result = firstPage ?? error ?? undefined;
-
-  if (trimmed.length < PALETTE_MIN_CARD_QUERY_LENGTH) {
-    return { status: "idle" } as const;
-  }
-  if (!isOnline || result instanceof Error) {
-    return { status: "error" } as const;
-  }
-  if (debounced !== trimmed || result === undefined) {
-    return { status: "loading" } as const;
-  }
-  return {
-    status: "ready",
-    cards: result.slice(0, PALETTE_CARD_LIMIT),
-  } as const;
-}
-
-interface CommandPaletteProps {
-  onClose: () => void;
-  /** Its exit is over, so focus can move. */
-  onClosed: () => void;
-  onSelect: (command: AppCommand) => void;
-  open: boolean;
-  pathname: string | null;
-}
-
-export function CommandPalette({
-  onClose,
-  onClosed,
-  onSelect,
-  open,
-  pathname,
-}: CommandPaletteProps) {
-  const t = useTranslations("commandPalette");
-  const [query, setQuery] = useState("");
-  const folders = useFolders();
-  const settingsSections = visibleSettingsSections(useBillingEnabled());
-  const cards = usePaletteCards(open ? query : "", pathname);
-
-  useScoped(
-    () =>
-      Effect.sync(() => {
-        if (!open) {
-          setQuery("");
-        }
-      }),
-    [open]
-  );
-
-  const { results, commands } = useResults({
-    query,
-    pathname,
-    cards,
-    folders,
-    settingsSections,
-  });
-  const shortcuts = useTranslations("modals.shortcuts");
-  return (
-    <EffectView
-      component={PaletteView}
-      onEmit={(event) => {
-        switch (event._tag) {
-          case "Close":
-            onClose();
-            break;
-          case "Closed":
-            onClosed();
-            break;
-          case "Query":
-            setQuery(event.value);
-            break;
-          case "Pick": {
-            const command = commands.get(event.value);
-            if (command) {
-              onSelect(command);
-            }
-            break;
-          }
-          default:
-            break;
-        }
-      }}
-      props={{
-        open,
-        query,
-        title: t("title"),
-        description: t("description"),
-        inputLabel: t("inputLabel"),
-        placeholder: t("placeholder"),
-        resultsLabel: t("resultsLabel"),
-        groups: results,
-        thenLabel: shortcuts("then"),
-        smart: t("smartFolder"),
-        noResults: t("noResults"),
-        loading: t("cards.searching"),
-        error: t("cards.searchFailed"),
-        status: cards.status,
-      }}
-    />
-  );
 }

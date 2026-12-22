@@ -20,6 +20,8 @@ interface Overlays {
   readonly open: "palette" | "shortcuts" | null;
   /** What had focus before, which gets it back. */
   readonly returnTo: HTMLElement | null;
+  /** Whether the palette was ever open, so it is drawn from then on. */
+  readonly searched: boolean;
 }
 
 /** The command palette and the list of shortcuts, one open at a time. */
@@ -28,6 +30,7 @@ export const shortcutOverlaysAtom = Atom.make<Overlays>({
   open: null,
   returnTo: null,
   next: null,
+  searched: false,
 }).pipe(Atom.keepAlive);
 
 const focused = () => {
@@ -38,11 +41,12 @@ const focused = () => {
 };
 
 export const openOverlay = (open: NonNullable<Overlays["open"]>) =>
-  Atom.update(shortcutOverlaysAtom, ({ listed }) => ({
+  Atom.update(shortcutOverlaysAtom, ({ listed, searched }) => ({
     listed: listed || open === "shortcuts",
     next: null,
     open,
     returnTo: focused(),
+    searched: searched || open === "palette",
   }));
 
 export const closeOverlay = (next: AppCommand | null = null) =>

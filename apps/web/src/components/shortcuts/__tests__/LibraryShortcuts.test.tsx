@@ -18,7 +18,11 @@ const { isApplePlatform } = await import("@/lib/platform");
 const { testRouter } = await import("@/__tests__/helpers/router");
 const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
 const { routerAtom } = await import("@/lib/routerAtom");
-const { LibraryShortcuts } = await import("../LibraryShortcuts");
+const { LibraryShortcuts, shortcutServices } = await import(
+  "../LibraryShortcuts"
+);
+const { EffectView } = await import("@/components/ui/EffectView");
+const { useAppScoped } = await import("@/lib/appStore/useAppEffects");
 await import("../ShortcutsSheet");
 
 let root: Root | undefined;
@@ -33,6 +37,11 @@ afterAll(async () => {
   await GlobalRegistrator.unregister();
 });
 
+function Shortcuts() {
+  useAppScoped(() => shortcutServices, []);
+  return <EffectView component={LibraryShortcuts} props={{}} />;
+}
+
 async function renderShortcuts() {
   const transport = await createAppTransport();
   const router = testRouter("/tags");
@@ -42,7 +51,7 @@ async function renderShortcuts() {
   await act(() =>
     root?.render(
       <transport.Provider>
-        <LibraryShortcuts />
+        <Shortcuts />
       </transport.Provider>
     )
   );
