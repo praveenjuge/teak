@@ -7,15 +7,11 @@ import { searchFieldClassName } from "@/components/search/SearchBar";
 import { LogoMark } from "@/components/ui/brand";
 import { EffectView } from "@/components/ui/EffectView";
 import { Icon } from "@/components/ui/Icon";
+import { skeleton } from "@/components/ui/parts";
 import { isSettingsPath } from "@/lib/settingsSections";
 import { SettingsPageSkeleton } from "../settings/SettingsPageSkeleton";
 
 const NAV_ROWS = 6;
-
-const skeleton = <M,>(h: Html.H<M>, className: string) =>
-  h.div
-    .attr("data-slot", "skeleton")
-    .class("bg-accent fallback:rounded-md animate-pulse", className);
 
 // The root layout's head script sets the width and the collapsed state from
 // the sidebar cookies, which the static shell can't read.

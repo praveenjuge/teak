@@ -1,9 +1,8 @@
 import { Schema } from "effect";
 import * as Html from "effect/ui/html/Html";
-import { LoaderCircle } from "vadivam";
 import { I18n } from "@/lib/i18n";
 import { EffectView } from "../ui/EffectView";
-import { Icon } from "../ui/Icon";
+import { spinner } from "../ui/parts";
 
 const PageLoading = Html.component({
   name: "PageLoading",
@@ -22,14 +21,7 @@ const PageLoading = Html.component({
           ? "grid min-h-screen w-full place-items-center"
           : "flex items-center justify-center"
       )
-      .children(
-        h.span
-          .attrs({
-            "aria-label": h.reads.i18n.t("ui")("loading"),
-            role: "status",
-          })
-          .children(Icon(h, LoaderCircle, { class: "size-4 animate-spin" }))
-      ),
+      .children(spinner(h, h.reads.i18n.t("ui")("loading"))),
 });
 
 export function PageLoadingState({

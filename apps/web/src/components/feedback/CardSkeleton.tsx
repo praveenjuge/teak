@@ -3,6 +3,7 @@ import * as Html from "effect/ui/html/Html";
 import { I18n } from "@/lib/i18n";
 import { GRID_COLUMNS_TEMPLATE, GRID_GUTTER } from "../grids/gridColumns";
 import { EffectView } from "../ui/EffectView";
+import { skeleton } from "../ui/parts";
 
 const SKELETON_OPACITIES = [
   "opacity-95",
@@ -58,13 +59,7 @@ const CardsGrid = Html.component({
               .children(
                 h.div
                   .class("space-y-3")
-                  .children(
-                    LINES.map((size) =>
-                      h.div
-                        .attr("data-slot", "skeleton")
-                        .class("bg-accent animate-pulse rounded-md", size)
-                    )
-                  )
+                  .children(LINES.map((size) => skeleton(h, size)))
               )
           )
         )
