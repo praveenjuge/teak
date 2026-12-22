@@ -1,7 +1,7 @@
 import { Data, Effect, Option, Result } from "effect";
 import { readNow, removeNow, storedKey, Text, writeNow } from "@/lib/storage";
 import { idle } from "./idle";
-import { buildPostHogOptions } from "./posthog-config";
+import { buildPostHogOptions, pageError } from "./posthog-config";
 import { heard, listen } from "./scoped";
 
 type PostHog = typeof import("./posthogSlim")["default"];
@@ -79,8 +79,10 @@ const gridShown = Effect.callback<void>((resume) => {
 /** Reports the page's own errors until PostHog, which hears them, runs. */
 const reportPageErrors = Effect.gen(function* () {
   yield* listen(window, "error", (event: ErrorEvent) => {
-    const error = event.error ?? event.message;
-    withPostHog((posthog) => posthog.captureException(error));
+    const error = pageError(event);
+    if (error !== null) {
+      withPostHog((posthog) => posthog.captureException(error));
+    }
   });
   yield* listen(
     window,

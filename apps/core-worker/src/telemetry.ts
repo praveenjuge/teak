@@ -109,6 +109,22 @@ export const reportUnhandledError = (
       : {}
   );
 
+const OTLP_PATH = "/otlp/v1/";
+const UPSTREAM_STATUSES = new Set([502, 503, 504]);
+
+/**
+ * Whether an answer is a failure of this Worker's to report. The trace and
+ * metric exports (`backend/tracing/otlpProxy.ts`) answer with PostHog's own
+ * status, or a 502 or 504 when it can't be reached in time: PostHog being
+ * slow is no fault here. A 500 there is still this Worker's.
+ */
+export const isServerFault = (request: Request, response: Response): boolean =>
+  response.status >= 500 &&
+  !(
+    UPSTREAM_STATUSES.has(response.status) &&
+    new URL(request.url).pathname.includes(OTLP_PATH)
+  );
+
 /**
  * A request the Worker answered with a 5xx. Most failures are caught where
  * they happen and answered as a 500 or 503, so nothing throws; this is how
@@ -120,9 +136,9 @@ export const reportServerErrorResponse = (
   request: Request,
   response: Response
 ): Promise<void> => {
+  const path = new URL(request.url).pathname;
   const error = new Error(`HTTP ${response.status}`);
   error.name = "HttpServerError";
-  const path = new URL(request.url).pathname;
   const method = request.method.toUpperCase();
   return sendException(env, ctx, error, {
     $exception_fingerprint: `http-${response.status}-${method}-${path.split("/").slice(0, 4).join("/")}`,

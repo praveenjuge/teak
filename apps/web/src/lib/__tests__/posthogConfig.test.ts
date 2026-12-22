@@ -5,6 +5,7 @@ import {
   buildPostHogOptions,
   FEEDBACK_TAB_CSS,
   filterPostHogEvent,
+  pageError,
   resolvePostHogToken,
 } from "@/lib/posthog-config";
 import { SHARE_TEXT_FIELDS, shareLibraryPath } from "@/lib/share/sharedContent";
@@ -124,6 +125,20 @@ describe("web PostHog configuration", () => {
       },
     ];
     expect(filterPostHogEvent(exception(entries))).not.toBeNull();
+  });
+
+  test("an error event reports its error or message, not browser noise", () => {
+    const error = new Error("boom");
+    expect(pageError({ error, message: "Uncaught Error: boom" })).toBe(error);
+    expect(pageError({ error: null, message: "boom" })).toBe("boom");
+    expect(pageError({ error: null, message: "Script error." })).toBeNull();
+    expect(
+      pageError({
+        error: undefined,
+        message:
+          "ResizeObserver loop completed with undelivered notifications.",
+      })
+    ).toBeNull();
   });
 
   test("keeps app exceptions and scrubs their messages", () => {

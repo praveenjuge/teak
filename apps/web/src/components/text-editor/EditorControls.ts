@@ -233,6 +233,18 @@ function mountToolbar(editor: Editor, props: Data) {
       enabled() && (!editor.state.selection.empty || selection !== null);
     const position = (meta: "show" | "hide" | "updatePosition") =>
       editor.view.dispatch(editor.state.tr.setMeta(pluginKey, meta));
+    // The menu can show just after its dialog or page took the editor out of
+    // the document, where a popover can't open. If the editor comes back, the
+    // menu's next move (`onUpdate`) opens it.
+    const openPopover = () => {
+      if (
+        "showPopover" in element &&
+        element.isConnected &&
+        !element.matches(":popover-open")
+      ) {
+        element.showPopover();
+      }
+    };
     const focusLink = yield* inNextFrame(() => {
       if (!editor.isDestroyed && selection) {
         position("updatePosition");
@@ -356,10 +368,9 @@ function mountToolbar(editor: Editor, props: Data) {
             placement: "top",
             strategy: "fixed",
             offset: 8,
+            onUpdate: openPopover,
             onShow: () => {
-              if ("showPopover" in element) {
-                element.showPopover();
-              }
+              openPopover();
               if (selection) {
                 focusLink();
               }

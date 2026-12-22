@@ -105,3 +105,68 @@ it.live(
       container.remove();
     })
 );
+
+it.live("a menu shown after its editor left the page opens nothing", () =>
+  Effect.gen(function* () {
+    const container = document.body.appendChild(document.createElement("div"));
+    const host = container.appendChild(document.createElement("div"));
+    const editor = new Editor({
+      element: host,
+      extensions: documentExtensions(),
+      content: prepareMarkdownDocument("First Second").document,
+    });
+    // Browsers refuse a popover outside the document; happy-dom has none.
+    const open = new WeakSet<HTMLElement>();
+    const original = Object.getOwnPropertyDescriptor(
+      HTMLElement.prototype,
+      "showPopover"
+    );
+    const matches = HTMLElement.prototype.matches;
+    let refused = 0;
+    let opened = 0;
+    HTMLElement.prototype.showPopover = function (this: HTMLElement) {
+      if (!this.isConnected) {
+        refused += 1;
+        throw new Error("Invalid on disconnected popover elements.");
+      }
+      opened += 1;
+      open.add(this);
+    };
+    HTMLElement.prototype.matches = function (
+      this: HTMLElement,
+      selector: string
+    ) {
+      return selector === ":popover-open"
+        ? open.has(this)
+        : matches.call(this, selector);
+    };
+    yield* Effect.addFinalizer(() =>
+      Effect.sync(() => {
+        HTMLElement.prototype.matches = matches;
+        if (original) {
+          Object.defineProperty(HTMLElement.prototype, "showPopover", original);
+        } else {
+          Reflect.deleteProperty(HTMLElement.prototype, "showPopover");
+        }
+        editor.destroy();
+        container.remove();
+      })
+    );
+    const close = runInScope(
+      editorFormatting(editor, englishTranslator("textEditor"))
+    );
+    yield* Effect.promise(() => window.happyDOM.waitUntilComplete());
+
+    container.remove();
+    editor.commands.setTextSelection({ from: 1, to: 6 });
+    yield* Effect.promise(() => window.happyDOM.waitUntilComplete());
+    expect({ opened, refused }).toEqual({ opened: 0, refused: 0 });
+
+    // Back on the page, the menu's next move opens it.
+    document.body.append(container);
+    editor.commands.setTextSelection({ from: 1, to: 5 });
+    yield* Effect.promise(() => window.happyDOM.waitUntilComplete());
+    expect({ opened, refused }).toEqual({ opened: 1, refused: 0 });
+    close();
+  })
+);
