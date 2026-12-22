@@ -1,4 +1,5 @@
 import { useLocation } from "@tanstack/react-router";
+import type { V1Result } from "@teak/api/operations";
 import { useTranslations } from "@teak/i18n/react";
 import { captureEvent } from "@teak/shared/analytics";
 import { captureClientException } from "@teak/shared/clientTelemetry";
@@ -12,7 +13,6 @@ import {
   useRef,
   useState,
 } from "react";
-import type { InboundEmailPanelProps } from "@/components/settings";
 import type { PlanCheckout } from "@/components/settings/PlanSettings";
 import { toast } from "@/components/ui/toast";
 import { TOAST_IDS } from "@/constants/toast";
@@ -39,7 +39,8 @@ import { signOut } from "@/lib/sign-out-client";
 
 interface SettingsContextValue {
   checkout: PlanCheckout;
-  inboundEmail: InboundEmailPanelProps;
+  /** Undefined while it loads, null where Save by email isn't offered. */
+  emailSaving: V1Result<"getEmailSaving"> | null | undefined;
   language: LanguageSetting | null;
   settings: ReturnType<typeof useSettingsController>;
 }
@@ -154,10 +155,9 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   const t = useTranslations("app.settings");
   const deleteMyAccount = useMutation(v1Mutation("deleteMe")).run;
   const load = useSettingsDataToLoad();
-  const inboundEmail = useQuery(
+  const emailSaving = useQuery(
     accountQueries.emailSaving(load.inboundEmail ? {} : skipToken)
   ).data;
-  const setEmailSaving = useMutation(v1Mutation("setEmailSaving")).run;
   const language = useLanguageSetting();
 
   const settings = useSettingsController({
@@ -197,11 +197,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     <SettingsContext.Provider
       value={{
         checkout,
-        inboundEmail: {
-          onDisable: () => setEmailSaving({ body: { enabled: false } }),
-          onEnable: () => setEmailSaving({ body: { enabled: true } }),
-          state: inboundEmail,
-        },
+        emailSaving,
         language,
         settings,
       }}

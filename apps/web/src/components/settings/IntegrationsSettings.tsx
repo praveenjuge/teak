@@ -6,10 +6,7 @@ import { ArrowUpRight } from "vadivam";
 import { EffectView } from "../ui/EffectView";
 import { Icon } from "../ui/Icon";
 import { ApiKeysPanel } from "./ApiKeysPanel";
-import {
-  type InboundEmailPanelProps,
-  InboundEmailSection,
-} from "./InboundEmailPanel";
+import { EmailSection } from "./EmailSection";
 import { SettingsPageIntro, SettingsStack } from "./SettingsSection";
 
 const ALL_APPS_URL = "https://teakvault.com/apps";
@@ -165,19 +162,15 @@ export function AppsSection() {
 
 interface IntegrationsSettingsProps {
   apiKeys: ComponentProps<typeof ApiKeysPanel>;
-  inboundEmail?: InboundEmailPanelProps;
 }
 
-export function IntegrationsSettings({
-  apiKeys,
-  inboundEmail,
-}: IntegrationsSettingsProps) {
+export function IntegrationsSettings({ apiKeys }: IntegrationsSettingsProps) {
   const tPages = useTranslations("settings.pages");
   return (
     <>
       <SettingsPageIntro title={tPages("integrations.title")} />
       <SettingsStack>
-        {inboundEmail ? <InboundEmailSection {...inboundEmail} /> : null}
+        <EffectView component={EmailSection} props={{}} />
         <AppsSection />
         <ApiKeysPanel {...apiKeys} />
       </SettingsStack>

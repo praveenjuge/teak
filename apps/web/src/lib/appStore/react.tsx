@@ -20,8 +20,8 @@ import {
   hasPageAfter,
   type InfiniteData,
   type InfiniteQueryOptions,
-  type MutationContext,
   type MutationOptions,
+  mutation,
   type Query,
   type QueryKey,
   type QueryOptions,
@@ -36,7 +36,7 @@ import {
  * `data`, `status`, `error`, pages and `run`.
  */
 
-const AppStoreContext = createContext<AppStore | null>(null);
+export const AppStoreContext = createContext<AppStore | null>(null);
 
 export function AppStoreProvider({
   children,
@@ -216,58 +216,6 @@ export function useInfiniteQuery<
     isFetchingNextPage: state.fetchingNextPage,
   };
 }
-
-export const mutation = <Result, Variables, OnMutate>(
-  store: AppStore,
-  options: MutationOptions<Result, Variables, OnMutate>,
-  variables: Variables
-): Effect.Effect<Result, unknown> =>
-  Effect.suspend(() => {
-    const context: MutationContext = { client: store };
-    store.mutationStarted(options.meta, variables);
-    const onMutateResult = options.onMutate?.(variables, context);
-    return store
-      .inScope(
-        options.scope?.id,
-        Effect.suspend(() => options.mutationFn(variables, context))
-      )
-      .pipe(
-        Effect.onExit((exit) =>
-          Effect.sync(() => {
-            if (Exit.isSuccess(exit)) {
-              options.onSuccess?.(
-                exit.value,
-                variables,
-                onMutateResult,
-                context
-              );
-              store.mutationSettled(options.meta, {
-                result: exit.value,
-                variables,
-              });
-              options.onSettled?.(
-                exit.value,
-                null,
-                variables,
-                onMutateResult,
-                context
-              );
-              return;
-            }
-            const error = Cause.squash(exit.cause);
-            options.onError?.(error, variables, onMutateResult, context);
-            store.mutationSettled(options.meta, { failed: true, variables });
-            options.onSettled?.(
-              undefined,
-              error,
-              variables,
-              onMutateResult,
-              context
-            );
-          })
-        )
-      );
-  });
 
 interface MutationState<Result, Variables> {
   data: Result | undefined;

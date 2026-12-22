@@ -47,7 +47,7 @@ export function PlanPage() {
 }
 
 export function IntegrationsPage() {
-  const { inboundEmail, settings } = useSettings();
+  const { settings } = useSettings();
   return (
     <IntegrationsSettings
       apiKeys={{
@@ -58,7 +58,6 @@ export function IntegrationsPage() {
         onRevokeKey: settings.handleRevokeApiKey,
         onRotateKey: settings.handleRotateApiKey,
       }}
-      inboundEmail={inboundEmail}
     />
   );
 }

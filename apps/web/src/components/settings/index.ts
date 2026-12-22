@@ -6,7 +6,6 @@ export * from "./DeleteAccountDialog";
 export * from "./ErrorAlert";
 export * from "./ExportPanel";
 export * from "./ImportPanel";
-export * from "./InboundEmailPanel";
 export * from "./IntegrationsSettings";
 export * from "./PlanOption";
 export * from "./PlanSettings";

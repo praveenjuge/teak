@@ -30,7 +30,7 @@ export const Route = createFileRoute("/_app/settings/")({
 });
 
 function SettingsPage() {
-  const { inboundEmail, language, settings } = useSettings();
+  const { emailSaving, language, settings } = useSettings();
   const billingEnabled = useBillingEnabled();
   return (
     <SettingsOverview
@@ -44,9 +44,7 @@ function SettingsPage() {
       exportState={settings.exportState}
       hasPremium={settings.hasPremium}
       inboundEmailEnabled={
-        inboundEmail.state === undefined
-          ? undefined
-          : (inboundEmail.state?.enabled ?? null)
+        emailSaving === undefined ? undefined : (emailSaving?.enabled ?? null)
       }
       locale={language?.locale}
       name={settings.name}

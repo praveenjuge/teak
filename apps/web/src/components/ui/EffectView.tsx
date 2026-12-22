@@ -1,12 +1,19 @@
-import { Effect } from "effect";
+import { RegistryContext } from "@effect/atom-react/RegistryContext";
+import { Context, Effect } from "effect";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import type * as Component from "effect/ui/Component";
 import * as BrowserHost from "effect/ui/html/BrowserHost";
 import type * as Html from "effect/ui/html/Html";
 import * as HtmlHydrate from "effect/ui/html/HtmlHydrate";
 import * as HtmlServer from "effect/ui/html/HtmlServer";
 import type * as View from "effect/ui/View";
-import { useId, useRef, useState } from "react";
+import { useContext, useId, useRef, useState } from "react";
+import { AppStoreContext } from "@/lib/appStore/react";
+import { StoreService } from "@/lib/appStore/ui";
 import { useElementScope, useScopedLayout } from "@/lib/scoped";
+
+/** What `EffectView` hands a component: the app's Atoms and its store. */
+export type AppServices = AtomRegistry.AtomRegistry | StoreService;
 
 // The route owns fetching. Render a synchronous snapshot of its props on the
 // server, then let BrowserHost own the subtree for the lifetime of the route.
@@ -29,7 +36,7 @@ export function EffectView<
     Model,
     Msg,
     Events,
-    Html.Host,
+    Html.Host | AppServices,
     V,
     L
   > &
@@ -38,6 +45,19 @@ export function EffectView<
   onEmit?: (event: Events) => void;
 }) {
   const key = useId();
+  const registry = useContext(RegistryContext);
+  const store = useContext(AppStoreContext);
+  // A view with no store above it (an error page) runs no command that asks
+  // for one.
+  const [services] = useState(() =>
+    Context.make(AtomRegistry.AtomRegistry, registry).pipe(
+      Context.merge(
+        store
+          ? Context.make(StoreService, store)
+          : (Context.empty() as Context.Context<StoreService>)
+      )
+    )
+  );
   const latest = useRef({ props, onEmit });
   latest.current = { props, onEmit };
   const update = useRef<((next: Props) => void) | undefined>(undefined);
@@ -67,8 +87,8 @@ export function EffectView<
             update.current = undefined;
           })
         );
-      }),
-    [component, key]
+      }).pipe(Effect.provideContext(services)),
+    [component, key, services]
   );
   useScopedLayout(() => Effect.sync(() => update.current?.(props)), [props]);
   const [snapshot] = useState(() => {
@@ -76,7 +96,9 @@ export function EffectView<
       return { content: { __html: "" }, state: undefined };
     }
     const { html, state } = Effect.runSync(
-      HtmlServer.renderToHtml(component, props, { budget: 0, key })
+      HtmlServer.renderToHtml(component, props, { budget: 0, key }).pipe(
+        Effect.provideContext(services)
+      )
     );
     return {
       content: { __html: html },
