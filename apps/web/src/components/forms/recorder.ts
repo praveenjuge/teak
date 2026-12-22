@@ -331,10 +331,13 @@ export const giveFocusBack = Effect.gen(function* () {
     return;
   }
   yield* change({ returnTo: null });
+  const focused = document.activeElement;
   if (
     returnTo?.isConnected &&
-    (document.activeElement === document.body ||
-      returnTo.closest("[role=dialog]")?.contains(document.activeElement))
+    (focused === document.body ||
+      // The browser takes a moment to let go of a button in the closed dialog.
+      focused?.closest("[inert]") ||
+      returnTo.closest("[role=dialog]")?.contains(focused))
   ) {
     returnTo.focus({ preventScroll: true });
   }
