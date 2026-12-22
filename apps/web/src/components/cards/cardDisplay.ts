@@ -1,6 +1,5 @@
 import { inferFileFormat } from "@teak/shared/fileFormats";
 import { hexToRgb } from "@teak/shared/utils/colorUtils";
-import type { CSSProperties } from "react";
 import { processingStage } from "@/lib/cardTypes";
 import { formatClockTime } from "@/lib/clockTime";
 
@@ -19,18 +18,13 @@ export const MEDIA_SURFACE = `relative w-full overflow-hidden ${ROW_HEIGHT} roun
 
 const PICTURE_TYPES = new Set(["image", "video", "link"]);
 
-/**
- * The colour a picture tile paints before its picture arrives: the card's
- * main colour, as `--tile-color` for the tile's surface.
- */
-export const tileColorStyle = (card: {
+/** The colour a picture tile paints before its picture arrives. */
+export const tileColor = (card: {
   colors?: readonly { hex: string }[] | null;
   type?: string;
-}): CSSProperties | undefined => {
+}): string | undefined => {
   const hex = card.colors?.[0]?.hex;
-  return hex && card.type && PICTURE_TYPES.has(card.type)
-    ? ({ "--tile-color": hex } as CSSProperties)
-    : undefined;
+  return hex && card.type && PICTURE_TYPES.has(card.type) ? hex : undefined;
 };
 
 export const CARD_BADGE =

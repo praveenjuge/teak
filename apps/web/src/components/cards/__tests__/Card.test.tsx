@@ -1,25 +1,11 @@
-import { describe, expect, mock, test } from "bun:test";
-import React, { type ReactNode } from "react";
+import { describe, expect, test } from "bun:test";
+import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-
-const realCardUi = await import("@/components/ui/card");
 
 const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
 const transport = await createAppTransport();
 const renderMarkup = (node: ReactNode) =>
   renderToStaticMarkup(<transport.Provider>{node}</transport.Provider>);
-
-mock.module("@/components/ui/card", () => ({
-  ...realCardUi,
-  Card: ({ children, className, "aria-keyshortcuts": keys }: any) =>
-    React.createElement(
-      "div",
-      { "aria-keyshortcuts": keys, className, "data-card": "" },
-      children
-    ),
-  CardContent: ({ children }: any) =>
-    React.createElement("div", { className: "card-content" }, children),
-}));
 
 const { Card } = await import("../Card");
 

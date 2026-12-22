@@ -1,8 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { IntegrationsSettings } from "@/components/settings/IntegrationsSettings";
 import { SettingsError } from "@/components/settings/SettingsError";
+import { EffectView } from "@/components/ui/EffectView";
 import { loadPageQueries } from "@/lib/pageQueries";
 import { titleHead } from "@/lib/pageTitle";
-import { IntegrationsPage } from "@/screens/SettingsScreen";
 
 export const Route = createFileRoute("/_app/settings/integrations")({
   loader: loadPageQueries,
@@ -12,3 +13,7 @@ export const Route = createFileRoute("/_app/settings/integrations")({
   errorComponent: SettingsError,
   component: IntegrationsPage,
 });
+
+function IntegrationsPage() {
+  return <EffectView component={IntegrationsSettings} props={{}} />;
+}
