@@ -1,6 +1,7 @@
 import { useTranslations } from "@teak/i18n/react";
-import { PanelLeft } from "vadivam-react";
+import { PanelLeft } from "vadivam";
 import { Button } from "@/components/ui/button";
+import { IconSvg } from "@/components/ui/IconSvg";
 import { useOptionalSidebar } from "@/components/ui/sidebar";
 import { cn } from "../../lib/utils";
 
@@ -25,7 +26,7 @@ export function SidebarToggle({ className }: { className?: string }) {
       type="button"
       variant="ghost"
     >
-      <PanelLeft className="size-4" />
+      <IconSvg className="size-4" icon={PanelLeft} />
     </Button>
   );
 }

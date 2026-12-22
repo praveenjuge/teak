@@ -1,5 +1,6 @@
 import { afterEach, expect, mock, test } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
+import { Effect } from "effect";
 import type { Root } from "react-dom/client";
 
 GlobalRegistrator.register({ url: "http://localhost:3000" });
@@ -60,6 +61,9 @@ mock.module("@/components/text-editor", () => ({
     ),
 }));
 
+// A save waits for these; loaded here so a slow import can't outlast settle().
+const { markdownTools } = await import("@/lib/markdownLater");
+await Effect.runPromise(markdownTools);
 const { createRoot } = await import("react-dom/client");
 const { AddCardForm } = await import("../AddCardForm");
 const { ComposerProvider } = await import("../ComposerProvider");

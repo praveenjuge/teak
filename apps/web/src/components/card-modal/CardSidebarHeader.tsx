@@ -9,7 +9,8 @@ import { DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { cardTypeIcons } from "@/lib/cardTypeIcons";
 import { observeIntersection, useScoped } from "@/lib/scoped";
 import { cn } from "../../lib/utils";
-import { SiteFavicon } from "../media";
+import { Favicon } from "../media/Favicon";
+import { getFaviconUrl } from "../media/faviconUrl";
 import { EffectView } from "../ui/EffectView";
 import { Icon } from "../ui/Icon";
 
@@ -161,7 +162,13 @@ export function SidebarTitle({
       <div className="text-muted-foreground flex min-h-5 min-w-0 items-center gap-1.5 text-xs">
         {hostname ? (
           <>
-            <SiteFavicon className="size-3.5" hostname={hostname} />
+            <EffectView
+              component={Favicon}
+              props={{
+                class: "size-3.5",
+                src: getFaviconUrl(hostname) ?? null,
+              }}
+            />
             <span className="min-w-0 truncate" dir="auto">
               {hostname}
             </span>

@@ -2,14 +2,10 @@ import { useIntlLocale, useTranslations } from "@teak/i18n/react";
 import { linkNoteText } from "@teak/shared/markdownPlainText";
 import { sanitizeExternalUrl } from "@teak/shared/utils/safeUrl";
 import { urlHostForDisplay } from "@teak/shared/utils/urlHost";
-import { Effect } from "effect";
-import { useState } from "react";
-import { useMediaUrlRecovery } from "@/components/media";
-import { getFaviconUrl } from "@/components/media/SiteFavicon";
+import { getFaviconUrl } from "@/components/media/faviconUrl";
 import { EffectView } from "@/components/ui/EffectView";
 import type { ClientCard } from "@/lib/cardTypes";
 import { openCardLink, opensThroughLinkCheck } from "@/lib/openCardLink";
-import { fire } from "@/lib/scoped";
 import { US_ENGLISH_LOCALE } from "../../lib/englishTranslators";
 import { formatLinkByline } from "../../lib/linkByline";
 import { resolveLinkTitle } from "../../lib/linkTitle";
@@ -80,7 +76,6 @@ export function LinkPreview({
     title: linkTitle,
   });
   const linkImage = card.linkPreviewImageUrl;
-  const [failedImageUrls, setFailedImageUrls] = useState<string[]>([]);
   const linkMedia = card.linkPreviewMedia ?? [];
 
   const hostname = urlHostForDisplay(card.url);
@@ -95,29 +90,14 @@ export function LinkPreview({
     bylineLocale
   );
   const screenshotUrl = showScreenshot ? shownScreenshotUrl(card) : undefined;
-  const previewImages = [
-    {
-      alt: t("openGraphAlt"),
-      url: linkImage,
-    },
-    {
-      alt: t("screenshotAlt"),
-      url: screenshotUrl,
-    },
-  ];
-  const previewImage = previewImages.find(
-    (image): image is typeof image & { url: string } =>
-      Boolean(image.url) && !failedImageUrls.includes(image.url ?? "")
+  const replaced = card.thumbnailOverridden ? t("imageAlt") : undefined;
+  const images = [
+    { alt: replaced ?? t("openGraphAlt"), url: linkImage },
+    { alt: replaced ?? t("screenshotAlt"), url: screenshotUrl },
+  ].filter((image): image is { alt: string; url: string } =>
+    Boolean(image.url)
   );
-
-  const media = useMediaUrlRecovery({
-    cardId: card.id,
-    src: previewImage?.url,
-  });
   const upload = thumbnail?.uploadingPreviewUrl;
-  const alt = card.thumbnailOverridden
-    ? t("imageAlt")
-    : (previewImage?.alt ?? "");
   const archiveHint =
     linkState?.outcome === "dead"
       ? t("archivedCopyTooltip", {
@@ -132,33 +112,14 @@ export function LinkPreview({
     <EffectView
       component={LinkPreviewView}
       onEmit={(event) => {
-        switch (event._tag) {
-          case "Open":
-            openCardLink(card);
-            break;
-          case "File":
-            thumbnail?.onFile(event.file);
-            break;
-          case "Failed": {
-            const original = previewImage?.url;
-            if (original && event.src === media.src) {
-              fire(
-                Effect.tap(media.retry(event.src), (retrying) =>
-                  Effect.sync(() => {
-                    if (!retrying) {
-                      setFailedImageUrls((urls) => [...urls, original]);
-                    }
-                  })
-                )
-              );
-            }
-            break;
-          }
-          default:
-            break;
+        if (event._tag === "Open") {
+          openCardLink(card);
+        } else {
+          thumbnail?.onFile(event.file);
         }
       }}
       props={{
+        cardId: card.id,
         title: linkTitle,
         description: linkDescription || null,
         hostname: hostname || null,
@@ -170,9 +131,8 @@ export function LinkPreview({
         archiveHint,
         archiveLabel: t("archivedCopy"),
         addImage: thumbnail ? t("addImage") : null,
-        uploading: Boolean(upload),
-        src: upload || media.src || null,
-        alt: upload ? t("uploadingAlt") : alt,
+        upload: upload ? { alt: t("uploadingAlt"), url: upload } : null,
+        images,
         facts:
           card.linkFacts?.map(({ label, value }) => ({
             label,

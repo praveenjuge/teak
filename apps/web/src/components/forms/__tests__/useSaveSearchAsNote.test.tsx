@@ -1,5 +1,6 @@
 import { afterEach, expect, mock, test } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
+import { Effect } from "effect";
 import type { Root } from "react-dom/client";
 
 if (!GlobalRegistrator.isRegistered) {
@@ -28,6 +29,9 @@ mock.module("@/components/ui/toast", () => ({
   }),
 }));
 
+// A save waits for these; loaded here so a slow import can't outlast settle().
+const { markdownTools } = await import("@/lib/markdownLater");
+await Effect.runPromise(markdownTools);
 const { act } = await import("react");
 const { createRoot } = await import("react-dom/client");
 const { useSaveSearchAsNote } = await import("../useSaveNote");

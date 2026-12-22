@@ -7,7 +7,7 @@ import {
 } from "@teak/shared/constants";
 import { Effect } from "effect";
 import { useMemo, useRef, useState } from "react";
-import { Maximize2 } from "vadivam-react";
+import { Maximize2 } from "vadivam";
 import { useGlobalFileDrop } from "@/components/providers/GlobalFileDropProvider";
 import {
   MarkdownTextEditor,
@@ -15,6 +15,7 @@ import {
 } from "@/components/text-editor";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { IconSvg } from "@/components/ui/IconSvg";
 import { toast } from "@/components/ui/toast";
 import { useUpgradeAction } from "@/hooks/useUpgradeAction";
 import { v1Mutation } from "@/lib/appQueries";
@@ -210,33 +211,33 @@ export function AddCardForm({
       );
     });
 
+  // The draft is read once the Markdown tools are here, and cleared in the
+  // same turn, so saving again while they load finds nothing left to save.
   const submitTextCard = (): Effect.Effect<boolean> =>
-    Effect.suspend(() => {
+    Effect.flatMap(markdownTools, (tools) => {
       const submittedContent = latestContent();
       if (!submittedContent.trim()) {
         return Effect.succeed(false);
       }
-      return Effect.flatMap(markdownTools, (tools) => {
-        const links = tools.extractLinkList(submittedContent);
-        if (links) {
-          return submitLinkList(submittedContent, links);
-        }
-        if (!canCreateCard) {
-          showUpgradeToast();
-          return Effect.succeed(false);
-        }
-        resetDraft();
-        return whileSaving(
-          saveNote(submittedContent, {
-            onNotSaved: () => restoreDraft(submittedContent),
-            onRestored: () => {
-              if (latestContent().trim() === submittedContent.trim()) {
-                resetDraft();
-              }
-            },
-          })
-        );
-      });
+      const links = tools.extractLinkList(submittedContent);
+      if (links) {
+        return submitLinkList(submittedContent, links);
+      }
+      if (!canCreateCard) {
+        showUpgradeToast();
+        return Effect.succeed(false);
+      }
+      resetDraft();
+      return whileSaving(
+        saveNote(submittedContent, {
+          onNotSaved: () => restoreDraft(submittedContent),
+          onRestored: () => {
+            if (latestContent().trim() === submittedContent.trim()) {
+              resetDraft();
+            }
+          },
+        })
+      );
     });
 
   const handleTextSubmit = (e: React.FormEvent) => {
@@ -322,7 +323,7 @@ export function AddCardForm({
                       type="button"
                       variant="outline"
                     >
-                      <Maximize2 className="size-4" />
+                      <IconSvg className="size-4" icon={Maximize2} />
                     </Button>
                   </ShortcutTooltip>
                   <Button

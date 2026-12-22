@@ -1,7 +1,8 @@
 import { useTranslations } from "@teak/i18n/react";
 import { useRef } from "react";
-import { Maximize2 } from "vadivam-react";
+import { Maximize2 } from "vadivam";
 import { MarkdownTextEditor } from "@/components/text-editor";
+import { IconSvg } from "@/components/ui/IconSvg";
 import { toast } from "@/components/ui/toast";
 import type { ClientCard, GetCurrentValue } from "@/lib/cardTypes";
 import { listen, useScoped } from "@/lib/scoped";
@@ -101,7 +102,7 @@ export function TextPreview({
             type="button"
             variant="ghost"
           >
-            <Maximize2 className="size-4" />
+            <IconSvg className="size-4" icon={Maximize2} />
           </Button>
         </ShortcutTooltip>
       )}

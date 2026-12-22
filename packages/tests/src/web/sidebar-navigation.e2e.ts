@@ -111,7 +111,14 @@ test("the collapsed sidebar is remembered across reloads", async ({
   await reloadApp(browser);
   await expectVault({ browser, screen });
   await expect(sidebar).toHaveAttribute("data-state", "collapsed");
+  // Collapsed, a link shows only its icon, so hovering it names it.
+  const tooltip = browser.locator(
+    '[data-slot="tooltip-content"][data-open]:has-text("Trash")'
+  );
+  await screen.getByRole("link", "Trash").hover();
+  await expect(tooltip).toBeVisible();
   await screen.getByRole("link", "Trash").click();
+  await expect(tooltip).toHaveCount(0);
   await expect(screen.getByPlaceholder("Search Trash")).toBeVisible();
 });
 
@@ -135,8 +142,10 @@ test("on a phone the sidebar is a drawer that closes after navigating", async ({
   });
   await toggle.click();
   await expect(drawer).toBeVisible({ timeout: 30_000 });
+  await expect(drawer.getByRole("link", "Everything")).toBeFocused();
   await browser.keyboard.press("Escape");
   await expect(drawer).toHaveCount(0);
+  await expect(toggle).toBeFocused();
 
   await screen.getByRole("button", "Toggle sidebar").click();
   await drawer.getByRole("link", "Archive").click();

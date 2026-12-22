@@ -95,7 +95,6 @@
     "icu-minify": "4.14.9",
     "use-intl": "4.14.9",
     "vadivam": "^0.0.83",
-    "vadivam-react": "^0.0.83",
     "vite": "8.3.8",
     "wrangler": "^4.166.0"
   },

@@ -3,9 +3,10 @@ import type { CardType } from "@teak/shared/constants";
 import { Effect } from "effect";
 import { type ReactNode, useId, useMemo, useState } from "react";
 import { flushSync } from "react-dom";
-import { Search } from "vadivam-react";
+import { Search } from "vadivam";
 import { Button } from "@/components/ui/button";
 import { effectIsland } from "@/components/ui/EffectIsland";
+import { IconSvg } from "@/components/ui/IconSvg";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { cn } from "@/lib/utils";
 import type { LibrarySort } from "../../lib/searchUrlState";
@@ -235,7 +236,7 @@ export function SearchBar(props: SearchBarProps) {
             type="button"
             variant="ghost"
           >
-            <Search className="size-4" />
+            <IconSvg className="size-4" icon={Search} />
           </Button>
           {mobileOpen ? (
             <Button

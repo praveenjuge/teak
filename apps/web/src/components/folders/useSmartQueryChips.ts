@@ -5,22 +5,9 @@ import {
   type SearchQualifier,
   searchExpressionParts,
 } from "@teak/shared";
-import {
-  Aperture,
-  Archive,
-  Banknote,
-  CircleSlash,
-  Folder,
-  Globe,
-  Parentheses,
-  ScanText,
-  Search,
-  Sparkles,
-  Star,
-  Tag,
-} from "vadivam";
-import { cardTypeIcons } from "@/lib/cardTypeIcons";
+import { Search } from "vadivam";
 import { cn } from "../../lib/utils";
+import { filterIcons } from "../search/filterChips";
 import {
   describeKeywordChip,
   describeQualifierChip,
@@ -33,21 +20,7 @@ export interface SmartFolderQueryProps {
   query: string;
 }
 
-export const smartQueryIcons = {
-  ...cardTypeIcons,
-  tag: Tag,
-  site: Globe,
-  folder: Folder,
-  is: Star,
-  like: Sparkles,
-  mood: Aperture,
-  price: Banknote,
-  ocr: ScanText,
-  archived: Archive,
-  missing: CircleSlash,
-  group: Parentheses,
-  words: Search,
-};
+export const smartQueryIcons = { ...filterIcons, words: Search };
 function qualifierIcon(q: SearchQualifier): keyof typeof smartQueryIcons {
   if (q.key === "type") {
     return q.value;

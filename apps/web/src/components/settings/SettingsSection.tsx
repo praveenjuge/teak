@@ -1,6 +1,4 @@
-import type { ComponentProps, ReactNode } from "react";
-import { ArrowUpRight, ChevronRight, type VadivamIcon } from "vadivam-react";
-import { AppLink } from "@/components/AppLink";
+import type { ReactNode } from "react";
 import { cn } from "../../lib/utils";
 
 export function SettingsPageIntro({ title }: { title: string }) {
@@ -54,44 +52,6 @@ export function SettingsCaption({
       )}
       {action}
     </div>
-  );
-}
-
-const TILE_TONES = {
-  amber: "bg-amber-500 text-white",
-  blue: "bg-blue-500 text-white",
-  cyan: "bg-cyan-600 text-white",
-  emerald: "bg-emerald-500 text-white",
-  gray: "bg-zinc-500 text-white",
-  indigo: "bg-indigo-500 text-white",
-  muted: "bg-muted text-muted-foreground",
-} as const;
-
-export type SettingsTileTone = keyof typeof TILE_TONES;
-
-export function SettingsTile({
-  className,
-  icon: Icon,
-  size = "md",
-  tone = "muted",
-}: {
-  className?: string;
-  icon: VadivamIcon;
-  size?: "sm" | "md";
-  tone?: SettingsTileTone;
-}) {
-  return (
-    <span
-      aria-hidden
-      className={cn(
-        "flex shrink-0 items-center justify-center",
-        size === "sm" ? "size-[22px] rounded-md" : "size-7 rounded-lg",
-        TILE_TONES[tone],
-        className
-      )}
-    >
-      <Icon className={size === "sm" ? "size-3.5" : "size-4"} strokeWidth={2} />
-    </span>
   );
 }
 
@@ -153,70 +113,6 @@ export function SettingsRow({
         </div>
       ) : null}
     </div>
-  );
-}
-
-const LINK_ROW =
-  "flex min-h-12 items-center justify-between gap-4 px-4 py-2.5 outline-none transition-colors hover:bg-accent/50 focus-visible:bg-accent/50";
-
-/** A row that opens another page; external links open in a new tab. */
-export function SettingsLinkRow({
-  description,
-  external = false,
-  href,
-  icon,
-  label,
-  value,
-  ...props
-}: {
-  description?: ReactNode;
-  external?: boolean;
-  href: string;
-  icon?: ReactNode;
-  label: ReactNode;
-  value?: ReactNode;
-} & Omit<ComponentProps<"a">, "href">) {
-  const body = (
-    <>
-      <span className="flex min-w-0 flex-1 items-center gap-3">
-        {icon}
-        <span className="min-w-0 flex-1">
-          <span className="block text-sm leading-5">{label}</span>
-          {description ? (
-            <span className="text-muted-foreground block text-[13px] leading-5 break-words">
-              {description}
-            </span>
-          ) : null}
-        </span>
-      </span>
-      {/* Paints nothing in a flex row; keeps label and value apart in the row's text. */}{" "}
-      <span className="text-muted-foreground flex shrink-0 items-center gap-1.5 text-sm">
-        {value}
-        {external ? (
-          <ArrowUpRight className="size-3.5" />
-        ) : (
-          <ChevronRight className="size-4 opacity-70" />
-        )}
-      </span>
-    </>
-  );
-  if (external) {
-    return (
-      <a
-        className={LINK_ROW}
-        href={href}
-        rel="noopener"
-        target="_blank"
-        {...props}
-      >
-        {body}
-      </a>
-    );
-  }
-  return (
-    <AppLink className={LINK_ROW} href={href} {...props}>
-      {body}
-    </AppLink>
   );
 }
 

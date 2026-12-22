@@ -2,7 +2,8 @@ import { useTranslations } from "@teak/i18n/react";
 import { Effect } from "effect";
 import type { PointerEvent } from "react";
 import { useCallback, useRef, useState } from "react";
-import { Play } from "vadivam-react";
+import { Play } from "vadivam";
+import { IconSvg } from "@/components/ui/IconSvg";
 import { resource, useScoped } from "@/lib/scoped";
 import { ResilientMediaImage } from "../../media";
 import { CARD_BADGE, MEDIA_SURFACE, mediaAspectRatio } from "../cardDisplay";
@@ -24,7 +25,11 @@ interface GridVideoPreviewProps {
 function PlayOverlay({ durationLabel }: { durationLabel?: string }) {
   return (
     <div className={CARD_BADGE}>
-      <Play aria-hidden="true" className="size-2.5 fill-current" />
+      <IconSvg
+        aria-hidden="true"
+        className="size-2.5 fill-current"
+        icon={Play}
+      />
       {durationLabel}
     </div>
   );
@@ -371,7 +376,7 @@ export function GridVideoPreview({
       className={`${MEDIA_SURFACE} flex items-center justify-center bg-black text-white`}
       style={{ aspectRatio }}
     >
-      <Play className="size-6 text-white" />
+      <IconSvg className="size-6 text-white" icon={Play} />
     </div>
   );
 }

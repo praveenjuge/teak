@@ -1,7 +1,8 @@
 import { Effect, Stream } from "effect";
 import * as Sortable from "effect/ui/kit/Sortable";
 import type { ReactNode } from "react";
-import { GripVertical } from "vadivam-react";
+import { GripVertical } from "vadivam";
+import { IconSvg } from "@/components/ui/IconSvg";
 import { listen } from "@/lib/scoped";
 import { stripItemClass } from "./stripItem";
 
@@ -24,7 +25,7 @@ export function SortableItem({
         aria-hidden
         className="bg-background/90 text-muted-foreground absolute bottom-1 left-1 z-10 hidden size-9 touch-none items-center justify-center rounded-full shadow-xs [@media(any-pointer:coarse)]:flex"
       >
-        <GripVertical className="size-4" />
+        <IconSvg className="size-4" icon={GripVertical} />
       </span>
     </li>
   );

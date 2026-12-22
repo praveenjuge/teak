@@ -14,7 +14,6 @@ import {
   useCallback,
   useContext,
   useMemo,
-  useState,
 } from "react";
 import {
   allowPseudoLocale,
@@ -22,6 +21,7 @@ import {
   writeLocaleCookie,
 } from "@/lib/locale";
 import { useScoped } from "@/lib/scoped";
+import { useSharedLocale } from "./useSharedLocale";
 
 interface LocaleSwitch {
   locale: UiLocale;
@@ -39,7 +39,7 @@ export function LocaleProvider({
   initialLocale: UiLocale;
   initialMessages: PartialMessages;
 }) {
-  const [state, setState] = useState({
+  const [state, setState] = useSharedLocale({
     locale: initialLocale,
     messages: initialMessages,
   });
@@ -60,7 +60,7 @@ export function LocaleProvider({
           setState({ locale: next, messages });
         })
       ),
-    []
+    [setState]
   );
 
   useScoped(

@@ -1,15 +1,10 @@
-import {
-  englishMessages,
-  htmlLang,
-  loadMessages,
-  type PartialMessages,
-  type UiLocale,
-} from "@teak/i18n";
+import { englishMessages, htmlLang, loadMessages } from "@teak/i18n";
 import { I18nProvider } from "@teak/i18n/react";
 import { Effect } from "effect";
-import { type ReactNode, useState } from "react";
+import type { ReactNode } from "react";
 import { readLocaleCookie } from "@/lib/locale";
 import { useScoped } from "@/lib/scoped";
+import { useSharedLocale } from "./useSharedLocale";
 
 /**
  * The language for pages outside the signed-in app (the 404 page and the
@@ -17,10 +12,10 @@ import { useScoped } from "@/lib/scoped";
  * English first, since the server renders them without the cookie.
  */
 export function CookieLocaleProvider({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<{
-    locale: UiLocale;
-    messages: PartialMessages;
-  }>({ locale: "en", messages: englishMessages });
+  const [state, setState] = useSharedLocale({
+    locale: "en",
+    messages: englishMessages,
+  });
 
   useScoped(() => {
     const locale = readLocaleCookie();
@@ -37,7 +32,7 @@ export function CookieLocaleProvider({ children }: { children: ReactNode }) {
       Effect.ignore,
       Effect.forkScoped
     );
-  }, []);
+  }, [setState]);
 
   return (
     <I18nProvider locale={state.locale} messages={state.messages}>

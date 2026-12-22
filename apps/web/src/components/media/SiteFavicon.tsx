@@ -1,16 +1,8 @@
-import { siteIconUrl } from "@teak/shared/files/siteIcons";
 import { useState } from "react";
-import { Globe } from "vadivam-react";
-import { filesOrigin } from "@/lib/public-env";
+import { Globe } from "vadivam";
+import { IconSvg } from "@/components/ui/IconSvg";
 import { cn } from "@/lib/utils";
-
-/**
- * A site's icon, from the files host (which asks Google once and keeps
- * it), so the browser never tells a third party what was saved.
- */
-export function getFaviconUrl(hostname?: string): string | undefined {
-  return siteIconUrl(filesOrigin(), hostname);
-}
+import { getFaviconUrl } from "./faviconUrl";
 
 export function SiteFavicon({
   className,
@@ -23,12 +15,13 @@ export function SiteFavicon({
   const src = getFaviconUrl(hostname);
   if (!src || failedFor === src) {
     return (
-      <Globe
+      <IconSvg
         aria-hidden="true"
         className={cn(
           "text-muted-foreground fallback:size-3.5 shrink-0",
           className
         )}
+        icon={Globe}
       />
     );
   }

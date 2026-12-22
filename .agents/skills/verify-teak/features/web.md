@@ -303,7 +303,7 @@ Preconditions: no seed makes the `card-links` and `backlinks` packs ("Before dri
 
 Steps:
 
-- **Ranking and room for Save.** With "verify-<run-id>-1" and "verify-<run-id>-12.txt", `[[verify-<run-id>-1` lists the first first. "Save" stays uncovered while the list is open (also at 390 px): the list stops above it or opens above the caret.
+- **Ranking and room for Save.** With "verify-<run-id>-1" and "verify-<run-id>-12.txt", `[[verify-<run-id>-1` lists the first first. "Save" stays uncovered while the list is open (also at 390 px): the list stops above it or opens above the caret. In the library, the `/` and `[[` lists open over the cards beside the composer.
 - **Missing.** `#scenario-card-links` → "Broken links": pills for the trashed card, "Gone" and "Someone else's" read "Missing card". Restoring "Trashed target" brings its title back; trash it again.
 - **Linked from.** `#scenario-backlinks` → "Hub with 60 backlinks": 50 notes and "and more", the archived source included, the trashed one not; a row opens.
 - **Tiles.** "Links to itself" reads "Links to itself: Me", no `teak:`. `garden plan` finds the linking note.

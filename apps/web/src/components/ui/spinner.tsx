@@ -1,5 +1,6 @@
 import { useTranslations } from "@teak/i18n/react";
-import { LoaderCircleIcon } from "vadivam-react";
+import { LoaderCircle } from "vadivam";
+import { IconSvg } from "@/components/ui/IconSvg";
 
 import { cn } from "../../lib/utils";
 
@@ -10,9 +11,10 @@ interface SpinnerProps {
 function Spinner({ className }: SpinnerProps) {
   const t = useTranslations("ui");
   return (
-    <LoaderCircleIcon
+    <IconSvg
       aria-label={t("loading")}
       className={cn("fallback:size-4 animate-spin", className)}
+      icon={LoaderCircle}
       role="status"
     />
   );

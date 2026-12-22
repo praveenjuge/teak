@@ -1,8 +1,9 @@
 import { useLocation } from "@tanstack/react-router";
-import { PanelLeft, Search } from "vadivam-react";
+import { PanelLeft, Search } from "vadivam";
 import { CardsGridSkeleton } from "@/components/feedback/CardSkeleton";
 import { LogoMark } from "@/components/LogoMark";
 import { searchFieldClassName } from "@/components/search/searchFieldClass";
+import { IconSvg } from "@/components/ui/IconSvg";
 import { Skeleton } from "@/components/ui/skeleton";
 import { isSettingsPath } from "@/lib/settingsSections";
 import { SettingsPageSkeleton } from "../settings/SettingsPageSkeleton";
@@ -54,13 +55,16 @@ function LibraryHeaderSkeleton() {
     >
       <div className="flex min-w-0 items-center gap-2">
         <span className="text-muted-foreground -ml-2 flex size-8 shrink-0 items-center justify-center md:hidden">
-          <PanelLeft className="size-4" />
+          <IconSvg className="size-4" icon={PanelLeft} />
         </span>
         <Skeleton className="h-5 w-24" />
       </div>
       <div className="relative min-w-0 flex-1 max-sm:hidden">
         <div className={searchFieldClassName}>
-          <Search className="text-muted-foreground size-4 shrink-0" />
+          <IconSvg
+            className="text-muted-foreground size-4 shrink-0"
+            icon={Search}
+          />
         </div>
       </div>
     </div>

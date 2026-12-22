@@ -1,4 +1,12 @@
-import { Cause, Effect, Fiber, Option, Schedule, Semaphore } from "effect";
+import {
+  Cause,
+  Effect,
+  Exit,
+  Fiber,
+  Option,
+  Schedule,
+  Semaphore,
+} from "effect";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
 import * as AtomRegistry from "effect/reactivity/AtomRegistry";
@@ -286,6 +294,10 @@ export interface DehydratedEntry {
   readonly updatedAt: number;
 }
 
+/** The store a registry belongs to, for Atoms derived from its reads. */
+export const appStoreAtom: Atom.Writable<AppStore | null> =
+  Atom.make<AppStore | null>(null).pipe(Atom.keepAlive);
+
 export class AppStore {
   readonly registry: AtomRegistry.AtomRegistry;
   /** Key-based invalidation: see `StorePolicies.keysOf`. */
@@ -303,6 +315,7 @@ export class AppStore {
   ) {
     this.policies = policies;
     this.registry = options.registry ?? AtomRegistry.make();
+    this.registry.set(appStoreAtom, this);
   }
 
   /**
@@ -829,3 +842,56 @@ const stopWaiting = (result: AsyncResult.AsyncResult<unknown, unknown>) => {
 
 const joined = (read: Fiber.Fiber<void, unknown> | undefined) =>
   read ? Fiber.join(read) : Effect.void;
+
+/** One write, with its optimistic update, scope and refresh. */
+export const mutation = <Result, Variables, OnMutate>(
+  store: AppStore,
+  options: MutationOptions<Result, Variables, OnMutate>,
+  variables: Variables
+): Effect.Effect<Result, unknown> =>
+  Effect.suspend(() => {
+    const context: MutationContext = { client: store };
+    store.mutationStarted(options.meta, variables);
+    const onMutateResult = options.onMutate?.(variables, context);
+    return store
+      .inScope(
+        options.scope?.id,
+        Effect.suspend(() => options.mutationFn(variables, context))
+      )
+      .pipe(
+        Effect.onExit((exit) =>
+          Effect.sync(() => {
+            if (Exit.isSuccess(exit)) {
+              options.onSuccess?.(
+                exit.value,
+                variables,
+                onMutateResult,
+                context
+              );
+              store.mutationSettled(options.meta, {
+                result: exit.value,
+                variables,
+              });
+              options.onSettled?.(
+                exit.value,
+                null,
+                variables,
+                onMutateResult,
+                context
+              );
+              return;
+            }
+            const error = Cause.squash(exit.cause);
+            options.onError?.(error, variables, onMutateResult, context);
+            store.mutationSettled(options.meta, { failed: true, variables });
+            options.onSettled?.(
+              undefined,
+              error,
+              variables,
+              onMutateResult,
+              context
+            );
+          })
+        )
+      );
+  });

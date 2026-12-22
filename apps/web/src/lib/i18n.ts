@@ -1,0 +1,46 @@
+import {
+  createTeakTranslator,
+  intlLocale,
+  type TeakNamespace,
+  type TeakTranslator,
+  type UiLocale,
+  withEnglishFallback,
+} from "@teak/i18n";
+import * as Atom from "effect/reactivity/Atom";
+import * as UiAtom from "effect/ui/UiAtom";
+import { type LocaleState, localeAtom } from "./localeAtom";
+
+export interface Translations {
+  /** For `Intl`: undefined in English, so dates follow the browser. */
+  readonly intl: string | undefined;
+  readonly locale: UiLocale;
+  /** One namespace's messages: `h.reads.i18n.t("settings.export")("title")`. */
+  readonly t: <const N extends TeakNamespace>(
+    namespace: N
+  ) => TeakTranslator<N>;
+}
+
+export const makeTranslations = ({
+  locale,
+  messages,
+}: LocaleState): Translations => {
+  const all = withEnglishFallback(messages);
+  const made = new Map<string, unknown>();
+  return {
+    locale,
+    intl: intlLocale(locale),
+    t: <const N extends TeakNamespace>(namespace: N) => {
+      const translator =
+        made.get(namespace) ?? createTeakTranslator(locale, all, namespace);
+      made.set(namespace, translator);
+      return translator as TeakTranslator<N>;
+    },
+  };
+};
+
+export const translationsAtom = Atom.make((get) =>
+  makeTranslations(get(localeAtom))
+).pipe(Atom.keepAlive);
+
+/** What a component lists in `reads` to show text in the app's language. */
+export const I18n = UiAtom.share(translationsAtom, { name: "I18n" });
