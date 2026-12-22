@@ -68,14 +68,14 @@ const codeSplitting = {
     // modules at the top, so the `effect` group would claim them as
     // first-load modules and ship whatever the lazy offline journal uses
     // (~13 KB gz). They go to a lazy chunk instead, with the few lazy-only
-    // modules they import (Cache, FiberMap...): left behind in the journal's
+    // modules they import (Cache, Random...): left behind in the journal's
     // chunk, the two chunks would import each other and fail at load.
     // Not recursive, or the group would take all of Effect with it.
     {
       name: "effect-lazy",
       includeDependenciesRecursively: false,
       priority: 35,
-      test: /node_modules[\\/]effect[\\/]dist[\\/]((crypto|eventlog|jose)[\\/]|(Cache|FiberHandle|FiberMap|Random|rpc[\\/]RpcMiddleware)\.js$)/,
+      test: /node_modules[\\/]effect[\\/]dist[\\/]((crypto|eventlog|jose)[\\/]|(Cache|FiberHandle|Random|rpc[\\/]RpcMiddleware)\.js$)/,
     },
     initialGroup("effect", /node_modules[\\/](effect|@effect)[\\/]/, 30),
     initialGroup(

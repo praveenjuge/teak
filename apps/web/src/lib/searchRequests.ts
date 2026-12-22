@@ -59,6 +59,8 @@ const requested = <State>(
     const previous = get.self<State>();
     let state = start(previous._tag === "Some" ? previous.value : undefined);
     if (store && typeof window !== "undefined") {
+      // Starts just after: asking changes the store, and doing that while this
+      // Atom is still being made would make it again, without end.
       get.addFinalizer(
         runInScope(
           request(store, (next) =>
@@ -66,7 +68,7 @@ const requested = <State>(
               state = next(state);
               get.setSelf(state);
             })
-          ).pipe(Effect.forkScoped({ startImmediately: true }))
+          ).pipe(Effect.forkScoped)
         )
       );
     }
