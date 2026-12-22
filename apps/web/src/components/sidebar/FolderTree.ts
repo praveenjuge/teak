@@ -381,7 +381,7 @@ export const FolderTree = Html.component({
                 .children(String(count)),
             model.menuLoaded
               ? FolderMenu(h, {
-                  key: "menu",
+                  key: `menu-${id}`,
                   props: { color: color ?? null, label, mobile, open, smart },
                   onEmit: {
                     PickedColor: (event) =>

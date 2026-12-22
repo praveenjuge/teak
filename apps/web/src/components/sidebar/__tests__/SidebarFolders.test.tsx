@@ -97,6 +97,22 @@ test("folders that fail to load leave the rest of the sidebar standing", async (
   expect(captured).toHaveLength(1);
 });
 
+test("opening one folder's menu leaves the other folders in place", async () => {
+  await render("/", {
+    items: [folder, { ...folder, id: "recipes", name: "Recipes" }],
+  });
+  await click(
+    document.querySelector<HTMLElement>('[aria-label="More for Recipes"]')
+  );
+  await act(transport.settle);
+  expect(document.querySelectorAll('a[href*="/f/"]')).toHaveLength(2);
+  expect(
+    document
+      .querySelector('[aria-label="More for Recipes"]')
+      ?.getAttribute("aria-expanded")
+  ).toBe("true");
+});
+
 test("the open folder is deleted only once its page has been left", async () => {
   const { router, show } = await render("/f/travel", { items: [folder] });
   await click(
