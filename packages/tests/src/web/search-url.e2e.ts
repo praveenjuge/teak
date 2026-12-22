@@ -208,6 +208,9 @@ test("a search with commas or colons in its address opens", async ({
   await expect(
     screen.getByRole("button", "Remove type Image", { exact: false })
   ).toBeVisible({ timeout: 30_000 });
+  await expect(
+    screen.getByRole("button", "Remove type Link", { exact: false })
+  ).toBeVisible();
 
   await gotoApp(browser, "/?q=red,%20oak%20is:favorite");
   await expect
