@@ -90,3 +90,31 @@ test("cards open and act, but can't be picked", async () => {
     path: "setCardPinned",
   });
 });
+
+test("an unpinned card passes the focus on, and takes it in the grid once the row is gone", async () => {
+  await mount(["a", "b", "c"]);
+  const grid = document.body.appendChild(document.createElement("div"));
+  grid.dataset.slot = "card-grid";
+  const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 60));
+  await act(() => tile("b").focus());
+  await show(["a", "c"]);
+  await settle();
+  expect(document.activeElement).toBe(tile("c"));
+  await show(["a"]);
+  await settle();
+  expect(document.activeElement).toBe(tile("a"));
+  grid.innerHTML = '<div data-card-id="a" tabindex="-1"></div>';
+  await show([]);
+  await settle();
+  expect(document.activeElement).toBe(grid.firstElementChild);
+});
+
+test("a card that leaves the row while the focus is elsewhere leaves it there", async () => {
+  await mount(["a", "b"]);
+  const field = document.body.appendChild(document.createElement("input"));
+  await act(() => tile("a").focus());
+  await act(() => field.focus());
+  await show(["b"]);
+  await new Promise<void>((resolve) => setTimeout(resolve, 60));
+  expect(document.activeElement).toBe(field);
+});

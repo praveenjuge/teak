@@ -149,6 +149,21 @@ test("a card unpinned while open stays on the page and takes the focus back", as
   await expect
     .poll(async () => (await library.client.cards.get(id)).isPinned)
     .toBe(false);
+
+  // From the row itself, with the key and from the card's own menu.
+  for (const unpin of [
+    () => browser.keyboard.press("p"),
+    async () => {
+      await browser.keyboard.press("Shift+F10");
+      await screen.getByRole("menuitem", "Unpin", { exact: false }).click();
+    },
+  ]) {
+    await toggleAndClose("Pin to top");
+    await expect(strip.getByRole("button", `Text: ${title}`)).toBeFocused();
+    await unpin();
+    await expect(strip).toBeHidden();
+    await expect(card).toBeFocused();
+  }
 });
 
 test("a 13th pin is refused with a message", async ({
