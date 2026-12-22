@@ -7,7 +7,6 @@ import { onDemand } from "@/lib/lazyWithPreload";
 import { attempt } from "@/lib/scoped";
 import { addCardActions, addStateAtom, answerLibraryCommands } from "./addCard";
 import { ComposerProvider } from "./ComposerProvider";
-import { NewButton } from "./NewButton";
 import { recorderAtom, runRecorder } from "./recorder";
 
 const RecordingDialog = onDemand<{ open: boolean }>(
@@ -54,14 +53,3 @@ export const useAddCardControls = () => ({
   ...useAtomValue(addStateAtom),
   ...useAddCardActions(),
 });
-
-export function AddCardButton() {
-  const actions = useAddCardActions();
-  return (
-    <EffectView
-      component={NewButton}
-      onEmit={({ value }) => actions[value]()}
-      props={{}}
-    />
-  );
-}

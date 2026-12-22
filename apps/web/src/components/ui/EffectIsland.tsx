@@ -4,6 +4,8 @@ import type * as BrowserHost from "effect/ui/html/BrowserHost";
 import type * as Html from "effect/ui/html/Html";
 import type * as View from "effect/ui/View";
 import { type ReactNode, useId, useRef, useState } from "react";
+import type { AppServices } from "@/lib/appStore/ui";
+import { useAppServices } from "@/lib/appStore/useAppServices";
 import { onlineRetry } from "@/lib/onlineRetry";
 import { listen, useElementScope, useScopedLayout } from "@/lib/scoped";
 
@@ -15,7 +17,16 @@ type RootComponent<
   Events,
   V extends View.Elements,
   L,
-> = Component.Members<Name, Props, Model, Msg, Events, Html.Host, V, L> &
+> = Component.Members<
+  Name,
+  Props,
+  Model,
+  Msg,
+  Events,
+  Html.Host | AppServices,
+  V,
+  L
+> &
   BrowserHost.HtmlRoot<V>;
 
 interface IslandProps<Props, Events> {
@@ -77,6 +88,7 @@ export function effectIsland<
   // biome-ignore lint/correctness/noComponentHookFactories: effectIsland runs once per component at module level.
   return function EffectIsland({ onEmit, props }) {
     const key = useId();
+    const services = useAppServices();
     const latest = useRef({ onEmit, props });
     latest.current = { onEmit, props };
     const update = useRef<((next: Props) => void) | undefined>(undefined);
@@ -121,8 +133,8 @@ export function effectIsland<
               update.current = undefined;
             })
           );
-        }),
-      [key]
+        }).pipe(Effect.provideContext(services)),
+      [key, services]
     );
     useScopedLayout(() => Effect.sync(() => update.current?.(props)), [props]);
     const [snapshot] = useState(() => {
@@ -130,11 +142,13 @@ export function effectIsland<
         return { content: { __html: "" }, state: undefined };
       }
       const { html, state } = Effect.runSync(
-        server.html.renderToHtml(
-          server.component,
-          props as Component.PropsInput<Props>,
-          { budget: 0, key }
-        )
+        server.html
+          .renderToHtml(
+            server.component,
+            props as Component.PropsInput<Props>,
+            { budget: 0, key }
+          )
+          .pipe(Effect.provideContext(services))
       );
       return {
         content: { __html: html },

@@ -9,12 +9,23 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 const { act } = await import("react");
 const { renderToString } = await import("react-dom/server");
 const { hydrateRoot } = await import("react-dom/client");
-const { SmartFolderQuery } = await import("../SmartFolderQuery");
+const { EffectView } = await import("@/components/ui/EffectView");
+const { SmartQueryChips } = await import("../SmartQueryChips");
+const { smartQueryProps } = await import("../smartQueryProps");
+const { makeTranslations } = await import("@/lib/i18n");
+const { englishMessages } = await import("@teak/i18n");
+const { t } = makeTranslations({ locale: "en", messages: englishMessages });
 
 test("a saved search keeps exclusions and updates missing folders after hydration", async () => {
   const query = 'folder:Design -tag:draft "open source"';
   const view = (names: string[]) => (
-    <SmartFolderQuery folderNames={new Set(names)} inline query={query} />
+    <EffectView
+      component={SmartQueryChips}
+      props={smartQueryProps(
+        { folderNames: new Set(names), inline: true, query },
+        t
+      )}
+    />
   );
   const host = document.body.appendChild(document.createElement("div"));
   let root: Root | undefined;

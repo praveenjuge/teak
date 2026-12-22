@@ -1,6 +1,7 @@
 import { Effect, Record, Schema } from "effect";
 import * as Component from "effect/ui/Component";
 import * as Html from "effect/ui/html/Html";
+import * as HtmlCommand from "effect/ui/html/HtmlCommand";
 import { Autocomplete } from "effect/ui/kit/Autocomplete";
 import * as UiSchema from "effect/ui/UiSchema";
 import { Search, X } from "vadivam";
@@ -33,8 +34,10 @@ const Suggestion = Schema.Struct({
   complete: Schema.Boolean,
   icon: Schema.Literals(Record.keys(suggestionIcons)),
 });
-const Props = Schema.Struct({
+export const SearchFieldProps = Schema.Struct({
   id: Schema.String,
+  /** A phone just opened the search, so the keyboard comes up. */
+  opened: Schema.Boolean,
   query: Schema.String,
   placeholder: Schema.String,
   formLabel: Schema.String,
@@ -51,10 +54,8 @@ const Props = Schema.Struct({
   ),
 });
 
-const Message = UiSchema.TaggedEnum({
-  Open: {},
-  Close: {},
-  ShowOverflow: {},
+/** What the box asks its page for. */
+export const searchFieldEvents = {
   Focus: {},
   Query: { value: Schema.String },
   Pick: { id: Schema.String },
@@ -62,8 +63,18 @@ const Message = UiSchema.TaggedEnum({
   Backspace: {},
   Remove: { key: Schema.String },
   Clear: {},
+};
+const SearchFieldEvent = UiSchema.TaggedEnum(searchFieldEvents);
+const Message = UiSchema.TaggedEnum({
+  ...searchFieldEvents,
+  Open: {},
+  Close: {},
+  ShowOverflow: {},
+  TakeFocus: {},
 });
-type H = Html.H<typeof Message.Type> & { readonly props: typeof Props.Type };
+type H = Html.H<typeof Message.Type> & {
+  readonly props: typeof SearchFieldProps.Type;
+};
 
 const FilterMenu = Component.lazy("FilterMenu", () =>
   Effect.runPromise(
@@ -73,6 +84,8 @@ const FilterMenu = Component.lazy("FilterMenu", () =>
     )
   )
 );
+
+const searchInput = Html.ref("LibrarySearch", "input");
 
 // Declarative WebMCP attributes (draft spec:
 // https://webmachinelearning.github.io/webmcp/); browsers without WebMCP
@@ -189,12 +202,14 @@ const suggestionRow = (h: H, row: typeof Suggestion.Type) => [
  */
 export const SearchField = Html.component({
   name: "SearchField",
-  props: Props,
+  props: SearchFieldProps,
   model: Schema.Struct({ open: Schema.Boolean, overflow: Schema.Boolean }),
   message: Message,
-  events: Message,
+  events: SearchFieldEvent,
 }).make({
   init: () => ({ open: false, overflow: false }),
+  onPropsChange: (props, previous) =>
+    props.opened && !previous.opened ? Message.TakeFocus() : undefined,
   update: ($, message) => {
     switch (message._tag) {
       case "Open":
@@ -203,6 +218,9 @@ export const SearchField = Html.component({
         return $.evolve({ open: false });
       case "ShowOverflow":
         return $.evolve({ overflow: true });
+      case "TakeFocus":
+        // In the tap's own task: phones raise the keyboard only for that.
+        return $.run(HtmlCommand.focus(searchInput, () => Component.noop));
       case "Query":
         return $.evolve({ open: message.value !== "" }).emit(message);
       default:
@@ -258,6 +276,7 @@ export const SearchField = Html.component({
           view: (a) => {
             const input = a.input(
               h.input
+                .ref(searchInput)
                 .attrs({
                   "aria-keyshortcuts": "/",
                   "aria-label": p.placeholder,

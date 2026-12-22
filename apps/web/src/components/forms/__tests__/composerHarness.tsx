@@ -18,7 +18,8 @@ type Transport = Awaited<ReturnType<typeof createAppTransport>>;
 export async function mountComposer(transport: Transport): Promise<Root> {
   const { TestRouter } = await import("@/__tests__/helpers/router");
   const { createRoot } = await import("react-dom/client");
-  const { AddCardForm } = await import("../AddCardForm");
+  const { EffectView } = await import("@/components/ui/EffectView");
+  const { Composer } = await import("../Composer");
   const { ComposerProvider } = await import("../ComposerProvider");
   const container = document.createElement("div");
   document.body.append(container);
@@ -28,7 +29,10 @@ export async function mountComposer(transport: Transport): Promise<Root> {
       <TestRouter>
         <transport.Provider>
           <ComposerProvider>
-            <AddCardForm onOpenCard={() => undefined} />
+            <EffectView
+              component={Composer}
+              props={{ autoFocus: false, onOpenCard: () => undefined }}
+            />
           </ComposerProvider>
         </transport.Provider>
       </TestRouter>
