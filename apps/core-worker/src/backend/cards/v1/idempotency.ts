@@ -5,7 +5,6 @@ import {
   asGlobalFailure,
   type GlobalDatabaseFailed,
 } from "../../../services/globalDatabase";
-import { runRejectingAsThrown } from "../../background/causeMessage";
 import type { GlobalDb } from "../../reads/context";
 import type { V1Answer } from "../../reads/v1/envelope";
 import { newDocumentId } from "../../writes/store";
@@ -208,17 +207,3 @@ export const idempotently = <A, E>(
     );
     return { status: 200, body };
   }).pipe(Effect.withSpan("idempotently"));
-
-export const respondIdempotently = (
-  db: GlobalDb,
-  args: Parameters<typeof idempotently>[1],
-  run: (committed: () => void) => PromiseLike<unknown>
-): Promise<V1Answer> =>
-  runRejectingAsThrown(
-    idempotently(db, args, (committed) =>
-      Effect.tryPromise({
-        try: () => run(committed),
-        catch: (error): unknown => error,
-      })
-    )
-  );

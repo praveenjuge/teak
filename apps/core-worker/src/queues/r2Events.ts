@@ -13,7 +13,7 @@ import {
 import { errorMessage } from "../errors";
 import type { FilesOpOutcome } from "../protocol";
 import { Queues } from "../services";
-import { callFilesOp } from "../workflows/filesOps";
+import { filesOp, filesOpCause } from "../workflows/filesOps";
 import type { BackgroundEnv } from "../workflows/runtime";
 
 const R2EventNotification = Schema.Struct({
@@ -194,11 +194,13 @@ export const sweepStalePendingUploads = Effect.fnUntraced(function* (
       if (clock() >= deadline) {
         return { complete: false, deleted };
       }
-      const outcome: FilesOpOutcome<CleanupPage> = yield* r2(() =>
-        callFilesOp(env, {
-          op: "cleanup-stale-pending-uploads",
-          params: { prefix, ...(cursor ? { cursor } : {}) },
-        })
+      const outcome: FilesOpOutcome<CleanupPage> = yield* filesOp(env, {
+        op: "cleanup-stale-pending-uploads",
+        params: { prefix, ...(cursor ? { cursor } : {}) },
+      }).pipe(
+        Effect.mapError(
+          (error) => new PendingCleanupFailed({ cause: filesOpCause(error) })
+        )
       );
       if (outcome.kind !== "ok") {
         return yield* new PendingCleanupFailed({

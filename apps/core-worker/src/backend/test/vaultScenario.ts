@@ -1,5 +1,6 @@
 import { Database } from "bun:sqlite";
 import { Effect } from "effect";
+import { globalSqlClient } from "../../services/globalDatabase";
 import type { StoredDocument } from "../documents/codec";
 import { encodeDocument } from "../documents/codec";
 import { globalStore } from "../documents/store";
@@ -101,7 +102,11 @@ export const scenario = (): Promise<Scenario> =>
               stores.vault.readCache?.written(table);
               return;
             }
-            const result = yield* globalStore.write(d1, codecFor(spec), rows);
+            const result = yield* globalStore.write(
+              globalSqlClient(d1),
+              codecFor(spec),
+              rows
+            );
             if (result.failed.length) {
               throw new Error(JSON.stringify(result.failed));
             }

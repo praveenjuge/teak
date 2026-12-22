@@ -19,7 +19,7 @@ import { backupKey } from "../vault/backup";
 import * as vault from "../vault/schema";
 import { eq } from "../vault/sqlExpr";
 import { vaultRun } from "../vault/vaultSql";
-import { continueAccountDeletion, vaultIsDeleting } from "./deletion";
+import { accountDeletion, vaultIsDeleting } from "./deletion";
 
 // The account writes (src/backend/account): API keys, Settings' switches,
 // signed-in devices and account deletion, each checked against what it
@@ -446,7 +446,7 @@ describe("Account deletion", () => {
     await writeApp(world, "accountDeletion:deleteMyAccount");
     const calls = fakeWorkos(() => new Response(null, { status: 202 }));
 
-    expect(await continueAccountDeletion(deps())).toBeNull();
+    expect(await Effect.runPromise(accountDeletion(deps()))).toBeNull();
 
     expect([...backups.objects.keys()]).toEqual([
       expect.stringContaining("teak_someone_else"),
@@ -495,7 +495,9 @@ describe("Account deletion", () => {
         : new Response(null, { status: 202 })
     );
     const env = { ...deps().env, ...polarEnv };
-    expect(await continueAccountDeletion({ ...deps(), env })).toBeNull();
+    expect(
+      await Effect.runPromise(accountDeletion({ ...deps(), env }))
+    ).toBeNull();
     expect(calls).toContain("DELETE /v1/customers/cus_1");
 
     // A Polar outage is retried, not skipped.
@@ -507,17 +509,19 @@ describe("Account deletion", () => {
     ]);
     await writeApp(world, "accountDeletion:deleteMyAccount");
     polarStatus = 500;
-    const retryAt = await continueAccountDeletion({
-      ...deps(),
-      env: { ...deps().env, ...polarEnv },
-    });
+    const retryAt = await Effect.runPromise(
+      accountDeletion({
+        ...deps(),
+        env: { ...deps().env, ...polarEnv },
+      })
+    );
     expect(retryAt).toBeGreaterThan(Date.now());
   });
 
   test("a failed stage is recorded and retried later, where it stopped", async () => {
     await writeApp(world, "accountDeletion:deleteMyAccount");
     fakeWorkos(() => new Response("down", { status: 500 }));
-    const retryAt = await continueAccountDeletion(deps());
+    const retryAt = await Effect.runPromise(accountDeletion(deps()));
     expect(retryAt).toBeGreaterThan(Date.now());
     const [state] = await selectRows(
       global(),
@@ -525,7 +529,7 @@ describe("Account deletion", () => {
     );
     expect(state?.stage).toBe(4);
     expect(state?.failureCode).toBe("account_deletion_stage_4_failed");
-    expect(await continueAccountDeletion(deps())).toBe(retryAt);
+    expect(await Effect.runPromise(accountDeletion(deps()))).toBe(retryAt);
     fakeWorkos(() =>
       Response.json(
         { code: "entity_not_found", message: "User not found" },
@@ -533,10 +537,12 @@ describe("Account deletion", () => {
       )
     );
     expect(
-      await continueAccountDeletion({
-        ...deps(),
-        now: () => (retryAt ?? 0) + 1,
-      })
+      await Effect.runPromise(
+        accountDeletion({
+          ...deps(),
+          now: () => (retryAt ?? 0) + 1,
+        })
+      )
     ).toBeNull();
   });
 });

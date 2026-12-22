@@ -1,4 +1,6 @@
 import { describe, expect, test } from "bun:test";
+import { Effect } from "effect";
+import type { JobError } from "./errors";
 import { encodeManifest } from "./manifest";
 import {
   audioParams,
@@ -39,8 +41,10 @@ describe("query params", () => {
     ["maxPages=501", pdfTextParams],
     ["page=4", pdfPageParams],
   ])("reject %s with bad_request", (search, parse) => {
-    expect(() => parse(query(search))).toThrow(
-      expect.objectContaining({ code: "bad_request", status: 400 })
+    const error = Effect.runSync(
+      Effect.flip<unknown, JobError, never>(parse(query(search)))
     );
+    expect(error.code).toBe("bad_request");
+    expect(error.status).toBe(400);
   });
 });

@@ -5,11 +5,8 @@ import {
   PAGE_SNAPSHOT_MAX_BYTES,
   PAGE_SNAPSHOT_ROLE,
 } from "@teak/shared/files/pageArchive";
-import {
-  isValidObjectKey,
-  parseCardObjectKey,
-} from "@teak/shared/files/storage";
-import { Effect } from "effect";
+import { parseCardObjectKey } from "@teak/shared/files/storage";
+import { Effect, Schema } from "effect";
 import {
   FETCHER_ARCHIVE_HEADERS,
   FETCHER_ARCHIVE_PATH,
@@ -24,7 +21,8 @@ import {
 } from "../media/containerPool";
 import { discardResponse, fetcherJob } from "../media/linkFetcher";
 import { type LinkPageEnv, linkPage } from "../media/linkPage";
-import { InvalidOpInput, runOpEffect } from "../opFailure";
+import type { InvalidOpInput } from "../opFailure";
+import { ObjectKey, opInput, type RawOpParams } from "../opParams";
 import {
   FILES_LINK_PAGE_MAX_URL_LENGTH,
   isRemoteAssetPageUrl,
@@ -42,49 +40,60 @@ const cardsRoot = (key: string): string | null => {
   return index > 0 ? key.slice(0, index + "/cards/".length) : null;
 };
 
-export const parseArchivePageParams = (
-  params: Record<string, unknown>
-): FilesArchivePageParams => {
-  const { capturedAt, destinationKey, fresh, lean, snapshotKey, url } = params;
-  if (
-    typeof url !== "string" ||
-    !isRemoteAssetPageUrl(url) ||
-    url.length > FILES_LINK_PAGE_MAX_URL_LENGTH ||
-    typeof capturedAt !== "number" ||
-    !Number.isFinite(capturedAt)
-  ) {
-    throw new InvalidOpInput("invalid_archive_page_params");
-  }
-  if (
-    typeof destinationKey !== "string" ||
-    !isValidObjectKey(destinationKey) ||
-    parseCardObjectKey(destinationKey).role !== PAGE_ARCHIVE_ROLE
-  ) {
-    throw new InvalidOpInput("invalid_storage_key");
-  }
-  if (snapshotKey !== undefined) {
-    const root = cardsRoot(destinationKey);
-    const parsed =
-      typeof snapshotKey === "string" ? parseCardObjectKey(snapshotKey) : {};
-    if (
-      typeof snapshotKey !== "string" ||
-      !isValidObjectKey(snapshotKey) ||
-      !root ||
-      cardsRoot(snapshotKey) !== root ||
-      parsed.role !== PAGE_SNAPSHOT_ROLE
-    ) {
-      throw new InvalidOpInput("invalid_storage_key");
-    }
-  }
+const readArchivePage = opInput(
+  Schema.Struct({
+    capturedAt: Schema.Finite,
+    url: Schema.String.check(
+      Schema.isMaxLength(FILES_LINK_PAGE_MAX_URL_LENGTH),
+      Schema.makeFilter((url: string) => isRemoteAssetPageUrl(url))
+    ),
+  }),
+  "invalid_archive_page_params"
+);
+
+const cardObjectKey = (role: string) =>
+  ObjectKey.check(
+    Schema.makeFilter((key: string) => parseCardObjectKey(key).role === role)
+  );
+
+const readArchiveKeys = opInput(
+  Schema.Struct({
+    destinationKey: cardObjectKey(PAGE_ARCHIVE_ROLE),
+    snapshotKey: Schema.optional(cardObjectKey(PAGE_SNAPSHOT_ROLE)),
+  }).check(
+    Schema.makeFilter(
+      ({
+        destinationKey,
+        snapshotKey,
+      }: {
+        readonly destinationKey: string;
+        readonly snapshotKey?: string | undefined;
+      }) => {
+        const root = cardsRoot(destinationKey);
+        return (
+          snapshotKey === undefined ||
+          (root !== null && cardsRoot(snapshotKey) === root)
+        );
+      }
+    )
+  ),
+  "invalid_storage_key"
+);
+
+export const parseArchivePageParams = Effect.fnUntraced(function* (
+  params: RawOpParams
+): Effect.fn.Return<FilesArchivePageParams, InvalidOpInput> {
+  const { capturedAt, url } = yield* readArchivePage(params);
+  const { destinationKey, snapshotKey } = yield* readArchiveKeys(params);
   return {
     capturedAt,
     destinationKey,
     url,
-    ...(fresh === true ? { fresh: true } : {}),
-    ...(lean === true ? { lean: true } : {}),
-    ...(typeof snapshotKey === "string" ? { snapshotKey } : {}),
+    ...(params.fresh === true ? { fresh: true } : {}),
+    ...(params.lean === true ? { lean: true } : {}),
+    ...(snapshotKey ? { snapshotKey } : {}),
   };
-};
+});
 
 const failureFromPage = (
   reason: string,
@@ -256,8 +265,3 @@ export const archivePage = (
       stored: true,
     };
   });
-
-export const runArchivePage = (
-  env: ArchivePageEnv,
-  params: FilesArchivePageParams
-): Promise<FilesArchivePageResult> => runOpEffect(archivePage(env, params));

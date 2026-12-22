@@ -1,9 +1,9 @@
 import { describe, expect, spyOn, test } from "bun:test";
 import { Effect } from "effect";
+import { OpReportFailed } from "../ops";
 import { createFakeBatch, createFakeQueue } from "../test/fakeQueue";
 import { FakeBucket } from "../test/testsupport";
-import type { OpCaller } from "../workflows/deps";
-import { callFilesOp } from "../workflows/filesOps";
+import { type FilesOpRunner, filesOp } from "../workflows/filesOps";
 import type { BackgroundEnv } from "../workflows/runtime";
 import { handleQueueBatch } from "./index";
 import {
@@ -49,10 +49,12 @@ describe("object deletion consumer", () => {
       { keys: [key(0)] },
       { keys: [key(1)] },
     ]);
-    const ops: OpCaller = (spec) =>
+    const ops: FilesOpRunner = (spec) =>
       (spec.params.keys as string[]).includes(key(1))
-        ? Promise.reject(new Error("r2 unavailable"))
-        : callFilesOp(env, spec);
+        ? Effect.fail(
+            new OpReportFailed({ cause: new Error("r2 unavailable") })
+          )
+        : filesOp(env, spec);
 
     await Effect.runPromise(handleObjectDeletionBatch(batch, env, ops));
 

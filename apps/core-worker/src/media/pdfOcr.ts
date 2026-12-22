@@ -1,6 +1,5 @@
 import { FILES_UPLOAD_MAX_BYTES } from "@teak/shared/files/storage";
 import { Effect } from "effect";
-import { runAi } from "../ai/aiEffect";
 import { errorMessage } from "../errors";
 import {
   INVALID_IMAGE_OUTPUT,
@@ -81,9 +80,3 @@ export const pdfOcr = (env: Env, sourceKey: string, maxPages: number) =>
       text: normalizeImageOcrText(texts.join("\n\n")) ?? "",
     };
   });
-
-export const ocrPdfPages = (
-  env: Env,
-  sourceKey: string,
-  maxPages: number
-): Promise<FilesPdfOcrResult> => runAi(env, pdfOcr(env, sourceKey, maxPages));

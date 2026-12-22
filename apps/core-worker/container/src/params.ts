@@ -1,61 +1,63 @@
-import { badRequest } from "./errors";
+import { Effect } from "effect";
+import { badRequest, type JobError } from "./errors";
 
 const INTEGER = /^\d{1,9}$/;
 
-export function intParam(
+type Param<A> = Effect.Effect<A, JobError>;
+
+export const intParam = (
   query: URLSearchParams,
   name: string,
   fallback: number,
   min: number,
   max: number
-): number {
+): Param<number> => {
   const raw = query.get(name);
   if (raw === null) {
-    return fallback;
+    return Effect.succeed(fallback);
   }
   if (!INTEGER.test(raw)) {
-    throw badRequest(`${name} must be an integer`);
+    return badRequest(`${name} must be an integer`);
   }
   const value = Number(raw);
-  if (value < min || value > max) {
-    throw badRequest(`${name} must be between ${min} and ${max}`);
-  }
-  return value;
-}
+  return value < min || value > max
+    ? badRequest(`${name} must be between ${min} and ${max}`)
+    : Effect.succeed(value);
+};
 
-export function peakCountsParam(query: URLSearchParams): number[] {
-  const raw = query.get("peaks") ?? "45,200";
-  const parts = raw.split(",");
-  if (parts.length < 1 || parts.length > 4) {
-    throw badRequest("peaks takes one to four counts");
+const peakCount = (part: string): Param<number> => {
+  if (!INTEGER.test(part)) {
+    return badRequest("peaks must be integers");
   }
-  const counts = parts.map((part) => {
-    if (!INTEGER.test(part)) {
-      throw badRequest("peaks must be integers");
+  const value = Number(part);
+  return value < 1 || value > 1000
+    ? badRequest("each peaks count must be between 1 and 1000")
+    : Effect.succeed(value);
+};
+
+export const peakCountsParam = (query: URLSearchParams): Param<number[]> =>
+  Effect.gen(function* () {
+    const parts = (query.get("peaks") ?? "45,200").split(",");
+    if (parts.length > 4) {
+      return yield* badRequest("peaks takes one to four counts");
     }
-    const value = Number(part);
-    if (value < 1 || value > 1000) {
-      throw badRequest("each peaks count must be between 1 and 1000");
+    const counts = yield* Effect.forEach(parts, peakCount);
+    if (new Set(counts).size !== counts.length) {
+      return yield* badRequest("peaks counts must be distinct");
     }
-    return value;
+    return counts;
   });
-  if (new Set(counts).size !== counts.length) {
-    throw badRequest("peaks counts must be distinct");
-  }
-  return counts;
-}
 
 export type WhisperMode = "auto" | "never" | "always";
 const WHISPER_MODES: readonly WhisperMode[] = ["auto", "never", "always"];
 
-export function whisperParam(query: URLSearchParams): WhisperMode {
+export const whisperParam = (query: URLSearchParams): Param<WhisperMode> => {
   const raw = query.get("whisper") ?? "auto";
   const mode = WHISPER_MODES.find((candidate) => candidate === raw);
-  if (!mode) {
-    throw badRequest("whisper must be auto, never or always");
-  }
-  return mode;
-}
+  return mode
+    ? Effect.succeed(mode)
+    : badRequest("whisper must be auto, never or always");
+};
 
 export interface VideoParams {
   frameMax: number;
@@ -63,63 +65,62 @@ export interface VideoParams {
   scrubMax: number;
 }
 
-export function videoParams(query: URLSearchParams): VideoParams {
-  return {
+export const videoParams = (query: URLSearchParams): Param<VideoParams> =>
+  Effect.all({
     frameMax: intParam(query, "frameMax", 1600, 64, 4096),
     scrubFrames: intParam(query, "scrubFrames", 10, 0, 20),
     scrubMax: intParam(query, "scrubMax", 360, 64, 720),
-  };
-}
+  });
 
 export interface AnimationParams {
   frames: number;
 }
 
-export function animationParams(query: URLSearchParams): AnimationParams {
-  return { frames: intParam(query, "frames", 8, 1, 16) };
-}
+export const animationParams = (
+  query: URLSearchParams
+): Param<AnimationParams> =>
+  Effect.all({ frames: intParam(query, "frames", 8, 1, 16) });
 
 export interface AudioParams {
   peaks: number[];
   whisper: WhisperMode;
 }
 
-export function audioParams(query: URLSearchParams): AudioParams {
-  return { peaks: peakCountsParam(query), whisper: whisperParam(query) };
-}
+export const audioParams = (query: URLSearchParams): Param<AudioParams> =>
+  Effect.all({ peaks: peakCountsParam(query), whisper: whisperParam(query) });
 
 export interface PdfPageParams {
   max: number;
   page: number;
 }
 
-export function pdfPageParams(query: URLSearchParams): PdfPageParams {
-  return {
+export const pdfPageParams = (query: URLSearchParams): Param<PdfPageParams> =>
+  Effect.all({
     max: intParam(query, "max", 1600, 64, 4096),
     page: intParam(query, "page", 1, 1, 3),
-  };
-}
+  });
 
 export interface PdfTextParams {
   maxChars: number;
   maxPages: number;
 }
 
-export function pdfTextParams(query: URLSearchParams): PdfTextParams {
-  return {
+export const pdfTextParams = (query: URLSearchParams): Param<PdfTextParams> =>
+  Effect.all({
     maxPages: intParam(query, "maxPages", 50, 1, 500),
     maxChars: intParam(query, "maxChars", 524_288, 1, 4_194_304),
-  };
-}
+  });
 
 export interface SvgParams {
   edge: number;
   palette: boolean;
 }
 
-export function svgParams(query: URLSearchParams): SvgParams {
-  return {
+export const svgParams = (query: URLSearchParams): Param<SvgParams> =>
+  Effect.all({
     edge: intParam(query, "edge", 2048, 1, 2048),
-    palette: intParam(query, "palette", 0, 0, 1) === 1,
-  };
-}
+    palette: Effect.map(
+      intParam(query, "palette", 0, 0, 1),
+      (value) => value === 1
+    ),
+  });

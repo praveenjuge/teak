@@ -111,15 +111,13 @@ export interface LinkMetadataResult {
 
 type PersistableLinkMedia = SocialPostMedia | InstagramPostMedia;
 
-export const gunzipBase64 = (value: string): Promise<string> =>
-  Effect.runPromise(
-    Effect.promise(() => {
-      const bytes = Uint8Array.fromBase64(value);
-      return new Response(
-        new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"))
-      ).text();
-    })
-  );
+export const gunzipBase64 = (value: string) =>
+  call(() => {
+    const bytes = Uint8Array.fromBase64(value);
+    return new Response(
+      new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"))
+    ).text();
+  });
 
 export const fetchLinkPageForCard = (job: CardJob, url: string) =>
   job.deps.filesOp({
@@ -370,7 +368,7 @@ const storeLinkPreviewMedia = (
 
 interface PageScrape {
   blocked?: true;
-  html: () => Promise<string | null> | null;
+  html: Effect.Effect<string | null, unknown>;
   /** A file (a PDF, an image), not a web page: fetching again won't change it. */
   notHtml?: { contentType?: string };
   pageUrl: string;
@@ -419,7 +417,7 @@ const scrapePage = Effect.fn(function* (job: CardJob, url: string) {
       ...(page.reason === "unsupported_type" && isFileType(page.contentType)
         ? { notHtml: { contentType: page.contentType } }
         : {}),
-      html: () => null,
+      html: Effect.succeed(null),
       pageUrl: url,
       payload: {
         errors: [
@@ -437,7 +435,7 @@ const scrapePage = Effect.fn(function* (job: CardJob, url: string) {
     return scrape;
   }
   const scrape: PageScrape = {
-    html: () => gunzipBase64(page.htmlGzipBase64),
+    html: gunzipBase64(page.htmlGzipBase64),
     pageUrl: page.pageUrl,
     payload: { result: { selectors: page.selectors }, success: true },
   };
@@ -721,9 +719,7 @@ const fetchAndSave = Effect.fn(function* (
     }
     // Instagram posts embed their media in the page's relay JSON; og:image
     // stays the fallback when it is missing (a login wall).
-    const html = isInstagramPostUrl(normalizedUrl)
-      ? yield* call(() => page.html())
-      : null;
+    const html = isInstagramPostUrl(normalizedUrl) ? yield* page.html : null;
     const extractedInstagramMedia = html
       ? extractInstagramMediaFromHtml(normalizedUrl, html)
       : undefined;

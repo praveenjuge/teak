@@ -107,8 +107,6 @@ const cleanup = Effect.fn("cleanupImportJob")(function* (
   }
   yield* bg.writing((ctx) => deleteImportJob(ctx, jobId));
 });
-export const cleanupImportJob = (bg: BackgroundContext, jobId: string) =>
-  runRejectingAsThrown(cleanup(bg, jobId));
 
 registerDispatchKind(CLEANUP_IMPORT_KIND, {
   delivery: "call",

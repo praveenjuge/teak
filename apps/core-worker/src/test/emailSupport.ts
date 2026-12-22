@@ -110,9 +110,10 @@ export const fakeDeps = (
         },
         catch: (error): unknown => error,
       }),
-    log: (entry) => {
-      logs.push(entry);
-    },
+    log: (entry) =>
+      Effect.sync(() => {
+        logs.push(entry);
+      }),
     sleep: (ms) =>
       Effect.runPromise(
         Effect.sync(() => {

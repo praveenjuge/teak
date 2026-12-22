@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, test } from "bun:test";
+import { it } from "@teak/effect-test";
 import { Duration, Effect, Fiber } from "effect";
 import { TestClock } from "effect/testing";
 import {
   extractXStatusId,
-  fetchXStatusMetadata,
   isXHostname,
   X_FETCH_TIMEOUT_MS,
   xStatusMetadata,
@@ -65,139 +65,145 @@ describe("X status URLs", () => {
 });
 
 describe("fetchXStatusMetadata", () => {
-  test("maps oEmbed data into link preview metadata", async () => {
-    answerByHost({
-      "cdn.syndication.twimg.com": {
-        id_str: "20",
-        text: "just setting up my twttr",
-        user: { name: "jack", screen_name: "jack" },
-      },
-      "publish.x.com": {
-        author_name: "jack",
-        author_url: "https://x.com/jack",
-        html: tweetHtml(
-          "just setting up my twttr",
-          "jack (@jack)",
-          "https://x.com/jack/status/20",
-          "March 21, 2006"
-        ),
-        url: "https://x.com/jack/status/20",
-      },
-    });
+  it.live("maps oEmbed data into link preview metadata", () =>
+    Effect.gen(function* () {
+      answerByHost({
+        "cdn.syndication.twimg.com": {
+          id_str: "20",
+          text: "just setting up my twttr",
+          user: { name: "jack", screen_name: "jack" },
+        },
+        "publish.x.com": {
+          author_name: "jack",
+          author_url: "https://x.com/jack",
+          html: tweetHtml(
+            "just setting up my twttr",
+            "jack (@jack)",
+            "https://x.com/jack/status/20",
+            "March 21, 2006"
+          ),
+          url: "https://x.com/jack/status/20",
+        },
+      });
 
-    expect(
-      await fetchXStatusMetadata("https://x.com/jack/status/20")
-    ).toMatchObject({
-      author: "jack",
-      canonicalUrl: "https://x.com/jack/status/20",
-      description: "@jack on X · March 21, 2006",
-      publishedAt: "March 21, 2006",
-      siteName: "X",
-      title: "just setting up my twttr",
-    });
-  });
+      expect(
+        yield* xStatusMetadata("https://x.com/jack/status/20")
+      ).toMatchObject({
+        author: "jack",
+        canonicalUrl: "https://x.com/jack/status/20",
+        description: "@jack on X · March 21, 2006",
+        publishedAt: "March 21, 2006",
+        siteName: "X",
+        title: "just setting up my twttr",
+      });
+    })
+  );
 
-  test("extracts attached media from X syndication payload", async () => {
-    answerByHost({
-      "cdn.syndication.twimg.com": {
-        id_str: "123",
-        mediaDetails: [
-          {
-            media_url_https: "https://pbs.twimg.com/media/one.jpg",
-            original_info: { height: 900, width: 1200 },
-            type: "photo",
-          },
-          {
-            media_url_https: "https://pbs.twimg.com/media/poster.jpg",
-            original_info: { height: 720, width: 1280 },
-            type: "video",
-            video_info: {
-              variants: [
-                {
-                  bitrate: 832_000,
-                  content_type: "video/mp4",
-                  url: "https://video.twimg.com/vid/640x360/video.mp4",
-                },
-                {
-                  bitrate: 2_176_000,
-                  content_type: "video/mp4",
-                  url: "https://video.twimg.com/vid/1280x720/video.mp4",
-                },
-              ],
+  it.live("extracts attached media from X syndication payload", () =>
+    Effect.gen(function* () {
+      answerByHost({
+        "cdn.syndication.twimg.com": {
+          id_str: "123",
+          mediaDetails: [
+            {
+              media_url_https: "https://pbs.twimg.com/media/one.jpg",
+              original_info: { height: 900, width: 1200 },
+              type: "photo",
             },
-          },
-        ],
-        user: { name: "Teak", screen_name: "teak" },
-      },
-      "publish.x.com": {
-        author_name: "Teak",
-        author_url: "https://x.com/teak",
-        html: tweetHtml(
-          "Collect ideas faster",
-          "Teak (@teak)",
-          "https://x.com/teak/status/123",
-          "March 8, 2026"
-        ),
-        url: "https://x.com/teak/status/123",
-      },
-    });
+            {
+              media_url_https: "https://pbs.twimg.com/media/poster.jpg",
+              original_info: { height: 720, width: 1280 },
+              type: "video",
+              video_info: {
+                variants: [
+                  {
+                    bitrate: 832_000,
+                    content_type: "video/mp4",
+                    url: "https://video.twimg.com/vid/640x360/video.mp4",
+                  },
+                  {
+                    bitrate: 2_176_000,
+                    content_type: "video/mp4",
+                    url: "https://video.twimg.com/vid/1280x720/video.mp4",
+                  },
+                ],
+              },
+            },
+          ],
+          user: { name: "Teak", screen_name: "teak" },
+        },
+        "publish.x.com": {
+          author_name: "Teak",
+          author_url: "https://x.com/teak",
+          html: tweetHtml(
+            "Collect ideas faster",
+            "Teak (@teak)",
+            "https://x.com/teak/status/123",
+            "March 8, 2026"
+          ),
+          url: "https://x.com/teak/status/123",
+        },
+      });
 
-    const result = await fetchXStatusMetadata("https://x.com/teak/status/123");
+      const result = yield* xStatusMetadata("https://x.com/teak/status/123");
 
-    expect(result?.media).toEqual([
-      {
-        contentType: "image/jpeg",
-        height: 900,
-        type: "image",
-        url: "https://pbs.twimg.com/media/one.jpg",
-        width: 1200,
-      },
-      {
-        contentType: "video/mp4",
-        height: 720,
-        posterContentType: "image/jpeg",
-        posterHeight: 720,
-        posterUrl: "https://pbs.twimg.com/media/poster.jpg",
-        posterWidth: 1280,
-        type: "video",
-        url: "https://video.twimg.com/vid/1280x720/video.mp4",
-        width: 1280,
-      },
-    ]);
-  });
+      expect(result?.media).toEqual([
+        {
+          contentType: "image/jpeg",
+          height: 900,
+          type: "image",
+          url: "https://pbs.twimg.com/media/one.jpg",
+          width: 1200,
+        },
+        {
+          contentType: "video/mp4",
+          height: 720,
+          posterContentType: "image/jpeg",
+          posterHeight: 720,
+          posterUrl: "https://pbs.twimg.com/media/poster.jpg",
+          posterWidth: 1280,
+          type: "video",
+          url: "https://video.twimg.com/vid/1280x720/video.mp4",
+          width: 1280,
+        },
+      ]);
+    })
+  );
 
-  test("keeps a tweet's literal angle brackets", async () => {
-    answerByHost({
-      "publish.x.com": {
-        author_url: "https://x.com/dev",
-        html: tweetHtml(
-          "if a &lt; b and c &gt; d<br>then &lt;b&gt;bold&lt;/b&gt;",
-          "dev",
-          "https://x.com/dev/status/7",
-          "May 1, 2024"
-        ),
-        url: "https://x.com/dev/status/7",
-      },
-    });
+  it.live("keeps a tweet's literal angle brackets", () =>
+    Effect.gen(function* () {
+      answerByHost({
+        "publish.x.com": {
+          author_url: "https://x.com/dev",
+          html: tweetHtml(
+            "if a &lt; b and c &gt; d<br>then &lt;b&gt;bold&lt;/b&gt;",
+            "dev",
+            "https://x.com/dev/status/7",
+            "May 1, 2024"
+          ),
+          url: "https://x.com/dev/status/7",
+        },
+      });
 
-    const result = await fetchXStatusMetadata("https://x.com/dev/status/7");
+      const result = yield* xStatusMetadata("https://x.com/dev/status/7");
 
-    expect(result?.title).toBe("if a < b and c > d then <b>bold</b>");
-  });
+      expect(result?.title).toBe("if a < b and c > d then <b>bold</b>");
+    })
+  );
 
-  test("a hung oEmbed endpoint falls back to the syndication lookup", async () => {
-    answerByHost({
-      "cdn.syndication.twimg.com": {
-        id_str: "20",
-        text: "just setting up my twttr",
-        user: { name: "jack", screen_name: "jack" },
-      },
-      "publish.twitter.com": "hang",
-      "publish.x.com": "hang",
-    });
+  it.live("a hung oEmbed endpoint falls back to the syndication lookup", () =>
+    Effect.gen(function* () {
+      answerByHost({
+        "cdn.syndication.twimg.com": {
+          id_str: "20",
+          text: "just setting up my twttr",
+          user: { name: "jack", screen_name: "jack" },
+        },
+        "publish.twitter.com": "hang",
+        "publish.x.com": "hang",
+      });
 
-    const result = await Effect.runPromise(
-      Effect.gen(function* () {
+      const result = yield* Effect.gen(function* () {
         const lookup = yield* Effect.forkChild(
           xStatusMetadata("https://x.com/jack/status/20")
         );
@@ -206,15 +212,17 @@ describe("fetchXStatusMetadata", () => {
           yield* TestClock.adjust(Duration.millis(X_FETCH_TIMEOUT_MS));
         }
         return yield* Fiber.join(lookup);
-      }).pipe(Effect.provide(TestClock.layer()))
-    );
+      }).pipe(Effect.provide(TestClock.layer()));
 
-    expect(result?.title).toBe("just setting up my twttr");
-  });
+      expect(result?.title).toBe("just setting up my twttr");
+    })
+  );
 
-  test("returns null for non-status URLs without asking X", async () => {
-    answerByHost({});
-    expect(await fetchXStatusMetadata("https://x.com/teak")).toBeNull();
-    expect(requested).toEqual([]);
-  });
+  it.live("returns null for non-status URLs without asking X", () =>
+    Effect.gen(function* () {
+      answerByHost({});
+      expect(yield* xStatusMetadata("https://x.com/teak")).toBeNull();
+      expect(requested).toEqual([]);
+    })
+  );
 });

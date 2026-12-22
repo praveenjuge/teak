@@ -1,7 +1,12 @@
+import type { D1Client } from "@effect/sql-d1";
 import { createPolar, type models, webhooks } from "@polar-sh/sdk/2026-10";
 import { Data, Effect, Schema } from "effect";
 import { readSecret, settings } from "../../services/config";
-import { GlobalDatabaseFailed } from "../../services/globalDatabase";
+import {
+  asGlobalFailure,
+  type GlobalDatabaseFailed,
+  globalSqlClient,
+} from "../../services/globalDatabase";
 import { decodeRow, encodeDocument, type Row } from "../documents/codec";
 import { globalStore } from "../documents/store";
 import { codecFor, documentTable } from "../documents/tables";
@@ -55,15 +60,16 @@ export const polarCall = <T>(
   env: PolarEnv,
   call: (api: Polar) => PromiseLike<T>
 ): Effect.Effect<T, PolarCallFailed> =>
-  Effect.tryPromise({
-    try: () => {
-      const api = polarApi(env);
-      if (!api) {
-        throw new Error("polar_not_configured");
-      }
-      return call(api);
-    },
-    catch: (cause) => new PolarCallFailed({ cause }),
+  Effect.suspend(() => {
+    const api = polarApi(env);
+    return api
+      ? Effect.tryPromise({
+          try: () => call(api),
+          catch: (cause) => new PolarCallFailed({ cause }),
+        })
+      : Effect.fail(
+          new PolarCallFailed({ cause: new Error("polar_not_configured") })
+        );
   }).pipe(Effect.withSpan("Polar.call"));
 
 // Polar's API is snake_case with date-times as strings; the D1 mirror keeps
@@ -212,7 +218,7 @@ type PolarTable = "polar:subscriptions" | "polar:products";
  * later one.
  */
 export const upsertPolarRow = Effect.fn("polar.upsertRow")(function* (
-  db: D1Database,
+  sql: D1Client.D1Client,
   table: PolarTable,
   document: Record<string, unknown>
 ): Effect.fn.Return<void, GlobalDatabaseFailed | PolarMirrorFailed> {
@@ -223,11 +229,8 @@ export const upsertPolarRow = Effect.fn("polar.upsertRow")(function* (
     });
   }
   const codec = codecFor(spec);
-  const stored = yield* d1(() =>
-    db
-      .prepare(`SELECT * FROM "${codec.name}" WHERE "id" = ?`)
-      .bind(document.id)
-      .first<Row>()
+  const [stored] = yield* asGlobalFailure(
+    sql<Row>`SELECT * FROM ${sql(codec.name)} WHERE id = ${String(document.id)}`
   );
   if (stored) {
     const existing = decodeRow(codec, stored);
@@ -242,7 +245,7 @@ export const upsertPolarRow = Effect.fn("polar.upsertRow")(function* (
       message: `${table}: ${encoded.error}`,
     });
   }
-  const result = yield* globalStore.write(db, codec, [encoded.row]);
+  const result = yield* globalStore.write(sql, codec, [encoded.row]);
   const [failed] = result.failed;
   if (failed) {
     return yield* new PolarMirrorFailed({
@@ -250,12 +253,6 @@ export const upsertPolarRow = Effect.fn("polar.upsertRow")(function* (
     });
   }
 });
-
-const d1 = <T>(run: () => PromiseLike<T>) =>
-  Effect.tryPromise({
-    try: run,
-    catch: (cause) => new GlobalDatabaseFailed({ cause }),
-  });
 
 export interface PolarAccountEvent {
   event: "checkout_completed" | "subscription_ended";
@@ -338,22 +335,19 @@ export const polarWebhook = Effect.fn("polar.webhook")(function* <E>(
   if (event instanceof Response) {
     return event;
   }
+  const sql = globalSqlClient(env.GLOBAL_DB);
   switch (event.type) {
     case "subscription.created":
     case "subscription.updated":
       yield* upsertPolarRow(
-        env.GLOBAL_DB,
+        sql,
         "polar:subscriptions",
         subscriptionRow(event.data)
       );
       break;
     case "product.created":
     case "product.updated":
-      yield* upsertPolarRow(
-        env.GLOBAL_DB,
-        "polar:products",
-        productRow(event.data)
-      );
+      yield* upsertPolarRow(sql, "polar:products", productRow(event.data));
       break;
     default:
       break;

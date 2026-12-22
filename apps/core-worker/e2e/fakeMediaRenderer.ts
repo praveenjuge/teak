@@ -34,10 +34,10 @@ const drawRequest = Effect.fn("fakeMediaRenderer.svg")(function* (
   request: Request
 ) {
   const url = new URL(request.url);
-  const params = svgParams(url.searchParams);
   const svgText = yield* Effect.tryPromise(() => request.text());
   const { Resvg } = yield* resvg;
-  return yield* drawSvg(Resvg, svgText, params).pipe(
+  return yield* svgParams(url.searchParams).pipe(
+    Effect.flatMap((params) => drawSvg(Resvg, svgText, params)),
     Effect.map((result) => {
       const png = result.parts[0]?.bytes ?? new Uint8Array();
       return new Response(png, {

@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, spyOn, test } from "bun:test";
+import { it } from "@teak/effect-test";
 import { POLAR_PLAN_IDS } from "@teak/shared/polarPlans";
+import { Effect } from "effect";
 import { Webhook } from "standardwebhooks";
-import { readCardEntitlement } from "../account/profile";
+import { cardEntitlement } from "../account/profile";
 import { createApp } from "../app";
 import type { Env } from "../env";
 import * as globalSchema from "../global/schema";
@@ -151,113 +153,149 @@ const subscriptions = () =>
   selectRows(testGlobal(world.d1), globalSchema.billingSubscriptions);
 
 describe("POST /polar/events", () => {
-  test("mirrors a new subscription and reports the checkout", async () => {
-    const answer = await deliver({
-      type: "subscription.created",
-      timestamp: "2026-12-02T00:00:00Z",
-      data: subscription("2026-12-02T00:00:00Z"),
-    });
-    expect(answer.status).toBe(202);
-    const [row] = await subscriptions();
-    expect(row).toMatchObject({
-      id: "sub_1",
-      customerId: "cus_1",
-      productId: PRODUCT,
-      status: "active",
-      currentPeriodStart: "2026-12-01T00:00:00.000Z",
-      modifiedAt: "2026-12-02T00:00:00.000Z",
-      endedAt: null,
-      checkoutId: "chk_1",
-    });
-    expect(events).toEqual([
-      { event: "checkout_completed", plan: "pro", teakUserId: TEAK_USER },
-    ]);
-  });
+  it.live("mirrors a new subscription and reports the checkout", () =>
+    Effect.gen(function* () {
+      const answer = yield* Effect.promise(() =>
+        deliver({
+          type: "subscription.created",
+          timestamp: "2026-12-02T00:00:00Z",
+          data: subscription("2026-12-02T00:00:00Z"),
+        })
+      );
+      expect(answer.status).toBe(202);
+      const [row] = yield* Effect.promise(() => subscriptions());
+      expect(row).toMatchObject({
+        id: "sub_1",
+        customerId: "cus_1",
+        productId: PRODUCT,
+        status: "active",
+        currentPeriodStart: "2026-12-01T00:00:00.000Z",
+        modifiedAt: "2026-12-02T00:00:00.000Z",
+        endedAt: null,
+        checkoutId: "chk_1",
+      });
+      expect(events).toEqual([
+        { event: "checkout_completed", plan: "pro", teakUserId: TEAK_USER },
+      ]);
+    })
+  );
 
-  test("skips an update older than the stored row", async () => {
-    await deliver({
-      type: "subscription.updated",
-      timestamp: "2026-12-03T00:00:00Z",
-      data: subscription("2026-12-03T00:00:00Z", "past_due"),
-    });
-    await deliver({
-      type: "subscription.updated",
-      timestamp: "2026-12-02T00:00:00Z",
-      data: subscription("2026-12-02T00:00:00Z", "active"),
-    });
-    expect((await subscriptions()).map((row) => row.status)).toEqual([
-      "past_due",
-    ]);
-  });
+  it.live("skips an update older than the stored row", () =>
+    Effect.gen(function* () {
+      yield* Effect.promise(() =>
+        deliver({
+          type: "subscription.updated",
+          timestamp: "2026-12-03T00:00:00Z",
+          data: subscription("2026-12-03T00:00:00Z", "past_due"),
+        })
+      );
+      yield* Effect.promise(() =>
+        deliver({
+          type: "subscription.updated",
+          timestamp: "2026-12-02T00:00:00Z",
+          data: subscription("2026-12-02T00:00:00Z", "active"),
+        })
+      );
+      expect(
+        (yield* Effect.promise(() => subscriptions())).map((row) => row.status)
+      ).toEqual(["past_due"]);
+    })
+  );
 
-  test("makes the account Pro once its customer, product and subscription are in", async () => {
-    const ctx = {
-      env: world.env,
-      global: testGlobal(world.d1),
-      now: Date.now(),
-    };
-    await world.put("polar:customers", [
-      { id: "cus_1", userId: TEAK_USER, metadata: {} },
-    ]);
-    await deliver({
-      type: "subscription.created",
-      timestamp: "2026-12-02T00:00:00Z",
-      data: subscription("2026-12-02T00:00:00Z"),
-    });
-    expect(await readCardEntitlement(ctx, TEAK_USER)).toBe(false);
-    await deliver({
-      type: "product.created",
-      timestamp: "2026-12-02T00:00:00Z",
-      data: product,
-    });
-    expect(await readCardEntitlement(ctx, TEAK_USER)).toBe(true);
-  });
+  it.live(
+    "makes the account Pro once its customer, product and subscription are in",
+    () =>
+      Effect.gen(function* () {
+        const ctx = {
+          env: world.env,
+          global: testGlobal(world.d1),
+          now: Date.now(),
+        };
+        yield* Effect.promise(() =>
+          world.put("polar:customers", [
+            { id: "cus_1", userId: TEAK_USER, metadata: {} },
+          ])
+        );
+        yield* Effect.promise(() =>
+          deliver({
+            type: "subscription.created",
+            timestamp: "2026-12-02T00:00:00Z",
+            data: subscription("2026-12-02T00:00:00Z"),
+          })
+        );
+        expect(yield* cardEntitlement(ctx, TEAK_USER)).toBe(false);
+        yield* Effect.promise(() =>
+          deliver({
+            type: "product.created",
+            timestamp: "2026-12-02T00:00:00Z",
+            data: product,
+          })
+        );
+        expect(yield* cardEntitlement(ctx, TEAK_USER)).toBe(true);
+      })
+  );
 
-  test("keeps Polar's microsecond times in the stored ISO form", async () => {
-    await deliver({
-      type: "subscription.updated",
-      timestamp: "2026-12-04T09:30:15.123456Z",
-      data: subscription("2026-12-04T09:30:15.123456Z"),
-    });
-    const [row] = await subscriptions();
-    expect(row?.modifiedAt).toBe("2026-12-04T09:30:15.123Z");
-  });
+  it.live("keeps Polar's microsecond times in the stored ISO form", () =>
+    Effect.gen(function* () {
+      yield* Effect.promise(() =>
+        deliver({
+          type: "subscription.updated",
+          timestamp: "2026-12-04T09:30:15.123456Z",
+          data: subscription("2026-12-04T09:30:15.123456Z"),
+        })
+      );
+      const [row] = yield* Effect.promise(() => subscriptions());
+      expect(row?.modifiedAt).toBe("2026-12-04T09:30:15.123Z");
+    })
+  );
 
-  test("acknowledges a signed event type it doesn't know", async () => {
-    const answer = await deliver({
-      type: "subscription.reticulated",
-      timestamp: "2026-12-02T00:00:00Z",
-      data: {},
-    });
-    expect(answer.status).toBe(202);
-    expect(await subscriptions()).toEqual([]);
-    expect(events).toEqual([]);
-  });
+  it.live("acknowledges a signed event type it doesn't know", () =>
+    Effect.gen(function* () {
+      const answer = yield* Effect.promise(() =>
+        deliver({
+          type: "subscription.reticulated",
+          timestamp: "2026-12-02T00:00:00Z",
+          data: {},
+        })
+      );
+      expect(answer.status).toBe(202);
+      expect(yield* Effect.promise(() => subscriptions())).toEqual([]);
+      expect(events).toEqual([]);
+    })
+  );
 
-  test("reports a revoked subscription as the end of Pro", async () => {
-    const answer = await deliver({
-      type: "subscription.revoked",
-      timestamp: "2026-12-05T00:00:00Z",
-      data: subscription("2026-12-05T00:00:00Z", "canceled"),
-    });
-    expect(answer.status).toBe(202);
-    expect(events).toEqual([
-      { event: "subscription_ended", plan: "free", teakUserId: TEAK_USER },
-    ]);
-  });
+  it.live("reports a revoked subscription as the end of Pro", () =>
+    Effect.gen(function* () {
+      const answer = yield* Effect.promise(() =>
+        deliver({
+          type: "subscription.revoked",
+          timestamp: "2026-12-05T00:00:00Z",
+          data: subscription("2026-12-05T00:00:00Z", "canceled"),
+        })
+      );
+      expect(answer.status).toBe(202);
+      expect(events).toEqual([
+        { event: "subscription_ended", plan: "free", teakUserId: TEAK_USER },
+      ]);
+    })
+  );
 
-  test("refuses a signature it can't verify", async () => {
-    const forged = await deliver(
-      {
-        type: "product.created",
-        timestamp: "2026-12-02T00:00:00Z",
-        data: product,
-      },
-      { secret: "someone-else" }
-    );
-    expect(forged.status).toBe(403);
-    expect(await subscriptions()).toEqual([]);
-  });
+  it.live("refuses a signature it can't verify", () =>
+    Effect.gen(function* () {
+      const forged = yield* Effect.promise(() =>
+        deliver(
+          {
+            type: "product.created",
+            timestamp: "2026-12-02T00:00:00Z",
+            data: product,
+          },
+          { secret: "someone-else" }
+        )
+      );
+      expect(forged.status).toBe(403);
+      expect(yield* Effect.promise(() => subscriptions())).toEqual([]);
+    })
+  );
 
   // Unsigned requests are scanners, not Polar, so they don't page anyone;
   // a bad signature may be a rotated secret and stays an error.

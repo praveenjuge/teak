@@ -3,7 +3,7 @@ import { Effect } from "effect";
 import type { CoreEnv as Env } from "../index";
 import type { ContainerError } from "../media/containerPool";
 import { MediaStoreFailed } from "../media/mediaJobs";
-import { OpFailure, runOpEffect } from "../opFailure";
+import { OpFailure } from "../opFailure";
 import {
   FILES_PROCESSOR_VERSION,
   type FilesFinalizeImageParams,
@@ -155,8 +155,8 @@ export const finalizeImage = (
   env: Env,
   params: FilesFinalizeImageParams,
   origin: string,
-  imageFetch: typeof fetch,
-  now: number
+  imageFetch: typeof fetch = fetch,
+  now = Math.floor(Date.now() / 1000)
 ): Effect.Effect<FilesFinalizeImageResult, FinalizeImageError> =>
   Effect.gen(function* () {
     const { destinationKey, sourceKey } = params;
@@ -233,12 +233,3 @@ export const finalizeImage = (
       width: facts.width,
     };
   });
-
-export const finalizeImageUpload = (
-  env: Env,
-  params: FilesFinalizeImageParams,
-  origin: string,
-  imageFetch: typeof fetch = fetch,
-  now = Math.floor(Date.now() / 1000)
-): Promise<FilesFinalizeImageResult> =>
-  runOpEffect(finalizeImage(env, params, origin, imageFetch, now));

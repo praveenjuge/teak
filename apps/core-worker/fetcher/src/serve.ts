@@ -1,6 +1,8 @@
-import { Cause, Effect } from "effect";
+import { Effect, Logger } from "effect";
 import { MAX_BODY_BYTES, type makeFetcher } from "./handler";
 import { FETCHER_JOB_HEADER } from "./protocol";
+
+export const fetcherLogger = Logger.layer([Logger.consoleJson]);
 
 const json = (status: number, body: unknown): Response =>
   Response.json(body, { status });
@@ -32,14 +34,11 @@ export const serveFetcher = (
           );
         }).pipe(
           Effect.catchCause((cause) =>
-            Effect.sync(() => {
-              const error = Cause.squash(cause);
-              console.error("fetcher.request_failed", {
-                message: error instanceof Error ? error.message : String(error),
-              });
-              return json(500, { error: "internal" });
-            })
-          )
+            Effect.logError("fetcher.request_failed", cause).pipe(
+              Effect.as(json(500, { error: "internal" }))
+            )
+          ),
+          Effect.provide(fetcherLogger)
         ),
         { signal: request.signal }
       );

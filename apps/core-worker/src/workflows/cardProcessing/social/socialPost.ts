@@ -2,7 +2,6 @@ import { Cause, Effect } from "effect";
 import { errorMessage } from "../../../errors";
 import type { LinkPreviewMetadata } from "../../../linkPreview/types";
 import type { FilesScrapeSelectorResult } from "../../../protocol";
-import { runObserved } from "../../../services/observability";
 import type { RemoteFetchDeps } from "../remote/common";
 import { blueskyPost, isBlueskyPostUrl } from "./bluesky";
 import { mapLinkedInOpenGraph } from "./linkedin";
@@ -94,12 +93,6 @@ export const socialPostMetadata = (
       }).pipe(Effect.as(null))
     )
   );
-
-export const fetchSocialPostMetadata = (
-  url: string,
-  deps: RemoteFetchDeps
-): Promise<SocialPostMetadata | null> =>
-  runObserved(socialPostMetadata(url, deps));
 
 export const mapOpenGraphSocialPost = (
   url: string,

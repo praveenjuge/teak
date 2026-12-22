@@ -27,7 +27,6 @@ import {
   appFailureAnswer,
   DocumentId,
   parseAppArgs,
-  type ReadResponse,
 } from "../reads/appApi";
 import type { SessionCaller } from "../reads/context";
 import { TAG_APP_WRITES } from "../tags/appWrites";
@@ -281,11 +280,3 @@ export const appWriteAnswer = Effect.fn("appWriteAnswer")(function* (
     Effect.catchDefect((defect) => appFailureAnswer(defect, "write"))
   );
 });
-
-export const runAppWrite = (
-  stores: WriteStores,
-  prepare: AppWritePrepare,
-  name: AppApiFunctionName,
-  body: string
-): Promise<ReadResponse> =>
-  Effect.runPromise(appWriteAnswer(stores, prepare, name, body));

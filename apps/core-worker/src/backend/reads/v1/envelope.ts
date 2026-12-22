@@ -130,9 +130,3 @@ export const v1ReadAnswer = Effect.fn("v1ReadAnswer")(function* (
     Effect.catch(v1ReadFailure)
   );
 });
-
-export const runV1Read = (
-  read: V1Read,
-  ctx: ReadContext,
-  call: V1Call
-): Promise<ReadResponse> => Effect.runPromise(v1ReadAnswer(read, ctx, call));

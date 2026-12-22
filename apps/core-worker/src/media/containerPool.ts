@@ -1,6 +1,6 @@
 import { Data, Effect } from "effect";
 import { tryCall } from "../boundary/call";
-import { OpFailure, runOpEffect } from "../opFailure";
+import { OpFailure } from "../opFailure";
 import {
   CONTAINER_READY_TIMEOUT_MS,
   INSTANCE_BUSY_STATUS,
@@ -161,9 +161,3 @@ export const poolPost = (
     }
     return yield* new RendererUnavailable(lastReason);
   });
-
-export const postToPool = (
-  pool: ContainerPool,
-  request: PoolRequest,
-  random: () => number = Math.random
-): Promise<Response> => runOpEffect(poolPost(pool, request, random));

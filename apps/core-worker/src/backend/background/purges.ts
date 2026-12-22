@@ -153,10 +153,6 @@ export const analyticsPersonDeletion = Effect.fn("purges.analyticsPerson")(
   }
 );
 
-export const deleteAnalyticsPerson = (
-  ...args: Parameters<typeof analyticsPersonDeletion>
-): Promise<void> => Effect.runPromise(analyticsPersonDeletion(...args));
-
 registerDispatchKind("purgeUserVectors", {
   delivery: "call",
   run: (bg, row) => purgeUserVectors(bg.env, row),

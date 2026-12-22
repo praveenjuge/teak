@@ -26,11 +26,11 @@ import {
 import { VaultDocs } from "../writes/store";
 import { nextAlarmJobAt } from "./alarm";
 import { type BackgroundEnv, backgroundContext } from "./context";
-import { flushOutbox, nextDispatchAt, reconcileStaleRuns } from "./dispatch";
+import { nextDispatchAt, outboxFlush, staleRunsReconcile } from "./dispatch";
 import { EMBEDDING_ALARM_JOB } from "./embeddings";
 import { dueVaultSweeps, runCrons, startVaultSweep } from "./sweeps";
 import { guarded, type inVault } from "./vaultCall";
-import { runVaultSweeps } from "./vaultSweeps";
+import { vaultSweeps } from "./vaultSweeps";
 
 const cronLayer = (env: Pick<Env, "GLOBAL_DB"> & QueuesEnv) =>
   Layer.mergeAll(GlobalDatabase.layer(env.GLOBAL_DB), Queues.layer(env));
@@ -120,12 +120,14 @@ describe("outbox dispatcher", () => {
     await createCard({ content: "Hello", type: "text" });
     const posthog = capturePostHog();
     try {
-      await flushOutbox(bg(fakeCoreBindings().env));
+      await Effect.runPromise(outboxFlush(bg(fakeCoreBindings().env)));
       expect(posthog.events).toEqual([]);
       expect(outbox().some((row) => row.kind === "analyticsEvent")).toBe(false);
       await createCard({ content: "Again", type: "text" });
-      await flushOutbox(
-        bg({ ...fakeCoreBindings().env, POSTHOG_PROJECT_TOKEN: "phc_test" })
+      await Effect.runPromise(
+        outboxFlush(
+          bg({ ...fakeCoreBindings().env, POSTHOG_PROJECT_TOKEN: "phc_test" })
+        )
       );
       expect(posthog.events).toContain("card_created");
     } finally {
@@ -136,7 +138,7 @@ describe("outbox dispatcher", () => {
   test("puts a refused run back with a backoff", async () => {
     await createCard({ content: "https://example.com", type: "link" });
     const core = fakeCoreBindings({ refuse: () => "busy" });
-    await flushOutbox(bg(core.env));
+    await Effect.runPromise(outboxFlush(bg(core.env)));
     const row = outbox().find((entry) => entry.kind === "cardProcessing");
     expect(row).toMatchObject({ attempts: 1, error: "busy", state: "pending" });
     expect(row?.notBefore).toBe(now + 30_000);
@@ -155,7 +157,7 @@ describe("outbox dispatcher", () => {
       ctx.docs.patch(vault.cards, id, { processingRev: 99 });
     });
     const core = fakeCoreBindings();
-    await flushOutbox(bg(core.env));
+    await Effect.runPromise(outboxFlush(bg(core.env)));
     expect(core.runs).toEqual([]);
     expect(outbox().find((row) => row.kind === "cardProcessing")).toMatchObject(
       {
@@ -167,10 +169,10 @@ describe("outbox dispatcher", () => {
 
   test("looks up silent runs, and resends one Workflows lost", async () => {
     await createCard({ content: "https://example.com", type: "link" });
-    await flushOutbox(bg(fakeCoreBindings().env));
+    await Effect.runPromise(outboxFlush(bg(fakeCoreBindings().env)));
     const row = outbox().find((entry) => entry.kind === "cardProcessing");
     now += 2 * 60 * 60 * 1000;
-    await reconcileStaleRuns(bg(fakeCoreBindings().env));
+    await Effect.runPromise(staleRunsReconcile(bg(fakeCoreBindings().env)));
     expect(outbox().find((entry) => entry._id === row?._id)).toMatchObject({
       error: WORKFLOW_INSTANCE_MISSING,
       state: "pending",
@@ -186,7 +188,9 @@ describe("outbox dispatcher", () => {
         params: { ids: ["k_embedded"], shard: 0 },
       })
     );
-    await flushOutbox(bg({ CORE: ops.fetcher, ...fakeCoreBindings().env }));
+    await Effect.runPromise(
+      outboxFlush(bg({ CORE: ops.fetcher, ...fakeCoreBindings().env }))
+    );
     expect(ops.calls).toEqual([
       { op: "vector-delete", params: { ids: ["k_embedded"], shard: 0 } },
     ]);
@@ -214,13 +218,17 @@ describe("outbox dispatcher", () => {
       nextDispatchAt({ docs: new VaultDocs(world.writeStores.vault) })
     ).toBe(now - 60 * 1000);
     const ops = fakeOps(() => ({ deleted: 1 }));
-    await flushOutbox(bg({ CORE: ops.fetcher, ...fakeCoreBindings().env }));
+    await Effect.runPromise(
+      outboxFlush(bg({ CORE: ops.fetcher, ...fakeCoreBindings().env }))
+    );
     expect(outbox().find((row) => row._id === id)).toMatchObject({
       error: "interrupted",
       state: "pending",
     });
     now += 31_000;
-    await flushOutbox(bg({ CORE: ops.fetcher, ...fakeCoreBindings().env }));
+    await Effect.runPromise(
+      outboxFlush(bg({ CORE: ops.fetcher, ...fakeCoreBindings().env }))
+    );
     expect(ops.calls).toHaveLength(1);
     expect(outbox().find((row) => row._id === id)?.state).toBe("done");
   });
@@ -246,10 +254,10 @@ describe("vault tasks", () => {
       },
     ]);
     const core = fakeCoreBindings();
-    await flushOutbox(bg(core.env));
+    await Effect.runPromise(outboxFlush(bg(core.env)));
     expect(outbox()).toHaveLength(1);
     now = runAt;
-    await flushOutbox(bg(core.env));
+    await Effect.runPromise(outboxFlush(bg(core.env)));
     expect(outbox()).toEqual([]);
     expect(core.runs).toEqual([]);
   });
@@ -264,8 +272,10 @@ describe("vault tasks", () => {
     });
     const posthog = capturePostHog();
     try {
-      await flushOutbox(
-        bg({ ...fakeCoreBindings().env, POSTHOG_PROJECT_TOKEN: "phc" })
+      await Effect.runPromise(
+        outboxFlush(
+          bg({ ...fakeCoreBindings().env, POSTHOG_PROJECT_TOKEN: "phc" })
+        )
       );
     } finally {
       posthog.restore();
@@ -487,7 +497,9 @@ describe("sweeps", () => {
       ctx.docs.patch(vault.cards, recent, { deletedAt: now, isDeleted: true });
     });
     expect(
-      await runVaultSweeps(bg(), ["cleanupOldDeletedCards", "unknown"])
+      await Effect.runPromise(
+        vaultSweeps(bg(), ["cleanupOldDeletedCards", "unknown"])
+      )
     ).toEqual({
       failed: ["unknown"],
     });
@@ -516,7 +528,7 @@ describe("sweeps", () => {
         ranking: [],
       }),
     ]);
-    await runVaultSweeps(bg(), ["cleanupSemanticSearchCache"]);
+    await Effect.runPromise(vaultSweeps(bg(), ["cleanupSemanticSearchCache"]));
     expect(
       documents(world, vault.semanticSearchResults).map((row) => row.key)
     ).toEqual(["b"]);

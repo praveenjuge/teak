@@ -4,13 +4,14 @@ import {
   buildFileSigningPayload,
   FILES_SIGNED_URL_MIN_VALIDITY_SECONDS,
 } from "@teak/shared/files/storage";
+import { Effect } from "effect";
 import { buildImageSigningPayload } from "../../protocol";
 import type { ReadEnv } from "../reads/context";
 import {
   bucketedSignatureExpiry,
-  resolveDownloadUrl,
-  tryResolveImageUrl,
-  tryResolveObjectUrl,
+  downloadUrl,
+  imageUrl,
+  objectUrl,
 } from "./fileUrls";
 
 // Signed file links: the same signature over the same payload, the type
@@ -44,7 +45,7 @@ describe("signed file links", () => {
   test("sign a file with the type and disposition it opens with", async () => {
     setSystemTime(new Date(NOW));
     const url = new URL(
-      (await tryResolveObjectUrl(env, KEY, "photo.png")) ?? ""
+      (await Effect.runPromise(objectUrl(env, KEY, "photo.png"))) ?? ""
     );
     expect(url.origin + url.pathname).toBe(`${BASE}/${KEY}`);
     expect(url.searchParams.get("exp")).toBe(EXP);
@@ -64,7 +65,7 @@ describe("signed file links", () => {
 
   test("sign a bare object without a type or disposition", async () => {
     setSystemTime(new Date(NOW));
-    const url = new URL((await tryResolveObjectUrl(env, KEY)) ?? "");
+    const url = new URL((await Effect.runPromise(objectUrl(env, KEY))) ?? "");
     expect(url.searchParams.get("ct")).toBeNull();
     expect(url.searchParams.get("cd")).toBeNull();
     expect(url.searchParams.get("sig")).toBe(
@@ -75,7 +76,7 @@ describe("signed file links", () => {
   test("sign a download that saves under the file's name", async () => {
     setSystemTime(new Date(NOW));
     const url = new URL(
-      (await resolveDownloadUrl(env, KEY, "my photo's.png")) ?? ""
+      (await Effect.runPromise(downloadUrl(env, KEY, "my photo's.png"))) ?? ""
     );
     expect(url.searchParams.get("cd")).toBe(
       "attachment; filename*=UTF-8''my%20photo%27s.png"
@@ -85,7 +86,9 @@ describe("signed file links", () => {
 
   test("sign an image rendition", async () => {
     setSystemTime(new Date(NOW));
-    const url = new URL((await tryResolveImageUrl(env, KEY, "grid")) ?? "");
+    const url = new URL(
+      (await Effect.runPromise(imageUrl(env, KEY, "grid"))) ?? ""
+    );
     expect(url.pathname.endsWith(`/grid/${encodeURIComponent(KEY)}`)).toBe(
       true
     );
@@ -110,15 +113,19 @@ describe("signed file links", () => {
 
   test("give no link for a key outside the namespace", async () => {
     const outside = "users/u1/cards/c1/photo.png";
-    expect(await tryResolveObjectUrl(env, outside)).toBeNull();
-    expect(await tryResolveObjectUrl(env, undefined)).toBeNull();
-    expect(await tryResolveImageUrl(env, outside, "grid")).toBeNull();
-    expect(await resolveDownloadUrl(env, outside, "x.png")).toBeNull();
+    expect(await Effect.runPromise(objectUrl(env, outside))).toBeNull();
+    expect(await Effect.runPromise(objectUrl(env, undefined))).toBeNull();
+    expect(await Effect.runPromise(imageUrl(env, outside, "grid"))).toBeNull();
+    expect(
+      await Effect.runPromise(downloadUrl(env, outside, "x.png"))
+    ).toBeNull();
   });
 
   test("refuse to sign without the files Worker's settings", async () => {
     await expect(
-      tryResolveObjectUrl({ ...env, FILES_SIGNING_SECRET: undefined }, KEY)
+      Effect.runPromise(
+        objectUrl({ ...env, FILES_SIGNING_SECRET: undefined }, KEY)
+      )
     ).rejects.toThrow("files_worker_not_configured");
   });
 });

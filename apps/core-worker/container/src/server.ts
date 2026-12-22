@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { mkdir, open, rm } from "node:fs/promises";
 import { join } from "node:path";
-import { Cause, Duration, Effect } from "effect";
+import { Clock, Config, Duration, Effect, Logger, Ref } from "effect";
 import { errorResponse, JobError, timedOut, tooLarge } from "./errors";
 import { audioJob } from "./jobs/audio";
 import type { JobContext } from "./jobs/context";
@@ -29,48 +29,45 @@ import {
 
 const SPOOL_TIMEOUT_MS = 120_000;
 
-const PORT = Number(process.env.PORT ?? RENDERER_PORT);
-const WORK_DIR = process.env.WORK_DIR ?? "/work";
-
-function timeoutScale(raw: string | undefined): number {
-  const value = Number(raw ?? 1);
-  return Number.isFinite(value) && value > 0 ? value : 1;
-}
-const TIMEOUT_SCALE = timeoutScale(process.env.RENDERER_TIMEOUT_SCALE);
+// Zero, negative or unreadable scales count as 1.
+const settings = Config.all({
+  port: Config.Port("PORT").pipe(Config.withDefault(RENDERER_PORT)),
+  timeoutScale: Config.Finite("RENDERER_TIMEOUT_SCALE").pipe(
+    Config.map((scale) => (scale > 0 ? scale : 1)),
+    Config.orElse(() => Config.succeed(1))
+  ),
+  workDir: Config.String("WORK_DIR").pipe(Config.withDefault("/work")),
+});
+type Settings = Config.Success<typeof settings>;
 
 type Job = (ctx: JobContext) => Effect.Effect<JobResult, JobError>;
 interface Route {
-  prepare: (query: URLSearchParams) => Job;
+  prepare: (query: URLSearchParams) => Effect.Effect<Job, JobError>;
   shared: boolean;
   wallClockMs: number;
 }
 
+const prepared =
+  <P>(
+    parse: (query: URLSearchParams) => Effect.Effect<P, JobError>,
+    run: (ctx: JobContext, params: P) => ReturnType<Job>
+  ): Route["prepare"] =>
+  (query) =>
+    Effect.map(
+      parse(query),
+      (params): Job =>
+        (ctx) =>
+          run(ctx, params)
+    );
+
 const PREPARE: Record<RendererJob, Route["prepare"]> = {
-  animationPalette: (query) => {
-    const params = animationParams(query);
-    return (ctx) => animationPaletteJob(ctx, params);
-  },
-  audio: (query) => {
-    const params = audioParams(query);
-    return (ctx) => audioJob(ctx, params);
-  },
-  pdfPage: (query) => {
-    const params = pdfPageParams(query);
-    return (ctx) => pdfPageJob(ctx, params);
-  },
-  pdfText: (query) => {
-    const params = pdfTextParams(query);
-    return (ctx) => pdfTextJob(ctx, params);
-  },
-  probe: () => probeJob,
-  svg: (query) => {
-    const params = svgParams(query);
-    return (ctx) => svgJob(ctx, params);
-  },
-  video: (query) => {
-    const params = videoParams(query);
-    return (ctx) => videoJob(ctx, params);
-  },
+  animationPalette: prepared(animationParams, animationPaletteJob),
+  audio: prepared(audioParams, audioJob),
+  pdfPage: prepared(pdfPageParams, pdfPageJob),
+  pdfText: prepared(pdfTextParams, pdfTextJob),
+  probe: () => Effect.succeed(probeJob),
+  svg: prepared(svgParams, svgJob),
+  video: prepared(videoParams, videoJob),
 };
 
 const ROUTES = new Map<string, Route>(
@@ -84,7 +81,20 @@ const ROUTES = new Map<string, Route>(
   ])
 );
 
-let busy = false;
+/** One job at a time, but for the shared ones, which may overlap. */
+const busy = Ref.makeUnsafe(false);
+
+/** Holds the instance until the request's scope closes. */
+const claimInstance = Effect.acquireRelease(
+  Ref.modify(busy, (taken) => [taken, true]).pipe(
+    Effect.flatMap((taken) =>
+      taken
+        ? new JobError("busy", "Another job is running on this instance")
+        : Effect.void
+    )
+  ),
+  () => Ref.set(busy, false)
+);
 
 const spool = Effect.fn("spool")(function* (request: Request, path: string) {
   const file = yield* Effect.acquireRelease(
@@ -105,12 +115,12 @@ const spool = Effect.fn("spool")(function* (request: Request, path: string) {
         r.releaseLock();
       })
   );
-  const deadline = Date.now() + SPOOL_TIMEOUT_MS;
+  const deadline = (yield* Clock.currentTimeMillis) + SPOOL_TIMEOUT_MS;
   let total = 0;
   while (true) {
-    const remaining = deadline - Date.now();
+    const remaining = deadline - (yield* Clock.currentTimeMillis);
     if (remaining <= 0) {
-      return yield* Effect.fail(timedOut());
+      return yield* timedOut();
     }
     const { done, value } = yield* Effect.promise(() => reader.read()).pipe(
       Effect.timeoutOrElse({
@@ -123,7 +133,7 @@ const spool = Effect.fn("spool")(function* (request: Request, path: string) {
     }
     total += value.byteLength;
     if (total > RENDERER_MAX_INPUT_BYTES) {
-      return yield* Effect.fail(tooLarge());
+      return yield* tooLarge();
     }
     yield* Effect.uninterruptible(Effect.promise(() => file.writeFile(value)));
   }
@@ -132,82 +142,85 @@ const spool = Effect.fn("spool")(function* (request: Request, path: string) {
 const runJob = Effect.fn("runJob")(function* (
   request: Request,
   route: Route,
-  job: Job
+  job: Job,
+  { timeoutScale, workDir }: Settings
 ) {
-  const dir = join(WORK_DIR, randomUUID());
+  const dir = join(workDir, randomUUID());
   yield* Effect.acquireRelease(
     Effect.promise(() => mkdir(dir, { recursive: true, mode: 0o700 })),
     () => Effect.promise(() => rm(dir, { recursive: true, force: true }))
   );
   const input = join(dir, "input");
   yield* spool(request, input);
-  const deadlineEpochMs = Date.now() + route.wallClockMs * TIMEOUT_SCALE;
+  const deadlineEpochMs =
+    (yield* Clock.currentTimeMillis) + route.wallClockMs * timeoutScale;
   return jobResponse(yield* job({ dir, input, deadlineEpochMs }));
 }, Effect.scoped);
 
 const handle = Effect.fn("handle")(function* (
   request: Request,
-  server: Bun.Server<undefined>
+  server: Bun.Server<undefined>,
+  config: Settings
 ) {
   const url = new URL(request.url);
   if (request.method === "GET" && url.pathname === "/health") {
-    return Response.json({ ok: true, protocol: RENDERER_PROTOCOL, busy });
+    return Response.json({
+      ok: true,
+      protocol: RENDERER_PROTOCOL,
+      busy: yield* Ref.get(busy),
+    });
   }
   const route = ROUTES.get(url.pathname);
   if (!(route && request.method === "POST")) {
-    return yield* Effect.fail(new JobError("not_found", "Not found"));
+    return yield* new JobError("not_found", "Not found");
   }
-  const job = yield* Effect.try(() => route.prepare(url.searchParams)).pipe(
-    Effect.catch(({ cause }) =>
-      cause instanceof JobError ? Effect.fail(cause) : Effect.die(cause)
-    )
-  );
+  const job = yield* route.prepare(url.searchParams);
   const declared = Number(request.headers.get("content-length") ?? 0);
   if (route.shared) {
     if (declared > RENDERER_MAX_INPUT_BYTES) {
-      return yield* Effect.fail(tooLarge());
+      return yield* tooLarge();
     }
     server.timeout(request, 0);
-    return yield* runJob(request, route, job);
+    return yield* runJob(request, route, job, config);
   }
-  if (busy) {
-    return yield* Effect.fail(
-      new JobError("busy", "Another job is running on this instance")
-    );
-  }
+  yield* claimInstance;
   if (declared > RENDERER_MAX_INPUT_BYTES) {
-    return yield* Effect.fail(tooLarge());
+    return yield* tooLarge();
   }
   server.timeout(request, 0);
-  busy = true;
-  return yield* runJob(request, route, job).pipe(
-    Effect.ensuring(
-      Effect.sync(() => {
-        busy = false;
-      })
-    )
-  );
-});
+  return yield* runJob(request, route, job, config);
+}, Effect.scoped);
 
-const server = Bun.serve<undefined>({
-  port: PORT,
-  // The spool enforces the real cap; this only stops Bun refusing first.
-  maxRequestBodySize: RENDERER_MAX_INPUT_BYTES * 2,
-  fetch: (request, server) =>
-    Effect.runPromise(
-      handle(request, server).pipe(
-        Effect.catch((error) => Effect.succeed(errorResponse(error))),
-        Effect.catchCause((cause) =>
-          Effect.sync(() => {
-            console.error("renderer job failed", Cause.squash(cause));
-            return errorResponse(
-              new JobError("internal", "The renderer hit an unexpected error")
-            );
-          })
-        )
+const logger = Logger.layer([Logger.consoleJson]);
+
+const main = Effect.gen(function* () {
+  const config = yield* settings;
+  const run = Effect.runPromiseWith(yield* Effect.context<never>());
+  const server = Bun.serve<undefined>({
+    port: config.port,
+    // The spool enforces the real cap; this only stops Bun refusing first.
+    maxRequestBodySize: RENDERER_MAX_INPUT_BYTES * 2,
+    fetch: (request, server) =>
+      run(
+        handle(request, server, config).pipe(
+          Effect.catch((error) => Effect.succeed(errorResponse(error))),
+          Effect.catchCause((cause) =>
+            Effect.logError("renderer job failed", cause).pipe(
+              Effect.as(
+                errorResponse(
+                  new JobError(
+                    "internal",
+                    "The renderer hit an unexpected error"
+                  )
+                )
+              )
+            )
+          )
+        ),
+        { signal: request.signal }
       ),
-      { signal: request.signal }
-    ),
+  });
+  yield* Effect.logInfo(`renderer listening on ${server.port}`);
 });
 
-console.log(`renderer listening on ${server.port}`);
+Effect.runSync(main.pipe(Effect.provide(logger)));

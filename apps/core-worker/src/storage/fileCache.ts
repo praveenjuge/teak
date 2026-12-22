@@ -59,12 +59,10 @@ export const purgeFileCache = (
     }
   }).pipe(
     Effect.catch((error) =>
-      Effect.sync(() =>
-        console.error("[core-worker] file cache purge failed", {
-          error: errorMessage(error),
-          keys: keys.length,
-        })
-      )
+      Effect.logError("[core-worker] file cache purge failed", {
+        error: errorMessage(error),
+        keys: keys.length,
+      })
     )
   );
 };

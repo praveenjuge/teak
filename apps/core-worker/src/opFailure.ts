@@ -1,6 +1,5 @@
-import { Data, Effect } from "effect";
+import { Data } from "effect";
 import type { FilesAiGenerationFacts, FilesErrorCode } from "./protocol";
-import { baseObservabilityLayer } from "./services/observability";
 
 const OP_FAILURES = {
   ai_capacity: { code: "AI_CAPACITY", retryable: false },
@@ -89,17 +88,10 @@ export class OpInternal extends Data.TaggedError("OpInternal")<{
   readonly cause: unknown;
 }> {}
 
-export const runOpEffect = <A>(
-  effect: Effect.Effect<A, OpFailure | { readonly cause: unknown }>
-): Promise<A> =>
-  Effect.runPromise(
-    effect.pipe(
-      Effect.mapError((error) =>
-        error instanceof OpFailure ? error : error.cause
-      ),
-      Effect.provide(baseObservabilityLayer)
-    )
-  );
+/** The error behind an op's typed failure: the `OpFailure`, or its cause. */
+export const opCause = (
+  error: OpFailure | { readonly cause: unknown }
+): unknown => (error instanceof OpFailure ? error : error.cause);
 
 export const opError = (error: unknown): OpFailure | OpInternal =>
   error instanceof OpFailure ? error : new OpInternal({ cause: error });

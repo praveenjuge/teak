@@ -1,9 +1,11 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect } from "bun:test";
+import { it } from "@teak/effect-test";
+import { Effect } from "effect";
 import type { FetcherPageResponse } from "../../fetcher/src/protocol";
 import type { FilesScrapeResult } from "../protocol";
 import { runOp } from "../test/opsHarness";
 import { decodeHtmlParam } from "./browserRender";
-import { fetchLinkPage } from "./linkPage";
+import { linkPage } from "./linkPage";
 
 const URL_ = "https://site.example/post";
 const SELECTORS = ["meta[property='og:title']", "head > title"];
@@ -53,42 +55,56 @@ const fetcherPool = (answer: (call: FetcherCall) => Response) => {
   return { calls, namespace: namespace as unknown as DurableObjectNamespace };
 };
 
-const fetchPage = async (
+const fetchPage = (
   answer: (call: FetcherCall) => Response,
   params: Record<string, unknown> = { selectors: SELECTORS, url: URL_ }
-) => {
-  const pool = fetcherPool(answer);
-  const { body, outcome } = await runOp(
-    { LINK_FETCHER: pool.namespace, LINK_FETCHER_INSTANCES: "2" },
-    "fetch-link-page",
-    params
-  );
-  return { body, calls: pool.calls, outcome };
-};
+) =>
+  Effect.gen(function* () {
+    const pool = fetcherPool(answer);
+    const { body, outcome } = yield* Effect.promise(() =>
+      runOp(
+        { LINK_FETCHER: pool.namespace, LINK_FETCHER_INSTANCES: "2" },
+        "fetch-link-page",
+        params
+      )
+    );
+    return { body, calls: pool.calls, outcome };
+  });
 
 describe("fetch-link-page op", () => {
-  test("returns the Container's static scrape, page URL, charset and gzipped HTML", async () => {
-    const { body } = await fetchPage(() => Response.json(page()));
-    const { htmlGzipBase64, ...rest } = body.data as Record<string, unknown>;
-    expect(rest).toEqual({
-      charset: "windows-1252",
-      fetched: true,
-      pageUrl: "https://site.example/final",
-      selectors: page().selectors,
-      source: "static",
-    });
-    expect(await decodeHtmlParam(htmlGzipBase64)).toBe(HTML);
-  });
+  it.live(
+    "returns the Container's static scrape, page URL, charset and gzipped HTML",
+    () =>
+      Effect.gen(function* () {
+        const { body } = yield* fetchPage(() => Response.json(page()));
+        const { htmlGzipBase64, ...rest } = body.data as Record<
+          string,
+          unknown
+        >;
+        expect(rest).toEqual({
+          charset: "windows-1252",
+          fetched: true,
+          pageUrl: "https://site.example/final",
+          selectors: page().selectors,
+          source: "static",
+        });
+        expect(yield* decodeHtmlParam(htmlGzipBase64)).toBe(HTML);
+      })
+  );
 
-  test("treats a malformed Container answer as the Container being unavailable", async () => {
-    const { body } = await fetchPage(() =>
-      Response.json({ ...page(), pageUrl: "javascript:alert(1)" })
-    );
-    expect(body.error).toMatchObject({
-      code: "RENDERER_UNAVAILABLE",
-      retryable: true,
-    });
-  });
+  it.live(
+    "treats a malformed Container answer as the Container being unavailable",
+    () =>
+      Effect.gen(function* () {
+        const { body } = yield* fetchPage(() =>
+          Response.json({ ...page(), pageUrl: "javascript:alert(1)" })
+        );
+        expect(body.error).toMatchObject({
+          code: "RENDERER_UNAVAILABLE",
+          retryable: true,
+        });
+      })
+  );
 });
 
 describe("Browser Run fallback", () => {
@@ -106,25 +122,27 @@ describe("Browser Run fallback", () => {
     ],
   };
 
-  test("renders the same HTML when the static scrape matched nothing", async () => {
-    const scrapes: { html: string; selectors: string[] }[] = [];
-    const result = await fetchLinkPage(
-      env(() => Response.json(page({ selectors: EMPTY_SELECTORS }))),
-      { selectors: SELECTORS, url: URL_ },
-      {
-        scrape: (html, selectors) => {
-          scrapes.push({ html, selectors });
-          return Promise.resolve(rendered);
-        },
-      }
-    );
-    expect(scrapes).toEqual([{ html: HTML, selectors: SELECTORS }]);
-    expect(result).toMatchObject({
-      fetched: true,
-      selectors: rendered.selectors,
-      source: "browser",
-    });
-  });
+  it.live("renders the same HTML when the static scrape matched nothing", () =>
+    Effect.gen(function* () {
+      const scrapes: { html: string; selectors: string[] }[] = [];
+      const result = yield* linkPage(
+        env(() => Response.json(page({ selectors: EMPTY_SELECTORS }))),
+        { selectors: SELECTORS, url: URL_ },
+        {
+          scrape: (html, selectors) => {
+            scrapes.push({ html, selectors });
+            return Effect.succeed(rendered);
+          },
+        }
+      );
+      expect(scrapes).toEqual([{ html: HTML, selectors: SELECTORS }]);
+      expect(result).toMatchObject({
+        fetched: true,
+        selectors: rendered.selectors,
+        source: "browser",
+      });
+    })
+  );
 });
 
 describe("link page cache", () => {
@@ -157,66 +175,72 @@ describe("link page cache", () => {
     return { calls: pool.calls, env, kv };
   };
 
-  test("fetches a page once and serves it from the cache for a day", async () => {
-    const { calls, env, kv } = setup(() =>
-      Response.json(page({ cacheable: true }))
-    );
-    const params = { selectors: SELECTORS, url: URL_ };
+  it.live("fetches a page once and serves it from the cache for a day", () =>
+    Effect.gen(function* () {
+      const { calls, env, kv } = setup(() =>
+        Response.json(page({ cacheable: true }))
+      );
+      const params = { selectors: SELECTORS, url: URL_ };
 
-    const first = await fetchLinkPage(env, params);
-    const second = await fetchLinkPage(env, params);
+      const first = yield* linkPage(env, params);
+      const second = yield* linkPage(env, params);
 
-    expect(calls).toHaveLength(1);
-    expect(second).toEqual(first);
-    expect(
-      await decodeHtmlParam(
-        (second as { htmlGzipBase64: string }).htmlGzipBase64
-      )
-    ).toBe(HTML);
-    expect(kv.puts).toEqual([
-      {
-        key: expect.stringMatching(/^link-page:v1:[0-9a-f]{64}$/),
-        options: { expirationTtl: 24 * 60 * 60 },
-      },
-    ]);
-  });
+      expect(calls).toHaveLength(1);
+      expect(second).toEqual(first);
+      expect(
+        yield* decodeHtmlParam(
+          (second as { htmlGzipBase64: string }).htmlGzipBase64
+        )
+      ).toBe(HTML);
+      expect(kv.puts).toEqual([
+        {
+          key: expect.stringMatching(/^link-page:v1:[0-9a-f]{64}$/),
+          options: { expirationTtl: 24 * 60 * 60 },
+        },
+      ]);
+    })
+  );
 
-  test("a fresh fetch skips the kept page and keeps the new one", async () => {
-    let title = "Before";
-    const { calls, env } = setup(() =>
-      Response.json(
-        page({
-          cacheable: true,
-          selectors: [
-            { results: [], selector: SELECTORS[0] as string },
-            { results: [{ text: title }], selector: SELECTORS[1] as string },
-          ],
-        })
-      )
-    );
-    const params = { selectors: SELECTORS, url: URL_ };
-    const titleOf = (result: Awaited<ReturnType<typeof fetchLinkPage>>) =>
-      result.fetched ? result.selectors[1]?.results[0]?.text : undefined;
+  it.live("a fresh fetch skips the kept page and keeps the new one", () =>
+    Effect.gen(function* () {
+      let title = "Before";
+      const { calls, env } = setup(() =>
+        Response.json(
+          page({
+            cacheable: true,
+            selectors: [
+              { results: [], selector: SELECTORS[0] as string },
+              { results: [{ text: title }], selector: SELECTORS[1] as string },
+            ],
+          })
+        )
+      );
+      const params = { selectors: SELECTORS, url: URL_ };
+      const titleOf = (result: Effect.Success<ReturnType<typeof linkPage>>) =>
+        result.fetched ? result.selectors[1]?.results[0]?.text : undefined;
 
-    await fetchLinkPage(env, params);
-    title = "After";
-    expect(titleOf(await fetchLinkPage(env, params))).toBe("Before");
-    expect(titleOf(await fetchLinkPage(env, { ...params, fresh: true }))).toBe(
-      "After"
-    );
-    expect(calls).toHaveLength(2);
-    expect(calls[1]?.body).toEqual({ selectors: SELECTORS, url: URL_ });
-    expect(titleOf(await fetchLinkPage(env, params))).toBe("After");
-    expect(calls).toHaveLength(2);
-  });
+      yield* linkPage(env, params);
+      title = "After";
+      expect(titleOf(yield* linkPage(env, params))).toBe("Before");
+      expect(titleOf(yield* linkPage(env, { ...params, fresh: true }))).toBe(
+        "After"
+      );
+      expect(calls).toHaveLength(2);
+      expect(calls[1]?.body).toEqual({ selectors: SELECTORS, url: URL_ });
+      expect(titleOf(yield* linkPage(env, params))).toBe("After");
+      expect(calls).toHaveLength(2);
+    })
+  );
 
-  test("never keeps a page marked no-store or private", async () => {
-    const { calls, env, kv } = setup(() =>
-      Response.json(page({ cacheable: false }))
-    );
-    await fetchLinkPage(env, { selectors: SELECTORS, url: URL_ });
-    await fetchLinkPage(env, { selectors: SELECTORS, url: URL_ });
-    expect(calls).toHaveLength(2);
-    expect(kv.puts).toEqual([]);
-  });
+  it.live("never keeps a page marked no-store or private", () =>
+    Effect.gen(function* () {
+      const { calls, env, kv } = setup(() =>
+        Response.json(page({ cacheable: false }))
+      );
+      yield* linkPage(env, { selectors: SELECTORS, url: URL_ });
+      yield* linkPage(env, { selectors: SELECTORS, url: URL_ });
+      expect(calls).toHaveLength(2);
+      expect(kv.puts).toEqual([]);
+    })
+  );
 });

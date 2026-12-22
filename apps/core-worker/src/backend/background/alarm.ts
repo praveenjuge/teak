@@ -51,9 +51,6 @@ export const alarmJobs = Effect.fn("alarmJobs")(function* (
   }
 });
 
-export const runAlarmJobs = (bg: BackgroundContext): Promise<void> =>
-  Effect.runPromise(alarmJobs(bg));
-
 export const nextAlarmJobAt = (ctx: AlarmReadContext): number | null => {
   const times = ALARM_JOBS.map((job) => job.nextAt(ctx)).filter(
     (at): at is number => at !== null

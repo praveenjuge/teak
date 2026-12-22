@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test";
+import { it, runTest } from "@teak/effect-test";
 import { sha256Hex } from "@teak/shared/files/hash";
-import { createFetcherHandler } from "../../../fetcher/src/handler";
+import { Effect } from "effect";
+import { makeFetcher } from "../../../fetcher/src/handler";
 import { buildDebugRaw } from "../../linkPreview/parsing";
 import { SCRAPE_ELEMENTS } from "../../linkPreview/selectors";
 import { createContainerPinnedFetch } from "../../media/pinnedHop";
@@ -22,8 +24,7 @@ import {
   USER_ID,
 } from "../../test/cardProcessingKit";
 import type { WrapVault } from "../../test/fakeRun";
-import type { OpCaller } from "../deps";
-import { callFilesOp } from "../filesOps";
+import { type FilesOpRunner, filesOp } from "../filesOps";
 import type { BackgroundEnv } from "../runtime";
 import {
   fetchLinkMetadata,
@@ -35,29 +36,35 @@ import { rawMetadataKey } from "./rawMetadata";
 const PUBLIC = "93.184.216.34";
 const URL_ = "https://example.com/article";
 
-const gzipBase64 = async (text: string) => {
-  const bytes = new Uint8Array(
-    await new Response(
-      new Blob([text]).stream().pipeThrough(new CompressionStream("gzip"))
-    ).arrayBuffer()
-  );
-  let binary = "";
-  for (const byte of bytes) {
-    binary += String.fromCharCode(byte);
-  }
-  return btoa(binary);
-};
+const gzipBase64 = (text: string) =>
+  Effect.gen(function* () {
+    const bytes = new Uint8Array(
+      yield* Effect.promise(() =>
+        new Response(
+          new Blob([text]).stream().pipeThrough(new CompressionStream("gzip"))
+        ).arrayBuffer()
+      )
+    );
+    let binary = "";
+    for (const byte of bytes) {
+      binary += String.fromCharCode(byte);
+    }
+    return btoa(binary);
+  });
 
-const page = async (html: string, pageUrl = URL_): Promise<OpAnswer> => ({
-  data: {
-    charset: "utf-8",
-    fetched: true,
-    htmlGzipBase64: await gzipBase64(html),
-    pageUrl,
-    selectors: buildSelectorResultsFromHtml(html, SCRAPE_ELEMENTS),
-    source: "static",
-  },
-});
+const page = (html: string, pageUrl = URL_) =>
+  Effect.gen(function* () {
+    return {
+      data: {
+        charset: "utf-8",
+        fetched: true,
+        htmlGzipBase64: yield* gzipBase64(html),
+        pageUrl,
+        selectors: buildSelectorResultsFromHtml(html, SCRAPE_ELEMENTS),
+        source: "static",
+      },
+    };
+  });
 
 const ARTICLE = `<html><head>
   <title>Fallback</title>
@@ -133,106 +140,134 @@ const setup = (
 };
 
 describe("link metadata", () => {
-  test("stores the preview the page states", async () => {
-    const { fetch, saved } = setup(linkCard(), {
-      "fetch-link-page": await page(ARTICLE),
-      "store-remote-asset": {
-        data: {
-          contentType: "image/jpeg",
-          height: 630,
-          size: 10,
-          stored: true,
-          width: 1200,
+  it.live("stores the preview the page states", () =>
+    Effect.gen(function* () {
+      const { fetch, saved } = setup(linkCard(), {
+        "fetch-link-page": yield* page(ARTICLE),
+        "store-remote-asset": {
+          data: {
+            contentType: "image/jpeg",
+            height: 630,
+            size: 10,
+            stored: true,
+            width: 1200,
+          },
         },
-      },
-    });
+      });
 
-    expect(await fetch()).toEqual({ status: "success" });
-    expect(saved()?.status).toBe("completed");
-    expect(saved()?.linkPreview).toMatchObject({
-      description: "About good things",
-      imageHeight: 630,
-      imageUrl: "https://cdn.example/cover.jpg",
-      imageWidth: 1200,
-      status: "success",
-      title: "A good article",
-    });
-  });
+      expect(yield* Effect.promise(() => fetch())).toEqual({
+        status: "success",
+      });
+      expect(saved()?.status).toBe("completed");
+      expect(saved()?.linkPreview).toMatchObject({
+        description: "About good things",
+        imageHeight: 630,
+        imageUrl: "https://cdn.example/cover.jpg",
+        imageWidth: 1200,
+        status: "success",
+        title: "A good article",
+      });
+    })
+  );
 
-  test("resolves the page's relative links against where a redirect landed", async () => {
-    const landed = "https://blog.example.org/posts/hello";
-    const { fakes, fetch, saved } = setup(linkCard("https://bit.ly/abc"), {
-      "fetch-link-page": await page(
-        `<html><head>
+  it.live(
+    "resolves the page's relative links against where a redirect landed",
+    () =>
+      Effect.gen(function* () {
+        const landed = "https://blog.example.org/posts/hello";
+        const { fakes, fetch, saved } = setup(linkCard("https://bit.ly/abc"), {
+          "fetch-link-page": yield* page(
+            `<html><head>
           <title>Hello</title>
           <meta property="og:image" content="cover.jpg">
           <link rel="icon" href="/favicon.ico">
         </head></html>`,
-        landed
-      ),
-      "store-remote-asset": { data: { stored: false } },
-    });
+            landed
+          ),
+          "store-remote-asset": { data: { stored: false } },
+        });
 
-    expect(await fetch()).toEqual({ status: "success" });
-    expect(saved()?.linkPreview).toMatchObject({
-      faviconUrl: "https://blog.example.org/favicon.ico",
-      finalUrl: landed,
-      imageUrl: "https://blog.example.org/posts/cover.jpg",
-      url: "https://bit.ly/abc",
-    });
-    expect(
-      fakes.calls.find((call) => call.op === "store-remote-asset")?.params.url
-    ).toBe("https://blog.example.org/posts/cover.jpg");
-  });
+        expect(yield* Effect.promise(() => fetch())).toEqual({
+          status: "success",
+        });
+        expect(saved()?.linkPreview).toMatchObject({
+          faviconUrl: "https://blog.example.org/favicon.ico",
+          finalUrl: landed,
+          imageUrl: "https://blog.example.org/posts/cover.jpg",
+          url: "https://bit.ly/abc",
+        });
+        expect(
+          fakes.calls.find((call) => call.op === "store-remote-asset")?.params
+            .url
+        ).toBe("https://blog.example.org/posts/cover.jpg");
+      })
+  );
 
-  test("registers the preview image's owner before storing it", async () => {
-    const { backend, fakes, fetch, saved } = setup(linkCard(), {
-      "fetch-link-page": await page(ARTICLE),
-      "store-remote-asset": {
-        data: { contentType: "image/jpeg", height: 1, stored: true, width: 1 },
-      },
-    });
-    await fetch();
-    const store = fakes.calls.find((call) => call.op === "store-remote-asset");
-    const key = store?.params.destinationKey as string;
-    expect(key).toContain(`/cards/${CARD_ID}/link-preview-image/`);
-    expect(store?.params).toMatchObject({
-      kind: "image",
-      pageUrl: URL_,
-      url: "https://cdn.example/cover.jpg",
-    });
-    expect(backend.callsTo("registerObject")[0]?.args).toEqual({
-      key,
-      userId: USER_ID,
-    });
-    expect(saved()?.linkPreview.imageStorageKey).toBe(key);
-  });
-
-  test("a backend outage while saving retries instead of saving a failed preview", async () => {
-    let refusals = 1;
-    const { backend, fetch } = setup(
-      linkCard(),
-      {
-        "fetch-link-page": await page(ARTICLE),
-        "store-remote-asset": { data: { reason: "too_large", stored: false } },
-      },
-      {
-        wrapVault: (binding) => ({
-          ...binding,
-          call: async (vault, name, args, guard) => {
-            if (name === "updateCardMetadata" && refusals > 0) {
-              refusals -= 1;
-              throw new Error("the backend unavailable");
-            }
-            return await binding.call(vault, name, args, guard);
+  it.live("registers the preview image's owner before storing it", () =>
+    Effect.gen(function* () {
+      const { backend, fakes, fetch, saved } = setup(linkCard(), {
+        "fetch-link-page": yield* page(ARTICLE),
+        "store-remote-asset": {
+          data: {
+            contentType: "image/jpeg",
+            height: 1,
+            stored: true,
+            width: 1,
           },
-        }),
-      }
-    );
+        },
+      });
+      yield* Effect.promise(() => fetch());
+      const store = fakes.calls.find(
+        (call) => call.op === "store-remote-asset"
+      );
+      const key = store?.params.destinationKey as string;
+      expect(key).toContain(`/cards/${CARD_ID}/link-preview-image/`);
+      expect(store?.params).toMatchObject({
+        kind: "image",
+        pageUrl: URL_,
+        url: "https://cdn.example/cover.jpg",
+      });
+      expect(backend.callsTo("registerObject")[0]?.args).toEqual({
+        key,
+        userId: USER_ID,
+      });
+      expect(saved()?.linkPreview.imageStorageKey).toBe(key);
+    })
+  );
 
-    await expect(fetch()).rejects.toThrow("workflow_rpc_unavailable");
-    expect(backend.callsTo("updateCardMetadata")).toHaveLength(0);
-  });
+  it.live(
+    "a backend outage while saving retries instead of saving a failed preview",
+    () =>
+      Effect.gen(function* () {
+        let refusals = 1;
+        const { backend, fetch } = setup(
+          linkCard(),
+          {
+            "fetch-link-page": yield* page(ARTICLE),
+            "store-remote-asset": {
+              data: { reason: "too_large", stored: false },
+            },
+          },
+          {
+            wrapVault: (binding) => ({
+              ...binding,
+              call: async (vault, name, args, guard) => {
+                if (name === "updateCardMetadata" && refusals > 0) {
+                  refusals -= 1;
+                  throw new Error("the backend unavailable");
+                }
+                return await binding.call(vault, name, args, guard);
+              },
+            }),
+          }
+        );
+
+        yield* Effect.promise(() =>
+          expect(fetch()).rejects.toThrow("workflow_rpc_unavailable")
+        );
+        expect(backend.callsTo("updateCardMetadata")).toHaveLength(0);
+      })
+  );
 
   describe("raw scrape", () => {
     const LONG_PAGE = `<html><head>
@@ -242,80 +277,98 @@ describe("link metadata", () => {
     const scrapeOf = (html: string) =>
       buildDebugRaw(buildSelectorResultsFromHtml(html, SCRAPE_ELEMENTS));
 
-    test("archives a large scrape in R2 and sends the backend only its reference", async () => {
-      const { backend, fetch, objects, saved } = setup(linkCard(), {
-        "fetch-link-page": await page(LONG_PAGE),
-      });
+    it.live(
+      "archives a large scrape in R2 and sends the backend only its reference",
+      () =>
+        Effect.gen(function* () {
+          const { backend, fetch, objects, saved } = setup(linkCard(), {
+            "fetch-link-page": yield* page(LONG_PAGE),
+          });
 
-      expect(await fetch()).toEqual({ status: "success" });
+          expect(yield* Effect.promise(() => fetch())).toEqual({
+            status: "success",
+          });
 
-      expect(objects.size).toBe(1);
-      const [[key, json]] = [...objects];
-      expect(JSON.parse(json)).toEqual(scrapeOf(LONG_PAGE));
-      const digest = await sha256Hex(json);
-      expect(key).toBe(
-        rawMetadataKey(
-          "",
-          { _id: CARD_ID, userId: USER_ID },
-          "linkPreview",
-          digest
-        )
-      );
-      expect(key).toContain(`/cards/${CARD_ID}/raw-linkPreview/${digest}.json`);
-      expect(saved()?.status).toBe("completed");
-      expect(saved()?.linkPreview).toMatchObject({
-        rawSha256: digest,
-        rawStorageKey: key,
-        title: "A long read",
-      });
-      expect(saved()?.linkPreview).not.toHaveProperty("raw");
-      const [registration] = backend.callsTo("registerObject");
-      expect(registration).toMatchObject({
-        args: { key, userId: USER_ID },
-        guard: { cardId: CARD_ID, rev: 1 },
-      });
-    });
+          expect(objects.size).toBe(1);
+          const [[key, json]] = [...objects];
+          expect(JSON.parse(json)).toEqual(scrapeOf(LONG_PAGE));
+          const digest = yield* Effect.promise(() => sha256Hex(json));
+          expect(key).toBe(
+            rawMetadataKey(
+              "",
+              { _id: CARD_ID, userId: USER_ID },
+              "linkPreview",
+              digest
+            )
+          );
+          expect(key).toContain(
+            `/cards/${CARD_ID}/raw-linkPreview/${digest}.json`
+          );
+          expect(saved()?.status).toBe("completed");
+          expect(saved()?.linkPreview).toMatchObject({
+            rawSha256: digest,
+            rawStorageKey: key,
+            title: "A long read",
+          });
+          expect(saved()?.linkPreview).not.toHaveProperty("raw");
+          const [registration] = backend.callsTo("registerObject");
+          expect(registration).toMatchObject({
+            args: { key, userId: USER_ID },
+            guard: { cardId: CARD_ID, rev: 1 },
+          });
+        })
+    );
 
-    test("a run an edit replaced writes neither the archive nor the preview", async () => {
-      const { backend, fetch, objects } = setup(
-        linkCard(URL_, { processingRev: 2 }),
-        { "fetch-link-page": await page(LONG_PAGE) }
-      );
+    it.live(
+      "a run an edit replaced writes neither the archive nor the preview",
+      () =>
+        Effect.gen(function* () {
+          const { backend, fetch, objects } = setup(
+            linkCard(URL_, { processingRev: 2 }),
+            { "fetch-link-page": yield* page(LONG_PAGE) }
+          );
 
-      await expect(fetch()).rejects.toThrow("stale_processing_revision");
-      expect(objects.size).toBe(0);
-      expect(backend.callsTo("updateCardMetadata")).toEqual([]);
-    });
+          yield* Effect.promise(() =>
+            expect(fetch()).rejects.toThrow("stale_processing_revision")
+          );
+          expect(objects.size).toBe(0);
+          expect(backend.callsTo("updateCardMetadata")).toEqual([]);
+        })
+    );
   });
 
   describe("cards it cannot fetch for", () => {
-    test("stores a paused preview while link fetching is paused", async () => {
-      const { fakes, fetch, saved } = setup(
-        linkCard(),
-        {},
-        { env: { LINK_FETCH_PAUSED: "true" } }
-      );
-      expect(await fetch()).toEqual({
-        errorType: "fetching_paused",
-        status: "failed",
-      });
-      expect(fakes.calls).toEqual([]);
-      expect(saved()?.status).toBe("failed");
-    });
+    it.live("stores a paused preview while link fetching is paused", () =>
+      Effect.gen(function* () {
+        const { fakes, fetch, saved } = setup(
+          linkCard(),
+          {},
+          { env: { LINK_FETCH_PAUSED: "true" } }
+        );
+        expect(yield* Effect.promise(() => fetch())).toEqual({
+          errorType: "fetching_paused",
+          status: "failed",
+        });
+        expect(fakes.calls).toEqual([]);
+        expect(saved()?.status).toBe("failed");
+      })
+    );
 
-    test("refuses a host that resolves to a private address", async () => {
-      const { fakes, fetch, saved } = setup(
-        linkCard(),
-        {},
-        { addresses: ["10.0.0.4"] }
-      );
-      expect(await fetch()).toEqual({
-        errorType: "blocked_url",
-        status: "failed",
-      });
-      expect(fakes.calls).toEqual([]);
-      expect(saved()?.linkPreview.error.type).toBe("blocked_url");
-    });
+    it.live("refuses a host that resolves to a private address", () =>
+      Effect.gen(function* () {
+        const { fakes, fetch, saved } = setup(
+          linkCard(),
+          {},
+          { addresses: ["10.0.0.4"] }
+        );
+        expect(yield* Effect.promise(() => fetch())).toEqual({
+          errorType: "blocked_url",
+          status: "failed",
+        });
+        expect(fakes.calls).toEqual([]);
+        expect(saved()?.linkPreview.error.type).toBe("blocked_url");
+      })
+    );
 
     test.each([
       [
@@ -323,82 +376,100 @@ describe("link metadata", () => {
         () => Promise.reject(new Error("doh_unavailable")),
       ],
       ["the name has no addresses", () => Promise.resolve([] as string[])],
-    ])(
-      "retries rather than blocks a link when %s",
-      async (_label, resolveDns) => {
-        const { fakes, fetch, saved } = setup(linkCard(), {}, { resolveDns });
-        const error = await fetch().then(
-          () => null,
-          (reason: unknown) => reason
-        );
-        expect(parseLinkMetadataRetryableError(error)).toMatchObject({
-          normalizedUrl: URL_,
-          type: "network_error",
-        });
-        expect(fakes.calls).toEqual([]);
-        expect(saved()).toBeUndefined();
-      }
+    ])("retries rather than blocks a link when %s", (_label, resolveDns) =>
+      runTest(
+        Effect.gen(function* () {
+          const { fakes, fetch, saved } = setup(linkCard(), {}, { resolveDns });
+          const error = yield* Effect.promise(() =>
+            fetch().then(
+              () => null,
+              (reason: unknown) => reason
+            )
+          );
+          expect(parseLinkMetadataRetryableError(error)).toMatchObject({
+            normalizedUrl: URL_,
+            type: "network_error",
+          });
+          expect(fakes.calls).toEqual([]);
+          expect(saved()).toBeUndefined();
+        })
+      )
     );
 
-    test("refuses a page whose redirect reached a disallowed destination", async () => {
-      const { fetch } = setup(linkCard(), {
-        "fetch-link-page": { data: { fetched: false, reason: "blocked_url" } },
-      });
-      expect(await fetch()).toEqual({
-        errorType: "blocked_url",
-        status: "failed",
-      });
-    });
+    it.live(
+      "refuses a page whose redirect reached a disallowed destination",
+      () =>
+        Effect.gen(function* () {
+          const { fetch } = setup(linkCard(), {
+            "fetch-link-page": {
+              data: { fetched: false, reason: "blocked_url" },
+            },
+          });
+          expect(yield* Effect.promise(() => fetch())).toEqual({
+            errorType: "blocked_url",
+            status: "failed",
+          });
+        })
+    );
   });
 
   describe("pages that fail", () => {
     test.each([404])(
       "stores a failed preview for HTTP %d, without retrying",
-      async (status) => {
-        const { fetch, saved } = setup(linkCard(), {
-          "fetch-link-page": {
-            data: { fetched: false, reason: "http_error", status },
-          },
-        });
-        expect(await fetch()).toEqual({
-          errorType: "http_error",
-          status: "failed",
-        });
-        expect(saved()?.linkPreview.error).toMatchObject({
-          details: { status },
-          message: `HTTP ${status}`,
-        });
-      }
+      (status) =>
+        runTest(
+          Effect.gen(function* () {
+            const { fetch, saved } = setup(linkCard(), {
+              "fetch-link-page": {
+                data: { fetched: false, reason: "http_error", status },
+              },
+            });
+            expect(yield* Effect.promise(() => fetch())).toEqual({
+              errorType: "http_error",
+              status: "failed",
+            });
+            expect(saved()?.linkPreview.error).toMatchObject({
+              details: { status },
+              message: `HTTP ${status}`,
+            });
+          })
+        )
     );
 
     test.each([
       ["a 429", { reason: "http_error", status: 429 }, /"type":"rate_limit"/],
       ["a failed connection", { reason: "fetch_failed" }, /fetch_failed/],
-    ])("retries %s", async (_name, data, message) => {
-      const { backend, fetch } = setup(linkCard(), {
-        "fetch-link-page": { data: { fetched: false, ...data } },
-      });
-      await expect(fetch()).rejects.toThrow(message);
-      expect(backend.callsTo("updateCardMetadata")).toEqual([]);
-    });
+    ])("retries %s", (_name, data, message) =>
+      runTest(
+        Effect.gen(function* () {
+          const { backend, fetch } = setup(linkCard(), {
+            "fetch-link-page": { data: { fetched: false, ...data } },
+          });
+          yield* Effect.promise(() => expect(fetch()).rejects.toThrow(message));
+          expect(backend.callsTo("updateCardMetadata")).toEqual([]);
+        })
+      )
+    );
   });
 
   describe("social posts", () => {
     const MASTODON_URL = "https://mastodon.social/@Gargron/109311046116149744";
 
-    test("never asks a social API on a private address", async () => {
-      const { fakes, fetch, network } = setup(
-        linkCard(MASTODON_URL),
-        {},
-        { addresses: ["127.0.0.1"] }
-      );
-      expect(await fetch()).toEqual({
-        errorType: "blocked_url",
-        status: "failed",
-      });
-      expect(network.requests).toEqual([]);
-      expect(fakes.calls).toEqual([]);
-    });
+    it.live("never asks a social API on a private address", () =>
+      Effect.gen(function* () {
+        const { fakes, fetch, network } = setup(
+          linkCard(MASTODON_URL),
+          {},
+          { addresses: ["127.0.0.1"] }
+        );
+        expect(yield* Effect.promise(() => fetch())).toEqual({
+          errorType: "blocked_url",
+          status: "failed",
+        });
+        expect(network.requests).toEqual([]);
+        expect(fakes.calls).toEqual([]);
+      })
+    );
   });
 });
 
@@ -409,7 +480,7 @@ describe("link page cache on refresh", () => {
   const setupCached = () => {
     const site = { html: titled("Before the edit") };
     const requests: string[] = [];
-    const handle = createFetcherHandler({
+    const handle = makeFetcher({
       pinnedFetch: (url) => {
         requests.push(url);
         return Promise.resolve(
@@ -425,7 +496,9 @@ describe("link page cache on refresh", () => {
     const network = {
       env: {
         LINK_FETCHER: {
-          get: () => ({ fetch: (request: Request) => handle(request) }),
+          get: () => ({
+            fetch: (request: Request) => Effect.runPromise(handle(request)),
+          }),
           idFromName: (name: string) => name,
         } as unknown as DurableObjectNamespace,
         LINK_FETCHER_INSTANCES: "1",
@@ -449,9 +522,9 @@ describe("link page cache on refresh", () => {
       } as unknown as KVNamespace,
     });
     const fakes = createFakeOps({});
-    const ops: OpCaller = (spec) =>
+    const ops: FilesOpRunner = (spec) =>
       spec.op === ("fetch-link-page" satisfies FilesOp)
-        ? callFilesOp(env, spec)
+        ? filesOp(env, spec)
         : fakes.ops(spec);
     const process = async (refresh: boolean) => {
       const card = linkCard();
@@ -475,17 +548,25 @@ describe("link page cache on refresh", () => {
     return { network, process, site };
   };
 
-  test("a refresh reads the page as it is now and keeps that copy", async () => {
-    const { network, process, site } = setupCached();
-    expect(await process(false)).toBe("Before the edit");
+  it.live("a refresh reads the page as it is now and keeps that copy", () =>
+    Effect.gen(function* () {
+      const { network, process, site } = setupCached();
+      expect(yield* Effect.promise(() => process(false))).toBe(
+        "Before the edit"
+      );
 
-    site.html = titled("After the edit");
-    expect(await process(false)).toBe("Before the edit");
-    expect(network.requests).toHaveLength(1);
+      site.html = titled("After the edit");
+      expect(yield* Effect.promise(() => process(false))).toBe(
+        "Before the edit"
+      );
+      expect(network.requests).toHaveLength(1);
 
-    expect(await process(true)).toBe("After the edit");
-    expect(network.requests).toHaveLength(2);
-    expect(await process(false)).toBe("After the edit");
-    expect(network.requests).toHaveLength(2);
-  });
+      expect(yield* Effect.promise(() => process(true))).toBe("After the edit");
+      expect(network.requests).toHaveLength(2);
+      expect(yield* Effect.promise(() => process(false))).toBe(
+        "After the edit"
+      );
+      expect(network.requests).toHaveLength(2);
+    })
+  );
 });

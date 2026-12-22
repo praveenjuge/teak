@@ -1,10 +1,10 @@
 import { FILES_UPLOAD_MAX_BYTES } from "@teak/shared/files/storage";
-import { Data, Effect, Result } from "effect";
+import { Data, Effect, Schema } from "effect";
 import {
   RENDERER_ERROR_STATUS,
   RENDERER_PROTOCOL,
 } from "../../container/src/protocol";
-import { OpFailure, runOpEffect } from "../opFailure";
+import { OpFailure } from "../opFailure";
 import { Containers } from "../services/containers";
 import {
   CONTAINER_START_ALLOWANCE_MS,
@@ -91,36 +91,35 @@ const readErrorCode = Effect.fnUntraced(function* (
   return message ? `${code}:${message}`.slice(0, 200) : code;
 });
 
-const parseManifest = (header: string | null): RendererManifest => {
-  if (!header || header.length > MAX_MANIFEST_CHARS) {
-    throw new RendererUnavailable("manifest_missing");
-  }
-  const manifestResult = Result.try(
-    () => JSON.parse(header) as RendererManifest
-  );
-  if (Result.isFailure(manifestResult)) {
-    throw new RendererUnavailable("manifest_invalid");
-  }
-  const manifest: RendererManifest = manifestResult.success;
-  if (
-    !manifest ||
-    typeof manifest !== "object" ||
-    manifest.protocol !== RENDERER_PROTOCOL ||
-    !Array.isArray(manifest.parts) ||
-    manifest.parts.some(
-      (part) =>
-        !part ||
-        typeof part.name !== "string" ||
-        typeof part.type !== "string" ||
-        !Number.isSafeInteger(part.length) ||
-        part.length < 0
-    ) ||
-    !(manifest.facts === null || typeof manifest.facts === "object")
-  ) {
-    throw new RendererUnavailable("manifest_invalid");
-  }
-  return manifest;
-};
+const RendererManifestHeader = Schema.fromJsonString(
+  Schema.StructWithRest(
+    Schema.Struct({
+      facts: Schema.NullOr(Schema.Record(Schema.String, Schema.Unknown)),
+      parts: Schema.mutable(
+        Schema.Array(
+          Schema.Struct({
+            length: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
+            name: Schema.String,
+            type: Schema.String,
+          })
+        )
+      ),
+      protocol: Schema.Literal(RENDERER_PROTOCOL),
+    }),
+    [Schema.Record(Schema.String, Schema.Unknown)]
+  )
+);
+
+const decodeManifest = Schema.decodeUnknownEffect(RendererManifestHeader);
+
+const parseManifest = (
+  header: string | null
+): Effect.Effect<RendererManifest, RendererUnavailable> =>
+  !header || header.length > MAX_MANIFEST_CHARS
+    ? Effect.fail(new RendererUnavailable("manifest_missing"))
+    : decodeManifest(header).pipe(
+        Effect.mapError(() => new RendererUnavailable("manifest_invalid"))
+      );
 
 const readBodyExactly = (
   response: Response,
@@ -159,10 +158,9 @@ export const rendererOutputs = (
   specs: Record<string, RendererPartSpec>
 ): Effect.Effect<RendererResult, ContainerError> =>
   Effect.gen(function* () {
-    const manifest = yield* Effect.try({
-      try: () => parseManifest(response.headers.get("x-teak-manifest")),
-      catch: (error) => error as RendererUnavailable,
-    });
+    const manifest = yield* parseManifest(
+      response.headers.get("x-teak-manifest")
+    );
     let total = 0;
     for (const part of manifest.parts) {
       const spec = specs[part.name];
@@ -199,13 +197,8 @@ export const rendererOutputs = (
     return { manifest, parts };
   });
 
-export const readRendererOutputs = (
-  response: Response,
-  specs: Record<string, RendererPartSpec>
-): Promise<RendererResult> => runOpEffect(rendererOutputs(response, specs));
-
 export interface RendererJob {
-  openSource: () => Promise<RendererSource>;
+  openSource: Effect.Effect<RendererSource, ContainerError>;
   outputs: Record<string, RendererPartSpec>;
   path: string;
   timeoutMs: number;
@@ -224,7 +217,7 @@ export const rendererJob = (
     const response = yield* containers.post("renderer", {
       body: () =>
         Effect.gen(function* () {
-          const source = yield* containerStep(job.openSource);
+          const source = yield* job.openSource;
           if (source.size > FILES_UPLOAD_MAX_BYTES) {
             yield* Effect.tryPromise(() => source.body.cancel()).pipe(
               Effect.ignore
@@ -270,34 +263,28 @@ export const renderer = (
 ): Effect.Effect<RendererResult, RendererError> =>
   rendererJob(job).pipe(Effect.provide(Containers.layer(env, random)));
 
-export const callRenderer = (
-  env: RendererEnv,
-  job: RendererJob,
-  random: () => number = Math.random
-): Promise<RendererResult> => runOpEffect(renderer(env, job, random));
-
-export const checkRendererHealth = (
+export const rendererHealth = (
   env: RendererEnv
-): Promise<{ rendererHealthy: boolean; rendererProtocol: number | null }> =>
-  runOpEffect(
-    Effect.gen(function* () {
-      const containers = yield* Containers;
-      const response = yield* containers.probe(
-        "renderer",
-        "/health",
-        CONTAINER_START_ALLOWANCE_MS
-      );
-      const health = response
-        ? ((yield* Effect.promise(() => response.json().catch(() => null))) as {
-            protocol?: unknown;
-          } | null)
-        : null;
-      const protocol =
-        typeof health?.protocol === "number" ? health.protocol : null;
-      return {
-        rendererHealthy:
-          response?.ok === true && protocol === RENDERER_PROTOCOL,
-        rendererProtocol: protocol,
-      };
-    }).pipe(Effect.provide(Containers.layer(env)))
-  );
+): Effect.Effect<{
+  rendererHealthy: boolean;
+  rendererProtocol: number | null;
+}> =>
+  Effect.gen(function* () {
+    const containers = yield* Containers;
+    const response = yield* containers.probe(
+      "renderer",
+      "/health",
+      CONTAINER_START_ALLOWANCE_MS
+    );
+    const health = response
+      ? ((yield* Effect.tryPromise(() => response.json()).pipe(
+          Effect.orElseSucceed(() => null)
+        )) as { protocol?: unknown } | null)
+      : null;
+    const protocol =
+      typeof health?.protocol === "number" ? health.protocol : null;
+    return {
+      rendererHealthy: response?.ok === true && protocol === RENDERER_PROTOCOL,
+      rendererProtocol: protocol,
+    };
+  }).pipe(Effect.provide(Containers.layer(env)));

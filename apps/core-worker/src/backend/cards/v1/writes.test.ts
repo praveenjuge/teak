@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import { FREE_TIER_LIMIT } from "@teak/shared/constants";
+import { Effect } from "effect";
 import {
   putActiveCards,
   type Scenario,
@@ -10,7 +11,7 @@ import {
 import { documents, writeV1 } from "../../test/writeCalls";
 import * as vault from "../../vault/schema";
 import { serveWrite } from "../../writes/serve";
-import { respondIdempotently } from "./idempotency";
+import { idempotently } from "./idempotency";
 
 let world: Scenario;
 
@@ -184,33 +185,35 @@ describe("Idempotency-Key after a failure", () => {
 
   test("a failure before the write commits frees the key for a retry", async () => {
     await expect(
-      respondIdempotently(world.stores.global, args("before"), () =>
-        Promise.reject(new Error("refused"))
+      Effect.runPromise(
+        idempotently(world.stores.global, args("before"), () =>
+          Effect.fail(new Error("refused"))
+        )
       )
     ).rejects.toThrow("refused");
-    const retry = await respondIdempotently(
-      world.stores.global,
-      args("before"),
-      () => Promise.resolve({ ok: true })
+    const retry = await Effect.runPromise(
+      idempotently(world.stores.global, args("before"), () =>
+        Effect.succeed({ ok: true })
+      )
     );
     expect(retry).toEqual({ status: 200, body: { ok: true } });
   });
 
   test("a failure after the write committed keeps the key, so a retry can't save twice", async () => {
     await expect(
-      respondIdempotently(world.stores.global, args("after"), (committed) => {
-        committed();
-        return Promise.reject(new Error("answer failed"));
-      })
+      Effect.runPromise(
+        idempotently(world.stores.global, args("after"), (committed) => {
+          committed();
+          return Effect.fail(new Error("answer failed"));
+        })
+      )
     ).rejects.toThrow("answer failed");
     let ran = false;
-    const retry = await respondIdempotently(
-      world.stores.global,
-      args("after"),
-      () => {
+    const retry = await Effect.runPromise(
+      idempotently(world.stores.global, args("after"), () => {
         ran = true;
-        return Promise.resolve({ ok: true });
-      }
+        return Effect.succeed({ ok: true });
+      })
     );
     expect(ran).toBe(false);
     expect(retry.status).toBe(409);

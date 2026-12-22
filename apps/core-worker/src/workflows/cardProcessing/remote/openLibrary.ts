@@ -151,12 +151,6 @@ export const openLibraryDetails = (
     return yield* editionDetails(isbn, edition, deps);
   }).pipe(orRemoteFallback(null));
 
-export const fetchOpenLibraryDetails = (
-  isbn: string,
-  deps: RemoteFetchDeps
-): Promise<RemoteDetails | null> =>
-  Effect.runPromise(openLibraryDetails(isbn, deps));
-
 const editionDetails = (
   isbn: string,
   edition: OpenLibraryEdition,

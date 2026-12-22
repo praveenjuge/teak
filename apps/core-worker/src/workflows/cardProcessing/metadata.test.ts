@@ -20,8 +20,7 @@ import {
   testJob,
   USER_ID,
 } from "../../test/cardProcessingKit";
-import type { OpCaller } from "../deps";
-import { callFilesOp } from "../filesOps";
+import { type FilesOpRunner, filesOp } from "../filesOps";
 import { createWorkflowTelemetry, type WorkflowTelemetry } from "../telemetry";
 import {
   buildLinkContentParts,
@@ -103,9 +102,9 @@ const setup = (
     AI: workersAi as never,
     ...envFields,
   });
-  const ops: OpCaller = (spec) =>
+  const ops: FilesOpRunner = (spec) =>
     spec.op === "generate-text-metadata" || spec.op === "generate-link-metadata"
-      ? callFilesOp(env, spec)
+      ? filesOp(env, spec)
       : fakes.ops(spec);
   const job = testJob(env, testDeps(env, backend.binding, ops, pinned));
   const generateWith = (

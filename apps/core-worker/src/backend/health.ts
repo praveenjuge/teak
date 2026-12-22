@@ -1,4 +1,4 @@
-import { Duration, Effect, Layer } from "effect";
+import { Duration, Effect } from "effect";
 import { GlobalDatabase, Vaults } from "../services";
 import { log } from "../services/logging";
 import type { Env } from "./env";
@@ -97,21 +97,4 @@ export const health = (
       ok: [global, vault, coreCheck].every((check) => check.ok !== false),
       checks: { global, vault, core: coreCheck },
     }))
-  );
-
-/**
- * The backend's own health: D1 answers with its migrations applied, a vault
- * wakes with every migration applied, and the Core Worker answers over its
- * service binding where one is bound.
- */
-export const checkHealth = (env: Env): Promise<Health> =>
-  Effect.runPromise(
-    health(env.CORE).pipe(
-      Effect.provide(
-        Layer.merge(
-          GlobalDatabase.layer(env.GLOBAL_DB),
-          Vaults.layer(env.USER_VAULT)
-        )
-      )
-    )
   );

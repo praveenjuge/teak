@@ -11,7 +11,7 @@ import {
   USER_ID,
 } from "../../test/cardProcessingKit";
 import { TEST_VAULT } from "../../test/fakeVault";
-import { callFilesOp } from "../filesOps";
+import { filesOp } from "../filesOps";
 import { classifyCard } from "./classification";
 import type { CardJob } from "./context";
 
@@ -260,7 +260,7 @@ describe("card type review by Clef", () => {
     });
     const job = testJob(
       env,
-      testDeps(env, backend.binding, (spec) => callFilesOp(env, spec))
+      testDeps(env, backend.binding, (spec) => filesOp(env, spec))
     );
     const result = await runStep(classifyCard(job));
     if (result.mode !== "completed") {

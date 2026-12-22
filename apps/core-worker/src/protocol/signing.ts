@@ -1,4 +1,3 @@
-import { Result } from "effect";
 /**
  * The Core Worker's signed HTTP boundary: upload, multipart part and file
  * link URLs browsers use, and signed requests to its own routes. Each kind
@@ -8,8 +7,8 @@ import { Result } from "effect";
  */
 
 import { isValidObjectKey } from "@teak/shared/files/storage";
-import { Effect } from "effect";
-import { hmacSha256Hex as hmacSha256HexEffect } from "../services/crypto";
+import { Data, Effect, Result } from "effect";
+import { hmacSha256Hex } from "../services/crypto";
 import {
   buildMultipartPartSigningPayload,
   buildUploadSigningPayload,
@@ -41,14 +40,6 @@ const FILES_MULTIPART_SIZED_PART_MAX_BYTES = 64 * 1024 * 1024;
 /** Validity of a single-file upload URL the backend mints. */
 const FILES_UPLOAD_TTL_SECONDS = 10 * 60;
 
-/** The lowercase hex HMAC-SHA-256 of `message`, on effect/crypto's Mac. */
-export const hmacSha256Hex = (
-  secret: string,
-  message: string
-): Promise<string> => Effect.runPromise(hmacSha256HexEffect(secret, message));
-
-export { hmacSha256Hex as hmacSha256HexEffect } from "../services/crypto";
-
 /**
  * Compares two hex digests in time that depends only on their length. Case
  * is ignored, so an upper-case signature still matches.
@@ -67,21 +58,14 @@ export const hexDigestsMatch = (given: string, expected: string): boolean => {
 };
 
 /** Checks a hex HMAC-SHA-256 signature over `payload`. */
-export const verifyHmacHexEffect = (
-  secret: string,
-  payload: string,
-  signature: string
-): Effect.Effect<boolean> =>
-  Effect.map(hmacSha256HexEffect(secret, payload), (expected) =>
-    hexDigestsMatch(signature, expected)
-  );
-
 export const verifyHmacHex = (
   secret: string,
   payload: string,
   signature: string
-): Promise<boolean> =>
-  Effect.runPromise(verifyHmacHexEffect(secret, payload, signature));
+): Effect.Effect<boolean> =>
+  Effect.map(hmacSha256Hex(secret, payload), (expected) =>
+    hexDigestsMatch(signature, expected)
+  );
 
 export const nowInSeconds = (): number => Math.floor(Date.now() / 1000);
 
@@ -167,18 +151,10 @@ export const signatureCheck = Effect.fnUntraced(function* (
   if (expiry) {
     return expiry;
   }
-  return (yield* verifyHmacHexEffect(
-    secret,
-    fields.payload(expiresAt),
-    signature
-  ))
+  return (yield* verifyHmacHex(secret, fields.payload(expiresAt), signature))
     ? { ok: true }
     : REFUSED;
 });
-export const verifySignature = (
-  ...args: Parameters<typeof signatureCheck>
-): Promise<SignatureCheck> => Effect.runPromise(signatureCheck(...args));
-
 export const filesErrorEnvelope = ({
   aiFacts,
   code,
@@ -221,6 +197,11 @@ const withoutTrailingSlash = (base: string): string => {
   return base.slice(0, end);
 };
 
+/** A URL the caller asked for with values this Worker would never accept. */
+export class SigningRefused extends Data.TaggedError("SigningRefused")<{
+  readonly message: string;
+}> {}
+
 export interface SignedUploadUrl {
   expiresAt: number;
   key: string;
@@ -248,40 +229,38 @@ export const signUploadUrl = (
     ttlSeconds?: number;
   },
   nowSeconds = nowInSeconds()
-): Promise<SignedUploadUrl> =>
-  Effect.runPromise(
-    Effect.gen(function* (): Effect.fn.Return<SignedUploadUrl> {
-      if (
-        !Number.isSafeInteger(ttlSeconds) ||
-        ttlSeconds <= 0 ||
-        ttlSeconds > FILES_UPLOAD_MAX_TTL_SECONDS
-      ) {
-        throw new Error("invalid_upload_ttl");
-      }
-      const expiresAt = nowSeconds + ttlSeconds;
-      const signature = yield* hmacSha256HexEffect(
-        secret,
-        buildUploadSigningPayload({
-          contentType: contentType ?? "",
-          expiresAt: String(expiresAt),
-          key,
-          size,
-        })
-      );
-      const url = new URL(
-        `${withoutTrailingSlash(base)}${FILES_UPLOAD_PATH}/${encodeURIComponent(key)}`
-      );
-      if (contentType !== null) {
-        url.searchParams.set("ct", contentType);
-      }
-      url.searchParams.set("exp", String(expiresAt));
-      url.searchParams.set("sig", signature);
-      if (size !== null) {
-        url.searchParams.set("sz", String(size));
-      }
-      return { expiresAt, key, url: url.toString() };
-    })
-  );
+): Effect.Effect<SignedUploadUrl, SigningRefused> =>
+  Effect.gen(function* (): Effect.fn.Return<SignedUploadUrl, SigningRefused> {
+    if (
+      !Number.isSafeInteger(ttlSeconds) ||
+      ttlSeconds <= 0 ||
+      ttlSeconds > FILES_UPLOAD_MAX_TTL_SECONDS
+    ) {
+      return yield* new SigningRefused({ message: "invalid_upload_ttl" });
+    }
+    const expiresAt = nowSeconds + ttlSeconds;
+    const signature = yield* hmacSha256Hex(
+      secret,
+      buildUploadSigningPayload({
+        contentType: contentType ?? "",
+        expiresAt: String(expiresAt),
+        key,
+        size,
+      })
+    );
+    const url = new URL(
+      `${withoutTrailingSlash(base)}${FILES_UPLOAD_PATH}/${encodeURIComponent(key)}`
+    );
+    if (contentType !== null) {
+      url.searchParams.set("ct", contentType);
+    }
+    url.searchParams.set("exp", String(expiresAt));
+    url.searchParams.set("sig", signature);
+    if (size !== null) {
+      url.searchParams.set("sz", String(size));
+    }
+    return { expiresAt, key, url: url.toString() };
+  });
 
 type UploadUrlCheck =
   | { contentType: string; key: string; ok: true; size: number | null }
@@ -393,9 +372,6 @@ export const uploadUrlCheck = (
     return check.ok ? { contentType, key, ok: true, size } : authFailure(check);
   });
 
-export const verifyUploadUrl = (...args: Parameters<typeof uploadUrlCheck>) =>
-  Effect.runPromise(uploadUrlCheck(...args));
-
 const multipartTtlLimit = (size: number | null): number =>
   size === null
     ? FILES_MULTIPART_URL_MAX_TTL_SECONDS
@@ -437,41 +413,41 @@ export const signMultipartPartUrl = (
     uploadId: string;
   },
   nowSeconds = nowInSeconds()
-): Promise<string> =>
-  Effect.runPromise(
-    Effect.gen(function* (): Effect.fn.Return<string> {
-      if (
-        !Number.isSafeInteger(ttlSeconds) ||
-        ttlSeconds <= 0 ||
-        ttlSeconds > multipartTtlLimit(size) ||
-        !isValidPartNumber(partNumber) ||
-        !isValidPartSize(size)
-      ) {
-        throw new Error("invalid_multipart_capability");
-      }
-      const expiresAt = String(nowSeconds + ttlSeconds);
-      const signature = yield* hmacSha256HexEffect(
-        secret,
-        buildMultipartPartSigningPayload({
-          expiresAt,
-          key,
-          partNumber,
-          size,
-          uploadId,
-        })
-      );
-      const url = new URL(
-        `${withoutTrailingSlash(base)}${FILES_MULTIPART_PART_PATH}/${encodeURIComponent(uploadId)}/${String(partNumber)}`
-      );
-      if (size !== null) {
-        url.searchParams.set("sz", String(size));
-      }
-      url.searchParams.set("key", key);
-      url.searchParams.set("exp", expiresAt);
-      url.searchParams.set("sig", signature);
-      return url.toString();
-    })
-  );
+): Effect.Effect<string, SigningRefused> =>
+  Effect.gen(function* (): Effect.fn.Return<string, SigningRefused> {
+    if (
+      !Number.isSafeInteger(ttlSeconds) ||
+      ttlSeconds <= 0 ||
+      ttlSeconds > multipartTtlLimit(size) ||
+      !isValidPartNumber(partNumber) ||
+      !isValidPartSize(size)
+    ) {
+      return yield* new SigningRefused({
+        message: "invalid_multipart_capability",
+      });
+    }
+    const expiresAt = String(nowSeconds + ttlSeconds);
+    const signature = yield* hmacSha256Hex(
+      secret,
+      buildMultipartPartSigningPayload({
+        expiresAt,
+        key,
+        partNumber,
+        size,
+        uploadId,
+      })
+    );
+    const url = new URL(
+      `${withoutTrailingSlash(base)}${FILES_MULTIPART_PART_PATH}/${encodeURIComponent(uploadId)}/${String(partNumber)}`
+    );
+    if (size !== null) {
+      url.searchParams.set("sz", String(size));
+    }
+    url.searchParams.set("key", key);
+    url.searchParams.set("exp", expiresAt);
+    url.searchParams.set("sig", signature);
+    return url.toString();
+  });
 
 type MultipartPartUrlCheck =
   | {
@@ -536,7 +512,3 @@ export const multipartPartUrlCheck = (
     }
     return { key, ok: true, partNumber, size, uploadId };
   });
-
-export const verifyMultipartPartUrl = (
-  ...args: Parameters<typeof multipartPartUrlCheck>
-) => Effect.runPromise(multipartPartUrlCheck(...args));

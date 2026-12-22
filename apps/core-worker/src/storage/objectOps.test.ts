@@ -1,7 +1,9 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect } from "bun:test";
+import { it } from "@teak/effect-test";
 import { Effect } from "effect";
 import { OpFailure } from "../opFailure";
 import type { FilesOpsEnv } from "../ops";
+import { failed, failureText } from "../test/effects";
 import { FakeBucket } from "../test/testsupport";
 import {
   abortMultipart,
@@ -27,12 +29,12 @@ const withSource = () => {
 };
 
 describe("object ops on Effect", () => {
-  test("a failed put is an R2WriteFailed, thrown as R2 threw it", async () => {
-    const bucket = withSource();
-    const putError = new Error("r2 put down");
-    bucket.put = () => Promise.reject(putError);
-    const failure = await Effect.runPromise(
-      Effect.flip(
+  it.live("a failed put is an R2WriteFailed, thrown as R2 threw it", () =>
+    Effect.gen(function* () {
+      const bucket = withSource();
+      const putError = new Error("r2 put down");
+      bucket.put = () => Promise.reject(putError);
+      const failure = yield* Effect.flip(
         uploadFinalized(envWith(bucket), {
           destinationKey: DESTINATION,
           expectedEtag: null,
@@ -40,60 +42,70 @@ describe("object ops on Effect", () => {
           readText: false,
           sourceKey: SOURCE,
         })
-      )
-    );
-    expect(failure).toBeInstanceOf(R2WriteFailed);
-    expect((failure as R2WriteFailed).key).toBe(DESTINATION);
-    await expect(
-      finalizeUpload(envWith(bucket), {
-        destinationKey: DESTINATION,
-        sourceKey: SOURCE,
-      })
-    ).rejects.toBe(putError);
-  });
+      );
+      expect(failure).toBeInstanceOf(R2WriteFailed);
+      expect((failure as R2WriteFailed).key).toBe(DESTINATION);
+      expect(
+        yield* failed(
+          finalizeUpload(envWith(bucket), {
+            destinationKey: DESTINATION,
+            sourceKey: SOURCE,
+          })
+        )
+      ).toBe(putError);
+    })
+  );
 
-  test("text that isn't UTF-8 is invalid_utf8", async () => {
-    const bucket = new FakeBucket();
-    bucket.objects.set(SOURCE, { bytes: new Uint8Array([0xff, 0xfe, 0xfd]) });
-    await expect(
-      finalizeUpload(envWith(bucket), {
-        destinationKey: DESTINATION,
-        readText: true,
-        sourceKey: SOURCE,
-      })
-    ).rejects.toThrow("invalid_utf8");
-  });
+  it.live("text that isn't UTF-8 is invalid_utf8", () =>
+    Effect.gen(function* () {
+      const bucket = new FakeBucket();
+      bucket.objects.set(SOURCE, { bytes: new Uint8Array([0xff, 0xfe, 0xfd]) });
+      expect(
+        yield* failureText(
+          finalizeUpload(envWith(bucket), {
+            destinationKey: DESTINATION,
+            readText: true,
+            sourceKey: SOURCE,
+          })
+        )
+      ).toContain("invalid_utf8");
+    })
+  );
 
-  test("a stored object of another size is source_changed", async () => {
-    const failure = await Effect.runPromise(
-      Effect.flip(
+  it.live("a stored object of another size is source_changed", () =>
+    Effect.gen(function* () {
+      const failure = yield* Effect.flip(
         multipartCompleted(envWith(withSource()), {
           expectedSize: 99,
           key: SOURCE,
           parts: [],
           uploadId: "u",
         })
-      )
-    );
-    expect(failure).toBeInstanceOf(OpFailure);
-    expect((failure as OpFailure).code).toBe("source_changed");
-  });
+      );
+      expect(failure).toBeInstanceOf(OpFailure);
+      expect((failure as OpFailure).code).toBe("source_changed");
+    })
+  );
 
-  test("aborting an upload R2 no longer knows answers aborted", async () => {
-    const bucket = new FakeBucket();
-    bucket.resumeMultipartUpload = (() => ({
-      abort: () => Promise.reject(new Error("10024: NoSuchUpload")),
-    })) as unknown as FakeBucket["resumeMultipartUpload"];
-    expect(
-      await abortMultipart(envWith(bucket), { key: SOURCE, uploadId: "u" })
-    ).toEqual({ aborted: true });
+  it.live("aborting an upload R2 no longer knows answers aborted", () =>
+    Effect.gen(function* () {
+      const bucket = new FakeBucket();
+      bucket.resumeMultipartUpload = (() => ({
+        abort: () => Promise.reject(new Error("10024: NoSuchUpload")),
+      })) as unknown as FakeBucket["resumeMultipartUpload"];
+      expect(
+        yield* abortMultipart(envWith(bucket), { key: SOURCE, uploadId: "u" })
+      ).toEqual({ aborted: true });
 
-    const other = new Error("r2 down");
-    bucket.resumeMultipartUpload = (() => ({
-      abort: () => Promise.reject(other),
-    })) as unknown as FakeBucket["resumeMultipartUpload"];
-    await expect(
-      abortMultipart(envWith(bucket), { key: SOURCE, uploadId: "u" })
-    ).rejects.toBe(other);
-  });
+      const other = new Error("r2 down");
+      bucket.resumeMultipartUpload = (() => ({
+        abort: () => Promise.reject(other),
+      })) as unknown as FakeBucket["resumeMultipartUpload"];
+      expect(
+        yield* failed(
+          abortMultipart(envWith(bucket), { key: SOURCE, uploadId: "u" })
+        )
+      ).toBe(other);
+    })
+  );
 });

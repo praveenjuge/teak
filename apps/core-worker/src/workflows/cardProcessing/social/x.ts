@@ -4,7 +4,6 @@ import { throughHostCircuit } from "../../../http/hostBreaker";
 import { vendorHttpClientLayer } from "../../../http/safeHttpClient";
 import { sanitizeText, sanitizeUrl } from "../../../linkPreview/parsing";
 import { decodeHtmlEntities } from "../../../protocol";
-import { runObserved } from "../../../services/observability";
 import type { SocialPostMedia, SocialPostMetadata } from "./socialPost";
 import { looseField } from "./socialPostHelpers";
 
@@ -359,11 +358,6 @@ export const xStatusMetadata = (
       )
     );
   });
-
-export const fetchXStatusMetadata = (
-  normalizedUrl: string
-): Promise<SocialPostMetadata | null> =>
-  runObserved(xStatusMetadata(normalizedUrl));
 
 const xMetadataFrom = (
   normalizedUrl: string,

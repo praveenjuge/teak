@@ -93,8 +93,3 @@ export const callVault = <T>(
 
 export const globalDb = (env: Pick<Env, "GLOBAL_DB">): GlobalDb =>
   GlobalDatabase.make(env.GLOBAL_DB).db;
-
-export const runWithBindings = <A, E>(
-  env: BindingsEnv,
-  effect: Effect.Effect<A, E, Bindings | TeakConfig>
-): Promise<A> => Effect.runPromise(Effect.provide(effect, bindingsLayer(env)));

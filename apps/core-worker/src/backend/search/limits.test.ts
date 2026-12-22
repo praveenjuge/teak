@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, test } from "bun:test";
-import { runAppRead } from "../reads/appApi";
+import { Effect } from "effect";
+import { appReadAnswer } from "../reads/appApi";
 import type { ReadContext } from "../reads/context";
 import { doc, type Scenario, scenario, TEAK_USER } from "../test/vaultScenario";
 import { SEARCH_READS } from "./reads";
@@ -95,7 +96,9 @@ const call = async <T>(name: keyof typeof SEARCH_READS, args: unknown) => {
   if (!read) {
     throw new Error(`no read ${name}`);
   }
-  const answer = await runAppRead(read, context(), JSON.stringify(args));
+  const answer = await Effect.runPromise(
+    appReadAnswer(read, context(), JSON.stringify(args))
+  );
   return { status: answer.status, body: JSON.parse(answer.body) as T };
 };
 

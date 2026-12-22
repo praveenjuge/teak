@@ -13,8 +13,7 @@ import {
   testJob,
 } from "../../test/cardProcessingKit";
 import { FakeBucket, withObjectGates } from "../../test/testsupport";
-import type { OpCaller } from "../deps";
-import { callFilesOp } from "../filesOps";
+import { type FilesOpRunner, filesOp } from "../filesOps";
 import { createWorkflowTelemetry } from "../telemetry";
 import { transcribePodcastEpisode } from "./podcast";
 
@@ -112,10 +111,10 @@ const setup = (
       })
     )
   );
-  const ops: OpCaller = (spec) =>
+  const ops: FilesOpRunner = (spec) =>
     spec.op === ("generate-link-metadata" satisfies FilesOp) ||
     spec.op === ("delete-object" satisfies FilesOp)
-      ? callFilesOp(env, spec)
+      ? filesOp(env, spec)
       : fakes.ops(spec);
   const siteRequests: string[] = [];
   const site = (url: string) => {

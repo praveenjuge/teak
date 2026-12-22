@@ -13,12 +13,12 @@ import {
   type FilesOpOutcome,
   filesOpOutcome,
   nowInSeconds,
+  OpCallRejected,
   type SignedUploadUrl,
   signMultipartPartUrl,
   signUploadUrl,
 } from "../../protocol";
 import type { ReadEnv } from "../reads/context";
-import { runRejectingAsThrown } from "./causeMessage";
 
 // The backend's two ways into the Core Worker's half of this Worker. Ops
 // (R2, Workers AI, Vectorize, Containers) go to its `CoreOps` entrypoint over
@@ -62,18 +62,28 @@ export const assertKeyInNamespace = (
 export const isCoreConfigured = (env: CoreEnv): boolean =>
   Boolean(env.CORE && env.FILES_BASE && env.FILES_SIGNING_SECRET);
 
-const coreWorker = (env: CoreEnv) => {
-  const { CORE, FILES_BASE, FILES_SIGNING_SECRET } = env;
-  if (!(CORE && FILES_BASE && FILES_SIGNING_SECRET)) {
-    throw new Error("files_worker_not_configured");
-  }
-  return { base: FILES_BASE, core: CORE, secret: FILES_SIGNING_SECRET };
-};
-
 export class CoreCallFailed extends Schema.TaggedError<CoreCallFailed>()(
   "CoreCallFailed",
   { cause: Schema.Defect() }
 ) {}
+
+const callFailed = (cause: unknown) => new CoreCallFailed({ cause });
+
+const coreWorker = ({
+  CORE,
+  FILES_BASE,
+  FILES_SIGNING_SECRET,
+}: CoreEnv): Effect.Effect<
+  { base: string; core: CoreOps; secret: string },
+  CoreCallFailed
+> =>
+  CORE && FILES_BASE && FILES_SIGNING_SECRET
+    ? Effect.succeed({
+        base: FILES_BASE,
+        core: CORE,
+        secret: FILES_SIGNING_SECRET,
+      })
+    : Effect.fail(callFailed(new Error("files_worker_not_configured")));
 
 /**
  * `callCoreWorkerOp`: one call on the `CoreOps` entrypoint, such as
@@ -89,28 +99,18 @@ export const coreOp = <Result>(
     timeoutMs = CORE_OP_TIMEOUT_MS,
   }: { declineCodes?: readonly FilesErrorCode[]; timeoutMs?: number } = {}
 ): Effect.Effect<FilesOpOutcome<Result>, CoreCallFailed> =>
-  Effect.try({
-    try: () => coreWorker(env).core,
-    catch: (cause) => new CoreCallFailed({ cause }),
-  }).pipe(
-    Effect.flatMap((core) =>
-      Effect.tryPromise({
-        try: () => filesOpOutcome(() => call(core), declineCodes),
-        catch: (cause) => new CoreCallFailed({ cause }),
-      })
-    ),
+  Effect.flatMap(coreWorker(env), ({ core }) =>
+    filesOpOutcome(() => call(core), declineCodes).pipe(
+      Effect.mapError((error) =>
+        callFailed(error instanceof OpCallRejected ? error.cause : error)
+      )
+    )
+  ).pipe(
     Effect.timeoutOrElse({
       duration: timeoutMs,
-      orElse: () =>
-        Effect.fail(
-          new CoreCallFailed({ cause: new Error("core_op_timeout") })
-        ),
+      orElse: () => Effect.fail(callFailed(new Error("core_op_timeout"))),
     })
   );
-
-export const callCoreOp = <Result>(
-  ...args: Parameters<typeof coreOp<Result>>
-): Promise<FilesOpOutcome<Result>> => runRejectingAsThrown(coreOp(...args));
 
 export const uploadUrl = Effect.fn("core.uploadUrl")(function* (
   env: CoreEnv,
@@ -123,10 +123,9 @@ export const uploadUrl = Effect.fn("core.uploadUrl")(function* (
   nowSeconds = nowInSeconds()
 ): Effect.fn.Return<SignedUploadUrl, CoreCallFailed> {
   const { base, secret } = yield* inNamespace(env, args.key);
-  return yield* Effect.tryPromise({
-    try: () => signUploadUrl({ base, secret, ...args }, nowSeconds),
-    catch: (cause) => new CoreCallFailed({ cause }),
-  });
+  return yield* signUploadUrl({ base, secret, ...args }, nowSeconds).pipe(
+    Effect.mapError(callFailed)
+  );
 });
 
 export const multipartPartUrl = Effect.fn("core.multipartPartUrl")(function* (
@@ -141,21 +140,20 @@ export const multipartPartUrl = Effect.fn("core.multipartPartUrl")(function* (
   nowSeconds = nowInSeconds()
 ): Effect.fn.Return<string, CoreCallFailed> {
   const { base, secret } = yield* inNamespace(env, args.key);
-  return yield* Effect.tryPromise({
-    try: () => signMultipartPartUrl({ base, secret, ...args }, nowSeconds),
-    catch: (cause) => new CoreCallFailed({ cause }),
-  });
+  return yield* signMultipartPartUrl(
+    { base, secret, ...args },
+    nowSeconds
+  ).pipe(Effect.mapError(callFailed));
 });
 
-const inNamespace = (env: CoreEnv, key: string) =>
+const keyInNamespace = (env: CoreEnv, key: string) =>
   Effect.try({
-    try: () => {
-      const worker = coreWorker(env);
-      assertKeyInNamespace(env, key);
-      return worker;
-    },
-    catch: (cause) => new CoreCallFailed({ cause }),
+    try: () => assertKeyInNamespace(env, key),
+    catch: callFailed,
   });
+
+const inNamespace = (env: CoreEnv, key: string) =>
+  Effect.tap(coreWorker(env), () => keyInNamespace(env, key));
 
 export const storeObject = Effect.fn("core.storeObject")(function* (
   env: CoreEnv,
@@ -172,22 +170,17 @@ export const storeObject = Effect.fn("core.storeObject")(function* (
   { etag: string; key: string; size: number },
   CoreCallFailed
 > {
-  const BUCKET = yield* Effect.try({
-    try: () => {
-      assertKeyInNamespace(env, key);
-      if (!env.BUCKET) {
-        throw new Error("files_worker_not_configured");
-      }
-      return gatedEnv(env as DeletionGateEnv).BUCKET;
-    },
-    catch: (cause) => new CoreCallFailed({ cause }),
-  });
+  yield* keyInNamespace(env, key);
+  if (!env.BUCKET) {
+    return yield* callFailed(new Error("files_worker_not_configured"));
+  }
+  const { BUCKET } = gatedEnv(env as DeletionGateEnv);
   const stored = yield* tryCall({
     try: () =>
       BUCKET.put(key, body, {
         httpMetadata: contentType ? { contentType } : undefined,
       }),
-    catch: (cause) => new CoreCallFailed({ cause }),
+    catch: callFailed,
   });
   return { etag: stored.httpEtag, key, size: stored.size };
 });
