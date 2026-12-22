@@ -1,10 +1,16 @@
-import { mergeProps } from "@base-ui/react/merge-props";
-import { useRender } from "@base-ui/react/use-render";
 import { useTranslations } from "@teak/i18n/react";
 import { Effect } from "effect";
 import * as React from "react";
 import { PanelLeftIcon } from "vadivam-react";
-import { listen, observeResize, resource, useScoped } from "@/lib/scoped";
+import { AppLink, type AppLinkProps } from "@/components/AppLink";
+import { onDemand } from "@/lib/lazyWithPreload";
+import {
+  listen,
+  observeResize,
+  resource,
+  useScoped,
+  whenIdle,
+} from "@/lib/scoped";
 import { cn, type VariantProps, variants } from "@/lib/utils";
 import { useIsMobile } from "../../hooks/useIsMobile";
 import {
@@ -16,13 +22,6 @@ import {
 import { Button } from "./button";
 import { Input } from "./input";
 import { Separator } from "./separator";
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from "./sheet";
 import { Skeleton } from "./skeleton";
 import {
   Tooltip,
@@ -32,7 +31,12 @@ import {
 } from "./tooltip";
 
 const SIDEBAR_COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
-const SIDEBAR_WIDTH_MOBILE = "18rem";
+const MobileSidebar = onDemand(
+  Effect.map(
+    Effect.tryPromise(() => import("./MobileSidebar")),
+    (module) => module.MobileSidebar
+  )
+);
 const SIDEBAR_WIDTH_ICON = "3rem";
 const SIDEBAR_KEYBOARD_SHORTCUT = "b";
 
@@ -226,6 +230,15 @@ function Sidebar({
   const t = useTranslations("ui");
   const { isMobile, state, openMobile, setOpenMobile } = useSidebar();
 
+  // Ready before the first tap on the toggle.
+  useScoped(
+    () =>
+      isMobile
+        ? whenIdle(Effect.tryPromise(() => MobileSidebar.preload()))
+        : Effect.void,
+    [isMobile]
+  );
+
   if (collapsible === "none") {
     return (
       <nav
@@ -244,36 +257,14 @@ function Sidebar({
 
   if (isMobile) {
     return (
-      <Sheet onOpenChange={setOpenMobile} open={openMobile} {...props}>
-        <SheetContent
-          className="bg-sidebar text-sidebar-foreground w-(--sidebar-width) p-0 [&>button]:hidden"
-          data-mobile="true"
-          data-sidebar="sidebar"
-          data-slot="sidebar"
-          finalFocus={mobileFinalFocus}
-          // Start on the current page's item. The logo also links to the
-          // current page on Home, so match the item marked active instead.
-          initialFocus={() =>
-            document.querySelector<HTMLElement>(
-              '[data-mobile="true"] [data-sidebar="menu-button"][data-active="true"]'
-            ) ?? true
-          }
-          side={side}
-          style={
-            {
-              "--sidebar-width": SIDEBAR_WIDTH_MOBILE,
-            } as React.CSSProperties
-          }
-        >
-          <SheetHeader className="sr-only">
-            <SheetTitle>{t("menu")}</SheetTitle>
-            <SheetDescription>{t("menuDescription")}</SheetDescription>
-          </SheetHeader>
-          <nav aria-label={t("menu")} className="flex h-full w-full flex-col">
-            {children}
-          </nav>
-        </SheetContent>
-      </Sheet>
+      <MobileSidebar
+        finalFocus={mobileFinalFocus}
+        onOpenChange={setOpenMobile}
+        open={openMobile}
+        side={side}
+      >
+        {children}
+      </MobileSidebar>
     );
   }
 
@@ -573,49 +564,40 @@ function SidebarGroup({ className, ...props }: React.ComponentProps<"div">) {
 
 function SidebarGroupLabel({
   className,
-  render,
   ...props
-}: useRender.ComponentProps<"div">) {
-  return useRender({
-    defaultTagName: "div",
-    render,
-    props: mergeProps<"div">(
-      {
-        className: cn(
-          "text-sidebar-foreground/60 ring-sidebar-ring [&>svg]:text-sidebar-foreground flex h-6 shrink-0 items-center rounded-md px-[9px] text-[11px] font-medium outline-hidden transition-[margin,opacity] duration-150 ease-out focus-visible:ring-2 [&>svg]:size-3.5 [&>svg]:shrink-0 [&>svg]:opacity-60",
-          "group-data-[collapsible=icon]:-mt-6 group-data-[collapsible=icon]:opacity-0",
-          className
-        ),
-        "data-sidebar": "group-label",
-        "data-slot": "sidebar-group-label",
-      } as useRender.ElementProps<"div">,
-      props
-    ),
-  });
+}: React.ComponentProps<"div">) {
+  return (
+    <div
+      className={cn(
+        "text-sidebar-foreground/60 ring-sidebar-ring [&>svg]:text-sidebar-foreground flex h-6 shrink-0 items-center rounded-md px-[9px] text-[11px] font-medium outline-hidden transition-[margin,opacity] duration-150 ease-out focus-visible:ring-2 [&>svg]:size-3.5 [&>svg]:shrink-0 [&>svg]:opacity-60",
+        "group-data-[collapsible=icon]:-mt-6 group-data-[collapsible=icon]:opacity-0",
+        className
+      )}
+      data-sidebar="group-label"
+      data-slot="sidebar-group-label"
+      {...props}
+    />
+  );
 }
 
 function SidebarGroupAction({
   className,
-  render,
   ...props
-}: useRender.ComponentProps<"button">) {
-  return useRender({
-    defaultTagName: "button",
-    render,
-    props: mergeProps<"button">(
-      {
-        className: cn(
-          "text-sidebar-foreground ring-sidebar-ring hover:bg-sidebar-accent hover:text-sidebar-accent-foreground fallback:top-1.5 absolute right-3 flex aspect-square w-5 items-center justify-center rounded-md p-0 outline-hidden transition-colors focus-visible:ring-2 [&>svg]:size-3.5 [&>svg]:shrink-0 [&>svg]:opacity-50 [&>svg]:transition-opacity hover:[&>svg]:opacity-100",
-          "after:absolute after:-inset-2 md:after:hidden",
-          "group-data-[collapsible=icon]:hidden",
-          className
-        ),
-        "data-sidebar": "group-action",
-        "data-slot": "sidebar-group-action",
-      } as useRender.ElementProps<"button">,
-      props
-    ),
-  });
+}: React.ComponentProps<"button">) {
+  return (
+    <button
+      className={cn(
+        "text-sidebar-foreground ring-sidebar-ring hover:bg-sidebar-accent hover:text-sidebar-accent-foreground fallback:top-1.5 absolute right-3 flex aspect-square w-5 items-center justify-center rounded-md p-0 outline-hidden transition-colors focus-visible:ring-2 [&>svg]:size-3.5 [&>svg]:shrink-0 [&>svg]:opacity-50 [&>svg]:transition-opacity hover:[&>svg]:opacity-100",
+        "after:absolute after:-inset-2 md:after:hidden",
+        "group-data-[collapsible=icon]:hidden",
+        className
+      )}
+      data-sidebar="group-action"
+      data-slot="sidebar-group-action"
+      type="button"
+      {...props}
+    />
+  );
 }
 
 function SidebarGroupContent({
@@ -677,34 +659,32 @@ export const sidebarMenuButtonVariants = variants(
 );
 
 function SidebarMenuButton({
-  render,
   isActive = false,
   variant = "default",
   size = "default",
   tooltip,
   className,
   ...props
-}: useRender.ComponentProps<"button"> & {
+}: (React.ComponentProps<"button"> | AppLinkProps) & {
   isActive?: boolean;
   tooltip?: string | React.ComponentProps<typeof TooltipContent>;
 } & VariantProps<typeof sidebarMenuButtonVariants>) {
   const { isMobile, state } = useSidebar();
   const [tooltipOpen, setTooltipOpen] = React.useState(false);
 
-  const button = useRender({
-    defaultTagName: "button",
-    render,
-    props: mergeProps<"button">(
-      {
-        className: cn(sidebarMenuButtonVariants({ variant, size }), className),
-        "data-active": isActive,
-        "data-sidebar": "menu-button",
-        "data-size": size,
-        "data-slot": "sidebar-menu-button",
-      } as useRender.ElementProps<"button">,
-      props
-    ),
-  });
+  const attributes = {
+    className: sidebarMenuButtonVariants({ variant, size, className }),
+    "data-active": isActive,
+    "data-sidebar": "menu-button",
+    "data-size": size,
+    "data-slot": "sidebar-menu-button",
+  };
+  const button =
+    "href" in props ? (
+      <AppLink {...attributes} {...props} />
+    ) : (
+      <button type="button" {...attributes} {...props} />
+    );
 
   if (!tooltip) {
     return button;
@@ -746,24 +726,20 @@ export function sidebarMenuActionClass(
 }
 function SidebarMenuAction({
   className,
-  render,
   showOnHover = false,
   ...props
-}: useRender.ComponentProps<"button"> & {
+}: React.ComponentProps<"button"> & {
   showOnHover?: boolean;
 }) {
-  return useRender({
-    defaultTagName: "button",
-    render,
-    props: mergeProps<"button">(
-      {
-        className: sidebarMenuActionClass(showOnHover, className),
-        "data-sidebar": "menu-action",
-        "data-slot": "sidebar-menu-action",
-      } as useRender.ElementProps<"button">,
-      props
-    ),
-  });
+  return (
+    <button
+      className={sidebarMenuActionClass(showOnHover, className)}
+      data-sidebar="menu-action"
+      data-slot="sidebar-menu-action"
+      type="button"
+      {...props}
+    />
+  );
 }
 
 function SidebarMenuBadge({
@@ -856,36 +832,31 @@ function SidebarMenuSubItem({
 }
 
 function SidebarMenuSubButton({
-  render,
   size = "md",
   isActive = false,
   className,
   ...props
-}: useRender.ComponentProps<"a"> & {
+}: React.ComponentProps<"a"> & {
   size?: "sm" | "md";
   isActive?: boolean;
 }) {
-  return useRender({
-    defaultTagName: "a",
-    render,
-    props: mergeProps<"a">(
-      {
-        className: cn(
-          "text-sidebar-foreground ring-sidebar-ring hover:bg-sidebar-accent hover:text-sidebar-accent-foreground active:bg-sidebar-accent active:text-sidebar-accent-foreground [&>svg]:text-sidebar-accent-foreground flex h-7 min-w-0 -translate-x-px items-center gap-2 overflow-hidden rounded-md px-2 outline-hidden focus-visible:ring-2 disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 [&>span:last-child]:truncate [&>svg]:size-4 [&>svg]:shrink-0",
-          "data-[active=true]:bg-sidebar-accent data-[active=true]:text-sidebar-accent-foreground",
-          size === "sm" && "text-xs",
-          size === "md" && "text-sm",
-          "group-data-[collapsible=icon]:hidden",
-          className
-        ),
-        "data-active": isActive,
-        "data-sidebar": "menu-sub-button",
-        "data-size": size,
-        "data-slot": "sidebar-menu-sub-button",
-      } as useRender.ElementProps<"a">,
-      props
-    ),
-  });
+  return (
+    <a
+      className={cn(
+        "text-sidebar-foreground ring-sidebar-ring hover:bg-sidebar-accent hover:text-sidebar-accent-foreground active:bg-sidebar-accent active:text-sidebar-accent-foreground [&>svg]:text-sidebar-accent-foreground flex h-7 min-w-0 -translate-x-px items-center gap-2 overflow-hidden rounded-md px-2 outline-hidden focus-visible:ring-2 disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 [&>span:last-child]:truncate [&>svg]:size-4 [&>svg]:shrink-0",
+        "data-[active=true]:bg-sidebar-accent data-[active=true]:text-sidebar-accent-foreground",
+        size === "sm" && "text-xs",
+        size === "md" && "text-sm",
+        "group-data-[collapsible=icon]:hidden",
+        className
+      )}
+      data-active={isActive}
+      data-sidebar="menu-sub-button"
+      data-size={size}
+      data-slot="sidebar-menu-sub-button"
+      {...props}
+    />
+  );
 }
 
 export {
