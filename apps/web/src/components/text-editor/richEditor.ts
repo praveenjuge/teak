@@ -395,6 +395,16 @@ export const attachRichEditor = Effect.fnUntraced(function* (
             spellcheck: "true",
             "aria-readonly": String(Boolean(options().disabled)),
           }),
+          handleDOMEvents: {
+            // ProseMirror cancels every Escape, and a dialog around the
+            // editor leaves a cancelled one alone. Unless a list here wants
+            // it, let it through to close the dialog.
+            keydown: (view, event) =>
+              event.key === "Escape" &&
+              !event.isComposing &&
+              !options().blurOnEscape &&
+              !isSuggesting(view.state),
+          },
           handleDrop(_view, event) {
             event.preventDefault();
             toast.info(options().t("note.dropUnsupported"));
