@@ -1,13 +1,8 @@
 import type * as Html from "effect/ui/html/Html";
-import { ArrowUpRight, LoaderCircle } from "vadivam";
+import { ArrowUpRight } from "vadivam";
 import { buttonVariants } from "../ui/buttonVariants";
 import { Icon } from "../ui/Icon";
-
-export function billingSpinner<M>(h: Html.H<M>, loadingLabel: string) {
-  return h.span
-    .attrs({ role: "status", "aria-label": loadingLabel })
-    .children(Icon(h, LoaderCircle, { class: "size-4 animate-spin" }));
-}
+import { spinner } from "../ui/parts";
 
 export function customerPortalButton<M>(
   h: Html.H<M>,
@@ -25,7 +20,7 @@ export function customerPortalButton<M>(
     .disabled(loading)
     .on("click", open)
     .children(
-      loading ? billingSpinner(h, loadingLabel) : label,
+      loading ? spinner(h, loadingLabel) : label,
       !loading && Icon(h, ArrowUpRight, { class: "size-3.5" })
     );
 }

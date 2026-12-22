@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { AppearanceSettings } from "@/components/settings/AppearanceSettings";
 import { SettingsError } from "@/components/settings/SettingsError";
-import { useSettings } from "@/components/settings/SettingsProvider";
+import { EffectView } from "@/components/ui/EffectView";
 import { loadPageQueries } from "@/lib/pageQueries";
 import { titleHead } from "@/lib/pageTitle";
 
@@ -15,6 +15,5 @@ export const Route = createFileRoute("/_app/settings/appearance")({
 });
 
 function AppearancePage() {
-  const { language } = useSettings();
-  return <AppearanceSettings language={language} />;
+  return <EffectView component={AppearanceSettings} props={{}} />;
 }

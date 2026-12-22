@@ -1,9 +1,9 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { SETTINGS_PATHS } from "@teak/shared/webRoutes";
+import { useRunLibraryCommand } from "@/components/providers/LibraryCommandsProvider";
+import { AccountSettings } from "@/components/settings/AccountSettings";
 import { SettingsError } from "@/components/settings/SettingsError";
-import { SettingsOverview } from "@/components/settings/SettingsOverview";
-import { useSettings } from "@/components/settings/SettingsProvider";
-import { useBillingEnabled } from "@/hooks/useBillingEnabled";
+import { EffectView } from "@/components/ui/EffectView";
 import { textParam } from "@/lib/appSearch";
 import { parseSettingsDialogParam } from "@/lib/commandPalette";
 import { loadPageQueries } from "@/lib/pageQueries";
@@ -30,26 +30,12 @@ export const Route = createFileRoute("/_app/settings/")({
 });
 
 function SettingsPage() {
-  const { emailSaving, language, settings } = useSettings();
-  const billingEnabled = useBillingEnabled();
+  const runCommand = useRunLibraryCommand();
   return (
-    <SettingsOverview
-      accountLoading={settings.accountLoading}
-      apiKeyCount={settings.keys?.length}
-      billingEnabled={billingEnabled}
-      cardCount={settings.cardCount}
-      deviceCount={settings.sessions?.length}
-      devicesHaveMore={settings.sessionsHasMore}
-      email={settings.email}
-      exportState={settings.exportState}
-      hasPremium={settings.hasPremium}
-      inboundEmailEnabled={
-        emailSaving === undefined ? undefined : (emailSaving?.enabled ?? null)
-      }
-      locale={language?.locale}
-      name={settings.name}
-      onSignOut={settings.handleSignOut}
-      signOutLoading={settings.signOutLoading}
+    <EffectView
+      component={AccountSettings}
+      onEmit={() => runCommand("openShortcuts")}
+      props={{}}
     />
   );
 }

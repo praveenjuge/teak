@@ -3,6 +3,7 @@ import { getGlobalStartContext } from "@tanstack/react-start";
 import { PageErrorScreen } from "@/components/feedback/PageErrorScreen";
 import { getAppStore } from "@/lib/appQueryClient";
 import { AppStoreProvider, type DehydratedEntry } from "@/lib/appStore";
+import { routerAtom } from "@/lib/routerAtom";
 import { parseSearch, stringifySearch } from "@/lib/routerSearch";
 import { routeTree } from "./routeTree.gen";
 import type { ServerTimings } from "./server/serverTiming";
@@ -42,6 +43,7 @@ export function getRouter() {
       <AppStoreProvider store={store}>{children}</AppStoreProvider>
     ),
   });
+  store.registry.set(routerAtom, router);
   return router;
 }
 

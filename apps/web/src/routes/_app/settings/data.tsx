@@ -1,8 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { DataSettings } from "@/components/settings/DataSettings";
 import { SettingsError } from "@/components/settings/SettingsError";
+import { EffectView } from "@/components/ui/EffectView";
 import { loadPageQueries } from "@/lib/pageQueries";
 import { titleHead } from "@/lib/pageTitle";
-import { DataPage } from "@/screens/SettingsScreen";
 
 export const Route = createFileRoute("/_app/settings/data")({
   loader: loadPageQueries,
@@ -12,3 +13,7 @@ export const Route = createFileRoute("/_app/settings/data")({
   errorComponent: SettingsError,
   component: DataPage,
 });
+
+function DataPage() {
+  return <EffectView component={DataSettings} props={{}} />;
+}

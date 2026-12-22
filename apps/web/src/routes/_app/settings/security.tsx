@@ -1,8 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { SecuritySettings } from "@/components/settings/SecuritySettings";
 import { SettingsError } from "@/components/settings/SettingsError";
+import { EffectView } from "@/components/ui/EffectView";
 import { loadPageQueries } from "@/lib/pageQueries";
 import { titleHead } from "@/lib/pageTitle";
-import { SecurityPage } from "@/screens/SettingsScreen";
 
 export const Route = createFileRoute("/_app/settings/security")({
   loader: loadPageQueries,
@@ -12,3 +13,7 @@ export const Route = createFileRoute("/_app/settings/security")({
   errorComponent: SettingsError,
   component: SecurityPage,
 });
+
+function SecurityPage() {
+  return <EffectView component={SecuritySettings} props={{}} />;
+}
