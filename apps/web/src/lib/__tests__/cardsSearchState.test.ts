@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { parseSearchQuery } from "@teak/shared";
+import { CARD_ORDER_SORTS } from "@teak/shared/search/sort";
 import type { CardsSearchState } from "../cardsSearchState";
 import {
   applyBackspaceToCardsSearchState,
@@ -10,6 +11,7 @@ import {
   cardsSearchStateFromQuery,
   createInitialCardsSearchState,
   isSameSearch,
+  orderQueryArgs,
   splitTimePhrase,
 } from "../cardsSearchState";
 
@@ -153,6 +155,19 @@ describe("cardsSearchState", () => {
       expect(next.types).toEqual([type]);
       expect(next.searchQuery).toBeUndefined();
     }
+  });
+});
+
+describe("the order a list is asked for", () => {
+  it("names every order but newest first, which a list has anyway", () => {
+    expect(orderQueryArgs({ sort: "newest" })).toEqual({});
+    for (const sort of ["oldest", "relevance", ...CARD_ORDER_SORTS] as const) {
+      expect(orderQueryArgs({ sort })).toEqual({ sort });
+    }
+    expect(orderQueryArgs({ seed: 7, sort: "shuffle" })).toEqual({
+      shuffleSeed: 7,
+      sort: "shuffle",
+    });
   });
 });
 

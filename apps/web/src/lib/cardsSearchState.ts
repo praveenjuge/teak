@@ -18,6 +18,7 @@ import type {
   ColorHueBucket,
   VisualStyle,
 } from "@teak/shared/constants";
+import type { CardListSort } from "@teak/shared/search/sort";
 import { type LibraryView, libraryViewFlags } from "./libraryViews";
 import {
   comparableSearch,
@@ -74,7 +75,7 @@ export interface CardsSearchQueryArgs {
   showArchivedOnly?: boolean;
   showTrashOnly?: boolean;
   shuffleSeed?: number;
-  sort?: "oldest" | "relevance" | "shuffle";
+  sort?: Exclude<CardListSort, "newest">;
   styleFilters?: VisualStyle[];
   tag?: string;
   types?: CardType[];
@@ -580,10 +581,8 @@ export const orderQueryArgs = (
   if (sort === "shuffle") {
     return { shuffleSeed, sort };
   }
-  if (sort === "oldest" || sort === "relevance") {
-    return { sort };
-  }
-  return {};
+  // Newest first is what a list without a sort shows.
+  return sort === "newest" ? {} : { sort };
 };
 
 export const effectiveCardsOrder = (
