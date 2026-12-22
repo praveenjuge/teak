@@ -1,13 +1,10 @@
 import type * as Html from "effect/ui/html/Html";
-import { Tooltip } from "effect/ui/kit/Tooltip";
-import type * as View from "effect/ui/View";
 import { skeleton } from "./parts";
 import {
   sidebarGroupClass,
   sidebarMenuClass,
   sidebarMenuItemClass,
 } from "./sidebarStyles";
-import { tooltipArrow, tooltipPopup, tooltipPositioner } from "./tooltipStyles";
 
 /** A labelled group of the sidebar, in Effect UI. */
 export const sidebarGroup = <M>(h: Html.H<M>, className?: string) =>
@@ -50,57 +47,3 @@ export const sidebarMenuSkeleton = <M>(h: Html.H<M>, width: string) =>
         skeleton(h, "h-3 flex-1").style({ maxWidth: width })
       )
   );
-
-/**
- * One row of the sidebar, named by a tooltip while the sidebar is collapsed to
- * icons. Off otherwise: an open tooltip would take the drawer's first Escape.
- */
-export const sidebarRow = <M, R>(
-  h: Html.H<M>,
-  options: {
-    readonly key: string;
-    readonly label: string;
-    readonly note?: string | undefined;
-    readonly collapsed: boolean;
-    readonly tipOpen: boolean;
-    readonly onTip: (open: boolean) => M;
-    readonly view: (
-      trigger: View.Part<"a" | "button", []>,
-      popup: View.Content<M, never>
-    ) => View.Content<M, R>;
-  }
-) =>
-  Tooltip(h, {
-    key: options.key,
-    props: {
-      delay: 0,
-      disabled: !options.collapsed,
-      disableHoverablePopup: true,
-      open: options.collapsed && options.tipOpen,
-      side: "right",
-    },
-    onEmit: {
-      RequestedOpen: () => options.onTip(true),
-      RequestedClose: () => options.onTip(false),
-    },
-    view: (tip) =>
-      options.view(
-        tip.trigger,
-        tip
-          .positioner(h.div.class(tooltipPositioner))
-          .children(
-            tip
-              .popup(
-                h.div.attr("data-slot", "tooltip-content").class(tooltipPopup)
-              )
-              .children(
-                h.span.attr("dir", "auto").children(options.label),
-                options.note &&
-                  h.span
-                    .class("tabular-nums opacity-60")
-                    .children(options.note),
-                tip.arrow(h.div.class(tooltipArrow))
-              )
-          )
-      ),
-  });
