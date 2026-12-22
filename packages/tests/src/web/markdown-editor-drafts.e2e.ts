@@ -1,4 +1,4 @@
-import { reloadApp } from "../helpers/app";
+import { appPath, reloadApp } from "../helpers/app";
 import { describe } from "../helpers/test";
 import { DIALOG_EDITOR, getBlockEditor, goToEnd } from "./editor-library";
 import { expect, generateTestContent, test } from "./fixtures";
@@ -33,6 +33,40 @@ describe("Markdown editor: drafts and saving", {
     );
     expect(await count()).toBe(before);
   });
+
+  for (const delay of [100, 900]) {
+    test(`typing while the page loads stays in the composer (scripts ${delay} ms late)`, async ({
+      browser,
+      library,
+      screen,
+    }) => {
+      await library.create(generateTestContent("Already here"));
+      await browser.route(/\/assets\/[^?]+\.js/, async (route) => {
+        await new Promise((resolve) => setTimeout(resolve, delay));
+        await route.continue();
+      });
+      const loaded = browser.goto(appPath("/"));
+      // Drawn by the server, so it takes keys before any script has run.
+      await browser.locator("[data-editor-fallback]").click();
+      // Long enough to still be typing when the page takes over.
+      const text = new Array(5)
+        .fill("each of these keys is a shortcut anywhere else on the page")
+        .join(", ");
+      for (const character of text) {
+        await browser.keyboard.type(character);
+      }
+      await loaded;
+      const composer = screen.getByRole("group", "Markdown content editor");
+      const editor = await getBlockEditor(composer);
+      await expect(editor).toHaveText(text);
+      await expect(editor).toBeFocused();
+      expect(new URL(await browser.url()).search).toBe("");
+
+      await browser.unroute(/\/assets\/[^?]+\.js/);
+      await reloadApp(browser);
+      await expect(await getBlockEditor(composer)).toHaveText(text);
+    });
+  }
 
   test("closing a card preserves the existing save-on-close behavior", async ({
     browser,
