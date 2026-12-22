@@ -185,7 +185,7 @@ export function CardActionsMenu({
   const findShortcut = useEffectEvent((event: KeyboardEvent) =>
     items.find((item) => item.keys && matchesMenuShortcut(item.keys, event))
   );
-  // Base UI's surrounding dialog and Menu's typeahead both see keys before bubbling.
+  // The surrounding dialog and Menu's typeahead both see keys before bubbling.
   useScopedLayout(() => {
     if (!open) {
       return Effect.void;

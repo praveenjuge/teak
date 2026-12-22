@@ -16,9 +16,9 @@ function focusedElement(): HTMLElement | null {
  * an overlay's `finalFocus`: it gives back that element if it's still on the
  * page, else `fallback`, else `true` for the overlay's own default.
  *
- * Base UI sends focus to the first tabbable element inside a target that is
- * focusable but not tabbable (`tabindex="-1"`, like a dialog's own popup), so
- * such a target is focused here and Base UI is told to leave focus alone.
+ * A target that is focusable but not tabbable (`tabindex="-1"`, like a
+ * dialog's own popup) is focused here, and `false` tells the overlay to leave
+ * focus alone, so focus can't land on a tabbable element inside it instead.
  */
 export function useReturnFocus(open: boolean) {
   const returnFocusRef = useRef<HTMLElement | null>(null);

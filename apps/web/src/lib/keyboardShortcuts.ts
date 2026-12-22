@@ -131,7 +131,7 @@ const SHORTCUT_GROUPS: {
       { id: "newNote", keys: appKey("newNote") },
       { id: "uploadFiles", keys: appKey("uploadFiles") },
       { id: "recordAudio", keys: appKey("recordAudio") },
-      // Base UI's own key for moving focus to the notifications.
+      // The toaster's own key for moving focus to the notifications.
       { id: "notifications", keys: ["F6"] },
       { id: "keyboardShortcuts", keys: appKey("keyboardShortcuts") },
     ],

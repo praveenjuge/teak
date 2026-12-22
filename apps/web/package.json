@@ -17,7 +17,6 @@
     "typecheck": "effect-tsgo tsc --noEmit"
   },
   "dependencies": {
-    "@base-ui/react": "1.9.0",
     "@effect/atom-react": "catalog:",
     "@effect/platform-browser": "catalog:",
     "@effect/platform-cloudflare": "catalog:",
