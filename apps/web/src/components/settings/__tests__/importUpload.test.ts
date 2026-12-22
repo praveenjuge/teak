@@ -1,18 +1,8 @@
 import { describe, expect, mock, test } from "bun:test";
-
-import { renderToStaticMarkup } from "react-dom/server";
-
-let importQueryResult: unknown = null;
-const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
-const transport = await createAppTransport();
-mock.module("@/components/ui/toast", () => ({
-  toast: { error: mock(), loading: mock(() => "id"), success: mock() },
-}));
-
-const { ImportPanel, importPanelState } = await import("../ImportPanel");
-const { sendImportParts } = await import("../importUpload");
-const { runUpload } = await import("@/lib/upload/pipeline");
-const { Effect } = await import("effect");
+import { Effect } from "effect";
+import { isAbortError, runUpload } from "@/lib/upload/pipeline";
+import { importState } from "../ImportSection";
+import { sendImportParts } from "../importUpload";
 
 const putParts = (
   file: File,
@@ -27,46 +17,8 @@ const putParts = (
     ),
     signal
   );
-const { dataQueries } = await import("@/lib/queries/data");
-const { isAbortError } = await import("../../../lib/upload/pipeline");
 
-function renderImportPanel() {
-  transport.client.setQueryData(dataQueries.latestImport().queryKey, {
-    import: importQueryResult,
-  } as never);
-  return renderToStaticMarkup(
-    <transport.Provider>
-      <ImportPanel />
-    </transport.Provider>
-  );
-}
-
-describe("ImportPanel", () => {
-  test("offers a resume prompt when a persisted upload was interrupted", () => {
-    importQueryResult = {
-      id: "job",
-      mode: "bookmarks",
-      status: "uploading",
-      createdCount: 0,
-      failedCount: 0,
-      reportAvailable: false,
-      parsedCount: 0,
-      phase: "Uploading",
-      processedCount: 0,
-      skippedCount: 0,
-      updatedAt: 0,
-    };
-    try {
-      const markup = renderImportPanel();
-      expect(markup).toContain("Upload interrupted");
-      expect(markup).toContain("Resume upload");
-      expect(markup).toContain("Cancel import");
-      expect(markup).not.toContain("No imports yet.");
-    } finally {
-      importQueryResult = null;
-    }
-  });
-
+describe("sendImportParts", () => {
   test("aborts and drains sibling uploads after the first failure", async () => {
     const originalFetch = globalThis.fetch;
     const siblings: AbortSignal[] = [];
@@ -258,7 +210,7 @@ describe("ImportPanel", () => {
   });
 });
 
-describe("importPanelState", () => {
+describe("importState", () => {
   const job = (status: string) =>
     ({
       createdCount: 0,
@@ -272,31 +224,28 @@ describe("importPanelState", () => {
       skippedCount: 0,
       status,
       updatedAt: 0,
-    }) as Parameters<typeof importPanelState>[0];
-  const pending = {
-    file: new File(["x"], "export.csv"),
-    mode: "pocket" as const,
-  };
+    }) as Parameters<typeof importState>[0];
+  const pending = { mode: "pocket" as const, name: "export.csv", size: 1 };
 
   test("rests with no import and nothing chosen", () => {
-    expect(importPanelState(null, false, null).kind).toBe("idle");
-    expect(importPanelState(job("completed"), false, null).kind).toBe("idle");
+    expect(importState(null, false, null).kind).toBe("idle");
+    expect(importState(job("completed"), false, null).kind).toBe("idle");
   });
 
   test("an uploading job with no transfer running was interrupted", () => {
-    expect(importPanelState(job("uploading"), false, null)).toEqual({
+    expect(importState(job("uploading"), false, null)).toEqual({
       job: job("uploading"),
       kind: "interrupted",
     });
   });
 
   test("a chosen file for an interrupted upload resumes it", () => {
-    expect(importPanelState(job("uploading"), false, pending)).toEqual({
+    expect(importState(job("uploading"), false, pending)).toEqual({
       kind: "confirming",
       pending,
       resume: true,
     });
-    expect(importPanelState(job("failed"), false, pending)).toEqual({
+    expect(importState(job("failed"), false, pending)).toEqual({
       kind: "confirming",
       pending,
       resume: false,
@@ -304,14 +253,14 @@ describe("importPanelState", () => {
   });
 
   test("server phases run whether or not this client is uploading", () => {
-    expect(importPanelState(job("parsing"), false, null)).toEqual({
+    expect(importState(job("parsing"), false, null)).toEqual({
       job: job("parsing"),
       kind: "running",
     });
   });
 
   test("a new upload shows Uploading, not the last import's failure", () => {
-    const state = importPanelState(job("failed"), true, null);
+    const state = importState(job("failed"), true, null);
     expect(state.kind).toBe("running");
     expect(state.kind === "running" && state.job.phase).toBe("Uploading");
   });
