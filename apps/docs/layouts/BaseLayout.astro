@@ -48,6 +48,12 @@ const ogImageUrl = new URL(ogImage, Astro.site ?? "https://teakvault.com").href;
       type="font/woff2"
       crossorigin
     />
+    <link
+      rel="preload"
+      href="/backgrounds/meadow-1000.webp"
+      as="image"
+      fetchpriority="high"
+    />
     <link rel="icon" href="/favicon.ico" sizes="32x32" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
