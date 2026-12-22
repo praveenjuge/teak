@@ -33,6 +33,8 @@ type IconData = Parameters<typeof Icon>[1];
 const Action = UiSchema.TaggedEnum({
   AddedCards: { folderId: Schema.String },
   EditedSmartFolder: {},
+  /** Reads again the cards that couldn't be read. */
+  Reread: {},
   /** Asks again for a search by meaning that got no answer. */
   Retried: {},
   WentToEverything: {},
@@ -98,6 +100,18 @@ export const EmptyLibrary = Html.component({
     const t = h.reads.i18n.t("screens.cards");
     const hint = "hidden" in empty && empty.hidden && t("hiddenCardsHint");
     switch (empty._tag) {
+      case "Failed":
+        return h.div
+          .attr("role", "alert")
+          .class("space-y-4 py-12 text-center")
+          .children(
+            h.p.class("text-muted-foreground").children(t("loadFailed")),
+            h.button
+              .attrs({ "data-slot": "button", type: "button" })
+              .class(buttonVariants({ variant: "outline" }))
+              .on("click", Action.Reread())
+              .children(h.reads.i18n.t("common")("tryAgain"))
+          );
       case "MissingFolder":
         return notice(h, {
           action: {

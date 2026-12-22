@@ -11,6 +11,7 @@ const results = {
   todo: false,
 };
 const source: EmptySource = {
+  failed: false,
   folder: undefined,
   hasNoFilters: false,
   hasNoSearchFilters: true,

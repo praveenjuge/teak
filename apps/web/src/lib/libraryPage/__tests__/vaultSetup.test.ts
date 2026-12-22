@@ -3,7 +3,7 @@ import {
   VAULT_SETUP_MAX_MS,
   VAULT_SETUP_MIN_MS,
   vaultSetupState,
-} from "../useVaultSetup";
+} from "../vaultSetup";
 
 describe("vaultSetupState", () => {
   test("is loading until the server answers", () => {

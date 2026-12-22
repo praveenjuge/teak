@@ -6,6 +6,7 @@ import type { MeaningSearch } from "@/lib/searchRequests";
 /** What the library shows where its cards would be when it has none. */
 export type Empty =
   | { readonly _tag: "Loading" }
+  | { readonly _tag: "Failed" }
   | { readonly _tag: "MissingFolder" }
   | { readonly _tag: "SmartFolder"; readonly todo: boolean }
   | {
@@ -32,6 +33,8 @@ export const EmptySchema = Schema.declare(
 );
 
 export interface EmptySource {
+  /** The cards, or the folder they are in, couldn't be read. */
+  readonly failed: boolean;
   /** Undefined while it loads, null when it's gone or the page has none. */
   readonly folder:
     | { readonly id: string; readonly kind: string }
@@ -55,6 +58,7 @@ export interface EmptySource {
 }
 
 export const emptyOf = ({
+  failed,
   folder,
   hasNoFilters,
   hasNoSearchFilters,
@@ -67,6 +71,9 @@ export const emptyOf = ({
   vaultLoading,
   view,
 }: EmptySource): Empty => {
+  if (failed) {
+    return { _tag: "Failed" };
+  }
   if (inFolder && folder === null) {
     return { _tag: "MissingFolder" };
   }
