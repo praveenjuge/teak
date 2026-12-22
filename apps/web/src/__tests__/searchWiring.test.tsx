@@ -50,7 +50,7 @@ const back = async () => {
 describe("library URL", () => {
   test("hands the search and open card in the URL to the library", async () => {
     await render(
-      "q=blue%20buttons&sort=oldest&type=link,image&tag=UI&card=card_1"
+      "q=blue%20buttons&sort=oldest&type=link%2Cimage&tag=UI&card=card_1"
     );
     expect(screenProps.searchUrlState).toEqual({
       q: "blue buttons",
@@ -109,14 +109,14 @@ describe("library URL", () => {
   });
 
   test("removing a card type adds a history entry so Back restores it", async () => {
-    await render("type=link,image");
+    await render("type=link%2Cimage");
     screenProps.onSearchUrlStateChange(() => ({
       q: "",
       sort: "newest",
       types: ["link"],
     }));
     expect(url()).toBe("/?type=link");
-    expect(await back()).toBe("/?type=link,image");
+    expect(await back()).toBe("/?type=link%2Cimage");
   });
 
   test("keeps the same search while a card opens and closes", async () => {
@@ -160,10 +160,12 @@ describe("library URL", () => {
   });
 
   test("Search everything reruns this page's search in the library and leaves this entry alone, so Back returns to it", async () => {
-    await render("q=tomato%20soup&type=link,image&card=card_1");
+    await render("q=tomato%20soup&type=link%2Cimage&card=card_1");
     screenProps.onSearchEverything();
-    expect(url()).toBe("/?q=tomato+soup&type=link,image");
-    expect(await back()).toBe("/?q=tomato%20soup&type=link,image&card=card_1");
+    expect(url()).toBe("/?q=tomato+soup&type=link%2Cimage");
+    expect(await back()).toBe(
+      "/?q=tomato%20soup&type=link%2Cimage&card=card_1"
+    );
   });
 
   test("opening a card keeps the search in the URL and the scroll position", async () => {
@@ -187,12 +189,12 @@ describe("library URL", () => {
   });
 
   test("closing a card opened under a type filter goes Back to the list entry", async () => {
-    await render("type=link,image");
+    await render("type=link%2Cimage");
     screenProps.pushCardId("card_9");
-    expect(url()).toBe("/?type=link,image&card=card_9");
+    expect(url()).toBe("/?type=link%2Cimage&card=card_9");
     expect(screenProps.popCardEntry()).toBe(true);
     await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(url()).toBe("/?type=link,image");
+    expect(url()).toBe("/?type=link%2Cimage");
   });
 
   test("after Previous or Next the card still goes Back to the list entry", async () => {

@@ -8,13 +8,20 @@ const { createRoot } = await import("react-dom/client");
 const { toast, Toaster } = await import("../toast");
 afterAll(() => GlobalRegistrator.unregister());
 
-// A closed toast leaves the stack once its exit has run: a frame later, on an
-// Effect fiber happy-dom doesn't wait for. Settle until the check holds.
-const settleUntil = async (check: () => boolean) => {
-  for (let round = 0; round < 50 && !check(); round++) {
+// The stack mounts, updates and drops toasts on Effect fibers happy-dom
+// doesn't wait for, so a check waits for its outcome, up to two seconds.
+const eventually = async (check: () => void) => {
+  const deadline = Date.now() + 2000;
+  while (Date.now() < deadline) {
     await window.happyDOM.waitUntilComplete();
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    try {
+      check();
+      return;
+    } catch {
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    }
   }
+  check();
 };
 
 test("pending uploads, replacement, cancelable undo and cleanup", async () => {
@@ -25,9 +32,10 @@ test("pending uploads, replacement, cancelable undo and cleanup", async () => {
   toast.dismiss(toast("Transient"));
   const settle = () => window.happyDOM.waitUntilComplete();
   await import("../ToastStack");
-  await settle();
+  await eventually(() =>
+    expect(host.querySelector('[role="group"]')?.textContent).toBe("Uploading")
+  );
   const group = host.querySelector('[role="group"]');
-  expect(group?.textContent).toBe("Uploading");
   expect(group?.hasAttribute("data-swipe-ignore")).toBe(true);
   let actions = 0;
   let dismissals = 0;
@@ -48,19 +56,19 @@ test("pending uploads, replacement, cancelable undo and cleanup", async () => {
       dismissals++;
     },
   });
-  await settle();
+  await eventually(() =>
+    expect(group?.textContent).toBe("UploadedTwo filesUndo")
+  );
   expect(host.querySelector('[role="group"]')).toBe(group);
   expect(group?.hasAttribute("data-swipe-ignore")).toBe(false);
-  expect(group?.textContent).toBe("UploadedTwo filesUndo");
   const undo = host.querySelector("button");
   undo?.click();
+  await eventually(() => expect(actions).toBe(1));
   await settle();
-  expect(actions).toBe(1);
   expect(dismissals).toBe(0);
   undo?.click();
-  await settle();
+  await eventually(() => expect(dismissals).toBe(1));
   expect(actions).toBe(2);
-  expect(dismissals).toBe(1);
   toast.dismiss(id);
   expect(dismissals).toBe(1);
   toast.info("Offline", {
@@ -70,10 +78,11 @@ test("pending uploads, replacement, cancelable undo and cleanup", async () => {
       dismissals++;
     },
   });
-  await settle();
-  host.querySelector<HTMLButtonElement>("[data-slot=toast-close]")?.click();
-  await settle();
-  expect(dismissals).toBe(2);
+  const close = () =>
+    host.querySelector<HTMLButtonElement>("[data-slot=toast-close]");
+  await eventually(() => expect(close()).not.toBeNull());
+  close()?.click();
+  await eventually(() => expect(dismissals).toBe(2));
   toast("Last", {
     duration: Number.POSITIVE_INFINITY,
     onDismiss: () => {
@@ -97,8 +106,9 @@ test("the stack limits visible groups and resumes after a timeout", async () => 
   let expired = false;
   const id = toast.loading("Four");
   await import("../ToastStack");
-  await window.happyDOM.waitUntilComplete();
-  expect(host.querySelector("[role=group][inert]")?.textContent).toBe("One");
+  await eventually(() =>
+    expect(host.querySelector("[role=group][inert]")?.textContent).toBe("One")
+  );
   toast.success("Done", {
     id,
     duration: 20,
@@ -106,15 +116,15 @@ test("the stack limits visible groups and resumes after a timeout", async () => 
       expired = true;
     },
   });
-  await settleUntil(
-    () => expired && host.querySelectorAll("[role=group]").length === 3
-  );
-  expect(expired).toBe(true);
+  await eventually(() => {
+    expect(expired).toBe(true);
+    expect(host.querySelectorAll("[role=group]")).toHaveLength(3);
+  });
   expect(host.querySelector("[role=group][inert]")).toBeNull();
-  expect(host.querySelectorAll("[role=group]")).toHaveLength(3);
   toast.dismiss();
-  await settleUntil(() => host.querySelectorAll("[role=group]").length === 0);
-  expect(host.querySelectorAll("[role=group]")).toHaveLength(0);
+  await eventually(() =>
+    expect(host.querySelectorAll("[role=group]")).toHaveLength(0)
+  );
   await act(() => root.unmount());
   host.remove();
 });

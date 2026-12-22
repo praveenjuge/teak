@@ -129,7 +129,7 @@ describe("card types in the URL", () => {
         { q: "", sort: "newest", types: ["link", "image"] },
         "card=abc"
       )
-    ).toBe("card=abc&type=link,image");
+    ).toBe("card=abc&type=link%2Cimage");
     expect(
       serializeSearchUrlState({ q: "", sort: "newest", types: [] }, "type=link")
     ).toBe("");
@@ -209,7 +209,7 @@ describe("colors, styles and dates in the URL", () => {
     };
     const query = serializeSearchUrlState(state);
     expect(query).toBe(
-      "style=minimal,dark&color=red,blue,ff5733&date=This+Week"
+      "style=minimal%2Cdark&color=red%2Cblue%2Cff5733&date=This+Week"
     );
     const read = parse(query);
     expect(read).toMatchObject({

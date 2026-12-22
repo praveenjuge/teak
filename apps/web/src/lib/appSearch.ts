@@ -14,8 +14,7 @@ import {
  * The search params every signed-in page reads. The library's search is
  * typed; every other param (`card`, `addTo`, a share's text) stays the plain
  * string the URL carries. The router writes them back as they came:
- * `routerSearch.ts` joins a list with commas, so `type=link,image` and
- * `color=red,ff6b6b` read and write the same.
+ * `routerSearch.ts` joins a list with commas (`type=link%2Cimage`).
  */
 export interface AppSearch {
   color?: string[];
