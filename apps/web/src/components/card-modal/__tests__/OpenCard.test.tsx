@@ -427,6 +427,48 @@ test("a card left while it saves doesn't stop the next one from stepping on", as
   expect(steps()).toEqual([1]);
 });
 
+test("a card reopened while its last save runs waits for its own save to step on", async () => {
+  const finish: (() => void)[] = [];
+  answer = () => new Promise((resolve) => finish.push(() => resolve(null)));
+  await show({ card: cardOf() });
+  await type(notes(), "New note");
+  await press("Escape");
+  await show({ card: null, cardId: null, open: false });
+  await show({ card: cardOf(), open: true });
+  await type(notes(), "Newer note");
+  await press("ArrowRight");
+  await act(() => finish[0]?.());
+  await until(() => finish.length > 1);
+  await settle();
+  expect(steps()).toEqual([]);
+  // Leaving sent the first edit twice: on Escape, and as the card closed.
+  for (let next = 1; next < finish.length; next += 1) {
+    await act(() => finish[next]?.());
+    await until(() => finish.length > next + 1 || steps().length > 0);
+  }
+  expect(steps()).toEqual([1]);
+});
+
+test("a newer edit is never overtaken by one sent as the card was left", async () => {
+  const finish: (() => void)[] = [];
+  answer = () => new Promise((resolve) => finish.push(() => resolve(null)));
+  await show({ card: cardOf() });
+  await type(field("Markdown content"), "First content");
+  await type(notes(), "Old visit");
+  await show({ card: null, cardId: null, open: false });
+  await show({ card: cardOf(), open: true });
+  await type(notes(), "New visit");
+  await wait(900);
+  for (let next = 0; next < 3; next += 1) {
+    await until(() => finish.length > next);
+    await act(() => finish[next]?.());
+    await settle();
+  }
+  expect(
+    writes.map(({ args }) => (args as { body: { notes?: string } }).body.notes)
+  ).toEqual([undefined, "Old visit", "New visit"]);
+});
+
 test("Linked from saves unsaved edits before switching cards", async () => {
   await transport.reply("getCard", cardOf());
   await transport.reply("listCardBacklinks", {
@@ -579,6 +621,39 @@ test("a PDF saved after its page was left still says so", async () => {
   await act(() => finish({ cardId: "doc_a", created: true }));
   await until(() => said.length > 0);
   expect(said.map(({ message }) => message)).toEqual(["PDF saved"]);
+});
+
+test("a picture copied after its page was left still says so", async () => {
+  const { clipboard } = navigator;
+  const { ClipboardItem: realItem } = globalThis;
+  let finish: () => void = () => undefined;
+  Object.defineProperty(navigator, "clipboard", {
+    configurable: true,
+    value: {
+      write: () =>
+        new Promise<void>((resolve) => {
+          finish = resolve;
+        }),
+    },
+  });
+  globalThis.ClipboardItem = class {} as unknown as typeof ClipboardItem;
+  answer = () => new Promise(() => undefined);
+  try {
+    await show({ card: cardOf({ fileName: "lamp.png", type: "image" }) });
+    await press("c");
+    expect(said.map(({ message }) => message)).toEqual(["Copying image…"]);
+    await act(() => root?.unmount());
+    root = undefined;
+    await act(() => finish());
+    await until(() => said.length > 1);
+    expect(said.at(-1)?.message).toBe("Image copied to clipboard");
+  } finally {
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: clipboard,
+    });
+    globalThis.ClipboardItem = realItem;
+  }
 });
 
 test("a refused picture upload says so and frees the controls", async () => {
