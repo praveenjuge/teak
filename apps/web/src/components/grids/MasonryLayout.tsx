@@ -221,7 +221,9 @@ export function MasonryLayout<Item extends { key: string }>({
       >
         {items.map((item) => (
           <div data-masonry-key={item.key} key={item.key}>
-            {renderItem(item)}
+            {/* The same tree as below, or the composer loses what is typed
+                into it, and its focus, once the grid has a width. */}
+            <GridTileWidth value={0}>{renderItem(item)}</GridTileWidth>
           </div>
         ))}
       </div>
