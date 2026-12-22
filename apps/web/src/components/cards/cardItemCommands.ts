@@ -1,9 +1,9 @@
 import { Effect, Schema } from "effect";
 import * as Command from "effect/ui/Command";
 import { toast } from "@/components/ui/toast";
-import { copyCard } from "@/hooks/useCardClipboard";
 import { v1Mutation } from "@/lib/appQueries";
 import { detached, StoreService, writer } from "@/lib/appStore/ui";
+import { copyCard } from "@/lib/cardClipboard";
 import { currentTranslations } from "@/lib/i18n";
 import { openCardLink } from "@/lib/openCardLink";
 import { getReprocessErrorMessage } from "@/lib/reprocessError";

@@ -1,6 +1,7 @@
 import { Effect } from "effect";
 import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import type { AppActionId } from "./appCommands";
+import { appSearchParams } from "./appSearch";
 import {
   paletteCardHref,
   paletteSearchAllHref,
@@ -10,7 +11,7 @@ import {
 import { focusLibrarySearch, startNewNote } from "./keyboardShortcuts";
 import { runLibraryCommand } from "./libraryCommands";
 import { libraryViewHref } from "./libraryViews";
-import { locationAtom, routerAtom } from "./routerAtom";
+import { goTo, locationNow } from "./routerAtom";
 import {
   type AppCommand,
   closeOverlay,
@@ -26,25 +27,23 @@ import {
   systemPrefersDark,
 } from "./themePreference";
 
-const goTo = (href: string) =>
-  Effect.flatMap(AtomRegistry.AtomRegistry, (registry) => {
-    const router = registry.get(routerAtom);
-    // The same page with another search stays where it is scrolled.
-    const { pathname } = registry.get(locationAtom);
-    const resetScroll = !href.startsWith(`${pathname}?`);
-    return router
-      ? Effect.ignore(
-          Effect.tryPromise(() => router.navigate({ href, resetScroll }))
-        )
-      : Effect.void;
-  });
+const open = (href: string) =>
+  Effect.flatMap(AtomRegistry.AtomRegistry, (registry) =>
+    goTo(href, {
+      // The same page with another search stays where it is scrolled.
+      resetScroll: !href.startsWith(`${locationNow(registry).pathname}?`),
+    })
+  );
+
+const searchNow = (registry: AtomRegistry.AtomRegistry) =>
+  appSearchParams(locationNow(registry).search).toString();
 
 const newNote = Effect.suspend(() => {
   let href: string | undefined;
   startNewNote((view, options) => {
     href = libraryViewHref(view, options);
   });
-  return href === undefined ? Effect.void : goTo(href);
+  return href === undefined ? Effect.void : open(href);
 });
 
 /**
@@ -64,18 +63,15 @@ const actions: Record<
 > = {
   commandPalette: openOverlay("palette"),
   emptyTrash: runLibraryCommand("emptyTrash"),
-  export: goTo(settingsDataHref("export")),
-  import: goTo(settingsDataHref("import")),
+  export: open(settingsDataHref("export")),
+  import: open(settingsDataHref("import")),
   keyboardShortcuts: openOverlay("shortcuts"),
   newNote,
   recordAudio: runLibraryCommand("recordAudio"),
   search: Effect.sync(focusLibrarySearch),
   shuffle: Effect.flatMap(AtomRegistry.AtomRegistry, (registry) =>
-    goTo(
-      paletteShuffleHref(
-        registry.get(locationAtom).pathname,
-        window.location.search
-      )
+    open(
+      paletteShuffleHref(locationNow(registry).pathname, searchNow(registry))
     )
   ),
   signOut: signOutOnce,
@@ -86,18 +82,18 @@ const actions: Record<
 /** Does what a shortcut, a palette row or a button asks for. */
 export const runAppCommand = (command: AppCommand) =>
   Effect.flatMap(AtomRegistry.AtomRegistry, (registry) => {
-    const { pathname } = registry.get(locationAtom);
+    const { pathname } = locationNow(registry);
     switch (command.kind) {
       case "action":
         return actions[command.id];
       case "card":
-        return goTo(
-          paletteCardHref(command.cardId, pathname, window.location.search)
+        return open(
+          paletteCardHref(command.cardId, pathname, searchNow(registry))
         );
       case "search":
-        return goTo(paletteSearchAllHref(command.query, pathname));
+        return open(paletteSearchAllHref(command.query, pathname));
       default:
-        return goTo(command.href);
+        return open(command.href);
     }
   });
 

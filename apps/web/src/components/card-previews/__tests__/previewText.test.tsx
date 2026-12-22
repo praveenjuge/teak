@@ -49,7 +49,7 @@ const { act } = await import("react");
 const { createRoot } = await import("react-dom/client");
 const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
 const transport = await createAppTransport();
-const { EffectView } = await import("@/components/ui/EffectView");
+const { EffectView } = await import("@/__tests__/helpers/EffectView");
 const { FileTextPreview, fileTextProps } = await import("../FileTextPreview");
 const { SourceCode } = await import("../SourceCode");
 

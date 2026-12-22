@@ -28,7 +28,7 @@ Teak is a private library for links, notes, images, recordings, videos, document
 ```text
 teak/
 ├── apps/
-│   ├── web/           # Web app (TanStack Start on Cloudflare Workers)
+│   ├── web/           # Web app (Effect UI on Cloudflare Workers)
 │   ├── apple/         # Native iPhone, iPad and Mac app with its Safari extension
 │   ├── android/       # Native Android app
 │   ├── extension/     # Chrome and Firefox extension (WXT)

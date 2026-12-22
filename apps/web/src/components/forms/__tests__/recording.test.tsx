@@ -7,7 +7,6 @@ import type { Root } from "react-dom/client";
 GlobalRegistrator.register({ url: "http://localhost:3000" });
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
-const { TestRouter } = await import("@/__tests__/helpers/router");
 const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
 const transport = await createAppTransport();
 transport.seed("getMe", {
@@ -23,7 +22,7 @@ const { act } = await import("react");
 const { createRoot } = await import("react-dom/client");
 const { addCardServices } = await import("../addCardServices");
 const { ShellOverlays } = await import("@/components/app-shell/ShellOverlays");
-const { EffectView } = await import("@/components/ui/EffectView");
+const { EffectView } = await import("@/__tests__/helpers/EffectView");
 const { Running } = await import("@/__tests__/helpers/Running");
 await import("../RecordingDialog");
 const { runLibraryCommand } = await import("@/lib/libraryCommands");
@@ -77,13 +76,11 @@ beforeEach(async () => {
   root = createRoot(container);
   await act(() =>
     root?.render(
-      <TestRouter>
-        <transport.Provider>
-          <Running effect={addCardServices}>
-            <EffectView component={ShellOverlays} props={{}} />
-          </Running>
-        </transport.Provider>
-      </TestRouter>
+      <transport.Provider>
+        <Running effect={addCardServices}>
+          <EffectView component={ShellOverlays} props={{}} />
+        </Running>
+      </transport.Provider>
     )
   );
   await act(transport.settle);

@@ -158,7 +158,7 @@ export const retryAuth = Effect.flatMap(Atom.get(authGateAtom), (gate) => {
 });
 
 /** Runs `make` for the Atom's value, over again in a new Scope as it changes. */
-const during = <A>(
+export const during = <A>(
   atom: Atom.Atom<A>,
   make: (value: A) => Effect.Effect<unknown, never, AppServices | Scope.Scope>
 ) =>

@@ -178,7 +178,7 @@ test("Escape closes a card whose dialog is still loading, and focus returns to i
 }) => {
   await library.create(FIRST, { tags: [TAG] });
   let delay = 0;
-  await browser.route(/ConnectedCardModal-.*\.js/u, async (route) => {
+  await browser.route(/OpenCard-.*\.js/u, async (route) => {
     await new Promise((resolve) => setTimeout(resolve, delay));
     await route.fallback();
   });

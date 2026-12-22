@@ -10,10 +10,10 @@
  *   bun scripts/ci/size-budget.ts --only backend   skip the web build output
  *
  * What it measures:
- * - webJs: gzip bytes of the JS the library page preloads (the `__root__`,
- *   `/_app` and `/_app/` routes in TanStack Start's manifest), each file once.
- * - webCss: gzip bytes of the stylesheets that JS links.
- * - font: bytes of the upright Latin font files those stylesheets load (an
+ * - webJs: gzip bytes of the JS the library page starts with
+ *   (`FIRST_LOAD_MODULES` and all they import), each file once.
+ * - webCss: gzip bytes of the stylesheet every page links.
+ * - font: bytes of the upright Latin font files that stylesheet loads (an
  *   `@font-face` with no `font-style: italic`, whose `unicode-range`, if any,
  *   covers "A"). Italic faces and other scripts load only when a page uses them.
  * - backend: the gzip upload size `wrangler deploy --dry-run` reports for
@@ -27,11 +27,15 @@ import { Actions, exec, summary } from "./actions.ts";
 
 const ROOT = join(import.meta.dir, "../..");
 export const BUDGET_PATH = "scripts/ci/size-budget.json";
-const WEB_OUTPUT = "apps/web/.cloudflare/output/v1/workers/default";
+const WEB_OUTPUT = "apps/web/.cloudflare/output";
+const WEB_ASSETS = "v1/workers/default/assets";
 const CORE_WORKER = "apps/core-worker";
 
-/** The routes a signed-in first visit to the library loads. */
-export const FIRST_LOAD_ROUTES = ["__root__", "/_app", "/_app/"] as const;
+/** The app's start and the library page: a signed-in first visit's code. */
+export const FIRST_LOAD_MODULES = [
+  "src/client.ts",
+  "src/screens/LibraryScreen.ts",
+] as const;
 
 /** Room above today's size a new limit leaves, so noise doesn't fail CI. */
 export const HEADROOM = 0.01;
@@ -61,47 +65,32 @@ const gzipBytes = (bytes: Uint8Array): number => gzipSync(bytes).byteLength;
 
 export const kb = (bytes: number): string => `${(bytes / 1024).toFixed(1)} KB`;
 
-/** What a built `_tanstack-start-manifest_v-*.js` module answers. */
-export interface StartManifest {
-  readonly routes: Readonly<
-    Record<string, { readonly preloads?: readonly string[] } | undefined>
-  >;
-}
+/** What the web build writes about its browser files (clientFilesPlugin.ts). */
+const ClientFiles = Schema.Struct({
+  modules: Schema.Record(Schema.String, Schema.Array(Schema.String)),
+});
+export type ClientFiles = typeof ClientFiles.Type;
 
-/**
- * The preloads of `routes` in TanStack Start's built manifest, each once,
- * in manifest order.
- */
-export const manifestPreloads = (
-  manifest: StartManifest,
-  routes: readonly string[]
+/** The built files of `modules` and all they import, each once, in order. */
+export const firstLoadFiles = (
+  { modules: built }: ClientFiles,
+  modules: readonly string[]
 ): string[] => {
   const files = new Set<string>();
-  for (const route of routes) {
-    const entry = manifest.routes[route];
-    if (!entry) {
-      throw new Error(`The manifest has no ${route} route.`);
+  for (const name of modules) {
+    const own = built[name];
+    if (!own) {
+      throw new Error(`The build has no chunk for ${name}.`);
     }
-    for (const file of entry.preloads ?? []) {
+    for (const file of own) {
       files.add(file);
     }
   }
   return [...files];
 };
 
-/**
- * Stylesheets a JS chunk links by absolute URL (`"/app/assets/<name>.css"`,
- * a `?url` import the root route puts in `<head>`). Vite's preload lists name
- * a lazy chunk's CSS without the leading slash; those load later, so they
- * don't count.
- */
-export const linkedStylesheets = (source: string): string[] => [
-  ...new Set(
-    [...source.matchAll(/["'`](\/[\w./-]+\.css)["'`]/gu)].map(
-      (match) => match[1] as string
-    )
-  ),
-];
+/** The app's stylesheet, `globals.css`; other sheets come with lazy parts. */
+const PAGE_STYLESHEET = /^globals-[\w-]+\.css$/u;
 
 const coversLatinA = (unicodeRange: string | undefined): boolean =>
   unicodeRange === undefined ||
@@ -155,54 +144,42 @@ export const wranglerGzipBytes = (output: string): number => {
 const measureWeb = Effect.fn("sizeBudget.web")(function* (root: string) {
   const fs = yield* FileSystem.FileSystem;
   const output = join(root, WEB_OUTPUT);
-  const bundleAssets = join(output, "bundle/app/assets");
-  const exists = yield* fs.exists(bundleAssets);
-  if (!exists) {
+  const listPath = join(output, "client-files.json");
+  if (!(yield* fs.exists(listPath))) {
     return yield* new ScriptFailure({
       message: `No web build at ${WEB_OUTPUT}. Build it first: cd apps/web && bun run build (or --only backend).`,
     });
   }
-  const manifestName = (yield* fs.readDirectory(bundleAssets)).find((name) =>
-    name.startsWith("_tanstack-start-manifest")
-  );
-  if (!manifestName) {
-    return yield* new ScriptFailure({
-      message: `No _tanstack-start-manifest in ${bundleAssets}.`,
-    });
-  }
-  // The manifest is a module (minified with the Worker), so it is read by
-  // importing it rather than by matching its text.
-  const manifestModule = yield* Effect.tryPromise({
-    try: () =>
-      import(join(bundleAssets, manifestName)) as Promise<{
-        tsrStartManifest: () => StartManifest;
-      }>,
-    catch: (error) =>
-      new ScriptFailure({ message: `Can't load ${manifestName}: ${error}` }),
-  });
-  const preloads = yield* Effect.try({
-    try: () =>
-      manifestPreloads(manifestModule.tsrStartManifest(), FIRST_LOAD_ROUTES),
+  const built = yield* fs
+    .readFileString(listPath)
+    .pipe(
+      Effect.flatMap(
+        Schema.decodeUnknownEffect(Schema.fromJsonString(ClientFiles))
+      )
+    );
+  const files = yield* Effect.try({
+    try: () => firstLoadFiles(built, FIRST_LOAD_MODULES),
     catch: (error) => new ScriptFailure({ message: String(error) }),
   });
-  const asset = (path: string) => join(output, "assets", path);
+  const asset = (path: string) => join(output, WEB_ASSETS, path);
 
   let webJs = 0;
-  const stylesheets = new Set<string>();
-  for (const path of preloads) {
-    const bytes = yield* fs.readFile(asset(path));
-    webJs += gzipBytes(bytes);
-    for (const sheet of linkedStylesheets(new TextDecoder().decode(bytes))) {
-      if (yield* fs.exists(asset(sheet))) {
-        stylesheets.add(sheet);
-      }
-    }
+  for (const path of files) {
+    webJs += gzipBytes(yield* fs.readFile(asset(path)));
   }
 
+  const stylesheets = (yield* fs.readDirectory(asset("/app/assets"))).filter(
+    (name) => PAGE_STYLESHEET.test(name)
+  );
+  if (stylesheets.length !== 1) {
+    return yield* new ScriptFailure({
+      message: `Expected one globals-*.css in the build, found ${stylesheets.length}.`,
+    });
+  }
   let webCss = 0;
   const fonts = new Set<string>();
   for (const sheet of stylesheets) {
-    const bytes = yield* fs.readFile(asset(sheet));
+    const bytes = yield* fs.readFile(asset(`/app/assets/${sheet}`));
     webCss += gzipBytes(bytes);
     for (const font of uprightLatinFonts(new TextDecoder().decode(bytes))) {
       fonts.add(font);
@@ -217,7 +194,7 @@ const measureWeb = Effect.fn("sizeBudget.web")(function* (root: string) {
 
   return {
     sizes: { webJs, webCss, font },
-    detail: `${preloads.length} JS files, ${stylesheets.size} stylesheets, fonts: ${[...fonts].join(", ") || "none"}`,
+    detail: `${files.length} JS files, ${stylesheets.length} stylesheet, fonts: ${[...fonts].join(", ") || "none"}`,
   };
 });
 

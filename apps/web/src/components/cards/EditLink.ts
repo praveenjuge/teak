@@ -14,8 +14,8 @@ import {
 } from "@/components/ui/dialogStyles";
 import { Icon } from "@/components/ui/Icon";
 import { toast } from "@/components/ui/toast";
-import { updateCardField } from "@/hooks/useCardMutations";
 import { writer } from "@/lib/appStore/ui";
+import { updateCardField } from "@/lib/cardMutations";
 import { currentTranslations, I18n } from "@/lib/i18n";
 import { serverErrorMessage } from "@/lib/serverErrors";
 

@@ -16,7 +16,7 @@ const { renderToString } = await import("react-dom/server");
 const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
 const transport = await createAppTransport();
 const { accountQueries } = await import("@/lib/queries/account");
-const { EffectView } = await import("@/components/ui/EffectView");
+const { EffectView } = await import("@/__tests__/helpers/EffectView");
 const { SecuritySettings } = await import("../SecuritySettings");
 
 const device = (id: string, name: string) => ({

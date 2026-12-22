@@ -1,17 +1,12 @@
-import { LOCALE_COOKIE } from "@teak/i18n";
 import { Effect, Option } from "effect";
-import { Cookies } from "effect/http";
 import { PageRoute, WorkerRoute } from "@/lib/appRoutes";
-import { localeFromCookie } from "@/lib/locale";
 import {
   handleShareAction,
   handleShareVisit,
 } from "@/lib/share/shareActionRoute";
-import appCss from "@/styles/globals.css?url";
 import { authCallback } from "./authCallback";
 import { workosAuthStart } from "./authStart";
-import { notFoundPage } from "./notFoundPage";
-import { pageSession } from "./pageSession";
+import { localeOf, notFoundPage } from "./plainPages";
 import type { RequestContext } from "./requestContext";
 import { endSession, type RequestSession } from "./requestSession";
 import {
@@ -40,9 +35,6 @@ const signOut = (request: Request, session: RequestSession) =>
 const handlers = (request: Request, session: RequestSession) =>
   ({
     Callback: { GET: () => authCallback(request) },
-    Session: {
-      GET: () => Effect.map(pageSession(session), (own) => answer(own)),
-    },
     SessionToken: { POST: () => sessionTokenResponse(request, session) },
     Share: {
       GET: () => Effect.sync(() => handleShareVisit(request)),
@@ -72,13 +64,11 @@ export const workerResponse = Effect.fnUntraced(function* (
     if (Option.isSome(PageRoute.parse(pathname))) {
       return Option.none<Response>();
     }
-    const cookies = Cookies.parseHeader(request.headers.get("cookie") ?? "");
     return Option.some(
-      yield* notFoundPage(
-        localeFromCookie(cookies[LOCALE_COOKIE]),
+      yield* notFoundPage({
+        locale: localeOf(request),
         nonce,
-        appCss
-      )
+      })
     );
   }
   const methods: Partial<

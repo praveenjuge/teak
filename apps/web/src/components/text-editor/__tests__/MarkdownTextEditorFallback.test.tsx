@@ -12,7 +12,7 @@ mock.module("../richEditorLater", () => ({
 }));
 const { act, useState } = await import("react");
 const { createRoot } = await import("react-dom/client");
-const { MarkdownTextEditor } = await import("../MarkdownTextEditor");
+const { MarkdownTextEditor } = await import("./EditorHost");
 const { markdownTools } = await import("@/lib/markdownLater");
 
 let root: Root | undefined;

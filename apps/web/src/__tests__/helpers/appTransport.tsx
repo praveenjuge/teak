@@ -26,7 +26,8 @@ const realSetTimeout = globalThis.setTimeout.bind(globalThis);
 export async function createAppTransport() {
   const realAppApi = await import("@/lib/appApi");
   const { makeAppStore } = await import("@/lib/appQueryClient");
-  const { AppStoreProvider, hashKey } = await import("@/lib/appStore");
+  const { hashKey } = await import("@/lib/appStore");
+  const { AppStoreProvider } = await import("./appStoreReact");
   // The app's own store and policies, without retries.
   const client = makeAppStore({ retry: false });
   const seeds = new Map<string, unknown>();

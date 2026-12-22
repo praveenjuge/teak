@@ -13,7 +13,7 @@ const transport = await createAppTransport();
 const { loadMessages } = await import("@teak/i18n");
 const { localeAtom } = await import("@/lib/localeAtom");
 const { accountQueries } = await import("@/lib/queries/account");
-const { EffectView } = await import("@/components/ui/EffectView");
+const { EffectView } = await import("@/__tests__/helpers/EffectView");
 const { EmailSection } = await import("../EmailSection");
 
 const ADDRESS = "save@in.teakvault.com";

@@ -35,7 +35,7 @@ const renderMarkdownFile = async (source: string) => {
   );
 };
 
-const { EffectView } = await import("@/components/ui/EffectView");
+const { EffectView } = await import("@/__tests__/helpers/EffectView");
 const { FileTextPreview, fileTextProps } = await import("../FileTextPreview");
 const { SourceCode } = await import("../SourceCode");
 const { loadFileTextPreview, prefetchFileTextPreview } = await import(

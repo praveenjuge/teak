@@ -1,64 +1,13 @@
 import { Cause, Data, Effect, Exit, Scope } from "effect";
-import {
-  type DependencyList,
-  type RefCallback,
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-} from "react";
-import { whenIdle as idleCallback } from "@/lib/lazyWithPreload";
+import { whenIdle as idleCallback } from "@/lib/idle";
 
 /**
- * App code never calls `useEffect` or `useLayoutEffect`. Work that lives as long as a component
- * (listeners, timers, syncing something outside React) is an Effect that
- * runs in a Scope: the Scope closes, and its finalizers run, when the
- * component unmounts or its inputs change.
- *
- * - `useScoped` runs an Effect after the component mounts.
- * - `useElementScope` runs an Effect for an element, from a ref callback, so
- *   it starts before paint.
- * - `useScopedLayout` runs an Effect in the commit, before paint, for work
- *   with no element of its own (the tab's title).
- *
- * These hooks are the app's only doors into React's effects, the way
- * `runFork` is an Effect program's door into the outside world.
+ * Work that lives as long as something else (listeners, timers, syncing the
+ * page outside a view) is an Effect in a Scope: closing the Scope runs its
+ * finalizers. These are the ones the app shares.
  */
 
 export type Scoped = Effect.Effect<unknown, never, Scope.Scope>;
-
-/**
- * Runs `make()` while the component is mounted, and again when `deps`
- * change, like an effect with dependencies. Its Scope closes in the same
- * commit that unmounts the component or changes `deps`, so a finalizer that
- * sends a last edit runs before the next screen's work starts. Failures are
- * logged, never thrown into React.
- */
-export function useScoped(make: () => Scoped, deps?: DependencyList): void {
-  // biome-ignore lint/correctness/useExhaustiveDependencies: deps are the caller's.
-  useEffect(() => runInScope(make()), deps);
-}
-
-/**
- * Runs `make()` in the commit, before the browser paints, and closes its
- * Scope in the commit that unmounts the component or changes `deps`.
- */
-export function useScopedLayout(
-  make: () => Scoped,
-  deps?: DependencyList
-): void {
-  // biome-ignore lint/correctness/useExhaustiveDependencies: deps are the caller's.
-  useLayoutEffect(() => runInScope(make()), deps);
-}
-
-export function useElementScope<E extends Element>(
-  make: (element: E) => Scoped,
-  deps: DependencyList
-): RefCallback<E> {
-  const scoped = (element: E | null) =>
-    element ? runInScope(make(element)) : undefined;
-  // biome-ignore lint/correctness/useExhaustiveDependencies: deps are the caller's.
-  return useCallback(scoped, deps);
-}
 
 export const runInScope = (effect: Scoped): (() => void) => {
   const scope = Effect.runSync(Scope.make());

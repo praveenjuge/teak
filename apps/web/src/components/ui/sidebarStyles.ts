@@ -1,6 +1,6 @@
 import { cn, variants } from "@/lib/utils";
 
-// The sidebar's look, for its React parts and its Effect UI ones.
+// The sidebar's look.
 
 export const sidebarGroupClass =
   "relative flex w-full min-w-0 flex-col px-2 py-1";

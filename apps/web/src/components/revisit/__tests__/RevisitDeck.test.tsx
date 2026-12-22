@@ -15,7 +15,7 @@ const { configureAnalytics, resetAnalytics } = await import(
 );
 const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
 const transport = await createAppTransport();
-const { EffectView } = await import("@/components/ui/EffectView");
+const { EffectView } = await import("@/__tests__/helpers/EffectView");
 const Component = await import("effect/ui/Component");
 const { ChangeArchived, RevisitDeck } = await import("../RevisitDeck");
 

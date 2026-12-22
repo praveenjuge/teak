@@ -1,6 +1,6 @@
 import { Effect } from "effect";
 import * as AtomRegistry from "effect/reactivity/AtomRegistry";
-import { MOBILE_BREAKPOINT } from "@/hooks/useIsMobile";
+import { MOBILE_BREAKPOINT } from "@/lib/breakpoints";
 import { isTypingTarget } from "./keyboardShortcuts";
 import { fire, listen, resource } from "./scoped";
 import { changeSidebar, sidebarAtom, toggleSidebar } from "./sidebarAtom";

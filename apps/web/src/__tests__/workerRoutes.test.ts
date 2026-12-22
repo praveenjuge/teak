@@ -73,27 +73,6 @@ describe("the Worker's own routes", () => {
 });
 
 describe("the page's session", () => {
-  test("is null signed out, and never cached", async () => {
-    const response = await visit("/app/session");
-    expect(await response?.json()).toBeNull();
-    expect(response?.headers.get("cache-control")).toBe("no-store");
-  });
-
-  test("carries the language's messages and the sidebar the person left", async () => {
-    const read = async (cookie: string) =>
-      await (
-        await visit("/app/session", { auth: SIGNED_IN, headers: { cookie } })
-      )?.json();
-    const english = await read("");
-    expect(english).toMatchObject({ locale: "en", userId: "user_1" });
-    expect(english).not.toHaveProperty("messages");
-    expect(await read("teak-locale=de; sidebar_state=false")).toMatchObject({
-      locale: "de",
-      messages: expect.any(Object),
-      sidebar: { defaultOpen: false },
-    });
-  });
-
   test("isn't ended for another origin's page", async () => {
     const response = await visit("/app/session/sign-out", {
       auth: SIGNED_IN,
@@ -108,5 +87,5 @@ test("every page prints the address it answers", () => {
   expect(PageRoute.Folder.href({ params: { folderId: "a/b" } })).toBe(
     "/app/f/a%2Fb"
   );
-  expect(PageRoute.Everything.href()).toBe("/app");
+  expect(PageRoute.Everything.href()).toBe("/app/");
 });

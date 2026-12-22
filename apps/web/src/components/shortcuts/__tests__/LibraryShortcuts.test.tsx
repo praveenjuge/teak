@@ -21,8 +21,8 @@ const { routerAtom } = await import("@/lib/routerAtom");
 const { LibraryShortcuts, shortcutServices } = await import(
   "../LibraryShortcuts"
 );
-const { EffectView } = await import("@/components/ui/EffectView");
-const { useAppScoped } = await import("@/lib/appStore/useAppEffects");
+const { EffectView } = await import("@/__tests__/helpers/EffectView");
+const { useAppScoped } = await import("@/__tests__/helpers/useAppEffects");
 await import("../ShortcutsSheet");
 
 let root: Root | undefined;
@@ -45,8 +45,7 @@ function Shortcuts() {
 async function renderShortcuts() {
   const transport = await createAppTransport();
   const router = testRouter("/tags");
-  transport.client.registry.set(routerAtom, router);
-  await act(() => router.load());
+  transport.client.registry.set(routerAtom, router.router);
   root = createRoot(document.body.appendChild(document.createElement("div")));
   await act(() =>
     root?.render(
@@ -55,7 +54,7 @@ async function renderShortcuts() {
       </transport.Provider>
     )
   );
-  return () => router.history.location.pathname;
+  return () => router.pathname();
 }
 
 const press = (key: string, modifier = false) =>

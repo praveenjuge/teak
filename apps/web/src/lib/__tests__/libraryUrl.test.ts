@@ -3,34 +3,8 @@ import {
   addToFolderHref,
   cardHref,
   libraryHref,
-  respellAddress,
   searchWithout,
 } from "../libraryUrl";
-import { parseSearch, stringifySearch } from "../routerSearch";
-
-const SEARCHES = [
-  "?type=link,image",
-  "?type=link%2Cimage",
-  "?color=red,ff6b6b",
-  "?q=tag:design",
-  "?q=red%20chair,%20oak",
-  '?q=(tag:a OR tag:"b c")',
-  "?q=café",
-  "?q=c%2B%2B&card=card_1",
-];
-
-const addressOf = (href: string) => {
-  const { hash, pathname, search } = new URL(href, "https://teak.test");
-  const written: unknown[][] = [];
-  respellAddress(
-    { hash, pathname, search },
-    {
-      replaceState: (...args) => written.push(args),
-      state: { key: "kept" },
-    }
-  );
-  return written;
-};
 
 describe("library URL", () => {
   test("opening a card keeps the search", () => {
@@ -56,28 +30,5 @@ describe("library URL", () => {
 
   test("choosing cards for a folder starts from Everything", () => {
     expect(addToFolderHref("folder_1")).toBe("/?addTo=folder_1");
-  });
-});
-
-describe("one spelling of a search", () => {
-  // TanStack Start reads every request's query through URLSearchParams and
-  // redirects when the router would write it another way.
-  test.each(SEARCHES)(
-    "the router writes %s as the server reads it",
-    (search) => {
-      const asServerReads = `?${new URLSearchParams(search)}`;
-      expect(stringifySearch(parseSearch(search))).toBe(asServerReads);
-    }
-  );
-
-  test("respells a typed or shared address, keeping its history state", () => {
-    expect(addressOf("/app/f/1?q=tag:design&type=link,image#top")).toEqual([
-      [{ key: "kept" }, "", "/app/f/1?q=tag%3Adesign&type=link%2Cimage#top"],
-    ]);
-  });
-
-  test("leaves an address alone that is already spelled so", () => {
-    expect(addressOf("/app/?q=tag%3Adesign&type=link%2Cimage")).toEqual([]);
-    expect(addressOf("/app/settings")).toEqual([]);
   });
 });

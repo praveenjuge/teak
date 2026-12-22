@@ -19,10 +19,9 @@ import {
 } from "./store";
 
 /**
- * The app's data store for Effect UI components, beside its React hooks
- * (`react.tsx`). A component lists a shared read in `reads` and shows its
- * `AsyncResult`; the store reads it while a component shows it, polls and
- * refreshes it as it does for the hooks. Writes are Effects for a Command's
+ * The app's data store for Effect UI components. A component lists a shared read in `reads` and shows its
+ * `AsyncResult`; the store reads it while a component shows it, and polls
+ * and refreshes it. Writes are Effects for a Command's
  * body. `EffectView` provides the registry and `StoreService` both need.
  */
 

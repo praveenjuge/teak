@@ -16,11 +16,11 @@ const { act } = await import("react");
 const { createRoot } = await import("react-dom/client");
 const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
 const transport = await createAppTransport();
-const { TestRouter, testRouter } = await import("@/__tests__/helpers/router");
-const { SidebarProvider } = await import("@/components/ui/sidebar");
+const { testRouter } = await import("@/__tests__/helpers/router");
+const { sidebarAtom } = await import("@/lib/sidebarAtom");
 const { routerAtom } = await import("@/lib/routerAtom");
 const { AppSidebar } = await import("../AppSidebar");
-const { EffectView } = await import("@/components/ui/EffectView");
+const { EffectView } = await import("@/__tests__/helpers/EffectView");
 
 let root: Root | undefined;
 afterEach(async () => {
@@ -49,17 +49,19 @@ const render = async (path: string, answer: unknown, open = true) => {
   transport.seed("listFolders", answer);
   const router = testRouter(path);
   root = createRoot(document.body.appendChild(document.createElement("div")));
-  transport.client.registry.set(routerAtom, router);
-  await act(() => router.load());
+  transport.client.registry.set(routerAtom, router.router);
+  transport.client.registry.set(sidebarAtom, {
+    isMobile: false,
+    isResizing: false,
+    open,
+    openMobile: false,
+    width: 224,
+  });
   await act(async () => {
     root?.render(
       <transport.Provider>
-        <TestRouter router={router}>
-          <SidebarProvider defaultOpen={open}>
-            <a href="/">Everything</a>
-            <EffectView component={AppSidebar} props={{}} />
-          </SidebarProvider>
-        </TestRouter>
+        <a href="/">Everything</a>
+        <EffectView component={AppSidebar} props={{}} />
       </transport.Provider>
     );
     await transport.settle();
@@ -85,9 +87,9 @@ test("a folder opens in the app, and a modified click is left to the browser", a
       })
     )
   );
-  expect(router.history.location.pathname).toBe("/");
+  expect(router.pathname()).toBe("/");
   await click(link());
-  expect(router.history.location.pathname).toBe("/f/travel");
+  expect(router.pathname()).toBe("/f/travel");
 });
 
 test("folders that fail to load leave the rest of the sidebar standing", async () => {
@@ -134,7 +136,7 @@ test("deleting the open folder leaves its page and deletes it", async () => {
     );
   await waitFor(() => remove() !== undefined);
   await click(remove());
-  const path = () => router.history.location.pathname;
+  const path = () => router.pathname();
   await waitFor(() => path() === "/" && transport.calls.length > 0);
   expect(path()).toBe("/");
   expect(transport.calls).toMatchObject([

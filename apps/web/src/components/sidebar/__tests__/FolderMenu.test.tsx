@@ -7,7 +7,7 @@ if (!GlobalRegistrator.isRegistered) {
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 const { act, useState } = await import("react");
 const { createRoot } = await import("react-dom/client");
-const { EffectView } = await import("@/components/ui/EffectView");
+const { EffectView } = await import("@/__tests__/helpers/EffectView");
 const { FolderMenu } = await import("../FolderMenu");
 let root: ReturnType<typeof createRoot>;
 afterEach(async () => {

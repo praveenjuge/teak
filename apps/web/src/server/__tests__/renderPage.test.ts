@@ -1,0 +1,144 @@
+import { afterEach, expect, test } from "bun:test";
+import { Effect } from "effect";
+import { setWorkerTransport } from "@/lib/appApi";
+import type { ClientFiles } from "../clientFiles";
+import { renderPage } from "../renderPage";
+import { RequestSession } from "../requestSession";
+import { ServerTimings } from "../serverTiming";
+
+const ORIGIN = "http://localhost:3142";
+const SIGNED_IN = {
+  accessToken: "token",
+  sessionId: "session_1",
+  user: { id: "user_1" },
+} as RequestSession["auth"];
+const FILES: ClientFiles = () => ({
+  early: ["/app/assets/app-1.js"],
+  entry: "/app/assets/index-1.js",
+  scripts: ["/app/assets/app-1.js", "/app/assets/LibraryScreen-1.js"],
+});
+
+const previousApiUrl = process.env.VITE_PUBLIC_API_URL;
+afterEach(() => {
+  setWorkerTransport(null);
+  process.env.VITE_PUBLIC_API_URL = previousApiUrl;
+});
+
+const CARD = {
+  aiTags: [],
+  content: "Less, but better.",
+  createdAt: 1,
+  id: "card_1",
+  isFavorited: false,
+  tags: [],
+  type: "quote",
+  updatedAt: 1,
+};
+
+/** The backend, whose cards answer once `cards` does. */
+const backend = (cards: Promise<unknown> = Promise.resolve()) => {
+  process.env.VITE_PUBLIC_API_URL = "https://api.test.example/api";
+  setWorkerTransport({
+    fetch: async (request) => {
+      const { pathname } = new URL(request.url);
+      if (pathname.endsWith("/me")) {
+        return Response.json({
+          data: {
+            email: "user@example.org",
+            id: "user_1",
+            locale: "en",
+            setupStartedAt: null,
+          },
+        });
+      }
+      const library = pathname.endsWith("/cards/library");
+      if (library) {
+        await cards;
+      }
+      return Response.json({
+        items: library ? [CARD] : [],
+        pageInfo: { hasMore: false, nextCursor: null },
+      });
+    },
+    token: () => Promise.resolve("token"),
+  });
+};
+
+const visit = (path: string, { auth = SIGNED_IN, cookie = "" } = {}) => {
+  const request = new Request(`${ORIGIN}${path}`, { headers: { cookie } });
+  return Effect.runPromise(
+    renderPage(
+      request,
+      {
+        nonce: "nonce",
+        session: new RequestSession(request, auth),
+        timings: new ServerTimings(0),
+      },
+      FILES
+    )
+  );
+};
+
+const data = (html: string, id: string) =>
+  JSON.parse(
+    new RegExp(`<script type="application/json" id="${id}"[^>]*>(.*?)</script>`)
+      .exec(html)
+      ?.at(1) ?? "null"
+  );
+
+test("an old link to a settings dialog goes to its page", async () => {
+  const to = async (path: string) =>
+    (await visit(path)).headers.get("location");
+  expect(await to("/app/settings?dialog=import")).toBe(
+    "/app/settings/data#import"
+  );
+  expect(await to("/app/settings?dialog=nothing")).toBe("/app/settings");
+});
+
+test("a page carries its own title, language, files and session", async () => {
+  backend();
+  const response = await visit("/app/tags", {
+    cookie: "teak-locale=de; sidebar_state=false",
+  });
+  expect(response.headers.get("link")).toContain("</app/assets/app-1.js>");
+  const html = await response.text();
+  expect(html).toMatch(/<html lang="de"/);
+  expect(html.match(/<title/g)).toHaveLength(1);
+  expect(html).toContain('src="/app/assets/index-1.js"');
+  expect(html).toContain('href="/app/assets/LibraryScreen-1.js"');
+  const page = data(html, "page");
+  expect(page).toMatchObject({
+    pending: false,
+    session: {
+      locale: "de",
+      messages: expect.any(Object),
+      sidebar: { defaultOpen: false },
+      userId: "user_1",
+    },
+  });
+  const english = data(await (await visit("/app/tags")).text(), "page");
+  expect(english.session).not.toHaveProperty("messages");
+});
+
+test("a library with slow cards sends its frame first, then the cards", async () => {
+  const cards = Promise.withResolvers<void>();
+  backend(cards.promise);
+  const response = await visit("/app/");
+  const reader = response.body?.getReader();
+  const text = async () => {
+    const piece = await reader?.read();
+    return new TextDecoder().decode(piece?.value);
+  };
+  const frame = await text();
+  expect(frame).toContain('id="main-content"');
+  expect(data(frame, "page").pending).toBe(true);
+  expect(frame).not.toContain("card_1");
+  expect(frame).not.toContain("</body>");
+  cards.resolve();
+  const rest = await text();
+  expect(rest).toStartWith('<template id="screen-html"');
+  expect(rest).toContain('data-card-id="card_1"');
+  expect(rest).toContain('<script nonce="nonce">');
+  expect(rest).toEndWith("</body></html>");
+  expect(data(rest, "screen").entries).not.toHaveLength(0);
+});

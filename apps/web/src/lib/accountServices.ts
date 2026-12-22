@@ -4,7 +4,7 @@ import * as Atom from "effect/reactivity/Atom";
 import { runFileDropZone } from "@/components/providers/fileDropZone";
 import { toast } from "@/components/ui/toast";
 import { TOAST_IDS } from "@/constants/toast";
-import { bulkUpdateCards } from "@/hooks/useCardMutations";
+import { bulkUpdateCards } from "@/lib/cardMutations";
 import { appAccessToken, appCall } from "./appApi";
 import { sendV1Write, v1Write } from "./appQueries";
 import {

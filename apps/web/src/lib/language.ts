@@ -19,7 +19,6 @@ import { showLanguage } from "./followLanguage";
 import { currentTranslations } from "./i18n";
 import { localeAtom } from "./localeAtom";
 import { setPostHogPersonProperties } from "./posthog-client";
-import { routerAtom } from "./routerAtom";
 import { fire } from "./scoped";
 
 const changingAtom = Atom.make(false).pipe(Atom.keepAlive);
@@ -77,8 +76,6 @@ export class ChangeLanguage extends Command.Service<ChangeLanguage>()(
           if (!messages) {
             return;
           }
-          // Page titles come from the loaded routes.
-          registry.get(routerAtom)?.invalidate();
           captureEvent("locale_changed", { from, to });
           setPostHogPersonProperties({ locale: to });
           const t = createTeakTranslator(to, withEnglishFallback(messages));

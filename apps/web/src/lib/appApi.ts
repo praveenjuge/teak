@@ -26,7 +26,7 @@ export {
  * service; it fails with typed errors screens tell apart with `catchTag`:
  * `V1Refusal` (the API refused, with its `code`) or `V1Failed` (no usable
  * answer). `callV1` runs it on the app's `ManagedRuntime` for Promise code
- * (TanStack Query, event handlers), rejecting with the same errors.
+ * (event handlers), rejecting with the same errors.
  */
 
 export {

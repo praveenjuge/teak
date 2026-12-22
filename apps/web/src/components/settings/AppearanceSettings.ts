@@ -25,11 +25,11 @@ const Message = UiSchema.TaggedEnum({
 });
 type H = Html.H<typeof Message.Type>;
 
-function row(
+function row<R = never>(
   h: H,
   id: string,
   title: string,
-  action: View.Children<typeof Message.Type>[number]
+  action: View.Input<typeof Message.Type, R>
 ) {
   return h.div
     .attrs({ id, "data-slot": "settings-row" })

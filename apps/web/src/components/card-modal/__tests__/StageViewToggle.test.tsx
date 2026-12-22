@@ -9,7 +9,7 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 const { act } = await import("react");
 const { createRoot } = await import("react-dom/client");
 const { StageViewToggle } = await import("../CardStage");
-const { EffectView } = await import("@/components/ui/EffectView");
+const { EffectView } = await import("@/__tests__/helpers/EffectView");
 
 test("Preview and Read keep one selected view while arrow keys move focus", async () => {
   const host = document.body.appendChild(document.createElement("div"));

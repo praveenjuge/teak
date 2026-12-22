@@ -1,53 +1,40 @@
 import { describe, expect, test } from "@teak/effect-test";
 import {
+  FIRST_LOAD_MODULES,
+  firstLoadFiles,
   limitFor,
-  linkedStylesheets,
   lockable,
   lowered,
-  manifestPreloads,
   overBudget,
   rows,
   uprightLatinFonts,
   wranglerGzipBytes,
 } from "./size-budget.ts";
 
-const MANIFEST = {
-  routes: {
-    __root__: {
-      preloads: ["/app/assets/index-a.js", "/app/assets/shared-b.js"],
-    },
-    "/_app": {
-      preloads: ["/app/assets/shared-b.js", "/app/assets/app-c.js"],
-    },
-    "/_app/settings": { preloads: ["/app/assets/settings-d.js"] },
-    "/_app/": { preloads: ["/app/assets/library-e.js"] },
+const BUILT = {
+  modules: {
+    "src/client.ts": ["/app/assets/index-a.js", "/app/assets/shared-b.js"],
+    "src/screens/LibraryScreen.ts": [
+      "/app/assets/LibraryScreen-c.js",
+      "/app/assets/shared-b.js",
+    ],
+    "src/screens/TagsScreen.ts": ["/app/assets/TagsScreen-d.js"],
   },
 };
 
-describe("manifestPreloads", () => {
-  test("lists the first-load routes' preloads once, skipping other routes", () => {
-    expect(manifestPreloads(MANIFEST, ["__root__", "/_app", "/_app/"])).toEqual(
-      [
-        "/app/assets/index-a.js",
-        "/app/assets/shared-b.js",
-        "/app/assets/app-c.js",
-        "/app/assets/library-e.js",
-      ]
-    );
+describe("firstLoadFiles", () => {
+  test("lists the first load's files once, skipping other pages", () => {
+    expect(firstLoadFiles(BUILT, FIRST_LOAD_MODULES)).toEqual([
+      "/app/assets/index-a.js",
+      "/app/assets/shared-b.js",
+      "/app/assets/LibraryScreen-c.js",
+    ]);
   });
 
-  test("throws when a route is missing, so a renamed route can't zero the budget", () => {
-    expect(() => manifestPreloads(MANIFEST, ["/_gone"])).toThrow(
-      "no /_gone route"
+  test("throws when a module is missing, so a rename can't zero the budget", () => {
+    expect(() => firstLoadFiles(BUILT, ["src/Gone.ts"])).toThrow(
+      "no chunk for src/Gone.ts"
     );
-  });
-});
-
-describe("linkedStylesheets", () => {
-  test("counts head stylesheets, not a lazy chunk's preload list", () => {
-    const source =
-      'const css=`/app/assets/globals-X.css`;__vitePreload(()=>import("./m.js"),["app/assets/m.js","app/assets/Modal-Y.css"]);';
-    expect(linkedStylesheets(source)).toEqual(["/app/assets/globals-X.css"]);
   });
 });
 

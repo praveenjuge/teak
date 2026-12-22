@@ -11,7 +11,7 @@
  */
 import { captureEvent } from "@teak/shared/analytics";
 import { Effect } from "effect";
-import { MOBILE_BREAKPOINT } from "@/hooks/useIsMobile";
+import { MOBILE_BREAKPOINT } from "@/lib/breakpoints";
 import { fire } from "./scoped";
 
 export type GridNavigation = "navigate" | "reload" | "back_forward" | "other";

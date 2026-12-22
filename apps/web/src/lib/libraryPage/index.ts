@@ -772,11 +772,16 @@ export const makeLibraryPage = (
       if (next.selectedCardId === null || next.selectedCardId === steppingTo) {
         steppingTo = null;
       }
+      const { librarySort: before } = registry.get(searchAtom);
       registry.set(inputAtom, next);
       search.follow(next.url);
       if (registry.get(searchAtom).librarySort !== "revisit") {
-        pickedFrom = null;
-        openedCard = false;
+        // Only as the deck closes: a URL from just before it opened can still
+        // arrive once it's been picked.
+        if (before === "revisit") {
+          pickedFrom = null;
+          openedCard = false;
+        }
       } else if (next.selectedCardId !== null) {
         openedCard = true;
       }

@@ -4,7 +4,7 @@ import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import * as Subscription from "effect/ui/Subscription";
 import { toast } from "@/components/ui/toast";
 import { UNDO_TOAST_DURATION_MS } from "@/constants/toast";
-import { undoFolderRuleRun } from "@/hooks/useFolderMutations";
+import { undoFolderRuleRun } from "@/lib/folderMutations";
 import { skipToken } from "./appStore";
 import { dataOf } from "./appStore/store";
 import { queryAtom, shareQueries, writer } from "./appStore/ui";

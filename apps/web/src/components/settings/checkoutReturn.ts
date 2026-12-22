@@ -10,7 +10,7 @@ import { dataOf } from "@/lib/appStore/store";
 import { queryAtom, readAgain, type StoreService } from "@/lib/appStore/ui";
 import { currentTranslations } from "@/lib/i18n";
 import { accountQueries } from "@/lib/queries/account";
-import { locationAtom, routerAtom } from "@/lib/routerAtom";
+import { goTo, locationAtom } from "@/lib/routerAtom";
 import { toast } from "../ui/toast";
 
 const POLL_MS = 2000;
@@ -41,12 +41,7 @@ const welcome = Effect.map(currentTranslations, (words) => {
 });
 
 /** Goes to a page of Settings in place of this one. */
-const replaceWith = (to: string) =>
-  Effect.flatMap(AtomRegistry.AtomRegistry, (registry) =>
-    Effect.sync(() => {
-      registry.get(routerAtom)?.navigate({ replace: true, to });
-    })
-  );
+const replaceWith = (to: string) => goTo(to, { replace: true });
 
 /** Welcomes them once this tab sees the plan they pay for in another. */
 export class WelcomeToPro extends Command.Service<WelcomeToPro>()(

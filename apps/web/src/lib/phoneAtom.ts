@@ -1,6 +1,6 @@
 import * as Atom from "effect/reactivity/Atom";
 import * as UiAtom from "effect/ui/UiAtom";
-import { MOBILE_BREAKPOINT } from "@/hooks/useIsMobile";
+import { MOBILE_BREAKPOINT } from "@/lib/breakpoints";
 
 /** Whether the window is as narrow as a phone's. */
 export const phoneAtom = Atom.readable((get) => {

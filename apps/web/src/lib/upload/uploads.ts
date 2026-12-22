@@ -13,7 +13,7 @@ import { type ToastOptions, toast } from "@/components/ui/toast";
 import { MANUAL_CLOSE_TOAST_OPTIONS, TOAST_IDS } from "@/constants/toast";
 import type { AppServices } from "@/lib/appStore/ui";
 import { currentTranslations, type Translations } from "@/lib/i18n";
-import { routerAtom } from "@/lib/routerAtom";
+import { openerIn } from "@/lib/routerAtom";
 import { fire, resource } from "@/lib/scoped";
 import { translateServerMessage } from "@/lib/serverErrors";
 import { upgradePrompts } from "@/lib/upgradePrompts";
@@ -211,9 +211,7 @@ const uploadWaiting: Effect.Effect<void, never, AppServices> = Effect.gen(
     }
 
     const { skipped } = yield* Atom.get(uploadsAtom);
-    sayHowItWent(results, skipped, words, (path) => {
-      registry.get(routerAtom)?.navigate({ href: path });
-    });
+    sayHowItWent(results, skipped, words, openerIn(registry));
   }
 ).pipe(
   Effect.catchDefect((error) =>

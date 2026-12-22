@@ -22,7 +22,6 @@ import { CardFolders } from "@/components/folders/CardFolders";
 import { claimPaste } from "@/components/providers/fileDropZone";
 import type { CardLinkOptions } from "@/components/text-editor/types";
 import { Confirmation } from "@/components/ui/Confirmation";
-import { focusedElement, giveFocusBack } from "@/hooks/useReturnFocus";
 import { dataOf } from "@/lib/appStore/store";
 import type { AppServices } from "@/lib/appStore/ui";
 import { cardActionAvailable } from "@/lib/cardActions";
@@ -38,6 +37,7 @@ import {
   linkThumbnailFileProblem,
 } from "@/lib/linkThumbnail";
 import { OnPhone } from "@/lib/phoneAtom";
+import { focusedElement, giveFocusBack } from "@/lib/returnFocus";
 import { listen, resource } from "@/lib/scoped";
 import { ShowError } from "@/lib/toastCommand";
 import { cn } from "@/lib/utils";

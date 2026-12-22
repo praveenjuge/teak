@@ -5,13 +5,13 @@ import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import * as Command from "effect/ui/Command";
 import { toast } from "@/components/ui/toast";
 import { UNDO_TOAST_DURATION_MS } from "@/constants/toast";
-import { addCardsToFolder } from "@/hooks/useCardMutations";
+import { addCardsToFolder } from "@/lib/cardMutations";
 import {
   createFolder,
   deleteFolder,
   restoreFolder,
   updateFolder,
-} from "@/hooks/useFolderMutations";
+} from "@/lib/folderMutations";
 import { shareQuery, writer } from "./appStore/ui";
 import { bulkActionCopy } from "./bulkCardActions";
 import { clipFolderName } from "./clipFolderName";

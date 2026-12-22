@@ -11,7 +11,7 @@ const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
 const transport = await createAppTransport();
 const { act } = await import("react");
 const { createRoot } = await import("react-dom/client");
-const { EffectView } = await import("@/components/ui/EffectView");
+const { EffectView } = await import("@/__tests__/helpers/EffectView");
 const { CardTile } = await import("../CardTile");
 const { HOVER_VIDEO_RELEASE_MS } = await import("../tileVideo");
 

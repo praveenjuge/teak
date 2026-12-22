@@ -27,7 +27,7 @@ mock.module("@/components/ui/toast", () => ({
 
 const { act } = await import("react");
 const { createRoot } = await import("react-dom/client");
-const { EffectView } = await import("@/components/ui/EffectView");
+const { EffectView } = await import("@/__tests__/helpers/EffectView");
 const { FolderDialog } = await import("../FolderDialog");
 
 const blank = { focusQuery: false, folder: null, query: null, queryNote: null };

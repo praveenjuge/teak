@@ -3,7 +3,7 @@ import { CardsPageResponse } from "@teak/api/schemas/cards";
 import { Option, Schema } from "effect";
 import { inputOf } from "./appQueries";
 import { type AppStore, hashKey, type QueryKey } from "./appStore/store";
-import { whenIdle } from "./lazyWithPreload";
+import { whenIdle } from "./idle";
 import { cardQueries } from "./queries/cards";
 import { readNow, removeNow, storedKey, writeNow } from "./storage";
 

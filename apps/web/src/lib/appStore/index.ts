@@ -1,4 +1,2 @@
-// The app's data store on Effect Atoms (`store.ts`) and its React hooks
-// (`react.tsx`).
-export * from "./react";
+// The app's data store on Effect Atoms.
 export * from "./store";

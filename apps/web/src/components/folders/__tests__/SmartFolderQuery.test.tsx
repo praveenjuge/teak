@@ -9,7 +9,7 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 const { act } = await import("react");
 const { renderToString } = await import("react-dom/server");
 const { hydrateRoot } = await import("react-dom/client");
-const { EffectView } = await import("@/components/ui/EffectView");
+const { EffectView } = await import("@/__tests__/helpers/EffectView");
 const { SmartQueryChips } = await import("../SmartQueryChips");
 const { smartQueryProps } = await import("../smartQueryProps");
 const { makeTranslations } = await import("@/lib/i18n");

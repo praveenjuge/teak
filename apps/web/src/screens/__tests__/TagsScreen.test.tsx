@@ -39,7 +39,7 @@ const { act } = await import("react");
 const { createRoot } = await import("react-dom/client");
 const { testRouter } = await import("@/__tests__/helpers/router");
 const { routerAtom } = await import("@/lib/routerAtom");
-const { EffectView } = await import("@/components/ui/EffectView");
+const { EffectView } = await import("@/__tests__/helpers/EffectView");
 const { TAG_OPERATION_OVERLAY_MS } = await import("@/lib/tags");
 const { TagsScreen } = await import("../TagsScreen");
 
@@ -54,8 +54,7 @@ const render = async (url = "/tags") => {
   document.body.append(container);
   root = createRoot(container);
   router = testRouter(url);
-  await router.load();
-  transport.client.registry.set(routerAtom, router);
+  transport.client.registry.set(routerAtom, router.router);
   if (summary !== undefined) {
     transport.seed("getTagSummary", { summary });
   }
@@ -275,10 +274,10 @@ test("the field filters the tags, keeps the search in the URL and follows Back",
   expect(names()).toEqual(["web", "webdev"]);
   await find("des");
   expect(names()).toEqual(["design"]);
-  expect(router.state.location.search).toEqual({ q: "des" });
+  expect(router.search()).toEqual({ q: "des" });
   expect(field().value).toBe("des");
 
-  await act(() => router.navigate({ href: "/tags?q=webd" }));
+  await act(() => router.go("/tags?q=webd"));
   await act(settle);
   expect(field().value).toBe("webd");
   expect(names()).toEqual(["webdev"]);
@@ -287,7 +286,7 @@ test("the field filters the tags, keeps the search in the URL and follows Back",
   await press("Clear search");
   expect(field().value).toBe("");
   expect(document.activeElement).toBe(field());
-  expect(router.state.location.search).toEqual({});
+  expect(router.search()).toEqual({});
   expect(names()).toHaveLength(3);
 });
 
@@ -296,8 +295,8 @@ test("a tag opens its cards", async () => {
   await render();
   await act(() => document.querySelector<HTMLElement>("li a")?.click());
   await act(settle);
-  expect(router.state.location.pathname).toBe("/");
-  expect(router.state.location.search).toEqual({ tag: "web" });
+  expect(router.pathname()).toBe("/");
+  expect(router.search()).toEqual({ tag: "web" });
 });
 
 test("a merge picked in the dialog starts, closes it and shows in the list", async () => {

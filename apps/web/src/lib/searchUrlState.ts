@@ -19,7 +19,6 @@ import {
   type VisualStyle,
 } from "@teak/shared/constants";
 import { isCardOrderSort } from "@teak/shared/search/sort";
-import { libraryQuery } from "./libraryUrl";
 
 export type LibrarySort = CardListSort | "revisit";
 
@@ -246,7 +245,7 @@ export function serializeSearchUrlState(
   } else {
     next.delete("date");
   }
-  return libraryQuery(next);
+  return next.toString();
 }
 
 export const librarySearchHref = (

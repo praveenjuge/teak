@@ -50,17 +50,17 @@ mock.module("@/components/ui/toast", () => ({
 
 const { act } = await import("react");
 const { createRoot } = await import("react-dom/client");
-const { TestRouter, testRouter } = await import("@/__tests__/helpers/router");
+const { testRouter } = await import("@/__tests__/helpers/router");
 const { MAX_FILES_PER_UPLOAD } = await import("@teak/shared");
 // The upload's own code loads on first use; load it now so a slow first
 // import doesn't outlast the fake-timer loop below.
 await import("@/lib/upload/uploadFile");
 const { claimPaste, runFileDropZone } = await import("../fileDropZone");
 const { enqueueFiles, runUploads } = await import("@/lib/upload/uploads");
-const { useAppStore } = await import("@/lib/appStore");
+const { useAppStore } = await import("@/__tests__/helpers/appStoreReact");
 const { routerAtom } = await import("@/lib/routerAtom");
 const { useAppFire, useAppScoped } = await import(
-  "@/lib/appStore/useAppEffects"
+  "@/__tests__/helpers/useAppEffects"
 );
 
 const realFetch = globalThis.fetch;
@@ -71,7 +71,7 @@ let fire: ReturnType<typeof useAppFire>;
 function Harness() {
   fire = useAppFire();
   useAppScoped(() => Effect.andThen(runUploads, runFileDropZone), []);
-  useAppStore().registry.set(routerAtom, router);
+  useAppStore().registry.set(routerAtom, router.router);
   return null;
 }
 
@@ -110,11 +110,9 @@ beforeEach(async () => {
   router = testRouter();
   await act(() =>
     root?.render(
-      <TestRouter router={router}>
-        <transport.Provider>
-          <Harness />
-        </transport.Provider>
-      </TestRouter>
+      <transport.Provider>
+        <Harness />
+      </transport.Provider>
     )
   );
 });
@@ -154,7 +152,7 @@ test("an upload over the card limit offers Upgrade, which opens the plan page in
   expect(message).toBe("Free card limit reached");
   expect(options.action.label).toBe("Upgrade");
   options.action.onClick();
-  expect(router.history.location.href).toBe("/settings/plan");
+  expect(router.href()).toBe("/settings/plan");
 });
 
 function pasteFile() {

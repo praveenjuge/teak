@@ -43,12 +43,11 @@ export const prefetchPageQueries = (
   });
 
 /**
- * A signed-in page's loader: it starts the page's first queries. The router
- * runs it when someone heads for a link (`defaultPreload: "intent"`) and as
- * they navigate, so the page's data is already on its way. On a page load
- * the server waits for them (within `FIRST_LOAD_BUDGET_MS`), and the router's
- * query integration (`router.tsx`) hands the answers to the browser, so the
- * first paint shows real content.
+ * Starts a signed-in page's first queries. It runs when someone heads for a
+ * link and as they navigate (`lib/approachPage.ts`), so the page's data is
+ * already on its way. On a page load the server waits for them (within
+ * `FIRST_LOAD_BUDGET_MS`) and hands the answers to the browser with the page
+ * (`server/renderPage.ts`), so the first paint shows real content.
  */
 export const pageQueriesLoad = (
   store: AppStore,
@@ -67,23 +66,20 @@ export const pageQueriesLoad = (
       duration: FIRST_LOAD_BUDGET_MS,
       orElse: () => Effect.void,
     }).pipe(timed("data"));
-    // The page renders those reads as loading. An answer that came later
-    // would still stream to the browser and fill its cache before React
-    // hydrates, so the first render there wouldn't match the server's HTML
-    // (React #418).
+    // The page renders those reads as loading, so an answer that comes later
+    // mustn't reach the browser with it: its first render there wouldn't
+    // match the server's HTML.
     yield* store.cancelQueries({
       predicate: (query) => query.state.status === "pending",
     });
   });
 };
 
-export const loadPageQueries = ({
-  context: { store },
-  location,
-}: {
-  context: { store: AppStore };
-  location: { pathname: string; searchStr: string };
-}): Promise<void> => Effect.runPromise(pageQueriesLoad(store, location));
+/**
+ * How long the page itself waits for cards that are nearly here, rather than
+ * send a skeleton it would swap a moment later.
+ */
+export const SCREEN_GRACE_MS = 100;
 
 /**
  * How long a streamed library page waits on the server for its cards. Past
@@ -92,13 +88,12 @@ export const loadPageQueries = ({
 export const SCREEN_STREAM_LIMIT_MS = 8000;
 
 /**
- * What a library page's loader answers. On a page load `screen` is the
- * library screen's first reads, which the server streams to the browser
- * once they answer (`StreamedLibraryPage`); a navigation in the browser
- * answers no `screen`.
+ * On a page load of the library, `screen` is its screen's first reads, which
+ * the server streams to the browser once they answer. A navigation in the
+ * browser has no `screen`.
  */
 export interface PageLoad {
-  readonly screen?: Promise<readonly DehydratedEntry[]>;
+  readonly screen?: Fiber.Fiber<readonly DehydratedEntry[]>;
 }
 
 // The reads the app shell itself renders (the account in the sidebar, and
@@ -131,7 +126,7 @@ const settle = (
   );
 
 /**
- * A library page's loader with a streamed screen. On the server the page's
+ * A library page's reads with a streamed screen. On the server the page's
  * HTML waits only for the shell's reads (within `FIRST_LOAD_BUDGET_MS`); the
  * library screen's reads (its cards, pins and folder) keep going, and
  * `screen` hands their answers to the browser when they land, so the
@@ -180,15 +175,6 @@ export const streamedPageLoad = (
           .filter(({ queryKey }) => screenKeys.has(hashKey(queryKey)))
       )
     );
-    const context = yield* Effect.context<never>();
-    return { screen: Effect.runPromiseWith(context)(answers) };
+    return { screen: yield* Effect.forkDetach(answers) };
   });
 };
-
-export const loadStreamedPageQueries = ({
-  context: { store },
-  location,
-}: {
-  context: { store: AppStore };
-  location: { pathname: string; searchStr: string };
-}): Promise<PageLoad> => Effect.runPromise(streamedPageLoad(store, location));

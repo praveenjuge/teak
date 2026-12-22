@@ -1,7 +1,7 @@
 import type { SearchUrlState } from "@/lib/searchUrlState";
 
 const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
-const { EffectView } = await import("@/components/ui/EffectView");
+const { EffectView } = await import("@/__tests__/helpers/EffectView");
 const { makeLibraryPage } = await import("@/lib/libraryPage");
 const { EMPTY_SEARCH_URL_STATE } = await import("@/lib/searchUrlState");
 const { LibraryHeader } = await import("../LibraryHeader");

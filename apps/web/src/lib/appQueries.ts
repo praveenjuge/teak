@@ -92,7 +92,7 @@ export const fetchKey = (
  * write's optimistic update until the refresh after it. A first answer (no
  * cache yet) is kept; that refresh corrects it too.
  *
- * A read never takes the query's abort signal. With it, TanStack cancels a
+ * A read never takes the query's abort signal. With it, the store would cancel a
  * read whose last reader unmounts and puts the query back as it was when the
  * read began, dropping anything set since: a server render's answers, an
  * optimistic update. Without it, the read finishes and fills the cache.

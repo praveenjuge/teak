@@ -3,7 +3,7 @@ import { Effect, Layer, Schema } from "effect";
 import * as Command from "effect/ui/Command";
 import { toast } from "@/components/ui/toast";
 import { UNDO_TOAST_DURATION_MS } from "@/constants/toast";
-import { updateCardField } from "@/hooks/useCardMutations";
+import { updateCardField } from "@/lib/cardMutations";
 import { detached, StoreService, writer } from "./appStore/ui";
 import { tagsWithout } from "./cardTags";
 import { currentTranslations } from "./i18n";

@@ -8,17 +8,17 @@ import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import * as Command from "effect/ui/Command";
 import * as UiSchema from "effect/ui/UiSchema";
 import { toast } from "@/components/ui/toast";
-import { recordCardOpened, updateCardField } from "@/hooks/useCardMutations";
 import { appCall } from "@/lib/appApi";
 import { v1Mutation } from "@/lib/appQueries";
 import { detached, writer } from "@/lib/appStore/ui";
 import { isCardLimitError } from "@/lib/cardErrors";
+import { recordCardOpened, updateCardField } from "@/lib/cardMutations";
 import { CardRunners, type RunnableCardActionId } from "@/lib/cardRunner";
 import { OpenedCard } from "@/lib/cardSchema";
 import { CopyText } from "@/lib/clipboardCommand";
 import { currentTranslations } from "@/lib/i18n";
 import { linkThumbnailErrorMessage } from "@/lib/linkThumbnail";
-import { routerAtom } from "@/lib/routerAtom";
+import { openerIn } from "@/lib/routerAtom";
 import { fire } from "@/lib/scoped";
 import { translateErrorKey } from "@/lib/serverErrors";
 import { ShowError } from "@/lib/toastCommand";
@@ -230,9 +230,10 @@ export class SavePdf extends Command.Service<SavePdf>()("card/SavePdf", {
           Effect.match({
             onFailure: (error) => {
               if (isCardLimitError(error)) {
-                upgradePrompts(words().t("forms.limits"), (href) => {
-                  registry.get(routerAtom)?.navigate({ href });
-                }).showUpgradeToast();
+                upgradePrompts(
+                  words().t("forms.limits"),
+                  openerIn(registry)
+                ).showUpgradeToast();
               } else {
                 toast.error(refusal(error));
               }

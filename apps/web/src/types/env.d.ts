@@ -17,3 +17,9 @@ interface ImportMetaEnv {
   readonly VITE_PUBLIC_FILES_BASE?: string;
   readonly VITE_PUBLIC_POSTHOG_PROJECT_TOKEN?: string;
 }
+
+/** The browser's files, from `scripts/clientFilesPlugin.ts`. */
+declare module "virtual:teak-client" {
+  const build: import("../server/clientFiles").ClientBuild;
+  export default build;
+}

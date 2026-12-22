@@ -17,7 +17,7 @@ transport.onCall((call) => refresh(call.args));
 
 const { act } = await import("react");
 const { createRoot } = await import("react-dom/client");
-const { EffectView } = await import("@/components/ui/EffectView");
+const { EffectView } = await import("@/__tests__/helpers/EffectView");
 const { MediaImage } = await import("../MediaImage");
 
 const EXPIRED =

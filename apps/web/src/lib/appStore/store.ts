@@ -18,8 +18,8 @@ import { replaceEqualDeep } from "./replaceEqualDeep";
  * `/v1` operation and its input, `lib/appQueries.ts`) is an entry keyed by
  * its key, `["app", <operation ID>, <input>, ...]`, whose state is an
  * `AsyncResult` in a writable Atom of the store's `AtomRegistry`: screens
- * read it with `@effect/atom-react` (`lib/appStore/react.tsx`), so a change
- * re-renders exactly the screens that show it.
+ * read it through `lib/appStore/ui.ts`, so a change redraws exactly the ones
+ * that show it.
  *
  * The store decides when an entry reads again: when a screen starts
  * showing it, when the window regains focus, while its answer shows work

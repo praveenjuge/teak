@@ -415,7 +415,7 @@ const architecture = () => `
     <div class="body">
     <div style="display:grid;grid-template-columns:repeat(6,1fr);gap:12px">
       ${[
-        ["globe", "Web", "TanStack Start"],
+        ["globe", "Web", "Effect UI"],
         ["smartphone", "Apple", "SwiftUI"],
         ["smartphone", "Android", "Compose"],
         ["puzzle", "Extension", "WXT"],

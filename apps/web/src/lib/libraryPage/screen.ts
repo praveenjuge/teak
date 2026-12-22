@@ -5,9 +5,9 @@ import { isOptimisticCard } from "@/components/cards/types";
 import { addSharedText, requestFocus } from "@/components/forms/composerState";
 import { makeGridFocus } from "@/components/grids/gridFocus";
 import { focusRevisitDeck } from "@/components/revisit/focusRevisitDeck";
-import { focusedElement, giveFocusBack } from "@/hooks/useReturnFocus";
 import { type AppStore, appStoreAtom } from "@/lib/appStore/store";
 import { StoreService } from "@/lib/appStore/ui";
+import { focusedElement, giveFocusBack } from "@/lib/returnFocus";
 import { takeSharedFilesFor } from "@/lib/share/offerSharedFiles";
 import { type LibraryPlace, makeLibraryAddress } from "./address";
 import { makeLibraryPage } from "./index";
@@ -66,7 +66,7 @@ const makeScreen = (get: Atom.AtomContext, store: AppStore, key: string) => {
     Atom.toStream(atom).pipe(
       Stream.changes,
       Stream.runForEach(act),
-      Effect.forkScoped
+      Effect.forkScoped({ startImmediately: true })
     );
 
   const cardIdAtom = Atom.make(
@@ -113,6 +113,8 @@ const makeScreen = (get: Atom.AtomContext, store: AppStore, key: string) => {
           Effect.sync(() => gridFocus.shows(JSON.parse(ids) as string[]))
         ),
         address.draft ? addSharedText(address.draft) : Effect.void,
+        // Before the composer's focus, which takes the share out of the URL.
+        follow(address.sharedFilesAtom, takeSharedFilesFor),
         // Clearing the request can redraw the composer, so the focus goes
         // there once the URL has changed.
         follow(address.focusComposerAtom, (asked) =>
@@ -120,7 +122,6 @@ const makeScreen = (get: Atom.AtomContext, store: AppStore, key: string) => {
             ? Effect.andThen(address.focusedComposer, requestFocus)
             : Effect.void
         ),
-        follow(address.sharedFilesAtom, takeSharedFilesFor),
       ],
       { discard: true }
     ).pipe(

@@ -1,43 +1,23 @@
-import {
-  createServerEntry,
-  createStartHandler,
-  defaultStreamHandler,
-  defineHandlerCallback,
-} from "@tanstack/react-start/server";
-import { Clock, Effect, Option, Predicate } from "effect";
+import clientBuild from "virtual:teak-client";
+import { Clock, Effect, Option } from "effect";
+import { pageModules } from "./app/pages";
 import { isAppPath, legacyHostRedirect } from "./lib/legacyHost";
 import { analyticsProxy } from "./server/analyticsProxy";
+import { clientFilesOf } from "./server/clientFiles";
 import { readV1ThroughCoreWorker } from "./server/coreWorker";
-import { keepsLinkHint, sendScriptsAsEarlyHints } from "./server/earlyHints";
 import { reportRequestFailure, requestAnnotations } from "./server/errorReport";
 import { appAssetResponse } from "./server/missingAsset";
+import { failedPage, localeOf } from "./server/plainPages";
+import { renderPage } from "./server/renderPage";
 import { withRequest } from "./server/requestStorage";
 import { runWeb } from "./server/runtime";
 import { createNonce, withSecurityHeaders } from "./server/securityHeaders";
-import { currentTimings, ServerTimings, timed } from "./server/serverTiming";
+import { ServerTimings } from "./server/serverTiming";
 import { withSession } from "./server/session";
 import { siteResponse } from "./server/site/serveSite";
 import { workerResponse } from "./server/workerRoutes";
 
-/**
- * Start's stream handler, timed: Start calls it once the router's loaders
- * have run, and it answers once React's shell is ready. The time from the
- * session opening to the call is `loaders`; the call itself is
- * `render`.
- */
-const timedStreamHandler = defineHandlerCallback((context) => {
-  currentTimings()?.since("loaders", "authed");
-  return Effect.runPromise(
-    Effect.suspend(() => {
-      const rendered = defaultStreamHandler(context);
-      return Predicate.isPromiseLike(rendered)
-        ? Effect.promise(() => rendered)
-        : Effect.succeed(rendered);
-    }).pipe(timed("render"))
-  );
-});
-
-const handle = createStartHandler(timedStreamHandler);
+const clientFiles = clientFilesOf(clientBuild, pageModules);
 readV1ThroughCoreWorker();
 
 /**
@@ -45,17 +25,19 @@ readV1ThroughCoreWorker();
  * app.teakvault.com's redirects, the site on teakvault.com, or under /app a
  * built file, the PostHog proxy, or the app itself, each with Teak's
  * security headers.
- * A failure is reported once (unless the browser went away) and rethrown
- * as thrown, so Workers logs it as before.
+ * A failure is reported once (unless the browser went away). A page that
+ * failed answers with one that says so; anything else is rethrown as thrown,
+ * so Workers logs it.
  */
 const serve = Effect.fn("web.request")(
   function* (request: Request) {
+    const url = new URL(request.url);
     const legacy = legacyHostRedirect(request);
     if (legacy) {
       return withSecurityHeaders(legacy);
     }
     // Everything outside /app is the site (apps/docs).
-    if (!isAppPath(new URL(request.url).pathname)) {
+    if (!isAppPath(url.pathname)) {
       return yield* siteResponse(request);
     }
     const asset = yield* appAssetResponse(request);
@@ -80,18 +62,25 @@ const serve = Effect.fn("web.request")(
         if (Option.isSome(answered)) {
           return answered.value;
         }
-        const handled = withRequest(context, () =>
-          handle(request, {
-            // Cloudflare turns a page's preload and preconnect `Link` headers
-            // into 103 Early Hints for the next visit, so the stylesheet, font,
-            // files host and main scripts start loading before the page is
-            // rendered (server/earlyHints.ts).
-            responseLinkHeader: { filter: keepsLinkHint },
-          })
+        // The page's reads and timings find their request by its context.
+        const services = yield* Effect.context<never>();
+        return yield* Effect.promise(() =>
+          withRequest(context, () =>
+            Effect.runPromiseWith(services)(
+              renderPage(request, context, clientFiles)
+            )
+          )
+        ).pipe(
+          Effect.catchCause((cause) =>
+            Effect.andThen(
+              reportRequestFailure(cause, request),
+              failedPage(
+                { locale: localeOf(request), nonce },
+                url.pathname + url.search
+              )
+            )
+          )
         );
-        return handled instanceof Response
-          ? handled
-          : yield* Effect.promise(() => handled);
       })
     );
     yield* Effect.annotateCurrentSpan(
@@ -99,7 +88,6 @@ const serve = Effect.fn("web.request")(
       response.status
     );
     const secured = withSecurityHeaders(response, nonce);
-    sendScriptsAsEarlyHints(secured.headers);
     timings.since("app", "start");
     const serverTiming = timings.header();
     if (serverTiming) {
@@ -118,6 +106,6 @@ const serve = Effect.fn("web.request")(
     )
 );
 
-export default createServerEntry({
-  fetch: (request) => runWeb(serve(request)),
-});
+export default {
+  fetch: (request: Request) => runWeb(serve(request)),
+};

@@ -20,7 +20,7 @@ const { renderToString } = await import("react-dom/server");
 const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
 const transport = await createAppTransport();
 const { dataQueries } = await import("@/lib/queries/data");
-const { EffectView } = await import("@/components/ui/EffectView");
+const { EffectView } = await import("@/__tests__/helpers/EffectView");
 const { DataSettings } = await import("../DataSettings");
 const { CANCEL_AFTER_START_GUARD_MS } = await import("../ExportSection");
 

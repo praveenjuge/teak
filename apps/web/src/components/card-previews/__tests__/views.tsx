@@ -1,6 +1,6 @@
 import { Effect, Layer } from "effect";
 import * as Component from "effect/ui/Component";
-import { EffectView } from "@/components/ui/EffectView";
+import { EffectView } from "@/__tests__/helpers/EffectView";
 import { HighlightWriter } from "@/lib/highlightWriter";
 import { ArticleReader } from "../ArticleReader";
 import { CardPreview } from "../CardPreview";

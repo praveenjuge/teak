@@ -1,4 +1,4 @@
-/** What the React `PageHeader` and Effect UI's `pageHeader` both draw. */
+/** The page header's look. */
 export const headerBar =
   "bg-background/85 data-[scrolled]:border-border sticky top-0 z-20 -mx-4 mb-3 border-b border-transparent px-4 backdrop-blur-md transition-colors duration-150";
 

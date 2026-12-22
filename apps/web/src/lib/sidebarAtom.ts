@@ -19,8 +19,8 @@ export interface SidebarLayout {
 }
 
 /**
- * The sidebar's layout, shared by React and Effect UI. Null until a page with
- * a sidebar sets it. Apart from `sidebar.ts`, which adds Effect UI's reader.
+ * The sidebar's layout. Null until a page with a sidebar sets
+ * it. Apart from `sidebar.ts`, which adds Effect UI's reader.
  */
 export const sidebarAtom = Atom.make<SidebarLayout | null>(null).pipe(
   Atom.keepAlive

@@ -2,7 +2,7 @@
  * The reader's highlights in the page: the article body's text nodes as one
  * text (`readerTextIndex.ts`), selections and clicks turned into offsets
  * into it, and highlights painted with the CSS Custom Highlight API, which
- * never changes the React-rendered tree.
+ * never changes the rendered tree.
  */
 
 import { anchorQuote } from "@teak/shared/highlights/anchor";

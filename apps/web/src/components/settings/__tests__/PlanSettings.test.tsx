@@ -22,7 +22,7 @@ const transport = await createAppTransport();
 const { testRouter } = await import("@/__tests__/helpers/router");
 const { routerAtom } = await import("@/lib/routerAtom");
 const { accountQueries } = await import("@/lib/queries/account");
-const { EffectView } = await import("@/components/ui/EffectView");
+const { EffectView } = await import("@/__tests__/helpers/EffectView");
 const { PlanSettings } = await import("../PlanSettings");
 
 const me = (plan: "free" | "pro", cardCount = 12) => ({
@@ -52,8 +52,7 @@ const open = async (
 ) => {
   tab = { close: mock(), location: { href: "" }, opener: window };
   router = testRouter(url);
-  await router.load();
-  transport.client.registry.set(routerAtom, router);
+  transport.client.registry.set(routerAtom, router.router);
   if (account) {
     transport.seed("getMe", account);
     transport.client.setQueryData(
@@ -223,12 +222,12 @@ test("back from checkout, it waits for Pro, welcomes them and drops the param", 
   expect(toast.success).not.toHaveBeenCalled();
   await nowPro();
   expect(toast.success).toHaveBeenCalledTimes(1);
-  expect(router.state.location.search).toEqual({});
+  expect(router.search()).toEqual({});
   expect(container.textContent).toContain("Manage subscription");
 });
 
 test("goes to Account where plans aren't sold", async () => {
   const html = await open(me("pro"), billing(null, false));
   expect(html).toBe("");
-  expect(router.state.location.pathname).toBe("/settings");
+  expect(router.pathname()).toBe("/settings");
 });

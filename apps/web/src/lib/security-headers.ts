@@ -16,8 +16,7 @@ const R2_FRAME_SOURCES = [
 
 /**
  * The page's policy. Inline scripts run only with the request's `nonce`:
- * TanStack Start stamps it on its hydration data, its boot script and the
- * document's own small scripts. A response without one runs no inline script.
+ * the page's own small scripts and its entry carry it (server/pageDocument.ts). A response without one runs no inline script.
  */
 export const buildContentSecurityPolicy = (
   environment: PublicEnvironment | undefined = process.env.NODE_ENV,

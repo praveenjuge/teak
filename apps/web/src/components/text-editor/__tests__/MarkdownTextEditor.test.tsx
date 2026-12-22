@@ -10,7 +10,7 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 const { act, Activity, useState } = await import("react");
 const { createRoot, hydrateRoot } = await import("react-dom/client");
 const { renderToString } = await import("react-dom/server");
-const { MarkdownTextEditor } = await import("../MarkdownTextEditor");
+const { MarkdownTextEditor } = await import("./EditorHost");
 const { preloadMarkdownTextEditor } = await import("../richEditorLater");
 
 let root: Root | undefined;

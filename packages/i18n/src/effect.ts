@@ -12,9 +12,8 @@ import { type Messages, messagesFor } from "./messages";
 import { withEnglishFallback } from "./translator";
 
 // Translation for Effect code: a `Translator` service formats a catalog's ICU
-// messages in one language, so code outside React (the CLI, Workers) asks
-// for text with `yield* translate(...)` and a layer picks the language.
-// React keeps use-intl's own hooks; both format the same catalogs.
+// messages in one language, so code asks for text with
+// `yield* translate(...)` and a layer picks the language.
 
 export {
   type Catalog,

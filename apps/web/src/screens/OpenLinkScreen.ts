@@ -19,13 +19,13 @@ import {
   CheckingLink,
   UnavailableCard,
 } from "@/components/open-link/OpenLinkViews";
+import { TabTitle } from "@/components/TabTitle";
 import { v1Mutation } from "@/lib/appQueries";
 import { dataOf } from "@/lib/appStore/store";
 import { queryAtom, writer } from "@/lib/appStore/ui";
 import { I18n } from "@/lib/i18n";
 import { pageTitle } from "@/lib/pageTitle";
 import { cardQueries } from "@/lib/queries/cards";
-import { TabTitle } from "@/lib/tabTitle";
 
 export const OPEN_LINK_FADE_IN_MS = 120;
 export const OPEN_LINK_SLOW_MS = 1500;
@@ -231,32 +231,33 @@ export const OpenLinkScreen = Html.component({
     view: (h, { copy, phase, slow, visible }) => {
       const { host, original } = h.reads.link;
       const t = h.reads.i18n.t("screens.openLink");
-      let title: string | null = null;
-      if (phase === "unavailable") {
-        title = pageTitle(t("unavailableTabTitle"));
-      } else if (copy) {
-        title = `${t("archivedCopy")} · ${copy.host}`;
-      }
-      return h.div
-        .class("contents")
-        .onMount(TabTitle({ title }))
-        .children(
-          phase === "unavailable" &&
-            UnavailableCard(h, { key: "unavailable", props: {} }),
-          copy && ArchivedCopyView(h, { key: "copy", props: copy }),
-          (phase === "checking" || phase === "leaving") &&
-            CheckingLink(h, {
-              key: "checking",
-              onEmit: { OpenOriginal: () => Message.OpenedOriginal() },
-              props: {
-                checking: host ? t("checking", { host }) : null,
-                icon: getFaviconUrl(host) ?? null,
-                openOriginal: t("openOriginalNow"),
-                original: slow ? original : null,
-                visible,
-              },
-            })
-        );
+      return h.div.class("contents").children(
+        phase === "unavailable" &&
+          UnavailableCard(h, { key: "unavailable", props: {} }),
+        phase === "unavailable" &&
+          TabTitle(h, {
+            key: "unavailable-title",
+            props: { title: pageTitle(t("unavailableTabTitle")) },
+          }),
+        copy &&
+          TabTitle(h, {
+            key: "copy-title",
+            props: { title: `${t("archivedCopy")} · ${copy.host}` },
+          }),
+        copy && ArchivedCopyView(h, { key: "copy", props: copy }),
+        (phase === "checking" || phase === "leaving") &&
+          CheckingLink(h, {
+            key: "checking",
+            onEmit: { OpenOriginal: () => Message.OpenedOriginal() },
+            props: {
+              checking: host ? t("checking", { host }) : null,
+              icon: getFaviconUrl(host) ?? null,
+              openOriginal: t("openOriginalNow"),
+              original: slow ? original : null,
+              visible,
+            },
+          })
+      );
     },
   })
   .pipe(Component.provide(CheckLink.layer));

@@ -1,5 +1,5 @@
 import { memo } from "react";
-import { EffectView } from "@/components/ui/EffectView";
+import { EffectView } from "@/__tests__/helpers/EffectView";
 import { GRID_CARD_ACTIONS } from "@/lib/cardActions";
 import { tileSizes } from "../../media/gridTileWidth";
 import { GridCard, type GridCardEvent } from "../GridCard";

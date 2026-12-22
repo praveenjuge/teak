@@ -14,7 +14,7 @@ transport.onCall(() => refreshMediaUrl());
 
 const { act } = await import("react");
 const { createRoot } = await import("react-dom/client");
-const { EffectView } = await import("@/components/ui/EffectView");
+const { EffectView } = await import("@/__tests__/helpers/EffectView");
 const { CardTile } = await import("../CardTile");
 
 const IMAGE = "https://files.teakvault.com/cards/og.jpg";

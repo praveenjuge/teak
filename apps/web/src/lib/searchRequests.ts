@@ -8,8 +8,8 @@ import { type LibraryArgs, libraryQuery } from "./librarySearch";
 
 /**
  * What a search asks for beyond its own cards: matches by meaning and scores
- * for Best match. Each is an Atom per search, so React and Effect UI read the
- * same request, and a search left behind stops its own.
+ * for Best match. Each is an Atom per search, so every reader shares one
+ * request, and a search left behind stops its own.
  */
 
 const SEARCH_RESULTS = {

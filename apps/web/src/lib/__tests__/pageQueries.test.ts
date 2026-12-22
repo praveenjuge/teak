@@ -1,15 +1,14 @@
 import { afterEach, expect, test } from "bun:test";
 import type { Id } from "@teak/api/appApi/model";
-import { Effect } from "effect";
+import { Effect, Fiber } from "effect";
 import { setWorkerTransport } from "../appApi";
 import { makeAppStore } from "../appQueryClient";
 import { firstLoadQueries, readsPages } from "../firstLoadQueries";
 import {
   FIRST_LOAD_BUDGET_MS,
-  loadPageQueries,
-  loadStreamedPageQueries,
   pageQueriesLoad,
   prefetchPageQueries,
+  streamedPageLoad,
 } from "../pageQueries";
 import { accountQueries } from "../queries/account";
 import { cardQueries } from "../queries/cards";
@@ -104,10 +103,12 @@ test("a read that answers after the server's budget never reaches the page's cac
   });
   const queryClient = makeAppStore();
 
-  await loadPageQueries({
-    context: { store: queryClient },
-    location: { pathname: "/settings/integrations", searchStr: "" },
-  });
+  await Effect.runPromise(
+    pageQueriesLoad(queryClient, {
+      pathname: "/settings/integrations",
+      searchStr: "",
+    })
+  );
   await sleep(LATE_MS - FIRST_LOAD_BUDGET_MS + 100);
 
   // What answered in time is handed to the browser with the page…
@@ -145,10 +146,9 @@ test("Security's server render lists the devices, so rows below them don't move"
   });
   const store = makeAppStore();
 
-  await loadPageQueries({
-    context: { store },
-    location: { pathname: "/settings/security", searchStr: "" },
-  });
+  await Effect.runPromise(
+    pageQueriesLoad(store, { pathname: "/settings/security", searchStr: "" })
+  );
 
   expect(
     store
@@ -159,10 +159,12 @@ test("Security's server render lists the devices, so rows below them don't move"
   ).toEqual(["session_1"]);
 
   requests.length = 0;
-  await loadPageQueries({
-    context: { store: makeAppStore() },
-    location: { pathname: "/settings/appearance", searchStr: "" },
-  });
+  await Effect.runPromise(
+    pageQueriesLoad(makeAppStore(), {
+      pathname: "/settings/appearance",
+      searchStr: "",
+    })
+  );
   expect(requests.filter((path) => path.endsWith("/sessions"))).toEqual([]);
 });
 
@@ -312,15 +314,15 @@ test("a streamed library page waits only for the shell, then streams its cards",
   });
   const store = makeAppStore();
   const started = Date.now();
-  const load = await loadStreamedPageQueries({
-    context: { store },
-    location: { pathname: "/", searchStr: "" },
-  });
+  const load = await Effect.runPromise(
+    streamedPageLoad(store, { pathname: "/", searchStr: "" })
+  );
   // The shell's read answered; the cards, slower than the old budget, did
   // not hold the page up and were not given up on either.
   expect(Date.now() - started).toBeLessThan(FIRST_LOAD_BUDGET_MS);
   expect(store.getQueryData(accountQueries.me().queryKey)).toBeDefined();
-  const screen = await load.screen;
+  const screen =
+    load.screen && (await Effect.runPromise(Fiber.join(load.screen)));
   const keys = (screen ?? []).map(({ queryKey }) => queryKey[1]);
   expect(keys).toContain("listLibraryCards");
   expect(keys).not.toContain("getMe");
@@ -338,10 +340,9 @@ test("a streamed page in the browser loads as before, with nothing to stream", a
       }),
   });
   try {
-    const load = await loadStreamedPageQueries({
-      context: { store: makeAppStore() },
-      location: { pathname: "/", searchStr: "" },
-    });
+    const load = await Effect.runPromise(
+      streamedPageLoad(makeAppStore(), { pathname: "/", searchStr: "" })
+    );
     expect(load.screen).toBeUndefined();
   } finally {
     (globalThis as { window?: unknown }).window = previousWindow;

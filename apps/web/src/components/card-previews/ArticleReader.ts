@@ -16,7 +16,7 @@ import * as Html from "effect/ui/html/Html";
 import * as HtmlSubscription from "effect/ui/html/HtmlSubscription";
 import * as UiSchema from "effect/ui/UiSchema";
 import { getFaviconUrl } from "@/components/media/faviconUrl";
-import { MOBILE_BREAKPOINT } from "@/hooks/useIsMobile";
+import { MOBILE_BREAKPOINT } from "@/lib/breakpoints";
 import { type CardHighlight, findOpenHighlight } from "@/lib/cardHighlights";
 import { CardHighlights, OpenedCard } from "@/lib/cardSchema";
 import type { ClientCard } from "@/lib/cardTypes";

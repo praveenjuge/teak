@@ -13,12 +13,11 @@ const { act } = await import("react");
 const { hydrateRoot } = await import("react-dom/client");
 const { renderToString } = await import("react-dom/server");
 const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
-const { TestRouter } = await import("@/__tests__/helpers/router");
 const { markdownTools } = await import("@/lib/markdownLater");
 // A save waits for these; loaded here so a slow import can't outlast settle().
 await Effect.runPromise(markdownTools);
 const transport = await createAppTransport();
-const { EffectView } = await import("@/components/ui/EffectView");
+const { EffectView } = await import("@/__tests__/helpers/EffectView");
 const { LibraryBody } = await import("../LibraryBody");
 
 const card = (id: string) =>
@@ -66,15 +65,13 @@ let root: Root | undefined;
 let container: HTMLElement;
 const emitted = mock((_event: LibraryBodyEvent) => undefined);
 const view = (props: Partial<typeof plain>) => (
-  <TestRouter>
-    <transport.Provider>
-      <EffectView
-        component={LibraryBody}
-        onEmit={emitted}
-        props={{ ...plain, ...props }}
-      />
-    </transport.Provider>
-  </TestRouter>
+  <transport.Provider>
+    <EffectView
+      component={LibraryBody}
+      onEmit={emitted}
+      props={{ ...plain, ...props }}
+    />
+  </transport.Provider>
 );
 const hydrate = async (props: Partial<typeof plain>) => {
   container = document.body.appendChild(document.createElement("div"));

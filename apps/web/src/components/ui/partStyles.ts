@@ -1,5 +1,5 @@
-// The small parts' looks, shared by their Effect UI views (parts.ts) and the
-// React ones still in use. `fallback:` marks what a caller's class replaces.
+// The small parts' looks (their views are in parts.ts). `fallback:` marks what
+// a caller's class replaces.
 export const kbdClass =
   "fallback:bg-muted fallback:text-muted-foreground fallback:font-sans fallback:h-5 fallback:min-w-5 fallback:text-[11px] pointer-events-none inline-flex w-fit items-center justify-center gap-1 rounded-sm border px-1 leading-none font-medium select-none [&_svg:not([class*='size-'])]:size-3 in-data-[slot=tooltip-content]:bg-background/20 in-data-[slot=tooltip-content]:text-background dark:in-data-[slot=tooltip-content]:bg-background/10 in-data-[slot=tooltip-content]:border-transparent";
 export const skeletonClass = "bg-accent fallback:rounded-md animate-pulse";

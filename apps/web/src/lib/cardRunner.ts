@@ -12,7 +12,7 @@ import {
   setCardPinned as pinCard,
   reorderPinnedCards as reorderPins,
   writeCardField,
-} from "@/hooks/useCardMutations";
+} from "@/lib/cardMutations";
 import { UNDO_TOAST_DURATION_MS } from "../constants/toast";
 import type { AppStore } from "./appStore";
 import { StoreService, writeTo } from "./appStore/ui";

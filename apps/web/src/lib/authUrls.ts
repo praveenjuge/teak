@@ -9,9 +9,6 @@ export const SIGN_IN_ROUTES: ReadonlySet<string> = new Set([
   SIGN_UP_PATH,
 ]);
 
-/** Where a page in the browser reads its session (`server/workerRoutes.ts`). */
-export const SESSION_PATH = `${APP_BASE_PATH}/session`;
-
 /** Where signing out ends the session. */
 export const SIGN_OUT_PATH = `${APP_BASE_PATH}/session/sign-out`;
 

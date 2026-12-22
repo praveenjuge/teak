@@ -6,7 +6,7 @@ import { CARD_DIALOG_ATTRIBUTE } from "@/lib/keyboardShortcuts";
 import { CARD_MODAL_OVERLAY_CLASS } from "./cardModalFrame";
 
 /** The dialog a card opens in, around whatever it shows. */
-export const cardFrame = <M>(
+export const cardFrame = <M, R = never>(
   h: Html.H<M>,
   {
     busy = false,
@@ -30,7 +30,7 @@ export const cardFrame = <M>(
     title: string;
   },
   close: (reason: DialogDismissReason) => M,
-  children: View.Children<M>
+  children: View.Children<M, R>
 ) => {
   const hiddenIf = (hidden: boolean) => (hidden ? "true" : undefined);
   return Dialog(h, {

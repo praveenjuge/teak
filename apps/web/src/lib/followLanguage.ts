@@ -1,5 +1,4 @@
 import {
-  htmlLang,
   isSupportedLocale,
   loadMessages,
   PSEUDO_LOCALE,
@@ -12,13 +11,12 @@ import { queryAtom } from "./appStore/ui";
 import {
   allowPseudoLocale,
   PSEUDO_LOCALE_PARAM,
-  readLocaleCookie,
   writeLocaleCookie,
 } from "./locale";
 import { localeAtom } from "./localeAtom";
 import { setPostHogPersonProperties } from "./posthog-client";
 import { accountQueries } from "./queries/account";
-import { locationAtom, routerAtom } from "./routerAtom";
+import { locationAtom } from "./routerAtom";
 
 class MessagesUnavailable extends Data.TaggedError("MessagesUnavailable")<{
   readonly cause: unknown;
@@ -38,42 +36,14 @@ const speak = (locale: UiLocale) =>
 export const showLanguage = (locale: UiLocale) =>
   Effect.tap(speak(locale), () => Effect.sync(() => writeLocaleCookie(locale)));
 
-/** Tells the page which language it is in, for fonts, hyphens and voices. */
-const markPage = Atom.toStream(localeAtom).pipe(
-  Stream.map(({ locale }) => htmlLang(locale)),
-  Stream.changes,
-  Stream.runForEach((lang) =>
-    Effect.sync(() => {
-      document.documentElement.lang = lang;
-    })
-  )
-);
-
 /** `?__locale=` shows the pseudo language, outside production. */
-const pseudoLanguage = Atom.toStream(locationAtom).pipe(
+export const followPseudoLanguage = Atom.toStream(locationAtom).pipe(
   Stream.map(({ search }) => search[PSEUDO_LOCALE_PARAM]),
   Stream.changes,
   Stream.filter((asked) => allowPseudoLocale && asked === PSEUDO_LOCALE),
-  Stream.runForEach(() => Effect.ignore(showLanguage(PSEUDO_LOCALE)))
+  Stream.runForEach(() => Effect.ignore(showLanguage(PSEUDO_LOCALE))),
+  Effect.forkScoped
 );
-
-/** Keeps the signed-in page in step with the language it is shown in. */
-export const followLanguage = Effect.all(
-  [Effect.forkScoped(markPage), Effect.forkScoped(pseudoLanguage)],
-  { discard: true }
-);
-
-/**
- * The language for pages outside the signed-in app (the 404 page and the
- * root error page), read from the cookie in the browser. They render in
- * English first, since the server renders them without the cookie.
- */
-export const followCookieLanguage = Effect.suspend(() => {
-  const locale = readLocaleCookie();
-  return locale === "en"
-    ? Effect.void
-    : Effect.forkScoped(Effect.andThen(Effect.ignore(speak(locale)), markPage));
-});
 
 /**
  * Keeps this browser on the account's language. The account is the source of
@@ -95,11 +65,6 @@ export const followAccountLanguage = Atom.toStream(
         return;
       }
       yield* showLanguage(locale);
-      // Page titles come from the loaded routes.
-      const router = yield* Atom.get(routerAtom);
-      if (router) {
-        yield* Effect.tryPromise(() => router.invalidate());
-      }
     }).pipe(Effect.ignore)
   ),
   Effect.forkScoped

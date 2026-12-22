@@ -1,10 +1,6 @@
 {
   "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
-  "extends": [
-    "ultracite/biome/core",
-    "ultracite/biome/react",
-    "ultracite/biome/tanstack"
-  ],
+  "extends": ["ultracite/biome/core", "ultracite/biome/react"],
   "files": {
     // .claude/skills links to .agents/skills. Biome follows the link but not
     // the .gitignore entries for the upstream skills under .agents/skills.
@@ -203,7 +199,6 @@
     {
       "includes": [
         "apps/web/src/components/**",
-        "apps/web/src/hooks/**",
         "apps/web/src/lib/**",
         "!**/__tests__/**"
       ],
@@ -216,11 +211,11 @@
                 "patterns": [
                   {
                     "group": ["@/screens", "@/screens/**", "**/screens/**"],
-                    "message": "Screens use components, hooks and lib, not the other way round. Move what both need into components/ or lib/."
+                    "message": "Screens use components and lib, not the other way round. Move what both need into components/ or lib/."
                   },
                   {
                     "group": ["@/app/**", "**/app/**"],
-                    "message": "Routes use components, hooks and lib, not the other way round. Move what both need into components/ or lib/."
+                    "message": "The app uses components and lib, not the other way round. Move what both need into components/ or lib/."
                   }
                 ]
               }

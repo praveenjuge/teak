@@ -18,7 +18,7 @@ const { act } = await import("react");
 const { createRoot } = await import("react-dom/client");
 const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
 const transport = await createAppTransport();
-const { EffectView } = await import("@/components/ui/EffectView");
+const { EffectView } = await import("@/__tests__/helpers/EffectView");
 const { TagManager } = await import("../TagManager");
 afterAll(() => GlobalRegistrator.unregister());
 
@@ -257,7 +257,7 @@ test("Undo on a tag that hid the card takes only that tag off", async () => {
 });
 
 test("removing picked and typed tags preserves existing leading hashes, deduplicates, and clears picks on reopen", async () => {
-  const { EffectView } = await import("@/components/ui/EffectView");
+  const { EffectView } = await import("@/__tests__/helpers/EffectView");
   const { BulkTagsDialog } = await import("../../selection/BulkTagsDialog");
   const container = document.body.appendChild(document.createElement("div"));
   const root = createRoot(container);

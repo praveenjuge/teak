@@ -3,7 +3,7 @@ import { webRuntime } from "./runtime";
 
 /**
  * Whether the request failed only because the browser went away (a closed
- * tab, a navigation that cancelled a server function call). workerd then
+ * tab, a navigation that cancelled a request). workerd then
  * aborts the request's signal and rejects what was still reading it with an
  * `AbortError`.
  */
@@ -19,7 +19,7 @@ export const requestAnnotations = (request: Request) => ({
 /**
  * Reports a failure of `request` through the runtime's error reporter
  * (PostHog), unless the browser gave up on it. The reporter never sends the
- * same error twice, so a failure reported by a server function's middleware
+ * same error twice, so one reported where it was caught
  * and again by the Worker entry goes out once.
  */
 export const reportRequestFailure = (
@@ -33,8 +33,7 @@ export const reportRequestFailure = (
       );
 
 /**
- * `reportRequestFailure` for code that isn't on Effect (TanStack Start's
- * middleware): the report is sent in the background, after the response.
+ * `reportRequestFailure` for code that answers without failing: the report is sent in the background, after the response.
  */
 export function reportServerError(error: unknown, request: Request) {
   webRuntime.runFork(reportRequestFailure(Cause.die(error), request));

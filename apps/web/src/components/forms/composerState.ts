@@ -11,7 +11,7 @@ import { currentTranslations } from "@/lib/i18n";
 import { focusNewNoteComposer } from "@/lib/keyboardShortcuts";
 import { accountQueries } from "@/lib/queries/account";
 import { cardQueries } from "@/lib/queries/cards";
-import { routerAtom } from "@/lib/routerAtom";
+import { openerIn } from "@/lib/routerAtom";
 import { listen } from "@/lib/scoped";
 import { upgradePrompts } from "@/lib/upgradePrompts";
 import { linkPasteToast } from "./linkPasteToast";
@@ -119,9 +119,7 @@ export const whileSaving = <A, E, R>(save: Effect.Effect<A, E, R>) =>
 export const savePrompts = Effect.gen(function* () {
   const registry = yield* AtomRegistry.AtomRegistry;
   const { t } = (yield* currentTranslations)();
-  const prompts = upgradePrompts(t("forms.limits"), (path) => {
-    registry.get(routerAtom)?.navigate({ href: path });
-  });
+  const prompts = upgradePrompts(t("forms.limits"), openerIn(registry));
   return { t, ...prompts };
 });
 

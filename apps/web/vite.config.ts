@@ -1,20 +1,15 @@
 import path from "node:path";
 import { cloudflare } from "@cloudflare/vite-plugin";
-import babel from "@rolldown/plugin-babel";
 import tailwindcss from "@tailwindcss/vite";
-import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import { APP_BASE_PATH } from "@teak/shared/webRoutes";
-import react, { reactCompilerPreset } from "@vitejs/plugin-react";
 import { defineConfig, loadEnv } from "vite";
 import packageJson from "./package.json" with { type: "json" };
 import { resolveCommitSha } from "./scripts/build-env.ts";
+import { clientFilesPlugin } from "./scripts/clientFilesPlugin.ts";
 import { installFilesPlugin } from "./scripts/installFilesPlugin.ts";
 import { precompileMessagesPlugin } from "./scripts/precompileMessagesPlugin.ts";
 import { sitePlugin } from "./scripts/sitePlugin.ts";
 import { resolvePostHogToken } from "./src/lib/analyticsGate.ts";
-
-// One copy of React: a second copy breaks hooks.
-const singletons = ["react", "react-dom"] as const;
 
 /**
  * `bun run dev` with TEAK_DEV_PUBLIC_URL (an https origin forwarding to this
@@ -81,11 +76,6 @@ const codeSplitting = {
       priority: 35,
       test: /node_modules[\\/]effect[\\/]dist[\\/]((crypto|eventlog|jose)[\\/]|(Cache|FiberHandle|FiberMap|Random|rpc[\\/]RpcMiddleware)\.js$)/,
     },
-    initialGroup(
-      "react",
-      /node_modules[\\/](react|react-dom|scheduler)[\\/]/,
-      40
-    ),
     initialGroup("effect", /node_modules[\\/](effect|@effect)[\\/]/, 30),
     initialGroup(
       "ui",
@@ -150,7 +140,6 @@ export default defineConfig(({ mode }) => {
           replacement: "use-intl/format-message/format-only",
         },
       ],
-      dedupe: [...singletons],
     },
     build: {
       // Hidden maps are uploaded to PostHog after the build, then deleted.
@@ -168,6 +157,7 @@ export default defineConfig(({ mode }) => {
       ssr: { build: { minify: true, sourcemap: true } },
     },
     plugins: [
+      clientFilesPlugin(),
       precompileMessagesPlugin(),
       installFilesPlugin(),
       sitePlugin(mode),
@@ -178,12 +168,6 @@ export default defineConfig(({ mode }) => {
         types: { generate: false },
       }),
       tailwindcss(),
-      tanstackStart({
-        importProtection: { behavior: "error" },
-        router: { basepath: APP_BASE_PATH },
-      }),
-      react(),
-      babel({ presets: [reactCompilerPreset()] }),
     ],
   };
 });

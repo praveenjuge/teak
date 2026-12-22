@@ -22,7 +22,7 @@ const transport = await createAppTransport();
 const { testRouter } = await import("@/__tests__/helpers/router");
 const { routerAtom } = await import("@/lib/routerAtom");
 const { accountQueries } = await import("@/lib/queries/account");
-const { EffectView } = await import("@/components/ui/EffectView");
+const { EffectView } = await import("@/__tests__/helpers/EffectView");
 const { shortcutOverlaysAtom } = await import("@/lib/shortcutOverlays");
 const { AccountSettings } = await import("../AccountSettings");
 
@@ -48,7 +48,7 @@ let router: ReturnType<typeof testRouter>;
 
 const open = async (account = me()) => {
   router = testRouter("/settings");
-  transport.client.registry.set(routerAtom, router);
+  transport.client.registry.set(routerAtom, router.router);
   transport.seed("getMe", account);
   transport.client.setQueryData(accountQueries.me().queryKey, account as never);
   container = document.body.appendChild(document.createElement("div"));
@@ -99,15 +99,15 @@ test("a free account shows its usage and a way to upgrade", async () => {
   await open();
   expect(find('[role="progressbar"]').getAttribute("aria-valuenow")).toBe("7");
   await click('#usage a[href="/app/settings/plan"]');
-  expect(router.state.location.pathname).toBe("/settings/plan");
+  expect(router.pathname()).toBe("/settings/plan");
 });
 
 test("links go through the router and leave modified clicks alone", async () => {
   await open();
   await click('a[href="/app/settings/security"]', { metaKey: true });
-  expect(router.state.location.pathname).toBe("/settings");
+  expect(router.pathname()).toBe("/settings");
   await click('a[href="/app/settings/security"]');
-  expect(router.state.location.pathname).toBe("/settings/security");
+  expect(router.pathname()).toBe("/settings/security");
 });
 
 test("signs out once, and offers it again when that fails", async () => {

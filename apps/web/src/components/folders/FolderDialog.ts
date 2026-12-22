@@ -20,15 +20,15 @@ import {
   dialogViewport,
 } from "@/components/ui/dialogStyles";
 import { Icon } from "@/components/ui/Icon";
-import {
-  createFolder,
-  undoFolderRuleRun,
-  updateFolder,
-} from "@/hooks/useFolderMutations";
 import { skipToken } from "@/lib/appStore";
 import { dataOf } from "@/lib/appStore/store";
 import { shareQueries, writer } from "@/lib/appStore/ui";
 import { Folders } from "@/lib/folderCommands";
+import {
+  createFolder,
+  undoFolderRuleRun,
+  updateFolder,
+} from "@/lib/folderMutations";
 import {
   FollowedRun,
   RuleRuns,

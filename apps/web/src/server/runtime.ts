@@ -145,9 +145,8 @@ export type WebServer = Layer.Success<typeof WebServerLive>;
 export const webRuntime = ManagedRuntime.make(WebServerLive);
 
 /**
- * Runs a server-side Effect as a Promise for TanStack Start and AuthKit,
- * which aren't on Effect. A failure rejects with what it squashes to, so a
- * thrown `Response` or redirect still reaches Start as thrown.
+ * Runs a server-side Effect as a Promise, for the Worker's `fetch`. A failure
+ * rejects with what it squashes to.
  */
 export const runWeb = <A, E>(
   effect: Effect.Effect<A, E, WebServer>,

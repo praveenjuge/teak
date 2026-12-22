@@ -1,11 +1,12 @@
 import { APP_BASE_PATH } from "@teak/shared/webRoutes";
-import { Effect, Layer, Schema } from "effect";
+import { Layer, Schema } from "effect";
 import * as Atom from "effect/reactivity/Atom";
-import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import * as Command from "effect/ui/Command";
 import type * as Html from "effect/ui/html/Html";
 import * as UiAtom from "effect/ui/UiAtom";
-import { locationAtom, routerAtom } from "./routerAtom";
+import { approachPage } from "./approachPage";
+import { detached, withApp } from "./appStore/ui";
+import { goTo, locationAtom } from "./routerAtom";
 
 /**
  * Links and navigation for Effect UI components, through the app's router.
@@ -31,23 +32,6 @@ type LinkMessage =
   | { readonly _tag: "Approached"; readonly to: string }
   | { readonly _tag: "Followed"; readonly to: string };
 
-const routerCommand = <A>(
-  run: (
-    router: NonNullable<Atom.Type<typeof routerAtom>>,
-    args: A
-  ) => Promise<unknown>
-) =>
-  Effect.map(
-    AtomRegistry.AtomRegistry,
-    (registry) => (args: A) =>
-      Effect.suspend(() => {
-        const router = registry.get(routerAtom);
-        return router
-          ? Effect.ignore(Effect.tryPromise(() => run(router, args)))
-          : Effect.void;
-      })
-  );
-
 /** Goes to a page of the app. */
 export class Navigate extends Command.Service<Navigate>()(
   "@teak/web/Navigate",
@@ -62,26 +46,25 @@ export class Navigate extends Command.Service<Navigate>()(
   }
 ) {
   static readonly layer = this.toLayer(
-    routerCommand(
-      (
-        router,
-        {
-          to,
-          ...options
-        }: { replace?: boolean; resetScroll?: boolean; to: string }
-      ) => router.navigate({ href: to, ...options })
+    withApp(
+      ({
+        to,
+        ...options
+      }: {
+        replace?: boolean;
+        resetScroll?: boolean;
+        to: string;
+      }) => goTo(to, options)
     )
   );
 }
 
-/** Starts loading a page someone heads for, as the router's links do. */
+/** Starts loading a page someone heads for. */
 export class Preload extends Command.Service<Preload>()("@teak/web/Preload", {
   args: { to: Schema.String },
 }) {
   static readonly layer = this.toLayer(
-    routerCommand((router, { to }: { to: string }) =>
-      router.preloadRoute({ to: ".", href: to })
-    )
+    withApp(({ to }: { to: string }) => detached(approachPage(to)))
   );
 }
 

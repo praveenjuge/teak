@@ -16,6 +16,7 @@ import { RemoveHighlight } from "@/components/card-previews/highlightCommands";
 import { Icon } from "@/components/ui/Icon";
 import { kbdGroup } from "@/components/ui/parts";
 import { dataOf } from "@/lib/appStore/store";
+import type { AppServices } from "@/lib/appStore/ui";
 import { CardHighlights, OpenedCard } from "@/lib/cardSchema";
 import { cardTypeIcons } from "@/lib/cardTypeIcons";
 import type { ClientCard } from "@/lib/cardTypes";
@@ -87,7 +88,7 @@ const Message = UiSchema.TaggedEnum({
   ToggledDetails: {},
 });
 type H = Html.H<typeof Message.Type>;
-type Part = View.Children<typeof Message.Type>[number];
+type Part = View.Children<typeof Message.Type, AppServices>[number];
 
 const DETAILS_EXPANDED = storedKey(
   "local",

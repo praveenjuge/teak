@@ -1,16 +1,14 @@
 import { CARD_PARAM } from "@teak/shared/webRoutes";
 import { Effect } from "effect";
 import * as Atom from "effect/reactivity/Atom";
-import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import {
   type AppSearch,
   appSearchParams,
   searchUrlStateOf,
   textParam,
   validateAppSearch,
-  withSearchUrlState,
 } from "@/lib/appSearch";
-import { appRelativePath } from "@/lib/authUrls";
 import type { SearchUrlUpdate, SearchUrlWriteOptions } from "@/lib/cardsSearch";
 import { folderIdForPath, folderPath } from "@/lib/folders";
 import {
@@ -26,10 +24,17 @@ import {
   type LibraryView,
   libraryViewForPath,
 } from "@/lib/libraryViews";
-import { locationAtom, routerAtom } from "@/lib/routerAtom";
+import {
+  goTo,
+  locationAtom,
+  locationNow,
+  openerIn,
+  routerAtom,
+} from "@/lib/routerAtom";
 import {
   isSameSearchUrlState,
   isSearchUrlStep,
+  SEARCH_URL_PARAMS,
   serializeSearchUrlState,
 } from "@/lib/searchUrlState";
 import {
@@ -62,27 +67,13 @@ export const makeLibraryAddress = (
       ? folderIdForPath(pathname) === folderId
       : libraryViewForPath(pathname) === view;
   const router = () => registry.get(routerAtom);
-  /** The search in the URL now, ahead of a write still on its way. */
-  const latestSearch = () =>
-    validateAppSearch(
-      router()?.latestLocation.search ?? registry.get(locationAtom).search
-    );
-  const goTo = (
-    href: string,
-    options: { replace?: boolean; resetScroll?: boolean } = {}
-  ): Effect.Effect<void> =>
-    Effect.suspend(() => {
-      const now = router();
-      const moved = now?.navigate({ href, ...options });
-      return moved
-        ? Effect.ignore(Effect.tryPromise(() => moved))
-        : Effect.void;
-    });
-  const go = (...to: Parameters<typeof goTo>) => {
-    Effect.runFork(goTo(...to));
-  };
+  /** The search in the URL now. */
+  const latestSearch = () => validateAppSearch(locationNow(registry).search);
+  const here = <A, E>(effect: Effect.Effect<A, E, AtomRegistry.AtomRegistry>) =>
+    Effect.provideService(effect, AtomRegistry.AtomRegistry, registry);
+  const go = openerIn(registry);
 
-  const first = validateAppSearch(registry.get(locationAtom).search);
+  const first = latestSearch();
   /** This page's search; a move to another page leaves it as it was. */
   const searchAtom = Atom.readable((get): AppSearch => {
     const { pathname, search } = get(locationAtom);
@@ -132,14 +123,16 @@ export const makeLibraryAddress = (
   // The history entry this page pushed for a card, with the list behind it.
   let cardEntry: string | null = null;
   const showCard = (cardId: string | null, replace: boolean) => {
-    const href = cardHref(
-      cardId,
-      folderId ? folderPath(folderId) : LIBRARY_VIEW_PATHS[view],
-      appSearchParams(latestSearch()).toString()
-    );
     choose(cardId);
-    go(href, { replace, resetScroll: false });
-    return href;
+    go(
+      cardHref(
+        cardId,
+        folderId ? folderPath(folderId) : LIBRARY_VIEW_PATHS[view],
+        appSearchParams(latestSearch()).toString()
+      ),
+      { replace, resetScroll: false }
+    );
+    return router()?.location().url ?? null;
   };
   /**
    * Goes Back to the list, only while the URL is still the card entry this
@@ -149,11 +142,11 @@ export const makeLibraryAddress = (
   const backToList = () => {
     const entry = cardEntry;
     cardEntry = null;
-    const { pathname, search } = window.location;
-    if (entry === null || entry !== `${appRelativePath(pathname)}${search}`) {
+    const now = router();
+    if (entry === null || entry !== now?.location().url) {
       return false;
     }
-    router()?.history.back();
+    Effect.runFork(now.back);
     return true;
   };
 
@@ -163,9 +156,9 @@ export const makeLibraryAddress = (
     options?: SearchUrlWriteOptions
   ) => {
     const now = router();
-    // Once a move to another page has started, a late write (the search
-    // box's pending words) would replace the URL under it and cancel it.
-    if (!(now && isHere(now.latestLocation.pathname))) {
+    // The search box's pending words can settle after a move to another page,
+    // which they aren't about.
+    if (!(now && isHere(locationNow(registry).pathname))) {
       return;
     }
     const current = readUrl();
@@ -174,28 +167,30 @@ export const makeLibraryAddress = (
       return;
     }
     const step = !options?.replace && isSearchUrlStep(current, next);
-    const written = now.navigate({
-      to: ".",
-      search: (before: AppSearch) => withSearchUrlState(before, next),
-      replace: !step,
-      resetScroll: step,
-    } as never);
-    Effect.runFork(Effect.ignore(Effect.tryPromise(() => written)));
-    // A click on a link applies the typed search just before it navigates;
-    // written in the same tick, the router would fold this entry into the
-    // link's push and the page left behind would lose its search.
-    now.history.flush();
+    const params = new URLSearchParams(serializeSearchUrlState(next));
+    Effect.runFork(
+      now.patchSearch(
+        now.location().route,
+        Object.fromEntries(
+          SEARCH_URL_PARAMS.map((name) => [name, params.get(name) ?? undefined])
+        ),
+        { history: step ? "push" : "replace", scroll: step }
+      )
+    );
   };
 
   /** This page without what the URL asked for once. */
-  const tidied = (search: string | URLSearchParams, ...names: string[]) =>
-    goTo(
-      libraryHref(
-        appRelativePath(window.location.pathname),
-        searchWithout(search.toString(), ...names)
-      ),
-      { replace: true, resetScroll: false }
-    );
+  const tidied = (without: (search: string) => URLSearchParams) =>
+    Effect.suspend(() => {
+      const { pathname } = locationNow(registry);
+      const search = appSearchParams(latestSearch()).toString();
+      return here(
+        goTo(libraryHref(pathname, without(search)), {
+          replace: true,
+          resetScroll: false,
+        })
+      );
+    });
 
   const shared = readSharedText(appSearchParams(first));
   return {
@@ -204,26 +199,32 @@ export const makeLibraryAddress = (
       if (added) {
         go(folderPath(id));
       } else {
-        Effect.runFork(tidied(window.location.search, ADD_TO_FOLDER_PARAM));
+        Effect.runFork(
+          tidied((search) => searchWithout(search, ADD_TO_FOLDER_PARAM))
+        );
       }
     },
-    /** `replace` is for a close that changes the search right after. */
-    closeCard: ({ replace = false } = {}) => {
+    /**
+     * Closes the open card, if there is one. `replace` is for a close that
+     * changes the search right after.
+     */
+    closeCard: ({ replace = false } = {}): boolean => {
       if (registry.get(cardAtom) === null) {
-        return;
+        return false;
       }
       if (!replace && backToList()) {
         choose(null);
-        return;
+        return true;
       }
       cardEntry = null;
       showCard(null, true);
+      return true;
     },
     /** What another app shared as text, for a new note. */
     draft: shared ? sharedDraft(shared) : undefined,
     /** Takes the new-note request out of the URL. */
-    focusedComposer: Effect.suspend(() =>
-      tidied(withoutShareParams(window.location.search), FOCUS_COMPOSER_PARAM)
+    focusedComposer: tidied((search) =>
+      searchWithout(withoutShareParams(search).toString(), FOCUS_COMPOSER_PARAM)
     ),
     focusComposerAtom: Atom.make(
       (get) => textParam(get(searchAtom), FOCUS_COMPOSER_PARAM) === "1"

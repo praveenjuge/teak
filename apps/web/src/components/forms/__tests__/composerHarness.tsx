@@ -16,9 +16,8 @@ type Transport = Awaited<ReturnType<typeof createAppTransport>>;
 
 /** The composer on a page of its own, once its first reads are here. */
 export async function mountComposer(transport: Transport): Promise<Root> {
-  const { TestRouter } = await import("@/__tests__/helpers/router");
   const { createRoot } = await import("react-dom/client");
-  const { EffectView } = await import("@/components/ui/EffectView");
+  const { EffectView } = await import("@/__tests__/helpers/EffectView");
   const { Composer } = await import("../Composer");
   const { runComposer } = await import("../composerState");
   const { Running } = await import("@/__tests__/helpers/Running");
@@ -27,16 +26,14 @@ export async function mountComposer(transport: Transport): Promise<Root> {
   const root = createRoot(container);
   await act(() =>
     root.render(
-      <TestRouter>
-        <transport.Provider>
-          <Running effect={runComposer}>
-            <EffectView
-              component={Composer}
-              props={{ autoFocus: false, onOpenCard: () => undefined }}
-            />
-          </Running>
-        </transport.Provider>
-      </TestRouter>
+      <transport.Provider>
+        <Running effect={runComposer}>
+          <EffectView
+            component={Composer}
+            props={{ autoFocus: false, onOpenCard: () => undefined }}
+          />
+        </Running>
+      </transport.Provider>
     )
   );
   await act(transport.settle);

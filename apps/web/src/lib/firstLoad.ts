@@ -1,4 +1,4 @@
-import { whenIdle } from "./lazyWithPreload";
+import { whenIdle } from "./idle";
 
 /**
  * Code the first page doesn't need to paint, but the app soon will: it is

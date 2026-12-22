@@ -21,6 +21,7 @@ import {
   LibraryHeader,
   LibraryHeaderEvent,
 } from "@/components/library/LibraryHeader";
+import { TabTitle } from "@/components/TabTitle";
 import { toast } from "@/components/ui/toast";
 import { dataOf, skipToken } from "@/lib/appStore/store";
 import { type AppServices, shareQueries } from "@/lib/appStore/ui";
@@ -32,7 +33,6 @@ import { loadPart } from "@/lib/loadPart";
 import { pageTitle } from "@/lib/pageTitle";
 import { cardQueries } from "@/lib/queries/cards";
 import { sessionAtom } from "@/lib/sessionAtom";
-import { TabTitle } from "@/lib/tabTitle";
 
 const CardDialog = Component.lazy("OpenCard", openCardLoaded);
 const FolderDialog = Component.lazy("FolderDialog", () =>
@@ -206,7 +206,8 @@ const onDeck = ({ address, page }: Screen, event: DeckEvent) => {
     case "StartOver":
       return page.revisit.startOver();
     default:
-      return page.revisit.exit();
+      // Escape can reach the deck just before the card over it shows.
+      return address.closeCard() || page.revisit.exit();
   }
 };
 
@@ -386,109 +387,108 @@ export const LibraryScreen = Html.component({
       }
       const t = i18n.t("screens.cards");
       const { body, cardId, cards, folder, revisit, selectedCard } = shown;
-      // The routes name each view's tab; a folder's tab takes the folder's
-      // name once it loads, which the route can't know.
-      const title =
-        h.props.folderId === undefined
-          ? null
-          : pageTitle(
-              folder === null
-                ? t("folderNotFound")
-                : (folder?.name ?? t("folderTitle"))
-            );
       const answered = dataOf(h.reads.tagCard);
       const tagged =
         (answered?.id === tagCard ? answered : null) ??
         cards.find(({ id }) => id === tagCard);
       const open = cardId !== null;
-      return h.div
-        .class("relative")
-        .onMount(TabTitle({ title }))
-        .children(
-          h.div
-            .key("page")
-            .attr("hidden", "")
-            .onMount(OpenPage({ place: placeKey(h.props) })),
-          LibraryHeader(h, {
-            key: "header",
-            onEmit: (event) => Message.Header({ event }),
-            props: shown.header,
-          }),
-          LibraryBody(h, {
-            key: "body",
-            onEmit: (event) => Message.Body({ event }),
+      return h.div.class("relative").children(
+        h.div
+          .key("page")
+          .attr("hidden", "")
+          .onMount(OpenPage({ place: placeKey(h.props) })),
+        // The address doesn't say a folder's name; the tab takes it once
+        // the folder loads.
+        h.props.folderId !== undefined &&
+          TabTitle(h, {
+            key: "title",
             props: {
-              ...body,
-              grid: { ...body.grid, cards: body.grid.cards as CardWithUrls[] },
-              onOpenCard: shown.openCard,
-              pinned: body.pinned as CardWithUrls[],
+              title: pageTitle(
+                folder === null
+                  ? t("folderNotFound")
+                  : (folder?.name ?? t("folderTitle"))
+              ),
             },
           }),
-          revisit.open &&
-            Revisit(h, {
-              key: "revisit",
-              onEmit: (event) => Message.Deck({ event }),
-              props: {
-                query: revisit.queryArgs && JSON.stringify(revisit.queryArgs),
-              },
-            }),
-          shown.showsCards &&
-            CardDialog(h, {
-              key: "card",
-              fallback: () =>
-                OpeningCard(h, {
-                  key: "opening",
-                  onEmit: { Close: () => Message.Card({ event: CLOSE }) },
-                  props: {
-                    class: cardModalFrameClass(selectedCard),
-                    id: h.id("card"),
-                    open,
-                  },
-                }),
-              onEmit: (event) => Message.Card({ event }),
-              props: {
-                canFindSimilar: true,
-                canPickType: true,
-                card: selectedCard,
-                cardId,
-                id: h.id("card"),
-                onOpenCard: shown.switchCard,
-                open,
-                openOrigin:
-                  origin?.cardId === cardId ? origin?.from : undefined,
-                signedIn,
-                steps: {
-                  next: shown.steps.next,
-                  previous: shown.steps.previous,
+        LibraryHeader(h, {
+          key: "header",
+          onEmit: (event) => Message.Header({ event }),
+          props: shown.header,
+        }),
+        LibraryBody(h, {
+          key: "body",
+          onEmit: (event) => Message.Body({ event }),
+          props: {
+            ...body,
+            grid: { ...body.grid, cards: body.grid.cards as CardWithUrls[] },
+            onOpenCard: shown.openCard,
+            pinned: body.pinned as CardWithUrls[],
+          },
+        }),
+        revisit.open &&
+          Revisit(h, {
+            key: "revisit",
+            onEmit: (event) => Message.Deck({ event }),
+            props: {
+              query: revisit.queryArgs && JSON.stringify(revisit.queryArgs),
+            },
+          }),
+        shown.showsCards &&
+          CardDialog(h, {
+            key: "card",
+            fallback: () =>
+              OpeningCard(h, {
+                key: "opening",
+                onEmit: { Close: () => Message.Card({ event: CLOSE }) },
+                props: {
+                  class: cardModalFrameClass(selectedCard),
+                  id: h.id("card"),
+                  open,
                 },
+              }),
+            onEmit: (event) => Message.Card({ event }),
+            props: {
+              canFindSimilar: true,
+              canPickType: true,
+              card: selectedCard,
+              cardId,
+              id: h.id("card"),
+              onOpenCard: shown.switchCard,
+              open,
+              openOrigin: origin?.cardId === cardId ? origin?.from : undefined,
+              signedIn,
+              steps: {
+                next: shown.steps.next,
+                previous: shown.steps.previous,
               },
-            }),
-          form &&
-            FolderDialog(h, {
-              key: "folder",
-              onEmit: {
-                Close: () => Message.ClosedFolder(),
-                Saved: ({ id, name }) => Message.SavedFolder({ id, name }),
-              },
-              props: { ...form, open: formOpen },
-            }),
-          tagCard !== null &&
-            TagDialog(h, {
-              key: "tags",
-              onEmit: () => Message.ClosedTags(),
-              props: {
-                card: tagged
-                  ? {
-                      aiTags: tagged.aiTags ?? [],
-                      id: tagged.id,
-                      isHidden: Boolean(tagged.isHidden),
-                      tags: tagged.tags ?? [],
-                    }
-                  : null,
-                open: tagsOpen,
-              },
-            })
-        );
+            },
+          }),
+        form &&
+          FolderDialog(h, {
+            key: "folder",
+            onEmit: {
+              Close: () => Message.ClosedFolder(),
+              Saved: ({ id, name }) => Message.SavedFolder({ id, name }),
+            },
+            props: { ...form, open: formOpen },
+          }),
+        tagCard !== null &&
+          TagDialog(h, {
+            key: "tags",
+            onEmit: () => Message.ClosedTags(),
+            props: {
+              card: tagged
+                ? {
+                    aiTags: tagged.aiTags ?? [],
+                    id: tagged.id,
+                    isHidden: Boolean(tagged.isHidden),
+                    tags: tagged.tags ?? [],
+                  }
+                : null,
+              open: tagsOpen,
+            },
+          })
+      );
     },
   })
   .pipe(Component.provide(Act.layer));

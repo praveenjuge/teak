@@ -60,7 +60,7 @@ describe("Pages that can't be shown", () => {
     });
     await gotoApp(browser, "/settings");
     const asked = new Set<string>();
-    await browser.route(/\/assets\/data-[^/]+\.js$/, (route) => {
+    await browser.route(/\/assets\/DataSettings-[^/]+\.js$/, (route) => {
       const first = !asked.has(route.request.url);
       asked.add(route.request.url);
       return first

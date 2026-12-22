@@ -28,7 +28,7 @@ const { OpenLinkScreen, OPEN_LINK_LIMIT_MS, OPEN_LINK_SLOW_MS } = await import(
   "../OpenLinkScreen"
 );
 
-const { EffectView } = await import("@/components/ui/EffectView");
+const { EffectView } = await import("@/__tests__/helpers/EffectView");
 const { routerAtom } = await import("@/lib/routerAtom");
 
 let root: Root | undefined;
@@ -70,7 +70,7 @@ const settle = () => transport.settle();
 
 const open = async (answer: () => Promise<unknown>) => {
   const router = testRouter("/open/k1");
-  transport.client.registry.set(routerAtom, router);
+  transport.client.registry.set(routerAtom, router.router);
   checkAnswer = answer;
   transport.seed("getCard", cardAnswer);
   container = document.createElement("div");
@@ -79,7 +79,7 @@ const open = async (answer: () => Promise<unknown>) => {
   await act(async () => {
     root?.render(
       <transport.Provider>
-        <EffectView component={OpenLinkScreen} props={{ cardId: "k1" }} />
+        <EffectView component={OpenLinkScreen} head props={{ cardId: "k1" }} />
       </transport.Provider>
     );
     await Promise.resolve();
@@ -115,7 +115,7 @@ describe("opening a link card's page", () => {
     const back = container.querySelector("a");
     expect(back?.getAttribute("href")).toBe("/app/");
     await act(() => back?.click());
-    expect(router.history.location.pathname).toBe("/");
+    expect(router.pathname()).toBe("/");
     expect(replaced).toEqual([]);
   });
 

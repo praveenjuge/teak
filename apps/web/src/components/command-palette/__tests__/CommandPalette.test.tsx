@@ -11,7 +11,7 @@ const { act } = await import("react");
 const { createRoot } = await import("react-dom/client");
 const { testRouter } = await import("@/__tests__/helpers/router");
 const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
-const { EffectView } = await import("@/components/ui/EffectView");
+const { EffectView } = await import("@/__tests__/helpers/EffectView");
 const { routerAtom } = await import("@/lib/routerAtom");
 const { shortcutOverlaysAtom } = await import("@/lib/shortcutOverlays");
 const { CommandPalette } = await import("../CommandPalette");
@@ -33,8 +33,7 @@ afterAll(async () => {
 const openPalette = async () => {
   transport.seed("listFolders", { items: [{ id: "f1", name: "Reading" }] });
   const router = testRouter("/tags");
-  transport.client.registry.set(routerAtom, router);
-  await act(() => router.load());
+  transport.client.registry.set(routerAtom, router.router);
   transport.client.registry.set(shortcutOverlaysAtom, {
     ...transport.client.registry.get(shortcutOverlaysAtom),
     open: "palette",
@@ -93,5 +92,5 @@ test("picking a row closes the palette, and its command runs once it closed", as
   });
   expect(transport.client.registry.get(shortcutOverlaysAtom).open).toBeNull();
   await act(() => Bun.sleep(300));
-  expect(router.history.location.pathname).toBe("/f/f1");
+  expect(router.pathname()).toBe("/f/f1");
 });
