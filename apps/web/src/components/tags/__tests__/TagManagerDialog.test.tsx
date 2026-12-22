@@ -1,6 +1,5 @@
 import { afterAll, expect, mock, test } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
-import { Effect } from "effect";
 
 if (!GlobalRegistrator.isRegistered) {
   GlobalRegistrator.register({ url: "http://localhost:3000" });
@@ -8,29 +7,33 @@ if (!GlobalRegistrator.isRegistered) {
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 const { act } = await import("react");
 const { createRoot } = await import("react-dom/client");
-const { TagManagerDialog } = await import("../TagManagerDialog");
+const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
+const transport = await createAppTransport();
+const { EffectView } = await import("@/components/ui/EffectView");
+const { TagManager } = await import("../TagManager");
 afterAll(() => GlobalRegistrator.unregister());
 
 async function mount(operation: "merge" | "rename") {
   const container = document.body.appendChild(document.createElement("div"));
   const root = createRoot(container);
-  const tags = ["old", "alpha", "beta"].map((name) => ({ name, count: 1 }));
-  const start = mock(() => Effect.void);
-  const mode = mock(() => undefined);
-  await act(() =>
+  const items = ["old", "alpha", "beta"].map((name) => ({ name, count: 1 }));
+  transport.reset();
+  transport.seed("getTagSummary", { summary: { isComplete: true, items } });
+  transport.seed("getLatestTagOperation", { operation: null });
+  const emitted = mock();
+  await act(async () => {
     root.render(
-      <TagManagerDialog
-        mode={operation}
-        onModeChange={mode}
-        onOpenChange={() => undefined}
-        onStart={start}
-        open
-        tag={tags[0]}
-        tags={tags}
-      />
-    )
-  );
-  await window.happyDOM.waitUntilComplete();
+      <transport.Provider>
+        <EffectView
+          component={TagManager}
+          onEmit={emitted}
+          props={{ mode: operation, open: true, tag: items[0], target: null }}
+        />
+      </transport.Provider>
+    );
+    await transport.settle();
+  });
+  await act(transport.settle);
   const input = container.querySelector("input");
   if (!input) {
     throw new Error("Missing tag field");
@@ -39,10 +42,10 @@ async function mount(operation: "merge" | "rename") {
     await act(() => root.unmount());
     container.remove();
   };
-  return { container, mode, start, input, dispose };
+  return { container, emitted, input, dispose };
 }
 test("IME leaves merge navigation alone and Enter selects before it submits", async () => {
-  const { input, start, container, dispose } = await mount("merge");
+  const { input, container, dispose } = await mount("merge");
   const active = () =>
     document.getElementById(input.getAttribute("aria-activedescendant") ?? "")
       ?.textContent;
@@ -56,7 +59,7 @@ test("IME leaves merge navigation alone and Enter selects before it submits", as
     await act(() => {
       input.dispatchEvent(keydown);
     });
-    await window.happyDOM.waitUntilComplete();
+    await act(transport.settle);
     return keydown.defaultPrevented;
   };
   expect(active()).toContain("alpha");
@@ -68,12 +71,12 @@ test("IME leaves merge navigation alone and Enter selects before it submits", as
   expect(
     container.querySelector("[aria-selected=true]")?.textContent
   ).toContain("beta");
-  expect(start).not.toHaveBeenCalled();
+  expect(transport.calls).toHaveLength(0);
   expect(await press("Enter")).toBe(false);
   await dispose();
 });
 test("renaming to an existing tag offers a merge and keeps submit disabled", async () => {
-  const { input, start, container, mode, dispose } = await mount("rename");
+  const { input, container, emitted, dispose } = await mount("rename");
   const submit = container.querySelector<HTMLButtonElement>(
     'button[type="submit"]'
   );
@@ -90,13 +93,16 @@ test("renaming to an existing tag offers a merge and keeps submit disabled", asy
     input.value = "#ALPHA";
     input.dispatchEvent(new InputEvent("input", { bubbles: true }));
   });
-  await window.happyDOM.waitUntilComplete();
+  await act(transport.settle);
   expect(submit.disabled).toBe(true);
   await act(() =>
     container.querySelector<HTMLButtonElement>("[role=alert] button")?.click()
   );
-  expect(mode).toHaveBeenCalledWith("merge", "alpha");
-  expect(start).not.toHaveBeenCalled();
+  expect(emitted.mock.calls[0]?.[0]).toMatchObject({
+    _tag: "MergeInto",
+    target: "alpha",
+  });
+  expect(transport.calls).toHaveLength(0);
   await dispose();
 });
 
@@ -123,7 +129,7 @@ test("an IME commit does not add a tag and removal keeps user and Teak tags sepa
       />
     )
   );
-  await window.happyDOM.waitUntilComplete();
+  await act(transport.settle);
   const input = container.querySelector("input");
   if (!input) {
     throw new Error("Missing tag field");
@@ -176,7 +182,7 @@ test("removing picked and typed tags preserves existing leading hashes, deduplic
         />
       )
     );
-    await window.happyDOM.waitUntilComplete();
+    await act(transport.settle);
   };
   await open(true);
   const input = container.querySelector("input");

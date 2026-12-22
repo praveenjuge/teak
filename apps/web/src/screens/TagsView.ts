@@ -1,4 +1,5 @@
 import { Schema } from "effect";
+import * as Component from "effect/ui/Component";
 import * as Html from "effect/ui/html/Html";
 import { Menu } from "effect/ui/kit/Menu";
 import * as UiSchema from "effect/ui/UiSchema";
@@ -17,6 +18,12 @@ import { searchFieldClassName } from "@/components/search/searchFieldClass";
 import { buttonVariants } from "@/components/ui/buttonVariants";
 import { Icon } from "@/components/ui/Icon";
 import { LIBRARY_SEARCH_ATTRIBUTE } from "@/lib/keyboardShortcuts";
+import {
+  follow,
+  link,
+  linkMessages,
+  navigationCommands,
+} from "@/lib/navigation";
 
 const popup =
   "bg-popover text-popover-foreground max-h-(--available-height) w-44 origin-(--transform-origin) overflow-x-hidden overflow-y-auto rounded-xl border p-1 shadow-md outline-none transition-[opacity,scale] duration-150 data-starting-style:scale-95 data-starting-style:opacity-0 data-ending-style:scale-95 data-ending-style:opacity-0";
@@ -25,53 +32,46 @@ const itemClass =
   "relative flex cursor-default select-none items-center gap-2 text-sm outline-hidden data-highlighted:bg-accent data-highlighted:text-accent-foreground";
 const grid = "grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3";
 const SKELETON_WIDTHS = ["42%", "28%", "56%", "34%", "48%", "24%"];
-const TagSort = Schema.Literals(["count", "name"]);
+export const TagSort = Schema.Literals(["count", "name"]);
 export type TagSort = typeof TagSort.Type;
-const SearchChanged = Schema.TaggedStruct("Search", { value: Schema.String });
-export const FindTags = Html.component({
-  name: "FindTags",
-  model: Schema.Struct({}),
-  props: Schema.Struct({
-    label: Schema.String,
-    query: Schema.String,
-    id: Schema.String,
-  }),
-  message: SearchChanged,
-  events: SearchChanged,
-}).make({
-  init: () => ({}),
-  update: ($, event) => $.emit(event),
-  view: (h) =>
-    h.form
-      .attr("aria-label", h.props.label)
-      .class("max-w-44 min-w-0 flex-1 sm:max-w-none")
-      .on("submit", () => undefined, { preventDefault: "always" })
-      .children(
-        h.div.class(searchFieldClassName).children(
-          Icon(h, Search, {
-            class:
-              "text-muted-foreground group-focus-within/search:text-foreground size-4 shrink-0",
-          }),
-          h.input
-            .attrs({
-              id: h.props.id,
-              "aria-keyshortcuts": "/",
-              "aria-label": h.props.label,
-              autocapitalize: "off",
-              autocorrect: "off",
-              placeholder: h.props.label,
-              [LIBRARY_SEARCH_ATTRIBUTE]: "",
-              type: "search",
-              "data-slot": "input",
-            })
-            .class(
-              "selection:bg-primary selection:text-primary-foreground placeholder:text-muted-foreground flex w-full py-1 outline-none h-full min-w-0 flex-1 rounded-none border-0 bg-transparent px-0.5 text-sm shadow-none focus-visible:ring-0 focus-visible:outline-none dark:bg-transparent [&::-webkit-search-cancel-button]:hidden"
-            )
-            .value(h.props.query)
-            .on("input", ({ value }) => SearchChanged.make({ value }))
-        )
-      ),
-});
+export const findTagInput = Html.ref("FindTag", "input");
+
+/** The page's search box. `typed` makes the message what is typed sends. */
+export const findTags = <M>(
+  h: Html.H<M>,
+  label: string,
+  query: string,
+  typed: (value: string) => M
+) =>
+  h.form
+    .attr("aria-label", label)
+    .class("max-w-44 min-w-0 flex-1 sm:max-w-none")
+    .on("submit", () => undefined, { preventDefault: "always" })
+    .children(
+      h.div.class(searchFieldClassName).children(
+        Icon(h, Search, {
+          class:
+            "text-muted-foreground group-focus-within/search:text-foreground size-4 shrink-0",
+        }),
+        h.input
+          .attrs({
+            "aria-keyshortcuts": "/",
+            "aria-label": label,
+            autocapitalize: "off",
+            autocorrect: "off",
+            placeholder: label,
+            [LIBRARY_SEARCH_ATTRIBUTE]: "",
+            type: "search",
+            "data-slot": "input",
+          })
+          .class(
+            "selection:bg-primary selection:text-primary-foreground placeholder:text-muted-foreground flex w-full py-1 outline-none h-full min-w-0 flex-1 rounded-none border-0 bg-transparent px-0.5 text-sm shadow-none focus-visible:ring-0 focus-visible:outline-none dark:bg-transparent [&::-webkit-search-cancel-button]:hidden"
+          )
+          .ref(findTagInput)
+          .value(query)
+          .on("input", ({ value }) => typed(value))
+      )
+    );
 
 const SortAction = UiSchema.TaggedEnum({
   Toggle: { open: Schema.Boolean },
@@ -181,15 +181,24 @@ const Row = Schema.Struct({
   label: Schema.String,
   more: Schema.String,
   count: Schema.String,
-  href: Schema.String,
+  /** Its cards, as a path of the app. */
+  to: Schema.String,
   id: Schema.String,
 });
-const Action = UiSchema.TaggedEnum({
+const Event = UiSchema.TaggedEnum({
   Retry: {},
   Clear: {},
   More: {},
-  Navigate: { href: Schema.String },
-  Preload: { href: Schema.String },
+  Manage: {
+    name: Schema.String,
+    mode: Schema.Literals(["rename", "merge", "delete"]),
+  },
+});
+const Action = UiSchema.TaggedEnum({
+  ...linkMessages,
+  Retry: {},
+  Clear: {},
+  More: {},
   Menu: { id: Schema.NullOr(Schema.String) },
   Manage: {
     name: Schema.String,
@@ -217,21 +226,10 @@ const Props = Schema.Struct({
 type H = Html.H<typeof Action.Type>;
 type Data = typeof Props.Type;
 function tagLink(h: H, row: typeof Row.Type) {
-  const preload = Action.Preload({ href: row.href });
-  return h.a
-    .attrs({ href: row.href, "aria-label": row.label })
+  return link(h, row.to)
+    .attr("aria-label", row.label)
     .class(
       "focus-visible:ring-ring flex min-w-0 flex-1 items-center gap-3 py-3 pl-4 outline-none focus-visible:ring-2 focus-visible:ring-inset"
-    )
-    .on("pointerenter", preload)
-    .on("focus", preload)
-    .on(
-      "click",
-      ({ button, ctrl, shift, alt, meta }) =>
-        button === 0 && !ctrl && !shift && !alt && !meta
-          ? Action.Navigate({ href: row.href })
-          : undefined,
-      { preventDefault: true }
     )
     .children(
       Icon(h, Hash, {
@@ -399,29 +397,38 @@ export const TagList = Html.component({
   props: Props,
   model: Schema.Struct({ id: Schema.NullOr(Schema.String) }),
   message: Action,
-  events: Action,
-}).make({
-  init: () => ({ id: null }),
-  onPropsChange: (next, prev) =>
-    next.rows.length === prev.rows.length &&
-    next.rows.every((row, i) => row.id === prev.rows[i].id)
-      ? undefined
-      : Action.Menu({ id: null }),
-  update: ($, message) =>
-    message._tag === "Menu" ? $.evolve({ id: message.id }) : $.emit(message),
-  view: (h, { id }) =>
-    h.div.children(
-      h.props.rows.length ? table(h, h.props, id) : fallback(h, h.props),
-      h.props.more &&
-        h.div.class("mt-4 flex justify-center").children(
-          h.button
-            .attr("type", "button")
-            .class(
-              buttonVariants({ size: "sm", variant: "ghost" }),
-              "text-muted-foreground"
-            )
-            .on("click", Action.More())
-            .children(h.props.more)
-        )
-    ),
-});
+  events: Event,
+})
+  .make({
+    init: () => ({ id: null }),
+    onPropsChange: (next, prev) =>
+      next.rows.length === prev.rows.length &&
+      next.rows.every((row, i) => row.id === prev.rows[i].id)
+        ? undefined
+        : Action.Menu({ id: null }),
+    update: {
+      Approached: ($, message) => $.run(follow(message)),
+      Followed: ($, message) => $.run(follow(message)),
+      Clear: ($, event) => $.emit(event),
+      Manage: ($, event) => $.emit(event),
+      Menu: ($, { id }) => $.evolve({ id }),
+      More: ($, event) => $.emit(event),
+      Retry: ($, event) => $.emit(event),
+    },
+    view: (h, { id }) =>
+      h.div.children(
+        h.props.rows.length ? table(h, h.props, id) : fallback(h, h.props),
+        h.props.more &&
+          h.div.class("mt-4 flex justify-center").children(
+            h.button
+              .attr("type", "button")
+              .class(
+                buttonVariants({ size: "sm", variant: "ghost" }),
+                "text-muted-foreground"
+              )
+              .on("click", Action.More())
+              .children(h.props.more)
+          )
+      ),
+  })
+  .pipe(Component.provide(navigationCommands));
