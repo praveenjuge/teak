@@ -1,25 +1,63 @@
-import { Link } from "@tanstack/react-router";
-import { useTranslations } from "@teak/i18n/react";
-import { buttonVariants } from "@/components/ui/button";
-import { Wordmark } from "@/components/Wordmark";
+import { useNavigate } from "@tanstack/react-router";
+import { APP_BASE_PATH } from "@teak/shared/webRoutes";
+import { Schema } from "effect";
+import * as Html from "effect/ui/html/Html";
+import * as UiSchema from "effect/ui/UiSchema";
+import { I18n } from "@/lib/i18n";
+import { Wordmark } from "../ui/brand";
+import { buttonVariants } from "../ui/buttonVariants";
+import { EffectView } from "../ui/EffectView";
+
+const Message = UiSchema.TaggedEnum({ ClickedHome: {} });
+
+const NotFound = Html.component({
+  name: "NotFound",
+  model: Schema.Null,
+  message: Message,
+  events: Message,
+  reads: { i18n: I18n },
+}).make({
+  init: () => null,
+  update: ($, message) => $.emit(message),
+  view: (h) => {
+    const t = h.reads.i18n.t("app.notFound");
+    return h.div
+      .class("flex max-w-xs flex-col items-center gap-6 text-center")
+      .children(
+        Wordmark(h, "text-foreground h-6 w-auto"),
+        h.div
+          .class("space-y-2")
+          .children(
+            h.h1
+              .class("text-foreground text-lg font-semibold")
+              .children(t("title")),
+            h.p
+              .class("text-muted-foreground text-base text-balance")
+              .children(t("body"))
+          ),
+        h.a
+          .attr("href", APP_BASE_PATH)
+          .class(buttonVariants({ className: "min-w-32", size: "lg" }))
+          .on(
+            "click",
+            ({ button, ctrl, shift, alt, meta }) =>
+              button !== 0 || ctrl || shift || alt || meta
+                ? undefined
+                : Message.ClickedHome(),
+            { preventDefault: true }
+          )
+          .children(t("goHome"))
+      );
+  },
+});
 
 export function NotFoundContent() {
-  const t = useTranslations("app.notFound");
+  const navigate = useNavigate();
   return (
-    <div className="flex max-w-xs flex-col items-center gap-6 text-center">
-      <Wordmark className="text-foreground h-6 w-auto" variant="current" />
-      <div className="space-y-2">
-        <h1 className="text-foreground text-lg font-semibold">{t("title")}</h1>
-        <p className="text-muted-foreground text-base text-balance">
-          {t("body")}
-        </p>
-      </div>
-      <Link
-        className={buttonVariants({ className: "min-w-32", size: "lg" })}
-        to="/"
-      >
-        {t("goHome")}
-      </Link>
-    </div>
+    <EffectView
+      component={NotFound}
+      onEmit={() => navigate({ to: "/" })}
+      props={{}}
+    />
   );
 }
