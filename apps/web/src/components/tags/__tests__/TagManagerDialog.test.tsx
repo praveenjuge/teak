@@ -122,7 +122,7 @@ const cardOf = (tags: string[], id = "card_a") => ({
   tags,
 });
 async function mountCardTags() {
-  const { TagManagementModal } = await import("../TagManagementModal");
+  const { CardTags } = await import("../CardTags");
   transport.reset();
   const container = document.body.appendChild(document.createElement("div"));
   const root = createRoot(container);
@@ -130,7 +130,7 @@ async function mountCardTags() {
     await act(() =>
       root.render(
         <transport.Provider>
-          <TagManagementModal card={card} onOpenChange={() => undefined} open />
+          <EffectView component={CardTags} props={{ card, open: true }} />
         </transport.Provider>
       )
     );

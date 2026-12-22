@@ -3,16 +3,11 @@ import { GlobalRegistrator } from "@happy-dom/global-registrator";
 
 GlobalRegistrator.register({ url: "http://localhost:3000/archive" });
 
-const { TestRouter, testRouter } = await import("@/__tests__/helpers/router");
 const { renderToString } = await import("react-dom/server");
-const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
+const { createLibrary } = await import("./helpers/library");
 const { firstLoadQueries, readsPages } = await import("@/lib/firstLoadQueries");
 const { cardQueries } = await import("@/lib/queries/cards");
 const { folderQueries } = await import("@/lib/queries/folders");
-const { CardsScreen } = await import("../CardsScreen");
-const { libraryUrlProps } = await import("./helpers/libraryUrl");
-const { runComposer } = await import("../../components/forms/composerState");
-const { Running } = await import("@/__tests__/helpers/Running");
 
 afterAll(async () => {
   await GlobalRegistrator.unregister();
@@ -33,7 +28,7 @@ async function renderArchive(
     thumbnailUrl?: string;
   }[]
 ) {
-  const transport = await createAppTransport();
+  const { Library, transport } = await createLibrary("/archive");
   const { client } = transport;
   client.setQueryData(cardQueries.vaultSetup().queryKey, {
     status: "ready",
@@ -47,21 +42,7 @@ async function renderArchive(
     pageParams: [archive?.initialPageParam],
     pages: [{ items, pageInfo: { hasMore: false, nextCursor: null } }],
   });
-  return renderToString(
-    <TestRouter router={testRouter("/archive")}>
-      <transport.Provider>
-        <Running effect={runComposer}>
-          <CardsScreen
-            {...libraryUrlProps()}
-            onCloseCard={() => undefined}
-            onOpenCard={() => undefined}
-            selectedCardId={null}
-            view="archive"
-          />
-        </Running>
-      </transport.Provider>
-    </TestRouter>
-  );
+  return renderToString(<Library view="archive" />);
 }
 
 test("server-renders an empty Archive's seeded page as empty, not loading", async () => {

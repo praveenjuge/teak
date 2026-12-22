@@ -10,7 +10,7 @@ const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
 const transport = await createAppTransport();
 const { EffectView } = await import("@/components/ui/EffectView");
 const { FolderPicker } = await import("../FolderPicker");
-const { CardFoldersDialog } = await import("../CardFoldersDialog");
+const { CardFolders } = await import("../CardFolders");
 
 const folder = (id: string, name: string) => ({
   id,
@@ -124,12 +124,7 @@ test("the picker picks the highlighted folder", async () => {
 });
 
 const cardFolders = (folderIds: string[]) => (
-  <CardFoldersDialog
-    cardId="card"
-    folderIds={folderIds}
-    onOpenChange={() => undefined}
-    open
-  />
+  <EffectView component={CardFolders} props={{ cardId: "card", folderIds }} />
 );
 
 test("checking a card's folders saves each change, and a refused one goes back", async () => {

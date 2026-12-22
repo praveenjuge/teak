@@ -45,15 +45,11 @@ const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
 const transport = await createAppTransport();
 const { act } = await import("react");
 const { createRoot } = await import("react-dom/client");
-const { useSharedFiles } = await import("../useSharedFiles");
+const { Running } = await import("@/__tests__/helpers/Running");
+const { takeSharedFilesFor } = await import("@/lib/share/offerSharedFiles");
 
 let root: Root | undefined;
 let standalone = false;
-
-function Harness({ id }: { id: string | null }) {
-  useSharedFiles(id);
-  return null;
-}
 
 const share = async (id: string | null) => {
   await act(() => root?.unmount());
@@ -61,7 +57,7 @@ const share = async (id: string | null) => {
   await act(async () => {
     root?.render(
       <transport.Provider>
-        <Harness id={id} />
+        <Running effect={takeSharedFilesFor(id)} />
       </transport.Provider>
     );
     await transport.settle();

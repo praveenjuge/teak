@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { decodeFolderSegment } from "@/lib/folders";
 import { loadStreamedPageQueries } from "@/lib/pageQueries";
 import { titleHead } from "@/lib/pageTitle";
-import { LibraryScreen } from "@/screens/LibraryScreen";
+import { LibraryRoute } from "@/screens/LibraryRoute";
 import { StreamedLibraryPage } from "@/screens/StreamedLibraryPage";
 
 export const Route = createFileRoute("/_app/f/$folderId")({
@@ -15,7 +15,7 @@ function FolderPage() {
   const folderId = decodeFolderSegment(Route.useParams().folderId);
   return (
     <StreamedLibraryPage load={Route.useLoaderData()}>
-      <LibraryScreen folderId={folderId} key={folderId} />
+      <LibraryRoute folderId={folderId} key={folderId} />
     </StreamedLibraryPage>
   );
 }

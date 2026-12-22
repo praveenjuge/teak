@@ -15,7 +15,20 @@ const { configureAnalytics, resetAnalytics } = await import(
 );
 const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
 const transport = await createAppTransport();
-const { ConnectedRevisitDeck } = await import("../ConnectedRevisitDeck");
+const { EffectView } = await import("@/components/ui/EffectView");
+const Component = await import("effect/ui/Component");
+const { ChangeArchived, RevisitDeck } = await import("../RevisitDeck");
+
+const Deck = RevisitDeck.pipe(
+  Component.provide(
+    ChangeArchived.toLayer(({ archived, cardId, round }) =>
+      Effect.map(
+        Effect.promise(() => (archived ? archive(cardId) : unarchive(cardId))),
+        (ok) => ({ _tag: "Changed" as const, archived, cardId, ok, round })
+      )
+    )
+  )
+);
 
 const card = (id: string) => ({
   id,
@@ -68,14 +81,22 @@ const show = async (seed = 0) => {
   await act(async () => {
     root.render(
       <transport.Provider>
-        <ConnectedRevisitDeck
-          onArchive={(id) => Effect.promise(() => archive(id))}
-          onExit={() => left.push("exit")}
-          onOpenCard={(id) => opened.push(id)}
-          onStartOver={() => left.push("startOver")}
-          onUnarchive={(id) => Effect.promise(() => unarchive(id))}
-          open
-          queryArgs={{ shuffleSeed: seed, sort: "shuffle", tag: "rv" }}
+        <EffectView
+          component={Deck}
+          onEmit={(event) => {
+            if (event._tag === "OpenCard") {
+              opened.push(event.cardId);
+            } else {
+              left.push(event._tag === "Exit" ? "exit" : "startOver");
+            }
+          }}
+          props={{
+            query: JSON.stringify({
+              shuffleSeed: seed,
+              sort: "shuffle",
+              tag: "rv",
+            }),
+          }}
         />
       </transport.Provider>
     );

@@ -9,7 +9,8 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
 const { act } = await import("react");
 const { createRoot } = await import("react-dom/client");
-const { FocusEditor } = await import("../FocusEditor");
+const { EffectView } = await import("@/components/ui/EffectView");
+const { FocusEditorView } = await import("../FocusEditorView");
 
 let root: Root | undefined;
 
@@ -22,15 +23,18 @@ afterEach(async () => {
 const render = (value: string) =>
   act(() =>
     root?.render(
-      <FocusEditor
-        canSave
-        onChange={() => undefined}
-        onRequestClose={() => undefined}
-        onSave={() => undefined}
-        open
-        placeholder="Write"
-        title="Focus"
-        value={value}
+      <EffectView
+        component={FocusEditorView}
+        props={{
+          canSave: true,
+          cardLinks: undefined,
+          disabled: false,
+          open: true,
+          placeholder: "Write",
+          saveLabel: undefined,
+          title: "Focus",
+          value,
+        }}
       />
     )
   );

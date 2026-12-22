@@ -5,7 +5,6 @@ import * as Html from "effect/ui/html/Html";
 import * as UiSchema from "effect/ui/UiSchema";
 import { Plus, Sparkles, X } from "vadivam";
 import { buttonVariants } from "@/components/ui/buttonVariants";
-import { EffectView } from "@/components/ui/EffectView";
 import { Icon } from "@/components/ui/Icon";
 import { cardTagCommands } from "@/lib/cardTagCommands";
 import {
@@ -17,7 +16,6 @@ import {
   TagEdits,
   TaggedCard,
 } from "@/lib/cardTagEdits";
-import type { ClientCard } from "@/lib/cardTypes";
 import { I18n, type Translations } from "@/lib/i18n";
 import { translateServerMessage } from "@/lib/serverErrors";
 import { fieldClass, tagDialog, tagInputClass } from "./tagDialog";
@@ -133,7 +131,7 @@ function tagField(
 }
 
 /** Adds and removes one card's tags. */
-const CardTags = Html.component({
+export const CardTags = Html.component({
   name: "TagManagement",
   model: TagEdits,
   props: Props,
@@ -201,29 +199,3 @@ const CardTags = Html.component({
     },
   })
   .pipe(Component.provide(cardTagCommands));
-
-export function TagManagementModal({
-  card,
-  onOpenChange,
-  open,
-}: {
-  card: Pick<ClientCard, "aiTags" | "id" | "isHidden" | "tags"> | null;
-  onOpenChange: (open: boolean) => void;
-  open: boolean;
-}) {
-  return (
-    <EffectView
-      component={CardTags}
-      onEmit={() => onOpenChange(false)}
-      props={{
-        card: card && {
-          aiTags: card.aiTags ?? [],
-          id: card.id,
-          isHidden: Boolean(card.isHidden),
-          tags: card.tags ?? [],
-        },
-        open,
-      }}
-    />
-  );
-}

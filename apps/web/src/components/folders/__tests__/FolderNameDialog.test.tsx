@@ -27,7 +27,10 @@ mock.module("@/components/ui/toast", () => ({
 
 const { act } = await import("react");
 const { createRoot } = await import("react-dom/client");
-const { FolderNameDialog } = await import("../FolderNameDialog");
+const { EffectView } = await import("@/components/ui/EffectView");
+const { FolderDialog } = await import("../FolderDialog");
+
+const blank = { focusQuery: false, folder: null, query: null, queryNote: null };
 
 let root: Root | undefined;
 
@@ -78,7 +81,10 @@ async function render(target: ReturnType<typeof folder> | null = folder()) {
   await act(() =>
     root?.render(
       <transport.Provider>
-        <FolderNameDialog folder={target} onOpenChange={() => undefined} open />
+        <EffectView
+          component={FolderDialog}
+          props={{ ...blank, folder: target, open: true }}
+        />
       </transport.Provider>
     )
   );
@@ -118,7 +124,7 @@ const save = () =>
     await transport.settle();
   });
 
-describe("FolderNameDialog rules", () => {
+describe("FolderDialog rules", () => {
   test("warns about a hidden tag still being typed, since Save adds it", async () => {
     await render();
     await act(() => {
@@ -259,10 +265,9 @@ test("saved rules tell how their run went, also once closed, and undo it", async
   await act(() =>
     root?.render(
       <transport.Provider>
-        <FolderNameDialog
-          folder={null}
-          onOpenChange={() => undefined}
-          open={false}
+        <EffectView
+          component={FolderDialog}
+          props={{ ...blank, open: false }}
         />
       </transport.Provider>
     )
@@ -284,11 +289,14 @@ test("a new smart folder suggests a name, and reopening starts over", async () =
   const saved = mock();
   const dialog = (open: boolean, query: string) => (
     <transport.Provider>
-      <FolderNameDialog
-        onOpenChange={() => undefined}
-        onSaved={saved}
-        open={open}
-        query={query}
+      <EffectView
+        component={FolderDialog}
+        onEmit={(event) => {
+          if (event._tag === "Saved") {
+            saved({ id: event.id, name: event.name });
+          }
+        }}
+        props={{ ...blank, open, query }}
       />
     </transport.Provider>
   );

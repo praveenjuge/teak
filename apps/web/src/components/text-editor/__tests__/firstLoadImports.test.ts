@@ -48,9 +48,8 @@ const source = (path: string) => join(import.meta.dir, "../../..", path);
 
 describe("the first page load", () => {
   test.each([
-    "screens/CardsScreen.tsx",
+    "screens/LibraryScreen.ts",
     "components/text-editor/noteCapture.ts",
-    "components/lazyDialogs.ts",
   ])("%s reaches the rich editor only through a lazy import", (entry) => {
     expect(staticTiptapImports(source(entry))).toEqual([]);
   });

@@ -1,4 +1,4 @@
-import { Effect, Schema } from "effect";
+import { Schema } from "effect";
 import * as Atom from "effect/reactivity/Atom";
 import * as Component from "effect/ui/Component";
 import * as Html from "effect/ui/html/Html";
@@ -6,15 +6,13 @@ import * as UiAtom from "effect/ui/UiAtom";
 import * as UiSchema from "effect/ui/UiSchema";
 import { recorderAtom } from "@/components/forms/recorder";
 import { LibraryShortcuts } from "@/components/shortcuts";
-import { onlineRetry } from "@/lib/onlineRetry";
+import { loadPart } from "@/lib/loadPart";
 import { SkipToContent } from "./SkipToContent";
 
 const RecordingDialog = Component.lazy("RecordingDialog", () =>
-  Effect.runPromise(
-    Effect.tryPromise(() => import("../forms/RecordingDialog")).pipe(
-      Effect.retry(onlineRetry),
-      Effect.map((module) => module.RecordingDialog)
-    )
+  loadPart(
+    () => import("../forms/RecordingDialog"),
+    (module) => module.RecordingDialog
   )
 );
 

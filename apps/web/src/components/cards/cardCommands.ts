@@ -5,7 +5,7 @@ import { cardFileFormat } from "@/lib/cardTypes";
 import { prefetchCardModalMedia } from "@/lib/prefetchCardMedia";
 import { cardQueries } from "@/lib/queries/cards";
 import { pendingUploads } from "@/lib/upload/pendingUploads";
-import { preloadCardModal } from "../card-modal/LazyCardModal";
+import { preloadOpenCard } from "../card-modal/loadOpenCard";
 import {
   prefetchFileTextPreview,
   previewsAsText,
@@ -39,7 +39,7 @@ export class WarmCard extends Command.Service<WarmCard>()("cards/Warm", {
             previewsAsText(cardFileFormat(rest));
           return Effect.all(
             [
-              loaded(preloadCardModal),
+              preloadOpenCard,
               Effect.sync(() => prefetchCardModalMedia({ ...rest, fileUrl })),
               asText
                 ? loaded(() =>

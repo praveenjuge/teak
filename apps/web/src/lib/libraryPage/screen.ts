@@ -1,0 +1,166 @@
+import { Context, Effect, Option, Schedule, Stream } from "effect";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
+import { isOptimisticCard } from "@/components/cards/types";
+import { addSharedText, requestFocus } from "@/components/forms/composerState";
+import { makeGridFocus } from "@/components/grids/gridFocus";
+import { focusRevisitDeck } from "@/components/revisit/focusRevisitDeck";
+import { focusedElement, giveFocusBack } from "@/hooks/useReturnFocus";
+import { type AppStore, appStoreAtom } from "@/lib/appStore/store";
+import { StoreService } from "@/lib/appStore/ui";
+import { takeSharedFilesFor } from "@/lib/share/offerSharedFiles";
+import { type LibraryPlace, makeLibraryAddress } from "./address";
+import { makeLibraryPage } from "./index";
+
+export const placeKey = ({ folderId, view }: LibraryPlace) =>
+  JSON.stringify([view, folderId ?? null]);
+
+const cardGone = Effect.sync(
+  () => document.querySelector("[data-card-frame]") === null
+).pipe(
+  Effect.repeat({
+    schedule: Schedule.spaced("16 millis"),
+    until: (gone) => gone,
+  })
+);
+
+const makeScreen = (get: Atom.AtomContext, store: AppStore, key: string) => {
+  const [view, folderId] = JSON.parse(key) as [
+    LibraryPlace["view"],
+    string | null,
+  ];
+  const { registry } = store;
+  const address = makeLibraryAddress(registry, {
+    folderId: folderId ?? undefined,
+    view,
+  });
+  const page = makeLibraryPage(store, registry.get(address.inputAtom), () => ({
+    navigateView: address.navigateView,
+    readUrl: address.readUrl,
+    switchCard: address.switchCard,
+    writeUrl: address.writeUrl,
+  }));
+  const gridFocus = makeGridFocus();
+  /** What had the focus before the open card took it. */
+  let focused: HTMLElement | null = null;
+  let openCardId = registry.get(address.inputAtom).selectedCardId;
+  // The page and its URL move together, before anything draws them.
+  get.subscribe(address.inputAtom, (input) => {
+    if (openCardId === null && input.selectedCardId !== null) {
+      focused = focusedElement();
+    }
+    openCardId = input.selectedCardId;
+    page.update(input);
+  });
+  const gridIdsAtom = Atom.make((read) =>
+    JSON.stringify(
+      read(page.viewAtom)
+        .body.grid.cards.map(({ id }) => id as string)
+        .filter((id) => !isOptimisticCard(id))
+    )
+  );
+  const follow = <A, E, R>(
+    atom: Atom.Atom<A>,
+    act: (now: A) => Effect.Effect<unknown, E, R>
+  ) =>
+    Atom.toStream(atom).pipe(
+      Stream.changes,
+      Stream.runForEach(act),
+      Effect.forkScoped
+    );
+
+  const cardIdAtom = Atom.make(
+    (read) => read(address.inputAtom).selectedCardId
+  );
+  let closing: string | null = null;
+  /**
+   * Gives the focus back after a card. Its dialog or the outline before it
+   * can be closing, or be gone before it says it closed, so this waits until
+   * neither is on the page.
+   */
+  const followCard = (cardId: string | null) => {
+    const left = closing;
+    closing = cardId;
+    return cardId !== null || left === null
+      ? Effect.void
+      : Effect.andThen(
+          cardGone,
+          Effect.sync(() => {
+            const deck = registry.get(page.viewAtom).revisit.open;
+            if (!(deck ? focusRevisitDeck() : gridFocus.returnTo(left))) {
+              giveFocusBack(focused);
+            }
+            focused = null;
+          })
+        );
+  };
+
+  return {
+    address,
+    gridFocus,
+    page,
+    /** What follows from the page while it's open. */
+    run: Effect.all(
+      [
+        page.run,
+        Atom.toStream(cardIdAtom).pipe(
+          Stream.changes,
+          Stream.switchMap((id) => Stream.fromEffectDrain(followCard(id))),
+          Stream.runDrain,
+          Effect.forkScoped
+        ),
+        follow(gridIdsAtom, (ids) =>
+          Effect.sync(() => gridFocus.shows(JSON.parse(ids) as string[]))
+        ),
+        address.draft ? addSharedText(address.draft) : Effect.void,
+        // Clearing the request can redraw the composer, so the focus goes
+        // there once the URL has changed.
+        follow(address.focusComposerAtom, (asked) =>
+          asked
+            ? Effect.andThen(address.focusedComposer, requestFocus)
+            : Effect.void
+        ),
+        follow(address.sharedFilesAtom, takeSharedFilesFor),
+      ],
+      { discard: true }
+    ).pipe(
+      Effect.provideContext(
+        Context.make(AtomRegistry.AtomRegistry, registry).pipe(
+          Context.add(StoreService, store)
+        )
+      )
+    ),
+    /** What the screen draws. */
+    shownAtom: Atom.readable((read) => {
+      const { selectedCardId } = read(address.inputAtom);
+      const before = Option.getOrNull(
+        read.self<{ readonly showsCards: boolean }>()
+      );
+      return {
+        ...read(page.viewAtom),
+        cardId: selectedCardId,
+        openCard: address.openCard,
+        /** A card was open here, so its dialog is drawn from then on. */
+        showsCards: selectedCardId !== null || before?.showsCards === true,
+        switchCard: address.switchCard,
+      };
+    }),
+  };
+};
+
+export type LibraryScreenState = ReturnType<typeof makeScreen>;
+
+/** One library page while it's open, by its `placeKey`. */
+export const screenAtom = Atom.family((key: string) =>
+  Atom.readable((get): LibraryScreenState | null => {
+    const store = get(appStoreAtom);
+    return store ? makeScreen(get, store, key) : null;
+  })
+);
+
+export const shownAtom = Atom.family((key: string) =>
+  Atom.make((get) => {
+    const screen = get(screenAtom(key));
+    return screen && get(screen.shownAtom);
+  })
+);

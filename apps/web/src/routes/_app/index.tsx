@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { loadStreamedPageQueries } from "@/lib/pageQueries";
 import { titleHead } from "@/lib/pageTitle";
-import { LibraryScreen } from "@/screens/LibraryScreen";
+import { LibraryRoute } from "@/screens/LibraryRoute";
 import { StreamedLibraryPage } from "@/screens/StreamedLibraryPage";
 
 export const Route = createFileRoute("/_app/")({
@@ -13,7 +13,7 @@ export const Route = createFileRoute("/_app/")({
 function LibraryPage() {
   return (
     <StreamedLibraryPage load={Route.useLoaderData()}>
-      <LibraryScreen />
+      <LibraryRoute />
     </StreamedLibraryPage>
   );
 }

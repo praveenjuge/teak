@@ -7,9 +7,10 @@ import * as UiSchema from "effect/ui/UiSchema";
 import { kbdClass } from "@/components/ui/partStyles";
 import { keyName } from "@/lib/appCommands";
 import { dataOf, skipToken } from "@/lib/appStore/store";
-import { detached, shareQueries } from "@/lib/appStore/ui";
+import { detached, StoreService, shareQueries } from "@/lib/appStore/ui";
+import { makeCardRunner } from "@/lib/cardRunner";
 import type { CardsSearchQueryArgs } from "@/lib/cardsSearchState";
-import { I18n, type Translations } from "@/lib/i18n";
+import { currentTranslations, I18n, type Translations } from "@/lib/i18n";
 import { REVISIT_KEYS } from "@/lib/keyboardShortcuts";
 import { cardQueries } from "@/lib/queries/cards";
 import { CardTile } from "../cards/CardTile";
@@ -139,16 +140,30 @@ export class ChangeArchived extends Command.Service<ChangeArchived>()(
     success: Message,
   }
 ) {
-  /** `change` answers whether the card changed. */
-  static readonly layerOf = (
-    change: (cardId: string, archived: boolean) => Effect.Effect<boolean>
-  ) =>
-    this.toLayer(({ archived, cardId, round }) =>
-      // Leaving the deck doesn't take back the archive just made.
-      detached(change(cardId, archived)).pipe(
-        Effect.map((ok) => Message.Changed({ archived, cardId, ok, round }))
-      )
-    );
+  /** With the app's own archive action and its toasts. */
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const store = yield* StoreService;
+      const words = yield* currentTranslations;
+      const runner = makeCardRunner(store, words);
+      return ({ archived, cardId, round }) =>
+        // Leaving the deck doesn't take back the archive just made.
+        detached(
+          archived
+            ? runner.runBulk("archive", [cardId])
+            : runner.runBulk("unarchive", [cardId], { silent: true })
+        ).pipe(
+          Effect.map(({ failedIds }) =>
+            Message.Changed({
+              archived,
+              cardId,
+              ok: failedIds.length === 0,
+              round,
+            })
+          )
+        );
+    })
+  );
 }
 
 const LiveCard = shareQueries("RevisitCard", (id: string) =>

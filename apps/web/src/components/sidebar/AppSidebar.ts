@@ -1,4 +1,4 @@
-import { Effect, Schema } from "effect";
+import { Schema } from "effect";
 import * as Command from "effect/ui/Command";
 import * as Component from "effect/ui/Component";
 import * as Html from "effect/ui/html/Html";
@@ -9,16 +9,14 @@ import { dataOf } from "@/lib/appStore/store";
 import { withApp } from "@/lib/appStore/ui";
 import { Folders } from "@/lib/folderCommands";
 import type { FolderSummary } from "@/lib/folders";
-import { onlineRetry } from "@/lib/onlineRetry";
+import { loadPart } from "@/lib/loadPart";
 import { sidebarRequests } from "./SidebarNav";
 import { SidebarPanel } from "./SidebarPanel";
 
 const FolderDialog = Component.lazy("FolderDialog", () =>
-  Effect.runPromise(
-    Effect.tryPromise(() => import("../folders/FolderDialog")).pipe(
-      Effect.retry(onlineRetry),
-      Effect.map((module) => module.FolderDialog)
-    )
+  loadPart(
+    () => import("../folders/FolderDialog"),
+    (module) => module.FolderDialog
   )
 );
 

@@ -5,27 +5,10 @@ import type { Root } from "react-dom/client";
 GlobalRegistrator.register({ url: "http://localhost:3000/" });
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
-const { TestRouter } = await import("@/__tests__/helpers/router");
 const { act } = await import("react");
 const { createRoot } = await import("react-dom/client");
-const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
-const transport = await createAppTransport();
-const { CardsScreen } = await import("../CardsScreen");
-const { libraryUrlProps } = await import("./helpers/libraryUrl");
-const { runComposer } = await import("../../components/forms/composerState");
-const { Running } = await import("@/__tests__/helpers/Running");
-
-function SignedInLibrary() {
-  return (
-    <CardsScreen
-      {...libraryUrlProps()}
-      onCloseCard={() => undefined}
-      onOpenCard={() => undefined}
-      selectedCardId={null}
-      view="all"
-    />
-  );
-}
+const { createLibrary } = await import("./helpers/library");
+const { Library, transport } = await createLibrary();
 
 let root: Root | undefined;
 
@@ -62,17 +45,7 @@ test("goes from loading to the cards without showing an empty library", async ()
   }).observe(container, { childList: true, subtree: true });
 
   root = createRoot(container);
-  await act(() =>
-    root?.render(
-      <TestRouter>
-        <transport.Provider>
-          <Running effect={runComposer}>
-            <SignedInLibrary />
-          </Running>
-        </transport.Provider>
-      </TestRouter>
-    )
-  );
+  await act(() => root?.render(<Library />));
 
   await act(() =>
     transport.reply("listLibraryCards", {

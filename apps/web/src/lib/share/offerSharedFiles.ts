@@ -1,14 +1,13 @@
 import { Effect, Option } from "effect";
-import { useRef } from "react";
 import { toast } from "@/components/ui/toast";
 import { MANUAL_CLOSE_TOAST_OPTIONS } from "@/constants/toast";
 import type { AppServices } from "@/lib/appStore/ui";
-import { useAppScoped } from "@/lib/appStore/useAppEffects";
 import { currentTranslations } from "@/lib/i18n";
 import { fire } from "@/lib/scoped";
-import { discardSharedFiles, takeSharedFiles } from "@/lib/share/sharedFiles";
+
 import { readNow, removeNow, storedKey, Text, writeNow } from "@/lib/storage";
 import { enqueueFiles } from "@/lib/upload/uploads";
+import { discardSharedFiles, takeSharedFiles } from "./sharedFiles";
 
 const isInstalledAppWindow = () =>
   typeof window !== "undefined" &&
@@ -67,15 +66,14 @@ const offerSharedFiles = (shareId: string) =>
     });
   });
 
-/** Takes in the files another app shared, named by the page's address. */
-export function useSharedFiles(id: string | null) {
-  const handled = useRef<string | null>(null);
-  useAppScoped(() => {
+/**
+ * Takes in the files another app shared, named by the page's address, or the
+ * ones someone was asked about before the page reloaded.
+ */
+export const takeSharedFilesFor = (id: string | null) =>
+  Effect.suspend(() => {
     const shareId = id ?? readPendingShare();
-    if (!shareId || handled.current === shareId) {
-      return Effect.void;
-    }
-    handled.current = shareId;
-    return Effect.forkDetach(offerSharedFiles(shareId));
-  }, [id]);
-}
+    return shareId
+      ? Effect.asVoid(Effect.forkDetach(offerSharedFiles(shareId)))
+      : Effect.void;
+  });
