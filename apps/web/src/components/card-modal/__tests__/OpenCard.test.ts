@@ -739,8 +739,10 @@ for (const [notesAre, saves] of [
           })
         );
         yield* show({ cardId: card.id, open: true });
+        const kept = saves ? "New note" : "Old note";
+        yield* until(() => notes().value === kept);
         expect(field("Markdown content").value).toBe("A note");
-        expect(notes().value).toBe(saves ? "New note" : "Old note");
+        expect(notes().value).toBe(kept);
       })
   );
 }

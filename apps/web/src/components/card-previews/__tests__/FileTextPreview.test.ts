@@ -144,6 +144,8 @@ describe("file text previews", () => {
             maxBytes: 5,
           })
         ).toBeNull();
+        // The stream hears it a moment after the answer.
+        yield* Effect.sleep(1);
         expect(cancelled).toBe(true);
       })
   );
