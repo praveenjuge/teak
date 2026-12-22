@@ -52,7 +52,6 @@ import { LazyRevisitDeck } from "../components/revisit/LazyRevisitDeck";
 import { type GridCardAction, useCardActions } from "../hooks/useCardActions";
 import type { CloseCardOptions } from "../hooks/useCardQueryParamState";
 import { useCardStepping } from "../hooks/useCardStepping";
-import { useCardTagEditor } from "../hooks/useCardTagEditor";
 import { useDocumentTitle } from "../hooks/useDocumentTitle";
 import { useFirstGridPageTiming } from "../hooks/useFirstGridPageTiming";
 import { useFolders } from "../hooks/useFolders";
@@ -423,8 +422,6 @@ export function CardsScreen({
     [displayCards, liveTagManagementCard, tagManagementCardId]
   );
 
-  const tagEditor = useCardTagEditor(tagManagementCard);
-
   const [openOrigin, setOpenOrigin] = useState<{
     cardId: string;
     origin: CardOpenOrigin;
@@ -775,15 +772,13 @@ export function CardsScreen({
       />
 
       <TagManagementModal
-        aiTags={tagManagementCard?.aiTags || []}
-        editor={tagEditor}
+        card={tagManagementCard}
         onOpenChange={(open) => {
           if (!open) {
             setTagManagementCardId(null);
           }
         }}
         open={!!tagManagementCardId}
-        userTags={tagManagementCard?.tags || []}
       />
     </>
   );

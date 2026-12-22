@@ -1,58 +1,71 @@
-import { useTranslations } from "@teak/i18n/react";
+import type { TeakTranslator } from "@teak/i18n";
 import { Schema } from "effect";
+import * as Component from "effect/ui/Component";
 import * as Html from "effect/ui/html/Html";
 import * as UiSchema from "effect/ui/UiSchema";
 import { Plus, Sparkles, X } from "vadivam";
 import { buttonVariants } from "@/components/ui/buttonVariants";
 import { EffectView } from "@/components/ui/EffectView";
 import { Icon } from "@/components/ui/Icon";
-import type { CardTagEditor } from "@/hooks/useCardTagEditor";
+import {
+  cardTagCommands,
+  RemoveAiTag,
+  SetCardTags,
+  TellAlreadyTagged,
+} from "@/lib/cardTagCommands";
+import { addTagToCard, tagsWithout } from "@/lib/cardTags";
+import type { ClientCard } from "@/lib/cardTypes";
+import { I18n, type Translations } from "@/lib/i18n";
+import { translateServerMessage } from "@/lib/serverErrors";
 import { fieldClass, tagDialog, tagInputClass } from "./tagDialog";
 
 const TAG_CHIP_CLASS =
   "inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-l-full border border-r-0 bg-background px-3 font-medium text-sm has-[>svg]:px-2.5 dark:border-input dark:bg-input/30 [&_svg]:size-4 [&_svg]:shrink-0";
 
-interface TagManagementModalProps {
-  aiTags: string[];
-  editor: Pick<
-    CardTagEditor,
-    "addTag" | "error" | "input" | "removeAiTag" | "removeTag" | "setInput"
-  >;
-  onOpenChange: (open: boolean) => void;
-  open: boolean;
-  userTags: string[];
-}
-
-const Action = UiSchema.TaggedEnum({
-  Close: {},
+const Message = UiSchema.TaggedEnum({
+  Added: {},
+  ChangedCard: {},
+  ChangedTags: {},
+  ClickedClose: {},
+  ClickedRemove: { ai: Schema.Boolean, tag: Schema.String },
+  SentTags: { saved: Schema.Boolean, tags: Schema.Array(Schema.String) },
   Typed: { value: Schema.String },
-  Add: {},
-  Remove: { tag: Schema.String, ai: Schema.Boolean },
 });
-const Tags = Schema.Array(
-  Schema.Struct({ name: Schema.String, remove: Schema.String })
-);
+const Close = Schema.TaggedStruct("Close", {});
+const Tags = Schema.Array(Schema.String);
 const Props = Schema.Struct({
+  /**
+   * Null while the card is unknown: nothing is written then, since a whole
+   * new tag list would replace the tags it has.
+   */
+  card: Schema.NullOr(
+    Schema.Struct({
+      aiTags: Tags,
+      id: Schema.String,
+      isHidden: Schema.Boolean,
+      tags: Tags,
+    })
+  ),
   open: Schema.Boolean,
-  title: Schema.String,
-  close: Schema.String,
-  addLabel: Schema.String,
-  placeholder: Schema.String,
-  addTag: Schema.String,
-  yourTags: Schema.String,
-  teakTags: Schema.String,
-  empty: Schema.String,
+});
+const Model = Schema.Struct({
   error: Schema.NullOr(Schema.String),
   input: Schema.String,
-  userTags: Tags,
-  aiTags: Tags,
+  /** The tags last sent, until the card shows them. */
+  pending: Schema.NullOr(Tags),
 });
-type H = Html.H<typeof Action.Type>;
-function chips(h: H, tags: typeof Tags.Type, title: string, ai: boolean) {
+const empty: typeof Model.Type = { error: null, input: "", pending: null };
+type H = Html.H<typeof Message.Type>;
+type T = TeakTranslator<"modals.tagManagement">;
+
+const sameTags = (a: readonly string[], b: readonly string[]) =>
+  a.length === b.length && a.every((tag, index) => tag === b[index]);
+
+function chips(h: H, tags: readonly string[], t: T, ai: boolean) {
   if (!tags.length) {
     return;
   }
-  const buttons = tags.map(({ name, remove }) =>
+  const buttons = tags.map((name) =>
     h.div
       .key(name)
       .class("inline-flex")
@@ -61,31 +74,40 @@ function chips(h: H, tags: typeof Tags.Type, title: string, ai: boolean) {
         h.button
           .attrs({
             type: "button",
-            "aria-label": remove,
+            "aria-label": t(ai ? "removeTeakTag" : "removeUserTag", {
+              tag: name,
+            }),
             "data-slot": "button",
           })
           .class(
             buttonVariants({ size: "sm", variant: "outline" }),
             "rounded-l-none"
           )
-          .on("click", Action.Remove({ tag: name, ai }))
+          .on("click", Message.ClickedRemove({ ai, tag: name }))
           .children(Icon(h, X))
       )
   );
   return h.div
     .key(ai ? "teak" : "user")
     .children(
-      h.h3.class("text-sm leading-none font-medium").children(title),
+      h.h3
+        .class("text-sm leading-none font-medium")
+        .children(t(ai ? "teakTags" : "yourTags")),
       h.div.class("mt-2 flex flex-wrap gap-2").children(buttons)
     );
 }
-function tagField(h: H, p: typeof Props.Type) {
-  const hasTag = Boolean(p.input.trim());
+function tagField(
+  h: H,
+  { input, error }: typeof Model.Type,
+  i18n: Translations
+) {
+  const t = i18n.t("modals.tagManagement");
+  const hasTag = Boolean(input.trim());
   return h.div.children(
     h.label
       .attr("for", "new-tag")
       .class("text-sm/none font-medium flex items-center gap-2 select-none")
-      .children(p.addLabel),
+      .children(t("addLabel")),
     h.div.class("mt-2 flex gap-2").children(
       h.input
         .attrs({
@@ -93,116 +115,154 @@ function tagField(h: H, p: typeof Props.Type) {
           "data-slot": "input",
           autofocus: "",
           maxlength: "100",
-          placeholder: p.placeholder,
+          placeholder: t("placeholder"),
         })
         .class(fieldClass, tagInputClass, "flex-1")
-        .value(p.input)
-        .on("input", ({ value }) => Action.Typed({ value }))
+        .value(input)
+        .on("input", ({ value }) => Message.Typed({ value }))
         .on(
           "keydown",
           ({ key, composing }: Html.KeyPayload) =>
-            !composing && key === "Enter" && hasTag ? Action.Add() : undefined,
+            !composing && key === "Enter" && hasTag
+              ? Message.Added()
+              : undefined,
           { preventDefault: true }
         ),
       h.button
         .attrs({
           type: "button",
-          "aria-label": p.addTag,
+          "aria-label": t("addTag"),
           "data-slot": "button",
         })
         .class(buttonVariants({ size: "icon" }))
         .disabled(!hasTag)
-        .on("click", Action.Add())
+        .on("click", Message.Added())
         .children(Icon(h, Plus))
     ),
-    p.error &&
+    error &&
       h.p
         .attr("role", "alert")
         .class("text-destructive mt-2 text-sm")
-        .children(p.error)
+        .children(translateServerMessage(i18n.t("errors"), error))
   );
 }
-const Editor = Html.component({
+
+/** Adds and removes one card's tags. */
+const CardTags = Html.component({
   name: "TagManagement",
-  model: Schema.Struct({}),
+  model: Model,
   props: Props,
-  message: Action,
-  events: Action,
-}).make({
-  init: () => ({}),
-  update: ($, action) => $.emit(action),
-  view: (h) => {
-    const p = h.props;
-    return tagDialog(h, p, Action.Close(), () =>
-      h.div
-        .class("space-y-4")
-        .children(
-          tagField(h, p),
-          chips(h, p.userTags, p.yourTags, false),
-          chips(h, p.aiTags, p.teakTags, true),
-          !(p.userTags.length || p.aiTags.length) &&
-            h.div
-              .class("text-muted-foreground py-4 text-center")
-              .children(h.p.children(p.empty))
-        )
-    );
-  },
-});
-export function TagManagementModal({
-  aiTags,
-  editor,
-  open,
-  onOpenChange,
-  userTags,
-}: TagManagementModalProps) {
-  const t = useTranslations("modals.tagManagement");
-  const ui = useTranslations("ui");
-  function onEmit(action: typeof Action.Type) {
-    switch (action._tag) {
-      case "Close":
-        onOpenChange(false);
-        return;
-      case "Typed":
-        editor.setInput(action.value);
-        return;
-      case "Add":
-        editor.addTag();
-        return;
-      case "Remove":
-        if (action.ai) {
-          editor.removeAiTag(action.tag);
-        } else {
-          editor.removeTag(action.tag);
+  message: Message,
+  events: Close,
+  reads: { i18n: I18n },
+})
+  .make({
+    init: () => empty,
+    onPropsChange: ({ card }, { card: before }) => {
+      if (card?.id !== before?.id) {
+        return Message.ChangedCard();
+      }
+      return card && before && !sameTags(card.tags, before.tags)
+        ? Message.ChangedTags()
+        : undefined;
+    },
+    update: {
+      Added: ($) => {
+        const { card } = $.props;
+        if (!card) {
+          return $.model;
         }
-        return;
-      default:
-        return;
-    }
-  }
+        const tags = $.model.pending ?? card.tags;
+        const result = addTagToCard({ ...card, tags }, $.model.input);
+        switch (result.kind) {
+          case "exists":
+            return $.evolve({ error: null, input: "" }).run(
+              TellAlreadyTagged.make({ tag: result.existing })
+            );
+          case "invalid":
+            return $.evolve({ error: result.message });
+          case "add":
+            return $.set({ error: null, input: "", pending: result.tags }).run(
+              SetCardTags.make({
+                cardId: card.id,
+                hiddenBy: result.hides ? result.tag : null,
+                tags: result.tags,
+              })
+            );
+          default:
+            return $.model;
+        }
+      },
+      ChangedCard: ($) => $.set(empty),
+      ChangedTags: ($) => $.evolve({ pending: null }),
+      ClickedClose: ($) => $.emit(Close.make({})),
+      ClickedRemove: ($, { ai, tag }) => {
+        const { card } = $.props;
+        if (!card) {
+          return $.model;
+        }
+        if (ai) {
+          return $.run(RemoveAiTag.make({ cardId: card.id, tag }));
+        }
+        const tags = tagsWithout($.model.pending ?? card.tags, [tag]);
+        return $.evolve({ error: null, pending: tags }).run(
+          SetCardTags.make({ cardId: card.id, hiddenBy: null, tags })
+        );
+      },
+      SentTags: ($, { saved, tags }) =>
+        !saved && $.model.pending && sameTags($.model.pending, tags)
+          ? $.evolve({ pending: null })
+          : $.model,
+      Typed: ($, { value }) => $.evolve({ error: null, input: value }),
+    },
+    view: (h, model) => {
+      const { card, open } = h.props;
+      const { i18n } = h.reads;
+      const t = i18n.t("modals.tagManagement");
+      const tags = card?.tags ?? [];
+      const aiTags = card?.aiTags ?? [];
+      return tagDialog(
+        h,
+        { close: i18n.t("ui")("close"), open, title: t("title") },
+        Message.ClickedClose(),
+        () =>
+          h.div
+            .class("space-y-4")
+            .children(
+              tagField(h, model, i18n),
+              chips(h, tags, t, false),
+              chips(h, aiTags, t, true),
+              !(tags.length || aiTags.length) &&
+                h.div
+                  .class("text-muted-foreground py-4 text-center")
+                  .children(h.p.children(t("empty")))
+            )
+      );
+    },
+  })
+  .pipe(Component.provide(cardTagCommands));
+
+export function TagManagementModal({
+  card,
+  onOpenChange,
+  open,
+}: {
+  card: Pick<ClientCard, "aiTags" | "id" | "isHidden" | "tags"> | null;
+  onOpenChange: (open: boolean) => void;
+  open: boolean;
+}) {
   return (
     <EffectView
-      component={Editor}
-      onEmit={onEmit}
+      component={CardTags}
+      onEmit={() => onOpenChange(false)}
       props={{
+        card: card && {
+          aiTags: card.aiTags ?? [],
+          id: card.id,
+          isHidden: Boolean(card.isHidden),
+          tags: card.tags ?? [],
+        },
         open,
-        title: t("title"),
-        close: ui("close"),
-        addLabel: t("addLabel"),
-        placeholder: t("placeholder"),
-        addTag: t("addTag"),
-        yourTags: t("yourTags"),
-        teakTags: t("teakTags"),
-        empty: t("empty"),
-        error: editor.error,
-        input: editor.input,
-        userTags: userTags.map((tag) => ({
-          name: tag,
-          remove: t("removeUserTag", { tag }),
-        })),
-        aiTags: aiTags.map((tag) => ({
-          name: tag,
-          remove: t("removeTeakTag", { tag }),
-        })),
       }}
     />
   );
