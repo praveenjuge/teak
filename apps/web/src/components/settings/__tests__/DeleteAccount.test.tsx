@@ -116,4 +116,8 @@ test("a refused deletion says so, doesn't sign out, and can be tried again", asy
   );
   expect(signedOut).not.toHaveBeenCalled();
   expect(button("Delete account").disabled).toBe(false);
+  // Opened again, it starts without the last attempt's error.
+  await click("Cancel");
+  await click("Delete your account");
+  expect(document.querySelector('[role="alert"]')).toBeNull();
 });

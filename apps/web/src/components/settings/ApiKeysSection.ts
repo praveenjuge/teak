@@ -21,13 +21,14 @@ import { accountQueries } from "@/lib/queries/account";
 import { buttonVariants } from "../ui/buttonVariants";
 import { Confirmation } from "../ui/Confirmation";
 import { Icon } from "../ui/Icon";
+import { inputClass } from "../ui/partStyles";
+import { spinner } from "../ui/parts";
 import {
   dataRow,
   iconTile,
   listSkeleton,
   neighborOf,
   settingsCard,
-  spinner,
 } from "./settingsView";
 
 const API_DOCS_URL = "https://teakvault.com/docs/api";
@@ -282,9 +283,6 @@ const writeOf = Asked.match({
   RevokeAll: () => RevokeAllKeys.make(),
 });
 
-const inputClass =
-  "border-input selection:bg-primary selection:text-primary-foreground placeholder:text-muted-foreground dark:bg-input/30 focus-visible:border-ring focus-visible:ring-ring/50 flex w-full min-w-0 rounded-full border px-3 py-1 text-base transition-[color,box-shadow] outline-none focus-visible:ring-[3px] disabled:pointer-events-none disabled:opacity-50";
-
 function header(
   h: H,
   { busy, loading }: { busy: string | null; loading: boolean },
@@ -336,7 +334,7 @@ function nameField(
         maxlength: String(API_KEY_NAME_MAX_LENGTH),
         placeholder: t("namePlaceholder"),
       })
-      .class(inputClass, "h-8 bg-transparent sm:max-w-xs md:text-sm")
+      .class(inputClass, "h-8 sm:max-w-xs")
       .disabled(disabled)
       .value(name)
       .on("input", ({ value }) => Message.UpdatedName({ value }))
@@ -369,7 +367,7 @@ function revealed(
             readonly: "",
             autocomplete: "off",
           })
-          .class(inputClass, "bg-background h-9 font-mono md:text-xs")
+          .class(inputClass, "bg-background font-mono text-base md:text-xs")
           .value(Redacted.value(secret))
           .on("focus", Message.FocusedReveal({ id })),
         h.button
@@ -536,9 +534,8 @@ export const ApiKeysSection = Html.component({
           feedback: "keyRevoked",
           revoked: (ids) => [...ids, id],
         }).run(
-          HtmlCommand.focus(
-            next ? revokeButton.at(next) : createButton,
-            () => Message.Moved()
+          HtmlCommand.focus(next ? revokeButton.at(next) : createButton, () =>
+            Message.Moved()
           )
         );
       },
@@ -556,7 +553,7 @@ export const ApiKeysSection = Html.component({
       const t = i18n.t("settings.apiKeys");
       const keys = keysLeft(dataOf(h.reads.keys), model.revoked);
       const { asked, busy, feedback } = model;
-      const failure = feedback !== null && FAILURES.includes(feedback);
+      const failure = FAILURES.some((name) => name === feedback);
       const loading = keys === undefined;
       return settingsCard(
         h,

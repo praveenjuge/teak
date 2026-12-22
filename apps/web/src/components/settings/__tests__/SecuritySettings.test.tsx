@@ -191,6 +191,7 @@ test("Sign out other devices says how many went", async () => {
   expect(writes()).toEqual([["revokeOtherSessions", {}]]);
   expect(region("devices").textContent).not.toContain("Old laptop");
   expect(region("devices").textContent).toContain("Signed out 1 other device.");
+  expect(buttons("Sign out other devices", region("devices"))).toHaveLength(0);
 });
 
 test("Try again after a failed device refresh reads the list again, not the next page", async () => {

@@ -22,8 +22,10 @@ import {
   dialogViewport,
 } from "../ui/dialogStyles";
 import { Icon } from "../ui/Icon";
+import { inputClass } from "../ui/partStyles";
+import { spinner } from "../ui/parts";
 import { toast } from "../ui/toast";
-import { dataRow, settingsCard, spinner } from "./settingsView";
+import { dataRow, settingsCard } from "./settingsView";
 
 const FORM_ID = "delete-account-form";
 const Message = UiSchema.TaggedEnum({
@@ -142,9 +144,7 @@ function confirmation(
               "data-slot": "input",
               autocomplete: "off",
             })
-            .class(
-              "border-input selection:bg-primary selection:text-primary-foreground dark:bg-input/30 focus-visible:border-ring focus-visible:ring-ring/50 flex h-9 w-full min-w-0 rounded-full border bg-transparent px-3 py-1 text-base transition-[color,box-shadow] outline-none focus-visible:ring-[3px] md:text-sm"
-            )
+            .class(inputClass)
             .value(value)
             .on("input", ({ value }) => Message.Typed({ value }))
         )

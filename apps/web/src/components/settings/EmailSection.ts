@@ -16,8 +16,9 @@ import { I18n } from "@/lib/i18n";
 import { accountQueries } from "@/lib/queries/account";
 import { buttonVariants } from "../ui/buttonVariants";
 import { Icon } from "../ui/Icon";
+import { spinner } from "../ui/parts";
 import { formatRelativeTime } from "./importExportFormat";
-import { dataRow, iconTile, settingsCard, spinner } from "./settingsView";
+import { dataRow, iconTile, settingsCard } from "./settingsView";
 
 export const EmailSaving = shareQuery(
   "EmailSaving",

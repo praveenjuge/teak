@@ -25,12 +25,12 @@ import { accountQueries } from "@/lib/queries/account";
 import { signOut } from "@/lib/sign-out-client";
 import { buttonVariants } from "../ui/buttonVariants";
 import { Confirmation } from "../ui/Confirmation";
+import { spinner } from "../ui/parts";
 import {
   iconTile,
   listSkeleton,
   neighborOf,
   settingsList,
-  spinner,
 } from "./settingsView";
 
 const BROWSER_NAMES: Record<string, string> = {
@@ -351,6 +351,7 @@ function rowView(
 function othersView(
   h: H,
   { busy, others }: Model,
+  hasOthers: boolean,
   { t: translations }: Translations
 ) {
   const t = translations("settings.connections");
@@ -364,17 +365,19 @@ function othersView(
   };
   const failed = others?.result === "failed";
   return h.div.class("flex flex-col items-end gap-1 px-2 py-1.5").children(
-    button(h)
-      .class(
-        buttonVariants({ size: "sm", variant: "ghost" }),
-        "text-destructive hover:bg-destructive/10 hover:text-destructive"
-      )
-      .disabled(busy !== null)
-      .on("click", Message.ClickedOthers())
-      .children(
-        busy === OTHERS && spinner(h, translations("ui")("loading")),
-        t("signOutOthers")
-      ),
+    // Goes with the last other device; what was signed out stays said.
+    hasOthers &&
+      button(h)
+        .class(
+          buttonVariants({ size: "sm", variant: "ghost" }),
+          "text-destructive hover:bg-destructive/10 hover:text-destructive"
+        )
+        .disabled(busy !== null)
+        .on("click", Message.ClickedOthers())
+        .children(
+          busy === OTHERS && spinner(h, translations("ui")("loading")),
+          t("signOutOthers")
+        ),
     others &&
       h.p
         .class(
@@ -434,7 +437,8 @@ const ConnectionList = Html.component({
               asking: false,
               busy: asked,
               failed: false,
-              next: neighborOf(rowsLeft($.props, $.model) ?? [], asked)?.id ?? null,
+              next:
+                neighborOf(rowsLeft($.props, $.model) ?? [], asked)?.id ?? null,
             }).run(
               RemoveRow.make({
                 current: row.current,
@@ -474,7 +478,8 @@ const ConnectionList = Html.component({
       const devices = kind === "devices";
       const rows = rowsLeft(h.props, model);
       const { asked, busy } = model;
-      const hasOthers = devices && rows?.some(({ current }) => !current);
+      const hasOthers =
+        devices && (rows?.some(({ current }) => !current) ?? false);
       const confirm =
         asked === OTHERS
           ? hasOthers && {
@@ -503,7 +508,8 @@ const ConnectionList = Html.component({
           h.p
             .class("text-muted-foreground px-4 py-3 text-[13px] leading-5")
             .children(t(devices ? "noDevices" : "noApps")),
-        (hasOthers || (devices && model.others)) && othersView(h, model, i18n),
+        (hasOthers || (devices && model.others)) &&
+          othersView(h, model, hasOthers, i18n),
         more &&
           button(h)
             .class(

@@ -1,14 +1,7 @@
 import type * as Html from "effect/ui/html/Html";
 import type * as View from "effect/ui/View";
-import { LoaderCircle } from "vadivam";
 import { cn } from "@/lib/utils";
 import { Icon } from "../ui/Icon";
-
-export function spinner<M>(h: Html.H<M>, label: string) {
-  return h.span
-    .attrs({ role: "status", "aria-label": label })
-    .children(Icon(h, LoaderCircle, { class: "size-4 animate-spin" }));
-}
 
 /** One line of a Settings card; `labelId` makes its label the card's heading. */
 export function dataRow<M>(
