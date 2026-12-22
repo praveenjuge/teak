@@ -578,7 +578,7 @@ test("a PDF saved after its page was left still says so", async () => {
   root = undefined;
   await act(() => finish({ cardId: "doc_a", created: true }));
   await until(() => said.length > 0);
-  expect(said).toHaveLength(1);
+  expect(said.map(({ message }) => message)).toEqual(["PDF saved"]);
 });
 
 test("a refused picture upload says so and frees the controls", async () => {
