@@ -1,6 +1,15 @@
 import { afterAll, expect, mock, test } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 
+// Read with Bun's own streams, before happy-dom replaces them.
+const { prefetchFileTextPreview } = await import("../fileTextPreviewCache");
+await prefetchFileTextPreview({
+  cacheKey: "post",
+  fetchImpl: (() =>
+    Promise.resolve(new Response("The post."))) as unknown as typeof fetch,
+  fileUrl: "https://files.test/post.md",
+});
+
 if (!GlobalRegistrator.isRegistered) {
   GlobalRegistrator.register({ url: "http://localhost:3000" });
 }
@@ -11,8 +20,6 @@ const { renderToString } = await import("react-dom/server");
 const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
 const transport = await createAppTransport();
 const { ArticleReader } = await import("../ArticleReader");
-const { ArticleFooter } = await import("../ArticleReaderView");
-const { EffectView } = await import("../../ui/EffectView");
 afterAll(() => GlobalRegistrator.unregister());
 
 async function hydrate(view: React.ReactElement) {
@@ -68,21 +75,31 @@ test("a preparing article can fail, retry and disable repeated attempts", async 
 
 test("the archived original preserves its address and only intercepts primary and command clicks", async () => {
   const href = "https://example.com/post";
-  const open = mock(() => undefined);
+  const open = mock((_url: string) => null);
+  const browserOpen = window.open;
+  window.open = open as never;
   const { container, unmount } = await hydrate(
-    <EffectView
-      component={ArticleFooter}
-      onEmit={open}
-      props={{
-        archived: true,
-        href,
-        shortened: null,
-        savedFrom: "Saved · {link}Open{link}",
-      }}
-    />
+    <transport.Provider>
+      <ArticleReader
+        card={
+          {
+            archive: { capturedAt: 1 },
+            article: {
+              key: "post",
+              readingMinutes: 1,
+              textUrl: "https://files.test/post.md",
+            },
+            createdAt: 1,
+            id: "link",
+            type: "link",
+            url: href,
+          } as never
+        }
+      />
+    </transport.Provider>
   );
   try {
-    const anchor = container.querySelector("a");
+    const anchor = container.querySelector<HTMLAnchorElement>("footer a");
     if (!anchor) {
       throw new Error("Missing article link");
     }
@@ -111,7 +128,9 @@ test("the archived original preserves its address and only intercepts primary an
       );
     }
     expect(open).toHaveBeenCalledTimes(2);
+    expect(open.mock.calls[0]?.[0]).toEndWith("/open/link");
   } finally {
+    window.open = browserOpen;
     await unmount();
   }
 });

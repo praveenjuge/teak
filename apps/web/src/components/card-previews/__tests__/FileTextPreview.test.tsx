@@ -5,12 +5,39 @@ import { renderToStaticMarkup } from "react-dom/server";
 const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
 const transport = await createAppTransport();
 const renderMarkup = (node: ReactNode) =>
-  renderToStaticMarkup(<transport.Provider>{node}</transport.Provider>);
+  renderToStaticMarkup(<transport.Provider>{node}</transport.Provider>).replace(
+    / data-effect-state="[^"]*"/gu,
+    ""
+  );
+const renderSource = (code: string, language?: string) =>
+  renderMarkup(
+    <EffectView
+      component={SourceCode}
+      props={{ code, language: language ?? null }}
+    />
+  );
+const renderMarkdownFile = async (source: string) => {
+  const fileUrl = `https://files.test/${encodeURIComponent(source)}`;
+  await prefetchFileTextPreview({
+    cacheKey: fileUrl,
+    fetchImpl: (() =>
+      Promise.resolve(new Response(source))) as unknown as typeof fetch,
+    fileUrl,
+  });
+  return renderMarkup(
+    <FileTextPreview
+      fileUrl={fileUrl}
+      format={{ preview: "markdown" } as never}
+    />
+  );
+};
 
-const { SafeMarkdownPreview, SourceCodePreview } = await import(
-  "../FileTextPreview"
+const { EffectView } = await import("@/components/ui/EffectView");
+const { FileTextPreview } = await import("../FileTextPreview");
+const { SourceCode } = await import("../SourceCode");
+const { loadFileTextPreview, prefetchFileTextPreview } = await import(
+  "../fileTextPreviewCache"
 );
-const { loadFileTextPreview } = await import("../fileTextPreviewCache");
 const { grammarFor } = await import("../codeGrammars");
 const { highlightCode } = await import("../highlightCode");
 
@@ -36,9 +63,7 @@ describe("file text previews", () => {
   });
 
   test("the server renders code plain; colours come after hydration", () => {
-    const markup = renderMarkup(
-      <SourceCodePreview code="const element = <Button />;" language="tsx" />
-    );
+    const markup = renderSource("const element = <Button />;", "tsx");
 
     expect(markup).not.toContain("<span");
     expect(markup).not.toContain("<Button");
@@ -54,34 +79,25 @@ describe("file text previews", () => {
     "constructor",
     "toString",
   ])("renders %s source as inert plain text", (language) => {
-    const markup = renderMarkup(
-      <SourceCodePreview
-        code={"<script>alert(1)</script>\n"}
-        language={language}
-      />
-    );
+    const markup = renderSource("<script>alert(1)</script>\n", language);
 
     expect(markup).not.toContain("<script>");
     expect(markup).toContain("&lt;script&gt;alert(1)&lt;/script&gt;\n");
   });
 
   test("escapes source code instead of executing markup", () => {
-    const markup = renderMarkup(
-      <SourceCodePreview
-        code={'const value = "<script>alert(1)</script>";'}
-        language="tsx"
-      />
+    const markup = renderSource(
+      'const value = "<script>alert(1)</script>";',
+      "tsx"
     );
 
     expect(markup).not.toContain("<script>");
     expect(markup).toContain("&lt;");
   });
 
-  test("sanitizes Markdown HTML and unsafe links", () => {
-    const markup = renderMarkup(
-      <SafeMarkdownPreview
-        source={"# Safe\n<script>alert(1)</script>\n[bad](javascript:alert(1))"}
-      />
+  test("sanitizes Markdown HTML and unsafe links", async () => {
+    const markup = await renderMarkdownFile(
+      "# Safe\n<script>alert(1)</script>\n[bad](javascript:alert(1))"
     );
 
     expect(markup).toContain("Safe");
@@ -89,11 +105,9 @@ describe("file text previews", () => {
     expect(markup).not.toContain('href="javascript:');
   });
 
-  test("renders MDX as inert Markdown without a source disclosure", () => {
-    const markup = renderMarkup(
-      <SafeMarkdownPreview
-        source={'import Widget from "./Widget"\n\n<Widget />'}
-      />
+  test("renders MDX as inert Markdown without a source disclosure", async () => {
+    const markup = await renderMarkdownFile(
+      'import Widget from "./Widget"\n\n<Widget />'
     );
 
     expect(markup).not.toContain("<summary");
