@@ -23,8 +23,9 @@ test("opening the overflow by keyboard removes only the selected filter", async 
           hexFilters={[]}
           hueFilters={[]}
           keywordTags={["one", "two", "three", "four", "five"]}
+          onBackspace={noop}
           onClearAll={noop}
-          onKeyDown={noop}
+          onEnter={noop}
           onRemoveFilter={noop}
           onRemoveHexFilter={noop}
           onRemoveHueFilter={noop}

@@ -11,8 +11,9 @@ test("the search box takes no more than the URL and search backend keep", () => 
       hexFilters={[]}
       hueFilters={[]}
       keywordTags={[]}
+      onBackspace={noop}
       onClearAll={noop}
-      onKeyDown={noop}
+      onEnter={noop}
       onRemoveFilter={noop}
       onRemoveHexFilter={noop}
       onRemoveHueFilter={noop}
@@ -24,5 +25,5 @@ test("the search box takes no more than the URL and search backend keep", () => 
       styleFilters={[]}
     />
   );
-  expect(markup).toContain('maxLength="500"');
+  expect(markup).toContain('maxlength="500"');
 });

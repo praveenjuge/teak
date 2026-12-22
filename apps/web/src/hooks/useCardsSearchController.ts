@@ -10,7 +10,6 @@ import type {
   VisualStyle,
 } from "@teak/shared/constants";
 import { Effect } from "effect";
-import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { listen, useScoped, useScopedLayout } from "@/lib/scoped";
@@ -39,7 +38,6 @@ import {
   visualFiltersFromUrl,
   withTypeQualifiersAsFilters,
 } from "../lib/cardsSearchState";
-import { isImeComposing } from "../lib/keyboardShortcuts";
 import {
   type LibraryView,
   libraryViewFlags,
@@ -445,30 +443,21 @@ export function useCardsSearchController(
     });
   }, []);
 
-  const onKeyDown = useCallback(
-    (e: ReactKeyboardEvent<HTMLInputElement>) => {
-      if (isImeComposing(e)) {
-        return;
-      }
-      if (e.key === "Enter") {
-        const command = resolveQuickSearchCommand(e.currentTarget.value);
-        if (command && view !== undefined && onNavigateView) {
-          onSearchChange("");
-          onNavigateView(quickCommandTarget(command, view));
-          return;
-        }
-        update((prev) =>
-          applyEnterToCardsSearchState(prev, { weekStart, now: new Date() })
-        );
-        return;
-      }
+  const onEnter = useCallback(() => {
+    const command = resolveQuickSearchCommand(draftRef.current.searchQuery);
+    if (command && view !== undefined && onNavigateView) {
+      onSearchChange("");
+      onNavigateView(quickCommandTarget(command, view));
+      return;
+    }
+    update((prev) =>
+      applyEnterToCardsSearchState(prev, { weekStart, now: new Date() })
+    );
+  }, [onNavigateView, onSearchChange, update, view, weekStart]);
 
-      if (e.key === "Backspace") {
-        update((prev) => applyBackspaceToCardsSearchState(prev));
-      }
-    },
-    [onNavigateView, onSearchChange, update, view, weekStart]
-  );
+  const onBackspace = useCallback(() => {
+    update(applyBackspaceToCardsSearchState);
+  }, [update]);
 
   const addFilter = useCallback(
     (filter: CardType) => {
@@ -527,7 +516,8 @@ export function useCardsSearchController(
     () => ({
       searchQuery: searchState.searchQuery,
       onSearchChange,
-      onKeyDown,
+      onBackspace,
+      onEnter,
       keywordTags: searchState.keywordTags,
       timeFilter: searchState.timeFilter,
       filterTags: searchState.filterTags,
@@ -592,7 +582,8 @@ export function useCardsSearchController(
       canSortByRelevance,
       clearAllFilters,
       librarySort,
-      onKeyDown,
+      onBackspace,
+      onEnter,
       onSearchChange,
       reshuffle,
       searchState,

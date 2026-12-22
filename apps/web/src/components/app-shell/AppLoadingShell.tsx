@@ -2,7 +2,7 @@ import { useLocation } from "@tanstack/react-router";
 import { PanelLeft, Search } from "vadivam-react";
 import { CardsGridSkeleton } from "@/components/feedback/CardSkeleton";
 import { LogoMark } from "@/components/LogoMark";
-import { searchFieldClassName } from "@/components/search/SearchBar";
+import { searchFieldClassName } from "@/components/search/searchFieldClass";
 import { Skeleton } from "@/components/ui/skeleton";
 import { isSettingsPath } from "@/lib/settingsSections";
 import { SettingsPageSkeleton } from "../settings/SettingsPageSkeleton";

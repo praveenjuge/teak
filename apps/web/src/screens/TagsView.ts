@@ -13,7 +13,7 @@ import {
   Search,
   Trash,
 } from "vadivam";
-import { searchFieldClassName } from "@/components/search/SearchBar";
+import { searchFieldClassName } from "@/components/search/searchFieldClass";
 import { buttonVariants } from "@/components/ui/buttonVariants";
 import { Icon } from "@/components/ui/Icon";
 import { LIBRARY_SEARCH_ATTRIBUTE } from "@/lib/keyboardShortcuts";
