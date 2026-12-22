@@ -28,6 +28,7 @@ import {
   SIDEBAR_WIDTH_COOKIE_NAME,
 } from "@/lib/sidebarState";
 import { THEME_FROM_STORAGE } from "@/lib/theme";
+import { followTheme } from "@/lib/themePreference";
 import alloFont from "@/styles/fonts/Allo-latin.woff2?url";
 import appCss from "@/styles/globals.css?url";
 
@@ -117,8 +118,6 @@ function RootDocument({ children }: { children: ReactNode }) {
       </head>
       <body className='caret-primary accent-primary selection:bg-primary selection:text-primary-foreground touch-manipulation font-sans font-features-["ss01"] text-sm antialiased [text-rendering:optimizeLegibility]'>
         {children}
-        {/* It reads the theme, which keeps the page in step with the system's
-            color scheme and with a choice made in another tab. */}
         <Toaster />
         <ShareWorkerRegistration />
         <RouteAnnouncer />
@@ -134,9 +133,12 @@ function RootComponent() {
   // moment they work, which end-to-end tests wait for before clicking.
   useScoped(
     () =>
-      Effect.sync(() => {
-        document.documentElement.dataset.hydrated = "";
-      }),
+      Effect.andThen(
+        followTheme,
+        Effect.sync(() => {
+          document.documentElement.dataset.hydrated = "";
+        })
+      ),
     []
   );
   return <Outlet />;

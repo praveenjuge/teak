@@ -4,7 +4,6 @@ import { PanelLeft } from "vadivam";
 import { I18n } from "@/lib/i18n";
 import { Pathname } from "@/lib/navigation";
 import { headerRow, headerStart } from "../app-shell/pageHeaderStyles";
-import { EffectView } from "../ui/EffectView";
 import { Icon } from "../ui/Icon";
 import { skeleton } from "../ui/parts";
 import {
@@ -31,7 +30,7 @@ const tile = (h: H) =>
         .children(bar(h, "h-3.5 w-24"), bar(h, "h-3 w-40"))
     );
 
-const Skeleton = Html.component({
+export const SettingsPageSkeleton = Html.component({
   name: "SettingsPageSkeleton",
   model: Schema.Null,
   message: Schema.Never,
@@ -99,7 +98,3 @@ const Skeleton = Html.component({
     );
   },
 });
-
-export function SettingsPageSkeleton() {
-  return <EffectView component={Skeleton} props={{}} />;
-}

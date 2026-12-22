@@ -114,17 +114,28 @@ test("opening one folder's menu leaves the other folders in place", async () => 
   ).toBe("true");
 });
 
-test("deleting the open folder leaves its page and then deletes it", async () => {
+/** The menu's code loads as it opens, and it runs a pick once it closes. */
+const waitFor = async (done: () => boolean) => {
+  const deadline = Date.now() + 3000;
+  while (!done() && Date.now() < deadline) {
+    await act(() => Bun.sleep(20));
+  }
+};
+
+test("deleting the open folder leaves its page and deletes it", async () => {
   const router = await render("/f/travel", { items: [folder] });
   await click(
     document.querySelector<HTMLElement>('[aria-label="More for Travel"]')
   );
-  await act(transport.settle);
-  const remove = [
-    ...document.querySelectorAll<HTMLElement>("[role=menuitem]"),
-  ].find((item) => item.textContent === "Delete");
-  await click(remove);
-  expect(router.history.location.pathname).toBe("/");
+  const remove = () =>
+    [...document.querySelectorAll<HTMLElement>("[role=menuitem]")].find(
+      (item) => item.textContent === "Delete"
+    );
+  await waitFor(() => remove() !== undefined);
+  await click(remove());
+  const path = () => router.history.location.pathname;
+  await waitFor(() => path() === "/" && transport.calls.length > 0);
+  expect(path()).toBe("/");
   expect(transport.calls).toMatchObject([
     { args: { params: { folderId: "travel" } }, path: "deleteFolder" },
   ]);

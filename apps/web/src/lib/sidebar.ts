@@ -1,7 +1,7 @@
 import { Effect, Layer, Schema } from "effect";
-import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import * as Command from "effect/ui/Command";
 import * as UiAtom from "effect/ui/UiAtom";
+import { inRegistry } from "./inRegistry";
 import {
   changeSidebar,
   setSidebarOpen,
@@ -12,15 +12,6 @@ import {
 
 /** What a component lists in `reads` to follow the sidebar's layout. */
 export const Sidebar = UiAtom.share(sidebarAtom, { name: "Sidebar" });
-
-const inRegistry = <A>(
-  run: (args: A) => Effect.Effect<void, never, AtomRegistry.AtomRegistry>
-) =>
-  Effect.map(
-    AtomRegistry.AtomRegistry,
-    (registry) => (args: A) =>
-      Effect.provideService(run(args), AtomRegistry.AtomRegistry, registry)
-  );
 
 export class ToggleSidebar extends Command.Service<ToggleSidebar>()(
   "sidebar/Toggle",

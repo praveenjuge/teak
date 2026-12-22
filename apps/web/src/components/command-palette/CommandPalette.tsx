@@ -10,13 +10,13 @@ import {
 } from "@/lib/appStore";
 import { platformKey } from "@/lib/keyboardShortcuts";
 import { useScoped } from "@/lib/scoped";
+import type { AppCommand } from "@/lib/shortcutOverlays";
 import { useBillingEnabled } from "../../hooks/useBillingEnabled";
 import { useDebouncedValue } from "../../hooks/useDebouncedValue";
 import { useFolders } from "../../hooks/useFolders";
 import { useNetworkStatus } from "../../hooks/useNetworkStatus";
 import {
   APP_ACTIONS,
-  type AppActionId,
   appActionKeys,
   GO_TO,
   GO_TO_TARGETS,
@@ -48,11 +48,6 @@ import {
   visibleSettingsSections,
 } from "../../lib/settingsSections";
 import { type Option, PaletteView } from "./PaletteView";
-export type CommandPaletteCommand =
-  | { kind: "navigate"; href: string }
-  | { kind: "card"; cardId: string }
-  | { kind: "search"; query: string }
-  | { kind: "action"; id: AppActionId };
 
 export type PaletteCardsState =
   | { status: "idle" }
@@ -133,7 +128,7 @@ export function filterPaletteItem(
 }
 
 interface PaletteRow extends Option {
-  command: CommandPaletteCommand;
+  command: AppCommand;
   keywords: string[];
 }
 
@@ -301,7 +296,7 @@ function useResults({
     }
   );
 
-  const commands = new Map<string, CommandPaletteCommand>();
+  const commands = new Map<string, AppCommand>();
   const results = rankPaletteGroups(groups, query).map(({ group, rows }) => {
     const options: Option[] = [];
     for (const { command, keywords: _, ...option } of rows) {
@@ -368,16 +363,17 @@ function usePaletteCards(query: string, pathname: string | null) {
 }
 
 interface CommandPaletteProps {
-  finalFocus?: () => HTMLElement | boolean;
-  onOpenChange: (open: boolean) => void;
-  onSelect: (command: CommandPaletteCommand) => void;
+  onClose: () => void;
+  /** Its exit is over, so focus can move. */
+  onClosed: () => void;
+  onSelect: (command: AppCommand) => void;
   open: boolean;
   pathname: string | null;
 }
 
 export function CommandPalette({
-  finalFocus,
-  onOpenChange,
+  onClose,
+  onClosed,
   onSelect,
   open,
   pathname,
@@ -412,15 +408,11 @@ export function CommandPalette({
       onEmit={(event) => {
         switch (event._tag) {
           case "Close":
-            onOpenChange(false);
+            onClose();
             break;
-          case "Closed": {
-            const target = finalFocus?.();
-            if (target instanceof HTMLElement) {
-              target.focus({ preventScroll: true });
-            }
+          case "Closed":
+            onClosed();
             break;
-          }
           case "Query":
             setQuery(event.value);
             break;

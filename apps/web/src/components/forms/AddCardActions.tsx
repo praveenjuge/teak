@@ -19,12 +19,12 @@ import { IconSvg } from "@/components/ui/IconSvg";
 import { toast } from "@/components/ui/toast";
 import { useCanCreateCard } from "@/hooks/useCanCreateCard";
 import { useFileUpload } from "@/hooks/useFileUpload";
+import { useLibraryCommand } from "@/hooks/useLibraryCommand";
 import { useUpgradeAction } from "@/hooks/useUpgradeAction";
 import { lazyWithPreload, onDemand } from "@/lib/lazyWithPreload";
 import { fire, resource, useScoped } from "@/lib/scoped";
 import { uploadAcceptAttribute } from "@/lib/upload/fileDrop";
 import { cn } from "@/lib/utils";
-import { useLibraryCommand } from "../providers/LibraryCommandsProvider";
 import { ComposerProvider } from "./ComposerProvider";
 
 interface AddCardProviderProps {

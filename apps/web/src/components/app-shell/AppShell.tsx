@@ -1,18 +1,14 @@
-import { useLocation, useNavigate } from "@tanstack/react-router";
-import { type ReactNode, useCallback } from "react";
+import { RegistryContext } from "@effect/atom-react/RegistryContext";
+import { Effect } from "effect";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
+import { type ReactNode, useCallback, useContext } from "react";
 import { AddCardProvider } from "@/components/forms";
-import { LibraryCommandsProvider } from "@/components/providers/LibraryCommandsProvider";
 import { LibraryShortcuts } from "@/components/shortcuts";
 import { AppSidebar } from "@/components/sidebar";
 import { EffectView } from "@/components/ui/EffectView";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
-import { useSignOut } from "@/hooks/useSignOut";
-import { startNewNote } from "@/lib/keyboardShortcuts";
-import {
-  type GoToViewOptions,
-  type LibraryView,
-  libraryViewHref,
-} from "@/lib/libraryViews";
+import { runAppCommand } from "@/lib/runAppCommand";
+import { fire } from "@/lib/scoped";
 import { MAIN_CONTENT_ID } from "./mainContent";
 import { OfflineNotice } from "./OfflineNotice";
 import { SkipToContent } from "./SkipToContent";
@@ -26,51 +22,29 @@ export function AppShell({
   defaultOpen: boolean;
   defaultWidth: number;
 }) {
-  const pathname = useLocation({ select: (location) => location.pathname });
-  const navigate = useNavigate();
-
-  const handleGoToView = useCallback(
-    (target: LibraryView, options?: GoToViewOptions) => {
-      navigate({ href: libraryViewHref(target, options) });
-    },
-    [navigate]
+  const registry = useContext(RegistryContext);
+  const startNote = useCallback(
+    () =>
+      fire(
+        Effect.provideService(
+          runAppCommand({ kind: "action", id: "newNote" }),
+          AtomRegistry.AtomRegistry,
+          registry
+        )
+      ),
+    [registry]
   );
-
-  const handleNewNote = useCallback(
-    () => startNewNote(handleGoToView),
-    [handleGoToView]
-  );
-
-  const handleNavigate = useCallback(
-    (href: string) => {
-      const samePage = href.startsWith(`${pathname}?`);
-      navigate({ href, resetScroll: !samePage });
-    },
-    [pathname, navigate]
-  );
-
-  const { signOut: handleSignOut } = useSignOut();
-
   return (
-    <LibraryCommandsProvider>
-      <SidebarProvider defaultOpen={defaultOpen} defaultWidth={defaultWidth}>
-        <AddCardProvider onNewNote={handleNewNote}>
-          <EffectView component={SkipToContent} props={{}} />
-          <OfflineNotice />
-          <LibraryShortcuts
-            onGoToView={handleGoToView}
-            onNavigate={handleNavigate}
-            onSignOut={handleSignOut}
-            pathname={pathname}
-          />
-          <AppSidebar />
-          <SidebarInset className="min-w-0 outline-none" id={MAIN_CONTENT_ID}>
-            <div className="mx-auto w-full max-w-7xl px-4 pb-10">
-              {children}
-            </div>
-          </SidebarInset>
-        </AddCardProvider>
-      </SidebarProvider>
-    </LibraryCommandsProvider>
+    <SidebarProvider defaultOpen={defaultOpen} defaultWidth={defaultWidth}>
+      <AddCardProvider onNewNote={startNote}>
+        <EffectView component={SkipToContent} props={{}} />
+        <OfflineNotice />
+        <LibraryShortcuts />
+        <AppSidebar />
+        <SidebarInset id={MAIN_CONTENT_ID}>
+          <div className="mx-auto w-full max-w-7xl px-4 pb-10">{children}</div>
+        </SidebarInset>
+      </AddCardProvider>
+    </SidebarProvider>
   );
 }

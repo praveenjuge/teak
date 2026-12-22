@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, mock, test } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import { Effect } from "effect";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import type { Root } from "react-dom/client";
 
 GlobalRegistrator.register({ url: "http://localhost:3000" });
@@ -29,15 +30,15 @@ const { act } = await import("react");
 const { createRoot } = await import("react-dom/client");
 const { AddCardProvider } = await import("../AddCardActions");
 await import("../RecordingDialog");
-const { LibraryCommandsProvider, useRunLibraryCommand } = await import(
-  "@/components/providers/LibraryCommandsProvider"
-);
-let runCommand: ReturnType<typeof useRunLibraryCommand> = () => false;
-function CommandProbe() {
-  runCommand = useRunLibraryCommand();
-  return null;
-}
-const pressRecordAudio = () => runCommand("recordAudio");
+const { runLibraryCommand } = await import("@/lib/libraryCommands");
+const pressRecordAudio = () =>
+  Effect.runSync(
+    Effect.provideService(
+      runLibraryCommand("recordAudio"),
+      AtomRegistry.AtomRegistry,
+      transport.client.registry
+    )
+  );
 
 let root: Root | undefined;
 let grantMicrophone: (() => void) | undefined;
@@ -82,12 +83,9 @@ beforeEach(async () => {
     root?.render(
       <TestRouter>
         <transport.Provider>
-          <LibraryCommandsProvider>
-            <CommandProbe />
-            <AddCardProvider>
-              <span />
-            </AddCardProvider>
-          </LibraryCommandsProvider>
+          <AddCardProvider>
+            <span />
+          </AddCardProvider>
         </transport.Provider>
       </TestRouter>
     )

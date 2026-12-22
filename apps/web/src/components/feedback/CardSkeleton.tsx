@@ -29,7 +29,8 @@ const SKELETON_OPACITIES = [
 
 const LINES = ["h-4 w-3/4", "h-3 w-full", "h-3 w-5/6"];
 
-const CardsGrid = Html.component({
+/** Cards on their way, in the library's grid. */
+export const CardsGrid = Html.component({
   name: "CardsGridSkeleton",
   model: Schema.Null,
   message: Schema.Never,

@@ -1,6 +1,6 @@
 import { Effect, Option } from "effect";
 import * as Atom from "effect/reactivity/Atom";
-import { listen, runInScope } from "@/lib/scoped";
+import { listen, resource, runInScope } from "@/lib/scoped";
 import { readNow, storedKey, Text, writeNow } from "@/lib/storage";
 import {
   applyTheme,
@@ -91,6 +91,12 @@ export function setThemePreference(preference: ThemePreference) {
   );
   notify();
 }
+
+/**
+ * Keeps the page in step with the system's color scheme, and with a choice
+ * made in another tab, while the Scope is open.
+ */
+export const followTheme = resource(() => subscribeToTheme(() => undefined));
 
 /**
  * The picked theme for Effect UI. The browser reads its own choice while the

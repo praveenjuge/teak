@@ -14,8 +14,12 @@ mock.module(
 
 const { act } = await import("react");
 const { createRoot } = await import("react-dom/client");
-const { isApplePlatform } = await import("../../../lib/platform");
+const { isApplePlatform } = await import("@/lib/platform");
+const { testRouter } = await import("@/__tests__/helpers/router");
+const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
+const { routerAtom } = await import("@/lib/routerAtom");
 const { LibraryShortcuts } = await import("../LibraryShortcuts");
+await import("../ShortcutsSheet");
 
 let root: Root | undefined;
 
@@ -29,25 +33,26 @@ afterAll(async () => {
   await GlobalRegistrator.unregister();
 });
 
-async function renderShortcuts(onGoToView: (view: string) => void) {
-  const container = document.body.appendChild(document.createElement("div"));
-  root = createRoot(container);
+async function renderShortcuts() {
+  const transport = await createAppTransport();
+  const router = testRouter("/tags");
+  transport.client.registry.set(routerAtom, router);
+  await act(() => router.load());
+  root = createRoot(document.body.appendChild(document.createElement("div")));
   await act(() =>
     root?.render(
-      <LibraryShortcuts
-        onGoToView={onGoToView}
-        onNavigate={() => undefined}
-        onSignOut={() => undefined}
-        pathname="/"
-      />
+      <transport.Provider>
+        <LibraryShortcuts />
+      </transport.Provider>
     )
   );
+  return () => router.history.location.pathname;
 }
 
 const press = (key: string, modifier = false) =>
-  act(() => {
+  act(async () => {
     const apple = isApplePlatform();
-    document.body.dispatchEvent(
+    (document.activeElement ?? document.body).dispatchEvent(
       new KeyboardEvent("keydown", {
         bubbles: true,
         cancelable: true,
@@ -56,21 +61,33 @@ const press = (key: string, modifier = false) =>
         metaKey: modifier && apple,
       })
     );
+    await Bun.sleep(50);
   });
+const sheet = () =>
+  document.querySelector("[data-keyboard-shortcuts-dialog][data-open]");
 
 test("go-to shortcuts run while the palette is closed", async () => {
-  const onGoToView = mock((_view: string) => undefined);
-  await renderShortcuts(onGoToView);
+  const path = await renderShortcuts();
   await press("g");
   await press("f");
-  expect(onGoToView).toHaveBeenCalledWith("favorites");
+  expect(path()).toBe("/favorites");
 });
 
 test("keys typed while the palette is still loading stay out of the library", async () => {
-  const onGoToView = mock((_view: string) => undefined);
-  await renderShortcuts(onGoToView);
+  const path = await renderShortcuts();
   await press("k", true);
   await press("g");
   await press("f");
-  expect(onGoToView).not.toHaveBeenCalled();
+  expect(path()).toBe("/tags");
+});
+
+test("? lists the shortcuts, and a shortcut pressed there closes the list first", async () => {
+  const path = await renderShortcuts();
+  await press("?");
+  expect(sheet()?.textContent).toContain("Keyboard shortcuts");
+  await press("g");
+  await press("f");
+  await act(() => Bun.sleep(100));
+  expect(sheet()).toBeNull();
+  expect(path()).toBe("/favorites");
 });

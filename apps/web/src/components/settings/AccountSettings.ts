@@ -25,6 +25,7 @@ import {
   navigationCommands,
 } from "@/lib/navigation";
 import { accountQueries } from "@/lib/queries/account";
+import { OpenShortcuts } from "@/lib/shortcutsList";
 import { signOut } from "@/lib/sign-out-client";
 import type { ThemePreference } from "@/lib/theme";
 import { PickedTheme } from "@/lib/themeCommand";
@@ -57,9 +58,9 @@ const Message = UiSchema.TaggedEnum({
   ClickedSignOut: {},
   ClickedUpgrade: {},
   Finished: {},
+  FocusedShortcuts: {},
   Ticked: {},
 });
-const Event = UiSchema.TaggedEnum({ OpenedShortcuts: {} });
 
 class SignOut extends Command.Service<SignOut>()("settings/SignOut", {
   success: Message,
@@ -465,7 +466,6 @@ export const AccountSettings = Html.component({
   /** `live` once the browser's theme and time zone can show. */
   model: Schema.Struct({ live: Schema.Boolean, signingOut: Schema.Boolean }),
   message: Message,
-  events: Event,
   reads: {
     account: Account,
     billing: Billing,
@@ -493,9 +493,10 @@ export const AccountSettings = Html.component({
       // Safari doesn't focus a clicked button, and the shortcuts give focus
       // back to what had it.
       ClickedShortcuts: ($) =>
-        $.run(HtmlCommand.focus(shortcutsButton, () => Message.Ticked())).emit(
-          Event.OpenedShortcuts()
+        $.run(
+          HtmlCommand.focus(shortcutsButton, () => Message.FocusedShortcuts())
         ),
+      FocusedShortcuts: ($) => $.run(OpenShortcuts.make()),
       Finished: ($) => $.evolve({ signingOut: false }),
       Ticked: ($) => $.evolve({ live: true }),
     },
@@ -552,6 +553,7 @@ export const AccountSettings = Html.component({
     Component.provide(
       Layer.mergeAll(
         navigationCommands,
+        OpenShortcuts.layer,
         ReportUpgradeClick.layer,
         SignOut.layer
       )

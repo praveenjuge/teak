@@ -1,5 +1,4 @@
-import { useCallback, useRef } from "react";
-import type { FinalFocus } from "./useRunAfterClose";
+import { useRef } from "react";
 
 function focusedElement(): HTMLElement | null {
   if (typeof document === "undefined") {
@@ -12,47 +11,28 @@ function focusedElement(): HTMLElement | null {
 }
 
 /**
- * Remembers what had focus when an overlay opened. The returned function is
- * an overlay's `finalFocus`: it gives back that element if it's still on the
- * page, else `fallback`, else `true` for the overlay's own default.
- *
- * Base UI sends focus to the first tabbable element inside a target that is
- * focusable but not tabbable (`tabindex="-1"`, like a dialog's own popup), so
- * such a target is focused here and Base UI is told to leave focus alone.
+ * Gives focus back to what had it when a dialog opened, once the dialog's
+ * exit is over: the parent modal can reclaim focus while the nested popup
+ * leaves the browser's top layer. `fallback` gets it when that is gone.
  */
-export function useReturnFocus(open: boolean) {
-  const returnFocusRef = useRef<HTMLElement | null>(null);
-  const wasOpenRef = useRef(false);
-  if (open && !wasOpenRef.current) {
-    returnFocusRef.current = focusedElement();
-  }
-  wasOpenRef.current = open;
-
-  return useCallback((fallback?: HTMLElement | null): FinalFocus => {
-    const target = returnFocusRef.current?.isConnected
-      ? returnFocusRef.current
-      : fallback;
-    returnFocusRef.current = null;
-    if (target && target.tabIndex < 0) {
-      target.focus({ preventScroll: true });
-      return false;
-    }
-    return target ?? true;
-  }, []);
-}
-
-// Run after Effect UI finishes its exit transition. The parent modal can
-// reclaim focus while the nested popup leaves the browser's top layer.
 export function useDialogReturnFocus(open: boolean) {
-  const restore = useReturnFocus(open);
+  const returnTo = useRef<HTMLElement | null>(null);
+  const wasOpen = useRef(false);
+  if (open && !wasOpen.current) {
+    returnTo.current = focusedElement();
+  }
+  wasOpen.current = open;
+
   return (fallback?: HTMLElement | null) => {
     if (open) {
       return;
     }
-    const target = restore(fallback);
+    const target = returnTo.current?.isConnected ? returnTo.current : fallback;
+    returnTo.current = null;
     if (
-      target instanceof HTMLElement &&
-      (document.activeElement === document.body ||
+      target &&
+      (target.tabIndex < 0 ||
+        document.activeElement === document.body ||
         target.closest("[role=dialog]")?.contains(document.activeElement))
     ) {
       target.focus({ preventScroll: true });

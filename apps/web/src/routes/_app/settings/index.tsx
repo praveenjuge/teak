@@ -1,6 +1,5 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { SETTINGS_PATHS } from "@teak/shared/webRoutes";
-import { useRunLibraryCommand } from "@/components/providers/LibraryCommandsProvider";
 import { AccountSettings } from "@/components/settings/AccountSettings";
 import { SettingsError } from "@/components/settings/SettingsError";
 import { EffectView } from "@/components/ui/EffectView";
@@ -30,12 +29,5 @@ export const Route = createFileRoute("/_app/settings/")({
 });
 
 function SettingsPage() {
-  const runCommand = useRunLibraryCommand();
-  return (
-    <EffectView
-      component={AccountSettings}
-      onEmit={() => runCommand("openShortcuts")}
-      props={{}}
-    />
-  );
+  return <EffectView component={AccountSettings} props={{}} />;
 }

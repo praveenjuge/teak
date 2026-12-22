@@ -23,12 +23,12 @@ const { testRouter } = await import("@/__tests__/helpers/router");
 const { routerAtom } = await import("@/lib/routerAtom");
 const { accountQueries } = await import("@/lib/queries/account");
 const { EffectView } = await import("@/components/ui/EffectView");
+const { shortcutOverlaysAtom } = await import("@/lib/shortcutOverlays");
 const { AccountSettings } = await import("../AccountSettings");
 
-const opened = mock();
 const view = (
   <transport.Provider>
-    <EffectView component={AccountSettings} onEmit={opened} props={{}} />
+    <EffectView component={AccountSettings} props={{}} />
   </transport.Provider>
 );
 const me = (data: object = {}) => ({
@@ -64,7 +64,7 @@ afterEach(async () => {
   await act(() => root?.unmount());
   transport.reset();
   document.body.replaceChildren();
-  for (const called of [signingOut, opened, toast.error]) {
+  for (const called of [signingOut, toast.error]) {
     called.mockClear();
   }
   ended = () => Promise.resolve();
@@ -129,10 +129,13 @@ test("signs out once, and offers it again when that fails", async () => {
   expect(find<HTMLButtonElement>("#profile button").disabled).toBe(false);
 });
 
-test("the shortcuts button keeps focus as it opens them", async () => {
+test("the shortcuts button has focus as it opens them, so it gets it back", async () => {
   await open();
   await click("#shortcuts button");
-  expect(opened).toHaveBeenCalledTimes(1);
+  const { open: shown, returnTo } =
+    transport.client.registry.get(shortcutOverlaysAtom);
+  expect(shown).toBe("shortcuts");
+  expect(returnTo).toBe(find("#shortcuts button"));
   expect(document.activeElement).toBe(find("#shortcuts button"));
 });
 

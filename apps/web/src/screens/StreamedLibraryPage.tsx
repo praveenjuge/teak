@@ -1,6 +1,6 @@
 import { Effect } from "effect";
 import { type ReactNode, Suspense, use } from "react";
-import { PathPageSkeleton } from "@/components/app-shell/AppShellSkeleton";
+import { PathPageSkeleton } from "@/components/app-shell/PathPageSkeleton";
 import { type DehydratedEntry, useAppStore } from "@/lib/appStore";
 import type { PageLoad } from "@/lib/pageQueries";
 
