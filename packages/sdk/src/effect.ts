@@ -25,15 +25,20 @@
  * entry bundles its own copy and needs nothing installed.
  */
 import { Context, Layer } from "effect";
-import { makeTeakClient, type TeakEffectClient } from "./client";
-import type { TeakClientOptions } from "./model";
+import {
+  makeTeakClient,
+  type TeakClientEffectOptions,
+  type TeakEffectClient,
+} from "./client";
 
 export type { AuthDiscovery, OAuthSurface } from "./authDiscovery";
 export { type AuthDiscoveryError, authServer } from "./authServer";
 export {
   type CreateCardFromFileEffectInput,
   makeTeakClient,
+  type TeakClientEffectOptions,
   type TeakEffectClient,
+  type TokenEffectProvider,
 } from "./client";
 export {
   type ConnectRequestError,
@@ -52,7 +57,12 @@ export {
   teakErrorKind,
 } from "./errors";
 export * from "./model";
-export { OAuthForeignFailure, OAuthInvalid, OAuthTimedOut } from "./oauthHttp";
+export {
+  type ForeignAnswer,
+  OAuthForeignFailure,
+  OAuthInvalid,
+  OAuthTimedOut,
+} from "./oauthHttp";
 export {
   type OAuthAuthorize,
   type OAuthCredentialStore,
@@ -64,10 +74,13 @@ export {
 } from "./oauthSession";
 export {
   makeOAuthSession,
+  type OAuthCredentialEffectStore,
+  type OAuthSessionEffectOptions,
   type OAuthSessionEffects,
   type OAuthSessionFailure,
+  type OAuthSignInEffectInput,
 } from "./oauthSessionEffect";
-export { buildCardsSearchParams } from "./parse";
+export { buildCardsSearchParams } from "./requestParts";
 export {
   DEFAULT_WAIT_TIMEOUT_MS,
   type WaitEffectOptions,
@@ -80,6 +93,6 @@ export class TeakClient extends Context.Service<TeakClient, TeakEffectClient>()(
   "teak-sdk/TeakClient"
 ) {
   /** A client for these options: base URL, token provider, retries. */
-  static readonly layer = (options: TeakClientOptions) =>
+  static readonly layer = (options: TeakClientEffectOptions) =>
     Layer.sync(TeakClient)(() => makeTeakClient(options));
 }

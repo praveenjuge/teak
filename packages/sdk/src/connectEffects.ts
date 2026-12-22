@@ -1,5 +1,6 @@
+import { checkOAuthUrl } from "@teak/shared/oauthUrlCheck";
 import { Effect } from "effect";
-import { type AuthDiscovery, validateOAuthUrl } from "./authDiscovery";
+import type { AuthDiscovery } from "./authDiscovery";
 import { apiResource, base64Url } from "./connectEncoding";
 import {
   foreign,
@@ -50,13 +51,7 @@ const send = (
   },
   local: boolean
 ): Effect.Effect<Answer, ConnectRequestError> =>
-  Effect.try({
-    try: () => validateOAuthUrl(url, local).href,
-    catch: (error) =>
-      new OAuthInvalid({
-        message: error instanceof Error ? error.message : String(error),
-      }),
-  }).pipe(
+  approvedUrl(url, local).pipe(
     Effect.flatMap((href) =>
       oauthFetch(
         { ...init, url: href },
@@ -153,13 +148,22 @@ const tokenResult = (
   };
 };
 
-const apiEndpoint = (apiUrl: string, path: string, local: boolean) => {
-  let base = validateOAuthUrl(apiUrl, local).href;
-  while (base.endsWith("/")) {
-    base = base.slice(0, -1);
-  }
-  return `${base.replace(/\/v1$/, "")}${path}`;
-};
+const approvedUrl = (url: string, local: boolean) =>
+  Effect.fromResult(checkOAuthUrl(url, local)).pipe(
+    Effect.mapBoth({
+      onFailure: ({ message }) => new OAuthInvalid({ message }),
+      onSuccess: ({ href }) => href,
+    })
+  );
+
+const apiEndpoint = (apiUrl: string, path: string, local: boolean) =>
+  Effect.map(approvedUrl(apiUrl, local), (href) => {
+    let base = href;
+    while (base.endsWith("/")) {
+      base = base.slice(0, -1);
+    }
+    return `${base.replace(/\/v1$/, "")}${path}`;
+  });
 
 // Revokes this app's grant for the signed-in user. Teak confirms only with 204.
 // On one 401, refreshAccessToken may return a renewed access token to retry once
@@ -175,13 +179,7 @@ export const disconnectGrant = Effect.fn("teak.oauth.disconnect")(function* <
   } = {}
 ) {
   const local = options.local ?? false;
-  const endpoint = yield* Effect.try({
-    try: () => apiEndpoint(apiUrl, "/v1/oauth/disconnect", local),
-    catch: (error) =>
-      new OAuthInvalid({
-        message: error instanceof Error ? error.message : String(error),
-      }),
-  });
+  const endpoint = yield* apiEndpoint(apiUrl, "/v1/oauth/disconnect", local);
   const disconnect = (token: string) =>
     send(
       endpoint,
@@ -209,13 +207,7 @@ export const connectOwnerId = Effect.fn("teak.oauth.owner")(function* (
   options: { local?: boolean } = {}
 ) {
   const local = options.local ?? false;
-  const endpoint = yield* Effect.try({
-    try: () => apiEndpoint(apiUrl, "/v1/me", local),
-    catch: (error) =>
-      new OAuthInvalid({
-        message: error instanceof Error ? error.message : String(error),
-      }),
-  });
+  const endpoint = yield* apiEndpoint(apiUrl, "/v1/me", local);
   const { ok, payload } = yield* send(
     endpoint,
     { headers: { Authorization: `Bearer ${accessToken}` } },

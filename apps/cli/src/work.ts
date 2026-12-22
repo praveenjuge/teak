@@ -27,7 +27,12 @@ import {
 } from "./format";
 import { text } from "./i18n";
 import { authStatus, collectPages, resolveFolder } from "./library";
-import { cursorOption, MAX_ALL_CARDS, queryOptions } from "./options";
+import {
+  cursorOption,
+  MAX_ALL_CARDS,
+  queryOptions,
+  warnRenamedCursor,
+} from "./options";
 import {
   type ClientOptions,
   EXIT,
@@ -119,6 +124,7 @@ export const writeCards = Effect.fn("writeCards")(function* <
   if (shuffleSeed !== undefined && !options.json) {
     yield* stderr(`seed: ${shuffleSeed}\n`);
   }
+  yield* warnRenamedCursor(options);
   const query = {
     ...queryOptions(
       shuffleSeed === undefined ? options : { ...options, seed: shuffleSeed }
@@ -369,7 +375,7 @@ export const showAuthStatus = Effect.fn("showAuthStatus")(function* (
   let source = "none";
   if (options.apiKey || process.env.TEAK_API_KEY) {
     source = "api-key";
-  } else if (readCredentials(options)) {
+  } else if (yield* readCredentials(options)) {
     source = process.platform === "darwin" ? "keychain" : "file";
   }
   if (source === "none") {
@@ -386,6 +392,7 @@ export const listChanges = Effect.fn("listChanges")(function* (
     since: number;
   }
 ) {
+  yield* warnRenamedCursor(options);
   const result = yield* (yield* TeakClient).cards.changes({
     cursor: cursorOption(options),
     limit: options.limit,

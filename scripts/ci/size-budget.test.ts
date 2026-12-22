@@ -1,4 +1,5 @@
 import { describe, expect, test } from "@teak/effect-test";
+import { Result } from "effect";
 import {
   FIRST_LOAD_MODULES,
   firstLoadFiles,
@@ -24,7 +25,9 @@ const BUILT = {
 
 describe("firstLoadFiles", () => {
   test("lists the first load's files once, skipping other pages", () => {
-    expect(firstLoadFiles(BUILT, FIRST_LOAD_MODULES)).toEqual([
+    expect(
+      Result.getOrThrow(firstLoadFiles(BUILT, FIRST_LOAD_MODULES))
+    ).toEqual([
       "/app/assets/index-a.js",
       "/app/assets/shared-b.js",
       "/app/assets/LibraryScreen-c.js",
@@ -32,9 +35,9 @@ describe("firstLoadFiles", () => {
   });
 
   test("throws when a module is missing, so a rename can't zero the budget", () => {
-    expect(() => firstLoadFiles(BUILT, ["src/Gone.ts"])).toThrow(
-      "no chunk for src/Gone.ts"
-    );
+    expect(() =>
+      Result.getOrThrow(firstLoadFiles(BUILT, ["src/Gone.ts"]))
+    ).toThrow("no chunk for src/Gone.ts");
   });
 });
 
@@ -58,12 +61,16 @@ describe("uprightLatinFonts", () => {
 describe("wranglerGzipBytes", () => {
   test("reads the gzip size of wrangler's Total Upload line", () => {
     expect(
-      wranglerGzipBytes("Total Upload: 12937.49 KiB / gzip: 3482.67 KiB\n")
+      Result.getOrThrow(
+        wranglerGzipBytes("Total Upload: 12937.49 KiB / gzip: 3482.67 KiB\n")
+      )
     ).toBe(Math.round(3482.67 * 1024));
   });
 
   test("throws when wrangler changes its output", () => {
-    expect(() => wranglerGzipBytes("Uploaded teak-backend")).toThrow();
+    expect(() =>
+      Result.getOrThrow(wranglerGzipBytes("Uploaded teak-backend"))
+    ).toThrow();
   });
 });
 

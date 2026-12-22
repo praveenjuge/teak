@@ -2,8 +2,9 @@
  * Prints native models as Swift: `Codable` structs and string enums that
  * keep a value they don't know, nested under one namespace enum.
  */
-import { Array as Arr, Match, String as Str } from "effect";
+import { Array as Arr, Match, Result, String as Str } from "effect";
 import type { NativeDeclaration, NativeField, NativeType } from "./ir";
+import { type NativeModelRefused, refused } from "./refused";
 
 const KEYWORDS = new Set([
   "Any",
@@ -256,52 +257,64 @@ const swiftQueryValue = (
   type: NativeType,
   value: string,
   isEnum: (path: readonly string[]) => boolean
-): string =>
+): Result.Result<string, NativeModelRefused> =>
   Match.value(type).pipe(
-    Match.tag("String", () => value),
-    Match.tag("Int", () => `String(${value})`),
-    Match.tag("Double", () => `V1Wire.queryNumber(${value})`),
-    Match.tag("Bool", () => `(${value} ? "true" : "false")`),
-    Match.tag("Named", ({ path }) => {
-      if (!isEnum(path)) {
-        throw new Error(`A query can't hold the struct ${path.join(".")}`);
-      }
-      return `${value}.rawValue`;
-    }),
-    Match.orElse(({ _tag }) => {
-      throw new Error(`A query can't hold a ${_tag}`);
-    })
+    Match.tag("String", () => Result.succeed(value)),
+    Match.tag("Int", () => Result.succeed(`String(${value})`)),
+    Match.tag("Double", () => Result.succeed(`V1Wire.queryNumber(${value})`)),
+    Match.tag("Bool", () => Result.succeed(`(${value} ? "true" : "false")`)),
+    Match.tag("Named", ({ path }) =>
+      isEnum(path)
+        ? Result.succeed(`${value}.rawValue`)
+        : refused(`A query can't hold the struct ${path.join(".")}`)
+    ),
+    Match.orElse(({ _tag }) => refused(`A query can't hold a ${_tag}`))
   );
 
 export const swiftQueryConformance = (
   declaration: Struct,
   options: SwiftOptions,
   isEnum: (path: readonly string[]) => boolean
-): string => {
+): Result.Result<string, NativeModelRefused> => {
   const name = [options.namespace, ...declaration.path].join(".");
-  const lines = declaration.fields.flatMap((field) => {
+  const lines = declaration.fields.map((field) => {
     const self = `self.${bare(swiftIdentifier(field.key))}`;
     const key = swiftString(field.key);
     const optional = field.optionalKey || field.nullable;
     const source = optional ? "value" : self;
     const append =
       field.type._tag === "List"
-        ? `items += ${source}.map { QueryItem(${key}, ${swiftQueryValue(field.type.item, "$0", isEnum)}) }`
-        : `items.append(QueryItem(${key}, ${swiftQueryValue(field.type, source, isEnum)}))`;
-    return optional
-      ? [`        if let value = ${self} { ${append} }`]
-      : [`        ${append}`];
+        ? swiftQueryValue(field.type.item, "$0", isEnum).pipe(
+            Result.map(
+              (value) =>
+                `items += ${source}.map { QueryItem(${key}, ${value}) }`
+            )
+          )
+        : swiftQueryValue(field.type, source, isEnum).pipe(
+            Result.map((value) => `items.append(QueryItem(${key}, ${value}))`)
+          );
+    return append.pipe(
+      Result.map((line) =>
+        optional
+          ? `        if let value = ${self} { ${line} }`
+          : `        ${line}`
+      )
+    );
   });
-  return [
-    `extension ${name}: ${options.namespace}.Query {`,
-    `    public var items: [${options.namespace}.QueryItem] {`,
-    `        typealias QueryItem = ${options.namespace}.QueryItem`,
-    "        var items: [QueryItem] = []",
-    ...lines,
-    "        return items",
-    "    }",
-    "}",
-  ].join("\n");
+  return Result.all(lines).pipe(
+    Result.map((items) =>
+      [
+        `extension ${name}: ${options.namespace}.Query {`,
+        `    public var items: [${options.namespace}.QueryItem] {`,
+        `        typealias QueryItem = ${options.namespace}.QueryItem`,
+        "        var items: [QueryItem] = []",
+        ...items,
+        "        return items",
+        "    }",
+        "}",
+      ].join("\n")
+    )
+  );
 };
 
 export interface SwiftRequest {

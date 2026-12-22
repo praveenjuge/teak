@@ -7,7 +7,7 @@ import { Console, Effect, FileSystem, Schedule } from "effect";
 import { ScriptFailure } from "../../lib/runtime.ts";
 import { nextAppleBuildNumber } from "../../release/apple-build-number.ts";
 import { applyLatestReviewVersion } from "../../release/apple-latest-review.ts";
-import { attempt } from "../../release/release-cli.ts";
+import { checked } from "../../release/release-cli.ts";
 import { assertLockstep } from "../../release/release-version.ts";
 import {
   Actions,
@@ -284,7 +284,7 @@ export const buildNumber = Effect.fn("apple.buildNumber")(function* () {
     everyBuild("IOS"),
     everyBuild("MAC_OS"),
   ]);
-  const history = yield* attempt(() => nextAppleBuildNumber(ios, mac));
+  const history = yield* checked(nextAppleBuildNumber(ios, mac));
   const next = yield* asc([
     "builds",
     "next-build-number",

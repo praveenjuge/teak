@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test";
+import { it } from "@teak/effect-test";
 import { sessionEncryption } from "@workos/authkit-session";
+import { Effect } from "effect";
 import {
   describeWorkosError,
   sealSessionCookie,
@@ -53,42 +55,50 @@ describe("the anonymous auth gate", () => {
 });
 
 describe("workos-test-session", () => {
-  test("the session cookie unseals the way AuthKit reads it", async () => {
-    const cookiePassword = "fixture-cookie-password-of-32-characters";
-    const auth = {
-      accessToken: "access-fixture",
-      refreshToken: "refresh-fixture",
-      user: { id: "user_fixture" },
-      impersonator: undefined,
-      authenticationMethod: "Password" as const,
-    };
-    const cookie = await sealSessionCookie(
-      auth as unknown as Parameters<typeof sealSessionCookie>[0],
-      { cookiePassword, redirectUri: "http://localhost:3000/callback" }
-    );
-    expect(cookie.name).toBe("wos-session");
-    expect(cookie.options).toMatchObject({
-      httpOnly: true,
-      path: "/",
-      sameSite: "lax",
-      secure: false,
-    });
-    expect(cookie.value).not.toContain("access-fixture");
-    expect(
-      await sessionEncryption.unsealData(cookie.value, {
-        password: cookiePassword,
-      })
-    ).toMatchObject({
-      accessToken: "access-fixture",
-      refreshToken: "refresh-fixture",
-      user: { id: "user_fixture" },
-    });
-    const secure = await sealSessionCookie(
-      auth as unknown as Parameters<typeof sealSessionCookie>[0],
-      { cookiePassword, redirectUri: "https://app.example/callback" }
-    );
-    expect(secure.options.secure).toBe(true);
-  });
+  it.live("the session cookie unseals the way AuthKit reads it", () =>
+    Effect.gen(function* () {
+      const cookiePassword = "fixture-cookie-password-of-32-characters";
+      const auth = {
+        accessToken: "access-fixture",
+        refreshToken: "refresh-fixture",
+        user: { id: "user_fixture" },
+        impersonator: undefined,
+        authenticationMethod: "Password" as const,
+      };
+      const cookie = yield* Effect.promise(() =>
+        sealSessionCookie(
+          auth as unknown as Parameters<typeof sealSessionCookie>[0],
+          { cookiePassword, redirectUri: "http://localhost:3000/callback" }
+        )
+      );
+      expect(cookie.name).toBe("wos-session");
+      expect(cookie.options).toMatchObject({
+        httpOnly: true,
+        path: "/",
+        sameSite: "lax",
+        secure: false,
+      });
+      expect(cookie.value).not.toContain("access-fixture");
+      expect(
+        yield* Effect.promise(() =>
+          sessionEncryption.unsealData(cookie.value, {
+            password: cookiePassword,
+          })
+        )
+      ).toMatchObject({
+        accessToken: "access-fixture",
+        refreshToken: "refresh-fixture",
+        user: { id: "user_fixture" },
+      });
+      const secure = yield* Effect.promise(() =>
+        sealSessionCookie(
+          auth as unknown as Parameters<typeof sealSessionCookie>[0],
+          { cookiePassword, redirectUri: "https://app.example/callback" }
+        )
+      );
+      expect(secure.options.secure).toBe(true);
+    })
+  );
 
   test("WorkOS errors report name, status and code but never the message", () => {
     const error = Object.assign(

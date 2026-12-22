@@ -16,6 +16,7 @@ import {
   toolInputSchema,
 } from "@teak/api/mcp/catalog";
 import { runTeakV1Tool } from "@teak/api/mcp/tools";
+import { it } from "@teak/effect-test";
 import { CARD_ERROR_CODES } from "@teak/shared/constants";
 import { Effect } from "effect";
 import { commandPaths, findCommand } from "../../apps/cli/src/help";
@@ -61,18 +62,21 @@ const REFINED_SAMPLES: Record<string, unknown> = {
 const mcpSample = (tool: (typeof TEAK_TOOLS)[number]) =>
   REFINED_SAMPLES[tool.name] ?? sampleFromSchema(toolInputSchema(tool.schema));
 
-const mcpOperations = async (tool: (typeof TEAK_TOOLS)[number]) => {
+const mcpOperations = Effect.fnUntraced(function* (
+  tool: (typeof TEAK_TOOLS)[number]
+) {
   const reached: string[] = [];
-  await Effect.runPromise(
-    runTeakV1Tool(tool.name, mcpSample(tool), (call: PublicApiOperationCall) =>
+  yield* runTeakV1Tool(
+    tool.name,
+    mcpSample(tool),
+    (call: PublicApiOperationCall) =>
       Effect.sync(() => {
         reached.push(call.operationId);
         return Response.json({});
       })
-    ).pipe(Effect.ignore)
-  );
+  ).pipe(Effect.ignore);
   return reached;
-};
+});
 
 type SdkCall = (client: ReturnType<typeof createTeakClient>) => unknown;
 
@@ -116,11 +120,7 @@ const SDK_SAMPLES = new Map<string, SdkCall | SdkCall[]>(
         bytes: new Uint8Array([1]),
         fileName: "a.png",
       }),
-    "cards.pages": async (c) => {
-      for await (const _page of c.cards.pages()) {
-        break;
-      }
-    },
+    "cards.pages": (c) => c.cards.pages()[Symbol.asyncIterator]().next(),
     "exports.waitFor": (c) => c.exports.waitFor(),
     "folders.waitForRuleRun": (c) =>
       c.folders.waitForRuleRun("folder_1", running("run_1")),
@@ -193,18 +193,24 @@ const recordingFetch = (reached: string[]) =>
     );
   }) as typeof fetch;
 
-const sdkOperations = async (member: string) => {
+const sdkOperations = Effect.fnUntraced(function* (member: string) {
   const reached: string[] = [];
   if (member === "disconnectConnectGrant") {
     const original = globalThis.fetch;
     globalThis.fetch = recordingFetch(reached);
-    try {
-      await disconnectConnectGrant("https://teak.test/api", "token").catch(
-        () => undefined
+    yield* Effect.gen(function* () {
+      yield* Effect.promise(() =>
+        disconnectConnectGrant("https://teak.test/api", "token").catch(
+          () => undefined
+        )
       );
-    } finally {
-      globalThis.fetch = original;
-    }
+    }).pipe(
+      Effect.ensuring(
+        Effect.sync(() => {
+          globalThis.fetch = original;
+        })
+      )
+    );
     return reached;
   }
   const client = createTeakClient({
@@ -214,12 +220,14 @@ const sdkOperations = async (member: string) => {
     tokenProvider: { getAccessToken: () => "token" },
   });
   for (const sample of [SDK_SAMPLES.get(member) ?? []].flat()) {
-    await Promise.resolve()
-      .then(() => sample(client))
-      .catch(() => undefined);
+    yield* Effect.promise(() =>
+      Promise.resolve()
+        .then(() => sample(client))
+        .catch(() => undefined)
+    );
   }
   return reached;
-};
+});
 
 const sdkMembers = () => {
   const client = createTeakClient({
@@ -246,18 +254,23 @@ const raycastTools = () => {
 };
 
 describe("public surface parity", () => {
-  test("every MCP tool reaches the operation its catalog entry names", async () => {
-    const byOperation = mcpToolsByOperation();
-    for (const tool of TEAK_TOOLS) {
-      const operationId = [...byOperation].find(([, tools]) =>
-        tools.includes(tool.name)
-      )?.[0];
-      expect({ tool: tool.name, reached: await mcpOperations(tool) }).toEqual({
-        tool: tool.name,
-        reached: [operationId ?? "(no catalog operation)"],
-      });
-    }
-  });
+  it.live("every MCP tool reaches the operation its catalog entry names", () =>
+    Effect.gen(function* () {
+      const byOperation = mcpToolsByOperation();
+      for (const tool of TEAK_TOOLS) {
+        const operationId = [...byOperation].find(([, tools]) =>
+          tools.includes(tool.name)
+        )?.[0];
+        expect({
+          tool: tool.name,
+          reached: yield* mcpOperations(tool),
+        }).toEqual({
+          tool: tool.name,
+          reached: [operationId ?? "(no catalog operation)"],
+        });
+      }
+    })
+  );
 
   test("an operation no MCP tool calls says why, and one a tool calls doesn't", () => {
     const byOperation = mcpToolsByOperation();
@@ -280,18 +293,20 @@ describe("public surface parity", () => {
     expect([...listed].sort()).toEqual([...files].sort());
     expect([...manifest].sort()).toEqual([...files].sort());
   });
-  test("every SDK member reaches exactly the operations it declares", async () => {
-    expect([...sdkMembers(), "disconnectConnectGrant"].sort()).toEqual(
-      Object.keys(SDK_OPERATIONS).sort()
-    );
-    for (const [member, declared] of Object.entries(SDK_OPERATIONS)) {
-      const reached = [...new Set(await sdkOperations(member))].sort();
-      expect({ member, reached }).toEqual({
-        member,
-        reached: [...declared].sort(),
-      });
-    }
-  });
+  it.live("every SDK member reaches exactly the operations it declares", () =>
+    Effect.gen(function* () {
+      expect([...sdkMembers(), "disconnectConnectGrant"].sort()).toEqual(
+        Object.keys(SDK_OPERATIONS).sort()
+      );
+      for (const [member, declared] of Object.entries(SDK_OPERATIONS)) {
+        const reached = [...new Set(yield* sdkOperations(member))].sort();
+        expect({ member, reached }).toEqual({
+          member,
+          reached: [...declared].sort(),
+        });
+      }
+    })
+  );
 
   test("every CLI command declares its operations or why it calls none", () => {
     const commands = commandPaths(program);

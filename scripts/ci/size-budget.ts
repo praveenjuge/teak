@@ -21,7 +21,7 @@
  */
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
-import { Console, Effect, FileSystem, Schema } from "effect";
+import { Console, Effect, FileSystem, Result, Schema } from "effect";
 import { runScript, ScriptFailure } from "../lib/runtime.ts";
 import { Actions, exec, summary } from "./actions.ts";
 
@@ -75,18 +75,20 @@ export type ClientFiles = typeof ClientFiles.Type;
 export const firstLoadFiles = (
   { modules: built }: ClientFiles,
   modules: readonly string[]
-): string[] => {
+): Result.Result<string[], ScriptFailure> => {
   const files = new Set<string>();
   for (const name of modules) {
     const own = built[name];
     if (!own) {
-      throw new Error(`The build has no chunk for ${name}.`);
+      return Result.fail(
+        new ScriptFailure({ message: `The build has no chunk for ${name}.` })
+      );
     }
     for (const file of own) {
       files.add(file);
     }
   }
-  return [...files];
+  return Result.succeed([...files]);
 };
 
 /** The app's stylesheet, `globals.css`; other sheets come with lazy parts. */
@@ -133,13 +135,14 @@ export const uprightLatinFonts = (css: string): string[] => {
 };
 
 /** The gzip KiB from wrangler's "Total Upload: … KiB / gzip: … KiB" line. */
-export const wranglerGzipBytes = (output: string): number => {
-  const match = /Total Upload:.*gzip:\s*([\d.]+)\s*KiB/u.exec(output);
-  if (!match) {
-    throw new Error("wrangler printed no Total Upload line.");
-  }
-  return Math.round(Number(match[1]) * 1024);
-};
+export const wranglerGzipBytes = (
+  output: string
+): Result.Result<number, ScriptFailure> =>
+  Result.fromNullishOr(
+    /Total Upload:.*gzip:\s*([\d.]+)\s*KiB/u.exec(output),
+    () =>
+      new ScriptFailure({ message: "wrangler printed no Total Upload line." })
+  ).pipe(Result.map(([, kib]) => Math.round(Number(kib) * 1024)));
 
 const measureWeb = Effect.fn("sizeBudget.web")(function* (root: string) {
   const fs = yield* FileSystem.FileSystem;
@@ -157,10 +160,9 @@ const measureWeb = Effect.fn("sizeBudget.web")(function* (root: string) {
         Schema.decodeUnknownEffect(Schema.fromJsonString(ClientFiles))
       )
     );
-  const files = yield* Effect.try({
-    try: () => firstLoadFiles(built, FIRST_LOAD_MODULES),
-    catch: (error) => new ScriptFailure({ message: String(error) }),
-  });
+  const files = yield* Effect.fromResult(
+    firstLoadFiles(built, FIRST_LOAD_MODULES)
+  );
   const asset = (path: string) => join(output, WEB_ASSETS, path);
 
   let webJs = 0;
@@ -223,10 +225,7 @@ const measureBackend = Effect.fn("sizeBudget.backend")(function* (
       env: { WRANGLER_SEND_METRICS: "false" },
     }
   );
-  const backend = yield* Effect.try({
-    try: () => wranglerGzipBytes(stdout),
-    catch: (error) => new ScriptFailure({ message: String(error) }),
-  });
+  const backend = yield* Effect.fromResult(wranglerGzipBytes(stdout));
   return { sizes: { backend } };
 }, Effect.scoped);
 

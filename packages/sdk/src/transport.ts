@@ -14,19 +14,16 @@ import {
 import { Duration, Effect, Option } from "effect";
 import { FetchHttpClient } from "effect/http";
 import { errorFromResponse, TeakApiError } from "./errors";
-import { callbackResult } from "./run";
+import { type ForeignAnswer, foreign } from "./oauthHttp";
+import type { AnswerParser } from "./parse";
 
 // How the SDK reaches `/v1`: every call goes through the typed client made
 // from the API's contract (`@teak/api/client`, Effect's `HttpApiClient`),
 // with the SDK's own rules around it: the credential and its refresh,
 // a timeout per attempt, cancelling, retries, and `TeakApiError`s.
 
-/** Where the credential for each call comes from. */
-type MaybeToken =
-  | Promise<string | null | undefined>
-  | string
-  | null
-  | undefined;
+/** Where the credential for each call comes from: a value, an Effect or a Promise. */
+type MaybeToken = ForeignAnswer<string | null | undefined>;
 
 export interface TransportToken {
   getAccessToken: () => MaybeToken;
@@ -227,14 +224,14 @@ export const createTransport = (options: TransportOptions) => {
   };
 
   /**
-   * Asks the token provider: a `TeakApiError` it throws (an OAuth session's
-   * refused refresh, say) is the call's failure; anything else stays a
-   * defect, which the Promise client rethrows as it is.
+   * Asks the token provider: a `TeakApiError` it fails with (an OAuth
+   * session's refused refresh, say) is the call's failure; anything else
+   * stays a defect, which the Promise client rethrows as it is.
    */
   const ask = (from: () => MaybeToken) =>
-    callbackResult(from).pipe(
-      Effect.catchDefect((error) =>
-        error instanceof TeakApiError ? Effect.fail(error) : Effect.die(error)
+    foreign(from).pipe(
+      Effect.catch(({ cause }) =>
+        cause instanceof TeakApiError ? Effect.fail(cause) : Effect.die(cause)
       )
     );
 
@@ -254,7 +251,7 @@ export const createTransport = (options: TransportOptions) => {
   const call = <T>(
     operationId: PublicApiOperationId,
     input: CallInput,
-    parser: (payload: unknown) => T
+    parser: AnswerParser<T>
   ): Effect.Effect<T, TeakApiError> => {
     const missing = publicApiPathParams(operationId).find(
       (name) => !input.params?.[name]
@@ -281,13 +278,7 @@ export const createTransport = (options: TransportOptions) => {
             )
         )
       );
-      return yield* Effect.try({
-        try: () => parser(answer ?? null),
-        catch: (error) =>
-          error instanceof TeakApiError
-            ? error
-            : new TeakApiError("PARSE_ERROR"),
-      });
+      return yield* parser(answer ?? null);
     });
   };
 

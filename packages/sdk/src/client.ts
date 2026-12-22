@@ -1,9 +1,9 @@
 import {
+  checkFileName,
   inferFileFormat,
   isGenericMimeType,
   MAX_FILE_SIZE,
   mimeTypeForFileName,
-  validateFileName,
 } from "@teak/shared/fileFormats";
 import { TAG_OPERATION_STALL_MS } from "@teak/shared/tags";
 import { Effect, Option, Stream } from "effect";
@@ -19,12 +19,10 @@ import type {
   CardsPage,
   CreateCardFromFileInput,
   CreateCardInput,
-  CreatedHighlight,
   CreateHighlightInput,
   CreatePageSnapshotUploadInput,
   CreateThumbnailUploadInput,
   CreateUploadInput,
-  ExportJob,
   FetchLike,
   FolderColor,
   FolderRuleRun,
@@ -36,10 +34,12 @@ import type {
   UpdateCardInput,
   UploadedFile,
 } from "./model";
+import type { ForeignAnswer } from "./oauthHttp";
 import {
   asCard,
   asCardContent,
   asCreate,
+  asCreatedHighlight,
   asFolder,
   asFolderCards,
   asFolderRuleRun,
@@ -48,16 +48,18 @@ import {
   asHighlights,
   asLatestExport,
   asMe,
+  asNothing,
   asPage,
   asPinnedCards,
   asRefresh,
   asSavedPdf,
+  asSentBack,
+  asStartedExport,
   asTagOperation,
   asTags,
   asUpload,
-  byteLengthForBody,
-  cardListQuery,
 } from "./parse";
+import { byteLengthForBody, cardListQuery } from "./requestParts";
 import { createTransport } from "./transport";
 import { type WaitEffectOptions, waitForEffect } from "./waitEffect";
 
@@ -78,12 +80,24 @@ const withoutTrailingSlashes = (value: string) => {
   return value.slice(0, end);
 };
 
+/** A `TokenProvider` whose answers may be Effects. */
+export interface TokenEffectProvider {
+  getAccessToken: () => ForeignAnswer<string | null>;
+  onUnauthorized?: (rejectedToken: string) => ForeignAnswer<string | null>;
+}
+
+/** How an Effect client reaches Teak. */
+export interface TeakClientEffectOptions
+  extends Omit<TeakClientOptions, "tokenProvider"> {
+  tokenProvider: TokenEffectProvider;
+}
+
 /**
  * The Teak API as Effects: every call succeeds with its answer or fails
  * with a `TeakApiError`, and interrupting it cancels the request. The
  * Promise client (`createTeakClient`) is this one, run.
  */
-export const makeTeakClient = (options: TeakClientOptions) => {
+export const makeTeakClient = (options: TeakClientEffectOptions) => {
   const baseUrl = withoutTrailingSlashes(
     options.baseUrl || "https://teakvault.com/api"
   );
@@ -179,14 +193,11 @@ export const makeTeakClient = (options: TeakClientOptions) => {
       uploaded: earlier,
       ...fields
     } = input;
-    const fileName = yield* Effect.try({
-      try: () => validateFileName(rawName),
-      catch: (error) =>
-        new TeakApiError(
-          "INVALID_INPUT",
-          error instanceof Error ? error.message : "Invalid file name."
-        ),
-    });
+    const fileName = yield* Effect.fromResult(checkFileName(rawName)).pipe(
+      Effect.mapError(
+        ({ message }) => new TeakApiError("INVALID_INPUT", message)
+      )
+    );
     const fileSize = byteLengthForBody(bytes as BodyInit) ?? 0;
     if (fileSize < 1 || fileSize > MAX_FILE_SIZE) {
       return yield* Effect.fail(
@@ -282,7 +293,7 @@ export const makeTeakClient = (options: TeakClientOptions) => {
             body: { items, operation },
             headers: idempotency(requestOptions),
           },
-          (v) => v as BulkCardsResponse
+          asSentBack<BulkCardsResponse>()
         ),
       changes: (input: { cursor?: string; limit?: number; since: number }) =>
         call(
@@ -293,7 +304,7 @@ export const makeTeakClient = (options: TeakClientOptions) => {
               since: input.since,
             },
           },
-          (v) => v as CardChangesResponse
+          asSentBack<CardChangesResponse>()
         ),
       create: createCard,
       /**
@@ -325,12 +336,16 @@ export const makeTeakClient = (options: TeakClientOptions) => {
             ...card(id),
             query: deleteOptions?.permanent ? { permanent: true } : {},
           },
-          () => null
+          asNothing
         ),
       /** The ID of a saved card with exactly this URL, or null. */
       duplicate: (url: string) =>
-        call("findDuplicateCard", { query: { url } }, (v) =>
-          isObject(v) && typeof v.cardId === "string" ? v.cardId : null
+        call("findDuplicateCard", { query: { url } }, asSentBack()).pipe(
+          Effect.map((found) =>
+            isObject(found) && typeof found.cardId === "string"
+              ? found.cardId
+              : null
+          )
         ),
       favorites: listing({ favorited: true }),
       get: (id: string) => call("getCard", card(id), asCard),
@@ -347,15 +362,15 @@ export const makeTeakClient = (options: TeakClientOptions) => {
         call("reorderPinnedCards", { body: { cardIds } }, asPinnedCards),
       /** Cards this card links to with `[[…]]`, and cards linking to it. */
       links: (id: string) =>
-        call("getCard", card(id), (value): CardLinks => {
-          const found = asCard(value);
-          return {
+        Effect.map(
+          call("getCard", card(id), asCard),
+          (found): CardLinks => ({
             backlinks: found.backlinks ?? [],
             backlinksTruncated: found.backlinksTruncated === true,
             links: found.links ?? [],
             linksTruncated: found.linksTruncated === true,
-          };
-        }),
+          })
+        ),
       list: listCards,
       pages,
       /**
@@ -371,7 +386,7 @@ export const makeTeakClient = (options: TeakClientOptions) => {
        */
       resetThumbnail: (id: string) =>
         call("resetCardThumbnail", card(id), asCard),
-      restore: (id: string) => call("restoreCard", card(id), () => null),
+      restore: (id: string) => call("restoreCard", card(id), asNothing),
       /** The cards closest in meaning to one card; never the card itself. */
       similar: (id: string, input: CardListInput = {}) =>
         listing({ similarTo: id })(input),
@@ -445,7 +460,7 @@ export const makeTeakClient = (options: TeakClientOptions) => {
             latest.job?.status === "running",
         }),
       start: () =>
-        call("startExport", {}, (v) => (v as { job: ExportJob }).job),
+        Effect.map(call("startExport", {}, asStartedExport), ({ job }) => job),
     },
     folders: {
       /**
@@ -473,7 +488,7 @@ export const makeTeakClient = (options: TeakClientOptions) => {
       ) => call("createFolder", { body: input }, asFolder),
       /** Deletes the folder; its cards are kept. */
       delete: (id: string) =>
-        call("deleteFolder", { params: { folderId: id } }, () => null),
+        call("deleteFolder", { params: { folderId: id } }, asNothing),
       get: (id: string) =>
         call("getFolder", { params: { folderId: id } }, asFolder),
       /** How far a rule run has got, and whether it can still be undone. */
@@ -540,11 +555,11 @@ export const makeTeakClient = (options: TeakClientOptions) => {
         call(
           "createHighlight",
           { ...card(cardId), body: input },
-          (value) => asHighlight(value) as CreatedHighlight
+          asCreatedHighlight
         ),
       /** Removes a highlight and its note. */
       delete: (id: string) =>
-        call("deleteHighlight", { params: { highlightId: id } }, () => null),
+        call("deleteHighlight", { params: { highlightId: id } }, asNothing),
       /** A card's highlights, in the order they appear in its article. */
       list: (cardId: string) =>
         call("listHighlights", card(cardId), asHighlights),

@@ -1,7 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
-import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
-import { Clock, Data, Effect, FileSystem, type Layer, Option } from "effect";
+import { Clock, Data, Effect, FileSystem, Option } from "effect";
 import { isPlatformError } from "effect/PlatformError";
 import { text } from "./i18n";
 
@@ -293,19 +292,3 @@ export const credentialLock = <A, E, R>(
       })
     );
   });
-
-/**
- * The lock for Promise code: rejects with what failed as it is (the work's
- * own error, a CredentialLockError or the file system's error).
- */
-export const withCredentialLock = <T>(
-  path: CredentialLockPath,
-  work: () => Promise<T>,
-  timeoutMs = 30_000,
-  fileSystem: Layer.Layer<FileSystem.FileSystem> = NodeFileSystem.layer
-): Promise<T> =>
-  Effect.runPromise(
-    credentialLock(path, Effect.promise(work), timeoutMs).pipe(
-      Effect.provide(fileSystem)
-    )
-  );

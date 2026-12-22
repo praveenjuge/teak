@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { Result } from "effect";
 import {
   API_ROUTE_PATHS,
   parseEnvFile,
@@ -16,16 +17,18 @@ const REQUIRED = {
 describe("parseEnvFile", () => {
   test("reads KEY=value lines, quotes, exports and comments", () => {
     expect(
-      parseEnvFile(
-        [
-          "# comment",
-          "",
-          "A=one",
-          "export B = two",
-          'C="three # not a comment"',
-          "D='four'",
-          "E=five # trailing comment",
-        ].join("\n")
+      Result.getOrThrow(
+        parseEnvFile(
+          [
+            "# comment",
+            "",
+            "A=one",
+            "export B = two",
+            'C="three # not a comment"',
+            "D='four'",
+            "E=five # trailing comment",
+          ].join("\n")
+        )
       )
     ).toEqual({
       A: "one",
@@ -37,12 +40,14 @@ describe("parseEnvFile", () => {
   });
 
   test("rejects a line that isn't KEY=value", () => {
-    expect(() => parseEnvFile("A=1\nnot a pair")).toThrow("Line 2");
+    expect(() => Result.getOrThrow(parseEnvFile("A=1\nnot a pair"))).toThrow(
+      "Line 2"
+    );
   });
 
   test("the committed example parses and names only known keys", () => {
     const example = readFileSync(join(SELF_HOST_DIR, "example.env"), "utf8");
-    const values = parseEnvFile(example);
+    const values = Result.getOrThrow(parseEnvFile(example));
     for (const key of Object.keys(values)) {
       expect(SELF_HOST_KEYS).toContain(key);
     }
@@ -52,13 +57,13 @@ describe("parseEnvFile", () => {
     expect([...Object.keys(values), ...commented].sort()).toEqual(
       [...SELF_HOST_KEYS].sort()
     );
-    expect(() => planSelfHostDeploy(values)).not.toThrow();
+    expect(() => Result.getOrThrow(planSelfHostDeploy(values))).not.toThrow();
   });
 });
 
 describe("planSelfHostDeploy", () => {
   test("the minimum: a custom files domain", () => {
-    expect(planSelfHostDeploy(REQUIRED)).toEqual({
+    expect(Result.getOrThrow(planSelfHostDeploy(REQUIRED))).toEqual({
       domains: ["files.example.com"],
       routes: [],
       vars: { FILES_BASE: "https://files.example.com" },
@@ -67,10 +72,12 @@ describe("planSelfHostDeploy", () => {
 
   test("a workers.dev files origin attaches no custom domain", () => {
     expect(
-      planSelfHostDeploy({
-        ...REQUIRED,
-        FILES_BASE: "https://teak-backend.someone.workers.dev/",
-      })
+      Result.getOrThrow(
+        planSelfHostDeploy({
+          ...REQUIRED,
+          FILES_BASE: "https://teak-backend.someone.workers.dev/",
+        })
+      )
     ).toMatchObject({
       domains: [],
       vars: {
@@ -80,11 +87,13 @@ describe("planSelfHostDeploy", () => {
   });
 
   test("the API host adds the edge proxy's routes", () => {
-    const plan = planSelfHostDeploy({
-      ...REQUIRED,
-      API_PUBLIC_HOST: "Example.com",
-      WORKOS_AUTHKIT_DOMAIN: "https://example.authkit.app",
-    });
+    const plan = Result.getOrThrow(
+      planSelfHostDeploy({
+        ...REQUIRED,
+        API_PUBLIC_HOST: "Example.com",
+        WORKOS_AUTHKIT_DOMAIN: "https://example.authkit.app",
+      })
+    );
     expect(plan.routes).toEqual(API_ROUTE_PATHS.map((p) => `example.com${p}`));
     expect(plan.vars).toMatchObject({
       API_PUBLIC_HOST: "example.com",
@@ -93,13 +102,15 @@ describe("planSelfHostDeploy", () => {
   });
 
   test("blank values count as unset and optional vars pass through", () => {
-    const plan = planSelfHostDeploy({
-      ...REQUIRED,
-      API_PUBLIC_HOST: "  ",
-      INBOUND_EMAIL_DOMAIN: "in.example.com",
-      AI_GATEWAY_ID: "teak",
-      POSTHOG_PROJECT_TOKEN: "",
-    });
+    const plan = Result.getOrThrow(
+      planSelfHostDeploy({
+        ...REQUIRED,
+        API_PUBLIC_HOST: "  ",
+        INBOUND_EMAIL_DOMAIN: "in.example.com",
+        AI_GATEWAY_ID: "teak",
+        POSTHOG_PROJECT_TOKEN: "",
+      })
+    );
     expect(plan.routes).toEqual([]);
     expect(plan.vars).toEqual({
       ...REQUIRED,
@@ -133,7 +144,9 @@ describe("planSelfHostDeploy", () => {
       "INBOUND_EMAIL_DOMAIN",
     ],
   ])("rejects %o", (values, message) => {
-    expect(() => planSelfHostDeploy(values)).toThrow(message);
+    expect(() => Result.getOrThrow(planSelfHostDeploy(values))).toThrow(
+      message
+    );
   });
 });
 

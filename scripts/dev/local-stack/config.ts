@@ -1,4 +1,5 @@
 import { appUrlOn } from "@teak/shared/webRoutes";
+import { Data, Result } from "effect";
 import type { StackUrls } from "../../lib/stack-state.ts";
 import type { WorktreePorts } from "../worktree-env.ts";
 
@@ -18,17 +19,25 @@ export const coreWorkerOrigin = (ports: Pick<StackPorts, "coreWorker">) =>
 export const edgeApiUrl = (ports: Pick<StackPorts, "coreWorker">) =>
   `http://localhost:${ports.coreWorker}/api`;
 
-export const devPublicOrigin = (value: string | undefined) => {
+export class PublicOriginInvalid extends Data.TaggedError(
+  "PublicOriginInvalid"
+)<{ readonly message: string }> {}
+
+export const devPublicOrigin = (
+  value: string | undefined
+): Result.Result<string | undefined, PublicOriginInvalid> => {
   if (!value) {
-    return;
+    return Result.succeed(undefined);
   }
-  const url = new URL(value);
-  if (url.protocol !== "https:" || url.pathname !== "/" || url.search) {
-    throw new Error(
-      "TEAK_DEV_PUBLIC_URL must be an https origin, such as https://example.onamp.dev"
-    );
-  }
-  return url.origin;
+  const url = URL.parse(value);
+  return url?.protocol === "https:" && url.pathname === "/" && !url.search
+    ? Result.succeed(url.origin)
+    : Result.fail(
+        new PublicOriginInvalid({
+          message:
+            "TEAK_DEV_PUBLIC_URL must be an https origin, such as https://example.onamp.dev",
+        })
+      );
 };
 
 /**

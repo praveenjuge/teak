@@ -38,25 +38,28 @@ export const releaseVersion = (
   );
 };
 
-export function parseVersion(value: string): number[] {
-  const version = Result.getOrThrow(releaseVersion(value));
-  return [version.major, version.minor, version.patch];
-}
-
-export function assertNextRelease(previous: string, next: string) {
-  const from = Result.getOrThrow(releaseVersion(previous));
-  const to = Result.getOrThrow(releaseVersion(next));
-  const allowed = [
-    SemVer.bumpPatch(from),
-    SemVer.bumpMinor(from),
-    SemVer.bumpMajor(from),
-  ];
-  if (!allowed.some((version) => SemVer.equals(version, to))) {
-    throw new ReleaseVersionInvalid({
-      message: `Release version must follow ${previous} as ${allowed.map(SemVer.format).join(", ")}; received ${next}.`,
-    });
-  }
-}
+/** Whether `next` is the patch, minor or major release after `previous`. */
+export const nextRelease = (
+  previous: string,
+  next: string
+): Result.Result<SemVer.SemVer, ReleaseVersionInvalid> =>
+  Result.gen(function* () {
+    const from = yield* releaseVersion(previous);
+    const to = yield* releaseVersion(next);
+    const allowed = [
+      SemVer.bumpPatch(from),
+      SemVer.bumpMinor(from),
+      SemVer.bumpMajor(from),
+    ];
+    if (allowed.some((version) => SemVer.equals(version, to))) {
+      return to;
+    }
+    return yield* Result.fail(
+      new ReleaseVersionInvalid({
+        message: `Release version must follow ${previous} as ${allowed.map(SemVer.format).join(", ")}; received ${next}.`,
+      })
+    );
+  });
 
 export const releasedPackageFiles = [
   // The product version: tags, Android's versionName, Apple's release checks.
@@ -223,10 +226,7 @@ const main = Effect.fn("releaseVersion")(function* (argv: string[]) {
       return `All release version sources are lockstep at ${first}.`;
     }
     if (command === "next" && first && second) {
-      yield* Effect.try({
-        try: () => assertNextRelease(first, second),
-        catch: (error) => error as ReleaseVersionInvalid,
-      });
+      yield* Effect.fromResult(nextRelease(first, second));
       return `${second} is a next release after ${first}.`;
     }
     return yield* new ReleaseVersionInvalid({ message: USAGE });

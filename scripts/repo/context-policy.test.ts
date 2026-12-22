@@ -28,6 +28,12 @@ test("use AGENTS.md for agent instructions so both clients read the same rules",
 });
 
 const shared = "packages/shared/";
+/** Packages that run the same in a browser, a Worker and the CLI. */
+const PORTABLE = new Set([
+  "decode-named-character-reference",
+  "effect",
+  "marked",
+]);
 const externalImports = (path: string, source: string) =>
   preProcessFile(source, true, true)
     .importedFiles.map(({ fileName }) => fileName)
@@ -35,7 +41,7 @@ const externalImports = (path: string, source: string) =>
       if (name.startsWith(".")) {
         return !posix.join(posix.dirname(path), name).startsWith(shared);
       }
-      return name !== "marked" && name !== "decode-named-character-reference";
+      return !PORTABLE.has(name);
     });
 
 test("shared helpers stay portable across browsers, Workers and the CLI", () => {

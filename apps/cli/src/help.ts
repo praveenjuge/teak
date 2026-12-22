@@ -1,8 +1,8 @@
-import { Option } from "effect";
+import { Effect, Option } from "effect";
 import { type Command, CommandSpec, GlobalFlag } from "effect/cli";
 import { InvalidArgumentError } from "./errors";
 import { text as message } from "./i18n";
-import { write } from "./runtime";
+import { print, printJson, stderr } from "./runtime";
 
 // One to three examples per command, keyed by its canonical path. Each one
 // parses against the command tree (help.test.ts), so an example can't drift.
@@ -194,18 +194,23 @@ type AnyCommand = Command.Command.Any;
 
 const BUILT_IN_FLAGS = new Set(["help", "old-version"]);
 
+const findSpec = (root: AnyCommand, names: readonly string[]) =>
+  CommandSpec.resolve(root, [root.name, ...names], {
+    builtIns: [GlobalFlag.Help, GlobalFlag.Version],
+  });
+
+/** The spec of a command known to be there: a path read from the tree. */
 const specAt = (root: AnyCommand, names: readonly string[]) =>
-  Option.getOrUndefined(
-    CommandSpec.resolve(root, [root.name, ...names], {
-      builtIns: [GlobalFlag.Help, GlobalFlag.Version],
-    })
+  Option.getOrThrowWith(
+    findSpec(root, names),
+    () => new Error(`No command at ${names.join(" ")}`)
   );
 
 export const findCommand = (root: AnyCommand, words: readonly string[]) => {
   const names: string[] = [];
   let spec = specAt(root, names);
   for (const word of words) {
-    const child = spec?.subcommands.find(
+    const child = spec.subcommands.find(
       (candidate) => candidate.name === word || candidate.alias === word
     );
     if (!child) {
@@ -213,9 +218,6 @@ export const findCommand = (root: AnyCommand, words: readonly string[]) => {
     }
     names.push(child.name);
     spec = specAt(root, names);
-  }
-  if (!spec) {
-    throw new Error(`No command at ${names.join(" ")}`);
   }
   return { consumed: names.length, path: names.join(" "), spec };
 };
@@ -296,9 +298,6 @@ const describeAt = (
   shortcuts: Record<string, string>
 ): CommandDescription => {
   const spec = specAt(root, names);
-  if (!spec) {
-    throw new Error(`No command at ${names.join(" ")}`);
-  }
   const path = names.join(" ");
   return {
     command: `teak${path ? ` ${path}` : ""}`,
@@ -345,8 +344,7 @@ export const describeCli = (
 export const commandPaths = (root: AnyCommand) => {
   const paths: string[] = [];
   const visit = (names: string[]) => {
-    const spec = specAt(root, names);
-    for (const child of spec ? visibleChildren(spec) : []) {
+    for (const child of visibleChildren(specAt(root, names))) {
       const path = [...names, child.name];
       paths.push(path.join(" "));
       visit(path);
@@ -383,9 +381,6 @@ export const searchCommands = (
       continue;
     }
     const spec = specAt(root, path.split(" "));
-    if (!spec) {
-      continue;
-    }
     const text = [
       path,
       ...(spec.alias ? [spec.alias] : []),
@@ -428,35 +423,38 @@ export const searchCommands = (
     .map(({ depth: _depth, score: _score, ...match }) => match);
 };
 
-export const writeCommandSearch = (
+/** The commands that match some words, for `teak help --search`. */
+export const printCommandSearch = (
   root: AnyCommand,
   query: string,
   json: boolean,
   shortcuts: Record<string, string> = {}
-) => {
+): Effect.Effect<void, InvalidArgumentError> => {
   if (!query) {
-    throw new InvalidArgumentError(
-      message("help.search.needsWords", {
-        example: 'teak help --search "move to trash"',
-      })
+    return Effect.fail(
+      new InvalidArgumentError(
+        message("help.search.needsWords", {
+          example: 'teak help --search "move to trash"',
+        })
+      )
     );
   }
   const matches = searchCommands(root, query, shortcuts);
   if (json) {
-    write({ query, results: matches }, { json: true });
-  } else if (matches.length === 0) {
-    process.stderr.write(`${message("help.search.none")}\n`);
-  } else {
-    const label = (match: (typeof matches)[number]) =>
-      match.shortcut ? `${match.command} (${match.shortcut})` : match.command;
-    const width = Math.max(...matches.map((match) => label(match).length));
-    write(
-      matches
-        .map((match) => `${label(match).padEnd(width)}  ${match.description}`)
-        .join("\n"),
-      {}
-    );
+    return printJson({ query, results: matches });
   }
+  if (matches.length === 0) {
+    return stderr(`${message("help.search.none")}\n`);
+  }
+  const label = (match: CommandMatch) =>
+    match.shortcut ? `${match.command} (${match.shortcut})` : match.command;
+  const width = Math.max(...matches.map((match) => label(match).length));
+  return print(
+    matches
+      .map((match) => `${label(match).padEnd(width)}  ${match.description}`)
+      .join("\n"),
+    {}
+  );
 };
 
 export { argumentUsage };

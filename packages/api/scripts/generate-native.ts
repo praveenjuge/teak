@@ -7,12 +7,23 @@
  *
  *   bun --no-env-file run packages/api/scripts/generate-native.ts
  */
-import { writeFileSync } from "node:fs";
+import { BunRuntime, BunServices } from "@effect/platform-bun";
+import { Console, Effect, FileSystem } from "effect";
 import { nativeFiles } from "./native/files";
 
+const main = Effect.gen(function* () {
+  const fs = yield* FileSystem.FileSystem;
+  const files = yield* Effect.fromResult(nativeFiles());
+  yield* Effect.forEach(
+    files,
+    ({ path, text }) =>
+      fs
+        .writeFileString(path, text)
+        .pipe(Effect.andThen(Console.log(`Wrote ${path}`))),
+    { discard: true }
+  );
+});
+
 if (import.meta.main) {
-  for (const file of nativeFiles()) {
-    writeFileSync(file.path, file.text);
-    console.log(`Wrote ${file.path}`);
-  }
+  BunRuntime.runMain(main.pipe(Effect.provide(BunServices.layer)));
 }

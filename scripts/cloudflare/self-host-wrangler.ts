@@ -7,7 +7,7 @@
  * up. scripts/repo/generated-copies.ts writes it.
  */
 import { join } from "node:path";
-import { Effect } from "effect";
+import { Effect, Result } from "effect";
 import { ConfigFileInvalid, readJsonc } from "../repo/files.ts";
 
 const ROOT = join(import.meta.dir, "../..");
@@ -66,71 +66,72 @@ type Config = Record<string, unknown> & {
 
 const up = (path: string) => `../${path.replace(/^\.\//, "")}`;
 
-export const selfHostConfig = (production: Config): Config => {
-  const config = structuredClone(production);
-  config.$schema = up(String(config.$schema));
-  config.name = NAME;
-  config.main = up(config.main);
-  if (config.assets?.directory) {
-    config.assets.directory = up(config.assets.directory);
-  }
-  config.workers_dev = true;
-  config.routes = [];
-  for (const bucket of config.r2_buckets ?? []) {
-    if (bucket.binding === "BUCKET") {
-      bucket.bucket_name = "teak-files";
+export const selfHostConfig = (
+  production: Config
+): Result.Result<Config, ConfigFileInvalid> =>
+  Result.gen(function* () {
+    const missing = SHARED_VARS.find(
+      (name) => production.vars[name] === undefined
+    );
+    if (missing) {
+      return yield* Result.fail(
+        new ConfigFileInvalid({
+          message: `${PRODUCTION_WRANGLER_PATH} has no ${missing} var`,
+          path: PRODUCTION_WRANGLER_PATH,
+        })
+      );
     }
-  }
-  for (const database of config.d1_databases ?? []) {
-    database.database_id = undefined;
-    if (database.migrations_dir) {
-      database.migrations_dir = up(database.migrations_dir);
+    const config = structuredClone(production);
+    config.$schema = up(String(config.$schema));
+    config.name = NAME;
+    config.main = up(config.main);
+    if (config.assets?.directory) {
+      config.assets.directory = up(config.assets.directory);
     }
-  }
-  for (const namespace of config.kv_namespaces ?? []) {
-    namespace.id = undefined;
-  }
-  for (const container of config.containers ?? []) {
-    container.name = `${CONTAINER_PREFIX}-${container.class_name.toLowerCase()}`;
-    container.image = up(container.image);
-    if (container.image_build_context) {
-      container.image_build_context = up(container.image_build_context);
+    config.workers_dev = true;
+    config.routes = [];
+    for (const bucket of config.r2_buckets ?? []) {
+      if (bucket.binding === "BUCKET") {
+        bucket.bucket_name = "teak-files";
+      }
     }
-  }
-  config.vars = {
-    AI_GATEWAY_ID: "default",
-    ...Object.fromEntries(
-      SHARED_VARS.map((name) => {
-        const value = production.vars[name];
-        if (value === undefined) {
-          throw new Error(`${PRODUCTION_WRANGLER_PATH} has no ${name} var`);
-        }
-        return [name, value];
-      })
-    ),
-  };
-  for (const service of config.services ?? []) {
-    if (service.service === production.name) {
-      service.service = NAME;
+    for (const database of config.d1_databases ?? []) {
+      database.database_id = undefined;
+      if (database.migrations_dir) {
+        database.migrations_dir = up(database.migrations_dir);
+      }
     }
-  }
-  config.secrets = { required: REQUIRED_SECRETS };
-  return config;
-};
+    for (const namespace of config.kv_namespaces ?? []) {
+      namespace.id = undefined;
+    }
+    for (const container of config.containers ?? []) {
+      container.name = `${CONTAINER_PREFIX}-${container.class_name.toLowerCase()}`;
+      container.image = up(container.image);
+      if (container.image_build_context) {
+        container.image_build_context = up(container.image_build_context);
+      }
+    }
+    config.vars = {
+      AI_GATEWAY_ID: "default",
+      ...Object.fromEntries(
+        SHARED_VARS.map((name) => [name, production.vars[name]])
+      ),
+    };
+    for (const service of config.services ?? []) {
+      if (service.service === production.name) {
+        service.service = NAME;
+      }
+    }
+    config.secrets = { required: REQUIRED_SECRETS };
+    return config;
+  });
 
 export const renderSelfHostWrangler = Effect.fn("renderSelfHostWrangler")(
   function* () {
     const production = (yield* readJsonc(
       join(ROOT, PRODUCTION_WRANGLER_PATH)
     )) as Config;
-    const config = yield* Effect.try({
-      try: () => selfHostConfig(production),
-      catch: (error) =>
-        new ConfigFileInvalid({
-          message: error instanceof Error ? error.message : String(error),
-          path: PRODUCTION_WRANGLER_PATH,
-        }),
-    });
+    const config = yield* Effect.fromResult(selfHostConfig(production));
     return `${HEADER}${JSON.stringify(config, null, 2)}\n`;
   }
 );

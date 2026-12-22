@@ -1,4 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
+import { it, runTest } from "@teak/effect-test";
+import { Effect } from "effect";
 import {
   type AuthDiscovery,
   createConnectAuthorizeUrl,
@@ -40,11 +42,15 @@ const transport = (respond: (url: string, init: RequestInit) => Response) => {
 const refreshGrant = { grant_type: "refresh_token", refresh_token: "refresh" };
 
 describe("PKCE", () => {
-  test("derives the RFC 7636 appendix B S256 challenge", async () => {
-    expect(
-      await createPkceChallenge("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk")
-    ).toBe("E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM");
-  });
+  it.live("derives the RFC 7636 appendix B S256 challenge", () =>
+    Effect.gen(function* () {
+      expect(
+        yield* Effect.promise(() =>
+          createPkceChallenge("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk")
+        )
+      ).toBe("E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM");
+    })
+  );
 
   test("random verifiers are unpadded base64url of the requested entropy", () => {
     const first = randomBase64Url(32);
@@ -92,48 +98,54 @@ test("authorize URL requests the API sibling of a deployment's own resource", ()
 });
 
 describe("token requests", () => {
-  test("posts the grant for the API resource without cookies or redirects", async () => {
-    const calls = transport(() =>
-      Response.json({
-        access_token: "access",
-        refresh_token: "rotated",
-        expires_in: 300,
+  it.live(
+    "posts the grant for the API resource without cookies or redirects",
+    () =>
+      Effect.gen(function* () {
+        const calls = transport(() =>
+          Response.json({
+            access_token: "access",
+            refresh_token: "rotated",
+            expires_in: 300,
+          })
+        );
+        const before = Date.now();
+        const result = yield* Effect.promise(() =>
+          requestConnectTokens(auth, {
+            clientId: "client_CLI",
+            grant: refreshGrant,
+          })
+        );
+        expect(result.ok && result.tokens).toMatchObject({
+          accessToken: "access",
+          refreshToken: "rotated",
+          expiresIn: 300,
+        });
+        const expiresAt = result.ok ? result.tokens.expiresAt : 0;
+        expect(expiresAt).toBeGreaterThanOrEqual(before + 300_000);
+        expect(expiresAt).toBeLessThanOrEqual(Date.now() + 300_000);
+        expect(calls).toHaveLength(1);
+        const [call] = calls;
+        expect(call?.url).toBe(auth.tokenEndpoint);
+        expect(call?.init).toMatchObject({
+          method: "POST",
+          credentials: "omit",
+          redirect: "error",
+        });
+        expect(call?.init.signal).toBeInstanceOf(AbortSignal);
+        expect(new Headers(call?.init.headers).get("Content-Type")).toBe(
+          "application/x-www-form-urlencoded"
+        );
+        expect(
+          Object.fromEntries(new URLSearchParams(String(call?.init.body)))
+        ).toEqual({
+          grant_type: "refresh_token",
+          refresh_token: "refresh",
+          client_id: "client_CLI",
+          resource: "https://teakvault.com/api",
+        });
       })
-    );
-    const before = Date.now();
-    const result = await requestConnectTokens(auth, {
-      clientId: "client_CLI",
-      grant: refreshGrant,
-    });
-    expect(result.ok && result.tokens).toMatchObject({
-      accessToken: "access",
-      refreshToken: "rotated",
-      expiresIn: 300,
-    });
-    const expiresAt = result.ok ? result.tokens.expiresAt : 0;
-    expect(expiresAt).toBeGreaterThanOrEqual(before + 300_000);
-    expect(expiresAt).toBeLessThanOrEqual(Date.now() + 300_000);
-    expect(calls).toHaveLength(1);
-    const [call] = calls;
-    expect(call?.url).toBe(auth.tokenEndpoint);
-    expect(call?.init).toMatchObject({
-      method: "POST",
-      credentials: "omit",
-      redirect: "error",
-    });
-    expect(call?.init.signal).toBeInstanceOf(AbortSignal);
-    expect(new Headers(call?.init.headers).get("Content-Type")).toBe(
-      "application/x-www-form-urlencoded"
-    );
-    expect(
-      Object.fromEntries(new URLSearchParams(String(call?.init.body)))
-    ).toEqual({
-      grant_type: "refresh_token",
-      refresh_token: "refresh",
-      client_id: "client_CLI",
-      resource: "https://teakvault.com/api",
-    });
-  });
+  );
 
   test.each([
     [400, '{"error":"invalid_grant"}', refreshGrant, "refresh_token_rejected"],
@@ -169,36 +181,53 @@ describe("token requests", () => {
     [302, "", refreshGrant, "failed"],
   ] as const)(
     "classifies HTTP%i %s for %o as %s",
-    async (status, body, grant, reason) => {
-      transport(() => new Response(body, { status }));
-      expect(
-        await requestConnectTokens(auth, { clientId: "client_CLI", grant })
-      ).toEqual({ ok: false, reason, status });
-    }
+    (status, body, grant, reason) =>
+      runTest(
+        Effect.gen(function* () {
+          transport(() => new Response(body, { status }));
+          expect(
+            yield* Effect.promise(() =>
+              requestConnectTokens(auth, { clientId: "client_CLI", grant })
+            )
+          ).toEqual({ ok: false, reason, status });
+        })
+      )
   );
 
-  test("keeps the sent refresh token when a refresh response omits it", async () => {
-    transport(() => Response.json({ access_token: "access", expires_in: 60 }));
-    const result = await requestConnectTokens(auth, {
-      clientId: "client_CLI",
-      grant: refreshGrant,
-    });
-    expect(result.ok && result.tokens).toMatchObject({
-      accessToken: "access",
-      refreshToken: "refresh",
-      expiresIn: 60,
-    });
-  });
+  it.live("keeps the sent refresh token when a refresh response omits it", () =>
+    Effect.gen(function* () {
+      transport(() =>
+        Response.json({ access_token: "access", expires_in: 60 })
+      );
+      const result = yield* Effect.promise(() =>
+        requestConnectTokens(auth, {
+          clientId: "client_CLI",
+          grant: refreshGrant,
+        })
+      );
+      expect(result.ok && result.tokens).toMatchObject({
+        accessToken: "access",
+        refreshToken: "refresh",
+        expiresIn: 60,
+      });
+    })
+  );
 
-  test("requires a refresh token from an authorization code exchange", async () => {
-    transport(() => Response.json({ access_token: "access", expires_in: 60 }));
-    expect(
-      await requestConnectTokens(auth, {
-        clientId: "client_CLI",
-        grant: { grant_type: "authorization_code", code: "code" },
-      })
-    ).toEqual({ ok: false, reason: "invalid_response", status: 200 });
-  });
+  it.live("requires a refresh token from an authorization code exchange", () =>
+    Effect.gen(function* () {
+      transport(() =>
+        Response.json({ access_token: "access", expires_in: 60 })
+      );
+      expect(
+        yield* Effect.promise(() =>
+          requestConnectTokens(auth, {
+            clientId: "client_CLI",
+            grant: { grant_type: "authorization_code", code: "code" },
+          })
+        )
+      ).toEqual({ ok: false, reason: "invalid_response", status: 200 });
+    })
+  );
 
   test.each([
     ["missing access token", { refresh_token: "r", expires_in: 60 }],
@@ -234,20 +263,25 @@ describe("token requests", () => {
     ],
   ])(
     "rejects a 2xx token response with %s",
-    async (_name: string, payload: unknown) => {
-      transport(
-        () =>
-          new Response(
-            typeof payload === "string" ? payload : JSON.stringify(payload)
-          )
-      );
-      expect(
-        await requestConnectTokens(auth, {
-          clientId: "client_CLI",
-          grant: refreshGrant,
+    (_name: string, payload: unknown) =>
+      runTest(
+        Effect.gen(function* () {
+          transport(
+            () =>
+              new Response(
+                typeof payload === "string" ? payload : JSON.stringify(payload)
+              )
+          );
+          expect(
+            yield* Effect.promise(() =>
+              requestConnectTokens(auth, {
+                clientId: "client_CLI",
+                grant: refreshGrant,
+              })
+            )
+          ).toEqual({ ok: false, reason: "invalid_response", status: 200 });
         })
-      ).toEqual({ ok: false, reason: "invalid_response", status: 200 });
-    }
+      )
   );
 
   test.each([
@@ -257,16 +291,21 @@ describe("token requests", () => {
     ["http://localhost:7500/token", false],
   ])(
     "never sends credentials to unsafe endpoint %s (local=%p)",
-    async (tokenEndpoint: string, local: boolean) => {
-      const calls = transport(() => new Response(null, { status: 204 }));
-      await expect(
-        requestConnectTokens(
-          { ...auth, tokenEndpoint },
-          { clientId: "client_CLI", grant: refreshGrant, local }
-        )
-      ).rejects.toThrow("Unsafe OAuth discovery URL");
-      expect(calls).toHaveLength(0);
-    }
+    (tokenEndpoint: string, local: boolean) =>
+      runTest(
+        Effect.gen(function* () {
+          const calls = transport(() => new Response(null, { status: 204 }));
+          yield* Effect.promise(() =>
+            expect(
+              requestConnectTokens(
+                { ...auth, tokenEndpoint },
+                { clientId: "client_CLI", grant: refreshGrant, local }
+              )
+            ).rejects.toThrow("Unsafe OAuth discovery URL")
+          );
+          expect(calls).toHaveLength(0);
+        })
+      )
   );
 });
 
@@ -281,42 +320,48 @@ describe("disconnect", () => {
       "https://teak.example/api/v1",
       "https://teak.example/api/v1/oauth/disconnect",
     ],
-  ])(
-    "confirms only an exact 204 from %s",
-    async (apiUrl: string, endpoint: string) => {
-      const calls = transport(() => new Response(null, { status: 204 }));
-      expect(await disconnectConnectGrant(apiUrl, "access")).toBe(
-        "disconnected"
-      );
-      expect(calls).toHaveLength(1);
-      expect(calls[0]?.url).toBe(endpoint);
-      expect(calls[0]?.init).toMatchObject({
-        method: "POST",
-        credentials: "omit",
-        redirect: "error",
-      });
-      expect(calls[0]?.init.body).toBeUndefined();
-      expect(new Headers(calls[0]?.init.headers).get("Authorization")).toBe(
-        "Bearer access"
-      );
-    }
+  ])("confirms only an exact 204 from %s", (apiUrl: string, endpoint: string) =>
+    runTest(
+      Effect.gen(function* () {
+        const calls = transport(() => new Response(null, { status: 204 }));
+        expect(
+          yield* Effect.promise(() => disconnectConnectGrant(apiUrl, "access"))
+        ).toBe("disconnected");
+        expect(calls).toHaveLength(1);
+        expect(calls[0]?.url).toBe(endpoint);
+        expect(calls[0]?.init).toMatchObject({
+          method: "POST",
+          credentials: "omit",
+          redirect: "error",
+        });
+        expect(calls[0]?.init.body).toBeUndefined();
+        expect(new Headers(calls[0]?.init.headers).get("Authorization")).toBe(
+          "Bearer access"
+        );
+      })
+    )
   );
 
   test.each([200, 302, 503])(
     "treats HTTP%i as unconfirmed without refreshing",
-    async (status: number) => {
-      let refreshed = false;
-      transport(() => new Response(null, { status }));
-      expect(
-        await disconnectConnectGrant("https://teak.example", "access", {
-          refreshAccessToken: () => {
-            refreshed = true;
-            return Promise.resolve("renewed");
-          },
+    (status: number) =>
+      runTest(
+        Effect.gen(function* () {
+          let refreshed = false;
+          transport(() => new Response(null, { status }));
+          expect(
+            yield* Effect.promise(() =>
+              disconnectConnectGrant("https://teak.example", "access", {
+                refreshAccessToken: () => {
+                  refreshed = true;
+                  return Promise.resolve("renewed");
+                },
+              })
+            )
+          ).toBe("unconfirmed");
+          expect(refreshed).toBe(false);
         })
-      ).toBe("unconfirmed");
-      expect(refreshed).toBe(false);
-    }
+      )
   );
 
   test.each([
@@ -324,76 +369,101 @@ describe("disconnect", () => {
     [401, "unconfirmed"],
   ] as const)(
     "refreshes once after a 401 and retries with the renewed token (retry HTTP%i)",
-    async (retryStatus, outcome) => {
-      let refreshes = 0;
-      const calls = transport((_url, init) =>
-        new Headers(init.headers).get("Authorization") === "Bearer access"
-          ? new Response(null, { status: 401 })
-          : new Response(null, { status: retryStatus })
-      );
-      expect(
-        await disconnectConnectGrant("https://teak.example", "access", {
-          refreshAccessToken: () => {
-            refreshes++;
-            return Promise.resolve("renewed");
-          },
+    (retryStatus, outcome) =>
+      runTest(
+        Effect.gen(function* () {
+          let refreshes = 0;
+          const calls = transport((_url, init) =>
+            new Headers(init.headers).get("Authorization") === "Bearer access"
+              ? new Response(null, { status: 401 })
+              : new Response(null, { status: retryStatus })
+          );
+          expect(
+            yield* Effect.promise(() =>
+              disconnectConnectGrant("https://teak.example", "access", {
+                refreshAccessToken: () => {
+                  refreshes++;
+                  return Promise.resolve("renewed");
+                },
+              })
+            )
+          ).toBe(outcome);
+          expect(refreshes).toBe(1);
+          expect(
+            calls.map((call) =>
+              new Headers(call.init.headers).get("Authorization")
+            )
+          ).toEqual(["Bearer access", "Bearer renewed"]);
         })
-      ).toBe(outcome);
-      expect(refreshes).toBe(1);
-      expect(
-        calls.map((call) => new Headers(call.init.headers).get("Authorization"))
-      ).toEqual(["Bearer access", "Bearer renewed"]);
-    }
+      )
   );
 
-  test("stops after a 401 when the refresh credential is rejected", async () => {
-    const calls = transport(() => new Response(null, { status: 401 }));
-    expect(
-      await disconnectConnectGrant("https://teak.example", "access", {
-        refreshAccessToken: () => Promise.resolve(null),
-      })
-    ).toBe("refresh_rejected");
-    expect(calls).toHaveLength(1);
-  });
+  it.live("stops after a 401 when the refresh credential is rejected", () =>
+    Effect.gen(function* () {
+      const calls = transport(() => new Response(null, { status: 401 }));
+      expect(
+        yield* Effect.promise(() =>
+          disconnectConnectGrant("https://teak.example", "access", {
+            refreshAccessToken: () => Promise.resolve(null),
+          })
+        )
+      ).toBe("refresh_rejected");
+      expect(calls).toHaveLength(1);
+    })
+  );
 
-  test("a 401 without a refresh path is unconfirmed", async () => {
-    transport(() => new Response(null, { status: 401 }));
-    expect(await disconnectConnectGrant("https://teak.example", "access")).toBe(
-      "unconfirmed"
-    );
-  });
+  it.live("a 401 without a refresh path is unconfirmed", () =>
+    Effect.gen(function* () {
+      transport(() => new Response(null, { status: 401 }));
+      expect(
+        yield* Effect.promise(() =>
+          disconnectConnectGrant("https://teak.example", "access")
+        )
+      ).toBe("unconfirmed");
+    })
+  );
 
-  test("allows a loopback API only for local development", async () => {
-    const calls = transport(() => new Response(null, { status: 204 }));
-    await expect(
-      disconnectConnectGrant("http://localhost:3211", "access")
-    ).rejects.toThrow("Unsafe OAuth discovery URL");
-    expect(calls).toHaveLength(0);
-    expect(
-      await disconnectConnectGrant("http://localhost:3211", "access", {
-        local: true,
-      })
-    ).toBe("disconnected");
-  });
+  it.live("allows a loopback API only for local development", () =>
+    Effect.gen(function* () {
+      const calls = transport(() => new Response(null, { status: 204 }));
+      yield* Effect.promise(() =>
+        expect(
+          disconnectConnectGrant("http://localhost:3211", "access")
+        ).rejects.toThrow("Unsafe OAuth discovery URL")
+      );
+      expect(calls).toHaveLength(0);
+      expect(
+        yield* Effect.promise(() =>
+          disconnectConnectGrant("http://localhost:3211", "access", {
+            local: true,
+          })
+        )
+      ).toBe("disconnected");
+    })
+  );
 });
 
 describe("owner binding", () => {
-  test("returns the account that owns the access token", async () => {
-    const calls = transport(() =>
-      Response.json({ data: { id: "user_1", email: "owner@example.com" } })
-    );
-    expect(
-      await fetchConnectOwnerId("https://teak.example/api", "access")
-    ).toBe("user_1");
-    expect(calls[0]?.url).toBe("https://teak.example/api/v1/me");
-    expect(calls[0]?.init).toMatchObject({
-      credentials: "omit",
-      redirect: "error",
-    });
-    expect(new Headers(calls[0]?.init.headers).get("Authorization")).toBe(
-      "Bearer access"
-    );
-  });
+  it.live("returns the account that owns the access token", () =>
+    Effect.gen(function* () {
+      const calls = transport(() =>
+        Response.json({ data: { id: "user_1", email: "owner@example.com" } })
+      );
+      expect(
+        yield* Effect.promise(() =>
+          fetchConnectOwnerId("https://teak.example/api", "access")
+        )
+      ).toBe("user_1");
+      expect(calls[0]?.url).toBe("https://teak.example/api/v1/me");
+      expect(calls[0]?.init).toMatchObject({
+        credentials: "omit",
+        redirect: "error",
+      });
+      expect(new Headers(calls[0]?.init.headers).get("Authorization")).toBe(
+        "Bearer access"
+      );
+    })
+  );
 
   test.each([
     [
@@ -404,13 +474,16 @@ describe("owner binding", () => {
     ["a missing id", () => Response.json({ data: {} })],
     ["an empty id", () => Response.json({ data: { id: "" } })],
     ["a numeric id", () => Response.json({ data: { id: 1 } })],
-  ])(
-    "confirms no owner for %s",
-    async (_name: string, respond: () => Response) => {
-      transport(respond);
-      expect(
-        await fetchConnectOwnerId("https://teak.example", "access")
-      ).toBeNull();
-    }
+  ])("confirms no owner for %s", (_name: string, respond: () => Response) =>
+    runTest(
+      Effect.gen(function* () {
+        transport(respond);
+        expect(
+          yield* Effect.promise(() =>
+            fetchConnectOwnerId("https://teak.example", "access")
+          )
+        ).toBeNull();
+      })
+    )
   );
 });

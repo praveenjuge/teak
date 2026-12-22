@@ -1,22 +1,14 @@
+import { Data, Result } from "effect";
 import type { CardType } from "./constants";
+import { type FileKind, MAX_FILE_SIZE } from "./fileKinds";
 import { GENERIC_MEDIA_TYPES, normalizeMediaType } from "./files/mediaTypes";
-import { FILES_UPLOAD_MAX_BYTES } from "./files/storage";
 
-export const FILE_KINDS = [
-  "archive",
-  "audio",
-  "design",
-  "image",
-  "markdown",
-  "motion",
-  "office",
-  "pdf",
-  "source",
-  "text",
-  "tokens",
-] as const;
-
-export type FileKind = (typeof FILE_KINDS)[number];
+export {
+  FILE_KINDS,
+  type FileKind,
+  type FilePreviewFacts,
+  MAX_FILE_SIZE,
+} from "./fileKinds";
 
 export const FILE_PREVIEW_KINDS = [
   "archive",
@@ -51,23 +43,7 @@ interface FileFormatDefinition extends FileFormat {
   suffixes: readonly string[];
 }
 
-export interface FilePreviewFacts {
-  animated?: boolean;
-  archiveDirectoryCount?: number;
-  archiveFileCount?: number;
-  characterCount?: number;
-  colorVariableCount?: number;
-  compressedBytes?: number;
-  headingCount?: number;
-  inspectedEntryCount?: number;
-  lineCount?: number;
-  slideCount?: number;
-  uncompressedBytes?: number;
-  wordCount?: number;
-}
-
 export const MAX_FILE_NAME_LENGTH = 240;
-export const MAX_FILE_SIZE = FILES_UPLOAD_MAX_BYTES;
 
 export const GENERIC_MIME_TYPES: ReadonlySet<string> = GENERIC_MEDIA_TYPES;
 
@@ -548,7 +524,9 @@ export const FILE_VALIDATION_MESSAGES = {
   UNSUPPORTED_FILE_TYPE: "Unsupported file type",
 } as const;
 
-export class FileFormatValidationError extends Error {
+export class FileFormatValidationError extends Data.TaggedError(
+  "FileFormatValidationError"
+)<{
   readonly code:
     | "FILE_TOO_LARGE"
     | "INVALID_FILE_NAME"
@@ -556,13 +534,17 @@ export class FileFormatValidationError extends Error {
     | "INVALID_MIME_TYPE"
     | "MIME_MISMATCH"
     | "UNSUPPORTED_FILE_TYPE";
-
+  readonly message: string;
+}> {
   constructor(code: FileFormatValidationError["code"], message: string) {
-    super(message);
-    this.name = "FileFormatValidationError";
-    this.code = code;
+    super({ code, message });
   }
 }
+
+type Checked<A> = Result.Result<A, FileFormatValidationError>;
+
+const refuse = (code: FileFormatValidationError["code"], message: string) =>
+  Result.fail(new FileFormatValidationError(code, message));
 
 export type FileUploadErrorCode =
   | "FILE_TOO_LARGE"
@@ -604,16 +586,19 @@ const normalizedFileName = (fileName: string): string | null => {
   return normalized;
 };
 
-export const validateFileName = (fileName: string): string => {
+export const checkFileName = (fileName: string): Checked<string> => {
   const normalized = normalizedFileName(fileName);
-  if (!normalized) {
-    throw new FileFormatValidationError(
-      "INVALID_FILE_NAME",
-      `fileName must be 1-${MAX_FILE_NAME_LENGTH} safe characters without path separators`
-    );
-  }
-  return normalized;
+  return normalized
+    ? Result.succeed(normalized)
+    : refuse(
+        "INVALID_FILE_NAME",
+        `fileName must be 1-${MAX_FILE_NAME_LENGTH} safe characters without path separators`
+      );
 };
+
+/** `checkFileName` for code that isn't an Effect: throws the refusal. */
+export const validateFileName = (fileName: string): string =>
+  Result.getOrThrow(checkFileName(fileName));
 
 const matchesFileName = (
   definition: FileFormatDefinition,
@@ -703,18 +688,14 @@ export const inferFileFormat = (input: {
   return byMime ? publicMimeOnlyFormat(byMime) : null;
 };
 
-export const validateFileFormat = (input: {
+export interface FileFormatInput {
   fileName: string;
   mimeType?: string | null;
-}): FileFormat => {
-  const fileName = validateFileName(input.fileName);
-  const mimeType = normalizeMimeType(input.mimeType);
+}
 
+const formatOf = (fileName: string, mimeType: string): Checked<FileFormat> => {
   if (mimeType && !MIME_TYPE_REGEX.test(mimeType)) {
-    throw new FileFormatValidationError(
-      "INVALID_MIME_TYPE",
-      "mimeType must be a valid media type"
-    );
+    return refuse("INVALID_MIME_TYPE", "mimeType must be a valid media type");
   }
 
   const byFileName = findFormatByFileName(fileName, mimeType);
@@ -723,13 +704,12 @@ export const validateFileFormat = (input: {
       GENERIC_MIME_TYPES.has(mimeType) || !mimeType
         ? undefined
         : findFormatByMime(mimeType);
-    if (byMime) {
-      return publicMimeOnlyFormat(byMime);
-    }
-    throw new FileFormatValidationError(
-      "UNSUPPORTED_FILE_TYPE",
-      FILE_VALIDATION_MESSAGES.UNSUPPORTED_FILE_TYPE
-    );
+    return byMime
+      ? Result.succeed(publicMimeOnlyFormat(byMime))
+      : refuse(
+          "UNSUPPORTED_FILE_TYPE",
+          FILE_VALIDATION_MESSAGES.UNSUPPORTED_FILE_TYPE
+        );
   }
 
   if (
@@ -738,48 +718,59 @@ export const validateFileFormat = (input: {
       byFileName.mimeTypes.includes(mimeType)
     )
   ) {
-    throw new FileFormatValidationError(
-      "MIME_MISMATCH",
-      FILE_VALIDATION_MESSAGES.MIME_MISMATCH
-    );
+    return refuse("MIME_MISMATCH", FILE_VALIDATION_MESSAGES.MIME_MISMATCH);
   }
 
-  return publicFormat(byFileName);
+  return Result.succeed(publicFormat(byFileName));
 };
 
-export const validateUploadFile = (input: {
-  fileName: string;
+export const checkFileFormat = (input: FileFormatInput): Checked<FileFormat> =>
+  Result.flatMap(checkFileName(input.fileName), (fileName) =>
+    formatOf(fileName, normalizeMimeType(input.mimeType))
+  );
+
+/** `checkFileFormat` for code that isn't an Effect: throws the refusal. */
+export const validateFileFormat = (input: FileFormatInput): FileFormat =>
+  Result.getOrThrow(checkFileFormat(input));
+
+export interface UploadFileInput extends FileFormatInput {
   fileSize: number;
-  mimeType?: string | null;
-}): { fileName: string; format: FileFormat; mimeType: string } => {
+}
+
+export interface CheckedUploadFile {
+  fileName: string;
+  format: FileFormat;
+  mimeType: string;
+}
+
+export const checkUploadFile = (
+  input: UploadFileInput
+): Checked<CheckedUploadFile> => {
   if (!(Number.isFinite(input.fileSize) && input.fileSize > 0)) {
-    throw new FileFormatValidationError(
+    return refuse(
       "INVALID_FILE_SIZE",
       FILE_VALIDATION_MESSAGES.INVALID_FILE_SIZE
     );
   }
   if (input.fileSize > MAX_FILE_SIZE) {
-    throw new FileFormatValidationError(
+    return refuse(
       "FILE_TOO_LARGE",
       `fileSize must not exceed ${MAX_FILE_SIZE} bytes`
     );
   }
-
-  const fileName = validateFileName(input.fileName);
-  const format = validateFileFormat({
-    fileName,
-    mimeType: input.mimeType,
-  });
-  const normalizedMimeType = normalizeMimeType(input.mimeType);
-
-  return {
-    fileName,
-    format,
-    mimeType: GENERIC_MIME_TYPES.has(normalizedMimeType)
-      ? format.mimeType
-      : normalizedMimeType,
-  };
+  const mimeType = normalizeMimeType(input.mimeType);
+  return Result.flatMap(checkFileName(input.fileName), (fileName) =>
+    Result.map(formatOf(fileName, mimeType), (format) => ({
+      fileName,
+      format,
+      mimeType: GENERIC_MIME_TYPES.has(mimeType) ? format.mimeType : mimeType,
+    }))
+  );
 };
+
+/** `checkUploadFile` for code that isn't an Effect: throws the refusal. */
+export const validateUploadFile = (input: UploadFileInput): CheckedUploadFile =>
+  Result.getOrThrow(checkUploadFile(input));
 
 export const mimeTypeForFileName = (fileName: string): string =>
   inferFileFormat({ fileName })?.mimeType ?? "application/octet-stream";

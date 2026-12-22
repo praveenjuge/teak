@@ -10,46 +10,46 @@ const PROC_MODULE = join(import.meta.dir, "proc.ts");
 const RUNTIME_MODULE = join(import.meta.dir, "../lib/runtime.ts");
 
 const signalWhileRunning = (body: string) =>
-  Effect.promise(async () => {
-    const dir = mkdtempSync(join(tmpdir(), "proc-signal-"));
-    try {
-      const script = join(dir, "script.ts");
-      writeFileSync(
-        script,
-        [
-          `import { Console, Effect } from "effect";`,
-          `import { runCommand } from ${JSON.stringify(PROC_MODULE)};`,
-          `import { runScript } from ${JSON.stringify(RUNTIME_MODULE)};`,
-          body,
-        ].join("\n")
-      );
-      const child = Bun.spawn(["bun", script], {
-        cwd: import.meta.dir,
-        stdout: "pipe",
-      });
-      const reader = child.stdout.getReader();
-      const decoder = new TextDecoder();
-      let output = "";
-      while (!output.includes("ready")) {
-        const { done, value } = await reader.read();
-        if (done) {
-          break;
-        }
-        output += decoder.decode(value);
+  Effect.gen(function* () {
+    const dir = yield* Effect.acquireRelease(
+      Effect.sync(() => mkdtempSync(join(tmpdir(), "proc-signal-"))),
+      (path) =>
+        Effect.sync(() => rmSync(path, { force: true, recursive: true }))
+    );
+    const script = join(dir, "script.ts");
+    writeFileSync(
+      script,
+      [
+        `import { Console, Effect } from "effect";`,
+        `import { runCommand } from ${JSON.stringify(PROC_MODULE)};`,
+        `import { runScript } from ${JSON.stringify(RUNTIME_MODULE)};`,
+        body,
+      ].join("\n")
+    );
+    const child = Bun.spawn(["bun", script], {
+      cwd: import.meta.dir,
+      stdout: "pipe",
+    });
+    const reader = child.stdout.getReader();
+    const decoder = new TextDecoder();
+    let output = "";
+    while (!output.includes("ready")) {
+      const { done, value } = yield* Effect.promise(() => reader.read());
+      if (done) {
+        break;
       }
-      child.kill("SIGTERM");
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) {
-          break;
-        }
-        output += decoder.decode(value);
-      }
-      await child.exited;
-      return { exitCode: child.exitCode, output };
-    } finally {
-      rmSync(dir, { force: true, recursive: true });
+      output += decoder.decode(value);
     }
+    child.kill("SIGTERM");
+    while (true) {
+      const { done, value } = yield* Effect.promise(() => reader.read());
+      if (done) {
+        break;
+      }
+      output += decoder.decode(value);
+    }
+    yield* Effect.promise(() => child.exited);
+    return { exitCode: child.exitCode, output };
   });
 
 const groupGone = (pgid: number): boolean => {

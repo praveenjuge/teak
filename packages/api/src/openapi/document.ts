@@ -1,4 +1,4 @@
-import { SchemaAST } from "effect";
+import { Option, SchemaAST } from "effect";
 import { OpenApi } from "effect/http-api";
 import { PUBLIC_API_BODIES } from "../bodies";
 import {
@@ -142,10 +142,10 @@ const inContractOrder = (paths: Record<string, Record<string, Json>>) => {
   for (const id of PUBLIC_API_OPERATION_IDS) {
     const { method, path } = PUBLIC_API_OPERATIONS[id];
     const verb = method.toLowerCase();
-    const operation = paths[path]?.[verb];
-    if (!operation) {
-      throw new Error(`OpenApi.fromApi wrote no ${method} ${path} (${id})`);
-    }
+    const operation = Option.getOrThrowWith(
+      Option.fromUndefinedOr(paths[path]?.[verb]),
+      () => new Error(`OpenApi.fromApi wrote no ${method} ${path} (${id})`)
+    );
     ordered[path] ??= {};
     ordered[path][verb] = finishOperation(operation);
   }

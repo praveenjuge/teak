@@ -1,27 +1,28 @@
 import { describe, expect, test } from "bun:test";
+import { it } from "@teak/effect-test";
 import { Effect, Schema } from "effect";
 import de from "../../messages/de.json";
 import { catalogSchema, Translator, translate } from "../effect";
 import { englishMessages } from "../messages";
 
 const inLanguage = (locale: "de" | "en") =>
-  Effect.runPromise(
-    Effect.all([
-      translate("common.save"),
-      translate("settings.connections.otherDevicesSignedOut", { count: 2 }),
-    ]).pipe(Effect.provide(Translator.layer(locale)))
-  );
+  Effect.all([
+    translate("common.save"),
+    translate("settings.connections.otherDevicesSignedOut", { count: 2 }),
+  ]).pipe(Effect.provide(Translator.layer(locale)));
 
 describe("Translator", () => {
-  test("formats the app catalog in the layer's language", async () => {
-    expect(await inLanguage("en")).toEqual([
-      "Save",
-      "Signed out 2 other devices.",
-    ]);
-    const [save, signedOut] = await inLanguage("de");
-    expect(save).toBe("Speichern");
-    expect(signedOut).toContain("2");
-  });
+  it.live("formats the app catalog in the layer's language", () =>
+    Effect.gen(function* () {
+      expect(yield* inLanguage("en")).toEqual([
+        "Save",
+        "Signed out 2 other devices.",
+      ]);
+      const [save, signedOut] = yield* inLanguage("de");
+      expect(save).toBe("Speichern");
+      expect(signedOut).toContain("2");
+    })
+  );
 });
 
 const decode = (catalog: unknown) =>

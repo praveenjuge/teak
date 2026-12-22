@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { Result } from "effect";
 import {
   exactIssue,
   failureBody,
@@ -66,24 +67,32 @@ secret
       "app-id": "6756574989",
       "workflow-url": "https://github.com/praveenjuge/teak/actions/runs/1",
     };
-    expect(failureBody({ ...base, platform: "IOS" })).toContain(
+    expect(
+      Result.getOrThrow(failureBody({ ...base, platform: "IOS" }))
+    ).toContain(
       "gh workflow run apple-release.yml --ref main -f version=1.0.86 -f dry_run=false"
     );
     expect(
-      failureBody({
-        ...base,
-        platform: "MAC_OS",
-        "workflow-file": "apple-release.yml",
-        platforms: "macos",
-      })
+      Result.getOrThrow(
+        failureBody({
+          ...base,
+          platform: "MAC_OS",
+          "workflow-file": "apple-release.yml",
+          platforms: "macos",
+        })
+      )
     ).toContain(
       "gh workflow run apple-release.yml --ref main -f version=1.0.86 -f platforms=macos -f dry_run=false"
     );
     expect(() =>
-      failureBody({ ...base, platform: "IOS", "workflow-file": "other.yml" })
+      Result.getOrThrow(
+        failureBody({ ...base, platform: "IOS", "workflow-file": "other.yml" })
+      )
     ).toThrow("Unsupported release workflow");
     expect(() =>
-      failureBody({ ...base, platform: "IOS", platforms: "ios;rm" })
+      Result.getOrThrow(
+        failureBody({ ...base, platform: "IOS", platforms: "ios;rm" })
+      )
     ).toThrow("Unsupported platforms input");
   });
 });

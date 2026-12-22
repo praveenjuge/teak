@@ -1,4 +1,6 @@
 import { describe, expect, test } from "bun:test";
+import { it, runTest } from "@teak/effect-test";
+import { Effect } from "effect";
 import { discoverAuthServer } from "./index";
 import { asFetch } from "./testSupport";
 
@@ -40,29 +42,40 @@ function fixture(
 describe("OAuth discovery", () => {
   test.each(["https://teak.example.com", "https://teakvault.com"])(
     "keeps WorkOS resources canonical while discovering from %s",
-    async (site: string) => {
-      const f = fixture("https://auth.example", site);
-      expect(
-        await discoverAuthServer(site, { fetch: f.transport })
-      ).toMatchObject({
-        resource: "https://teakvault.com/mcp",
-        issuer: "https://auth.example",
-        clients: { cli: "client_01CLI" },
-      });
-      expect(f.calls.map((call) => call.url)).toEqual([
-        `${site}/.well-known/teak-oauth-clients.json`,
-      ]);
-    }
+    (site: string) =>
+      runTest(
+        Effect.gen(function* () {
+          const f = fixture("https://auth.example", site);
+          expect(
+            yield* Effect.promise(() =>
+              discoverAuthServer(site, { fetch: f.transport })
+            )
+          ).toMatchObject({
+            resource: "https://teakvault.com/mcp",
+            issuer: "https://auth.example",
+            clients: { cli: "client_01CLI" },
+          });
+          expect(f.calls.map((call) => call.url)).toEqual([
+            `${site}/.well-known/teak-oauth-clients.json`,
+          ]);
+        })
+      )
   );
-  test("accepts the deployment's own resource on the discovered origin", async () => {
-    const f = fixture();
-    f.document.resource = "https://teak.example/mcp";
-    expect(
-      await discoverAuthServer("https://teak.example/api", {
-        fetch: f.transport,
+  it.live(
+    "accepts the deployment's own resource on the discovered origin",
+    () =>
+      Effect.gen(function* () {
+        const f = fixture();
+        f.document.resource = "https://teak.example/mcp";
+        expect(
+          yield* Effect.promise(() =>
+            discoverAuthServer("https://teak.example/api", {
+              fetch: f.transport,
+            })
+          )
+        ).toMatchObject({ resource: "https://teak.example/mcp" });
       })
-    ).toMatchObject({ resource: "https://teak.example/mcp" });
-  });
+  );
   test.each([
     "https://other.example/mcp",
     "https://teak.example/api",
@@ -72,57 +85,84 @@ describe("OAuth discovery", () => {
     undefined,
   ])(
     "rejects resource %s outside the WorkOS audience",
-    async (resource: string | undefined) => {
-      const f = fixture();
-      f.document.resource = resource;
-      await expect(
-        discoverAuthServer("https://teak.example", { fetch: f.transport })
-      ).rejects.toThrow("resource mismatch");
-    }
+    (resource: string | undefined) =>
+      runTest(
+        Effect.gen(function* () {
+          const f = fixture();
+          f.document.resource = resource;
+          yield* Effect.promise(() =>
+            expect(
+              discoverAuthServer("https://teak.example", { fetch: f.transport })
+            ).rejects.toThrow("resource mismatch")
+          );
+        })
+      )
   );
-  test("discovers WorkOS in one request, shares concurrent calls, and refreshes on demand", async () => {
-    const f = fixture();
-    const [a, b] = await Promise.all([
-      discoverAuthServer("https://teak.example/api", { fetch: f.transport }),
-      discoverAuthServer("https://teak.example", { fetch: f.transport }),
-    ]);
-    expect(a).toBe(b);
-    expect(a).toEqual({
-      issuer: "https://auth.example",
-      authorizationEndpoint: "https://auth.example/oauth2/authorize",
-      tokenEndpoint: "https://auth.example/oauth2/token",
-      resource: "https://teakvault.com/mcp",
-      clients: clientIds,
-    });
-    expect(f.calls).toHaveLength(1);
-    expect(Object.isFrozen(a.clients)).toBe(true);
-    for (const call of f.calls) {
-      expect(call.init).toMatchObject({
-        redirect: "error",
-        credentials: "omit",
-      });
-      expect(new Headers(call.init?.headers).has("Authorization")).toBe(false);
-    }
-    expect(f.calls[0]?.init?.cache).toBeUndefined();
-    await discoverAuthServer("https://teak.example", {
-      fetch: f.transport,
-      forceRefresh: true,
-    });
-    expect(f.calls).toHaveLength(2);
-    // The documents allow caching, so a forced refresh skips the HTTP cache.
-    expect(f.calls[1]?.init?.cache).toBe("no-cache");
-  });
+  it.live(
+    "discovers WorkOS in one request, shares concurrent calls, and refreshes on demand",
+    () =>
+      Effect.gen(function* () {
+        const f = fixture();
+        const [a, b] = yield* Effect.all(
+          [
+            Effect.promise(() =>
+              discoverAuthServer("https://teak.example/api", {
+                fetch: f.transport,
+              })
+            ),
+            Effect.promise(() =>
+              discoverAuthServer("https://teak.example", { fetch: f.transport })
+            ),
+          ],
+          { concurrency: "unbounded" }
+        );
+        expect(a).toBe(b);
+        expect(a).toEqual({
+          issuer: "https://auth.example",
+          authorizationEndpoint: "https://auth.example/oauth2/authorize",
+          tokenEndpoint: "https://auth.example/oauth2/token",
+          resource: "https://teakvault.com/mcp",
+          clients: clientIds,
+        });
+        expect(f.calls).toHaveLength(1);
+        expect(Object.isFrozen(a.clients)).toBe(true);
+        for (const call of f.calls) {
+          expect(call.init).toMatchObject({
+            redirect: "error",
+            credentials: "omit",
+          });
+          expect(new Headers(call.init?.headers).has("Authorization")).toBe(
+            false
+          );
+        }
+        expect(f.calls[0]?.init?.cache).toBeUndefined();
+        yield* Effect.promise(() =>
+          discoverAuthServer("https://teak.example", {
+            fetch: f.transport,
+            forceRefresh: true,
+          })
+        );
+        expect(f.calls).toHaveLength(2);
+        // The documents allow caching, so a forced refresh skips the HTTP cache.
+        expect(f.calls[1]?.init?.cache).toBe("no-cache");
+      })
+  );
   test.each(["https://auth.example/tenant", "https://auth.example/tenant/"])(
     "accepts issuer %s whose endpoints share its origin",
-    async (issuer: string) => {
-      const f = fixture(issuer);
-      expect(
-        await discoverAuthServer("https://teak.example", { fetch: f.transport })
-      ).toMatchObject({
-        issuer,
-        tokenEndpoint: "https://auth.example/oauth2/token",
-      });
-    }
+    (issuer: string) =>
+      runTest(
+        Effect.gen(function* () {
+          const f = fixture(issuer);
+          expect(
+            yield* Effect.promise(() =>
+              discoverAuthServer("https://teak.example", { fetch: f.transport })
+            )
+          ).toMatchObject({
+            issuer,
+            tokenEndpoint: "https://auth.example/oauth2/token",
+          });
+        })
+      )
   );
   test.each([
     [
@@ -188,153 +228,217 @@ describe("OAuth discovery", () => {
     ],
   ])(
     "rejects %s",
-    async (_name: string, patch: Record<string, unknown>, message: string) => {
-      const f = fixture();
-      Object.assign(f.document, patch);
-      await expect(
-        discoverAuthServer("https://teak.example", { fetch: f.transport })
-      ).rejects.toThrow(message);
-    }
+    (_name: string, patch: Record<string, unknown>, message: string) =>
+      runTest(
+        Effect.gen(function* () {
+          const f = fixture();
+          Object.assign(f.document, patch);
+          yield* Effect.promise(() =>
+            expect(
+              discoverAuthServer("https://teak.example", { fetch: f.transport })
+            ).rejects.toThrow(message)
+          );
+        })
+      )
   );
-  test("rejects missing client registrations", async () => {
-    const f = fixture();
-    f.document.clients = { cli: "cli" };
-    await expect(
-      discoverAuthServer("https://teak.example", { fetch: f.transport })
-    ).rejects.toThrow("client registration");
-  });
+  it.live("rejects missing client registrations", () =>
+    Effect.gen(function* () {
+      const f = fixture();
+      f.document.clients = { cli: "cli" };
+      yield* Effect.promise(() =>
+        expect(
+          discoverAuthServer("https://teak.example", { fetch: f.transport })
+        ).rejects.toThrow("client registration")
+      );
+    })
+  );
   test.each(["oversized", "malformed", "http failure"])(
     "does not cache %s responses",
-    async (failure: string) => {
+    (failure: string) =>
+      runTest(
+        Effect.gen(function* () {
+          const f = fixture();
+          const state: { broken: boolean } = { broken: true };
+          const transport = asFetch((url, init) =>
+            state.broken
+              ? Promise.resolve(
+                  new Response(
+                    failure === "oversized" ? "x".repeat(65_537) : "{",
+                    { status: failure === "http failure" ? 503 : 200 }
+                  )
+                )
+              : f.transport(url, init)
+          );
+          yield* Effect.promise(() =>
+            expect(
+              discoverAuthServer("https://teak.example", { fetch: transport })
+            ).rejects.toThrow()
+          );
+          state.broken = false;
+          expect(
+            yield* Effect.promise(() =>
+              discoverAuthServer("https://teak.example", { fetch: transport })
+            )
+          ).toMatchObject({ issuer: "https://auth.example" });
+        })
+      )
+  );
+  it.live("refreshes after the sixty-second cache limit", () =>
+    Effect.gen(function* () {
       const f = fixture();
-      const state: { broken: boolean } = { broken: true };
-      const transport = asFetch(async (url, init) =>
-        state.broken
-          ? new Response(failure === "oversized" ? "x".repeat(65_537) : "{", {
-              status: failure === "http failure" ? 503 : 200,
+      const original = Date.now;
+      let now = original();
+      Date.now = () => now;
+      yield* Effect.gen(function* () {
+        yield* Effect.promise(() =>
+          discoverAuthServer("https://teak.example", { fetch: f.transport })
+        );
+        now += 60_001;
+        yield* Effect.promise(() =>
+          discoverAuthServer("https://teak.example", { fetch: f.transport })
+        );
+        expect(f.calls).toHaveLength(2);
+      }).pipe(
+        Effect.ensuring(
+          Effect.sync(() => {
+            Date.now = original;
+          })
+        )
+      );
+    })
+  );
+  it.live(
+    "a stale failed request cannot evict a completed forced refresh",
+    () =>
+      Effect.gen(function* () {
+        const f = fixture();
+        let calls = 0;
+        let rejectOld!: (error: Error) => void;
+        const transport = asFetch((url, init) => {
+          calls += 1;
+          if (calls === 1) {
+            return new Promise((_resolve, reject) => {
+              rejectOld = reject;
+            });
+          }
+          return f.transport(url, init);
+        });
+        const old = discoverAuthServer("https://teak.example", {
+          fetch: transport,
+        });
+        const rejected = old.catch((error) => error);
+        const fresh = yield* Effect.promise(() =>
+          discoverAuthServer("https://teak.example", {
+            fetch: transport,
+            forceRefresh: true,
+          })
+        );
+        rejectOld(new Error("Old transport failed"));
+        expect(yield* Effect.promise(() => rejected)).toMatchObject({
+          message: "Old transport failed",
+        });
+        const before = calls;
+        expect(
+          yield* Effect.promise(() =>
+            discoverAuthServer("https://teak.example", { fetch: transport })
+          )
+        ).toBe(fresh);
+        expect(calls).toBe(before);
+      })
+  );
+
+  it.live("times out discovery and allows another attempt", () =>
+    Effect.gen(function* () {
+      const f = fixture();
+      const state: { stalled: boolean } = { stalled: true };
+      const transport = asFetch((url, init) =>
+        state.stalled
+          ? new Promise((_resolve, reject) => {
+              init?.signal?.addEventListener(
+                "abort",
+                () => reject(new Error("Aborted")),
+                { once: true }
+              );
             })
           : f.transport(url, init)
       );
-      await expect(
-        discoverAuthServer("https://teak.example", { fetch: transport })
-      ).rejects.toThrow();
-      state.broken = false;
-      expect(
-        await discoverAuthServer("https://teak.example", { fetch: transport })
-      ).toMatchObject({ issuer: "https://auth.example" });
-    }
-  );
-  test("refreshes after the sixty-second cache limit", async () => {
-    const f = fixture();
-    const original = Date.now;
-    let now = original();
-    Date.now = () => now;
-    try {
-      await discoverAuthServer("https://teak.example", { fetch: f.transport });
-      now += 60_001;
-      await discoverAuthServer("https://teak.example", { fetch: f.transport });
-      expect(f.calls).toHaveLength(2);
-    } finally {
-      Date.now = original;
-    }
-  });
-  test("a stale failed request cannot evict a completed forced refresh", async () => {
-    const f = fixture();
-    let calls = 0;
-    let rejectOld!: (error: Error) => void;
-    const transport = asFetch((url, init) => {
-      calls += 1;
-      if (calls === 1) {
-        return new Promise((_resolve, reject) => {
-          rejectOld = reject;
-        });
-      }
-      return f.transport(url, init);
-    });
-    const old = discoverAuthServer("https://teak.example", {
-      fetch: transport,
-    });
-    const rejected = old.catch((error) => error);
-    const fresh = await discoverAuthServer("https://teak.example", {
-      fetch: transport,
-      forceRefresh: true,
-    });
-    rejectOld(new Error("Old transport failed"));
-    expect(await rejected).toMatchObject({ message: "Old transport failed" });
-    const before = calls;
-    expect(
-      await discoverAuthServer("https://teak.example", { fetch: transport })
-    ).toBe(fresh);
-    expect(calls).toBe(before);
-  });
-
-  test("times out discovery and allows another attempt", async () => {
-    const f = fixture();
-    const state: { stalled: boolean } = { stalled: true };
-    const transport = asFetch((url, init) =>
-      state.stalled
-        ? new Promise((_resolve, reject) => {
-            init?.signal?.addEventListener(
-              "abort",
-              () => reject(new Error("Aborted")),
-              { once: true }
-            );
+      yield* Effect.promise(() =>
+        expect(
+          discoverAuthServer("https://teak.example", {
+            fetch: transport,
+            timeoutMs: 1,
           })
-        : f.transport(url, init)
-    );
-    await expect(
-      discoverAuthServer("https://teak.example", {
-        fetch: transport,
-        timeoutMs: 1,
-      })
-    ).rejects.toThrow("OAuth discovery timed out");
-    state.stalled = false;
-    expect(
-      await discoverAuthServer("https://teak.example", { fetch: transport })
-    ).toMatchObject({ issuer: "https://auth.example" });
-  });
+        ).rejects.toThrow("OAuth discovery timed out")
+      );
+      state.stalled = false;
+      expect(
+        yield* Effect.promise(() =>
+          discoverAuthServer("https://teak.example", { fetch: transport })
+        )
+      ).toMatchObject({ issuer: "https://auth.example" });
+    })
+  );
 
-  test("allows explicit loopback development while blocking private remote metadata", async () => {
-    const f = fixture();
-    Object.assign(f.document, {
-      issuer: "https://169.254.169.254",
-      token_endpoint: "https://169.254.169.254/token",
-    });
-    await expect(
-      discoverAuthServer("https://teak.example", { fetch: f.transport })
-    ).rejects.toThrow("Unsafe");
-    const issuer = "http://127.0.0.1:3000";
-    const transport = asFetch(() =>
-      Promise.resolve(Response.json(teakDocument(issuer)))
-    );
-    expect(
-      await discoverAuthServer("http://127.0.0.1:3211", { fetch: transport })
-    ).toMatchObject({
-      tokenEndpoint: "http://127.0.0.1:3000/oauth2/token",
-      resource: "https://teakvault.com/mcp",
-    });
-  });
+  it.live(
+    "allows explicit loopback development while blocking private remote metadata",
+    () =>
+      Effect.gen(function* () {
+        const f = fixture();
+        Object.assign(f.document, {
+          issuer: "https://169.254.169.254",
+          token_endpoint: "https://169.254.169.254/token",
+        });
+        yield* Effect.promise(() =>
+          expect(
+            discoverAuthServer("https://teak.example", { fetch: f.transport })
+          ).rejects.toThrow("Unsafe")
+        );
+        const issuer = "http://127.0.0.1:3000";
+        const transport = asFetch(() =>
+          Promise.resolve(Response.json(teakDocument(issuer)))
+        );
+        expect(
+          yield* Effect.promise(() =>
+            discoverAuthServer("http://127.0.0.1:3211", { fetch: transport })
+          )
+        ).toMatchObject({
+          tokenEndpoint: "http://127.0.0.1:3000/oauth2/token",
+          resource: "https://teakvault.com/mcp",
+        });
+      })
+  );
   test.each(["http://localhost:3000", "http://app.teak.localhost:3000"])(
     "cloud development requires explicit approval for %s and keeps its cache separate",
-    async (issuer: string) => {
-      const transport = asFetch(() =>
-        Promise.resolve(Response.json(teakDocument(issuer)))
-      );
-      await expect(
-        discoverAuthServer("https://dev.example", { fetch: transport })
-      ).rejects.toThrow("Unsafe");
-      expect(
-        await discoverAuthServer("https://dev.example", {
-          fetch: transport,
-          localIssuer: issuer,
+    (issuer: string) =>
+      runTest(
+        Effect.gen(function* () {
+          const transport = asFetch(() =>
+            Promise.resolve(Response.json(teakDocument(issuer)))
+          );
+          yield* Effect.promise(() =>
+            expect(
+              discoverAuthServer("https://dev.example", { fetch: transport })
+            ).rejects.toThrow("Unsafe")
+          );
+          expect(
+            yield* Effect.promise(() =>
+              discoverAuthServer("https://dev.example", {
+                fetch: transport,
+                localIssuer: issuer,
+              })
+            )
+          ).toMatchObject({ issuer });
+          expect(
+            yield* Effect.promise(() =>
+              discoverAuthServer(issuer, { fetch: transport })
+            )
+          ).toMatchObject({ issuer });
+          yield* Effect.promise(() =>
+            expect(
+              discoverAuthServer("https://dev.example", { fetch: transport })
+            ).rejects.toThrow("Unsafe")
+          );
         })
-      ).toMatchObject({ issuer });
-      expect(
-        await discoverAuthServer(issuer, { fetch: transport })
-      ).toMatchObject({ issuer });
-      await expect(
-        discoverAuthServer("https://dev.example", { fetch: transport })
-      ).rejects.toThrow("Unsafe");
-    }
+      )
   );
 });

@@ -1,7 +1,9 @@
 import { expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { it } from "@teak/effect-test";
 import { $ } from "bun";
+import { Effect } from "effect";
 import { APP_BUILD_VALUES, GITHUB_SECRETS } from "./build-values.ts";
 
 const ROOT = join(import.meta.dir, "../..");
@@ -24,17 +26,19 @@ test("GITHUB_SECRETS lists exactly the secrets the workflows read", () => {
   ).toEqual(Object.keys(GITHUB_SECRETS).sort());
 });
 
-test("APP_BUILD_VALUES lists exactly the values the apps inline", async () => {
-  const files = (
-    await $`git ls-files -- apps packages`.cwd(ROOT).quiet().text()
-  )
-    .split("\n")
-    .filter((file) => /\.(ts|tsx|mts|js|mjs)$/.test(file));
-  const sources = files.map((file) => readFileSync(join(ROOT, file), "utf8"));
-  expect(
-    names(
-      sources,
-      /(?:import\.meta\.env|process\.env)\.((?:VITE_PUBLIC|WXT)_[A-Z0-9_]+)/g
-    ).sort()
-  ).toEqual(Object.keys(APP_BUILD_VALUES).sort());
-});
+it.live("APP_BUILD_VALUES lists exactly the values the apps inline", () =>
+  Effect.gen(function* () {
+    const files = (yield* Effect.promise(() =>
+      $`git ls-files -- apps packages`.cwd(ROOT).quiet().text()
+    ))
+      .split("\n")
+      .filter((file) => /\.(ts|tsx|mts|js|mjs)$/.test(file));
+    const sources = files.map((file) => readFileSync(join(ROOT, file), "utf8"));
+    expect(
+      names(
+        sources,
+        /(?:import\.meta\.env|process\.env)\.((?:VITE_PUBLIC|WXT)_[A-Z0-9_]+)/g
+      ).sort()
+    ).toEqual(Object.keys(APP_BUILD_VALUES).sort());
+  })
+);

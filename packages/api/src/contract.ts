@@ -20,7 +20,7 @@ import { SEARCH_MAX_VISUAL_FILTERS_PER_DIMENSION } from "@teak/shared/search/con
 import { SEARCH_MODES } from "@teak/shared/search/semantic";
 import { MAX_SHUFFLE_SEED } from "@teak/shared/search/shuffle";
 import { CARD_LIST_SORTS } from "@teak/shared/search/sort";
-import { Result } from "effect";
+import { Data, Result } from "effect";
 
 export {
   BULK_CARD_OPERATIONS,
@@ -371,23 +371,10 @@ export interface PublicApiOperationCall {
   query?: Readonly<Record<string, PublicApiQueryValue>>;
 }
 
-const OPERATION_SPECS = new Map<PublicApiOperationId, PublicApiOperationSpec>(
-  Object.entries(PUBLIC_API_OPERATIONS) as [
-    PublicApiOperationId,
-    PublicApiOperationSpec,
-  ][]
-);
-
 /** An operation's method and path. */
 export const publicApiOperationSpec = (
   id: PublicApiOperationId
-): PublicApiOperationSpec => {
-  const spec = OPERATION_SPECS.get(id);
-  if (!spec) {
-    throw new Error(`Unknown public API operation: ${id}`);
-  }
-  return spec;
-};
+): PublicApiOperationSpec => PUBLIC_API_OPERATIONS[id];
 
 const operationSpec = publicApiOperationSpec;
 
@@ -397,24 +384,40 @@ export const publicApiPathParams = (id: PublicApiOperationId): string[] =>
     .filter((segment) => segment.startsWith("{"))
     .map((segment) => segment.slice(1, -1));
 
+class PathParameterMissing extends Data.TaggedError("PathParameterMissing")<{
+  readonly message: string;
+}> {}
+
+// Not exported: the SDK's Promise entry ships this file's declarations, which
+// must read without `effect` installed.
+const checkPublicApiPath = (
+  id: PublicApiOperationId,
+  params: Readonly<Record<string, string>> = {}
+): Result.Result<string, PathParameterMissing> =>
+  Result.all(
+    operationSpec(id)
+      .path.split("/")
+      .map((segment) => {
+        if (!segment.startsWith("{")) {
+          return Result.succeed(segment);
+        }
+        const name = segment.slice(1, -1);
+        const value = params[name];
+        return value
+          ? Result.succeed(encodeURIComponent(value))
+          : Result.fail(
+              new PathParameterMissing({
+                message: `${id} needs the path parameter ${name}`,
+              })
+            );
+      })
+  ).pipe(Result.map((segments) => segments.join("/")));
+
+/** An operation's path with its parameters filled in; throws if one is missing. */
 export const publicApiPath = (
   id: PublicApiOperationId,
   params: Readonly<Record<string, string>> = {}
-): string =>
-  operationSpec(id)
-    .path.split("/")
-    .map((segment) => {
-      if (!segment.startsWith("{")) {
-        return segment;
-      }
-      const name = segment.slice(1, -1);
-      const value = params[name];
-      if (!value) {
-        throw new Error(`${id} needs the path parameter ${name}`);
-      }
-      return encodeURIComponent(value);
-    })
-    .join("/");
+): string => Result.getOrThrow(checkPublicApiPath(id, params));
 
 /** `GET /v1/cards/:cardId`: how `GET /v1` lists an operation. */
 export const publicApiEndpointLabel = (id: PublicApiOperationId): string => {
