@@ -165,7 +165,6 @@
         "react": "catalog:",
         "react-dom": "catalog:",
         "vadivam": "catalog:",
-        "vadivam-react": "catalog:",
       },
       "devDependencies": {
         "@babel/core": "8.1.5",
@@ -352,7 +351,6 @@
     "typescript": "npm:@typescript/typescript6@6.0.2",
     "use-intl": "4.14.9",
     "vadivam": "^0.0.83",
-    "vadivam-react": "^0.0.83",
     "vite": "8.3.8",
     "wrangler": "^4.166.0",
   },
@@ -2988,8 +2986,6 @@
     "util-deprecate": ["util-deprecate@1.0.2", "", {}, "sha512-EPD5q1uXyFxJpCrLnCc1nHnq3gOa6DZBocAIiI2TaSCA7VCJ1UJDMagCzIkXNsUYfD1daK//LTEQ8xiIbrHtcw=="],
 
     "vadivam": ["vadivam@0.0.83", "", { "bin": { "vadivam": "dist/cli.js" } }, "sha512-NYeLxWRP3BuyWfPOA3t/7zZcnD5VsX+AR8DKvgh3coxlTuX6eOxW3/A3GgtCMe4j+rhM6hLVQmfmmhdatRlnSg=="],
-
-    "vadivam-react": ["vadivam-react@0.0.83", "", { "peerDependencies": { "react": ">=18" } }, "sha512-kq1spUzLV4Ma7XKSKStxd/W+sPtwSIFutV7TIjl4Xwl2LLtUbylVIDe5w8JKrCE+OzGD9LFIIbUhn1zpXaTNfw=="],
 
     "vali-date": ["vali-date@1.0.0", "", {}, "sha512-sgECfZthyaCKW10N0fm27cg8HYTFK5qMWgypqkXMQ4Wbl/zZKx7xZICgcoxIIE+WFAP/MBL2EFwC/YvLxw3Zeg=="],
 

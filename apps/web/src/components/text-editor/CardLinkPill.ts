@@ -1,17 +1,15 @@
 import type { TeakTranslator } from "@teak/i18n";
-import { useTranslations } from "@teak/i18n/react";
 import { cardTypes } from "@teak/shared/constants";
 import { NodeView, type NodeViewRendererProps } from "@tiptap/core";
 import { Effect, Schema } from "effect";
 import * as BrowserHost from "effect/ui/html/BrowserHost";
 import * as Html from "effect/ui/html/Html";
-import { useState } from "react";
 import { LinkBroken } from "vadivam";
 import { Icon } from "@/components/ui/Icon";
 import { cardTypeIcons } from "@/lib/cardTypeIcons";
 import { englishTranslator } from "@/lib/englishTranslators";
 import { cardHref } from "@/lib/libraryUrl";
-import { runInScope, useScopedLayout } from "@/lib/scoped";
+import { runInScope } from "@/lib/scoped";
 import { CardLinkNode } from "./CardLinkNode";
 import type { CardLinkTarget } from "./types";
 
@@ -20,7 +18,7 @@ interface CardLinkView {
   targets?: ReadonlyMap<string, CardLinkTarget>;
 }
 
-const englishCardLink = englishTranslator("textEditor.cardLink");
+const englishEditor = englishTranslator("textEditor");
 
 const PILL_CLASS =
   "mx-px inline-flex max-w-[min(40ch,100%)] items-center gap-1 rounded-full border px-2 align-baseline font-medium text-[0.9em] leading-normal no-underline transition-colors";
@@ -32,15 +30,15 @@ export function cardLinkPillState(
   cardId: string,
   storedTitle: string,
   targets?: ReadonlyMap<string, CardLinkTarget>,
-  t: TeakTranslator<"textEditor.cardLink"> = englishCardLink
+  t: TeakTranslator<"textEditor"> = englishEditor
 ) {
   const target = targets?.get(cardId);
   if (target?.missing) {
-    return { missing: true, title: t("missing"), type: undefined };
+    return { missing: true, title: t("cardLink.missing"), type: undefined };
   }
   return {
     missing: false,
-    title: target?.title || storedTitle || t("fallbackTitle"),
+    title: target?.title || storedTitle || t("cardLink.fallbackTitle"),
     type: target?.type ?? undefined,
   };
 }
@@ -87,8 +85,8 @@ const Pill = Html.component({
   },
 });
 
-interface Links extends CardLinkView {
-  t: TeakTranslator<"textEditor.cardLink">;
+export interface Links extends CardLinkView {
+  t: TeakTranslator<"textEditor">;
 }
 
 class PillView extends NodeView<null> {
@@ -143,7 +141,7 @@ class PillView extends NodeView<null> {
       title,
       missing,
       type: type ?? "text",
-      hint: missing ? t("missingHint") : title,
+      hint: missing ? t("cardLink.missingHint") : title,
       canOpen: !missing && Boolean(onOpenCard),
       selected: this.selected,
     };
@@ -175,29 +173,34 @@ class PillView extends NodeView<null> {
   }
 }
 
-// Keep the extension stable across asynchronous title lookups and locale
-// changes. These update the visible pills without editing the saved document.
-export function useCardLinkPill({ onOpenCard, targets }: CardLinkView = {}) {
-  const t = useTranslations("textEditor.cardLink");
-  const [state] = useState(() => {
-    const views = new Set<PillView>();
-    const links = { onOpenCard, targets, t };
-    const extension = CardLinkNode.extend({
-      addNodeView() {
-        return (props) => new PillView(props, links, views);
-      },
-    });
-    return { views, links, extension };
+/**
+ * The card-link node with its live pills. `show` hands them new titles, a new
+ * language or a new opener without editing the saved document.
+ */
+export function cardLinkPills(initial: Links) {
+  const views = new Set<PillView>();
+  const links = { ...initial };
+  const node = CardLinkNode.extend({
+    addNodeView() {
+      return (props) => new PillView(props, links, views);
+    },
   });
-  useScopedLayout(
-    () =>
-      Effect.sync(() => {
-        Object.assign(state.links, { onOpenCard, targets, t });
-        for (const view of state.views) {
-          view.refresh();
-        }
-      }),
-    [state, onOpenCard, targets, t]
-  );
-  return state.extension;
+  const show = (next: Links) => {
+    if (
+      links.t === next.t &&
+      links.targets === next.targets &&
+      links.onOpenCard === next.onOpenCard
+    ) {
+      return;
+    }
+    Object.assign(links, {
+      onOpenCard: next.onOpenCard,
+      targets: next.targets,
+      t: next.t,
+    });
+    for (const view of views) {
+      view.refresh();
+    }
+  };
+  return { node, show };
 }

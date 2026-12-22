@@ -13,9 +13,10 @@ import {
   useRef,
   useState,
 } from "react";
-import { Plus } from "vadivam-react";
+import { Plus } from "vadivam";
 import { useGlobalFileDrop } from "@/components/providers/GlobalFileDropProvider";
 import { Button } from "@/components/ui/button";
+import { IconSvg } from "@/components/ui/IconSvg";
 import { SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar";
 import { toast } from "@/components/ui/toast";
 import { useCanCreateCard } from "@/hooks/useCanCreateCard";
@@ -41,7 +42,7 @@ export function NewMenuPlaceholder() {
   return (
     <SidebarMenuItem>
       <SidebarMenuButton disabled type="button">
-        <Plus />
+        <IconSvg icon={Plus} />
         <span>{t("new")}</span>
       </SidebarMenuButton>
     </SidebarMenuItem>
@@ -495,11 +496,11 @@ function NewButton({
   };
   const trigger = phone ? (
     <Button {...props} size="icon" variant="ghost">
-      <Plus className="size-4" />
+      <IconSvg className="size-4" icon={Plus} />
     </Button>
   ) : (
-    <SidebarMenuButton {...props} tooltip={t("new")}>
-      <Plus />
+    <SidebarMenuButton {...props} tooltip={{ label: t("new") }}>
+      <IconSvg icon={Plus} />
       <span>{t("new")}</span>
     </SidebarMenuButton>
   );

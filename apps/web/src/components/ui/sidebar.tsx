@@ -1,8 +1,11 @@
 import { useTranslations } from "@teak/i18n/react";
 import { Effect } from "effect";
 import * as React from "react";
-import { PanelLeftIcon } from "vadivam-react";
 import { AppLink, type AppLinkProps } from "@/components/AppLink";
+import {
+  ShortcutTooltip,
+  type ShortcutTooltipProps,
+} from "@/components/shortcuts/ShortcutTooltip";
 import { onDemand } from "@/lib/lazyWithPreload";
 import {
   listen,
@@ -19,16 +22,7 @@ import {
   SIDEBAR_DEFAULT_WIDTH,
   SIDEBAR_WIDTH_COOKIE_NAME,
 } from "../../lib/sidebarState";
-import { Button } from "./button";
-import { Input } from "./input";
-import { Separator } from "./separator";
 import { Skeleton } from "./skeleton";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "./tooltip";
 
 const SIDEBAR_COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
 const MobileSidebar = onDemand(
@@ -189,26 +183,24 @@ function SidebarProvider({
 
   return (
     <SidebarContext.Provider value={contextValue}>
-      <TooltipProvider delay={0}>
-        <div
-          className={cn(
-            "group/sidebar-wrapper has-data-[variant=inset]:bg-sidebar flex min-h-svh w-full",
-            className
-          )}
-          data-resizing={isResizing || undefined}
-          data-slot="sidebar-wrapper"
-          style={
-            {
-              "--sidebar-width": `${width}px`,
-              "--sidebar-width-icon": SIDEBAR_WIDTH_ICON,
-              ...style,
-            } as React.CSSProperties
-          }
-          {...props}
-        >
-          {children}
-        </div>
-      </TooltipProvider>
+      <div
+        className={cn(
+          "group/sidebar-wrapper has-data-[variant=inset]:bg-sidebar flex min-h-svh w-full",
+          className
+        )}
+        data-resizing={isResizing || undefined}
+        data-slot="sidebar-wrapper"
+        style={
+          {
+            "--sidebar-width": `${width}px`,
+            "--sidebar-width-icon": SIDEBAR_WIDTH_ICON,
+            ...style,
+          } as React.CSSProperties
+        }
+        {...props}
+      >
+        {children}
+      </div>
     </SidebarContext.Provider>
   );
 }
@@ -320,33 +312,6 @@ function Sidebar({
   );
 }
 
-function SidebarTrigger({
-  className,
-  onClick,
-  ...props
-}: React.ComponentProps<typeof Button>) {
-  const t = useTranslations("ui");
-  const { toggleSidebar } = useSidebar();
-
-  return (
-    <Button
-      className={cn("size-7", className)}
-      data-sidebar="trigger"
-      data-slot="sidebar-trigger"
-      onClick={(event) => {
-        onClick?.(event);
-        toggleSidebar();
-      }}
-      size="icon"
-      variant="ghost"
-      {...props}
-    >
-      <PanelLeftIcon />
-      <span className="sr-only">{t("toggleSidebar")}</span>
-    </Button>
-  );
-}
-
 function SidebarRail({ className, ...props }: React.ComponentProps<"button">) {
   const { setOpen, setResizing, setWidth, state, width } = useSidebar();
   const dragRef = React.useRef<{
@@ -437,20 +402,6 @@ function SidebarInset({ className, ...props }: React.ComponentProps<"main">) {
   );
 }
 
-function SidebarInput({
-  className,
-  ...props
-}: React.ComponentProps<typeof Input>) {
-  return (
-    <Input
-      className={cn("bg-background h-8 w-full shadow-none", className)}
-      data-sidebar="input"
-      data-slot="sidebar-input"
-      {...props}
-    />
-  );
-}
-
 function SidebarHeader({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
@@ -468,20 +419,6 @@ function SidebarFooter({ className, ...props }: React.ComponentProps<"div">) {
       className={cn("flex flex-col gap-2 p-2", className)}
       data-sidebar="footer"
       data-slot="sidebar-footer"
-      {...props}
-    />
-  );
-}
-
-function SidebarSeparator({
-  className,
-  ...props
-}: React.ComponentProps<typeof Separator>) {
-  return (
-    <Separator
-      className={cn("bg-sidebar-border mx-2 w-auto", className)}
-      data-sidebar="separator"
-      data-slot="sidebar-separator"
       {...props}
     />
   );
@@ -600,20 +537,6 @@ function SidebarGroupAction({
   );
 }
 
-function SidebarGroupContent({
-  className,
-  ...props
-}: React.ComponentProps<"div">) {
-  return (
-    <div
-      className={cn("w-full text-sm", className)}
-      data-sidebar="group-content"
-      data-slot="sidebar-group-content"
-      {...props}
-    />
-  );
-}
-
 function SidebarMenu({ className, ...props }: React.ComponentProps<"ul">) {
   return (
     <ul
@@ -667,10 +590,9 @@ function SidebarMenuButton({
   ...props
 }: (React.ComponentProps<"button"> | AppLinkProps) & {
   isActive?: boolean;
-  tooltip?: string | React.ComponentProps<typeof TooltipContent>;
+  tooltip?: Pick<ShortcutTooltipProps, "keys" | "label" | "note" | "sequence">;
 } & VariantProps<typeof sidebarMenuButtonVariants>) {
   const { isMobile, state } = useSidebar();
-  const [tooltipOpen, setTooltipOpen] = React.useState(false);
 
   const attributes = {
     className: sidebarMenuButtonVariants({ variant, size, className }),
@@ -690,21 +612,17 @@ function SidebarMenuButton({
     return button;
   }
 
-  if (typeof tooltip === "string") {
-    tooltip = {
-      children: tooltip,
-    };
-  }
-
-  // Tooltips only help when the labels are hidden (collapsed to icons). Kept
-  // closed otherwise: an open tooltip would take the drawer's first Escape.
-  // Always controlled, so collapsing never switches it between modes.
-  const showTooltip = state === "collapsed" && !isMobile;
+  // Tooltips only help when the labels are hidden (collapsed to icons). Off
+  // otherwise: an open tooltip would take the drawer's first Escape.
   return (
-    <Tooltip onOpenChange={setTooltipOpen} open={showTooltip && tooltipOpen}>
-      <TooltipTrigger render={button} />
-      <TooltipContent align="center" side="right" {...tooltip} />
-    </Tooltip>
+    <ShortcutTooltip
+      delay={0}
+      disabled={isMobile || state !== "collapsed"}
+      side="right"
+      {...tooltip}
+    >
+      {button}
+    </ShortcutTooltip>
   );
 }
 
@@ -802,73 +720,14 @@ function SidebarMenuSkeleton({
   );
 }
 
-function SidebarMenuSub({ className, ...props }: React.ComponentProps<"ul">) {
-  return (
-    <ul
-      className={cn(
-        "border-sidebar-border mx-3.5 flex min-w-0 translate-x-px flex-col gap-1 border-l px-2.5 py-0.5",
-        "group-data-[collapsible=icon]:hidden",
-        className
-      )}
-      data-sidebar="menu-sub"
-      data-slot="sidebar-menu-sub"
-      {...props}
-    />
-  );
-}
-
-function SidebarMenuSubItem({
-  className,
-  ...props
-}: React.ComponentProps<"li">) {
-  return (
-    <li
-      className={cn("group/menu-sub-item relative", className)}
-      data-sidebar="menu-sub-item"
-      data-slot="sidebar-menu-sub-item"
-      {...props}
-    />
-  );
-}
-
-function SidebarMenuSubButton({
-  size = "md",
-  isActive = false,
-  className,
-  ...props
-}: React.ComponentProps<"a"> & {
-  size?: "sm" | "md";
-  isActive?: boolean;
-}) {
-  return (
-    <a
-      className={cn(
-        "text-sidebar-foreground ring-sidebar-ring hover:bg-sidebar-accent hover:text-sidebar-accent-foreground active:bg-sidebar-accent active:text-sidebar-accent-foreground [&>svg]:text-sidebar-accent-foreground flex h-7 min-w-0 -translate-x-px items-center gap-2 overflow-hidden rounded-md px-2 outline-hidden focus-visible:ring-2 disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 [&>span:last-child]:truncate [&>svg]:size-4 [&>svg]:shrink-0",
-        "data-[active=true]:bg-sidebar-accent data-[active=true]:text-sidebar-accent-foreground",
-        size === "sm" && "text-xs",
-        size === "md" && "text-sm",
-        "group-data-[collapsible=icon]:hidden",
-        className
-      )}
-      data-active={isActive}
-      data-sidebar="menu-sub-button"
-      data-size={size}
-      data-slot="sidebar-menu-sub-button"
-      {...props}
-    />
-  );
-}
-
 export {
   Sidebar,
   SidebarContent,
   SidebarFooter,
   SidebarGroup,
   SidebarGroupAction,
-  SidebarGroupContent,
   SidebarGroupLabel,
   SidebarHeader,
-  SidebarInput,
   SidebarInset,
   SidebarMenu,
   SidebarMenuAction,
@@ -876,13 +735,8 @@ export {
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarMenuSkeleton,
-  SidebarMenuSub,
-  SidebarMenuSubButton,
-  SidebarMenuSubItem,
   SidebarProvider,
   SidebarRail,
-  SidebarSeparator,
-  SidebarTrigger,
   useOptionalSidebar,
   useSidebar,
 };

@@ -4,11 +4,11 @@ import {
   Archive,
   Hash,
   Heart,
+  type IconNode,
   LayoutGrid,
   Settings,
   Trash,
-  type VadivamIcon,
-} from "vadivam-react";
+} from "vadivam";
 import { LIBRARY_VIEW_PATHS, type LibraryView } from "./libraryViews";
 
 type ShortcutRowId = keyof (typeof englishMessages)["shortcuts"]["rows"];
@@ -21,7 +21,7 @@ export type GoToTarget = LibraryView | "tags" | "settings";
 
 interface GoToCommand {
   href: string;
-  icon: VadivamIcon;
+  icon: IconNode;
   key: string;
   keywords: readonly string[];
   listRow: ShortcutRowId;
