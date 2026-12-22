@@ -321,7 +321,7 @@ export const SearchField = Html.component({
                   ? kbd(
                       h,
                       "/",
-                      "pointer-events-none group-focus-within/search:hidden max-sm:hidden pointer-coarse:hidden"
+                      "bg-background group-focus-within/search:hidden max-sm:hidden pointer-coarse:hidden"
                     )
                   : h.button
                       .attrs({ type: "button", "aria-label": p.clear })
