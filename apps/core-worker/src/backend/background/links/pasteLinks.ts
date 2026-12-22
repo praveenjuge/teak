@@ -174,7 +174,7 @@ export const runLinkPasteBatch = Effect.fnUntraced(function* (
         continue;
       }
       if (progress.attempts >= LINK_PASTE_RETRY_DELAYS_MS.length) {
-        console.error("[pasteLinks] gave up on a link", error);
+        yield* Effect.logError("[pasteLinks] gave up on a link", error);
         progress.failed += 1;
         next();
         continue;

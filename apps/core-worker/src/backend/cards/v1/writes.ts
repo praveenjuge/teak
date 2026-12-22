@@ -74,9 +74,7 @@ export interface V1WriteCall {
   url: string;
 }
 
-export type V1Write = (
-  call: V1WriteCall
-) => Promise<V1Answer> | Effect.Effect<V1Answer, unknown>;
+export type V1Write = (call: V1WriteCall) => Effect.Effect<V1Answer, unknown>;
 
 const notFound = () => new V1Error(404, "NOT_FOUND", "Card not found");
 const invalid = (message: string, code = "INVALID_INPUT") =>

@@ -2,7 +2,6 @@ import { RpcTarget } from "cloudflare:workers";
 import type { CardRunStage } from "@teak/shared/files/cardProcessing";
 import { stageCompleted } from "@teak/shared/processingStatus";
 import { Effect } from "effect";
-import { runRejectingAsThrown } from "../../../backend/background/causeMessage";
 import {
   guarded,
   inVault,
@@ -272,18 +271,15 @@ export class CardProcessingVault extends RpcTarget {
 }
 
 /** Registers each key in D1 before the transaction; false once one is refused. */
-const registerKeys = (
+const registerKeys = Effect.fnUntraced(function* (
   bg: Parameters<typeof registerOwnedObject>[0],
   keys: readonly string[],
   userId: string
-): Promise<boolean> =>
-  runRejectingAsThrown(
-    Effect.gen(function* () {
-      for (const key of new Set(keys)) {
-        if (!(yield* registerOwnedObject(bg, { key, userId }))) {
-          return false;
-        }
-      }
-      return true;
-    })
-  );
+) {
+  for (const key of new Set(keys)) {
+    if (!(yield* registerOwnedObject(bg, { key, userId }))) {
+      return false;
+    }
+  }
+  return true;
+});

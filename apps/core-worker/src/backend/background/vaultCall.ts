@@ -1,11 +1,11 @@
 import type { Value } from "@teak/api/appApi/wireValue";
 import { Effect } from "effect";
-import { tryCall } from "../../boundary/call";
 import type { WorkflowRpcGuard } from "../../protocol";
 import { GlobalDatabaseFailed } from "../../services/globalDatabase";
 import { ReadError } from "../reads/appApi";
 import { vaultRows } from "../vault/vaultSql";
 import type { WriteContext } from "../writes/context";
+import { thrownBy } from "./causeMessage";
 import type { BackgroundContext } from "./context";
 
 // What a Workflow's call into its account's vault runs with. Each pipeline
@@ -17,7 +17,7 @@ import type { BackgroundContext } from "./context";
 export interface VaultCall {
   bg: BackgroundContext;
   guard?: WorkflowRpcGuard;
-  settled: () => Promise<void>;
+  settled: Effect.Effect<void>;
 }
 
 export class VaultCallError extends Error {
@@ -81,10 +81,10 @@ export const checkGuard = Effect.fnUntraced(function* (
 export interface InVaultOptions<P> {
   guarded?: boolean;
   /**
-   * Work that must await (D1) before the transaction opens; `work` gets
+   * Work that waits (D1) before the transaction opens; `work` gets
    * what it answers.
    */
-  prepare?: (bg: BackgroundContext) => Promise<P>;
+  prepare?: (bg: BackgroundContext) => Effect.Effect<P, unknown>;
 }
 
 /**
@@ -104,10 +104,11 @@ export const vaultCallWrite = <T, E, P = undefined>(
         new VaultCallError("This call needs the run's guard", {})
       );
     }
-    const prepared = (yield* tryCall({
-      try: () => prepare?.(call.bg),
-      catch: refusal,
-    })) as P;
+    const prepared = (yield* (
+      (prepare?.(call.bg) ?? Effect.void) as Effect.Effect<unknown, unknown>
+    ).pipe(
+      Effect.catchCause((cause) => Effect.fail(refusal(thrownBy(cause))))
+    )) as P;
     return yield* call.bg
       .writing(
         Effect.fnUntraced(function* (ctx) {
@@ -125,7 +126,7 @@ export const vaultCallWrite = <T, E, P = undefined>(
         ),
         Effect.catchDefect((defect) => Effect.fail(refusal(defect)))
       );
-  }).pipe(Effect.ensuring(Effect.promise(() => call.settled())));
+  }).pipe(Effect.ensuring(call.settled));
 
 /** `vaultCallWrite` as a Promise; a refusal throws a `VaultCallError`. */
 export const inVault = <T, E, P = undefined>(

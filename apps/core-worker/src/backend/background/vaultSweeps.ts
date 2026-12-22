@@ -33,7 +33,7 @@ import { lt, sql, whereClause } from "../vault/sqlExpr";
 import { vaultQuery, vaultRows } from "../vault/vaultSql";
 import type { WriteContext } from "../writes/context";
 import type { VaultWork } from "../writes/run";
-import { causeMessage, promised } from "./causeMessage";
+import { causeMessage } from "./causeMessage";
 import type { BackgroundContext } from "./context";
 import { sweepFinishedLinkPastes } from "./links/pasteLinks";
 
@@ -310,11 +310,10 @@ const sweepOrphanedObjects: VaultSweep = Effect.fn("sweeps.orphanedObjects")(
 );
 
 export const VAULT_SWEEPS: Record<string, VaultSweep> = {
-  aiMetadataBackfill: (bg) => Effect.asVoid(promised(() => runAiBackfill(bg))),
+  aiMetadataBackfill: (bg) => Effect.asVoid(runAiBackfill(bg)),
   cleanupAbandonedImportUploads: (bg) =>
-    Effect.asVoid(promised(() => expireAbandonedImportUploads(bg))),
-  cleanupExpiredExports: (bg) =>
-    Effect.asVoid(promised(() => cleanupExpiredExports(bg))),
+    Effect.asVoid(expireAbandonedImportUploads(bg)),
+  cleanupExpiredExports: (bg) => Effect.asVoid(cleanupExpiredExports(bg)),
   cleanupExpiredFolderRuleRuns: cleanUpFolderRuleRuns,
   cleanupExpiredUploadSessions: (bg) =>
     Effect.asVoid(expiredUploadSessionsCleanup(bg)),

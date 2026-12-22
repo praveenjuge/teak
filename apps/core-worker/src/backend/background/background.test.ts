@@ -88,10 +88,9 @@ describe("a run's calls into the vault", () => {
   const callWith = (guard?: { cardId: string; rev: number }) => ({
     bg: bg(),
     ...(guard ? { guard } : {}),
-    settled: () => {
+    settled: Effect.sync(() => {
       settledCalls.push("settled");
-      return Promise.resolve();
-    },
+    }),
   });
 
   test("refuses a guarded write without its guard, or on a stale revision, and settles either way", async () => {

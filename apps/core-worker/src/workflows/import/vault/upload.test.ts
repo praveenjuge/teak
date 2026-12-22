@@ -186,7 +186,9 @@ describe("upload", () => {
   test("the hourly sweep expires an upload nobody finished", async () => {
     const { jobId } = (await startUpload()).body;
     const later = NOW + 25 * 60 * 60 * 1000;
-    expect(await expireAbandonedImportUploads(background(later))).toBe(1);
+    expect(
+      await Effect.runPromise(expireAbandonedImportUploads(background(later)))
+    ).toBe(1);
     expect(kit.coreCalls.at(-1)).toMatchObject({ op: "abort-multipart" });
     expect(jobs()[0]).toMatchObject({
       _id: jobId,
@@ -195,7 +197,9 @@ describe("upload", () => {
       completedAt: later,
     });
     expect(deletedKeys()).toEqual([jobs()[0]?.sourceKey]);
-    expect(await expireAbandonedImportUploads(background(later))).toBe(0);
+    expect(
+      await Effect.runPromise(expireAbandonedImportUploads(background(later)))
+    ).toBe(0);
   });
 });
 

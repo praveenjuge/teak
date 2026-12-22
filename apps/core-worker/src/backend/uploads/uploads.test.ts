@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, test } from "bun:test";
 import { MAX_FILE_SIZE } from "@teak/shared/fileFormats";
 import { filesCardKeyPrefix } from "@teak/shared/files/storage";
 import { MARKDOWN_CONTENT_MAX_BYTES } from "@teak/shared/markdown";
+import { Effect } from "effect";
 import { accountStorageObjects } from "../global/schema";
 import { backgroundFor, fakeCore } from "../test/fakeCore";
 import { selectRows } from "../test/storage";
@@ -14,7 +15,7 @@ import {
 } from "../test/vaultScenario";
 import { documents, testSession, writeApp, writeV1 } from "../test/writeCalls";
 import * as vault from "../vault/schema";
-import { cleanupExpiredUploadSessions, MULTIPART_PART_SIZE } from "./multipart";
+import { expiredUploadSessionsCleanup, MULTIPART_PART_SIZE } from "./multipart";
 
 // Files into cards in the backend: a direct upload (`cards:uploadAndCreateCard`
 // then `cards:finalizeUploadedCard`), one in parts (`fileUploads:*`), the
@@ -347,9 +348,11 @@ describe("an upload in parts", () => {
       session("completed", Date.now() - 1000),
       session("aborted", Date.now() + 60_000),
     ]);
-    expect(await cleanupExpiredUploadSessions(backgroundFor(world, core))).toBe(
-      2
-    );
+    expect(
+      await Effect.runPromise(
+        expiredUploadSessionsCleanup(backgroundFor(world, core))
+      )
+    ).toBe(2);
     expect(core.calls).toEqual([
       {
         op: "abort-multipart",

@@ -14,7 +14,7 @@ import {
 } from "../test/vaultScenario";
 import { documents } from "../test/writeCalls";
 import * as vault from "../vault/schema";
-import { type DevSeedInput, isLocalDevWorker, runDevSeed } from "./packs";
+import { type DevSeedInput, devSeed, isLocalDevWorker } from "./packs";
 import { DEV_SEED_CARDS } from "./sample";
 
 const TOKEN = "admin-token-for-tests";
@@ -33,7 +33,9 @@ const localEnv = (extra: Partial<BackgroundEnv> = {}) =>
   ({ ...world.env, ...LOCAL, ...extra }) as BackgroundEnv;
 
 const seed = (input: DevSeedInput, env: BackgroundEnv = localEnv()) =>
-  runDevSeed(backgroundContext(world.writeStores, env, TEAK_USER), input);
+  Effect.runPromise(
+    devSeed(backgroundContext(world.writeStores, env, TEAK_USER), input)
+  );
 
 const cards = () => documents(world, vault.cards);
 

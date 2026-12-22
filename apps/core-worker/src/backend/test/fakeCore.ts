@@ -116,7 +116,7 @@ export const callVault = (
   const call: VaultCall = {
     bg,
     ...(guard ? { guard } : {}),
-    settled: () => Effect.runPromise(Effect.void),
+    settled: Effect.void,
   };
   if (name === "completeDispatch") {
     return inVault(call, (ctx) =>

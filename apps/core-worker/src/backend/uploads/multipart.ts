@@ -8,7 +8,6 @@ import {
 import { Effect, Schema } from "effect";
 import { randomUuid } from "../../services/crypto";
 import { type AccountWrites, accountWrite } from "../account/context";
-import { runRejectingAsThrown } from "../background/causeMessage";
 import type { BackgroundContext } from "../background/context";
 import {
   type CoreEnv,
@@ -32,7 +31,7 @@ import { ownerBackground } from "./owner";
 // completes the upload, which the Core Worker joins into one object the
 // app then finalizes into a card (`cards:finalizeUploadedCard`). A session
 // lasts a day; the hourly sweep deletes expired ones
-// (`cleanupExpiredUploadSessions`). An import's source uploads through a
+// (`expiredUploadSessionsCleanup`). An import's source uploads through a
 // session too, one that names its job (`importJobId`); the import's own
 // code (src/workflows/import/vault) starts, completes and expires it.
 
@@ -369,7 +368,3 @@ export const expiredUploadSessionsCleanup = Effect.fn(
   }
   return cleaned;
 });
-
-export const cleanupExpiredUploadSessions = (
-  bg: BackgroundContext
-): Promise<number> => runRejectingAsThrown(expiredUploadSessionsCleanup(bg));

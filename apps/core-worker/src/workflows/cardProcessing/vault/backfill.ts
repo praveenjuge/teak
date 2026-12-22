@@ -1,7 +1,7 @@
 import type { Doc } from "@teak/api/appApi/model";
 import { stageFailed } from "@teak/shared/processingStatus";
 import { Effect } from "effect";
-import { runRejectingAsThrown } from "../../../backend/background/causeMessage";
+import { promised } from "../../../backend/background/causeMessage";
 import type { BackgroundContext } from "../../../backend/background/context";
 import { patchCard } from "../../../backend/cards/cardWrites";
 import { cardNeedsAiMetadata } from "../../../backend/cards/derived";
@@ -133,9 +133,12 @@ export const claimAiBackfillCards = Effect.fnUntraced(function* (
       claimed.push({ attempt: claim.attempt, cardId, rev: claim.rev });
     } else if (claim.outcome === "exhausted") {
       exhausted += 1;
-      console.warn("[ai/backfill] Gave up after repeated failures", {
-        cardId,
-      });
+      yield* Effect.logWarning(
+        "[ai/backfill] Gave up after repeated failures",
+        {
+          cardId,
+        }
+      );
     }
   }
   return { cards: claimed, exhausted };
@@ -161,49 +164,45 @@ export type AiBackfillHandOff = (
   env: BackgroundContext["env"],
   vault: string,
   cards: AiBackfillCards["cards"]
-) => Promise<void>;
+) => Effect.Effect<void, unknown>;
 
 const startRuns: AiBackfillHandOff = (env, vault, claimed) =>
-  startAiBackfill(env as unknown as ClusterEnv, vault, claimed);
+  promised(() => startAiBackfill(env as unknown as ClusterEnv, vault, claimed));
 
-export const runAiBackfill = (
+export const runAiBackfill = Effect.fn("aiBackfill.run")(function* (
   bg: BackgroundContext,
   handOff: AiBackfillHandOff = startRuns
-): Promise<number> =>
-  runRejectingAsThrown(
-    Effect.gen(function* () {
-      const { cards: claimed, exhausted } =
-        yield* bg.writing(claimAiBackfillCards);
-      if (exhausted > 0) {
-        console.warn("[aiBackfill] gave up on cards after repeated failures", {
-          exhausted,
-        });
+) {
+  const { cards: claimed, exhausted } = yield* bg.writing(claimAiBackfillCards);
+  if (exhausted > 0) {
+    yield* Effect.logWarning(
+      "[aiBackfill] gave up on cards after repeated failures",
+      {
+        exhausted,
       }
-      if (claimed.length === 0) {
-        return 0;
-      }
-      yield* Effect.tryPromise(() =>
-        handOff(bg.env, bg.teakUserId, claimed)
-      ).pipe(
-        Effect.onError(() =>
-          bg
-            .writing((ctx) =>
-              releaseAiBackfillCards(
-                ctx,
-                claimed.map(({ cardId }) => cardId)
-              )
+    );
+  }
+  if (claimed.length === 0) {
+    return 0;
+  }
+  yield* handOff(bg.env, bg.teakUserId, claimed).pipe(
+    Effect.onError(() =>
+      bg
+        .writing((ctx) =>
+          releaseAiBackfillCards(
+            ctx,
+            claimed.map(({ cardId }) => cardId)
+          )
+        )
+        .pipe(
+          Effect.catchCause((cause) =>
+            Effect.logError(
+              "[aiBackfill] could not release claimed cards",
+              cause
             )
-            .pipe(
-              Effect.catchCause((cause) =>
-                Effect.logError(
-                  "[aiBackfill] could not release claimed cards",
-                  cause
-                )
-              )
-            )
-        ),
-        Effect.mapError((error) => error.cause)
-      );
-      return claimed.length;
-    })
+          )
+        )
+    )
   );
+  return claimed.length;
+});

@@ -1,6 +1,5 @@
 import { Cause, Clock, Effect } from "effect";
 import { SqlClient } from "effect/sql";
-import { tryCall } from "../../boundary/call";
 import { accountDeletion, vaultIsDeleting } from "../account/deletion";
 import { alarmJobs, nextAlarmJobAt } from "../background/alarm";
 import { backgroundContext } from "../background/context";
@@ -47,9 +46,6 @@ import {
 export const SEARCH_INDEXES = ["card_search_fts", "card_text_fts"] as const;
 
 const RECOVERY_PENDING_KEY = "recovery_pending";
-
-export const legacy = <A>(run: () => A | PromiseLike<A>): Effect.Effect<A> =>
-  tryCall({ try: run, catch: (cause) => cause }).pipe(Effect.orDie);
 
 export const wake = Effect.fn("UserVault.wake")(function* () {
   const { sqlClient } = yield* VaultStorage;

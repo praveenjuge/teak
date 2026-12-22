@@ -250,10 +250,13 @@ export class UserVault extends DurableObject<Env> {
       Effect.gen({ self: this }, function* () {
         yield* vault.rememberOwner(teakUserId);
         const bg = yield* vault.background(teakUserId);
+        const services = yield* Effect.context<VaultEnv | VaultStorage>();
         return {
           bg,
           ...(guard ? { guard } : {}),
-          settled: () => this.run(vault.armAlarm()),
+          settled: vault
+            .armAlarm()
+            .pipe(Effect.provide(services), asThrown, Effect.orDie),
         };
       })
     );
@@ -388,16 +391,9 @@ export class UserVault extends DurableObject<Env> {
 
   private inBackground<A>(
     teakUserId: string,
-    run: (bg: BackgroundContext) => A | PromiseLike<A> | Effect.Effect<A>
+    run: (bg: BackgroundContext) => Effect.Effect<A>
   ) {
-    return Effect.flatMap(vault.background(teakUserId), (bg) =>
-      Effect.suspend(() => {
-        const ran = run(bg);
-        return Effect.isEffect(ran)
-          ? (ran as Effect.Effect<A>)
-          : vault.legacy(() => ran as A | PromiseLike<A>);
-      })
-    );
+    return Effect.flatMap(vault.background(teakUserId), run);
   }
 
   private withStores<A, E>(

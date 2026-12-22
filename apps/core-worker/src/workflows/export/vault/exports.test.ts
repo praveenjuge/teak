@@ -189,7 +189,9 @@ describe("the weekly expiry", () => {
     core.answers["delete-objects"] = ({ keys }: { keys: string[] }) => ({
       deleted: keys.length,
     });
-    expect(await cleanupExpiredExports(backgroundFor(world, core))).toBe(1);
+    expect(
+      await Effect.runPromise(cleanupExpiredExports(backgroundFor(world, core)))
+    ).toBe(1);
     expect(core.calls).toEqual([
       {
         op: "delete-objects",
@@ -208,7 +210,7 @@ describe("the weekly expiry", () => {
     ]);
     core.answers["delete-objects"] = { fail: "INTERNAL" };
     await expect(
-      cleanupExpiredExports(backgroundFor(world, core))
+      Effect.runPromise(cleanupExpiredExports(backgroundFor(world, core)))
     ).rejects.toThrow("export_artifact_delete_failed:1");
     expect(
       Effect.runSync(

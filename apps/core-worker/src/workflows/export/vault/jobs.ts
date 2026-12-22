@@ -4,7 +4,6 @@ import {
   parseFilesKeyPrefix,
 } from "@teak/shared/files/storage";
 import { Effect } from "effect";
-import { runRejectingAsThrown } from "../../../backend/background/causeMessage";
 import type { BackgroundContext } from "../../../backend/background/context";
 import { coreOp } from "../../../backend/background/core";
 import { registerDispatchKind } from "../../../backend/background/dispatch";
@@ -60,20 +59,17 @@ export const readExportJob = (
 ): Effect.Effect<ExportJobDoc | null> =>
   ctx.docs.get<ExportJobDoc>(exportJobs, jobId);
 
-export const buildArtifactKey = (
+export const buildArtifactKey = Effect.fnUntraced(function* (
   env: Pick<ReadEnv, "R2_KEY_PREFIX">,
   userId: string,
   jobId: string,
   nowMs: number
-): Promise<string> =>
-  Effect.runPromise(
-    Effect.gen(function* () {
-      const hashUserId = (yield* sha256Hex(userId)).slice(0, 16);
-      const stamp = new Date(nowMs).toISOString().slice(0, 10);
-      const root = filesExportKeyRoot(parseFilesKeyPrefix(env.R2_KEY_PREFIX));
-      return `${root}${hashUserId}/${jobId}-${stamp}.zip`;
-    })
-  );
+) {
+  const hashUserId = (yield* sha256Hex(userId)).slice(0, 16);
+  const stamp = new Date(nowMs).toISOString().slice(0, 10);
+  const root = filesExportKeyRoot(parseFilesKeyPrefix(env.R2_KEY_PREFIX));
+  return `${root}${hashUserId}/${jobId}-${stamp}.zip`;
+});
 
 export const exportArtifactObjectKeys = (artifactKey: string): string[] => [
   artifactKey,
@@ -246,54 +242,50 @@ const expireJob = Effect.fnUntraced(function* (
   });
 });
 
-export const cleanupExpiredExports = (bg: BackgroundContext): Promise<number> =>
-  runRejectingAsThrown(
-    Effect.gen(function* () {
-      const skipped = new Set<string>();
-      let expired = 0;
-      for (let page = 0; page < EXPORT_CLEANUP_PAGES; page += 1) {
-        const limit = EXPORT_CLEANUP_BATCH + skipped.size;
-        const jobs = yield* bg.writing((ctx) =>
-          findExpiredReadyJobs(ctx, limit)
-        );
-        for (const job of jobs.filter((row) => !skipped.has(row._id))) {
-          if (job.artifactKey) {
-            const keys = exportArtifactObjectKeys(job.artifactKey);
-            const deleted = yield* coreOp(bg.env, (core) =>
-              core.deleteObjects({ keys })
-            ).pipe(
-              Effect.catch(({ cause: error }) =>
-                Effect.sync(() => {
-                  console.error("[exports] artifact delete failed", {
-                    error:
-                      error instanceof Error ? error.message : String(error),
-                    jobId: job._id,
-                  });
-                  return null;
-                })
+export const cleanupExpiredExports = Effect.fn("exports.cleanupExpired")(
+  function* (bg: BackgroundContext) {
+    const skipped = new Set<string>();
+    let expired = 0;
+    for (let page = 0; page < EXPORT_CLEANUP_PAGES; page += 1) {
+      const limit = EXPORT_CLEANUP_BATCH + skipped.size;
+      const jobs = yield* bg.writing((ctx) => findExpiredReadyJobs(ctx, limit));
+      for (const job of jobs.filter((row) => !skipped.has(row._id))) {
+        if (job.artifactKey) {
+          const keys = exportArtifactObjectKeys(job.artifactKey);
+          const deleted = yield* coreOp(bg.env, (core) =>
+            core.deleteObjects({ keys })
+          ).pipe(
+            Effect.catch(({ cause: error }) =>
+              Effect.as(
+                Effect.logError("[exports] artifact delete failed", {
+                  error: error instanceof Error ? error.message : String(error),
+                  jobId: job._id,
+                }),
+                null
               )
-            );
-            if (deleted?.kind !== "ok") {
-              skipped.add(job._id);
-              continue;
-            }
-          }
-          yield* bg.writing(
-            Effect.fnUntraced(function* (ctx) {
-              yield* expireJob(ctx, job._id);
-            })
+            )
           );
-          expired += 1;
+          if (deleted?.kind !== "ok") {
+            skipped.add(job._id);
+            continue;
+          }
         }
-        if (jobs.length < limit) {
-          break;
-        }
-      }
-      if (skipped.size > 0) {
-        return yield* Effect.die(
-          new Error(`export_artifact_delete_failed:${String(skipped.size)}`)
+        yield* bg.writing(
+          Effect.fnUntraced(function* (ctx) {
+            yield* expireJob(ctx, job._id);
+          })
         );
+        expired += 1;
       }
-      return expired;
-    })
-  );
+      if (jobs.length < limit) {
+        break;
+      }
+    }
+    if (skipped.size > 0) {
+      return yield* Effect.die(
+        new Error(`export_artifact_delete_failed:${String(skipped.size)}`)
+      );
+    }
+    return expired;
+  }
+);

@@ -163,12 +163,12 @@ export const updateCardMetadata = Effect.fnUntraced(function* (
 ) {
   const existingCard = yield* cardOf(ctx, cardId);
   if (!existingCard) {
-    console.error(`Card ${cardId} not found for metadata update`);
+    yield* Effect.logError(`Card ${cardId} not found for metadata update`);
     return;
   }
   const previous = existingCard.metadata?.linkPreview;
   if (refresh && status === "failed" && previous?.status === "success") {
-    console.warn(
+    yield* Effect.logWarning(
       "[linkMetadata] Refresh couldn't read the page; kept the stored preview",
       { cardId, error: linkPreview?.error }
     );

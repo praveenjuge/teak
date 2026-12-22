@@ -325,10 +325,15 @@ describe("the AI backfill", () => {
     await putWaiting({ createdAt: now - 60 * 1000 });
     const started: unknown[] = [];
     expect(
-      await runAiBackfill(bg(), (_env, vaultName, cards) => {
-        started.push(...cards.map((claimed) => ({ ...claimed, vaultName })));
-        return Promise.resolve();
-      })
+      await Effect.runPromise(
+        runAiBackfill(bg(), (_env, vaultName, cards) =>
+          Effect.sync(() => {
+            started.push(
+              ...cards.map((claimed) => ({ ...claimed, vaultName }))
+            );
+          })
+        )
+      )
     ).toBe(1);
     expect(started).toEqual([
       { attempt: 1, cardId: id, rev: 3, vaultName: TEAK_USER },
@@ -336,7 +341,9 @@ describe("the AI backfill", () => {
     expect(card(id)?.aiBackfillAttempts).toBe(1);
 
     await expect(
-      runAiBackfill(bg(), () => Promise.reject(new Error("cluster down")))
+      Effect.runPromise(
+        runAiBackfill(bg(), () => Effect.fail(new Error("cluster down")))
+      )
     ).rejects.toThrow("cluster down");
     expect(card(id)?.aiBackfillAttempts).toBe(1);
   });
