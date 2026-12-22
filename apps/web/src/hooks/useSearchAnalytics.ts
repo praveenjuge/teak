@@ -1,12 +1,7 @@
-import {
-  parseSearchQuery,
-  searchExpressionQualifiers,
-  searchOperatorsUsed,
-} from "@teak/shared";
-import { captureEvent } from "@teak/shared/analytics";
 import { Effect } from "effect";
 import { useMemo, useRef } from "react";
 import { useScoped } from "@/lib/scoped";
+import { reportSearch } from "@/lib/searchAnalytics";
 import type { CardsSearchQueryArgs } from "../lib/cardsSearchState";
 
 export function useSearchAnalytics({
@@ -35,23 +30,7 @@ export function useSearchAnalytics({
           return;
         }
         reportedSearchKeyRef.current = searchKey;
-        const parsed = parseSearchQuery(queryArgs.searchQuery ?? "");
-        const qualifiers = Array.from(
-          new Set(
-            [
-              ...parsed.qualifiers,
-              ...searchExpressionQualifiers(parsed.expression),
-            ].map((qualifier) => qualifier.key)
-          )
-        );
-        captureEvent("search_performed", {
-          ...(qualifiers.length > 0 ? { qualifiers } : {}),
-          result_count: resultCount,
-          zero_result: resultCount === 0,
-        });
-        if (parsed.expression) {
-          captureEvent("search_operator_used", searchOperatorsUsed(parsed));
-        }
+        reportSearch(queryArgs.searchQuery ?? "", resultCount);
       }),
     [active, pending, queryArgs.searchQuery, resultCount, searchKey]
   );
