@@ -24,11 +24,10 @@ transport.onCall((call) => requestSemanticResults(call.args));
 const { act } = await import("react");
 const { createRoot } = await import("react-dom/client");
 const { semanticSearchText } = await import("../../lib/cardsSearchState");
-const {
-  SEMANTIC_EMPTY_STATE_WAIT_MS,
-  SEMANTIC_RESULTS_LAND_MS,
-  useSemanticSearch,
-} = await import("../useSemanticSearch");
+const { useSemanticSearch } = await import("../useSemanticSearch");
+const { SEMANTIC_EMPTY_STATE_WAIT_MS, SEMANTIC_RESULTS_LAND_MS } = await import(
+  "@/lib/searchRequests"
+);
 
 let root: Root | undefined;
 let pending = false;

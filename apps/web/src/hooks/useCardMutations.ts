@@ -435,7 +435,7 @@ export const useSetCardFolders = () => {
   );
 };
 
-const addCardsToFolder = v1Mutation("addCardsToFolder", {
+export const addCardsToFolder = v1Mutation("addCardsToFolder", {
   invalidates: cardWrite(
     ({
       body: { cardIds },
@@ -456,15 +456,6 @@ const addCardsToFolder = v1Mutation("addCardsToFolder", {
     );
   },
 });
-
-export const useAddCardsToFolder = () => {
-  const { run } = useMutation(addCardsToFolder);
-  return useCallback(
-    ({ cardIds, folderId }: { cardIds: string[]; folderId: string }) =>
-      run({ params: { folderId }, body: { cardIds } }),
-    [run]
-  );
-};
 
 const setCardPinned = v1Write(
   "setCardPinned",

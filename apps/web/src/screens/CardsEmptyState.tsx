@@ -20,9 +20,9 @@ import {
 import { buttonVariants } from "@/components/ui/buttonVariants";
 import { EffectView } from "@/components/ui/EffectView";
 import { Icon } from "@/components/ui/Icon";
-import type { SemanticSearchOutcome } from "../hooks/useSemanticSearch";
 import type { FolderSummary } from "../lib/folders";
 import type { LibraryView } from "../lib/libraryViews";
+import type { SemanticSearchOutcome } from "../lib/searchRequests";
 
 const emptyViewCopy = {
   favorites: "emptyFavorites",

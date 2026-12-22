@@ -5,7 +5,6 @@ import { AddCardActions, AddCardProvider } from "@/components/forms";
 import { LibraryCommandsProvider } from "@/components/providers/LibraryCommandsProvider";
 import { LibraryShortcuts } from "@/components/shortcuts";
 import { AppSidebar, SidebarFolders } from "@/components/sidebar";
-import { SidebarFoldersBoundary } from "@/components/sidebar/SidebarFoldersBoundary";
 import { EffectView } from "@/components/ui/EffectView";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { useSignOut } from "@/hooks/useSignOut";
@@ -73,16 +72,7 @@ export function AppShell({
           <AppSidebar
             activeView={view}
             addActions={<AddCardActions />}
-            foldersSlot={
-              <SidebarFoldersBoundary>
-                <SidebarFolders
-                  activeFolderId={folderId}
-                  onActiveFolderDeleted={() => {
-                    navigate({ href: "/" });
-                  }}
-                />
-              </SidebarFoldersBoundary>
-            }
+            foldersSlot={<SidebarFolders activeFolderId={folderId} />}
             isSettingsActive={isSettingsPath(pathname)}
             isTagsActive={pathname === TAGS_PATH}
           />

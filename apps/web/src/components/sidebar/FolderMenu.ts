@@ -1,9 +1,4 @@
-import { useTranslations } from "@teak/i18n/react";
-import {
-  FOLDER_COLORS,
-  type FolderColor,
-  isFolderColor,
-} from "@teak/shared/folders";
+import { FOLDER_COLORS } from "@teak/shared/folders";
 import { Schema } from "effect";
 import * as Html from "effect/ui/html/Html";
 import { Menu } from "effect/ui/kit/Menu";
@@ -17,14 +12,10 @@ import {
   Pencil,
   Trash,
 } from "vadivam";
-import { EffectView } from "@/components/ui/EffectView";
 import { Icon } from "@/components/ui/Icon";
-import { sidebarMenuActionClass } from "@/components/ui/sidebar";
-import {
-  FOLDER_DOT_CLASSES,
-  type FolderSummary,
-  folderColorLabel,
-} from "@/lib/folders";
+import { sidebarMenuActionClass } from "@/components/ui/sidebarStyles";
+import { FOLDER_DOT_CLASSES, folderColorLabel } from "@/lib/folders";
+import { I18n } from "@/lib/i18n";
 
 const popup =
   "bg-popover text-popover-foreground max-h-(--available-height) origin-(--transform-origin) overflow-x-hidden overflow-y-auto rounded-xl border p-1 shadow-md outline-none transition-[opacity,scale] duration-150 data-starting-style:scale-95 data-starting-style:opacity-0 data-ending-style:scale-95 data-ending-style:opacity-0";
@@ -33,9 +24,16 @@ const row =
   "relative flex cursor-default select-none items-center gap-2 rounded-md py-1.5 pr-2 text-sm outline-hidden [&_svg]:size-4 [&_svg]:shrink-0";
 const normal =
   "data-highlighted:bg-accent data-highlighted:text-accent-foreground [&_svg]:text-muted-foreground";
+const Color = Schema.NullOr(Schema.Literals(FOLDER_COLORS));
+const Picked = {
+  Toggled: { open: Schema.Boolean },
+  PickedEdit: { focusQuery: Schema.Boolean },
+  PickedColor: { color: Color },
+  PickedDelete: {},
+};
+const Event = UiSchema.TaggedEnum(Picked);
 const Action = UiSchema.TaggedEnum({
-  Toggle: { open: Schema.Boolean },
-  Pick: { value: Schema.String },
+  ...Picked,
   Submenu: { open: Schema.Boolean },
 });
 const ignore = {
@@ -43,27 +41,34 @@ const ignore = {
   RequestedQuery: () => undefined,
   Settled: () => undefined,
 };
-const FolderActions = Html.component({
-  name: "FolderActions",
+
+const pick = (value: string) => {
+  switch (value) {
+    case "edit":
+      return Action.PickedEdit({ focusQuery: false });
+    case "search":
+      return Action.PickedEdit({ focusQuery: true });
+    case "delete":
+      return Action.PickedDelete();
+    default:
+      return;
+  }
+};
+
+/** A folder's menu in the sidebar: rename, its search, its color, delete. */
+export const FolderMenu = Html.component({
+  name: "FolderMenu",
   props: Schema.Struct({
-    open: Schema.Boolean,
-    mobile: Schema.Boolean,
+    color: Color,
     label: Schema.String,
-    edit: Schema.String,
-    search: Schema.NullOr(Schema.String),
-    remove: Schema.String,
-    color: Schema.String,
-    colors: Schema.Array(
-      Schema.Struct({
-        value: Schema.String,
-        label: Schema.String,
-        checked: Schema.Boolean,
-      })
-    ),
+    mobile: Schema.Boolean,
+    open: Schema.Boolean,
+    smart: Schema.Boolean,
   }),
   model: Schema.Boolean,
   message: Action,
-  events: Action,
+  events: Event,
+  reads: { i18n: I18n },
 }).make({
   init: () => false,
   onPropsChange: (next, prev) =>
@@ -71,12 +76,24 @@ const FolderActions = Html.component({
   update: ($, event) => (event._tag === "Submenu" ? event.open : $.emit(event)),
   view: (h, sub) => {
     const p = h.props;
+    const t = h.reads.i18n.t("sidebar.folders");
+    const tf = h.reads.i18n.t("lib.folders");
+    const edit = p.smart ? t("renameItem") : t("editItem");
+    const search = p.smart && t("editSearch");
+    const color = t("color");
+    const remove = h.reads.i18n.t("common")("delete");
     const items = [
-      { value: "edit", label: p.edit },
-      ...(p.search ? [{ value: "search", label: p.search }] : []),
-      { value: "color", label: p.color },
-      { value: "delete", label: p.remove },
+      { value: "edit", label: edit },
+      ...(search ? [{ value: "search", label: search }] : []),
+      { value: "color", label: color },
+      { value: "delete", label: remove },
     ];
+    const swatches = [null, ...FOLDER_COLORS].map((value) => ({
+      checked: value === p.color,
+      color: value,
+      label: value ? folderColorLabel(value, tf) : tf("colors.none"),
+      value: value ?? "none",
+    }));
     return Menu(h, {
       props: {
         open: p.open,
@@ -87,18 +104,21 @@ const FolderActions = Html.component({
       },
       onEmit: {
         ...ignore,
-        RequestedOpen: () => Action.Toggle({ open: true }),
-        RequestedClose: () => Action.Toggle({ open: false }),
-        Picked: ({ value }) => Action.Pick({ value }),
+        RequestedOpen: () => Action.Toggled({ open: true }),
+        RequestedClose: () => Action.Toggled({ open: false }),
+        Picked: ({ value }) => pick(value),
       },
       view: (m) => {
         const colors = Menu(h, {
-          props: { open: sub && p.open, items: p.colors, parentItem: "color" },
+          props: { open: sub && p.open, items: swatches, parentItem: "color" },
           onEmit: {
             ...ignore,
             RequestedOpen: () => Action.Submenu({ open: true }),
             RequestedClose: () => Action.Submenu({ open: false }),
-            Picked: ({ value }) => Action.Pick({ value }),
+            Picked: ({ value }) => {
+              const swatch = swatches.find((item) => item.value === value);
+              return swatch && Action.PickedColor({ color: swatch.color });
+            },
           },
           view: (c) =>
             h.div.class("contents").children(
@@ -111,13 +131,13 @@ const FolderActions = Html.component({
                 })
                 .children(
                   Icon(h, Palette),
-                  p.color,
+                  color,
                   Icon(h, ChevronRight, { class: "ml-auto" })
                 ),
               c.positioner(h.div.class(positioner)).children(
                 c.popup(h.div.class(popup, "w-40")).children(
                   c.radioGroup(h.div).children(
-                    p.colors.map(({ value, label }) =>
+                    swatches.map(({ color: swatch, label, value }) =>
                       c
                         .radioItem({
                           element: h.div.class(row, normal, "pl-8"),
@@ -140,8 +160,8 @@ const FolderActions = Html.component({
                             .attr("aria-hidden", "true")
                             .class(
                               "inline-block size-2.5 shrink-0 rounded-full",
-                              isFolderColor(value)
-                                ? FOLDER_DOT_CLASSES[value]
+                              swatch
+                                ? FOLDER_DOT_CLASSES[swatch]
                                 : "border-muted-foreground/50 border-[1.5px]"
                             ),
                           label
@@ -178,14 +198,14 @@ const FolderActions = Html.component({
                     element: h.div.class(row, normal, "pl-2"),
                     value: "edit",
                   })
-                  .children(Icon(h, Pencil), p.edit),
-                p.search &&
+                  .children(Icon(h, Pencil), edit),
+                search &&
                   m
                     .item({
                       element: h.div.class(row, normal, "pl-2"),
                       value: "search",
                     })
-                    .children(Icon(h, FolderSearch), p.search),
+                    .children(Icon(h, FolderSearch), search),
                 colors,
                 m.separator(h.div.class("bg-border -mx-1 my-1 h-px")),
                 m
@@ -196,7 +216,7 @@ const FolderActions = Html.component({
                     ),
                     value: "delete",
                   })
-                  .children(Icon(h, Trash), p.remove)
+                  .children(Icon(h, Trash), remove)
               )
           )
         );
@@ -204,75 +224,3 @@ const FolderActions = Html.component({
     });
   },
 });
-export function FolderMenu({
-  folder,
-  open,
-  mobile,
-  label,
-  onEdit,
-  onDelete,
-  onOpenChange,
-  onColor,
-}: {
-  folder: FolderSummary;
-  open: boolean;
-  mobile: boolean;
-  label: string;
-  onEdit: (focusQuery: boolean) => void;
-  onDelete: () => void;
-  onOpenChange: (open: boolean) => void;
-  onColor: (color: FolderColor | null) => void;
-}) {
-  const t = useTranslations("sidebar.folders");
-  const tc = useTranslations("common");
-  const tf = useTranslations("lib.folders");
-  const smart = folder.kind === "smart";
-  return (
-    <EffectView
-      component={FolderActions}
-      onEmit={(event) => {
-        if (event._tag === "Toggle") {
-          onOpenChange(event.open);
-        }
-        if (event._tag !== "Pick") {
-          return;
-        }
-        switch (event.value) {
-          case "edit":
-            onEdit(false);
-            break;
-          case "search":
-            onEdit(true);
-            break;
-          case "delete":
-            onDelete();
-            break;
-          case "none":
-            onColor(null);
-            break;
-          default:
-            if (isFolderColor(event.value)) {
-              onColor(event.value);
-            }
-        }
-      }}
-      props={{
-        open,
-        mobile,
-        label,
-        edit: smart ? t("renameItem") : t("editItem"),
-        search: smart ? t("editSearch") : null,
-        remove: tc("delete"),
-        color: t("color"),
-        colors: [
-          { value: "none", label: tf("colors.none"), checked: !folder.color },
-          ...FOLDER_COLORS.map((value) => ({
-            value,
-            label: folderColorLabel(value, tf),
-            checked: value === folder.color,
-          })),
-        ],
-      }}
-    />
-  );
-}
