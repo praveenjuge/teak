@@ -1,11 +1,16 @@
 import type { Id } from "@teak/api/appApi/model";
 import { CardsPageResponse } from "@teak/api/schemas/cards";
-import { Option, Schema } from "effect";
+import { Clock, Effect, Option, PubSub, Schema } from "effect";
 import { inputOf } from "./appQueries";
-import { type AppStore, hashKey, type QueryKey } from "./appStore/store";
-import { whenIdle } from "./idle";
+import {
+  type AppStore,
+  hashKey,
+  type Query,
+  type QueryKey,
+} from "./appStore/store";
+import { idle } from "./idle";
 import { cardQueries } from "./queries/cards";
-import { readNow, removeNow, storedKey, writeNow } from "./storage";
+import { storedKey } from "./storage";
 
 const MAX_AGE_MS = 20 * 60_000;
 const MAX_PAGES = 4;
@@ -49,19 +54,63 @@ const snapshotFolder = (key: QueryKey): string | null | undefined => {
 
 const validPage = Schema.is(CardsPageResponse);
 
-export const clearLibrarySnapshot = () => removeNow(snapshot);
+export const clearLibrarySnapshot = Effect.ignore(snapshot.remove);
 
-export function keepLibrarySnapshot(
+type Page = typeof SnapshotPage.Type;
+
+const freshAt = (now: number) => (page: Page) =>
+  page.updatedAt <= now && now - page.updatedAt < MAX_AGE_MS;
+
+/** The first page an answer holds, if it is one the snapshot keeps. */
+const pageIn = ({ queryKey, state }: Query, updatedAt: number): Page[] => {
+  const folder = snapshotFolder(queryKey);
+  const page = (state.data as { pages?: unknown[] } | undefined)?.pages?.[0];
+  return folder !== undefined && validPage(page)
+    ? [{ folder, page, updatedAt }]
+    : [];
+};
+
+/** Adds `pages` to what is saved for `owner`, as much as fits. */
+const save = Effect.fnUntraced(function* (
+  owner: string,
+  pages: readonly Page[]
+) {
+  const saved = Option.getOrUndefined(yield* snapshot.read);
+  // A different tab may have signed out or switched accounts.
+  if (saved?.owner !== owner) {
+    return;
+  }
+  const latest = new Map(pages.map((page) => [page.folder, page]));
+  const fresh = freshAt(yield* Clock.currentTimeMillis);
+  const kept = [
+    ...latest.values(),
+    ...saved.pages.filter((page) => !latest.has(page.folder) && fresh(page)),
+  ]
+    .sort((a, b) => b.updatedAt - a.updatedAt)
+    .slice(0, MAX_PAGES);
+  while (kept.length > 0) {
+    const value = { owner, pages: kept };
+    if (JSON.stringify(value).length <= MAX_CHARS) {
+      yield* Effect.ignore(snapshot.write(value));
+      return;
+    }
+    kept.pop();
+  }
+});
+
+/**
+ * Fills the store with the first pages this browser kept for `owner`, then
+ * keeps new ones, when the browser is idle, until the Scope closes.
+ */
+export const keepLibrarySnapshot = Effect.fnUntraced(function* (
   store: AppStore,
   owner: string
-): () => void {
-  const current = Option.getOrUndefined(readNow(snapshot));
-  const fresh = (page: typeof SnapshotPage.Type) =>
-    page.updatedAt <= Date.now() && Date.now() - page.updatedAt < MAX_AGE_MS;
+) {
+  const current = Option.getOrUndefined(yield* snapshot.read);
   if (current?.owner === owner) {
     store.hydrate(
       current.pages
-        .filter(fresh)
+        .filter(freshAt(yield* Clock.currentTimeMillis))
         .slice(0, MAX_PAGES)
         .map((entry) => {
           const options = pageQuery(entry.folder);
@@ -76,53 +125,21 @@ export function keepLibrarySnapshot(
         })
     );
   } else {
-    writeNow(snapshot, { owner, pages: [] });
+    yield* Effect.ignore(snapshot.write({ owner, pages: [] }));
   }
 
-  const pending = new Map<string | null, typeof SnapshotPage.Type>();
-  let cancelWrite: (() => void) | undefined;
-  const save = () => {
-    cancelWrite = undefined;
-    const saved = Option.getOrUndefined(readNow(snapshot));
-    // A different tab may have signed out or switched accounts.
-    if (saved?.owner === owner) {
-      const pages = [
-        ...pending.values(),
-        ...saved.pages.filter(
-          (page) => !pending.has(page.folder) && fresh(page)
-        ),
-      ]
-        .sort((a, b) => b.updatedAt - a.updatedAt)
-        .slice(0, MAX_PAGES);
-      while (pages.length > 0) {
-        const value = { owner, pages };
-        if (JSON.stringify(value).length <= MAX_CHARS) {
-          writeNow(snapshot, value);
-          break;
-        }
-        pages.pop();
-      }
-    }
-    pending.clear();
-  };
-  const unsubscribe = store.subscribe((event) => {
-    if (event.type !== "success") {
-      return;
-    }
-    const folder = snapshotFolder(event.query.queryKey);
-    if (folder === undefined) {
-      return;
-    }
-    const page = (event.query.state.data as { pages?: unknown[] } | undefined)
-      ?.pages?.[0];
-    if (!validPage(page)) {
-      return;
-    }
-    pending.set(folder, { folder, page, updatedAt: Date.now() });
-    cancelWrite ??= whenIdle(save);
+  const answers = yield* PubSub.subscribe(store.answers);
+  const pagesIn = Effect.fnUntraced(function* (queries: readonly Query[]) {
+    const now = yield* Clock.currentTimeMillis;
+    return queries.flatMap((query) => pageIn(query, now));
   });
-  return () => {
-    unsubscribe();
-    cancelWrite?.();
-  };
-}
+  yield* Effect.gen(function* () {
+    const first = yield* pagesIn(yield* PubSub.takeAll(answers));
+    if (first.length === 0) {
+      return;
+    }
+    yield* idle();
+    const since = yield* PubSub.takeUpTo(answers, Number.POSITIVE_INFINITY);
+    yield* save(owner, [...first, ...(yield* pagesIn(since))]);
+  }).pipe(Effect.forever, Effect.forkScoped);
+});

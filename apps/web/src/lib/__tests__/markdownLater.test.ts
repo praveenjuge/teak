@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { it } from "@teak/effect-test";
 import { Effect } from "effect";
 import {
   loadedMarkdownTools,
@@ -26,10 +27,15 @@ test("a rough tile splits a note at its first line", () => {
   });
 });
 
-test("the tools load once and stay", async () => {
-  const first = await Effect.runPromise(markdownTools);
-  expect(loadedMarkdownTools()).toBe(first);
-  expect(
-    first.cardTileText({ content: "# Groceries\n\n**Oat** milk", type: "text" })
-  ).toEqual({ body: "Oat milk", heading: "Groceries", title: "Groceries" });
-});
+it.live("the tools load once and stay", () =>
+  Effect.gen(function* () {
+    const first = yield* markdownTools;
+    expect(loadedMarkdownTools()).toBe(first);
+    expect(
+      first.cardTileText({
+        content: "# Groceries\n\n**Oat** milk",
+        type: "text",
+      })
+    ).toEqual({ body: "Oat milk", heading: "Groceries", title: "Groceries" });
+  })
+);

@@ -1,9 +1,8 @@
-import type { V1Result } from "@teak/api/operations";
 import { Effect } from "effect";
 import * as Atom from "effect/reactivity/Atom";
 import * as UiAtom from "effect/ui/UiAtom";
 import type { CardLinkTarget } from "@/components/text-editor/types";
-import { runV1, v1 } from "@/lib/appApi";
+import { appCall } from "@/lib/appApi";
 import { dataOf, skipToken } from "@/lib/appStore/store";
 import { queryAtom, shareQueries } from "@/lib/appStore/ui";
 import type { CardHighlight } from "@/lib/cardHighlights";
@@ -62,15 +61,9 @@ export const linkTargets = (
     ? new Map(found.map((target: CardLinkTarget) => [target.id, target]))
     : undefined;
 
-type Suggestions = V1Result<"listCardLinkSuggestions">["items"];
-
 /** Finds cards to link to from the card `exclude`. */
-export const searchLinkedCards =
-  (exclude: string) =>
-  (q: string): Promise<Suggestions> =>
-    runV1(
-      Effect.map(
-        v1("listCardLinkSuggestions", { query: { exclude, q } }),
-        ({ items }) => items
-      )
-    );
+export const searchLinkedCards = (exclude: string) => (q: string) =>
+  Effect.map(
+    appCall("listCardLinkSuggestions", { query: { exclude, q } }),
+    ({ items }) => items
+  );

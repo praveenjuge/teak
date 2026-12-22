@@ -25,6 +25,7 @@ import {
   libraryViewForPath,
   libraryViewLabel,
 } from "@/lib/libraryViews";
+import { loadPart } from "@/lib/loadPart";
 import {
   Navigate,
   navigationCommands,
@@ -47,19 +48,15 @@ const SECONDARY_VIEWS = ["archive", "trash"] as const;
 const TIP_DELAY_MS = 300;
 
 const NewActions = Component.lazy("NewMenu", () =>
-  Effect.runPromise(
-    Effect.map(
-      Effect.tryPromise(() => import("../forms/NewActions")),
-      (module) => module.NewActions
-    )
+  loadPart(
+    () => import("../forms/NewActions"),
+    (module) => module.NewActions
   )
 );
 const TipPopup = Component.lazy("SidebarTip", () =>
-  Effect.runPromise(
-    Effect.map(
-      Effect.tryPromise(() => import("../shortcuts/shortcutTipView")),
-      (module) => module.ShortcutTipView
-    )
+  loadPart(
+    () => import("../shortcuts/shortcutTipView"),
+    (module) => module.ShortcutTipView
   )
 );
 

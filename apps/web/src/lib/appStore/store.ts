@@ -1,16 +1,24 @@
 import {
   Cause,
+  Clock,
   Effect,
   Exit,
   Fiber,
+  FiberMap,
+  FiberSet,
+  Latch,
   Option,
+  PubSub,
   Schedule,
+  type Scope,
   Semaphore,
+  Stream,
 } from "effect";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
 import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import * as Reactivity from "effect/reactivity/Reactivity";
+import { listen } from "../scoped";
 import { replaceEqualDeep } from "./replaceEqualDeep";
 
 /**
@@ -27,6 +35,11 @@ import { replaceEqualDeep } from "./replaceEqualDeep";
  * (`invalidate`). Writes run in call order per scope (`runMutation`).
  * A read is an Effect: it retries on a `Schedule` unless the API refused
  * it, and one that a newer read or a cancel overtook is dropped.
+ *
+ * `AppStore.make` opens a store in a Scope, which holds every fiber it
+ * starts: the reads, the polls and the clean-up of entries nobody shows.
+ * Looking at and changing what it holds is plain and immediate, as on the
+ * `AtomRegistry` below it, so an optimistic update is one step.
  */
 
 export type QueryKey = readonly unknown[];
@@ -78,38 +91,14 @@ const isInfinite = (
 ): options is InfiniteQueryOptions<unknown, unknown> =>
   "getNextPageParam" in options;
 
-export interface MutationContext {
-  client: AppStore;
-}
-
-export interface MutationOptions<Result, Variables, OnMutate> {
-  meta?: unknown;
-  mutationFn: (
-    variables: Variables,
-    context: MutationContext
-  ) => Effect.Effect<Result, unknown>;
-  mutationKey?: QueryKey;
-  onError?: (
-    error: unknown,
-    variables: Variables,
-    onMutateResult: OnMutate | undefined,
-    context: MutationContext
-  ) => unknown;
-  onMutate?: (variables: Variables, context: MutationContext) => OnMutate;
-  onSettled?: (
-    data: Result | undefined,
-    error: unknown,
-    variables: Variables,
-    onMutateResult: OnMutate | undefined,
-    context: MutationContext
-  ) => unknown;
-  onSuccess?: (
-    data: Result,
-    variables: Variables,
-    onMutateResult: OnMutate | undefined,
-    context: MutationContext
-  ) => unknown;
-  scope?: { id: string };
+export interface MutationOptions<Result, Variables> {
+  /** What the write changes on screen, for `StorePolicies.writes`. */
+  readonly meta?: unknown;
+  readonly mutationFn: (variables: Variables) => Effect.Effect<Result, unknown>;
+  readonly mutationKey?: QueryKey;
+  /** Changes the store at once, and answers what puts it back on failure. */
+  readonly optimistic?: (store: AppStore, variables: Variables) => () => void;
+  readonly scope?: { readonly id: string };
 }
 
 declare const dataTag: unique symbol;
@@ -138,10 +127,6 @@ export const infiniteQueryOptions = <Page, Param, const Key extends QueryKey>(
     queryKey: DataTag<Key, InfiniteData<Page, Param>>;
   };
 
-export const mutationOptions = <Result, Variables, OnMutate = unknown>(
-  options: MutationOptions<Result, Variables, OnMutate>
-) => options;
-
 export interface QueryState<Data = unknown> {
   readonly fetchingNextPage: boolean;
   readonly result: AsyncResult.AsyncResult<Data, unknown>;
@@ -161,6 +146,13 @@ export interface Query {
   };
 }
 
+/** How a write ended: with its answer, or `failed` when it didn't land. */
+export interface WriteOutcome {
+  readonly failed?: boolean;
+  readonly result?: unknown;
+  readonly variables?: unknown;
+}
+
 export interface StorePolicies {
   readonly gcTimeMs: number;
   /**
@@ -168,24 +160,23 @@ export interface StorePolicies {
    * `invalidateKeys` with one of them reads it again.
    */
   readonly keysOf?: (queryKey: QueryKey) => readonly string[] | undefined;
-  readonly refetchInterval: (query: Query) => number | false;
+  readonly refetchInterval: (query: Query, store: AppStore) => number | false;
   readonly retry: (failures: number, error: unknown) => boolean;
+  /** What follows from a write, by its `meta`. */
+  readonly writes?: {
+    readonly settled: (
+      store: AppStore,
+      meta: unknown,
+      outcome: WriteOutcome
+    ) => Effect.Effect<void>;
+    /** Before the write's optimistic update. */
+    readonly started: (
+      store: AppStore,
+      meta: unknown,
+      variables: unknown
+    ) => void;
+  };
 }
-
-export type StoreEvent =
-  | {
-      readonly meta: unknown;
-      readonly type: "mutationStarted";
-      readonly variables?: unknown;
-    }
-  | {
-      readonly failed?: boolean;
-      readonly meta: unknown;
-      readonly result?: unknown;
-      readonly type: "mutationSettled";
-      readonly variables?: unknown;
-    }
-  | { readonly query: Query; readonly type: "success" };
 
 const byKey = (a: string, b: string) => {
   if (a === b) {
@@ -238,10 +229,6 @@ const INITIAL: QueryState = {
   result: AsyncResult.initial(),
 };
 
-class ReadDropped {
-  readonly _tag = "ReadDropped";
-}
-
 class Entry {
   readonly atom: Atom.Writable<QueryState>;
   readonly hash: string;
@@ -251,8 +238,6 @@ class Entry {
   /** The read a change overtook while nothing on screen waited for it. */
   overtaken = -1;
   reading: Fiber.Fiber<void, unknown> | undefined;
-  pollTimer: ReturnType<typeof setTimeout> | undefined;
-  gcTimer: ReturnType<typeof setTimeout> | undefined;
   updatedAt = 0;
   unregister: (() => void) | undefined;
 
@@ -300,23 +285,79 @@ export interface DehydratedEntry {
 export const appStoreAtom: Atom.Writable<AppStore | null> =
   Atom.make<AppStore | null>(null).pipe(Atom.keepAlive);
 
+/** How long reads that `refreshSoon` asks for wait for one another. */
+const REFRESH_TOGETHER_MS = 100;
+
+const inBrowser = () => typeof window !== "undefined";
+
+/** Runs an Effect now, in a fiber the store's Scope holds. */
+type Run = (effect: Effect.Effect<void, unknown>) => Fiber.Fiber<void, unknown>;
+
+interface Parts {
+  readonly answers: PubSub.PubSub<Query>;
+  readonly clock: Clock.Clock;
+  /** Waits by name: starting one again replaces the one before. */
+  readonly later: {
+    readonly cancel: (name: string) => void;
+    readonly start: (
+      name: string,
+      millis: number,
+      then: Effect.Effect<void>
+    ) => void;
+    readonly waits: (name: string) => boolean;
+  };
+  readonly policies: StorePolicies;
+  readonly reactivity: Reactivity.Reactivity;
+  readonly registry: AtomRegistry.AtomRegistry;
+  readonly run: Run;
+}
+
 export class AppStore {
+  /** Opens a store that stops everything it started with the Scope. */
+  static readonly make = Effect.fnUntraced(function* (
+    policies: StorePolicies,
+    options: { readonly registry?: AtomRegistry.AtomRegistry } = {}
+  ) {
+    const waits = yield* FiberMap.make<string>();
+    const startWait = yield* FiberMap.runtime(waits)<never>();
+    const run = yield* FiberSet.makeRuntime<never, void, unknown>();
+    const store = new AppStore({
+      answers: yield* PubSub.unbounded<Query>(),
+      clock: yield* Clock.Clock,
+      later: {
+        cancel: (name) =>
+          Option.map(FiberMap.getUnsafe(waits, name), (fiber) =>
+            fiber.interruptUnsafe()
+          ),
+        start: (name, millis, then) => {
+          startWait(name, Effect.andThen(Effect.sleep(millis), then));
+        },
+        waits: (name) => FiberMap.hasUnsafe(waits, name),
+      },
+      policies,
+      reactivity: yield* Reactivity.make,
+      registry: options.registry ?? AtomRegistry.make(),
+      run,
+    });
+    yield* Effect.addFinalizer(() => Effect.sync(() => store.clear()));
+    return store;
+  });
+
   readonly registry: AtomRegistry.AtomRegistry;
   /** Key-based invalidation: see `StorePolicies.keysOf`. */
-  readonly reactivity: Reactivity.Reactivity = Effect.runSync(Reactivity.make);
+  readonly reactivity: Reactivity.Reactivity;
+  /** Each read as it answers, for a subscription opened with `subscribe`. */
+  readonly answers: PubSub.PubSub<Query>;
   private readonly entries = new Map<string, Entry>();
-  private readonly listeners = new Set<(event: StoreEvent) => void>();
   private readonly scopes = new Map<string, Semaphore.Semaphore>();
-  private readonly cleanups: (() => void)[] = [];
+  private readonly refreshes: ((query: Query) => boolean)[] = [];
+  private readonly parts: Parts;
 
-  readonly policies: StorePolicies;
-
-  constructor(
-    policies: StorePolicies,
-    options: { registry?: AtomRegistry.AtomRegistry } = {}
-  ) {
-    this.policies = policies;
-    this.registry = options.registry ?? AtomRegistry.make();
+  private constructor(parts: Parts) {
+    this.parts = parts;
+    this.answers = parts.answers;
+    this.reactivity = parts.reactivity;
+    this.registry = parts.registry;
     this.registry.set(appStoreAtom, this);
   }
 
@@ -326,42 +367,20 @@ export class AppStore {
    * the API) shows on the way back, and again when the browser is back
    * online. Browser only.
    */
-  watchWindowFocus() {
-    let first = true;
-    this.cleanups.push(
-      this.registry.subscribe(
-        Atom.windowFocusSignal,
-        () => {
-          if (first) {
-            first = false;
-            return;
-          }
-          this.refetchObserved();
-        },
-        { immediate: true }
-      )
+  get followWindow(): Effect.Effect<void, never, Scope.Scope> {
+    const again = () => this.refetchObserved();
+    return Effect.andThen(
+      AtomRegistry.toStream(this.registry, Atom.windowFocusSignal).pipe(
+        Stream.drop(1),
+        Stream.runForEach(() => Effect.sync(again)),
+        Effect.forkScoped({ startImmediately: true })
+      ),
+      listen(window, "online", again)
     );
-    const online = () => this.refetchObserved();
-    window.addEventListener("online", online);
-    this.cleanups.push(() => window.removeEventListener("online", online));
   }
 
-  dispose() {
-    for (const cleanup of this.cleanups.splice(0)) {
-      cleanup();
-    }
-    this.clear();
-  }
-
-  subscribe(listener: (event: StoreEvent) => void): () => void {
-    this.listeners.add(listener);
-    return () => this.listeners.delete(listener);
-  }
-
-  private emit(event: StoreEvent) {
-    for (const listener of this.listeners) {
-      listener(event);
-    }
+  private now() {
+    return this.parts.clock.currentTimeMillisUnsafe();
   }
 
   entry(queryKey: QueryKey, options?: AnyQueryOptions): Entry {
@@ -370,7 +389,7 @@ export class AppStore {
     if (!entry) {
       entry = new Entry(this, queryKey);
       this.entries.set(hash, entry);
-      const keys = this.policies.keysOf?.(queryKey);
+      const keys = this.parts.policies.keysOf?.(queryKey);
       if (keys?.length) {
         const shown = entry;
         entry.unregister = this.reactivity.registerUnsafe(keys, () =>
@@ -431,7 +450,7 @@ export class AppStore {
     // A change to what is held doesn't make it newer: a list marked stale
     // still reads again when a screen shows it.
     if (current === undefined) {
-      entry.updatedAt = Date.now();
+      entry.updatedAt = this.now();
     }
     entry.state = {
       ...entry.state,
@@ -444,14 +463,14 @@ export class AppStore {
 
   observe(entry: Entry): () => void {
     entry.observers += 1;
-    clearTimeout(entry.gcTimer);
+    this.parts.later.cancel(`drop ${entry.hash}`);
     if (entry.overtaken === entry.generation) {
       entry.reading = undefined;
     }
     if (
       entry.options &&
       entry.options.queryFn !== skipToken &&
-      !isFresh(entry, entry.options.staleTimeMs)
+      !this.isFresh(entry, entry.options.staleTimeMs)
     ) {
       this.start(entry);
     }
@@ -459,35 +478,46 @@ export class AppStore {
     return () => {
       entry.observers -= 1;
       if (entry.observers === 0) {
-        clearTimeout(entry.pollTimer);
+        this.parts.later.cancel(`poll ${entry.hash}`);
         this.scheduleGc(entry);
       }
     };
   }
 
+  /** Drops an entry nobody shows, in a while. */
   private scheduleGc(entry: Entry) {
-    if (typeof window === "undefined") {
+    if (!inBrowser()) {
       return;
     }
-    clearTimeout(entry.gcTimer);
-    entry.gcTimer = setTimeout(() => {
-      if (entry.observers === 0 && !entry.reading) {
-        this.entries.delete(entry.hash);
-        entry.unregister?.();
-      }
-    }, this.policies.gcTimeMs);
+    this.parts.later.start(
+      `drop ${entry.hash}`,
+      this.parts.policies.gcTimeMs,
+      Effect.sync(() => {
+        if (entry.observers === 0 && !entry.reading) {
+          this.entries.delete(entry.hash);
+          entry.unregister?.();
+        }
+      })
+    );
   }
 
   private schedulePoll(entry: Entry) {
-    clearTimeout(entry.pollTimer);
-    if (entry.observers === 0 || typeof window === "undefined") {
-      return;
-    }
-    const interval = this.policies.refetchInterval(entry.query);
+    const name = `poll ${entry.hash}`;
+    const interval =
+      entry.observers > 0 &&
+      inBrowser() &&
+      this.parts.policies.refetchInterval(entry.query, this);
     if (interval === false) {
+      this.parts.later.cancel(name);
       return;
     }
-    entry.pollTimer = setTimeout(() => this.start(entry), interval);
+    this.parts.later.start(
+      name,
+      interval,
+      Effect.sync(() => {
+        this.start(entry);
+      })
+    );
   }
 
   private start(entry: Entry): Fiber.Fiber<void, unknown> | undefined {
@@ -554,6 +584,13 @@ export class AppStore {
     return hasPageAfter(entry.options, dataOf(entry.state.result));
   }
 
+  private isFresh(entry: Entry, staleTimeMs = 0) {
+    return (
+      AsyncResult.isSuccess(entry.state.result) &&
+      this.now() - entry.updatedAt < staleTimeMs
+    );
+  }
+
   private readOnce<Param>(
     entry: Entry,
     queryFn: QueryFunction<unknown, Param>,
@@ -567,7 +604,7 @@ export class AppStore {
         schedule: Schedule.exponential("1 second"),
         while: (error) => {
           failures += 1;
-          return this.policies.retry(failures, error);
+          return this.parts.policies.retry(failures, error);
         },
       })
     );
@@ -606,10 +643,7 @@ export class AppStore {
     showing: Partial<QueryState> = {}
   ) {
     const generation = ++entry.generation;
-    let begin: () => void = () => undefined;
-    const begun = Effect.callback<void>((resume) => {
-      begin = () => resume(Effect.void);
-    });
+    const begun = Latch.makeUnsafe();
     const settle = (next: QueryState) => {
       if (generation !== entry.generation) {
         return;
@@ -618,38 +652,31 @@ export class AppStore {
       entry.reading = undefined;
       this.schedulePoll(entry);
     };
-    const reading = Effect.runFork(
-      begun.pipe(
+    const reading = this.parts.run(
+      Latch.await(begun).pipe(
         Effect.andThen(read),
-        Effect.flatMap((value) =>
-          generation === entry.generation
-            ? Effect.succeed(value)
-            : Effect.fail(new ReadDropped())
-        ),
-        Effect.matchEffect({
-          onFailure: (error) => {
-            if (error instanceof ReadDropped) {
-              return Effect.void;
-            }
+        Effect.tapError((error) =>
+          Effect.sync(() =>
             settle({
               fetchingNextPage: false,
               result: AsyncResult.failWithPrevious(error, {
                 previous: Option.some(entry.state.result),
               }),
-            });
-            return Effect.fail(error);
-          },
-          onSuccess: (value) =>
-            Effect.sync(() => {
-              entry.updatedAt = entry.overtaken === generation ? 0 : Date.now();
-              settle({
-                fetchingNextPage: false,
-                result: AsyncResult.success(
-                  replaceEqualDeep(dataOf(entry.state.result), value)
-                ),
-              });
-              this.emit({ query: entry.query, type: "success" });
-            }),
+            })
+          )
+        ),
+        Effect.flatMap((value) => {
+          if (generation !== entry.generation) {
+            return Effect.void;
+          }
+          entry.updatedAt = entry.overtaken === generation ? 0 : this.now();
+          settle({
+            fetchingNextPage: false,
+            result: AsyncResult.success(
+              replaceEqualDeep(dataOf(entry.state.result), value)
+            ),
+          });
+          return Effect.asVoid(PubSub.publish(this.answers, entry.query));
         })
       )
     );
@@ -667,7 +694,7 @@ export class AppStore {
       ...showing,
       result: AsyncResult.waiting(entry.state.result),
     };
-    begin();
+    begun.openUnsafe();
     return reading;
   }
 
@@ -677,7 +704,7 @@ export class AppStore {
   ): Effect.Effect<void> {
     return Effect.suspend(() => {
       const entry = this.entry(options.queryKey, options);
-      if (isFresh(entry, staleTimeMs)) {
+      if (this.isFresh(entry, staleTimeMs)) {
         return Effect.void;
       }
       return Effect.ignore(this.fetch(entry));
@@ -698,21 +725,55 @@ export class AppStore {
     });
   }
 
-  invalidateQueries(filter: QueryFilter = {}): Effect.Effect<void> {
-    return Effect.suspend(() => {
-      const shown = this.findAll(filter).filter((entry) => {
+  /** Marks reads stale, and starts those on screen again. */
+  private readAll(filter: QueryFilter): Fiber.Fiber<void, unknown>[] {
+    return this.findAll(filter)
+      .filter((entry) => {
         markStale(entry);
         return entry.observers > 0;
-      });
-      const reads = shown.flatMap((entry) => {
+      })
+      .flatMap((entry) => {
         entry.reading = undefined;
         const read = this.start(entry);
         return read ? [read] : [];
       });
-      return Effect.forEach(reads, (read) => Effect.ignore(Fiber.join(read)), {
-        concurrency: "unbounded",
-        discard: true,
-      });
+  }
+
+  /** As `refresh`, and waits for the new answers. */
+  invalidateQueries(filter: QueryFilter = {}): Effect.Effect<void> {
+    return Effect.suspend(() =>
+      Effect.forEach(
+        this.readAll(filter),
+        (read) => Effect.ignore(Fiber.join(read)),
+        { concurrency: "unbounded", discard: true }
+      )
+    );
+  }
+
+  /** Marks reads stale and reads again those on screen, on their own. */
+  refresh(filter: QueryFilter = {}): Effect.Effect<void> {
+    return Effect.sync(() => {
+      this.readAll(filter);
+    });
+  }
+
+  /** As `refresh`, a moment later, once for all that ask meanwhile. */
+  refreshSoon(predicate: (query: Query) => boolean): Effect.Effect<void> {
+    return Effect.sync(() => {
+      this.refreshes.push(predicate);
+      if (this.parts.later.waits("refresh")) {
+        return;
+      }
+      this.parts.later.start(
+        "refresh",
+        REFRESH_TOGETHER_MS,
+        Effect.suspend(() => {
+          const asked = this.refreshes.splice(0);
+          return this.refresh({
+            predicate: (query) => asked.some((matches) => matches(query)),
+          });
+        })
+      );
     });
   }
 
@@ -757,24 +818,26 @@ export class AppStore {
   clear() {
     for (const entry of this.entries.values()) {
       entry.unregister?.();
-      clearTimeout(entry.pollTimer);
-      clearTimeout(entry.gcTimer);
+      this.parts.later.cancel(`poll ${entry.hash}`);
+      this.parts.later.cancel(`drop ${entry.hash}`);
       entry.generation += 1;
       entry.state = INITIAL;
     }
     this.entries.clear();
+    this.refreshes.length = 0;
+    this.parts.later.cancel("refresh");
   }
 
-  mutationStarted(meta: unknown, variables?: unknown) {
-    this.emit({ meta, type: "mutationStarted", variables });
+  /** A write begins; its optimistic update comes next. */
+  writeStarted(meta: unknown, variables?: unknown) {
+    this.parts.policies.writes?.started(this, meta, variables);
   }
 
-  /** A write ended: with its answer, or `failed` when it didn't land. */
-  mutationSettled(
-    meta: unknown,
-    outcome: { failed?: boolean; result?: unknown; variables?: unknown } = {}
-  ) {
-    this.emit({ ...outcome, meta, type: "mutationSettled" });
+  writeSettled(meta: unknown, outcome: WriteOutcome = {}): Effect.Effect<void> {
+    return Effect.suspend(
+      () =>
+        this.parts.policies.writes?.settled(this, meta, outcome) ?? Effect.void
+    );
   }
 
   inScope<A, E>(
@@ -826,10 +889,6 @@ const markStale = (entry: Entry) => {
   }
 };
 
-const isFresh = (entry: Entry, staleTimeMs = 0) =>
-  AsyncResult.isSuccess(entry.state.result) &&
-  Date.now() - entry.updatedAt < staleTimeMs;
-
 export const hasPageAfter = (
   options: AnyQueryOptions | undefined,
   data: unknown
@@ -872,54 +931,26 @@ const joined = (read: Fiber.Fiber<void, unknown> | undefined) =>
   read ? Fiber.join(read) : Effect.void;
 
 /** One write, with its optimistic update, scope and refresh. */
-export const mutation = <Result, Variables, OnMutate>(
+export const mutation = <Result, Variables>(
   store: AppStore,
-  options: MutationOptions<Result, Variables, OnMutate>,
+  { meta, mutationFn, optimistic, scope }: MutationOptions<Result, Variables>,
   variables: Variables
 ): Effect.Effect<Result, unknown> =>
   Effect.suspend(() => {
-    const context: MutationContext = { client: store };
-    store.mutationStarted(options.meta, variables);
-    const onMutateResult = options.onMutate?.(variables, context);
+    store.writeStarted(meta, variables);
+    const undo = optimistic?.(store, variables);
     return store
       .inScope(
-        options.scope?.id,
-        Effect.suspend(() => options.mutationFn(variables, context))
+        scope?.id,
+        Effect.suspend(() => mutationFn(variables))
       )
       .pipe(
-        Effect.onExit((exit) =>
-          Effect.sync(() => {
-            if (Exit.isSuccess(exit)) {
-              options.onSuccess?.(
-                exit.value,
-                variables,
-                onMutateResult,
-                context
-              );
-              store.mutationSettled(options.meta, {
-                result: exit.value,
-                variables,
-              });
-              options.onSettled?.(
-                exit.value,
-                null,
-                variables,
-                onMutateResult,
-                context
-              );
-              return;
-            }
-            const error = Cause.squash(exit.cause);
-            options.onError?.(error, variables, onMutateResult, context);
-            store.mutationSettled(options.meta, { failed: true, variables });
-            options.onSettled?.(
-              undefined,
-              error,
-              variables,
-              onMutateResult,
-              context
-            );
-          })
-        )
+        Effect.onExit((exit) => {
+          if (Exit.isSuccess(exit)) {
+            return store.writeSettled(meta, { result: exit.value, variables });
+          }
+          undo?.();
+          return store.writeSettled(meta, { failed: true, variables });
+        })
       );
   });

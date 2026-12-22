@@ -1,5 +1,5 @@
 import type { TeakTranslator } from "@teak/i18n";
-import { Effect, Queue, Schema, Stream } from "effect";
+import { Effect, FiberSet, Queue, Schema, Stream } from "effect";
 import * as Html from "effect/ui/html/Html";
 import * as Mount from "effect/ui/Mount";
 import {
@@ -39,10 +39,11 @@ const playback = Mount.makeStream(
           },
           { capture: true }
         );
+        const run = yield* FiberSet.makeRuntime<never>();
         let pending = resume;
         yield* listen(video, "loadedmetadata", () => {
           if (pending) {
-            Effect.runFork(resumeAt(video, pending));
+            run(resumeAt(video, pending));
             pending = null;
           }
         });

@@ -118,30 +118,27 @@ function renderToast(
     );
 }
 
-function commands(service: Context.Service.Shape<typeof Toaster>) {
-  return {
-    close: (id: string) => Effect.runSync(service.close(id)),
-    add: ({ id, title, description, type, duration }: Notification) =>
-      Effect.runSync(
-        service.add({
-          id,
-          title,
-          description,
-          type,
-          timeout:
-            duration === undefined || Number.isFinite(duration) ? duration : 0,
-        })
-      ),
-  };
+export interface ToastStack {
+  /** Shows a toast, or changes the one with its id. */
+  readonly add: (item: Notification) => Effect.Effect<unknown>;
+  readonly close: (id: string) => Effect.Effect<unknown>;
+  readonly label: (text: string) => void;
 }
 
-export function mountStack(
-  host: HTMLElement,
-  label: string,
-  active: ReadonlyMap<string, Notification>,
-  dismissed: (id: string) => void,
-  dismiss: (id: string) => void
-) {
+export function mountStack({
+  active,
+  closed,
+  dismiss,
+  host,
+  label,
+}: {
+  readonly active: ReadonlyMap<string, Notification>;
+  /** Its time ran out, or the person closed it. */
+  readonly closed: (id: string) => void;
+  readonly dismiss: (id: string) => void;
+  readonly host: HTMLElement;
+  readonly label: string;
+}) {
   return Effect.gen(function* () {
     const context = yield* Layer.build(Toaster.layer);
     const service = Context.get(context, Toaster);
@@ -190,7 +187,7 @@ export function mountStack(
       host,
       {
         head: false,
-        onEmit: ({ id }) => dismissed(id),
+        onEmit: ({ id }) => closed(id),
       }
     );
     // Action handlers need the original cancelable click to keep a toast open.
@@ -212,9 +209,19 @@ export function mountStack(
         dismiss(id);
       }
     });
-    return {
-      label: (text: string) => root.setProps({ label: text }),
-      ...commands(service),
+    const stack: ToastStack = {
+      add: ({ id, title, description, type, duration }) =>
+        service.add({
+          id,
+          title,
+          description,
+          type,
+          timeout:
+            duration === undefined || Number.isFinite(duration) ? duration : 0,
+        }),
+      close: service.close,
+      label: (text) => root.setProps({ label: text }),
     };
+    return stack;
   });
 }

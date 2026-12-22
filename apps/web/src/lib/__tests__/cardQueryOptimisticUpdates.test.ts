@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
+import { openAppStore } from "@/__tests__/helpers/store";
 import { cardQueries } from "@/lib/queries/cards";
-import { makeAppStore } from "../appQueryClient";
 import {
   addCaptureToSearchQueries,
   addCardToSearchQueries,
@@ -34,7 +34,7 @@ const cacheWith = (
   grids: { args: GridArgs; pages: ClientCard[][] }[],
   { cards = [] as ClientCard[], urlCards = [] as unknown[] } = {}
 ) => {
-  const client = makeAppStore();
+  const client = openAppStore();
   for (const { args, pages } of grids) {
     client.setQueryData(cardQueries.search(args).queryKey, {
       pageParams: pages.map((_page, index) => ({

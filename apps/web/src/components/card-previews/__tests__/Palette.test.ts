@@ -1,5 +1,7 @@
-import { afterAll, afterEach, beforeEach, expect, test } from "bun:test";
+import { afterAll, afterEach, beforeEach, expect } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
+import { it } from "@teak/effect-test";
+import { Effect } from "effect";
 import type { Page } from "@/__tests__/helpers/page";
 import type { ClientCard } from "@/lib/cardTypes";
 
@@ -26,18 +28,24 @@ beforeEach(() => {
   host = document.body.appendChild(document.createElement("div"));
   root = openPage(host, transport.client);
 });
-afterEach(async () => {
-  await act(() => root.close());
-  transport.reset();
-  document.body.replaceChildren();
-});
+afterEach(() =>
+  Effect.runPromise(
+    Effect.gen(function* () {
+      yield* act(() => root.close());
+      transport.reset();
+      document.body.replaceChildren();
+    })
+  )
+);
 afterAll(() => GlobalRegistrator.unregister());
 
 const step = (action: () => void) =>
-  act(async () => {
-    action();
-    await transport.settle();
-  });
+  act(() =>
+    Effect.gen(function* () {
+      action();
+      yield* transport.settle();
+    })
+  );
 const show = (card: ClientCard) =>
   step(() => root.show(draw(Palette, { card })));
 const labelled = <E extends HTMLElement>(name: string) =>
@@ -65,67 +73,75 @@ const submit = () =>
     )
   );
 
-test("a swatch's menu removes only the swatch where it opened", async () => {
-  await show(paletteOf("#DEB887", "#00FF00"));
-  const second = labelled("Copy #00FF00");
-  expect(second?.style.backgroundColor).toBeTruthy();
-  await step(() =>
-    second?.dispatchEvent(
-      new MouseEvent("contextmenu", {
-        bubbles: true,
-        button: 2,
-        cancelable: true,
-      })
-    )
-  );
-  const option = host.querySelector<HTMLElement>('[role="menuitem"]');
-  expect(option?.textContent).toBe("Remove color");
-  await step(() => option?.click());
-  expect(transport.calls).toHaveLength(1);
-  expect(JSON.stringify(transport.calls[0])).toContain("#00FF00");
-});
+it.live("a swatch's menu removes only the swatch where it opened", () =>
+  Effect.gen(function* () {
+    yield* show(paletteOf("#DEB887", "#00FF00"));
+    const second = labelled("Copy #00FF00");
+    expect(second?.style.backgroundColor).toBeTruthy();
+    yield* step(() =>
+      second?.dispatchEvent(
+        new MouseEvent("contextmenu", {
+          bubbles: true,
+          button: 2,
+          cancelable: true,
+        })
+      )
+    );
+    const option = host.querySelector<HTMLElement>('[role="menuitem"]');
+    expect(option?.textContent).toBe("Remove color");
+    yield* step(() => option?.click());
+    expect(transport.calls).toHaveLength(1);
+    expect(JSON.stringify(transport.calls[0])).toContain("#00FF00");
+  })
+);
 
-test("Escape clears the proposed color without adding it", async () => {
-  await show(paletteOf("#DEB887", "#00FF00"));
-  await step(() => addButton()?.click());
-  await type("ABC123");
-  const escapeKey = new KeyboardEvent("keydown", {
-    bubbles: true,
-    cancelable: true,
-    key: "Escape",
-  });
-  await step(() => hexField().dispatchEvent(escapeKey));
-  expect(escapeKey.defaultPrevented).toBe(true);
-  expect(transport.calls).toEqual([]);
-  await step(() => addButton()?.click());
-  expect(hexField().value).toBe("");
-});
+it.live("Escape clears the proposed color without adding it", () =>
+  Effect.gen(function* () {
+    yield* show(paletteOf("#DEB887", "#00FF00"));
+    yield* step(() => addButton()?.click());
+    yield* type("ABC123");
+    const escapeKey = new KeyboardEvent("keydown", {
+      bubbles: true,
+      cancelable: true,
+      key: "Escape",
+    });
+    yield* step(() => hexField().dispatchEvent(escapeKey));
+    expect(escapeKey.defaultPrevented).toBe(true);
+    expect(transport.calls).toEqual([]);
+    yield* step(() => addButton()?.click());
+    expect(hexField().value).toBe("");
+  })
+);
 
-test("a color is sent once, and stays typed when it couldn't be saved", async () => {
-  let refuse: () => void = () => undefined;
-  transport.onCall(
-    () =>
-      new Promise((_resolve, reject) => {
-        refuse = () => reject(new Error("Fixture outage"));
-      })
-  );
-  await show(paletteOf("#DEB887"));
-  await step(() => addButton()?.click());
-  await type("deb887");
-  expect(host.textContent).toContain("#DEB887 is already in this palette");
-  await submit();
-  expect(transport.calls).toEqual([]);
-  await type("abc123");
-  await submit();
-  await submit();
-  expect(transport.calls).toHaveLength(1);
-  await step(refuse);
-  expect(hexField().value).toBe("abc123");
-});
+it.live("a color is sent once, and stays typed when it couldn't be saved", () =>
+  Effect.gen(function* () {
+    let refuse: () => void = () => undefined;
+    transport.onCall(
+      () =>
+        new Promise((_resolve, reject) => {
+          refuse = () => reject(new Error("Fixture outage"));
+        })
+    );
+    yield* show(paletteOf("#DEB887"));
+    yield* step(() => addButton()?.click());
+    yield* type("deb887");
+    expect(host.textContent).toContain("#DEB887 is already in this palette");
+    yield* submit();
+    expect(transport.calls).toEqual([]);
+    yield* type("abc123");
+    yield* submit();
+    yield* submit();
+    expect(transport.calls).toHaveLength(1);
+    yield* step(refuse);
+    expect(hexField().value).toBe("abc123");
+  })
+);
 
-test("a card in Trash can be copied from but not changed", async () => {
-  await show({ ...paletteOf("#DEB887", "#00FF00"), isDeleted: true });
-  expect(labelled("Copy #DEB887")).not.toBeNull();
-  expect(labelled("Remove #DEB887")).toBeNull();
-  expect(addButton()).toBeUndefined();
-});
+it.live("a card in Trash can be copied from but not changed", () =>
+  Effect.gen(function* () {
+    yield* show({ ...paletteOf("#DEB887", "#00FF00"), isDeleted: true });
+    expect(labelled("Copy #DEB887")).not.toBeNull();
+    expect(labelled("Remove #DEB887")).toBeNull();
+    expect(addButton()).toBeUndefined();
+  })
+);

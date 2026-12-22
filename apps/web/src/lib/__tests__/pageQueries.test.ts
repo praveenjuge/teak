@@ -1,5 +1,6 @@
 import { afterEach, expect, test } from "bun:test";
 import type { Id } from "@teak/api/appApi/model";
+import { it } from "@teak/effect-test";
 import { Effect, Fiber } from "effect";
 import { setWorkerTransport } from "../appApi";
 import { makeAppStore } from "../appQueryClient";
@@ -26,237 +27,249 @@ afterEach(() => {
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-test("the library server fetches cards and profile without sidebar or setup reads", () => {
-  process.env.VITE_PUBLIC_API_URL = "https://api.test.example/api";
-  setWorkerTransport({
-    token: () => Promise.resolve("session-token"),
-    fetch: (request) => {
-      const path = new URL(request.url).pathname;
-      if (path.endsWith("/me")) {
-        return Promise.resolve(
-          Response.json({
-            data: {
-              id: "user_1",
-              email: "user@example.org",
-              locale: "en",
-              setupStartedAt: null,
-            },
-          })
-        );
-      }
-      if (path.endsWith("/vault-setup")) {
-        return Promise.resolve(
-          Response.json({ status: "ready", startedAt: null })
-        );
-      }
-      return Promise.resolve(
-        Response.json({
-          items: [],
-          pageInfo: { hasMore: false, nextCursor: null },
-        })
-      );
-    },
-  });
-  const store = makeAppStore();
-
-  return Effect.runPromise(
-    pageQueriesLoad(store, { pathname: "/", searchStr: "" }).pipe(
-      Effect.tap(() =>
-        Effect.sync(() => {
-          expect(
-            store.getQueryData(accountQueries.me().queryKey)
-          ).toBeDefined();
-          expect(
-            store.getQueryState(folderQueries.list().queryKey)
-          ).toBeUndefined();
-          expect(
-            store.getQueryState(cardQueries.vaultSetup().queryKey)
-          ).toBeUndefined();
-          expect(
-            store.getQueriesData({
-              queryKey: ["app", "listLibraryCards"],
-            })[0]?.[1]
-          ).toBeDefined();
-        })
-      )
-    )
-  );
-});
-
-test("a read that answers after the server's budget never reaches the page's cache", async () => {
-  const LATE_MS = FIRST_LOAD_BUDGET_MS + 100;
-  process.env.VITE_PUBLIC_API_URL = "https://api.test.example/api";
-  setWorkerTransport({
-    token: async () => "session-token",
-    fetch: async (request) => {
-      const { pathname } = new URL(request.url);
-      if (pathname.endsWith("/email-saving")) {
-        await sleep(LATE_MS);
-        return Response.json({ data: { address: "late@in.example.org" } });
-      }
-      return Response.json({
-        data: { id: "user_1" },
-        items: [],
-        pageInfo: { hasMore: false, nextCursor: null },
-      });
-    },
-  });
-  const queryClient = makeAppStore();
-
-  await Effect.runPromise(
-    pageQueriesLoad(queryClient, {
-      pathname: "/settings/integrations",
-      searchStr: "",
-    })
-  );
-  await sleep(LATE_MS - FIRST_LOAD_BUDGET_MS + 100);
-
-  // What answered in time is handed to the browser with the page…
-  expect(
-    queryClient.getQueryState(accountQueries.apiKeys().queryKey)?.status
-  ).toBe("success");
-  // …and what didn't stays unanswered, so the page the server rendered as
-  // loading is what the browser hydrates, and the browser reads it itself.
-  const late = queryClient.getQueryState(accountQueries.emailSaving().queryKey);
-  expect(late?.status).toBe("pending");
-  expect(late?.data).toBeUndefined();
-});
-
-test("Security's server render lists the devices, so rows below them don't move", async () => {
-  process.env.VITE_PUBLIC_API_URL = "https://api.test.example/api";
-  const requests: string[] = [];
-  setWorkerTransport({
-    token: async () => "session-token",
-    fetch: (request) => {
-      const { pathname } = new URL(request.url);
-      requests.push(pathname);
-      return Promise.resolve(
-        pathname.endsWith("/sessions")
-          ? Response.json({
-              items: [{ id: "session_1", current: true, signedInAt: 1 }],
-              pageInfo: { hasMore: false, nextCursor: null },
-            })
-          : Response.json({
-              data: { id: "user_1" },
+it.live(
+  "the library server fetches cards and profile without sidebar or setup reads",
+  () =>
+    Effect.gen(function* () {
+      process.env.VITE_PUBLIC_API_URL = "https://api.test.example/api";
+      setWorkerTransport({
+        token: () => Promise.resolve("session-token"),
+        fetch: (request) => {
+          const path = new URL(request.url).pathname;
+          if (path.endsWith("/me")) {
+            return Promise.resolve(
+              Response.json({
+                data: {
+                  id: "user_1",
+                  email: "user@example.org",
+                  locale: "en",
+                  setupStartedAt: null,
+                },
+              })
+            );
+          }
+          if (path.endsWith("/vault-setup")) {
+            return Promise.resolve(
+              Response.json({ status: "ready", startedAt: null })
+            );
+          }
+          return Promise.resolve(
+            Response.json({
               items: [],
               pageInfo: { hasMore: false, nextCursor: null },
             })
-      );
-    },
-  });
-  const store = makeAppStore();
-
-  await Effect.runPromise(
-    pageQueriesLoad(store, { pathname: "/settings/security", searchStr: "" })
-  );
-
-  expect(
-    store
-      .getQueryData<{ pages: { items: { id: string }[] }[] }>(
-        accountQueries.sessions().queryKey
-      )
-      ?.pages[0]?.items.map(({ id }) => id)
-  ).toEqual(["session_1"]);
-
-  requests.length = 0;
-  await Effect.runPromise(
-    pageQueriesLoad(makeAppStore(), {
-      pathname: "/settings/appearance",
-      searchStr: "",
-    })
-  );
-  expect(requests.filter((path) => path.endsWith("/sessions"))).toEqual([]);
-});
-
-test("a cold folder starts its grid while the folder metadata is pending", async () => {
-  process.env.VITE_PUBLIC_API_URL = "https://api.test.example/api";
-  const requests: string[] = [];
-  const grid = Promise.withResolvers<void>();
-  setWorkerTransport({
-    token: async () => "session-token",
-    fetch: async (request) => {
-      const url = new URL(request.url);
-      requests.push(url.pathname);
-      if (url.pathname.endsWith("/folders/manual")) {
-        await grid.promise;
-        return Response.json({
-          id: "manual",
-          name: "Example",
-          kind: "manual",
-          query: null,
-          cardCount: 0,
-          color: null,
-          rules: null,
-          ruleRunId: null,
-          createdAt: 1,
-          updatedAt: 1,
-        });
-      }
-      if (
-        url.pathname.endsWith("/cards/library") &&
-        url.searchParams.get("folder") === "manual"
-      ) {
-        grid.resolve();
-      }
-      if (url.pathname.endsWith("/me")) {
-        return Response.json({
-          data: {
-            id: "user_1",
-            email: "user@example.org",
-            locale: "en",
-            setupStartedAt: null,
-          },
-        });
-      }
-      return Response.json({
-        items: [],
-        pageInfo: { hasMore: false, nextCursor: null },
+          );
+        },
       });
-    },
-  });
-  const store = makeAppStore();
-  await Effect.runPromise(
-    pageQueriesLoad(store, { pathname: "/f/manual", searchStr: "" })
-  );
-  expect(requests.some((path) => path.endsWith("/folders"))).toBe(false);
-  expect(
-    store.getQueryState(folderQueries.folder({ folderId: "manual" }).queryKey)
-      ?.status
-  ).toBe("success");
-  expect(
-    store.getQueriesData({ queryKey: ["app", "listLibraryCards"] })[0]?.[1]
-  ).toBeDefined();
-});
-
-test("opening a prefetched tag list reads once until it is invalidated", () => {
-  process.env.VITE_PUBLIC_API_URL = "https://api.test.example/api";
-  let reads = 0;
-  setWorkerTransport({
-    token: () => Promise.resolve("session-token"),
-    fetch: (request) => {
-      const path = new URL(request.url).pathname;
-      if (path.endsWith("/tags/summary")) {
-        reads++;
-        return Promise.resolve(Response.json({ summary: null }));
-      }
-      if (path.endsWith("/me")) {
-        return Promise.resolve(
-          Response.json({
-            data: {
-              id: "user_1",
-              email: "user@example.org",
-              locale: "en",
-              setupStartedAt: null,
-            },
+      const store = yield* makeAppStore();
+      yield* pageQueriesLoad(store, { pathname: "/", searchStr: "" }).pipe(
+        Effect.tap(() =>
+          Effect.sync(() => {
+            expect(
+              store.getQueryData(accountQueries.me().queryKey)
+            ).toBeDefined();
+            expect(
+              store.getQueryState(folderQueries.list().queryKey)
+            ).toBeUndefined();
+            expect(
+              store.getQueryState(cardQueries.vaultSetup().queryKey)
+            ).toBeUndefined();
+            expect(
+              store.getQueriesData({
+                queryKey: ["app", "listLibraryCards"],
+              })[0]?.[1]
+            ).toBeDefined();
           })
-        );
-      }
-      return Promise.resolve(Response.json({ items: [] }));
-    },
-  });
-  return Effect.runPromise(
+        )
+      );
+    })
+);
+
+it.live(
+  "a read that answers after the server's budget never reaches the page's cache",
+  () =>
     Effect.gen(function* () {
-      const store = makeAppStore();
+      const LATE_MS = FIRST_LOAD_BUDGET_MS + 100;
+      process.env.VITE_PUBLIC_API_URL = "https://api.test.example/api";
+      setWorkerTransport({
+        token: async () => "session-token",
+        fetch: async (request) => {
+          const { pathname } = new URL(request.url);
+          if (pathname.endsWith("/email-saving")) {
+            await sleep(LATE_MS);
+            return Response.json({ data: { address: "late@in.example.org" } });
+          }
+          return Response.json({
+            data: { id: "user_1" },
+            items: [],
+            pageInfo: { hasMore: false, nextCursor: null },
+          });
+        },
+      });
+      const queryClient = yield* makeAppStore();
+
+      yield* pageQueriesLoad(queryClient, {
+        pathname: "/settings/integrations",
+        searchStr: "",
+      });
+      yield* Effect.promise(() => sleep(LATE_MS - FIRST_LOAD_BUDGET_MS + 100));
+
+      // What answered in time is handed to the browser with the page…
+      expect(
+        queryClient.getQueryState(accountQueries.apiKeys().queryKey)?.status
+      ).toBe("success");
+      // …and what didn't stays unanswered, so the page the server rendered as
+      // loading is what the browser hydrates, and the browser reads it itself.
+      const late = queryClient.getQueryState(
+        accountQueries.emailSaving().queryKey
+      );
+      expect(late?.status).toBe("pending");
+      expect(late?.data).toBeUndefined();
+    })
+);
+
+it.live(
+  "Security's server render lists the devices, so rows below them don't move",
+  () =>
+    Effect.gen(function* () {
+      process.env.VITE_PUBLIC_API_URL = "https://api.test.example/api";
+      const requests: string[] = [];
+      setWorkerTransport({
+        token: async () => "session-token",
+        fetch: (request) => {
+          const { pathname } = new URL(request.url);
+          requests.push(pathname);
+          return Promise.resolve(
+            pathname.endsWith("/sessions")
+              ? Response.json({
+                  items: [{ id: "session_1", current: true, signedInAt: 1 }],
+                  pageInfo: { hasMore: false, nextCursor: null },
+                })
+              : Response.json({
+                  data: { id: "user_1" },
+                  items: [],
+                  pageInfo: { hasMore: false, nextCursor: null },
+                })
+          );
+        },
+      });
+      const store = yield* makeAppStore();
+
+      yield* pageQueriesLoad(store, {
+        pathname: "/settings/security",
+        searchStr: "",
+      });
+
+      expect(
+        store
+          .getQueryData<{ pages: { items: { id: string }[] }[] }>(
+            accountQueries.sessions().queryKey
+          )
+          ?.pages[0]?.items.map(({ id }) => id)
+      ).toEqual(["session_1"]);
+
+      requests.length = 0;
+      yield* pageQueriesLoad(yield* makeAppStore(), {
+        pathname: "/settings/appearance",
+        searchStr: "",
+      });
+      expect(requests.filter((path) => path.endsWith("/sessions"))).toEqual([]);
+    })
+);
+
+it.live(
+  "a cold folder starts its grid while the folder metadata is pending",
+  () =>
+    Effect.gen(function* () {
+      process.env.VITE_PUBLIC_API_URL = "https://api.test.example/api";
+      const requests: string[] = [];
+      const grid = Promise.withResolvers<void>();
+      setWorkerTransport({
+        token: async () => "session-token",
+        fetch: async (request) => {
+          const url = new URL(request.url);
+          requests.push(url.pathname);
+          if (url.pathname.endsWith("/folders/manual")) {
+            await grid.promise;
+            return Response.json({
+              id: "manual",
+              name: "Example",
+              kind: "manual",
+              query: null,
+              cardCount: 0,
+              color: null,
+              rules: null,
+              ruleRunId: null,
+              createdAt: 1,
+              updatedAt: 1,
+            });
+          }
+          if (
+            url.pathname.endsWith("/cards/library") &&
+            url.searchParams.get("folder") === "manual"
+          ) {
+            grid.resolve();
+          }
+          if (url.pathname.endsWith("/me")) {
+            return Response.json({
+              data: {
+                id: "user_1",
+                email: "user@example.org",
+                locale: "en",
+                setupStartedAt: null,
+              },
+            });
+          }
+          return Response.json({
+            items: [],
+            pageInfo: { hasMore: false, nextCursor: null },
+          });
+        },
+      });
+      const store = yield* makeAppStore();
+      yield* pageQueriesLoad(store, { pathname: "/f/manual", searchStr: "" });
+      expect(requests.some((path) => path.endsWith("/folders"))).toBe(false);
+      expect(
+        store.getQueryState(
+          folderQueries.folder({ folderId: "manual" }).queryKey
+        )?.status
+      ).toBe("success");
+      expect(
+        store.getQueriesData({ queryKey: ["app", "listLibraryCards"] })[0]?.[1]
+      ).toBeDefined();
+    })
+);
+
+it.live(
+  "opening a prefetched tag list reads once until it is invalidated",
+  () => {
+    process.env.VITE_PUBLIC_API_URL = "https://api.test.example/api";
+    let reads = 0;
+    setWorkerTransport({
+      token: () => Promise.resolve("session-token"),
+      fetch: (request) => {
+        const path = new URL(request.url).pathname;
+        if (path.endsWith("/tags/summary")) {
+          reads++;
+          return Promise.resolve(Response.json({ summary: null }));
+        }
+        if (path.endsWith("/me")) {
+          return Promise.resolve(
+            Response.json({
+              data: {
+                id: "user_1",
+                email: "user@example.org",
+                locale: "en",
+                setupStartedAt: null,
+              },
+            })
+          );
+        }
+        return Promise.resolve(Response.json({ items: [] }));
+      },
+    });
+    return Effect.gen(function* () {
+      const store = yield* makeAppStore();
       const tags = tagQueries.summary();
       yield* prefetchPageQueries(store, new URL("https://app.example/tags"));
       const stop = store.observe(store.entry(tags.queryKey, tags));
@@ -265,10 +278,9 @@ test("opening a prefetched tag list reads once until it is invalidated", () => {
       yield* store.invalidateQueries({ queryKey: tags.queryKey });
       expect(reads).toBe(2);
       stop();
-      store.dispose();
-    })
-  );
-});
+    });
+  }
+);
 
 test("a known smart folder preloads the grid under its current rule", () => {
   const queries = firstLoadQueries(new URL("https://app.example/f/mood"), {
@@ -282,69 +294,82 @@ test("a known smart folder preloads the grid under its current rule", () => {
   );
 });
 
-test("a streamed library page waits only for the shell, then streams its cards", async () => {
-  const CARDS_MS = FIRST_LOAD_BUDGET_MS + 200;
-  process.env.VITE_PUBLIC_API_URL = "https://api.test.example/api";
-  setWorkerTransport({
-    token: async () => "session-token",
-    fetch: async (request) => {
-      const { pathname } = new URL(request.url);
-      if (pathname.endsWith("/me")) {
-        return Response.json({
-          data: {
-            id: "user_1",
-            email: "user@example.org",
-            locale: "en",
-            setupStartedAt: null,
-          },
-        });
-      }
-      if (pathname.endsWith("/cards/library")) {
-        await sleep(CARDS_MS);
-        return Response.json({
-          items: [],
-          pageInfo: { hasMore: false, nextCursor: null },
-        });
-      }
-      return Response.json({
-        items: [],
-        pageInfo: { hasMore: false, nextCursor: null },
+it.live(
+  "a streamed library page waits only for the shell, then streams its cards",
+  () =>
+    Effect.gen(function* () {
+      const CARDS_MS = FIRST_LOAD_BUDGET_MS + 200;
+      process.env.VITE_PUBLIC_API_URL = "https://api.test.example/api";
+      setWorkerTransport({
+        token: async () => "session-token",
+        fetch: async (request) => {
+          const { pathname } = new URL(request.url);
+          if (pathname.endsWith("/me")) {
+            return Response.json({
+              data: {
+                id: "user_1",
+                email: "user@example.org",
+                locale: "en",
+                setupStartedAt: null,
+              },
+            });
+          }
+          if (pathname.endsWith("/cards/library")) {
+            await sleep(CARDS_MS);
+            return Response.json({
+              items: [],
+              pageInfo: { hasMore: false, nextCursor: null },
+            });
+          }
+          return Response.json({
+            items: [],
+            pageInfo: { hasMore: false, nextCursor: null },
+          });
+        },
       });
-    },
-  });
-  const store = makeAppStore();
-  const started = Date.now();
-  const load = await Effect.runPromise(
-    streamedPageLoad(store, { pathname: "/", searchStr: "" })
-  );
-  // The shell's read answered; the cards, slower than the old budget, did
-  // not hold the page up and were not given up on either.
-  expect(Date.now() - started).toBeLessThan(FIRST_LOAD_BUDGET_MS);
-  expect(store.getQueryData(accountQueries.me().queryKey)).toBeDefined();
-  const screen =
-    load.screen && (await Effect.runPromise(Fiber.join(load.screen)));
-  const keys = (screen ?? []).map(({ queryKey }) => queryKey[1]);
-  expect(keys).toContain("listLibraryCards");
-  expect(keys).not.toContain("getMe");
-});
+      const store = yield* makeAppStore();
+      const started = Date.now();
+      const load = yield* streamedPageLoad(store, {
+        pathname: "/",
+        searchStr: "",
+      });
+      // The shell's read answered; the cards, slower than the old budget, did
+      // not hold the page up and were not given up on either.
+      expect(Date.now() - started).toBeLessThan(FIRST_LOAD_BUDGET_MS);
+      expect(store.getQueryData(accountQueries.me().queryKey)).toBeDefined();
+      const screen = load.screen && (yield* Fiber.join(load.screen));
+      const keys = (screen ?? []).map(({ queryKey }) => queryKey[1]);
+      expect(keys).toContain("listLibraryCards");
+      expect(keys).not.toContain("getMe");
+    })
+);
 
-test("a streamed page in the browser loads as before, with nothing to stream", async () => {
-  const previousWindow = (globalThis as { window?: unknown }).window;
-  (globalThis as { window?: unknown }).window = {};
-  setWorkerTransport({
-    token: async () => "session-token",
-    fetch: async () =>
-      Response.json({
-        items: [],
-        pageInfo: { hasMore: false, nextCursor: null },
-      }),
-  });
-  try {
-    const load = await Effect.runPromise(
-      streamedPageLoad(makeAppStore(), { pathname: "/", searchStr: "" })
-    );
-    expect(load.screen).toBeUndefined();
-  } finally {
-    (globalThis as { window?: unknown }).window = previousWindow;
-  }
-});
+it.live(
+  "a streamed page in the browser loads as before, with nothing to stream",
+  () =>
+    Effect.gen(function* () {
+      const previousWindow = (globalThis as { window?: unknown }).window;
+      (globalThis as { window?: unknown }).window = {};
+      setWorkerTransport({
+        token: async () => "session-token",
+        fetch: async () =>
+          Response.json({
+            items: [],
+            pageInfo: { hasMore: false, nextCursor: null },
+          }),
+      });
+      yield* Effect.gen(function* () {
+        const load = yield* streamedPageLoad(yield* makeAppStore(), {
+          pathname: "/",
+          searchStr: "",
+        });
+        expect(load.screen).toBeUndefined();
+      }).pipe(
+        Effect.ensuring(
+          Effect.sync(() => {
+            (globalThis as { window?: unknown }).window = previousWindow;
+          })
+        )
+      );
+    })
+);

@@ -1,4 +1,3 @@
-import type { V1Result } from "@teak/api/operations";
 import { parseCardLinkIds } from "@teak/shared/cardLinks";
 import { Effect, Option } from "effect";
 import * as Atom from "effect/reactivity/Atom";
@@ -7,20 +6,16 @@ import type {
   CardLinkOptions,
   CardLinkTarget,
 } from "@/components/text-editor/types";
-import { runV1, v1 } from "@/lib/appApi";
+import { appCall } from "@/lib/appApi";
 import { dataOf } from "@/lib/appStore/store";
 import { queryAtom } from "@/lib/appStore/ui";
 import { cardQueries } from "@/lib/queries/cards";
 import { draftAtom } from "./composerState";
 
-type Suggestions = V1Result<"listCardLinkSuggestions">["items"];
-
-const search = (q: string): Promise<Suggestions> =>
-  runV1(
-    Effect.map(
-      v1("listCardLinkSuggestions", { query: { q } }),
-      ({ items }) => items
-    )
+const search = (q: string) =>
+  Effect.map(
+    appCall("listCardLinkSuggestions", { query: { q } }),
+    ({ items }) => items
   );
 
 const linkedIds = Atom.map(draftAtom, (draft) =>

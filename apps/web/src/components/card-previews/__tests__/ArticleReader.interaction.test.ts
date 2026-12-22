@@ -1,15 +1,19 @@
-import { afterAll, expect, mock, test } from "bun:test";
+import { afterAll, expect, mock } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
+import { it } from "@teak/effect-test";
+import { Effect } from "effect";
 import type { Page, Shown } from "@/__tests__/helpers/page";
 
 // Read with Bun's own streams, before happy-dom replaces them.
-const { prefetchFileTextPreview } = await import("../fileTextPreviewCache");
-await prefetchFileTextPreview({
-  cacheKey: "post",
-  fetchImpl: (() =>
-    Promise.resolve(new Response("The post."))) as unknown as typeof fetch,
-  fileUrl: "https://files.test/post.md",
-});
+const { requestFileTextPreview } = await import("../fileTextPreviewCache");
+await Effect.runPromise(
+  requestFileTextPreview({
+    cacheKey: "post",
+    fetchImpl: (() =>
+      Promise.resolve(new Response("The post."))) as unknown as typeof fetch,
+    fileUrl: "https://files.test/post.md",
+  })
+);
 
 if (!GlobalRegistrator.isRegistered) {
   GlobalRegistrator.register({ url: "http://localhost:3000" });
@@ -21,107 +25,115 @@ const { makeReader } = await import("./views");
 const Reader = makeReader();
 afterAll(() => GlobalRegistrator.unregister());
 
-async function hydrate(view: Shown) {
+const hydrate = Effect.fnUntraced(function* (view: Shown) {
   const container = document.body.appendChild(document.createElement("div"));
   container.innerHTML = renderHtml(view, transport.client);
   let root: Page | undefined;
-  await act(() => {
+  yield* act(() => {
     root = openPage(container, transport.client, view);
   });
   return {
     container,
     render: (next: Shown) => act(() => root?.show(next)),
-    unmount: async () => {
-      await act(() => root?.close());
+    unmount: Effect.fnUntraced(function* () {
+      yield* act(() => root?.close());
       container.remove();
-    },
+    }),
   };
-}
-
-test("a preparing article can fail, retry and disable repeated attempts", async () => {
-  const retry = mock(() => undefined);
-  const view = (status: string, retrying = false) =>
-    Reader({
-      canRetry: true,
-      card: {
-        id: "link",
-        type: "link",
-        processingStatus: { article: { status } },
-      } as never,
-      onEmit: (event) => (event._tag === "Retried" ? retry() : undefined),
-      retrying,
-    });
-  const { container, render, unmount } = await hydrate(view("pending"));
-  try {
-    expect(
-      container.querySelector("[role=status]")?.getAttribute("aria-label")
-    ).toBeTruthy();
-    await render(view("failed"));
-    await act(() => container.querySelector("button")?.click());
-    expect(retry).toHaveBeenCalledTimes(1);
-    await render(view("failed", true));
-    expect(container.querySelector("button")?.disabled).toBe(true);
-    await act(() => container.querySelector("button")?.click());
-    expect(retry).toHaveBeenCalledTimes(1);
-  } finally {
-    await unmount();
-  }
 });
 
-test("the archived original preserves its address and only intercepts primary and command clicks", async () => {
-  const href = "https://example.com/post";
-  const open = mock((_url: string) => null);
-  const browserOpen = window.open;
-  window.open = open as never;
-  const { container, unmount } = await hydrate(
-    Reader({
-      card: {
-        archive: { capturedAt: 1 },
-        article: {
-          key: "post",
-          readingMinutes: 1,
-          textUrl: "https://files.test/post.md",
-        },
-        createdAt: 1,
-        id: "link",
-        type: "link",
-        url: href,
-      } as never,
+it.live(
+  "a preparing article can fail, retry and disable repeated attempts",
+  () =>
+    Effect.gen(function* () {
+      const retry = mock(() => undefined);
+      const view = (status: string, retrying = false) =>
+        Reader({
+          canRetry: true,
+          card: {
+            id: "link",
+            type: "link",
+            processingStatus: { article: { status } },
+          } as never,
+          onEmit: (event) => (event._tag === "Retried" ? retry() : undefined),
+          retrying,
+        });
+      const { container, render, unmount } = yield* hydrate(view("pending"));
+      try {
+        expect(
+          container.querySelector("[role=status]")?.getAttribute("aria-label")
+        ).toBeTruthy();
+        yield* render(view("failed"));
+        yield* act(() => container.querySelector("button")?.click());
+        expect(retry).toHaveBeenCalledTimes(1);
+        yield* render(view("failed", true));
+        expect(container.querySelector("button")?.disabled).toBe(true);
+        yield* act(() => container.querySelector("button")?.click());
+        expect(retry).toHaveBeenCalledTimes(1);
+      } finally {
+        yield* unmount();
+      }
     })
-  );
-  try {
-    const anchor = container.querySelector<HTMLAnchorElement>("footer a");
-    if (!anchor) {
-      throw new Error("Missing article link");
-    }
-    expect(anchor.href).toBe(href);
-    for (const modifiers of [
-      {},
-      { metaKey: true },
-      { shiftKey: true },
-      { altKey: true },
-      { button: 1 },
-    ]) {
-      const event = new MouseEvent("click", {
-        bubbles: true,
-        cancelable: true,
-        ...modifiers,
-      });
-      await act(() => {
-        anchor.dispatchEvent(event);
-      });
-      expect(event.defaultPrevented).toBe(
-        !(
-          "shiftKey" in modifiers ||
-          "altKey" in modifiers ||
-          "button" in modifiers
-        )
+);
+
+it.live(
+  "the archived original preserves its address and only intercepts primary and command clicks",
+  () =>
+    Effect.gen(function* () {
+      const href = "https://example.com/post";
+      const open = mock((_url: string) => null);
+      const browserOpen = window.open;
+      window.open = open as never;
+      const { container, unmount } = yield* hydrate(
+        Reader({
+          card: {
+            archive: { capturedAt: 1 },
+            article: {
+              key: "post",
+              readingMinutes: 1,
+              textUrl: "https://files.test/post.md",
+            },
+            createdAt: 1,
+            id: "link",
+            type: "link",
+            url: href,
+          } as never,
+        })
       );
-    }
-    expect(open).toHaveBeenCalledTimes(2);
-    expect(open.mock.calls[0]?.[0]).toEndWith("/open/link");
-  } finally {
-    window.open = browserOpen;
-    await unmount();
-  }
-});
+      try {
+        const anchor = container.querySelector<HTMLAnchorElement>("footer a");
+        if (!anchor) {
+          throw new Error("Missing article link");
+        }
+        expect(anchor.href).toBe(href);
+        for (const modifiers of [
+          {},
+          { metaKey: true },
+          { shiftKey: true },
+          { altKey: true },
+          { button: 1 },
+        ]) {
+          const event = new MouseEvent("click", {
+            bubbles: true,
+            cancelable: true,
+            ...modifiers,
+          });
+          yield* act(() => {
+            anchor.dispatchEvent(event);
+          });
+          expect(event.defaultPrevented).toBe(
+            !(
+              "shiftKey" in modifiers ||
+              "altKey" in modifiers ||
+              "button" in modifiers
+            )
+          );
+        }
+        expect(open).toHaveBeenCalledTimes(2);
+        expect(open.mock.calls[0]?.[0]).toEndWith("/open/link");
+      } finally {
+        window.open = browserOpen;
+        yield* unmount();
+      }
+    })
+);

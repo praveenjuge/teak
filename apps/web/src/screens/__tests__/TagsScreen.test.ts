@@ -5,9 +5,10 @@ import {
   jest,
   mock,
   setSystemTime,
-  test,
 } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
+import { it } from "@teak/effect-test";
+import { Effect } from "effect";
 import type { Page } from "@/__tests__/helpers/page";
 import { refused } from "@/__tests__/helpers/v1Refusal";
 import type { TagOperationView } from "@/lib/tags";
@@ -46,7 +47,7 @@ const settle = () => transport.settle();
 
 let router: ReturnType<typeof testRouter>;
 
-const render = async (url = "/tags") => {
+const render = Effect.fnUntraced(function* (url = "/tags") {
   const container = document.createElement("div");
   document.body.append(container);
   root = openPage(container, transport.client);
@@ -55,9 +56,9 @@ const render = async (url = "/tags") => {
   if (summary !== undefined) {
     transport.seed("getTagSummary", { summary });
   }
-  await act(() => root?.show(draw(TagsScreen, {})));
-  await act(settle);
-};
+  yield* act(() => root?.show(draw(TagsScreen, {})));
+  yield* act(settle);
+});
 
 const operation = (
   overrides: Partial<TagOperationView> = {}
@@ -93,12 +94,12 @@ const field = () => {
   }
   return input;
 };
-const find = async (text: string) => {
+const find = Effect.fnUntraced(function* (text: string) {
   field().value = text;
   field().dispatchEvent(new InputEvent("input", { bubbles: true }));
-  await act(settle);
-};
-const press = async (name: string, within = "button") => {
+  yield* act(settle);
+});
+const press = Effect.fnUntraced(function* (name: string, within = "button") {
   const button = [...document.querySelectorAll<HTMLElement>(within)].find(
     (element) =>
       (element.getAttribute("aria-label") ?? element.textContent) === name
@@ -106,9 +107,9 @@ const press = async (name: string, within = "button") => {
   if (!button) {
     throw new Error(`No ${name}`);
   }
-  await act(() => button.click());
-  await act(settle);
-};
+  yield* act(() => button.click());
+  yield* act(settle);
+});
 
 beforeEach(() => {
   transport.reset();
@@ -121,265 +122,327 @@ beforeEach(() => {
   }
 });
 
-afterEach(async () => {
-  setSystemTime();
-  await act(() => root?.close());
-  root = undefined;
-  document.body.innerHTML = "";
-});
+afterEach(() =>
+  Effect.runPromise(
+    Effect.gen(function* () {
+      setSystemTime();
+      yield* act(() => root?.close());
+      root = undefined;
+      document.body.innerHTML = "";
+    })
+  )
+);
 
-test("asks for the first snapshot when there is none", async () => {
-  summary = null;
-  await render();
-  expect(requestSummary).toHaveBeenCalledTimes(1);
-  expect(document.querySelector('[aria-label="Loading tags"]')).not.toBeNull();
-});
+it.live("asks for the first snapshot when there is none", () =>
+  Effect.gen(function* () {
+    summary = null;
+    yield* render();
+    expect(requestSummary).toHaveBeenCalledTimes(1);
+    expect(
+      document.querySelector('[aria-label="Loading tags"]')
+    ).not.toBeNull();
+  })
+);
 
 const errorText = () =>
   document.querySelector('[role="alert"]')?.textContent ?? null;
 const advance = (ms: number) =>
-  act(async () => {
-    jest.advanceTimersByTime(ms);
-    await Promise.resolve();
-  });
+  act(() =>
+    Effect.gen(function* () {
+      jest.advanceTimersByTime(ms);
+      yield* Effect.promise(() => Promise.resolve());
+    })
+  );
 
-test("says the tags couldn't load once asking for them keeps failing, and Try again asks again", async () => {
-  jest.useFakeTimers();
-  try {
-    summary = null;
-    requestSummary.mockImplementation(() => Promise.reject(new Error("down")));
-    await render();
-    await advance(0);
-    expect(requestSummary).toHaveBeenCalledTimes(1);
-    expect(errorText()).toBeNull();
+it.live(
+  "says the tags couldn't load once asking for them keeps failing, and Try again asks again",
+  () =>
+    Effect.gen(function* () {
+      jest.useFakeTimers();
+      try {
+        summary = null;
+        requestSummary.mockImplementation(() =>
+          Promise.reject(new Error("down"))
+        );
+        yield* render();
+        yield* advance(0);
+        expect(requestSummary).toHaveBeenCalledTimes(1);
+        expect(errorText()).toBeNull();
 
-    await advance(5000);
-    expect(requestSummary).toHaveBeenCalledTimes(2);
-    expect(errorText()).toBe("Couldn't load your tags.Try again");
-    expect(document.querySelector('[aria-label="Loading tags"]')).toBeNull();
+        yield* advance(5000);
+        expect(requestSummary).toHaveBeenCalledTimes(2);
+        expect(errorText()).toBe("Couldn't load your tags.Try again");
+        expect(
+          document.querySelector('[aria-label="Loading tags"]')
+        ).toBeNull();
 
-    // No more silent retries; Try again asks once more.
-    await advance(60_000);
-    expect(requestSummary).toHaveBeenCalledTimes(2);
-    const retry = [...document.querySelectorAll("button")].find(
-      (button) => button.textContent === "Try again"
+        // No more silent retries; Try again asks once more.
+        yield* advance(60_000);
+        expect(requestSummary).toHaveBeenCalledTimes(2);
+        const retry = [...document.querySelectorAll("button")].find(
+          (button) => button.textContent === "Try again"
+        );
+        yield* act(() => Effect.sync(() => retry?.click()));
+        expect(requestSummary).toHaveBeenCalledTimes(3);
+      } finally {
+        requestSummary.mockImplementation(async () => null);
+        yield* act(settle);
+        jest.useRealTimers();
+      }
+    })
+);
+
+it.live("a request that never brings the tags stops the skeleton too", () =>
+  Effect.gen(function* () {
+    jest.useFakeTimers();
+    yield* Effect.gen(function* () {
+      summary = null;
+      yield* render();
+      yield* advance(45_000);
+      expect(requestSummary).toHaveBeenCalledTimes(1);
+      yield* advance(5000);
+      expect(requestSummary).toHaveBeenCalledTimes(2);
+      expect(errorText()).toBeNull();
+      yield* advance(45_000);
+      expect(errorText()).toBe("Couldn't load your tags.Try again");
+    }).pipe(
+      Effect.ensuring(
+        Effect.sync(() => {
+          jest.useRealTimers();
+        })
+      )
     );
-    await act(async () => retry?.click());
-    expect(requestSummary).toHaveBeenCalledTimes(3);
-  } finally {
-    requestSummary.mockImplementation(async () => null);
-    await act(settle);
-    jest.useRealTimers();
-  }
-});
+  })
+);
 
-test("a request that never brings the tags stops the skeleton too", async () => {
-  jest.useFakeTimers();
-  try {
-    summary = null;
-    await render();
-    await advance(45_000);
-    expect(requestSummary).toHaveBeenCalledTimes(1);
-    await advance(5000);
-    expect(requestSummary).toHaveBeenCalledTimes(2);
-    expect(errorText()).toBeNull();
-    await advance(45_000);
-    expect(errorText()).toBe("Couldn't load your tags.Try again");
-  } finally {
-    jest.useRealTimers();
-  }
-});
+it.live(
+  "each row opens the menu for its own tag and uses the same tag in the link",
+  () =>
+    Effect.gen(function* () {
+      summary = {
+        isComplete: true,
+        items: [
+          { name: "design", count: 3 },
+          { name: "web", count: 2 },
+        ],
+      };
+      yield* render();
+      yield* act(settle);
+      const trigger = document.querySelector<HTMLButtonElement>(
+        '[aria-label="More for web"]'
+      );
+      if (!trigger) {
+        throw new Error("Missing web trigger");
+      }
+      expect(
+        trigger.closest("li")?.querySelector("a")?.getAttribute("href")
+      ).toContain("?tag=web");
+      yield* act(() => trigger.click());
+      yield* act(settle);
+      expect(trigger.getAttribute("aria-expanded")).toBe("true");
+      const merge = Array.from(
+        document.querySelectorAll<HTMLElement>("[role=menuitem]")
+      ).find((node) => node.textContent === "Merge into…");
+      if (!merge) {
+        throw new Error("Missing merge command");
+      }
+      yield* act(() => merge.click());
+      yield* act(settle);
+      expect(document.querySelector("[role=dialog] h2")?.textContent).toContain(
+        "web"
+      );
+    })
+);
 
-test("each row opens the menu for its own tag and uses the same tag in the link", async () => {
-  summary = {
-    isComplete: true,
-    items: [
-      { name: "design", count: 3 },
-      { name: "web", count: 2 },
-    ],
-  };
-  await render();
-  await act(settle);
-  const trigger = document.querySelector<HTMLButtonElement>(
-    '[aria-label="More for web"]'
-  );
-  if (!trigger) {
-    throw new Error("Missing web trigger");
-  }
-  expect(
-    trigger.closest("li")?.querySelector("a")?.getAttribute("href")
-  ).toContain("?tag=web");
-  await act(() => trigger.click());
-  await act(settle);
-  expect(trigger.getAttribute("aria-expanded")).toBe("true");
-  const merge = Array.from(
-    document.querySelectorAll<HTMLElement>("[role=menuitem]")
-  ).find((node) => node.textContent === "Merge into…");
-  if (!merge) {
-    throw new Error("Missing merge command");
-  }
-  await act(() => merge.click());
-  await act(settle);
-  expect(document.querySelector("[role=dialog] h2")?.textContent).toContain(
-    "web"
-  );
-});
+it.live(
+  "sorting by name reorders the tags and marks the selected radio option",
+  () =>
+    Effect.gen(function* () {
+      summary = {
+        isComplete: true,
+        items: [
+          { name: "web", count: 3 },
+          { name: "design", count: 2 },
+        ],
+      };
+      yield* render();
+      const trigger = document.querySelector<HTMLButtonElement>(
+        '[aria-label="Sort: Most used"]'
+      );
+      if (!trigger) {
+        throw new Error("Missing sort trigger");
+      }
+      const first = () => document.querySelector("li a")?.textContent;
+      expect(first()).toContain("web");
+      yield* act(() => trigger.click());
+      yield* act(settle);
+      const byName = Array.from(
+        document.querySelectorAll<HTMLElement>("[role=menuitemradio]")
+      ).find((node) => node.textContent === "Name");
+      if (!byName) {
+        throw new Error("Missing name order");
+      }
+      yield* act(() => byName.click());
+      yield* act(settle);
+      expect(first()).toContain("design");
+      expect(byName.getAttribute("aria-checked")).toBe("true");
+      expect(trigger.getAttribute("aria-label")).toBe("Sort: Name");
+      expect(trigger.getAttribute("aria-expanded")).toBe("false");
+    })
+);
 
-test("sorting by name reorders the tags and marks the selected radio option", async () => {
-  summary = {
-    isComplete: true,
-    items: [
-      { name: "web", count: 3 },
-      { name: "design", count: 2 },
-    ],
-  };
-  await render();
-  const trigger = document.querySelector<HTMLButtonElement>(
-    '[aria-label="Sort: Most used"]'
-  );
-  if (!trigger) {
-    throw new Error("Missing sort trigger");
-  }
-  const first = () => document.querySelector("li a")?.textContent;
-  expect(first()).toContain("web");
-  await act(() => trigger.click());
-  await act(settle);
-  const byName = Array.from(
-    document.querySelectorAll<HTMLElement>("[role=menuitemradio]")
-  ).find((node) => node.textContent === "Name");
-  if (!byName) {
-    throw new Error("Missing name order");
-  }
-  await act(() => byName.click());
-  await act(settle);
-  expect(first()).toContain("design");
-  expect(byName.getAttribute("aria-checked")).toBe("true");
-  expect(trigger.getAttribute("aria-label")).toBe("Sort: Name");
-  expect(trigger.getAttribute("aria-expanded")).toBe("false");
-});
+it.live(
+  "the field filters the tags, keeps the search in the URL and follows Back",
+  () =>
+    Effect.gen(function* () {
+      summary = tags("web", "design", "webdev");
+      yield* render("/tags?q=web");
+      expect(field().value).toBe("web");
+      expect(names()).toEqual(["web", "webdev"]);
+      yield* find("des");
+      expect(names()).toEqual(["design"]);
+      expect(router.search()).toEqual({ q: "des" });
+      expect(field().value).toBe("des");
 
-test("the field filters the tags, keeps the search in the URL and follows Back", async () => {
-  summary = tags("web", "design", "webdev");
-  await render("/tags?q=web");
-  expect(field().value).toBe("web");
-  expect(names()).toEqual(["web", "webdev"]);
-  await find("des");
-  expect(names()).toEqual(["design"]);
-  expect(router.search()).toEqual({ q: "des" });
-  expect(field().value).toBe("des");
+      yield* act(() => router.go("/tags?q=webd"));
+      yield* act(settle);
+      expect(field().value).toBe("webd");
+      expect(names()).toEqual(["webdev"]);
 
-  await act(() => router.go("/tags?q=webd"));
-  await act(settle);
-  expect(field().value).toBe("webd");
-  expect(names()).toEqual(["webdev"]);
+      yield* find("nothing");
+      yield* press("Clear search");
+      expect(field().value).toBe("");
+      expect(document.activeElement).toBe(field());
+      expect(router.search()).toEqual({});
+      expect(names()).toHaveLength(3);
+    })
+);
 
-  await find("nothing");
-  await press("Clear search");
-  expect(field().value).toBe("");
-  expect(document.activeElement).toBe(field());
-  expect(router.search()).toEqual({});
-  expect(names()).toHaveLength(3);
-});
+it.live("a tag opens its cards", () =>
+  Effect.gen(function* () {
+    summary = tags("web");
+    yield* render();
+    yield* act(() => document.querySelector<HTMLElement>("li a")?.click());
+    yield* act(settle);
+    expect(router.pathname()).toBe("/");
+    expect(router.search()).toEqual({ tag: "web" });
+  })
+);
 
-test("a tag opens its cards", async () => {
-  summary = tags("web");
-  await render();
-  await act(() => document.querySelector<HTMLElement>("li a")?.click());
-  await act(settle);
-  expect(router.pathname()).toBe("/");
-  expect(router.search()).toEqual({ tag: "web" });
-});
+it.live(
+  "a merge picked in the dialog starts, closes it and shows in the list",
+  () =>
+    Effect.gen(function* () {
+      summary = tags("web", "design");
+      yield* render();
+      yield* press("More for design");
+      yield* press("Merge into…", "[role=menuitem]");
+      yield* act(() =>
+        document.querySelector<HTMLElement>("[role=option]")?.click()
+      );
+      const merging = operation({ kind: "merge", to: "web" });
+      requestSummary.mockImplementationOnce(async () => merging as never);
+      transport.seed("getTagOperation", merging);
+      yield* act(() =>
+        Effect.gen(function* () {
+          document
+            .querySelector<HTMLButtonElement>(
+              '[role=dialog] button[type="submit"]'
+            )
+            ?.click();
+          yield* settle();
+        })
+      );
+      expect(transport.calls.map(({ args, path }) => [path, args])).toEqual([
+        ["mergeTags", { body: { from: "design", into: "web" } }],
+      ]);
+      expect(toast.loading).toHaveBeenCalledTimes(1);
+      yield* act(() =>
+        Effect.gen(function* () {
+          yield* transport.reply("getLatestTagOperation", {
+            operation: merging,
+          });
+          yield* settle();
+        })
+      );
+      expect(names()).toEqual(["web"]);
+    })
+);
 
-test("a merge picked in the dialog starts, closes it and shows in the list", async () => {
-  summary = tags("web", "design");
-  await render();
-  await press("More for design");
-  await press("Merge into…", "[role=menuitem]");
-  await act(() =>
-    document.querySelector<HTMLElement>("[role=option]")?.click()
-  );
-  const merging = operation({ kind: "merge", to: "web" });
-  requestSummary.mockImplementationOnce(async () => merging as never);
-  transport.seed("getTagOperation", merging);
-  await act(async () => {
-    document
-      .querySelector<HTMLButtonElement>('[role=dialog] button[type="submit"]')
-      ?.click();
-    await settle();
-  });
-  expect(transport.calls.map(({ args, path }) => [path, args])).toEqual([
-    ["mergeTags", { body: { from: "design", into: "web" } }],
-  ]);
-  expect(toast.loading).toHaveBeenCalledTimes(1);
-  await act(async () => {
-    await transport.reply("getLatestTagOperation", { operation: merging });
-    await settle();
-  });
-  expect(names()).toEqual(["web"]);
-});
+it.live("a change the server refuses says why in the dialog", () =>
+  Effect.gen(function* () {
+    summary = tags("web", "design");
+    yield* render();
+    yield* press("More for design");
+    yield* press("Delete…", "[role=menuitem]");
+    requestSummary.mockImplementationOnce(() =>
+      Promise.reject(new Error("offline"))
+    );
+    yield* press("Delete tag");
+    expect(
+      document.querySelector("[role=dialog] [role=alert]")?.textContent
+    ).toBeTruthy();
+    expect(
+      document.querySelector<HTMLButtonElement>(
+        '[role=dialog] button[type="submit"]'
+      )?.disabled
+    ).toBe(false);
+  })
+);
 
-test("a change the server refuses says why in the dialog", async () => {
-  summary = tags("web", "design");
-  await render();
-  await press("More for design");
-  await press("Delete…", "[role=menuitem]");
-  requestSummary.mockImplementationOnce(() =>
-    Promise.reject(new Error("offline"))
-  );
-  await press("Delete tag");
-  expect(
-    document.querySelector("[role=dialog] [role=alert]")?.textContent
-  ).toBeTruthy();
-  expect(
-    document.querySelector<HTMLButtonElement>(
-      '[role=dialog] button[type="submit"]'
-    )?.disabled
-  ).toBe(false);
-});
+it.live(
+  "a finished change stops adjusting the tag list once its time is up",
+  () =>
+    Effect.gen(function* () {
+      // The clock stands still until the overlay's time is up, so a slow render
+      // can't use up the 40 ms it has left.
+      const start = Date.now();
+      setSystemTime(start);
+      summary = tags("design");
+      transport.seed("getLatestTagOperation", {
+        operation: operation({
+          id: "op-done",
+          status: "completed",
+          completedAt: start - TAG_OPERATION_OVERLAY_MS + 40,
+        }),
+      });
+      yield* render();
+      expect(names()).toEqual(["Design Systems"]);
+      setSystemTime(start + 41);
+      yield* act(() => Effect.sleep(120));
+      expect(names()).toEqual(["design"]);
+    })
+);
 
-test("a finished change stops adjusting the tag list once its time is up", async () => {
-  // The clock stands still until the overlay's time is up, so a slow render
-  // can't use up the 40 ms it has left.
-  const start = Date.now();
-  setSystemTime(start);
-  summary = tags("design");
-  transport.seed("getLatestTagOperation", {
-    operation: operation({
-      id: "op-done",
-      status: "completed",
-      completedAt: start - TAG_OPERATION_OVERLAY_MS + 40,
-    }),
-  });
-  await render();
-  expect(names()).toEqual(["Design Systems"]);
-  setSystemTime(start + 41);
-  await act(() => new Promise((resolve) => setTimeout(resolve, 120)));
-  expect(names()).toEqual(["design"]);
-});
-
-test("Retry on a rename that got part way merges the rest into the new name", async () => {
-  summary = tags("design");
-  transport.seed("getLatestTagOperation", {
-    operation: operation({ id: "op-part" }),
-  });
-  transport.seed(
-    "getTagOperation",
-    operation({ id: "op-part", status: "failed" })
-  );
-  requestSummary.mockImplementationOnce(() =>
-    Promise.reject(refused({ code: "TAG_EXISTS", message: "exists" }))
-  );
-  requestSummary.mockImplementationOnce(
-    async () => operation({ id: "op2", kind: "merge" }) as never
-  );
-  await render();
-  expect(toast.error).toHaveBeenCalledTimes(1);
-  await act(async () => {
-    toast.error.mock.calls[0]?.[1]?.action?.onClick();
-    await settle();
-  });
-  expect(transport.calls.map(({ args, path }) => [path, args])).toEqual([
-    ["renameTag", { body: { from: "design", to: "Design Systems" } }],
-    ["mergeTags", { body: { from: "design", into: "Design Systems" } }],
-  ]);
-});
+it.live(
+  "Retry on a rename that got part way merges the rest into the new name",
+  () =>
+    Effect.gen(function* () {
+      summary = tags("design");
+      transport.seed("getLatestTagOperation", {
+        operation: operation({ id: "op-part" }),
+      });
+      transport.seed(
+        "getTagOperation",
+        operation({ id: "op-part", status: "failed" })
+      );
+      requestSummary.mockImplementationOnce(() =>
+        Promise.reject(refused({ code: "TAG_EXISTS", message: "exists" }))
+      );
+      requestSummary.mockImplementationOnce(
+        async () => operation({ id: "op2", kind: "merge" }) as never
+      );
+      yield* render();
+      expect(toast.error).toHaveBeenCalledTimes(1);
+      yield* act(() =>
+        Effect.gen(function* () {
+          toast.error.mock.calls[0]?.[1]?.action?.onClick();
+          yield* settle();
+        })
+      );
+      expect(transport.calls.map(({ args, path }) => [path, args])).toEqual([
+        ["renameTag", { body: { from: "design", to: "Design Systems" } }],
+        ["mergeTags", { body: { from: "design", into: "Design Systems" } }],
+      ]);
+    })
+);

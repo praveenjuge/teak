@@ -1,4 +1,6 @@
 import { describe, expect, test } from "bun:test";
+import { it } from "@teak/effect-test";
+import { Effect } from "effect";
 import type { Shown } from "@/__tests__/helpers/page";
 import { renderHtml } from "@/__tests__/helpers/page";
 
@@ -14,7 +16,7 @@ const renderMarkup = (node: Shown) =>
 const { makeReader } = await import("./views");
 const Reader = makeReader();
 const { articleReaderState } = await import("../articleReaderState");
-const { prefetchFileTextPreview } = await import("../fileTextPreviewCache");
+const { requestFileTextPreview } = await import("../fileTextPreviewCache");
 
 const TEXT_KEY = "users/u/cards/card_1/article-text/a.md";
 const IMAGE_URL =
@@ -44,14 +46,14 @@ const MARKDOWN = [
   "Water weekly.",
 ].join("\n");
 
-const seed = async (key: string, markdown: string) => {
-  await prefetchFileTextPreview({
+const seed = Effect.fnUntraced(function* (key: string, markdown: string) {
+  yield* requestFileTextPreview({
     cacheKey: key,
     fetchImpl: (() =>
       Promise.resolve(new Response(markdown))) as unknown as typeof fetch,
     fileUrl: "https://files.test/article.md",
   });
-};
+});
 
 const card = (fields: Record<string, unknown> = {}) =>
   ({
@@ -85,36 +87,44 @@ const render = (props: Record<string, unknown> = {}) =>
   renderMarkup(Reader({ card: card(), ...props }));
 
 describe("ArticleReader", () => {
-  test("maps teak-image references to signed URLs, with captions, and drops unknown ones", async () => {
-    await seed(TEXT_KEY, MARKDOWN);
-    const html = render();
+  it.live(
+    "maps teak-image references to signed URLs, with captions, and drops unknown ones",
+    () =>
+      Effect.gen(function* () {
+        yield* seed(TEXT_KEY, MARKDOWN);
+        const html = render();
 
-    expect(html).toContain(`src="${IMAGE_URL}"`);
-    expect(html).toContain('alt="A rose"');
-    expect(html).toContain(">The first rose<");
-    expect(html).not.toContain("teak-image:");
-    expect(html.match(/<img /gu)?.filter(Boolean).length).toBe(2);
-  });
+        expect(html).toContain(`src="${IMAGE_URL}"`);
+        expect(html).toContain('alt="A rose"');
+        expect(html).toContain(">The first rose<");
+        expect(html).not.toContain("teak-image:");
+        expect(html.match(/<img /gu)?.filter(Boolean).length).toBe(2);
+      })
+  );
 
-  test("strips scripts, frames and javascript: links and images", async () => {
-    await seed(TEXT_KEY, MARKDOWN);
-    const html = render();
+  it.live("strips scripts, frames and javascript: links and images", () =>
+    Effect.gen(function* () {
+      yield* seed(TEXT_KEY, MARKDOWN);
+      const html = render();
 
-    expect(html).not.toContain("<script");
-    expect(html).not.toContain("<iframe");
-    expect(html).not.toContain("evil.example");
-    expect(html).not.toContain("javascript:");
-    expect(html).toContain("click me");
-  });
+      expect(html).not.toContain("<script");
+      expect(html).not.toContain("<iframe");
+      expect(html).not.toContain("evil.example");
+      expect(html).not.toContain("javascript:");
+      expect(html).toContain("click me");
+    })
+  );
 
-  test("opens every article link in a new tab", async () => {
-    await seed(TEXT_KEY, MARKDOWN);
-    const html = render();
+  it.live("opens every article link in a new tab", () =>
+    Effect.gen(function* () {
+      yield* seed(TEXT_KEY, MARKDOWN);
+      const html = render();
 
-    expect(html).toContain(
-      '<a href="https://example.com/marigolds" rel="noopener noreferrer" target="_blank">marigolds</a>'
-    );
-  });
+      expect(html).toContain(
+        '<a href="https://example.com/marigolds" rel="noopener noreferrer" target="_blank">marigolds</a>'
+      );
+    })
+  );
 });
 
 describe("articleReaderState", () => {

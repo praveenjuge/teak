@@ -1,27 +1,13 @@
 import { TEAK_APP_URL } from "@teak/shared/webRoutes";
 import * as HtmlServer from "effect/ui/html/HtmlServer";
-import type { AppSession } from "@/lib/appSession";
 import type { DehydratedEntry } from "@/lib/appStore/store";
 import { APP_BACKGROUND_COLOR } from "@/lib/appTheme";
+import type { PageData, ScreenData } from "@/lib/pageData";
 import { filesOrigin } from "@/lib/public-env";
 import { SCREEN_ARRIVED } from "@/lib/screenArrival";
 import { THEME_FROM_STORAGE } from "@/lib/theme";
 import alloFont from "@/styles/fonts/Allo-latin.woff2?url";
 import appCss from "@/styles/globals.css?url";
-
-/** What a page carries for the browser to start from, beside its HTML. */
-export interface PageData {
-  readonly entries: readonly DehydratedEntry[];
-  /** The screen's answers follow in the same response (`ScreenData`). */
-  readonly pending: boolean;
-  readonly session: AppSession;
-}
-
-/** The screen's answers, streamed after the page. */
-export interface ScreenData {
-  readonly entries: readonly DehydratedEntry[];
-  readonly state: HtmlServer.Rendered<unknown>["state"];
-}
 
 const DESCRIPTION =
   "Save links, notes and files in a private Teak library. Search by topic, color or text in an image.";

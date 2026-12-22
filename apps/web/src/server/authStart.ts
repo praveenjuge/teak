@@ -1,15 +1,15 @@
 import { Cache, Effect, Exit } from "effect";
-import { callV1 } from "@/lib/appApi";
+import { appCall } from "@/lib/appApi";
 import { workosEntryRedirect } from "@/lib/auth-entry";
 import { appReturnPath, NEXT_PARAM, REAUTH_PARAM } from "@/lib/authUrls";
 import { getSafeNextPath } from "@/lib/safe-next-path";
 import { beginSignIn, type RequestSession } from "./requestSession";
-import { configureWorkos } from "./workos";
+import { configuredWorkos } from "./workos";
 
 const signupsMode = Effect.runSync(
   Cache.makeWith(
     (_: "signups") =>
-      Effect.tryPromise(() => callV1("getAuthConfig", {})).pipe(
+      appCall("getAuthConfig", {}).pipe(
         Effect.map((mode) => !mode.signupsDisabled),
         Effect.withSpan("web.signupsOpen")
       ),
@@ -37,7 +37,7 @@ export const workosAuthStart = Effect.fn("web.startWorkosAuth")(function* (
   session: RequestSession
 ) {
   yield* Effect.annotateCurrentSpan("teak.auth.screen", screen);
-  const config = configureWorkos();
+  const config = yield* configuredWorkos;
   const url = new URL(request.url);
   const entry = workosEntryRedirect(url, session.auth.user !== null);
   if (entry) {

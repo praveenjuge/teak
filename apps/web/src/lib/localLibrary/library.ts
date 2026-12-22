@@ -1,15 +1,8 @@
 import type { V1Result } from "@teak/api/operations";
-import {
-  Effect,
-  Exit,
-  Fiber,
-  ManagedRuntime,
-  Queue,
-  Schedule,
-  Semaphore,
-} from "effect";
+import { Clock, Effect, Exit, Layer, Queue, Schedule, Semaphore } from "effect";
 import type { ClientCard } from "../cardTypes";
 import type { LibraryQuery } from "../librarySearch";
+import { resource } from "../scoped";
 import { holdsWorkInProgress } from "../workInProgress";
 import { type CardRow, LibraryDb, libraryDatabaseLayer } from "./database";
 import {
@@ -63,7 +56,7 @@ export interface LocalLibraryOptions {
     input: { query: Record<string, unknown> }
   ) => Effect.Effect<V1Result<Id>, unknown>;
   /** Reads every library read the copy answers again. */
-  readonly refresh: () => void;
+  readonly refresh: Effect.Effect<void>;
   readonly userId: string;
   /** Counts this app's writes, so a read after one reads the changes first. */
   readonly writeEpoch: () => number;
@@ -74,8 +67,11 @@ interface Kept {
   fetchedAt: number;
 }
 
-export const startLocalLibrary = (options: LocalLibraryOptions) => {
-  const runtime = ManagedRuntime.make(libraryDatabaseLayer(options.userId));
+/** Keeps the copy, and answers from it, for as long as the Scope is open. */
+export const followLocalLibrary = Effect.fnUntraced(function* (
+  options: LocalLibraryOptions
+) {
+  const database = yield* Layer.build(libraryDatabaseLayer(options.userId));
   const kept = new Map<string, Kept>();
   let watermark = 0;
   let completeAt = 0;
@@ -83,7 +79,7 @@ export const startLocalLibrary = (options: LocalLibraryOptions) => {
   const matchesByQuery = new Map<string, ClientCard[]>();
   let caughtUpAt = 0;
   let caughtUpEpoch = options.writeEpoch();
-  const oneAtATime = Semaphore.makeUnsafe(1);
+  const oneAtATime = yield* Semaphore.make(1);
 
   const changedNow = () => {
     sorted = undefined;
@@ -118,7 +114,7 @@ export const startLocalLibrary = (options: LocalLibraryOptions) => {
       if (items.length === 0 && gone.length === 0) {
         return false;
       }
-      const now = Date.now();
+      const now = yield* Clock.currentTimeMillis;
       const rows: CardRow[] = items.map((card) => {
         const before = kept.get(card.id);
         const next = gridCardOf(card);
@@ -183,7 +179,7 @@ export const startLocalLibrary = (options: LocalLibraryOptions) => {
     Effect.gen(function* () {
       const epoch = options.writeEpoch();
       const changed = yield* pull(Math.max(0, watermark - WATERMARK_SLACK_MS));
-      caughtUpAt = Date.now();
+      caughtUpAt = yield* Clock.currentTimeMillis;
       caughtUpEpoch = epoch;
       if (changed) {
         yield* saveSync;
@@ -192,8 +188,10 @@ export const startLocalLibrary = (options: LocalLibraryOptions) => {
     })
   );
 
-  const kicks = Effect.runSync(Queue.sliding<void>(1));
-  const kick = () => Effect.runFork(Queue.offer(kicks, undefined));
+  const kicks = yield* Queue.sliding<void>(1);
+  const kick = () => {
+    Queue.offerUnsafe(kicks, undefined);
+  };
 
   /** Catch-ups behind reads and live changes, then the reads again. */
   const follow = Effect.forever(
@@ -204,7 +202,7 @@ export const startLocalLibrary = (options: LocalLibraryOptions) => {
         Effect.orElseSucceed(() => false)
       );
       if (changed) {
-        options.refresh();
+        yield* options.refresh;
       }
     })
   );
@@ -212,7 +210,7 @@ export const startLocalLibrary = (options: LocalLibraryOptions) => {
   /** Fresh signed links for the shown cards whose links are getting old. */
   const freshen = (shown: readonly ClientCard[]) =>
     Effect.gen(function* () {
-      const old = Date.now() - LINKS_FRESH_MS;
+      const old = (yield* Clock.currentTimeMillis) - LINKS_FRESH_MS;
       const ids = shown
         .filter((card) => (kept.get(card.id)?.fetchedAt ?? 0) < old)
         .map((card) => card.id);
@@ -256,15 +254,17 @@ export const startLocalLibrary = (options: LocalLibraryOptions) => {
       if (options.writeEpoch() !== caughtUpEpoch) {
         // This app just wrote: show the server's answer to it, not ours.
         yield* catchUp.pipe(Effect.timeout(WRITE_WAIT), Effect.ignore);
-      } else if (Date.now() - caughtUpAt > CATCH_UP_AFTER_MS) {
+      } else if (
+        (yield* Clock.currentTimeMillis) - caughtUpAt >
+        CATCH_UP_AFTER_MS
+      ) {
         kick();
       }
       const answer = pageOf(matched(query), offset, param.numItems);
       return { ...answer, items: yield* freshen(answer.items) };
-    }).pipe(Effect.withSpan("localLibrary.page"), (read) =>
-      Effect.flatMap(runtime.contextEffect, (context) =>
-        Effect.provide(read, context)
-      )
+    }).pipe(
+      Effect.withSpan("localLibrary.page"),
+      Effect.provideContext(database)
     );
   };
 
@@ -276,10 +276,10 @@ export const startLocalLibrary = (options: LocalLibraryOptions) => {
   const answers = (query: LibraryQuery) =>
     ready() && localAnswer(query) === "whole";
 
-  let unregister: (() => void) | undefined;
-  const register = () => {
-    unregister ??= setLocalLibrary({ answers, changed: kick, matches, page });
-  };
+  // Once: an opening that fails after this and runs again keeps its place.
+  const register = yield* Effect.cached(
+    resource(() => setLocalLibrary({ answers, changed: kick, matches, page }))
+  );
 
   /** Opens the copy, or reads the whole library into a new one. */
   const open = Effect.gen(function* () {
@@ -289,7 +289,7 @@ export const startLocalLibrary = (options: LocalLibraryOptions) => {
       sync !== undefined &&
       sync.shape === SHAPE &&
       sync.completeAt > 0 &&
-      Date.now() - sync.completeAt < FEED_DAYS_MS;
+      (yield* Clock.currentTimeMillis) - sync.completeAt < FEED_DAYS_MS;
     if (usable) {
       for (const row of yield* db.from("cards").select()) {
         kept.set(row.id, {
@@ -300,46 +300,32 @@ export const startLocalLibrary = (options: LocalLibraryOptions) => {
       watermark = sync.watermark;
       completeAt = sync.completeAt;
       changedNow();
-      register();
+      yield* register;
       kick();
       return;
     }
     yield* db.from("cards").clear;
     kept.clear();
     watermark = 0;
-    const startedAt = Date.now();
+    const startedAt = yield* Clock.currentTimeMillis;
     yield* oneAtATime.withPermits(1)(pull(0));
     completeAt = startedAt;
     caughtUpAt = startedAt;
     yield* saveSync;
-    register();
+    yield* register;
     // Pages read from the server before now carry its cursors: read again.
-    options.refresh();
+    yield* options.refresh;
     kick();
   }).pipe(Effect.withSpan("localLibrary.open"));
 
-  const fiber = runtime.runFork(
-    Effect.gen(function* () {
-      const opened = yield* Effect.exit(
-        open.pipe(
-          Effect.retry({
-            schedule: Schedule.exponential("5 seconds"),
-            times: 4,
-          })
-        )
-      );
-      if (Exit.isFailure(opened)) {
-        // No copy: the app reads from the server, as it always did.
-        return yield* Effect.logWarning("Local library unavailable", opened);
-      }
-      return yield* follow;
-    })
+  const opened = yield* open.pipe(
+    Effect.retry({ schedule: Schedule.exponential("5 seconds"), times: 4 }),
+    Effect.provideContext(database),
+    Effect.exit
   );
-
-  return () => {
-    unregister?.();
-    Effect.runFork(
-      Fiber.interrupt(fiber).pipe(Effect.andThen(runtime.disposeEffect))
-    );
-  };
-};
+  if (Exit.isFailure(opened)) {
+    // No copy: the app reads from the server, as it always did.
+    return yield* Effect.logWarning("Local library unavailable", opened);
+  }
+  return yield* Effect.provideContext(follow, database);
+});

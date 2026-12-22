@@ -5,18 +5,11 @@ import {
   newSyncIdentity,
   syncOnce,
 } from "@teak/api/syncClient";
-import {
-  Effect,
-  Fiber,
-  Layer,
-  ManagedRuntime,
-  Option,
-  Queue,
-  Schedule,
-} from "effect";
+import { Effect, Layer, Option, Queue, Schedule } from "effect";
 import { EventJournal } from "effect/eventlog";
 import { Socket } from "effect/socket";
 import type { OfflineJournal } from "./offlineSync";
+import { listen, resource } from "./scoped";
 import type { StoredKey } from "./storage";
 
 // The device's journal of offline saves and edits (`./offlineSync.ts`), in
@@ -29,7 +22,7 @@ export interface OfflineJournalOptions {
   /** The API base, such as `https://teakvault.com/api`. */
   readonly apiBase: string;
   readonly identityKey: StoredKey<string>;
-  readonly onSynced: () => void;
+  readonly onSynced: Effect.Effect<void>;
   readonly open: (journal: OfflineJournal) => () => void;
   /** The signed-in person's access token, or null when signed out. */
   readonly token: Effect.Effect<string | null>;
@@ -42,7 +35,10 @@ const RETRY = Schedule.min([
   Schedule.spaced("5 minutes"),
 ]);
 
-export const startOfflineJournal = (options: OfflineJournalOptions) => {
+/** Keeps the journal open, and syncs it, until the Scope closes. */
+export const followOfflineJournal = Effect.fnUntraced(function* (
+  options: OfflineJournalOptions
+) {
   const { identityKey, unsentKey } = options;
   const identity = Effect.gen(function* () {
     const kept = yield* identityKey.read;
@@ -53,19 +49,23 @@ export const startOfflineJournal = (options: OfflineJournalOptions) => {
     yield* identityKey.write(made).pipe(Effect.ignore);
     return made;
   });
-  const runtime = ManagedRuntime.make(
-    Layer.unwrap(
-      Effect.map(identity, (identity) =>
-        deviceJournal({
-          identity,
-          journal: EventJournal.layerIndexedDb({
-            database: `teak-sync-${options.userId}`,
-          }),
-        })
-      )
-    ).pipe(Layer.merge(Socket.layerWebSocketConstructorGlobal))
+  // Opened by whichever needs it first; a write meanwhile waits for it.
+  const services = yield* Effect.cached(
+    Layer.buildWithScope(
+      Layer.unwrap(
+        Effect.map(identity, (identity) =>
+          deviceJournal({
+            identity,
+            journal: EventJournal.layerIndexedDb({
+              database: `teak-sync-${options.userId}`,
+            }),
+          })
+        )
+      ).pipe(Layer.merge(Socket.layerWebSocketConstructorGlobal)),
+      yield* Effect.scope
+    )
   );
-  const kicks = Effect.runSync(Queue.sliding<void>(1));
+  const kicks = yield* Queue.sliding<void>(1);
   const kick = Effect.asVoid(Queue.offer(kicks, undefined));
 
   const syncing = Effect.gen(function* () {
@@ -77,7 +77,7 @@ export const startOfflineJournal = (options: OfflineJournalOptions) => {
       return yield* Effect.fail("unsent" as const);
     }
     yield* unsentKey.write(false).pipe(Effect.ignore);
-    yield* Effect.sync(options.onSynced);
+    yield* options.onSynced;
   }).pipe(Effect.retry(RETRY));
 
   const loop = Effect.forever(
@@ -85,30 +85,20 @@ export const startOfflineJournal = (options: OfflineJournalOptions) => {
   );
 
   const write = (event: SyncEvent) =>
-    Effect.flatMap(runtime.contextEffect, (context) =>
+    Effect.flatMap(services, (context) =>
       journalWrite(event).pipe(Effect.provide(context))
     ).pipe(
       Effect.andThen(unsentKey.write(true).pipe(Effect.ignore)),
       Effect.andThen(kick)
     );
 
-  const onOnline = () => Effect.runFork(kick);
-  const fiber = runtime.runFork(
-    Effect.gen(function* () {
-      const unsent = yield* unsentKey.read;
-      if (Option.getOrElse(unsent, () => false)) {
-        yield* kick;
-      }
-      return yield* loop;
-    })
-  );
-  window.addEventListener("online", onOnline);
-  const close = options.open({ write });
-  return () => {
-    close();
-    window.removeEventListener("online", onOnline);
-    Effect.runFork(
-      Fiber.interrupt(fiber).pipe(Effect.andThen(runtime.disposeEffect))
-    );
-  };
-};
+  yield* listen(window, "online", () => {
+    Queue.offerUnsafe(kicks, undefined);
+  });
+  yield* resource(() => options.open({ write }));
+  const unsent = yield* unsentKey.read;
+  if (Option.getOrElse(unsent, () => false)) {
+    yield* kick;
+  }
+  return yield* Effect.provideContext(loop, yield* services);
+});

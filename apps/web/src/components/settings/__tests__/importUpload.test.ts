@@ -1,143 +1,105 @@
-import { describe, expect, mock, test } from "bun:test";
-import { Effect } from "effect";
-import { isAbortError, runUpload } from "@/lib/upload/pipeline";
+import { afterEach, describe, expect, mock, test } from "bun:test";
+import { it } from "@teak/effect-test";
+import { Cause, Effect, Exit, Fiber } from "effect";
 import { importState } from "../ImportSection";
-import { sendImportParts } from "../importUpload";
+import { sendImportParts, type UploadPlan } from "../importUpload";
 
-const putParts = (
-  file: File,
-  plan: Parameters<typeof sendImportParts>[1],
-  onProgress: (percent: number) => void,
-  signal: AbortSignal,
-  recordPart: (part: unknown) => Promise<unknown>
-) =>
-  runUpload(
-    sendImportParts(file, plan, onProgress, (part) =>
-      Effect.tryPromise({ try: () => recordPart(part), catch: (e) => e })
-    ),
-    signal
+const originalFetch = globalThis.fetch;
+afterEach(() => {
+  globalThis.fetch = originalFetch;
+});
+
+const answering = (
+  answer: (url: string, init?: RequestInit) => Promise<Response>
+) => {
+  const fetched = mock((input: string | URL | Request, init?: RequestInit) =>
+    answer(String(input), init)
   );
-
-describe("sendImportParts", () => {
-  test("aborts and drains sibling uploads after the first failure", async () => {
-    const originalFetch = globalThis.fetch;
-    const siblings: AbortSignal[] = [];
-    const uploadFetch = mock(
-      (_url: string | URL | Request, init?: RequestInit) => {
-        if (String(_url).endsWith("/1")) {
-          return Promise.resolve(new Response(null, { status: 500 }));
-        }
-        if (init?.signal) {
-          siblings.push(init.signal);
-        }
-        return new Promise<Response>((_resolve, reject) => {
-          init?.signal?.addEventListener("abort", () => {
-            reject(new DOMException("Aborted", "AbortError"));
-          });
-        });
-      }
-    );
-    globalThis.fetch = uploadFetch as typeof fetch;
-
-    try {
-      await expect(
-        putParts(
-          new File([new Uint8Array([1, 2, 3])], "bookmarks.html"),
-          {
-            jobId: "job",
-            partSize: 1,
-            parts: [1, 2, 3].map((partNumber) => ({
-              partNumber,
-              url: `https://uploads.example/${partNumber}`,
-            })),
-            uploadedParts: [],
-          },
-          mock(),
-          new AbortController().signal,
-          mock()
-        )
-      ).rejects.toThrow("Upload failed with status 500");
-      expect(uploadFetch).toHaveBeenCalledTimes(5);
-      expect(siblings).toHaveLength(2);
-      expect(siblings.every((signal) => signal.aborted)).toBe(true);
-    } finally {
-      globalThis.fetch = originalFetch;
+  globalThis.fetch = fetched as unknown as typeof fetch;
+  return fetched;
+};
+/** An answer that never comes, unless the request is stopped. */
+const stalled = (signals: AbortSignal[], init?: RequestInit) =>
+  new Promise<Response>((_resolve, reject) => {
+    if (init?.signal) {
+      signals.push(init.signal);
     }
+    init?.signal?.addEventListener("abort", () => {
+      reject(new DOMException("Aborted", "AbortError"));
+    });
   });
 
-  test("cancelling stops every part in flight and reads as a cancel", async () => {
-    const originalFetch = globalThis.fetch;
-    const inFlight: AbortSignal[] = [];
-    globalThis.fetch = mock(
-      (_url: string | URL | Request, init?: RequestInit) =>
-        new Promise<Response>((_resolve, reject) => {
-          if (init?.signal) {
-            inFlight.push(init.signal);
-          }
-          init?.signal?.addEventListener("abort", () => {
-            reject(new DOMException("Aborted", "AbortError"));
-          });
-        })
-    ) as unknown as typeof fetch;
-    const upload = new AbortController();
-    const recordPart = mock(() => Promise.resolve(null));
+const fileOf = (bytes: number) =>
+  new File([new Uint8Array(bytes)], "bookmarks.html");
+const planOf = (
+  partNumbers: number[],
+  uploadedParts: number[] = []
+): UploadPlan => ({
+  jobId: "job",
+  partSize: 1,
+  parts: partNumbers.map((partNumber) => ({
+    partNumber,
+    url: `https://uploads.example/${partNumber}`,
+  })),
+  uploadedParts,
+});
+const progress = () => mock((_percent: number) => Effect.void);
+const recorder = () => mock((_part: unknown) => Effect.succeed(null));
 
-    try {
-      const sending = putParts(
-        new File([new Uint8Array([1, 2])], "bookmarks.html"),
-        {
-          jobId: "job",
-          partSize: 1,
-          parts: [1, 2].map((partNumber) => ({
-            partNumber,
-            url: `https://uploads.example/${partNumber}`,
-          })),
-          uploadedParts: [],
-        },
-        mock(),
-        upload.signal,
-        recordPart
+describe("sendImportParts", () => {
+  it.live("aborts and drains sibling uploads after the first failure", () =>
+    Effect.gen(function* () {
+      const siblings: AbortSignal[] = [];
+      const fetched = answering((url, init) =>
+        url.endsWith("/1")
+          ? Promise.resolve(new Response(null, { status: 500 }))
+          : stalled(siblings, init)
       );
-      await Promise.resolve();
-      upload.abort();
-      const error = await sending.then(
-        () => null,
-        (caught: unknown) => caught
+      const failed = yield* Effect.flip(
+        sendImportParts(fileOf(3), planOf([1, 2, 3]), progress(), recorder())
       );
-      expect(isAbortError(error)).toBe(true);
+      expect(failed).toMatchObject({
+        message: "Upload failed with status 500",
+      });
+      expect(fetched).toHaveBeenCalledTimes(5);
+      expect(siblings).toHaveLength(2);
+      expect(siblings.every((signal) => signal.aborted)).toBe(true);
+    })
+  );
+
+  it.live("cancelling stops every part in flight and reads as a cancel", () =>
+    Effect.gen(function* () {
+      const inFlight: AbortSignal[] = [];
+      answering((_url, init) => stalled(inFlight, init));
+      const recordPart = recorder();
+      const sending = yield* Effect.forkChild(
+        sendImportParts(fileOf(2), planOf([1, 2]), progress(), recordPart)
+      );
+      yield* Effect.sleep(5);
+      yield* Fiber.interrupt(sending);
+      const exit = yield* Fiber.await(sending);
+      expect(Exit.isFailure(exit) && Cause.hasInterruptsOnly(exit.cause)).toBe(
+        true
+      );
       expect(inFlight).toHaveLength(2);
       expect(inFlight.every((signal) => signal.aborted)).toBe(true);
       expect(recordPart).not.toHaveBeenCalled();
-    } finally {
-      globalThis.fetch = originalFetch;
-    }
-  });
+    })
+  );
 
-  test("retries transient multipart upload failures", async () => {
-    const originalFetch = globalThis.fetch;
-    const uploadFetch = mock()
-      .mockResolvedValueOnce(new Response(null, { status: 503 }))
-      .mockResolvedValueOnce(
-        new Response(null, { status: 200, headers: { ETag: '"part-1"' } })
+  it.live("retries transient multipart upload failures", () =>
+    Effect.gen(function* () {
+      const answers = [
+        new Response(null, { status: 503 }),
+        new Response(null, { headers: { ETag: '"part-1"' }, status: 200 }),
+      ];
+      const fetched = answering(() =>
+        Promise.resolve(answers.shift() ?? Response.error())
       );
-    globalThis.fetch = uploadFetch as typeof fetch;
-    const onProgress = mock();
-    const recordPart = mock(() => Promise.resolve(null));
-
-    try {
-      await putParts(
-        new File([new Uint8Array([1])], "bookmarks.html"),
-        {
-          jobId: "job",
-          partSize: 1,
-          parts: [{ partNumber: 1, url: "https://uploads.example/1" }],
-          uploadedParts: [],
-        },
-        onProgress,
-        new AbortController().signal,
-        recordPart
-      );
-      expect(uploadFetch).toHaveBeenCalledTimes(2);
+      const onProgress = progress();
+      const recordPart = recorder();
+      yield* sendImportParts(fileOf(1), planOf([1]), onProgress, recordPart);
+      expect(fetched).toHaveBeenCalledTimes(2);
       expect(recordPart).toHaveBeenCalledWith({
         etag: '"part-1"',
         partNumber: 1,
@@ -145,69 +107,44 @@ describe("sendImportParts", () => {
       });
       expect(onProgress).toHaveBeenCalledWith(0);
       expect(onProgress).toHaveBeenCalledWith(100);
-    } finally {
-      globalThis.fetch = originalFetch;
-    }
-  });
+    })
+  );
 
-  test("refuses an uploaded part whose ETag is unreadable, so it is never recorded", async () => {
-    const originalFetch = globalThis.fetch;
-    globalThis.fetch = mock(() =>
-      Promise.resolve(new Response(null, { status: 204 }))
-    ) as unknown as typeof fetch;
-    const recordPart = mock(() => Promise.resolve(null));
+  it.live(
+    "refuses an uploaded part whose ETag is unreadable, so it is never recorded",
+    () =>
+      Effect.gen(function* () {
+        answering(() => Promise.resolve(new Response(null, { status: 204 })));
+        const recordPart = recorder();
+        const failed = yield* Effect.flip(
+          sendImportParts(fileOf(1), planOf([1]), progress(), recordPart)
+        );
+        expect(failed).toMatchObject({
+          message: "Upload part 1 returned no ETag",
+        });
+        expect(recordPart).not.toHaveBeenCalled();
+      })
+  );
 
-    try {
-      await expect(
-        putParts(
-          new File([new Uint8Array([1])], "bookmarks.html"),
-          {
-            jobId: "job",
-            partSize: 1,
-            parts: [{ partNumber: 1, url: "https://uploads.example/1" }],
-            uploadedParts: [],
-          },
-          mock(),
-          new AbortController().signal,
-          recordPart
-        )
-      ).rejects.toThrow("Upload part 1 returned no ETag");
-      expect(recordPart).not.toHaveBeenCalled();
-    } finally {
-      globalThis.fetch = originalFetch;
-    }
-  });
-
-  test("a resumed upload counts recorded parts and only counts a new part once it is recorded", async () => {
-    const originalFetch = globalThis.fetch;
-    globalThis.fetch = mock(() =>
-      Promise.resolve(
-        new Response(null, { status: 200, headers: { ETag: '"part-2"' } })
-      )
-    ) as unknown as typeof fetch;
-    const onProgress = mock();
-    const recordPart = mock(() => Promise.reject(new Error("offline")));
-
-    try {
-      await expect(
-        putParts(
-          new File([new Uint8Array([1, 2])], "bookmarks.html"),
-          {
-            jobId: "job",
-            partSize: 1,
-            parts: [{ partNumber: 2, url: "https://uploads.example/2" }],
-            uploadedParts: [1],
-          },
-          onProgress,
-          new AbortController().signal,
-          recordPart
-        )
-      ).rejects.toThrow("offline");
-      expect(onProgress.mock.calls).toEqual([[50]]);
-    } finally {
-      globalThis.fetch = originalFetch;
-    }
-  });
+  it.live(
+    "a resumed upload counts recorded parts and only counts a new part once it is recorded",
+    () =>
+      Effect.gen(function* () {
+        answering(() =>
+          Promise.resolve(
+            new Response(null, { headers: { ETag: '"part-2"' }, status: 200 })
+          )
+        );
+        const onProgress = progress();
+        const failed = yield* Effect.flip(
+          sendImportParts(fileOf(2), planOf([2], [1]), onProgress, () =>
+            Effect.fail(new Error("offline"))
+          )
+        );
+        expect(failed).toMatchObject({ message: "offline" });
+        expect(onProgress.mock.calls).toEqual([[50]]);
+      })
+  );
 });
 
 describe("importState", () => {

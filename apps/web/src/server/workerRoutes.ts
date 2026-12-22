@@ -15,7 +15,7 @@ import {
   fromOwnPage,
   sessionTokenResponse,
 } from "./sessionToken";
-import { configureWorkos } from "./workos";
+import { configuredWorkos } from "./workos";
 
 /**
  * Ends the session and answers WorkOS's logout URL, which comes back to the
@@ -27,8 +27,8 @@ import { configureWorkos } from "./workos";
 const signOut = (request: Request, session: RequestSession) =>
   fromOwnPage(
     request,
-    Effect.suspend(() =>
-      endSession(session, new URL("/", configureWorkos().origin).toString())
+    Effect.flatMap(configuredWorkos, ({ origin }) =>
+      endSession(session, new URL("/", origin).toString())
     ).pipe(Effect.map((url) => answer({ url })))
   );
 
@@ -38,7 +38,7 @@ const handlers = (request: Request, session: RequestSession) =>
     SessionToken: { POST: () => sessionTokenResponse(request, session) },
     Share: {
       GET: () => Effect.sync(() => handleShareVisit(request)),
-      POST: () => Effect.promise(() => handleShareAction(request)),
+      POST: () => handleShareAction(request),
     },
     SignIn: { GET: () => workosAuthStart(request, "sign-in", session) },
     SignOut: { POST: () => signOut(request, session) },

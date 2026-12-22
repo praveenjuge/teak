@@ -1,4 +1,4 @@
-import { Clock, Data, Effect, Fiber, Option, Schema } from "effect";
+import { Clock, Data, Effect, Fiber, FiberSet, Option, Schema } from "effect";
 import { FetchHttpClient, HttpClient, HttpClientResponse } from "effect/http";
 import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import {
@@ -109,7 +109,7 @@ export const keepSession = Effect.fnUntraced(function* ({
 }) {
   const registry = yield* AtomRegistry.AtomRegistry;
   const scope = yield* Effect.scope;
-  const fork = Effect.runForkWith(yield* Effect.context());
+  const run = yield* FiberSet.makeRuntime<never>();
   const change = (changes: Partial<PageSession>) =>
     registry.update(sessionAtom, (session) => ({ ...session, ...changes }));
   const update = (changes: Partial<PageSession>) =>
@@ -225,7 +225,7 @@ export const keepSession = Effect.fnUntraced(function* ({
   yield* Effect.forkScoped(source({ forceRefresh: false }));
 
   const wake = () => {
-    fork(Effect.ignore(current));
+    run(Effect.ignore(current));
   };
   yield* listen(document, "visibilitychange", () => {
     if (document.visibilityState === "visible") {

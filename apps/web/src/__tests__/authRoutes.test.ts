@@ -1,4 +1,5 @@
 import { afterAll, afterEach, describe, expect, test } from "bun:test";
+import { it, runTest } from "@teak/effect-test";
 import { Effect, Option } from "effect";
 import { FetchHttpClient } from "effect/http";
 import { workosEntryRedirect } from "@/lib/auth-entry";
@@ -36,7 +37,7 @@ describe("the sign-in origin", () => {
     "https://evil.example/callback?code=old",
     "http://localhost:9999/sign-in",
   ])("denies %s, outside the configured deployment", (url) => {
-    const response = signInGuard(new Request(url));
+    const response = Effect.runSync(signInGuard(new Request(url)));
     expect(response?.status).toBe(400);
     expect(response?.headers.get("location")).toBeNull();
   });
@@ -46,11 +47,15 @@ describe("the sign-in origin", () => {
     "/app/settings?tab=account",
     "/app/callback?code=a&state=b",
   ])("lets the app's own origin reach %s", (path) => {
-    expect(signInGuard(new Request(`http://localhost:3142${path}`))).toBe(null);
+    expect(
+      Effect.runSync(signInGuard(new Request(`http://localhost:3142${path}`)))
+    ).toBe(null);
   });
 
   test.each(["/app/share"])("lets %s answer from any origin", (path) => {
-    expect(signInGuard(new Request(`https://teak.test${path}`))).toBe(null);
+    expect(
+      Effect.runSync(signInGuard(new Request(`https://teak.test${path}`)))
+    ).toBe(null);
   });
 });
 
@@ -120,12 +125,12 @@ describe("the /ingest analytics proxy", () => {
   const proxy = (path: string, init?: RequestInit) => {
     forwarded.length = 0;
     inits.length = 0;
-    return Effect.runPromise(
-      analyticsProxy(new Request(`http://localhost:3142${path}`, init)).pipe(
-        Effect.map(Option.getOrNull),
-        Effect.provide(FetchHttpClient.layer),
-        Effect.provideService(FetchHttpClient.Fetch, posthog)
-      )
+    return analyticsProxy(
+      new Request(`http://localhost:3142${path}`, init)
+    ).pipe(
+      Effect.map(Option.getOrNull),
+      Effect.provide(FetchHttpClient.layer),
+      Effect.provideService(FetchHttpClient.Fetch, posthog)
     );
   };
 
@@ -139,50 +144,69 @@ describe("the /ingest analytics proxy", () => {
       "/app/ingest/array/phc_x/config",
       "https://us-assets.i.posthog.com/array/phc_x/config",
     ],
-  ])(
-    "forwards %s to PostHog without the session cookie",
-    async (path, target) => {
-      const response = await proxy(path, {
-        headers: { cookie: "wos-session=secret", "user-agent": "test" },
-      });
-      expect(await response?.text()).toBe("ok");
-      expect(forwarded.map((request) => request.url)).toEqual([target]);
-      expect(forwarded[0]?.headers.get("cookie")).toBeNull();
-      expect(forwarded[0]?.headers.get("user-agent")).toBe("test");
-    }
+  ])("forwards %s to PostHog without the session cookie", (path, target) =>
+    runTest(
+      Effect.scoped(
+        Effect.gen(function* () {
+          const response = yield* proxy(path, {
+            headers: { cookie: "wos-session=secret", "user-agent": "test" },
+          });
+          expect(yield* Effect.promise(() => response?.text())).toBe("ok");
+          expect(forwarded.map((request) => request.url)).toEqual([target]);
+          expect(forwarded[0]?.headers.get("cookie")).toBeNull();
+          expect(forwarded[0]?.headers.get("user-agent")).toBe("test");
+        })
+      )
+    )
   );
 
-  test("forwards an event's body", async () => {
-    await proxy("/app/ingest/e/", { method: "POST", body: '{"event":"x"}' });
-    expect(forwarded[0]?.method).toBe("POST");
-    expect(await forwarded[0]?.text()).toBe('{"event":"x"}');
-  });
-
-  test("hands PostHog's redirects back instead of following them", async () => {
-    answer = () => Response.redirect("https://us.posthog.com/x", 302);
-    try {
-      const response = await proxy("/app/ingest/decide/");
-      expect(response?.status).toBe(302);
-      expect(response?.headers.get("location")).toBe(
-        "https://us.posthog.com/x"
+  it.live("forwards an event's body", () =>
+    Effect.gen(function* () {
+      yield* proxy("/app/ingest/e/", { method: "POST", body: '{"event":"x"}' });
+      expect(forwarded[0]?.method).toBe("POST");
+      expect(yield* Effect.promise(() => forwarded[0]?.text())).toBe(
+        '{"event":"x"}'
       );
-      expect(inits[0]?.redirect).toBe("manual");
-      expect(forwarded[0]?.headers.get("traceparent")).toBeNull();
-    } finally {
-      answer = () => new Response("ok");
-    }
-  });
+    })
+  );
+
+  it.live("hands PostHog's redirects back instead of following them", () =>
+    Effect.gen(function* () {
+      answer = () => Response.redirect("https://us.posthog.com/x", 302);
+      yield* Effect.gen(function* () {
+        const response = yield* proxy("/app/ingest/decide/");
+        expect(response?.status).toBe(302);
+        expect(response?.headers.get("location")).toBe(
+          "https://us.posthog.com/x"
+        );
+        expect(inits[0]?.redirect).toBe("manual");
+        expect(forwarded[0]?.headers.get("traceparent")).toBeNull();
+      }).pipe(
+        Effect.ensuring(
+          Effect.sync(() => {
+            answer = () => new Response("ok");
+          })
+        )
+      );
+    })
+  );
 
   test.each([
     "/app/ingest//evil.example/steal",
     "/app/ingest//16909060/x",
     "/app/ingest/%5Cevil.example/x",
-  ])("keeps %s on PostHog's host", async (path) => {
-    await proxy(path);
-    expect(forwarded.map((request) => new URL(request.url).origin)).toEqual([
-      "https://us.i.posthog.com",
-    ]);
-  });
+  ])("keeps %s on PostHog's host", (path) =>
+    runTest(
+      Effect.scoped(
+        Effect.gen(function* () {
+          yield* proxy(path);
+          expect(
+            forwarded.map((request) => new URL(request.url).origin)
+          ).toEqual(["https://us.i.posthog.com"]);
+        })
+      )
+    )
+  );
 
   test.each([
     "/app/",
@@ -190,10 +214,16 @@ describe("the /ingest analytics proxy", () => {
     "/app/ingestion",
     "/app/ingest",
     "/ingest/e/",
-  ])("leaves %s to the app", async (path) => {
-    expect(await proxy(path)).toBeNull();
-    expect(forwarded).toEqual([]);
-  });
+  ])("leaves %s to the app", (path) =>
+    runTest(
+      Effect.scoped(
+        Effect.gen(function* () {
+          expect(yield* proxy(path)).toBeNull();
+          expect(forwarded).toEqual([]);
+        })
+      )
+    )
+  );
 });
 
 describe("response headers", () => {

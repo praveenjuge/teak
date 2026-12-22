@@ -2,20 +2,16 @@ import { Effect, Schema } from "effect";
 import * as Component from "effect/ui/Component";
 import * as Html from "effect/ui/html/Html";
 import { libraryShortcuts } from "@/lib/libraryShortcuts";
-import { onlineRetry } from "@/lib/onlineRetry";
+import { loadPart } from "@/lib/loadPart";
 import { whenIdle } from "@/lib/scoped";
 import { Overlays } from "@/lib/shortcutsList";
 import { ShortcutsDialog } from "./ShortcutsDialog";
 
-const loadPalette = Effect.map(
-  Effect.tryPromise(() => import("../command-palette/CommandPalette")).pipe(
-    Effect.retry(onlineRetry)
-  ),
-  (module) => module.CommandPalette
-);
-
 const Palette = Component.lazy("CommandPalette", () =>
-  Effect.runPromise(loadPalette)
+  loadPart(
+    () => import("../command-palette/CommandPalette"),
+    (module) => module.CommandPalette
+  )
 );
 
 /**
@@ -24,7 +20,7 @@ const Palette = Component.lazy("CommandPalette", () =>
  */
 export const shortcutServices = Effect.andThen(
   libraryShortcuts,
-  whenIdle(loadPalette)
+  whenIdle(Effect.tryPromise(Palette.preload))
 );
 
 /** The command palette and the list of shortcuts. */

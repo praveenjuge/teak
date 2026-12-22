@@ -4,8 +4,7 @@ import { MANUAL_CLOSE_TOAST_OPTIONS } from "@/constants/toast";
 import type { AppServices } from "@/lib/appStore/ui";
 import { currentTranslations } from "@/lib/i18n";
 import { fire } from "@/lib/scoped";
-
-import { readNow, removeNow, storedKey, Text, writeNow } from "@/lib/storage";
+import { storedKey, Text } from "@/lib/storage";
 import { enqueueFiles } from "@/lib/upload/uploads";
 import { discardSharedFiles, takeSharedFiles } from "./sharedFiles";
 
@@ -16,17 +15,6 @@ const isInstalledAppWindow = () =>
 const shareStorage = () => (typeof caches === "undefined" ? undefined : caches);
 
 const pendingShare = storedKey("session", "teak:pending-share", Text);
-
-const readPendingShare = (): string | null =>
-  Option.getOrNull(readNow(pendingShare));
-
-const rememberPendingShare = (id: string | null) => {
-  if (id) {
-    writeNow(pendingShare, id);
-  } else {
-    removeNow(pendingShare);
-  }
-};
 
 const offerSharedFiles = (shareId: string) =>
   Effect.gen(function* () {
@@ -39,7 +27,7 @@ const offerSharedFiles = (shareId: string) =>
       Effect.orElseSucceed(() => null)
     );
     if (!files) {
-      rememberPendingShare(null);
+      yield* Effect.ignore(pendingShare.remove);
       toast.error(t("sharedFilesMissing"));
       return;
     }
@@ -47,22 +35,26 @@ const offerSharedFiles = (shareId: string) =>
       yield* enqueueFiles(files);
       return;
     }
-    rememberPendingShare(shareId);
-    const settle = () => {
-      rememberPendingShare(null);
-      fire(Effect.ignore(discardSharedFiles(storage, shareId)));
-    };
+    yield* Effect.ignore(pendingShare.write(shareId));
+    const settle = Effect.andThen(
+      Effect.ignore(pendingShare.remove),
+      Effect.ignore(discardSharedFiles(storage, shareId))
+    );
     toast(t("sharedFilesConfirm", { count: files.length }), {
       ...MANUAL_CLOSE_TOAST_OPTIONS,
       action: {
         label: words("common")("save"),
         onClick: () => {
-          settle();
-          fire(Effect.provideContext(enqueueFiles(files), services));
+          fire(
+            Effect.andThen(
+              Effect.provideContext(enqueueFiles(files), services),
+              settle
+            )
+          );
         },
       },
       id: `shared-files-${shareId}`,
-      onDismiss: settle,
+      onDismiss: () => fire(settle),
     });
   });
 
@@ -71,9 +63,9 @@ const offerSharedFiles = (shareId: string) =>
  * ones someone was asked about before the page reloaded.
  */
 export const takeSharedFilesFor = (id: string | null) =>
-  Effect.suspend(() => {
-    const shareId = id ?? readPendingShare();
-    return shareId
-      ? Effect.asVoid(Effect.forkDetach(offerSharedFiles(shareId)))
-      : Effect.void;
+  Effect.gen(function* () {
+    const shareId = id ?? Option.getOrNull(yield* pendingShare.read);
+    if (shareId) {
+      yield* Effect.forkDetach(offerSharedFiles(shareId));
+    }
   });

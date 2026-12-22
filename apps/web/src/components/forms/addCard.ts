@@ -1,11 +1,11 @@
-import { Effect } from "effect";
+import { Effect, Fiber } from "effect";
 import * as Atom from "effect/reactivity/Atom";
 import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { dataOf } from "@/lib/appStore/store";
 import type { AppServices } from "@/lib/appStore/ui";
 import { handleLibraryCommand } from "@/lib/libraryCommands";
 import { runAppCommand } from "@/lib/runAppCommand";
-import { fire } from "@/lib/scoped";
+import { fire, heard, resource } from "@/lib/scoped";
 import { uploadAcceptAttribute } from "@/lib/upload/fileDrop";
 import { enqueueFiles, uploadsAtom } from "@/lib/upload/uploads";
 import { accountAtom, savePrompts } from "./composerState";
@@ -20,21 +20,24 @@ export const addStateAtom = Atom.make((get) => {
   };
 });
 
-const chosenFiles = Effect.callback<File[]>((resume) => {
+const chosenFiles = Effect.gen(function* () {
   const input = document.createElement("input");
   input.type = "file";
   input.accept = uploadAcceptAttribute();
   input.multiple = true;
   input.style.display = "none";
-  const done = () => {
-    input.remove();
-    resume(Effect.succeed([...(input.files ?? [])]));
-  };
-  input.addEventListener("cancel", done, { once: true });
-  input.addEventListener("change", done, { once: true });
-  document.body.appendChild(input);
+  const answered = yield* Effect.raceFirst(
+    heard(input, "cancel"),
+    heard(input, "change")
+  ).pipe(Effect.forkScoped({ startImmediately: true }));
+  yield* resource(() => {
+    document.body.appendChild(input);
+    return () => input.remove();
+  });
   input.click();
-});
+  yield* Fiber.join(answered);
+  return [...(input.files ?? [])];
+}).pipe(Effect.scoped);
 
 const pickFiles = Effect.gen(function* () {
   if (dataOf(yield* Atom.get(accountAtom))?.canCreateCard === false) {

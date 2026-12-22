@@ -1,5 +1,7 @@
-import { afterEach, expect, mock, test } from "bun:test";
+import { afterEach, expect, mock } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
+import { it } from "@teak/effect-test";
+import { Effect } from "effect";
 import type { Page } from "@/__tests__/helpers/page";
 
 if (!GlobalRegistrator.isRegistered) {
@@ -21,18 +23,22 @@ const EXPIRED =
   "https://files.teakvault.com/__images/v1/grid/u/c/a.jpg?sig=old";
 let root: Page | undefined;
 
-afterEach(async () => {
-  await act(() => root?.close());
-  root = undefined;
-  document.body.innerHTML = "";
-  refresh.mockClear();
-});
+afterEach(() =>
+  Effect.runPromise(
+    Effect.gen(function* () {
+      yield* act(() => root?.close());
+      root = undefined;
+      document.body.innerHTML = "";
+      refresh.mockClear();
+    })
+  )
+);
 
-async function renderImage() {
+const renderImage = Effect.fnUntraced(function* () {
   const container = document.createElement("div");
   document.body.append(container);
   root = openPage(container, transport.client);
-  await act(() =>
+  yield* act(() =>
     root?.show(
       draw(MediaImage, {
         alt: "A fern",
@@ -46,31 +52,39 @@ async function renderImage() {
     )
   );
   return container;
-}
+});
 
 const failToLoad = (container: HTMLElement) =>
-  act(async () => {
-    container.querySelector("img")?.dispatchEvent(new Event("error"));
-    await Promise.resolve();
-  });
+  act(() =>
+    Effect.gen(function* () {
+      container.querySelector("img")?.dispatchEvent(new Event("error"));
+      yield* Effect.promise(() => Promise.resolve());
+    })
+  );
 
-test("an expired image asks once for a fresh URL of the same rendition", async () => {
-  const container = await renderImage();
-  await failToLoad(container);
+it.live(
+  "an expired image asks once for a fresh URL of the same rendition",
+  () =>
+    Effect.gen(function* () {
+      const container = yield* renderImage();
+      yield* failToLoad(container);
 
-  expect(refresh.mock.calls[0]?.[0]).toEqual({
-    body: { rendition: "grid", url: EXPIRED },
-    params: { cardId: "card_1" },
-  });
-  const image = container.querySelector("img");
-  expect(image?.getAttribute("src")).toBe(`${FRESH}&teak_retry=1`);
-});
+      expect(refresh.mock.calls[0]?.[0]).toEqual({
+        body: { rendition: "grid", url: EXPIRED },
+        params: { cardId: "card_1" },
+      });
+      const image = container.querySelector("img");
+      expect(image?.getAttribute("src")).toBe(`${FRESH}&teak_retry=1`);
+    })
+);
 
-test("an image that still fails after the fresh URL goes blank", async () => {
-  const container = await renderImage();
-  await failToLoad(container);
-  await failToLoad(container);
+it.live("an image that still fails after the fresh URL goes blank", () =>
+  Effect.gen(function* () {
+    const container = yield* renderImage();
+    yield* failToLoad(container);
+    yield* failToLoad(container);
 
-  expect(refresh).toHaveBeenCalledTimes(1);
-  expect(container.querySelector("img")).toBeNull();
-});
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(container.querySelector("img")).toBeNull();
+  })
+);

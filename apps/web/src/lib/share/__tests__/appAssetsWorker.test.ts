@@ -1,4 +1,6 @@
 import { describe, expect, test } from "bun:test";
+import { it } from "@teak/effect-test";
+import { Effect } from "effect";
 import { APP_ASSETS_LIMIT, APP_ASSETS_MESSAGE } from "../appAssets";
 import { shareWorkerSource } from "../shareWorker";
 
@@ -65,7 +67,7 @@ const startWorker = (stale = false) => {
     });
     return response;
   };
-  const post = async (data: unknown) => {
+  const post = Effect.fnUntraced(function* (data: unknown) {
     let done: Promise<unknown> = Promise.resolve();
     listeners.get("message")?.({
       data,
@@ -73,8 +75,8 @@ const startWorker = (stale = false) => {
         done = value;
       },
     });
-    await done;
-  };
+    yield* Effect.promise(() => done);
+  });
   const kept = () =>
     [...(caches.get("teak-app-assets-v1")?.keys() ?? [])].map(
       (url) => new URL(url).pathname
@@ -82,31 +84,45 @@ const startWorker = (stale = false) => {
   return { fetched, kept, post, request };
 };
 
-const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+const settle = () => Effect.sleep(1);
 
 describe("the app's files in the service worker", () => {
-  test("answer from its cache once they've been fetched", async () => {
-    const worker = startWorker();
-    const first = await worker.request("/app/assets/index-A1.js");
-    expect(await first?.text()).toBe(
-      `code of ${ORIGIN}/app/assets/index-A1.js`
-    );
-    await settle();
-    const again = await worker.request("/app/assets/index-A1.js");
-    expect(await again?.text()).toBe(
-      `code of ${ORIGIN}/app/assets/index-A1.js`
-    );
-    expect(worker.fetched).toEqual(["/app/assets/index-A1.js"]);
-  });
+  it.live("answer from its cache once they've been fetched", () =>
+    Effect.gen(function* () {
+      const worker = startWorker();
+      const first = yield* Effect.promise(() =>
+        worker.request("/app/assets/index-A1.js")
+      );
+      expect(yield* Effect.promise(() => first?.text())).toBe(
+        `code of ${ORIGIN}/app/assets/index-A1.js`
+      );
+      yield* settle();
+      const again = yield* Effect.promise(() =>
+        worker.request("/app/assets/index-A1.js")
+      );
+      expect(yield* Effect.promise(() => again?.text())).toBe(
+        `code of ${ORIGIN}/app/assets/index-A1.js`
+      );
+      expect(worker.fetched).toEqual(["/app/assets/index-A1.js"]);
+    })
+  );
 
-  test("a cached 404 is revalidated once and the recovered file is kept", async () => {
-    const worker = startWorker(true);
-    const path = "/app/assets/lazy-A.js";
-    expect((await worker.request(path))?.status).toBe(200);
-    await settle();
-    expect((await worker.request(path))?.status).toBe(200);
-    expect(worker.fetched).toEqual([path, path]);
-  });
+  it.live(
+    "a cached 404 is revalidated once and the recovered file is kept",
+    () =>
+      Effect.gen(function* () {
+        const worker = startWorker(true);
+        const path = "/app/assets/lazy-A.js";
+        expect(
+          (yield* Effect.promise(() => worker.request(path)))?.status
+        ).toBe(200);
+        yield* settle();
+        expect(
+          (yield* Effect.promise(() => worker.request(path)))?.status
+        ).toBe(200);
+        expect(worker.fetched).toEqual([path, path]);
+      })
+  );
 
   test("leaves pages, the API and other origins to the network", () => {
     const worker = startWorker();
@@ -116,41 +132,45 @@ describe("the app's files in the service worker", () => {
     expect(worker.kept()).toEqual([]);
   });
 
-  test("keeps the files a page loaded before the worker ran", async () => {
-    const worker = startWorker();
-    await worker.post({
-      type: APP_ASSETS_MESSAGE,
-      urls: [
-        `${ORIGIN}/app/assets/react-B2.js`,
-        `${ORIGIN}/app/assets/globals-C3.css`,
-        "https://elsewhere.test/app/assets/x.js",
-        `${ORIGIN}/app/`,
-        42,
-      ],
-    });
-    expect(worker.kept()).toEqual([
-      "/app/assets/react-B2.js",
-      "/app/assets/globals-C3.css",
-    ]);
-    await worker.post({
-      type: APP_ASSETS_MESSAGE,
-      urls: [`${ORIGIN}/app/assets/react-B2.js`],
-    });
-    expect(worker.fetched).toEqual([
-      "/app/assets/react-B2.js",
-      "/app/assets/globals-C3.css",
-    ]);
-  });
+  it.live("keeps the files a page loaded before the worker ran", () =>
+    Effect.gen(function* () {
+      const worker = startWorker();
+      yield* worker.post({
+        type: APP_ASSETS_MESSAGE,
+        urls: [
+          `${ORIGIN}/app/assets/react-B2.js`,
+          `${ORIGIN}/app/assets/globals-C3.css`,
+          "https://elsewhere.test/app/assets/x.js",
+          `${ORIGIN}/app/`,
+          42,
+        ],
+      });
+      expect(worker.kept()).toEqual([
+        "/app/assets/react-B2.js",
+        "/app/assets/globals-C3.css",
+      ]);
+      yield* worker.post({
+        type: APP_ASSETS_MESSAGE,
+        urls: [`${ORIGIN}/app/assets/react-B2.js`],
+      });
+      expect(worker.fetched).toEqual([
+        "/app/assets/react-B2.js",
+        "/app/assets/globals-C3.css",
+      ]);
+    })
+  );
 
-  test("keeps at most the limit, dropping the oldest", async () => {
-    const worker = startWorker();
-    const urls = Array.from(
-      { length: APP_ASSETS_LIMIT + 3 },
-      (_, index) => `${ORIGIN}/app/assets/chunk-${index}.js`
-    );
-    await worker.post({ type: APP_ASSETS_MESSAGE, urls });
-    const kept = worker.kept();
-    expect(kept.length).toBe(APP_ASSETS_LIMIT);
-    expect(kept[0]).toBe("/app/assets/chunk-3.js");
-  });
+  it.live("keeps at most the limit, dropping the oldest", () =>
+    Effect.gen(function* () {
+      const worker = startWorker();
+      const urls = Array.from(
+        { length: APP_ASSETS_LIMIT + 3 },
+        (_, index) => `${ORIGIN}/app/assets/chunk-${index}.js`
+      );
+      yield* worker.post({ type: APP_ASSETS_MESSAGE, urls });
+      const kept = worker.kept();
+      expect(kept.length).toBe(APP_ASSETS_LIMIT);
+      expect(kept[0]).toBe("/app/assets/chunk-3.js");
+    })
+  );
 });

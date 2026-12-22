@@ -3,6 +3,7 @@ import * as Html from "effect/ui/html/Html";
 import * as Mount from "effect/ui/Mount";
 import { Play } from "vadivam";
 import { Icon } from "@/components/ui/Icon";
+import { listen } from "@/lib/scoped";
 import { CARD_BADGE, MEDIA_SURFACE } from "./cardDisplay";
 import { picture, TilePicture } from "./tilePicture";
 import type { ScrubMetadata } from "./types";
@@ -71,19 +72,10 @@ const followMouse = Mount.makeStream(
             : (event.clientX - left) / Math.max(width, 1)
         );
       };
-      const events = ["pointerenter", "pointermove", "pointerleave"] as const;
-      return Effect.acquireRelease(
-        Effect.sync(() => {
-          for (const type of events) {
-            tile.addEventListener(type, follow);
-          }
-        }),
-        () =>
-          Effect.sync(() => {
-            for (const type of events) {
-              tile.removeEventListener(type, follow);
-            }
-          })
+      return Effect.forEach(
+        ["pointerenter", "pointermove", "pointerleave"],
+        (type) => listen(tile, type, follow),
+        { discard: true }
       );
     })
 );

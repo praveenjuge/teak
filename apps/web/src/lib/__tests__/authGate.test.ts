@@ -1,5 +1,6 @@
 import { afterAll, afterEach, expect, spyOn, test } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
+import { it, runTest } from "@teak/effect-test";
 import { Effect, Schema } from "effect";
 import * as Html from "effect/ui/html/Html";
 import * as UiAtom from "effect/ui/UiAtom";
@@ -58,16 +59,20 @@ const setSession = (
 const answerAuth = (accepted: boolean) =>
   setSession({ phase: accepted ? "ready" : "ended" });
 
-afterEach(async () => {
-  await act(() => root?.close());
-  root = undefined;
-  container.remove();
-  setAppApiTokenSource(null);
-  transport.client.clear();
-});
-afterAll(async () => {
-  await GlobalRegistrator.unregister();
-});
+afterEach(() =>
+  Effect.runPromise(
+    Effect.gen(function* () {
+      yield* act(() => root?.close());
+      root = undefined;
+      container.remove();
+      setAppApiTokenSource(null);
+      transport.client.clear();
+    })
+  )
+);
+afterAll(() =>
+  Effect.runPromise(Effect.promise(() => GlobalRegistrator.unregister()))
+);
 
 const serverProfile = (value: unknown) => {
   transport.client.setQueryData(
@@ -77,7 +82,9 @@ const serverProfile = (value: unknown) => {
 };
 
 // Until the first session token arrives the app API is still signing in.
-async function mount(phase: "checking" | "ready" | "ended" = "ready") {
+const mount = Effect.fnUntraced(function* (
+  phase: "checking" | "ready" | "ended" = "ready"
+) {
   transport.client.registry.set(sessionAtom, {
     failed: false,
     phase,
@@ -87,12 +94,12 @@ async function mount(phase: "checking" | "ready" | "ended" = "ready") {
   container = document.createElement("div");
   document.body.append(container);
   root = openPage(container, transport.client);
-  await act(() => {
+  yield* act(() => {
     root?.run(gate);
     root?.show(draw(Gate, {}));
   });
-  await act(transport.settle);
-}
+  yield* act(transport.settle);
+});
 
 const ensureCalls = () =>
   transport.calls.filter((call) => call.path === "bootstrapAccount");
@@ -107,31 +114,39 @@ const button = (name: string) => {
   return match;
 };
 
-test("shows the app frame, not the vault, until the backend accepts the session", async () => {
-  transport = await createAppTransport();
-  await mount("checking");
-  expect(text()).toBe("App frame");
+it.live(
+  "shows the app frame, not the vault, until the backend accepts the session",
+  () =>
+    Effect.gen(function* () {
+      transport = yield* Effect.promise(() => createAppTransport());
+      yield* mount("checking");
+      expect(text()).toBe("App frame");
 
-  await act(() => answerAuth(true));
-  await act(() => transport.reply("getMe", me(profile)));
-  expect(text()).toBe("Vault open");
-});
+      yield* act(() => answerAuth(true));
+      yield* act(() => transport.reply("getMe", me(profile)));
+      expect(text()).toBe("Vault open");
+    })
+);
 
-test("opens the vault from the server's profile while the backend checks the session", async () => {
-  transport = await createAppTransport();
-  serverProfile(profile);
-  await mount("checking");
-  expect(text()).toBe("Vault open");
+it.live(
+  "opens the vault from the server's profile while the backend checks the session",
+  () =>
+    Effect.gen(function* () {
+      transport = yield* Effect.promise(() => createAppTransport());
+      serverProfile(profile);
+      yield* mount("checking");
+      expect(text()).toBe("Vault open");
 
-  await act(() => answerAuth(true));
-  await act(() => transport.reply("getMe", me(profile)));
-  expect(text()).toBe("Vault open");
-  expect(ensureCalls()).toHaveLength(0);
-});
+      yield* act(() => answerAuth(true));
+      yield* act(() => transport.reply("getMe", me(profile)));
+      expect(text()).toBe("Vault open");
+      expect(ensureCalls()).toHaveLength(0);
+    })
+);
 
-const firePendingTimeouts = async (
-  schedule: () => Promise<void>
-): Promise<void> => {
+const firePendingTimeouts = Effect.fnUntraced(function* (
+  schedule: Effect.Effect<void>
+) {
   const pending: (() => void)[] = [];
   const setTimeoutSpy = spyOn(window, "setTimeout").mockImplementation(((
     callback: () => void
@@ -139,111 +154,141 @@ const firePendingTimeouts = async (
     pending.push(callback);
     return pending.length;
   }) as never);
-  try {
-    await schedule();
-  } finally {
-    setTimeoutSpy.mockRestore();
-  }
-  await act(() => {
+  yield* schedule.pipe(
+    Effect.ensuring(
+      Effect.sync(() => {
+        setTimeoutSpy.mockRestore();
+      })
+    )
+  );
+  yield* act(() => {
     for (const callback of pending) {
       callback();
     }
   });
-};
-
-test("keeps the vault it opened early when the backend is slow to accept the session", async () => {
-  transport = await createAppTransport();
-  serverProfile(profile);
-  await firePendingTimeouts(() => mount("checking"));
-
-  expect(text()).toBe("Vault open");
 });
 
-test("gives up on a session the backend never checks when nothing opened early", async () => {
-  transport = await createAppTransport();
-  await firePendingTimeouts(() => mount("checking"));
+it.live(
+  "keeps the vault it opened early when the backend is slow to accept the session",
+  () =>
+    Effect.gen(function* () {
+      transport = yield* Effect.promise(() => createAppTransport());
+      serverProfile(profile);
+      yield* firePendingTimeouts(mount("checking"));
 
-  expect(text()).toContain("We couldn't check your session.");
-  expect(text()).not.toContain("Vault open");
-});
+      expect(text()).toBe("Vault open");
+    })
+);
 
-test("waits for a cold backend that answers the session check after 10 s", async () => {
-  transport = await createAppTransport();
-  const timers: { callback: () => void; delay: number }[] = [];
-  const setTimeoutSpy = spyOn(window, "setTimeout").mockImplementation(((
-    callback: () => void,
-    delay = 0
-  ) => {
-    timers.push({ callback, delay });
-    return timers.length;
-  }) as never);
-  try {
-    await mount("checking");
-  } finally {
-    setTimeoutSpy.mockRestore();
-  }
-  await act(() => {
-    for (const { callback, delay } of timers) {
-      if (delay <= 12_000) {
-        callback();
-      }
-    }
-  });
-  expect(text()).not.toContain("We couldn't check your session.");
+it.live(
+  "gives up on a session the backend never checks when nothing opened early",
+  () =>
+    Effect.gen(function* () {
+      transport = yield* Effect.promise(() => createAppTransport());
+      yield* firePendingTimeouts(mount("checking"));
 
-  await act(() => answerAuth(true));
-  await act(() => transport.reply("getMe", me(profile)));
-  expect(text()).toBe("Vault open");
-});
+      expect(text()).toContain("We couldn't check your session.");
+      expect(text()).not.toContain("Vault open");
+    })
+);
 
-test("bootstraps after the backend accepts the session when the server found no owner", async () => {
-  transport = await createAppTransport();
-  serverProfile(null);
-  transport.onCall((call) => {
-    if (call.path !== "bootstrapAccount") {
-      return Promise.resolve(null);
-    }
-    transport.reply("getMe", me(profile));
-    return Promise.resolve({ status: "ok", teakUserId: profile.id });
-  });
-  await mount("checking");
-  expect(text()).toBe("App frame");
-  expect(ensureCalls()).toHaveLength(0);
+it.live(
+  "waits for a cold backend that answers the session check after 10 s",
+  () =>
+    Effect.gen(function* () {
+      transport = yield* Effect.promise(() => createAppTransport());
+      const timers: { callback: () => void; delay: number }[] = [];
+      const setTimeoutSpy = spyOn(window, "setTimeout").mockImplementation(((
+        callback: () => void,
+        delay = 0
+      ) => {
+        timers.push({ callback, delay });
+        return timers.length;
+      }) as never);
+      yield* mount("checking").pipe(
+        Effect.ensuring(
+          Effect.sync(() => {
+            setTimeoutSpy.mockRestore();
+          })
+        )
+      );
+      yield* act(() => {
+        for (const { callback, delay } of timers) {
+          if (delay <= 12_000) {
+            callback();
+          }
+        }
+      });
+      expect(text()).not.toContain("We couldn't check your session.");
 
-  // biome-ignore lint/suspicious/noDocumentCookie: the AuthKit callback leaves this cookie, which the boundary reads
-  document.cookie = "teak_auth_method=GoogleOAuth";
-  await act(() => answerAuth(true));
-  await act(transport.settle);
-  expect(ensureCalls().map((call) => call.args)).toEqual([
-    { body: { authMethod: "GoogleOAuth", platform: "web" } },
-  ]);
-  expect(text()).toBe("Vault open");
-  // biome-ignore lint/suspicious/noDocumentCookie: clears the cookie the test set
-  document.cookie = "teak_auth_method=; Max-Age=0";
-});
+      yield* act(() => answerAuth(true));
+      yield* act(() => transport.reply("getMe", me(profile)));
+      expect(text()).toBe("Vault open");
+    })
+);
 
-test("asks to sign in again when the backend rejects a session the server opened", async () => {
-  transport = await createAppTransport();
-  serverProfile(profile);
-  await mount("checking");
-  expect(text()).toBe("Vault open");
+it.live(
+  "bootstraps after the backend accepts the session when the server found no owner",
+  () =>
+    Effect.gen(function* () {
+      transport = yield* Effect.promise(() => createAppTransport());
+      serverProfile(null);
+      transport.onCall((call) => {
+        if (call.path !== "bootstrapAccount") {
+          return null;
+        }
+        return Effect.as(transport.reply("getMe", me(profile)), {
+          status: "ok",
+          teakUserId: profile.id,
+        });
+      });
+      yield* mount("checking");
+      expect(text()).toBe("App frame");
+      expect(ensureCalls()).toHaveLength(0);
 
-  await act(() => answerAuth(false));
-  expect(text()).toContain("Please sign in again.");
-  expect(text()).not.toContain("Vault open");
-});
+      // biome-ignore lint/suspicious/noDocumentCookie: the AuthKit callback leaves this cookie, which the boundary reads
+      document.cookie = "teak_auth_method=GoogleOAuth";
+      yield* act(() => answerAuth(true));
+      yield* act(transport.settle);
+      expect(ensureCalls().map((call) => call.args)).toEqual([
+        { body: { authMethod: "GoogleOAuth", platform: "web" } },
+      ]);
+      expect(text()).toBe("Vault open");
+      // biome-ignore lint/suspicious/noDocumentCookie: clears the cookie the test set
+      document.cookie = "teak_auth_method=; Max-Age=0";
+    })
+);
 
-test("sends a vault the server opened for another owner to sign-in", async () => {
-  transport = await createAppTransport();
-  serverProfile(profile);
-  await mount("checking");
-  await act(() => answerAuth(true));
+it.live(
+  "asks to sign in again when the backend rejects a session the server opened",
+  () =>
+    Effect.gen(function* () {
+      transport = yield* Effect.promise(() => createAppTransport());
+      serverProfile(profile);
+      yield* mount("checking");
+      expect(text()).toBe("Vault open");
 
-  await act(() => transport.reply("getMe", me({ ...profile, id: "teak_B" })));
+      yield* act(() => answerAuth(false));
+      expect(text()).toContain("Please sign in again.");
+      expect(text()).not.toContain("Vault open");
+    })
+);
 
-  expect(text()).toContain("Your session changed. Please sign in again.");
-  expect(text()).not.toContain("Vault open");
-});
+it.live("sends a vault the server opened for another owner to sign-in", () =>
+  Effect.gen(function* () {
+    transport = yield* Effect.promise(() => createAppTransport());
+    serverProfile(profile);
+    yield* mount("checking");
+    yield* act(() => answerAuth(true));
+
+    yield* act(() =>
+      transport.reply("getMe", me({ ...profile, id: "teak_B" }))
+    );
+
+    expect(text()).toContain("Your session changed. Please sign in again.");
+    expect(text()).not.toContain("Vault open");
+  })
+);
 
 // Opening a linked owner's vault, and bootstrapping a new one once, are
 // end-to-end specs (packages/tests: every web spec, and sign-in-entry's
@@ -258,153 +303,184 @@ test.each([
   ],
 ] as const)(
   "keeps the vault closed when ensureUser reports %s",
-  async (status, message) => {
-    transport = await createAppTransport();
-    transport.seed("getMe", null);
-    transport.onCall(async () =>
-      status === "quarantined"
-        ? { status, reason: "invalid_profile" }
-        : { status }
-    );
-    await mount();
+  (status, message) =>
+    runTest(
+      Effect.scoped(
+        Effect.gen(function* () {
+          transport = yield* Effect.promise(() => createAppTransport());
+          transport.seed("getMe", null);
+          transport.onCall(() =>
+            status === "quarantined"
+              ? { status, reason: "invalid_profile" }
+              : { status }
+          );
+          yield* mount();
 
-    expect(text()).toContain(message);
-    expect(text()).not.toContain("Vault open");
-    expect(ensureCalls()).toHaveLength(1);
+          expect(text()).toContain(message);
+          expect(text()).not.toContain("Vault open");
+          expect(ensureCalls()).toHaveLength(1);
 
-    await act(() => button("Try again").click());
-    expect(ensureCalls()).toHaveLength(2);
-  }
+          yield* act(() => button("Try again").click());
+          expect(ensureCalls()).toHaveLength(2);
+        })
+      )
+    )
 );
 
-test("runs ensureUser once and never waits on a pending profile", async () => {
-  transport = await createAppTransport();
-  transport.seed("getMe", null);
-  transport.onCall(async () => ({
-    status: "quarantined",
-    reason: "profile_pending",
-  }));
-  await mount();
+it.live("runs ensureUser once and never waits on a pending profile", () =>
+  Effect.gen(function* () {
+    transport = yield* Effect.promise(() => createAppTransport());
+    transport.seed("getMe", null);
+    transport.onCall(() => ({
+      status: "quarantined",
+      reason: "profile_pending",
+    }));
+    yield* mount();
 
-  expect(ensureCalls()).toHaveLength(1);
-  expect(text()).toContain(
-    "Your account isn't ready yet. Try again or contact support."
-  );
-});
+    expect(ensureCalls()).toHaveLength(1);
+    expect(text()).toContain(
+      "Your account isn't ready yet. Try again or contact support."
+    );
+  })
+);
 
-test("runs ensureUser again from Try again after it fails", async () => {
-  transport = await createAppTransport();
-  transport.seed("getMe", null);
-  let attempts = 0;
-  transport.onCall((call) => {
-    if (call.path !== "bootstrapAccount") {
-      return Promise.resolve(null);
-    }
-    attempts += 1;
-    if (attempts === 1) {
-      return Promise.reject(new Error("Backend unavailable"));
-    }
-    transport.reply("getMe", me(profile));
-    return Promise.resolve({ status: "ok", teakUserId: profile.id });
-  });
-  setAppApiTokenSource(() => Effect.succeed("token"));
-  await mount();
-  await act(async () => undefined);
-  expect(text()).toContain("We couldn't check your session.");
+it.live("runs ensureUser again from Try again after it fails", () =>
+  Effect.gen(function* () {
+    transport = yield* Effect.promise(() => createAppTransport());
+    transport.seed("getMe", null);
+    let attempts = 0;
+    transport.onCall((call) => {
+      if (call.path !== "bootstrapAccount") {
+        return null;
+      }
+      attempts += 1;
+      if (attempts === 1) {
+        return Effect.fail(new Error("Backend unavailable"));
+      }
+      return Effect.as(transport.reply("getMe", me(profile)), {
+        status: "ok",
+        teakUserId: profile.id,
+      });
+    });
+    setAppApiTokenSource(() => Effect.succeed("token"));
+    yield* mount();
+    yield* act(() => undefined);
+    expect(text()).toContain("We couldn't check your session.");
 
-  await act(async () => button("Try again").click());
+    yield* act(() => button("Try again").click());
 
-  expect(ensureCalls()).toHaveLength(2);
-  expect(text()).toContain("Vault open");
-});
+    expect(ensureCalls()).toHaveLength(2);
+    expect(text()).toContain("Vault open");
+  })
+);
 
-test("asks to sign in again when the open vault's owner disappears", async () => {
-  transport = await createAppTransport();
-  transport.seed("getMe", me(profile));
-  await mount();
-  expect(text()).toContain("Vault open");
+it.live("asks to sign in again when the open vault's owner disappears", () =>
+  Effect.gen(function* () {
+    transport = yield* Effect.promise(() => createAppTransport());
+    transport.seed("getMe", me(profile));
+    yield* mount();
+    expect(text()).toContain("Vault open");
 
-  await act(() => transport.reply("getMe", null));
+    yield* act(() => transport.reply("getMe", null));
 
-  expect(text()).toContain("Your session changed. Please sign in again.");
-  expect(text()).not.toContain("Vault open");
-  expect(ensureCalls()).toHaveLength(0);
-  const replace = spyOn(window.location, "replace").mockImplementation(
-    () => undefined
-  );
-  await act(() => button("Sign in").click());
-  expect(replace).toHaveBeenCalledWith("/app/sign-in?renew=1");
-  replace.mockRestore();
-});
+    expect(text()).toContain("Your session changed. Please sign in again.");
+    expect(text()).not.toContain("Vault open");
+    expect(ensureCalls()).toHaveLength(0);
+    const replace = spyOn(window.location, "replace").mockImplementation(
+      () => undefined
+    );
+    yield* act(() => button("Sign in").click());
+    expect(replace).toHaveBeenCalledWith("/app/sign-in?renew=1");
+    replace.mockRestore();
+  })
+);
 
-test("sends a vault whose owner changed to sign-in", async () => {
-  transport = await createAppTransport();
-  transport.seed("getMe", me(profile));
-  await mount();
+it.live("sends a vault whose owner changed to sign-in", () =>
+  Effect.gen(function* () {
+    transport = yield* Effect.promise(() => createAppTransport());
+    transport.seed("getMe", me(profile));
+    yield* mount();
 
-  await act(() => transport.reply("getMe", me({ ...profile, id: "teak_B" })));
+    yield* act(() =>
+      transport.reply("getMe", me({ ...profile, id: "teak_B" }))
+    );
 
-  expect(text()).toContain("Your session changed. Please sign in again.");
-  expect(text()).not.toContain("Vault open");
-});
+    expect(text()).toContain("Your session changed. Please sign in again.");
+    expect(text()).not.toContain("Vault open");
+  })
+);
 
-test("sends a session the backend rejects to sign-in with its current page", async () => {
-  transport = await createAppTransport();
-  await mount("ended");
+it.live(
+  "sends a session the backend rejects to sign-in with its current page",
+  () =>
+    Effect.gen(function* () {
+      transport = yield* Effect.promise(() => createAppTransport());
+      yield* mount("ended");
 
-  expect(text()).toContain("Please sign in again.");
-  expect(transport.requests).toHaveLength(0);
-  const replace = spyOn(window.location, "replace").mockImplementation(
-    () => undefined
-  );
-  await act(() => button("Sign in").click());
-  expect(replace).toHaveBeenCalledWith(
-    "/app/sign-in?renew=1&next=%2Fcards%3Fview%3Dgrid"
-  );
-  replace.mockRestore();
-});
-
-test("keeps the vault open when a token refresh fails on a dropped connection", async () => {
-  transport = await createAppTransport();
-  transport.seed("getMe", me(profile));
-  await mount();
-  expect(text()).toContain("Vault open");
-
-  await act(() => setSession({ failed: true }));
-
-  expect(text()).toContain("Vault open");
-  expect(text()).not.toContain("We couldn't check your session.");
-});
-
-test("offers a retry when no token arrives before the vault opens", async () => {
-  transport = await createAppTransport();
-  await mount("checking");
-  await act(() => setSession({ failed: true }));
-
-  expect(text()).toContain("We couldn't check your session. Please try again.");
-  expect(text()).not.toContain("Vault open");
-});
-
-test("opens the vault once Try again gets a new token", async () => {
-  transport = await createAppTransport();
-  transport.seed("getMe", me(profile));
-  await mount("checking");
-  // As `lib/accessToken.ts` does: the first try gets none, the second one.
-  let tries = 0;
-  setAppApiTokenSource(({ forceRefresh }) =>
-    Effect.sync(() => {
-      tries += forceRefresh ? 1 : 0;
-      setSession(
-        tries < 2 ? { failed: true } : { failed: false, phase: "ready" }
+      expect(text()).toContain("Please sign in again.");
+      expect(transport.requests).toHaveLength(0);
+      const replace = spyOn(window.location, "replace").mockImplementation(
+        () => undefined
       );
-      return tries < 2 ? null : "token";
+      yield* act(() => button("Sign in").click());
+      expect(replace).toHaveBeenCalledWith(
+        "/app/sign-in?renew=1&next=%2Fcards%3Fview%3Dgrid"
+      );
+      replace.mockRestore();
     })
-  );
-  await act(() => setSession({ failed: true }));
-  await act(() => button("Try again").click());
-  expect(text()).toContain("We couldn't check your session.");
+);
 
-  await act(() => button("Try again").click());
-  expect(tries).toBe(2);
-  expect(text()).toContain("Vault open");
-});
+it.live(
+  "keeps the vault open when a token refresh fails on a dropped connection",
+  () =>
+    Effect.gen(function* () {
+      transport = yield* Effect.promise(() => createAppTransport());
+      transport.seed("getMe", me(profile));
+      yield* mount();
+      expect(text()).toContain("Vault open");
+
+      yield* act(() => setSession({ failed: true }));
+
+      expect(text()).toContain("Vault open");
+      expect(text()).not.toContain("We couldn't check your session.");
+    })
+);
+
+it.live("offers a retry when no token arrives before the vault opens", () =>
+  Effect.gen(function* () {
+    transport = yield* Effect.promise(() => createAppTransport());
+    yield* mount("checking");
+    yield* act(() => setSession({ failed: true }));
+
+    expect(text()).toContain(
+      "We couldn't check your session. Please try again."
+    );
+    expect(text()).not.toContain("Vault open");
+  })
+);
+
+it.live("opens the vault once Try again gets a new token", () =>
+  Effect.gen(function* () {
+    transport = yield* Effect.promise(() => createAppTransport());
+    transport.seed("getMe", me(profile));
+    yield* mount("checking");
+    // As `lib/accessToken.ts` does: the first try gets none, the second one.
+    let tries = 0;
+    setAppApiTokenSource(({ forceRefresh }) =>
+      Effect.sync(() => {
+        tries += forceRefresh ? 1 : 0;
+        setSession(
+          tries < 2 ? { failed: true } : { failed: false, phase: "ready" }
+        );
+        return tries < 2 ? null : "token";
+      })
+    );
+    yield* act(() => setSession({ failed: true }));
+    yield* act(() => button("Try again").click());
+    expect(text()).toContain("We couldn't check your session.");
+
+    yield* act(() => button("Try again").click());
+    expect(tries).toBe(2);
+    expect(text()).toContain("Vault open");
+  })
+);

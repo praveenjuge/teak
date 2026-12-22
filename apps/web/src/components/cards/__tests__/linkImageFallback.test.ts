@@ -1,5 +1,7 @@
-import { afterEach, expect, mock, test } from "bun:test";
+import { afterEach, expect, mock } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
+import { it } from "@teak/effect-test";
+import { Effect } from "effect";
 import type { Page } from "@/__tests__/helpers/page";
 
 if (!GlobalRegistrator.isRegistered) {
@@ -28,29 +30,39 @@ const card = {
 } as never;
 
 let root: Page | undefined;
-afterEach(async () => {
-  await act(() => root?.close());
-  root = undefined;
-  document.body.innerHTML = "";
-});
+afterEach(() =>
+  Effect.runPromise(
+    Effect.gen(function* () {
+      yield* act(() => root?.close());
+      root = undefined;
+      document.body.innerHTML = "";
+    })
+  )
+);
 
-test("a link's image that won't load, even after a fresh URL, falls back to its screenshot", async () => {
-  const container = document.createElement("div");
-  document.body.append(container);
-  root = openPage(container, transport.client);
-  await act(() =>
-    root?.show(
-      draw(CardTile, { card, isPriority: false, marked: true, sizes: "" })
-    )
-  );
-  const img = () => container.querySelector("img");
-  expect(img()?.getAttribute("src")).toBe(IMAGE);
+it.live(
+  "a link's image that won't load, even after a fresh URL, falls back to its screenshot",
+  () =>
+    Effect.gen(function* () {
+      const container = document.createElement("div");
+      document.body.append(container);
+      root = openPage(container, transport.client);
+      yield* act(() =>
+        root?.show(
+          draw(CardTile, { card, isPriority: false, marked: true, sizes: "" })
+        )
+      );
+      const img = () => container.querySelector("img");
+      expect(img()?.getAttribute("src")).toBe(IMAGE);
 
-  await act(async () => {
-    img()?.dispatchEvent(new Event("error"));
-    await Promise.resolve();
-  });
+      yield* act(() =>
+        Effect.gen(function* () {
+          img()?.dispatchEvent(new Event("error"));
+          yield* Effect.promise(() => Promise.resolve());
+        })
+      );
 
-  expect(refreshMediaUrl).toHaveBeenCalledTimes(1);
-  expect(img()?.getAttribute("src")).toBe(SCREENSHOT);
-});
+      expect(refreshMediaUrl).toHaveBeenCalledTimes(1);
+      expect(img()?.getAttribute("src")).toBe(SCREENSHOT);
+    })
+);

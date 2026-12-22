@@ -1,5 +1,7 @@
-import { afterAll, expect, mock, test } from "bun:test";
+import { afterAll, expect, mock } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
+import { it } from "@teak/effect-test";
+import { Effect } from "effect";
 
 if (!GlobalRegistrator.isRegistered) {
   GlobalRegistrator.register({ url: "http://localhost:3000" });
@@ -19,7 +21,7 @@ const transport = await createAppTransport();
 const { TagManager } = await import("../TagManager");
 afterAll(() => GlobalRegistrator.unregister());
 
-async function mount(operation: "merge" | "rename") {
+const mount = Effect.fnUntraced(function* (operation: "merge" | "rename") {
   const container = document.body.appendChild(document.createElement("div"));
   const root = openPage(container, transport.client);
   const items = ["old", "alpha", "beta"].map((name) => ({ name, count: 1 }));
@@ -27,88 +29,104 @@ async function mount(operation: "merge" | "rename") {
   transport.seed("getTagSummary", { summary: { isComplete: true, items } });
   transport.seed("getLatestTagOperation", { operation: null });
   const emitted = mock();
-  await act(async () => {
-    root.show(
-      draw(
-        TagManager,
-        { mode: operation, open: true, tag: items[0], target: null },
-        emitted
-      )
-    );
-    await transport.settle();
-  });
-  await act(transport.settle);
+  yield* act(() =>
+    Effect.gen(function* () {
+      root.show(
+        draw(
+          TagManager,
+          { mode: operation, open: true, tag: items[0], target: null },
+          emitted
+        )
+      );
+      yield* transport.settle();
+    })
+  );
+  yield* act(transport.settle);
   const input = container.querySelector("input");
   if (!input) {
     throw new Error("Missing tag field");
   }
-  const dispose = async () => {
-    await act(() => root.close());
+  const dispose = Effect.fnUntraced(function* () {
+    yield* act(() => root.close());
     container.remove();
-  };
+  });
   return { container, emitted, input, dispose };
-}
-test("IME leaves merge navigation alone and Enter selects before it submits", async () => {
-  const { input, container, dispose } = await mount("merge");
-  const active = () =>
-    document.getElementById(input.getAttribute("aria-activedescendant") ?? "")
-      ?.textContent;
-  const press = async (key: string, isComposing = false) => {
-    const keydown = new KeyboardEvent("keydown", {
-      key,
-      bubbles: true,
-      cancelable: true,
-      isComposing,
-    });
-    await act(() => {
-      input.dispatchEvent(keydown);
-    });
-    await act(transport.settle);
-    return keydown.defaultPrevented;
-  };
-  expect(active()).toContain("alpha");
-  expect(await press("ArrowDown", true)).toBe(false);
-  expect(active()).toContain("alpha");
-  expect(await press("ArrowUp")).toBe(true);
-  expect(active()).toContain("beta");
-  expect(await press("Enter")).toBe(true);
-  expect(
-    container.querySelector("[aria-selected=true]")?.textContent
-  ).toContain("beta");
-  expect(transport.calls).toHaveLength(0);
-  expect(await press("Enter")).toBe(false);
-  await dispose();
 });
-test("renaming to an existing tag offers a merge and keeps submit disabled", async () => {
-  const { input, container, emitted, dispose } = await mount("rename");
-  const submit = container.querySelector<HTMLButtonElement>(
-    'button[type="submit"]'
-  );
-  if (!submit) {
-    throw new Error("Missing submit button");
-  }
-  expect(submit.disabled).toBe(true);
-  await act(() => {
-    input.focus();
-  });
-  expect(input.selectionStart).toBe(0);
-  expect(input.selectionEnd).toBe(3);
-  await act(() => {
-    input.value = "#ALPHA";
-    input.dispatchEvent(new InputEvent("input", { bubbles: true }));
-  });
-  await act(transport.settle);
-  expect(submit.disabled).toBe(true);
-  await act(() =>
-    container.querySelector<HTMLButtonElement>("[role=alert] button")?.click()
-  );
-  expect(emitted.mock.calls[0]?.[0]).toMatchObject({
-    _tag: "MergeInto",
-    target: "alpha",
-  });
-  expect(transport.calls).toHaveLength(0);
-  await dispose();
-});
+it.live(
+  "IME leaves merge navigation alone and Enter selects before it submits",
+  () =>
+    Effect.gen(function* () {
+      const { input, container, dispose } = yield* mount("merge");
+      const active = () =>
+        document.getElementById(
+          input.getAttribute("aria-activedescendant") ?? ""
+        )?.textContent;
+      const press = Effect.fnUntraced(function* (
+        key: string,
+        isComposing = false
+      ) {
+        const keydown = new KeyboardEvent("keydown", {
+          key,
+          bubbles: true,
+          cancelable: true,
+          isComposing,
+        });
+        yield* act(() => {
+          input.dispatchEvent(keydown);
+        });
+        yield* act(transport.settle);
+        return keydown.defaultPrevented;
+      });
+      expect(active()).toContain("alpha");
+      expect(yield* press("ArrowDown", true)).toBe(false);
+      expect(active()).toContain("alpha");
+      expect(yield* press("ArrowUp")).toBe(true);
+      expect(active()).toContain("beta");
+      expect(yield* press("Enter")).toBe(true);
+      expect(
+        container.querySelector("[aria-selected=true]")?.textContent
+      ).toContain("beta");
+      expect(transport.calls).toHaveLength(0);
+      expect(yield* press("Enter")).toBe(false);
+      yield* dispose();
+    })
+);
+it.live(
+  "renaming to an existing tag offers a merge and keeps submit disabled",
+  () =>
+    Effect.gen(function* () {
+      const { input, container, emitted, dispose } = yield* mount("rename");
+      const submit = container.querySelector<HTMLButtonElement>(
+        'button[type="submit"]'
+      );
+      if (!submit) {
+        throw new Error("Missing submit button");
+      }
+      expect(submit.disabled).toBe(true);
+      yield* act(() => {
+        input.focus();
+      });
+      expect(input.selectionStart).toBe(0);
+      expect(input.selectionEnd).toBe(3);
+      yield* act(() => {
+        input.value = "#ALPHA";
+        input.dispatchEvent(new InputEvent("input", { bubbles: true }));
+      });
+      yield* act(transport.settle);
+      expect(submit.disabled).toBe(true);
+      yield* act(() =>
+        container
+          .querySelector<HTMLButtonElement>("[role=alert] button")
+          ?.click()
+      );
+      expect(emitted.mock.calls[0]?.[0]).toMatchObject({
+        _tag: "MergeInto",
+        target: "alpha",
+      });
+      expect(transport.calls).toHaveLength(0);
+      yield* dispose();
+    })
+);
 
 const cardOf = (tags: string[], id = "card_a") => ({
   aiTags: ["ai"],
@@ -116,15 +134,17 @@ const cardOf = (tags: string[], id = "card_a") => ({
   isHidden: false,
   tags,
 });
-async function mountCardTags() {
-  const { CardTags } = await import("../CardTags");
+const mountCardTags = Effect.fnUntraced(function* () {
+  const { CardTags } = yield* Effect.promise(() => import("../CardTags"));
   transport.reset();
   const container = document.body.appendChild(document.createElement("div"));
   const root = openPage(container, transport.client);
-  const show = async (card: ReturnType<typeof cardOf> | null) => {
-    await act(() => root.show(draw(CardTags, { card, open: true })));
-    await act(transport.settle);
-  };
+  const show = Effect.fnUntraced(function* (
+    card: ReturnType<typeof cardOf> | null
+  ) {
+    yield* act(() => root.show(draw(CardTags, { card, open: true })));
+    yield* act(transport.settle);
+  });
   const input = () => {
     const field = container.querySelector("input");
     if (!field) {
@@ -133,165 +153,197 @@ async function mountCardTags() {
     return field;
   };
   const type = (value: string) =>
-    act(async () => {
-      input().value = value;
-      input().dispatchEvent(new InputEvent("input", { bubbles: true }));
-      await transport.settle();
-    });
+    act(() =>
+      Effect.gen(function* () {
+        input().value = value;
+        input().dispatchEvent(new InputEvent("input", { bubbles: true }));
+        yield* transport.settle();
+      })
+    );
   const enter = (isComposing = false) =>
-    act(async () => {
-      input().dispatchEvent(
-        new KeyboardEvent("keydown", {
-          key: "Enter",
-          bubbles: true,
-          cancelable: true,
-          isComposing,
-        })
-      );
-      await transport.settle();
-    });
+    act(() =>
+      Effect.gen(function* () {
+        input().dispatchEvent(
+          new KeyboardEvent("keydown", {
+            key: "Enter",
+            bubbles: true,
+            cancelable: true,
+            isComposing,
+          })
+        );
+        yield* transport.settle();
+      })
+    );
   const remove = (tag: string) =>
-    act(async () => {
-      [...container.querySelectorAll("span")]
-        .find(({ textContent }) => textContent === tag)
-        ?.parentElement?.querySelector("button")
-        ?.click();
-      await transport.settle();
-    });
-  const dispose = async () => {
-    await act(() => root.close());
+    act(() =>
+      Effect.gen(function* () {
+        [...container.querySelectorAll("span")]
+          .find(({ textContent }) => textContent === tag)
+          ?.parentElement?.querySelector("button")
+          ?.click();
+        yield* transport.settle();
+      })
+    );
+  const dispose = Effect.fnUntraced(function* () {
+    yield* act(() => root.close());
     container.remove();
-  };
+  });
   return { container, dispose, enter, input, remove, show, type };
-}
+});
 const sent = () => transport.calls.map(({ args, path }) => [path, args]);
 const tagsSent = (tags: string[], cardId = "card_a") => [
   "updateCard",
   { body: { tags }, params: { cardId } },
 ];
 
-test("an IME commit does not add a tag, and quick edits build on each other", async () => {
-  const dialog = await mountCardTags();
-  await dialog.show(cardOf(["manual"]));
-  await dialog.type("#Draft");
-  await dialog.enter(true);
-  expect(sent()).toEqual([]);
-  await dialog.enter();
-  expect(dialog.input().value).toBe("");
-  // The card still shows its old tags, and the next edits keep "draft".
-  await dialog.type("later");
-  await dialog.enter();
-  await dialog.remove("manual");
-  expect(sent()).toEqual([
-    tagsSent(["manual", "draft"]),
-    tagsSent(["manual", "draft", "later"]),
-    tagsSent(["draft", "later"]),
-  ]);
-  await dialog.dispose();
-});
+it.live(
+  "an IME commit does not add a tag, and quick edits build on each other",
+  () =>
+    Effect.gen(function* () {
+      const dialog = yield* mountCardTags();
+      yield* dialog.show(cardOf(["manual"]));
+      yield* dialog.type("#Draft");
+      yield* dialog.enter(true);
+      expect(sent()).toEqual([]);
+      yield* dialog.enter();
+      expect(dialog.input().value).toBe("");
+      // The card still shows its old tags, and the next edits keep "draft".
+      yield* dialog.type("later");
+      yield* dialog.enter();
+      yield* dialog.remove("manual");
+      expect(sent()).toEqual([
+        tagsSent(["manual", "draft"]),
+        tagsSent(["manual", "draft", "later"]),
+        tagsSent(["draft", "later"]),
+      ]);
+      yield* dialog.dispose();
+    })
+);
 
-test("a Teak tag is removed apart from the card's own", async () => {
-  const dialog = await mountCardTags();
-  await dialog.show(cardOf(["manual"]));
-  await dialog.remove("ai");
-  expect(JSON.stringify(sent())).toContain('"ai"');
-  expect(JSON.stringify(sent())).not.toContain("manual");
-  await dialog.dispose();
-});
+it.live("a Teak tag is removed apart from the card's own", () =>
+  Effect.gen(function* () {
+    const dialog = yield* mountCardTags();
+    yield* dialog.show(cardOf(["manual"]));
+    yield* dialog.remove("ai");
+    expect(JSON.stringify(sent())).toContain('"ai"');
+    expect(JSON.stringify(sent())).not.toContain("manual");
+    yield* dialog.dispose();
+  })
+);
 
-test("a refused edit is dropped from the next one", async () => {
-  const dialog = await mountCardTags();
-  await dialog.show(cardOf(["manual"]));
-  transport.onCall(() => Promise.reject(new Error("refused")));
-  await dialog.type("draft");
-  await dialog.enter();
-  transport.onCall(() => Promise.resolve(null));
-  await dialog.type("later");
-  await dialog.enter();
-  expect(sent().at(-1)).toEqual(tagsSent(["manual", "later"]));
-  await dialog.dispose();
-});
+it.live("a refused edit is dropped from the next one", () =>
+  Effect.gen(function* () {
+    const dialog = yield* mountCardTags();
+    yield* dialog.show(cardOf(["manual"]));
+    transport.onCall(() => Effect.fail(new Error("refused")));
+    yield* dialog.type("draft");
+    yield* dialog.enter();
+    transport.onCall(() => Effect.succeed(null));
+    yield* dialog.type("later");
+    yield* dialog.enter();
+    expect(sent().at(-1)).toEqual(tagsSent(["manual", "later"]));
+    yield* dialog.dispose();
+  })
+);
 
-test("a tag that can't be added says why and stays typed; another card starts over", async () => {
-  const dialog = await mountCardTags();
-  await dialog.show(cardOf(["manual"]));
-  await dialog.type("a".repeat(65));
-  await dialog.enter();
-  expect(dialog.container.querySelector("[role=alert]")?.textContent).toBe(
-    "Each tag must be at most 64 characters"
-  );
-  expect(dialog.input().value).toBe("a".repeat(65));
-  await dialog.show(cardOf(["other"], "card_b"));
-  expect(dialog.input().value).toBe("");
-  expect(dialog.container.querySelector("[role=alert]")).toBeNull();
-  await dialog.show(null);
-  await dialog.type("draft");
-  await dialog.enter();
-  expect(sent()).toEqual([]);
-  await dialog.dispose();
-});
+it.live(
+  "a tag that can't be added says why and stays typed; another card starts over",
+  () =>
+    Effect.gen(function* () {
+      const dialog = yield* mountCardTags();
+      yield* dialog.show(cardOf(["manual"]));
+      yield* dialog.type("a".repeat(65));
+      yield* dialog.enter();
+      expect(dialog.container.querySelector("[role=alert]")?.textContent).toBe(
+        "Each tag must be at most 64 characters"
+      );
+      expect(dialog.input().value).toBe("a".repeat(65));
+      yield* dialog.show(cardOf(["other"], "card_b"));
+      expect(dialog.input().value).toBe("");
+      expect(dialog.container.querySelector("[role=alert]")).toBeNull();
+      yield* dialog.show(null);
+      yield* dialog.type("draft");
+      yield* dialog.enter();
+      expect(sent()).toEqual([]);
+      yield* dialog.dispose();
+    })
+);
 
-test("Undo on a tag that hid the card takes only that tag off", async () => {
-  const dialog = await mountCardTags();
-  await dialog.show(cardOf(["work"]));
-  await dialog.type("secret");
-  await dialog.enter();
-  await dialog.show(null);
-  await act(async () => {
-    undo?.();
-    await transport.settle();
-  });
-  expect(sent()).toEqual([tagsSent(["work", "secret"]), tagsSent(["work"])]);
-  await dialog.dispose();
-});
-
-test("removing picked and typed tags preserves existing leading hashes, deduplicates, and clears picks on reopen", async () => {
-  const { BulkTagsDialog } = await import("../../selection/BulkTagsDialog");
-  const container = document.body.appendChild(document.createElement("div"));
-  const root = openPage(container, transport.client);
-  const submit = mock((_tags: string[]) => undefined);
-  const open = async (visible: boolean) => {
-    await act(() =>
-      root.show(
-        draw(
-          BulkTagsDialog,
-          {
-            count: 2,
-            mode: "remove",
-            open: visible,
-            suggestions: ["#old", "manual"],
-          },
-          (event) =>
-            event._tag === "Save" ? submit([...event.tags]) : undefined
-        )
-      )
+it.live("Undo on a tag that hid the card takes only that tag off", () =>
+  Effect.gen(function* () {
+    const dialog = yield* mountCardTags();
+    yield* dialog.show(cardOf(["work"]));
+    yield* dialog.type("secret");
+    yield* dialog.enter();
+    yield* dialog.show(null);
+    yield* act(() =>
+      Effect.gen(function* () {
+        undo?.();
+        yield* transport.settle();
+      })
     );
-    await act(transport.settle);
-  };
-  await open(true);
-  const input = container.querySelector("input");
-  if (!input) {
-    throw new Error("Missing bulk tags field");
-  }
-  await act(() =>
-    container.querySelector<HTMLButtonElement>("[aria-pressed]")?.click()
-  );
-  await act(() => {
-    input.value = "#old, #typed";
-    input.dispatchEvent(new InputEvent("input", { bubbles: true }));
-  });
-  await act(() =>
-    container.querySelector<HTMLButtonElement>('button[type="submit"]')?.click()
-  );
-  expect(submit).toHaveBeenCalledWith(["#old", "#typed"]);
-  await open(false);
-  await open(true);
-  expect(container.querySelector("input")?.value).toBe("");
-  expect(container.querySelector('[aria-pressed="true"]')).toBeNull();
-  expect(
-    container.querySelector<HTMLButtonElement>('button[type="submit"]')
-      ?.disabled
-  ).toBe(true);
-  await act(() => root.close());
-  container.remove();
-});
+    expect(sent()).toEqual([tagsSent(["work", "secret"]), tagsSent(["work"])]);
+    yield* dialog.dispose();
+  })
+);
+
+it.live(
+  "removing picked and typed tags preserves existing leading hashes, deduplicates, and clears picks on reopen",
+  () =>
+    Effect.gen(function* () {
+      const { BulkTagsDialog } = yield* Effect.promise(
+        () => import("../../selection/BulkTagsDialog")
+      );
+      const container = document.body.appendChild(
+        document.createElement("div")
+      );
+      const root = openPage(container, transport.client);
+      const submit = mock((_tags: string[]) => undefined);
+      const open = Effect.fnUntraced(function* (visible: boolean) {
+        yield* act(() =>
+          root.show(
+            draw(
+              BulkTagsDialog,
+              {
+                count: 2,
+                mode: "remove",
+                open: visible,
+                suggestions: ["#old", "manual"],
+              },
+              (event) =>
+                event._tag === "Save" ? submit([...event.tags]) : undefined
+            )
+          )
+        );
+        yield* act(transport.settle);
+      });
+      yield* open(true);
+      const input = container.querySelector("input");
+      if (!input) {
+        throw new Error("Missing bulk tags field");
+      }
+      yield* act(() =>
+        container.querySelector<HTMLButtonElement>("[aria-pressed]")?.click()
+      );
+      yield* act(() => {
+        input.value = "#old, #typed";
+        input.dispatchEvent(new InputEvent("input", { bubbles: true }));
+      });
+      yield* act(() =>
+        container
+          .querySelector<HTMLButtonElement>('button[type="submit"]')
+          ?.click()
+      );
+      expect(submit).toHaveBeenCalledWith(["#old", "#typed"]);
+      yield* open(false);
+      yield* open(true);
+      expect(container.querySelector("input")?.value).toBe("");
+      expect(container.querySelector('[aria-pressed="true"]')).toBeNull();
+      expect(
+        container.querySelector<HTMLButtonElement>('button[type="submit"]')
+          ?.disabled
+      ).toBe(true);
+      yield* act(() => root.close());
+      container.remove();
+    })
+);

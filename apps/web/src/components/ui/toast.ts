@@ -1,7 +1,8 @@
-import { Effect, Stream } from "effect";
+import { Data, Effect, Queue, Stream } from "effect";
 import * as Atom from "effect/reactivity/Atom";
 import { type Translations, translationsAtom } from "@/lib/i18n";
 import { onlineRetry } from "@/lib/onlineRetry";
+import type { ToastStack } from "./ToastStack";
 
 type ToastType =
   | "default"
@@ -32,50 +33,35 @@ export interface Notification extends ToastOptions {
   type: ToastType;
 }
 
-interface Stack {
-  add: (item: Notification) => void;
-  close: (id: string) => void;
-  label: (text: string) => void;
-}
+type ToastCommand = Data.TaggedEnum<{
+  /** Its time ran out, or the person closed it. */
+  Closed: { readonly id: string };
+  /** The app takes it down: one, or all without an id. */
+  Dismiss: { readonly id: string | undefined };
+  Show: { readonly item: Notification };
+}>;
+const ToastCommand = Data.taggedEnum<ToastCommand>();
 
-// Synchronous callers can replace or dismiss pending messages even before
-// the first notification finishes loading the renderer.
-const active = new Map<string, Notification>();
-let stack: Stack | undefined;
-let wake: (() => void) | undefined;
+// The app shows toasts from plain code as well as from Effects, some before
+// the page is live. They wait here for the fiber that shows them.
+const commands = Effect.runSync(Queue.unbounded<ToastCommand>());
 let lastId = 0;
 
 function show(type: ToastType, title: string, options?: ToastOptions) {
   lastId += 1;
   const id = options?.id ?? `toast-${lastId}`;
   if (typeof document !== "undefined") {
-    const item = { ...options, id, title, type };
-    active.set(id, item);
-    stack?.add(item);
-    wake?.();
+    Queue.offerUnsafe(
+      commands,
+      ToastCommand.Show({ item: { ...options, id, title, type } })
+    );
   }
   return id;
 }
 
-function remove(id: string, programmatic: boolean) {
-  const item = active.get(id);
-  if (!item) {
-    return;
-  }
-  active.delete(id);
-  if (programmatic) {
-    stack?.close(id);
-  }
-  item.onDismiss?.();
-}
-
 function dismiss(id?: string) {
-  if (id === undefined) {
-    for (const key of [...active.keys()]) {
-      remove(key, true);
-    }
-  } else {
-    remove(id, true);
+  if (typeof document !== "undefined") {
+    Queue.offerUnsafe(commands, ToastCommand.Dismiss({ id }));
   }
 }
 
@@ -100,42 +86,67 @@ export const toast = Object.assign(
 /**
  * Shows toasts in `host`, a live region the page always holds, so a screen
  * reader finds it even when a dialog opens before the first toast. The
- * stack's code loads with that first toast.
+ * stack's code loads with that first toast; one replaced or dismissed before
+ * it arrives never shows.
  */
 export const showToastsIn = Effect.fnUntraced(function* (host: HTMLElement) {
-  yield* Effect.addFinalizer(() =>
-    Effect.sync(() => {
-      stack = undefined;
-      wake = undefined;
-      active.clear();
-    })
-  );
-  if (!active.size) {
-    yield* Effect.callback<void>((resume) => {
-      wake = () => {
-        wake = undefined;
-        resume(Effect.void);
-      };
+  const active = new Map<string, Notification>();
+  let stack: ToastStack | undefined;
+
+  const remove = (id: string, close: boolean) =>
+    Effect.suspend(() => {
+      const item = active.get(id);
+      if (!item) {
+        return Effect.void;
+      }
+      active.delete(id);
+      return Effect.andThen(
+        close && stack ? stack.close(id) : Effect.void,
+        Effect.sync(() => item.onDismiss?.())
+      );
     });
+  const obey = ToastCommand.$match({
+    Closed: ({ id }) => remove(id, false),
+    Dismiss: ({ id }) =>
+      Effect.forEach(
+        id === undefined ? [...active.keys()] : [id],
+        (key) => remove(key, true),
+        { discard: true }
+      ),
+    Show: ({ item }) =>
+      Effect.suspend(() => {
+        active.set(item.id, item);
+        return stack?.add(item) ?? Effect.void;
+      }),
+  });
+  const obeyAll = (batch: readonly ToastCommand[]) =>
+    Effect.forEach(batch, obey, { discard: true });
+
+  while (active.size === 0) {
+    yield* obeyAll(yield* Queue.takeAll(commands));
   }
   const { mountStack } = yield* Effect.tryPromise(
     () => import("./ToastStack")
   ).pipe(Effect.retry(onlineRetry));
   const closeLabel = (i18n: Translations) => i18n.t("ui")("close");
-  const mounted = yield* mountStack(
-    host,
-    closeLabel(yield* Atom.get(translationsAtom)),
+  const mounted = yield* mountStack({
     active,
-    (id) => remove(id, false),
-    dismiss
-  );
+    closed: (id) => Queue.offerUnsafe(commands, ToastCommand.Closed({ id })),
+    dismiss,
+    host,
+    label: closeLabel(yield* Atom.get(translationsAtom)),
+  });
+  yield* obeyAll(yield* Queue.clear(commands));
   stack = mounted;
-  for (const item of active.values()) {
-    mounted.add(item);
-  }
+  yield* Effect.forEach([...active.values()], mounted.add, { discard: true });
   yield* Atom.toStream(translationsAtom).pipe(
     Stream.runForEach((i18n) =>
       Effect.sync(() => mounted.label(closeLabel(i18n)))
-    )
+    ),
+    Effect.forkScoped
+  );
+  return yield* Queue.takeAll(commands).pipe(
+    Effect.flatMap(obeyAll),
+    Effect.forever
   );
 }, Effect.orDie);

@@ -8,10 +8,9 @@ const PREVIEW_CACHE_TTL_MS = 15 * 60 * 1000;
 interface LoadFileTextPreviewOptions {
   fetchImpl?: typeof fetch;
   maxBytes?: number;
-  signal?: AbortSignal;
 }
 
-export interface PrefetchFileTextPreviewOptions {
+export interface FileTextPreviewRequest {
   cacheKey: string;
   fetchImpl?: typeof fetch;
   fileUrl: string;
@@ -44,19 +43,16 @@ const previewRequests = new Map<
 >();
 let previewCacheBytes = 0;
 
-export function loadFileTextPreview(
+export const loadFileTextPreview = (
   fileUrl: string,
   options: LoadFileTextPreviewOptions = {}
-) {
-  return Effect.runPromise(readPreview(fileUrl, options));
-}
-const readPreview = (fileUrl: string, options: LoadFileTextPreviewOptions) =>
+) =>
   Effect.gen(function* () {
     const maxBytes = options.maxBytes ?? MAX_BROWSER_PREVIEW_BYTES;
     const response = yield* Effect.tryPromise((signal) =>
       (options.fetchImpl ?? fetch)(fileUrl, {
         credentials: "omit",
-        signal: options.signal ?? signal,
+        signal,
       })
     );
     const contentLength = Number(response.headers.get("content-length"));
@@ -121,32 +117,31 @@ export const requestFileTextPreview = ({
   fetchImpl,
   fileUrl,
   maxBytes,
-}: PrefetchFileTextPreviewOptions) =>
-  Effect.suspend(() => {
+}: FileTextPreviewRequest) =>
+  Effect.gen(function* () {
     const cached = cachedFileTextPreview(cacheKey);
     if (cached !== undefined) {
-      return Effect.succeed(cached);
+      return cached;
     }
     const pending = previewRequests.get(cacheKey);
     if (pending) {
-      return Fiber.join(pending);
+      return yield* Fiber.join(pending);
     }
-    const fiber = Effect.runFork(
-      readPreview(fileUrl, { fetchImpl, maxBytes }).pipe(
-        Effect.tap((source) =>
-          Effect.sync(() => {
-            if (source !== null) {
-              cachePreview(cacheKey, source);
-            }
-          })
-        )
-      )
+    // Detached: whoever else asks meanwhile waits for the same answer.
+    const fiber = yield* loadFileTextPreview(fileUrl, {
+      fetchImpl,
+      maxBytes,
+    }).pipe(
+      Effect.tap((source) =>
+        Effect.sync(() => {
+          if (source !== null) {
+            cachePreview(cacheKey, source);
+          }
+        })
+      ),
+      Effect.forkDetach
     );
     previewRequests.set(cacheKey, fiber);
     fiber.addObserver(() => previewRequests.delete(cacheKey));
-    return Fiber.join(fiber);
+    return yield* Fiber.join(fiber);
   });
-
-export const prefetchFileTextPreview = (
-  options: PrefetchFileTextPreviewOptions
-): Promise<string | null> => Effect.runPromise(requestFileTextPreview(options));

@@ -12,7 +12,7 @@
 import { captureEvent } from "@teak/shared/analytics";
 import { Effect } from "effect";
 import { MOBILE_BREAKPOINT } from "@/lib/breakpoints";
-import { fire } from "./scoped";
+import { afterPaint, heard } from "./scoped";
 
 export type GridNavigation = "navigate" | "reload" | "back_forward" | "other";
 
@@ -37,7 +37,9 @@ let load: LoadState | undefined;
  * time says nothing about speed). The client entry calls it before hydrating,
  * with `metrics` when this build exports telemetry.
  */
-export const watchPageLoad = (metrics?: GridMetricsTarget): void => {
+export const watchPageLoad = Effect.fnUntraced(function* (
+  metrics?: GridMetricsTarget
+) {
   if (load || typeof document === "undefined") {
     return;
   }
@@ -48,14 +50,11 @@ export const watchPageLoad = (metrics?: GridMetricsTarget): void => {
     reported: false,
   };
   load = state;
-  const onHidden = () => {
-    if (document.visibilityState === "hidden") {
-      state.hidden = true;
-      document.removeEventListener("visibilitychange", onHidden, true);
-    }
-  };
-  document.addEventListener("visibilitychange", onHidden, true);
-};
+  while (!state.hidden) {
+    yield* heard(document, "visibilitychange");
+    state.hidden = document.visibilityState === "hidden";
+  }
+});
 
 export const navigationKind = (type: string | undefined): GridNavigation =>
   type === "navigate" || type === "reload" || type === "back_forward"
@@ -110,22 +109,6 @@ export const serverTimingProps = (
 };
 
 /**
- * Resolves after the browser paints the frame the grid was just committed
- * in: the next animation frame runs before that paint, and a task queued from
- * it runs after.
- */
-const afterNextPaint = Effect.callback<number>((resume) => {
-  let timeout: ReturnType<typeof setTimeout> | undefined;
-  const frame = window.requestAnimationFrame(() => {
-    timeout = setTimeout(() => resume(Effect.succeed(performance.now())), 0);
-  });
-  return Effect.sync(() => {
-    window.cancelAnimationFrame(frame);
-    clearTimeout(timeout);
-  });
-});
-
-/**
  * Reports the first grid page of this load, once. `view` is the library
  * view or "folder"; `cardCount` is how many cards the first page showed.
  */
@@ -144,7 +127,8 @@ export const reportFirstGridPage = (props: {
     }
     // Marked only once painted: a re-render that restarts this before the
     // paint (more cards arriving in the same frame) measures again.
-    const shownAt = yield* afterNextPaint;
+    yield* afterPaint;
+    const shownAt = performance.now();
     state.reported = true;
     const entry = navigationEntry();
     const durationMs = Math.round(shownAt);
@@ -164,25 +148,25 @@ export const reportFirstGridPage = (props: {
     const target = state.metrics;
     if (target && !state.hidden) {
       // Detached: the export outlives the grid if the visitor moves on.
-      fire(
-        Effect.tryPromise(() => import("./gridMetrics")).pipe(
-          Effect.flatMap(({ sendGridFirstPage }) =>
-            sendGridFirstPage({
-              apiBase: target.apiBase,
-              durationMs,
-              labels: {
-                device: window.matchMedia(
-                  `(max-width: ${MOBILE_BREAKPOINT - 1}px)`
-                ).matches
-                  ? "mobile"
-                  : "desktop",
-                navigation: navigationKind(entry?.type),
-                view: props.view,
-              },
-              ...(target.version ? { version: target.version } : {}),
-            })
-          )
-        )
+      yield* Effect.tryPromise(() => import("./gridMetrics")).pipe(
+        Effect.flatMap(({ sendGridFirstPage }) =>
+          sendGridFirstPage({
+            apiBase: target.apiBase,
+            durationMs,
+            labels: {
+              device: window.matchMedia(
+                `(max-width: ${MOBILE_BREAKPOINT - 1}px)`
+              ).matches
+                ? "mobile"
+                : "desktop",
+              navigation: navigationKind(entry?.type),
+              view: props.view,
+            },
+            ...(target.version ? { version: target.version } : {}),
+          })
+        ),
+        Effect.ignoreCause({ log: "Warn" }),
+        Effect.forkDetach
       );
     }
   });

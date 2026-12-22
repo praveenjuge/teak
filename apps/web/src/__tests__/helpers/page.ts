@@ -206,11 +206,16 @@ export const openPage = (
   };
 };
 
-/** Does `work`, then lets the page draw what came of it, fake timers or not. */
-export const act = async <A>(work: () => A | Promise<A>): Promise<A> => {
-  const done = await work();
-  await new Promise<void>((resolve) => {
-    later(resolve);
-  });
-  return done;
-};
+/** Lets the page draw what has changed, fake timers or not. */
+const turn = Effect.callback<void>((resume) => {
+  later(() => resume(Effect.void));
+});
+
+/** Does `work`, then lets the page draw what came of it. */
+export const act = <A, E = never>(
+  work: () => A | Effect.Effect<A, E>
+): Effect.Effect<A, E> =>
+  Effect.suspend(() => {
+    const done = work();
+    return Effect.isEffect(done) ? done : Effect.succeed(done);
+  }).pipe(Effect.tap(turn));

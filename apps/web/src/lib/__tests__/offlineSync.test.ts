@@ -1,5 +1,6 @@
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, describe, expect } from "bun:test";
 import type { SyncEvent } from "@teak/api/sync";
+import { it } from "@teak/effect-test";
 import { Effect } from "effect";
 import { offlineCapable, setOfflineJournal } from "../offlineSync";
 import { V1Failed, V1Refusal } from "../v1Errors";
@@ -33,51 +34,60 @@ const journaling = () => {
   return written;
 };
 
-const run = <A>(effect: Effect.Effect<A, unknown>) =>
-  Effect.runPromise(Effect.result(effect));
+const run = <A>(effect: Effect.Effect<A, unknown>) => Effect.result(effect);
 
 describe("offline-capable writes", () => {
-  test("a write that never reached Teak waits in the journal", async () => {
-    const written = journaling();
-    const answer = await run(
-      offlineCapable(event, Effect.fail(unreachable), "queued")
-    );
-    expect(answer._tag).toBe("Success");
-    expect(written).toEqual([event]);
-  });
+  it.live("a write that never reached Teak waits in the journal", () =>
+    Effect.gen(function* () {
+      const written = journaling();
+      const answer = yield* run(
+        offlineCapable(event, Effect.fail(unreachable), "queued")
+      );
+      expect(answer._tag).toBe("Success");
+      expect(written).toEqual([event]);
+    })
+  );
 
-  test("a refusal stays a refusal, and nothing is journaled", async () => {
-    const written = journaling();
-    const answer = await run(
-      offlineCapable(event, Effect.fail(refused), "queued")
-    );
-    expect(answer._tag).toBe("Failure");
-    expect(written).toEqual([]);
-  });
+  it.live("a refusal stays a refusal, and nothing is journaled", () =>
+    Effect.gen(function* () {
+      const written = journaling();
+      const answer = yield* run(
+        offlineCapable(event, Effect.fail(refused), "queued")
+      );
+      expect(answer._tag).toBe("Failure");
+      expect(written).toEqual([]);
+    })
+  );
 
-  test("a save that may have landed isn't journaled after trying", async () => {
-    const written = journaling();
-    const answer = await run(
-      offlineCapable(event, Effect.fail(unreachable), "queued", {
-        whenUnreachable: false,
-      })
-    );
-    expect(answer._tag).toBe("Failure");
-    expect(written).toEqual([]);
-  });
+  it.live("a save that may have landed isn't journaled after trying", () =>
+    Effect.gen(function* () {
+      const written = journaling();
+      const answer = yield* run(
+        offlineCapable(event, Effect.fail(unreachable), "queued", {
+          whenUnreachable: false,
+        })
+      );
+      expect(answer._tag).toBe("Failure");
+      expect(written).toEqual([]);
+    })
+  );
 
-  test("without a journal the write fails as it would have", async () => {
-    const answer = await run(
-      offlineCapable(event, Effect.fail(unreachable), "queued")
-    );
-    expect(answer._tag).toBe("Failure");
-  });
+  it.live("without a journal the write fails as it would have", () =>
+    Effect.gen(function* () {
+      const answer = yield* run(
+        offlineCapable(event, Effect.fail(unreachable), "queued")
+      );
+      expect(answer._tag).toBe("Failure");
+    })
+  );
 
-  test("a journal that can't write leaves the original failure", async () => {
-    close = setOfflineJournal({ write: () => Effect.fail("blocked") });
-    const answer = await run(
-      offlineCapable(event, Effect.fail(unreachable), "queued")
-    );
-    expect(answer._tag === "Failure" && answer.failure).toBe(unreachable);
-  });
+  it.live("a journal that can't write leaves the original failure", () =>
+    Effect.gen(function* () {
+      close = setOfflineJournal({ write: () => Effect.fail("blocked") });
+      const answer = yield* run(
+        offlineCapable(event, Effect.fail(unreachable), "queued")
+      );
+      expect(answer._tag === "Failure" && answer.failure).toBe(unreachable);
+    })
+  );
 });

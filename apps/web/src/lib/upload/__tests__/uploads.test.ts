@@ -1,4 +1,5 @@
-import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, mock } from "bun:test";
+import { it } from "@teak/effect-test";
 import type { UploadMultipleFilesResultItem } from "@teak/shared";
 import { MAX_FILES_PER_UPLOAD } from "@teak/shared/constants";
 import { Effect, Exit, Scope } from "effect";
@@ -43,82 +44,92 @@ const { enqueueFiles, runUploads, uploadsAtom } = await import("../uploads");
 
 const files = (...names: string[]) =>
   names.map((name) => new File([name], `${name}.txt`));
-const settle = () => new Promise((resolve) => setTimeout(resolve, 5));
+const settle = () => Effect.sleep(5);
 
 let registry: AtomRegistry.AtomRegistry;
 let scope: Scope.Closeable;
 const run = <A>(effect: Effect.Effect<A, never, AppServices>) =>
-  Effect.runPromise(
-    effect.pipe(
-      Effect.provideService(AtomRegistry.AtomRegistry, registry),
-      Effect.provideService(StoreService, {} as never)
-    )
+  effect.pipe(
+    Effect.provideService(AtomRegistry.AtomRegistry, registry),
+    Effect.provideService(StoreService, {} as never)
   );
-const finish = async (index: number) => {
+const finish = Effect.fnUntraced(function* (index: number) {
   batches[index]?.finish();
-  await settle();
-};
-
-beforeEach(async () => {
-  batches.length = 0;
-  crash = false;
-  for (const said of Object.values(toast)) {
-    said.mockClear();
-  }
-  registry = AtomRegistry.make();
-  scope = Effect.runSync(Scope.make());
-  await run(Scope.provide(runUploads, scope));
+  yield* settle();
 });
+
+beforeEach(() =>
+  Effect.runPromise(
+    Effect.gen(function* () {
+      batches.length = 0;
+      crash = false;
+      for (const said of Object.values(toast)) {
+        said.mockClear();
+      }
+      registry = AtomRegistry.make();
+      scope = Effect.runSync(Scope.make());
+      yield* run(Scope.provide(runUploads, scope));
+    })
+  )
+);
 
 afterEach(() => Effect.runPromise(Scope.close(scope, Exit.void)));
 
 describe("the upload queue", () => {
-  test("uploads files added mid-upload in the next batch, then reports once", async () => {
-    await run(enqueueFiles(files("a", "b")));
-    await settle();
-    expect(registry.get(uploadsAtom).isUploading).toBe(true);
-    await run(enqueueFiles(files("c")));
-    await settle();
-    expect(batches).toHaveLength(1);
+  it.live(
+    "uploads files added mid-upload in the next batch, then reports once",
+    () =>
+      Effect.gen(function* () {
+        yield* run(enqueueFiles(files("a", "b")));
+        yield* settle();
+        expect(registry.get(uploadsAtom).isUploading).toBe(true);
+        yield* run(enqueueFiles(files("c")));
+        yield* settle();
+        expect(batches).toHaveLength(1);
 
-    await finish(0);
-    expect(batches.map((batch) => batch.files)).toEqual([
-      ["a.txt", "b.txt"],
-      ["c.txt"],
-    ]);
-    expect(toast.success).not.toHaveBeenCalled();
+        yield* finish(0);
+        expect(batches.map((batch) => batch.files)).toEqual([
+          ["a.txt", "b.txt"],
+          ["c.txt"],
+        ]);
+        expect(toast.success).not.toHaveBeenCalled();
 
-    await finish(1);
-    expect(toast.loading).toHaveBeenCalledTimes(1);
-    expect(toast.success).toHaveBeenCalledTimes(1);
-    expect(toast.success.mock.calls[0]?.[0]).toBe("Uploaded 3 files");
-    expect(registry.get(uploadsAtom).isUploading).toBe(false);
-  });
+        yield* finish(1);
+        expect(toast.loading).toHaveBeenCalledTimes(1);
+        expect(toast.success).toHaveBeenCalledTimes(1);
+        expect(toast.success.mock.calls[0]?.[0]).toBe("Uploaded 3 files");
+        expect(registry.get(uploadsAtom).isUploading).toBe(false);
+      })
+  );
 
-  test("counts the files going up against the cap", async () => {
-    const full = Array.from({ length: MAX_FILES_PER_UPLOAD }, (_, index) =>
-      String(index)
-    );
-    await run(enqueueFiles(files(...full)));
-    await settle();
-    await run(enqueueFiles(files("late")));
-    await finish(0);
+  it.live("counts the files going up against the cap", () =>
+    Effect.gen(function* () {
+      const full = Array.from({ length: MAX_FILES_PER_UPLOAD }, (_, index) =>
+        String(index)
+      );
+      yield* run(enqueueFiles(files(...full)));
+      yield* settle();
+      yield* run(enqueueFiles(files("late")));
+      yield* finish(0);
 
-    expect(batches).toHaveLength(1);
-    expect(toast.warning.mock.calls[0]?.[0]).toContain("skipped");
-  });
+      expect(batches).toHaveLength(1);
+      expect(toast.warning.mock.calls[0]?.[0]).toContain("skipped");
+    })
+  );
 
-  test("a crash still ends the run, so the next drop starts again", async () => {
-    crash = true;
-    await run(enqueueFiles(files("a")));
-    await settle();
-    expect(toast.error).toHaveBeenCalledTimes(1);
-    expect(registry.get(uploadsAtom).isUploading).toBe(false);
+  it.live("a crash still ends the run, so the next drop starts again", () =>
+    Effect.gen(function* () {
+      crash = true;
+      yield* run(enqueueFiles(files("a")));
+      yield* settle();
+      expect(toast.error).toHaveBeenCalledTimes(1);
+      expect(registry.get(uploadsAtom).isUploading).toBe(false);
 
-    crash = false;
-    await run(enqueueFiles(files("b")));
-    await settle();
-    await finish(0);
-    expect(toast.success).toHaveBeenCalledTimes(1);
-  });
+      crash = false;
+      yield* run(enqueueFiles(files("b")));
+      yield* settle();
+      yield* finish(0);
+      expect(toast.success).toHaveBeenCalledTimes(1);
+    })
+  );
 });

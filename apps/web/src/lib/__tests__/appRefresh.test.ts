@@ -1,4 +1,5 @@
-import { expect, test } from "bun:test";
+import { expect } from "bun:test";
+import { it } from "@teak/effect-test";
 import { Effect } from "effect";
 import {
   makeAppStore,
@@ -7,10 +8,11 @@ import {
 } from "../appQueryClient";
 import { queryOptions } from "../appStore/store";
 
-test("favorite settlement and the vault's notification refresh the card list once", () =>
-  Effect.runPromise(
+it.live(
+  "favorite settlement and the vault's notification refresh the card list once",
+  () =>
     Effect.gen(function* () {
-      const store = makeAppStore();
+      const store = yield* makeAppStore();
       let cardReads = 0;
       let profileReads = 0;
       const cards = queryOptions({
@@ -25,11 +27,11 @@ test("favorite settlement and the vault's notification refresh the card list onc
       const stopProfile = store.observe(store.entry(profile.queryKey, profile));
       yield* store.ensureQueryData(cards);
       yield* store.ensureQueryData(profile);
-      setLiveLibrary(true);
+      setLiveLibrary(store, true);
       const meta = { invalidates: "card-state" };
-      store.mutationStarted(meta);
-      store.mutationSettled(meta);
-      refreshLiveQueries(
+      store.writeStarted(meta);
+      yield* store.writeSettled(meta);
+      yield* refreshLiveQueries(
         store,
         ({ queryKey }) => queryKey[1] === "listLibraryCards"
       );
@@ -38,6 +40,5 @@ test("favorite settlement and the vault's notification refresh the card list onc
       expect(store.getQueryData(profile.queryKey)).toBe(1);
       stopCards();
       stopProfile();
-      store.dispose();
-    }).pipe(Effect.ensuring(Effect.sync(() => setLiveLibrary(false))))
-  ));
+    })
+);

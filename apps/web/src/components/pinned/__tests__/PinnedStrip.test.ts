@@ -1,5 +1,7 @@
-import { afterEach, expect, mock, test } from "bun:test";
+import { afterEach, expect, mock } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
+import { it } from "@teak/effect-test";
+import { Effect } from "effect";
 import type { Page } from "@/__tests__/helpers/page";
 
 if (!GlobalRegistrator.isRegistered) {
@@ -24,26 +26,34 @@ let root: Page;
 const emitted = mock((_event: { _tag: string }) => undefined);
 const show = (ids: string[]) =>
   act(() => root.show(draw(PinnedStrip, { cards: ids.map(card) }, emitted)));
-const mount = async (ids: string[]) => {
+const mount = Effect.fnUntraced(function* (ids: string[]) {
   transport.seed("getCard", null);
-  transport.onCall(() => Promise.resolve(null));
+  transport.onCall(() => Effect.succeed(null));
   root = openPage(
     document.body.appendChild(document.createElement("div")),
     transport.client
   );
-  await show(ids);
-};
-afterEach(async () => {
-  await act(() => root.close());
-  document.body.replaceChildren();
-  transport.reset();
-  emitted.mockClear();
+  yield* show(ids);
 });
+afterEach(() =>
+  Effect.runPromise(
+    Effect.gen(function* () {
+      yield* act(() => root.close());
+      document.body.replaceChildren();
+      transport.reset();
+      emitted.mockClear();
+    })
+  )
+);
 
 const tile = (id: string) =>
   document.querySelector<HTMLElement>(`[data-card-id="${id}"]`)!;
-const press = async (id: string, key: string, init: KeyboardEventInit = {}) => {
-  await act(() => {
+const press = Effect.fnUntraced(function* (
+  id: string,
+  key: string,
+  init: KeyboardEventInit = {}
+) {
+  yield* act(() => {
     tile(id).focus();
     tile(id).dispatchEvent(
       new KeyboardEvent("keydown", {
@@ -54,70 +64,84 @@ const press = async (id: string, key: string, init: KeyboardEventInit = {}) => {
       })
     );
   });
-  await act(() => new Promise<void>((resolve) => setTimeout(resolve, 20)));
-};
+  yield* act(() => Effect.sleep(20));
+});
 const orders = () =>
   transport.calls
     .filter(({ path }) => path === "reorderPinnedCards")
     .map(({ args }) => (args.body as { cardIds: string[] }).cardIds);
 
-test("Alt with an arrow moves the focused card, says where, and keeps its focus", async () => {
-  await mount(["a", "b", "c"]);
-  await press("a", "ArrowLeft", { altKey: true });
-  expect(orders()).toEqual([]);
-  await press("a", "ArrowRight", { altKey: true });
-  expect(orders()).toEqual([["b", "a", "c"]]);
-  expect(document.querySelector("[role=status]")?.textContent).toBe(
-    "Moved to position 2 of 3."
-  );
-  await show(["b", "a", "c"]);
-  expect(document.activeElement).toBe(tile("a"));
-});
+it.live(
+  "Alt with an arrow moves the focused card, says where, and keeps its focus",
+  () =>
+    Effect.gen(function* () {
+      yield* mount(["a", "b", "c"]);
+      yield* press("a", "ArrowLeft", { altKey: true });
+      expect(orders()).toEqual([]);
+      yield* press("a", "ArrowRight", { altKey: true });
+      expect(orders()).toEqual([["b", "a", "c"]]);
+      expect(document.querySelector("[role=status]")?.textContent).toBe(
+        "Moved to position 2 of 3."
+      );
+      yield* show(["b", "a", "c"]);
+      expect(document.activeElement).toBe(tile("a"));
+    })
+);
 
-test("cards open and act, but can't be picked", async () => {
-  await mount(["a", "b"]);
-  await press("a", "x");
-  expect(document.querySelector('[aria-pressed="true"]')).toBeNull();
-  await press("a", "t");
-  await act(() => tile("b").click());
-  expect(emitted.mock.calls.map(([event]) => event._tag)).toEqual([
-    "EditedTags",
-    "Opened",
-  ]);
-  await press("a", "p");
-  expect(transport.calls.at(-1)).toMatchObject({
-    args: { body: { isPinned: false }, params: { cardId: "a" } },
-    path: "setCardPinned",
-  });
-});
+it.live("cards open and act, but can't be picked", () =>
+  Effect.gen(function* () {
+    yield* mount(["a", "b"]);
+    yield* press("a", "x");
+    expect(document.querySelector('[aria-pressed="true"]')).toBeNull();
+    yield* press("a", "t");
+    yield* act(() => tile("b").click());
+    expect(emitted.mock.calls.map(([event]) => event._tag)).toEqual([
+      "EditedTags",
+      "Opened",
+    ]);
+    yield* press("a", "p");
+    expect(transport.calls.at(-1)).toMatchObject({
+      args: { body: { isPinned: false }, params: { cardId: "a" } },
+      path: "setCardPinned",
+    });
+  })
+);
 
-test("an unpinned card passes the focus on, and takes it in the grid once the row is gone", async () => {
-  await mount(["a", "b", "c"]);
-  const grid = document.body.appendChild(document.createElement("div"));
-  grid.dataset.slot = "card-grid";
-  // The header's closed menu stays in the page, and holds nothing up.
-  const closed = document.body.appendChild(document.createElement("div"));
-  closed.setAttribute("role", "menu");
-  const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 60));
-  await act(() => tile("b").focus());
-  await show(["a", "c"]);
-  await settle();
-  expect(document.activeElement).toBe(tile("c"));
-  await show(["a"]);
-  await settle();
-  expect(document.activeElement).toBe(tile("a"));
-  grid.innerHTML = '<div data-card-id="a" tabindex="-1"></div>';
-  await show([]);
-  await settle();
-  expect(document.activeElement).toBe(grid.firstElementChild);
-});
+it.live(
+  "an unpinned card passes the focus on, and takes it in the grid once the row is gone",
+  () =>
+    Effect.gen(function* () {
+      yield* mount(["a", "b", "c"]);
+      const grid = document.body.appendChild(document.createElement("div"));
+      grid.dataset.slot = "card-grid";
+      // The header's closed menu stays in the page, and holds nothing up.
+      const closed = document.body.appendChild(document.createElement("div"));
+      closed.setAttribute("role", "menu");
+      const settle = () => Effect.sleep(60);
+      yield* act(() => tile("b").focus());
+      yield* show(["a", "c"]);
+      yield* settle();
+      expect(document.activeElement).toBe(tile("c"));
+      yield* show(["a"]);
+      yield* settle();
+      expect(document.activeElement).toBe(tile("a"));
+      grid.innerHTML = '<div data-card-id="a" tabindex="-1"></div>';
+      yield* show([]);
+      yield* settle();
+      expect(document.activeElement).toBe(grid.firstElementChild);
+    })
+);
 
-test("a card that leaves the row while the focus is elsewhere leaves it there", async () => {
-  await mount(["a", "b"]);
-  const field = document.body.appendChild(document.createElement("input"));
-  await act(() => tile("a").focus());
-  await act(() => field.focus());
-  await show(["b"]);
-  await new Promise<void>((resolve) => setTimeout(resolve, 60));
-  expect(document.activeElement).toBe(field);
-});
+it.live(
+  "a card that leaves the row while the focus is elsewhere leaves it there",
+  () =>
+    Effect.gen(function* () {
+      yield* mount(["a", "b"]);
+      const field = document.body.appendChild(document.createElement("input"));
+      yield* act(() => tile("a").focus());
+      yield* act(() => field.focus());
+      yield* show(["b"]);
+      yield* Effect.sleep(60);
+      expect(document.activeElement).toBe(field);
+    })
+);

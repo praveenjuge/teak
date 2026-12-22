@@ -1,8 +1,8 @@
-import { afterAll, afterEach, expect, test } from "bun:test";
+import { afterAll, afterEach, expect } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
+import { it, TestClock } from "@teak/effect-test";
 import { Effect, Fiber } from "effect";
 import * as AtomRegistry from "effect/reactivity/AtomRegistry";
-import { TestClock } from "effect/testing";
 
 GlobalRegistrator.register({ url: "http://localhost:3000/" });
 const { keepSession, persistently } = await import("@/lib/accessToken");
@@ -16,16 +16,14 @@ afterEach(() => {
   globalThis.fetch = realFetch;
   setAppApiTokenSource(null);
 });
-afterAll(async () => {
-  await GlobalRegistrator.unregister();
-});
+afterAll(() =>
+  Effect.runPromise(Effect.promise(() => GlobalRegistrator.unregister()))
+);
 
 const failure = (reason: "offline" | "refused") =>
   ({ _tag: "NoToken", reason }) as never;
 const asking = (load: () => Promise<string>) =>
   persistently(Effect.tryPromise({ try: load, catch: (e) => e as never }));
-const fetchSessionToken = (load: () => Promise<string>) =>
-  Effect.runPromise(asking(load));
 const offline = () => failure("offline");
 const refused = () => failure("refused");
 
@@ -44,41 +42,50 @@ const failingOnce = (error: () => never, afterFailure?: () => void) => {
 const backOnline = () =>
   setTimeout(() => window.dispatchEvent(new Event("online")), 0);
 
-const within = <T>(promise: Promise<T>, ms: number) =>
-  Promise.race([
-    promise,
-    new Promise<never>((_, reject) =>
-      setTimeout(() => reject(new Error(`still waiting after ${ms}ms`)), ms)
-    ),
-  ]);
+/** What `load` ends up giving, which may not take the browser's own waits. */
+const fetchSessionToken = (load: () => Promise<string>) =>
+  Effect.timeout(asking(load), 500);
 
-test("retries as soon as the browser is back online", async () => {
-  const load = failingOnce(offline, backOnline);
+it.live("retries as soon as the browser is back online", () =>
+  Effect.gen(function* () {
+    const load = failingOnce(offline, backOnline);
 
-  expect(await within(fetchSessionToken(load), 500)).toBe("fresh-token");
-});
+    expect(yield* fetchSessionToken(load)).toBe("fresh-token");
+  })
+);
 
-test("keeps retrying when the browser never reports the connection dropping", async () => {
-  expect(await fetchSessionToken(failingOnce(offline))).toBe("fresh-token");
-});
+it.live(
+  "keeps retrying when the browser never reports the connection dropping",
+  () =>
+    Effect.gen(function* () {
+      expect(yield* asking(failingOnce(offline))).toBe("fresh-token");
+    })
+);
 
-test("rides out a refresh the server fails once", async () => {
-  const load = failingOnce(refused, backOnline);
+it.live("rides out a refresh the server fails once", () =>
+  Effect.gen(function* () {
+    const load = failingOnce(refused, backOnline);
 
-  expect(await within(fetchSessionToken(load), 500)).toBe("fresh-token");
-});
+    expect(yield* fetchSessionToken(load)).toBe("fresh-token");
+  })
+);
 
-test("reports the session gone when the server keeps refusing the refresh", async () => {
-  const load = () => {
-    backOnline();
-    return Promise.reject(refused());
-  };
+it.live(
+  "reports the session gone when the server keeps refusing the refresh",
+  () =>
+    Effect.gen(function* () {
+      const load = () => {
+        backOnline();
+        return Promise.reject(refused());
+      };
 
-  expect(await within(fetchSessionToken(load), 500)).toBeNull();
-});
+      expect(yield* fetchSessionToken(load)).toBeNull();
+    })
+);
 
-test("offline retries stop growing at 30 seconds and stop entirely on interruption", () =>
-  Effect.runPromise(
+it.effect(
+  "offline retries stop growing at 30 seconds and stop entirely on interruption",
+  () =>
     Effect.gen(function* () {
       let attempts = 0;
       const load = () => {
@@ -96,8 +103,8 @@ test("offline retries stop growing at 30 seconds and stop entirely on interrupti
       window.dispatchEvent(new Event("online"));
       yield* TestClock.adjust("2 minutes");
       expect(attempts).toBe(7);
-    }).pipe(Effect.provide(TestClock.layer()))
-  ));
+    })
+);
 
 // WorkOS's tokens as the page reads them: only the claims matter here.
 const START = Date.parse("2026-12-22T00:00:00Z");
@@ -119,32 +126,30 @@ const withPage = (
   }) => Effect.Effect<void>,
   token = pageToken
 ) =>
-  Effect.runPromise(
-    Effect.gen(function* () {
-      let asked = 0;
-      globalThis.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
-        expect(new URL(String(input), "http://localhost").pathname).toBe(
-          "/app/session/token"
-        );
-        expect(init?.method).toBe("POST");
-        const answer = answers[Math.min(asked, answers.length - 1)];
-        asked += 1;
-        return Promise.resolve().then(answer);
-      }) as typeof fetch;
-      yield* TestClock.setTime(START);
-      const registry = AtomRegistry.make();
-      yield* keepSession({
-        pageToken: token,
-        sessionId: "session_A",
-        userId: "user_A",
-      }).pipe(Effect.provideService(AtomRegistry.AtomRegistry, registry));
-      yield* settled;
-      yield* use({
-        asked: () => asked,
-        session: () => registry.get(sessionAtom),
-      });
-    }).pipe(Effect.scoped, Effect.provide(TestClock.layer()))
-  );
+  Effect.gen(function* () {
+    let asked = 0;
+    globalThis.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
+      expect(new URL(String(input), "http://localhost").pathname).toBe(
+        "/app/session/token"
+      );
+      expect(init?.method).toBe("POST");
+      const answer = answers[Math.min(asked, answers.length - 1)];
+      asked += 1;
+      return Promise.resolve().then(answer);
+    }) as typeof fetch;
+    yield* TestClock.setTime(START);
+    const registry = AtomRegistry.make();
+    yield* keepSession({
+      pageToken: token,
+      sessionId: "session_A",
+      userId: "user_A",
+    }).pipe(Effect.provideService(AtomRegistry.AtomRegistry, registry));
+    yield* settled;
+    yield* use({
+      asked: () => asked,
+      session: () => registry.get(sessionAtom),
+    });
+  });
 
 /**
  * Lets fetch's promises and forked fibers run; the test clock doesn't move
@@ -158,7 +163,7 @@ const after = (duration: `${number} seconds`) =>
   Effect.andThen(TestClock.adjust(duration), settled);
 const gives = (token: string | null) => () => Response.json({ token });
 
-test("the page's own token serves until shortly before it ends", () =>
+it.effect("the page's own token serves until shortly before it ends", () =>
   withPage(
     [gives(tokenAt("second", startSeconds + 270))],
     ({ asked, session }) =>
@@ -174,21 +179,24 @@ test("the page's own token serves until shortly before it ends", () =>
         yield* after("271 seconds");
         expect(asked()).toBe(2);
       })
-  ));
+  )
+);
 
-test("a token the backend refuses is renewed once for everyone who asks", () =>
-  withPage([gives(tokenAt("second", startSeconds))], ({ asked }) =>
-    Effect.gen(function* () {
-      yield* Effect.all([renewAppSession, renewAppSession, renewAppSession], {
-        concurrency: "unbounded",
-      });
-      expect(asked()).toBe(1);
-      expect(yield* appAccessToken).toStartWith("second.");
-    })
-  ));
+it.effect(
+  "a token the backend refuses is renewed once for everyone who asks",
+  () =>
+    withPage([gives(tokenAt("second", startSeconds))], ({ asked }) =>
+      Effect.gen(function* () {
+        yield* Effect.all([renewAppSession, renewAppSession, renewAppSession], {
+          concurrency: "unbounded",
+        });
+        expect(asked()).toBe(1);
+        expect(yield* appAccessToken).toStartWith("second.");
+      })
+    )
+);
 
-test("a device whose clock is ahead doesn't renew on every read", () => {
-  // WorkOS's clock is 10 minutes behind this device's.
+it.effect("a device whose clock is ahead doesn't renew on every read", () => {
   const issued = startSeconds - 600;
   return withPage(
     [gives(tokenAt("second", issued))],
@@ -206,34 +214,38 @@ test("a device whose clock is ahead doesn't renew on every read", () => {
   );
 });
 
-test("a session over elsewhere reads as ended", () =>
+it.effect("a session over elsewhere reads as ended", () =>
   withPage([gives(null)], ({ session }) =>
     Effect.gen(function* () {
       yield* renewAppSession;
       expect(session()).toMatchObject({ failed: false, phase: "ended" });
       expect(yield* appAccessToken).toBeNull();
     })
-  ));
+  )
+);
 
-test("a renewal that fails while the page is open keeps it open and tries again", () =>
-  withPage(
-    [
-      () => Promise.reject(new TypeError("Failed to fetch")),
-      gives(tokenAt("second", startSeconds + 600)),
-    ],
-    ({ asked, session }) =>
-      Effect.gen(function* () {
-        yield* after("271 seconds");
-        expect(asked()).toBe(1);
-        expect(session()).toMatchObject({ failed: true, phase: "ready" });
-        window.dispatchEvent(new Event("online"));
-        yield* settled;
-        expect(asked()).toBe(2);
-        expect(session()).toMatchObject({ failed: false, phase: "ready" });
-      })
-  ));
+it.effect(
+  "a renewal that fails while the page is open keeps it open and tries again",
+  () =>
+    withPage(
+      [
+        () => Promise.reject(new TypeError("Failed to fetch")),
+        gives(tokenAt("second", startSeconds + 600)),
+      ],
+      ({ asked, session }) =>
+        Effect.gen(function* () {
+          yield* after("271 seconds");
+          expect(asked()).toBe(1);
+          expect(session()).toMatchObject({ failed: true, phase: "ready" });
+          window.dispatchEvent(new Event("online"));
+          yield* settled;
+          expect(asked()).toBe(2);
+          expect(session()).toMatchObject({ failed: false, phase: "ready" });
+        })
+    )
+);
 
-test("a renewal that never answers gives up after 8 seconds", () =>
+it.effect("a renewal that never answers gives up after 8 seconds", () =>
   withPage(
     [
       () => new Promise<Response>(() => undefined),
@@ -250,4 +262,5 @@ test("a renewal that never answers gives up after 8 seconds", () =>
         expect(asked()).toBe(2);
         expect(yield* appAccessToken).toStartWith("second.");
       })
-  ));
+  )
+);

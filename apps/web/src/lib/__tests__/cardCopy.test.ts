@@ -1,4 +1,5 @@
 import { describe, expect, mock, test } from "bun:test";
+import { it } from "@teak/effect-test";
 import { Effect } from "effect";
 import { cardCopyKind, cardCopyText, resolveImageCopyUrl } from "../cardCopy";
 
@@ -48,47 +49,50 @@ describe("what a card copies", () => {
   });
 });
 
-const runCopyUrl = (
-  options: Parameters<typeof resolveImageCopyUrl<unknown>>[0]
-) => Effect.runPromise(resolveImageCopyUrl(options));
-
 describe("resolveImageCopyUrl", () => {
-  test("asks for the original image URL only when copying", async () => {
-    const fileUrl = mock((_cardId: string) =>
-      Effect.succeed("https://files.teakvault.com/original.jpg")
-    );
-    await expect(
-      runCopyUrl({
-        cardId: "card_123",
-        fallbackUrl: "https://files.teakvault.com/grid.jpg",
-        fileUrl,
-        saved: true,
-      })
-    ).resolves.toBe("https://files.teakvault.com/original.jpg");
-    expect(fileUrl).toHaveBeenCalledWith("card_123");
-  });
+  it.live("asks for the original image URL only when copying", () =>
+    Effect.gen(function* () {
+      const fileUrl = mock((_cardId: string) =>
+        Effect.succeed("https://files.teakvault.com/original.jpg")
+      );
+      expect(
+        yield* resolveImageCopyUrl({
+          cardId: "card_123",
+          fallbackUrl: "https://files.teakvault.com/grid.jpg",
+          fileUrl,
+          saved: true,
+        })
+      ).toBe("https://files.teakvault.com/original.jpg");
+      expect(fileUrl).toHaveBeenCalledWith("card_123");
+    })
+  );
 
-  test("does not substitute a preview if reading the original URL fails", async () => {
-    await expect(
-      runCopyUrl({
-        cardId: "card_123",
-        fallbackUrl: "https://files.teakvault.com/grid.jpg",
-        fileUrl: () => Effect.fail(new Error("refresh failed")),
-        saved: true,
+  it.effect(
+    "does not substitute a preview if reading the original URL fails",
+    () =>
+      Effect.gen(function* () {
+        const failed = yield* resolveImageCopyUrl({
+          cardId: "card_123",
+          fallbackUrl: "https://files.teakvault.com/grid.jpg",
+          fileUrl: () => Effect.fail("refresh failed"),
+          saved: true,
+        }).pipe(Effect.flip);
+        expect(failed).toBe("refresh failed");
       })
-    ).rejects.toThrow("refresh failed");
-  });
+  );
 
-  test("copies the image on screen for a card not saved yet", async () => {
-    const fileUrl = mock((_cardId: string) => Effect.succeed(null));
-    await expect(
-      runCopyUrl({
-        cardId: "8f2c3a1e-1111-4222-8333-444455556666",
-        fallbackUrl: "blob:local-image",
-        fileUrl,
-        saved: false,
-      })
-    ).resolves.toBe("blob:local-image");
-    expect(fileUrl).not.toHaveBeenCalled();
-  });
+  it.effect("copies the image on screen for a card not saved yet", () =>
+    Effect.gen(function* () {
+      const fileUrl = mock((_cardId: string) => Effect.succeed(null));
+      expect(
+        yield* resolveImageCopyUrl({
+          cardId: "8f2c3a1e-1111-4222-8333-444455556666",
+          fallbackUrl: "blob:local-image",
+          fileUrl,
+          saved: false,
+        })
+      ).toBe("blob:local-image");
+      expect(fileUrl).not.toHaveBeenCalled();
+    })
+  );
 });

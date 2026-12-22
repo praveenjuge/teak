@@ -5,6 +5,7 @@ import { v1Mutation } from "./appQueries";
 import { APP_QUERY_ROOT } from "./appQueryClient";
 import { type AppStore, appStoreAtom, mutation } from "./appStore/store";
 import { type LibraryArgs, libraryQuery } from "./librarySearch";
+import { runInScope } from "./scoped";
 
 /**
  * What a search asks for beyond its own cards: matches by meaning and scores
@@ -58,17 +59,16 @@ const requested = <State>(
     const previous = get.self<State>();
     let state = start(previous._tag === "Some" ? previous.value : undefined);
     if (store && typeof window !== "undefined") {
-      const fiber = Effect.runFork(
-        request(store, (next) =>
-          Effect.sync(() => {
-            state = next(state);
-            get.setSelf(state);
-          })
+      get.addFinalizer(
+        runInScope(
+          request(store, (next) =>
+            Effect.sync(() => {
+              state = next(state);
+              get.setSelf(state);
+            })
+          ).pipe(Effect.forkScoped({ startImmediately: true }))
         )
       );
-      get.addFinalizer(() => {
-        fiber.interruptUnsafe();
-      });
     }
     return state;
   });
@@ -78,12 +78,14 @@ const NO_MEANING: Atom.Atom<MeaningSearch> = Atom.make({
   outcome: null,
 });
 
-const meaningOf = Atom.family((key: string) => {
-  const [q, folder, folderQuery] = JSON.parse(key) as [
-    string,
-    string | null,
-    string | null,
-  ];
+interface MeaningAsked {
+  readonly folderId: string | undefined;
+  readonly folderQuery: string | undefined;
+  readonly searchQuery: string;
+}
+
+const meaningOf = Atom.family((asked: MeaningAsked) => {
+  const { folderId, folderQuery, searchQuery } = asked;
   return requested<MeaningSearch>(
     // A retry keeps the last outcome until the new one lands.
     (previous) => ({ isPending: true, outcome: previous?.outcome ?? null }),
@@ -94,9 +96,9 @@ const meaningOf = Atom.family((key: string) => {
         v1Mutation("requestLibraryMeaning", SEARCH_RESULTS),
         {
           body: {
-            q,
-            ...(folder === null ? {} : { folder }),
-            ...(folderQuery === null ? {} : { folderQuery }),
+            q: searchQuery,
+            ...(folderId === undefined ? {} : { folder: folderId }),
+            ...(folderQuery === undefined ? {} : { folderQuery }),
           },
         }
       ).pipe(
@@ -132,13 +134,11 @@ export const meaningAtom = (
   } | null
 ): Atom.Atom<MeaningSearch> =>
   search
-    ? meaningOf(
-        JSON.stringify([
-          search.searchQuery,
-          search.folderId ?? null,
-          search.folderQuery ?? null,
-        ])
-      )
+    ? meaningOf({
+        folderId: search.folderId,
+        folderQuery: search.folderQuery,
+        searchQuery: search.searchQuery,
+      })
     : NO_MEANING;
 
 const NO_RANKING: Atom.Atom<Ranking> = Atom.make({
@@ -146,12 +146,12 @@ const NO_RANKING: Atom.Atom<Ranking> = Atom.make({
   useRelevanceScores: false,
 });
 
-const rankingOf = Atom.family((key: string) =>
+const rankingOf = Atom.family((args: LibraryArgs) =>
   requested<Ranking>(
     () => ({ holding: true, useRelevanceScores: false }),
     (store, change) =>
       mutation(store, v1Mutation("requestLibraryRelevance", SEARCH_RESULTS), {
-        body: libraryQuery(JSON.parse(key) as LibraryArgs),
+        body: libraryQuery(args),
       }).pipe(
         Effect.map(({ outcome }) => outcome === "ok"),
         Effect.orElseSucceed(() => false),
@@ -171,4 +171,4 @@ const rankingOf = Atom.family((key: string) =>
  * scores that land later never reorder it.
  */
 export const rankingAtom = (search: LibraryArgs | null): Atom.Atom<Ranking> =>
-  search ? rankingOf(JSON.stringify(search)) : NO_RANKING;
+  search ? rankingOf(search) : NO_RANKING;

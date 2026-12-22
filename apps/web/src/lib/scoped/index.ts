@@ -1,5 +1,5 @@
 import { Cause, Data, Effect, Exit, Scope } from "effect";
-import { whenIdle as idleCallback } from "@/lib/idle";
+import { idle } from "@/lib/idle";
 
 /**
  * Work that lives as long as something else (listeners, timers, syncing the
@@ -44,6 +44,14 @@ export const listen = <T extends EventTarget, Ev extends Event = Event>(
     (listener) =>
       Effect.sync(() => target.removeEventListener(type, listener, options))
   ).pipe(Effect.asVoid);
+
+/** Waits for one event of `target`. Interrupting it stops listening. */
+export const heard = (target: EventTarget, type: string): Effect.Effect<void> =>
+  Effect.callback<void>((resume) => {
+    const done = () => resume(Effect.void);
+    target.addEventListener(type, done, { once: true });
+    return Effect.sync(() => target.removeEventListener(type, done));
+  });
 
 export const after = (
   millis: number,
@@ -132,6 +140,17 @@ const observing = <O extends { disconnect: () => void }>(
     (observer) => Effect.sync(() => observer.disconnect())
   ).pipe(Effect.asVoid);
 
+/**
+ * Waits until the browser has painted what is on the page now: the next
+ * animation frame runs before that paint, and a timer set in it runs after.
+ */
+export const afterPaint: Effect.Effect<void> = Effect.callback<void>(
+  (resume) => {
+    const frame = window.requestAnimationFrame(() => resume(Effect.void));
+    return Effect.sync(() => window.cancelAnimationFrame(frame));
+  }
+).pipe(Effect.andThen(Effect.sleep(1)));
+
 export const inNextFrame = (
   f: () => void
 ): Effect.Effect<() => void, never, Scope.Scope> =>
@@ -158,10 +177,14 @@ export const inNextFrame = (
  * Runs `effect` when the browser is next idle, failures ignored, unless the
  * Scope closes first.
  */
-export const whenIdle = (
-  effect: Effect.Effect<unknown, unknown>
-): Effect.Effect<void, never, Scope.Scope> =>
-  resource(() => idleCallback(() => Effect.runFork(Effect.ignore(effect))));
+export const whenIdle = <R>(
+  effect: Effect.Effect<unknown, unknown, R>
+): Effect.Effect<void, never, R | Scope.Scope> =>
+  idle().pipe(
+    Effect.andThen(Effect.ignore(effect)),
+    Effect.forkScoped,
+    Effect.asVoid
+  );
 
 export class Rejected extends Data.TaggedError("Rejected")<{
   readonly cause: unknown;

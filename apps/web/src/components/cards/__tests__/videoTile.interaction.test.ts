@@ -1,5 +1,7 @@
-import { afterEach, expect, mock, test } from "bun:test";
+import { afterEach, expect, mock } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
+import { it } from "@teak/effect-test";
+import { Effect } from "effect";
 import type { Page } from "@/__tests__/helpers/page";
 
 if (!GlobalRegistrator.isRegistered) {
@@ -23,20 +25,23 @@ const video = {
 };
 
 let root: Page | undefined;
-afterEach(async () => {
-  await act(() => root?.close());
-  root = undefined;
-  document.body.innerHTML = "";
-});
+afterEach(() =>
+  Effect.runPromise(
+    Effect.gen(function* () {
+      yield* act(() => root?.close());
+      root = undefined;
+      document.body.innerHTML = "";
+    })
+  )
+);
 
-const settle = () =>
-  act(() => new Promise<void>((resolve) => setTimeout(resolve, 20)));
+const settle = () => act(() => Effect.sleep(20));
 
-async function renderTile(card: object) {
+const renderTile = Effect.fnUntraced(function* (card: object) {
   const container = document.createElement("div");
   document.body.append(container);
   root = openPage(container, transport.client);
-  await act(() =>
+  yield* act(() =>
     root?.show(
       draw(CardTile, {
         card: card as never,
@@ -46,7 +51,7 @@ async function renderTile(card: object) {
       })
     )
   );
-  await settle();
+  yield* settle();
   const tile = container
     .querySelector("img")
     ?.closest<HTMLElement>("[style*='aspect-ratio']");
@@ -54,63 +59,75 @@ async function renderTile(card: object) {
     throw new Error("The video has no tile");
   }
   return { container, tile };
-}
-
-test("a video plays, muted, while the mouse is over it, and leaves the page a while after", async () => {
-  const play = mock(() => Promise.resolve());
-  const pause = mock();
-  HTMLVideoElement.prototype.play = play as never;
-  HTMLVideoElement.prototype.pause = pause;
-  const { container, tile } = await renderTile(video);
-  expect(container.querySelector("video")).toBeNull();
-
-  tile.dispatchEvent(new MouseEvent("mouseenter"));
-  await settle();
-  const player = container.querySelector("video");
-  expect(player?.getAttribute("src")).toBe(video.fileUrl);
-  expect(player?.muted).toBe(true);
-  expect(play).toHaveBeenCalledTimes(1);
-  expect(container.textContent).toBe("0:17");
-
-  tile.dispatchEvent(new MouseEvent("mouseleave"));
-  await settle();
-  expect(pause).toHaveBeenCalled();
-  expect(container.querySelector("video")).not.toBeNull();
-  await act(
-    () =>
-      new Promise<void>((resolve) =>
-        setTimeout(resolve, HOVER_VIDEO_RELEASE_MS + 50)
-      )
-  );
-  expect(container.querySelector("video")).toBeNull();
 });
 
-test("a video with a strip of frames scrubs under the mouse, not under a finger", async () => {
-  const strip = `${FILES}/strip.jpg`;
-  const { container, tile } = await renderTile({
-    ...video,
-    videoScrub: { frameHeight: 90, frames: 10, frameWidth: 160, url: strip },
-  });
-  tile.getBoundingClientRect = () => ({ left: 0, width: 200 }) as DOMRect;
-  const move = async (type: string, clientX: number, pointerType = "mouse") => {
-    tile.dispatchEvent(new PointerEvent(type, { clientX, pointerType }));
-    await settle();
-  };
-  const sprite = () =>
-    container.querySelector<HTMLImageElement>(`img[src="${strip}"]`);
+it.live(
+  "a video plays, muted, while the mouse is over it, and leaves the page a while after",
+  () =>
+    Effect.gen(function* () {
+      const play = mock(() => Promise.resolve());
+      const pause = mock();
+      HTMLVideoElement.prototype.play = play as never;
+      HTMLVideoElement.prototype.pause = pause;
+      const { container, tile } = yield* renderTile(video);
+      expect(container.querySelector("video")).toBeNull();
 
-  await move("pointerenter", 10, "touch");
-  expect(sprite()).toBeNull();
+      tile.dispatchEvent(new MouseEvent("mouseenter"));
+      yield* settle();
+      const player = container.querySelector("video");
+      expect(player?.getAttribute("src")).toBe(video.fileUrl);
+      expect(player?.muted).toBe(true);
+      expect(play).toHaveBeenCalledTimes(1);
+      expect(container.textContent).toBe("0:17");
 
-  await move("pointerenter", 10);
-  expect(sprite()?.className).toContain("opacity-0");
-  sprite()?.dispatchEvent(new Event("load"));
-  await move("pointermove", 100);
-  expect(sprite()?.className).not.toContain("opacity-0");
-  expect(sprite()?.style.left).toBe("-500%");
-  expect(container.textContent).toBe("0:17");
+      tile.dispatchEvent(new MouseEvent("mouseleave"));
+      yield* settle();
+      expect(pause).toHaveBeenCalled();
+      expect(container.querySelector("video")).not.toBeNull();
+      yield* act(() => Effect.sleep(HOVER_VIDEO_RELEASE_MS + 50));
+      expect(container.querySelector("video")).toBeNull();
+    })
+);
 
-  await move("pointerleave", 0);
-  expect(sprite()?.className).toContain("opacity-0");
-  expect(container.textContent).toBe("");
-});
+it.live(
+  "a video with a strip of frames scrubs under the mouse, not under a finger",
+  () =>
+    Effect.gen(function* () {
+      const strip = `${FILES}/strip.jpg`;
+      const { container, tile } = yield* renderTile({
+        ...video,
+        videoScrub: {
+          frameHeight: 90,
+          frames: 10,
+          frameWidth: 160,
+          url: strip,
+        },
+      });
+      tile.getBoundingClientRect = () => ({ left: 0, width: 200 }) as DOMRect;
+      const move = Effect.fnUntraced(function* (
+        type: string,
+        clientX: number,
+        pointerType = "mouse"
+      ) {
+        tile.dispatchEvent(new PointerEvent(type, { clientX, pointerType }));
+        yield* settle();
+      });
+      const sprite = () =>
+        container.querySelector<HTMLImageElement>(`img[src="${strip}"]`);
+
+      yield* move("pointerenter", 10, "touch");
+      expect(sprite()).toBeNull();
+
+      yield* move("pointerenter", 10);
+      expect(sprite()?.className).toContain("opacity-0");
+      sprite()?.dispatchEvent(new Event("load"));
+      yield* move("pointermove", 100);
+      expect(sprite()?.className).not.toContain("opacity-0");
+      expect(sprite()?.style.left).toBe("-500%");
+      expect(container.textContent).toBe("0:17");
+
+      yield* move("pointerleave", 0);
+      expect(sprite()?.className).toContain("opacity-0");
+      expect(container.textContent).toBe("");
+    })
+);

@@ -1,9 +1,11 @@
 import { afterEach, describe, expect, mock, test } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
+import { it } from "@teak/effect-test";
 import { lexMarkdown } from "@teak/shared/markdownTokens";
+import { Effect } from "effect";
 import type { Page, Shown } from "@/__tests__/helpers/page";
 
-const { prefetchFileTextPreview } = await import("../fileTextPreviewCache");
+const { requestFileTextPreview } = await import("../fileTextPreviewCache");
 const { OFF_THREAD_FROM } = await import("../previewText");
 const { markupOf } = await import("./markup");
 const { renderMarkdown, renderMarkdownTokens } = await import(
@@ -22,14 +24,15 @@ const LONG = `${DOCUMENT}\n\n${"More text. ".repeat(OFF_THREAD_FROM / 10)}`;
 
 // Reads each file with Bun's own streams, before happy-dom replaces them.
 const seed = (cacheKey: string, source: string) =>
-  prefetchFileTextPreview({
+  requestFileTextPreview({
     cacheKey,
     fetchImpl: (() =>
       Promise.resolve(new Response(source))) as unknown as typeof fetch,
     fileUrl: `https://files.test/${cacheKey}`,
   });
-await seed("short", DOCUMENT);
-await seed("long", LONG);
+await Effect.runPromise(
+  Effect.andThen(seed("short", DOCUMENT), seed("long", LONG))
+);
 
 if (!GlobalRegistrator.isRegistered) {
   GlobalRegistrator.register({ url: "http://localhost:3000" });
@@ -52,27 +55,31 @@ const { FileTextPreview, fileTextProps } = await import("../FileTextPreview");
 const { SourceCode } = await import("../SourceCode");
 
 let root: Page | undefined;
-afterEach(async () => {
-  await act(() => root?.close());
-  root = undefined;
-  document.body.innerHTML = "";
-  lexMarkdownInWorker.mockClear();
-  highlightCodeInWorker.mockClear();
-});
+afterEach(() =>
+  Effect.runPromise(
+    Effect.gen(function* () {
+      yield* act(() => root?.close());
+      root = undefined;
+      document.body.innerHTML = "";
+      lexMarkdownInWorker.mockClear();
+      highlightCodeInWorker.mockClear();
+    })
+  )
+);
 
-const mount = async (view: Shown) => {
+const mount = Effect.fnUntraced(function* (view: Shown) {
   const host = document.createElement("div");
   document.body.append(host);
   root = openPage(host, transport.client);
   const render = (next: Shown) => act(() => root?.show(next));
-  await render(view);
+  yield* render(view);
   return { host, render };
-};
-const until = async (done: () => boolean) => {
+});
+const until = Effect.fnUntraced(function* (done: () => boolean) {
   for (let tries = 0; tries < 50 && !done(); tries++) {
-    await act(() => Bun.sleep(5));
+    yield* act(() => Effect.sleep(5));
   }
-};
+});
 const file = (cardId: string) =>
   draw(
     FileTextPreview,
@@ -93,52 +100,64 @@ test("tokens sent from the worker render the same page", () => {
 });
 
 describe("a Markdown file", () => {
-  test("shows at once when it is short, lexed on the page", async () => {
-    const { host } = await mount(file("short"));
-    expect(host.querySelector("h1")?.textContent).toBe("Title");
-    expect(lexMarkdownInWorker).not.toHaveBeenCalled();
-  });
+  it.live("shows at once when it is short, lexed on the page", () =>
+    Effect.gen(function* () {
+      const { host } = yield* mount(file("short"));
+      expect(host.querySelector("h1")?.textContent).toBe("Title");
+      expect(lexMarkdownInWorker).not.toHaveBeenCalled();
+    })
+  );
 
-  test("is lexed in the worker when it is long", async () => {
-    const { host } = await mount(file("long"));
-    await until(() => host.querySelector("h1") !== null);
-    expect(lexMarkdownInWorker).toHaveBeenCalledTimes(1);
-    expect(host.textContent).toContain("More text.");
-  });
+  it.live("is lexed in the worker when it is long", () =>
+    Effect.gen(function* () {
+      const { host } = yield* mount(file("long"));
+      yield* until(() => host.querySelector("h1") !== null);
+      expect(lexMarkdownInWorker).toHaveBeenCalledTimes(1);
+      expect(host.textContent).toContain("More text.");
+    })
+  );
 
-  test("changes with the card", async () => {
-    const { host, render } = await mount(file("short"));
-    await render(file("long"));
-    await until(() => host.textContent?.includes("More text.") === true);
-    expect(host.textContent).toContain("More text.");
-  });
+  it.live("changes with the card", () =>
+    Effect.gen(function* () {
+      const { host, render } = yield* mount(file("short"));
+      yield* render(file("long"));
+      yield* until(() => host.textContent?.includes("More text.") === true);
+      expect(host.textContent).toContain("More text.");
+    })
+  );
 });
 
 describe("source code", () => {
-  test("is highlighted in the worker, even when short", async () => {
-    const { host } = await mount(code("const a = 1;", "ts"));
-    await until(() => host.textContent === "from the worker");
-    expect(highlightCodeInWorker).toHaveBeenCalledWith(
-      "typescript",
-      "const a = 1;"
-    );
-    expect(host.textContent).toBe("from the worker");
-  });
+  it.live("is highlighted in the worker, even when short", () =>
+    Effect.gen(function* () {
+      const { host } = yield* mount(code("const a = 1;", "ts"));
+      yield* until(() => host.textContent === "from the worker");
+      expect(highlightCodeInWorker).toHaveBeenCalledWith(
+        "typescript",
+        "const a = 1;"
+      );
+      expect(host.textContent).toBe("from the worker");
+    })
+  );
 
-  test("is highlighted on the page when the worker fails", async () => {
-    highlightCodeInWorker.mockImplementationOnce(() =>
-      Promise.reject(new Error("no worker"))
-    );
-    const { host } = await mount(code("let b = 2;", "js"));
-    expect(host.textContent).toBe("let b = 2;");
-    await until(() => host.querySelector("span") !== null);
-    expect(host.querySelector("span")?.textContent).toBe("let");
-    expect(host.textContent).toBe("let b = 2;");
-  });
+  it.live("is highlighted on the page when the worker fails", () =>
+    Effect.gen(function* () {
+      highlightCodeInWorker.mockImplementationOnce(() =>
+        Promise.reject(new Error("no worker"))
+      );
+      const { host } = yield* mount(code("let b = 2;", "js"));
+      expect(host.textContent).toBe("let b = 2;");
+      yield* until(() => host.querySelector("span") !== null);
+      expect(host.querySelector("span")?.textContent).toBe("let");
+      expect(host.textContent).toBe("let b = 2;");
+    })
+  );
 
-  test("stays plain in other languages", async () => {
-    const { host } = await mount(code("hello", null));
-    expect(host.textContent).toBe("hello");
-    expect(highlightCodeInWorker).not.toHaveBeenCalled();
-  });
+  it.live("stays plain in other languages", () =>
+    Effect.gen(function* () {
+      const { host } = yield* mount(code("hello", null));
+      expect(host.textContent).toBe("hello");
+      expect(highlightCodeInWorker).not.toHaveBeenCalled();
+    })
+  );
 });

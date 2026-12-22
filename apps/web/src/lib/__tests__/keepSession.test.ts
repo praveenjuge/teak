@@ -1,9 +1,11 @@
-import { afterAll, afterEach, beforeAll, expect, mock, test } from "bun:test";
+import { afterAll, afterEach, beforeAll, expect, mock } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
-import { Schema } from "effect";
+import { it } from "@teak/effect-test";
+import { Effect, Schema } from "effect";
 import * as Html from "effect/ui/html/Html";
 import * as UiAtom from "effect/ui/UiAtom";
 import type { Page } from "@/__tests__/helpers/page";
+import type { AppStore } from "@/lib/appStore/store";
 
 GlobalRegistrator.register({ url: "http://localhost:3000/" });
 
@@ -12,7 +14,7 @@ GlobalRegistrator.register({ url: "http://localhost:3000/" });
 let refreshed: string | null = "token_new";
 
 const { act, draw, openPage } = await import("@/__tests__/helpers/page");
-const { callV1 } = await import("@/lib/appApi");
+const { appCall } = await import("@/lib/appApi");
 const { makeAppStore } = await import("@/lib/appQueryClient");
 const { keepSession } = await import("../accessToken");
 const { NO_SESSION, sessionAtom } = await import("../sessionAtom");
@@ -27,16 +29,20 @@ let container: HTMLDivElement | undefined;
 beforeAll(() => {
   import.meta.env.VITE_PUBLIC_API_URL = "https://backend.example";
 });
-afterEach(async () => {
-  await act(() => root?.close());
-  root = undefined;
-  container?.remove();
-  globalThis.fetch = realFetch;
-  refreshed = "token_new";
-});
-afterAll(async () => {
-  await GlobalRegistrator.unregister();
-});
+afterEach(() =>
+  Effect.runPromise(
+    Effect.gen(function* () {
+      yield* act(() => root?.close());
+      root = undefined;
+      container?.remove();
+      globalThis.fetch = realFetch;
+      refreshed = "token_new";
+    })
+  )
+);
+afterAll(() =>
+  Effect.runPromise(Effect.promise(() => GlobalRegistrator.unregister()))
+);
 
 const tokens: (string | null)[] = [];
 
@@ -59,11 +65,11 @@ const unauthorized = () =>
     { status: 401 }
   );
 
-let store: ReturnType<typeof makeAppStore>;
-async function mountSession() {
+let store: AppStore;
+const mountSession = Effect.fnUntraced(function* () {
   container = document.createElement("div");
   document.body.append(container);
-  store = makeAppStore({ retry: false });
+  store = yield* makeAppStore({ retry: false });
   store.registry.set(sessionAtom, {
     ...NO_SESSION,
     ...session,
@@ -75,12 +81,12 @@ async function mountSession() {
     ...session,
     phase: "checking",
   });
-  await act(() => {
+  yield* act(() => {
     root?.run(keeping);
     root?.show(draw(Phase, {}));
   });
   return container;
-}
+});
 
 const Session = UiAtom.share(sessionAtom, { name: "Session" });
 const Phase = Html.component({
@@ -94,59 +100,70 @@ const Phase = Html.component({
   view: (h) => h.p.children(h.reads.session.phase),
 });
 
-const read = () =>
-  act(async () => {
-    await callV1("getMe", {}).catch(() => undefined);
-  });
+const read = () => act(() => Effect.ignore(appCall("getMe", {})));
 
-test("the signed-in page's first reads use the token it was rendered with", async () => {
-  network(() =>
-    Response.json({
-      data: { id: "user_A", email: "user@example.org", locale: "en" },
+it.live(
+  "the signed-in page's first reads use the token it was rendered with",
+  () =>
+    Effect.gen(function* () {
+      network(() =>
+        Response.json({
+          data: { id: "user_A", email: "user@example.org", locale: "en" },
+        })
+      );
+      const shown = yield* mountSession();
+      expect(shown.textContent).toBe("ready");
+      yield* read();
+      yield* read();
+      expect(tokens).toEqual(["Bearer token_page", "Bearer token_page"]);
     })
-  );
-  const shown = await mountSession();
-  expect(shown.textContent).toBe("ready");
-  await read();
-  await read();
-  expect(tokens).toEqual(["Bearer token_page", "Bearer token_page"]);
-});
+);
 
-test("a session the backend refuses even with a fresh token reads as ended", async () => {
-  network(unauthorized);
-  const shown = await mountSession();
-  expect(shown.textContent).toBe("ready");
-  await read();
-  expect(tokens).toEqual(["Bearer token_page", "Bearer token_new"]);
-  expect(shown.textContent).toBe("ended");
-});
+it.live(
+  "a session the backend refuses even with a fresh token reads as ended",
+  () =>
+    Effect.gen(function* () {
+      network(unauthorized);
+      const shown = yield* mountSession();
+      expect(shown.textContent).toBe("ready");
+      yield* read();
+      expect(tokens).toEqual(["Bearer token_page", "Bearer token_new"]);
+      expect(shown.textContent).toBe("ended");
+    })
+);
 
 const tokenOf = (sub: string) =>
   `e30.${Buffer.from(JSON.stringify({ exp: 4_000_000_000, sub })).toString("base64url")}.sig`;
 
-test("a renewed token of someone else's is never used", async () => {
-  refreshed = tokenOf("user_B");
-  network(unauthorized);
-  await mountSession();
-  await read();
-  expect(tokens).not.toContain(`Bearer ${refreshed}`);
-  // The gate loads the page again for the person it's now signed in as.
-  expect(store.registry.get(sessionAtom).userId).toBe("user_B");
-});
+it.live("a renewed token of someone else's is never used", () =>
+  Effect.gen(function* () {
+    refreshed = tokenOf("user_B");
+    network(unauthorized);
+    yield* mountSession();
+    yield* read();
+    expect(tokens).not.toContain(`Bearer ${refreshed}`);
+    // The gate loads the page again for the person it's now signed in as.
+    expect(store.registry.get(sessionAtom).userId).toBe("user_B");
+  })
+);
 
-test("a renewed token of the same person's is used", async () => {
-  refreshed = tokenOf("user_A");
-  network(unauthorized);
-  await mountSession();
-  await read();
-  expect(tokens).toEqual(["Bearer token_page", `Bearer ${refreshed}`]);
-});
+it.live("a renewed token of the same person's is used", () =>
+  Effect.gen(function* () {
+    refreshed = tokenOf("user_A");
+    network(unauthorized);
+    yield* mountSession();
+    yield* read();
+    expect(tokens).toEqual(["Bearer token_page", `Bearer ${refreshed}`]);
+  })
+);
 
-test("a session that can no longer be renewed reads as ended", async () => {
-  refreshed = null;
-  network(unauthorized);
-  const shown = await mountSession();
-  expect(shown.textContent).toBe("ready");
-  await read();
-  expect(shown.textContent).toBe("ended");
-});
+it.live("a session that can no longer be renewed reads as ended", () =>
+  Effect.gen(function* () {
+    refreshed = null;
+    network(unauthorized);
+    const shown = yield* mountSession();
+    expect(shown.textContent).toBe("ready");
+    yield* read();
+    expect(shown.textContent).toBe("ended");
+  })
+);

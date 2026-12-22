@@ -1,4 +1,7 @@
 import type { CardType } from "@teak/shared/constants";
+import { Clock, Effect } from "effect";
+import * as Atom from "effect/reactivity/Atom";
+import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import type { ClientCard } from "../cardTypes";
 
 /**
@@ -21,25 +24,21 @@ export interface PendingUpload {
   readonly progress: number;
 }
 
-type Listener = () => void;
-
 /** How long a made card's placeholder may wait for the card to show. */
-const SAVED_LINGER_MS = 10_000;
+const SAVED_LINGER = "10 seconds";
 
-const entries = new Map<string, PendingUpload>();
-const idOfFile = new WeakMap<File, string>();
-const previews = new Map<string, string>();
-const listeners = new Set<Listener>();
-let shown: readonly PendingUpload[] = [];
-let retry: ((file: File) => void) | undefined;
+/** The files on their way up, newest first, like the library. */
+export const pendingUploadsAtom = Atom.make<readonly PendingUpload[]>([]).pipe(
+  Atom.keepAlive
+);
 
-const changed = () => {
-  // Newest first, like the library.
-  shown = [...entries.values()].reverse();
-  for (const listener of listeners) {
-    listener();
-  }
-};
+/** A card's upload, or null for a card that isn't a file on its way up. */
+export const pendingUploadOf = Atom.family((id: string) =>
+  Atom.make(
+    (get) =>
+      get(pendingUploadsAtom).find((entry) => entry.card.id === id) ?? null
+  )
+);
 
 const cardTypeOf = (file: File): CardType => {
   const kind = file.type.split("/", 1)[0];
@@ -49,20 +48,13 @@ const cardTypeOf = (file: File): CardType => {
   return "document";
 };
 
-const previewOf = (id: string, file: File): string | undefined => {
-  if (
-    !file.type.startsWith("image/") ||
-    typeof URL.createObjectURL !== "function"
-  ) {
-    return;
-  }
-  const url = URL.createObjectURL(file);
-  previews.set(id, url);
-  return url;
-};
+const previewOf = (file: File): string | undefined =>
+  file.type.startsWith("image/") && typeof URL.createObjectURL === "function"
+    ? URL.createObjectURL(file)
+    : undefined;
 
 const placeholderCard = (id: string, file: File, now: number): ClientCard => {
-  const preview = previewOf(id, file);
+  const preview = previewOf(file);
   const extension = file.name.includes(".")
     ? file.name.split(".").pop()?.toLowerCase()
     : undefined;
@@ -88,99 +80,67 @@ const placeholderCard = (id: string, file: File, now: number): ClientCard => {
   } as ClientCard;
 };
 
-const update = (
+const change = (
   file: File,
-  change: (entry: PendingUpload) => PendingUpload
-): void => {
-  const id = idOfFile.get(file);
-  const entry = id ? entries.get(id) : undefined;
-  if (id && entry) {
-    entries.set(id, change(entry));
-    changed();
-  }
-};
+  next: (entry: PendingUpload) => PendingUpload
+): Effect.Effect<void, never, AtomRegistry.AtomRegistry> =>
+  Atom.update(pendingUploadsAtom, (entries) =>
+    entries.map((entry) => (entry.file === file ? next(entry) : entry))
+  );
 
-const forget = (id: string) => {
-  const entry = entries.get(id);
+/** Takes a card away, with its picture. */
+export const forgetUpload = Effect.fnUntraced(function* (id: string) {
+  const entry = yield* Atom.get(pendingUploadOf(id));
   if (!entry) {
     return;
   }
-  entries.delete(id);
-  idOfFile.delete(entry.file);
-  const preview = previews.get(id);
-  if (preview) {
-    previews.delete(id);
-    URL.revokeObjectURL(preview);
+  yield* Atom.update(pendingUploadsAtom, (entries) =>
+    entries.filter((other) => other !== entry)
+  );
+  // The card of a file is only ever drawn from its preview.
+  if (entry.card.fileUrl) {
+    URL.revokeObjectURL(entry.card.fileUrl);
   }
-  changed();
-};
+});
 
-export const pendingUploads = {
-  /** Shows a card for a file about to upload, or resets a retried one. */
-  add(file: File, now = Date.now()): string {
-    const known = idOfFile.get(file);
-    if (known && entries.has(known)) {
-      update(file, (entry) => ({ card: entry.card, file, progress: 0 }));
-      return known;
-    }
-    const id = crypto.randomUUID();
-    idOfFile.set(file, id);
-    entries.set(id, {
-      card: placeholderCard(id, file, now),
-      file,
-      progress: 0,
-    });
-    changed();
-    return id;
-  },
-  progress(file: File, progress: number) {
-    update(file, (entry) =>
-      entry.progress === progress ? entry : { ...entry, progress }
+/** Shows a card for a file about to upload, or resets a retried one. */
+export const uploadStarts = Effect.fnUntraced(function* (file: File) {
+  const entries = yield* Atom.get(pendingUploadsAtom);
+  if (entries.some((entry) => entry.file === file)) {
+    yield* change(file, ({ card }) => ({ card, file, progress: 0 }));
+    return;
+  }
+  const now = yield* Clock.currentTimeMillis;
+  const card = placeholderCard(crypto.randomUUID(), file, now);
+  yield* Atom.set(pendingUploadsAtom, [
+    { card, file, progress: 0 },
+    ...entries,
+  ]);
+});
+
+export const uploadMoves = (file: File, progress: number) =>
+  change(file, (entry) =>
+    entry.progress === progress ? entry : { ...entry, progress }
+  );
+
+export const uploadFails = (file: File, failed: string) =>
+  change(file, (entry) => ({ ...entry, failed }));
+
+/**
+ * The file's card is made. The library hides the placeholder once the card
+ * shows there; it goes for good a little later either way.
+ */
+export const uploadLands = Effect.fnUntraced(function* (
+  file: File,
+  cardId: string
+) {
+  yield* change(file, (entry) => ({ ...entry, cardId, progress: 100 }));
+  const entries = yield* Atom.get(pendingUploadsAtom);
+  const landed = entries.find((entry) => entry.file === file);
+  if (landed) {
+    yield* forgetUpload(landed.card.id).pipe(
+      Effect.delay(SAVED_LINGER),
+      Effect.forkDetach
     );
-  },
-  failed(file: File, reason: string) {
-    update(file, (entry) => ({ ...entry, failed: reason }));
-  },
-  /**
-   * The file's card is made. The library hides the placeholder once the
-   * card shows there; it goes for good a little later either way.
-   */
-  saved(file: File, cardId: string) {
-    const id = idOfFile.get(file);
-    if (!id) {
-      return;
-    }
-    update(file, (entry) => ({ ...entry, cardId, progress: 100 }));
-    setTimeout(() => forget(id), SAVED_LINGER_MS);
-  },
-  remove: forget,
-  /** Sends a failed file up again, through the queue that set `onRetry`. */
-  retry(id: string) {
-    const entry = entries.get(id);
-    if (entry && retry) {
-      retry(entry.file);
-    }
-  },
-  onRetry(handler: (file: File) => void) {
-    retry = handler;
-    return () => {
-      if (retry === handler) {
-        retry = undefined;
-      }
-    };
-  },
-  entry: (id: string): PendingUpload | undefined => entries.get(id),
-  idOf: (file: File): string | undefined => idOfFile.get(file),
-  snapshot: (): readonly PendingUpload[] => shown,
-  subscribe(listener: Listener) {
-    listeners.add(listener);
-    return () => {
-      listeners.delete(listener);
-    };
-  },
-};
-
-const NONE: readonly PendingUpload[] = [];
-
-/** For `useSyncExternalStore` on the server: nothing is uploading there. */
-export const noPendingUploads = (): readonly PendingUpload[] => NONE;
+  }
+});

@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { it } from "@teak/effect-test";
 import { Deferred, Effect, Fiber } from "effect";
 import { refused } from "@/__tests__/helpers/v1Refusal";
 import {
@@ -151,40 +152,42 @@ describe("undoRemovalInput", () => {
 });
 
 describe("createPendingHighlightIds", () => {
-  test("a highlight still being saved gets its real id once the save returns", async () => {
-    const ids = createPendingHighlightIds();
-    const tempId = optimisticHighlightId({ start: 2, end: 5 });
-    const saved = Effect.runSync(Deferred.make<{ id: string }>());
-    const saving = Effect.runFork(ids.track(tempId, Deferred.await(saved)));
+  it.live(
+    "a highlight still being saved gets its real id once the save returns",
+    () =>
+      Effect.gen(function* () {
+        const ids = createPendingHighlightIds();
+        const tempId = optimisticHighlightId({ start: 2, end: 5 });
+        const saved = Effect.runSync(Deferred.make<{ id: string }>());
+        const saving = Effect.runFork(ids.track(tempId, Deferred.await(saved)));
 
-    const resolved = Effect.runPromise(ids.resolve(tempId));
-    Deferred.doneUnsafe(saved, Effect.succeed({ id: "real_1" }));
-    expect(await resolved).toBe("real_1");
-    await Effect.runPromise(Fiber.join(saving));
-    expect(await Effect.runPromise(ids.resolve("real_2"))).toBe("real_2");
-  });
+        const resolved = Effect.runPromise(ids.resolve(tempId));
+        Deferred.doneUnsafe(saved, Effect.succeed({ id: "real_1" }));
+        expect(yield* Effect.promise(() => resolved)).toBe("real_1");
+        yield* Fiber.join(saving);
+        expect(yield* ids.resolve("real_2")).toBe("real_2");
+      })
+  );
 
-  test("a save that failed, or an unknown temporary id, resolves to nothing", async () => {
-    const ids = createPendingHighlightIds();
-    await Effect.runPromise(
-      Effect.exit(
-        ids.track(
-          optimisticHighlightId({ start: 2, end: 5 }),
-          Effect.fail(new Error("refused"))
-        )
-      )
-    );
-    expect(
-      await Effect.runPromise(
-        ids.resolve(optimisticHighlightId({ start: 2, end: 5 }))
-      )
-    ).toBeNull();
-    expect(
-      await Effect.runPromise(
-        ids.resolve(optimisticHighlightId({ start: 7, end: 9 }))
-      )
-    ).toBeNull();
-  });
+  it.live(
+    "a save that failed, or an unknown temporary id, resolves to nothing",
+    () =>
+      Effect.gen(function* () {
+        const ids = createPendingHighlightIds();
+        yield* Effect.exit(
+          ids.track(
+            optimisticHighlightId({ start: 2, end: 5 }),
+            Effect.fail(new Error("refused"))
+          )
+        );
+        expect(
+          yield* ids.resolve(optimisticHighlightId({ start: 2, end: 5 }))
+        ).toBeNull();
+        expect(
+          yield* ids.resolve(optimisticHighlightId({ start: 7, end: 9 }))
+        ).toBeNull();
+      })
+  );
 });
 
 describe("optimisticHighlightId", () => {

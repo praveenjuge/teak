@@ -1,8 +1,9 @@
-import { Effect, Schema } from "effect";
+import { Schema } from "effect";
 import * as Component from "effect/ui/Component";
 import * as Html from "effect/ui/html/Html";
 import * as UiSchema from "effect/ui/UiSchema";
 import { SidebarRail } from "@/components/ui/SidebarRail";
+import { loadPart } from "@/lib/loadPart";
 import { Sidebar } from "@/lib/sidebar";
 import {
   SidebarNav,
@@ -12,11 +13,9 @@ import {
 } from "./SidebarNav";
 
 const Drawer = Component.lazy("SidebarDrawer", () =>
-  Effect.runPromise(
-    Effect.map(
-      Effect.tryPromise(() => import("./SidebarDrawer")),
-      (module) => module.SidebarDrawer
-    )
+  loadPart(
+    () => import("./SidebarDrawer"),
+    (module) => module.SidebarDrawer
   )
 );
 

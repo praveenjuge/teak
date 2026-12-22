@@ -1,5 +1,12 @@
-import { Effect } from "effect";
-import { AppStore, type Query, type QueryKey } from "./appStore/store";
+import { Effect, Stream } from "effect";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
+import {
+  AppStore,
+  type Query,
+  type QueryKey,
+  type WriteOutcome,
+} from "./appStore/store";
 import { readKeysOf } from "./readKeys";
 import { refusalOf } from "./v1Errors";
 import { holdsWorkInProgress, refreshWhenWorkSettles } from "./workInProgress";
@@ -7,7 +14,7 @@ import { holdsWorkInProgress, refreshWhenWorkSettles } from "./workInProgress";
 export const APP_QUERY_ROOT = "app";
 
 /**
- * What a write changes on screen, read by the store's one listener below
+ * What a write changes on screen, which `settled` below reads again
  * once it settles:
  * - `"all"` (the default): every query on screen reads again, and reads
  *   that raced it can't overwrite its optimistic update.
@@ -25,12 +32,6 @@ export type Invalidates =
   | readonly QueryKey[]
   | CardWriteRefresh;
 
-export interface WriteOutcome {
-  readonly failed?: boolean;
-  readonly result?: unknown;
-  readonly variables?: unknown;
-}
-
 /** A card write's own refresh: see `cardWrite` in `lib/cardRefresh.ts`. */
 export interface CardWriteRefresh {
   readonly kind: "cards";
@@ -38,7 +39,7 @@ export interface CardWriteRefresh {
   readonly settled: (
     store: AppStore,
     outcome: WriteOutcome
-  ) => (query: Query) => boolean;
+  ) => Effect.Effect<(query: Query) => boolean>;
   /** Before its optimistic update: notes the cards as they were. */
   readonly started: (store: AppStore, variables: unknown) => void;
 }
@@ -61,31 +62,54 @@ export const PROCESSING_POLL_MS = 2500;
 
 export const LIVE_POLL_MS = 15_000;
 
-let liveLibrary = false;
-
-export const setLiveLibrary = (up: boolean) => {
-  liveLibrary = up;
-};
-
 export const AFTER_WRITE_POLL_MS = 20_000;
 
-let writeEpoch = 0;
-let writesRunning = 0;
-let cardWriteEpoch = 0;
-let cardWritesRunning = 0;
-let writeEndedAt = Number.NEGATIVE_INFINITY;
-const cardWritesIdle = new Set<() => void>();
+/**
+ * Whether the vault says over its socket what changes (`liveLibrary.ts`), so
+ * the store hardly needs to ask.
+ */
+const liveAtom = Atom.make(false).pipe(Atom.keepAlive);
+
+export const setLiveLibrary = (store: AppStore, up: boolean) =>
+  store.registry.set(liveAtom, up);
+
+export interface WriteState {
+  /** Moves on as a write starts and as it settles. */
+  readonly epoch: number;
+  readonly running: number;
+}
+
+/** The writes that change every read, and those that change cards alone. */
+type WriteKind = "all" | "cards";
+
+const NO_WRITES: WriteState = { epoch: 0, running: 0 };
+
+const writesAtom = Atom.make({
+  all: NO_WRITES,
+  cards: NO_WRITES,
+  /** When a write that changes every read last settled. */
+  endedAt: Number.NEGATIVE_INFINITY,
+}).pipe(Atom.keepAlive);
+
+const countWrite = (store: AppStore, kind: WriteKind, more: 1 | -1) =>
+  store.registry.update(writesAtom, (writes) => ({
+    ...writes,
+    [kind]: {
+      epoch: writes[kind].epoch + 1,
+      running: writes[kind].running + more,
+    },
+    ...(kind === "all" && more < 0 ? { endedAt: Date.now() } : {}),
+  }));
 
 /**
- * Calls `listener` each time the last running card write settles, for a
- * live change that arrived while one ran (`lib/liveLibrary.ts`).
+ * Each time a write settles with no other running, for a live change that
+ * arrived while one ran (`lib/liveLibrary.ts`).
  */
-export const whenCardWritesIdle = (listener: () => void) => {
-  cardWritesIdle.add(listener);
-  return () => {
-    cardWritesIdle.delete(listener);
-  };
-};
+export const writesIdle = (store: AppStore): Stream.Stream<void> =>
+  AtomRegistry.toStream(store.registry, writesAtom).pipe(
+    Stream.filter(({ all, cards }) => all.running + cards.running === 0),
+    Stream.map(() => undefined)
+  );
 
 const CARD_STATE_READS = new Set([
   "getCard",
@@ -98,19 +122,21 @@ const CARD_STATE_READS = new Set([
 export const readsCardState = (queryKey: QueryKey) =>
   queryKey[0] === APP_QUERY_ROOT && CARD_STATE_READS.has(String(queryKey[1]));
 
-export const writeState = (queryKey: QueryKey) => {
-  const cards = readsCardState(queryKey);
-  return {
-    epoch: writeEpoch + (cards ? cardWriteEpoch : 0),
-    running: writesRunning + (cards ? cardWritesRunning : 0),
-  };
+export const writeState = (store: AppStore, queryKey: QueryKey): WriteState => {
+  const { all, cards } = store.registry.get(writesAtom);
+  return readsCardState(queryKey)
+    ? {
+        epoch: all.epoch + cards.epoch,
+        running: all.running + cards.running,
+      }
+    : all;
 };
 
-const pollWhileWorking = (query: Query) => {
-  if (liveLibrary) {
+const pollWhileWorking = (query: Query, { registry }: AppStore) => {
+  if (registry.get(liveAtom)) {
     return holdsWorkInProgress(query.state.data) ? LIVE_POLL_MS : false;
   }
-  return Date.now() - writeEndedAt < AFTER_WRITE_POLL_MS ||
+  return Date.now() - registry.get(writesAtom).endedAt < AFTER_WRITE_POLL_MS ||
     holdsWorkInProgress(query.state.data)
     ? PROCESSING_POLL_MS
     : false;
@@ -119,73 +145,80 @@ const pollWhileWorking = (query: Query) => {
 const shouldRetry = (failures: number, error: unknown) =>
   refusalOf(error) === undefined && failures <= 2;
 
-type MatchesQuery = (query: Query) => boolean;
-
-const pendingRefresh = new WeakMap<AppStore, MatchesQuery[]>();
-
+/**
+ * Reads again what `predicate` picks. While the vault tells the app of its
+ * changes, a write and the vault's word of it read once between them.
+ */
 export const refreshLiveQueries = (
   store: AppStore,
-  predicate: MatchesQuery
-) => {
-  if (!liveLibrary) {
-    Effect.runFork(store.invalidateQueries({ predicate }));
-    return;
+  predicate: (query: Query) => boolean
+): Effect.Effect<void> =>
+  Effect.suspend(() =>
+    store.registry.get(liveAtom)
+      ? store.refreshSoon(predicate)
+      : store.refresh({ predicate })
+  );
+
+const kindOf = (invalidates: Invalidates): WriteKind | null => {
+  if (invalidates === "all") {
+    return "all";
   }
-  const pending = pendingRefresh.get(store);
-  if (pending) {
-    pending.push(predicate);
-    return;
-  }
-  const batch = [predicate];
-  pendingRefresh.set(store, batch);
-  setTimeout(() => {
-    pendingRefresh.delete(store);
-    Effect.runFork(
-      store.invalidateQueries({
-        predicate: (query) => batch.some((matches) => matches(query)),
-      })
-    );
-  }, 100);
+  return invalidates === "card-state" || isCardWrite(invalidates)
+    ? "cards"
+    : null;
 };
 
-const refreshAfter = (
-  store: AppStore,
-  meta: unknown,
-  outcome: WriteOutcome
-) => {
+const started = (store: AppStore, meta: unknown, variables: unknown) => {
   const invalidates = invalidatesOf(meta);
-  if (invalidates === "none") {
-    return;
-  }
-  if (invalidates === "all") {
-    writeEpoch += 1;
-    writesRunning -= 1;
-    writeEndedAt = Date.now();
-    refreshLiveQueries(store, ({ queryKey }) => queryKey[0] === APP_QUERY_ROOT);
-    return;
-  }
-  if (invalidates === "card-state") {
-    cardWriteEpoch += 1;
-    cardWritesRunning -= 1;
-    refreshLiveQueries(store, ({ queryKey }) => readsCardState(queryKey));
-    return;
+  const kind = kindOf(invalidates);
+  if (kind) {
+    countWrite(store, kind, 1);
   }
   if (isCardWrite(invalidates)) {
-    cardWriteEpoch += 1;
-    cardWritesRunning -= 1;
-    const stale = outcome.failed
-      ? ({ queryKey }: Query) => readsCardState(queryKey)
-      : invalidates.settled(store, outcome);
-    refreshLiveQueries(store, stale);
-    return;
-  }
-  for (const queryKey of invalidates) {
-    Effect.runFork(store.invalidateQueries({ queryKey }));
+    invalidates.started(store, variables);
   }
 };
 
-export const makeAppStore = (policies: { retry?: false } = {}): AppStore => {
-  const store = new AppStore({
+const settled = (store: AppStore, meta: unknown, outcome: WriteOutcome) =>
+  Effect.gen(function* () {
+    const invalidates = invalidatesOf(meta);
+    if (invalidates === "none") {
+      return;
+    }
+    const kind = kindOf(invalidates);
+    if (kind) {
+      countWrite(store, kind, -1);
+    }
+    if (invalidates === "all") {
+      yield* refreshLiveQueries(
+        store,
+        ({ queryKey }) => queryKey[0] === APP_QUERY_ROOT
+      );
+    } else if (isCardWrite(invalidates) && !outcome.failed) {
+      yield* refreshLiveQueries(
+        store,
+        yield* invalidates.settled(store, outcome)
+      );
+    } else if (kind === "cards") {
+      yield* refreshLiveQueries(store, ({ queryKey }) =>
+        readsCardState(queryKey)
+      );
+    } else {
+      yield* Effect.forEach(
+        invalidates as readonly QueryKey[],
+        (queryKey) => store.refresh({ queryKey }),
+        { discard: true }
+      );
+    }
+  });
+
+/**
+ * Opens a store with the app's policies. The browser keeps one for the
+ * page's life; the server makes one per render, so one person's answers
+ * never reach another's page.
+ */
+export const makeAppStore = (policies: { retry?: false } = {}) =>
+  AppStore.make({
     gcTimeMs: 5 * 60_000,
     keysOf: readKeysOf,
     refetchInterval: pollWhileWorking,
@@ -194,50 +227,15 @@ export const makeAppStore = (policies: { retry?: false } = {}): AppStore => {
       policies.retry === false || typeof window === "undefined"
         ? () => false
         : shouldRetry,
+    writes: { settled, started },
   });
-  store.subscribe((event) => {
-    if (event.type === "mutationStarted") {
-      const invalidates = invalidatesOf(event.meta);
-      if (invalidates === "all") {
-        writeEpoch += 1;
-        writesRunning += 1;
-      } else if (invalidates === "card-state") {
-        cardWriteEpoch += 1;
-        cardWritesRunning += 1;
-      } else if (isCardWrite(invalidates)) {
-        cardWriteEpoch += 1;
-        cardWritesRunning += 1;
-        invalidates.started(store, event.variables);
-      }
-    } else if (event.type === "mutationSettled") {
-      refreshAfter(store, event.meta, event);
-      if (writesRunning + cardWritesRunning === 0) {
-        for (const listener of cardWritesIdle) {
-          listener();
-        }
-      }
-    }
-  });
-  return store;
-};
 
-let browserStore: AppStore | undefined;
-
-/**
- * The browser keeps one store for the page's life. The server makes one per
- * render, so one person's answers never reach another's page.
- */
-export const getAppStore = (): AppStore => {
-  if (typeof window === "undefined") {
-    return makeAppStore();
-  }
-  if (!browserStore) {
-    browserStore = makeAppStore();
-    browserStore.watchWindowFocus();
+/** Keeps what the browser shows up to date while the page is open. */
+export const followAppStore = (store: AppStore) =>
+  Effect.andThen(
+    store.followWindow,
     refreshWhenWorkSettles(
-      browserStore,
+      store,
       (query) => query.queryKey[0] === APP_QUERY_ROOT
-    );
-  }
-  return browserStore;
-};
+    )
+  );

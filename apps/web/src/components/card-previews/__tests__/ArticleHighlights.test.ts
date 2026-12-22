@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, mock, test } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
+import { it } from "@teak/effect-test";
 import { normalizeReaderText } from "@teak/shared/highlights/anchor";
 import { markdownToReaderText } from "@teak/shared/highlights/readerText";
 import { Effect } from "effect";
@@ -8,15 +9,15 @@ import type { NewHighlight } from "@/lib/cardHighlights";
 
 // The reader's text cache reads a Response's stream, which needs Bun's own
 // streams: every article is put in it before happy-dom replaces them.
-const { prefetchFileTextPreview } = await import("../fileTextPreviewCache");
-const seed = async (key: string, markdown: string) => {
-  await prefetchFileTextPreview({
+const { requestFileTextPreview } = await import("../fileTextPreviewCache");
+const seed = Effect.fnUntraced(function* (key: string, markdown: string) {
+  yield* requestFileTextPreview({
     cacheKey: key,
     fetchImpl: (() =>
       Promise.resolve(new Response(markdown))) as unknown as typeof fetch,
     fileUrl: "https://files.test/article.md",
   });
-};
+});
 const keyOf = (name: string) =>
   `users/u/cards/card_1/article-text/r1-${name.replace(/\W/gu, "")}.md`;
 
@@ -135,9 +136,9 @@ const SELECT_MARKDOWN = [
 ].join("\n");
 
 for (const [name, markdown] of Object.entries(FIXTURES)) {
-  await seed(keyOf(name), markdown);
+  await Effect.runPromise(seed(keyOf(name), markdown));
 }
-await seed(keyOf("select"), SELECT_MARKDOWN);
+await Effect.runPromise(seed(keyOf("select"), SELECT_MARKDOWN));
 
 if (!GlobalRegistrator.isRegistered) {
   GlobalRegistrator.register({ url: "http://localhost:3000" });
@@ -175,13 +176,17 @@ describe("the server's reader text", () => {
 
 describe("selecting in the reader", () => {
   let root: Page | undefined;
-  afterEach(async () => {
-    await act(() => root?.close());
-    root = undefined;
-    document.body.innerHTML = "";
-  });
+  afterEach(() =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        yield* act(() => root?.close());
+        root = undefined;
+        document.body.innerHTML = "";
+      })
+    )
+  );
 
-  const mount = async () => {
+  const mount = Effect.fnUntraced(function* () {
     const create = mock(
       (_cardId: string, _passage: NewHighlight) => Effect.void
     );
@@ -210,96 +215,114 @@ describe("selecting in the reader", () => {
           })
         );
       });
-    await render();
+    yield* render();
     const body = host.querySelector(
       `[${ARTICLE_BODY_ATTRIBUTE}]`
     ) as HTMLElement;
     return { ask: render, body, busy, create, host };
-  };
-
-  test("pressing Highlight preserves the selected range until the click creates the highlight", async () => {
-    const { body, host, create } = await mount();
-    const range = document.createRange();
-    range.selectNodeContents(body.querySelector("strong") as HTMLElement);
-    await act(async () => {
-      window.getSelection()?.removeAllRanges();
-      window.getSelection()?.addRange(range);
-      document.dispatchEvent(new Event("selectionchange"));
-      await window.happyDOM.waitUntilComplete();
-    });
-    const highlight = host.querySelector<HTMLButtonElement>(
-      'button[aria-keyshortcuts="H"]'
-    );
-    const down = new MouseEvent("mousedown", {
-      bubbles: true,
-      cancelable: true,
-    });
-    highlight?.dispatchEvent(down);
-    expect(down.defaultPrevented).toBe(true);
-    await act(() => highlight?.click());
-    expect(create).toHaveBeenCalledWith(
-      "card_1",
-      expect.objectContaining({ quote: "marigolds" })
-    );
-    expect(window.getSelection()?.isCollapsed).toBe(true);
   });
+
+  it.live(
+    "pressing Highlight preserves the selected range until the click creates the highlight",
+    () =>
+      Effect.gen(function* () {
+        const { body, host, create } = yield* mount();
+        const range = document.createRange();
+        range.selectNodeContents(body.querySelector("strong") as HTMLElement);
+        yield* act(() =>
+          Effect.gen(function* () {
+            window.getSelection()?.removeAllRanges();
+            window.getSelection()?.addRange(range);
+            document.dispatchEvent(new Event("selectionchange"));
+            yield* Effect.promise(() => window.happyDOM.waitUntilComplete());
+          })
+        );
+        const highlight = host.querySelector<HTMLButtonElement>(
+          'button[aria-keyshortcuts="H"]'
+        );
+        const down = new MouseEvent("mousedown", {
+          bubbles: true,
+          cancelable: true,
+        });
+        highlight?.dispatchEvent(down);
+        expect(down.defaultPrevented).toBe(true);
+        yield* act(() => highlight?.click());
+        expect(create).toHaveBeenCalledWith(
+          "card_1",
+          expect.objectContaining({ quote: "marigolds" })
+        );
+        expect(window.getSelection()?.isCollapsed).toBe(true);
+      })
+  );
 
   const selectBold = (body: HTMLElement) =>
-    act(async () => {
-      const range = document.createRange();
-      range.selectNodeContents(body.querySelector("strong") as HTMLElement);
-      window.getSelection()?.removeAllRanges();
-      window.getSelection()?.addRange(range);
-      document.dispatchEvent(new Event("selectionchange"));
-      await window.happyDOM.waitUntilComplete();
-    });
-
-  test("the modal's keys highlight a selection, or put it away first", async () => {
-    const { ask, body, busy, host, create } = await mount();
-    const button = () => host.querySelector('button[aria-keyshortcuts="H"]');
-    expect(busy).not.toContain(true);
-
-    await selectBold(body);
-    expect(button()).not.toBeNull();
-    expect(busy.at(-1)).toBe(true);
-    await ask("dismiss");
-    expect(busy.at(-1)).toBe(false);
-    expect(button()).toBeNull();
-    expect(create).not.toHaveBeenCalled();
-
-    await selectBold(body);
-    await ask("highlight");
-    expect(create).toHaveBeenCalledTimes(1);
-    expect(button()).toBeNull();
-  });
-
-  test("offsets of a selection across bold text map to its plain-text range", async () => {
-    const { body } = await mount();
-    const index = indexBodyText(body);
-    const paragraph = body.querySelector("p") as HTMLElement;
-    const range = document.createRange();
-    range.setStart(paragraph.firstChild as Text, "Plant the ".length);
-    range.setEnd(paragraph.lastChild as Text, " first".length);
-    const span = spanOfRange(index, range);
-    expect(span?.quote).toBe("marigolds first");
-    expect(index.map.text.slice(span?.start, span?.end)).toBe(
-      "marigolds first"
+    act(() =>
+      Effect.gen(function* () {
+        const range = document.createRange();
+        range.selectNodeContents(body.querySelector("strong") as HTMLElement);
+        window.getSelection()?.removeAllRanges();
+        window.getSelection()?.addRange(range);
+        document.dispatchEvent(new Event("selectionchange"));
+        yield* Effect.promise(() => window.happyDOM.waitUntilComplete());
+      })
     );
-    const back = span ? rangeOfSpan(index, span.start, span.end) : null;
-    expect(back?.toString()).toBe("marigolds first");
-  });
 
-  test("a selection that starts or ends inside a word takes in the whole word", async () => {
-    const { body } = await mount();
-    const index = indexBodyText(body);
-    const paragraph = body.querySelector("p") as HTMLElement;
-    const range = document.createRange();
-    const bold = paragraph.querySelector("strong")?.firstChild as Text;
-    range.setStart(bold, "mari".length);
-    range.setEnd(paragraph.lastChild as Text, " fi".length);
-    const span = spanOfRange(index, range);
-    expect(span?.quote).toBe("marigolds first");
-  });
+  it.live("the modal's keys highlight a selection, or put it away first", () =>
+    Effect.gen(function* () {
+      const { ask, body, busy, host, create } = yield* mount();
+      const button = () => host.querySelector('button[aria-keyshortcuts="H"]');
+      expect(busy).not.toContain(true);
+
+      yield* selectBold(body);
+      expect(button()).not.toBeNull();
+      expect(busy.at(-1)).toBe(true);
+      yield* ask("dismiss");
+      expect(busy.at(-1)).toBe(false);
+      expect(button()).toBeNull();
+      expect(create).not.toHaveBeenCalled();
+
+      yield* selectBold(body);
+      yield* ask("highlight");
+      expect(create).toHaveBeenCalledTimes(1);
+      expect(button()).toBeNull();
+    })
+  );
+
+  it.live(
+    "offsets of a selection across bold text map to its plain-text range",
+    () =>
+      Effect.gen(function* () {
+        const { body } = yield* mount();
+        const index = indexBodyText(body);
+        const paragraph = body.querySelector("p") as HTMLElement;
+        const range = document.createRange();
+        range.setStart(paragraph.firstChild as Text, "Plant the ".length);
+        range.setEnd(paragraph.lastChild as Text, " first".length);
+        const span = spanOfRange(index, range);
+        expect(span?.quote).toBe("marigolds first");
+        expect(index.map.text.slice(span?.start, span?.end)).toBe(
+          "marigolds first"
+        );
+        const back = span ? rangeOfSpan(index, span.start, span.end) : null;
+        expect(back?.toString()).toBe("marigolds first");
+      })
+  );
+
+  it.live(
+    "a selection that starts or ends inside a word takes in the whole word",
+    () =>
+      Effect.gen(function* () {
+        const { body } = yield* mount();
+        const index = indexBodyText(body);
+        const paragraph = body.querySelector("p") as HTMLElement;
+        const range = document.createRange();
+        const bold = paragraph.querySelector("strong")?.firstChild as Text;
+        range.setStart(bold, "mari".length);
+        range.setEnd(paragraph.lastChild as Text, " fi".length);
+        const span = spanOfRange(index, range);
+        expect(span?.quote).toBe("marigolds first");
+      })
+  );
 
   test.each([
     ["Bauhaus (Germany) school", "Bauhaus (Germ", "Bauhaus (Germany"],
@@ -316,14 +339,18 @@ describe("selecting in the reader", () => {
 
 describe("a highlight's open note across the save", () => {
   let root: Page | undefined;
-  afterEach(async () => {
-    await act(() => root?.close());
-    root = undefined;
-    document.body.innerHTML = "";
-    Reflect.deleteProperty(document, "caretRangeFromPoint");
-  });
+  afterEach(() =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        yield* act(() => root?.close());
+        root = undefined;
+        document.body.innerHTML = "";
+        Reflect.deleteProperty(document, "caretRangeFromPoint");
+      })
+    )
+  );
 
-  const openPendingNote = async (pointerType = "mouse") => {
+  const openPendingNote = Effect.fnUntraced(function* (pointerType = "mouse") {
     const remove = mock((_row: unknown) => Effect.void);
     const host = document.createElement("div");
     document.body.append(host);
@@ -332,18 +359,20 @@ describe("a highlight's open note across the save", () => {
       (_highlight: unknown, _note: string) => Effect.void
     );
     const Reader = makeReader({ remove, updateNote });
-    const render = async (
+    const render = Effect.fnUntraced(function* (
       highlights: never[],
       textUrl = "https://files.test/article.md"
-    ) => {
-      await act(async () => {
-        root?.show(
-          Reader({ card: card(keyOf("select"), textUrl), highlights })
-        );
-        await new Promise((resolve) => setTimeout(resolve, 30));
-      });
-    };
-    await render([]);
+    ) {
+      yield* act(() =>
+        Effect.gen(function* () {
+          root?.show(
+            Reader({ card: card(keyOf("select"), textUrl), highlights })
+          );
+          yield* Effect.sleep(30);
+        })
+      );
+    });
+    yield* render([]);
     const body = host.querySelector(
       `[${ARTICLE_BODY_ATTRIBUTE}]`
     ) as HTMLElement;
@@ -376,15 +405,17 @@ describe("a highlight's open note across the save", () => {
       },
     });
     window.getSelection()?.removeAllRanges();
-    await render([row(`optimistic-${start}-${end}`)]);
-    await act(async () => {
-      body.dispatchEvent(new PointerEvent("pointerup", { pointerType }));
-      await new Promise((resolve) => setTimeout(resolve, 30));
-    });
+    yield* render([row(`optimistic-${start}-${end}`)]);
+    yield* act(() =>
+      Effect.gen(function* () {
+        body.dispatchEvent(new PointerEvent("pointerup", { pointerType }));
+        yield* Effect.sleep(30);
+      })
+    );
     const field = () =>
       document.querySelector("textarea") as HTMLTextAreaElement;
     return { field, render, row, updateNote, remove };
-  };
+  });
 
   const type = (field: HTMLTextAreaElement, text: string) =>
     act(() => {
@@ -396,86 +427,109 @@ describe("a highlight's open note across the save", () => {
       field.dispatchEvent(new Event("input", { bubbles: true }));
     });
 
-  test("touch opens a sheet with the selected quote and saves when closed", async () => {
-    const { field, updateNote } = await openPendingNote("touch");
-    const sheet = field().closest('[data-slot="sheet-content"]');
-    expect(
-      sheet?.querySelector('[data-slot="sheet-description"]')?.textContent
-    ).toBe("them");
-    await type(field(), "touch note");
-    await act(async () => {
-      sheet
-        ?.querySelector<HTMLButtonElement>('[data-slot="sheet-close"]')
-        ?.click();
-      await window.happyDOM.waitUntilComplete();
-    });
-    expect(field()).toBeNull();
-    expect(updateNote.mock.calls.at(-1)?.[1]).toBe("touch note");
-  });
+  it.live(
+    "touch opens a sheet with the selected quote and saves when closed",
+    () =>
+      Effect.gen(function* () {
+        const { field, updateNote } = yield* openPendingNote("touch");
+        const sheet = field().closest('[data-slot="sheet-content"]');
+        expect(
+          sheet?.querySelector('[data-slot="sheet-description"]')?.textContent
+        ).toBe("them");
+        yield* type(field(), "touch note");
+        yield* act(() =>
+          Effect.gen(function* () {
+            sheet
+              ?.querySelector<HTMLButtonElement>('[data-slot="sheet-close"]')
+              ?.click();
+            yield* Effect.promise(() => window.happyDOM.waitUntilComplete());
+          })
+        );
+        expect(field()).toBeNull();
+        expect(updateNote.mock.calls.at(-1)?.[1]).toBe("touch note");
+      })
+  );
 
-  test("desktop saves on modified Enter outside composition and removes the current highlight", async () => {
-    const { field, updateNote, remove, render, row } = await openPendingNote();
-    await render([row("h9")]);
-    await type(field(), "desktop note");
-    const press = (isComposing: boolean) =>
-      field().dispatchEvent(
-        new KeyboardEvent("keydown", {
-          key: "Enter",
-          ctrlKey: true,
-          isComposing,
-          bubbles: true,
-          cancelable: true,
-        })
-      );
-    expect(press(true)).toBe(true);
-    expect(updateNote).toHaveBeenCalledTimes(0);
-    expect(press(false)).toBe(false);
-    expect(updateNote.mock.calls.at(-1)?.[1]).toBe("desktop note");
-    const popup = field().closest('[data-slot="popover-content"]');
-    await act(() => popup?.querySelector("button")?.click());
-    expect(remove.mock.calls.at(-1)?.[0]).toMatchObject({ id: "h9" });
-    expect(field()).toBeNull();
-  });
+  it.live(
+    "desktop saves on modified Enter outside composition and removes the current highlight",
+    () =>
+      Effect.gen(function* () {
+        const { field, updateNote, remove, render, row } =
+          yield* openPendingNote();
+        yield* render([row("h9")]);
+        yield* type(field(), "desktop note");
+        const press = (isComposing: boolean) =>
+          field().dispatchEvent(
+            new KeyboardEvent("keydown", {
+              key: "Enter",
+              ctrlKey: true,
+              isComposing,
+              bubbles: true,
+              cancelable: true,
+            })
+          );
+        expect(press(true)).toBe(true);
+        expect(updateNote).toHaveBeenCalledTimes(0);
+        expect(press(false)).toBe(false);
+        expect(updateNote.mock.calls.at(-1)?.[1]).toBe("desktop note");
+        const popup = field().closest('[data-slot="popover-content"]');
+        yield* act(() => popup?.querySelector("button")?.click());
+        expect(remove.mock.calls.at(-1)?.[0]).toMatchObject({ id: "h9" });
+        expect(field()).toBeNull();
+      })
+  );
 
-  test("keeps a draft typed before the server's row arrives, and saves it to that row", async () => {
-    const { field, render, row, updateNote } = await openPendingNote();
-    await type(field(), "my note");
-    await render([row("h9")]);
-    expect(field().value).toBe("my note");
-    await act(() => {
-      field().blur();
-    });
-    expect(updateNote.mock.calls.at(-1)?.[0]).toMatchObject({ id: "h9" });
-    expect(updateNote.mock.calls.at(-1)?.[1]).toBe("my note");
-  });
+  it.live(
+    "keeps a draft typed before the server's row arrives, and saves it to that row",
+    () =>
+      Effect.gen(function* () {
+        const { field, render, row, updateNote } = yield* openPendingNote();
+        yield* type(field(), "my note");
+        yield* render([row("h9")]);
+        expect(field().value).toBe("my note");
+        yield* act(() => {
+          field().blur();
+        });
+        expect(updateNote.mock.calls.at(-1)?.[0]).toMatchObject({ id: "h9" });
+        expect(updateNote.mock.calls.at(-1)?.[1]).toBe("my note");
+      })
+  );
 
-  test("keeps a draft when the same article gets a fresh signed URL", async () => {
-    const { field, render, row } = await openPendingNote();
-    await render([row("h9")]);
-    await type(field(), "my note");
-    await render([row("h9")], "https://files.test/article.md?sig=2");
-    expect(field().value).toBe("my note");
-  });
+  it.live("keeps a draft when the same article gets a fresh signed URL", () =>
+    Effect.gen(function* () {
+      const { field, render, row } = yield* openPendingNote();
+      yield* render([row("h9")]);
+      yield* type(field(), "my note");
+      yield* render([row("h9")], "https://files.test/article.md?sig=2");
+      expect(field().value).toBe("my note");
+    })
+  );
 
-  test("saves a note still being typed when the reader closes", async () => {
-    const { field, updateNote } = await openPendingNote();
-    await type(field(), "half a thought");
-    await act(() => root?.close());
-    root = undefined;
-    expect(updateNote.mock.calls.at(-1)?.[1]).toBe("half a thought");
-  });
+  it.live("saves a note still being typed when the reader closes", () =>
+    Effect.gen(function* () {
+      const { field, updateNote } = yield* openPendingNote();
+      yield* type(field(), "half a thought");
+      yield* act(() => root?.close());
+      root = undefined;
+      expect(updateNote.mock.calls.at(-1)?.[1]).toBe("half a thought");
+    })
+  );
 
-  test("shows the note of the row it merged into when the reader typed nothing", async () => {
-    const { field, render, row, updateNote } = await openPendingNote();
-    expect(field().value).toBe("");
-    await render([row("h9", "kept note")]);
-    expect(field().value).toBe("kept note");
-    await act(() => {
-      field().blur();
-    });
-    expect(updateNote.mock.calls.at(-1)?.[0]).toMatchObject({ id: "h9" });
-    expect(updateNote.mock.calls.at(-1)?.[1]).toBe("kept note");
-  });
+  it.live(
+    "shows the note of the row it merged into when the reader typed nothing",
+    () =>
+      Effect.gen(function* () {
+        const { field, render, row, updateNote } = yield* openPendingNote();
+        expect(field().value).toBe("");
+        yield* render([row("h9", "kept note")]);
+        expect(field().value).toBe("kept note");
+        yield* act(() => {
+          field().blur();
+        });
+        expect(updateNote.mock.calls.at(-1)?.[0]).toMatchObject({ id: "h9" });
+        expect(updateNote.mock.calls.at(-1)?.[1]).toBe("kept note");
+      })
+  );
 });
 
 describe("placeHighlights", () => {

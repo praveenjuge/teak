@@ -1,5 +1,6 @@
-import { afterAll, afterEach, expect, mock, test } from "bun:test";
+import { afterAll, afterEach, expect, mock } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
+import { it } from "@teak/effect-test";
 import { Effect } from "effect";
 import type { Page } from "@/__tests__/helpers/page";
 
@@ -40,7 +41,7 @@ let root: Page | undefined;
 let container: HTMLElement;
 let router: ReturnType<typeof testRouter>;
 
-const open = async (account = me()) => {
+const open = Effect.fnUntraced(function* (account = me()) {
   router = testRouter("/settings");
   transport.client.registry.set(routerAtom, router.router);
   transport.seed("getMe", account);
@@ -48,21 +49,25 @@ const open = async (account = me()) => {
   container = document.body.appendChild(document.createElement("div"));
   container.innerHTML = renderHtml(view, transport.client);
   const html = container.innerHTML;
-  await act(() => {
+  yield* act(() => {
     root = openPage(container, transport.client, view);
   });
-  await act(transport.settle);
+  yield* act(transport.settle);
   return html;
-};
-afterEach(async () => {
-  await act(() => root?.close());
-  transport.reset();
-  document.body.replaceChildren();
-  for (const called of [signingOut, toast.error]) {
-    called.mockClear();
-  }
-  ended = () => Promise.resolve();
 });
+afterEach(() =>
+  Effect.runPromise(
+    Effect.gen(function* () {
+      yield* act(() => root?.close());
+      transport.reset();
+      document.body.replaceChildren();
+      for (const called of [signingOut, toast.error]) {
+        called.mockClear();
+      }
+      ended = () => Promise.resolve();
+    })
+  )
+);
 afterAll(() => GlobalRegistrator.unregister());
 
 const find = <E extends HTMLElement = HTMLElement>(selector: string) => {
@@ -73,72 +78,94 @@ const find = <E extends HTMLElement = HTMLElement>(selector: string) => {
   return found;
 };
 const click = (selector: string, init: MouseEventInit = {}) =>
-  act(async () => {
-    find(selector).dispatchEvent(
-      new MouseEvent("click", { bubbles: true, cancelable: true, ...init })
+  act(() =>
+    Effect.gen(function* () {
+      find(selector).dispatchEvent(
+        new MouseEvent("click", { bubbles: true, cancelable: true, ...init })
+      );
+      yield* transport.settle();
+    })
+  );
+
+it.live("a profile name shows as text, never as markup", () =>
+  Effect.gen(function* () {
+    const name = '<img src="invalid">';
+    const html = yield* open(me({ name }));
+    expect(html).not.toContain("<img");
+    expect(find("#profile").textContent).toContain(name);
+    expect(container.querySelector("#profile img")).toBeNull();
+    expect(container.querySelectorAll("#profile")).toHaveLength(1);
+  })
+);
+
+it.live("a free account shows its usage and a way to upgrade", () =>
+  Effect.gen(function* () {
+    yield* open();
+    expect(find('[role="progressbar"]').getAttribute("aria-valuenow")).toBe(
+      "7"
     );
-    await transport.settle();
-  });
+    yield* click('#usage a[href="/app/settings/plan"]');
+    expect(router.pathname()).toBe("/settings/plan");
+  })
+);
 
-test("a profile name shows as text, never as markup", async () => {
-  const name = '<img src="invalid">';
-  const html = await open(me({ name }));
-  expect(html).not.toContain("<img");
-  expect(find("#profile").textContent).toContain(name);
-  expect(container.querySelector("#profile img")).toBeNull();
-  expect(container.querySelectorAll("#profile")).toHaveLength(1);
-});
+it.live("links go through the router and leave modified clicks alone", () =>
+  Effect.gen(function* () {
+    yield* open();
+    yield* click('a[href="/app/settings/security"]', { metaKey: true });
+    expect(router.pathname()).toBe("/settings");
+    yield* click('a[href="/app/settings/security"]');
+    expect(router.pathname()).toBe("/settings/security");
+  })
+);
 
-test("a free account shows its usage and a way to upgrade", async () => {
-  await open();
-  expect(find('[role="progressbar"]').getAttribute("aria-valuenow")).toBe("7");
-  await click('#usage a[href="/app/settings/plan"]');
-  expect(router.pathname()).toBe("/settings/plan");
-});
+it.live("signs out once, and offers it again when that fails", () =>
+  Effect.gen(function* () {
+    yield* open();
+    let fail: () => void = () => undefined;
+    ended = () =>
+      new Promise((_, reject) => {
+        fail = () => reject(new Error("offline"));
+      });
+    yield* click("#profile button");
+    expect(find<HTMLButtonElement>("#profile button").disabled).toBe(true);
+    yield* click("#profile button");
+    expect(signingOut).toHaveBeenCalledTimes(1);
+    yield* act(() =>
+      Effect.gen(function* () {
+        fail();
+        yield* transport.settle();
+      })
+    );
+    expect(toast.error).toHaveBeenCalledTimes(1);
+    expect(find<HTMLButtonElement>("#profile button").disabled).toBe(false);
+  })
+);
 
-test("links go through the router and leave modified clicks alone", async () => {
-  await open();
-  await click('a[href="/app/settings/security"]', { metaKey: true });
-  expect(router.pathname()).toBe("/settings");
-  await click('a[href="/app/settings/security"]');
-  expect(router.pathname()).toBe("/settings/security");
-});
+it.live(
+  "the shortcuts button has focus as it opens them, so it gets it back",
+  () =>
+    Effect.gen(function* () {
+      yield* open();
+      yield* click("#shortcuts button");
+      const { open: shown, returnTo } =
+        transport.client.registry.get(shortcutOverlaysAtom);
+      expect(shown).toBe("shortcuts");
+      expect(returnTo).toBe(find("#shortcuts button"));
+      expect(document.activeElement).toBe(find("#shortcuts button"));
+    })
+);
 
-test("signs out once, and offers it again when that fails", async () => {
-  await open();
-  let fail: () => void = () => undefined;
-  ended = () =>
-    new Promise((_, reject) => {
-      fail = () => reject(new Error("offline"));
-    });
-  await click("#profile button");
-  expect(find<HTMLButtonElement>("#profile button").disabled).toBe(true);
-  await click("#profile button");
-  expect(signingOut).toHaveBeenCalledTimes(1);
-  await act(async () => {
-    fail();
-    await transport.settle();
-  });
-  expect(toast.error).toHaveBeenCalledTimes(1);
-  expect(find<HTMLButtonElement>("#profile button").disabled).toBe(false);
-});
-
-test("the shortcuts button has focus as it opens them, so it gets it back", async () => {
-  await open();
-  await click("#shortcuts button");
-  const { open: shown, returnTo } =
-    transport.client.registry.get(shortcutOverlaysAtom);
-  expect(shown).toBe("shortcuts");
-  expect(returnTo).toBe(find("#shortcuts button"));
-  expect(document.activeElement).toBe(find("#shortcuts button"));
-});
-
-test("a read that fails with nothing to show offers to try again", async () => {
-  await open();
-  await act(async () => {
-    await transport.reply("listApiKeys", new Error("offline"));
-    await transport.settle();
-  });
-  expect(find('[role="alert"]').textContent).toContain("Try again");
-  expect(container.querySelector("#profile")).toBeNull();
-});
+it.live("a read that fails with nothing to show offers to try again", () =>
+  Effect.gen(function* () {
+    yield* open();
+    yield* act(() =>
+      Effect.gen(function* () {
+        yield* transport.reply("listApiKeys", new Error("offline"));
+        yield* transport.settle();
+      })
+    );
+    expect(find('[role="alert"]').textContent).toContain("Try again");
+    expect(container.querySelector("#profile")).toBeNull();
+  })
+);

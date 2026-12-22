@@ -1,5 +1,7 @@
-import { afterAll, afterEach, beforeEach, expect, mock, test } from "bun:test";
+import { afterAll, afterEach, beforeEach, expect, mock } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
+import { it } from "@teak/effect-test";
+import { Deferred, Effect } from "effect";
 import type { Page } from "@/__tests__/helpers/page";
 
 GlobalRegistrator.register({ url: "http://localhost:3000" });
@@ -36,15 +38,19 @@ beforeEach(() => {
     value: { writeText: copied },
   });
 });
-afterEach(async () => {
-  await act(() => root?.close());
-  transport.reset();
-  document.body.replaceChildren();
-});
+afterEach(() =>
+  Effect.runPromise(
+    Effect.gen(function* () {
+      yield* act(() => root?.close());
+      transport.reset();
+      document.body.replaceChildren();
+    })
+  )
+);
 afterAll(() => GlobalRegistrator.unregister());
 
 /** The server's HTML for `state`, then the live page over it. */
-const open = async (state: typeof on | null | undefined) => {
+const open = Effect.fnUntraced(function* (state: typeof on | null | undefined) {
   if (state !== undefined) {
     transport.seed("getEmailSaving", state);
     transport.client.setQueryData(accountQueries.emailSaving().queryKey, state);
@@ -52,12 +58,12 @@ const open = async (state: typeof on | null | undefined) => {
   container = document.body.appendChild(document.createElement("div"));
   container.innerHTML = renderHtml(view, transport.client);
   const html = container.textContent;
-  await act(() => {
+  yield* act(() => {
     root = openPage(container, transport.client, view);
   });
-  await act(transport.settle);
+  yield* act(transport.settle);
   return html;
-};
+});
 const emailSwitch = () => {
   const found = container.querySelector<HTMLButtonElement>('[role="switch"]');
   if (!found) {
@@ -66,125 +72,148 @@ const emailSwitch = () => {
   return found;
 };
 const click = (element: HTMLElement) =>
-  act(async () => {
-    element.click();
-    await transport.settle();
-  });
+  act(() =>
+    Effect.gen(function* () {
+      element.click();
+      yield* transport.settle();
+    })
+  );
 
-test("the server renders what the store holds, and the page keeps it", async () => {
-  const html = await open({ ...on, lastReceivedAt: Date.now() - 180_000 });
-  expect(html).toContain(ADDRESS);
-  // The server's clock isn't the browser's, so it leaves relative time out.
-  expect(html).not.toContain("3 minutes ago");
-  expect(container.textContent).toContain("3 minutes ago");
-  expect(emailSwitch().getAttribute("aria-checked")).toBe("true");
-});
+it.live("the server renders what the store holds, and the page keeps it", () =>
+  Effect.gen(function* () {
+    const html = yield* open({ ...on, lastReceivedAt: Date.now() - 180_000 });
+    expect(html).toContain(ADDRESS);
+    // The server's clock isn't the browser's, so it leaves relative time out.
+    expect(html).not.toContain("3 minutes ago");
+    expect(container.textContent).toContain("3 minutes ago");
+    expect(emailSwitch().getAttribute("aria-checked")).toBe("true");
+  })
+);
 
-test("loads the setting itself when nothing did", async () => {
-  await open(undefined);
-  expect(container.querySelector('[role="switch"]')).toBeNull();
-  await act(() => transport.reply("getEmailSaving", off));
-  expect(emailSwitch().getAttribute("aria-label")).toBe("Save by email");
-  expect(emailSwitch().getAttribute("aria-checked")).toBe("false");
-});
+it.live("loads the setting itself when nothing did", () =>
+  Effect.gen(function* () {
+    yield* open(undefined);
+    expect(container.querySelector('[role="switch"]')).toBeNull();
+    yield* act(() => transport.reply("getEmailSaving", off));
+    expect(emailSwitch().getAttribute("aria-label")).toBe("Save by email");
+    expect(emailSwitch().getAttribute("aria-checked")).toBe("false");
+  })
+);
 
-test("the switch turns it on once, however often it's clicked", async () => {
-  let finish: () => void = () => undefined;
-  transport.onCall(
-    () =>
-      new Promise((resolve) => {
-        finish = () => resolve(on);
+it.live("the switch turns it on once, however often it's clicked", () =>
+  Effect.gen(function* () {
+    let finish: () => void = () => undefined;
+    transport.onCall(
+      () =>
+        new Promise((resolve) => {
+          finish = () => resolve(on);
+        })
+    );
+    yield* open(off);
+    expect(container.textContent).not.toContain(ADDRESS);
+    yield* click(emailSwitch());
+    yield* click(emailSwitch());
+    expect(transport.calls).toEqual([
+      {
+        kind: "mutation",
+        path: "setEmailSaving",
+        args: { body: { enabled: true } },
+      },
+    ]);
+    expect(emailSwitch().disabled).toBe(true);
+    transport.seed("getEmailSaving", on);
+    yield* act(() =>
+      Effect.gen(function* () {
+        finish();
+        yield* transport.settle();
       })
-  );
-  await open(off);
-  expect(container.textContent).not.toContain(ADDRESS);
-  await click(emailSwitch());
-  await click(emailSwitch());
-  expect(transport.calls).toEqual([
-    {
-      kind: "mutation",
-      path: "setEmailSaving",
-      args: { body: { enabled: true } },
-    },
-  ]);
-  expect(emailSwitch().disabled).toBe(true);
-  transport.seed("getEmailSaving", on);
-  await act(async () => {
-    finish();
-    await transport.settle();
-  });
-  expect(emailSwitch().disabled).toBe(false);
-  expect(container.textContent).toContain(ADDRESS);
-});
+    );
+    expect(emailSwitch().disabled).toBe(false);
+    expect(container.textContent).toContain(ADDRESS);
+  })
+);
 
-test("a write carries on after its page closes", async () => {
-  let finish: () => void = () => undefined;
-  transport.onCall(
-    () =>
-      new Promise((resolve) => {
-        finish = () => resolve(on);
-      })
-  );
-  await open(off);
-  await click(emailSwitch());
-  const settled: unknown[] = [];
-  const stop = transport.client.subscribe((event) => {
-    if (event.type === "mutationSettled") {
-      settled.push(event.failed);
-    }
-  });
-  await act(() => root?.close());
-  finish();
-  await transport.settle();
-  stop();
-  expect(settled).toEqual([undefined]);
-});
+it.live("a write carries on after its page closes", () =>
+  Effect.gen(function* () {
+    const answer = yield* Deferred.make<typeof on>();
+    let landed = false;
+    transport.onCall(() =>
+      Effect.tap(Deferred.await(answer), () =>
+        Effect.sync(() => {
+          landed = true;
+        })
+      )
+    );
+    yield* open(off);
+    yield* click(emailSwitch());
+    yield* act(() => root?.close());
+    yield* Deferred.succeed(answer, on);
+    yield* transport.settle();
+    expect(landed).toBe(true);
+  })
+);
 
-test("a refused change says so and can be tried again", async () => {
-  transport.onCall(() => Promise.reject(new Error("Fixture outage")));
-  await open(off);
-  await click(emailSwitch());
-  expect(container.querySelector('[role="alert"]')?.textContent).toBeTruthy();
-  expect(emailSwitch().disabled).toBe(false);
-});
+it.live("a refused change says so and can be tried again", () =>
+  Effect.gen(function* () {
+    transport.onCall(() => Effect.fail(new Error("Fixture outage")));
+    yield* open(off);
+    yield* click(emailSwitch());
+    expect(container.querySelector('[role="alert"]')?.textContent).toBeTruthy();
+    expect(emailSwitch().disabled).toBe(false);
+  })
+);
 
-test("off with an unverified sign-in email: says to verify it, and the switch is disabled", async () => {
-  await open({ ...off, senderVerified: false });
-  expect(container.textContent).toContain(
-    "Verify your sign-in email, ada@example.com, to turn this on."
-  );
-  expect(emailSwitch().disabled).toBe(true);
-  await click(emailSwitch());
-  expect(transport.calls).toEqual([]);
-});
+it.live(
+  "off with an unverified sign-in email: says to verify it, and the switch is disabled",
+  () =>
+    Effect.gen(function* () {
+      yield* open({ ...off, senderVerified: false });
+      expect(container.textContent).toContain(
+        "Verify your sign-in email, ada@example.com, to turn this on."
+      );
+      expect(emailSwitch().disabled).toBe(true);
+      yield* click(emailSwitch());
+      expect(transport.calls).toEqual([]);
+    })
+);
 
-test("on with an unverified sign-in email: says mail isn't saved, and the switch still turns it off", async () => {
-  await open({ ...on, senderVerified: false });
-  expect(container.textContent).toContain(
-    "Mail isn't saved until you verify your sign-in email, ada@example.com."
-  );
-  expect(container.textContent).not.toContain("Send from");
-  await click(emailSwitch());
-  expect(transport.calls[0]?.args).toEqual({ body: { enabled: false } });
-});
+it.live(
+  "on with an unverified sign-in email: says mail isn't saved, and the switch still turns it off",
+  () =>
+    Effect.gen(function* () {
+      yield* open({ ...on, senderVerified: false });
+      expect(container.textContent).toContain(
+        "Mail isn't saved until you verify your sign-in email, ada@example.com."
+      );
+      expect(container.textContent).not.toContain("Send from");
+      yield* click(emailSwitch());
+      expect(transport.calls[0]?.args).toEqual({ body: { enabled: false } });
+    })
+);
 
-test("Copy copies the address", async () => {
-  await open(on);
-  const button = container.querySelector<HTMLButtonElement>(
-    '[aria-label="Copy address"], [data-slot="button"]'
-  );
-  await click(button as HTMLButtonElement);
-  expect(copied).toHaveBeenCalledWith(ADDRESS);
-});
+it.live("Copy copies the address", () =>
+  Effect.gen(function* () {
+    yield* open(on);
+    const button = container.querySelector<HTMLButtonElement>(
+      '[aria-label="Copy address"], [data-slot="button"]'
+    );
+    yield* click(button as HTMLButtonElement);
+    expect(copied).toHaveBeenCalledWith(ADDRESS);
+  })
+);
 
-test("a language change re-renders it in that language", async () => {
-  await open(on);
-  const messages = await loadMessages("de");
-  await act(() =>
-    transport.client.registry.set(localeAtom, { locale: "de", messages })
-  );
-  expect(emailSwitch().getAttribute("aria-label")).toBe("Per E-Mail speichern");
-  await act(() =>
-    transport.client.registry.set(localeAtom, { locale: "en", messages: {} })
-  );
-});
+it.live("a language change re-renders it in that language", () =>
+  Effect.gen(function* () {
+    yield* open(on);
+    const messages = yield* Effect.promise(() => loadMessages("de"));
+    yield* act(() =>
+      transport.client.registry.set(localeAtom, { locale: "de", messages })
+    );
+    expect(emailSwitch().getAttribute("aria-label")).toBe(
+      "Per E-Mail speichern"
+    );
+    yield* act(() =>
+      transport.client.registry.set(localeAtom, { locale: "en", messages: {} })
+    );
+  })
+);

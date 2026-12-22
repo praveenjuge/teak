@@ -1,4 +1,6 @@
-import { afterAll, expect, test } from "bun:test";
+import { afterAll, expect } from "bun:test";
+import { it } from "@teak/effect-test";
+import { Effect } from "effect";
 
 const keys = [
   "WORKOS_CLIENT_ID",
@@ -14,21 +16,28 @@ process.env.VITE_PUBLIC_WORKOS_REDIRECT_URI =
   "http://localhost:3142/app/callback";
 const { signInGuard } = await import("../server/session");
 
-test("fails closed when sign-in is not configured", async () => {
-  const response = signInGuard(new Request("http://localhost:3142/settings"));
-  expect(response?.status).toBe(503);
-  expect(response?.headers.get("location")).toBeNull();
-  expect(response?.headers.get("cache-control")).toBe("no-store");
-  expect(await response?.text()).toContain(
-    "Sign-in is temporarily unavailable"
-  );
-});
+it.live("fails closed when sign-in is not configured", () =>
+  Effect.gen(function* () {
+    const response = yield* signInGuard(
+      new Request("http://localhost:3142/settings")
+    );
+    expect(response?.status).toBe(503);
+    expect(response?.headers.get("location")).toBeNull();
+    expect(response?.headers.get("cache-control")).toBe("no-store");
+    expect(yield* Effect.promise(() => response?.text())).toContain(
+      "Sign-in is temporarily unavailable"
+    );
+  })
+);
 
-test("pages that answer without a session still work", () => {
-  for (const path of ["/app/share"]) {
-    expect(signInGuard(new Request(`http://localhost:3142${path}`))).toBeNull();
-  }
-});
+it.effect("pages that answer without a session still work", () =>
+  Effect.gen(function* () {
+    const guarded = yield* signInGuard(
+      new Request("http://localhost:3142/app/share")
+    );
+    expect(guarded).toBeNull();
+  })
+);
 
 afterAll(() => {
   for (const key of keys) {

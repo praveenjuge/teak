@@ -1,6 +1,6 @@
 import { APP_BASE_PATH } from "@teak/shared/webRoutes";
 import { Effect } from "effect";
-import { listen } from "@/lib/scoped";
+import { heard } from "@/lib/scoped";
 import { APP_ASSETS_MESSAGE } from "./appAssets";
 
 /** The app's own files this page loaded, which the worker may not have yet. */
@@ -40,10 +40,9 @@ export const keepShareWorker = Effect.suspend(() => {
   if (!("serviceWorker" in navigator)) {
     return Effect.void;
   }
-  if (document.readyState === "complete") {
-    return Effect.forkDetach(registerShareWorker);
-  }
-  return listen(window, "load", () => Effect.runFork(registerShareWorker), {
-    once: true,
+  const loaded =
+    document.readyState === "complete" ? Effect.void : heard(window, "load");
+  return Effect.forkScoped(Effect.andThen(loaded, registerShareWorker), {
+    startImmediately: true,
   });
 });

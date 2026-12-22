@@ -1,12 +1,8 @@
 import { type LibraryChange, libraryChanges } from "@teak/api/live";
-import { Effect, Fiber, Stream } from "effect";
+import { Effect, Stream } from "effect";
 import { Socket } from "effect/socket";
 import { appCall } from "./appApi";
-import {
-  refreshLiveQueries,
-  whenCardWritesIdle,
-  writeState,
-} from "./appQueryClient";
+import { refreshLiveQueries, writeState, writesIdle } from "./appQueryClient";
 import type { AppStore, Query } from "./appStore/store";
 import {
   knownCards,
@@ -204,17 +200,17 @@ export const patchLiveCards = (
     const fallback = (query: Query) =>
       showsChange({ cardIds: [...cardIds], resync: false, tables: [] })(query);
     if (cardIds.length > MAX_PATCHED_CARDS) {
-      refreshServerReads(store, fallback);
+      yield* refreshServerReads(store, fallback);
       return;
     }
     const before = knownCards(store, cardIds);
-    const started = writeState([APP_QUERY_ROOT, "getCard"]);
+    const started = writeState(store, [APP_QUERY_ROOT, "getCard"]);
     const read = yield* Effect.forEach(cardIds, readCard, {
       concurrency: 5,
     }).pipe(Effect.option);
-    const now = writeState([APP_QUERY_ROOT, "getCard"]);
+    const now = writeState(store, [APP_QUERY_ROOT, "getCard"]);
     if (read._tag === "None" || now.epoch !== started.epoch) {
-      refreshServerReads(store, fallback);
+      yield* refreshServerReads(store, fallback);
       return;
     }
     const after = new Map<string, ClientCard | null>();
@@ -233,13 +229,13 @@ export const patchLiveCards = (
     if (unchanged) {
       return;
     }
-    store.reactivity.invalidateUnsafe(CARD_KEYS);
+    yield* store.invalidateKeys(CARD_KEYS);
     const stale = staleAfter({ after, before, cardIds });
     const named = (query: Query) =>
       ONE_CARD_READS.has(operationOf(query)) &&
       operationOf(query) !== "getCard" &&
       showsChange({ cardIds: [...cardIds], resync: false, tables: [] })(query);
-    refreshServerReads(store, (query) => stale(query) || named(query));
+    yield* refreshServerReads(store, (query) => stale(query) || named(query));
   });
 
 /**
@@ -260,14 +256,14 @@ export const applyLiveChange = (
       (table) => table !== "card_opens" && !KEYED_TABLES.has(table)
     );
     if (change.resync || unknownTable) {
-      refreshServerReads(store, showsChange(change));
+      yield* refreshServerReads(store, showsChange(change));
       return;
     }
     if (change.tables.length > 0) {
-      store.reactivity.invalidateUnsafe(change.tables);
+      yield* store.invalidateKeys(change.tables);
       const lists = change.tables.some((table) => LIST_TABLES.has(table));
       const opened = change.tables.includes("card_opens");
-      refreshServerReads(
+      yield* refreshServerReads(
         store,
         (query) =>
           isList(operationOf(query)) &&
@@ -280,7 +276,7 @@ export const applyLiveChange = (
     if (change.cardIds.length === 0) {
       return;
     }
-    if (writeState([APP_QUERY_ROOT, "getCard"]).running > 0) {
+    if (writeState(store, [APP_QUERY_ROOT, "getCard"]).running > 0) {
       for (const cardId of change.cardIds) {
         waiting.add(cardId);
       }
@@ -295,18 +291,15 @@ export const followLibrary = (
 ) =>
   Effect.gen(function* () {
     const waiting = new Set<string>();
-    yield* Effect.acquireRelease(
-      Effect.sync(() =>
-        whenCardWritesIdle(() => {
-          if (waiting.size === 0) {
-            return;
-          }
+    yield* writesIdle(store).pipe(
+      Stream.runForEach(() =>
+        Effect.suspend(() => {
           const cardIds = [...waiting];
           waiting.clear();
-          Effect.runFork(patchLiveCards(store, cardIds));
+          return Effect.forkScoped(patchLiveCards(store, cardIds));
         })
       ),
-      (stop) => Effect.sync(stop)
+      Effect.forkScoped({ startImmediately: true })
     );
     yield* libraryChanges({ apiBase, token }).pipe(
       Stream.runForEach((change) =>
@@ -324,13 +317,3 @@ export const followLibrary = (
     Effect.provide(Socket.layerWebSocketConstructorGlobal),
     Effect.withSpan("live.followLibrary")
   );
-
-export const startLiveLibrary = (
-  store: AppStore,
-  options: LiveLibraryOptions
-) => {
-  const fiber = Effect.runFork(followLibrary(store, options));
-  return () => {
-    Effect.runFork(Fiber.interrupt(fiber));
-  };
-};

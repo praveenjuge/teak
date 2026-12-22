@@ -1,5 +1,7 @@
-import { afterAll, afterEach, expect, mock, test } from "bun:test";
+import { afterAll, afterEach, expect, mock } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
+import { it } from "@teak/effect-test";
+import { Effect } from "effect";
 import type { Page, Shown } from "@/__tests__/helpers/page";
 
 GlobalRegistrator.register({ url: "http://localhost:3000" });
@@ -23,7 +25,7 @@ const folder = (id: string, name: string) => ({
 });
 
 let root: Page | undefined;
-const show = async (dialog: Shown) => {
+const show = Effect.fnUntraced(function* (dialog: Shown) {
   transport.seed("listFolders", {
     items: [folder("fonts", "Fonts"), folder("maps", "Maps")],
   });
@@ -31,14 +33,18 @@ const show = async (dialog: Shown) => {
     document.body.appendChild(document.createElement("div")),
     transport.client
   );
-  await act(() => root?.show(dialog));
-  await act(transport.settle);
-};
-afterEach(async () => {
-  await act(() => root?.close());
-  transport.reset();
-  document.body.replaceChildren();
+  yield* act(() => root?.show(dialog));
+  yield* act(transport.settle);
 });
+afterEach(() =>
+  Effect.runPromise(
+    Effect.gen(function* () {
+      yield* act(() => root?.close());
+      transport.reset();
+      document.body.replaceChildren();
+    })
+  )
+);
 afterAll(() => GlobalRegistrator.unregister());
 
 const field = () => {
@@ -49,112 +55,136 @@ const field = () => {
   return input;
 };
 const type = (value: string) =>
-  act(async () => {
-    field().value = value;
-    field().dispatchEvent(new InputEvent("input", { bubbles: true }));
-    await transport.settle();
-  });
+  act(() =>
+    Effect.gen(function* () {
+      field().value = value;
+      field().dispatchEvent(new InputEvent("input", { bubbles: true }));
+      yield* transport.settle();
+    })
+  );
 const press = (key: string, isComposing = false) =>
-  act(async () => {
-    field().dispatchEvent(
-      new KeyboardEvent("keydown", {
-        key,
-        isComposing,
-        cancelable: true,
-        bubbles: true,
-      })
-    );
-    await transport.settle();
-  });
+  act(() =>
+    Effect.gen(function* () {
+      field().dispatchEvent(
+        new KeyboardEvent("keydown", {
+          key,
+          isComposing,
+          cancelable: true,
+          bubbles: true,
+        })
+      );
+      yield* transport.settle();
+    })
+  );
 const click = (text: string) =>
-  act(async () => {
-    [...document.querySelectorAll("button")]
-      .find(({ textContent }) => textContent?.includes(text))
-      ?.click();
-    await transport.settle();
-  });
+  act(() =>
+    Effect.gen(function* () {
+      [...document.querySelectorAll("button")]
+        .find(({ textContent }) => textContent?.includes(text))
+        ?.click();
+      yield* transport.settle();
+    })
+  );
 const checked = () =>
   [...document.querySelectorAll('[aria-pressed="true"]')].map(
     ({ textContent }) => textContent
   );
 const saves = () => transport.calls.map(({ args, path }) => [path, args]);
 
-test("the picker wraps through Create and leaves Enter to the IME", async () => {
-  const picked = mock();
-  await show(
-    draw(
-      FolderPicker,
-      { count: 2, except: "maps", mode: "add" },
-      (event) =>
-        event._tag === "Chose" && picked({ id: event.id, name: event.name })
-    )
-  );
-  expect(document.body.textContent).not.toContain("Maps");
-  await type("Fo");
-  await press("ArrowUp");
-  const active = () =>
-    document.getElementById(field().getAttribute("aria-activedescendant") ?? "")
-      ?.textContent;
-  expect(active()).toContain("Create");
-  await press("Enter", true);
-  expect(transport.calls).toHaveLength(0);
-  transport.onCall(() => Promise.resolve(folder("fo", "Fo")));
-  await press("Enter");
-  expect(saves()).toEqual([["createFolder", { body: { name: "Fo" } }]]);
-  expect(picked).toHaveBeenCalledWith({ id: "fo", name: "Fo" });
-});
+it.live("the picker wraps through Create and leaves Enter to the IME", () =>
+  Effect.gen(function* () {
+    const picked = mock();
+    yield* show(
+      draw(
+        FolderPicker,
+        { count: 2, except: "maps", mode: "add" },
+        (event) =>
+          event._tag === "Chose" && picked({ id: event.id, name: event.name })
+      )
+    );
+    expect(document.body.textContent).not.toContain("Maps");
+    yield* type("Fo");
+    yield* press("ArrowUp");
+    const active = () =>
+      document.getElementById(
+        field().getAttribute("aria-activedescendant") ?? ""
+      )?.textContent;
+    expect(active()).toContain("Create");
+    yield* press("Enter", true);
+    expect(transport.calls).toHaveLength(0);
+    transport.onCall(() => Effect.succeed(folder("fo", "Fo")));
+    yield* press("Enter");
+    expect(saves()).toEqual([["createFolder", { body: { name: "Fo" } }]]);
+    expect(picked).toHaveBeenCalledWith({ id: "fo", name: "Fo" });
+  })
+);
 
-test("the picker picks the highlighted folder", async () => {
-  const picked = mock();
-  await show(
-    draw(
-      FolderPicker,
-      { count: 1, except: null, mode: "move" },
-      (event) =>
-        event._tag === "Chose" && picked({ id: event.id, name: event.name })
-    )
-  );
-  await press("ArrowDown");
-  await press("Enter");
-  expect(picked).toHaveBeenCalledWith({ id: "maps", name: "Maps" });
-});
+it.live("the picker picks the highlighted folder", () =>
+  Effect.gen(function* () {
+    const picked = mock();
+    yield* show(
+      draw(
+        FolderPicker,
+        { count: 1, except: null, mode: "move" },
+        (event) =>
+          event._tag === "Chose" && picked({ id: event.id, name: event.name })
+      )
+    );
+    yield* press("ArrowDown");
+    yield* press("Enter");
+    expect(picked).toHaveBeenCalledWith({ id: "maps", name: "Maps" });
+  })
+);
 
 const cardFolders = (folderIds: string[]) =>
   draw(CardFolders, { cardId: "card", folderIds });
 
-test("checking a card's folders saves each change, and a refused one goes back", async () => {
-  await show(cardFolders(["fonts"]));
-  expect(checked()).toEqual(["Fonts"]);
-  await click("Maps");
-  expect(checked()).toEqual(["Fonts", "Maps"]);
-  transport.onCall(() => Promise.reject(new Error("offline")));
-  await click("Fonts");
-  expect(checked()).toEqual(["Fonts", "Maps"]);
-  expect(document.querySelector('[role="alert"]')?.textContent).toBeTruthy();
-  expect(saves()).toEqual([
-    [
-      "setCardFolders",
-      { body: { folderIds: ["fonts", "maps"] }, params: { cardId: "card" } },
-    ],
-    [
-      "setCardFolders",
-      { body: { folderIds: ["maps"] }, params: { cardId: "card" } },
-    ],
-  ]);
-});
+it.live(
+  "checking a card's folders saves each change, and a refused one goes back",
+  () =>
+    Effect.gen(function* () {
+      yield* show(cardFolders(["fonts"]));
+      expect(checked()).toEqual(["Fonts"]);
+      yield* click("Maps");
+      expect(checked()).toEqual(["Fonts", "Maps"]);
+      transport.onCall(() => Effect.fail(new Error("offline")));
+      yield* click("Fonts");
+      expect(checked()).toEqual(["Fonts", "Maps"]);
+      expect(
+        document.querySelector('[role="alert"]')?.textContent
+      ).toBeTruthy();
+      expect(saves()).toEqual([
+        [
+          "setCardFolders",
+          {
+            body: { folderIds: ["fonts", "maps"] },
+            params: { cardId: "card" },
+          },
+        ],
+        [
+          "setCardFolders",
+          { body: { folderIds: ["maps"] }, params: { cardId: "card" } },
+        ],
+      ]);
+    })
+);
 
-test("a card in as many folders as it can be takes no more", async () => {
-  const { MAX_FOLDERS_PER_CARD } = await import("@teak/shared/folders");
-  await show(
-    cardFolders(
-      Array.from({ length: MAX_FOLDERS_PER_CARD }, (_, index) =>
-        index === 0 ? "fonts" : `other-${index}`
+it.live("a card in as many folders as it can be takes no more", () =>
+  Effect.gen(function* () {
+    const { MAX_FOLDERS_PER_CARD } = yield* Effect.promise(
+      () => import("@teak/shared/folders")
+    );
+    yield* show(
+      cardFolders(
+        Array.from({ length: MAX_FOLDERS_PER_CARD }, (_, index) =>
+          index === 0 ? "fonts" : `other-${index}`
+        )
       )
-    )
-  );
-  await click("Maps");
-  expect(transport.calls).toHaveLength(0);
-  expect(document.querySelector('[role="alert"]')?.textContent).toBeTruthy();
-  await click("Fonts");
-  expect(transport.calls).toHaveLength(1);
-});
+    );
+    yield* click("Maps");
+    expect(transport.calls).toHaveLength(0);
+    expect(document.querySelector('[role="alert"]')?.textContent).toBeTruthy();
+    yield* click("Fonts");
+    expect(transport.calls).toHaveLength(1);
+  })
+);

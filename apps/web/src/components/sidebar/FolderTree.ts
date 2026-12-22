@@ -37,6 +37,7 @@ import {
   folderPath,
 } from "@/lib/folders";
 import { I18n, type Translations } from "@/lib/i18n";
+import { loadPart } from "@/lib/loadPart";
 import { Navigate, navigationCommands, Preload } from "@/lib/navigation";
 import { CloseSidebarDrawer, Sidebar, sidebarCommands } from "@/lib/sidebar";
 import { NewFolder } from "./NewFolder";
@@ -97,20 +98,16 @@ const report = Mount.make(
 );
 
 const FolderMenu = Component.lazy("FolderMenu", () =>
-  Effect.runPromise(
-    Effect.map(
-      Effect.tryPromise(() => import("./FolderMenu")),
-      (module) => module.FolderMenu
-    )
+  loadPart(
+    () => import("./FolderMenu"),
+    (module) => module.FolderMenu
   )
 );
 
 const Tip = Component.lazy("SidebarTip", () =>
-  Effect.runPromise(
-    Effect.map(
-      Effect.tryPromise(() => import("../shortcuts/shortcutTipView")),
-      (module) => module.ShortcutTipView
-    )
+  loadPart(
+    () => import("../shortcuts/shortcutTipView"),
+    (module) => module.ShortcutTipView
   )
 );
 

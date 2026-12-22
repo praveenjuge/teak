@@ -3,6 +3,7 @@ import { dataOf, skipToken } from "@/lib/appStore/store";
 import { queryAtom } from "@/lib/appStore/ui";
 import { accountQueries } from "@/lib/queries/account";
 import { cardQueries } from "@/lib/queries/cards";
+import { after, runInScope } from "@/lib/scoped";
 
 export const VAULT_SETUP_MAX_MS = 45_000;
 
@@ -50,8 +51,9 @@ export const makeVaultSetup = (): Atom.Atom<VaultSetupState> => {
         setup ? setup.startedAt + VAULT_SETUP_MAX_MS : 0,
         shownAt + VAULT_SETUP_MIN_MS
       );
-      const timer = setTimeout(() => get.refreshSelf(), ends - now + 1);
-      get.addFinalizer(() => clearTimeout(timer));
+      get.addFinalizer(
+        runInScope(after(ends - now + 1, () => get.refreshSelf()))
+      );
     }
     return state;
   });

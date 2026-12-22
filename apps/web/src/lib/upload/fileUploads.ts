@@ -40,15 +40,20 @@ export interface UploadOptions {
   additionalMetadata?: AdditionalFileMetadata;
   content?: string;
   /** 0 to 100. */
-  onProgress?: (progress: number) => void;
+  onProgress?: (progress: number) => Effect.Effect<void>;
 }
 
 /** Told about each file of a batch. */
 export interface EachUpload {
   /** Sent, refused, or cancelled with the rest. */
-  ended?: (file: File, result: UploadFileResult) => void;
-  progress?: (file: File, progress: number) => void;
+  ended: (file: File, result: UploadFileResult) => Effect.Effect<void>;
+  progress: (file: File, progress: number) => Effect.Effect<void>;
 }
+
+const TELL_NOBODY: EachUpload = {
+  ended: () => Effect.void,
+  progress: () => Effect.void,
+};
 
 const toFileUploadError = (
   error: unknown,
@@ -103,7 +108,7 @@ export const makeFileUploads = (
 
   const uploadFile = (
     file: File,
-    { onProgress, ...options }: UploadOptions = {}
+    { onProgress = () => Effect.void, ...options }: UploadOptions = {}
   ): Effect.Effect<UploadFileResult> => {
     const bucket = fileBucket(file.type);
     const failed = (error: unknown): UploadFileResult => {
@@ -135,15 +140,17 @@ export const makeFileUploads = (
             unsupportedType: t("unsupportedType"),
           },
           options,
-          report: (progress) => onProgress?.(progress),
+          report: onProgress,
         })
       ),
       Effect.catch(({ cause }) =>
         Effect.succeed<FileUploadOutcome>({ error: cause, outcome: "failed" })
       ),
+      Effect.tap(({ outcome }) =>
+        outcome === "uploaded" ? onProgress(100) : Effect.void
+      ),
       Effect.map((ended): UploadFileResult => {
         if (ended.outcome === "uploaded") {
-          onProgress?.(100);
           captureEvent("file_upload_completed", {
             bucket,
             size_bucket: resolveSizeBucket(file.size),
@@ -161,34 +168,40 @@ export const makeFileUploads = (
   /** One file after another. */
   const uploadFiles = (
     files: readonly File[],
-    each: EachUpload = {}
+    { ended, progress }: EachUpload = TELL_NOBODY
   ): Effect.Effect<UploadMultipleFilesResultItem[]> =>
     Effect.suspend(() => {
       const results: UploadMultipleFilesResultItem[] = [];
-      const end = (file: File, result: UploadFileResult) => {
-        each.ended?.(file, result);
-        results.push({ file: file.name, ...result });
-      };
-      const endRest = (result: UploadFileResult) => {
-        for (const file of files.slice(results.length)) {
-          end(file, result);
-        }
-      };
+      const end = (file: File, result: UploadFileResult) =>
+        Effect.andThen(
+          ended(file, result),
+          Effect.sync(() => {
+            results.push({ file: file.name, ...result });
+          })
+        );
+      const endRest = (result: UploadFileResult) =>
+        Effect.forEach(
+          files.slice(results.length),
+          (file) => end(file, result),
+          { discard: true }
+        );
       return Effect.gen(function* () {
         for (const file of files) {
           const result = yield* uploadFile(file, {
-            onProgress: (progress) => each.progress?.(file, progress),
+            onProgress: (percent) => progress(file, percent),
           });
-          end(file, result);
+          yield* end(file, result);
           if (stopsTheRest(result)) {
-            endRest(result);
+            yield* endRest(result);
             break;
           }
         }
         return results;
       }).pipe(
         Effect.onInterrupt(() =>
-          Effect.sync(() => endRest({ success: false, error: t("cancelled") }))
+          Effect.suspend(() =>
+            endRest({ success: false, error: t("cancelled") })
+          )
         )
       );
     });

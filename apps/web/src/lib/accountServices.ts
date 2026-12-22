@@ -28,18 +28,13 @@ import { getModelContext } from "./webmcpContext";
  * after the page, so none of it is in the first load.
  */
 
-/** Starts a module's work once its code is here, and stops it with the Scope. */
+/** Runs a module's work once its code is here, and stops it with the Scope. */
 const running = <Module>(
   load: () => Promise<Module>,
-  start: (module: Module) => () => void
+  run: (module: Module) => Effect.Effect<unknown, unknown, Scope.Scope>
 ): Effect.Effect<void, never, Scope.Scope> =>
   Effect.tryPromise(load).pipe(
-    Effect.flatMap((module) =>
-      Effect.acquireRelease(
-        Effect.sync(() => start(module)),
-        (stop) => Effect.sync(stop)
-      )
-    ),
+    Effect.flatMap(run),
     Effect.ignore,
     Effect.forkScoped,
     Effect.asVoid
@@ -54,10 +49,10 @@ const liveLibrary = Effect.flatMap(StoreService, (store) => {
   return apiBase && typeof WebSocket !== "undefined"
     ? running(
         () => import("./liveLibrary"),
-        ({ startLiveLibrary }) =>
-          startLiveLibrary(store, {
+        ({ followLibrary }) =>
+          followLibrary(store, {
             apiBase,
-            onLive: setLiveLibrary,
+            onLive: (up) => setLiveLibrary(store, up),
             token: appAccessToken,
           })
       )
@@ -78,15 +73,14 @@ const localLibrary = (userId: string) =>
       ? Effect.void
       : running(
           () => import("./localLibrary/library"),
-          ({ startLocalLibrary }) =>
-            startLocalLibrary({
+          ({ followLocalLibrary }) =>
+            followLocalLibrary({
               call: appCall as never,
-              refresh: () =>
-                refreshLiveQueries(store, (query) =>
-                  readsLocally(query.queryKey)
-                ),
+              refresh: refreshLiveQueries(store, (query) =>
+                readsLocally(query.queryKey)
+              ),
               userId,
-              writeEpoch: () => writeState(LIBRARY_KEY).epoch,
+              writeEpoch: () => writeState(store, LIBRARY_KEY).epoch,
             })
         )
   );
@@ -103,15 +97,15 @@ const offlineJournal = (userId: string) =>
       typeof indexedDB !== "undefined"
       ? running(
           () => import("./offlineJournal"),
-          ({ startOfflineJournal }) =>
-            startOfflineJournal({
+          ({ followOfflineJournal }) =>
+            followOfflineJournal({
               apiBase,
               identityKey: storedKey(
                 "local",
                 `teak.sync.identity.${userId}`,
                 Text
               ),
-              onSynced: () => Effect.runFork(store.invalidateQueries()),
+              onSynced: store.refresh(),
               open: setOfflineJournal,
               token: appAccessToken,
               unsentKey: storedKey("local", `teak.sync.unsent.${userId}`, Flag),

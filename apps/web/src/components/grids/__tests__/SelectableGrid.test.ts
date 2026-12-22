@@ -1,5 +1,7 @@
-import { afterEach, expect, mock, test } from "bun:test";
+import { afterEach, expect, mock } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
+import { it } from "@teak/effect-test";
+import { Effect } from "effect";
 import type { Page } from "@/__tests__/helpers/page";
 
 if (!GlobalRegistrator.isRegistered) {
@@ -50,32 +52,39 @@ const plain = {
 
 let root: Page;
 const emitted = mock((_event: { _tag: string }) => undefined);
-const show = async (props: Partial<typeof plain> = {}) => {
+const show = Effect.fnUntraced(function* (props: Partial<typeof plain> = {}) {
   transport.seed("getCard", null);
   transport.onCall(answer);
   root = openPage(
     document.body.appendChild(document.createElement("div")),
     transport.client
   );
-  await act(() =>
+  yield* act(() =>
     root.show(draw(SelectableGrid, { ...plain, ...props }, emitted))
   );
-};
-afterEach(async () => {
-  await act(() => root.close());
-  document.body.replaceChildren();
-  transport.reset();
-  writes.length = 0;
-  failing = [];
-  emitted.mockClear();
 });
+afterEach(() =>
+  Effect.runPromise(
+    Effect.gen(function* () {
+      yield* act(() => root.close());
+      document.body.replaceChildren();
+      transport.reset();
+      writes.length = 0;
+      failing = [];
+      emitted.mockClear();
+    })
+  )
+);
 
 const tile = (id: string) =>
   document.querySelector<HTMLElement>(`[data-card-id="${id}"]`)!;
-const settle = () =>
-  act(() => new Promise<void>((resolve) => setTimeout(resolve, 30)));
-const press = async (id: string, key: string, init: KeyboardEventInit = {}) => {
-  await act(() => {
+const settle = () => act(() => Effect.sleep(30));
+const press = Effect.fnUntraced(function* (
+  id: string,
+  key: string,
+  init: KeyboardEventInit = {}
+) {
+  yield* act(() => {
     tile(id).focus();
     tile(id).dispatchEvent(
       new KeyboardEvent("keydown", {
@@ -86,76 +95,96 @@ const press = async (id: string, key: string, init: KeyboardEventInit = {}) => {
       })
     );
   });
-  await settle();
-};
+  yield* settle();
+});
 const picked = () =>
   [...document.querySelectorAll<HTMLElement>("[data-card-id]")]
     .filter((element) => element.getAttribute("aria-pressed") === "true")
     .map((element) => element.dataset.cardId);
 const bar = () => document.querySelector("[aria-live=polite]")?.textContent;
 
-test("X picks a card, a click picks another, and Escape lets them all go", async () => {
-  await show();
-  await press("a", "x");
-  expect(picked()).toEqual(["a"]);
-  await act(() => tile("b").click());
-  expect(picked()).toEqual(["a", "b"]);
-  expect(emitted).not.toHaveBeenCalled();
-  await press("b", "Escape");
-  expect(picked()).toEqual([]);
-  expect(bar()).toBeUndefined();
-  await act(() => tile("b").click());
-  expect(emitted.mock.calls.map(([event]) => event._tag)).toEqual(["Opened"]);
-});
+it.live(
+  "X picks a card, a click picks another, and Escape lets them all go",
+  () =>
+    Effect.gen(function* () {
+      yield* show();
+      yield* press("a", "x");
+      expect(picked()).toEqual(["a"]);
+      yield* act(() => tile("b").click());
+      expect(picked()).toEqual(["a", "b"]);
+      expect(emitted).not.toHaveBeenCalled();
+      yield* press("b", "Escape");
+      expect(picked()).toEqual([]);
+      expect(bar()).toBeUndefined();
+      yield* act(() => tile("b").click());
+      expect(emitted.mock.calls.map(([event]) => event._tag)).toEqual([
+        "Opened",
+      ]);
+    })
+);
 
-test("select all picks every card shown, and only while picking", async () => {
-  await show();
-  await press("a", "a", { ctrlKey: true });
-  expect(picked()).toEqual([]);
-  await press("a", "x");
-  await press("a", "a", { ctrlKey: true });
-  expect(picked()).toEqual(["a", "b", "c"]);
-});
+it.live("select all picks every card shown, and only while picking", () =>
+  Effect.gen(function* () {
+    yield* show();
+    yield* press("a", "a", { ctrlKey: true });
+    expect(picked()).toEqual([]);
+    yield* press("a", "x");
+    yield* press("a", "a", { ctrlKey: true });
+    expect(picked()).toEqual(["a", "b", "c"]);
+  })
+);
 
-test("a key acts on the picked cards, and those that failed stay picked", async () => {
-  await show();
-  await press("a", "x");
-  await press("a", "a", { ctrlKey: true });
-  failing = ["b"];
-  await press("a", "e");
-  expect(writes).toEqual([{ cardIds: ["a", "b", "c"], operation: "archive" }]);
-  expect(picked()).toEqual(["b"]);
-  failing = [];
-  await press("b", "e");
-  expect(writes[1]).toEqual({ cardIds: ["b"], operation: "archive" });
-  expect(picked()).toEqual([]);
-});
+it.live(
+  "a key acts on the picked cards, and those that failed stay picked",
+  () =>
+    Effect.gen(function* () {
+      yield* show();
+      yield* press("a", "x");
+      yield* press("a", "a", { ctrlKey: true });
+      failing = ["b"];
+      yield* press("a", "e");
+      expect(writes).toEqual([
+        { cardIds: ["a", "b", "c"], operation: "archive" },
+      ]);
+      expect(picked()).toEqual(["b"]);
+      failing = [];
+      yield* press("b", "e");
+      expect(writes[1]).toEqual({ cardIds: ["b"], operation: "archive" });
+      expect(picked()).toEqual([]);
+    })
+);
 
-test("adding cards to a folder starts with none picked and says when it ends", async () => {
-  await show({ addToFolder: { id: "folder", name: "Reading" } });
-  await act(() => tile("a").click());
-  await act(() => tile("a").click());
-  await act(() => tile("c").click());
-  expect(picked()).toEqual(["c"]);
-  await press("c", "e");
-  expect(writes).toEqual([]);
-  await press("c", "Escape");
-  expect(emitted.mock.calls.map(([event]) => event)).toEqual([
-    { _tag: "LeftFolder", added: false },
-  ] as never);
-});
+it.live(
+  "adding cards to a folder starts with none picked and says when it ends",
+  () =>
+    Effect.gen(function* () {
+      yield* show({ addToFolder: { id: "folder", name: "Reading" } });
+      yield* act(() => tile("a").click());
+      yield* act(() => tile("a").click());
+      yield* act(() => tile("c").click());
+      expect(picked()).toEqual(["c"]);
+      yield* press("c", "e");
+      expect(writes).toEqual([]);
+      yield* press("c", "Escape");
+      expect(emitted.mock.calls.map(([event]) => event)).toEqual([
+        { _tag: "LeftFolder", added: false },
+      ] as never);
+    })
+);
 
-test("deleting picked cards from Trash asks first", async () => {
-  await show({
-    cards: [card("a", { isDeleted: true }), card("b", { isDeleted: true })],
-    view: "trash",
-  });
-  await press("a", "x");
-  await press("a", "Delete");
-  const dialog = document.querySelector("[role=alertdialog]")!;
-  expect(writes).toEqual([]);
-  await act(() => [...dialog.querySelectorAll("button")].at(-1)?.click());
-  await settle();
-  expect(writes).toHaveLength(1);
-  expect(picked()).toEqual([]);
-});
+it.live("deleting picked cards from Trash asks first", () =>
+  Effect.gen(function* () {
+    yield* show({
+      cards: [card("a", { isDeleted: true }), card("b", { isDeleted: true })],
+      view: "trash",
+    });
+    yield* press("a", "x");
+    yield* press("a", "Delete");
+    const dialog = document.querySelector("[role=alertdialog]")!;
+    expect(writes).toEqual([]);
+    yield* act(() => [...dialog.querySelectorAll("button")].at(-1)?.click());
+    yield* settle();
+    expect(writes).toHaveLength(1);
+    expect(picked()).toEqual([]);
+  })
+);

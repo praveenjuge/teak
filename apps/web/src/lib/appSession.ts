@@ -1,30 +1,10 @@
-import {
-  englishMessages,
-  type PartialMessages,
-  type UiLocale,
-} from "@teak/i18n";
+import { englishMessages } from "@teak/i18n";
 import type { AppStore } from "./appStore/store";
 import { localeAtom } from "./localeAtom";
+import type { AppSession } from "./pageData";
 import { NO_SESSION, sessionAtom } from "./sessionAtom";
 import { sidebarAtom } from "./sidebarAtom";
 import { clampSidebarWidth } from "./sidebarState";
-
-/** What the server knows of the person it renders a page for. */
-export interface AppSession {
-  /** Covers the page's first reads; `lib/accessToken.ts` renews it. */
-  accessToken: string;
-  locale: UiLocale;
-  /**
-   * The language's messages, left out for English: the app's code already
-   * holds those (`englishMessages`), so the page doesn't carry ~80 KB of
-   * them twice.
-   */
-  messages?: PartialMessages;
-  sessionId: string;
-  sidebar: { defaultOpen: boolean; defaultWidth: number };
-  /** The person's WorkOS user id. */
-  userId: string;
-}
 
 /**
  * Sets the app up for its first render, the same on the server and in the

@@ -1,16 +1,5 @@
+import { Duration, Effect, Predicate, Ref, Schedule, Schema } from "effect";
 import {
-  Cause,
-  Duration,
-  Effect,
-  Exit,
-  Option,
-  Predicate,
-  Ref,
-  Schedule,
-  Schema,
-} from "effect";
-import {
-  FetchHttpClient,
   HttpBody,
   HttpClient,
   HttpClientRequest,
@@ -170,7 +159,7 @@ export const putParts = Effect.fn("upload.parts")(function* <E, R>(options: {
   readonly concurrency: number;
   readonly contentType?: string;
   readonly file: Blob;
-  readonly onBytes?: (sent: number, partsDone: number) => void;
+  readonly onBytes: (sent: number, partsDone: number) => Effect.Effect<void>;
   readonly partSize: number;
   readonly parts: readonly PartTarget[];
   readonly record: (part: SentPart) => Effect.Effect<unknown, E, R>;
@@ -199,7 +188,7 @@ export const putParts = Effect.fn("upload.parts")(function* <E, R>(options: {
         bytes: sent.bytes + chunk.size,
         parts: sent.parts + 1,
       }));
-      onBytes?.(done.bytes, done.parts);
+      yield* onBytes(done.bytes, done.parts);
     }),
     { concurrency, discard: true }
   );
@@ -217,34 +206,3 @@ export const uploadFailureOf = (error: unknown): unknown =>
   Predicate.isTagged(error, "UploadStepFailed")
     ? (error as UploadStepFailed).cause
     : error;
-
-/** What a cancelled upload rejects with: a DOM-style `AbortError`. */
-export const uploadCancelled = () =>
-  new DOMException("Upload cancelled", "AbortError");
-
-/**
- * Runs an upload Effect for Promise code, over the browser's `fetch`.
- * Aborting `signal` interrupts it (and every request in flight) and rejects
- * with an `AbortError`; a failure rejects with what it stands for
- * (`uploadFailureOf`).
- */
-// biome-ignore lint/plugin/no-promise-code: the upload Promise must reject with a DOM AbortError or the original step failure.
-export async function runUpload<A, E>(
-  upload: Effect.Effect<A, E, HttpClient.HttpClient>,
-  signal?: AbortSignal
-): Promise<A> {
-  const exit = await Effect.runPromiseExit(
-    Effect.provide(upload, FetchHttpClient.layer),
-    signal ? { signal } : undefined
-  );
-  if (Exit.isSuccess(exit)) {
-    return exit.value;
-  }
-  if (signal?.aborted || Cause.hasInterruptsOnly(exit.cause)) {
-    throw uploadCancelled();
-  }
-  const failure = Cause.findErrorOption(exit.cause);
-  throw Option.isSome(failure)
-    ? uploadFailureOf(failure.value)
-    : Cause.squash(exit.cause);
-}

@@ -1,8 +1,9 @@
-import { Effect, Schema } from "effect";
+import { Schema } from "effect";
 import * as Component from "effect/ui/Component";
 import * as Html from "effect/ui/html/Html";
 import * as UiSchema from "effect/ui/UiSchema";
 import { I18n } from "@/lib/i18n";
+import { loadPart } from "@/lib/loadPart";
 import { TileCard } from "../cards/CardTile";
 import { TrashRetentionNote } from "../cards/TrashControls";
 import { CardsGrid } from "../feedback/CardSkeleton";
@@ -19,11 +20,9 @@ import { EmptySchema } from "./emptyState";
 
 // Populated libraries don't need the empty library's code on first load.
 const EmptyLibrary = Component.lazy("EmptyLibrary", () =>
-  Effect.runPromise(
-    Effect.map(
-      Effect.promise(() => import("./EmptyLibrary")),
-      (module) => module.EmptyLibrary
-    )
+  loadPart(
+    () => import("./EmptyLibrary"),
+    (module) => module.EmptyLibrary
   )
 );
 if (import.meta.env.SSR || process.env.NODE_ENV === "test") {

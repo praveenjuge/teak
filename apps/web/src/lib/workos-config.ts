@@ -1,14 +1,6 @@
 import { isLocalDevelopmentHostname } from "@teak/shared/localHosts";
 import { APP_BASE_PATH } from "@teak/shared/webRoutes";
-import {
-  Config,
-  ConfigProvider,
-  Effect,
-  Option,
-  Redacted,
-  Result,
-  Schema,
-} from "effect";
+import { Config, Effect, Option, Redacted, Schema } from "effect";
 
 export class SignInNotConfigured extends Schema.TaggedError<SignInNotConfigured>()(
   "SignInNotConfigured",
@@ -95,28 +87,3 @@ export const workosWebConfig: Effect.Effect<
     redirectUri: url.toString(),
   };
 });
-
-const definedOnly = (environment: NodeJS.ProcessEnv) =>
-  Object.fromEntries(
-    Object.entries(environment).filter(
-      (entry): entry is [string, string] => entry[1] !== undefined
-    )
-  );
-
-export function readWorkosWebConfig(
-  environment: NodeJS.ProcessEnv = process.env
-): WorkosWebConfig {
-  const result = Effect.runSync(
-    workosWebConfig.pipe(
-      Effect.provideService(
-        ConfigProvider.ConfigProvider,
-        ConfigProvider.fromEnv({ env: definedOnly(environment) })
-      ),
-      Effect.result
-    )
-  );
-  if (Result.isFailure(result)) {
-    throw new Error(result.failure.message);
-  }
-  return result.success;
-}

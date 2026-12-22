@@ -1,4 +1,4 @@
-import { Effect, Record, Schema } from "effect";
+import { Record, Schema } from "effect";
 import * as Component from "effect/ui/Component";
 import * as Html from "effect/ui/html/Html";
 import * as HtmlCommand from "effect/ui/html/HtmlCommand";
@@ -12,7 +12,7 @@ import {
 import { Icon } from "@/components/ui/Icon";
 import { kbd } from "@/components/ui/parts";
 import { LIBRARY_SEARCH_ATTRIBUTE } from "@/lib/keyboardShortcuts";
-import { onlineRetry } from "@/lib/onlineRetry";
+import { loadPart } from "@/lib/loadPart";
 import { MAX_URL_SEARCH_LENGTH } from "@/lib/searchUrlState";
 import { filterIcons, moreFiltersClass, suggestionIcons } from "./filterChips";
 import { searchFieldClassName } from "./searchFieldClass";
@@ -77,11 +77,9 @@ type H = Html.H<typeof Message.Type> & {
 };
 
 const FilterMenu = Component.lazy("FilterMenu", () =>
-  Effect.runPromise(
-    Effect.tryPromise(() => import("./FilterMenu")).pipe(
-      Effect.retry(onlineRetry),
-      Effect.map((module) => module.FilterMenu)
-    )
+  loadPart(
+    () => import("./FilterMenu"),
+    (module) => module.FilterMenu
   )
 );
 

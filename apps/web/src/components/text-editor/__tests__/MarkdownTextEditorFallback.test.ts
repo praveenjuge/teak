@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, mock, test } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
+import { it } from "@teak/effect-test";
 import { Effect } from "effect";
 import type { Page } from "@/__tests__/helpers/page";
 
@@ -16,7 +17,7 @@ const { markdownTools } = await import("@/lib/markdownLater");
 let root: Page | undefined;
 
 afterEach(() => {
-  act(() => root?.close());
+  root?.close();
   root = undefined;
   document.body.innerHTML = "";
 });
@@ -29,15 +30,13 @@ function renderEditor(
   container.setAttribute("data-new-note-composer", "");
   document.body.append(container);
   root = openPage(container);
-  act(() =>
-    root?.show(
-      MarkdownTextEditor({
-        ariaLabel: "Markdown content",
-        onChange,
-        value: "Draft",
-        ...props,
-      })
-    )
+  root?.show(
+    MarkdownTextEditor({
+      ariaLabel: "Markdown content",
+      onChange,
+      value: "Draft",
+      ...props,
+    })
   );
   const textarea = container.querySelector("textarea");
   if (!textarea) {
@@ -51,10 +50,9 @@ function type(textarea: HTMLTextAreaElement, text: string) {
     HTMLTextAreaElement.prototype,
     "value"
   )?.set;
-  act(() => {
-    setValue?.call(textarea, text);
-    textarea.dispatchEvent(new Event("input", { bubbles: true }));
-  });
+
+  setValue?.call(textarea, text);
+  textarea.dispatchEvent(new Event("input", { bubbles: true }));
 }
 
 function press(textarea: HTMLTextAreaElement, init: KeyboardEventInit) {
@@ -63,9 +61,8 @@ function press(textarea: HTMLTextAreaElement, init: KeyboardEventInit) {
     cancelable: true,
     ...init,
   });
-  act(() => {
-    textarea.dispatchEvent(event);
-  });
+
+  textarea.dispatchEvent(event);
   return event.defaultPrevented;
 }
 
@@ -78,52 +75,54 @@ describe("the editor while it loads", () => {
     expect(onChange).toHaveBeenCalledWith("Draft and more");
   });
 
-  test("saves typed HTML as text, as the rich editor does", async () => {
-    // The stand-in escapes as the editor does once the Markdown tools,
-    // which it fetches on focus, have arrived.
-    await Effect.runPromise(markdownTools);
-    const saved: string[] = [];
-    const composer = (value: string) =>
-      MarkdownTextEditor({
-        onChange: (content) => {
-          saved.push(content);
-          root?.show(composer(content));
-        },
-        value,
-      });
-    const container = document.createElement("div");
-    document.body.append(container);
-    root = openPage(container);
-    act(() => root?.show(composer("")));
-    const textarea = container.querySelector("textarea");
-    if (!textarea) {
-      throw new Error("No stand-in textarea");
-    }
-    const note = [
-      'Hi <script>alert("x")</script> in `<b>`',
-      "",
-      "    <div>",
-      "",
-      "- <i>item</i>",
-      "- ```",
-      "  <pre>",
-      "  ```",
-    ].join("\n");
-    type(textarea, note);
-    expect(saved.at(-1)).toBe(
-      [
-        'Hi &lt;script&gt;alert("x")&lt;/script&gt; in `<b>`',
+  it.live("saves typed HTML as text, as the rich editor does", () =>
+    Effect.gen(function* () {
+      // The stand-in escapes as the editor does once the Markdown tools,
+      // which it fetches on focus, have arrived.
+      yield* markdownTools;
+      const saved: string[] = [];
+      const composer = (value: string) =>
+        MarkdownTextEditor({
+          onChange: (content) => {
+            saved.push(content);
+            root?.show(composer(content));
+          },
+          value,
+        });
+      const container = document.createElement("div");
+      document.body.append(container);
+      root = openPage(container);
+      root?.show(composer(""));
+      const textarea = container.querySelector("textarea");
+      if (!textarea) {
+        throw new Error("No stand-in textarea");
+      }
+      const note = [
+        'Hi <script>alert("x")</script> in `<b>`',
         "",
         "    <div>",
         "",
-        "- &lt;i&gt;item&lt;/i&gt;",
+        "- <i>item</i>",
         "- ```",
         "  <pre>",
         "  ```",
-      ].join("\n")
-    );
-    expect(textarea.value).toBe(note);
-  });
+      ].join("\n");
+      type(textarea, note);
+      expect(saved.at(-1)).toBe(
+        [
+          'Hi &lt;script&gt;alert("x")&lt;/script&gt; in `<b>`',
+          "",
+          "    <div>",
+          "",
+          "- &lt;i&gt;item&lt;/i&gt;",
+          "- ```",
+          "  <pre>",
+          "  ```",
+        ].join("\n")
+      );
+      expect(textarea.value).toBe(note);
+    })
+  );
 
   test("leaves the HTML a note already holds as it is", () => {
     const { onChange, textarea } = renderEditor({ value: "<b>Draft</b>" });
@@ -150,32 +149,38 @@ describe("the editor while it loads", () => {
     expect(press(textarea, { key: "Enter" })).toBe(false);
   });
 
-  test("Escape leaves the field only where the owner asks for it", async () => {
-    const { textarea } = renderEditor({ blurOnEscape: true });
-    act(() => textarea.focus());
-    expect(press(textarea, { key: "Escape" })).toBe(true);
-    await act(() => window.happyDOM.waitUntilComplete());
-    expect(document.activeElement).not.toBe(textarea);
-    const { textarea: plain } = renderEditor();
-    expect(press(plain, { key: "Escape" })).toBe(false);
-  });
+  it.live("Escape leaves the field only where the owner asks for it", () =>
+    Effect.gen(function* () {
+      const { textarea } = renderEditor({ blurOnEscape: true });
+      textarea.focus();
+      expect(press(textarea, { key: "Escape" })).toBe(true);
+      yield* act(() => window.happyDOM.waitUntilComplete());
+      expect(document.activeElement).not.toBe(textarea);
+      const { textarea: plain } = renderEditor();
+      expect(press(plain, { key: "Escape" })).toBe(false);
+    })
+  );
 
-  test("a late answer to an edit keeps what was typed since", async () => {
-    const answer = (value: string) =>
-      root?.show(MarkdownTextEditor({ onChange: () => undefined, value }));
-    const container = document.body.appendChild(document.createElement("div"));
-    root = openPage(container);
-    act(() => answer(""));
-    const textarea = container.querySelector("textarea");
-    if (!textarea) {
-      throw new Error("No stand-in textarea");
-    }
-    type(textarea, "a");
-    type(textarea, "ab");
-    await act(() => answer("a"));
-    expect(textarea.value).toBe("ab");
-    await act(() => answer("ab"));
-    await act(() => answer(""));
-    expect(textarea.value).toBe("");
-  });
+  it.live("a late answer to an edit keeps what was typed since", () =>
+    Effect.gen(function* () {
+      const answer = (value: string) =>
+        root?.show(MarkdownTextEditor({ onChange: () => undefined, value }));
+      const container = document.body.appendChild(
+        document.createElement("div")
+      );
+      root = openPage(container);
+      answer("");
+      const textarea = container.querySelector("textarea");
+      if (!textarea) {
+        throw new Error("No stand-in textarea");
+      }
+      type(textarea, "a");
+      type(textarea, "ab");
+      yield* act(() => answer("a"));
+      expect(textarea.value).toBe("ab");
+      yield* act(() => answer("ab"));
+      yield* act(() => answer(""));
+      expect(textarea.value).toBe("");
+    })
+  );
 });

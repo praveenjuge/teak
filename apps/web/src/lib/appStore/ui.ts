@@ -198,9 +198,9 @@ export const detached = <A, E, R>(
 
 /** As `writer`, for code that already has the store. */
 export const writeTo =
-  <Result, Variables, OnMutate>(
+  <Result, Variables>(
     store: AppStore,
-    options: MutationOptions<Result, Variables, OnMutate>
+    options: MutationOptions<Result, Variables>
   ) =>
   (variables: Variables): Effect.Effect<Result, unknown> =>
     detached(mutation(store, options, variables));
@@ -211,8 +211,8 @@ export const writeTo =
  * A Command stops when its component unmounts; the write carries on, so
  * leaving a page never leaves an optimistic update half done.
  */
-export const writer = <Result, Variables, OnMutate>(
-  options: MutationOptions<Result, Variables, OnMutate>
+export const writer = <Result, Variables>(
+  options: MutationOptions<Result, Variables>
 ) => Effect.map(StoreService, (store) => writeTo(store, options));
 
 /** Runs with the app's Atoms and store, for a Command's layer. */

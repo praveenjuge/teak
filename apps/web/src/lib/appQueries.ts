@@ -2,13 +2,18 @@ import type { PublicApiOperationId } from "@teak/api/contract";
 import type { V1Input, V1QueryParams, V1Result } from "@teak/api/operations";
 import { Effect, Schema } from "effect";
 import { appCall } from "./appApi";
-import { APP_QUERY_ROOT, type Invalidates, writeState } from "./appQueryClient";
+import {
+  APP_QUERY_ROOT,
+  type Invalidates,
+  type WriteState,
+  writeState,
+} from "./appQueryClient";
 import {
   type AppStore,
   hashKey,
   type InfiniteData,
   infiniteQueryOptions,
-  mutationOptions,
+  type MutationOptions,
   type QueryKey,
   queryOptions,
   type SkipToken,
@@ -104,7 +109,7 @@ const readKey = (
   load: Effect.Effect<unknown, unknown> = fetchKey(queryKey, pageParam)
 ): Effect.Effect<unknown, unknown> =>
   Effect.suspend(() => {
-    const before = writeState(queryKey);
+    const before = writeState(client, queryKey);
     return load.pipe(
       Effect.map((result) =>
         keptAfterWrites(client, queryKey, pageParam, before, result)
@@ -116,10 +121,10 @@ const keptAfterWrites = (
   client: AppStore,
   queryKey: QueryKey,
   pageParam: unknown,
-  before: ReturnType<typeof writeState>,
+  before: WriteState,
   result: unknown
 ) => {
-  const after = writeState(queryKey);
+  const after = writeState(client, queryKey);
   if (before.running === 0 && before.epoch === after.epoch) {
     return result;
   }
@@ -155,23 +160,25 @@ export type OptimisticUpdate<Variables> = (
   args: Variables
 ) => void;
 
-const applyOptimistically = (client: AppStore, update: () => void) => {
-  const root = { queryKey: [APP_QUERY_ROOT] };
-  const before = new Map(
-    client.getQueriesData(root).map(([key, data]) => [hashKey(key), data])
-  );
-  update();
-  const changed = client
-    .getQueriesData(root)
-    .filter(([key, data]) => before.get(hashKey(key)) !== data);
-  return () => {
-    for (const [key, after] of changed) {
-      if (client.getQueryData(key) === after) {
-        client.setQueryData(key, before.get(hashKey(key)));
+const undoable =
+  <Variables>(update: OptimisticUpdate<Variables>) =>
+  (client: AppStore, variables: Variables) => {
+    const root = { queryKey: [APP_QUERY_ROOT] };
+    const before = new Map(
+      client.getQueriesData(root).map(([key, data]) => [hashKey(key), data])
+    );
+    update(client, variables);
+    const changed = client
+      .getQueriesData(root)
+      .filter(([key, data]) => before.get(hashKey(key)) !== data);
+    return () => {
+      for (const [key, after] of changed) {
+        if (client.getQueryData(key) === after) {
+          client.setQueryData(key, before.get(hashKey(key)));
+        }
       }
-    }
+    };
   };
-};
 
 /**
  * A `/v1` read's input as its key holds it: `retryKey` stays in the key
@@ -289,18 +296,13 @@ export const v1Write = <Variables, Result>(
     invalidates?: Invalidates;
     optimistic?: OptimisticUpdate<Variables>;
   } = {}
-) =>
-  mutationOptions<Result, Variables, (() => void) | undefined>({
-    mutationKey: [APP_QUERY_ROOT, name],
-    mutationFn: send,
-    scope: WRITES_SCOPE,
-    meta: { invalidates },
-    onMutate: optimistic
-      ? (variables, { client }) =>
-          applyOptimistically(client, () => optimistic(client, variables))
-      : undefined,
-    onError: (_error, _variables, undo) => undo?.(),
-  });
+): MutationOptions<Result, Variables> => ({
+  mutationKey: [APP_QUERY_ROOT, name],
+  mutationFn: send,
+  scope: WRITES_SCOPE,
+  meta: { invalidates },
+  optimistic: optimistic && undoable(optimistic),
+});
 
 export const v1Mutation = <Id extends PublicApiOperationId>(
   operationId: Id,
@@ -313,16 +315,11 @@ export const v1Mutation = <Id extends PublicApiOperationId>(
     optimistic?: OptimisticUpdate<V1Input<Id>>;
     ordered?: boolean;
   } = {}
-) =>
-  mutationOptions<V1Result<Id>, V1Input<Id>, (() => void) | undefined>({
-    mutationKey: [APP_QUERY_ROOT, operationId],
-    mutationFn: (input) =>
-      ordered ? sendV1Write(operationId, input) : appCall(operationId, input),
-    ...(ordered ? { scope: WRITES_SCOPE } : {}),
-    meta: { invalidates },
-    onMutate: optimistic
-      ? (input, { client }) =>
-          applyOptimistically(client, () => optimistic(client, input))
-      : undefined,
-    onError: (_error, _input, undo) => undo?.(),
-  });
+): MutationOptions<V1Result<Id>, V1Input<Id>> => ({
+  mutationKey: [APP_QUERY_ROOT, operationId],
+  mutationFn: (input) =>
+    ordered ? sendV1Write(operationId, input) : appCall(operationId, input),
+  ...(ordered ? { scope: WRITES_SCOPE } : {}),
+  meta: { invalidates },
+  optimistic: optimistic && undoable(optimistic),
+});

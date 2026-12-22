@@ -1,5 +1,6 @@
-import { afterEach, beforeEach, expect, jest, mock, test } from "bun:test";
+import { afterEach, beforeEach, expect, jest, mock } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
+import { it } from "@teak/effect-test";
 import { Effect } from "effect";
 import type { Page } from "@/__tests__/helpers/page";
 
@@ -13,18 +14,18 @@ const { refused } = await import("@/__tests__/helpers/v1Refusal");
 const transport = await createAppTransport();
 transport.onCall((call) => {
   if (call.path === "createUpload") {
-    return Promise.resolve({
+    return Effect.succeed({
       fileKey: "upload-key",
       uploadUrl: "https://uploads.test/file",
     });
   }
   if (finalizeResult.success) {
-    return Promise.resolve({
+    return Effect.succeed({
       cardId: finalizeResult.cardId,
       status: "created",
     });
   }
-  return Promise.reject(
+  return Effect.fail(
     refused({
       code: finalizeResult.errorCode as string,
       message: finalizeResult.error as string,
@@ -74,69 +75,85 @@ const resultToasts = () => [
   ...toastError.mock.calls,
 ];
 
-async function enqueueAndWaitForResult(count: number) {
-  await act(() => root?.run(enqueueFiles(files(count))));
+const enqueueAndWaitForResult = Effect.fnUntraced(function* (count: number) {
+  yield* act(() => root?.run(enqueueFiles(files(count))));
   for (let step = 0; step < 100 && resultToasts().length === 0; step += 1) {
-    await act(async () => jest.advanceTimersByTime(100));
+    yield* act(() => Effect.sync(() => jest.advanceTimersByTime(100)));
   }
-}
-
-beforeEach(async () => {
-  finalizeResult = { success: true, cardId: "card-1" };
-  for (const toastMock of [toastError, toastSuccess, toastWarning]) {
-    toastMock.mockClear();
-  }
-  jest.useFakeTimers();
-  globalThis.fetch = mock(
-    async () => new Response(null, { status: 200 })
-  ) as unknown as typeof fetch;
-  const container = document.createElement("div");
-  document.body.append(container);
-  root = openPage(container, transport.client);
-  router = testRouter();
-  await act(() => {
-    transport.client.registry.set(routerAtom, router.router);
-    root?.run(Effect.andThen(runUploads, runFileDropZone));
-  });
 });
 
-afterEach(async () => {
-  await act(() => root?.close());
-  root = undefined;
-  document.body.innerHTML = "";
-  globalThis.fetch = realFetch;
-  jest.useRealTimers();
-});
+beforeEach(() =>
+  Effect.runPromise(
+    Effect.gen(function* () {
+      finalizeResult = { success: true, cardId: "card-1" };
+      for (const toastMock of [toastError, toastSuccess, toastWarning]) {
+        toastMock.mockClear();
+      }
+      jest.useFakeTimers();
+      globalThis.fetch = mock(
+        async () => new Response(null, { status: 200 })
+      ) as unknown as typeof fetch;
+      const container = document.createElement("div");
+      document.body.append(container);
+      root = openPage(container, transport.client);
+      router = testRouter();
+      yield* act(() => {
+        transport.client.registry.set(routerAtom, router.router);
+        root?.run(Effect.andThen(runUploads, runFileDropZone));
+      });
+    })
+  )
+);
 
-test("picking too many files ends in one closing toast that names the skipped files", async () => {
-  await enqueueAndWaitForResult(MAX_FILES_PER_UPLOAD + 2);
+afterEach(() =>
+  Effect.runPromise(
+    Effect.gen(function* () {
+      yield* act(() => root?.close());
+      root = undefined;
+      document.body.innerHTML = "";
+      globalThis.fetch = realFetch;
+      jest.useRealTimers();
+    })
+  )
+);
 
-  expect(toastError).not.toHaveBeenCalled();
-  expect(toastSuccess).not.toHaveBeenCalled();
-  expect(toastWarning).toHaveBeenCalledTimes(1);
-  const [message, options] = toastWarning.mock.calls[0];
-  expect(message).toBe(
-    `Uploaded ${MAX_FILES_PER_UPLOAD} files. 2 files were skipped. You can upload up to ${MAX_FILES_PER_UPLOAD} at a time.`
-  );
-  expect(Number.isFinite(options.duration)).toBe(true);
-  expect(options.closeButton).toBe(true);
-});
+it.live(
+  "picking too many files ends in one closing toast that names the skipped files",
+  () =>
+    Effect.gen(function* () {
+      yield* enqueueAndWaitForResult(MAX_FILES_PER_UPLOAD + 2);
 
-test("an upload over the card limit offers Upgrade, which opens the plan page in the app", async () => {
-  finalizeResult = {
-    success: false,
-    error: "Card limit reached",
-    errorCode: "CARD_LIMIT_REACHED",
-  };
-  await enqueueAndWaitForResult(1);
+      expect(toastError).not.toHaveBeenCalled();
+      expect(toastSuccess).not.toHaveBeenCalled();
+      expect(toastWarning).toHaveBeenCalledTimes(1);
+      const [message, options] = toastWarning.mock.calls[0];
+      expect(message).toBe(
+        `Uploaded ${MAX_FILES_PER_UPLOAD} files. 2 files were skipped. You can upload up to ${MAX_FILES_PER_UPLOAD} at a time.`
+      );
+      expect(Number.isFinite(options.duration)).toBe(true);
+      expect(options.closeButton).toBe(true);
+    })
+);
 
-  expect(toastError).toHaveBeenCalledTimes(1);
-  const [message, options] = toastError.mock.calls[0];
-  expect(message).toBe("Free card limit reached");
-  expect(options.action.label).toBe("Upgrade");
-  options.action.onClick();
-  expect(router.href()).toBe("/settings/plan");
-});
+it.live(
+  "an upload over the card limit offers Upgrade, which opens the plan page in the app",
+  () =>
+    Effect.gen(function* () {
+      finalizeResult = {
+        success: false,
+        error: "Card limit reached",
+        errorCode: "CARD_LIMIT_REACHED",
+      };
+      yield* enqueueAndWaitForResult(1);
+
+      expect(toastError).toHaveBeenCalledTimes(1);
+      const [message, options] = toastError.mock.calls[0];
+      expect(message).toBe("Free card limit reached");
+      expect(options.action.label).toBe("Upgrade");
+      options.action.onClick();
+      expect(router.href()).toBe("/settings/plan");
+    })
+);
 
 function pasteFile() {
   const event = new Event("paste", { bubbles: true, cancelable: true });
@@ -147,38 +164,44 @@ function pasteFile() {
   return event;
 }
 
-test("a pasted file uploads as a new card", async () => {
-  await act(async () => pasteFile());
-  for (let step = 0; step < 100 && resultToasts().length === 0; step += 1) {
-    await act(async () => jest.advanceTimersByTime(100));
-  }
+it.live("a pasted file uploads as a new card", () =>
+  Effect.gen(function* () {
+    yield* act(() => Effect.sync(() => pasteFile()));
+    for (let step = 0; step < 100 && resultToasts().length === 0; step += 1) {
+      yield* act(() => Effect.sync(() => jest.advanceTimersByTime(100)));
+    }
 
-  expect(globalThis.fetch).toHaveBeenCalled();
-});
+    expect(globalThis.fetch).toHaveBeenCalled();
+  })
+);
 
-test("a paste the open card claims never uploads", async () => {
-  const claimed: ClipboardEvent[] = [];
-  const release = claimPaste((event) => {
-    claimed.push(event);
-    return true;
-  });
+it.live("a paste the open card claims never uploads", () =>
+  Effect.gen(function* () {
+    const claimed: ClipboardEvent[] = [];
+    const release = claimPaste((event) => {
+      claimed.push(event);
+      return true;
+    });
 
-  await act(async () => pasteFile());
-  await act(async () => jest.advanceTimersByTime(1000));
+    yield* act(() => Effect.sync(() => pasteFile()));
+    yield* act(() => Effect.sync(() => jest.advanceTimersByTime(1000)));
 
-  expect(claimed).toHaveLength(1);
-  expect(globalThis.fetch).not.toHaveBeenCalled();
-  release();
-});
+    expect(claimed).toHaveLength(1);
+    expect(globalThis.fetch).not.toHaveBeenCalled();
+    release();
+  })
+);
 
-test("a paste the card passes on still uploads", async () => {
-  const release = claimPaste(() => false);
+it.live("a paste the card passes on still uploads", () =>
+  Effect.gen(function* () {
+    const release = claimPaste(() => false);
 
-  await act(async () => pasteFile());
-  for (let step = 0; step < 100 && resultToasts().length === 0; step += 1) {
-    await act(async () => jest.advanceTimersByTime(100));
-  }
+    yield* act(() => Effect.sync(() => pasteFile()));
+    for (let step = 0; step < 100 && resultToasts().length === 0; step += 1) {
+      yield* act(() => Effect.sync(() => jest.advanceTimersByTime(100)));
+    }
 
-  release();
-  expect(globalThis.fetch).toHaveBeenCalled();
-});
+    release();
+    expect(globalThis.fetch).toHaveBeenCalled();
+  })
+);

@@ -11,7 +11,7 @@ import type { PublicApiOperationId } from "@teak/api/contract";
 import { v1ReadsBody } from "@teak/api/httpApi";
 import type { V1Input, V1Result } from "@teak/api/operations";
 import { TEAK_CLIENT_HEADER } from "@teak/shared/publicApiHeaders";
-import { Effect, Layer, Predicate, Result } from "effect";
+import { Effect, Layer, Option, Schema } from "effect";
 import { FetchHttpClient } from "effect/http";
 import {
   AppApi,
@@ -35,16 +35,11 @@ const workerFetch = (transport: WorkerTransport): typeof fetch =>
   ((input: RequestInfo | URL, init?: RequestInit) =>
     transport.fetch(new Request(input, init))) as typeof fetch;
 
-const refusedBody = (text: string): Record<string, unknown> => {
-  const parsed = Result.try(() => JSON.parse(text) as unknown);
-  if (Result.isFailure(parsed)) {
-    return {};
-  }
-  const body = parsed.success;
-  return Predicate.isObject(body) && !Array.isArray(body)
-    ? (body as Record<string, unknown>)
-    : {};
-};
+const readRefusal = Schema.decodeUnknownOption(
+  Schema.fromJsonString(Schema.Record(Schema.String, Schema.Unknown))
+);
+const refusedBody = (text: string): Readonly<Record<string, unknown>> =>
+  Option.getOrElse(readRefusal(text), () => ({}));
 
 const failureOf = (operationId: string, error: V1CallError): V1Failure => {
   switch (error._tag) {

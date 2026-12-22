@@ -15,7 +15,6 @@ import { readAuthMethod } from "./auth-method";
 import { keepLibrarySnapshot } from "./librarySnapshot";
 import { identifyPostHogUser } from "./posthog-client";
 import { accountQueries } from "./queries/account";
-import { after, resource } from "./scoped";
 import { sessionAtom } from "./sessionAtom";
 
 /**
@@ -194,13 +193,11 @@ export const runAuthGate = (userId: string) =>
   Effect.all(
     [
       during(waitingAtom, (waiting) =>
-        Effect.flatMap(Effect.context<AppServices>(), (services) => {
-          const say = (timedOut: boolean) =>
-            Effect.runSyncWith(services)(Atom.set(timedOutAtom, timedOut));
-          return waiting
-            ? after(SESSION_CHECK_TIMEOUT_MS, () => say(true))
-            : Effect.sync(() => say(false));
-        })
+        waiting
+          ? Atom.set(timedOutAtom, true).pipe(
+              Effect.delay(SESSION_CHECK_TIMEOUT_MS)
+            )
+          : Atom.set(timedOutAtom, false)
       ),
       // Someone else signed in on this device: start over as them.
       during(
@@ -219,11 +216,11 @@ export const runAuthGate = (userId: string) =>
           signedIn && profile && profile.id === owner?.id ? owner.id : null
         ),
         (owner) =>
-          Effect.flatMap(StoreService, (store) =>
-            resource(() =>
-              owner ? keepLibrarySnapshot(store, owner) : undefined
-            )
-          )
+          owner
+            ? Effect.flatMap(StoreService, (store) =>
+                keepLibrarySnapshot(store, owner)
+              )
+            : Effect.void
       ),
       during(openAtom, (open) =>
         open
@@ -235,13 +232,12 @@ export const runAuthGate = (userId: string) =>
           const id = get(openAtom);
           return id === null
             ? null
-            : JSON.stringify([id, get(seenAtom).profile?.email]);
+            : { email: get(seenAtom).profile?.email, id };
         }),
         (person) =>
           Effect.sync(() => {
             if (person) {
-              const [id, email] = JSON.parse(person) as [string, string | null];
-              identifyPostHogUser(id, email ?? undefined);
+              identifyPostHogUser(person.id, person.email ?? undefined);
             }
           })
       ),

@@ -1,5 +1,6 @@
-import { afterAll, expect, mock, test } from "bun:test";
+import { afterAll, expect, mock } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
+import { it } from "@teak/effect-test";
 import { Deferred, Effect } from "effect";
 import type { Page } from "@/__tests__/helpers/page";
 
@@ -18,7 +19,7 @@ transport.seed("getMe", {
 const saves: unknown[] = [];
 transport.onCall((call) => {
   saves.push((call.args.body as { content: string }).content);
-  return Promise.resolve({ cardId: "card_new", status: "created" });
+  return Effect.succeed({ cardId: "card_new", status: "created" });
 });
 
 // The tools' chunk is slow to arrive, as on a first visit's connection.
@@ -33,17 +34,21 @@ mock.module("@/lib/markdownLater", () => ({
 const { storeComposerDraft } = await import("@/lib/composerDraft");
 
 let root: Page | undefined;
-afterAll(() => act(() => root?.close()));
+afterAll(() => Effect.runPromise(act(() => root?.close())));
 
-test("saving twice before the Markdown tools arrive saves one note", async () => {
-  storeComposerDraft("user_a", "only once");
-  root = await mountComposer(transport);
-  await pressSave(transport, 2);
-  expect(saves).toEqual([]);
+it.live("saving twice before the Markdown tools arrive saves one note", () =>
+  Effect.gen(function* () {
+    storeComposerDraft("user_a", "only once");
+    root = yield* mountComposer(transport);
+    yield* pressSave(transport, 2);
+    expect(saves).toEqual([]);
 
-  await act(async () => {
-    Effect.runSync(Deferred.succeed(arrived, undefined));
-    await transport.settle();
-  });
-  expect(saves).toEqual(["only once"]);
-});
+    yield* act(() =>
+      Effect.gen(function* () {
+        Effect.runSync(Deferred.succeed(arrived, undefined));
+        yield* transport.settle();
+      })
+    );
+    expect(saves).toEqual(["only once"]);
+  })
+);

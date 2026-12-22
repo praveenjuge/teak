@@ -1,4 +1,5 @@
-import { Effect, Option } from "effect";
+import { Clock, Effect, FiberSet, Option } from "effect";
+import { listen } from "@/lib/scoped";
 import { storeOver } from "@/lib/storage";
 
 const RELOADED_AT_KEY = "teak:stale-chunk-reload";
@@ -27,16 +28,14 @@ export const reloadingForStaleChunk = (): boolean => pageReloading;
 /**
  * A tab opened before a deploy asks for code-split files the new deploy no
  * longer has. Vite reports that as `vite:preloadError`; reloading once loads
- * the new deploy's files.
+ * the new deploy's files. It watches for that until the Scope closes.
  */
-export function reloadOnStaleChunk(
-  target: Pick<
-    Window,
-    "addEventListener" | "location" | "navigator" | "sessionStorage"
-  > = window,
-  now: () => number = Date.now,
-  sleep: (ms: number) => Effect.Effect<void> = Effect.sleep
+export const reloadOnStaleChunk = Effect.fnUntraced(function* (
+  target: Window = window
 ) {
+  const clock = yield* Clock.Clock;
+  const now = () => clock.currentTimeMillisUnsafe();
+  const run = yield* FiberSet.makeRuntime<never>();
   let leftAt: number | null = null;
   let reloading = false;
   let reloadStarted = false;
@@ -49,25 +48,37 @@ export function reloadOnStaleChunk(
       store.set(RELOADED_AT_KEY, String(time))
     );
   const reload = Effect.gen(function* () {
-    yield* sleep(MAY_BE_LEAVING_MS);
+    yield* Effect.sleep(MAY_BE_LEAVING_MS);
     while (isLeaving()) {
       // Still here after this, the leave was cancelled and the page lacks
       // its files.
-      yield* sleep(LEAVING_MS);
+      yield* Effect.sleep(LEAVING_MS);
     }
     yield* keepTime(now());
     reloadStarted = true;
     target.location.reload();
   }).pipe(Effect.ignore);
-  target.addEventListener("beforeunload", () => {
+  // The reload is only safe when its time can be kept: without it, a chunk
+  // that is really gone would reload the tab forever. Blocked storage leaves
+  // Vite's error to the page's error screen instead.
+  const mayReload = Effect.gen(function* () {
+    const last = Number(yield* (yield* session).get(RELOADED_AT_KEY));
+    if (last && now() - last < RELOAD_COOLDOWN_MS) {
+      return false;
+    }
+    yield* keepTime(now());
+    return true;
+  }).pipe(Effect.orElseSucceed(() => false));
+
+  yield* listen(target, "beforeunload", () => {
     leftAt = now();
     // The person left before the reload began, so it wasn't a deploy, and
     // the next page may still reload for one.
     if (reloading && !reloadStarted) {
-      Effect.runSync(Effect.ignore(keepTime(0)));
+      run(Effect.ignore(keepTime(0)));
     }
   });
-  target.addEventListener("vite:preloadError", (event) => {
+  yield* listen(target, "vite:preloadError", (event) => {
     // A deploy takes all of a page's files at once (a route's component and
     // its error screen are two), so the rest fail right after the first.
     // The reload under way covers them; letting one through would show and
@@ -86,23 +97,13 @@ export function reloadOnStaleChunk(
     if (target.navigator.onLine === false) {
       return;
     }
-    // The reload is only safe when its time can be kept: without it, a chunk
-    // that is really gone would reload the tab forever. Blocked storage
-    // leaves Vite's error to the page's error screen instead.
-    const mayReload = Effect.gen(function* () {
-      const last = Number(yield* (yield* session).get(RELOADED_AT_KEY));
-      if (last && now() - last < RELOAD_COOLDOWN_MS) {
-        return false;
-      }
-      yield* keepTime(now());
-      return true;
-    }).pipe(Effect.orElseSucceed(() => false));
+    // Vite looks at the event as soon as this returns, so it can't wait.
     if (!Effect.runSync(mayReload)) {
       return;
     }
     event.preventDefault();
     reloading = true;
     pageReloading = true;
-    Effect.runFork(reload);
+    run(reload);
   });
-}
+});

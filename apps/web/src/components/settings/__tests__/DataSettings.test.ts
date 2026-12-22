@@ -1,6 +1,8 @@
-import { afterAll, afterEach, expect, mock, test } from "bun:test";
+import { afterAll, afterEach, expect, mock } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import type { V1Result } from "@teak/api/operations";
+import { it } from "@teak/effect-test";
+import { Effect } from "effect";
 import type { Page } from "@/__tests__/helpers/page";
 
 GlobalRegistrator.register({ url: "http://localhost:3000" });
@@ -56,20 +58,20 @@ let root: Page | undefined;
 let container: HTMLElement;
 let finishUpload: () => void = () => undefined;
 
-const show = async () => {
+const show = Effect.fnUntraced(function* () {
   const view = draw(DataSettings, {});
   container = document.body.appendChild(document.createElement("div"));
   container.innerHTML = renderHtml(view, transport.client);
-  await act(() => {
+  yield* act(() => {
     root = openPage(container, transport.client, view);
   });
-  await act(transport.settle);
-};
-const hide = async () => {
-  await act(() => root?.close());
+  yield* act(transport.settle);
+});
+const hide = Effect.fnUntraced(function* () {
+  yield* act(() => root?.close());
   root = undefined;
   container.remove();
-};
+});
 const open = (
   latest: { export?: Export; import?: Import["import"] | object } = {}
 ) => {
@@ -84,16 +86,20 @@ const open = (
   );
   return show();
 };
-afterEach(async () => {
-  await hide();
-  finishUpload();
-  await new Promise((resolve) => setTimeout(resolve, 20));
-  transport.reset();
-  globalThis.fetch = realFetch;
-  for (const said of Object.values(toast)) {
-    said.mockClear();
-  }
-});
+afterEach(() =>
+  Effect.runPromise(
+    Effect.gen(function* () {
+      yield* hide();
+      finishUpload();
+      yield* Effect.sleep(20);
+      transport.reset();
+      globalThis.fetch = realFetch;
+      for (const said of Object.values(toast)) {
+        said.mockClear();
+      }
+    })
+  )
+);
 afterAll(() => GlobalRegistrator.unregister());
 
 const buttons = (label: string) =>
@@ -101,153 +107,179 @@ const buttons = (label: string) =>
     ({ textContent }) => textContent === label
   );
 const click = (label: string) =>
-  act(async () => {
-    const [button] = buttons(label);
-    if (!button) {
-      throw new Error(`No ${label} in ${container.textContent}`);
-    }
-    button.click();
-    await transport.settle();
-  });
+  act(() =>
+    Effect.gen(function* () {
+      const [button] = buttons(label);
+      if (!button) {
+        throw new Error(`No ${label} in ${container.textContent}`);
+      }
+      button.click();
+      yield* transport.settle();
+    })
+  );
 const wait = (ms: number) =>
-  act(async () => {
-    await new Promise((resolve) => setTimeout(resolve, ms));
-    await transport.settle();
-  });
+  act(() =>
+    Effect.gen(function* () {
+      yield* Effect.sleep(ms);
+      yield* transport.settle();
+    })
+  );
 const choose = (file: File) =>
-  act(async () => {
-    const input =
-      container.querySelector<HTMLInputElement>('input[type="file"]');
-    if (!input) {
-      throw new Error("No file input");
-    }
-    Object.defineProperty(input, "files", {
-      configurable: true,
-      value: [file],
-    });
-    input.dispatchEvent(new Event("change", { bubbles: true }));
-    await transport.settle();
-  });
+  act(() =>
+    Effect.gen(function* () {
+      const input =
+        container.querySelector<HTMLInputElement>('input[type="file"]');
+      if (!input) {
+        throw new Error("No file input");
+      }
+      Object.defineProperty(input, "files", {
+        configurable: true,
+        value: [file],
+      });
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+      yield* transport.settle();
+    })
+  );
 const paths = () => transport.calls.map(({ path }) => path);
 const bookmarks = () =>
   new File(["example"], "<example>.html", { type: "text/html" });
 
-test("the second click of a double-click doesn't cancel the export it started", async () => {
-  await open();
-  const running = { ...noExport, canStartNew: false, job: exportJob };
-  transport.onCall(() => {
-    transport.seed("getLatestExport", running);
-    return Promise.resolve(null);
-  });
-  await click("Start export");
-  await click("Cancel export");
-  expect(paths()).toEqual(["startExport"]);
-  expect(toast.success).toHaveBeenCalledWith(
-    "Export started. We'll prepare your archive in the background.",
-    { id: "toast-id" }
-  );
+it.live(
+  "the second click of a double-click doesn't cancel the export it started",
+  () =>
+    Effect.gen(function* () {
+      yield* open();
+      const running = { ...noExport, canStartNew: false, job: exportJob };
+      transport.onCall(() => {
+        transport.seed("getLatestExport", running);
+        return Effect.succeed(null);
+      });
+      yield* click("Start export");
+      yield* click("Cancel export");
+      expect(paths()).toEqual(["startExport"]);
+      expect(toast.success).toHaveBeenCalledWith(
+        "Export started. We'll prepare your archive in the background.",
+        { id: "toast-id" }
+      );
 
-  await wait(CANCEL_AFTER_START_GUARD_MS + 50);
-  await click("Cancel export");
-  expect(paths()).toEqual(["startExport", "cancelExport"]);
-  expect(transport.calls[1]?.args).toEqual({
-    params: { exportId: "export_1" },
-  });
-});
+      yield* wait(CANCEL_AFTER_START_GUARD_MS + 50);
+      yield* click("Cancel export");
+      expect(paths()).toEqual(["startExport", "cancelExport"]);
+      expect(transport.calls[1]?.args).toEqual({
+        params: { exportId: "export_1" },
+      });
+    })
+);
 
-test("an export that can't start says so, and can be started again", async () => {
-  await open();
-  transport.onCall(() => Promise.reject(new Error("Fixture outage")));
-  await click("Start export");
-  expect(toast.error).toHaveBeenCalledTimes(1);
-  expect(buttons("Start export")[0]?.disabled).toBe(false);
-});
+it.live("an export that can't start says so, and can be started again", () =>
+  Effect.gen(function* () {
+    yield* open();
+    transport.onCall(() => Effect.fail(new Error("Fixture outage")));
+    yield* click("Start export");
+    expect(toast.error).toHaveBeenCalledTimes(1);
+    expect(buttons("Start export")[0]?.disabled).toBe(false);
+  })
+);
 
-test("a ready export says when the next one can start, and downloads", async () => {
-  await open({
-    export: {
-      canStartNew: false,
-      job: {
-        ...exportJob,
-        cardCount: 3,
-        downloadUrl: "https://files.example/export.zip",
-        status: "ready",
+it.live("a ready export says when the next one can start, and downloads", () =>
+  Effect.gen(function* () {
+    yield* open({
+      export: {
+        canStartNew: false,
+        job: {
+          ...exportJob,
+          cardCount: 3,
+          downloadUrl: "https://files.example/export.zip",
+          status: "ready",
+        },
+        nextAvailableAt: Date.now() + 3 * 24 * 60 * 60 * 1000,
       },
-      nextAvailableAt: Date.now() + 3 * 24 * 60 * 60 * 1000,
-    },
-  });
-  expect(container.textContent).toContain("Your export is ready");
-  expect(container.textContent).toMatch(/Next export available \w{3}/);
+    });
+    expect(container.textContent).toContain("Your export is ready");
+    expect(container.textContent).toMatch(/Next export available \w{3}/);
 
-  const followed: string[] = [];
-  const follow = mock(function follow(this: HTMLAnchorElement) {
-    followed.push(this.href);
-  });
-  const realClick = HTMLAnchorElement.prototype.click;
-  HTMLAnchorElement.prototype.click = follow;
-  try {
-    transport.onCall(() =>
-      Promise.resolve({ url: "https://files.example/signed.zip" })
+    const followed: string[] = [];
+    const follow = mock(function follow(this: HTMLAnchorElement) {
+      followed.push(this.href);
+    });
+    const realClick = HTMLAnchorElement.prototype.click;
+    HTMLAnchorElement.prototype.click = follow;
+    yield* Effect.gen(function* () {
+      transport.onCall(() =>
+        Effect.succeed({ url: "https://files.example/signed.zip" })
+      );
+      yield* click("Download archive");
+      yield* wait(20);
+    }).pipe(
+      Effect.ensuring(
+        Effect.sync(() => {
+          HTMLAnchorElement.prototype.click = realClick;
+        })
+      )
     );
-    await click("Download archive");
-    await wait(20);
-  } finally {
-    HTMLAnchorElement.prototype.click = realClick;
-  }
-  expect(followed).toEqual(["https://files.example/signed.zip"]);
-});
+    expect(followed).toEqual(["https://files.example/signed.zip"]);
+  })
+);
 
-test("a spent week counts down to the next export", async () => {
-  await open({
-    export: {
-      canStartNew: false,
-      job: null,
-      nextAvailableAt: Date.now() + 2 * 60 * 60 * 1000,
-    },
-  });
-  const blocked = [...container.querySelectorAll("button")].find(
-    ({ textContent }) => textContent?.startsWith("Available in")
-  );
-  expect(blocked?.disabled).toBe(true);
-  expect(blocked?.textContent).toContain("2");
-});
+it.live("a spent week counts down to the next export", () =>
+  Effect.gen(function* () {
+    yield* open({
+      export: {
+        canStartNew: false,
+        job: null,
+        nextAvailableAt: Date.now() + 2 * 60 * 60 * 1000,
+      },
+    });
+    const blocked = [...container.querySelectorAll("button")].find(
+      ({ textContent }) => textContent?.startsWith("Available in")
+    );
+    expect(blocked?.disabled).toBe(true);
+    expect(blocked?.textContent).toContain("2");
+  })
+);
 
-test("a chosen or dropped file waits for confirmation, and can be chosen again", async () => {
-  await open();
-  const file = bookmarks();
-  for (let attempt = 0; attempt < 2; attempt++) {
-    const input =
-      container.querySelector<HTMLInputElement>('input[type="file"]');
-    if (!input) {
-      throw new Error("No file input");
-    }
-    const picker = mock(() => undefined);
-    input.showPicker = picker;
-    await click("Choose file");
-    expect(picker).toHaveBeenCalledTimes(1);
-    await choose(file);
-    expect(container.textContent).toContain(file.name);
-    await click("Cancel");
-    expect(container.textContent).not.toContain(file.name);
-  }
-  const drop = new Event("drop", { bubbles: true, cancelable: true });
-  Object.defineProperty(drop, "dataTransfer", {
-    value: { files: [file], types: ["Files"] },
-  });
-  await act(() => {
-    buttons("Choose file")[0]?.dispatchEvent(drop);
-  });
-  expect(drop.defaultPrevented).toBe(true);
-  expect(container.textContent).toContain(file.name);
-  expect(paths()).toEqual([]);
-});
+it.live(
+  "a chosen or dropped file waits for confirmation, and can be chosen again",
+  () =>
+    Effect.gen(function* () {
+      yield* open();
+      const file = bookmarks();
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const input =
+          container.querySelector<HTMLInputElement>('input[type="file"]');
+        if (!input) {
+          throw new Error("No file input");
+        }
+        const picker = mock(() => undefined);
+        input.showPicker = picker;
+        yield* click("Choose file");
+        expect(picker).toHaveBeenCalledTimes(1);
+        yield* choose(file);
+        expect(container.textContent).toContain(file.name);
+        yield* click("Cancel");
+        expect(container.textContent).not.toContain(file.name);
+      }
+      const drop = new Event("drop", { bubbles: true, cancelable: true });
+      Object.defineProperty(drop, "dataTransfer", {
+        value: { files: [file], types: ["Files"] },
+      });
+      yield* act(() => {
+        buttons("Choose file")[0]?.dispatchEvent(drop);
+      });
+      expect(drop.defaultPrevented).toBe(true);
+      expect(container.textContent).toContain(file.name);
+      expect(paths()).toEqual([]);
+    })
+);
 
-test("a file of the wrong kind is refused before anything is sent", async () => {
-  await open();
-  await choose(new File(["x"], "photo.png"));
-  expect(toast.error).toHaveBeenCalledTimes(1);
-  expect(buttons("Start import")).toHaveLength(0);
-});
+it.live("a file of the wrong kind is refused before anything is sent", () =>
+  Effect.gen(function* () {
+    yield* open();
+    yield* choose(new File(["x"], "photo.png"));
+    expect(toast.error).toHaveBeenCalledTimes(1);
+    expect(buttons("Start import")).toHaveLength(0);
+  })
+);
 
 /** Answers the import's writes; the part stays unsent until `finishUpload`. */
 const uploads = () => {
@@ -255,7 +287,7 @@ const uploads = () => {
   transport.onCall(({ path }) => {
     if (path === "createImport" || path === "resumeImport") {
       transport.seed("getLatestImport", { import: importJob });
-      return Promise.resolve({
+      return Effect.succeed({
         id: "import_1",
         partSize: 1024,
         parts: [{ partNumber: 1, url: "https://uploads.example/1" }],
@@ -272,7 +304,7 @@ const uploads = () => {
         import: { ...importJob, status: "canceled" },
       });
     }
-    return Promise.resolve(null);
+    return Effect.succeed(null);
   });
   globalThis.fetch = mock(
     (_url: unknown, init?: RequestInit) =>
@@ -288,90 +320,106 @@ const uploads = () => {
   return aborted;
 };
 
-test("an upload carries on while its page is away, then the import runs", async () => {
-  await open();
-  uploads();
-  await choose(bookmarks());
-  await click("Start import");
-  await wait(20);
-  expect(container.textContent).toContain("0%");
-  expect(transport.calls[0]).toMatchObject({
-    args: { body: { fileName: "<example>.html", mode: "bookmarks" } },
-    path: "createImport",
-  });
+it.live(
+  "an upload carries on while its page is away, then the import runs",
+  () =>
+    Effect.gen(function* () {
+      yield* open();
+      uploads();
+      yield* choose(bookmarks());
+      yield* click("Start import");
+      yield* wait(20);
+      expect(container.textContent).toContain("0%");
+      expect(transport.calls[0]).toMatchObject({
+        args: { body: { fileName: "<example>.html", mode: "bookmarks" } },
+        path: "createImport",
+      });
 
-  await hide();
-  await show();
-  expect(container.textContent).toContain("0%");
-  expect(container.textContent).not.toContain("Upload interrupted");
+      yield* hide();
+      yield* show();
+      expect(container.textContent).toContain("0%");
+      expect(container.textContent).not.toContain("Upload interrupted");
 
-  await act(async () => {
-    finishUpload();
-    await transport.settle();
-  });
-  await wait(20);
-  expect(paths()).toEqual([
-    "createImport",
-    "recordImportPart",
-    "completeImport",
-  ]);
-  expect(container.textContent).toContain("Importing cards");
-  expect(toast.error).not.toHaveBeenCalled();
-});
+      yield* act(() =>
+        Effect.gen(function* () {
+          finishUpload();
+          yield* transport.settle();
+        })
+      );
+      yield* wait(20);
+      expect(paths()).toEqual([
+        "createImport",
+        "recordImportPart",
+        "completeImport",
+      ]);
+      expect(container.textContent).toContain("Importing cards");
+      expect(toast.error).not.toHaveBeenCalled();
+    })
+);
 
-test("cancelling stops the upload, then the import", async () => {
-  await open();
-  const aborted = uploads();
-  await choose(bookmarks());
-  await click("Start import");
-  await wait(20);
-  await click("Cancel import");
-  await wait(20);
-  expect(aborted).toHaveBeenCalledTimes(1);
-  expect(paths()).toEqual(["createImport", "cancelImport"]);
-  expect(buttons("Choose file")).toHaveLength(1);
-  expect(toast.error).not.toHaveBeenCalled();
-});
+it.live("cancelling stops the upload, then the import", () =>
+  Effect.gen(function* () {
+    yield* open();
+    const aborted = uploads();
+    yield* choose(bookmarks());
+    yield* click("Start import");
+    yield* wait(20);
+    yield* click("Cancel import");
+    yield* wait(20);
+    expect(aborted).toHaveBeenCalledTimes(1);
+    expect(paths()).toEqual(["createImport", "cancelImport"]);
+    expect(buttons("Choose file")).toHaveLength(1);
+    expect(toast.error).not.toHaveBeenCalled();
+  })
+);
 
-test("an interrupted upload resumes with the same file", async () => {
-  await open({ import: importJob });
-  expect(container.textContent).toContain("Upload interrupted");
-  expect(container.textContent).not.toContain("No imports yet.");
-  expect(buttons("Cancel import")).toHaveLength(1);
-  uploads();
-  await choose(bookmarks());
-  await click("Resume upload");
-  await wait(20);
-  expect(paths()).toEqual(["resumeImport"]);
-  await act(async () => {
-    finishUpload();
-    await transport.settle();
-  });
-});
+it.live("an interrupted upload resumes with the same file", () =>
+  Effect.gen(function* () {
+    yield* open({ import: importJob });
+    expect(container.textContent).toContain("Upload interrupted");
+    expect(container.textContent).not.toContain("No imports yet.");
+    expect(buttons("Cancel import")).toHaveLength(1);
+    uploads();
+    yield* choose(bookmarks());
+    yield* click("Resume upload");
+    yield* wait(20);
+    expect(paths()).toEqual(["resumeImport"]);
+    yield* act(() =>
+      Effect.gen(function* () {
+        finishUpload();
+        yield* transport.settle();
+      })
+    );
+  })
+);
 
-test("an import that failed says why and lists what it couldn't save", async () => {
-  transport.seed("listImportFailures", {
-    items: [{ item: "https://a.example", reason: "Not a web address" }],
-  });
-  await open({
-    import: {
-      ...importJob,
-      failedCount: 1,
-      failureClass: "too_many_items",
-      phase: "Import failed",
-      reportAvailable: true,
-      status: "failed",
-    },
-  });
-  expect(container.textContent).toContain("https://a.example");
-  expect(container.textContent).toContain("Not a web address");
-  expect(buttons("Copy error report")).toHaveLength(1);
-});
+it.live("an import that failed says why and lists what it couldn't save", () =>
+  Effect.gen(function* () {
+    transport.seed("listImportFailures", {
+      items: [{ item: "https://a.example", reason: "Not a web address" }],
+    });
+    yield* open({
+      import: {
+        ...importJob,
+        failedCount: 1,
+        failureClass: "too_many_items",
+        phase: "Import failed",
+        reportAvailable: true,
+        status: "failed",
+      },
+    });
+    expect(container.textContent).toContain("https://a.example");
+    expect(container.textContent).toContain("Not a web address");
+    expect(buttons("Copy error report")).toHaveLength(1);
+  })
+);
 
-test("a page whose data can't be read offers to try again", async () => {
-  transport.seed("getLatestExport", noExport);
-  transport.seed("getLatestImport", new Error("Fixture outage"));
-  await show();
-  expect(container.querySelector('[role="alert"]')).not.toBeNull();
-  expect(buttons("Try again")).toHaveLength(1);
-});
+it.live("a page whose data can't be read offers to try again", () =>
+  Effect.gen(function* () {
+    transport.seed("getLatestExport", noExport);
+    transport.seed("getLatestImport", new Error("Fixture outage"));
+    yield* show();
+    expect(container.querySelector('[role="alert"]')).not.toBeNull();
+    expect(buttons("Try again")).toHaveLength(1);
+  })
+);

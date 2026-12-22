@@ -1,9 +1,9 @@
 import { LOCALE_COOKIE, loadMessages } from "@teak/i18n";
 import { Effect } from "effect";
 import { Cookies } from "effect/http";
-import type { AppSession } from "@/lib/appSession";
 import { appReturnPath } from "@/lib/authUrls";
 import { localeFromCookie } from "@/lib/locale";
+import type { AppSession } from "@/lib/pageData";
 import { getSafeNextPath } from "@/lib/safe-next-path";
 import {
   SIDEBAR_COOKIE_NAME,
@@ -13,7 +13,7 @@ import {
 } from "@/lib/sidebarState";
 import { beginSignIn, type RequestSession } from "./requestSession";
 import { timed } from "./serverTiming";
-import { configureWorkos } from "./workos";
+import { configuredWorkos } from "./workos";
 
 /**
  * What every signed-in page needs from the server: the session, the person's
@@ -57,10 +57,10 @@ export const pageSession = (
  * `path` (inside the app, without /app).
  */
 export const signInForPage = (session: RequestSession, path: string) =>
-  Effect.suspend(() =>
+  Effect.flatMap(configuredWorkos, ({ redirectUri }) =>
     beginSignIn(session, {
       screen: "sign-in",
       returnPathname: appReturnPath(getSafeNextPath(path)),
-      redirectUri: configureWorkos().redirectUri,
+      redirectUri,
     })
   );

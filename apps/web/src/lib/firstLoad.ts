@@ -1,4 +1,5 @@
-import { whenIdle } from "./idle";
+import { Effect } from "effect";
+import { idle } from "./idle";
 
 /**
  * Code the first page doesn't need to paint, but the app soon will: it is
@@ -6,8 +7,7 @@ import { whenIdle } from "./idle";
  * after hydrating, so the first click or write rarely waits on it. Anything
  * that needs it sooner loads it itself (the same import, so one fetch).
  */
-export const warmAfterFirstPaint = () => {
-  whenIdle(() => {
-    import("./appApiClient").catch(() => undefined);
-  }, 1000);
-};
+export const warmAfterFirstPaint = idle(1000).pipe(
+  Effect.andThen(Effect.tryPromise(() => import("./appApiClient"))),
+  Effect.ignore
+);

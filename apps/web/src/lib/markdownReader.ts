@@ -1,10 +1,22 @@
+import { Effect } from "effect";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
 import * as UiAtom from "effect/ui/UiAtom";
+import { idle } from "./idle";
 import {
   loadedMarkdownTools,
   type MarkdownTools,
-  onMarkdownTools,
+  markdownTools,
 } from "./markdownLater";
+
+/** The tools, loaded once the page is idle unless something asks sooner. */
+const toolsAtom = Atom.make(
+  Effect.suspend(() =>
+    loadedMarkdownTools()
+      ? markdownTools
+      : Effect.andThen(idle(), markdownTools)
+  )
+).pipe(Atom.keepAlive);
 
 /**
  * The Markdown tools for an Effect UI component's `reads`, or null until they
@@ -13,15 +25,11 @@ import {
  */
 export const MarkdownReader = UiAtom.family(
   Atom.family((needed: boolean) =>
-    Atom.readable<MarkdownTools | null>((get) => {
-      if (!needed || typeof window === "undefined") {
-        return null;
-      }
-      get.addFinalizer(
-        onMarkdownTools(() => get.setSelf(loadedMarkdownTools()))
-      );
-      return loadedMarkdownTools();
-    })
+    Atom.make((get): MarkdownTools | null =>
+      needed && typeof window !== "undefined"
+        ? AsyncResult.getOrElse(get(toolsAtom), () => null)
+        : null
+    )
   ),
   { name: "MarkdownReader" }
 );

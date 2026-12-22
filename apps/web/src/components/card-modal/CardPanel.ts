@@ -25,7 +25,7 @@ import { US_ENGLISH_LOCALE } from "@/lib/englishTranslators";
 import { Folders } from "@/lib/folderCommands";
 import { FOLDER_DOT_CLASSES } from "@/lib/folders";
 import { I18n, type Translations } from "@/lib/i18n";
-import { Flag, readNow, storedKey, writeNow } from "@/lib/storage";
+import { Flag, readNow, storedKey } from "@/lib/storage";
 import { ActionButton } from "./CardActionButton";
 import { Insights } from "./CardInsights";
 import { CardTagField } from "./CardTagField";
@@ -102,9 +102,7 @@ class KeepDetailsOpen extends Command.Service<KeepDetailsOpen>()(
 ) {
   // Private windows and blocked storage keep it for this visit only.
   static readonly layer = this.toLayer(({ open }) =>
-    Effect.sync(() => {
-      writeNow(DETAILS_EXPANDED, open);
-    })
+    Effect.ignore(DETAILS_EXPANDED.write(open))
   );
 }
 

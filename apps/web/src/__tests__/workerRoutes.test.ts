@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { it, runTest } from "@teak/effect-test";
 import { Effect, Option } from "effect";
 import { PageRoute } from "../lib/appRoutes";
 import { RequestSession } from "../server/requestSession";
@@ -17,12 +18,10 @@ const visit = (
   { auth, ...init }: RequestInit & { auth?: Auth } = {}
 ) => {
   const request = new Request(`${ORIGIN}${path}`, init);
-  return Effect.runPromise(
-    workerResponse(request, {
-      nonce: "nonce",
-      session: new RequestSession(request, auth),
-    }).pipe(Effect.map(Option.getOrNull))
-  );
+  return workerResponse(request, {
+    nonce: "nonce",
+    session: new RequestSession(request, auth),
+  }).pipe(Effect.map(Option.getOrNull));
 };
 
 describe("the Worker's own routes", () => {
@@ -44,43 +43,62 @@ describe("the Worker's own routes", () => {
     "/app/settings/security",
     "/app/settings/data",
     "/app/open/card_1",
-  ])("leave the page %s to the app", async (path) => {
-    expect(await visit(path)).toBeNull();
-  });
+  ])("leave the page %s to the app", (path) =>
+    runTest(
+      Effect.scoped(
+        Effect.gen(function* () {
+          expect(yield* visit(path)).toBeNull();
+        })
+      )
+    )
+  );
 
   test.each(["/app/nowhere", "/app/f", "/app/open/a/b", "/app/settings/x"])(
     "answer %s with the 404 page",
-    async (path) => {
-      const response = await visit(path);
-      expect(response?.status).toBe(404);
-      expect(await response?.text()).toContain("nonce");
-    }
+    (path) =>
+      runTest(
+        Effect.scoped(
+          Effect.gen(function* () {
+            const response = yield* visit(path);
+            expect(response?.status).toBe(404);
+            expect(yield* Effect.promise(() => response?.text())).toContain(
+              "nonce"
+            );
+          })
+        )
+      )
   );
 
-  test("refuse a method they don't answer", async () => {
-    const response = await visit("/app/session/token");
-    expect(response?.status).toBe(405);
-    expect(response?.headers.get("allow")).toBe("POST");
-  });
+  it.live("refuse a method they don't answer", () =>
+    Effect.gen(function* () {
+      const response = yield* visit("/app/session/token");
+      expect(response?.status).toBe(405);
+      expect(response?.headers.get("allow")).toBe("POST");
+    })
+  );
 
-  test("a share posted without the service worker reaches the library", async () => {
-    const body = new FormData();
-    body.set("text", "hello");
-    const response = await visit("/app/share", { body, method: "POST" });
-    expect(response?.status).toBe(303);
-    expect(response?.headers.get("location")).toStartWith(`${ORIGIN}/app/`);
-  });
+  it.live("a share posted without the service worker reaches the library", () =>
+    Effect.gen(function* () {
+      const body = new FormData();
+      body.set("text", "hello");
+      const response = yield* visit("/app/share", { body, method: "POST" });
+      expect(response?.status).toBe(303);
+      expect(response?.headers.get("location")).toStartWith(`${ORIGIN}/app/`);
+    })
+  );
 });
 
 describe("the page's session", () => {
-  test("isn't ended for another origin's page", async () => {
-    const response = await visit("/app/session/sign-out", {
-      auth: SIGNED_IN,
-      headers: { origin: "https://evil.example" },
-      method: "POST",
-    });
-    expect(response?.status).toBe(403);
-  });
+  it.live("isn't ended for another origin's page", () =>
+    Effect.gen(function* () {
+      const response = yield* visit("/app/session/sign-out", {
+        auth: SIGNED_IN,
+        headers: { origin: "https://evil.example" },
+        method: "POST",
+      });
+      expect(response?.status).toBe(403);
+    })
+  );
 });
 
 test("every page prints the address it answers", () => {

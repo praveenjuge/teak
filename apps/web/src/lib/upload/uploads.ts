@@ -14,7 +14,6 @@ import { MANUAL_CLOSE_TOAST_OPTIONS, TOAST_IDS } from "@/constants/toast";
 import type { AppServices } from "@/lib/appStore/ui";
 import { currentTranslations, type Translations } from "@/lib/i18n";
 import { openerIn } from "@/lib/routerAtom";
-import { fire, resource } from "@/lib/scoped";
 import { translateServerMessage } from "@/lib/serverErrors";
 import { upgradePrompts } from "@/lib/upgradePrompts";
 import {
@@ -25,7 +24,13 @@ import {
   summarizeBatchResults,
 } from "./fileDrop";
 import { fileUploads } from "./fileUploads";
-import { pendingUploads } from "./pendingUploads";
+import {
+  pendingUploadOf,
+  uploadFails,
+  uploadLands,
+  uploadMoves,
+  uploadStarts,
+} from "./pendingUploads";
 
 /**
  * Files on their way into the library, wherever they came from: dropped,
@@ -73,26 +78,32 @@ const NOTICE: ToastOptions = {
 const FAILURE: ToastOptions = { ...MANUAL_CLOSE_TOAST_OPTIONS, id };
 
 /** Each file shows as a card at once, and uploads in its turn. */
-export const enqueueFiles = (files: readonly File[]) =>
-  Effect.flatMap(Atom.get(uploadsAtom), (now) => {
-    if (files.length === 0) {
-      return Effect.void;
-    }
-    const { accepted, rejectedCount } = capBatchForQueue(
-      [...files],
-      now.sending + now.waiting.length,
-      MAX_FILES_PER_UPLOAD
-    );
-    for (const file of accepted) {
-      pendingUploads.add(file);
-    }
-    return Atom.set(uploadsAtom, {
-      ...now,
-      isUploading: true,
-      skipped: now.skipped + rejectedCount,
-      waiting: [...now.waiting, ...accepted],
-    });
+export const enqueueFiles = Effect.fnUntraced(function* (
+  files: readonly File[]
+) {
+  if (files.length === 0) {
+    return;
+  }
+  const now = yield* Atom.get(uploadsAtom);
+  const { accepted, rejectedCount } = capBatchForQueue(
+    [...files],
+    now.sending + now.waiting.length,
+    MAX_FILES_PER_UPLOAD
+  );
+  yield* Effect.forEach(accepted, uploadStarts, { discard: true });
+  yield* Atom.set(uploadsAtom, {
+    ...now,
+    isUploading: true,
+    skipped: now.skipped + rejectedCount,
+    waiting: [...now.waiting, ...accepted],
   });
+});
+
+/** Sends a failed file up again. */
+export const retryUpload = (id: string) =>
+  Effect.flatMap(Atom.get(pendingUploadOf(id)), (entry) =>
+    entry ? enqueueFiles([entry.file]) : Effect.void
+  );
 
 const takeWaiting = Atom.modify(uploadsAtom, (now) => [
   now.waiting,
@@ -182,6 +193,7 @@ const uploadWaiting: Effect.Effect<void, never, AppServices> = Effect.gen(
     const registry = yield* AtomRegistry.AtomRegistry;
     const words = (yield* currentTranslations)();
     const t = words.t("providers.fileDrop");
+    const here = Effect.provideService(AtomRegistry.AtomRegistry, registry);
     const { uploadFiles } = yield* fileUploads;
     toast.loading(t("uploading"), LOADING);
 
@@ -191,20 +203,19 @@ const uploadWaiting: Effect.Effect<void, never, AppServices> = Effect.gen(
       reportSubmitted(batch);
       results.push(
         ...(yield* uploadFiles(batch, {
-          ended: (file, result) => {
-            if (result.success) {
-              pendingUploads.saved(file, result.cardId);
-              return;
-            }
-            pendingUploads.failed(
-              file,
-              result.error
-                ? translateServerMessage(words.t("errors"), result.error)
-                : t("uploadFailed")
-            );
-          },
+          ended: (file, result) =>
+            here(
+              result.success
+                ? uploadLands(file, result.cardId)
+                : uploadFails(
+                    file,
+                    result.error
+                      ? translateServerMessage(words.t("errors"), result.error)
+                      : t("uploadFailed")
+                  )
+            ),
           progress: (file, progress) =>
-            pendingUploads.progress(file, Math.round(progress)),
+            here(uploadMoves(file, Math.round(progress))),
         }))
       );
       batch = yield* takeWaiting;
@@ -234,19 +245,14 @@ const uploadWaiting: Effect.Effect<void, never, AppServices> = Effect.gen(
 
 /** Uploads what `enqueueFiles` queues, for as long as the app is open. */
 export const runUploads = Effect.gen(function* () {
-  const services = yield* Effect.context<AppServices>();
-  yield* resource(() =>
-    pendingUploads.onRetry((file) => {
-      fire(Effect.provideContext(enqueueFiles([file]), services));
-    })
-  );
   yield* Effect.addFinalizer(() =>
     Effect.gen(function* () {
       const { t } = (yield* currentTranslations)();
       const { waiting } = yield* Atom.get(uploadsAtom);
-      for (const file of waiting) {
-        pendingUploads.failed(file, t("hooks.upload")("cancelled"));
-      }
+      const cancelled = t("hooks.upload")("cancelled");
+      yield* Effect.forEach(waiting, (file) => uploadFails(file, cancelled), {
+        discard: true,
+      });
       yield* Atom.set(uploadsAtom, NONE);
     })
   );

@@ -1,4 +1,4 @@
-import { Effect } from "effect";
+import { Effect, PubSub } from "effect";
 import { type AppStore, hashKey, type Query } from "./appStore/store";
 
 const RUNNING_STATUSES = new Set([
@@ -48,31 +48,34 @@ export const holdsWorkInProgress = (value: unknown, depth = 0): boolean => {
   );
 };
 
-export function refreshWhenWorkSettles(
+/**
+ * Reads everything `isAppQuery` picks again as soon as an answer shows that
+ * work under way has ended, since what it made can show anywhere.
+ */
+export const refreshWhenWorkSettles = Effect.fnUntraced(function* (
   store: AppStore,
   isAppQuery: (query: Query) => boolean
 ) {
   const working = new Map<string, boolean>();
-  let scheduled = false;
-  return store.subscribe((event) => {
-    if (event.type !== "success") {
-      return;
-    }
-    const { query } = event;
+  const settles = (query: Query) => {
     if (!isAppQuery(query)) {
-      return;
+      return false;
     }
     const hash = hashKey(query.queryKey);
     const now = holdsWorkInProgress(query.state.data);
     const before = working.get(hash) ?? false;
     working.set(hash, now);
-    if (!before || now || scheduled) {
-      return;
-    }
-    scheduled = true;
-    queueMicrotask(() => {
-      scheduled = false;
-      Effect.runFork(store.invalidateQueries({ predicate: isAppQuery }));
-    });
-  });
-}
+    return before && !now;
+  };
+  const answers = yield* PubSub.subscribe(store.answers);
+  yield* PubSub.takeAll(answers).pipe(
+    // Every one is looked at; those that came together refresh once.
+    Effect.flatMap((queries) =>
+      queries.map(settles).includes(true)
+        ? store.refresh({ predicate: isAppQuery })
+        : Effect.void
+    ),
+    Effect.forever,
+    Effect.forkScoped
+  );
+});

@@ -1,9 +1,11 @@
-import { expect, test } from "bun:test";
+import { expect } from "bun:test";
+import { it } from "@teak/effect-test";
 import { Effect } from "effect";
 import { failedPage, notFoundPage } from "../plainPages";
 
-test("a missing page offers a localized way home before any app scripts run", () =>
-  Effect.runPromise(
+it.live(
+  "a missing page offers a localized way home before any app scripts run",
+  () =>
     Effect.gen(function* () {
       const response = yield* notFoundPage({
         locale: "es",
@@ -21,21 +23,20 @@ test("a missing page offers a localized way home before any app scripts run", ()
       expect(html).toContain('rel="stylesheet"');
       expect(html).not.toContain('<script type="module"');
     })
-  ));
+);
 
-test("a page that couldn't be drawn offers its own address again", () =>
-  Effect.runPromise(
-    Effect.gen(function* () {
-      const response = yield* failedPage(
-        { locale: "en", nonce: "page-nonce" },
-        "/app/?tag=a&sort=oldest"
-      );
-      expect(response.status).toBe(500);
-      const html = yield* Effect.promise(() => response.text());
-      expect(html).toMatch(/<title[^>]*>Teak<\/title>/u);
-      expect(html).toContain("Something went wrong. Please try again.");
-      expect(html).toMatch(
-        /<a [^>]*href="\/app\/\?tag=a&amp;sort=oldest"[^>]*>Try again<\/a>/u
-      );
-    })
-  ));
+it.live("a page that couldn't be drawn offers its own address again", () =>
+  Effect.gen(function* () {
+    const response = yield* failedPage(
+      { locale: "en", nonce: "page-nonce" },
+      "/app/?tag=a&sort=oldest"
+    );
+    expect(response.status).toBe(500);
+    const html = yield* Effect.promise(() => response.text());
+    expect(html).toMatch(/<title[^>]*>Teak<\/title>/u);
+    expect(html).toContain("Something went wrong. Please try again.");
+    expect(html).toMatch(
+      /<a [^>]*href="\/app\/\?tag=a&amp;sort=oldest"[^>]*>Try again<\/a>/u
+    );
+  })
+);

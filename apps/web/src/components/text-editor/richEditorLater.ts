@@ -31,5 +31,4 @@ export const richEditor: Effect.Effect<RichEditorCode> = load.pipe(
 export const loadedRichEditor = (): RichEditorCode | null => code;
 
 /** Loads the editor ahead of its first use; a failed load can be repeated. */
-export const preloadMarkdownTextEditor = (): Promise<unknown> =>
-  Effect.runPromise(load);
+export const preloadMarkdownTextEditor = Effect.asVoid(load);

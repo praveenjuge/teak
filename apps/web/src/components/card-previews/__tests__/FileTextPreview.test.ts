@@ -1,4 +1,6 @@
 import { describe, expect, test } from "bun:test";
+import { it } from "@teak/effect-test";
+import { Effect } from "effect";
 import type { Shown } from "@/__tests__/helpers/page";
 
 const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
@@ -10,9 +12,9 @@ const renderMarkup = (node: Shown) =>
   );
 const renderSource = (code: string, language?: string) =>
   renderMarkup(draw(SourceCode, { code, language: language ?? null }));
-const renderMarkdownFile = async (source: string) => {
+const renderMarkdownFile = Effect.fnUntraced(function* (source: string) {
   const fileUrl = `https://files.test/${encodeURIComponent(source)}`;
-  await prefetchFileTextPreview({
+  yield* requestFileTextPreview({
     cacheKey: fileUrl,
     fetchImpl: (() =>
       Promise.resolve(new Response(source))) as unknown as typeof fetch,
@@ -27,12 +29,12 @@ const renderMarkdownFile = async (source: string) => {
       })
     )
   );
-};
+});
 
 const { renderHtml, draw } = await import("@/__tests__/helpers/page");
 const { FileTextPreview, fileTextProps } = await import("../FileTextPreview");
 const { SourceCode } = await import("../SourceCode");
-const { loadFileTextPreview, prefetchFileTextPreview } = await import(
+const { loadFileTextPreview, requestFileTextPreview } = await import(
   "../fileTextPreviewCache"
 );
 const { grammarFor } = await import("../codeGrammars");
@@ -92,49 +94,57 @@ describe("file text previews", () => {
     expect(markup).toContain("&lt;");
   });
 
-  test("sanitizes Markdown HTML and unsafe links", async () => {
-    const markup = await renderMarkdownFile(
-      "# Safe\n<script>alert(1)</script>\n[bad](javascript:alert(1))"
-    );
-
-    expect(markup).toContain("Safe");
-    expect(markup).not.toContain("<script>");
-    expect(markup).not.toContain('href="javascript:');
-  });
-
-  test("renders MDX as inert Markdown without a source disclosure", async () => {
-    const markup = await renderMarkdownFile(
-      'import Widget from "./Widget"\n\n<Widget />'
-    );
-
-    expect(markup).not.toContain("<summary");
-    expect(markup).not.toContain("<Widget");
-    expect(markup).toContain("Widget");
-  });
-
-  test("cancels unknown-length previews before buffering past the limit", async () => {
-    let cancelled = false;
-    const fetchImpl = () =>
-      Promise.resolve(
-        new Response(
-          new ReadableStream<Uint8Array>({
-            cancel() {
-              cancelled = true;
-            },
-            start(controller) {
-              controller.enqueue(new Uint8Array([65, 66, 67]));
-              controller.enqueue(new Uint8Array([68, 69, 70]));
-            },
-          })
-        )
+  it.live("sanitizes Markdown HTML and unsafe links", () =>
+    Effect.gen(function* () {
+      const markup = yield* renderMarkdownFile(
+        "# Safe\n<script>alert(1)</script>\n[bad](javascript:alert(1))"
       );
 
-    await expect(
-      loadFileTextPreview("https://files.example/source", {
-        fetchImpl: fetchImpl as typeof fetch,
-        maxBytes: 5,
+      expect(markup).toContain("Safe");
+      expect(markup).not.toContain("<script>");
+      expect(markup).not.toContain('href="javascript:');
+    })
+  );
+
+  it.live("renders MDX as inert Markdown without a source disclosure", () =>
+    Effect.gen(function* () {
+      const markup = yield* renderMarkdownFile(
+        'import Widget from "./Widget"\n\n<Widget />'
+      );
+
+      expect(markup).not.toContain("<summary");
+      expect(markup).not.toContain("<Widget");
+      expect(markup).toContain("Widget");
+    })
+  );
+
+  it.live(
+    "cancels unknown-length previews before buffering past the limit",
+    () =>
+      Effect.gen(function* () {
+        let cancelled = false;
+        const fetchImpl = () =>
+          Promise.resolve(
+            new Response(
+              new ReadableStream<Uint8Array>({
+                cancel() {
+                  cancelled = true;
+                },
+                start(controller) {
+                  controller.enqueue(new Uint8Array([65, 66, 67]));
+                  controller.enqueue(new Uint8Array([68, 69, 70]));
+                },
+              })
+            )
+          );
+
+        expect(
+          yield* loadFileTextPreview("https://files.example/source", {
+            fetchImpl: fetchImpl as typeof fetch,
+            maxBytes: 5,
+          })
+        ).toBeNull();
+        expect(cancelled).toBe(true);
       })
-    ).resolves.toBeNull();
-    expect(cancelled).toBe(true);
-  });
+  );
 });

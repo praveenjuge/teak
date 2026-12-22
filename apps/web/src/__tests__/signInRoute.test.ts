@@ -8,6 +8,7 @@ import {
   setSystemTime,
   test,
 } from "bun:test";
+import { it, runTest } from "@teak/effect-test";
 import { sessionEncryption } from "@workos/authkit-session";
 import { Effect, Option } from "effect";
 import { withRequest } from "../server/requestStorage";
@@ -63,10 +64,8 @@ const { workerResponse } = await import("../server/workerRoutes");
 /** Asks the Worker's routes, as `server.ts` does. */
 const visit = (url: string) => {
   const context = { nonce: "", session, timings: new ServerTimings(0) };
-  return Effect.runPromise(
-    withRequest(context, workerResponse(new Request(url), context)).pipe(
-      Effect.map(Option.getOrThrow)
-    )
+  return withRequest(context, workerResponse(new Request(url), context)).pipe(
+    Effect.map(Option.getOrThrow)
   );
 };
 
@@ -101,62 +100,80 @@ describe("WorkOS Initiate login URI", () => {
     ["//evil.example/", "/app/"],
     ["/sign-in", "/app/"],
     ["/sign-up/", "/app/"],
-  ])(
-    "starts an AuthKit sign-in with PKCE (next=%s)",
-    async (next, returnTo) => {
-      const response = await visit(
-        `http://localhost:3142/app/sign-in?next=${encodeURIComponent(next)}`
-      );
-      expect(response.status).toBe(303);
-      expect(response.headers.get("cache-control")).toBe("no-store");
-      const params = authorizeParams(response);
-      expect(Object.fromEntries(params)).toMatchObject({
-        client_id: "client_web123",
-        provider: "authkit",
-        redirect_uri: "http://localhost:3142/app/callback",
-        response_type: "code",
-        screen_hint: "sign-in",
-        code_challenge_method: "S256",
-      });
-      const state = await sessionEncryption.unsealData<{
-        returnPathname: string;
-      }>(params.get("state") ?? "", { password: cookiePassword });
-      expect(state.returnPathname).toBe(returnTo);
-    }
+  ])("starts an AuthKit sign-in with PKCE (next=%s)", (next, returnTo) =>
+    runTest(
+      Effect.scoped(
+        Effect.gen(function* () {
+          const response = yield* visit(
+            `http://localhost:3142/app/sign-in?next=${encodeURIComponent(next)}`
+          );
+          expect(response.status).toBe(303);
+          expect(response.headers.get("cache-control")).toBe("no-store");
+          const params = authorizeParams(response);
+          expect(Object.fromEntries(params)).toMatchObject({
+            client_id: "client_web123",
+            provider: "authkit",
+            redirect_uri: "http://localhost:3142/app/callback",
+            response_type: "code",
+            screen_hint: "sign-in",
+            code_challenge_method: "S256",
+          });
+          const state = yield* Effect.promise(() =>
+            sessionEncryption.unsealData<{
+              returnPathname: string;
+            }>(params.get("state") ?? "", { password: cookiePassword })
+          );
+          expect(state.returnPathname).toBe(returnTo);
+        })
+      )
+    )
   );
 
-  test("binds the sign-in to this browser with a short-lived cookie", async () => {
-    const response = await visit("http://localhost:3142/app/sign-in");
-    const state = authorizeParams(response).get("state") ?? "";
-    expect(session.cookies).toHaveLength(1);
-    expect(session.cookies[0]).toStartWith("wos-auth-verifier-");
-    expect(session.cookies[0]).toContain(`=${encodeURIComponent(state)};`);
-    expect(session.cookies[0]).toContain("HttpOnly");
-  });
+  it.live("binds the sign-in to this browser with a short-lived cookie", () =>
+    Effect.gen(function* () {
+      const response = yield* visit("http://localhost:3142/app/sign-in");
+      const state = authorizeParams(response).get("state") ?? "";
+      expect(session.cookies).toHaveLength(1);
+      expect(session.cookies[0]).toStartWith("wos-auth-verifier-");
+      expect(session.cookies[0]).toContain(`=${encodeURIComponent(state)};`);
+      expect(session.cookies[0]).toContain("HttpOnly");
+    })
+  );
 
-  test("clears sign-ins left unfinished once they pile up", async () => {
-    const names = Array.from(
-      { length: 12 },
-      (_, index) => `wos-auth-verifier-${index.toString(16).padStart(8, "0")}`
-    );
-    session = sessionOf(null, names.map((name) => `${name}=old`).join("; "));
-    await visit("http://localhost:3142/app/sign-in");
-    const [started, ...cleared] = session.cookies;
-    expect(started).not.toContain("Max-Age=0");
-    expect(cleared.map((cookie) => cookie.split("=")[0])).toEqual(names);
-    expect(cleared.every((cookie) => cookie.includes("Max-Age=0"))).toBe(true);
-  });
+  it.live("clears sign-ins left unfinished once they pile up", () =>
+    Effect.gen(function* () {
+      const names = Array.from(
+        { length: 12 },
+        (_, index) => `wos-auth-verifier-${index.toString(16).padStart(8, "0")}`
+      );
+      session = sessionOf(null, names.map((name) => `${name}=old`).join("; "));
+      yield* visit("http://localhost:3142/app/sign-in");
+      const [started, ...cleared] = session.cookies;
+      expect(started).not.toContain("Max-Age=0");
+      expect(cleared.map((cookie) => cookie.split("=")[0])).toEqual(names);
+      expect(cleared.every((cookie) => cookie.includes("Max-Age=0"))).toBe(
+        true
+      );
+    })
+  );
 
   // A signed-in visit with a protocol-relative next goes home: sign-in-entry's
   // end-to-end spec.
 
   test.each(["/sign-in?renew=1&next=%2Fsettings", "/sign-in?reauth=1"])(
     "lets a signed-in visit to %s start AuthKit",
-    async (path) => {
-      session = sessionOf({ id: "user_test" });
-      const response = await visit(`http://localhost:3142/app${path}`);
-      expect(authorizeParams(response).get("screen_hint")).toBe("sign-in");
-    }
+    (path) =>
+      runTest(
+        Effect.scoped(
+          Effect.gen(function* () {
+            session = sessionOf({ id: "user_test" });
+            const response = yield* visit(`http://localhost:3142/app${path}`);
+            expect(authorizeParams(response).get("screen_hint")).toBe(
+              "sign-in"
+            );
+          })
+        )
+      )
   );
 });
 
@@ -182,49 +199,65 @@ const authMode = (signupsDisabled: boolean) =>
   }) as typeof fetch;
 
 describe("WorkOS sign-up route", () => {
-  test("starts AuthKit on the sign-up screen", async () => {
-    globalThis.fetch = authMode(false);
-    const response = await visit(
-      "http://localhost:3142/app/sign-up?next=%2Fsettings"
-    );
-    expect(response.status).toBe(303);
-    const params = authorizeParams(response);
-    expect(params.get("screen_hint")).toBe("sign-up");
-    expect(params.get("client_id")).toBe("client_web123");
-  });
+  it.live("starts AuthKit on the sign-up screen", () =>
+    Effect.gen(function* () {
+      globalThis.fetch = authMode(false);
+      const response = yield* visit(
+        "http://localhost:3142/app/sign-up?next=%2Fsettings"
+      );
+      expect(response.status).toBe(303);
+      const params = authorizeParams(response);
+      expect(params.get("screen_hint")).toBe("sign-up");
+      expect(params.get("client_id")).toBe("client_web123");
+    })
+  );
 
   test.each([
     ["sign-ups are paused", authMode(true)],
     ["the pause flag can't be read", offline],
-  ])("opens the sign-in screen when %s", async (_name, fetchImpl) => {
-    globalThis.fetch = fetchImpl;
-    const response = await visit("http://localhost:3142/app/sign-up");
-    expect(response.status).toBe(303);
-    expect(authorizeParams(response).get("screen_hint")).toBe("sign-in");
-  });
+  ])("opens the sign-in screen when %s", (_name, fetchImpl) =>
+    runTest(
+      Effect.scoped(
+        Effect.gen(function* () {
+          globalThis.fetch = fetchImpl;
+          const response = yield* visit("http://localhost:3142/app/sign-up");
+          expect(response.status).toBe(303);
+          expect(authorizeParams(response).get("screen_hint")).toBe("sign-in");
+        })
+      )
+    )
+  );
 
-  test("reads the pause switch at most once a minute", async () => {
-    globalThis.fetch = authMode(false);
-    authModeReads = 0;
-    await visit("http://localhost:3142/app/sign-up");
-    setSystemTime(clock + 30_000);
-    await visit("http://localhost:3142/app/sign-up");
-    expect(authModeReads).toBe(1);
-    setSystemTime(clock + 61_000);
-    await visit("http://localhost:3142/app/sign-up");
-    expect(authModeReads).toBe(2);
-  });
+  it.live("reads the pause switch at most once a minute", () =>
+    Effect.gen(function* () {
+      globalThis.fetch = authMode(false);
+      authModeReads = 0;
+      yield* visit("http://localhost:3142/app/sign-up");
+      setSystemTime(clock + 30_000);
+      yield* visit("http://localhost:3142/app/sign-up");
+      expect(authModeReads).toBe(1);
+      setSystemTime(clock + 61_000);
+      yield* visit("http://localhost:3142/app/sign-up");
+      expect(authModeReads).toBe(2);
+    })
+  );
 });
 
 describe("sign-in after a failed callback", () => {
-  test("asks for credentials again", async () => {
-    const response = await visit("http://localhost:3142/app/sign-in?reauth=1");
-    expect(authorizeParams(response).get("max_age")).toBe("0");
-  });
-  test("ordinary sign-ins reuse the AuthKit session", async () => {
-    const response = await visit("http://localhost:3142/app/sign-in");
-    expect(authorizeParams(response).has("max_age")).toBe(false);
-  });
+  it.live("asks for credentials again", () =>
+    Effect.gen(function* () {
+      const response = yield* visit(
+        "http://localhost:3142/app/sign-in?reauth=1"
+      );
+      expect(authorizeParams(response).get("max_age")).toBe("0");
+    })
+  );
+  it.live("ordinary sign-ins reuse the AuthKit session", () =>
+    Effect.gen(function* () {
+      const response = yield* visit("http://localhost:3142/app/sign-in");
+      expect(authorizeParams(response).has("max_age")).toBe(false);
+    })
+  );
 });
 
 afterAll(() => {

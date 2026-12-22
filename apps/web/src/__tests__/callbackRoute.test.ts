@@ -7,6 +7,7 @@ import {
   spyOn,
   test,
 } from "bun:test";
+import { it, runTest } from "@teak/effect-test";
 import { Effect, Option } from "effect";
 
 const originalFetch = globalThis.fetch;
@@ -36,12 +37,10 @@ const { workerResponse } = await import("../server/workerRoutes");
 
 const callback = (url: string, cookie?: string) => {
   const request = new Request(url, { headers: cookie ? { cookie } : {} });
-  return Effect.runPromise(
-    workerResponse(request, {
-      nonce: "",
-      session: new RequestSession(request),
-    }).pipe(Effect.map(Option.getOrThrow))
-  );
+  return workerResponse(request, {
+    nonce: "",
+    session: new RequestSession(request),
+  }).pipe(Effect.map(Option.getOrThrow));
 };
 
 // AuthKit verifies the access token against the client's JWKS on callback, so
@@ -123,27 +122,29 @@ const network = ((input: RequestInfo | URL) => {
 
 // Starts a real AuthKit sign-in, as /sign-in does, so the callback gets a
 // state bound to its PKCE cookie.
-async function startedSignIn() {
-  const { redirectUri } = configureWorkos();
-  const started = await authkit.createSignIn(undefined, {
-    redirectUri,
-    returnPathname: "/app/settings?tab=account",
-  });
+const startedSignIn = Effect.fnUntraced(function* () {
+  const { redirectUri } = yield* configureWorkos;
+  const started = yield* Effect.promise(() =>
+    authkit.createSignIn(undefined, {
+      redirectUri,
+      returnPathname: "/app/settings?tab=account",
+    })
+  );
   const state = new URL(started.url).searchParams.get("state") ?? "";
   const cookie =
     setCookiesIn(started.headers)
       .find((value) => value.startsWith("wos-auth-verifier-"))
       ?.split(";")[0] ?? "";
   return { state, cookie };
-}
+});
 
-const finishSignIn = async () => {
-  const { state, cookie } = await startedSignIn();
-  return callback(
+const finishSignIn = Effect.fnUntraced(function* () {
+  const { state, cookie } = yield* startedSignIn();
+  return yield* callback(
     `http://localhost:3142/app/callback?code=code_test&state=${encodeURIComponent(state)}`,
     cookie
   );
-};
+});
 
 const setCookie = (response: Response, name: string) =>
   response.headers.getSetCookie().find((value) => value.startsWith(`${name}=`));
@@ -158,72 +159,88 @@ afterEach(() => {
 });
 
 describe("sign-in callback", () => {
-  test("returns to the deep link with a session the next request can open", async () => {
-    const response = await finishSignIn();
-    expect(response.status).toBe(307);
-    expect(response.headers.get("location")).toBe(
-      "http://localhost:3142/app/settings?tab=account"
-    );
-    expect(setCookie(response, "teak_session_hint")).toStartWith(
-      "teak_session_hint=1;"
-    );
-    const session = setCookie(response, "wos-session");
-    expect(session).toContain("HttpOnly");
-    expect(session).toContain("SameSite=Lax");
-    expect(
-      response.headers
-        .getSetCookie()
-        .some(
-          (cookie) =>
-            cookie.startsWith("wos-auth-verifier-") &&
-            cookie.includes("Max-Age=0")
-        )
-    ).toBe(true);
-    const { auth } = await authkit.withAuth(
-      new Request("http://localhost:3142/app/settings", {
-        headers: { cookie: session?.split(";")[0] ?? "" },
+  it.live(
+    "returns to the deep link with a session the next request can open",
+    () =>
+      Effect.gen(function* () {
+        const response = yield* finishSignIn();
+        expect(response.status).toBe(307);
+        expect(response.headers.get("location")).toBe(
+          "http://localhost:3142/app/settings?tab=account"
+        );
+        expect(setCookie(response, "teak_session_hint")).toStartWith(
+          "teak_session_hint=1;"
+        );
+        const session = setCookie(response, "wos-session");
+        expect(session).toContain("HttpOnly");
+        expect(session).toContain("SameSite=Lax");
+        expect(
+          response.headers
+            .getSetCookie()
+            .some(
+              (cookie) =>
+                cookie.startsWith("wos-auth-verifier-") &&
+                cookie.includes("Max-Age=0")
+            )
+        ).toBe(true);
+        const { auth } = yield* Effect.promise(() =>
+          authkit.withAuth(
+            new Request("http://localhost:3142/app/settings", {
+              headers: { cookie: session?.split(";")[0] ?? "" },
+            })
+          )
+        );
+        expect(auth.user?.id).toBe("user_test");
+        expect(auth.sessionId).toBe("session_test");
       })
-    );
-    expect(auth.user?.id).toBe("user_test");
-    expect(auth.sessionId).toBe("session_test");
-  });
+  );
 
-  test("clears only the pending verifier if the user cancels sign-in", async () => {
-    const { state, cookie } = await startedSignIn();
-    const response = await callback(
-      `http://localhost:3142/app/callback?error=access_denied&state=${encodeURIComponent(state)}`,
-      cookie
-    );
-    expect(reached).toEqual([]);
-    expect(response.headers.get("location")).toBe(
-      "http://localhost:3142/app/sign-in?reauth=1"
-    );
-    expect(response.headers.getSetCookie()).toHaveLength(1);
-    expect(setCookie(response, cookie.split("=")[0])).toContain("Max-Age=0");
-  });
-
-  test("remembers how the account signed in, for its first ensureUser", async () => {
-    authenticationMethod = "GoogleOAuth";
-    const method = setCookie(await finishSignIn(), "teak_auth_method");
-    expect(method).toStartWith("teak_auth_method=GoogleOAuth;");
-    expect(method).toContain("Max-Age=600");
-  });
-
-  test("sends a bare /callback to sign-in without logging a failure", async () => {
-    const error = spyOn(console, "error").mockImplementation(() => undefined);
-    try {
-      const response = await callback("http://localhost:3142/app/callback");
-      expect(reached).toEqual([]);
-      expect(error).not.toHaveBeenCalled();
-      expect(response.status).toBe(302);
-      expect(response.headers.get("location")).toBe(
-        "http://localhost:3142/app/sign-in"
+  it.live("clears only the pending verifier if the user cancels sign-in", () =>
+    Effect.gen(function* () {
+      const { state, cookie } = yield* startedSignIn();
+      const response = yield* callback(
+        `http://localhost:3142/app/callback?error=access_denied&state=${encodeURIComponent(state)}`,
+        cookie
       );
-      expect(response.headers.getSetCookie()).toEqual([]);
-    } finally {
-      error.mockRestore();
-    }
-  });
+      expect(reached).toEqual([]);
+      expect(response.headers.get("location")).toBe(
+        "http://localhost:3142/app/sign-in?reauth=1"
+      );
+      expect(response.headers.getSetCookie()).toHaveLength(1);
+      expect(setCookie(response, cookie.split("=")[0])).toContain("Max-Age=0");
+    })
+  );
+
+  it.live("remembers how the account signed in, for its first ensureUser", () =>
+    Effect.gen(function* () {
+      authenticationMethod = "GoogleOAuth";
+      const method = setCookie(yield* finishSignIn(), "teak_auth_method");
+      expect(method).toStartWith("teak_auth_method=GoogleOAuth;");
+      expect(method).toContain("Max-Age=600");
+    })
+  );
+
+  it.live("sends a bare /callback to sign-in without logging a failure", () =>
+    Effect.gen(function* () {
+      const error = spyOn(console, "error").mockImplementation(() => undefined);
+      yield* Effect.gen(function* () {
+        const response = yield* callback("http://localhost:3142/app/callback");
+        expect(reached).toEqual([]);
+        expect(error).not.toHaveBeenCalled();
+        expect(response.status).toBe(302);
+        expect(response.headers.get("location")).toBe(
+          "http://localhost:3142/app/sign-in"
+        );
+        expect(response.headers.getSetCookie()).toEqual([]);
+      }).pipe(
+        Effect.ensuring(
+          Effect.sync(() => {
+            error.mockRestore();
+          })
+        )
+      );
+    })
+  );
 
   test.each([
     ["no state (reset email return)", "?code=reset", undefined],
@@ -235,37 +252,48 @@ describe("sign-in callback", () => {
     ],
   ])(
     "restarts sign-in without redeeming the code: %s",
-    async (_name, query, cookie) => {
-      const error = spyOn(console, "error").mockImplementation(() => undefined);
-      try {
-        const response = await callback(
-          `http://localhost:3142/app/callback${query}`,
-          cookie
-        );
-        // The SDK catches upstream failures, so this checks the calls: no
-        // code exchange may reach WorkOS.
-        expect(reached).toEqual([]);
-        expect(response.status).toBe(302);
-        expect(response.headers.get("location")).toBe(
-          "http://localhost:3142/app/sign-in?reauth=1"
-        );
-        expect(setCookie(response, "wos-session")).toBeUndefined();
-        expect(setCookie(response, "teak_session_hint")).toBeUndefined();
-        if (query.includes("state=")) {
-          expect(
-            response.headers
-              .getSetCookie()
-              .some(
-                (value) =>
-                  value.startsWith("wos-auth-verifier-") &&
-                  value.includes("Max-Age=0")
+    (_name, query, cookie) =>
+      runTest(
+        Effect.scoped(
+          Effect.gen(function* () {
+            const error = spyOn(console, "error").mockImplementation(
+              () => undefined
+            );
+            yield* Effect.gen(function* () {
+              const response = yield* callback(
+                `http://localhost:3142/app/callback${query}`,
+                cookie
+              );
+              // The SDK catches upstream failures, so this checks the calls: no
+              // code exchange may reach WorkOS.
+              expect(reached).toEqual([]);
+              expect(response.status).toBe(302);
+              expect(response.headers.get("location")).toBe(
+                "http://localhost:3142/app/sign-in?reauth=1"
+              );
+              expect(setCookie(response, "wos-session")).toBeUndefined();
+              expect(setCookie(response, "teak_session_hint")).toBeUndefined();
+              if (query.includes("state=")) {
+                expect(
+                  response.headers
+                    .getSetCookie()
+                    .some(
+                      (value) =>
+                        value.startsWith("wos-auth-verifier-") &&
+                        value.includes("Max-Age=0")
+                    )
+                ).toBe(true);
+              }
+            }).pipe(
+              Effect.ensuring(
+                Effect.sync(() => {
+                  error.mockRestore();
+                })
               )
-          ).toBe(true);
-        }
-      } finally {
-        error.mockRestore();
-      }
-    }
+            );
+          })
+        )
+      )
   );
 });
 

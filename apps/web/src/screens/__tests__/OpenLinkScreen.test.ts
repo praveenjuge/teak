@@ -1,6 +1,8 @@
-import { afterEach, beforeEach, describe, expect, jest, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, jest } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
+import { it } from "@teak/effect-test";
 import { configureAnalytics, resetAnalytics } from "@teak/shared/analytics";
+import { Effect } from "effect";
 import type { Page } from "@/__tests__/helpers/page";
 
 if (!GlobalRegistrator.isRegistered) {
@@ -48,24 +50,28 @@ beforeEach(() => {
   });
 });
 
-afterEach(async () => {
-  await act(() => root?.close());
-  root = undefined;
-  document.body.innerHTML = "";
-  window.location.replace = realReplace;
-  replaced.length = 0;
-  events.length = 0;
-  checkedIds.length = 0;
-  transport.reset();
-  cardAnswer = CARD;
-  checkAnswer = () => new Promise(() => undefined);
-  resetAnalytics();
-  jest.useRealTimers();
-});
+afterEach(() =>
+  Effect.runPromise(
+    Effect.gen(function* () {
+      yield* act(() => root?.close());
+      root = undefined;
+      document.body.innerHTML = "";
+      window.location.replace = realReplace;
+      replaced.length = 0;
+      events.length = 0;
+      checkedIds.length = 0;
+      transport.reset();
+      cardAnswer = CARD;
+      checkAnswer = () => new Promise(() => undefined);
+      resetAnalytics();
+      jest.useRealTimers();
+    })
+  )
+);
 
 const settle = () => transport.settle();
 
-const open = async (answer: () => Promise<unknown>) => {
+const open = Effect.fnUntraced(function* (answer: () => Promise<unknown>) {
   const router = testRouter("/open/k1");
   transport.client.registry.set(routerAtom, router.router);
   checkAnswer = answer;
@@ -73,125 +79,155 @@ const open = async (answer: () => Promise<unknown>) => {
   container = document.createElement("div");
   document.body.append(container);
   root = openPage(container, transport.client);
-  await act(async () => {
-    root?.show(
-      draw(OpenLinkScreen, { cardId: "k1" }, undefined, { head: true })
-    );
-    await Promise.resolve();
-  });
-  await act(settle);
+  yield* act(() =>
+    Effect.gen(function* () {
+      root?.show(
+        draw(OpenLinkScreen, { cardId: "k1" }, undefined, { head: true })
+      );
+      yield* Effect.promise(() => Promise.resolve());
+    })
+  );
+  yield* act(settle);
   return router;
-};
+});
 
 describe("opening a link card's page", () => {
-  test("goes on to the original when the page is alive, and says so to analytics", async () => {
-    await open(() =>
-      Promise.resolve({
-        target: "original",
-        url: ORIGINAL,
-        outcome: "alive",
-        reason: "ok",
+  it.live(
+    "goes on to the original when the page is alive, and says so to analytics",
+    () =>
+      Effect.gen(function* () {
+        yield* open(() =>
+          Promise.resolve({
+            target: "original",
+            url: ORIGINAL,
+            outcome: "alive",
+            reason: "ok",
+          })
+        );
+        expect(checkedIds).toEqual(["k1"]);
+        expect(replaced).toEqual([ORIGINAL]);
+        expect(events).toEqual([
+          ["dead_link_checked", { outcome: "alive", reason: "ok" }],
+        ]);
       })
-    );
-    expect(checkedIds).toEqual(["k1"]);
-    expect(replaced).toEqual([ORIGINAL]);
-    expect(events).toEqual([
-      ["dead_link_checked", { outcome: "alive", reason: "ok" }],
-    ]);
-  });
+  );
 
-  test("an unavailable card links back to the library and updates the tab title", async () => {
-    cardAnswer = null;
-    const router = await open(() => Promise.resolve({ target: "unavailable" }));
-    expect(document.title).toContain("Card not available");
-    expect(container.querySelector("h1")?.textContent).toBe(
-      "This card isn’t available."
-    );
-    const back = container.querySelector("a");
-    expect(back?.getAttribute("href")).toBe("/app/");
-    await act(() => back?.click());
-    expect(router.pathname()).toBe("/");
-    expect(replaced).toEqual([]);
-  });
+  it.live(
+    "an unavailable card links back to the library and updates the tab title",
+    () =>
+      Effect.gen(function* () {
+        cardAnswer = null;
+        const router = yield* open(() =>
+          Promise.resolve({ target: "unavailable" })
+        );
+        expect(document.title).toContain("Card not available");
+        expect(container.querySelector("h1")?.textContent).toBe(
+          "This card isn’t available."
+        );
+        const back = container.querySelector("a");
+        expect(back?.getAttribute("href")).toBe("/app/");
+        yield* act(() => back?.click());
+        expect(router.pathname()).toBe("/");
+        expect(replaced).toEqual([]);
+      })
+  );
 
-  test("an address that isn't safe to open is never opened", async () => {
-    const unsafe = { target: "original", url: "javascript:alert(1)" };
-    await open(() => Promise.resolve(unsafe));
-    expect(replaced).toEqual([ORIGINAL]);
-  });
+  it.live("an address that isn't safe to open is never opened", () =>
+    Effect.gen(function* () {
+      const unsafe = { target: "original", url: "javascript:alert(1)" };
+      yield* open(() => Promise.resolve(unsafe));
+      expect(replaced).toEqual([ORIGINAL]);
+    })
+  );
 
-  test("a card without a safe address says it isn't available", async () => {
-    cardAnswer = { ...CARD, url: "javascript:alert(1)" };
-    await open(() => Promise.reject(new Error("network")));
-    expect(container.querySelector("h1")?.textContent).toBe(
-      "This card isn’t available."
-    );
-    expect(replaced).toEqual([]);
-  });
+  it.live("a card without a safe address says it isn't available", () =>
+    Effect.gen(function* () {
+      cardAnswer = { ...CARD, url: "javascript:alert(1)" };
+      yield* open(() => Promise.reject(new Error("network")));
+      expect(container.querySelector("h1")?.textContent).toBe(
+        "This card isn’t available."
+      );
+      expect(replaced).toEqual([]);
+    })
+  );
 
-  test("goes on to the original when the check fails", async () => {
-    await open(() => Promise.reject(new Error("network")));
-    expect(replaced).toEqual([ORIGINAL]);
-  });
+  it.live("goes on to the original when the check fails", () =>
+    Effect.gen(function* () {
+      yield* open(() => Promise.reject(new Error("network")));
+      expect(replaced).toEqual([ORIGINAL]);
+    })
+  );
 });
 
 describe("a slow check", () => {
-  test("shows the site, then a way to the original, then opens it at the limit", async () => {
-    jest.useFakeTimers();
-    await open(() => new Promise(() => undefined));
-    expect(container.textContent).toContain("Opening example.com…");
-    expect(container.textContent).not.toContain("Open the original now");
+  it.live(
+    "shows the site, then a way to the original, then opens it at the limit",
+    () =>
+      Effect.gen(function* () {
+        jest.useFakeTimers();
+        yield* open(() => new Promise(() => undefined));
+        expect(container.textContent).toContain("Opening example.com…");
+        expect(container.textContent).not.toContain("Open the original now");
 
-    await act(() => jest.advanceTimersByTime(OPEN_LINK_SLOW_MS));
-    const now = [...container.querySelectorAll("a")].find(
-      (anchor) => anchor.textContent === "Open the original now"
-    );
-    expect(now?.getAttribute("href")).toBe(ORIGINAL);
-    expect(replaced).toEqual([]);
+        yield* act(() => jest.advanceTimersByTime(OPEN_LINK_SLOW_MS));
+        const now = [...container.querySelectorAll("a")].find(
+          (anchor) => anchor.textContent === "Open the original now"
+        );
+        expect(now?.getAttribute("href")).toBe(ORIGINAL);
+        expect(replaced).toEqual([]);
 
-    await act(() =>
-      jest.advanceTimersByTime(OPEN_LINK_LIMIT_MS - OPEN_LINK_SLOW_MS)
-    );
-    expect(replaced).toEqual([ORIGINAL]);
-  });
+        yield* act(() =>
+          jest.advanceTimersByTime(OPEN_LINK_LIMIT_MS - OPEN_LINK_SLOW_MS)
+        );
+        expect(replaced).toEqual([ORIGINAL]);
+      })
+  );
 
-  test("opens the original immediately on click and only once at the timeout", async () => {
-    jest.useFakeTimers();
-    await open(() => new Promise(() => undefined));
-    const favicon = container.querySelector("img");
-    expect(favicon).not.toBeNull();
-    await act(() => {
-      favicon?.dispatchEvent(new Event("error"));
-    });
-    expect(container.querySelector("p svg")).not.toBeNull();
-    await act(() => jest.advanceTimersByTime(OPEN_LINK_SLOW_MS));
-    await act(() => container.querySelector("a")?.click());
-    expect(replaced).toEqual([ORIGINAL]);
-    await act(() => jest.advanceTimersByTime(OPEN_LINK_LIMIT_MS));
-    expect(replaced).toEqual([ORIGINAL]);
-  });
+  it.live(
+    "opens the original immediately on click and only once at the timeout",
+    () =>
+      Effect.gen(function* () {
+        jest.useFakeTimers();
+        yield* open(() => new Promise(() => undefined));
+        const favicon = container.querySelector("img");
+        expect(favicon).not.toBeNull();
+        yield* act(() => {
+          favicon?.dispatchEvent(new Event("error"));
+        });
+        expect(container.querySelector("p svg")).not.toBeNull();
+        yield* act(() => jest.advanceTimersByTime(OPEN_LINK_SLOW_MS));
+        yield* act(() => container.querySelector("a")?.click());
+        expect(replaced).toEqual([ORIGINAL]);
+        yield* act(() => jest.advanceTimersByTime(OPEN_LINK_LIMIT_MS));
+        expect(replaced).toEqual([ORIGINAL]);
+      })
+  );
 
-  test("an answer that arrives after the limit changes nothing", async () => {
-    jest.useFakeTimers();
-    let answer: (value: unknown) => void = () => undefined;
-    await open(
-      () =>
-        new Promise((resolve) => {
-          answer = resolve;
+  it.live("an answer that arrives after the limit changes nothing", () =>
+    Effect.gen(function* () {
+      jest.useFakeTimers();
+      let answer: (value: unknown) => void = () => undefined;
+      yield* open(
+        () =>
+          new Promise((resolve) => {
+            answer = resolve;
+          })
+      );
+      yield* act(() => jest.advanceTimersByTime(OPEN_LINK_LIMIT_MS));
+      yield* act(() =>
+        Effect.gen(function* () {
+          answer({
+            target: "archive",
+            url: ORIGINAL,
+            capturedAt: 1,
+            kind: "full",
+            outcome: "dead",
+          });
+          yield* Effect.promise(() => Promise.resolve());
         })
-    );
-    await act(() => jest.advanceTimersByTime(OPEN_LINK_LIMIT_MS));
-    await act(async () => {
-      answer({
-        target: "archive",
-        url: ORIGINAL,
-        capturedAt: 1,
-        kind: "full",
-        outcome: "dead",
-      });
-      await Promise.resolve();
-    });
-    expect(replaced).toEqual([ORIGINAL]);
-    expect(container.querySelector("h1")).toBeNull();
-  });
+      );
+      expect(replaced).toEqual([ORIGINAL]);
+      expect(container.querySelector("h1")).toBeNull();
+    })
+  );
 });

@@ -1,5 +1,7 @@
-import { afterAll, afterEach, expect, test } from "bun:test";
+import { afterAll, afterEach, expect } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
+import { it } from "@teak/effect-test";
+import { Effect } from "effect";
 import type { Page } from "@/__tests__/helpers/page";
 
 if (!GlobalRegistrator.isRegistered) {
@@ -16,18 +18,26 @@ const { CommandPalette } = await import("../CommandPalette");
 const transport = await createAppTransport();
 let root: Page | undefined;
 
-afterEach(async () => {
-  await act(() => root?.close());
-  root = undefined;
-  document.body.innerHTML = "";
-  transport.reset();
-});
+afterEach(() =>
+  Effect.runPromise(
+    Effect.gen(function* () {
+      yield* act(() => root?.close());
+      root = undefined;
+      document.body.innerHTML = "";
+      transport.reset();
+    })
+  )
+);
 
-afterAll(async () => {
-  await GlobalRegistrator.unregister();
-});
+afterAll(() =>
+  Effect.runPromise(
+    Effect.gen(function* () {
+      yield* Effect.promise(() => GlobalRegistrator.unregister());
+    })
+  )
+);
 
-const openPalette = async () => {
+const openPalette = Effect.fnUntraced(function* () {
   transport.seed("listFolders", { items: [{ id: "f1", name: "Reading" }] });
   const router = testRouter("/tags");
   transport.client.registry.set(routerAtom, router.router);
@@ -39,52 +49,66 @@ const openPalette = async () => {
     document.body.appendChild(document.createElement("div")),
     transport.client
   );
-  await act(() => root?.show(draw(CommandPalette, {})));
-  await act(transport.settle);
+  yield* act(() => root?.show(draw(CommandPalette, {})));
+  yield* act(transport.settle);
   return router;
-};
+});
 
 const rows = () =>
   [...document.querySelectorAll('[data-slot="command-item"]')].map(
     (row) => row.textContent
   );
 
-const type = async (words: string) => {
+const type = Effect.fnUntraced(function* (words: string) {
   const input = document.querySelector<HTMLInputElement>(
     '[data-slot="command-input"]'
   );
-  await act(async () => {
-    if (input) {
-      input.value = words;
-      input.dispatchEvent(new InputEvent("input", { bubbles: true }));
-    }
-    await transport.settle();
-  });
-};
-
-test("typing narrows the rows at once and finds cards after a pause", async () => {
-  await openPalette();
-  expect(rows().join()).toContain("Reading");
-  transport.seed("listLibraryCards", {
-    items: [{ id: "c1", metadataTitle: "Rust book", type: "link" }],
-    pageInfo: { hasMore: false, nextCursor: null },
-  });
-  await type("rust");
-  expect(rows().join()).not.toContain("Reading");
-  expect(document.querySelector('[role="status"]')).not.toBeNull();
-  await act(() => Bun.sleep(400));
-  expect(rows().join()).toContain("Rust book");
+  yield* act(() =>
+    Effect.gen(function* () {
+      if (input) {
+        input.value = words;
+        input.dispatchEvent(new InputEvent("input", { bubbles: true }));
+      }
+      yield* transport.settle();
+    })
+  );
 });
 
-test("picking a row closes the palette, and its command runs once it closed", async () => {
-  const router = await openPalette();
-  await type("reading");
-  const row = document.querySelector<HTMLElement>('[data-slot="command-item"]');
-  await act(async () => {
-    row?.click();
-    await transport.settle();
-  });
-  expect(transport.client.registry.get(shortcutOverlaysAtom).open).toBeNull();
-  await act(() => Bun.sleep(300));
-  expect(router.pathname()).toBe("/f/f1");
-});
+it.live("typing narrows the rows at once and finds cards after a pause", () =>
+  Effect.gen(function* () {
+    yield* openPalette();
+    expect(rows().join()).toContain("Reading");
+    transport.seed("listLibraryCards", {
+      items: [{ id: "c1", metadataTitle: "Rust book", type: "link" }],
+      pageInfo: { hasMore: false, nextCursor: null },
+    });
+    yield* type("rust");
+    expect(rows().join()).not.toContain("Reading");
+    expect(document.querySelector('[role="status"]')).not.toBeNull();
+    yield* act(() => Effect.sleep(400));
+    expect(rows().join()).toContain("Rust book");
+  })
+);
+
+it.live(
+  "picking a row closes the palette, and its command runs once it closed",
+  () =>
+    Effect.gen(function* () {
+      const router = yield* openPalette();
+      yield* type("reading");
+      const row = document.querySelector<HTMLElement>(
+        '[data-slot="command-item"]'
+      );
+      yield* act(() =>
+        Effect.gen(function* () {
+          row?.click();
+          yield* transport.settle();
+        })
+      );
+      expect(
+        transport.client.registry.get(shortcutOverlaysAtom).open
+      ).toBeNull();
+      yield* act(() => Effect.sleep(300));
+      expect(router.pathname()).toBe("/f/f1");
+    })
+);

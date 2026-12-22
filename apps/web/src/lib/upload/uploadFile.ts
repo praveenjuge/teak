@@ -100,7 +100,7 @@ export interface FileUploadInput {
   file: File;
   messages: FileUploadMessages;
   options: { additionalMetadata?: AdditionalFileMetadata; content?: string };
-  report: (progress: number) => void;
+  report: (progress: number) => Effect.Effect<void>;
 }
 
 export type FileUploadOutcome =
@@ -217,11 +217,11 @@ const fileUpload = Effect.fn("upload.file")(function* ({
       );
     }
     uploadKey = signed.uploadKey;
-    report(25);
+    yield* report(25);
     const response = yield* putUpload(signed.uploadUrl, file, fileType);
     fileEtag = uploadEtag(response);
   }
-  report(75);
+  yield* report(75);
 
   const finalized = yield* uploadStep("finalizeUploadedCard", () =>
     finalizeUploadedCard({

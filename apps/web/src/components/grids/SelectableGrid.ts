@@ -1,5 +1,5 @@
 import type { BulkCardAction } from "@teak/shared/bulkCardActions";
-import { Effect, Schema } from "effect";
+import { Schema } from "effect";
 import * as Component from "effect/ui/Component";
 import * as Html from "effect/ui/html/Html";
 import * as Mount from "effect/ui/Mount";
@@ -9,6 +9,7 @@ import type { CardActionId, SelectionAction } from "@/lib/cardActions";
 import type { CardGridSource } from "@/lib/cardRunner";
 import type { ClientCard } from "@/lib/cardTypes";
 import { I18n } from "@/lib/i18n";
+import { loadPart } from "@/lib/loadPart";
 import { TileCard } from "../cards/CardTile";
 import {
   LazyCardFolders,
@@ -30,27 +31,21 @@ import {
 import { GridKey, GridKeys } from "./gridKeyListener";
 
 const BulkActionBar = Component.lazy("BulkActionBar", () =>
-  Effect.runPromise(
-    Effect.map(
-      Effect.promise(() => import("../selection/BulkActionBar")),
-      (module) => module.BulkActionBar
-    )
+  loadPart(
+    () => import("../selection/BulkActionBar"),
+    (module) => module.BulkActionBar
   )
 );
 const BulkTagsDialog = Component.lazy("BulkTagsDialog", () =>
-  Effect.runPromise(
-    Effect.map(
-      Effect.promise(() => import("../selection/BulkTagsDialog")),
-      (module) => module.BulkTagsDialog
-    )
+  loadPart(
+    () => import("../selection/BulkTagsDialog"),
+    (module) => module.BulkTagsDialog
   )
 );
 const FolderPicker = Component.lazy("FolderPicker", () =>
-  Effect.runPromise(
-    Effect.map(
-      Effect.promise(() => import("../folders/FolderPicker")),
-      (module) => module.FolderPicker
-    )
+  loadPart(
+    () => import("../folders/FolderPicker"),
+    (module) => module.FolderPicker
   )
 );
 const MAX_SUGGESTED_TAGS = 40;

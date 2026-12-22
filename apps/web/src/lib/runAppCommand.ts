@@ -1,4 +1,5 @@
 import { Effect } from "effect";
+import * as Atom from "effect/reactivity/Atom";
 import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import type { AppActionId } from "./appCommands";
 import { appSearchParams } from "./appSearch";
@@ -22,9 +23,9 @@ import {
 import { signOutOnce } from "./signOutOnce";
 import { resolveTheme } from "./theme";
 import {
-  readThemePreference,
   setThemePreference,
   systemPrefersDark,
+  themeAtom,
 } from "./themePreference";
 
 const open = (href: string) =>
@@ -50,11 +51,12 @@ const newNote = Effect.suspend(() => {
  * Flips light and dark. Flipping back to what the system uses goes back to
  * following the system, so one toggle never turns "System" off for good.
  */
-const toggleTheme = Effect.sync(() => {
+const toggleTheme = Effect.flatMap(Atom.get(themeAtom), (preference) => {
   const dark = systemPrefersDark();
-  const next =
-    resolveTheme(readThemePreference(), dark) === "dark" ? "light" : "dark";
-  setThemePreference(next === resolveTheme("system", dark) ? "system" : next);
+  const next = resolveTheme(preference, dark) === "dark" ? "light" : "dark";
+  return setThemePreference(
+    next === resolveTheme("system", dark) ? "system" : next
+  );
 });
 
 const actions: Record<

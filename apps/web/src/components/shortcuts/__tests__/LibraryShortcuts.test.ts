@@ -1,5 +1,7 @@
-import { afterAll, afterEach, expect, mock, test } from "bun:test";
+import { afterAll, afterEach, expect, mock } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
+import { it } from "@teak/effect-test";
+import { Effect } from "effect";
 import type { Page } from "@/__tests__/helpers/page";
 
 if (!GlobalRegistrator.isRegistered) {
@@ -23,70 +25,90 @@ await import("../ShortcutsSheet");
 
 let root: Page | undefined;
 
-afterEach(async () => {
-  await act(() => root?.close());
-  root = undefined;
-  document.body.innerHTML = "";
-});
+afterEach(() =>
+  Effect.runPromise(
+    Effect.gen(function* () {
+      yield* act(() => root?.close());
+      root = undefined;
+      document.body.innerHTML = "";
+    })
+  )
+);
 
-afterAll(async () => {
-  await GlobalRegistrator.unregister();
-});
+afterAll(() =>
+  Effect.runPromise(
+    Effect.gen(function* () {
+      yield* Effect.promise(() => GlobalRegistrator.unregister());
+    })
+  )
+);
 
-async function renderShortcuts() {
-  const transport = await createAppTransport();
+const renderShortcuts = Effect.fnUntraced(function* () {
+  const transport = yield* Effect.promise(() => createAppTransport());
   const router = testRouter("/tags");
   transport.client.registry.set(routerAtom, router.router);
   root = openPage(
     document.body.appendChild(document.createElement("div")),
     transport.client
   );
-  await act(() => {
+  yield* act(() => {
     root?.run(shortcutServices);
     root?.show(draw(LibraryShortcuts, {}));
   });
   return () => router.pathname();
-}
+});
 
 const press = (key: string, modifier = false) =>
-  act(async () => {
-    const apple = isApplePlatform();
-    (document.activeElement ?? document.body).dispatchEvent(
-      new KeyboardEvent("keydown", {
-        bubbles: true,
-        cancelable: true,
-        ctrlKey: modifier && !apple,
-        key,
-        metaKey: modifier && apple,
-      })
-    );
-    await Bun.sleep(50);
-  });
+  act(() =>
+    Effect.gen(function* () {
+      const apple = isApplePlatform();
+      (document.activeElement ?? document.body).dispatchEvent(
+        new KeyboardEvent("keydown", {
+          bubbles: true,
+          cancelable: true,
+          ctrlKey: modifier && !apple,
+          key,
+          metaKey: modifier && apple,
+        })
+      );
+      yield* Effect.sleep(50);
+    })
+  );
 const sheet = () =>
   document.querySelector("[data-keyboard-shortcuts-dialog][data-open]");
 
-test("go-to shortcuts run while the palette is closed", async () => {
-  const path = await renderShortcuts();
-  await press("g");
-  await press("f");
-  expect(path()).toBe("/favorites");
-});
+it.live("go-to shortcuts run while the palette is closed", () =>
+  Effect.gen(function* () {
+    const path = yield* renderShortcuts();
+    yield* press("g");
+    yield* press("f");
+    expect(path()).toBe("/favorites");
+  })
+);
 
-test("keys typed while the palette is still loading stay out of the library", async () => {
-  const path = await renderShortcuts();
-  await press("k", true);
-  await press("g");
-  await press("f");
-  expect(path()).toBe("/tags");
-});
+it.live(
+  "keys typed while the palette is still loading stay out of the library",
+  () =>
+    Effect.gen(function* () {
+      const path = yield* renderShortcuts();
+      yield* press("k", true);
+      yield* press("g");
+      yield* press("f");
+      expect(path()).toBe("/tags");
+    })
+);
 
-test("? lists the shortcuts, and a shortcut pressed there closes the list first", async () => {
-  const path = await renderShortcuts();
-  await press("?");
-  expect(sheet()?.textContent).toContain("Keyboard shortcuts");
-  await press("g");
-  await press("f");
-  await act(() => Bun.sleep(100));
-  expect(sheet()).toBeNull();
-  expect(path()).toBe("/favorites");
-});
+it.live(
+  "? lists the shortcuts, and a shortcut pressed there closes the list first",
+  () =>
+    Effect.gen(function* () {
+      const path = yield* renderShortcuts();
+      yield* press("?");
+      expect(sheet()?.textContent).toContain("Keyboard shortcuts");
+      yield* press("g");
+      yield* press("f");
+      yield* act(() => Effect.sleep(100));
+      expect(sheet()).toBeNull();
+      expect(path()).toBe("/favorites");
+    })
+);

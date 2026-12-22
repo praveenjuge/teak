@@ -22,8 +22,8 @@ import {
   platformKey,
   SAVE_NOTE_KEYS,
 } from "@/lib/keyboardShortcuts";
+import { loadPart } from "@/lib/loadPart";
 import { loadedMarkdownTools } from "@/lib/markdownLater";
-import { onlineRetry } from "@/lib/onlineRetry";
 import { whenIdle } from "@/lib/scoped";
 import { ShowError } from "@/lib/toastCommand";
 import { enqueueFiles } from "@/lib/upload/uploads";
@@ -41,19 +41,15 @@ import {
 import { type OpenCard, submitDraft } from "./saveNote";
 
 const FocusEditor = Component.lazy("FocusEditor", () =>
-  Effect.runPromise(
-    Effect.tryPromise(() => import("../text-editor/FocusEditorView")).pipe(
-      Effect.retry(onlineRetry),
-      Effect.map((module) => module.FocusEditorView)
-    )
+  loadPart(
+    () => import("../text-editor/FocusEditorView"),
+    (module) => module.FocusEditorView
   )
 );
 const FocusTip = Component.lazy("ShortcutTip", () =>
-  Effect.runPromise(
-    Effect.map(
-      Effect.tryPromise(() => import("../shortcuts/shortcutTipView")),
-      (module) => module.ShortcutTipView
-    )
+  loadPart(
+    () => import("../shortcuts/shortcutTipView"),
+    (module) => module.ShortcutTipView
   )
 );
 
@@ -175,10 +171,7 @@ const WaitForTip = Command.make("WaitForTip", {}, () =>
 export const Show = Mount.make("Show", {}, () =>
   whenIdle(
     Effect.all(
-      [
-        Effect.tryPromise(preloadMarkdownTextEditor),
-        Effect.tryPromise(FocusEditor.preload),
-      ],
+      [preloadMarkdownTextEditor, Effect.tryPromise(FocusEditor.preload)],
       { concurrency: "unbounded" }
     )
   ).pipe(

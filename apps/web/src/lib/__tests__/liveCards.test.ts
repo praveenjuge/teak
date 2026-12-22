@@ -1,5 +1,6 @@
-import { expect, test } from "bun:test";
+import { expect } from "bun:test";
 import { LibraryChange } from "@teak/api/live";
+import { it } from "@teak/effect-test";
 import { Effect } from "effect";
 import { createAppTransport } from "@/__tests__/helpers/appTransport";
 
@@ -28,11 +29,15 @@ const pages = (...items: unknown[]) => ({
   pages: [{ items, pageInfo: { hasMore: false, nextCursor: null } }],
 });
 
-const setup = async () => {
-  const transport = await createAppTransport();
-  const { applyLiveChange } = await import("../liveLibrary");
+const setup = Effect.fnUntraced(function* () {
+  const transport = yield* Effect.promise(() => createAppTransport());
+  const { applyLiveChange } = yield* Effect.promise(
+    () => import("../liveLibrary")
+  );
   const { client } = transport;
-  const { queryOptions } = await import("../appStore/store");
+  const { queryOptions } = yield* Effect.promise(
+    () => import("../appStore/store")
+  );
   const reads: string[] = [];
   const watch = (queryKey: unknown[], data: unknown) => {
     const name = `${queryKey[1]}${JSON.stringify(queryKey[2])}`;
@@ -53,18 +58,16 @@ const setup = async () => {
     watch(["app", "getTagSummary", {}], { summary: [] }),
   ];
   const apply = (fields: Partial<LibraryChange>) =>
-    Effect.runPromise(
-      applyLiveChange(
-        client,
-        new LibraryChange({
-          cardIds: [],
-          resync: false,
-          tables: [],
-          ...fields,
-        }),
-        new Set()
-      ).pipe(Effect.andThen(Effect.sleep(150)))
-    );
+    applyLiveChange(
+      client,
+      new LibraryChange({
+        cardIds: [],
+        resync: false,
+        tables: [],
+        ...fields,
+      }),
+      new Set()
+    ).pipe(Effect.andThen(Effect.sleep(150)));
   const readsOf = (path: string) =>
     path === "getCard"
       ? transport.requests.filter((request) => request.path === path).length
@@ -81,45 +84,57 @@ const setup = async () => {
     },
     transport,
   };
-};
-
-test("an echo of this tab's own write reads the card once and nothing else", async () => {
-  const { apply, readsOf, stop, transport } = await setup();
-  transport.seed("getCard", row);
-  await apply({ cardIds: ["a"] });
-  expect(readsOf("getCard")).toBe(1);
-  expect(readsOf("listLibraryCards")).toBe(0);
-  expect(readsOf("getTagSummary")).toBe(0);
-  stop();
 });
 
-test("a card favorited elsewhere is patched in and enters the favorites list", async () => {
-  const { apply, client, reads, stop, transport } = await setup();
-  transport.seed("getCard", { ...row, isFavorited: true, updatedAt: 2 });
-  await apply({ cardIds: ["a"] });
-  const held = client.getQueryData(grid) as ReturnType<typeof pages>;
-  expect((held.pages[0].items[0] as typeof row).isFavorited).toBe(true);
-  // The grid it already shows in isn't read; a change made elsewhere may
-  // have touched its tags, so the small keyed reads are.
-  expect(reads.filter((name) => name.startsWith("listLibraryCards"))).toEqual([
-    'listLibraryCards{"query":{"favorited":true}}',
-  ]);
-  expect(reads).toContain("getTagSummary{}");
-  stop();
-});
+it.live(
+  "an echo of this tab's own write reads the card once and nothing else",
+  () =>
+    Effect.gen(function* () {
+      const { apply, readsOf, stop, transport } = yield* setup();
+      transport.seed("getCard", row);
+      yield* apply({ cardIds: ["a"] });
+      expect(readsOf("getCard")).toBe(1);
+      expect(readsOf("listLibraryCards")).toBe(0);
+      expect(readsOf("getTagSummary")).toBe(0);
+      stop();
+    })
+);
 
-test("a tag operation reads only what its table keys", async () => {
-  const { apply, readsOf, stop } = await setup();
-  await apply({ tables: ["tag_operations"] });
-  expect(readsOf("getTagSummary")).toBe(1);
-  expect(readsOf("listLibraryCards")).toBe(0);
-  stop();
-});
+it.live(
+  "a card favorited elsewhere is patched in and enters the favorites list",
+  () =>
+    Effect.gen(function* () {
+      const { apply, client, reads, stop, transport } = yield* setup();
+      transport.seed("getCard", { ...row, isFavorited: true, updatedAt: 2 });
+      yield* apply({ cardIds: ["a"] });
+      const held = client.getQueryData(grid) as ReturnType<typeof pages>;
+      expect((held.pages[0].items[0] as typeof row).isFavorited).toBe(true);
+      // The grid it already shows in isn't read; a change made elsewhere may
+      // have touched its tags, so the small keyed reads are.
+      expect(
+        reads.filter((name) => name.startsWith("listLibraryCards"))
+      ).toEqual(['listLibraryCards{"query":{"favorited":true}}']);
+      expect(reads).toContain("getTagSummary{}");
+      stop();
+    })
+);
 
-test("a card that can't be read reads every list again", async () => {
-  const { apply, readsOf, stop, transport } = await setup();
-  transport.seed("getCard", new Error("offline"));
-  await apply({ cardIds: ["a"] });
-  expect(readsOf("listLibraryCards")).toBe(2);
-  stop();
-});
+it.live("a tag operation reads only what its table keys", () =>
+  Effect.gen(function* () {
+    const { apply, readsOf, stop } = yield* setup();
+    yield* apply({ tables: ["tag_operations"] });
+    expect(readsOf("getTagSummary")).toBe(1);
+    expect(readsOf("listLibraryCards")).toBe(0);
+    stop();
+  })
+);
+
+it.live("a card that can't be read reads every list again", () =>
+  Effect.gen(function* () {
+    const { apply, readsOf, stop, transport } = yield* setup();
+    transport.seed("getCard", new Error("offline"));
+    yield* apply({ cardIds: ["a"] });
+    expect(readsOf("listLibraryCards")).toBe(2);
+    stop();
+  })
+);

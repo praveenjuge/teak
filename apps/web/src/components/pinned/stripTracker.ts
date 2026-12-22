@@ -1,7 +1,8 @@
-import { Deferred, Effect, Queue, Schedule, Schema, Stream } from "effect";
+import { Effect, Queue, Schedule, Schema, Stream } from "effect";
 import * as Mount from "effect/ui/Mount";
 import * as UiSchema from "effect/ui/UiSchema";
-import { listen, whenIdle } from "@/lib/scoped";
+import { idle } from "@/lib/idle";
+import { listen } from "@/lib/scoped";
 import { CARD_ID_ATTRIBUTE, cardElement, cardIdOf } from "../cards/cardElement";
 import { GRID_SELECTOR } from "../grids/gridFocus";
 
@@ -130,9 +131,7 @@ export const TrackStrip = Mount.makeStream(
 
         const left = yield* passFocusOn(list);
 
-        const idle = yield* Deferred.make<void>();
-        yield* whenIdle(Deferred.succeed(idle, undefined));
-        yield* Deferred.await(idle).pipe(
+        yield* idle().pipe(
           Effect.andThen(Effect.tryPromise(() => import("./stripDrag"))),
           Effect.flatMap(({ trackStrip }) => trackStrip(list, move)),
           Effect.andThen(

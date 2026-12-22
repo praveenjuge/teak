@@ -31,6 +31,7 @@ import {
   openerIn,
   routerAtom,
 } from "@/lib/routerAtom";
+import { fire } from "@/lib/scoped";
 import {
   isSameSearchUrlState,
   isSearchUrlStep,
@@ -146,7 +147,7 @@ export const makeLibraryAddress = (
     if (entry === null || entry !== now?.location().url) {
       return false;
     }
-    Effect.runFork(now.back);
+    fire(now.back);
     return true;
   };
 
@@ -168,7 +169,7 @@ export const makeLibraryAddress = (
     }
     const step = !options?.replace && isSearchUrlStep(current, next);
     const params = new URLSearchParams(serializeSearchUrlState(next));
-    Effect.runFork(
+    fire(
       now.patchSearch(
         now.location().route,
         Object.fromEntries(
@@ -199,9 +200,7 @@ export const makeLibraryAddress = (
       if (added) {
         go(folderPath(id));
       } else {
-        Effect.runFork(
-          tidied((search) => searchWithout(search, ADD_TO_FOLDER_PARAM))
-        );
+        fire(tidied((search) => searchWithout(search, ADD_TO_FOLDER_PARAM)));
       }
     },
     /**

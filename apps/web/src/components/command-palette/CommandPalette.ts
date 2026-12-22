@@ -1,4 +1,4 @@
-import { Effect, Layer, Schema } from "effect";
+import { Effect, Equal, Layer, Schema } from "effect";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
 import * as Command from "effect/ui/Command";
@@ -63,15 +63,21 @@ const PalettePlaces = UiAtom.share(
   { name: "PalettePlaces" }
 );
 
-/** The cards found for `[words, page path]`, as JSON; "" searches nothing. */
+/** What the cards are searched for, and from which page. */
+const CardSearch = Schema.Struct({
+  pathname: Schema.String,
+  words: Schema.String,
+});
+type CardSearch = typeof CardSearch.Type;
+
+/** The cards a search finds; null searches nothing. */
 const PaletteCards = UiAtom.family(
-  Atom.family((search: string) => {
-    const [words, pathname] = search
-      ? (JSON.parse(search) as [string, string])
-      : ["", ""];
+  Atom.family((search: CardSearch | null) => {
     const answerAtom = pagesAtom({
       ...cardQueries.search(
-        words ? paletteCardSearchArgs(words, pathname) : skipToken,
+        search
+          ? paletteCardSearchArgs(search.words, search.pathname)
+          : skipToken,
         PALETTE_CARD_LIMIT
       ),
       select: (data) => data.pages[0]?.items as PaletteCard[] | undefined,
@@ -136,18 +142,17 @@ const Settle = Command.make("SettlePaletteSearch", { mode: "switch" }, () =>
 
 const Model = Schema.Struct({
   query: Schema.String,
-  /** What the cards are searched for, as `searchFor` writes it. */
-  search: Schema.String,
+  search: Schema.NullOr(CardSearch),
 });
 type Model = typeof Model.Type;
 
-const CLEARED: Model = { query: "", search: "" };
+const CLEARED: Model = { query: "", search: null };
 
-const searchFor = (query: string, pathname: string) => {
+const searchFor = (query: string, pathname: string): CardSearch | null => {
   const words = query.trim();
   return words.length >= PALETTE_MIN_CARD_QUERY_LENGTH
-    ? JSON.stringify([words, pathname])
-    : "";
+    ? { pathname, words }
+    : null;
 };
 
 const resultsOf = (
@@ -168,7 +173,7 @@ const resultsOf = (
   let cards: PaletteCardsState = { status: "idle" };
   if (wanted) {
     cards =
-      wanted === search || found.status === "error"
+      Equal.equals(wanted, search) || found.status === "error"
         ? found
         : { status: "loading" };
   }

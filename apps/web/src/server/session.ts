@@ -39,11 +39,11 @@ const PUBLIC_PATHS = new Set([SHARE_ACTION_PATH]);
  * origin, where its cookies and the WorkOS callback live. Returns the
  * response that refuses it, or null to go on.
  */
-export function signInGuard(request: Request): Response | null {
+export const signInGuard = Effect.fnUntraced(function* (request: Request) {
   const url = new URL(request.url);
   // The session opens on every path, so public paths configure AuthKit too;
   // only the rest need it.
-  const config = Result.try(() => configureWorkos());
+  const config = yield* Effect.result(configureWorkos);
   if (Result.isFailure(config)) {
     return PUBLIC_PATHS.has(url.pathname) ? null : signInUnavailable();
   }
@@ -55,26 +55,26 @@ export function signInGuard(request: Request): Response | null {
     return new Response("Invalid sign-in origin.", { status: 400 });
   }
   return null;
-}
+});
 
 /**
  * The response with the session's cookies. They go before the response's
  * own, so a page that sets the session itself (the sign-in callback, signing
  * out) has the last word.
  */
-const withSessionCookies = (
+const withSessionCookies = Effect.fnUntraced(function* (
   response: Response,
   session: RequestSession
-): Response => {
-  const hints = Result.try(() =>
+) {
+  const hints = yield* Effect.map(configureWorkos, ({ origin }) =>
     sessionHintHeaders(
       Cookies.parseHeader(session.request.headers.get("cookie") ?? "")[
         SESSION_HINT_COOKIE
       ],
-      configureWorkos().origin,
+      origin,
       session.auth.user !== null
     )
-  ).pipe(Result.getOrElse(() => []));
+  ).pipe(Effect.orElseSucceed((): string[] => []));
   const cookies = [...session.cookies, ...hints];
   if (cookies.length === 0) {
     return response;
@@ -86,7 +86,7 @@ const withSessionCookies = (
     answered.headers.append("Set-Cookie", cookie);
   }
   return answered;
-};
+});
 
 /**
  * Answers `request` with its session open: refuses it when sign-in can't
@@ -97,7 +97,7 @@ export const withSession = <E, R>(
   respond: (session: RequestSession) => Effect.Effect<Response, E, R>
 ): Effect.Effect<Response, E, R> =>
   Effect.gen(function* () {
-    const refused = signInGuard(request);
+    const refused = yield* signInGuard(request);
     if (refused) {
       return refused;
     }
@@ -112,5 +112,5 @@ export const withSession = <E, R>(
     if (!session) {
       return signInUnavailable();
     }
-    return withSessionCookies(yield* respond(session), session);
+    return yield* withSessionCookies(yield* respond(session), session);
   });

@@ -10,11 +10,13 @@ import { type AppStore, appStoreAtom } from "@/lib/appStore/store";
 import { StoreService } from "@/lib/appStore/ui";
 import { focusedElement, giveFocusBack } from "@/lib/returnFocus";
 import { takeSharedFilesFor } from "@/lib/share/offerSharedFiles";
+import { steadyAtom } from "@/lib/steadyAtom";
 import { type LibraryPlace, makeLibraryAddress } from "./address";
 import { makeLibraryPage } from "./index";
 
-export const placeKey = ({ folderId, view }: LibraryPlace) =>
-  JSON.stringify([view, folderId ?? null]);
+/** Which library page: every place is written the same way, so equal ones are one. */
+export const placeOf = ({ folderId, view }: LibraryPlace): LibraryPlace =>
+  folderId === undefined ? { view } : { folderId, view };
 
 const cardGone = Effect.sync(
   () => document.querySelector("[data-card-frame]") === null
@@ -25,16 +27,13 @@ const cardGone = Effect.sync(
   })
 );
 
-const makeScreen = (get: Atom.AtomContext, store: AppStore, key: string) => {
-  const [view, folderId] = JSON.parse(key) as [
-    LibraryPlace["view"],
-    string | null,
-  ];
+const makeScreen = (
+  get: Atom.AtomContext,
+  store: AppStore,
+  place: LibraryPlace
+) => {
   const { registry } = store;
-  const address = makeLibraryAddress(registry, {
-    folderId: folderId ?? undefined,
-    view,
-  });
+  const address = makeLibraryAddress(registry, place);
   const page = makeLibraryPage(store, registry.get(address.inputAtom), () => ({
     navigateView: address.navigateView,
     readUrl: address.readUrl,
@@ -53,12 +52,10 @@ const makeScreen = (get: Atom.AtomContext, store: AppStore, key: string) => {
     openCardId = input.selectedCardId;
     page.update(input);
   });
-  const gridIdsAtom = Atom.make((read) =>
-    JSON.stringify(
-      read(page.viewAtom)
-        .body.grid.cards.map(({ id }) => id as string)
-        .filter((id) => !isOptimisticCard(id))
-    )
+  const gridIdsAtom = steadyAtom((read) =>
+    read(page.viewAtom)
+      .body.grid.cards.map(({ id }) => id as string)
+      .filter((id) => !isOptimisticCard(id))
   );
   const follow = <A, E, R>(
     atom: Atom.Atom<A>,
@@ -113,9 +110,7 @@ const makeScreen = (get: Atom.AtomContext, store: AppStore, key: string) => {
           Stream.runDrain,
           Effect.forkScoped
         ),
-        follow(gridIdsAtom, (ids) =>
-          Effect.sync(() => gridFocus.shows(JSON.parse(ids) as string[]))
-        ),
+        follow(gridIdsAtom, (ids) => Effect.sync(() => gridFocus.shows(ids))),
         address.draft ? addSharedText(address.draft) : Effect.void,
         // Before the composer's focus, which takes the share out of the URL.
         follow(address.sharedFilesAtom, takeSharedFilesFor),
@@ -155,17 +150,17 @@ const makeScreen = (get: Atom.AtomContext, store: AppStore, key: string) => {
 
 export type LibraryScreenState = ReturnType<typeof makeScreen>;
 
-/** One library page while it's open, by its `placeKey`. */
-export const screenAtom = Atom.family((key: string) =>
+/** One library page while it's open, by its `placeOf`. */
+export const screenAtom = Atom.family((place: LibraryPlace) =>
   Atom.readable((get): LibraryScreenState | null => {
     const store = get(appStoreAtom);
-    return store ? makeScreen(get, store, key) : null;
+    return store ? makeScreen(get, store, place) : null;
   })
 );
 
-export const shownAtom = Atom.family((key: string) =>
+export const shownAtom = Atom.family((place: LibraryPlace) =>
   Atom.make((get) => {
-    const screen = get(screenAtom(key));
+    const screen = get(screenAtom(place));
     return screen && get(screen.shownAtom);
   })
 );

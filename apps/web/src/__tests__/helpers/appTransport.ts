@@ -1,6 +1,6 @@
 import { jest, mock } from "bun:test";
 import { PUBLIC_API_OPERATIONS } from "@teak/api/contract";
-import { Effect } from "effect";
+import { Deferred, Effect } from "effect";
 
 interface Request {
   args: Record<string, unknown>;
@@ -10,8 +10,7 @@ interface Call extends Request {
   kind: "mutation";
 }
 interface Pending extends Request {
-  reject: (error: Error) => void;
-  resolve: (value: unknown) => void;
+  answer: Deferred.Deferred<unknown, unknown>;
 }
 
 const V1_GET_WRITES = new Set([
@@ -21,13 +20,27 @@ const V1_GET_WRITES = new Set([
 ]);
 
 const realSetTimeout = globalThis.setTimeout.bind(globalThis);
+/** Lets waiting work go on, whether or not the test fakes its timers. */
+const turn = Effect.callback<void>((resume) => {
+  realSetTimeout(() => resume(Effect.void), 0);
+});
+
+/** What a handler answers a write with: a value, or an Effect or Promise of one. */
+const answered = (answer: unknown): Effect.Effect<unknown, unknown> => {
+  if (Effect.isEffect(answer)) {
+    return answer as Effect.Effect<unknown, unknown>;
+  }
+  return answer instanceof Promise
+    ? Effect.tryPromise({ try: () => answer, catch: (error) => error })
+    : Effect.succeed(answer);
+};
 
 export async function createAppTransport() {
   const realAppApi = await import("@/lib/appApi");
-  const { makeAppStore } = await import("@/lib/appQueryClient");
+  const { openAppStore } = await import("./store");
   const { hashKey } = await import("@/lib/appStore");
   // The app's own store and policies, without retries.
-  const client = makeAppStore({ retry: false });
+  const client = openAppStore({ retry: false });
   const seeds = new Map<string, unknown>();
   const rules: {
     match: (args: Record<string, unknown>) => boolean;
@@ -39,51 +52,45 @@ export async function createAppTransport() {
   const requests: Request[] = [];
   const calls: Call[] = [];
   const pending: Pending[] = [];
-  let invoke: (call: Call) => Promise<unknown> = async () => null;
+  let invoke: (call: Call) => unknown = () => null;
 
   const isRead = (path: string) =>
     PUBLIC_API_OPERATIONS[path as keyof typeof PUBLIC_API_OPERATIONS]
       ?.method === "GET" && !V1_GET_WRITES.has(path);
 
-  const callV1 = (path: string, args: Record<string, unknown> = {}) => {
-    if (!isRead(path)) {
-      const call: Call = { kind: "mutation", path, args };
-      calls.push(call);
-      return invoke(call);
-    }
-    requests.push({ path, args });
-    const rule = ruleFor(path, args);
-    if (rule || seeds.has(path)) {
-      const value = rule ? rule.result : seeds.get(path);
-      return value instanceof Error
-        ? Promise.reject(value)
-        : Promise.resolve(value);
-    }
-    return new Promise((resolve, reject) => {
-      pending.push({ path, args, reject, resolve });
-    });
-  };
   const appCall = (path: string, args: Record<string, unknown> = {}) =>
-    Effect.tryPromise({
-      try: () => callV1(path, args),
-      catch: (error) => error,
+    Effect.suspend(() => {
+      if (!isRead(path)) {
+        const call: Call = { kind: "mutation", path, args };
+        calls.push(call);
+        return answered(invoke(call));
+      }
+      requests.push({ path, args });
+      const rule = ruleFor(path, args);
+      if (rule || seeds.has(path)) {
+        const value = rule ? rule.result : seeds.get(path);
+        return value instanceof Error
+          ? Effect.fail(value)
+          : Effect.succeed(value);
+      }
+      const answer = Deferred.makeUnsafe<unknown, unknown>();
+      pending.push({ path, args, answer });
+      return Deferred.await(answer);
     });
-  mock.module("@/lib/appApi", () => ({ ...realAppApi, appCall, callV1 }));
+  mock.module("@/lib/appApi", () => ({ ...realAppApi, appCall }));
 
-  const reply = async (
+  const reply = Effect.fnUntraced(function* (
     path: string,
     result: unknown,
     match: (args: Record<string, unknown>) => boolean = () => true
-  ) => {
-    const answered: Record<string, unknown>[] = [];
+  ) {
+    const told: Record<string, unknown>[] = [];
     for (const entry of pending.splice(0)) {
       if (entry.path === path && match(entry.args)) {
-        answered.push(entry.args);
-        if (result instanceof Error) {
-          entry.reject(result);
-        } else {
-          entry.resolve(result);
-        }
+        told.push(entry.args);
+        yield* result instanceof Error
+          ? Deferred.fail(entry.answer, result)
+          : Deferred.succeed(entry.answer, result);
       } else {
         pending.push(entry);
       }
@@ -103,16 +110,16 @@ export async function createAppTransport() {
       ) {
         continue;
       }
-      answered.push(args);
+      told.push(args);
       client.setQueryData(query.queryKey, result);
     }
     if (result instanceof Error) {
-      return await new Promise((resolve) => realSetTimeout(resolve, 0));
+      return yield* turn;
     }
-    if (answered.length === 0) {
+    if (told.length === 0) {
       rules.push({ match, path, result });
     }
-    for (const args of answered) {
+    for (const args of told) {
       const key = hashKey([path, args]);
       rules.push({
         match: (other) => hashKey([path, other]) === key,
@@ -120,8 +127,8 @@ export async function createAppTransport() {
         result,
       });
     }
-    await new Promise((resolve) => realSetTimeout(resolve, 0));
-  };
+    yield* turn;
+  });
 
   return {
     client,
@@ -137,23 +144,20 @@ export async function createAppTransport() {
       requests.length = 0;
       calls.length = 0;
       pending.length = 0;
-      invoke = async () => null;
+      invoke = () => null;
     },
     seed: (path: string, result: unknown) => {
       seeds.set(path, result);
     },
-    settle: async () => {
-      for (let tick = 0; tick < 10; tick += 1) {
-        if (jest.isFakeTimers()) {
-          jest.advanceTimersByTime(0);
-          for (let turn = 0; turn < 20; turn += 1) {
-            await Promise.resolve();
+    settle: () =>
+      Effect.gen(function* () {
+        for (let tick = 0; tick < 10; tick += 1) {
+          if (jest.isFakeTimers()) {
+            jest.advanceTimersByTime(0);
           }
-        } else {
-          await new Promise((resolve) => realSetTimeout(resolve, 0));
+          yield* turn;
         }
-      }
-    },
+      }),
     reply,
   };
 }

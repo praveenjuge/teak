@@ -1,6 +1,7 @@
 import * as Atom from "effect/reactivity/Atom";
 import * as UiAtom from "effect/ui/UiAtom";
 import { MOBILE_BREAKPOINT } from "@/lib/breakpoints";
+import { listen, runInScope } from "@/lib/scoped";
 
 /** Whether the window is as narrow as a phone's. */
 export const phoneAtom = Atom.readable((get) => {
@@ -9,9 +10,9 @@ export const phoneAtom = Atom.readable((get) => {
   }
   const isPhone = () => window.innerWidth < MOBILE_BREAKPOINT;
   const media = window.matchMedia(`(max-width: ${MOBILE_BREAKPOINT - 1}px)`);
-  const follow = () => get.setSelf(isPhone());
-  media.addEventListener("change", follow);
-  get.addFinalizer(() => media.removeEventListener("change", follow));
+  get.addFinalizer(
+    runInScope(listen(media, "change", () => get.setSelf(isPhone())))
+  );
   return isPhone();
 });
 

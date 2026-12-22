@@ -1,4 +1,4 @@
-import { Effect, Schema } from "effect";
+import { Effect, Equal, Predicate, Schema } from "effect";
 import * as Command from "effect/ui/Command";
 import * as Html from "effect/ui/html/Html";
 import { Dialog } from "effect/ui/kit/Dialog";
@@ -105,21 +105,22 @@ const DeckEvent = UiSchema.TaggedEnum({
   StartOver: {},
 });
 
+/** The view the cards come from. */
+const DeckQuery = Schema.declare(
+  (value: unknown): value is CardsSearchQueryArgs => Predicate.isObject(value)
+);
+
 const Deal = Command.make(
   "DealRevisitCards",
   {
     args: {
-      /** The view's `CardsSearchQueryArgs`, as JSON. */
-      query: Schema.String,
+      query: DeckQuery,
       round: Schema.Number,
       seen: Schema.Array(Schema.String),
     },
   },
   ({ query, round, seen }) =>
-    dealRevisitCards(
-      loadRevisitPage(JSON.parse(query) as CardsSearchQueryArgs),
-      new Set(seen)
-    ).pipe(
+    dealRevisitCards(loadRevisitPage(query), new Set(seen)).pipe(
       Effect.match({
         onFailure: () => Message.FailedDeal({ round }),
         onSuccess: ({ cards, exhausted }) =>
@@ -213,7 +214,7 @@ const decided = (
 
 /** The deal after `round`, with nothing on the table until it is answered. */
 const dealAgain = (
-  query: string | null,
+  query: CardsSearchQueryArgs | null,
   round: number,
   seen: readonly string[]
 ) => ({
@@ -427,8 +428,8 @@ const NOTICE_TITLES = {
 export const RevisitDeck = Html.component({
   name: "RevisitDeck",
   props: Schema.Struct({
-    /** The view's `CardsSearchQueryArgs`, as JSON; null until it is known. */
-    query: Schema.NullOr(Schema.String),
+    /** Null until it is known. */
+    query: Schema.NullOr(DeckQuery),
   }),
   model: Model,
   message: Message,
@@ -449,7 +450,7 @@ export const RevisitDeck = Html.component({
       : model.run(Deal.make({ query, round: 0, seen: [] }));
   },
   onPropsChange: ({ query }, previous) =>
-    query === previous.query ? undefined : Message.ViewChanged(),
+    Equal.equals(query, previous.query) ? undefined : Message.ViewChanged(),
   update: {
     Acted: ($, { action }) => {
       const { model } = $;

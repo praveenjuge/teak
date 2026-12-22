@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
+import { it } from "@teak/effect-test";
 import { configureAnalytics, resetAnalytics } from "@teak/shared/analytics";
 import { Effect } from "effect";
 import {
@@ -73,36 +74,40 @@ describe("navigationKind", () => {
 });
 
 describe("reportFirstGridPage", () => {
-  test("sends one event per page load, after the grid paints", async () => {
-    const events = captured();
-    watchPageLoad();
-    await Effect.runPromise(
-      reportFirstGridPage({ cardCount: 12, view: "all" })
-    );
-    await Effect.runPromise(
-      reportFirstGridPage({ cardCount: 30, view: "all" })
-    );
-    expect(events).toHaveLength(1);
-    const [name, properties] = events[0] ?? [];
-    expect(name).toBe("grid_first_page_shown");
-    expect(properties).toMatchObject({ card_count: 12, view: "all" });
-    expect(typeof properties?.duration_ms).toBe("number");
-    expect(typeof properties?.hidden).toBe("boolean");
-  });
+  it.live("sends one event per page load, after the grid paints", () =>
+    Effect.gen(function* () {
+      const events = captured();
+      yield* Effect.forkScoped(watchPageLoad(), { startImmediately: true });
+      yield* reportFirstGridPage({ cardCount: 12, view: "all" });
+      yield* reportFirstGridPage({ cardCount: 30, view: "all" });
+      expect(events).toHaveLength(1);
+      const [name, properties] = events[0] ?? [];
+      expect(name).toBe("grid_first_page_shown");
+      expect(properties).toMatchObject({ card_count: 12, view: "all" });
+      expect(typeof properties?.duration_ms).toBe("number");
+      expect(typeof properties?.hidden).toBe("boolean");
+    })
+  );
 
-  test("sends nothing when the load opened somewhere else first", async () => {
-    const events = captured();
-    window.history.replaceState(null, "", "/app/settings");
-    watchPageLoad();
-    window.history.replaceState(null, "", "/app");
-    await Effect.runPromise(reportFirstGridPage({ cardCount: 3, view: "all" }));
-    await Effect.runPromise(reportFirstGridPage({ cardCount: 3, view: "all" }));
-    expect(events).toEqual([]);
-  });
+  it.live("sends nothing when the load opened somewhere else first", () =>
+    Effect.gen(function* () {
+      const events = captured();
+      window.history.replaceState(null, "", "/app/settings");
+      yield* Effect.forkScoped(watchPageLoad(), { startImmediately: true });
+      window.history.replaceState(null, "", "/app");
+      yield* reportFirstGridPage({ cardCount: 3, view: "all" });
+      yield* reportFirstGridPage({ cardCount: 3, view: "all" });
+      expect(events).toEqual([]);
+    })
+  );
 
-  test("sends nothing before the load is watched (server render, tests)", async () => {
-    const events = captured();
-    await Effect.runPromise(reportFirstGridPage({ cardCount: 3, view: "all" }));
-    expect(events).toEqual([]);
-  });
+  it.live(
+    "sends nothing before the load is watched (server render, tests)",
+    () =>
+      Effect.gen(function* () {
+        const events = captured();
+        yield* reportFirstGridPage({ cardCount: 3, view: "all" });
+        expect(events).toEqual([]);
+      })
+  );
 });

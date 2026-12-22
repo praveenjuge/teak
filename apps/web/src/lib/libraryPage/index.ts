@@ -27,7 +27,10 @@ import {
   type SearchPage,
   type SearchUrlWriteOptions,
 } from "@/lib/cardsSearch";
-import { semanticSearchText } from "@/lib/cardsSearchState";
+import {
+  type CardsSearchQueryArgs,
+  semanticSearchText,
+} from "@/lib/cardsSearchState";
 import type { ClientCard } from "@/lib/cardTypes";
 import {
   buildSmartFolderQuery,
@@ -52,7 +55,8 @@ import { fire } from "@/lib/scoped";
 import { reportSearch } from "@/lib/searchAnalytics";
 import { meaningAtom, rankingAtom } from "@/lib/searchRequests";
 import type { LibrarySort, SearchUrlState } from "@/lib/searchUrlState";
-import { noPendingUploads, pendingUploads } from "@/lib/upload/pendingUploads";
+import { steadyAtom } from "@/lib/steadyAtom";
+import { pendingUploadsAtom } from "@/lib/upload/pendingUploads";
 import { makeHeader } from "./header";
 import { narrowsBeyondWords, searchChips, searchResults } from "./results";
 import { makeVaultSetup } from "./vaultSetup";
@@ -86,23 +90,13 @@ const folderOf = Atom.family((folderId: string) =>
 const anchorOf = Atom.family((cardId: string) =>
   queryAtom(cardQueries.similarAnchor({ cardId }))
 );
-const hiddenOf = Atom.family((key: string) =>
-  queryAtom(cardQueries.viewHasHiddenCards(JSON.parse(key) as HiddenCardsView))
+const hiddenOf = Atom.family((place: HiddenCardsView) =>
+  queryAtom(cardQueries.viewHasHiddenCards(place))
 );
 
-const listOptions = (key: string | null) =>
-  cardQueries.search(key === null ? skipToken : JSON.parse(key));
-const listOf = Atom.family((key: string) => pagesAtom(listOptions(key)));
-
-const uploadsAtom = Atom.readable((get) => {
-  if (typeof window === "undefined") {
-    return noPendingUploads();
-  }
-  get.addFinalizer(
-    pendingUploads.subscribe(() => get.setSelf(pendingUploads.snapshot()))
-  );
-  return pendingUploads.snapshot();
-});
+const listOptions = (args: LibraryArgs | null) =>
+  cardQueries.search(args ?? skipToken);
+const listOf = Atom.family((args: LibraryArgs) => pagesAtom(listOptions(args)));
 
 /** The first read that failed with nothing to show. */
 const failureOf = (result: AsyncResult.AsyncResult<unknown, unknown>) =>
@@ -164,15 +158,11 @@ export const makeLibraryPage = (
       search.fallbackSeed
     )
   );
-  // As text, so typing that asks for nothing new changes nothing below it.
-  const argsAtom = Atom.make((get) =>
-    JSON.stringify(get(searchAtom).queryArgs)
-  );
-  const argsOf = (key: string) =>
-    JSON.parse(key) as ReturnType<typeof readSearch>["queryArgs"];
+  // Typing that asks for nothing new changes nothing below this.
+  const argsAtom = steadyAtom((get) => get(searchAtom).queryArgs);
 
   const meaningNowAtom = Atom.make((get) => {
-    const { folderId, folderQuery, searchQuery = "" } = argsOf(get(argsAtom));
+    const { folderId, folderQuery, searchQuery = "" } = get(argsAtom);
     return meaningAtom(
       get(readyAtom) && semanticSearchText(searchQuery, folderQuery)
         ? { folderId, folderQuery, searchQuery }
@@ -186,7 +176,7 @@ export const makeLibraryPage = (
     return showsPinnedStrip({
       isAddingToFolder: Boolean(addToFolderId),
       isFolderView: Boolean(folderId),
-      queryArgs: argsOf(get(argsAtom)),
+      queryArgs: get(argsAtom),
       view,
     });
   });
@@ -197,8 +187,8 @@ export const makeLibraryPage = (
   });
 
   /** The list to read, or null while it waits for a folder or its scores. */
-  const listKeyAtom = Atom.make((get): string | null => {
-    const args = argsOf(get(argsAtom));
+  const listArgsAtom = steadyAtom((get): LibraryArgs | null => {
+    const args = get(argsAtom);
     const ready = get(readyAtom);
     const ranks =
       ready &&
@@ -210,19 +200,18 @@ export const makeLibraryPage = (
     if (!ready || holding) {
       return null;
     }
-    const library: LibraryArgs = {
+    return {
       ...gridCardsQueryArgs(args, get(stripAtom)),
       ...(useRelevanceScores ? { useRelevanceScores: true } : {}),
     };
-    return JSON.stringify(library);
   });
 
   let last: { data: Pages; queryKey: QueryKey } | undefined;
   /** The loaded cards, or the last answer while another search loads. */
   const listAtom = Atom.make((get) => {
-    const key = get(listKeyAtom);
-    const options = listOptions(key);
-    const pages = key === null ? null : get(listOf(key));
+    const args = get(listArgsAtom);
+    const options = listOptions(args);
+    const pages = args && get(listOf(args));
     const data = pages && (dataOf(pages.result) as Pages | undefined);
     if (data) {
       last = { data, queryKey: options.queryKey };
@@ -286,9 +275,7 @@ export const makeLibraryPage = (
   });
 
   const similarityAtom = Atom.make((get) => {
-    const { similarity } = parseSearchQuery(
-      argsOf(get(argsAtom)).searchQuery ?? ""
-    );
+    const { similarity } = parseSearchQuery(get(argsAtom).searchQuery ?? "");
     if (!similarity) {
       return null;
     }
@@ -322,7 +309,7 @@ export const makeLibraryPage = (
           view:
             view === "all" && searchState.showArchivedOnly ? "archive" : view,
         };
-    return dataOf(get(hiddenOf(JSON.stringify(place)))) === true;
+    return dataOf(get(hiddenOf(place))) === true;
   });
 
   const folderNamesAtom = Atom.make((get) => {
@@ -353,7 +340,7 @@ export const makeLibraryPage = (
       searchState.showTrashOnly ||
       searchState.showArchivedOnly
     );
-    const query = argsOf(get(argsAtom)).searchQuery ?? "";
+    const query = get(argsAtom).searchQuery ?? "";
     return {
       canSearchEverything: Boolean(folderId) || view !== "all",
       chips: get(chipsAtom).map(({ key, label }) => ({ key, label })),
@@ -394,7 +381,7 @@ export const makeLibraryPage = (
   });
   const gridCardsAtom = Atom.make((get) => {
     const cards = get(displayAtom);
-    const uploads = get(showsNewCardsAtom) ? get(uploadsAtom) : [];
+    const uploads = get(showsNewCardsAtom) ? get(pendingUploadsAtom) : [];
     if (uploads.length === 0) {
       return cards;
     }
@@ -569,7 +556,7 @@ export const makeLibraryPage = (
         searchState.timeFilter !== null,
       revisit: {
         open: shown.librarySort === "revisit" && get(revisitAtom) !== undefined,
-        queryArgs: folderId && !folder ? null : argsOf(get(argsAtom)),
+        queryArgs: folderId && !folder ? null : get(argsAtom),
       },
       header: get(headerAtom),
       saveableQuery: get(saveableAtom),
@@ -677,7 +664,7 @@ export const makeLibraryPage = (
     })
   );
 
-  let reported: string | null = null;
+  let reported: CardsSearchQueryArgs | null = null;
   const searchedAtom = Atom.make((get) => {
     const { cards } = get(listAtom);
     const pending = get(pendingAtom);
@@ -687,14 +674,14 @@ export const makeLibraryPage = (
         pending.firstMatch ||
         (cards.length === 0 && pending.meaning)
       )
-      ? { count: cards.length, key: get(argsAtom) }
+      ? { args: get(argsAtom), count: cards.length }
       : null;
   });
   const report = follow(searchedAtom, (searched) =>
     Effect.sync(() => {
-      if (searched && searched.key !== reported) {
-        reported = searched.key;
-        reportSearch(argsOf(searched.key).searchQuery ?? "", searched.count);
+      if (searched && searched.args !== reported) {
+        reported = searched.args;
+        reportSearch(searched.args.searchQuery ?? "", searched.count);
       }
     })
   );

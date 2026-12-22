@@ -104,12 +104,13 @@ export class SendFile extends Command.Service<SendFile>()("settings/SendFile", {
       const recordPart = yield* writer(v1Mutation("recordImportPart"));
       const complete = yield* writer(v1Mutation("completeImport"));
 
-      const progress = (percent: number) => {
-        const transfer = registry.get(transferAtom);
-        if (transfer) {
-          registry.set(transferAtom, { ...transfer, percent });
-        }
-      };
+      const progress = (percent: number) =>
+        Effect.sync(() => {
+          const transfer = registry.get(transferAtom);
+          if (transfer) {
+            registry.set(transferAtom, { ...transfer, percent });
+          }
+        });
 
       const upload = (
         file: File,

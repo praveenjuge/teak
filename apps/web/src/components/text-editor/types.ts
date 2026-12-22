@@ -1,4 +1,5 @@
 import type { CardType } from "@teak/shared/constants";
+import type { Effect } from "effect";
 
 export interface CardLinkSuggestion {
   id: string;
@@ -15,7 +16,9 @@ export interface CardLinkTarget {
 
 export interface CardLinkOptions {
   onOpenCard?: (cardId: string) => void;
-  search: (query: string) => Promise<CardLinkSuggestion[]>;
+  search: (
+    query: string
+  ) => Effect.Effect<readonly CardLinkSuggestion[], unknown>;
   targets?: ReadonlyMap<string, CardLinkTarget>;
 }
 

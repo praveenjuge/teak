@@ -224,9 +224,7 @@ const cardLinks = (
               const { cardLinks: links } = options();
               return links
                 ? Effect.sleep(CARD_LINK_SEARCH_DEBOUNCE_MS).pipe(
-                    Effect.andThen(
-                      Effect.tryPromise(() => links.search(query.trim()))
-                    )
+                    Effect.andThen(links.search(query.trim()))
                   )
                 : Effect.succeed([]);
             },

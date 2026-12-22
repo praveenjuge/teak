@@ -1,5 +1,7 @@
-import { afterAll, afterEach, expect, mock, test } from "bun:test";
+import { afterAll, afterEach, expect, mock } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
+import { it } from "@teak/effect-test";
+import { Effect } from "effect";
 import type { Page } from "@/__tests__/helpers/page";
 
 GlobalRegistrator.register({ url: "http://localhost:3000" });
@@ -48,76 +50,92 @@ const PickFrench = Html.component({
 
 let root: Page | undefined;
 let container: HTMLElement;
-const open = async () => {
+const open = Effect.fnUntraced(function* () {
   const view = draw(AppearanceSettings, {});
   container = document.body.appendChild(document.createElement("div"));
   container.innerHTML = renderHtml(view, transport.client);
-  await act(() => {
+  yield* act(() => {
     root = openPage(container, transport.client, view);
     root.show(view, draw(PickFrench, {}));
   });
-  await act(transport.settle);
-};
-afterEach(async () => {
-  await act(() => root?.close());
-  transport.reset();
-  transport.client.registry.set(localeAtom, English);
-  document.body.replaceChildren();
-  for (const said of Object.values(toast)) {
-    said.mockClear();
-  }
+  yield* act(transport.settle);
 });
+afterEach(() =>
+  Effect.runPromise(
+    Effect.gen(function* () {
+      yield* act(() => root?.close());
+      transport.reset();
+      transport.client.registry.set(localeAtom, English);
+      document.body.replaceChildren();
+      for (const said of Object.values(toast)) {
+        said.mockClear();
+      }
+    })
+  )
+);
 afterAll(() => GlobalRegistrator.unregister());
 
 const wait = () =>
-  act(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 100));
-    await transport.settle();
-  });
-const locale = () => transport.client.registry.get(localeAtom).locale;
-const pickFrench = async () => {
-  container.querySelector<HTMLButtonElement>("#french")?.click();
-  await wait();
-};
-
-test("picking a theme keeps focus on it and applies it", async () => {
-  await open();
-  const dark = container.querySelector<HTMLButtonElement>(
-    'button[aria-label="Use dark theme"]'
+  act(() =>
+    Effect.gen(function* () {
+      yield* Effect.sleep(100);
+      yield* transport.settle();
+    })
   );
-  if (!dark) {
-    throw new Error("No dark theme button");
-  }
-  dark.focus();
-  await act(async () => {
-    dark.click();
-    await transport.settle();
-  });
-  expect(document.activeElement).toBe(dark);
-  expect(dark.getAttribute("aria-pressed")).toBe("true");
-  expect(container.querySelectorAll('[aria-pressed="true"]')).toHaveLength(1);
-  expect(document.documentElement.classList.contains("dark")).toBe(true);
+const locale = () => transport.client.registry.get(localeAtom).locale;
+const pickFrench = Effect.fnUntraced(function* () {
+  container.querySelector<HTMLButtonElement>("#french")?.click();
+  yield* wait();
 });
 
-test("a new language shows, is saved, and can be undone", async () => {
-  await open();
-  await pickFrench();
-  expect(locale()).toBe("fr");
-  expect(container.querySelector("#language")?.textContent).toContain("Langue");
-  expect(transport.calls.map(({ args }) => args)).toEqual([
-    { body: { locale: "fr" } },
-  ]);
-  toast.success.mock.calls[0]?.[1]?.action?.onClick();
-  await wait();
-  expect(locale()).toBe("en");
-  expect(transport.calls.at(-1)?.args).toEqual({ body: { locale: "en" } });
-});
+it.live("picking a theme keeps focus on it and applies it", () =>
+  Effect.gen(function* () {
+    yield* open();
+    const dark = container.querySelector<HTMLButtonElement>(
+      'button[aria-label="Use dark theme"]'
+    );
+    if (!dark) {
+      throw new Error("No dark theme button");
+    }
+    dark.focus();
+    yield* act(() =>
+      Effect.gen(function* () {
+        dark.click();
+        yield* transport.settle();
+      })
+    );
+    expect(document.activeElement).toBe(dark);
+    expect(dark.getAttribute("aria-pressed")).toBe("true");
+    expect(container.querySelectorAll('[aria-pressed="true"]')).toHaveLength(1);
+    expect(document.documentElement.classList.contains("dark")).toBe(true);
+  })
+);
 
-test("a language the account can't keep goes back and says so", async () => {
-  await open();
-  transport.onCall(() => Promise.reject(new Error("offline")));
-  await pickFrench();
-  expect(locale()).toBe("en");
-  expect(toast.error).toHaveBeenCalledTimes(1);
-  expect(toast.success).not.toHaveBeenCalled();
-});
+it.live("a new language shows, is saved, and can be undone", () =>
+  Effect.gen(function* () {
+    yield* open();
+    yield* pickFrench();
+    expect(locale()).toBe("fr");
+    expect(container.querySelector("#language")?.textContent).toContain(
+      "Langue"
+    );
+    expect(transport.calls.map(({ args }) => args)).toEqual([
+      { body: { locale: "fr" } },
+    ]);
+    toast.success.mock.calls[0]?.[1]?.action?.onClick();
+    yield* wait();
+    expect(locale()).toBe("en");
+    expect(transport.calls.at(-1)?.args).toEqual({ body: { locale: "en" } });
+  })
+);
+
+it.live("a language the account can't keep goes back and says so", () =>
+  Effect.gen(function* () {
+    yield* open();
+    transport.onCall(() => Effect.fail(new Error("offline")));
+    yield* pickFrench();
+    expect(locale()).toBe("en");
+    expect(toast.error).toHaveBeenCalledTimes(1);
+    expect(toast.success).not.toHaveBeenCalled();
+  })
+);

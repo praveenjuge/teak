@@ -3,7 +3,7 @@ import * as Atom from "effect/reactivity/Atom";
 import type * as Html from "effect/ui/html/Html";
 import * as UiAtom from "effect/ui/UiAtom";
 import type * as View from "effect/ui/View";
-import { inNextFrame, listen, runInScope } from "@/lib/scoped";
+import { afterPaint, listen, runInScope } from "@/lib/scoped";
 import {
   headerActions,
   headerBar,
@@ -26,8 +26,12 @@ export const Scrolled = UiAtom.share(
       get.addFinalizer(
         runInScope(
           listen(window, "scroll", update, { passive: true }).pipe(
-            Effect.andThen(inNextFrame(() => setTimeout(update))),
-            Effect.tap((afterPaint) => Effect.sync(afterPaint))
+            Effect.andThen(
+              afterPaint.pipe(
+                Effect.andThen(Effect.sync(update)),
+                Effect.forkScoped
+              )
+            )
           )
         )
       );

@@ -1,12 +1,10 @@
 import { describe, expect, mock, test } from "bun:test";
-import { Duration, Effect, Exit, Fiber } from "effect";
+import { it, TestClock } from "@teak/effect-test";
+import { Cause, Duration, Effect, Exit, Fiber } from "effect";
 import { FetchHttpClient, type HttpClient } from "effect/http";
-import { TestClock } from "effect/testing";
 import {
-  isAbortError,
   putParts,
   putUpload,
-  runUpload,
   UploadRefused,
   UploadTimedOut,
   uploadAttemptTimeout,
@@ -42,28 +40,33 @@ const withFetch = <A, E>(
 const blob = (bytes: number) => new Blob([new Uint8Array(bytes)]);
 
 describe("putUpload", () => {
-  test("PUTs the body with its type and no trace headers", async () => {
-    const seen: Request[] = [];
-    const fetch = mock((input: RequestInfo | URL, init?: RequestInit) => {
-      seen.push(new Request(input, init));
-      return ok({ ETag: '"one"' });
-    });
-    const response = await Effect.runPromise(
-      withFetch(fetch, putUpload("https://up.example/a", blob(3), "image/png"))
-    );
-    expect(response.headers.etag).toBe('"one"');
-    expect(seen[0]?.method).toBe("PUT");
-    expect(seen[0]?.headers.get("content-type")).toBe("image/png");
-    expect(seen[0]?.headers.get("traceparent")).toBeNull();
-    expect((await seen[0]?.arrayBuffer())?.byteLength).toBe(3);
-  });
+  it.live("PUTs the body with its type and no trace headers", () =>
+    Effect.gen(function* () {
+      const seen: Request[] = [];
+      const fetch = mock((input: RequestInfo | URL, init?: RequestInit) => {
+        seen.push(new Request(input, init));
+        return ok({ ETag: '"one"' });
+      });
+      const response = yield* withFetch(
+        fetch,
+        putUpload("https://up.example/a", blob(3), "image/png")
+      );
+      expect(response.headers.etag).toBe('"one"');
+      expect(seen[0]?.method).toBe("PUT");
+      expect(seen[0]?.headers.get("content-type")).toBe("image/png");
+      expect(seen[0]?.headers.get("traceparent")).toBeNull();
+      expect(
+        (yield* Effect.promise(() => seen[0]?.arrayBuffer()))?.byteLength
+      ).toBe(3);
+    })
+  );
 
-  test("retries 5xx twice, 300 ms then 900 ms apart", async () => {
-    const fetch = mock(() =>
-      Promise.resolve(new Response(null, { status: 503 }))
-    );
-    const exit = await Effect.runPromise(
-      Effect.gen(function* () {
+  it.effect("retries 5xx twice, 300 ms then 900 ms apart", () =>
+    Effect.gen(function* () {
+      const fetch = mock(() =>
+        Promise.resolve(new Response(null, { status: 503 }))
+      );
+      const exit = yield* Effect.gen(function* () {
         const fiber = yield* Effect.forkChild(
           Effect.exit(
             withFetch(fetch, putUpload("https://up.example/a", blob(1)))
@@ -75,28 +78,32 @@ describe("putUpload", () => {
         expect(fetch).toHaveBeenCalledTimes(2);
         yield* TestClock.adjust("900 millis");
         return yield* Fiber.join(fiber);
-      }).pipe(Effect.provide(TestClock.layer()))
-    );
-    expect(fetch).toHaveBeenCalledTimes(3);
-    expect(Exit.isFailure(exit) && exit.cause.reasons[0]).toMatchObject({
-      error: new UploadRefused({ status: 503 }),
-    });
-  });
+      });
+      expect(fetch).toHaveBeenCalledTimes(3);
+      expect(Exit.isFailure(exit) && exit.cause.reasons[0]).toMatchObject({
+        error: new UploadRefused({ status: 503 }),
+      });
+    })
+  );
 
-  test("doesn't retry a refusal that won't change", async () => {
-    const fetch = mock(() =>
-      Promise.resolve(new Response(null, { status: 403 }))
-    );
-    await expect(
-      runUpload(withFetch(fetch, putUpload("https://up.example/a", blob(1))))
-    ).rejects.toThrow("Upload failed with status 403");
-    expect(fetch).toHaveBeenCalledTimes(1);
-  });
+  it.live("doesn't retry a refusal that won't change", () =>
+    Effect.gen(function* () {
+      const fetch = mock(() =>
+        Promise.resolve(new Response(null, { status: 403 }))
+      );
+      expect(
+        yield* Effect.flip(
+          withFetch(fetch, putUpload("https://up.example/a", blob(1)))
+        )
+      ).toMatchObject({ message: "Upload failed with status 403" });
+      expect(fetch).toHaveBeenCalledTimes(1);
+    })
+  );
 
-  test("gives each attempt a deadline, then a readable error", async () => {
-    const fetch = mock(stall);
-    const exit = await Effect.runPromise(
-      Effect.gen(function* () {
+  it.effect("gives each attempt a deadline, then a readable error", () =>
+    Effect.gen(function* () {
+      const fetch = mock(stall);
+      const exit = yield* Effect.gen(function* () {
         const fiber = yield* Effect.forkChild(
           Effect.exit(
             withFetch(fetch, putUpload("https://up.example/a", blob(1)))
@@ -104,13 +111,13 @@ describe("putUpload", () => {
         );
         yield* TestClock.adjust(Duration.minutes(10));
         return yield* Fiber.join(fiber);
-      }).pipe(Effect.provide(TestClock.layer()))
-    );
-    expect(fetch).toHaveBeenCalledTimes(3);
-    const failure = Exit.isFailure(exit) ? exit.cause.reasons[0] : undefined;
-    expect(failure).toMatchObject({ error: new UploadTimedOut() });
-    expect(new UploadTimedOut().message).toContain("stopped responding");
-  });
+      });
+      expect(fetch).toHaveBeenCalledTimes(3);
+      const failure = Exit.isFailure(exit) ? exit.cause.reasons[0] : undefined;
+      expect(failure).toMatchObject({ error: new UploadTimedOut() });
+      expect(new UploadTimedOut().message).toContain("stopped responding");
+    })
+  );
 
   test("gives bigger bodies longer to send", () => {
     expect(Duration.toMillis(uploadAttemptTimeout(0))).toBe(60_000);
@@ -120,67 +127,75 @@ describe("putUpload", () => {
   });
 });
 
-describe("runUpload", () => {
-  test("cancelling aborts the request in flight and rejects as an abort", async () => {
-    const signals: AbortSignal[] = [];
-    const fetch = mock((input: RequestInfo | URL, init?: RequestInit) => {
-      if (init?.signal) {
-        signals.push(init.signal);
-      }
-      return stall(input, init);
-    });
-    const controller = new AbortController();
-    const running = runUpload(
-      withFetch(fetch, putUpload("https://up.example/a", blob(1))),
-      controller.signal
-    );
-    await new Promise((resolve) => setTimeout(resolve, 5));
-    controller.abort();
-    const error = await running.then(
-      () => null,
-      (caught: unknown) => caught
-    );
-    expect(isAbortError(error)).toBe(true);
-    expect(signals).toHaveLength(1);
-    expect(signals[0]?.aborted).toBe(true);
-  });
+describe("a cancelled upload", () => {
+  it.live("aborts the request in flight and isn't tried again", () =>
+    Effect.gen(function* () {
+      const signals: AbortSignal[] = [];
+      const fetch = mock((input: RequestInfo | URL, init?: RequestInit) => {
+        if (init?.signal) {
+          signals.push(init.signal);
+        }
+        return stall(input, init);
+      });
+      const running = yield* Effect.forkChild(
+        withFetch(fetch, putUpload("https://up.example/a", blob(1)))
+      );
+      yield* Effect.sleep(5);
+      yield* Fiber.interrupt(running);
+      const exit = yield* Fiber.await(running);
+      expect(Exit.isFailure(exit) && Cause.hasInterruptsOnly(exit.cause)).toBe(
+        true
+      );
+      expect(signals).toHaveLength(1);
+      expect(signals[0]?.aborted).toBe(true);
+    })
+  );
 });
 
 describe("putParts", () => {
-  test("sends parts at once up to the limit and records each with its ETag", async () => {
-    let inFlight = 0;
-    let most = 0;
-    const fetch = mock(async (input: RequestInfo | URL) => {
-      inFlight += 1;
-      most = Math.max(most, inFlight);
-      await new Promise((resolve) => setTimeout(resolve, 5));
-      inFlight -= 1;
-      return new Response(null, {
-        status: 200,
-        headers: { ETag: `"${String(input).at(-1)}"` },
-      });
-    });
-    const recorded: unknown[] = [];
-    const progress: number[] = [];
-    await Effect.runPromise(
-      withFetch(
-        fetch,
-        putParts({
-          concurrency: 2,
-          file: blob(5),
-          onBytes: (bytes) => progress.push(bytes),
-          parts: [1, 2, 3, 4, 5].map((partNumber) => ({
-            partNumber,
-            url: `https://up.example/${partNumber}`,
-          })),
-          partSize: 1,
-          record: (part) => Effect.sync(() => recorded.push(part)),
-        })
-      )
-    );
-    expect(most).toBe(2);
-    expect(fetch).toHaveBeenCalledTimes(5);
-    expect(recorded).toContainEqual({ etag: '"3"', partNumber: 3, size: 1 });
-    expect(progress.at(-1)).toBe(5);
-  });
+  it.live(
+    "sends parts at once up to the limit and records each with its ETag",
+    () =>
+      Effect.gen(function* () {
+        let inFlight = 0;
+        let most = 0;
+        const fetch = mock(async (input: RequestInfo | URL) => {
+          inFlight += 1;
+          most = Math.max(most, inFlight);
+          await new Promise((resolve) => setTimeout(resolve, 5));
+          inFlight -= 1;
+          return new Response(null, {
+            status: 200,
+            headers: { ETag: `"${String(input).at(-1)}"` },
+          });
+        });
+        const recorded: unknown[] = [];
+        const progress: number[] = [];
+        yield* withFetch(
+          fetch,
+          putParts({
+            concurrency: 2,
+            file: blob(5),
+            onBytes: (bytes) =>
+              Effect.sync(() => {
+                progress.push(bytes);
+              }),
+            parts: [1, 2, 3, 4, 5].map((partNumber) => ({
+              partNumber,
+              url: `https://up.example/${partNumber}`,
+            })),
+            partSize: 1,
+            record: (part) => Effect.sync(() => recorded.push(part)),
+          })
+        );
+        expect(most).toBe(2);
+        expect(fetch).toHaveBeenCalledTimes(5);
+        expect(recorded).toContainEqual({
+          etag: '"3"',
+          partNumber: 3,
+          size: 1,
+        });
+        expect(progress.at(-1)).toBe(5);
+      })
+  );
 });

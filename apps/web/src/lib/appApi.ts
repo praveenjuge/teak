@@ -1,6 +1,6 @@
 import type { PublicApiOperationId } from "@teak/api/contract";
 import type { V1Input, V1Result } from "@teak/api/operations";
-import { Cause, Effect, Exit, Layer, ManagedRuntime, Option } from "effect";
+import { Effect, Layer, ManagedRuntime } from "effect";
 import { FetchHttpClient, type HttpClient } from "effect/http";
 import { AppApi } from "./appApiSession";
 import type { V1Failure } from "./v1Errors";
@@ -25,8 +25,7 @@ export {
  * `v1(operationId, input)` is the call as an Effect on the `AppApi`
  * service; it fails with typed errors screens tell apart with `catchTag`:
  * `V1Refusal` (the API refused, with its `code`) or `V1Failed` (no usable
- * answer). `callV1` runs it on the app's `ManagedRuntime` for Promise code
- * (event handlers), rejecting with the same errors.
+ * answer). `appCall` is the same with the app's own `AppApi` and tracing.
  */
 
 export {
@@ -83,47 +82,6 @@ export const appRuntime = ManagedRuntime.make(
   Layer.mergeAll(appApiLayer, tracingLayer)
 );
 
-export interface CallOptions {
-  signal?: AbortSignal;
-}
-
-/** Why a call stopped: the signal's own reason (a `TimeoutError` from
- * `AbortSignal.timeout`), else an `AbortError`. */
-const stopped = (signal: AbortSignal | undefined): unknown =>
-  signal?.aborted && signal.reason !== undefined
-    ? signal.reason
-    : new DOMException("The operation was aborted.", "AbortError");
-
-/**
- * Runs a `/v1` Effect on the app's runtime for Promise code. It rejects
- * with the typed error it failed with, or an `AbortError` once `signal`
- * stops it.
- */
-// biome-ignore lint/plugin/no-promise-code: Promise consumers require the original AbortSignal reason after runtime interruption.
-export async function runV1<A, E>(
-  effect: Effect.Effect<A, E, AppApi>,
-  { signal }: CallOptions = {}
-): Promise<A> {
-  if (signal?.aborted) {
-    throw stopped(signal);
-  }
-  const exit = await appRuntime.runPromiseExit(
-    effect,
-    signal ? { signal } : undefined
-  );
-  if (Exit.isSuccess(exit)) {
-    return exit.value;
-  }
-  const failure = Cause.findErrorOption(exit.cause);
-  if (Option.isSome(failure)) {
-    throw failure.value;
-  }
-  if (signal?.aborted || Cause.hasInterruptsOnly(exit.cause)) {
-    throw stopped(signal);
-  }
-  throw Cause.squash(exit.cause);
-}
-
 /**
  * One `/v1` operation as the signed-in person, as an Effect on the app's
  * runtime (its `AppApi` and tracing): what the app store's reads and writes
@@ -136,9 +94,3 @@ export const appCall = <Id extends PublicApiOperationId>(
   appRuntime.contextEffect.pipe(
     Effect.flatMap((context) => Effect.provide(v1(operationId, input), context))
   );
-
-export const callV1 = <Id extends PublicApiOperationId>(
-  operationId: Id,
-  input: V1Input<Id>,
-  options: CallOptions = {}
-): Promise<V1Result<Id>> => runV1(v1(operationId, input), options);

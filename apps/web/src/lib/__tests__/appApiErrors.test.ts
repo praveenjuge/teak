@@ -1,11 +1,9 @@
-import { afterEach, describe, expect, mock, test } from "bun:test";
+import { afterEach, describe, expect, mock } from "bun:test";
+import { it, TestClock } from "@teak/effect-test";
 import { Effect, Fiber } from "effect";
-import { TestClock } from "effect/testing";
 
 import.meta.env.VITE_PUBLIC_API_URL = "https://api.test.example/api";
-const { callV1, runV1, setAppApiTokenSource, v1 } = await import(
-  "@/lib/appApi"
-);
+const { appCall, setAppApiTokenSource } = await import("@/lib/appApi");
 const { sendV1Write } = await import("@/lib/appQueries");
 setAppApiTokenSource(() => Effect.succeed("token"));
 
@@ -21,64 +19,78 @@ afterEach(() => {
 });
 
 describe("typed /v1 failures", () => {
-  test("a refusal is a V1Refusal with its code and other fields", async () => {
-    answering(() =>
-      Response.json(
-        { code: "ACCOUNT_UNAVAILABLE", error: "No account", reason: "x" },
-        { status: 403 }
-      )
-    );
-    const error = await callV1("getMe", {}).catch((e: unknown) => e);
-    expect(error).toMatchObject({
-      _tag: "V1Refusal",
-      code: "ACCOUNT_UNAVAILABLE",
-      details: { reason: "x" },
-      message: "No account",
-      operationId: "getMe",
-      status: 403,
-    });
-    expect((error as { data: unknown }).data).toEqual({
-      code: "ACCOUNT_UNAVAILABLE",
-      message: "No account",
-      reason: "x",
-    });
-  });
+  it.live("a refusal is a V1Refusal with its code and other fields", () =>
+    Effect.gen(function* () {
+      answering(() =>
+        Response.json(
+          { code: "ACCOUNT_UNAVAILABLE", error: "No account", reason: "x" },
+          { status: 403 }
+        )
+      );
+      const error = yield* Effect.flip(appCall("getMe", {}));
+      expect(error).toMatchObject({
+        _tag: "V1Refusal",
+        code: "ACCOUNT_UNAVAILABLE",
+        details: { reason: "x" },
+        message: "No account",
+        operationId: "getMe",
+        status: 403,
+      });
+      expect((error as { data: unknown }).data).toEqual({
+        code: "ACCOUNT_UNAVAILABLE",
+        message: "No account",
+        reason: "x",
+      });
+    })
+  );
 
-  test("an answer with no code is a V1Failed", async () => {
-    answering(() => Response.json({ error: "Server Error" }, { status: 500 }));
-    const error = await callV1("getMe", {}).catch((e: unknown) => e);
-    expect(error).toMatchObject({
-      _tag: "V1Failed",
-      operationId: "getMe",
-      status: 500,
-    });
-  });
+  it.live("an answer with no code is a V1Failed", () =>
+    Effect.gen(function* () {
+      answering(() =>
+        Response.json({ error: "Server Error" }, { status: 500 })
+      );
+      const error = yield* Effect.flip(appCall("getMe", {}));
+      expect(error).toMatchObject({
+        _tag: "V1Failed",
+        operationId: "getMe",
+        status: 500,
+      });
+    })
+  );
 
-  test("screens can catch a refusal by its tag", async () => {
-    answering(() =>
-      Response.json({ code: "NOT_FOUND", error: "Gone" }, { status: 404 })
-    );
-    const answer = await runV1(
-      v1("getCard", { params: { cardId: "c1" } }).pipe(
+  it.live("screens can catch a refusal by its tag", () =>
+    Effect.gen(function* () {
+      answering(() =>
+        Response.json({ code: "NOT_FOUND", error: "Gone" }, { status: 404 })
+      );
+      const answer = yield* appCall("getCard", {
+        params: { cardId: "c1" },
+      }).pipe(
         Effect.catchTag("V1Refusal", (refusal) => Effect.succeed(refusal.code))
-      )
-    );
-    expect(answer).toBe("NOT_FOUND");
-  });
+      );
+      expect(answer).toBe("NOT_FOUND");
+    })
+  );
 
-  test("a call stopped by its signal rejects with the signal's reason", async () => {
-    answering(() => new Promise<Response>(() => undefined));
-    const controller = new AbortController();
-    const call = callV1("getMe", {}, { signal: controller.signal });
-    controller.abort(new DOMException("late", "TimeoutError"));
-    const error = await call.catch((e: unknown) => e);
-    expect((error as DOMException).name).toBe("TimeoutError");
-  });
+  it.live("an interrupted call takes its request with it", () =>
+    Effect.gen(function* () {
+      let signal: AbortSignal | null | undefined;
+      globalThis.fetch = ((_input: unknown, init?: RequestInit) => {
+        signal = init?.signal;
+        return new Promise<Response>(() => undefined);
+      }) as unknown as typeof fetch;
+      const call = yield* Effect.forkChild(appCall("getMe", {}));
+      yield* Effect.sleep(20);
+      expect(signal?.aborted).toBe(false);
+      yield* Fiber.interrupt(call);
+      expect(signal?.aborted).toBe(true);
+    })
+  );
 
-  test("a write that times out is a V1WriteTimedOut", async () => {
-    answering(() => new Promise<Response>(() => undefined));
-    const error = await Effect.runPromise(
-      Effect.gen(function* () {
+  it.effect("a write that times out is a V1WriteTimedOut", () =>
+    Effect.gen(function* () {
+      answering(() => new Promise<Response>(() => undefined));
+      const error = yield* Effect.gen(function* () {
         const write = yield* Effect.forkChild(
           Effect.flip(
             sendV1Write(
@@ -89,30 +101,35 @@ describe("typed /v1 failures", () => {
         );
         yield* TestClock.adjust("1 hour");
         return yield* Fiber.join(write);
-      }).pipe(Effect.provide(TestClock.layer()))
-    );
-    expect(error).toMatchObject({
-      _tag: "V1WriteTimedOut",
-      message: "deleteCard took too long to answer",
-    });
-  });
+      });
+      expect(error).toMatchObject({
+        _tag: "V1WriteTimedOut",
+        message: "deleteCard took too long to answer",
+      });
+    })
+  );
 });
 
 describe("the device list read", () => {
-  test("a stalled answer fails instead of loading forever", async () => {
-    answering(() => new Promise<Response>(() => undefined));
-    const { accountQueries } = await import("@/lib/queries/account");
-    const { makeAppStore } = await import("@/lib/appQueryClient");
-    const { queryFn, queryKey, initialPageParam } = accountQueries.sessions();
-    if (typeof queryFn !== "function") {
-      throw new Error("The sessions read should run");
-    }
-    const outcome = await Effect.runPromise(
-      Effect.gen(function* () {
+  it.effect("a stalled answer fails instead of loading forever", () =>
+    Effect.gen(function* () {
+      answering(() => new Promise<Response>(() => undefined));
+      const { accountQueries } = yield* Effect.promise(
+        () => import("@/lib/queries/account")
+      );
+      const { makeAppStore } = yield* Effect.promise(
+        () => import("@/lib/appQueryClient")
+      );
+      const { queryFn, queryKey, initialPageParam } = accountQueries.sessions();
+      if (typeof queryFn !== "function") {
+        throw new Error("The sessions read should run");
+      }
+      const outcome = yield* Effect.gen(function* () {
+        const client = yield* makeAppStore();
         const read = yield* Effect.forkChild(
           Effect.result(
             queryFn({
-              client: makeAppStore(),
+              client,
               pageParam: initialPageParam,
               queryKey,
             } as never)
@@ -122,9 +139,9 @@ describe("the device list read", () => {
         const early = read.pollUnsafe();
         yield* TestClock.adjust("2 seconds");
         return { early, late: yield* Fiber.join(read) };
-      }).pipe(Effect.provide(TestClock.layer()))
-    );
-    expect(outcome.early).toBeUndefined();
-    expect(outcome.late._tag).toBe("Failure");
-  });
+      });
+      expect(outcome.early).toBeUndefined();
+      expect(outcome.late._tag).toBe("Failure");
+    })
+  );
 });

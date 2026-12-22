@@ -1,156 +1,140 @@
-import { Effect, Option, Result } from "effect";
+import { Data, Effect, Option, Result } from "effect";
 import { readNow, removeNow, storedKey, Text, writeNow } from "@/lib/storage";
+import { idle } from "./idle";
 import { buildPostHogOptions } from "./posthog-config";
+import { heard, listen } from "./scoped";
 
 type PostHog = typeof import("./posthogSlim")["default"];
-type PendingCall = (posthog: PostHog) => void;
+type PostHogCall = (posthog: PostHog) => void;
 
-const MAX_PENDING = 100;
+type Analytics = Data.TaggedEnum<{
+  /** This build reports nowhere, or PostHog wouldn't start. */
+  Off: Record<never, never>;
+  /** Calls made before PostHog runs wait here. */
+  Starting: { readonly calls: PostHogCall[] };
+  Ready: { readonly posthog: PostHog };
+}>;
+const Analytics = Data.taggedEnum<Analytics>();
+
+const MAX_WAITING = 100;
 const IDLE_TIMEOUT_MS = 3000;
 
-let client: PostHog | undefined;
-let enabled = false;
-const pending: PendingCall[] = [];
+let analytics: Analytics = Analytics.Off();
 
-const callSafely = (posthog: PostHog, call: PendingCall): boolean =>
-  Result.isSuccess(Result.try(() => call(posthog)));
-
-export const withPostHog = (call: PendingCall): void => {
-  if (client) {
-    callSafely(client, call);
-    return;
-  }
-  if (enabled && pending.length < MAX_PENDING) {
-    pending.push(call);
-  }
-};
-
-const whenIdle = (callback: () => void) => {
-  // Older Safari versions have no requestIdleCallback.
-  if (typeof window.requestIdleCallback === "function") {
-    window.requestIdleCallback(callback, { timeout: IDLE_TIMEOUT_MS });
-    return;
-  }
-  setTimeout(callback, IDLE_TIMEOUT_MS);
-};
+/**
+ * Hands PostHog to `call`: at once when it runs, so a sign-out can reset it
+ * before the page goes, and when it starts otherwise. A call that throws is
+ * dropped.
+ */
+export const withPostHog = (call: PostHogCall): void =>
+  Analytics.$match(analytics, {
+    Off: () => undefined,
+    Ready: ({ posthog }) => {
+      Result.try(() => call(posthog));
+    },
+    Starting: ({ calls }) => {
+      if (calls.length < MAX_WAITING) {
+        calls.push(call);
+      }
+    },
+  });
 
 // A page the site prerendered (Speculation Rules on teakvault.com) may never
 // be shown: PostHog starts once the visitor actually opens it, and until
-// then its calls wait in `pending` like any other early call.
-const whenShown = (callback: () => void) => {
-  if ((document as { prerendering?: boolean }).prerendering) {
-    document.addEventListener("prerenderingchange", callback, { once: true });
-    return;
-  }
-  callback();
-};
+// then its calls wait like any other early call.
+const pageShown = Effect.suspend(() =>
+  (document as { prerendering?: boolean }).prerendering
+    ? heard(document, "prerenderingchange")
+    : Effect.void
+);
+
+const pageLoaded = Effect.suspend(() =>
+  document.readyState === "complete" ? Effect.void : heard(window, "load")
+);
 
 const FIRST_GRID_PAGE_MARK = "teak:first-grid-page";
 const GRID_WAIT_MS = 5000;
 
-const whenLoaded = (callback: () => void) => {
-  if (document.readyState === "complete") {
-    callback();
-    return;
-  }
-  window.addEventListener("load", () => callback(), { once: true });
-};
-
 /**
- * Calls back once the grid's first page has painted (`gridTiming.ts` marks
- * it), or after GRID_WAIT_MS on a page without one.
+ * Waits until the grid's first page has painted (`gridTiming.ts` marks it),
+ * or GRID_WAIT_MS on a page without one.
  */
-const whenGridShown = (callback: () => void) => {
-  let done = false;
-  let observer: PerformanceObserver | undefined;
-  const finish = () => {
-    if (done) {
-      return;
-    }
-    done = true;
-    observer?.disconnect();
-    clearTimeout(timeout);
-    callback();
-  };
-  const timeout = setTimeout(finish, GRID_WAIT_MS);
+const gridShown = Effect.callback<void>((resume) => {
   if (performance.getEntriesByName(FIRST_GRID_PAGE_MARK, "mark").length > 0) {
-    finish();
+    resume(Effect.void);
     return;
   }
-  if (typeof PerformanceObserver === "function") {
-    observer = new PerformanceObserver((list) => {
-      if (list.getEntriesByName(FIRST_GRID_PAGE_MARK).length > 0) {
-        finish();
-      }
-    });
-    observer.observe({ type: "mark" });
+  if (typeof PerformanceObserver !== "function") {
+    return;
   }
-};
+  const observer = new PerformanceObserver((list) => {
+    if (list.getEntriesByName(FIRST_GRID_PAGE_MARK).length > 0) {
+      resume(Effect.void);
+    }
+  });
+  observer.observe({ type: "mark" });
+  return Effect.sync(() => observer.disconnect());
+}).pipe(Effect.timeoutOption(GRID_WAIT_MS));
+
+/** Reports the page's own errors until PostHog, which hears them, runs. */
+const reportPageErrors = Effect.gen(function* () {
+  yield* listen(window, "error", (event: ErrorEvent) => {
+    const error = event.error ?? event.message;
+    withPostHog((posthog) => posthog.captureException(error));
+  });
+  yield* listen(
+    window,
+    "unhandledrejection",
+    ({ reason }: PromiseRejectionEvent) => {
+      withPostHog((posthog) => posthog.captureException(reason));
+    }
+  );
+});
 
 /**
  * PostHog, its config call, the session recorder and the surveys script
  * (about 270 KB gz together) start only once the page has loaded and the
  * grid has painted, so none of it competes with the grid's images. Early
- * calls wait in `pending`, and web vitals are read from the browser's
- * buffered entries, so nothing is lost by starting late.
+ * calls wait, and web vitals are read from the browser's buffered entries,
+ * so nothing is lost by starting late.
  */
-const whenPageSettled = (callback: () => void) =>
-  whenLoaded(() => whenGridShown(callback));
-
-export const startPostHog = (
+export const startPostHog = Effect.fnUntraced(function* (
   token: string | undefined,
   superProperties: Record<string, string> = {}
-): void => {
-  if (!token || enabled) {
+) {
+  if (!token || analytics._tag !== "Off") {
     return;
   }
-  enabled = true;
-
-  const onError = (event: ErrorEvent) => {
-    const error = event.error ?? event.message;
-    withPostHog((posthog) => posthog.captureException(error));
-  };
-  const onRejection = (event: PromiseRejectionEvent) => {
-    const reason = event.reason;
-    withPostHog((posthog) => posthog.captureException(reason));
-  };
-  window.addEventListener("error", onError);
-  window.addEventListener("unhandledrejection", onRejection);
-
-  whenShown(() =>
-    whenPageSettled(() =>
-      whenIdle(() => {
-        Effect.runFork(
-          Effect.tryPromise(() => import("./posthogSlim")).pipe(
-            Effect.flatMap(({ default: posthog, TEAK_POSTHOG_EXTENSIONS }) =>
-              Effect.try(() => {
-                posthog.init(token, {
-                  ...buildPostHogOptions(),
-                  __extensionClasses: TEAK_POSTHOG_EXTENSIONS,
-                });
-                posthog.register(superProperties);
-                window.removeEventListener("error", onError);
-                window.removeEventListener("unhandledrejection", onRejection);
-                client = posthog;
-                for (const call of pending.splice(0)) {
-                  withPostHog(call);
-                }
-              })
-            ),
-            Effect.catch(() =>
-              Effect.sync(() => {
-                window.removeEventListener("error", onError);
-                window.removeEventListener("unhandledrejection", onRejection);
-                enabled = false;
-                pending.length = 0;
-              })
-            )
-          )
-        );
+  const calls: PostHogCall[] = [];
+  analytics = Analytics.Starting({ calls });
+  yield* Effect.gen(function* () {
+    yield* reportPageErrors;
+    yield* pageShown;
+    yield* pageLoaded;
+    yield* gridShown;
+    yield* idle(IDLE_TIMEOUT_MS);
+    const { default: posthog, TEAK_POSTHOG_EXTENSIONS } =
+      yield* Effect.tryPromise(() => import("./posthogSlim"));
+    yield* Effect.try(() => {
+      posthog.init(token, {
+        ...buildPostHogOptions(),
+        __extensionClasses: TEAK_POSTHOG_EXTENSIONS,
+      });
+      posthog.register(superProperties);
+    });
+    analytics = Analytics.Ready({ posthog });
+    for (const call of calls) {
+      withPostHog(call);
+    }
+  }).pipe(
+    Effect.scoped,
+    Effect.catch(() =>
+      Effect.sync(() => {
+        analytics = Analytics.Off();
       })
     )
   );
-};
+});
 
 const sentIdentity = storedKey("local", "teak_posthog_identity", Text);
 

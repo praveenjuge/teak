@@ -4,6 +4,7 @@ import * as Component from "effect/ui/Component";
 import * as Html from "effect/ui/html/Html";
 import * as UiSchema from "effect/ui/UiSchema";
 import { I18n } from "@/lib/i18n";
+import { heard } from "@/lib/scoped";
 import { MAIN_CONTENT_ID } from "./mainContent";
 
 const Message = UiSchema.TaggedEnum({ Clicked: {} });
@@ -14,13 +15,17 @@ class FocusMain extends Command.Service<FocusMain>()("shell/FocusMain", {
   args: {},
 }) {
   static readonly layer = this.toLayer(() =>
-    Effect.sync(() => {
+    Effect.gen(function* () {
       const main = document.getElementById(MAIN_CONTENT_ID);
-      main?.setAttribute("tabindex", "-1");
-      main?.addEventListener("blur", () => main.removeAttribute("tabindex"), {
-        once: true,
-      });
-      main?.focus();
+      if (!main) {
+        return;
+      }
+      main.setAttribute("tabindex", "-1");
+      main.focus();
+      yield* heard(main, "blur").pipe(
+        Effect.andThen(Effect.sync(() => main.removeAttribute("tabindex"))),
+        Effect.forkDetach({ startImmediately: true })
+      );
     })
   );
 }

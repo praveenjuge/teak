@@ -7,18 +7,16 @@ import * as UiSchema from "effect/ui/UiSchema";
 import { toast } from "@/components/ui/toast";
 import { currentTranslations, I18n } from "@/lib/i18n";
 import { FOCUS_NOTE_KEYS, isFocusNoteKey } from "@/lib/keyboardShortcuts";
-import { onlineRetry } from "@/lib/onlineRetry";
+import { loadPart } from "@/lib/loadPart";
 import { listen } from "@/lib/scoped";
 import { ActionButton } from "../card-modal/CardActionButton";
 import { MarkdownEditor } from "../text-editor/MarkdownEditor";
 import type { CardLinkOptions } from "../text-editor/types";
 
 const FocusEditor = Component.lazy("FocusEditor", () =>
-  Effect.runPromise(
-    Effect.tryPromise(() => import("../text-editor/FocusEditorView")).pipe(
-      Effect.retry(onlineRetry),
-      Effect.map((module) => module.FocusEditorView)
-    )
+  loadPart(
+    () => import("../text-editor/FocusEditorView"),
+    (module) => module.FocusEditorView
   )
 );
 

@@ -42,7 +42,7 @@ export const uploadMultipartFile = Effect.fn("upload.multipartFile")(
     dependencies: MultipartUploadDependencies;
     file: File;
     fileType: string;
-    onProgress: (progress: number) => void;
+    onProgress: (progress: number) => Effect.Effect<void>;
   }) {
     const session = yield* uploadStep("prepareMultipartUpload", () =>
       dependencies.prepareMultipartUpload({

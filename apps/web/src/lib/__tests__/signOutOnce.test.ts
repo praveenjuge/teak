@@ -1,5 +1,6 @@
-import { expect, mock, test } from "bun:test";
+import { expect, mock } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
+import { it } from "@teak/effect-test";
 import { Effect } from "effect";
 
 if (!GlobalRegistrator.isRegistered) {
@@ -29,24 +30,28 @@ const press = () =>
     Effect.provideService(signOutOnce, AtomRegistry.AtomRegistry, registry)
   );
 const signingOut = () => registry.get(signingOutAtom);
-const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+const settle = () => Effect.sleep(1);
 
-test("a failed sign-out says so, and a second press while one runs does nothing", async () => {
-  press();
-  press();
-  expect(started).toHaveBeenCalledTimes(1);
-  expect(signingOut()).toBe(true);
+it.live(
+  "a failed sign-out says so, and a second press while one runs does nothing",
+  () =>
+    Effect.gen(function* () {
+      press();
+      press();
+      expect(started).toHaveBeenCalledTimes(1);
+      expect(signingOut()).toBe(true);
 
-  fail(new Error("network"));
-  await settle();
-  expect(toastError).toHaveBeenCalledWith(
-    "Failed to sign out. Please try again."
-  );
-  expect(signingOut()).toBe(false);
+      fail(new Error("network"));
+      yield* settle();
+      expect(toastError).toHaveBeenCalledWith(
+        "Failed to sign out. Please try again."
+      );
+      expect(signingOut()).toBe(false);
 
-  press();
-  release();
-  await settle();
-  expect(started).toHaveBeenCalledTimes(2);
-  expect(signingOut()).toBe(false);
-});
+      press();
+      release();
+      yield* settle();
+      expect(started).toHaveBeenCalledTimes(2);
+      expect(signingOut()).toBe(false);
+    })
+);

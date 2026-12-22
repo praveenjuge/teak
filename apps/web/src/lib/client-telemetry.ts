@@ -9,12 +9,14 @@ import { startPostHog, withPostHog } from "./posthog-client";
 import { releaseProperties } from "./posthog-config";
 import { appApiBase, devToolsOrigin } from "./public-env";
 
-startPostHog(
-  import.meta.env.VITE_PUBLIC_POSTHOG_PROJECT_TOKEN,
-  releaseProperties({
-    commitSha: import.meta.env.VITE_PUBLIC_COMMIT_SHA,
-    version: import.meta.env.VITE_PUBLIC_APP_VERSION,
-  })
+Effect.runFork(
+  startPostHog(
+    import.meta.env.VITE_PUBLIC_POSTHOG_PROJECT_TOKEN,
+    releaseProperties({
+      commitSha: import.meta.env.VITE_PUBLIC_COMMIT_SHA,
+      version: import.meta.env.VITE_PUBLIC_APP_VERSION,
+    })
+  )
 );
 
 configureAnalytics({
@@ -35,10 +37,12 @@ const exportTraces = Boolean(
 );
 // The first-grid-page timing (`gridTiming.ts`): an event always, and an
 // OTLP metric where traces go.
-watchPageLoad(
-  exportTraces && apiBase
-    ? { apiBase, version: import.meta.env.VITE_PUBLIC_APP_VERSION }
-    : undefined
+Effect.runFork(
+  watchPageLoad(
+    exportTraces && apiBase
+      ? { apiBase, version: import.meta.env.VITE_PUBLIC_APP_VERSION }
+      : undefined
+  )
 );
 const devTools = devToolsOrigin();
 if (exportTraces || devTools) {

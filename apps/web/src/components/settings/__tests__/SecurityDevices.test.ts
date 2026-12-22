@@ -1,6 +1,7 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import de from "@teak/i18n/messages/de.json";
+import { Effect } from "effect";
 
 if (!GlobalRegistrator.isRegistered) {
   GlobalRegistrator.register({ url: "http://localhost:3000" });
@@ -9,9 +10,13 @@ if (!GlobalRegistrator.isRegistered) {
 const { createTeakTranslator } = await import("@teak/i18n");
 const { deviceName } = await import("../SecurityConnections");
 
-afterAll(async () => {
-  await GlobalRegistrator.unregister();
-});
+afterAll(() =>
+  Effect.runPromise(
+    Effect.gen(function* () {
+      yield* Effect.promise(() => GlobalRegistrator.unregister());
+    })
+  )
+);
 
 describe("deviceName", () => {
   const t = createTeakTranslator("de", de as never, "settings.connections");

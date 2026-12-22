@@ -17,7 +17,7 @@ export interface UploadedPart {
 export const sendImportParts = (
   file: File,
   plan: UploadPlan,
-  onProgress: (percent: number) => void,
+  onProgress: (percent: number) => Effect.Effect<void>,
   recordPart: (part: UploadedPart) => Effect.Effect<unknown, unknown>
 ): Effect.Effect<void, unknown> => {
   const totalBytes = Math.max(file.size, 1);
@@ -27,7 +27,7 @@ export const sendImportParts = (
   }, 0);
   const percent = (bytes: number) =>
     Math.min(100, Math.round((bytes / totalBytes) * 100));
-  return Effect.sync(() => onProgress(percent(alreadySent))).pipe(
+  return onProgress(percent(alreadySent)).pipe(
     Effect.andThen(
       sendParts({
         concurrency: UPLOAD_CONCURRENCY,

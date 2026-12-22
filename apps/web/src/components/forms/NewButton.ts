@@ -1,4 +1,4 @@
-import { Effect, Schema } from "effect";
+import { Schema } from "effect";
 import * as Component from "effect/ui/Component";
 import * as Html from "effect/ui/html/Html";
 import * as UiAtom from "effect/ui/UiAtom";
@@ -7,14 +7,13 @@ import { Plus } from "vadivam";
 import { buttonVariants } from "@/components/ui/buttonVariants";
 import { Icon } from "@/components/ui/Icon";
 import { I18n } from "@/lib/i18n";
+import { loadPart } from "@/lib/loadPart";
 import { addStateAtom } from "./addCard";
 
 const NewActions = Component.lazy("NewMenu", () =>
-  Effect.runPromise(
-    Effect.map(
-      Effect.tryPromise(() => import("./NewActions")),
-      (module) => module.NewActions
-    )
+  loadPart(
+    () => import("./NewActions"),
+    (module) => module.NewActions
   )
 );
 const picked = {

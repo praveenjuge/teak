@@ -1,6 +1,7 @@
 import { Effect, Queue, Schema, Stream } from "effect";
 import type * as Html from "effect/ui/html/Html";
 import * as Mount from "effect/ui/Mount";
+import { listen } from "@/lib/scoped";
 
 /** A picture in a tile, with a fresh URL in `src` after a failed load. */
 export const TilePicture = Schema.Struct({
@@ -25,29 +26,21 @@ const watchPicture = Mount.makeStream(
   "WatchPicture",
   {},
   (image: HTMLImageElement) =>
-    Stream.callback<string>((failures) => {
-      const loaded = () => {
-        image.dataset.loaded = "";
-      };
-      const failed = () => {
-        Queue.offerUnsafe(failures, image.currentSrc || image.src);
-      };
-      return Effect.acquireRelease(
-        Effect.sync(() => {
-          image.addEventListener("load", loaded);
-          image.addEventListener("error", failed);
-          // One from the cache, or the server's, can finish before this.
-          if (image.complete && image.naturalWidth > 0) {
-            loaded();
-          }
-        }),
-        () =>
-          Effect.sync(() => {
-            image.removeEventListener("load", loaded);
-            image.removeEventListener("error", failed);
-          })
-      );
-    })
+    Stream.callback<string>((failures) =>
+      Effect.gen(function* () {
+        const loaded = () => {
+          image.dataset.loaded = "";
+        };
+        yield* listen(image, "load", loaded);
+        yield* listen(image, "error", () => {
+          Queue.offerUnsafe(failures, image.currentSrc || image.src);
+        });
+        // One from the cache, or the server's, can finish before this.
+        if (image.complete && image.naturalWidth > 0) {
+          loaded();
+        }
+      })
+    )
 );
 
 export const picture = <M>(

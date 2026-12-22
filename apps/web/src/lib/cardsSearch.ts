@@ -9,7 +9,7 @@ import type {
   ColorHueBucket,
   VisualStyle,
 } from "@teak/shared/constants";
-import { Effect, type Fiber } from "effect";
+import { Effect } from "effect";
 import * as Atom from "effect/reactivity/Atom";
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import {
@@ -41,7 +41,7 @@ import {
   libraryViewFlags,
   quickCommandTarget,
 } from "./libraryViews";
-import { listen } from "./scoped";
+import { after, listen, runInScope } from "./scoped";
 import {
   comparableSearch,
   EMPTY_SEARCH_URL_STATE,
@@ -234,9 +234,9 @@ export const makeSearch = (
     draftFromUrl(comparableSearch(url).q)
   ).pipe(Atom.keepAlive);
   const draft = () => registry.get(draftAtom);
-  let typing: Fiber.Fiber<void> | undefined;
+  let typing: (() => void) | undefined;
   const stopWaiting = () => {
-    typing?.interruptUnsafe();
+    typing?.();
     typing = undefined;
   };
 
@@ -268,14 +268,11 @@ export const makeSearch = (
       search();
       return;
     }
-    typing = Effect.runFork(
-      Effect.scoped(
-        Effect.gen(function* () {
-          // A click may follow a link: the page it leaves keeps its words.
-          yield* listen(document, "click", search, { capture: true });
-          yield* Effect.sleep(REMOTE_SEARCH_DEBOUNCE_MS);
-          yield* Effect.sync(search);
-        })
+    typing = runInScope(
+      Effect.andThen(
+        // A click may follow a link: the page it leaves keeps its words.
+        listen(document, "click", search, { capture: true }),
+        after(REMOTE_SEARCH_DEBOUNCE_MS, search)
       )
     );
   };

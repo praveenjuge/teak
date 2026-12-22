@@ -1,4 +1,5 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect } from "bun:test";
+import { it } from "@teak/effect-test";
 import { Effect, Layer, Option } from "effect";
 import { appAssetResponse } from "../server/missingAsset";
 import { WorkerPlatform } from "../server/runtime";
@@ -23,45 +24,54 @@ const ASSETS = {
 };
 
 const answer = (pathname: string, env: object = { ASSETS }) =>
-  Effect.runPromise(
-    appAssetResponse(new Request(`https://teak.test${pathname}`)).pipe(
-      Effect.provide(
-        Layer.succeed(
-          WorkerPlatform,
-          WorkerPlatform.of({ env, waitUntil: () => undefined })
-        )
-      ),
-      Effect.map(Option.getOrNull)
-    )
+  appAssetResponse(new Request(`https://teak.test${pathname}`)).pipe(
+    Effect.provide(
+      Layer.succeed(
+        WorkerPlatform,
+        WorkerPlatform.of({ env, waitUntil: () => undefined })
+      )
+    ),
+    Effect.map(Option.getOrNull)
   );
 
 describe("the app's built files", () => {
-  test("a file this deploy has is served as the static assets answer it", async () => {
-    const response = await answer("/app/assets/index-new1.js");
-    expect(response?.status).toBe(200);
-    expect(response?.headers.get("cache-control")).toBe(IMMUTABLE);
-    expect(await response?.text()).toBe("code");
-  });
+  it.live(
+    "a file this deploy has is served as the static assets answer it",
+    () =>
+      Effect.gen(function* () {
+        const response = yield* answer("/app/assets/index-new1.js");
+        expect(response?.status).toBe(200);
+        expect(response?.headers.get("cache-control")).toBe(IMMUTABLE);
+        expect(yield* Effect.promise(() => response?.text())).toBe("code");
+      })
+  );
 
-  test("a missing file is a plain 404 that's never cached", async () => {
-    for (const env of [{ ASSETS }, {}]) {
-      const response = await answer("/app/assets/LibraryScreen-old123.js", env);
-      expect(response?.status).toBe(404);
-      expect(response?.headers.get("cache-control")).toBe("no-store");
-      expect(response?.headers.get("content-type")).toContain("text/plain");
-      expect(await response?.text()).toBe("Not found");
-    }
-  });
+  it.live("a missing file is a plain 404 that's never cached", () =>
+    Effect.gen(function* () {
+      for (const env of [{ ASSETS }, {}]) {
+        const response = yield* answer(
+          "/app/assets/LibraryScreen-old123.js",
+          env
+        );
+        expect(response?.status).toBe(404);
+        expect(response?.headers.get("cache-control")).toBe("no-store");
+        expect(response?.headers.get("content-type")).toContain("text/plain");
+        expect(yield* Effect.promise(() => response?.text())).toBe("Not found");
+      }
+    })
+  );
 
-  test("leaves every other path to the app", async () => {
-    for (const path of [
-      "/",
-      "/app/assets",
-      "/assets/x.js",
-      "/app/settings/assets/x.js",
-      "/app/ingest/e",
-    ]) {
-      expect(await answer(path)).toBeNull();
-    }
-  });
+  it.live("leaves every other path to the app", () =>
+    Effect.gen(function* () {
+      for (const path of [
+        "/",
+        "/app/assets",
+        "/assets/x.js",
+        "/app/settings/assets/x.js",
+        "/app/ingest/e",
+      ]) {
+        expect(yield* answer(path)).toBeNull();
+      }
+    })
+  );
 });

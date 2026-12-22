@@ -29,7 +29,7 @@ import { type AppServices, shareQueries } from "@/lib/appStore/ui";
 import { clipFolderName } from "@/lib/clipFolderName";
 import type { FolderSummary } from "@/lib/folders";
 import { currentTranslations, I18n } from "@/lib/i18n";
-import { placeKey, screenAtom, shownAtom } from "@/lib/libraryPage/screen";
+import { placeOf, screenAtom, shownAtom } from "@/lib/libraryPage/screen";
 import { loadPart } from "@/lib/loadPart";
 import { pageTitle } from "@/lib/pageTitle";
 import { cardQueries } from "@/lib/queries/cards";
@@ -55,6 +55,10 @@ const Revisit = Component.lazy("LibraryRevisit", () =>
   )
 );
 
+const Place = Schema.Struct({
+  folderId: Schema.optionalKey(Schema.String),
+  view: Schema.Literals(["all", "favorites", "archive", "trash"]),
+});
 const Shown = UiAtom.family(shownAtom, { name: "LibraryShown" });
 const SignedIn = UiAtom.share(
   Atom.map(sessionAtom, ({ phase }) => phase === "ready"),
@@ -214,7 +218,7 @@ const onDeck = ({ address, page }: Screen, event: DeckEvent) => {
 
 /** Does what a part of the screen asked for, with the page's own search and URL. */
 class Act extends Command.Service<Act>()("library/Act", {
-  args: { message: Message, place: Schema.String },
+  args: { message: Message, place: Place },
   success: Message,
 }) {
   static readonly layer = this.toLayer(
@@ -295,7 +299,7 @@ class Act extends Command.Service<Act>()("library/Act", {
 /** Keeps the page going while it's on the screen. */
 const OpenPage = Mount.make(
   "OpenLibraryPage",
-  { args: { place: Schema.String } },
+  { args: { place: Place } },
   (_page: Element, { place }) =>
     Effect.gen(function* () {
       const screen = yield* Atom.get(screenAtom(place));
@@ -330,7 +334,7 @@ export const LibraryScreen = Html.component({
   message: Message,
   reads: {
     i18n: I18n,
-    shown: { provider: Shown, select: (_model, props) => placeKey(props) },
+    shown: { provider: Shown, select: (_model, props) => placeOf(props) },
     signedIn: SignedIn,
     tagCard: { provider: TagCard, select: ({ tagCard }) => tagCard ?? "" },
   },
@@ -344,7 +348,7 @@ export const LibraryScreen = Html.component({
       tagsOpen: false,
     }),
     update: ($, message) => {
-      const act = Act.make({ message, place: placeKey($.props) });
+      const act = Act.make({ message, place: placeOf($.props) });
       switch (message._tag) {
         case "Asked":
           return $.evolve({ form: message.form, formOpen: true });
@@ -397,7 +401,7 @@ export const LibraryScreen = Html.component({
         h.div
           .key("page")
           .attr("hidden", "")
-          .onMount(OpenPage({ place: placeKey(h.props) })),
+          .onMount(OpenPage({ place: placeOf(h.props) })),
         // The address doesn't say a folder's name; the tab takes it once
         // the folder loads.
         h.props.folderId !== undefined &&
@@ -431,7 +435,7 @@ export const LibraryScreen = Html.component({
             key: "revisit",
             onEmit: (event) => Message.Deck({ event }),
             props: {
-              query: revisit.queryArgs && JSON.stringify(revisit.queryArgs),
+              query: revisit.queryArgs,
             },
           }),
         CardEscape(h, {

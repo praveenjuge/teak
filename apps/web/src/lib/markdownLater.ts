@@ -1,7 +1,5 @@
 import type { CardTileText } from "@teak/shared/cardTileText";
 import { Effect } from "effect";
-import { whenIdle } from "@/lib/idle";
-import { fire } from "@/lib/scoped";
 
 /**
  * The Markdown tools (`markdownTools.ts`), loaded on their own once the page
@@ -13,7 +11,6 @@ import { fire } from "@/lib/scoped";
 export type MarkdownTools = typeof import("./markdownTools");
 
 let tools: MarkdownTools | null = null;
-const listeners = new Set<() => void>();
 
 /** The tools, loading them if they haven't arrived. */
 export const markdownTools: Effect.Effect<MarkdownTools> = Effect.suspend(() =>
@@ -24,12 +21,7 @@ export const markdownTools: Effect.Effect<MarkdownTools> = Effect.suspend(() =>
         Effect.orDie,
         Effect.tap((loaded) =>
           Effect.sync(() => {
-            if (!tools) {
-              tools = loaded;
-              for (const listener of listeners) {
-                listener();
-              }
-            }
+            tools = loaded;
           })
         )
       )
@@ -37,26 +29,6 @@ export const markdownTools: Effect.Effect<MarkdownTools> = Effect.suspend(() =>
 
 /** The tools if they have arrived, else null. */
 export const loadedMarkdownTools = (): MarkdownTools | null => tools;
-
-let warming = false;
-
-/** Loads the tools once the page is idle (in the browser only). */
-export const warmMarkdownTools = (): void => {
-  if (warming || typeof window === "undefined") {
-    return;
-  }
-  warming = true;
-  whenIdle(() => fire(markdownTools));
-};
-
-/** Loads the tools once the page is idle, and calls `listener` when they arrive. */
-export const onMarkdownTools = (listener: () => void) => {
-  listeners.add(listener);
-  warmMarkdownTools();
-  return () => {
-    listeners.delete(listener);
-  };
-};
 
 const MAX_ROUGH_LENGTH = 500;
 const ENTITY = /&(lt|gt|amp|quot|#39|nbsp);/g;

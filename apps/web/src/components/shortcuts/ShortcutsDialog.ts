@@ -1,15 +1,13 @@
-import { Effect, Schema } from "effect";
+import { Schema } from "effect";
 import * as Component from "effect/ui/Component";
 import * as Html from "effect/ui/html/Html";
-import { onlineRetry } from "@/lib/onlineRetry";
+import { loadPart } from "@/lib/loadPart";
 import { Overlays } from "@/lib/shortcutsList";
 
 const Sheet = Component.lazy("KeyboardShortcuts", () =>
-  Effect.runPromise(
-    Effect.tryPromise(() => import("./ShortcutsSheet")).pipe(
-      Effect.retry(onlineRetry),
-      Effect.map((module) => module.ShortcutsSheet)
-    )
+  loadPart(
+    () => import("./ShortcutsSheet"),
+    (module) => module.ShortcutsSheet
   )
 );
 

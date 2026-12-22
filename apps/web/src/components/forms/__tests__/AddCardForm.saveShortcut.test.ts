@@ -1,5 +1,6 @@
-import { afterEach, expect, mock, test } from "bun:test";
+import { afterEach, expect, mock } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
+import { it } from "@teak/effect-test";
 import { Effect } from "effect";
 import type { Page } from "@/__tests__/helpers/page";
 
@@ -34,7 +35,7 @@ const answerCalls = () => {
   transport.onCall((call) =>
     call.kind === "mutation"
       ? createCard(call.args.body as { content: string })
-      : Promise.resolve(null)
+      : Effect.succeed(null)
   );
 };
 answerCalls();
@@ -51,52 +52,68 @@ await Effect.runPromise(markdownTools);
 
 let root: Page | undefined;
 
-afterEach(async () => {
-  // A save left waiting would hold the next test's writes behind it.
-  for (const save of pendingSaves) {
-    save.resolve();
-  }
-  await act(async () => {
-    root?.close();
-    await transport.settle();
-  });
-  root = undefined;
-  document.body.innerHTML = "";
-  pendingSaves.length = 0;
-  createCard.mockClear();
-  transport.reset();
-  answerCalls();
-});
+afterEach(() =>
+  Effect.runPromise(
+    Effect.gen(function* () {
+      // A save left waiting would hold the next test's writes behind it.
+      for (const save of pendingSaves) {
+        save.resolve();
+      }
+      yield* act(() =>
+        Effect.gen(function* () {
+          root?.close();
+          yield* transport.settle();
+        })
+      );
+      root = undefined;
+      document.body.innerHTML = "";
+      pendingSaves.length = 0;
+      createCard.mockClear();
+      transport.reset();
+      answerCalls();
+    })
+  )
+);
 
-test("saves a second note with the shortcut while the first is still saving", async () => {
-  root = await mountComposer(transport);
+it.live(
+  "saves a second note with the shortcut while the first is still saving",
+  () =>
+    Effect.gen(function* () {
+      root = yield* mountComposer(transport);
 
-  await type(transport, "first note");
-  await pressSave(transport);
-  expect(pendingSaves.map((save) => save.content)).toEqual(["first note"]);
+      yield* type(transport, "first note");
+      yield* pressSave(transport);
+      expect(pendingSaves.map((save) => save.content)).toEqual(["first note"]);
 
-  await type(transport, "second note");
-  await pressSave(transport);
-  expect(pendingSaves.map((save) => save.content)).toEqual(["first note"]);
-  await act(async () => {
-    pendingSaves[0]?.resolve();
-    await transport.settle();
-  });
-  expect(pendingSaves.map((save) => save.content)).toEqual([
-    "first note",
-    "second note",
-  ]);
+      yield* type(transport, "second note");
+      yield* pressSave(transport);
+      expect(pendingSaves.map((save) => save.content)).toEqual(["first note"]);
+      yield* act(() =>
+        Effect.gen(function* () {
+          pendingSaves[0]?.resolve();
+          yield* transport.settle();
+        })
+      );
+      expect(pendingSaves.map((save) => save.content)).toEqual([
+        "first note",
+        "second note",
+      ]);
 
-  await act(async () => {
-    pendingSaves[1]?.resolve();
-    await transport.settle();
-  });
-});
+      yield* act(() =>
+        Effect.gen(function* () {
+          pendingSaves[1]?.resolve();
+          yield* transport.settle();
+        })
+      );
+    })
+);
 
-test("never submits the same note twice", async () => {
-  root = await mountComposer(transport);
+it.live("never submits the same note twice", () =>
+  Effect.gen(function* () {
+    root = yield* mountComposer(transport);
 
-  await type(transport, "only once");
-  await pressSave(transport, 2);
-  expect(createCard).toHaveBeenCalledTimes(1);
-});
+    yield* type(transport, "only once");
+    yield* pressSave(transport, 2);
+    expect(createCard).toHaveBeenCalledTimes(1);
+  })
+);

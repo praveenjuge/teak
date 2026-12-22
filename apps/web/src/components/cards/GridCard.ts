@@ -19,6 +19,7 @@ import {
 } from "@/lib/cardActions";
 import { CARD_DRAG_TYPE } from "@/lib/folders";
 import { I18n } from "@/lib/i18n";
+import { loadPart } from "@/lib/loadPart";
 import { UploadReader } from "@/lib/upload/uploadReader";
 import { CardTile, TileCard } from "./CardTile";
 import { getCardAccessibleLabel } from "./cardAccessibleLabel";
@@ -38,19 +39,15 @@ import { pendingMark, uploadFailure } from "./pendingUpload";
 import { isOptimisticCard } from "./types";
 
 const CardMenu = Component.lazy("GridCardActions", () =>
-  Effect.runPromise(
-    Effect.map(
-      Effect.promise(() => import("./CardMenu")),
-      (module) => module.CardMenu
-    )
+  loadPart(
+    () => import("./CardMenu"),
+    (module) => module.CardMenu
   )
 );
 const CardTip = Component.lazy("ShortcutTip", () =>
-  Effect.runPromise(
-    Effect.map(
-      Effect.promise(() => import("../shortcuts/shortcutTipView")),
-      (module) => module.ShortcutTipView
-    )
+  loadPart(
+    () => import("../shortcuts/shortcutTipView"),
+    (module) => module.ShortcutTipView
   )
 );
 

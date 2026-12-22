@@ -336,7 +336,7 @@ export const cardWrite = <Variables, Result>(
       const { cardIds } = describe(variables as Variables);
       before.set(variables, knownCards(store, cardIds));
     },
-    settled: (store, { result, variables }) => {
+    settled: Effect.fnUntraced(function* (store, { result, variables }) {
       const was = before.get(variables) ?? new Map<string, ClientCard>();
       before.delete(variables);
       const { answer, cardIds, edit, keys } = describe(
@@ -345,7 +345,7 @@ export const cardWrite = <Variables, Result>(
       );
       // Another write still queued may have changed the same card on
       // screen already; its answer comes later, so this one isn't put in.
-      const othersRunning = writeState([APP, "getCard"]).running > 0;
+      const othersRunning = writeState(store, [APP, "getCard"]).running > 0;
       const after = new Map<string, ClientCard | null>();
       for (const cardId of cardIds) {
         if (answer?.id === cardId) {
@@ -365,10 +365,10 @@ export const cardWrite = <Variables, Result>(
         patchCards(store, new Map([[answer.id, answer]]));
       }
       if (keys?.length) {
-        store.reactivity.invalidateUnsafe(keys);
+        yield* store.invalidateKeys(keys);
       }
       return staleAfter({ after, before: was, cardIds });
-    },
+    }),
   };
 };
 
@@ -430,13 +430,13 @@ export const cardCreated = <Variables, Result>(
 ): CardWriteRefresh => ({
   kind: "cards",
   started: () => undefined,
-  settled: (store, { result, variables }) => {
+  settled: Effect.fnUntraced(function* (store, { result, variables }) {
     const { cardId, keys, replaces } = describe(
       variables as Variables,
       result as Result
     );
     if (keys?.length) {
-      store.reactivity.invalidateUnsafe(keys);
+      yield* store.invalidateKeys(keys);
     }
     const dropPlaceholder = () => {
       if (replaces) {
@@ -449,21 +449,18 @@ export const cardCreated = <Variables, Result>(
       return everyCardRead;
     }
     readingNewCards.add(cardId);
-    Effect.runFork(
-      readNewCard(cardId).pipe(
-        Effect.ensuring(Effect.sync(() => readingNewCards.delete(cardId))),
-        Effect.flatMap((card) =>
-          Effect.sync(() => {
-            if (card) {
-              refreshLiveQueries(store, showNewCard(store, card, replaces));
-              return;
-            }
-            dropPlaceholder();
-            refreshLiveQueries(store, everyCardRead);
-          })
-        )
-      )
+    // On its own: later writes don't wait for the new card to be read.
+    yield* readNewCard(cardId).pipe(
+      Effect.ensuring(Effect.sync(() => readingNewCards.delete(cardId))),
+      Effect.flatMap((card) => {
+        if (card) {
+          return refreshLiveQueries(store, showNewCard(store, card, replaces));
+        }
+        dropPlaceholder();
+        return refreshLiveQueries(store, everyCardRead);
+      }),
+      Effect.forkDetach({ startImmediately: true })
     );
     return () => false;
-  },
+  }),
 });

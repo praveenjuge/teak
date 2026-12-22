@@ -1,55 +1,80 @@
-import { expect, test } from "bun:test";
-import { pendingUploads } from "../pendingUploads";
+import { expect } from "bun:test";
+import { it, TestClock } from "@teak/effect-test";
+import { Effect } from "effect";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
+import {
+  forgetUpload,
+  pendingUploadOf,
+  pendingUploadsAtom,
+  uploadFails,
+  uploadLands,
+  uploadMoves,
+  uploadStarts,
+} from "../pendingUploads";
 
 const file = (name: string, type = "image/png") =>
   new File(["x"], name, { type });
 
-test("a dropped file shows a card at once, with its progress", () => {
-  const photo = file("photo.png");
-  const id = pendingUploads.add(photo, 5);
-  const entry = pendingUploads.entry(id);
-  expect(entry?.card).toMatchObject({
-    fileName: "photo.png",
-    id,
-    savedAt: 5,
-    type: "image",
-  });
-  expect(pendingUploads.snapshot()[0]?.card.id).toBe(id);
-
-  pendingUploads.progress(photo, 40);
-  expect(pendingUploads.entry(id)?.progress).toBe(40);
-  pendingUploads.remove(id);
-  expect(pendingUploads.entry(id)).toBeUndefined();
+/** A file's card as the library shows it, once it starts to go up. */
+const started = Effect.fnUntraced(function* (added: File) {
+  yield* uploadStarts(added);
+  const [entry] = yield* Atom.get(pendingUploadsAtom);
+  return entry?.card.id ?? "";
 });
+const shown = (id: string) => Atom.get(pendingUploadOf(id));
 
-test("a failed upload stays with its reason, and Retry sends the same file again", () => {
-  const notes = file("notes.pdf", "application/pdf");
-  const id = pendingUploads.add(notes);
-  expect(pendingUploads.entry(id)?.card.type).toBe("document");
-  pendingUploads.failed(notes, "Too large");
-  expect(pendingUploads.entry(id)?.failed).toBe("Too large");
+it.effect("a dropped file shows a card at once, with its progress", () =>
+  Effect.gen(function* () {
+    yield* TestClock.setTime(5);
+    const photo = file("photo.png");
+    const id = yield* started(photo);
+    expect((yield* shown(id))?.card).toMatchObject({
+      fileName: "photo.png",
+      id,
+      savedAt: 5,
+      type: "image",
+    });
 
-  const retried: File[] = [];
-  const stop = pendingUploads.onRetry((again) => {
-    retried.push(again);
-    // The queue takes it again: the same card, reset.
-    pendingUploads.add(again);
-  });
-  pendingUploads.retry(id);
-  stop();
-  expect(retried).toEqual([notes]);
-  expect(pendingUploads.entry(id)).toMatchObject({ progress: 0 });
-  expect(pendingUploads.entry(id)?.failed).toBeUndefined();
-  pendingUploads.remove(id);
-});
+    yield* uploadMoves(photo, 40);
+    expect((yield* shown(id))?.progress).toBe(40);
+    yield* forgetUpload(id);
+    expect(yield* shown(id)).toBeNull();
+  }).pipe(Effect.provide(AtomRegistry.layer))
+);
 
-test("a made card's placeholder knows the card that replaces it", () => {
-  const clip = file("clip.mp4", "video/mp4");
-  const id = pendingUploads.add(clip);
-  pendingUploads.saved(clip, "card_clip");
-  expect(pendingUploads.entry(id)).toMatchObject({
-    cardId: "card_clip",
-    progress: 100,
-  });
-  pendingUploads.remove(id);
-});
+it.effect(
+  "a failed upload keeps its card and reason until it's sent again",
+  () =>
+    Effect.gen(function* () {
+      const notes = file("notes.pdf", "application/pdf");
+      const id = yield* started(notes);
+      expect((yield* shown(id))?.card.type).toBe("document");
+      yield* uploadFails(notes, "Too large");
+      expect(yield* shown(id)).toMatchObject({
+        failed: "Too large",
+        file: notes,
+      });
+
+      yield* uploadStarts(notes);
+      expect(yield* Atom.get(pendingUploadsAtom)).toHaveLength(1);
+      expect(yield* shown(id)).toMatchObject({ progress: 0 });
+      expect((yield* shown(id))?.failed).toBeUndefined();
+    }).pipe(Effect.provide(AtomRegistry.layer))
+);
+
+it.effect(
+  "a made card's placeholder knows the card that replaces it, then goes",
+  () =>
+    Effect.gen(function* () {
+      const clip = file("clip.mp4", "video/mp4");
+      const id = yield* started(clip);
+      yield* uploadLands(clip, "card_clip");
+      expect(yield* shown(id)).toMatchObject({
+        cardId: "card_clip",
+        progress: 100,
+      });
+      yield* TestClock.adjust("10 seconds");
+      expect(yield* shown(id)).toBeNull();
+    }).pipe(Effect.provide(AtomRegistry.layer))
+);

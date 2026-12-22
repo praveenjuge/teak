@@ -6,7 +6,7 @@ import { serializeCookie } from "@/lib/cookie";
 import { getSafeNextPath } from "@/lib/safe-next-path";
 import { sessionHintCookie } from "@/lib/session-hint";
 import { authkit, setCookiesIn } from "./requestSession";
-import { configureWorkos } from "./workos";
+import { configuredWorkos } from "./workos";
 
 // AuthKit emits a session and a verifier deletion as distinct Set-Cookie values.
 function redirect(location: URL, status: number, headers?: HeadersBag) {
@@ -23,7 +23,7 @@ function redirect(location: URL, status: number, headers?: HeadersBag) {
 export const authCallback = Effect.fn("web.authCallback")(function* (
   request: Request
 ) {
-  const { origin } = configureWorkos();
+  const { origin } = yield* configuredWorkos;
   const query = new URL(request.url).searchParams;
   const code = query.get("code");
   const state = query.get("state") ?? undefined;

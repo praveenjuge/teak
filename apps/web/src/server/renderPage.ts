@@ -1,17 +1,27 @@
 import { SETTINGS_PATHS } from "@teak/shared/webRoutes";
-import { Context, Effect, Fiber, Layer, Option, Stream } from "effect";
+import {
+  Context,
+  Effect,
+  Exit,
+  Fiber,
+  Layer,
+  Option,
+  Scope,
+  Stream,
+} from "effect";
 import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import * as HtmlServer from "effect/ui/html/HtmlServer";
 import * as Router from "effect/ui/Router";
 import { App } from "@/app/App";
 import { isLibraryRoute, loadPage } from "@/app/pages";
-import { getAppStore } from "@/lib/appQueryClient";
+import { makeAppStore } from "@/lib/appQueryClient";
 import { PageRoute } from "@/lib/appRoutes";
 import { openSession } from "@/lib/appSession";
 import type { AppStore } from "@/lib/appStore/store";
 import { StoreService } from "@/lib/appStore/ui";
 import { appRelativePath, appReturnPath } from "@/lib/authUrls";
 import { parseSettingsDialogParam } from "@/lib/commandPalette";
+import type { AppSession } from "@/lib/pageData";
 import {
   type PageLoad,
   pageQueriesLoad,
@@ -88,7 +98,37 @@ export const renderPage = Effect.fn("web.page")(function* (
     );
   }
   // One store per request, so one person's answers never reach another's page.
-  const store = getAppStore();
+  // It lasts until the response's last byte, which may be a streamed one.
+  const scope = yield* Scope.make();
+  return yield* drawPage({
+    clientFiles,
+    closeStore: Scope.close(scope, Exit.void),
+    nonce,
+    route,
+    session,
+    store: yield* Scope.provide(makeAppStore(), scope),
+    timings,
+    url,
+  }).pipe(Effect.onError((cause) => Scope.close(scope, Exit.failCause(cause))));
+});
+
+const drawPage = Effect.fnUntraced(function* ({
+  clientFiles,
+  closeStore,
+  nonce,
+  route,
+  session,
+  store,
+  timings,
+  url,
+}: Pick<RequestContext, "nonce" | "timings"> & {
+  readonly clientFiles: ClientFiles;
+  readonly closeStore: Effect.Effect<void>;
+  readonly route: PageRoute;
+  readonly session: AppSession;
+  readonly store: AppStore;
+  readonly url: URL;
+}) {
   openSession(store, session);
   const routing = yield* Effect.scoped(
     Layer.build(
@@ -132,6 +172,7 @@ export const renderPage = Effect.fn("web.page")(function* (
     Link: pageHints(early),
   };
   if (!pending) {
+    yield* closeStore;
     return new Response(start + end, { headers });
   }
   const rest = Effect.gen(function* () {
@@ -147,6 +188,9 @@ export const renderPage = Effect.fn("web.page")(function* (
   const body = Stream.concat(
     Stream.succeed(start),
     Stream.fromEffect(rest)
-  ).pipe(Stream.map((piece) => encoder.encode(piece)));
+  ).pipe(
+    Stream.map((piece) => encoder.encode(piece)),
+    Stream.ensuring(closeStore)
+  );
   return new Response(yield* Stream.toReadableStreamEffect(body), { headers });
 });

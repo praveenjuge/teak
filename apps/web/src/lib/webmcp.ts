@@ -8,6 +8,7 @@ import {
 } from "@teak/api/mcp/catalog";
 import { parseToolInput } from "@teak/api/mcp/tools";
 import { Effect } from "effect";
+import { heard } from "@/lib/scoped";
 
 /**
  * Minimal structural view of the WebMCP `ModelContext` API surface Teak uses.
@@ -135,11 +136,7 @@ const cancelled = (toolName: string) =>
 
 /** Fails with `cancelled` once `signal` aborts. */
 const abortedBy = (toolName: string, signal: AbortSignal) =>
-  Effect.callback<never, DOMException>((resume) => {
-    const onAbort = () => resume(Effect.fail(cancelled(toolName)));
-    signal.addEventListener("abort", onAbort, { once: true });
-    return Effect.sync(() => signal.removeEventListener("abort", onAbort));
-  });
+  Effect.andThen(heard(signal, "abort"), Effect.fail(cancelled(toolName)));
 
 /**
  * Runs one tool call for the page's `execute`, which answers a Promise: it

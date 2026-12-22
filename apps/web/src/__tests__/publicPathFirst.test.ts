@@ -1,4 +1,6 @@
-import { afterAll, expect, test } from "bun:test";
+import { afterAll, expect } from "bun:test";
+import { it } from "@teak/effect-test";
+import { Effect } from "effect";
 
 // Its own file: AuthKit keeps the first configuration for the process, and
 // this checks a Worker whose first request is a public path.
@@ -19,13 +21,17 @@ process.env.VITE_PUBLIC_WORKOS_REDIRECT_URI =
 const { signInGuard } = await import("../server/session");
 const { validateConfig } = await import("@workos/authkit-session");
 
-test("a public path first in a Worker still configures AuthKit", () => {
-  expect(signInGuard(new Request("https://teak.test/app/share"))).toBeNull();
-  // AuthKit's middleware runs next and checks its settings; before the fix
-  // this threw, and the Worker answered 503 to /share until a page
-  // configured it.
-  expect(() => validateConfig()).not.toThrow();
-});
+it.effect("a public path first in a Worker still configures AuthKit", () =>
+  Effect.gen(function* () {
+    expect(
+      yield* signInGuard(new Request("https://teak.test/app/share"))
+    ).toBeNull();
+    // AuthKit's middleware runs next and checks its settings; before the fix
+    // this threw, and the Worker answered 503 to /share until a page
+    // configured it.
+    expect(() => validateConfig()).not.toThrow();
+  })
+);
 
 afterAll(() => {
   for (const key of keys) {

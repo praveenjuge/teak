@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
+import { it } from "@teak/effect-test";
 
 if (!GlobalRegistrator.isRegistered) {
   GlobalRegistrator.register({ url: "http://localhost:3000" });
@@ -93,58 +94,54 @@ const { Effect } = await import("effect");
 const BrowserHost = await import("effect/ui/html/BrowserHost");
 const { DeckActions, DeckNotice } = await import("../RevisitControls");
 
-test("a pending archive blocks both actions until the next card", async () => {
-  const root = document.body.appendChild(document.createElement("div"));
-  const events: string[] = [];
-  const labels = { archive: "Archive", keep: "Keep" };
-  await Effect.runPromise(
-    Effect.scoped(
-      Effect.gen(function* () {
-        const view = yield* BrowserHost.mountEffect(
-          DeckActions,
-          { ...labels, pending: true },
-          root,
-          { onEmit: (action) => events.push(action) }
-        );
-        const [archive, keep] = root.querySelectorAll("button");
-        archive.click();
-        keep.click();
-        expect(events).toEqual([]);
-        view.setProps({ ...labels, pending: false });
-        yield* Effect.yieldNow;
-        archive.click();
-        keep.click();
-        expect(events).toEqual(["archive", "keep"]);
-      })
-    )
-  ).finally(() => root.remove());
-});
+it.live("a pending archive blocks both actions until the next card", () =>
+  Effect.gen(function* () {
+    const root = document.body.appendChild(document.createElement("div"));
+    const events: string[] = [];
+    const labels = { archive: "Archive", keep: "Keep" };
+    yield* Effect.addFinalizer(() => Effect.sync(() => root.remove()));
+    const view = yield* BrowserHost.mountEffect(
+      DeckActions,
+      { ...labels, pending: true },
+      root,
+      { onEmit: (action) => events.push(action) }
+    );
+    const [archive, keep] = root.querySelectorAll("button");
+    archive.click();
+    keep.click();
+    expect(events).toEqual([]);
+    view.setProps({ ...labels, pending: false });
+    yield* Effect.yieldNow;
+    archive.click();
+    keep.click();
+    expect(events).toEqual(["archive", "keep"]);
+  })
+);
 
-test("the end of the deck focuses the next round and keeps Done separate", async () => {
-  const root = document.body.appendChild(document.createElement("div"));
-  const events: string[] = [];
-  await Effect.runPromise(
-    Effect.scoped(
-      Effect.gen(function* () {
-        yield* BrowserHost.mountEffect(
-          DeckNotice,
-          {
-            kind: "finished",
-            title: "All caught up",
-            summary: "1 archived · 1 kept",
-            more: "Start over",
-            retry: "Retry",
-            done: "Done",
-          },
-          root,
-          { onEmit: (action) => events.push(action._tag) }
-        );
-        expect(document.activeElement?.textContent).toBe("Start over");
-        const [more, done] = root.querySelectorAll("button");
-        more.click();
-        done.click();
-        expect(events).toEqual(["More", "Exit"]);
-      })
-    )
-  ).finally(() => root.remove());
-});
+it.live(
+  "the end of the deck focuses the next round and keeps Done separate",
+  () =>
+    Effect.gen(function* () {
+      const root = document.body.appendChild(document.createElement("div"));
+      const events: string[] = [];
+      yield* Effect.addFinalizer(() => Effect.sync(() => root.remove()));
+      yield* BrowserHost.mountEffect(
+        DeckNotice,
+        {
+          kind: "finished",
+          title: "All caught up",
+          summary: "1 archived · 1 kept",
+          more: "Start over",
+          retry: "Retry",
+          done: "Done",
+        },
+        root,
+        { onEmit: (action) => events.push(action._tag) }
+      );
+      expect(document.activeElement?.textContent).toBe("Start over");
+      const [more, done] = root.querySelectorAll("button");
+      more.click();
+      done.click();
+      expect(events).toEqual(["More", "Exit"]);
+    })
+);
