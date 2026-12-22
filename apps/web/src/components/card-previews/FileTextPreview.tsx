@@ -1,198 +1,145 @@
 import "@/styles/typeset.css";
-import { useTranslations } from "@teak/i18n/react";
 import type { FileFormat } from "@teak/shared/fileFormats";
-import { Effect, Schema } from "effect";
-import { useMemo, useState } from "react";
-import "./sourceCodePreview.css";
+import { Schema } from "effect";
 import * as Html from "effect/ui/html/Html";
-import type * as View from "effect/ui/View";
+import type { Token } from "marked";
 import { EffectView } from "@/components/ui/EffectView";
-import { useScoped } from "@/lib/scoped";
-import { grammarFor } from "./codeGrammars";
-import {
-  cachedFileTextPreview,
-  requestFileTextPreview,
-  textPreviewKey,
-} from "./fileTextPreviewCache";
-import type { HighlightNode } from "./highlightCode";
+import { skeleton } from "@/components/ui/parts";
+import { I18n } from "@/lib/i18n";
+import { textPreviewKey } from "./fileTextPreviewCache";
 import {
   type MarkdownRenderOptions,
   renderMarkdownTokens,
 } from "./MarkdownRenderer";
-import { useHighlightedCode, useMarkdownTokens } from "./offThread";
+import {
+  LoadedText,
+  LoadPreviewText,
+  PreviewText,
+  previewTextNow,
+} from "./previewText";
+import { SourceCode } from "./SourceCode";
 
-function renderHighlightNode(
-  h: Html.H<never>,
-  node: HighlightNode
-): View.Children<never, Html.Host>[number] {
-  if (node.type === "text") {
-    return node.value;
-  }
-  if (node.type !== "element") {
-    return null;
-  }
-  const classes = node.properties.className;
-  // Never turn the worker's tree into HTML or pass through arbitrary attributes.
-  return h.span
-    .class(Array.isArray(classes) ? classes.join(" ") : undefined)
-    .children(node.children.map((child) => renderHighlightNode(h, child)));
-}
+const FINAL_NEWLINE = /\n$/u;
 
-const Source = Html.component({
-  name: "SourcePreview",
-  props: Schema.Struct({
-    code: Schema.String,
-    nodes: Schema.NullOr(
-      Schema.declare<readonly HighlightNode[]>(Array.isArray)
-    ),
-  }),
-  model: Schema.Null,
-  message: Schema.Never,
-}).make({
-  init: () => null,
-  update: () => null,
-  view: (h) =>
-    h.pre
-      .attr("data-not-typeset", "")
-      .class(
-        "source-code-preview max-h-[70vh] overflow-auto rounded-xl p-4 font-mono text-xs leading-5"
-      )
-      .children(
-        h.code.children(
-          h.props.nodes?.map((node) => renderHighlightNode(h, node)) ??
-            h.props.code
-        )
-      ),
-});
-
-interface SourceCodePreviewProps {
-  code: string;
-  language?: string;
-}
-
-export function SourceCodePreview({ code, language }: SourceCodePreviewProps) {
-  const highlighted = useHighlightedCode(code, grammarFor(language));
-  return (
-    <EffectView
-      component={Source}
-      props={{ code, nodes: highlighted ?? null }}
-    />
-  );
-}
-
-const PREVIEW_RENDER_OPTIONS: MarkdownRenderOptions = {
-  codeBlock: ({ code, language }) =>
-    language ? (
-      <SourceCodePreview code={code.replace(/\n$/u, "")} language={language} />
-    ) : (
-      <code>{code}</code>
-    ),
-  link: ({ children, href }) => (
-    <a href={href} rel="noopener noreferrer">
-      {children}
-    </a>
-  ),
+const markdownBody = <M,>(h: Html.H<M>, tokens: Token[]) => {
+  const options: MarkdownRenderOptions<M> = {
+    codeBlock: ({ code, key, language }) =>
+      language
+        ? SourceCode(h, {
+            key,
+            props: { code: code.replace(FINAL_NEWLINE, ""), language },
+          })
+        : h.code.children(code),
+  };
+  return h.div
+    .class("typeset typeset-docs max-w-[37em] pb-6")
+    .children(renderMarkdownTokens(h, tokens, options));
 };
 
-export function SafeMarkdownPreview({ source }: { source: string }) {
-  const tokens = useMarkdownTokens(source);
-  const body = useMemo(
-    () =>
-      tokens ? renderMarkdownTokens(tokens, PREVIEW_RENDER_OPTIONS) : null,
-    [tokens]
-  );
-  return body ? (
-    <div className="typeset typeset-docs max-w-[37em] pb-6">{body}</div>
-  ) : (
-    <MarkdownPreviewSkeleton />
-  );
-}
+const SKELETON_LINES = [
+  "h-7 w-2/5",
+  "h-4 w-full",
+  "h-4 w-11/12",
+  "h-6 w-1/3",
+  "h-4 w-10/12",
+  "h-4 w-3/4",
+];
 
-interface FileTextPreviewProps {
-  cardId?: string;
-  fileUrl: string;
-  format: FileFormat;
-}
-
-const Loading = Html.component({
-  name: "FileTextLoading",
-  props: Schema.Struct({ label: Schema.String }),
-  model: Schema.Null,
-  message: Schema.Never,
+const FileText = Html.component({
+  name: "FileText",
+  props: Schema.Struct({
+    cacheKey: Schema.String,
+    fileUrl: Schema.String,
+    language: Schema.NullOr(Schema.String),
+    markdown: Schema.Boolean,
+  }),
+  model: PreviewText,
+  message: Schema.Union([LoadedText, Schema.TaggedStruct("FileChanged", {})]),
+  reads: { i18n: I18n },
 }).make({
-  init: () => null,
-  update: () => null,
-  view: (h) =>
-    h.div
-      .attrs({ "aria-label": h.props.label, role: "status" })
-      .class("flex max-w-[37em] flex-col gap-3 pb-6")
-      .children(
-        [
-          "h-7 w-2/5",
-          "h-4 w-full",
-          "h-4 w-11/12",
-          "h-6 w-1/3",
-          "h-4 w-10/12",
-          "h-4 w-3/4",
-        ].map((size) =>
-          h.div
-            .attrs({ "aria-hidden": "true", "data-slot": "skeleton" })
-            .class("bg-accent rounded-md animate-pulse", size)
+  init: ($) => {
+    const { cacheKey, fileUrl, markdown } = $.props;
+    const text = previewTextNow(cacheKey, markdown);
+    return text._tag === "Loading"
+      ? $.set(text).run(
+          LoadPreviewText.make({
+            cacheKey,
+            fileUrl,
+            markdown,
+            maxBytes: undefined,
+          })
         )
-      ),
+      : text;
+  },
+  onPropsChange: (props, previous) =>
+    props.cacheKey === previous.cacheKey && props.markdown === previous.markdown
+      ? undefined
+      : { _tag: "FileChanged" },
+  update: ($, message) => {
+    const { cacheKey, fileUrl, markdown } = $.props;
+    if (message._tag === "LoadedText") {
+      return message.cacheKey === cacheKey ? message.text : $.model;
+    }
+    const text = previewTextNow(cacheKey, markdown);
+    return text._tag === "Loading"
+      ? $.set(text).run(
+          LoadPreviewText.make({
+            cacheKey,
+            fileUrl,
+            markdown,
+            maxBytes: undefined,
+          })
+        )
+      : text;
+  },
+  view: (h, text) => {
+    switch (text._tag) {
+      case "Loading":
+        return h.div
+          .attrs({
+            "aria-label": h.reads.i18n.t("cardPreviews.fileText")("loading"),
+            role: "status",
+          })
+          .class("flex max-w-[37em] flex-col gap-3 pb-6")
+          .children(
+            SKELETON_LINES.map((size) =>
+              skeleton(h, `rounded-md ${size}`).attr("aria-hidden", "true")
+            )
+          );
+      case "Markdown":
+        return h.lazy(markdownBody, text.tokens);
+      case "Source":
+        return h.div.class("contents").children(
+          SourceCode(h, {
+            key: "source",
+            props: { code: text.text, language: h.props.language },
+          })
+        );
+      default:
+        return h.div.class("contents");
+    }
+  },
 });
 
-function MarkdownPreviewSkeleton() {
-  const t = useTranslations("cardPreviews.fileText");
-  return <EffectView component={Loading} props={{ label: t("loading") }} />;
-}
-
+/** A Markdown or source file's text, as a page or as code. */
 export function FileTextPreview({
   cardId,
   fileUrl,
   format,
-}: FileTextPreviewProps) {
-  const cacheKey = textPreviewKey({ cardId, fileUrl });
-  const initialSource = cachedFileTextPreview(cacheKey);
-  const [source, setSource] = useState<string | null>(initialSource ?? null);
-  const [isLoading, setIsLoading] = useState(initialSource === undefined);
-
-  useScoped(() => {
-    const cached = cachedFileTextPreview(cacheKey);
-    if (cached !== undefined) {
-      return Effect.sync(() => {
-        setSource(cached);
-        setIsLoading(false);
-      });
-    }
-    return Effect.sync(() => {
-      setSource(null);
-      setIsLoading(true);
-    }).pipe(
-      Effect.andThen(
-        requestFileTextPreview({ cacheKey, fileUrl }).pipe(
-          Effect.orElseSucceed(() => null)
-        )
-      ),
-      Effect.flatMap((text) =>
-        Effect.sync(() => {
-          if (text !== null) {
-            setSource(text);
-          }
-          setIsLoading(false);
-        })
-      ),
-      Effect.forkScoped
-    );
-  }, [cacheKey, fileUrl]);
-
-  if (source === null) {
-    return isLoading ? <MarkdownPreviewSkeleton /> : null;
-  }
-
-  return format.preview === "markdown" ? (
-    <SafeMarkdownPreview source={source} />
-  ) : (
-    <SourceCodePreview code={source} language={format.language} />
+}: {
+  cardId?: string;
+  fileUrl: string;
+  format: FileFormat;
+}) {
+  return (
+    <EffectView
+      component={FileText}
+      props={{
+        cacheKey: textPreviewKey({ cardId, fileUrl }),
+        fileUrl,
+        language: format.language ?? null,
+        markdown: format.preview === "markdown",
+      }}
+    />
   );
 }

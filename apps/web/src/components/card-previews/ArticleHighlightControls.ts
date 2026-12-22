@@ -1,35 +1,27 @@
-import { useTranslations } from "@teak/i18n/react";
-import {
-  HIGHLIGHT_NOTE_COUNTER_FROM,
-  highlightLength,
-  MAX_HIGHLIGHT_NOTE_CHARS,
-  MAX_HIGHLIGHTS_PER_CARD,
-} from "@teak/shared/highlights/constants";
+import { MAX_HIGHLIGHT_NOTE_CHARS } from "@teak/shared/highlights/constants";
 import { Schema } from "effect";
 import * as Html from "effect/ui/html/Html";
 import { Dialog } from "effect/ui/kit/Dialog";
 import { Popover } from "effect/ui/kit/Popover";
 import { Tooltip } from "effect/ui/kit/Tooltip";
 import * as UiSchema from "effect/ui/UiSchema";
-import { type RefObject, useId, useRef, useState } from "react";
 import { Highlighter, Trash, X } from "vadivam";
 import { buttonVariants } from "@/components/ui/buttonVariants";
 import { dialogBackdrop } from "@/components/ui/dialogStyles";
-import { EffectView } from "@/components/ui/EffectView";
 import { Icon } from "@/components/ui/Icon";
-import type { CardHighlight } from "@/hooks/useCardHighlights";
+import { kbd } from "@/components/ui/parts";
 import {
-  observeResize,
-  resource,
-  useElementScope,
-  useScoped,
-} from "@/lib/scoped";
+  tooltipArrow,
+  tooltipPopup,
+  tooltipPositioner,
+} from "@/components/ui/tooltipStyles";
 
 const Select = UiSchema.TaggedEnum({
   Commit: {},
   Tip: { open: Schema.Boolean },
 });
-const Selection = Html.component({
+/** The button over a selected passage, or along the bottom of a small screen. */
+export const HighlightButton = Html.component({
   name: "HighlightSelection",
   props: Schema.Struct({
     disabled: Schema.Boolean,
@@ -67,13 +59,7 @@ const Selection = Html.component({
     const content = [
       Icon(h, Highlighter),
       p.label,
-      !p.sheet &&
-        h.kbd
-          .attrs({ "aria-hidden": "true", "data-slot": "kbd" })
-          .class(
-            "bg-muted text-muted-foreground pointer-events-none ml-0.5 inline-flex h-5 w-fit min-w-5 items-center justify-center gap-1 rounded-sm border px-1 font-sans text-[11px] leading-none font-medium select-none"
-          )
-          .children("H"),
+      !p.sheet && kbd(h, "H", "ml-0.5"),
     ];
     if (p.sheet) {
       return h.div
@@ -106,58 +92,21 @@ const Selection = Html.component({
             .children(
               tip.trigger(button).children(content),
               tip
-                .positioner(
-                  h.div.class(
-                    "m-0 overflow-visible border-0 bg-transparent p-0"
-                  )
-                )
+                .positioner(h.div.class(tooltipPositioner))
                 .children(
                   tip
                     .popup(
                       h.div
                         .attr("data-slot", "tooltip-content")
-                        .class(
-                          "bg-foreground text-background w-fit origin-(--transform-origin) rounded-md px-3 py-1.5 text-xs text-balance transition-[opacity,scale] data-starting-style:scale-95 data-starting-style:opacity-0 data-ending-style:scale-95 data-ending-style:opacity-0"
-                        )
+                        .class(tooltipPopup)
                     )
-                    .children(
-                      p.limit,
-                      tip.arrow(
-                        h.div.class(
-                          "bg-foreground z-50 size-2.5 rotate-45 rounded-[2px] data-[side=bottom]:-top-1 data-[side=left]:-right-1 data-[side=right]:-left-1 data-[side=top]:-bottom-1"
-                        )
-                      )
-                    )
+                    .children(p.limit, tip.arrow(h.div.class(tooltipArrow)))
                 )
             ),
       })
     );
   },
 });
-
-export function HighlightButton({
-  onClick,
-  ...props
-}: {
-  disabled: boolean;
-  onClick: () => void;
-  sheet: boolean;
-  left: number;
-  top: number;
-}) {
-  const t = useTranslations("cardPreviews.highlights");
-  return (
-    <EffectView
-      component={Selection}
-      onEmit={onClick}
-      props={{
-        ...props,
-        label: t("highlight"),
-        limit: t("limitReached", { max: MAX_HIGHLIGHTS_PER_CARD }),
-      }}
-    />
-  );
-}
 
 const Props = Schema.Struct({
   anchor: Schema.String,
@@ -172,14 +121,14 @@ const Props = Schema.Struct({
   remove: Schema.String,
   close: Schema.String,
 });
-const Action = UiSchema.TaggedEnum({
+export const NoteAction = UiSchema.TaggedEnum({
   Input: { value: Schema.String },
   Save: {},
   Remove: {},
   Close: {},
   Closed: {},
 });
-type H = Html.H<typeof Action.Type>;
+type H = Html.H<typeof NoteAction.Type>;
 type Data = typeof Props.Type;
 
 function editor(h: H, p: Data) {
@@ -195,13 +144,13 @@ function editor(h: H, p: Data) {
       "border-input placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:bg-input/30 dark:aria-invalid:ring-destructive/40 w-full rounded-xl border px-3 py-2 text-base focus-visible:ring-[3px] md:text-sm flex field-sizing-content bg-transparent transition-[color,box-shadow] outline-none disabled:cursor-not-allowed disabled:opacity-50 max-h-48 min-h-[4.5rem] resize-none overflow-y-auto"
     )
     .value(p.draft)
-    .on("input", ({ value }) => Action.Input({ value }))
-    .on("blur", Action.Save())
+    .on("input", ({ value }) => NoteAction.Input({ value }))
+    .on("blur", NoteAction.Save())
     .on(
       "keydown",
       ({ key, ctrl, meta, composing }) =>
         key === "Enter" && !composing && (meta || ctrl)
-          ? Action.Save()
+          ? NoteAction.Save()
           : undefined,
       { preventDefault: true }
     );
@@ -211,7 +160,7 @@ function editor(h: H, p: Data) {
       buttonVariants({ size: "sm", variant: "ghost" }),
       "text-muted-foreground -ml-2"
     )
-    .on("click", Action.Remove())
+    .on("click", NoteAction.Remove())
     .children(Icon(h, Trash), p.remove);
   const counter =
     p.count &&
@@ -231,9 +180,9 @@ function editor(h: H, p: Data) {
 
 const events = {
   RequestedOpen: () => undefined,
-  RequestedClose: () => Action.Close(),
+  RequestedClose: () => NoteAction.Close(),
   Settled: ({ open }: { open: boolean }) =>
-    open ? undefined : Action.Closed(),
+    open ? undefined : NoteAction.Closed(),
 };
 
 function sheet(h: H, p: Data, open: boolean) {
@@ -291,11 +240,12 @@ function sheet(h: H, p: Data, open: boolean) {
   });
 }
 
-const Note = Html.component({
+/** A highlight's note, beside the passage or in a sheet on a small screen. */
+export const HighlightNote = Html.component({
   name: "HighlightNote",
   props: Props,
-  message: Action,
-  events: Action,
+  message: NoteAction,
+  events: NoteAction,
   model: Schema.Boolean,
 }).make({
   init: () => true,
@@ -333,107 +283,3 @@ const Note = Html.component({
     });
   },
 });
-
-export function HighlightNote({
-  anchor,
-  rootRef,
-  sheet: useSheet,
-  highlight,
-  onClose,
-  onRemove,
-  onSave,
-}: {
-  anchor: () => Range | null;
-  rootRef: RefObject<HTMLElement | null>;
-  sheet: boolean;
-  highlight: CardHighlight;
-  onClose: () => void;
-  onRemove: () => void;
-  onSave: (value: string) => void;
-}) {
-  const t = useTranslations("cardPreviews.highlights");
-  const ui = useTranslations("ui");
-  const anchorId = useId();
-  // A real anchor follows the article on scroll. Recalculate its bounds
-  // when the text reflows, without inserting anything in the text index.
-  const track = useElementScope<HTMLSpanElement>(
-    (element) => {
-      const measure = () => {
-        const bounds = rootRef.current?.getBoundingClientRect();
-        const rect = anchor()?.getBoundingClientRect();
-        if (!(bounds && rect)) {
-          return;
-        }
-        Object.assign(element.style, {
-          left: `${rect.left - bounds.left}px`,
-          top: `${rect.top - bounds.top}px`,
-          width: `${rect.width}px`,
-          height: `${rect.height}px`,
-        });
-      };
-      measure();
-      return observeResize(rootRef.current ?? element, measure);
-    },
-    [anchor, rootRef]
-  );
-  const [edited, setEdited] = useState<string | null>(null);
-  const draft = edited ?? highlight.note ?? "";
-  const latest = useRef({ draft, onSave });
-  latest.current = { draft, onSave };
-  useScoped(
-    () => resource(() => () => latest.current.onSave(latest.current.draft)),
-    []
-  );
-  const used = highlightLength(draft);
-  const handle = (action: typeof Action.Type) => {
-    switch (action._tag) {
-      case "Input":
-        latest.current.draft = action.value;
-        setEdited(action.value);
-        break;
-      case "Save":
-        onSave(latest.current.draft);
-        break;
-      case "Remove":
-        onRemove();
-        break;
-      case "Closed":
-        onClose();
-        break;
-      default:
-        break;
-    }
-  };
-  return (
-    <>
-      {!useSheet && (
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute"
-          id={anchorId}
-          ref={track}
-        />
-      )}
-      <EffectView
-        component={Note}
-        onEmit={handle}
-        props={{
-          sheet: useSheet,
-          anchor: anchorId,
-          autoFocus: !highlight.note,
-          quote: highlight.quote,
-          draft,
-          count:
-            used > HIGHLIGHT_NOTE_COUNTER_FROM
-              ? t("noteCount", { count: used, max: MAX_HIGHLIGHT_NOTE_CHARS })
-              : "",
-          title: t("highlight"),
-          placeholder: t("notePlaceholder"),
-          label: t("noteLabel"),
-          remove: t("remove"),
-          close: ui("close"),
-        }}
-      />
-    </>
-  );
-}

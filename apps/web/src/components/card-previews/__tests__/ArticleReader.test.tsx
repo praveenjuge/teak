@@ -4,10 +4,15 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
 const transport = await createAppTransport();
+// Without the state it hydrates from, which holds the Markdown as text.
 const renderMarkup = (node: ReactNode) =>
-  renderToStaticMarkup(<transport.Provider>{node}</transport.Provider>);
+  renderToStaticMarkup(<transport.Provider>{node}</transport.Provider>).replace(
+    / data-effect-state="[^"]*"/gu,
+    ""
+  );
 
-const { ArticleReader, articleReaderState } = await import("../ArticleReader");
+const { ArticleReader } = await import("../ArticleReader");
+const { articleReaderState } = await import("../articleReaderState");
 const { prefetchFileTextPreview } = await import("../fileTextPreviewCache");
 
 const TEXT_KEY = "users/u/cards/card_1/article-text/a.md";
