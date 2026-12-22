@@ -54,6 +54,8 @@ export const outcomes = {
     failed: Schema.Boolean,
     /** Whether the card is left once they are saved. */
     leaving: Schema.Boolean,
+    /** Someone asked to save, so a notification says that it worked. */
+    asked: Schema.Boolean,
     sent: Schema.Array(TextUpdate),
   },
 };
@@ -96,6 +98,7 @@ export const sendEdits = Effect.gen(function* () {
 export class SendEdits extends Command.Service<SendEdits>()("card/SendEdits", {
   args: {
     ...withCardId,
+    asked: Schema.Boolean,
     leaving: Schema.Boolean,
     updates: Schema.Array(TextUpdate),
   },
@@ -105,9 +108,9 @@ export class SendEdits extends Command.Service<SendEdits>()("card/SendEdits", {
     Effect.map(
       sendEdits,
       (send) =>
-        ({ cardId, leaving, updates }) =>
+        ({ asked, cardId, leaving, updates }) =>
           Effect.map(send(cardId, updates), (result) =>
-            Outcome.SentEdits({ cardId, leaving, ...result })
+            Outcome.SentEdits({ asked, cardId, leaving, ...result })
           )
     )
   );
@@ -401,6 +404,21 @@ export class TellEmptied extends Command.Service<TellEmptied>()(
   );
 }
 
+/** Says that the edits someone asked to save are saved. */
+export class TellSaved extends Command.Service<TellSaved>()("card/TellSaved", {
+  args: {},
+}) {
+  static readonly layer = this.toLayer(
+    Effect.map(
+      currentTranslations,
+      (words) => () =>
+        Effect.sync(() => {
+          toast.success(words().t("hooks.cardActions")("changesSaved"));
+        })
+    )
+  );
+}
+
 export const openCardCommands = Layer.mergeAll(
   CopyCard.layer,
   CopyText.layer,
@@ -415,5 +433,6 @@ export const openCardCommands = Layer.mergeAll(
   ShowError.layer,
   TellBacklinkOpened.layer,
   TellEmptied.layer,
-  TellOpened.layer
+  TellOpened.layer,
+  TellSaved.layer
 );

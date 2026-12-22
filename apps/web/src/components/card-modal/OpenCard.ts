@@ -83,6 +83,7 @@ import {
   TellBacklinkOpened,
   TellEmptied,
   TellOpened,
+  TellSaved,
 } from "./openCardCommands";
 import {
   LinkedCards,
@@ -506,13 +507,14 @@ export const OpenCard = Html.component({
         );
         return notice ? [TellEmptied.make({ message: notice })] : [];
       };
-      const send = (toLeave: Leaving | null) =>
+      const send = (toLeave: Leaving | null, asked = false) =>
         cardId && unsaved.length > 0
           ? $.evolve({
               edits: saveStarted(edits),
               leaving: toLeave ?? leaving,
             }).run(
               SendEdits.make({
+                asked,
                 cardId,
                 leaving: toLeave !== null,
                 updates: unsaved,
@@ -739,7 +741,12 @@ export const OpenCard = Html.component({
           });
           return left && updates.length > 0
             ? next.run(
-                SendEdits.make({ cardId: left.id, leaving: false, updates })
+                SendEdits.make({
+                  asked: false,
+                  cardId: left.id,
+                  leaving: false,
+                  updates,
+                })
               )
             : next;
         },
@@ -755,7 +762,13 @@ export const OpenCard = Html.component({
             arrived: true,
             card,
             edits: caughtUp(card, edits),
-            links: same ? $.model.links : linksFrom(card.id, onOpenCard),
+            links: same
+              ? $.model.links
+              : {
+                  ...linksFrom(card.id, onOpenCard),
+                  // Read by id, and not read again for a note with the same links.
+                  targets: $.model.links.targets,
+                },
             short: same ? $.model.short : isShortNote(card),
           });
           return same
@@ -773,19 +786,31 @@ export const OpenCard = Html.component({
         LeftNotes: () => send(null),
         LeftTitle: () => send(null),
         LeftPage: () => send(null),
-        Saved: () => send(null),
-        SentEdits: ({ cardId: sentFor, failed, leaving: toLeave, sent }) => {
+        Saved: () => send(null, true),
+        SentEdits: ({
+          asked,
+          cardId: sentFor,
+          failed,
+          leaving: toLeave,
+          sent,
+        }) => {
           const current = sentFor === cardId;
           const heading = current && toLeave ? leaving : null;
           const ended = saveEnded(edits, { current, failed, sent });
           const next = $.evolve({
             edits: ended,
-            leaving: toLeave ? null : leaving,
+            leaving: current && toLeave ? null : leaving,
             refused: heading ? failed : $.model.refused,
             slow: ended.saving > 0 && $.model.slow,
           });
-          const told = current && !failed ? next.run(HideSaved.make()) : next;
-          return heading && !failed ? go(told, heading) : told;
+          if (failed || !current) {
+            return next;
+          }
+          const confirmed = next.run(HideSaved.make());
+          const told = asked
+            ? confirmed.run(TellSaved.make({}).pipe(Command.asNoop))
+            : confirmed;
+          return heading ? go(told, heading) : told;
         },
         SavedShown: () => $.evolve({ edits: { ...edits, confirmed: false } }),
         SaveSlow: () => $.evolve({ slow: true }),

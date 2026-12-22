@@ -50,6 +50,14 @@ test("[[ links a card: the pill follows a rename, opens the card, shows Missing 
   await expect(
     screen.getByRole("dialog").getByText("Missing card")
   ).toBeVisible();
+
+  // The note opened again still knows, with nothing new to read.
+  await browser.keyboard.press("Escape");
+  await expect(screen.getByRole("dialog")).toBeHidden();
+  await browser.locator(`[data-card-id="${noteId}"]`).click();
+  await expect(
+    screen.getByRole("dialog").getByText("Missing card")
+  ).toBeVisible();
 });
 
 test("[[ with no matching card: Enter types a new line and closes the list", async ({
