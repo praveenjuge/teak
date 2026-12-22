@@ -43,7 +43,6 @@ import type {
 } from "../../lib/cardActions";
 import { nearestRemainingCardIds } from "../../lib/cardNeighbors";
 import { copyText } from "../../lib/clipboard";
-import type { FolderSummary } from "../../lib/folders";
 import { gridKeyAction } from "../../lib/gridKeys";
 import { nextCardIndex } from "../../lib/gridNavigation";
 import { lazyWithPreload } from "../../lib/lazyWithPreload";
@@ -575,7 +574,7 @@ export const MasonryGrid = memo(function MasonryGrid({
   );
 
   const pickFolder = useCallback(
-    (picked: FolderSummary) => {
+    (picked: { id: string; name: string }) => {
       if (folderPickerMode === "move") {
         runBulk("moveToFolder", {
           folder: {

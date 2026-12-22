@@ -124,11 +124,11 @@ export const EmailSection = Html.component({
         ? t.markup(key, { sender: "{sender}", strong: (text) => text })
         : "";
       const last =
-        state?.enabled && state.lastReceivedAt !== null && now !== null
+        state?.enabled && state.lastReceivedAt !== null
           ? t("lastReceived", {
               when: formatRelativeTime(
                 state.lastReceivedAt,
-                now,
+                now ?? state.lastReceivedAt,
                 translations("settings.format"),
                 intl
               ),
@@ -213,7 +213,12 @@ export const EmailSection = Html.component({
             .class(
               "text-muted-foreground flex flex-wrap gap-x-2 px-4 py-2.5 text-[13px] leading-5"
             )
-            .children(senderLine, last && h.span.children(last)),
+            .children(
+              senderLine,
+              last &&
+                // Holds its place until the browser's clock is known.
+                h.span.class(now === null && "invisible").children(last)
+            ),
         failure &&
           h.p
             .attr("role", "alert")

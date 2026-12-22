@@ -257,7 +257,7 @@ const runningStage = (
   });
 };
 
-/** "Last import: …"; empty until the page is live, null with none yet. */
+/** "Last import: …", null with none yet. */
 const lastImport = (
   job: ImportJob | null | undefined,
   now: number | null,
@@ -267,16 +267,17 @@ const lastImport = (
   if (job === undefined) {
     return t("loadingLast");
   }
-  if (job === null || now === null) {
-    return job && "";
+  if (job === null) {
+    return null;
   }
+  const at = job.completedAt ?? job.updatedAt;
   return t("lastImport", {
     created: job.createdCount,
     skipped: job.skippedCount,
     failed: job.failedCount,
     when: formatRelativeTime(
-      job.completedAt ?? job.updatedAt,
-      now,
+      at,
+      now ?? at,
       translations("settings.format"),
       intl
     ),
@@ -311,6 +312,8 @@ const idleStage = (
     example: source === "csv" ? t("csvExample") : null,
     loading: job === undefined,
     lastText: lastImport(job, now, i18n),
+    // Holds its place until the browser's clock is known.
+    lastHidden: Boolean(job) && now === null,
     lastFile: job?.fileName
       ? t("lastImportFile", {
           file: job.fileName,

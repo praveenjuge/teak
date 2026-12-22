@@ -1,106 +1,74 @@
-import { useTranslations } from "@teak/i18n/react";
-import { Effect } from "effect";
-import { useMemo, useState } from "react";
-import { useCreateFolder } from "@/hooks/useFolderMutations";
-import { useFolders } from "@/hooks/useFolders";
-import { useServerErrors } from "@/hooks/useServerErrors";
-import { useSingleFlight } from "@/hooks/useSingleFlight";
-import {
-  type FolderSummary,
-  filterFolders,
-  manualFolders,
-  newFolderOption,
-} from "@/lib/folders";
+import { Schema } from "effect";
+import * as Html from "effect/ui/html/Html";
+import * as UiSchema from "effect/ui/UiSchema";
+import { EffectView } from "@/components/ui/EffectView";
+import { I18n } from "@/lib/i18n";
 import { FolderChooser } from "./FolderChooser";
 
-interface FolderPickerDialogProps {
-  excludeFolderId?: string;
-  mode: "add" | "move";
-  onOpenChange: (open: boolean) => void;
-  onPick: (folder: FolderSummary) => void;
-  open: boolean;
-  selectedCount: number;
-}
+const Event = UiSchema.TaggedEnum({
+  Chose: { id: Schema.String, name: Schema.String },
+  Close: {},
+});
 
-export function FolderPickerDialog(props: FolderPickerDialogProps) {
-  return props.open ? <OpenPicker {...props} /> : null;
-}
+/** Picks the folder to add or move the selected cards to. */
+const FolderPicker = Html.component({
+  name: "FolderPicker",
+  model: Schema.Null,
+  props: Schema.Struct({
+    count: Schema.Number,
+    except: Schema.NullOr(Schema.String),
+    mode: Schema.Literals(["add", "move"]),
+  }),
+  message: Event,
+  events: Event,
+  reads: { i18n: I18n },
+}).make({
+  init: () => null,
+  update: ($, event) => $.emit(event),
+  view: (h) => {
+    const { count, except, mode } = h.props;
+    const t = h.reads.i18n.t("folders.picker");
+    return FolderChooser(h, {
+      props: {
+        checked: null,
+        description: t("description"),
+        error: null,
+        except,
+        title: t(mode === "add" ? "addTitle" : "moveTitle", { count }),
+      },
+      onEmit: {
+        Chose: ({ id, name }) => Event.Chose({ id, name }),
+        Close: () => Event.Close(),
+      },
+    });
+  },
+});
 
-function OpenPicker({
+export function FolderPickerDialog({
   excludeFolderId,
   mode,
   onOpenChange,
   onPick,
+  open,
   selectedCount,
-}: FolderPickerDialogProps) {
-  const t = useTranslations("folders.picker");
-  const tList = useTranslations("folders.list");
-  const errors = useServerErrors();
-
-  const folders = useFolders();
-  const createFolder = useCreateFolder();
-  const [query, setQuery] = useState("");
-
-  const [error, setError] = useState<string | null>(null);
-
-  const matches = useMemo(
-    () =>
-      filterFolders(manualFolders(folders ?? []), query).filter(
-        (folder) => folder.id !== excludeFolderId
-      ),
-    [excludeFolderId, folders, query]
-  );
-  const trimmed = query.trim();
-  const newFolder = newFolderOption(folders, trimmed);
-  const canCreate = newFolder === "create";
-
-  const pick = (folder: FolderSummary) => {
-    onOpenChange(false);
-    onPick(folder);
-  };
-
-  const [create, isCreating] = useSingleFlight(() => {
-    if (!canCreate) {
-      return Effect.void;
-    }
-    setError(null);
-    return createFolder({ name: trimmed }).pipe(
-      Effect.matchEffect({
-        onFailure: (caught) =>
-          Effect.sync(() =>
-            setError(errors.message(caught, tList("createFailed")))
-          ),
-        onSuccess: (folder) => Effect.sync(() => pick(folder)),
-      })
-    );
-  });
-
-  return (
-    <FolderChooser
-      busy={isCreating}
-      canCreate={canCreate}
-      description={t("description")}
-      error={
-        error ??
-        (newFolder === "limit"
-          ? errors.byKey("folders.TOO_MANY_FOLDERS")
-          : null)
-      }
-      folders={matches}
-      loading={folders === undefined}
-      onChoose={pick}
-      onClose={() => onOpenChange(false)}
-      onCreate={create}
-      onQuery={(value) => {
-        setQuery(value);
-        setError(null);
+}: {
+  excludeFolderId?: string;
+  mode: "add" | "move";
+  onOpenChange: (open: boolean) => void;
+  onPick: (folder: { id: string; name: string }) => void;
+  open: boolean;
+  selectedCount: number;
+}) {
+  return open ? (
+    <EffectView
+      component={FolderPicker}
+      onEmit={(event) => {
+        onOpenChange(false);
+        if (event._tag === "Chose") {
+          onPick({ id: event.id, name: event.name });
+        }
       }}
-      query={query}
-      title={
-        mode === "add"
-          ? t("addTitle", { count: selectedCount })
-          : t("moveTitle", { count: selectedCount })
-      }
+      props={{ count: selectedCount, except: excludeFolderId ?? null, mode }}
     />
-  );
+  ) : null;
 }

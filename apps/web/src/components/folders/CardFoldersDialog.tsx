@@ -1,155 +1,126 @@
-import type { Id } from "@teak/api/appApi/model";
-import { useTranslations } from "@teak/i18n/react";
-import { MAX_FOLDERS_PER_CARD } from "@teak/shared/folders";
-import { Effect } from "effect";
-import { useMemo, useRef, useState } from "react";
-import { useSetCardFolders } from "@/hooks/useCardMutations";
-import { useCreateFolder } from "@/hooks/useFolderMutations";
-import { useFolders } from "@/hooks/useFolders";
-import { useServerErrors } from "@/hooks/useServerErrors";
-import { useSingleFlight } from "@/hooks/useSingleFlight";
-import { filterFolders, manualFolders, newFolderOption } from "@/lib/folders";
-import { fire } from "@/lib/scoped";
+import { Effect, Schema } from "effect";
+import * as Command from "effect/ui/Command";
+import * as Component from "effect/ui/Component";
+import * as Html from "effect/ui/html/Html";
+import * as UiSchema from "effect/ui/UiSchema";
+import { EffectView } from "@/components/ui/EffectView";
+import { setCardFolders } from "@/hooks/useCardMutations";
+import { writer } from "@/lib/appStore/ui";
+import { currentTranslations, I18n } from "@/lib/i18n";
+import { serverErrorMessage } from "@/lib/serverErrors";
 import { FolderChooser } from "./FolderChooser";
 
-interface CardFoldersDialogProps {
-  cardId: string | null;
-  folderIds: readonly string[];
-  onOpenChange: (open: boolean) => void;
-  open: boolean;
+const FolderIds = Schema.Array(Schema.String);
+const Message = UiSchema.TaggedEnum({
+  Chose: { id: Schema.String },
+  Closed: {},
+  Failed: { message: Schema.String, previous: FolderIds },
+  Saved: {},
+});
+const Event = UiSchema.TaggedEnum({ Close: {} });
+
+class SaveCardFolders extends Command.Service<SaveCardFolders>()(
+  "folders/SaveCardFolders",
+  {
+    args: { cardId: Schema.String, folderIds: FolderIds, previous: FolderIds },
+    success: Message,
+  }
+) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const words = yield* currentTranslations;
+      const save = yield* writer(setCardFolders);
+      return ({ cardId, folderIds, previous }) =>
+        save({ body: { folderIds: [...folderIds] }, params: { cardId } }).pipe(
+          Effect.match({
+            onFailure: (error) =>
+              Message.Failed({
+                message: serverErrorMessage(
+                  words().t("errors"),
+                  error,
+                  words().t("folders.cardFolders")("changeFailed")
+                ),
+                previous,
+              }),
+            onSuccess: () => Message.Saved(),
+          })
+        );
+    })
+  );
 }
+
+/** Checks the folders a card is in, saving each change as it's made. */
+const CardFolders = Html.component({
+  name: "CardFolders",
+  model: Schema.Struct({
+    checked: FolderIds,
+    error: Schema.NullOr(Schema.String),
+  }),
+  props: Schema.Struct({ cardId: Schema.String, folderIds: FolderIds }),
+  message: Message,
+  events: Event,
+  reads: { i18n: I18n },
+})
+  .make({
+    init: ($) => ({ checked: $.props.folderIds, error: null }),
+    update: {
+      Chose: ($, { id }) => {
+        const previous = $.model.checked;
+        const folderIds = previous.includes(id)
+          ? previous.filter((other) => other !== id)
+          : [...previous, id];
+        return $.evolve({ checked: folderIds, error: null }).run(
+          SaveCardFolders.make({
+            cardId: $.props.cardId,
+            folderIds,
+            previous,
+          })
+        );
+      },
+      Closed: ($) => $.emit(Event.Close()),
+      Failed: ($, { message, previous }) =>
+        $.evolve({ checked: previous, error: message }),
+      Saved: ($) => $.model,
+    },
+    view: (h, { checked, error }) => {
+      const t = h.reads.i18n.t("folders.cardFolders");
+      return FolderChooser(h, {
+        props: {
+          checked,
+          description:
+            checked.length === 0
+              ? t("notInFolder")
+              : t("inFolders", { count: checked.length }),
+          error,
+          except: null,
+          title: t("title"),
+        },
+        onEmit: {
+          Chose: ({ id }) => Message.Chose({ id }),
+          Close: () => Message.Closed(),
+        },
+      });
+    },
+  })
+  .pipe(Component.provide(SaveCardFolders.layer));
 
 export function CardFoldersDialog({
   cardId,
   folderIds,
   open,
   onOpenChange,
-}: CardFoldersDialogProps) {
-  return open ? (
-    <CardFoldersChecklist
-      cardId={cardId}
-      initialFolderIds={folderIds}
-      key={cardId}
-      onOpenChange={onOpenChange}
-    />
-  ) : null;
-}
-
-function CardFoldersChecklist({
-  cardId,
-  initialFolderIds,
-  onOpenChange,
 }: {
   cardId: string | null;
-  initialFolderIds: readonly string[];
+  folderIds: readonly string[];
   onOpenChange: (open: boolean) => void;
+  open: boolean;
 }) {
-  const t = useTranslations("folders.cardFolders");
-  const tList = useTranslations("folders.list");
-  const errors = useServerErrors();
-  const folders = useFolders();
-  const createFolder = useCreateFolder();
-  const setCardFolders = useSetCardFolders();
-  const [query, setQuery] = useState("");
-  const [checked, setCheckedState] = useState(() => [...initialFolderIds]);
-  const checkedRef = useRef(checked);
-  const setChecked = (next: string[]) => {
-    checkedRef.current = next;
-    setCheckedState(next);
-  };
-  const [error, setError] = useState<string | null>(null);
-
-  const visible = useMemo(
-    () => filterFolders(manualFolders(folders ?? []), query),
-    [folders, query]
-  );
-  const trimmed = query.trim();
-  const newFolder = newFolderOption(folders, trimmed);
-  const canCreate = newFolder === "create";
-
-  const save = (next: string[]) =>
-    Effect.suspend(() => {
-      if (!cardId) {
-        return Effect.void;
-      }
-      const previous = checkedRef.current;
-      setChecked(next);
-      setError(null);
-      return setCardFolders({
-        cardId: cardId as string,
-        folderIds: next as Id<"folders">[],
-      }).pipe(
-        Effect.asVoid,
-        Effect.catch((caught) =>
-          Effect.sync(() => {
-            setChecked(previous);
-            setError(errors.message(caught, t("changeFailed")));
-          })
-        )
-      );
-    });
-
-  const toggle = (folderId: string) => {
-    const current = checkedRef.current;
-    if (current.includes(folderId)) {
-      fire(save(current.filter((id) => id !== folderId)));
-      return;
-    }
-    if (current.length >= MAX_FOLDERS_PER_CARD) {
-      setError(errors.byKey("folders.TOO_MANY_FOLDERS_ON_CARD"));
-      return;
-    }
-    fire(save([...current, folderId]));
-  };
-
-  const [create, isCreating] = useSingleFlight(() =>
-    Effect.gen(function* () {
-      if (!canCreate) {
-        return;
-      }
-      if (checkedRef.current.length >= MAX_FOLDERS_PER_CARD) {
-        setError(errors.byKey("folders.TOO_MANY_FOLDERS_ON_CARD"));
-        return;
-      }
-      const folder = yield* createFolder({ name: trimmed }).pipe(
-        Effect.tapError((caught) =>
-          Effect.sync(() =>
-            setError(errors.message(caught, tList("createFailed")))
-          )
-        )
-      );
-      setQuery("");
-      yield* save([...checkedRef.current, folder.id]);
-    }).pipe(Effect.ignore)
-  );
-
-  return (
-    <FolderChooser
-      busy={isCreating}
-      canCreate={canCreate}
-      checked={checked}
-      description={
-        checked.length === 0
-          ? t("notInFolder")
-          : t("inFolders", { count: checked.length })
-      }
-      error={
-        error ??
-        (newFolder === "limit"
-          ? errors.byKey("folders.TOO_MANY_FOLDERS")
-          : null)
-      }
-      folders={visible}
-      loading={folders === undefined}
-      onChoose={(folder) => toggle(folder.id)}
-      onClose={() => onOpenChange(false)}
-      onCreate={create}
-      onQuery={(value) => {
-        setQuery(value);
-        setError(null);
-      }}
-      query={query}
-      title={t("title")}
+  return open && cardId ? (
+    <EffectView
+      component={CardFolders}
+      key={cardId}
+      onEmit={() => onOpenChange(false)}
+      props={{ cardId, folderIds }}
     />
-  );
+  ) : null;
 }

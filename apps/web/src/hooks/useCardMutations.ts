@@ -407,7 +407,7 @@ const permanentDeleteCard = v1Write(
 export const usePermanentDeleteCard = () =>
   useMutation(permanentDeleteCard).run;
 
-const setCardFolders = v1Mutation("setCardFolders", {
+export const setCardFolders = v1Mutation("setCardFolders", {
   invalidates: cardWrite(
     ({
       body: { folderIds },
@@ -425,15 +425,6 @@ const setCardFolders = v1Mutation("setCardFolders", {
     );
   },
 });
-
-export const useSetCardFolders = () => {
-  const { run } = useMutation(setCardFolders);
-  return useCallback(
-    ({ cardId, folderIds }: { cardId: string; folderIds: string[] }) =>
-      run({ params: { cardId }, body: { folderIds } }),
-    [run]
-  );
-};
 
 export const addCardsToFolder = v1Mutation("addCardsToFolder", {
   invalidates: cardWrite(
