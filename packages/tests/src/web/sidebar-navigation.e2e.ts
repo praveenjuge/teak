@@ -122,6 +122,34 @@ test("the collapsed sidebar is remembered across reloads", async ({
   await expect(screen.getByPlaceholder("Search Trash")).toBeVisible();
 });
 
+test("dragging the sidebar's edge resizes it, and double-clicking resets it", async ({
+  browser,
+  screen,
+  webAccount: _signedIn,
+}) => {
+  await gotoApp(browser, "/");
+  await expectVault({ browser, screen });
+  const width = () =>
+    browser.evaluate(
+      () =>
+        document
+          .querySelector('[data-slot="sidebar-container"]')
+          ?.getBoundingClientRect().width ?? null
+    );
+  await expect.poll(width).toBe(224);
+  await browser.mouse.move(224, 400);
+  await browser.mouse.down();
+  await browser.mouse.move(240, 400);
+  await browser.mouse.move(260, 400);
+  await browser.mouse.up();
+  await expect.poll(width).toBe(260);
+  await reloadApp(browser);
+  await expectVault({ browser, screen });
+  await expect.poll(width).toBe(260);
+  await browser.locator('[data-sidebar="rail"]').dblclick();
+  await expect.poll(width).toBe(224);
+});
+
 test("on a phone the sidebar is a drawer that closes after navigating", async ({
   browser,
   screen,

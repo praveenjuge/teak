@@ -2,7 +2,9 @@ import { useTranslations } from "@teak/i18n/react";
 import type { ReactNode } from "react";
 import { PanelLeft } from "vadivam";
 import { LogoMark } from "@/components/LogoMark";
+import { EffectView } from "@/components/ui/EffectView";
 import { IconSvg } from "@/components/ui/IconSvg";
+import { SidebarRail } from "@/components/ui/SidebarRail";
 import {
   Sidebar,
   SidebarContent,
@@ -12,7 +14,6 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
-  SidebarRail,
   useSidebar,
 } from "@/components/ui/sidebar";
 import { useIsApplePlatform } from "../../hooks/useIsApplePlatform";
@@ -168,7 +169,7 @@ export function AppSidebar({
         </SidebarMenu>
       </SidebarFooter>
 
-      <SidebarRail />
+      <EffectView component={SidebarRail} props={{}} />
     </Sidebar>
   );
 }
