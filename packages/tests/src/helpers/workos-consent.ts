@@ -88,8 +88,8 @@ const refresh = Effect.fn("refresh")(function* (
 });
 
 /**
- * The message `attempt` fails with; dies when it succeeds. e2e's `expect` has no `rejects.toThrow`, so callers match this
- * message instead.
+ * The message `attempt` fails with; dies when it succeeds. e2e's `expect` has
+ * no `rejects.toThrow`, so callers match this message instead.
  */
 export const rejectionOf = <E, R>(
   attempt: Effect.Effect<unknown, E, R>

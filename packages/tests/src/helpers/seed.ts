@@ -6,8 +6,8 @@ import { Emulator } from "../effect/emulator";
 const ROOT = new URL("../../../../", import.meta.url).pathname;
 
 /**
- * Adds a dev seedScenario pack (apps/core-worker/src/backend/devSeed) to an E2E account
- * through the local teak-api's `POST /internal/dev/seedScenario`. The account must
+ * Adds a dev seed pack (apps/core-worker/src/backend/devSeed) to an E2E account
+ * through the local teak-api's `POST /internal/dev/seed`. The account must
  * have signed in once, so its vault exists.
  */
 export const seedScenario = Effect.fn("seedScenario")(function* (

@@ -8,7 +8,7 @@ class CliFailed extends Data.TaggedError("CliFailed")<{
 }> {}
 export const runCli = (args: string[], apiKey: string) =>
   Effect.callback<string, CliFailed>((resume) => {
-    const proc = spawn("bun", ["apps/runCli/src/index.ts", ...args], {
+    const proc = spawn("bun", ["apps/cli/src/index.ts", ...args], {
       cwd: new URL("../../../../", import.meta.url).pathname,
       env: { ...process.env, TEAK_API_KEY: apiKey, TEAK_API_URL: env.apiUrl },
     });
