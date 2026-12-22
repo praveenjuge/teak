@@ -12,7 +12,6 @@ import type {
 } from "@/components/card-previews/ArticleReader";
 import { EffectView } from "@/components/ui/EffectView";
 import type { CardHighlightsControl } from "@/hooks/useCardHighlights";
-import type { PaletteColorsControl } from "@/hooks/usePaletteColors";
 import type { ClientCard, GetCurrentValue } from "@/lib/cardTypes";
 import { useScoped, useScopedLayout } from "@/lib/scoped";
 import type { LinkThumbnailControl } from "../../hooks/useLinkThumbnail";
@@ -22,19 +21,18 @@ import { AudioPreview } from "../card-previews/AudioPreview";
 import { DocumentPreview } from "../card-previews/DocumentPreview";
 import { ImagePreview } from "../card-previews/ImagePreview";
 import { LinkPreview } from "../card-previews/LinkPreview";
+import { Palette } from "../card-previews/Palette";
 import { QuotePreview } from "../card-previews/QuotePreview";
 import { TextPreview } from "../card-previews/TextPreview";
 import { VideoPreview } from "../card-previews/VideoPreview";
 import { ShortcutTooltip } from "../shortcuts/ShortcutTooltip";
 import type { CardLinkOptions } from "../text-editor/types";
 import { CheckedLinkPreview } from "./CheckedLinkPreview";
-import { PaletteStage } from "./PaletteStage";
 
 export function CardPreview({
   card,
   cardLinks,
   getCurrentValue,
-  paletteColors,
   saveChanges,
   thumbnail,
   updateContent,
@@ -42,7 +40,6 @@ export function CardPreview({
   card: ClientCard;
   cardLinks?: CardLinkOptions;
   getCurrentValue: GetCurrentValue;
-  paletteColors?: PaletteColorsControl;
   saveChanges: () => void;
   thumbnail?: LinkThumbnailControl;
   updateContent: (value: string) => void;
@@ -95,7 +92,7 @@ export function CardPreview({
     case "document":
       return <DocumentPreview card={card} />;
     case "palette":
-      return <PaletteStage card={card} colors={paletteColors} />;
+      return <EffectView component={Palette} props={{ card }} />;
     default:
       return <div className="whitespace-pre-wrap">{card.content}</div>;
   }
@@ -269,7 +266,6 @@ export function CardStageMain({
   highlights,
   isReprocessing,
   onReprocess,
-  paletteColors,
   readerControls,
   saveChanges,
   stage,
@@ -284,7 +280,6 @@ export function CardStageMain({
   highlights?: CardHighlightsControl;
   isReprocessing?: boolean;
   onReprocess?: () => void;
-  paletteColors?: PaletteColorsControl;
   readerControls: RefObject<ReaderHighlightControls | null>;
   saveChanges: () => void;
   stage: ReturnType<typeof useStageView>;
@@ -332,7 +327,6 @@ export function CardStageMain({
             cardLinks={cardLinks}
             getCurrentValue={getCurrentValue}
             key={card.id}
-            paletteColors={paletteColors}
             saveChanges={saveChanges}
             thumbnail={thumbnail}
             updateContent={updateContent}

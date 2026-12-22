@@ -11,7 +11,6 @@ import type {
 import { IconSvg } from "@/components/ui/IconSvg";
 import { toast } from "@/components/ui/toast";
 import type { CardHighlightsControl } from "@/hooks/useCardHighlights";
-import type { PaletteColorsControl } from "@/hooks/usePaletteColors";
 import type { ClientCard, GetCurrentValue } from "@/lib/cardTypes";
 import { US_ENGLISH_LOCALE } from "@/lib/englishTranslators";
 import { after, fire, listen, resource, useScoped } from "@/lib/scoped";
@@ -95,7 +94,6 @@ interface CardModalProps {
   open: boolean;
   openLink: () => void;
   openOrigin?: { x: number; y: number };
-  paletteColors?: PaletteColorsControl;
   returnFocus?: (cardId: string) => boolean;
   runAction: (action: RunnableCardActionId) => Effect.Effect<boolean>;
   saveChanges: (options?: { silent?: boolean }) => Promise<boolean>;
@@ -130,7 +128,6 @@ export function CardModal({
   runAction,
   highlights,
   openLink,
-  paletteColors,
   downloadFile,
   saveChanges,
   savePdf,
@@ -549,7 +546,6 @@ export function CardModal({
                   highlights={highlights}
                   isReprocessing={isReprocessing}
                   onReprocess={onReprocess}
-                  paletteColors={paletteColors}
                   readerControls={readerControls}
                   saveChanges={() => {
                     void saveChanges();

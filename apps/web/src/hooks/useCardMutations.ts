@@ -270,7 +270,7 @@ const sendCardField = (
 ): Effect.Effect<unknown, unknown> =>
   offlineCapable(cardFieldEvent(update), cardFieldWrite(update), undefined);
 
-const updateCardField = v1Write("updateCard", sendCardField, {
+export const updateCardField = v1Write("updateCard", sendCardField, {
   invalidates: fieldWrite,
   optimistic: applyCardFieldUpdate,
 });
