@@ -48,6 +48,18 @@ describe("offline-capable writes", () => {
     })
   );
 
+  it.live("a write to several cards journals an entry for each", () =>
+    Effect.gen(function* () {
+      const written = journaling();
+      const events: SyncEvent[] = ["c1", "c2"].map((cardId) => ({
+        event: "CardTrashed",
+        payload: { cardId },
+      }));
+      yield* offlineCapable(events, Effect.fail(unreachable), "queued");
+      expect(written).toEqual(events);
+    })
+  );
+
   it.live("a refusal stays a refusal, and nothing is journaled", () =>
     Effect.gen(function* () {
       const written = journaling();

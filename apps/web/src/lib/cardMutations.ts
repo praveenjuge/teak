@@ -328,7 +328,27 @@ const bulkItem = (
   }
 };
 
-const sendBulk = (
+/** The bulk actions the journal can carry, each as one edit of a card. */
+const BULK_FIELDS: Partial<Record<BulkUpdate["action"], CardField>> = {
+  archive: "archive",
+  delete: "delete",
+  favorite: "isFavorited",
+  restore: "restore",
+  unarchive: "unarchive",
+  unfavorite: "isFavorited",
+};
+
+const bulkEvents = ({ action, cardIds }: BulkUpdate): SyncEvent[] | null => {
+  const field = BULK_FIELDS[action];
+  return field
+    ? cardIds.flatMap(
+        (cardId) =>
+          cardFieldEvent({ cardId, field, value: action === "favorite" }) ?? []
+      )
+    : null;
+};
+
+const sendBulkNow = (
   update: BulkUpdate
 ): Effect.Effect<BulkUpdateResult, unknown> =>
   sendV1Write("bulkCards", {
@@ -346,6 +366,14 @@ const sendBulk = (
       ),
     }))
   );
+
+const sendBulk = (
+  update: BulkUpdate
+): Effect.Effect<BulkUpdateResult, unknown> =>
+  offlineCapable(bulkEvents(update), sendBulkNow(update), {
+    failedIds: [],
+    updatedIds: [...update.cardIds],
+  });
 
 const BULK_READS: Partial<Record<BulkUpdate["action"], readonly string[]>> = {
   addTags: TAG_READS,

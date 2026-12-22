@@ -62,3 +62,70 @@ test("the offline notice shows while the connection is down and goes on reconnec
       );
     })
   ));
+
+test("a card favorited or archived while offline changes at once and saves on reconnecting", ({
+  browser,
+  screen,
+  library,
+}) =>
+  runSpec(
+    Effect.gen(function* () {
+      const run = Date.now();
+      const liked = `Offline favorite ${run}`;
+      const put = `Offline archive ${run}`;
+      const likedId = yield* library.create(liked);
+      const putId = yield* library.create(put);
+      const card = (title: string) =>
+        screen.getByRole("button", `Text: ${title}`, { exact: false });
+
+      yield* gotoApp(browser, "/");
+      yield* Effect.promise(() =>
+        expect(card(liked)).toBeVisible({ timeout: 30_000 })
+      );
+      // The device's journal opens on its own, a moment after the page.
+      yield* Effect.promise(() =>
+        expect
+          .poll(() =>
+            browser.evaluate(() =>
+              indexedDB
+                .databases()
+                .then((all) =>
+                  all.some(({ name }) => name?.startsWith("teak-sync-"))
+                )
+            )
+          )
+          .toBe(true)
+      );
+
+      // The network itself stays up here, so a write that tries it is refused.
+      yield* Effect.promise(() =>
+        browser.route("**/v1/cards/bulk", (route) => route.abort())
+      );
+      yield* setOnline(browser, false);
+      yield* Effect.promise(() => card(liked).focus());
+      yield* Effect.promise(() => browser.keyboard.press("f"));
+      yield* Effect.promise(() => card(put).focus());
+      yield* Effect.promise(() => browser.keyboard.press("e"));
+      yield* Effect.promise(() => expect(card(put)).toHaveCount(0));
+      yield* Effect.promise(() =>
+        expect(screen.getByText("Couldn't", { exact: false })).toHaveCount(0)
+      );
+
+      yield* setOnline(browser, true);
+      yield* Effect.promise(() =>
+        expect
+          .poll(
+            () =>
+              Promise.all([
+                library.client.cards.get(likedId),
+                library.client.cards.get(putId),
+              ]).then(([first, second]) => [
+                first.isFavorited,
+                second.isArchived,
+              ]),
+            { timeout: 30_000 }
+          )
+          .toEqual([true, true])
+      );
+    })
+  ));

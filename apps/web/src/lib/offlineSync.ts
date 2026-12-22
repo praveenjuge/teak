@@ -34,14 +34,14 @@ export const neverReached = (error: unknown): boolean =>
   error instanceof V1Failed && error.status === undefined;
 
 /**
- * `send`, or, when Teak can't be reached, `event` journaled to sync later,
- * answering `queued`. Without a journal (signed out, storage blocked) the
+ * `send`, or, when Teak can't be reached, `event` (each of them, for a write
+ * to several cards) journaled to sync later, answering `queued`. Without a journal (signed out, storage blocked) the
  * write fails as it would have. `whenUnreachable` is false for a write
  * that mustn't be journaled after an attempt, such as a save that may have
  * landed: it is journaled only when the browser is offline before sending.
  */
 export const offlineCapable = <A, E>(
-  event: SyncEvent | null,
+  event: SyncEvent | readonly SyncEvent[] | null,
   send: Effect.Effect<A, E>,
   queued: A,
   { whenUnreachable = true }: { whenUnreachable?: boolean } = {}
@@ -51,7 +51,11 @@ export const offlineCapable = <A, E>(
     if (event === null || open === null) {
       return send;
     }
-    const journaled = Effect.as(open.write(event), queued);
+    const events = Array.isArray(event) ? event : [event as SyncEvent];
+    const journaled = Effect.as(
+      Effect.forEach(events, (each) => open.write(each), { discard: true }),
+      queued
+    );
     if (browserOffline()) {
       return journaled;
     }
