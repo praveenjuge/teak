@@ -36,8 +36,3 @@ export const retrying = <T>(
       })
     );
   });
-
-export const withRetries = <T>(
-  run: (attempt: number) => Promise<T>,
-  policy: RetryPolicy
-): Promise<T> => Effect.runPromise(retrying(run, policy));

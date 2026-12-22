@@ -1,7 +1,10 @@
 import { describe, expect, test } from "bun:test";
+import { it, runTest } from "@teak/effect-test";
+import { Effect } from "effect";
 import { freezeObject } from "../deletionGate";
 import worker, { type Env } from "../index";
-import { buildUploadSigningPayload, hmacSha256Hex } from "../protocol";
+import { buildUploadSigningPayload } from "../protocol";
+import { hmacSha256Hex } from "../services/crypto";
 import { handleOp, opCall } from "../test/opsHarness";
 import { FakeBucket, withObjectGates } from "../test/testsupport";
 
@@ -20,7 +23,7 @@ interface UploadUrlOptions {
   key?: string;
 }
 
-const signedUploadRequest = async (
+const signedUploadRequest = (
   body: Uint8Array | null,
   {
     boundSize = null,
@@ -29,258 +32,321 @@ const signedUploadRequest = async (
     key = "users/u1/cards/file/abc-test.txt",
   }: UploadUrlOptions = {},
   overrides: Record<string, string> = {}
-): Promise<Request> => {
-  const url = new URL(`https://files.teakvault.com/__upload/v1/${key}`);
-  const exp = String(Math.floor(Date.now() / 1000) + expSecondsFromNow);
-  const sig = await hmacSha256Hex(
-    SECRET,
-    buildUploadSigningPayload({
-      contentType,
-      expiresAt: exp,
-      key: decodeURIComponent(key),
-      size: boundSize,
-    })
-  );
-  url.searchParams.set("exp", exp);
-  url.searchParams.set("sig", sig);
-  if (contentType) {
-    url.searchParams.set("ct", contentType);
-  }
-  if (boundSize !== null) {
-    url.searchParams.set("sz", String(boundSize));
-  }
-  for (const [name, value] of Object.entries(overrides)) {
-    if (value === "") {
-      url.searchParams.delete(name);
-    } else {
-      url.searchParams.set(name, value);
+) =>
+  Effect.gen(function* () {
+    const url = new URL(`https://files.teakvault.com/__upload/v1/${key}`);
+    const exp = String(Math.floor(Date.now() / 1000) + expSecondsFromNow);
+    const sig = yield* hmacSha256Hex(
+      SECRET,
+      buildUploadSigningPayload({
+        contentType,
+        expiresAt: exp,
+        key: decodeURIComponent(key),
+        size: boundSize,
+      })
+    );
+    url.searchParams.set("exp", exp);
+    url.searchParams.set("sig", sig);
+    if (contentType) {
+      url.searchParams.set("ct", contentType);
     }
-  }
-  return new Request(url.toString(), {
-    body: body === null ? undefined : body,
-    method: "PUT",
-    headers:
-      body === null
-        ? { "x-teak-request-id": crypto.randomUUID() }
-        : {
-            "content-length": String(body.byteLength),
-            "content-type": `${contentType}; charset=utf-8`,
-            "x-teak-request-id": crypto.randomUUID(),
-          },
+    if (boundSize !== null) {
+      url.searchParams.set("sz", String(boundSize));
+    }
+    for (const [name, value] of Object.entries(overrides)) {
+      if (value === "") {
+        url.searchParams.delete(name);
+      } else {
+        url.searchParams.set(name, value);
+      }
+    }
+    return new Request(url.toString(), {
+      body: body === null ? undefined : body,
+      method: "PUT",
+      headers:
+        body === null
+          ? { "x-teak-request-id": crypto.randomUUID() }
+          : {
+              "content-length": String(body.byteLength),
+              "content-type": `${contentType}; charset=utf-8`,
+              "x-teak-request-id": crypto.randomUUID(),
+            },
+    });
   });
-};
 
 describe("signed single-file uploads", () => {
-  test("accepts a valid upload and stores the object with signed metadata", async () => {
-    const bucket = new FakeBucket();
-    const envWithBucket = withObjectGates({
-      BUCKET: bucket,
-      FILES_SIGNING_SECRET: SECRET,
-    }) as Env;
-    const bytes = new TextEncoder().encode("hello teak");
-    const response = await worker.fetch(
-      await signedUploadRequest(bytes, { boundSize: bytes.byteLength }),
-      envWithBucket,
-      { waitUntil: () => undefined } as never
-    );
-    expect(response.status).toBe(200);
-    const payload = (await response.json()) as {
-      data: { etag: string; key: string; size: number };
-      ok: boolean;
-    };
-    expect(payload.ok).toBe(true);
-    expect(payload.data.key).toBe("users/u1/cards/file/abc-test.txt");
-    expect(payload.data.size).toBe(bytes.byteLength);
-    expect(payload.data.etag).toBeTruthy();
-    expect(response.headers.get("etag")).toBe(payload.data.etag);
-    const stored = bucket.objects.get("users/u1/cards/file/abc-test.txt");
-    expect(stored?.httpMetadata?.contentType).toBe("text/plain");
-    expect(new TextDecoder().decode(stored?.bytes ?? new Uint8Array())).toBe(
-      "hello teak"
-    );
-  });
+  it.live(
+    "accepts a valid upload and stores the object with signed metadata",
+    () =>
+      Effect.gen(function* () {
+        const bucket = new FakeBucket();
+        const envWithBucket = withObjectGates({
+          BUCKET: bucket,
+          FILES_SIGNING_SECRET: SECRET,
+        }) as Env;
+        const bytes = new TextEncoder().encode("hello teak");
+        const awaited0 = yield* signedUploadRequest(bytes, {
+          boundSize: bytes.byteLength,
+        });
+        const response = yield* Effect.promise(() =>
+          worker.fetch(awaited0, envWithBucket, {
+            waitUntil: () => undefined,
+          } as never)
+        );
+        expect(response.status).toBe(200);
+        const payload = (yield* Effect.promise(() => response.json())) as {
+          data: { etag: string; key: string; size: number };
+          ok: boolean;
+        };
+        expect(payload.ok).toBe(true);
+        expect(payload.data.key).toBe("users/u1/cards/file/abc-test.txt");
+        expect(payload.data.size).toBe(bytes.byteLength);
+        expect(payload.data.etag).toBeTruthy();
+        expect(response.headers.get("etag")).toBe(payload.data.etag);
+        const stored = bucket.objects.get("users/u1/cards/file/abc-test.txt");
+        expect(stored?.httpMetadata?.contentType).toBe("text/plain");
+        expect(
+          new TextDecoder().decode(stored?.bytes ?? new Uint8Array())
+        ).toBe("hello teak");
+      })
+  );
 
-  test("rejects expired signatures", async () => {
-    const response = await worker.fetch(
-      await signedUploadRequest(new TextEncoder().encode("x"), {
-        expSecondsFromNow: -10,
-      }),
-      env(),
-      { waitUntil: () => undefined } as never
-    );
-    expect(response.status).toBe(410);
-  });
+  it.live("rejects expired signatures", () =>
+    Effect.gen(function* () {
+      const awaited1 = yield* signedUploadRequest(
+        new TextEncoder().encode("x"),
+        {
+          expSecondsFromNow: -10,
+        }
+      );
+      const response = yield* Effect.promise(() =>
+        worker.fetch(awaited1, env(), { waitUntil: () => undefined } as never)
+      );
+      expect(response.status).toBe(410);
+    })
+  );
 
-  test("rejects signatures too far in the future", async () => {
-    const response = await worker.fetch(
-      await signedUploadRequest(new TextEncoder().encode("x"), {
-        expSecondsFromNow: 60 * 60 * 24 * 30,
-      }),
-      env(),
-      { waitUntil: () => undefined } as never
-    );
-    expect(response.status).toBe(403);
-  });
+  it.live("rejects signatures too far in the future", () =>
+    Effect.gen(function* () {
+      const awaited2 = yield* signedUploadRequest(
+        new TextEncoder().encode("x"),
+        {
+          expSecondsFromNow: 60 * 60 * 24 * 30,
+        }
+      );
+      const response = yield* Effect.promise(() =>
+        worker.fetch(awaited2, env(), { waitUntil: () => undefined } as never)
+      );
+      expect(response.status).toBe(403);
+    })
+  );
 
-  test("rejects tampered signatures", async () => {
-    const response = await worker.fetch(
-      await signedUploadRequest(
+  it.live("rejects tampered signatures", () =>
+    Effect.gen(function* () {
+      const awaited3 = yield* signedUploadRequest(
         new TextEncoder().encode("x"),
         {},
         { sig: "0".repeat(64) }
-      ),
-      env(),
-      { waitUntil: () => undefined } as never
-    );
-    expect(response.status).toBe(403);
-  });
+      );
+      const response = yield* Effect.promise(() =>
+        worker.fetch(awaited3, env(), { waitUntil: () => undefined } as never)
+      );
+      expect(response.status).toBe(403);
+    })
+  );
 
-  test("rejects content type mismatch between signature and request", async () => {
-    const response = await worker.fetch(
-      await signedUploadRequest(
+  it.live("rejects content type mismatch between signature and request", () =>
+    Effect.gen(function* () {
+      const awaited4 = yield* signedUploadRequest(
         new TextEncoder().encode("x"),
         {},
         { ct: "image/png" }
-      ),
-      env(),
-      { waitUntil: () => undefined } as never
-    );
-    expect(response.status).toBe(403);
-  });
-
-  test("binds the signature to the exact object key", async () => {
-    const signed = await signedUploadRequest(new TextEncoder().encode("x"));
-    const url = new URL(signed.url);
-    url.pathname = "/__upload/v1/users/u1/cards/file/other.txt";
-    const response = await worker.fetch(
-      new Request(url.toString(), {
-        body: new TextEncoder().encode("x"),
-        method: "PUT",
-        headers: {
-          "content-length": "1",
-          "content-type": "text/plain",
-        },
-      }),
-      env(),
-      { waitUntil: () => undefined } as never
-    );
-    expect(response.status).toBe(403);
-  });
-
-  test("rejects path traversal keys", async () => {
-    for (const key of [
-      "users/../secrets/x.txt",
-      "users/u1//double/x.txt",
-      "not-users/u1/x.txt",
-    ]) {
-      const response = await worker.fetch(
-        await signedUploadRequest(new TextEncoder().encode("x"), { key }),
-        env(),
-        { waitUntil: () => undefined } as never
       );
-      expect(response.status).toBe(400);
-    }
-  });
+      const response = yield* Effect.promise(() =>
+        worker.fetch(awaited4, env(), { waitUntil: () => undefined } as never)
+      );
+      expect(response.status).toBe(403);
+    })
+  );
 
-  test("requires Content-Length", async () => {
-    const request = await signedUploadRequest(null);
-    const response = await worker.fetch(request, env(), {
-      waitUntil: () => undefined,
-    } as never);
-    expect(response.status).toBe(411);
-  });
+  it.live("binds the signature to the exact object key", () =>
+    Effect.gen(function* () {
+      const signed = yield* signedUploadRequest(new TextEncoder().encode("x"));
+      const url = new URL(signed.url);
+      url.pathname = "/__upload/v1/users/u1/cards/file/other.txt";
+      const response = yield* Effect.promise(() =>
+        worker.fetch(
+          new Request(url.toString(), {
+            body: new TextEncoder().encode("x"),
+            method: "PUT",
+            headers: {
+              "content-length": "1",
+              "content-type": "text/plain",
+            },
+          }),
+          env(),
+          { waitUntil: () => undefined } as never
+        )
+      );
+      expect(response.status).toBe(403);
+    })
+  );
 
-  test("enforces a bound size mismatch", async () => {
-    const bytes = new TextEncoder().encode("hello");
-    const request = await signedUploadRequest(bytes, { boundSize: 999 });
-    const response = await worker.fetch(request, env(), {
-      waitUntil: () => undefined,
-    } as never);
-    expect(response.status).toBe(409);
-  });
+  it.live("rejects path traversal keys", () =>
+    Effect.gen(function* () {
+      for (const key of [
+        "users/../secrets/x.txt",
+        "users/u1//double/x.txt",
+        "not-users/u1/x.txt",
+      ]) {
+        const awaited5 = yield* signedUploadRequest(
+          new TextEncoder().encode("x"),
+          { key }
+        );
+        const response = yield* Effect.promise(() =>
+          worker.fetch(awaited5, env(), { waitUntil: () => undefined } as never)
+        );
+        expect(response.status).toBe(400);
+      }
+    })
+  );
+
+  it.live("requires Content-Length", () =>
+    Effect.gen(function* () {
+      const request = yield* signedUploadRequest(null);
+      const response = yield* Effect.promise(() =>
+        worker.fetch(request, env(), {
+          waitUntil: () => undefined,
+        } as never)
+      );
+      expect(response.status).toBe(411);
+    })
+  );
+
+  it.live("enforces a bound size mismatch", () =>
+    Effect.gen(function* () {
+      const bytes = new TextEncoder().encode("hello");
+      const request = yield* signedUploadRequest(bytes, { boundSize: 999 });
+      const response = yield* Effect.promise(() =>
+        worker.fetch(request, env(), {
+          waitUntil: () => undefined,
+        } as never)
+      );
+      expect(response.status).toBe(409);
+    })
+  );
 });
 
 describe("additive files ops", () => {
-  test("rejects cleanup outside the bounded user namespaces", async () => {
-    const response = await handleOp(
-      opCall("cleanup-stale-pending-uploads", {
-        pendingCardId: "card-1",
-        prefix: "exports/",
-        staleBefore: Date.now(),
-      }),
-      env()
-    );
-    expect(response.outcome).toBe("INVALID_INPUT");
-  });
+  it.live("rejects cleanup outside the bounded user namespaces", () =>
+    Effect.gen(function* () {
+      const response = yield* Effect.promise(() =>
+        handleOp(
+          opCall("cleanup-stale-pending-uploads", {
+            pendingCardId: "card-1",
+            prefix: "exports/",
+            staleBefore: Date.now(),
+          }),
+          env()
+        )
+      );
+      expect(response.outcome).toBe("INVALID_INPUT");
+    })
+  );
 
   test.each(["exportsx/h1/job.zip", "exports/../users/u1/a.txt"])(
     "delete-objects rejects %s",
-    async (key) => {
-      const response = await handleOp(
-        opCall("delete-objects", { keys: [key] }),
-        env()
+    (key) =>
+      runTest(
+        Effect.gen(function* () {
+          const response = yield* Effect.promise(() =>
+            handleOp(opCall("delete-objects", { keys: [key] }), env())
+          );
+          expect(response.outcome).toBe("INVALID_INPUT");
+        })
+      )
+  );
+
+  it.live("delete-objects rejects an oversized batch", () =>
+    Effect.gen(function* () {
+      const response = yield* Effect.promise(() =>
+        handleOp(
+          opCall("delete-objects", {
+            keys: Array.from(
+              { length: 101 },
+              (_, index) => `users/u1/${index}`
+            ),
+          }),
+          env()
+        )
       );
       expect(response.outcome).toBe("INVALID_INPUT");
-    }
+    })
   );
-
-  test("delete-objects rejects an oversized batch", async () => {
-    const response = await handleOp(
-      opCall("delete-objects", {
-        keys: Array.from({ length: 101 }, (_, index) => `users/u1/${index}`),
-      }),
-      env()
-    );
-    expect(response.outcome).toBe("INVALID_INPUT");
-  });
 });
 
-test("frozen signed upload returns a conflict without replacing stored bytes", async () => {
-  const testEnv = env();
-  const key = "users/u1/cards/file/frozen.txt";
-  const original = new TextEncoder().encode("keep these bytes");
-  expect(
-    (
-      await worker.fetch(
-        await signedUploadRequest(original, { key }),
-        testEnv,
-        { waitUntil: () => undefined } as never
-      )
-    ).status
-  ).toBe(200);
-  expect(await freezeObject(testEnv, key)).toBe(true);
-  const response = await worker.fetch(
-    await signedUploadRequest(new TextEncoder().encode("late replacement"), {
-      key,
-    }),
-    testEnv,
-    { waitUntil: () => undefined } as never
-  );
-  expect(response.status).toBe(409);
-  expect(await response.json()).toMatchObject({
-    ok: false,
-    error: { code: "CONFLICT" },
-  });
-  expect(
-    (testEnv.BUCKET as unknown as FakeBucket).objects.get(key)?.bytes
-  ).toEqual(original);
-});
+it.live(
+  "frozen signed upload returns a conflict without replacing stored bytes",
+  () =>
+    Effect.gen(function* () {
+      const testEnv = env();
+      const key = "users/u1/cards/file/frozen.txt";
+      const original = new TextEncoder().encode("keep these bytes");
+      const awaited6 = yield* signedUploadRequest(original, { key });
+      expect(
+        (yield* Effect.promise(() =>
+          worker.fetch(awaited6, testEnv, {
+            waitUntil: () => undefined,
+          } as never)
+        )).status
+      ).toBe(200);
+      expect(yield* Effect.promise(() => freezeObject(testEnv, key))).toBe(
+        true
+      );
+      const awaited7 = yield* signedUploadRequest(
+        new TextEncoder().encode("late replacement"),
+        {
+          key,
+        }
+      );
+      const response = yield* Effect.promise(() =>
+        worker.fetch(awaited7, testEnv, { waitUntil: () => undefined } as never)
+      );
+      expect(response.status).toBe(409);
+      expect(yield* Effect.promise(() => response.json())).toMatchObject({
+        ok: false,
+        error: { code: "CONFLICT" },
+      });
+      expect(
+        (testEnv.BUCKET as unknown as FakeBucket).objects.get(key)?.bytes
+      ).toEqual(original);
+    })
+);
 
-test("unexpected storage failures remain internal errors and retain the pending write fence", async () => {
-  const testEnv = env();
-  const key = "users/u1/cards/file/unknown-write.txt";
-  testEnv.BUCKET.put = () => Promise.reject(new Error("object_gate_write_409"));
-  const response = await worker.fetch(
-    await signedUploadRequest(new TextEncoder().encode("unknown outcome"), {
-      key,
-    }),
-    testEnv,
-    { waitUntil: () => undefined } as never
-  );
-  expect(response.status).toBe(500);
-  expect(await response.json()).toMatchObject({
-    ok: false,
-    error: { code: "INTERNAL" },
-  });
-  expect(await freezeObject(testEnv, key)).toBe(false);
-});
+it.live(
+  "unexpected storage failures remain internal errors and retain the pending write fence",
+  () =>
+    Effect.gen(function* () {
+      const testEnv = env();
+      const key = "users/u1/cards/file/unknown-write.txt";
+      testEnv.BUCKET.put = () =>
+        Promise.reject(new Error("object_gate_write_409"));
+      const awaited8 = yield* signedUploadRequest(
+        new TextEncoder().encode("unknown outcome"),
+        {
+          key,
+        }
+      );
+      const response = yield* Effect.promise(() =>
+        worker.fetch(awaited8, testEnv, { waitUntil: () => undefined } as never)
+      );
+      expect(response.status).toBe(500);
+      expect(yield* Effect.promise(() => response.json())).toMatchObject({
+        ok: false,
+        error: { code: "INTERNAL" },
+      });
+      expect(yield* Effect.promise(() => freezeObject(testEnv, key))).toBe(
+        false
+      );
+    })
+);

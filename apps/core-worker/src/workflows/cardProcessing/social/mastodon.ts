@@ -175,9 +175,3 @@ export const mastodonStatus = (
       title,
     });
   });
-
-export const fetchMastodonStatus = (
-  url: string,
-  deps: RemoteFetchDeps
-): Promise<SocialPostMetadata | null> =>
-  Effect.runPromise(mastodonStatus(url, deps));

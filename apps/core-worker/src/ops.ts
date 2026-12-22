@@ -28,10 +28,10 @@ import type {
 } from "@teak/shared/files/pageArchive";
 import { PAGE_ARCHIVE_SCREENSHOT_MAX_BYTES } from "@teak/shared/files/pageArchive";
 import { FILES_UPLOAD_MAX_BYTES } from "@teak/shared/files/storage";
-import { Data, Effect } from "effect";
+import { Data, Effect, Schema } from "effect";
 import { provideAi } from "./ai/aiEffect";
 import type { AiGatewayEnv, WorkersAiBinding } from "./ai/aiGateway";
-import { type AiUsageContext, runWithAiUsage } from "./ai/aiUsage";
+import { type AiUsageContext, withAiUsage } from "./ai/aiUsage";
 import {
   cardTypeDecision,
   linkCategoryDecision,
@@ -52,8 +52,8 @@ import {
 } from "./ai/vectors";
 import { tryCall } from "./boundary/call";
 import { errorMessage } from "./errors";
-import { finalizeImageUpload } from "./images/finalizeImage";
-import { analyzeImage } from "./images/imageAnalysis";
+import { finalizeImage } from "./images/finalizeImage";
+import { imageAnalysis } from "./images/imageAnalysis";
 import {
   extractImageText,
   imageForAi,
@@ -70,28 +70,35 @@ import {
   createBrowserAcquirer,
 } from "./media/browserSessions";
 import { RendererUnavailable } from "./media/containerPool";
-import { parseLinkedPdfParams, storeLinkedPdf } from "./media/linkedPdf";
-import { fetchLinkPage, parseLinkPageParams } from "./media/linkPage";
+import { linkedPdf, parseLinkedPdfParams } from "./media/linkedPdf";
+import { linkPage, parseLinkPageParams } from "./media/linkPage";
 import {
-  extractAnimationPalette,
-  extractPdfTextViaRenderer,
-  extractVideoFrame,
-  probeMediaObject,
-  processAudio,
-  renderPdfPage,
+  animationPalette,
+  audio,
+  mediaProbe,
+  pdfPage,
+  pdfText,
+  videoFrame,
 } from "./media/mediaJobs";
 import { pdfOcr } from "./media/pdfOcr";
-import { parseRemoteAssetParams, storeRemoteAsset } from "./media/remoteAsset";
-import { checkRendererHealth } from "./media/rendererClient";
-import { InvalidOpInput, OpFailure, opError, runOpEffect } from "./opFailure";
+import { parseRemoteAssetParams, remoteAsset } from "./media/remoteAsset";
+import { rendererHealth } from "./media/rendererClient";
+import {
+  InvalidOpInput,
+  OpFailure,
+  type OpInternal,
+  opError,
+} from "./opFailure";
 import {
   derivedKeyParams,
   objectKeyParam,
+  opInput,
   optionalDerivedKey,
   optionalString,
   optionalTitle,
   type RawOpParams,
   requiredString,
+  sameUserKeys,
 } from "./opParams";
 import { archivePage, parseArchivePageParams } from "./pageArchive/archivePage";
 import {
@@ -165,25 +172,24 @@ import {
 } from "./protocol";
 import { uuidUnsafe } from "./services/crypto";
 import { runObserved } from "./services/observability";
-import { type InspectRequest, runInspect } from "./storage/inspect";
+import { type InspectRequest, inspection } from "./storage/inspect";
 import {
-  abortMultipartOp,
+  abortMultipart,
   cleanupStalePendingUploads,
   completeMultipart,
   createMultipart,
   deleteObject,
   deleteObjects,
-  finalizeImageKeys,
-  finalizeUploadOp,
+  finalizeUpload,
   freezeObjectOp,
   headObject,
   listObjects,
 } from "./storage/objectOps";
 import {
-  onboardingFiles,
   parseStoreOnboardingFilesParams,
+  storeOnboardingFiles,
 } from "./storage/onboardingFiles";
-import { extractZipEntriesEffect } from "./storage/zip";
+import { extractZipEntries } from "./storage/zip";
 import { reportInternalOpError } from "./telemetry";
 import type { VaultCallsEnv } from "./workflows/backend";
 import type { WorkflowBindingsEnv } from "./workflows/dispatch";
@@ -242,10 +248,10 @@ interface OpContext {
   ctx?: Pick<ExecutionContext, "waitUntil">;
   env: FilesOpsEnv;
   /**
-   * The Worker's own origin, for its signed image URLs. Reading it without
-   * one (an in-process call on a Worker without FILES_BASE) throws.
+   * The Worker's own origin, for its signed image URLs. Fails without one
+   * (an in-process call on a Worker without FILES_BASE).
    */
-  readonly origin: string;
+  readonly origin: Effect.Effect<string, OpFailure | OpInternal>;
   requestId: string;
 }
 
@@ -254,21 +260,16 @@ const opContext = ({
   ...context
 }: Omit<OpContext, "origin"> & { origin: string | undefined }): OpContext => ({
   ...context,
-  get origin() {
-    if (!origin) {
-      throw new Error("files_public_origin_not_configured");
-    }
-    return origin;
-  },
+  origin: origin
+    ? Effect.succeed(origin)
+    : Effect.fail(opError(new Error("files_public_origin_not_configured"))),
 });
 
 /** Reads one op's params, refusing what it can't take, and runs the op. */
 type OpHandler<Result> = (
   params: RawOpParams,
   context: OpContext
-) =>
-  | Promise<Result>
-  | Effect.Effect<Result, OpFailure | { readonly cause: unknown }>;
+) => Effect.Effect<Result, OpFailure | { readonly cause: unknown }>;
 
 interface OpDefinition<Params, Result> {
   readonly run: OpHandler<Result>;
@@ -297,134 +298,127 @@ const readArchiveHtml = Effect.fnUntraced(function* (
   return yield* Effect.tryPromise({ try: () => object.text(), catch: opError });
 });
 
-const browserAcquirer = (env: FilesOpsEnv): AcquireBrowser => {
+const browserAcquirer = (
+  env: FilesOpsEnv
+): Effect.Effect<AcquireBrowser, RendererUnavailable> => {
   const binding = env.BROWSER;
   if (!binding) {
-    throw new RendererUnavailable("browser_binding_missing");
+    return Effect.fail(new RendererUnavailable("browser_binding_missing"));
   }
-  return () =>
-    runOpEffect(
-      Effect.tryPromise({
-        try: () => import("@cloudflare/puppeteer"),
-        catch: opError,
-      }).pipe(
-        Effect.flatMap(({ default: puppeteer }) =>
-          Effect.tryPromise({
-            try: createBrowserAcquirer(puppeteer, binding),
-            catch: opError,
-          })
-        )
+  return Effect.succeed(
+    Effect.tryPromise({
+      try: () => import("@cloudflare/puppeteer"),
+      catch: opError,
+    }).pipe(
+      Effect.flatMap(({ default: puppeteer }) =>
+        createBrowserAcquirer(puppeteer, binding)
       )
-    );
-};
-
-const inspect: OpHandler<FilesInspectResult> = (params, { env }) => {
-  const maxBytes = params.maxBytes;
-  const mode = requiredString(params, "mode");
-  if (
-    !isFilesInspectMode(mode) ||
-    typeof maxBytes !== "number" ||
-    !Number.isSafeInteger(maxBytes) ||
-    maxBytes <= 0 ||
-    maxBytes > (mode === "pdf" ? FILES_UPLOAD_MAX_BYTES : MAX_INSPECT_BYTES)
-  ) {
-    throw new InvalidOpInput("invalid_inspect_params");
-  }
-  if (mode === "pdf") {
-    return extractPdfTextViaRenderer(
-      env,
-      objectKeyParam(params, "sourceKey"),
-      maxBytes
-    );
-  }
-  let inspectRequest: InspectRequest;
-  if (mode === "zip") {
-    inspectRequest = {
-      formatId: optionalString(params, "formatId") ?? "",
-      mode,
-    };
-  } else if (mode === "css") {
-    inspectRequest = { maxBytes, mode };
-  } else {
-    inspectRequest = { maxBytes, mode, rtf: params.rtf === true };
-  }
-  return runInspect(
-    env.BUCKET,
-    requiredString(params, "sourceKey"),
-    inspectRequest
+    )
   );
 };
+
+const inspectRequestFor = (
+  params: RawOpParams,
+  mode: Exclude<FilesInspectParams["mode"], "pdf">,
+  maxBytes: number
+): InspectRequest => {
+  if (mode === "zip") {
+    return { formatId: optionalString(params, "formatId") ?? "", mode };
+  }
+  return mode === "css"
+    ? { maxBytes, mode }
+    : { maxBytes, mode, rtf: params.rtf === true };
+};
+
+const inspect: OpHandler<FilesInspectResult> = (params, { env }) =>
+  Effect.gen(function* () {
+    const maxBytes = params.maxBytes;
+    const mode = yield* requiredString(params, "mode");
+    if (
+      !isFilesInspectMode(mode) ||
+      typeof maxBytes !== "number" ||
+      !Number.isSafeInteger(maxBytes) ||
+      maxBytes <= 0 ||
+      maxBytes > (mode === "pdf" ? FILES_UPLOAD_MAX_BYTES : MAX_INSPECT_BYTES)
+    ) {
+      return yield* new InvalidOpInput("invalid_inspect_params");
+    }
+    if (mode === "pdf") {
+      const sourceKey = yield* objectKeyParam(params, "sourceKey");
+      return yield* pdfText(env, sourceKey, maxBytes);
+    }
+    return yield* inspection(
+      env.BUCKET,
+      yield* requiredString(params, "sourceKey"),
+      inspectRequestFor(params, mode, maxBytes)
+    );
+  });
 
 const generateImageMetadata: OpHandler<FilesImageMetadataOpResult> = (
   params,
-  { env, origin, requestId }
-) => {
-  const title = optionalTitle(params);
-  const sourceKey = requiredString(params, "sourceKey");
-  return provideAi(
-    env,
-    Effect.gen(function* () {
-      const image =
-        params.visualStyles === true
-          ? yield* imageForAi(env, origin, sourceKey)
-          : undefined;
-      const [metadata, visualStyles] = yield* Effect.all(
-        [
-          imageMetadataForSource(env, { image, origin, sourceKey, title }),
-          image
-            ? visualStylesDecision(image, title).pipe(
-                Effect.catch((error) =>
-                  Effect.logWarning("[core-worker] visual styles failed", {
-                    message: errorMessage(
-                      error instanceof OpFailure ? error : error.cause
-                    ),
-                    requestId,
-                  }).pipe(Effect.as(null))
-                )
+  context
+) =>
+  Effect.gen(function* () {
+    const { env, requestId } = context;
+    const title = yield* optionalTitle(params);
+    const sourceKey = yield* requiredString(params, "sourceKey");
+    const origin = yield* context.origin;
+    const image =
+      params.visualStyles === true
+        ? yield* imageForAi(env, origin, sourceKey)
+        : undefined;
+    const [metadata, visualStyles] = yield* Effect.all(
+      [
+        imageMetadataForSource(env, { image, origin, sourceKey, title }),
+        image
+          ? visualStylesDecision(image, title).pipe(
+              Effect.catch((error) =>
+                Effect.logWarning("[core-worker] visual styles failed", {
+                  message: errorMessage(
+                    error instanceof OpFailure ? error : error.cause
+                  ),
+                  requestId,
+                }).pipe(Effect.as(null))
               )
-            : Effect.succeed(null),
-        ],
-        { concurrency: 2 }
-      );
-      return { ...metadata, ...(visualStyles ? { visualStyles } : {}) };
-    })
-  );
-};
+            )
+          : Effect.succeed(null),
+      ],
+      { concurrency: 2 }
+    );
+    return { ...metadata, ...(visualStyles ? { visualStyles } : {}) };
+  }).pipe(provideAi(context.env));
 
-const ocrPdf: OpHandler<FilesPdfOcrResult> = (params, { env }) => {
-  const maxPages = params.maxPages ?? FILES_PDF_OCR_MAX_PAGES;
-  if (
-    !Number.isInteger(maxPages) ||
-    (maxPages as number) < 1 ||
-    (maxPages as number) > FILES_PDF_OCR_MAX_PAGES
-  ) {
-    throw new InvalidOpInput("invalid_max_pages");
-  }
-  return provideAi(
-    env,
-    pdfOcr(env, requiredString(params, "sourceKey"), maxPages as number)
-  );
-};
+const maxPagesInput = opInput(
+  Schema.Int.check(
+    Schema.isBetween({ minimum: 1, maximum: FILES_PDF_OCR_MAX_PAGES })
+  ),
+  "invalid_max_pages"
+);
+
+const ocrPdf: OpHandler<FilesPdfOcrResult> = (params, { env }) =>
+  Effect.gen(function* () {
+    const maxPages = yield* maxPagesInput(
+      params.maxPages ?? FILES_PDF_OCR_MAX_PAGES
+    );
+    const sourceKey = yield* requiredString(params, "sourceKey");
+    return yield* pdfOcr(env, sourceKey, maxPages);
+  }).pipe(provideAi(env));
 
 const captureScreenshot: OpHandler<FilesCaptureScreenshotResult> = (
   params,
   { env }
-) => {
-  const destinationKey = objectKeyParam(params, "destinationKey");
-  const acquire = browserAcquirer(env);
-  const read =
-    params.archiveKey === undefined
-      ? Effect.tryPromise({
-          try: () => decodeHtmlParam(params.htmlGzipBase64),
-          catch: opError,
-        })
-      : readArchiveHtml(env.BUCKET, objectKeyParam(params, "archiveKey"));
-  return Effect.gen(function* () {
-    const html = yield* read;
-    const jpeg = yield* Effect.tryPromise({
-      try: () => captureHtmlScreenshot(acquire, html),
-      catch: opError,
-    });
+) =>
+  Effect.gen(function* () {
+    const destinationKey = yield* objectKeyParam(params, "destinationKey");
+    const acquire = yield* browserAcquirer(env);
+    const html =
+      params.archiveKey === undefined
+        ? yield* decodeHtmlParam(params.htmlGzipBase64)
+        : yield* readArchiveHtml(
+            env.BUCKET,
+            yield* objectKeyParam(params, "archiveKey")
+          );
+    const jpeg = yield* captureHtmlScreenshot(acquire, html);
     yield* Effect.tryPromise({
       try: () =>
         env.BUCKET.put(destinationKey, jpeg, {
@@ -438,25 +432,23 @@ const captureScreenshot: OpHandler<FilesCaptureScreenshotResult> = (
       storedContentType: "image/jpeg" as const,
     };
   });
-};
 
-const processAudioOp: OpHandler<FilesProcessAudioResult> = (
-  params,
-  { env }
-) => {
-  const mimeType = optionalString(params, "mimeType");
-  if (
-    typeof params.transcribe !== "boolean" ||
-    (mimeType !== null && mimeType.length > 255)
-  ) {
-    throw new InvalidOpInput("invalid_audio_params");
-  }
-  return processAudio(env, {
-    mimeType,
-    sourceKey: objectKeyParam(params, "sourceKey"),
-    transcribe: params.transcribe,
+const processAudioOp: OpHandler<FilesProcessAudioResult> = (params, { env }) =>
+  Effect.gen(function* () {
+    const mimeType = optionalString(params, "mimeType");
+    if (
+      typeof params.transcribe !== "boolean" ||
+      (mimeType !== null && mimeType.length > 255)
+    ) {
+      return yield* new InvalidOpInput("invalid_audio_params");
+    }
+    const sourceKey = yield* objectKeyParam(params, "sourceKey");
+    return yield* audio(env, {
+      mimeType,
+      sourceKey,
+      transcribe: params.transcribe,
+    });
   });
-};
 
 const OPS = {
   capabilities: op<{ checkRenderer?: boolean }, FilesCapabilities>(
@@ -475,17 +467,12 @@ const OPS = {
           workflows: Boolean(env.USER_VAULT && env.CARD_PROCESSING),
           vectorTypes: true,
           onboardingFiles: Boolean(env.ASSETS),
-          ...(params.checkRenderer === true
-            ? yield* Effect.tryPromise({
-                try: () => checkRendererHealth(env),
-                catch: opError,
-              })
-            : {}),
+          ...(params.checkRenderer === true ? yield* rendererHealth(env) : {}),
         } as const;
       })
   ),
   "abort-multipart": op<{ key: string; uploadId: string }, { aborted: true }>(
-    (params, { env }) => abortMultipartOp(env, params)
+    (params, { env }) => abortMultipart(env, params)
   ),
   "check-link": op<FilesLinkCheckParams, FilesLinkCheckResult>(
     (params, { env }) => checkLinkOp(env, params)
@@ -504,77 +491,108 @@ const OPS = {
     (params, { env }) => deleteObjects(env, params)
   ),
   "embed-upsert": op<FilesEmbedUpsertParams, FilesEmbedUpsertResult>(
-    (params, { env }) => embedUpsert(env, parseEmbedUpsertParams(params))
+    (params, { env }) =>
+      Effect.flatMap(parseEmbedUpsertParams(params), (request) =>
+        embedUpsert(env, request)
+      ).pipe(provideAi(env))
   ),
   "extract-image-text": op<FilesSourceKeyParams, FilesImageTextResult>(
     (params, { env, origin }) =>
-      provideAi(
-        env,
-        extractImageText(env, {
-          origin,
-          sourceKey: requiredString(params, "sourceKey"),
-        })
-      )
+      Effect.gen(function* () {
+        const sourceKey = yield* requiredString(params, "sourceKey");
+        return yield* extractImageText(env, {
+          origin: yield* origin,
+          sourceKey,
+        });
+      }).pipe(provideAi(env))
   ),
   "finalize-image-upload": op<
     FilesFinalizeImageParams,
     FilesFinalizeImageResult
   >((params, { env, origin }) =>
-    finalizeImageUpload(
-      env,
-      {
-        ...finalizeImageKeys(params),
-        expectedEtag: optionalString(params, "expectedEtag") ?? undefined,
-        expectedSize:
-          typeof params.expectedSize === "number"
-            ? params.expectedSize
-            : undefined,
-      },
-      origin
-    )
+    Effect.gen(function* () {
+      const keys = yield* sameUserKeys(params);
+      return yield* finalizeImage(
+        env,
+        {
+          ...keys,
+          expectedEtag: optionalString(params, "expectedEtag") ?? undefined,
+          expectedSize:
+            typeof params.expectedSize === "number"
+              ? params.expectedSize
+              : undefined,
+        },
+        yield* origin
+      );
+    })
   ),
   "finalize-upload": op<FilesFinalizeUploadParams, FilesFinalizeUploadResult>(
-    (params, { env }) => finalizeUploadOp(env, params)
+    (params, { env }) => finalizeUpload(env, params)
   ),
   inspect: op<FilesInspectParams, FilesInspectResult>(inspect),
   "score-relevance": op<FilesRelevanceParams, FilesRelevanceResult>(
-    (params, { env }) => scoreRelevance(env, params)
+    (params, { env }) => scoreRelevance(env, params).pipe(provideAi(env))
   ),
   "store-linked-pdf": op<FilesLinkedPdfParams, FilesLinkedPdfResult>(
-    (params, { env }) => storeLinkedPdf(env, parseLinkedPdfParams(params))
+    (params, { env }) =>
+      Effect.flatMap(parseLinkedPdfParams(params), (request) =>
+        linkedPdf(env, request)
+      )
   ),
   "store-onboarding-files": op<
     FilesStoreOnboardingFilesParams,
     FilesStoreOnboardingFilesResult
   >((params, { env }) =>
-    onboardingFiles(env, parseStoreOnboardingFilesParams(params))
+    Effect.flatMap(parseStoreOnboardingFilesParams(params), (request) =>
+      storeOnboardingFiles(env, request)
+    )
   ),
   "vector-delete": op<FilesVectorDeleteParams, FilesVectorDeleteResult>(
     (params, { env }) =>
-      vectorDelete(env, parseVectorIdsParams(params, VECTOR_DELETE_MAX_IDS))
+      Effect.flatMap(
+        parseVectorIdsParams(params, VECTOR_DELETE_MAX_IDS),
+        (request) => vectorDelete(env, request)
+      )
   ),
   "vector-query": op<FilesVectorQueryParams, FilesVectorQueryResult>(
-    (params, { env }) => vectorQuery(env, parseVectorQueryParams(params))
+    (params, { env }) =>
+      Effect.flatMap(parseVectorQueryParams(params), (request) =>
+        vectorQuery(env, request)
+      ).pipe(provideAi(env))
   ),
   "vector-similar": op<FilesVectorSimilarParams, FilesVectorSimilarResult>(
-    (params, { env }) => vectorSimilar(env, parseVectorSimilarParams(params))
+    (params, { env }) =>
+      Effect.flatMap(parseVectorSimilarParams(params), (request) =>
+        vectorSimilar(env, request)
+      )
   ),
 
   "analyze-image": op<FilesSourceKeyParams, FilesImageAnalysisResult>(
     (params, { env, origin }) =>
-      analyzeImage(env, requiredString(params, "sourceKey"), origin)
+      Effect.gen(function* () {
+        const sourceKey = yield* requiredString(params, "sourceKey");
+        return yield* imageAnalysis(env, sourceKey, yield* origin);
+      })
   ),
   "archive-page": op<FilesArchivePageParams, FilesArchivePageResult>(
-    (params, { env }) => archivePage(env, parseArchivePageParams(params))
+    (params, { env }) =>
+      Effect.flatMap(parseArchivePageParams(params), (request) =>
+        archivePage(env, request)
+      )
   ),
   "build-export": op<FilesBuildExportParams, FilesBuildExportResult>(
     (params, { env }) =>
-      buildExportIntoBucket(
-        env.BUCKET,
-        requiredString(params, "manifestKey"),
-        requiredString(params, "artifactKey"),
-        requiredString(params, "fileName")
-      )
+      Effect.gen(function* () {
+        const manifestKey = yield* requiredString(params, "manifestKey");
+        const artifactKey = yield* requiredString(params, "artifactKey");
+        const fileName = yield* requiredString(params, "fileName");
+        return yield* buildExportIntoBucket(
+          env.BUCKET,
+          manifestKey,
+          artifactKey,
+          fileName
+        );
+      })
   ),
   "capture-screenshot": op<
     FilesCaptureScreenshotParams,
@@ -587,71 +605,81 @@ const OPS = {
   "decide-card-type": op<
     FilesCardTypeDecisionParams,
     FilesCardTypeDecisionResult
-  >((params, { env }) => provideAi(env, cardTypeDecision(params))),
+  >((params, { env }) => cardTypeDecision(params).pipe(provideAi(env))),
   "decide-link-category": op<
     FilesLinkCategoryDecisionParams,
     FilesLinkCategoryDecisionResult
-  >((params, { env }) => provideAi(env, linkCategoryDecision(params))),
+  >((params, { env }) => linkCategoryDecision(params).pipe(provideAi(env))),
   "decide-visual-styles": op<
     FilesVisualStylesDecisionParams,
     FilesVisualStylesDecisionResult
   >((params, { env, origin }) =>
-    provideAi(
-      env,
-      visualStylesForSource(env, {
-        origin,
-        sourceKey: requiredString(params, "sourceKey"),
-        title: optionalTitle(params),
-      })
-    )
+    Effect.gen(function* () {
+      const sourceKey = yield* requiredString(params, "sourceKey");
+      const title = yield* optionalTitle(params);
+      return yield* visualStylesForSource(env, {
+        origin: yield* origin,
+        sourceKey,
+        title,
+      });
+    }).pipe(provideAi(env))
   ),
   "extract-animation-palette": op<
     FilesAnimationPaletteParams,
     FilesAnimationPaletteResult
   >((params, { env }) =>
-    extractAnimationPalette(env, objectKeyParam(params, "sourceKey"))
+    Effect.flatMap(objectKeyParam(params, "sourceKey"), (sourceKey) =>
+      animationPalette(env, sourceKey)
+    )
   ),
   "extract-article": op<FilesExtractArticleParams, FilesExtractArticleResult>(
     (params, { env }) =>
-      extractArticleFromArchive(env, parseExtractArticleParams(params))
+      Effect.flatMap(parseExtractArticleParams(params), (request) =>
+        extractArticleFromArchive(env, request)
+      )
   ),
   "extract-import-files": op<
     FilesExtractImportFilesParams,
     FilesExtractImportFilesResult
-  >((params, { env }) => {
-    if (!Array.isArray(params.entries)) {
-      throw new InvalidOpInput("invalid_entries");
-    }
-    return extractZipEntriesEffect(
-      env.BUCKET,
-      requiredString(params, "archiveKey"),
-      params.entries,
-      optionalString(params, "sourceEtag") ?? undefined
-    );
-  }),
+  >((params, { env }) =>
+    Effect.gen(function* () {
+      if (!Array.isArray(params.entries)) {
+        return yield* new InvalidOpInput("invalid_entries");
+      }
+      return yield* extractZipEntries(
+        env.BUCKET,
+        yield* requiredString(params, "archiveKey"),
+        params.entries,
+        optionalString(params, "sourceEtag") ?? undefined
+      );
+    })
+  ),
   "extract-video-frame": op<FilesVideoFrameParams, FilesVideoFrameResult>(
-    (params, { env }) => {
-      const keys = derivedKeyParams(params);
-      return extractVideoFrame(env, {
-        ...keys,
-        scrubDestinationKey: optionalDerivedKey(
+    (params, { env }) =>
+      Effect.gen(function* () {
+        const keys = yield* derivedKeyParams(params);
+        const scrubDestinationKey = yield* optionalDerivedKey(
           params,
           "scrubDestinationKey",
           keys
-        ),
-      });
-    }
+        );
+        return yield* videoFrame(env, { ...keys, scrubDestinationKey });
+      })
   ),
   "fetch-link-page": op<FilesLinkPageParams, FilesLinkPageResult>(
     (params, { env }) =>
-      fetchLinkPage(env, parseLinkPageParams(params), {
-        ...(env.BROWSER
-          ? {
-              scrape: (html: string, selectors: string[]) =>
-                scrapeHtml(browserAcquirer(env), html, selectors),
-            }
-          : {}),
-      })
+      Effect.flatMap(parseLinkPageParams(params), (request) =>
+        linkPage(env, request, {
+          ...(env.BROWSER
+            ? {
+                scrape: (html: string, selectors: string[]) =>
+                  Effect.flatMap(browserAcquirer(env), (acquire) =>
+                    scrapeHtml(acquire, html, selectors)
+                  ),
+              }
+            : {}),
+        })
+      )
   ),
   "freeze-object": op<FilesObjectKeyParams, { frozen: boolean }>(
     (params, { env }) => freezeObjectOp(env, params)
@@ -688,7 +716,9 @@ const OPS = {
   "ocr-pdf-pages": op<FilesPdfOcrParams, FilesPdfOcrResult>(ocrPdf),
   "probe-media": op<FilesSourceKeyParams, FilesMediaProbeResult>(
     (params, { env }) =>
-      probeMediaObject(env, objectKeyParam(params, "sourceKey"))
+      Effect.flatMap(objectKeyParam(params, "sourceKey"), (sourceKey) =>
+        mediaProbe(env, sourceKey)
+      )
   ),
   "process-audio": op<FilesProcessAudioParams, FilesProcessAudioResult>(
     processAudioOp
@@ -700,9 +730,14 @@ const OPS = {
   "render-pdf-thumbnail": op<
     FilesRenderThumbnailParams,
     FilesPdfThumbnailResult
-  >((params, { env }) => renderPdfPage(env, derivedKeyParams(params))),
+  >((params, { env }) =>
+    Effect.flatMap(derivedKeyParams(params), (keys) => pdfPage(env, keys))
+  ),
   "store-remote-asset": op<FilesRemoteAssetParams, FilesRemoteAssetResult>(
-    (params, { env }) => storeRemoteAsset(env, parseRemoteAssetParams(params))
+    (params, { env }) =>
+      Effect.flatMap(parseRemoteAssetParams(params), (request) =>
+        remoteAsset(env, request)
+      )
   ),
 } as const;
 
@@ -777,17 +812,13 @@ export const opRun = <Op extends FilesOp>(
   const { aiUsage, ...rest } = params as RawOpParams;
   const handler = OPS[op].run as OpHandler<FilesOpResult<Op>>;
   const usage = aiUsageParam(aiUsage);
-  const run = () => handler(rest, opContext({ ctx, env, origin, requestId }));
-  const answered = Effect.suspend(() => {
-    const answer = usage ? runWithAiUsage(usage, run) : run();
-    return Effect.isEffect(answer)
-      ? answer.pipe(
-          Effect.mapError((error) =>
-            error instanceof OpFailure ? error : opError(error.cause)
-          )
-        )
-      : Effect.tryPromise({ try: () => answer, catch: opError });
-  }).pipe(
+  const answer = Effect.suspend(() =>
+    handler(rest, opContext({ ctx, env, origin, requestId }))
+  );
+  return (usage ? withAiUsage(usage)(answer) : answer).pipe(
+    Effect.mapError((error) =>
+      error instanceof OpFailure ? error : opError(error.cause)
+    ),
     Effect.catchDefect((opDefect) => Effect.fail(opError(opDefect))),
     Effect.catchTag("OpFailure", (failure) => {
       const { code, retryable } = failure.answer;
@@ -841,7 +872,6 @@ export const opRun = <Op extends FilesOp>(
       );
     })
   );
-  return answered;
 };
 
 /**

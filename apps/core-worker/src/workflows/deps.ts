@@ -1,23 +1,41 @@
 import { Data, Effect } from "effect";
+import type { FilesOp, FilesOpResult } from "../ops";
+import type { FilesOpOutcome } from "../protocol";
 import { type Backend, BackendError } from "./backend";
-import { callFilesOp, type OpCaller } from "./filesOps";
+import {
+  type FilesOpCall,
+  type FilesOpRunner,
+  filesOp,
+  filesOpCause,
+} from "./filesOps";
 import { backendFor, type WorkflowRun } from "./runtime";
-import { StepNonRetryable } from "./step";
+import { StepCallFailed, StepNonRetryable } from "./step";
 
-export type { OpCaller } from "./filesOps";
+/** Runs a files op in a step, failing the way any other call in it does. */
+export type StepOps = <Op extends FilesOp>(
+  spec: FilesOpCall<Op>
+) => Effect.Effect<FilesOpOutcome<FilesOpResult<Op>>, StepCallFailed>;
 
 export interface OpDeps {
   backend?: Backend;
-  ops?: OpCaller;
+  ops?: FilesOpRunner;
 }
 
 export const resolveOpDeps = (
   run: WorkflowRun<unknown>,
   deps: OpDeps = {}
-): { backend: Backend; ops: OpCaller } => ({
-  backend: deps.backend ?? backendFor(run.env, run.params),
-  ops: deps.ops ?? ((spec) => callFilesOp(run.env, spec)),
-});
+): { backend: Backend; ops: StepOps } => {
+  const runOp: FilesOpRunner = deps.ops ?? ((spec) => filesOp(run.env, spec));
+  return {
+    backend: deps.backend ?? backendFor(run.env, run.params),
+    ops: (spec) =>
+      runOp(spec).pipe(
+        Effect.mapError(
+          (error) => new StepCallFailed({ cause: filesOpCause(error) })
+        )
+      ),
+  };
+};
 
 export const STEP_BUDGET_MS = 60_000;
 

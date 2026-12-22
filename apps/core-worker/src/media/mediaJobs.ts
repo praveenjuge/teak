@@ -16,7 +16,7 @@ import {
   WorkersAiTranscriptionModel,
 } from "../ai/transcription";
 import { errorMessage } from "../errors";
-import { OpFailure, runOpEffect } from "../opFailure";
+import { OpFailure } from "../opFailure";
 import {
   FILES_SCRUB_FRAMES,
   FILES_TRANSCRIPTION_MODEL,
@@ -31,9 +31,8 @@ import {
   type FilesVideoScrub,
 } from "../protocol";
 import { FilesBucket, type R2ReadFailed } from "../services";
-import { log } from "../services/logging";
 import { MAX_PDF_TEXT_PAGES, textFacts } from "../storage/inspect";
-import { containerStep } from "./containerPool";
+import { type ContainerError, containerStep } from "./containerPool";
 import {
   RendererDeclined,
   type RendererEnv,
@@ -79,14 +78,6 @@ const store = (
     catch: (cause) => new MediaStoreFailed({ cause, key }),
   }).pipe(Effect.asVoid);
 
-/** Facts the renderer must send: without them the job is declined. */
-const mediaFacts = (
-  facts: RendererManifest["facts"]
-): Effect.Effect<FilesMediaProbeResult, RendererDeclined> =>
-  facts
-    ? Effect.succeed(readMediaFacts(facts))
-    : Effect.fail(new RendererDeclined("no_media_facts"));
-
 const unlessDeclined = <A, B, E>(
   job: Effect.Effect<A, E>,
   fallback: () => B
@@ -107,34 +98,27 @@ const rendererJob = (job: RendererJob, query = "") => ({
 export const r2SourceOpener = (
   bucket: R2Bucket,
   key: string
-): (() => Promise<RendererSource>) => {
+): Effect.Effect<RendererSource, ContainerError> => {
   let etag: string | null = null;
-  return () =>
-    runOpEffect(
-      Effect.gen(function* () {
-        const object = yield* containerStep(() => bucket.get(key));
-        if (!object) {
-          throw new OpFailure("source_not_found");
-        }
-        if (
-          (etag !== null && object.httpEtag !== etag) ||
-          object.size > FILES_UPLOAD_MAX_BYTES
-        ) {
-          yield* containerStep(() => object.body.cancel());
-          throw new OpFailure(
-            etag !== null && object.httpEtag !== etag
-              ? "source_changed"
-              : "source_too_large"
-          );
-        }
-        etag = object.httpEtag;
-        return {
-          body: object.body,
-          contentType: object.httpMetadata?.contentType,
-          size: object.size,
-        };
-      })
-    );
+  return Effect.gen(function* () {
+    const object = yield* containerStep(() => bucket.get(key));
+    if (!object) {
+      return yield* new OpFailure("source_not_found");
+    }
+    const changed = etag !== null && object.httpEtag !== etag;
+    if (changed || object.size > FILES_UPLOAD_MAX_BYTES) {
+      yield* containerStep(() => object.body.cancel());
+      return yield* new OpFailure(
+        changed ? "source_changed" : "source_too_large"
+      );
+    }
+    etag = object.httpEtag;
+    return {
+      body: object.body,
+      contentType: object.httpMetadata?.contentType,
+      size: object.size,
+    };
+  });
 };
 
 const positiveNumber = (value: unknown): number | null =>
@@ -154,23 +138,22 @@ const shortString = (value: unknown): string | null =>
     ? value
     : null;
 
-export const readMediaFacts = (
+/** Facts the renderer must send: without them the job is declined. */
+const mediaFacts = (
   facts: RendererManifest["facts"]
-): FilesMediaProbeResult => {
-  if (!facts) {
-    throw new RendererDeclined("no_media_facts");
-  }
-  return {
-    audioCodec: shortString(facts.audioCodec),
-    container: shortString(facts.format) ?? "unknown",
-    durationSeconds: positiveNumber(facts.durationSeconds),
-    hasAudio: facts.hasAudio === true,
-    hasVideo: facts.hasVideo === true,
-    height: positiveInteger(facts.height, MAX_IMAGE_SIDE),
-    videoCodec: shortString(facts.videoCodec),
-    width: positiveInteger(facts.width, MAX_IMAGE_SIDE),
-  };
-};
+): Effect.Effect<FilesMediaProbeResult, RendererDeclined> =>
+  facts
+    ? Effect.succeed({
+        audioCodec: shortString(facts.audioCodec),
+        container: shortString(facts.format) ?? "unknown",
+        durationSeconds: positiveNumber(facts.durationSeconds),
+        hasAudio: facts.hasAudio === true,
+        hasVideo: facts.hasVideo === true,
+        height: positiveInteger(facts.height, MAX_IMAGE_SIDE),
+        videoCodec: shortString(facts.videoCodec),
+        width: positiveInteger(facts.width, MAX_IMAGE_SIDE),
+      })
+    : Effect.fail(new RendererDeclined("no_media_facts"));
 
 export const mediaProbe = (
   env: MediaJobsEnv,
@@ -181,11 +164,6 @@ export const mediaProbe = (
     outputs: {},
     ...rendererJob("probe"),
   }).pipe(Effect.flatMap((result) => mediaFacts(result.manifest.facts)));
-
-export const probeMediaObject = (
-  env: MediaJobsEnv,
-  sourceKey: string
-): Promise<FilesMediaProbeResult> => runOpEffect(mediaProbe(env, sourceKey));
 
 const readScrub = (value: unknown): FilesVideoScrub | null => {
   if (!value || typeof value !== "object") {
@@ -255,15 +233,6 @@ export const videoFrame = (
     };
   });
 
-export const extractVideoFrame = (
-  env: MediaJobsEnv,
-  keys: {
-    destinationKey: string;
-    scrubDestinationKey?: string | null;
-    sourceKey: string;
-  }
-): Promise<FilesVideoFrameResult> => runOpEffect(videoFrame(env, keys));
-
 const ANIMATION_PALETTE_FRAMES = 8;
 
 export const animationPalette = (
@@ -279,12 +248,6 @@ export const animationPalette = (
       palette: readPalette(result.manifest.palette) ?? [],
     }))
   );
-
-export const extractAnimationPalette = (
-  env: MediaJobsEnv,
-  sourceKey: string
-): Promise<FilesAnimationPaletteResult> =>
-  runOpEffect(animationPalette(env, sourceKey));
 
 export interface PdfPageBytes {
   height: number;
@@ -328,12 +291,6 @@ export const pdfPageBytes = (
     };
   });
 
-export const renderPdfPageBytes = (
-  env: MediaJobsEnv,
-  sourceKey: string,
-  page = 1
-): Promise<PdfPageBytes> => runOpEffect(pdfPageBytes(env, sourceKey, page));
-
 export const pdfPage = (
   env: MediaJobsEnv,
   keys: { destinationKey: string; sourceKey: string }
@@ -348,11 +305,6 @@ export const pdfPage = (
       width,
     };
   });
-
-export const renderPdfPage = (
-  env: MediaJobsEnv,
-  keys: { destinationKey: string; sourceKey: string }
-): Promise<FilesPdfThumbnailResult> => runOpEffect(pdfPage(env, keys));
 
 const noText = () => ({ facts: textFacts(""), text: "" });
 
@@ -409,13 +361,6 @@ export const pdfText = (
       text,
     };
   });
-
-export const extractPdfTextViaRenderer = (
-  env: MediaJobsEnv,
-  sourceKey: string,
-  maxBytes: number
-): Promise<{ facts: Record<string, number>; text: string }> =>
-  runOpEffect(pdfText(env, sourceKey, maxBytes));
 
 const readPeaks = (value: unknown, count: number): number[] | null => {
   const peaks = (value as Record<string, unknown> | null)?.[String(count)];
@@ -476,11 +421,9 @@ const failedTranscript = (
     return Effect.succeed({ reason: reason.description, status: "failed" });
   }
   return Effect.as(
-    Effect.sync(() =>
-      log.warn("[core-worker] transcription failed", {
-        message: errorMessage(transcriptionFailureOf(error) ?? error),
-      })
-    ),
+    Effect.logWarning("[core-worker] transcription failed", {
+      message: errorMessage(transcriptionFailureOf(error) ?? error),
+    }),
     { reason: "transcription_failed", status: "failed" } as const
   );
 };
@@ -525,15 +468,11 @@ const transcribe = (
         run: (model, whisperInput) =>
           ai.run(model as never, whisperInput as never),
         openRecording: (key) =>
-          runOpEffect(
-            Effect.gen(function* () {
-              const source = yield* containerStep(
-                r2SourceOpener(env.BUCKET, key)
-              );
-              return {
-                body: source.body,
-                contentType: source.contentType ?? null,
-              };
+          Effect.map(
+            r2SourceOpener(env.BUCKET, key),
+            ({ body, contentType }) => ({
+              body,
+              contentType: contentType ?? null,
             })
           ),
       })
@@ -573,8 +512,3 @@ export const audio = (
     }
     return { facts, ...(peaks ? { peaks } : {}), transcript };
   });
-
-export const processAudio = (
-  env: MediaJobsEnv,
-  params: { mimeType: string | null; sourceKey: string; transcribe: boolean }
-): Promise<FilesProcessAudioResult> => runOpEffect(audio(env, params));

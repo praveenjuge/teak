@@ -1,16 +1,9 @@
 import { FILES_PDF_TEXT_MAX_PAGES } from "@teak/shared/files/limits";
 import { Effect } from "effect";
-import { OpFailure, runOpEffect } from "../opFailure";
+import { OpFailure } from "../opFailure";
 import { FILES_EXTRACTED_TEXT_MAX_BYTES } from "../protocol";
 import { FilesBucket, R2ReadFailed } from "../services";
 import { type ZipError, zipDirectory, zipEntry, zipRange } from "./zip";
-
-export {
-  extractZipEntries,
-  findEocd,
-  parseCentralDirectory,
-  rangeRead,
-} from "./zip";
 
 export const MAX_PDF_TEXT_PAGES = FILES_PDF_TEXT_MAX_PAGES;
 export const MAX_ARCHIVE_ENTRIES = 10_000;
@@ -180,13 +173,6 @@ export const zipInspection = Effect.fn("zipInspection")(function* (
   };
 });
 
-/** `zipInspection` as a Promise, rejecting as the op would. */
-export const inspectZipRanged = (
-  bucket: R2Bucket,
-  key: string,
-  formatId: string
-): Promise<ZipInspection> => runOpEffect(zipInspection(bucket, key, formatId));
-
 export type InspectError = OpFailure | R2ReadFailed;
 
 export const inspection = (
@@ -219,9 +205,3 @@ export const inspection = (
     const text = request.rtf ? extractRtfText(decoded).trim() : decoded.trim();
     return { facts: textFacts(text), text };
   });
-
-export const runInspect = (
-  bucket: R2Bucket,
-  key: string,
-  request: InspectRequest
-): Promise<InspectResult> => runOpEffect(inspection(bucket, key, request));

@@ -3,7 +3,8 @@ import { ARTICLE_EMBEDDING_OPENING_CHARS } from "@teak/shared/article";
 import { cardLinkTokensToText } from "@teak/shared/cardLinks";
 import { CARD_EMBEDDING_VERSION } from "@teak/shared/files/embeddings";
 import type { WithTranscript } from "@teak/shared/types";
-import { runCrypto, sha256Hex } from "../../services/crypto";
+import type { Effect } from "effect";
+import { sha256Hex } from "../../services/crypto";
 
 const BODY_CHARS = 2000;
 const MAX_TEXT_CHARS = 8000;
@@ -103,5 +104,8 @@ export const buildEmbeddingText = (
     .slice(0, MAX_TEXT_CHARS);
 };
 
-export const embeddingHash = (text: string, type: string): Promise<string> =>
-  runCrypto(sha256Hex(`${CARD_EMBEDDING_VERSION}\n${type}\n${text}`));
+export const embeddingHash = (
+  text: string,
+  type: string
+): Effect.Effect<string> =>
+  sha256Hex(`${CARD_EMBEDDING_VERSION}\n${type}\n${text}`);

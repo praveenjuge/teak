@@ -5,13 +5,13 @@ import {
   type PinnedFetch,
   SsrfError,
 } from "@teak/shared/files/ssrf";
-import { Effect, Result } from "effect";
+import { Effect, Result, Schema } from "effect";
 import { createDohLookup, DNS_NXDOMAIN, type DnsLookup } from "./dns";
 import { RendererUnavailable } from "./media/containerPool";
 import type { LinkFetcherEnv } from "./media/linkFetcher";
 import { discardResponse } from "./media/linkFetcher";
 import { createContainerPinnedFetch } from "./media/pinnedHop";
-import { InvalidOpInput } from "./opFailure";
+import { boundedText, opInput, type RawOpParams } from "./opParams";
 import {
   FILES_LINK_CHECK_MAX_REDIRECTS,
   FILES_LINK_CHECK_MAX_URL_LENGTH,
@@ -30,20 +30,14 @@ import { TEAKBOT_USER_AGENT } from "./userAgent";
 
 const GET_MAX_BYTES = 1;
 
-export const parseLinkCheckParams = (
-  params: Record<string, unknown>
-): FilesLinkCheckParams => {
-  const { url } = params;
-  if (
-    typeof url !== "string" ||
-    url.length === 0 ||
-    url.length > FILES_LINK_CHECK_MAX_URL_LENGTH ||
-    !/^https?:\/\//iu.test(url)
-  ) {
-    throw new InvalidOpInput("invalid_link_check_params");
-  }
-  return { url };
-};
+export const parseLinkCheckParams = opInput(
+  Schema.Struct({
+    url: boundedText(FILES_LINK_CHECK_MAX_URL_LENGTH).check(
+      Schema.isPattern(/^https?:\/\//iu)
+    ),
+  }),
+  "invalid_link_check_params"
+);
 
 type HostAnswer =
   | { addresses: string[]; kind: "addresses" }
@@ -187,7 +181,10 @@ const followLink = Effect.fnUntraced(function* (
   }
 });
 
-const checkedLink = ({ url }: FilesLinkCheckParams, deps: LinkCheckDeps) =>
+export const checkLink = (
+  { url }: FilesLinkCheckParams,
+  deps: LinkCheckDeps
+): Effect.Effect<FilesLinkCheckResult> =>
   followLink(url, deps).pipe(
     Effect.timeoutOrElse({
       duration: deps.timeoutMs ?? FILES_LINK_CHECK_TIMEOUT_MS,
@@ -195,17 +192,13 @@ const checkedLink = ({ url }: FilesLinkCheckParams, deps: LinkCheckDeps) =>
     })
   );
 
-export const checkLink = (params: FilesLinkCheckParams, deps: LinkCheckDeps) =>
-  Effect.runPromise(checkedLink(params, deps));
-
-export const checkLinkOp = (
-  env: LinkFetcherEnv,
-  params: Record<string, unknown>
-) =>
-  checkedLink(parseLinkCheckParams(params), {
-    hop: createContainerPinnedFetch(env, {
-      maxBytes: GET_MAX_BYTES,
-      timeoutMs: FILES_LINK_CHECK_TIMEOUT_MS,
-    }),
-    lookup: createDohLookup(),
-  });
+export const checkLinkOp = (env: LinkFetcherEnv, params: RawOpParams) =>
+  Effect.flatMap(parseLinkCheckParams(params), (request) =>
+    checkLink(request, {
+      hop: createContainerPinnedFetch(env, {
+        maxBytes: GET_MAX_BYTES,
+        timeoutMs: FILES_LINK_CHECK_TIMEOUT_MS,
+      }),
+      lookup: createDohLookup(),
+    })
+  );

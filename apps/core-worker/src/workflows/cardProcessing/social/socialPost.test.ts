@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test";
+import { it, runTest } from "@teak/effect-test";
+import { Effect } from "effect";
 import { jsonResponse, socialFetch } from "../../../test/socialFetch";
-import { fetchSocialPostMetadata, mapOpenGraphSocialPost } from "./socialPost";
+import { mapOpenGraphSocialPost, socialPostMetadata } from "./socialPost";
 import { buildSocialPostText, htmlToText } from "./socialPostHelpers";
 
 describe("fetchSocialPostMetadata", () => {
@@ -13,33 +15,43 @@ describe("fetchSocialPostMetadata", () => {
       "https://mastodon.social/@a/42",
       "https://mastodon.social/api/v1/statuses/42",
     ],
-  ])("asks the right API for %s", async (url: string, apiPrefix: string) => {
-    const { deps, requests } = socialFetch(() => undefined);
+  ])("asks the right API for %s", (url: string, apiPrefix: string) =>
+    runTest(
+      Effect.gen(function* () {
+        const { deps, requests } = socialFetch(() => undefined);
 
-    expect(await fetchSocialPostMetadata(url, deps)).toBeNull();
-    expect(requests).toHaveLength(1);
-    expect(requests[0]).toStartWith(apiPrefix);
-  });
+        expect(yield* socialPostMetadata(url, deps)).toBeNull();
+        expect(requests).toHaveLength(1);
+        expect(requests[0]).toStartWith(apiPrefix);
+      })
+    )
+  );
 
   test.each([
     "https://example.com/article",
     "https://www.threads.net/@zuck/post/C8abc123",
-  ])("makes no request for %s", async (url: string) => {
-    const { deps, requests } = socialFetch(() => jsonResponse({}));
+  ])("makes no request for %s", (url: string) =>
+    runTest(
+      Effect.gen(function* () {
+        const { deps, requests } = socialFetch(() => jsonResponse({}));
 
-    expect(await fetchSocialPostMetadata(url, deps)).toBeNull();
-    expect(requests).toEqual([]);
-  });
+        expect(yield* socialPostMetadata(url, deps)).toBeNull();
+        expect(requests).toEqual([]);
+      })
+    )
+  );
 
-  test("returns null instead of throwing when the transport fails", async () => {
-    const { deps } = socialFetch(() => {
-      throw new TypeError("fetch failed");
-    });
+  it.live("returns null instead of throwing when the transport fails", () =>
+    Effect.gen(function* () {
+      const { deps } = socialFetch(() => {
+        throw new TypeError("fetch failed");
+      });
 
-    expect(
-      await fetchSocialPostMetadata("https://mastodon.social/@a/42", deps)
-    ).toBeNull();
-  });
+      expect(
+        yield* socialPostMetadata("https://mastodon.social/@a/42", deps)
+      ).toBeNull();
+    })
+  );
 });
 
 describe("mapOpenGraphSocialPost", () => {

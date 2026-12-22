@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { Effect } from "effect";
 import { SCRAPE_ELEMENTS } from "../../linkPreview/selectors";
 import type { FilesOp } from "../../ops";
 import { buildSelectorResultsFromHtml } from "../../protocol";
@@ -593,17 +594,18 @@ describe("card processing", () => {
       },
       "render-pdf-thumbnail": { data: { height: 1100, width: 850 } },
     });
-    const gatedOps: typeof answers.ops = async (spec) => {
-      if (spec.op === "generate-text-metadata") {
-        metadataStarted();
-        await rendering;
-      }
-      if (spec.op === "render-pdf-thumbnail") {
-        renderStarted();
-        await generating;
-      }
-      return await answers.ops(spec);
-    };
+    const gatedOps: typeof answers.ops = (spec) =>
+      Effect.gen(function* () {
+        if (spec.op === "generate-text-metadata") {
+          metadataStarted();
+          yield* Effect.promise(() => rendering);
+        }
+        if (spec.op === "render-pdf-thumbnail") {
+          renderStarted();
+          yield* Effect.promise(() => generating);
+        }
+        return yield* answers.ops(spec);
+      });
     const backend = createCardVault(card);
     const fakeStep = createFakeStep();
     const env = testEnv();
@@ -649,12 +651,13 @@ describe("card processing", () => {
       inspect: { data: { text: "" } },
       "render-pdf-thumbnail": { data: { height: 1100, width: 850 } },
     });
-    const gatedOps: typeof answers.ops = async (spec) => {
-      if (spec.op === "render-pdf-thumbnail") {
-        await rendering;
-      }
-      return await answers.ops(spec);
-    };
+    const gatedOps: typeof answers.ops = (spec) =>
+      Effect.gen(function* () {
+        if (spec.op === "render-pdf-thumbnail") {
+          yield* Effect.promise(() => rendering);
+        }
+        return yield* answers.ops(spec);
+      });
     const broken = Object.assign(new Error("metadata broke"), {
       name: "NonRetryableError",
     });

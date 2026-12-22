@@ -4,7 +4,6 @@ import {
 } from "@teak/shared/linkCategory/providers/common";
 import { Cause, Effect, Option, Result, Schema } from "effect";
 import { errorMessage } from "../../../errors";
-import { runObserved } from "../../../services/observability";
 import {
   jsonLdNodes,
   looseField,
@@ -297,8 +296,3 @@ export const enclosureFor = (
       }).pipe(Effect.as(null))
     )
   );
-
-export const resolveEnclosure = (
-  input: EnclosureLookupInput,
-  deps: RemoteFetchDeps
-): Promise<Enclosure | null> => runObserved(enclosureFor(input, deps));

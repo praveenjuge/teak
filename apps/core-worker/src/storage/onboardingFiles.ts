@@ -1,13 +1,12 @@
-import { isValidObjectKey } from "@teak/shared/files/storage";
 import { Effect, Result, Schema } from "effect";
 import { tryCall } from "../boundary/call";
 import { errorMessage } from "../errors";
 import { InvalidOpInput } from "../opFailure";
+import { boundedText, ObjectKey, opInput, type RawOpParams } from "../opParams";
 import {
   FILES_ONBOARDING_ASSET_PATH,
   FILES_ONBOARDING_MAX_FILES,
   type FilesOnboardingCardResult,
-  type FilesOnboardingFile,
   type FilesStoreOnboardingFilesParams,
   type FilesStoreOnboardingFilesResult,
   isOnboardingSourceName,
@@ -22,50 +21,44 @@ const MAX_CONTENT_TYPE_LENGTH = 255;
 // Only the pathname picks the asset; the host is never contacted.
 const ASSET_ORIGIN = "https://assets.local";
 
-const parseFile = (value: unknown): FilesOnboardingFile => {
-  const { contentType, key, source } = (value ?? {}) as Record<string, unknown>;
-  if (
-    typeof contentType !== "string" ||
-    contentType.length === 0 ||
-    contentType.length > MAX_CONTENT_TYPE_LENGTH ||
-    typeof key !== "string" ||
-    !isValidObjectKey(key) ||
-    !isOnboardingSourceName(source)
-  ) {
-    throw new InvalidOpInput("invalid_onboarding_file");
-  }
-  return { contentType, key, source };
-};
+const OnboardingFile = Schema.Struct({
+  contentType: boundedText(MAX_CONTENT_TYPE_LENGTH),
+  key: ObjectKey,
+  source: Schema.String.pipe(Schema.refine(isOnboardingSourceName)),
+});
 
-export const parseStoreOnboardingFilesParams = (
-  params: Record<string, unknown>
-): FilesStoreOnboardingFilesParams => {
-  const { cards } = params;
-  if (!Array.isArray(cards) || cards.length === 0) {
-    throw new InvalidOpInput("invalid_onboarding_cards");
-  }
-  const parsed = cards.map((card) => {
-    const { files, onboarding } = (card ?? {}) as Record<string, unknown>;
-    if (
-      typeof onboarding !== "string" ||
-      onboarding.length === 0 ||
-      onboarding.length > 100 ||
-      !Array.isArray(files) ||
-      files.length === 0
-    ) {
-      throw new InvalidOpInput("invalid_onboarding_cards");
-    }
-    return { files: files.map(parseFile), onboarding };
-  });
-  const keys = parsed.flatMap((card) => card.files.map((file) => file.key));
+const readFile = opInput(OnboardingFile, "invalid_onboarding_file");
+
+const readCards = opInput(
+  Schema.Array(
+    Schema.Struct({
+      files: Schema.Array(Schema.Unknown).check(Schema.isNonEmpty()),
+      onboarding: boundedText(100),
+    })
+  ).check(Schema.isNonEmpty()),
+  "invalid_onboarding_cards"
+);
+
+export const parseStoreOnboardingFilesParams = Effect.fnUntraced(function* (
+  params: RawOpParams
+): Effect.fn.Return<FilesStoreOnboardingFilesParams, InvalidOpInput> {
+  const cards = yield* Effect.forEach(
+    yield* readCards(params.cards),
+    ({ files, onboarding }) =>
+      Effect.map(Effect.forEach(files, readFile), (parsed) => ({
+        files: parsed,
+        onboarding,
+      }))
+  );
+  const keys = cards.flatMap((card) => card.files.map((file) => file.key));
   if (
     keys.length > FILES_ONBOARDING_MAX_FILES ||
     new Set(keys).size !== keys.length
   ) {
-    throw new InvalidOpInput("invalid_onboarding_cards");
+    return yield* new InvalidOpInput("invalid_onboarding_cards");
   }
-  return { cards: parsed };
-};
+  return { cards };
+});
 
 export class OnboardingFileFailed extends Schema.TaggedError<OnboardingFileFailed>()(
   "OnboardingFileFailed",
@@ -143,7 +136,7 @@ const storeCard = Effect.fn("storeOnboardingCard")(function* (
   };
 });
 
-export const onboardingFiles = Effect.fn("onboardingFiles")(function* (
+export const storeOnboardingFiles = Effect.fn("onboardingFiles")(function* (
   env: OnboardingFilesEnv,
   params: FilesStoreOnboardingFilesParams
 ): Effect.fn.Return<FilesStoreOnboardingFilesResult> {
@@ -159,9 +152,3 @@ export const onboardingFiles = Effect.fn("onboardingFiles")(function* (
     ),
   };
 });
-
-export const storeOnboardingFiles = (
-  env: OnboardingFilesEnv,
-  params: FilesStoreOnboardingFilesParams
-): Promise<FilesStoreOnboardingFilesResult> =>
-  Effect.runPromise(onboardingFiles(env, params));

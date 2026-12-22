@@ -19,14 +19,15 @@ import {
   VECTOR_QUERY_MAX_TOP_K,
   VECTOR_TYPE_METADATA_KEY,
 } from "@teak/shared/files/embeddings";
-import { Data, Effect } from "effect";
+import { Data, Effect, Schema } from "effect";
 import { tryCall } from "../boundary/call";
 import { errorMessage } from "../errors";
 import { InvalidOpInput, OpFailure } from "../opFailure";
+import { opInput, type RawOpParams } from "../opParams";
 import type { FilesOpsEnv } from "../ops";
 import { retrying } from "../retry";
 import { VectorIndexes } from "../services/vectorIndexes";
-import { AiCallFailed, aiFailure, runAi } from "./aiEffect";
+import { AiCallFailed, aiFailure } from "./aiEffect";
 import { embedMany } from "./models";
 import type { WorkersAi } from "./workersAi";
 
@@ -90,136 +91,120 @@ const MAX_ITEM_TEXT_CHARS = 20_000;
 const byteLength = (value: string) =>
   new TextEncoder().encode(value).byteLength;
 
-const isBoundedString = (value: unknown, maxBytes: number): value is string =>
-  typeof value === "string" &&
-  value.length > 0 &&
-  byteLength(value) <= maxBytes;
+const boundedBytes = (maxBytes: number) =>
+  Schema.String.check(
+    Schema.isNonEmpty(),
+    Schema.makeFilter((value: string) => byteLength(value) <= maxBytes)
+  );
 
-const parseShard = (value: unknown): number => {
-  if (typeof value !== "number" || !Number.isInteger(value) || value < 0) {
-    throw new InvalidOpInput("invalid_vector_shard");
-  }
-  return value;
-};
+const VectorId = boundedBytes(VECTOR_ID_MAX_BYTES);
 
-const parseNamespace = (value: unknown): string => {
-  if (!isBoundedString(value, VECTOR_NAMESPACE_MAX_BYTES)) {
-    throw new InvalidOpInput("invalid_vector_namespace");
-  }
-  return value;
-};
+const VectorCardType = Schema.String.check(
+  Schema.makeFilter((value: string) => isVectorCardType(value))
+);
 
-const parseIds = (value: unknown, max: number): string[] => {
-  if (
-    !Array.isArray(value) ||
-    value.length === 0 ||
-    value.length > max ||
-    !value.every((id) => isBoundedString(id, VECTOR_ID_MAX_BYTES))
-  ) {
-    throw new InvalidOpInput("invalid_vector_ids");
-  }
-  return Array.from(new Set(value as string[]));
-};
+const notBlank = Schema.makeFilter((value: string) => value.trim() !== "");
 
-export const parseEmbedUpsertParams = (
-  params: Record<string, unknown>
-): FilesEmbedUpsertParams => {
-  const { items } = params;
-  if (
-    !Array.isArray(items) ||
-    items.length === 0 ||
-    items.length > EMBED_UPSERT_MAX_ITEMS
-  ) {
-    throw new InvalidOpInput("invalid_embed_items");
-  }
-  const parsed = items.map((item) => {
-    const { id, text, type } = (item ?? {}) as Record<string, unknown>;
-    if (
-      !isBoundedString(id, VECTOR_ID_MAX_BYTES) ||
-      typeof text !== "string" ||
-      !text.trim() ||
-      text.length > MAX_ITEM_TEXT_CHARS ||
-      !(type === undefined || isVectorCardType(type))
-    ) {
-      throw new InvalidOpInput("invalid_embed_items");
-    }
-    return type === undefined ? { id, text } : { id, text, type };
-  });
-  if (new Set(parsed.map((item) => item.id)).size !== parsed.length) {
-    throw new InvalidOpInput("invalid_embed_items");
-  }
+const readShard = opInput(
+  Schema.Number.check(Schema.isInt(), Schema.isGreaterThanOrEqualTo(0)),
+  "invalid_vector_shard"
+);
+
+const readNamespace = opInput(
+  boundedBytes(VECTOR_NAMESPACE_MAX_BYTES),
+  "invalid_vector_namespace"
+);
+
+const readVectorId = opInput(VectorId, "invalid_vector_ids");
+
+const readEmbedItems = opInput(
+  Schema.mutable(
+    Schema.Array(
+      Schema.Struct({
+        id: VectorId,
+        text: Schema.String.check(
+          notBlank,
+          Schema.isMaxLength(MAX_ITEM_TEXT_CHARS)
+        ),
+        type: Schema.optional(VectorCardType),
+      })
+    )
+  ).check(
+    Schema.isNonEmpty(),
+    Schema.isMaxLength(EMBED_UPSERT_MAX_ITEMS),
+    Schema.makeFilter(
+      (items: readonly { readonly id: string }[]) =>
+        new Set(items.map((item) => item.id)).size === items.length
+    )
+  ),
+  "invalid_embed_items"
+);
+
+const TopK = Schema.Number.check(
+  Schema.isInt(),
+  Schema.isBetween({ minimum: 1, maximum: VECTOR_QUERY_MAX_TOP_K })
+);
+
+const readQuery = opInput(
+  Schema.Struct({
+    text: Schema.String.check(
+      notBlank,
+      Schema.isMaxLength(VECTOR_QUERY_MAX_CHARS)
+    ),
+    topK: TopK,
+    type: Schema.optional(VectorCardType),
+  }),
+  "invalid_vector_query"
+);
+
+const readTopK = opInput(TopK, "invalid_vector_query");
+
+export const parseEmbedUpsertParams = Effect.fnUntraced(function* (
+  params: RawOpParams
+): Effect.fn.Return<FilesEmbedUpsertParams, InvalidOpInput> {
   return {
-    items: parsed,
-    namespace: parseNamespace(params.namespace),
-    shard: parseShard(params.shard),
+    items: yield* readEmbedItems(params.items),
+    namespace: yield* readNamespace(params.namespace),
+    shard: yield* readShard(params.shard),
   };
-};
-
-export const parseVectorIdsParams = (
-  params: Record<string, unknown>,
-  max: number
-): { ids: string[]; shard: number } => ({
-  ids: parseIds(params.ids, max),
-  shard: parseShard(params.shard),
 });
 
-export const parseVectorQueryParams = (
-  params: Record<string, unknown>
-): FilesVectorQueryParams => {
-  const { text, topK, type } = params;
-  if (
-    typeof text !== "string" ||
-    !text.trim() ||
-    text.length > VECTOR_QUERY_MAX_CHARS ||
-    !(type === undefined || isVectorCardType(type))
-  ) {
-    throw new InvalidOpInput("invalid_vector_query");
-  }
-  if (
-    typeof topK !== "number" ||
-    !Number.isInteger(topK) ||
-    topK < 1 ||
-    topK > VECTOR_QUERY_MAX_TOP_K
-  ) {
-    throw new InvalidOpInput("invalid_vector_query");
+export const parseVectorIdsParams = Effect.fnUntraced(function* (
+  params: RawOpParams,
+  max: number
+): Effect.fn.Return<FilesVectorDeleteParams, InvalidOpInput> {
+  const { ids } = params;
+  if (!Array.isArray(ids) || ids.length === 0 || ids.length > max) {
+    return yield* new InvalidOpInput("invalid_vector_ids");
   }
   return {
-    namespace: parseNamespace(params.namespace),
-    shard: parseShard(params.shard),
-    text,
-    topK,
-    ...(type === undefined ? {} : { type }),
+    ids: [...new Set(yield* Effect.forEach(ids, readVectorId))],
+    shard: yield* readShard(params.shard),
   };
-};
+});
 
-const parseTopK = (value: unknown): number => {
-  if (
-    typeof value !== "number" ||
-    !Number.isInteger(value) ||
-    value < 1 ||
-    value > VECTOR_QUERY_MAX_TOP_K
-  ) {
-    throw new InvalidOpInput("invalid_vector_query");
-  }
-  return value;
-};
-
-export const parseVectorSimilarParams = (
-  params: Record<string, unknown>
-): FilesVectorSimilarParams => {
-  if (!isBoundedString(params.id, VECTOR_ID_MAX_BYTES)) {
-    throw new InvalidOpInput("invalid_vector_ids");
-  }
+export const parseVectorQueryParams = Effect.fnUntraced(function* (
+  params: RawOpParams
+): Effect.fn.Return<FilesVectorQueryParams, InvalidOpInput> {
   return {
-    id: params.id,
-    namespace: parseNamespace(params.namespace),
-    shard: parseShard(params.shard),
-    topK: parseTopK(params.topK),
+    ...(yield* readQuery(params)),
+    namespace: yield* readNamespace(params.namespace),
+    shard: yield* readShard(params.shard),
   };
-};
+});
+
+export const parseVectorSimilarParams = Effect.fnUntraced(function* (
+  params: RawOpParams
+): Effect.fn.Return<FilesVectorSimilarParams, InvalidOpInput> {
+  return {
+    id: yield* readVectorId(params.id),
+    namespace: yield* readNamespace(params.namespace),
+    shard: yield* readShard(params.shard),
+    topK: yield* readTopK(params.topK),
+  };
+});
 
 const indexForShard = (
-  _env: FilesOpsEnv,
   shard: number
 ): Effect.Effect<Vectorize, OpFailure, VectorIndexes> =>
   VectorIndexes.use((indexes) => {
@@ -228,12 +213,6 @@ const indexForShard = (
       ? Effect.succeed(index)
       : Effect.fail(new InvalidOpInput("invalid_vector_shard"));
   });
-
-const withVectorIndexes = <A, E, R>(
-  env: FilesOpsEnv,
-  effect: Effect.Effect<A, E, R>
-): Effect.Effect<A, E, Exclude<R, VectorIndexes>> =>
-  Effect.provide(effect, VectorIndexes.layer(env));
 
 const embed = (
   env: FilesOpsEnv,
@@ -260,16 +239,12 @@ const embed = (
     return vectors as number[][];
   });
 
-export const embedUpsertEffect = (
+export const embedUpsert = (
   env: FilesOpsEnv,
   { items, namespace, shard }: FilesEmbedUpsertParams
-): Effect.Effect<
-  FilesEmbedUpsertResult,
-  VectorError,
-  VectorIndexes | WorkersAi
-> =>
+): Effect.Effect<FilesEmbedUpsertResult, VectorError, WorkersAi> =>
   Effect.gen(function* () {
-    const index = yield* indexForShard(env, shard);
+    const index = yield* indexForShard(shard);
     const vectors = yield* embed(
       env,
       items.map((item) => cardEmbeddingDocument(item.text))
@@ -287,44 +262,24 @@ export const embedUpsertEffect = (
       )
     );
     return { mutationId: mutation.mutationId, upserted: items.length };
-  });
-
-export const embedUpsert = (
-  env: FilesOpsEnv,
-  params: FilesEmbedUpsertParams
-): Promise<FilesEmbedUpsertResult> =>
-  runAi(env, withVectorIndexes(env, embedUpsertEffect(env, params)));
-
-export const vectorDeleteEffect = (
-  env: FilesOpsEnv,
-  { ids, shard }: FilesVectorDeleteParams
-): Effect.Effect<
-  FilesVectorDeleteResult,
-  OpFailure | VectorizeFailed,
-  VectorIndexes
-> =>
-  Effect.gen(function* () {
-    const index = yield* indexForShard(env, shard);
-    const mutation = yield* vectorizeWrite(() => index.deleteByIds(ids));
-    return { mutationId: mutation.mutationId };
-  });
+  }).pipe(Effect.provide(VectorIndexes.layer(env)));
 
 export const vectorDelete = (
   env: FilesOpsEnv,
-  params: FilesVectorDeleteParams
-): Promise<FilesVectorDeleteResult> =>
-  runAi(env, withVectorIndexes(env, vectorDeleteEffect(env, params)));
+  { ids, shard }: FilesVectorDeleteParams
+): Effect.Effect<FilesVectorDeleteResult, OpFailure | VectorizeFailed> =>
+  Effect.gen(function* () {
+    const index = yield* indexForShard(shard);
+    const mutation = yield* vectorizeWrite(() => index.deleteByIds(ids));
+    return { mutationId: mutation.mutationId };
+  }).pipe(Effect.provide(VectorIndexes.layer(env)));
 
-export const vectorSimilarEffect = (
+export const vectorSimilar = (
   env: FilesOpsEnv,
   { id, namespace, shard, topK }: FilesVectorSimilarParams
-): Effect.Effect<
-  FilesVectorSimilarResult,
-  OpFailure | VectorizeFailed,
-  VectorIndexes
-> =>
+): Effect.Effect<FilesVectorSimilarResult, OpFailure | VectorizeFailed> =>
   Effect.gen(function* () {
-    const index = yield* indexForShard(env, shard);
+    const index = yield* indexForShard(shard);
     const [stored] = yield* vectorize(() => index.getByIds([id]));
     const values = stored?.values ? Array.from(stored.values) : [];
     if (stored?.namespace !== namespace || values.length === 0) {
@@ -345,13 +300,7 @@ export const vectorSimilarEffect = (
         .slice(0, topK)
         .map((match) => ({ id: match.id, score: match.score })),
     };
-  });
-
-export const vectorSimilar = (
-  env: FilesOpsEnv,
-  params: FilesVectorSimilarParams
-): Promise<FilesVectorSimilarResult> =>
-  runAi(env, withVectorIndexes(env, vectorSimilarEffect(env, params)));
+  }).pipe(Effect.provide(VectorIndexes.layer(env)));
 
 const toMatches = (matches: VectorizeMatch[]) =>
   matches.map((match) => ({ id: match.id, score: match.score }));
@@ -366,16 +315,12 @@ const toMatches = (matches: VectorizeMatch[]) =>
  * read as typed: then the search runs as it did before types. A filter that
  * fails where vectors do carry types is a real failure.
  */
-export const vectorQueryEffect = (
+export const vectorQuery = (
   env: FilesOpsEnv,
   { namespace, shard, text, topK, type }: FilesVectorQueryParams
-): Effect.Effect<
-  FilesVectorQueryResult,
-  VectorError,
-  VectorIndexes | WorkersAi
-> =>
+): Effect.Effect<FilesVectorQueryResult, VectorError, WorkersAi> =>
   Effect.gen(function* () {
-    const index = yield* indexForShard(env, shard);
+    const index = yield* indexForShard(shard);
     const [vector] = yield* embed(env, [cardEmbeddingQuery(text)]);
     const options = {
       namespace,
@@ -436,10 +381,4 @@ export const vectorQueryEffect = (
           .slice(0, topK)
       ),
     };
-  });
-
-export const vectorQuery = (
-  env: FilesOpsEnv,
-  params: FilesVectorQueryParams
-): Promise<FilesVectorQueryResult> =>
-  runAi(env, withVectorIndexes(env, vectorQueryEffect(env, params)));
+  }).pipe(Effect.provide(VectorIndexes.layer(env)));

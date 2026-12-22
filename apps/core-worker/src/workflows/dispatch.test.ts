@@ -1,4 +1,6 @@
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, describe, expect } from "bun:test";
+import { it } from "@teak/effect-test";
+import { Effect } from "effect";
 import { dispatchItems, parseDispatchItems } from "./dispatch";
 
 const VAULT = { vault: "teak_user_1" };
@@ -36,28 +38,30 @@ const fakeWorkflow = (
 };
 
 describe("dispatchItems for a backend vault", () => {
-  test("starts runs that call back the vault", async () => {
-    const cards = fakeWorkflow();
-    const result = await dispatchItems(
-      { CARD_PROCESSING: cards.binding },
-      [
+  it.live("starts runs that call back the vault", () =>
+    Effect.gen(function* () {
+      const cards = fakeWorkflow();
+      const result = yield* dispatchItems(
+        { CARD_PROCESSING: cards.binding },
+        [
+          {
+            id: "card-abc-2",
+            params: { cardId: "abc", rev: 2 },
+            type: "workflow",
+            workflow: "card-processing",
+          },
+        ],
+        VAULT
+      );
+      expect(result.results).toEqual([{ index: 0, ok: true }]);
+      expect(cards.created).toEqual([
         {
           id: "card-abc-2",
-          params: { cardId: "abc", rev: 2 },
-          type: "workflow",
-          workflow: "card-processing",
+          params: { cardId: "abc", rev: 2, vault: "teak_user_1" },
         },
-      ],
-      VAULT
-    );
-    expect(result.results).toEqual([{ index: 0, ok: true }]);
-    expect(cards.created).toEqual([
-      {
-        id: "card-abc-2",
-        params: { cardId: "abc", rev: 2, vault: "teak_user_1" },
-      },
-    ]);
-  });
+      ]);
+    })
+  );
 });
 
 describe("dispatchItems analytics events", () => {
@@ -88,39 +92,38 @@ describe("dispatchItems analytics events", () => {
     uuid: "0b0f6d2e-55d3-4c3f-9a51-3a0e4f2d8c11",
   };
 
-  test("sends a dispatch's events to PostHog under their own ids", async () => {
-    const requests = posthog();
-    const pending: Promise<unknown>[] = [];
-    await dispatchItems(
-      { POSTHOG_PROJECT_TOKEN: "phc_test" },
-      parseDispatchItems({ items: [signedUp] }),
-      VAULT,
-      { waitUntil: (promise) => pending.push(promise) }
-    );
-    await Promise.all(pending);
-    expect(requests).toMatchObject([
-      {
-        body: { batch: [{ distinct_id: "teak_u1", uuid: signedUp.uuid }] },
-        url: "https://us.i.posthog.com/batch/",
-      },
-    ]);
-  });
+  it.live("sends a dispatch's events to PostHog under their own ids", () =>
+    Effect.gen(function* () {
+      const requests = posthog();
+      yield* dispatchItems(
+        { POSTHOG_PROJECT_TOKEN: "phc_test" },
+        yield* parseDispatchItems([signedUp]),
+        VAULT
+      );
+      expect(requests).toMatchObject([
+        {
+          body: { batch: [{ distinct_id: "teak_u1", uuid: signedUp.uuid }] },
+          url: "https://us.i.posthog.com/batch/",
+        },
+      ]);
+    })
+  );
 
-  test("refuses malformed events and sends none of them", async () => {
-    const requests = posthog();
-    const result = await dispatchItems(
-      { POSTHOG_PROJECT_TOKEN: "phc_test" },
-      parseDispatchItems({
-        items: [
+  it.live("refuses malformed events and sends none of them", () =>
+    Effect.gen(function* () {
+      const requests = posthog();
+      const result = yield* dispatchItems(
+        { POSTHOG_PROJECT_TOKEN: "phc_test" },
+        yield* parseDispatchItems([
           { ...signedUp, uuid: "not-a-uuid" },
           { ...signedUp, event: "$exception" },
-        ],
-      }),
-      VAULT
-    );
-    expect(result.results.map((entry) => entry.error)).toEqual(
-      Array.from({ length: 2 }, () => "invalid_item")
-    );
-    expect(requests).toEqual([]);
-  });
+        ]),
+        VAULT
+      );
+      expect(result.results.map((entry) => entry.error)).toEqual(
+        Array.from({ length: 2 }, () => "invalid_item")
+      );
+      expect(requests).toEqual([]);
+    })
+  );
 });

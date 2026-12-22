@@ -104,9 +104,3 @@ export const wikipediaDetails = (
     );
     return readWikipediaSummary(data);
   }).pipe(orRemoteFallback(null));
-
-export const fetchWikipediaDetails = (
-  sourceUrl: string,
-  deps: RemoteFetchDeps
-): Promise<RemoteDetails | null> =>
-  Effect.runPromise(wikipediaDetails(sourceUrl, deps));

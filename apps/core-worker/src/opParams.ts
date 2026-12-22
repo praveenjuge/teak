@@ -2,16 +2,42 @@ import {
   isSameUserNamespace,
   isValidObjectKey,
 } from "@teak/shared/files/storage";
+import { Effect, Schema } from "effect";
 import { InvalidOpInput } from "./opFailure";
 
 export type RawOpParams = Record<string, unknown>;
 
-export const requiredString = (params: RawOpParams, key: string): string => {
+/**
+ * Reads untrusted op input with `schema`. A value that doesn't fit is refused
+ * with `message`, the code the caller sees; the schema's own issue isn't sent.
+ */
+export const opInput = <A>(
+  schema: Schema.Decoder<A>,
+  message: `invalid_${string}`
+): ((value: unknown) => Effect.Effect<A, InvalidOpInput>) => {
+  const decode = Schema.decodeUnknownEffect(schema);
+  return (value) =>
+    Effect.mapError(decode(value), () => new InvalidOpInput(message));
+};
+
+/** A non-empty string of at most `max` characters. */
+export const boundedText = (max: number) =>
+  Schema.String.check(Schema.isNonEmpty(), Schema.isMaxLength(max));
+
+export const ObjectKey = Schema.String.check(
+  Schema.makeFilter((key: string) => isValidObjectKey(key))
+);
+
+const objectKey = opInput(ObjectKey, "invalid_storage_key");
+
+export const requiredString = (
+  params: RawOpParams,
+  key: string
+): Effect.Effect<string, InvalidOpInput> => {
   const value = params[key];
-  if (typeof value !== "string" || !value) {
-    throw new InvalidOpInput(`invalid_${key}`);
-  }
-  return value;
+  return typeof value === "string" && value
+    ? Effect.succeed(value)
+    : Effect.fail(new InvalidOpInput(`invalid_${key}`));
 };
 
 export const optionalString = (
@@ -22,51 +48,57 @@ export const optionalString = (
   return typeof value === "string" && value ? value : null;
 };
 
-export const objectKeyParam = (params: RawOpParams, name = "key"): string => {
-  const key = requiredString(params, name);
-  if (!isValidObjectKey(key)) {
-    throw new InvalidOpInput("invalid_storage_key");
-  }
-  return key;
-};
+export const objectKeyParam = (
+  params: RawOpParams,
+  name = "key"
+): Effect.Effect<string, InvalidOpInput> =>
+  Effect.flatMap(requiredString(params, name), objectKey);
 
-export const derivedKeyParams = (params: RawOpParams) => {
-  const sourceKey = objectKeyParam(params, "sourceKey");
-  const destinationKey = objectKeyParam(params, "destinationKey");
-  if (
-    !isSameUserNamespace(sourceKey, destinationKey) ||
-    sourceKey === destinationKey
-  ) {
-    throw new InvalidOpInput("invalid_storage_key");
+/** `sourceKey` and `destinationKey`, both of the same user. */
+export const sameUserKeys = Effect.fnUntraced(function* (params: RawOpParams) {
+  const sourceKey = yield* objectKeyParam(params, "sourceKey");
+  const destinationKey = yield* objectKeyParam(params, "destinationKey");
+  if (!isSameUserNamespace(sourceKey, destinationKey)) {
+    return yield* new InvalidOpInput("invalid_storage_key");
   }
   return { destinationKey, sourceKey };
-};
+});
 
-export const optionalDerivedKey = (
+export const derivedKeyParams = Effect.fnUntraced(function* (
+  params: RawOpParams
+) {
+  const keys = yield* sameUserKeys(params);
+  if (keys.sourceKey === keys.destinationKey) {
+    return yield* new InvalidOpInput("invalid_storage_key");
+  }
+  return keys;
+});
+
+export const optionalDerivedKey = Effect.fnUntraced(function* (
   params: RawOpParams,
   name: string,
   keys: { destinationKey: string; sourceKey: string }
-): string | null => {
+) {
   const value = params[name];
   if (value === undefined || value === null) {
     return null;
   }
+  const key = yield* objectKey(value);
   if (
-    typeof value !== "string" ||
-    !isValidObjectKey(value) ||
-    !isSameUserNamespace(keys.sourceKey, value) ||
-    value === keys.sourceKey ||
-    value === keys.destinationKey
+    !isSameUserNamespace(keys.sourceKey, key) ||
+    key === keys.sourceKey ||
+    key === keys.destinationKey
   ) {
-    throw new InvalidOpInput("invalid_storage_key");
+    return yield* new InvalidOpInput("invalid_storage_key");
   }
-  return value;
-};
+  return key;
+});
 
-export const optionalTitle = (params: RawOpParams): string | null => {
+export const optionalTitle = (
+  params: RawOpParams
+): Effect.Effect<string | null, InvalidOpInput> => {
   const title = optionalString(params, "title");
-  if (title !== null && title.length > 2000) {
-    throw new InvalidOpInput("invalid_title");
-  }
-  return title;
+  return title !== null && title.length > 2000
+    ? Effect.fail(new InvalidOpInput("invalid_title"))
+    : Effect.succeed(title);
 };

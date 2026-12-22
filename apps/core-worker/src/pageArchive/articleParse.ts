@@ -664,9 +664,3 @@ export const parseArticleEffect = (
       ...(dir === "rtl" || dir === "ltr" ? { dir } : {}),
     };
   });
-export const parseArticle = (
-  ...args: Parameters<typeof parseArticleEffect>
-): Promise<ParsedArticle> =>
-  Effect.runPromise(
-    parseArticleEffect(...args).pipe(Effect.mapError((error) => error.cause))
-  );

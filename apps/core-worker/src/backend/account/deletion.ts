@@ -6,7 +6,7 @@ import {
 import { WORKOS_USER_ID } from "@teak/shared/workosIds";
 import { Effect, Schema } from "effect";
 import { asGlobalFailure } from "../../services/globalDatabase";
-import { causeMessage, runRejectingAsThrown } from "../background/causeMessage";
+import { causeMessage } from "../background/causeMessage";
 import { polarCall } from "../billing/polar";
 import { cardStorageObjectKeys } from "../cards/deleteCard";
 import { DOCUMENT_TABLES } from "../documents/tables";
@@ -524,11 +524,3 @@ export const accountDeletion = Effect.fn("accountDeletion")(function* (
   yield* finalize(deps, state);
   return null;
 });
-
-/**
- * `accountDeletion` as a Promise: it rejects as D1 threw, or with a
- * refusal outside any stage.
- */
-export const continueAccountDeletion = (
-  deps: DeletionDeps
-): Promise<number | null> => runRejectingAsThrown(accountDeletion(deps));

@@ -1,6 +1,8 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect } from "bun:test";
 import { PhotonImage } from "@cf-wasm/photon/others";
 import photonWasm from "@cf-wasm/photon/photon.wasm" with { type: "file" };
+import { Effect } from "effect";
+import { it } from "../../../../packages/effect-test/src/index";
 import { createPhotonResizer, RESIZE_MAX_PIXELS } from "./resizeImage";
 
 const resizeImage = createPhotonResizer(await Bun.file(photonWasm).bytes());
@@ -42,38 +44,51 @@ const dimensions = (bytes: Uint8Array) => {
 };
 
 describe("the archive's image resizer", () => {
-  test("scales a wide opaque image to the width asked, as a smaller JPEG", async () => {
-    const png = noisyPng(2000, 1000);
-    const resized = await resizeImage(asset(png, 2000, 1000), 1600);
-    expect(resized).toMatchObject({
-      contentType: "image/jpeg",
-      height: 800,
-      width: 1600,
-    });
-    expect(resized?.body.byteLength).toBeLessThan(png.byteLength);
-    expect(dimensions(resized?.body as Uint8Array)).toEqual([1600, 800]);
-  });
+  it.live(
+    "scales a wide opaque image to the width asked, as a smaller JPEG",
+    () =>
+      Effect.gen(function* () {
+        const png = noisyPng(2000, 1000);
+        const resized = yield* resizeImage(asset(png, 2000, 1000), 1600);
+        expect(resized).toMatchObject({
+          contentType: "image/jpeg",
+          height: 800,
+          width: 1600,
+        });
+        expect(resized?.body.byteLength).toBeLessThan(png.byteLength);
+        expect(dimensions(resized?.body as Uint8Array)).toEqual([1600, 800]);
+      })
+  );
 
-  test("keeps transparency as PNG", async () => {
-    const resized = await resizeImage(
-      asset(noisyPng(1800, 300, 128), 1800, 300),
-      1600
-    );
-    expect(resized?.contentType).toBe("image/png");
-    expect(dimensions(resized?.body as Uint8Array)).toEqual([1600, 267]);
-  });
+  it.live("keeps transparency as PNG", () =>
+    Effect.gen(function* () {
+      const resized = yield* resizeImage(
+        asset(noisyPng(1800, 300, 128), 1800, 300),
+        1600
+      );
+      expect(resized?.contentType).toBe("image/png");
+      expect(dimensions(resized?.body as Uint8Array)).toEqual([1600, 267]);
+    })
+  );
 
-  test("leaves GIFs, huge images and unreadable bytes as they are, and keeps working", async () => {
-    const png = noisyPng(2000, 1000);
-    expect(
-      await resizeImage(asset(png, 2000, 1000, "image/gif"), 1600)
-    ).toBeNull();
-    expect(
-      await resizeImage(asset(png, RESIZE_MAX_PIXELS, 2), 1600)
-    ).toBeNull();
-    expect(
-      await resizeImage(asset(new Uint8Array(64).fill(1), 2000, 1000), 1600)
-    ).toBeNull();
-    expect(await resizeImage(asset(png, 2000, 1000), 1600)).not.toBeNull();
-  });
+  it.live(
+    "leaves GIFs, huge images and unreadable bytes as they are, and keeps working",
+    () =>
+      Effect.gen(function* () {
+        const png = noisyPng(2000, 1000);
+        expect(
+          yield* resizeImage(asset(png, 2000, 1000, "image/gif"), 1600)
+        ).toBeNull();
+        expect(
+          yield* resizeImage(asset(png, RESIZE_MAX_PIXELS, 2), 1600)
+        ).toBeNull();
+        expect(
+          yield* resizeImage(
+            asset(new Uint8Array(64).fill(1), 2000, 1000),
+            1600
+          )
+        ).toBeNull();
+        expect(yield* resizeImage(asset(png, 2000, 1000), 1600)).not.toBeNull();
+      })
+  );
 });

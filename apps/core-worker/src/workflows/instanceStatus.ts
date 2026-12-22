@@ -57,12 +57,3 @@ export const instanceEnding = Effect.fnUntraced(function* (
         status: "errored" as const,
       };
 });
-export const endingOf = (
-  binding: Workflow,
-  instanceId: string
-): Promise<Ending> =>
-  Effect.runPromise(
-    instanceEnding(binding, instanceId).pipe(
-      Effect.mapError((error) => error.cause)
-    )
-  );

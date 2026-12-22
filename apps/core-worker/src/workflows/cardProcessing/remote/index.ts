@@ -1,7 +1,6 @@
 import type { RemoteLookupInput } from "@teak/shared/linkCategory/remoteDetails";
 import { Cause, Effect } from "effect";
 import { errorMessage } from "../../../errors";
-import { runObserved } from "../../../services/observability";
 import { readAppleMusicDetails } from "./appleMusic";
 import { arxivDetails } from "./arxiv";
 import type { RemoteDetails, RemoteFetchDeps, RemoteSource } from "./common";
@@ -67,8 +66,3 @@ export const remoteDetails = (
       }).pipe(Effect.as(null))
     )
   );
-
-export const fetchRemoteDetails = (
-  input: RemoteLookupInput,
-  deps: RemoteFetchDeps
-): Promise<RemoteDetails | null> => runObserved(remoteDetails(input, deps));

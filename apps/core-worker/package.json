@@ -36,6 +36,7 @@
     "@modelcontextprotocol/client": "catalog:",
     "@modelcontextprotocol/ext-apps": "2.0.4",
     "@resvg/resvg-wasm": "catalog:",
+    "@teak/effect-test": "workspace:*",
     "@types/bun": "catalog:",
     "@types/probe-image-size": "^7.2.5",
     "@types/turndown": "^5.0.6",

@@ -13,10 +13,10 @@ import {
   buildImageSigningPayload,
   buildImageSourceSigningPayload,
   checkSignedExpiry,
-  hmacSha256HexEffect,
-  verifyHmacHexEffect,
+  verifyHmacHex,
 } from "../protocol";
 import { FilesBucket, type R2ReadFailed, runThrowingCause } from "../services";
+import { hmacSha256Hex } from "../services/crypto";
 import { imagesBindingOutput } from "./imagesBinding";
 import { isSvgObject, MAX_SVG_SOURCE_BYTES } from "./svg";
 import { renderSvgToPng } from "./svgRenderer";
@@ -69,7 +69,7 @@ export const privateImageSource = Effect.fn("privateImageSource")(function* (
 ) {
   const nowSeconds = now ?? Math.floor((yield* Clock.currentTimeMillis) / 1000);
   const sourceExpiresAt = String(nowSeconds + SOURCE_URL_TTL_SECONDS);
-  const sourceSignature = yield* hmacSha256HexEffect(
+  const sourceSignature = yield* hmacSha256Hex(
     env.FILES_SIGNING_SECRET,
     buildImageSourceSigningPayload({ expiresAt: sourceExpiresAt, key })
   );
@@ -93,20 +93,6 @@ export const privateImageSource = Effect.fn("privateImageSource")(function* (
     catch: (cause) => new ImageFetchFailed({ cause }),
   });
 });
-
-export const fetchPrivateImageSource = (
-  env: Env,
-  origin: string,
-  key: string,
-  image: Record<string, unknown>,
-  imageFetch: ImageFetch = fetch as ImageFetch,
-  now = Math.floor(Date.now() / 1000)
-): Promise<Response> =>
-  Effect.runPromise(
-    privateImageSource(env, origin, key, image, imageFetch, now).pipe(
-      Effect.mapError((error) => error.cause)
-    )
-  );
 
 // `width`: a narrower width the rendition's URL asked for with `?w=`
 // (`requestedImageWidth` in @teak/shared/files/images).
@@ -319,7 +305,7 @@ const outerSignatureRefusal = Effect.fn("outerSignatureRefusal")(function* (
   if (!expiresAt) {
     return 401;
   }
-  const valid = yield* verifyHmacHexEffect(
+  const valid = yield* verifyHmacHex(
     env.FILES_SIGNING_SECRET,
     buildImageSigningPayload({ expiresAt, key, rendition }),
     signature
@@ -370,7 +356,7 @@ export const imageSourceResponse = Effect.fn("imageSourceResponse")(function* (
   if (isExpiredOrInvalid(expiresAt, at)) {
     return status(403);
   }
-  const valid = yield* verifyHmacHexEffect(
+  const valid = yield* verifyHmacHex(
     env.FILES_SIGNING_SECRET,
     buildImageSourceSigningPayload({ expiresAt, key }),
     signature

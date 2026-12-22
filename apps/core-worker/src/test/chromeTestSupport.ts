@@ -142,10 +142,9 @@ const launch = Effect.fn("launchChrome")(function* () {
 });
 export const launchLocalChrome = (): Promise<Browser> =>
   Effect.runPromise(launch());
-export const localChromeLease: AcquireBrowser = () =>
-  Effect.runPromise(
-    Effect.map(launch(), (browser) => ({
-      browser,
-      release: () => browser.close(),
-    }))
-  );
+export const localChromeLease: AcquireBrowser = Effect.suspend(() =>
+  Effect.map(launch(), (browser) => ({
+    browser,
+    release: Effect.promise(() => browser.close()),
+  }))
+);

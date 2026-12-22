@@ -8,8 +8,11 @@ import { errorMessage } from "../errors";
 import { MAX_DISPATCH_DELETE_KEYS } from "../protocol";
 import { Queues } from "../services/queues";
 import { reportBackgroundError } from "../telemetry";
-import type { OpCaller } from "../workflows/deps";
-import { callFilesOp } from "../workflows/filesOps";
+import {
+  type FilesOpRunner,
+  filesOp,
+  filesOpCause,
+} from "../workflows/filesOps";
 import type { BackgroundEnv } from "../workflows/runtime";
 
 const chunk = <T>(items: T[], size: number): T[][] => {
@@ -35,7 +38,7 @@ const messageKeys = (body: unknown): string[] | null =>
 export const queueObjectDeletions = Effect.fnUntraced(function* (
   env: BackgroundEnv,
   keys: readonly (string | undefined)[],
-  ops: OpCaller = (spec) => callFilesOp(env, spec)
+  ops: FilesOpRunner = (spec) => filesOp(env, spec)
 ) {
   const usable = [
     ...new Set(
@@ -68,11 +71,11 @@ export class ObjectDeleteFailed extends Data.TaggedError("ObjectDeleteFailed")<{
   cause: unknown;
 }> {}
 
-const deleteKeys = (ops: OpCaller, keys: string[]) =>
-  Effect.tryPromise({
-    try: () => ops({ op: "delete-objects", params: { keys } }),
-    catch: (cause) => new ObjectDeleteFailed({ cause }),
-  }).pipe(
+const deleteKeys = (ops: FilesOpRunner, keys: string[]) =>
+  ops({ op: "delete-objects", params: { keys } }).pipe(
+    Effect.mapError(
+      (error) => new ObjectDeleteFailed({ cause: filesOpCause(error) })
+    ),
     Effect.flatMap((outcome) =>
       outcome.kind === "ok"
         ? Effect.void
@@ -84,7 +87,7 @@ const deleteKeys = (ops: OpCaller, keys: string[]) =>
     )
   );
 
-const deleteMessageKeys = (message: Message<unknown>, ops: OpCaller) =>
+const deleteMessageKeys = (message: Message<unknown>, ops: FilesOpRunner) =>
   Effect.gen(function* () {
     const keys = messageKeys(message.body);
     const usable = keys?.filter(isValidObjectKey) ?? [];
@@ -112,7 +115,7 @@ const DELETION_CONCURRENCY = 5;
 export const handleObjectDeletionBatch = (
   batch: MessageBatch<unknown>,
   env: BackgroundEnv,
-  ops: OpCaller = (spec) => callFilesOp(env, spec)
+  ops: FilesOpRunner = (spec) => filesOp(env, spec)
 ): Effect.Effect<void> =>
   consumeMessages(
     batch.messages,

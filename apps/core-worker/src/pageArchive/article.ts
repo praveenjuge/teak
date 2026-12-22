@@ -5,11 +5,8 @@ import {
   articleImageToken,
 } from "@teak/shared/article";
 import { PAGE_ARCHIVE_ROLE } from "@teak/shared/files/pageArchive";
-import {
-  isValidObjectKey,
-  parseCardObjectKey,
-} from "@teak/shared/files/storage";
-import { type Cause, Effect, Result } from "effect";
+import { parseCardObjectKey } from "@teak/shared/files/storage";
+import { type Cause, Effect, Result, Schema } from "effect";
 import {
   FETCHER_ARTICLE_PATH,
   FETCHER_JOB_MAX_BYTES,
@@ -26,7 +23,8 @@ import {
   fetcherJob,
   type LinkFetcherEnv,
 } from "../media/linkFetcher";
-import { InvalidOpInput, runOpEffect } from "../opFailure";
+import type { InvalidOpInput } from "../opFailure";
+import { ObjectKey, opInput, type RawOpParams } from "../opParams";
 import {
   FILES_LINK_PAGE_MAX_URL_LENGTH,
   type FilesArticleImage,
@@ -188,26 +186,31 @@ export const imagesBindingEncoder = (
         })
     : undefined;
 
-export const parseExtractArticleParams = (
-  params: Record<string, unknown>
-): FilesExtractArticleParams => {
-  const { archiveKey, pageUrl } = params;
-  if (
-    typeof archiveKey !== "string" ||
-    !isValidObjectKey(archiveKey) ||
-    parseCardObjectKey(archiveKey).role !== PAGE_ARCHIVE_ROLE
-  ) {
-    throw new InvalidOpInput("invalid_storage_key");
-  }
-  if (
-    typeof pageUrl !== "string" ||
-    pageUrl.length > FILES_LINK_PAGE_MAX_URL_LENGTH ||
-    !resolveHttpUrl(pageUrl, pageUrl)
-  ) {
-    throw new InvalidOpInput("invalid_extract_article_params");
-  }
-  return { archiveKey, pageUrl };
-};
+const readArchiveKey = opInput(
+  ObjectKey.check(
+    Schema.makeFilter(
+      (key: string) => parseCardObjectKey(key).role === PAGE_ARCHIVE_ROLE
+    )
+  ),
+  "invalid_storage_key"
+);
+
+const readPageUrl = opInput(
+  Schema.String.check(
+    Schema.isMaxLength(FILES_LINK_PAGE_MAX_URL_LENGTH),
+    Schema.makeFilter((url: string) => Boolean(resolveHttpUrl(url, url)))
+  ),
+  "invalid_extract_article_params"
+);
+
+export const parseExtractArticleParams = Effect.fnUntraced(function* (
+  params: RawOpParams
+): Effect.fn.Return<FilesExtractArticleParams, InvalidOpInput> {
+  return {
+    archiveKey: yield* readArchiveKey(params.archiveKey),
+    pageUrl: yield* readPageUrl(params.pageUrl),
+  };
+});
 
 export const extractArticleFromArchive = (
   env: ExtractArticleEnv,
@@ -252,9 +255,3 @@ export const extractArticleFromArchive = (
     }
     return yield* settleArticle(parsed, imagesBindingEncoder(env.IMAGES));
   });
-
-export const runExtractArticle = (
-  env: ExtractArticleEnv,
-  params: FilesExtractArticleParams
-): Promise<FilesExtractArticleResult> =>
-  runOpEffect(extractArticleFromArchive(env, params));

@@ -1,11 +1,12 @@
-import { Effect, Result } from "effect";
+import { Effect, Result, Schema } from "effect";
 import {
   FETCHER_PAGE_PATH,
   type FetcherPageRequest,
   type FetcherPageResponse,
 } from "../../fetcher/src/protocol";
 import { errorMessage } from "../errors";
-import { InvalidOpInput, runOpEffect } from "../opFailure";
+import { type InvalidOpInput, OpFailure, type OpInternal } from "../opFailure";
+import { boundedText, opInput, type RawOpParams } from "../opParams";
 import {
   FILES_LINK_PAGE_MAX_URL_LENGTH,
   type FilesLinkPageParams,
@@ -14,8 +15,7 @@ import {
   isLinkPageFailureReason,
 } from "../protocol";
 import { sha256Hex } from "../services/crypto";
-import { log } from "../services/logging";
-import { validScrapeSelectors } from "./browserRender";
+import { readSelectors } from "./browserRender";
 import {
   type ContainerError,
   containerStep,
@@ -35,26 +35,27 @@ export const LINK_PAGE_CACHE_TTL_SECONDS = 24 * 60 * 60;
 
 export interface LinkPageDeps {
   random?: () => number;
-  scrape?: (html: string, selectors: string[]) => Promise<FilesScrapeResult>;
+  scrape?: (
+    html: string,
+    selectors: string[]
+  ) => Effect.Effect<FilesScrapeResult, OpFailure | OpInternal>;
 }
 
-export const parseLinkPageParams = (
-  params: Record<string, unknown>
-): FilesLinkPageParams => {
-  const { url } = params;
-  if (
-    typeof url !== "string" ||
-    !url ||
-    url.length > FILES_LINK_PAGE_MAX_URL_LENGTH
-  ) {
-    throw new InvalidOpInput("invalid_link_page_params");
-  }
+const readLinkPage = opInput(
+  Schema.Struct({ url: boundedText(FILES_LINK_PAGE_MAX_URL_LENGTH) }),
+  "invalid_link_page_params"
+);
+
+export const parseLinkPageParams = Effect.fnUntraced(function* (
+  params: RawOpParams
+): Effect.fn.Return<FilesLinkPageParams, InvalidOpInput> {
+  const { url } = yield* readLinkPage(params);
   return {
     ...(params.fresh === true ? { fresh: true } : {}),
-    selectors: validScrapeSelectors(params.selectors),
+    selectors: yield* readSelectors(params.selectors),
     url,
   };
-};
+});
 
 const isPageResponse = (value: unknown): value is FetcherPageResponse => {
   if (!value || typeof value !== "object") {
@@ -166,17 +167,16 @@ const scrapedInBrowser = Effect.fnUntraced(function* (
   if (!(page.html && !hasResults(page.selectors) && scrape)) {
     return { renderFailed: false, selectors: page.selectors, source: "static" };
   }
-  const result = yield* Effect.result(
-    Effect.tryPromise(() => scrape(page.html, params.selectors))
-  );
+  const result = yield* Effect.result(scrape(page.html, params.selectors));
   if (Result.isSuccess(result)) {
     const { selectors } = result.success;
     return { renderFailed: false, selectors, source: "browser" };
   }
-  const error = result.failure.cause;
-  log.warn("fetch-link-page: browser scrape failed; keeping static", {
-    message: errorMessage(error),
-  });
+  const error = result.failure;
+  yield* Effect.logWarning(
+    "fetch-link-page: browser scrape failed; keeping static",
+    { message: errorMessage(error instanceof OpFailure ? error : error.cause) }
+  );
   return { renderFailed: true, selectors: page.selectors, source: "static" };
 });
 
@@ -238,9 +238,3 @@ export const linkPage = (
     }
     return result;
   });
-
-export const fetchLinkPage = (
-  env: LinkPageEnv,
-  params: FilesLinkPageParams,
-  deps: LinkPageDeps = {}
-): Promise<FilesLinkPageResult> => runOpEffect(linkPage(env, params, deps));

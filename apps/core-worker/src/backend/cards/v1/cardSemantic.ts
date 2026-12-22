@@ -18,6 +18,7 @@ import {
   type SemanticRequest,
 } from "@teak/shared/search/semantic";
 import { Data, Effect } from "effect";
+import { errorMessage } from "../../../errors";
 import {
   readSecret,
   readSetting,
@@ -25,7 +26,7 @@ import {
   settings,
 } from "../../../services/config";
 import { sha256Hex } from "../../../services/crypto";
-import { type CoreOps, callCoreOp } from "../../background/core";
+import { type CoreOps, coreOp } from "../../background/core";
 import type { ReadContext, ReadEnv } from "../../reads/context";
 import {
   cachedRelevanceScores,
@@ -94,13 +95,10 @@ const callCore = <Result>(
   call: (core: CoreOps) => Promise<Result>,
   timeoutMs = API_SEARCH_TIMEOUT_MS
 ): Effect.Effect<Result, CoreSearchFailed> =>
-  Effect.tryPromise({
-    try: () => callCoreOp(env, call, { timeoutMs }),
-    catch: (error) =>
-      new CoreSearchFailed({
-        message: error instanceof Error ? error.message : String(error),
-      }),
-  }).pipe(
+  coreOp(env, call, { timeoutMs }).pipe(
+    Effect.mapError(
+      ({ cause }) => new CoreSearchFailed({ message: errorMessage(cause) })
+    ),
     Effect.flatMap((outcome) =>
       outcome.kind === "ok"
         ? Effect.succeed(outcome.data)

@@ -27,10 +27,10 @@ const drawSvg = Effect.fn("localRenderer.drawSvg")(function* (
   const dir = yield* jobDir;
   const input = join(dir, "input");
   yield* Effect.promise(() => writeFile(input, bytes));
-  const response = yield* svgJob(
-    { deadlineEpochMs: Date.now() + 15_000, dir, input },
-    svgParams(url.searchParams)
-  ).pipe(
+  const response = yield* svgParams(url.searchParams).pipe(
+    Effect.flatMap((params) =>
+      svgJob({ deadlineEpochMs: Date.now() + 15_000, dir, input }, params)
+    ),
     Effect.map(jobResponse),
     Effect.catch((error) => Effect.succeed(errorResponse(error)))
   );

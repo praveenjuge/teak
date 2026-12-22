@@ -217,7 +217,7 @@ const handleMultipartPart = Effect.fnUntraced(function* (
         409
       );
     }
-    console.error("[core-worker] multipart part upload failed", {
+    yield* Effect.logError("[core-worker] multipart part upload failed", {
       error: errorMessage(error),
       partNumber,
     });

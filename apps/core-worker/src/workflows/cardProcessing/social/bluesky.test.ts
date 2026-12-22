@@ -1,14 +1,12 @@
 import { describe, expect, test } from "bun:test";
+import { it } from "@teak/effect-test";
+import { Effect } from "effect";
 import {
   jsonResponse,
   socialFetch,
   socialFixture,
 } from "../../../test/socialFetch";
-import {
-  fetchBlueskyPost,
-  isBlueskyPostUrl,
-  parseBlueskyPostUrl,
-} from "./bluesky";
+import { blueskyPost, isBlueskyPostUrl, parseBlueskyPostUrl } from "./bluesky";
 
 const POST_URL = "https://bsky.app/profile/bsky.app/post/3l6oveex3ii2l";
 const DID = "did:plc:z72i7hdynmk6r22z27h6tvur";
@@ -47,55 +45,63 @@ describe("parseBlueskyPostUrl", () => {
 });
 
 describe("fetchBlueskyPost", () => {
-  test("reads the text, author, date and full-size images", async () => {
-    const { deps } = appView(socialFixture("bluesky-images.json"));
+  it.live("reads the text, author, date and full-size images", () =>
+    Effect.gen(function* () {
+      const { deps } = appView(socialFixture("bluesky-images.json"));
 
-    const post = await fetchBlueskyPost(POST_URL, deps);
+      const post = yield* blueskyPost(POST_URL, deps);
 
-    expect(post).toMatchObject({
-      title: "Four photos from the launch party 🎉",
-      description: "Bluesky (@bsky.app) on Bluesky · October 15, 2024",
-      author: "Bluesky",
-      publishedAt: "2024-10-15T17:30:00.000Z",
-      siteName: "Bluesky",
-      platform: "bluesky",
-      categoryHint: "social_post",
-      finalUrl: POST_URL,
-    });
-    expect(post?.media?.map((item) => item.url)).toEqual([
-      "https://cdn.bsky.app/img/feed_fullsize/plain/did:plc:z72/a@jpeg",
-      "https://cdn.bsky.app/img/feed_fullsize/plain/did:plc:z72/b@jpeg",
-      "https://cdn.bsky.app/img/feed_fullsize/plain/did:plc:z72/c@jpeg",
-      "https://cdn.bsky.app/img/feed_fullsize/plain/did:plc:z72/d@jpeg",
-    ]);
-    expect(post?.media?.[0]).toMatchObject({ width: 2000, height: 1500 });
-  });
+      expect(post).toMatchObject({
+        title: "Four photos from the launch party 🎉",
+        description: "Bluesky (@bsky.app) on Bluesky · October 15, 2024",
+        author: "Bluesky",
+        publishedAt: "2024-10-15T17:30:00.000Z",
+        siteName: "Bluesky",
+        platform: "bluesky",
+        categoryHint: "social_post",
+        finalUrl: POST_URL,
+      });
+      expect(post?.media?.map((item) => item.url)).toEqual([
+        "https://cdn.bsky.app/img/feed_fullsize/plain/did:plc:z72/a@jpeg",
+        "https://cdn.bsky.app/img/feed_fullsize/plain/did:plc:z72/b@jpeg",
+        "https://cdn.bsky.app/img/feed_fullsize/plain/did:plc:z72/c@jpeg",
+        "https://cdn.bsky.app/img/feed_fullsize/plain/did:plc:z72/d@jpeg",
+      ]);
+      expect(post?.media?.[0]).toMatchObject({ width: 2000, height: 1500 });
+    })
+  );
 
-  test("keeps only the thumbnail of a video in a quote post", async () => {
-    const { deps } = appView(socialFixture("bluesky-video-quote.json"));
+  it.live("keeps only the thumbnail of a video in a quote post", () =>
+    Effect.gen(function* () {
+      const { deps } = appView(socialFixture("bluesky-video-quote.json"));
 
-    const post = await fetchBlueskyPost(
-      "https://bsky.app/profile/alice.example.com/post/3kvideo",
-      deps
-    );
+      const post = yield* blueskyPost(
+        "https://bsky.app/profile/alice.example.com/post/3kvideo",
+        deps
+      );
 
-    expect(post?.title).toBe("Quoting with a clip");
-    expect(post?.media).toEqual([
-      {
-        type: "image",
-        url: "https://video.bsky.app/watch/did%3Aplc%3Aabc/bafkvideo/thumbnail.jpg",
-        contentType: "image/jpeg",
-        width: 1080,
-        height: 1920,
-      },
-    ]);
-  });
+      expect(post?.title).toBe("Quoting with a clip");
+      expect(post?.media).toEqual([
+        {
+          type: "image",
+          url: "https://video.bsky.app/watch/did%3Aplc%3Aabc/bafkvideo/thumbnail.jpg",
+          contentType: "image/jpeg",
+          width: 1080,
+          height: 1920,
+        },
+      ]);
+    })
+  );
 
-  test("returns null for a post its author keeps from logged-out viewers", async () => {
-    const thread = socialFixture("bluesky-images.json");
-    thread.thread.post.author.labels = [{ val: "!no-unauthenticated" }];
-    const { deps } = appView(thread);
+  it.live(
+    "returns null for a post its author keeps from logged-out viewers",
+    () =>
+      Effect.gen(function* () {
+        const thread = socialFixture("bluesky-images.json");
+        thread.thread.post.author.labels = [{ val: "!no-unauthenticated" }];
+        const { deps } = appView(thread);
 
-    expect(await fetchBlueskyPost(POST_URL, deps)).toBeNull();
-  });
+        expect(yield* blueskyPost(POST_URL, deps)).toBeNull();
+      })
+  );
 });

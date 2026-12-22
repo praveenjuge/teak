@@ -134,52 +134,37 @@ export const createJobFetchers = (
   deps: JobDeps,
   pageUrl: string
 ): PageArchiveDeps => {
-  const subresourceSignal = (signal?: AbortSignal) => {
-    const timeout = AbortSignal.timeout(SUBRESOURCE_TIMEOUT_MS);
-    return signal ? AbortSignal.any([signal, timeout]) : timeout;
-  };
-  const fetchTextOrThrow = Effect.fn("fetchText")(function* (
-    url: string,
-    accept: string,
-    signal?: AbortSignal
-  ) {
-    const { finalUrl, response } = yield* safeFetchEffect(
-      url,
-      deps.resolveDns,
-      {
-        headers: { accept, "user-agent": TEAKBOT_USER_AGENT },
-        signal: subresourceSignal(signal),
-      },
-      deps.pinnedFetch
-    );
-    if (!response.ok) {
-      yield* discardBody(response);
-      return null;
-    }
-    return {
-      body: yield* readBodyWithLimitEffect(
-        response,
-        PAGE_ARCHIVE_MAX_TEXT_BYTES
-      ),
-      contentType: response.headers.get("content-type") ?? "",
-      finalUrl,
-    };
-  });
-  const fetchText = (url: string, accept: string, signal?: AbortSignal) =>
-    Effect.runPromise(
-      fetchTextOrThrow(url, accept, signal).pipe(
-        Effect.orElseSucceed(() => null)
-      ),
-      { signal }
-    );
-  const fetchImage = Effect.fn("fetchImage")(function* (
-    url: string,
-    signal?: AbortSignal
-  ) {
+  const fetchText = Effect.fn("fetchText")(
+    function* (url: string, accept: string) {
+      const { finalUrl, response } = yield* safeFetchEffect(
+        url,
+        deps.resolveDns,
+        {
+          headers: { accept, "user-agent": TEAKBOT_USER_AGENT },
+          signal: AbortSignal.timeout(SUBRESOURCE_TIMEOUT_MS),
+        },
+        deps.pinnedFetch
+      );
+      if (!response.ok) {
+        yield* discardBody(response);
+        return null;
+      }
+      return {
+        body: yield* readBodyWithLimitEffect(
+          response,
+          PAGE_ARCHIVE_MAX_TEXT_BYTES
+        ),
+        contentType: response.headers.get("content-type") ?? "",
+        finalUrl,
+      };
+    },
+    Effect.orElseSucceed(() => null)
+  );
+  const fetchImage = Effect.fn("fetchImage")(function* (url: string) {
     const outcome = yield* fetchRemoteAsset(
       { kind: "image", pageUrl, url },
       deps,
-      subresourceSignal(signal)
+      AbortSignal.timeout(SUBRESOURCE_TIMEOUT_MS)
     );
     return outcome.ok
       ? {
@@ -192,11 +177,11 @@ export const createJobFetchers = (
   });
   const { resizeImage } = deps;
   return {
-    fetchAsset: (url, kind, signal) =>
+    fetchAsset: (url, kind) =>
       kind === "image"
-        ? Effect.runPromise(fetchImage(url, signal), { signal })
-        : fetchText(url, "font/woff2, font/woff, */*;q=0.1", signal),
-    fetchText: (url, signal) => fetchText(url, "text/css, */*;q=0.1", signal),
+        ? fetchImage(url)
+        : fetchText(url, "font/woff2, font/woff, */*;q=0.1"),
+    fetchText: (url) => fetchText(url, "text/css, */*;q=0.1"),
     ...(resizeImage ? { images: { resize: resizeImage } } : {}),
   };
 };
@@ -204,8 +189,7 @@ export const createJobFetchers = (
 export const runArchiveJob = Effect.fn("runArchiveJob")(function* (
   job: FetcherArchiveJob,
   body: Uint8Array<ArrayBuffer>,
-  deps: JobDeps,
-  signal?: AbortSignal
+  deps: JobDeps
 ): Effect.fn.Return<JobOutcome<PageArchive>, Cause.UnknownError> {
   const deadline = Date.now() + job.timeoutMs;
   const page = yield* gunzipPage(body);
@@ -214,7 +198,6 @@ export const runArchiveJob = Effect.fn("runArchiveJob")(function* (
   }
   const archive = yield* pageArchive({
     ...createJobFetchers(deps, job.pageUrl),
-    signal,
     capturedAt: job.capturedAt,
     deadline,
     html: page.value,

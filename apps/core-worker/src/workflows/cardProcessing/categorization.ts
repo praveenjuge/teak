@@ -17,7 +17,7 @@ import {
   type StructuredDataResult,
 } from "@teak/shared/linkCategory/rules";
 import { Effect } from "effect";
-import { call, StepFailed } from "../step";
+import { StepFailed } from "../step";
 import {
   type CardJob,
   cardWrites,
@@ -49,7 +49,7 @@ const fetchStructuredData = (job: CardJob, url: string) =>
       return null;
     }
     const { htmlGzipBase64 } = outcome.data;
-    const html = yield* call(() => gunzipBase64(htmlGzipBase64));
+    const html = yield* gunzipBase64(htmlGzipBase64);
     if (!html) {
       return null;
     }
@@ -93,21 +93,20 @@ const MAX_ARXIV_WAIT_MS = 10_000;
  * Waits for one of arXiv's API slots (one request every 3 seconds for the
  * whole deployment); false when the queue is full.
  */
-const takeArxivSlot = (job: CardJob): Promise<boolean> =>
-  Effect.runPromise(
-    Effect.gen(function* (): Effect.fn.Return<boolean> {
-      const slot = yield* Effect.promise(() =>
-        job.deps.backend.cardProcessing().takeArxivSlot()
-      );
-      if (!slot || slot.retryAfter > MAX_ARXIV_WAIT_MS) {
-        return false;
-      }
-      if (slot.retryAfter > 0) {
-        yield* Effect.sleep(slot.retryAfter);
-      }
-      return true;
-    })
+const takeArxivSlot = Effect.fnUntraced(function* (
+  job: CardJob
+): Effect.fn.Return<boolean> {
+  const slot = yield* Effect.promise(() =>
+    job.deps.backend.cardProcessing().takeArxivSlot()
   );
+  if (!slot || slot.retryAfter > MAX_ARXIV_WAIT_MS) {
+    return false;
+  }
+  if (slot.retryAfter > 0) {
+    yield* Effect.sleep(slot.retryAfter);
+  }
+  return true;
+});
 
 const lookUpSiteDetails = (
   job: CardJob,
@@ -122,7 +121,7 @@ const lookUpSiteDetails = (
   return remoteDetails(input, {
     pinnedFetch: job.deps.pinnedFetch,
     resolveDns: job.deps.resolveDns,
-    takeArxivSlot: () => takeArxivSlot(job),
+    takeArxivSlot: takeArxivSlot(job),
   });
 };
 

@@ -1,4 +1,5 @@
-import { withRetries } from "../retry";
+import { Effect } from "effect";
+import { retrying } from "../retry";
 
 // R2 occasionally fails a read with an error Cloudflare documents as safe to
 // retry: 10001 (internal error), 10043 (service unavailable) and 10058 (too
@@ -28,11 +29,13 @@ export function retryingReads(bucket: R2Bucket): R2Bucket {
         return value.bind(target);
       }
       return (...args: unknown[]) =>
-        withRetries(() => value.apply(target, args), {
-          attempts: R2_READ_ATTEMPTS,
-          delayMs: r2ReadDelayMs,
-          isRetryable: isTransientR2Error,
-        });
+        Effect.runPromise(
+          retrying(() => value.apply(target, args), {
+            attempts: R2_READ_ATTEMPTS,
+            delayMs: r2ReadDelayMs,
+            isRetryable: isTransientR2Error,
+          })
+        );
     },
   });
 }

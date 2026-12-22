@@ -129,13 +129,6 @@ export const spotifyTitle = (
     return factValue(data?.title);
   });
 
-export const fetchSpotifyTitle = (
-  sourceUrl: string,
-  pageTitle: string | undefined,
-  deps: RemoteFetchDeps
-): Promise<string | undefined> =>
-  Effect.runPromise(spotifyTitle(sourceUrl, pageTitle, deps));
-
 export const spotifyDetails = (
   sourceUrl: string,
   rawMap: RawSelectorMap,
@@ -163,10 +156,3 @@ export const spotifyDetails = (
     }
     return data || artist ? details : null;
   });
-
-export const fetchSpotifyDetails = (
-  sourceUrl: string,
-  rawMap: RawSelectorMap,
-  deps: RemoteFetchDeps
-): Promise<RemoteDetails | null> =>
-  Effect.runPromise(spotifyDetails(sourceUrl, rawMap, deps));

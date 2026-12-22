@@ -46,15 +46,15 @@ const positiveNumber = (value: unknown): number | null =>
     ? value
     : null;
 
-export const bytesSource =
-  (bytes: Uint8Array, contentType: string) => (): Promise<RendererSource> =>
-    Effect.runPromise(
-      Effect.sync(() => ({
-        body: new Blob([bytes]).stream(),
-        contentType,
-        size: bytes.byteLength,
-      }))
-    );
+export const bytesSource = (
+  bytes: Uint8Array,
+  contentType: string
+): Effect.Effect<RendererSource> =>
+  Effect.sync(() => ({
+    body: new Blob([bytes]).stream(),
+    contentType,
+    size: bytes.byteLength,
+  }));
 
 /**
  * Draws an SVG in the media renderer (resvg) to a PNG of at most `edge`

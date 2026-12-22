@@ -109,8 +109,7 @@ export const makeFetcher = (deps: JobDeps) => {
     const outcome = yield* runArchiveJob(
       archiveJob as NonNullable<typeof archiveJob>,
       body,
-      deps,
-      request.signal
+      deps
     );
     if (!outcome.ok) {
       return json(422, { error: "skipped", reason: outcome.reason });
@@ -272,10 +271,4 @@ export const makeFetcher = (deps: JobDeps) => {
       status: 200,
     });
   }, Effect.scoped);
-};
-
-export const createFetcherHandler = (deps: JobDeps) => {
-  const handle = makeFetcher(deps);
-  return (request: Request) =>
-    Effect.runPromise(handle(request), { signal: request.signal });
 };

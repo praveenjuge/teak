@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { flushOutbox } from "../../../backend/background/dispatch";
+import { Effect } from "effect";
+import { outboxFlush } from "../../../backend/background/dispatch";
 import {
   ARCHIVE,
   action,
@@ -171,7 +172,7 @@ describe("upload", () => {
       }),
     ]);
     const source = jobs().find((job) => job._id === first)?.sourceKey;
-    await flushOutbox(background());
+    await Effect.runPromise(outboxFlush(background()));
     expect(jobs().map((job) => job._id)).toEqual([second]);
     expect(items()).toEqual([]);
     expect(kit.bindings.deletions.flatMap((item) => item.keys).sort()).toEqual(

@@ -1,8 +1,9 @@
 import type { Doc } from "@teak/api/appApi/model";
 import { TRASH_RETENTION_MS } from "@teak/shared/constants";
 import { Effect } from "effect";
-import { listVaultObjects } from "../../coreBackground";
+import { listVaultObjects, type VaultObjectsPage } from "../../coreBackground";
 import { pruneInboundReceipts } from "../../email/ingest";
+import { opCause } from "../../opFailure";
 import { runAiBackfill } from "../../workflows/cardProcessing/vault/backfill";
 import { cleanupExpiredExports } from "../../workflows/export/vault/jobs";
 import {
@@ -266,15 +267,12 @@ const sweepOrphanedObjects: VaultSweep = Effect.fn("sweeps.orphanedObjects")(
     let cursor: string | null = null;
     for (let page = 0; page < MAX_ORPHAN_LIST_PAGES; page += 1) {
       const after: string | null = cursor;
-      const listed: Awaited<ReturnType<typeof listVaultObjects>> =
-        yield* promised(() =>
-          listVaultObjects(
-            bg.env,
-            bg.teakUserId,
-            bg.env.R2_KEY_PREFIX ?? "",
-            after
-          )
-        );
+      const listed: VaultObjectsPage = yield* listVaultObjects(
+        bg.env,
+        bg.teakUserId,
+        bg.env.R2_KEY_PREFIX ?? "",
+        after
+      ).pipe(Effect.mapError(opCause));
       for (const object of listed.objects) {
         report.scannedObjects += 1;
         if (!referenced.has(object.key) && object.lastModified <= cutoff) {
@@ -339,8 +337,3 @@ export const vaultSweeps = Effect.fn("vaultSweeps")(function* (
   }
   return { failed };
 });
-
-export const runVaultSweeps = (
-  bg: BackgroundContext,
-  tasks: readonly string[]
-): Promise<{ failed: string[] }> => Effect.runPromise(vaultSweeps(bg, tasks));

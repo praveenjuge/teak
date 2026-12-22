@@ -8,7 +8,7 @@ import {
   RendererDeclined,
   renderer,
 } from "../media/rendererClient";
-import { OpFailure, runOpEffect } from "../opFailure";
+import { OpFailure } from "../opFailure";
 import { FilesBucket, type R2ReadFailed } from "../services";
 import { type ExifFacts, readExifFacts } from "./exif";
 import {
@@ -150,8 +150,8 @@ export const imageAnalysis = (
   env: Env,
   sourceKey: string,
   origin: string,
-  imageFetch: typeof fetch,
-  now: number
+  imageFetch: typeof fetch = fetch,
+  now = Math.floor(Date.now() / 1000)
 ): Effect.Effect<ImageAnalysisResult, ImageAnalysisError> =>
   Effect.gen(function* () {
     const metadata = yield* FilesBucket.use((files) =>
@@ -207,12 +207,3 @@ export const imageAnalysis = (
       ),
     };
   }).pipe(Effect.scoped);
-
-export const analyzeImage = (
-  env: Env,
-  sourceKey: string,
-  origin: string,
-  imageFetch = fetch,
-  now = Math.floor(Date.now() / 1000)
-): Promise<ImageAnalysisResult> =>
-  runOpEffect(imageAnalysis(env, sourceKey, origin, imageFetch, now));

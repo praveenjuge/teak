@@ -1,4 +1,6 @@
 import { describe, expect, test } from "bun:test";
+import { it, runTest } from "@teak/effect-test";
+import { Effect } from "effect";
 import type { DnsAnswer, DnsLookup } from "./dns";
 import { checkLink } from "./linkCheck";
 import { createContainerPinnedFetch } from "./media/pinnedHop";
@@ -72,117 +74,146 @@ describe("check-link status table", () => {
     [404, { httpStatus: 404, outcome: "dead", reason: "http_404" }],
     [403, { httpStatus: 403, outcome: "unsure", reason: "http_status" }],
     [500, { httpStatus: 500, outcome: "unsure", reason: "http_status" }],
-  ] as const)("HTTP %d is %o", async (code, expected) => {
-    const { result, seen } = check("https://example.com/page", status(code));
-    expect(await result).toEqual(expected as FilesLinkCheckResult);
-    expect(seen).toEqual([{ method: "HEAD", url: "https://example.com/page" }]);
-  });
+  ] as const)("HTTP %d is %o", (code, expected) =>
+    runTest(
+      Effect.gen(function* () {
+        const { result, seen } = check(
+          "https://example.com/page",
+          status(code)
+        );
+        expect(yield* result).toEqual(expected as FilesLinkCheckResult);
+        expect(seen).toEqual([
+          { method: "HEAD", url: "https://example.com/page" },
+        ]);
+      })
+    )
+  );
 });
 
 describe("check-link redirects", () => {
-  test("a 404 three redirects away is dead", async () => {
-    const { result, seen } = check("https://example.com/a", (url) => {
-      const path = new URL(url).pathname;
-      const next = { "/a": "/b", "/b": "/c", "/c": "/gone" }[path];
-      return next
-        ? new Response(null, { headers: { location: next }, status: 301 })
-        : new Response(null, { status: 404 });
-    });
-    expect(await result).toEqual({
-      httpStatus: 404,
-      outcome: "dead",
-      reason: "http_404",
-    });
-    expect(seen.map((hop) => new URL(hop.url).pathname)).toEqual([
-      "/a",
-      "/b",
-      "/c",
-      "/gone",
-    ]);
-  });
+  it.live("a 404 three redirects away is dead", () =>
+    Effect.gen(function* () {
+      const { result, seen } = check("https://example.com/a", (url) => {
+        const path = new URL(url).pathname;
+        const next = { "/a": "/b", "/b": "/c", "/c": "/gone" }[path];
+        return next
+          ? new Response(null, { headers: { location: next }, status: 301 })
+          : new Response(null, { status: 404 });
+      });
+      expect(yield* result).toEqual({
+        httpStatus: 404,
+        outcome: "dead",
+        reason: "http_404",
+      });
+      expect(seen.map((hop) => new URL(hop.url).pathname)).toEqual([
+        "/a",
+        "/b",
+        "/c",
+        "/gone",
+      ]);
+    })
+  );
 
-  test("follows five redirects and gives up on the sixth", async () => {
-    const { result, seen } = check(
-      "https://example.com/0",
-      (url) =>
-        new Response(null, {
-          headers: {
-            location: `/${Number(new URL(url).pathname.slice(1)) + 1}`,
-          },
-          status: 302,
-        })
-    );
-    expect(await result).toEqual({
-      httpStatus: 302,
-      outcome: "unsure",
-      reason: "redirects",
-    });
-    expect(seen).toHaveLength(6);
-  });
+  it.live("follows five redirects and gives up on the sixth", () =>
+    Effect.gen(function* () {
+      const { result, seen } = check(
+        "https://example.com/0",
+        (url) =>
+          new Response(null, {
+            headers: {
+              location: `/${Number(new URL(url).pathname.slice(1)) + 1}`,
+            },
+            status: 302,
+          })
+      );
+      expect(yield* result).toEqual({
+        httpStatus: 302,
+        outcome: "unsure",
+        reason: "redirects",
+      });
+      expect(seen).toHaveLength(6);
+    })
+  );
 
-  test("a redirect loop is unsure, never dead", async () => {
-    const { result } = check(
-      "https://example.com/loop",
-      () => new Response(null, { headers: { location: "/loop" }, status: 307 })
-    );
-    expect((await result).outcome).toBe("unsure");
-  });
+  it.live("a redirect loop is unsure, never dead", () =>
+    Effect.gen(function* () {
+      const { result } = check(
+        "https://example.com/loop",
+        () =>
+          new Response(null, { headers: { location: "/loop" }, status: 307 })
+      );
+      expect((yield* result).outcome).toBe("unsure");
+    })
+  );
 
   test.each([
     ["a private address", "http://10.0.0.7/admin"],
     ["the metadata address", "http://169.254.169.254/latest"],
     ["a non-web port", "https://example.com:8443/x"],
-  ])(
-    "a redirect to %s is unsure and never requested",
-    async (_name, location) => {
-      const { result, seen } = check("https://example.com/r", () =>
-        Response.redirect(location, 302)
-      );
-      expect(await result).toEqual({ outcome: "unsure", reason: "blocked" });
-      expect(seen).toHaveLength(1);
-    }
+  ])("a redirect to %s is unsure and never requested", (_name, location) =>
+    runTest(
+      Effect.gen(function* () {
+        const { result, seen } = check("https://example.com/r", () =>
+          Response.redirect(location, 302)
+        );
+        expect(yield* result).toEqual({ outcome: "unsure", reason: "blocked" });
+        expect(seen).toHaveLength(1);
+      })
+    )
   );
 
-  test("a redirect to a host that resolves to a private address is unsure", async () => {
-    const { result, seen } = check(
-      "https://example.com/r",
-      () => Response.redirect("https://internal.example/", 302),
-      dns({
-        "example.com": resolves(),
-        "internal.example": resolves("10.1.2.3"),
+  it.live(
+    "a redirect to a host that resolves to a private address is unsure",
+    () =>
+      Effect.gen(function* () {
+        const { result, seen } = check(
+          "https://example.com/r",
+          () => Response.redirect("https://internal.example/", 302),
+          dns({
+            "example.com": resolves(),
+            "internal.example": resolves("10.1.2.3"),
+          })
+        );
+        expect(yield* result).toEqual({ outcome: "unsure", reason: "blocked" });
+        expect(seen).toHaveLength(1);
       })
-    );
-    expect(await result).toEqual({ outcome: "unsure", reason: "blocked" });
-    expect(seen).toHaveLength(1);
-  });
+  );
 
-  test("checks each redirect's host again, and a redirect to a gone domain is dead", async () => {
-    const lookup = dns({ "example.com": resolves() });
-    const { result } = check(
-      "https://example.com/moved",
-      () => Response.redirect("https://gone.example/", 301),
-      lookup
-    );
-    expect(await result).toEqual({ outcome: "dead", reason: "dns" });
-    expect(lookup.queries.sort()).toEqual([
-      "example.com A",
-      "example.com AAAA",
-      "gone.example A",
-      "gone.example AAAA",
-    ]);
-  });
+  it.live(
+    "checks each redirect's host again, and a redirect to a gone domain is dead",
+    () =>
+      Effect.gen(function* () {
+        const lookup = dns({ "example.com": resolves() });
+        const { result } = check(
+          "https://example.com/moved",
+          () => Response.redirect("https://gone.example/", 301),
+          lookup
+        );
+        expect(yield* result).toEqual({ outcome: "dead", reason: "dns" });
+        expect(lookup.queries.sort()).toEqual([
+          "example.com A",
+          "example.com AAAA",
+          "gone.example A",
+          "gone.example AAAA",
+        ]);
+      })
+  );
 });
 
 describe("check-link DNS", () => {
-  test("a domain whose A and AAAA both answer NXDOMAIN is dead, without a request", async () => {
-    const { result, seen } = check(
-      "https://no-longer-here.example/",
-      status(200),
-      dns({})
-    );
-    expect(await result).toEqual({ outcome: "dead", reason: "dns" });
-    expect(seen).toEqual([]);
-  });
+  it.live(
+    "a domain whose A and AAAA both answer NXDOMAIN is dead, without a request",
+    () =>
+      Effect.gen(function* () {
+        const { result, seen } = check(
+          "https://no-longer-here.example/",
+          status(200),
+          dns({})
+        );
+        expect(yield* result).toEqual({ outcome: "dead", reason: "dns" });
+        expect(seen).toEqual([]);
+      })
+  );
 
   test.each([
     [
@@ -193,106 +224,128 @@ describe("check-link DNS", () => {
       },
     ],
     ["two failed lookups", { A: "throw" as const, AAAA: "throw" as const }],
-  ])("%s is unsure", async (_name, records) => {
-    const { result, seen } = check(
-      "https://flaky.example/",
-      status(404),
-      dns({ "flaky.example": records })
-    );
-    expect(await result).toEqual({ outcome: "unsure", reason: "dns_error" });
-    expect(seen).toEqual([]);
-  });
+  ])("%s is unsure", (_name, records) =>
+    runTest(
+      Effect.gen(function* () {
+        const { result, seen } = check(
+          "https://flaky.example/",
+          status(404),
+          dns({ "flaky.example": records })
+        );
+        expect(yield* result).toEqual({
+          outcome: "unsure",
+          reason: "dns_error",
+        });
+        expect(seen).toEqual([]);
+      })
+    )
+  );
 
-  test("a host with a public and a private address is unsure, without asking the link fetcher", async () => {
-    let hops = 0;
-    const result = await checkLink(
-      { url: "https://split.example/" },
-      {
-        hop: () => {
-          hops += 1;
-          return Promise.resolve(new Response(null, { status: 404 }));
-        },
-        lookup: dns({
-          "split.example": {
-            A: { addresses: [PUBLIC, "192.168.0.4"], status: 0 },
-            AAAA: { addresses: [], status: 0 },
-          },
-        }),
-      }
-    );
-    expect(result).toEqual({ outcome: "unsure", reason: "blocked" });
-    expect(hops).toBe(0);
-  });
+  it.live(
+    "a host with a public and a private address is unsure, without asking the link fetcher",
+    () =>
+      Effect.gen(function* () {
+        let hops = 0;
+        const result = yield* checkLink(
+          { url: "https://split.example/" },
+          {
+            hop: () => {
+              hops += 1;
+              return Promise.resolve(new Response(null, { status: 404 }));
+            },
+            lookup: dns({
+              "split.example": {
+                A: { addresses: [PUBLIC, "192.168.0.4"], status: 0 },
+                AAAA: { addresses: [], status: 0 },
+              },
+            }),
+          }
+        );
+        expect(result).toEqual({ outcome: "unsure", reason: "blocked" });
+        expect(hops).toBe(0);
+      })
+  );
 });
 
 describe("check-link requests", () => {
-  test.each([405, 501])(
-    "falls back to GET when HEAD gets %d",
-    async (refused) => {
-      const { result, seen } = check("https://example.com/", (_url, method) =>
-        method === "HEAD"
-          ? new Response(null, { status: refused })
-          : new Response("Not here", { status: 404 })
-      );
-      expect(await result).toEqual({
-        httpStatus: 404,
-        outcome: "dead",
-        reason: "http_404",
-      });
-      expect(seen.map((hop) => hop.method)).toEqual(["HEAD", "GET"]);
-    }
+  test.each([405, 501])("falls back to GET when HEAD gets %d", (refused) =>
+    runTest(
+      Effect.gen(function* () {
+        const { result, seen } = check(
+          "https://example.com/",
+          (_url, method) =>
+            method === "HEAD"
+              ? new Response(null, { status: refused })
+              : new Response("Not here", { status: 404 })
+        );
+        expect(yield* result).toEqual({
+          httpStatus: 404,
+          outcome: "dead",
+          reason: "http_404",
+        });
+        expect(seen.map((hop) => hop.method)).toEqual(["HEAD", "GET"]);
+      })
+    )
   );
 
-  test("a URL the policy refuses is unsure without a lookup", async () => {
-    const lookup = dns({});
-    const { result, seen } = check(
-      "http://127.0.0.1/admin",
-      status(404),
-      lookup
-    );
-    expect(await result).toEqual({ outcome: "unsure", reason: "blocked" });
-    expect(lookup.queries).toEqual([]);
-    expect(seen).toEqual([]);
-  });
+  it.live("a URL the policy refuses is unsure without a lookup", () =>
+    Effect.gen(function* () {
+      const lookup = dns({});
+      const { result, seen } = check(
+        "http://127.0.0.1/admin",
+        status(404),
+        lookup
+      );
+      expect(yield* result).toEqual({ outcome: "unsure", reason: "blocked" });
+      expect(lookup.queries).toEqual([]);
+      expect(seen).toEqual([]);
+    })
+  );
 
-  test("the Container refusing the address is unsure", async () => {
-    const container = createContainerNetwork(() => new Response("secret"));
-    const result = await checkLink(
-      { url: "https://example.com/" },
-      {
-        hop: (url, _addresses, init) =>
-          createContainerPinnedFetch(container.env)(url, ["10.0.0.1"], init),
-        lookup: dns({ "example.com": resolves() }),
-      }
-    );
-    expect(result).toEqual({ outcome: "unsure", reason: "blocked" });
-    expect(container.requests).toEqual([]);
-  });
+  it.live("the Container refusing the address is unsure", () =>
+    Effect.gen(function* () {
+      const container = createContainerNetwork(() => new Response("secret"));
+      const result = yield* checkLink(
+        { url: "https://example.com/" },
+        {
+          hop: (url, _addresses, init) =>
+            createContainerPinnedFetch(container.env)(url, ["10.0.0.1"], init),
+          lookup: dns({ "example.com": resolves() }),
+        }
+      );
+      expect(result).toEqual({ outcome: "unsure", reason: "blocked" });
+      expect(container.requests).toEqual([]);
+    })
+  );
 
-  test("a connection that fails is unsure", async () => {
-    const result = await checkLink(
-      { url: "https://example.com/" },
-      {
-        hop: () => Promise.reject(new TypeError("fetch failed: reset")),
-        lookup: dns({ "example.com": resolves() }),
-      }
-    );
-    expect(result).toEqual({ outcome: "unsure", reason: "fetch_failed" });
-  });
+  it.live("a connection that fails is unsure", () =>
+    Effect.gen(function* () {
+      const result = yield* checkLink(
+        { url: "https://example.com/" },
+        {
+          hop: () => Promise.reject(new TypeError("fetch failed: reset")),
+          lookup: dns({ "example.com": resolves() }),
+        }
+      );
+      expect(result).toEqual({ outcome: "unsure", reason: "fetch_failed" });
+    })
+  );
 
-  test("a host that never answers is unsure once the time is up", async () => {
-    const started = Date.now();
-    const result = await checkLink(
-      { url: "https://example.com/" },
-      {
-        hop: () => new Promise<Response>(() => undefined),
-        lookup: dns({ "example.com": resolves() }),
-        timeoutMs: 50,
-      }
-    );
-    expect(result).toEqual({ outcome: "unsure", reason: "timeout" });
-    expect(Date.now() - started).toBeLessThan(1000);
-  });
+  it.live("a host that never answers is unsure once the time is up", () =>
+    Effect.gen(function* () {
+      const started = Date.now();
+      const result = yield* checkLink(
+        { url: "https://example.com/" },
+        {
+          hop: () => new Promise<Response>(() => undefined),
+          lookup: dns({ "example.com": resolves() }),
+          timeoutMs: 50,
+        }
+      );
+      expect(result).toEqual({ outcome: "unsure", reason: "timeout" });
+      expect(Date.now() - started).toBeLessThan(1000);
+    })
+  );
 });
 
 describe("the check-link op", () => {
@@ -307,52 +360,65 @@ describe("the check-link op", () => {
     }
   );
 
-  const sendOp = async (params: unknown, env: Partial<FilesOpsEnv> = {}) => {
-    const { body, outcome } = await runOp(
-      {
-        BUCKET: untouchableBucket as never,
-        FILES_SIGNING_SECRET: SECRET,
-        ...env,
-      },
-      "check-link",
-      params as Record<string, unknown>
-    );
-    return { body: body as { data?: unknown }, outcome };
-  };
-
-  test("checks a link at an address through the link fetcher", async () => {
-    const container = createContainerNetwork(
-      () => new Response(null, { status: 410 })
-    );
-    const { body, outcome: code } = await sendOp(
-      { url: `http://${PUBLIC}/gone` },
-      container.env
-    );
-    expect(code).toBe("ok");
-    expect(body.data).toEqual({
-      httpStatus: 410,
-      outcome: "dead",
-      reason: "http_410",
+  const sendOp = (params: unknown, env: Partial<FilesOpsEnv> = {}) =>
+    Effect.gen(function* () {
+      const { body, outcome } = yield* Effect.promise(() =>
+        runOp(
+          {
+            BUCKET: untouchableBucket as never,
+            FILES_SIGNING_SECRET: SECRET,
+            ...env,
+          },
+          "check-link",
+          params as Record<string, unknown>
+        )
+      );
+      return { body: body as { data?: unknown }, outcome };
     });
-    expect(container.requests).toEqual([
-      { addresses: [PUBLIC], url: `http://${PUBLIC}/gone` },
-    ]);
-  });
 
-  test("answers unsure when the link fetcher is missing", async () => {
-    const { body, outcome: code } = await sendOp({ url: `https://${PUBLIC}/` });
-    expect(code).toBe("ok");
-    expect(body.data).toEqual({
-      outcome: "unsure",
-      reason: "fetcher_unavailable",
-    });
-  });
+  it.live("checks a link at an address through the link fetcher", () =>
+    Effect.gen(function* () {
+      const container = createContainerNetwork(
+        () => new Response(null, { status: 410 })
+      );
+      const { body, outcome: code } = yield* sendOp(
+        { url: `http://${PUBLIC}/gone` },
+        container.env
+      );
+      expect(code).toBe("ok");
+      expect(body.data).toEqual({
+        httpStatus: 410,
+        outcome: "dead",
+        reason: "http_410",
+      });
+      expect(container.requests).toEqual([
+        { addresses: [PUBLIC], url: `http://${PUBLIC}/gone` },
+      ]);
+    })
+  );
+
+  it.live("answers unsure when the link fetcher is missing", () =>
+    Effect.gen(function* () {
+      const { body, outcome: code } = yield* sendOp({
+        url: `https://${PUBLIC}/`,
+      });
+      expect(code).toBe("ok");
+      expect(body.data).toEqual({
+        outcome: "unsure",
+        reason: "fetcher_unavailable",
+      });
+    })
+  );
 
   test.each([
     ["no URL", {}],
     ["a URL that is not http", { url: "ftp://example.com/file" }],
-  ])("refuses %s", async (_name, params) => {
-    const { outcome: code } = await sendOp(params);
-    expect(code).toBe("INVALID_INPUT");
-  });
+  ])("refuses %s", (_name, params) =>
+    runTest(
+      Effect.gen(function* () {
+        const { outcome: code } = yield* sendOp(params);
+        expect(code).toBe("INVALID_INPUT");
+      })
+    )
+  );
 });

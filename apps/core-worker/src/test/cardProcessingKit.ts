@@ -1,15 +1,18 @@
 import { Effect } from "effect";
-import { createFetcherHandler } from "../../fetcher/src/handler";
+import { makeFetcher } from "../../fetcher/src/handler";
 import { createAiGateReader } from "../ai/aiGate";
-import type { FilesOp } from "../ops";
-import type { FilesErrorCode, FilesOpOutcome } from "../protocol";
+import { type FilesOp, type FilesOpResult, OpReportFailed } from "../ops";
+import {
+  asFilesOpError,
+  type FilesErrorCode,
+  type FilesOpOutcome,
+} from "../protocol";
 import { createBackend } from "../workflows/backend";
 import type {
   CardJob,
   CardProcessingDeps,
 } from "../workflows/cardProcessing/context";
-import type { OpCaller } from "../workflows/deps";
-import { opRunnerOf } from "../workflows/filesOps";
+import type { FilesOpCall, FilesOpRunner } from "../workflows/filesOps";
 import type { BackgroundEnv } from "../workflows/runtime";
 import { runInWorkflow, type WorkflowServices } from "../workflows/step";
 import {
@@ -371,24 +374,27 @@ export type OpAnswer =
   | { declined: FilesErrorCode; message?: string }
   | { throws: Error };
 
+/** What a files op that threw `cause` fails with. */
+const opFailed = (cause: unknown) =>
+  asFilesOpError(cause) ?? new OpReportFailed({ cause });
+
 export const createFakeOps = (
   answers: Partial<
     Record<FilesOp, OpAnswer | ((params: Record<string, unknown>) => OpAnswer)>
   >
 ) => {
   const calls: Array<{ op: FilesOp; params: Record<string, unknown> }> = [];
-  const ops: OpCaller = <T>(spec: {
-    op: FilesOp;
-    params: Record<string, unknown>;
-  }): Promise<FilesOpOutcome<T>> =>
-    Effect.runPromise(
-      Effect.sync(() => {
-        calls.push({ op: spec.op, params: spec.params });
+  const ops: FilesOpRunner = <Op extends FilesOp>(spec: FilesOpCall<Op>) =>
+    Effect.try({
+      try: (): FilesOpOutcome<FilesOpResult<Op>> => {
+        const params = spec.params as unknown as Record<string, unknown>;
+        calls.push({ op: spec.op, params });
         const entry = answers[spec.op];
         if (!entry) {
           throw new Error(`fake ops: no answer for ${spec.op}`);
         }
-        const answer = typeof entry === "function" ? entry(spec.params) : entry;
+        const answer: OpAnswer =
+          typeof entry === "function" ? entry(params) : entry;
         if ("throws" in answer) {
           throw answer.throws;
         }
@@ -399,9 +405,10 @@ export const createFakeOps = (
             message: answer.message ?? answer.declined,
           };
         }
-        return { data: answer.data as T, kind: "ok" };
-      })
-    );
+        return { data: answer.data as FilesOpResult<Op>, kind: "ok" };
+      },
+      catch: opFailed,
+    });
   return { calls, ops, opsCalled: () => calls.map((call) => call.op) };
 };
 
@@ -468,7 +475,7 @@ export const noNetwork = {
 export const testDeps = (
   env: BackgroundEnv,
   binding: VaultBinding,
-  ops: OpCaller,
+  ops: FilesOpRunner,
   extra: Partial<CardProcessingDeps> = {}
 ): CardProcessingDeps => {
   const backend =
@@ -477,7 +484,7 @@ export const testDeps = (
   return {
     aiGate: createAiGateReader(env),
     backend,
-    filesOp: opRunnerOf(ops),
+    filesOp: ops,
     ...noNetwork,
     ...extra,
   };
@@ -499,7 +506,7 @@ export const createContainerNetwork = (
   route: (url: string, init: RequestInit) => Response | undefined
 ) => {
   const requests: Array<{ addresses: string[]; url: string }> = [];
-  const handle = createFetcherHandler({
+  const handle = makeFetcher({
     pinnedFetch: (url, addresses, init) =>
       Effect.runPromise(
         Effect.sync(() => {
@@ -513,7 +520,9 @@ export const createContainerNetwork = (
       ),
   });
   const namespace = {
-    get: () => ({ fetch: (request: Request) => handle(request) }),
+    get: () => ({
+      fetch: (request: Request) => Effect.runPromise(handle(request)),
+    }),
     idFromName: (name: string) => name,
   } as unknown as DurableObjectNamespace;
   return {

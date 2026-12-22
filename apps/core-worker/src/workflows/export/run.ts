@@ -256,7 +256,11 @@ export const runExport = (
         );
         const key = archiveStarted;
         if (key) {
-          yield* queueObjectDeletions(env, exportArtifactObjectKeys(key), ops);
+          yield* queueObjectDeletions(
+            env,
+            exportArtifactObjectKeys(key),
+            deps.ops
+          );
         }
         return null;
       })
@@ -330,12 +334,10 @@ export const runExport = (
         )
       ).pipe(
         Effect.andThen(
-          call(() =>
-            ops({
-              op: "build-export",
-              params: { artifactKey, fileName, manifestKey },
-            })
-          ).pipe(
+          ops({
+            op: "build-export",
+            params: { artifactKey, fileName, manifestKey },
+          }).pipe(
             Effect.ensuring(
               Effect.tryPromise(() => env.BUCKET.delete(manifestKey)).pipe(
                 Effect.ignore

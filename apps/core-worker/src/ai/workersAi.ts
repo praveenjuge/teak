@@ -3,13 +3,12 @@ import { tryCall } from "../boundary/call";
 import { errorMessage } from "../errors";
 import { OpFailure } from "../opFailure";
 import type { FilesAiGenerationFacts } from "../protocol";
-import { runObserved } from "../services/observability";
 import {
   type AiGatewayEnv,
   aiRunOptions,
   type WorkersAiBinding,
 } from "./aiGateway";
-import { type AiUsageContext, currentAiUsageContext } from "./aiUsage";
+import { AiUsage, type AiUsageContext } from "./aiUsage";
 
 /**
  * How often the AI Gateway tries a failed call again inside the op, before
@@ -147,34 +146,35 @@ const classify = (cause: unknown): WorkersAiError => {
 export const workersAi = (
   env: WorkersAiEnv,
   call: WorkersAiCall
-): Effect.Effect<unknown, WorkersAiError> => {
-  const ai = env.AI;
-  if (!ai) {
-    return Effect.fail(new WorkersAiMissing());
-  }
-  const usage = call.usage ?? currentAiUsageContext();
-  const options = aiRunOptions(
-    env,
-    call.capacityRetries ?? WORKERS_AI_CAPACITY_RETRIES,
-    {
-      functionId: call.functionId,
-      ...(usage?.userId ? { userId: usage.userId } : {}),
-      ...(usage?.cardId ? { cardId: usage.cardId } : {}),
+): Effect.Effect<unknown, WorkersAiError> =>
+  Effect.gen(function* () {
+    const ai = env.AI;
+    if (!ai) {
+      return yield* new WorkersAiMissing();
     }
-  );
-  return tryCall({
-    try: () => ai.run(call.model, call.input, options),
-    catch: classify,
-  }).pipe(
-    Effect.withSpan("WorkersAi.run", {
-      attributes: {
-        "ai.function_id": call.functionId,
-        "ai.model": call.model,
-        ...(usage?.cardId ? { "teak.card_id": usage.cardId } : {}),
-      },
-    })
-  );
-};
+    const usage = call.usage ?? (yield* AiUsage);
+    const options = aiRunOptions(
+      env,
+      call.capacityRetries ?? WORKERS_AI_CAPACITY_RETRIES,
+      {
+        functionId: call.functionId,
+        ...(usage?.userId ? { userId: usage.userId } : {}),
+        ...(usage?.cardId ? { cardId: usage.cardId } : {}),
+      }
+    );
+    return yield* tryCall({
+      try: () => ai.run(call.model, call.input, options),
+      catch: classify,
+    }).pipe(
+      Effect.withSpan("WorkersAi.run", {
+        attributes: {
+          "ai.function_id": call.functionId,
+          "ai.model": call.model,
+          ...(usage?.cardId ? { "teak.card_id": usage.cardId } : {}),
+        },
+      })
+    );
+  });
 
 export interface WorkersAiShape {
   /** One Workers AI call through the AI Gateway (`workersAi`). */
@@ -189,7 +189,7 @@ export class WorkersAi extends Context.Service<WorkersAi, WorkersAiShape>()(
   "teak/WorkersAi"
 ) {
   static readonly make = (env: WorkersAiEnv): WorkersAiShape => ({
-    run: (call) => Effect.suspend(() => workersAi(env, call)),
+    run: (call) => workersAi(env, call),
   });
 
   static readonly layer = (env: WorkersAiEnv) =>
@@ -216,25 +216,4 @@ export const workersAiThrown = (
     default:
       return error.cause;
   }
-};
-
-/**
- * Every Workers AI call an op makes, as a Promise: `workersAi`, with its
- * failure thrown as `workersAiThrown` says.
- *
- * `capacityRetries: 0` leaves the waiting to the caller: card metadata's
- * workflow step backs off for half a minute and more on AI_CAPACITY, and
- * embeddings answer the backend inside its timeout.
- */
-export const runWorkersAi = (
-  env: WorkersAiEnv,
-  call: WorkersAiCall
-): Promise<unknown> => {
-  const usage = call.usage ?? currentAiUsageContext();
-  return runObserved(
-    WorkersAi.use((ai) => ai.run(usage ? { ...call, usage } : call)).pipe(
-      Effect.mapError((error) => workersAiThrown(error, call.aiFacts)),
-      Effect.provide(WorkersAi.layer(env))
-    )
-  );
 };

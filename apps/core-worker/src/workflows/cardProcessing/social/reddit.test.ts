@@ -1,14 +1,12 @@
 import { describe, expect, test } from "bun:test";
+import { it, runTest } from "@teak/effect-test";
+import { Effect } from "effect";
 import {
   jsonResponse,
   socialFetch,
   socialFixture,
 } from "../../../test/socialFetch";
-import {
-  fetchRedditPost,
-  isRedditPostUrl,
-  parseRedditPostPath,
-} from "./reddit";
+import { isRedditPostUrl, parseRedditPostPath, redditPost } from "./reddit";
 
 const POST_URL =
   "https://www.reddit.com/r/battlestations/comments/abc123/my_desk_setup/";
@@ -42,117 +40,129 @@ describe("parseRedditPostPath", () => {
 });
 
 describe("fetchRedditPost", () => {
-  test("reads a gallery's first ten images, its author, subreddit and date", async () => {
-    const { deps, requests } = reddit(socialFixture("reddit-gallery.json"));
+  it.live(
+    "reads a gallery's first ten images, its author, subreddit and date",
+    () =>
+      Effect.gen(function* () {
+        const { deps, requests } = reddit(socialFixture("reddit-gallery.json"));
 
-    const post = await fetchRedditPost(POST_URL, deps);
+        const post = yield* redditPost(POST_URL, deps);
 
-    expect(post).toMatchObject({
-      title: "My desk setup, 12 angles",
-      description: "u/deskfan on r/battlestations · November 14, 2023",
-      author: "u/deskfan",
-      publishedAt: "2023-11-14T22:13:20.000Z",
-      siteName: "Reddit",
-      platform: "reddit",
-      categoryHint: "social_post",
-    });
-    expect(post?.media).toHaveLength(10);
-    expect(post?.media?.[0]).toEqual({
-      type: "image",
-      url: "https://preview.redd.it/m1.jpg?width=1080&s=a",
-      contentType: "image/jpg",
-      width: 1080,
-      height: 720,
-    });
-    expect(requests).toEqual([JSON_URL]);
-  });
+        expect(post).toMatchObject({
+          title: "My desk setup, 12 angles",
+          description: "u/deskfan on r/battlestations · November 14, 2023",
+          author: "u/deskfan",
+          publishedAt: "2023-11-14T22:13:20.000Z",
+          siteName: "Reddit",
+          platform: "reddit",
+          categoryHint: "social_post",
+        });
+        expect(post?.media).toHaveLength(10);
+        expect(post?.media?.[0]).toEqual({
+          type: "image",
+          url: "https://preview.redd.it/m1.jpg?width=1080&s=a",
+          contentType: "image/jpg",
+          width: 1080,
+          height: 720,
+        });
+        expect(requests).toEqual([JSON_URL]);
+      })
+  );
 
-  test("keeps a hosted video as an MP4 with the preview as its poster", async () => {
-    const { deps } = reddit(
-      listing({
-        title: "Clip",
-        author: "a",
-        subreddit: "videos",
-        created_utc: 1_700_000_000,
-        is_video: true,
-        media: {
-          reddit_video: {
-            fallback_url: "https://v.redd.it/xyz/DASH_720.mp4?source=fallback",
-            hls_url: "https://v.redd.it/xyz/HLSPlaylist.m3u8",
-            width: 1280,
-            height: 720,
-          },
-        },
-        preview: {
-          images: [
-            {
-              source: {
-                url: "https://external-preview.redd.it/xyz.png",
-                width: 1280,
-                height: 720,
-              },
+  it.live("keeps a hosted video as an MP4 with the preview as its poster", () =>
+    Effect.gen(function* () {
+      const { deps } = reddit(
+        listing({
+          title: "Clip",
+          author: "a",
+          subreddit: "videos",
+          created_utc: 1_700_000_000,
+          is_video: true,
+          media: {
+            reddit_video: {
+              fallback_url:
+                "https://v.redd.it/xyz/DASH_720.mp4?source=fallback",
+              hls_url: "https://v.redd.it/xyz/HLSPlaylist.m3u8",
+              width: 1280,
+              height: 720,
             },
-          ],
+          },
+          preview: {
+            images: [
+              {
+                source: {
+                  url: "https://external-preview.redd.it/xyz.png",
+                  width: 1280,
+                  height: 720,
+                },
+              },
+            ],
+          },
+        })
+      );
+
+      const post = yield* redditPost(POST_URL, deps);
+
+      expect(post?.media).toEqual([
+        {
+          type: "video",
+          url: "https://v.redd.it/xyz/DASH_720.mp4?source=fallback",
+          contentType: "video/mp4",
+          width: 1280,
+          height: 720,
+          posterUrl: "https://external-preview.redd.it/xyz.png",
+          posterWidth: 1280,
+          posterHeight: 720,
         },
-      })
-    );
+      ]);
+    })
+  );
 
-    const post = await fetchRedditPost(POST_URL, deps);
+  it.live("returns null for a removed post", () =>
+    Effect.gen(function* () {
+      const { deps } = reddit(
+        listing({
+          title: "[ Removed by Reddit ]",
+          selftext: "[removed]",
+          removed_by_category: "moderator",
+        })
+      );
 
-    expect(post?.media).toEqual([
-      {
-        type: "video",
-        url: "https://v.redd.it/xyz/DASH_720.mp4?source=fallback",
-        contentType: "video/mp4",
-        width: 1280,
-        height: 720,
-        posterUrl: "https://external-preview.redd.it/xyz.png",
-        posterWidth: 1280,
-        posterHeight: 720,
-      },
-    ]);
-  });
-
-  test("returns null for a removed post", async () => {
-    const { deps } = reddit(
-      listing({
-        title: "[ Removed by Reddit ]",
-        selftext: "[removed]",
-        removed_by_category: "moderator",
-      })
-    );
-
-    expect(await fetchRedditPost(POST_URL, deps)).toBeNull();
-  });
+      expect(yield* redditPost(POST_URL, deps)).toBeNull();
+    })
+  );
 
   test.each([403])(
     "falls back to oEmbed when Reddit answers %d",
-    async (status: number) => {
-      const { deps, requests } = socialFetch((url) => {
-        if (url === JSON_URL) {
-          return new Response("blocked", { status });
-        }
-        if (url.startsWith(OEMBED_PREFIX)) {
-          return jsonResponse({
-            title: "My desk setup, 12 angles",
-            author_name: "deskfan",
-            provider_name: "reddit",
+    (status: number) =>
+      runTest(
+        Effect.gen(function* () {
+          const { deps, requests } = socialFetch((url) => {
+            if (url === JSON_URL) {
+              return new Response("blocked", { status });
+            }
+            if (url.startsWith(OEMBED_PREFIX)) {
+              return jsonResponse({
+                title: "My desk setup, 12 angles",
+                author_name: "deskfan",
+                provider_name: "reddit",
+              });
+            }
           });
-        }
-      });
 
-      const post = await fetchRedditPost(POST_URL, deps);
+          const post = yield* redditPost(POST_URL, deps);
 
-      expect(post).toMatchObject({
-        title: "My desk setup, 12 angles",
-        author: "u/deskfan",
-        description: "u/deskfan on Reddit",
-        categoryHint: "social_post",
-      });
-      expect(requests).toEqual([
-        JSON_URL,
-        `${OEMBED_PREFIX}${encodeURIComponent(POST_URL)}`,
-      ]);
-    }
+          expect(post).toMatchObject({
+            title: "My desk setup, 12 angles",
+            author: "u/deskfan",
+            description: "u/deskfan on Reddit",
+            categoryHint: "social_post",
+          });
+          expect(requests).toEqual([
+            JSON_URL,
+            `${OEMBED_PREFIX}${encodeURIComponent(POST_URL)}`,
+          ]);
+        })
+      )
   );
 });
