@@ -1,6 +1,7 @@
 import { Context, Effect, Fiber } from "effect";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
+import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import * as UiAtom from "effect/ui/UiAtom";
 import { replaceEqualDeep } from "./replaceEqualDeep";
 import {
@@ -28,6 +29,9 @@ import {
 export class StoreService extends Context.Service<StoreService, AppStore>()(
   "@teak/web/AppStore"
 ) {}
+
+/** What the app gives an Effect that reads its Atoms or writes to its store. */
+export type AppServices = AtomRegistry.AtomRegistry | StoreService;
 
 interface Selecting<Data, Selected> {
   select?: (data: Data) => Selected;
@@ -211,3 +215,13 @@ export const writeTo =
 export const writer = <Result, Variables, OnMutate>(
   options: MutationOptions<Result, Variables, OnMutate>
 ) => Effect.map(StoreService, (store) => writeTo(store, options));
+
+/** Runs with the app's Atoms and store, for a Command's layer. */
+export const withApp = <A, B>(
+  run: (args: A) => Effect.Effect<B, never, AppServices>
+) =>
+  Effect.map(
+    Effect.context<AppServices>(),
+    (services) => (args: A) =>
+      Effect.provideContext(run(args), services).pipe(Effect.asVoid)
+  );

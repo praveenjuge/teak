@@ -9,11 +9,8 @@ import * as HtmlServer from "effect/ui/html/HtmlServer";
 import type * as View from "effect/ui/View";
 import { useContext, useId, useRef, useState } from "react";
 import { AppStoreContext } from "@/lib/appStore/react";
-import { StoreService } from "@/lib/appStore/ui";
+import { type AppServices, StoreService } from "@/lib/appStore/ui";
 import { useElementScope, useScopedLayout } from "@/lib/scoped";
-
-/** What `EffectView` hands a component: the app's Atoms and its store. */
-export type AppServices = AtomRegistry.AtomRegistry | StoreService;
 
 // The route owns fetching. Render a synchronous snapshot of its props on the
 // server, then let BrowserHost own the subtree for the lifetime of the route.

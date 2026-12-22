@@ -1,496 +1,67 @@
-import { useTranslations } from "@teak/i18n/react";
-import { captureEvent } from "@teak/shared/analytics";
-import { captureClientException } from "@teak/shared/clientTelemetry";
+import { useAtomValue } from "@effect/atom-react";
 import { Effect } from "effect";
-import {
-  createContext,
-  type ReactNode,
-  Suspense,
-  useCallback,
-  useContext,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
-import { Plus } from "vadivam";
-import { useGlobalFileDrop } from "@/components/providers/GlobalFileDropProvider";
-import { Button } from "@/components/ui/button";
-import { IconSvg } from "@/components/ui/IconSvg";
-import { toast } from "@/components/ui/toast";
-import { useCanCreateCard } from "@/hooks/useCanCreateCard";
-import { useFileUpload } from "@/hooks/useFileUpload";
-import { useLibraryCommand } from "@/hooks/useLibraryCommand";
-import { useUpgradeAction } from "@/hooks/useUpgradeAction";
-import { lazyWithPreload, onDemand } from "@/lib/lazyWithPreload";
-import { fire, resource, useScoped } from "@/lib/scoped";
-import { uploadAcceptAttribute } from "@/lib/upload/fileDrop";
-import { cn } from "@/lib/utils";
+import { type ReactNode, useMemo } from "react";
+import { EffectView } from "@/components/ui/EffectView";
+import { useAppFire, useAppScoped } from "@/lib/appStore/useAppEffects";
+import { onDemand } from "@/lib/lazyWithPreload";
+import { attempt } from "@/lib/scoped";
+import { addCardActions, addStateAtom, answerLibraryCommands } from "./addCard";
 import { ComposerProvider } from "./ComposerProvider";
+import { NewButton } from "./NewButton";
+import { recorderAtom, runRecorder } from "./recorder";
 
-interface AddCardProviderProps {
-  children: ReactNode;
-  onNewNote?: () => void;
-  onSuccess?: () => void;
-}
-
-interface AudioRecordingFormat {
-  extension: string;
-  mimeType: string;
-}
-
-// Chrome and Safari expose different MediaRecorder containers: Chromium
-// records WebM/Opus while Safari only records MP4/AAC. Pick the first
-// supported type so recordings save as audio cards on every browser.
-const AUDIO_RECORDING_CANDIDATES: readonly AudioRecordingFormat[] = [
-  { extension: "webm", mimeType: "audio/webm;codecs=opus" },
-  { extension: "m4a", mimeType: "audio/mp4" },
-];
-
-const selectAudioRecordingFormat = (): AudioRecordingFormat => {
-  if (typeof MediaRecorder !== "undefined") {
-    const supported = AUDIO_RECORDING_CANDIDATES.find((candidate) =>
-      MediaRecorder.isTypeSupported(candidate.mimeType)
-    );
-    if (supported) {
-      return supported;
-    }
-  }
-  return AUDIO_RECORDING_CANDIDATES[0];
-};
-
-export interface AddCardControls {
-  canStartRecording: boolean;
-  isUploading: boolean;
-  newNote?: () => void;
-  recordAudio: () => void;
-  uploadFiles: () => void;
-}
-
-const RecordingDialog = onDemand(
+const RecordingDialog = onDemand<{ open: boolean }>(
   Effect.map(
     Effect.tryPromise(() => import("./RecordingDialog")),
-    (module) => module.RecordingDialog
+    ({ RecordingDialog: component }) =>
+      () => <EffectView component={component} props={{}} />
   )
 );
 
-const AddCardContext = createContext<AddCardControls | null>(null);
-
-export function AddCardProvider({
-  children,
-  onNewNote,
-  onSuccess,
-}: AddCardProviderProps) {
-  const t = useTranslations("forms.addCardActions");
-  const tLimits = useTranslations("forms.limits");
-  const [isRecordingDialogOpen, setIsRecordingDialogOpen] = useState(false);
-  const [isRecording, setIsRecording] = useState(false);
-  const [recordingTime, setRecordingTime] = useState(0);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [unsaved, setUnsaved] = useState<{
-    blob: Blob;
-    error: string | null;
-    extension: string;
-  } | null>(null);
-
-  const canCreateCard = useCanCreateCard() ?? true;
-  const globalFileDrop = useGlobalFileDrop();
-  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
-  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const streamRef = useRef<MediaStream | null>(null);
-  const startAttemptRef = useRef(0);
-
-  const { uploadFile } = useFileUpload();
-
-  const { showCreateFailure, showUpgradeToast } = useUpgradeAction();
-
-  const clearRecordingResources = useCallback(() => {
-    if (timerRef.current) {
-      clearInterval(timerRef.current);
-      timerRef.current = null;
-    }
-    if (streamRef.current) {
-      for (const track of streamRef.current.getTracks()) {
-        track.stop();
-      }
-      streamRef.current = null;
-    }
-  }, []);
-
-  useScoped(
+/** Keeps what adding a card needs while the signed-in app is open. */
+export function AddCardProvider({ children }: { children: ReactNode }) {
+  const recording = useAtomValue(recorderAtom, ({ open }) => open);
+  useAppScoped(
     () =>
-      resource(() => () => {
-        startAttemptRef.current += 1;
-        clearRecordingResources();
-      }),
-    [clearRecordingResources]
-  );
-
-  const autoSaveAudio = useCallback(
-    (blob: Blob, extension: string) => {
-      const toastId = toast.loading(t("savingRecording"));
-      const keep = (error: string) => {
-        setUnsaved({ blob, error, extension });
-        setIsRecordingDialogOpen(true);
-      };
-
-      setIsSubmitting(true);
-      setUnsaved({ blob, error: null, extension });
-      const file = new File([blob], `recording_${Date.now()}.${extension}`, {
-        type: blob.type,
-      });
-      captureEvent("card_create_submitted", {
-        card_type: "audio",
-        source: "web",
-        via: "recording",
-      });
-
-      fire(
-        uploadFile(file, {
-          content: "",
-          additionalMetadata: {
-            recordingTimestamp: Date.now(),
-          },
-        }).pipe(
-          Effect.tap((result) =>
-            Effect.sync(() => {
-              if (result.success) {
-                setUnsaved(null);
-                setRecordingTime(0);
-                setIsRecordingDialogOpen(false);
-                onSuccess?.();
-                toast.success(t("recordingSaved"), { id: toastId });
-                return;
-              }
-
-              const limit = showCreateFailure(result, { id: toastId });
-              if (limit) {
-                keep(
-                  tLimits(
-                    limit === "cardLimit" ? "cardLimitReached" : "rateLimited"
-                  )
-                );
-                return;
-              }
-
-              toast.dismiss(toastId);
-              keep(t("recordingNotSaved"));
-            })
-          ),
-          Effect.catchDefect((error) =>
-            Effect.sync(() => {
-              toast.dismiss(toastId);
-              keep(t("recordingNotSaved"));
-              captureClientException(error, { "ui.action": "save-recording" });
-            })
-          ),
-          Effect.ensuring(Effect.sync(() => setIsSubmitting(false)))
-        )
-      );
-    },
-    [onSuccess, showCreateFailure, t, tLimits, uploadFile]
-  );
-
-  const startRecording = useCallback(() => {
-    if (!canCreateCard) {
-      showUpgradeToast();
-      return;
-    }
-
-    startAttemptRef.current += 1;
-    const attempt = startAttemptRef.current;
-    if (!navigator.mediaDevices?.getUserMedia) {
-      toast.error(t("microphoneUnsupported"));
-      setIsRecordingDialogOpen(false);
-      return;
-    }
-
-    // Don't request the microphone until the user can stop the recording.
-    const started = Effect.tryPromise(RecordingDialog.preload).pipe(
-      Effect.flatMap(() => {
-        if (attempt !== startAttemptRef.current) {
-          return Effect.interrupt;
-        }
-        setIsRecordingDialogOpen(true);
-        return Effect.tryPromise({
-          try: () => navigator.mediaDevices.getUserMedia({ audio: true }),
-          catch: (error) => error,
-        });
-      }),
-      Effect.flatMap((stream) =>
-        Effect.try({
-          try: () => {
-            if (attempt !== startAttemptRef.current) {
-              for (const track of stream.getTracks()) {
-                track.stop();
-              }
-              return;
-            }
-            streamRef.current = stream;
-            const recordingFormat = selectAudioRecordingFormat();
-            const mediaRecorder = new MediaRecorder(stream, {
-              mimeType: recordingFormat.mimeType,
-            });
-            const chunks: Blob[] = [];
-
-            mediaRecorderRef.current = mediaRecorder;
-            mediaRecorder.ondataavailable = (event) => {
-              if (event.data.size > 0) {
-                chunks.push(event.data);
-              }
-            };
-            mediaRecorder.onstop = () => {
-              const blob = new Blob(chunks, {
-                type: mediaRecorder.mimeType || recordingFormat.mimeType,
-              });
-              clearRecordingResources();
-              autoSaveAudio(blob, recordingFormat.extension);
-            };
-
-            mediaRecorder.start();
-            setIsRecording(true);
-            setRecordingTime(0);
-            timerRef.current = setInterval(() => {
-              setRecordingTime((prev) => prev + 1);
-            }, 1000);
-          },
-          catch: (error) => error,
-        })
+      Effect.andThen(
+        runRecorder(attempt(RecordingDialog.preload)),
+        answerLibraryCommands
       ),
-      Effect.catch((error) =>
-        Effect.sync(() => {
-          if (attempt !== startAttemptRef.current) {
-            return;
-          }
-          clearRecordingResources();
-          setIsRecording(false);
-          setIsRecordingDialogOpen(false);
-
-          if (
-            error instanceof DOMException &&
-            error.name === "NotAllowedError"
-          ) {
-            toast.error(t("microphoneDenied"));
-            return;
-          }
-
-          if (error instanceof DOMException && error.name === "NotFoundError") {
-            toast.error(t("microphoneMissing"));
-            return;
-          }
-
-          toast.error(t("recordingStartFailed"));
-        })
-      )
-    );
-    fire(started);
-  }, [
-    autoSaveAudio,
-    canCreateCard,
-    clearRecordingResources,
-    showUpgradeToast,
-    t,
-  ]);
-
-  const stopRecording = useCallback(() => {
-    if (!(mediaRecorderRef.current && isRecording)) {
-      return;
-    }
-
-    setIsSubmitting(true);
-    setIsRecording(false);
-    const recorder = mediaRecorderRef.current;
-    mediaRecorderRef.current = null;
-    recorder.stop();
-    if (timerRef.current) {
-      clearInterval(timerRef.current);
-      timerRef.current = null;
-    }
-  }, [isRecording]);
-
-  const discardRecording = useCallback(() => {
-    const recorder = mediaRecorderRef.current;
-    if (recorder) {
-      recorder.ondataavailable = null;
-      recorder.onstop = null;
-      if (recorder.state !== "inactive") {
-        recorder.stop();
-      }
-      mediaRecorderRef.current = null;
-    }
-    clearRecordingResources();
-    setIsRecording(false);
-    setUnsaved(null);
-    setRecordingTime(0);
-    setIsRecordingDialogOpen(false);
-  }, [clearRecordingResources]);
-
-  const downloadUnsaved = () => {
-    if (!unsaved) {
-      return;
-    }
-    const url = URL.createObjectURL(unsaved.blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `recording_${Date.now()}.${unsaved.extension}`;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 0);
-  };
-
-  const dismissRecording = () => {
-    if (isSubmitting) {
-      setIsRecordingDialogOpen(false);
-      return;
-    }
-    if (isRecording || unsaved) {
-      discardRecording();
-      return;
-    }
-    startAttemptRef.current += 1;
-    setIsRecordingDialogOpen(false);
-  };
-
-  const handleFileUpload = () => {
-    if (!canCreateCard) {
-      showUpgradeToast();
-      return;
-    }
-
-    const input = document.createElement("input");
-    input.type = "file";
-    input.accept = uploadAcceptAttribute();
-    input.multiple = true;
-    input.style.display = "none";
-    input.addEventListener("cancel", () => input.remove(), { once: true });
-
-    input.onchange = (event) => {
-      const files = Array.from((event.target as HTMLInputElement).files || []);
-      input.remove();
-      if (files.length > 0) {
-        globalFileDrop?.enqueueFiles(files);
-      }
-    };
-
-    document.body.appendChild(input);
-    input.click();
-  };
-
-  const uploadRef = useRef(handleFileUpload);
-  uploadRef.current = handleFileUpload;
-  const isUploading = globalFileDrop?.isUploading ?? false;
-  useLibraryCommand("uploadFiles", () => {
-    if (isUploading) {
-      return false;
-    }
-    uploadRef.current();
-    return true;
-  });
-  const recordRef = useRef(startRecording);
-  recordRef.current = startRecording;
-  const unsavedRef = useRef(unsaved);
-  unsavedRef.current = unsaved;
-  // A recording still waiting to be saved reopens its dialog instead of
-  // starting another: closing the dialog mustn't hide it for good.
-  const canStartRecording = !(isRecording || (isSubmitting && !unsaved));
-  const recordAudio = useCallback(() => {
-    if (unsavedRef.current) {
-      setIsRecordingDialogOpen(true);
-      return;
-    }
-    recordRef.current();
-  }, []);
-  useLibraryCommand("recordAudio", () => {
-    if (!canStartRecording) {
-      return false;
-    }
-    recordAudio();
-    return true;
-  });
-  const uploadFiles = useCallback(() => uploadRef.current(), []);
-  const controls = useMemo<AddCardControls>(
-    () => ({
-      canStartRecording,
-      isUploading,
-      newNote: onNewNote,
-      recordAudio,
-      uploadFiles,
-    }),
-    [canStartRecording, isUploading, onNewNote, recordAudio, uploadFiles]
+    []
   );
-
   return (
-    <AddCardContext.Provider value={controls}>
+    <>
       <ComposerProvider>{children}</ComposerProvider>
-
-      <RecordingDialog
-        elapsed={recordingTime}
-        error={unsaved?.error}
-        onDiscard={discardRecording}
-        onDismiss={dismissRecording}
-        onDownload={downloadUnsaved}
-        onRetry={() => {
-          if (unsaved && !isSubmitting) {
-            autoSaveAudio(unsaved.blob, unsaved.extension);
-          }
-        }}
-        onStop={stopRecording}
-        open={isRecordingDialogOpen}
-        recording={isRecording}
-        submitting={isSubmitting}
-        unsaved={Boolean(unsaved)}
-      />
-    </AddCardContext.Provider>
+      <RecordingDialog open={recording} />
+    </>
   );
 }
 
-const NewMenu = lazyWithPreload(
-  Effect.map(
-    Effect.tryPromise(() => import("./NewMenu")),
-    (module) => module.NewMenu
-  )
-);
-
-/** What New can do, for the sidebar; null outside a provider. */
-export const useAddCardControls = () => useContext(AddCardContext);
-
-/** The phone header's New button; the sidebar has its own. */
-export function AddCardButton({ className }: { className?: string }) {
-  const t = useTranslations("forms.addCardActions");
-  const controls = useAddCardControls();
-  const [activated, setActivated] = useState(false);
-  if (!controls) {
-    return null;
-  }
-  const buttonClass = cn(
-    "text-muted-foreground size-9 shrink-0 md:hidden",
-    className
+const useAddCardActions = () => {
+  const fire = useAppFire();
+  return useMemo(
+    () => ({
+      newNote: () => fire(addCardActions.newNote),
+      recordAudio: () => fire(addCardActions.recordAudio),
+      uploadFiles: () => fire(addCardActions.uploadFiles),
+    }),
+    [fire]
   );
-  const trigger = (
-    <Button
-      aria-expanded={false}
-      aria-haspopup="menu"
-      aria-label={t("new")}
-      className={buttonClass}
-      onClick={() => setActivated(true)}
-      onKeyDown={(event) => {
-        if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-          event.preventDefault();
-          setActivated(true);
-        }
-      }}
-      size="icon"
-      type="button"
-      variant="ghost"
-    >
-      <IconSvg className="size-4" icon={Plus} />
-    </Button>
-  );
-  return activated ? (
-    <Suspense fallback={trigger}>
-      <NewMenu className={buttonClass} controls={controls} />
-    </Suspense>
-  ) : (
-    trigger
+};
+
+/** What New can do now, and does, for the sidebar. */
+export const useAddCardControls = () => ({
+  ...useAtomValue(addStateAtom),
+  ...useAddCardActions(),
+});
+
+export function AddCardButton() {
+  const actions = useAddCardActions();
+  return (
+    <EffectView
+      component={NewButton}
+      onEmit={({ value }) => actions[value]()}
+      props={{}}
+    />
   );
 }

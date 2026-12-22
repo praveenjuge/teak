@@ -7,14 +7,13 @@ if (!GlobalRegistrator.isRegistered) {
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 const { act } = await import("react");
 const { createRoot } = await import("react-dom/client");
-const { NewMenu } = await import("../NewMenu");
+const { EffectView } = await import("@/components/ui/EffectView");
+const { NewActions } = await import("../NewActions");
 
 test("New dispatches upload and recording in the input event, then opens the composer after dismissal", async () => {
   const host = document.body.appendChild(document.createElement("div"));
   const root = createRoot(host);
   const controls = {
-    canStartRecording: true,
-    isUploading: false,
     newNote: mock(() => undefined),
     recordAudio: mock(() => undefined),
     uploadFiles: mock(() => undefined),
@@ -34,7 +33,23 @@ test("New dispatches upload and recording in the input event, then opens the com
     await settle();
   };
   try {
-    await act(() => root.render(<NewMenu className="" controls={controls} />));
+    await act(() =>
+      root.render(
+        <EffectView
+          component={NewActions}
+          onEmit={(event) => {
+            if (event._tag === "Picked") {
+              controls[event.value]();
+            }
+          }}
+          props={{
+            add: { canStartRecording: true, isUploading: false, newNote: true },
+            className: "",
+            phone: true,
+          }}
+        />
+      )
+    );
     await settle();
     await act(() => {
       press("u");

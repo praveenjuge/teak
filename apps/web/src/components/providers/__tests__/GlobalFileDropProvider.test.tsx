@@ -54,17 +54,21 @@ const { MAX_FILES_PER_UPLOAD } = await import("@teak/shared");
 // The upload's own code loads on first use; load it now so a slow first
 // import doesn't outlast the fake-timer loop below.
 await import("@/lib/upload/uploadFile");
-const { GlobalFileDropProvider, useGlobalFileDrop } = await import(
-  "../GlobalFileDropProvider"
-);
+const { GlobalFileDropProvider } = await import("../GlobalFileDropProvider");
+const { claimPaste } = await import("../fileDropZone");
+const { enqueueFiles } = await import("@/lib/upload/uploads");
+const { useAppStore } = await import("@/lib/appStore");
+const { routerAtom } = await import("@/lib/routerAtom");
+const { useAppFire } = await import("@/lib/appStore/useAppEffects");
 
 const realFetch = globalThis.fetch;
 let root: Root | undefined;
 let router: ReturnType<typeof testRouter>;
-let drop: ReturnType<typeof useGlobalFileDrop>;
+let fire: ReturnType<typeof useAppFire>;
 
 function Harness() {
-  drop = useGlobalFileDrop();
+  fire = useAppFire();
+  useAppStore().registry.set(routerAtom, router);
   return null;
 }
 
@@ -82,7 +86,7 @@ const resultToasts = () => [
 ];
 
 async function enqueueAndWaitForResult(count: number) {
-  await act(async () => drop?.enqueueFiles(files(count)));
+  await act(async () => fire(enqueueFiles(files(count))));
   for (let step = 0; step < 100 && resultToasts().length === 0; step += 1) {
     await act(async () => jest.advanceTimersByTime(100));
   }
@@ -172,7 +176,7 @@ test("a pasted file uploads as a new card", async () => {
 
 test("a paste the open card claims never uploads", async () => {
   const claimed: ClipboardEvent[] = [];
-  const release = drop?.claimPaste((event) => {
+  const release = claimPaste((event) => {
     claimed.push(event);
     return true;
   });
@@ -182,16 +186,17 @@ test("a paste the open card claims never uploads", async () => {
 
   expect(claimed).toHaveLength(1);
   expect(globalThis.fetch).not.toHaveBeenCalled();
-  release?.();
+  release();
 });
 
 test("a paste the card passes on still uploads", async () => {
-  drop?.claimPaste(() => false);
+  const release = claimPaste(() => false);
 
   await act(async () => pasteFile());
   for (let step = 0; step < 100 && resultToasts().length === 0; step += 1) {
     await act(async () => jest.advanceTimersByTime(100));
   }
 
+  release();
   expect(globalThis.fetch).toHaveBeenCalled();
 });

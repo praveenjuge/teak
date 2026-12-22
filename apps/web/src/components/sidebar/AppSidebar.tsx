@@ -36,16 +36,16 @@ export function AppSidebar() {
         component={SidebarPanel}
         onEmit={(event) => {
           if (event._tag === "PickedNew") {
-            controls?.[event.value]?.();
+            controls[event.value]();
           } else {
             openDialog(event.id, event.focusQuery);
           }
         }}
         props={{
           add: {
-            canStartRecording: controls?.canStartRecording ?? false,
-            isUploading: controls?.isUploading ?? false,
-            newNote: controls?.newNote !== undefined,
+            canStartRecording: controls.canStartRecording,
+            isUploading: controls.isUploading,
+            newNote: true,
           },
         }}
       />

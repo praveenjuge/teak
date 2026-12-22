@@ -2,18 +2,16 @@ import { beforeEach, describe, expect, mock, test } from "bun:test";
 import { Effect } from "effect";
 import { asFetch } from "@/__tests__/helpers/testDoubles";
 import { refused } from "@/__tests__/helpers/v1Refusal";
-import { useFileUploadCore as useFileUploadCoreIn } from "../useFileUploadCore";
+import { makeFileUploads } from "../fileUploads";
 import {
   answeringWith,
   englishUploadTranslators,
   mockFetch,
-  mockSetState,
-  mockUseEffectCleanups,
   viaPromises,
-} from "./useFileUploadCore.testSupport";
+} from "./fileUploads.testSupport";
 
-const useFileUploadCore = (dependencies: object) =>
-  useFileUploadCoreIn(viaPromises(dependencies), {}, englishUploadTranslators);
+const uploadsWith = (dependencies: object) =>
+  makeFileUploads(viaPromises(dependencies), englishUploadTranslators);
 
 describe("file upload initialization and multipart flow", () => {
   const uploadAndCreateCard = mock();
@@ -24,8 +22,6 @@ describe("file upload initialization and multipart flow", () => {
     uploadAndCreateCard.mockReset();
     finalizeUploadedCard.mockReset();
     mockFetch.mockReset();
-    mockSetState.mockReset();
-    mockUseEffectCleanups.length = 0;
   });
 
   test("uploads large files as recorded resumable parts", async () => {
@@ -45,7 +41,7 @@ describe("file upload initialization and multipart flow", () => {
       size: 9 * 1024 * 1024,
       uploadKey: "pending-large",
     }));
-    const hook = useFileUploadCore({
+    const uploads = uploadsWith({
       completeMultipartUpload,
       finalizeUploadedCard,
       prepareMultipartUpload,
@@ -72,7 +68,7 @@ describe("file upload initialization and multipart flow", () => {
       success: true,
     });
 
-    expect(await Effect.runPromise(hook.uploadFile(file))).toEqual({
+    expect(await Effect.runPromise(uploads.uploadFile(file))).toEqual({
       cardId: "card-large",
       success: true,
     });
@@ -103,7 +99,7 @@ describe("file upload initialization and multipart flow", () => {
       size: 9 * 1024 * 1024,
       uploadKey: "pending-resumed",
     }));
-    const hook = useFileUploadCore({
+    const uploads = uploadsWith({
       completeMultipartUpload,
       finalizeUploadedCard,
       prepareMultipartUpload,
@@ -124,7 +120,7 @@ describe("file upload initialization and multipart flow", () => {
       success: true,
     });
 
-    expect(await Effect.runPromise(hook.uploadFile(file))).toEqual({
+    expect(await Effect.runPromise(uploads.uploadFile(file))).toEqual({
       cardId: "card-resumed",
       success: true,
     });
@@ -144,7 +140,7 @@ describe("file upload initialization and multipart flow", () => {
     const prepareMultipartUpload = mock(() =>
       Promise.reject(refused({ code: "NOT_FOUND", message: "Upload expired" }))
     );
-    const hook = useFileUploadCore({
+    const uploads = uploadsWith({
       completeMultipartUpload: mock(),
       finalizeUploadedCard,
       prepareMultipartUpload,
@@ -155,7 +151,7 @@ describe("file upload initialization and multipart flow", () => {
       type: "image/png",
     });
 
-    const result = await Effect.runPromise(hook.uploadFile(file));
+    const result = await Effect.runPromise(uploads.uploadFile(file));
 
     expect(result).toEqual({
       success: false,

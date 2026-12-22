@@ -5,6 +5,8 @@ GlobalRegistrator.register({ url: "http://localhost:3000/" });
 
 const { renderToStaticMarkup } = await import("react-dom/server");
 const { TestRouter, appTestRouter } = await import("./helpers/router");
+const { createAppTransport } = await import("./helpers/appTransport");
+const transport = await createAppTransport();
 const { useLibraryUrl } = await import("../hooks/useLibraryUrl");
 
 let screenProps: Record<string, any> = {};
@@ -25,7 +27,9 @@ const render = async (search: string) => {
   await router.load();
   renderToStaticMarkup(
     <TestRouter router={router}>
-      <Harness />
+      <transport.Provider>
+        <Harness />
+      </transport.Provider>
     </TestRouter>
   );
 };

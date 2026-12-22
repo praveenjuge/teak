@@ -6,13 +6,12 @@ import {
 } from "@teak/shared/constants";
 import { Effect } from "effect";
 import * as Atom from "effect/reactivity/Atom";
-import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { toast } from "@/components/ui/toast";
 import { MANUAL_CLOSE_TOAST_OPTIONS } from "@/constants/toast";
 import { createNote } from "@/hooks/useCardMutations";
 import { v1Mutation } from "@/lib/appQueries";
 import { dataOf } from "@/lib/appStore/store";
-import { type StoreService, writer } from "@/lib/appStore/ui";
+import { type AppServices, writer } from "@/lib/appStore/ui";
 import { markdownTools } from "@/lib/markdownLater";
 import { fire } from "@/lib/scoped";
 import { serverErrorMessage } from "@/lib/serverErrors";
@@ -29,13 +28,11 @@ import {
 
 export type OpenCard = (cardId: string) => void;
 
-type Services = AtomRegistry.AtomRegistry | StoreService;
-
 export interface SaveNoteOptions {
-  readonly onNotSaved?: Effect.Effect<void, never, Services>;
+  readonly onNotSaved?: Effect.Effect<void, never, AppServices>;
   /** Opens a card the note was already in, from its notification. */
   readonly onOpenCard?: OpenCard;
-  readonly onRestored?: Effect.Effect<void, never, Services>;
+  readonly onRestored?: Effect.Effect<void, never, AppServices>;
   readonly via?: "text_form" | "empty_search";
 }
 
@@ -94,11 +91,11 @@ const restoreFromTrash = (
 export const saveNote = (
   text: string,
   options: SaveNoteOptions = {}
-): Effect.Effect<boolean, never, Services> =>
+): Effect.Effect<boolean, never, AppServices> =>
   Effect.gen(function* () {
     const { onNotSaved = Effect.void, onOpenCard, via = "text_form" } = options;
     const { t: words } = yield* savePrompts;
-    const services = yield* Effect.context<Services>();
+    const services = yield* Effect.context<AppServices>();
     const t = words("forms.addCard");
     const toastId = toast.loading(
       navigator.onLine ? words("common")("saving") : t("savingOffline")
@@ -159,6 +156,26 @@ export const saveNote = (
           return Effect.succeed(true);
         },
       }
+    );
+  });
+
+/** A search saved as a note is on its way. */
+export const savingSearchAtom = Atom.make(false).pipe(Atom.keepAlive);
+
+/**
+ * "Save as a note" for a search that found nothing. One save at a time, since
+ * offline or on a slow connection the empty state stays until the server
+ * answers and each click would save another copy.
+ */
+export const saveSearchAsNote = (text: string, onOpenCard?: OpenCard) =>
+  Effect.gen(function* () {
+    if (yield* Atom.get(savingSearchAtom)) {
+      return;
+    }
+    yield* Atom.set(savingSearchAtom, true);
+    yield* Effect.ensuring(
+      saveNote(text, { onOpenCard, via: "empty_search" }),
+      Atom.set(savingSearchAtom, false)
     );
   });
 

@@ -26,7 +26,7 @@ import {
   ConfirmDialog,
   EditLinkDialog,
 } from "../lazyDialogs";
-import { useGlobalFileDrop } from "../providers/GlobalFileDropProvider";
+import { claimPaste } from "../providers/fileDropZone";
 import type { CardLinkOptions } from "../text-editor/types";
 import { CardDialog, type CardDialogEvent } from "./CardDialog";
 import type { CardBacklinks } from "./CardPanel";
@@ -181,11 +181,10 @@ export function CardModal({
     card?.type === "link" && !card.isDeleted ? linkThumbnail : undefined;
 
   const canPasteImage = Boolean(open && imageControl);
-  const claimPaste = useGlobalFileDrop()?.claimPaste;
   useScoped(
     () =>
       resource(() => {
-        if (!(canPasteImage && linkThumbnail && claimPaste)) {
+        if (!(canPasteImage && linkThumbnail)) {
           return;
         }
         return claimPaste((event) => {
@@ -201,7 +200,7 @@ export function CardModal({
           return true;
         });
       }),
-    [canPasteImage, claimPaste, linkThumbnail]
+    [canPasteImage, linkThumbnail]
   );
 
   const commit = () => {

@@ -16,8 +16,8 @@ const prompts: Array<{
   message: string;
   options: { action: { onClick: () => void }; onDismiss: () => void };
 }> = [];
-mock.module("@/components/providers/GlobalFileDropProvider", () => ({
-  useGlobalFileDrop: () => ({ enqueueFiles }),
+mock.module("@/lib/upload/uploads", () => ({
+  enqueueFiles: (files: File[]) => Effect.sync(() => enqueueFiles(files)),
 }));
 mock.module("@/lib/share/sharedFiles", () => ({
   discardSharedFiles: (_storage: unknown, id: string) => {
@@ -41,6 +41,8 @@ mock.module("@/components/ui/toast", () => ({
   ),
 }));
 
+const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
+const transport = await createAppTransport();
 const { act } = await import("react");
 const { createRoot } = await import("react-dom/client");
 const { useSharedFiles } = await import("../useSharedFiles");
@@ -57,8 +59,12 @@ const share = async (id: string | null) => {
   await act(() => root?.unmount());
   root = createRoot(document.createElement("div"));
   await act(async () => {
-    root?.render(<Harness id={id} />);
-    await Promise.resolve();
+    root?.render(
+      <transport.Provider>
+        <Harness id={id} />
+      </transport.Provider>
+    );
+    await transport.settle();
   });
 };
 

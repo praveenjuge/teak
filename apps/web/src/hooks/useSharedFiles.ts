@@ -1,12 +1,14 @@
-import { useTranslations } from "@teak/i18n/react";
 import { Effect, Option } from "effect";
 import { useRef } from "react";
-import { useGlobalFileDrop } from "@/components/providers/GlobalFileDropProvider";
 import { toast } from "@/components/ui/toast";
 import { MANUAL_CLOSE_TOAST_OPTIONS } from "@/constants/toast";
-import { fire, useScoped } from "@/lib/scoped";
+import type { AppServices } from "@/lib/appStore/ui";
+import { useAppScoped } from "@/lib/appStore/useAppEffects";
+import { currentTranslations } from "@/lib/i18n";
+import { fire } from "@/lib/scoped";
 import { discardSharedFiles, takeSharedFiles } from "@/lib/share/sharedFiles";
 import { readNow, removeNow, storedKey, Text, writeNow } from "@/lib/storage";
+import { enqueueFiles } from "@/lib/upload/uploads";
 
 const isInstalledAppWindow = () =>
   typeof window !== "undefined" &&
@@ -27,54 +29,53 @@ const rememberPendingShare = (id: string | null) => {
   }
 };
 
-const settleShare = (storage: CacheStorage | undefined, id: string) => {
-  rememberPendingShare(null);
-  fire(Effect.ignore(discardSharedFiles(storage, id)));
-};
+const offerSharedFiles = (shareId: string) =>
+  Effect.gen(function* () {
+    const services = yield* Effect.context<AppServices>();
+    const { t: words } = (yield* currentTranslations)();
+    const t = words("providers.fileDrop");
+    const storage = shareStorage();
+    const ask = !isInstalledAppWindow();
+    const files = yield* takeSharedFiles(storage, shareId, { keep: ask }).pipe(
+      Effect.orElseSucceed(() => null)
+    );
+    if (!files) {
+      rememberPendingShare(null);
+      toast.error(t("sharedFilesMissing"));
+      return;
+    }
+    if (!ask) {
+      yield* enqueueFiles(files);
+      return;
+    }
+    rememberPendingShare(shareId);
+    const settle = () => {
+      rememberPendingShare(null);
+      fire(Effect.ignore(discardSharedFiles(storage, shareId)));
+    };
+    toast(t("sharedFilesConfirm", { count: files.length }), {
+      ...MANUAL_CLOSE_TOAST_OPTIONS,
+      action: {
+        label: words("common")("save"),
+        onClick: () => {
+          settle();
+          fire(Effect.provideContext(enqueueFiles(files), services));
+        },
+      },
+      id: `shared-files-${shareId}`,
+      onDismiss: settle,
+    });
+  });
 
+/** Takes in the files another app shared, named by the page's address. */
 export function useSharedFiles(id: string | null) {
-  const t = useTranslations("providers.fileDrop");
-  const tc = useTranslations("common");
-  const fileDrop = useGlobalFileDrop();
   const handled = useRef<string | null>(null);
-
-  useScoped(() => {
+  useAppScoped(() => {
     const shareId = id ?? readPendingShare();
-    if (!(shareId && fileDrop) || handled.current === shareId) {
+    if (!shareId || handled.current === shareId) {
       return Effect.void;
     }
     handled.current = shareId;
-    const storage = shareStorage();
-    const ask = !isInstalledAppWindow();
-    const offer = (files: File[] | null) => {
-      if (!files) {
-        rememberPendingShare(null);
-        toast.error(t("sharedFilesMissing"));
-        return;
-      }
-      if (!ask) {
-        fileDrop.enqueueFiles(files);
-        return;
-      }
-      rememberPendingShare(shareId);
-      const settle = () => settleShare(storage, shareId);
-      toast(t("sharedFilesConfirm", { count: files.length }), {
-        ...MANUAL_CLOSE_TOAST_OPTIONS,
-        action: {
-          label: tc("save"),
-          onClick: () => {
-            settle();
-            fileDrop.enqueueFiles(files);
-          },
-        },
-        id: `shared-files-${shareId}`,
-        onDismiss: settle,
-      });
-    };
-    return takeSharedFiles(storage, shareId, { keep: ask }).pipe(
-      Effect.orElseSucceed(() => null),
-      Effect.flatMap((files) => Effect.sync(() => offer(files))),
-      Effect.forkDetach
-    );
-  }, [id, fileDrop, t, tc]);
+    return Effect.forkDetach(offerSharedFiles(shareId));
+  }, [id]);
 }

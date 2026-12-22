@@ -1,6 +1,5 @@
 import { LINK_PASTE_LIMIT } from "@teak/shared/constants";
 import { Effect, Layer, Schema, Stream } from "effect";
-import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import * as Command from "effect/ui/Command";
 import * as Component from "effect/ui/Component";
 import * as Html from "effect/ui/html/Html";
@@ -14,7 +13,7 @@ import { Icon } from "@/components/ui/Icon";
 import { kbdGroup } from "@/components/ui/parts";
 import { onApple } from "@/lib/applePlatform";
 import { dataOf } from "@/lib/appStore/store";
-import { detached, type StoreService } from "@/lib/appStore/ui";
+import { detached, withApp } from "@/lib/appStore/ui";
 import { I18n } from "@/lib/i18n";
 import {
   ariaKeyShortcut,
@@ -27,6 +26,7 @@ import { loadedMarkdownTools } from "@/lib/markdownLater";
 import { onlineRetry } from "@/lib/onlineRetry";
 import { whenIdle } from "@/lib/scoped";
 import { ShowError } from "@/lib/toastCommand";
+import { enqueueFiles } from "@/lib/upload/uploads";
 import { MarkdownEditor } from "../text-editor/MarkdownEditor";
 import { preloadMarkdownTextEditor } from "../text-editor/richEditorLater";
 import { DraftLinks } from "./composerCardLinks";
@@ -76,10 +76,6 @@ export const ComposerProps = Schema.Struct({
   onOpenCard: Schema.optional(OpenCardSchema),
 });
 
-export const ComposerEvent = UiSchema.TaggedEnum({
-  PasteFiles: { files: FilesSchema },
-});
-
 const Message = UiSchema.TaggedEnum({
   OnApple: {},
   Shown: {},
@@ -102,18 +98,6 @@ const Message = UiSchema.TaggedEnum({
   LeftTip: {},
   TipDue: {},
 });
-
-/** Runs with the app's Atoms and store, for a Command's layer. */
-const withApp = <A, B>(
-  run: (
-    args: A
-  ) => Effect.Effect<B, never, AtomRegistry.AtomRegistry | StoreService>
-) =>
-  Effect.map(
-    Effect.context<AtomRegistry.AtomRegistry | StoreService>(),
-    (services) => (args: A) =>
-      Effect.provideContext(run(args), services).pipe(Effect.asVoid)
-  );
 
 class SubmitDraft extends Command.Service<SubmitDraft>()(
   "composer/SubmitDraft",
@@ -145,6 +129,15 @@ class HandleFocus extends Command.Service<HandleFocus>()(
   { args: {} }
 ) {
   static readonly layer = this.toLayer(withApp(() => focusHandled));
+}
+
+class UploadPasted extends Command.Service<UploadPasted>()(
+  "composer/UploadPasted",
+  { args: { files: FilesSchema } }
+) {
+  static readonly layer = this.toLayer(
+    withApp(({ files }: { files: File[] }) => enqueueFiles(files))
+  );
 }
 
 class TellShown extends Command.Service<TellShown>()("composer/TellShown", {
@@ -216,7 +209,6 @@ export const Composer = Html.component({
     warned: Schema.Boolean,
   }),
   message: Message,
-  events: ComposerEvent,
   reads: {
     account: Account,
     draft: Draft,
@@ -241,8 +233,7 @@ export const Composer = Html.component({
         $.run(SubmitDraft.make({ onOpenCard: $.props.onOpenCard })),
       TookFocus: ($) =>
         $.reads.state.focusPending ? $.run(HandleFocus.make()) : $.model,
-      PastedFiles: ($, { files }) =>
-        $.emit(ComposerEvent.PasteFiles({ files })),
+      PastedFiles: ($, { files }) => $.run(UploadPasted.make({ files })),
       OpenedCard: ($, { cardId }) =>
         $.props.onOpenCard
           ? $.run(OpenLinkedCard.make({ cardId, open: $.props.onOpenCard }))
@@ -441,7 +432,8 @@ export const Composer = Html.component({
         ShowError.layer,
         ShowUpgrade.layer,
         SubmitDraft.layer,
-        TellShown.layer
+        TellShown.layer,
+        UploadPasted.layer
       )
     )
   );
@@ -451,12 +443,11 @@ export const FirstNote = Html.component({
   name: "FirstNote",
   props: ComposerProps,
   model: Schema.Null,
-  message: ComposerEvent,
-  events: ComposerEvent,
+  message: Schema.Never,
   reads: { i18n: I18n },
 }).make({
   init: () => null,
-  update: ($, event) => $.emit(event),
+  update: () => null,
   view: (h) => {
     const t = h.reads.i18n.t("forms.emptyState");
     return h.div
@@ -473,10 +464,7 @@ export const FirstNote = Html.component({
               )
               .children(h.reads.i18n.t("screens.logo")("earlyAccess"))
           ),
-        Composer(h, {
-          props: h.props,
-          onEmit: { PasteFiles: (event) => event },
-        }),
+        Composer(h, { props: h.props }),
         h.div
           .class("space-y-1 text-center")
           .children(

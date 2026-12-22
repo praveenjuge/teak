@@ -13,18 +13,11 @@ const transport = await createAppTransport();
 transport.seed("getMe", {
   data: { id: "user_a", email: "a@example.com", canCreateCard: true },
 });
-mock.module("@/hooks", () => ({
-  useGlobalFileDrop: () => ({
-    enqueueFiles: mock(),
-    isUploading: false,
-    queueSize: 0,
-  }),
-}));
 const uploadFile = mock(
   (): Effect.Effect<unknown> => Effect.succeed({ success: true })
 );
-mock.module("@/hooks/useFileUploadCore", () => ({
-  useFileUploadCore: () => ({ uploadFile }),
+mock.module("@/lib/upload/fileUploads", () => ({
+  fileUploads: Effect.succeed({ uploadFile }),
 }));
 const { act } = await import("react");
 const { createRoot } = await import("react-dom/client");
@@ -108,7 +101,7 @@ const start = () =>
 const dialog = () =>
   document.querySelector('[role="dialog"]:not([data-ending-style])');
 const dismiss = () =>
-  act(() => {
+  act(async () => {
     const popup = dialog();
     expect(popup).not.toBeNull();
     popup?.dispatchEvent(
@@ -118,6 +111,7 @@ const dismiss = () =>
         cancelable: true,
       })
     );
+    await transport.settle();
   });
 
 const button = (name: string) =>
@@ -203,7 +197,10 @@ test("a recording that fails to save stays in the dialog, to save again or downl
   expect(createObjectURL).toHaveBeenCalledTimes(1);
   expect(downloads[0]).toMatch(/^recording_\d+\.webm$/);
 
-  await act(async () => button("Try again").click());
+  await act(async () => {
+    button("Try again").click();
+    await transport.settle();
+  });
   expect(uploadFile).toHaveBeenCalledTimes(2);
   expect(dialog()).toBeNull();
 });

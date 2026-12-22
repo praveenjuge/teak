@@ -1,0 +1,292 @@
+import type { V1Input, V1Result } from "@teak/api/operations";
+import type { TeakTranslator } from "@teak/i18n";
+import { captureEvent, resolveSizeBucket } from "@teak/shared/analytics";
+import { captureClientException } from "@teak/shared/clientTelemetry";
+import type { CardErrorCode } from "@teak/shared/constants";
+import { CARD_ERROR_CODES } from "@teak/shared/constants";
+import { normalizeErrorClass } from "@teak/shared/telemetry";
+import type {
+  UploadFileResult,
+  UploadMultipleFilesResultItem,
+} from "@teak/shared/types";
+import { Effect } from "effect";
+import { sendV1Write, v1Mutation, v1Write } from "@/lib/appQueries";
+import { type AppServices, writer } from "@/lib/appStore/ui";
+import { cardCreated } from "@/lib/cardRefresh";
+import { currentTranslations } from "@/lib/i18n";
+import { NEW_CARD_READS } from "@/lib/newCard";
+import { attempt } from "@/lib/scoped";
+import {
+  type ErrorsTranslator,
+  translateErrorKey,
+  translateServerMessage,
+} from "@/lib/serverErrors";
+import type { AdditionalFileMetadata } from "@/lib/upload/mediaMetadata";
+import type {
+  FileUploadDependencies,
+  FileUploadError,
+  FileUploadOutcome,
+} from "@/lib/upload/uploadFile";
+import { refusalOf } from "@/lib/v1Errors";
+
+type UploadTranslator = TeakTranslator<"hooks.upload">;
+
+export interface UploadWords {
+  errors: ErrorsTranslator;
+  upload: UploadTranslator;
+}
+
+export interface UploadOptions {
+  additionalMetadata?: AdditionalFileMetadata;
+  content?: string;
+  /** 0 to 100. */
+  onProgress?: (progress: number) => void;
+}
+
+/** Told about each file of a batch. */
+export interface EachUpload {
+  /** Sent, refused, or cancelled with the rest. */
+  ended?: (file: File, result: UploadFileResult) => void;
+  progress?: (file: File, progress: number) => void;
+}
+
+const toFileUploadError = (
+  error: unknown,
+  { errors, upload: t }: UploadWords
+): FileUploadError => {
+  const refused = refusalOf(error);
+  if (refused) {
+    return {
+      code: refused.code as CardErrorCode,
+      message: translateServerMessage(errors, refused.message),
+    };
+  }
+  if (error instanceof Error && error.name === "UploadRejected") {
+    return {
+      code: (error as { code?: CardErrorCode }).code,
+      message: error.message,
+    };
+  }
+  const tag = (error as { _tag?: string } | null)?._tag;
+  if (tag === "UploadTimedOut") {
+    return { message: t("timedOut") };
+  }
+  if (tag === "UploadRefused") {
+    return {
+      message: t("failedWithStatus", {
+        status: (error as { status: number }).status,
+      }),
+    };
+  }
+  return { message: error instanceof Error ? error.message : t("failed") };
+};
+
+const fileBucket = (mimeType?: string): string => {
+  const bucket = mimeType?.split("/", 1)[0] ?? "unknown";
+  return ["audio", "image", "text", "video"].includes(bucket)
+    ? bucket
+    : "document";
+};
+
+/** Once one file meets these, every later one would only be refused too. */
+const stopsTheRest = (result: UploadFileResult) =>
+  !result.success &&
+  (result.errorCode === CARD_ERROR_CODES.CARD_LIMIT_REACHED ||
+    result.errorCode === CARD_ERROR_CODES.RATE_LIMITED);
+
+/** Uploads through the server's `dependencies`; interrupting cancels. */
+export const makeFileUploads = (
+  dependencies: FileUploadDependencies,
+  words: UploadWords
+) => {
+  const { errors, upload: t } = words;
+
+  const uploadFile = (
+    file: File,
+    { onProgress, ...options }: UploadOptions = {}
+  ): Effect.Effect<UploadFileResult> => {
+    const bucket = fileBucket(file.type);
+    const failed = (error: unknown): UploadFileResult => {
+      captureEvent("file_upload_failed", {
+        bucket,
+        error_class: normalizeErrorClass(error),
+        size_bucket: resolveSizeBucket(file.size),
+      });
+      const { code, message } = toFileUploadError(error, words);
+      if (code !== CARD_ERROR_CODES.FILE_TOO_LARGE) {
+        captureClientException(error, {
+          "error.code": code,
+          "file.bucket": bucket,
+          operation: "storage.upload",
+        });
+      }
+      return { success: false, error: message, errorCode: code };
+    };
+    return attempt(() => import("@/lib/upload/uploadFile")).pipe(
+      Effect.flatMap(({ fileUploadOutcome }) =>
+        fileUploadOutcome({
+          dependencies,
+          file,
+          messages: {
+            createFailed: t("createFailed"),
+            prepareFailed: t("prepareFailed"),
+            serverMessage: (message) => translateServerMessage(errors, message),
+            tooLarge: translateErrorKey(errors, "cards.FILE_TOO_LARGE"),
+            unsupportedType: t("unsupportedType"),
+          },
+          options,
+          report: (progress) => onProgress?.(progress),
+        })
+      ),
+      Effect.catch(({ cause }) =>
+        Effect.succeed<FileUploadOutcome>({ error: cause, outcome: "failed" })
+      ),
+      Effect.map((ended): UploadFileResult => {
+        if (ended.outcome === "uploaded") {
+          onProgress?.(100);
+          captureEvent("file_upload_completed", {
+            bucket,
+            size_bucket: resolveSizeBucket(file.size),
+          });
+          return { success: true, cardId: ended.cardId };
+        }
+        if (ended.outcome === "cancelled") {
+          return { success: false, error: t("cancelled") };
+        }
+        return failed(ended.error);
+      })
+    );
+  };
+
+  /** One file after another. */
+  const uploadFiles = (
+    files: readonly File[],
+    each: EachUpload = {}
+  ): Effect.Effect<UploadMultipleFilesResultItem[]> =>
+    Effect.suspend(() => {
+      const results: UploadMultipleFilesResultItem[] = [];
+      const end = (file: File, result: UploadFileResult) => {
+        each.ended?.(file, result);
+        results.push({ file: file.name, ...result });
+      };
+      const endRest = (result: UploadFileResult) => {
+        for (const file of files.slice(results.length)) {
+          end(file, result);
+        }
+      };
+      return Effect.gen(function* () {
+        for (const file of files) {
+          const result = yield* uploadFile(file, {
+            onProgress: (progress) => each.progress?.(file, progress),
+          });
+          end(file, result);
+          if (stopsTheRest(result)) {
+            endRest(result);
+            break;
+          }
+        }
+        return results;
+      }).pipe(
+        Effect.onInterrupt(() =>
+          Effect.sync(() => endRest({ success: false, error: t("cancelled") }))
+        )
+      );
+    });
+
+  return { uploadFile, uploadFiles };
+};
+
+type CreateCardInput = V1Input<"createCard">;
+
+/**
+ * Makes the card for an uploaded file; it joins the lists where it shows
+ * without them reading again (`cardCreated`).
+ */
+const createFileCard = v1Write(
+  "createCard",
+  (input: CreateCardInput) => sendV1Write("createCard", input),
+  {
+    invalidates: cardCreated<CreateCardInput, V1Result<"createCard">>(
+      (_input, made) => ({
+        cardId: made?.status === "inTrash" ? undefined : made?.cardId,
+        keys: NEW_CARD_READS,
+      })
+    ),
+  }
+);
+
+const refusal = (error: unknown) => {
+  const refused = refusalOf(error);
+  return refused
+    ? Effect.succeed({
+        success: false as const,
+        error: refused.message,
+        errorCode: refused.code,
+      })
+    : Effect.fail(error);
+};
+
+// Signing the upload and the bookkeeping around a large file's parts change
+// nothing on screen, so they don't set queries reading again; the card the
+// upload ends in does. The slow ones run at once instead of in write order.
+const quiet = { invalidates: "none", ordered: false } as const;
+
+/** Uploads to the signed-in library, in the app's language now. */
+export const fileUploads: Effect.Effect<
+  ReturnType<typeof makeFileUploads>,
+  never,
+  AppServices
+> = Effect.gen(function* () {
+  const { t } = (yield* currentTranslations)();
+  const createUpload = yield* writer(v1Mutation("createUpload", quiet));
+  const createCard = yield* writer(createFileCard);
+  const prepare = yield* writer(v1Mutation("prepareMultipartUpload", quiet));
+  const complete = yield* writer(v1Mutation("completeMultipartUpload", quiet));
+  const recordPart = yield* writer(
+    v1Mutation("recordMultipartPart", { invalidates: "none" })
+  );
+  return makeFileUploads(
+    {
+      completeMultipartUpload: ({ sessionId }) =>
+        complete({ params: { sessionId } }),
+      finalizeUploadedCard: ({
+        additionalMetadata,
+        cardType,
+        content,
+        fileEtag,
+        fileKey,
+        fileName,
+        fileSize,
+        fileType,
+      }) =>
+        createCard({
+          body: {
+            cardType,
+            ...(content ? { content } : {}),
+            ...(fileEtag ? { fileEtag } : {}),
+            ...(additionalMetadata ? { fileFacts: additionalMetadata } : {}),
+            fileKey,
+            fileName,
+            ...(fileSize === undefined ? {} : { fileSize }),
+            mimeType: fileType || "application/octet-stream",
+          },
+        }).pipe(
+          Effect.map(({ cardId }) => ({ success: true as const, cardId })),
+          Effect.catch(refusal)
+        ),
+      prepareMultipartUpload: (body) => prepare({ body }),
+      recordMultipartPart: ({ sessionId, ...body }) =>
+        recordPart({ params: { sessionId }, body }),
+      uploadAndCreateCard: ({ fileName, fileSize, fileType }) =>
+        createUpload({ body: { fileName, fileSize, mimeType: fileType } }).pipe(
+          Effect.map(({ fileKey, uploadUrl }) => ({
+            success: true as const,
+            uploadKey: fileKey,
+            uploadUrl,
+          })),
+          Effect.catch(refusal)
+        ),
+    },
+    { errors: t("errors"), upload: t("hooks.upload") }
+  );
+});

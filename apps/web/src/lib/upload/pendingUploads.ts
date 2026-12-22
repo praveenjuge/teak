@@ -6,7 +6,7 @@ import type { ClientCard } from "../cardTypes";
  * (`isOptimisticCard`: a random UUID id) with a local preview and their
  * progress. A finished upload's card takes the placeholder's place; a
  * failed one stays, marked, with Retry and Remove, until the page reloads.
- * The upload queue (`GlobalFileDropProvider`) drives it; the library
+ * The upload queue (`uploads.ts`) drives it; the library
  * screen and the cards read it.
  */
 

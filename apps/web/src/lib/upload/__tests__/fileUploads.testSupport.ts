@@ -8,21 +8,7 @@ export const englishUploadTranslators = {
   upload: englishTranslator("hooks.upload"),
 };
 
-export const mockSetState = mock();
-export const mockUseEffectCleanups: Array<() => void> = [];
 export const mockFetch = mock();
-
-mock.module("react", () => ({
-  useState: (init: any) => [init, mockSetState],
-  useCallback: (fn: any) => fn,
-  useEffect: (fn: any) => {
-    const cleanup = fn();
-    if (typeof cleanup === "function") {
-      mockUseEffectCleanups.push(cleanup);
-    }
-  },
-  useRef: (init: any) => ({ current: init }),
-}));
 
 const originalFetch = global.fetch;
 
