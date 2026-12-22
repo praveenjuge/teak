@@ -176,8 +176,11 @@ const refuse = () => Promise.reject(new Error("offline"));
 const quietly = async (run: () => Promise<unknown>) => {
   const { error } = console;
   console.error = () => undefined;
-  await run();
-  console.error = error;
+  try {
+    await run();
+  } finally {
+    console.error = error;
+  }
 };
 
 test("a note in Trash can be read but not edited", async () => {
@@ -206,6 +209,29 @@ test("an edit saves itself once typing stops", async () => {
   await wait(900);
   await settle();
   expect(writes).toEqual([noteWrite("card_a", "New note")]);
+});
+
+test("a note saved from its editor says so, and one that saves itself doesn't", async () => {
+  await show({ card: cardOf() });
+  await type(field("Markdown content"), "Saved by itself");
+  await wait(900);
+  await settle();
+  expect(writes).toHaveLength(1);
+  expect(said).toEqual([]);
+  await type(field("Markdown content"), "Saved by hand");
+  await act(() => {
+    field("Markdown content").dispatchEvent(
+      new KeyboardEvent("keydown", {
+        bubbles: true,
+        cancelable: true,
+        ctrlKey: true,
+        key: "Enter",
+      })
+    );
+  });
+  await settle();
+  expect(writes).toHaveLength(2);
+  expect(said.map(({ message }) => message)).toEqual(["Changes saved"]);
 });
 
 test("a refused edit stays, and the card's other details don't send it again", async () => {
@@ -374,6 +400,19 @@ test("a card closed while it saves doesn't step on", async () => {
   await show({ card: null, cardId: null, open: false });
   await finish();
   expect(steps()).toEqual([]);
+});
+
+test("a card left while it saves doesn't stop the next one from stepping on", async () => {
+  const finish = saveLater();
+  await show({ card: cardOf() });
+  await type(notes(), "New note");
+  await press("ArrowRight");
+  await show({ card: cardOf({ id: "card_b" }) });
+  await type(notes(), "Other note");
+  await press("ArrowRight");
+  await finish();
+  await until(() => events.length > 0);
+  expect(steps()).toEqual([1]);
 });
 
 test("Linked from saves unsaved edits before switching cards", async () => {
