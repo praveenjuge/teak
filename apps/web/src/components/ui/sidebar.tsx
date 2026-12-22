@@ -1,5 +1,8 @@
+import { useAtomValue } from "@effect/atom-react";
+import { RegistryContext } from "@effect/atom-react/RegistryContext";
 import { useTranslations } from "@teak/i18n/react";
 import { Effect } from "effect";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import * as React from "react";
 import { AppLink, type AppLinkProps } from "@/components/AppLink";
 import {
@@ -12,19 +15,23 @@ import {
   observeResize,
   resource,
   useScoped,
+  useScopedLayout,
   whenIdle,
 } from "@/lib/scoped";
+import {
+  changeSidebar,
+  type SidebarLayout,
+  sidebarAtom,
+  toggleSidebar,
+} from "@/lib/sidebarAtom";
 import { cn, type VariantProps, variants } from "@/lib/utils";
 import { useIsMobile } from "../../hooks/useIsMobile";
 import {
   clampSidebarWidth,
-  SIDEBAR_COOKIE_NAME,
   SIDEBAR_DEFAULT_WIDTH,
-  SIDEBAR_WIDTH_COOKIE_NAME,
 } from "../../lib/sidebarState";
 import { Skeleton } from "./skeleton";
 
-const SIDEBAR_COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
 const MobileSidebar = onDemand(
   Effect.map(
     Effect.tryPromise(() => import("./MobileSidebar")),
@@ -34,40 +41,41 @@ const MobileSidebar = onDemand(
 const SIDEBAR_WIDTH_ICON = "3rem";
 const SIDEBAR_KEYBOARD_SHORTCUT = "b";
 
-interface SidebarContextProps {
-  isMobile: boolean;
-  isResizing: boolean;
-  open: boolean;
-  openMobile: boolean;
-  setOpen: (open: boolean) => void;
-  setOpenMobile: (open: boolean) => void;
-  setResizing: (resizing: boolean) => void;
-  setWidth: (width: number, options?: { persist?: boolean }) => void;
-  state: "expanded" | "collapsed";
-  toggleSidebar: () => void;
-  width: number;
-}
+const FALLBACK: SidebarLayout = {
+  isMobile: false,
+  isResizing: false,
+  open: true,
+  openMobile: false,
+  width: SIDEBAR_DEFAULT_WIDTH,
+};
 
-const SidebarContext = React.createContext<SidebarContextProps | null>(null);
-
+/** The sidebar's layout and its writes, for the React parts that remain. */
 function useSidebar() {
-  const context = React.useContext(SidebarContext);
-  if (!context) {
-    throw new Error("useSidebar must be used within a SidebarProvider.");
-  }
-
-  return context;
-}
-
-function useOptionalSidebar() {
-  return React.useContext(SidebarContext);
+  const registry = React.useContext(RegistryContext);
+  const layout = useAtomValue(sidebarAtom) ?? FALLBACK;
+  const writes = React.useMemo(() => {
+    const run = (
+      effect: Effect.Effect<void, never, AtomRegistry.AtomRegistry>
+    ) =>
+      Effect.runSync(
+        Effect.provideService(effect, AtomRegistry.AtomRegistry, registry)
+      );
+    return {
+      setOpenMobile: (openMobile: boolean) =>
+        run(changeSidebar({ openMobile })),
+      toggleSidebar: () => run(toggleSidebar),
+    };
+  }, [registry]);
+  return {
+    ...layout,
+    ...writes,
+    state: layout.open ? ("expanded" as const) : ("collapsed" as const),
+  };
 }
 
 function SidebarProvider({
   defaultOpen = true,
   defaultWidth = SIDEBAR_DEFAULT_WIDTH,
-  open: openProp,
-  onOpenChange: setOpenProp,
   className,
   style,
   children,
@@ -75,25 +83,27 @@ function SidebarProvider({
 }: React.ComponentProps<"div"> & {
   defaultOpen?: boolean;
   defaultWidth?: number;
-  open?: boolean;
-  onOpenChange?: (open: boolean) => void;
 }) {
+  const registry = React.useContext(RegistryContext);
   const isMobile = useIsMobile();
-  const [openMobile, setOpenMobile] = React.useState(false);
-  const [width, setWidthState] = React.useState(() =>
-    clampSidebarWidth(defaultWidth)
-  );
-  const [isResizing, setResizing] = React.useState(false);
-  const setWidth = React.useCallback(
-    (value: number, options?: { persist?: boolean }) => {
-      const next = clampSidebarWidth(value);
-      setWidthState(next);
-      if (options?.persist) {
-        // biome-ignore lint/suspicious/noDocumentCookie: the Cookie Store API is missing in older Safari
-        document.cookie = `${SIDEBAR_WIDTH_COOKIE_NAME}=${next}; path=/; max-age=${SIDEBAR_COOKIE_MAX_AGE}`;
-      }
-    },
-    []
+  // Set before the first child renders, unless the loading shell already has.
+  React.useState(() => {
+    if (!registry.get(sidebarAtom)) {
+      registry.set(sidebarAtom, {
+        ...FALLBACK,
+        open: defaultOpen,
+        width: clampSidebarWidth(defaultWidth),
+      });
+    }
+  });
+  const { isResizing, toggleSidebar: toggle, width } = useSidebar();
+
+  useScopedLayout(
+    () =>
+      changeSidebar({ isMobile }).pipe(
+        Effect.provideService(AtomRegistry.AtomRegistry, registry)
+      ),
+    [isMobile, registry]
   );
 
   useScoped(
@@ -106,29 +116,6 @@ function SidebarProvider({
         };
       }),
     [width]
-  );
-
-  const [_open, _setOpen] = React.useState(defaultOpen);
-  const open = openProp ?? _open;
-  const setOpen = React.useCallback(
-    (value: boolean | ((value: boolean) => boolean)) => {
-      const openState = typeof value === "function" ? value(open) : value;
-      if (setOpenProp) {
-        setOpenProp(openState);
-      } else {
-        _setOpen(openState);
-      }
-
-      // biome-ignore lint/suspicious/noDocumentCookie: the Cookie Store API is missing in older Safari
-      document.cookie = `${SIDEBAR_COOKIE_NAME}=${openState}; path=/; max-age=${SIDEBAR_COOKIE_MAX_AGE}`;
-    },
-    [setOpenProp, open]
-  );
-
-  const toggleSidebar = React.useCallback(
-    () =>
-      isMobile ? setOpenMobile((open) => !open) : setOpen((open) => !open),
-    [isMobile, setOpen]
   );
 
   useScoped(() => {
@@ -145,63 +132,32 @@ function SidebarProvider({
         (event.metaKey || event.ctrlKey)
       ) {
         event.preventDefault();
-        toggleSidebar();
+        toggle();
       }
     };
 
     return listen(window, "keydown", handleKeyDown);
-  }, [toggleSidebar]);
-
-  const state = open ? "expanded" : "collapsed";
-
-  const contextValue = React.useMemo<SidebarContextProps>(
-    () => ({
-      state,
-      open,
-      setOpen,
-      isMobile,
-      isResizing,
-      openMobile,
-      setOpenMobile,
-      setResizing,
-      setWidth,
-      toggleSidebar,
-      width,
-    }),
-    [
-      state,
-      open,
-      setOpen,
-      isMobile,
-      isResizing,
-      openMobile,
-      setWidth,
-      toggleSidebar,
-      width,
-    ]
-  );
+  }, [toggle]);
 
   return (
-    <SidebarContext.Provider value={contextValue}>
-      <div
-        className={cn(
-          "group/sidebar-wrapper has-data-[variant=inset]:bg-sidebar flex min-h-svh w-full",
-          className
-        )}
-        data-resizing={isResizing || undefined}
-        data-slot="sidebar-wrapper"
-        style={
-          {
-            "--sidebar-width": `${width}px`,
-            "--sidebar-width-icon": SIDEBAR_WIDTH_ICON,
-            ...style,
-          } as React.CSSProperties
-        }
-        {...props}
-      >
-        {children}
-      </div>
-    </SidebarContext.Provider>
+    <div
+      className={cn(
+        "group/sidebar-wrapper has-data-[variant=inset]:bg-sidebar flex min-h-svh w-full",
+        className
+      )}
+      data-resizing={isResizing || undefined}
+      data-slot="sidebar-wrapper"
+      style={
+        {
+          "--sidebar-width": `${width}px`,
+          "--sidebar-width-icon": SIDEBAR_WIDTH_ICON,
+          ...style,
+        } as React.CSSProperties
+      }
+      {...props}
+    >
+      {children}
+    </div>
   );
 }
 
@@ -309,82 +265,6 @@ function Sidebar({
         </nav>
       </div>
     </div>
-  );
-}
-
-function SidebarRail({ className, ...props }: React.ComponentProps<"button">) {
-  const { setOpen, setResizing, setWidth, state, width } = useSidebar();
-  const dragRef = React.useRef<{
-    startWidth: number;
-    startX: number;
-    width: number;
-  } | null>(null);
-  const isCollapsed = state === "collapsed";
-  const t = useTranslations("ui");
-
-  return (
-    <button
-      aria-label={isCollapsed ? t("expandSidebar") : t("resizeSidebar")}
-      className={cn(
-        "hover:after:bg-sidebar-border absolute inset-y-0 z-20 hidden w-3 -translate-x-1/2 touch-none transition-colors ease-out group-data-[side=left]:-right-3 group-data-[side=right]:left-0 after:absolute after:inset-y-0 after:left-1/2 after:w-px after:transition-colors sm:flex",
-        "in-data-[side=left]:cursor-col-resize in-data-[side=right]:cursor-col-resize",
-        "[[data-side=left][data-state=collapsed]_&]:cursor-e-resize [[data-side=right][data-state=collapsed]_&]:cursor-w-resize",
-        "group-data-[resizing]/sidebar-wrapper:after:bg-sidebar-ring",
-        "hover:group-data-[collapsible=offcanvas]:bg-sidebar group-data-[collapsible=offcanvas]:translate-x-0 group-data-[collapsible=offcanvas]:after:left-full",
-        "[[data-side=left][data-collapsible=offcanvas]_&]:-right-2",
-        "[[data-side=right][data-collapsible=offcanvas]_&]:-left-2",
-        className
-      )}
-      data-sidebar="rail"
-      data-slot="sidebar-rail"
-      onClick={() => {
-        if (isCollapsed) {
-          setOpen(true);
-        }
-      }}
-      onDoubleClick={() => {
-        if (!isCollapsed) {
-          setWidth(SIDEBAR_DEFAULT_WIDTH, { persist: true });
-        }
-      }}
-      onPointerCancel={() => {
-        dragRef.current = null;
-        setResizing(false);
-      }}
-      onPointerDown={(event) => {
-        if (isCollapsed || event.button !== 0) {
-          return;
-        }
-        event.preventDefault();
-        event.currentTarget.setPointerCapture(event.pointerId);
-        dragRef.current = { startWidth: width, startX: event.clientX, width };
-        setResizing(true);
-      }}
-      onPointerMove={(event) => {
-        const drag = dragRef.current;
-        if (!drag) {
-          return;
-        }
-        const delta = event.clientX - drag.startX;
-        drag.width = clampSidebarWidth(drag.startWidth + delta);
-        setWidth(drag.width);
-      }}
-      onPointerUp={() => {
-        const drag = dragRef.current;
-        if (!drag) {
-          return;
-        }
-        dragRef.current = null;
-        setResizing(false);
-        if (drag.width !== drag.startWidth) {
-          setWidth(drag.width, { persist: true });
-        }
-      }}
-      tabIndex={-1}
-      title={isCollapsed ? t("expandSidebar") : t("resizeSidebarHint")}
-      type="button"
-      {...props}
-    />
   );
 }
 
@@ -736,7 +616,5 @@ export {
   SidebarMenuItem,
   SidebarMenuSkeleton,
   SidebarProvider,
-  SidebarRail,
-  useOptionalSidebar,
   useSidebar,
 };

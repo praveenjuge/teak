@@ -21,24 +21,6 @@ mock.module("@/components/ui/card", () => ({
     React.createElement("div", { className: "card-content" }, children),
 }));
 
-mock.module("../previews/GridDocumentPreview", () => ({
-  GridDocumentPreview: () => React.createElement("div"),
-}));
-
-mock.module("../previews/GridImagePreview", () => ({
-  GridImagePreview: () => React.createElement("div"),
-}));
-
-mock.module("../previews/GridVideoPreview", () => ({
-  GridVideoPreview: (props: Record<string, unknown>) =>
-    React.createElement("div", {
-      "data-video-props": JSON.stringify({
-        scrub: props.scrub,
-        scrubUrl: props.scrubUrl,
-      }),
-    }),
-}));
-
 const { Card } = await import("../Card");
 
 const createLinkCard = (overrides?: Record<string, unknown>) => ({

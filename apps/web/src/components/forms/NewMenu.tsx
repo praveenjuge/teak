@@ -9,10 +9,7 @@ import { Mic, PenLine, Plus, Upload } from "vadivam";
 import { buttonVariants } from "@/components/ui/buttonVariants";
 import { EffectView } from "@/components/ui/EffectView";
 import { Icon } from "@/components/ui/Icon";
-import {
-  sidebarMenuButtonVariants,
-  useOptionalSidebar,
-} from "@/components/ui/sidebar";
+import { sidebarMenuButtonVariants, useSidebar } from "@/components/ui/sidebar";
 import { appActionKeys } from "@/lib/appCommands";
 import { runMenuItemShortcut } from "@/lib/menuShortcuts";
 import type { AddCardControls } from "./AddCardActions";
@@ -188,7 +185,7 @@ export function NewMenu({
   className: string;
 }) {
   const t = useTranslations("forms.addCardActions");
-  const sidebar = useOptionalSidebar();
+  const sidebar = useSidebar();
   const pending = useRef<(() => void) | null>(null);
   const items = Command.literals
     .filter((value) => value !== "newNote" || controls.newNote)
@@ -233,8 +230,7 @@ export function NewMenu({
           label: t("new"),
           phone,
           className,
-          tooltip:
-            !phone && sidebar?.state === "collapsed" && !sidebar.isMobile,
+          tooltip: !phone && sidebar.state === "collapsed" && !sidebar.isMobile,
           items,
         }}
       />
