@@ -1,6 +1,6 @@
 import { createFileRoute, Outlet } from "@tanstack/react-router";
 import AuthenticatedAppProvider from "@/components/providers/AuthenticatedAppProvider";
-import { isPageLoad, loadAppSession } from "@/lib/appSession";
+import { loadAppSession } from "@/lib/appSession";
 
 // Signed-in pages that fill the window without the sidebar, such as
 // `/open/<cardId>`. While the session loads they show an empty page, not the
@@ -8,10 +8,7 @@ import { isPageLoad, loadAppSession } from "@/lib/appSession";
 const quietPage = <div className="bg-background min-h-dvh" />;
 
 export const Route = createFileRoute("/_standalone")({
-  loader: ({ location }) =>
-    loadAppSession({
-      data: { pageLoad: isPageLoad(), path: location.href },
-    }),
+  loader: ({ location }) => loadAppSession(location.href),
   shouldReload: false,
   pendingComponent: () => quietPage,
   component: StandaloneLayout,

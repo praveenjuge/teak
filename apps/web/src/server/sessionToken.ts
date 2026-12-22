@@ -1,14 +1,13 @@
 import { Effect, type Option } from "effect";
-import { SESSION_TOKEN_PATH } from "@/lib/authUrls";
 import { reportServerError } from "./errorReport";
 import { type RequestSession, renewSession } from "./requestSession";
 
 const noStore = { "Cache-Control": "no-store" };
 
-const answer = (body: unknown, init: ResponseInit = {}) =>
+export const answer = (body: unknown, init: ResponseInit = {}) =>
   Response.json(body, { ...init, headers: { ...noStore, ...init.headers } });
 
-// Pages open since before `SESSION_TOKEN_PATH` ask WorkOS's TanStack adapter
+// Pages open since before `/app/session/token` ask WorkOS's TanStack adapter
 // for their token: server functions with these ids, answered in Start's wire
 // format (seroval's). Without them every open tab would ask its person to
 // sign in again minutes after the deploy. Delete once such tabs are gone.
@@ -49,37 +48,51 @@ const failed = (request: Request) => (error: { cause?: unknown }) =>
     );
   });
 
+/**
+ * Runs `respond` for the app's own pages only. The cookie is SameSite=Lax,
+ * which still lets other teakvault.com hosts send it, and only the app may
+ * renew or end the session.
+ */
+export const fromOwnPage = <E, R>(
+  request: Request,
+  respond: Effect.Effect<Response, E, R>
+): Effect.Effect<Response, E, R> => {
+  const { origin } = new URL(request.url);
+  return (request.headers.get("origin") ?? origin) === origin
+    ? respond
+    : Effect.succeed(answer({ error: "Forbidden" }, { status: 403 }));
+};
+
 const renewed = (
   request: Request,
   session: RequestSession,
   respond: (token: string | null) => Response
 ) =>
-  // The cookie is SameSite=Lax, which still lets other teakvault.com hosts
-  // send it; only the app's own pages may rotate the session.
-  (request.headers.get("origin") ?? new URL(request.url).origin) ===
-  new URL(request.url).origin
-    ? renewSession(session).pipe(
-        Effect.map(respond),
-        Effect.catch(failed(request))
-      )
-    : Effect.succeed(answer({ error: "Forbidden" }, { status: 403 }));
+  fromOwnPage(
+    request,
+    renewSession(session).pipe(
+      Effect.map(respond),
+      Effect.catch(failed(request))
+    )
+  );
 
 /**
  * `POST /app/session/token` gives the page a new access token, or null once
- * the session is over; the renewed session goes back in its cookie. None for
- * any other request.
+ * the session is over; the renewed session goes back in its cookie.
  */
 export const sessionTokenResponse = (
   request: Request,
   session: RequestSession
+): Effect.Effect<Response> =>
+  renewed(request, session, (token) => answer({ token }));
+
+/** What a page from before that route asks, none for any other request. */
+export const adapterResponse = (
+  request: Request,
+  session: RequestSession
 ): Effect.Effect<Option.Option<Response>> => {
   const { pathname } = new URL(request.url);
-  const route = `${request.method} ${pathname}`;
-  switch (route) {
-    case `POST ${SESSION_TOKEN_PATH}`:
-      return Effect.asSome(
-        renewed(request, session, (token) => answer({ token }))
-      );
+  switch (`${request.method} ${pathname}`) {
     case `POST ${ADAPTER_FUNCTIONS}${ADAPTER_RENEW_TOKEN}`:
       return Effect.asSome(renewed(request, session, adapterAnswer));
     case `GET ${ADAPTER_FUNCTIONS}${ADAPTER_GET_TOKEN}`:

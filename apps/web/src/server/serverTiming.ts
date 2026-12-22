@@ -1,5 +1,5 @@
-import { getGlobalStartContext } from "@tanstack/react-start";
-import { Clock, Effect, Result } from "effect";
+import { Clock, Effect } from "effect";
+import { currentRequest } from "./requestContext";
 
 /**
  * The `Server-Timing` header of an app page: how long the Worker spent on
@@ -80,12 +80,9 @@ const quote = (text: string): string =>
     return char === '"' || char === "\\" ? `\\${char}` : char;
   }).join("");
 
-/** This request's timings (server.ts puts them on Start's context). */
-export const currentTimings = (): ServerTimings | undefined => {
-  // Outside a request (a test, the browser) there is no context to read.
-  const context = Result.try(() => getGlobalStartContext());
-  return Result.isSuccess(context) ? context.success?.timings : undefined;
-};
+/** This request's timings, none outside one (a test, the browser). */
+export const currentTimings = (): ServerTimings | undefined =>
+  currentRequest()?.timings;
 
 /**
  * Runs `self` in a span named `web.<name>` and adds its duration to the

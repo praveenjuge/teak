@@ -1,26 +1,13 @@
 import { redirect } from "@tanstack/react-router";
-import { createIsomorphicFn, createServerFn } from "@tanstack/react-start";
-import { getCookie } from "@tanstack/react-start/server";
-import {
-  LOCALE_COOKIE,
-  loadMessages,
-  type PartialMessages,
-  type UiLocale,
-} from "@teak/i18n";
+import type { PartialMessages, UiLocale } from "@teak/i18n";
 import { Effect } from "effect";
-import { beginSignIn, currentSession } from "@/server/requestSession";
-import { runWeb } from "@/server/runtime";
-import { timed } from "@/server/serverTiming";
-import { configureWorkos } from "@/server/workos";
-import { appReturnPath, signInPath } from "./authUrls";
-import { localeFromCookie } from "./locale";
-import { getSafeNextPath } from "./safe-next-path";
 import {
-  SIDEBAR_COOKIE_NAME,
-  SIDEBAR_WIDTH_COOKIE_NAME,
-  sidebarOpenFromCookie,
-  sidebarWidthFromCookie,
-} from "./sidebarState";
+  FetchHttpClient,
+  HttpClient,
+  type HttpClientError,
+  HttpClientResponse,
+} from "effect/http";
+import { SESSION_PATH, signInPath } from "./authUrls";
 
 export interface AppSession {
   /** Covers the page's first reads; `lib/accessToken.ts` renews it. */
@@ -38,82 +25,57 @@ export interface AppSession {
   userId: string;
 }
 
-/**
- * Whether the router is rendering a page load on the server. A later
- * navigation runs in the browser, which calls the server for the session.
- */
-export const isPageLoad = createIsomorphicFn()
-  .server(() => true)
-  .client(() => false);
+/** `GET /app/session`, answered by this build's own Worker. */
+const readSession: Effect.Effect<
+  AppSession | null,
+  HttpClientError.HttpClientError
+> = Effect.suspend(() =>
+  HttpClient.get(SESSION_PATH).pipe(
+    Effect.flatMap(HttpClientResponse.filterStatusOk),
+    Effect.flatMap((response) => response.json),
+    Effect.map((body) => body as unknown as AppSession | null),
+    Effect.provide(FetchHttpClient.layer),
+    Effect.provideService(FetchHttpClient.Fetch, globalThis.fetch)
+  )
+);
 
 /**
- * What every signed-in page needs from the server: the session, the person's
- * language and its messages, and the sidebar they left. Without a session it
- * redirects to sign-in.
+ * The session of the page at `path`. A page load reads it from the request
+ * and, signed out, goes straight to hosted AuthKit with its PKCE cookie. A
+ * navigation in the browser can't follow that cross-origin hop, so it goes
+ * through /sign-in as a page load, since only the server answers it.
  */
-export const loadAppSession = createServerFn({ method: "GET" })
-  .validator((data: { pageLoad: boolean; path: string }) => {
-    // The types hold for the app's own calls; a request built by hand gets
-    // checked here. The path is always the page's own, never another origin.
-    const input: unknown = data;
-    const { pageLoad, path } = (input ?? {}) as Partial<
-      Record<string, unknown>
-    >;
-    if (
-      typeof path !== "string" ||
-      !path.startsWith("/") ||
-      path.startsWith("//")
-    ) {
-      throw new Error("loadAppSession needs the page's path");
-    }
-    return { pageLoad: pageLoad === true, path };
-  })
-  .handler(
-    ({ data }): Promise<AppSession> =>
-      runWeb(
-        Effect.gen(function* () {
-          const session = currentSession();
-          const { auth } = session;
-          if (!auth.user) {
-            // A page load goes straight to hosted AuthKit, with its PKCE cookie;
-            // a client navigation can't follow that cross-origin hop, so it goes
-            // through /sign-in as a page load, since only the server answers it.
-            if (data.pageLoad) {
-              throw redirect({
-                href: yield* beginSignIn(session, {
-                  screen: "sign-in",
-                  returnPathname: appReturnPath(getSafeNextPath(data.path)),
-                  redirectUri: configureWorkos().redirectUri,
-                }),
-              });
-            }
-            throw redirect({
-              href: signInPath({ next: data.path }),
-              reloadDocument: true,
-            });
-          }
-          const locale = localeFromCookie(getCookie(LOCALE_COOKIE));
-          const messages =
-            locale === "en"
-              ? undefined
-              : yield* Effect.promise(() => loadMessages(locale)).pipe(
-                  timed("messages")
-                );
-          return {
-            accessToken: auth.accessToken,
-            locale,
-            ...(messages ? { messages } : {}),
-            sessionId: auth.sessionId,
-            userId: auth.user.id,
-            sidebar: {
-              defaultOpen: sidebarOpenFromCookie(
-                getCookie(SIDEBAR_COOKIE_NAME)
-              ),
-              defaultWidth: sidebarWidthFromCookie(
-                getCookie(SIDEBAR_WIDTH_COOKIE_NAME)
-              ),
-            },
-          };
-        }).pipe(timed("session"))
-      )
+export const loadAppSession = (path: string): Promise<AppSession> => {
+  // Bun's tests set SSR too.
+  if (import.meta.env.SSR && process.env.NODE_ENV !== "test") {
+    return Effect.runPromise(loadOnServer(path));
+  }
+  return Effect.runPromise(
+    readSession.pipe(
+      Effect.map((session) => {
+        if (!session) {
+          throw redirect({
+            href: signInPath({ next: path }),
+            reloadDocument: true,
+          });
+        }
+        return session;
+      })
+    )
   );
+};
+
+const loadOnServer = Effect.fnUntraced(function* (path: string) {
+  const { currentSession } = yield* Effect.promise(
+    () => import("@/server/requestSession")
+  );
+  const { pageSession, signInForPage } = yield* Effect.promise(
+    () => import("@/server/pageSession")
+  );
+  const request = currentSession();
+  const session = yield* pageSession(request);
+  if (!session) {
+    throw redirect({ href: yield* signInForPage(request, path) });
+  }
+  return session;
+});

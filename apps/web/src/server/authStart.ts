@@ -3,12 +3,7 @@ import { callV1 } from "@/lib/appApi";
 import { workosEntryRedirect } from "@/lib/auth-entry";
 import { appReturnPath, NEXT_PARAM, REAUTH_PARAM } from "@/lib/authUrls";
 import { getSafeNextPath } from "@/lib/safe-next-path";
-import {
-  beginSignIn,
-  currentSession,
-  type RequestSession,
-} from "./requestSession";
-import { runWeb } from "./runtime";
+import { beginSignIn, type RequestSession } from "./requestSession";
 import { configureWorkos } from "./workos";
 
 const signupsMode = Effect.runSync(
@@ -36,13 +31,7 @@ const noStore = { "Cache-Control": "no-store" };
  * cookie and state to this browser here, so sign-ins that didn't start in the
  * app (password reset and invitation emails, bookmarks) come through it too.
  */
-export const startWorkosAuth = (
-  request: Request,
-  screen: "sign-in" | "sign-up",
-  session: RequestSession = currentSession()
-): Promise<Response> => runWeb(workosAuthStart(request, screen, session));
-
-const workosAuthStart = Effect.fn("web.startWorkosAuth")(function* (
+export const workosAuthStart = Effect.fn("web.startWorkosAuth")(function* (
   request: Request,
   screen: "sign-in" | "sign-up",
   session: RequestSession

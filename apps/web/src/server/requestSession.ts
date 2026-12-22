@@ -1,4 +1,3 @@
-import { getGlobalStartContext } from "@tanstack/react-start";
 import {
   type AuthResult,
   CookieSessionStorage,
@@ -6,8 +5,9 @@ import {
   type HeadersBag,
   selectStalePKCEVerifierCookieNames,
 } from "@workos/authkit-session";
-import { Effect, Result } from "effect";
+import { Effect } from "effect";
 import { Cookies } from "effect/http";
+import { currentRequest } from "./requestContext";
 
 /**
  * The signed-in session of one request, over WorkOS's framework-free
@@ -15,9 +15,6 @@ import { Cookies } from "effect/http";
  * puts it on the request's context; whatever the app does with it (a renewed
  * token, a sign-in it starts, signing out) leaves `Set-Cookie` headers in
  * `cookies`, which `server.ts` sends with the response.
- *
- * Only `currentSession` knows where the context lives (TanStack Start's
- * request context), so moving to another router changes that one function.
  */
 
 const cookiesOf = (request: Request) =>
@@ -178,12 +175,9 @@ export const endSession = Effect.fn("web.endSession")(function* (
   return logoutUrl;
 });
 
-/** This request's session (server.ts puts it on Start's context). */
+/** This request's session (`server.ts` opened it). */
 export const currentSession = (): RequestSession => {
-  const context = Result.try(() => getGlobalStartContext());
-  const session = Result.isSuccess(context)
-    ? context.success?.session
-    : undefined;
+  const session = currentRequest()?.session;
   if (!session) {
     throw new Error("No session: this code runs outside a request");
   }

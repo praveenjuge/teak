@@ -31,7 +31,7 @@ process.env.VITE_PUBLIC_WORKOS_REDIRECT_URI =
 process.env.NODE_ENV = "development";
 
 const { withSession } = await import("../server/session");
-const { sessionTokenResponse } = await import("../server/sessionToken");
+const { workerResponse } = await import("../server/workerRoutes");
 const { endSession } = await import("../server/requestSession");
 
 const algorithm = { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" };
@@ -133,11 +133,11 @@ const visit = (
     headers: { cookie, ...(init.headers as Record<string, string>) },
   });
 
-/** Answers as the Worker does: the session's token route, or a page. */
+/** Answers as the Worker does: one of its own routes, or a page. */
 const serve = (request: Request, page = () => new Response("page")) =>
   Effect.runPromise(
     withSession(request, (session) =>
-      sessionTokenResponse(request, session).pipe(
+      workerResponse(request, { nonce: "", session }).pipe(
         Effect.map(
           Option.getOrElse(() => {
             const response = page();

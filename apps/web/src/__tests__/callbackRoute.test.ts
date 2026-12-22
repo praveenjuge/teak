@@ -7,6 +7,7 @@ import {
   spyOn,
   test,
 } from "bun:test";
+import { Effect } from "effect";
 
 const originalFetch = globalThis.fetch;
 const keys = [
@@ -29,15 +30,12 @@ process.env.NODE_ENV = "development";
 process.env.VITE_PUBLIC_API_URL = "https://callback-tests.example/api";
 const { authkit, setCookiesIn } = await import("../server/requestSession");
 const { configureWorkos } = await import("../server/workos");
-const { Route } = await import("../routes/callback");
+const { authCallback } = await import("../server/authCallback");
 
-type Handler = (ctx: { request: Request }) => Promise<Response>;
 const callback = (url: string, cookie?: string) =>
-  (
-    Route.options as unknown as { server: { handlers: { GET: Handler } } }
-  ).server.handlers.GET({
-    request: new Request(url, { headers: cookie ? { cookie } : {} }),
-  });
+  Effect.runPromise(
+    authCallback(new Request(url, { headers: cookie ? { cookie } : {} }))
+  );
 
 // AuthKit verifies the access token against the client's JWKS on callback, so
 // the fake WorkOS signs a real one.

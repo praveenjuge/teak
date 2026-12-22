@@ -1,13 +1,11 @@
 import { createRouter, type ErrorComponentProps } from "@tanstack/react-router";
-import { getGlobalStartContext } from "@tanstack/react-start";
 import { PageErrorScreen } from "@/components/feedback/PageErrorScreen";
 import { getAppStore } from "@/lib/appQueryClient";
 import { AppStoreProvider, type DehydratedEntry } from "@/lib/appStore";
 import { routerAtom } from "@/lib/routerAtom";
 import { parseSearch, stringifySearch } from "@/lib/routerSearch";
 import { routeTree } from "./routeTree.gen";
-import type { RequestSession } from "./server/requestSession";
-import type { ServerTimings } from "./server/serverTiming";
+import { currentRequest } from "./server/requestContext";
 
 function PageError({ error }: ErrorComponentProps) {
   return <PageErrorScreen boundary="app" error={error as Error} />;
@@ -30,7 +28,7 @@ export function getRouter() {
     stringifySearch,
     // On the server, the CSP nonce server.ts made for this request; the
     // browser reads it back from the page.
-    ssr: { nonce: getGlobalStartContext()?.nonce },
+    ssr: { nonce: currentRequest()?.nonce },
     // What a page's loaders read on the server goes to the browser's store
     // with the page, so its first render shows them. Only answers go: a read
     // that failed or hasn't answered yet runs again in the browser.
@@ -51,17 +49,5 @@ export function getRouter() {
 declare module "@tanstack/react-router" {
   interface Register {
     router: ReturnType<typeof getRouter>;
-  }
-}
-
-declare module "@tanstack/react-start" {
-  interface Register {
-    server: {
-      requestContext: {
-        nonce: string;
-        session?: RequestSession;
-        timings?: ServerTimings;
-      };
-    };
   }
 }

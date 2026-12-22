@@ -11,12 +11,13 @@ import { readV1ThroughCoreWorker } from "./server/coreWorker";
 import { keepsLinkHint, sendScriptsAsEarlyHints } from "./server/earlyHints";
 import { reportRequestFailure, requestAnnotations } from "./server/errorReport";
 import { appAssetResponse } from "./server/missingAsset";
+import { withRequest } from "./server/requestStorage";
 import { runWeb } from "./server/runtime";
 import { createNonce, withSecurityHeaders } from "./server/securityHeaders";
 import { currentTimings, ServerTimings, timed } from "./server/serverTiming";
 import { withSession } from "./server/session";
-import { sessionTokenResponse } from "./server/sessionToken";
 import { siteResponse } from "./server/site/serveSite";
+import { workerResponse } from "./server/workerRoutes";
 
 /**
  * Start's stream handler, timed: Start calls it once the router's loaders
@@ -74,18 +75,20 @@ const serve = Effect.fn("web.request")(
       Effect.gen(function* () {
         timings.since("auth", "start");
         timings.mark("authed");
-        const token = yield* sessionTokenResponse(request, session);
-        if (Option.isSome(token)) {
-          return token.value;
+        const context = { nonce, session, timings };
+        const answered = yield* workerResponse(request, context);
+        if (Option.isSome(answered)) {
+          return answered.value;
         }
-        const handled = handle(request, {
-          context: { nonce, session, timings },
-          // Cloudflare turns a page's preload and preconnect `Link` headers
-          // into 103 Early Hints for the next visit, so the stylesheet, font,
-          // files host and main scripts start loading before the page is
-          // rendered (server/earlyHints.ts).
-          responseLinkHeader: { filter: keepsLinkHint },
-        });
+        const handled = withRequest(context, () =>
+          handle(request, {
+            // Cloudflare turns a page's preload and preconnect `Link` headers
+            // into 103 Early Hints for the next visit, so the stylesheet, font,
+            // files host and main scripts start loading before the page is
+            // rendered (server/earlyHints.ts).
+            responseLinkHeader: { filter: keepsLinkHint },
+          })
+        );
         return handled instanceof Response
           ? handled
           : yield* Effect.promise(() => handled);

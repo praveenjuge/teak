@@ -9,6 +9,9 @@ import {
   test,
 } from "bun:test";
 import { sessionEncryption } from "@workos/authkit-session";
+import { Effect } from "effect";
+import { readRequestFrom } from "../server/requestContext";
+import { ServerTimings } from "../server/serverTiming";
 
 const originalFetch = globalThis.fetch;
 const keys = [
@@ -31,8 +34,6 @@ process.env.VITE_PUBLIC_WORKOS_REDIRECT_URI =
 process.env.NODE_ENV = "development";
 process.env.VITE_PUBLIC_API_URL = "https://sign-up-tests.example/api";
 
-// server.ts opens the session and puts it on the request's context, which
-// only a running app has; here the test sets it.
 const requestSession = await import("../server/requestSession");
 type Session = InstanceType<typeof requestSession.RequestSession>;
 let session: Session;
@@ -41,10 +42,8 @@ const sessionOf = (user: { id: string } | null, cookie = "") =>
     new Request("http://localhost:3142/app/", { headers: { cookie } }),
     { user } as Session["auth"]
   );
-mock.module("../server/requestSession", () => ({
-  ...requestSession,
-  currentSession: () => session,
-}));
+// The app's API reads the visitor's token from the request being answered.
+readRequestFrom(() => ({ nonce: "", session, timings: new ServerTimings(0) }));
 
 mock.module("cloudflare:workers", () => ({
   env: {
@@ -61,16 +60,12 @@ const { setWorkerTransport } = await import("../lib/appApi");
 const { readV1ThroughCoreWorker } = await import("../server/coreWorker");
 readV1ThroughCoreWorker();
 
-const { Route: signInRoute } = await import("../routes/sign-in");
-const { Route: signUpRoute } = await import("../routes/sign-up");
+const { workosAuthStart } = await import("../server/authStart");
 
-type Handler = (ctx: { request: Request }) => Promise<Response>;
-const serve = (route: { options: unknown }) => (url: string) =>
-  (
-    route.options as { server: { handlers: { GET: Handler } } }
-  ).server.handlers.GET({ request: new Request(url) });
-const signIn = serve(signInRoute);
-const signUp = serve(signUpRoute);
+const start = (screen: "sign-in" | "sign-up") => (url: string) =>
+  Effect.runPromise(workosAuthStart(new Request(url), screen, session));
+const signIn = start("sign-in");
+const signUp = start("sign-up");
 
 const offline = ((input: RequestInfo | URL) => {
   throw new Error(`Sign-in must not reach ${String(input)}`);
@@ -231,6 +226,7 @@ describe("sign-in after a failed callback", () => {
 
 afterAll(() => {
   setWorkerTransport(null);
+  readRequestFrom(() => undefined);
   for (const key of keys) {
     const value = originalEnvironment[key];
     if (value === undefined) {

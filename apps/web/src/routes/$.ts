@@ -1,31 +1,13 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
-import { getCookie } from "@tanstack/react-start/server";
-import { LOCALE_COOKIE } from "@teak/i18n";
 import { appReturnPath } from "@/lib/authUrls";
-import { localeFromCookie } from "@/lib/locale";
-import { notFoundPage } from "@/server/notFoundPage";
-import { runWeb } from "@/server/runtime";
-import appCss from "@/styles/globals.css?url";
 
+// The Worker answers every address that isn't a page (server/workerRoutes.ts),
+// so a link to one, or to /sign-in, leaves the app as a page load.
 export const Route = createFileRoute("/$")({
   beforeLoad: ({ location }) => {
-    if (typeof window !== "undefined") {
-      throw redirect({
-        href: appReturnPath(location.href),
-        reloadDocument: true,
-      });
-    }
-  },
-  server: {
-    handlers: {
-      GET: ({ context }) =>
-        runWeb(
-          notFoundPage(
-            localeFromCookie(getCookie(LOCALE_COOKIE)),
-            context.nonce,
-            appCss
-          )
-        ),
-    },
+    throw redirect({
+      href: appReturnPath(location.href),
+      reloadDocument: true,
+    });
   },
 });
