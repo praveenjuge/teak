@@ -5,7 +5,7 @@ import { markdownToReaderText } from "@teak/shared/highlights/readerText";
 import { Effect } from "effect";
 import type { Root } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
-import type { ReaderHighlightControls } from "../ArticleReader";
+import type { NewHighlight } from "@/lib/cardHighlights";
 
 // The reader's text cache reads a Response's stream, which needs Bun's own
 // streams: every article is put in it before happy-dom replaces them.
@@ -147,7 +147,8 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
 const { act } = await import("react");
 const { createRoot } = await import("react-dom/client");
-const { ArticleReader } = await import("../ArticleReader");
+const { makeReader } = await import("./views");
+const PlainReader = makeReader();
 const { ARTICLE_BODY_ATTRIBUTE } = await import("../readerMarks");
 
 describe("the server's reader text", () => {
@@ -160,7 +161,7 @@ describe("the server's reader text", () => {
         document.createRange().createContextualFragment(
           renderToStaticMarkup(
             <transport.Provider>
-              <ArticleReader card={card(key)} />
+              <PlainReader card={card(key)} />
             </transport.Provider>
           )
         )
@@ -185,35 +186,42 @@ describe("selecting in the reader", () => {
     document.body.innerHTML = "";
   });
 
-  const controls = {
-    current: null as ReaderHighlightControls | null,
-  };
-  const mount = async (create = mock(() => Effect.succeed(true))) => {
+  const mount = async () => {
+    const create = mock(
+      (_cardId: string, _passage: NewHighlight) => Effect.void
+    );
+    const Reader = makeReader({ create });
+    const busy: boolean[] = [];
     const key = keyOf("select");
     const host = document.createElement("div");
     document.body.append(host);
     root = createRoot(host);
-    await act(() => {
-      root?.render(
-        <transport.Provider>
-          <ArticleReader
-            card={card(key)}
-            highlightControlsRef={controls}
-            highlights={{
-              create,
-              highlights: [],
-              isFull: false,
-              remove: mock(() => Effect.void),
-              updateNote: mock(() => Effect.void),
-            }}
-          />
-        </transport.Provider>
-      );
-    });
+    let seq = 0;
+    const render = (kind?: "dismiss" | "highlight") =>
+      act(() => {
+        if (kind) {
+          seq += 1;
+        }
+        root?.render(
+          <transport.Provider>
+            <Reader
+              card={card(key)}
+              highlights={[]}
+              onEmit={(event) => {
+                if (event._tag === "ReaderBusy") {
+                  busy.push(event.busy);
+                }
+              }}
+              request={kind ? { kind, seq } : null}
+            />
+          </transport.Provider>
+        );
+      });
+    await render();
     const body = host.querySelector(
       `[${ARTICLE_BODY_ATTRIBUTE}]`
     ) as HTMLElement;
-    return { body, create, host };
+    return { ask: render, body, busy, create, host };
   };
 
   test("pressing Highlight preserves the selected range until the click creates the highlight", async () => {
@@ -237,6 +245,7 @@ describe("selecting in the reader", () => {
     expect(down.defaultPrevented).toBe(true);
     await act(() => highlight?.click());
     expect(create).toHaveBeenCalledWith(
+      "card_1",
       expect.objectContaining({ quote: "marigolds" })
     );
     expect(window.getSelection()?.isCollapsed).toBe(true);
@@ -253,23 +262,20 @@ describe("selecting in the reader", () => {
     });
 
   test("the modal's keys highlight a selection, or put it away first", async () => {
-    const { body, host, create } = await mount();
+    const { ask, body, busy, host, create } = await mount();
     const button = () => host.querySelector('button[aria-keyshortcuts="H"]');
-    expect(controls.current?.dismiss()).toBe(false);
+    expect(busy).not.toContain(true);
 
     await selectBold(body);
     expect(button()).not.toBeNull();
-    let dismissed: boolean | undefined;
-    await act(() => {
-      dismissed = controls.current?.dismiss();
-    });
-    expect(dismissed).toBe(true);
+    expect(busy.at(-1)).toBe(true);
+    await ask("dismiss");
+    expect(busy.at(-1)).toBe(false);
     expect(button()).toBeNull();
     expect(create).not.toHaveBeenCalled();
-    expect(controls.current?.dismiss()).toBe(false);
 
     await selectBold(body);
-    await act(() => controls.current?.highlightSelection());
+    await ask("highlight");
     expect(create).toHaveBeenCalledTimes(1);
     expect(button()).toBeNull();
   });
@@ -332,6 +338,7 @@ describe("a highlight's open note across the save", () => {
     const updateNote = mock(
       (_highlight: unknown, _note: string) => Effect.void
     );
+    const Reader = makeReader({ remove, updateNote });
     const render = async (
       highlights: never[],
       textUrl = "https://files.test/article.md"
@@ -339,15 +346,9 @@ describe("a highlight's open note across the save", () => {
       await act(async () => {
         root?.render(
           <transport.Provider>
-            <ArticleReader
+            <Reader
               card={card(keyOf("select"), textUrl)}
-              highlights={{
-                create: mock(() => Effect.succeed(true)),
-                highlights,
-                isFull: false,
-                remove,
-                updateNote,
-              }}
+              highlights={highlights}
             />
           </transport.Provider>
         );

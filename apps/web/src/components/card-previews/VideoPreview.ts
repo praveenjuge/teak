@@ -1,5 +1,4 @@
 import type { TeakTranslator } from "@teak/i18n";
-import { useTranslations } from "@teak/i18n/react";
 import { Effect, Queue, Schema, Stream } from "effect";
 import * as Html from "effect/ui/html/Html";
 import * as Mount from "effect/ui/Mount";
@@ -13,15 +12,8 @@ import {
   refreshed,
   resumeAt,
 } from "@/components/media/freshMedia";
-import { MediaImage } from "@/components/media/MediaImage";
-import { EffectView } from "@/components/ui/EffectView";
 import type { ClientCard } from "@/lib/cardTypes";
-import { isGifCard } from "@/lib/cardTypes";
 import { listen } from "@/lib/scoped";
-
-interface VideoPreviewProps {
-  card: ClientCard;
-}
 
 const Failed = Schema.TaggedStruct("Failed", {
   playing: Schema.Boolean,
@@ -58,7 +50,7 @@ const playback = Mount.makeStream(
     )
 );
 
-const Player = Html.component({
+export const VideoPreview = Html.component({
   name: "VideoPreview",
   props: Schema.Struct({
     cardId: Schema.String,
@@ -113,7 +105,7 @@ const Player = Html.component({
       ),
 });
 
-const gifPreviewProps = (
+export const gifPreviewProps = (
   card: ClientCard,
   src: string,
   t: TeakTranslator<"cardPreviews.video">
@@ -127,23 +119,13 @@ const gifPreviewProps = (
   width: 640,
 });
 
-export function VideoPreview({ card }: VideoPreviewProps) {
-  const t = useTranslations("cardPreviews.video");
-  const url = card.fileUrl;
-  if (!url) {
-    return null;
-  }
-  return isGifCard(card) ? (
-    <EffectView component={MediaImage} props={gifPreviewProps(card, url, t)} />
-  ) : (
-    <EffectView
-      component={Player}
-      props={{
-        cardId: card.id,
-        url,
-        mime: card.mimeType ?? null,
-        unsupported: t("unsupported"),
-      }}
-    />
-  );
-}
+export const videoPreviewProps = (
+  card: ClientCard,
+  url: string,
+  t: TeakTranslator<"cardPreviews.video">
+) => ({
+  cardId: card.id,
+  mime: card.mimeType ?? null,
+  unsupported: t("unsupported"),
+  url,
+});

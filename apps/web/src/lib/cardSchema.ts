@@ -1,5 +1,5 @@
 import { Schema } from "effect";
-import type { CardHighlight } from "@/hooks/cardHighlights";
+import type { CardHighlight } from "./cardHighlights";
 import type { ClientCard } from "./cardTypes";
 
 /** An opened card, for a component's `props`. */

@@ -25,15 +25,18 @@ const renderMarkdownFile = async (source: string) => {
     fileUrl,
   });
   return renderMarkup(
-    <FileTextPreview
-      fileUrl={fileUrl}
-      format={{ preview: "markdown" } as never}
+    <EffectView
+      component={FileTextPreview}
+      props={fileTextProps({
+        fileUrl,
+        format: { preview: "markdown" } as never,
+      })}
     />
   );
 };
 
 const { EffectView } = await import("@/components/ui/EffectView");
-const { FileTextPreview } = await import("../FileTextPreview");
+const { FileTextPreview, fileTextProps } = await import("../FileTextPreview");
 const { SourceCode } = await import("../SourceCode");
 const { loadFileTextPreview, prefetchFileTextPreview } = await import(
   "../fileTextPreviewCache"

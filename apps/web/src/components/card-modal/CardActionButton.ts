@@ -13,11 +13,18 @@ import {
   FolderPlus,
   Heart,
   LoaderCircle,
+  Maximize2,
   Pencil,
   X,
 } from "vadivam";
 import { Icon } from "@/components/ui/Icon";
-import { ariaKeyShortcut } from "@/lib/keyboardShortcuts";
+import { kbdGroup } from "@/components/ui/parts";
+import {
+  tooltipArrow,
+  tooltipPopup,
+  tooltipPositioner,
+} from "@/components/ui/tooltipStyles";
+import { ariaKeyShortcut, platformKey } from "@/lib/keyboardShortcuts";
 
 const icons = {
   open: ArrowUpRight,
@@ -30,6 +37,7 @@ const icons = {
   folder: FolderPlus,
   editLink: Pencil,
   close: X,
+  focus: Maximize2,
 };
 const Message = UiSchema.TaggedEnum({
   Activate: {},
@@ -47,11 +55,15 @@ const Props = Schema.Struct({
     "folder",
     "editLink",
     "close",
+    "focus",
   ]),
   label: Schema.String,
   caption: Schema.optional(Schema.String),
   text: Schema.optional(Schema.String),
-  shortcut: Schema.optional(Schema.String),
+  /** One key, or the keys pressed together. */
+  shortcut: Schema.optional(
+    Schema.Union([Schema.String, Schema.Array(Schema.String)])
+  ),
   pressed: Schema.optional(Schema.Boolean),
   disabled: Schema.optional(Schema.Boolean),
   busy: Schema.optional(Schema.Boolean),
@@ -75,13 +87,12 @@ export const ActionButton = Html.component({
   view: (h, open) => {
     const p = h.props;
     const icon = p.id === "done" && p.pressed ? CircleCheck : icons[p.id];
+    const keys = p.shortcut ? [p.shortcut].flat() : [];
     const button = h.button
       .attrs({
         type: "button",
         style: p.style,
-        "aria-keyshortcuts": p.shortcut
-          ? ariaKeyShortcut([p.shortcut])
-          : undefined,
+        "aria-keyshortcuts": keys.length ? ariaKeyShortcut(keys) : undefined,
         "aria-label": p.text ? undefined : p.label,
         "aria-pressed": ariaState(p.pressed),
         "aria-busy": ariaState(p.busy),
@@ -110,51 +121,35 @@ export const ActionButton = Html.component({
         RequestedClose: () => Message.Tip({ open: false }),
       },
       view: (tip) =>
-        h.div
-          .class("contents")
-          .children(
+        h.div.class("contents").children(
+          tip
+            .trigger(button)
+            .children(
+              p.id === "open" && p.text,
+              graphic,
+              p.id === "download" && p.text,
+              p.caption &&
+                h.span
+                  .attr("aria-hidden", "true")
+                  .class("max-w-full truncate text-[11px]")
+                  .children(p.caption)
+            ),
+          tip.positioner(h.div.class(tooltipPositioner)).children(
             tip
-              .trigger(button)
-              .children(
-                p.id === "open" && p.text,
-                graphic,
-                p.id === "download" && p.text,
-                p.caption &&
-                  h.span
-                    .attr("aria-hidden", "true")
-                    .class("max-w-full truncate text-[11px]")
-                    .children(p.caption)
-              ),
-            tip
-              .positioner(
-                h.div.class("m-0 overflow-visible border-0 bg-transparent p-0")
+              .popup(
+                h.div.attr("data-slot", "tooltip-content").class(tooltipPopup)
               )
               .children(
-                tip
-                  .popup(
-                    h.div
-                      .attr("data-slot", "tooltip-content")
-                      .class(
-                        "bg-foreground text-background flex w-fit origin-(--transform-origin) items-center gap-2 rounded-md px-3 py-1.5 text-xs text-balance transition-[opacity,scale] data-starting-style:scale-95 data-starting-style:opacity-0 data-ending-style:scale-95 data-ending-style:opacity-0"
-                      )
-                  )
-                  .children(
-                    p.label,
-                    p.shortcut &&
-                      h.kbd
-                        .attrs({ "aria-hidden": "true", "data-slot": "kbd" })
-                        .class(
-                          "bg-muted text-muted-foreground pointer-events-none inline-flex h-5 w-fit min-w-5 items-center justify-center rounded-sm border px-1 font-sans text-[11px] leading-none font-medium select-none"
-                        )
-                        .children(p.shortcut),
-                    tip.arrow(
-                      h.div.class(
-                        "bg-foreground z-50 size-2.5 rotate-45 rounded-[2px] data-[side=bottom]:-top-1 data-[side=left]:-right-1 data-[side=right]:-left-1 data-[side=top]:-bottom-1"
-                      )
-                    )
-                  )
+                p.label,
+                keys.length > 0 &&
+                  kbdGroup(
+                    h,
+                    keys.map((key) => platformKey(key))
+                  ),
+                tip.arrow(h.div.class(tooltipArrow))
               )
-          ),
+          )
+        ),
     });
   },
 });

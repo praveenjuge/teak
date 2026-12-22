@@ -2,16 +2,14 @@ import { useTranslations } from "@teak/i18n/react";
 import { captureEvent } from "@teak/shared/analytics";
 import { Effect } from "effect";
 import { useId, useMemo, useRef, useState } from "react";
-import { createPortal } from "react-dom";
-import type {
-  HighlightJump,
-  ReaderHighlightControls,
-} from "@/components/card-previews/ArticleReader";
+import { flushSync } from "react-dom";
+import type { ReaderRequest } from "@/components/card-previews/ArticleReader";
+import type { Jump } from "@/components/card-previews/readerMarks";
 import { EffectView } from "@/components/ui/EffectView";
 import { toast } from "@/components/ui/toast";
-import type { CardHighlightsControl } from "@/hooks/useCardHighlights";
+import type { CardHighlight } from "@/lib/cardHighlights";
 import type { ClientCard, GetCurrentValue } from "@/lib/cardTypes";
-import { after, fire, listen, resource, useScoped } from "@/lib/scoped";
+import { after, listen, resource, useScoped } from "@/lib/scoped";
 import type { CardSaveState } from "../../hooks/useCardModal";
 import { useIsMobile } from "../../hooks/useIsMobile";
 import type { LinkThumbnailControl } from "../../hooks/useLinkThumbnail";
@@ -30,7 +28,6 @@ import { claimPaste } from "../providers/fileDropZone";
 import type { CardLinkOptions } from "../text-editor/types";
 import { CardDialog, type CardDialogEvent } from "./CardDialog";
 import type { CardBacklinks } from "./CardPanel";
-import { CardStageMain, useStageView } from "./CardStage";
 import { openOriginStyle, useCardModalFrameClass } from "./cardModalFrame";
 import { escapeClosesOverTooltip } from "./cardModalKeys";
 import { emptiedContentNotice } from "./cardModalText";
@@ -38,6 +35,7 @@ import { type SavePdfControl, useCardCommands } from "./useCardCommands";
 import { useCardSteps } from "./useCardSteps";
 import { EMPTY_CONTENT_TOAST_ID, useLeaveGuard } from "./useLeaveGuard";
 import { useSaveStatus } from "./useSaveStatus";
+import { useStageView } from "./useStageView";
 
 const AUTOSAVE_DELAY_MS = 800;
 const NO_HIGHLIGHTS: never[] = [];
@@ -51,7 +49,8 @@ interface CardModalProps {
   downloadFile: () => void;
   getCurrentValue: GetCurrentValue;
   hasUnsavedChanges: boolean;
-  highlights?: CardHighlightsControl;
+  /** The link's highlights, once they load. */
+  highlights?: readonly CardHighlight[];
   isDownloading?: boolean;
   isReprocessing?: boolean;
   linkThumbnail?: LinkThumbnailControl;
@@ -123,21 +122,35 @@ export function CardModal({
   const contentRef = useRef<HTMLElement>(null);
   const isMobile = useIsMobile();
   const id = useId();
-  const stageId = `${id}-stage`;
-  const [stageElement, setStageElement] = useState<HTMLElement | null>(null);
+  const [ready, setReady] = useState(false);
   const placeFocusBack = useDialogReturnFocus(open);
 
   const saveStatus = useSaveStatus(saveState);
   const stage = useStageView(card, open);
   const frameClass = useCardModalFrameClass(card);
-  const readerControls = useRef<ReaderHighlightControls | null>(null);
-  const [highlightJump, setHighlightJump] = useState<HighlightJump | null>(
+  const readerBusy = useRef<boolean>(false);
+  const [readerRequest, setReaderRequest] = useState<
+    typeof ReaderRequest.Type | null
+  >(null);
+  const askReader = (kind: (typeof ReaderRequest.Type)["kind"]) =>
+    setReaderRequest((last) => ({ kind, seq: (last?.seq ?? 0) + 1 }));
+  /** Puts away a selected passage or an open note, if there is one. */
+  const dismissInReader = () => {
+    const { current: busy } = readerBusy;
+    if (busy) {
+      askReader("dismiss");
+    }
+    return busy;
+  };
+  const [highlightJump, setHighlightJump] = useState<typeof Jump.Type | null>(
     null
   );
   const readingCard = stage.view === "read" ? card?.id : undefined;
   useScoped(
     () =>
       Effect.sync(() => {
+        readerBusy.current = false;
+        setReaderRequest(null);
         if (!readingCard) {
           setHighlightJump(null);
         }
@@ -246,9 +259,11 @@ export function CardModal({
   // for itself. Window capture runs before every layer's own listener, so
   // here one Escape does what the dialog's own Escape does.
   const escapeRef = useRef(handleClose);
+  const dismissRef = useRef(dismissInReader);
   useScoped(() =>
     Effect.sync(() => {
       escapeRef.current = handleClose;
+      dismissRef.current = dismissInReader;
     })
   );
   useScoped(() => {
@@ -266,7 +281,7 @@ export function CardModal({
       }
       event.preventDefault();
       event.stopPropagation();
-      if (!readerControls.current?.dismiss()) {
+      if (!dismissRef.current()) {
         void escapeRef.current();
       }
     };
@@ -319,6 +334,7 @@ export function CardModal({
     copyImage,
     downloadFile,
     getCurrentValue,
+    highlightSelection: () => askReader("highlight"),
     isDownloading,
     isMobile,
     isReprocessing,
@@ -326,7 +342,6 @@ export function CardModal({
     onReprocess,
     openFolders: () => setNested("folders"),
     openLink,
-    readerControls,
     runAction,
     savePdf,
     stage,
@@ -340,30 +355,24 @@ export function CardModal({
     },
   });
   useScoped(() => {
-    const dialog = stageElement && document.getElementById(id);
+    const dialog = ready && document.getElementById(id);
     return dialog ? listen(dialog, "keydown", keyDown) : Effect.void;
-  }, [stageElement, id, keyDown]);
+  }, [ready, id, keyDown]);
 
   const onDialogEvent = (event: CardDialogEvent) => {
     switch (event._tag) {
       case "Ready":
         contentRef.current = document.getElementById(id);
-        stage.scrollerRef.current =
-          contentRef.current?.querySelector("[data-card-scroller]") ?? null;
-        setStageElement(document.getElementById(stageId));
+        setReady(true);
         break;
       case "RequestedClose":
-        if (
-          event.reason !== "escape-key" ||
-          !readerControls.current?.dismiss()
-        ) {
+        if (event.reason !== "escape-key" || !dismissInReader()) {
           void handleClose();
         }
         break;
       case "Closed":
         contentRef.current = null;
-        stage.scrollerRef.current = null;
-        setStageElement(null);
+        setReady(false);
         if (!(card && returnFocus?.(card.id))) {
           placeFocusBack();
         }
@@ -389,6 +398,28 @@ export function CardModal({
       case "PickedTag":
         onTagClick?.(event.tag);
         break;
+      case "ChangedContent":
+        // A key pressed right after an edit must act on the edited card.
+        flushSync(() => editContent(event.value));
+        break;
+      case "Saved":
+        void saveChanges();
+        break;
+      case "OpenedCard":
+        guardedCardLinks?.onOpenCard?.(event.id);
+        break;
+      case "PickedView":
+        stage.setView(event.view);
+        break;
+      case "ReaderBusy":
+        readerBusy.current = event.busy;
+        break;
+      case "Retried":
+        onReprocess?.();
+        break;
+      case "DroppedImage":
+        imageControl?.replace(event.file, "drop");
+        break;
       case "PickedImage":
         imageControl?.replace(event.file, "pick");
         break;
@@ -404,15 +435,6 @@ export function CardModal({
       case "Jumped":
         jumpToHighlight(event.id);
         break;
-      case "Removed": {
-        const removed = highlights?.highlights?.find(
-          (highlight) => highlight.id === event.id
-        );
-        if (highlights && removed) {
-          fire(highlights.remove(removed));
-        }
-        break;
-      }
       case "OpenedBacklink":
         captureEvent("card_backlink_opened");
         void goTo(() => onOpenCard?.(event.id));
@@ -447,7 +469,7 @@ export function CardModal({
                     card.type === "link" && card.url && !card.isDeleted
                   ),
                   canJump: stage.available,
-                  highlights: highlights?.highlights ?? NO_HIGHLIGHTS,
+                  highlights: highlights ?? NO_HIGHLIGHTS,
                   image: imageControl
                     ? {
                         busy: imageControl.isBusy,
@@ -458,34 +480,29 @@ export function CardModal({
                   summary: getCurrentValue("aiSummary") ?? null,
                 },
                 saveStatus,
+                stage: {
+                  canReplaceImage: Boolean(imageControl),
+                  canRetry: Boolean(onReprocess && !card.isDeleted),
+                  card,
+                  cardLinks: guardedCardLinks,
+                  content: getCurrentValue("content") ?? "",
+                  highlights:
+                    card.type === "link" && !card.isDeleted
+                      ? (highlights ?? NO_HIGHLIGHTS)
+                      : null,
+                  jump: highlightJump,
+                  request: readerRequest,
+                  retrying: Boolean(isReprocessing),
+                  uploadingPreviewUrl:
+                    imageControl?.uploadingPreviewUrl ?? null,
+                  view: stage.view,
+                },
                 steps: { next: hasNext, previous: hasPrevious },
                 title: getCurrentValue("metadataTitle") ?? null,
               }
             : null,
-          stageId,
         }}
       />
-      {card && stageElement
-        ? createPortal(
-            <CardStageMain
-              card={card}
-              cardLinks={guardedCardLinks}
-              getCurrentValue={getCurrentValue}
-              highlightJump={highlightJump}
-              highlights={highlights}
-              isReprocessing={isReprocessing}
-              onReprocess={onReprocess}
-              readerControls={readerControls}
-              saveChanges={() => {
-                void saveChanges();
-              }}
-              stage={stage}
-              thumbnail={linkThumbnail}
-              updateContent={editContent}
-            />,
-            stageElement
-          )
-        : null}
       <ConfirmDialog
         confirmLabel={tDialog("confirm")}
         description={tDialog("description")}

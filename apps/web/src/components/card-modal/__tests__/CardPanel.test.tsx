@@ -1,7 +1,9 @@
 import { afterEach, expect, mock, test } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
+import { Effect } from "effect";
+import * as Component from "effect/ui/Component";
 import type { Root } from "react-dom/client";
-import type { CardHighlight } from "@/hooks/cardHighlights";
+import type { CardHighlight } from "@/lib/cardHighlights";
 import type { ClientCard } from "@/lib/cardTypes";
 
 if (!GlobalRegistrator.isRegistered) {
@@ -15,6 +17,9 @@ const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
 const transport = await createAppTransport();
 const { EffectView } = await import("@/components/ui/EffectView");
 const { CardPanel } = await import("../CardPanel");
+const { highlightsWith } = await import("../../card-previews/__tests__/views");
+const remove = mock((_highlight: CardHighlight) => Effect.void);
+const Panel = CardPanel.pipe(Component.provide(highlightsWith({ remove })));
 
 let root: Root | undefined;
 
@@ -50,7 +55,7 @@ const show = async (
     root?.render(
       <transport.Provider>
         <EffectView
-          component={CardPanel}
+          component={Panel}
           onEmit={onEmit}
           props={{
             addedInHeader: false,
@@ -168,7 +173,8 @@ test("Escape restores the first highlight trigger and the second menu removes on
   await act(() =>
     document.querySelector<HTMLElement>('[role="menuitem"]')?.click()
   );
-  expect(onEmit.mock.calls).toEqual([[{ _tag: "Removed", id: "b" }]]);
+  expect(remove.mock.calls.map(([{ id }]) => id)).toEqual(["b"]);
+  expect(onEmit).not.toHaveBeenCalled();
 });
 
 test("in Trash only anchored quotes can be opened and none can be removed", async () => {

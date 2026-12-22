@@ -1,5 +1,4 @@
 import type { TeakTranslator } from "@teak/i18n";
-import { useTranslations } from "@teak/i18n/react";
 import {
   type FileFormat,
   type FileKind,
@@ -9,16 +8,13 @@ import { Schema } from "effect";
 import * as Html from "effect/ui/html/Html";
 import { Archive, Code, ExternalLink, File, FileText } from "vadivam";
 import { buttonVariants } from "@/components/ui/buttonVariants";
-import { EffectView } from "@/components/ui/EffectView";
 import { Icon } from "@/components/ui/Icon";
+import { OpenedCard } from "@/lib/cardSchema";
 import type { ClientCard } from "@/lib/cardTypes";
-import { FileTextPreview } from "./FileTextPreview";
+import { I18n } from "@/lib/i18n";
+import { FileTextPreview, fileTextProps } from "./FileTextPreview";
 import { previewsAsText } from "./fileTextPreviewCache";
 import { MEDIA_LOADING_CLASS } from "./ImagePreview";
-
-interface DocumentPreviewProps {
-  card: ClientCard;
-}
 
 const previewFactLabels = (
   card: ClientCard,
@@ -138,91 +134,79 @@ const Pdf = Html.component({
     ),
 });
 
-const FileHeader = Html.component({
-  name: "FileHeader",
-  props: Schema.Struct({
-    name: Schema.String,
-    kind: Schema.String,
-    description: Schema.String,
-    url: Schema.NullOr(Schema.String),
-    open: Schema.String,
-  }),
+/** A PDF in the browser's own viewer, or a file's facts over its text. */
+export const DocumentPreview = Html.component({
+  name: "DocumentPreview",
+  props: Schema.Struct({ card: OpenedCard }),
   model: Schema.Null,
   message: Schema.Never,
+  reads: { i18n: I18n },
 }).make({
   init: () => null,
   update: () => null,
   view: (h) => {
-    const p = h.props;
-    return h.div
-      .class("flex items-center gap-3 rounded-xl border p-4")
-      .children(
-        Icon(h, iconForKind(p.kind), {
-          class: "text-muted-foreground size-5 shrink-0",
-        }),
-        h.div
-          .class("min-w-0 flex-1")
-          .children(
-            h.p.class("truncate font-medium").children(p.name),
-            h.p.class("text-muted-foreground text-xs").children(p.description)
-          ),
-        p.url &&
-          h.a
-            .attrs({
-              href: p.url,
-              rel: "noopener noreferrer",
-              target: "_blank",
-              "data-slot": "button",
-            })
-            .class(buttonVariants({ size: "sm", variant: "outline" }))
-            .children(
-              Icon(h, ExternalLink).attr("data-icon", "inline-start"),
-              p.open
-            )
+    const { card } = h.props;
+    const { i18n } = h.reads;
+    const t = i18n.t("cardPreviews.document");
+    const fileName = card.fileName || card.content || t("untitled");
+    const { fileUrl } = card;
+    const format = inferFileFormat({
+      fileName,
+      mimeType: card.mimeType || "",
+    });
+    if (format?.preview === "pdf" && fileUrl) {
+      return h.div.class("contents").children(
+        Pdf(h, {
+          key: fileUrl,
+          props: { title: fileName, url: fileUrl },
+        })
       );
+    }
+    const facts = [
+      documentKindLabel(
+        format,
+        card.fileKind ?? undefined,
+        i18n.t("cardPreviews.document.kinds")
+      ),
+      ...previewFactLabels(card, i18n.t("cardPreviews.document.facts")),
+    ].filter(Boolean);
+    return h.div.class("flex h-full flex-col gap-4").children(
+      h.div
+        .key("file")
+        .class("flex items-center gap-3 rounded-xl border p-4")
+        .children(
+          Icon(h, iconForKind(format?.kind ?? card.fileKind ?? ""), {
+            class: "text-muted-foreground size-5 shrink-0",
+          }),
+          h.div
+            .class("min-w-0 flex-1")
+            .children(
+              h.p.class("truncate font-medium").children(fileName),
+              h.p
+                .class("text-muted-foreground text-xs")
+                .children(facts.join(" · ") || t("file"))
+            ),
+          fileUrl &&
+            h.a
+              .attrs({
+                href: fileUrl,
+                rel: "noopener noreferrer",
+                target: "_blank",
+                "data-slot": "button",
+              })
+              .class(buttonVariants({ size: "sm", variant: "outline" }))
+              .children(
+                Icon(h, ExternalLink).attr("data-icon", "inline-start"),
+                t("openFile")
+              )
+        ),
+      fileUrl &&
+        format &&
+        previewsAsText(format) &&
+        FileTextPreview(h, {
+          key: "text",
+          props: fileTextProps({ cardId: card.id, fileUrl, format }),
+        })
+    );
   },
 });
-
-export function DocumentPreview({ card }: DocumentPreviewProps) {
-  const t = useTranslations("cardPreviews.document");
-  const tFacts = useTranslations("cardPreviews.document.facts");
-  const tKinds = useTranslations("cardPreviews.document.kinds");
-  const fileName = card.fileName || card.content || t("untitled");
-  const mimeType = card.mimeType || "";
-  const fileUrl = card.fileUrl;
-  const format = inferFileFormat({ fileName, mimeType });
-
-  if (format?.preview === "pdf" && fileUrl) {
-    return (
-      <EffectView
-        component={Pdf}
-        key={fileUrl}
-        props={{ url: fileUrl, title: fileName }}
-      />
-    );
-  }
-  const description =
-    [
-      documentKindLabel(format, card.fileKind ?? undefined, tKinds),
-      ...previewFactLabels(card, tFacts),
-    ]
-      .filter(Boolean)
-      .join(" · ") || t("file");
-  return (
-    <div className="flex h-full flex-col gap-4">
-      <EffectView
-        component={FileHeader}
-        props={{
-          name: fileName,
-          kind: format?.kind ?? card.fileKind ?? "",
-          description,
-          url: fileUrl ?? null,
-          open: t("openFile"),
-        }}
-      />
-      {fileUrl && format && previewsAsText(format) ? (
-        <FileTextPreview cardId={card.id} fileUrl={fileUrl} format={format} />
-      ) : null}
-    </div>
-  );
-}

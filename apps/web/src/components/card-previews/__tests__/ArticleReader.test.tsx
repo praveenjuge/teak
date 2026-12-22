@@ -11,7 +11,8 @@ const renderMarkup = (node: ReactNode) =>
     ""
   );
 
-const { ArticleReader } = await import("../ArticleReader");
+const { makeReader } = await import("./views");
+const Reader = makeReader();
 const { articleReaderState } = await import("../articleReaderState");
 const { prefetchFileTextPreview } = await import("../fileTextPreviewCache");
 
@@ -81,7 +82,7 @@ const card = (fields: Record<string, unknown> = {}) =>
   }) as never;
 
 const render = (props: Record<string, unknown> = {}) =>
-  renderMarkup(<ArticleReader card={card()} {...props} />);
+  renderMarkup(<Reader card={card()} {...props} />);
 
 describe("ArticleReader", () => {
   test("maps teak-image references to signed URLs, with captions, and drops unknown ones", async () => {

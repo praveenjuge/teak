@@ -1,5 +1,4 @@
 import type { TeakTranslator } from "@teak/i18n";
-import { useTranslations } from "@teak/i18n/react";
 import { Effect, Schema } from "effect";
 import * as Component from "effect/ui/Component";
 import * as Html from "effect/ui/html/Html";
@@ -12,12 +11,7 @@ import {
   refreshable,
   refreshed,
 } from "@/components/media/freshMedia";
-import { EffectView } from "@/components/ui/EffectView";
 import type { ClientCard } from "@/lib/cardTypes";
-
-interface ImagePreviewProps {
-  card: ClientCard;
-}
 
 const TALL_IMAGE_RATIO = 1.5;
 
@@ -48,7 +42,7 @@ const checkLoaded = Mount.make(
       node.complete && node.naturalWidth > 0 ? Loaded.make({}) : Component.noop
     )
 );
-const Picture = Html.component({
+export const ImagePreview = Html.component({
   name: "ImagePreview",
   props: Schema.Struct({
     cardId: Schema.String,
@@ -143,8 +137,3 @@ export const imagePreviewProps = (
     unavailable: card.fileName || t("unavailable"),
   };
 };
-
-export function ImagePreview({ card }: ImagePreviewProps) {
-  const t = useTranslations("cardPreviews.image");
-  return <EffectView component={Picture} props={imagePreviewProps(card, t)} />;
-}

@@ -3,7 +3,7 @@ import { Effect, Queue, Schema, Stream } from "effect";
 import * as Mount from "effect/ui/Mount";
 import * as UiSchema from "effect/ui/UiSchema";
 import { toast } from "@/components/ui/toast";
-import type { CardHighlight } from "@/hooks/cardHighlights";
+import type { CardHighlight } from "@/lib/cardHighlights";
 import {
   after,
   inNextFrame,

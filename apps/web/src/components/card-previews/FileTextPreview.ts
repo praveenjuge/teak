@@ -3,7 +3,6 @@ import type { FileFormat } from "@teak/shared/fileFormats";
 import { Schema } from "effect";
 import * as Html from "effect/ui/html/Html";
 import type { Token } from "marked";
-import { EffectView } from "@/components/ui/EffectView";
 import { skeleton } from "@/components/ui/parts";
 import { I18n } from "@/lib/i18n";
 import { textPreviewKey } from "./fileTextPreviewCache";
@@ -21,7 +20,7 @@ import { SourceCode } from "./SourceCode";
 
 const FINAL_NEWLINE = /\n$/u;
 
-const markdownBody = <M,>(h: Html.H<M>, tokens: Token[]) => {
+const markdownBody = <M>(h: Html.H<M>, tokens: Token[]) => {
   const options: MarkdownRenderOptions<M> = {
     codeBlock: ({ code, key, language }) =>
       language
@@ -45,7 +44,8 @@ const SKELETON_LINES = [
   "h-4 w-3/4",
 ];
 
-const FileText = Html.component({
+/** A Markdown or source file's text, as a page or as code. */
+export const FileTextPreview = Html.component({
   name: "FileText",
   props: Schema.Struct({
     cacheKey: Schema.String,
@@ -121,8 +121,7 @@ const FileText = Html.component({
   },
 });
 
-/** A Markdown or source file's text, as a page or as code. */
-export function FileTextPreview({
+export const fileTextProps = ({
   cardId,
   fileUrl,
   format,
@@ -130,16 +129,9 @@ export function FileTextPreview({
   cardId?: string;
   fileUrl: string;
   format: FileFormat;
-}) {
-  return (
-    <EffectView
-      component={FileText}
-      props={{
-        cacheKey: textPreviewKey({ cardId, fileUrl }),
-        fileUrl,
-        language: format.language ?? null,
-        markdown: format.preview === "markdown",
-      }}
-    />
-  );
-}
+}) => ({
+  cacheKey: textPreviewKey({ cardId, fileUrl }),
+  fileUrl,
+  language: format.language ?? null,
+  markdown: format.preview === "markdown",
+});
