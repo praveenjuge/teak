@@ -59,9 +59,9 @@ const FocusTip = Component.lazy("ShortcutTip", () =>
 
 const TIP_DELAY_MS = 300;
 
-const Draft = UiAtom.share(draftAtom, { name: "Draft" });
-const State = UiAtom.share(composerAtom, { name: "Composer" });
-const Account = UiAtom.share(accountAtom, { name: "ComposerAccount" });
+export const Draft = UiAtom.share(draftAtom, { name: "Draft" });
+export const State = UiAtom.share(composerAtom, { name: "Composer" });
+export const Account = UiAtom.share(accountAtom, { name: "ComposerAccount" });
 
 const OpenCardSchema = Schema.declare(
   (value: unknown): value is OpenCard => typeof value === "function"
@@ -99,7 +99,7 @@ const Message = UiSchema.TaggedEnum({
   TipDue: {},
 });
 
-class SubmitDraft extends Command.Service<SubmitDraft>()(
+export class SubmitDraft extends Command.Service<SubmitDraft>()(
   "composer/SubmitDraft",
   { args: { onOpenCard: Schema.optional(OpenCardSchema) } }
 ) {
@@ -111,7 +111,7 @@ class SubmitDraft extends Command.Service<SubmitDraft>()(
   );
 }
 
-class ShowUpgrade extends Command.Service<ShowUpgrade>()(
+export class ShowUpgrade extends Command.Service<ShowUpgrade>()(
   "composer/ShowUpgrade",
   { args: {} }
 ) {
@@ -140,9 +140,12 @@ class UploadPasted extends Command.Service<UploadPasted>()(
   );
 }
 
-class TellShown extends Command.Service<TellShown>()("composer/TellShown", {
-  args: {},
-}) {
+export class TellShown extends Command.Service<TellShown>()(
+  "composer/TellShown",
+  {
+    args: {},
+  }
+) {
   static readonly layer = this.toLayer(withApp(() => composerShown));
 }
 
@@ -169,7 +172,7 @@ const WaitForTip = Command.make("WaitForTip", {}, () =>
  * and the fullscreen editor, while the app is idle instead, so a note can
  * still be written after the connection drops.
  */
-const Show = Mount.make("Show", {}, () =>
+export const Show = Mount.make("Show", {}, () =>
   whenIdle(
     Effect.all(
       [
@@ -187,7 +190,7 @@ const Show = Mount.make("Show", {}, () =>
 );
 
 /** Says when the account, or a pasted list of links, changes what fits. */
-const WatchRoom = Mount.makeStream(
+export const WatchRoom = Mount.makeStream(
   "WatchRoom",
   {
     args: {

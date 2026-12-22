@@ -106,8 +106,8 @@ export const draw = <
   },
 });
 
-// A view with no store runs no command that asks for one.
-const servicesOf = (store: AppStore | undefined): Services =>
+/** What the app gives its views; one with no store runs no command that asks for it. */
+export const servicesOf = (store: AppStore | undefined): Services =>
   Context.make(
     AtomRegistry.AtomRegistry,
     store?.registry ?? AtomRegistry.make()

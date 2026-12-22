@@ -39,7 +39,7 @@ export interface ComposerState {
   readonly shown: boolean;
 }
 
-const EMPTY: ComposerState = {
+export const EMPTY_COMPOSER: ComposerState = {
   content: "",
   draftStored: true,
   focusPending: false,
@@ -54,7 +54,7 @@ const EMPTY: ComposerState = {
  * The composer's state, shared by every composer the library draws (in the
  * grid, or alone in an empty library), so a draft outlives any of them.
  */
-export const composerAtom = Atom.make(EMPTY).pipe(Atom.keepAlive);
+export const composerAtom = Atom.make(EMPTY_COMPOSER).pipe(Atom.keepAlive);
 
 const change = (update: (now: ComposerState) => Partial<ComposerState>) =>
   Atom.update(composerAtom, (now) => ({ ...now, ...update(now) }));
@@ -255,7 +255,7 @@ const warnBeforeLeaving = Atom.toStream(wouldLose).pipe(
 
 /** Keeps the composer's state for as long as the signed-in app is open. */
 export const runComposer = Effect.gen(function* () {
-  yield* Effect.addFinalizer(() => Atom.set(composerAtom, EMPTY));
+  yield* Effect.addFinalizer(() => Atom.set(composerAtom, EMPTY_COMPOSER));
   yield* Effect.forEach(
     [followAccount, followPastes, warnBeforeLeaving],
     (follow) => Effect.forkScoped(follow),
