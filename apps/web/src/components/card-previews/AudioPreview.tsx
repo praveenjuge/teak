@@ -29,7 +29,7 @@ import {
   AUDIO_WAVE_DETAIL_BARS,
   getWaveformBarHeights,
   isWaveformBars,
-} from "../cards/previews/AudioWavePreview";
+} from "../cards/audioWaveBars";
 
 interface AudioPreviewProps {
   card: ClientCard;
