@@ -21,7 +21,14 @@ import { accountQueries } from "@/lib/queries/account";
 import { buttonVariants } from "../ui/buttonVariants";
 import { Confirmation } from "../ui/Confirmation";
 import { Icon } from "../ui/Icon";
-import { dataRow, iconTile, settingsCard, spinner } from "./settingsView";
+import {
+  dataRow,
+  iconTile,
+  listSkeleton,
+  neighborOf,
+  settingsCard,
+  spinner,
+} from "./settingsView";
 
 const API_DOCS_URL = "https://teakvault.com/docs/api";
 const UNNAMED = ["", "API Keys", "Default API key"];
@@ -231,6 +238,8 @@ const Model = Schema.Struct({
   /** The server's time zone isn't the browser's: dates wait for the page. */
   live: Schema.Boolean,
   name: Schema.String,
+  /** The key whose row focus goes to once `busy` is revoked. */
+  next: Schema.NullOr(Schema.String),
   /** Revoked here, so gone at once, before the list is read again. */
   revoked: Schema.Array(Schema.String),
 });
@@ -467,24 +476,6 @@ function keyList(
   );
 }
 
-function skeleton(h: H, label: string) {
-  const bar = (width: string) =>
-    h.span.class("bg-muted block h-3 animate-pulse rounded-full", width);
-  const row = () =>
-    h.div
-      .class("flex items-center gap-3 px-4 py-3")
-      .children(
-        h.span.class("bg-muted size-7 shrink-0 animate-pulse rounded-lg"),
-        h.span.class("flex-1 space-y-2").children(bar("w-2/5"), bar("w-1/4"))
-      );
-  return h.div
-    .attrs({ "aria-busy": "true", role: "status" })
-    .children(
-      h.span.class("sr-only").children(label),
-      h.div.attr("aria-hidden", "true").class("divide-y").children(row(), row())
-    );
-}
-
 /** API keys: make one, see its secret once, regenerate or revoke it. */
 export const ApiKeysSection = Html.component({
   name: "ApiKeys",
@@ -500,6 +491,7 @@ export const ApiKeysSection = Html.component({
       feedback: null,
       live: false,
       name: "",
+      next: null,
       revoked: [],
     }),
     update: {
@@ -524,9 +516,13 @@ export const ApiKeysSection = Html.component({
           return $.model;
         }
         const id = asked._tag === "RevokeAll" ? "all" : asked.id;
-        return $.evolve({ asking: false, busy: id, feedback: null }).run(
-          writeOf(asked)
-        );
+        const keys = keysLeft(dataOf($.reads.keys), $.model.revoked) ?? [];
+        return $.evolve({
+          asking: false,
+          busy: id,
+          feedback: null,
+          next: neighborOf(keys, id)?.id ?? null,
+        }).run(writeOf(asked));
       },
       Created: ($) =>
         $.evolve({ busy: null, feedback: "keyCreated", name: "" }),
@@ -534,17 +530,14 @@ export const ApiKeysSection = Html.component({
       Revoked: ($, { id }) => {
         // The row takes the focused button with it: go to the row that takes
         // its place, or to Create when none is left.
-        const before = keysLeft(dataOf($.reads.keys), $.model.revoked) ?? [];
-        const at = before.findIndex((key) => key.id === id);
-        const left = before.filter((key) => key.id !== id);
-        const next = left[Math.min(Math.max(at, 0), left.length - 1)];
+        const { next } = $.model;
         return $.evolve({
           busy: null,
           feedback: "keyRevoked",
           revoked: (ids) => [...ids, id],
         }).run(
           HtmlCommand.focus(
-            next ? revokeButton.at(next.id) : createButton,
+            next ? revokeButton.at(next) : createButton,
             () => Message.Moved()
           )
         );
@@ -583,7 +576,7 @@ export const ApiKeysSection = Html.component({
             )
             .children(t(feedback)),
         h.reads.reveals.map((reveal) => revealed(h, reveal, i18n)),
-        loading && skeleton(h, t("loading")),
+        loading && listSkeleton(h, t("loading")),
         keys?.length === 0 &&
           h.p
             .class("text-muted-foreground px-4 py-3 text-[13px] leading-5")
