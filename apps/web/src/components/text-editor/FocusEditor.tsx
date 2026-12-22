@@ -1,41 +1,11 @@
 import { useTranslations } from "@teak/i18n/react";
-import { Effect } from "effect";
-import { type RefObject, useCallback, useRef, useState } from "react";
-import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import type { RefObject } from "react";
+import { flushSync } from "react-dom";
+import { EffectView } from "@/components/ui/EffectView";
 import { toast } from "@/components/ui/toast";
-import { resource, useScoped } from "@/lib/scoped";
-import { useReturnFocus } from "../../hooks/useReturnFocus";
-import {
-  ariaKeyShortcut,
-  isFocusNoteKey,
-  SAVE_NOTE_KEYS,
-} from "../../lib/keyboardShortcuts";
-import { cn } from "../../lib/utils";
-import {
-  PRIMARY_BUTTON_KEYS_CLASS,
-  ShortcutKeys,
-} from "../shortcuts/ShortcutTooltip";
-import { MarkdownTextEditor } from "./MarkdownTextEditor";
+import { useDialogReturnFocus } from "../../hooks/useReturnFocus";
+import { FocusEditorView } from "./FocusEditorView";
 import type { CardLinkOptions } from "./types";
-import { countWords, formatWordCount } from "./wordCount";
-
-export function editorPopupOwnsEscape(
-  dialog: ParentNode,
-  active: Element | null
-): boolean {
-  return (
-    dialog.querySelector("[role='listbox'][data-editor-popup]") !== null ||
-    Boolean(active?.closest(".teak-editor-formatting"))
-  );
-}
-
-export const WORD_COUNT_IDLE_MS = 1000;
 
 export interface FocusEditorProps {
   canSave: boolean;
@@ -52,201 +22,47 @@ export interface FocusEditorProps {
   value: string;
 }
 
-export function FocusEditor({
-  canSave,
-  cardLinks,
-  disabled,
-  fallbackFocusRef,
-  onChange,
-  onRequestClose,
-  onSave,
-  open,
-  placeholder,
-  saveLabel,
-  title,
-  value,
-}: FocusEditorProps) {
-  const t = useTranslations("textEditor");
-  const tc = useTranslations("common");
-  const [isTyping, setIsTyping] = useState(false);
-  const [wordCount, setWordCount] = useState(0);
-  const [isCountShown, setIsCountShown] = useState(false);
-  const idleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const valueRef = useRef(value);
-  valueRef.current = value;
-  const typedValueRef = useRef<string | null>(null);
-  const returnFocus = useReturnFocus(open);
-  const contentRef = useRef<HTMLDivElement>(null);
-  const popupEscapeRef = useRef<Event | null>(null);
-
-  const scheduleWordCount = useCallback(() => {
-    if (idleTimerRef.current) {
-      clearTimeout(idleTimerRef.current);
-    }
-    idleTimerRef.current = setTimeout(() => {
-      setWordCount(countWords(valueRef.current));
-      setIsCountShown(true);
-    }, WORD_COUNT_IDLE_MS);
-  }, []);
-
-  useScoped(
-    () =>
-      resource(() => {
-        if (!open) {
-          setIsTyping(false);
-          setIsCountShown(false);
-          return;
-        }
-        scheduleWordCount();
-        return () => {
-          if (idleTimerRef.current) {
-            clearTimeout(idleTimerRef.current);
-          }
-        };
-      }),
-    [open, scheduleWordCount]
-  );
-
-  useScoped(
-    () =>
-      Effect.sync(() => {
-        if (!open) {
-          typedValueRef.current = null;
-          return;
-        }
-        if (value !== typedValueRef.current) {
-          setWordCount(countWords(value));
-        }
-      }),
-    [open, value]
-  );
-
-  const handleChange = (next: string) => {
-    typedValueRef.current = next;
-    setIsTyping(true);
-    setIsCountShown(false);
-    scheduleWordCount();
-    onChange(next);
-  };
-
-  const showChrome = () => setIsTyping(false);
-  const saveIfAllowed = () => {
-    if (canSave) {
-      void onSave();
-    }
-  };
-
+export function FocusEditor(props: FocusEditorProps) {
+  const t = useTranslations("textEditor.note");
+  const restore = useDialogReturnFocus(props.open);
   return (
-    <Dialog
-      onOpenChange={(nextOpen, details) => {
-        if (
-          details.reason === "escape-key" &&
-          details.event === popupEscapeRef.current
-        ) {
-          details.cancel();
-          return;
-        }
-        if (!nextOpen) {
-          onRequestClose();
+    <EffectView
+      component={FocusEditorView}
+      onEmit={(event) => {
+        switch (event._tag) {
+          case "Changed":
+            // Rendered before the next key, as in `MarkdownTextEditor`.
+            flushSync(() => props.onChange(event.markdown));
+            break;
+          case "Closed":
+            restore(props.fallbackFocusRef?.current);
+            break;
+          case "LimitExceeded":
+            toast.error(t("tooLarge"));
+            break;
+          case "OpenCard":
+            props.cardLinks?.onOpenCard?.(event.cardId);
+            break;
+          case "RequestedClose":
+            props.onRequestClose();
+            break;
+          case "Save":
+            void props.onSave();
+            break;
+          default:
+            break;
         }
       }}
-      open={open}
-    >
-      <DialogContent
-        className="fixed top-0 left-0 h-dvh w-dvw max-w-none translate-x-0! translate-y-0! transform-none overscroll-contain rounded-none! border-0 p-0 shadow-none sm:max-w-none"
-        data-focus-editor=""
-        finalFocus={() => returnFocus(fallbackFocusRef?.current)}
-        onKeyDown={(event) => {
-          if (!event.defaultPrevented && isFocusNoteKey(event.nativeEvent)) {
-            event.preventDefault();
-            onRequestClose();
-            return;
-          }
-          const target = event.target as HTMLElement | null;
-          if (!target?.closest("[contenteditable='true'], textarea")) {
-            showChrome();
-          }
-        }}
-        onKeyDownCapture={(event) => {
-          const dialog = contentRef.current;
-          popupEscapeRef.current =
-            event.key === "Escape" &&
-            dialog &&
-            editorPopupOwnsEscape(dialog, document.activeElement)
-              ? event.nativeEvent
-              : null;
-        }}
-        onPointerMove={showChrome}
-        ref={contentRef}
-        showCloseButton={false}
-      >
-        <DialogTitle className="sr-only">{title}</DialogTitle>
-        <DialogDescription className="sr-only">
-          {t("focus.description")}
-        </DialogDescription>
-
-        <div className="relative flex h-dvh w-full flex-col">
-          <div
-            className={cn(
-              "bg-background/90 absolute inset-x-0 top-0 z-20 flex items-center justify-between px-4 py-2 backdrop-blur transition-opacity duration-200 ease-out sm:px-6",
-              isTyping &&
-                "pointer-events-none opacity-0 [&_button]:pointer-events-auto"
-            )}
-            data-editor-avoid=""
-            data-focus-chrome={isTyping ? "hidden" : "visible"}
-          >
-            <Button
-              aria-keyshortcuts="Escape"
-              onClick={onRequestClose}
-              size="sm"
-              type="button"
-              variant="ghost"
-            >
-              {tc("close")}
-              <ShortcutKeys className="max-sm:hidden" keys={["Esc"]} />
-            </Button>
-            <Button
-              aria-keyshortcuts={ariaKeyShortcut(SAVE_NOTE_KEYS)}
-              disabled={!canSave}
-              onClick={saveIfAllowed}
-              size="sm"
-              type="button"
-            >
-              {saveLabel ?? tc("save")}
-              <ShortcutKeys
-                className={PRIMARY_BUTTON_KEYS_CLASS}
-                keys={SAVE_NOTE_KEYS}
-              />
-            </Button>
-          </div>
-
-          <MarkdownTextEditor
-            ariaLabel={t("note.contentLabel")}
-            autoFocus
-            cardLinks={cardLinks}
-            className="mx-auto h-full w-full max-w-3xl overflow-y-auto px-4 pt-14 pb-16 sm:px-6"
-            disabled={disabled}
-            minHeight="60vh"
-            onChange={handleChange}
-            onLimitExceeded={() => toast.error(t("note.tooLarge"))}
-            onOpenFullScreen={onRequestClose}
-            onSaveShortcut={saveIfAllowed}
-            placeholder={placeholder}
-            value={value}
-          />
-
-          <output
-            aria-live="off"
-            className={cn(
-              "text-muted-foreground pointer-events-none absolute right-4 bottom-3 text-xs tabular-nums transition-opacity duration-200 ease-out sm:right-6",
-              isCountShown ? "opacity-100" : "opacity-0"
-            )}
-            data-word-count={isCountShown ? "shown" : "hidden"}
-          >
-            {formatWordCount(wordCount, t)}
-          </output>
-        </div>
-      </DialogContent>
-    </Dialog>
+      props={{
+        canSave: props.canSave,
+        cardLinks: props.cardLinks,
+        disabled: props.disabled ?? false,
+        open: props.open,
+        placeholder: props.placeholder,
+        saveLabel: props.saveLabel,
+        title: props.title,
+        value: props.value,
+      }}
+    />
   );
 }

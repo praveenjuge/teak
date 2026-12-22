@@ -1,6 +1,4 @@
-import { useTranslations } from "@teak/i18n/react";
-import { cardTypes, isCardType } from "@teak/shared/constants";
-import { CARD_LIST_SORTS, CARD_ORDER_SORTS } from "@teak/shared/search/sort";
+import { isCardType } from "@teak/shared/constants";
 import { Schema } from "effect";
 import * as Html from "effect/ui/html/Html";
 import { Menu } from "effect/ui/kit/Menu";
@@ -15,11 +13,13 @@ import {
   SlidersHorizontal,
 } from "vadivam";
 import { buttonVariants } from "@/components/ui/buttonVariants";
-import { EffectView } from "@/components/ui/EffectView";
 import { Icon } from "@/components/ui/Icon";
+import {
+  tooltipArrow,
+  tooltipPopup,
+  tooltipPositioner,
+} from "@/components/ui/tooltipStyles";
 import { cardTypeIcons } from "@/lib/cardTypeIcons";
-import type { LibrarySort } from "@/lib/searchUrlState";
-import type { ViewMenuProps } from "./ViewMenu";
 
 const positioner = "m-0 overflow-visible border-0 bg-transparent p-0";
 const itemClass =
@@ -27,7 +27,6 @@ const itemClass =
 const checkClass =
   "pointer-events-none absolute left-2 flex size-3.5 items-center justify-center";
 const heading = "text-muted-foreground px-2 py-1.5 text-xs font-normal";
-const sortValues = [...CARD_LIST_SORTS, "revisit"] as const;
 const Message = UiSchema.TaggedEnum({
   Toggle: { open: Schema.Boolean },
   Pick: { value: Schema.String },
@@ -38,26 +37,29 @@ const Row = Schema.Struct({
   checked: Schema.Boolean,
   disabled: Schema.Boolean,
 });
-const Button = Html.component({
+export const ViewMenuProps = Schema.Struct({
+  label: Schema.String,
+  title: Schema.String,
+  show: Schema.String,
+  sort: Schema.String,
+  count: Schema.Number,
+  ordered: Schema.Boolean,
+  types: Schema.Array(Row),
+  sorts: Schema.Array(Row),
+  clear: Schema.NullOr(Schema.String),
+  save: Schema.NullOr(Schema.String),
+  empty: Schema.String,
+});
+
+/** Which card types show and in what order. `Pick` carries the row picked. */
+export const ViewMenu = Html.component({
   name: "ViewMenu",
-  props: Schema.Struct({
-    label: Schema.String,
-    title: Schema.String,
-    show: Schema.String,
-    sort: Schema.String,
-    count: Schema.Number,
-    ordered: Schema.Boolean,
-    types: Schema.Array(Row),
-    sorts: Schema.Array(Row),
-    clear: Schema.NullOr(Schema.String),
-    save: Schema.NullOr(Schema.String),
-    empty: Schema.String,
-  }),
+  props: ViewMenuProps,
   model: Schema.Boolean,
   message: Message,
   events: Message,
 }).make({
-  init: () => true,
+  init: () => false,
   update: ($, event) => (event._tag === "Toggle" ? event.open : $.emit(event)),
   view: (h, open) => {
     const p = h.props;
@@ -211,88 +213,11 @@ const Button = Html.component({
   },
 });
 
-export function ViewMenuControls({
-  activeTypes,
-  sort = "newest",
-  label,
-  onToggleType,
-  onClearTypes,
-  onSaveSearch,
-  onSortChange,
-  canSortByRelevance,
-  revisit,
-}: ViewMenuProps & { label: string }) {
-  const t = useTranslations("search.viewMenu");
-  const types = useTranslations("cards.types");
-  const order: LibrarySort[] = [
-    "newest",
-    "oldest",
-    ...CARD_ORDER_SORTS,
-    "shuffle",
-  ];
-  if (canSortByRelevance) {
-    order.unshift("relevance");
-  }
-  if (revisit) {
-    order.push("revisit");
-  }
-  return (
-    <EffectView
-      component={Button}
-      onEmit={(event) => {
-        if (event._tag !== "Pick") {
-          return;
-        }
-        const { value } = event;
-        if (isCardType(value)) {
-          onToggleType?.(value);
-        } else if (value === "clear") {
-          onClearTypes?.();
-        } else if (value === "save") {
-          onSaveSearch?.();
-        } else {
-          const next = sortValues.find((item) => item === value);
-          if (next) {
-            onSortChange?.(next);
-          }
-        }
-      }}
-      props={{
-        label,
-        title: t("label"),
-        show: t("show"),
-        sort: t("sort"),
-        count: activeTypes.length,
-        ordered: sort !== "newest" && sort !== "relevance",
-        types: onToggleType
-          ? cardTypes.map((value) => ({
-              value,
-              label: types(value),
-              checked: activeTypes.includes(value),
-              disabled: false,
-            }))
-          : [],
-        sorts: onSortChange
-          ? order.map((value) => ({
-              value,
-              label: t(`sorts.${value}`),
-              checked: sort === value,
-              disabled: value === "revisit" && revisit === "empty",
-            }))
-          : [],
-        clear: onClearTypes && activeTypes.length ? t("showAllTypes") : null,
-        save: onSaveSearch ? t("saveAsSmartFolder") : null,
-        empty: t("nothingToRevisit"),
-      }}
-    />
-  );
-}
-
 const DiceMessage = UiSchema.TaggedEnum({
   Show: { open: Schema.Boolean },
   Roll: {},
 });
-const Dice = Html.component({
+export const Reshuffle = Html.component({
   name: "Reshuffle",
   props: Schema.Struct({ label: Schema.String }),
   model: Schema.Boolean,
@@ -326,26 +251,12 @@ const Dice = Html.component({
             )
             .children(Icon(h, Dices, { class: "size-4" })),
           tip
-            .positioner(h.div.class(positioner))
+            .positioner(h.div.class(tooltipPositioner))
             .children(
               tip
-                .popup(
-                  h.div.class(
-                    "bg-foreground text-background rounded-md px-3 py-1.5 text-xs"
-                  )
-                )
-                .children(h.props.label)
+                .popup(h.div.class(tooltipPopup))
+                .children(h.props.label, tip.arrow(h.div.class(tooltipArrow)))
             )
         ),
     }),
 });
-export function ShuffleControl({ onReshuffle }: { onReshuffle: () => void }) {
-  const t = useTranslations("search.viewMenu");
-  return (
-    <EffectView
-      component={Dice}
-      onEmit={onReshuffle}
-      props={{ label: t("reshuffle") }}
-    />
-  );
-}

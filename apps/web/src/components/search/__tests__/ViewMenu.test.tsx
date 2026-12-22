@@ -8,30 +8,49 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 const { act } = await import("react");
 const { createRoot } = await import("react-dom/client");
 const { renderToStaticMarkup } = await import("react-dom/server");
-const { ViewMenu } = await import("../ViewMenu");
+const { SearchBar } = await import("../SearchBar");
+const { until } = await import("./until");
+
+const noop = () => undefined;
 
 test("the initial view shows saved filters and a checked order, and type changes keep the choices open", async () => {
   const host = document.body.appendChild(document.createElement("div"));
   const root = createRoot(host);
+  const trigger = () =>
+    host.querySelector<HTMLElement>('button[aria-haspopup="menu"]');
   const toggle = mock(() => undefined);
   const sort = mock(() => undefined);
   const view = (
-    <ViewMenu
-      activeTypes={["audio", "image"]}
+    <SearchBar
+      filterTags={["audio", "image"]}
+      hexFilters={[]}
+      hueFilters={[]}
+      keywordTags={[]}
+      onBackspace={noop}
+      onClearAll={noop}
+      onEnter={noop}
+      onRemoveFilter={noop}
+      onRemoveHexFilter={noop}
+      onRemoveHueFilter={noop}
+      onRemoveKeyword={noop}
+      onRemoveStyleFilter={noop}
+      onRemoveTimeFilter={noop}
+      onSearchChange={noop}
       onSortChange={sort}
-      onToggleType={toggle}
+      onToggleFilter={toggle}
       revisit="empty"
+      searchQuery=""
       sort="oldest"
+      styleFilters={[]}
     />
   );
   expect(renderToStaticMarkup(view)).toContain("Audio, Image");
   try {
     await act(() => root.render(view));
-    await act(async () => {
-      host.querySelector("button")?.click();
-      await import("../ViewMenuControls");
-    });
-    await act(() => window.happyDOM.waitUntilComplete());
+    // Pressed before the menu's code is here.
+    await act(() => trigger()?.click());
+    await until(() => trigger()?.getAttribute("aria-expanded") === "true");
+    expect(trigger()?.getAttribute("aria-expanded")).toBe("true");
     expect(
       host.querySelectorAll("[role=menuitemcheckbox][aria-checked=true]")
     ).toHaveLength(2);
@@ -46,16 +65,12 @@ test("the initial view shows saved filters and a checked order, and type changes
       host.querySelector<HTMLElement>("[role=menuitemcheckbox]")?.click()
     );
     expect(toggle).toHaveBeenCalledTimes(1);
-    expect(host.querySelector("button")?.getAttribute("aria-expanded")).toBe(
-      "true"
-    );
+    expect(trigger()?.getAttribute("aria-expanded")).toBe("true");
     await act(() =>
       host.querySelector<HTMLElement>("[role=menuitemradio]")?.click()
     );
     expect(sort).toHaveBeenCalledWith("newest");
-    expect(host.querySelector("button")?.getAttribute("aria-expanded")).toBe(
-      "false"
-    );
+    expect(trigger()?.getAttribute("aria-expanded")).toBe("false");
   } finally {
     await act(() => root.unmount());
     host.remove();
