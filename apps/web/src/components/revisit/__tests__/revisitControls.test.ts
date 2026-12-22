@@ -5,7 +5,7 @@ if (!GlobalRegistrator.isRegistered) {
   GlobalRegistrator.register({ url: "http://localhost:3000" });
 }
 
-const { revisitKeyAction } = await import("../RevisitDeck");
+const { revisitKeyAction } = await import("../revisitKeys");
 
 const press = (
   key: string,

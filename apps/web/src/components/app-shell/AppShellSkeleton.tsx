@@ -1,8 +1,7 @@
 import { useLocation } from "@tanstack/react-router";
 import { useTranslations } from "@teak/i18n/react";
 import { TAGS_PATH } from "@teak/shared/webRoutes";
-import { NewMenuPlaceholder } from "@/components/forms";
-import { AppSidebar, SidebarFoldersSkeleton } from "@/components/sidebar";
+import { AppSidebarSkeleton } from "@/components/sidebar";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { folderIdForPath } from "@/lib/folders";
 import {
@@ -52,19 +51,9 @@ export function AppShellSkeleton({
   defaultOpen: boolean;
   defaultWidth: number;
 }) {
-  const pathname = useLocation({ select: (location) => location.pathname });
-  const view = libraryViewForPath(pathname);
-  const isSettings = isSettingsPath(pathname);
-  const isTags = pathname === TAGS_PATH;
   return (
     <SidebarProvider defaultOpen={defaultOpen} defaultWidth={defaultWidth}>
-      <AppSidebar
-        activeView={view}
-        addActions={<NewMenuPlaceholder />}
-        foldersSlot={<SidebarFoldersSkeleton />}
-        isSettingsActive={isSettings}
-        isTagsActive={isTags}
-      />
+      <AppSidebarSkeleton />
       <SidebarInset className="min-w-0">
         <div
           className="mx-auto w-full max-w-7xl px-4 pb-10"

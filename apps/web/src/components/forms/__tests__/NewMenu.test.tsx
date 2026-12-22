@@ -34,9 +34,7 @@ test("New dispatches upload and recording in the input event, then opens the com
     await settle();
   };
   try {
-    await act(() =>
-      root.render(<NewMenu className="" controls={controls} phone />)
-    );
+    await act(() => root.render(<NewMenu className="" controls={controls} />));
     await settle();
     await act(() => {
       press("u");

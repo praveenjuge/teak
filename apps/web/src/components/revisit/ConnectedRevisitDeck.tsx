@@ -1,8 +1,10 @@
 import type { Effect } from "effect";
-import { useCallback } from "react";
-import { useRevisitDeck } from "../../hooks/useRevisitDeck";
+import * as Component from "effect/ui/Component";
+import { useState } from "react";
+import { EffectView } from "@/components/ui/EffectView";
+import { useStableHandlers } from "../../hooks/useStableHandlers";
 import type { CardsSearchQueryArgs } from "../../lib/cardsSearchState";
-import { RevisitDeck } from "./RevisitDeck";
+import { ChangeArchived, RevisitDeck } from "./RevisitDeck";
 
 export interface ConnectedRevisitDeckProps {
   onArchive: (cardId: string) => Effect.Effect<boolean>;
@@ -15,6 +17,7 @@ export interface ConnectedRevisitDeckProps {
   queryArgs: CardsSearchQueryArgs | null;
 }
 
+/** The deck with the library screen's own archive action and its toasts. */
 export function ConnectedRevisitDeck({
   onArchive,
   onExit,
@@ -23,19 +26,26 @@ export function ConnectedRevisitDeck({
   onUnarchive,
   queryArgs,
 }: ConnectedRevisitDeckProps) {
-  const deck = useRevisitDeck({ onArchive, onUnarchive, queryArgs });
-  const { finish } = deck;
-  const exit = useCallback(() => {
-    finish();
-    onExit();
-  }, [finish, onExit]);
+  const { change } = useStableHandlers({
+    change: (cardId: string, archived: boolean) =>
+      archived ? onArchive(cardId) : onUnarchive(cardId),
+  });
+  const [Deck] = useState(() =>
+    RevisitDeck.pipe(Component.provide(ChangeArchived.layerOf(change)))
+  );
   return (
-    <RevisitDeck
-      deck={deck}
-      onExit={exit}
-      onOpenCard={onOpenCard}
-      onStartOver={onStartOver}
-      open
+    <EffectView
+      component={Deck}
+      onEmit={(event) => {
+        if (event._tag === "OpenCard") {
+          onOpenCard(event.cardId);
+        } else if (event._tag === "StartOver") {
+          onStartOver();
+        } else {
+          onExit();
+        }
+      }}
+      props={{ query: queryArgs ? JSON.stringify(queryArgs) : null }}
     />
   );
 }
