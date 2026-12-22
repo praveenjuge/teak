@@ -282,7 +282,7 @@ export const startStack = Effect.fn("startStack")(function* <E, R>(
   // Only `bun run dev` serves a public origin; E2E stays on localhost.
   const publicOrigin =
     options.kind === "dev"
-      ? devPublicOrigin(env.TEAK_DEV_PUBLIC_URL)
+      ? yield* Effect.fromResult(devPublicOrigin(env.TEAK_DEV_PUBLIC_URL))
       : undefined;
   const urls = stackUrls(ports, publicOrigin);
   const busy = yield* busyPorts(ports);

@@ -293,7 +293,7 @@ export const TRASH_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 
 export const TRASH_COUNT_LIMIT = 500;
 
-export { MAX_FILE_SIZE } from "./fileFormats";
+export { MAX_FILE_SIZE } from "./fileKinds";
 
 export const MAX_FILES_PER_UPLOAD = 20;
 

@@ -1,12 +1,14 @@
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
+import { Effect } from "effect";
+import { runSpec } from "../effect/suite";
 import { appHref, appPath, gotoApp } from "../helpers/app";
 import { blockAndRecordRequests } from "../helpers/page-hooks";
 import { seedScenario } from "../helpers/seed";
 import { describe, retry } from "../helpers/test";
 import { expect, test } from "./fixtures";
 
-const startGoneSite = async () => {
+const startGoneSite = Effect.fnUntraced(function* () {
   const requests: string[] = [];
   const server: Server = createServer((request, response) => {
     requests.push(`${request.method} ${request.url}`);
@@ -14,155 +16,218 @@ const startGoneSite = async () => {
     response.writeHead(Number.isInteger(status) ? status : 200);
     response.end(request.method === "HEAD" ? undefined : "Not here");
   });
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  yield* Effect.callback<void>((resume) => {
+    server.listen(0, "127.0.0.1", () => resume(Effect.void));
+  });
   const { port } = server.address() as AddressInfo;
   return {
     // A public address, so the Worker's checks pass; the fake fetcher never
     // connects to it.
     origin: `http://1.1.1.1/teak-e2e-forward/${port}`,
     requests,
-    stop: () => new Promise<void>((resolve) => server.close(() => resolve())),
+    stop: Effect.callback<void>((resume) => {
+      server.close(() => resume(Effect.void));
+    }),
   };
-};
+});
 
 describe("Opening a link card", () => {
-  test("shows Teak's archived copy, sandboxed with no scripts", async ({
+  test("shows Teak's archived copy, sandboxed with no scripts", ({
     browser,
     library,
     screen,
     webAccount,
-  }) => {
-    const site = await startGoneSite();
-    try {
-      await seedScenario(webAccount, "dead-links", { origin: site.origin });
-      const cards = (await library.client.cards.list({ limit: 100 })).items;
-      const goneUrl = `${site.origin}/status/404`;
-      const gone = cards.find((card) => card.url === goneUrl);
-      expect(gone).toBeDefined();
-      const cardId = gone?.id ?? "";
-
-      await retry(
-        async () => {
-          await gotoApp(browser, `/open/${cardId}`);
-          await expect(
-            screen.getByRole("heading", "Archived copy")
-          ).toBeVisible({ timeout: 15_000 });
-          await expect(browser.locator("iframe")).toBeVisible({
-            timeout: 5000,
+  }) =>
+    runSpec(
+      Effect.gen(function* () {
+        const site = yield* startGoneSite();
+        yield* Effect.gen(function* () {
+          yield* seedScenario(webAccount, "dead-links", {
+            origin: site.origin,
           });
-        },
-        { timeout: 60_000 }
-      );
+          const cards = (yield* Effect.promise(() =>
+            library.client.cards.list({ limit: 100 })
+          )).items;
+          const goneUrl = `${site.origin}/status/404`;
+          const gone = cards.find((card) => card.url === goneUrl);
+          expect(gone).toBeDefined();
+          const cardId = gone?.id ?? "";
 
-      expect(site.requests).toContain("HEAD /status/404");
-      const sandbox = await browser.locator("iframe").getAttribute("sandbox");
-      expect(sandbox).toBe("allow-popups allow-popups-to-escape-sandbox");
-      expect(sandbox).not.toContain("allow-scripts");
-      expect(sandbox).not.toContain("allow-same-origin");
-      await expect(browser.locator("iframe")).toHaveAttribute(
-        "referrerpolicy",
-        "no-referrer"
-      );
-      await expect(
-        screen.getByRole("link", "Try the original ↗")
-      ).toHaveAttribute("href", goneUrl);
-      await expect(screen.getByRole("link", "Open in Teak")).toHaveAttribute(
-        "href",
-        appHref(`/?card=${cardId}`)
-      );
+          yield* retry(
+            Effect.gen(function* () {
+              yield* gotoApp(browser, `/open/${cardId}`);
+              yield* Effect.promise(() =>
+                expect(
+                  screen.getByRole("heading", "Archived copy")
+                ).toBeVisible({ timeout: 15_000 })
+              );
+              yield* Effect.promise(() =>
+                expect(browser.locator("iframe")).toBeVisible({
+                  timeout: 5000,
+                })
+              );
+            }),
+            { timeout: 60_000 }
+          );
 
-      await browser.setViewport({ width: 390, height: 844 });
-      const more = screen.getByRole("button", "More actions");
-      await more.click();
-      await expect(
-        screen.getByRole("menuitem", "Try the original ↗")
-      ).toHaveAttribute("href", goneUrl);
-      await expect(
-        screen.getByRole("menuitem", "Open in Teak")
-      ).toHaveAttribute("href", appHref(`/?card=${cardId}`));
-      await browser.keyboard.press("Escape");
-      await expect(more).toBeFocused();
-      await browser.setViewport({ width: 1440, height: 900 });
+          expect(site.requests).toContain("HEAD /status/404");
+          const sandbox = yield* Effect.promise(() =>
+            browser.locator("iframe").getAttribute("sandbox")
+          );
+          expect(sandbox).toBe("allow-popups allow-popups-to-escape-sandbox");
+          expect(sandbox).not.toContain("allow-scripts");
+          expect(sandbox).not.toContain("allow-same-origin");
+          yield* Effect.promise(() =>
+            expect(browser.locator("iframe")).toHaveAttribute(
+              "referrerpolicy",
+              "no-referrer"
+            )
+          );
+          yield* Effect.promise(() =>
+            expect(
+              screen.getByRole("link", "Try the original ↗")
+            ).toHaveAttribute("href", goneUrl)
+          );
+          yield* Effect.promise(() =>
+            expect(screen.getByRole("link", "Open in Teak")).toHaveAttribute(
+              "href",
+              appHref(`/?card=${cardId}`)
+            )
+          );
 
-      await gotoApp(browser, `/?card=${cardId}`);
-      await expect(
-        screen
-          .getByRole("dialog")
-          .getByRole("main")
-          .getByText("Archived copy", { exact: true })
-      ).toBeVisible({ timeout: 15_000 });
-    } finally {
-      await site.stop();
-    }
-  });
+          yield* Effect.promise(() =>
+            browser.setViewport({ width: 390, height: 844 })
+          );
+          const more = screen.getByRole("button", "More actions");
+          yield* Effect.promise(() => more.click());
+          yield* Effect.promise(() =>
+            expect(
+              screen.getByRole("menuitem", "Try the original ↗")
+            ).toHaveAttribute("href", goneUrl)
+          );
+          yield* Effect.promise(() =>
+            expect(
+              screen.getByRole("menuitem", "Open in Teak")
+            ).toHaveAttribute("href", appHref(`/?card=${cardId}`))
+          );
+          yield* Effect.promise(() => browser.keyboard.press("Escape"));
+          yield* Effect.promise(() => expect(more).toBeFocused());
+          yield* Effect.promise(() =>
+            browser.setViewport({ width: 1440, height: 900 })
+          );
 
-  test("Open link goes through /open only for a link with a copy, and an alive page goes on to the original", async ({
+          yield* gotoApp(browser, `/?card=${cardId}`);
+          yield* Effect.promise(() =>
+            expect(
+              screen
+                .getByRole("dialog")
+                .getByRole("main")
+                .getByText("Archived copy", { exact: true })
+            ).toBeVisible({ timeout: 15_000 })
+          );
+        }).pipe(
+          Effect.ensuring(
+            Effect.gen(function* () {
+              yield* site.stop;
+            })
+          )
+        );
+      })
+    ));
+
+  test("Open link goes through /open only for a link with a copy, and an alive page goes on to the original", ({
     browser,
     library,
     webAccount,
-  }) => {
-    const site = await startGoneSite();
-    try {
-      await seedScenario(webAccount, "dead-links", { origin: site.origin });
-      const cards = (await library.client.cards.list({ limit: 100 })).items;
-      const idOf = (url: string) =>
-        cards.find((card) => card.url === url)?.id ?? "";
-      const aliveUrl = `${site.origin}/status/200`;
-      const noCopyUrl = `${site.origin}/status/404?copy=none`;
-      const alive = idOf(aliveUrl);
-      expect(alive).toBeDefined();
+  }) =>
+    runSpec(
+      Effect.gen(function* () {
+        const site = yield* startGoneSite();
+        yield* Effect.gen(function* () {
+          yield* seedScenario(webAccount, "dead-links", {
+            origin: site.origin,
+          });
+          const cards = (yield* Effect.promise(() =>
+            library.client.cards.list({ limit: 100 })
+          )).items;
+          const idOf = (url: string) =>
+            cards.find((card) => card.url === url)?.id ?? "";
+          const aliveUrl = `${site.origin}/status/200`;
+          const noCopyUrl = `${site.origin}/status/404?copy=none`;
+          const alive = idOf(aliveUrl);
+          expect(alive).toBeDefined();
 
-      await gotoApp(browser, "/");
-      await browser.evaluate(() => {
-        const opened: string[][] = [];
-        Object.assign(window, { __opened: opened });
-        window.open = (...args: unknown[]) => {
-          opened.push(args.map(String));
-          return null;
-        };
-        return null;
-      });
-      const openFrom = async (title: string) => {
-        const tile = browser.locator(
-          `[data-card-shell]:has([aria-label="Link: ${title}"])`
+          yield* gotoApp(browser, "/");
+          yield* Effect.promise(() =>
+            browser.evaluate(() => {
+              const opened: string[][] = [];
+              Object.assign(window, { __opened: opened });
+              window.open = (...args: unknown[]) => {
+                opened.push(args.map(String));
+                return null;
+              };
+              return null;
+            })
+          );
+          const openFrom = Effect.fnUntraced(function* (title: string) {
+            const tile = browser.locator(
+              `[data-card-shell]:has([aria-label="Link: ${title}"])`
+            );
+            yield* Effect.promise(() => tile.hover());
+            yield* Effect.promise(() =>
+              tile.getByRole("button", "Open link").click()
+            );
+          });
+          yield* openFrom("Alive: 200 (opens the original)");
+          yield* openFrom("Gone, with no copy (opens the original)");
+          const opened = yield* Effect.promise(() =>
+            browser.evaluate(
+              () => (window as unknown as { __opened: string[][] }).__opened
+            )
+          );
+          expect(opened).toEqual([
+            [appPath(`/open/${alive}`), "_blank", "noopener"],
+            [noCopyUrl, "_blank", "noopener,noreferrer"],
+          ]);
+
+          const left = yield* blockAndRecordRequests(
+            browser,
+            /\/teak-e2e-forward\/\d+\/status\/200$/u
+          );
+          yield* gotoApp(browser, `/open/${alive}`);
+          yield* Effect.promise(() =>
+            expect.poll(() => [...left]).toContain(aliveUrl)
+          );
+          expect(site.requests).toContain("HEAD /status/200");
+        }).pipe(
+          Effect.ensuring(
+            Effect.gen(function* () {
+              yield* site.stop;
+            })
+          )
         );
-        await tile.hover();
-        await tile.getByRole("button", "Open link").click();
-      };
-      await openFrom("Alive: 200 (opens the original)");
-      await openFrom("Gone, with no copy (opens the original)");
-      const opened = await browser.evaluate(
-        () => (window as unknown as { __opened: string[][] }).__opened
-      );
-      expect(opened).toEqual([
-        [appPath(`/open/${alive}`), "_blank", "noopener"],
-        [noCopyUrl, "_blank", "noopener,noreferrer"],
-      ]);
+      })
+    ));
 
-      const left = await blockAndRecordRequests(
-        browser,
-        /\/teak-e2e-forward\/\d+\/status\/200$/u
-      );
-      await gotoApp(browser, `/open/${alive}`);
-      await expect.poll(() => [...left]).toContain(aliveUrl);
-      expect(site.requests).toContain("HEAD /status/200");
-    } finally {
-      await site.stop();
-    }
-  });
-
-  test("says a card that isn't one isn't available", async ({
+  test("says a card that isn't one isn't available", ({
     browser,
     screen,
     webAccount: _signedIn,
-  }) => {
-    await gotoApp(browser, "/open/not-a-card");
-    await expect(screen.getByText("This card isn’t available.")).toBeVisible({
-      timeout: 15_000,
-    });
-    await expect(screen.getByRole("link", "Back to Teak")).toHaveAttribute(
-      "href",
-      appHref("/")
-    );
-  });
+  }) =>
+    runSpec(
+      Effect.gen(function* () {
+        yield* gotoApp(browser, "/open/not-a-card");
+        yield* Effect.promise(() =>
+          expect(screen.getByText("This card isn’t available.")).toBeVisible({
+            timeout: 15_000,
+          })
+        );
+        yield* Effect.promise(() =>
+          expect(screen.getByRole("link", "Back to Teak")).toHaveAttribute(
+            "href",
+            appHref("/")
+          )
+        );
+      })
+    ));
 });

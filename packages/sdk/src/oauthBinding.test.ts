@@ -1,4 +1,6 @@
 import { describe, expect, test } from "bun:test";
+import { it } from "@teak/effect-test";
+import { Effect } from "effect";
 import {
   isRefreshTokenDead,
   matchesBinding,
@@ -61,44 +63,59 @@ describe("isRefreshTokenDead", () => {
 });
 
 describe("refreshAndSave", () => {
-  test("saves rotated credentials before the caller continues", async () => {
-    const events: string[] = [];
-    const renewed = await refreshAndSave(
-      () => {
-        events.push("refresh");
-        return Promise.resolve({ refreshToken: "rotated" });
-      },
-      async (value) => {
-        await Promise.resolve();
-        events.push(`save:${value.refreshToken}`);
-      }
-    );
-    events.push("continue");
-    expect(renewed).toEqual({ refreshToken: "rotated" });
-    expect(events).toEqual(["refresh", "save:rotated", "continue"]);
-  });
+  it.live("saves rotated credentials before the caller continues", () =>
+    Effect.gen(function* () {
+      const events: string[] = [];
+      const renewed = yield* Effect.promise(() =>
+        refreshAndSave(
+          () => {
+            events.push("refresh");
+            return Promise.resolve({ refreshToken: "rotated" });
+          },
+          (value) =>
+            Effect.runPromise(
+              Effect.gen(function* () {
+                yield* Effect.promise(() => Promise.resolve());
+                events.push(`save:${value.refreshToken}`);
+              })
+            )
+        )
+      );
+      events.push("continue");
+      expect(renewed).toEqual({ refreshToken: "rotated" });
+      expect(events).toEqual(["refresh", "save:rotated", "continue"]);
+    })
+  );
 
-  test("saves nothing when the refresh returns no credentials", async () => {
-    let saved = false;
-    expect(
-      await refreshAndSave(
-        () => Promise.resolve(null),
-        () => {
-          saved = true;
-        }
-      )
-    ).toBeNull();
-    expect(saved).toBe(false);
-  });
+  it.live("saves nothing when the refresh returns no credentials", () =>
+    Effect.gen(function* () {
+      let saved = false;
+      expect(
+        yield* Effect.promise(() =>
+          refreshAndSave(
+            () => Promise.resolve(null),
+            () => {
+              saved = true;
+            }
+          )
+        )
+      ).toBeNull();
+      expect(saved).toBe(false);
+    })
+  );
 
-  test("propagates a failed save instead of returning unsaved credentials", async () => {
-    await expect(
-      refreshAndSave(
-        () => Promise.resolve({ refreshToken: "rotated" }),
-        () => {
-          throw new Error("disk full");
-        }
+  it.live(
+    "propagates a failed save instead of returning unsaved credentials",
+    () =>
+      Effect.promise(() =>
+        expect(
+          refreshAndSave(
+            () => Promise.resolve({ refreshToken: "rotated" }),
+            () => {
+              throw new Error("disk full");
+            }
+          )
+        ).rejects.toThrow("disk full")
       )
-    ).rejects.toThrow("disk full");
-  });
+  );
 });

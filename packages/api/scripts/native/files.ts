@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { Match } from "effect";
+import { Match, Result } from "effect";
 import type { NativeDeclaration, NativeType } from "./ir";
 import {
   kdoc,
@@ -9,6 +9,7 @@ import {
   kotlinString,
   kotlinType,
 } from "./kotlin";
+import { type NativeModelRefused, refused } from "./refused";
 import { v1Samples } from "./samples";
 import {
   docLines,
@@ -44,7 +45,14 @@ const operationName = (id: string) => id;
 
 type Struct = Extract<NativeDeclaration, { _tag: "Struct" }>;
 
-const queryShapes = (models: V1Models) => {
+interface QueryShapes {
+  readonly isEnum: (path: readonly string[]) => boolean;
+  readonly structs: readonly Struct[];
+}
+
+const queryShapes = (
+  models: V1Models
+): Result.Result<QueryShapes, NativeModelRefused> => {
   const byPath = new Map(
     models.declarations.map((declaration) => [
       declaration.path.join("."),
@@ -53,209 +61,214 @@ const queryShapes = (models: V1Models) => {
   );
   const structs = [...models.queryStructs].map((path) => {
     const declaration = byPath.get(path);
-    if (declaration?._tag !== "Struct") {
-      throw new Error(`${path} is not a struct`);
-    }
-    return declaration as Struct;
+    return declaration?._tag === "Struct"
+      ? Result.succeed(declaration)
+      : refused(`${path} is not a struct`);
   });
   const isEnum = (path: readonly string[]) =>
     byPath.get(path.join("."))?._tag === "Enum";
-  return { structs, isEnum };
+  return Result.all(structs).pipe(
+    Result.map((shapes) => ({ structs: shapes, isEnum }))
+  );
 };
 
 const REQUESTS_DOC =
   "Each operation as a function of its path parameters, its query and its body, so a call can't leave one out or misspell one.";
 
-export const renderSwiftV1 = (models: V1Models = v1Models()): string => {
-  const options = {
-    namespace: "V1Wire",
-    jsonType: "JSONValue",
-    encodesNulls: models.bodyStructs,
-    mutable: true,
-  } as const;
-  const typeOf = (type: NativeType | undefined) =>
-    type ? swiftType(type, options) : "V1Wire.Empty";
-  return [
-    `// ${HEADER}`,
-    "import Foundation",
-    "",
-    ...docLines(NAMESPACE_DOC, ""),
-    "public enum V1Wire {",
-    "    /// A body field that can be cleared: `.clear` sends `null`, and a field left nil isn't sent.",
-    "    public enum Clearable<Value: Codable & Sendable & Hashable>: Codable, Sendable, Hashable {",
-    "        case value(Value)",
-    "        case clear",
-    "",
-    "        /// `.clear` for nil.",
-    "        public init(_ value: Value?) {",
-    "            if let value { self = .value(value) } else { self = .clear }",
-    "        }",
-    "",
-    "        public init(from decoder: any Decoder) throws {",
-    "            let container = try decoder.singleValueContainer()",
-    "            if container.decodeNil() {",
-    "                self = .clear",
-    "            } else {",
-    "                self = .value(try container.decode(Value.self))",
-    "            }",
-    "        }",
-    "",
-    "        public func encode(to encoder: any Encoder) throws {",
-    "            var container = encoder.singleValueContainer()",
-    "            switch self {",
-    "            case let .value(value): try container.encode(value)",
-    "            case .clear: try container.encodeNil()",
-    "            }",
-    "        }",
-    "    }",
-    "",
-    "    /// No body, or no answer (`204 No Content`).",
-    "    public struct Empty: Codable, Sendable, Hashable {",
-    "        public init() {}",
-    "    }",
-    "",
-    "    /// What every `/v1` operation has, whatever its body and answer.",
-    "    public protocol AnyOperation: Sendable {",
-    "        /// The OpenAPI `operationId`.",
-    "        var id: String { get }",
-    "        var method: String { get }",
-    "        /// With `{name}` for each path parameter.",
-    "        var path: String { get }",
-    "        /// Reads JSON as the answer and writes it back.",
-    "        func rewriteAnswer(_ data: Data, decoder: JSONDecoder, encoder: JSONEncoder) throws -> Data",
-    "        /// Reads JSON as the body and writes it back.",
-    "        func rewriteBody(_ data: Data, decoder: JSONDecoder, encoder: JSONEncoder) throws -> Data",
-    "    }",
-    "",
-    "    /// A `/v1` operation: its method and path, and the types its body and answer read as.",
-    "    public struct Operation<Body: Codable & Sendable, Answer: Codable & Sendable>: AnyOperation, Hashable {",
-    "        public let id: String",
-    "        public let method: String",
-    "        public let path: String",
-    "",
-    "        /// The path with each `{name}` filled in, percent-encoded so a value stays one segment (`.` too, so no id reads as `..`).",
-    "        public func path(_ parameters: [String: String]) -> String {",
-    "            parameters.reduce(path) { path, parameter in",
-    '                let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-_"))',
-    '                let value = parameter.value.addingPercentEncoding(withAllowedCharacters: allowed) ?? ""',
-    '                return path.replacingOccurrences(of: "{\\(parameter.key)}", with: value)',
-    "            }",
-    "        }",
-    "",
-    "        public func rewriteAnswer(_ data: Data, decoder: JSONDecoder, encoder: JSONEncoder) throws -> Data {",
-    "            try encoder.encode(decoder.decode(Answer.self, from: data))",
-    "        }",
-    "",
-    "        public func rewriteBody(_ data: Data, decoder: JSONDecoder, encoder: JSONEncoder) throws -> Data {",
-    "            try encoder.encode(decoder.decode(Body.self, from: data))",
-    "        }",
-    "    }",
-    "",
-    "    /// Every `/v1` operation, by `operationId`.",
-    "    public enum Operations {",
-    ...models.operations.map(
-      (operation) =>
-        `        public static let ${operationName(operation.id)} = Operation<${typeOf(operation.body)}, ${typeOf(operation.answer)}>(id: ${JSON.stringify(operation.id)}, method: ${JSON.stringify(operation.method)}, path: ${JSON.stringify(operation.path)})`
-    ),
-    "",
-    "        /// Every operation, in the order the API lists them.",
-    "        public static let all: [any AnyOperation] = [",
-    ...models.operations.map(
-      (operation) => `            ${operationName(operation.id)},`
-    ),
-    "        ]",
-    "    }",
-    "",
-    "    /// One query parameter and its value.",
-    "    public struct QueryItem: Sendable, Hashable {",
-    "        public let name: String",
-    "        public let value: String",
-    "",
-    "        public init(_ name: String, _ value: String) {",
-    "            self.name = name",
-    "            self.value = value",
-    "        }",
-    "    }",
-    "",
-    "    /// An operation's query parameters, which write themselves as query items.",
-    "    public protocol Query: Sendable {",
-    "        /// One item per value, in the order the API declares them; a list is one item per entry.",
-    "        var items: [QueryItem] { get }",
-    "    }",
-    "",
-    "    /// Each operation's query struct, by `operationId`.",
-    "    public static let queries: [String: any (Query & Decodable).Type] = [",
-    ...models.operations.flatMap((operation) =>
-      operation.query
-        ? [
-            `        ${JSON.stringify(operation.id)}: ${typeOf(operation.query)}.self,`,
-          ]
-        : []
-    ),
-    "    ]",
-    "",
-    "    /// A number as JavaScript's `String(number)` writes it, as the API reads it.",
-    "    public static func queryNumber(_ value: Double) -> String {",
-    "        if value.rounded() == value, abs(value) < 1e15 { return String(Int64(value)) }",
-    "        // Swift writes a whole number up to 2^53 as `1000000000000000.0`; JavaScript leaves off the `.0`.",
-    '        let text = "\\(value)".replacingOccurrences(of: #"\\.0$"#, with: "", options: .regularExpression)',
-    '        return text.contains("e") ? Decimal(string: text).map { "\\($0)" } ?? text : text',
-    "    }",
-    "",
-    "    /// One `/v1` request: the operation, the values for its path parameters, its query and its body.",
-    "    public struct Request<Body: Codable & Sendable, Answer: Codable & Sendable>: Sendable {",
-    "        public let operation: Operation<Body, Answer>",
-    "        /// Each path parameter's value, by name.",
-    "        public let parameters: [String: String]",
-    "        public var query: [QueryItem]",
-    "        public let body: Body?",
-    "",
-    "        public init(operation: Operation<Body, Answer>, parameters: [String: String], query: [QueryItem], body: Body?) {",
-    "            self.operation = operation",
-    "            self.parameters = parameters",
-    "            self.query = query",
-    "            self.body = body",
-    "        }",
-    "",
-    "        /// The path with each parameter filled in and percent-encoded.",
-    "        public var path: String { operation.path(parameters) }",
-    "    }",
-    "",
-    ...docLines(REQUESTS_DOC, "    "),
-    "    public enum Requests {",
-    models.operations
-      .map((operation) =>
-        swiftRequestFunction(
-          {
-            id: operation.id,
-            parameters: operation.parameters,
-            answer: typeOf(operation.answer),
-            body: operation.body ? typeOf(operation.body) : undefined,
-            query: operation.query
-              ? {
-                  type: typeOf(operation.query),
-                  required: operation.queryRequired,
-                }
-              : undefined,
-          },
-          "V1Wire"
-        )
+export const renderSwiftV1 = (
+  models: V1Models = v1Models()
+): Result.Result<string, NativeModelRefused> =>
+  Result.gen(function* () {
+    const options = {
+      namespace: "V1Wire",
+      jsonType: "JSONValue",
+      encodesNulls: models.bodyStructs,
+      mutable: true,
+    } as const;
+    const typeOf = (type: NativeType | undefined) =>
+      type ? swiftType(type, options) : "V1Wire.Empty";
+    const queries = yield* queryShapes(models);
+    const conformances = yield* Result.all(
+      queries.structs.map((struct) =>
+        swiftQueryConformance(struct, options, queries.isEnum)
       )
-      .join("\n\n"),
-    "    }",
-    "}",
-    "",
-    swiftDeclarations(models.declarations, options),
-    "",
-    (() => {
-      const queries = queryShapes(models);
-      return queries.structs
-        .map((struct) => swiftQueryConformance(struct, options, queries.isEnum))
-        .join("\n\n");
-    })(),
-    "",
-  ].join("\n");
-};
+    );
+    return [
+      `// ${HEADER}`,
+      "import Foundation",
+      "",
+      ...docLines(NAMESPACE_DOC, ""),
+      "public enum V1Wire {",
+      "    /// A body field that can be cleared: `.clear` sends `null`, and a field left nil isn't sent.",
+      "    public enum Clearable<Value: Codable & Sendable & Hashable>: Codable, Sendable, Hashable {",
+      "        case value(Value)",
+      "        case clear",
+      "",
+      "        /// `.clear` for nil.",
+      "        public init(_ value: Value?) {",
+      "            if let value { self = .value(value) } else { self = .clear }",
+      "        }",
+      "",
+      "        public init(from decoder: any Decoder) throws {",
+      "            let container = try decoder.singleValueContainer()",
+      "            if container.decodeNil() {",
+      "                self = .clear",
+      "            } else {",
+      "                self = .value(try container.decode(Value.self))",
+      "            }",
+      "        }",
+      "",
+      "        public func encode(to encoder: any Encoder) throws {",
+      "            var container = encoder.singleValueContainer()",
+      "            switch self {",
+      "            case let .value(value): try container.encode(value)",
+      "            case .clear: try container.encodeNil()",
+      "            }",
+      "        }",
+      "    }",
+      "",
+      "    /// No body, or no answer (`204 No Content`).",
+      "    public struct Empty: Codable, Sendable, Hashable {",
+      "        public init() {}",
+      "    }",
+      "",
+      "    /// What every `/v1` operation has, whatever its body and answer.",
+      "    public protocol AnyOperation: Sendable {",
+      "        /// The OpenAPI `operationId`.",
+      "        var id: String { get }",
+      "        var method: String { get }",
+      "        /// With `{name}` for each path parameter.",
+      "        var path: String { get }",
+      "        /// Reads JSON as the answer and writes it back.",
+      "        func rewriteAnswer(_ data: Data, decoder: JSONDecoder, encoder: JSONEncoder) throws -> Data",
+      "        /// Reads JSON as the body and writes it back.",
+      "        func rewriteBody(_ data: Data, decoder: JSONDecoder, encoder: JSONEncoder) throws -> Data",
+      "    }",
+      "",
+      "    /// A `/v1` operation: its method and path, and the types its body and answer read as.",
+      "    public struct Operation<Body: Codable & Sendable, Answer: Codable & Sendable>: AnyOperation, Hashable {",
+      "        public let id: String",
+      "        public let method: String",
+      "        public let path: String",
+      "",
+      "        /// The path with each `{name}` filled in, percent-encoded so a value stays one segment (`.` too, so no id reads as `..`).",
+      "        public func path(_ parameters: [String: String]) -> String {",
+      "            parameters.reduce(path) { path, parameter in",
+      '                let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-_"))',
+      '                let value = parameter.value.addingPercentEncoding(withAllowedCharacters: allowed) ?? ""',
+      '                return path.replacingOccurrences(of: "{\\(parameter.key)}", with: value)',
+      "            }",
+      "        }",
+      "",
+      "        public func rewriteAnswer(_ data: Data, decoder: JSONDecoder, encoder: JSONEncoder) throws -> Data {",
+      "            try encoder.encode(decoder.decode(Answer.self, from: data))",
+      "        }",
+      "",
+      "        public func rewriteBody(_ data: Data, decoder: JSONDecoder, encoder: JSONEncoder) throws -> Data {",
+      "            try encoder.encode(decoder.decode(Body.self, from: data))",
+      "        }",
+      "    }",
+      "",
+      "    /// Every `/v1` operation, by `operationId`.",
+      "    public enum Operations {",
+      ...models.operations.map(
+        (operation) =>
+          `        public static let ${operationName(operation.id)} = Operation<${typeOf(operation.body)}, ${typeOf(operation.answer)}>(id: ${JSON.stringify(operation.id)}, method: ${JSON.stringify(operation.method)}, path: ${JSON.stringify(operation.path)})`
+      ),
+      "",
+      "        /// Every operation, in the order the API lists them.",
+      "        public static let all: [any AnyOperation] = [",
+      ...models.operations.map(
+        (operation) => `            ${operationName(operation.id)},`
+      ),
+      "        ]",
+      "    }",
+      "",
+      "    /// One query parameter and its value.",
+      "    public struct QueryItem: Sendable, Hashable {",
+      "        public let name: String",
+      "        public let value: String",
+      "",
+      "        public init(_ name: String, _ value: String) {",
+      "            self.name = name",
+      "            self.value = value",
+      "        }",
+      "    }",
+      "",
+      "    /// An operation's query parameters, which write themselves as query items.",
+      "    public protocol Query: Sendable {",
+      "        /// One item per value, in the order the API declares them; a list is one item per entry.",
+      "        var items: [QueryItem] { get }",
+      "    }",
+      "",
+      "    /// Each operation's query struct, by `operationId`.",
+      "    public static let queries: [String: any (Query & Decodable).Type] = [",
+      ...models.operations.flatMap((operation) =>
+        operation.query
+          ? [
+              `        ${JSON.stringify(operation.id)}: ${typeOf(operation.query)}.self,`,
+            ]
+          : []
+      ),
+      "    ]",
+      "",
+      "    /// A number as JavaScript's `String(number)` writes it, as the API reads it.",
+      "    public static func queryNumber(_ value: Double) -> String {",
+      "        if value.rounded() == value, abs(value) < 1e15 { return String(Int64(value)) }",
+      "        // Swift writes a whole number up to 2^53 as `1000000000000000.0`; JavaScript leaves off the `.0`.",
+      '        let text = "\\(value)".replacingOccurrences(of: #"\\.0$"#, with: "", options: .regularExpression)',
+      '        return text.contains("e") ? Decimal(string: text).map { "\\($0)" } ?? text : text',
+      "    }",
+      "",
+      "    /// One `/v1` request: the operation, the values for its path parameters, its query and its body.",
+      "    public struct Request<Body: Codable & Sendable, Answer: Codable & Sendable>: Sendable {",
+      "        public let operation: Operation<Body, Answer>",
+      "        /// Each path parameter's value, by name.",
+      "        public let parameters: [String: String]",
+      "        public var query: [QueryItem]",
+      "        public let body: Body?",
+      "",
+      "        public init(operation: Operation<Body, Answer>, parameters: [String: String], query: [QueryItem], body: Body?) {",
+      "            self.operation = operation",
+      "            self.parameters = parameters",
+      "            self.query = query",
+      "            self.body = body",
+      "        }",
+      "",
+      "        /// The path with each parameter filled in and percent-encoded.",
+      "        public var path: String { operation.path(parameters) }",
+      "    }",
+      "",
+      ...docLines(REQUESTS_DOC, "    "),
+      "    public enum Requests {",
+      models.operations
+        .map((operation) =>
+          swiftRequestFunction(
+            {
+              id: operation.id,
+              parameters: operation.parameters,
+              answer: typeOf(operation.answer),
+              body: operation.body ? typeOf(operation.body) : undefined,
+              query: operation.query
+                ? {
+                    type: typeOf(operation.query),
+                    required: operation.queryRequired,
+                  }
+                : undefined,
+            },
+            "V1Wire"
+          )
+        )
+        .join("\n\n"),
+      "    }",
+      "}",
+      "",
+      swiftDeclarations(models.declarations, options),
+      "",
+      conformances.join("\n\n"),
+      "",
+    ].join("\n");
+  });
 
 const kotlinSerializer = (
   type: NativeType | undefined,
@@ -278,189 +291,199 @@ const kotlinSerializer = (
       )
     : "Unit.serializer()";
 
-export const renderKotlinV1 = (models: V1Models = v1Models()): string => {
-  const queries = queryShapes(models);
-  const options = {
-    namespace: "V1Wire",
-    encodesNulls: models.bodyStructs,
-    queryItems: new Map(
-      queries.structs.map((struct) => [
-        struct.path.join("."),
-        kotlinQueryItems(struct, queries.isEnum),
-      ])
-    ),
-  };
-  const typeOf = (type: NativeType | undefined) =>
-    type ? kotlinType(type, options) : "Unit";
-  return [
-    `// ${HEADER}`,
-    '@file:Suppress("unused", "ktlint")',
-    "",
-    "package com.praveenjuge.teak.core.model",
-    "",
-    "import kotlinx.serialization.KSerializer",
-    "import kotlinx.serialization.SerialName",
-    "import kotlinx.serialization.Serializable",
-    "import kotlinx.serialization.builtins.ListSerializer",
-    "import kotlinx.serialization.builtins.MapSerializer",
-    "import kotlinx.serialization.builtins.serializer",
-    "import kotlinx.serialization.descriptors.PrimitiveKind",
-    "import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor",
-    "import kotlinx.serialization.descriptors.SerialDescriptor",
-    "import kotlinx.serialization.descriptors.nullable",
-    "import kotlinx.serialization.encoding.Decoder",
-    "import kotlinx.serialization.encoding.Encoder",
-    "import kotlinx.serialization.json.JsonDecoder",
-    "import kotlinx.serialization.json.JsonElement",
-    "import kotlinx.serialization.json.JsonEncoder",
-    "import kotlinx.serialization.json.JsonNull",
-    "",
-    ...kdoc(NAMESPACE_DOC, ""),
-    "object V1Wire {",
-    "    /** A `/v1` operation: its method and path, and how its body and answer are written and read. */",
-    "    class Operation<Body, Answer>(",
-    "        /** The OpenAPI `operationId`. */",
-    "        val id: String,",
-    "        val method: String,",
-    "        /** With `{name}` for each path parameter. */",
-    "        val path: String,",
-    "        val body: KSerializer<Body>,",
-    "        val answer: KSerializer<Answer>,",
-    "    ) {",
-    "        /** The path with each `{name}` filled in, percent-encoded so a value stays one segment. */",
-    "        fun path(parameters: Map<String, String>): String =",
-    "            parameters.entries.fold(path) { path, (name, value) ->",
-    '                path.replace("{$name}", java.net.URLEncoder.encode(value, Charsets.UTF_8).replace("+", "%20"))',
-    "            }",
-    "    }",
-    "",
-    "    /** Every `/v1` operation, by `operationId`. */",
-    "    object Operations {",
-    ...models.operations.map(
-      (operation) =>
-        `        val ${operationName(operation.id)} = Operation<${typeOf(operation.body)}, ${typeOf(operation.answer)}>(${kotlinString(operation.id)}, ${kotlinString(operation.method)}, ${kotlinString(operation.path)}, ${kotlinSerializer(operation.body, "V1Wire")}, ${kotlinSerializer(operation.answer, "V1Wire")})`
-    ),
-    "",
-    "        /** Every operation, in the order the API lists them. */",
-    "        val all: List<Operation<*, *>> = listOf(",
-    ...models.operations.map(
-      (operation) => `            ${operationName(operation.id)},`
-    ),
-    "        )",
-    "    }",
-    "",
-    "    /** An operation's query parameters, which write themselves as query items. */",
-    "    interface Query {",
-    "        /** One pair per value, in the order the API declares them; a list is one pair per entry. */",
-    "        val items: List<Pair<String, String>>",
-    "    }",
-    "",
-    "    /** Each operation's query struct, by `operationId`. */",
-    "    val queries: Map<String, KSerializer<out Query>> = mapOf(",
-    ...models.operations.flatMap((operation) =>
-      operation.query
-        ? [
-            `        ${kotlinString(operation.id)} to ${kotlinSerializer(operation.query, "V1Wire")},`,
-          ]
-        : []
-    ),
-    "    )",
-    "",
-    "    /** One `/v1` request: the operation, the values for its path parameters, its query and its body. */",
-    "    class Request<Body, Answer>(",
-    "        val operation: Operation<Body, Answer>,",
-    "        /** Each path parameter's value, by name. */",
-    "        val parameters: Map<String, String>,",
-    "        /** One pair per value, in the order the API declares them. */",
-    "        val query: List<Pair<String, String>>,",
-    "        val body: Body?,",
-    "    )",
-    "",
-    ...kdoc(REQUESTS_DOC, "    "),
-    "    object Requests {",
-    models.operations
-      .map((operation) =>
-        kotlinRequestFunction({
-          id: operation.id,
-          parameters: operation.parameters,
-          answer: typeOf(operation.answer),
-          body: operation.body ? typeOf(operation.body) : undefined,
-          query: operation.query
-            ? {
-                type: typeOf(operation.query),
-                required: operation.queryRequired,
-              }
-            : undefined,
-        })
+export const renderKotlinV1 = (
+  models: V1Models = v1Models()
+): Result.Result<string, NativeModelRefused> =>
+  Result.gen(function* () {
+    const queries = yield* queryShapes(models);
+    const queryItems = yield* Result.all(
+      queries.structs.map((struct) =>
+        kotlinQueryItems(struct, queries.isEnum).pipe(
+          Result.map((items) => [struct.path.join("."), items] as const)
+        )
       )
-      .join("\n\n"),
-    "    }",
-    "",
-    "    /** A number as JavaScript's `String(number)` writes it, as the API reads it. */",
-    "    fun queryNumber(value: Double): String =",
-    "        if (value % 1.0 == 0.0 && kotlin.math.abs(value) < 1e15) value.toLong().toString()",
-    "        else java.math.BigDecimal(value.toString()).stripTrailingZeros().toPlainString()",
-    "",
-    "    /** A body field that can be cleared: [Clear] sends `null`, and a field left null isn't sent. */",
-    "    @Serializable(with = ClearableSerializer::class)",
-    "    sealed interface Clearable<out T> {",
-    "        data class Value<out T>(val value: T) : Clearable<T>",
-    "",
-    "        data object Clear : Clearable<Nothing>",
-    "",
-    "        companion object {",
-    "            /** [Clear] for null. */",
-    "            fun <T : Any> of(value: T?): Clearable<T> = if (value == null) Clear else Value(value)",
-    "        }",
-    "    }",
-    "",
-    "    class ClearableSerializer<T>(private val inner: KSerializer<T>) : KSerializer<Clearable<T>> {",
-    "        override val descriptor: SerialDescriptor = inner.descriptor.nullable",
-    "",
-    "        override fun serialize(encoder: Encoder, value: Clearable<T>) {",
-    "            when (value) {",
-    "                is Clearable.Value -> encoder.encodeSerializableValue(inner, value.value)",
-    "                Clearable.Clear -> (encoder as JsonEncoder).encodeJsonElement(JsonNull)",
-    "            }",
-    "        }",
-    "",
-    "        override fun deserialize(decoder: Decoder): Clearable<T> {",
-    "            val json = decoder as JsonDecoder",
-    "            val element = json.decodeJsonElement()",
-    "            return if (element is JsonNull) Clearable.Clear else Clearable.Value(json.json.decodeFromJsonElement(inner, element))",
-    "        }",
-    "    }",
-    "",
-    "    /** Reads an enum's JSON string, and any value it doesn't know as [fallback]. */",
-    "    open class EnumSerializer<E : Enum<E>>(",
-    "        name: String,",
-    "        private val known: List<E>,",
-    "        private val fallback: E,",
-    "        private val valueOf: (E) -> String,",
-    "    ) : KSerializer<E> {",
-    "        override val descriptor: SerialDescriptor = PrimitiveSerialDescriptor(name, PrimitiveKind.STRING)",
-    "",
-    "        override fun serialize(encoder: Encoder, value: E) = encoder.encodeString(valueOf(value))",
-    "",
-    "        override fun deserialize(decoder: Decoder): E {",
-    "            val raw = decoder.decodeString()",
-    "            return known.firstOrNull { it != fallback && valueOf(it) == raw } ?: fallback",
-    "        }",
-    "    }",
-    ...kotlinDeclarations(models.declarations, options),
-    "}",
-    "",
-  ].join("\n");
-};
+    );
+    const options = {
+      namespace: "V1Wire",
+      encodesNulls: models.bodyStructs,
+      queryItems: new Map(queryItems),
+    };
+    const typeOf = (type: NativeType | undefined) =>
+      type ? kotlinType(type, options) : "Unit";
+    return [
+      `// ${HEADER}`,
+      '@file:Suppress("unused", "ktlint")',
+      "",
+      "package com.praveenjuge.teak.core.model",
+      "",
+      "import kotlinx.serialization.KSerializer",
+      "import kotlinx.serialization.SerialName",
+      "import kotlinx.serialization.Serializable",
+      "import kotlinx.serialization.builtins.ListSerializer",
+      "import kotlinx.serialization.builtins.MapSerializer",
+      "import kotlinx.serialization.builtins.serializer",
+      "import kotlinx.serialization.descriptors.PrimitiveKind",
+      "import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor",
+      "import kotlinx.serialization.descriptors.SerialDescriptor",
+      "import kotlinx.serialization.descriptors.nullable",
+      "import kotlinx.serialization.encoding.Decoder",
+      "import kotlinx.serialization.encoding.Encoder",
+      "import kotlinx.serialization.json.JsonDecoder",
+      "import kotlinx.serialization.json.JsonElement",
+      "import kotlinx.serialization.json.JsonEncoder",
+      "import kotlinx.serialization.json.JsonNull",
+      "",
+      ...kdoc(NAMESPACE_DOC, ""),
+      "object V1Wire {",
+      "    /** A `/v1` operation: its method and path, and how its body and answer are written and read. */",
+      "    class Operation<Body, Answer>(",
+      "        /** The OpenAPI `operationId`. */",
+      "        val id: String,",
+      "        val method: String,",
+      "        /** With `{name}` for each path parameter. */",
+      "        val path: String,",
+      "        val body: KSerializer<Body>,",
+      "        val answer: KSerializer<Answer>,",
+      "    ) {",
+      "        /** The path with each `{name}` filled in, percent-encoded so a value stays one segment. */",
+      "        fun path(parameters: Map<String, String>): String =",
+      "            parameters.entries.fold(path) { path, (name, value) ->",
+      '                path.replace("{$name}", java.net.URLEncoder.encode(value, Charsets.UTF_8).replace("+", "%20"))',
+      "            }",
+      "    }",
+      "",
+      "    /** Every `/v1` operation, by `operationId`. */",
+      "    object Operations {",
+      ...models.operations.map(
+        (operation) =>
+          `        val ${operationName(operation.id)} = Operation<${typeOf(operation.body)}, ${typeOf(operation.answer)}>(${kotlinString(operation.id)}, ${kotlinString(operation.method)}, ${kotlinString(operation.path)}, ${kotlinSerializer(operation.body, "V1Wire")}, ${kotlinSerializer(operation.answer, "V1Wire")})`
+      ),
+      "",
+      "        /** Every operation, in the order the API lists them. */",
+      "        val all: List<Operation<*, *>> = listOf(",
+      ...models.operations.map(
+        (operation) => `            ${operationName(operation.id)},`
+      ),
+      "        )",
+      "    }",
+      "",
+      "    /** An operation's query parameters, which write themselves as query items. */",
+      "    interface Query {",
+      "        /** One pair per value, in the order the API declares them; a list is one pair per entry. */",
+      "        val items: List<Pair<String, String>>",
+      "    }",
+      "",
+      "    /** Each operation's query struct, by `operationId`. */",
+      "    val queries: Map<String, KSerializer<out Query>> = mapOf(",
+      ...models.operations.flatMap((operation) =>
+        operation.query
+          ? [
+              `        ${kotlinString(operation.id)} to ${kotlinSerializer(operation.query, "V1Wire")},`,
+            ]
+          : []
+      ),
+      "    )",
+      "",
+      "    /** One `/v1` request: the operation, the values for its path parameters, its query and its body. */",
+      "    class Request<Body, Answer>(",
+      "        val operation: Operation<Body, Answer>,",
+      "        /** Each path parameter's value, by name. */",
+      "        val parameters: Map<String, String>,",
+      "        /** One pair per value, in the order the API declares them. */",
+      "        val query: List<Pair<String, String>>,",
+      "        val body: Body?,",
+      "    )",
+      "",
+      ...kdoc(REQUESTS_DOC, "    "),
+      "    object Requests {",
+      models.operations
+        .map((operation) =>
+          kotlinRequestFunction({
+            id: operation.id,
+            parameters: operation.parameters,
+            answer: typeOf(operation.answer),
+            body: operation.body ? typeOf(operation.body) : undefined,
+            query: operation.query
+              ? {
+                  type: typeOf(operation.query),
+                  required: operation.queryRequired,
+                }
+              : undefined,
+          })
+        )
+        .join("\n\n"),
+      "    }",
+      "",
+      "    /** A number as JavaScript's `String(number)` writes it, as the API reads it. */",
+      "    fun queryNumber(value: Double): String =",
+      "        if (value % 1.0 == 0.0 && kotlin.math.abs(value) < 1e15) value.toLong().toString()",
+      "        else java.math.BigDecimal(value.toString()).stripTrailingZeros().toPlainString()",
+      "",
+      "    /** A body field that can be cleared: [Clear] sends `null`, and a field left null isn't sent. */",
+      "    @Serializable(with = ClearableSerializer::class)",
+      "    sealed interface Clearable<out T> {",
+      "        data class Value<out T>(val value: T) : Clearable<T>",
+      "",
+      "        data object Clear : Clearable<Nothing>",
+      "",
+      "        companion object {",
+      "            /** [Clear] for null. */",
+      "            fun <T : Any> of(value: T?): Clearable<T> = if (value == null) Clear else Value(value)",
+      "        }",
+      "    }",
+      "",
+      "    class ClearableSerializer<T>(private val inner: KSerializer<T>) : KSerializer<Clearable<T>> {",
+      "        override val descriptor: SerialDescriptor = inner.descriptor.nullable",
+      "",
+      "        override fun serialize(encoder: Encoder, value: Clearable<T>) {",
+      "            when (value) {",
+      "                is Clearable.Value -> encoder.encodeSerializableValue(inner, value.value)",
+      "                Clearable.Clear -> (encoder as JsonEncoder).encodeJsonElement(JsonNull)",
+      "            }",
+      "        }",
+      "",
+      "        override fun deserialize(decoder: Decoder): Clearable<T> {",
+      "            val json = decoder as JsonDecoder",
+      "            val element = json.decodeJsonElement()",
+      "            return if (element is JsonNull) Clearable.Clear else Clearable.Value(json.json.decodeFromJsonElement(inner, element))",
+      "        }",
+      "    }",
+      "",
+      "    /** Reads an enum's JSON string, and any value it doesn't know as [fallback]. */",
+      "    open class EnumSerializer<E : Enum<E>>(",
+      "        name: String,",
+      "        private val known: List<E>,",
+      "        private val fallback: E,",
+      "        private val valueOf: (E) -> String,",
+      "    ) : KSerializer<E> {",
+      "        override val descriptor: SerialDescriptor = PrimitiveSerialDescriptor(name, PrimitiveKind.STRING)",
+      "",
+      "        override fun serialize(encoder: Encoder, value: E) = encoder.encodeString(valueOf(value))",
+      "",
+      "        override fun deserialize(decoder: Decoder): E {",
+      "            val raw = decoder.decodeString()",
+      "            return known.firstOrNull { it != fallback && valueOf(it) == raw } ?: fallback",
+      "        }",
+      "    }",
+      ...kotlinDeclarations(models.declarations, options),
+      "}",
+      "",
+    ].join("\n");
+  });
 
 export const renderV1Samples = (models: V1Models = v1Models()): string =>
   `${JSON.stringify(v1Samples(models), null, 1)}\n`;
 
 export const nativeFiles = () => {
   const models = v1Models();
-  return [
-    { path: SWIFT_V1_PATH, text: renderSwiftV1(models) },
-    { path: KOTLIN_V1_PATH, text: renderKotlinV1(models) },
-    { path: V1_SAMPLES_PATH, text: renderV1Samples(models) },
-  ] as const;
+  return Result.all([renderSwiftV1(models), renderKotlinV1(models)]).pipe(
+    Result.map(
+      ([swift, kotlin]) =>
+        [
+          { path: SWIFT_V1_PATH, text: swift },
+          { path: KOTLIN_V1_PATH, text: kotlin },
+          { path: V1_SAMPLES_PATH, text: renderV1Samples(models) },
+        ] as const
+    )
+  );
 };

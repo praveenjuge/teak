@@ -35,6 +35,7 @@
     "typecheck": "effect-tsgo tsc --noEmit && effect-tsgo tsc -p tsconfig.api-types.json --noEmit"
   },
   "devDependencies": {
+    "@effect/platform-bun": "catalog:",
     "@teak/api": "workspace:*",
     "@teak/effect-test": "workspace:*",
     "@teak/shared": "workspace:*",

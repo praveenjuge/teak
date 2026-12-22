@@ -22,6 +22,7 @@
       "devDependencies": {
         "@effect/platform-node": "4.2.1",
         "@teak/api": "workspace:*",
+        "@teak/effect-test": "workspace:*",
         "@teak/i18n": "workspace:*",
         "@teak/shared": "workspace:*",
         "@types/node": "^26.6.12",
@@ -177,6 +178,8 @@
         "effect": "catalog:",
       },
       "devDependencies": {
+        "@effect/platform-bun": "catalog:",
+        "@teak/effect-test": "workspace:*",
         "@types/bun": "catalog:",
       },
     },
@@ -197,6 +200,7 @@
         "use-intl": "catalog:",
       },
       "devDependencies": {
+        "@teak/effect-test": "workspace:*",
         "icu-minify": "catalog:",
       },
     },
@@ -204,6 +208,7 @@
       "name": "teak-sdk",
       "version": "1.1.2",
       "devDependencies": {
+        "@effect/platform-bun": "catalog:",
         "@teak/api": "workspace:*",
         "@teak/effect-test": "workspace:*",
         "@teak/shared": "workspace:*",
@@ -223,9 +228,11 @@
       "name": "@teak/shared",
       "dependencies": {
         "decode-named-character-reference": "1.3.0",
+        "effect": "catalog:",
         "marked": "catalog:",
       },
       "devDependencies": {
+        "@teak/effect-test": "workspace:*",
         "@types/bun": "catalog:",
       },
     },

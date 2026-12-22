@@ -1,119 +1,122 @@
 #!/usr/bin/env bun
-import { readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { Cause, Console, Data, Effect, Exit, FileSystem } from "effect";
+import { Console, Effect, FileSystem, Result, Schema } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { runScript, ScriptFailure } from "../lib/runtime.ts";
+import { checked } from "./release-cli.ts";
 import {
   appleMarketingVersions,
   appleVersionSources,
   assertLockstep,
-  assertNextRelease,
+  nextRelease,
+  ReleaseVersionInvalid,
   releaseManifestFiles,
   replaceAppleMarketingVersions,
 } from "./release-version.ts";
 
 const ROOT = join(import.meta.dir, "../..");
 
-export const readVersion = (manifestPath: string): string =>
-  JSON.parse(readFileSync(manifestPath, "utf-8")).version;
+const readManifest = Schema.decodeUnknownEffect(
+  Schema.fromJsonString(Schema.Struct({ version: Schema.String }))
+);
+const parseJson = Schema.decodeUnknownEffect(
+  Schema.fromJsonString(Schema.Record(Schema.String, Schema.Unknown))
+);
+
+const invalid = (message: string) => new ReleaseVersionInvalid({ message });
+
+export const readVersion = Effect.fnUntraced(function* (manifestPath: string) {
+  const fs = yield* FileSystem.FileSystem;
+  return (yield* readManifest(yield* fs.readFileString(manifestPath))).version;
+});
 
 export const resolveBump = (
   current: string,
   target: string,
   opts?: { resume?: boolean }
-): "fresh" | "resume" => {
-  if (current === target) {
-    if (!opts?.resume) {
-      throw new Error(
-        `Already at ${target}; pass --resume to re-run install and verification, or specify the next version.`
-      );
-    }
-    return "resume";
+): Result.Result<"fresh" | "resume", ReleaseVersionInvalid> => {
+  if (current !== target) {
+    return Result.map(nextRelease(current, target), () => "fresh" as const);
   }
-  assertNextRelease(current, target);
-  return "fresh";
+  return opts?.resume
+    ? Result.succeed("resume")
+    : Result.fail(
+        invalid(
+          `Already at ${target}; pass --resume to re-run install and verification, or specify the next version.`
+        )
+      );
 };
 
-class AtomicWriteFailed extends Data.TaggedError("AtomicWriteFailed")<{
-  readonly cause: unknown;
-}> {}
-
-export const writeFileAtomically = (
+export const writeFileAtomically = Effect.fnUntraced(function* (
   filePath: string,
   contents: string
-): void => {
+) {
+  const fs = yield* FileSystem.FileSystem;
   const temporaryPath = `${filePath}.${process.pid}.tmp`;
-  const written = Effect.runSync(
-    Effect.exit(
-      Effect.try({
-        try: () => {
-          writeFileSync(temporaryPath, contents);
-          renameSync(temporaryPath, filePath);
-        },
-        catch: (cause) => new AtomicWriteFailed({ cause }),
-      })
+  yield* fs.writeFileString(temporaryPath, contents).pipe(
+    Effect.andThen(fs.rename(temporaryPath, filePath)),
+    Effect.onError(() =>
+      fs.remove(temporaryPath, { force: true }).pipe(Effect.ignore)
     )
   );
-  if (Exit.isFailure(written)) {
-    rmSync(temporaryPath, { force: true });
-    const failure = Cause.squash(written.cause);
-    throw failure instanceof AtomicWriteFailed ? failure.cause : failure;
-  }
-};
+});
 
-export const setManifestVersion = (
+export const setManifestVersion = Effect.fnUntraced(function* (
   manifestPath: string,
   version: string
-): void => {
-  const source = readFileSync(manifestPath, "utf-8");
+) {
+  const fs = yield* FileSystem.FileSystem;
+  const source = yield* fs.readFileString(manifestPath);
   const versionField = /("version"\s*:\s*)"[^"]*"/g;
   if (source.match(versionField)?.length !== 1) {
-    throw new Error(`Expected one "version" field in ${manifestPath}.`);
+    return yield* invalid(`Expected one "version" field in ${manifestPath}.`);
   }
   const updated = source.replace(versionField, `$1"${version}"`);
-  const expected = { ...JSON.parse(source), version };
-  if (JSON.stringify(JSON.parse(updated)) !== JSON.stringify(expected)) {
-    throw new Error(`"version" in ${manifestPath} isn't the top-level one.`);
+  const expected = { ...(yield* parseJson(source)), version };
+  if (JSON.stringify(yield* parseJson(updated)) !== JSON.stringify(expected)) {
+    return yield* invalid(
+      `"version" in ${manifestPath} isn't the top-level one.`
+    );
   }
-  writeFileAtomically(manifestPath, updated);
-};
+  yield* writeFileAtomically(manifestPath, updated);
+});
 
-export const setAppleMarketingVersion = (
+export const setAppleMarketingVersion = Effect.fnUntraced(function* (
   sourcePath: string,
   version: string
-): boolean => {
-  const source = readFileSync(sourcePath, "utf-8");
+) {
+  const fs = yield* FileSystem.FileSystem;
+  const source = yield* fs.readFileString(sourcePath);
   if (appleMarketingVersions(source).length === 0) {
-    throw new Error(`Missing Apple MARKETING_VERSION in ${sourcePath}.`);
+    return yield* invalid(`Missing Apple MARKETING_VERSION in ${sourcePath}.`);
   }
   const updated = replaceAppleMarketingVersions(source, version);
   if (updated === source) {
     return false;
   }
-  writeFileAtomically(sourcePath, updated);
+  yield* writeFileAtomically(sourcePath, updated);
   return true;
-};
+});
 
-export const updateManifestVersions = (
+export const updateManifestVersions = Effect.fnUntraced(function* (
   repoRoot: string,
   version: string
-): string[] => {
+) {
   const updated: string[] = [];
   for (const relative of releaseManifestFiles()) {
     const absolute = join(repoRoot, relative);
-    if (readVersion(absolute) !== version) {
-      setManifestVersion(absolute, version);
+    if ((yield* readVersion(absolute)) !== version) {
+      yield* setManifestVersion(absolute, version);
       updated.push(relative);
     }
   }
   for (const relative of appleVersionSources) {
-    if (setAppleMarketingVersion(resolve(repoRoot, relative), version)) {
+    if (yield* setAppleMarketingVersion(resolve(repoRoot, relative), version)) {
       updated.push(relative);
     }
   }
   return updated;
-};
+});
 
 const run = Effect.fn("run")(function* (command: string[], cwd: string) {
   const [executable, ...args] = command;
@@ -143,21 +146,15 @@ const main = Effect.fn("releasePrepare")(function* (args: string[]) {
   if (!version) {
     return yield* new ScriptFailure({ message: USAGE });
   }
-  const previous = readVersion(join(ROOT, "package.json"));
-  const mode = yield* Effect.try({
-    try: () => resolveBump(previous, version, { resume }),
-    catch: (error) =>
-      new ScriptFailure({
-        message: error instanceof Error ? error.message : String(error),
-      }),
-  });
+  const previous = yield* readVersion(join(ROOT, "package.json"));
+  const mode = yield* checked(resolveBump(previous, version, { resume }));
   if (mode === "resume") {
     yield* Console.log(
       `Manifests already at ${version}; resuming install and verification.`
     );
   }
 
-  const updated = updateManifestVersions(ROOT, version);
+  const updated = yield* updateManifestVersions(ROOT, version);
   yield* Console.log(
     updated.length > 0
       ? `Updated ${updated.length} release version sources to ${version}.`

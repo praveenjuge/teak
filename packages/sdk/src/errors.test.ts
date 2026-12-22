@@ -1,4 +1,6 @@
 import { describe, expect, test } from "bun:test";
+import { it, runTest } from "@teak/effect-test";
+import { Effect } from "effect";
 import {
   AUTH_ERROR_CODES,
   createTeakClient,
@@ -36,34 +38,42 @@ describe("errors by kind", () => {
     [409, { code: "PIN_LIMIT_REACHED" }, "limit"],
     [409, { code: "TAG_EXISTS" }, "conflict"],
     [500, {}, "server"],
-  ] as const)("HTTP %i %j is a %s failure", async (status, body, kind) => {
-    const error = await rejection(
-      answering(() => Response.json(body, { status })).me()
-    );
-    expect(teakErrorKind(error)).toBe(kind);
-  });
+  ] as const)("HTTP %i %j is a %s failure", (status, body, kind) =>
+    runTest(
+      Effect.gen(function* () {
+        const error = yield* Effect.promise(() =>
+          rejection(answering(() => Response.json(body, { status })).me())
+        );
+        expect(teakErrorKind(error)).toBe(kind);
+      })
+    )
+  );
 
-  test("a request that never reaches Teak is a network failure", async () => {
-    const client = createTeakClient({
-      retries: 0,
-      fetch: (() =>
-        Promise.reject(new TypeError("offline"))) as unknown as typeof fetch,
-      tokenProvider: { getAccessToken: () => "token" },
-    });
-    const error = await rejection(client.me());
-    expect(error.kind).toBe("network");
-  });
+  it.live("a request that never reaches Teak is a network failure", () =>
+    Effect.gen(function* () {
+      const client = createTeakClient({
+        retries: 0,
+        fetch: (() =>
+          Promise.reject(new TypeError("offline"))) as unknown as typeof fetch,
+        tokenProvider: { getAccessToken: () => "token" },
+      });
+      const error = yield* Effect.promise(() => rejection(client.me()));
+      expect(error.kind).toBe("network");
+    })
+  );
 
-  test("a missing credential asks to sign in without naming a client", async () => {
-    const client = createTeakClient({
-      tokenProvider: { getAccessToken: () => null },
-    });
-    const error = await rejection(client.me());
-    expect(error.code).toBe("AUTH_REQUIRED");
-    expect(error.kind).toBe("auth");
-    expect(error.message).not.toMatch(/teak login|TEAK_API_KEY|raycast/i);
-    expect(error.message).not.toMatch(/again/i);
-  });
+  it.live("a missing credential asks to sign in without naming a client", () =>
+    Effect.gen(function* () {
+      const client = createTeakClient({
+        tokenProvider: { getAccessToken: () => null },
+      });
+      const error = yield* Effect.promise(() => rejection(client.me()));
+      expect(error.code).toBe("AUTH_REQUIRED");
+      expect(error.kind).toBe("auth");
+      expect(error.message).not.toMatch(/teak login|TEAK_API_KEY|raycast/i);
+      expect(error.message).not.toMatch(/again/i);
+    })
+  );
 
   test("a rejected credential still says to sign in again", () => {
     expect(new TeakApiError("INVALID_API_KEY").message).toMatch(/again/i);

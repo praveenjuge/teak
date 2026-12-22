@@ -1,3 +1,5 @@
+import { Effect } from "effect";
+import { runSpec } from "../effect/suite";
 import { signUp } from "../helpers/app";
 import { seedScenario } from "../helpers/seed";
 import { expect, test } from "../helpers/test";
@@ -9,11 +11,16 @@ test.setup(
   {
     sessions: ["explorer"],
   },
-  async ({ browser, screen, session }) => {
-    const email = await signUp({ browser, screen }, "explorer");
-    await seedScenario(email, "sample");
-    await browser.reload();
-    await expect(screen.getByRole("main")).toBeVisible({ timeout: 30_000 });
-    await session.save("explorer");
-  }
+  ({ browser, screen, session }) =>
+    runSpec(
+      Effect.gen(function* () {
+        const email = yield* signUp({ browser, screen }, "explorer");
+        yield* seedScenario(email, "sample");
+        yield* Effect.promise(() => browser.reload());
+        yield* Effect.promise(() =>
+          expect(screen.getByRole("main")).toBeVisible({ timeout: 30_000 })
+        );
+        yield* Effect.promise(() => session.save("explorer"));
+      })
+    )
 );

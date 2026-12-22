@@ -1,6 +1,8 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
+import { Result } from "effect";
+import { ScriptFailure } from "../../lib/runtime.ts";
 import { ROOT, SEED_DIR } from "../lib.ts";
 import type { MockId } from "./shots.ts";
 
@@ -805,7 +807,18 @@ const timeline = () => `
 export const renderMock = (
   id: MockId,
   captures: { library: string }
-): string => {
+): Result.Result<string, ScriptFailure> => {
+  if (id === "webmcp" && !existsSync(new URL(captures.library))) {
+    return Result.fail(
+      new ScriptFailure({
+        message: "webmcp needs the library capture: run capture.ts first",
+      })
+    );
+  }
+  return Result.succeed(mockHtml(id, captures));
+};
+
+const mockHtml = (id: MockId, captures: { library: string }): string => {
   switch (id) {
     case "adding-a-feature":
       return addingAFeature();
@@ -844,13 +857,8 @@ export const renderMock = (
     case "blog-timeline":
       return timeline();
     case "webmcp":
-      if (!existsSync(new URL(captures.library))) {
-        throw new Error(
-          "webmcp needs the library capture: run capture.ts first"
-        );
-      }
       return webmcp(captures.library);
     default:
-      throw new Error(`Unknown mock: ${id satisfies never}`);
+      return id satisfies never;
   }
 };

@@ -37,25 +37,27 @@ export class OAuthInvalid extends Data.TaggedError("OAuthInvalid")<{
   readonly message: string;
 }> {}
 
-/** A client-supplied callback, which may answer a value or a Promise. */
-export const foreign = <A>(
-  call: () => A | PromiseLike<A>
-): Effect.Effect<A, OAuthForeignFailure> =>
-  Effect.try({
-    try: call,
-    catch: (cause) => new OAuthForeignFailure({ cause }),
-  }).pipe(
-    Effect.flatMap((value) =>
-      isPromiseLike(value)
-        ? Effect.tryPromise({
-            try: () => value,
-            catch: (cause) => new OAuthForeignFailure({ cause }),
-          })
-        : Effect.succeed(value)
-    )
-  );
+/** What a client-supplied callback may answer with. */
+export type ForeignAnswer<A> = A | Effect.Effect<A, unknown> | PromiseLike<A>;
 
-const isPromiseLike = <A>(value: A | PromiseLike<A>): value is PromiseLike<A> =>
+/** A client-supplied callback, answering a value, an Effect or a Promise. */
+export const foreign = <A>(
+  call: () => ForeignAnswer<A>
+): Effect.Effect<A, OAuthForeignFailure> => {
+  const failure = (cause: unknown) => new OAuthForeignFailure({ cause });
+  return Effect.try({ try: call, catch: failure }).pipe(
+    Effect.flatMap((value): Effect.Effect<A, OAuthForeignFailure> => {
+      if (Effect.isEffect(value)) {
+        return Effect.mapError(value as Effect.Effect<A, unknown>, failure);
+      }
+      return isPromiseLike(value)
+        ? Effect.tryPromise({ try: () => value, catch: failure })
+        : Effect.succeed(value as A);
+    })
+  );
+};
+
+const isPromiseLike = <A>(value: ForeignAnswer<A>): value is PromiseLike<A> =>
   typeof (value as { then?: unknown } | null)?.then === "function";
 
 /** A body's text read within `maxBytes`, or null when it is longer. */

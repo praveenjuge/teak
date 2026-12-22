@@ -158,6 +158,3 @@ export const updateNotice = (json: boolean) =>
     Effect.orElseSucceed(() => undefined),
     Effect.provide(updateLayer)
   );
-
-export const startUpdateCheck = (json: boolean) =>
-  Effect.runPromise(updateNotice(json));

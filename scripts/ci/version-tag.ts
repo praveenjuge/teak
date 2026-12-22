@@ -13,7 +13,7 @@ import { runScript, ScriptFailure } from "../lib/runtime.ts";
 import { Gh, gh, ghJson } from "../release/gh.ts";
 import {
   assertLockstep,
-  assertNextRelease,
+  nextRelease,
   releaseVersion,
 } from "../release/release-version.ts";
 import { Actions, env, exec, output, succeeds, summary } from "./actions.ts";
@@ -47,13 +47,9 @@ export const detect = Effect.fn("versionTag.detect")(function* (root: string) {
   yield* Effect.fromResult(releaseVersion(previous.version)).pipe(
     Effect.mapError(failure)
   );
-  yield* Effect.try({
-    try: () => assertNextRelease(previous.version, version),
-    catch: (error) =>
-      new ScriptFailure({
-        message: error instanceof Error ? error.message : String(error),
-      }),
-  });
+  yield* Effect.fromResult(nextRelease(previous.version, version)).pipe(
+    Effect.mapError(failure)
+  );
   yield* output({ changed: "true" });
   yield* Console.log(`${version} is a next release after ${previous.version}.`);
 });

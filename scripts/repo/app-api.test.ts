@@ -7,6 +7,8 @@ import {
   appApiFunctionFor,
   appApiPath,
 } from "@teak/api/appApi/contract";
+import { it } from "@teak/effect-test";
+import { Effect } from "effect";
 
 // The app API (packages/api/src/appApi/contract.ts) serves only what Apple and
 // Android builds older than 1.1.0 call; the web and newer native builds call
@@ -25,34 +27,42 @@ const APP_API_CALL = new RegExp(
 );
 
 describe("app API", () => {
-  test("no app in the repo calls it", async () => {
-    // The repo's own files: native build folders hold far more, all ignored.
-    const { stdout } = Bun.spawnSync(
-      [
-        "git",
-        "ls-files",
-        "--cached",
-        "--others",
-        "--exclude-standard",
-        "--",
-        ...APP_SOURCES,
-      ],
-      { cwd: REPO }
-    );
-    const sources = stdout
-      .toString()
-      .split("\n")
-      .filter((path) => /\.(?:tsx?|swift|kt)$/.test(path));
-    expect(sources.length).toBeGreaterThan(0);
-    const calls = await Promise.all(
-      sources.map(async (path) => {
-        const file = Bun.file(join(REPO, path));
-        return (await file.exists()) && APP_API_CALL.test(await file.text());
-      })
-    );
-    const callers = sources.filter((_path, index) => calls[index]);
-    expect(callers).toEqual([]);
-  });
+  it.live("no app in the repo calls it", () =>
+    Effect.gen(function* () {
+      // The repo's own files: native build folders hold far more, all ignored.
+      const { stdout } = Bun.spawnSync(
+        [
+          "git",
+          "ls-files",
+          "--cached",
+          "--others",
+          "--exclude-standard",
+          "--",
+          ...APP_SOURCES,
+        ],
+        { cwd: REPO }
+      );
+      const sources = stdout
+        .toString()
+        .split("\n")
+        .filter((path) => /\.(?:tsx?|swift|kt)$/.test(path));
+      expect(sources.length).toBeGreaterThan(0);
+      const calls = yield* Effect.forEach(
+        sources,
+        (path) =>
+          Effect.gen(function* () {
+            const file = Bun.file(join(REPO, path));
+            return (
+              (yield* Effect.promise(() => file.exists())) &&
+              APP_API_CALL.test(yield* Effect.promise(() => file.text()))
+            );
+          }),
+        { concurrency: "unbounded" }
+      );
+      const callers = sources.filter((_path, index) => calls[index]);
+      expect(callers).toEqual([]);
+    })
+  );
 
   test("routes each served function to its own path, and nothing else", () => {
     const names = APP_API_ROUTES as readonly AppApiFunctionName[];

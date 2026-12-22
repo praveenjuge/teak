@@ -1,8 +1,6 @@
+import { isLoopbackHostname as loopback } from "@teak/shared/oauthHosts";
 import { OAUTH_SURFACES, type OAuthSurface } from "@teak/shared/oauthSurfaces";
-import {
-  isLoopbackHostname as loopback,
-  validateOAuthUrl,
-} from "@teak/shared/oauthUrl";
+import { checkOAuthUrl } from "@teak/shared/oauthUrlCheck";
 import {
   PRODUCTION_WORKOS_RESOURCES,
   workosResourcesFor,
@@ -35,10 +33,14 @@ const caches = new WeakMap<
 
 const invalid = (message: string) => new OAuthInvalid({ message });
 
-/** A check that throws, as an Effect that fails in the check's words. */
-const checked = <A>(check: () => A): Effect.Effect<A, OAuthInvalid> =>
+const checkUrl = (raw: unknown, local: boolean) =>
+  Effect.fromResult(checkOAuthUrl(raw, local)).pipe(
+    Effect.mapError(({ message }) => invalid(message))
+  );
+
+const parseDocument = (text: string) =>
   Effect.try({
-    try: check,
+    try: () => JSON.parse(text) as unknown,
     catch: (error) =>
       invalid(error instanceof Error ? error.message : String(error)),
   });
@@ -73,31 +75,26 @@ const readDocument = (
       timeoutMs: options.timeoutMs,
       what: "OAuth discovery",
     }
-  ).pipe(
-    Effect.flatMap((text) => checked(() => JSON.parse(text) as unknown)),
-    Effect.flatMap(object)
-  );
+  ).pipe(Effect.flatMap(parseDocument), Effect.flatMap(object));
 
 const readAuthServer = Effect.fn("teak.oauth.discovery")(function* (
   site: URL,
-  validateUrl: (raw: unknown) => URL,
+  validateUrl: (raw: unknown) => Effect.Effect<URL, OAuthInvalid>,
   options: { fetch: typeof fetch; fresh: boolean; timeoutMs: number }
 ) {
   const document = yield* readDocument(
     `${site.origin}/.well-known/teak-oauth-clients.json`,
     options
   );
-  const issuer = yield* checked(() => validateUrl(document.issuer));
+  const issuer = yield* validateUrl(document.issuer);
   if (issuer.search) {
     return yield* invalid("Invalid OAuth issuer");
   }
   const issuerEndpoint = (raw: unknown) =>
-    checked(() => validateUrl(raw)).pipe(
-      Effect.flatMap((url) =>
-        url.origin === issuer.origin
-          ? Effect.succeed(url.href)
-          : Effect.fail(invalid("OAuth endpoint is not on the issuer's origin"))
-      )
+    Effect.flatMap(validateUrl(raw), (url) =>
+      url.origin === issuer.origin
+        ? Effect.succeed(url.href)
+        : Effect.fail(invalid("OAuth endpoint is not on the issuer's origin"))
     );
   const authorizationEndpoint = yield* issuerEndpoint(
     document.authorization_endpoint
@@ -152,28 +149,26 @@ export const authServer = (
   siteUrl: string,
   options: DiscoveryOptions = {}
 ): Effect.Effect<AuthDiscovery, AuthDiscoveryError> =>
-  Effect.suspend(() => {
-    const site = validateOAuthUrl(siteUrl, true);
+  Effect.gen(function* () {
+    const site = yield* checkUrl(siteUrl, true);
     const siteIsLocal = loopback(site.hostname);
     const permittedLocalIssuer =
       options.localIssuer === undefined
         ? undefined
-        : validateOAuthUrl(options.localIssuer, true);
+        : yield* checkUrl(options.localIssuer, true);
     if (permittedLocalIssuer && !loopback(permittedLocalIssuer.hostname)) {
-      return Effect.fail(invalid("Development issuer must use loopback"));
+      return yield* invalid("Development issuer must use loopback");
     }
     const local = siteIsLocal || permittedLocalIssuer !== undefined;
-    const validateUrl = (raw: unknown) => {
-      const url = validateOAuthUrl(raw, local);
-      if (
-        loopback(url.hostname) &&
-        !siteIsLocal &&
-        url.origin !== permittedLocalIssuer?.origin
-      ) {
-        throw new Error("Unapproved loopback OAuth server");
-      }
-      return url;
-    };
+    const validateUrl = (raw: unknown) =>
+      Effect.filterOrFail(
+        checkUrl(raw, local),
+        (url) =>
+          !loopback(url.hostname) ||
+          siteIsLocal ||
+          url.origin === permittedLocalIssuer?.origin,
+        () => invalid("Unapproved loopback OAuth server")
+      );
     const cacheKey = `${site.origin}|${permittedLocalIssuer?.href ?? ""}`;
     const fetchImpl = options.fetch ?? fetch;
     let cache = caches.get(fetchImpl);
@@ -183,7 +178,7 @@ export const authServer = (
     }
     const previous = cache.get(cacheKey);
     if (!options.forceRefresh && previous && previous.expiresAt > Date.now()) {
-      return Fiber.join(previous.run);
+      return yield* Fiber.join(previous.run);
     }
     if (cache.size >= 16 && !cache.has(cacheKey)) {
       const oldest = cache.keys().next().value;
@@ -208,11 +203,5 @@ export const authServer = (
       }
     });
     entries.set(cacheKey, entry);
-    return Fiber.join(run);
-  }).pipe(
-    Effect.catchDefect((defect) =>
-      Effect.fail(
-        invalid(defect instanceof Error ? defect.message : String(defect))
-      )
-    )
-  );
+    return yield* Fiber.join(run);
+  });

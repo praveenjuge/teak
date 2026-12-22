@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
+import { it } from "@teak/effect-test";
 import { bulkItemProblem } from "@teak/shared/bulkItems";
-import { Effect, Stream } from "effect";
+import { Effect, Result, Stream } from "effect";
 import { TeakApiError } from "teak-sdk";
 import {
   ConfirmationRequiredError,
@@ -67,13 +68,15 @@ describe("times and durations", () => {
     ["3d", now - 3 * 86_400_000],
     ["1w", now - 7 * 86_400_000],
   ])("%s is a time", (value, expected) => {
-    expect(parseTime(value, now)).toBe(expected);
+    expect(parseTime(value, now)).toEqual(Result.succeed(expected));
   });
 
   test.each(["soon", "", "-5", "2026-13-45", "3 days"])(
     "%p is not a time",
     (value) => {
-      expect(() => parseTime(value, now)).toThrow(InvalidArgumentError);
+      expect(Result.getFailure(parseTime(value, now))).toMatchObject({
+        value: expect.any(InvalidArgumentError),
+      });
     }
   );
 
@@ -83,11 +86,13 @@ describe("times and durations", () => {
     ["1h", 3_600_000],
     ["45", 45_000],
   ])("%s is a duration", (value, expected) => {
-    expect(parseDuration(value)).toBe(expected);
+    expect(parseDuration(value)).toEqual(Result.succeed(expected));
   });
 
   test.each(["0", "-1m", "1d", "soon"])("%p is not a duration", (value) => {
-    expect(() => parseDuration(value)).toThrow(InvalidArgumentError);
+    expect(Result.getFailure(parseDuration(value))).toMatchObject({
+      value: expect.any(InvalidArgumentError),
+    });
   });
 });
 
@@ -138,22 +143,26 @@ describe("output", () => {
 });
 
 describe("--all", () => {
-  test("stops at the cap and keeps the cursor, so the listing isn't called complete", async () => {
-    let calls = 0;
-    const pages = Stream.fromEffectRepeat(
-      Effect.sync(() => {
-        calls += 1;
-        return {
-          items: [{ id: `c${calls}` }],
-          pageInfo: { hasMore: true, nextCursor: `n${calls}` },
-        } as never;
+  it.live(
+    "stops at the cap and keeps the cursor, so the listing isn't called complete",
+    () =>
+      Effect.gen(function* () {
+        let calls = 0;
+        const pages = Stream.fromEffectRepeat(
+          Effect.sync(() => {
+            calls += 1;
+            return {
+              items: [{ id: `c${calls}` }],
+              pageInfo: { hasMore: true, nextCursor: `n${calls}` },
+            } as never;
+          })
+        );
+        const page = yield* collectPages(pages, true, 3);
+        expect(calls).toBe(3);
+        expect(page.items).toHaveLength(3);
+        expect(page.pageInfo).toEqual({ hasMore: true, nextCursor: "n3" });
       })
-    );
-    const page = await Effect.runPromise(collectPages(pages, true, 3));
-    expect(calls).toBe(3);
-    expect(page.items).toHaveLength(3);
-    expect(page.pageInfo).toEqual({ hasMore: true, nextCursor: "n3" });
-  });
+  );
 });
 
 // Splits an example the way a shell would: spaces, and '…' or "…" quoting.
@@ -364,9 +373,6 @@ describe("tag list", () => {
 
 describe("update check", () => {
   const DAY = 24 * 60 * 60 * 1000;
-  const check = (input: Parameters<typeof checkForUpdate>[0]) =>
-    Effect.runPromise(checkForUpdate(input));
-
   test("compares major, minor and patch as numbers", () => {
     expect(isNewer("1.0.10", "1.0.9")).toBe(true);
     expect(isNewer("1.0.9", "1.0.9")).toBe(false);
@@ -374,56 +380,62 @@ describe("update check", () => {
     expect(isNewer("2.0.0-beta.1", "1.9.9")).toBe(true);
   });
 
-  test("asks at most once a day and says so at most once a day", async () => {
-    let asked = 0;
-    const fetchLatest = Effect.sync(() => {
-      asked += 1;
-      return "1.0.99";
-    });
-    const first = await check({
-      current: "1.0.93",
-      fetchLatest,
-      now: 10 * DAY,
-      state: {},
-    });
-    expect(first.notice).toBe(
-      "teak-cli 1.0.99 is out (you have 1.0.93). Update with: npm install -g teak-cli@latest"
-    );
-    const later = await check({
-      current: "1.0.93",
-      fetchLatest,
-      now: 10 * DAY + 1000,
-      state: first.state,
-    });
-    expect(later.notice).toBeUndefined();
-    expect(asked).toBe(1);
-    const tomorrow = await check({
-      current: "1.0.93",
-      fetchLatest,
-      now: 11 * DAY,
-      state: later.state,
-    });
-    expect(tomorrow.notice).toBeDefined();
-    expect(asked).toBe(2);
-  });
+  it.live("asks at most once a day and says so at most once a day", () =>
+    Effect.gen(function* () {
+      let asked = 0;
+      const fetchLatest = Effect.sync(() => {
+        asked += 1;
+        return "1.0.99";
+      });
+      const first = yield* checkForUpdate({
+        current: "1.0.93",
+        fetchLatest,
+        now: 10 * DAY,
+        state: {},
+      });
+      expect(first.notice).toBe(
+        "teak-cli 1.0.99 is out (you have 1.0.93). Update with: npm install -g teak-cli@latest"
+      );
+      const later = yield* checkForUpdate({
+        current: "1.0.93",
+        fetchLatest,
+        now: 10 * DAY + 1000,
+        state: first.state,
+      });
+      expect(later.notice).toBeUndefined();
+      expect(asked).toBe(1);
+      const tomorrow = yield* checkForUpdate({
+        current: "1.0.93",
+        fetchLatest,
+        now: 11 * DAY,
+        state: later.state,
+      });
+      expect(tomorrow.notice).toBeDefined();
+      expect(asked).toBe(2);
+    })
+  );
 
-  test("says nothing when up to date or offline, and doesn't retry offline each run", async () => {
-    const upToDate = await check({
-      current: "1.0.99",
-      fetchLatest: Effect.succeed("1.0.99"),
-      now: DAY,
-      state: {},
-    });
-    expect(upToDate.notice).toBeUndefined();
-    const offline = await check({
-      current: "1.0.93",
-      fetchLatest: Effect.fail(new Error("offline")),
-      now: DAY,
-      state: {},
-    });
-    expect(offline.notice).toBeUndefined();
-    expect(offline.state.checkedAt).toBe(DAY);
-  });
+  it.live(
+    "says nothing when up to date or offline, and doesn't retry offline each run",
+    () =>
+      Effect.gen(function* () {
+        const upToDate = yield* checkForUpdate({
+          current: "1.0.99",
+          fetchLatest: Effect.succeed("1.0.99"),
+          now: DAY,
+          state: {},
+        });
+        expect(upToDate.notice).toBeUndefined();
+        const offline = yield* checkForUpdate({
+          current: "1.0.93",
+          fetchLatest: Effect.fail(new Error("offline")),
+          now: DAY,
+          state: {},
+        });
+        expect(offline.notice).toBeUndefined();
+        expect(offline.state.checkedAt).toBe(DAY);
+      })
+  );
 });
 
 describe("error reasons", () => {

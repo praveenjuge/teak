@@ -19,6 +19,7 @@
     "use-intl": "catalog:"
   },
   "devDependencies": {
+    "@teak/effect-test": "workspace:*",
     "icu-minify": "catalog:"
   }
 }

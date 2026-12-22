@@ -1,12 +1,11 @@
 import { createHash, randomBytes } from "node:crypto";
 import { readResponseTextWithinLimit } from "@teak/api/boundedResponse";
 import { workosResourcesFor } from "@teak/shared/workosResources";
-import { Effect, flow } from "effect";
+import { Cause, Effect } from "effect";
 import { type AuthDiscovery, validateOAuthUrl } from "teak-sdk";
-import { runSpec } from "../effect/suite";
-import { apiRequest, requestWeb } from "./api";
-import { openSecurityEffect } from "./app";
-import { connectMcp, connectMcpEffect } from "./mcp";
+import { apiFetch, requestWeb } from "./api";
+import { openSecurity } from "./app";
+import { connectMcp } from "./mcp";
 import { expect, type Surface } from "./test";
 
 interface Grant {
@@ -27,7 +26,9 @@ const readJson = Effect.fn("readJson")(
     const text = yield* readResponseTextWithinLimit(response, 64 * 1024);
     expect(text, "OAuth response exceeded the size limit").not.toBeNull();
     if (text === null) {
-      throw new Error("OAuth response exceeded the size limit");
+      return yield* Effect.die(
+        new Error("OAuth response exceeded the size limit")
+      );
     }
     const payload: unknown = JSON.parse(text);
     expect(payload).toBeTruthy();
@@ -87,23 +88,25 @@ const refresh = Effect.fn("refresh")(function* (
 });
 
 /**
- * The message a promise rejects with; fails when it resolves. e2e's `expect`
- * has no `rejects.toThrow`, so callers match this message instead.
+ * The message `attempt` fails with; dies when it succeeds. e2e's `expect` has
+ * no `rejects.toThrow`, so callers match this message instead.
  */
-const rejection = (promise: Promise<unknown>) =>
-  Effect.tryPromise({
-    try: () => promise,
-    catch: (error) => (error instanceof Error ? error.message : String(error)),
-  }).pipe(
+export const rejectionOf = <E, R>(
+  attempt: Effect.Effect<unknown, E, R>
+): Effect.Effect<string, never, R> =>
+  attempt.pipe(
+    Effect.sandbox,
     Effect.matchEffect({
-      onFailure: Effect.succeed,
+      onFailure: (cause) => {
+        const error = Cause.squash(cause);
+        return Effect.succeed(
+          error instanceof Error ? error.message : String(error)
+        );
+      },
       onSuccess: () =>
-        Effect.die(
-          new Error("Expected the promise to reject, but it resolved")
-        ),
+        Effect.die(new Error("Expected a failure, but the call succeeded")),
     })
   );
-export const rejectionOf = flow(rejection, Effect.runPromise);
 
 const authorize = Effect.fn("authorize")(function* (
   { browser, screen }: Surface,
@@ -174,7 +177,9 @@ const authorize = Effect.fn("authorize")(function* (
   const code = callback?.searchParams.get("code");
   expect(code).toBeTruthy();
   if (!code) {
-    throw new Error("OAuth callback had no authorization code");
+    return yield* Effect.die(
+      new Error("OAuth callback had no authorization code")
+    );
   }
   const result = yield* token(provider, {
     client_id: clientId,
@@ -195,7 +200,9 @@ const authorize = Effect.fn("authorize")(function* (
   };
 }, Effect.scoped);
 
-const consentJourney = Effect.fn("verifyWorkosConsentJourney")(function* (
+export const verifyWorkosConsentJourney = Effect.fn(
+  "verifyWorkosConsentJourney"
+)(function* (
   surface: Surface,
   provider: AuthDiscovery,
   expectedApiKey: string
@@ -227,21 +234,17 @@ const consentJourney = Effect.fn("verifyWorkosConsentJourney")(function* (
     resources.mcp
   );
   expect(apiGrant.consentId).not.toBe(mcpGrant.consentId);
-  expect((yield* apiRequest("/v1/tags", apiGrant.accessToken)).status).toBe(
-    200
-  );
-  expect(yield* rejection(connectMcp(apiGrant.accessToken, "legacy"))).toMatch(
-    /401|unauthorized/i
-  );
-  expect((yield* apiRequest("/v1/tags", mcpGrant.accessToken)).status).toBe(
-    401
-  );
+  expect((yield* apiFetch("/v1/tags", apiGrant.accessToken)).status).toBe(200);
+  expect(
+    yield* rejectionOf(connectMcp(apiGrant.accessToken, "legacy"))
+  ).toMatch(/401|unauthorized/i);
+  expect((yield* apiFetch("/v1/tags", mcpGrant.accessToken)).status).toBe(401);
   const mcp = yield* Effect.acquireRelease(
-    connectMcpEffect(mcpGrant.accessToken, "legacy"),
+    connectMcp(mcpGrant.accessToken, "legacy"),
     (client) => Effect.promise(() => client.close())
   );
   const marker = `consent-owner-${randomBytes(24).toString("hex")}`;
-  const created = yield* apiRequest("/v1/cards", expectedApiKey, {
+  const created = yield* apiFetch("/v1/cards", expectedApiKey, {
     method: "POST",
     body: JSON.stringify({ content: marker }),
   });
@@ -250,7 +253,7 @@ const consentJourney = Effect.fn("verifyWorkosConsentJourney")(function* (
   expect(typeof owned.cardId).toBe("string");
   const ownedCardId = owned.cardId as string;
   yield* Effect.addFinalizer(() =>
-    apiRequest(`/v1/cards/${ownedCardId}`, expectedApiKey, {
+    apiFetch(`/v1/cards/${ownedCardId}`, expectedApiKey, {
       method: "DELETE",
     }).pipe(
       Effect.tap((answer) =>
@@ -261,7 +264,7 @@ const consentJourney = Effect.fn("verifyWorkosConsentJourney")(function* (
       Effect.orDie
     )
   );
-  const restCard = yield* apiRequest(
+  const restCard = yield* apiFetch(
     `/v1/cards/${ownedCardId}`,
     apiGrant.accessToken
   );
@@ -280,7 +283,7 @@ const consentJourney = Effect.fn("verifyWorkosConsentJourney")(function* (
   expect(
     (yield* Effect.promise(() => mcp.listTools())).tools.length
   ).toBeGreaterThan(0);
-  const security = yield* openSecurityEffect(surface);
+  const security = yield* openSecurity(surface);
   const apiRow = security.getByTestId(`connection-${apiGrant.consentId}`);
   const mcpRow = security.getByTestId(`connection-${mcpGrant.consentId}`);
   yield* Effect.promise(() => expect(apiRow).toBeVisible());
@@ -295,13 +298,11 @@ const consentJourney = Effect.fn("verifyWorkosConsentJourney")(function* (
       .click()
   );
   yield* Effect.promise(() => expect(apiRow).toHaveCount(0));
-  expect((yield* apiRequest("/v1/tags", apiGrant.accessToken)).status).toBe(
+  expect((yield* apiFetch("/v1/tags", apiGrant.accessToken)).status).toBe(401);
+  const deniedRefresh = yield* refresh(provider, apiGrant);
+  expect((yield* apiFetch("/v1/tags", deniedRefresh.accessToken)).status).toBe(
     401
   );
-  const deniedRefresh = yield* refresh(provider, apiGrant);
-  expect(
-    (yield* apiRequest("/v1/tags", deniedRefresh.accessToken)).status
-  ).toBe(401);
   yield* Effect.promise(() => expect(mcpRow).toBeVisible());
   expect(
     (yield* Effect.promise(() => mcp.listTools())).tools.length
@@ -316,10 +317,11 @@ const consentJourney = Effect.fn("verifyWorkosConsentJourney")(function* (
       .click()
   );
   yield* Effect.promise(() => expect(mcpRow).toHaveCount(0));
-  expect(yield* rejection(mcp.listTools())).toMatch(/401|unauthorized/i);
+  expect(yield* rejectionOf(Effect.promise(() => mcp.listTools()))).toMatch(
+    /401|unauthorized/i
+  );
   const deniedMcpRefresh = yield* refresh(provider, mcpGrant);
   expect(
-    yield* rejection(connectMcp(deniedMcpRefresh.accessToken, "legacy"))
+    yield* rejectionOf(connectMcp(deniedMcpRefresh.accessToken, "legacy"))
   ).toMatch(/401|unauthorized/i);
-});
-export const verifyWorkosConsentJourney = flow(consentJourney, runSpec);
+}, Effect.scoped);

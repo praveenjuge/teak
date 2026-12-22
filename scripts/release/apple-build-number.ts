@@ -1,6 +1,6 @@
-import { Console, Effect } from "effect";
+import { Console, Effect, Result } from "effect";
 import { runScript, ScriptFailure } from "../lib/runtime.ts";
-import { attempt, readJson } from "./release-cli.ts";
+import { type Checked, checked, invalid, readJson } from "./release-cli.ts";
 
 const positiveIntegerPattern = /^[1-9]\d*$/;
 
@@ -10,14 +10,14 @@ interface AppleBuildsResponse {
 
 export function nextAppleBuildNumber(
   ...buildsPerPlatform: AppleBuildsResponse[]
-) {
+): Checked<string> {
   if (
     buildsPerPlatform.length === 0 ||
     !buildsPerPlatform.every(
       (response) => response && Array.isArray(response.data)
     )
   ) {
-    throw new Error("Expected an App Store Connect builds response.");
+    return invalid("Expected an App Store Connect builds response.");
   }
 
   let maximum = 0n;
@@ -26,14 +26,14 @@ export function nextAppleBuildNumber(
   )) {
     const value = String(build?.attributes?.version ?? "");
     if (!positiveIntegerPattern.test(value)) {
-      throw new Error(`Unsafe App Store build number: ${value || "missing"}.`);
+      return invalid(`Unsafe App Store build number: ${value || "missing"}.`);
     }
     const current = BigInt(value);
     if (current > maximum) {
       maximum = current;
     }
   }
-  return String(maximum + 1n);
+  return Result.succeed(String(maximum + 1n));
 }
 
 const main = Effect.fn("appleBuildNumber")(function* (filePaths: string[]) {
@@ -46,7 +46,7 @@ const main = Effect.fn("appleBuildNumber")(function* (filePaths: string[]) {
   const responses = yield* Effect.forEach(filePaths, (filePath) =>
     readJson<AppleBuildsResponse>(filePath, filePath)
   );
-  yield* Console.log(yield* attempt(() => nextAppleBuildNumber(...responses)));
+  yield* Console.log(yield* checked(nextAppleBuildNumber(...responses)));
 });
 
 if (import.meta.main) {

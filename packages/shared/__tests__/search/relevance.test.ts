@@ -1,4 +1,6 @@
 import { describe, expect, test } from "bun:test";
+import { it } from "@teak/effect-test";
+import { Effect } from "effect";
 import {
   buildRelevanceCardText,
   currentRelevanceScores,
@@ -71,9 +73,13 @@ test("a card's text holds what Clef needs and stays short", () => {
   expect(text.length).toBeLessThanOrEqual(600);
 });
 
-test("the cache key hides the search text and changes with it", async () => {
-  const key = await relevanceSearchKey("lentil soup");
-  expect(key).toMatch(/^[0-9a-f]{64}$/u);
-  expect(key).not.toContain("lentil");
-  expect(await relevanceSearchKey("bread")).not.toBe(key);
-});
+it.live("the cache key hides the search text and changes with it", () =>
+  Effect.gen(function* () {
+    const key = yield* Effect.promise(() => relevanceSearchKey("lentil soup"));
+    expect(key).toMatch(/^[0-9a-f]{64}$/u);
+    expect(key).not.toContain("lentil");
+    expect(yield* Effect.promise(() => relevanceSearchKey("bread"))).not.toBe(
+      key
+    );
+  })
+);

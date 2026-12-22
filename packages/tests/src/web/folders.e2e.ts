@@ -1,3 +1,5 @@
+import { Effect } from "effect";
+import { runSpec } from "../effect/suite";
 import {
   appPathname,
   expectVault,
@@ -9,196 +11,335 @@ import { expect, test } from "./fixtures";
 const FIRST_CARD = "Good design is as little design as possible";
 const SECOND_CARD = "Welcome to Teak, a home for everything";
 
-const pathOf = async (url: Promise<string>) => appPathname(await url);
+const pathOf = (url: Promise<string>) =>
+  Effect.promise(() => url).pipe(Effect.map((value) => appPathname(value)));
 
-test("create a folder, fill it from a selection, rename and delete it", async ({
+test("create a folder, fill it from a selection, rename and delete it", ({
   browser,
   screen,
   webAccount: _signedIn,
-}) => {
-  await gotoApp(browser, "/");
-  await expectVault({ browser, screen });
+}) =>
+  runSpec(
+    Effect.gen(function* () {
+      yield* gotoApp(browser, "/");
+      yield* expectVault({ browser, screen });
 
-  await screen.getByRole("button", "New folder").first().click();
-  await screen.getByLabel("New folder name").fill("Reading");
-  await screen.getByLabel("New folder name").press("Enter");
-  await expect(screen.getByRole("link", "Reading")).toBeVisible();
-
-  await screen.getByRole("button", "New folder").first().click();
-  await screen.getByLabel("New folder name").fill("reading");
-  await expect(
-    screen.getByText("A folder with this name already exists")
-  ).toBeVisible();
-  await screen.getByLabel("New folder name").press("Escape");
-  await expect(screen.getByLabel("New folder name")).toHaveCount(0);
-
-  await screen.getByText(FIRST_CARD, { exact: false }).secondaryTap();
-  await screen.getByRole("menuitem", "Select", { exact: false }).click();
-  await screen.getByText(SECOND_CARD, { exact: false }).click();
-  await expect(
-    screen.getByText("2 cards selected", { exact: false })
-  ).toBeVisible();
-  await screen.getByRole("button", "More actions").click();
-  await screen.getByRole("menuitem", "Add to folder…").click();
-  await screen.getByRole("option", "Reading", { exact: false }).click();
-  await expect(
-    screen.getByText("Added 2 cards to Reading", { exact: false })
-  ).toBeVisible({ timeout: 30_000 });
-
-  await screen.getByRole("link", "Reading").click();
-  await expect(screen.getByPlaceholder("Search Reading")).toBeVisible();
-  expect(await pathOf(browser.url())).toMatch(/^\/f\//);
-  await expect(screen.getByRole("link", "Reading")).toHaveAttribute(
-    "aria-current",
-    "page"
-  );
-  await expect(screen.getByText("2 cards")).toBeVisible();
-  await expect(onScreenText(screen, FIRST_CARD)).toBeVisible();
-  await expect(onScreenText(screen, SECOND_CARD)).toBeVisible();
-
-  await screen.getByRole("button", "More for Reading").click();
-  await screen.getByRole("menuitem", "Edit…").click();
-  const rename = screen.getByRole("dialog", "Edit folder");
-  await rename.getByLabel("Name").fill("Reading list");
-  await rename.getByRole("button", "Save").click();
-  await expect(screen.getByRole("link", "Reading list")).toBeVisible();
-  await expect(screen.getByPlaceholder("Search Reading list")).toBeVisible();
-
-  await screen.getByRole("button", "More for Reading list").click();
-  await screen.getByRole("menuitem", "Delete").click();
-  await expect(
-    screen.getByText("Deleted “Reading list”", { exact: false })
-  ).toBeVisible();
-  await expect(browser).toHaveURL(/\/$/);
-  await expect(screen.getByRole("link", "Everything")).toHaveAttribute(
-    "aria-current",
-    "page"
-  );
-  await browser
-    .locator('[data-slot="toast"]')
-    .filter({ hasText: "Deleted “Reading list”" })
-    .getByRole("button", "Undo")
-    .click();
-  await screen.getByRole("link", "Reading list").click();
-  await expect(screen.getByText("2 cards")).toBeVisible();
-
-  // Dragging a card onto a folder in the sidebar adds it there. A headless
-  // browser can't drag with the pointer, so send the drag events the card
-  // and the folder exchange.
-  await screen.getByRole("link", "Everything").click();
-  await expect(
-    screen.getByPlaceholder("Search everything", { visible: true })
-  ).toBeVisible();
-  await expect(
-    screen.getByText(FIRST_CARD, { exact: false }).first()
-  ).toBeVisible();
-  await browser.evaluate(
-    ([first, second]) => {
-      const card = [
-        ...document.querySelectorAll<HTMLElement>("[data-card-id]"),
-      ].find(
-        (element) =>
-          !(
-            element.textContent?.includes(first) ||
-            element.textContent?.includes(second)
-          )
+      yield* Effect.promise(() =>
+        screen.getByRole("button", "New folder").first().click()
       );
-      const folder = [...document.querySelectorAll("a")].find(
-        (anchor) => anchor.textContent?.trim() === "Reading list"
+      yield* Effect.promise(() =>
+        screen.getByLabel("New folder name").fill("Reading")
       );
-      if (!(card && folder)) {
-        throw new Error("No card to drag or no folder to drop on");
-      }
-      const data = new DataTransfer();
-      const fire = (target: Element, type: string) =>
-        target.dispatchEvent(
-          new DragEvent(type, {
-            bubbles: true,
-            cancelable: true,
-            dataTransfer: data,
-          })
-        );
-      fire(card, "dragstart");
-      fire(folder, "dragenter");
-      fire(folder, "dragover");
-      fire(folder, "drop");
-      fire(card, "dragend");
-      return null;
-    },
-    [FIRST_CARD, SECOND_CARD] as [string, string]
-  );
-  await expect(
-    screen.getByText("Added 1 card to Reading list", { exact: false })
-  ).toBeVisible({ timeout: 30_000 });
-  await screen.getByRole("link", "Reading list").click();
-  await expect(screen.getByText("3 cards")).toBeVisible();
-});
+      yield* Effect.promise(() =>
+        screen.getByLabel("New folder name").press("Enter")
+      );
+      yield* Effect.promise(() =>
+        expect(screen.getByRole("link", "Reading")).toBeVisible()
+      );
 
-test("save a search as a smart folder; a card saved later shows up live", async ({
+      yield* Effect.promise(() =>
+        screen.getByRole("button", "New folder").first().click()
+      );
+      yield* Effect.promise(() =>
+        screen.getByLabel("New folder name").fill("reading")
+      );
+      yield* Effect.promise(() =>
+        expect(
+          screen.getByText("A folder with this name already exists")
+        ).toBeVisible()
+      );
+      yield* Effect.promise(() =>
+        screen.getByLabel("New folder name").press("Escape")
+      );
+      yield* Effect.promise(() =>
+        expect(screen.getByLabel("New folder name")).toHaveCount(0)
+      );
+
+      yield* Effect.promise(() =>
+        screen.getByText(FIRST_CARD, { exact: false }).secondaryTap()
+      );
+      yield* Effect.promise(() =>
+        screen.getByRole("menuitem", "Select", { exact: false }).click()
+      );
+      yield* Effect.promise(() =>
+        screen.getByText(SECOND_CARD, { exact: false }).click()
+      );
+      yield* Effect.promise(() =>
+        expect(
+          screen.getByText("2 cards selected", { exact: false })
+        ).toBeVisible()
+      );
+      yield* Effect.promise(() =>
+        screen.getByRole("button", "More actions").click()
+      );
+      yield* Effect.promise(() =>
+        screen.getByRole("menuitem", "Add to folder…").click()
+      );
+      yield* Effect.promise(() =>
+        screen.getByRole("option", "Reading", { exact: false }).click()
+      );
+      yield* Effect.promise(() =>
+        expect(
+          screen.getByText("Added 2 cards to Reading", { exact: false })
+        ).toBeVisible({ timeout: 30_000 })
+      );
+
+      yield* Effect.promise(() => screen.getByRole("link", "Reading").click());
+      yield* Effect.promise(() =>
+        expect(screen.getByPlaceholder("Search Reading")).toBeVisible()
+      );
+      expect(yield* pathOf(browser.url())).toMatch(/^\/f\//);
+      yield* Effect.promise(() =>
+        expect(screen.getByRole("link", "Reading")).toHaveAttribute(
+          "aria-current",
+          "page"
+        )
+      );
+      yield* Effect.promise(() =>
+        expect(screen.getByText("2 cards")).toBeVisible()
+      );
+      yield* Effect.promise(() =>
+        expect(onScreenText(screen, FIRST_CARD)).toBeVisible()
+      );
+      yield* Effect.promise(() =>
+        expect(onScreenText(screen, SECOND_CARD)).toBeVisible()
+      );
+
+      yield* Effect.promise(() =>
+        screen.getByRole("button", "More for Reading").click()
+      );
+      yield* Effect.promise(() =>
+        screen.getByRole("menuitem", "Edit…").click()
+      );
+      const rename = screen.getByRole("dialog", "Edit folder");
+      yield* Effect.promise(() =>
+        rename.getByLabel("Name").fill("Reading list")
+      );
+      yield* Effect.promise(() => rename.getByRole("button", "Save").click());
+      yield* Effect.promise(() =>
+        expect(screen.getByRole("link", "Reading list")).toBeVisible()
+      );
+      yield* Effect.promise(() =>
+        expect(screen.getByPlaceholder("Search Reading list")).toBeVisible()
+      );
+
+      yield* Effect.promise(() =>
+        screen.getByRole("button", "More for Reading list").click()
+      );
+      yield* Effect.promise(() =>
+        screen.getByRole("menuitem", "Delete").click()
+      );
+      yield* Effect.promise(() =>
+        expect(
+          screen.getByText("Deleted “Reading list”", { exact: false })
+        ).toBeVisible()
+      );
+      yield* Effect.promise(() => expect(browser).toHaveURL(/\/$/));
+      yield* Effect.promise(() =>
+        expect(screen.getByRole("link", "Everything")).toHaveAttribute(
+          "aria-current",
+          "page"
+        )
+      );
+      yield* Effect.promise(() =>
+        browser
+          .locator('[data-slot="toast"]')
+          .filter({ hasText: "Deleted “Reading list”" })
+          .getByRole("button", "Undo")
+          .click()
+      );
+      yield* Effect.promise(() =>
+        screen.getByRole("link", "Reading list").click()
+      );
+      yield* Effect.promise(() =>
+        expect(screen.getByText("2 cards")).toBeVisible()
+      );
+
+      // Dragging a card onto a folder in the sidebar adds it there. A headless
+      // browser can't drag with the pointer, so send the drag events the card
+      // and the folder exchange.
+      yield* Effect.promise(() =>
+        screen.getByRole("link", "Everything").click()
+      );
+      yield* Effect.promise(() =>
+        expect(
+          screen.getByPlaceholder("Search everything", { visible: true })
+        ).toBeVisible()
+      );
+      yield* Effect.promise(() =>
+        expect(
+          screen.getByText(FIRST_CARD, { exact: false }).first()
+        ).toBeVisible()
+      );
+      yield* Effect.promise(() =>
+        browser.evaluate(
+          ([first, second]) => {
+            const card = [
+              ...document.querySelectorAll<HTMLElement>("[data-card-id]"),
+            ].find(
+              (element) =>
+                !(
+                  element.textContent?.includes(first) ||
+                  element.textContent?.includes(second)
+                )
+            );
+            const folder = [...document.querySelectorAll("a")].find(
+              (anchor) => anchor.textContent?.trim() === "Reading list"
+            );
+            if (!(card && folder)) {
+              throw new Error("No card to drag or no folder to drop on");
+            }
+            const data = new DataTransfer();
+            const fire = (target: Element, type: string) =>
+              target.dispatchEvent(
+                new DragEvent(type, {
+                  bubbles: true,
+                  cancelable: true,
+                  dataTransfer: data,
+                })
+              );
+            fire(card, "dragstart");
+            fire(folder, "dragenter");
+            fire(folder, "dragover");
+            fire(folder, "drop");
+            fire(card, "dragend");
+            return null;
+          },
+          [FIRST_CARD, SECOND_CARD] as [string, string]
+        )
+      );
+      yield* Effect.promise(() =>
+        expect(
+          screen.getByText("Added 1 card to Reading list", { exact: false })
+        ).toBeVisible({ timeout: 30_000 })
+      );
+      yield* Effect.promise(() =>
+        screen.getByRole("link", "Reading list").click()
+      );
+      yield* Effect.promise(() =>
+        expect(screen.getByText("3 cards")).toBeVisible()
+      );
+    })
+  ));
+
+test("save a search as a smart folder; a card saved later shows up live", ({
   browser,
   screen,
   library,
-}) => {
-  const create = async (content: string, tags: string[]) =>
-    await library.create(content, { tags });
-  await create("Smart folder first match", ["smartfolder"]);
-  await create("Smart folder other card", ["elsewhere"]);
+}) =>
+  runSpec(
+    Effect.gen(function* () {
+      const create = (content: string, tags: string[]) =>
+        library.create(content, { tags });
+      yield* create("Smart folder first match", ["smartfolder"]);
+      yield* create("Smart folder other card", ["elsewhere"]);
 
-  await gotoApp(browser, "/?q=tag%3Asmartfolder");
-  await expect(
-    screen.getByRole("button", ": Smart folder first match", { exact: false })
-  ).toBeVisible({ timeout: 30_000 });
+      yield* gotoApp(browser, "/?q=tag%3Asmartfolder");
+      yield* Effect.promise(() =>
+        expect(
+          screen.getByRole("button", ": Smart folder first match", {
+            exact: false,
+          })
+        ).toBeVisible({ timeout: 30_000 })
+      );
 
-  await screen.getByRole("button", /^View/).click();
-  await screen.getByRole("menuitem", "Save as smart folder…").click();
-  const save = screen.getByRole("dialog", "Save as smart folder");
-  await expect(save.getByLabel("Search", { exact: true })).toHaveValue(
-    "tag:smartfolder"
-  );
-  await save.getByLabel("Name").fill("Smart picks");
-  await save.getByRole("button", "Save smart folder").click();
-  await expect(
-    screen.getByText("Saved “Smart picks”", { exact: false })
-  ).toBeVisible();
+      yield* Effect.promise(() => screen.getByRole("button", /^View/).click());
+      yield* Effect.promise(() =>
+        screen.getByRole("menuitem", "Save as smart folder…").click()
+      );
+      const save = screen.getByRole("dialog", "Save as smart folder");
+      yield* Effect.promise(() =>
+        expect(save.getByLabel("Search", { exact: true })).toHaveValue(
+          "tag:smartfolder"
+        )
+      );
+      yield* Effect.promise(() => save.getByLabel("Name").fill("Smart picks"));
+      yield* Effect.promise(() =>
+        save.getByRole("button", "Save smart folder").click()
+      );
+      yield* Effect.promise(() =>
+        expect(
+          screen.getByText("Saved “Smart picks”", { exact: false })
+        ).toBeVisible()
+      );
 
-  await screen.getByRole("link", "Smart picks").click();
-  await expect(screen.getByPlaceholder("Search Smart picks")).toBeVisible();
-  expect(await pathOf(browser.url())).toMatch(/^\/f\//);
-  await expect(onScreenText(screen, "Smart folder first match")).toBeVisible({
-    timeout: 30_000,
-  });
-  await expect(
-    onScreenText(screen, "Smart folder other card")
-  ).not.toBeVisible();
+      yield* Effect.promise(() =>
+        screen.getByRole("link", "Smart picks").click()
+      );
+      yield* Effect.promise(() =>
+        expect(screen.getByPlaceholder("Search Smart picks")).toBeVisible()
+      );
+      expect(yield* pathOf(browser.url())).toMatch(/^\/f\//);
+      yield* Effect.promise(() =>
+        expect(onScreenText(screen, "Smart folder first match")).toBeVisible({
+          timeout: 30_000,
+        })
+      );
+      yield* Effect.promise(() =>
+        expect(
+          onScreenText(screen, "Smart folder other card")
+        ).not.toBeVisible()
+      );
 
-  await create("Smart folder live match", ["smartfolder"]);
-  await expect(onScreenText(screen, "Smart folder live match")).toBeVisible({
-    timeout: 30_000,
-  });
+      yield* create("Smart folder live match", ["smartfolder"]);
+      yield* Effect.promise(() =>
+        expect(onScreenText(screen, "Smart folder live match")).toBeVisible({
+          timeout: 30_000,
+        })
+      );
 
-  await screen
-    .getByText("Smart folder live match", { exact: false, visible: true })
-    .secondaryTap();
-  await screen.getByRole("menuitem", "Select", { exact: false }).click();
-  await screen.getByRole("button", "More actions").click();
-  await expect(
-    screen.getByRole("menuitem", "Remove from Smart picks")
-  ).not.toBeVisible();
-  await screen.getByRole("menuitem", "Add to folder…").click();
-  await expect(
-    screen.getByRole("option", "Smart picks", { exact: false })
-  ).not.toBeVisible();
-  await screen.getByLabel("Search folders").press("Escape");
-  await screen.getByRole("button", "Cancel selection").click();
+      yield* Effect.promise(() =>
+        screen
+          .getByText("Smart folder live match", { exact: false, visible: true })
+          .secondaryTap()
+      );
+      yield* Effect.promise(() =>
+        screen.getByRole("menuitem", "Select", { exact: false }).click()
+      );
+      yield* Effect.promise(() =>
+        screen.getByRole("button", "More actions").click()
+      );
+      yield* Effect.promise(() =>
+        expect(
+          screen.getByRole("menuitem", "Remove from Smart picks")
+        ).not.toBeVisible()
+      );
+      yield* Effect.promise(() =>
+        screen.getByRole("menuitem", "Add to folder…").click()
+      );
+      yield* Effect.promise(() =>
+        expect(
+          screen.getByRole("option", "Smart picks", { exact: false })
+        ).not.toBeVisible()
+      );
+      yield* Effect.promise(() =>
+        screen.getByLabel("Search folders").press("Escape")
+      );
+      yield* Effect.promise(() =>
+        screen.getByRole("button", "Cancel selection").click()
+      );
 
-  await screen.getByRole("button", "Edit search").first().click();
-  const edit = screen.getByRole("dialog", "Edit smart folder");
-  await edit.getByLabel("Search", { exact: true }).fill("folder:");
-  await expect(edit.getByRole("button", "Save")).toBeDisabled();
-  await expect(edit.getByRole("alert")).not.toBeVisible();
-  await edit.getByLabel("Search", { exact: true }).fill("tag:nothing-here");
-  await edit.getByRole("button", "Save").click();
-  await expect(
-    screen.getByText("No cards match this smart folder.")
-  ).toBeVisible({ timeout: 30_000 });
-});
+      yield* Effect.promise(() =>
+        screen.getByRole("button", "Edit search").first().click()
+      );
+      const edit = screen.getByRole("dialog", "Edit smart folder");
+      yield* Effect.promise(() =>
+        edit.getByLabel("Search", { exact: true }).fill("folder:")
+      );
+      yield* Effect.promise(() =>
+        expect(edit.getByRole("button", "Save")).toBeDisabled()
+      );
+      yield* Effect.promise(() =>
+        expect(edit.getByRole("alert")).not.toBeVisible()
+      );
+      yield* Effect.promise(() =>
+        edit.getByLabel("Search", { exact: true }).fill("tag:nothing-here")
+      );
+      yield* Effect.promise(() => edit.getByRole("button", "Save").click());
+      yield* Effect.promise(() =>
+        expect(
+          screen.getByText("No cards match this smart folder.")
+        ).toBeVisible({ timeout: 30_000 })
+      );
+    })
+  ));

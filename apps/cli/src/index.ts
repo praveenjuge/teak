@@ -23,8 +23,10 @@ import {
   EXIT,
   exitCodeFor,
   interruptedNext,
+  printJson,
+  stderr,
+  stdout,
   VERSION,
-  write,
   writeError,
 } from "./runtime";
 import { updateNotice } from "./update";
@@ -102,34 +104,29 @@ const colors = () =>
 
 const presenter = (json: boolean): CliOutput.Presenter => ({
   present: (event) =>
-    Effect.sync(() => {
+    Effect.suspend(() => {
       if (event._tag === "Version") {
-        process.stdout.write(`${event.version}\n`);
-        return;
+        return stdout(`${event.version}\n`);
       }
       if (event._tag !== "Help") {
-        return;
+        return Effect.void;
       }
       const path = event.commandPath.slice(1).join(" ");
       if (json) {
-        if (event.reason === "Requested") {
-          write(
-            path === ""
-              ? describeCli(teak, SHORTCUTS)
-              : describeCommand(teak, path, SHORTCUTS),
-            { json: true }
-          );
-        }
-        return;
+        return event.reason === "Requested"
+          ? printJson(
+              path === ""
+                ? describeCli(teak, SHORTCUTS)
+                : describeCommand(teak, path, SHORTCUTS)
+            )
+          : Effect.void;
       }
       const formatter = CliOutput.defaultFormatter({ colors: colors() });
       const text = [
         formatter.formatHelpDoc(event.helpDoc),
         ...(path === "" ? ["", rootHelpFooter()] : []),
       ].join("\n");
-      (event.reason === "Requested" ? process.stdout : process.stderr).write(
-        `${text}\n`
-      );
+      return (event.reason === "Requested" ? stdout : stderr)(`${text}\n`);
     }),
 });
 
@@ -229,7 +226,7 @@ const execute = Effect.fnUntraced(function* (argv: string[]) {
   if (args[0] === "__complete") {
     const candidates = completions(teak, args.slice(1));
     if (candidates.length > 0) {
-      process.stdout.write(`${candidates.join("\n")}\n`);
+      yield* stdout(`${candidates.join("\n")}\n`);
     }
     return;
   }
@@ -240,7 +237,7 @@ const execute = Effect.fnUntraced(function* (argv: string[]) {
   if (code === 0) {
     const text = yield* Fiber.join(notice);
     if (text) {
-      process.stderr.write(`${text}\n`);
+      yield* stderr(`${text}\n`);
     }
   } else {
     yield* Fiber.interrupt(notice);

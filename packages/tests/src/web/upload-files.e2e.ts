@@ -1,7 +1,10 @@
+import { Effect } from "effect";
 import type { CardListItem } from "teak-sdk";
+import { runSpec } from "../effect/suite";
 import { gotoApp } from "../helpers/app";
 import { expect, test } from "./fixtures";
 
+// Runs in the page as text, so it stays plain JavaScript.
 const pickImageOnNextChooser = (fileName: string) => async () => {
   const canvas = new OffscreenCanvas(64, 48);
   const context = canvas.getContext("2d");
@@ -29,54 +32,83 @@ const pickImageOnNextChooser = (fileName: string) => async () => {
   return null;
 };
 
-test("a picture uploaded from New → Upload files becomes an image card", {
-  timeout: 90_000,
-}, async ({ browser, screen, library }) => {
-  const fileName = `upload-${Date.now().toString(36)}.png`;
-  await gotoApp(browser, "/");
-  await browser.evaluate(
-    `(${pickImageOnNextChooser.toString()})(${JSON.stringify(fileName)})()`
-  );
+test(
+  "a picture uploaded from New → Upload files becomes an image card",
+  {
+    timeout: 90_000,
+  },
+  ({ browser, screen, library }) =>
+    runSpec(
+      Effect.gen(function* () {
+        const fileName = `upload-${Date.now().toString(36)}.png`;
+        yield* gotoApp(browser, "/");
+        yield* Effect.promise(() =>
+          browser.evaluate(
+            `(${pickImageOnNextChooser.toString()})(${JSON.stringify(fileName)})()`
+          )
+        );
 
-  await screen
-    .getByRole("navigation", "Menu")
-    .getByRole("button", "New")
-    .click();
-  await screen.getByRole("menuitem", "Upload files", { exact: false }).click();
-  await expect(screen.getByText("File uploaded")).toBeVisible({
-    timeout: 30_000,
-  });
-  const tile = screen.getByRole("button", `Image: ${fileName}`);
-  await expect(tile).toBeVisible({ timeout: 30_000 });
+        yield* Effect.promise(() =>
+          screen
+            .getByRole("navigation", "Menu")
+            .getByRole("button", "New")
+            .click()
+        );
+        yield* Effect.promise(() =>
+          screen.getByRole("menuitem", "Upload files", { exact: false }).click()
+        );
+        yield* Effect.promise(() =>
+          expect(screen.getByText("File uploaded")).toBeVisible({
+            timeout: 30_000,
+          })
+        );
+        const tile = screen.getByRole("button", `Image: ${fileName}`);
+        yield* Effect.promise(() =>
+          expect(tile).toBeVisible({ timeout: 30_000 })
+        );
 
-  let card: CardListItem | undefined;
-  await expect
-    .poll(
-      async () => {
-        const cards = (await library.client.cards.list({ include: "metadata" }))
-          .items;
-        card = cards.find((item) => item.fileName === fileName);
-        return card?.type;
-      },
-      { timeout: 30_000 }
+        let card: CardListItem | undefined;
+        yield* Effect.promise(() =>
+          expect
+            .poll(
+              () =>
+                runSpec(
+                  Effect.gen(function* () {
+                    const cards = (yield* Effect.promise(() =>
+                      library.client.cards.list({ include: "metadata" })
+                    )).items;
+                    card = cards.find((item) => item.fileName === fileName);
+                    return card?.type;
+                  })
+                ),
+              { timeout: 30_000 }
+            )
+            .toBe("image")
+        );
+        expect(card?.mimeType ?? null).toBe("image/png");
+        expect(card?.fileSize ?? 0).toBeGreaterThan(0);
+        yield* Effect.promise(() => tile.click());
+        const image = browser.locator(
+          '[role="dialog"] img[data-fit="contain"]'
+        );
+        yield* Effect.promise(() => expect(image).toBeVisible());
+        yield* Effect.promise(() =>
+          expect(
+            browser.locator('[role="dialog"] [data-slot="media-loading"]')
+          ).toHaveCount(0)
+        );
+        yield* Effect.promise(() =>
+          expect
+            .poll(() =>
+              browser.evaluate(
+                () =>
+                  document.querySelector<HTMLImageElement>(
+                    '[role="dialog"] img[data-fit="contain"]'
+                  )?.naturalWidth ?? 0
+              )
+            )
+            .toBeGreaterThan(0)
+        );
+      })
     )
-    .toBe("image");
-  expect(card?.mimeType ?? null).toBe("image/png");
-  expect(card?.fileSize ?? 0).toBeGreaterThan(0);
-  await tile.click();
-  const image = browser.locator('[role="dialog"] img[data-fit="contain"]');
-  await expect(image).toBeVisible();
-  await expect(
-    browser.locator('[role="dialog"] [data-slot="media-loading"]')
-  ).toHaveCount(0);
-  await expect
-    .poll(() =>
-      browser.evaluate(
-        () =>
-          document.querySelector<HTMLImageElement>(
-            '[role="dialog"] img[data-fit="contain"]'
-          )?.naturalWidth ?? 0
-      )
-    )
-    .toBeGreaterThan(0);
-});
+);

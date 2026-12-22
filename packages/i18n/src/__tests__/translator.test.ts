@@ -1,4 +1,6 @@
 import { describe, expect, mock, test } from "bun:test";
+import { it } from "@teak/effect-test";
+import { Effect } from "effect";
 import { createTranslator } from "../createTranslator";
 import {
   createTeakTranslator,
@@ -52,11 +54,13 @@ describe("translator", () => {
 });
 
 describe("pseudo-locale", () => {
-  test("the pseudo catalog keeps every key", async () => {
-    const pseudo = await loadMessages("en-XA");
-    expect(Object.keys(pseudo)).toEqual(Object.keys(englishMessages));
-    expect(pseudo.common?.save).toMatch(/^\[Šávé ~+\]$/);
-  });
+  it.live("the pseudo catalog keeps every key", () =>
+    Effect.gen(function* () {
+      const pseudo = yield* Effect.promise(() => loadMessages("en-XA"));
+      expect(Object.keys(pseudo)).toEqual(Object.keys(englishMessages));
+      expect(pseudo.common?.save).toMatch(/^\[Šávé ~+\]$/);
+    })
+  );
 });
 
 describe("messages that can't be shown", () => {

@@ -1,4 +1,6 @@
+import { Effect } from "effect";
 import { Marked } from "marked";
+import { runSpec } from "../effect/suite";
 import { describe } from "../helpers/test";
 import {
   COMPOSER_EDITOR,
@@ -27,109 +29,157 @@ const tableCells = (markdown: string) => {
 };
 
 describe("Tables in notes", { trace: "on", video: "retain-on-failure" }, () => {
-  test("/table makes a table you fill with Tab, grow and trim from ⋯, and it reopens", async ({
+  test("/table makes a table you fill with Tab, grow and trim from ⋯, and it reopens", ({
     browser,
     screen,
     library,
-  }) => {
-    const marker = generateTestContent("Tables");
-    const id = await library.create(marker);
-    const dialog = await library.open(id);
-    const editor = await getBlockEditor(dialog);
-    await goToEnd(browser, DIALOG_EDITOR);
-    await editor.press("Enter");
-    await editor.pressSequentially("/table");
-    await expect(
-      screen
-        .getByRole("listbox", "Formatting commands")
-        .getByRole("option", "Table", {
-          exact: false,
-        })
-    ).toBeVisible();
-    await editor.press("Enter");
-    const table = dialog.getByRole("table");
-    await expect(table).toBeVisible();
-    await expect(table.getByRole("columnheader")).toHaveCount(3);
-    await expect(table.getByRole("row")).toHaveCount(3);
+  }) =>
+    runSpec(
+      Effect.gen(function* () {
+        const marker = generateTestContent("Tables");
+        const id = yield* library.create(marker);
+        const dialog = yield* library.open(id);
+        const editor = yield* getBlockEditor(dialog);
+        yield* goToEnd(browser, DIALOG_EDITOR);
+        yield* Effect.promise(() => editor.press("Enter"));
+        yield* Effect.promise(() => editor.pressSequentially("/table"));
+        yield* Effect.promise(() =>
+          expect(
+            screen
+              .getByRole("listbox", "Formatting commands")
+              .getByRole("option", "Table", {
+                exact: false,
+              })
+          ).toBeVisible()
+        );
+        yield* Effect.promise(() => editor.press("Enter"));
+        const table = dialog.getByRole("table");
+        yield* Effect.promise(() => expect(table).toBeVisible());
+        yield* Effect.promise(() =>
+          expect(table.getByRole("columnheader")).toHaveCount(3)
+        );
+        yield* Effect.promise(() =>
+          expect(table.getByRole("row")).toHaveCount(3)
+        );
 
-    for (const [index, text] of [
-      "Plan",
-      "Price",
-      "Seats",
-      "Free",
-      "$0",
-      "1",
-      "Pro",
-      "$8",
-      "5",
-    ].entries()) {
-      if (index > 0) {
-        await editor.press("Tab");
-      }
-      await editor.pressSequentially(text);
-    }
-    await editor.press("Tab");
-    await expect(table.getByRole("row")).toHaveCount(4);
-    await editor.pressSequentially("Team");
+        for (const [index, text] of [
+          "Plan",
+          "Price",
+          "Seats",
+          "Free",
+          "$0",
+          "1",
+          "Pro",
+          "$8",
+          "5",
+        ].entries()) {
+          if (index > 0) {
+            yield* Effect.promise(() => editor.press("Tab"));
+          }
+          yield* Effect.promise(() => editor.pressSequentially(text));
+        }
+        yield* Effect.promise(() => editor.press("Tab"));
+        yield* Effect.promise(() =>
+          expect(table.getByRole("row")).toHaveCount(4)
+        );
+        yield* Effect.promise(() => editor.pressSequentially("Team"));
 
-    await screen.getByRole("button", "Table options").click();
-    await screen.getByRole("menuitem", "Add column right").click();
-    await expect(table.getByRole("columnheader")).toHaveCount(4);
-    await editor.press("Tab");
-    await screen.getByRole("button", "Table options").click();
-    await screen.getByRole("menuitem", "Delete column").click();
-    await expect(table.getByRole("columnheader")).toHaveCount(3);
+        yield* Effect.promise(() =>
+          screen.getByRole("button", "Table options").click()
+        );
+        yield* Effect.promise(() =>
+          screen.getByRole("menuitem", "Add column right").click()
+        );
+        yield* Effect.promise(() =>
+          expect(table.getByRole("columnheader")).toHaveCount(4)
+        );
+        yield* Effect.promise(() => editor.press("Tab"));
+        yield* Effect.promise(() =>
+          screen.getByRole("button", "Table options").click()
+        );
+        yield* Effect.promise(() =>
+          screen.getByRole("menuitem", "Delete column").click()
+        );
+        yield* Effect.promise(() =>
+          expect(table.getByRole("columnheader")).toHaveCount(3)
+        );
 
-    await editor.press("Alt+F10");
-    await expect(screen.getByRole("button", "Table options")).toBeFocused();
-    await browser.keyboard.press("Enter");
-    await expect(screen.getByRole("menuitem", "Delete table")).toBeVisible();
-    await browser.keyboard.press("Escape");
-    await expect(editor).toBeFocused();
+        yield* Effect.promise(() => editor.press("Alt+F10"));
+        yield* Effect.promise(() =>
+          expect(screen.getByRole("button", "Table options")).toBeFocused()
+        );
+        yield* Effect.promise(() => browser.keyboard.press("Enter"));
+        yield* Effect.promise(() =>
+          expect(screen.getByRole("menuitem", "Delete table")).toBeVisible()
+        );
+        yield* Effect.promise(() => browser.keyboard.press("Escape"));
+        yield* Effect.promise(() => expect(editor).toBeFocused());
 
-    await editor.press("ControlOrMeta+Enter");
-    const expected = [
-      ["Plan", "Price", "Seats"],
-      ["Free", "$0", "1"],
-      ["Pro", "$8", "5"],
-      ["Team", "", ""],
-    ];
-    await expect
-      .poll(async () => tableCells(await library.read(id)))
-      .toEqual(expected);
-    expect((await library.read(id)).startsWith(`${marker}\n\n|`)).toBe(true);
+        yield* Effect.promise(() => editor.press("ControlOrMeta+Enter"));
+        const expected = [
+          ["Plan", "Price", "Seats"],
+          ["Free", "$0", "1"],
+          ["Pro", "$8", "5"],
+          ["Team", "", ""],
+        ];
+        yield* Effect.promise(() =>
+          expect
+            .poll(() =>
+              runSpec(
+                library.read(id).pipe(Effect.map((value) => tableCells(value)))
+              )
+            )
+            .toEqual(expected)
+        );
+        expect((yield* library.read(id)).startsWith(`${marker}\n\n|`)).toBe(
+          true
+        );
 
-    const reopened = await library.open(id);
-    await expect(reopened.getByRole("table")).toBeVisible();
-    await expect(
-      reopened.getByRole("cell", "Team", { exact: true })
-    ).toBeVisible();
-  });
+        const reopened = yield* library.open(id);
+        yield* Effect.promise(() =>
+          expect(reopened.getByRole("table")).toBeVisible()
+        );
+        yield* Effect.promise(() =>
+          expect(
+            reopened.getByRole("cell", "Team", { exact: true })
+          ).toBeVisible()
+        );
+      })
+    ));
 
-  test("a pasted GFM table becomes a table, and its tile reads as text", async ({
+  test("a pasted GFM table becomes a table, and its tile reads as text", ({
     browser,
     screen,
     library,
-  }) => {
-    const marker = generateTestContent("Pasted table");
-    const markdown = `${marker}\n\n| Name | State |\n| --- | --- |\n| Alpha | Ready |`;
-    const id = await library.create(markdown);
-    const dialog = await library.open(id);
-    await expect(dialog.getByRole("table")).toBeVisible();
-    expect(await library.read(id)).toBe(markdown);
-    await browser.keyboard.press("Escape");
-    await expect(
-      screen
-        .getByRole("main")
-        .getByText("Name · State / Alpha · Ready", { exact: false })
-    ).toBeVisible();
+  }) =>
+    runSpec(
+      Effect.gen(function* () {
+        const marker = generateTestContent("Pasted table");
+        const markdown = `${marker}\n\n| Name | State |\n| --- | --- |\n| Alpha | Ready |`;
+        const id = yield* library.create(markdown);
+        const dialog = yield* library.open(id);
+        yield* Effect.promise(() =>
+          expect(dialog.getByRole("table")).toBeVisible()
+        );
+        expect(yield* library.read(id)).toBe(markdown);
+        yield* Effect.promise(() => browser.keyboard.press("Escape"));
+        yield* Effect.promise(() =>
+          expect(
+            screen
+              .getByRole("main")
+              .getByText("Name · State / Alpha · Ready", { exact: false })
+          ).toBeVisible()
+        );
 
-    const composer = screen.getByRole("group", "Markdown content editor");
-    await pasteMarkdown(
-      browser,
-      COMPOSER_EDITOR,
-      "| One | Two |\n| --- | --- |\n| 1 | 2 |"
-    );
-    await expect(composer.getByRole("table")).toBeVisible();
-  });
+        const composer = screen.getByRole("group", "Markdown content editor");
+        yield* pasteMarkdown(
+          browser,
+          COMPOSER_EDITOR,
+          "| One | Two |\n| --- | --- |\n| 1 | 2 |"
+        );
+        yield* Effect.promise(() =>
+          expect(composer.getByRole("table")).toBeVisible()
+        );
+      })
+    ));
 });

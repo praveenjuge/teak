@@ -1,5 +1,7 @@
 import { expect, test } from "bun:test";
+import { it } from "@teak/effect-test";
 import { COLOR_HUE_BUCKETS } from "@teak/shared/constants";
+import { Effect } from "effect";
 import {
   SHARED_CONSTANTS_PATH as ANDROID_PATH,
   renderSharedConstants as renderAndroid,
@@ -21,10 +23,18 @@ const leafKeys = () =>
       : [key]
   );
 
-test("each native app's committed constants match what the manifest renders", async () => {
-  expect(await Bun.file(APPLE_PATH).text()).toBe(renderApple());
-  expect(await Bun.file(ANDROID_PATH).text()).toBe(renderAndroid());
-});
+it.live(
+  "each native app's committed constants match what the manifest renders",
+  () =>
+    Effect.gen(function* () {
+      expect(yield* Effect.promise(() => Bun.file(APPLE_PATH).text())).toBe(
+        renderApple()
+      );
+      expect(yield* Effect.promise(() => Bun.file(ANDROID_PATH).text())).toBe(
+        renderAndroid()
+      );
+    })
+);
 
 test("every color filter has a swatch", () => {
   expect(Object.keys(COLOR_HUE_SWATCHES)).toEqual([...COLOR_HUE_BUCKETS]);

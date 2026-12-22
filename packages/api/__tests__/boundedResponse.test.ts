@@ -1,4 +1,5 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect } from "bun:test";
+import { it } from "@teak/effect-test";
 import { Effect } from "effect";
 import {
   readResponseBlobWithinLimit,
@@ -21,73 +22,88 @@ const streamingResponse = (onCancel: () => void, close = false) =>
   );
 
 describe("bounded response consumers", () => {
-  test("reads responses that stay within the byte limit", async () => {
-    await expect(
-      Effect.runPromise(
-        readResponseTextWithinLimit(
-          streamingResponse(() => undefined, true),
-          6
+  it.live("reads responses that stay within the byte limit", () =>
+    Effect.promise(() =>
+      expect(
+        Effect.runPromise(
+          readResponseTextWithinLimit(
+            streamingResponse(() => undefined, true),
+            6
+          )
         )
-      )
-    ).resolves.toBe("ABCDEF");
-  });
+      ).resolves.toBe("ABCDEF")
+    )
+  );
 
-  test("cancels text streams before buffering past the limit", async () => {
-    let cancelled = false;
-    await expect(
-      Effect.runPromise(
-        readResponseTextWithinLimit(
-          streamingResponse(() => {
-            cancelled = true;
-          }),
-          5
-        )
-      )
-    ).resolves.toBeNull();
-    expect(cancelled).toBe(true);
-  });
-
-  test("cancels blob streams before buffering past the limit", async () => {
-    let cancelled = false;
-    await expect(
-      Effect.runPromise(
-        readResponseBlobWithinLimit(
-          streamingResponse(() => {
-            cancelled = true;
-          }),
-          5
-        )
-      )
-    ).resolves.toBeNull();
-    expect(cancelled).toBe(true);
-  });
-
-  test("rejects invalid limits", async () => {
-    await expect(
-      Effect.runPromise(
-        readResponseTextWithinLimit(new Response("text"), Number.NaN).pipe(
-          Effect.mapError((error) => error.cause)
-        )
-      )
-    ).rejects.toThrow("maxBytes");
-  });
-});
-
-test("interrupting a bounded read cancels the original stream", async () => {
-  const abort = new AbortController();
-  let cancelled = false;
-  const response = new Response(
-    new ReadableStream({
-      pull: () => abort.abort(),
-      cancel: () => {
-        cancelled = true;
-      },
+  it.live("cancels text streams before buffering past the limit", () =>
+    Effect.gen(function* () {
+      let cancelled = false;
+      yield* Effect.promise(() =>
+        expect(
+          Effect.runPromise(
+            readResponseTextWithinLimit(
+              streamingResponse(() => {
+                cancelled = true;
+              }),
+              5
+            )
+          )
+        ).resolves.toBeNull()
+      );
+      expect(cancelled).toBe(true);
     })
   );
-  const result = await Effect.runPromiseExit(
-    readResponseTextWithinLimit(response, 20),
-    { signal: abort.signal }
+
+  it.live("cancels blob streams before buffering past the limit", () =>
+    Effect.gen(function* () {
+      let cancelled = false;
+      yield* Effect.promise(() =>
+        expect(
+          Effect.runPromise(
+            readResponseBlobWithinLimit(
+              streamingResponse(() => {
+                cancelled = true;
+              }),
+              5
+            )
+          )
+        ).resolves.toBeNull()
+      );
+      expect(cancelled).toBe(true);
+    })
   );
-  expect(result._tag).toBe("Failure");
-  expect(cancelled).toBe(true);
+
+  it.live("rejects invalid limits", () =>
+    Effect.promise(() =>
+      expect(
+        Effect.runPromise(
+          readResponseTextWithinLimit(new Response("text"), Number.NaN).pipe(
+            Effect.mapError((error) => error.cause)
+          )
+        )
+      ).rejects.toThrow("maxBytes")
+    )
+  );
 });
+
+it.live("interrupting a bounded read cancels the original stream", () =>
+  Effect.gen(function* () {
+    const abort = new AbortController();
+    let cancelled = false;
+    const response = new Response(
+      new ReadableStream({
+        pull: () => abort.abort(),
+        cancel: () => {
+          cancelled = true;
+        },
+      })
+    );
+    const result = yield* Effect.promise(() =>
+      Effect.runPromiseExit(readResponseTextWithinLimit(response, 20), {
+        signal: abort.signal,
+      })
+    );
+    expect(result._tag).toBe("Failure");
+    expect(cancelled).toBe(true);
+  })
+);

@@ -12,9 +12,11 @@
   },
   "dependencies": {
     "decode-named-character-reference": "1.3.0",
+    "effect": "catalog:",
     "marked": "catalog:"
   },
   "devDependencies": {
+    "@teak/effect-test": "workspace:*",
     "@types/bun": "catalog:"
   }
 }

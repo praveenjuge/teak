@@ -1,3 +1,4 @@
+import { Data, Result } from "effect";
 export const FILES_UPLOAD_MAX_BYTES = 100 * 1024 * 1024;
 
 export const FILES_SIGNED_URL_MIN_VALIDITY_SECONDS = 7 * 24 * 60 * 60;
@@ -34,22 +35,31 @@ export const FILES_DEV_KEY_PREFIX = "dev/";
 export const FILES_KEY_PREFIXES = ["", FILES_DEV_KEY_PREFIX] as const;
 export type FilesKeyPrefix = (typeof FILES_KEY_PREFIXES)[number];
 
+export class InvalidFilesKeyPrefix extends Data.TaggedError(
+  "InvalidFilesKeyPrefix"
+) {
+  override readonly message = "invalid_r2_key_prefix";
+}
+
 /**
  * Reads a deployment's `R2_KEY_PREFIX`. Surrounding spaces and slashes are
- * forgiven; a prefix the Worker would refuse throws.
+ * forgiven; a prefix the Worker would refuse fails.
  */
-export const parseFilesKeyPrefix = (
+export const checkFilesKeyPrefix = (
   raw: string | undefined
-): FilesKeyPrefix => {
+): Result.Result<FilesKeyPrefix, InvalidFilesKeyPrefix> => {
   const trimmed = (raw ?? "").trim().replace(/^\/+/u, "");
   const normalized =
     trimmed && !trimmed.endsWith("/") ? `${trimmed}/` : trimmed;
   const prefix = FILES_KEY_PREFIXES.find((known) => known === normalized);
-  if (prefix === undefined) {
-    throw new Error("invalid_r2_key_prefix");
-  }
-  return prefix;
+  return prefix === undefined
+    ? Result.fail(new InvalidFilesKeyPrefix())
+    : Result.succeed(prefix);
 };
+
+/** `checkFilesKeyPrefix` for code that isn't an Effect: throws the refusal. */
+export const parseFilesKeyPrefix = (raw: string | undefined): FilesKeyPrefix =>
+  Result.getOrThrow(checkFilesKeyPrefix(raw));
 
 export const filesUserKeyRoot = (envPrefix: string): string =>
   `${envPrefix}users/`;

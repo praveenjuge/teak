@@ -4,7 +4,6 @@ import {
   staticTokenProvider,
   type TeakClient,
 } from "teak-sdk";
-import { runSpec } from "../effect/suite";
 import { as, V1 } from "../effect/v1";
 import { env } from "./env";
 
@@ -39,25 +38,23 @@ export class V1Error extends Error {
 /**
  * One `/v1` call the SDK doesn't make (the session-only operations), as
  * `token`, through the Effect harness's `V1.send`, so its answer is held to
- * the contract. Answers the JSON body; throws `V1Error` for any other status.
+ * the contract. Answers the JSON body; dies with `V1Error` for any other status.
  */
 export const v1 = <T>(
   token: string,
   method: "DELETE" | "GET" | "PATCH" | "POST" | "PUT",
   path: `/v1/${string}`,
   body?: unknown
-): Promise<T> =>
-  runSpec(
-    Effect.gen(function* () {
-      const api = yield* V1;
-      const answer = yield* api
-        .send(method, path, body === undefined ? {} : { body })
-        .pipe(as(token));
-      if (answer.status < 200 || answer.status >= 300) {
-        return yield* Effect.die(
-          new V1Error(`${method} ${path}`, answer.status, answer.body)
-        );
-      }
-      return answer.body as T;
-    })
-  );
+) =>
+  Effect.gen(function* () {
+    const api = yield* V1;
+    const answer = yield* api
+      .send(method, path, body === undefined ? {} : { body })
+      .pipe(as(token));
+    if (answer.status < 200 || answer.status >= 300) {
+      return yield* Effect.die(
+        new V1Error(`${method} ${path}`, answer.status, answer.body)
+      );
+    }
+    return answer.body as T;
+  });

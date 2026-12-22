@@ -1,149 +1,220 @@
+import { Effect } from "effect";
+import { runSpec } from "../effect/suite";
 import { appPathname, gotoApp } from "../helpers/app";
 import { expect, generateTestContent, test } from "./fixtures";
 
-const pathOf = async (url: Promise<string>) => appPathname(await url);
+const pathOf = (url: Promise<string>) =>
+  runSpec(
+    Effect.promise(() => url).pipe(Effect.map((value) => appPathname(value)))
+  );
 
-test("the command palette goes to folders and cards, and leaves the editor its ⌘K", async ({
+test("the command palette goes to folders and cards, and leaves the editor its ⌘K", ({
   browser,
   screen,
   library,
-}) => {
-  const marker = generateTestContent("Palette");
-  await library.create(`${marker} card`);
-  const folderName = `Palette folder ${Date.now()}`;
-  await library.client.folders.create({ name: folderName });
+}) =>
+  runSpec(
+    Effect.gen(function* () {
+      const marker = generateTestContent("Palette");
+      yield* library.create(`${marker} card`);
+      const folderName = `Palette folder ${Date.now()}`;
+      yield* Effect.promise(() =>
+        library.client.folders.create({ name: folderName })
+      );
 
-  const press = (key: string) => browser.keyboard.press(key);
-  const palette = screen.getByRole("dialog", "Command palette");
-  const input = screen.getByRole(
-    "combobox",
-    "Search commands, folders and cards"
-  );
+      const press = (key: string) =>
+        Effect.promise(() => browser.keyboard.press(key));
+      const palette = screen.getByRole("dialog", "Command palette");
+      const input = screen.getByRole(
+        "combobox",
+        "Search commands, folders and cards"
+      );
 
-  await gotoApp(browser, "/");
-  await expect(
-    screen.getByRole("button", `Text: ${marker} card`, { exact: false })
-  ).toBeVisible({ timeout: 30_000 });
+      yield* gotoApp(browser, "/");
+      yield* Effect.promise(() =>
+        expect(
+          screen.getByRole("button", `Text: ${marker} card`, { exact: false })
+        ).toBeVisible({ timeout: 30_000 })
+      );
 
-  await press("ControlOrMeta+k");
-  await expect(palette).toBeVisible();
-  await expect(input).toBeFocused();
-  await input.pressSequentially(folderName);
-  await expect(screen.getByRole("option", folderName)).toBeVisible();
-  await press("Enter");
-  await expect(palette).toBeHidden();
-  await expect.poll(() => pathOf(browser.url())).toMatch(/^\/f\//);
-  await expect(screen.getByPlaceholder(`Search ${folderName}`)).toBeVisible();
+      yield* press("ControlOrMeta+k");
+      yield* Effect.promise(() => expect(palette).toBeVisible());
+      yield* Effect.promise(() => expect(input).toBeFocused());
+      yield* Effect.promise(() => input.pressSequentially(folderName));
+      yield* Effect.promise(() =>
+        expect(screen.getByRole("option", folderName)).toBeVisible()
+      );
+      yield* press("Enter");
+      yield* Effect.promise(() => expect(palette).toBeHidden());
+      yield* Effect.promise(() =>
+        expect.poll(() => pathOf(browser.url())).toMatch(/^\/f\//)
+      );
+      yield* Effect.promise(() =>
+        expect(screen.getByPlaceholder(`Search ${folderName}`)).toBeVisible()
+      );
 
-  await press("ControlOrMeta+k");
-  await input.pressSequentially(marker);
-  const cardRow = screen.getByRole("option", `${marker} card`, {
-    exact: false,
-  });
-  await expect(cardRow).toBeVisible({ timeout: 30_000 });
-  await expect(cardRow).toHaveAttribute("data-highlighted", "");
-  await press("Enter");
-  const cardModal = screen.getByRole("dialog", "Note");
-  await expect(cardModal).toBeVisible({ timeout: 30_000 });
-  await expect(
-    cardModal.getByText(`${marker} card`, { exact: false }).first()
-  ).toBeVisible();
-  expect(await pathOf(browser.url())).toMatch(/^\/f\//);
-  expect(new URL(await browser.url()).searchParams.get("card")).toBe(
-    library.ids[0]
-  );
+      yield* press("ControlOrMeta+k");
+      yield* Effect.promise(() => input.pressSequentially(marker));
+      const cardRow = screen.getByRole("option", `${marker} card`, {
+        exact: false,
+      });
+      yield* Effect.promise(() =>
+        expect(cardRow).toBeVisible({ timeout: 30_000 })
+      );
+      yield* Effect.promise(() =>
+        expect(cardRow).toHaveAttribute("data-highlighted", "")
+      );
+      yield* press("Enter");
+      const cardModal = screen.getByRole("dialog", "Note");
+      yield* Effect.promise(() =>
+        expect(cardModal).toBeVisible({ timeout: 30_000 })
+      );
+      yield* Effect.promise(() =>
+        expect(
+          cardModal.getByText(`${marker} card`, { exact: false }).first()
+        ).toBeVisible()
+      );
+      expect(yield* Effect.promise(() => pathOf(browser.url()))).toMatch(
+        /^\/f\//
+      );
+      expect(
+        new URL(yield* Effect.promise(() => browser.url())).searchParams.get(
+          "card"
+        )
+      ).toBe(library.ids[0]);
 
-  await press("ControlOrMeta+k");
-  await expect(palette).toBeHidden();
-  await press("Escape");
+      yield* press("ControlOrMeta+k");
+      yield* Effect.promise(() => expect(palette).toBeHidden());
+      yield* press("Escape");
 
-  await gotoApp(browser, "/");
-  await expect(
-    screen.getByRole("button", `Text: ${marker} card`, { exact: false })
-  ).toBeVisible({ timeout: 30_000 });
-  await press("/");
-  const search = screen.getByRole("combobox", "Search everything");
-  await expect(search).toBeFocused();
-  await press("ControlOrMeta+k");
-  await expect(palette).toBeVisible();
-  await press("Escape");
-  await expect(palette).toBeHidden();
-  await expect(search).toBeFocused();
+      yield* gotoApp(browser, "/");
+      yield* Effect.promise(() =>
+        expect(
+          screen.getByRole("button", `Text: ${marker} card`, { exact: false })
+        ).toBeVisible({ timeout: 30_000 })
+      );
+      yield* press("/");
+      const search = screen.getByRole("combobox", "Search everything");
+      yield* Effect.promise(() => expect(search).toBeFocused());
+      yield* press("ControlOrMeta+k");
+      yield* Effect.promise(() => expect(palette).toBeVisible());
+      yield* press("Escape");
+      yield* Effect.promise(() => expect(palette).toBeHidden());
+      yield* Effect.promise(() => expect(search).toBeFocused());
 
-  await search.fill("");
-  await browser.evaluate(() => {
-    (document.activeElement as HTMLElement | null)?.blur();
-    return null;
-  });
-  await press("n");
-  const composer = screen.getByRole("textbox", "Markdown content", {
-    exact: false,
-  });
-  await expect(composer).toBeFocused({ timeout: 30_000 });
-  await composer.pressSequentially("a link");
-  await press("ControlOrMeta+a");
-  await press("ControlOrMeta+k");
-  await expect(screen.getByRole("textbox", "Link URL")).toBeVisible();
-  await expect(palette).toBeHidden();
-});
-
-test("Export in the palette opens Settings at its Export section", async ({
-  browser,
-  screen,
-  webAccount: _signedIn,
-}) => {
-  await gotoApp(browser, "/settings");
-  await expect(screen.getByRole("button", "Sign out")).toBeEnabled({
-    timeout: 30_000,
-  });
-  await expect(screen.getByRole("progressbar", "Cards used")).toBeVisible({
-    timeout: 30_000,
-  });
-  const input = screen.getByRole(
-    "combobox",
-    "Search commands, folders and cards"
-  );
-  // Settings is server-rendered, so its key listener can still be wiring up.
-  // The key toggles the palette, so it is pressed only while no palette is on
-  // the page, opening or closing; a press then would close the one opening.
-  await expect
-    .poll(
-      async () => {
-        if ((await input.count()) === 0) {
-          await browser.keyboard.press("ControlOrMeta+k");
-        }
-        return await expect(input)
-          .toBeVisible({ timeout: 1000 })
-          .then(
-            () => true,
-            () => false
-          );
-      },
-      { timeout: 30_000 }
-    )
-    .toBe(true);
-  await input.pressSequentially("export");
-  await browser.keyboard.press("Enter");
-  await expect(screen.getByRole("region", "Export")).toBeVisible();
-  await expect
-    .poll(async () => {
-      const url = await browser.url();
-      const { hash, search } = new URL(url);
-      return `${appPathname(url)}${search}${hash}`;
+      yield* Effect.promise(() => search.fill(""));
+      yield* Effect.promise(() =>
+        browser.evaluate(() => {
+          (document.activeElement as HTMLElement | null)?.blur();
+          return null;
+        })
+      );
+      yield* press("n");
+      const composer = screen.getByRole("textbox", "Markdown content", {
+        exact: false,
+      });
+      yield* Effect.promise(() =>
+        expect(composer).toBeFocused({ timeout: 30_000 })
+      );
+      yield* Effect.promise(() => composer.pressSequentially("a link"));
+      yield* press("ControlOrMeta+a");
+      yield* press("ControlOrMeta+k");
+      yield* Effect.promise(() =>
+        expect(screen.getByRole("textbox", "Link URL")).toBeVisible()
+      );
+      yield* Effect.promise(() => expect(palette).toBeHidden());
     })
-    .toBe("/settings/data#export");
-});
+  ));
 
-test("an old Settings dialog link opens the page that replaced it", async ({
+test("Export in the palette opens Settings at its Export section", ({
   browser,
   screen,
   webAccount: _signedIn,
-}) => {
-  await gotoApp(browser, "/settings?dialog=import");
-  await expect(screen.getByRole("region", "Import")).toBeVisible({
-    timeout: 30_000,
-  });
-  await expect
-    .poll(async () => appPathname(await browser.url()))
-    .toBe("/settings/data");
-});
+}) =>
+  runSpec(
+    Effect.gen(function* () {
+      yield* gotoApp(browser, "/settings");
+      yield* Effect.promise(() =>
+        expect(screen.getByRole("button", "Sign out")).toBeEnabled({
+          timeout: 30_000,
+        })
+      );
+      yield* Effect.promise(() =>
+        expect(screen.getByRole("progressbar", "Cards used")).toBeVisible({
+          timeout: 30_000,
+        })
+      );
+      const input = screen.getByRole(
+        "combobox",
+        "Search commands, folders and cards"
+      );
+      // Settings is server-rendered, so its key listener can still be wiring up.
+      // The key toggles the palette, so it is pressed only while no palette is on
+      // the page, opening or closing; a press then would close the one opening.
+      yield* Effect.promise(() =>
+        expect
+          .poll(
+            () =>
+              runSpec(
+                Effect.gen(function* () {
+                  if ((yield* Effect.promise(() => input.count())) === 0) {
+                    yield* Effect.promise(() =>
+                      browser.keyboard.press("ControlOrMeta+k")
+                    );
+                  }
+                  return yield* Effect.tryPromise(() =>
+                    expect(input).toBeVisible({ timeout: 1000 })
+                  ).pipe(Effect.isSuccess);
+                })
+              ),
+            { timeout: 30_000 }
+          )
+          .toBe(true)
+      );
+      yield* Effect.promise(() => input.pressSequentially("export"));
+      yield* Effect.promise(() => browser.keyboard.press("Enter"));
+      yield* Effect.promise(() =>
+        expect(screen.getByRole("region", "Export")).toBeVisible()
+      );
+      yield* Effect.promise(() =>
+        expect
+          .poll(() =>
+            runSpec(
+              Effect.gen(function* () {
+                const url = yield* Effect.promise(() => browser.url());
+                const { hash, search } = new URL(url);
+                return `${appPathname(url)}${search}${hash}`;
+              })
+            )
+          )
+          .toBe("/settings/data#export")
+      );
+    })
+  ));
+
+test("an old Settings dialog link opens the page that replaced it", ({
+  browser,
+  screen,
+  webAccount: _signedIn,
+}) =>
+  runSpec(
+    Effect.gen(function* () {
+      yield* gotoApp(browser, "/settings?dialog=import");
+      yield* Effect.promise(() =>
+        expect(screen.getByRole("region", "Import")).toBeVisible({
+          timeout: 30_000,
+        })
+      );
+      yield* Effect.promise(() =>
+        expect
+          .poll(() =>
+            runSpec(
+              Effect.promise(() => browser.url()).pipe(
+                Effect.map((value) => appPathname(value))
+              )
+            )
+          )
+          .toBe("/settings/data")
+      );
+    })
+  ));

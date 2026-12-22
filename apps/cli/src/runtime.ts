@@ -1,13 +1,6 @@
-import { spawn, spawnSync } from "node:child_process";
+import { spawn } from "node:child_process";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
-import {
-  chmodSync,
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  renameSync,
-  writeFileSync,
-} from "node:fs";
+import { readFileSync } from "node:fs";
 import {
   createServer,
   type IncomingMessage,
@@ -16,27 +9,31 @@ import {
 } from "node:http";
 import { platform } from "node:os";
 import path from "node:path";
+import * as NodeServices from "@effect/platform-node/NodeServices";
 import { traceExport } from "@teak/api/tracing";
 import { isLocalDevelopmentHostname } from "@teak/shared/localHosts";
-import { Data, Duration, Effect, FileSystem, Layer, Result } from "effect";
-import { FetchHttpClient } from "effect/http";
 import {
-  createOAuthSession,
-  createTeakClient,
-  type OAuthCredentialStore,
-  type OAuthCredentials,
-  type OAuthSessionOptions,
-  TeakApiError,
-  type TeakClient,
-  type TokenProvider,
-} from "teak-sdk";
+  Data,
+  Duration,
+  Effect,
+  FileSystem,
+  Layer,
+  Result,
+  Stream,
+} from "effect";
+import { FetchHttpClient } from "effect/http";
+import { ChildProcess, ChildProcessSpawner } from "effect/process";
+import { type OAuthCredentials, TeakApiError } from "teak-sdk";
 import {
   makeOAuthSession,
+  type OAuthCredentialEffectStore,
   OAuthForeignFailure,
-  TeakClient as TeakService,
+  type OAuthSessionEffectOptions,
+  TeakClient,
+  type TokenEffectProvider,
 } from "teak-sdk/effect";
 import { configDir } from "./configDir";
-import { credentialLockPath, withCredentialLock } from "./credentialLock";
+import { credentialLock, credentialLockPath } from "./credentialLock";
 import {
   describeError,
   type ErrorContext,
@@ -104,10 +101,11 @@ const credentialsPath = (options: ClientOptions) =>
       ? "credentials.json"
       : `credentials-${credentialAccount(options)}.json`
   );
-const ensureConfigDir = () => {
-  mkdirSync(configDir(), { mode: 0o700, recursive: true });
-  chmodSync(configDir(), 0o700);
-};
+const ensureConfigDir = Effect.gen(function* () {
+  const fs = yield* FileSystem.FileSystem;
+  yield* fs.makeDirectory(configDir(), { mode: 0o700, recursive: true });
+  yield* fs.chmod(configDir(), 0o700);
+});
 
 const parseCredentials = (text: string): StoredCredentials | null => {
   if (text.length > 64 * 1024) {
@@ -159,89 +157,105 @@ export const credentialSourceOrder = (
   readJson<Record<string, unknown>>(fileText)?.fallbackAuthority === true
     ? ["file"]
     : ["keychain", "file"];
-const readKeychain = (options: ClientOptions) => {
-  if (platform() !== "darwin") {
-    return "";
-  }
-  const found = spawnSync(
-    "security",
-    [
-      "find-generic-password",
-      "-a",
-      credentialAccount(options),
-      "-s",
-      SERVICE,
-      "-w",
-    ],
-    { encoding: "utf8" }
-  );
-  return found.status === 0 ? found.stdout.trim() : "";
-};
-export const readCredentials = (
+/** Runs macOS's `security`: whether it worked, and what it printed. */
+const security = (args: string[], input?: string) =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+      const child = yield* spawner.spawn(
+        ChildProcess.make("security", args, {
+          stderr: "ignore",
+          stdin:
+            input === undefined
+              ? "ignore"
+              : Stream.make(new TextEncoder().encode(input)),
+        })
+      );
+      const [output, code] = yield* Effect.all(
+        [Stream.mkString(Stream.decodeText(child.stdout)), child.exitCode],
+        { concurrency: 2 }
+      );
+      return { ok: code === 0, output };
+    })
+  ).pipe(Effect.orElseSucceed(() => ({ ok: false, output: "" })));
+
+const readKeychain = (options: ClientOptions) =>
+  platform() === "darwin"
+    ? security([
+        "find-generic-password",
+        "-a",
+        credentialAccount(options),
+        "-s",
+        SERVICE,
+        "-w",
+      ]).pipe(Effect.map(({ ok, output }) => (ok ? output.trim() : "")))
+    : Effect.succeed("");
+
+/** A file's text, or "" when it isn't there. */
+const textAt = Effect.fnUntraced(function* (file: string) {
+  const fs = yield* FileSystem.FileSystem;
+  return (yield* fs.exists(file)) ? yield* fs.readFileString(file) : "";
+});
+
+export const readCredentials = Effect.fnUntraced(function* (
   options: ClientOptions = {}
-): StoredCredentials | null => {
-  const file = credentialsPath(options);
-  const fileText = existsSync(file) ? readFileSync(file, "utf8") : "";
+) {
+  const fileText = yield* textAt(credentialsPath(options));
   for (const source of credentialSourceOrder(fileText)) {
-    const text = source === "file" ? fileText : readKeychain(options);
+    const text = source === "file" ? fileText : yield* readKeychain(options);
     if (text) {
       return parseCredentials(text);
     }
   }
   return null;
-};
+});
 
-const writeCredentials = (
+const writeCredentials = Effect.fnUntraced(function* (
   credentials: StoredCredentials,
   options: ClientOptions
-) => {
+) {
+  const fs = yield* FileSystem.FileSystem;
   const payload = JSON.stringify(credentials);
   const destination = credentialsPath(options);
   const authoritativeFallback =
-    existsSync(destination) &&
-    readJson<Record<string, unknown>>(readFileSync(destination, "utf8"))
+    readJson<Record<string, unknown>>(yield* textAt(destination))
       ?.fallbackAuthority === true;
   if (platform() === "darwin") {
     // The command goes over stdin as hex so the tokens never appear in the
     // process list. The account is a fixed name or a hash; neither needs quoting.
-    const saved = spawnSync("security", ["-i"], {
-      encoding: "utf8",
-      input: `add-generic-password -U -a ${credentialAccount(options)} -s ${SERVICE} -X ${Buffer.from(payload, "utf8").toString("hex")}\n`,
-    });
-    if (saved.status === 0 && !authoritativeFallback) {
+    const saved = yield* security(
+      ["-i"],
+      `add-generic-password -U -a ${credentialAccount(options)} -s ${SERVICE} -X ${Buffer.from(payload, "utf8").toString("hex")}\n`
+    );
+    if (saved.ok && !authoritativeFallback) {
       return;
     }
   }
-  ensureConfigDir();
+  yield* ensureConfigDir;
   const temporary = `${destination}.${randomBytes(16).toString("hex")}.tmp`;
-  writeFileSync(
+  yield* fs.writeFileString(
     temporary,
     JSON.stringify({ ...credentials, fallbackAuthority: true }),
     { mode: 0o600, flag: "wx" }
   );
-  renameSync(temporary, destination);
-};
+  yield* fs.rename(temporary, destination);
+});
 
-export const clearCredentials = (options: ClientOptions = {}) => {
+const clearCredentials = Effect.fnUntraced(function* (options: ClientOptions) {
+  const fs = yield* FileSystem.FileSystem;
   if (platform() === "darwin") {
-    spawnSync(
-      "security",
-      [
-        "delete-generic-password",
-        "-a",
-        credentialAccount(options),
-        "-s",
-        SERVICE,
-      ],
-      {
-        encoding: "utf8",
-      }
-    );
+    yield* security([
+      "delete-generic-password",
+      "-a",
+      credentialAccount(options),
+      "-s",
+      SERVICE,
+    ]);
   }
-  if (existsSync(credentialsPath(options))) {
-    writeFileSync(credentialsPath(options), "", { mode: 0o600 });
+  if (yield* fs.exists(credentialsPath(options))) {
+    yield* fs.writeFileString(credentialsPath(options), "", { mode: 0o600 });
   }
-};
+});
 
 const withoutTrailingSlashes = (value: string) => {
   let end = value.length;
@@ -284,24 +298,20 @@ const toStored = (credentials: OAuthCredentials): StoredCredentials => ({
     ...(credentials.ownerId ? { ownerId: credentials.ownerId } : {}),
   },
 });
-const credentialStore = (options: ClientOptions): OAuthCredentialStore => ({
-  read: () => fromStored(readCredentials(options)),
+const onThisMachine = Effect.provide(NodeServices.layer);
+
+const credentialStore = (
+  options: ClientOptions
+): OAuthCredentialEffectStore => ({
+  read: () =>
+    readCredentials(options).pipe(Effect.map(fromStored), onThisMachine),
   write: (credentials) =>
-    credentials
+    (credentials
       ? writeCredentials(toStored(credentials), options)
-      : clearCredentials(options),
+      : clearCredentials(options)
+    ).pipe(onThisMachine),
 });
-const credentialOperation = <T>(
-  options: ClientOptions,
-  work: () => Promise<T>
-) => {
-  ensureConfigDir();
-  return withCredentialLock(
-    credentialLockPath(configDir(), credentialAccount(options)),
-    work
-  );
-};
-const sessionOptions = (options: ClientOptions): OAuthSessionOptions => {
+const sessionOptions = (options: ClientOptions): OAuthSessionEffectOptions => {
   const authUrl = explicitAuthUrl(options);
   const localIssuer =
     authUrl &&
@@ -313,7 +323,16 @@ const sessionOptions = (options: ClientOptions): OAuthSessionOptions => {
     apiUrl: apiBaseUrl(options),
     surface: "cli",
     store: credentialStore(options),
-    lock: (work) => credentialOperation(options, work),
+    withLock: (work) =>
+      ensureConfigDir.pipe(
+        Effect.andThen(
+          credentialLock(
+            credentialLockPath(configDir(), credentialAccount(options)),
+            work
+          )
+        ),
+        onThisMachine
+      ),
     ...(authUrl ? { expectedIssuer: authUrl.href } : {}),
     ...(localIssuer ? { localIssuer } : {}),
   };
@@ -323,9 +342,7 @@ const signInError = (error: unknown) =>
 const logoutMarker = (options: ClientOptions) =>
   path.join(configDir(), `logout-${credentialAccount(options)}`);
 const readLogoutMarker = (options: ClientOptions) =>
-  existsSync(logoutMarker(options))
-    ? readFileSync(logoutMarker(options), "utf8")
-    : "";
+  textAt(logoutMarker(options));
 
 export class SignOutFailed extends Data.TaggedError("SignOutFailed")<{
   readonly cause: unknown;
@@ -337,7 +354,7 @@ export const logout = Effect.fn("logout")(function* (
   options: ClientOptions = {}
 ) {
   const fs = yield* FileSystem.FileSystem;
-  yield* Effect.sync(ensureConfigDir);
+  yield* ensureConfigDir;
   yield* fs.writeFileString(
     logoutMarker(options),
     randomBytes(16).toString("hex"),
@@ -350,11 +367,17 @@ export const logout = Effect.fn("logout")(function* (
     ? message("auth.signedOutHere")
     : message("auth.loggedOut");
 });
-const tokenProvider = (options: ClientOptions): TokenProvider => {
+const tokenProvider = (options: ClientOptions): TokenEffectProvider => {
   const explicit = options.apiKey || process.env.TEAK_API_KEY;
-  return explicit
-    ? { getAccessToken: () => explicit }
-    : createOAuthSession(sessionOptions(options)).tokenProvider();
+  if (explicit) {
+    return { getAccessToken: () => explicit };
+  }
+  const session = makeOAuthSession(sessionOptions(options));
+  const token = (rejectedToken?: string) =>
+    session
+      .accessToken(rejectedToken === undefined ? {} : { rejectedToken })
+      .pipe(Effect.mapError(signInError));
+  return { getAccessToken: () => token(), onUnauthorized: token };
 };
 
 const clientOptions = (options: ClientOptions) => ({
@@ -363,9 +386,6 @@ const clientOptions = (options: ClientOptions) => ({
   tokenProvider: tokenProvider(options),
   userAgent: `teak-cli/${VERSION}`,
 });
-
-export const client = (options: ClientOptions): TeakClient =>
-  createTeakClient(clientOptions(options));
 
 /**
  * Where a command's spans go: `TEAK_OTLP_URL`, or with `--trace` the
@@ -405,7 +425,7 @@ export const traced =
   };
 
 export const teakClientLayer = (options: ClientOptions) =>
-  Layer.suspend(() => TeakService.layer(clientOptions(options)));
+  Layer.suspend(() => TeakClient.layer(clientOptions(options)));
 
 const pickFields = (value: unknown, fields: string[]) => {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
@@ -469,76 +489,85 @@ export const setCommandChangesData = (changes: boolean) => {
   commandChangesData = changes;
 };
 
-const checkFields = (value: unknown, fields: string[]) => {
-  const { known, unknown } = unknownFields(value, fields);
-  if (unknown.length === 0) {
-    return;
-  }
-  const names = unknown.map((field) => `"${field}"`).join(", ");
-  const problem = message("fields.unknown", {
-    count: unknown.length,
-    names,
-    known: known.join(", "),
+export const stdout = (text: string) =>
+  Effect.sync(() => {
+    process.stdout.write(text);
   });
-  if (!commandChangesData) {
-    throw new InvalidArgumentError(problem);
-  }
-  process.stderr.write(
-    `${JSON.stringify({ warning: { fields: known, message: `${problem}. ${message("fields.changeMade")}`, reason: "unknown_fields", unknownFields: unknown } })}\n`
-  );
-};
 
-export const write = (value: unknown, options: GlobalOptions) => {
-  if (options.json) {
-    if (options.fields?.length) {
-      checkFields(value, options.fields);
+export const stderr = (text: string) =>
+  Effect.sync(() => {
+    process.stderr.write(text);
+  });
+
+const checkFields = (
+  value: unknown,
+  fields: string[]
+): Effect.Effect<void, InvalidArgumentError> =>
+  Effect.suspend(() => {
+    const { known, unknown } = unknownFields(value, fields);
+    if (unknown.length === 0) {
+      return Effect.void;
     }
-    process.stdout.write(
-      `${JSON.stringify(selectFields(value, options.fields), null, 2)}\n`
-    );
-    return;
+    const names = unknown.map((field) => `"${field}"`).join(", ");
+    const problem = message("fields.unknown", {
+      count: unknown.length,
+      names,
+      known: known.join(", "),
+    });
+    return commandChangesData
+      ? stderr(
+          `${JSON.stringify({ warning: { fields: known, message: `${problem}. ${message("fields.changeMade")}`, reason: "unknown_fields", unknownFields: unknown } })}\n`
+        )
+      : Effect.fail(new InvalidArgumentError(problem));
+  });
+
+/** An answer as JSON on stdout, whatever the command's options. */
+export const printJson = (value: unknown) =>
+  stdout(`${JSON.stringify(value, null, 2)}\n`);
+
+/** A command's answer, on stdout: JSON with `--json`, else text. */
+export const print = (
+  value: unknown,
+  options: GlobalOptions
+): Effect.Effect<void, InvalidArgumentError> => {
+  if (!options.json) {
+    return stdout(`${terminalText(String(value))}\n`);
   }
-  process.stdout.write(`${terminalText(String(value))}\n`);
+  const { fields } = options;
+  const answer = printJson(selectFields(value, fields));
+  return fields?.length
+    ? checkFields(value, fields).pipe(Effect.andThen(answer))
+    : answer;
 };
 
 /** Status for a person, never the answer: it goes to stderr. */
-export const writeStatus = (text: string, options: GlobalOptions) => {
-  if (!options.json) {
-    process.stderr.write(`${terminalText(text)}\n`);
-  }
-};
+export const printStatus = (text: string, options: GlobalOptions) =>
+  options.json ? Effect.void : stderr(`${terminalText(text)}\n`);
 
-export const warn = (text: string, options: { json?: boolean }) => {
-  if (!options.json) {
-    process.stderr.write(
-      `${marksStderr() ? "! " : `${message("common.warning")} `}${terminalText(text)}\n`
-    );
-  }
-};
+export const printWarning = (text: string, options: { json?: boolean }) =>
+  options.json
+    ? Effect.void
+    : stderr(
+        `${marksStderr() ? "! " : `${message("common.warning")} `}${terminalText(text)}\n`
+      );
 
 /**
  * A next step after a success, for a person at a terminal only: never in JSON,
  * a pipe, CI or an agent's shell.
  */
-export const writeTip = (text: string, options: GlobalOptions) => {
-  if (!options.json && isInteractive()) {
-    process.stderr.write(`${text}\n`);
-  }
-};
+export const printTip = (text: string, options: GlobalOptions) =>
+  !options.json && isInteractive() ? stderr(`${text}\n`) : Effect.void;
 
 // A human listing with nothing in it says so on stderr and leaves stdout
 // empty, so a pipe gets no stray blank line and a person gets an answer.
-export const writeList = (
+export const printList = (
   lines: string[],
   emptyMessage: string,
   options: GlobalOptions
-) => {
-  if (lines.length === 0) {
-    process.stderr.write(`${emptyMessage}\n`);
-    return;
-  }
-  write(lines.join("\n"), options);
-};
+) =>
+  lines.length === 0
+    ? stderr(`${emptyMessage}\n`)
+    : print(lines.join("\n"), options);
 
 /**
  * One error on stderr: with --json a single JSON line, otherwise the
@@ -558,25 +587,6 @@ export const writeError = (
   );
 };
 
-const effectful =
-  <A extends unknown[]>(writer: (...args: A) => void) =>
-  (...args: A): Effect.Effect<void, InvalidArgumentError> =>
-    Effect.try({
-      try: () => writer(...args),
-      catch: (error) => error as InvalidArgumentError,
-    });
-
-export const print = effectful(write);
-export const printList = effectful(writeList);
-export const printStatus = effectful(writeStatus);
-export const printTip = effectful(writeTip);
-export const printWarning = effectful(warn);
-
-export const stderr = (text: string) =>
-  Effect.sync(() => {
-    process.stderr.write(text);
-  });
-
 export const setExitCode = (code: number) =>
   Effect.sync(() => {
     process.exitCode = code;
@@ -584,11 +594,6 @@ export const setExitCode = (code: number) =>
 
 let interruptNote: string | undefined;
 let progressShown = false;
-
-export const whileWaiting = <T>(
-  note: string,
-  work: () => Promise<T>
-): Promise<T> => Effect.runPromise(waiting(note, Effect.promise(work)));
 
 export const waiting = <A, E, R>(
   note: string,
@@ -676,9 +681,6 @@ export const browse = (url: string): Effect.Effect<boolean> =>
       resume(Effect.succeed(true));
     });
   });
-
-export const openBrowser = (url: string): Promise<boolean> =>
-  Effect.runPromise(browse(url));
 
 const SIGN_IN_PORTS = [14_210, 24_210];
 const SIGN_IN_TIMEOUT = Duration.minutes(5);
@@ -779,15 +781,15 @@ const signInOn = (
         (opened) => Effect.sync(() => opened.close(() => undefined))
       );
       const answered: { respond?: Respond } = {};
-      const context = yield* Effect.context<never>();
       const result = yield* makeOAuthSession(sessionOptions(options))
         .signIn({
-          // The session's browser hand-off is a Promise callback.
           authorize: (url) =>
-            Effect.runPromiseWith(context)(
-              awaitRedirect(server, port, url, redirectUri, options, answered)
+            awaitRedirect(server, port, url, redirectUri, options, answered),
+          cancelled: () =>
+            readLogoutMarker(options).pipe(
+              Effect.map((epoch) => epoch !== logoutEpochAtStart),
+              onThisMachine
             ),
-          cancelled: () => readLogoutMarker(options) !== logoutEpochAtStart,
           redirectUri,
         })
         .pipe(Effect.mapError(signInError), Effect.result);
@@ -808,7 +810,7 @@ const portTaken = (error: unknown) =>
 export const login = Effect.fn("login")(function* (
   options: ClientOptions & { browser?: boolean }
 ) {
-  const logoutEpochAtStart = readLogoutMarker(options);
+  const logoutEpochAtStart = yield* readLogoutMarker(options);
   for (const port of SIGN_IN_PORTS) {
     const result = yield* signInOn(port, options, logoutEpochAtStart);
     if (Result.isSuccess(result)) {

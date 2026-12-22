@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { Result } from "effect";
 import { DEV_TARGETS, parseDevArgs, statusReport } from "./dev.ts";
 import { slotPorts } from "./worktree-env.ts";
 
@@ -8,30 +9,46 @@ const ROOT = join(import.meta.dir, "../..");
 
 describe("parseDevArgs", () => {
   test("parses --json and --wait for --status only", () => {
-    expect(parseDevArgs(["--status", "--json", "--wait"])).toMatchObject({
+    expect(
+      Result.getOrThrow(parseDevArgs(["--status", "--json", "--wait"]))
+    ).toMatchObject({
       action: "status",
       json: true,
       wait: true,
     });
-    expect(() => parseDevArgs(["--json"])).toThrow("--status");
-    expect(() => parseDevArgs(["--detach", "--wait"])).toThrow("--status");
+    expect(() => Result.getOrThrow(parseDevArgs(["--json"]))).toThrow(
+      "--status"
+    );
+    expect(() =>
+      Result.getOrThrow(parseDevArgs(["--detach", "--wait"]))
+    ).toThrow("--status");
   });
 
   test("rejects unknown targets and flags", () => {
-    expect(() => parseDevArgs(["--local"])).toThrow("Unknown dev target");
-    expect(() => parseDevArgs(["core"])).toThrow("Unknown dev target");
+    expect(() => Result.getOrThrow(parseDevArgs(["--local"]))).toThrow(
+      "Unknown dev target"
+    );
+    expect(() => Result.getOrThrow(parseDevArgs(["core"]))).toThrow(
+      "Unknown dev target"
+    );
   });
 
   test("parses --detach, --status and --stop for the web stack", () => {
-    expect(parseDevArgs(["--status"]).action).toBe("status");
-    expect(parseDevArgs(["--stop"]).action).toBe("stop");
-    expect(parseDevArgs(["--detach"]).detach).toBe(true);
-    expect(() => parseDevArgs(["extension", "--detach"])).toThrow("web stack");
-    expect(() => parseDevArgs(["--all", "--detach"])).toThrow("web stack");
+    expect(Result.getOrThrow(parseDevArgs(["--status"])).action).toBe("status");
+    expect(Result.getOrThrow(parseDevArgs(["--stop"])).action).toBe("stop");
+    expect(Result.getOrThrow(parseDevArgs(["--detach"])).detach).toBe(true);
+    expect(() =>
+      Result.getOrThrow(parseDevArgs(["extension", "--detach"]))
+    ).toThrow("web stack");
+    expect(() =>
+      Result.getOrThrow(parseDevArgs(["--all", "--detach"]))
+    ).toThrow("web stack");
   });
 
   test("rejects unknown flags", () => {
-    expect(() => parseDevArgs(["--typo", "extension"])).toThrow();
+    expect(() =>
+      Result.getOrThrow(parseDevArgs(["--typo", "extension"]))
+    ).toThrow();
   });
 });
 

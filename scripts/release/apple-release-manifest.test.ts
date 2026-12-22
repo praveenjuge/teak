@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { Result } from "effect";
 import { createReleaseManifest } from "./apple-release-manifest.ts";
 
 const proof = {
@@ -27,19 +28,21 @@ const context = {
 
 describe("Apple release manifest", () => {
   test("preserves provenance while refreshing read-only proof", () => {
-    const prior = createReleaseManifest({ proof, context });
-    const replay = createReleaseManifest({
-      proof: { ...proof, state: "IN_REVIEW", submissionState: "IN_REVIEW" },
-      prior,
-      context: {
-        ...context,
-        sourceSha: "c".repeat(40),
-        artifactName: "",
-        artifactSha: "",
-        workflow: "https://github.com/praveenjuge/teak/actions/runs/101",
-        generatedAt: "2026-08-09T01:00:00Z",
-      },
-    });
+    const prior = Result.getOrThrow(createReleaseManifest({ proof, context }));
+    const replay = Result.getOrThrow(
+      createReleaseManifest({
+        proof: { ...proof, state: "IN_REVIEW", submissionState: "IN_REVIEW" },
+        prior,
+        context: {
+          ...context,
+          sourceSha: "c".repeat(40),
+          artifactName: "",
+          artifactSha: "",
+          workflow: "https://github.com/praveenjuge/teak/actions/runs/101",
+          generatedAt: "2026-08-09T01:00:00Z",
+        },
+      })
+    );
     expect(replay.sourceSha).toBe(prior.sourceSha);
     expect(replay.sourceWorkflow).toBe(prior.sourceWorkflow);
     expect(replay.artifact).toEqual(prior.artifact);
@@ -49,10 +52,10 @@ describe("Apple release manifest", () => {
   });
 
   test("rejects a prior manifest for another build", () => {
-    const prior = createReleaseManifest({ proof, context });
+    const prior = Result.getOrThrow(createReleaseManifest({ proof, context }));
     prior.build.id = "unrelated-build";
-    expect(() => createReleaseManifest({ proof, prior, context })).toThrow(
-      "Prior manifest build ID does not match current proof"
-    );
+    expect(() =>
+      Result.getOrThrow(createReleaseManifest({ proof, prior, context }))
+    ).toThrow("Prior manifest build ID does not match current proof");
   });
 });

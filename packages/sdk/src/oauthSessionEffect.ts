@@ -1,4 +1,4 @@
-import { Effect, Exit, Fiber } from "effect";
+import { Effect, type Exit, Fiber } from "effect";
 import type { AuthDiscovery } from "./authDiscovery";
 import { type AuthDiscoveryError, authServer } from "./authServer";
 import {
@@ -16,12 +16,16 @@ import {
   type OAuthCredentials,
   OAuthSessionError,
   type OAuthSessionOptions,
-  type OAuthSignInInput,
   type OAuthSignOutResult,
   sameUrl,
   signInFailed,
 } from "./oauthCredentials";
-import { foreign, type OAuthForeignFailure, OAuthInvalid } from "./oauthHttp";
+import {
+  type ForeignAnswer,
+  foreign,
+  type OAuthForeignFailure,
+  OAuthInvalid,
+} from "./oauthHttp";
 import { createConnectAuthorizeUrl, randomBase64Url } from "./workosConnect";
 
 // The OAuth session as Effects; oauthSession.ts holds its types and the
@@ -34,32 +38,63 @@ export type OAuthSessionFailure =
   | OAuthSessionError
   | OAuthInvalid;
 
+/** Where an Effect client keeps its sign-in; `null` clears it. */
+export interface OAuthCredentialEffectStore {
+  read: () => ForeignAnswer<OAuthCredentials | null>;
+  write: (credentials: OAuthCredentials | null) => ForeignAnswer<unknown>;
+}
+
+/** {@link OAuthSessionOptions}, whose store and lock may be Effects. */
+export interface OAuthSessionEffectOptions
+  extends Omit<OAuthSessionOptions, "store"> {
+  store: OAuthCredentialEffectStore;
+  /**
+   * `lock` as an Effect: runs `work` while no other credential work runs.
+   * Used instead of `lock` when both are given.
+   */
+  withLock?: <A, E>(work: Effect.Effect<A, E>) => Effect.Effect<A, unknown>;
+}
+
+/** {@link OAuthSignInInput}, whose callbacks may be Effects. */
+export interface OAuthSignInEffectInput {
+  authorize: (url: URL) => ForeignAnswer<string | URL | null>;
+  cancelled?: () => ForeignAnswer<boolean>;
+  redirectUri: string;
+}
+
 /**
  * One OAuth sign-in for a Teak client, as Effects: the saved sign-in's
  * credentials for a request (refreshed when they need it), sign-in and
  * sign-out. The client supplies where tokens are kept, a lock and the
  * browser hand-off; the lifecycle is the same everywhere.
  */
-export const makeOAuthSession = (options: OAuthSessionOptions) => {
+export const makeOAuthSession = (options: OAuthSessionEffectOptions) => {
   const { apiUrl, store, surface } = options;
   // Runs credential work one at a time under the client's lock. The work
-  // runs to its end inside the lock, and its outcome is returned outside.
+  // runs to its end inside the lock, whoever stops waiting for it, and its
+  // outcome is returned outside: a refresh cut short would lose the rotated
+  // token.
+  const underLock = <A, E>(
+    work: Effect.Effect<A, E>
+  ): Effect.Effect<Exit.Exit<A, E>, OAuthForeignFailure> => {
+    const { lock, withLock } = options;
+    if (withLock) {
+      const finished = Effect.uninterruptible(
+        Effect.flatMap(
+          Effect.forkDetach(Effect.interruptible(work)),
+          Fiber.await
+        )
+      );
+      return foreign(() => withLock(finished));
+    }
+    return lock
+      ? foreign(() => lock(() => Effect.runPromiseExit(work)))
+      : Effect.exit(work);
+  };
   const locked = <A, E>(
     work: Effect.Effect<A, E>
   ): Effect.Effect<A, E | OAuthForeignFailure> =>
-    options.lock
-      ? foreign(() =>
-          (options.lock as NonNullable<OAuthSessionOptions["lock"]>)(() =>
-            Effect.runPromiseExit(work)
-          )
-        ).pipe(
-          Effect.flatMap((exit) =>
-            Exit.isSuccess(exit)
-              ? Effect.succeed(exit.value)
-              : Effect.failCause(exit.cause)
-          )
-        )
-      : work;
+    Effect.flatten(underLock(work));
   const read = foreign(() => store.read());
   const write = (credentials: OAuthCredentials | null) =>
     foreign(() => store.write(credentials)).pipe(Effect.asVoid);
@@ -302,7 +337,7 @@ export const makeOAuthSession = (options: OAuthSessionOptions) => {
    * redirect it ends on, at `redirectUri`. A sign-in for another account
    * disconnects the one it replaces.
    */
-  const signIn = (input: OAuthSignInInput) =>
+  const signIn = (input: OAuthSignInEffectInput) =>
     Effect.suspend(() => {
       const startedAt = signOutEpoch;
       return Effect.gen(function* () {

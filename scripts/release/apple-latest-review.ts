@@ -5,14 +5,18 @@ import {
   Effect,
   FileSystem,
   Layer,
+  Result,
   Schema,
 } from "effect";
 import { ChildProcessSpawner } from "effect/process";
 import { runCommand } from "../dev/proc.ts";
 import { runScript, ScriptFailure } from "../lib/runtime.ts";
 import { type AscResource, rejectedStates } from "./apple-release-proof.ts";
-import { attempt, pollUntil } from "./release-cli.ts";
-import { parseVersion } from "./release-version.ts";
+import { type Checked, checked, invalid, pollUntil } from "./release-cli.ts";
+import {
+  type ReleaseVersionInvalid,
+  releaseVersion,
+} from "./release-version.ts";
 
 export interface AscReply {
   data?: AscResource | AscResource[];
@@ -127,26 +131,25 @@ const mutableStates = new Set([
   "READY_FOR_REVIEW",
 ]);
 
-function compareVersions(left: string, right: string) {
-  parseVersion(left);
-  parseVersion(right);
-  return Bun.semver.order(left, right);
-}
+const compareVersions = (left: string, right: string) =>
+  Bun.semver.order(left, right);
 
-function normalizeVersion(resource: AscResource | undefined): ReviewVersion {
+function reviewVersion(
+  resource: AscResource | undefined
+): Result.Result<ReviewVersion, ScriptFailure | ReleaseVersionInvalid> {
   const attributes = resource?.attributes ?? {};
+  const id = resource?.id;
   const version = attributes.versionString;
-  if (typeof resource?.id !== "string" || typeof version !== "string") {
-    throw new Error(
+  if (typeof id !== "string" || typeof version !== "string") {
+    return invalid(
       "Every App Store version must have an id and versionString."
     );
   }
-  parseVersion(version);
-  return {
-    id: resource.id,
+  return Result.map(releaseVersion(version), () => ({
+    id,
     state: attributes.appVersionState ?? attributes.appStoreState ?? "",
     version,
-  };
+  }));
 }
 
 function newest(versions: ReviewVersion[]): ReviewVersion | undefined {
@@ -155,89 +158,94 @@ function newest(versions: ReviewVersion[]): ReviewVersion | undefined {
   )[0];
 }
 
-export function planLatestReviewVersion(
+export const planLatestReviewVersion = (
   response: AscReply | undefined,
   targetVersion: string
-) {
-  parseVersion(targetVersion);
-  const listed = response && rows(response);
-  if (!listed) {
-    throw new Error(
-      "Expected an App Store versions response with a data array."
+) =>
+  Result.gen(function* () {
+    yield* releaseVersion(targetVersion);
+    const listed = response && rows(response);
+    if (!listed) {
+      return yield* invalid(
+        "Expected an App Store versions response with a data array."
+      );
+    }
+    const versions = yield* Result.all(listed.map(reviewVersion));
+    const newer = versions.find(
+      (candidate) => compareVersions(candidate.version, targetVersion) > 0
     );
-  }
-  const versions = listed.map(normalizeVersion);
-  const newer = versions.find(
-    (candidate) => compareVersions(candidate.version, targetVersion) > 0
-  );
-  if (newer) {
-    throw new Error(
-      `App Store version ${newer.version} is newer than requested ${targetVersion}.`
-    );
-  }
+    if (newer) {
+      return yield* invalid(
+        `App Store version ${newer.version} is newer than requested ${targetVersion}.`
+      );
+    }
 
-  const targets = versions.filter(
-    (candidate) => candidate.version === targetVersion
-  );
-  if (targets.length > 1) {
-    throw new Error(`Multiple App Store versions match ${targetVersion}.`);
-  }
-  const target = targets[0];
-  const activeOlder = versions.filter(
-    (candidate) =>
-      candidate.version !== targetVersion &&
-      cancellableStates.has(candidate.state)
-  );
-  if (activeOlder.length > 1) {
-    throw new Error(
-      `Multiple older App Store versions have active reviews: ${activeOlder
-        .map((candidate) => `${candidate.version}/${candidate.state}`)
-        .join(", ")}.`
+    const targets = versions.filter(
+      (candidate) => candidate.version === targetVersion
     );
-  }
-
-  const reusableOlder = versions.filter(
-    (candidate) =>
-      candidate.version !== targetVersion && reusableStates.has(candidate.state)
-  );
-  const rejectedOlder = versions.filter(
-    (candidate) =>
-      candidate.version !== targetVersion && rejectedStates.has(candidate.state)
-  );
-  const rejectedTarget =
-    target && rejectedStates.has(target.state) ? target : undefined;
-  const superseded =
-    rejectedTarget ??
-    (target && !mutableStates.has(target.state)
-      ? undefined
-      : (activeOlder[0] ??
-        (target
-          ? undefined
-          : (newest(reusableOlder) ?? newest(rejectedOlder)))));
-  const source = newest(
-    versions.filter(
+    if (targets.length > 1) {
+      return yield* invalid(
+        `Multiple App Store versions match ${targetVersion}.`
+      );
+    }
+    const target = targets[0];
+    const activeOlder = versions.filter(
       (candidate) =>
         candidate.version !== targetVersion &&
-        releasedStates.has(candidate.state)
-    )
-  );
+        cancellableStates.has(candidate.state)
+    );
+    if (activeOlder.length > 1) {
+      return yield* invalid(
+        `Multiple older App Store versions have active reviews: ${activeOlder
+          .map((candidate) => `${candidate.version}/${candidate.state}`)
+          .join(", ")}.`
+      );
+    }
 
-  return {
-    cancelSuperseded: Boolean(
-      superseded && cancellableStates.has(superseded.state)
-    ),
-    removeSuperseded: Boolean(
-      superseded && rejectedStates.has(superseded.state)
-    ),
-    promoteSuperseded: Boolean(superseded && !target),
-    sourceVersion: source?.version ?? "",
-    supersededId: superseded?.id ?? "",
-    supersededState: superseded?.state ?? "",
-    supersededVersion: superseded?.version ?? "",
-    targetId: target?.id ?? "",
-    targetState: target?.state ?? "",
-  };
-}
+    const reusableOlder = versions.filter(
+      (candidate) =>
+        candidate.version !== targetVersion &&
+        reusableStates.has(candidate.state)
+    );
+    const rejectedOlder = versions.filter(
+      (candidate) =>
+        candidate.version !== targetVersion &&
+        rejectedStates.has(candidate.state)
+    );
+    const rejectedTarget =
+      target && rejectedStates.has(target.state) ? target : undefined;
+    const superseded =
+      rejectedTarget ??
+      (target && !mutableStates.has(target.state)
+        ? undefined
+        : (activeOlder[0] ??
+          (target
+            ? undefined
+            : (newest(reusableOlder) ?? newest(rejectedOlder)))));
+    const source = newest(
+      versions.filter(
+        (candidate) =>
+          candidate.version !== targetVersion &&
+          releasedStates.has(candidate.state)
+      )
+    );
+
+    return {
+      cancelSuperseded: Boolean(
+        superseded && cancellableStates.has(superseded.state)
+      ),
+      removeSuperseded: Boolean(
+        superseded && rejectedStates.has(superseded.state)
+      ),
+      promoteSuperseded: Boolean(superseded && !target),
+      sourceVersion: source?.version ?? "",
+      supersededId: superseded?.id ?? "",
+      supersededState: superseded?.state ?? "",
+      supersededVersion: superseded?.version ?? "",
+      targetId: target?.id ?? "",
+      targetState: target?.state ?? "",
+    };
+  });
 
 class NotYet extends Data.TaggedError("NotYet") {}
 
@@ -390,30 +398,31 @@ const removeRejectedVersionFromReview = Effect.fnUntraced(function* ({
 function mutationForState(
   state: string,
   allowCancelledDeveloperRejection: boolean
-) {
+): Checked<boolean> {
   if (mutableStates.has(state)) {
-    return true;
+    return Result.succeed(true);
   }
   if (rejectedStates.has(state) && allowCancelledDeveloperRejection) {
-    return true;
+    return Result.succeed(true);
   }
   if (completedStates.has(state)) {
-    return false;
+    return Result.succeed(false);
   }
-  throw new Error(`Refusing to mutate App Store version in state: ${state}`);
+  return invalid(`Refusing to mutate App Store version in state: ${state}`);
 }
 
+const ascChecked = <A>(
+  answer: Result.Result<A, { readonly message: string }>
+) =>
+  Effect.fromResult(answer).pipe(
+    Effect.mapError(({ message }) => new AscFailed({ message }))
+  );
+
 const mutation = (state: string, allowCancelledDeveloperRejection: boolean) =>
-  Effect.try({
-    try: () => mutationForState(state, allowCancelledDeveloperRejection),
-    catch: (error) => new AscFailed({ message: (error as Error).message }),
-  });
+  ascChecked(mutationForState(state, allowCancelledDeveloperRejection));
 
 const plan = (response: AscReply, targetVersion: string) =>
-  Effect.try({
-    try: () => planLatestReviewVersion(response, targetVersion),
-    catch: (error) => new AscFailed({ message: (error as Error).message }),
-  });
+  ascChecked(planLatestReviewVersion(response, targetVersion));
 
 /**
  * Makes `targetVersion` the one App Store version in review: cancels or
@@ -537,7 +546,7 @@ const main = Effect.fn("appleLatestReview")(function* (argv: string[]) {
     )
   )) as AscReply;
   if (command === "plan" && !appId) {
-    const planned = yield* attempt(() =>
+    const planned = yield* checked(
       planLatestReviewVersion(response, targetVersion)
     );
     yield* Console.log(JSON.stringify(planned));

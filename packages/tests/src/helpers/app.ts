@@ -4,11 +4,10 @@ import {
   EMULATOR_COOKIE_PASSWORD,
 } from "@teak/scripts/dev/local-stack/config";
 import { createWorkosTestSession } from "@teak/scripts/lib/workos-test-session";
-import { Effect, flow } from "effect";
+import { Effect } from "effect";
 import { createTeakClient, staticTokenProvider } from "teak-sdk";
 import { createApiKey, makeAccount, openVault } from "../effect/account";
 import { Emulator } from "../effect/emulator";
-import { runSpec } from "../effect/suite";
 import { as, V1 } from "../effect/v1";
 import { eventually, until } from "../effect/waits";
 import { backendClient } from "./backend";
@@ -18,7 +17,7 @@ import {
   type Browser,
   clickReplacedNode,
   expect,
-  firstVisibleEffect,
+  firstVisible,
   type Screen,
   type Surface,
 } from "./test";
@@ -70,7 +69,7 @@ export const appPathname = (url: string): string => {
  * A page on another origin (hosted sign-in), or the hermetic suite's static
  * fixture app, has nothing to wait for.
  */
-const expectHydratedEffect = Effect.fn("expectHydrated")(function* (
+export const expectHydrated = Effect.fn("expectHydrated")(function* (
   browser: Browser
 ) {
   // Hermetic runs serve fixture pages that never hydrate.
@@ -99,22 +98,19 @@ const expectHydratedEffect = Effect.fn("expectHydrated")(function* (
       .toBe(true)
   );
 });
-export const expectHydrated = flow(expectHydratedEffect, Effect.runPromise);
 
-export const gotoAppEffect = Effect.fn("gotoApp")(function* (
+export const gotoApp = Effect.fn("gotoApp")(function* (
   browser: Browser,
   path: string
 ) {
   yield* Effect.promise(() => browser.goto(appPath(path)));
-  yield* expectHydratedEffect(browser);
+  yield* expectHydrated(browser);
 });
-export const gotoApp = flow(gotoAppEffect, Effect.runPromise);
 
-const reloadAppEffect = Effect.fn("reloadApp")(function* (browser: Browser) {
+export const reloadApp = Effect.fn("reloadApp")(function* (browser: Browser) {
   yield* Effect.promise(() => browser.reload());
-  yield* expectHydratedEffect(browser);
+  yield* expectHydrated(browser);
 });
-export const reloadApp = flow(reloadAppEffect, Effect.runPromise);
 
 export const onScreenText = (screen: Screen, text: string) =>
   screen.getByText(text, { exact: false, visible: true });
@@ -122,7 +118,7 @@ export const onScreenText = (screen: Screen, text: string) =>
 export const composerOf = (screen: Screen) =>
   screen.getByRole("textbox", "Markdown content", { visible: true });
 
-const fillAndSubmitTextCardEffect = Effect.fn("fillAndSubmitTextCard")(
+export const fillAndSubmitTextCard = Effect.fn("fillAndSubmitTextCard")(
   function* ({ browser }: Surface, content: string) {
     const editor = browser
       .locator('form[data-card-creation-status="ready"]')
@@ -144,21 +140,16 @@ const fillAndSubmitTextCardEffect = Effect.fn("fillAndSubmitTextCard")(
     );
   }
 );
-export const fillAndSubmitTextCard = flow(
-  fillAndSubmitTextCardEffect,
-  Effect.runPromise
-);
 
-const expectVaultEffect = Effect.fn("expectVault")(function* ({
+export const expectVault = Effect.fn("expectVault")(function* ({
   browser,
   screen,
 }: Surface) {
   yield* Effect.promise(() =>
     expect(composerOf(screen)).toBeVisible({ timeout: 45_000 })
   );
-  yield* expectHydratedEffect(browser);
+  yield* expectHydrated(browser);
 });
-export const expectVault = flow(expectVaultEffect, Effect.runPromise);
 
 /**
  * Opens the account's Teak vault the way the web app's first sign-in does
@@ -168,18 +159,17 @@ export const expectVault = flow(expectVaultEffect, Effect.runPromise);
  * for at least five seconds (`VAULT_SETUP_MIN_MS`), so a browser opened
  * after this goes straight to the library.
  */
-const waitForAccountEffect = Effect.fn("waitForAccount")(function* (
+export const waitForAccount = Effect.fn("waitForAccount")(function* (
   email: string,
   password = E2E_PASSWORD
 ) {
   const { session, teakUserId } = yield* openVault(email, password);
   return { client: backendClient(session), teakUserId, token: session };
 });
-export const waitForAccount = flow(waitForAccountEffect, runSpec);
 
 const emulatorOrigin = () => new URL(env.emulatorUrl).origin;
 
-const expectHostedSignInEffect = Effect.fn("expectHostedSignIn")(function* ({
+export const expectHostedSignIn = Effect.fn("expectHostedSignIn")(function* ({
   browser,
   screen,
 }: Surface) {
@@ -191,10 +181,6 @@ const expectHostedSignInEffect = Effect.fn("expectHostedSignIn")(function* ({
     "Sign-in must happen on hosted AuthKit, not a Teak page"
   ).toBe(emulatorOrigin());
 });
-export const expectHostedSignIn = flow(
-  expectHostedSignInEffect,
-  Effect.runPromise
-);
 
 const submitHostedForm = (screen: Screen) =>
   screen.getByRole("button", "Continue").click();
@@ -205,8 +191,8 @@ const enterCredentialsEffect = Effect.fn("enterCredentials")(function* (
   password: string
 ) {
   const { browser, screen } = surface;
-  yield* gotoAppEffect(browser, "/sign-in");
-  yield* expectHostedSignInEffect(surface);
+  yield* gotoApp(browser, "/sign-in");
+  yield* expectHostedSignIn(surface);
   yield* Effect.promise(() => screen.getByLabel("Email").fill(email));
   yield* Effect.promise(() => submitHostedForm(screen));
   const passwordInput = screen.getByLabel("Password");
@@ -215,7 +201,7 @@ const enterCredentialsEffect = Effect.fn("enterCredentials")(function* (
   yield* Effect.promise(() => submitHostedForm(screen));
 });
 
-const signInEffect = Effect.fn("signIn")(function* (
+export const signIn = Effect.fn("signIn")(function* (
   surface: Surface,
   email: string,
   password = E2E_PASSWORD
@@ -225,7 +211,7 @@ const signInEffect = Effect.fn("signIn")(function* (
   const verify = screen.getByRole("heading", "Verify your email", {
     exact: false,
   });
-  const landed = yield* firstVisibleEffect([verify, composerOf(screen)], {
+  const landed = yield* firstVisible([verify, composerOf(screen)], {
     timeout: 30_000,
   });
   if (landed === 0) {
@@ -239,13 +225,12 @@ const signInEffect = Effect.fn("signIn")(function* (
     }
     yield* Effect.promise(() => screen.getByLabel("Code").fill(code));
     yield* Effect.promise(() => submitHostedForm(screen));
-    yield* waitForAccountEffect(email, password);
+    yield* waitForAccount(email, password);
   }
-  yield* expectVaultEffect(surface);
+  yield* expectVault(surface);
 });
-export const signIn = flow(signInEffect, runSpec);
 
-const expectWrongPasswordEffect = Effect.fn("expectWrongPassword")(function* (
+export const expectWrongPassword = Effect.fn("expectWrongPassword")(function* (
   surface: Surface,
   email: string,
   password: string
@@ -259,30 +244,22 @@ const expectWrongPasswordEffect = Effect.fn("expectWrongPassword")(function* (
   );
   yield* Effect.promise(() => expect(composerOf(screen)).toHaveCount(0));
 });
-export const expectWrongPassword = flow(
-  expectWrongPasswordEffect,
-  Effect.runPromise
-);
 
-const expectSignInRefusedEffect = Effect.fn("expectSignInRefused")(function* (
+export const expectSignInRefused = Effect.fn("expectSignInRefused")(function* (
   surface: Surface,
   email: string
 ) {
   const { browser, screen } = surface;
-  yield* gotoAppEffect(browser, "/sign-in");
-  yield* expectHostedSignInEffect(surface);
+  yield* gotoApp(browser, "/sign-in");
+  yield* expectHostedSignIn(surface);
   yield* Effect.promise(() => screen.getByLabel("Email").fill(email));
   yield* Effect.promise(() => submitHostedForm(screen));
-  yield* expectHostedSignInEffect(surface);
+  yield* expectHostedSignIn(surface);
   yield* Effect.promise(() =>
     expect(screen.getByLabel("Password")).toHaveCount(0)
   );
   yield* Effect.promise(() => expect(composerOf(screen)).toHaveCount(0));
 });
-export const expectSignInRefused = flow(
-  expectSignInRefusedEffect,
-  Effect.runPromise
-);
 
 type SecurityTab = "Connections" | "API keys";
 
@@ -294,12 +271,12 @@ const SETTINGS_PAGES: Record<SecurityTab, { path: string; region: string }> = {
 export const settingsContentOf = (browser: Browser) =>
   browser.locator('[data-slot="settings-content"]');
 
-export const openSecurityEffect = Effect.fn("openSecurity")(function* (
+export const openSecurity = Effect.fn("openSecurity")(function* (
   { browser, screen }: Surface,
   tab: SecurityTab = "Connections"
 ) {
   const page = SETTINGS_PAGES[tab];
-  yield* gotoAppEffect(browser, page.path);
+  yield* gotoApp(browser, page.path);
   yield* Effect.promise(() =>
     expect(screen.getByRole("region", page.region)).toBeVisible({
       timeout: 30_000,
@@ -307,12 +284,11 @@ export const openSecurityEffect = Effect.fn("openSecurity")(function* (
   );
   return settingsContentOf(browser);
 });
-export const openSecurity = flow(openSecurityEffect, Effect.runPromise);
 
-const generateApiKeyEffect = Effect.fn("generateApiKey")(function* (
+export const generateApiKey = Effect.fn("generateApiKey")(function* (
   surface: Surface
 ) {
-  const settings = yield* openSecurityEffect(surface, "API keys");
+  const settings = yield* openSecurity(surface, "API keys");
   yield* clickReplacedNode(settings.getByRole("button", "Create key"));
   // Effect UI updates the input's live value property, not necessarily its HTML
   // value attribute, so do not use an attribute-prefix CSS selector here.
@@ -322,22 +298,20 @@ const generateApiKeyEffect = Effect.fn("generateApiKey")(function* (
   yield* Effect.promise(() => expect(input).toHaveValue(/^teakapi_/));
   return yield* Effect.promise(() => input.inputValue());
 });
-export const generateApiKey = flow(generateApiKeyEffect, Effect.runPromise);
 
-const apiStatusEffect = Effect.fn("apiStatus")(function* (apiKey: string) {
+export const apiStatus = Effect.fn("apiStatus")(function* (apiKey: string) {
   const v1 = yield* V1;
   return (yield* v1.send("GET", "/v1/tags").pipe(as(apiKey))).status;
 });
-export const apiStatus = flow(apiStatusEffect, runSpec);
 const waitForRevocation = (key: string) =>
-  until("API key revocation", apiStatusEffect(key), (status) => status === 401);
+  until("API key revocation", apiStatus(key), (status) => status === 401);
 
-const revokeVisibleKeyEffect = Effect.fn("revokeVisibleKey")(function* (
+export const revokeVisibleKey = Effect.fn("revokeVisibleKey")(function* (
   surface: Surface,
   rawKey: string
 ) {
   const visiblePrefix = rawKey.split("_").slice(0, 4).join("_");
-  const settings = yield* openSecurityEffect(surface, "API keys");
+  const settings = yield* openSecurity(surface, "API keys");
   const row = settings.getByRole("listitem").filter({ hasText: visiblePrefix });
   yield* Effect.promise(() => expect(row).toBeVisible());
   yield* Effect.promise(() => row.getByRole("button", /^Revoke /).click());
@@ -350,7 +324,6 @@ const revokeVisibleKeyEffect = Effect.fn("revokeVisibleKey")(function* (
   yield* Effect.promise(() => expect(row).toHaveCount(0));
   yield* waitForRevocation(rawKey);
 });
-export const revokeVisibleKey = flow(revokeVisibleKeyEffect, runSpec);
 
 /**
  * Signs the browser in without the hosted pages: seals the account's
@@ -358,7 +331,7 @@ export const revokeVisibleKey = flow(revokeVisibleKeyEffect, runSpec);
  * own callback would, then opens the library. The sign-up and sign-in specs
  * go through the hosted pages instead (`signIn`).
  */
-const signInWithCookieEffect = Effect.fn("signInWithCookie")(function* (
+export const signInWithCookie = Effect.fn("signInWithCookie")(function* (
   surface: Surface,
   email: string,
   password = E2E_PASSWORD
@@ -384,10 +357,9 @@ const signInWithCookieEffect = Effect.fn("signInWithCookie")(function* (
       },
     ])
   );
-  yield* gotoAppEffect(surface.browser, "/");
-  yield* expectVaultEffect(surface);
+  yield* gotoApp(surface.browser, "/");
+  yield* expectVault(surface);
 });
-export const signInWithCookie = flow(signInWithCookieEffect, Effect.runPromise);
 
 export interface SignUpOptions {
   emailVerified?: boolean;
@@ -395,7 +367,7 @@ export interface SignUpOptions {
   hostedSignIn?: boolean;
 }
 
-export const signUpEffect = Effect.fn("signUp")(function* (
+export const signUp = Effect.fn("signUp")(function* (
   surface: Surface,
   label: string,
   options: SignUpOptions = {}
@@ -406,59 +378,55 @@ export const signUpEffect = Effect.fn("signUp")(function* (
   yield* emulator.createUser({ email, emailVerified, password: E2E_PASSWORD });
   if (!emailVerified || options.hostedSignIn) {
     if (emailVerified) {
-      yield* waitForAccountEffect(email);
+      yield* waitForAccount(email);
     }
-    yield* signInEffect(surface, email);
+    yield* signIn(surface, email);
     return email;
   }
-  yield* waitForAccountEffect(email);
-  yield* signInWithCookieEffect(surface, email);
+  yield* waitForAccount(email);
+  yield* signInWithCookie(surface, email);
   return email;
 });
-export const signUp = flow(signUpEffect, runSpec);
 
-const createApiKeyForEffect = Effect.fn("createApiKeyFor")(function* (
+export const createApiKeyFor = Effect.fn("createApiKeyFor")(function* (
   email: string,
   password = E2E_PASSWORD
 ) {
   const session = yield* openSession(email, password);
   return (yield* createApiKey(session)).key;
 });
-export const createApiKeyFor = flow(createApiKeyForEffect, runSpec);
 
 /**
  * A signed-in browser account with an API key. The key comes from the API
  * unless `keyFromSettings`, which makes it in Settings → Integrations.
  */
-const createAccountEffect = Effect.fn("createAccount")(function* (
+export const createAccount = Effect.fn("createAccount")(function* (
   surface: Surface,
   label = "acct",
   options: SignUpOptions & { keyFromSettings?: boolean } = {}
 ) {
-  const email = yield* signUpEffect(surface, label, options);
+  const email = yield* signUp(surface, label, options);
   return {
     email,
     apiKey: options.keyFromSettings
-      ? yield* generateApiKeyEffect(surface)
-      : yield* createApiKeyForEffect(email),
+      ? yield* generateApiKey(surface)
+      : yield* createApiKeyFor(email),
   };
 });
-export const createAccount = flow(createAccountEffect, runSpec);
 
-const createApiAccountEffect = Effect.fn("createApiAccount")(function* (
+export const createApiAccount = Effect.fn("createApiAccount")(function* (
   label: string
 ) {
   const { apiKey, email } = yield* makeAccount(label);
   return { apiKey, email };
 });
-export const createApiAccount = flow(createApiAccountEffect, runSpec);
 
-const deleteAccountViaUiEffect = Effect.fn("deleteAccountViaUi")(function* (
+export const deleteAccountViaUi = Effect.fn("deleteAccountViaUi")(function* (
   surface: Surface,
   account: AccountState
 ) {
   const { browser, screen } = surface;
-  yield* gotoAppEffect(browser, "/settings/security");
+  yield* gotoApp(browser, "/settings/security");
   yield* Effect.promise(() =>
     screen.getByRole("button", /delete your account/i).click()
   );
@@ -473,7 +441,7 @@ const deleteAccountViaUiEffect = Effect.fn("deleteAccountViaUi")(function* (
   yield* Effect.promise(() =>
     screen.getByRole("button", "Delete account", { exact: false }).click()
   );
-  yield* expectHostedSignInEffect(surface);
+  yield* expectHostedSignIn(surface);
   const { apiKey } = account;
   if (apiKey) {
     yield* waitForRevocation(apiKey);
@@ -486,4 +454,3 @@ const deleteAccountViaUiEffect = Effect.fn("deleteAccountViaUi")(function* (
     { timeout: "60 seconds" }
   );
 });
-export const deleteAccountViaUi = flow(deleteAccountViaUiEffect, runSpec);

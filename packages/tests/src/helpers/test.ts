@@ -1,6 +1,6 @@
 import type { Browser } from "@e2e-dev/web";
 import { expect as e2eExpect, type Locator, type Screen } from "e2e";
-import { Duration, Effect, flow } from "effect";
+import { Duration, Effect } from "effect";
 import { eventually, NotYet, until } from "../effect/waits";
 
 export type { Browser } from "@e2e-dev/web";
@@ -20,24 +20,16 @@ export interface Surface {
  * the whole block must be retried together; a single assertion already
  * waits on its own.
  */
-export const retry = (
-  block: () => Promise<void>,
+export const retry = <E, R>(
+  block: Effect.Effect<unknown, E, R>,
   options: { intervals?: number[]; timeout?: number } = {}
-): Promise<void> =>
-  Effect.runPromise(
-    eventually(
-      "retried block",
-      Effect.tryPromise({ try: block, catch: NotYet.fromThrown }),
-      {
-        maxInterval: Duration.millis(
-          Math.max(...(options.intervals ?? [1000]))
-        ),
-        timeout: Duration.millis(options.timeout ?? 15_000),
-      }
-    )
-  );
+): Effect.Effect<void, never, R> =>
+  eventually("retried block", Effect.asVoid(block), {
+    maxInterval: Duration.millis(Math.max(...(options.intervals ?? [1000]))),
+    timeout: Duration.millis(options.timeout ?? 15_000),
+  });
 
-export const firstVisibleEffect = (
+export const firstVisible = (
   locators: readonly Locator[],
   options: { timeout?: number } = {}
 ) =>
@@ -61,7 +53,6 @@ export const firstVisibleEffect = (
       maxInterval: "250 millis",
     }
   );
-export const firstVisible = flow(firstVisibleEffect, Effect.runPromise);
 const isRetryableActionError = (error: unknown) =>
   error instanceof Error &&
   /ACTION_FAILED|detached|not stable|LOCATOR_NOT_FOUND/.test(
@@ -88,7 +79,3 @@ export const clickReplacedNode = (
     Effect.catch((error) => Effect.die(error.cause))
   );
 };
-export const clickRetryingReplacedNode = flow(
-  clickReplacedNode,
-  Effect.runPromise
-);

@@ -108,17 +108,19 @@ describe("it.live", () => {
 });
 
 describe("runTest", () => {
-  it("rejects with the typed failure", async () => {
-    await expect(
-      runTest(Effect.fail(new Typed({ message: "typed failure" })))
-    ).rejects.toThrow("typed failure");
-  });
+  it.live("rejects with the typed failure", () =>
+    Effect.promise(() =>
+      expect(
+        runTest(Effect.fail(new Typed({ message: "typed failure" })))
+      ).rejects.toThrow("typed failure")
+    )
+  );
 
-  it("rejects with a defect", async () => {
-    await expect(runTest(Effect.die(new Error("boom")))).rejects.toThrow(
-      "boom"
-    );
-  });
+  it.live("rejects with a defect", () =>
+    Effect.promise(() =>
+      expect(runTest(Effect.die(new Error("boom")))).rejects.toThrow("boom")
+    )
+  );
 });
 
 describe("flakyTest", () => {

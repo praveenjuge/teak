@@ -1,38 +1,47 @@
-import { Clock, Duration, Effect, FileSystem, Schedule, Schema } from "effect";
+import {
+  Clock,
+  Duration,
+  Effect,
+  FileSystem,
+  Result,
+  Schedule,
+  Schema,
+} from "effect";
 import { ScriptFailure } from "../lib/runtime.ts";
 
-export function required(value: unknown, label: string): string {
+/** What a check answers when the value isn't acceptable. */
+export const invalid = (message: string) =>
+  Result.fail(new ScriptFailure({ message }));
+
+export type Checked<A> = Result.Result<A, ScriptFailure>;
+
+export function required(value: unknown, label: string): Checked<string> {
   const normalized = String(value ?? "").trim();
-  if (!normalized) {
-    throw new Error(`Missing ${label}.`);
-  }
-  return normalized;
+  return normalized ? Result.succeed(normalized) : invalid(`Missing ${label}.`);
 }
 
 export function parseArguments(
   args: readonly string[]
-): Record<string, string | undefined> {
+): Checked<Record<string, string | undefined>> {
   const values: Record<string, string | undefined> = {};
   for (let index = 0; index < args.length; index += 2) {
     const flag = args[index];
     const value = args[index + 1];
     if (!(flag?.startsWith("--") && value !== undefined)) {
-      throw new Error(`Invalid argument near ${flag ?? "end of command"}.`);
+      return invalid(`Invalid argument near ${flag ?? "end of command"}.`);
     }
     values[flag.slice(2)] = value;
   }
-  return values;
+  return Result.succeed(values);
 }
 
-export function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
-
-export const attempt = <A>(run: () => A) =>
-  Effect.try({
-    try: run,
-    catch: (error) => new ScriptFailure({ message: errorMessage(error) }),
-  });
+/** A check's answer inside a script, whose failure ends the script. */
+export const checked = <A, E extends { readonly message: string }>(
+  answer: Result.Result<A, E>
+): Effect.Effect<A, ScriptFailure> =>
+  Effect.fromResult(answer).pipe(
+    Effect.mapError(({ message }) => new ScriptFailure({ message }))
+  );
 
 const JsonObject = Schema.fromJsonString(
   Schema.Record(Schema.String, Schema.Unknown)
@@ -44,7 +53,7 @@ export const readJson = <T = Record<string, unknown>>(
 ) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
-    const file = yield* attempt(() => required(path, label));
+    const file = yield* checked(required(path, label));
     const text = yield* fs.readFileString(file);
     return (yield* Schema.decodeUnknownEffect(JsonObject)(text)) as T;
   }).pipe(
@@ -57,13 +66,13 @@ export const readJson = <T = Record<string, unknown>>(
   );
 
 /** A GitHub Actions run link, the only URL release issues link to. */
-export function githubWorkflowUrl(value: string | undefined): string {
-  const url = new URL(required(value, "workflow URL"));
-  if (url.protocol !== "https:" || url.hostname !== "github.com") {
-    throw new Error("Workflow URL must be an https://github.com URL.");
-  }
-  return url.toString();
-}
+export const githubWorkflowUrl = (value: string | undefined) =>
+  Result.flatMap(required(value, "workflow URL"), (given) => {
+    const url = URL.parse(given);
+    return url?.protocol === "https:" && url.hostname === "github.com"
+      ? Result.succeed(url.toString())
+      : invalid("Workflow URL must be an https://github.com URL.");
+  });
 
 export interface PollWindow<E> {
   readonly attempts?: number;

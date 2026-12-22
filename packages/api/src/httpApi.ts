@@ -1,4 +1,4 @@
-import { Schema } from "effect";
+import { Option, Schema } from "effect";
 import type { HttpMethod } from "effect/http";
 import {
   HttpApi,
@@ -339,10 +339,8 @@ export const v1ReadsBody = (id: PublicApiOperationId): boolean =>
   bodyOf(id, v1Declaration(id)) !== undefined;
 
 /** An operation's endpoint, as `TeakApi` declares it. */
-export const v1Endpoint = (id: PublicApiOperationId): HttpApiEndpoint.Top => {
-  const endpoint = ENDPOINTS.get(id);
-  if (!endpoint) {
-    throw new Error(`${id} has no endpoint`);
-  }
-  return endpoint;
-};
+export const v1Endpoint = (id: PublicApiOperationId): HttpApiEndpoint.Top =>
+  Option.getOrThrowWith(
+    Option.fromUndefinedOr(ENDPOINTS.get(id)),
+    () => new Error(`${id} has no endpoint`)
+  );

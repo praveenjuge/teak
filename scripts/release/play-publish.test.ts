@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { describe, expect, layer, test } from "@teak/effect-test";
+import { describe, expect, it, layer, test } from "@teak/effect-test";
 import { Effect, Layer, Redacted } from "effect";
 import { FetchHttpClient } from "effect/http";
 import { ScriptServices } from "../lib/runtime.ts";
@@ -148,10 +148,13 @@ function fakePlay({
       404
     );
   };
-  const fetch = async (input: string | URL | Request, init?: RequestInit) => {
-    const request = new Request(input, init);
-    return respond(request, await request.text());
-  };
+  const fetch = (input: string | URL | Request, init?: RequestInit) =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        const request = new Request(input, init);
+        return respond(request, yield* Effect.promise(() => request.text()));
+      })
+    );
   return {
     state,
     layer: PlayApi.layer({
@@ -171,38 +174,34 @@ const run = (
   play: ReturnType<typeof fakePlay>,
   overrides: Partial<Parameters<typeof publish>[0]> = {}
 ) =>
-  Effect.runPromise(
-    publish({
-      config,
-      version: "1.0.93",
-      bundle: Buffer.from("aab"),
-      mapping: Buffer.from("map"),
-      releaseNotes: "Notes",
-      dryRun: false,
-      log: () => Effect.void,
-      ...overrides,
-    }).pipe(Effect.provide(play.layer))
-  );
+  publish({
+    config,
+    version: "1.0.93",
+    bundle: Buffer.from("aab"),
+    mapping: Buffer.from("map"),
+    releaseNotes: "Notes",
+    dryRun: false,
+    log: () => Effect.void,
+    ...overrides,
+  }).pipe(Effect.provide(play.layer));
 
 const runFailure = (
   play: ReturnType<typeof fakePlay>,
   overrides: Partial<Parameters<typeof publish>[0]> = {}
 ) =>
-  Effect.runPromise(
-    publish({
-      config,
-      version: "1.0.93",
-      bundle: Buffer.from("aab"),
-      mapping: Buffer.from("map"),
-      releaseNotes: "Notes",
-      dryRun: false,
-      log: () => Effect.void,
-      ...overrides,
-    }).pipe(
-      Effect.flip,
-      Effect.map((error) => error.message),
-      Effect.provide(play.layer)
-    )
+  publish({
+    config,
+    version: "1.0.93",
+    bundle: Buffer.from("aab"),
+    mapping: Buffer.from("map"),
+    releaseNotes: "Notes",
+    dryRun: false,
+    log: () => Effect.void,
+    ...overrides,
+  }).pipe(
+    Effect.flip,
+    Effect.map((error) => error.message),
+    Effect.provide(play.layer)
   );
 
 const notes = (override: string | undefined, whatsNew: string | undefined) =>
@@ -238,76 +237,92 @@ describe("Play store config", () => {
 });
 
 describe("Play publish", () => {
-  test("uploads, points both tracks at the version, and commits replacing any review", async () => {
-    const play = fakePlay({
-      production: [{ status: "completed", versionCodes: ["1000092"] }],
-    });
-    const result = await run(play);
-    expect(result.committed).toBe(true);
-    expect(play.state.committed).toEqual([
-      { edit: "edit-1", behavior: "CANCEL_IN_REVIEW_AND_SUBMIT" },
-    ]);
-    for (const track of ["internal", "production"]) {
-      expect(play.state.tracks[track]).toEqual([
-        {
-          name: "1.0.93",
-          versionCodes: ["1000093"],
-          status: "completed",
-          releaseNotes: [{ language: "en-US", text: "Notes" }],
-        },
-      ]);
-    }
-    expect(play.state.calls).toContain(
-      "POST edits/edit-1/apks/1000093/deobfuscationFiles/proguard?uploadType=resumable"
-    );
-    expect(play.state.deleted).toEqual([]);
-  });
+  it.live(
+    "uploads, points both tracks at the version, and commits replacing any review",
+    () =>
+      Effect.gen(function* () {
+        const play = fakePlay({
+          production: [{ status: "completed", versionCodes: ["1000092"] }],
+        });
+        const result = yield* run(play);
+        expect(result.committed).toBe(true);
+        expect(play.state.committed).toEqual([
+          { edit: "edit-1", behavior: "CANCEL_IN_REVIEW_AND_SUBMIT" },
+        ]);
+        for (const track of ["internal", "production"]) {
+          expect(play.state.tracks[track]).toEqual([
+            {
+              name: "1.0.93",
+              versionCodes: ["1000093"],
+              status: "completed",
+              releaseNotes: [{ language: "en-US", text: "Notes" }],
+            },
+          ]);
+        }
+        expect(play.state.calls).toContain(
+          "POST edits/edit-1/apks/1000093/deobfuscationFiles/proguard?uploadType=resumable"
+        );
+        expect(play.state.deleted).toEqual([]);
+      })
+  );
 
-  test("never moves production backwards on a rerun of an older tag", async () => {
-    const play = fakePlay({
-      production: [{ status: "completed", versionCodes: ["1000094"] }],
-    });
-    const result = await run(play);
-    expect(result).toMatchObject({
-      skipped: true,
-      productionVersionCode: 1_000_094,
-    });
-    expect(play.state.committed).toEqual([]);
-    expect(play.state.deleted).toEqual(["edit-1"]);
-    expect(play.state.calls.some((call) => call.includes("uploadType"))).toBe(
-      false
-    );
-  });
+  it.live("never moves production backwards on a rerun of an older tag", () =>
+    Effect.gen(function* () {
+      const play = fakePlay({
+        production: [{ status: "completed", versionCodes: ["1000094"] }],
+      });
+      const result = yield* run(play);
+      expect(result).toMatchObject({
+        skipped: true,
+        productionVersionCode: 1_000_094,
+      });
+      expect(play.state.committed).toEqual([]);
+      expect(play.state.deleted).toEqual(["edit-1"]);
+      expect(play.state.calls.some((call) => call.includes("uploadType"))).toBe(
+        false
+      );
+    })
+  );
 
-  test("refuses a different bundle Play already has for the version code", async () => {
-    const play = fakePlay({
-      bundles: [{ versionCode: 1_000_093, sha256: "someone-elses-build" }],
-    });
-    expect(await runFailure(play)).toContain(
-      "different bundle with version code 1000093"
-    );
-    expect(play.state.calls.some((call) => call.includes("proguard"))).toBe(
-      false
-    );
-    expect(play.state.committed).toEqual([]);
-  });
+  it.live(
+    "refuses a different bundle Play already has for the version code",
+    () =>
+      Effect.gen(function* () {
+        const play = fakePlay({
+          bundles: [{ versionCode: 1_000_093, sha256: "someone-elses-build" }],
+        });
+        expect(yield* runFailure(play)).toContain(
+          "different bundle with version code 1000093"
+        );
+        expect(play.state.calls.some((call) => call.includes("proguard"))).toBe(
+          false
+        );
+        expect(play.state.committed).toEqual([]);
+      })
+  );
 
-  test("a dry run validates and throws the edit away without committing", async () => {
-    const play = fakePlay();
-    const result = await run(play, { dryRun: true });
-    expect(result.dryRun).toBe(true);
-    expect(play.state.calls).toContain("POST edits/edit-1:validate");
-    expect(play.state.committed).toEqual([]);
-    expect(play.state.deleted).toEqual(["edit-1"]);
-  });
+  it.live(
+    "a dry run validates and throws the edit away without committing",
+    () =>
+      Effect.gen(function* () {
+        const play = fakePlay();
+        const result = yield* run(play, { dryRun: true });
+        expect(result.dryRun).toBe(true);
+        expect(play.state.calls).toContain("POST edits/edit-1:validate");
+        expect(play.state.committed).toEqual([]);
+        expect(play.state.deleted).toEqual(["edit-1"]);
+      })
+  );
 
-  test("rejects a bundle whose version code isn't the release's", async () => {
-    const play = fakePlay();
-    expect(await runFailure(play, { version: "1.0.94" })).toContain(
-      "version code 1000093, not 1000094"
-    );
-    expect(play.state.deleted).toEqual(["edit-1"]);
-  });
+  it.live("rejects a bundle whose version code isn't the release's", () =>
+    Effect.gen(function* () {
+      const play = fakePlay();
+      expect(yield* runFailure(play, { version: "1.0.94" })).toContain(
+        "version code 1000093, not 1000094"
+      );
+      expect(play.state.deleted).toEqual(["edit-1"]);
+    })
+  );
 });
 
 layer(ScriptServices, { excludeTestServices: true })((it) => {
