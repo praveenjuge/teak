@@ -7,6 +7,7 @@ import packageJson from "./package.json" with { type: "json" };
 import { resolveCommitSha } from "./scripts/build-env.ts";
 import { clientFilesPlugin } from "./scripts/clientFilesPlugin.ts";
 import { installFilesPlugin } from "./scripts/installFilesPlugin.ts";
+import { noReactPlugin } from "./scripts/noReactPlugin.ts";
 import { precompileMessagesPlugin } from "./scripts/precompileMessagesPlugin.ts";
 import { sitePlugin } from "./scripts/sitePlugin.ts";
 import { resolvePostHogToken } from "./src/lib/analyticsGate.ts";
@@ -157,6 +158,7 @@ export default defineConfig(({ mode }) => {
       ssr: { build: { minify: true, sourcemap: true } },
     },
     plugins: [
+      noReactPlugin(),
       clientFilesPlugin(),
       precompileMessagesPlugin(),
       installFilesPlugin(),

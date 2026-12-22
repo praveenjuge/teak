@@ -1,10 +1,9 @@
-import {
-  createTranslator,
-  type IntlError,
-  type MessageKeys,
-  type NestedKeyOf,
-  type TranslationValues,
+import type {
+  MessageKeys,
+  NestedKeyOf,
+  TranslationValues,
 } from "use-intl/core";
+import { createTranslator } from "./createTranslator";
 import { htmlLang, type UiLocale } from "./locales";
 
 export interface Catalog {
@@ -23,7 +22,7 @@ export interface TranslatorShape<M> {
  * Formatting never logs: a missing key shows the key, and the catalog tests
  * (`catalogSchema`) catch it before release.
  */
-const quiet = (_error: IntlError): void => undefined;
+const quiet = (): void => undefined;
 
 export const makeTranslator = <M extends Catalog>(
   locale: UiLocale,

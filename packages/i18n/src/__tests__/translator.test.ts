@@ -1,4 +1,5 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, mock, test } from "bun:test";
+import { createTranslator } from "../createTranslator";
 import {
   createTeakTranslator,
   englishMessages,
@@ -55,5 +56,44 @@ describe("pseudo-locale", () => {
     const pseudo = await loadMessages("en-XA");
     expect(Object.keys(pseudo)).toEqual(Object.keys(englishMessages));
     expect(pseudo.common?.save).toMatch(/^\[Šávé ~+\]$/);
+  });
+});
+
+describe("messages that can't be shown", () => {
+  const translator = (messages: unknown, onError = mock()) => ({
+    onError,
+    t: createTranslator({
+      locale: "en",
+      messages: messages as { a: { b: string } },
+      namespace: "a",
+      onError,
+    }),
+  });
+
+  test("a missing message shows its key and is reported once", () => {
+    const { onError, t } = translator({ a: {} });
+    expect(t("b")).toBe("a.b");
+    expect(t.has("b")).toBe(false);
+    expect(onError).toHaveBeenCalledTimes(1);
+  });
+
+  test("a missing value or a broken message shows the key", () => {
+    expect(translator({ a: { b: "Hi {name}" } }).t("b", {} as never)).toBe(
+      "a.b"
+    );
+    expect(translator({ a: { b: "Hi {name" } }).t("b", {} as never)).toBe(
+      "a.b"
+    );
+    expect(translator({ a: { b: { c: "x" } } }).t("b")).toBe("a.b");
+  });
+
+  test("markup joins its tags into one string", () => {
+    const { t } = translator({ a: { b: "Read <b>{name}</b> now" } });
+    expect(
+      t.markup("b", {
+        b: (words: string) => `*${words}*`,
+        name: "this",
+      } as never)
+    ).toBe("Read *this* now");
   });
 });

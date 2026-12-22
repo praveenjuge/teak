@@ -1,12 +1,5 @@
-import {
-  _createCache,
-  _createIntlFormatters,
-  createTranslator,
-  type IntlError,
-  IntlErrorCode,
-  type NamespaceKeys,
-  type NestedKeyOf,
-} from "use-intl/core";
+import type { NamespaceKeys, NestedKeyOf } from "use-intl/core";
+import { createTranslator } from "./createTranslator";
 import { htmlLang, type UiLocale } from "./locales";
 import {
   englishMessages,
@@ -45,24 +38,11 @@ export const withEnglishFallback = (
     ? englishMessages
     : (fillFrom(englishMessages, messages as Catalog) as Messages);
 
-const reportError = (error: IntlError) => {
-  // Dates and numbers are formatted with Intl directly, never through
-  // messages, so the missing time zone warning doesn't apply.
-  if (error.code === IntlErrorCode.ENVIRONMENT_FALLBACK) {
-    return;
-  }
+const reportError = (error: Error) => {
   if (process.env.NODE_ENV !== "production") {
     console.error(error);
   }
 };
-
-// One cache for every translator. Left to itself, use-intl gives each
-// translator its own, and every component makes one as it mounts, so each
-// page switch parsed every message with values and built every Intl
-// formatter again for each card on it. Entries are keyed by the message
-// text, locale and formats, never the values, so sharing them is safe.
-const sharedCache = _createCache();
-const sharedFormatters = _createIntlFormatters(sharedCache);
 
 export const createTeakTranslator = <const N extends TeakNamespace = never>(
   locale: UiLocale,
@@ -70,8 +50,6 @@ export const createTeakTranslator = <const N extends TeakNamespace = never>(
   namespace?: N
 ) =>
   createTranslator<Messages, N>({
-    _cache: sharedCache,
-    _formatters: sharedFormatters,
     locale: htmlLang(locale),
     messages,
     namespace,
