@@ -72,6 +72,31 @@ async function renderHook() {
   return () => hook;
 }
 
+test("other details of the card arriving don't save the same edit again", async () => {
+  let hook = {} as ReturnType<typeof useCardModal>;
+  function Harness({ shown }: { shown: never }) {
+    hook = useCardModal("card_a", { card: shown });
+    return null;
+  }
+  root = createRoot(document.createElement("div"));
+  const render = (shown: never) =>
+    act(() =>
+      root?.render(
+        <transport.Provider>
+          <Harness shown={shown} />
+        </transport.Provider>
+      )
+    );
+  await render(card);
+  await act(() => hook.updateNotes("New note"));
+  const { saveChanges } = hook;
+  await render({ ...(card as object), aiTags: ["new"] } as never);
+  // The modal autosaves whenever this function is a new one.
+  expect(hook.saveChanges).toBe(saveChanges);
+  await act(() => hook.updateNotes("Newer note"));
+  expect(hook.saveChanges).not.toBe(saveChanges);
+});
+
 test("a save with nothing to write succeeds", async () => {
   write = mock(async () => null);
   const hook = await renderHook();

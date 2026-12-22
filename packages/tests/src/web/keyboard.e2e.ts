@@ -170,3 +170,27 @@ test("the library works from the keyboard", async ({
     )
     .toBe(1);
 });
+
+test("Escape closes a card whose dialog is still loading, and focus returns to it", async ({
+  browser,
+  screen,
+  library,
+}) => {
+  await library.create(FIRST, { tags: [TAG] });
+  let delay = 0;
+  await browser.route(/ConnectedCardModal-.*\.js/u, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, delay));
+    await route.fallback();
+  });
+  const card = screen.getByRole("button", `Text: ${FIRST}`, { exact: false });
+  // The outline hands over to the card's own dialog around the key press.
+  for (delay of [0, 60, 120, 250, 400]) {
+    await gotoApp(browser, `/?tag=${TAG}`);
+    await expect(card).toBeVisible({ timeout: 30_000 });
+    await card.press("Enter");
+    await expect(screen.getByRole("dialog")).toBeVisible();
+    await browser.keyboard.press("Escape");
+    await expect(screen.getByRole("dialog")).toBeHidden();
+    await expect(card).toBeFocused();
+  }
+});

@@ -29,7 +29,6 @@ export interface ConnectedCardModalProps {
   onTagClick?: (tag: string) => void;
   open: boolean;
   openOrigin?: { x: number; y: number };
-  returnFocus?: (cardId: string) => boolean;
   steps?: { next: boolean; previous: boolean };
 }
 
@@ -45,7 +44,6 @@ export function ConnectedCardModal({
   onTagClick,
   onMoreLikeThis,
   openOrigin,
-  returnFocus,
   steps,
 }: ConnectedCardModalProps) {
   const signedIn = usePageSession().phase === "ready";
@@ -175,7 +173,6 @@ export function ConnectedCardModal({
       open={open}
       openLink={openLink}
       openOrigin={openOrigin}
-      returnFocus={returnFocus}
       runAction={runAction}
       saveChanges={saveChanges}
       savePdf={

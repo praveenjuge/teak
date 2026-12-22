@@ -9,12 +9,17 @@ import { EffectView } from "@/components/ui/EffectView";
 import { toast } from "@/components/ui/toast";
 import type { CardHighlight } from "@/lib/cardHighlights";
 import type { ClientCard, GetCurrentValue } from "@/lib/cardTypes";
-import { after, listen, resource, useScoped } from "@/lib/scoped";
+import {
+  after,
+  listen,
+  resource,
+  useScoped,
+  useScopedLayout,
+} from "@/lib/scoped";
 import type { CardSaveState } from "../../hooks/useCardModal";
 import { useIsMobile } from "../../hooks/useIsMobile";
 import type { LinkThumbnailControl } from "../../hooks/useLinkThumbnail";
 import { useRetainedWhileClosing } from "../../hooks/useRetainedWhileClosing";
-import { useDialogReturnFocus } from "../../hooks/useReturnFocus";
 import { useStableHandlers } from "../../hooks/useStableHandlers";
 import type { RunnableCardActionId } from "../../lib/cardRunner";
 import { imageFromClipboard, isTextEntryTarget } from "../../lib/linkThumbnail";
@@ -64,7 +69,6 @@ interface CardModalProps {
   open: boolean;
   openLink: () => void;
   openOrigin?: { x: number; y: number };
-  returnFocus?: (cardId: string) => boolean;
   runAction: (action: RunnableCardActionId) => Effect.Effect<boolean>;
   saveChanges: (options?: { silent?: boolean }) => Promise<boolean>;
   savePdf?: SavePdfControl;
@@ -106,7 +110,6 @@ export function CardModal({
   isReprocessing,
   linkThumbnail,
   onReprocess,
-  returnFocus,
 }: CardModalProps) {
   const t = useTranslations("cardModal");
   const tDialog = useTranslations("cards.deleteForeverDialog");
@@ -123,8 +126,6 @@ export function CardModal({
   const isMobile = useIsMobile();
   const id = useId();
   const [ready, setReady] = useState(false);
-  const placeFocusBack = useDialogReturnFocus(open);
-
   const saveStatus = useSaveStatus(saveState);
   const stage = useStageView(card, open);
   const frameClass = useCardModalFrameClass(card);
@@ -256,8 +257,9 @@ export function CardModal({
   const handleClose = () => goTo(() => onCancel?.());
 
   // An open tooltip is a layer above the dialog and takes the first Escape
-  // for itself. Window capture runs before every layer's own listener, so
-  // here one Escape does what the dialog's own Escape does.
+  // for itself, and the dialog hears none until it is on the page. Window
+  // capture runs before every layer's own listener, so here one Escape does
+  // what the dialog's own Escape does.
   const escapeRef = useRef(handleClose);
   const dismissRef = useRef(dismissInReader);
   useScoped(() =>
@@ -266,7 +268,8 @@ export function CardModal({
       dismissRef.current = dismissInReader;
     })
   );
-  useScoped(() => {
+  // Before the page paints, so no key falls between the two dialogs.
+  useScopedLayout(() => {
     if (!open) {
       return Effect.void;
     }
@@ -275,7 +278,7 @@ export function CardModal({
         event.key !== "Escape" ||
         event.defaultPrevented ||
         event.isComposing ||
-        !escapeClosesOverTooltip(contentRef.current)
+        (contentRef.current && !escapeClosesOverTooltip(contentRef.current))
       ) {
         return;
       }
@@ -373,9 +376,6 @@ export function CardModal({
       case "Closed":
         contentRef.current = null;
         setReady(false);
-        if (!(card && returnFocus?.(card.id))) {
-          placeFocusBack();
-        }
         break;
       case "Pressed":
         press(event.control);
