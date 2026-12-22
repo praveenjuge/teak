@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/dialogStyles";
 import { EffectView } from "@/components/ui/EffectView";
 import { Icon } from "@/components/ui/Icon";
+import { kbd } from "@/components/ui/parts";
 import { useIsApplePlatform } from "@/hooks/useIsApplePlatform";
 import {
   keyboardShortcutGroups,
@@ -35,22 +36,20 @@ type H = Html.H<typeof Action.Type>;
 
 function shortcut(h: H, row: typeof Row.Type, then: string) {
   const keys = row.keys.flatMap((key, i) => {
-    const kbd = h.kbd
-      .attrs({ "aria-hidden": "true", "data-slot": "kbd" })
-      .class(
-        "bg-muted text-muted-foreground pointer-events-none inline-flex h-5 w-fit min-w-5 items-center justify-center gap-1 rounded-sm border px-1 text-[11px] leading-none font-medium select-none",
-        row.syntax ? "font-mono tracking-normal" : "font-sans"
-      )
-      .children(key);
+    const cap = kbd(
+      h,
+      key,
+      row.syntax ? "font-mono tracking-normal" : undefined
+    );
     return row.sequence && i > 0
       ? [
           h.span
             .attr("aria-hidden", "true")
             .class("text-muted-foreground text-xs")
             .children(then),
-          kbd,
+          cap,
         ]
-      : [kbd];
+      : [cap];
   });
   return h.div
     .class("flex h-7 items-center justify-between gap-3")
