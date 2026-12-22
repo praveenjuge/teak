@@ -1,9 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { GlobalRegistrator } from "@happy-dom/global-registrator";
 
-GlobalRegistrator.register({ url: "http://localhost:3000" });
-
-const { scrubFrameIndex } = await import("../GridVideoPreview");
+const { scrubFrameIndex } = await import("../tileVideo");
 
 describe("scrubFrameIndex", () => {
   test.each([
