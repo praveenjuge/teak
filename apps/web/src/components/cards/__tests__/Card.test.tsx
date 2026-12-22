@@ -7,7 +7,7 @@ const transport = await createAppTransport();
 const renderMarkup = (node: ReactNode) =>
   renderToStaticMarkup(<transport.Provider>{node}</transport.Provider>);
 
-const { Card } = await import("../Card");
+const { Card } = await import("./CardView");
 
 const createLinkCard = (overrides?: Record<string, unknown>) => ({
   id: "card_123",

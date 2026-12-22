@@ -506,5 +506,3 @@ export const recordCardOpened = v1Mutation("recordCardOpened", {
   invalidates: "none",
   ordered: false,
 });
-
-export const useReorderPinnedCards = () => useMutation(reorderPinnedCards).run;

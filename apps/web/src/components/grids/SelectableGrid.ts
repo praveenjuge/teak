@@ -10,6 +10,11 @@ import type { CardGridSource } from "@/lib/cardRunner";
 import type { ClientCard } from "@/lib/cardTypes";
 import { I18n } from "@/lib/i18n";
 import { TileCard } from "../cards/CardTile";
+import {
+  LazyCardFolders,
+  LazyConfirmation,
+  LazyEditLink,
+} from "../cards/cardDialogs";
 import { type CardWithUrls, isOptimisticCard } from "../cards/types";
 import { CardGrid, CardGridEvent, GRID_BATCH } from "./CardGrid";
 import {
@@ -48,34 +53,21 @@ const FolderPicker = Component.lazy("FolderPicker", () =>
     )
   )
 );
-const CardFolders = Component.lazy("CardFolders", () =>
-  Effect.runPromise(
-    Effect.map(
-      Effect.promise(() => import("../folders/CardFolders")),
-      (module) => module.CardFolders
-    )
-  )
-);
-const EditLink = Component.lazy("EditLink", () =>
-  Effect.runPromise(
-    Effect.map(
-      Effect.promise(() => import("../cards/EditLink")),
-      (module) => module.EditLink
-    )
-  )
-);
-const Confirmation = Component.lazy("Confirmation", () =>
-  Effect.runPromise(
-    Effect.map(
-      Effect.promise(() => import("@/components/ui/Confirmation")),
-      (module) => module.Confirmation
-    )
-  )
-);
-
 const MAX_SUGGESTED_TAGS = 40;
 
 const Folder = Schema.Struct({ id: Schema.String, name: Schema.String });
+
+export const SelectableGridProps = {
+  /** The page is for picking cards to add to this folder. */
+  addToFolder: Schema.NullOr(Folder),
+  cards: Schema.Array(TileCard),
+  /** The folder the page shows, when a card can be taken out of it. */
+  folder: Schema.NullOr(Folder),
+  hasMore: Schema.Boolean,
+  loadingMore: Schema.Boolean,
+  resetKey: Schema.String,
+  view: Schema.Literals(["archive", "library", "trash"]),
+};
 
 const Asked = UiSchema.TaggedEnum({
   Tags: { mode: Schema.Literals(["add", "remove"]) },
@@ -145,16 +137,8 @@ const suggestedTags = (cards: readonly ClientCard[]) => {
 export const SelectableGrid = Html.component({
   name: "SelectableGrid",
   props: Schema.Struct({
-    /** The page is for picking cards to add to this folder. */
-    addToFolder: Schema.NullOr(Folder),
-    cards: Schema.Array(TileCard),
+    ...SelectableGridProps,
     composerHeight: Schema.NullOr(Schema.Number),
-    /** The folder the page shows, when a card can be taken out of it. */
-    folder: Schema.NullOr(Folder),
-    hasMore: Schema.Boolean,
-    loadingMore: Schema.Boolean,
-    resetKey: Schema.String,
-    view: Schema.Literals(["archive", "library", "trash"]),
   }),
   model: Schema.Struct({
     /** The last dialog, which stays while it closes. */
@@ -450,7 +434,7 @@ export const SelectableGrid = Html.component({
           case "CardFolders":
             return (
               asking &&
-              CardFolders(h, {
+              LazyCardFolders(h, {
                 key: `folders:${asked.cardId}`,
                 props: {
                   cardId: asked.cardId,
@@ -464,7 +448,7 @@ export const SelectableGrid = Html.component({
             const url = cards.find(({ id }) => id === asked.cardId)?.url;
             return (
               url &&
-              EditLink(h, {
+              LazyEditLink(h, {
                 key: `link:${asked.cardId}`,
                 props: { cardId: asked.cardId, open: asking, url },
                 onEmit: {
@@ -477,7 +461,7 @@ export const SelectableGrid = Html.component({
           case "DeleteForever": {
             const words = t("cards.deleteForeverDialog");
             const count = asked.cardIds.length;
-            return Confirmation(h, {
+            return LazyConfirmation(h, {
               key: "delete",
               props: {
                 cancelLabel: t("common")("cancel"),

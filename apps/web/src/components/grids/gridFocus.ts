@@ -1,0 +1,46 @@
+import { nearestRemainingCardIds } from "@/lib/cardNeighbors";
+import { cardElement } from "../cards/cardElement";
+import { focusCard } from "./gridTracker";
+
+export const GRID_SELECTOR = "[data-slot='card-grid']";
+
+const sameOrder = (a: readonly string[], b: readonly string[]) =>
+  a.length === b.length && a.every((id, index) => id === b[index]);
+
+/** Puts the focus back on the grid when a card opened from it closes. */
+export const makeGridFocus = () => {
+  let opened = false;
+  let shown: readonly string[] = [];
+  let before: readonly string[] = [];
+  return {
+    /** A card was opened from the grid, so the grid takes the focus back. */
+    opened: () => {
+      opened = true;
+    },
+    /** The cards the grid shows now, in order. */
+    shows: (cardIds: readonly string[]) => {
+      if (!sameOrder(shown, cardIds)) {
+        before = shown;
+        shown = cardIds;
+      }
+    },
+    /** Focuses the card, or the nearest one left if it went. */
+    returnTo: (cardId: string): boolean => {
+      if (!opened) {
+        return false;
+      }
+      opened = false;
+      const grid = document.querySelector<HTMLElement>(GRID_SELECTOR);
+      const element =
+        cardElement(grid, cardId) ??
+        nearestRemainingCardIds(before, shown, cardId)
+          .map((id) => cardElement(grid, id))
+          .find((found) => found !== null);
+      if (!element) {
+        return false;
+      }
+      focusCard(element);
+      return true;
+    },
+  };
+};

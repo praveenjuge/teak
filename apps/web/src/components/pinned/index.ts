@@ -1,1 +1,1 @@
-export { PinnedStrip, type PinnedStripProps } from "./PinnedStrip";
+export { PinnedStrip, type PinnedStripEvent } from "./PinnedStrip";
