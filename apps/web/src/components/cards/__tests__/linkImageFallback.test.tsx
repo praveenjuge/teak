@@ -14,7 +14,8 @@ transport.onCall(() => refreshMediaUrl());
 
 const { act } = await import("react");
 const { createRoot } = await import("react-dom/client");
-const { CardBody } = await import("../CardBody");
+const { EffectView } = await import("@/components/ui/EffectView");
+const { CardTile } = await import("../CardTile");
 
 const IMAGE = "https://files.teakvault.com/cards/og.jpg";
 const SCREENSHOT = "https://files.teakvault.com/cards/screenshot.jpg";
@@ -43,7 +44,10 @@ test("a link's image that won't load, even after a fresh URL, falls back to its 
   await act(() =>
     root?.render(
       <transport.Provider>
-        <CardBody card={card} isPriority={false} />
+        <EffectView
+          component={CardTile}
+          props={{ card, isPriority: false, marked: true, sizes: "" }}
+        />
       </transport.Provider>
     )
   );

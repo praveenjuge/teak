@@ -1,5 +1,5 @@
 import type { ActionCard, CardActionId } from "../../lib/cardActions";
-import type { CardMenuIcon } from "./CardMenuPopup";
+import type { CardMenuIcon } from "./CardMenu";
 
 export function cardActionIconName(
   action: CardActionId,

@@ -194,7 +194,7 @@ export const mergedCard = (
   card: ClientCard
 ): ClientCard => {
   // Tile text the server worked out for older words is dropped when the
-  // words change; the tile works it out again (`useTileText`).
+  // words change; the tile works it out again.
   const {
     contentIsExcerpt: _excerpt,
     tileText: heldTileText,
