@@ -9,9 +9,10 @@ readRequestFrom(() => storage.getStore());
 export const withRequest = <A, E, R>(
   context: RequestContext,
   answer: Effect.Effect<A, E, R>
-): Effect.Effect<A, never, R> =>
+): Effect.Effect<A, E, R> =>
   Effect.flatMap(Effect.context<R>(), (services) =>
+    // As an exit, so a failure keeps its own error and cause.
     Effect.promise(() =>
-      storage.run(context, () => Effect.runPromiseWith(services)(answer))
-    )
+      storage.run(context, () => Effect.runPromiseExitWith(services)(answer))
+    ).pipe(Effect.flatten)
   );
