@@ -1,11 +1,11 @@
 import { memo } from "react";
 import { EffectView } from "@/components/ui/EffectView";
-import { GRID_CARD_ACTIONS } from "../../lib/cardActions";
-import { tileSizes } from "../media/gridTileWidth";
-import { GridCard, type GridCardEvent } from "./GridCard";
-import type { CardProps } from "./types";
+import { GRID_CARD_ACTIONS } from "@/lib/cardActions";
+import { tileSizes } from "../../media/gridTileWidth";
+import { GridCard, type GridCardEvent } from "../GridCard";
+import type { CardProps } from "../types";
 
-/** `GridCard` for the lists that are still React's. */
+/** `GridCard` as the tests mount it. */
 export const Card = memo(function Card({
   actions = GRID_CARD_ACTIONS,
   card,

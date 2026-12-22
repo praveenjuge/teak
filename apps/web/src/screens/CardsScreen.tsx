@@ -36,11 +36,12 @@ import { clipFolderName } from "@/lib/clipFolderName";
 import { lazyWithPreload } from "@/lib/lazyWithPreload";
 import { cardQueries, keepSamePage, libraryCards } from "@/lib/queries/cards";
 import { folderQueries } from "@/lib/queries/folders";
-import { fire } from "@/lib/scoped";
 import { noPendingUploads, pendingUploads } from "@/lib/upload/pendingUploads";
 import { LazyConnectedCardModal as ConnectedCardModal } from "../components/card-modal/LazyCardModal";
-import { EmptyTrashButton } from "../components/cards/EmptyTrashButton";
-import { TrashRetentionNote } from "../components/cards/TrashRetentionNote";
+import {
+  EmptyTrashButton,
+  TrashRetentionNote,
+} from "../components/cards/TrashControls";
 import type { CardOpenOrigin } from "../components/cards/types";
 import {
   FolderNameDialog,
@@ -66,7 +67,6 @@ import { useSemanticSearch } from "../hooks/useSemanticSearch";
 import { useStableHandlers } from "../hooks/useStableHandlers";
 import { useViewHasHiddenCards } from "../hooks/useViewHasHiddenCards";
 import type { CardView } from "../lib/cardActions";
-import type { GridCardAction } from "../lib/cardRunner";
 import {
   buildSmartFolderQuery,
   type FolderSummary,
@@ -389,7 +389,7 @@ export function CardsScreen({
   const stepping = useCardStepping({
     cards: displayCards,
     onSwitchCard,
-    pinnedCards: pinned.strip.cards,
+    pinnedCards: pinned.cards,
     selectedCardId,
   });
 
@@ -466,17 +466,6 @@ export function CardsScreen({
     onAddToFolderDone: (added: boolean) => {
       if (addToFolder) {
         onAddToFolderDone(addToFolder.id, added);
-      }
-    },
-    onCardAction: (
-      action: GridCardAction,
-      card: ClientCard,
-      source: "grid" | "shortcut"
-    ) => {
-      if (action === "addTags") {
-        setTagManagementCardId(card.id);
-      } else {
-        fire(actions.run(action, card, source));
       }
     },
     onCardClick: handleCardClick,
@@ -592,7 +581,13 @@ export function CardsScreen({
       ) : (
         <CardsSearchHeader
           {...searchBarProps}
-          HeaderActions={isTrashView ? <EmptyTrashButton /> : <AddCardButton />}
+          HeaderActions={
+            isTrashView ? (
+              <EffectView component={EmptyTrashButton} props={{}} />
+            ) : (
+              <AddCardButton />
+            )
+          }
           leading={headerLeading}
           lockedQuery={
             folder && isSmartFolder
@@ -622,7 +617,9 @@ export function CardsScreen({
         </Suspense>
       ) : null}
 
-      {isTrashView && !showVaultSetup ? <TrashRetentionNote /> : null}
+      {isTrashView && !showVaultSetup ? (
+        <EffectView component={TrashRetentionNote} props={{}} />
+      ) : null}
 
       {showVaultSetup ? (
         <EffectView component={VaultSetupState} props={{}} />
@@ -638,10 +635,14 @@ export function CardsScreen({
       ) : null}
 
       {/* Empty, so hidden, while the vault is set up. */}
-      <PinnedStrip
-        onCardAction={gridHandlers.onCardAction}
-        onCardClick={gridHandlers.onCardClick}
-        {...pinned.strip}
+      <EffectView
+        component={PinnedStrip}
+        onEmit={(event) =>
+          event._tag === "Opened"
+            ? handleCardClick(event.card, event.from ?? undefined)
+            : setTagManagementCardId(event.card.id)
+        }
+        props={{ cards: pinned.cards as CardWithUrls[] }}
       />
 
       {!showVaultSetup && gridCards.length > 0 && (
