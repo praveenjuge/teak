@@ -1,6 +1,7 @@
 import { afterAll, expect, test } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import { Effect } from "effect";
+import * as Atom from "effect/reactivity/Atom";
 
 if (!GlobalRegistrator.isRegistered) {
   GlobalRegistrator.register({ url: "http://localhost:3000" });
@@ -134,4 +135,44 @@ test("a read that a change overtook unseen runs again once it shows", async () =
     expect(dataOf(store.registry.get(atom))).toEqual(answer);
     hide();
   }
+});
+
+// The search box's suggestions read the folders the sidebar already shows.
+test("a stale read shown again by what redraws with it runs once", async () => {
+  const store = makeStore();
+  let reads = 0;
+  const options = {
+    queryKey: ["app", "folders"],
+    queryFn: () =>
+      Effect.sync(() => {
+        reads += 1;
+      }).pipe(Effect.andThen(Effect.sleep(3)), Effect.as(["Recipes"])),
+    staleTimeMs: 5000,
+  };
+  const pageAtom = queryAtom(options);
+  const againAtom = queryAtom(options);
+  const focusedAtom = Atom.make(false).pipe(Atom.keepAlive);
+  const sourcesAtom = Atom.make((get) =>
+    get(focusedAtom) ? dataOf(get(againAtom)) : undefined
+  );
+  const suggestionsAtom = Atom.make((get) => {
+    get(pageAtom);
+    return get(sourcesAtom);
+  });
+  const headerAtom = Atom.make((get) => {
+    get(pageAtom);
+    return { folders: get(suggestionsAtom) };
+  });
+  const hide = store.registry.mount(headerAtom);
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(reads).toBe(1);
+  for (const entry of store.findAll()) {
+    entry.updatedAt = 0;
+  }
+
+  store.registry.set(focusedAtom, true);
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(reads).toBe(2);
+  expect(store.registry.get(headerAtom).folders).toEqual(["Recipes"]);
+  hide();
 });

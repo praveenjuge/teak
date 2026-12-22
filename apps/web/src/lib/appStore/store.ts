@@ -538,7 +538,6 @@ export class AppStore {
         return Effect.void;
       }
       const queryFn = options.queryFn;
-      entry.state = { ...entry.state, fetchingNextPage: true };
       const read = this.readOnce(entry, queryFn, next).pipe(
         Effect.map(
           (page): InfiniteData<unknown> => ({
@@ -547,7 +546,7 @@ export class AppStore {
           })
         )
       );
-      return joined(this.run(entry, read));
+      return joined(this.run(entry, read, { fetchingNextPage: true }));
     });
   }
 
@@ -601,13 +600,16 @@ export class AppStore {
     });
   }
 
-  private run(entry: Entry, read: Effect.Effect<unknown, unknown>) {
+  private run(
+    entry: Entry,
+    read: Effect.Effect<unknown, unknown>,
+    showing: Partial<QueryState> = {}
+  ) {
     const generation = ++entry.generation;
-    const before = entry.state;
-    entry.state = {
-      ...before,
-      result: AsyncResult.waiting(before.result),
-    };
+    let begin: () => void = () => undefined;
+    const begun = Effect.callback<void>((resume) => {
+      begin = () => resume(Effect.void);
+    });
     const settle = (next: QueryState) => {
       if (generation !== entry.generation) {
         return;
@@ -617,7 +619,8 @@ export class AppStore {
       this.schedulePoll(entry);
     };
     const reading = Effect.runFork(
-      read.pipe(
+      begun.pipe(
+        Effect.andThen(read),
         Effect.flatMap((value) =>
           generation === entry.generation
             ? Effect.succeed(value)
@@ -656,6 +659,15 @@ export class AppStore {
         entry.reading = undefined;
       }
     });
+    // Only now that the read is known: this redraws what shows the entry at
+    // once, and an Atom rebuilt by that observes it again. Finding no read
+    // under way it would start one, which redraws it, without end.
+    entry.state = {
+      ...entry.state,
+      ...showing,
+      result: AsyncResult.waiting(entry.state.result),
+    };
+    begin();
     return reading;
   }
 
