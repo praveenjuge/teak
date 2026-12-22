@@ -6,10 +6,11 @@ import * as Html from "effect/ui/html/Html";
 import * as Mount from "effect/ui/Mount";
 import * as UiAtom from "effect/ui/UiAtom";
 import * as UiSchema from "effect/ui/UiSchema";
+import { CardEscape } from "@/components/card-modal/CardEscape";
 import { cardModalFrameClass } from "@/components/card-modal/cardModalFrame";
 import { openCardLoaded } from "@/components/card-modal/loadOpenCard";
 import type { OpenCardEvent } from "@/components/card-modal/OpenCard";
-import { OpeningCard } from "@/components/card-modal/OpeningCard";
+import { OpeningCardDialog } from "@/components/card-modal/OpeningCardDialog";
 import type { CardWithUrls } from "@/components/cards";
 import { addCardActions } from "@/components/forms/addCard";
 import type { EmptyLibraryEvent } from "@/components/library/EmptyLibrary";
@@ -433,13 +434,20 @@ export const LibraryScreen = Html.component({
               query: revisit.queryArgs && JSON.stringify(revisit.queryArgs),
             },
           }),
+        CardEscape(h, {
+          key: "escape",
+          onEmit: () => Message.Card({ event: CLOSE }),
+          props: { open: shown.showsCards && open },
+        }),
         shown.showsCards &&
           CardDialog(h, {
             key: "card",
             fallback: () =>
-              OpeningCard(h, {
+              OpeningCardDialog(h, {
                 key: "opening",
-                onEmit: { Close: () => Message.Card({ event: CLOSE }) },
+                onEmit: {
+                  RequestedClose: () => Message.Card({ event: CLOSE }),
+                },
                 props: {
                   class: cardModalFrameClass(selectedCard),
                   id: h.id("card"),
