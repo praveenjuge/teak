@@ -210,33 +210,33 @@ export function AddCardForm({
       );
     });
 
+  // The draft is read once the Markdown tools are here, and cleared in the
+  // same turn, so saving again while they load finds nothing left to save.
   const submitTextCard = (): Effect.Effect<boolean> =>
-    Effect.suspend(() => {
+    Effect.flatMap(markdownTools, (tools) => {
       const submittedContent = latestContent();
       if (!submittedContent.trim()) {
         return Effect.succeed(false);
       }
-      return Effect.flatMap(markdownTools, (tools) => {
-        const links = tools.extractLinkList(submittedContent);
-        if (links) {
-          return submitLinkList(submittedContent, links);
-        }
-        if (!canCreateCard) {
-          showUpgradeToast();
-          return Effect.succeed(false);
-        }
-        resetDraft();
-        return whileSaving(
-          saveNote(submittedContent, {
-            onNotSaved: () => restoreDraft(submittedContent),
-            onRestored: () => {
-              if (latestContent().trim() === submittedContent.trim()) {
-                resetDraft();
-              }
-            },
-          })
-        );
-      });
+      const links = tools.extractLinkList(submittedContent);
+      if (links) {
+        return submitLinkList(submittedContent, links);
+      }
+      if (!canCreateCard) {
+        showUpgradeToast();
+        return Effect.succeed(false);
+      }
+      resetDraft();
+      return whileSaving(
+        saveNote(submittedContent, {
+          onNotSaved: () => restoreDraft(submittedContent),
+          onRestored: () => {
+            if (latestContent().trim() === submittedContent.trim()) {
+              resetDraft();
+            }
+          },
+        })
+      );
     });
 
   const handleTextSubmit = (e: React.FormEvent) => {
