@@ -289,8 +289,9 @@ export const makeHeader = (
     if (suggestion.complete && continuesOperator(before)) {
       search.type(`${before}${suggestion.insert} `);
     } else if (suggestion.complete) {
-      search.addQualifier(suggestion.insert);
+      // First out of the box, so the half-typed filter never joins the chips.
       search.type(before.trimEnd());
+      search.addQualifier(suggestion.insert);
     } else {
       search.type(`${before}${suggestion.insert}`);
     }
