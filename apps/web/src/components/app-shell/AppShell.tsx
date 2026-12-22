@@ -1,22 +1,18 @@
 import { useLocation, useNavigate } from "@tanstack/react-router";
-import { TAGS_PATH } from "@teak/shared/webRoutes";
 import { type ReactNode, useCallback } from "react";
-import { AddCardActions, AddCardProvider } from "@/components/forms";
+import { AddCardProvider } from "@/components/forms";
 import { LibraryCommandsProvider } from "@/components/providers/LibraryCommandsProvider";
 import { LibraryShortcuts } from "@/components/shortcuts";
-import { AppSidebar, SidebarFolders } from "@/components/sidebar";
+import { AppSidebar } from "@/components/sidebar";
 import { EffectView } from "@/components/ui/EffectView";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { useSignOut } from "@/hooks/useSignOut";
-import { folderIdForPath } from "@/lib/folders";
 import { startNewNote } from "@/lib/keyboardShortcuts";
 import {
   type GoToViewOptions,
   type LibraryView,
-  libraryViewForPath,
   libraryViewHref,
 } from "@/lib/libraryViews";
-import { isSettingsPath } from "@/lib/settingsSections";
 import { MAIN_CONTENT_ID } from "./mainContent";
 import { OfflineNotice } from "./OfflineNotice";
 import { SkipToContent } from "./SkipToContent";
@@ -32,8 +28,6 @@ export function AppShell({
 }) {
   const pathname = useLocation({ select: (location) => location.pathname });
   const navigate = useNavigate();
-  const view = libraryViewForPath(pathname);
-  const folderId = folderIdForPath(pathname);
 
   const handleGoToView = useCallback(
     (target: LibraryView, options?: GoToViewOptions) => {
@@ -69,13 +63,7 @@ export function AppShell({
             onSignOut={handleSignOut}
             pathname={pathname}
           />
-          <AppSidebar
-            activeView={view}
-            addActions={<AddCardActions />}
-            foldersSlot={<SidebarFolders activeFolderId={folderId} />}
-            isSettingsActive={isSettingsPath(pathname)}
-            isTagsActive={pathname === TAGS_PATH}
-          />
+          <AppSidebar />
           <SidebarInset className="min-w-0 outline-none" id={MAIN_CONTENT_ID}>
             <div className="mx-auto w-full max-w-7xl px-4 pb-10">
               {children}

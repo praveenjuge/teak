@@ -18,7 +18,8 @@ const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
 const transport = await createAppTransport();
 const { TestRouter, testRouter } = await import("@/__tests__/helpers/router");
 const { SidebarProvider } = await import("@/components/ui/sidebar");
-const { SidebarFolders } = await import("../SidebarFolders");
+const { routerAtom } = await import("@/lib/routerAtom");
+const { AppSidebar } = await import("../AppSidebar");
 
 let root: Root | undefined;
 afterEach(async () => {
@@ -47,22 +48,22 @@ const render = async (path: string, answer: unknown, open = true) => {
   transport.seed("listFolders", answer);
   const router = testRouter(path);
   root = createRoot(document.body.appendChild(document.createElement("div")));
-  const show = (active: string | null) =>
-    act(async () => {
-      root?.render(
-        <transport.Provider>
-          <TestRouter router={router}>
-            <SidebarProvider defaultOpen={open}>
-              <a href="/">Everything</a>
-              <SidebarFolders activeFolderId={active} />
-            </SidebarProvider>
-          </TestRouter>
-        </transport.Provider>
-      );
-      await transport.settle();
-    });
-  await show(path.startsWith("/f/") ? "travel" : null);
-  return { router, show };
+  transport.client.registry.set(routerAtom, router);
+  await act(() => router.load());
+  await act(async () => {
+    root?.render(
+      <transport.Provider>
+        <TestRouter router={router}>
+          <SidebarProvider defaultOpen={open}>
+            <a href="/">Everything</a>
+            <AppSidebar />
+          </SidebarProvider>
+        </TestRouter>
+      </transport.Provider>
+    );
+    await transport.settle();
+  });
+  return router;
 };
 const link = () =>
   document.querySelector<HTMLAnchorElement>('a[href$="/f/travel"]');
@@ -73,7 +74,7 @@ const click = (element: HTMLElement | null | undefined) =>
   });
 
 test("a folder opens in the app, and a modified click is left to the browser", async () => {
-  const { router } = await render("/", { items: [folder] });
+  const router = await render("/", { items: [folder] });
   await act(() =>
     link()?.dispatchEvent(
       new MouseEvent("click", {
@@ -113,8 +114,8 @@ test("opening one folder's menu leaves the other folders in place", async () => 
   ).toBe("true");
 });
 
-test("the open folder is deleted only once its page has been left", async () => {
-  const { router, show } = await render("/f/travel", { items: [folder] });
+test("deleting the open folder leaves its page and then deletes it", async () => {
+  const router = await render("/f/travel", { items: [folder] });
   await click(
     document.querySelector<HTMLElement>('[aria-label="More for Travel"]')
   );
@@ -124,8 +125,6 @@ test("the open folder is deleted only once its page has been left", async () => 
   ].find((item) => item.textContent === "Delete");
   await click(remove);
   expect(router.history.location.pathname).toBe("/");
-  expect(transport.calls).toHaveLength(0);
-  await show(null);
   expect(transport.calls).toMatchObject([
     { args: { params: { folderId: "travel" } }, path: "deleteFolder" },
   ]);

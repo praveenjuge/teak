@@ -36,6 +36,7 @@ import {
   folderPath,
 } from "@/lib/folders";
 import { I18n, type Translations } from "@/lib/i18n";
+import { Navigate, navigationCommands, Preload } from "@/lib/navigation";
 import { CloseSidebarDrawer, Sidebar, sidebarCommands } from "@/lib/sidebar";
 import { NewFolder } from "./NewFolder";
 
@@ -68,9 +69,6 @@ const Message = UiSchema.TaggedEnum({
 });
 
 export const FolderTreeEvent = UiSchema.TaggedEnum({
-  /** Go to a page, by its path in the app. */
-  Followed: { href: Schema.String },
-  Approached: { href: Schema.String },
   /** Open the folder dialog: for a new folder when `id` is null. */
   RequestedDialog: {
     focusQuery: Schema.Boolean,
@@ -187,7 +185,7 @@ export const FolderTree = Html.component({
         const next = $.evolve({
           menu: null,
           tip: tip && { ...tip, open: false },
-        }).emit(FolderTreeEvent.Followed(event));
+        }).run(Navigate.make({ to: event.href }));
         return $.reads.sidebar?.isMobile
           ? next.run(CloseSidebarDrawer.make({}))
           : next;
@@ -198,9 +196,7 @@ export const FolderTree = Html.component({
           show && sidebar && !(sidebar.open || sidebar.isMobile)
             ? $.evolve({ tip: { label, note, open: true, row } })
             : $.evolve({});
-        return href === null
-          ? next
-          : next.emit(FolderTreeEvent.Approached({ href }));
+        return href === null ? next : next.run(Preload.make({ to: href }));
       },
       Left: ($) => {
         const { tip } = $.model;
@@ -228,9 +224,7 @@ export const FolderTree = Html.component({
         // The folder open on screen is deleted only once the page has left
         // it, so it never shows "Folder not found" on the way out.
         id === $.props.activeFolderId
-          ? $.evolve({ leaving: { id, name } }).emit(
-              FolderTreeEvent.Followed({ href: "/" })
-            )
+          ? $.evolve({ leaving: { id, name } }).run(Navigate.make({ to: "/" }))
           : $.run(DeleteFolder.make({ folderId: id, name })),
       ChangedPage: ($) => {
         const { leaving } = $.model;
@@ -495,7 +489,11 @@ export const FolderTree = Html.component({
       );
     },
   })
-  .pipe(Component.provide(Layer.mergeAll(folderCommands, sidebarCommands)));
+  .pipe(
+    Component.provide(
+      Layer.mergeAll(navigationCommands, folderCommands, sidebarCommands)
+    )
+  );
 
 /** The folders' place while the app itself is loading. */
 export const FolderTreeSkeleton = Html.component({
