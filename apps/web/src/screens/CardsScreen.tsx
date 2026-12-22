@@ -21,6 +21,7 @@ import { AddCardButton } from "@/components/forms/AddCardActions";
 import { useSaveSearchAsNote } from "@/components/forms/useSaveNote";
 import { MasonryGrid, type MasonryGridHandle } from "@/components/grids";
 import { CardsSearchHeader } from "@/components/search";
+import { EffectView } from "@/components/ui/EffectView";
 import { toast } from "@/components/ui/toast";
 import { useCardModalFilterActions } from "@/hooks/useCardModalFilterActions";
 import {
@@ -626,7 +627,9 @@ export function CardsScreen({
 
       {isTrashView && !showVaultSetup ? <TrashRetentionNote /> : null}
 
-      {showVaultSetup ? <VaultSetupState /> : null}
+      {showVaultSetup ? (
+        <EffectView component={VaultSetupState} props={{}} />
+      ) : null}
 
       {showsRelatedToggle ? (
         <Suspense fallback={<div aria-hidden className="mb-3 h-7" />}>

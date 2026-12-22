@@ -9,6 +9,7 @@ import {
   SmartQueryProps,
 } from "@/components/folders/SmartQueryChips";
 import { Icon } from "@/components/ui/Icon";
+import { kbd } from "@/components/ui/parts";
 import { LIBRARY_SEARCH_ATTRIBUTE } from "@/lib/keyboardShortcuts";
 import { onlineRetry } from "@/lib/onlineRetry";
 import { MAX_URL_SEARCH_LENGTH } from "@/lib/searchUrlState";
@@ -317,12 +318,11 @@ export const SearchField = Html.component({
                 p.overflow.length > 0 && moreFilters(h, model.overflow),
                 input,
                 p.clear === null
-                  ? h.kbd
-                      .attrs({ "aria-hidden": "true", "data-slot": "kbd" })
-                      .class(
-                        "bg-background text-muted-foreground pointer-events-none inline-flex h-5 w-fit min-w-5 items-center justify-center rounded-sm border px-1 font-sans text-[11px] leading-none font-medium select-none group-focus-within/search:hidden max-sm:hidden pointer-coarse:hidden"
-                      )
-                      .children("/")
+                  ? kbd(
+                      h,
+                      "/",
+                      "pointer-events-none group-focus-within/search:hidden max-sm:hidden pointer-coarse:hidden"
+                    )
                   : h.button
                       .attrs({ type: "button", "aria-label": p.clear })
                       .class(

@@ -6,6 +6,7 @@ import { LibraryCommandsProvider } from "@/components/providers/LibraryCommandsP
 import { LibraryShortcuts } from "@/components/shortcuts";
 import { AppSidebar, SidebarFolders } from "@/components/sidebar";
 import { SidebarFoldersBoundary } from "@/components/sidebar/SidebarFoldersBoundary";
+import { EffectView } from "@/components/ui/EffectView";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { useSignOut } from "@/hooks/useSignOut";
 import { folderIdForPath } from "@/lib/folders";
@@ -17,8 +18,9 @@ import {
   libraryViewHref,
 } from "@/lib/libraryViews";
 import { isSettingsPath } from "@/lib/settingsSections";
+import { MAIN_CONTENT_ID } from "./mainContent";
 import { OfflineNotice } from "./OfflineNotice";
-import { MAIN_CONTENT_ID, SkipToContent } from "./SkipToContent";
+import { SkipToContent } from "./SkipToContent";
 
 export function AppShell({
   children,
@@ -60,7 +62,7 @@ export function AppShell({
     <LibraryCommandsProvider>
       <SidebarProvider defaultOpen={defaultOpen} defaultWidth={defaultWidth}>
         <AddCardProvider onNewNote={handleNewNote}>
-          <SkipToContent />
+          <EffectView component={SkipToContent} props={{}} />
           <OfflineNotice />
           <LibraryShortcuts
             onGoToView={handleGoToView}

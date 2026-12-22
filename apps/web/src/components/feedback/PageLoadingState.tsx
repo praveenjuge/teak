@@ -1,27 +1,33 @@
-import { Spinner } from "@/components/ui/spinner";
+import { Schema } from "effect";
+import * as Html from "effect/ui/html/Html";
+import { I18n } from "@/lib/i18n";
+import { EffectView } from "../ui/EffectView";
+import { spinner } from "../ui/parts";
 
-interface PageLoadingStateProps {
+const PageLoading = Html.component({
+  name: "PageLoading",
+  props: Schema.Struct({ fullScreen: Schema.Boolean }),
+  model: Schema.Null,
+  message: Schema.Never,
+  reads: { i18n: I18n },
+}).make({
+  init: () => null,
+  update: () => null,
+  view: (h) =>
+    (h.props.fullScreen ? h.section : h.div)
+      .attr("data-slot", "page-loading")
+      .class(
+        h.props.fullScreen
+          ? "grid min-h-screen w-full place-items-center"
+          : "flex items-center justify-center"
+      )
+      .children(spinner(h, h.reads.i18n.t("ui")("loading"))),
+});
+
+export function PageLoadingState({
+  fullScreen = true,
+}: {
   fullScreen?: boolean;
-}
-
-export function PageLoadingState({ fullScreen = true }: PageLoadingStateProps) {
-  if (!fullScreen) {
-    return (
-      <div
-        className="flex items-center justify-center"
-        data-slot="page-loading"
-      >
-        <Spinner />
-      </div>
-    );
-  }
-
-  return (
-    <section
-      className="grid min-h-screen w-full place-items-center"
-      data-slot="page-loading"
-    >
-      <Spinner />
-    </section>
-  );
+}) {
+  return <EffectView component={PageLoading} props={{ fullScreen }} />;
 }

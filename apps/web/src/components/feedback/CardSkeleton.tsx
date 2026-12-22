@@ -1,19 +1,9 @@
-import { useTranslations } from "@teak/i18n/react";
-import { Card } from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Schema } from "effect";
+import * as Html from "effect/ui/html/Html";
+import { I18n } from "@/lib/i18n";
 import { GRID_COLUMNS_TEMPLATE, GRID_GUTTER } from "../grids/gridColumns";
-
-export function CardSkeleton() {
-  return (
-    <Card className="flex aspect-[4/3] flex-col justify-between rounded-2xl p-4 shadow-none">
-      <div className="space-y-3">
-        <Skeleton className="h-4 w-3/4" />
-        <Skeleton className="h-3 w-full" />
-        <Skeleton className="h-3 w-5/6" />
-      </div>
-    </Card>
-  );
-}
+import { EffectView } from "../ui/EffectView";
+import { skeleton } from "../ui/parts";
 
 const SKELETON_OPACITIES = [
   "opacity-95",
@@ -37,20 +27,45 @@ const SKELETON_OPACITIES = [
   "opacity-5",
 ];
 
+const LINES = ["h-4 w-3/4", "h-3 w-full", "h-3 w-5/6"];
+
+const CardsGrid = Html.component({
+  name: "CardsGridSkeleton",
+  model: Schema.Null,
+  message: Schema.Never,
+  reads: { i18n: I18n },
+}).make({
+  init: () => null,
+  update: () => null,
+  view: (h) =>
+    h.div
+      .attrs({
+        "aria-label": h.reads.i18n.t("feedback.cardsGrid")("loading"),
+        role: "status",
+      })
+      .class("grid items-start")
+      .style({
+        gap: `${GRID_GUTTER}px`,
+        gridTemplateColumns: GRID_COLUMNS_TEMPLATE,
+      })
+      .children(
+        SKELETON_OPACITIES.map((opacity) =>
+          h.div.class(opacity).children(
+            h.div
+              .attr("data-slot", "card")
+              .class(
+                "bg-card flex aspect-[4/3] flex-col gap-6 rounded-2xl border p-4"
+              )
+              .children(
+                h.div
+                  .class("space-y-3")
+                  .children(LINES.map((size) => skeleton(h, size)))
+              )
+          )
+        )
+      ),
+});
+
 export function CardsGridSkeleton() {
-  const t = useTranslations("feedback.cardsGrid");
-  return (
-    <div
-      aria-label={t("loading")}
-      className="grid items-start"
-      role="status"
-      style={{ gap: GRID_GUTTER, gridTemplateColumns: GRID_COLUMNS_TEMPLATE }}
-    >
-      {SKELETON_OPACITIES.map((opacity) => (
-        <div className={opacity} key={opacity}>
-          <CardSkeleton />
-        </div>
-      ))}
-    </div>
-  );
+  return <EffectView component={CardsGrid} props={{}} />;
 }

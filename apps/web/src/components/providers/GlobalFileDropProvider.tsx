@@ -18,6 +18,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import { GlobalFileDropOverlay } from "@/components/feedback/GlobalFileDropOverlay";
+import { EffectView } from "@/components/ui/EffectView";
 import { type ToastOptions, toast } from "@/components/ui/toast";
 import { listen, resource, useScoped } from "@/lib/scoped";
 import { MANUAL_CLOSE_TOAST_OPTIONS, TOAST_IDS } from "../../constants/toast";
@@ -425,7 +426,9 @@ export function GlobalFileDropProvider({ children }: { children: ReactNode }) {
   return (
     <GlobalFileDropContext.Provider value={contextValue}>
       {children}
-      <GlobalFileDropOverlay isDragActive={isDragActive} />
+      {isDragActive ? (
+        <EffectView component={GlobalFileDropOverlay} props={{}} />
+      ) : null}
     </GlobalFileDropContext.Provider>
   );
 }
