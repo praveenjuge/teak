@@ -519,5 +519,3 @@ const recordCardOpened = v1Mutation("recordCardOpened", {
 });
 
 export const useRecordCardOpened = () => useMutation(recordCardOpened).mutate;
-
-export const useReorderPinnedCards = () => useMutation(reorderPinnedCards).run;

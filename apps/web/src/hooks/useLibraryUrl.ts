@@ -15,6 +15,7 @@ import {
   withSearchUrlState,
 } from "@/lib/appSearch";
 import { appRelativePath } from "@/lib/authUrls";
+import type { SearchUrlUpdate, SearchUrlWriteOptions } from "@/lib/cardsSearch";
 import { folderPath } from "@/lib/folders";
 import {
   ADD_TO_FOLDER_PARAM,
@@ -39,10 +40,6 @@ import {
   sharedDraft,
   withoutShareParams,
 } from "@/lib/share/sharedContent";
-import type {
-  SearchUrlUpdate,
-  SearchUrlWriteOptions,
-} from "./useCardsSearchController";
 import { useSharedFiles } from "./useSharedFiles";
 
 export function useLibraryUrl({ folderId }: { folderId?: string } = {}) {

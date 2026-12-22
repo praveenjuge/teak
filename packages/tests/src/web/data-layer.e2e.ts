@@ -182,6 +182,11 @@ test("a card still processing reads again until it settles, then stops", async (
   await library.client.cards.update(id, { content: after });
   await expect(cardNamed(screen, after)).toBeVisible({ timeout: 15_000 });
 
+  // Until the edit's own processing is over and heard of: news of a settled
+  // card would end the work by itself, with nothing left to read again.
+  await library.waitForProcessing([id]);
+  await sleep(3000);
+
   card.processing = false;
   const settledFrom = reads;
   await expect
