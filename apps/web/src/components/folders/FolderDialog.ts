@@ -717,11 +717,11 @@ export const FolderDialog = Html.component({
         const followed = startedRun
           ? { folderId: id, name, runId: startedRun }
           : $.model.followed;
-        return opening === $.model.opening
-          ? $.evolve({ followed, saving: false })
-              .emit(Event.Close())
-              .emit(Event.Saved({ id, name }))
-          : $.evolve({ followed });
+        const next =
+          opening === $.model.opening
+            ? $.evolve({ followed, saving: false }).emit(Event.Close())
+            : $.evolve({ followed });
+        return next.emit(Event.Saved({ id, name }));
       },
       Submitted: ($) => {
         const { folders, i18n, preview } = $.reads;

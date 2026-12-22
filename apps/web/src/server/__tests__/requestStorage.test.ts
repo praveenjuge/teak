@@ -20,4 +20,5 @@ test("what runs for a request finds it, and nothing after does", async () => {
 test("a failure stays the error it was", async () => {
   const failed = withRequest(context, Effect.fail("refused" as const));
   expect(await Effect.runPromise(Effect.flip(failed))).toBe("refused");
+  expect(currentRequest()).toBeUndefined();
 });
