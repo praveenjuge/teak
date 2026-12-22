@@ -10,11 +10,12 @@ export interface NavigationObservation {
   loading: string[];
 }
 
-export function observeNavigation(
+/** Runs `navigate`, then waits for `ready`, watching for loading states. */
+export const observeNavigation = <E, R>(
   browser: Browser,
-  navigate: () => Promise<unknown>,
-  waitUntilReady: () => Promise<unknown>
-): Promise<NavigationObservation> {
+  navigate: Effect.Effect<unknown, E, R>,
+  waitUntilReady: Effect.Effect<unknown, E, R>
+): Effect.Effect<NavigationObservation, E, R> => {
   const start = Effect.promise(() =>
     browser.evaluate(() => {
       const loading = new Set<string>();
@@ -53,8 +54,8 @@ export function observeNavigation(
     })
   );
   const ready = Effect.gen(function* () {
-    yield* Effect.promise(navigate);
-    yield* Effect.promise(waitUntilReady);
+    yield* navigate;
+    yield* waitUntilReady;
     yield* Effect.promise(() =>
       browser.evaluate(
         (): Promise<null> =>
@@ -74,12 +75,8 @@ export function observeNavigation(
       return { elapsedMs: result.elapsedMs, loading: result.loading };
     })
   );
-  return Effect.runPromise(
-    start.pipe(
-      Effect.andThen(
-        ready.pipe(Effect.onError(() => Effect.ignoreCause(stop)))
-      ),
-      Effect.andThen(stop)
-    )
+  return start.pipe(
+    Effect.andThen(ready.pipe(Effect.onError(() => Effect.ignoreCause(stop)))),
+    Effect.andThen(stop)
   );
-}
+};

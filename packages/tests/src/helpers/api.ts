@@ -1,4 +1,4 @@
-import { Effect, flow, Option } from "effect";
+import { Effect, Option } from "effect";
 import {
   FetchHttpClient,
   HttpBody,
@@ -6,7 +6,6 @@ import {
   HttpClientRequest,
   HttpClientResponse,
 } from "effect/http";
-import { runSpec } from "../effect/suite";
 import { contractProblems } from "../effect/v1";
 import { env } from "./env";
 
@@ -21,8 +20,8 @@ const isV1 = (path: string) => /^\/v1(\/|$|\?)/.test(path);
 
 const hermetic = process.env.TEAK_E2E_HERMETIC === "1";
 
-/** Throws when a `/v1` answer doesn't fit the contract. */
-const checkAnswer = Effect.fn("checkApiAnswer")(function* (
+/** Dies when a `/v1` answer doesn't fit the contract. */
+export const checkApiAnswer = Effect.fn("checkApiAnswer")(function* (
   path: string,
   method: string,
   response: Response
@@ -37,12 +36,13 @@ const checkAnswer = Effect.fn("checkApiAnswer")(function* (
   const body: unknown = isJson && text ? JSON.parse(text) : null;
   const problems = contractProblems(method, path, response.status, body);
   if (problems.length > 0) {
-    throw new Error(
-      `${method} ${path} answered ${response.status} off contract: ${problems.join("; ")}\n${text.slice(0, 2000)}`
+    return yield* Effect.die(
+      new Error(
+        `${method} ${path} answered ${response.status} off contract: ${problems.join("; ")}\n${text.slice(0, 2000)}`
+      )
     );
   }
 });
-export const checkApiAnswer = flow(checkAnswer, Effect.runPromise);
 
 export const requestWeb = Effect.fn("requestWeb")(function* (
   url: string,
@@ -70,7 +70,7 @@ export const requestWeb = Effect.fn("requestWeb")(function* (
   return Option.getOrThrow(HttpClientResponse.toWeb(answer));
 });
 
-export const apiRequest = Effect.fn("apiRequest")(function* (
+export const apiFetch = Effect.fn("apiFetch")(function* (
   path: string,
   apiKey: string,
   init: RequestInit = {}
@@ -85,11 +85,6 @@ export const apiRequest = Effect.fn("apiRequest")(function* (
       ...(init.headers ?? {}),
     },
   });
-  yield* checkAnswer(path, init.method ?? "GET", response);
+  yield* checkApiAnswer(path, init.method ?? "GET", response);
   return response;
 });
-export const apiFetch = (
-  path: string,
-  apiKey: string,
-  init: RequestInit = {}
-) => runSpec(apiRequest(path, apiKey, init), init.signal ?? undefined);

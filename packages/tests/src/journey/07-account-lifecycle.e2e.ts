@@ -1,3 +1,5 @@
+import { Effect } from "effect";
+import { effectTest, runSpec } from "../effect/suite";
 import { apiFetch } from "../helpers/api";
 import {
   createAccount,
@@ -18,75 +20,94 @@ let apiKey = "";
 let password = E2E_PASSWORD;
 
 describe("account lifecycle", { serial: true, timeout: 180_000 }, () => {
-  test("a new account signs up with an API key", async ({
-    browser,
-    screen,
-  }) => {
-    const account = await createAccount({ browser, screen }, "account");
-    email = account.email;
-    apiKey = account.apiKey ?? "";
-    expect(apiKey).toMatch(/^teakapi_/);
-  });
+  effectTest("a new account signs up with an API key", ({ browser, screen }) =>
+    Effect.gen(function* () {
+      const account = yield* createAccount({ browser, screen }, "account");
+      email = account.email;
+      apiKey = account.apiKey ?? "";
+      expect(apiKey).toMatch(/^teakapi_/);
+    })
+  );
 
-  test("a password reset from the emailed link opens the same vault", async ({
+  test("a password reset from the emailed link opens the same vault", ({
     app,
     browser,
     screen,
-  }) => {
-    const surface = { browser, screen };
-    await app.clearState();
-    const nextPassword = `${E2E_PASSWORD}Reset1`;
-    await resetPasswordThroughEmail(email, nextPassword);
-    password = nextPassword;
-    await expectWrongPassword(surface, email, E2E_PASSWORD);
-    await signIn(surface, email, nextPassword);
-    await gotoApp(browser, "/settings");
-    await expect(screen.getByText(email, { exact: false })).toBeVisible();
-  });
+  }) =>
+    runSpec(
+      Effect.gen(function* () {
+        const surface = { browser, screen };
+        yield* Effect.promise(() => app.clearState());
+        const nextPassword = `${E2E_PASSWORD}Reset1`;
+        yield* resetPasswordThroughEmail(email, nextPassword);
+        password = nextPassword;
+        yield* expectWrongPassword(surface, email, E2E_PASSWORD);
+        yield* signIn(surface, email, nextPassword);
+        yield* gotoApp(browser, "/settings");
+        yield* Effect.promise(() =>
+          expect(screen.getByText(email, { exact: false })).toBeVisible()
+        );
+      })
+    ));
 
-  test("signing out from settings returns to hosted sign-in without crashing", async ({
+  test("signing out from settings returns to hosted sign-in without crashing", ({
     app,
     browser,
     screen,
-  }) => {
-    const surface = { browser, screen };
-    await app.clearState();
-    await signIn(surface, email, password);
-    await gotoApp(browser, "/settings");
-    await expect(screen.getByRole("heading", "Settings")).toBeVisible();
+  }) =>
+    runSpec(
+      Effect.gen(function* () {
+        const surface = { browser, screen };
+        yield* Effect.promise(() => app.clearState());
+        yield* signIn(surface, email, password);
+        yield* gotoApp(browser, "/settings");
+        yield* Effect.promise(() =>
+          expect(screen.getByRole("heading", "Settings")).toBeVisible()
+        );
 
-    const recorded = await recordToasts(browser);
+        const recorded = yield* recordToasts(browser);
 
-    await screen.getByRole("button", "Sign out").click();
+        yield* Effect.promise(() =>
+          screen.getByRole("button", "Sign out").click()
+        );
 
-    await expectHostedSignIn(surface);
-    await expect(screen.getByText(/couldn't load/i)).toHaveCount(0);
-    expect(recorded.toasts).toEqual([]);
-    await gotoApp(browser, "/settings");
-    await expectHostedSignIn(surface);
-  });
+        yield* expectHostedSignIn(surface);
+        yield* Effect.promise(() =>
+          expect(screen.getByText(/couldn't load/i)).toHaveCount(0)
+        );
+        expect(recorded.toasts).toEqual([]);
+        yield* gotoApp(browser, "/settings");
+        yield* expectHostedSignIn(surface);
+      })
+    ));
 
-  test("deleting the account from settings removes its vault and WorkOS user", async ({
+  test("deleting the account from settings removes its vault and WorkOS user", ({
     app,
     browser,
     screen,
-  }) => {
-    const surface = { browser, screen };
-    await app.clearState();
-    await signIn(surface, email, password);
-    await deleteAccountViaUi(surface, { apiKey, email, password });
-    await expectSignInRefused(surface, email);
-  });
+  }) =>
+    runSpec(
+      Effect.gen(function* () {
+        const surface = { browser, screen };
+        yield* Effect.promise(() => app.clearState());
+        yield* signIn(surface, email, password);
+        yield* deleteAccountViaUi(surface, { apiKey, email, password });
+        yield* expectSignInRefused(surface, email);
+      })
+    ));
 
-  test("deleted account credentials are inert", async () => {
-    expect(apiKey).toMatch(/^teakapi_/);
-    expect((await apiFetch("/v1/tags", apiKey)).status).toBe(401);
-    expect(
-      (
-        await fetch(env.mcpUrl, {
-          headers: { Authorization: `Bearer ${apiKey}` },
-        })
-      ).status
-    ).toBe(401);
-  });
+  effectTest(
+    "deleted account credentials are inert",
+    Effect.gen(function* () {
+      expect(apiKey).toMatch(/^teakapi_/);
+      expect((yield* apiFetch("/v1/tags", apiKey)).status).toBe(401);
+      expect(
+        (yield* Effect.promise(() =>
+          fetch(env.mcpUrl, {
+            headers: { Authorization: `Bearer ${apiKey}` },
+          })
+        )).status
+      ).toBe(401);
+    })
+  );
 });

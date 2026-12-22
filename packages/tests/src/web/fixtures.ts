@@ -3,7 +3,7 @@ import { purgeCard } from "../effect/cards";
 import { Emulator } from "../effect/emulator";
 import { runSpec } from "../effect/suite";
 import { as } from "../effect/v1";
-import { signUpEffect } from "../helpers/app";
+import { signUp } from "../helpers/app";
 import { E2E_PASSWORD } from "../helpers/env";
 import { test as base } from "../helpers/test";
 import { EditorLibrary } from "./editor-library";
@@ -14,7 +14,7 @@ export const test = base
   .extend<{ webAccount: string }>({
     webAccount: ({ browser, screen }, use) =>
       runSpec(
-        signUpEffect({ browser, screen }, "web").pipe(
+        signUp({ browser, screen }, "web").pipe(
           Effect.flatMap((email) => Effect.promise(() => use(email)))
         )
       ),

@@ -377,7 +377,7 @@ const readerCard = (label: string, urlPrefix: string, minWords: number) =>
   Effect.gen(function* () {
     const v1 = yield* V1;
     const account = yield* makeAccount(label);
-    yield* Effect.promise(() => seedScenario(account.email, "reader-mix"));
+    yield* seedScenario(account.email, "reader-mix");
     const card = yield* eventually(
       `the seeded ${urlPrefix} card`,
       Effect.gen(function* () {

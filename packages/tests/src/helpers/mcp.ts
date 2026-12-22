@@ -3,14 +3,14 @@ import {
   StreamableHTTPClientTransport,
   type VersionNegotiationMode,
 } from "@modelcontextprotocol/client";
-import { Effect, flow } from "effect";
+import { Effect } from "effect";
 import { env } from "./env";
 
 /**
  * Connects to Teak's MCP server, on the 2026-07-28 protocol unless `legacy`
  * asks for the 2025 `initialize` handshake most MCP clients still run.
  */
-export const connectMcpEffect = Effect.fn("connectMcp")(function* (
+export const connectMcp = Effect.fn("connectMcp")(function* (
   apiKey: string,
   mode: VersionNegotiationMode = { pin: "2026-07-28" }
 ) {
@@ -29,4 +29,3 @@ export const connectMcpEffect = Effect.fn("connectMcp")(function* (
   );
   return client;
 });
-export const connectMcp = flow(connectMcpEffect, Effect.runPromise);

@@ -1,14 +1,14 @@
 import { spawn } from "node:child_process";
-import { Data, Effect, flow } from "effect";
+import { Data, Effect } from "effect";
 import { env } from "./env";
 
 class CliFailed extends Data.TaggedError("CliFailed")<{
   message: string;
   cause?: unknown;
 }> {}
-const cli = (args: string[], apiKey: string) =>
+export const runCli = (args: string[], apiKey: string) =>
   Effect.callback<string, CliFailed>((resume) => {
-    const proc = spawn("bun", ["apps/cli/src/index.ts", ...args], {
+    const proc = spawn("bun", ["apps/runCli/src/index.ts", ...args], {
       cwd: new URL("../../../../", import.meta.url).pathname,
       env: { ...process.env, TEAK_API_KEY: apiKey, TEAK_API_URL: env.apiUrl },
     });
@@ -38,4 +38,3 @@ const cli = (args: string[], apiKey: string) =>
       proc.kill();
     });
   });
-export const runCli = flow(cli, Effect.runPromise);

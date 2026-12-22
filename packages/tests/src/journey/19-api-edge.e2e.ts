@@ -66,7 +66,7 @@ effectTest(
 
     // The same key opens MCP and lists the catalog.
     const tools = yield* Effect.acquireUseRelease(
-      Effect.promise(() => connectMcp(key)),
+      connectMcp(key),
       (mcp) => Effect.promise(() => mcp.listTools()),
       (mcp) => Effect.promise(() => mcp.close())
     );

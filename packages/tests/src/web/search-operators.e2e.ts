@@ -1,130 +1,188 @@
+import { Effect } from "effect";
+import { runSpec } from "../effect/suite";
 import { gotoApp, reloadApp } from "../helpers/app";
 import { expect, generateTestContent, test } from "./fixtures";
 
-test("-, OR and parentheses narrow the grid, suggest, and survive a reload", async ({
+test("-, OR and parentheses narrow the grid, suggest, and survive a reload", ({
   browser,
   screen,
   library,
-}) => {
-  const tag = generateTestContent("ops").toLowerCase().replace(/\W+/g, "-");
-  const create = async (content: string, tags: string[]) => {
-    await library.create(content, { tags: [tag, ...tags] });
-  };
-  const PLAIN = "Operator design notes";
-  const FIGMA = "Operator design in Figma";
-  const FONTS = "Operator font pairing";
-  const TYPE = "Operator type specimen";
-  const OTHER = "Operator color study";
-  await create(PLAIN, []);
-  await create(FIGMA, []);
-  await create(FONTS, ["fonts"]);
-  await create(TYPE, ["type"]);
-  await create(OTHER, ["color"]);
+}) =>
+  runSpec(
+    Effect.gen(function* () {
+      const tag = generateTestContent("ops").toLowerCase().replace(/\W+/g, "-");
+      const create = (content: string, tags: string[]) =>
+        library.create(content, { tags: [tag, ...tags] });
+      const PLAIN = "Operator design notes";
+      const FIGMA = "Operator design in Figma";
+      const FONTS = "Operator font pairing";
+      const TYPE = "Operator type specimen";
+      const OTHER = "Operator color study";
+      yield* create(PLAIN, []);
+      yield* create(FIGMA, []);
+      yield* create(FONTS, ["fonts"]);
+      yield* create(TYPE, ["type"]);
+      yield* create(OTHER, ["color"]);
 
-  const card = (title: string) =>
-    screen.getByRole("button", `: ${title}`, { exact: false });
-  const shows = async (visible: string[], hidden: string[]) => {
-    for (const title of visible) {
-      await expect(card(title)).toBeVisible();
-    }
-    for (const title of hidden) {
-      await expect(card(title)).not.toBeVisible();
-    }
-  };
+      const card = (title: string) =>
+        screen.getByRole("button", `: ${title}`, { exact: false });
+      const shows = Effect.fnUntraced(function* (
+        visible: string[],
+        hidden: string[]
+      ) {
+        for (const title of visible) {
+          yield* Effect.promise(() => expect(card(title)).toBeVisible());
+        }
+        for (const title of hidden) {
+          yield* Effect.promise(() => expect(card(title)).not.toBeVisible());
+        }
+      });
 
-  await gotoApp(browser, "/");
-  const search = screen.getByRole("combobox");
-  await search.fill(`#${tag} design -figma`);
-  await expect(card(PLAIN)).toBeVisible({ timeout: 30_000 });
-  await shows([PLAIN], [FIGMA, FONTS]);
-  await expect(browser).toHaveURL(/q=[^&]*-figma/);
+      yield* gotoApp(browser, "/");
+      const search = screen.getByRole("combobox");
+      yield* Effect.promise(() => search.fill(`#${tag} design -figma`));
+      yield* Effect.promise(() =>
+        expect(card(PLAIN)).toBeVisible({ timeout: 30_000 })
+      );
+      yield* shows([PLAIN], [FIGMA, FONTS]);
+      yield* Effect.promise(() => expect(browser).toHaveURL(/q=[^&]*-figma/));
 
-  await search.press("Enter");
-  await expect(
-    screen.getByRole("button", "Remove excluding figma")
-  ).toBeVisible();
-  await reloadApp(browser);
-  await expect(
-    screen.getByRole("button", "Remove excluding figma")
-  ).toBeVisible({ timeout: 30_000 });
-  await shows([PLAIN], [FIGMA]);
-  await expect(screen.getByRole("button", "Remove design")).toBeVisible();
-  await screen.getByRole("button", "Remove excluding figma").click();
-  await shows([PLAIN, FIGMA], [FONTS]);
-  await screen.getByRole("button", "Remove design").click();
-  await shows([PLAIN, FIGMA, FONTS], []);
-  await search.fill("");
+      yield* Effect.promise(() => search.press("Enter"));
+      yield* Effect.promise(() =>
+        expect(
+          screen.getByRole("button", "Remove excluding figma")
+        ).toBeVisible()
+      );
+      yield* reloadApp(browser);
+      yield* Effect.promise(() =>
+        expect(
+          screen.getByRole("button", "Remove excluding figma")
+        ).toBeVisible({ timeout: 30_000 })
+      );
+      yield* shows([PLAIN], [FIGMA]);
+      yield* Effect.promise(() =>
+        expect(screen.getByRole("button", "Remove design")).toBeVisible()
+      );
+      yield* Effect.promise(() =>
+        screen.getByRole("button", "Remove excluding figma").click()
+      );
+      yield* shows([PLAIN, FIGMA], [FONTS]);
+      yield* Effect.promise(() =>
+        screen.getByRole("button", "Remove design").click()
+      );
+      yield* shows([PLAIN, FIGMA, FONTS], []);
+      yield* Effect.promise(() => search.fill(""));
 
-  await search.fill("-");
-  await expect(
-    screen.getByRole("option", "Leave out cards with a tag", { exact: false })
-  ).toBeVisible();
-  await search.press("ArrowDown");
-  await search.press("Enter");
-  await expect(search).toHaveValue("-tag:");
-  await search.pressSequentially("font");
-  await screen.getByRole("option", "fonts", { exact: false }).click();
-  await expect(
-    screen.getByRole("button", "Remove excluding tag fonts")
-  ).toBeVisible();
-  await shows([PLAIN, TYPE, OTHER], [FONTS]);
-  await screen.getByRole("button", "Remove excluding tag fonts").click();
+      yield* Effect.promise(() => search.fill("-"));
+      yield* Effect.promise(() =>
+        expect(
+          screen.getByRole("option", "Leave out cards with a tag", {
+            exact: false,
+          })
+        ).toBeVisible()
+      );
+      yield* Effect.promise(() => search.press("ArrowDown"));
+      yield* Effect.promise(() => search.press("Enter"));
+      yield* Effect.promise(() => expect(search).toHaveValue("-tag:"));
+      yield* Effect.promise(() => search.pressSequentially("font"));
+      yield* Effect.promise(() =>
+        screen.getByRole("option", "fonts", { exact: false }).click()
+      );
+      yield* Effect.promise(() =>
+        expect(
+          screen.getByRole("button", "Remove excluding tag fonts")
+        ).toBeVisible()
+      );
+      yield* shows([PLAIN, TYPE, OTHER], [FONTS]);
+      yield* Effect.promise(() =>
+        screen.getByRole("button", "Remove excluding tag fonts").click()
+      );
 
-  await search.fill("tag:fonts O");
-  await expect(
-    screen.getByRole("option", "Either side matches", { exact: false })
-  ).toBeVisible();
-  await search.fill("tag:fonts OR tag:type");
-  await shows([FONTS, TYPE], [PLAIN, OTHER]);
-  await search.fill("-(tag:fonts OR tag:type)");
-  await shows([PLAIN, FIGMA, OTHER], [FONTS, TYPE]);
-  await search.fill("(tag:fonts OR design) -figma");
-  await shows([FONTS, PLAIN], [FIGMA, TYPE, OTHER]);
-});
-
-test("a smart folder's OR and a typed exclusion intersect", async ({
-  browser,
-  screen,
-  library,
-}) => {
-  const tag = generateTestContent("opsfolder")
-    .toLowerCase()
-    .replace(/\W+/g, "-");
-  await library.createMany(
-    (
-      [
-        ["Folder font pairing", ["fonts"]],
-        ["Folder type specimen", ["type"]],
-        ["Folder color study", ["color"]],
-      ] as const
-    ).map(([content, tags]) => ({
-      cardType: "text" as const,
-      content,
-      tags: [tag, ...tags],
-    }))
-  );
-  const folder = await library.client.folders.create({
-    name: `Fonts or type ${tag}`,
-    kind: "smart",
-    query: `#${tag} (tag:fonts OR tag:type)`,
-  });
-  expect(folder.query).toBe(`tag:${tag} (tag:fonts OR tag:type)`);
-
-  const card = (title: string) =>
-    screen.getByRole("button", `: ${title}`, { exact: false });
-  await gotoApp(browser, "/");
-  await screen.getByRole("link", folder.name).click();
-  await expect(card("Folder font pairing")).toBeVisible({ timeout: 30_000 });
-  await expect(card("Folder type specimen")).toBeVisible();
-  await expect(card("Folder color study")).not.toBeVisible();
-  await expect(
-    screen.getByRole("list", `Search: tag:${tag} (tag:fonts OR tag:type)`, {
-      exact: true,
+      yield* Effect.promise(() => search.fill("tag:fonts O"));
+      yield* Effect.promise(() =>
+        expect(
+          screen.getByRole("option", "Either side matches", { exact: false })
+        ).toBeVisible()
+      );
+      yield* Effect.promise(() => search.fill("tag:fonts OR tag:type"));
+      yield* shows([FONTS, TYPE], [PLAIN, OTHER]);
+      yield* Effect.promise(() => search.fill("-(tag:fonts OR tag:type)"));
+      yield* shows([PLAIN, FIGMA, OTHER], [FONTS, TYPE]);
+      yield* Effect.promise(() => search.fill("(tag:fonts OR design) -figma"));
+      yield* shows([FONTS, PLAIN], [FIGMA, TYPE, OTHER]);
     })
-  ).toBeVisible();
+  ));
 
-  await screen.getByRole("combobox").fill("-tag:fonts");
-  await expect(card("Folder font pairing")).not.toBeVisible();
-  await expect(card("Folder type specimen")).toBeVisible();
-  await expect(card("Folder color study")).not.toBeVisible();
-});
+test("a smart folder's OR and a typed exclusion intersect", ({
+  browser,
+  screen,
+  library,
+}) =>
+  runSpec(
+    Effect.gen(function* () {
+      const tag = generateTestContent("opsfolder")
+        .toLowerCase()
+        .replace(/\W+/g, "-");
+      yield* library.createMany(
+        (
+          [
+            ["Folder font pairing", ["fonts"]],
+            ["Folder type specimen", ["type"]],
+            ["Folder color study", ["color"]],
+          ] as const
+        ).map(([content, tags]) => ({
+          cardType: "text" as const,
+          content,
+          tags: [tag, ...tags],
+        }))
+      );
+      const folder = yield* Effect.promise(() =>
+        library.client.folders.create({
+          name: `Fonts or type ${tag}`,
+          kind: "smart",
+          query: `#${tag} (tag:fonts OR tag:type)`,
+        })
+      );
+      expect(folder.query).toBe(`tag:${tag} (tag:fonts OR tag:type)`);
+
+      const card = (title: string) =>
+        screen.getByRole("button", `: ${title}`, { exact: false });
+      yield* gotoApp(browser, "/");
+      yield* Effect.promise(() =>
+        screen.getByRole("link", folder.name).click()
+      );
+      yield* Effect.promise(() =>
+        expect(card("Folder font pairing")).toBeVisible({ timeout: 30_000 })
+      );
+      yield* Effect.promise(() =>
+        expect(card("Folder type specimen")).toBeVisible()
+      );
+      yield* Effect.promise(() =>
+        expect(card("Folder color study")).not.toBeVisible()
+      );
+      yield* Effect.promise(() =>
+        expect(
+          screen.getByRole(
+            "list",
+            `Search: tag:${tag} (tag:fonts OR tag:type)`,
+            {
+              exact: true,
+            }
+          )
+        ).toBeVisible()
+      );
+
+      yield* Effect.promise(() =>
+        screen.getByRole("combobox").fill("-tag:fonts")
+      );
+      yield* Effect.promise(() =>
+        expect(card("Folder font pairing")).not.toBeVisible()
+      );
+      yield* Effect.promise(() =>
+        expect(card("Folder type specimen")).toBeVisible()
+      );
+      yield* Effect.promise(() =>
+        expect(card("Folder color study")).not.toBeVisible()
+      );
+    })
+  ));

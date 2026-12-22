@@ -46,7 +46,7 @@ suite.test(
     );
     const onboarding = (yield* me).cardCount ?? 0;
     // 200 cards saved over ten years, 4 of them in Trash, past the cap.
-    yield* Effect.promise(() => seedScenario(account.email, "ordering"));
+    yield* seedScenario(account.email, "ordering");
     const full = yield* me;
     expect(full.cardCount).toBe(onboarding + 196);
     expect(full.cardCount).toBeGreaterThan(FREE_TIER_LIMIT);
