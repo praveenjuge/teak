@@ -1,11 +1,27 @@
-import { DEFAULT_LOCALE, isSupportedLocale, type Locale } from "@teak/i18n";
-import { createTranslator } from "use-intl/core";
+import { makeTranslator } from "@teak/i18n/format";
+import {
+  DEFAULT_LOCALE,
+  isSupportedLocale,
+  type Locale,
+  SUPPORTED_LOCALES,
+} from "@teak/i18n/locales";
+import * as Schema from "effect/Schema";
 import type en from "../../../../packages/i18n/messages/en.json";
 
-export interface AppMessages {
-  cards: { types: (typeof en)["cards"]["types"] };
-  mcpApp: (typeof en)["mcpApp"];
-}
+export type AppMessages = Pick<typeof en, "mcpApp"> & {
+  cards: Pick<(typeof en)["cards"], "types">;
+};
+
+export const LocaleSchema = Schema.Literals(SUPPORTED_LOCALES);
+
+/** Teak's own catalogs, bundled with the view, so only their shape is checked. */
+export const MessagesSchema = Schema.declare(
+  (value: unknown): value is AppMessages =>
+    typeof value === "object" &&
+    value !== null &&
+    "cards" in value &&
+    "mcpApp" in value
+);
 
 export const resolveAppLocale = (hostLocale: string | undefined): Locale => {
   if (!hostLocale) {
@@ -29,17 +45,6 @@ export const resolveAppLocale = (hostLocale: string | undefined): Locale => {
 };
 
 export const createAppTranslator = (locale: Locale, messages: AppMessages) =>
-  createTranslator({
-    locale,
-    messages,
-    namespace: "mcpApp",
-    // Dates and numbers never go through messages here.
-    onError: () => undefined,
-  });
+  makeTranslator(locale, messages).t;
 
 export type AppTranslator = ReturnType<typeof createAppTranslator>;
-
-export const cardTypeLabel = (
-  messages: AppMessages,
-  type: keyof AppMessages["cards"]["types"]
-): string => messages.cards.types[type];

@@ -170,8 +170,3 @@ export const v1WriteAnswer = Effect.fn("v1WriteAnswer")(function* (
     })
   );
 });
-
-export const runV1Write = (
-  operationId: PublicApiOperationId,
-  call: V1WriteCall
-): Promise<ReadResponse> => Effect.runPromise(v1WriteAnswer(operationId, call));

@@ -13,8 +13,7 @@ import { R2WriteFailed } from "./objectOps";
 
 // A ranged ZIP reader over R2, as Effects: an archive that isn't a ZIP Teak
 // reads fails with `OpFailure`, and a bucket call that throws with
-// `R2ReadFailed` or `R2WriteFailed`. The Promise exports at the end are for
-// code that isn't on Effect yet; they reject as the binding threw.
+// `R2ReadFailed` or `R2WriteFailed`.
 
 /** Why a ZIP can't be read: the archive's fault or the bucket's. */
 export type ZipError = OpFailure | R2ReadFailed;
@@ -545,153 +544,82 @@ export interface ExtractZipEntryRequest {
   path: string;
 }
 
-export const extractZipEntriesEffect = Effect.fn("extractZipEntries")(
-  function* (
-    bucket: R2Bucket,
-    archiveKey: string,
-    requested: unknown[],
-    expectedEtag?: string
-  ): Effect.fn.Return<
-    Array<{ bytes: number; destinationKey: string; path: string }>,
-    ZipError | R2WriteFailed
-  > {
-    if (
-      !(
-        isValidObjectKey(archiveKey) &&
-        Array.isArray(requested) &&
-        requested.length
-      ) ||
-      requested.length > 50
-    ) {
-      return yield* new InvalidOpInput("invalid_extract_batch");
-    }
-    const namespace = (key: string) =>
-      key
-        .split("/")
-        .slice(0, key.startsWith("dev/") ? 3 : 2)
-        .join("/");
-    const validated: ExtractZipEntryRequest[] = [];
-    for (const value of requested) {
-      const item = value as ExtractZipEntryRequest | null;
-      if (
-        !item ||
-        typeof item.path !== "string" ||
-        !isSafeArchivePath(item.path) ||
-        typeof item.destinationKey !== "string" ||
-        !isValidObjectKey(item.destinationKey) ||
-        item.destinationKey === archiveKey ||
-        !item.destinationKey.startsWith(`${namespace(archiveKey)}/`) ||
-        (item.contentType !== undefined &&
-          (typeof item.contentType !== "string" ||
-            item.contentType.length > 255))
-      ) {
-        return yield* new InvalidOpInput("invalid_extract_entry");
-      }
-      validated.push(item);
-    }
-    const directory = yield* zipDirectory(bucket, archiveKey, expectedEtag);
-    const byName = new Map(
-      directory.entries.map((entry) => [entry.name, entry])
-    );
-    const result: Array<{
-      bytes: number;
-      destinationKey: string;
-      path: string;
-    }> = [];
-    for (const item of validated) {
-      const entry = byName.get(item.path);
-      if (!entry || entry.name.endsWith("/")) {
-        return yield* new InvalidOpInput("invalid_archive_entry");
-      }
-      const bytes = yield* zipEntry(
-        bucket,
-        archiveKey,
-        directory,
-        entry,
-        MAX_IMPORT_FILE_BYTES
-      );
-      yield* tryCall({
-        try: () =>
-          bucket.put(item.destinationKey, bytes, {
-            httpMetadata: {
-              contentType: item.contentType ?? "application/octet-stream",
-            },
-            customMetadata: { sourceEtag: directory.sourceEtag },
-          }),
-        catch: (cause) =>
-          new R2WriteFailed({ cause, key: item.destinationKey }),
-      });
-      result.push({
-        bytes: bytes.length,
-        destinationKey: item.destinationKey,
-        path: item.path,
-      });
-    }
-    return result;
-  }
-);
-
-// For code that isn't on Effect yet: each rejects with the `OpFailure`, or
-// with what the bucket threw.
-
-const run = <A>(
-  effect: Effect.Effect<A, OpFailure | R2ReadFailed | R2WriteFailed>
-): Promise<A> =>
-  Effect.runPromise(
-    effect.pipe(
-      Effect.catchTag(["R2ReadFailed", "R2WriteFailed"], (failed) =>
-        Effect.die(failed.cause)
-      )
-    )
-  );
-
-export const rangeRead = (
-  bucket: R2Bucket,
-  key: string,
-  offset: number,
-  length: number,
-  etag?: string
-): Promise<Uint8Array> => run(zipRange(bucket, key, offset, length, etag));
-
-export const findEocd = (tail: Uint8Array): EocdRecord | null =>
-  Effect.runSync(zipEocd(tail));
-
-export const parseCentralDirectory = (
-  bytes: Uint8Array,
-  count: number
-): ZipCentralEntry[] => Effect.runSync(zipCentralDirectory(bytes, count));
-
-export const readZipDirectory = (
-  bucket: R2Bucket,
-  key: string,
-  expectedEtag?: string
-): Promise<ZipDirectory> => run(zipDirectory(bucket, key, expectedEtag));
-
-export const consumeZipEntry = (
-  bucket: R2Bucket,
-  key: string,
-  directory: ZipDirectory,
-  entry: ZipCentralEntry,
-  limit: number,
-  consume: (chunk: Uint8Array) => void,
-  maxRatio = MAX_RATIO
-): Promise<void> =>
-  run(zipEntryChunks(bucket, key, directory, entry, limit, consume, maxRatio));
-
-export const readZipEntry = (
-  bucket: R2Bucket,
-  key: string,
-  directory: ZipDirectory,
-  entry: ZipCentralEntry,
-  limit: number,
-  maxRatio = MAX_RATIO
-): Promise<Uint8Array> =>
-  run(zipEntry(bucket, key, directory, entry, limit, maxRatio));
-
-export const extractZipEntries = (
+export const extractZipEntries = Effect.fn("extractZipEntries")(function* (
   bucket: R2Bucket,
   archiveKey: string,
   requested: unknown[],
   expectedEtag?: string
-): Promise<Array<{ bytes: number; destinationKey: string; path: string }>> =>
-  run(extractZipEntriesEffect(bucket, archiveKey, requested, expectedEtag));
+): Effect.fn.Return<
+  Array<{ bytes: number; destinationKey: string; path: string }>,
+  ZipError | R2WriteFailed
+> {
+  if (
+    !(
+      isValidObjectKey(archiveKey) &&
+      Array.isArray(requested) &&
+      requested.length
+    ) ||
+    requested.length > 50
+  ) {
+    return yield* new InvalidOpInput("invalid_extract_batch");
+  }
+  const namespace = (key: string) =>
+    key
+      .split("/")
+      .slice(0, key.startsWith("dev/") ? 3 : 2)
+      .join("/");
+  const validated: ExtractZipEntryRequest[] = [];
+  for (const value of requested) {
+    const item = value as ExtractZipEntryRequest | null;
+    if (
+      !item ||
+      typeof item.path !== "string" ||
+      !isSafeArchivePath(item.path) ||
+      typeof item.destinationKey !== "string" ||
+      !isValidObjectKey(item.destinationKey) ||
+      item.destinationKey === archiveKey ||
+      !item.destinationKey.startsWith(`${namespace(archiveKey)}/`) ||
+      (item.contentType !== undefined &&
+        (typeof item.contentType !== "string" || item.contentType.length > 255))
+    ) {
+      return yield* new InvalidOpInput("invalid_extract_entry");
+    }
+    validated.push(item);
+  }
+  const directory = yield* zipDirectory(bucket, archiveKey, expectedEtag);
+  const byName = new Map(directory.entries.map((entry) => [entry.name, entry]));
+  const result: Array<{
+    bytes: number;
+    destinationKey: string;
+    path: string;
+  }> = [];
+  for (const item of validated) {
+    const entry = byName.get(item.path);
+    if (!entry || entry.name.endsWith("/")) {
+      return yield* new InvalidOpInput("invalid_archive_entry");
+    }
+    const bytes = yield* zipEntry(
+      bucket,
+      archiveKey,
+      directory,
+      entry,
+      MAX_IMPORT_FILE_BYTES
+    );
+    yield* tryCall({
+      try: () =>
+        bucket.put(item.destinationKey, bytes, {
+          httpMetadata: {
+            contentType: item.contentType ?? "application/octet-stream",
+          },
+          customMetadata: { sourceEtag: directory.sourceEtag },
+        }),
+      catch: (cause) => new R2WriteFailed({ cause, key: item.destinationKey }),
+    });
+    result.push({
+      bytes: bytes.length,
+      destinationKey: item.destinationKey,
+      path: item.path,
+    });
+  }
+  return result;
+});

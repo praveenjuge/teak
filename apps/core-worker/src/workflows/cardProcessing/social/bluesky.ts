@@ -221,9 +221,3 @@ export const blueskyPost = (
       title,
     });
   });
-
-export const fetchBlueskyPost = (
-  url: string,
-  deps: RemoteFetchDeps
-): Promise<SocialPostMetadata | null> =>
-  Effect.runPromise(blueskyPost(url, deps));

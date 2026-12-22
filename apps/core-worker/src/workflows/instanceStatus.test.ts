@@ -1,5 +1,8 @@
-import { describe, expect, test } from "bun:test";
-import { endingOf } from "./instanceStatus";
+import { describe, expect } from "bun:test";
+import { it } from "@teak/effect-test";
+import { Effect } from "effect";
+import { failureText } from "../test/effects";
+import { instanceEnding } from "./instanceStatus";
 
 type Status = InstanceStatus["status"];
 
@@ -33,35 +36,49 @@ describe("endingOf", () => {
     waiting: "waiting",
   });
 
-  test("reports how a finished run ended", async () => {
-    expect(await endingOf(workflow, "done")).toEqual({ status: "complete" });
-    expect(await endingOf(workflow, "failed")).toEqual({
-      error: "zip failed",
-      status: "errored",
-    });
-    expect(await endingOf(workflow, "stopped")).toEqual({
-      error: "terminated",
-      status: "errored",
-    });
-  });
+  it.live("reports how a finished run ended", () =>
+    Effect.gen(function* () {
+      expect(yield* instanceEnding(workflow, "done")).toEqual({
+        status: "complete",
+      });
+      expect(yield* instanceEnding(workflow, "failed")).toEqual({
+        error: "zip failed",
+        status: "errored",
+      });
+      expect(yield* instanceEnding(workflow, "stopped")).toEqual({
+        error: "terminated",
+        status: "errored",
+      });
+    })
+  );
 
-  test("a run Workflows doesn't know is missing", async () => {
-    expect(await endingOf(workflow, "gone")).toEqual({
-      error: "instance_missing",
-      status: "errored",
-    });
-  });
+  it.live("a run Workflows doesn't know is missing", () =>
+    Effect.gen(function* () {
+      expect(yield* instanceEnding(workflow, "gone")).toEqual({
+        error: "instance_missing",
+        status: "errored",
+      });
+    })
+  );
 
-  test("leaves runs that can still go on running", async () => {
-    for (const id of ["busy", "queued", "waiting"]) {
-      expect(await endingOf(workflow, id)).toEqual({ status: "running" });
-    }
-  });
+  it.live("leaves runs that can still go on running", () =>
+    Effect.gen(function* () {
+      for (const id of ["busy", "queued", "waiting"]) {
+        expect(yield* instanceEnding(workflow, id)).toEqual({
+          status: "running",
+        });
+      }
+    })
+  );
 
-  test("a failed lookup throws rather than guessing", async () => {
-    const broken = {
-      get: () => Promise.reject(new Error("internal error")),
-    } as unknown as Workflow;
-    await expect(endingOf(broken, "x")).rejects.toThrow("internal error");
-  });
+  it.live("a failed lookup throws rather than guessing", () =>
+    Effect.gen(function* () {
+      const broken = {
+        get: () => Promise.reject(new Error("internal error")),
+      } as unknown as Workflow;
+      expect(yield* failureText(instanceEnding(broken, "x"))).toContain(
+        "internal error"
+      );
+    })
+  );
 });

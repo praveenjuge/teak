@@ -1,12 +1,10 @@
 import { describe, expect, test } from "bun:test";
+import { it } from "@teak/effect-test";
 import { buildRawSelectorMap } from "@teak/shared/linkCategory/enrichment";
+import { Effect } from "effect";
 import { richSiteJson } from "../../../test/richSites";
 import { jsonResponse, socialFetch } from "../../../test/socialFetch";
-import {
-  fetchOpenLibraryDetails,
-  findIsbn,
-  normalizeIsbn,
-} from "./openLibrary";
+import { findIsbn, normalizeIsbn, openLibraryDetails } from "./openLibrary";
 
 const ISBN_13 = "9780140328721";
 const EDITION = `https://openlibrary.org/isbn/${ISBN_13}.json`;
@@ -93,64 +91,70 @@ describe("findIsbn", () => {
 });
 
 describe("fetchOpenLibraryDetails", () => {
-  test("reads the author, pages, publisher, date, ISBN and cover", async () => {
-    const { deps, requests } = library();
+  it.live("reads the author, pages, publisher, date, ISBN and cover", () =>
+    Effect.gen(function* () {
+      const { deps, requests } = library();
 
-    const details = await fetchOpenLibraryDetails(ISBN_13, deps);
+      const details = yield* openLibraryDetails(ISBN_13, deps);
 
-    expect(requests).toEqual([EDITION, AUTHOR]);
-    expect(details).toEqual({
-      source: "open_library",
-      facts: [
-        { label: "Authors", value: "Roald Dahl" },
-        { label: "Pages", value: "96" },
-        { label: "Publisher", value: "Puffin" },
-        { label: "Published", value: "October 1, 1988" },
-        { label: "ISBN", value: ISBN_13 },
-      ],
-      imageUrl: `https://covers.openlibrary.org/b/isbn/${ISBN_13}-L.jpg?default=false`,
-    });
-  });
+      expect(requests).toEqual([EDITION, AUTHOR]);
+      expect(details).toEqual({
+        source: "open_library",
+        facts: [
+          { label: "Authors", value: "Roald Dahl" },
+          { label: "Pages", value: "96" },
+          { label: "Publisher", value: "Puffin" },
+          { label: "Published", value: "October 1, 1988" },
+          { label: "ISBN", value: ISBN_13 },
+        ],
+        imageUrl: `https://covers.openlibrary.org/b/isbn/${ISBN_13}-L.jpg?default=false`,
+      });
+    })
+  );
 
-  test("an ISBN-10 shows the edition's ISBN-13", async () => {
-    const { deps } = socialFetch((url) =>
-      url === "https://openlibrary.org/isbn/0140328726.json"
-        ? jsonResponse(richSiteJson("openlibrary-isbn13.json"))
-        : undefined
-    );
+  it.live("an ISBN-10 shows the edition's ISBN-13", () =>
+    Effect.gen(function* () {
+      const { deps } = socialFetch((url) =>
+        url === "https://openlibrary.org/isbn/0140328726.json"
+          ? jsonResponse(richSiteJson("openlibrary-isbn13.json"))
+          : undefined
+      );
 
-    const details = await fetchOpenLibraryDetails("0140328726", deps);
+      const details = yield* openLibraryDetails("0140328726", deps);
 
-    expect(details?.facts).toContainEqual({ label: "ISBN", value: ISBN_13 });
-  });
+      expect(details?.facts).toContainEqual({ label: "ISBN", value: ISBN_13 });
+    })
+  );
 
-  test("looks up at most two authors, and only well-formed keys", async () => {
-    const edition = {
-      authors: [
-        { key: "/authors/OL1A" },
-        { key: "/authors/../../people/OL2A" },
-        { key: "/authors/OL3A" },
-        { key: "/authors/OL4A" },
-      ],
-    };
-    const { deps, requests } = socialFetch((url) => {
-      if (url === EDITION) {
-        return jsonResponse(edition);
-      }
-      const id = url.match(/OL(\d)A\.json$/)?.[1];
-      return id ? jsonResponse({ name: `Writer ${id}` }) : undefined;
-    });
+  it.live("looks up at most two authors, and only well-formed keys", () =>
+    Effect.gen(function* () {
+      const edition = {
+        authors: [
+          { key: "/authors/OL1A" },
+          { key: "/authors/../../people/OL2A" },
+          { key: "/authors/OL3A" },
+          { key: "/authors/OL4A" },
+        ],
+      };
+      const { deps, requests } = socialFetch((url) => {
+        if (url === EDITION) {
+          return jsonResponse(edition);
+        }
+        const id = url.match(/OL(\d)A\.json$/)?.[1];
+        return id ? jsonResponse({ name: `Writer ${id}` }) : undefined;
+      });
 
-    const details = await fetchOpenLibraryDetails(ISBN_13, deps);
+      const details = yield* openLibraryDetails(ISBN_13, deps);
 
-    expect(requests).toEqual([
-      EDITION,
-      "https://openlibrary.org/authors/OL1A.json",
-      "https://openlibrary.org/authors/OL3A.json",
-    ]);
-    expect(details?.facts?.[0]).toEqual({
-      label: "Authors",
-      value: "Writer 1, Writer 3 et al.",
-    });
-  });
+      expect(requests).toEqual([
+        EDITION,
+        "https://openlibrary.org/authors/OL1A.json",
+        "https://openlibrary.org/authors/OL3A.json",
+      ]);
+      expect(details?.facts?.[0]).toEqual({
+        label: "Authors",
+        value: "Writer 1, Writer 3 et al.",
+      });
+    })
+  );
 });

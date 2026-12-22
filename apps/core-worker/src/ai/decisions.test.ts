@@ -1,21 +1,23 @@
 import { describe, expect, test } from "bun:test";
+import { it } from "@teak/effect-test";
 import {
   DECISION_THRESHOLDS,
   DECISION_VERSIONS,
 } from "@teak/shared/files/decisions";
 import { Effect } from "effect";
 import type { FilesOpsEnv } from "../ops";
-import { runAi } from "./aiEffect";
-import { runWithAiUsage } from "./aiUsage";
+import { failed, failureText } from "../test/effects";
+import { provideAi } from "./aiEffect";
+import { withAiUsage } from "./aiUsage";
 import {
   buildCardTypeRequest,
   buildLinkCategoryRequest,
   buildRelevanceRequest,
   buildVisualStylesRequest,
+  cardTypeDecision,
   clef,
-  decideCardType,
-  decideVisualStylesForImage,
   scoreRelevance,
+  visualStylesDecision,
 } from "./decisions";
 
 interface Call {
@@ -63,146 +65,159 @@ describe("relevance", () => {
     { id: "card_b", text: "Car insurance renewal" },
   ];
 
-  test("AI_PAUSED refuses without calling a model", async () => {
-    const calls: Call[] = [];
-    await expect(
-      scoreRelevance(
-        { ...fakeEnv(() => ({}), calls), AI_PAUSED: "true" },
-        { query: "soup", cards }
-      )
-    ).rejects.toThrow("ai_paused");
-    expect(calls).toEqual([]);
-  });
+  const score = (env: FilesOpsEnv) =>
+    scoreRelevance(env, { query: "soup", cards }).pipe(provideAi(env));
 
-  test("scores each card from Clef's answers", async () => {
-    const result = await scoreRelevance(
-      fakeEnv(() =>
-        clefAnswer({
-          "card.0": {
-            type: "score",
-            score: 3,
-            confidence: 0.9,
-            probabilities: {},
-          },
-          "card.1": {
-            type: "score",
-            score: 0,
-            confidence: 0.9,
-            probabilities: {},
-          },
-        })
-      ),
-      { query: "soup", cards }
-    );
-    expect(result.scores).toEqual([
-      { id: "card_a", score: 3 },
-      { id: "card_b", score: 0 },
-    ]);
-  });
+  it.live("AI_PAUSED refuses without calling a model", () =>
+    Effect.gen(function* () {
+      const calls: Call[] = [];
+      expect(
+        yield* failureText(
+          score({ ...fakeEnv(() => ({}), calls), AI_PAUSED: "true" })
+        )
+      ).toContain("ai_paused");
+      expect(calls).toEqual([]);
+    })
+  );
+
+  it.live("scores each card from Clef's answers", () =>
+    Effect.gen(function* () {
+      const result = yield* score(
+        fakeEnv(() =>
+          clefAnswer({
+            "card.0": {
+              type: "score",
+              score: 3,
+              confidence: 0.9,
+              probabilities: {},
+            },
+            "card.1": {
+              type: "score",
+              score: 0,
+              confidence: 0.9,
+              probabilities: {},
+            },
+          })
+        )
+      );
+      expect(result.scores).toEqual([
+        { id: "card_a", score: 3 },
+        { id: "card_b", score: 0 },
+      ]);
+    })
+  );
 });
 
 describe("decision failures", () => {
   const params = { content: "Hello", rulesType: "text" };
 
-  test("Workers AI at capacity throws the ai_capacity OpFailure", async () => {
-    const busy = Object.assign(new Error("busy"), { code: 3040 });
-    const error = await decideCardType(
-      fakeEnv(() => busy),
-      params
-    ).catch((caught: unknown) => caught);
-    expect(error).toMatchObject({ _tag: "OpFailure", code: "ai_capacity" });
-  });
+  it.live("Workers AI at capacity throws the ai_capacity OpFailure", () =>
+    Effect.gen(function* () {
+      const busy = Object.assign(new Error("busy"), { code: 3040 });
+      const error = yield* failed(
+        cardTypeDecision(params).pipe(provideAi(fakeEnv(() => busy)))
+      );
+      expect(error).toMatchObject({ _tag: "OpFailure", code: "ai_capacity" });
+    })
+  );
 
-  test("a reply that isn't a Clef answer is an invalid response", async () => {
-    await expect(
-      decideCardType(
-        fakeEnv(() => ({})),
-        params
-      )
-    ).rejects.toThrow("Invalid response");
-  });
+  it.live("a reply that isn't a Clef answer is an invalid response", () =>
+    Effect.gen(function* () {
+      expect(
+        yield* failureText(
+          cardTypeDecision(params).pipe(provideAi(fakeEnv(() => ({}))))
+        )
+      ).toContain("Invalid response");
+    })
+  );
 
-  test("Workers AI's own rejection is thrown as it was", async () => {
-    const rejected = new Error("5006: bad input");
-    const error = await decideCardType(
-      fakeEnv(() => rejected),
-      params
-    ).catch((caught: unknown) => caught);
-    expect(error).toBe(rejected);
-  });
+  it.live("Workers AI's own rejection is thrown as it was", () =>
+    Effect.gen(function* () {
+      const rejected = new Error("5006: bad input");
+      const error = yield* failed(
+        cardTypeDecision(params).pipe(provideAi(fakeEnv(() => rejected)))
+      );
+      expect(error).toBe(rejected);
+    })
+  );
 
-  test("bad params are INVALID_INPUT without a model call", async () => {
-    const calls: Call[] = [];
-    const error = await decideCardType(
-      fakeEnv(() => ({}), calls),
-      {
-        content: "",
-        rulesType: "text",
-      }
-    ).catch((caught: unknown) => caught);
-    expect(error).toMatchObject({ _tag: "OpFailure", code: "invalid_input" });
-    expect(calls).toEqual([]);
-  });
+  it.live("bad params are INVALID_INPUT without a model call", () =>
+    Effect.gen(function* () {
+      const calls: Call[] = [];
+      const error = yield* failed(
+        cardTypeDecision({
+          content: "",
+          rulesType: "text",
+        }).pipe(provideAi(fakeEnv(() => ({}), calls)))
+      );
+      expect(error).toMatchObject({ _tag: "OpFailure", code: "invalid_input" });
+      expect(calls).toEqual([]);
+    })
+  );
 
-  test("an image too large for Clef fails before the call", async () => {
-    const calls: Call[] = [];
-    await expect(
-      decideVisualStylesForImage(
-        fakeEnv(() => ({}), calls),
-        {
-          bytes: new Uint8Array(4 * 1024 * 1024 + 1),
-          dataUrl: "data:image/png;base64,",
-        }
-      )
-    ).rejects.toThrow("clef_image_too_large");
-    expect(calls).toEqual([]);
-  });
+  it.live("an image too large for Clef fails before the call", () =>
+    Effect.gen(function* () {
+      const calls: Call[] = [];
+      expect(
+        yield* failureText(
+          visualStylesDecision({
+            bytes: new Uint8Array(4 * 1024 * 1024 + 1),
+            dataUrl: "data:image/png;base64,",
+          }).pipe(provideAi(fakeEnv(() => ({}), calls)))
+        )
+      ).toContain("clef_image_too_large");
+      expect(calls).toEqual([]);
+    })
+  );
 
-  test("clef fails typed, so catchTag can handle it", async () => {
-    const env = fakeEnv(() => ({}));
-    const tag = await runAi(
-      env,
-      clef({
+  it.live("clef fails typed, so catchTag can handle it", () =>
+    Effect.gen(function* () {
+      const env = fakeEnv(() => ({}));
+      const tag = yield* clef({
         model: "clef-flash",
         state: "",
         questions: { q: { type: "noul", instructions: "?" } },
       }).pipe(
         Effect.map(() => "ok"),
-        Effect.catchTag("AiCallFailed", () => Effect.succeed("AiCallFailed"))
-      )
-    );
-    expect(tag).toBe("AiCallFailed");
-  });
+        Effect.catchTag("AiCallFailed", () => Effect.succeed("AiCallFailed")),
+        provideAi(env)
+      );
+      expect(tag).toBe("AiCallFailed");
+    })
+  );
 
-  test("tags the call with the caller's AI usage", async () => {
-    const options: unknown[] = [];
-    const env = {
-      AI: {
-        run: (_model: string, _args: unknown, opts: unknown) => {
-          options.push(opts);
-          return Promise.resolve(
-            clefAnswer({
-              type: {
-                type: "choice",
-                choice: "text",
-                confidence: 0.9,
-                probabilities: { text: 0.9 },
-              },
-            })
-          );
+  it.live("tags the call with the caller's AI usage", () =>
+    Effect.gen(function* () {
+      const options: unknown[] = [];
+      const env = {
+        AI: {
+          run: (_model: string, _args: unknown, opts: unknown) => {
+            options.push(opts);
+            return Promise.resolve(
+              clefAnswer({
+                type: {
+                  type: "choice",
+                  choice: "text",
+                  confidence: 0.9,
+                  probabilities: { text: 0.9 },
+                },
+              })
+            );
+          },
         },
-      },
-      AI_GATEWAY_ID: "teak-files",
-    } as unknown as FilesOpsEnv;
-    await runWithAiUsage({ userId: "teak_u1" }, () =>
-      decideCardType(env, params)
-    );
-    expect(options[0]).toMatchObject({
-      gateway: {
-        metadata: { functionId: "teak.ai.decision", userId: "teak_u1" },
-      },
-    });
-  });
+        AI_GATEWAY_ID: "teak-files",
+      } as unknown as FilesOpsEnv;
+      yield* cardTypeDecision(params).pipe(
+        provideAi(env),
+        withAiUsage({ userId: "teak_u1" })
+      );
+      expect(options[0]).toMatchObject({
+        gateway: {
+          metadata: { functionId: "teak.ai.decision", userId: "teak_u1" },
+        },
+      });
+    })
+  );
 });
 
 const DECISION_FINGERPRINTS: Record<
@@ -229,22 +244,27 @@ const DECISION_FINGERPRINTS: Record<
 
 const decisionDefinitions = {
   cardType: {
-    request: buildCardTypeRequest({ content: "Fixture", rulesType: "text" })
-      .request,
+    request: Effect.runSync(
+      buildCardTypeRequest({ content: "Fixture", rulesType: "text" })
+    ).request,
     threshold: DECISION_THRESHOLDS.cardType,
   },
   linkCategory: {
-    request: buildLinkCategoryRequest({
-      rulesCategory: "other",
-      url: "https://example.com/fixture",
-    }).request,
+    request: Effect.runSync(
+      buildLinkCategoryRequest({
+        rulesCategory: "other",
+        url: "https://example.com/fixture",
+      })
+    ).request,
     threshold: DECISION_THRESHOLDS.linkCategory,
   },
   relevance: {
-    request: buildRelevanceRequest({
-      cards: [{ id: "card-1", text: "Fixture" }],
-      query: "fixture",
-    }).request,
+    request: Effect.runSync(
+      buildRelevanceRequest({
+        cards: [{ id: "card-1", text: "Fixture" }],
+        query: "fixture",
+      })
+    ).request,
   },
   visualStyles: {
     request: buildVisualStylesRequest("data:image/png;base64,AA=="),

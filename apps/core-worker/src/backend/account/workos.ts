@@ -5,7 +5,6 @@ import {
 } from "@teak/shared/workosIds";
 import { Effect, Schema } from "effect";
 import { asGlobalFailure } from "../../services/globalDatabase";
-import { runRejectingAsThrown } from "../background/causeMessage";
 import { paginationOpts } from "../reads/appApi";
 import {
   authorizedAppFor,
@@ -428,12 +427,6 @@ export const applicationDisconnect = Effect.fn("workos.disconnectApplication")(
     return 204 as const;
   }
 );
-
-export const disconnectApplication = (
-  ctx: AccountContext,
-  principal: { clientId: string; consentId: string; workosUserId: string }
-): Promise<204 | 401 | 503> =>
-  runRejectingAsThrown(applicationDisconnect(ctx, principal));
 
 export const WORKOS_WRITES: AccountWrites = {
   "securitySessions:listAuthkitSessions": accountWrite(

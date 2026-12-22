@@ -218,8 +218,3 @@ export const vimeoCaptions = (
   }).pipe(
     Effect.catchTag("CaptionMiss", ({ reason }) => Effect.succeed({ reason }))
   );
-
-export const fetchVimeoCaptions = (
-  ref: VimeoVideoRef,
-  deps: RemoteFetchDeps
-): Promise<CaptionOutcome> => Effect.runPromise(vimeoCaptions(ref, deps));

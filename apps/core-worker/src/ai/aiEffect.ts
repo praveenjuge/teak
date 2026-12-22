@@ -2,8 +2,7 @@ import { Data, Effect } from "effect";
 import type { AiError } from "effect/ai";
 import { OpFailure } from "../opFailure";
 import type { FilesAiGenerationFacts } from "../protocol";
-import { runObserved } from "../services/observability";
-import { currentAiUsageContext } from "./aiUsage";
+import { AiUsage } from "./aiUsage";
 import { workersAiFailureOf } from "./models";
 import {
   WorkersAi,
@@ -55,31 +54,18 @@ export const aiFailure = (
     : new AiCallFailed({ cause: thrown });
 };
 
-export const provideAi = <A, E>(
-  env: WorkersAiEnv,
-  effect: Effect.Effect<A, E, WorkersAi>
-) => {
-  const usage = currentAiUsageContext();
-  const ai = WorkersAi.make(env);
-  return Effect.provideService(effect, WorkersAi, {
-    run: (call) => ai.run(call.usage || !usage ? call : { ...call, usage }),
-  });
-};
-
 /**
- * Runs an AI op's Effect from async code, with `WorkersAi` for `env` and the
- * caller's AI usage (read now, before the fiber runs) on every call. It
- * throws an OpFailure as it is and any other failure as its `cause`, which is
- * what the op threw before it was an Effect.
+ * Workers AI for `env`, for an op whose Effect needs it. Every call counts
+ * against the caller's `AiUsage` unless it names its own.
  */
-export const runAi = <A>(
-  env: WorkersAiEnv,
-  effect: Effect.Effect<A, OpFailure | { readonly cause: unknown }, WorkersAi>
-): Promise<A> =>
-  runObserved(
-    provideAi(env, effect).pipe(
-      Effect.mapError((error) =>
-        error instanceof OpFailure ? error : error.cause
-      )
-    )
-  );
+export const provideAi =
+  (env: WorkersAiEnv) =>
+  <A, E, R>(
+    effect: Effect.Effect<A, E, R>
+  ): Effect.Effect<A, E, Exclude<R, WorkersAi>> =>
+    Effect.flatMap(AiUsage, (usage) => {
+      const ai = WorkersAi.make(env);
+      return Effect.provideService(effect, WorkersAi, {
+        run: (call) => ai.run(call.usage || !usage ? call : { ...call, usage }),
+      });
+    });

@@ -1,11 +1,12 @@
 import { afterEach, describe, expect, setSystemTime, test } from "bun:test";
+import { Effect } from "effect";
 import { unzipSync } from "fflate";
 import { runStep } from "../../test/cardProcessingKit";
 import { createTestRun } from "../../test/fakeRun";
 import type { createFakeStep } from "../../test/fakeStep";
 import type { FakeHandler } from "../../test/fakeVault";
 import { makePng } from "../../test/testsupport";
-import { callFilesOp } from "../filesOps";
+import { filesOp } from "../filesOps";
 import { runExport } from "./run";
 
 const ARTIFACT_KEY = "exports/0123456789abcdef/job-1-2026-10-16.zip";
@@ -257,13 +258,16 @@ describe("runExport", () => {
       await runStep(
         runExport(test.run, {
           backend: test.backend,
-          ops: async (spec) => {
-            const outcome = await callFilesOp(test.env, spec);
-            if (spec.op === "build-export") {
-              backend.job.cancelRequested = true;
-            }
-            return outcome as never;
-          },
+          ops: (spec) =>
+            filesOp(test.env, spec).pipe(
+              Effect.tap(() =>
+                Effect.sync(() => {
+                  if (spec.op === "build-export") {
+                    backend.job.cancelRequested = true;
+                  }
+                })
+              )
+            ),
         })
       )
     ).toEqual({ status: "canceled" });

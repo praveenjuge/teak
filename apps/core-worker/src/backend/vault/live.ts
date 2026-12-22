@@ -5,7 +5,15 @@ import {
   LibraryChange,
   WatchLibrary,
 } from "@teak/api/live";
-import { Effect, Option, Result, Schema } from "effect";
+import {
+  Clock,
+  Duration,
+  Effect,
+  MutableRef,
+  Option,
+  Result,
+  Schema,
+} from "effect";
 
 // Live library updates from the vault (`@teak/api/live`): open apps hold a
 // hibernatable WebSocket to their account's vault, which pushes a
@@ -31,7 +39,7 @@ export const LIVE_MAX_AGE_MS = 60 * 60 * 1000;
 
 export const LIVE_MAX_SOCKETS = 32;
 
-const FLUSH_DELAY_MS = 50;
+const FLUSH_DELAY = Duration.millis(50);
 
 const MAX_CARD_IDS = 200;
 
@@ -75,10 +83,12 @@ const attachmentOf = (ws: WebSocket): LiveAttachment =>
     watches: [],
   };
 
+// A socket that is already gone refuses both; there is nothing left to tell.
 const send = (ws: WebSocket, message: unknown) =>
-  Effect.sync(() => {
-    Result.try(() => ws.send(JSON.stringify(message)));
-  });
+  Effect.ignore(Effect.try(() => ws.send(JSON.stringify(message))));
+
+const close = (ws: WebSocket, code: number, reason: string) =>
+  Effect.ignore(Effect.try(() => ws.close(code, reason)));
 
 const chunk = (requestId: string | number, change: LibraryChange) => ({
   _tag: "Chunk",
@@ -120,7 +130,7 @@ export const liveMessage = (ws: WebSocket, data: string | ArrayBuffer) =>
       typeof data === "string" ? data : new TextDecoder().decode(data);
     const decoded = Result.try(() => JSON.parse(text) as unknown);
     if (Result.isFailure(decoded)) {
-      return yield* Effect.sync(() => ws.close(1003, "Not JSON"));
+      return yield* close(ws, 1003, "Not JSON");
     }
     const parsed = decoded.success;
     for (const raw of Array.isArray(parsed) ? parsed : [parsed]) {
@@ -184,47 +194,72 @@ export interface LiveFeed {
   readonly note: (table: string, id: string) => void;
 }
 
-export const liveFeed = (state: DurableObjectState): LiveFeed => {
-  const cardIds = new Set<string>();
-  const tables = new Set<string>();
-  let scheduled = false;
+interface PendingChange {
+  readonly cardIds: Set<string>;
+  readonly tables: Set<string>;
+}
 
-  const flush = () => {
-    scheduled = false;
-    const sockets = state.getWebSockets(LIVE_TAG);
+const pushChange = (
+  state: DurableObjectState,
+  { cardIds, tables }: PendingChange
+) =>
+  Effect.gen(function* () {
     const overflow = cardIds.size > MAX_CARD_IDS;
     const change = new LibraryChange({
       cardIds: overflow ? [] : [...cardIds],
       tables: [...tables],
       resync: overflow,
     });
-    cardIds.clear();
-    tables.clear();
-    const now = Date.now();
-    for (const ws of sockets) {
+    const now = yield* Clock.currentTimeMillis;
+    for (const ws of state.getWebSockets(LIVE_TAG)) {
       const attachment = attachmentOf(ws);
       if (now - attachment.openedAt > LIVE_MAX_AGE_MS) {
-        ws.close(4001, "Reconnect with a fresh credential");
+        yield* close(ws, 4001, "Reconnect with a fresh credential");
         continue;
       }
-      for (const requestId of attachment.watches) {
-        Effect.runSync(send(ws, chunk(requestId, change)));
-      }
+      yield* Effect.forEach(
+        attachment.watches,
+        (requestId) => send(ws, chunk(requestId, change)),
+        { discard: true }
+      );
     }
+  });
+
+/**
+ * Collects the writes of a burst and pushes them as one change. A write
+ * notes itself synchronously, inside its transaction; the first of a burst
+ * starts a fiber that ends with the push, so nothing keeps the object awake
+ * between changes.
+ */
+export const liveFeed = (state: DurableObjectState): LiveFeed => {
+  const pending = MutableRef.make(Option.none<PendingChange>());
+
+  const push = Effect.suspend(() => {
+    const change = MutableRef.get(pending);
+    MutableRef.set(pending, Option.none());
+    return Option.match(change, {
+      onNone: () => Effect.void,
+      onSome: (noted) => pushChange(state, noted),
+    });
+  }).pipe(Effect.delay(FLUSH_DELAY));
+
+  const noted = (): PendingChange => {
+    const open = MutableRef.get(pending);
+    if (Option.isSome(open)) {
+      return open.value;
+    }
+    const change: PendingChange = { cardIds: new Set(), tables: new Set() };
+    MutableRef.set(pending, Option.some(change));
+    Effect.runFork(push);
+    return change;
   };
 
   return {
     note: (table, id) => {
       if (table === "cards") {
-        cardIds.add(id);
+        noted().cardIds.add(id);
       } else if (SHOWN_TABLES.has(table)) {
-        tables.add(table);
-      } else {
-        return;
-      }
-      if (!scheduled) {
-        scheduled = true;
-        setTimeout(flush, FLUSH_DELAY_MS);
+        noted().tables.add(table);
       }
     },
   };

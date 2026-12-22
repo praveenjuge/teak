@@ -1,25 +1,22 @@
-import { DEFAULT_LOCALE, type Locale } from "@teak/i18n";
+import { DEFAULT_LOCALE, type Locale } from "@teak/i18n/locales";
 import type { AppMessages } from "./i18n";
 
-const mcpApp = import.meta.glob<AppMessages["mcpApp"]>(
+const catalogs = import.meta.glob<AppMessages>(
   "../../../../packages/i18n/messages/*.json",
-  { eager: true, import: "mcpApp" }
-);
-const cards = import.meta.glob<{ types: AppMessages["cards"]["types"] }>(
-  "../../../../packages/i18n/messages/*.json",
-  { eager: true, import: "cards" }
+  { eager: true, import: "default" }
 );
 
-const pathFor = (locale: Locale) =>
-  `../../../../packages/i18n/messages/${locale}.json`;
+const catalogOf = (locale: Locale) =>
+  catalogs[`../../../../packages/i18n/messages/${locale}.json`];
 
+/** The view's messages in `locale`, with English where one is missing. */
 export const loadAppMessages = (locale: Locale): AppMessages => {
-  const english = pathFor(DEFAULT_LOCALE);
-  const own = pathFor(locale);
+  const english = catalogOf(DEFAULT_LOCALE);
+  const own = catalogOf(locale);
   return {
     cards: {
-      types: { ...cards[english]?.types, ...cards[own]?.types },
+      types: { ...english?.cards.types, ...own?.cards.types },
     } as AppMessages["cards"],
-    mcpApp: { ...mcpApp[english], ...mcpApp[own] } as AppMessages["mcpApp"],
+    mcpApp: { ...english?.mcpApp, ...own?.mcpApp } as AppMessages["mcpApp"],
   };
 };

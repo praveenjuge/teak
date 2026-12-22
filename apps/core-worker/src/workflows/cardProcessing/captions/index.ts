@@ -49,6 +49,3 @@ export const lookupVideoCaptions = (
       }).pipe(Effect.as(null))
     )
   );
-
-export const fetchVideoCaptions = (url: string, deps: RemoteFetchDeps) =>
-  Effect.runPromise(lookupVideoCaptions(url, deps));

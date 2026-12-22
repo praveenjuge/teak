@@ -16,7 +16,6 @@ import { opError } from "../test/opsHarness";
 import { createBackend } from "../workflows/backend";
 import { isAiProviderCapacityError } from "../workflows/cardProcessing/aiMetadata";
 import { isSuperseded } from "../workflows/errors";
-import { opRunnerOf } from "../workflows/filesOps";
 import { laneOutcomeOf } from "./aiBackfill";
 import { backfillCard } from "./backfillCard";
 
@@ -36,7 +35,7 @@ const backfill = async (
           { USER_VAULT: fakeVaults(backend.binding) },
           { vault: TEST_VAULT }
         ),
-        filesOp: opRunnerOf(fakes.ops),
+        filesOp: fakes.ops,
         ...noNetwork,
       }
     )

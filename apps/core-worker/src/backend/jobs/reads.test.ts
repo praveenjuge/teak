@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, test } from "bun:test";
+import { Effect } from "effect";
 import { callApp } from "../test/readCalls";
 import {
   doc,
@@ -7,7 +8,7 @@ import {
   TEAK_USER,
   userDoc,
 } from "../test/vaultScenario";
-import { exportDownloadUrl } from "./exports";
+import { exportDownloadLink } from "./exports";
 
 const DAY = 24 * 60 * 60 * 1000;
 let world: Scenario;
@@ -73,16 +74,16 @@ describe("exports", () => {
     const inUsers = job({ artifactKey: `users/${TEAK_USER}/archive.zip` });
     await local.put("exportJobs", [expired, running, outside, inUsers]);
     const url = (jobId: string) =>
-      exportDownloadUrl(
+      exportDownloadLink(
         { ...local.stores, env: local.env, now, teakUserId: TEAK_USER },
         jobId
       );
-    expect(await url(expired._id)).toBeNull();
-    expect(await url(running._id)).toBeNull();
-    await expect(url(outside._id)).rejects.toThrow(
+    expect(await Effect.runPromise(url(expired._id))).toBeNull();
+    expect(await Effect.runPromise(url(running._id))).toBeNull();
+    await expect(Effect.runPromise(url(outside._id))).rejects.toThrow(
       "invalid_storage_key_namespace"
     );
-    expect(await url(inUsers._id)).toStartWith(
+    expect(await Effect.runPromise(url(inUsers._id))).toStartWith(
       `${local.env.FILES_BASE}/users/${TEAK_USER}/archive.zip?exp=`
     );
   });

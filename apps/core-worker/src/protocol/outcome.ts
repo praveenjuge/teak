@@ -148,26 +148,22 @@ export const opOutcome = <T, E>(
     )
   );
 
-class OperationRejected extends Data.TaggedError("OperationRejected")<{
-  cause: unknown;
+/** What an op call threw, unless it was a `FilesOpError`. */
+export class OpCallRejected extends Data.TaggedError("OpCallRejected")<{
+  readonly cause: unknown;
 }> {}
+
+/** One op called over RPC as an outcome (`opOutcome`). */
 export const filesOpOutcome = <T>(
   run: () => Promise<T>,
   declineCodes: readonly FilesErrorCode[] = []
-): Promise<FilesOpOutcome<T>> =>
-  Effect.runPromise(
-    opOutcome(
-      Effect.tryPromise({
-        try: run,
-        catch: (cause) =>
-          asFilesOpError(cause) ?? new OperationRejected({ cause }),
-      }),
-      declineCodes
-    ).pipe(
-      Effect.mapError((error) =>
-        error instanceof OperationRejected ? error.cause : error
-      )
-    )
+): Effect.Effect<FilesOpOutcome<T>, FilesOpError | OpCallRejected> =>
+  opOutcome(
+    Effect.tryPromise({
+      try: run,
+      catch: (cause) => asFilesOpError(cause) ?? new OpCallRejected({ cause }),
+    }),
+    declineCodes
   );
 
 /**

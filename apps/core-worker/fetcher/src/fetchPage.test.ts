@@ -1,10 +1,12 @@
 import { describe, expect, test } from "bun:test";
+import { Effect, Fiber } from "effect";
+import { it, runTest } from "../../../../packages/effect-test/src/index";
 import type { PinnedFetch } from "../../../../packages/shared/files/ssrf";
 import { parseLinkPreview } from "../../src/linkPreview/parsing";
 import { SCRAPE_ELEMENTS } from "../../src/linkPreview/selectors";
 import { buildSelectorResultsFromHtml } from "../../src/protocol/staticHtml";
 import { decodeHtml, MAX_PAGE_BYTES } from "./fetchPage";
-import { createFetcherHandler } from "./handler";
+import { makeFetcher } from "./handler";
 import { FETCHER_MAX_IN_FLIGHT, type FetcherPageResponse } from "./protocol";
 
 const PUBLIC = "93.184.216.34";
@@ -25,7 +27,7 @@ const setup = (
     calls.push({ headers: new Headers(init.headers), url });
     return Promise.resolve(respond(url));
   };
-  const handle = createFetcherHandler({
+  const handle = makeFetcher({
     pinnedFetch,
     resolveDns: (hostname) => Promise.resolve(dns[hostname] ?? []),
   });
@@ -62,47 +64,61 @@ const PAGES: Record<string, string> = {
 describe("page parsing parity with the shared parser", () => {
   test.each(Object.entries(PAGES))(
     "%s: the same selector results and preview as the shared parser",
-    async (_name, page) => {
-      const { fetchPage } = setup(
-        () => new Response(page, { headers: html() })
-      );
-      const response = await fetchPage({ selectors: SELECTORS, url: PAGE });
-      expect(response.status).toBe(200);
-      const body = (await response.json()) as FetcherPageResponse;
-      const sharedSelectors = buildSelectorResultsFromHtml(
-        new TextDecoder().decode(new TextEncoder().encode(page)),
-        SCRAPE_ELEMENTS
-      );
-      expect(body.selectors).toEqual(sharedSelectors);
-      expect(parseLinkPreview(PAGE, body.selectors)).toEqual(
-        parseLinkPreview(PAGE, sharedSelectors)
-      );
-      expect(body.html).toBe(page);
-      expect(body.charset).toBe("utf-8");
-      expect(body.pageUrl).toBe(PAGE);
-    }
+    (_name, page) =>
+      runTest(
+        Effect.gen(function* () {
+          const { fetchPage } = setup(
+            () => new Response(page, { headers: html() })
+          );
+          const response = yield* fetchPage({
+            selectors: SELECTORS,
+            url: PAGE,
+          });
+          expect(response.status).toBe(200);
+          const body = (yield* Effect.promise(() =>
+            response.json()
+          )) as FetcherPageResponse;
+          const sharedSelectors = buildSelectorResultsFromHtml(
+            new TextDecoder().decode(new TextEncoder().encode(page)),
+            SCRAPE_ELEMENTS
+          );
+          expect(body.selectors).toEqual(sharedSelectors);
+          expect(parseLinkPreview(PAGE, body.selectors)).toEqual(
+            parseLinkPreview(PAGE, sharedSelectors)
+          );
+          expect(body.html).toBe(page);
+          expect(body.charset).toBe("utf-8");
+          expect(body.pageUrl).toBe(PAGE);
+        })
+      )
   );
 });
 
 describe("fetching", () => {
   test.each([["Cloudflare's 403", 403, { "cf-mitigated": "challenge" }]])(
     "reports %s bot challenge as the site refusing, not a page",
-    async (_label, status, headers) => {
-      const { fetchPage } = setup(
-        () =>
-          new Response("<title></title><script>challenge()</script>", {
-            headers: html(headers),
-            status,
-          })
-      );
-      const response = await fetchPage({ selectors: SELECTORS, url: PAGE });
-      expect(response.status).toBe(422);
-      expect(await response.json()).toEqual({
-        error: "skipped",
-        reason: "http_error",
-        status: 403,
-      });
-    }
+    (_label, status, headers) =>
+      runTest(
+        Effect.gen(function* () {
+          const { fetchPage } = setup(
+            () =>
+              new Response("<title></title><script>challenge()</script>", {
+                headers: html(headers),
+                status,
+              })
+          );
+          const response = yield* fetchPage({
+            selectors: SELECTORS,
+            url: PAGE,
+          });
+          expect(response.status).toBe(422);
+          expect(yield* Effect.promise(() => response.json())).toEqual({
+            error: "skipped",
+            reason: "http_error",
+            status: 403,
+          });
+        })
+      )
   );
 
   test.each([
@@ -151,36 +167,53 @@ describe("fetching", () => {
       undefined,
       { reason: "fetch_failed" },
     ],
-  ] as const)("refuses %s with 422", async (_label, respond, dns, expected) => {
-    const { fetchPage } = setup(
-      respond,
-      dns as unknown as Record<string, string[]> | undefined
-    );
-    const response = await fetchPage({ selectors: SELECTORS, url: PAGE });
-    expect(response.status).toBe(422);
-    expect(await response.json()).toEqual({ error: "skipped", ...expected });
-  });
+  ] as const)("refuses %s with 422", (_label, respond, dns, expected) =>
+    runTest(
+      Effect.gen(function* () {
+        const { fetchPage } = setup(
+          respond,
+          dns as unknown as Record<string, string[]> | undefined
+        );
+        const response = yield* fetchPage({ selectors: SELECTORS, url: PAGE });
+        expect(response.status).toBe(422);
+        expect(yield* Effect.promise(() => response.json())).toEqual({
+          error: "skipped",
+          ...expected,
+        });
+      })
+    )
+  );
 
-  test("shares the in-flight limit with asset downloads", async () => {
-    let release: () => void = () => undefined;
-    const held = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    const { fetchPage } = setup(async () => {
-      await held;
-      return new Response("<title>x</title>", { headers: html() });
-    });
-    const running = Array.from({ length: FETCHER_MAX_IN_FLIGHT }, () =>
-      fetchPage({ selectors: SELECTORS, url: PAGE })
-    );
-    const refused = await fetchPage({ selectors: SELECTORS, url: PAGE });
-    expect(refused.status).toBe(503);
-    expect(await refused.json()).toEqual({ error: "busy" });
-    release();
-    for (const response of await Promise.all(running)) {
-      expect(response.status).toBe(200);
-    }
-  });
+  it.live("shares the in-flight limit with asset downloads", () =>
+    Effect.gen(function* () {
+      let release: () => void = () => undefined;
+      const held = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const { fetchPage } = setup(async () => {
+        await held;
+        return new Response("<title>x</title>", { headers: html() });
+      });
+      const running = yield* Effect.replicateEffect(
+        Effect.forkChild(
+          Effect.suspend(() => fetchPage({ selectors: SELECTORS, url: PAGE })),
+          {
+            startImmediately: true,
+          }
+        ),
+        FETCHER_MAX_IN_FLIGHT
+      );
+      const refused = yield* fetchPage({ selectors: SELECTORS, url: PAGE });
+      expect(refused.status).toBe(503);
+      expect(yield* Effect.promise(() => refused.json())).toEqual({
+        error: "busy",
+      });
+      release();
+      for (const response of yield* Fiber.joinAll(running)) {
+        expect(response.status).toBe(200);
+      }
+    })
+  );
 });
 
 describe("decoding", () => {
@@ -228,16 +261,23 @@ describe("cacheability", () => {
     ["no-cache", true],
     ["private", false],
     ['private="set-cookie", max-age=60', false],
-  ])("Cache-Control %p: cacheable %p", async (cacheControl, cacheable) => {
-    const { fetchPage } = setup(
-      () =>
-        new Response("<title>x</title>", {
-          headers: html(cacheControl ? { "cache-control": cacheControl } : {}),
-        })
-    );
-    const body = (await (
-      await fetchPage({ selectors: SELECTORS, url: PAGE })
-    ).json()) as FetcherPageResponse;
-    expect(body.cacheable).toBe(cacheable);
-  });
+  ])("Cache-Control %p: cacheable %p", (cacheControl, cacheable) =>
+    runTest(
+      Effect.gen(function* () {
+        const { fetchPage } = setup(
+          () =>
+            new Response("<title>x</title>", {
+              headers: html(
+                cacheControl ? { "cache-control": cacheControl } : {}
+              ),
+            })
+        );
+        const awaited0 = yield* fetchPage({ selectors: SELECTORS, url: PAGE });
+        const body = (yield* Effect.promise(() =>
+          awaited0.json()
+        )) as FetcherPageResponse;
+        expect(body.cacheable).toBe(cacheable);
+      })
+    )
+  );
 });

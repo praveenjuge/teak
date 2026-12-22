@@ -19,14 +19,13 @@ import { Effect, Result } from "effect";
 import { failureOf } from "../../boundary/entry";
 import { errorMessage } from "../../errors";
 import { InvalidOpInput } from "../../opFailure";
-import type { FilesOp } from "../../ops";
 import type { ImportParams } from "../../protocol";
 import { queueObjectDeletions } from "../../queues/objectDeletions";
 import { sha256Hex } from "../../services/crypto";
 import { reportBackgroundError } from "../../telemetry";
 import { isBackendUnavailable } from "../backend";
 import { backendCall, type OpDeps, resolveOpDeps, withinBudget } from "../deps";
-import { type FilesOpCall, isRetryableFilesError } from "../filesOps";
+import { isRetryableFilesError } from "../filesOps";
 import {
   BACKEND_STEP,
   exponentialStep,
@@ -143,8 +142,6 @@ export const runImport = (
   const jobId = run.params.jobId as Id<"importJobs">;
   const imports = effectful(backend.imports());
   const bucket = () => env.BUCKET;
-  const filesOp = <Op extends FilesOp>(spec: FilesOpCall<Op>) =>
-    call(() => ops(spec));
   const failWith = (message: string) =>
     Effect.fail(new StepFailed({ message }));
 
@@ -178,7 +175,7 @@ export const runImport = (
     if (job.sourceEtag) {
       return job.sourceEtag;
     }
-    const head = yield* filesOp({
+    const head = yield* ops({
       op: "head-object",
       params: { key: job.sourceKey },
     });
@@ -200,7 +197,7 @@ export const runImport = (
     cursor: number,
     sourceEtag: string
   ) {
-    const outcome = yield* filesOp({
+    const outcome = yield* ops({
       declineCodes: ["INVALID_INPUT"],
       op: "index-import-source",
       params: {
@@ -225,7 +222,7 @@ export const runImport = (
     sourceEtag: string,
     path: string
   ) {
-    const outcome = yield* filesOp({
+    const outcome = yield* ops({
       op: "read-import-markdown",
       params: { path, sourceEtag, sourceKey: job.sourceKey },
     });
@@ -473,7 +470,7 @@ export const runImport = (
       for (const entry of needed.values()) {
         yield* ensureOwned(job.userId, entry.destinationKey);
       }
-      const outcome = yield* filesOp({
+      const outcome = yield* ops({
         op: "extract-import-files",
         params: {
           archiveKey: job.sourceKey,
@@ -701,7 +698,7 @@ export const runImport = (
         ? importStagedPartKeys(job.userKeyPrefix, jobId, job.stagedItems)
         : []),
     ];
-    yield* queueObjectDeletions(env, keys, ops);
+    yield* queueObjectDeletions(env, keys, deps.ops);
     if (job.failedCount === 0) {
       return {} as { reportKey?: string };
     }

@@ -1,3 +1,4 @@
+import { Data } from "effect";
 import {
   RENDERER_ERROR_STATUS,
   RENDERER_MAX_INPUT_BYTES,
@@ -7,14 +8,19 @@ import {
 const MAX_MESSAGE_CHARS = 500;
 const FILE_PATH = /(?:file:)?\/[^\s:]+/g;
 
-export class JobError extends Error {
+export class JobError extends Data.TaggedError("JobError")<{
   readonly code: RendererErrorCode;
-  readonly status: number;
-
+  readonly message: string;
+}> {
   constructor(code: RendererErrorCode, message: string) {
-    super(message.trim().slice(0, MAX_MESSAGE_CHARS) || code);
-    this.code = code;
-    this.status = RENDERER_ERROR_STATUS[code];
+    super({
+      code,
+      message: message.trim().slice(0, MAX_MESSAGE_CHARS) || code,
+    });
+  }
+
+  get status(): number {
+    return RENDERER_ERROR_STATUS[this.code];
   }
 }
 

@@ -201,7 +201,7 @@ export const arxivDetails = (
       return null;
     }
     const { takeArxivSlot } = deps;
-    if (takeArxivSlot && !(yield* Effect.promise(() => takeArxivSlot()))) {
+    if (takeArxivSlot && !(yield* takeArxivSlot)) {
       return null;
     }
     const { text } = yield* remoteText(arxivApiUrl(id), deps, {
@@ -214,9 +214,3 @@ export const arxivDetails = (
     const entry = yield* arxivEntry(text);
     return entry ? readArxivEntry(id, entry) : null;
   }).pipe(orRemoteFallback(null));
-
-export const fetchArxivDetails = (
-  sourceUrl: string,
-  deps: RemoteFetchDeps
-): Promise<RemoteDetails | null> =>
-  Effect.runPromise(arxivDetails(sourceUrl, deps));

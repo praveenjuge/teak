@@ -25,12 +25,13 @@ import {
   LINK_CATEGORIES,
   type LinkCategory,
 } from "@teak/shared/linkCategories";
-import { Effect, Result } from "effect";
+import { Effect, Option, Schema } from "effect";
 import { imageForAi } from "../images/imageMetadata";
 import type { CoreEnv as Env } from "../index";
 import { InvalidOpInput, OpFailure } from "../opFailure";
+import { boundedText, opInput, type RawOpParams } from "../opParams";
 import type { FilesOpsEnv } from "../ops";
-import { AiCallFailed, aiFailure, runAi } from "./aiEffect";
+import { AiCallFailed, aiFailure } from "./aiEffect";
 import { isAiPaused } from "./aiGate";
 import { WorkersAiCloudflareClient, withWorkersAiCall } from "./models";
 import type { WorkersAi } from "./workersAi";
@@ -39,13 +40,6 @@ export type DecisionError = OpFailure | AiCallFailed;
 
 /** A decision as an Effect, needing only Workers AI. */
 export type Decision<A> = Effect.Effect<A, DecisionError, WorkersAi>;
-
-const parsing = <A>(parse: () => A): Effect.Effect<A, DecisionError> =>
-  Effect.try({
-    try: parse,
-    catch: (error) =>
-      error instanceof OpFailure ? error : new AiCallFailed({ cause: error }),
-  });
 
 /**
  * Clef rejects images over 4 MiB. A larger rendition is no decision, so
@@ -148,6 +142,25 @@ export interface ClefReply {
   usage?: FilesDecisionUsage;
 }
 
+const decodeClefReply = Schema.decodeUnknownEffect(
+  Schema.Struct({
+    answers: Schema.Record(Schema.String, Schema.Unknown),
+    usage: Schema.optional(Schema.Unknown),
+  })
+);
+
+const TokenCount = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0));
+
+const decodeUsage = Schema.decodeUnknownOption(
+  Schema.Struct({ input_tokens: TokenCount, output_tokens: TokenCount })
+);
+
+const readUsage = (usage: unknown): Option.Option<FilesDecisionUsage> =>
+  Option.map(decodeUsage(usage), (tokens) => ({
+    inputTokens: tokens.input_tokens,
+    outputTokens: tokens.output_tokens,
+  }));
+
 const isProbability = (value: unknown): value is number =>
   typeof value === "number" &&
   Number.isFinite(value) &&
@@ -213,43 +226,28 @@ const readAnswer = (
   };
 };
 
+/** Clef's reply, checked against the questions it was asked. */
 export const parseClefReply = (
   request: ClefRequest,
   response: unknown
-): ClefReply => {
-  if (!response || typeof response !== "object") {
-    throw new Error("malformed_clef_response");
-  }
-  const reply = response as { answers?: unknown; usage?: unknown };
-  if (!reply.answers || typeof reply.answers !== "object") {
-    throw new Error("malformed_clef_response");
-  }
-  const raw = reply.answers as Record<string, unknown>;
-  const answers: Record<string, ClefAnswer> = {};
-  for (const [id, question] of Object.entries(request.questions)) {
-    const answer = readAnswer(question, raw[id]);
-    if (!answer) {
-      throw new InvalidOpInput("invalid_clef_answer");
+): Effect.Effect<ClefReply, DecisionError> =>
+  Effect.gen(function* () {
+    const reply = yield* decodeClefReply(response).pipe(
+      Effect.mapError(
+        () => new AiCallFailed({ cause: new Error("malformed_clef_response") })
+      )
+    );
+    const answers: Record<string, ClefAnswer> = {};
+    for (const [id, question] of Object.entries(request.questions)) {
+      const answer = readAnswer(question, reply.answers[id]);
+      if (!answer) {
+        return yield* new InvalidOpInput("invalid_clef_answer");
+      }
+      answers[id] = answer;
     }
-    answers[id] = answer;
-  }
-  const usage = reply.usage as
-    | { input_tokens?: unknown; output_tokens?: unknown }
-    | undefined;
-  const inputTokens = usage?.input_tokens;
-  const outputTokens = usage?.output_tokens;
-  return {
-    answers,
-    ...(typeof inputTokens === "number" &&
-    Number.isSafeInteger(inputTokens) &&
-    inputTokens >= 0 &&
-    typeof outputTokens === "number" &&
-    Number.isSafeInteger(outputTokens) &&
-    outputTokens >= 0
-      ? { usage: { inputTokens, outputTokens } }
-      : {}),
-  };
-};
+    const usage = readUsage(reply.usage);
+    return { answers, ...(Option.isSome(usage) ? { usage: usage.value } : {}) };
+  });
 
 /**
  * One Clef call, answered as a `ClefReply`. A reply Clef never gives fails
@@ -271,17 +269,8 @@ export const clef = (request: ClefRequest): Decision<ClefReply> =>
       Effect.provide(WorkersAiCloudflareClient.layer),
       Effect.mapError((error) => aiFailure(error))
     );
-    return yield* Effect.try({
-      try: () => parseClefReply(request, response),
-      catch: (error) =>
-        error instanceof OpFailure ? error : new AiCallFailed({ cause: error }),
-    });
+    return yield* parseClefReply(request, response);
   });
-
-export const runClef = (
-  env: FilesOpsEnv,
-  request: ClefRequest
-): Promise<ClefReply> => runAi(env, clef(request));
 
 const facts = (
   model: ClefModel,
@@ -301,68 +290,52 @@ const clip = (value: unknown, limit: number): string | undefined => {
   return trimmed ? trimmed.slice(0, limit) : undefined;
 };
 
-const optionalText = (
-  params: Record<string, unknown>,
-  name: string
-): string | undefined => {
-  const value = params[name];
-  if (value === undefined || value === null) {
-    return;
-  }
-  if (typeof value !== "string") {
-    throw new InvalidOpInput(`invalid_${name}`);
-  }
-  return value;
-};
+const readUrl = opInput(
+  boundedText(DECISION_TEXT_LIMITS.linkUrl).check(
+    Schema.makeFilter((url: string) => URL.canParse(url))
+  ),
+  "invalid_url"
+);
 
-const isLinkCategory = (value: unknown): value is LinkCategory =>
-  typeof value === "string" &&
-  (LINK_CATEGORIES as readonly string[]).includes(value);
+const readRulesCategory = opInput(
+  Schema.Literals(LINK_CATEGORIES),
+  "invalid_rules_category"
+);
 
-export const buildLinkCategoryRequest = (
-  params: Record<string, unknown>
-): { request: ClefRequest; rulesCategory: LinkCategory } => {
-  const url = params.url;
-  const rulesCategory = params.rulesCategory;
-  if (
-    typeof url !== "string" ||
-    !url ||
-    url.length > DECISION_TEXT_LIMITS.linkUrl
-  ) {
-    throw new InvalidOpInput("invalid_url");
-  }
-  if (!isLinkCategory(rulesCategory)) {
-    throw new InvalidOpInput("invalid_rules_category");
-  }
-  const jsonLdTypes = params.jsonLdTypes;
-  if (
-    jsonLdTypes !== undefined &&
-    !(
-      Array.isArray(jsonLdTypes) &&
-      jsonLdTypes.every((type) => typeof type === "string")
-    )
-  ) {
-    throw new InvalidOpInput("invalid_json_ld_types");
-  }
-  const hostResult = Result.try(() => new URL(url).hostname);
-  if (Result.isFailure(hostResult)) {
-    throw new InvalidOpInput("invalid_url");
-  }
-  const host: string | undefined = hostResult.success;
+const readJsonLdTypes = opInput(
+  Schema.optional(Schema.Array(Schema.String)),
+  "invalid_json_ld_types"
+);
 
+const OptionalText = Schema.NullishOr(Schema.String);
+const readSiteName = opInput(OptionalText, "invalid_siteName");
+const readTitle = opInput(OptionalText, "invalid_title");
+const readDescription = opInput(OptionalText, "invalid_description");
+
+const isLinkCategory = Schema.is(Schema.Literals(LINK_CATEGORIES));
+
+export const buildLinkCategoryRequest = Effect.fnUntraced(function* (
+  params: RawOpParams
+): Effect.fn.Return<
+  { request: ClefRequest; rulesCategory: LinkCategory },
+  InvalidOpInput
+> {
+  const url = yield* readUrl(params.url);
+  const rulesCategory = yield* readRulesCategory(params.rulesCategory);
+  const jsonLdTypes = yield* readJsonLdTypes(params.jsonLdTypes);
+  const siteName = yield* readSiteName(params.siteName);
+  const title = yield* readTitle(params.title);
+  const description = yield* readDescription(params.description);
   const state = {
     url,
     site:
-      clip(optionalText(params, "siteName"), DECISION_TEXT_LIMITS.linkTitle) ??
-      host,
-    title: clip(optionalText(params, "title"), DECISION_TEXT_LIMITS.linkTitle),
-    description: clip(
-      optionalText(params, "description"),
-      DECISION_TEXT_LIMITS.linkDescription
+      clip(siteName, DECISION_TEXT_LIMITS.linkTitle) ?? new URL(url).hostname,
+    title: clip(title, DECISION_TEXT_LIMITS.linkTitle),
+    description: clip(description, DECISION_TEXT_LIMITS.linkDescription),
+    structuredDataTypes: [...new Set(jsonLdTypes ?? [])].slice(
+      0,
+      DECISION_TEXT_LIMITS.linkJsonLdTypes
     ),
-    structuredDataTypes: [
-      ...new Set((jsonLdTypes as string[] | undefined) ?? []),
-    ].slice(0, DECISION_TEXT_LIMITS.linkJsonLdTypes),
   };
   return {
     rulesCategory,
@@ -379,15 +352,13 @@ export const buildLinkCategoryRequest = (
       },
     },
   };
-};
+});
 
 export const linkCategoryDecision = (
-  params: Record<string, unknown>
+  params: RawOpParams
 ): Decision<FilesLinkCategoryDecisionResult> =>
   Effect.gen(function* () {
-    const { request, rulesCategory } = yield* parsing(() =>
-      buildLinkCategoryRequest(params)
-    );
+    const { request, rulesCategory } = yield* buildLinkCategoryRequest(params);
     const { model } = request;
     const reply = yield* clef(request);
     const answer = reply.answers.category;
@@ -409,29 +380,30 @@ export const linkCategoryDecision = (
     };
   });
 
-export const decideLinkCategory = (
-  env: FilesOpsEnv,
-  params: Record<string, unknown>
-): Promise<FilesLinkCategoryDecisionResult> =>
-  runAi(env, linkCategoryDecision(params));
+const isCardTypeDecisionType = Schema.is(
+  Schema.Literals(CARD_TYPE_DECISION_TYPES)
+);
 
-const isCardTypeDecisionType = (
-  value: unknown
-): value is CardTypeDecisionType =>
-  typeof value === "string" &&
-  (CARD_TYPE_DECISION_TYPES as readonly string[]).includes(value);
+const readContent = opInput(
+  Schema.String.check(
+    Schema.makeFilter((content: string) => content.trim() !== "")
+  ),
+  "invalid_content"
+);
 
-export const buildCardTypeRequest = (
-  params: Record<string, unknown>
-): { request: ClefRequest; rulesType: CardTypeDecisionType } => {
-  const content = params.content;
-  const rulesType = params.rulesType;
-  if (typeof content !== "string" || !content.trim()) {
-    throw new InvalidOpInput("invalid_content");
-  }
-  if (!isCardTypeDecisionType(rulesType)) {
-    throw new InvalidOpInput("invalid_rules_type");
-  }
+const readRulesType = opInput(
+  Schema.Literals(CARD_TYPE_DECISION_TYPES),
+  "invalid_rules_type"
+);
+
+export const buildCardTypeRequest = Effect.fnUntraced(function* (
+  params: RawOpParams
+): Effect.fn.Return<
+  { request: ClefRequest; rulesType: CardTypeDecisionType },
+  InvalidOpInput
+> {
+  const content = yield* readContent(params.content);
+  const rulesType = yield* readRulesType(params.rulesType);
   return {
     rulesType,
     request: {
@@ -446,15 +418,13 @@ export const buildCardTypeRequest = (
       },
     },
   };
-};
+});
 
 export const cardTypeDecision = (
-  params: Record<string, unknown>
+  params: RawOpParams
 ): Decision<FilesCardTypeDecisionResult> =>
   Effect.gen(function* () {
-    const { request, rulesType } = yield* parsing(() =>
-      buildCardTypeRequest(params)
-    );
+    const { request, rulesType } = yield* buildCardTypeRequest(params);
     const { model } = request;
     const reply = yield* clef(request);
     const answer = reply.answers.type;
@@ -472,11 +442,6 @@ export const cardTypeDecision = (
           : null,
     };
   });
-
-export const decideCardType = (
-  env: FilesOpsEnv,
-  params: Record<string, unknown>
-): Promise<FilesCardTypeDecisionResult> => runAi(env, cardTypeDecision(params));
 
 export const VISUAL_STYLE_QUESTION_PREFIX = "style.";
 
@@ -529,13 +494,6 @@ export const visualStylesDecision = (
     };
   });
 
-export const decideVisualStylesForImage = (
-  env: FilesOpsEnv,
-  image: { bytes: Uint8Array; dataUrl: string },
-  title?: string | null
-): Promise<FilesVisualStylesDecisionResult> =>
-  runAi(env, visualStylesDecision(image, title));
-
 export const visualStylesForSource = (
   env: Env,
   {
@@ -548,74 +506,62 @@ export const visualStylesForSource = (
     Effect.flatMap((image) => visualStylesDecision(image, title))
   );
 
-export const decideVisualStyles = (
-  env: Env,
-  params: Parameters<typeof visualStylesForSource>[1]
-): Promise<FilesVisualStylesDecisionResult> =>
-  runAi(env, visualStylesForSource(env, params));
+const readQuery = opInput(
+  Schema.String.check(
+    Schema.isMaxLength(DECISION_TEXT_LIMITS.relevanceQuery),
+    Schema.makeFilter((query: string) => query.trim() !== "")
+  ),
+  "invalid_query"
+);
 
-export const buildRelevanceRequest = (
-  params: Record<string, unknown>
-): { cardIds: string[]; request: ClefRequest } => {
-  const query = params.query;
-  const cards = params.cards;
-  if (
-    typeof query !== "string" ||
-    !query.trim() ||
-    query.length > DECISION_TEXT_LIMITS.relevanceQuery
-  ) {
-    throw new InvalidOpInput("invalid_query");
-  }
-  if (
-    !Array.isArray(cards) ||
-    cards.length === 0 ||
-    cards.length > MAX_DECISION_QUESTIONS
-  ) {
-    throw new InvalidOpInput("invalid_cards");
-  }
-  const ids = new Set<string>();
-  const questions: Record<string, ClefQuestion> = {};
-  cards.forEach((card, index) => {
-    if (
-      !card ||
-      typeof card !== "object" ||
-      typeof (card as { id?: unknown }).id !== "string" ||
-      typeof (card as { text?: unknown }).text !== "string"
-    ) {
-      throw new InvalidOpInput("invalid_cards");
-    }
-    const { id, text } = card as { id: string; text: string };
-    if (ids.has(id)) {
-      throw new InvalidOpInput("invalid_cards");
-    }
-    ids.add(id);
-    questions[`card.${index}`] = {
-      type: "score",
-      instructions: {
-        question:
-          "How well does this saved card match what the person is searching for?",
-        card: text.slice(0, DECISION_TEXT_LIMITS.relevanceCardText),
-      },
-      criteria: [...RELEVANCE_LEVELS],
-    };
-  });
+const readCards = opInput(
+  Schema.Array(Schema.Struct({ id: Schema.String, text: Schema.String })).check(
+    Schema.isNonEmpty(),
+    Schema.isMaxLength(MAX_DECISION_QUESTIONS),
+    Schema.makeFilter(
+      (cards: readonly { readonly id: string }[]) =>
+        new Set(cards.map((card) => card.id)).size === cards.length
+    )
+  ),
+  "invalid_cards"
+);
+
+export const buildRelevanceRequest = Effect.fnUntraced(function* (
+  params: RawOpParams
+): Effect.fn.Return<
+  { cardIds: string[]; request: ClefRequest },
+  InvalidOpInput
+> {
+  const query = yield* readQuery(params.query);
+  const cards = yield* readCards(params.cards);
   return {
-    cardIds: [...ids],
+    cardIds: cards.map((card) => card.id),
     request: {
       model: "clef-flash",
       state: { search: query.trim() },
-      questions,
+      questions: Object.fromEntries(
+        cards.map(({ text }, index) => [
+          `card.${index}`,
+          {
+            type: "score",
+            instructions: {
+              question:
+                "How well does this saved card match what the person is searching for?",
+              card: text.slice(0, DECISION_TEXT_LIMITS.relevanceCardText),
+            },
+            criteria: [...RELEVANCE_LEVELS],
+          } satisfies ClefQuestion,
+        ])
+      ),
     },
   };
-};
+});
 
 export const relevanceDecision = (
-  params: Record<string, unknown>
+  params: RawOpParams
 ): Decision<FilesRelevanceResult> =>
   Effect.gen(function* () {
-    const { cardIds, request } = yield* parsing(() =>
-      buildRelevanceRequest(params)
-    );
+    const { cardIds, request } = yield* buildRelevanceRequest(params);
     const { model } = request;
     const reply = yield* clef(request);
     const scores = cardIds.map((id, index) => {
@@ -632,13 +578,11 @@ export const relevanceDecision = (
     };
   });
 
+/** {@link relevanceDecision}, refused as AI_CAPACITY while AI is paused. */
 export const scoreRelevance = (
   env: FilesOpsEnv,
-  params: Record<string, unknown>
-): Promise<FilesRelevanceResult> =>
-  runAi(
-    env,
-    isAiPaused(env)
-      ? Effect.fail(new OpFailure("ai_capacity", { message: "ai_paused" }))
-      : relevanceDecision(params)
-  );
+  params: RawOpParams
+): Decision<FilesRelevanceResult> =>
+  isAiPaused(env)
+    ? Effect.fail(new OpFailure("ai_capacity", { message: "ai_paused" }))
+    : relevanceDecision(params);

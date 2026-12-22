@@ -141,7 +141,7 @@
       "includes": [
         "apps/web/src/**/*.ts",
         "apps/extension/entrypoints/**/*.ts",
-        "apps/core-worker/mcp-app/src/**/*.tsx",
+        "apps/core-worker/mcp-app/src/**/*.ts",
         "!**/__tests__/**",
         "!**/*.test.*",
         "!apps/web/src/components/ui/**"

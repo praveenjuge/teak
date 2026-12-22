@@ -6,12 +6,9 @@ import {
   enrichLinkCategory,
   remoteLookupInput,
 } from "@teak/shared/linkCategory/rules";
+import { Effect } from "effect";
 import { socialFetch } from "../../../test/socialFetch";
-import {
-  fetchRemoteDetails,
-  type RemoteDetails,
-  remoteSourceFor,
-} from "./index";
+import { type RemoteDetails, remoteDetails, remoteSourceFor } from "./index";
 
 const ARTICLE = "https://en.wikipedia.org/wiki/Ada_Lovelace";
 const BOOK = "https://www.goodreads.com/book/show/6693";
@@ -99,19 +96,20 @@ describe("fetchRemoteDetails", () => {
     const warn = spyOn(console, "warn").mockImplementation(() => undefined);
     try {
       expect(
-        await fetchRemoteDetails(
-          {
-            category: "paper",
-            entities: [],
-            provider: "arxiv",
-            rawMap: buildRawSelectorMap([]),
-            sourceUrl: "https://arxiv.org/abs/1706.03762",
-          },
-          {
-            ...deps,
-            takeArxivSlot: () =>
-              Promise.reject(new Error("workflow_rpc_unavailable")),
-          }
+        await Effect.runPromise(
+          remoteDetails(
+            {
+              category: "paper",
+              entities: [],
+              provider: "arxiv",
+              rawMap: buildRawSelectorMap([]),
+              sourceUrl: "https://arxiv.org/abs/1706.03762",
+            },
+            {
+              ...deps,
+              takeArxivSlot: Effect.die(new Error("workflow_rpc_unavailable")),
+            }
+          )
         )
       ).toBeNull();
     } finally {

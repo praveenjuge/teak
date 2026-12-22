@@ -2,10 +2,16 @@ import {
   filesCardKeyPrefix,
   parseFilesKeyPrefix,
 } from "@teak/shared/files/storage";
-import { Effect, Result } from "effect";
+import { Effect, Schema } from "effect";
 import { gatedEnv } from "./deletionGate";
 import { errorMessage } from "./errors";
-import { InvalidOpInput, runOpEffect } from "./opFailure";
+import {
+  InvalidOpInput,
+  type OpFailure,
+  OpInternal,
+  opError,
+} from "./opFailure";
+import { opInput } from "./opParams";
 import type { FilesOpsEnv } from "./ops";
 import {
   type DispatchItem,
@@ -15,8 +21,7 @@ import {
   isWorkflowName,
   MAX_DISPATCH_ITEMS,
 } from "./protocol";
-import { log } from "./services/logging";
-import { listObjects } from "./storage/objectOps";
+import { listObjects, type R2WriteFailed } from "./storage/objectOps";
 import {
   dispatchItems,
   parseDispatchItems,
@@ -30,96 +35,91 @@ export interface CoreBackgroundEnv extends WorkflowBindingsEnv {
   OBJECT_GATES?: DurableObjectNamespace;
 }
 
-const vaultOf = (value: unknown): string => {
-  if (!isVaultName(value)) {
-    throw new InvalidOpInput("invalid_vault");
-  }
-  return value;
-};
+const vaultOf = opInput(
+  Schema.String.check(Schema.makeFilter((value: string) => isVaultName(value))),
+  "invalid_vault"
+);
 
 export type RunEnding = Ending & { instanceId: string };
 
-export const dispatchVaultItems = (
+export const dispatchVaultItems = Effect.fnUntraced(function* (
   env: CoreBackgroundEnv,
   vault: string,
   items: DispatchItem[]
-): Promise<DispatchResult> =>
-  dispatchItems(env, parseDispatchItems({ items }), { vault: vaultOf(vault) });
+): Effect.fn.Return<DispatchResult, InvalidOpInput> {
+  const parsed = yield* parseDispatchItems(items);
+  return yield* dispatchItems(env, parsed, { vault: yield* vaultOf(vault) });
+});
 
 export const sendCronEvents = (
   env: CoreBackgroundEnv,
   items: DispatchItem[]
-): Promise<DispatchResult> =>
-  dispatchItems(
-    env,
-    parseDispatchItems({ items }).map((item) =>
-      item?.type === "analytics-event" ? item : null
-    ),
-    { vault: "crons" }
+): Effect.Effect<DispatchResult, InvalidOpInput> =>
+  Effect.flatMap(parseDispatchItems(items), (parsed) =>
+    dispatchItems(
+      env,
+      parsed.map((item) => (item?.type === "analytics-event" ? item : null)),
+      { vault: "crons" }
+    )
   );
+
+export interface VaultObjectsPage {
+  cursor: string | null;
+  objects: { key: string; lastModified: number; size: number }[];
+}
 
 /**
  * One page of the objects under the vault's own R2 prefix, for its orphan
  * report: `list-objects`, limited here to the account's own keys.
  */
-export const listVaultObjects = (
+export const listVaultObjects = Effect.fnUntraced(function* (
   env: CoreBackgroundEnv,
   vault: string,
   keyPrefix: string,
   cursor: string | null
-): Promise<{
-  cursor: string | null;
-  objects: { key: string; lastModified: number; size: number }[];
-}> =>
-  runOpEffect(
-    Effect.suspend(() => {
-      const { BUCKET } = env;
-      if (!BUCKET) {
-        throw new Error("bucket_missing");
-      }
-      const prefix = filesCardKeyPrefix(
-        parseFilesKeyPrefix(keyPrefix),
-        vaultOf(vault)
-      ).replace(/cards$/u, "");
-      return listObjects(gatedEnv({ ...env, BUCKET }) as FilesOpsEnv, {
-        limit: 1000,
-        prefix,
-        ...(cursor ? { cursor } : {}),
-      });
-    })
-  );
+): Effect.fn.Return<VaultObjectsPage, OpFailure | OpInternal | R2WriteFailed> {
+  const { BUCKET } = env;
+  if (!BUCKET) {
+    return yield* new OpInternal({ cause: new Error("bucket_missing") });
+  }
+  const account = yield* vaultOf(vault);
+  const root = yield* Effect.try({
+    try: () => filesCardKeyPrefix(parseFilesKeyPrefix(keyPrefix), account),
+    catch: opError,
+  });
+  return yield* listObjects(gatedEnv({ ...env, BUCKET }) as FilesOpsEnv, {
+    limit: 1000,
+    prefix: root.replace(/cards$/u, ""),
+    ...(cursor ? { cursor } : {}),
+  });
+});
 
-export const runEndings = (
+export const runEndings = Effect.fnUntraced(function* (
   env: CoreBackgroundEnv,
   runs: { instanceId: string; workflow: string }[]
-): Promise<RunEnding[]> =>
-  Effect.runPromise(
-    Effect.gen(function* () {
-      if (!Array.isArray(runs) || runs.length > MAX_DISPATCH_ITEMS) {
-        throw new InvalidOpInput("invalid_runs");
-      }
-      const endings: RunEnding[] = [];
-      for (const { instanceId, workflow } of runs) {
-        const binding = isWorkflowName(workflow)
-          ? workflowBinding(env, workflow)
-          : undefined;
-        if (!(binding && isWorkflowInstanceId(instanceId))) {
-          continue;
-        }
-        const ending = yield* Effect.result(
-          instanceEnding(binding, instanceId)
-        );
-        if (Result.isSuccess(ending)) {
-          endings.push({ instanceId, ...ending.success });
-        } else {
-          const error = ending.failure.cause;
-          log.error("[core-worker] instance lookup failed", {
-            error: errorMessage(error),
+): Effect.fn.Return<RunEnding[], InvalidOpInput> {
+  if (!Array.isArray(runs) || runs.length > MAX_DISPATCH_ITEMS) {
+    return yield* new InvalidOpInput("invalid_runs");
+  }
+  const endings: RunEnding[] = [];
+  for (const { instanceId, workflow } of runs) {
+    const binding = isWorkflowName(workflow)
+      ? workflowBinding(env, workflow)
+      : undefined;
+    if (!(binding && isWorkflowInstanceId(instanceId))) {
+      continue;
+    }
+    endings.push(
+      yield* instanceEnding(binding, instanceId).pipe(
+        Effect.map((ending): RunEnding => ({ instanceId, ...ending })),
+        Effect.catch(({ cause }) =>
+          Effect.logError("[core-worker] instance lookup failed", {
+            error: errorMessage(cause),
             instanceId,
-          });
-          endings.push({ instanceId, status: "running" });
-        }
-      }
-      return endings;
-    })
-  );
+          }).pipe(Effect.as<RunEnding>({ instanceId, status: "running" }))
+        )
+      )
+    );
+  }
+  return endings;
+});
