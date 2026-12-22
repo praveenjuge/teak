@@ -1,198 +1,83 @@
 import { useTranslations } from "@teak/i18n/react";
-import { hostForDisplay, normalizeUrlHost } from "@teak/shared/utils/urlHost";
-import type { ReactNode } from "react";
-import { cn } from "../../lib/utils";
-import { CARD_TILE, readableTextOn } from "./cardDisplay";
-import {
-  AudioCardBody,
-  DocumentCardBody,
-  ImageCardBody,
-  VideoCardBody,
-} from "./FileCardBody";
-import { LinkCardBody } from "./LinkCardBody";
-import type { LinkCardImage } from "./linkCardImage";
+import { Effect } from "effect";
+import { useState } from "react";
+import { EffectView } from "@/components/ui/EffectView";
+import { linkCardTitle } from "@/lib/cardTypes";
+import { fire } from "@/lib/scoped";
+import { useMediaUrlRecovery } from "../media";
+import { useGridTileSizes } from "../media/gridTileWidth";
+import { CardTile, type TileMarks } from "./CardTile";
+import { useLinkCardImage } from "./linkCardImage";
+import { tileBody, tileSource, tileStrip } from "./tileBody";
 import { useTileText } from "./tileText";
 import type { CardWithUrls } from "./types";
 
-/** Links and documents name themselves in a footer; every other card doesn't. */
-export const hasCardFooter = (card: Pick<CardWithUrls, "type">): boolean =>
-  card.type === "link" || card.type === "document";
+const NO_MARKS: TileMarks = { done: null, favorited: false };
 
-interface CardBodyProps {
+export function CardBody({
+  card,
+  isPriority,
+  marks = NO_MARKS,
+}: {
   card: CardWithUrls;
   isPriority: boolean;
-  link: {
-    image: LinkCardImage | undefined;
-    onImageError: (failedUrl: string) => void;
-    title: string;
-  };
-  marks?: ReactNode;
-}
+  marks?: TileMarks;
+}) {
+  const body = useTranslations("cards.body");
+  const match = useTranslations("cards.highlightMatch");
+  const previews = useTranslations("cards.previews");
+  const tLinkTitle = useTranslations("lib.linkTitle");
+  const words = useTileText(card);
+  const sizes = useGridTileSizes();
+  const { image: linkImage, onImageError } = useLinkCardImage(card);
 
-export function CardBody({ card, isPriority, link, marks }: CardBodyProps) {
-  switch (card.type) {
-    case "text":
-      return <TextCardBody card={card} />;
-    case "quote":
-      return <QuoteCardBody card={card} />;
-    case "link":
-      return (
-        <LinkCardBody
-          card={card}
-          image={link.image}
-          isPriority={isPriority}
-          marks={marks}
-          onImageError={link.onImageError}
-          title={link.title}
-        />
-      );
-    case "image":
-      return <ImageCardBody card={card} isPriority={isPriority} />;
-    case "video":
-      return <VideoCardBody card={card} isPriority={isPriority} />;
-    case "audio":
-      return <AudioCardBody card={card} />;
-    case "document":
-      return (
-        <DocumentCardBody card={card} isPriority={isPriority} marks={marks} />
-      );
-    case "palette":
-      if (card.colors?.length) {
-        return <PaletteCardBody colors={card.colors} />;
-      }
-      break;
-    default:
-      break;
-  }
-  return <PlainCardBody card={card} />;
-}
+  const source = tileSource(card, linkImage);
+  const media = useMediaUrlRecovery({
+    cardId: card.id,
+    src: source.src,
+    srcSet: source.srcSet,
+  });
+  const strip = useMediaUrlRecovery({
+    cardId: card.id,
+    src: tileStrip(card)?.url,
+  });
+  // A card whose picture changed gets to try again.
+  const sourceKey = `${source.src} ${source.srcSet ?? ""}`;
+  const [failedKey, setFailedKey] = useState<string | null>(null);
 
-const WORDS_TILE = `${CARD_TILE} flex flex-col p-4`;
+  const recover = (url: string) =>
+    url === strip.src
+      ? strip.retry(url)
+      : Effect.tap(media.retry(url), (retrying) =>
+          Effect.sync(() => {
+            if (!retrying) {
+              setFailedKey(sourceKey);
+              onImageError(url);
+            }
+          })
+        );
 
-function TextCardBody({ card }: { card: CardWithUrls }) {
-  const tile = useTileText(card);
-  const headingText = tile.heading;
-  const bodyText = tile.body || card.fileName;
-  const t = useTranslations("cards.body");
-  if (!(headingText || bodyText)) {
-    return (
-      <div className={WORDS_TILE}>
-        <p className="text-muted-foreground flex flex-1 items-center justify-center text-[13px] italic">
-          {t("emptyNote")}
-        </p>
-      </div>
-    );
-  }
-  const isShort = !headingText && (bodyText?.length ?? 0) <= SHORT_NOTE;
   return (
-    <div className={WORDS_TILE}>
-      {isShort ? (
-        <p
-          className="flex flex-1 items-center text-[17px] leading-snug font-semibold tracking-[-0.01em] text-balance break-words"
-          dir="auto"
-        >
-          {bodyText}
-        </p>
-      ) : (
-        <div className="min-h-0 flex-1 space-y-1.5 overflow-hidden [mask-image:linear-gradient(to_bottom,#000_65%,transparent)]">
-          {headingText ? (
-            <p
-              className="line-clamp-2 text-[17px] leading-snug font-semibold tracking-[-0.01em] break-words"
-              dir="auto"
-            >
-              {headingText}
-            </p>
-          ) : null}
-          <p
-            className={cn(
-              "text-[13px] leading-relaxed break-words whitespace-pre-line",
-              headingText && "text-muted-foreground"
-            )}
-            dir="auto"
-          >
-            {bodyText}
-          </p>
-        </div>
-      )}
-      <SourceFooter sourceUrl={card.sourceUrl ?? undefined} />
-    </div>
-  );
-}
-
-const SHORT_NOTE = 80;
-
-function SourceFooter({ sourceUrl }: { sourceUrl?: string }) {
-  const host = normalizeUrlHost(sourceUrl);
-  return host ? (
-    <p className="text-muted-foreground truncate pt-1.5 text-xs" dir="ltr">
-      {hostForDisplay(host)}
-    </p>
-  ) : null;
-}
-
-function QuoteCardBody({ card }: { card: CardWithUrls }) {
-  const quote = useTileText(card).body;
-  return (
-    <figure className={cn(WORDS_TILE, "m-0 justify-center")}>
-      <span
-        aria-hidden="true"
-        className="text-primary pointer-events-none h-4 text-[40px] leading-[0.75] font-bold select-none"
-      >
-        &ldquo;
-      </span>
-      <blockquote
-        className="m-0 line-clamp-4 text-[17px] leading-snug font-medium tracking-[-0.01em] text-pretty break-words"
-        dir="auto"
-      >
-        {quote}
-      </blockquote>
-      {card.sourceUrl ? (
-        <figcaption>
-          <SourceFooter sourceUrl={card.sourceUrl ?? undefined} />
-        </figcaption>
-      ) : null}
-    </figure>
-  );
-}
-
-function PaletteCardBody({ colors }: { colors: Array<{ hex: string }> }) {
-  return (
-    <div
-      className={cn(
-        CARD_TILE,
-        "flex border-black/5 bg-transparent dark:border-white/10"
-      )}
-    >
-      {colors.slice(0, 12).map((color, index) => (
-        <div
-          className="group/swatch flex min-w-0 flex-1 items-end justify-center overflow-hidden pb-2 transition-[flex-grow] duration-300 ease-out hover:flex-[2.6] motion-reduce:transition-none"
-          // biome-ignore lint/suspicious/noArrayIndexKey: a palette may repeat a color
-          key={`${color.hex}-${index}`}
-          style={{
-            backgroundColor: color.hex,
-            color: readableTextOn(color.hex),
-          }}
-          title={color.hex}
-        >
-          <span className="font-mono text-[10px] font-medium whitespace-nowrap uppercase opacity-0 transition-opacity duration-200 group-hover/swatch:opacity-80">
-            {color.hex}
-          </span>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-function PlainCardBody({ card }: { card: CardWithUrls }) {
-  const tile = useTileText(card);
-  return (
-    <div className={WORDS_TILE}>
-      <p
-        className="line-clamp-5 text-[13px] font-medium break-words"
-        dir="auto"
-      >
-        {tile.body || card.fileName}
-      </p>
-    </div>
+    <EffectView
+      component={CardTile}
+      onEmit={({ url }) => fire(recover(url))}
+      props={{
+        body: tileBody({
+          card,
+          isPriority,
+          linkImage,
+          linkTitle: linkCardTitle(card, tLinkTitle),
+          media:
+            failedKey === sourceKey
+              ? { src: null }
+              : { src: media.src, srcSet: media.srcSet },
+          sizes,
+          stripUrl: strip.src,
+          t: { body, match, previews },
+          words,
+        }),
+        marks,
+      }}
+    />
   );
 }

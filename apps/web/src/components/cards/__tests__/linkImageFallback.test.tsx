@@ -14,8 +14,7 @@ transport.onCall(() => refreshMediaUrl());
 
 const { act } = await import("react");
 const { createRoot } = await import("react-dom/client");
-const { useLinkCardImage } = await import("../linkCardImage");
-const { LinkCardBody } = await import("../LinkCardBody");
+const { CardBody } = await import("../CardBody");
 
 const IMAGE = "https://files.teakvault.com/cards/og.jpg";
 const SCREENSHOT = "https://files.teakvault.com/cards/screenshot.jpg";
@@ -29,19 +28,6 @@ const card = {
   type: "link",
   url: "https://example.com/story",
 } as never;
-
-function Tile() {
-  const { image, onImageError } = useLinkCardImage(card);
-  return (
-    <LinkCardBody
-      card={card}
-      image={image}
-      onImageError={onImageError}
-      textInsets=""
-      title="A story"
-    />
-  );
-}
 
 let root: Root | undefined;
 afterEach(async () => {
@@ -57,7 +43,7 @@ test("a link's image that won't load, even after a fresh URL, falls back to its 
   await act(() =>
     root?.render(
       <transport.Provider>
-        <Tile />
+        <CardBody card={card} isPriority={false} />
       </transport.Provider>
     )
   );

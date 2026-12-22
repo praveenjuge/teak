@@ -2,7 +2,7 @@ import { useTranslations } from "@teak/i18n/react";
 import { doneActionLabel } from "@teak/shared/linkCategories";
 import type { DragEvent, KeyboardEvent } from "react";
 import { memo, useRef } from "react";
-import { ArrowUpRight, Check, CircleCheck, Ellipsis, Heart } from "vadivam";
+import { ArrowUpRight, Check, Ellipsis, Heart } from "vadivam";
 import { CardContent, Card as UICard } from "@/components/ui/card";
 import { IconSvg } from "@/components/ui/IconSvg";
 import { useAppStore } from "@/lib/appStore";
@@ -23,10 +23,7 @@ import {
   copyCardShortcut,
   GRID_CARD_ACTIONS,
 } from "../../lib/cardActions";
-import {
-  cardFileFormat,
-  linkCardTitle as linkTitleOf,
-} from "../../lib/cardTypes";
+import { cardFileFormat } from "../../lib/cardTypes";
 import { CARD_DRAG_TYPE } from "../../lib/folders";
 import { isCopyCardKey } from "../../lib/gridKeys";
 import { prefetchCardModalMedia } from "../../lib/prefetchCardMedia";
@@ -39,13 +36,12 @@ import {
 } from "../card-previews/fileTextPreviewCache";
 import { ShortcutTooltip } from "../shortcuts/ShortcutTooltip";
 import { preloadMarkdownTextEditor } from "../text-editor/MarkdownTextEditor";
-import { CardBody, hasCardFooter } from "./CardBody";
+import { CardBody } from "./CardBody";
 import { type CardMenuEntry, QuickActionButton, useCardMenu } from "./CardMenu";
 import { getCardAccessibleLabel } from "./cardAccessibleLabel";
 import { cardActionIconClass, cardActionIconName } from "./cardActionIcons";
-import { CARD_MARK, isCardProcessing, tileColorStyle } from "./cardDisplay";
+import { isCardProcessing, tileColorStyle } from "./cardDisplay";
 import { CARD_ID_ATTRIBUTE } from "./cardElement";
-import { useLinkCardImage } from "./linkCardImage";
 import {
   PendingUploadFailure,
   PendingUploadMark,
@@ -203,26 +199,16 @@ export const Card = memo(function Card({
     openCardLink(card);
   };
 
-  const linkCardTitle = linkTitleOf(card, tLinkTitle);
-  const { image: linkImage, onImageError: handleLinkImageError } =
-    useLinkCardImage(card);
-
   const isProcessing =
     !(isOptimistic || card.isDeleted) && isCardProcessing(card);
   const showQuickActions = !(isOptimistic || isSelectionMode);
-  const marks = isOptimistic ? null : (
-    <CardMarks
-      doneLabel={
-        card.completedAt
-          ? t("link.markedAs", {
-              verb: doneActionLabel(card.linkCategory),
-            })
-          : undefined
-      }
-      isFavorited={Boolean(card.isFavorited)}
-    />
-  );
-  const footer = hasCardFooter(card);
+  const marks = {
+    done:
+      card.completedAt && !isOptimistic
+        ? t("link.markedAs", { verb: doneActionLabel(card.linkCategory) })
+        : null,
+    favorited: Boolean(card.isFavorited) && !isOptimistic,
+  };
 
   const canDrag =
     nativeDrag && !(isOptimistic || isSelectionMode || card.isDeleted);
@@ -403,16 +389,7 @@ export const Card = memo(function Card({
             <PendingUploadMark upload={upload} />
           )}
           <CardContent className="p-0">
-            <CardBody
-              card={card}
-              isPriority={isPriority}
-              link={{
-                image: linkImage,
-                onImageError: handleLinkImageError,
-                title: linkCardTitle,
-              }}
-              marks={footer ? marks : undefined}
-            />
+            <CardBody card={card} isPriority={isPriority} marks={marks} />
           </CardContent>
           {isProcessing ? (
             <div
@@ -461,12 +438,6 @@ export const Card = memo(function Card({
           </ShortcutTooltip>
         ) : null}
 
-        {footer ? null : (
-          <div className="pointer-events-none absolute right-2 bottom-2 z-10">
-            {marks}
-          </div>
-        )}
-
         {showQuickActions && (
           <div className="pointer-events-none absolute top-2.5 right-2.5 z-20 flex items-center gap-1 opacity-0 transition-opacity duration-150 group-hover/card:pointer-events-auto group-hover/card:opacity-100 group-has-[[data-slot=card]:focus-visible]/card:opacity-100 has-data-popup-open:pointer-events-auto has-data-popup-open:opacity-100 pointer-coarse:pointer-events-auto pointer-coarse:opacity-100">
             {/* Without hover, only More shows: it holds every action. */}
@@ -505,29 +476,3 @@ export const Card = memo(function Card({
     </>
   );
 });
-
-function CardMarks({
-  doneLabel,
-  isFavorited,
-}: {
-  doneLabel?: string;
-  isFavorited: boolean;
-}) {
-  if (!(doneLabel || isFavorited)) {
-    return null;
-  }
-  return (
-    <span className="flex shrink-0 items-center gap-1" data-card-marks="">
-      {doneLabel ? (
-        <span className={CARD_MARK}>
-          <IconSvg aria-label={doneLabel} icon={CircleCheck} role="img" />
-        </span>
-      ) : null}
-      {isFavorited ? (
-        <span aria-hidden="true" className={CARD_MARK}>
-          <IconSvg className="fill-destructive text-destructive" icon={Heart} />
-        </span>
-      ) : null}
-    </span>
-  );
-}

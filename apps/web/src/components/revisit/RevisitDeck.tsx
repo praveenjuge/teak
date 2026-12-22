@@ -20,13 +20,11 @@ import {
   type RevisitCard,
   type RevisitDeck as RevisitDeckState,
 } from "../../hooks/useRevisitDeck";
-import { linkCardTitle } from "../../lib/cardTypes";
 import { cn } from "../../lib/utils";
 import { CardBody } from "../cards/CardBody";
 import { getCardAccessibleLabel } from "../cards/cardAccessibleLabel";
 import { mediaAspectRatio } from "../cards/cardDisplay";
 import { cardTypeLabel } from "../cards/cardTypeLabel";
-import { useLinkCardImage } from "../cards/linkCardImage";
 import type { CardWithUrls } from "../cards/types";
 import { DeckActions, DeckHeader, DeckNotice } from "./RevisitControls";
 
@@ -101,15 +99,12 @@ const deckCardWidth = (card: CardWithUrls): string => {
 };
 
 function DeckCard({ card }: { card: CardWithUrls }) {
-  const { image, onImageError } = useLinkCardImage(card);
-  const tLinkTitle = useTranslations("lib.linkTitle");
-  const title = linkCardTitle(card, tLinkTitle);
   return (
     <div
       className="max-h-(--revisit-card-height)"
       style={{ width: deckCardWidth(card) }}
     >
-      <CardBody card={card} isPriority link={{ image, onImageError, title }} />
+      <CardBody card={card} isPriority />
     </div>
   );
 }
