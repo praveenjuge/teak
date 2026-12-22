@@ -55,14 +55,5 @@ export function SecurityPage() {
 }
 
 export function DataPage() {
-  const { settings } = useSettings();
-  return (
-    <DataSettings
-      exportLoading={settings.exportState === undefined}
-      exportState={settings.exportState}
-      onCancelExport={settings.handleCancelExport}
-      onDownloadExport={settings.handleDownloadExport}
-      onStartExport={settings.handleStartExport}
-    />
-  );
+  return <EffectView component={DataSettings} props={{}} />;
 }

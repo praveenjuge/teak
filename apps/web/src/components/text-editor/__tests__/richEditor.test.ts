@@ -181,3 +181,15 @@ test("an owner handing back an earlier edit doesn't undo a newer one", () => {
   show({ ...given, value: "Mil" });
   expect(editor.getText()).toBe("Mil");
 });
+
+test("Escape closes an open list first, then is left for the dialog around the editor", async () => {
+  const { editor } = attach();
+  const { dom } = editor.view;
+  editor.commands.insertContent("/heading");
+  await settle();
+  expect(options()).toHaveLength(3);
+  expect(press(dom, "Escape")).toBe(false);
+  await settle();
+  expect(options()).toHaveLength(0);
+  expect(press(dom, "Escape")).toBe(true);
+});

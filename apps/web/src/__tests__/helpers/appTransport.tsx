@@ -15,7 +15,11 @@ interface Pending extends Request {
   resolve: (value: unknown) => void;
 }
 
-const V1_GET_WRITES = new Set(["listSessions", "getImportReportUrl"]);
+const V1_GET_WRITES = new Set([
+  "listSessions",
+  "getExportDownloadUrl",
+  "getImportReportUrl",
+]);
 
 const realSetTimeout = globalThis.setTimeout.bind(globalThis);
 

@@ -45,11 +45,11 @@ export function useReturnFocus(open: boolean) {
 // reclaim focus while the nested popup leaves the browser's top layer.
 export function useDialogReturnFocus(open: boolean) {
   const restore = useReturnFocus(open);
-  return () => {
+  return (fallback?: HTMLElement | null) => {
     if (open) {
       return;
     }
-    const target = restore();
+    const target = restore(fallback);
     if (
       target instanceof HTMLElement &&
       (document.activeElement === document.body ||

@@ -3,10 +3,7 @@ import type { CardType } from "@teak/shared/constants";
 import { Effect } from "effect";
 import { type ReactNode, useId, useMemo, useState } from "react";
 import { flushSync } from "react-dom";
-import { Search } from "vadivam";
-import { Button } from "@/components/ui/button";
 import { effectIsland } from "@/components/ui/EffectIsland";
-import { IconSvg } from "@/components/ui/IconSvg";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { cn } from "@/lib/utils";
 import type { LibrarySort } from "../../lib/searchUrlState";
@@ -22,7 +19,7 @@ import {
   type SearchSuggestionSources,
   searchSuggestionGroupLabel,
 } from "./searchSuggestions";
-import { ReshuffleButton, ViewMenu } from "./ViewMenu";
+import { pickView, type ViewMenuOptions, viewMenuProps } from "./viewMenuProps";
 
 export interface SearchBarProps extends SearchFilters {
   canSortByRelevance?: boolean;
@@ -57,6 +54,20 @@ const SearchField = effectIsland({
     import.meta.env.SSR || process.env.NODE_ENV === "test"
       ? {
           component: (await import("./SearchField")).SearchField,
+          html: await import("effect/ui/html/HtmlServer"),
+        }
+      : undefined,
+});
+
+const SearchActions = effectIsland({
+  load: Effect.map(
+    Effect.tryPromise(() => import("./SearchActions")),
+    (module) => module.SearchActions
+  ),
+  server:
+    import.meta.env.SSR || process.env.NODE_ENV === "test"
+      ? {
+          component: (await import("./SearchActions")).SearchActions,
           html: await import("effect/ui/html/HtmlServer"),
         }
       : undefined,
@@ -217,64 +228,57 @@ export function SearchBar(props: SearchBarProps) {
   const canClear = chips.length > 0 || searchQuery.length > 0;
   const fieldShown = mobileOpen || canClear;
 
+  const viewMenu: ViewMenuOptions = {
+    activeTypes: filterTags,
+    canSortByRelevance,
+    onClearTypes: () => {
+      for (const filter of filterTags) {
+        onRemoveFilter(filter);
+      }
+    },
+    onSaveSearch,
+    onSortChange,
+    onToggleType: onToggleFilter,
+    revisit,
+    sort,
+  };
+
   return (
     <PageHeader
       actions={
         <>
-          <Button
-            aria-label={t("bar.open")}
-            className={cn(
-              "text-muted-foreground size-9 shrink-0 sm:hidden",
-              fieldShown && "hidden"
-            )}
-            onClick={() => {
-              // Phones raise the keyboard only for a focus inside the tap.
-              flushSync(() => setMobileOpen(true));
-              document.getElementById(inputId)?.focus();
+          <SearchActions
+            onEmit={(event) => {
+              switch (event._tag) {
+                case "Open":
+                  // Phones raise the keyboard only for a focus inside the tap.
+                  flushSync(() => setMobileOpen(true));
+                  document.getElementById(inputId)?.focus();
+                  break;
+                case "Cancel":
+                  setMobileOpen(false);
+                  onSearchChange("");
+                  break;
+                case "Reshuffle":
+                  onReshuffle?.();
+                  break;
+                default:
+                  pickView(event.value, viewMenu);
+              }
             }}
-            size="icon"
-            type="button"
-            variant="ghost"
-          >
-            <IconSvg className="size-4" icon={Search} />
-          </Button>
-          {mobileOpen ? (
-            <Button
-              className="text-muted-foreground h-9 shrink-0 px-2 sm:hidden"
-              onClick={() => {
-                setMobileOpen(false);
-                onSearchChange("");
-              }}
-              onMouseDown={(event) => event.preventDefault()}
-              type="button"
-              variant="ghost"
-            >
-              {tc("cancel")}
-            </Button>
-          ) : null}
-          {onSortChange && onReshuffle && sort === "shuffle" && (
-            <div className={cn(mobileOpen && "max-sm:hidden")}>
-              <ReshuffleButton onReshuffle={onReshuffle} />
-            </div>
-          )}
-          {onToggleFilter || onSortChange ? (
-            <div className={cn(mobileOpen && "max-sm:hidden")}>
-              <ViewMenu
-                activeTypes={filterTags}
-                canSortByRelevance={canSortByRelevance}
-                onClearTypes={() => {
-                  for (const filter of filterTags) {
-                    onRemoveFilter(filter);
-                  }
-                }}
-                onSaveSearch={onSaveSearch}
-                onSortChange={onSortChange}
-                onToggleType={onToggleFilter}
-                revisit={revisit}
-                sort={sort}
-              />
-            </div>
-          ) : null}
+            props={{
+              cancel: mobileOpen ? tc("cancel") : null,
+              open: fieldShown ? null : t("bar.open"),
+              reshuffle:
+                onSortChange && onReshuffle && sort === "shuffle"
+                  ? t("viewMenu.reshuffle")
+                  : null,
+              view:
+                onToggleFilter || onSortChange
+                  ? viewMenuProps(viewMenu, t, types)
+                  : null,
+            }}
+          />
           {HeaderActions ? (
             <div className={cn("contents", mobileOpen && "max-sm:hidden")}>
               {HeaderActions}

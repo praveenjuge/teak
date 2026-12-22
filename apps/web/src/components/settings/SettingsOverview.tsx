@@ -1,4 +1,5 @@
 import { useHydrated } from "@tanstack/react-router";
+import type { V1Result } from "@teak/api/operations";
 import { LOCALE_NAMES } from "@teak/i18n";
 import { useIntlLocale, useTranslations } from "@teak/i18n/react";
 import { captureEvent } from "@teak/shared/analytics";
@@ -15,7 +16,6 @@ import { badgeVariants } from "../ui/badge";
 import { buttonVariants } from "../ui/buttonVariants";
 import { EffectView } from "../ui/EffectView";
 import { Icon } from "../ui/Icon";
-import type { ExportState } from "./ExportPanel";
 import { usageMeter } from "./PlanOption";
 import { SettingsFooter } from "./SettingsFooter";
 import { SettingsPageIntro, SettingsStack } from "./SettingsSection";
@@ -44,7 +44,7 @@ export interface SettingsOverviewProps {
   deviceCount?: number;
   devicesHaveMore?: boolean;
   email?: string | null;
-  exportState?: ExportState | null;
+  exportState?: V1Result<"getLatestExport"> | null;
   hasPremium?: boolean;
   inboundEmailEnabled?: boolean | null;
   locale?: string;
