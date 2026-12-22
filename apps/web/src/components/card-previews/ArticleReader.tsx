@@ -11,7 +11,7 @@ import { Effect } from "effect";
 import type { RefObject } from "react";
 import { createContext, useContext, useMemo, useRef, useState } from "react";
 import { ResilientMediaImage } from "@/components/media";
-import { getFaviconUrl } from "@/components/media/SiteFavicon";
+import { getFaviconUrl } from "@/components/media/faviconUrl";
 import { EffectView } from "@/components/ui/EffectView";
 import type { CardHighlightsControl } from "@/hooks/useCardHighlights";
 import { type ClientCard, processingStage } from "@/lib/cardTypes";

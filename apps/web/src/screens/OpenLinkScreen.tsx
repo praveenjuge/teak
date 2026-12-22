@@ -6,7 +6,7 @@ import { sanitizeExternalUrl } from "@teak/shared/utils/safeUrl";
 import { urlHostForDisplay } from "@teak/shared/utils/urlHost";
 import { Effect } from "effect";
 import { useCallback, useRef, useState } from "react";
-import { getFaviconUrl } from "@/components/media/SiteFavicon";
+import { getFaviconUrl } from "@/components/media/faviconUrl";
 import {
   type ArchivedCopy,
   ArchivedCopyView,

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { filesOrigin } from "@/lib/public-env";
-import { getFaviconUrl } from "../SiteFavicon";
+import { getFaviconUrl } from "../faviconUrl";
 
 describe("getFaviconUrl", () => {
   test("asks the files host, never a third party", () => {
