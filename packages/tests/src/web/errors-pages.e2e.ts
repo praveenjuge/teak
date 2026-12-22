@@ -73,14 +73,16 @@ describe("Pages that can't be shown", () => {
     await expect(screen.getByRole("heading", "Import & export")).toBeVisible({
       timeout: 30_000,
     });
-    expect(
-      JSON.parse(
-        (await browser.evaluate(() => sessionStorage.getItem("e2e:pages"))) ??
-          "[]"
-      )
-    ).toEqual([
-      `load ${appHref("/settings")}`,
-      `load ${appHref("/settings/data")}`,
-    ]);
+    // The frame's heading can be there before the page has reloaded.
+    const pages = () =>
+      browser.evaluate(() =>
+        JSON.parse(sessionStorage.getItem("e2e:pages") ?? "[]")
+      );
+    await expect
+      .poll(pages)
+      .toEqual([
+        `load ${appHref("/settings")}`,
+        `load ${appHref("/settings/data")}`,
+      ]);
   });
 });

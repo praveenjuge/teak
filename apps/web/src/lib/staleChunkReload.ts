@@ -11,6 +11,9 @@ const RELOAD_COOLDOWN_MS = 10_000;
 // alone. The window ends on its own, as a leave the person cancels (the
 // unsaved-draft prompt) has no event of its own.
 const LEAVING_MS = 5000;
+// On Back and Forward, Safari reports those files a few milliseconds before
+// `beforeunload`, so a reload waits this long to hear that the page is going.
+const MAY_BE_LEAVING_MS = 100;
 
 let pageReloading = false;
 
@@ -31,12 +34,38 @@ export function reloadOnStaleChunk(
     Window,
     "addEventListener" | "location" | "navigator" | "sessionStorage"
   > = window,
-  now: () => number = Date.now
+  now: () => number = Date.now,
+  sleep: (ms: number) => Effect.Effect<void> = Effect.sleep
 ) {
   let leftAt: number | null = null;
   let reloading = false;
+  let reloadStarted = false;
+  const isLeaving = () => leftAt !== null && now() - leftAt < LEAVING_MS;
+  const session = Effect.sync(() =>
+    storeOver(Option.liftThrowable(() => target.sessionStorage)())
+  );
+  const keepTime = (time: number) =>
+    Effect.flatMap(session, (store) =>
+      store.set(RELOADED_AT_KEY, String(time))
+    );
+  const reload = Effect.gen(function* () {
+    yield* sleep(MAY_BE_LEAVING_MS);
+    while (isLeaving()) {
+      // Still here after this, the leave was cancelled and the page lacks
+      // its files.
+      yield* sleep(LEAVING_MS);
+    }
+    yield* keepTime(now());
+    reloadStarted = true;
+    target.location.reload();
+  }).pipe(Effect.ignore);
   target.addEventListener("beforeunload", () => {
     leftAt = now();
+    // The person left before the reload began, so it wasn't a deploy, and
+    // the next page may still reload for one.
+    if (reloading && !reloadStarted) {
+      Effect.runSync(Effect.ignore(keepTime(0)));
+    }
   });
   target.addEventListener("vite:preloadError", (event) => {
     // A deploy takes all of a page's files at once (a route's component and
@@ -47,7 +76,7 @@ export function reloadOnStaleChunk(
       event.preventDefault();
       return;
     }
-    if (leftAt !== null && now() - leftAt < LEAVING_MS) {
+    if (isLeaving()) {
       return;
     }
     // Offline, a file fails because the network is gone, not the deploy,
@@ -61,14 +90,11 @@ export function reloadOnStaleChunk(
     // that is really gone would reload the tab forever. Blocked storage
     // leaves Vite's error to the page's error screen instead.
     const mayReload = Effect.gen(function* () {
-      const session = storeOver(
-        Option.liftThrowable(() => target.sessionStorage)()
-      );
-      const last = Number(yield* session.get(RELOADED_AT_KEY));
+      const last = Number(yield* (yield* session).get(RELOADED_AT_KEY));
       if (last && now() - last < RELOAD_COOLDOWN_MS) {
         return false;
       }
-      yield* session.set(RELOADED_AT_KEY, String(now()));
+      yield* keepTime(now());
       return true;
     }).pipe(Effect.orElseSucceed(() => false));
     if (!Effect.runSync(mayReload)) {
@@ -77,6 +103,6 @@ export function reloadOnStaleChunk(
     event.preventDefault();
     reloading = true;
     pageReloading = true;
-    target.location.reload();
+    Effect.runFork(reload);
   });
 }
