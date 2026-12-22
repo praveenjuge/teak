@@ -56,14 +56,15 @@ export default defineConfig(({ mode }) => ({
     // The Worker runs first everywhere but on the app's own static files and
     // the site's (SITE_STATIC_PATHS): site pages answer `Accept:
     // text/markdown` with their Markdown twin (src/server/site), and the old
-    // app.teakvault.com redirects. Site pages keep their trailing-slash
+    // app.teakvault.com redirects. /app/assets goes through it too, so a file
+    // this deploy doesn't have is a 404 no browser keeps
+    // (src/server/missingAsset.ts). Site pages keep their trailing-slash
     // handling and 404 page.
     assets: {
       htmlHandling: "drop-trailing-slash",
       notFoundHandling: "404-page",
       runWorkerFirst: [
         "/*",
-        "!/app/assets/*",
         "!/app/icons/*",
         "!/app/platform-icons/*",
         "!/app/sw.js",
