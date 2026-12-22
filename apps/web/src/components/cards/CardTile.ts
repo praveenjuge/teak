@@ -1,481 +1,173 @@
+import { doneActionLabel } from "@teak/shared/linkCategories";
 import { Schema } from "effect";
 import * as Html from "effect/ui/html/Html";
+import { linkCardTitle } from "@/lib/cardTypes";
+import { I18n } from "@/lib/i18n";
+import { roughTileText } from "@/lib/markdownLater";
+import { MarkdownReader } from "@/lib/markdownReader";
 import {
-  CircleCheck,
-  File,
-  Globe,
-  Heart,
-  Highlighter,
-  MessageSquareText,
-  Play,
-} from "vadivam";
-import { Icon } from "@/components/ui/Icon";
-import { AUDIO_WAVE_BAR_WIDTH_PX } from "./audioWaveBars";
-import {
-  CARD_FRAME,
-  CARD_MARK,
-  CARD_PREVIEW,
-  CARD_TILE,
-  MEDIA_SURFACE,
-  readableTextOn,
-} from "./cardDisplay";
-import { picture, TilePicture } from "./tilePicture";
-import { HoverVideoTile, playBadge, ScrubTile, Strip } from "./tileVideo";
+  Media,
+  mediaOf,
+  RefreshMedia,
+  refreshable,
+  refreshed,
+} from "../media/freshMedia";
+import { drawTile, TileMessage } from "./drawTile";
+import { resolveLinkCardImage } from "./linkCardImage";
+import { tileBody, tileSource, tileStrip } from "./tileBody";
+import { type CardWithUrls, isOptimisticCard } from "./types";
 
-const text = Schema.NullOr(Schema.String);
-const Media = Schema.NullOr(TilePicture);
-const Site = Schema.NullOr(
-  Schema.Struct({ host: Schema.String, icon: Schema.NullOr(Schema.String) })
+/** A card as the lists hold it, compared by value. */
+export const TileCard = Schema.declare(
+  (value: unknown): value is CardWithUrls =>
+    typeof value === "object" && value !== null && "id" in value
 );
 
-/** What a tile shows, by the card's type. */
-export const TileBody = Schema.Union([
-  Schema.TaggedStruct("Note", {
-    body: text,
-    empty: Schema.String,
-    heading: text,
-    source: text,
-  }),
-  Schema.TaggedStruct("Quote", { body: text, source: text }),
-  Schema.TaggedStruct("Plain", { body: text }),
-  Schema.TaggedStruct("Palette", { colors: Schema.Array(Schema.String) }),
-  Schema.TaggedStruct("Audio", {
-    duration: text,
-    heights: Schema.Array(Schema.String),
-  }),
-  Schema.TaggedStruct("Image", {
-    color: text,
-    picture: Media,
-    ratio: Schema.Number,
-  }),
-  Schema.TaggedStruct("Video", {
-    duration: text,
-    /** A strip of frames to scrub through, or a video to play, on hover. */
-    hover: Schema.NullOr(
-      Schema.Union([Strip, Schema.Struct({ video: Schema.String })])
-    ),
-    isGif: Schema.Boolean,
-    picture: Media,
-    ratio: Schema.Number,
-  }),
-  Schema.TaggedStruct("Document", {
-    format: text,
-    picture: Media,
-    ratio: Schema.Number,
-    title: Schema.String,
-  }),
-  Schema.TaggedStruct("Link", {
-    match: Schema.NullOr(
-      Schema.Struct({
-        after: Schema.String,
-        before: Schema.String,
-        label: Schema.String,
-        marked: Schema.String,
-        note: Schema.Boolean,
-      })
-    ),
-    picture: Media,
-    price: text,
-    ratio: Schema.Number,
-    site: Site,
-    title: Schema.String,
-    /** Wider than its tile: cropped around the center, not from the top. */
-    wide: Schema.Boolean,
-  }),
-]);
-export type TileBody = typeof TileBody.Type;
-type Body<Tag extends TileBody["_tag"]> = Extract<TileBody, { _tag: Tag }>;
+const linkImageOf = (card: CardWithUrls, useScreenshot: boolean) =>
+  card.type === "link" ? resolveLinkCardImage(card, useScreenshot) : undefined;
 
-export const TileMarks = Schema.Struct({
-  /** "Marked as read" and the like, or null while it isn't done. */
-  done: text,
-  favorited: Schema.Boolean,
+const pictureOf = (card: CardWithUrls, useScreenshot: boolean) =>
+  tileSource(card, linkImageOf(card, useScreenshot));
+
+const keyOf = (card: CardWithUrls) => {
+  const { src, srcSet } = pictureOf(card, false);
+  const screenshot = pictureOf(card, true).src;
+  return [src, srcSet, screenshot, tileStrip(card)?.url].join(" ");
+};
+
+const start = (card: CardWithUrls) => ({
+  failedIcon: null,
+  picture: mediaOf(pictureOf(card, false).src),
+  strip: mediaOf(tileStrip(card)?.url),
+  useScreenshot: false,
 });
-export type TileMarks = typeof TileMarks.Type;
-
-const PictureFailed = Schema.TaggedStruct("PictureFailed", {
-  url: Schema.String,
-});
-const IconFailed = Schema.TaggedStruct("IconFailed", { icon: Schema.String });
-const Message = Schema.Union([PictureFailed, IconFailed]);
-type H = Html.H<typeof Message.Type>;
-
-const pictureFailed = (url: string) => PictureFailed.make({ url });
-
-const words = (h: H) => h.div.class(CARD_TILE, "flex flex-col p-4");
-
-const sourceLine = (h: H, source: string | null) =>
-  source &&
-  h.p
-    .attr("dir", "ltr")
-    .class("text-muted-foreground truncate pt-1.5 text-xs")
-    .children(source);
-
-const HEADING =
-  "text-[17px] leading-snug font-semibold tracking-[-0.01em] break-words";
-const SHORT_NOTE = 80;
-
-const note = (h: H, { body, empty, heading, source }: Body<"Note">) => {
-  if (!(heading || body)) {
-    return words(h).children(
-      h.p
-        .class(
-          "text-muted-foreground flex flex-1 items-center justify-center text-[13px] italic"
-        )
-        .children(empty)
-    );
-  }
-  if (!heading && (body?.length ?? 0) <= SHORT_NOTE) {
-    return words(h).children(
-      h.p
-        .attr("dir", "auto")
-        .class("flex flex-1 items-center text-balance", HEADING)
-        .children(body),
-      sourceLine(h, source)
-    );
-  }
-  return words(h).children(
-    h.div
-      .class(
-        "min-h-0 flex-1 space-y-1.5 overflow-hidden [mask-image:linear-gradient(to_bottom,#000_65%,transparent)]"
-      )
-      .children(
-        heading &&
-          h.p
-            .attr("dir", "auto")
-            .class("line-clamp-2", HEADING)
-            .children(heading),
-        h.p
-          .attr("dir", "auto")
-          .class(
-            "text-[13px] leading-relaxed break-words whitespace-pre-line",
-            heading && "text-muted-foreground"
-          )
-          .children(body)
-      ),
-    sourceLine(h, source)
-  );
-};
-
-const quote = (h: H, { body, source }: Body<"Quote">) =>
-  h.figure
-    .class(CARD_TILE, "m-0 flex flex-col justify-center p-4")
-    .children(
-      h.span
-        .attr("aria-hidden", "true")
-        .class(
-          "text-primary pointer-events-none h-4 text-[40px] leading-[0.75] font-bold select-none"
-        )
-        .children("“"),
-      h.blockquote
-        .attr("dir", "auto")
-        .class(
-          "m-0 line-clamp-4 text-[17px] leading-snug font-medium tracking-[-0.01em] text-pretty break-words"
-        )
-        .children(body),
-      source && h.figcaption(sourceLine(h, source))
-    );
-
-const palette = (h: H, { colors }: Body<"Palette">) =>
-  h.div
-    .class(CARD_TILE, "flex border-black/5 bg-transparent dark:border-white/10")
-    .children(
-      colors.map((hex) =>
-        h.div
-          .attr("title", hex)
-          .class(
-            "group/swatch flex min-w-0 flex-1 items-end justify-center overflow-hidden pb-2 transition-[flex-grow] duration-300 ease-out hover:flex-[2.6] motion-reduce:transition-none"
-          )
-          .style({ backgroundColor: hex, color: readableTextOn(hex) })
-          .children(
-            h.span
-              .class(
-                "font-mono text-[10px] font-medium whitespace-nowrap uppercase opacity-0 transition-opacity duration-200 group-hover/swatch:opacity-80"
-              )
-              .children(hex)
-          )
-      )
-    );
-
-const audio = (h: H, { duration, heights }: Body<"Audio">) =>
-  h.div.class(CARD_TILE, "bg-muted flex items-center gap-3 px-4").children(
-    h.span
-      .class(
-        "bg-foreground text-background flex size-9 shrink-0 items-center justify-center rounded-full"
-      )
-      .children(
-        Icon(h, Play, { class: "size-3.5 translate-x-px fill-current" })
-      ),
-    h.div
-      .class(
-        "flex h-12 min-w-0 flex-1 items-center justify-between gap-px overflow-hidden"
-      )
-      .children(
-        heights.map((height) =>
-          h.div
-            .class("bg-foreground/40 shrink-0 rounded-full")
-            .style({ height, width: `${AUDIO_WAVE_BAR_WIDTH_PX}px` })
-        )
-      ),
-    // Muted text on the muted tile falls short of WCAG AA contrast.
-    duration &&
-      h.span
-        .class("text-foreground/70 shrink-0 text-xs tabular-nums")
-        .children(duration)
-  );
-
-const surface = (h: H, ratio: number) =>
-  h.div.class(MEDIA_SURFACE).style({ aspectRatio: String(ratio) });
-
-const image = (h: H, body: Body<"Image">) =>
-  h.div
-    .class(MEDIA_SURFACE)
-    .style({ aspectRatio: String(body.ratio), backgroundColor: body.color })
-    .children(body.picture && picture(h, body.picture, pictureFailed));
-
-const video = (h: H, body: Body<"Video">) => {
-  const { duration, hover, isGif, picture: still, ratio } = body;
-  const onEmit = {
-    Failed: ({ url }: { url: string }) => pictureFailed(url),
-  };
-  if (hover && "video" in hover) {
-    return HoverVideoTile(h, {
-      onEmit,
-      props: { duration, ratio, still, url: hover.video },
-    });
-  }
-  if (hover) {
-    return ScrubTile(h, {
-      onEmit,
-      props: { duration, ratio, scrub: hover, still },
-    });
-  }
-  if (still) {
-    return surface(h, ratio).children(
-      picture(h, still, pictureFailed),
-      !isGif && playBadge(h, duration)
-    );
-  }
-  return surface(h, ratio)
-    .class("flex items-center justify-center bg-black text-white")
-    .children(Icon(h, Play, { class: "size-6 text-white" }));
-};
-
-const marks = (h: H, { done, favorited }: TileMarks) =>
-  (done || favorited) &&
-  h.span
-    .attr("data-card-marks", "")
-    .class("flex shrink-0 items-center gap-1")
-    .children(
-      done &&
-        h.span
-          .attrs({ "aria-label": done, role: "img" })
-          .class(CARD_MARK)
-          .children(Icon(h, CircleCheck)),
-      favorited &&
-        h.span
-          .attr("aria-hidden", "true")
-          .class(CARD_MARK)
-          .children(
-            Icon(h, Heart, { class: "fill-destructive text-destructive" })
-          )
-    );
-
-const footer = (h: H) =>
-  h.div
-    .attr("data-card-footer", "")
-    .class(
-      "border-border/80 flex h-10 min-w-0 items-center gap-2 border-t pr-2 pl-3"
-    );
-
-const footerText = (h: H, title: string, detail: string | null) => [
-  h.p
-    .attr("dir", "auto")
-    .class("min-w-0 flex-1 truncate text-[13px] leading-snug font-medium")
-    .children(title),
-  detail &&
-    h.span
-      .class("text-muted-foreground shrink-0 text-xs tabular-nums")
-      .children(detail),
-];
-
-const FALLBACK_PREVIEW = "bg-muted flex flex-col items-center justify-center";
-
-const documentPage = (h: H, body: Body<"Document">, tileMarks: TileMarks) =>
-  h.div.class(CARD_FRAME).children(
-    body.picture
-      ? h.div
-          .class(CARD_PREVIEW, "bg-muted flex items-end justify-center pt-4")
-          .children(
-            h.div
-              .class(
-                "relative w-[50%] overflow-hidden rounded-t-[4px] bg-white shadow-[0_10px_30px_-10px_rgb(0_0_0/0.35),0_0_0_1px_rgb(0_0_0/0.06)]"
-              )
-              .style({ aspectRatio: String(body.ratio) })
-              .children(
-                picture(h, body.picture, pictureFailed, {
-                  fade: false,
-                  fit: "object-top",
-                })
-              )
-          )
-      : h.div.class(CARD_PREVIEW, FALLBACK_PREVIEW, "gap-2").children(
-          Icon(h, File, {
-            class: "text-muted-foreground size-9",
-            strokeWidth: 1.5,
-          }),
-          body.format &&
-            h.span
-              .class("text-foreground/70 text-xs font-semibold tracking-wide")
-              .children(body.format)
-        ),
-    footer(h).children(
-      Icon(h, File, { class: "text-muted-foreground size-4" }),
-      footerText(h, body.title, body.format),
-      marks(h, tileMarks)
-    )
-  );
-
-const link = (
-  h: H,
-  body: Body<"Link">,
-  tileMarks: TileMarks,
-  failedIcon: string | null
-) => {
-  const { match, site } = body;
-  const siteIcon = (size: string) =>
-    site &&
-    (site.icon && site.icon !== failedIcon
-      ? h.img
-          .attrs({
-            alt: "",
-            decoding: "async",
-            height: "14",
-            loading: "lazy",
-            src: site.icon,
-            width: "14",
-          })
-          .class("shrink-0", size)
-          .on("error", IconFailed.make({ icon: site.icon }))
-      : Icon(h, Globe, { class: `text-muted-foreground shrink-0 ${size}` }));
-  return h.div.class(CARD_FRAME).children(
-    body.picture
-      ? h.div
-          .class(
-            CARD_PREVIEW,
-            "card-grid:aspect-(--link-image-ratio) bg-(--tile-color,transparent)"
-          )
-          .style({ "--link-image-ratio": String(body.ratio) })
-          .children(
-            picture(h, body.picture, pictureFailed, {
-              fit: body.wide ? "object-center" : "object-top",
-            })
-          )
-      : h.div
-          .class(CARD_PREVIEW, FALLBACK_PREVIEW, "gap-2.5 p-4")
-          .children(
-            site && [
-              siteIcon("size-10 rounded-[10px]"),
-              h.p
-                .attr("dir", "ltr")
-                .class("text-muted-foreground max-w-full truncate text-[13px]")
-                .children(site.host),
-            ]
-          ),
-    match &&
-      h.div
-        .attrs({
-          "aria-label": match.label,
-          "data-highlight-match": "",
-          role: "note",
-        })
-        .class(
-          "border-border/80 text-muted-foreground flex gap-1.5 border-t px-3 py-2 text-xs leading-snug"
-        )
-        .children(
-          Icon(h, match.note ? MessageSquareText : Highlighter, {
-            class: "mt-px size-3.5 shrink-0",
-          }),
-          h.p
-            .attr("dir", "auto")
-            .class("text-foreground/80 line-clamp-2 min-w-0")
-            .children(
-              match.before,
-              h.mark
-                .class("text-foreground rounded-[2px] bg-(--highlight) px-px")
-                .children(match.marked),
-              match.after
-            )
-        ),
-    footer(h).children(
-      siteIcon("size-4 rounded"),
-      footerText(h, body.title, body.price),
-      marks(h, tileMarks)
-    )
-  );
-};
-
-const tile = (
-  h: H,
-  body: TileBody,
-  tileMarks: TileMarks,
-  failedIcon: string | null
-) => {
-  switch (body._tag) {
-    case "Note":
-      return note(h, body);
-    case "Quote":
-      return quote(h, body);
-    case "Palette":
-      return palette(h, body);
-    case "Audio":
-      return audio(h, body);
-    case "Image":
-      return image(h, body);
-    case "Video":
-      return video(h, body);
-    case "Document":
-      return documentPage(h, body, tileMarks);
-    case "Link":
-      return link(h, body, tileMarks, failedIcon);
-    default:
-      return words(h).children(
-        h.p
-          .attr("dir", "auto")
-          .class("line-clamp-5 text-[13px] font-medium break-words")
-          .children(body.body)
-      );
-  }
-};
 
 /**
- * What a card shows in the grid. Links and documents name themselves in a
- * footer, which holds their marks; other cards wear them in the corner.
+ * What a card shows, wherever its tile stands. A picture that won't load
+ * asks for a fresh signed URL once; a link then tries its screenshot.
  */
 export const CardTile = Html.component({
   name: "CardTile",
-  props: Schema.Struct({ body: TileBody, marks: TileMarks }),
-  model: Schema.Struct({ failedIcon: text }),
-  message: Message,
-  events: PictureFailed,
-}).make({
-  init: () => ({ failedIcon: null }),
-  update: {
-    IconFailed: ($, { icon }) => $.evolve({ failedIcon: icon }),
-    PictureFailed: ($, event) => $.emit(event),
+  props: Schema.Struct({
+    card: TileCard,
+    /** Near the top of the page: its picture loads at once. */
+    isPriority: Schema.Boolean,
+    /** Shows whether it's a favorite, or done. */
+    marked: Schema.Boolean,
+    sizes: Schema.String,
+  }),
+  model: Schema.Struct({
+    failedIcon: Schema.NullOr(Schema.String),
+    picture: Media,
+    strip: Media,
+    useScreenshot: Schema.Boolean,
+  }),
+  message: TileMessage,
+  reads: {
+    i18n: I18n,
+    markdown: {
+      provider: MarkdownReader,
+      select: (_model, { card }) => !card.tileText,
+    },
   },
-  view: (h, { failedIcon }) => {
-    const { body, marks: tileMarks } = h.props;
-    const hasFooter = body._tag === "Link" || body._tag === "Document";
-    return h.div
-      .class("contents")
-      .children(
-        tile(h, body, tileMarks, failedIcon),
-        !hasFooter &&
-          (tileMarks.done || tileMarks.favorited) &&
-          h.div
-            .class("pointer-events-none absolute right-2 bottom-2 z-10")
-            .children(marks(h, tileMarks))
-      );
+}).make({
+  init: ($) => start($.props.card),
+  // A card whose picture changed gets to try again.
+  onPropsChange: ({ card }, previous) =>
+    card === previous.card || keyOf(card) === keyOf(previous.card)
+      ? undefined
+      : { _tag: "SourceChanged" },
+  update: ($, message) => {
+    const { card } = $.props;
+    const { picture, strip, useScreenshot } = $.model;
+    const failed = (url: string) => {
+      const screenshot = card.screenshotUrl;
+      return card.type === "link" &&
+        !useScreenshot &&
+        screenshot &&
+        url !== screenshot
+        ? $.evolve({
+            picture: mediaOf(pictureOf(card, true).src),
+            useScreenshot: true,
+          })
+        : $.evolve({ picture: { ...picture, failed: true } });
+    };
+    switch (message._tag) {
+      case "SourceChanged":
+        return start(card);
+      case "IconFailed":
+        return $.evolve({ failedIcon: message.icon });
+      case "Refreshed": {
+        const { failedUrl, url } = message;
+        if (failedUrl === strip.src) {
+          return $.evolve({ strip: refreshed(strip, message) });
+        }
+        if (!picture.retried || picture.given === null) {
+          return $.model;
+        }
+        return url
+          ? $.evolve({ picture: { ...picture, src: url } })
+          : failed(failedUrl);
+      }
+      default: {
+        const { url } = message;
+        const isStrip = url === strip.src;
+        // The URL that failed can be one of the `srcset`, not `src`.
+        const media = { ...(isStrip ? strip : picture), src: url };
+        if (!refreshable(media, isOptimisticCard(card.id) ? null : card.id)) {
+          return isStrip ? $.model : failed(url);
+        }
+        const retried = isStrip
+          ? $.evolve({ strip: { ...strip, retried: true } })
+          : $.evolve({ picture: { ...picture, retried: true } });
+        return retried.run(RefreshMedia.make({ cardId: card.id, url }));
+      }
+    }
+  },
+  view: (h, { failedIcon, picture, strip, useScreenshot }) => {
+    const { card, isPriority, marked, sizes } = h.props;
+    const { t } = h.reads.i18n;
+    const source = pictureOf(card, useScreenshot);
+    const { content, tileText, type } = card;
+    const words =
+      tileText ??
+      (h.reads.markdown
+        ? (h.reads.markdown.cardTileText({ content, type }) ?? {})
+        : roughTileText({ content, type }));
+    const body = tileBody({
+      card,
+      isPriority,
+      linkImage: linkImageOf(card, useScreenshot),
+      linkTitle: linkCardTitle(card, t("lib.linkTitle")),
+      media: picture.failed
+        ? { src: null }
+        : {
+            src: picture.src ?? undefined,
+            // A fresh URL replaces the ones signed alongside the first.
+            srcSet: picture.src === source.src ? source.srcSet : undefined,
+          },
+      sizes,
+      stripUrl: strip.src ?? undefined,
+      t: {
+        body: t("cards.body"),
+        match: t("cards.highlightMatch"),
+        previews: t("cards.previews"),
+      },
+      words,
+    });
+    return drawTile(
+      h,
+      body,
+      {
+        done:
+          marked && card.completedAt
+            ? t("cards")("link.markedAs", {
+                verb: doneActionLabel(card.linkCategory),
+              })
+            : null,
+        favorited: marked && Boolean(card.isFavorited),
+      },
+      failedIcon
+    );
   },
 });

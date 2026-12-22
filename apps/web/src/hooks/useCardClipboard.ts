@@ -6,7 +6,7 @@ import { useCallback } from "react";
 import { isOptimisticCard } from "@/components/cards/types";
 import { toast } from "@/components/ui/toast";
 import { appCall } from "@/lib/appApi";
-import { useAppStore } from "@/lib/appStore";
+import { type AppStore, useAppStore } from "@/lib/appStore";
 import {
   type CopyableCard as CardToCopy,
   cardCopyKind,
@@ -230,7 +230,7 @@ export function useCardClipboard(options: CopyCardContentOptions = {}) {
   return { handleCopyImage };
 }
 
-interface CopyableCard extends CardToCopy {
+export interface CopyableCard extends CardToCopy {
   contentIsExcerpt?: boolean;
   fileUrl?: string | null;
   id: string;
@@ -243,48 +243,58 @@ const originalFileUrl = (cardId: string) =>
     ({ url }) => url
   );
 
+const copyCardImage = (card: CopyableCard, options: CopyCardContentOptions) =>
+  copyCardContentToClipboard(
+    resolveImageCopyUrl({
+      cardId: card.id,
+      fallbackUrl: card.fileUrl ?? card.thumbnailUrl ?? "",
+      fileUrl: originalFileUrl,
+      saved: !isOptimisticCard(card.id),
+    }),
+    true,
+    options
+  );
+
+/** Copies what a card is: its picture, its link or its words. */
+export const copyCard = (
+  store: AppStore,
+  card: CopyableCard,
+  options: CopyCardContentOptions
+): Effect.Effect<void> =>
+  Effect.suspend(() => {
+    const kind = cardCopyKind(card);
+    if (kind === "image") {
+      return copyCardImage(card, options);
+    }
+    const text =
+      card.contentIsExcerpt && kind === "text"
+        ? store
+            .ensureQueryData(cardQueries.byUrlId({ id: card.id }))
+            .pipe(
+              Effect.flatMap((detail) =>
+                detail
+                  ? Effect.succeed(cardCopyText(detail))
+                  : Effect.fail(
+                      new ClipboardRefused({ cause: "Card unavailable" })
+                    )
+              )
+            )
+        : cardCopyText(card);
+    return text
+      ? copyCardContentToClipboard(text, false, options)
+      : Effect.void;
+  });
+
 export function useCopyCard() {
   const store = useAppStore();
-  const { handleCopyImage } = useCardClipboard();
+  const t = useTranslations("hooks.clipboard");
   const copyImage = useCallback(
-    (card: CopyableCard) => {
-      handleCopyImage(
-        resolveImageCopyUrl({
-          cardId: card.id,
-          fallbackUrl: card.fileUrl ?? card.thumbnailUrl ?? "",
-          fileUrl: originalFileUrl,
-          saved: !isOptimisticCard(card.id),
-        }),
-        true
-      );
-    },
-    [handleCopyImage]
+    (card: CopyableCard) => fire(copyCardImage(card, { t })),
+    [t]
   );
   const copy = useCallback(
-    (card: CopyableCard) => {
-      if (cardCopyKind(card) === "image") {
-        copyImage(card);
-        return;
-      }
-      const text =
-        card.contentIsExcerpt && cardCopyKind(card) === "text"
-          ? store
-              .ensureQueryData(cardQueries.byUrlId({ id: card.id }))
-              .pipe(
-                Effect.flatMap((detail) =>
-                  detail
-                    ? Effect.succeed(cardCopyText(detail))
-                    : Effect.fail(
-                        new ClipboardRefused({ cause: "Card unavailable" })
-                      )
-                )
-              )
-          : cardCopyText(card);
-      if (text) {
-        handleCopyImage(text, false);
-      }
-    },
-    [copyImage, handleCopyImage, store]
+    (card: CopyableCard) => fire(copyCard(store, card, { t })),
+    [store, t]
   );
   return { copy, copyImage };
 }

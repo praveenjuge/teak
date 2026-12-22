@@ -1,4 +1,3 @@
-import { useState } from "react";
 import type { CardWithUrls } from "./types";
 
 interface ImageSize {
@@ -63,24 +62,4 @@ export function resolveLinkCardImage(
     return screenshot;
   }
   return useScreenshot ? screenshot : (primary ?? screenshot);
-}
-
-export function useLinkCardImage(card: CardWithUrls): {
-  image: LinkCardImage | undefined;
-  onImageError: (failedUrl: string) => void;
-} {
-  const [useScreenshot, setUseScreenshot] = useState(false);
-  const image =
-    card.type === "link"
-      ? resolveLinkCardImage(card, useScreenshot)
-      : undefined;
-  const screenshotUrl = stringOrUndefined(card.screenshotUrl);
-
-  const onImageError = (failedUrl: string) => {
-    if (!useScreenshot && screenshotUrl && failedUrl !== screenshotUrl) {
-      setUseScreenshot(true);
-    }
-  };
-
-  return { image, onImageError };
 }

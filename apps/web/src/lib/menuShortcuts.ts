@@ -1,5 +1,3 @@
-import type { KeyboardEvent } from "react";
-
 const DELETE_KEYS = new Set(["backspace", "delete"]);
 
 /**
@@ -36,14 +34,19 @@ export function matchesMenuShortcut(
  * runs this on keydown: a key that matches an item's `aria-keyshortcuts`
  * picks that item, which runs it and closes the menu.
  */
-export function runMenuItemShortcut(event: KeyboardEvent<HTMLElement>) {
-  if (event.defaultPrevented) {
+export function runMenuItemShortcut(
+  event: Parameters<typeof matchesMenuShortcut>[1] &
+    Pick<
+      globalThis.KeyboardEvent,
+      "defaultPrevented" | "preventDefault" | "repeat" | "stopPropagation"
+    > & { readonly currentTarget: EventTarget | null },
+  menu = event.currentTarget
+) {
+  if (event.defaultPrevented || !(menu instanceof Element)) {
     return;
   }
   const item = Array.from(
-    event.currentTarget.querySelectorAll<HTMLElement>(
-      '[role^="menuitem"][aria-keyshortcuts]'
-    )
+    menu.querySelectorAll<HTMLElement>('[role^="menuitem"][aria-keyshortcuts]')
   ).find((candidate) =>
     matchesMenuShortcut(
       candidate.getAttribute("aria-keyshortcuts") ?? "",
