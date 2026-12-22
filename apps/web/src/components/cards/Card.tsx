@@ -1,7 +1,7 @@
 import { memo } from "react";
 import { EffectView } from "@/components/ui/EffectView";
 import { GRID_CARD_ACTIONS } from "../../lib/cardActions";
-import { useGridTileSizes } from "../media/gridTileWidth";
+import { tileSizes } from "../media/gridTileWidth";
 import { GridCard, type GridCardEvent } from "./GridCard";
 import type { CardProps } from "./types";
 
@@ -20,7 +20,6 @@ export const Card = memo(function Card({
   nativeDrag = true,
   onRemoveFromFolder,
 }: CardProps) {
-  const sizes = useGridTileSizes();
   return (
     <EffectView
       component={GridCard}
@@ -50,7 +49,7 @@ export const Card = memo(function Card({
         isPriority,
         selected: isSelected,
         selecting: isSelectionMode,
-        sizes,
+        sizes: tileSizes(0),
         tabStop: isTabStop,
       }}
     />
