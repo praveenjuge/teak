@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from "@teak/effect-test";
 import { Effect } from "effect";
 import worker, { type Env } from "./index";
 import type { FilesOpsEnv } from "./ops";
+import { isServerFault } from "./telemetry";
 import { handleOp, opCall, TEST_SECRET as SECRET } from "./test/opsHarness";
 import { withObjectGates } from "./test/testsupport";
 
@@ -149,4 +150,18 @@ describe("core worker error reporting", () => {
         ]);
       })
   );
+
+  it("PostHog being slow to take the apps' traces isn't a fault here", () => {
+    const fault = (path: string, status: number) =>
+      isServerFault(
+        new Request(`https://teakvault.com${path}`, { method: "POST" }),
+        new Response(null, { status })
+      );
+
+    expect(fault("/api/otlp/v1/traces", 504)).toBe(false);
+    expect(fault("/api/otlp/v1/metrics", 502)).toBe(false);
+    expect(fault("/api/otlp/v1/traces", 500)).toBe(true);
+    expect(fault("/api/v1/cards", 504)).toBe(true);
+    expect(fault("/api/v1/cards", 404)).toBe(false);
+  });
 });

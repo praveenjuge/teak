@@ -67,7 +67,7 @@ import { uuidUnsafe } from "./services/crypto";
 import { restoreStackTraces } from "./startup/quietDefinitions";
 import { fileCacheTag, setFileReadsLookup } from "./storage/fileCache";
 import { handleSignedUpload } from "./storage/upload";
-import { reportServerErrorResponse } from "./telemetry";
+import { isServerFault, reportServerErrorResponse } from "./telemetry";
 import type { BackgroundEnv } from "./workflows/runtime";
 
 export {
@@ -1025,7 +1025,7 @@ export class WebReads extends WorkerEntrypoint<Env> {
               new Request(target, { headers: request.headers, method })
             )
           );
-          if (response.status >= 500) {
+          if (isServerFault(request, response)) {
             yield* fromPromise(() =>
               reportServerErrorResponse(env, ctx, request, response)
             );
@@ -1061,7 +1061,7 @@ const coreWorker = {
           { ...env, BACKEND: backendEdge(env, ctx) },
           ctx
         );
-        if (response.status >= 500) {
+        if (isServerFault(request, response)) {
           yield* fromPromise(() =>
             reportServerErrorResponse(env, ctx, request, response)
           );

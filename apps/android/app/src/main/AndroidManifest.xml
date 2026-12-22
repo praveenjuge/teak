@@ -59,6 +59,17 @@
                 android:resource="@xml/favorites_widget_info" />
         </receiver>
 
+        <!--
+            Glance starts these only from a list widget's service, broadcast or callback actions, and
+            no Teak widget has any. Started without one, as a Xiaomi phone did, they crash the app.
+        -->
+        <activity
+            android:name="androidx.glance.appwidget.action.ActionTrampolineActivity"
+            tools:node="remove" />
+        <activity
+            android:name="androidx.glance.appwidget.action.InvisibleActionTrampolineActivity"
+            tools:node="remove" />
+
         <!-- Uploads use a Hilt worker factory, so WorkManager starts from TeakApplication. -->
         <provider
             android:name="androidx.startup.InitializationProvider"

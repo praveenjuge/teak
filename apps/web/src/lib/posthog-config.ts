@@ -68,6 +68,17 @@ const INJECTED_GLOBAL_PATTERN = /\bwindow\.videoSniffer\b/u;
 const STACKLESS_BROWSER_NOISE =
   /^(?:Script error\.|ResizeObserver loop (?:completed with undelivered notifications|limit exceeded)\.?)$/u;
 
+/**
+ * What to report for a window `error` event, or null for browser noise.
+ * PostHog gives a bare message a stack of its own, so `isNoiseException`
+ * can't tell afterwards that the browser sent none.
+ */
+export const pageError = ({
+  error,
+  message,
+}: Pick<ErrorEvent, "error" | "message">): unknown =>
+  error ?? (STACKLESS_BROWSER_NOISE.test(message) ? null : message);
+
 const REMOVE_CHILD_MESSAGE =
   "Failed to execute 'removeChild' on 'Node': The node to be removed is not a child of this node.";
 
