@@ -11,9 +11,8 @@ const { cardQueries } = await import("@/lib/queries/cards");
 const { folderQueries } = await import("@/lib/queries/folders");
 const { CardsScreen } = await import("../CardsScreen");
 const { libraryUrlProps } = await import("./helpers/libraryUrl");
-const { ComposerProvider } = await import(
-  "../../components/forms/ComposerProvider"
-);
+const { runComposer } = await import("../../components/forms/composerState");
+const { Running } = await import("@/__tests__/helpers/Running");
 
 afterAll(async () => {
   await GlobalRegistrator.unregister();
@@ -51,7 +50,7 @@ async function renderArchive(
   return renderToString(
     <TestRouter router={testRouter("/archive")}>
       <transport.Provider>
-        <ComposerProvider>
+        <Running effect={runComposer}>
           <CardsScreen
             {...libraryUrlProps()}
             onCloseCard={() => undefined}
@@ -59,7 +58,7 @@ async function renderArchive(
             selectedCardId={null}
             view="archive"
           />
-        </ComposerProvider>
+        </Running>
       </transport.Provider>
     </TestRouter>
   );

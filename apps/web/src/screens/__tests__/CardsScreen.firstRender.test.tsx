@@ -12,9 +12,8 @@ const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
 const transport = await createAppTransport();
 const { CardsScreen } = await import("../CardsScreen");
 const { libraryUrlProps } = await import("./helpers/libraryUrl");
-const { ComposerProvider } = await import(
-  "../../components/forms/ComposerProvider"
-);
+const { runComposer } = await import("../../components/forms/composerState");
+const { Running } = await import("@/__tests__/helpers/Running");
 
 function SignedInLibrary() {
   return (
@@ -67,9 +66,9 @@ test("goes from loading to the cards without showing an empty library", async ()
     root?.render(
       <TestRouter>
         <transport.Provider>
-          <ComposerProvider>
+          <Running effect={runComposer}>
             <SignedInLibrary />
-          </ComposerProvider>
+          </Running>
         </transport.Provider>
       </TestRouter>
     )

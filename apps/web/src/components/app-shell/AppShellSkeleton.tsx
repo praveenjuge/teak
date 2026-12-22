@@ -1,4 +1,5 @@
-import { AppSidebarSkeleton } from "@/components/sidebar";
+import { SidebarPanel } from "@/components/sidebar/SidebarPanel";
+import { EffectView } from "@/components/ui/EffectView";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { PathPageSkeleton } from "./PathPageSkeleton";
 
@@ -11,7 +12,7 @@ export function AppShellSkeleton({
 }) {
   return (
     <SidebarProvider defaultOpen={defaultOpen} defaultWidth={defaultWidth}>
-      <AppSidebarSkeleton />
+      <EffectView component={SidebarPanel} props={{ add: null }} />
       <SidebarInset>
         <div
           className="mx-auto w-full max-w-7xl px-4 pb-10"

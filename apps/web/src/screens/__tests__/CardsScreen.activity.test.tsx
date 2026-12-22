@@ -11,9 +11,8 @@ const { createRoot } = await import("react-dom/client");
 const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
 const { CardsScreen } = await import("../CardsScreen");
 const { libraryUrlProps } = await import("./helpers/libraryUrl");
-const { ComposerProvider } = await import(
-  "../../components/forms/ComposerProvider"
-);
+const { runComposer } = await import("../../components/forms/composerState");
+const { Running } = await import("@/__tests__/helpers/Running");
 const { parseSearchUrlState } = await import("../../lib/searchUrlState");
 type SearchUrlState = import("../../lib/searchUrlState").SearchUrlState;
 
@@ -41,7 +40,7 @@ test("a library revealed on a new URL never writes its old search back", async (
   const writes: SearchUrlState[] = [];
   const library = (mode: "hidden" | "visible", query: string) => (
     <transport.Provider>
-      <ComposerProvider>
+      <Running effect={runComposer}>
         <Activity mode={mode}>
           <CardsScreen
             {...libraryUrlProps()}
@@ -60,7 +59,7 @@ test("a library revealed on a new URL never writes its old search back", async (
             view="all"
           />
         </Activity>
-      </ComposerProvider>
+      </Running>
     </transport.Provider>
   );
 

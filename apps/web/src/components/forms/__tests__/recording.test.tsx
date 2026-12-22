@@ -21,7 +21,10 @@ mock.module("@/lib/upload/fileUploads", () => ({
 }));
 const { act } = await import("react");
 const { createRoot } = await import("react-dom/client");
-const { AddCardProvider } = await import("../AddCardActions");
+const { addCardServices } = await import("../addCardServices");
+const { ShellOverlays } = await import("@/components/app-shell/ShellOverlays");
+const { EffectView } = await import("@/components/ui/EffectView");
+const { Running } = await import("@/__tests__/helpers/Running");
 await import("../RecordingDialog");
 const { runLibraryCommand } = await import("@/lib/libraryCommands");
 const pressRecordAudio = () =>
@@ -76,9 +79,9 @@ beforeEach(async () => {
     root?.render(
       <TestRouter>
         <transport.Provider>
-          <AddCardProvider>
-            <span />
-          </AddCardProvider>
+          <Running effect={addCardServices}>
+            <EffectView component={ShellOverlays} props={{}} />
+          </Running>
         </transport.Provider>
       </TestRouter>
     )

@@ -20,6 +20,7 @@ const { TestRouter, testRouter } = await import("@/__tests__/helpers/router");
 const { SidebarProvider } = await import("@/components/ui/sidebar");
 const { routerAtom } = await import("@/lib/routerAtom");
 const { AppSidebar } = await import("../AppSidebar");
+const { EffectView } = await import("@/components/ui/EffectView");
 
 let root: Root | undefined;
 afterEach(async () => {
@@ -56,7 +57,7 @@ const render = async (path: string, answer: unknown, open = true) => {
         <TestRouter router={router}>
           <SidebarProvider defaultOpen={open}>
             <a href="/">Everything</a>
-            <AppSidebar />
+            <EffectView component={AppSidebar} props={{}} />
           </SidebarProvider>
         </TestRouter>
       </transport.Provider>

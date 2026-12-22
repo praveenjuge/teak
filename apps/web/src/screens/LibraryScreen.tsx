@@ -1,5 +1,6 @@
 import { Effect } from "effect";
-import { useComposerRequests } from "@/components/forms";
+import { addSharedText, requestFocus } from "@/components/forms/composerState";
+import { useAppFire } from "@/lib/appStore/useAppEffects";
 import { useScoped } from "@/lib/scoped";
 import { useCardQueryParamState } from "../hooks/useCardQueryParamState";
 import { useLibraryUrl } from "../hooks/useLibraryUrl";
@@ -14,16 +15,16 @@ export function LibraryScreen({
   view?: LibraryView;
 }) {
   const url = useLibraryUrl({ folderId });
-  const composer = useComposerRequests();
+  const fire = useAppFire();
   const { composerDraft, focusComposer, onFocusComposerHandled } = url;
   useScoped(
     () =>
       Effect.sync(() => {
         if (composerDraft) {
-          composer.addSharedText(composerDraft);
+          fire(addSharedText(composerDraft));
         }
       }),
-    [composer, composerDraft]
+    [fire, composerDraft]
   );
   // Clearing the one-shot URL can remount the composer. Focus the
   // destination after that navigation has committed.
@@ -31,10 +32,10 @@ export function LibraryScreen({
     () =>
       focusComposer
         ? Effect.promise(onFocusComposerHandled).pipe(
-            Effect.andThen(Effect.sync(composer.requestFocus))
+            Effect.andThen(Effect.sync(() => fire(requestFocus)))
           )
         : Effect.void,
-    [composer, focusComposer, onFocusComposerHandled]
+    [fire, focusComposer, onFocusComposerHandled]
   );
   const { selectedCardId, openCard, closeCard, switchCard } =
     useCardQueryParamState(url);

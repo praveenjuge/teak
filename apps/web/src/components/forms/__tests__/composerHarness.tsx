@@ -20,7 +20,8 @@ export async function mountComposer(transport: Transport): Promise<Root> {
   const { createRoot } = await import("react-dom/client");
   const { EffectView } = await import("@/components/ui/EffectView");
   const { Composer } = await import("../Composer");
-  const { ComposerProvider } = await import("../ComposerProvider");
+  const { runComposer } = await import("../composerState");
+  const { Running } = await import("@/__tests__/helpers/Running");
   const container = document.createElement("div");
   document.body.append(container);
   const root = createRoot(container);
@@ -28,12 +29,12 @@ export async function mountComposer(transport: Transport): Promise<Root> {
     root.render(
       <TestRouter>
         <transport.Provider>
-          <ComposerProvider>
+          <Running effect={runComposer}>
             <EffectView
               component={Composer}
               props={{ autoFocus: false, onOpenCard: () => undefined }}
             />
-          </ComposerProvider>
+          </Running>
         </transport.Provider>
       </TestRouter>
     )
