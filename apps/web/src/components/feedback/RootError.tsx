@@ -4,15 +4,21 @@ import { captureClientException } from "@teak/shared/clientTelemetry";
 import { Effect } from "effect";
 import { CookieLocaleProvider } from "@/components/providers/LocaleProvider";
 import { StatusScreen } from "@/components/StatusScreen";
+import { EffectView } from "@/components/ui/EffectView";
 import { useScoped } from "@/lib/scoped";
 
 function RootErrorScreen({ retry }: { retry: () => void }) {
   const t = useTranslations();
   return (
-    <StatusScreen
-      action={t("common.tryAgain")}
-      message={t("app.globalError.message")}
-      onAction={retry}
+    <EffectView
+      component={StatusScreen}
+      onEmit={retry}
+      props={{
+        action: t("common.tryAgain"),
+        message: t("app.globalError.message"),
+        role: "alert",
+        secondary: null,
+      }}
     />
   );
 }

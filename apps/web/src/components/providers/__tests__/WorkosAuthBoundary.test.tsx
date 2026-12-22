@@ -66,7 +66,7 @@ async function mount(phase: "checking" | "ready" | "ended" = "ready") {
   await act(() =>
     root?.render(
       <transport.Provider>
-        <WorkosAuthBoundary loading={<p>App frame</p>}>
+        <WorkosAuthBoundary loading={<p>App frame</p>} userId="user_A">
           <p>Vault open</p>
         </WorkosAuthBoundary>
       </transport.Provider>
@@ -194,6 +194,7 @@ test("bootstraps after the backend accepts the session when the server found no 
   // biome-ignore lint/suspicious/noDocumentCookie: the AuthKit callback leaves this cookie, which the boundary reads
   document.cookie = "teak_auth_method=GoogleOAuth";
   await act(() => answerAuth(true));
+  await act(transport.settle);
   expect(ensureCalls().map((call) => call.args)).toEqual([
     { body: { authMethod: "GoogleOAuth", platform: "web" } },
   ]);

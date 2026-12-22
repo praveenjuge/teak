@@ -3,14 +3,14 @@ import * as Html from "effect/ui/html/Html";
 import * as UiSchema from "effect/ui/UiSchema";
 import { Wordmark } from "./ui/brand";
 import { buttonVariants } from "./ui/buttonVariants";
-import { EffectView } from "./ui/EffectView";
 
 const Message = UiSchema.TaggedEnum({
   ClickedAction: {},
   ClickedSecondary: {},
 });
 
-const Status = Html.component({
+/** A full page that says what went wrong and offers one way on. */
+export const StatusScreen = Html.component({
   name: "StatusScreen",
   props: Schema.Struct({
     message: Schema.String,
@@ -56,35 +56,3 @@ const Status = Html.component({
       );
   },
 });
-
-/** A full page that says what went wrong and offers one way on. */
-export function StatusScreen({
-  message,
-  action,
-  onAction,
-  role = "alert",
-  secondary,
-}: {
-  message: string;
-  action: string;
-  onAction: () => void;
-  role?: "alert" | "status";
-  secondary?: { label: string; disabled: boolean; onClick: () => void };
-}) {
-  return (
-    <EffectView
-      component={Status}
-      onEmit={(event) =>
-        event._tag === "ClickedAction" ? onAction() : secondary?.onClick()
-      }
-      props={{
-        message,
-        action,
-        role,
-        secondary: secondary
-          ? { label: secondary.label, disabled: secondary.disabled }
-          : null,
-      }}
-    />
-  );
-}
