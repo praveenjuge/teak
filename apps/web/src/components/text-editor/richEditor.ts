@@ -1,3 +1,4 @@
+import "./editor.css";
 import type { TeakTranslator } from "@teak/i18n";
 import { cardLinkTokenTitle } from "@teak/shared/cardLinks";
 import { isSafeExternalUrl } from "@teak/shared/utils/safeUrl";
@@ -9,6 +10,7 @@ import {
   NodeSelection,
   Plugin,
   PluginKey,
+  Selection,
 } from "@tiptap/pm/state";
 import {
   AddMarkStep,
@@ -74,6 +76,8 @@ export interface RichEditorReports {
 
 export interface RichEditor {
   readonly editor: Editor;
+  /** Focuses now: Tiptap's own command waits a frame. */
+  readonly focusAtEnd: () => void;
   readonly show: (next: RichEditorOptions) => void;
 }
 
@@ -508,6 +512,11 @@ export const attachRichEditor = Effect.fnUntraced(function* (
 
   return {
     editor: instance,
+    focusAtEnd: () => {
+      const { state, view } = instance;
+      view.dispatch(state.tr.setSelection(Selection.atEnd(state.doc)));
+      view.focus();
+    },
     show: (next) => {
       const previous = current;
       current = next;

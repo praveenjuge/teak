@@ -9,7 +9,7 @@ import { ArticleReader, articleReaderState } from "@/components/card-previews";
 import type {
   HighlightJump,
   ReaderHighlightControls,
-} from "@/components/card-previews/ArticleHighlights";
+} from "@/components/card-previews/ArticleReader";
 import { EffectView } from "@/components/ui/EffectView";
 import type { CardHighlightsControl } from "@/hooks/useCardHighlights";
 import type { PaletteColorsControl } from "@/hooks/usePaletteColors";

@@ -9,9 +9,11 @@ import {
   Droplets,
   Folder,
   Globe,
+  ListFilter,
   Parentheses,
   ScanText,
   Sparkles,
+  Split,
   Star,
   Tag,
   TextSearch,
@@ -36,6 +38,13 @@ export const filterIcons = {
   words: TextSearch,
   time: Clock,
   hue: Droplets,
+};
+
+/** The suggestions' icons: a filter's own, plus a bare `type:` and `OR`. */
+export const suggestionIcons = {
+  ...filterIcons,
+  anyType: ListFilter,
+  or: Split,
 };
 
 export const moreFiltersClass =

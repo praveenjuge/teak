@@ -52,6 +52,33 @@ describe("Markdown editor: drafts and saving", {
     ).toHaveText(`${original} edited`);
   });
 
+  test("text typed right before Escape is saved as the card closes", async ({
+    browser,
+    library,
+  }) => {
+    const original = generateTestContent("Quick close");
+    const id = await library.create(original);
+    const dialog = await library.open(id);
+    await getBlockEditor(dialog);
+    await goToEnd(browser, DIALOG_EDITOR);
+    // Escape in the same task as the edit, faster than any two calls from here.
+    await browser.evaluate(() => {
+      document.execCommand("insertText", false, " last");
+      queueMicrotask(() =>
+        document.activeElement?.dispatchEvent(
+          new KeyboardEvent("keydown", {
+            bubbles: true,
+            cancelable: true,
+            key: "Escape",
+          })
+        )
+      );
+      return null;
+    });
+    await expect(dialog).toBeHidden();
+    await expect.poll(() => library.read(id)).toBe(`${original} last`);
+  });
+
   test("rejects oversized ASCII and Unicode edits without losing the draft", async ({
     screen,
     webAccount: _signedIn,

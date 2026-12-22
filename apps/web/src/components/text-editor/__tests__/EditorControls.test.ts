@@ -69,6 +69,29 @@ test("format controls track marks, hold the original selection during a link edi
   expect(host.querySelector("a")?.getAttribute("href")).toBe(
     "https://example.com"
   );
+
+  // Escape before the field has the focus still belongs to the link editor.
+  const key = (init: KeyboardEventInit) => {
+    const event = new KeyboardEvent("keydown", {
+      bubbles: true,
+      cancelable: true,
+      ...init,
+    });
+    editor.view.dom.dispatchEvent(event);
+    return event;
+  };
+  let reachedDialog = false;
+  container.addEventListener("keydown", (event) => {
+    reachedDialog ||= event.key === "Escape";
+  });
+  editor.commands.setTextSelection({ from: 7, to: 13 });
+  key({ ctrlKey: true, key: "k" });
+  expect(key({ key: "Escape" }).defaultPrevented).toBe(true);
+  expect(reachedDialog).toBe(false);
+  await window.happyDOM.waitUntilComplete();
+  expect(host.querySelector("input")).toBeNull();
+  key({ key: "Escape" });
+  expect(reachedDialog).toBe(true);
   close();
   expect(host.querySelector("[role=toolbar]")).toBeNull();
   editor.destroy();

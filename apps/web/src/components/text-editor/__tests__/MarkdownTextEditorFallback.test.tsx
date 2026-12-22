@@ -1,19 +1,18 @@
 import { afterEach, describe, expect, mock, test } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
+import { Effect } from "effect";
 import type { Root } from "react-dom/client";
 
 GlobalRegistrator.register({ url: "http://localhost:3000" });
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
-mock.module("../LoadedMarkdownTextEditor", () => ({
-  default: () => {
-    throw new Promise(() => undefined);
-  },
+mock.module("../richEditorLater", () => ({
+  loadedRichEditor: () => null,
+  richEditor: Effect.never,
 }));
 const { act, useState } = await import("react");
 const { createRoot } = await import("react-dom/client");
 const { MarkdownTextEditor } = await import("../MarkdownTextEditor");
-const { Effect } = await import("effect");
 const { markdownTools } = await import("@/lib/markdownLater");
 
 let root: Root | undefined;
@@ -58,6 +57,18 @@ function type(textarea: HTMLTextAreaElement, text: string) {
     setValue?.call(textarea, text);
     textarea.dispatchEvent(new Event("input", { bubbles: true }));
   });
+}
+
+function press(textarea: HTMLTextAreaElement, init: KeyboardEventInit) {
+  const event = new KeyboardEvent("keydown", {
+    bubbles: true,
+    cancelable: true,
+    ...init,
+  });
+  act(() => {
+    textarea.dispatchEvent(event);
+  });
+  return event.defaultPrevented;
 }
 
 describe("the editor while it loads", () => {
@@ -132,5 +143,49 @@ describe("the editor while it loads", () => {
     type(textarea, "x".repeat(512 * 1024 + 1));
     expect(onLimitExceeded).toHaveBeenCalledTimes(1);
     expect(onChange).not.toHaveBeenCalled();
+  });
+
+  test("saves and opens full screen from the keyboard", () => {
+    const onSaveShortcut = mock(() => undefined);
+    const onOpenFullScreen = mock(() => undefined);
+    const { textarea } = renderEditor({ onOpenFullScreen, onSaveShortcut });
+    expect(press(textarea, { ctrlKey: true, key: "Enter" })).toBe(true);
+    expect(onSaveShortcut).toHaveBeenCalledTimes(1);
+    expect(press(textarea, { ctrlKey: true, key: "e" })).toBe(true);
+    expect(onOpenFullScreen).toHaveBeenCalledTimes(1);
+    expect(press(textarea, { key: "Enter" })).toBe(false);
+  });
+
+  test("Escape leaves the field only where the owner asks for it", async () => {
+    const { textarea } = renderEditor({ blurOnEscape: true });
+    act(() => textarea.focus());
+    expect(press(textarea, { key: "Escape" })).toBe(true);
+    await act(() => window.happyDOM.waitUntilComplete());
+    expect(document.activeElement).not.toBe(textarea);
+    const { textarea: plain } = renderEditor();
+    expect(press(plain, { key: "Escape" })).toBe(false);
+  });
+
+  test("a late answer to an edit keeps what was typed since", async () => {
+    let answer: (value: string) => void = () => undefined;
+    function Slow() {
+      const [note, setNote] = useState("");
+      answer = setNote;
+      return <MarkdownTextEditor onChange={() => undefined} value={note} />;
+    }
+    const container = document.body.appendChild(document.createElement("div"));
+    root = createRoot(container);
+    act(() => root?.render(<Slow />));
+    const textarea = container.querySelector("textarea");
+    if (!textarea) {
+      throw new Error("No stand-in textarea");
+    }
+    type(textarea, "a");
+    type(textarea, "ab");
+    await act(() => answer("a"));
+    expect(textarea.value).toBe("ab");
+    await act(() => answer("ab"));
+    await act(() => answer(""));
+    expect(textarea.value).toBe("");
   });
 });

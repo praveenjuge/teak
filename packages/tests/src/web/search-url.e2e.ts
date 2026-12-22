@@ -217,3 +217,37 @@ test("a search with commas or colons in its address opens", async ({
     .poll(() => paramOf(browser.url(), "q"))
     .toBe("red, oak is:favorite");
 });
+
+// The box is on the page before the code that runs it.
+test("words typed before the search box's code arrives still search", async ({
+  browser,
+  screen,
+  library,
+}) => {
+  const content = "Urlstate avocet early";
+  await library.create(content);
+  await library.create("Urlstate dunlin early");
+  await library.waitForProcessing(library.ids);
+
+  let release: () => void = () => undefined;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let holding = false;
+  await browser.route(/\/assets\/SearchField-[^/]+\.js$/, async (route) => {
+    holding = true;
+    await held;
+    await route.continue();
+  });
+  await gotoApp(browser, "/");
+  await expect.poll(() => holding).toBe(true);
+  const search = screen.getByRole("combobox");
+  await search.fill("avocet");
+  expect(await paramOf(browser.url(), "q")).toBeNull();
+  release();
+  await expect.poll(() => paramOf(browser.url(), "q")).toBe("avocet");
+  await expect(search).toHaveValue("avocet");
+  await expect(
+    screen.getByRole("button", "Urlstate dunlin early", { exact: false })
+  ).toBeHidden();
+});

@@ -1,329 +1,148 @@
 import { useIntlLocale, useTranslations, useUiLocale } from "@teak/i18n/react";
-import type { TimeFilter } from "@teak/shared";
-import type {
-  CardType,
-  ColorHueBucket,
-  VisualStyle,
-} from "@teak/shared/constants";
-import type { SearchSuggestionGroup } from "@teak/shared/search/suggestionHints";
+import type { CardType } from "@teak/shared/constants";
 import { Effect } from "effect";
-import {
-  type FormEvent,
-  type KeyboardEvent,
-  type ReactNode,
-  Suspense,
-  useId,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
-import { type IconNode, ListFilter, Search, Split, X } from "vadivam";
+import { type ReactNode, useId, useMemo, useState } from "react";
+import { flushSync } from "react-dom";
+import { Search } from "vadivam";
 import { Button } from "@/components/ui/button";
+import { effectIsland } from "@/components/ui/EffectIsland";
 import { IconSvg } from "@/components/ui/IconSvg";
-import { Input } from "@/components/ui/input";
-import { Kbd } from "@/components/ui/kbd";
-import { useAdoptTypedValue } from "@/hooks/useAdoptTypedValue";
 import { useIsMobile } from "@/hooks/useIsMobile";
-import {
-  isImeComposing,
-  LIBRARY_SEARCH_ATTRIBUTE,
-} from "@/lib/keyboardShortcuts";
-import { lazyWithPreload } from "@/lib/lazyWithPreload";
-import { useScoped } from "@/lib/scoped";
-import { timeFilterLabel } from "@/lib/timeFilterLabel";
 import { cn } from "@/lib/utils";
-import { cardTypeIcon } from "../../lib/cardTypes";
-import {
-  type LibrarySort,
-  MAX_URL_SEARCH_LENGTH,
-} from "../../lib/searchUrlState";
+import type { LibrarySort } from "../../lib/searchUrlState";
 import { PageHeader } from "../app-shell/PageHeader";
-import { type FilterChip, filterIcons, moreFiltersClass } from "./filterChips";
+import { useSmartQueryChips } from "../folders/useSmartQueryChips";
+import type { FilterChip, suggestionIcons } from "./filterChips";
+import { type SearchFilters, searchFilterChips } from "./searchFilterChips";
 import {
   buildSearchSuggestions,
   continuesOperator,
   currentSearchToken,
-  describeKeywordChip,
-  describeQualifierChip,
   type SearchSuggestion,
   type SearchSuggestionSources,
   searchSuggestionGroupLabel,
 } from "./searchSuggestions";
 import { ReshuffleButton, ViewMenu } from "./ViewMenu";
 
-export interface SearchBarProps {
+export interface SearchBarProps extends SearchFilters {
   canSortByRelevance?: boolean;
-  filterTags: CardType[];
   HeaderActions?: ReactNode;
-  hexFilters: string[];
-  hueFilters: ColorHueBucket[];
-  keywordTags: string[];
   leading?: ReactNode;
-  lockedChips?: ReactNode;
+  /** A smart folder's own search, shown before the chips and never removable. */
+  lockedQuery?: { folderNames?: ReadonlySet<string>; query: string };
   onActivate?: () => void;
   onAddQualifier?: (qualifier: string) => void;
+  onBackspace: () => void;
   onClearAll: () => void;
-  onKeyDown: (e: React.KeyboardEvent<HTMLInputElement>) => void;
-  onRemoveFilter: (filter: CardType) => void;
-  onRemoveHexFilter: (hex: string) => void;
-  onRemoveHueFilter: (hue: ColorHueBucket) => void;
-  onRemoveKeyword: (keyword: string) => void;
-  onRemoveQualifier?: (qualifier: string) => void;
-  onRemoveStyleFilter: (style: VisualStyle) => void;
-  onRemoveTagFilter?: () => void;
-  onRemoveTimeFilter: () => void;
+  onEnter: () => void;
   onReshuffle?: () => void;
   onSaveSearch?: () => void;
   onSearchChange: (value: string) => void;
   onSortChange?: (sort: LibrarySort) => void;
   onToggleFilter?: (filter: CardType) => void;
   placeholder?: string;
-  qualifierChips?: string[];
   revisit?: "empty" | "ready";
   searchQuery: string;
-  similarAnchorTitle?: string;
   sort?: LibrarySort;
-  styleFilters: VisualStyle[];
   suggestionSources?: SearchSuggestionSources;
-  tagFilter?: string;
-  timeFilter?: TimeFilter | null;
   title?: ReactNode;
 }
 
-function preventBlur(e: React.MouseEvent) {
-  e.preventDefault();
-}
-
-const suggestionIcon = ({ insert, key, type }: SearchSuggestion): IconNode => {
-  if (type) {
-    return cardTypeIcon(type);
-  }
-  switch (key) {
-    case "OR":
-      return Split;
-    case "type":
-      return ListFilter;
-    case "text":
-      return filterIcons.ocr;
-    case "is": {
-      const state = insert.replace(/^-?is:/, "");
-      return state === "archived" || state === "done" || state === "todo"
-        ? filterIcons[state]
-        : filterIcons.is;
-    }
-    default:
-      return filterIcons[key];
-  }
-};
+const SearchField = effectIsland({
+  load: Effect.map(
+    Effect.tryPromise(() => import("./SearchField")),
+    (module) => module.SearchField
+  ),
+  server:
+    import.meta.env.SSR || process.env.NODE_ENV === "test"
+      ? {
+          component: (await import("./SearchField")).SearchField,
+          html: await import("effect/ui/html/HtmlServer"),
+        }
+      : undefined,
+});
 
 const MAX_INLINE_CHIPS = 3;
 const MAX_INLINE_CHIPS_PHONE = 1;
 
-const VISUAL_STYLE_MESSAGE_KEYS = {
-  abstract: "abstract",
-  cinematic: "cinematic",
-  dark: "dark",
-  illustrative: "illustrative",
-  minimal: "minimal",
-  monochrome: "monochrome",
-  moody: "moody",
-  pastel: "pastel",
-  photographic: "photographic",
-  retro: "retro",
-  surreal: "surreal",
-  vintage: "vintage",
-  vibrant: "vibrant",
-  typographic: "typographic",
-  "3d": "threeD",
-  flat: "flat",
-  geometric: "geometric",
-  "hand-drawn": "handDrawn",
-  futuristic: "futuristic",
-} as const satisfies Record<VisualStyle, string>;
-
-export const searchFieldClassName =
-  "group/search flex h-9 w-full min-w-0 items-center gap-1.5 rounded-lg bg-muted/60 pr-1.5 pl-2.5 ring-1 ring-transparent transition-[background-color,box-shadow] duration-150 hover:bg-muted focus-within:bg-background focus-within:shadow-sm focus-within:ring-border dark:bg-muted/40";
-
-const LoadedFilterMenu = lazyWithPreload(
-  Effect.map(
-    Effect.tryPromise(() => import("./FilterMenu")),
-    (m) => m.FilterMenu
-  )
-);
-
-function MoreFilters({ chips }: { chips: FilterChip[] }) {
-  const [activated, setActivated] = useState(false);
-  const t = useTranslations("search.bar");
-  const label = t("moreFilters", { count: chips.length });
-  const trigger = (
-    <button
-      aria-expanded="false"
-      aria-haspopup="menu"
-      aria-label={label}
-      className={moreFiltersClass}
-      onClick={() => setActivated(true)}
-      onKeyDown={(event) => {
-        if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-          event.preventDefault();
-          setActivated(true);
-        }
-      }}
-      onMouseDown={preventBlur}
-      type="button"
-    >
-      +{chips.length}
-    </button>
-  );
-  return activated ? (
-    <Suspense fallback={trigger}>
-      <LoadedFilterMenu chips={chips} label={label} />
-    </Suspense>
-  ) : (
-    trigger
-  );
-}
-
-function FilterChipButton({ chip }: { chip: FilterChip }) {
-  const t = useTranslations("search.bar");
-  let title = chip.label;
-  if (chip.prefix && chip.excluded) {
-    title = t("chipTitleExcluded", { label: chip.label, prefix: chip.prefix });
-  } else if (chip.prefix) {
-    title = t("chipTitle", { label: chip.label, prefix: chip.prefix });
-  } else if (chip.excluded) {
-    title = t("chipTitleExcludedNoPrefix", { label: chip.label });
+const suggestionIcon = ({
+  insert,
+  key,
+  type,
+}: SearchSuggestion): keyof typeof suggestionIcons => {
+  if (type) {
+    return type;
   }
-  return (
-    <button
-      aria-label={chip.ariaLabel}
-      className={cn(
-        "inline-flex h-6 max-w-80 min-w-12 shrink items-center gap-1 rounded-md px-1.5 text-xs transition-colors [&_svg]:size-3 [&_svg]:shrink-0",
-        chip.dashed
-          ? "text-muted-foreground border border-dashed"
-          : "bg-background text-foreground ring-border/70 hover:bg-accent shadow-xs ring-1"
-      )}
-      onClick={chip.onRemove}
-      onMouseDown={preventBlur}
-      title={title}
-      type="button"
-    >
-      {chip.icon === "hex" ? (
-        <span
-          className="size-3 shrink-0 rounded-full border"
-          style={{ backgroundColor: chip.label }}
-        />
-      ) : (
-        <IconSvg icon={filterIcons[chip.icon]} />
-      )}
-      {chip.prefix ? (
-        <span className="text-muted-foreground shrink-0">{chip.prefix}</span>
-      ) : null}
-      {chip.excluded ? (
-        <span aria-hidden="true" className="text-muted-foreground shrink-0">
-          −
-        </span>
-      ) : null}
-      <span
-        className={cn("truncate", chip.excluded && "text-muted-foreground")}
-        dir="auto"
-      >
-        {chip.label}
-      </span>
-      <IconSvg aria-hidden="true" className="opacity-50" icon={X} />
-    </button>
-  );
-}
-
-// Declarative WebMCP attributes (draft spec:
-// https://webmachinelearning.github.io/webmcp/); browsers without WebMCP
-// ignore them. WebMCP rejects duplicate tool names, so this one must differ
-const webMcpSearchAttributes = {
-  toolname: "teak_search_form",
-  tooldescription:
-    "Fill the Teak search box with a keyword query and submit it. Read-only; shows matching cards in the page.",
-  toolautosubmit: "",
+  switch (key) {
+    case "OR":
+      return "or";
+    case "type":
+      return "anyType";
+    case "text":
+      return "ocr";
+    case "is": {
+      const value = insert.replace(/^-?is:/, "");
+      return value === "archived" || value === "done" || value === "todo"
+        ? value
+        : "is";
+    }
+    default:
+      return key;
+  }
 };
 
-const webMcpQueryAttributes = {
-  toolparamdescription: "Keyword query to filter the user's Teak cards.",
+const chipTitle = (
+  { excluded, label, prefix }: FilterChip,
+  t: ReturnType<typeof useTranslations<"search.bar">>
+): string => {
+  if (prefix) {
+    return t(excluded ? "chipTitleExcluded" : "chipTitle", { label, prefix });
+  }
+  return excluded ? t("chipTitleExcludedNoPrefix", { label }) : label;
 };
 
-export function SearchBar({
-  searchQuery,
-  onSearchChange,
-  onKeyDown,
-  keywordTags,
-  timeFilter,
-  filterTags,
-  styleFilters,
-  hueFilters,
-  hexFilters,
-  onRemoveFilter,
-  onRemoveStyleFilter,
-  onRemoveHueFilter,
-  onRemoveHexFilter,
-  onRemoveKeyword,
-  onRemoveTimeFilter,
-  onRemoveTagFilter,
-  tagFilter,
-  qualifierChips = [],
-  similarAnchorTitle,
-  onActivate,
-  onAddQualifier,
-  onRemoveQualifier,
-  suggestionSources,
-  onClearAll,
-  HeaderActions,
-  leading,
-  lockedChips,
-  placeholder: placeholderProp,
-  sort = "newest",
-  canSortByRelevance,
-  revisit,
-  onSaveSearch,
-  onSortChange,
-  onReshuffle,
-  onToggleFilter,
-  title,
-}: SearchBarProps) {
+export function SearchBar(props: SearchBarProps) {
+  const {
+    canSortByRelevance,
+    filterTags,
+    HeaderActions,
+    leading,
+    lockedQuery,
+    onActivate,
+    onAddQualifier,
+    onBackspace,
+    onClearAll,
+    onEnter,
+    onRemoveFilter,
+    onReshuffle,
+    onSaveSearch,
+    onSearchChange,
+    onSortChange,
+    onToggleFilter,
+    placeholder,
+    revisit,
+    searchQuery,
+    sort = "newest",
+    suggestionSources,
+    title,
+  } = props;
   const t = useTranslations("search");
+  const tBar = useTranslations("search.bar");
   const tc = useTranslations("common");
   const types = useTranslations("cards.types");
   const tDates = useTranslations("search.dates");
   const locale = useIntlLocale();
   const uiLocale = useUiLocale();
-  const placeholder = placeholderProp ?? t("bar.placeholder");
-  const hasAnyFilters =
-    qualifierChips.length > 0 ||
-    keywordTags.length > 0 ||
-    Boolean(tagFilter) ||
-    Boolean(timeFilter) ||
-    filterTags.length > 0 ||
-    styleFilters.length > 0 ||
-    hueFilters.length > 0 ||
-    hexFilters.length > 0;
-
-  const listId = useId();
   const inputId = useId();
-  const inputRef = useRef<HTMLInputElement>(null);
-  useAdoptTypedValue(inputRef, searchQuery, onSearchChange);
-  const [focused, setFocused] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
-  useScoped(
-    () =>
-      Effect.sync(() => {
-        if (mobileOpen) {
-          inputRef.current?.focus();
-        }
-      }),
-    [mobileOpen]
-  );
   const isPhone = useIsMobile();
-  const [dismissedFor, setDismissedFor] = useState<string | null>(null);
-  const [picked, setPicked] = useState<{ index: number; query: string }>({
-    index: -1,
-    query: "",
+  const locked = useSmartQueryChips({
+    className: "max-w-[45%] shrink-0",
+    folderNames: lockedQuery?.folderNames,
+    inline: true,
+    query: lockedQuery?.query ?? "",
   });
+
   const { start: tokenStart, token } = currentSearchToken(searchQuery);
   // OR is offered only after a word in the box: a pill can't be its left
   // side, since Enter turns the box into pills of its own.
@@ -340,23 +159,21 @@ export function SearchBar({
         : { suggestions: [], completingValue: false },
     [afterWord, locale, onAddQualifier, suggestionSources, t, token, types]
   );
-  const open =
-    focused && dismissedFor !== searchQuery && suggestions.length > 0;
-  let active = completingValue ? 0 : -1;
-  if (picked.query === searchQuery) {
-    active = picked.index;
-  }
-  const setActive = (index: number) => setPicked({ index, query: searchQuery });
-  const folderNames = useMemo(
+  const groups = useMemo(
     () =>
-      suggestionSources?.folders
-        ? new Set(
-            suggestionSources.folders.map((folder) =>
-              folder.name.trim().toLowerCase()
-            )
-          )
-        : undefined,
-    [suggestionSources?.folders]
+      [...Map.groupBy(suggestions, ({ group }) => group)].map(
+        ([group, items]) => ({
+          heading: searchSuggestionGroupLabel(group, t),
+          items: items.map((suggestion) => ({
+            complete: suggestion.complete,
+            detail: suggestion.detail,
+            icon: suggestionIcon(suggestion),
+            id: suggestion.id,
+            label: suggestion.label,
+          })),
+        })
+      ),
+    [suggestions, t]
   );
 
   const accept = (suggestion: SearchSuggestion) => {
@@ -371,216 +188,34 @@ export function SearchBar({
     }
   };
 
-  const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (isImeComposing(e)) {
-      return;
-    }
-    if (open && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
-      e.preventDefault();
-      const next = active + (e.key === "ArrowDown" ? 1 : -1);
-      if (next < 0) {
-        setActive(suggestions.length - 1);
-      } else {
-        setActive(next >= suggestions.length ? 0 : next);
-      }
-      return;
-    }
-    if (!open && e.key === "ArrowDown" && suggestions.length > 0) {
-      e.preventDefault();
-      setDismissedFor(null);
-      setActive(0);
-      return;
-    }
-    if (open && e.key === "Enter" && active >= 0) {
-      const suggestion = suggestions[active];
-      if (suggestion) {
-        e.preventDefault();
-        accept(suggestion);
-        return;
-      }
-    }
-    if (open && e.key === "Escape") {
-      e.preventDefault();
-      e.stopPropagation();
-      setDismissedFor(searchQuery);
-      return;
-    }
-    onKeyDown(e);
-  };
-
-  const groups: { name: SearchSuggestionGroup; items: SearchSuggestion[] }[] =
-    [];
-  for (const suggestion of suggestions) {
-    const last = groups[groups.length - 1];
-    if (last?.name === suggestion.group) {
-      last.items.push(suggestion);
-    } else {
-      groups.push({ name: suggestion.group, items: [suggestion] });
-    }
-  }
-  const optionId = (index: number) => `${listId}-option-${index}`;
-
-  const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    const query = new FormData(e.currentTarget).get("q");
-    if (typeof query === "string") {
-      onSearchChange(query);
-    }
-  };
-
-  const chips: FilterChip[] = [];
-  if (tagFilter) {
-    chips.push({
-      ariaLabel: t("bar.removeTagFilter", { tag: tagFilter }),
-      icon: "tag",
-      key: "tag-filter",
-      label: tagFilter,
-      onRemove: () => onRemoveTagFilter?.(),
-    });
-  }
-  for (const chip of qualifierChips) {
-    const described = describeQualifierChip(chip, similarAnchorTitle, t, types);
-    if (!described) {
-      continue;
-    }
-    const { excluded, qualifier, label, title } = described;
-    const unknownFolder =
-      qualifier.key === "folder" &&
-      folderNames !== undefined &&
-      !folderNames.has(qualifier.value.trim().toLowerCase());
-    let icon: FilterChip["icon"];
-    if (qualifier.key === "type") {
-      icon = qualifier.value;
-    } else if (qualifier.key === "text") {
-      icon = "ocr";
-    } else if (
-      qualifier.key === "is" &&
-      (qualifier.value === "archived" ||
-        qualifier.value === "todo" ||
-        qualifier.value === "done")
-    ) {
-      icon = qualifier.value;
-    } else {
-      icon = unknownFolder ? "missing" : qualifier.key;
-    }
-    let ariaLabel = t("bar.removeQualifier", { kind: qualifier.key, label });
-    if (unknownFolder) {
-      ariaLabel = t("bar.removeUnknownFolder", {
-        chip,
-        folder: qualifier.value,
-      });
-    } else if (excluded) {
-      ariaLabel = t("bar.removeExcludedQualifier", {
-        kind: qualifier.key,
-        label,
-      });
-    }
-    chips.push({
-      ariaLabel,
-      dashed: unknownFolder,
-      excluded,
-      icon,
-      key: `qualifier-${chip}`,
-      label: unknownFolder ? t("bar.unknownFolder", { folder: label }) : label,
-      prefix: unknownFolder ? undefined : title,
-      onRemove: () => onRemoveQualifier?.(chip),
-    });
-  }
-  for (const keyword of keywordTags) {
-    const { excluded, group, label, unknownType } =
-      describeKeywordChip(keyword);
-    if (unknownType) {
-      chips.push({
-        ariaLabel: t("bar.removeUnknownType", { chip: keyword }),
-        dashed: true,
-        excluded,
-        icon: "missing",
-        key: `keyword-${keyword}`,
-        label: t("bar.unknownType", { type: unknownType }),
-        onRemove: () => onRemoveKeyword(keyword),
-      });
-      continue;
-    }
-    let icon: FilterChip["icon"] = "words";
-    if (group) {
-      icon = "group";
-    } else if (label.startsWith('"')) {
-      icon = "quote";
-    }
-    chips.push({
-      ariaLabel: excluded
-        ? t("bar.removeExcluded", { label })
-        : t("bar.remove", { label }),
-      excluded,
-      icon,
-      key: `keyword-${keyword}`,
-      label,
-      onRemove: () => onRemoveKeyword(keyword),
-    });
-  }
-  if (timeFilter) {
-    const timeLabel = timeFilterLabel(timeFilter, tDates, {
-      english: uiLocale === "en",
-      locale,
-    });
-    chips.push({
-      ariaLabel: t("bar.remove", { label: timeLabel }),
-      icon: "time",
-      key: "time-filter",
-      label: timeLabel,
-      onRemove: onRemoveTimeFilter,
-    });
-  }
-  for (const filter of filterTags) {
-    const typeLabel = types(filter);
-    chips.push({
-      ariaLabel: t("bar.removeType", { type: typeLabel }),
-      icon: filter,
-      key: `filter-${filter}`,
-      label: typeLabel,
-      onRemove: () => onRemoveFilter(filter),
-    });
-  }
-  for (const style of styleFilters) {
-    const styleLabel = t(`visualStyles.${VISUAL_STYLE_MESSAGE_KEYS[style]}`);
-    chips.push({
-      ariaLabel: t("bar.remove", { label: styleLabel }),
-      icon: "like",
-      key: `style-${style}`,
-      label: styleLabel,
-      onRemove: () => onRemoveStyleFilter(style),
-    });
-  }
-  for (const hue of hueFilters) {
-    const hueLabel = t(`colorHues.${hue}`);
-    chips.push({
-      ariaLabel: t("bar.remove", { label: hueLabel }),
-      icon: "hue",
-      key: `hue-${hue}`,
-      label: hueLabel,
-      onRemove: () => onRemoveHueFilter(hue),
-    });
-  }
-  for (const hex of hexFilters) {
-    chips.push({
-      ariaLabel: t("bar.remove", { label: hex }),
-      icon: "hex",
-      key: `hex-${hex}`,
-      label: hex,
-      onRemove: () => onRemoveHexFilter(hex),
-    });
-  }
+  const folders = suggestionSources?.folders;
+  const folderNames = useMemo(
+    () =>
+      folders && new Set(folders.map(({ name }) => name.trim().toLowerCase())),
+    [folders]
+  );
+  const chips = searchFilterChips(props, {
+    english: uiLocale === "en",
+    folderNames,
+    locale,
+    t,
+    tDates,
+    types,
+  });
+  const chipRows = chips.map((chip) => ({
+    ariaLabel: chip.ariaLabel,
+    dashed: chip.dashed,
+    excluded: chip.excluded,
+    icon: chip.icon,
+    key: chip.key,
+    label: chip.label,
+    prefix: chip.prefix,
+    title: chipTitle(chip, tBar),
+  }));
   const maxInlineChips = isPhone ? MAX_INLINE_CHIPS_PHONE : MAX_INLINE_CHIPS;
-  const inlineChips = chips.slice(0, maxInlineChips);
-  const overflowChips = chips.slice(maxInlineChips);
-  const canClear = hasAnyFilters || searchQuery.length > 0;
+  const overflow = chipRows.slice(maxInlineChips);
+  const canClear = chips.length > 0 || searchQuery.length > 0;
   const fieldShown = mobileOpen || canClear;
-  const hasChips = chips.length > 0 || Boolean(lockedChips);
-
-  const clearAll = () => {
-    onClearAll();
-    onSearchChange("");
-  };
 
   return (
     <PageHeader
@@ -593,7 +228,9 @@ export function SearchBar({
               fieldShown && "hidden"
             )}
             onClick={() => {
-              setMobileOpen(true);
+              // Phones raise the keyboard only for a focus inside the tap.
+              flushSync(() => setMobileOpen(true));
+              document.getElementById(inputId)?.focus();
             }}
             size="icon"
             type="button"
@@ -608,7 +245,7 @@ export function SearchBar({
                 setMobileOpen(false);
                 onSearchChange("");
               }}
-              onMouseDown={preventBlur}
+              onMouseDown={(event) => event.preventDefault()}
               type="button"
               variant="ghost"
             >
@@ -660,154 +297,63 @@ export function SearchBar({
         ) : undefined
       }
     >
-      <form
-        aria-label={t("bar.formLabel")}
+      <div
         className={cn(
-          "relative min-w-0 flex-1",
+          "relative min-h-9 min-w-0 flex-1",
           !fieldShown && "max-sm:hidden"
         )}
-        onSubmit={handleSubmit}
-        {...webMcpSearchAttributes}
       >
-        <label
-          className={searchFieldClassName}
-          data-search-field=""
-          htmlFor={inputId}
-        >
-          <IconSvg
-            aria-hidden="true"
-            className="text-muted-foreground group-focus-within/search:text-foreground size-4 shrink-0"
-            icon={Search}
-          />
-          {lockedChips}
-          {inlineChips.length > 0 && (
-            <div className="flex min-w-0 shrink items-center gap-1 overflow-hidden">
-              {inlineChips.map((chip) => (
-                <FilterChipButton chip={chip} key={chip.key} />
-              ))}
-            </div>
-          )}
-          {overflowChips.length > 0 && <MoreFilters chips={overflowChips} />}
-          <Input
-            aria-activedescendant={
-              open && active >= 0 ? optionId(active) : undefined
+        <SearchField
+          onEmit={(event) => {
+            switch (event._tag) {
+              case "Query":
+                // Before the next key: a field shows only the words its
+                // owner already holds.
+                flushSync(() => onSearchChange(event.value));
+                break;
+              case "Pick": {
+                const picked = suggestions.find(({ id }) => id === event.id);
+                if (picked) {
+                  accept(picked);
+                }
+                break;
+              }
+              case "Remove":
+                chips.find(({ key }) => key === event.key)?.onRemove();
+                break;
+              case "Clear":
+                onClearAll();
+                onSearchChange("");
+                break;
+              case "Enter":
+                onEnter();
+                break;
+              case "Backspace":
+                onBackspace();
+                break;
+              case "Focus":
+                onActivate?.();
+                break;
+              default:
+                break;
             }
-            aria-autocomplete="list"
-            aria-controls={open ? listId : undefined}
-            aria-expanded={open}
-            aria-keyshortcuts="/"
-            aria-label={placeholder}
-            autoCapitalize="off"
-            autoComplete="off"
-            autoCorrect="off"
-            className={cn(
-              "h-full min-w-20 flex-1 rounded-none border-0 bg-transparent px-0.5 text-sm shadow-none focus-visible:ring-0 focus-visible:outline-none dark:bg-transparent [&::-webkit-search-cancel-button]:hidden",
-              hasChips && "max-sm:min-w-10 max-sm:placeholder:text-transparent"
-            )}
-            {...{ [LIBRARY_SEARCH_ATTRIBUTE]: "" }}
-            id={inputId}
-            maxLength={MAX_URL_SEARCH_LENGTH}
-            name="q"
-            onBlur={() => setFocused(false)}
-            onChange={(e) => onSearchChange(e.target.value)}
-            onFocus={() => {
-              setFocused(true);
-              onActivate?.();
-            }}
-            onKeyDown={handleKeyDown}
-            placeholder={placeholder}
-            ref={inputRef}
-            role="combobox"
-            spellCheck={false}
-            type="search"
-            value={searchQuery}
-            {...webMcpQueryAttributes}
-          />
-          {canClear ? (
-            <button
-              aria-label={t("bar.clearAll")}
-              className="text-muted-foreground hover:bg-accent hover:text-foreground flex size-6 shrink-0 items-center justify-center rounded-md"
-              onClick={clearAll}
-              onMouseDown={preventBlur}
-              type="button"
-            >
-              <IconSvg className="size-3.5" icon={X} />
-            </button>
-          ) : (
-            !focused && (
-              <Kbd
-                aria-hidden="true"
-                className="bg-background max-sm:hidden pointer-coarse:hidden"
-              >
-                /
-              </Kbd>
-            )
-          )}
-        </label>
-
-        {open ? (
-          <div
-            aria-label={t("bar.suggestions")}
-            className="fade-in-0 zoom-in-95 animate-in bg-popover text-popover-foreground absolute inset-x-0 top-full z-50 mt-1.5 max-h-80 overflow-y-auto overscroll-contain rounded-lg border p-1 shadow-md duration-100"
-            id={listId}
-            role="listbox"
-          >
-            {groups.map((group) => (
-              // biome-ignore lint/a11y/useSemanticElements: an ARIA listbox groups its options with role="group"
-              <div
-                aria-label={searchSuggestionGroupLabel(group.name, t)}
-                key={group.name}
-                role="group"
-              >
-                <div className="text-muted-foreground px-2 pt-2 pb-1 text-xs font-medium">
-                  {searchSuggestionGroupLabel(group.name, t)}
-                </div>
-                {group.items.map((suggestion) => {
-                  const index = suggestions.indexOf(suggestion);
-                  const isActive = index === active;
-                  return (
-                    // biome-ignore lint/a11y/useFocusableInteractive: combobox options stay unfocused; the input moves through them with aria-activedescendant
-                    // biome-ignore lint/a11y/useKeyWithClickEvents: the input handles the keyboard (arrows and Enter) for every option
-                    <div
-                      aria-selected={isActive}
-                      className={cn(
-                        "flex min-h-9 cursor-default items-center gap-2 rounded-md px-2 py-1.5 text-sm select-none",
-                        isActive && "bg-accent text-accent-foreground"
-                      )}
-                      id={optionId(index)}
-                      key={suggestion.id}
-                      onClick={() => accept(suggestion)}
-                      onMouseDown={preventBlur}
-                      onMouseMove={() => setActive(index)}
-                      role="option"
-                    >
-                      <IconSvg
-                        aria-hidden="true"
-                        className="text-muted-foreground size-4 shrink-0"
-                        icon={suggestionIcon(suggestion)}
-                      />
-                      <span
-                        className={cn(
-                          "min-w-0 flex-1 truncate",
-                          !suggestion.complete && "font-mono text-[13px]"
-                        )}
-                        dir="auto"
-                      >
-                        {suggestion.label}
-                      </span>
-                      {suggestion.detail ? (
-                        <span className="text-muted-foreground min-w-0 shrink truncate text-xs tabular-nums">
-                          {suggestion.detail}
-                        </span>
-                      ) : null}
-                    </div>
-                  );
-                })}
-              </div>
-            ))}
-          </div>
-        ) : null}
-      </form>
+          }}
+          props={{
+            chips: chipRows.slice(0, maxInlineChips),
+            clear: canClear ? tBar("clearAll") : null,
+            completing: completingValue,
+            formLabel: tBar("formLabel"),
+            groups,
+            id: inputId,
+            locked: lockedQuery ? locked : null,
+            overflow,
+            overflowLabel: tBar("moreFilters", { count: overflow.length }),
+            placeholder: placeholder ?? tBar("placeholder"),
+            query: searchQuery,
+            suggestionsLabel: tBar("suggestions"),
+          }}
+        />
+      </div>
     </PageHeader>
   );
 }
