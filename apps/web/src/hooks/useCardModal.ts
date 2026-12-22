@@ -50,6 +50,14 @@ export function getUnsavedUpdates(
     );
 }
 
+type Updates = ReturnType<typeof getUnsavedUpdates>;
+const sameUpdates = (one: Updates, other: Updates) =>
+  one.length === other.length &&
+  one.every(
+    ({ field, value }, index) =>
+      field === other[index]?.field && value === other[index]?.value
+  );
+
 const SAVED_CONFIRMATION_MS = 2000;
 
 export function useCardModal(
@@ -106,10 +114,18 @@ export function useCardModal(
 
   const updateCardField = useUpdateCardField();
 
-  const unsavedUpdates = useMemo(
-    () => (card ? getUnsavedUpdates(card, pendingChanges, savedValues) : []),
-    [card, pendingChanges, savedValues]
-  );
+  // The same edits stay the same list as the card's other details arrive, or
+  // each arrival would autosave them again, also right after a refused save.
+  const unsavedRef = useRef<Updates>([]);
+  const unsavedUpdates = useMemo(() => {
+    const next = card
+      ? getUnsavedUpdates(card, pendingChanges, savedValues)
+      : [];
+    if (!sameUpdates(next, unsavedRef.current)) {
+      unsavedRef.current = next;
+    }
+    return unsavedRef.current;
+  }, [card, pendingChanges, savedValues]);
 
   const hasUnsavedChanges = unsavedUpdates.length > 0;
 

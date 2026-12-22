@@ -58,6 +58,7 @@ export const cardFrame = <M>(
                 .attrs({
                   [CARD_DIALOG_ATTRIBUTE]: busy ? undefined : "",
                   "aria-busy": hiddenIf(busy),
+                  "data-card-frame": "",
                   "data-slot": "dialog-content",
                 })
                 .class(className)
