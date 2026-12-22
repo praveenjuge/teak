@@ -53,10 +53,6 @@ export function useSettingsController({
   const keys = useQuery(
     accountQueries.apiKeys(load.apiKeys ? {} : skipToken)
   ).data;
-  const createKey = useMutation(v1Mutation("createApiKey")).run;
-  const revokeKey = useMutation(v1Mutation("revokeApiKey")).run;
-  const rotateKey = useMutation(v1Mutation("rotateApiKey")).run;
-  const revokeAllKeys = useMutation(v1Mutation("revokeAllApiKeys")).run;
   const connectionUserId = user?.id;
   const devices = useDeviceSessions(
     load.sessions ? connectionUserId : undefined
@@ -136,17 +132,6 @@ export function useSettingsController({
           : Effect.fail(new ExportUnavailable())
       )
     );
-
-  const handleCreateApiKey = (name?: string) =>
-    createKey({ body: { name: name?.trim() || "Default API key" } });
-
-  const handleRevokeApiKey = (keyId: string) =>
-    Effect.asVoid(revokeKey({ params: { keyId } }));
-
-  const handleRevokeAllApiKeys = () => revokeAllKeys({});
-
-  const handleRotateApiKey = (keyId: string) =>
-    rotateKey({ params: { keyId } });
 
   const handleRevokeOAuthConnection = (target: ConnectionTarget) =>
     Effect.suspend(() =>
@@ -238,14 +223,10 @@ export function useSettingsController({
     name: user?.name,
     exportState,
     handleCancelExport,
-    handleCreateApiKey,
     handleCreateCustomerPortal,
     handleDeleteAccount,
     handleDownloadExport,
-    handleRevokeAllApiKeys,
-    handleRevokeApiKey,
     handleRevokeOAuthConnection,
-    handleRotateApiKey,
     handleSignOut,
     handleStartExport,
     hasPremium: user ? user.plan === "pro" : undefined,
