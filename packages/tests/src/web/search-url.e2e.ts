@@ -191,3 +191,26 @@ test("removing a hidden search term keeps the other terms in the URL", async ({
   await screen.getByRole("button", "1 more filter").click();
   await expect(screen.getByRole("menuitem", "Remove fifth")).toBeVisible();
 });
+
+// The app writes these addresses itself, so a reload or a shared link has to
+// open them: the server once redirected one with a comma to itself forever.
+test("a search with commas or colons in its address opens", async ({
+  browser,
+  screen,
+  webAccount: _signedIn,
+}) => {
+  await gotoApp(browser, "/?type=link,image");
+  await expect(
+    screen.getByRole("button", "Remove type Link", { exact: false })
+  ).toBeVisible({ timeout: 30_000 });
+  await expect.poll(() => paramOf(browser.url(), "type")).toBe("link,image");
+  await reloadApp(browser);
+  await expect(
+    screen.getByRole("button", "Remove type Image", { exact: false })
+  ).toBeVisible({ timeout: 30_000 });
+
+  await gotoApp(browser, "/?q=red,%20oak%20is:favorite");
+  await expect
+    .poll(() => paramOf(browser.url(), "q"))
+    .toBe("red, oak is:favorite");
+});

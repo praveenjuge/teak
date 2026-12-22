@@ -168,8 +168,8 @@ describe("paletteCardHref", () => {
     [
       "a folder",
       "/f/folder1",
-      "?type=link,image",
-      "/f/folder1?type=link,image&card=c1",
+      "?type=link%2Cimage",
+      "/f/folder1?type=link%2Cimage&card=c1",
     ],
     ["a card already open", "/favorites", "?card=c0", "/favorites?card=c1"],
     ["Settings", "/settings", "?dialog=export", "/?card=c1"],
