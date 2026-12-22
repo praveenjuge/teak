@@ -1,17 +1,8 @@
-import { siteIconUrl } from "@teak/shared/files/siteIcons";
 import { useState } from "react";
 import { Globe } from "vadivam";
 import { IconSvg } from "@/components/ui/IconSvg";
-import { filesOrigin } from "@/lib/public-env";
 import { cn } from "@/lib/utils";
-
-/**
- * A site's icon, from the files host (which asks Google once and keeps
- * it), so the browser never tells a third party what was saved.
- */
-export function getFaviconUrl(hostname?: string): string | undefined {
-  return siteIconUrl(filesOrigin(), hostname);
-}
+import { getFaviconUrl } from "./faviconUrl";
 
 export function SiteFavicon({
   className,

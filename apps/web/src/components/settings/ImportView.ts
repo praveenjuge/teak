@@ -7,8 +7,8 @@ import * as UiSchema from "effect/ui/UiSchema";
 import { ChevronRight, Copy, Download, FileText, Upload, X } from "vadivam";
 import { buttonVariants } from "@/components/ui/buttonVariants";
 import { Icon } from "@/components/ui/Icon";
-import { dataRow, spinner } from "./dataRow";
 import { makeSettingsSelect } from "./SettingsSelect";
+import { dataRow, spinner } from "./settingsView";
 
 const SourcePicker = makeSettingsSelect("SourcePicker", IMPORT_PICKER_MODES);
 const fileInput = Html.ref("ImportFile", "input");

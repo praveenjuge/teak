@@ -99,3 +99,22 @@ test("the composer's Focus is the same Focus, and Save creates the card", async 
     .poll(async () => (await created()).map((card) => card.content))
     .toEqual([`${marker} finished`]);
 });
+
+test("a button's name and shortcut show on hover until it's pressed", async ({
+  browser,
+  screen,
+  library,
+}) => {
+  const id = await library.create(generateTestContent("Focus tooltip"));
+  const cardDialog = await library.open(id);
+  const button = cardDialog.getByRole("button", "Focus");
+  const tooltip = browser.locator(
+    '[data-slot="tooltip-content"][data-open]:has-text("Focus")'
+  );
+
+  await button.hover();
+  await expect(tooltip).toBeVisible();
+  await button.click();
+  await expect(tooltip).toBeHidden();
+  await expect(screen.getByRole("dialog", "Focus")).toBeVisible();
+});

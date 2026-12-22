@@ -12,10 +12,9 @@ import { useLocalDateFormat } from "../../hooks/useLocalDateFormat";
 import { buttonVariants } from "../ui/buttonVariants";
 import { EffectView } from "../ui/EffectView";
 import { Icon } from "../ui/Icon";
-import { dataRow, spinner } from "./dataRow";
-
 import { formatCountdown } from "./importExportFormat";
 import { SettingsSection } from "./SettingsSection";
+import { dataRow, spinner } from "./settingsView";
 
 export type ExportState = V1Result<"getLatestExport">;
 

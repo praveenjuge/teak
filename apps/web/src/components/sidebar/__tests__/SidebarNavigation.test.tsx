@@ -29,14 +29,14 @@ test("the collapsed rail forwards refs to the real folder link and action button
               href="/folders/travel"
               onClick={navigate}
               ref={anchor}
-              tooltip={{ children: "Travel 12" }}
+              tooltip={{ label: "Travel", note: "12" }}
             >
               Travel
             </SidebarMenuButton>
             <SidebarMenuButton
               onClick={create}
               ref={button}
-              tooltip="New folder"
+              tooltip={{ label: "New folder" }}
             >
               New folder
             </SidebarMenuButton>

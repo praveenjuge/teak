@@ -5,7 +5,7 @@ import * as Component from "effect/ui/Component";
 import * as Html from "effect/ui/html/Html";
 import { Switch } from "effect/ui/kit/Switch";
 import * as UiSchema from "effect/ui/UiSchema";
-import { Copy, LoaderCircle, Mail } from "vadivam";
+import { Copy, Mail } from "vadivam";
 import { v1Mutation } from "@/lib/appQueries";
 import { dataOf } from "@/lib/appStore/store";
 import { shareQuery, writer } from "@/lib/appStore/ui";
@@ -17,6 +17,7 @@ import { accountQueries } from "@/lib/queries/account";
 import { buttonVariants } from "../ui/buttonVariants";
 import { Icon } from "../ui/Icon";
 import { formatRelativeTime } from "./importExportFormat";
+import { dataRow, iconTile, settingsCard, spinner } from "./settingsView";
 
 export const EmailSaving = shareQuery(
   "EmailSaving",
@@ -170,44 +171,13 @@ export const EmailSection = Html.component({
                   )
                 ),
           });
-      const row = h.div
-        .attr("data-slot", "settings-row")
-        .class(
-          "fallback:min-h-14 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-2.5"
-        )
-        .children(
-          h.div
-            .class("flex min-w-0 flex-1 basis-24 items-center gap-3")
-            .children(
-              h.span
-                .class(
-                  "flex size-7 shrink-0 items-center justify-center rounded-lg bg-blue-500 text-white"
-                )
-                .children(Icon(h, Mail, { class: "size-4" })),
-              h.div
-                .class("min-w-0 flex-1")
-                .children(
-                  h.h3
-                    .attr("id", "save-by-email-title")
-                    .class("text-sm leading-5 font-normal")
-                    .children(title),
-                  h.div
-                    .class("text-muted-foreground text-[13px] leading-5")
-                    .children(!checked && senderText ? senderLine : t("intro"))
-                )
-            ),
-          h.div
-            .class("flex max-w-full shrink-0 flex-wrap items-center gap-2")
-            .children(
-              busy &&
-                h.span
-                  .attrs({ role: "status", "aria-label": busy })
-                  .children(
-                    Icon(h, LoaderCircle, { class: "size-4 animate-spin" })
-                  ),
-              control
-            )
-        );
+      const row = dataRow(h, {
+        icon: iconTile(h, Mail, "bg-blue-500 text-white"),
+        label: title,
+        labelId: "save-by-email-title",
+        description: !checked && senderText ? senderLine : t("intro"),
+        action: [busy && spinner(h, busy), control],
+      });
       const addressRow =
         address &&
         h.div.class("flex min-w-0 items-center gap-2 px-4 py-3").children(
@@ -232,33 +202,23 @@ export const EmailSection = Html.component({
             .on("click", Message.ClickedCopy())
             .children(Icon(h, Copy), translations("common")("copy"))
         );
-      return h.section
-        .attrs({
-          id: "save-by-email",
-          "data-slot": "settings-section",
-          "aria-labelledby": "save-by-email-title",
-        })
-        .class("scroll-mt-20")
-        .children(
-          h.div
-            .attr("data-slot", "settings-group")
-            .class("bg-card divide-y overflow-hidden rounded-xl border")
-            .children(
-              row,
-              addressRow,
-              checked &&
-                h.p
-                  .class(
-                    "text-muted-foreground flex flex-wrap gap-x-2 px-4 py-2.5 text-[13px] leading-5"
-                  )
-                  .children(senderLine, last && h.span.children(last)),
-              failure &&
-                h.p
-                  .attr("role", "alert")
-                  .class("text-destructive px-4 py-2.5 text-xs leading-5")
-                  .children(t(failure))
+      return settingsCard(
+        h,
+        "save-by-email",
+        row,
+        addressRow,
+        checked &&
+          h.p
+            .class(
+              "text-muted-foreground flex flex-wrap gap-x-2 px-4 py-2.5 text-[13px] leading-5"
             )
-        );
+            .children(senderLine, last && h.span.children(last)),
+        failure &&
+          h.p
+            .attr("role", "alert")
+            .class("text-destructive px-4 py-2.5 text-xs leading-5")
+            .children(t(failure))
+      );
     },
     subscriptions: () => [clock((now) => Message.Ticked({ now }))],
   })

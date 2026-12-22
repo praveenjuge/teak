@@ -1,7 +1,8 @@
 import { useTranslations } from "@teak/i18n/react";
 import type { ReactNode } from "react";
-import { PanelLeft } from "vadivam-react";
+import { PanelLeft } from "vadivam";
 import { LogoMark } from "@/components/LogoMark";
+import { IconSvg } from "@/components/ui/IconSvg";
 import {
   Sidebar,
   SidebarContent,
@@ -19,14 +20,11 @@ import { useReturnFocus } from "../../hooks/useReturnFocus";
 import { GO_TO, type GoToTarget, goToKeys } from "../../lib/appCommands";
 import { ariaKeyShortcut } from "../../lib/keyboardShortcuts";
 import { type LibraryView, libraryViewLabel } from "../../lib/libraryViews";
-import { ShortcutHint } from "../shortcuts";
 import { ShortcutTooltip } from "../shortcuts/ShortcutTooltip";
 
 const TOGGLE_SIDEBAR_KEYS = ["Mod", "B"] as const;
 
 const PRIMARY_VIEWS = ["all", "favorites"] as const;
-const TagsIcon = GO_TO.tags.icon;
-const SettingsIcon = GO_TO.settings.icon;
 const SECONDARY_VIEWS = ["archive", "trash"] as const;
 
 export interface AppSidebarProps {
@@ -39,13 +37,9 @@ export interface AppSidebarProps {
 }
 
 const goToTooltip = (target: GoToTarget, label: string) => ({
-  className: "flex items-center gap-2",
-  children: (
-    <>
-      {label}
-      <ShortcutHint row={{ keys: goToKeys(target), label, sequence: true }} />
-    </>
-  ),
+  keys: goToKeys(target),
+  label,
+  sequence: true,
 });
 
 export function AppSidebar({
@@ -71,7 +65,7 @@ export function AppSidebar({
   };
 
   const viewItem = (view: LibraryView) => {
-    const { href, icon: Icon } = GO_TO[view];
+    const { href, icon } = GO_TO[view];
     const isActive = activeView === view;
     const label = libraryViewLabel(view, tViews);
     return (
@@ -83,7 +77,7 @@ export function AppSidebar({
           onClick={handleNavigate}
           tooltip={goToTooltip(view, label)}
         >
-          <Icon />
+          <IconSvg icon={icon} />
           <span>{label}</span>
         </SidebarMenuButton>
       </SidebarMenuItem>
@@ -104,7 +98,7 @@ export function AppSidebar({
               className="h-8 w-auto px-[7px] group-data-[collapsible=icon]:h-8! group-data-[collapsible=icon]:px-[7px]! hover:bg-transparent active:bg-transparent [&>svg]:size-[18px] [&>svg]:opacity-100"
               href={GO_TO.all.href}
               onClick={handleNavigate}
-              tooltip="Teak"
+              tooltip={{ label: "Teak" }}
             >
               <LogoMark />
             </SidebarMenuButton>
@@ -124,7 +118,7 @@ export function AppSidebar({
             onClick={toggleSidebar}
             type="button"
           >
-            <PanelLeft className="size-4" />
+            <IconSvg className="size-4" icon={PanelLeft} />
           </button>
         </ShortcutTooltip>
       </SidebarHeader>
@@ -143,7 +137,7 @@ export function AppSidebar({
                 onClick={handleNavigate}
                 tooltip={goToTooltip("tags", t("tags"))}
               >
-                <TagsIcon />
+                <IconSvg icon={GO_TO.tags.icon} />
                 <span>{t("tags")}</span>
               </SidebarMenuButton>
             </SidebarMenuItem>
@@ -167,7 +161,7 @@ export function AppSidebar({
               onClick={handleNavigate}
               tooltip={goToTooltip("settings", t("settings"))}
             >
-              <SettingsIcon />
+              <IconSvg icon={GO_TO.settings.icon} />
               <span>{t("settings")}</span>
             </SidebarMenuButton>
           </SidebarMenuItem>

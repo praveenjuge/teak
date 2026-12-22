@@ -9,6 +9,7 @@ import {
   SecuritySettings,
 } from "@/components/settings";
 import { useSettings } from "@/components/settings/SettingsProvider";
+import { EffectView } from "@/components/ui/EffectView";
 import { useBillingEnabled } from "@/hooks/useBillingEnabled";
 import { useCheckoutReturn } from "@/hooks/useCheckoutReturn";
 import { useQuery } from "@/lib/appStore";
@@ -47,19 +48,7 @@ export function PlanPage() {
 }
 
 export function IntegrationsPage() {
-  const { settings } = useSettings();
-  return (
-    <IntegrationsSettings
-      apiKeys={{
-        isLoading: settings.keys === undefined,
-        keys: settings.keys,
-        onCreateKey: settings.handleCreateApiKey,
-        onRevokeAllKeys: settings.handleRevokeAllApiKeys,
-        onRevokeKey: settings.handleRevokeApiKey,
-        onRotateKey: settings.handleRotateApiKey,
-      }}
-    />
-  );
+  return <EffectView component={IntegrationsSettings} props={{}} />;
 }
 
 export function SecurityPage() {
