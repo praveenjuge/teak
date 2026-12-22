@@ -5,7 +5,7 @@ import type * as Html from "effect/ui/html/Html";
 import type * as View from "effect/ui/View";
 import { type ReactNode, useId, useRef, useState } from "react";
 import { onlineRetry } from "@/lib/onlineRetry";
-import { useElementScope, useScopedLayout } from "@/lib/scoped";
+import { listen, useElementScope, useScopedLayout } from "@/lib/scoped";
 
 type RootComponent<
   Name extends string,
@@ -83,7 +83,17 @@ export function effectIsland<
     const mount = useElementScope<HTMLDivElement>(
       (element) =>
         Effect.gen(function* () {
-          const { component, host } = yield* ready;
+          // A button pressed before its code is here answers once it is.
+          const pressed: { button?: HTMLElement | null } = {};
+          const { component, host } = yield* Effect.scoped(
+            Effect.andThen(
+              listen(element, "click", ({ target }) => {
+                pressed.button =
+                  target instanceof Element ? target.closest("button") : null;
+              }),
+              ready
+            )
+          );
           const options = {
             head: false,
             onEmit: (event: Events) => latest.current.onEmit?.(event),
@@ -103,6 +113,9 @@ export function effectIsland<
                 key,
               });
           update.current = root.setProps;
+          if (pressed.button?.isConnected) {
+            pressed.button.click();
+          }
           yield* Effect.addFinalizer(() =>
             Effect.sync(() => {
               update.current = undefined;

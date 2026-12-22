@@ -8,6 +8,7 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 const { act } = await import("react");
 const { createRoot } = await import("react-dom/client");
 const { SearchBar } = await import("../SearchBar");
+const { searchReady, until } = await import("./until");
 afterAll(() => GlobalRegistrator.unregister());
 
 test("opening the overflow by keyboard removes only the selected filter", async () => {
@@ -38,17 +39,20 @@ test("opening the overflow by keyboard removes only the selected filter", async 
         />
       )
     );
+    await searchReady(container);
     const trigger = container.querySelector<HTMLButtonElement>(
       'button[aria-haspopup="menu"]'
     );
     expect(trigger?.textContent).toBe("+2");
-    await act(async () => {
+    await act(() => {
       trigger?.focus();
       trigger?.dispatchEvent(
         new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true })
       );
-      await import("../FilterMenu");
     });
+    await until(
+      () => document.querySelectorAll('[role="menuitem"]').length === 2
+    );
     const rows = document.querySelectorAll<HTMLElement>('[role="menuitem"]');
     expect(rows.length).toBe(2);
     expect(rows[1]?.textContent).toBe("five");

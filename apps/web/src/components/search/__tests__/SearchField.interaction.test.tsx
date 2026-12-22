@@ -9,6 +9,7 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 const { act, useState } = await import("react");
 const { createRoot } = await import("react-dom/client");
 const { SearchBar } = await import("../SearchBar");
+const { searchReady } = await import("./until");
 afterAll(() => GlobalRegistrator.unregister());
 
 const noop = () => undefined;
@@ -77,6 +78,7 @@ beforeEach(async () => {
   container = document.body.appendChild(document.createElement("div"));
   root = createRoot(container);
   await act(() => root.render(<Harness words="" />));
+  await searchReady(container);
 });
 afterEach(async () => {
   await act(() => root.unmount());
