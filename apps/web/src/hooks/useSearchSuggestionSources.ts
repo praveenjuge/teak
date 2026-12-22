@@ -1,16 +1,15 @@
-import { Effect } from "effect";
-import { useMemo, useState } from "react";
-import { v1Mutation } from "@/lib/appQueries";
-import { skipToken, useMutation, useQuery } from "@/lib/appStore";
+import { useAtomValue } from "@effect/atom-react";
+import * as Atom from "effect/reactivity/Atom";
+import { useMemo } from "react";
+import { skipToken, useQuery } from "@/lib/appStore";
 import { cardQueries } from "@/lib/queries/cards";
 import { folderQueries } from "@/lib/queries/folders";
 import { tagQueries } from "@/lib/queries/tags";
-import { after, useScoped } from "@/lib/scoped";
+import { requestTagSummaryAtom } from "@/lib/tagSummaryRequest";
 import type { SearchSuggestionSources } from "../components/search/searchSuggestions";
 import { type FolderSummary, manualFolders } from "../lib/folders";
 
-const SUMMARY_RETRY_MS = 30_000;
-const SUMMARY_REQUESTS = 3;
+const NOTHING = Atom.make(null);
 
 export function useSearchSuggestionSources(
   enabled: boolean
@@ -19,42 +18,7 @@ export function useSearchSuggestionSources(
   const { data: tagSummary } = useQuery(tagQueries.summary(skip));
   // Someone who never opened Tags has no summary yet: ask for it, as Tags
   // does, and the reads that follow a write pick it up once it's built.
-  const requestSummary = useMutation(v1Mutation("requestTagSummary")).run;
-  const [request, setRequest] = useState<{
-    sent: number;
-    status: "failed" | "idle" | "sent";
-  }>({ sent: 0, status: "idle" });
-  useScoped(
-    () =>
-      tagSummary !== null ||
-      request.status !== "idle" ||
-      request.sent >= SUMMARY_REQUESTS
-        ? Effect.void
-        : Effect.sync(() =>
-            setRequest(({ sent }) => ({ sent: sent + 1, status: "sent" }))
-          ).pipe(
-            Effect.andThen(
-              requestSummary({}).pipe(
-                Effect.catch(() =>
-                  Effect.sync(() =>
-                    setRequest(({ sent }) => ({ sent, status: "failed" }))
-                  )
-                ),
-                Effect.forkDetach
-              )
-            )
-          ),
-    [request, requestSummary, tagSummary]
-  );
-  useScoped(
-    () =>
-      request.status === "failed"
-        ? after(SUMMARY_RETRY_MS, () =>
-            setRequest(({ sent }) => ({ sent, status: "idle" }))
-          )
-        : Effect.void,
-    [request.status]
-  );
+  useAtomValue(tagSummary === null ? requestTagSummaryAtom : NOTHING);
   const folders: FolderSummary[] | undefined = useQuery(
     folderQueries.list(skip)
   ).data;

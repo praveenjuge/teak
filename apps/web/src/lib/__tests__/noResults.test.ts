@@ -3,7 +3,7 @@ import {
   keywordChipsFilter,
   searchHasFilters,
   searchNoteText,
-} from "../useNoResultsHelp";
+} from "@/lib/noResults";
 
 describe("a search's words as a note", () => {
   test("keeps the words of a plain search", () => {
