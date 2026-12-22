@@ -11,7 +11,6 @@ import * as UiSchema from "effect/ui/UiSchema";
 import { ReaderRequest } from "@/components/card-previews/ArticleReader";
 import { articleReaderState } from "@/components/card-previews/articleReaderState";
 import { Jump } from "@/components/card-previews/readerMarks";
-import { EditorCardLinks } from "@/components/card-previews/TextPreview";
 import {
   CopyCard,
   OpenCardLink,
@@ -31,6 +30,7 @@ import { OpenedCard } from "@/lib/cardSchema";
 import { type ClientCard, isFileCardType } from "@/lib/cardTypes";
 import { CopyText } from "@/lib/clipboardCommand";
 import { I18n } from "@/lib/i18n";
+import { lastResult } from "@/lib/lastResult";
 import {
   imageFromClipboard,
   isTextEntryTarget,
@@ -114,6 +114,11 @@ const Leaving = Schema.Struct({
 });
 type Leaving = typeof Leaving.Type;
 
+type LinkTargets = NonNullable<ReturnType<typeof linkTargets>>;
+const Targets = Schema.declare(
+  (value: unknown): value is LinkTargets => value instanceof Map
+);
+
 const Model = Schema.Struct({
   /** The open card has come, so `card` is it. */
   arrived: Schema.Boolean,
@@ -132,7 +137,6 @@ const Model = Schema.Struct({
   /** A step was asked for, and its card isn't here yet. */
   landing: Schema.Boolean,
   leaving: Schema.NullOr(Leaving),
-  links: EditorCardLinks,
   nested: Schema.NullOr(Nested),
   origin: Schema.optional(Schema.String),
   reader: Schema.Struct({
@@ -148,6 +152,8 @@ const Model = Schema.Struct({
   /** Keeps a short note's size while it's edited. */
   short: Schema.Boolean,
   slow: Schema.Boolean,
+  /** The cards a note links to, once they are read. */
+  targets: Schema.NullOr(Targets),
   /** The view picked for this card. */
   view: Schema.NullOr(StageView),
 });
@@ -199,11 +205,6 @@ export const OpenCardEvent = UiSchema.TaggedEnum({
 });
 
 export type OpenCardEvent = typeof OpenCardEvent.Type;
-
-const Targets = Schema.declare(
-  (value: unknown): value is NonNullable<ReturnType<typeof linkTargets>> =>
-    value instanceof Map
-);
 
 const Message = UiSchema.TaggedEnum({
   ...outcomes,
@@ -420,15 +421,22 @@ const originOf = ({ cardId, open, openOrigin }: Props) =>
 const contentOf = (card: ClientCard | null, edits: CardEdits) =>
   textOf(card, edits, "content") ?? "";
 
-/** What a note's editor needs to link to other cards. */
-const linksFrom = (
+const makeLinks = (
   cardId: string,
-  onOpenCard: OpenCardById | null
+  canOpen: boolean,
+  targets: LinkTargets | null
 ): CardLinkOptions => ({
   // The editor reports the card to open; this says that it may.
-  onOpenCard: onOpenCard ? () => undefined : undefined,
+  onOpenCard: canOpen ? () => undefined : undefined,
   search: searchLinkedCards(cardId),
+  targets: targets ?? undefined,
 });
+
+/**
+ * What a note's editor needs to link to other cards. The same card and
+ * targets give the same object, so a redraw doesn't set its editor up again.
+ */
+const linksFrom = lastResult(makeLinks);
 
 const linkedIds = (card: ClientCard | null, edits: CardEdits) =>
   card?.type === "text"
@@ -479,13 +487,13 @@ export const OpenCard = Html.component({
       downloading: false,
       edits: NO_EDITS,
       image: null,
-      links: linksFrom("", props.onOpenCard),
       origin: originOf(props),
       refreshing: [],
       returnTo: null,
       savingPdfs: [],
       short: false,
       slow: false,
+      targets: null,
     }),
     onPropsChange: (next, previous) =>
       next.cardId !== previous.cardId || next.open !== previous.open
@@ -762,21 +770,13 @@ export const OpenCard = Html.component({
             arrived: true,
             card,
             edits: caughtUp(card, edits),
-            links: same
-              ? $.model.links
-              : {
-                  ...linksFrom(card.id, onOpenCard),
-                  // Read by id, and not read again for a note with the same links.
-                  targets: $.model.links.targets,
-                },
             short: same ? $.model.short : isShortNote(card),
           });
           return same
             ? next
             : next.run(TellOpened.make({ card }).pipe(Command.asNoop));
         },
-        LinksArrived: ({ targets }) =>
-          $.evolve({ links: { ...$.model.links, targets } }),
+        LinksArrived: ({ targets }) => $.evolve({ targets }),
 
         ChangedContent: ({ value }) =>
           card?.isDeleted ? $.model : edit("content", value),
@@ -942,7 +942,10 @@ export const OpenCard = Html.component({
           canReplaceImage: editable,
           canRetry: !card.isDeleted,
           card,
-          cardLinks: card.type === "text" ? model.links : undefined,
+          cardLinks:
+            card.type === "text"
+              ? linksFrom(card.id, onOpenCard !== null, model.targets)
+              : undefined,
           content,
           highlights: editable ? highlights : null,
           jump: model.jump,
