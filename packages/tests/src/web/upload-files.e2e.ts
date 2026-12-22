@@ -4,39 +4,33 @@ import { runSpec } from "../effect/suite";
 import { gotoApp } from "../helpers/app";
 import { expect, test } from "./fixtures";
 
-const pickImageOnNextChooser = (fileName: string) => () =>
-  runSpec(
-    Effect.gen(function* () {
-      const canvas = new OffscreenCanvas(64, 48);
-      const context = canvas.getContext("2d");
-      if (!context) {
-        return yield* Effect.die(new Error("No 2D canvas"));
-      }
-      context.fillStyle = "#3a7bd5";
-      context.fillRect(0, 0, 64, 48);
-      context.fillStyle = "#ffd93d";
-      context.fillRect(16, 12, 32, 24);
-      const image = new File(
-        [yield* Effect.promise(() => canvas.convertToBlob())],
-        fileName,
-        {
-          type: "image/png",
-        }
-      );
-      const click = HTMLInputElement.prototype.click;
-      HTMLInputElement.prototype.click = function pick(this: HTMLInputElement) {
-        if (this.type !== "file") {
-          return click.call(this);
-        }
-        HTMLInputElement.prototype.click = click;
-        const files = new DataTransfer();
-        files.items.add(image);
-        this.files = files.files;
-        this.dispatchEvent(new Event("change", { bubbles: true }));
-      };
-      return null;
-    })
-  );
+// Runs in the page as text, so it stays plain JavaScript.
+const pickImageOnNextChooser = (fileName: string) => async () => {
+  const canvas = new OffscreenCanvas(64, 48);
+  const context = canvas.getContext("2d");
+  if (!context) {
+    throw new Error("No 2D canvas");
+  }
+  context.fillStyle = "#3a7bd5";
+  context.fillRect(0, 0, 64, 48);
+  context.fillStyle = "#ffd93d";
+  context.fillRect(16, 12, 32, 24);
+  const image = new File([await canvas.convertToBlob()], fileName, {
+    type: "image/png",
+  });
+  const click = HTMLInputElement.prototype.click;
+  HTMLInputElement.prototype.click = function pick(this: HTMLInputElement) {
+    if (this.type !== "file") {
+      return click.call(this);
+    }
+    HTMLInputElement.prototype.click = click;
+    const files = new DataTransfer();
+    files.items.add(image);
+    this.files = files.files;
+    this.dispatchEvent(new Event("change", { bubbles: true }));
+  };
+  return null;
+};
 
 test(
   "a picture uploaded from New → Upload files becomes an image card",

@@ -34,12 +34,14 @@ effectTest(
         yield* Effect.forEach(
           creates,
           (response) =>
-            Effect.promise(() => response.text()).pipe(
-              Effect.map((value) => ({
-                body: response.ok ? undefined : value,
+            Effect.gen(function* () {
+              return {
+                body: response.ok
+                  ? undefined
+                  : yield* Effect.promise(() => response.text()),
                 status: response.status,
-              }))
-            ),
+              };
+            }),
           { concurrency: "unbounded" }
         )
       ).toEqual(
