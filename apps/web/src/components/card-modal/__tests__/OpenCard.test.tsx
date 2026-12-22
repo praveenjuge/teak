@@ -234,6 +234,18 @@ test("a note saved from its editor says so, and one that saves itself doesn't", 
   expect(said.map(({ message }) => message)).toEqual(["Changes saved"]);
 });
 
+test("a saved text gives way to a later change from elsewhere", async () => {
+  const finish = saveLater();
+  await show({ card: cardOf() });
+  await type(notes(), "New note");
+  await wait(900);
+  // The card has the edit before its save is answered.
+  await show({ card: cardOf({ notes: "New note" }) });
+  await finish();
+  await show({ card: cardOf({ notes: "Changed elsewhere" }) });
+  expect(notes().value).toBe("Changed elsewhere");
+});
+
 test("a refused edit stays, and the card's other details don't send it again", async () => {
   answer = refuse;
   await show({ card: cardOf() });
@@ -549,6 +561,24 @@ test("two links save their PDFs at once, each asked for once", async () => {
   expect(opened).toEqual(["doc_b"]);
   await act(() => finish.get("card_a")?.({ cardId: "doc_a", created: true }));
   await settle();
+});
+
+test("a PDF saved after its page was left still says so", async () => {
+  let finish: (value: unknown) => void = () => undefined;
+  answer = () =>
+    new Promise((resolve) => {
+      finish = resolve;
+    });
+  await show({
+    card: link({ linkPdfUrl: "https://example.com/a.pdf" } as never),
+  });
+  await menuItem("Save PDF");
+  await until(() => writes.length > 0);
+  await act(() => root?.unmount());
+  root = undefined;
+  await act(() => finish({ cardId: "doc_a", created: true }));
+  await until(() => said.length > 0);
+  expect(said).toHaveLength(1);
 });
 
 test("a refused picture upload says so and frees the controls", async () => {
