@@ -16,6 +16,8 @@ const { act } = await import("react");
 const { createRoot } = await import("react-dom/client");
 const { createMemoryHistory, createRootRoute, createRouter, RouterProvider } =
   await import("@tanstack/react-router");
+const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
+const transport = await createAppTransport();
 const { RootError } = await import("../RootError");
 
 let root: Root | undefined;
@@ -49,7 +51,11 @@ test("Try again runs the failed page load again and shows the page", async () =>
   document.body.append(container);
   root = createRoot(container);
   await act(async () => {
-    root?.render(<RouterProvider router={router} />);
+    root?.render(
+      <transport.Provider>
+        <RouterProvider router={router} />
+      </transport.Provider>
+    );
     await router.load();
   });
   expect(container.textContent).toContain("Something went wrong");

@@ -27,7 +27,7 @@ import {
  * - The app's code: files under `/app/assets` are fingerprinted and never
  *   change, so it answers them from its own cache first and keeps what the
  *   network sends; a page also posts the files it loaded before the worker
- *   ran (ShareWorkerRegistration.tsx). Repeat visits then read the app's
+ *   ran (lib/pageServices.ts). Repeat visits then read the app's
  *   code from disk, which outlasts the browser's HTTP cache, and older
  *   files stay there for a tab still running the previous deploy.
  *

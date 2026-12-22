@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, jest, mock, test } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
+import { Effect } from "effect";
 import type { Root } from "react-dom/client";
 
 GlobalRegistrator.register({ url: "http://localhost:3000" });
@@ -54,12 +55,13 @@ const { MAX_FILES_PER_UPLOAD } = await import("@teak/shared");
 // The upload's own code loads on first use; load it now so a slow first
 // import doesn't outlast the fake-timer loop below.
 await import("@/lib/upload/uploadFile");
-const { GlobalFileDropProvider } = await import("../GlobalFileDropProvider");
-const { claimPaste } = await import("../fileDropZone");
-const { enqueueFiles } = await import("@/lib/upload/uploads");
+const { claimPaste, runFileDropZone } = await import("../fileDropZone");
+const { enqueueFiles, runUploads } = await import("@/lib/upload/uploads");
 const { useAppStore } = await import("@/lib/appStore");
 const { routerAtom } = await import("@/lib/routerAtom");
-const { useAppFire } = await import("@/lib/appStore/useAppEffects");
+const { useAppFire, useAppScoped } = await import(
+  "@/lib/appStore/useAppEffects"
+);
 
 const realFetch = globalThis.fetch;
 let root: Root | undefined;
@@ -68,6 +70,7 @@ let fire: ReturnType<typeof useAppFire>;
 
 function Harness() {
   fire = useAppFire();
+  useAppScoped(() => Effect.andThen(runUploads, runFileDropZone), []);
   useAppStore().registry.set(routerAtom, router);
   return null;
 }
@@ -109,9 +112,7 @@ beforeEach(async () => {
     root?.render(
       <TestRouter router={router}>
         <transport.Provider>
-          <GlobalFileDropProvider>
-            <Harness />
-          </GlobalFileDropProvider>
+          <Harness />
         </transport.Provider>
       </TestRouter>
     )

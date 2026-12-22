@@ -1,18 +1,4 @@
-import { Effect } from "effect";
-import { useState } from "react";
-import { listen, useScoped } from "@/lib/scoped";
+import { useAtomValue } from "@effect/atom-react";
+import { onlineAtom } from "@/lib/network";
 
-export function useNetworkStatus() {
-  const [isOnline, setIsOnline] = useState(() => navigator.onLine);
-
-  useScoped(
-    () =>
-      Effect.all([
-        listen(window, "online", () => setIsOnline(true)),
-        listen(window, "offline", () => setIsOnline(false)),
-      ]),
-    []
-  );
-
-  return { isOnline } as const;
-}
+export const useNetworkStatus = () => ({ isOnline: useAtomValue(onlineAtom) });

@@ -1,100 +1,52 @@
-import { useLocation } from "@tanstack/react-router";
-import {
-  htmlLang,
-  loadMessages,
-  type PartialMessages,
-  PSEUDO_LOCALE,
-  type UiLocale,
-} from "@teak/i18n";
+import { useAtomValue } from "@effect/atom-react";
+import { RegistryContext } from "@effect/atom-react/RegistryContext";
+import { englishMessages } from "@teak/i18n";
 import { I18nProvider } from "@teak/i18n/react";
-import { Effect } from "effect";
-import {
-  createContext,
-  type ReactNode,
-  useCallback,
-  useContext,
-  useMemo,
-} from "react";
-import {
-  allowPseudoLocale,
-  PSEUDO_LOCALE_PARAM,
-  writeLocaleCookie,
-} from "@/lib/locale";
-import { useScoped } from "@/lib/scoped";
-import { useSharedLocale } from "./useSharedLocale";
+import { type ReactNode, useContext, useState } from "react";
+import { useAppScoped } from "@/lib/appStore/useAppEffects";
+import { followCookieLanguage, followLanguage } from "@/lib/followLanguage";
+import { type LocaleState, localeAtom } from "@/lib/localeAtom";
 
-interface LocaleSwitch {
-  locale: UiLocale;
-  switchLocale: (next: UiLocale) => Promise<void>;
-}
+const ENGLISH: LocaleState = { locale: "en", messages: englishMessages };
 
-const LocaleSwitchContext = createContext<LocaleSwitch | null>(null);
-
-export function LocaleProvider({
+/** Shares the language in `localeAtom` with the React views under it. */
+function Language({
   children,
-  initialLocale,
-  initialMessages,
+  follow,
+  initial,
 }: {
   children: ReactNode;
-  initialLocale: UiLocale;
-  initialMessages: PartialMessages;
+  follow: typeof followLanguage | typeof followCookieLanguage;
+  initial: LocaleState;
 }) {
-  const [state, setState] = useSharedLocale({
-    locale: initialLocale,
-    messages: initialMessages,
-  });
-
-  const requestedLocale = useLocation({
-    select: (location): string | undefined => {
-      const value: unknown = location.search[PSEUDO_LOCALE_PARAM];
-      return typeof value === "string" ? value : undefined;
-    },
-  });
-
-  const switchLocale = useCallback(
-    (next: UiLocale) =>
-      Effect.runPromise(
-        Effect.gen(function* () {
-          const messages = yield* Effect.promise(() => loadMessages(next));
-          writeLocaleCookie(next);
-          setState({ locale: next, messages });
-        })
-      ),
-    [setState]
-  );
-
-  useScoped(
-    () =>
-      Effect.sync(() => {
-        document.documentElement.lang = htmlLang(state.locale);
-      }),
-    [state.locale]
-  );
-
-  useScoped(
-    () =>
-      allowPseudoLocale && requestedLocale === PSEUDO_LOCALE
-        ? Effect.tryPromise(() => switchLocale(PSEUDO_LOCALE)).pipe(
-            Effect.ignore,
-            Effect.forkDetach
-          )
-        : Effect.void,
-    [requestedLocale, switchLocale]
-  );
-
-  const value = useMemo(
-    () => ({ locale: state.locale, switchLocale }),
-    [state.locale, switchLocale]
-  );
-
+  const registry = useContext(RegistryContext);
+  // Set before the first child renders.
+  useState(() => registry.set(localeAtom, initial));
+  useAppScoped(() => follow, [follow]);
+  const { locale, messages } = useAtomValue(localeAtom);
   return (
-    <LocaleSwitchContext.Provider value={value}>
-      <I18nProvider locale={state.locale} messages={state.messages}>
-        {children}
-      </I18nProvider>
-    </LocaleSwitchContext.Provider>
+    <I18nProvider locale={locale} messages={messages}>
+      {children}
+    </I18nProvider>
   );
 }
 
-export const useLocaleSwitch = (): LocaleSwitch | null =>
-  useContext(LocaleSwitchContext);
+/** The signed-in app's language, as the session loaded it. */
+export const LocaleProvider = ({
+  children,
+  initial,
+}: {
+  children: ReactNode;
+  initial: LocaleState;
+}) => (
+  <Language follow={followLanguage} initial={initial}>
+    {children}
+  </Language>
+);
+
+/** The language for pages outside the signed-in app, from the cookie. */
+export const CookieLocaleProvider = ({ children }: { children: ReactNode }) => (
+  <Language follow={followCookieLanguage} initial={ENGLISH}>
+    {children}
+  </Language>
+);

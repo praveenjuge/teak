@@ -10,13 +10,13 @@ import { Effect } from "effect";
 import type { ReactNode } from "react";
 import { NotFoundContent } from "@/components/feedback/NotFoundContent";
 import { RootError } from "@/components/feedback/RootError";
-import { CookieLocaleProvider } from "@/components/providers/CookieLocaleProvider";
-import { ShareWorkerRegistration } from "@/components/providers/ShareWorkerRegistration";
+import { CookieLocaleProvider } from "@/components/providers/LocaleProvider";
 import { RouteAnnouncer } from "@/components/RouteAnnouncer";
-import { ScrollRestoreAfterLoad } from "@/components/ScrollRestoreAfterLoad";
 import { Toaster } from "@/components/ui/toast";
 import type { AppStore } from "@/lib/appStore";
+import { useAppScoped } from "@/lib/appStore/useAppEffects";
 import { APP_BACKGROUND_COLOR } from "@/lib/appTheme";
+import { pageServices } from "@/lib/pageServices";
 import { pageTitle } from "@/lib/pageTitle";
 import { filesOrigin } from "@/lib/public-env";
 import { useScoped } from "@/lib/scoped";
@@ -119,13 +119,17 @@ function RootDocument({ children }: { children: ReactNode }) {
       <body className='caret-primary accent-primary selection:bg-primary selection:text-primary-foreground touch-manipulation font-sans font-features-["ss01"] text-sm antialiased [text-rendering:optimizeLegibility]'>
         {children}
         <Toaster />
-        <ShareWorkerRegistration />
         <RouteAnnouncer />
-        <ScrollRestoreAfterLoad />
+        <PageServices />
         <Scripts />
       </body>
     </html>
   );
+}
+
+function PageServices() {
+  useAppScoped(() => pageServices, []);
+  return null;
 }
 
 function RootComponent() {

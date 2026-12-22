@@ -25,6 +25,8 @@ mock.module("@teak/shared/clientTelemetry", () => ({
 
 const { act } = await import("react");
 const { createRoot } = await import("react-dom/client");
+const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
+const transport = await createAppTransport();
 const { useSignOut } = await import("../useSignOut");
 
 let api: ReturnType<typeof useSignOut> | undefined;
@@ -40,7 +42,13 @@ afterEach(async () => {
 
 test("a failed sign-out says so, and a second press while one runs does nothing", async () => {
   root = createRoot(document.createElement("div"));
-  await act(() => root?.render(<Harness />));
+  await act(() =>
+    root?.render(
+      <transport.Provider>
+        <Harness />
+      </transport.Provider>
+    )
+  );
 
   await act(() => {
     api?.signOut();

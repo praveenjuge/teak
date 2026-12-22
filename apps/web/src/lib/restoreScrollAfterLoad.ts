@@ -1,6 +1,4 @@
-import { useRouter } from "@tanstack/react-router";
-import { resource, useScoped } from "@/lib/scoped";
-import { scrollWhenReachable } from "@/lib/scrollWhenReachable";
+import { scrollWhenReachable } from "./scrollWhenReachable";
 
 interface HistoryLocation {
   hash: string;
@@ -51,10 +49,4 @@ export function restoreScrollAfterLoad(router: ScrollRestoreRouter) {
       unsubscribe();
     }
   };
-}
-
-export function ScrollRestoreAfterLoad() {
-  const router = useRouter();
-  useScoped(() => resource(() => restoreScrollAfterLoad(router)), [router]);
-  return null;
 }

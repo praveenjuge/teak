@@ -2,7 +2,7 @@ import { type ErrorComponentProps, useRouter } from "@tanstack/react-router";
 import { useTranslations } from "@teak/i18n/react";
 import { captureClientException } from "@teak/shared/clientTelemetry";
 import { Effect } from "effect";
-import { CookieLocaleProvider } from "@/components/providers/CookieLocaleProvider";
+import { CookieLocaleProvider } from "@/components/providers/LocaleProvider";
 import { StatusScreen } from "@/components/StatusScreen";
 import { useScoped } from "@/lib/scoped";
 

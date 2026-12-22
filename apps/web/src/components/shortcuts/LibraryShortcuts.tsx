@@ -1,14 +1,14 @@
 import { useAtomValue } from "@effect/atom-react";
 import { RegistryContext } from "@effect/atom-react/RegistryContext";
 import { Effect } from "effect";
-import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { useContext } from "react";
 import { EffectView } from "@/components/ui/EffectView";
+import { useAppFire, useAppScoped } from "@/lib/appStore/useAppEffects";
 import { onDemand } from "@/lib/lazyWithPreload";
 import { libraryShortcuts } from "@/lib/libraryShortcuts";
 import { locationAtom } from "@/lib/routerAtom";
 import { overlayClosed } from "@/lib/runAppCommand";
-import { fire, useScoped, whenIdle } from "@/lib/scoped";
+import { whenIdle } from "@/lib/scoped";
 import { closeOverlay, shortcutOverlaysAtom } from "@/lib/shortcutOverlays";
 import { ShortcutsDialog } from "./ShortcutsDialog";
 
@@ -24,21 +24,15 @@ export function LibraryShortcuts() {
   const registry = useContext(RegistryContext);
   const { pathname } = useAtomValue(locationAtom);
   const { open } = useAtomValue(shortcutOverlaysAtom);
-  const run = (
-    effect: Effect.Effect<unknown, never, AtomRegistry.AtomRegistry>
-  ) => fire(Effect.provideService(effect, AtomRegistry.AtomRegistry, registry));
+  const run = useAppFire();
 
-  useScoped(
+  useAppScoped(
     () =>
       Effect.andThen(
-        Effect.provideService(
-          libraryShortcuts,
-          AtomRegistry.AtomRegistry,
-          registry
-        ),
+        libraryShortcuts,
         whenIdle(Effect.tryPromise(() => CommandPalette.preload()))
       ),
-    [registry]
+    []
   );
 
   return (

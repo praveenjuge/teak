@@ -1,7 +1,6 @@
-import { RegistryContext } from "@effect/atom-react/RegistryContext";
 import { Effect } from "effect";
-import * as AtomRegistry from "effect/reactivity/AtomRegistry";
-import { useContext, useRef } from "react";
+import { useRef } from "react";
+import { useAppScoped } from "@/lib/appStore/useAppEffects";
 import {
   type CommandHandler,
   handleLibraryCommand,
@@ -14,20 +13,14 @@ export function useLibraryCommand(
   command: LibraryCommand,
   handler: CommandHandler
 ) {
-  const registry = useContext(RegistryContext);
   const latest = useRef(handler);
   useScoped(() =>
     Effect.sync(() => {
       latest.current = handler;
     })
   );
-  useScoped(
-    () =>
-      Effect.provideService(
-        handleLibraryCommand(command, () => latest.current()),
-        AtomRegistry.AtomRegistry,
-        registry
-      ),
-    [command, registry]
+  useAppScoped(
+    () => handleLibraryCommand(command, () => latest.current()),
+    [command]
   );
 }

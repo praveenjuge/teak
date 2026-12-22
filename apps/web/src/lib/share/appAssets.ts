@@ -1,5 +1,5 @@
 // What the service worker (shareWorker.ts) and the pages that register it
-// (ShareWorkerRegistration.tsx) agree on for the app's own files. Its own
+// (lib/pageServices.ts) agree on for the app's own files. Its own
 // module, so a page imports these without the worker's source.
 
 /** Cache Storage for the app's own fingerprinted files (`/app/assets`). */

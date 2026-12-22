@@ -26,17 +26,31 @@ const APP_API_CALL = new RegExp(
 
 describe("app API", () => {
   test("no app in the repo calls it", async () => {
-    const callers: string[] = [];
-    for (const root of APP_SOURCES) {
-      for await (const file of new Bun.Glob("**/*.{ts,tsx,swift,kt}").scan({
-        absolute: true,
-        cwd: join(REPO, root),
-      })) {
-        if (APP_API_CALL.test(await Bun.file(file).text())) {
-          callers.push(file.slice(REPO.length + 1));
-        }
-      }
-    }
+    // The repo's own files: native build folders hold far more, all ignored.
+    const { stdout } = Bun.spawnSync(
+      [
+        "git",
+        "ls-files",
+        "--cached",
+        "--others",
+        "--exclude-standard",
+        "--",
+        ...APP_SOURCES,
+      ],
+      { cwd: REPO }
+    );
+    const sources = stdout
+      .toString()
+      .split("\n")
+      .filter((path) => /\.(?:tsx?|swift|kt)$/.test(path));
+    expect(sources.length).toBeGreaterThan(0);
+    const calls = await Promise.all(
+      sources.map(async (path) => {
+        const file = Bun.file(join(REPO, path));
+        return (await file.exists()) && APP_API_CALL.test(await file.text());
+      })
+    );
+    const callers = sources.filter((_path, index) => calls[index]);
     expect(callers).toEqual([]);
   });
 

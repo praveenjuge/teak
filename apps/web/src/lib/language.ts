@@ -1,13 +1,12 @@
 import {
   createTeakTranslator,
   isSupportedLocale,
-  loadMessages,
   SUPPORTED_LOCALES,
   type UiLocale,
   withEnglishFallback,
 } from "@teak/i18n";
 import { captureEvent } from "@teak/shared/analytics";
-import { Data, Effect, Schema } from "effect";
+import { Effect, Schema } from "effect";
 import * as Atom from "effect/reactivity/Atom";
 import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import * as Command from "effect/ui/Command";
@@ -16,8 +15,8 @@ import { toast } from "@/components/ui/toast";
 import { TOAST_IDS, UNDO_TOAST_DURATION_MS } from "@/constants/toast";
 import { v1Mutation } from "./appQueries";
 import { detached, writer } from "./appStore/ui";
+import { showLanguage } from "./followLanguage";
 import { currentTranslations } from "./i18n";
-import { writeLocaleCookie } from "./locale";
 import { localeAtom } from "./localeAtom";
 import { setPostHogPersonProperties } from "./posthog-client";
 import { routerAtom } from "./routerAtom";
@@ -29,16 +28,6 @@ const changingAtom = Atom.make(false).pipe(Atom.keepAlive);
 export const LanguageChanging = UiAtom.share(changingAtom, {
   name: "LanguageChanging",
 });
-
-class MessagesUnavailable extends Data.TaggedError("MessagesUnavailable")<{
-  readonly cause: unknown;
-}> {}
-
-const messagesOf = (locale: UiLocale) =>
-  Effect.tryPromise({
-    try: () => loadMessages(locale),
-    catch: (cause) => new MessagesUnavailable({ cause }),
-  });
 
 // Undo dismisses its own notification, so each change gets a fresh id;
 // reusing the dismissed one would hide the confirmation.
@@ -57,11 +46,11 @@ export class ChangeLanguage extends Command.Service<ChangeLanguage>()(
       const save = yield* writer(v1Mutation("updateMe"));
 
       const show = (locale: UiLocale) =>
-        Effect.map(messagesOf(locale), (messages) => {
-          writeLocaleCookie(locale);
-          registry.set(localeAtom, { locale, messages });
-          return messages;
-        });
+        Effect.provideService(
+          showLanguage(locale),
+          AtomRegistry.AtomRegistry,
+          registry
+        );
 
       const change = (to: (typeof SUPPORTED_LOCALES)[number]) =>
         Effect.gen(function* () {
