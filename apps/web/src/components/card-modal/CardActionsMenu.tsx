@@ -385,6 +385,9 @@ const Actions = Html.component({
                   element: tip.trigger(
                     h.button
                       .attrs({
+                        // The tooltip redraws this button on its own. Without
+                        // a fixed id the menu numbers it again and loses it.
+                        id: h.id("more"),
                         type: "button",
                         "aria-label": label,
                         "data-slot": "dropdown-menu-trigger",
