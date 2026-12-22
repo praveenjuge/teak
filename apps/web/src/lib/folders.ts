@@ -63,11 +63,6 @@ export const folderColorLabel = (color: FolderColor, t: FoldersTranslator) =>
 
 export const CARD_DRAG_TYPE = "application/x-teak-card";
 
-export const isCardDrag = (dataTransfer: DataTransfer | null): boolean =>
-  Boolean(
-    dataTransfer && Array.from(dataTransfer.types).includes(CARD_DRAG_TYPE)
-  );
-
 export const folderPath = (folderId: string) =>
   `/f/${encodeURIComponent(folderId)}`;
 

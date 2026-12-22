@@ -6,7 +6,7 @@ import { folderQueries } from "@/lib/queries/folders";
 
 type FolderPatch = V1Input<"updateFolder">["body"];
 
-const updateFolder = v1Mutation("updateFolder", {
+export const updateFolder = v1Mutation("updateFolder", {
   optimistic: (client, { body: { color, name }, params: { folderId } }) => {
     if (color === undefined && name === undefined) {
       return;
@@ -30,7 +30,7 @@ const updateFolder = v1Mutation("updateFolder", {
   },
 });
 
-const deleteFolder = v1Mutation("deleteFolder", {
+export const deleteFolder = v1Mutation("deleteFolder", {
   optimistic: (client, { params: { folderId } }) => {
     client.setQueryData(folderQueries.list().queryKey, (current) =>
       current
@@ -43,8 +43,8 @@ const deleteFolder = v1Mutation("deleteFolder", {
   },
 });
 
-const createFolder = v1Mutation("createFolder");
-const restoreFolder = v1Mutation("restoreFolder");
+export const createFolder = v1Mutation("createFolder");
+export const restoreFolder = v1Mutation("restoreFolder");
 const undoFolderRuleRun = v1Mutation("undoFolderRuleRun");
 
 export const useCreateFolder = () => {
@@ -62,16 +62,6 @@ export const useUpdateFolder = () => {
       run({ params: { folderId }, body }),
     [run]
   );
-};
-
-export const useDeleteFolder = () => {
-  const { run } = useMutation(deleteFolder);
-  return useCallback((params: { folderId: string }) => run({ params }), [run]);
-};
-
-export const useRestoreFolder = () => {
-  const { run } = useMutation(restoreFolder);
-  return useCallback((params: { folderId: string }) => run({ params }), [run]);
 };
 
 export const useUndoFolderRuleRun = () => {

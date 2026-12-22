@@ -1,7 +1,11 @@
 import { createFileRoute, Outlet } from "@tanstack/react-router";
-import { SettingsHeader } from "@/components/settings/SettingsHeader";
-import { SettingsNav } from "@/components/settings/SettingsNav";
-import { SettingsShell } from "@/components/settings/SettingsShell";
+import { SettingsHeader, SettingsNav } from "@/components/settings/SettingsNav";
+import {
+  settingsAside,
+  settingsColumns,
+  settingsContent,
+  settingsSticky,
+} from "@/components/settings/settingsLayout";
 import { EffectView } from "@/components/ui/EffectView";
 
 export const Route = createFileRoute("/_app/settings")({
@@ -10,11 +14,18 @@ export const Route = createFileRoute("/_app/settings")({
 
 function SettingsLayout() {
   return (
-    <SettingsShell
-      header={<SettingsHeader />}
-      nav={<EffectView component={SettingsNav} props={{}} />}
-    >
-      <Outlet />
-    </SettingsShell>
+    <>
+      <EffectView component={SettingsHeader} props={{}} />
+      <div className={settingsColumns}>
+        <aside className={settingsAside}>
+          <div className={settingsSticky}>
+            <EffectView component={SettingsNav} props={{}} />
+          </div>
+        </aside>
+        <div className={settingsContent} data-slot="settings-content">
+          <Outlet />
+        </div>
+      </div>
+    </>
   );
 }

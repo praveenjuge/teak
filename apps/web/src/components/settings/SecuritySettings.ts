@@ -2,9 +2,9 @@ import { Cause, Schema } from "effect";
 import * as Html from "effect/ui/html/Html";
 import { dataOf } from "@/lib/appStore/store";
 import { I18n } from "@/lib/i18n";
+import { failedRead, LoadFailed } from "../feedback/LoadFailed";
 import { Account } from "./account";
 import { DeleteAccount } from "./DeleteAccount";
-import { failedRead, LoadFailed } from "./LoadFailed";
 import { ConnectedApps, Devices } from "./SecurityConnections";
 import { listSkeleton, settingsList, settingsPage } from "./settingsView";
 
@@ -20,7 +20,9 @@ export const SecuritySettings = Html.component({
     const { account, i18n } = h.reads;
     const failed = failedRead(account);
     if (failed) {
-      return LoadFailed(h, { props: { error: Cause.squash(failed.cause) } });
+      return LoadFailed(h, {
+        props: { boundary: "settings", error: Cause.squash(failed.cause) },
+      });
     }
     const t = i18n.t("settings.connections");
     const owner = dataOf(account)?.id;

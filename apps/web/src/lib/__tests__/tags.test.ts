@@ -7,7 +7,7 @@ import {
   TAG_OPERATION_OVERLAY_MS,
   type TagOperationView,
   tagDisplayName,
-  tagsPageUrl,
+  tagsPageHref,
 } from "../tags";
 
 const errorsT = englishTranslator("errors");
@@ -143,14 +143,8 @@ describe("tag operation copy", () => {
   });
 });
 
-describe("tagsPageUrl", () => {
-  test("keeps the Find a tag text in the URL, and drops it when cleared", () => {
-    expect(tagsPageUrl("https://teak.test/tags", "design")).toBe(
-      "/tags?q=design"
-    );
-    expect(tagsPageUrl("https://teak.test/tags?q=design&x=1", "  ")).toBe(
-      "/tags?x=1"
-    );
-    expect(tagsPageUrl("https://teak.test/tags", "a b")).toBe("/tags?q=a+b");
-  });
+test("the tags page's address carries its search, and none when it's blank", () => {
+  expect(tagsPageHref("design")).toBe("/tags?q=design");
+  expect(tagsPageHref("a b")).toBe("/tags?q=a+b");
+  expect(tagsPageHref("  ")).toBe("/tags");
 });

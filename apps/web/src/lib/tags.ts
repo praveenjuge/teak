@@ -118,12 +118,8 @@ export const explainTagNameInput = (
 
 export const TAGS_QUERY_PARAM = "q";
 
-export const tagsPageUrl = (href: string, query: string): string => {
-  const url = new URL(href);
-  if (query.trim()) {
-    url.searchParams.set(TAGS_QUERY_PARAM, query);
-  } else {
-    url.searchParams.delete(TAGS_QUERY_PARAM);
-  }
-  return `${url.pathname}${url.search}${url.hash}`;
-};
+/** The Tags page filtered by `query`, as a path of the app. */
+export const tagsPageHref = (query: string): string =>
+  query.trim()
+    ? `/tags?${new URLSearchParams({ [TAGS_QUERY_PARAM]: query })}`
+    : "/tags";

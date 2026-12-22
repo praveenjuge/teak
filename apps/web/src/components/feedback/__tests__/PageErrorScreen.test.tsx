@@ -16,9 +16,6 @@ const { act } = await import("react");
 const { createRoot } = await import("react-dom/client");
 const { SidebarProvider } = await import("@/components/ui/sidebar");
 const { PageErrorScreen } = await import("../PageErrorScreen");
-const { SidebarFoldersBoundary } = await import(
-  "@/components/sidebar/SidebarFoldersBoundary"
-);
 
 let root: Root | undefined;
 afterEach(async () => {
@@ -58,30 +55,4 @@ test("a page that fails says so in place, reports it, and Try again reloads", as
   expect(captured).toEqual([[error, { "ui.boundary": "app" }]]);
   await act(async () => button("Try again")?.click());
   expect(reload).toHaveBeenCalledTimes(1);
-});
-
-function BrokenFolders(): never {
-  throw new Error("folders:listFolders failed");
-}
-
-test("folders that fail to load leave the rest of the sidebar standing", async () => {
-  const consoleError = console.error;
-  console.error = () => undefined;
-  try {
-    const container = await render(
-      <nav>
-        <a href="/">Everything</a>
-        <SidebarFoldersBoundary>
-          <BrokenFolders />
-        </SidebarFoldersBoundary>
-      </nav>
-    );
-    expect(container.querySelector("a")?.textContent).toBe("Everything");
-    expect(container.querySelector('[role="alert"]')?.textContent).toBe(
-      "Couldn't load your folders.Try again"
-    );
-    expect(captured).toHaveLength(1);
-  } finally {
-    console.error = consoleError;
-  }
 });

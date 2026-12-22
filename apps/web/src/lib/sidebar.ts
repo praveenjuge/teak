@@ -36,6 +36,15 @@ export class ExpandSidebar extends Command.Service<ExpandSidebar>()(
   static readonly layer = this.toLayer(inRegistry(() => setSidebarOpen(true)));
 }
 
+export class CloseSidebarDrawer extends Command.Service<CloseSidebarDrawer>()(
+  "sidebar/CloseDrawer",
+  { args: {} }
+) {
+  static readonly layer = this.toLayer(
+    inRegistry(() => changeSidebar({ openMobile: false }))
+  );
+}
+
 /** Sets the width, live while a drag goes on and kept once it ends. */
 export class ResizeSidebar extends Command.Service<ResizeSidebar>()(
   "sidebar/Resize",
@@ -54,5 +63,6 @@ export class ResizeSidebar extends Command.Service<ResizeSidebar>()(
 export const sidebarCommands = Layer.mergeAll(
   ToggleSidebar.layer,
   ExpandSidebar.layer,
+  CloseSidebarDrawer.layer,
   ResizeSidebar.layer
 );

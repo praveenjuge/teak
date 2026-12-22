@@ -1,10 +1,8 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useCallback } from "react";
-import { SidebarToggle } from "@/components/sidebar";
+import { createFileRoute } from "@tanstack/react-router";
+import { EffectView } from "@/components/ui/EffectView";
 import { loadPageQueries } from "@/lib/pageQueries";
 import { titleHead } from "@/lib/pageTitle";
-import { TAGS_QUERY_PARAM, tagsPageUrl } from "@/lib/tags";
-import { TagsScreen } from "@/screens";
+import { TagsScreen } from "@/screens/TagsScreen";
 
 export const Route = createFileRoute("/_app/tags")({
   loader: loadPageQueries,
@@ -13,25 +11,5 @@ export const Route = createFileRoute("/_app/tags")({
 });
 
 function TagsPage() {
-  const initialQuery = Route.useSearch({
-    select: (search) => search[TAGS_QUERY_PARAM] ?? "",
-  });
-  const navigate = useNavigate();
-  const keepQuery = useCallback(
-    (query: string) => {
-      navigate({
-        href: tagsPageUrl(window.location.href, query),
-        replace: true,
-        resetScroll: false,
-      });
-    },
-    [navigate]
-  );
-  return (
-    <TagsScreen
-      headerLeading={<SidebarToggle className="-ml-2" />}
-      initialQuery={initialQuery}
-      onQueryChange={keepQuery}
-    />
-  );
+  return <EffectView component={TagsScreen} props={{}} />;
 }

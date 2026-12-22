@@ -11,7 +11,8 @@ import { Sidebar, sidebarCommands, ToggleSidebar } from "@/lib/sidebar";
 
 const Message = UiSchema.TaggedEnum({ Clicked: {} });
 
-const Toggle = Html.component({
+/** The same button, for Effect UI views. */
+export const SidebarToggleButton = Html.component({
   name: "SidebarToggle",
   props: Schema.Struct({ class: Schema.optional(Schema.String) }),
   model: Schema.Null,
@@ -49,5 +50,7 @@ const Toggle = Html.component({
 
 /** Opens the sidebar's drawer on a phone. */
 export function SidebarToggle({ className }: { className?: string }) {
-  return <EffectView component={Toggle} props={{ class: className }} />;
+  return (
+    <EffectView component={SidebarToggleButton} props={{ class: className }} />
+  );
 }

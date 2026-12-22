@@ -21,7 +21,7 @@ import { locationAtom, routerAtom } from "./routerAtom";
  *     }
  *     view: (h) => link(h, "/settings").children("Settings")
  *
- * Paths leave out the `/app` base path.
+ * Paths leave out the `/app` base path, and may carry a search.
  */
 export const linkMessages = {
   Approached: { to: Schema.String },
@@ -55,14 +55,21 @@ export class Navigate extends Command.Service<Navigate>()(
     args: {
       /** Takes the place of the page in the history. */
       replace: Schema.optional(Schema.Boolean),
+      /** False keeps the page where it is scrolled. */
+      resetScroll: Schema.optional(Schema.Boolean),
       to: Schema.String,
     },
   }
 ) {
   static readonly layer = this.toLayer(
     routerCommand(
-      (router, { replace, to }: { replace?: boolean; to: string }) =>
-        router.navigate({ to, replace })
+      (
+        router,
+        {
+          to,
+          ...options
+        }: { replace?: boolean; resetScroll?: boolean; to: string }
+      ) => router.navigate({ href: to, ...options })
     )
   );
 }
@@ -73,7 +80,7 @@ export class Preload extends Command.Service<Preload>()("@teak/web/Preload", {
 }) {
   static readonly layer = this.toLayer(
     routerCommand((router, { to }: { to: string }) =>
-      router.preloadRoute({ to })
+      router.preloadRoute({ to: ".", href: to })
     )
   );
 }

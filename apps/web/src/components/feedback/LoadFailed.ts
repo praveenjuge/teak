@@ -12,19 +12,22 @@ import { buttonVariants } from "../ui/buttonVariants";
 const Message = UiSchema.TaggedEnum({ ClickedRetry: {}, Finished: {} });
 
 class ReportFailure extends Command.Service<ReportFailure>()(
-  "settings/ReportFailure",
-  { args: { error: Schema.Defect() }, success: Message }
+  "feedback/ReportFailure",
+  {
+    args: { boundary: Schema.String, error: Schema.Defect() },
+    success: Message,
+  }
 ) {
-  static readonly layer = this.toLayer(({ error }) =>
+  static readonly layer = this.toLayer(({ boundary, error }) =>
     Effect.sync(() => {
-      captureClientException(error, { "ui.boundary": "settings" });
+      captureClientException(error, { "ui.boundary": boundary });
       return Message.Finished();
     })
   );
 }
 
 // A reload asks the server for everything the page needs again.
-class ReloadPage extends Command.Service<ReloadPage>()("settings/ReloadPage", {
+class ReloadPage extends Command.Service<ReloadPage>()("feedback/ReloadPage", {
   success: Message,
 }) {
   static readonly layer = this.toLayer(() =>
@@ -35,16 +38,16 @@ class ReloadPage extends Command.Service<ReloadPage>()("settings/ReloadPage", {
   );
 }
 
-/** Stands in for a Settings page whose data couldn't be read. */
+/** Stands in for a page whose data couldn't be read. */
 export const LoadFailed = Html.component({
-  name: "SettingsLoadFailed",
-  props: Schema.Struct({ error: Schema.Defect() }),
+  name: "LoadFailed",
+  props: Schema.Struct({ boundary: Schema.String, error: Schema.Defect() }),
   model: Schema.Struct({}),
   message: Message,
   reads: { i18n: I18n },
 })
   .make({
-    init: ($) => $.set({}).run(ReportFailure.make({ error: $.props.error })),
+    init: ($) => $.set({}).run(ReportFailure.make($.props)),
     update: {
       ClickedRetry: ($) => $.run(ReloadPage.make()),
       Finished: ($) => $.model,

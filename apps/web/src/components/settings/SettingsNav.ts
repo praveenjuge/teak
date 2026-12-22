@@ -3,7 +3,6 @@ import { Schema } from "effect";
 import * as Component from "effect/ui/Component";
 import * as Html from "effect/ui/html/Html";
 import * as UiSchema from "effect/ui/UiSchema";
-import { ChevronRight } from "vadivam";
 import { dataOf } from "@/lib/appStore/store";
 import { I18n } from "@/lib/i18n";
 import {
@@ -17,9 +16,11 @@ import {
   settingsSectionForPath,
   visibleSettingsSections,
 } from "@/lib/settingsSections";
-import { Icon } from "../ui/Icon";
+import { pageHeader, Scrolled } from "../app-shell/effectPageHeader";
+import { SidebarToggleButton } from "../sidebar/SidebarToggle";
 import { Billing } from "./account";
 import { sectionTile } from "./settingsLinks";
+import { settingsTitle } from "./settingsTitle";
 
 const Message = UiSchema.TaggedEnum(linkMessages);
 
@@ -65,46 +66,27 @@ export const SettingsNav = Html.component({
   })
   .pipe(Component.provide(navigationCommands));
 
-/** "Settings", or "Settings > Security" on a page under it. */
-export const SettingsTitle = Html.component({
-  name: "SettingsTitle",
+/** The bar at the top of every Settings page. */
+export const SettingsHeader = Html.component({
+  name: "SettingsHeader",
   model: Schema.Struct({}),
   message: Message,
-  reads: { i18n: I18n, pathname: Pathname },
+  reads: { i18n: I18n, pathname: Pathname, scrolled: Scrolled },
 })
   .make({
     init: () => ({}),
     update: ($, message) => $.run(follow(message)),
     view: (h) => {
-      const { i18n, pathname } = h.reads;
-      const t = i18n.t("settings");
-      const title = t("header.title");
-      const id = settingsSectionForPath(pathname)?.id ?? "account";
-      const label =
-        id === "account"
-          ? title
-          : h.span.class("flex min-w-0 items-center gap-2").children(
-              link(h, SETTINGS_PATHS.account)
-                .class(
-                  "text-muted-foreground hover:text-foreground shrink-0 transition-colors"
-                )
-                .children(title),
-              Icon(h, ChevronRight, {
-                class: "text-muted-foreground size-3.5 shrink-0",
-              }),
-              h.span
-                .attr("aria-current", "page")
-                .class("truncate")
-                .children(t(`nav.${id}`))
-            );
-      return h.div
-        .class("flex min-w-0 items-center gap-2 pr-2 max-sm:flex-1")
-        .children(
-          h.h1
-            .attr("dir", "auto")
-            .class("min-w-0 truncate text-sm font-medium")
-            .children(label)
-        );
+      const { i18n, pathname, scrolled } = h.reads;
+      return pageHeader(h, {
+        leading: SidebarToggleButton(h, { props: { class: "-ml-2" } }),
+        scrolled,
+        title: settingsTitle(h, i18n, pathname, (title) =>
+          link(h, SETTINGS_PATHS.account)
+            .class("hover:text-foreground transition-colors")
+            .children(title)
+        ),
+      });
     },
   })
   .pipe(Component.provide(navigationCommands));
