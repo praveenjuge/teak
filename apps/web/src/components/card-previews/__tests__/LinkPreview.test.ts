@@ -49,7 +49,7 @@ it.live(
             yield* Effect.promise(() => Promise.resolve());
           })
         );
-      try {
+      yield* Effect.gen(function* () {
         expect(container.querySelector("a")?.href).toBe(card.url);
         expect(picture()?.src).toBe(card.linkPreviewImageUrl);
         yield* act(() => {
@@ -74,9 +74,13 @@ it.live(
         });
         expect(drop.defaultPrevented).toBe(true);
         expect(onFile).toHaveBeenCalledWith(file);
-      } finally {
-        yield* act(() => root?.close());
-        container.remove();
-      }
+      }).pipe(
+        Effect.ensuring(
+          Effect.gen(function* () {
+            yield* act(() => root?.close());
+            container.remove();
+          })
+        )
+      );
     })
 );

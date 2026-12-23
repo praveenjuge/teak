@@ -357,8 +357,8 @@ const folderIdsAfter = (
 export function applyBulkActionToCard(
   card: ClientCard,
   action: BulkCardAction,
-  tags: readonly string[] = [],
-  now = Date.now(),
+  tags: readonly string[] | undefined,
+  now: number,
   folder?: FolderTarget
 ): ClientCard {
   if (
@@ -383,7 +383,7 @@ export function applyBulkActionToCard(
 export function applyCardFieldUpdate(
   client: AppStore,
   update: CardFieldUpdate,
-  now = Date.now()
+  now = client.now()
 ) {
   updateCardsInSearchQueries(
     client,
@@ -403,7 +403,7 @@ export interface BulkUpdate {
 export function applyBulkUpdate(
   client: AppStore,
   { action, cardIds, folderId, fromFolderId, tags }: BulkUpdate,
-  now = Date.now()
+  now = client.now()
 ) {
   updateCardsInSearchQueries(client, new Set(cardIds), (card) =>
     applyBulkActionToCard(

@@ -9,8 +9,8 @@ setAppApiTokenSource(() => Effect.succeed("token"));
 
 const realFetch = globalThis.fetch;
 const answering = (response: () => Response | Promise<Response>) => {
-  globalThis.fetch = mock(
-    async () => await response()
+  globalThis.fetch = mock(() =>
+    Promise.try(response)
   ) as unknown as typeof fetch;
 };
 

@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { it } from "@teak/effect-test";
 import { Effect, Layer } from "effect";
 import { FetchHttpClient } from "effect/http";
+import { asFetch } from "@/__tests__/helpers/testDoubles";
 import {
   exportGridFirstPage,
   GRID_FIRST_PAGE_METRIC,
@@ -12,14 +13,16 @@ describe("exportGridFirstPage", () => {
   it.live("sends this load's one value to the Core Worker's OTLP proxy", () =>
     Effect.gen(function* () {
       const sent: { body: string; url: string }[] = [];
-      const fakeFetch = (async (
-        input: RequestInfo | URL,
-        init?: RequestInit
-      ) => {
-        const request = new Request(input, init);
-        sent.push({ body: await request.text(), url: request.url });
-        return new Response("{}", { status: 200 });
-      }) as typeof fetch;
+      const fakeFetch = asFetch((input, init) =>
+        Effect.runPromise(
+          Effect.gen(function* () {
+            const request = new Request(input, init);
+            const body = yield* Effect.promise(() => request.text());
+            sent.push({ body, url: request.url });
+            return new Response("{}", { status: 200 });
+          })
+        )
+      );
       const http = Layer.succeed(FetchHttpClient.Fetch, fakeFetch).pipe(
         Layer.provideMerge(FetchHttpClient.layer)
       );

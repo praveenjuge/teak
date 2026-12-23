@@ -59,7 +59,7 @@ it.live(
           retrying,
         });
       const { container, render, unmount } = yield* hydrate(view("pending"));
-      try {
+      yield* Effect.gen(function* () {
         expect(
           container.querySelector("[role=status]")?.getAttribute("aria-label")
         ).toBeTruthy();
@@ -70,9 +70,13 @@ it.live(
         expect(container.querySelector("button")?.disabled).toBe(true);
         yield* act(() => container.querySelector("button")?.click());
         expect(retry).toHaveBeenCalledTimes(1);
-      } finally {
-        yield* unmount();
-      }
+      }).pipe(
+        Effect.ensuring(
+          Effect.gen(function* () {
+            yield* unmount();
+          })
+        )
+      );
     })
 );
 
@@ -100,7 +104,7 @@ it.live(
           } as never,
         })
       );
-      try {
+      yield* Effect.gen(function* () {
         const anchor = container.querySelector<HTMLAnchorElement>("footer a");
         if (!anchor) {
           throw new Error("Missing article link");
@@ -131,9 +135,13 @@ it.live(
         }
         expect(open).toHaveBeenCalledTimes(2);
         expect(open.mock.calls[0]?.[0]).toEndWith("/open/link");
-      } finally {
-        window.open = browserOpen;
-        yield* unmount();
-      }
+      }).pipe(
+        Effect.ensuring(
+          Effect.gen(function* () {
+            window.open = browserOpen;
+            yield* unmount();
+          })
+        )
+      );
     })
 );

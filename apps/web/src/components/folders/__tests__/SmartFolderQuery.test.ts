@@ -31,7 +31,7 @@ it.live(
         );
       const host = document.body.appendChild(document.createElement("div"));
       let root: Page | undefined;
-      try {
+      yield* Effect.gen(function* () {
         host.innerHTML = renderHtml(view([]));
         const labels = () =>
           Array.from(host.querySelectorAll("li"), (item) => item.textContent);
@@ -48,9 +48,13 @@ it.live(
         expect(labels()).not.toContain("No folder named Design");
         expect(labels().some((text) => text?.includes("Design"))).toBe(true);
         expect(labels().some((text) => text?.includes("−notdraft"))).toBe(true);
-      } finally {
-        yield* act(() => root?.close());
-        host.remove();
-      }
+      }).pipe(
+        Effect.ensuring(
+          Effect.gen(function* () {
+            yield* act(() => root?.close());
+            host.remove();
+          })
+        )
+      );
     })
 );

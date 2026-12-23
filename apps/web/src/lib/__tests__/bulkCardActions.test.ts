@@ -148,7 +148,7 @@ describe("applyBulkActionToCard", () => {
     expect(applyBulkActionToCard(archived, "archive", [], 20).archivedAt).toBe(
       10
     );
-    const back = applyBulkActionToCard(archived, "unarchive");
+    const back = applyBulkActionToCard(archived, "unarchive", [], 30);
     expect(back.isArchived).toBe(false);
     expect(back.archivedAt).toBeNull();
   });

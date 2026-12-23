@@ -20,7 +20,9 @@ interface Summary {
   items: { count: number; label?: string; name: string }[];
 }
 let summary: Summary | null | undefined;
-const requestSummary = mock(async () => null);
+const requestSummary = mock(
+  (): Effect.Effect<unknown, Error> => Effect.succeed(null)
+);
 
 const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
 const transport = await createAppTransport();
@@ -159,37 +161,35 @@ it.live(
   () =>
     Effect.gen(function* () {
       jest.useFakeTimers();
-      try {
-        summary = null;
-        requestSummary.mockImplementation(() =>
-          Promise.reject(new Error("down"))
-        );
-        yield* render();
-        yield* advance(0);
-        expect(requestSummary).toHaveBeenCalledTimes(1);
-        expect(errorText()).toBeNull();
+      summary = null;
+      requestSummary.mockImplementation(() => Effect.fail(new Error("down")));
+      yield* render();
+      yield* advance(0);
+      expect(requestSummary).toHaveBeenCalledTimes(1);
+      expect(errorText()).toBeNull();
 
-        yield* advance(5000);
-        expect(requestSummary).toHaveBeenCalledTimes(2);
-        expect(errorText()).toBe("Couldn't load your tags.Try again");
-        expect(
-          document.querySelector('[aria-label="Loading tags"]')
-        ).toBeNull();
+      yield* advance(5000);
+      expect(requestSummary).toHaveBeenCalledTimes(2);
+      expect(errorText()).toBe("Couldn't load your tags.Try again");
+      expect(document.querySelector('[aria-label="Loading tags"]')).toBeNull();
 
-        // No more silent retries; Try again asks once more.
-        yield* advance(60_000);
-        expect(requestSummary).toHaveBeenCalledTimes(2);
-        const retry = [...document.querySelectorAll("button")].find(
-          (button) => button.textContent === "Try again"
-        );
-        yield* act(() => Effect.sync(() => retry?.click()));
-        expect(requestSummary).toHaveBeenCalledTimes(3);
-      } finally {
-        requestSummary.mockImplementation(async () => null);
-        yield* act(settle);
-        jest.useRealTimers();
-      }
-    })
+      // No more silent retries; Try again asks once more.
+      yield* advance(60_000);
+      expect(requestSummary).toHaveBeenCalledTimes(2);
+      const retry = [...document.querySelectorAll("button")].find(
+        (button) => button.textContent === "Try again"
+      );
+      yield* act(() => Effect.sync(() => retry?.click()));
+      expect(requestSummary).toHaveBeenCalledTimes(3);
+    }).pipe(
+      Effect.ensuring(
+        Effect.gen(function* () {
+          requestSummary.mockImplementation(() => Effect.succeed(null));
+          yield* act(settle);
+          jest.useRealTimers();
+        })
+      )
+    )
 );
 
 it.live("a request that never brings the tags stops the skeleton too", () =>
@@ -341,7 +341,7 @@ it.live(
         document.querySelector<HTMLElement>("[role=option]")?.click()
       );
       const merging = operation({ kind: "merge", to: "web" });
-      requestSummary.mockImplementationOnce(async () => merging as never);
+      requestSummary.mockImplementationOnce(() => Effect.succeed(merging));
       transport.seed("getTagOperation", merging);
       yield* act(() =>
         Effect.gen(function* () {
@@ -376,7 +376,7 @@ it.live("a change the server refuses says why in the dialog", () =>
     yield* press("More for design");
     yield* press("Delete…", "[role=menuitem]");
     requestSummary.mockImplementationOnce(() =>
-      Promise.reject(new Error("offline"))
+      Effect.fail(new Error("offline"))
     );
     yield* press("Delete tag");
     expect(
@@ -427,10 +427,10 @@ it.live(
         operation({ id: "op-part", status: "failed" })
       );
       requestSummary.mockImplementationOnce(() =>
-        Promise.reject(refused({ code: "TAG_EXISTS", message: "exists" }))
+        Effect.fail(refused({ code: "TAG_EXISTS", message: "exists" }))
       );
-      requestSummary.mockImplementationOnce(
-        async () => operation({ id: "op2", kind: "merge" }) as never
+      requestSummary.mockImplementationOnce(() =>
+        Effect.succeed(operation({ id: "op2", kind: "merge" }))
       );
       yield* render();
       expect(toast.error).toHaveBeenCalledTimes(1);

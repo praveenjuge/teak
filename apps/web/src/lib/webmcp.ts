@@ -7,7 +7,7 @@ import {
   toolInputSchema,
 } from "@teak/api/mcp/catalog";
 import { parseToolInput } from "@teak/api/mcp/tools";
-import { Effect } from "effect";
+import { Data, Effect, Result } from "effect";
 import { heard } from "@/lib/scoped";
 
 /**
@@ -168,8 +168,8 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 const isStringList = (value: unknown): value is string[] =>
   Array.isArray(value) && value.every((item) => typeof item === "string");
 
-const cleanTags = (tags: string[] | undefined): string[] =>
-  (tags ?? []).map((tag) => tag.trim()).filter(Boolean);
+const cleanTags = (tags: string[]): string[] =>
+  tags.map((tag) => tag.trim()).filter(Boolean);
 
 export interface WebMcpTagsArgs {
   add: string[];
@@ -177,36 +177,59 @@ export interface WebMcpTagsArgs {
   remove: string[];
 }
 
-export const normalizeTagsToolInput = (input: unknown): WebMcpTagsArgs => {
-  const fail = (problem: string): never => {
-    throw new Error(`${WEBMCP_TAGS_TOOL_NAME}: ${problem}`);
-  };
+/** Why a tool call can't run; its message goes to the agent that made it. */
+export class ToolCallRefused extends Data.TaggedError("ToolCallRefused")<{
+  readonly message: string;
+}> {}
+
+class ToolNotInCatalog extends Data.TaggedError("ToolNotInCatalog")<{
+  readonly name: TeakToolName;
+}> {
+  override get message() {
+    return `${this.name} is not in the MCP catalog`;
+  }
+}
+
+/** The page's browser wouldn't take a tool. */
+export class ToolNotRegistered extends Data.TaggedError("ToolNotRegistered")<{
+  readonly cause: unknown;
+}> {}
+
+const refuse = (toolName: string, problem: string) =>
+  Result.fail(new ToolCallRefused({ message: `${toolName}: ${problem}` }));
+
+export const checkTagsToolInput = (
+  input: unknown
+): Result.Result<WebMcpTagsArgs, ToolCallRefused> => {
+  const refused = (problem: string) => refuse(WEBMCP_TAGS_TOOL_NAME, problem);
   if (!isRecord(input)) {
-    return fail("input must be an object");
+    return refused("input must be an object");
   }
-  const { cardId, add, remove } = input;
+  const { cardId, add = [], remove = [] } = input;
   if (!(typeof cardId === "string" && cardId.trim())) {
-    return fail('"cardId" must be a non-empty string');
+    return refused('"cardId" must be a non-empty string');
   }
-  for (const [name, value] of [
-    ["add", add],
-    ["remove", remove],
-  ] as const) {
-    if (value !== undefined && !isStringList(value)) {
-      fail(`"${name}" must be an array of strings`);
-    }
+  if (!isStringList(add)) {
+    return refused('"add" must be an array of strings');
   }
-  const cleanAdd = cleanTags(add as string[] | undefined);
-  const cleanRemove = cleanTags(remove as string[] | undefined);
+  if (!isStringList(remove)) {
+    return refused('"remove" must be an array of strings');
+  }
+  const cleanAdd = cleanTags(add);
+  const cleanRemove = cleanTags(remove);
   if (cleanAdd.length === 0 && cleanRemove.length === 0) {
-    fail('at least one of "add" or "remove" must be non-empty');
+    return refused('at least one of "add" or "remove" must be non-empty');
   }
   const removing = new Set(cleanRemove.map((tag) => tag.toLowerCase()));
   const overlap = cleanAdd.filter((tag) => removing.has(tag.toLowerCase()));
   if (overlap.length > 0) {
-    fail(`cannot both add and remove ${overlap.join(", ")}`);
+    return refused(`cannot both add and remove ${overlap.join(", ")}`);
   }
-  return { add: cleanAdd, cardId: cardId.trim(), remove: cleanRemove };
+  return Result.succeed({
+    add: cleanAdd,
+    cardId: cardId.trim(),
+    remove: cleanRemove,
+  });
 };
 
 export interface WebMcpDeps {
@@ -230,12 +253,13 @@ const defaultLogger = (message: string): void => {
   }
 };
 
-const catalogTool = (name: TeakToolName): TeakTool<unknown> => {
+const catalogTool = (
+  name: TeakToolName
+): Effect.Effect<TeakTool<unknown>, ToolNotInCatalog> => {
   const tool = findTeakTool(name);
-  if (!tool) {
-    throw new Error(`${name} is not in the MCP catalog`);
-  }
-  return tool;
+  return tool
+    ? Effect.succeed(tool)
+    : Effect.fail(new ToolNotInCatalog({ name }));
 };
 
 /**
@@ -248,13 +272,13 @@ const webMcpAnnotations = (readOnly: boolean): WebMcpToolAnnotations =>
     : { consequentialHint: true };
 
 const fromCatalog = (
-  name: TeakToolName,
+  tool: TeakTool<unknown>,
   deps: WebMcpDeps
 ): WebMcpToolDefinition => {
-  const tool = catalogTool(name);
+  const { name } = tool;
   const readOnly: boolean = tool.annotations.readOnlyHint;
   return {
-    name: tool.name,
+    name,
     title: tool.title,
     description: tool.description,
     inputSchema: toolInputSchema(
@@ -268,7 +292,7 @@ const fromCatalog = (
         Effect.gen(function* () {
           const parsed = parseToolInput(tool, input ?? {});
           if (!parsed.ok) {
-            return yield* Effect.fail(new Error(`${name}: ${parsed.error}`));
+            return yield* Effect.fromResult(refuse(name, parsed.error));
           }
           const call = tool.call(parsed.value);
           const payload = toObjectPayload(
@@ -293,10 +317,7 @@ const tagsTool = (deps: WebMcpDeps): WebMcpToolDefinition => ({
       WEBMCP_TAGS_TOOL_NAME,
       signal,
       Effect.gen(function* () {
-        const args = yield* Effect.try({
-          try: () => normalizeTagsToolInput(input),
-          catch: (error) => error,
-        });
+        const args = yield* Effect.fromResult(checkTagsToolInput(input));
         const edits = [
           { action: "addTags", tags: args.add },
           { action: "removeTags", tags: args.remove },
@@ -311,8 +332,8 @@ const tagsTool = (deps: WebMcpDeps): WebMcpToolDefinition => ({
             tags,
           });
           if (failedIds.length > 0) {
-            return yield* Effect.fail(
-              new Error(`${WEBMCP_TAGS_TOOL_NAME}: card not found`)
+            return yield* Effect.fromResult(
+              refuse(WEBMCP_TAGS_TOOL_NAME, "card not found")
             );
           }
         }
@@ -339,11 +360,15 @@ export const registerTeakWebMcpTools = (
   modelContext: WebMcpModelContext,
   deps: WebMcpDeps,
   options: RegisterWebMcpToolsOptions = {}
-): Effect.Effect<readonly string[], unknown> =>
+): Effect.Effect<readonly string[], ToolNotInCatalog | ToolNotRegistered> =>
   Effect.gen(function* () {
     const logger = options.logger ?? defaultLogger;
+    const catalog = yield* Effect.forEach(
+      WEBMCP_CATALOG_TOOL_NAMES,
+      catalogTool
+    );
     const tools = [
-      ...WEBMCP_CATALOG_TOOL_NAMES.map((name) => fromCatalog(name, deps)),
+      ...catalog.map((tool) => fromCatalog(tool, deps)),
       tagsTool(deps),
     ];
     for (const tool of tools) {
@@ -353,7 +378,7 @@ export const registerTeakWebMcpTools = (
             tool,
             options.signal ? { signal: options.signal } : undefined
           ),
-        catch: (error) => error,
+        catch: (cause) => new ToolNotRegistered({ cause }),
       });
     }
     logger(`[webmcp] registered tools: ${WEBMCP_TOOL_NAMES.join(", ")}`);

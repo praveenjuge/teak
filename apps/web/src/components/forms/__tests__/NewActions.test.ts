@@ -34,7 +34,7 @@ it.live(
         yield* act(() => host.querySelector("button")?.click());
         yield* settle();
       });
-      try {
+      yield* Effect.gen(function* () {
         yield* act(() =>
           root.show(
             draw(
@@ -73,9 +73,13 @@ it.live(
         expect(
           host.querySelector("button")?.getAttribute("aria-expanded")
         ).toBe("false");
-      } finally {
-        yield* act(() => root.close());
-        host.remove();
-      }
+      }).pipe(
+        Effect.ensuring(
+          Effect.gen(function* () {
+            yield* act(() => root.close());
+            host.remove();
+          })
+        )
+      );
     })
 );

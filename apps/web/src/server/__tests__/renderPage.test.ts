@@ -1,6 +1,7 @@
 import { afterEach, expect } from "bun:test";
 import { it } from "@teak/effect-test";
-import { Effect } from "effect";
+import { Deferred, Effect } from "effect";
+import { workerTransport } from "@/__tests__/helpers/testDoubles";
 import { setWorkerTransport } from "@/lib/appApi";
 import type { ClientFiles } from "../clientFiles";
 import { renderPage } from "../renderPage";
@@ -37,32 +38,33 @@ const CARD = {
 };
 
 /** The backend, whose cards answer once `cards` does. */
-const backend = (cards: Promise<unknown> = Promise.resolve()) => {
+const backend = (cards: Effect.Effect<unknown> = Effect.void) => {
   process.env.VITE_PUBLIC_API_URL = "https://api.test.example/api";
-  setWorkerTransport({
-    fetch: async (request) => {
-      const { pathname } = new URL(request.url);
-      if (pathname.endsWith("/me")) {
+  setWorkerTransport(
+    workerTransport(
+      Effect.fnUntraced(function* (request) {
+        const { pathname } = new URL(request.url);
+        if (pathname.endsWith("/me")) {
+          return Response.json({
+            data: {
+              email: "user@example.org",
+              id: "user_1",
+              locale: "en",
+              setupStartedAt: null,
+            },
+          });
+        }
+        const library = pathname.endsWith("/cards/library");
+        if (library) {
+          yield* cards;
+        }
         return Response.json({
-          data: {
-            email: "user@example.org",
-            id: "user_1",
-            locale: "en",
-            setupStartedAt: null,
-          },
+          items: library ? [CARD] : [],
+          pageInfo: { hasMore: false, nextCursor: null },
         });
-      }
-      const library = pathname.endsWith("/cards/library");
-      if (library) {
-        await cards;
-      }
-      return Response.json({
-        items: library ? [CARD] : [],
-        pageInfo: { hasMore: false, nextCursor: null },
-      });
-    },
-    token: () => Promise.resolve("token"),
-  });
+      })
+    )
+  );
 };
 
 const visit = (path: string, { accept = "*/*", cookie = "" } = {}) => {
@@ -151,8 +153,8 @@ it.live("a page carries its own title, language, files and session", () =>
 
 it.live("a library with slow cards sends its frame first, then the cards", () =>
   Effect.gen(function* () {
-    const cards = Promise.withResolvers<void>();
-    backend(cards.promise);
+    const cards = yield* Deferred.make<void>();
+    backend(Deferred.await(cards));
     const response = yield* visit("/app/");
     const reader = response.body?.getReader();
     const text = Effect.fnUntraced(function* () {
@@ -165,7 +167,7 @@ it.live("a library with slow cards sends its frame first, then the cards", () =>
     expect(frame).toContain('src="/app/assets/index-1.js"');
     expect(frame).not.toContain("card_1");
     expect(frame).not.toContain("</body>");
-    cards.resolve();
+    yield* Deferred.succeed(cards, undefined);
     const rest = yield* text();
     expect(rest).toStartWith('<template id="screen-html"');
     expect(rest).toContain('data-card-id="card_1"');

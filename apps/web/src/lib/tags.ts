@@ -19,7 +19,7 @@ export type TagOperationView = V1Schema<"TagOperation">;
 
 export const isTagOperationStalled = (
   operation: TagOperationView,
-  now = Date.now()
+  now: number
 ) =>
   operation.status === "running" &&
   now - operation.updatedAt > TAG_OPERATION_STALL_MS;
@@ -64,7 +64,7 @@ export const tagOperationDescription = (
 export const applyTagOperationToSummary = (
   items: readonly TagSummaryItem[],
   operation: TagOperationView | null | undefined,
-  now = Date.now()
+  now: number
 ): TagSummaryItem[] => {
   if (
     !operation ||

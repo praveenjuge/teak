@@ -1,6 +1,6 @@
 import * as Atom from "effect/reactivity/Atom";
 import { dataOf, skipToken } from "@/lib/appStore/store";
-import { queryAtom } from "@/lib/appStore/ui";
+import { queryAtom, storeTime } from "@/lib/appStore/ui";
 import { accountQueries } from "@/lib/queries/account";
 import { cardQueries } from "@/lib/queries/cards";
 import { after, runInScope } from "@/lib/scoped";
@@ -43,7 +43,7 @@ export const makeVaultSetup = (): Atom.Atom<VaultSetupState> => {
     } else if (polled === undefined && startedAt !== undefined) {
       setup = { startedAt };
     }
-    const now = Date.now();
+    const now = storeTime(get);
     const state = vaultSetupState(setup, now, shownAt);
     if (state === "settingUp" && typeof window !== "undefined") {
       shownAt ??= now;

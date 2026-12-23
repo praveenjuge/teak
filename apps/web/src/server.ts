@@ -55,8 +55,8 @@ const serve = Effect.fn("web.request")(
     const timings = new ServerTimings(yield* Clock.currentTimeMillis);
     const response = yield* withSession(request, (session) =>
       Effect.gen(function* () {
-        timings.since("auth", "start");
-        timings.mark("authed");
+        yield* timings.since("auth", "start");
+        yield* timings.mark("authed");
         const context = { nonce, session, timings };
         // What reads the app's API finds its request by this context.
         const answered = yield* withRequest(
@@ -87,7 +87,7 @@ const serve = Effect.fn("web.request")(
       response.status
     );
     const secured = withSecurityHeaders(response, nonce);
-    timings.since("app", "start");
+    yield* timings.since("app", "start");
     const serverTiming = timings.header();
     if (serverTiming) {
       secured.headers.append("Server-Timing", serverTiming);

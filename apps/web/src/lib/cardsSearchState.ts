@@ -294,14 +294,14 @@ const MAX_TIME_PHRASE_WORDS = 9;
  */
 export function splitTimePhrase(
   query: string,
-  options: { now?: Date; weekStart?: 0 | 1 } = {}
+  options: { now: Date; weekStart?: 0 | 1 }
 ): { rest: string; timeFilter: TimeFilter } | null {
   const words = query.trim().split(/\s+/).filter(Boolean);
   if (words.length < 2) {
     return null;
   }
   const parseOptions = {
-    now: options.now ?? new Date(),
+    now: options.now,
     weekStart: options.weekStart ?? 0,
   };
   const dateOf = (phraseWords: string[]) => {
@@ -340,16 +340,16 @@ export function splitTimePhrase(
 export function applyEnterToCardsSearchState(
   state: CardsSearchState,
   options: {
-    now?: Date;
+    now: Date;
     weekStart?: 0 | 1;
-  } = {}
+  }
 ): CardsSearchState {
   if (!state.searchQuery.trim()) {
     return state;
   }
 
   const parsedTime = parseTimeSearchQuery(state.searchQuery, {
-    now: options.now ?? new Date(),
+    now: options.now,
     weekStart: options.weekStart ?? 0,
   });
 

@@ -159,16 +159,20 @@ describe("putParts", () => {
       Effect.gen(function* () {
         let inFlight = 0;
         let most = 0;
-        const fetch = mock(async (input: RequestInfo | URL) => {
-          inFlight += 1;
-          most = Math.max(most, inFlight);
-          await new Promise((resolve) => setTimeout(resolve, 5));
-          inFlight -= 1;
-          return new Response(null, {
-            status: 200,
-            headers: { ETag: `"${String(input).at(-1)}"` },
-          });
-        });
+        const fetch = mock((input: RequestInfo | URL) =>
+          Effect.runPromise(
+            Effect.gen(function* () {
+              inFlight += 1;
+              most = Math.max(most, inFlight);
+              yield* Effect.sleep(5);
+              inFlight -= 1;
+              return new Response(null, {
+                status: 200,
+                headers: { ETag: `"${String(input).at(-1)}"` },
+              });
+            })
+          )
+        );
         const recorded: unknown[] = [];
         const progress: number[] = [];
         yield* withFetch(

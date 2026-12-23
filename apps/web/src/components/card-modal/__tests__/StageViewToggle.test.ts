@@ -23,7 +23,7 @@ it.live(
             draw(StageViewToggle, { view }, (event) => setView(event.view))
           )
         );
-      try {
+      yield* Effect.gen(function* () {
         yield* render("preview");
         const group = host.querySelector(
           '[role="group"][aria-label="Preview or read"]'
@@ -48,9 +48,13 @@ it.live(
         yield* render("read");
         expect(preview.getAttribute("aria-pressed")).toBe("false");
         expect(read.getAttribute("aria-pressed")).toBe("true");
-      } finally {
-        yield* act(() => root.close());
-        host.remove();
-      }
+      }).pipe(
+        Effect.ensuring(
+          Effect.gen(function* () {
+            yield* act(() => root.close());
+            host.remove();
+          })
+        )
+      );
     })
 );

@@ -38,12 +38,12 @@ if (!GlobalRegistrator.isRegistered) {
   GlobalRegistrator.register({ url: "http://localhost:3000" });
 }
 
-const lexMarkdownInWorker = mock(async (source: string) =>
-  structuredClone(lexMarkdown(source))
+const lexMarkdownInWorker = mock((source: string) =>
+  Promise.resolve(structuredClone(lexMarkdown(source)))
 );
-const highlightCodeInWorker = mock(async () => [
-  { type: "text" as const, value: "from the worker" },
-]);
+const highlightCodeInWorker = mock(() =>
+  Promise.resolve([{ type: "text" as const, value: "from the worker" }])
+);
 mock.module("@/lib/textPreviewWorker", () => ({
   highlightCodeInWorker,
   lexMarkdownInWorker,

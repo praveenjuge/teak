@@ -20,7 +20,7 @@ import TaskItem from "@tiptap/extension-task-item";
 import TaskList from "@tiptap/extension-task-list";
 import { MarkdownManager } from "@tiptap/markdown";
 import StarterKit from "@tiptap/starter-kit";
-import { Result } from "effect";
+import { Data, Result } from "effect";
 import { Marked, type Token, type Tokens, type TokensList } from "marked";
 import { CardLinkNode } from "./CardLinkNode";
 import { LiteralMarkdown } from "./LiteralMarkdown";
@@ -74,25 +74,43 @@ const tableRowCellCount = (line: string) =>
     .replace(/(?<!\\)\|$/u, "")
     .split(/(?<!\\)\|/u).length;
 
-function tableMeaning(table: Tokens.Table, nested: boolean): unknown[] {
-  if (nested) {
-    throw new Error("Nested table");
-  }
-  if (table.align.some((align) => align !== null)) {
-    throw new Error("Aligned table");
-  }
-  const lines = table.raw.split("\n").filter((line) => line.trim());
-  if (lines.some((line) => tableRowCellCount(line) !== table.header.length)) {
-    throw new Error("Table that can't round-trip");
-  }
-  return [
-    "table",
-    table.header.map((cell) => markdownMeaning(cell.tokens, true)),
-    table.rows.map((row) =>
-      row.map((cell) => markdownMeaning(cell.tokens, true))
-    ),
-  ];
-}
+/** Why the rich editor can't hold a note without changing it. */
+class NotEditable extends Data.TaggedError("NotEditable")<{
+  readonly reason:
+    | "alignedTable"
+    | "missingTokens"
+    | "nestedTable"
+    | "unevenTable"
+    | "unsafeLink"
+    | "unsupported";
+}> {}
+
+type Meaning = Result.Result<unknown[], NotEditable>;
+
+const refused = (reason: NotEditable["reason"]) =>
+  Result.fail(new NotEditable({ reason }));
+
+const cellMeanings = (cells: readonly Tokens.TableCell[]): Meaning =>
+  Result.all(cells.map((cell) => markdownMeaning(cell.tokens, true)));
+
+const tableMeaning = (table: Tokens.Table, nested: boolean): Meaning =>
+  Result.gen(function* () {
+    if (nested) {
+      return yield* refused("nestedTable");
+    }
+    if (table.align.some((align) => align !== null)) {
+      return yield* refused("alignedTable");
+    }
+    const lines = table.raw.split("\n").filter((line) => line.trim());
+    if (lines.some((line) => tableRowCellCount(line) !== table.header.length)) {
+      return yield* refused("unevenTable");
+    }
+    return [
+      "table",
+      yield* cellMeanings(table.header),
+      yield* Result.all(table.rows.map(cellMeanings)),
+    ];
+  });
 
 const lexer = new Marked({ gfm: true });
 const extensions = documentExtensions();
@@ -130,77 +148,80 @@ tiptapEncoding.encodeTextForMarkdown = (text, node, parentNode) => {
   return encoded === text ? text : escapeMarkdownText(text);
 };
 
-function markdownMeaning(
+const listMeaning = (list: Tokens.List): Meaning =>
+  Result.gen(function* () {
+    const items: unknown[] = [];
+    for (const item of list.items) {
+      items.push([
+        item.task,
+        item.checked ?? false,
+        yield* markdownMeaning(item.tokens, true),
+      ]);
+    }
+    return ["list", list.ordered, list.start, items];
+  });
+
+const tokenMeaning = (token: Token, nested: boolean): Meaning => {
+  const one = (meaning: Meaning) => Result.map(meaning, (part) => [part]);
+  const holding = (
+    head: readonly unknown[],
+    tokens: Token[] | undefined,
+    inside = false
+  ) =>
+    Result.map(markdownMeaning(tokens, inside), (inner) => [[...head, inner]]);
+  switch (token.type) {
+    case "space":
+    case "checkbox":
+      return Result.succeed([]);
+    case "paragraph":
+    case "strong":
+    case "em":
+    case "del":
+      return holding([token.type], token.tokens, nested);
+    case "text":
+      return token.tokens
+        ? markdownMeaning(token.tokens, nested)
+        : Result.succeed([["text", decodeHtmlEntities(token.text)]]);
+    case "escape":
+      return Result.succeed([["text", decodeHtmlEntities(token.text)]]);
+    case "heading":
+      return holding(["heading", token.depth], token.tokens);
+    case "blockquote":
+      return holding([token.type], token.tokens, true);
+    case "table":
+      return one(tableMeaning(token as Tokens.Table, nested));
+    case "codespan":
+      return Result.succeed([["codespan", token.text]]);
+    case "code":
+      return Result.succeed([["code", token.lang ?? "", token.text]]);
+    case "br":
+    case "hr":
+      return Result.succeed([[token.type]]);
+    case "link":
+      return isSafeExternalUrl(token.href)
+        ? holding(["link", token.href, token.title ?? ""], token.tokens)
+        : refused("unsafeLink");
+    case "list":
+      return one(listMeaning(token as Tokens.List));
+    default:
+      return refused("unsupported");
+  }
+};
+
+const markdownMeaning = (
   tokens: Token[] | undefined,
   nested = false
-): unknown[] {
-  if (!tokens) {
-    throw new Error("Missing Markdown tokens");
-  }
-  return joinText(
-    tokens.flatMap((token): unknown[] => {
-      switch (token.type) {
-        case "space":
-        case "checkbox":
-          return [];
-        case "paragraph":
-          return [["paragraph", markdownMeaning(token.tokens, nested)]];
-        case "text":
-          return token.tokens
-            ? markdownMeaning(token.tokens, nested)
-            : [["text", decodeHtmlEntities(token.text)]];
-        case "escape":
-          return [["text", decodeHtmlEntities(token.text)]];
-        case "heading":
-          return [["heading", token.depth, markdownMeaning(token.tokens)]];
-        case "strong":
-        case "em":
-        case "del":
-          return [[token.type, markdownMeaning(token.tokens, nested)]];
-        case "blockquote":
-          return [[token.type, markdownMeaning(token.tokens, true)]];
-        case "table":
-          return [tableMeaning(token as Tokens.Table, nested)];
-        case "codespan":
-          return [["codespan", token.text]];
-        case "code":
-          return [["code", token.lang ?? "", token.text]];
-        case "br":
-        case "hr":
-          return [[token.type]];
-        case "link":
-          if (!isSafeExternalUrl(token.href)) {
-            throw new Error("Unsafe link");
-          }
-          return [
-            [
-              "link",
-              token.href,
-              token.title ?? "",
-              markdownMeaning(token.tokens),
-            ],
-          ];
-        case "list": {
-          const list = token as Tokens.List;
-          return [
-            [
-              "list",
-              list.ordered,
-              list.start,
-              list.items.map((item) => [
-                item.task,
-                item.checked ?? false,
-                markdownMeaning(item.tokens, true),
-              ]),
-            ],
-          ];
-        }
-        default:
-          throw new Error("Unsupported Markdown");
-      }
-    })
-  );
-}
+): Meaning =>
+  Result.gen(function* () {
+    if (!tokens) {
+      return yield* refused("missingTokens");
+    }
+    const meaning: unknown[] = [];
+    for (const token of tokens) {
+      meaning.push(...(yield* tokenMeaning(token, nested)));
+    }
+    return joinText(meaning);
+  });
 
 function joinText(meaning: unknown[]): unknown[] {
   const joined: unknown[] = [];
@@ -228,26 +249,30 @@ const hasFootnotes = (source: string) => /^ {0,3}\[\^[^\]]+\]:/mu.test(source);
 const hasReferenceLinks = (tokens: TokensList) =>
   Object.keys(tokens.links).length > 0;
 
-function hasUnsupportedSyntax(tokens: TokensList): boolean {
-  return Result.isFailure(Result.try(() => markdownMeaning(tokens)));
-}
-
 function mustStayLiteral(source: string, tokens: TokensList): boolean {
   return (
     hasFrontmatter(source) ||
     hasFootnotes(source) ||
     hasReferenceLinks(tokens) ||
-    hasUnsupportedSyntax(tokens)
+    Result.isFailure(markdownMeaning(tokens))
   );
 }
 
+// Marked can throw on what it can't read.
+const sourceMeaning = (source: string) =>
+  Result.flatMap(
+    Result.try(() => lexer.lexer(source)),
+    (tokens) => markdownMeaning(tokens)
+  );
+
 export function hasSameMarkdownMeaning(left: string, right: string): boolean {
   return Result.getOrElse(
-    Result.try(
-      () =>
-        JSON.stringify(markdownMeaning(lexer.lexer(left))) ===
-        JSON.stringify(markdownMeaning(lexer.lexer(right)))
-    ),
+    Result.gen(function* () {
+      return (
+        JSON.stringify(yield* sourceMeaning(left)) ===
+        JSON.stringify(yield* sourceMeaning(right))
+      );
+    }),
     () => false
   );
 }

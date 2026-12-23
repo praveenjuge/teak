@@ -21,5 +21,7 @@ export const readV1ThroughCoreWorker = () =>
         ).pipe(timed("api", new URL(request.url).pathname))
       ),
     token: () =>
-      Effect.runPromise(Effect.sync(() => currentSession().accessToken)),
+      Effect.runPromise(
+        Effect.map(currentSession, ({ accessToken }) => accessToken)
+      ),
   });

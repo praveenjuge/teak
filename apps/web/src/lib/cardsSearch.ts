@@ -12,6 +12,7 @@ import type {
 import { Effect } from "effect";
 import * as Atom from "effect/reactivity/Atom";
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
+import { storeTime } from "./appStore/ui";
 import {
   addChips,
   applyBackspaceToCardsSearchState,
@@ -369,7 +370,10 @@ export const makeSearch = (
         return;
       }
       update((prev) =>
-        applyEnterToCardsSearchState(prev, { now: new Date(), weekStart })
+        applyEnterToCardsSearchState(prev, {
+          now: new Date(storeTime((atom) => registry.get(atom))),
+          weekStart,
+        })
       );
     },
     removeFilter: (filter: CardType) =>

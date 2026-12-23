@@ -1,3 +1,4 @@
+import { Clock, Effect } from "effect";
 import { listen } from "@/lib/scoped";
 import { isTypingTarget, OVERLAY_SELECTOR } from "./keyboardShortcuts";
 
@@ -31,9 +32,12 @@ const shortcutKey = (event: KeyboardEvent): string | null => {
 };
 
 /** Runs the page's shortcuts, read at each key, while the Scope is open. */
-export const followShortcuts = (current: () => readonly KeyboardShortcut[]) => {
+export const followShortcuts = Effect.fnUntraced(function* (
+  current: () => readonly KeyboardShortcut[]
+) {
+  const clock = yield* Clock.Clock;
   let pending: { at: number; key: string } | null = null;
-  return listen(
+  yield* listen(
     document,
     "keydown",
     (event: KeyboardEvent) => {
@@ -64,14 +68,16 @@ export const followShortcuts = (current: () => readonly KeyboardShortcut[]) => {
       pending = null;
       const all = usable.filter((shortcut) => shortcut.when?.() ?? true);
       const sequence =
-        before && Date.now() - before.at <= SHORTCUT_SEQUENCE_TIMEOUT_MS
+        before &&
+        clock.currentTimeMillisUnsafe() - before.at <=
+          SHORTCUT_SEQUENCE_TIMEOUT_MS
           ? all.find((shortcut) => shortcut.keys === `${before.key} ${key}`)
           : undefined;
       if (
         !sequence &&
         all.some((shortcut) => shortcut.keys.startsWith(`${key} `))
       ) {
-        pending = { at: Date.now(), key };
+        pending = { at: clock.currentTimeMillisUnsafe(), key };
         event.stopPropagation();
         return;
       }
@@ -84,4 +90,4 @@ export const followShortcuts = (current: () => readonly KeyboardShortcut[]) => {
     },
     { capture: true }
   );
-};
+});
