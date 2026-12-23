@@ -104,7 +104,6 @@ export const errorReporterLayer: Layer.Layer<never, never, WorkerPlatform> =
         const batch = createPostHogBatch({
           lib: "teak-web-server",
           libVersion: packageJson.version,
-          platform: "workers:javascript",
           // Inlined at build time, not a hard-coded token.
           // nosemgrep: codacy.yaml.security.hard-coded-tokens
           token: import.meta.env.VITE_PUBLIC_POSTHOG_PROJECT_TOKEN,

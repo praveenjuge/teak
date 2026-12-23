@@ -4,7 +4,9 @@ import {
   createAuthService,
   type HeadersBag,
   selectStalePKCEVerifierCookieNames,
+  TokenRefreshError,
 } from "@workos/authkit-session";
+import { OauthException } from "@workos-inc/node";
 import { Effect } from "effect";
 import { Cookies } from "effect/http";
 import { currentRequest } from "./requestContext";
@@ -92,8 +94,20 @@ export const openSession = Effect.fn("web.openSession")(function* (
 });
 
 /**
- * A new access token from WorkOS, or null when signed out. A request whose
- * expired token was already renewed as it came in keeps that one.
+ * Whether WorkOS refused the refresh token for good, because the session was
+ * ended elsewhere (signed out from another device, revoked) or ran out.
+ * Asking again never helps; every other failure may pass.
+ */
+const isSessionOver = (error: unknown): boolean =>
+  error instanceof TokenRefreshError &&
+  error.cause instanceof OauthException &&
+  error.cause.error === "invalid_grant";
+
+/**
+ * A new access token from WorkOS, or null when signed out or the session is
+ * over. A request whose expired token was already renewed as it came in keeps
+ * that one. The cookie of a session that's over stays: another tab may have
+ * replaced it already, and signing in again (`renew`) passes it by.
  */
 export const renewSession = Effect.fn("web.renewSession")(function* (
   session: RequestSession
@@ -101,10 +115,18 @@ export const renewSession = Effect.fn("web.renewSession")(function* (
   const { auth } = session;
   if (auth.user && !session.renewed) {
     const { accessToken, impersonator, refreshToken, user } = auth;
-    const renewed = yield* Effect.tryPromise(() =>
+    return yield* Effect.tryPromise(() =>
       authkit.refreshSession({ accessToken, impersonator, refreshToken, user })
+    ).pipe(
+      Effect.flatMap((renewed) =>
+        saveRenewed(session, renewed.auth, renewed.encryptedSession)
+      ),
+      Effect.map(() => session.accessToken),
+      Effect.catchIf(
+        ({ cause }) => isSessionOver(cause),
+        () => Effect.succeed(null)
+      )
     );
-    yield* saveRenewed(session, renewed.auth, renewed.encryptedSession);
   }
   return session.accessToken;
 });

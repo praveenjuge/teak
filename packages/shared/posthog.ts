@@ -42,13 +42,20 @@ export interface PostHogExceptionInput {
   properties?: PostHogProperties;
 }
 
+/**
+ * Where a stack trace comes from. PostHog refuses to file an exception whose
+ * frames name a platform it doesn't know, so only ones it accepts are here;
+ * Workers report as Node.
+ */
+export type StackPlatform = "node:javascript" | "web:javascript";
+
 interface StackFrame {
   colno?: number;
   filename?: string;
   function: string;
   in_app: boolean;
   lineno?: number;
-  platform: string;
+  platform: StackPlatform;
 }
 
 const MAX_FRAME_LINE_LENGTH = 2000;
@@ -108,7 +115,7 @@ const isLibraryFile = (file: string) =>
 
 export const parseStackFrames = (
   stack: string | undefined,
-  platform: string
+  platform: StackPlatform
 ): StackFrame[] => {
   if (!stack) {
     return [];
@@ -157,7 +164,7 @@ export const buildExceptionProperties = (
   error: unknown,
   options: {
     handled?: boolean;
-    platform: string;
+    platform: StackPlatform;
     properties?: PostHogProperties;
   }
 ): PostHogProperties => {

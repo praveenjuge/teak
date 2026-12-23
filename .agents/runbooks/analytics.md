@@ -55,7 +55,7 @@ Not obvious from the names:
 - `$ai_generation` (Core Worker) uses PostHog's `$ai_*` properties; cost comes from `apps/core-worker/src/ai/aiPricing.ts`. Never prompts or outputs.
 - `api_request` and `mcp_tool_called` are in the catalog, but the backend doesn't send them (`apps/core-worker/src/backend/mcp/server.ts`).
 
-`$exception` events are built and scrubbed in `packages/shared/posthog.ts`. Retryable backend errors aren't reported.
+`$exception` events are built and scrubbed in `packages/shared/posthog.ts`. PostHog stores one whose frames name an unknown `platform` but never files it as an issue; its `$cymbal_errors` property then says why. Retryable backend errors aren't reported.
 
 ## Performance rules
 

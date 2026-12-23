@@ -112,9 +112,12 @@ const sessionCookie = (token: string, refreshToken = "refresh_1") =>
 
 let renewals: string[] = [];
 let renewed: string | null = null;
+/** How WorkOS refuses while `renewed` is null. */
+let refusal: () => Response;
 beforeEach(() => {
   renewals = [];
   renewed = null;
+  refusal = () => Response.json({ error: "invalid_grant" }, { status: 400 });
   globalThis.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input instanceof Request ? input.url : input);
     if (url === "https://api.workos.com/sso/jwks/client_web123") {
@@ -125,7 +128,7 @@ beforeEach(() => {
       renewals.push(body.refresh_token);
       return Promise.resolve(
         renewed === null
-          ? Response.json({ error: "invalid_grant" }, { status: 400 })
+          ? refusal()
           : Response.json({
               access_token: renewed,
               refresh_token: "refresh_2",
@@ -313,8 +316,21 @@ describe("the page's access token", () => {
     })
   );
 
-  it.live("answers 503 when WorkOS won't renew it", () =>
+  it.live("is null once the session was ended elsewhere", () =>
     Effect.gen(function* () {
+      const cookie = yield* sessionCookie(yield* accessToken("held", 200));
+      const response = yield* ask(cookie);
+      expect(yield* tokenOf(response)).toEqual({ token: null });
+      expect(renewals).toEqual(["refresh_1"]);
+      // Another tab may have signed in again, so its cookie is left alone.
+      expect(cookieNamed(response, "wos-session")).toEqual([]);
+    })
+  );
+
+  it.live("answers 503 when WorkOS fails for another reason", () =>
+    Effect.gen(function* () {
+      refusal = () =>
+        Response.json({ error: "invalid_client" }, { status: 400 });
       const cookie = yield* sessionCookie(yield* accessToken("held", 200));
       const response = yield* ask(cookie);
       expect(response.status).toBe(503);

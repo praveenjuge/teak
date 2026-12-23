@@ -22,6 +22,7 @@ Preconditions: `open_session` starts signed out; credentials are `account.email`
 - **Page token.** The library's first reads use the access token the page was rendered with. The page asks `POST /app/session/token` for a new one shortly before it ends, on coming back to the tab if it is due by then, or when the backend refuses it, and only then gives up on the session.
 - **Loading frame.** Serve the HTML burst with `data-slot="app-loading-shell"` with `/assets/**.js` blocked: sidebar, header, search, placeholders, no spinner (48 px rail with `sidebar_state=false`). With cards in the HTML, their first CSS grid and the interactive masonry use the same tile elements. The first batch renders each card once.
 - **Slow session check.** After a warm load, hang API calls with ``context.route(`${apiOrigin}/v1/**`, () => {})`` and reload: the grid stays 12 s, no "We couldn't check your session."
+- **Signed out elsewhere.** End the session with `POST <emulatorOrigin>/user_management/sessions/revoke` (`session_id` from `GET <emulatorOrigin>/user_management/users/<id>/sessions`), then move the page's `Date.now` past the token's end and focus the window: one `POST /app/session/token` answers 200 `{"token":null}`, the page says "Please sign in again.", and "Sign in" opens the emulator.
 - **Sign out (palette).** Control+k, "sign out", Enter: the emulator page.
 
 **First sign-in** (local stacks):

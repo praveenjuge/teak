@@ -5,6 +5,7 @@ import {
   type PostHogEvent,
   type PostHogExceptionInput,
   type PostHogProperties,
+  type StackPlatform,
 } from "@teak/shared/posthog";
 import {
   ignoreTelemetryError,
@@ -26,7 +27,7 @@ export interface PostHogBatchOptions {
   host?: string;
   lib: string;
   libVersion?: string;
-  platform?: string;
+  platform?: StackPlatform;
   timeoutMs?: number;
   token: string | undefined;
 }
