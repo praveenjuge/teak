@@ -11,6 +11,7 @@ import {
 import { FILES_EXTRACTED_TEXT_MAX_CHARACTERS } from "../../../../packages/shared/files/limits";
 import { resolveHttpUrl } from "./css";
 import { createRewriter, htmlResponse } from "./html";
+import { RASTER_DATA_URI } from "./rasterDataUri";
 
 export type ParsedArticle =
   | {
@@ -32,8 +33,6 @@ export type ParsedArticle =
 
 export const CANDIDATE_SCHEME = "teak-candidate:";
 const MAX_CANDIDATES = 400;
-export const RASTER_DATA_URI =
-  /^data:(image\/(?:png|jpe?g|gif|webp|avif|bmp));base64,/iu;
 const DROPPED_ELEMENTS =
   "body > header, script, style, link, template, iframe, frame, frameset, object, embed, canvas, video, audio, picture > source, form, button, input, select, textarea, svg, math, dialog";
 const DROPPED_CONTROLS =

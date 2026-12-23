@@ -32,8 +32,9 @@ import {
   type FilesExtractArticleResult,
 } from "../protocol";
 import { FilesBucket, R2ReadFailed } from "../services/filesBucket";
-import { type ParsedArticle, RASTER_DATA_URI } from "./articleParse";
+import type { ParsedArticle } from "./articleParse";
 import { resolveHttpUrl } from "./css";
+import { RASTER_DATA_URI } from "./rasterDataUri";
 
 export type EncodeArticleImage = (image: {
   body: Uint8Array;
