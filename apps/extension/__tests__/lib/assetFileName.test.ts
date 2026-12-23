@@ -43,6 +43,9 @@ describe("the name a downloaded file is saved under", () => {
     ["cat.png", "image/jpeg; charset=binary", "cat.jpg"],
     ["cat.gif", "video/mp4", "cat.mp4"],
     ["cat.png", "image/bmp", "cat.bmp"],
+    ["cat.gif", "application/mp4", "cat.mp4"],
+    ["memo.mp3", "audio/wav", "memo.wav"],
+    ["paper.png", "application/pdf", "paper.pdf"],
     ["film.mp4", "video/x-matroska", "film"],
     [".jpg", "image/webp", "download.webp"],
     // Already agree, or say nothing about the type.
@@ -85,5 +88,14 @@ describe("the name a downloaded file is saved under", () => {
       expect(fileName.isWellFormed()).toBe(true);
       expect(checkFileFormat({ fileName, mimeType })._tag).toBe("Success");
     }
+  });
+
+  test("a long design-tokens name keeps both its extensions", () => {
+    const fileName = nameOf(
+      `https://a.example/${"a".repeat(400)}.tokens.json`,
+      "application/json"
+    );
+    expect(fileName).toHaveLength(240);
+    expect(fileName).toEndWith("a.tokens.json");
   });
 });

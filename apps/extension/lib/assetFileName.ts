@@ -6,7 +6,8 @@ import { Option } from "effect";
 
 const FALLBACK_NAME = "download";
 const UNKNOWN_TYPE = "application/octet-stream";
-const SERVED_MEDIA = /^\s*(?:(?:image|video|audio)\/|application\/pdf\b)/iu;
+const SERVED_MEDIA =
+  /^\s*(?:(?:image|video|audio)\/|application\/(?:pdf|mp4)\b)/iu;
 
 const EXTENDED_NAME = /(?:^|;)\s*filename\*\s*=\s*"?utf-8'[^']*'([^";]+)/iu;
 const QUOTED_NAME = /(?:^|;)\s*filename\s*=\s*"((?:\\.|[^"\\])*)"/iu;
@@ -32,7 +33,10 @@ const baseName = (name: string): string | undefined =>
     .pop();
 
 const splitExtension = (name: string): [stem: string, extension: string] => {
-  const dot = name.lastIndexOf(".");
+  // Design tokens are the one format told apart by two extensions.
+  const dot = /\.tokens\.json$/iu.test(name)
+    ? name.length - ".tokens.json".length
+    : name.lastIndexOf(".");
   return dot < 0 ? [name, ""] : [name.slice(0, dot), name.slice(dot)];
 };
 
