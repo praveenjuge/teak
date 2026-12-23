@@ -75,6 +75,11 @@ test("uploaded audio plays, pauses and seeks in the card", ({
         browser.route(/\/v1\/cards[/?]/u, (route) =>
           runSpec(
             Effect.gen(function* () {
+              // Writes, such as "opened", answer with no body to change.
+              if (route.request.method !== "GET") {
+                yield* Effect.promise(() => route.continue());
+                return;
+              }
               const response = yield* Effect.promise(() => route.fetch());
               const body = (yield* Effect.promise(() =>
                 response.json()

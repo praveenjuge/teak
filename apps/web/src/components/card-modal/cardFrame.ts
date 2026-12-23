@@ -39,15 +39,26 @@ export const cardFrame = <M, R = never>(
 ) => {
   const hiddenIf = (hidden: boolean) => (hidden ? "true" : undefined);
   const beside = layout === "panel";
+  const surface = h.div
+    .attrs({
+      [CARD_DIALOG_ATTRIBUTE]: busy ? undefined : "",
+      "aria-busy": hiddenIf(busy),
+      "data-card-frame": "",
+      [CARD_LAYOUT_ATTRIBUTE]: layout,
+      "data-slot": "dialog-content",
+    })
+    .class(className)
+    .style({ transformOrigin: origin });
   return Dialog(h, {
     props: {
       // Beside the library, the card stays open while the library is used.
       disablePointerDismissal: beside,
-      // Focus starts on the card itself and, on the way back, goes to its
-      // tile, which may not be the one that opened the dialog.
+      // Focus starts on the card itself (beside the library, only when asked
+      // to) and, on the way back, goes to its tile, which may not be the one
+      // that opened the dialog.
       finalFocus: false,
       id,
-      initialFocus: false,
+      initialFocus: beside,
       modal: !beside,
       open,
     },
@@ -67,31 +78,18 @@ export const cardFrame = <M, R = never>(
                   .class(CARD_MODAL_OVERLAY_CLASS)
               )
               ?.children(),
-          d
-            .popup(
-              h.div
-                .attrs({
-                  [CARD_DIALOG_ATTRIBUTE]: busy ? undefined : "",
-                  "aria-busy": hiddenIf(busy),
-                  "data-card-frame": "",
-                  [CARD_LAYOUT_ATTRIBUTE]: layout,
-                  "data-slot": "dialog-content",
-                })
-                .class(className)
-                .style({ transformOrigin: origin })
-            )
-            .children(
+          d.popup(beside ? d.initialFocus(surface) : surface).children(
+            d
+              .title(h.h2.class("sr-only"))
+              .attr("aria-hidden", hiddenIf(shows === "title"))
+              .children(title),
+            description !== undefined &&
               d
-                .title(h.h2.class("sr-only"))
-                .attr("aria-hidden", hiddenIf(shows === "title"))
-                .children(title),
-              description !== undefined &&
-                d
-                  .description(h.p.class("sr-only"))
-                  .attr("aria-hidden", hiddenIf(shows === "description"))
-                  .children(description),
-              ...children
-            )
+                .description(h.p.class("sr-only"))
+                .attr("aria-hidden", hiddenIf(shows === "description"))
+                .children(description),
+            ...children
+          )
         )
       ),
   });

@@ -129,7 +129,7 @@ const TakeFocus = Mount.make(
             // The dialog may not show yet, and can't take the focus till then.
             Effect.repeat({
               schedule: Schedule.spaced("16 millis"),
-              times: 10,
+              times: 60,
               until: (taken) => taken,
             })
           )

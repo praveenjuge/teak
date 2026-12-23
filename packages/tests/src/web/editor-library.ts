@@ -79,6 +79,12 @@ export class EditorLibrary {
       yield* Effect.promise(() =>
         expect(dialog.getByRole("textbox", "Markdown content")).toBeVisible()
       );
+      // Its keys work once it has the focus, a moment after it shows.
+      yield* Effect.promise(() =>
+        expect(
+          this.surface.browser.locator('[role="dialog"]:focus-within')
+        ).toBeVisible()
+      );
       return dialog;
     });
   }

@@ -72,7 +72,10 @@ const WatchFocusKey = Mount.makeStream(
               event.isComposing ||
               !isFocusNoteKey(event) ||
               document.querySelector("[role='menu'][data-open]") ||
+              // Beside the library, the key may be the library's. With the
+              // focus nowhere, as while the card opens, it is the note's.
               (dialog &&
+                event.target !== note.ownerDocument.body &&
                 !(
                   event.target instanceof Node && dialog.contains(event.target)
                 ))

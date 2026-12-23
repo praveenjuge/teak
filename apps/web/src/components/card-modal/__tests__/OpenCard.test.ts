@@ -880,3 +880,20 @@ it.live("a PDF shows the browser's own tools only at full size", () =>
     expect(shown()).toBe(fileUrl);
   })
 );
+
+it.live(
+  "the Focus shortcut reaches an open note while nothing has the focus",
+  () =>
+    Effect.gen(function* () {
+      yield* show({ card: cardOf() });
+      yield* act(() => (document.activeElement as HTMLElement).blur());
+      const press = new window.KeyboardEvent("keydown", {
+        bubbles: true,
+        cancelable: true,
+        ctrlKey: true,
+        key: "e",
+      });
+      yield* act(() => document.body.dispatchEvent(press));
+      expect(press.defaultPrevented).toBe(true);
+    })
+);
