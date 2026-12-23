@@ -269,8 +269,6 @@ export const CardDialog = Html.component({
       const { i18n } = h.reads;
       const t = i18n.t("cardModal.header");
       const about = shown && describeCard(shown.card, shown.title, i18n);
-      // A note's header has no title, only when it was added.
-      const shows = about && (about.showTitle ? "title" : "description");
       const sheet = layout === "sheet";
       const reading = shown?.stage.view === "read";
       const surface = h.div
@@ -330,7 +328,7 @@ export const CardDialog = Html.component({
           layout,
           open,
           overDeck,
-          shows: shows ?? undefined,
+          titleShows: about?.showTitle,
           title: about ? about.title : t("loadingTitle"),
         },
         (reason) => Message.RequestedClose({ reason }),

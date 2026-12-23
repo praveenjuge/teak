@@ -1,12 +1,8 @@
 import { linkNoteText } from "@teak/shared/markdownPlainText";
 import { sanitizeExternalUrl } from "@teak/shared/utils/safeUrl";
-import { urlHostForDisplay } from "@teak/shared/utils/urlHost";
-import { getFaviconUrl } from "@/components/media/faviconUrl";
 import type { ClientCard } from "@/lib/cardTypes";
 import type { Translations } from "@/lib/i18n";
 import { opensThroughLinkCheck } from "@/lib/openCardLink";
-import { US_ENGLISH_LOCALE } from "../../lib/englishTranslators";
-import { formatLinkByline } from "../../lib/linkByline";
 import { resolveLinkTitle } from "../../lib/linkTitle";
 import { shownScreenshotUrl } from "../cards/linkCardImage";
 import type { LinkPart } from "./LinkPreview";
@@ -44,10 +40,7 @@ export function linkPreviewProps(
   const linkPreview =
     card.linkPreviewStatus === "success"
       ? {
-          author: card.linkAuthor ?? undefined,
           description: card.linkPreviewDescription,
-          publishedAt: card.linkPublishedAt ?? undefined,
-          publisher: card.linkPublisher ?? undefined,
           title: card.linkPreviewTitle,
         }
       : undefined;
@@ -69,17 +62,6 @@ export function linkPreviewProps(
   const linkImage = card.linkPreviewImageUrl;
   const linkMedia = card.linkPreviewMedia ?? [];
 
-  const hostname = urlHostForDisplay(card.url);
-  const byline = formatLinkByline(
-    {
-      author: linkPreview?.author,
-      hostname,
-      publishedAt: linkPreview?.publishedAt,
-      publisher: linkPreview?.publisher,
-    },
-    i18n.t("lib.linkByline"),
-    locale ?? US_ENGLISH_LOCALE
-  );
   const screenshotUrl = shownScreenshotUrl(card);
   const replaced = card.thumbnailOverridden ? t("imageAlt") : undefined;
   const images = [
@@ -103,9 +85,6 @@ export function linkPreviewProps(
     part,
     title: linkTitle,
     description: linkDescription || null,
-    hostname: hostname || null,
-    icon: hostname ? (getFaviconUrl(hostname) ?? null) : null,
-    byline: byline || null,
     note: note || null,
     href: sanitizeExternalUrl(card.url) ?? null,
     archived: opensThroughLinkCheck(card),

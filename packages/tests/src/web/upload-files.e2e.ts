@@ -109,6 +109,23 @@ test(
             )
             .toBeGreaterThan(0)
         );
+
+        // The picture opens over the whole window and closes back to the card.
+        const enlarge = browser.locator('[role="dialog"] main button').first();
+        const press = (key: string) =>
+          Effect.promise(() => browser.keyboard.press(key));
+        const close = browser.locator("[data-lightbox] button");
+        yield* Effect.promise(() => enlarge.click());
+        yield* Effect.promise(() => expect(close).toBeVisible());
+        yield* press("ArrowRight");
+        yield* press("Escape");
+        yield* Effect.promise(() => expect(close).toBeHidden());
+        yield* Effect.promise(() => expect(image).toBeVisible());
+        yield* Effect.promise(() => expect(enlarge).toBeFocused());
+        yield* press("Enter");
+        yield* Effect.promise(() => close.click());
+        yield* Effect.promise(() => expect(close).toBeHidden());
+        yield* Effect.promise(() => expect(image).toBeVisible());
       })
     )
 );

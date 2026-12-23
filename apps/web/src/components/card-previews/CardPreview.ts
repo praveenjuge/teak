@@ -2,7 +2,6 @@ import { Schema } from "effect";
 import * as Html from "effect/ui/html/Html";
 import * as UiSchema from "effect/ui/UiSchema";
 import { CardLayout } from "@/components/card-modal/cardModalFrame";
-import { MediaImage } from "@/components/media/MediaImage";
 import { dataOf, skipToken } from "@/lib/appStore/store";
 import { shareQueries } from "@/lib/appStore/ui";
 import { OpenedCard } from "@/lib/cardSchema";
@@ -12,17 +11,17 @@ import { OpenOriginal } from "@/lib/openOriginal";
 import { cardQueries } from "@/lib/queries/cards";
 import { AudioPreview, audioPreviewProps } from "./AudioPreview";
 import { DocumentPreview } from "./DocumentPreview";
-import { ImagePreview, imagePreviewProps } from "./ImagePreview";
+import {
+  gifPreviewProps,
+  ImagePreview,
+  imagePreviewProps,
+} from "./ImagePreview";
 import { LinkPart, LinkPreview } from "./LinkPreview";
 import { linkPreviewProps } from "./linkPreviewProps";
 import { Palette } from "./Palette";
 import { QuotePreview } from "./QuotePreview";
 import { EditorCardLinks, TextPreview, textEvents } from "./TextPreview";
-import {
-  gifPreviewProps,
-  VideoPreview,
-  videoPreviewProps,
-} from "./VideoPreview";
+import { VideoPreview, videoPreviewProps } from "./VideoPreview";
 
 /** Whether a link still works, asked for the card with this id. */
 const LinkCheck = shareQueries("LinkCheck", (cardId: string) =>
@@ -109,18 +108,17 @@ export const CardPreview = Html.component({
           });
         }
         case "image":
-          return ImagePreview(h, {
-            props: imagePreviewProps(card, i18n.t("cardPreviews.image")),
-          });
+          return ImagePreview(h, { props: imagePreviewProps(card, i18n) });
         case "video": {
           const { fileUrl } = card;
           if (!fileUrl) {
             return null;
           }
-          const t = i18n.t("cardPreviews.video");
           return isGifCard(card)
-            ? MediaImage(h, { props: gifPreviewProps(card, fileUrl, t) })
-            : VideoPreview(h, { props: videoPreviewProps(card, fileUrl, t) });
+            ? ImagePreview(h, { props: gifPreviewProps(card, fileUrl, i18n) })
+            : VideoPreview(h, {
+                props: videoPreviewProps(card, fileUrl, i18n),
+              });
         }
         case "audio":
           return AudioPreview(h, {

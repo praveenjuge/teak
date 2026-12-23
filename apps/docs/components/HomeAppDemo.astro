@@ -334,13 +334,7 @@ const chipClass =
         </div>
         <div class="demo-panel-scroller" data-demo-panel-scroller>
           <div class="demo-panel-preview" data-demo-panel-preview></div>
-          <div class="flex flex-col gap-2">
-            <div class="demo-panel-label">
-              <span class="contents" data-demo-panel-site></span>
-              <button class="demo-panel-type" data-demo-panel-type type="button"></button>
-            </div>
-            <h2 class="text-base leading-snug font-semibold text-balance" data-demo-panel-title id="demo-panel-title"></h2>
-          </div>
+          <h2 class="text-base leading-snug font-semibold text-balance" data-demo-panel-title id="demo-panel-title"></h2>
           <section class="flex flex-col gap-2" data-demo-panel-tags-section>
             <p class="demo-panel-label">Tags</p>
             <div class="flex flex-wrap gap-1.5" data-demo-panel-badges></div>
@@ -352,6 +346,19 @@ const chipClass =
           <section class="flex flex-col gap-2" data-demo-panel-colors-section hidden>
             <p class="demo-panel-label">Colors</p>
             <div class="flex flex-wrap gap-1.5" data-demo-panel-colors></div>
+          </section>
+          <section class="flex flex-col gap-2">
+            <p class="demo-panel-label">Details</p>
+            <dl class="flex flex-col gap-2 text-sm">
+              <div class="flex items-center justify-between gap-4">
+                <dt class="text-muted-foreground">Type</dt>
+                <dd><button class="demo-panel-type" data-demo-panel-type type="button"></button></dd>
+              </div>
+              <div class="flex items-center justify-between gap-4" data-demo-panel-site-row hidden>
+                <dt class="text-muted-foreground">URL</dt>
+                <dd class="flex min-w-0 items-center gap-1.5" data-demo-panel-site></dd>
+              </div>
+            </dl>
           </section>
         </div>
       </div>

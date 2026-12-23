@@ -1,12 +1,13 @@
 import type { TeakTranslator } from "@teak/i18n";
 import { formatBytes } from "@teak/shared/utils/formatBytes";
+import { urlHostForDisplay } from "@teak/shared/utils/urlHost";
 import { US_ENGLISH_LOCALE } from "../../lib/englishTranslators";
 import {
   type ExifTranslator,
   formatExifFields,
   type ImageExif,
 } from "../../lib/exif";
-import { formatPublishedDate } from "../../lib/linkByline";
+import { linkCredits } from "../../lib/linkCredits";
 
 export type CardDetailsTranslator = TeakTranslator<"cardModal.details">;
 
@@ -96,11 +97,15 @@ export function getCardDetailSections(
 ) {
   const linkPreview =
     card.linkPreviewStatus === "success"
-      ? {
-          author: card.linkAuthor,
-          publishedAt: card.linkPublishedAt ?? undefined,
-          publisher: card.linkPublisher,
-        }
+      ? linkCredits(
+          {
+            author: card.linkAuthor,
+            hostname: urlHostForDisplay(card.url),
+            publishedAt: card.linkPublishedAt,
+            publisher: card.linkPublisher,
+          },
+          locale
+        )
       : undefined;
   const savedAgain = savedAgainAt(card);
   const edited = editedAt(card);
@@ -143,10 +148,7 @@ export function getCardDetailSections(
     source: present([
       { label: t("author"), value: linkPreview?.author },
       { label: t("publisher"), value: linkPreview?.publisher },
-      {
-        label: t("published"),
-        value: formatPublishedDate(linkPreview?.publishedAt, locale),
-      },
+      { label: t("published"), value: linkPreview?.published },
     ]),
     camera:
       card.type === "image"

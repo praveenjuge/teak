@@ -886,6 +886,7 @@
       "showAllOfType": "{type, select, text {テキストのカードをすべて表示} link {リンクのカードをすべて表示} image {画像のカードをすべて表示} video {動画のカードをすべて表示} audio {音声のカードをすべて表示} document {ドキュメントのカードをすべて表示} palette {パレットのカードをすべて表示} quote {引用のカードをすべて表示} other {カードをすべて表示}}",
       "text": "テキスト",
       "title": "詳細",
+      "type": "種類",
       "url": "URL",
       "image": "画像",
       "replaceImage": "差し替え",
@@ -901,6 +902,7 @@
     }
   },
   "cardPreviews": {
+    "fullScreen": "全画面で表示",
     "audio": {
       "loadFailed": "この録音を読み込めませんでした。代わりにダウンロードしてみてください。",
       "pause": "一時停止",
@@ -1892,9 +1894,6 @@
         "archive": "アーカイブを検索",
         "trash": "ゴミ箱を検索"
       }
-    },
-    "linkByline": {
-      "byAuthor": "{author} 著"
     },
     "linkThumbnail": {
       "changeFailed": "画像を変更できませんでした。もう一度お試しください。"

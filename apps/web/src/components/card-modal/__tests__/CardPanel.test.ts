@@ -62,7 +62,7 @@ const show = Effect.fnUntraced(function* (
         draw(
           Panel,
           {
-            addedInHeader: false,
+            canPickType: true,
             backlinks: null,
             canEditLink: false,
             canJump: true,
@@ -108,6 +108,40 @@ it.live("a card without a source, or with an unsafe one, has no From row", () =>
     expect(rowOf("From")).toBeUndefined();
     yield* show(cardOf({ sourceUrl: "javascript:alert(1)" }));
     expect(rowOf("From")).toBeUndefined();
+  })
+);
+
+it.live("the details start with the type, which shows all of its kind", () =>
+  Effect.gen(function* () {
+    const events: string[] = [];
+    yield* show(cardOf({ type: "quote" }), {}, ({ _tag }) => {
+      events.push(_tag);
+    });
+    expect(document.querySelector("dt")?.textContent).toBe("Type");
+    const type = rowOf("Type")?.querySelector("button");
+    expect(type?.textContent).toBe("Quote");
+    expect(rowOf("Added")).toBeDefined();
+    yield* act(() => type?.click());
+    expect(events).toEqual(["PickedType"]);
+  })
+);
+
+it.live("a link's author and date show without asking for more details", () =>
+  Effect.gen(function* () {
+    yield* show(
+      cardOf({
+        linkAuthor: "Ada Lovelace",
+        linkPreviewStatus: "success",
+        linkPublishedAt: "2026-10-07",
+        linkPublisher: "Example",
+        type: "link",
+        url: "https://example.com/notes",
+      })
+    );
+    expect(rowOf("Author")?.textContent).toContain("Ada Lovelace");
+    expect(rowOf("Published")?.textContent).toContain("Oct 7, 2026");
+    // The address says it already.
+    expect(rowOf("Publisher")).toBeUndefined();
   })
 );
 

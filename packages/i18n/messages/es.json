@@ -886,6 +886,7 @@
       "showAllOfType": "{type, select, text {Mostrar todas las tarjetas de texto} link {Mostrar todas las tarjetas de enlace} image {Mostrar todas las tarjetas de imagen} video {Mostrar todas las tarjetas de vídeo} audio {Mostrar todas las tarjetas de audio} document {Mostrar todas las tarjetas de documento} palette {Mostrar todas las tarjetas de paleta} quote {Mostrar todas las tarjetas de cita} other {Mostrar todas las tarjetas}}",
       "text": "Texto",
       "title": "Detalles",
+      "type": "Tipo",
       "url": "URL",
       "image": "Imagen",
       "replaceImage": "Reemplazar",
@@ -901,6 +902,7 @@
     }
   },
   "cardPreviews": {
+    "fullScreen": "Ver en pantalla completa",
     "audio": {
       "loadFailed": "No se pudo cargar esta grabación. Pruebe a descargarla.",
       "pause": "Pausar",
@@ -1892,9 +1894,6 @@
         "archive": "Buscar en el archivo",
         "trash": "Buscar en la papelera"
       }
-    },
-    "linkByline": {
-      "byAuthor": "Por {author}"
     },
     "linkThumbnail": {
       "changeFailed": "No se pudo cambiar la imagen. Vuelva a intentarlo."

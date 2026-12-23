@@ -1,5 +1,6 @@
-import type { TeakTranslator } from "@teak/i18n";
 import { Effect, FiberSet, Queue, Schema, Stream } from "effect";
+import * as Command from "effect/ui/Command";
+import * as Component from "effect/ui/Component";
 import * as Html from "effect/ui/html/Html";
 import * as Mount from "effect/ui/Mount";
 import {
@@ -13,7 +14,15 @@ import {
   resumeAt,
 } from "@/components/media/freshMedia";
 import type { ClientCard } from "@/lib/cardTypes";
+import type { Translations } from "@/lib/i18n";
 import { listen } from "@/lib/scoped";
+import {
+  LightboxLabels,
+  lightbox,
+  lightboxFit,
+  lightboxLabels,
+  MediaSize,
+} from "./lightbox";
 
 const Failed = Schema.TaggedStruct("Failed", {
   playing: Schema.Boolean,
@@ -51,31 +60,106 @@ const playback = Mount.makeStream(
     )
 );
 
+const videoWith = (id: string) => {
+  const video = document.getElementById(id);
+  return video instanceof HTMLVideoElement ? video : null;
+};
+
+const Enlarged = Schema.TaggedStruct("Enlarged", {
+  size: MediaSize,
+  time: Schema.Number,
+});
+const UNKNOWN_SIZE = { height: 9, width: 16 };
+
+/** Stops the video in the card, for the large one to carry on from there. */
+const Enlarge = Command.make(
+  "EnlargeVideo",
+  { args: { id: Schema.String } },
+  ({ id }) =>
+    Effect.sync(() => {
+      const video = videoWith(id);
+      video?.pause();
+      return Enlarged.make({
+        size: video?.videoWidth
+          ? { height: video.videoHeight, width: video.videoWidth }
+          : UNKNOWN_SIZE,
+        time: video?.currentTime ?? 0,
+      });
+    })
+);
+
+/** Hands playback back from the large video to the one in the card. */
+const Shrink = Command.make(
+  "ShrinkVideo",
+  { args: { from: Schema.String, to: Schema.String } },
+  ({ from, to }) =>
+    Effect.gen(function* () {
+      const large = videoWith(from);
+      const video = videoWith(to);
+      if (large && video) {
+        const playing = !(large.paused || large.ended);
+        large.pause();
+        yield* resumeAt(video, { playing, time: large.currentTime });
+      }
+      return Component.noop;
+    })
+);
+
 export const VideoPreview = Html.component({
   name: "VideoPreview",
   props: Schema.Struct({
     cardId: Schema.String,
+    labels: LightboxLabels,
     url: Schema.String,
     mime: Schema.NullOr(Schema.String),
+    name: Schema.String,
     unsupported: Schema.String,
   }),
-  model: Schema.Struct({ media: Media, resume: Schema.NullOr(Resume) }),
+  model: Schema.Struct({
+    enlarged: Schema.Boolean,
+    media: Media,
+    resume: Schema.NullOr(Resume),
+    size: MediaSize,
+  }),
   message: Schema.Union([
+    Enlarged,
     Failed,
     Refreshed,
+    Schema.TaggedStruct("Clicked", { id: Schema.String }),
+    Schema.TaggedStruct("Closed", {
+      from: Schema.String,
+      to: Schema.String,
+    }),
     Schema.TaggedStruct("SourceChanged", {}),
   ]),
 }).make({
-  init: ($) => ({ media: mediaOf($.props.url), resume: null }),
+  init: ($) => ({
+    enlarged: false,
+    media: mediaOf($.props.url),
+    resume: null,
+    size: UNKNOWN_SIZE,
+  }),
   onPropsChange: (props, previous) =>
     props.url === previous.url ? undefined : { _tag: "SourceChanged" },
   update: ($, event) => {
     const { media } = $.model;
     switch (event._tag) {
       case "SourceChanged":
-        return { media: mediaOf($.props.url), resume: null };
+        return $.evolve({ media: mediaOf($.props.url), resume: null });
       case "Refreshed":
         return $.evolve({ media: refreshed(media, event) });
+      case "Clicked":
+        return $.run(Enlarge.make({ id: event.id }));
+      case "Enlarged":
+        return $.evolve({
+          enlarged: true,
+          resume: { playing: true, time: event.time },
+          size: event.size,
+        });
+      case "Closed":
+        return $.evolve({ enlarged: false }).run(
+          Shrink.make({ from: event.from, to: event.to })
+        );
       default: {
         const { cardId } = $.props;
         if (!(media.src && refreshable(media, cardId))) {
@@ -89,44 +173,67 @@ export const VideoPreview = Html.component({
       }
     }
   },
-  view: (h, { media, resume }) =>
+  view: (h, { enlarged, media, resume, size }) => {
+    const { labels, mime, name, unsupported } = h.props;
     // A new URL needs a new element: a source change doesn't reload.
-    h.video
-      .key(media.src ?? "")
-      .attrs({ autoplay: "", controls: "", preload: "metadata" })
-      .class("h-full w-full rounded-xl bg-black object-contain")
-      .onMount(playback({ resume }))
-      .children(
-        h.source.attrs({
-          src: media.src ?? undefined,
-          type: h.props.mime ?? undefined,
-        }),
-        h.track.attr("kind", "captions"),
-        h.props.unsupported
-      ),
-});
-
-export const gifPreviewProps = (
-  card: ClientCard,
-  src: string,
-  t: TeakTranslator<"cardPreviews.video">
-) => ({
-  alt: card.fileName || card.content || t("gifAlt"),
-  cardId: card.id,
-  class: "h-full w-full rounded-xl object-contain",
-  height: 480,
-  lazy: false,
-  src,
-  width: 640,
+    const player = (id: string, at: typeof resume) =>
+      h.video
+        .key(media.src ?? "")
+        .attrs({ controls: "", id: h.id(id), preload: "metadata" })
+        .onMount(playback({ resume: at }))
+        .children(
+          h.source.attrs({
+            src: media.src ?? undefined,
+            type: mime ?? undefined,
+          }),
+          h.track.attr("kind", "captions"),
+          unsupported
+        );
+    const fit = lightboxFit(size);
+    return h.div.class("relative h-full w-full").children(
+      player("video", enlarged ? null : resume)
+        .attr("autoplay", enlarged ? undefined : "")
+        .class("h-full w-full rounded-xl bg-black object-contain"),
+      // Over the picture but not the player's own controls under it.
+      h.button
+        .key("enlarge")
+        .attrs({
+          "aria-haspopup": "dialog",
+          "aria-label": labels.open,
+          type: "button",
+        })
+        .class(
+          "absolute inset-x-0 top-0 bottom-16 cursor-zoom-in rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-inset"
+        )
+        .on("click", { _tag: "Clicked", id: h.id("video") }),
+      lightbox(
+        h,
+        {
+          close: { _tag: "Closed", from: h.id("large"), to: h.id("video") },
+          labels,
+          name,
+          open: enlarged,
+        },
+        [
+          player("large", resume)
+            .attrs({ autoplay: "", playsinline: "" })
+            .class("block bg-black", fit.class)
+            .style(fit.style),
+        ]
+      )
+    );
+  },
 });
 
 export const videoPreviewProps = (
   card: ClientCard,
   url: string,
-  t: TeakTranslator<"cardPreviews.video">
+  i18n: Translations
 ) => ({
   cardId: card.id,
+  labels: lightboxLabels(i18n),
   mime: card.mimeType ?? null,
-  unsupported: t("unsupported"),
+  name: card.fileName || i18n.t("cards.types")("video"),
+  unsupported: i18n.t("cardPreviews.video")("unsupported"),
   url,
 });

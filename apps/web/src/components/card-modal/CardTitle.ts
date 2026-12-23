@@ -5,24 +5,14 @@ import * as Html from "effect/ui/html/Html";
 import * as Mount from "effect/ui/Mount";
 import * as UiSchema from "effect/ui/UiSchema";
 import { OpenedCard } from "@/lib/cardSchema";
-import { cardTypeIcons } from "@/lib/cardTypeIcons";
 import { I18n } from "@/lib/i18n";
 import { listen } from "@/lib/scoped";
-import { Favicon } from "../media/Favicon";
-import { getFaviconUrl } from "../media/faviconUrl";
-import { Icon } from "../ui/Icon";
 import { describeCard } from "./cardHeading";
-import { saveStateLabel } from "./cardModalText";
-
-export const SaveStatus = Schema.NullOr(
-  Schema.Literals(["error", "saved", "saving"])
-);
 
 const events = {
   /** Null once the title is cleared: the card's own shows again. */
   ChangedTitle: { value: Schema.NullOr(Schema.String) },
   LeftTitle: {},
-  PickedType: {},
 };
 export const titleEvents = events;
 const Events = UiSchema.TaggedEnum(events);
@@ -59,14 +49,11 @@ const ShowStart = Mount.make(
     )
 );
 
-/** Where a card is from, its type and its title, which a link's can edit. */
+/** A card's title, which a link's can edit. */
 export const CardTitle = Html.component({
   name: "CardTitle",
   props: Schema.Struct({
-    canPickType: Schema.Boolean,
     card: OpenedCard,
-    /** Null on a phone, whose header says it. */
-    saveStatus: SaveStatus,
     title: Schema.NullOr(Schema.String),
   }),
   model: Schema.Null,
@@ -93,71 +80,15 @@ export const CardTitle = Html.component({
     }
   },
   view: (h) => {
-    const { canPickType, card, saveStatus, title: edited } = h.props;
+    const { card, title: edited } = h.props;
     const { i18n } = h.reads;
     const t = i18n.t("cardModal");
-    const { added, editable, hostname, showTitle, title, titleValue, type } =
-      describeCard(card, edited, i18n);
-    const dot = () => h.span.attr("aria-hidden", "true").children("·");
-    const source = hostname
-      ? [
-          Favicon(h, {
-            key: "favicon",
-            props: {
-              class: "size-3.5",
-              src: getFaviconUrl(hostname) ?? null,
-            },
-          }),
-          h.span
-            .attr("dir", "auto")
-            .class("min-w-0 truncate")
-            .children(hostname),
-          dot(),
-        ]
-      : [];
-    const line = h.div
-      .class(
-        "text-muted-foreground flex min-h-5 min-w-0 items-center gap-1.5 text-xs"
-      )
-      .children(
-        ...source,
-        h.button
-          .attrs({
-            title: t("details.showAllOfType", { type: card.type }),
-            type: "button",
-          })
-          .class(
-            "hover:bg-foreground/5 hover:text-foreground focus-visible:ring-ring -mx-1 inline-flex h-5 shrink-0 items-center gap-1 rounded px-1 focus-visible:ring-2 focus-visible:outline-none [&_svg]:size-3"
-          )
-          .disabled(!canPickType)
-          .on("click", Message.PickedType())
-          .children(Icon(h, cardTypeIcons[card.type]), type),
-        ...(showTitle ? [] : [dot(), h.span.class("truncate").children(added)]),
-        // Always in the page, so screen readers hear "Saving…", "Saved" and
-        // "Couldn't save" as they change, not only the first one.
-        h.span
-          .attr("role", "status")
-          .class(
-            "ml-auto shrink-0 pl-2 whitespace-nowrap",
-            saveStatus === "error" && "text-destructive"
-          )
-          .children(
-            saveStatus ? saveStateLabel(saveStatus, t, i18n.t("common")) : ""
-          )
-      );
+    const { editable, title, titleValue } = describeCard(card, edited, i18n);
     if (!editable) {
-      return h.div
-        .class("space-y-1.5")
-        .children(
-          line,
-          showTitle &&
-            h.h2
-              .attrs({ dir: "auto", title })
-              .class(
-                "line-clamp-3 text-base leading-snug font-semibold break-words"
-              )
-              .children(title)
-        );
+      return h.h2
+        .attrs({ dir: "auto", title })
+        .class("line-clamp-3 text-base leading-snug font-semibold break-words")
+        .children(title);
     }
     const field = h.textarea
       .onMount(ShowStart())
@@ -182,8 +113,6 @@ export const CardTitle = Html.component({
           key === "Enter" && !composing ? Message.PressedEnter() : undefined,
         { preventDefault: true }
       );
-    return h.div
-      .class("space-y-1.5")
-      .children(line, h.div.class("group/title relative").children(field));
+    return h.div.class("group/title relative").children(field);
   },
 });

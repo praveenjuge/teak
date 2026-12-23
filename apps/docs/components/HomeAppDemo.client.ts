@@ -333,6 +333,7 @@ export function mountHomeAppDemo(root: HTMLElement) {
   const linkAction = $<HTMLAnchorElement>("[data-demo-panel-link]");
   const downloadAction = $<HTMLAnchorElement>("[data-demo-panel-download]");
   const panelSite = $<HTMLElement>("[data-demo-panel-site]");
+  const siteRow = $<HTMLElement>("[data-demo-panel-site-row]");
   const panelScroller = $<HTMLElement>("[data-demo-panel-scroller]");
   const closeButton = $<HTMLButtonElement>("[data-demo-close]");
   const previousButton = $<HTMLButtonElement>("[data-demo-previous]");
@@ -530,6 +531,7 @@ export function mountHomeAppDemo(root: HTMLElement) {
       el("span", undefined, DEMO_CARD_TYPES[card.type].label)
     );
     panelSite.replaceChildren();
+    siteRow.hidden = !card.url;
     if (card.url) {
       if (card.favicon) {
         const favicon = el("img", "size-4 rounded");
@@ -537,10 +539,8 @@ export function mountHomeAppDemo(root: HTMLElement) {
         favicon.alt = "";
         panelSite.append(favicon);
       }
-      const { hostname } = new URL(card.url);
       panelSite.append(
-        el("span", undefined, hostname.replace(/^www\./, "")),
-        el("span", undefined, "·")
+        el("span", "truncate", card.url.replace(/^https?:\/\/(www\.)?/, ""))
       );
     }
     panelSummary.textContent = card.summary ?? "";

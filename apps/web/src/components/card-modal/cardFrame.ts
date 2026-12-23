@@ -19,8 +19,8 @@ export const cardFrame = <M, R = never>(
     layout,
     open,
     overDeck,
-    shows,
     title,
+    titleShows = false,
   }: {
     busy?: boolean;
     class: string;
@@ -30,9 +30,9 @@ export const cardFrame = <M, R = never>(
     open: boolean;
     /** Over a Revisit deck, which waits until the card closes. */
     overDeck: boolean;
-    /** What the contents already show, so it isn't read out twice. */
-    shows?: "description" | "title";
     title: string;
+    /** The contents already show the title, so it isn't read out twice. */
+    titleShows?: boolean;
   },
   close: (reason: DialogDismissReason) => M,
   children: View.Children<M, R>
@@ -67,30 +67,33 @@ export const cardFrame = <M, R = never>(
       Settled: () => undefined,
     },
     view: (d) =>
-      h.div.class("contents").children(
-        d.portal(h.div)?.children(
-          !beside &&
-            d
-              .backdrop(
-                h.div
-                  .attr("data-slot", "dialog-overlay")
-                  .class(CARD_MODAL_OVERLAY_CLASS)
-              )
-              ?.children(),
-          d.popup(beside ? d.initialFocus(surface) : surface).children(
-            d
-              .title(h.h2.class("sr-only"))
-              .attr("aria-hidden", hiddenIf(shows === "title"))
-              .children(title),
-            description !== undefined &&
+      h.div
+        .class("contents")
+        .children(
+          d
+            .portal(h.div)
+            ?.children(
+              !beside &&
+                d
+                  .backdrop(
+                    h.div
+                      .attr("data-slot", "dialog-overlay")
+                      .class(CARD_MODAL_OVERLAY_CLASS)
+                  )
+                  ?.children(),
               d
-                .description(h.p.class("sr-only"))
-                .attr("aria-hidden", hiddenIf(shows === "description"))
-                .children(description),
-            ...children
-          )
-        )
-      ),
+                .popup(beside ? d.initialFocus(surface) : surface)
+                .children(
+                  d
+                    .title(h.h2.class("sr-only"))
+                    .attr("aria-hidden", hiddenIf(titleShows))
+                    .children(title),
+                  description !== undefined &&
+                    d.description(h.p.class("sr-only")).children(description),
+                  ...children
+                )
+            )
+        ),
   });
 };
 

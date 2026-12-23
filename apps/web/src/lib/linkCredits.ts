@@ -1,11 +1,10 @@
-import type { TeakTranslator } from "@teak/i18n";
 import { US_ENGLISH_LOCALE } from "./englishTranslators";
 
-export interface LinkBylineSource {
-  author?: string;
+interface LinkCreditsSource {
+  author?: string | null;
   hostname?: string | null;
-  publishedAt?: string;
-  publisher?: string;
+  publishedAt?: string | null;
+  publisher?: string | null;
 }
 
 const MAX_NAME_LENGTH = 80;
@@ -13,7 +12,7 @@ const MAX_NAME_LENGTH = 80;
 const looksLikeUrl = (value: string) =>
   /^(?:https?:)?\/\//iu.test(value) || /^www\./iu.test(value);
 
-const cleanName = (value?: string): string | null => {
+const cleanName = (value?: string | null): string | null => {
   if (typeof value !== "string") {
     return null;
   }
@@ -45,8 +44,8 @@ const namesHost = (key: string, hostname?: string | null) =>
  * The `/v1` card's `linkPublishedAt` (an ISO time the server already checked)
  * as a date. Pages give date-only values, so it's formatted in UTC.
  */
-export function formatPublishedDate(
-  publishedAt?: string,
+function formatPublishedDate(
+  publishedAt?: string | null,
   locale: string | undefined = US_ENGLISH_LOCALE
 ): string | null {
   const timestamp = publishedAt ? Date.parse(publishedAt) : Number.NaN;
@@ -61,29 +60,21 @@ export function formatPublishedDate(
   });
 }
 
-export type LinkBylineTranslator = TeakTranslator<"lib.linkByline">;
-
-export function formatLinkByline(
-  source: LinkBylineSource,
-  t: LinkBylineTranslator,
+/** Who a link's page is by and when it came out, each once. */
+export function linkCredits(
+  source: LinkCreditsSource,
   locale: string | undefined = US_ENGLISH_LOCALE
-): string | null {
+) {
   const author = cleanName(source.author);
-  let publisher = cleanName(source.publisher);
-  if (publisher) {
-    const key = comparable(publisher);
-    if (
-      !key ||
-      namesHost(key, source.hostname) ||
-      (author !== null && key === comparable(author))
-    ) {
-      publisher = null;
-    }
-  }
-  const parts = [
-    author ? t("byAuthor", { author }) : null,
-    publisher,
-    formatPublishedDate(source.publishedAt, locale),
-  ].filter((part): part is string => Boolean(part));
-  return parts.length ? parts.join(" · ") : null;
+  const publisher = cleanName(source.publisher);
+  const key = publisher && comparable(publisher);
+  const repeats =
+    !key ||
+    namesHost(key, source.hostname) ||
+    (author !== null && key === comparable(author));
+  return {
+    author,
+    published: formatPublishedDate(source.publishedAt, locale),
+    publisher: repeats ? null : publisher,
+  };
 }

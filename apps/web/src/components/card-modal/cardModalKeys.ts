@@ -5,7 +5,11 @@ import {
   type DialogKeyAction,
   OPEN_CARD_LINK_KEYS,
 } from "../../lib/cardDialogKeys";
-import { isTypingTarget, OPEN_OVERLAYS } from "../../lib/keyboardShortcuts";
+import {
+  isTypingTarget,
+  LIGHTBOX_ATTRIBUTE,
+  OPEN_OVERLAYS,
+} from "../../lib/keyboardShortcuts";
 import { isApplePlatform, isModKey } from "../../lib/platform";
 
 export type CardModalKeyAction = DialogKeyAction | CardActionId;
@@ -56,7 +60,9 @@ export function cardModalKeyAction(
   }
   if (
     event.target instanceof Element &&
-    event.target.closest("video, audio, iframe, [role='slider'], [role='menu']")
+    event.target.closest(
+      `video, audio, iframe, [role='slider'], [role='menu'], [${LIGHTBOX_ATTRIBUTE}]`
+    )
   ) {
     return null;
   }

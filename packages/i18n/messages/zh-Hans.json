@@ -886,6 +886,7 @@
       "showAllOfType": "{type, select, text {显示所有文本卡片} link {显示所有链接卡片} image {显示所有图片卡片} video {显示所有视频卡片} audio {显示所有音频卡片} document {显示所有文档卡片} palette {显示所有调色板卡片} quote {显示所有引用卡片} other {显示所有卡片}}",
       "text": "文本",
       "title": "详情",
+      "type": "类型",
       "url": "URL",
       "image": "图片",
       "replaceImage": "替换",
@@ -901,6 +902,7 @@
     }
   },
   "cardPreviews": {
+    "fullScreen": "全屏查看",
     "audio": {
       "loadFailed": "无法加载此录音。请尝试下载。",
       "pause": "暂停",
@@ -1892,9 +1894,6 @@
         "archive": "搜索归档",
         "trash": "搜索废纸篓"
       }
-    },
-    "linkByline": {
-      "byAuthor": "作者：{author}"
     },
     "linkThumbnail": {
       "changeFailed": "无法更换图片，请重试。"

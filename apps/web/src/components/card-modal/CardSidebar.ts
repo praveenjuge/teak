@@ -6,7 +6,7 @@ import { CardPreview } from "@/components/card-previews/CardPreview";
 import { OpenedCard } from "@/lib/cardSchema";
 import { I18n } from "@/lib/i18n";
 import { CardPanel, panelEvents, panelProps } from "./CardPanel";
-import { CardTitle, SaveStatus, titleEvents } from "./CardTitle";
+import { CardTitle, titleEvents } from "./CardTitle";
 import {
   CardControl,
   Controls,
@@ -18,13 +18,16 @@ import { describeCard } from "./cardHeading";
 import { CardLayout } from "./cardModalFrame";
 import { saveStateLabel } from "./cardModalText";
 
-const { addedInHeader: _, card: __, ...panel } = panelProps;
+const { canPickType: _, card: __, ...panel } = panelProps;
+
+const SaveStatus = Schema.NullOr(Schema.Literals(["error", "saved", "saving"]));
 
 export const sidebarProps = {
   canPickType: Schema.Boolean,
   card: OpenedCard,
   controls: Controls,
   panel: Schema.Struct(panel),
+  /** Null on a phone, whose header says it. */
   saveStatus: SaveStatus,
   /** The link's title as edited, or null where it has none. */
   title: Schema.NullOr(Schema.String),
@@ -92,36 +95,39 @@ export const CardSidebar = Html.component({
     const { i18n } = h.reads;
     const shown = { card, controls, i18n };
     const press = (control: CardControl) => Message.Pressed({ control });
-    // An article's own title is the card's.
-    const titled = !reading;
+    // An article's own title is the card's, and a note or quote has none.
+    const titled = !reading && describeCard(card, title, i18n).showTitle;
     return h.aside
       .attr("aria-label", i18n.t("cardModal.header")("detailsLabel"))
       .class(
         SIDEBAR_CLASS,
+        "relative",
         // A line sets the details off from an article, or on a phone from
         // anything but a link's own picture.
         (reading || (layout === "sheet" && card.type !== "link")) && "border-t"
       )
       .children(
-        !titled &&
-          h.p
-            .key("status")
-            .attr("role", "status")
-            .class(
-              saveStatus ? "panel:px-6 px-5 pt-5 text-xs" : "sr-only",
-              saveStatus === "error"
-                ? "text-destructive"
-                : "text-muted-foreground"
-            )
-            .children(
-              saveStatus
-                ? saveStateLabel(
-                    saveStatus,
-                    i18n.t("cardModal"),
-                    i18n.t("common")
-                  )
-                : ""
-            ),
+        // Always in the page, so screen readers hear "Saving…", "Saved" and
+        // "Couldn't save" as they change, not only the first one. It fits in
+        // the space over the title, so nothing under it moves.
+        h.p
+          .key("status")
+          .attr("role", "status")
+          .class(
+            "panel:right-6 absolute top-0.5 right-5 text-xs",
+            saveStatus === "error"
+              ? "text-destructive"
+              : "text-muted-foreground"
+          )
+          .children(
+            saveStatus
+              ? saveStateLabel(
+                  saveStatus,
+                  i18n.t("cardModal"),
+                  i18n.t("common")
+                )
+              : ""
+          ),
         h.div
           .key("header")
           .class("panel:px-6 space-y-4 px-5 pt-5 pb-1 empty:hidden")
@@ -130,7 +136,7 @@ export const CardSidebar = Html.component({
               CardTitle(h, {
                 key: "title",
                 onEmit: (event) => event,
-                props: { canPickType, card, saveStatus, title },
+                props: { card, title },
               }),
             titled &&
               card.type === "link" &&
@@ -153,7 +159,7 @@ export const CardSidebar = Html.component({
           onEmit: (event) => event,
           props: {
             ...details,
-            addedInHeader: !describeCard(card, title, i18n).showTitle,
+            canPickType,
             card,
           },
         })

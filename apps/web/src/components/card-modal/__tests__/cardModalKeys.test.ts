@@ -95,6 +95,15 @@ describe("cardModalKeyAction", () => {
     expect(press("ArrowLeft", video)).toBeNull();
   });
 
+  test("leaves the card alone while its picture fills the window", () => {
+    const lightbox = document.createElement("div");
+    lightbox.setAttribute("data-lightbox", "");
+    const close = lightbox.appendChild(document.createElement("button"));
+    document.body.append(lightbox);
+    expect(press("ArrowRight", close)).toBeNull();
+    expect(press("f", close)).toBeNull();
+  });
+
   test("ignores modified keys and held letters, but not held arrows", () => {
     expect(press("f", plain, { metaKey: true })).toBeNull();
     expect(press("ArrowRight", plain, { shiftKey: true })).toBeNull();

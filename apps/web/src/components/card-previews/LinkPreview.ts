@@ -2,7 +2,6 @@ import { Schema } from "effect";
 import * as Html from "effect/ui/html/Html";
 import * as UiSchema from "effect/ui/UiSchema";
 import { ImagePlus } from "vadivam";
-import { Favicon } from "@/components/media/Favicon";
 import {
   Media,
   mediaOf,
@@ -29,9 +28,6 @@ const Props = Schema.Struct({
   part: LinkPart,
   title: Schema.String,
   description: optional,
-  hostname: optional,
-  icon: optional,
-  byline: optional,
   note: optional,
   href: optional,
   archived: Schema.Boolean,
@@ -147,14 +143,13 @@ function thumbnail(h: H, p: P, shown: Shown, over: boolean) {
     )
     .children(picture(h, p, shown));
 }
-function metadata(h: H, p: P) {
-  if (!(p.hostname || p.byline || p.archiveHint)) {
+function archivedCopy(h: H, p: P) {
+  if (!p.archiveHint) {
     return null;
   }
   // The chip sits inside the real link. Keep one interactive element and
   // show the same hint on keyboard focus as on pointer hover.
-  const chip =
-    p.archiveHint &&
+  return h.div.class("flex").children(
     h.span.class("group/archive relative shrink-0").children(
       h.span
         .attr("data-slot", "badge")
@@ -166,27 +161,8 @@ function metadata(h: H, p: P) {
           "bg-foreground text-background pointer-events-none absolute bottom-full left-1/2 z-50 mb-1 hidden w-44 -translate-x-1/2 rounded-md px-3 py-1.5 text-xs text-balance group-focus-visible:block group-hover/archive:block"
         )
         .children(p.archiveHint)
-    );
-  return h.div
-    .class("text-muted-foreground flex min-w-0 items-center gap-2 text-sm")
-    .children(
-      p.hostname &&
-        Favicon(h, {
-          key: "favicon",
-          props: { class: "size-4", src: p.icon },
-        }),
-      p.hostname &&
-        h.span.class("max-w-[60%] shrink-0 truncate").children(p.hostname),
-      chip,
-      p.hostname &&
-        p.byline &&
-        h.span.attr("aria-hidden", "true").class("shrink-0").children("·"),
-      p.byline &&
-        h.span
-          .attr("title", p.byline)
-          .class("min-w-0 truncate")
-          .children(p.byline)
-    );
+    )
+  );
 }
 const description = (h: H, p: P) =>
   p.description &&
@@ -317,13 +293,10 @@ export const LinkPreview = Html.component({
       return h.div
         .class("flex flex-col gap-4 empty:hidden")
         .children(
-          (p.byline || p.archiveHint || p.description) &&
+          (p.archiveHint || p.description) &&
             h.div
               .class("space-y-1.5")
-              .children(
-                metadata(h, { ...p, hostname: null }),
-                description(h, p)
-              ),
+              .children(archivedCopy(h, p), description(h, p)),
           facts(h, p),
           note(h, p),
           attachments(h, p)

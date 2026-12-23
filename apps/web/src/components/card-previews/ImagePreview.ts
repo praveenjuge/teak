@@ -1,4 +1,3 @@
-import type { TeakTranslator } from "@teak/i18n";
 import { Effect, Schema } from "effect";
 import * as Component from "effect/ui/Component";
 import * as Html from "effect/ui/html/Html";
@@ -12,8 +11,20 @@ import {
   refreshed,
 } from "@/components/media/freshMedia";
 import type { ClientCard } from "@/lib/cardTypes";
+import type { Translations } from "@/lib/i18n";
+import {
+  LightboxLabels,
+  lightbox,
+  lightboxFit,
+  lightboxLabels,
+  Measured,
+  MeasureImage,
+  MediaSize,
+} from "./lightbox";
 
 const TALL_IMAGE_RATIO = 1.5;
+/** Past twice its size a picture is only blurry. */
+const LARGEST_ZOOM = 2;
 
 export const imageAltText = (
   card: Pick<ClientCard, "aiSummary" | "content" | "fileName">,
@@ -27,9 +38,14 @@ export const MEDIA_LOADING_CLASS = "animate-pulse bg-muted";
 
 const Loaded = Schema.TaggedStruct("Loaded", {});
 const Failed = Schema.TaggedStruct("Failed", {});
+const Clicked = Schema.TaggedStruct("Clicked", { id: Schema.String });
+const Closed = Schema.TaggedStruct("Closed", {});
 const Message = Schema.Union([
   Loaded,
   Failed,
+  Clicked,
+  Closed,
+  Measured,
   Refreshed,
   Schema.TaggedStruct("SourceChanged", {}),
 ]);
@@ -49,14 +65,27 @@ export const ImagePreview = Html.component({
     src: Schema.NullOr(Schema.String),
     width: Schema.Number,
     height: Schema.Number,
+    /** Fills the width, however high that makes it. */
     tall: Schema.Boolean,
     alt: Schema.String,
+    labels: LightboxLabels,
     unavailable: Schema.String,
   }),
-  model: Schema.Struct({ loaded: Schema.Boolean, media: Media }),
+  model: Schema.Struct({
+    enlarged: Schema.Boolean,
+    loaded: Schema.Boolean,
+    media: Media,
+    /** Measured each time the picture is enlarged. */
+    size: Schema.NullOr(MediaSize),
+  }),
   message: Message,
 }).make({
-  init: ($) => ({ loaded: false, media: mediaOf($.props.src) }),
+  init: ($) => ({
+    enlarged: false,
+    loaded: false,
+    media: mediaOf($.props.src),
+    size: null,
+  }),
   onPropsChange: (props, previous) =>
     props.src === previous.src ? undefined : { _tag: "SourceChanged" },
   update: ($, event) => {
@@ -64,10 +93,20 @@ export const ImagePreview = Html.component({
     switch (event._tag) {
       case "Loaded":
         return $.evolve({ loaded: true });
+      case "Clicked": {
+        const { height, width } = $.props;
+        return $.run(
+          MeasureImage.make({ fallback: { height, width }, id: event.id })
+        );
+      }
+      case "Measured":
+        return $.evolve({ enlarged: true, size: event.size });
+      case "Closed":
+        return $.evolve({ enlarged: false });
       case "SourceChanged":
-        return { loaded: false, media: mediaOf($.props.src) };
+        return $.evolve({ loaded: false, media: mediaOf($.props.src) });
       case "Refreshed":
-        return { loaded: false, media: refreshed(media, event) };
+        return $.evolve({ loaded: false, media: refreshed(media, event) });
       default: {
         const { cardId } = $.props;
         return media.src && refreshable(media, cardId)
@@ -78,7 +117,7 @@ export const ImagePreview = Html.component({
       }
     }
   },
-  view: (h, { loaded, media }) => {
+  view: (h, { enlarged, loaded, media, size }) => {
     const p = h.props;
     if (!media.src || media.failed) {
       return h.p.class("text-muted-foreground text-sm").children(p.unavailable);
@@ -87,6 +126,7 @@ export const ImagePreview = Html.component({
     const image = h.img
       .key(media.src)
       .attrs({
+        id: h.id("image"),
         src: media.src,
         width: String(p.width),
         height: String(p.height),
@@ -109,6 +149,8 @@ export const ImagePreview = Html.component({
       .on("load", Loaded.make({}))
       .on("error", Failed.make({}))
       .onMount(checkLoaded());
+    const fit =
+      size && lightboxFit(size, Math.max(size.width, p.width) * LARGEST_ZOOM);
     return h.div
       .class(
         "relative flex w-full justify-center",
@@ -121,15 +163,44 @@ export const ImagePreview = Html.component({
           h.div
             .attrs({ "aria-hidden": "true", "data-slot": "media-loading" })
             .class("absolute inset-0 rounded-md", MEDIA_LOADING_CLASS),
-        image
+        h.button
+          .key("enlarge")
+          .attrs({
+            "aria-description": p.labels.open,
+            "aria-haspopup": "dialog",
+            type: "button",
+          })
+          .class(
+            "focus-visible:ring-ring relative block max-w-full min-w-0 cursor-zoom-in rounded-md outline-none focus-visible:ring-2",
+            p.tall && "w-full"
+          )
+          .on("click", Clicked.make({ id: h.id("image") }))
+          .children(image),
+        fit &&
+          lightbox(
+            h,
+            {
+              close: Closed.make({}),
+              labels: p.labels,
+              name: p.alt,
+              open: enlarged,
+            },
+            [
+              h.img
+                .key(media.src)
+                .attrs({ alt: p.alt, src: media.src })
+                // A see-through picture needs its page under it.
+                .class("bg-background block cursor-zoom-out", fit.class)
+                .style(fit.style)
+                .on("click", Closed.make({})),
+            ]
+          )
       );
   },
 });
 
-export const imagePreviewProps = (
-  card: ClientCard,
-  t: TeakTranslator<"cardPreviews.image">
-) => {
+export const imagePreviewProps = (card: ClientCard, i18n: Translations) => {
+  const t = i18n.t("cardPreviews.image");
   const { fileWidth: width, fileHeight: height } = card;
   return {
     cardId: card.id,
@@ -142,6 +213,18 @@ export const imagePreviewProps = (
       width > 0 &&
       height / width >= TALL_IMAGE_RATIO,
     alt: imageAltText(card, t("alt")),
+    labels: lightboxLabels(i18n),
     unavailable: card.fileName || t("unavailable"),
   };
 };
+
+export const gifPreviewProps = (
+  card: ClientCard,
+  src: string,
+  i18n: Translations
+) => ({
+  ...imagePreviewProps(card, i18n),
+  alt: card.fileName || card.content || i18n.t("cardPreviews.video")("gifAlt"),
+  src,
+  tall: true,
+});

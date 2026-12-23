@@ -886,6 +886,7 @@
       "showAllOfType": "{type, select, text {Show all Text cards} link {Show all Link cards} image {Show all Image cards} video {Show all Video cards} audio {Show all Audio cards} document {Show all Document cards} palette {Show all Palette cards} quote {Show all Quote cards} other {Show all cards}}",
       "text": "Text",
       "title": "Details",
+      "type": "Type",
       "url": "URL",
       "image": "Image",
       "replaceImage": "Replace",
@@ -901,6 +902,7 @@
     }
   },
   "cardPreviews": {
+    "fullScreen": "View full screen",
     "audio": {
       "loadFailed": "This recording couldn't be loaded. Try downloading it instead.",
       "pause": "Pause",
@@ -1892,9 +1894,6 @@
         "archive": "Search archive",
         "trash": "Search Trash"
       }
-    },
-    "linkByline": {
-      "byAuthor": "By {author}"
     },
     "linkThumbnail": {
       "changeFailed": "Couldn't change the image. Try again."

@@ -4,7 +4,11 @@ import type { FolderColor } from "@teak/shared/folders";
 import { isCardHidden } from "@teak/shared/tags";
 import { normalizeHexColor } from "@teak/shared/utils/colorUtils";
 import { sanitizeExternalUrl } from "@teak/shared/utils/safeUrl";
-import { hostForDisplay, normalizeUrlHost } from "@teak/shared/utils/urlHost";
+import {
+  hostForDisplay,
+  normalizeUrlHost,
+  urlHostForDisplay,
+} from "@teak/shared/utils/urlHost";
 import { Effect, Layer, Option, Schema } from "effect";
 import * as Command from "effect/ui/Command";
 import * as Component from "effect/ui/Component";
@@ -13,6 +17,9 @@ import * as UiSchema from "effect/ui/UiSchema";
 import type * as View from "effect/ui/View";
 import { ChevronDown, EyeOff, LoaderCircle } from "vadivam";
 import { RemoveHighlight } from "@/components/card-previews/highlightCommands";
+import { cardTypeLabel } from "@/components/cards/cardTypeLabel";
+import { Favicon } from "@/components/media/Favicon";
+import { getFaviconUrl } from "@/components/media/faviconUrl";
 import { Icon } from "@/components/ui/Icon";
 import { kbdGroup } from "@/components/ui/parts";
 import { dataOf } from "@/lib/appStore/store";
@@ -52,11 +59,11 @@ const Backlinks = Schema.Struct({
 export type CardBacklinks = typeof Backlinks.Type;
 
 export const panelProps = {
-  /** The header says when the card was added, so the details don't. */
-  addedInHeader: Schema.Boolean,
   backlinks: Schema.NullOr(Backlinks),
   canEditLink: Schema.Boolean,
   canJump: Schema.Boolean,
+  /** Whether the card's type shows every card of that type. */
+  canPickType: Schema.Boolean,
   card: OpenedCard,
   highlights: CardHighlights,
   /** A link's picture, when it can be changed. */
@@ -79,6 +86,7 @@ export const panelEvents = {
   LeftNotes: {},
   OpenedBacklink: { id: Schema.String },
   PickedTag: { tag: Schema.String },
+  PickedType: {},
 };
 const Events = UiSchema.TaggedEnum(panelEvents);
 const Message = UiSchema.TaggedEnum({
@@ -304,16 +312,42 @@ const outsideLink = (h: H, href: string, title: string | undefined) =>
     .attrs({ href, rel: "noopener noreferrer", target: "_blank", title })
     .class("block min-w-0 truncate hover:underline hover:underline-offset-2");
 
+function typeRow(h: H, { t }: Translations, { canPickType, card }: Props) {
+  const details = t("cardModal.details");
+  return row(
+    h,
+    { label: details("type") },
+    h.button
+      .attrs({
+        title: details("showAllOfType", { type: card.type }),
+        type: "button",
+      })
+      .class(ROW_TEXT_BUTTON_CLASS)
+      .disabled(!canPickType)
+      .on("click", Message.PickedType())
+      .children(
+        Icon(h, cardTypeIcons[card.type]),
+        cardTypeLabel(card.type, t("cards.types"))
+      )
+  );
+}
+
 function linkRow(h: H, { t }: Translations, { canEditLink, card }: Props) {
   const url = sanitizeExternalUrl(card.url);
   if (!url) {
     return;
   }
   const editLabel = t("cardModal.menu")("editLink");
+  const hostname = urlHostForDisplay(card.url);
   return row(
     h,
     { label: t("cardModal.details")("url") },
-    h.span.class("flex min-w-0 items-center justify-end gap-1").children(
+    h.span.class("flex min-w-0 items-center justify-end gap-1.5").children(
+      hostname &&
+        Favicon(h, {
+          key: "favicon",
+          props: { class: "size-3.5", src: getFaviconUrl(hostname) ?? null },
+        }),
       outsideLink(h, url, card.url ?? undefined).children(
         card.url?.replace(/^https?:\/\/(www\.)?/, "") ?? ""
       ),
@@ -364,7 +398,7 @@ function imageRow(
 }
 
 function detailsSection(h: H, i18n: Translations, props: Props, open: boolean) {
-  const { addedInHeader, card, image } = props;
+  const { card, image } = props;
   const t = i18n.t("cardModal.details");
   const sections = getCardDetailSections(card, {
     exif: i18n.t("lib.exif"),
@@ -372,19 +406,16 @@ function detailsSection(h: H, i18n: Translations, props: Props, open: boolean) {
     t,
   });
   const keyLabels = keyDetailLabels(t);
-  const first = sections.details.filter(
-    ({ label }) =>
-      keyLabels.has(label) && !(addedInHeader && label === t("added"))
-  );
+  const first = sections.details.filter(({ label }) => keyLabels.has(label));
   const more = [
     ...sections.details.filter(({ label }) => !keyLabels.has(label)),
-    ...sections.source,
     ...sections.camera,
   ];
   const source = sanitizeExternalUrl(card.sourceUrl);
   const sourceHost = source && normalizeUrlHost(source);
   const archive = pageArchiveRowState(card);
   const rows = [
+    typeRow(h, i18n, props),
     source &&
       sourceHost &&
       row(
@@ -399,6 +430,7 @@ function detailsSection(h: H, i18n: Translations, props: Props, open: boolean) {
           .children(hostForDisplay(sourceHost))
       ),
     linkRow(h, i18n, props),
+    ...detailRows(h, sections.source),
     image && imageRow(h, i18n, image),
     archive &&
       PageArchiveRow(h, {
@@ -406,10 +438,7 @@ function detailsSection(h: H, i18n: Translations, props: Props, open: boolean) {
         props: { state: archive },
       }),
     ...detailRows(h, first),
-  ].filter(Boolean);
-  if (!(rows.length || more.length)) {
-    return;
-  }
+  ];
   return section(
     h,
     { title: t("title") },

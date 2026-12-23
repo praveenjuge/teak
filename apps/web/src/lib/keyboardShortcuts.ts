@@ -257,6 +257,8 @@ export const openOverlays = (root: ParentNode = document): Element[] =>
 export const isOverlayOpen = (root: ParentNode = document): boolean =>
   openOverlays(root).length > 0;
 
+/** A picture or video over the whole window, which keeps its own keys. */
+export const LIGHTBOX_ATTRIBUTE = "data-lightbox";
 export const LIBRARY_SEARCH_ATTRIBUTE = "data-library-search";
 export const NEW_NOTE_COMPOSER_ATTRIBUTE = "data-new-note-composer";
 

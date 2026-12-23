@@ -886,6 +886,7 @@
       "showAllOfType": "{type, select, text {모든 텍스트 카드 보기} link {모든 링크 카드 보기} image {모든 이미지 카드 보기} video {모든 동영상 카드 보기} audio {모든 오디오 카드 보기} document {모든 문서 카드 보기} palette {모든 팔레트 카드 보기} quote {모든 인용 카드 보기} other {모든 카드 보기}}",
       "text": "텍스트",
       "title": "세부 정보",
+      "type": "유형",
       "url": "URL",
       "image": "이미지",
       "replaceImage": "교체",
@@ -901,6 +902,7 @@
     }
   },
   "cardPreviews": {
+    "fullScreen": "전체 화면으로 보기",
     "audio": {
       "loadFailed": "이 녹음을 불러올 수 없습니다. 대신 다운로드해 보세요.",
       "pause": "일시 정지",
@@ -1892,9 +1894,6 @@
         "archive": "보관함 검색",
         "trash": "휴지통 검색"
       }
-    },
-    "linkByline": {
-      "byAuthor": "작성자: {author}"
     },
     "linkThumbnail": {
       "changeFailed": "이미지를 변경하지 못했습니다. 다시 시도해 주세요."
