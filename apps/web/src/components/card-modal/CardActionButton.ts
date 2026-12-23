@@ -10,6 +10,7 @@ import {
   CircleCheck,
   Copy,
   Download,
+  Focus,
   FolderPlus,
   Heart,
   LoaderCircle,
@@ -38,7 +39,7 @@ const icons = {
   editLink: Pencil,
   close: X,
   expand: Maximize2,
-  focus: Maximize2,
+  focus: Focus,
 };
 const Message = UiSchema.TaggedEnum({
   Activate: {},

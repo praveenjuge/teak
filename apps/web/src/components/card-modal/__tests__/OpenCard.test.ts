@@ -857,3 +857,26 @@ it.live("a card opens beside the library until it is made full size", () =>
     expect(layout()).toBe("panel");
   })
 );
+
+it.live("a PDF shows the browser's own tools only at full size", () =>
+  Effect.gen(function* () {
+    const fileUrl = "https://files.test/plan.pdf";
+    const shown = () => dialog()?.querySelector("iframe")?.getAttribute("src");
+    yield* show({
+      card: cardOf({
+        fileName: "plan.pdf",
+        fileUrl,
+        mimeType: "application/pdf",
+        type: "document",
+      }),
+    });
+    expect(shown()).toBe(`${fileUrl}#toolbar=0`);
+
+    yield* act(() =>
+      dialog()
+        ?.querySelector<HTMLElement>("[aria-label='Open full size']")
+        ?.click()
+    );
+    expect(shown()).toBe(fileUrl);
+  })
+);

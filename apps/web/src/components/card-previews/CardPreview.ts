@@ -1,6 +1,7 @@
 import { Schema } from "effect";
 import * as Html from "effect/ui/html/Html";
 import * as UiSchema from "effect/ui/UiSchema";
+import { CardLayout } from "@/components/card-modal/cardModalFrame";
 import { MediaImage } from "@/components/media/MediaImage";
 import { dataOf, skipToken } from "@/lib/appStore/store";
 import { shareQueries } from "@/lib/appStore/ui";
@@ -49,7 +50,7 @@ const Message = UiSchema.TaggedEnum({ ...previewEvents, ClickedLink: {} });
 /** The open card itself, as its type shows it. */
 export const CardPreview = Html.component({
   name: "CardPreview",
-  props: Schema.Struct(previewProps),
+  props: Schema.Struct({ ...previewProps, layout: CardLayout }),
   model: Schema.Null,
   message: Message,
   events: Events,
@@ -73,6 +74,7 @@ export const CardPreview = Html.component({
       card,
       cardLinks,
       content,
+      layout,
       linkPart,
       uploadingPreviewUrl,
     } = h.props;
@@ -125,7 +127,7 @@ export const CardPreview = Html.component({
             props: audioPreviewProps(card, i18n.t("cardPreviews.audio")),
           });
         case "document":
-          return DocumentPreview(h, { props: { card } });
+          return DocumentPreview(h, { props: { card, layout } });
         case "palette":
           return Palette(h, { props: { card } });
         default:

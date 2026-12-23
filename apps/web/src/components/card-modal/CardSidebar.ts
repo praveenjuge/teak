@@ -225,6 +225,7 @@ export const CardSidebar = Html.component({
                   canReplaceImage: false,
                   card,
                   content,
+                  layout,
                   linkPart: "about",
                   uploadingPreviewUrl: null,
                 },

@@ -7,6 +7,7 @@ import {
 import { Schema } from "effect";
 import * as Html from "effect/ui/html/Html";
 import { Archive, Code, ExternalLink, File, FileText } from "vadivam";
+import { CardLayout } from "@/components/card-modal/cardModalFrame";
 import { buttonVariants } from "@/components/ui/buttonVariants";
 import { Icon } from "@/components/ui/Icon";
 import { OpenedCard } from "@/lib/cardSchema";
@@ -137,7 +138,7 @@ const Pdf = Html.component({
 /** A PDF in the browser's own viewer, or a file's facts over its text. */
 export const DocumentPreview = Html.component({
   name: "DocumentPreview",
-  props: Schema.Struct({ card: OpenedCard }),
+  props: Schema.Struct({ card: OpenedCard, layout: CardLayout }),
   model: Schema.Null,
   message: Schema.Never,
   reads: { i18n: I18n },
@@ -145,7 +146,7 @@ export const DocumentPreview = Html.component({
   init: () => null,
   update: () => null,
   view: (h) => {
-    const { card } = h.props;
+    const { card, layout } = h.props;
     const { i18n } = h.reads;
     const t = i18n.t("cardPreviews.document");
     const fileName = card.fileName || card.content || t("untitled");
@@ -155,10 +156,14 @@ export const DocumentPreview = Html.component({
       mimeType: card.mimeType || "",
     });
     if (format?.preview === "pdf" && fileUrl) {
+      // The viewer's tools don't fit the panel: they'd be cut off, or leave the
+      // page half its width. They're there at full size. The viewer reads the
+      // address only as it loads, so the key changes too.
+      const url = layout === "panel" ? `${fileUrl}#toolbar=0` : fileUrl;
       return h.div.class("contents").children(
         Pdf(h, {
-          key: fileUrl,
-          props: { title: fileName, url: fileUrl },
+          key: url,
+          props: { title: fileName, url },
         })
       );
     }

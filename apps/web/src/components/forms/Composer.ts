@@ -6,7 +6,7 @@ import * as Html from "effect/ui/html/Html";
 import * as Mount from "effect/ui/Mount";
 import * as UiAtom from "effect/ui/UiAtom";
 import * as UiSchema from "effect/ui/UiSchema";
-import { Maximize2 } from "vadivam";
+import { Focus } from "vadivam";
 import { Wordmark } from "@/components/ui/brand";
 import { buttonVariants } from "@/components/ui/buttonVariants";
 import { Icon } from "@/components/ui/Icon";
@@ -333,7 +333,7 @@ export const Composer = Html.component({
         )
         .on("pointerleave", Message.LeftTip())
         .on("pointerdown", Message.LeftTip())
-        .children(Icon(h, Maximize2, { class: "size-4" }));
+        .children(Icon(h, Focus, { class: "size-4" }));
       const saveButton = h.button
         .attrs({
           "aria-keyshortcuts": ariaKeyShortcut(SAVE_NOTE_KEYS),

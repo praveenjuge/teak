@@ -563,6 +563,7 @@ Preconditions: signed in, a marked text card ([capture](./web.md#capture), [find
 - **Escape over a tooltip.** With "Favorite"'s tooltip shown, one Escape closes the dialog.
 - **Full size dimensions.** 1440×900, "Open full size": a one-line note ~896×480, held while typing; over 280 characters or six lines ~1152×832. Text clears "Focus".
 - **Folders section.** "Folders" above "Tags" with "In <folder>. Change folders".
+- **PDF.** In the panel the browser's PDF viewer has no toolbar (it doesn't fit); **Open full size** brings it back.
 - **Media placeholder.** Delay the file 3 s (`page.route`, `route.continue()`): `img[data-loading]` pulses (PDF: `[data-slot="media-loading"]`) until loaded.
 - **Video resume.** `page.route` the file to `abort()` once, seek past the buffer: resumes on `?teak_retry=1` at the same second.
 - **Hover video release.** `/?type=video`, strip sprites: `injectFaults(page, { rewriteQuery: (name, value) => name === "GET /v1/cards/library" && value?.items ? { ...value, items: value.items.map((c) => c.type === "video" ? { ...c, updatedAt: c.updatedAt + 1, videoScrub: null } : c) } : undefined })`. Hover: one `video`; ~2 s after leaving `document.querySelectorAll("[data-card-id] video")` is empty.

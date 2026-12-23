@@ -292,6 +292,7 @@ export const CardStage = Html.component({
                     card,
                     cardLinks,
                     content,
+                    layout,
                     linkPart: layout === "modal" ? "all" : "picture",
                     uploadingPreviewUrl,
                   },
