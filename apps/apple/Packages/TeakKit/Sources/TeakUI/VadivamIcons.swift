@@ -9,7 +9,11 @@ import SwiftUI
 // icon, such as the voice memo's record button, stays `Image(_:)`, which
 // scales. Widgets keep SwiftUI's own `image:` initializers, which draw them.
 
+#if os(macOS)
+private let iconGrowth: CGFloat = 3
+#else
 private let iconGrowth: CGFloat = 2
+#endif
 
 #if os(macOS)
 private typealias PlatformIcon = NSImage

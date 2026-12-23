@@ -7,7 +7,8 @@ import { dirname, join } from "node:path";
 import { Data, Result } from "effect";
 import { create } from "fontkitten";
 
-const SIZE = 94;
+/** An icon's box in the 100 pt template: 18 pt beside 17 pt body text. */
+const SIZE = 106;
 const BASELINE = 1126;
 const CAPLINE = 1055.54;
 const LEFT = 1346;
