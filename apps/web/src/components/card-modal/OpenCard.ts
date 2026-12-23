@@ -30,6 +30,7 @@ import { OpenedCard } from "@/lib/cardSchema";
 import { type ClientCard, isFileCardType } from "@/lib/cardTypes";
 import { CopyText } from "@/lib/clipboardCommand";
 import { I18n } from "@/lib/i18n";
+import { isBesidePage } from "@/lib/keyboardShortcuts";
 import { lastResult } from "@/lib/lastResult";
 import {
   imageFromClipboard,
@@ -58,6 +59,7 @@ import {
   withEdit,
 } from "./cardEdits";
 import {
+  cardLayout,
   cardModalFrameClass,
   isShortNote,
   openOriginStyle,
@@ -126,6 +128,8 @@ const Model = Schema.Struct({
   card: Schema.NullOr(OpenedCard),
   downloading: Schema.Boolean,
   edits: CardEdits,
+  /** Shown in the wide dialog, until the card closes. */
+  full: Schema.Boolean,
   /** The link whose picture is being changed. */
   image: Schema.NullOr(
     Schema.Struct({
@@ -186,6 +190,8 @@ const Props = Schema.Struct({
   /** Null where no other card can open from here. */
   onOpenCard: Schema.NullOr(OpenCardById),
   open: Schema.Boolean,
+  /** Opened over a Revisit deck, where there is no library beside it. */
+  overDeck: Schema.Boolean,
   openOrigin: Schema.optional(
     Schema.Struct({ x: Schema.Number, y: Schema.Number })
   ),
@@ -366,9 +372,12 @@ const pastedPictures = Subscription.make(
   Stream.callback<typeof Message.cases.PastedImage.Type>((queue) =>
     resource(() =>
       claimPaste((event) => {
-        const file = isTextEntryTarget(event.target)
-          ? undefined
-          : imageFromClipboard(event.clipboardData);
+        const frame = document.querySelector("[data-card-frame]");
+        // Beside a card, the library takes what is pasted there as a new card.
+        const file =
+          isTextEntryTarget(event.target) || (frame && isBesidePage(frame))
+            ? undefined
+            : imageFromClipboard(event.clipboardData);
         if (!file) {
           return false;
         }
@@ -488,6 +497,7 @@ export const OpenCard = Html.component({
       card: null,
       downloading: false,
       edits: NO_EDITS,
+      full: false,
       image: null,
       opening: 0,
       origin: originOf(props),
@@ -681,6 +691,8 @@ export const OpenCard = Html.component({
             return ask("delete");
           case "download":
             return download();
+          case "expand":
+            return $.evolve({ full: true });
           case "folder":
             return ask("folders");
           case "next":
@@ -748,6 +760,7 @@ export const OpenCard = Html.component({
               ...NO_EDITS,
               saving: edits.saving + (left && updates.length > 0 ? 1 : 0),
             },
+            full: !opened && $.model.full,
             opening: $.model.opening + 1,
             origin: opened ? originOf($.props) : $.model.origin,
           });
@@ -888,6 +901,10 @@ export const OpenCard = Html.component({
       const { cardId, id, onOpenCard, open, steps } = h.props;
       const { edits, image, nested } = model;
       const { details, i18n, phone } = h.reads;
+      const layout = cardLayout({
+        full: model.full || h.props.overDeck,
+        phone,
+      });
       const card = shownCard(h.props, details, model.card);
       const isLink = card?.type === "link";
       const editable = hasPicture(card);
@@ -988,13 +1005,16 @@ export const OpenCard = Html.component({
             props: {
               class: cn(
                 cardModalFrameClass(
+                  layout,
                   card,
                   model.arrived ? model.short : undefined
                 ),
                 model.origin &&
+                  layout === "modal" &&
                   "md:data-open:zoom-in-[0.7] md:data-open:duration-200 md:data-open:ease-out"
               ),
               id,
+              layout,
               open,
               origin: model.origin,
               shown,

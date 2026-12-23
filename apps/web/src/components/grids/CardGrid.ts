@@ -77,6 +77,8 @@ export const CardGrid = Html.component({
     folderId: Schema.NullOr(Schema.String),
     hasMore: Schema.Boolean,
     loadingMore: Schema.Boolean,
+    /** The card open beside the library. */
+    openId: Schema.NullOr(Schema.String),
     /** Another list: it starts from the top again. */
     resetKey: Schema.String,
     selected: Schema.Array(Schema.String),
@@ -180,6 +182,7 @@ export const CardGrid = Html.component({
       folderId,
       hasMore,
       loadingMore,
+      openId,
       resetKey,
       selected,
       selecting,
@@ -213,7 +216,8 @@ export const CardGrid = Html.component({
         rtl: frame.rtl,
         width: frame.width,
       });
-    // The composer and the tab stop stay, so Tab always has them to land on.
+    // The composer and the tab stop stay, so Tab always has them to land on,
+    // and so does the open card, for the page to scroll to.
     const shown =
       plan && frame
         ? keysInWindow(
@@ -221,7 +225,11 @@ export const CardGrid = Html.component({
             keys,
             frame.from,
             frame.to,
-            new Set([COMPOSER_KEY, tabStop ?? COMPOSER_KEY])
+            new Set([
+              COMPOSER_KEY,
+              tabStop ?? COMPOSER_KEY,
+              openId ?? COMPOSER_KEY,
+            ])
           )
         : keys;
     const sizes = tileSizes(columnWidth);
@@ -260,6 +268,7 @@ export const CardGrid = Html.component({
               !card.isDeleted &&
               ((card.folderIds ?? []) as string[]).includes(folderId),
             isPriority: priority.has(key),
+            open: key === openId,
             selected: picked.has(key),
             selecting,
             sizes,
@@ -294,6 +303,7 @@ export const CardGrid = Html.component({
             active: active?.cardId ?? null,
             columnWidth,
             listKey: resetKey,
+            openId,
             shown,
             visible,
           }).pipe(Mount.map((report) => report))

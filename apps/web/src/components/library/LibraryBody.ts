@@ -62,6 +62,8 @@ export const LibraryBody = Html.component({
     empty: EmptySchema,
     grid: Schema.Struct(SelectableGridProps),
     onOpenCard: ComposerProps.fields.onOpenCard,
+    /** The card open beside the library. */
+    openId: Schema.NullOr(Schema.String),
     pinned: Schema.Array(TileCard),
     /** Whether related cards show, or null with none to hide. */
     related: Schema.NullOr(Schema.Boolean),
@@ -89,6 +91,7 @@ export const LibraryBody = Html.component({
       empty,
       grid,
       onOpenCard,
+      openId,
       pinned,
       related,
       settingUp,
@@ -100,7 +103,7 @@ export const LibraryBody = Html.component({
       if (grid.cards.length > 0) {
         return LibraryGrid(h, {
           key: "grid",
-          props: { ...grid, onOpenCard, showsComposer },
+          props: { ...grid, onOpenCard, openId, showsComposer },
           onEmit: {
             EditedTags: ({ card }) => Own.EditedTags({ card }),
             LeftFolder: ({ added }) => Own.LeftFolder({ added }),
@@ -139,7 +142,7 @@ export const LibraryBody = Html.component({
         }),
       PinnedStrip(h, {
         key: "pinned",
-        props: { cards: pinned },
+        props: { cards: pinned, openId },
         onEmit: {
           EditedTags: ({ card }) => Own.EditedTags({ card }),
           Opened: ({ card, from }) =>

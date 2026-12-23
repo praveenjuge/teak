@@ -129,7 +129,7 @@ const chipClass =
           ))}
         </span>
       </aside>
-      <div class="demo-main @container px-4 text-sm text-foreground">
+      <div class="demo-main @container px-4 text-sm text-foreground" data-demo-main>
         <form aria-label="Search cards" class="demo-header" data-demo-search>
           <span class="font-medium max-[520px]:hidden">Everything</span>
           <label class="demo-search group">
@@ -313,58 +313,47 @@ const chipClass =
         </div>
       </div>
 
-      <div aria-labelledby="demo-modal-title" aria-modal="true" class="demo-overlay" data-demo-modal hidden role="dialog">
-        <button aria-label="Close" class="absolute top-3 right-3 z-10 cursor-pointer rounded-full text-white" data-demo-close type="button">
-          <Icon name="x" size={24} />
-        </button>
-        <div class="demo-modal">
-          <div class="demo-modal-preview" data-demo-modal-preview></div>
-          <div class="demo-modal-details">
-            <div class="flex flex-col gap-3 border-b border-border/80 p-5">
-              <button class="demo-modal-type" data-demo-modal-type type="button"></button>
-              <h2 class="text-lg leading-snug font-semibold text-balance" data-demo-modal-title id="demo-modal-title"></h2>
-              <a class="demo-modal-main" data-demo-modal-link href="https://teakvault.com/app" rel="noopener noreferrer" target="_blank">
-                <Icon name="external-link" size={16} />
-                <span>Open</span>
-              </a>
-              <a class="demo-modal-main" data-demo-modal-download download hidden href="https://teakvault.com/app">
-                <Icon name="download" size={16} />
-                <span>Download</span>
-              </a>
-              <div class="grid grid-cols-4">
-                <button class="demo-modal-action" data-demo-modal-favorite type="button">
-                  <Icon name="heart" size={18} />
-                  <span>Favorite</span>
-                </button>
-                <button class="demo-modal-action" data-demo-modal-copy type="button">
-                  <Icon name="copy" size={18} />
-                  <span>Copy</span>
-                </button>
-                <a class="demo-modal-action" href="https://teakvault.com/app" rel="noopener noreferrer" target="_blank">
-                  <Icon name="folder-plus" size={18} />
-                  <span>Folder</span>
-                </a>
-                <a aria-label="More actions in the Teak web app" class="demo-modal-action" href="https://teakvault.com/app" rel="noopener noreferrer" target="_blank">
-                  <Icon name="ellipsis" size={18} />
-                  <span>More</span>
-                </a>
-              </div>
+      <div aria-labelledby="demo-panel-title" class="demo-panel" data-demo-panel hidden role="dialog" tabindex="-1">
+        <div class="demo-panel-bar">
+          <button aria-label="Close" class="demo-panel-action" data-demo-close type="button"><Icon name="x" size={18} /></button>
+          <a aria-label="Open full size in the Teak web app" class="demo-panel-action" href="https://teakvault.com/app" rel="noopener noreferrer" target="_blank"><Icon name="maximize-2" size={16} /></a>
+          <button aria-label="Previous card" class="demo-panel-action" data-demo-previous type="button"><Icon name="chevron-left" size={18} /></button>
+          <button aria-label="Next card" class="demo-panel-action" data-demo-next type="button"><Icon name="chevron-right" size={18} /></button>
+          <span class="flex-1"></span>
+          <button aria-label="Favorite" class="demo-panel-action" data-demo-panel-favorite type="button"><Icon name="heart" size={17} /></button>
+          <button aria-label="Copy" class="demo-panel-action" data-demo-panel-copy type="button"><Icon name="copy" size={17} /></button>
+          <a aria-label="Add to a folder in the Teak web app" class="demo-panel-action demo-panel-folder" href="https://teakvault.com/app" rel="noopener noreferrer" target="_blank"><Icon name="folder-plus" size={17} /></a>
+          <a aria-label="More actions in the Teak web app" class="demo-panel-action" href="https://teakvault.com/app" rel="noopener noreferrer" target="_blank"><Icon name="ellipsis" size={17} /></a>
+          <a class="demo-panel-main" data-demo-panel-link href="https://teakvault.com/app" rel="noopener noreferrer" target="_blank">
+            <span>Open</span>
+            <Icon name="arrow-up-right" size={15} />
+          </a>
+          <a class="demo-panel-main" data-demo-panel-download download hidden href="https://teakvault.com/app">
+            <Icon name="download" size={15} />
+            <span>Download</span>
+          </a>
+        </div>
+        <div class="demo-panel-scroller" data-demo-panel-scroller>
+          <div class="demo-panel-preview" data-demo-panel-preview></div>
+          <div class="flex flex-col gap-2">
+            <div class="demo-panel-label">
+              <span class="contents" data-demo-panel-site></span>
+              <button class="demo-panel-type" data-demo-panel-type type="button"></button>
             </div>
-            <div class="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-5">
-              <section class="flex flex-col gap-2" data-demo-modal-tags-section>
-                <p class="demo-modal-label">Tags</p>
-                <div class="flex flex-wrap gap-1.5" data-demo-modal-badges></div>
-              </section>
-              <section class="flex flex-col gap-2">
-                <p class="demo-modal-label"><Icon name="sparkles" size={13} /> Summary</p>
-                <p class="leading-relaxed whitespace-pre-wrap" data-demo-modal-summary></p>
-              </section>
-              <section class="flex flex-col gap-2" data-demo-modal-colors-section hidden>
-                <p class="demo-modal-label">Colors</p>
-                <div class="flex flex-wrap gap-1.5" data-demo-modal-colors></div>
-              </section>
-            </div>
+            <h2 class="text-base leading-snug font-semibold text-balance" data-demo-panel-title id="demo-panel-title"></h2>
           </div>
+          <section class="flex flex-col gap-2" data-demo-panel-tags-section>
+            <p class="demo-panel-label">Tags</p>
+            <div class="flex flex-wrap gap-1.5" data-demo-panel-badges></div>
+          </section>
+          <section class="flex flex-col gap-2">
+            <p class="demo-panel-label"><Icon name="sparkles" size={13} /> Summary</p>
+            <p class="leading-relaxed whitespace-pre-wrap" data-demo-panel-summary></p>
+          </section>
+          <section class="flex flex-col gap-2" data-demo-panel-colors-section hidden>
+            <p class="demo-panel-label">Colors</p>
+            <div class="flex flex-wrap gap-1.5" data-demo-panel-colors></div>
+          </section>
         </div>
       </div>
     </div>
@@ -432,6 +421,7 @@ const chipClass =
   }
 
   .demo-viewport {
+    container-name: demo-viewport;
     position: relative;
     display: flex;
     height: clamp(30rem, 62vw, 40rem);
@@ -481,9 +471,19 @@ const chipClass =
   .demo-main {
     min-width: 0;
     flex: 1;
+    overflow: hidden;
+  }
+
+  .demo-viewport,
+  .demo-main,
+  .demo-header {
+    background: inherit;
   }
 
   .demo-header {
+    position: sticky;
+    top: 0;
+    z-index: 11;
     display: flex;
     height: 4rem;
     align-items: center;
@@ -602,6 +602,7 @@ const chipClass =
     contain: content;
   }
 
+  .demo-card[aria-current],
   .demo-card:focus-visible {
     outline: 2px solid var(--primary);
     outline-offset: 2px;
@@ -668,63 +669,162 @@ const chipClass =
     }
   }
 
-  .demo-overlay {
+  .demo-panel {
     position: absolute;
-    inset: 0;
+    inset: 0 0 0 auto;
     z-index: 20;
     display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 3rem 1rem 1rem;
-    background: rgb(0 0 0 / 0.5);
-    animation: demo-fade 150ms ease-out;
+    width: 25rem;
+    flex: none;
+    flex-direction: column;
+    border-left: 1px solid var(--border);
+    background: var(--background);
+    box-shadow: 0 0 40px rgb(0 0 0 / 0.18);
+    color: var(--foreground);
+    font-size: 0.875rem;
+    outline: none;
+    animation: demo-slide 200ms ease-out;
   }
 
-  .dark .demo-overlay,
-  [data-theme="dark"] .demo-overlay {
-    background: rgb(0 0 0 / 0.8);
-  }
-
-  .demo-overlay[hidden] {
+  .demo-panel[hidden] {
     display: none;
   }
 
-  .demo-modal {
-    display: flex;
-    width: 100%;
-    max-width: 64rem;
-    height: 100%;
-    flex-direction: column;
-    overflow: hidden;
-    border-radius: 1rem;
-    background: var(--background);
-    animation: demo-zoom 180ms ease-out;
+  /* Room for both: the library gives way, as it does in the app. */
+  @container (min-width: 68rem) {
+    .demo-panel {
+      position: relative;
+      box-shadow: none;
+    }
   }
 
-  .demo-modal-preview {
+  /* Three columns, the others below them, so most tiles stay where they were. */
+  @container demo-viewport (min-width: 68rem) {
+    .demo-grid[data-beside]:not([data-filtered]) {
+      display: flex;
+      flex-wrap: wrap;
+    }
+
+    .demo-grid[data-beside]:not([data-filtered]) .demo-col {
+      display: flex;
+      flex: 0 0 calc((100% - 2 * var(--demo-gap)) / 3);
+    }
+
+    .demo-grid[data-beside]:not([data-filtered]) .demo-item {
+      margin-bottom: 0;
+    }
+  }
+
+  /* A phone gets a sheet, with the library dimmed over its top edge. */
+  @container (max-width: 39.99rem) {
+    .demo-panel {
+      inset: 3rem 0 0;
+      width: auto;
+      border-left: 0;
+      border-radius: 1rem 1rem 0 0;
+      box-shadow: none;
+      animation-name: demo-rise;
+    }
+
+    .demo-panel::before {
+      position: absolute;
+      inset: -3rem 0 calc(100% - 1rem);
+      z-index: -1;
+      background: rgb(0 0 0 / 0.5);
+      content: "";
+    }
+
+    .demo-panel-bar,
+    .demo-panel-scroller {
+      background: var(--background);
+    }
+
+    .demo-panel-bar {
+      border-radius: 1rem 1rem 0 0;
+    }
+
+    .demo-panel .demo-panel-folder {
+      display: none;
+    }
+  }
+
+  .demo-panel-bar {
     display: flex;
-    min-height: 0;
-    container-type: size;
-    flex: 1.4;
+    height: 3.25rem;
+    flex: none;
+    align-items: center;
+    padding: 0 0.625rem;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .demo-panel-action {
+    display: inline-flex;
+    width: 2rem;
+    height: 2rem;
+    flex: none;
     align-items: center;
     justify-content: center;
-    overflow: hidden;
-    margin: 1rem;
-    padding: 1.5rem;
-    border-radius: 0.75rem;
-    background: color-mix(in oklch, var(--muted) 70%, var(--background));
+    border-radius: 0.5rem;
+    color: var(--muted-foreground);
+    cursor: pointer;
   }
 
-  .demo-modal-details {
+  .demo-panel-action:hover {
+    background: var(--muted);
+    color: var(--foreground);
+  }
+
+  .demo-panel-action:disabled {
+    background: none;
+    cursor: default;
+    opacity: 0.4;
+  }
+
+  .demo-panel-action.demo-filled {
+    color: var(--destructive);
+  }
+
+  .demo-panel-main {
+    display: inline-flex;
+    height: 2rem;
+    flex: none;
+    align-items: center;
+    gap: 0.375rem;
+    margin-left: 0.375rem;
+    padding: 0 0.875rem;
+    border-radius: 9999px;
+    background: var(--foreground);
+    color: var(--background);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    text-decoration: none;
+  }
+
+  .demo-panel-main[hidden] {
+    display: none;
+  }
+
+  .demo-panel-scroller {
     display: flex;
     min-height: 0;
     flex: 1;
     flex-direction: column;
-    font-size: 0.875rem;
+    gap: 1.5rem;
+    overflow-y: auto;
+    padding: 1.25rem;
   }
 
-  .demo-modal-type,
-  .demo-modal-label {
+  .demo-panel-preview {
+    display: flex;
+    justify-content: center;
+  }
+
+  .demo-panel-preview:empty {
+    display: none;
+  }
+
+  .demo-panel-label,
+  .demo-panel-type {
     display: inline-flex;
     align-items: center;
     gap: 0.375rem;
@@ -732,88 +832,31 @@ const chipClass =
     font-size: 0.8125rem;
   }
 
-  .demo-modal-type {
-    align-self: flex-start;
+  .demo-panel-type {
     padding: 0;
     cursor: pointer;
   }
 
-  .demo-modal-type:hover {
+  .demo-panel-type:hover {
     color: var(--foreground);
   }
 
-  .demo-modal-main {
-    display: inline-flex;
-    height: 2.5rem;
-    align-items: center;
-    justify-content: center;
-    gap: 0.5rem;
-    border-radius: 9999px;
-    background: var(--foreground);
-    color: var(--background);
-    font-weight: 500;
-    text-decoration: none;
-  }
-
-  .demo-modal-main[hidden] {
-    display: none;
-  }
-
-  .demo-modal-action {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 0.25rem;
-    padding: 0.375rem 0;
-    border-radius: 0.5rem;
-    color: var(--muted-foreground);
-    font-size: 0.75rem;
-    text-decoration: none;
-    cursor: pointer;
-  }
-
-  .demo-modal-action:hover {
-    background: var(--muted);
-    color: var(--foreground);
-  }
-
-  .demo-modal-action svg {
-    color: var(--foreground);
-  }
-
-  .demo-modal-action.demo-filled svg {
-    color: var(--destructive);
-  }
-
-  @container (min-width: 48rem) {
-    .demo-overlay {
-      padding: 3rem 2.5rem 2rem;
-    }
-
-    .demo-modal {
-      flex-direction: row;
-    }
-
-    .demo-modal-preview {
-      flex: 2;
-    }
-
-    .demo-modal-details {
-      max-width: 22rem;
-      border-left: 1px solid var(--border);
-    }
-  }
-
-  @keyframes demo-fade {
+  @keyframes demo-slide {
     from {
       opacity: 0;
+      transform: translateX(1.5rem);
     }
   }
 
-  @keyframes demo-zoom {
+  @keyframes demo-rise {
     from {
-      opacity: 0;
-      transform: scale(0.96);
+      transform: translateY(2rem);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .demo-panel {
+      animation: none;
     }
   }
 </style>

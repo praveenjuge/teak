@@ -3,6 +3,7 @@ import * as Html from "effect/ui/html/Html";
 import * as HtmlCommand from "effect/ui/html/HtmlCommand";
 import * as Mount from "effect/ui/Mount";
 import * as UiSchema from "effect/ui/UiSchema";
+import { CardPreview } from "@/components/card-previews/CardPreview";
 import { OpenedCard } from "@/lib/cardSchema";
 import { I18n } from "@/lib/i18n";
 import { observeIntersection } from "@/lib/scoped";
@@ -19,6 +20,8 @@ import {
 } from "./cardControls";
 import { SIDEBAR_CLASS } from "./cardFrame";
 import { describeCard } from "./cardHeading";
+import { CardLayout } from "./cardModalFrame";
+import { saveStateLabel } from "./cardModalText";
 
 const { addedInHeader: _, card: __, ...panel } = panelProps;
 
@@ -90,7 +93,13 @@ const KeepFocus = Mount.make(
 /** Everything beside the card: its title, its buttons and its details. */
 export const CardSidebar = Html.component({
   name: "CardSidebar",
-  props: Schema.Struct(sidebarProps),
+  props: Schema.Struct({
+    ...sidebarProps,
+    content: Schema.String,
+    layout: CardLayout,
+    /** The article shows, which has the title over it. */
+    reading: Schema.Boolean,
+  }),
   model: Schema.Struct({ past: Schema.Boolean }),
   message: Message,
   events: Events,
@@ -123,15 +132,22 @@ export const CardSidebar = Html.component({
     const {
       canPickType,
       card,
+      content,
       controls,
+      layout,
       panel: details,
+      reading,
       saveStatus,
       title,
     } = h.props;
     const { i18n } = h.reads;
     const shown = { card, controls, i18n };
     const press = (control: CardControl) => Message.Pressed({ control });
-    const hasButtons = !(card.isDeleted || controls.mobile);
+    // In one column the buttons are in a bar over the card, and an article's
+    // own title is the card's.
+    const column = layout !== "modal";
+    const hasButtons = !(card.isDeleted || column);
+    const titled = !(column && reading);
     const pinned = hasButtons && past;
     const menu = (trigger: "cell" | "icon") =>
       CardActionsMenu(h, {
@@ -141,7 +157,14 @@ export const CardSidebar = Html.component({
       });
     return h.aside
       .attr("aria-label", i18n.t("cardModal.header")("detailsLabel"))
-      .class(SIDEBAR_CLASS, "md:overflow-y-auto")
+      .class(
+        SIDEBAR_CLASS,
+        // A line sets the details off from an article, or on a phone from
+        // anything but a link's own picture.
+        column &&
+          (reading || (layout === "sheet" && card.type !== "link")) &&
+          "border-t"
+      )
       .onMount(KeepFocus({ pinned }))
       .children(
         pinned &&
@@ -161,15 +184,51 @@ export const CardSidebar = Html.component({
                   menu("icon")
                 )
             ),
+        !titled &&
+          h.p
+            .key("status")
+            .attr("role", "status")
+            .class(
+              saveStatus ? "panel:px-6 px-5 pt-5 text-xs" : "sr-only",
+              saveStatus === "error"
+                ? "text-destructive"
+                : "text-muted-foreground"
+            )
+            .children(
+              saveStatus
+                ? saveStateLabel(
+                    saveStatus,
+                    i18n.t("cardModal"),
+                    i18n.t("common")
+                  )
+                : ""
+            ),
         h.div
           .key("header")
-          .class("border-border/60 space-y-4 border-b px-5 pt-5 pb-5")
+          .class(
+            "border-border/60 modal:border-b modal:pb-5 panel:px-6 space-y-4 px-5 pt-5 pb-1 empty:hidden"
+          )
           .children(
-            CardTitle(h, {
-              key: "title",
-              onEmit: (event) => event,
-              props: { canPickType, card, saveStatus, title },
-            }),
+            titled &&
+              CardTitle(h, {
+                key: "title",
+                onEmit: (event) => event,
+                props: { canPickType, card, saveStatus, title },
+              }),
+            column &&
+              titled &&
+              card.type === "link" &&
+              CardPreview(h, {
+                key: "about",
+                onEmit: () => undefined,
+                props: {
+                  canReplaceImage: false,
+                  card,
+                  content,
+                  linkPart: "about",
+                  uploadingPreviewUrl: null,
+                },
+              }),
             card.isDeleted && trashActions(h, shown, press),
             hasButtons &&
               h.div

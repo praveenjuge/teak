@@ -84,7 +84,11 @@ class ReorderPins extends Command.Service<ReorderPins>()("pinned/ReorderPins", {
 /** The pinned cards in a row above Everything, in the order they were put. */
 export const PinnedStrip = Html.component({
   name: "PinnedStrip",
-  props: Schema.Struct({ cards: Schema.Array(TileCard) }),
+  props: Schema.Struct({
+    cards: Schema.Array(TileCard),
+    /** The card open beside the library. */
+    openId: Schema.NullOr(Schema.String),
+  }),
   model: Schema.Struct({
     /** The last dialog, which stays while it closes. */
     asked: Schema.NullOr(Asked),
@@ -172,7 +176,7 @@ export const PinnedStrip = Html.component({
       }
     },
     view: (h, { asked, asking, moved, sortable }) => {
-      const { cards } = h.props;
+      const { cards, openId } = h.props;
       if (cards.length === 0) {
         return h.div.class("contents").children();
       }
@@ -194,6 +198,7 @@ export const PinnedStrip = Html.component({
                 draggable: false,
                 inFolder: false,
                 isPriority: false,
+                open: card.id === openId,
                 selected: false,
                 selecting: false,
                 sizes: tileSizes(0),

@@ -519,7 +519,7 @@ export const CardPanel = Html.component({
       const folders = (dataOf(h.reads.folders) ?? []).filter(({ id }) =>
         folderIds.includes(id)
       );
-      return h.div.class("flex flex-col gap-6 px-5 py-5").children(
+      return h.div.class("panel:px-6 flex flex-col gap-6 px-5 py-5").children(
         // A note's own text is its notes, so a "Notes" field on it would be a
         // note on a note. It shows only for one that already has notes (from
         // the API).

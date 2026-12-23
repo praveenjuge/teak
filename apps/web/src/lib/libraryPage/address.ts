@@ -135,6 +135,14 @@ export const makeLibraryAddress = (
     );
     return router()?.location().url ?? null;
   };
+  /** Shows another card in the open one's place. */
+  const switchCard = (cardId: string) => {
+    const next = cardId.trim();
+    if (next && next !== registry.get(cardAtom)) {
+      const entry = showCard(next, true);
+      cardEntry = cardEntry && entry;
+    }
+  };
   /**
    * Goes Back to the list, only while the URL is still the card entry this
    * page pushed: any other write since (a search, a sort) means Back would
@@ -243,12 +251,12 @@ export const makeLibraryAddress = (
       writeUrl((current) => ({ ...current, q: "" }), { replace: true });
       go(LIBRARY_VIEW_PATHS[next]);
     },
+    /** Opens a card, or shows it in the open one's place. */
     openCard: (cardId: string) => {
-      const next = cardId.trim();
-      const open = registry.get(cardAtom);
-      if (next && next !== open) {
-        const entry = showCard(next, false);
-        cardEntry = open === null ? entry : null;
+      if (registry.get(cardAtom) !== null) {
+        switchCard(cardId);
+      } else if (cardId.trim()) {
+        cardEntry = showCard(cardId.trim(), false);
       }
     },
     openFolder: (id: string) => go(folderPath(id)),
@@ -264,14 +272,7 @@ export const makeLibraryAddress = (
     sharedFilesAtom: Atom.make(
       (get) => textParam(get(searchAtom), SHARE_FILES_PARAM) ?? null
     ),
-    /** Shows another card in the open one's place. */
-    switchCard: (cardId: string) => {
-      const next = cardId.trim();
-      if (next && next !== registry.get(cardAtom)) {
-        const entry = showCard(next, true);
-        cardEntry = cardEntry && entry;
-      }
-    },
+    switchCard,
     writeUrl,
   };
 };

@@ -48,7 +48,7 @@ export function mountHomeAppDemo(root: HTMLElement) {
   const queryInput = $<HTMLInputElement>("[data-demo-query]");
   const clearChip = $<HTMLButtonElement>("[data-chip-clear]");
   const empty = $<HTMLElement>("[data-demo-empty]");
-  const modal = $<HTMLElement>("[data-demo-modal]");
+  const panel = $<HTMLElement>("[data-demo-panel]");
 
   const state: FilterState = {
     favorites: false,
@@ -60,7 +60,6 @@ export function mountHomeAppDemo(root: HTMLElement) {
   let searchFocused = false;
   let noteCount = 0;
   let openCardId: string | null = null;
-  let returnFocus: HTMLElement | null = null;
 
   const icon = (key: string) => {
     const template = root.querySelector<HTMLTemplateElement>(
@@ -321,25 +320,30 @@ export function mountHomeAppDemo(root: HTMLElement) {
     saveNote();
   });
 
-  const modalTitle = $<HTMLElement>("[data-demo-modal-title]");
-  const modalType = $<HTMLButtonElement>("[data-demo-modal-type]");
-  const modalPreview = $<HTMLElement>("[data-demo-modal-preview]");
-  const modalSummary = $<HTMLElement>("[data-demo-modal-summary]");
-  const modalBadges = $<HTMLElement>("[data-demo-modal-badges]");
-  const tagsSection = $<HTMLElement>("[data-demo-modal-tags-section]");
-  const modalColors = $<HTMLElement>("[data-demo-modal-colors]");
-  const colorsSection = $<HTMLElement>("[data-demo-modal-colors-section]");
-  const favoriteAction = $<HTMLButtonElement>("[data-demo-modal-favorite]");
-  const copyAction = $<HTMLButtonElement>("[data-demo-modal-copy]");
-  const linkAction = $<HTMLAnchorElement>("[data-demo-modal-link]");
-  const downloadAction = $<HTMLAnchorElement>("[data-demo-modal-download]");
+  const panelTitle = $<HTMLElement>("[data-demo-panel-title]");
+  const panelType = $<HTMLButtonElement>("[data-demo-panel-type]");
+  const panelPreview = $<HTMLElement>("[data-demo-panel-preview]");
+  const panelSummary = $<HTMLElement>("[data-demo-panel-summary]");
+  const panelBadges = $<HTMLElement>("[data-demo-panel-badges]");
+  const tagsSection = $<HTMLElement>("[data-demo-panel-tags-section]");
+  const panelColors = $<HTMLElement>("[data-demo-panel-colors]");
+  const colorsSection = $<HTMLElement>("[data-demo-panel-colors-section]");
+  const favoriteAction = $<HTMLButtonElement>("[data-demo-panel-favorite]");
+  const copyAction = $<HTMLButtonElement>("[data-demo-panel-copy]");
+  const linkAction = $<HTMLAnchorElement>("[data-demo-panel-link]");
+  const downloadAction = $<HTMLAnchorElement>("[data-demo-panel-download]");
+  const panelSite = $<HTMLElement>("[data-demo-panel-site]");
+  const panelScroller = $<HTMLElement>("[data-demo-panel-scroller]");
   const closeButton = $<HTMLButtonElement>("[data-demo-close]");
+  const previousButton = $<HTMLButtonElement>("[data-demo-previous]");
+  const nextButton = $<HTMLButtonElement>("[data-demo-next]");
+  const main = $<HTMLElement>("[data-demo-main]");
 
   const cardButton = (id: string) =>
     grid.querySelector<HTMLButtonElement>(`[data-card-id="${id}"]`);
 
   const renderPreview = (card: DemoCard) => {
-    modalPreview.replaceChildren();
+    panelPreview.replaceChildren();
     const image = card.image;
 
     if (
@@ -349,8 +353,9 @@ export function mountHomeAppDemo(root: HTMLElement) {
       image
     ) {
       const frame = el("span", "relative block overflow-hidden rounded-xl");
-      frame.style.aspectRatio = `${image.width} / ${image.height}`;
-      frame.style.width = `min(100cqw, 100cqh * ${image.width / image.height})`;
+      const ratio = image.width / image.height;
+      frame.style.aspectRatio = `${ratio}`;
+      frame.style.width = `min(100%, ${22 * ratio}rem)`;
       const img = el("img", "h-full w-full object-cover");
       img.src = image.full ?? image.src;
       img.alt = card.content ?? card.title ?? "";
@@ -368,67 +373,57 @@ export function mountHomeAppDemo(root: HTMLElement) {
         overlay.append(circle);
         frame.append(overlay);
       }
-      modalPreview.append(frame);
+      panelPreview.append(frame);
       return;
     }
 
     if (card.type === "link") {
-      const wrap = el("span", "flex w-full max-w-xl flex-col gap-3");
       if (image) {
         const img = el("img", "w-full rounded-xl border object-cover");
         img.src = image.src;
-        img.alt = card.title ?? "";
-        wrap.append(img);
+        img.alt = "";
+        panelPreview.append(img);
       }
-      wrap.append(el("span", "text-lg font-semibold text-balance", card.title));
-      if (card.url) {
-        wrap.append(
-          el(
-            "span",
-            "truncate text-muted-foreground",
-            new URL(card.url).hostname
-          )
-        );
-      }
-      modalPreview.append(wrap);
       return;
     }
 
     if (card.type === "palette") {
       const wrap = el(
         "span",
-        "grid w-full max-w-xl grid-cols-5 overflow-hidden rounded-xl border"
+        "grid w-full grid-cols-5 overflow-hidden rounded-xl border"
       );
       for (const hex of card.colors ?? []) {
         const swatch = el(
           "span",
-          "flex h-48 items-end justify-center pb-3 text-xs font-medium"
+          "flex h-40 items-end justify-center pb-3 text-[11px] font-medium"
         );
         swatch.style.backgroundColor = hex;
         const label = el(
           "span",
-          "rounded-full bg-background/90 px-2 py-0.5 text-foreground",
+          "rounded-full bg-background/90 px-1.5 py-0.5 text-foreground",
           hex
         );
         swatch.append(label);
         wrap.append(swatch);
       }
-      modalPreview.append(wrap);
+      panelPreview.append(wrap);
       return;
     }
 
     if (card.type === "audio") {
-      const wrap = el("span", "flex w-full max-w-xl flex-col gap-3");
       const player = el(
         "span",
-        "flex h-16 items-center gap-3 rounded-full border bg-card px-4"
+        "flex h-16 w-full items-center gap-3 rounded-full border bg-card px-4"
       );
       const play = el(
         "span",
         "flex size-9 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground [&_svg]:size-4"
       );
       play.append(icon("play"));
-      const bars = el("span", "flex h-8 flex-1 items-center justify-between");
+      const bars = el(
+        "span",
+        "flex h-8 min-w-0 flex-1 items-center justify-between overflow-hidden"
+      );
       const source = cardButton(card.id)?.querySelectorAll<HTMLElement>(
         "[style*='height']"
       );
@@ -438,29 +433,29 @@ export function mountHomeAppDemo(root: HTMLElement) {
       player.append(
         play,
         bars,
-        el("span", "text-xs text-muted-foreground tabular-nums", "1:24")
+        el("span", "text-xs text-muted-foreground tabular-nums", card.duration)
       );
-      wrap.append(player, el("span", "px-1 text-muted-foreground", card.title));
-      modalPreview.append(wrap);
+      panelPreview.append(player);
       return;
     }
 
-    const text = el(
-      "span",
-      card.type === "quote"
-        ? "max-w-xl text-center text-2xl leading-relaxed font-medium text-balance italic"
-        : "max-w-xl text-base leading-relaxed whitespace-pre-wrap",
-      card.content
+    panelPreview.append(
+      el(
+        "span",
+        card.type === "quote"
+          ? "w-full py-8 text-center text-xl leading-relaxed font-medium text-balance italic"
+          : "min-h-40 w-full text-base leading-relaxed whitespace-pre-wrap",
+        card.content
+      )
     );
-    modalPreview.append(text);
   };
 
   const renderFavorite = (id: string) => {
     const isFavorite = "favorite" in (cardButton(id)?.dataset ?? {});
-    const label = favoriteAction.querySelector("span");
-    if (label) {
-      label.textContent = isFavorite ? "Unfavorite" : "Favorite";
-    }
+    favoriteAction.setAttribute(
+      "aria-label",
+      isFavorite ? "Unfavorite" : "Favorite"
+    );
     favoriteAction.classList.toggle("demo-filled", isFavorite);
   };
 
@@ -469,45 +464,89 @@ export function mountHomeAppDemo(root: HTMLElement) {
     tag.type = "button";
     tag.append(...content);
     tag.addEventListener("click", onClick);
-    modalBadges.append(tag);
+    panelBadges.append(tag);
   };
 
-  const closeModal = () => {
-    modal.hidden = true;
+  const shownCards = () =>
+    cardButtons().filter((button) => !button.parentElement?.hidden);
+
+  /** Rings the open card's tile and keeps it in sight as the library narrows. */
+  const markOpenCard = () => {
+    grid.toggleAttribute("data-beside", openCardId !== null);
+    main.scrollTop = 0;
+    const shown = shownCards();
+    for (const button of cardButtons()) {
+      if (button.dataset.cardId === openCardId) {
+        button.setAttribute("aria-current", "true");
+        const below =
+          button.getBoundingClientRect().bottom -
+          main.getBoundingClientRect().bottom;
+        main.scrollTop = Math.max(0, below + 16);
+      } else {
+        button.removeAttribute("aria-current");
+      }
+    }
+    const at = shown.findIndex(({ dataset }) => dataset.cardId === openCardId);
+    previousButton.disabled = at <= 0;
+    nextButton.disabled = at === -1 || at === shown.length - 1;
+  };
+
+  const closeCard = () => {
+    const tile = openCardId ? cardButton(openCardId) : null;
+    panel.hidden = true;
     openCardId = null;
-    returnFocus?.focus({ preventScroll: true });
+    markOpenCard();
+    tile?.focus({ preventScroll: true });
   };
 
-  const filterFromModal = (apply: () => void) => {
+  const filterFromPanel = (apply: () => void) => {
     apply();
-    closeModal();
+    closeCard();
     render();
   };
 
   const filterByKeyword = (tag: string) => () =>
-    filterFromModal(() => {
+    filterFromPanel(() => {
       if (!state.keywords.includes(tag)) {
         state.keywords = [...state.keywords, tag];
       }
     });
 
-  const openModal = (id: string, trigger: HTMLElement) => {
+  const openCard = (id: string) => {
     const card = cards[id];
     if (!card) {
       return;
     }
     openCardId = id;
-    returnFocus = trigger;
-    modalTitle.textContent =
+    // A note or a quote is its own title, so only a screen reader hears one.
+    panelTitle.classList.toggle(
+      "sr-only",
+      card.type === "text" || card.type === "quote"
+    );
+    panelTitle.textContent =
       card.title ?? card.content ?? DEMO_CARD_TYPES[card.type].label;
-    modalType.replaceChildren(
+    panelType.replaceChildren(
       icon(card.type),
       el("span", undefined, DEMO_CARD_TYPES[card.type].label)
     );
-    modalSummary.textContent = card.summary ?? "";
+    panelSite.replaceChildren();
+    if (card.url) {
+      if (card.favicon) {
+        const favicon = el("img", "size-4 rounded");
+        favicon.src = card.favicon;
+        favicon.alt = "";
+        panelSite.append(favicon);
+      }
+      const { hostname } = new URL(card.url);
+      panelSite.append(
+        el("span", undefined, hostname.replace(/^www\./, "")),
+        el("span", undefined, "·")
+      );
+    }
+    panelSummary.textContent = card.summary ?? "";
     renderPreview(card);
 
-    modalBadges.replaceChildren();
+    panelBadges.replaceChildren();
     for (const tag of card.tags ?? []) {
       addTag([el("span", undefined, tag)], filterByKeyword(tag));
     }
@@ -517,18 +556,18 @@ export function mountHomeAppDemo(root: HTMLElement) {
         filterByKeyword(tag)
       );
     }
-    tagsSection.hidden = modalBadges.childElementCount === 0;
+    tagsSection.hidden = panelBadges.childElementCount === 0;
 
-    modalColors.replaceChildren();
+    panelColors.replaceChildren();
     if (card.type !== "palette") {
       for (const hex of card.colors ?? []) {
         const dot = el("span", "size-6 rounded-full border border-black/10");
         dot.style.backgroundColor = hex;
         dot.title = hex;
-        modalColors.append(dot);
+        panelColors.append(dot);
       }
     }
-    colorsSection.hidden = modalColors.childElementCount === 0;
+    colorsSection.hidden = panelColors.childElementCount === 0;
 
     renderFavorite(id);
     const file = card.type === "link" ? undefined : card.image;
@@ -540,12 +579,21 @@ export function mountHomeAppDemo(root: HTMLElement) {
     if (file) {
       downloadAction.href = file.full ?? file.src;
     }
-    const copyLabel = copyAction.querySelector("span");
-    if (copyLabel) {
-      copyLabel.textContent = "Copy";
+    copyAction.setAttribute("aria-label", "Copy");
+    copyAction.classList.remove("text-primary");
+    panel.hidden = false;
+    panelScroller.scrollTop = 0;
+    markOpenCard();
+    panel.focus({ preventScroll: true });
+  };
+
+  const step = (by: number) => {
+    const shown = shownCards();
+    const at = shown.findIndex(({ dataset }) => dataset.cardId === openCardId);
+    const next = at === -1 ? undefined : shown[at + by]?.dataset.cardId;
+    if (next) {
+      openCard(next);
     }
-    modal.hidden = false;
-    closeButton.focus({ preventScroll: true });
   };
 
   grid.addEventListener("click", (event) => {
@@ -553,7 +601,7 @@ export function mountHomeAppDemo(root: HTMLElement) {
       "[data-card-id]"
     );
     if (button?.dataset.cardId) {
-      openModal(button.dataset.cardId, button);
+      openCard(button.dataset.cardId);
     }
   });
   favoriteAction.addEventListener("click", () => {
@@ -564,13 +612,14 @@ export function mountHomeAppDemo(root: HTMLElement) {
     button.toggleAttribute("data-favorite");
     renderFavorite(openCardId);
     render();
+    markOpenCard();
   });
-  modalType.addEventListener("click", () => {
+  panelType.addEventListener("click", () => {
     const card = openCardId ? cards[openCardId] : null;
     if (!card) {
       return;
     }
-    filterFromModal(() => {
+    filterFromPanel(() => {
       if (!state.types.includes(card.type)) {
         state.types = [...state.types, card.type];
       }
@@ -579,43 +628,40 @@ export function mountHomeAppDemo(root: HTMLElement) {
   copyAction.addEventListener("click", () => {
     const card = openCardId ? cards[openCardId] : null;
     const text = card?.url ?? card?.content ?? card?.title;
-    const label = copyAction.querySelector("span");
-    if (!(text && label)) {
+    if (!text) {
       return;
     }
     navigator.clipboard
       .writeText(text)
       .then(() => {
-        label.textContent = "Copied";
+        copyAction.setAttribute("aria-label", "Copied");
+        copyAction.classList.add("text-primary");
       })
       .catch(() => undefined);
   });
-  closeButton.addEventListener("click", closeModal);
-  modal.addEventListener("click", (event) => {
-    if (event.target === modal) {
-      closeModal();
+  closeButton.addEventListener("click", closeCard);
+  previousButton.addEventListener("click", () => step(-1));
+  nextButton.addEventListener("click", () => step(1));
+  // On a phone the dimmed strip over the sheet is the panel's own.
+  panel.addEventListener("click", (event) => {
+    if (event.target === panel) {
+      closeCard();
     }
   });
-  modal.addEventListener("keydown", (event) => {
-    if (event.key === "Escape") {
-      event.stopPropagation();
-      closeModal();
-      return;
-    }
-    if (event.key !== "Tab") {
-      return;
-    }
-    const focusable = [
-      ...modal.querySelectorAll<HTMLElement>("button, a[href]"),
-    ].filter((node) => !node.hidden && node.offsetParent !== null);
-    const first = focusable[0];
-    const last = focusable.at(-1);
-    if (event.shiftKey && document.activeElement === first) {
+  panel.addEventListener("keydown", (event) => {
+    if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
       event.preventDefault();
-      last?.focus();
-    } else if (!event.shiftKey && document.activeElement === last) {
-      event.preventDefault();
-      first?.focus();
+      step(event.key === "ArrowLeft" ? -1 : 1);
+    }
+  });
+  root.addEventListener("keydown", (event) => {
+    if (
+      event.key === "Escape" &&
+      openCardId &&
+      event.target !== queryInput &&
+      event.target !== noteInput
+    ) {
+      closeCard();
     }
   });
 

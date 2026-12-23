@@ -21,14 +21,18 @@ import { CardHighlights } from "@/lib/cardSchema";
 import { cardStageClass, cardTitle } from "@/lib/cardTypes";
 import { I18n } from "@/lib/i18n";
 import { listen } from "@/lib/scoped";
+import { CardLayout } from "./cardModalFrame";
 
 export const StageView = Schema.Literals(["preview", "read"]);
 export type StageView = typeof StageView.Type;
 
-export const READ_STAGE_CLASS = "px-5 py-8 md:px-10 md:py-12";
+export const READ_STAGE_CLASS =
+  "modal:px-10 modal:py-12 panel:px-10 panel:pt-6 panel:pb-10 px-5 py-8";
+
+const { linkPart: _, ...shownPreview } = previewProps;
 
 export const stageProps = {
-  ...previewProps,
+  ...shownPreview,
   canRetry: Schema.Boolean,
   /** `null` when the article can't be highlighted. */
   highlights: Schema.NullOr(CardHighlights),
@@ -142,7 +146,7 @@ export const StageViewToggle = Html.component({
     });
     return h.div
       .class(
-        "bg-background/80 sticky top-0 z-10 flex justify-center px-5 py-2 backdrop-blur md:px-10"
+        "bg-background/80 sticky top-0 z-10 flex justify-center px-5 py-2 backdrop-blur"
       )
       .children(
         h.div
@@ -209,7 +213,7 @@ const KeepScroll = Mount.makeStream(
 /** The open card itself: its preview, or its article to read. */
 export const CardStage = Html.component({
   name: "CardStage",
-  props: Schema.Struct(stageProps),
+  props: Schema.Struct({ ...stageProps, layout: CardLayout }),
   model: Schema.Null,
   message: Events,
   events: Events,
@@ -226,25 +230,30 @@ export const CardStage = Html.component({
       content,
       highlights,
       jump,
+      layout,
       request,
       retrying,
       uploadingPreviewUrl,
       view,
     } = h.props;
     const { t } = h.reads.i18n;
+    const readable = articleReaderState(card).kind !== "none";
     return h.main
-      .attr(
-        "aria-label",
-        t("cardModal.header")("contentLabel", { type: card.type })
-      )
+      .attrs({
+        "aria-label": t("cardModal.header")("contentLabel", {
+          type: card.type,
+        }),
+        // Beside the library, the page's main part is still the library.
+        role: layout === "panel" ? "region" : undefined,
+      })
       .class(
-        "relative min-w-0 md:min-h-0 md:flex-1 md:overflow-y-auto",
+        "modal:min-h-0 modal:flex-1 modal:overflow-y-auto relative min-w-0 shrink-0",
         card.type === "image" && "bg-muted/40",
         card.type === "video" && "bg-black"
       )
       .onMount(KeepScroll({ cardId: card.id, view }))
       .children(
-        articleReaderState(card).kind !== "none" &&
+        readable &&
           StageViewToggle(h, {
             key: "view",
             onEmit: (event) => Events.PickedView({ view: event.view }),
@@ -274,7 +283,7 @@ export const CardStage = Html.component({
               )
           : h.div
               .key(`preview:${card.id}`)
-              .class(cardStageClass(card))
+              .class(cardStageClass(card), readable && "modal:mt-0 -mt-5")
               .children(
                 CardPreview(h, {
                   onEmit: (event) => event,
@@ -283,6 +292,7 @@ export const CardStage = Html.component({
                     card,
                     cardLinks,
                     content,
+                    linkPart: layout === "modal" ? "all" : "picture",
                     uploadingPreviewUrl,
                   },
                 })

@@ -165,23 +165,23 @@ const note = (h: H, { body, empty, heading, source }: Body<"Note">) => {
 };
 
 const quote = (h: H, { body, source }: Body<"Quote">) =>
-  h.figure
-    .class(CARD_TILE, "m-0 flex flex-col justify-center p-4")
-    .children(
-      h.span
-        .attr("aria-hidden", "true")
-        .class(
-          "text-primary pointer-events-none h-4 text-[40px] leading-[0.75] font-bold select-none"
-        )
-        .children("“"),
-      h.blockquote
-        .attr("dir", "auto")
-        .class(
-          "m-0 line-clamp-4 text-[17px] leading-snug font-medium tracking-[-0.01em] text-pretty break-words"
-        )
-        .children(body),
-      source && h.figcaption(sourceLine(h, source))
-    );
+  h.figure.class(CARD_TILE, "m-0 flex flex-col justify-center p-4").children(
+    h.span
+      .attr("aria-hidden", "true")
+      .class(
+        "text-primary pointer-events-none h-4 text-[40px] leading-[0.75] font-bold select-none"
+      )
+      .children("“"),
+    h.blockquote
+      .attr("dir", "auto")
+      .class(
+        // Four lines and a source don't fit a tile in the narrowest columns.
+        source ? "line-clamp-3" : "line-clamp-4",
+        "m-0 shrink-0 text-[17px] leading-snug font-medium tracking-[-0.01em] text-pretty break-words"
+      )
+      .children(body),
+    source && h.figcaption(sourceLine(h, source))
+  );
 
 const palette = (h: H, { colors }: Body<"Palette">) =>
   h.div

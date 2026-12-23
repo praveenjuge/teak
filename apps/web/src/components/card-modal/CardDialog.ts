@@ -1,4 +1,4 @@
-import { Effect, Queue, Schema, Stream } from "effect";
+import { Effect, Queue, Schedule, Schema, Stream } from "effect";
 import * as Component from "effect/ui/Component";
 import * as Html from "effect/ui/html/Html";
 import * as HtmlCommand from "effect/ui/html/HtmlCommand";
@@ -17,13 +17,19 @@ import {
   actionLabel,
   type CardControl,
   closeButton,
+  expandButton,
   HEADER_ICON_CLASS,
   primaryButton,
+  sidebarActions,
   stepButton,
 } from "./cardControls";
 import { cardFrame, sidebarSkeleton, stageSkeleton } from "./cardFrame";
 import { describeCard } from "./cardHeading";
-import { CARD_MODAL_SURFACE_CLASS } from "./cardModalFrame";
+import {
+  CARD_SCROLLER_CLASS,
+  CardLayout,
+  cardSurfaceClass,
+} from "./cardModalFrame";
 import { cardModalKeyAction, DialogKey } from "./cardModalKeys";
 import { saveStateLabel } from "./cardModalText";
 
@@ -88,6 +94,49 @@ const HearKeys = Mount.makeStream(
           })
         );
       })
+    )
+);
+
+/**
+ * Beside the library the card takes the focus itself, as it opens and as
+ * another card comes: its keys work at once, and a button that went away or
+ * can't be pressed any more doesn't keep them.
+ */
+const TakeFocus = Mount.make(
+  "TakeCardFocus",
+  {
+    args: { beside: Schema.Boolean, cardId: Schema.NullOr(Schema.String) },
+  },
+  (surface: HTMLElement, first, changes) =>
+    Stream.concat(Stream.succeed(first), changes).pipe(
+      Stream.map(({ beside, cardId }) => (beside ? cardId : null)),
+      Stream.changes,
+      Stream.filter((cardId) => cardId !== null),
+      Stream.switchMap(() =>
+        Stream.fromEffectDrain(
+          Effect.sync(() => {
+            const frame = surface.closest<HTMLElement>("[data-card-frame]");
+            const { activeElement } = surface.ownerDocument;
+            if (
+              frame &&
+              (!frame.contains(activeElement) ||
+                activeElement?.matches(":disabled"))
+            ) {
+              frame.focus({ preventScroll: true });
+            }
+            return frame?.contains(surface.ownerDocument.activeElement) ?? true;
+          }).pipe(
+            // The dialog may not show yet, and can't take the focus till then.
+            Effect.repeat({
+              schedule: Schedule.spaced("16 millis"),
+              times: 10,
+              until: (taken) => taken,
+            })
+          )
+        )
+      ),
+      Stream.runDrain,
+      Effect.andThen(Effect.never)
     )
 );
 
@@ -162,12 +211,41 @@ const phoneBar = (h: H, i18n: Translations, shown: Shown) => {
     );
 };
 
+/** The bar over a card beside the library, before and after it loads. */
+const panelBar = (h: H, i18n: Translations, shown: Shown | null) =>
+  h.header
+    .class(
+      "border-border/60 bg-background relative z-20 flex h-13 shrink-0 items-center gap-1 border-b px-3 pt-px"
+    )
+    .children(
+      closeButton(h, { i18n }, press, false),
+      expandButton(h, { i18n }, press),
+      ...(shown ? stepButtons(h, i18n, shown.steps, false) : []),
+      h.span.class("flex-1"),
+      ...(shown && !shown.card.isDeleted
+        ? [
+            ...sidebarActions(h, { ...shown, i18n }, press, "icon"),
+            CardActionsMenu(h, {
+              key: "more",
+              onEmit: ({ control }) => press(control),
+              props: {
+                card: shown.card,
+                controls: shown.controls,
+                trigger: "icon",
+              },
+            }),
+            primaryButton(h, { ...shown, i18n }, press, "compact"),
+          ]
+        : [])
+    );
+
 /** The dialog a card opens in, with everything in it. */
 export const CardDialog = Html.component({
   name: "CardDialog",
   props: Schema.Struct({
     class: Schema.String,
     id: Schema.String,
+    layout: CardLayout,
     open: Schema.Boolean,
     origin: Schema.optional(Schema.String),
     /** Null while the card loads. */
@@ -193,35 +271,41 @@ export const CardDialog = Html.component({
       }
     },
     view: (h) => {
-      const { class: className, id, open, origin, shown } = h.props;
+      const { class: className, id, layout, open, origin, shown } = h.props;
       const { i18n } = h.reads;
       const t = i18n.t("cardModal.header");
       const about = shown && describeCard(shown.card, shown.title, i18n);
       // A note's header has no title, only when it was added.
       const shows = about && (about.showTitle ? "title" : "description");
-      const mobile = shown?.controls.mobile;
+      const sheet = layout === "sheet";
+      const reading = shown?.stage.view === "read";
       const surface = h.div
         .key("surface")
-        .class(CARD_MODAL_SURFACE_CLASS)
+        .class(cardSurfaceClass(layout))
         .onMount(HearKeys({ ready: shown !== null }))
         .children(
-          shown && mobile && phoneHeader(h, i18n, shown),
+          shown && sheet && phoneHeader(h, i18n, shown),
+          layout === "panel" && panelBar(h, i18n, shown),
           h.div
             .key("scroller")
             .attr("data-card-scroller", "")
-            .class(
-              "flex min-h-0 flex-1 flex-col max-md:overflow-y-auto md:flex-row"
+            .class(CARD_SCROLLER_CLASS)
+            .onMount(
+              TakeFocus({
+                beside: open && layout === "panel",
+                cardId: shown?.card.id ?? null,
+              })
             )
             .children(
               shown
                 ? CardStage(h, {
                     key: "stage",
                     onEmit: (event) => event,
-                    props: shown.stage,
+                    props: { ...shown.stage, layout },
                   })
                 : h.div
                     .key("loading")
-                    .class("flex min-w-0 flex-1 flex-col")
+                    .class("modal:flex-1 flex min-w-0 flex-col")
                     .children(...stageSkeleton(h, i18n.t("ui")("loading"))),
               shown
                 ? CardSidebar(h, {
@@ -230,15 +314,18 @@ export const CardDialog = Html.component({
                     props: {
                       canPickType: shown.canPickType,
                       card: shown.card,
+                      content: shown.stage.content,
                       controls: shown.controls,
+                      layout,
                       panel: shown.panel,
-                      saveStatus: mobile ? null : shown.saveStatus,
+                      reading,
+                      saveStatus: sheet ? null : shown.saveStatus,
                       title: shown.title,
                     },
                   })
                 : sidebarSkeleton(h)
             ),
-          shown && mobile && phoneBar(h, i18n, shown)
+          shown && sheet && phoneBar(h, i18n, shown)
         );
       return cardFrame(
         h,
@@ -246,6 +333,7 @@ export const CardDialog = Html.component({
           class: className,
           description: about ? about.added : t("loadingDescription"),
           id,
+          layout,
           open,
           origin,
           shows: shows ?? undefined,
@@ -271,7 +359,7 @@ export const CardDialog = Html.component({
               ),
           surface,
           // After the card, so Tab reaches the card's own controls first.
-          ...(shown && !mobile
+          ...(shown && layout === "modal"
             ? [
                 ...stepButtons(h, i18n, shown.steps, true),
                 closeButton(h, { i18n }, press, true),

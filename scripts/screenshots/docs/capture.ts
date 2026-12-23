@@ -41,7 +41,7 @@ interface Prepared {
 }
 
 const stack = currentStack(ROOT);
-const app = stack.state?.urls.appOrigin ?? "";
+const app = `${stack.state?.urls.appOrigin ?? ""}/app`;
 
 interface Account {
   email: string;
@@ -73,6 +73,8 @@ const scrubOnce = (page: Page, email: string) =>
         NodeFilter.SHOW_TEXT
       );
       let seen = 0;
+      // The page's own data is in its scripts, which no picture shows.
+      let shown = "";
       for (let node = walker.nextNode(); node; node = walker.nextNode()) {
         for (const [source, flags, to] of pairs) {
           const pattern = new RegExp(source, flags);
@@ -83,8 +85,11 @@ const scrubOnce = (page: Page, email: string) =>
             seen += 1;
           }
         }
+        if (node.parentElement?.tagName !== "SCRIPT") {
+          shown += node.textContent;
+        }
       }
-      return { seen, text: document.body.textContent ?? "" };
+      return { seen, text: shown };
     },
     replacements(email).map(([pattern, to]) => [
       pattern.source,
@@ -161,9 +166,11 @@ const settle = (page: Page) =>
           await document.fonts.ready;
           await Promise.all(
             [...document.images]
-              .filter(
-                (image) => image.getBoundingClientRect().top < innerHeight
-              )
+              .filter((image) => {
+                // One that doesn't show may never load.
+                const { top, width } = image.getBoundingClientRect();
+                return width > 0 && top < innerHeight;
+              })
               .map((image) => image.decode().catch(() => undefined))
           );
         })
@@ -243,31 +250,49 @@ const typeSearch = (page: Page, query: string, delay: number, wait: number) =>
 const search = (page: Page) =>
   typeSearch(page, SEARCH_QUERY, 40, 2500).pipe(Effect.andThen(settle(page)));
 
-const openDialog = (page: Page, card: Locator) =>
+const CARD_ID = "data-card-id";
+
+/** Finds a card by searching, then opens it beside the whole library. */
+const findAndOpen = (page: Page, query: string, card: RegExp) =>
   Effect.gen(function* () {
-    yield* step(() => card.click());
-    const dialog = page.getByRole("dialog").last();
-    yield* appear(dialog);
+    yield* typeSearch(page, query, 30, 2000);
+    const tile = page.getByRole("button", { name: card }).first();
+    yield* appear(tile);
+    const id = yield* step(() => tile.getAttribute(CARD_ID));
+    yield* open(page, `/?card=${id}`, "Everything");
+    const panel = page.getByRole("dialog").last();
+    yield* appear(panel);
+    yield* step(() => page.mouse.move(0, 0));
     yield* settle(page);
-    return dialog;
+    return panel;
   });
 
-const openCard = (page: Page) =>
-  open(page, "/", "Everything").pipe(
-    Effect.andThen(
-      openDialog(
-        page,
-        page.getByRole("button", { name: "Image: Fallingwater.jpg" })
-      )
-    )
-  );
+/** Scrolls the open card until `last` is just above the panel's end. */
+const scrollCardTo = (page: Page, last: Locator) =>
+  Effect.gen(function* () {
+    yield* step(() =>
+      last.evaluate((node) => {
+        const scroller = node.closest("[data-card-scroller]");
+        const below =
+          node.getBoundingClientRect().bottom -
+          (scroller?.getBoundingClientRect().bottom ?? 0);
+        scroller?.scrollBy({ behavior: "instant", top: below + 56 });
+      })
+    );
+    yield* settle(page);
+  });
 
-const findAndOpen = (page: Page, query: string, card: RegExp) =>
-  typeSearch(page, query, 30, 2000).pipe(
-    Effect.andThen(
-      openDialog(page, page.getByRole("button", { name: card }).first())
-    )
-  );
+/** An image card, down to its colors. */
+const openCard = (page: Page) =>
+  Effect.gen(function* () {
+    const panel = yield* findAndOpen(
+      page,
+      "Fallingwater",
+      /^Image: Fallingwater\.jpg/
+    );
+    yield* scrollCardTo(page, panel.getByText("Colors", { exact: true }));
+    return panel;
+  });
 
 const fallingwater = (page: Page) =>
   findAndOpen(page, "Fallingwater", /^Link: Fallingwater/);
@@ -287,7 +312,6 @@ const PREPARE: Record<string, Prepare> = {
     Effect.gen(function* () {
       const dialog = yield* openCard(page);
       return {
-        clip: yield* boxOf(dialog),
         markers: [
           dialog.getByText("Tags", { exact: true }),
           dialog.getByText("Summary", { exact: true }),
@@ -320,10 +344,13 @@ const PREPARE: Record<string, Prepare> = {
       return { clip: { x: main.x, y: 0, width: main.width, height: 600 } };
     }),
   "organize-web": (page) =>
-    openCard(page).pipe(
-      Effect.flatMap(boxOf),
-      Effect.map((clip) => ({ clip }))
-    ),
+    Effect.gen(function* () {
+      yield* openCard(page);
+      const { x } = yield* boxOf(page.getByRole("main"));
+      return {
+        clip: { x, y: 0, width: VIEWPORT.width - x, height: VIEWPORT.height },
+      };
+    }),
   "import-web": (page) =>
     Effect.gen(function* () {
       yield* open(page, "/settings/data", "Import & export");
@@ -362,27 +389,19 @@ const PREPARE: Record<string, Prepare> = {
   reader: (page) =>
     Effect.gen(function* () {
       const dialog = yield* fallingwater(page);
-      yield* appear(dialog.getByRole("radio", { name: "Read" }));
-      yield* step(() =>
+      yield* appear(
         dialog
           .locator("article p")
           .filter({ hasText: "is a house museum" })
           .first()
-          .evaluate((paragraph) => {
-            paragraph.scrollIntoView({ block: "start" });
-            let scroller = paragraph.parentElement;
-            while (scroller && scroller.scrollHeight <= scroller.clientHeight) {
-              scroller = scroller.parentElement;
-            }
-            scroller?.scrollBy(0, -96);
-          })
       );
-      yield* settle(page);
-      return { clip: yield* boxOf(dialog) };
     }),
   highlights: (page) =>
     Effect.gen(function* () {
       const dialog = yield* fallingwater(page);
+      yield* step(() =>
+        dialog.getByRole("button", { name: "Open full size" }).click()
+      );
       // Highlights are painted with the CSS Custom Highlight API, so find the
       // paragraph that holds the seeded quote instead of an element.
       const highlight = dialog
@@ -458,8 +477,7 @@ const PREPARE: Record<string, Prepare> = {
     }),
   "note-links": (page) =>
     findAndOpen(page, LINKS_NOTE, new RegExp(`^Text: ${LINKS_NOTE}`)).pipe(
-      Effect.flatMap(boxOf),
-      Effect.map((clip) => ({ clip }))
+      Effect.asVoid
     ),
   "note-table": (page) =>
     Effect.gen(function* () {
@@ -469,21 +487,18 @@ const PREPARE: Record<string, Prepare> = {
         new RegExp(`^Text: ${TABLE_NOTE}`)
       );
       yield* appear(dialog.locator("table").first());
-      return { clip: yield* boxOf(dialog) };
     }),
   "link-details": (page) =>
     Effect.gen(function* () {
       const dialog = yield* fallingwater(page);
-      yield* step(() => dialog.getByRole("radio", { name: "Preview" }).click());
       yield* step(() =>
-        dialog.getByRole("button", { name: "More details" }).click()
+        dialog.getByRole("button", { name: "Preview", exact: true }).click()
       );
       yield* settle(page);
       return {
-        clip: yield* boxOf(dialog),
         markers: [
           dialog.getByText("About", { exact: true }),
-          dialog.getByText("Archived copy", { exact: true }),
+          dialog.getByText("Updated", { exact: true }),
         ],
       };
     }),
@@ -588,10 +603,12 @@ const captureAll = Effect.fn("captureDocsShots")(function* (wanted: string[]) {
       "Start this checkout's dev stack first: bun run dev --detach (its seeded account signs in)."
     );
   }
+  // It pins cards, which every later shot of the library would show.
+  const PINS = "pinned-cards";
   const shots = SHOTS.filter(
     (shot): shot is WebShot =>
       shot.kind === "web" && (!wanted.length || wanted.includes(shot.name))
-  );
+  ).sort((a, b) => Number(a.name === PINS) - Number(b.name === PINS));
   yield* fs.makeDirectory(CACHE, { recursive: true });
   const signedIn = yield* fs.exists(AUTH);
   const browser = yield* launchBrowser();

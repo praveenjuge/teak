@@ -39,8 +39,8 @@ const features = [
     description:
       "Teak adds AI tags, page summaries and link previews in the background. It also extracts colors from images and transcribes recordings.",
     imageAlt:
-      "Teak image card with its notes, tags, AI summary and extracted colors",
-    imageHeight: 1025,
+      "Teak image card open beside the library, with its notes, tags, AI summary and extracted colors",
+    imageHeight: 1235,
     imageSrc: "/home-showcase/organize-web.webp",
     imageWidth: 1600,
     visual: "organize",
@@ -155,7 +155,12 @@ const features = [
     transform: translateX(-50%);
   }
 
-  .feature-organize > .feature-visual > img { width: 88%; }
+  /* Its tags and summary are in the lower half. */
+  .feature-organize > .feature-visual > img {
+    top: auto;
+    bottom: 2.25rem;
+    width: 88%;
+  }
   .feature-portable > .feature-visual > img { width: 66%; }
   .feature-agents > .feature-visual > img { width: 78%; }
 

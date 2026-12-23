@@ -206,6 +206,10 @@ export const SHORTCUTS_DIALOG_ATTRIBUTE = "data-keyboard-shortcuts-dialog";
 
 export const CARD_DIALOG_ATTRIBUTE = "data-card-dialog";
 
+/** How an open card is laid out, on its dialog. */
+export const CARD_LAYOUT_ATTRIBUTE = "data-card-layout";
+const CARD_PANEL = `[${CARD_LAYOUT_ATTRIBUTE}="panel"]`;
+
 const TYPING_ROLES = new Set([
   "combobox",
   "searchbox",
@@ -235,13 +239,23 @@ export const OPEN_OVERLAYS = [
   "[role='listbox'][data-open]",
 ] as const;
 
-export const OVERLAY_SELECTOR = OPEN_OVERLAYS.map(
+const OVERLAY_SELECTOR = OPEN_OVERLAYS.map(
   (selector) => `${selector}:not([${SHORTCUTS_DIALOG_ATTRIBUTE}])`
 ).join(", ");
 
-export function isOverlayOpen(root: ParentNode = document): boolean {
-  return root.querySelector(OVERLAY_SELECTOR) !== null;
-}
+/** Whether a card is open beside the page while the page has the focus. */
+export const isBesidePage = (overlay: Element): boolean =>
+  overlay.matches(CARD_PANEL) &&
+  !overlay.contains(overlay.ownerDocument.activeElement);
+
+/** What is open over the page and takes its keys. */
+export const openOverlays = (root: ParentNode = document): Element[] =>
+  Array.from(root.querySelectorAll(OVERLAY_SELECTOR)).filter(
+    (overlay) => !isBesidePage(overlay)
+  );
+
+export const isOverlayOpen = (root: ParentNode = document): boolean =>
+  openOverlays(root).length > 0;
 
 export const LIBRARY_SEARCH_ATTRIBUTE = "data-library-search";
 export const NEW_NOTE_COMPOSER_ATTRIBUTE = "data-new-note-composer";

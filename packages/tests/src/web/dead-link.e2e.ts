@@ -121,8 +121,8 @@ describe("Opening a link card", () => {
             expect(
               screen
                 .getByRole("dialog")
-                .getByRole("main")
                 .getByText("Archived copy", { exact: true })
+                .first()
             ).toBeVisible({ timeout: 15_000 })
           );
         }).pipe(

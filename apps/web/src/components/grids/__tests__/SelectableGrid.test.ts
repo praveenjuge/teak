@@ -46,6 +46,7 @@ const plain = {
   folder: null,
   hasMore: false,
   loadingMore: false,
+  openId: null as string | null,
   resetKey: "all",
   view: "library" as "library" | "trash",
 };
@@ -121,6 +122,17 @@ it.live(
         "Opened",
       ]);
     })
+);
+
+it.live("the open card's tile says so, and only that one", () =>
+  Effect.gen(function* () {
+    yield* show({ openId: "b" });
+    const open = [
+      ...document.querySelectorAll<HTMLElement>("[aria-current=true]"),
+    ];
+    expect(open.map(({ dataset }) => dataset.cardId)).toEqual(["b"]);
+    expect(picked()).toEqual([]);
+  })
 );
 
 it.live("select all picks every card shown, and only while picking", () =>

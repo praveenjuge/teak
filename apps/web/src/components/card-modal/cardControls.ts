@@ -23,6 +23,7 @@ export const CardControl = Schema.Literals([
   "deleteForever",
   "done",
   "download",
+  "expand",
   "favorite",
   "folder",
   "moveToTrash",
@@ -58,7 +59,7 @@ export const HEADER_ICON_CLASS =
 
 const PRIMARY_CLASS = {
   compact:
-    "h-8 rounded-full bg-foreground px-3.5 text-background hover:bg-foreground/85",
+    "panel:ml-1.5 h-8 rounded-full bg-foreground px-3.5 text-background hover:bg-foreground/85",
   full: "h-9 w-full rounded-full bg-foreground text-background hover:bg-foreground/85",
   quiet: "h-8 w-full rounded-full",
 };
@@ -270,9 +271,9 @@ export const stepButton = <M>(
       disabled: !enabled,
       id: direction,
       label: previous ? t("previousCard") : t("nextCard"),
+      shortcut: previous ? "←" : "→",
       ...(gutter
         ? {
-            shortcut: previous ? "←" : "→",
             side: previous ? ("right" as const) : ("left" as const),
             style: gutterNavStyle(previous ? "left" : "right"),
           }
@@ -280,6 +281,22 @@ export const stepButton = <M>(
     },
   });
 };
+
+/** Shows the card beside the library in the wide dialog instead. */
+export const expandButton = <M>(
+  h: Html.H<M>,
+  { i18n }: Pick<Shown, "i18n">,
+  press: Press<M>
+) =>
+  ActionButton(h, {
+    key: "expand",
+    onEmit: () => press("expand"),
+    props: {
+      className: HEADER_ICON_CLASS,
+      id: "expand",
+      label: i18n.t("cardModal.header")("openFullSize"),
+    },
+  });
 
 export const closeButton = <M>(
   h: Html.H<M>,

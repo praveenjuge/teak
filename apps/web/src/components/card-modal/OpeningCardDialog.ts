@@ -4,7 +4,11 @@ import { DialogDismissReason } from "effect/ui/kit/Dialog";
 import * as UiSchema from "effect/ui/UiSchema";
 import { I18n } from "@/lib/i18n";
 import { cardFrame, sidebarSkeleton, stageSkeleton } from "./cardFrame";
-import { CARD_MODAL_SURFACE_CLASS } from "./cardModalFrame";
+import {
+  CARD_SCROLLER_CLASS,
+  CardLayout,
+  cardSurfaceClass,
+} from "./cardModalFrame";
 
 const Message = UiSchema.TaggedEnum({
   RequestedClose: { reason: DialogDismissReason },
@@ -16,6 +20,7 @@ export const OpeningCardDialog = Html.component({
   props: Schema.Struct({
     class: Schema.String,
     id: Schema.String,
+    layout: CardLayout,
     open: Schema.Boolean,
   }),
   model: Schema.Struct({}),
@@ -26,7 +31,7 @@ export const OpeningCardDialog = Html.component({
   init: () => ({}),
   update: ($, event) => $.emit(event),
   view: (h) => {
-    const { class: className, id, open } = h.props;
+    const { class: className, id, layout, open } = h.props;
     const { t } = h.reads.i18n;
     return cardFrame(
       h,
@@ -34,19 +39,20 @@ export const OpeningCardDialog = Html.component({
         busy: true,
         class: className,
         id,
+        layout,
         open,
         title: t("cardModal.header")("openingCard"),
       },
       (reason) => Message.RequestedClose({ reason }),
       [
         h.div
-          .class(CARD_MODAL_SURFACE_CLASS)
+          .class(cardSurfaceClass(layout))
           .children(
             h.div
-              .class("flex min-h-0 flex-1 flex-col md:flex-row")
+              .class(CARD_SCROLLER_CLASS)
               .children(
                 h.div
-                  .class("flex min-w-0 flex-1 flex-col")
+                  .class("modal:flex-1 flex min-w-0 flex-col")
                   .children(...stageSkeleton(h, t("ui")("loading"))),
                 sidebarSkeleton(h)
               )

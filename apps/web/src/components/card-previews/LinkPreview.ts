@@ -18,8 +18,15 @@ const optional = Schema.NullOr(Schema.String);
 const Images = Schema.Array(
   Schema.Struct({ alt: Schema.String, url: Schema.String })
 );
+/**
+ * Beside its details a link shows everything. In one column its picture comes
+ * first, the card's own title follows, and `about` is the rest.
+ */
+export const LinkPart = Schema.Literals(["about", "all", "picture"]);
+
 const Props = Schema.Struct({
   cardId: Schema.String,
+  part: LinkPart,
   title: Schema.String,
   description: optional,
   hostname: optional,
@@ -141,7 +148,7 @@ function thumbnail(h: H, p: P, shown: Shown, over: boolean) {
     .children(picture(h, p, shown));
 }
 function metadata(h: H, p: P) {
-  if (!(p.hostname || p.byline)) {
+  if (!(p.hostname || p.byline || p.archiveHint)) {
     return null;
   }
   // The chip sits inside the real link. Keep one interactive element and
@@ -181,6 +188,11 @@ function metadata(h: H, p: P) {
           .children(p.byline)
     );
 }
+const description = (h: H, p: P) =>
+  p.description &&
+  h.p
+    .class("text-muted-foreground line-clamp-3 pt-1 text-sm leading-relaxed")
+    .children(p.description);
 function details(h: H, p: P) {
   const heading = h.div.class("flex items-start gap-2").children(
     h.h2
@@ -194,23 +206,20 @@ function details(h: H, p: P) {
   );
   return h.div
     .class("space-y-1.5 px-1")
-    .children(
-      heading,
-      metadata(h, p),
-      p.description &&
-        h.p
-          .class(
-            "text-muted-foreground line-clamp-3 pt-1 text-sm leading-relaxed"
-          )
-          .children(p.description)
-    );
+    .children(heading, metadata(h, p), description(h, p));
 }
+const note = (h: H, p: P) =>
+  p.note &&
+  h.p
+    .attr("dir", "auto")
+    .class("modal:px-1 text-sm leading-relaxed break-words")
+    .children(p.note);
 function facts(h: H, p: P) {
   if (!p.facts.length) {
     return null;
   }
   return h.dl
-    .class("grid grid-cols-2 gap-2 pt-4 sm:grid-cols-4")
+    .class("modal:pt-4 grid grid-cols-2 gap-2 modal:grid-cols-4")
     .children(
       p.facts.map((fact) =>
         h.div
@@ -319,11 +328,32 @@ export const LinkPreview = Html.component({
   view: (h, state) => {
     const p = h.props;
     const shown = shownImage(p, state);
+    if (p.part === "about") {
+      return h.div
+        .class("flex flex-col gap-4 empty:hidden")
+        .children(
+          (p.byline || p.archiveHint || p.description) &&
+            h.div
+              .class("space-y-1.5")
+              .children(
+                metadata(h, { ...p, hostname: null }),
+                description(h, p)
+              ),
+          facts(h, p),
+          note(h, p),
+          attachments(h, p)
+        );
+    }
     const image = thumbnail(h, p, shown, state.dragging);
     const link = p.href
       ? h.a
           .class("group block")
-          .attrs({ href: p.href, target: "_blank", rel: "noopener noreferrer" })
+          .attrs({
+            "aria-label": p.part === "picture" ? p.title : undefined,
+            href: p.href,
+            rel: "noopener noreferrer",
+            target: "_blank",
+          })
           .on(
             "click",
             ({ button, alt, shift }) =>
@@ -333,6 +363,11 @@ export const LinkPreview = Html.component({
             { preventDefault: true }
           )
       : h.div.class("block");
+    if (p.part === "picture") {
+      return h.div
+        .class("flex w-full flex-col")
+        .children(image && (shown ? link.children(image) : image));
+    }
     const body = h.div
       .class("flex flex-col gap-4")
       .children(shown && image, details(h, p));
@@ -343,11 +378,7 @@ export const LinkPreview = Html.component({
       .children(
         !shown && image,
         link.children(body, facts(h, p)),
-        p.note &&
-          h.p
-            .attr("dir", "auto")
-            .class("px-1 text-sm leading-relaxed break-words")
-            .children(p.note),
+        note(h, p),
         attachments(h, p)
       );
   },

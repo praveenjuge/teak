@@ -1,5 +1,14 @@
-import { describe, expect, test } from "bun:test";
-import { ariaKeyShortcut, platformKey } from "../keyboardShortcuts";
+import { afterEach, describe, expect, test } from "bun:test";
+import { GlobalRegistrator } from "@happy-dom/global-registrator";
+import {
+  ariaKeyShortcut,
+  isOverlayOpen,
+  platformKey,
+} from "../keyboardShortcuts";
+
+if (!GlobalRegistrator.isRegistered) {
+  GlobalRegistrator.register({ url: "http://localhost:3000" });
+}
 
 describe("platformKey", () => {
   test.each([
@@ -30,5 +39,29 @@ describe("ariaKeyShortcut", () => {
   test("names Delete as Backspace on a Mac, the key the card menu answers", () => {
     expect(ariaKeyShortcut(["Delete"], true)).toBe("Backspace");
     expect(ariaKeyShortcut(["Delete"], false)).toBe("Delete");
+  });
+});
+
+describe("isOverlayOpen", () => {
+  afterEach(() => document.body.replaceChildren());
+  const open = (layout: "modal" | "panel") => {
+    document.body.innerHTML = `
+      <button id="tile">Tile</button>
+      <div role="dialog" data-open data-card-layout="${layout}"><button id="inside">In</button></div>`;
+  };
+  const focus = (id: string) => document.getElementById(id)?.focus();
+
+  test("a card beside the library leaves the page its keys until it has the focus", () => {
+    open("panel");
+    focus("tile");
+    expect(isOverlayOpen()).toBe(false);
+    focus("inside");
+    expect(isOverlayOpen()).toBe(true);
+  });
+
+  test("a full size card always takes the keys", () => {
+    open("modal");
+    focus("tile");
+    expect(isOverlayOpen()).toBe(true);
   });
 });

@@ -12,7 +12,7 @@ import { cardQueries } from "@/lib/queries/cards";
 import { AudioPreview, audioPreviewProps } from "./AudioPreview";
 import { DocumentPreview } from "./DocumentPreview";
 import { ImagePreview, imagePreviewProps } from "./ImagePreview";
-import { LinkPreview } from "./LinkPreview";
+import { LinkPart, LinkPreview } from "./LinkPreview";
 import { linkPreviewProps } from "./linkPreviewProps";
 import { Palette } from "./Palette";
 import { QuotePreview } from "./QuotePreview";
@@ -34,6 +34,8 @@ export const previewProps = {
   cardLinks: Schema.optional(EditorCardLinks),
   /** The card's text with any edits not saved yet. */
   content: Schema.String,
+  /** What of a link shows here; other cards always show whole. */
+  linkPart: LinkPart,
   uploadingPreviewUrl: Schema.NullOr(Schema.String),
 };
 
@@ -66,8 +68,14 @@ export const CardPreview = Html.component({
       ? $.run(OpenOriginal.make({ card: $.props.card }))
       : $.emit(event),
   view: (h) => {
-    const { canReplaceImage, card, cardLinks, content, uploadingPreviewUrl } =
-      h.props;
+    const {
+      canReplaceImage,
+      card,
+      cardLinks,
+      content,
+      linkPart,
+      uploadingPreviewUrl,
+    } = h.props;
     const { i18n, linkCheck } = h.reads;
     const readOnly = Boolean(card.isDeleted);
     const preview = () => {
@@ -93,6 +101,7 @@ export const CardPreview = Html.component({
               canReplaceImage,
               checkedDeadAt: check?.outcome === "dead" ? check.checkedAt : null,
               i18n,
+              part: linkPart,
               uploadingPreviewUrl,
             }),
           });

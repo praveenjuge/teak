@@ -128,6 +128,8 @@ export const GridCard = Html.component({
     /** The page is a folder the card is in, so it can leave it. */
     inFolder: Schema.Boolean,
     isPriority: Schema.Boolean,
+    /** The card is open beside the library. */
+    open: Schema.Boolean,
     selected: Schema.Boolean,
     selecting: Schema.Boolean,
     sizes: Schema.String,
@@ -274,6 +276,7 @@ export const GridCard = Html.component({
         draggable,
         inFolder,
         isPriority,
+        open,
         selected,
         selecting,
         sizes,
@@ -303,6 +306,7 @@ export const GridCard = Html.component({
       let button = h.div
         .ref(cardRef)
         .attrs({
+          "aria-current": open ? "true" : undefined,
           "aria-disabled": pending ? "true" : undefined,
           "aria-keyshortcuts": pending
             ? undefined
@@ -434,7 +438,7 @@ export const GridCard = Html.component({
       let shell = h.div
         .attrs({
           "data-card-shell": "",
-          "data-selected": selected ? "true" : undefined,
+          "data-selected": selected || open ? "true" : undefined,
         })
         .class("group/card relative isolate")
         .style({ "--tile-color": tileColor(card) });

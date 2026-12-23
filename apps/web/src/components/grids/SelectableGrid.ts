@@ -134,6 +134,8 @@ export const SelectableGrid = Html.component({
   props: Schema.Struct({
     ...SelectableGridProps,
     composerHeight: Schema.NullOr(Schema.Number),
+    /** The card open beside the library. */
+    openId: Schema.NullOr(Schema.String),
   }),
   model: Schema.Struct({
     /** The last dialog, which stays while it closes. */

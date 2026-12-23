@@ -1,6 +1,6 @@
 import { Clock, Effect } from "effect";
 import { listen } from "@/lib/scoped";
-import { isTypingTarget, OVERLAY_SELECTOR } from "./keyboardShortcuts";
+import { isTypingTarget, openOverlays } from "./keyboardShortcuts";
 
 export interface KeyboardShortcut {
   /** An open overlay with this attribute doesn't turn the shortcut off. */
@@ -12,9 +12,6 @@ export interface KeyboardShortcut {
 }
 
 export const SHORTCUT_SEQUENCE_TIMEOUT_MS = 1000;
-
-const openOverlays = (): Element[] =>
-  Array.from(document.querySelectorAll(OVERLAY_SELECTOR));
 
 const shortcutKey = (event: KeyboardEvent): string | null => {
   if (event.ctrlKey || event.metaKey || event.altKey) {

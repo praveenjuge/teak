@@ -12,3 +12,8 @@
 /* Wrapper defaults yield to the caller's utilities regardless of source order.
    Keep this prefix first so hover, focus and data selectors keep their weight. */
 @custom-variant fallback (:where(&));
+
+/* An open card's layout: `modal` is the wide dialog, `panel` the column beside
+   the library. Without either it is a phone's sheet. */
+@custom-variant modal (:where([data-card-layout="modal"]) &);
+@custom-variant panel (:where([data-card-layout="panel"]) &);

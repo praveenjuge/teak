@@ -8,6 +8,7 @@ import { makeGridFocus } from "@/components/grids/gridFocus";
 import { focusRevisitDeck } from "@/components/revisit/focusRevisitDeck";
 import { type AppStore, appStoreAtom } from "@/lib/appStore/store";
 import { StoreService } from "@/lib/appStore/ui";
+import { isTypingTarget } from "@/lib/keyboardShortcuts";
 import { focusedElement, giveFocusBack } from "@/lib/returnFocus";
 import { takeSharedFilesFor } from "@/lib/share/offerSharedFiles";
 import { steadyAtom } from "@/lib/steadyAtom";
@@ -18,8 +19,9 @@ import { makeLibraryPage } from "./index";
 export const placeOf = ({ folderId, view }: LibraryPlace): LibraryPlace =>
   folderId === undefined ? { view } : { folderId, view };
 
+const CARD_FRAME = "[data-card-frame]";
 const cardGone = Effect.sync(
-  () => document.querySelector("[data-card-frame]") === null
+  () => document.querySelector(CARD_FRAME) === null
 ).pipe(
   Effect.repeat({
     schedule: Schedule.spaced("16 millis"),
@@ -46,7 +48,12 @@ const makeScreen = (
   let openCardId = registry.get(address.inputAtom).selectedCardId;
   // The page and its URL move together, before anything draws them.
   get.subscribe(address.inputAtom, (input) => {
-    if (openCardId === null && input.selectedCardId !== null) {
+    // Beside the library, another card can be opened from it while one is.
+    if (
+      input.selectedCardId !== null &&
+      input.selectedCardId !== openCardId &&
+      (openCardId === null || !document.activeElement?.closest(CARD_FRAME))
+    ) {
       focused = focusedElement();
     }
     openCardId = input.selectedCardId;
@@ -85,6 +92,10 @@ const makeScreen = (
           cardGone,
           Effect.sync(() => {
             const deck = registry.get(page.viewAtom).revisit.open;
+            // Someone writing or searching beside the card stays there.
+            if (!deck && isTypingTarget(document.activeElement)) {
+              return;
+            }
             if (!(deck ? focusRevisitDeck() : gridFocus.returnTo(left))) {
               // A card unpinned while it was open left the row for the grid.
               giveFocusBack(

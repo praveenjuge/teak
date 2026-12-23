@@ -104,6 +104,7 @@ beforeEach(() => {
     id: "dialog",
     onOpenCard: () => undefined,
     open: true,
+    overDeck: false,
     // Off, so the card given is the card shown.
     signedIn: false,
     steps: { next: true, previous: true },
@@ -832,5 +833,27 @@ it.live("a refused picture upload says so and frees the controls", () =>
         })
       )
     );
+  })
+);
+
+it.live("a card opens beside the library until it is made full size", () =>
+  Effect.gen(function* () {
+    const layout = () => dialog()?.dataset.cardLayout;
+    yield* show({ card: cardOf() });
+    expect(layout()).toBe("panel");
+    expect(dialog()?.contains(document.activeElement)).toBe(true);
+
+    yield* act(() =>
+      dialog()
+        ?.querySelector<HTMLElement>("[aria-label='Open full size']")
+        ?.click()
+    );
+    expect(layout()).toBe("modal");
+    yield* show({ card: cardOf({ id: "card_b" }) });
+    expect(layout()).toBe("modal");
+
+    yield* show({ open: false });
+    yield* show({ open: true });
+    expect(layout()).toBe("panel");
   })
 );

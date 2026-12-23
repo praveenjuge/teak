@@ -131,7 +131,7 @@ const AppFrame = Html.component({
             .key("main")
             .attrs({ "data-slot": "sidebar-inset", id: MAIN_CONTENT_ID })
             .class(
-              "bg-background relative flex w-full min-w-0 flex-1 flex-col outline-none"
+              "bg-background relative mr-(--teak-content-right) flex w-full min-w-0 flex-1 flex-col outline-none"
             )
             .children(
               h.div

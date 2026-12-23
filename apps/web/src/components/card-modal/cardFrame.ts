@@ -2,8 +2,11 @@ import type * as Html from "effect/ui/html/Html";
 import { Dialog, type DialogDismissReason } from "effect/ui/kit/Dialog";
 import type * as View from "effect/ui/View";
 import { skeleton, spinner } from "@/components/ui/parts";
-import { CARD_DIALOG_ATTRIBUTE } from "@/lib/keyboardShortcuts";
-import { CARD_MODAL_OVERLAY_CLASS } from "./cardModalFrame";
+import {
+  CARD_DIALOG_ATTRIBUTE,
+  CARD_LAYOUT_ATTRIBUTE,
+} from "@/lib/keyboardShortcuts";
+import { CARD_MODAL_OVERLAY_CLASS, type CardLayout } from "./cardModalFrame";
 
 /** The dialog a card opens in, around whatever it shows. */
 export const cardFrame = <M, R = never>(
@@ -13,6 +16,7 @@ export const cardFrame = <M, R = never>(
     class: className,
     description,
     id,
+    layout,
     open,
     origin,
     shows,
@@ -22,6 +26,7 @@ export const cardFrame = <M, R = never>(
     class: string;
     description?: string;
     id: string;
+    layout: CardLayout;
     open: boolean;
     /** Where the dialog grows from, as a CSS `transform-origin`. */
     origin?: string;
@@ -33,10 +38,19 @@ export const cardFrame = <M, R = never>(
   children: View.Children<M, R>
 ) => {
   const hiddenIf = (hidden: boolean) => (hidden ? "true" : undefined);
+  const beside = layout === "panel";
   return Dialog(h, {
-    // Focus starts on the card itself and, on the way back, goes to its
-    // tile, which may not be the one that opened the dialog.
-    props: { finalFocus: false, id, initialFocus: false, open },
+    props: {
+      // Beside the library, the card stays open while the library is used.
+      disablePointerDismissal: beside,
+      // Focus starts on the card itself and, on the way back, goes to its
+      // tile, which may not be the one that opened the dialog.
+      finalFocus: false,
+      id,
+      initialFocus: false,
+      modal: !beside,
+      open,
+    },
     onEmit: {
       RequestedClose: ({ reason }) => close(reason),
       RequestedOpen: () => undefined,
@@ -45,13 +59,14 @@ export const cardFrame = <M, R = never>(
     view: (d) =>
       h.div.class("contents").children(
         d.portal(h.div)?.children(
-          d
-            .backdrop(
-              h.div
-                .attr("data-slot", "dialog-overlay")
-                .class(CARD_MODAL_OVERLAY_CLASS)
-            )
-            ?.children(),
+          !beside &&
+            d
+              .backdrop(
+                h.div
+                  .attr("data-slot", "dialog-overlay")
+                  .class(CARD_MODAL_OVERLAY_CLASS)
+              )
+              ?.children(),
           d
             .popup(
               h.div
@@ -59,6 +74,7 @@ export const cardFrame = <M, R = never>(
                   [CARD_DIALOG_ATTRIBUTE]: busy ? undefined : "",
                   "aria-busy": hiddenIf(busy),
                   "data-card-frame": "",
+                  [CARD_LAYOUT_ATTRIBUTE]: layout,
                   "data-slot": "dialog-content",
                 })
                 .class(className)
@@ -92,14 +108,14 @@ export const stageSkeleton = <M>(h: Html.H<M>, loading: string) => [
 ];
 
 export const SIDEBAR_CLASS =
-  "border-border/60 shrink-0 max-md:border-t md:w-72 md:border-l lg:w-80 xl:w-[21rem]";
+  "border-border/60 modal:w-72 modal:border-l modal:overflow-y-auto lg:modal:w-80 xl:modal:w-[21rem] shrink-0";
 
 /** What stands in for the sidebar while the card loads. */
 export const sidebarSkeleton = <M>(h: Html.H<M>) =>
   h.div.class(SIDEBAR_CLASS).children(
     h.div
       .attr("aria-hidden", "true")
-      .class("space-y-6 px-5 py-5")
+      .class("panel:px-6 space-y-6 px-5 py-5")
       .children(
         ["w-3/5", "w-[85%]", "w-[45%]"].map((width) =>
           h.div

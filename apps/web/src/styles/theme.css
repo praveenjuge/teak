@@ -216,10 +216,38 @@
 
 :root {
   --teak-content-left: 0px;
-  --teak-toaster-center: calc(50% + var(--teak-content-left) / 2);
+  --teak-content-right: 0px;
+  --teak-card-panel-width: 460px;
+  --teak-toaster-center: calc(
+    50% +
+    (var(--teak-content-left) - var(--teak-content-right)) /
+    2
+  );
 }
 
-:root:has([data-slot="dialog-content"][data-open]) {
+@media (min-width: 90rem) {
+  :root {
+    --teak-card-panel-width: 520px;
+  }
+}
+
+@media (min-width: 120rem) {
+  :root {
+    --teak-card-panel-width: 600px;
+  }
+}
+
+/* The library makes room for the card open beside it. In a narrower window
+   the card lies over the library instead. */
+@media (min-width: 72rem) {
+  :root:has([data-card-layout="panel"][data-open]) {
+    --teak-content-right: var(--teak-card-panel-width);
+  }
+}
+
+:root:has(
+  [data-slot="dialog-content"][data-open]:not([data-card-layout="panel"])
+) {
   --teak-toaster-center: 50%;
 }
 

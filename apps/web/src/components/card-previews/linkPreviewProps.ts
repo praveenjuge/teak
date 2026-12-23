@@ -9,6 +9,7 @@ import { US_ENGLISH_LOCALE } from "../../lib/englishTranslators";
 import { formatLinkByline } from "../../lib/linkByline";
 import { resolveLinkTitle } from "../../lib/linkTitle";
 import { shownScreenshotUrl } from "../cards/linkCardImage";
+import type { LinkPart } from "./LinkPreview";
 
 function formatFactValue(value: string, locale: string | undefined) {
   const trimmed = value.trim();
@@ -27,12 +28,14 @@ export function linkPreviewProps(
     canReplaceImage,
     checkedDeadAt,
     i18n,
+    part,
     uploadingPreviewUrl: upload,
   }: {
     canReplaceImage: boolean;
     /** When the link was last found dead, or null while it works. */
     checkedDeadAt: number | null;
     i18n: Translations;
+    part: typeof LinkPart.Type;
     uploadingPreviewUrl: string | null;
   }
 ) {
@@ -97,6 +100,7 @@ export function linkPreviewProps(
         });
   return {
     cardId: card.id,
+    part,
     title: linkTitle,
     description: linkDescription || null,
     hostname: hostname || null,

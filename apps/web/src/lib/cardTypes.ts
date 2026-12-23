@@ -34,7 +34,7 @@ interface CardTypeSpec {
 }
 
 const CENTERED_STAGE =
-  "flex min-h-full items-center justify-center p-5 md:p-10";
+  "modal:p-10 panel:p-10 flex min-h-full items-center justify-center p-5";
 
 const CARD_TYPE_SPECS = {
   text: {
@@ -42,21 +42,23 @@ const CARD_TYPE_SPECS = {
     editableText: true,
     file: false,
     pictureTile: false,
-    stage: "mx-auto w-full max-w-3xl px-5 pt-5 pb-6 md:px-10 md:pt-10 md:pb-12",
+    stage:
+      "modal:px-10 modal:pt-10 modal:pb-12 panel:px-6 panel:pt-6 mx-auto w-full max-w-3xl px-5 pt-5 pb-6",
   },
   link: {
     dialogStage: "media",
     editableText: false,
     file: false,
     pictureTile: false,
-    stage: "px-5 pt-5 pb-6 md:px-10 md:pt-8 md:pb-10",
+    stage: "modal:px-10 modal:pt-8 modal:pb-10 panel:px-6 panel:pt-6 px-5 pt-5",
   },
   image: {
     dialogStage: "media",
     editableText: false,
     file: true,
     pictureTile: true,
-    stage: "flex min-h-full items-center justify-center p-4 md:h-full md:p-8",
+    stage:
+      "modal:h-full modal:p-8 panel:p-8 flex min-h-full items-center justify-center p-4",
   },
   video: {
     dialogStage: "media",
@@ -64,7 +66,7 @@ const CARD_TYPE_SPECS = {
     file: true,
     pictureTile: true,
     stage:
-      "flex items-center justify-center bg-black max-md:aspect-video md:h-full",
+      "modal:aspect-auto modal:h-full flex aspect-video items-center justify-center bg-black",
   },
   audio: {
     dialogStage: "compact",
@@ -80,8 +82,8 @@ const CARD_TYPE_SPECS = {
     pictureTile: true,
     stage: (card) =>
       cardFileFormat(card)?.preview === "pdf" && card.fileUrl
-        ? "h-[70dvh] p-2 md:h-full md:p-3"
-        : "p-5 md:p-8",
+        ? "modal:h-full modal:p-3 panel:h-[60dvh] panel:px-6 panel:pt-6 panel:pb-0 h-[70dvh] p-2"
+        : "modal:p-8 panel:px-6 panel:pt-6 panel:pb-2 p-5",
   },
   palette: {
     dialogStage: "compact",

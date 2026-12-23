@@ -58,8 +58,8 @@ export const SHOTS: Shot[] = [
   {
     name: "card-detail",
     kind: "web",
-    layout: "focus",
-    alt: "An open image card with its AI summary, tags, extracted colors and details",
+    layout: "window",
+    alt: "An image card open in a panel beside the library, with its tags, AI summary and extracted colors",
   },
   {
     name: "command-palette",
@@ -76,14 +76,14 @@ export const SHOTS: Shot[] = [
   {
     name: "reader",
     kind: "web",
-    layout: "focus",
-    alt: "A saved Wikipedia article open on Read, its text in one calm layout beside the card's notes, highlights and details",
+    layout: "window",
+    alt: "A saved Wikipedia article open on Read in the panel beside the library, its text in one calm column",
   },
   {
     name: "highlights",
     kind: "web",
     layout: "focus",
-    alt: "A highlighted passage in Read, with the card's details listing its highlights",
+    alt: "A highlighted passage in Read at full size, with the card's details listing its highlights",
   },
   {
     name: "view-menu",
@@ -118,20 +118,20 @@ export const SHOTS: Shot[] = [
   {
     name: "note-links",
     kind: "web",
-    layout: "focus",
-    alt: "A note linking two cards, each shown as a pill with the card's type and title",
+    layout: "window",
+    alt: "A note open beside the library, linking two cards, each shown as a pill with the card's type and title",
   },
   {
     name: "note-table",
     kind: "web",
-    layout: "focus",
-    alt: "A note with a type scale table: style, size, line height and tracking",
+    layout: "window",
+    alt: "A note open beside the library, with a type scale table: style, size, line height and tracking",
   },
   {
     name: "link-details",
     kind: "web",
-    layout: "focus",
-    alt: "A Wikipedia link's details: its description, when it was last edited, and the saved copy of the page",
+    layout: "window",
+    alt: "A Wikipedia link open beside the library, with its lead image, short description and when it was last edited",
   },
   {
     name: "save-by-email",
@@ -269,7 +269,7 @@ SHOTS.push(
     kind: "web",
     layout: "raw",
     out: HOME_SHOWCASE,
-    alt: "Teak image card with its notes, tags, AI summary and extracted colors",
+    alt: "Teak image card open beside the library, with its notes, tags, AI summary and extracted colors",
   },
   {
     name: "import-web",

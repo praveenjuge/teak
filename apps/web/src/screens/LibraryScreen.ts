@@ -7,7 +7,10 @@ import * as Mount from "effect/ui/Mount";
 import * as UiAtom from "effect/ui/UiAtom";
 import * as UiSchema from "effect/ui/UiSchema";
 import { CardEscape } from "@/components/card-modal/CardEscape";
-import { cardModalFrameClass } from "@/components/card-modal/cardModalFrame";
+import {
+  cardLayout,
+  cardModalFrameClass,
+} from "@/components/card-modal/cardModalFrame";
 import { openCardLoaded } from "@/components/card-modal/loadOpenCard";
 import type { OpenCardEvent } from "@/components/card-modal/OpenCard";
 import { OpeningCardDialog } from "@/components/card-modal/OpeningCardDialog";
@@ -32,6 +35,7 @@ import { currentTranslations, I18n } from "@/lib/i18n";
 import { placeOf, screenAtom, shownAtom } from "@/lib/libraryPage/screen";
 import { loadPart } from "@/lib/loadPart";
 import { pageTitle } from "@/lib/pageTitle";
+import { OnPhone } from "@/lib/phoneAtom";
 import { cardQueries } from "@/lib/queries/cards";
 import { sessionAtom } from "@/lib/sessionAtom";
 
@@ -334,6 +338,7 @@ export const LibraryScreen = Html.component({
   message: Message,
   reads: {
     i18n: I18n,
+    phone: OnPhone,
     shown: { provider: Shown, select: (_model, props) => placeOf(props) },
     signedIn: SignedIn,
     tagCard: { provider: TagCard, select: ({ tagCard }) => tagCard ?? "" },
@@ -386,7 +391,7 @@ export const LibraryScreen = Html.component({
       }
     },
     view: (h, { form, formOpen, origin, tagCard, tagsOpen }) => {
-      const { i18n, shown, signedIn } = h.reads;
+      const { i18n, phone, shown, signedIn } = h.reads;
       if (!shown) {
         return h.div.class("relative");
       }
@@ -397,6 +402,7 @@ export const LibraryScreen = Html.component({
         (answered?.id === tagCard ? answered : null) ??
         cards.find(({ id }) => id === tagCard);
       const open = cardId !== null;
+      const layout = cardLayout({ full: revisit.open, phone });
       return h.div.class("relative").children(
         h.div
           .key("page")
@@ -427,6 +433,7 @@ export const LibraryScreen = Html.component({
             ...body,
             grid: { ...body.grid, cards: body.grid.cards as CardWithUrls[] },
             onOpenCard: shown.openCard,
+            openId: layout === "panel" ? cardId : null,
             pinned: body.pinned as CardWithUrls[],
           },
         }),
@@ -453,8 +460,9 @@ export const LibraryScreen = Html.component({
                   RequestedClose: () => Message.Card({ event: CLOSE }),
                 },
                 props: {
-                  class: cardModalFrameClass(selectedCard),
+                  class: cardModalFrameClass(layout, selectedCard),
                   id: h.id("card"),
+                  layout,
                   open,
                 },
               }),
@@ -467,6 +475,7 @@ export const LibraryScreen = Html.component({
               id: h.id("card"),
               onOpenCard: shown.switchCard,
               open,
+              overDeck: revisit.open,
               openOrigin: origin?.cardId === cardId ? origin?.from : undefined,
               signedIn,
               steps: {

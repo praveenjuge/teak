@@ -49,6 +49,9 @@ const frameOf = (grid: HTMLElement): typeof Frame.Type => {
 const sameFrame = (a: typeof Frame.Type | null, b: typeof Frame.Type) =>
   a?.width === b.width && a.rtl === b.rtl && a.from === b.from && a.to === b.to;
 
+/** How long the grid takes to settle in a new width. */
+const REFLOW_MS = 600;
+
 /** Moves the focus to a card, and the page only as far as it must. */
 export const focusCard = (element: HTMLElement) => {
   element.focus({ preventScroll: true });
@@ -69,6 +72,8 @@ export const TrackGrid = Mount.makeStream(
       columnWidth: Schema.Number,
       /** The list the grid shows, to find it again as it was. */
       listKey: Schema.String,
+      /** The card open beside the library, which stays in view. */
+      openId: Schema.NullOr(Schema.String),
       shown: Schema.Array(Schema.String),
       visible: Schema.Number,
     },
@@ -134,6 +139,24 @@ export const TrackGrid = Mount.makeStream(
           })
         );
 
+        // The grid changes its columns as a card opens beside it and closes, and
+        // settles over a few renders. Keep that card in view through them.
+        let followed = args.openId;
+        let open = args.openId;
+        let openWidth = args.columnWidth;
+        let followUntil = open === null ? 0 : performance.now() + REFLOW_MS;
+        const keepInView = (openId: string | null, columnWidth: number) => {
+          if (openId !== open || (open && columnWidth !== openWidth)) {
+            followed = openId ?? followed;
+            followUntil = performance.now() + REFLOW_MS;
+          }
+          open = openId;
+          openWidth = columnWidth;
+          if (followed !== null && performance.now() < followUntil) {
+            cardElement(grid, followed)?.scrollIntoView({ block: "nearest" });
+          }
+        };
+
         let focused: string | null = null;
         let holdsFocus = false;
         const onFocusIn = ({ target }: FocusEvent) => {
@@ -178,27 +201,30 @@ export const TrackGrid = Mount.makeStream(
         yield* listen(grid, "keydown", onKeyDown);
         follow();
 
-        yield* Stream.runForEach(changes, ({ active, columnWidth, ...list }) =>
-          Effect.sync(() => {
-            ({ listKey, visible } = list);
-            if (columnWidth > 0) {
-              for (const cell of grid.children) {
-                cells.observe(cell);
+        yield* Stream.runForEach(
+          changes,
+          ({ active, columnWidth, openId, ...list }) =>
+            Effect.sync(() => {
+              ({ listKey, visible } = list);
+              if (columnWidth > 0) {
+                for (const cell of grid.children) {
+                  cells.observe(cell);
+                }
+                measure(grid.children, columnWidth);
               }
-              measure(grid.children, columnWidth);
-            }
-            if (active !== null && active !== focused) {
-              focused = active;
-              const left =
-                document.activeElement === null ||
-                document.activeElement === document.body;
-              const element =
-                holdsFocus && left ? cardElement(grid, active) : null;
-              if (element) {
-                focusCard(element);
+              keepInView(openId, columnWidth);
+              if (active !== null && active !== focused) {
+                focused = active;
+                const left =
+                  document.activeElement === null ||
+                  document.activeElement === document.body;
+                const element =
+                  holdsFocus && left ? cardElement(grid, active) : null;
+                if (element) {
+                  focusCard(element);
+                }
               }
-            }
-          })
+            })
         ).pipe(Effect.forkScoped);
       })
     )

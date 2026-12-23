@@ -180,6 +180,14 @@ describe("library URL", () => {
     expect(url()).toBe("/?q=design");
   });
 
+  test("opening another card beside the library takes the open one's place in the history", () => {
+    render("q=design");
+    address.openCard("card_9");
+    address.openCard("card_10");
+    expect(url()).toBe("/?q=design&card=card_10");
+    expect(back()).toBe("/?q=design");
+  });
+
   test("doesn't go Back once the URL moved on from the card it opened", () => {
     render("q=design");
     address.openCard("card_9");

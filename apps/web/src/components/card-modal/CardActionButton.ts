@@ -37,6 +37,7 @@ const icons = {
   folder: FolderPlus,
   editLink: Pencil,
   close: X,
+  expand: Maximize2,
   focus: Maximize2,
 };
 const Message = UiSchema.TaggedEnum({
@@ -55,6 +56,7 @@ const Props = Schema.Struct({
     "folder",
     "editLink",
     "close",
+    "expand",
     "focus",
   ]),
   label: Schema.String,

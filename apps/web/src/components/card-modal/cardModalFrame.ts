@@ -1,5 +1,27 @@
+import { Schema } from "effect";
 import { cardDialogStage } from "../../lib/cardTypes";
 import { cn } from "../../lib/utils";
+
+/**
+ * How an open card is laid out: in a panel beside the library, in the dialog
+ * over it, or in a phone's sheet. A Revisit deck fills the window, so a card
+ * opened from it takes the dialog.
+ */
+export const CardLayout = Schema.Literals(["modal", "panel", "sheet"]);
+export type CardLayout = typeof CardLayout.Type;
+
+export const cardLayout = ({
+  full,
+  phone,
+}: {
+  full: boolean;
+  phone: boolean;
+}): CardLayout => {
+  if (phone) {
+    return "sheet";
+  }
+  return full ? "modal" : "panel";
+};
 
 type Stage = "media" | "reading" | "note" | "compact";
 
@@ -30,14 +52,21 @@ function stageFor(card?: FramedCard | null, shortNote?: boolean): Stage {
   return stage;
 }
 
+const PANEL_CLASS =
+  "fixed inset-y-0 right-0 flex w-(--teak-card-panel-width) flex-col outline-none data-open:animate-in data-open:fade-in data-open:duration-150";
+
 /**
- * The dialog's size for a card. `shortNote` holds a note's size while it's
+ * Where a card opens, and its dialog's size for it. `shortNote` holds a note's size while it's
  * being edited, so the dialog doesn't resize under the cursor.
  */
 export function cardModalFrameClass(
+  layout: CardLayout,
   card?: FramedCard | null,
   shortNote?: boolean
 ): string {
+  if (layout === "panel") {
+    return PANEL_CLASS;
+  }
   const stage = stageFor(card, shortNote);
   return cn(
     "fixed top-1/2 left-1/2 flex -translate-x-1/2 -translate-y-1/2 flex-col outline-none",
@@ -64,8 +93,17 @@ export function gutterNavStyle(side: "left" | "right"): string {
 
 export const GUTTER_CLOSE_STYLE = `right:calc(50% - ${WIDEST_HALF_WIDTH} - 3.375rem);top:calc(50% - ${TALLEST_HALF_HEIGHT})`;
 
-export const CARD_MODAL_SURFACE_CLASS =
-  "relative flex min-h-0 w-full flex-1 flex-col overflow-hidden rounded-2xl border bg-background shadow-2xl max-md:rounded-b-none max-md:border-x-0 max-md:border-b-0";
+export const cardSurfaceClass = (layout: CardLayout): string =>
+  cn(
+    "bg-background relative flex min-h-0 w-full flex-1 flex-col overflow-hidden",
+    layout === "panel"
+      ? "border-l max-[72rem]:shadow-2xl"
+      : "rounded-2xl border shadow-2xl max-md:rounded-b-none max-md:border-x-0 max-md:border-b-0"
+  );
+
+/** Beside the card in the dialog; otherwise the card scrolls as one column. */
+export const CARD_SCROLLER_CLASS =
+  "modal:flex-row modal:overflow-y-visible flex min-h-0 flex-1 flex-col overflow-y-auto";
 
 export const CARD_MODAL_OVERLAY_CLASS =
   "data-open:animate-in data-open:fade-in data-open:duration-150 fixed inset-0 bg-black/50 dark:bg-black/80";

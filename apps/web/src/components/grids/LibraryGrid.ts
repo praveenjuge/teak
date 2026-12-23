@@ -63,6 +63,8 @@ export const LibraryGrid = Html.component({
   props: Schema.Struct({
     ...SelectableGridProps,
     onOpenCard: ComposerProps.fields.onOpenCard,
+    /** The card open beside the library. */
+    openId: Schema.NullOr(Schema.String),
     showsComposer: Schema.Boolean,
   }),
   model: Schema.Struct({ composerHeight: Schema.Number }),

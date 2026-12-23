@@ -112,7 +112,7 @@ test("an open card's More menu sits under its button the first time it opens", (
     })
   ));
 
-test("a card's buttons stay in reach as its details scroll, and its keys work after they go", ({
+test("a full size card's buttons stay in reach as its details scroll, and its keys work after they go", ({
   browser,
   screen,
   library,
@@ -129,6 +129,10 @@ test("a card's buttons stay in reach as its details scroll, and its keys work af
       );
       yield* gotoApp(browser, `/?card=${id}`);
       const dialog = screen.getByRole("dialog");
+      // Beside the library the buttons are in a bar that never scrolls.
+      yield* Effect.promise(() =>
+        dialog.getByRole("button", "Open full size").click()
+      );
       const pinned = browser.locator('[data-testid="pinned-card-actions"]');
       const scrollDetails = (top: number) =>
         Effect.promise(() =>

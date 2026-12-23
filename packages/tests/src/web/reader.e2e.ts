@@ -64,7 +64,8 @@ describe("Reading a saved article", () => {
 
         const scrolled = () =>
           browser.evaluate(
-            () => document.querySelector("[role=dialog] main")?.scrollTop ?? -1
+            () =>
+              document.querySelector("[data-card-scroller]")?.scrollTop ?? -1
           );
         yield* Effect.promise(() =>
           reader.getByText("Planting calendar").hover()
