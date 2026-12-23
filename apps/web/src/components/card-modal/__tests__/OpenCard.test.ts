@@ -529,11 +529,14 @@ it.live(
         yield* act(() => finish[next]?.());
         yield* settle();
       }
-      expect(
-        writes.map(
-          ({ args }) => (args as { body: { notes?: string } }).body.notes
-        )
-      ).toEqual([undefined, "Old visit", "New visit"]);
+      const sent = writes.map(
+        ({ args }) =>
+          (args as { body: { content?: string; notes?: string } }).body
+      );
+      // Leaving sends the content and the note together, in either order.
+      expect(sent.slice(0, 2)).toContainEqual({ content: "First content" });
+      expect(sent.slice(0, 2)).toContainEqual({ notes: "Old visit" });
+      expect(sent.slice(2)).toEqual([{ notes: "New visit" }]);
     })
 );
 
