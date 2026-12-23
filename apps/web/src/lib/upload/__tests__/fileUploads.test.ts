@@ -65,6 +65,7 @@ describe("makeFileUploads", () => {
         expect((result as any).errorCode).toBe(
           CARD_ERROR_CODES.UNSUPPORTED_TYPE
         );
+        expect(mockCaptureException).not.toHaveBeenCalled();
       })
     );
 

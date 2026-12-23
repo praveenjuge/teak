@@ -93,6 +93,11 @@ const fileBucket = (mimeType?: string): string => {
     : "document";
 };
 
+/** The person picked a file Teak doesn't take: an answer, not a fault. */
+const isFileRefusal = (code?: string) =>
+  code === CARD_ERROR_CODES.FILE_TOO_LARGE ||
+  code === CARD_ERROR_CODES.UNSUPPORTED_TYPE;
+
 /** Once one file meets these, every later one would only be refused too. */
 const stopsTheRest = (result: UploadFileResult) =>
   !result.success &&
@@ -118,7 +123,7 @@ export const makeFileUploads = (
         size_bucket: resolveSizeBucket(file.size),
       });
       const { code, message } = toFileUploadError(error, words);
-      if (code !== CARD_ERROR_CODES.FILE_TOO_LARGE) {
+      if (!isFileRefusal(code)) {
         captureClientException(error, {
           "error.code": code,
           "file.bucket": bucket,
