@@ -2,9 +2,3 @@
     *** Companion;
     kotlinx.serialization.KSerializer serializer(...);
 }
-
-# The WorkOS SDK's optional JWT verification pulls in classes Android doesn't ship.
--dontwarn com.google.crypto.tink.**
--dontwarn net.jcip.annotations.**
--dontwarn org.bouncycastle.**
--dontwarn javax.naming.**

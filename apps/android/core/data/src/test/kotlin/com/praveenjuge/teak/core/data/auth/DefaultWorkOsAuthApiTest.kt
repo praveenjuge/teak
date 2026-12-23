@@ -63,4 +63,16 @@ class DefaultWorkOsAuthApiTest {
         assertTrue("redirect_uri=teak%3A%2F%2Fauth%2Fcallback" in url, url)
         assertTrue("state=${pending.state}" in url, url)
     }
+
+    @Test
+    fun `each sign-in gets its own PKCE pair, derived as RFC 7636 sets out`() {
+        assertEquals(
+            "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
+            DefaultWorkOsAuthApi.codeChallenge("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"),
+        )
+        val (url, first) = api.startSignIn("client_1", SignInMethod.Google)
+        val (_, second) = api.startSignIn("client_1", SignInMethod.Google)
+        assertTrue("code_challenge=${DefaultWorkOsAuthApi.codeChallenge(first.codeVerifier)}&" in url, url)
+        assertTrue(first.codeVerifier != second.codeVerifier && first.state != second.state)
+    }
 }

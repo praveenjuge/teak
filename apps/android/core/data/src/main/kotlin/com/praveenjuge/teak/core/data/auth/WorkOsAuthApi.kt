@@ -1,11 +1,5 @@
 package com.praveenjuge.teak.core.data.auth
 
-import com.workos.android.Configuration
-import com.workos.android.WorkOSClient
-import com.workos.android.enums.UserManagementAuthenticationProvider
-import com.workos.android.enums.UserManagementAuthenticationScreenHint
-import com.workos.android.helpers.getAuthorizationUrlWithPkce
-import com.workos.android.userManagement
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -14,11 +8,15 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.IOException
+import java.security.MessageDigest
+import java.security.SecureRandom
+import java.util.Base64
 import javax.inject.Inject
 import javax.inject.Named
 import javax.inject.Singleton
@@ -37,21 +35,22 @@ class DefaultWorkOsAuthApi @Inject constructor(
     private val httpClient: OkHttpClient,
     @Named(WORKOS_BASE_URL) private val baseUrl: String,
 ) : WorkOsAuthApi {
-    private fun client(clientId: String) =
-        WorkOSClient(Configuration(apiKey = "", baseUrl = baseUrl, clientId = clientId))
-
     override fun startSignIn(clientId: String, method: SignInMethod): Pair<String, PendingSignIn> {
-        val start = client(clientId).userManagement.getAuthorizationUrlWithPkce(
-            redirectUri = REDIRECT_URI,
-            provider = UserManagementAuthenticationProvider.fromRawValue(method.provider),
-            screenHint = method.screenHint?.let(UserManagementAuthenticationScreenHint::fromRawValue),
-        )
-        return start.url to PendingSignIn(clientId, start.codeVerifier, start.state)
+        val pending = PendingSignIn(clientId, codeVerifier = randomToken(), state = randomToken())
+        val url = baseUrl.toHttpUrl().newBuilder()
+            .addPathSegments("user_management/authorize")
+            .addQueryParameter("client_id", clientId)
+            .addQueryParameter("redirect_uri", REDIRECT_URI)
+            .addQueryParameter("response_type", "code")
+            .addQueryParameter("state", pending.state)
+            .addQueryParameter("code_challenge", codeChallenge(pending.codeVerifier))
+            .addQueryParameter("code_challenge_method", "S256")
+            .addQueryParameter("provider", method.provider)
+            .apply { method.screenHint?.let { addQueryParameter("screen_hint", it) } }
+            .build()
+        return url.toString() to pending
     }
 
-    // The SDK builds the PKCE authorize URL. Both grants are posted directly, as on iOS: the SDK's
-    // PublicClient (0.4.1) sends them without a secret too, but always retries up to three times on
-    // its own HTTP client, which would hold the refresh lock through its backoff.
     override suspend fun exchangeCode(pending: PendingSignIn, code: String): AuthSession = try {
         authenticate(pending.clientId) {
             put("grant_type", "authorization_code")
@@ -103,5 +102,14 @@ class DefaultWorkOsAuthApi @Inject constructor(
         const val UNABLE_TO_SIGN_IN = "Unable to complete sign-in. Please try again."
         private const val MAX_RESPONSE = 64 * 1024
         private val JSON = "application/json".toMediaType()
+        private val secureRandom = SecureRandom()
+
+        private fun randomToken() = base64Url(ByteArray(32).also(secureRandom::nextBytes))
+
+        /** The PKCE S256 challenge (RFC 7636) for [verifier]. */
+        internal fun codeChallenge(verifier: String) =
+            base64Url(MessageDigest.getInstance("SHA-256").digest(verifier.toByteArray()))
+
+        private fun base64Url(bytes: ByteArray) = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes)
     }
 }

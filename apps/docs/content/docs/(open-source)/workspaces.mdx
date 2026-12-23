@@ -78,7 +78,7 @@ Keep helpers that multiple apps use in `@teak/shared`. Preserve the JSON format 
 - Backend calls go to the public `/v1` API through `TeakApi` (package `core.data.api`) with an entry from `V1`, which names each operation by its OpenAPI `operationId` and reads the answer (`V1Models.kt`) into the app's own models; `HttpTeakApi` sends them with the session's token and `Teak-Client: android` (`share_intent` from the share sheet), makes a new account's Teak user on its first refused call, and polls live views. The base is `TeakConfig.appApiUrl`, from the `APP_API_URL` BuildConfig field in `app/build.gradle.kts` (`https://teakvault.com/api` in release; debug builds take theirs from the same field), or the E2E launch file's `appApiUrl`.
 - A `subscribe` flow reads on start, foreground, reconnect, account change and after every call; on screen, also every few seconds for 20 s after a write and during `WorkInProgress`. Writes go out one at a time, in order. `DeviceState` decides whether an edit waits in the outbox.
 - Shared constants live in the generated `SharedConstants.kt`, from the same manifest as Apple's: `bun --no-env-file run apps/android/scripts/shared-constants.ts --write`.
-- Sign-in builds the PKCE URL with the WorkOS SDK but posts the code exchange and refresh itself, without `client_secret`. Sessions are encrypted with an Android Keystore key in no-backup storage.
+- Sign-in builds the PKCE URL and posts the code exchange and refresh itself, without `client_secret` or a WorkOS SDK, as on Apple. Sessions are encrypted with an Android Keystore key in no-backup storage.
 
 ## Raycast extension (`apps/raycast`)
 

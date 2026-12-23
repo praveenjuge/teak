@@ -11,7 +11,6 @@ android {
 dependencies {
     api(project(":core:model"))
     implementation(project(":core:i18n"))
-    implementation(libs.workos.android)
     implementation(libs.okhttp)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.process)
