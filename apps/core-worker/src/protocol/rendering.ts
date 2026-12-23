@@ -9,6 +9,7 @@ export const SCREENSHOT_CLEANUP_CSS = `
   html::-webkit-scrollbar, body::-webkit-scrollbar { display: none !important; }
   .cookie-banner, .cookie-consent, .privacy-popup, .newsletter-popup, .modal-overlay, .popup, .ad, .advertisement, .sponsored { display: none !important; visibility: hidden !important; }
   body { min-height: 100vh !important; }
+  noscript { display: none !important; }
   .floating, .sticky, .fixed { display: none !important; }
   [data-testid="BottomBar"], [data-testid="sheetDialog"], [data-testid="HoverCard"], [data-testid="app-bar-close"], [aria-label="Sign up"] { display: none !important; visibility: hidden !important; }
 `;

@@ -1,4 +1,3 @@
-import type { BrowserWorker } from "@cloudflare/puppeteer";
 import { CRONS } from "@teak/shared/cronSchedules";
 import type {
   FilesCardTypeDecisionParams,
@@ -63,12 +62,9 @@ import { checkLinkOp } from "./linkCheck";
 import {
   captureHtmlScreenshot,
   decodeHtmlParam,
+  type QuickActions,
   scrapeHtml,
 } from "./media/browserRender";
-import {
-  type AcquireBrowser,
-  createBrowserAcquirer,
-} from "./media/browserSessions";
 import { RendererUnavailable } from "./media/containerPool";
 import { linkedPdf, parseLinkedPdfParams } from "./media/linkedPdf";
 import { linkPage, parseLinkPageParams } from "./media/linkPage";
@@ -227,7 +223,7 @@ export interface FilesOpsEnv
   /** `true` pauses every AI step (see `ai/aiGate.ts`). A secret. */
   AI_PAUSED?: string;
   ASSETS?: Fetcher;
-  BROWSER?: BrowserWorker;
+  BROWSER?: QuickActions;
   BUCKET: R2Bucket;
   CARD_VECTORS_0?: Vectorize;
   FILES_BASE?: string;
@@ -297,25 +293,6 @@ const readArchiveHtml = Effect.fnUntraced(function* (
   }
   return yield* Effect.tryPromise({ try: () => object.text(), catch: opError });
 });
-
-const browserAcquirer = (
-  env: FilesOpsEnv
-): Effect.Effect<AcquireBrowser, RendererUnavailable> => {
-  const binding = env.BROWSER;
-  if (!binding) {
-    return Effect.fail(new RendererUnavailable("browser_binding_missing"));
-  }
-  return Effect.succeed(
-    Effect.tryPromise({
-      try: () => import("@cloudflare/puppeteer"),
-      catch: opError,
-    }).pipe(
-      Effect.flatMap(({ default: puppeteer }) =>
-        createBrowserAcquirer(puppeteer, binding)
-      )
-    )
-  );
-};
 
 const inspectRequestFor = (
   params: RawOpParams,
@@ -410,7 +387,10 @@ const captureScreenshot: OpHandler<FilesCaptureScreenshotResult> = (
 ) =>
   Effect.gen(function* () {
     const destinationKey = yield* objectKeyParam(params, "destinationKey");
-    const acquire = yield* browserAcquirer(env);
+    const browser = env.BROWSER;
+    if (!browser) {
+      return yield* new RendererUnavailable("browser_binding_missing");
+    }
     const html =
       params.archiveKey === undefined
         ? yield* decodeHtmlParam(params.htmlGzipBase64)
@@ -418,7 +398,7 @@ const captureScreenshot: OpHandler<FilesCaptureScreenshotResult> = (
             env.BUCKET,
             yield* objectKeyParam(params, "archiveKey")
           );
-    const jpeg = yield* captureHtmlScreenshot(acquire, html);
+    const jpeg = yield* captureHtmlScreenshot(browser, html);
     yield* Effect.tryPromise({
       try: () =>
         env.BUCKET.put(destinationKey, jpeg, {
@@ -667,19 +647,19 @@ const OPS = {
       })
   ),
   "fetch-link-page": op<FilesLinkPageParams, FilesLinkPageResult>(
-    (params, { env }) =>
-      Effect.flatMap(parseLinkPageParams(params), (request) =>
+    (params, { env }) => {
+      const browser = env.BROWSER;
+      return Effect.flatMap(parseLinkPageParams(params), (request) =>
         linkPage(env, request, {
-          ...(env.BROWSER
+          ...(browser
             ? {
                 scrape: (html: string, selectors: string[]) =>
-                  Effect.flatMap(browserAcquirer(env), (acquire) =>
-                    scrapeHtml(acquire, html, selectors)
-                  ),
+                  scrapeHtml(browser, html, selectors),
               }
             : {}),
         })
-      )
+      );
+    }
   ),
   "freeze-object": op<FilesObjectKeyParams, { frozen: boolean }>(
     (params, { env }) => freezeObjectOp(env, params)
