@@ -399,9 +399,6 @@ const PREPARE: Record<string, Prepare> = {
   highlights: (page) =>
     Effect.gen(function* () {
       const dialog = yield* fallingwater(page);
-      yield* step(() =>
-        dialog.getByRole("button", { name: "Open full size" }).click()
-      );
       // Highlights are painted with the CSS Custom Highlight API, so find the
       // paragraph that holds the seeded quote instead of an element.
       const highlight = dialog
@@ -413,10 +410,6 @@ const PREPARE: Record<string, Prepare> = {
         highlight.evaluate((mark) => mark.scrollIntoView({ block: "center" }))
       );
       yield* settle(page);
-      return {
-        clip: yield* boxOf(dialog),
-        markers: [highlight, dialog.getByText(/^Highlights/).first()],
-      };
     }),
   "view-menu": (page) =>
     Effect.gen(function* () {

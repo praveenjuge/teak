@@ -526,11 +526,11 @@ User docs: [Features → Grid](../../../../apps/docs/content/docs/features.mdx#g
 Preconditions: signed in, a marked text card ([capture](./web.md#capture), [find](./web.md#find)). Undo anything done to seeded cards.
 
 - **Side panel.** 1440×900, click a tile: dialog "Note" (no backdrop, `data-card-layout="panel"`, 520 px) at the right edge with the focus, the grid folds to fewer columns, the open tile is ringed (`aria-current="true"`) and in view. Click another tile: the panel shows that card and `?card=` changes. Click the search box and type: the panel stays. Escape: the panel closes and the tile has the focus. 1280 px: 460 px wide; 1920 px: 600 px; 1024 px: the panel lies over the library. Below 768 px: a sheet.
-- **Full size.** "Open full size": the dialog fills the window over a dimmed library with "Previous card"/"Next card" at its edges and a "Close". Close, then open a card: the panel again.
-- **Open.** `tap` "Text: verify-<run-id> …": dialog "Note", `?card=<id>`. "Card details": type button "Note" and "Added today at <time>" on one line, then "Favorite", "Copy text", "Add to folder…", "More actions" (captions "Favorite", "Copy", "Folder", "More"). No "Notes" field; "Added …" once in the tree, no "Added" row.
+- **Card over Revisit.** `/?sort=revisit`, press the card: the same panel lies over the dimmed deck and has the focus, and the deck's keys do nothing. Escape closes the card, a second one the deck.
+- **Open.** `tap` "Text: verify-<run-id> …": dialog "Note", `?card=<id>`. "Card details": type button "Note" and "Added today at <time>" on one line, then "Favorite", "Copy text", "Add to folder…", "More actions". No "Notes" field; "Added …" once in the tree, no "Added" row.
 - **Card intent.** Hover a card briefly or focus it with the keyboard. The card details request begins before opening. Open within five seconds and confirm the dialog uses that answer. The live notification that records the open can refresh the detail afterward.
-- **Sidebar for a link.** "Bauhaus": "en.wikipedia.org · Link", textbox "Title", "Open", "Favorite", "Mark as read", "Copy link", "Add to folder…", "More actions". At full size, scrolled to "Details", a pinned bar repeats them; the panel's bar never scrolls.
-- **Rapid next.** 25 quick clicks on "Next card"'s center (or ArrowRight): the button never moves; `?card=` lands 25 on (or last, disabled). Same at full size. `?` opens "Keyboard shortcuts"; Escape returns.
+- **Sidebar for a link.** "Bauhaus": "en.wikipedia.org · Link", textbox "Title", "Open", "Favorite", "Mark as read", "Copy link", "Add to folder…", "More actions". The panel's bar never scrolls.
+- **Rapid next.** 25 quick clicks on "Next card"'s center (or ArrowRight): the button never moves; `?card=` lands 25 on (or last, disabled). `?` opens "Keyboard shortcuts"; Escape returns.
 - **Right then left.** Five marked notes, `/?q=verify-<run-id>&sort=oldest`, open the middle, type, then dispatch ArrowRight and ArrowLeft `keydown` on `[role="dialog"]` in one `page.evaluate`: ends on the start card, text saved.
 - **Details stay.** `i` does nothing; no "Hide details".
 - **Photo details.** Pillow: `img = Image.new("RGB", (640, 480))`, `exif = img.getexif()`, `exif[0x010F] = "Teak Camera Co"`, `exif[0x0110] = "Verify One"`, `ifd = exif.get_ifd(0x8769)`, `ifd[0x9003] = "2026:05:17 14:30:05"`, `ifd[0x8827] = 400`, `ifd[0x9011] = "+05:30"`, `img.save(path, "JPEG", exif=exif.tobytes())`; upload as `verify-<run-id>-photo.jpg`. "More details": "Camera" "Teak Camera Co Verify One", "Taken" "May 17, 2026, 02:30 PM UTC+5:30", "ISO" "400"; no location. With `timezoneId: "America/Los_Angeles"` or `"Pacific/Auckland"` ("Cloud sessions in detail", `apps/docs/content/docs/(open-source)/development.mdx`) "Taken" stays, "Added" moves.
@@ -561,9 +561,8 @@ Preconditions: signed in, a marked text card ([capture](./web.md#capture), [find
 - **Remove from this folder.** In `/f/<id>`: "Removed 1 card from <folder>" with "Undo"; not in Everything's menu.
 - **Right-click release.** `mouse.down({ button: "right" })`, `mouse.up({ button: "right" })` in the lower half: menu stays, nothing runs.
 - **Escape over a tooltip.** With "Favorite"'s tooltip shown, one Escape closes the dialog.
-- **Full size dimensions.** 1440×900, "Open full size": a one-line note ~896×480, held while typing; over 280 characters or six lines ~1152×832. Text clears "Focus".
 - **Folders section.** "Folders" above "Tags" with "In <folder>. Change folders".
-- **PDF.** In the panel the browser's PDF viewer has no toolbar (it doesn't fit); **Open full size** brings it back.
+- **PDF.** In the panel the browser's PDF viewer has no toolbar (it doesn't fit).
 - **Media placeholder.** Delay the file 3 s (`page.route`, `route.continue()`): `img[data-loading]` pulses (PDF: `[data-slot="media-loading"]`) until loaded.
 - **Video resume.** `page.route` the file to `abort()` once, seek past the buffer: resumes on `?teak_retry=1` at the same second.
 - **Hover video release.** `/?type=video`, strip sprites: `injectFaults(page, { rewriteQuery: (name, value) => name === "GET /v1/cards/library" && value?.items ? { ...value, items: value.items.map((c) => c.type === "video" ? { ...c, updatedAt: c.updatedAt + 1, videoScrub: null } : c) } : undefined })`. Hover: one `video`; ~2 s after leaving `document.querySelectorAll("[data-card-id] video")` is empty.
@@ -571,7 +570,7 @@ Preconditions: signed in, a marked text card ([capture](./web.md#capture), [find
 
 **Gotchas:**
 
-- Scope "More actions" (every card, the dialog and the bulk bar have one) and, at full size, pinned-bar duplicates.
+- Scope "More actions" (every card, the dialog and the bulk bar have one).
 - Hover buttons are untabbable until hovered; right-click instead.
 - The panel takes letter keys at once, while the focus is in it; click into a field before typing. With the focus in the library, the library's keys work instead.
 - "Empty Trash" empties the whole account's Trash, hidden and seeded included: never on a shared account without asking. Leave "Old draft I meant to throw away." in Trash.

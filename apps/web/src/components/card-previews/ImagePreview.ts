@@ -96,10 +96,10 @@ export const ImagePreview = Html.component({
       })
       .class(
         "relative block h-auto rounded-md object-contain shadow-sm",
-        p.tall ? "w-full" : "max-h-[60dvh] max-w-full modal:max-h-full",
+        p.tall ? "w-full" : "max-h-[60dvh] max-w-full",
         // Its room is kept while it loads, so what is under it doesn't move.
         !(p.tall || loaded) &&
-          "w-[min(var(--image-width),60dvh*var(--image-ratio))] modal:w-auto",
+          "w-[min(var(--image-width),60dvh*var(--image-ratio))]",
         !p.tall && loaded && "w-auto"
       )
       .style({

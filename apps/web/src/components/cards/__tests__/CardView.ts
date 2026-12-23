@@ -35,7 +35,7 @@ export const Card = ({
     (event: typeof GridCardEvent.Type) => {
       switch (event._tag) {
         case "Pressed":
-          onClick?.(card, event.from ?? undefined);
+          onClick?.(card);
           break;
         case "Acted":
           onAction?.(event.action, card);

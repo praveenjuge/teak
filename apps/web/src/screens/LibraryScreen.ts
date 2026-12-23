@@ -7,10 +7,7 @@ import * as Mount from "effect/ui/Mount";
 import * as UiAtom from "effect/ui/UiAtom";
 import * as UiSchema from "effect/ui/UiSchema";
 import { CardEscape } from "@/components/card-modal/CardEscape";
-import {
-  cardLayout,
-  cardModalFrameClass,
-} from "@/components/card-modal/cardModalFrame";
+import { cardModalFrameClass } from "@/components/card-modal/cardModalFrame";
 import { openCardLoaded } from "@/components/card-modal/loadOpenCard";
 import type { OpenCardEvent } from "@/components/card-modal/OpenCard";
 import { OpeningCardDialog } from "@/components/card-modal/OpeningCardDialog";
@@ -314,8 +311,6 @@ const OpenPage = Mount.make(
     })
 );
 
-const Point = Schema.Struct({ x: Schema.Number, y: Schema.Number });
-
 /** A page of the library: a view, or a folder. */
 export const LibraryScreen = Html.component({
   name: "LibraryScreen",
@@ -327,10 +322,6 @@ export const LibraryScreen = Html.component({
     /** What the folder dialog shows, which stays while it closes. */
     form: Schema.NullOr(FolderForm),
     formOpen: Schema.Boolean,
-    /** Where the open card was pressed, so its dialog grows from there. */
-    origin: Schema.NullOr(
-      Schema.Struct({ cardId: Schema.String, from: Point })
-    ),
     /** The card whose tags the dialog edits, which stays while it closes. */
     tagCard: Schema.NullOr(Schema.String),
     tagsOpen: Schema.Boolean,
@@ -348,7 +339,6 @@ export const LibraryScreen = Html.component({
     init: () => ({
       form: null,
       formOpen: false,
-      origin: null,
       tagCard: null,
       tagsOpen: false,
     }),
@@ -371,12 +361,6 @@ export const LibraryScreen = Html.component({
           if (event._tag === "EditedTags") {
             return $.evolve({ tagCard: event.card.id, tagsOpen: true });
           }
-          if (event._tag === "Opened") {
-            const { card, from } = event;
-            return $.evolve({
-              origin: from ? { cardId: card.id, from } : null,
-            }).run(act);
-          }
           if (
             event._tag === "Empty" &&
             event.event._tag === "EditedSmartFolder"
@@ -390,7 +374,7 @@ export const LibraryScreen = Html.component({
           return $.run(act);
       }
     },
-    view: (h, { form, formOpen, origin, tagCard, tagsOpen }) => {
+    view: (h, { form, formOpen, tagCard, tagsOpen }) => {
       const { i18n, phone, shown, signedIn } = h.reads;
       if (!shown) {
         return h.div.class("relative");
@@ -402,7 +386,7 @@ export const LibraryScreen = Html.component({
         (answered?.id === tagCard ? answered : null) ??
         cards.find(({ id }) => id === tagCard);
       const open = cardId !== null;
-      const layout = cardLayout({ full: revisit.open, phone });
+      const layout = phone ? "sheet" : "panel";
       return h.div.class("relative").children(
         h.div
           .key("page")
@@ -433,7 +417,7 @@ export const LibraryScreen = Html.component({
             ...body,
             grid: { ...body.grid, cards: body.grid.cards as CardWithUrls[] },
             onOpenCard: shown.openCard,
-            openId: layout === "panel" ? cardId : null,
+            openId: phone || revisit.open ? null : cardId,
             pinned: body.pinned as CardWithUrls[],
           },
         }),
@@ -460,10 +444,11 @@ export const LibraryScreen = Html.component({
                   RequestedClose: () => Message.Card({ event: CLOSE }),
                 },
                 props: {
-                  class: cardModalFrameClass(layout, selectedCard),
+                  class: cardModalFrameClass(layout),
                   id: h.id("card"),
                   layout,
                   open,
+                  overDeck: revisit.open,
                 },
               }),
             onEmit: (event) => Message.Card({ event }),
@@ -476,7 +461,6 @@ export const LibraryScreen = Html.component({
               onOpenCard: shown.switchCard,
               open,
               overDeck: revisit.open,
-              openOrigin: origin?.cardId === cardId ? origin?.from : undefined,
               signedIn,
               steps: {
                 next: shown.steps.next,

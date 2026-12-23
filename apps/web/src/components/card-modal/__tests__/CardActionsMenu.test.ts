@@ -44,7 +44,6 @@ const show = Effect.fnUntraced(function* (mobile = false) {
             pdf: null,
             refreshing: false,
           },
-          trigger: mobile ? "icon" : "cell",
         },
         ({ control }) => press(control)
       )

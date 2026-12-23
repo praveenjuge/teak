@@ -780,7 +780,6 @@
       "loadingTitle": "正在加载卡片",
       "nextCard": "下一张卡片",
       "open": "打开",
-      "openFullSize": "以完整尺寸打开",
       "openingCard": "正在打开卡片",
       "openTooltip": "打开链接",
       "previousCard": "上一张卡片",
@@ -805,9 +804,6 @@
       "shortcutsHint": "按 <kbd>?</kbd> 查看所有快捷键",
       "editLink": "编辑链接…"
     },
-    "actions": {
-      "folder": "文件夹"
-    },
     "toasts": {
       "copiedLink": "已复制链接",
       "copiedText": "已复制文本",
@@ -823,7 +819,6 @@
     "done": {
       "markAs": "{verb, select, read {标为已读} watched {标为已看} listened {标为已听} bought {标为已买} cooked {标为已做} played {标为已玩} other {标为已完成}}",
       "markAsNot": "{verb, select, read {标为未读} watched {标为未看} listened {标为未听} bought {标为未买} cooked {标为未做} played {标为未玩} other {标为未完成}}",
-      "caption": "完成",
       "marked": "{verb, select, read {已标为已读} watched {已标为已看} listened {已标为已听} bought {已标为已买} cooked {已标为已做} played {已标为已玩} other {已标为已完成}}"
     },
     "heading": {

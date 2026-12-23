@@ -26,8 +26,7 @@ import { CardLayout } from "./cardModalFrame";
 export const StageView = Schema.Literals(["preview", "read"]);
 export type StageView = typeof StageView.Type;
 
-export const READ_STAGE_CLASS =
-  "modal:px-10 modal:py-12 panel:px-10 panel:pt-6 panel:pb-10 px-5 py-8";
+export const READ_STAGE_CLASS = "panel:px-10 panel:pt-6 panel:pb-10 px-5 py-8";
 
 const { linkPart: _, ...shownPreview } = previewProps;
 
@@ -247,7 +246,7 @@ export const CardStage = Html.component({
         role: layout === "panel" ? "region" : undefined,
       })
       .class(
-        "modal:min-h-0 modal:flex-1 modal:overflow-y-auto relative min-w-0 shrink-0",
+        "relative min-w-0 shrink-0",
         card.type === "image" && "bg-muted/40",
         card.type === "video" && "bg-black"
       )
@@ -283,7 +282,7 @@ export const CardStage = Html.component({
               )
           : h.div
               .key(`preview:${card.id}`)
-              .class(cardStageClass(card), readable && "modal:mt-0 -mt-5")
+              .class(cardStageClass(card), readable && "-mt-5")
               .children(
                 CardPreview(h, {
                   onEmit: (event) => event,
@@ -293,7 +292,7 @@ export const CardStage = Html.component({
                     cardLinks,
                     content,
                     layout,
-                    linkPart: layout === "modal" ? "all" : "picture",
+                    linkPart: "picture",
                     uploadingPreviewUrl,
                   },
                 })

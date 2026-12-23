@@ -1,10 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import {
-  cardDialogStage,
-  cardTitle,
-  isFileCardType,
-  isGifCard,
-} from "../cardTypes";
+import { cardTitle, isFileCardType, isGifCard } from "../cardTypes";
 
 describe("card types", () => {
   test.each([
@@ -19,16 +14,6 @@ describe("card types", () => {
     [undefined, false],
   ] as const)("%p is a file card: %p", (type, expected) => {
     expect(isFileCardType(type)).toBe(expected);
-  });
-
-  test.each([
-    ["image", "media"],
-    ["link", "media"],
-    ["text", "text"],
-    ["audio", "compact"],
-    ["palette", "compact"],
-  ] as const)("a %p card opens in a %p dialog", (type, stage) => {
-    expect(cardDialogStage(type)).toBe(stage);
   });
 });
 

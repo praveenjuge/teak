@@ -22,6 +22,7 @@ export const OpeningCardDialog = Html.component({
     id: Schema.String,
     layout: CardLayout,
     open: Schema.Boolean,
+    overDeck: Schema.Boolean,
   }),
   model: Schema.Struct({}),
   message: Message,
@@ -31,7 +32,7 @@ export const OpeningCardDialog = Html.component({
   init: () => ({}),
   update: ($, event) => $.emit(event),
   view: (h) => {
-    const { class: className, id, layout, open } = h.props;
+    const { class: className, id, layout, open, overDeck } = h.props;
     const { t } = h.reads.i18n;
     return cardFrame(
       h,
@@ -41,6 +42,7 @@ export const OpeningCardDialog = Html.component({
         id,
         layout,
         open,
+        overDeck,
         title: t("cardModal.header")("openingCard"),
       },
       (reason) => Message.RequestedClose({ reason }),
@@ -52,7 +54,7 @@ export const OpeningCardDialog = Html.component({
               .class(CARD_SCROLLER_CLASS)
               .children(
                 h.div
-                  .class("modal:flex-1 flex min-w-0 flex-col")
+                  .class("flex min-w-0 flex-col")
                   .children(...stageSkeleton(h, t("ui")("loading"))),
                 sidebarSkeleton(h)
               )

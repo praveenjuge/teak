@@ -4,11 +4,12 @@ import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { runScript, ScriptFailure } from "../lib/runtime.ts";
 
 /**
- * One entry for both targets ("Screenshots" in .agents/runbooks/releases.md):
+ * One entry for every target ("Screenshots" in .agents/runbooks/releases.md):
  *
  *   bun run screenshots seed [--apply | --refresh] [--docs]   (bun run seed showcase …)
  *   bun run screenshots store capture|render|publish …
  *   bun run screenshots docs capture|render …
+ *   bun run screenshots tour record
  */
 const STEPS: Record<string, Record<string, string[]>> = {
   seed: { "": ["bun", "../seed/seed.ts", "showcase"] },
@@ -21,12 +22,14 @@ const STEPS: Record<string, Record<string, string[]>> = {
     capture: ["bun", "docs/capture.ts"],
     render: ["bun", "docs/render.ts"],
   },
+  tour: { record: ["bun", "tour/record.ts"] },
 };
 
 const USAGE =
   "Usage: bun run screenshots seed [--apply|--refresh] [--docs]\n" +
   "       bun run screenshots store capture|render|publish …\n" +
-  "       bun run screenshots docs capture|render …";
+  "       bun run screenshots docs capture|render …\n" +
+  "       bun run screenshots tour record";
 
 const main = Effect.fn("screenshots")(function* (argv: string[]) {
   const [target = "", ...rest] = argv;

@@ -55,33 +55,3 @@ test("a card opens beside the library, which stays usable", ({
       yield* Effect.promise(() => expect(tile(olderId)).toBeFocused());
     })
   ));
-
-test("a card opens full size from the panel, and the next card opens beside the library again", ({
-  browser,
-  screen,
-  library,
-}) =>
-  runSpec(
-    Effect.gen(function* () {
-      const text = generateTestContent("Full size card");
-      const id = yield* library.create(text);
-      const tile = browser.locator(`[data-card-id="${id}"]`);
-      const card = screen.getByRole("dialog");
-      const expand = card.getByRole("button", "Open full size");
-
-      yield* gotoApp(browser, "/");
-      yield* Effect.promise(() => tile.click());
-      yield* Effect.promise(() => expand.click());
-      yield* Effect.promise(() => expect(expand).toBeHidden());
-      yield* Effect.promise(() =>
-        expect(card.getByRole("textbox", "Markdown content")).toContainText(
-          text
-        )
-      );
-
-      yield* Effect.promise(() => browser.keyboard.press("Escape"));
-      yield* Effect.promise(() => expect(card).toBeHidden());
-      yield* Effect.promise(() => tile.click());
-      yield* Effect.promise(() => expect(expand).toBeVisible());
-    })
-  ));

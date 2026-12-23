@@ -780,7 +780,6 @@
       "loadingTitle": "Cargando la tarjeta",
       "nextCard": "Tarjeta siguiente",
       "open": "Abrir",
-      "openFullSize": "Abrir a tamaño completo",
       "openingCard": "Abriendo la tarjeta",
       "openTooltip": "Abrir el enlace",
       "previousCard": "Tarjeta anterior",
@@ -805,9 +804,6 @@
       "shortcutsHint": "Pulse <kbd>?</kbd> para ver todos los atajos",
       "editLink": "Editar enlace…"
     },
-    "actions": {
-      "folder": "Carpeta"
-    },
     "toasts": {
       "copiedLink": "Enlace copiado",
       "copiedText": "Texto copiado",
@@ -823,7 +819,6 @@
     "done": {
       "markAs": "{verb, select, read {Marcar como leído} watched {Marcar como visto} listened {Marcar como escuchado} bought {Marcar como comprado} cooked {Marcar como cocinado} played {Marcar como jugado} other {Marcar como hecho}}",
       "markAsNot": "{verb, select, read {Marcar como no leído} watched {Marcar como no visto} listened {Marcar como no escuchado} bought {Marcar como no comprado} cooked {Marcar como no cocinado} played {Marcar como no jugado} other {Marcar como no hecho}}",
-      "caption": "Hecho",
       "marked": "{verb, select, read {Marcado como leído} watched {Marcado como visto} listened {Marcado como escuchado} bought {Marcado como comprado} cooked {Marcado como cocinado} played {Marcado como jugado} other {Marcado como hecho}}"
     },
     "heading": {

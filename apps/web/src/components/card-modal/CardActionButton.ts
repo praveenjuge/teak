@@ -14,7 +14,6 @@ import {
   FolderPlus,
   Heart,
   LoaderCircle,
-  Maximize2,
   Pencil,
   X,
 } from "vadivam";
@@ -38,7 +37,6 @@ const icons = {
   folder: FolderPlus,
   editLink: Pencil,
   close: X,
-  expand: Maximize2,
   focus: Focus,
 };
 const Message = UiSchema.TaggedEnum({
@@ -57,11 +55,9 @@ const Props = Schema.Struct({
     "folder",
     "editLink",
     "close",
-    "expand",
     "focus",
   ]),
   label: Schema.String,
-  caption: Schema.optional(Schema.String),
   text: Schema.optional(Schema.String),
   /** One key, or the keys pressed together. */
   shortcut: Schema.optional(
@@ -71,8 +67,7 @@ const Props = Schema.Struct({
   disabled: Schema.optional(Schema.Boolean),
   busy: Schema.optional(Schema.Boolean),
   className: Schema.String,
-  side: Schema.optional(Schema.Literals(["right", "left"])),
-  style: Schema.optional(Schema.String),
+  side: Schema.optional(Schema.Literal("left")),
 });
 /** A card action's button, with its tooltip. */
 export const ActionButton = Html.component({
@@ -94,7 +89,6 @@ export const ActionButton = Html.component({
     const button = h.button
       .attrs({
         type: "button",
-        style: p.style,
         "aria-keyshortcuts": keys.length ? ariaKeyShortcut(keys) : undefined,
         "aria-label": p.text ? undefined : p.label,
         "aria-pressed": ariaState(p.pressed),
@@ -130,12 +124,7 @@ export const ActionButton = Html.component({
             .children(
               p.id === "open" && p.text,
               graphic,
-              p.id === "download" && p.text,
-              p.caption &&
-                h.span
-                  .attr("aria-hidden", "true")
-                  .class("max-w-full truncate text-[11px]")
-                  .children(p.caption)
+              p.id === "download" && p.text
             ),
           tip.positioner(h.div.class(tooltipPositioner)).children(
             tip

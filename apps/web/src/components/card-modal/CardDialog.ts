@@ -17,7 +17,6 @@ import {
   actionLabel,
   type CardControl,
   closeButton,
-  expandButton,
   HEADER_ICON_CLASS,
   primaryButton,
   sidebarActions,
@@ -157,26 +156,23 @@ const phoneHeader = (h: H, i18n: Translations, { saveStatus }: Shown) =>
             ? saveStateLabel(saveStatus, i18n.t("cardModal"), i18n.t("common"))
             : ""
         ),
-      closeButton(h, { i18n }, press, false)
+      closeButton(h, { i18n }, press)
     );
 
 const stepButtons = (
   h: H,
   i18n: Translations,
-  { next, previous }: Shown["steps"],
-  gutter: boolean
+  { next, previous }: Shown["steps"]
 ) =>
   next || previous
     ? [
         stepButton(h, { i18n }, press, {
           direction: "previous",
           enabled: previous,
-          gutter,
         }),
         stepButton(h, { i18n }, press, {
           direction: "next",
           enabled: next,
-          gutter,
         }),
       ]
     : [];
@@ -189,7 +185,7 @@ const phoneBar = (h: H, i18n: Translations, shown: Shown) => {
       "bg-background flex shrink-0 items-center gap-1 border-t px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]"
     )
     .children(
-      ...stepButtons(h, i18n, steps, false),
+      ...stepButtons(h, i18n, steps),
       h.span.class("flex-1"),
       !card.isDeleted &&
         ActionButton(h, {
@@ -205,9 +201,9 @@ const phoneBar = (h: H, i18n: Translations, shown: Shown) => {
       CardActionsMenu(h, {
         key: "more",
         onEmit: ({ control }) => press(control),
-        props: { card, controls, trigger: "icon" },
+        props: { card, controls },
       }),
-      primaryButton(h, { card, controls, i18n }, press, "compact")
+      primaryButton(h, { card, controls, i18n }, press)
     );
 };
 
@@ -218,23 +214,21 @@ const panelBar = (h: H, i18n: Translations, shown: Shown | null) =>
       "border-border/60 bg-background relative z-20 flex h-13 shrink-0 items-center gap-1 border-b px-3 pt-px"
     )
     .children(
-      closeButton(h, { i18n }, press, false),
-      expandButton(h, { i18n }, press),
-      ...(shown ? stepButtons(h, i18n, shown.steps, false) : []),
+      closeButton(h, { i18n }, press),
+      ...(shown ? stepButtons(h, i18n, shown.steps) : []),
       h.span.class("flex-1"),
       ...(shown && !shown.card.isDeleted
         ? [
-            ...sidebarActions(h, { ...shown, i18n }, press, "icon"),
+            ...sidebarActions(h, { ...shown, i18n }, press),
             CardActionsMenu(h, {
               key: "more",
               onEmit: ({ control }) => press(control),
               props: {
                 card: shown.card,
                 controls: shown.controls,
-                trigger: "icon",
               },
             }),
-            primaryButton(h, { ...shown, i18n }, press, "compact"),
+            primaryButton(h, { ...shown, i18n }, press),
           ]
         : [])
     );
@@ -247,7 +241,7 @@ export const CardDialog = Html.component({
     id: Schema.String,
     layout: CardLayout,
     open: Schema.Boolean,
-    origin: Schema.optional(Schema.String),
+    overDeck: Schema.Boolean,
     /** Null while the card loads. */
     shown: Schema.NullOr(Shown),
   }),
@@ -271,7 +265,7 @@ export const CardDialog = Html.component({
       }
     },
     view: (h) => {
-      const { class: className, id, layout, open, origin, shown } = h.props;
+      const { class: className, id, layout, open, overDeck, shown } = h.props;
       const { i18n } = h.reads;
       const t = i18n.t("cardModal.header");
       const about = shown && describeCard(shown.card, shown.title, i18n);
@@ -292,7 +286,7 @@ export const CardDialog = Html.component({
             .class(CARD_SCROLLER_CLASS)
             .onMount(
               TakeFocus({
-                beside: open && layout === "panel",
+                beside: open && layout === "panel" && !overDeck,
                 cardId: shown?.card.id ?? null,
               })
             )
@@ -305,7 +299,7 @@ export const CardDialog = Html.component({
                   })
                 : h.div
                     .key("loading")
-                    .class("modal:flex-1 flex min-w-0 flex-col")
+                    .class("flex min-w-0 flex-col")
                     .children(...stageSkeleton(h, i18n.t("ui")("loading"))),
               shown
                 ? CardSidebar(h, {
@@ -335,7 +329,7 @@ export const CardDialog = Html.component({
           id,
           layout,
           open,
-          origin,
+          overDeck,
           shows: shows ?? undefined,
           title: about ? about.title : t("loadingTitle"),
         },
@@ -358,13 +352,6 @@ export const CardDialog = Html.component({
                 file ? Message.PickedImage({ file }) : undefined
               ),
           surface,
-          // After the card, so Tab reaches the card's own controls first.
-          ...(shown && layout === "modal"
-            ? [
-                ...stepButtons(h, i18n, shown.steps, true),
-                closeButton(h, { i18n }, press, true),
-              ]
-            : []),
         ]
       );
     },

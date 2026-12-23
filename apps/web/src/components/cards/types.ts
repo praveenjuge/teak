@@ -6,12 +6,6 @@ export type WaveformMetadata = NonNullable<ClientCard["audioWaveform"]>;
 
 export type CardWithUrls = Omit<Partial<ClientCard>, "id"> & { id: string };
 
-/** Where a card was on screen when it was opened, in viewport pixels. */
-export interface CardOpenOrigin {
-  x: number;
-  y: number;
-}
-
 export interface CardProps {
   /**
    * The card actions this surface offers, every grid action unless it says
@@ -25,7 +19,7 @@ export interface CardProps {
   isTabStop?: boolean;
   nativeDrag?: boolean;
   onAction?: (action: CardActionId, card: CardWithUrls) => void;
-  onClick?: (card: CardWithUrls, origin?: CardOpenOrigin) => void;
+  onClick?: (card: CardWithUrls) => void;
   onEditFolders?: (cardId: string) => void;
   onEditLink?: (cardId: string) => void;
   onRemoveFromFolder?: (cardId: string) => void;

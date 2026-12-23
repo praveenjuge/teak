@@ -780,7 +780,6 @@
       "loadingTitle": "カードを読み込み中",
       "nextCard": "次のカード",
       "open": "開く",
-      "openFullSize": "フルサイズで開く",
       "openingCard": "カードを開いています",
       "openTooltip": "リンクを開く",
       "previousCard": "前のカード",
@@ -805,9 +804,6 @@
       "shortcutsHint": "<kbd>?</kbd> ですべてのショートカットを表示",
       "editLink": "リンクを編集…"
     },
-    "actions": {
-      "folder": "フォルダ"
-    },
     "toasts": {
       "copiedLink": "リンクをコピーしました",
       "copiedText": "テキストをコピーしました",
@@ -823,7 +819,6 @@
     "done": {
       "markAs": "{verb, select, read {既読にする} watched {視聴済みにする} listened {聴取済みにする} bought {購入済みにする} cooked {調理済みにする} played {プレイ済みにする} other {完了にする}}",
       "markAsNot": "{verb, select, read {未読にする} watched {未視聴にする} listened {未聴取にする} bought {未購入にする} cooked {未調理にする} played {未プレイにする} other {未完了にする}}",
-      "caption": "完了",
       "marked": "{verb, select, read {既読} watched {視聴済み} listened {聴取済み} bought {購入済み} cooked {調理済み} played {プレイ済み} other {完了}}"
     },
     "heading": {

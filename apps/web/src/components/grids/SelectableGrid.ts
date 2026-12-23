@@ -77,10 +77,7 @@ const Asked = UiSchema.TaggedEnum({
 });
 
 export const SelectableGridEvent = UiSchema.TaggedEnum({
-  Opened: {
-    card: TileCard,
-    from: Schema.NullOr(Schema.Struct({ x: Schema.Number, y: Schema.Number })),
-  },
+  Opened: { card: TileCard },
   /** The page edits one card's tags in its own dialog. */
   EditedTags: { card: TileCard },
   /** Picking cards for `addToFolder` ended, with them added or not. */
@@ -293,9 +290,7 @@ export const SelectableGrid = Html.component({
             case "Pressed":
               return selecting
                 ? toggle(card.id)
-                : $.emit(
-                    SelectableGridEvent.Opened({ card, from: event.from })
-                  );
+                : $.emit(SelectableGridEvent.Opened({ card }));
             case "Acted":
               return actOnCard(event.action, card, "grid");
             case "EditedFolders":

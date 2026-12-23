@@ -18,7 +18,7 @@ export const cardFrame = <M, R = never>(
     id,
     layout,
     open,
-    origin,
+    overDeck,
     shows,
     title,
   }: {
@@ -28,8 +28,8 @@ export const cardFrame = <M, R = never>(
     id: string;
     layout: CardLayout;
     open: boolean;
-    /** Where the dialog grows from, as a CSS `transform-origin`. */
-    origin?: string;
+    /** Over a Revisit deck, which waits until the card closes. */
+    overDeck: boolean;
     /** What the contents already show, so it isn't read out twice. */
     shows?: "description" | "title";
     title: string;
@@ -38,7 +38,7 @@ export const cardFrame = <M, R = never>(
   children: View.Children<M, R>
 ) => {
   const hiddenIf = (hidden: boolean) => (hidden ? "true" : undefined);
-  const beside = layout === "panel";
+  const beside = layout === "panel" && !overDeck;
   const surface = h.div
     .attrs({
       [CARD_DIALOG_ATTRIBUTE]: busy ? undefined : "",
@@ -47,8 +47,7 @@ export const cardFrame = <M, R = never>(
       [CARD_LAYOUT_ATTRIBUTE]: layout,
       "data-slot": "dialog-content",
     })
-    .class(className)
-    .style({ transformOrigin: origin });
+    .class(className);
   return Dialog(h, {
     props: {
       // Beside the library, the card stays open while the library is used.
@@ -105,8 +104,7 @@ export const stageSkeleton = <M>(h: Html.H<M>, loading: string) => [
     .children(spinner(h, loading, "text-muted-foreground size-5")),
 ];
 
-export const SIDEBAR_CLASS =
-  "border-border/60 modal:w-72 modal:border-l modal:overflow-y-auto lg:modal:w-80 xl:modal:w-[21rem] shrink-0";
+export const SIDEBAR_CLASS = "border-border/60 shrink-0";
 
 /** What stands in for the sidebar while the card loads. */
 export const sidebarSkeleton = <M>(h: Html.H<M>) =>

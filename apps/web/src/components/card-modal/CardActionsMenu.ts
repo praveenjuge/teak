@@ -33,7 +33,6 @@ import type { ClientCard } from "@/lib/cardTypes";
 import { I18n, type Translations } from "@/lib/i18n";
 import { runShortcuts } from "@/lib/runMenuShortcuts";
 import {
-  ACTION_CELL_CLASS,
   actionLabel,
   CardControl,
   Controls,
@@ -180,7 +179,6 @@ export const CardActionsMenu = Html.component({
   props: Schema.Struct({
     card: OpenedCard,
     controls: Controls,
-    trigger: Schema.Literals(["cell", "icon"]),
   }),
   model: Schema.Struct({
     /** The folder dialog waits for the menu to give the focus back. */
@@ -206,7 +204,7 @@ export const CardActionsMenu = Html.component({
     ToggledTip: ($, { open }) => $.evolve({ tip: open }),
   },
   view: (h, { open, tip: showTip }) => {
-    const { card, controls, trigger: shape } = h.props;
+    const { card, controls } = h.props;
     const { i18n } = h.reads;
     const t = i18n.t("cardModal.menu");
     const groups = menuGroups(card, controls, i18n);
@@ -215,7 +213,6 @@ export const CardActionsMenu = Html.component({
       return h.div.class("contents").children();
     }
     const label = t("moreActions");
-    const caption = shape === "cell" ? i18n.t("common")("more") : undefined;
     // "Press <kbd>?</kbd> for all shortcuts", in pieces: every second one is
     // a key.
     const hint = controls.mobile
@@ -273,21 +270,12 @@ export const CardActionsMenu = Html.component({
                         "data-slot": "dropdown-menu-trigger",
                       })
                       .class(
-                        caption ? ACTION_CELL_CLASS : HEADER_ICON_CLASS,
-                        caption &&
-                          "text-muted-foreground hover:text-foreground",
+                        HEADER_ICON_CLASS,
                         open && "bg-muted text-foreground"
                       )
                   ),
                 })
-                .children(
-                  Icon(h, Ellipsis),
-                  caption &&
-                    h.span
-                      .attr("aria-hidden", "true")
-                      .class("max-w-full truncate text-[11px]")
-                      .children(caption)
-                ),
+                .children(Icon(h, Ellipsis)),
               tip
                 .positioner(
                   h.div.class(

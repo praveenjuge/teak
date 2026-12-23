@@ -1,4 +1,4 @@
-import { Effect, Option, Schema } from "effect";
+import { Effect, Schema } from "effect";
 import * as Command from "effect/ui/Command";
 import * as Component from "effect/ui/Component";
 import * as Html from "effect/ui/html/Html";
@@ -60,7 +60,7 @@ const Method = Schema.Literals(["keyboard", "mouse", "touch"]);
 
 export const GridCardEvent = UiSchema.TaggedEnum({
   /** Pressed: to open it, or to pick it while selecting. */
-  Pressed: { from: Schema.NullOr(Point) },
+  Pressed: {},
   Acted: { action: Action },
   EditedFolders: {},
   EditedLink: {},
@@ -71,7 +71,6 @@ const Message = UiSchema.TaggedEnum({
   OnApple: {},
   Intended: { detail: Schema.Boolean },
   Pressed: {},
-  Measured: { from: Schema.NullOr(Point) },
   Acted: { action: Action },
   ClickedLink: {},
   Copied: {},
@@ -189,22 +188,7 @@ export const GridCard = Html.component({
             : $.model,
         // Lifting the finger that opened the menu is a click too.
         Pressed: () =>
-          saved && !menu?.context
-            ? $.run(
-                HtmlCommand.measure(cardRef, (box) =>
-                  Message.Measured({
-                    from: Option.match(box, {
-                      onNone: () => null,
-                      onSome: ({ height, left, top, width }) => ({
-                        x: left + width / 2,
-                        y: top + height / 2,
-                      }),
-                    }),
-                  })
-                )
-              )
-            : $.model,
-        Measured: ({ from }) => $.emit(GridCardEvent.Pressed({ from })),
+          saved && !menu?.context ? $.emit(GridCardEvent.Pressed()) : $.model,
         Acted: ({ action }) => act(action),
         ClickedLink: openLink,
         Copied: copy,

@@ -1,7 +1,7 @@
 import { Schema } from "effect";
 import * as Html from "effect/ui/html/Html";
 import * as UiSchema from "effect/ui/UiSchema";
-import { ArrowUpRight, ImagePlus } from "vadivam";
+import { ImagePlus } from "vadivam";
 import { Favicon } from "@/components/media/Favicon";
 import {
   Media,
@@ -19,10 +19,10 @@ const Images = Schema.Array(
   Schema.Struct({ alt: Schema.String, url: Schema.String })
 );
 /**
- * Beside its details a link shows everything. In one column its picture comes
- * first, the card's own title follows, and `about` is the rest.
+ * A link's picture comes first, the card's own title follows, and `about` is
+ * the rest.
  */
-export const LinkPart = Schema.Literals(["about", "all", "picture"]);
+export const LinkPart = Schema.Literals(["about", "picture"]);
 
 const Props = Schema.Struct({
   cardId: Schema.String,
@@ -193,33 +193,18 @@ const description = (h: H, p: P) =>
   h.p
     .class("text-muted-foreground line-clamp-3 pt-1 text-sm leading-relaxed")
     .children(p.description);
-function details(h: H, p: P) {
-  const heading = h.div.class("flex items-start gap-2").children(
-    h.h2
-      .class(
-        "min-w-0 flex-1 text-lg leading-snug font-semibold text-balance break-words underline-offset-4 group-hover:underline"
-      )
-      .children(p.title),
-    Icon(h, ArrowUpRight, {
-      class: "text-muted-foreground mt-1 size-4 shrink-0",
-    })
-  );
-  return h.div
-    .class("space-y-1.5 px-1")
-    .children(heading, metadata(h, p), description(h, p));
-}
 const note = (h: H, p: P) =>
   p.note &&
   h.p
     .attr("dir", "auto")
-    .class("modal:px-1 text-sm leading-relaxed break-words")
+    .class("text-sm leading-relaxed break-words")
     .children(p.note);
 function facts(h: H, p: P) {
   if (!p.facts.length) {
     return null;
   }
   return h.dl
-    .class("modal:pt-4 grid grid-cols-2 gap-2 modal:grid-cols-4")
+    .class("grid grid-cols-2 gap-2")
     .children(
       p.facts.map((fact) =>
         h.div
@@ -349,7 +334,7 @@ export const LinkPreview = Html.component({
       ? h.a
           .class("group block")
           .attrs({
-            "aria-label": p.part === "picture" ? p.title : undefined,
+            "aria-label": p.title,
             href: p.href,
             rel: "noopener noreferrer",
             target: "_blank",
@@ -363,23 +348,8 @@ export const LinkPreview = Html.component({
             { preventDefault: true }
           )
       : h.div.class("block");
-    if (p.part === "picture") {
-      return h.div
-        .class("flex w-full flex-col")
-        .children(image && (shown ? link.children(image) : image));
-    }
-    const body = h.div
-      .class("flex flex-col gap-4")
-      .children(shown && image, details(h, p));
     return h.div
-      .class(
-        "mx-auto flex min-h-full w-full max-w-2xl flex-col justify-center gap-6"
-      )
-      .children(
-        !shown && image,
-        link.children(body, facts(h, p)),
-        note(h, p),
-        attachments(h, p)
-      );
+      .class("flex w-full flex-col")
+      .children(image && (shown ? link.children(image) : image));
   },
 });

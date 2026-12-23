@@ -780,7 +780,6 @@
       "loadingTitle": "카드를 불러오는 중",
       "nextCard": "다음 카드",
       "open": "열기",
-      "openFullSize": "전체 크기로 열기",
       "openingCard": "카드를 여는 중",
       "openTooltip": "링크 열기",
       "previousCard": "이전 카드",
@@ -805,9 +804,6 @@
       "shortcutsHint": "<kbd>?</kbd>를 누르면 모든 단축키를 볼 수 있습니다",
       "editLink": "링크 편집…"
     },
-    "actions": {
-      "folder": "폴더"
-    },
     "toasts": {
       "copiedLink": "링크가 복사되었습니다",
       "copiedText": "텍스트가 복사되었습니다",
@@ -823,7 +819,6 @@
     "done": {
       "markAs": "{verb, select, read {읽음으로 표시} watched {시청함으로 표시} listened {들음으로 표시} bought {구매함으로 표시} cooked {요리함으로 표시} played {플레이함으로 표시} other {완료로 표시}}",
       "markAsNot": "{verb, select, read {읽지 않음으로 표시} watched {시청하지 않음으로 표시} listened {듣지 않음으로 표시} bought {구매하지 않음으로 표시} cooked {요리하지 않음으로 표시} played {플레이하지 않음으로 표시} other {미완료로 표시}}",
-      "caption": "완료",
       "marked": "{verb, select, read {읽음으로 표시됨} watched {시청함으로 표시됨} listened {들음으로 표시됨} bought {구매함으로 표시됨} cooked {요리함으로 표시됨} played {플레이함으로 표시됨} other {완료로 표시됨}}"
     },
     "heading": {

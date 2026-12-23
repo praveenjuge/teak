@@ -41,7 +41,6 @@ import { OnPhone } from "@/lib/phoneAtom";
 import { focusedElement, giveFocusBack } from "@/lib/returnFocus";
 import { listen, resource } from "@/lib/scoped";
 import { ShowError } from "@/lib/toastCommand";
-import { cn } from "@/lib/utils";
 import { CardDialog, cardDialogEvents } from "./CardDialog";
 import { StageView } from "./CardStage";
 import type { CardControl, Controls } from "./cardControls";
@@ -58,12 +57,7 @@ import {
   unsavedUpdates,
   withEdit,
 } from "./cardEdits";
-import {
-  cardLayout,
-  cardModalFrameClass,
-  isShortNote,
-  openOriginStyle,
-} from "./cardModalFrame";
+import { cardModalFrameClass } from "./cardModalFrame";
 import {
   type CardModalKeyAction,
   escapeClosesOverTooltip,
@@ -128,8 +122,6 @@ const Model = Schema.Struct({
   card: Schema.NullOr(OpenedCard),
   downloading: Schema.Boolean,
   edits: CardEdits,
-  /** Shown in the wide dialog, until the card closes. */
-  full: Schema.Boolean,
   /** The link whose picture is being changed. */
   image: Schema.NullOr(
     Schema.Struct({
@@ -144,7 +136,6 @@ const Model = Schema.Struct({
   nested: Schema.NullOr(Nested),
   /** Counts the cards opened and closed, the same card again included. */
   opening: Schema.Finite,
-  origin: Schema.optional(Schema.String),
   reader: Schema.Struct({
     /** A passage is selected or a note is open. */
     busy: Schema.Boolean,
@@ -155,8 +146,6 @@ const Model = Schema.Struct({
   refused: Schema.Boolean,
   returnTo: Focused,
   savingPdfs: Schema.Array(Schema.String),
-  /** Keeps a short note's size while it's edited. */
-  short: Schema.Boolean,
   slow: Schema.Boolean,
   /** The cards a note links to, once they are read. */
   targets: Schema.NullOr(Targets),
@@ -192,9 +181,6 @@ const Props = Schema.Struct({
   open: Schema.Boolean,
   /** Opened over a Revisit deck, where there is no library beside it. */
   overDeck: Schema.Boolean,
-  openOrigin: Schema.optional(
-    Schema.Struct({ x: Schema.Number, y: Schema.Number })
-  ),
   signedIn: Schema.Boolean,
   /** Whether there is a card on either side to go to. */
   steps: Schema.Struct({ next: Schema.Boolean, previous: Schema.Boolean }),
@@ -223,7 +209,7 @@ const Message = UiSchema.TaggedEnum({
   ConfirmedDelete: {},
   Escaped: {},
   /** The dialog opened, closed, or shows another card. */
-  Moved: { opened: Schema.Boolean },
+  Moved: {},
   NestedClosed: {},
   NestedGone: {},
   /** The page is closing, or going to the background. */
@@ -421,14 +407,6 @@ const shownCard = (
   return open ? now : (now ?? last);
 };
 
-const originOf = ({ cardId, open, openOrigin }: Props) =>
-  open && cardId && openOrigin
-    ? openOriginStyle(openOrigin, {
-        height: window.innerHeight,
-        width: window.innerWidth,
-      })
-    : undefined;
-
 const contentOf = (card: ClientCard | null, edits: CardEdits) =>
   textOf(card, edits, "content") ?? "";
 
@@ -492,25 +470,22 @@ export const OpenCard = Html.component({
   },
 })
   .make({
-    init: ({ props }): Model => ({
+    init: (): Model => ({
       ...freshCard,
       card: null,
       downloading: false,
       edits: NO_EDITS,
-      full: false,
       image: null,
       opening: 0,
-      origin: originOf(props),
       refreshing: [],
       returnTo: null,
       savingPdfs: [],
-      short: false,
       slow: false,
       targets: null,
     }),
     onPropsChange: (next, previous) =>
       next.cardId !== previous.cardId || next.open !== previous.open
-        ? Message.Moved({ opened: next.open && !previous.open })
+        ? Message.Moved()
         : undefined,
     update: ($, message) => {
       const { cardId, id, onOpenCard, open } = $.props;
@@ -691,8 +666,6 @@ export const OpenCard = Html.component({
             return ask("delete");
           case "download":
             return download();
-          case "expand":
-            return $.evolve({ full: true });
           case "folder":
             return ask("folders");
           case "next":
@@ -750,7 +723,7 @@ export const OpenCard = Html.component({
       };
 
       return Message.match(message, {
-        Moved: ({ opened }) => {
+        Moved: () => {
           // What was written and not saved goes out as the card is left.
           const left = $.model.card;
           const updates = unsavedUpdates(left, edits);
@@ -760,9 +733,7 @@ export const OpenCard = Html.component({
               ...NO_EDITS,
               saving: edits.saving + (left && updates.length > 0 ? 1 : 0),
             },
-            full: !opened && $.model.full,
             opening: $.model.opening + 1,
-            origin: opened ? originOf($.props) : $.model.origin,
           });
           return left && updates.length > 0
             ? next.run(
@@ -787,7 +758,6 @@ export const OpenCard = Html.component({
             arrived: true,
             card,
             edits: caughtUp(card, edits),
-            short: same ? $.model.short : isShortNote(card),
           });
           return same
             ? next
@@ -901,10 +871,7 @@ export const OpenCard = Html.component({
       const { cardId, id, onOpenCard, open, steps } = h.props;
       const { edits, image, nested } = model;
       const { details, i18n, phone } = h.reads;
-      const layout = cardLayout({
-        full: model.full || h.props.overDeck,
-        phone,
-      });
+      const layout = phone ? "sheet" : "panel";
       const card = shownCard(h.props, details, model.card);
       const isLink = card?.type === "link";
       const editable = hasPicture(card);
@@ -1003,20 +970,11 @@ export const OpenCard = Html.component({
             key: "card",
             onEmit: (event) => event,
             props: {
-              class: cn(
-                cardModalFrameClass(
-                  layout,
-                  card,
-                  model.arrived ? model.short : undefined
-                ),
-                model.origin &&
-                  layout === "modal" &&
-                  "md:data-open:zoom-in-[0.7] md:data-open:duration-200 md:data-open:ease-out"
-              ),
+              class: cardModalFrameClass(layout),
               id,
               layout,
               open,
-              origin: model.origin,
+              overDeck: h.props.overDeck,
               shown,
             },
           }),

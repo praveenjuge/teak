@@ -44,7 +44,7 @@ describe("ariaKeyShortcut", () => {
 
 describe("isOverlayOpen", () => {
   afterEach(() => document.body.replaceChildren());
-  const open = (layout: "modal" | "panel") => {
+  const open = (layout: "panel" | "sheet") => {
     document.body.innerHTML = `
       <button id="tile">Tile</button>
       <div role="dialog" data-open data-card-layout="${layout}"><button id="inside">In</button></div>`;
@@ -59,8 +59,8 @@ describe("isOverlayOpen", () => {
     expect(isOverlayOpen()).toBe(true);
   });
 
-  test("a full size card always takes the keys", () => {
-    open("modal");
+  test("a card in a phone's sheet always takes the keys", () => {
+    open("sheet");
     focus("tile");
     expect(isOverlayOpen()).toBe(true);
   });

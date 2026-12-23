@@ -501,13 +501,14 @@ See [submission](https://developers.openai.com/plugins/deploy/submission),
 
 One tool makes every store image and every docs image from the same
 showcase library and meadow wallpaper (`scripts/screenshots/wallpaper.jpg`). Run it as
-`bun run screenshots <seed | store | docs> …` from the repository root
+`bun run screenshots <seed | store | docs | tour> …` from the repository root
 (`scripts/screenshots/run.ts`); each step is also a plain script you can run with `bun`.
 
 | Target | Makes | Folder |
 | --- | --- | --- |
 | `store` | App Store, Play, Raycast, Chrome Web Store and AMO images: a two-line headline over the wallpaper and a real capture of the app | `scripts/screenshots/store/` |
 | `docs` | Every docs image (1600 × 1000 WebP, a window on the wallpaper holding a web app capture or an HTML mock) and the home page's showcase captures | `scripts/screenshots/docs/` |
+| `tour` | The tour video every new account gets, its thumbnail and its hover strip, in `apps/core-worker/assets/onboarding/` | `scripts/screenshots/tour/` |
 
 ### Shared
 
@@ -523,6 +524,16 @@ showcase library and meadow wallpaper (`scripts/screenshots/wallpaper.jpg`). Run
 - `scripts/screenshots/lib.ts`: the repository paths, the browser (a scoped Effect resource) and `exec` for device tools; every step is an Effect program run with `runScript`. Both targets
   use `CHROME_PATH` if set, else Google Chrome on a Mac, else Playwright's
   Chromium.
+
+### Tour target
+
+`bun run screenshots tour record` films a new account's own library on the
+local stack (`bun run dev --detach`), one frame at a time, and prints the
+length. Put it in `duration` in
+`apps/core-worker/src/backend/background/onboardingCards.ts`, and change the
+card's notes and summary there if the story changed. The library in the film
+shows the tour's own thumbnail, so after a change to the library's look run it
+twice.
 
 ### Store target
 

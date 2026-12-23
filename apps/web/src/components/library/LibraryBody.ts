@@ -41,7 +41,6 @@ const Forwarded = Schema.declare(
 const Own = UiSchema.TaggedEnum({
   Opened: {
     card: TileCard,
-    from: Schema.NullOr(Schema.Struct({ x: Schema.Number, y: Schema.Number })),
     /** The grid takes the focus back when the card closes. */
     fromGrid: Schema.Boolean,
   },
@@ -108,8 +107,7 @@ export const LibraryBody = Html.component({
             EditedTags: ({ card }) => Own.EditedTags({ card }),
             LeftFolder: ({ added }) => Own.LeftFolder({ added }),
             NeededMore: () => Own.NeededMore(),
-            Opened: ({ card, from }) =>
-              Own.Opened({ card, from, fromGrid: true }),
+            Opened: ({ card }) => Own.Opened({ card, fromGrid: true }),
           },
         });
       }
@@ -145,8 +143,7 @@ export const LibraryBody = Html.component({
         props: { cards: pinned, openId },
         onEmit: {
           EditedTags: ({ card }) => Own.EditedTags({ card }),
-          Opened: ({ card, from }) =>
-            Own.Opened({ card, from, fromGrid: false }),
+          Opened: ({ card }) => Own.Opened({ card, fromGrid: false }),
         },
       }),
       !settingUp && cards()

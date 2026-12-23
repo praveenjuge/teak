@@ -780,7 +780,6 @@
       "loadingTitle": "Chargement de la fiche",
       "nextCard": "Fiche suivante",
       "open": "Ouvrir",
-      "openFullSize": "Ouvrir en grand",
       "openingCard": "Ouverture de la fiche",
       "openTooltip": "Ouvrir le lien",
       "previousCard": "Fiche précédente",
@@ -805,9 +804,6 @@
       "shortcutsHint": "Appuyez sur <kbd>?</kbd> pour voir tous les raccourcis",
       "editLink": "Modifier le lien…"
     },
-    "actions": {
-      "folder": "Dossier"
-    },
     "toasts": {
       "copiedLink": "Lien copié",
       "copiedText": "Texte copié",
@@ -823,7 +819,6 @@
     "done": {
       "markAs": "{verb, select, read {Marquer comme lue} watched {Marquer comme vue} listened {Marquer comme écoutée} bought {Marquer comme achetée} cooked {Marquer comme cuisinée} played {Marquer comme jouée} other {Marquer comme terminée}}",
       "markAsNot": "{verb, select, read {Marquer comme non lue} watched {Marquer comme non vue} listened {Marquer comme non écoutée} bought {Marquer comme non achetée} cooked {Marquer comme non cuisinée} played {Marquer comme non jouée} other {Marquer comme non terminée}}",
-      "caption": "Terminé",
       "marked": "{verb, select, read {Marquée comme lue} watched {Marquée comme vue} listened {Marquée comme écoutée} bought {Marquée comme achetée} cooked {Marquée comme cuisinée} played {Marquée comme jouée} other {Marquée comme terminée}}"
     },
     "heading": {

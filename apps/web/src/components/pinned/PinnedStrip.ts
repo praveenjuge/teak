@@ -31,10 +31,7 @@ const ITEM_CLASS =
 const ACTIONS: CardActionId[] = [...STRIP_CARD_ACTIONS];
 
 export const PinnedStripEvent = UiSchema.TaggedEnum({
-  Opened: {
-    card: TileCard,
-    from: Schema.NullOr(Schema.Struct({ x: Schema.Number, y: Schema.Number })),
-  },
+  Opened: { card: TileCard },
   /** The page edits one card's tags in its own dialog. */
   EditedTags: { card: TileCard },
 });
@@ -149,9 +146,7 @@ export const PinnedStrip = Html.component({
           const { card, event } = message;
           switch (event._tag) {
             case "Pressed":
-              return $.emit(
-                PinnedStripEvent.Opened({ card, from: event.from })
-              );
+              return $.emit(PinnedStripEvent.Opened({ card }));
             case "Acted":
               return act(event.action, card, "grid");
             case "EditedFolders":

@@ -192,14 +192,14 @@ export const ONBOARDING_CARDS: OnboardingCardDef[] = [
       mimeType: "video/mp4",
       width: 1920,
       height: 1200,
-      duration: 29.8,
+      duration: 26.8,
       scrub: { frames: 10, frameWidth: 360, frameHeight: 224 },
     },
     aiTags: ["teak", "search", "interface", "design", "workspace"],
     aiSummary:
-      "A short screen recording of Teak: finding a photo by color, a voice memo by a spoken word, and a smart folder of images and palettes.",
+      "A short screen recording of Teak: finding a photo by color, a voice memo by a spoken word, a smart folder of images and palettes, and cards opening beside the library.",
     notes:
-      "A short tour: find a photo by its color, a voice memo by what was said, and a smart folder that fills itself. Hover a video in the grid to scrub through it.",
+      "A short tour: find a photo by its color, a voice memo by what was said, a smart folder that fills itself, and cards that open beside your library. Hover a video in the grid to scrub through it.",
   },
   {
     onboarding: "audio",

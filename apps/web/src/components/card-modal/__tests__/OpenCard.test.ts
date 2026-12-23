@@ -836,32 +836,28 @@ it.live("a refused picture upload says so and frees the controls", () =>
   })
 );
 
-it.live("a card opens beside the library until it is made full size", () =>
-  Effect.gen(function* () {
-    const layout = () => dialog()?.dataset.cardLayout;
-    yield* show({ card: cardOf() });
-    expect(layout()).toBe("panel");
-    expect(dialog()?.contains(document.activeElement)).toBe(true);
+it.live(
+  "a card opens beside the library, and over a Revisit deck it waits",
+  () =>
+    Effect.gen(function* () {
+      const layout = () => dialog()?.dataset.cardLayout;
+      const overlay = () =>
+        document.querySelector("[data-slot='dialog-overlay']") !== null;
+      yield* show({ card: cardOf() });
+      expect(layout()).toBe("panel");
+      expect(overlay()).toBe(false);
+      expect(dialog()?.contains(document.activeElement)).toBe(true);
 
-    yield* act(() =>
-      dialog()
-        ?.querySelector<HTMLElement>("[aria-label='Open full size']")
-        ?.click()
-    );
-    expect(layout()).toBe("modal");
-    yield* show({ card: cardOf({ id: "card_b" }) });
-    expect(layout()).toBe("modal");
-
-    yield* show({ open: false });
-    yield* show({ open: true });
-    expect(layout()).toBe("panel");
-  })
+      yield* show({ open: false });
+      yield* show({ open: true, overDeck: true });
+      expect(layout()).toBe("panel");
+      expect(overlay()).toBe(true);
+    })
 );
 
-it.live("a PDF shows the browser's own tools only at full size", () =>
+it.live("a PDF in the panel has no tools of the browser's", () =>
   Effect.gen(function* () {
     const fileUrl = "https://files.test/plan.pdf";
-    const shown = () => dialog()?.querySelector("iframe")?.getAttribute("src");
     yield* show({
       card: cardOf({
         fileName: "plan.pdf",
@@ -870,14 +866,9 @@ it.live("a PDF shows the browser's own tools only at full size", () =>
         type: "document",
       }),
     });
-    expect(shown()).toBe(`${fileUrl}#toolbar=0`);
-
-    yield* act(() =>
-      dialog()
-        ?.querySelector<HTMLElement>("[aria-label='Open full size']")
-        ?.click()
+    expect(dialog()?.querySelector("iframe")?.getAttribute("src")).toBe(
+      `${fileUrl}#toolbar=0`
     );
-    expect(shown()).toBe(fileUrl);
   })
 );
 

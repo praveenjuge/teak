@@ -82,8 +82,8 @@ export const SHOTS: Shot[] = [
   {
     name: "highlights",
     kind: "web",
-    layout: "focus",
-    alt: "A highlighted passage in Read at full size, with the card's details listing its highlights",
+    layout: "window",
+    alt: "A highlighted passage in Read, in the panel beside the library",
   },
   {
     name: "view-menu",

@@ -26,7 +26,6 @@ type StagePadding =
   | ((card: FileCard & { fileUrl?: string | null }) => string);
 
 interface CardTypeSpec {
-  dialogStage: "media" | "text" | "compact";
   editableText: boolean;
   file: boolean;
   pictureTile: boolean;
@@ -34,66 +33,55 @@ interface CardTypeSpec {
 }
 
 const CENTERED_STAGE =
-  "modal:p-10 panel:p-10 flex min-h-full items-center justify-center p-5";
+  "panel:p-10 flex min-h-full items-center justify-center p-5";
 
 const CARD_TYPE_SPECS = {
   text: {
-    dialogStage: "text",
     editableText: true,
     file: false,
     pictureTile: false,
-    stage:
-      "modal:px-10 modal:pt-10 modal:pb-12 panel:px-6 panel:pt-6 mx-auto w-full max-w-3xl px-5 pt-5 pb-6",
+    stage: "panel:px-6 panel:pt-6 mx-auto w-full max-w-3xl px-5 pt-5 pb-6",
   },
   link: {
-    dialogStage: "media",
     editableText: false,
     file: false,
     pictureTile: false,
-    stage: "modal:px-10 modal:pt-8 modal:pb-10 panel:px-6 panel:pt-6 px-5 pt-5",
+    stage: "panel:px-6 panel:pt-6 px-5 pt-5",
   },
   image: {
-    dialogStage: "media",
     editableText: false,
     file: true,
     pictureTile: true,
-    stage:
-      "modal:h-full modal:p-8 panel:p-8 flex min-h-full items-center justify-center p-4",
+    stage: "panel:p-8 flex min-h-full items-center justify-center p-4",
   },
   video: {
-    dialogStage: "media",
     editableText: false,
     file: true,
     pictureTile: true,
-    stage:
-      "modal:aspect-auto modal:h-full flex aspect-video items-center justify-center bg-black",
+    stage: "flex aspect-video items-center justify-center bg-black",
   },
   audio: {
-    dialogStage: "compact",
     editableText: false,
     file: true,
     pictureTile: false,
     stage: CENTERED_STAGE,
   },
   document: {
-    dialogStage: "media",
     editableText: false,
     file: true,
     pictureTile: true,
     stage: (card) =>
       cardFileFormat(card)?.preview === "pdf" && card.fileUrl
-        ? "modal:h-full modal:p-3 panel:h-[60dvh] panel:px-6 panel:pt-6 panel:pb-0 h-[70dvh] p-2"
-        : "modal:p-8 panel:px-6 panel:pt-6 panel:pb-2 p-5",
+        ? "panel:h-[60dvh] panel:px-6 panel:pt-6 panel:pb-0 h-[70dvh] p-2"
+        : "panel:px-6 panel:pt-6 panel:pb-2 p-5",
   },
   palette: {
-    dialogStage: "compact",
     editableText: false,
     file: false,
     pictureTile: false,
     stage: CENTERED_STAGE,
   },
   quote: {
-    dialogStage: "compact",
     editableText: true,
     file: false,
     pictureTile: false,
@@ -111,10 +99,6 @@ export const isFileCardType = (type: string | undefined): boolean =>
 
 export const hasEditableText = (type: string | undefined): boolean =>
   specOf(type)?.editableText === true;
-
-export const cardDialogStage = (
-  type: string | undefined
-): CardTypeSpec["dialogStage"] => specOf(type)?.dialogStage ?? "compact";
 
 export const cardStageClass = (
   card: FileCard & { fileUrl?: string | null; type?: string }

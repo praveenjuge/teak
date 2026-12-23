@@ -157,8 +157,8 @@ export const DocumentPreview = Html.component({
     });
     if (format?.preview === "pdf" && fileUrl) {
       // The viewer's tools don't fit the panel: they'd be cut off, or leave the
-      // page half its width. They're there at full size. The viewer reads the
-      // address only as it loads, so the key changes too.
+      // page half its width. The viewer reads the address only as it loads, so
+      // the key changes too.
       const url = layout === "panel" ? `${fileUrl}#toolbar=0` : fileUrl;
       return h.div.class("contents").children(
         Pdf(h, {

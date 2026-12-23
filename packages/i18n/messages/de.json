@@ -780,7 +780,6 @@
       "loadingTitle": "Karte wird geladen",
       "nextCard": "Nächste Karte",
       "open": "Öffnen",
-      "openFullSize": "In voller Größe öffnen",
       "openingCard": "Karte wird geöffnet",
       "openTooltip": "Link öffnen",
       "previousCard": "Vorherige Karte",
@@ -805,9 +804,6 @@
       "shortcutsHint": "Drücken Sie <kbd>?</kbd> für alle Tastenkürzel",
       "editLink": "Link bearbeiten…"
     },
-    "actions": {
-      "folder": "Ordner"
-    },
     "toasts": {
       "copiedLink": "Link kopiert",
       "copiedText": "Text kopiert",
@@ -823,7 +819,6 @@
     "done": {
       "markAs": "{verb, select, read {Als gelesen markieren} watched {Als gesehen markieren} listened {Als gehört markieren} bought {Als gekauft markieren} cooked {Als gekocht markieren} played {Als gespielt markieren} other {Als erledigt markieren}}",
       "markAsNot": "{verb, select, read {Als ungelesen markieren} watched {Als nicht gesehen markieren} listened {Als nicht gehört markieren} bought {Als nicht gekauft markieren} cooked {Als nicht gekocht markieren} played {Als nicht gespielt markieren} other {Als nicht erledigt markieren}}",
-      "caption": "Erledigt",
       "marked": "{verb, select, read {Als gelesen markiert} watched {Als gesehen markiert} listened {Als gehört markiert} bought {Als gekauft markiert} cooked {Als gekocht markiert} played {Als gespielt markiert} other {Als erledigt markiert}}"
     },
     "heading": {
