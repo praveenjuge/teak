@@ -129,3 +129,67 @@ test("a card favorited or archived while offline changes at once and saves on re
       );
     })
   ));
+
+test("a note saved while offline shows at once, stays across pages, and arrives on reconnecting", ({
+  browser,
+  screen,
+  library,
+}) =>
+  runSpec(
+    Effect.gen(function* () {
+      const text = `Offline note ${Date.now()}`;
+      const note = screen.getByText(text);
+      const menu = screen.getByRole("navigation", "Menu");
+      yield* library.create(`Before ${text}`);
+      yield* gotoApp(browser, "/");
+      yield* Effect.promise(() =>
+        expect(composerOf(screen)).toBeVisible({ timeout: 30_000 })
+      );
+      yield* Effect.promise(() =>
+        expect
+          .poll(() =>
+            browser.evaluate(() =>
+              indexedDB
+                .databases()
+                .then((all) =>
+                  ["teak-sync-", "teak-library-"].every((prefix) =>
+                    all.some(({ name }) => name?.startsWith(prefix))
+                  )
+                )
+            )
+          )
+          .toBe(true)
+      );
+
+      yield* setOnline(browser, false);
+      yield* Effect.promise(() => composerOf(screen).click());
+      yield* Effect.promise(() => browser.keyboard.type(text));
+      yield* Effect.promise(() =>
+        browser.keyboard.press("ControlOrMeta+Enter")
+      );
+      yield* Effect.promise(() =>
+        expect(composerOf(screen)).not.toContainText(text)
+      );
+      yield* Effect.promise(() => expect(note).toBeVisible());
+      yield* Effect.promise(() => menu.getByRole("link", "Favorites").click());
+      yield* Effect.promise(() => expect(note).toHaveCount(0));
+      yield* Effect.promise(() => menu.getByRole("link", "Everything").click());
+      yield* Effect.promise(() => expect(note).toBeVisible());
+
+      yield* setOnline(browser, true);
+      yield* Effect.promise(() =>
+        expect
+          .poll(
+            () =>
+              library.client.cards
+                .list({ limit: 10 })
+                .then(
+                  ({ items }) =>
+                    items.filter(({ title }) => title === text).length
+                ),
+            { timeout: 30_000 }
+          )
+          .toBe(1)
+      );
+    })
+  ));

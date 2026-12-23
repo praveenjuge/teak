@@ -416,7 +416,7 @@ export function applyBulkUpdate(
   );
 }
 
-const listsNewestFirst = (sort: LibraryQuery["sort"]) =>
+export const listsNewestFirst = (sort: LibraryQuery["sort"]) =>
   sort === undefined || sort === "newest";
 
 export function addCardToSearchQueries(client: AppStore, newCard: ClientCard) {
@@ -515,16 +515,18 @@ const placeholderNote = (
   updatedAt: now,
 });
 
+/** Shows a note being saved; answers its placeholder, if it has its own. */
 export function addCaptureToSearchQueries(
   client: AppStore,
   capture: { content: string; id: string; now: number }
-) {
+): ClientCard | undefined {
   const { content, id, now } = capture;
   const key = bareLinkKey(content);
   const saved = key ? findSavedLink(client, key) : undefined;
   if (!saved) {
-    addCardToSearchQueries(client, placeholderNote(id, content, now));
-    return;
+    const placeholder = placeholderNote(id, content, now);
+    addCardToSearchQueries(client, placeholder);
+    return placeholder;
   }
   updateCardInSearchQueries(client, saved.id, () => null);
   addCardToSearchQueries(client, {
@@ -534,4 +536,5 @@ export function addCaptureToSearchQueries(
     isArchived: false,
     archivedAt: null,
   });
+  return undefined;
 }

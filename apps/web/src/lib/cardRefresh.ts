@@ -383,6 +383,8 @@ export interface CardCreatedChange {
   readonly cardId?: string;
   /** Reads keyed by what a new card touches (`readKeys.ts`). */
   readonly keys?: readonly string[];
+  /** It waits in the offline journal: its placeholder stays until it syncs. */
+  readonly queued?: boolean;
   /** The placeholder shown for it while it saved, to swap out. */
   readonly replaces?: string;
 }
@@ -431,10 +433,13 @@ export const cardCreated = <Variables, Result>(
   kind: "cards",
   started: () => undefined,
   settled: Effect.fnUntraced(function* (store, { result, variables }) {
-    const { cardId, keys, replaces } = describe(
+    const { cardId, keys, queued, replaces } = describe(
       variables as Variables,
       result as Result
     );
+    if (queued) {
+      return () => false;
+    }
     if (keys?.length) {
       yield* store.invalidateKeys(keys);
     }

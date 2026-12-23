@@ -41,7 +41,7 @@ const CARDS_ADDED: Partial<Record<SyncEvent["event"], number>> = {
 
 const RETRY = Schedule.min([
   Schedule.exponential("5 seconds", 2),
-  Schedule.spaced("5 minutes"),
+  Schedule.spaced("1 minute"),
 ]);
 
 /** Keeps the journal open, and syncs it, until the Scope closes. */
@@ -86,6 +86,15 @@ export const followOfflineJournal = Effect.fnUntraced(function* (
   const kicks = yield* Queue.sliding<void>(1);
   const kick = Effect.asVoid(Queue.offer(kicks, undefined));
 
+  // Coming back online, or a new entry, cuts the wait for the next try short.
+  const retry = RETRY.pipe(
+    Schedule.modifyDelay(({ duration }) =>
+      Effect.raceFirst(Queue.take(kicks), Effect.sleep(duration)).pipe(
+        Effect.as(0)
+      )
+    )
+  );
+
   const syncing = Effect.gen(function* () {
     // What is journaled while this sync runs is left for the next one.
     const sending = yield* waitingCards;
@@ -99,7 +108,7 @@ export const followOfflineJournal = Effect.fnUntraced(function* (
     yield* unsentKey.write(false).pipe(Effect.ignore);
     yield* addWaiting(-sending);
     yield* options.onSynced;
-  }).pipe(Effect.retry(RETRY));
+  }).pipe(Effect.retry(retry));
 
   const loop = Effect.forever(
     Effect.andThen(Queue.take(kicks), Effect.ignore(syncing))

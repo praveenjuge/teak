@@ -19,8 +19,11 @@ import {
   type SkipToken,
   skipToken,
 } from "./appStore/store";
+import type { ClientCard } from "./cardTypes";
+import type { LibraryQuery } from "./librarySearch";
 import { localPage } from "./localLibrary/reader";
 import { refusalOf, type V1Refusal } from "./v1Errors";
+import { withWaitingNotes } from "./waitingNotes";
 
 /**
  * Read and write options over the public API (`lib/appApi.ts`), for the
@@ -74,7 +77,15 @@ export const fetchKey = (
       ? undefined
       : localPage(queryKey, pageParam as PageParam);
   if (local) {
-    return local;
+    const { cursor } = pageParam as PageParam;
+    return cursor === null
+      ? Effect.map(local, (page) =>
+          withWaitingNotes(
+            page as { items: ClientCard[] },
+            (inputOf(queryKey).query ?? {}) as LibraryQuery
+          )
+        )
+      : local;
   }
   if ((pageParam as PageParam | undefined)?.cursor?.startsWith("local:")) {
     // The local copy that issued this cursor closed: the list ends here

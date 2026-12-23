@@ -28,6 +28,7 @@ import { offlineCapable } from "@/lib/offlineSync";
 import { inPinOrder, withPinnedFirst } from "@/lib/pinnedCards";
 import { cardQueries } from "@/lib/queries/cards";
 import { ReadKey } from "@/lib/readKeys";
+import { addWaitingNote } from "@/lib/waitingNotes";
 
 /**
  * The web app's only bindings of the card writes. Each carries its
@@ -88,11 +89,12 @@ const savedNote = (answer: V1Result<"createCard">): SavedNote => {
 };
 
 /** The placeholder each note shows while it saves. */
-const notePlaceholders = new WeakMap<NoteToSave, string>();
+const notePlaceholders = new WeakMap<NoteToSave, ClientCard>();
 
 export const createNote = v1Write(
   "createCard",
-  ({ content, trashedDuplicate, type }: NoteToSave) => {
+  (note: NoteToSave) => {
+    const { content, trashedDuplicate, type } = note;
     const body = {
       content,
       ...(type ? { cardType: type } : {}),
@@ -111,27 +113,35 @@ export const createNote = v1Write(
       ),
       { cardId: saveId, outcome: "created" } satisfies SavedNote,
       { whenUnreachable: false }
+    ).pipe(
+      Effect.tap(({ cardId }) =>
+        Effect.sync(() => {
+          const placeholder = notePlaceholders.get(note);
+          if (cardId === saveId && placeholder) {
+            addWaitingNote(placeholder);
+          }
+        })
+      )
     );
   },
   {
     // The new card takes its placeholder's place; the lists don't read again.
     invalidates: cardCreated<NoteToSave, SavedNote>((note, saved) => ({
-      // An offline save's id is its own UUID: nothing to read yet.
-      cardId:
-        saved?.outcome === "created" && !isOptimisticCard(saved.cardId)
-          ? saved.cardId
-          : undefined,
+      cardId: saved?.outcome === "created" ? saved.cardId : undefined,
       keys: NEW_CARD_READS,
-      replaces: notePlaceholders.get(note),
+      // An offline save's id is its own UUID: nothing to read yet.
+      queued: saved !== undefined && isOptimisticCard(saved.cardId),
+      replaces: notePlaceholders.get(note)?.id,
     })),
     optimistic: (client, note) => {
-      const id = crypto.randomUUID();
-      notePlaceholders.set(note, id);
-      addCaptureToSearchQueries(client, {
+      const placeholder = addCaptureToSearchQueries(client, {
         content: note.content,
-        id,
+        id: crypto.randomUUID(),
         now: Date.now(),
       });
+      if (placeholder) {
+        notePlaceholders.set(note, placeholder);
+      }
     },
   }
 );

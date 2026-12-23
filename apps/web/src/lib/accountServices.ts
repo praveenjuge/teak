@@ -21,6 +21,7 @@ import { setOfflineJournal } from "./offlineSync";
 import { appApiBase } from "./public-env";
 import { Count, Flag, storedKey, Text } from "./storage";
 import { runUploads } from "./upload/uploads";
+import { clearWaitingNotes } from "./waitingNotes";
 import { getModelContext } from "./webmcpContext";
 
 /**
@@ -105,7 +106,10 @@ const offlineJournal = (userId: string) =>
                 `teak.sync.identity.${userId}`,
                 Text
               ),
-              onSynced: store.refresh(),
+              onSynced: Effect.andThen(
+                Effect.sync(clearWaitingNotes),
+                store.refresh()
+              ),
               open: setOfflineJournal,
               token: appAccessToken,
               unsentKey: storedKey("local", `teak.sync.unsent.${userId}`, Flag),
