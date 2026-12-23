@@ -12,16 +12,17 @@ import {
   setLiveLibrary,
   writeState,
 } from "./appQueryClient";
+import type { AppStore } from "./appStore";
 import { StoreService, writer } from "./appStore/ui";
 import { followAccountLanguage } from "./followLanguage";
 import { translationsAtom } from "./i18n";
-import { readsLocally } from "./localLibrary/reader";
+import { localLibraryChanged, readsLocally } from "./localLibrary/reader";
 import { onlineAtom } from "./network";
 import { setOfflineJournal } from "./offlineSync";
 import { appApiBase } from "./public-env";
 import { Count, Flag, storedKey, Text } from "./storage";
 import { runUploads } from "./upload/uploads";
-import { clearWaitingNotes } from "./waitingNotes";
+import { dropWaitingNotes, waitingNotes } from "./waitingNotes";
 import { getModelContext } from "./webmcpContext";
 
 /**
@@ -87,6 +88,27 @@ const localLibrary = (userId: string) =>
   );
 
 /**
+ * The journal is sent: the local copy reads what it saved, and each waiting
+ * note gives way to its card. One whose card can't be told goes a while later.
+ */
+const notesSynced = (store: AppStore) =>
+  Effect.gen(function* () {
+    const synced = waitingNotes();
+    localLibraryChanged();
+    yield* store.refresh();
+    if (synced.length > 0) {
+      yield* Effect.sleep("20 seconds").pipe(
+        Effect.andThen(
+          Effect.suspend(() =>
+            dropWaitingNotes(synced) ? store.refresh() : Effect.void
+          )
+        ),
+        Effect.forkDetach
+      );
+    }
+  });
+
+/**
  * Opens the person's journal of offline saves and edits
  * (`lib/offlineJournal.ts`) and syncs it to their vault.
  */
@@ -106,10 +128,7 @@ const offlineJournal = (userId: string) =>
                 `teak.sync.identity.${userId}`,
                 Text
               ),
-              onSynced: Effect.andThen(
-                Effect.sync(clearWaitingNotes),
-                store.refresh()
-              ),
+              onSynced: notesSynced(store),
               open: setOfflineJournal,
               token: appAccessToken,
               unsentKey: storedKey("local", `teak.sync.unsent.${userId}`, Flag),
