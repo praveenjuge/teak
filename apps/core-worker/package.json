@@ -31,7 +31,6 @@
     "turndown": "^7.2.5"
   },
   "devDependencies": {
-    "@cf-wasm/photon": "catalog:",
     "@modelcontextprotocol/client": "catalog:",
     "@modelcontextprotocol/ext-apps": "2.0.4",
     "@resvg/resvg-wasm": "catalog:",

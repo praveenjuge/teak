@@ -3,7 +3,7 @@ WORKDIR /build
 COPY package.json bun.lock ./
 RUN bun install --frozen-lockfile --production
 COPY src ./src
-RUN bun build --compile --minify --target=bun-linux-x64-musl src/server.ts --outfile /build/renderer
+RUN bun build --compile --trim --minify --target=bun-linux-x64-musl src/server.ts --outfile /build/renderer
 
 FROM --platform=linux/amd64 alpine:3.24.2
 # PDFs often use the standard fonts (Helvetica, Times) without embedding

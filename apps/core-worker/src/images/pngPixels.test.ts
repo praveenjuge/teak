@@ -1,5 +1,4 @@
 import { crc32, deflateSync } from "node:zlib";
-import { PhotonImage } from "@cf-wasm/photon";
 import { describe, expect, it } from "@teak/effect-test";
 import { Effect } from "effect";
 import { MAX_SVG_SOURCE_BYTES as RENDERER_MAX_SVG_SOURCE_BYTES } from "../../container/src/jobs/svg";
@@ -53,7 +52,7 @@ describe("decodePng", () => {
     expect(MAX_SVG_SOURCE_BYTES).toBe(RENDERER_MAX_SVG_SOURCE_BYTES);
   });
 
-  it("decodes RGBA with every filter the same as Photon", () => {
+  it("decodes RGBA with every filter", () => {
     // Rows use filters 0 to 4 in turn.
     const rows = [0, 1, 2, 3, 4].map((filter, y) => [
       filter,
@@ -65,14 +64,16 @@ describe("decodePng", () => {
       ]),
     ]);
     const bytes = png(3, 5, 6, rows);
-    const photon = PhotonImage.new_from_byteslice(bytes);
-    try {
-      expect(Array.from(decodePng(bytes).pixels)).toEqual(
-        Array.from(photon.get_raw_pixels())
-      );
-    } finally {
-      photon.free();
-    }
+    // Unfiltered by another decoder (Photon).
+    expect(Array.from(decodePng(bytes).pixels)).toEqual(
+      [
+        [0, 200, 0, 255, 60, 170, 0, 205, 120, 140, 0, 155],
+        [7, 200, 40, 255, 74, 114, 80, 204, 201, 254, 120, 103],
+        [21, 144, 120, 254, 148, 28, 160, 153, 79, 138, 200, 2],
+        [31, 16, 180, 126, 170, 192, 34, 88, 9, 49, 237, 200],
+        [59, 216, 84, 125, 2, 130, 194, 37, 150, 189, 141, 99],
+      ].flat()
+    );
   });
 
   it("decodes RGB, grey and grey with alpha", () => {
@@ -103,7 +104,7 @@ describe("decodePng", () => {
     ]);
   });
 
-  it("unpacks 1-bit palette rows, padded to a byte, as Photon does", () => {
+  it("unpacks 1-bit palette rows, padded to a byte", () => {
     // 10 pixels a row: 0b10110000 0b01000000 and 0b01001111 0b11000000.
     const bytes = png(
       10,
@@ -116,14 +117,15 @@ describe("decodePng", () => {
       [chunk("PLTE", new Uint8Array([0, 192, 64, 240, 160, 0]))],
       1
     );
-    const photon = PhotonImage.new_from_byteslice(bytes);
-    try {
-      expect(Array.from(decodePng(bytes).pixels)).toEqual(
-        Array.from(photon.get_raw_pixels())
-      );
-    } finally {
-      photon.free();
-    }
+    const colours = [
+      [0, 192, 64, 255],
+      [240, 160, 0, 255],
+    ];
+    expect(Array.from(decodePng(bytes).pixels)).toEqual(
+      [1, 0, 1, 1, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 1, 1, 1, 1, 1, 1].flatMap(
+        (index) => colours[index] ?? []
+      )
+    );
   });
 
   it("scales 2-bit grey to 0-255", () => {
