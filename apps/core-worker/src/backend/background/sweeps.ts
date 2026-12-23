@@ -14,7 +14,7 @@ import { reportBackgroundError } from "../../telemetry";
 import type { BackgroundEnv as WorkerBackgroundEnv } from "../../workflows/runtime";
 import type { Env } from "../env";
 import { BACKUP_TASK } from "../vault/backup";
-import { workosCall } from "../workos/client";
+import { workosEvents } from "../workos/client";
 import {
   type AuthFailure,
   parseWorkosAuthFailure,
@@ -264,40 +264,24 @@ const listAuthFailures = Effect.fnUntraced(function* (
 ) {
   const failures: AuthFailure[] = [];
   let after: string | undefined;
-  for (let page = 0; page < WORKOS_EVENTS_MAX_PAGES; page += 1) {
-    // Raw events: the SDK's event types leave out an OAuth failure's
-    // `provider`. WorkOS takes either `range_start` or `after`, not both.
-    const from = after;
-    const { data: payload } = yield* workosCall(env, (workos) =>
-      workos.get<{
-        data?: unknown;
-        list_metadata?: { after?: unknown };
-      } | null>("/events", {
-        query: {
-          events: WORKOS_FAILED_EVENTS,
-          limit: WORKOS_EVENTS_PAGE_LIMIT,
-          range_end: rangeEnd.toISOString(),
-          ...(from
-            ? { after: from }
-            : { range_start: rangeStart.toISOString() }),
-        },
-      })
-    );
-    if (!Array.isArray(payload?.data)) {
-      return yield* Effect.fail(new Error("workos_events_invalid"));
-    }
-    for (const event of payload.data) {
+  for (let read = 0; read < WORKOS_EVENTS_MAX_PAGES; read += 1) {
+    const page = yield* workosEvents(env, {
+      events: WORKOS_FAILED_EVENTS,
+      limit: WORKOS_EVENTS_PAGE_LIMIT,
+      range_end: rangeEnd.toISOString(),
+      ...(after ? { after } : { range_start: rangeStart.toISOString() }),
+    });
+    for (const event of page.data) {
       const failure = parseWorkosAuthFailure(event);
       if (failure) {
         failures.push(failure);
       }
     }
-    const next = payload.list_metadata?.after;
+    const next = page.list_metadata?.after;
     if (
-      typeof next !== "string" ||
       !next ||
       next === after ||
-      payload.data.length < WORKOS_EVENTS_PAGE_LIMIT
+      page.data.length < WORKOS_EVENTS_PAGE_LIMIT
     ) {
       break;
     }

@@ -8,10 +8,10 @@ import { asGlobalFailure } from "../../services/globalDatabase";
 import { paginationOpts } from "../reads/appApi";
 import {
   authorizedAppFor,
-  ignoreNotFound,
+  deleteAuthorizedApp,
   isWorkosApiConfigured,
+  revokeWorkosSession,
   type WorkosSession,
-  workosCall,
   workosSessions,
 } from "../workos/client";
 import { refuse } from "../writes/context";
@@ -148,14 +148,6 @@ const chargeWorkos = Effect.fn("workos.charge")(function* (
     );
   }
 });
-
-/** `revokeWorkosSession`: a session WorkOS no longer has counts as revoked. */
-const revokeWorkosSession = (env: AccountContext["env"], sessionId: string) =>
-  ignoreNotFound(
-    workosCall(env, (client) =>
-      client.userManagement.revokeSession({ sessionId })
-    )
-  );
 
 const sessionsPage = (
   ctx: AccountContext,
@@ -403,14 +395,7 @@ export const applicationDisconnect = Effect.fn("workos.disconnectApplication")(
         principal.clientId
       );
       if (appId) {
-        yield* ignoreNotFound(
-          workosCall(ctx.env, (client) =>
-            client.userManagement.deleteAuthorizedApplication(
-              principal.workosUserId,
-              appId
-            )
-          )
-        );
+        yield* deleteAuthorizedApp(ctx.env, principal.workosUserId, appId);
       }
     }).pipe(
       Effect.as(false),
