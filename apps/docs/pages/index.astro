@@ -57,23 +57,25 @@ const jsonLd = buildPageSchemas({
   keywords="design bookmarking, visual inspiration, design organization, creative workflow, designer tools, bookmark manager"
   jsonLd={jsonLd}
 >
-  <section class="relative -mt-20 overflow-hidden px-6 pt-30 pb-18 max-md:px-4 max-md:pt-26 max-md:pb-16">
-    <div class="mx-auto flex max-w-[44rem] flex-col items-center text-center">
-      <h1 class="max-w-xl text-[clamp(2.125rem,4.4vw,3.125rem)] leading-[1.04] font-bold tracking-[-0.04em] text-balance">Find a design by color or style.</h1>
-      <p class="mx-auto mt-4 mb-6 max-w-xl text-base leading-[1.6] text-balance text-muted-foreground">
-        Save screenshots and links in one private library. Search for a word in an image or describe what you saw.
-      </p>
-      <a class="inline-flex h-10 items-center justify-center rounded-full bg-primary px-7 text-sm font-medium whitespace-nowrap text-primary-foreground no-underline transition-colors hover:bg-primary/90" data-app-entry href={SIGN_UP_URL} rel="noopener noreferrer" target="_blank">Start saving →</a>
-    </div>
+  <main>
+    <section class="relative -mt-20 overflow-hidden px-6 pt-30 pb-18 max-md:px-4 max-md:pt-26 max-md:pb-16">
+      <div class="mx-auto flex max-w-[44rem] flex-col items-center text-center">
+        <h1 class="max-w-xl text-[clamp(2.125rem,4.4vw,3.125rem)] leading-[1.04] font-bold tracking-[-0.04em] text-balance">Find a design by color or style.</h1>
+        <p class="mx-auto mt-4 mb-6 max-w-xl text-base leading-[1.6] text-balance text-muted-foreground">
+          Save screenshots and links in one private library. Search for a word in an image or describe what you saw.
+        </p>
+        <a class="inline-flex h-10 items-center justify-center rounded-full bg-primary px-7 text-sm font-medium whitespace-nowrap text-primary-foreground no-underline transition-colors hover:bg-primary/90" data-app-entry href={SIGN_UP_URL} rel="noopener noreferrer" target="_blank">Start saving →</a>
+      </div>
 
-    <div class="mx-auto mt-14 max-w-[78rem] max-md:mt-10">
-      <HomeAppDemo />
-    </div>
-  </section>
+      <div class="mx-auto mt-14 max-w-[78rem] max-md:mt-10">
+        <HomeAppDemo />
+      </div>
+    </section>
 
-  <HomeFeatureShowcase />
+    <HomeFeatureShowcase />
 
-  <HomeAudiences />
+    <HomeAudiences />
 
-  <HomeTestimonials />
+    <HomeTestimonials />
+  </main>
 </MarketingLayout>
