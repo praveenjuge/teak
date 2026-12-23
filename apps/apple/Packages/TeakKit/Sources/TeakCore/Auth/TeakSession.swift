@@ -39,10 +39,15 @@ public actor TeakSession {
     private var observers: [UUID: AsyncStream<State>.Continuation] = [:]
     private var tokenListener: (@Sendable (String?) -> Void)?
     public private(set) var state: State = .loading
+    /// Who was signed in when this was made, with `resuming`; nil when that isn't known yet.
+    public nonisolated let resumedUser: SessionUser?
 
+    /// With `resuming`, reads the stored session right away, so an app that was signed in opens signed in.
+    /// `restore` still follows, and reports a keychain it can't read.
     public init(storage: any SessionStorage, lock: any CredentialLock, workosURL: URL = TeakConfig.hostedWorkOS,
                 transport: any HTTPTransport = URLSessionTransport(), timeout: TimeInterval = 10,
-                now: @escaping @Sendable () -> Date = Date.init, bootstrap: Bootstrap? = nil) {
+                now: @escaping @Sendable () -> Date = Date.init, resuming: Bool = false,
+                bootstrap: Bootstrap? = nil) {
         endpoint = workosURL.appending(path: "user_management/authenticate")
         self.storage = storage
         self.lock = lock
@@ -50,6 +55,12 @@ public actor TeakSession {
         self.timeout = timeout
         self.now = now
         self.bootstrap = bootstrap
+        let stored = resuming ? (try? storage.load()).flatMap { Self.parseStored($0) } : nil
+        resumedUser = stored?.user
+        if let stored {
+            session = stored
+            state = .signedIn(stored.user)
+        }
     }
 
     public func states() -> AsyncStream<State> {

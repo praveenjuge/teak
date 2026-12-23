@@ -20,6 +20,7 @@ struct LibraryView: View {
     @State private var pickingFolder = false
     @State private var folderPrompt: FolderPrompt?
     @State private var revisiting = false
+    @State private var scroll = ScrollPosition(edge: .top)
     @FocusState private var focusedCard: String?
 
     var body: some View {
@@ -207,13 +208,16 @@ struct LibraryView: View {
                 }
             }
             .scrollDisabled(cards.isEmpty)
+            .scrollPosition($scroll)
+            // An earlier view's cards show at once, so nothing else would bring them back to the top.
+            .onChange(of: library.pager.queryGeneration) { scroll.scrollTo(edge: .top) }
             .cardSwipeContainer()
             .refreshable { if app.isOnline { await library.refresh() } }
         }
     }
 
     private func grid(_ cards: [CardSummary]) -> some View {
-        let nearEnd = Set(cards.suffix(5).map(\.id))
+        let nearEnd = Set(cards.suffix(CardPager.prefetchDistance).map(\.id))
         let laidOut = layout(cards)
         let folded = folded
         return HStack(alignment: .top, spacing: CardGrid.gap) {
@@ -292,26 +296,30 @@ struct LibraryView: View {
 
     private func tile(_ card: CardSummary, width: Double? = nil) -> some View {
         let selected = library.selection.map { $0.contains(card.id) }
-        return Button {
+        // The stack makes each card one view to the lazy grid. Swipe actions depend on the system version, so
+        // without it the grid can't tell how many views a card is, and builds every card in the library to count.
+        return VStack(spacing: 0) {
+            Button {
+                #if os(macOS)
+                if NSEvent.modifierFlags.contains(.command) { return library.toggleSelection(card.id) }
+                #endif
+                open(card)
+            } label: {
+                CardTile(card: card, width: width ?? columnWidth, isSelected: selected, isTrashed: library.isTrash)
+            }
+            .buttonStyle(.plain)
+            .matchedTransitionSource(id: card.id, in: namespace)
+            .focused($focusedCard, equals: card.id)
+            .contextMenu { CardContextMenu(card: card, library: library, actions: menuActions) }
+            .modifier(CardSwipeActions(card: card, library: library, actions: menuActions))
             #if os(macOS)
-            if NSEvent.modifierFlags.contains(.command) { return library.toggleSelection(card.id) }
+            // Mac only: on iOS a drag interaction beside the context menu kept the
+            // app from settling for a minute after the menu opened.
+            .draggable(card.url.flatMap(SafeURL.sanitize) ?? CardSheet.webURL(cardId: card.id, base: app.config.webURL))
             #endif
-            open(card)
-        } label: {
-            CardTile(card: card, width: width ?? columnWidth, isSelected: selected, isTrashed: library.isTrash)
+            .accessibilityAddTraits(selected == true ? .isSelected : [])
+            .accessibilityIdentifier("card.\(card.id)")
         }
-        .buttonStyle(.plain)
-        .matchedTransitionSource(id: card.id, in: namespace)
-        .focused($focusedCard, equals: card.id)
-        .contextMenu { CardContextMenu(card: card, library: library, actions: menuActions) }
-        .modifier(CardSwipeActions(card: card, library: library, actions: menuActions))
-        #if os(macOS)
-        // Mac only: on iOS a drag interaction beside the context menu kept the
-        // app from settling for a minute after the menu opened.
-        .draggable(card.url.flatMap(SafeURL.sanitize) ?? CardSheet.webURL(cardId: card.id, base: app.config.webURL))
-        #endif
-        .accessibilityAddTraits(selected == true ? .isSelected : [])
-        .accessibilityIdentifier("card.\(card.id)")
     }
 
     private func open(_ card: CardSummary) {

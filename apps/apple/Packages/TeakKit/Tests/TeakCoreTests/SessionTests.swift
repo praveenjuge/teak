@@ -90,6 +90,26 @@ private func request() -> AuthKitRequest {
         #expect(try await session.restore() != nil)
     }
 
+    @Test func resumingKnowsWhoIsSignedInFromTheStart() async throws {
+        let transport = ScriptedTransport { _, _ in (500, [:]) }
+        func resumed(_ storage: MemoryStorage) -> TeakSession {
+            TeakSession(storage: storage, lock: FileCredentialLock(directory: Fixture.tempDirectory(), environment: "test"),
+                        transport: transport, resuming: true)
+        }
+        let session = resumed(MemoryStorage(Fixture.stored(expiry: Date().addingTimeInterval(120))))
+        #expect(session.resumedUser?.name == "Praveen Juge")
+        #expect(await session.state.user == session.resumedUser)
+        #expect(try await session.accessToken() != nil, "a call can go out before `restore`")
+
+        #expect(resumed(MemoryStorage()).resumedUser == nil)
+        let locked = MemoryStorage(Fixture.stored(expiry: Date().addingTimeInterval(120)))
+        locked.failReads = true
+        let waiting = resumed(locked)
+        #expect(waiting.resumedUser == nil)
+        #expect(await waiting.state == .loading, "`restore` reports the locked keychain")
+        #expect(locked.json != nil)
+    }
+
     @Test func forgetsACorruptOrForeignRecord() async throws {
         let storage = MemoryStorage(Data("{\"clientId\":\"client_OTHER\"}".utf8))
         let session = makeSession(storage, ScriptedTransport { _, _ in (500, [:]) })

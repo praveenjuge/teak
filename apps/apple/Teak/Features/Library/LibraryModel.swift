@@ -8,6 +8,7 @@ final class LibraryModel {
 
     var text = "" {
         didSet {
+            guard text != oldValue else { return }
             if !text.isEmpty { typedText = text }
             scheduleSearch()
         }
@@ -58,7 +59,7 @@ final class LibraryModel {
                 favoriteOverrides[card.id] = nil
             }
             for id in left { favoriteOverrides[id] = nil }
-            spotlight.apply(CardIndex.changes(cards, left: left, in: query))
+            spotlight.apply(cards, left: left, in: query)
             reportSearch()
         }
     }
@@ -88,7 +89,8 @@ final class LibraryModel {
     var isArchive: Bool { query.isArchive }
 
     var cards: [CardSummary] {
-        pager.cards.compactMap { card in
+        guard !hiddenIds.isEmpty || !favoriteOverrides.isEmpty else { return pager.cards }
+        return pager.cards.compactMap { card in
             guard !hiddenIds.contains(card.id) else { return nil }
             guard let favorite = favoriteOverrides[card.id] else { return card }
             if query.effectiveFilters.favoritesOnly, !favorite { return nil }
@@ -115,12 +117,24 @@ final class LibraryModel {
 
     private func scheduleSearch() {
         searchTask?.cancel()
+        // As on Android, only typing waits: clearing the field shows the library at once.
+        guard !text.isEmpty else {
+            guard !debouncedText.isEmpty else { return }
+            debouncedText = ""
+            return reload()
+        }
         searchTask = Task {
             try? await Task.sleep(for: .milliseconds(250))
             guard !Task.isCancelled else { return }
             debouncedText = text
             reload()
         }
+    }
+
+    /// Empties the field for a change that reloads the view itself.
+    private func clearText() {
+        debouncedText = ""
+        text = ""
     }
 
     var semanticOutcome: String? {
@@ -171,8 +185,7 @@ final class LibraryModel {
             if token.kind == .date { next.removeAll { $0.kind == .date } }
             next.append(token)
         }
-        text = ""
-        debouncedText = ""
+        clearText()
         tokens = next
     }
 
@@ -187,8 +200,7 @@ final class LibraryModel {
     }
 
     func open(_ folder: Folder?) {
-        text = ""
-        debouncedText = ""
+        clearText()
         tokens = []
         filters = LibraryFilters(folder: folder.map(FolderScope.init))
     }
@@ -199,18 +211,23 @@ final class LibraryModel {
     }
 
     func moreLike(_ id: String, title: String?) {
-        text = ""
-        debouncedText = ""
+        clearText()
         sort = .newest
         filters = .empty
         tokens = [SearchTokens.like(cardId: id, title: title)]
     }
 
     func clearFilters() {
-        text = ""
-        debouncedText = ""
+        clearText()
         tokens = []
         filters = .empty
+    }
+
+    /// Back to the whole library with no cards in it, for the next person who signs in.
+    func reset() {
+        clearFilters()
+        pinned = []
+        pager.reset()
     }
 
     func shuffle() {

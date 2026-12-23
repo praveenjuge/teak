@@ -62,6 +62,8 @@ public enum AppLanguage {
     }
 
     private static let bundles = OSAllocatedUnfairLock<[String: Bundle]>(initialState: [:])
+    /// The messages looked up so far, by language and key: drawing a screen reads the same few again and again.
+    private static let messages = OSAllocatedUnfairLock<[String: [String: String]]>(initialState: [:])
 
     static func bundle(_ code: String) -> Bundle {
         bundles.withLock { cache in
@@ -73,6 +75,13 @@ public enum AppLanguage {
     }
 
     static func format(_ key: String, in code: String) -> String {
+        if let known = messages.withLock({ $0[code]?[key] }) { return known }
+        let found = lookUp(key, in: code)
+        messages.withLock { $0[code, default: [:]][key] = found }
+        return found
+    }
+
+    private static func lookUp(_ key: String, in code: String) -> String {
         let missing = "\u{1}"
         let text = bundle(code).localizedString(forKey: key, value: missing, table: nil)
         if text != missing { return text }

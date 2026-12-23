@@ -1,4 +1,5 @@
 import Foundation
+import os
 
 public enum AuthOutcome: Sendable {
     case authenticated
@@ -65,7 +66,7 @@ public final class TeakBackend: TeakCaller, @unchecked Sendable {
 
     /// Reads every live view again, such as when the app comes back to the foreground.
     public func refresh() {
-        Task { await signal.fire() }
+        signal.fire()
     }
 
     public func keepTokenFresh() async {
@@ -88,23 +89,26 @@ public final class TeakBackend: TeakCaller, @unchecked Sendable {
     /// A live view: the current result, then each change. A first read that fails, or a signed-out read, ends
     /// it with that error; a later failure (a dropped connection) keeps what it showed and reads again.
     public func subscribe<T>(_ request: APIRequest<T>) -> AsyncThrowingStream<T, any Error> {
-        subscribe { [api] in (try await api.raw(request), request.decode) }
+        subscribe { [api] in
+            let data = try await api.raw(request)
+            return LiveRead(key: data, working: WorkInProgress.holds(data)) { try request.decode(data) }
+        }
     }
 
-    func subscribe<T: Sendable>(_ read: @escaping @Sendable () async throws -> (Data, @Sendable (Data) throws -> T))
+    func subscribe<Key, T>(_ read: @escaping @Sendable () async throws -> LiveRead<Key, T>)
         -> AsyncThrowingStream<T, any Error> {
         AsyncThrowingStream { continuation in
             let task = Task { [signal, writes, pollInterval] in
-                var last: Data?
+                var last: Key?
                 while !Task.isCancelled {
-                    let seen = await signal.generation
+                    let seen = signal.generation
                     var working = false
                     do {
-                        let (data, decode) = try await read()
-                        working = WorkInProgress.holds(data)
-                        if data != last {
-                            continuation.yield(try decode(data))
-                            last = data
+                        let answer = try await read()
+                        working = answer.working
+                        if answer.key != last {
+                            continuation.yield(try answer.value())
+                            last = answer.key
                         }
                     } catch {
                         if last == nil || (error as? TeakError)?.isSignedOut == true {
@@ -121,32 +125,64 @@ public final class TeakBackend: TeakCaller, @unchecked Sendable {
         }
     }
 
+    /// Changes when a write starts and when live views are asked to read again: an answer read before then may
+    /// be old.
+    var dataVersion: Int { signal.version }
+
     /// A read goes straight out, as does a write no view shows. Any other write waits for the ones before it,
     /// then every live view reads again.
     public func send<Value>(_ request: APIRequest<Value>) async throws -> Value {
         guard !request.isRead, request.refreshesViews else { return try await api.send(request) }
+        signal.invalidate()
         defer { refresh() }
         return try await writes.run { [api] in try await api.send(request) }
     }
 }
 
-actor RefreshSignal {
-    private(set) var generation = 0
-    private var waiters: [UUID: CheckedContinuation<Void, Never>] = [:]
+/// What one read of a live view found. A view passes on `value` only when `key` changes, and reads again on its
+/// own while `working`.
+struct LiveRead<Key: Equatable & Sendable, Value: Sendable>: Sendable {
+    let key: Key
+    let working: Bool
+    let value: @Sendable () throws -> Value
+}
+
+final class RefreshSignal: Sendable {
+    private struct State {
+        var generation = 0
+        var version = 0
+        var waiters: [UUID: CheckedContinuation<Void, Never>] = [:]
+    }
+
+    private let state = OSAllocatedUnfairLock(initialState: State())
+
+    var generation: Int { state.withLock { $0.generation } }
+
+    var version: Int { state.withLock { $0.version } }
+
+    /// What was read so far may be old, though there's nothing new to read yet.
+    func invalidate() { state.withLock { $0.version += 1 } }
 
     func fire() {
-        generation += 1
-        let woken = waiters
-        waiters = [:]
+        let woken = state.withLock { state in
+            state.generation += 1
+            state.version += 1
+            defer { state.waiters = [:] }
+            return state.waiters
+        }
         for waiter in woken.values { waiter.resume() }
     }
 
     func wait(since seen: Int, atMost limit: Duration?) async {
-        guard generation == seen else { return }
         let id = UUID()
         await withTaskCancellationHandler {
             await withCheckedContinuation { (waiter: CheckedContinuation<Void, Never>) in
-                waiters[id] = waiter
+                let waits = state.withLock { state in
+                    guard state.generation == seen, !Task.isCancelled else { return false }
+                    state.waiters[id] = waiter
+                    return true
+                }
+                guard waits else { return waiter.resume() }
                 if let limit {
                     Task {
                         try? await Task.sleep(for: limit)
@@ -155,12 +191,12 @@ actor RefreshSignal {
                 }
             }
         } onCancel: {
-            Task { await self.release(id) }
+            release(id)
         }
     }
 
     private func release(_ id: UUID) {
-        waiters.removeValue(forKey: id)?.resume()
+        state.withLock { $0.waiters.removeValue(forKey: id) }?.resume()
     }
 }
 

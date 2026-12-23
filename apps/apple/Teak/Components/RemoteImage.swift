@@ -20,7 +20,10 @@ actor ImagePipeline {
     static let shared = ImagePipeline()
 
     private let session: URLSession
-    private let memory = NSCache<NSString, CGImageBox>()
+    // `NSCache` locks itself, so a view can read it while it draws.
+    private nonisolated(unsafe) let memory = NSCache<NSString, CGImageBox>()
+    /// The size each address was last decoded at.
+    private nonisolated(unsafe) let sizes = NSCache<NSString, NSNumber>()
     private var inFlight: [String: Task<CGImage?, Never>] = [:]
 
     init() {
@@ -34,8 +37,18 @@ actor ImagePipeline {
         memory.totalCostLimit = 128 * 1024 * 1024
     }
 
+    /// The image, if it's already decoded at this size.
+    nonisolated func decoded(_ url: URL, maxPixelSize: Int) -> CGImage? {
+        memory.object(forKey: Self.key(url, maxPixelSize) as NSString)?.image
+    }
+
+    /// The image at whatever size it was last decoded, to show while the right one loads.
+    nonisolated func decoded(_ url: URL) -> CGImage? {
+        sizes.object(forKey: Self.address(url) as NSString).flatMap { decoded(url, maxPixelSize: $0.intValue) }
+    }
+
     func image(for url: URL, maxPixelSize: Int) async -> CGImage? {
-        let key = "\(cacheKeyIgnoringSignature(url))#\(maxPixelSize)"
+        let key = Self.key(url, maxPixelSize)
         if let cached = memory.object(forKey: key as NSString) { return cached.image }
         if let task = inFlight[key] { return await task.value }
         let task = Task<CGImage?, Never>.detached(priority: Task.currentPriority) { [session] in
@@ -47,7 +60,10 @@ actor ImagePipeline {
         inFlight[key] = task
         let image = await task.value
         inFlight[key] = nil
-        if let image { memory.setObject(CGImageBox(image), forKey: key as NSString, cost: image.bytesPerRow * image.height) }
+        if let image {
+            memory.setObject(CGImageBox(image), forKey: key as NSString, cost: image.bytesPerRow * image.height)
+            sizes.setObject(maxPixelSize as NSNumber, forKey: Self.address(url) as NSString)
+        }
         return image
     }
 
@@ -56,11 +72,10 @@ actor ImagePipeline {
         return data
     }
 
-    private func cacheKeyIgnoringSignature(_ url: URL) -> String {
-        var components = URLComponents(url: url, resolvingAgainstBaseURL: false)
-        components?.query = nil
-        return components?.string ?? url.absoluteString
-    }
+    /// The address without its query, which signed addresses change.
+    private static func address(_ url: URL) -> String { String(url.absoluteString.prefix { $0 != "?" }) }
+
+    private static func key(_ url: URL, _ maxPixelSize: Int) -> String { "\(address(url))#\(maxPixelSize)" }
 
     nonisolated static func decode(_ data: Data, maxPixelSize: Int) -> CGImage? {
         guard let source = CGImageSourceCreateWithData(data as CFData, [kCGImageSourceShouldCache: false] as CFDictionary)
@@ -112,9 +127,10 @@ struct RemoteImage: View {
 
     var body: some View {
         GeometryReader { proxy in
+            let pixels = pixels(for: proxy.size)
             ZStack {
                 Rectangle().fill(.fill.tertiary)
-                if let image {
+                if let image = image ?? decoded(pixels) ?? standIn {
                     Image(decorative: image, scale: 1)
                         .resizable()
                         .aspectRatio(contentMode: contentMode)
@@ -133,9 +149,7 @@ struct RemoteImage: View {
                 }
             }
             .clipped()
-            .task(id: Request(urls: urls, pixels: pixels(for: proxy.size))) {
-                await load(pixels: pixels(for: proxy.size))
-            }
+            .task(id: Request(urls: urls, pixels: pixels)) { await load(pixels: pixels) }
         }
     }
 
@@ -145,6 +159,14 @@ struct RemoteImage: View {
         return max(Int((exact / 256).rounded(.up)) * 256, 64)
     }
 
+    /// An image seen before, such as on scrolling back to a card, so it's there from the first frame.
+    private func decoded(_ pixels: Int) -> CGImage? {
+        urls.first.flatMap { ImagePipeline.shared.decoded($0, maxPixelSize: pixels) }
+    }
+
+    /// The same picture at another size, such as a tile's when its card opens.
+    private var standIn: CGImage? { urls.lazy.compactMap { ImagePipeline.shared.decoded($0) }.first }
+
     private func load(pixels: Int) async {
         if let loaded, image != nil, loaded.urls == urls {
             guard pixels > loaded.pixels else { return }
@@ -152,9 +174,18 @@ struct RemoteImage: View {
             if Task.isCancelled { return }
         }
         failed = false
-        if let placeholder, image == nil {
-            placeholderImage = await ImagePipeline.shared.image(for: placeholder, maxPixelSize: 64)
+        if let ready = decoded(pixels) {
+            image = ready
+            loaded = Request(urls: urls, pixels: pixels)
+            return
         }
+        // Beside the image, not before it: waiting for the placeholder cost each image a round trip.
+        let blurred = Task {
+            guard let placeholder, image == nil else { return }
+            let small = await ImagePipeline.shared.image(for: placeholder, maxPixelSize: 64)
+            if !Task.isCancelled, image == nil { placeholderImage = small }
+        }
+        defer { blurred.cancel() }
         for url in urls {
             if let decoded = await ImagePipeline.shared.image(for: url, maxPixelSize: pixels) {
                 guard !Task.isCancelled else { return }

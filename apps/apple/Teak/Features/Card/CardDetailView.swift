@@ -26,7 +26,7 @@ struct CardDetailView: View {
             if let model {
                 content(model)
             } else {
-                ProgressView()
+                loading
             }
         }
         .onGeometryChange(for: Double.self) { $0.size.width } action: { width = $0 }
@@ -119,10 +119,29 @@ struct CardDetailView: View {
             }
             .sensoryFeedback(.success, trigger: feedback)
         } else if model.isLoading {
-            ProgressView()
+            loading
         } else {
             ContentUnavailableView(tr("native.card.unavailable.title"), icon: "triangle-exclamation-point",
                                    description: Text(tr("native.card.unavailable.movedMessage")))
+        }
+    }
+
+    /// On iPhone an image card opens with its tile's picture, where the card will show it.
+    @ViewBuilder private var loading: some View {
+        if sizeClass == .compact, let tile = route.summary, tile.type == .image,
+           let url = SafeURL.sanitize(CardGrid.tileImageURL(tile)), let ratio = tile.aspectRatio, ratio > 0 {
+            ScrollView {
+                RemoteImage(url, contentMode: .fit)
+                    .aspectRatio(ratio, contentMode: .fit)
+                    .frame(maxHeight: ImagePreview.maxHeight)
+                    .clipShape(.rect(cornerRadius: 16))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(20)
+            }
+            .scrollEdgeEffectStyle(.soft, for: .top)
+            .accessibilityLabel(tile.title)
+        } else {
+            ProgressView()
         }
     }
 

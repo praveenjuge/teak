@@ -11,8 +11,34 @@ import SwiftUI
 
 private let iconGrowth: CGFloat = 2
 
+#if os(macOS)
+private typealias PlatformIcon = NSImage
+#else
+private typealias PlatformIcon = UIImage
+#endif
+
+/// The icons made so far. A card's swipe actions and menu make several each time a tile scrolls in, and sizing one
+/// is slow. `NSCache` locks itself.
+nonisolated(unsafe) private let icons = NSCache<NSString, PlatformIcon>()
+
 public extension Image {
     init(icon name: String) {
+        let icon: PlatformIcon
+        if let made = icons.object(forKey: name as NSString) {
+            icon = made
+        } else {
+            icon = Self.makeIcon(name)
+            icons.setObject(icon, forKey: name as NSString)
+        }
+        #if os(macOS)
+        self.init(nsImage: icon)
+        #else
+        self.init(uiImage: icon)
+        #endif
+        self = renderingMode(.template)
+    }
+
+    private static func makeIcon(_ name: String) -> PlatformIcon {
         #if os(macOS)
         let image = NSImage(named: name) ?? NSImage()
         let reference = image.withSymbolConfiguration(.init(pointSize: 17, weight: .regular))
@@ -20,16 +46,14 @@ public extension Image {
             image.withSymbolConfiguration(.init(pointSize: 17 * (image.size.height + iconGrowth) / reference.size.height,
                                                 weight: .regular))
         }
-        self.init(nsImage: grown ?? image)
         #else
         let image = UIImage(named: name) ?? UIImage()
         let reference = image.applyingSymbolConfiguration(.init(pointSize: 17))
         let grown = reference.flatMap { reference in
             image.applyingSymbolConfiguration(.init(pointSize: 17 * (image.size.height + iconGrowth) / reference.size.height))
         }
-        self.init(uiImage: grown ?? image)
         #endif
-        self = renderingMode(.template)
+        return grown ?? image
     }
 }
 

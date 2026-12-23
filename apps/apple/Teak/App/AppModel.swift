@@ -25,7 +25,7 @@ final class AppModel {
 
     private(set) var authMode: AuthMode?
     private(set) var user: SessionUser?
-    private(set) var sessionLoaded = false
+    private(set) var sessionLoaded: Bool
     private(set) var isOnline = true
     private(set) var isBackendAuthenticated = false
     private(set) var configurationError: String?
@@ -37,17 +37,33 @@ final class AppModel {
     @ObservationIgnored private var authenticateTask: Task<Void, Never>?
     @ObservationIgnored private var tokenTask: Task<Void, Never>?
     @ObservationIgnored private var identifyTask: Task<Void, Never>?
+    @ObservationIgnored private var upkeepTask: Task<Void, Never>?
+    @ObservationIgnored private var startedAt: ContinuousClock.Instant?
     @ObservationIgnored private let pathMonitor = NWPathMonitor()
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored var onSignedOut: (() -> Void)?
 
     init(config: TeakConfig = .current) {
         self.config = config
-        session = TeakServices.session(config: config)
+        session = TeakServices.session(config: config, resuming: Self.resumesSession)
         backend = TeakBackend(config: config, session: session)
         spotlight = SpotlightIndexer(session: session)
         favoritesWidget = FavoritesWidgetWriter(backend: backend, container: config.sharedContainer)
         defaults = TeakServices.sharedDefaults(config: config)
+        // Known before the first frame, so the library is what opens, not a loading screen.
+        user = session.resumedUser
+        sessionLoaded = session.resumedUser != nil
+        authMode = cachedAuthMode()
+    }
+
+    /// UI tests replace the stored session as the app starts, so it isn't resumed there.
+    private static var resumesSession: Bool {
+        #if DEBUG
+        let environment = ProcessInfo.processInfo.environment
+        return environment["TEAK_UI_TEST_RESET"] == nil && environment["TEAK_UI_TEST_SESSION"] == nil
+        #else
+        return true
+        #endif
     }
 
     var updateRequired: Bool { authMode?.requiresUpdate(appVersion: config.version) ?? false }
@@ -64,19 +80,19 @@ final class AppModel {
 
     func start() {
         guard tasks.isEmpty else { return }
+        startedAt = .now
         pathMonitor.pathUpdateHandler = { [weak self] path in
             Task { @MainActor in self?.isOnline = path.status == .satisfied }
         }
         pathMonitor.start(queue: .main)
-        authMode = cachedAuthMode()
         tasks.append(Task { await self.watchSession() })
         tasks.append(Task { await self.watchAuthMode() })
         tasks.append(Task {
             for await authed in self.backend.authStates() {
                 self.isBackendAuthenticated = authed
+                self.upkeepTask?.cancel()
                 if authed {
-                    self.refreshSpotlight()
-                    self.favoritesWidget.start()
+                    self.startUpkeep()
                 } else {
                     self.favoritesWidget.stop()
                 }
@@ -120,8 +136,21 @@ final class AppModel {
     }
     #endif
 
+    /// Spotlight and the favorites widget read hundreds of cards and their pictures, so they wait until the
+    /// library has had the connection to itself.
+    private func startUpkeep() {
+        upkeepTask = Task {
+            try? await Task.sleep(for: .seconds(3))
+            guard !Task.isCancelled else { return }
+            refreshSpotlight()
+            favoritesWidget.start()
+        }
+    }
+
     func becameActive() {
         if keychainUnavailable || keychainFailed { restoreSession() }
+        // Opening the app also makes it active, and everything on screen has just been read.
+        if let startedAt, startedAt.duration(to: .now) < .seconds(2) { return }
         Task { await session.reloadIfChanged() }
         backend.refresh()
         if isBackendAuthenticated { refreshSpotlight() }
@@ -132,8 +161,10 @@ final class AppModel {
     }
 
     private func watchSession() async {
+        var known: SessionUser?
         for await state in await session.states() {
-            let previous = user
+            let previous = known
+            known = state.user
             user = state.user
             if previous?.id != state.user?.id {
                 if previous != nil { PostHogReporting.reset() }

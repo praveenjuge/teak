@@ -1,12 +1,13 @@
 import Foundation
 
 public enum TeakServices {
-    public static func session(config: TeakConfig = .current) -> TeakSession {
+    public static func session(config: TeakConfig = .current, resuming: Bool = false) -> TeakSession {
         let storage = KeychainSessionStorage(environment: config.environment, accessGroup: config.keychainAccessGroup)
         let directory = config.sharedContainer ?? FileManager.default.temporaryDirectory
         let bootstrap = UserBootstrap(apiURL: config.apiURL)
         return TeakSession(storage: storage, lock: FileCredentialLock(directory: directory, environment: config.environment),
-                           workosURL: config.workosURL, bootstrap: { try await bootstrap.ensureUser(accessToken: $0, authMethod: $1) })
+                           workosURL: config.workosURL, resuming: resuming,
+                           bootstrap: { try await bootstrap.ensureUser(accessToken: $0, authMethod: $1) })
     }
 
     /// The API as Shortcuts and the extensions call it, outside `TeakBackend`; the Share extension names

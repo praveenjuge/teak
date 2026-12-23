@@ -29,6 +29,8 @@ final class AppServices {
         folderLibrary = LibraryModel(backend: app.backend, spotlight: app.spotlight)
         folders = FoldersModel(backend: app.backend)
         tags = TagsModel(backend: app.backend)
+        // Asked for while the first screen is being built, so the cards come with it.
+        if app.user != nil { home.start() }
         app.onSignedOut = { [unowned self] in self.resetForNextUser() }
     }
 
@@ -38,7 +40,7 @@ final class AppServices {
         tags.reset()
         for library in [home, folderLibrary] {
             library.endSelection()
-            library.clearFilters()
+            library.reset()
         }
         #if os(macOS)
         UserDefaults.standard.removeObject(forKey: MacPreferences.quickCaptureDraftKey)
@@ -82,6 +84,7 @@ struct TeakApp: App {
         Window("Teak", id: "main") { mainWindow }
             .commands { TeakCommands(services: services) }
             .windowResizability(.contentSize)
+            .defaultSize(MainWindow.librarySize)
         #else
         WindowGroup("Teak", id: "main") { mainWindow }
             .commands { TeakCommands(services: services) }

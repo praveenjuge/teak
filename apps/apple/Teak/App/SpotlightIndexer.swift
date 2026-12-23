@@ -30,14 +30,15 @@ actor SpotlightIndexer {
     /// The latest sign-out's delete. Indexing waits for it, so a delete that
     /// finishes late can't erase the next account's cards.
     private var clearing: Task<Void, Never>?
-    private let work: AsyncStream<CardIndex.Changes>.Continuation
+    private let work: AsyncStream<@Sendable () -> CardIndex.Changes>.Continuation
 
     init(session: TeakSession) {
         self.session = session
-        let (stream, work) = AsyncStream.makeStream(of: CardIndex.Changes.self)
+        let (stream, work) = AsyncStream.makeStream(of: (@Sendable () -> CardIndex.Changes).self)
         self.work = work
         Task { [weak self] in
-            for await changes in stream {
+            for await work in stream {
+                let changes = work()
                 await self?.remove(changes.remove)
                 await self?.index(changes.index)
             }
@@ -45,18 +46,18 @@ actor SpotlightIndexer {
     }
 
 
-    nonisolated func apply(_ changes: CardIndex.Changes) {
-        guard !changes.isEmpty else { return }
-        work.yield(changes)
+    /// Works out what a library page changes away from the main thread: a long library has a lot of cards.
+    nonisolated func apply(_ cards: [CardSummary], left: [String], in query: LibraryQuery) {
+        work.yield { CardIndex.changes(cards, left: left, in: query) }
     }
 
     nonisolated func follow(_ card: Card) {
         guard IndexedCard(card) == nil else { return }
-        work.yield(CardIndex.Changes(remove: [card.id]))
+        work.yield { [id = card.id] in CardIndex.Changes(remove: [id]) }
     }
 
     nonisolated func forget(_ id: String) {
-        work.yield(CardIndex.Changes(remove: [id]))
+        work.yield { CardIndex.Changes(remove: [id]) }
     }
 
     func refresh(_ backend: any TeakCaller) async {

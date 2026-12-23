@@ -30,6 +30,7 @@ Steps:
 - **Archive.** Hold a tile → **Archive**: "Archived 1 card" with **Undo**; More › Archive → **Unarchive**: "Returned 1 card to the library".
 - **Bulk.** More › **Select** two ("2 selected"), folder → "Design refs": "Added 2 cards to Design refs"; heart: "Added 2 cards to favorites"; trash button trashes.
 - **Sort.** More › **Shuffle**: new order, **Reshuffle**; **Newest first** restores. **Title A–Z**, **Site**, **Recently updated** and **Recently opened** match the web's order for the same cards.
+- **Window size (Mac).** Resize the library window, quit and reopen: it keeps that size.
 - **Pin.** Hold a tile → **Pin to top**: a "Pinned" row above Home's grid, the card out of the grid; **Unpin** returns it. A search, filter, sort other than Newest or a folder hides the row. A 13th pin: "You can pin up to 12 cards. Unpin one first." Archived and trashed cards offer no pin.
 - **Highlight match.** Search a word only a link's highlight holds: the tile shows "Matched highlight" and the passage.
 - **Folders.** "Design refs" shows 12 cards and its own More menu. "Design links" is `tag:design type:link`. `type:link is:fav` → **Save as smart folder…**: "Saved “…”". Hold a folder → **Rename…** / **Delete** (Undo).
