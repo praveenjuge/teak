@@ -3,6 +3,8 @@
 // case (`delete-card`). Search engines still crawl the old addresses, so each
 // one redirects to the page that replaced it.
 
+import { operationSlug } from "@teak/api/operationSlug";
+
 const METHODS = ["get", "post", "put", "patch", "delete"] as const;
 const OPERATIONS_ROUTE = "/reference/operations";
 
@@ -15,10 +17,6 @@ export interface Redirect {
   status: 301;
   to: string;
 }
-
-/** Blume's page slug: a dash before every capital, all lowercase. */
-export const operationSlug = (operationId: string): string =>
-  operationId.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
 
 const methodPathSlug = (method: string, path: string): string =>
   [method, ...path.split("/").filter(Boolean)]

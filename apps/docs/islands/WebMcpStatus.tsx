@@ -44,7 +44,6 @@ export default function WebMcpStatus() {
       setProbe({ supported: Boolean(modelContext), tools: [] });
       return;
     }
-    // biome-ignore lint/plugin/no-promise-code: island script; Effect stays out of the docs site's JS.
     modelContext
       .getTools()
       .then((tools) => {

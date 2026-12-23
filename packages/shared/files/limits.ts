@@ -1,3 +1,6 @@
+/** In this file, not storage.ts, which imports `effect`, so fileKinds.ts stays plain. */
+export const FILES_UPLOAD_MAX_BYTES = 100 * 1024 * 1024;
+
 export const FILES_EXTRACTED_TEXT_MAX_CHARACTERS = 512 * 1024;
 export const FILES_PDF_TEXT_MAX_PAGES = 500;
 

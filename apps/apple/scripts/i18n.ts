@@ -1,5 +1,4 @@
 import { resolve } from "node:path";
-import { Effect } from "effect";
 import {
   extensionLocaleDir,
   type Locale,
@@ -7,7 +6,7 @@ import {
 } from "../../../packages/i18n/src/locales";
 import {
   type Arguments,
-  nativeCatalogs,
+  loadNativeCatalogs,
   parseNativeMessage,
   position,
   type Segment,
@@ -131,8 +130,8 @@ const xcstrings = (
   return `${json.replaceAll(/^(\s*"(?:[^"\\]|\\.)*"):/gm, "$1 :")}\n`;
 };
 
-const rendered = Effect.gen(function* () {
-  const { messages, arguments: args } = yield* nativeCatalogs(
+export const renderAppleCatalogs = async (): Promise<Map<string, string>> => {
+  const { messages, arguments: args } = await loadNativeCatalogs(
     MESSAGES_DIR,
     "apple"
   );
@@ -250,10 +249,7 @@ const rendered = Effect.gen(function* () {
     );
   }
   return files;
-});
-
-export const renderAppleCatalogs = (): Promise<Map<string, string>> =>
-  Effect.runPromise(rendered);
+};
 
 if (import.meta.main) {
   const files = await renderAppleCatalogs();

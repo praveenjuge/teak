@@ -1,10 +1,10 @@
 // The API guide's operation tables, written from the OpenAPI document so they
-// never drift from it. `scripts/generate-openapi.ts` writes them into
-// content/docs/(developers)/_generated/, which api.mdx includes.
+// never drift from it. `scripts/generate-docs-reference.ts` writes them into
+// the docs site's content, where api.mdx includes them.
 
-import { PUBLIC_API_OPERATIONS } from "@teak/api/contract";
-import { v1Declaration, v1Security } from "@teak/api/httpApi";
-import { operationSlug } from "./referenceRedirects";
+import { PUBLIC_API_OPERATIONS } from "../contract";
+import { v1Declaration, v1Security } from "../httpApi";
+import { operationSlug } from "../operationSlug";
 
 interface OpenApiSpec {
   paths: Record<

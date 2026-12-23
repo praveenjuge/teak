@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
-import { buildPublicApiOpenApi } from "@teak/api/openapi/document";
+import openApi from "@teak/api/openapi.json";
 import { legacyReferenceRedirects } from "./referenceRedirects";
 
-const redirects = legacyReferenceRedirects(buildPublicApiOpenApi());
+const redirects = legacyReferenceRedirects(openApi);
 const target = (from: string) =>
   redirects.find((redirect) => redirect.from === from)?.to;
 

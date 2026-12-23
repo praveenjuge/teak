@@ -1,6 +1,6 @@
 {
-  // The TypeScript Blume doesn't check: lib/ and the build scripts, with Effect's language service (`bun run typecheck`).
-  "extends": ["./tsconfig.json", "../../tsconfig.effect.json"],
+  // The TypeScript Blume doesn't check: lib/ and the build scripts (`bun run typecheck`).
+  "extends": "./tsconfig.json",
   "compilerOptions": {
     "noEmit": true,
     "baseUrl": null,

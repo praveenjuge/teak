@@ -7,8 +7,8 @@
  *   bun scripts/ci/effect-gate.ts --update   lower the baseline to today's counts
  *   bun scripts/ci/effect-gate.ts --files apps/web   list the files behind a workspace's counts
  *
- * What counts, in non-test TypeScript a workspace ships or runs (and the
- * frontmatter of Astro components):
+ * What counts, in non-test TypeScript a workspace ships or runs (the apps in
+ * EFFECT_FREE_APPS aside, which are plain TypeScript on purpose):
  * - async: functions declared `async`
  * - newPromise: `new Promise(...)`
  * - promiseApi: `Promise.all/allSettled/race/any/resolve/reject/withResolvers(...)`
@@ -74,6 +74,15 @@ const PROMISE_API = new Set([
 ]);
 const GLOBAL_OBJECTS = new Set(["globalThis", "self", "window"]);
 
+/**
+ * Apps that import no Effect, so their TypeScript is ordinary Promise code.
+ * `scripts/repo/effect-free-apps.test.ts` keeps Effect out of them.
+ */
+export const EFFECT_FREE_APPS = ["apps/android", "apps/apple", "apps/docs"];
+
+const isEffectFree = (path: string): boolean =>
+  EFFECT_FREE_APPS.some((app) => path === app || path.startsWith(`${app}/`));
+
 const SKIPPED = [
   /(^|\/)__tests__\//,
   /(^|\/)__mocks__\//,
@@ -87,7 +96,8 @@ const SKIPPED = [
 ];
 
 export const counted = (path: string): boolean =>
-  /\.([cm]?tsx?|astro)$/.test(path) &&
+  /\.[cm]?tsx?$/.test(path) &&
+  !isEffectFree(path) &&
   !SKIPPED.some((pattern) => pattern.test(path));
 
 export const zero = (): Counts => ({
@@ -137,26 +147,13 @@ export const allowedLines = (lines: readonly string[]): Set<number> => {
   return allowed;
 };
 
-/**
- * An Astro component's frontmatter, the TypeScript between its `---` fences,
- * with the template blanked so line numbers stay put.
- */
-export const astroFrontmatter = (source: string): string => {
-  const lines = source.split("\n");
-  const end = lines[0]?.trim() === "---" ? lines.indexOf("---", 1) : -1;
-  return lines
-    .map((line, index) => (index > 0 && index < end ? line : ""))
-    .join("\n");
-};
-
 export const countSource = (path: string, text: string): Counts => {
   const counts = zero();
-  const source = path.endsWith(".astro") ? astroFrontmatter(text) : text;
-  const lines = source.split("\n");
+  const lines = text.split("\n");
   const allowed = allowedLines(lines);
   const file = ts.createSourceFile(
     path,
-    source,
+    text,
     ts.ScriptTarget.Latest,
     false,
     path.endsWith("x") ? ts.ScriptKind.TSX : ts.ScriptKind.TS
@@ -232,7 +229,7 @@ const trackedFiles = Effect.fnUntraced(function* (root: string) {
   const lines = yield* spawner.lines(
     ChildProcess.make(
       "git",
-      ["ls-files", "--", "*.ts", "*.tsx", "*.mts", "*.cts", "*.astro"],
+      ["ls-files", "--", "*.ts", "*.tsx", "*.mts", "*.cts"],
       {
         cwd: root,
       }
@@ -243,7 +240,9 @@ const trackedFiles = Effect.fnUntraced(function* (root: string) {
 
 export const scan = Effect.fn("effectGate.scan")(function* (root: string) {
   const fs = yield* FileSystem.FileSystem;
-  const workspaces = workspaceDirectories(root);
+  const workspaces = workspaceDirectories(root).filter(
+    (workspace) => !isEffectFree(workspace)
+  );
   const belongsTo = workspaceOf(workspaces);
   const byFile = new Map<string, Counts>();
   const byWorkspace: Record<string, Counts> = {};
@@ -369,12 +368,7 @@ const BiomeConfig = Schema.Struct({
   ),
 });
 
-const rootIncludes = [
-  "*.{ts,tsx,mts,cts,astro}",
-  ".agents/**",
-  "apps/android/scripts/**",
-  "apps/apple/scripts/**",
-];
+const rootIncludes = ["*.{ts,tsx,mts,cts}", ".agents/**"];
 
 export const bannedWorkspaces = Effect.fnUntraced(function* (root: string) {
   const { plugins } = yield* decodedWith(BiomeConfig)(readJsonc)(

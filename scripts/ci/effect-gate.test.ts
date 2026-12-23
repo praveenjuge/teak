@@ -127,26 +127,16 @@ describe("files", () => {
     expect(counted("apps/web/a.css")).toBe(false);
   });
 
+  test("apps that stay free of Effect aren't counted", () => {
+    expect(counted("apps/docs/scripts/a.ts")).toBe(false);
+    expect(counted("apps/apple/scripts/a.ts")).toBe(false);
+    expect(counted("apps/android/scripts/a.ts")).toBe(false);
+  });
+
   test("a file belongs to the deepest workspace it sits in", () => {
     const of = workspaceOf(["apps/web", "packages/api", "scripts"]);
     expect(of("apps/web/src/a.ts")).toBe("apps/web");
     expect(of("scripts/ci/a.ts")).toBe("scripts");
     expect(of("apps/webby/a.ts")).toBe(".");
-  });
-});
-
-describe("Astro components", () => {
-  test("only the frontmatter is counted, on its own lines", () => {
-    const source = [
-      "---",
-      "const a = await Promise.all([]);",
-      "---",
-      "<script>fetch('/x').then(() => 1)</script>",
-    ].join("\n");
-    expect(countSource("Page.astro", source)).toEqual({
-      ...zero(),
-      promiseApi: 1,
-    });
-    expect(counted("apps/docs/pages/changelog.astro")).toBe(true);
   });
 });

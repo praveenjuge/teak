@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import path from "node:path";
+import { cardTypes } from "@teak/shared/constants";
 import { extractTypeTable } from "blume/components/content/auto-type-table.ts";
-import { CARD_TYPES } from "teak-sdk";
 
 const docsRoot = path.join(import.meta.dir, "..");
 
@@ -34,7 +34,7 @@ describe("API guide create-card table", () => {
       const cardType = (await createCardRows()).find(
         (row) => row.name === "cardType"
       );
-      for (const type of CARD_TYPES) {
+      for (const type of cardTypes) {
         expect(cardType?.description).toContain(`\`${type}\``);
       }
       expect(cardType?.default).toBe("inferred");

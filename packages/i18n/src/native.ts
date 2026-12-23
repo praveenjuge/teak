@@ -212,7 +212,7 @@ export interface NativeCatalogs {
 const readJson = (path: string) =>
   Effect.promise(() => Bun.file(path).json()).pipe(Effect.map(flattenCatalog));
 
-export const nativeCatalogs = (
+const nativeCatalogs = (
   messagesDir: string,
   platform: "apple" | "android"
 ): Effect.Effect<NativeCatalogs, NativeTextRefused> =>

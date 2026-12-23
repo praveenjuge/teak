@@ -1,5 +1,6 @@
 import { Data, Result } from "effect";
-export const FILES_UPLOAD_MAX_BYTES = 100 * 1024 * 1024;
+
+export { FILES_UPLOAD_MAX_BYTES } from "./limits";
 
 export const FILES_SIGNED_URL_MIN_VALIDITY_SECONDS = 7 * 24 * 60 * 60;
 

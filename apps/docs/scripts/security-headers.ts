@@ -1,7 +1,7 @@
+import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { runScript } from "@teak/scripts/lib/runtime";
 import { SITE_HEADERS } from "@teak/shared/siteHeaders";
-import { Console, Effect, FileSystem } from "effect";
+import { htmlFiles, runScript } from "./run-script";
 
 export { SITE_HEADERS } from "@teak/shared/siteHeaders";
 
@@ -124,30 +124,26 @@ export function withSiteHeaders(file: string, preloads: Rule[] = []): string {
     .join("\n")}\n`;
 }
 
-export const writeSiteHeaders = Effect.fn("writeSiteHeaders")(function* (
-  dist: string
-) {
-  const fs = yield* FileSystem.FileSystem;
-  const names = (yield* fs.glob("**/*.html", { root: dist })).sort();
-  const pages = yield* Effect.forEach(names, (name) =>
-    fs.readFileString(path.join(dist, name)).pipe(
-      Effect.map((html) => ({
-        html,
-        path: `/${name.replace(/(^|\/)index\.html$/, "").replace(/\.html$/, "")}`,
-      }))
-    )
+export async function writeSiteHeaders(dist: string): Promise<void> {
+  const pages = await Promise.all(
+    (await htmlFiles(dist)).map(async (name) => ({
+      html: await readFile(path.join(dist, name), "utf8"),
+      path: `/${name.replace(/(^|\/)index\.html$/, "").replace(/\.html$/, "")}`,
+    }))
   );
   const preloads = preloadRules(pages);
   const file = path.join(dist, "_headers");
-  yield* fs.writeFileString(
+  await writeFile(
     file,
-    withSiteHeaders(yield* fs.readFileString(file), preloads)
+    withSiteHeaders(await readFile(file, "utf8"), preloads)
   );
-  yield* Console.log(
+  console.log(
     `Added the site-wide headers and ${preloads.length} Early Hints rules to dist/_headers`
   );
-});
+}
 
 if (import.meta.main) {
-  runScript(writeSiteHeaders(path.join(import.meta.dir, "..", "dist")));
+  await runScript(() =>
+    writeSiteHeaders(path.join(import.meta.dir, "..", "dist"))
+  );
 }

@@ -1,10 +1,10 @@
 import { describe, expect, test } from "bun:test";
-import { PUBLIC_API_OPERATIONS } from "@teak/api/contract";
-import { buildPublicApiOpenApi } from "@teak/api/openapi/document";
+import { PUBLIC_API_OPERATIONS } from "../src/contract";
+import { buildPublicApiOpenApi } from "../src/openapi/document";
 import {
   appOperationsTable,
   publicOperationsTable,
-} from "./apiOperationTables";
+} from "../src/openapi/operationTables";
 
 const spec = buildPublicApiOpenApi();
 const rows = (table: string) =>
