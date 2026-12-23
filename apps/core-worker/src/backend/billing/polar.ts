@@ -1,7 +1,8 @@
 import type { D1Client } from "@effect/sql-d1";
-import { createPolar, type models, webhooks } from "@polar-sh/sdk/2026-10";
-import { Data, Effect, Schema } from "effect";
+import { Clock, Data, Effect, Result, Schema } from "effect";
+import { Base64 } from "effect/encoding";
 import { readSecret, settings } from "../../services/config";
+import { verifyHmacSha256 } from "../../services/crypto";
 import {
   asGlobalFailure,
   type GlobalDatabaseFailed,
@@ -11,73 +12,173 @@ import { decodeRow, encodeDocument, type Row } from "../documents/codec";
 import { globalStore } from "../documents/store";
 import { codecFor, documentTable } from "../documents/tables";
 
-// Polar, as Teak's billing uses it: the API client, and the webhook that
-// mirrors Polar's subscriptions and products into D1 `billing_subscriptions`
-// and `billing_products` for the plan reads (src/backend/account/profile.ts).
+// Polar's webhook: it mirrors Polar's subscriptions and products into D1
+// `billing_subscriptions` and `billing_products` for the plan reads
+// (src/backend/account/profile.ts). The calls Teak makes to Polar are in
+// polarApi.ts.
 
-/** Seconds a Polar call may wait. */
-const POLAR_TIMEOUT_SECONDS = 15;
-
-type Polar = ReturnType<typeof createPolar>;
-type Product = models.Product;
-type Subscription = models.Subscription;
-
-export interface PolarEnv {
-  POLAR_ACCESS_TOKEN?: string;
-  POLAR_SERVER?: string;
+export interface PolarWebhookEnv {
   POLAR_WEBHOOK_SECRET?: string;
 }
-
-export class PolarCallFailed extends Schema.TaggedError<PolarCallFailed>()(
-  "PolarCallFailed",
-  { cause: Schema.Defect() }
-) {}
 
 /** Polar's webhook couldn't be mirrored into D1. */
 export class PolarMirrorFailed extends Data.TaggedError("PolarMirrorFailed")<{
   readonly message: string;
 }> {}
 
-/** `polarApi`: the Polar API, or null without an access token. */
-const polarApi = (env: PolarEnv): Polar | null => {
-  const accessToken = readSecret(env, settings.polarAccessToken);
-  return accessToken
-    ? createPolar({
-        accessToken,
-        environment:
-          env.POLAR_SERVER === "production" ? "production" : "sandbox",
-        timeout: POLAR_TIMEOUT_SECONDS,
-        eventQueue: null,
-      })
-    : null;
-};
+const Text = Schema.optional(Schema.NullOr(Schema.String));
+const Count = Schema.optional(Schema.NullOr(Schema.Number));
+const Flag = Schema.optional(Schema.NullOr(Schema.Boolean));
+const Json = Schema.optional(Schema.Unknown);
+const Fields = Schema.Record(Schema.String, Schema.Unknown);
 
-/**
- * One call on the Polar API (`requirePolarApi`), failing with
- * `PolarCallFailed` for what it threw or a missing access token.
- */
-export const polarCall = <T>(
-  env: PolarEnv,
-  call: (api: Polar) => PromiseLike<T>
-): Effect.Effect<T, PolarCallFailed> =>
-  Effect.suspend(() => {
-    const api = polarApi(env);
-    return api
-      ? Effect.tryPromise({
-          try: () => call(api),
-          catch: (cause) => new PolarCallFailed({ cause }),
+// What the mirror reads of Polar's payloads. Only what a D1 row can't do
+// without is required: a field Polar drops or leaves out must not stop a
+// subscription from being stored.
+const Subscription = Schema.Struct({
+  id: Schema.String,
+  customer_id: Schema.String,
+  created_at: Schema.String,
+  modified_at: Text,
+  product_id: Schema.String,
+  checkout_id: Text,
+  amount: Count,
+  currency: Text,
+  recurring_interval: Text,
+  recurring_interval_count: Count,
+  status: Schema.String,
+  current_period_start: Schema.String,
+  current_period_end: Text,
+  cancel_at_period_end: Schema.Boolean,
+  customer_cancellation_reason: Text,
+  customer_cancellation_comment: Text,
+  started_at: Text,
+  ended_at: Text,
+  metadata: Fields,
+  discount_id: Text,
+  canceled_at: Text,
+  ends_at: Text,
+  trial_start: Text,
+  trial_end: Text,
+  seats: Count,
+  custom_field_data: Json,
+});
+type Subscription = typeof Subscription.Type;
+
+const ProductPrice = Schema.Struct({
+  id: Schema.String,
+  product_id: Text,
+  amount_type: Text,
+  is_archived: Flag,
+  created_at: Text,
+  modified_at: Text,
+  source: Text,
+  price_currency: Text,
+  price_amount: Count,
+  minimum_amount: Count,
+  maximum_amount: Count,
+  preset_amount: Count,
+  seat_tiers: Schema.optional(
+    Schema.NullOr(
+      Schema.Struct({
+        tiers: Schema.Array(
+          Schema.Struct({
+            min_seats: Count,
+            max_seats: Count,
+            price_per_seat: Count,
+          })
+        ),
+      })
+    )
+  ),
+  unit_amount: Json,
+  cap_amount: Count,
+  meter_id: Text,
+  meter: Json,
+});
+type ProductPrice = typeof ProductPrice.Type;
+
+const Product = Schema.Struct({
+  id: Schema.String,
+  organization_id: Schema.String,
+  name: Schema.String,
+  description: Text,
+  is_recurring: Schema.Boolean,
+  is_archived: Schema.Boolean,
+  created_at: Schema.String,
+  modified_at: Text,
+  recurring_interval: Text,
+  recurring_interval_count: Count,
+  metadata: Json,
+  trial_interval: Text,
+  trial_interval_count: Count,
+  prices: Schema.Array(ProductPrice),
+  medias: Schema.Array(
+    Schema.Struct({
+      id: Schema.String,
+      organization_id: Text,
+      name: Text,
+      path: Text,
+      mime_type: Text,
+      size: Count,
+      storage_version: Text,
+      checksum_etag: Text,
+      checksum_sha256_base64: Text,
+      checksum_sha256_hex: Text,
+      created_at: Text,
+      last_modified_at: Text,
+      version: Text,
+      is_uploaded: Flag,
+      size_readable: Text,
+      public_url: Text,
+    })
+  ),
+  benefits: Schema.optional(
+    Schema.Array(
+      Schema.Struct({
+        id: Schema.String,
+        created_at: Text,
+        modified_at: Text,
+        type: Text,
+        description: Text,
+        selectable: Flag,
+        deletable: Flag,
+        organization_id: Text,
+        metadata: Json,
+        properties: Json,
+      })
+    )
+  ),
+});
+type Product = typeof Product.Type;
+
+const Customer = Schema.Struct({ external_id: Text, metadata: Fields });
+
+const WebhookEvent = Schema.fromJsonString(
+  Schema.Struct({ type: Json, data: Json })
+);
+
+/** Reads part of a signed payload; Polar sends a refused one again. */
+const readPayload = <A, I>(
+  what: string,
+  schema: Schema.Codec<A, I>,
+  payload: unknown
+): Effect.Effect<A, PolarMirrorFailed> =>
+  Schema.decodeUnknownEffect(schema)(payload).pipe(
+    Effect.mapError(
+      (error) =>
+        new PolarMirrorFailed({
+          message: `unreadable ${what}: ${error.message}`,
         })
-      : Effect.fail(
-          new PolarCallFailed({ cause: new Error("polar_not_configured") })
-        );
-  }).pipe(Effect.withSpan("Polar.call"));
+    )
+  );
 
 // Polar's API is snake_case with date-times as strings; the D1 mirror keeps
 // the camelCase fields and `toISOString` dates the 0.x SDK stored.
 const iso = (date: string | null | undefined) =>
   date ? new Date(date).toISOString() : null;
 
-export const subscriptionRow = (subscription: Subscription) => ({
+const subscriptionRow = (subscription: Subscription) => ({
   id: subscription.id,
   customerId: subscription.customer_id,
   createdAt: iso(subscription.created_at),
@@ -105,8 +206,6 @@ export const subscriptionRow = (subscription: Subscription) => ({
   seats: subscription.seats ?? null,
   customFieldData: subscription.custom_field_data,
 });
-
-type ProductPrice = Product["prices"][number];
 
 const priceRow = (product: Product, price: ProductPrice) => {
   const base = {
@@ -159,7 +258,7 @@ const priceRow = (product: Product, price: ProductPrice) => {
   }
 };
 
-export const productRow = (product: Product) => ({
+const productRow = (product: Product) => ({
   id: product.id,
   organizationId: product.organization_id,
   name: product.name,
@@ -217,7 +316,7 @@ type PolarTable = "polar:subscriptions" | "polar:products";
  * unless it is newer (by `modifiedAt`), so a late webhook can't undo a
  * later one.
  */
-export const upsertPolarRow = Effect.fn("polar.upsertRow")(function* (
+const upsertPolarRow = Effect.fn("polar.upsertRow")(function* (
   sql: D1Client.D1Client,
   table: PolarTable,
   document: Record<string, unknown>
@@ -264,52 +363,66 @@ export interface PolarAccountEvent {
  * `polarCustomerOwnerId`: the Teak user a Polar customer belongs to, from its
  * metadata, else its external ID.
  */
-const customerOwnerId = (customer: {
-  external_id?: string | null;
-  metadata: Record<string, unknown>;
-}): string | undefined => {
+const customerOwnerId = (
+  customer: typeof Customer.Type
+): string | undefined => {
   const fromMetadata = customer.metadata.userId;
   return typeof fromMetadata === "string"
     ? fromMetadata
     : (customer.external_id ?? undefined);
 };
 
-type WebhookEvent = Awaited<ReturnType<typeof webhooks.validateEvent>>;
+const TOLERANCE_SECONDS = 300;
 
-const UNSIGNED_WEBHOOK = /missing required headers/i;
-
-const verifiedEvent = (
-  body: string,
-  headers: Record<string, string>,
-  secret: string
-): Effect.Effect<WebhookEvent | Response> =>
-  Effect.tryPromise({
-    try: () => webhooks.validateEvent(body, headers, secret),
-    catch: (error): unknown => error,
-  }).pipe(
-    Effect.catch((error) => {
-      if (error instanceof webhooks.PolarWebhookVerificationError) {
-        // A request without the signature headers isn't from Polar; a bad
-        // signature may be a rotated secret, so that one stays an error.
-        const log = UNSIGNED_WEBHOOK.test(error.message)
-          ? Effect.logWarning
-          : Effect.logError;
-        return Effect.as(
-          log("[polar] webhook verification failed", error.message),
-          new Response("Forbidden", { status: 403 })
-        );
-      }
-      if (error instanceof webhooks.PolarWebhookUnknownTypeError) {
-        // Signed, but newer than this SDK's API version: acknowledge it so
-        // Polar doesn't retry, as for any event Teak doesn't mirror.
-        return Effect.as(
-          Effect.logWarning("[polar] unknown webhook type", error.eventType),
-          new Response("Accepted", { status: 202 })
-        );
-      }
-      return Effect.die(error);
-    })
+/** Unpadded base64 is read too, as secrets are often copied without `=`. */
+const base64Bytes = (value: string): Uint8Array | undefined =>
+  Result.getOrUndefined(
+    Base64.decode(value.padEnd(Math.ceil(value.length / 4) * 4, "="))
   );
+
+/** Polar signs with the secret's own bytes, or those its base64 stands for. */
+const signingKeys = (secret: string): (string | Uint8Array)[] => {
+  const decoded = base64Bytes(secret.replace(/^whsec_/, ""));
+  return decoded?.length ? [secret, decoded] : [secret];
+};
+
+/**
+ * Why a request isn't a webhook Polar just signed, or null when it is
+ * (Standard Webhooks: an HMAC over `<id>.<timestamp>.<body>`, at most five
+ * minutes old, in any of the header's space-separated `v1,<base64>`).
+ */
+const signatureProblem = Effect.fnUntraced(function* (
+  body: string,
+  headers: Headers,
+  secret: string
+) {
+  const id = headers.get("webhook-id");
+  const sentAt = headers.get("webhook-timestamp");
+  const signatures = headers.get("webhook-signature");
+  if (!(id && sentAt && signatures)) {
+    return "unsigned" as const;
+  }
+  const timestamp = Number(sentAt);
+  const age = (yield* Clock.currentTimeMillis) / 1000 - timestamp;
+  // Also refuses a timestamp that isn't a number.
+  if (!(Math.abs(age) <= TOLERANCE_SECONDS)) {
+    return "timestamp too old or too new" as const;
+  }
+  const signed = `${id}.${Math.floor(timestamp)}.${body}`;
+  for (const signature of signatures.split(" ")) {
+    const [version, value] = signature.split(",", 2);
+    const tag = version === "v1" && value ? base64Bytes(value) : undefined;
+    if (!tag) {
+      continue;
+    }
+    for (const key of signingKeys(secret)) {
+      if (yield* verifyHmacSha256(key, tag, signed)) {
+        return null;
+      }
+    }
+  }
+  return "no matching signature" as const;
+});
 
 /**
  * `POST /polar/events`, as the component's `registerRoutes` answers it: a
@@ -319,7 +432,7 @@ const verifiedEvent = (
  */
 export const polarWebhook = Effect.fn("polar.webhook")(function* <E>(
   request: Request,
-  env: PolarEnv & { GLOBAL_DB: D1Database },
+  env: PolarWebhookEnv & { GLOBAL_DB: D1Database },
   onAccountEvent: (event: PolarAccountEvent) => Effect.Effect<void, E>
 ): Effect.fn.Return<Response, E | GlobalDatabaseFailed | PolarMirrorFailed> {
   const webhookSecret = readSecret(env, settings.polarWebhookSecret);
@@ -327,39 +440,47 @@ export const polarWebhook = Effect.fn("polar.webhook")(function* <E>(
     return new Response("Not found", { status: 404 });
   }
   const body = yield* Effect.promise(() => request.text());
-  const event = yield* verifiedEvent(
-    body,
-    Object.fromEntries(request.headers.entries()),
-    webhookSecret
-  );
-  if (event instanceof Response) {
-    return event;
+  const problem = yield* signatureProblem(body, request.headers, webhookSecret);
+  if (problem) {
+    // A request without the signature headers isn't from Polar; a bad
+    // signature may be a rotated secret, so that one stays an error.
+    const log = problem === "unsigned" ? Effect.logWarning : Effect.logError;
+    yield* log("[polar] webhook verification failed", problem);
+    return new Response("Forbidden", { status: 403 });
   }
+  const { data, type } = yield* readPayload("event", WebhookEvent, body);
   const sql = globalSqlClient(env.GLOBAL_DB);
-  switch (event.type) {
+  switch (type) {
     case "subscription.created":
     case "subscription.updated":
       yield* upsertPolarRow(
         sql,
         "polar:subscriptions",
-        subscriptionRow(event.data)
+        subscriptionRow(yield* readPayload(type, Subscription, data))
       );
       break;
     case "product.created":
     case "product.updated":
-      yield* upsertPolarRow(sql, "polar:products", productRow(event.data));
+      yield* upsertPolarRow(
+        sql,
+        "polar:products",
+        productRow(yield* readPayload(type, Product, data))
+      );
       break;
     default:
+      // Every other event is acknowledged, so Polar doesn't send it again.
       break;
   }
-  if (
-    event.type === "subscription.created" ||
-    event.type === "subscription.revoked"
-  ) {
-    const teakUserId = customerOwnerId(event.data.customer);
+  if (type === "subscription.created" || type === "subscription.revoked") {
+    const { customer } = yield* readPayload(
+      type,
+      Schema.Struct({ customer: Customer }),
+      data
+    );
+    const teakUserId = customerOwnerId(customer);
     if (teakUserId) {
       yield* onAccountEvent(
-        event.type === "subscription.created"
+        type === "subscription.created"
           ? { event: "checkout_completed", plan: "pro", teakUserId }
           : { event: "subscription_ended", plan: "free", teakUserId }
       );

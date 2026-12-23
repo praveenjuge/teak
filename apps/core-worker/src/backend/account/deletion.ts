@@ -7,7 +7,7 @@ import { WORKOS_USER_ID } from "@teak/shared/workosIds";
 import { Effect, Schema } from "effect";
 import { asGlobalFailure } from "../../services/globalDatabase";
 import { causeMessage } from "../background/causeMessage";
-import { polarCall } from "../billing/polar";
+import { deletePolarCustomer } from "../billing/polarApi";
 import { cardStorageObjectKeys } from "../cards/deleteCard";
 import { DOCUMENT_TABLES } from "../documents/tables";
 import { listKeysByStatus, revokeKey } from "../global/apiKeys";
@@ -236,15 +236,7 @@ const accessAndBilling = Effect.fn("accountDeletion.accessAndBilling")(
       }>`SELECT id FROM billing_customers WHERE user_id = ${teakUserId} LIMIT 1`
     );
     if (customer) {
-      yield* polarCall(deps.env, (api) =>
-        api.customers.delete(customer.id, { anonymize: true })
-      ).pipe(
-        Effect.catchIf(
-          (failed) =>
-            (failed.cause as { statusCode?: number }).statusCode === 404,
-          () => Effect.void
-        )
-      );
+      yield* deletePolarCustomer(deps.env, customer.id, { anonymize: true });
     }
   }
 );

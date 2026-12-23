@@ -52,7 +52,10 @@ export const sha256Hex = (
 // key object, so reusing the object skips the import next time.
 const hmacKeys = new Map<string, Mac.Key<typeof Mac.hmacSha256>>();
 
-const hmacKey = (secret: string) => {
+const hmacKey = (secret: string | Uint8Array) => {
+  if (typeof secret !== "string") {
+    return Effect.orDie(Mac.key(Mac.hmacSha256, secret));
+  }
   const cached = hmacKeys.get(secret);
   if (cached) {
     return Effect.succeed(cached);
@@ -84,7 +87,7 @@ export const hmacSha256Hex = (
 
 /** Checks an HMAC-SHA-256 tag in constant time; a wrong length is false. */
 export const verifyHmacSha256 = (
-  secret: string,
+  secret: string | Uint8Array,
   tag: Uint8Array,
   message: string | Uint8Array
 ): Effect.Effect<boolean> =>

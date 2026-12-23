@@ -19,7 +19,6 @@
     "@effect/sql-d1": "4.2.1",
     "@effect/sql-sqlite-do": "4.2.1",
     "@mozilla/readability": "^0.6.0",
-    "@polar-sh/sdk": "catalog:",
     "@teak/api": "workspace:*",
     "@teak/i18n": "workspace:*",
     "@teak/shared": "workspace:*",

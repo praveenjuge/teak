@@ -349,6 +349,23 @@ describe("Billing", () => {
     })
   );
 
+  it.live("a checkout answer without a link fails, and is reported", () =>
+    Effect.gen(function* () {
+      fakePolar({
+        "POST /v1/customers/": () => json({ id: "cus_new" }, 201),
+        "POST /v1/checkouts/": () => json({ id: "chk_1" }, 201),
+      });
+      const unread = yield* writeApp(
+        world,
+        "billing:createCheckoutLink",
+        { productId: PRO },
+        { env: polarEnv }
+      );
+      expect(unread.status).toBe(500);
+      expect(JSON.stringify(outbox())).toContain("checkout_failed");
+    })
+  );
+
   it.live(
     "the billing portal opens a customer session for the subscription's customer",
     () =>

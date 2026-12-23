@@ -7,7 +7,12 @@ import { Cause, Effect, Schema } from "effect";
 import { readSetting, settings } from "../../services/config";
 import { asGlobalFailure } from "../../services/globalDatabase";
 import { causeMessage, thrownBy } from "../background/causeMessage";
-import { polarCall } from "../billing/polar";
+import {
+  createPolarCheckout,
+  createPolarCustomer,
+  createPolarPortal,
+  deletePolarCustomer,
+} from "../billing/polarApi";
 import { appBaseUrl } from "../reads/appUrl";
 import { appError, refuse } from "../writes/context";
 import { queueBackendEvent } from "../writes/outbox";
@@ -53,12 +58,6 @@ const planReturnUrls = (ctx: AccountContext) => {
   );
   return { return_url: returnUrl, success_url: successUrl };
 };
-
-/** One call on the Polar client, failing with what it threw. */
-const polar = <T>(
-  ctx: AccountContext,
-  call: Parameters<typeof polarCall<T>>[1]
-) => polarCall(ctx.env, call);
 
 const billingEnabled = (ctx: AccountContext) =>
   billingDisabled(ctx)
@@ -106,22 +105,20 @@ const ensurePolarCustomer = Effect.fn("billing.ensureCustomer")(function* (
   if (existing) {
     return existing.id;
   }
-  const created = yield* polar(ctx, (api) =>
-    api.customers.create(customerIdentity(ctx, user))
+  const createdId = yield* createPolarCustomer(
+    ctx.env,
+    customerIdentity(ctx, user)
   );
-  if (!created.id) {
-    return yield* Effect.die(new Error("Customer not created"));
-  }
   const { sql } = ctx.global;
   yield* asGlobalFailure(
-    sql`INSERT INTO billing_customers ${sql.insert({ id: created.id, user_id: user.teakUserId })} ON CONFLICT DO NOTHING`
+    sql`INSERT INTO billing_customers ${sql.insert({ id: createdId, user_id: user.teakUserId })} ON CONFLICT DO NOTHING`
   );
   const stored = yield* customerRow(ctx, user.teakUserId);
   if (!stored) {
     return yield* Effect.die(new Error("Customer not stored"));
   }
-  if (stored.id !== created.id) {
-    yield* polar(ctx, (api) => api.customers.delete(created.id)).pipe(
+  if (stored.id !== createdId) {
+    yield* deletePolarCustomer(ctx.env, createdId).pipe(
       Effect.catch((failed) =>
         Effect.logError("[billing] duplicate customer not deleted", {
           error: causeMessage(Cause.fail(failed)),
@@ -143,15 +140,12 @@ export const BILLING_WRITES: AccountWrites = {
           return yield* Effect.fail(appError("Invalid product"));
         }
         const customerId = yield* ensurePolarCustomer(ctx, user);
-        const checkout = yield* polar(ctx, (api) =>
-          api.checkouts.create({
-            products: [productId],
-            allow_discount_codes: true,
-            customer_id: customerId,
-            ...planReturnUrls(ctx),
-          })
-        );
-        return checkout.url;
+        return yield* createPolarCheckout(ctx.env, {
+          products: [productId],
+          allow_discount_codes: true,
+          customer_id: customerId,
+          ...planReturnUrls(ctx),
+        });
       }).pipe(
         Effect.tapCause((cause) =>
           ctx.writing((w) =>
@@ -173,16 +167,14 @@ export const BILLING_WRITES: AccountWrites = {
         if (!subscription?.customerId) {
           return yield* Effect.fail(appError("No active subscription found"));
         }
-        const session = yield* polar(ctx, (api) =>
-          api.customerSessions.create({
-            customer_id: subscription.customerId,
-            return_url: planReturnUrls(ctx).return_url,
-          })
-        );
+        const portalUrl = yield* createPolarPortal(ctx.env, {
+          customer_id: subscription.customerId,
+          return_url: planReturnUrls(ctx).return_url,
+        });
         yield* ctx.writing((w) =>
           queueBackendEvent(w, "billing_portal_opened", user.teakUserId, {})
         );
-        return session.customer_portal_url;
+        return portalUrl;
       }).pipe(
         Effect.tapCause((cause) =>
           Effect.logError("[billing] portal failed", {
