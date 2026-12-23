@@ -42,7 +42,7 @@ export function cardModalFrameClass(
   return cn(
     "fixed top-1/2 left-1/2 flex -translate-x-1/2 -translate-y-1/2 flex-col outline-none",
     // Opens with an animation and closes at once.
-    "data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-open:duration-150",
+    "data-open:animate-in data-open:fade-in data-open:zoom-in-95 data-open:duration-150",
     "max-md:data-open:slide-in-from-bottom max-md:data-open:zoom-in-100 max-md:top-auto max-md:bottom-0 max-md:left-0 max-md:h-[94dvh] max-md:w-full max-md:translate-x-0 max-md:translate-y-0",
     stage === "media" &&
       "md:h-[min(56rem,calc(100dvh-4rem))] md:w-[min(82rem,calc(100vw-8rem))]",
@@ -68,7 +68,7 @@ export const CARD_MODAL_SURFACE_CLASS =
   "relative flex min-h-0 w-full flex-1 flex-col overflow-hidden rounded-2xl border bg-background shadow-2xl max-md:rounded-b-none max-md:border-x-0 max-md:border-b-0";
 
 export const CARD_MODAL_OVERLAY_CLASS =
-  "data-open:animate-in data-open:fade-in-0 data-open:duration-150 fixed inset-0 bg-black/50 dark:bg-black/80";
+  "data-open:animate-in data-open:fade-in data-open:duration-150 fixed inset-0 bg-black/50 dark:bg-black/80";
 
 export function openOriginStyle(
   origin: { x: number; y: number } | undefined,

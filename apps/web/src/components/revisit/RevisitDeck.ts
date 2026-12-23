@@ -322,7 +322,7 @@ const topCard = (
           .key(`leaving-${leaving.card.id}`)
           .attr("aria-hidden", "true")
           .class(
-            "fade-out-0 animate-out fill-mode-forwards pointer-events-none absolute inset-x-0 top-0 z-10 flex justify-center duration-180",
+            "fade-out animate-out fill-mode-forwards pointer-events-none absolute inset-x-0 top-0 z-10 flex justify-center duration-180",
             leaving.move === "archive"
               ? "motion-safe:slide-out-to-left-24"
               : "motion-safe:slide-out-to-right-24"
@@ -332,7 +332,7 @@ const topCard = (
       h.div
         .key(card.id)
         .class(
-          "fade-in-0 animate-in not-data-dragging:transition-transform flex w-full touch-pan-y justify-center duration-200 select-none motion-reduce:transition-none",
+          "fade-in animate-in not-data-dragging:transition-transform flex w-full touch-pan-y justify-center duration-200 select-none motion-reduce:transition-none",
           model.undone
             ? "motion-safe:slide-in-from-left-24"
             : "motion-safe:slide-in-from-bottom-2"

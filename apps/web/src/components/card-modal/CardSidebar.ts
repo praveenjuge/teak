@@ -152,7 +152,7 @@ export const CardSidebar = Html.component({
               h.div
                 .attr("data-testid", "pinned-card-actions")
                 .class(
-                  "fade-in-0 slide-in-from-top-1 animate-in border-border/60 bg-background/95 flex items-center gap-1 border-b px-5 py-2 backdrop-blur duration-150"
+                  "fade-in slide-in-from-top-1 animate-in border-border/60 bg-background/95 flex items-center gap-1 border-b px-5 py-2 backdrop-blur duration-150"
                 )
                 .children(
                   primaryButton(h, shown, press, "compact"),

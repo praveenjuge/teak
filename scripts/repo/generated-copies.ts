@@ -73,7 +73,7 @@ const GROUPS = {
   raycast: Effect.fnUntraced(function* () {
     return new Map([
       [TEAK_CARD_LINKS_PATH, yield* renderTeakCardLinks()],
-      [RAYCAST_TABLES_PATH, yield* renderRaycastTables()],
+      [RAYCAST_TABLES_PATH, renderRaycastTables()],
     ]);
   }),
   "self-host": Effect.fnUntraced(function* () {

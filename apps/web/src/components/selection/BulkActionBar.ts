@@ -371,7 +371,7 @@ export const BulkActionBar = Html.component({
     const p = contents(h.props, h.reads.i18n);
     return h.div
       .class(
-        "fade-in-0 animate-in bg-background fixed top-0 right-0 left-(--teak-content-left) z-50 border-b pt-[env(safe-area-inset-top)] transition-[left] duration-150 ease-out"
+        "fade-in animate-in bg-background fixed top-0 right-0 left-(--teak-content-left) z-50 border-b pt-[env(safe-area-inset-top)] transition-[left] duration-150 ease-out"
       )
       .children(
         h.div

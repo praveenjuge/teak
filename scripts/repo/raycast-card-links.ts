@@ -6,8 +6,8 @@
  * Raycast Store as it is.
  */
 import { resolve } from "node:path";
-import { Effect, FileSystem } from "effect";
-import { format } from "prettier";
+import { Data, Effect, FileSystem, Stream } from "effect";
+import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
 export const CARD_LINKS_SOURCE_PATH = resolve(
   import.meta.dir,
@@ -22,14 +22,50 @@ const HEADER = [
   "",
 ].join("\n");
 
-/** Prettier, with its defaults: Raycast's `ray lint` checks them. */
-export const prettier = (source: string) =>
-  Effect.promise(() => format(source, { parser: "typescript" }));
+export class BunFmtFailed extends Data.TaggedError("BunFmtFailed")<{
+  readonly message: string;
+}> {}
+
+/**
+ * Raycast's `ray lint` checks Prettier's formatting with its defaults, which
+ * are also `bun fmt`'s. The two differ on a few constructs, so run
+ * `bun run --cwd apps/raycast lint` after changing cardLinks.ts.
+ */
+const bunFmt = Effect.fnUntraced(function* (source: string) {
+  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+  const handle = yield* spawner.spawn(
+    ChildProcess.make(
+      process.execPath,
+      [
+        "fmt",
+        "--no-script",
+        "--no-config",
+        "--no-editorconfig",
+        `--stdin-filepath=${TEAK_CARD_LINKS_PATH}`,
+      ],
+      { stdin: Stream.make(new TextEncoder().encode(source)) }
+    )
+  );
+  const [stdout, stderr, exitCode] = yield* Effect.all(
+    [
+      Stream.mkString(Stream.decodeText(handle.stdout)),
+      Stream.mkString(Stream.decodeText(handle.stderr)),
+      handle.exitCode,
+    ],
+    { concurrency: "unbounded" }
+  );
+  if (exitCode !== 0) {
+    return yield* new BunFmtFailed({
+      message: `bun fmt couldn't format ${TEAK_CARD_LINKS_PATH}: ${stderr}`,
+    });
+  }
+  return stdout;
+}, Effect.scoped);
 
 export const renderTeakCardLinks = Effect.fn("renderTeakCardLinks")(
   function* () {
     const fs = yield* FileSystem.FileSystem;
     const source = yield* fs.readFileString(CARD_LINKS_SOURCE_PATH);
-    return yield* prettier(`${HEADER}${source}`);
+    return yield* bunFmt(`${HEADER}${source}`);
   }
 );

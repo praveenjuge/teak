@@ -5,5 +5,5 @@ or {
   `agent.act($args)`,
   `agent.assert($args)`
 } as $step where {
-  register_diagnostic(span=$step, message="Only the explore suite has a model. Use a locator or an exact expect assertion.", severity="error")
+  register_diagnostic(span=$step, message="No suite has a model. Use a locator or an exact expect assertion.", severity="error")
 }

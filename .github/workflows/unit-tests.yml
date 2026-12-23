@@ -21,7 +21,6 @@ jobs:
     permissions:
       actions: read
       contents: read
-      pull-requests: read
     outputs:
       apple: ${{ steps.filter.outputs.apple }}
       android: ${{ steps.filter.outputs.android }}
@@ -51,40 +50,27 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: bun --no-env-file scripts/ci/last-passing-commit.ts
+      # A pull request's checkout is it merged into its base, so the first
+      # parent is the base. A diff that fails counts as a change.
       - id: filter
-        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
-        with:
-          base: ${{ steps.base.outputs.sha || github.event.before }}
-          filters: |
-            ci: &ci
-              - .github/workflows/unit-tests.yml
-            fixtures: &fixtures
-              - packages/shared/__tests__/fixtures/**
-            apple:
-              - *ci
-              - *fixtures
-              - apps/apple/**
-            android:
-              - *ci
-              - *fixtures
-              - apps/android/**
-              - .github/actions/setup-android-sdk/**
-              # The app's version comes from the root package.json.
-              - package.json
-            renderer:
-              - *ci
-              - apps/core-worker/container/**
-              - scripts/ci/renderer.ts
-              - .github/actions/setup-bun/**
-            docs:
-              - *ci
-              - apps/docs/**
-              - packages/shared/**
-              - packages/sdk/**
-              - .agents/skills/**
-              - package.json
-              - bun.lock
-              - .github/actions/setup-bun/**
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || steps.base.outputs.sha || github.event.before }}
+        run: |
+          changed() {
+            local job=$1
+            shift
+            if git diff --quiet "$BASE" HEAD -- .github/workflows/unit-tests.yml "$@"; then
+              echo "$job=false"
+            else
+              echo "$job=true"
+            fi | tee -a "$GITHUB_OUTPUT"
+          }
+          fixtures=packages/shared/__tests__/fixtures
+          changed apple "$fixtures" apps/apple
+          # The Android app's version comes from the root package.json.
+          changed android "$fixtures" apps/android .github/actions/setup-android-sdk package.json
+          changed renderer apps/core-worker/container scripts/ci/renderer.ts .github/actions/setup-bun
+          changed docs apps/docs packages/shared packages/sdk .agents/skills package.json bun.lock .github/actions/setup-bun
 
   test:
     runs-on: ubuntu-latest

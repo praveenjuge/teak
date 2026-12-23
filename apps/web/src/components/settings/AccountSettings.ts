@@ -44,7 +44,7 @@ import { settingsFooter } from "./settingsFooter";
 import { ids, type Section, sectionTile } from "./settingsLinks";
 import { settingsPage } from "./settingsView";
 
-const LOADED = "fade-in-0 animate-in duration-300";
+const LOADED = "fade-in animate-in duration-300";
 const ACTIVE_EXPORT = new Set(["pending", "running"]);
 
 const Sessions = sharePages("AccountSessions", {

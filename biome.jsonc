@@ -31,10 +31,7 @@
     },
     {
       "path": "./scripts/lint/no-e2e-agent.grit",
-      "includes": [
-        "**/packages/tests/src/**",
-        "!**/packages/tests/src/explore/**"
-      ]
+      "includes": ["**/packages/tests/src/**"]
     },
     {
       "path": "./scripts/lint/no-e2e-guesswork.grit",

@@ -1,4 +1,3 @@
-import { github } from "@e2e-dev/github";
 import type { E2EConfig } from "e2e";
 
 export const suiteConfig = (
@@ -12,6 +11,6 @@ export const suiteConfig = (
   trace: "retain-on-failure",
   video: "retain-on-failure",
   output: `.e2e/${suite}`,
-  reporters: ["list", "junit", "markdown", github({ key: suite })],
+  reporters: ["list", "junit", "markdown"],
   ...overrides,
 });

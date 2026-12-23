@@ -21,7 +21,6 @@
     "@workos/emulate": "0.21.0",
     "effect": "catalog:",
     "playwright-core": "catalog:",
-    "prettier": "3.8.1",
     "teak-sdk": "workspace:*",
     "wrangler": "catalog:"
   },

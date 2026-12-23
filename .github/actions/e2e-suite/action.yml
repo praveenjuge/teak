@@ -13,10 +13,6 @@ inputs:
     description: Arguments for the script. xargs splits them like a shell, honoring quotes such as --grep "ten warm", without expanding globs or running anything in them.
     required: false
     default: ""
-  token:
-    description: A GitHub token. With it, the e2e reporter comments on the pull request; without it, it writes only the job summary.
-    required: false
-    default: ""
   artifact:
     description: The results artifact's name.
     required: true
@@ -39,14 +35,21 @@ runs:
       shell: bash
       env:
         ARGS: ${{ inputs.args }}
-        GITHUB_TOKEN: ${{ inputs.token }}
         SCRIPT: ${{ inputs.script }}
       run: |
+        touch "$RUNNER_TEMP/e2e-suite-started"
         if [ -z "$ARGS" ]; then
           bun run --cwd packages/tests "$SCRIPT"
         else
           printf '%s' "$ARGS" | xargs bun run --cwd packages/tests "$SCRIPT"
         fi
+    # A job can run several suites, so only the reports this run wrote.
+    - name: Add the reports to the job summary
+      if: ${{ !cancelled() }}
+      shell: bash
+      run: |
+        find packages/tests/.e2e -mindepth 2 -maxdepth 2 -name summary.md \
+          -newer "$RUNNER_TEMP/e2e-suite-started" -exec cat {} + >> "$GITHUB_STEP_SUMMARY" || true
     - if: ${{ !cancelled() }}
       uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
       with:

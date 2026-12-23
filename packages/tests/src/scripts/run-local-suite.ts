@@ -6,9 +6,7 @@ import { runScript } from "@teak/scripts/lib/runtime";
 // `bun run e2e`: starts this checkout's local stack (scripts/dev/local-stack),
 // warms it up while it builds the browser extension, runs the Chromium,
 // extension and WebKit suites (or the e2e arguments given), and stops it.
-// `bun run e2e:stack` (`stack`) only runs the stack. `bun run e2e:explore`
-// (`explore`) runs `e2e explore` on it instead, signed in as the explorer
-// (e2e.explore.config.ts), with any further arguments.
+// `bun run e2e:stack` (`stack`) only runs the stack.
 import { Console, Effect } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { buildExtension } from "../config/extension";
@@ -31,29 +29,13 @@ if (!existsSync(CHROMIUM_HISTORY)) {
     JSON.stringify({ schemaVersion: "timings-1", files })
   );
 }
-const mode = process.argv[2];
-const stackOnly = mode === "stack";
-const exploring = mode === "explore";
+const stackOnly = process.argv[2] === "stack";
 // `bun run e2e -- --grep x` may pass the separator through.
 const e2eArgs = stackOnly
   ? []
-  : process.argv
-      .slice(exploring ? 3 : 2)
-      .filter((arg, index) => index > 0 || arg !== "--");
+  : process.argv.slice(2).filter((arg, index) => index > 0 || arg !== "--");
 
 const suiteRuns = (): string[][] => {
-  if (exploring) {
-    return [
-      [
-        "explore",
-        "--config",
-        "e2e.explore.config.ts",
-        "--session",
-        "explorer",
-        ...e2eArgs,
-      ],
-    ];
-  }
   if (e2eArgs.length > 0) {
     return [["run", ...e2eArgs]];
   }

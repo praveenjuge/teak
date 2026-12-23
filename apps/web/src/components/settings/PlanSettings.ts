@@ -186,7 +186,7 @@ const GROUP = "bg-card divide-y overflow-hidden rounded-xl border";
 function hero(h: H, p: Data) {
   return h.div
     .class(
-      "fade-in-0 animate-in bg-card flex items-center gap-4 rounded-xl border px-5 py-5 duration-300"
+      "fade-in animate-in bg-card flex items-center gap-4 rounded-xl border px-5 py-5 duration-300"
     )
     .children(
       h.span
@@ -240,7 +240,7 @@ function currentPlan(h: H, p: Data) {
       .attr("data-slot", "badge")
       .class(
         badgeVariants({ variant: p.pro ? "default" : "outline" }),
-        "fade-in-0 animate-in duration-300"
+        "fade-in animate-in duration-300"
       )
       .children(p.badge);
   return h.section
