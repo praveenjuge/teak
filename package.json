@@ -32,6 +32,7 @@
     "smoke:web": "bun --no-env-file run scripts/dev/smoke-web-session.ts",
     "test": "turbo run test test:repo",
     "typecheck": "turbo run typecheck",
+    "types": "turbo run generate --output-logs=errors-only && bun --no-env-file run scripts/repo/check-types.ts",
     "verify": "turbo run typecheck lint test test:repo --affected",
     "waf": "bun --no-env-file run scripts/cloudflare/cloudflare-waf.ts"
   },

@@ -70,7 +70,8 @@ bun run dev docs         # Docs site
 
 bun run build            # Production build (all)
 
-bun run lint && bun run typecheck
+bun run types            # Type errors in every workspace, in seconds (bun check)
+bun run lint && bun run typecheck # typecheck adds Effect's diagnostics, as CI does
 bun run test             # Every workspace's tests and repo checks (turbo)
 bun run verify           # typecheck + lint + test for what this branch changed
 bun run --cwd packages/tests e2e # The end-to-end suite, on its own local stack
@@ -86,14 +87,14 @@ bun run clean            # Clear Turborepo caches
 
 ## Commit hook and CI
 
-The commit hook (`bun run pre-commit`, which runs `scripts/repo/pre-commit-checks.ts`) checks `bun.lock` against the manifests, runs Biome on the staged files, then runs `typecheck` and `lint` only for the workspaces that hold a staged file, and the repo checks in `scripts/repo/` (plus the other `scripts/` tests when `scripts/` is staged). It doesn't check the workspaces that depend on what you changed, and it doesn't build anything: CI runs every workspace's checks on every push. To check everything your branch changed before you push, run `bun run verify`.
+The commit hook (`bun run pre-commit`, which runs `scripts/repo/pre-commit-checks.ts`) checks `bun.lock` against the manifests, runs Biome on the staged files, then, when a workspace holds a staged file, runs `bun run types` over every workspace and `lint` for the staged ones, and the repo checks in `scripts/repo/` (plus the other `scripts/` tests when `scripts/` is staged). It doesn't run Effect's diagnostics or build anything: CI runs every workspace's checks on every push. To check everything your branch changed before you push, run `bun run verify`.
 
 Two checks run in the hook only when their own inputs change, because Turbo replays a cached pass otherwise:
 
-- The docs typecheck (it regenerates the OpenAPI and skills pages, then runs `blume check` and `blume validate`, about 20 seconds) runs only when `apps/docs` changed. A change to `packages/shared` or the SDK that breaks the docs shows in CI's Unit Tests and docs-site jobs.
+- The docs typecheck (it regenerates the OpenAPI and skills pages, then runs `blume check` and `blume validate`, about 20 seconds) runs only when `apps/docs` changed. A change to `packages/shared` or the SDK that breaks the docs' pages shows in CI's Unit Tests and docs-site jobs.
 - The `scripts/` tests are two Turbo tasks. `test` runs the scripts' own tests and lists in `scripts/turbo.json` the files outside `scripts/` they read; a test that starts reading another file adds it there (`scripts/repo/turbo-affected.test.ts` checks the imports). `test:repo` runs the repo-wide checks in `scripts/repo/` (committed generated copies, parity, guide paths) with the whole repo as input.
 
-Workspaces use `effect-tsgo tsc` for TypeScript 7 with Effect diagnostics. Raycast uses plain TypeScript 6 because it also builds outside the monorepo. Tools that import the TypeScript JavaScript API, including the SDK declaration build and Blume, use the catalog's `typescript` alias for `@typescript/typescript6`.
+`bun run types` runs `bun check` (`scripts/repo/check-types.ts`) on every project the `typecheck` scripts name. It finds the errors tsc does, but ignores tsconfig plugins, so the workspaces' `typecheck` scripts, which CI and `bun run verify` run, use `effect-tsgo tsc` for TypeScript 7 with Effect diagnostics. Raycast uses plain TypeScript 6 because it also builds outside the monorepo. Tools that import the TypeScript JavaScript API, including the SDK declaration build and Blume, use the catalog's `typescript` alias for `@typescript/typescript6`.
 
 Each test in `scripts/` has Bun's 5-second limit, and the hook runs them while other work loads the machine, so keep them well under a second: fake a CLI with a small `sh` script rather than a `bun` one, and do several git steps in one shell. A check that needs real seconds (building and installing a package, say) runs only in CI: wrap it in `test.skipIf(!process.env.CI)`, as `scripts/repo/sdk-package.test.ts` does.
 

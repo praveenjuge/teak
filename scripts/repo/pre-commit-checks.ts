@@ -1,9 +1,9 @@
 #!/usr/bin/env bun
-// The commit hook's Turbo checks. It typechecks and lints only the workspaces
-// that hold a staged file, not the ones that depend on them: a packages/shared
-// change typechecks shared alone, and ray lint runs only for apps/raycast.
-// CI runs every workspace's checks on every push, so a break in a dependent
-// shows there. The repo tests (scripts/repo) always run, because they check
+// The commit hook's checks. When a workspace holds a staged file, Bun's type
+// checker reads every workspace (`bun run types`, a few seconds), so a break in
+// a dependent shows here; Effect's diagnostics wait for CI's `typecheck`. Lint
+// runs only for the workspaces with a staged file, and the docs' own
+// typecheck, which also checks its pages, only for the docs. The repo tests (scripts/repo) always run, because they check
 // rules that span the whole repo, such as generated copies.
 import { join } from "node:path";
 import { Console, Effect } from "effect";
@@ -51,25 +51,24 @@ const stagedPaths = Effect.gen(function* () {
   return result.stdout.split("\0").filter(Boolean);
 });
 
-const turbo = Effect.fnUntraced(function* (args: string[]) {
+const run = Effect.fnUntraced(function* (file: string, args: string[]) {
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
   const exitCode = yield* spawner.exitCode(
-    ChildProcess.make(
-      "sh",
-      [join(ROOT, "scripts/repo/turbo-affected.sh"), ...args],
-      {
-        cwd: ROOT,
-        stdin: "inherit",
-        stdout: "inherit",
-        stderr: "inherit",
-      }
-    )
+    ChildProcess.make(file, args, {
+      cwd: ROOT,
+      stdin: "inherit",
+      stdout: "inherit",
+      stderr: "inherit",
+    })
   );
   if (exitCode !== 0) {
-    // Turbo already said what failed.
+    // The command already said what failed.
     return yield* new ScriptFailure({ code: exitCode, message: "" });
   }
 });
+
+const turbo = (args: string[]) =>
+  run("sh", [join(ROOT, "scripts/repo/turbo-affected.sh"), ...args]);
 
 const main = Effect.fn("preCommitChecks")(function* () {
   const workspaces = stagedWorkspaces(
@@ -78,12 +77,15 @@ const main = Effect.fn("preCommitChecks")(function* () {
   );
   if (workspaces.length > 0) {
     yield* Console.log(`Checking staged workspaces: ${workspaces.join(", ")}`);
+    yield* run(process.execPath, ["run", "types"]);
     yield* turbo([
       "run",
-      "typecheck",
       "lint",
       ...workspaces.map((dir) => `--filter=./${dir}`),
     ]);
+    if (workspaces.includes("apps/docs")) {
+      yield* turbo(["run", "typecheck", "--filter=./apps/docs"]);
+    }
   }
   const tasks = workspaces.includes("scripts")
     ? ["test", "test:repo"]
