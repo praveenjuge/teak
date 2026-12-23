@@ -64,16 +64,19 @@ it.live("a video plays on from the same moment, there and back", () =>
       return Promise.resolve();
     };
     yield* render({
-      fileName: "clip.mp4",
-      fileUrl: "https://files.teakvault.com/cards/clip.mp4",
+      fileName: "clip.mov",
+      fileUrl: "https://files.teakvault.com/cards/clip.mov",
       id: "card_1",
-      mimeType: "video/mp4",
+      mimeType: "video/quicktime",
       type: "video",
     });
     const small = document.querySelector("video") as HTMLVideoElement;
     const pause = mock(() => undefined);
     small.pause = pause;
     small.currentTime = 12;
+    small.muted = true;
+    // A browser skips a .mov that says what it is.
+    expect(small.querySelector("source")?.hasAttribute("type")).toBe(false);
     yield* enlarge();
     expect(pause).toHaveBeenCalledTimes(1);
 
@@ -82,13 +85,16 @@ it.live("a video plays on from the same moment, there and back", () =>
       video.dispatchEvent(new Event("loadedmetadata"));
     });
     expect(video.currentTime).toBe(12);
+    expect(video.muted).toBe(true);
     expect(played).toHaveBeenLastCalledWith(video);
 
     video.currentTime = 20;
+    video.muted = false;
     Object.defineProperty(video, "paused", { value: false });
     yield* click(large()?.querySelector("button"));
     expect(large()).toBeNull();
     expect(small.currentTime).toBe(20);
+    expect(small.muted).toBe(false);
     expect(played).toHaveBeenLastCalledWith(small);
   })
 );

@@ -28,14 +28,25 @@ const Failed = Schema.TaggedStruct("Failed", {
   playing: Schema.Boolean,
   time: Schema.Number,
 });
+const Sound = Schema.Struct({ muted: Schema.Boolean, volume: Schema.Number });
+const setSound = (
+  video: HTMLVideoElement,
+  { muted, volume }: typeof Sound.Type
+) => {
+  video.muted = muted;
+  video.volume = volume;
+};
 // A link that expires mid-playback gets a new element, which carries on from
 // the moment the old one stopped, once.
 const playback = Mount.makeStream(
   "PreviewPlayback",
-  { args: { resume: Schema.NullOr(Resume) } },
-  (video: HTMLVideoElement, { resume }) =>
+  { args: { resume: Schema.NullOr(Resume), sound: Schema.NullOr(Sound) } },
+  (video: HTMLVideoElement, { resume, sound }) =>
     Stream.callback<typeof Failed.Type>((queue) =>
       Effect.gen(function* () {
+        if (sound) {
+          setSound(video, sound);
+        }
         // Error events don't bubble from the source element.
         yield* listen(
           video,
@@ -67,6 +78,7 @@ const videoWith = (id: string) => {
 
 const Enlarged = Schema.TaggedStruct("Enlarged", {
   size: MediaSize,
+  sound: Schema.NullOr(Sound),
   time: Schema.Number,
 });
 const UNKNOWN_SIZE = { height: 9, width: 16 };
@@ -83,6 +95,7 @@ const Enlarge = Command.make(
         size: video?.videoWidth
           ? { height: video.videoHeight, width: video.videoWidth }
           : UNKNOWN_SIZE,
+        sound: video && { muted: video.muted, volume: video.volume },
         time: video?.currentTime ?? 0,
       });
     })
@@ -99,6 +112,7 @@ const Shrink = Command.make(
       if (large && video) {
         const playing = !(large.paused || large.ended);
         large.pause();
+        setSound(video, large);
         yield* resumeAt(video, { playing, time: large.currentTime });
       }
       return Component.noop;
@@ -111,7 +125,6 @@ export const VideoPreview = Html.component({
     cardId: Schema.String,
     labels: LightboxLabels,
     url: Schema.String,
-    mime: Schema.NullOr(Schema.String),
     name: Schema.String,
     unsupported: Schema.String,
   }),
@@ -120,6 +133,7 @@ export const VideoPreview = Html.component({
     media: Media,
     resume: Schema.NullOr(Resume),
     size: MediaSize,
+    sound: Schema.NullOr(Sound),
   }),
   message: Schema.Union([
     Enlarged,
@@ -138,6 +152,7 @@ export const VideoPreview = Html.component({
     media: mediaOf($.props.url),
     resume: null,
     size: UNKNOWN_SIZE,
+    sound: null,
   }),
   onPropsChange: (props, previous) =>
     props.url === previous.url ? undefined : { _tag: "SourceChanged" },
@@ -155,6 +170,7 @@ export const VideoPreview = Html.component({
           enlarged: true,
           resume: { playing: true, time: event.time },
           size: event.size,
+          sound: event.sound,
         });
       case "Closed":
         return $.evolve({ enlarged: false }).run(
@@ -173,19 +189,18 @@ export const VideoPreview = Html.component({
       }
     }
   },
-  view: (h, { enlarged, media, resume, size }) => {
-    const { labels, mime, name, unsupported } = h.props;
+  view: (h, { enlarged, media, resume, size, sound }) => {
+    const { labels, name, unsupported } = h.props;
     // A new URL needs a new element: a source change doesn't reload.
     const player = (id: string, at: typeof resume) =>
       h.video
         .key(media.src ?? "")
         .attrs({ controls: "", id: h.id(id), preload: "metadata" })
-        .onMount(playback({ resume: at }))
+        .onMount(playback({ resume: at, sound }))
         .children(
-          h.source.attrs({
-            src: media.src ?? undefined,
-            type: mime ?? undefined,
-          }),
+          // Without its type: browsers skip "video/quicktime" unread, though
+          // they play what is in most .mov files.
+          h.source.attr("src", media.src ?? undefined),
           h.track.attr("kind", "captions"),
           unsupported
         );
@@ -232,7 +247,6 @@ export const videoPreviewProps = (
 ) => ({
   cardId: card.id,
   labels: lightboxLabels(i18n),
-  mime: card.mimeType ?? null,
   name: card.fileName || i18n.t("cards.types")("video"),
   unsupported: i18n.t("cardPreviews.video")("unsupported"),
   url,
