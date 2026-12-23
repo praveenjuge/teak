@@ -20,3 +20,4 @@ apps/core-worker/fetcher/src/**/*.test.ts
 !apps/core-worker/src/pageArchive/html.ts
 !apps/core-worker/src/pageArchive/textOnly.ts
 !apps/core-worker/src/pageArchive/articleParse.ts
+!apps/core-worker/src/pageArchive/rasterDataUri.ts
