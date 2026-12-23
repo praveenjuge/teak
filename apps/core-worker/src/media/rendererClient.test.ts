@@ -137,7 +137,7 @@ describe("renderer calls", () => {
       const result = yield* renderer(
         { MEDIA_RENDERER: namespace, MEDIA_RENDERER_INSTANCES: "2" },
         job(),
-        () => 0
+        Effect.succeed(0)
       );
       expect(result.parts.get("frame")).toEqual(JPEG_BYTES);
       expect(seen).toEqual(["renderer-0", "renderer-1"]);

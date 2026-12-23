@@ -4,7 +4,7 @@ import {
   type CardProcessingParams,
   cardTypeStages,
 } from "@teak/shared/files/cardProcessing";
-import { Effect, Result } from "effect";
+import { Clock, Effect, Result } from "effect";
 import { errorMessage } from "../../errors";
 import { isSuperseded, supersededReason } from "../errors";
 import {
@@ -421,12 +421,14 @@ const processCard = Effect.fn("cardProcessing.run")(function* (
 
   yield* steps
     .run("emit completion", NO_RETRY("1 minute"), () =>
-      emitCardProcessingCompleted(job.env, {
-        ...(metadata.aiLanguage ? { aiLanguage: metadata.aiLanguage } : {}),
-        cardType,
-        durationMs: Math.max(0, Date.now() - initial.creationTime),
-        ...(initial.userId ? { userId: initial.userId } : {}),
-      }).pipe(Effect.as(null))
+      Effect.flatMap(Clock.currentTimeMillis, (now) =>
+        emitCardProcessingCompleted(job.env, {
+          ...(metadata.aiLanguage ? { aiLanguage: metadata.aiLanguage } : {}),
+          cardType,
+          durationMs: Math.max(0, now - initial.creationTime),
+          ...(initial.userId ? { userId: initial.userId } : {}),
+        })
+      ).pipe(Effect.as(null))
     )
     .pipe(Effect.orElseSucceed(() => null));
 

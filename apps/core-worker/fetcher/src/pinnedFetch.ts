@@ -83,7 +83,9 @@ export const createPinnedFetch =
       Effect.gen(function* () {
         const attempts = pinnedAttempts(url, validatedAddresses);
         if (attempts.length === 0) {
-          throw new Error("Validated address set is empty");
+          return yield* Effect.fail(
+            new Error("Validated address set is empty")
+          );
         }
         const method = (init.method ?? "GET").toUpperCase();
         const tries = IDEMPOTENT_METHODS.has(method)

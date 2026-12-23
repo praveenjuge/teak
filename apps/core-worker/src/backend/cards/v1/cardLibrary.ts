@@ -2,7 +2,7 @@ import { CARD_LIST_INCLUDES, type CardListInclude } from "@teak/api/contract";
 import type { LibrarySearch } from "@teak/api/schemas/cardHelpers";
 import { cardTileText } from "@teak/shared/cardTileText";
 import { parseSearchQuery } from "@teak/shared/search/qualifiers";
-import { Effect } from "effect";
+import { Clock, Effect } from "effect";
 import { contractQuery, decodeInput } from "../../reads/v1/appBacked";
 import type { V1Reads } from "../../reads/v1/envelope";
 import { v1Json } from "../../reads/v1/envelope";
@@ -11,7 +11,7 @@ import {
   searchCardsPaginatedArgs,
   searchPaginated,
 } from "../../search/paginated";
-import { bucketedSignatureExpiry } from "../fileUrls";
+import { signatureExpiry } from "../fileUrls";
 import { attachGridFileUrls, type CardDoc } from "../finish";
 import { serializeListCard } from "./cardSerialize";
 import { matchHighlights } from "./highlightMatches";
@@ -108,12 +108,14 @@ export const CARD_LIBRARY_V1_READS: V1Reads = {
         page.page as unknown as CardDoc[],
         [parsed.text, ...parsed.phrases]
       );
+      const now = yield* Clock.currentTimeMillis;
       return v1Json(200, {
         items: page.page.map((card) => {
           const cardList = serializeListCard(
             ctx.env,
             card,
             call.url,
+            now,
             ALL_INCLUDES
           );
           const listed = preview ? gridPreviewOf(cardList) : cardList;
@@ -138,7 +140,7 @@ export const CARD_LIBRARY_V1_READS: V1Reads = {
       const key = JSON.stringify([
         ctx.teakUserId ?? null,
         new URL(call.url).origin,
-        bucketedSignatureExpiry(),
+        yield* signatureExpiry,
         call.query.toString(),
       ]);
       return yield* Effect.flatten(

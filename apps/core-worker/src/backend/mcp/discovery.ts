@@ -10,7 +10,7 @@ import { MCP_CORS_HEADERS } from "@teak/shared/mcp/protocol";
 import { OAUTH_SURFACES } from "@teak/shared/oauthSurfaces";
 import { PUBLIC_API_CORS_HEADERS } from "@teak/shared/publicApiHeaders";
 import { WORKOS_CLIENT_ID } from "@teak/shared/workosIds";
-import { Data, Effect } from "effect";
+import { Data, Effect, Result } from "effect";
 import { type RouteHandler, route } from "../../boundary/router";
 import { uuidUnsafe } from "../../services/crypto";
 import { connectIssuer, connectResources } from "../auth/connect";
@@ -82,18 +82,28 @@ export const withMcpCors = (response: Response): Response => {
   });
 };
 
-const publicOrigin = (env: Env): string | undefined => {
+/** This deployment lacks a setting its discovery documents name. */
+export class DiscoveryMisconfigured extends Data.TaggedError(
+  "DiscoveryMisconfigured"
+)<{ readonly message: string }> {}
+
+type Configured<A> = Result.Result<A, DiscoveryMisconfigured>;
+
+const misconfigured = (message: string) =>
+  Result.fail(new DiscoveryMisconfigured({ message }));
+
+const publicOrigin = (env: Env): Configured<string | undefined> => {
   const raw = env.PUBLIC_ORIGIN?.trim();
   if (!raw) {
-    return;
+    return Result.succeed(undefined);
   }
   if (!URL.canParse(raw)) {
-    throw new Error(
+    return misconfigured(
       `PUBLIC_ORIGIN environment variable is not a valid origin (received: "${raw}"). Example: https://teak.example.com`
     );
   }
   const { origin } = new URL(raw);
-  return origin === "null" ? undefined : origin;
+  return Result.succeed(origin === "null" ? undefined : origin);
 };
 
 const devApiOrigin = (env: Env): string | undefined => {
@@ -109,105 +119,109 @@ const devApiOrigin = (env: Env): string | undefined => {
 };
 
 /** `getPublicMcpUrl`: where clients reach the MCP server. */
-export const publicMcpUrl = (env: Env, requestUrl: string): string => {
-  const configured = publicOrigin(env);
-  if (configured) {
-    return `${configured}/mcp`;
-  }
-  const { hostname, origin } = new URL(requestUrl);
-  return isLocalDevelopmentHostname(hostname) || origin === devApiOrigin(env)
-    ? `${origin}/mcp`
-    : PROD_PUBLIC_MCP_URL;
-};
+export const publicMcpUrl = (
+  env: Env,
+  requestUrl: string
+): Configured<string> =>
+  Result.map(publicOrigin(env), (configured) => {
+    if (configured) {
+      return `${configured}/mcp`;
+    }
+    const { hostname, origin } = new URL(requestUrl);
+    return isLocalDevelopmentHostname(hostname) || origin === devApiOrigin(env)
+      ? `${origin}/mcp`
+      : PROD_PUBLIC_MCP_URL;
+  });
 
-export const protectedResourceUrl = (env: Env, requestUrl: string): string => {
-  const mcpUrl = new URL(publicMcpUrl(env, requestUrl));
-  return `${mcpUrl.origin}${OAUTH_PROTECTED_RESOURCE_PATH}${mcpUrl.pathname}`;
-};
+export const protectedResourceUrl = (
+  env: Env,
+  requestUrl: string
+): Configured<string> =>
+  Result.map(publicMcpUrl(env, requestUrl), (url) => {
+    const { origin, pathname } = new URL(url);
+    return `${origin}${OAUTH_PROTECTED_RESOURCE_PATH}${pathname}`;
+  });
 
-const requireIssuer = (env: Env): string => {
+const checkIssuer = (env: Env): Configured<string> => {
   const issuer = connectIssuer(env);
-  if (!issuer) {
-    throw new Error("WORKOS_AUTHKIT_DOMAIN is required.");
-  }
-  return issuer;
+  return issuer
+    ? Result.succeed(issuer)
+    : misconfigured("WORKOS_AUTHKIT_DOMAIN is required.");
 };
 
-/** `readWorkosResources`, which throws for an origin it can't use. */
-export const requireResources = (env: Env) => {
+/** `readWorkosResources`, refusing an origin it can't use. */
+export const checkResources = (env: Env) => {
   const resources = connectResources(env);
-  if (!resources) {
-    throw new Error(
-      "WORKOS_RESOURCE_ORIGIN must be an HTTPS (or loopback) origin without a path or trailing slash."
-    );
-  }
-  return resources;
+  return resources
+    ? Result.succeed(resources)
+    : misconfigured(
+        "WORKOS_RESOURCE_ORIGIN must be an HTTPS (or loopback) origin without a path or trailing slash."
+      );
 };
 
 /** `readWorkosConnectClients`: each OAuth surface's Connect client. */
-const connectClients = (env: Env): Record<string, string> => {
+const connectClients = (env: Env): Configured<Record<string, string>> => {
   const configured: Record<string, string | undefined> = {
     cli: env.WORKOS_CONNECT_CLI_CLIENT_ID,
     raycast: env.WORKOS_CONNECT_RAYCAST_CLIENT_ID,
     chrome: env.WORKOS_CONNECT_CHROME_CLIENT_ID,
     firefox: env.WORKOS_CONNECT_FIREFOX_CLIENT_ID,
   };
-  return Object.fromEntries(
-    OAUTH_SURFACES.map((surface) => {
-      const clientId = configured[surface];
-      if (!(clientId && WORKOS_CLIENT_ID.test(clientId))) {
-        throw new Error(
-          `Missing or invalid WorkOS Connect client for ${surface}.`
-        );
-      }
-      return [surface, clientId];
-    })
+  return Result.map(
+    Result.all(
+      OAUTH_SURFACES.map((surface) => {
+        const clientId = configured[surface];
+        return clientId && WORKOS_CLIENT_ID.test(clientId)
+          ? Result.succeed([surface, clientId] as const)
+          : misconfigured(
+              `Missing or invalid WorkOS Connect client for ${surface}.`
+            );
+      })
+    ),
+    Object.fromEntries
   );
 };
 
 /** `buildProtectedResourceMetadata` (RFC 9728). */
-export const protectedResourceMetadata = (env: Env) => ({
-  resource: requireResources(env).mcp,
-  authorization_servers: [requireIssuer(env)],
-  bearer_methods_supported: ["header"],
-  scopes_supported: ["openid", ...OAUTH_SCOPES_SUPPORTED],
-  resource_name: "Teak",
-});
+export const protectedResourceMetadata = (env: Env) =>
+  Result.gen(function* () {
+    return {
+      resource: (yield* checkResources(env)).mcp,
+      authorization_servers: [yield* checkIssuer(env)],
+      bearer_methods_supported: ["header"],
+      scopes_supported: ["openid", ...OAUTH_SCOPES_SUPPORTED],
+      resource_name: "Teak",
+    };
+  });
 
 /**
  * `buildTeakOAuthClients`. Published clients still read `primary`, and
  * teak-sdk up to 1.0.86 needs a `safari` client, so it repeats the CLI's.
  */
-export const teakOAuthClients = (env: Env) => {
-  const clients = connectClients(env);
-  const issuer = requireIssuer(env);
-  return {
-    primary: "workos",
-    issuer,
-    clients: { ...clients, safari: clients.cli },
-    resource: requireResources(env).mcp,
-    authorization_endpoint: new URL("/oauth2/authorize", issuer).href,
-    token_endpoint: new URL("/oauth2/token", issuer).href,
-    code_challenge_methods_supported: ["S256"],
-  };
-};
+export const teakOAuthClients = (env: Env) =>
+  Result.gen(function* () {
+    const clients = yield* connectClients(env);
+    const issuer = yield* checkIssuer(env);
+    return {
+      primary: "workos",
+      issuer,
+      clients: { ...clients, safari: clients.cli },
+      resource: (yield* checkResources(env)).mcp,
+      authorization_endpoint: new URL("/oauth2/authorize", issuer).href,
+      token_endpoint: new URL("/oauth2/token", issuer).href,
+      code_challenge_methods_supported: ["S256"],
+    };
+  });
 
 const v1Preflight = () =>
   withGatewayHeaders(new Response(null, { status: 204 }));
 
-class DiscoveryMisconfigured extends Data.TaggedError(
-  "DiscoveryMisconfigured"
-)<{ cause: unknown }> {}
-
 const discoveryDocument =
-  (build: (env: Env) => Response): RouteHandler =>
+  (build: (env: Env) => Configured<Response>): RouteHandler =>
   ({ env }) =>
-    Effect.try({
-      try: () => build(env),
-      catch: (cause) => new DiscoveryMisconfigured({ cause }),
-    }).pipe(
-      Effect.catchTag("DiscoveryMisconfigured", ({ cause }) =>
-        Effect.logError("[discovery] misconfigured", cause).pipe(
+    Effect.fromResult(build(env)).pipe(
+      Effect.catchTag("DiscoveryMisconfigured", (error) =>
+        Effect.logError("[discovery] misconfigured", error).pipe(
           Effect.as(
             apiJson(500, {
               code: "INTERNAL_ERROR",
@@ -234,10 +248,12 @@ export const discoveryRoutes = () => [
       "GET",
       path,
       discoveryDocument((env) =>
-        withMcpCors(
-          apiJson(200, protectedResourceMetadata(env), {
-            "Cache-Control": DISCOVERY_CACHE_CONTROL,
-          })
+        Result.map(protectedResourceMetadata(env), (metadata) =>
+          withMcpCors(
+            apiJson(200, metadata, {
+              "Cache-Control": DISCOVERY_CACHE_CONTROL,
+            })
+          )
         )
       )
     ),
@@ -248,10 +264,12 @@ export const discoveryRoutes = () => [
     "GET",
     TEAK_OAUTH_CLIENTS_PATH,
     discoveryDocument((env) =>
-      withGatewayHeaders(
-        apiJson(200, teakOAuthClients(env), {
-          "Cache-Control": DISCOVERY_CACHE_CONTROL,
-        })
+      Result.map(teakOAuthClients(env), (clients) =>
+        withGatewayHeaders(
+          apiJson(200, clients, {
+            "Cache-Control": DISCOVERY_CACHE_CONTROL,
+          })
+        )
       )
     )
   ),
@@ -259,18 +277,21 @@ export const discoveryRoutes = () => [
   // `discoveryV1`: the API's index, naming the MCP server.
   route("OPTIONS", "/v1", preflight(v1Preflight)),
   route("GET", "/v1", ({ env, request }) =>
-    Effect.sync(() =>
-      withGatewayHeaders(
-        apiJson(200, {
-          version: API_VERSION,
-          endpoints: V1_ENDPOINTS,
-          auth: API_AUTH_HINT,
-          mcp: {
-            endpoint: publicMcpUrl(env, request.url),
-            transport: MCP_TRANSPORT,
+    Effect.fromResult(publicMcpUrl(env, request.url)).pipe(
+      Effect.orDie,
+      Effect.map((endpoint) =>
+        withGatewayHeaders(
+          apiJson(200, {
+            version: API_VERSION,
+            endpoints: V1_ENDPOINTS,
             auth: API_AUTH_HINT,
-          },
-        })
+            mcp: {
+              endpoint,
+              transport: MCP_TRANSPORT,
+              auth: API_AUTH_HINT,
+            },
+          })
+        )
       )
     )
   ),

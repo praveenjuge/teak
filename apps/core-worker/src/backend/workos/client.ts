@@ -8,7 +8,7 @@ import {
 } from "effect/http";
 import { discardBody, vendorHttpClient } from "../../http/safeHttpClient";
 import { readSecret, settings } from "../../services/config";
-import { parseWorkosApiBase } from "./workosApi";
+import { checkWorkosApiBase } from "./workosApi";
 
 // The WorkOS Management API calls Teak makes: Settings' signed-in devices and
 // connected apps, account deletion, the hourly failed sign-in report. The
@@ -61,10 +61,9 @@ const send = <A>(
     if (!apiKey) {
       return yield* failed("workos_api_key_missing");
     }
-    const base = yield* Effect.try({
-      try: () => parseWorkosApiBase(env.WORKOS_API_BASE_URL),
-      catch: () => failed("workos_api_base_invalid"),
-    });
+    const base = yield* Effect.fromResult(
+      checkWorkosApiBase(env.WORKOS_API_BASE_URL)
+    ).pipe(Effect.mapError(() => failed("workos_api_base_invalid")));
     const client = yield* HttpClient.HttpClient;
     const response = yield* client
       .execute(

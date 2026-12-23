@@ -3,7 +3,7 @@ import { Effect } from "effect";
 import { JoseError, Jwks } from "effect/jose";
 import { failureText } from "../../test/effects";
 import { runRejectingAsThrown } from "../background/causeMessage";
-import { CLIENT_ID, fakeAuthKit, SESSION_ID, USER_ID } from "../test/authKit";
+import { authKit, CLIENT_ID, SESSION_ID, USER_ID } from "../test/authKit";
 import {
   rsaKeyPair,
   secondsFromNow,
@@ -31,16 +31,13 @@ const verifyWorkosSession = Effect.fnUntraced(function* (
   return (yield* verifyWorkosSessionClaims(token, options))?.session ?? null;
 });
 
-const authKit = await Effect.runPromise(fakeAuthKit());
 const verify = (token: string, clientId = CLIENT_ID) =>
   verifyWorkosSession(token, { clientId, keySet: authKit.keySet });
 
 describe("verifyWorkosSession", () => {
   it.live("accepts an AuthKit session token for the client", () =>
     Effect.gen(function* () {
-      expect(
-        yield* verify(yield* Effect.promise(() => authKit.sign()))
-      ).toEqual({
+      expect(yield* verify(yield* authKit.sign())).toEqual({
         workosUserId: USER_ID,
         sessionId: SESSION_ID,
         emailVerified: true,
@@ -51,9 +48,7 @@ describe("verifyWorkosSession", () => {
   it.live("passes on every claim of the token", () =>
     Effect.gen(function* () {
       const verified = yield* verifyWorkosSessionClaims(
-        yield* Effect.promise(() =>
-          authKit.sign({ email: "reader@example.com", name: "Reader" })
-        ),
+        yield* authKit.sign({ email: "reader@example.com", name: "Reader" }),
         { clientId: CLIENT_ID, keySet: authKit.keySet }
       );
       expect(verified?.claims).toMatchObject({
@@ -67,23 +62,20 @@ describe("verifyWorkosSession", () => {
 
   it.live("reports an unverified email without refusing the session", () =>
     Effect.gen(function* () {
-      const token = yield* Effect.promise(() =>
-        authKit.sign({ email_verified: false })
-      );
+      const token = yield* authKit.sign({ email_verified: false });
       expect((yield* verify(token))?.emailVerified).toBe(false);
     })
   );
 
   it.live("refuses a token another client or issuer made", () =>
     Effect.gen(function* () {
-      const otherClient = yield* Effect.promise(() =>
-        authKit.sign(
-          {},
-          { issuer: "https://api.workos.com/user_management/client_01OTHER" }
-        )
+      const otherClient = yield* authKit.sign(
+        {},
+        { issuer: "https://api.workos.com/user_management/client_01OTHER" }
       );
-      const connect = yield* Effect.promise(() =>
-        authKit.sign({}, { issuer: "https://teak.authkit.app" })
+      const connect = yield* authKit.sign(
+        {},
+        { issuer: "https://teak.authkit.app" }
       );
       expect(yield* verify(otherClient)).toBeNull();
       expect(yield* verify(connect)).toBeNull();
@@ -93,14 +85,10 @@ describe("verifyWorkosSession", () => {
   it.live("refuses an expired token, or one that never expires", () =>
     Effect.gen(function* () {
       expect(
-        yield* verify(
-          yield* Effect.promise(() => authKit.sign({}, { expiresIn: -1 }))
-        )
+        yield* verify(yield* authKit.sign({}, { expiresIn: -1 }))
       ).toBeNull();
       expect(
-        yield* verify(
-          yield* Effect.promise(() => authKit.sign({}, { expiresIn: null }))
-        )
+        yield* verify(yield* authKit.sign({}, { expiresIn: null }))
       ).toBeNull();
     })
   );
@@ -109,9 +97,7 @@ describe("verifyWorkosSession", () => {
     Effect.gen(function* () {
       const { privateKey } = yield* rsaKeyPair("test");
       expect(
-        yield* verify(
-          yield* Effect.promise(() => authKit.sign({}, { key: privateKey }))
-        )
+        yield* verify(yield* authKit.sign({}, { key: privateKey }))
       ).toBeNull();
     })
   );
@@ -131,20 +117,10 @@ describe("verifyWorkosSession", () => {
   it.live("refuses a token without a WorkOS user and session", () =>
     Effect.gen(function* () {
       expect(
-        yield* verify(
-          yield* Effect.promise(() => authKit.sign({ sub: "teak_123" }))
-        )
+        yield* verify(yield* authKit.sign({ sub: "teak_123" }))
       ).toBeNull();
-      expect(
-        yield* verify(
-          yield* Effect.promise(() => authKit.sign({ sid: undefined }))
-        )
-      ).toBeNull();
-      expect(
-        yield* verify(
-          yield* Effect.promise(() => authKit.sign({ sid: "sess_1" }))
-        )
-      ).toBeNull();
+      expect(yield* verify(yield* authKit.sign({ sid: undefined }))).toBeNull();
+      expect(yield* verify(yield* authKit.sign({ sid: "sess_1" }))).toBeNull();
     })
   );
 
@@ -158,16 +134,14 @@ describe("verifyWorkosSession", () => {
   it.live("throws when the client ID isn't one", () =>
     Effect.gen(function* () {
       expect(
-        yield* failureText(
-          verify(yield* Effect.promise(() => authKit.sign()), "teak")
-        )
+        yield* failureText(verify(yield* authKit.sign(), "teak"))
       ).toContain("WORKOS_CLIENT_ID");
     })
   );
 
   it.live("throws when WorkOS's keys can't be read", () =>
     Effect.gen(function* () {
-      const token = yield* Effect.promise(() => authKit.sign());
+      const token = yield* authKit.sign();
       const failure = new JwksUnavailable({
         cause: "status_503",
         url: "https://api.workos.com/sso/jwks/x",

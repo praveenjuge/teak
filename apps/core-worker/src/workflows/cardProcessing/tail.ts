@@ -1,5 +1,5 @@
 import { stageFailed } from "@teak/shared/processingStatus";
-import { Effect } from "effect";
+import { Clock, Effect } from "effect";
 import { errorMessage } from "../../errors";
 import { isSuperseded } from "../errors";
 import { BACKEND_STEP, exponentialStep, stepAttempts } from "../runtime";
@@ -80,7 +80,10 @@ export const linkScreenshotSteps = Effect.fn("cardProcessing.screenshotSteps")(
               yield* cardWrites(job).updateCardProcessing({
                 cardId: job.cardId,
                 processingStatus: {
-                  screenshot: stageFailed(Date.now(), "screenshot_error"),
+                  screenshot: stageFailed(
+                    yield* Clock.currentTimeMillis,
+                    "screenshot_error"
+                  ),
                 },
               });
               return null;

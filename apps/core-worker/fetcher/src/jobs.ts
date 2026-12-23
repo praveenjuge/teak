@@ -1,4 +1,4 @@
-import { type Cause, Effect } from "effect";
+import { type Cause, Clock, Effect } from "effect";
 import {
   PAGE_SNAPSHOT_MAX_BYTES,
   PAGE_SNAPSHOT_MAX_RAW_BYTES,
@@ -191,7 +191,7 @@ export const runArchiveJob = Effect.fn("runArchiveJob")(function* (
   body: Uint8Array<ArrayBuffer>,
   deps: JobDeps
 ): Effect.fn.Return<JobOutcome<PageArchive>, Cause.UnknownError> {
-  const deadline = Date.now() + job.timeoutMs;
+  const deadline = (yield* Clock.currentTimeMillis) + job.timeoutMs;
   const page = yield* gunzipPage(body);
   if (!page.ok) {
     return page;

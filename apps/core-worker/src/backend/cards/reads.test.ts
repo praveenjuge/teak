@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from "@teak/effect-test";
 import { Effect } from "effect";
 import type { SessionCaller } from "../reads/context";
 import { serveRead } from "../reads/serve";
-import { fakeAuthKit } from "../test/authKit";
+import { authKit } from "../test/authKit";
 import {
   doc,
   type Scenario,
@@ -11,7 +11,6 @@ import {
   userDoc,
 } from "../test/vaultScenario";
 
-const authKit = await Effect.runPromise(fakeAuthKit());
 let world: Scenario;
 let session: SessionCaller;
 
@@ -53,7 +52,7 @@ beforeAll(() =>
       yield* world.put("users", [userDoc()]);
       yield* world.put("cards", Object.values(seeded));
       const claims = JSON.parse(
-        atob((yield* Effect.promise(() => authKit.sign())).split(".")[1] ?? "")
+        atob((yield* authKit.sign()).split(".")[1] ?? "")
       );
       session = {
         claims,

@@ -1,4 +1,4 @@
-import { Effect } from "effect";
+import { Clock, Effect } from "effect";
 import {
   cssImports,
   cssUrlRefs,
@@ -433,11 +433,11 @@ class InputBudget {
     this.deadline = deadline;
   }
 
-  take(): boolean {
+  take(now: number): boolean {
     if (
       this.requests >= this.maxRequests ||
       this.bytes >= this.maxBytes ||
-      Date.now() >= this.deadline
+      now >= this.deadline
     ) {
       return false;
     }
@@ -482,7 +482,10 @@ const loadStylesheets = Effect.fnUntraced(function* (
 ) {
   let count = 0;
   const fetchSheet = Effect.fnUntraced(function* (url: string) {
-    if (count >= PAGE_ARCHIVE_MAX_STYLESHEETS || !budget.take()) {
+    if (
+      count >= PAGE_ARCHIVE_MAX_STYLESHEETS ||
+      !budget.take(yield* Clock.currentTimeMillis)
+    ) {
       return null;
     }
     count += 1;
@@ -771,7 +774,7 @@ const fetchAssets = (
     unique,
     ({ kind, url }) =>
       Effect.gen(function* () {
-        if (!budget.take()) {
+        if (!budget.take(yield* Clock.currentTimeMillis)) {
           return;
         }
         const fetched = yield* deps.fetchAsset(url, kind);

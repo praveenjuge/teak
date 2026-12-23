@@ -1,11 +1,11 @@
-import { describe, expect, test } from "bun:test";
 import { AppBridge } from "@modelcontextprotocol/ext-apps/app-bridge";
+import { describe, expect, it } from "@teak/effect-test";
 import { Effect, Fiber } from "effect";
 import { HostBridge, type ToolResult } from "../bridge";
 
 type Listener = (event: { data: unknown; source: unknown }) => void;
 
-const connectToSdkHost = async () => {
+const connectToSdkHost = Effect.fnUntraced(function* () {
   const listeners: Listener[] = [];
   const hostWindow = {
     postMessage: (message: unknown) => {
@@ -62,7 +62,7 @@ const connectToSdkHost = async () => {
   host.oninitialized = () => {
     initialized = true;
   };
-  await host.connect(transport as never);
+  yield* Effect.promise(() => host.connect(transport as never));
 
   const inputs: unknown[] = [];
   const results: ToolResult[] = [];
@@ -80,9 +80,7 @@ const connectToSdkHost = async () => {
       onToolResult: (result) => results.push(result),
     }
   );
-  const context = await Effect.runPromise(
-    bridge.connect({ name: "Teak", version: "1.0.0" })
-  );
+  const context = yield* bridge.connect({ name: "Teak", version: "1.0.0" });
   return {
     bridge,
     context,
@@ -94,86 +92,104 @@ const connectToSdkHost = async () => {
     results,
     sizes,
   };
-};
+});
 
-const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+const flush = Effect.promise(() => Bun.sleep(0));
 
 describe("HostBridge against the MCP Apps SDK host", () => {
-  test("completes the handshake and receives the host context", async () => {
-    const { context, initialized } = await connectToSdkHost();
-    await flush();
-    expect(context?.locale).toBe("de-DE");
-    expect(context?.theme).toBe("dark");
-    expect(context?.toolInfo?.tool?.name).toBe("teak_v1_search_cards");
-    expect(initialized()).toBe(true);
-  });
+  it.live("completes the handshake and receives the host context", () =>
+    Effect.gen(function* () {
+      const { context, initialized } = yield* connectToSdkHost();
+      yield* flush;
+      expect(context?.locale).toBe("de-DE");
+      expect(context?.theme).toBe("dark");
+      expect(context?.toolInfo?.tool?.name).toBe("teak_v1_search_cards");
+      expect(initialized()).toBe(true);
+    })
+  );
 
-  test("receives tool input and the tool result", async () => {
-    const { host, inputs, results } = await connectToSdkHost();
-    await host.sendToolInput({ arguments: { q: "fonts" } });
-    await host.sendToolResult({
-      content: [{ text: "Fetched 1 card", type: "text" }],
-      structuredContent: { items: [{ id: "c1", type: "link" }] },
-    });
-    await flush();
-    expect(inputs).toEqual([{ q: "fonts" }]);
-    expect(results[0]?.structuredContent).toEqual({
-      items: [{ id: "c1", type: "link" }],
-    });
-  });
+  it.live("receives tool input and the tool result", () =>
+    Effect.gen(function* () {
+      const { host, inputs, results } = yield* connectToSdkHost();
+      yield* Effect.promise(() =>
+        host.sendToolInput({ arguments: { q: "fonts" } })
+      );
+      yield* Effect.promise(() =>
+        host.sendToolResult({
+          content: [{ text: "Fetched 1 card", type: "text" }],
+          structuredContent: { items: [{ id: "c1", type: "link" }] },
+        })
+      );
+      yield* flush;
+      expect(inputs).toEqual([{ q: "fonts" }]);
+      expect(results[0]?.structuredContent).toEqual({
+        items: [{ id: "c1", type: "link" }],
+      });
+    })
+  );
 
-  test("follows host context changes", async () => {
-    const { contexts, host } = await connectToSdkHost();
-    await host.sendHostContextChange({ theme: "light" });
-    await flush();
-    expect(contexts.at(-1)).toMatchObject({ locale: "de-DE", theme: "light" });
-  });
+  it.live("follows host context changes", () =>
+    Effect.gen(function* () {
+      const { contexts, host } = yield* connectToSdkHost();
+      yield* Effect.promise(() =>
+        Promise.resolve(host.sendHostContextChange({ theme: "light" }))
+      );
+      yield* flush;
+      expect(contexts.at(-1)).toMatchObject({
+        locale: "de-DE",
+        theme: "light",
+      });
+    })
+  );
 
-  test("asks the host to open a link and reports its size", async () => {
-    const { bridge, opened, sizes } = await connectToSdkHost();
-    await Effect.runPromise(
-      bridge.openLink("https://teakvault.com/app/?card=c1")
-    );
-    bridge.sendSizeChanged({ height: 320, width: 600 });
-    await flush();
-    expect(opened).toEqual(["https://teakvault.com/app/?card=c1"]);
-    expect(sizes).toEqual([{ height: 320, width: 600 }]);
-  });
+  it.live("asks the host to open a link and reports its size", () =>
+    Effect.gen(function* () {
+      const { bridge, opened, sizes } = yield* connectToSdkHost();
+      yield* bridge.openLink("https://teakvault.com/app/?card=c1");
+      bridge.sendSizeChanged({ height: 320, width: 600 });
+      yield* flush;
+      expect(opened).toEqual(["https://teakvault.com/app/?card=c1"]);
+      expect(sizes).toEqual([{ height: 320, width: 600 }]);
+    })
+  );
 });
 
 describe("HostBridge", () => {
-  test("ignores messages from anything but the host window", async () => {
-    const listeners: Listener[] = [];
-    const posted: unknown[] = [];
-    const hostWindow = {
-      postMessage: (message: unknown) => posted.push(message),
-    };
-    const results: unknown[] = [];
-    const bridge = new HostBridge(
-      hostWindow,
-      {
-        addEventListener: (_type, listener) => listeners.push(listener),
-        removeEventListener: (_type, listener) =>
-          listeners.splice(listeners.indexOf(listener), 1),
-      },
-      { onToolResult: (result) => results.push(result) }
-    );
-    const connecting = Effect.runFork(
-      bridge.connect({ name: "Teak", version: "1.0.0" })
-    );
-    for (const listener of listeners) {
-      listener({
-        data: {
-          jsonrpc: "2.0",
-          method: "ui/notifications/tool-result",
-          params: { structuredContent: {} },
+  it.live("ignores messages from anything but the host window", () =>
+    Effect.gen(function* () {
+      const listeners: Listener[] = [];
+      const posted: unknown[] = [];
+      const hostWindow = {
+        postMessage: (message: unknown) => posted.push(message),
+      };
+      const results: unknown[] = [];
+      const bridge = new HostBridge(
+        hostWindow,
+        {
+          addEventListener: (_type, listener) => listeners.push(listener),
+          removeEventListener: (_type, listener) =>
+            listeners.splice(listeners.indexOf(listener), 1),
         },
-        source: {},
-      });
-    }
-    expect(results).toEqual([]);
-    expect(posted[0]).toMatchObject({ method: "ui/initialize" });
-    await Effect.runPromise(Fiber.interrupt(connecting));
-    expect(listeners).toHaveLength(0);
-  });
+        { onToolResult: (result) => results.push(result) }
+      );
+      const connecting = yield* Effect.forkChild(
+        bridge.connect({ name: "Teak", version: "1.0.0" }),
+        { startImmediately: true }
+      );
+      for (const listener of listeners) {
+        listener({
+          data: {
+            jsonrpc: "2.0",
+            method: "ui/notifications/tool-result",
+            params: { structuredContent: {} },
+          },
+          source: {},
+        });
+      }
+      expect(results).toEqual([]);
+      expect(posted[0]).toMatchObject({ method: "ui/initialize" });
+      yield* Fiber.interrupt(connecting);
+      expect(listeners).toHaveLength(0);
+    })
+  );
 });

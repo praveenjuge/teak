@@ -10,7 +10,7 @@ import {
   type AccountContext,
   type AccountWrites,
   accountWrite,
-  requireOwner,
+  owner,
 } from "../../account/context";
 import { objectUrl } from "../../cards/fileUrls";
 import type { ReadEnv } from "../../reads/context";
@@ -417,8 +417,8 @@ export const linkCheckWrites = (
   "card/linkCheck:checkCardLinkForOpen": accountWrite(
     Schema.Struct({ cardId: Schema.String }),
     (ctx, { cardId }) =>
-      Effect.suspend(() =>
-        checkCardLinkFor(ctx, requireOwner(ctx).teakUserId, cardId, deps)
+      Effect.flatMap(owner(ctx), ({ teakUserId }) =>
+        checkCardLinkFor(ctx, teakUserId, cardId, deps)
       )
   ),
 });

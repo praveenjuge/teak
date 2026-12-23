@@ -108,7 +108,7 @@ export class UserVault extends DurableObject<Env> {
         ? this.sync.accept(caller)
         : new Response("Missing sync caller", { status: 400 });
     }
-    return acceptLive(this.ctx);
+    return Effect.runSync(acceptLive(this.ctx));
   }
 
   override webSocketMessage(

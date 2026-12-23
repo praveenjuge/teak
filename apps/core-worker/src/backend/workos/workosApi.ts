@@ -1,16 +1,27 @@
-import { Result } from "effect";
+import { Data, Result } from "effect";
 import { unverifiedClaims } from "../auth/jwksCache";
 
 const PRODUCTION_ORIGIN = "https://api.workos.com";
 const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
-export const parseWorkosApiBase = (value: string | undefined): URL => {
+/** `WORKOS_API_BASE_URL` names somewhere Teak never sends its API key. */
+export class WorkosApiBaseInvalid extends Data.TaggedError(
+  "WorkosApiBaseInvalid"
+)<{ readonly message: string }> {}
+
+export const checkWorkosApiBase = (
+  value: string | undefined
+): Result.Result<URL, WorkosApiBaseInvalid> => {
   if (!value) {
-    return new URL(PRODUCTION_ORIGIN);
+    return Result.succeed(new URL(PRODUCTION_ORIGIN));
   }
   const urlResult = Result.try(() => new URL(value));
   if (Result.isFailure(urlResult)) {
-    throw new Error("WORKOS_API_BASE_URL must be a URL.");
+    return Result.fail(
+      new WorkosApiBaseInvalid({
+        message: "WORKOS_API_BASE_URL must be a URL.",
+      })
+    );
   }
   const url: URL = urlResult.success;
   const loopbackEmulator =
@@ -24,11 +35,14 @@ export const parseWorkosApiBase = (value: string | undefined): URL => {
     url.username ||
     url.password
   ) {
-    throw new Error(
-      "WORKOS_API_BASE_URL must be https://api.workos.com or a loopback WorkOS emulator origin."
+    return Result.fail(
+      new WorkosApiBaseInvalid({
+        message:
+          "WORKOS_API_BASE_URL must be https://api.workos.com or a loopback WorkOS emulator origin.",
+      })
     );
   }
-  return url;
+  return Result.succeed(url);
 };
 
 export const isLoopbackOrigin = (value: string | undefined) => {

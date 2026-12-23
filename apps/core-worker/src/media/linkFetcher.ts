@@ -1,5 +1,5 @@
 import { SAFE_FETCH_MAX_DURATION_MS } from "@teak/shared/files/ssrf";
-import { Effect } from "effect";
+import { Effect, Random } from "effect";
 import { FETCHER_JOB_HEADER } from "../../fetcher/src/protocol";
 import { Containers } from "../services/containers";
 import {
@@ -58,7 +58,7 @@ export const fetcherPost = (
   env: LinkFetcherEnv,
   path: string,
   body: unknown,
-  random: () => number = Math.random,
+  random: Effect.Effect<number> = Random.next,
   timeoutMs = DEFAULT_TIMEOUT_MS
 ): Effect.Effect<Response, ContainerError> =>
   fetcherJson(path, body, timeoutMs).pipe(

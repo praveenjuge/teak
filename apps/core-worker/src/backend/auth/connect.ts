@@ -6,7 +6,7 @@ import {
   type WorkosResources,
   workosResourcesFor,
 } from "@teak/shared/workosResources";
-import { Effect, Result } from "effect";
+import { Clock, Effect, Result } from "effect";
 import type { GlobalDatabaseFailed } from "../../services";
 import { asGlobalFailure } from "../../services/globalDatabase";
 import { users, workosConsents } from "../global/schema";
@@ -173,7 +173,7 @@ export const connectCheck = Effect.fn("auth.connectCheck")(function* (
   env: ConnectEnv,
   db: GlobalDb,
   token: string,
-  { now = Date.now(), resource }: { now?: number; resource: WorkosResource }
+  { now, resource }: { now?: number; resource: WorkosResource }
 ): Effect.fn.Return<ConnectCheck, GlobalDatabaseFailed> {
   const issuer = connectIssuer(env);
   if (!issuer) {
@@ -203,7 +203,9 @@ export const connectCheck = Effect.fn("auth.connectCheck")(function* (
     };
   }
   const { principal } = verified;
-  const owner = yield* consentAuthorization(db, principal, { now });
+  const owner = yield* consentAuthorization(db, principal, {
+    now: now ?? (yield* Clock.currentTimeMillis),
+  });
   if (owner.status !== "ok") {
     return {
       status: "refused",

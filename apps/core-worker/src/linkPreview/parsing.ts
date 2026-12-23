@@ -231,11 +231,12 @@ export const parseLinkPreview = (
 
 export const buildSuccessPreview = (
   url: string,
-  parsed: Omit<LinkPreviewMetadata, "fetchedAt" | "source" | "status" | "url">
+  parsed: Omit<LinkPreviewMetadata, "fetchedAt" | "source" | "status" | "url">,
+  now: number
 ): LinkPreviewMetadata => ({
   source: TEAK_SCRAPER_SOURCE,
   status: "success",
-  fetchedAt: Date.now(),
+  fetchedAt: now,
   url,
   ...parsed,
 });
@@ -247,6 +248,7 @@ export const buildErrorPreview = (
     message?: string;
     details?: unknown;
   },
+  now: number,
   extras?: Pick<
     LinkPreviewMetadata,
     "screenshotStorageKey" | "screenshotUpdatedAt"
@@ -254,7 +256,7 @@ export const buildErrorPreview = (
 ): LinkPreviewMetadata => ({
   source: TEAK_SCRAPER_SOURCE,
   status: "error",
-  fetchedAt: Date.now(),
+  fetchedAt: now,
   url,
   finalUrl: url,
   ...(extras?.screenshotStorageKey

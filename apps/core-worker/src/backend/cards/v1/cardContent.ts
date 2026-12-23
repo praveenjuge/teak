@@ -9,7 +9,7 @@ import { Data, Effect } from "effect";
 import { objectIsFrozen } from "../../../deletionGate";
 import { readBodyWithLimitEffect } from "../../../http/safeFetch";
 import { sha256Hex } from "../../../services/crypto";
-import { assertKeyInNamespace } from "../../background/core";
+import { checkKeyInNamespace } from "../../background/core";
 import type { ReadContext, ReadEnv } from "../../reads/context";
 import { V1Error } from "../../reads/v1/envelope";
 import { cardTextContents } from "../../vault/schema";
@@ -141,11 +141,9 @@ export const storedText = Effect.fn("storedText")(function* (
   if (!digest) {
     return yield* Effect.fail(unreadable("document_text_invalid_key"));
   }
-  yield* Effect.try({
-    try: () => assertKeyInNamespace(env, key),
-    catch: (cause) =>
-      unreadable(cause instanceof Error ? cause.message : String(cause), cause),
-  });
+  yield* Effect.fromResult(checkKeyInNamespace(env, key)).pipe(
+    Effect.mapError((error) => unreadable(error.message, error))
+  );
   const bucket = env.BUCKET;
   if (!bucket) {
     return yield* Effect.fail(unreadable("files_worker_not_configured"));

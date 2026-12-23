@@ -1,6 +1,6 @@
 import { Effect, Schema } from "effect";
 import type { BackgroundContext } from "../../../backend/background/context";
-import { assertKeyInNamespace } from "../../../backend/background/core";
+import { checkKeyInNamespace } from "../../../backend/background/core";
 import { inVault, type VaultCall } from "../../../backend/background/vaultCall";
 import { newDocumentId } from "../../../backend/writes/store";
 import { asGlobalFailure } from "../../../services/globalDatabase";
@@ -46,10 +46,7 @@ export const registerOwnedObject = Effect.fn("storage.registerOwnedObject")(
       userId,
     }: { exportJobId?: string; key: string; userId: string }
   ) {
-    yield* Effect.try({
-      try: () => assertKeyInNamespace(bg.env, key),
-      catch: (error): unknown => error,
-    });
+    yield* Effect.fromResult(checkKeyInNamespace(bg.env, key));
     if (userId !== bg.teakUserId) {
       return yield* ownerConflict();
     }

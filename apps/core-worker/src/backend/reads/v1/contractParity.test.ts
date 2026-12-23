@@ -9,7 +9,7 @@ import { describe, expect, it } from "@teak/effect-test";
 import { Effect } from "effect";
 import { authorizedCaller, type V1Caller } from "../../auth/v1Caller";
 import type { Env } from "../../env";
-import { CLIENT_ID, fakeAuthKit } from "../../test/authKit";
+import { authKit, CLIENT_ID } from "../../test/authKit";
 import {
   doc,
   type Scenario,
@@ -29,7 +29,6 @@ import { serveV1Operation } from "./operation";
 // code, and the same message for one bad value (with several, each side
 // may name a different one first).
 
-const authKit = await Effect.runPromise(fakeAuthKit());
 let world: Scenario;
 const card = doc("cards", {
   type: "text",
@@ -151,7 +150,7 @@ const disagreements = Effect.fnUntraced(function* (id: PublicApiOperationId) {
   yield* seed();
   const { method } = PUBLIC_API_OPERATIONS[id];
   const headers = {
-    Authorization: `Bearer ${yield* Effect.promise(() => authKit.sign())}`,
+    Authorization: `Bearer ${yield* authKit.sign()}`,
   };
   const caller = (yield* authorizedCaller(
     env(),

@@ -82,30 +82,33 @@ export const canonicalJson = (value: unknown): string =>
       : inner
   );
 
-const encodeValue = (column: Column, value: unknown): SqlValue => {
+const encodeValue = (
+  column: Column,
+  value: unknown
+): Result.Result<SqlValue, string> => {
   if (value === null && column.nullIsValue) {
-    return null;
+    return Result.succeed(null);
   }
   switch (column.kind) {
     case "string":
       if (typeof value === "string") {
-        return value;
+        return Result.succeed(value);
       }
       break;
     case "number":
       if (typeof value === "number" && Number.isFinite(value)) {
-        return value;
+        return Result.succeed(value);
       }
       break;
     case "boolean":
       if (typeof value === "boolean") {
-        return value ? 1 : 0;
+        return Result.succeed(value ? 1 : 0);
       }
       break;
     default:
-      return canonicalJson(value);
+      return Result.succeed(canonicalJson(value));
   }
-  throw new Error(`${column.field}: can't store ${canonicalJson(value)}`);
+  return Result.fail(`${column.field}: can't store ${canonicalJson(value)}`);
 };
 
 export type Encoded = { row: Row } | { error: string };
@@ -125,20 +128,22 @@ export const encodeDocument = (
     return { error: `no column for ${unknown.sort().join(", ")}` };
   }
   const row: Row = {};
-  return Result.try(() => {
-    for (const column of codec.columns) {
-      const value = document[column.field];
-      if (value === undefined) {
-        if (column.notNull || column.nullIsValue) {
-          return { error: `${column.field}: missing` };
-        }
-        row[column.column] = null;
-      } else {
-        row[column.column] = encodeValue(column, value);
+  for (const column of codec.columns) {
+    const value = document[column.field];
+    if (value === undefined) {
+      if (column.notNull || column.nullIsValue) {
+        return { error: `${column.field}: missing` };
       }
+      row[column.column] = null;
+      continue;
     }
-    return { row };
-  }).pipe(Result.getOrElse((error) => ({ error: (error as Error).message })));
+    const stored = encodeValue(column, value);
+    if (Result.isFailure(stored)) {
+      return { error: stored.failure };
+    }
+    row[column.column] = stored.success;
+  }
+  return { row };
 };
 
 const decodeValue = (column: Column, value: SqlValue): unknown => {

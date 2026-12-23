@@ -1,6 +1,6 @@
 import type { PostHogBatch } from "@teak/api/posthog";
 import type { ServerEventCatalog } from "@teak/shared/analytics";
-import { Effect } from "effect";
+import { Clock, Effect } from "effect";
 import { estimateWorkersAiCostUsd } from "../ai/aiPricing";
 import { AiUsage } from "../ai/aiUsage";
 import { errorMessage } from "../errors";
@@ -84,37 +84,37 @@ export const observeAiGeneration = <A, E, R>(
   generate: Effect.Effect<A, E, R>
 ): Effect.Effect<A, E, R> =>
   Effect.gen(function* () {
-    const startedAt = Date.now();
+    const startedAt = yield* Clock.currentTimeMillis;
     const owner = (yield* AiUsage)?.userId;
     const record = (usage: TokenUsage | undefined, error?: unknown) =>
-      telemetry.record(
-        "$ai_generation",
-        {
-          ...(error === undefined
-            ? {}
-            : { $ai_error: error instanceof Error ? error.name : "Error" }),
-          $ai_input_tokens: usage?.inputTokens,
-          $ai_is_error: error !== undefined,
-          $ai_latency: (Date.now() - startedAt) / 1000,
-          $ai_model: input.model,
-          $ai_output_tokens: usage?.outputTokens,
-          $ai_provider: WORKERS_AI_PROVIDER,
-          $ai_span_name: input.functionId,
-          $ai_total_cost_usd: estimateWorkersAiCostUsd({
-            audioSeconds: usage?.audioSeconds,
-            inputTokens: usage?.inputTokens,
-            model: input.model,
-            outputTokens: usage?.outputTokens,
-          }),
-          ...(input.traceId ? { $ai_trace_id: input.traceId } : {}),
-        },
-        owner
+      Effect.map(Clock.currentTimeMillis, (now) =>
+        telemetry.record(
+          "$ai_generation",
+          {
+            ...(error === undefined
+              ? {}
+              : { $ai_error: error instanceof Error ? error.name : "Error" }),
+            $ai_input_tokens: usage?.inputTokens,
+            $ai_is_error: error !== undefined,
+            $ai_latency: (now - startedAt) / 1000,
+            $ai_model: input.model,
+            $ai_output_tokens: usage?.outputTokens,
+            $ai_provider: WORKERS_AI_PROVIDER,
+            $ai_span_name: input.functionId,
+            $ai_total_cost_usd: estimateWorkersAiCostUsd({
+              audioSeconds: usage?.audioSeconds,
+              inputTokens: usage?.inputTokens,
+              model: input.model,
+              outputTokens: usage?.outputTokens,
+            }),
+            ...(input.traceId ? { $ai_trace_id: input.traceId } : {}),
+          },
+          owner
+        )
       );
     return yield* generate.pipe(
-      Effect.tap((result) => Effect.sync(() => record(usageOf(result)))),
-      Effect.tapError((error) =>
-        Effect.sync(() => record(failureUsage(error), causeOf(error)))
-      )
+      Effect.tap((result) => record(usageOf(result))),
+      Effect.tapError((error) => record(failureUsage(error), causeOf(error)))
     );
   });
 

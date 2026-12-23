@@ -1,11 +1,18 @@
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { Effect } from "effect";
+import {
+  afterAll,
+  beforeAll,
+  describe,
+  expect,
+  it,
+} from "../../../../packages/effect-test/src/index";
 import { createPinnedFetch, pinnedAttempts } from "./pinnedFetch";
 
 describe("pinnedFetch", () => {
-  test("connects to each checked address while naming the original host", () => {
+  it("connects to each checked address while naming the original host", () => {
     expect(
       pinnedAttempts("https://example.com/a/b?c=1#frag", [
         "2606:2800:220:1:248:1893:25c8:1946",
@@ -144,32 +151,38 @@ describe.skipIf(!openssl)("pinnedFetch over the network", () => {
   });
 
   const get = (url: string, addresses: string[], init: RequestInit = {}) =>
-    createPinnedFetch({ ca })(url, addresses, init);
+    Effect.tryPromise(() => createPinnedFetch({ ca })(url, addresses, init));
 
-  test("connects to the checked address and verifies the certificate against the hostname", async () => {
-    const response = await get(
-      `https://pinned.test:${tlsServer.port}/page?q=1`,
-      ["127.0.0.1"],
-      { headers: { host: "attacker.example", "user-agent": "teak" } }
-    );
-    expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({
-      host: `pinned.test:${tlsServer.port}`,
-      path: "/page?q=1",
-    });
-  });
+  it.live(
+    "connects to the checked address and verifies the certificate against the hostname",
+    () =>
+      Effect.gen(function* () {
+        const response = yield* get(
+          `https://pinned.test:${tlsServer.port}/page?q=1`,
+          ["127.0.0.1"],
+          { headers: { host: "attacker.example", "user-agent": "teak" } }
+        );
+        expect(response.status).toBe(200);
+        expect(yield* Effect.promise(() => response.json())).toEqual({
+          host: `pinned.test:${tlsServer.port}`,
+          path: "/page?q=1",
+        });
+      })
+  );
 
-  test("rejects a certificate that does not name the URL's host", async () => {
-    await expect(
-      get(`https://other.test:${tlsServer.port}/`, ["127.0.0.1"])
-    ).rejects.toThrow();
-  });
+  it.live("rejects a certificate that does not name the URL's host", () =>
+    Effect.gen(function* () {
+      yield* Effect.flip(
+        get(`https://other.test:${tlsServer.port}/`, ["127.0.0.1"])
+      );
+    })
+  );
 
-  const probe = async (
+  const probe = Effect.fnUntraced(function* (
     variables: Record<string, string>,
     url: string,
     trustTestCa: boolean
-  ): Promise<string> => {
+  ) {
     const child = Bun.spawn(
       [
         process.execPath,
@@ -180,61 +193,77 @@ describe.skipIf(!openssl)("pinnedFetch over the network", () => {
       ],
       { env: { ...process.env, ...variables }, stderr: "pipe", stdout: "pipe" }
     );
-    const output = await new Response(child.stdout).text();
-    await child.exited;
-    return output.trim();
-  };
-
-  test("keeps verifying when NODE_TLS_REJECT_UNAUTHORIZED is 0", async () => {
-    const insecure = { NODE_TLS_REJECT_UNAUTHORIZED: "0" };
-    const pinned = `https://pinned.test:${tlsServer.port}/`;
-    expect(await probe(insecure, pinned, true)).toBe("200");
-    expect(
-      await probe(insecure, `https://other.test:${tlsServer.port}/`, true)
-    ).toBe("rejected");
-    expect(await probe(insecure, pinned, false)).toBe("rejected");
-  });
-
-  test("ignores the proxy environment", async () => {
-    const deadProxy = {
-      HTTPS_PROXY: "http://127.0.0.1:1",
-      NO_PROXY: "",
-      https_proxy: "http://127.0.0.1:1",
-      no_proxy: "",
-    };
-    expect(
-      await probe(deadProxy, `https://pinned.test:${tlsServer.port}/`, true)
-    ).toBe("200");
-  });
-
-  test("returns a redirect unfollowed, even when asked to follow it", async () => {
-    const response = await get(
-      `https://pinned.test:${tlsServer.port}/redirect`,
-      ["127.0.0.1"],
-      { redirect: "follow" }
+    const output = yield* Effect.promise(() =>
+      new Response(child.stdout).text()
     );
-    expect(response.status).toBe(302);
-    expect(response.headers.get("location")).toBe("/elsewhere");
+    yield* Effect.promise(() => child.exited);
+    return output.trim();
   });
 
-  test("tries the next checked address when one refuses the connection", async () => {
-    // Nothing listens on 127.0.0.2; the server is bound to 127.0.0.1.
-    const response = await get(`https://pinned.test:${tlsServer.port}/`, [
-      "127.0.0.2",
-      "127.0.0.1",
-    ]);
-    expect(response.status).toBe(200);
-  });
+  it.live("keeps verifying when NODE_TLS_REJECT_UNAUTHORIZED is 0", () =>
+    Effect.gen(function* () {
+      const insecure = { NODE_TLS_REJECT_UNAUTHORIZED: "0" };
+      const pinned = `https://pinned.test:${tlsServer.port}/`;
+      expect(yield* probe(insecure, pinned, true)).toBe("200");
+      expect(
+        yield* probe(insecure, `https://other.test:${tlsServer.port}/`, true)
+      ).toBe("rejected");
+      expect(yield* probe(insecure, pinned, false)).toBe("rejected");
+    })
+  );
 
-  test("tries only the first address for a method that is not idempotent", async () => {
-    await expect(
-      get(
-        `https://pinned.test:${tlsServer.port}/`,
-        ["127.0.0.2", "127.0.0.1"],
-        {
-          method: "POST",
-        }
-      )
-    ).rejects.toThrow();
-  });
+  it.live("ignores the proxy environment", () =>
+    Effect.gen(function* () {
+      const deadProxy = {
+        HTTPS_PROXY: "http://127.0.0.1:1",
+        NO_PROXY: "",
+        https_proxy: "http://127.0.0.1:1",
+        no_proxy: "",
+      };
+      expect(
+        yield* probe(deadProxy, `https://pinned.test:${tlsServer.port}/`, true)
+      ).toBe("200");
+    })
+  );
+
+  it.live("returns a redirect unfollowed, even when asked to follow it", () =>
+    Effect.gen(function* () {
+      const response = yield* get(
+        `https://pinned.test:${tlsServer.port}/redirect`,
+        ["127.0.0.1"],
+        { redirect: "follow" }
+      );
+      expect(response.status).toBe(302);
+      expect(response.headers.get("location")).toBe("/elsewhere");
+    })
+  );
+
+  it.live(
+    "tries the next checked address when one refuses the connection",
+    () =>
+      Effect.gen(function* () {
+        // Nothing listens on 127.0.0.2; the server is bound to 127.0.0.1.
+        const response = yield* get(`https://pinned.test:${tlsServer.port}/`, [
+          "127.0.0.2",
+          "127.0.0.1",
+        ]);
+        expect(response.status).toBe(200);
+      })
+  );
+
+  it.live(
+    "tries only the first address for a method that is not idempotent",
+    () =>
+      Effect.gen(function* () {
+        yield* Effect.flip(
+          get(
+            `https://pinned.test:${tlsServer.port}/`,
+            ["127.0.0.2", "127.0.0.1"],
+            {
+              method: "POST",
+            }
+          )
+        );
+      })
+  );
 });

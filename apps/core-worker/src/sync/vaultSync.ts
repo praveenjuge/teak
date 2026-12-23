@@ -116,10 +116,13 @@ const journalStorage = Layer.effect(EventLogServerUnencrypted.Storage)(
   })
 );
 
-const handlersFor = <R>(caller: () => SyncCaller, apply: ApplyWrite<R>) => {
+const handlersFor = <R>(
+  caller: Effect.Effect<SyncCaller>,
+  apply: ApplyWrite<R>
+) => {
   const run = (event: SyncEvent, entryId: string) =>
     Effect.gen(function* () {
-      const { cardSource, teakUserId } = caller();
+      const { cardSource, teakUserId } = yield* caller;
       const write = syncWriteOf(event);
       // A dropped socket interrupts the batch between writes, not inside one:
       // a write cut off could leave its idempotency key held.
@@ -177,7 +180,7 @@ const handlersFor = <R>(caller: () => SyncCaller, apply: ApplyWrite<R>) => {
 
 export const syncServerLayer = <R>(options: {
   readonly apply: ApplyWrite<R>;
-  readonly caller: () => SyncCaller;
+  readonly caller: Effect.Effect<SyncCaller>;
   readonly sockets: Queue.Dequeue<Socket.Socket>;
 }) =>
   EventLogServerUnencrypted.layer(
@@ -251,12 +254,11 @@ export class VaultSync<R> {
     }
     const layer = syncServerLayer({
       apply: this.options.apply,
-      caller: () => {
-        if (this.caller === null) {
-          throw new Error("Sync entry before any sync socket");
-        }
-        return this.caller;
-      },
+      caller: Effect.suspend(() =>
+        this.caller === null
+          ? Effect.die(new Error("Sync entry before any sync socket"))
+          : Effect.succeed(this.caller)
+      ),
       sockets: this.sockets,
     });
     const fiber = this.options.fork(

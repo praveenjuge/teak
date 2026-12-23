@@ -22,22 +22,26 @@ import {
 } from "../step";
 import { type CardJob, ensureObjectOwnership } from "./context";
 
+/** A raw payload could not be read back as it was stored. */
+export class RawMetadataUnreadable extends Data.TaggedError(
+  "RawMetadataUnreadable"
+)<{ readonly message: string }> {}
+
 export const rawMetadataKey = (
   keyPrefix: string,
   card: { _id: string; userId: string },
   kind: RawMetadataKind,
   digest: string
-): string => {
+): Result.Result<string, RawMetadataUnreadable> => {
   if (!(/^[a-f0-9]{64}$/.test(digest) && /^[a-z0-9]+$/i.test(card._id))) {
-    throw new Error("raw_metadata_invalid_key");
+    return Result.fail(
+      new RawMetadataUnreadable({ message: "raw_metadata_invalid_key" })
+    );
   }
-  return `${filesCardKeyPrefix(keyPrefix, card.userId)}/${card._id}/raw-${kind}/${digest}.json`;
+  return Result.succeed(
+    `${filesCardKeyPrefix(keyPrefix, card.userId)}/${card._id}/raw-${kind}/${digest}.json`
+  );
 };
-
-/** A raw payload could not be read back as it was stored. */
-export class RawMetadataUnreadable extends Data.TaggedError(
-  "RawMetadataUnreadable"
-)<{ readonly message: string }> {}
 
 const readArchivedRaw = Effect.fn(function* (
   bucket: R2Bucket,
@@ -114,11 +118,13 @@ export const archiveRawMetadata = <T extends ArchivablePart>(
   }
   return Effect.gen(function* () {
     const digest = yield* sha256Hex(json);
-    const key = rawMetadataKey(
-      owner.keyPrefix,
-      { _id: job.cardId, userId: owner.userId },
-      kind,
-      digest
+    const key = yield* Effect.fromResult(
+      rawMetadataKey(
+        owner.keyPrefix,
+        { _id: job.cardId, userId: owner.userId },
+        kind,
+        digest
+      )
     );
     yield* ensureObjectOwnership(job, owner.userId, key);
     const bucket = job.env.BUCKET;
@@ -183,11 +189,13 @@ export const hydrateArchivedMetadata = <
             message: "raw_metadata_digest_missing",
           });
         }
-        const key = rawMetadataKey(
-          owner.keyPrefix,
-          { _id: card._id, userId: owner.userId },
-          kind,
-          part.rawSha256
+        const key = yield* Effect.fromResult(
+          rawMetadataKey(
+            owner.keyPrefix,
+            { _id: card._id, userId: owner.userId },
+            kind,
+            part.rawSha256
+          )
         );
         if (part.rawStorageKey !== key) {
           return yield* new RawMetadataUnreadable({

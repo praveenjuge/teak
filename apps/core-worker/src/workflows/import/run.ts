@@ -15,7 +15,7 @@ import {
 import { assertImportCardCount } from "@teak/shared/import/validate";
 import { isMarkdownFileName } from "@teak/shared/markdown";
 import { urlKey } from "@teak/shared/utils/urlKey";
-import { Effect, Result } from "effect";
+import { Clock, Effect, Result } from "effect";
 import { failureOf } from "../../boundary/entry";
 import { errorMessage } from "../../errors";
 import { InvalidOpInput } from "../../opFailure";
@@ -533,11 +533,14 @@ export const runImport = (
       Effect.annotateLogs({ count, failureClass, jobId })
     );
 
-  const batchOutcome = (result: {
-    failureClass?: string;
-    limitReached: boolean;
-    retryAt?: number;
-  }): BatchOutcome | null => {
+  const batchOutcome = (
+    now: number,
+    result: {
+      failureClass?: string;
+      limitReached: boolean;
+      retryAt?: number;
+    }
+  ): BatchOutcome | null => {
     if (result.failureClass) {
       return { failureClass: result.failureClass, kind: "failed" };
     }
@@ -549,7 +552,7 @@ export const runImport = (
     }
     if (result.retryAt) {
       return {
-        delayMs: Math.max(1000, result.retryAt - Date.now()),
+        delayMs: Math.max(1000, result.retryAt - now),
         kind: "sleep",
       };
     }
@@ -609,7 +612,7 @@ export const runImport = (
   });
 
   const importStagedBatches = Effect.fn(function* () {
-    const startedAt = Date.now();
+    const startedAt = yield* Clock.currentTimeMillis;
     let readPart: PartReader | undefined;
     while (true) {
       const job = yield* loadJob();
@@ -656,6 +659,7 @@ export const runImport = (
         { discard: true }
       );
       const ended = batchOutcome(
+        yield* Clock.currentTimeMillis,
         yield* imports.createImportBatch({
           from: {
             offset: job.stagedItems.offset,
@@ -670,7 +674,7 @@ export const runImport = (
       if (ended) {
         return ended;
       }
-      if (!withinBudget(startedAt)) {
+      if (!(yield* withinBudget(startedAt))) {
         return { kind: "more" } satisfies BatchOutcome;
       }
     }

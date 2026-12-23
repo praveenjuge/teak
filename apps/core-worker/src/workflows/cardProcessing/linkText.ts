@@ -1,4 +1,4 @@
-import { Effect } from "effect";
+import { Clock, Effect } from "effect";
 import { withAiUsage } from "../../ai/aiUsage";
 import { linkOcrSourceKeys, normalizeImageOcrText } from "../../protocol";
 import { call } from "../step";
@@ -39,7 +39,7 @@ export const readLinkImageText = Effect.fn("cardProcessing.readLinkImageText")(
       yield* cardWrites(job).updateCardAI({
         aiOcrText,
         cardId: job.cardId,
-        ocrCheckedAt: Date.now(),
+        ocrCheckedAt: yield* Clock.currentTimeMillis,
       });
       return {
         hasText: aiOcrText !== "",

@@ -45,7 +45,7 @@ export const transformedImage = (
   key: string,
   image: Record<string, unknown>,
   imageFetch: typeof fetch,
-  now: number
+  now?: number
 ): Effect.Effect<Response, ImageFetchFailed> =>
   privateImageSource(env, origin, key, image, imageFetch, now);
 

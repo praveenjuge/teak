@@ -168,12 +168,6 @@ const missFor =
       )
     );
 
-const parsed = <A>(parse: () => A) =>
-  Effect.try({
-    try: parse,
-    catch: () => new CaptionMiss({ reason: "parse_error" }),
-  });
-
 const parseError = () => new CaptionMiss({ reason: "parse_error" });
 
 export const vimeoCaptions = (
@@ -205,7 +199,9 @@ export const vimeoCaptions = (
         missFor((status) => (blocked(status) ? "blocked" : "unreachable"))
       )
     );
-    const text = yield* parsed(() => webVttToTranscript(vtt.text));
+    const text = yield* Effect.fromResult(webVttToTranscript(vtt.text)).pipe(
+      Effect.mapError(parseError)
+    );
     return text
       ? {
           captions: {

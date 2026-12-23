@@ -1,5 +1,5 @@
 import { API_IDEMPOTENCY_KEY_TTL_MS } from "@teak/shared/constants";
-import { Effect, Schema } from "effect";
+import { Clock, Effect, Schema } from "effect";
 import { randomUuid, sha256Hex } from "../../../services/crypto";
 import {
   asGlobalFailure,
@@ -64,7 +64,7 @@ const begin = Effect.fn("idempotency.begin")(function* (
   db: GlobalDb,
   args: { keyHash: string; path: string; requestHash: string; userId: string }
 ) {
-  const now = Date.now();
+  const now = yield* Clock.currentTimeMillis;
   const existing = yield* recordFor(db, args.userId, args.keyHash);
   if (existing && existing.expires_at > now) {
     if (
@@ -188,7 +188,7 @@ export const idempotently = <A, E>(
             )
       )
     );
-    const now = Date.now();
+    const now = yield* Clock.currentTimeMillis;
     yield* asGlobalFailure(
       db.sql`UPDATE api_idempotency_keys SET ${db.sql.update({
         state: "completed",

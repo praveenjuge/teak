@@ -1,4 +1,4 @@
-import { Data, Effect } from "effect";
+import { Clock, Data, Effect } from "effect";
 import type { FilesOp, FilesOpResult } from "../ops";
 import type { FilesOpOutcome } from "../protocol";
 import { type Backend, BackendError } from "./backend";
@@ -40,7 +40,7 @@ export const resolveOpDeps = (
 export const STEP_BUDGET_MS = 60_000;
 
 export const withinBudget = (startedAt: number, budgetMs = STEP_BUDGET_MS) =>
-  Date.now() - startedAt < budgetMs;
+  Effect.map(Clock.currentTimeMillis, (now) => now - startedAt < budgetMs);
 
 /**
  * `callback`'s backend call, where a refusal the backend answered

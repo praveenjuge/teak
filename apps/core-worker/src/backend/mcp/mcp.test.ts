@@ -21,7 +21,7 @@ import { createApp } from "../app";
 import type { Env } from "../env";
 import { insertKey } from "../global/apiKeys";
 import { type ReadCall, serveRead } from "../reads/serve";
-import { CLIENT_ID, fakeAuthKit } from "../test/authKit";
+import { authKit, CLIENT_ID } from "../test/authKit";
 import {
   CONNECT_ISSUER,
   fakeConnectIssuer,
@@ -51,7 +51,6 @@ const PROCESS_SETTINGS = {
   ...CONNECT_CLIENTS,
 };
 
-const authKit = await Effect.runPromise(fakeAuthKit());
 const issuer = fakeConnectIssuer();
 const app = createApp({ keySet: () => authKit.keySet });
 let world: Scenario;
@@ -430,12 +429,12 @@ describe("POST /mcp", () => {
     () =>
       Effect.gen(function* () {
         const ok = yield* mcp(callTool("teak_v1_list_cards", {}), {
-          authorization: `Bearer ${yield* Effect.promise(() => issuer.sign({ aud: MCP_RESOURCE }))}`,
+          authorization: `Bearer ${yield* issuer.sign({ aud: MCP_RESOURCE })}`,
         });
         expect(ok.status).toBe(200);
         expect(ok.body.result.isError).toBeUndefined();
         const refused = yield* mcp(rpc("tools/list"), {
-          authorization: `Bearer ${yield* Effect.promise(() => issuer.sign())}`,
+          authorization: `Bearer ${yield* issuer.sign()}`,
         });
         expect(refused.status).toBe(401);
         expect(refused.body.code).toBe("UNAUTHORIZED");

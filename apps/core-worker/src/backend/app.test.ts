@@ -4,11 +4,9 @@ import { FilesOpError } from "../protocol";
 import { createApp } from "./app";
 import type { Env } from "./env";
 import { GLOBAL_MIGRATIONS } from "./health";
-import { CLIENT_ID, fakeAuthKit, SESSION_ID, USER_ID } from "./test/authKit";
+import { authKit, CLIENT_ID, SESSION_ID, USER_ID } from "./test/authKit";
 import { unreadableKeySet } from "./test/jwtKit";
 import { VAULT_MIGRATIONS } from "./vault/userVault";
-
-const authKit = await Effect.runPromise(fakeAuthKit());
 
 interface Stubs {
   core?: () => Promise<unknown>;
@@ -173,7 +171,7 @@ describe("GET /app/session", () => {
   it.live("answers the caller of a valid AuthKit session token", () =>
     Effect.gen(function* () {
       const response = yield* get("/app/session", stubEnv(), {
-        Authorization: `Bearer ${yield* Effect.promise(() => authKit.sign())}`,
+        Authorization: `Bearer ${yield* authKit.sign()}`,
       });
       expect(response.status).toBe(200);
       expect(yield* Effect.promise(() => response.json())).toEqual({
@@ -186,9 +184,7 @@ describe("GET /app/session", () => {
 
   it.live("answers 401 without a valid token", () =>
     Effect.gen(function* () {
-      const expired = yield* Effect.promise(() =>
-        authKit.sign({}, { expiresIn: -1 })
-      );
+      const expired = yield* authKit.sign({}, { expiresIn: -1 });
       for (const headers of [
         {},
         { Authorization: "Bearer aaa.bbb.ccc" },
@@ -210,16 +206,14 @@ describe("GET /app/session", () => {
       const unreachable = createApp({
         keySet: () => unreadableKeySet(new Error("fetch failed")),
       });
-      const response = yield* Effect.flatMap(
-        Effect.promise(() => authKit.sign()),
-        (token) =>
-          Effect.promise(() =>
-            unreachable.request(
-              "/app/session",
-              { headers: { Authorization: `Bearer ${token}` } },
-              stubEnv()
-            )
+      const response = yield* Effect.flatMap(authKit.sign(), (token) =>
+        Effect.promise(() =>
+          unreachable.request(
+            "/app/session",
+            { headers: { Authorization: `Bearer ${token}` } },
+            stubEnv()
           )
+        )
       );
       expect(response.status).toBe(503);
       expect((yield* Effect.promise(() => response.json())).code).toBe(
@@ -232,7 +226,7 @@ describe("GET /app/session", () => {
 describe("routes", () => {
   it.live("lets no cache keep an answer", () =>
     Effect.gen(function* () {
-      const token = yield* Effect.promise(() => authKit.sign());
+      const token = yield* authKit.sign();
       for (const [path, headers] of [
         ["/v1/healthz", {}],
         ["/app/session", { Authorization: `Bearer ${token}` }],

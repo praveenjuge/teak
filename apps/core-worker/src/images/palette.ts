@@ -4,6 +4,6 @@ import { decodePng } from "./pngPixels";
 
 /** The colours of a small PNG sample, decoded without a WASM codec. */
 export const paletteFromPng = (bytes: Uint8Array) =>
-  Effect.try(() =>
-    extractPalette(decodePng(bytes).pixels).map((swatch) => swatch.hex)
+  Effect.map(Effect.fromResult(decodePng(bytes)), ({ pixels }) =>
+    extractPalette(pixels).map((swatch) => swatch.hex)
   );

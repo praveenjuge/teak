@@ -25,7 +25,7 @@ import { FOLDER_APP_WRITES } from "../folders/appWrites";
 import { HIGHLIGHT_APP_WRITES } from "../highlights/appWrites";
 import {
   appAnswer,
-  appFailureAnswer,
+  appFailure,
   DocumentId,
   parseAppArgs,
 } from "../reads/appApi";
@@ -216,7 +216,7 @@ const accountWriteAnswer = Effect.fn("accountWriteAnswer")(function* (
     Effect.map((result) =>
       appAnswer(200, toWireJson((result ?? null) as Value))
     ),
-    Effect.catch((error) => appFailureAnswer(error, "write"))
+    Effect.catch((error) => appFailure(error, "write"))
   );
 });
 
@@ -247,7 +247,7 @@ export const appWriteAnswer = Effect.fn("appWriteAnswer")(function* (
   if (!teakUserId) {
     return write.signedOut
       ? appAnswer(200, toWireJson((write.signedOut.value ?? null) as Value))
-      : yield* appFailureAnswer(
+      : yield* appFailure(
           refuse("UNAUTHENTICATED", "User must be authenticated"),
           "write"
         );
@@ -266,6 +266,6 @@ export const appWriteAnswer = Effect.fn("appWriteAnswer")(function* (
       appAnswer(200, toWireJson((result ?? null) as Value))
     ),
     // D1's own error, or what stopped the write, is the failure answered.
-    Effect.catchCause((cause) => appFailureAnswer(thrownBy(cause), "write"))
+    Effect.catchCause((cause) => appFailure(thrownBy(cause), "write"))
   );
 });

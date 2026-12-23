@@ -3,6 +3,7 @@ import type { ParsedBookmarkItem } from "./bookmarks";
 import { readCsvTable } from "./csv";
 import {
   folderPath,
+  type ImportSourceError,
   linkItem,
   notAnExport,
   parseSourceDate,
@@ -29,26 +30,29 @@ function parseTags(raw: string): string[] {
  * folder of the user's. Selection is the highlighted passage, which becomes
  * the link's highlight.
  */
-export function parseInstapaperCsv(csv: string): ParsedBookmarkItem[] {
-  const table = readCsvTable(csv);
-  if (!(table.has("url") && table.has("folder"))) {
-    notAnExport(SOURCE);
-  }
-  return table.rows.map((row) => {
-    const folder = table.cell(row, "folder");
-    const kind = folder.toLowerCase();
-    const isSystem =
-      kind === "unread" || kind === "archive" || kind === "starred";
-    const name = isSystem ? undefined : folderPath([folder]);
-    return linkItem(SOURCE, {
-      url: table.cell(row, "url"),
-      title: table.cell(row, "title"),
-      highlights: [{ quote: table.cell(row, "selection") }],
-      tags: parseTags(table.cell(row, "tags")),
-      folders: name ? [name] : undefined,
-      isArchived: kind === "archive",
-      isFavorited: kind === "starred",
-      createdAt: parseSourceDate(table.cell(row, "timestamp")),
+export const parseInstapaperCsv = (
+  csv: string
+): Result.Result<ParsedBookmarkItem[], ImportSourceError> =>
+  Result.gen(function* () {
+    const table = yield* readCsvTable(csv);
+    if (!(table.has("url") && table.has("folder"))) {
+      return yield* notAnExport(SOURCE);
+    }
+    return table.rows.map((row) => {
+      const folder = table.cell(row, "folder");
+      const kind = folder.toLowerCase();
+      const isSystem =
+        kind === "unread" || kind === "archive" || kind === "starred";
+      const name = isSystem ? undefined : folderPath([folder]);
+      return linkItem(SOURCE, {
+        url: table.cell(row, "url"),
+        title: table.cell(row, "title"),
+        highlights: [{ quote: table.cell(row, "selection") }],
+        tags: parseTags(table.cell(row, "tags")),
+        folders: name ? [name] : undefined,
+        isArchived: kind === "archive",
+        isFavorited: kind === "starred",
+        createdAt: parseSourceDate(table.cell(row, "timestamp")),
+      });
     });
   });
-}

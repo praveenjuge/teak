@@ -3,7 +3,7 @@ import {
   WORKOS_SESSION_CURSOR,
   WORKOS_SESSION_ID,
 } from "@teak/shared/workosIds";
-import { Effect, Schema } from "effect";
+import { Clock, Effect, Schema } from "effect";
 import { asGlobalFailure } from "../../services/globalDatabase";
 import { paginationOpts } from "../reads/appApi";
 import {
@@ -182,7 +182,7 @@ const revokeOne = Effect.fn("workos.revokeOne")(function* (
     });
     const target = result.sessions.find((session) => session.id === sessionId);
     if (target) {
-      if (!isLiveSession(target, Date.now())) {
+      if (!isLiveSession(target, yield* Clock.currentTimeMillis)) {
         return;
       }
       yield* chargeWorkos(ctx, user.teakUserId);
@@ -219,8 +219,9 @@ const revokeOthers = Effect.fn("workos.revokeOthers")(function* (
       limit: 100,
       after,
     });
+    const now = yield* Clock.currentTimeMillis;
     for (const session of result.sessions) {
-      if (isLiveSession(session, Date.now()) && session.id !== user.sessionId) {
+      if (isLiveSession(session, now) && session.id !== user.sessionId) {
         others.push(session.id);
       }
     }
@@ -333,7 +334,7 @@ const recordRevocation = Effect.fn("workos.recordRevocation")(function* (
     workosUserId: string;
   }
 ) {
-  const now = Date.now();
+  const now = yield* Clock.currentTimeMillis;
   const { sql } = ctx.global;
   const [trigger] = yield* consentRows(ctx, args.consentId);
   if (trigger) {
@@ -387,7 +388,7 @@ export const applicationDisconnect = Effect.fn("workos.disconnectApplication")(
     if (checked.status === "revoked") {
       return 204 as const;
     }
-    const startedAt = Date.now();
+    const startedAt = yield* Clock.currentTimeMillis;
     const unavailable = yield* Effect.gen(function* () {
       const appId = yield* authorizedAppFor(
         ctx.env,
@@ -432,9 +433,10 @@ export const WORKOS_WRITES: AccountWrites = {
         after: cursor || undefined,
       });
       const next = result.after ?? "";
+      const now = yield* Clock.currentTimeMillis;
       return {
         page: result.sessions
-          .filter((session) => isLiveSession(session, Date.now()))
+          .filter((session) => isLiveSession(session, now))
           .map((session) => displaySession(session, user.sessionId)),
         isDone: !next,
         continueCursor: next,

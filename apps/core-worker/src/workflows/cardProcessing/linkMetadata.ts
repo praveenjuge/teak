@@ -1,5 +1,5 @@
 import { SsrfError } from "@teak/shared/files/ssrf";
-import { Cause, Effect } from "effect";
+import { Cause, Clock, Effect } from "effect";
 import { errorMessage } from "../../errors";
 import { assertUrlIsSafe } from "../../http/safeFetch";
 import {
@@ -89,18 +89,24 @@ export const saveFailedLinkPreview = (
   job: CardJob,
   failure: LinkMetadataRetryableError
 ) =>
-  cardWrites(job)
-    .updateCardMetadata({
-      cardId: job.cardId,
-      linkPreview: buildErrorPreview(failure.normalizedUrl ?? "", {
-        type: failure.type || "error",
-        message: failure.message,
-        ...(failure.details ? { details: failure.details } : {}),
-      }),
-      ...(job.refresh ? { refresh: true } : {}),
-      status: "failed",
-    })
-    .pipe(Effect.asVoid);
+  Effect.flatMap(Clock.currentTimeMillis, (now) =>
+    cardWrites(job)
+      .updateCardMetadata({
+        cardId: job.cardId,
+        linkPreview: buildErrorPreview(
+          failure.normalizedUrl ?? "",
+          {
+            type: failure.type || "error",
+            message: failure.message,
+            ...(failure.details ? { details: failure.details } : {}),
+          },
+          now
+        ),
+        ...(job.refresh ? { refresh: true } : {}),
+        status: "failed",
+      })
+      .pipe(Effect.asVoid)
+  );
 
 export interface LinkMetadataResult {
   errorType?: string;
@@ -205,7 +211,7 @@ const storeRemoteAsset = (
     const stored: StoredRemoteAsset = {
       contentType: outcome.data.contentType,
       storageKey: key,
-      updatedAt: Date.now(),
+      updatedAt: yield* Clock.currentTimeMillis,
       ...(outcome.data.width && outcome.data.height
         ? { height: outcome.data.height, width: outcome.data.width }
         : {}),
@@ -560,13 +566,19 @@ const fetchAndSave = Effect.fn(function* (
     message: string,
     details?: Record<string, unknown>
   ) =>
-    save(
-      buildErrorPreview(url, {
-        type: errorType,
-        message,
-        ...(details ? { details } : {}),
-      }),
-      "failed"
+    Effect.flatMap(Clock.currentTimeMillis, (now) =>
+      save(
+        buildErrorPreview(
+          url,
+          {
+            type: errorType,
+            message,
+            ...(details ? { details } : {}),
+          },
+          now
+        ),
+        "failed"
+      )
     ).pipe(Effect.as<LinkMetadataResult>({ errorType, status: "failed" }));
 
   if (!card?.url) {
@@ -645,10 +657,14 @@ const fetchAndSave = Effect.fn(function* (
       ? yield* storeLinkPreviewMedia(job, yield* owner, post.media, pageUrl)
       : undefined;
     yield* save(
-      buildSuccessPreview(normalizedUrl, {
-        ...toSocialPostPreviewFields(post),
-        media: storedMedia,
-      }),
+      buildSuccessPreview(
+        normalizedUrl,
+        {
+          ...toSocialPostPreviewFields(post),
+          media: storedMedia,
+        },
+        yield* Clock.currentTimeMillis
+      ),
       "completed"
     );
     return { status: "success" } as LinkMetadataResult;
@@ -760,13 +776,17 @@ const fetchAndSave = Effect.fn(function* (
           )
         : null;
     yield* save(
-      buildSuccessPreview(normalizedUrl, {
-        ...parsedWithPrimary,
-        ...(storedInstagramMedia?.length
-          ? { media: storedInstagramMedia }
-          : {}),
-        ...(storedImage ?? {}),
-      }),
+      buildSuccessPreview(
+        normalizedUrl,
+        {
+          ...parsedWithPrimary,
+          ...(storedInstagramMedia?.length
+            ? { media: storedInstagramMedia }
+            : {}),
+          ...(storedImage ?? {}),
+        },
+        yield* Clock.currentTimeMillis
+      ),
       "completed"
     );
     return { status: "success" } as LinkMetadataResult;

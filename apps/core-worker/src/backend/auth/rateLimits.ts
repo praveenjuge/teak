@@ -1,5 +1,5 @@
 import { RATE_LIMIT_CONFIG } from "@teak/shared/rateLimits";
-import { Effect, Schema } from "effect";
+import { Clock, Effect, Schema } from "effect";
 import { Vaults } from "../../services";
 import type { Env } from "../env";
 import type { EdgeHandoff } from "./edgeHandoff";
@@ -23,11 +23,12 @@ export interface RateLimitRefusal {
 
 export const rateLimited = (
   retryAt: number | undefined,
-  limit: number
+  limit: number,
+  now: number
 ): RateLimitRefusal => {
   const seconds =
     typeof retryAt === "number" && Number.isFinite(retryAt)
-      ? String(Math.max(1, Math.ceil((retryAt - Date.now()) / 1000)))
+      ? String(Math.max(1, Math.ceil((retryAt - now) / 1000)))
       : null;
   return {
     status: 429,
@@ -68,9 +69,10 @@ export const invalidAuthLimit = Effect.fn("auth.invalidAuthLimit")(function* (
     try: () => limiter.limit({ key: INVALID_API_AUTH_KEY }),
     catch: (cause) => new InvalidAuthLimiterFailed({ cause }),
   });
+  const now = yield* Clock.currentTimeMillis;
   return success
     ? null
-    : rateLimited(Date.now() + 1000, RATE_LIMIT_CONFIG.invalidApiAuth.capacity);
+    : rateLimited(now + 1000, RATE_LIMIT_CONFIG.invalidApiAuth.capacity, now);
 });
 
 export const apiRequestLimit = Effect.fn("auth.apiRequestLimit")(
@@ -83,7 +85,8 @@ export const apiRequestLimit = Effect.fn("auth.apiRequestLimit")(
       ? null
       : rateLimited(
           result.retryAt,
-          RATE_LIMIT_CONFIG.publicApiRequests.capacity
+          RATE_LIMIT_CONFIG.publicApiRequests.capacity,
+          yield* Clock.currentTimeMillis
         );
   }
 );

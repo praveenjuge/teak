@@ -1,4 +1,4 @@
-import { Data, Effect } from "effect";
+import { Clock, Data, Effect, Result } from "effect";
 import { tryCall } from "./boundary/call";
 import { InvalidOpInput } from "./opFailure";
 import { retrying } from "./retry";
@@ -25,71 +25,112 @@ type WireValue =
   | ["buffer", number[]]
   | ["array", WireValue[]]
   | ["object", [string, WireValue][]];
-const encode = (value: unknown): WireValue => {
+
+class GateFailure extends Data.TaggedError("GateFailure")<{ cause: unknown }> {}
+
+const gateFailed = (message: string) =>
+  new GateFailure({ cause: new Error(message) });
+
+type Wired<A> = Result.Result<A, GateFailure>;
+
+const encode = (value: unknown): Wired<WireValue> => {
   if (
     value === null ||
     typeof value === "string" ||
     typeof value === "boolean"
   ) {
-    return value;
+    return Result.succeed(value);
   }
   if (typeof value === "number" && Number.isFinite(value)) {
-    return value;
+    return Result.succeed(value);
   }
   if (value instanceof Date) {
-    return ["date", value.toISOString()];
+    return Result.succeed(["date", value.toISOString()]);
   }
   if (value instanceof Headers) {
-    return ["headers", [...value.entries()]];
+    return Result.succeed(["headers", [...value.entries()]]);
   }
   if (value instanceof ArrayBuffer || ArrayBuffer.isView(value)) {
     const bytes =
       value instanceof ArrayBuffer
         ? new Uint8Array(value)
         : new Uint8Array(value.buffer, value.byteOffset, value.byteLength);
-    return ["buffer", [...bytes]];
+    return Result.succeed(["buffer", [...bytes]]);
   }
   if (Array.isArray(value)) {
-    return ["array", value.map((item) => encode(item ?? null))];
+    return Result.map(
+      Result.all(value.map((item) => encode(item ?? null))),
+      (items): WireValue => ["array", items]
+    );
   }
   if (
     typeof value === "object" &&
     (Object.getPrototypeOf(value) === Object.prototype ||
       Object.getPrototypeOf(value) === null)
   ) {
-    return [
-      "object",
-      Object.entries(value)
-        .filter(([, item]) => item !== undefined)
-        .map(([key, item]) => [key, encode(item)]),
-    ];
+    return Result.map(
+      Result.all(
+        Object.entries(value)
+          .filter(([, item]) => item !== undefined)
+          .map(([key, item]) =>
+            Result.map(encode(item), (wired): [string, WireValue] => [
+              key,
+              wired,
+            ])
+          )
+      ),
+      (entries): WireValue => ["object", entries]
+    );
   }
-  throw new Error("unsupported_object_gate_wire_value");
+  return Result.fail(gateFailed("unsupported_object_gate_wire_value"));
 };
-const decode = (value: WireValue): unknown => {
+const decode = (value: WireValue): Wired<unknown> => {
   if (!Array.isArray(value)) {
-    return value;
+    return Result.succeed(value);
   }
   switch (value[0]) {
     case "date":
-      return new Date(value[1]);
+      return Result.succeed(new Date(value[1]));
     case "headers":
-      return new Headers(value[1]);
+      return Result.succeed(new Headers(value[1]));
     case "buffer":
-      return Uint8Array.from(value[1]).buffer;
+      return Result.succeed(Uint8Array.from(value[1]).buffer);
     case "array":
-      return value[1].map(decode);
+      return Result.all(value[1].map(decode));
     case "object":
-      return Object.fromEntries(
-        value[1].map(([key, item]) => [key, decode(item)])
+      return Result.map(
+        Result.all(
+          value[1].map(([key, item]) =>
+            Result.map(decode(item), (read) => [key, read] as const)
+          )
+        ),
+        Object.fromEntries
       );
     default:
-      throw new InvalidOpInput("invalid_object_gate_wire_value");
+      return Result.fail(
+        new GateFailure({
+          cause: new InvalidOpInput("invalid_object_gate_wire_value"),
+        })
+      );
   }
 };
-const serialize = (value: unknown): string => JSON.stringify(encode(value));
-const deserialize = <T>(value: string): T => decode(JSON.parse(value)) as T;
-const objectResponse = (object: R2Object | null): Response => {
+const serialize = (value: unknown): Effect.Effect<string, GateFailure> =>
+  Effect.fromResult(
+    Result.map(encode(value), (wired) => JSON.stringify(wired))
+  );
+const deserialize = <T>(value: string): Effect.Effect<T, GateFailure> =>
+  Effect.fromResult(
+    Result.try({
+      try: () => JSON.parse(value) as WireValue,
+      catch: (cause) => new GateFailure({ cause }),
+    }).pipe(Result.flatMap(decode))
+  ) as Effect.Effect<T, GateFailure>;
+/** The options a write's `x-options` header carries. */
+const optionsOf = <T extends object>(request: Request) => {
+  const wired = request.headers.get("x-options");
+  return wired === null ? Effect.succeed({} as T) : deserialize<T>(wired);
+};
+const objectResponse = Effect.fnUntraced(function* (object: R2Object | null) {
   if (!object) {
     return new Response("null", {
       headers: { "content-type": "application/json" },
@@ -98,7 +139,7 @@ const objectResponse = (object: R2Object | null): Response => {
   const headers = new Headers();
   object.writeHttpMetadata?.(headers);
   return new Response(
-    serialize({
+    yield* serialize({
       key: object.key,
       version: object.version,
       size: object.size,
@@ -120,7 +161,7 @@ const objectResponse = (object: R2Object | null): Response => {
     }),
     { headers: { "content-type": "application/json" } }
   );
-};
+});
 const restoreObject = (value: unknown): R2Object | null => {
   if (value === null) {
     return null;
@@ -182,8 +223,6 @@ interface GateState {
 
 type GateStorage = Pick<DurableObjectTransaction, "get">;
 type GateTransaction = Pick<DurableObjectTransaction, "delete" | "get" | "put">;
-
-class GateFailure extends Data.TaggedError("GateFailure")<{ cause: unknown }> {}
 
 const binding = <A>(run: () => PromiseLike<A> | A) =>
   tryCall({ try: run, catch: (cause) => new GateFailure({ cause }) });
@@ -271,11 +310,12 @@ export class ObjectDeletionGate {
           return false;
         }
         const since = yield* readGate(txn, "activeSince");
+        const now = yield* Clock.currentTimeMillis;
         if (since === undefined) {
-          yield* binding(() => txn.put("activeSince", Date.now()));
+          yield* binding(() => txn.put("activeSince", now));
           return true;
         }
-        if (Date.now() - since < WRITE_LEASE_MS) {
+        if (now - since < WRITE_LEASE_MS) {
           return true;
         }
         yield* binding(() => txn.delete(["active", "activeSince"]));
@@ -285,7 +325,7 @@ export class ObjectDeletionGate {
         Effect.fnUntraced(function* (txn: GateTransaction) {
           yield* binding(() => txn.put("frozen", true));
           const writing = yield* activeWrite(txn);
-          const leased = yield* openLeases(txn, Date.now());
+          const leased = yield* openLeases(txn, yield* Clock.currentTimeMillis);
           return writing || leased;
         })
       );
@@ -306,21 +346,17 @@ export class ObjectDeletionGate {
   > = {
     put: (key, request) =>
       Effect.gen({ self: this }, function* () {
-        const options = deserialize<R2PutOptions>(
-          request.headers.get("x-options") ?? serialize({})
-        );
-        return objectResponse(
+        const options = yield* optionsOf<R2PutOptions>(request);
+        return yield* objectResponse(
           yield* binding(() => this.env.BUCKET.put(key, request.body, options))
         );
       }),
     create: (key, request) =>
       Effect.gen({ self: this }, function* () {
-        const options = deserialize<R2MultipartOptions>(
-          request.headers.get("x-options") ?? serialize({})
-        );
+        const options = yield* optionsOf<R2MultipartOptions>(request);
         const previous = yield* readGate(this.state.storage, "uploadId");
         if (previous) {
-          return new Response(serialize({ uploadId: previous }));
+          return new Response(yield* serialize({ uploadId: previous }));
         }
         const upload = yield* binding(() =>
           this.env.BUCKET.createMultipartUpload(key, options)
@@ -331,7 +367,7 @@ export class ObjectDeletionGate {
             uploadKey: key,
           })
         );
-        return new Response(serialize({ uploadId: upload.uploadId }));
+        return new Response(yield* serialize({ uploadId: upload.uploadId }));
       }),
     part: (key, request) =>
       Effect.gen({ self: this }, function* () {
@@ -345,7 +381,7 @@ export class ObjectDeletionGate {
           )
         );
         return new Response(
-          serialize({ partNumber: part.partNumber, etag: part.etag })
+          yield* serialize({ partNumber: part.partNumber, etag: part.etag })
         );
       }),
     complete: (key, request) =>
@@ -356,14 +392,14 @@ export class ObjectDeletionGate {
           this.env.BUCKET.resumeMultipartUpload(key, uploadId).complete(parts)
         );
         yield* this.forgetUpload(uploadId);
-        return objectResponse(object);
+        return yield* objectResponse(object);
       }),
     abort: (key, request) =>
       Effect.gen({ self: this }, function* () {
         const uploadId = request.headers.get("x-upload-id") ?? "";
         yield* this.abortUpload(key, uploadId);
         yield* this.forgetUpload(uploadId);
-        return new Response(serialize({ ok: true }));
+        return new Response(yield* serialize({ ok: true }));
       }),
   };
   fetch(request: Request): Promise<Response> {
@@ -395,7 +431,7 @@ export class ObjectDeletionGate {
             ) {
               return false;
             }
-            const now = Date.now();
+            const now = yield* Clock.currentTimeMillis;
             if (isLeasedWrite(op)) {
               const leases = (yield* readGate(txn, "leases")) ?? {};
               yield* binding(() =>
@@ -477,11 +513,11 @@ const gateStatus = (
   key: string,
   path: "freeze" | "status"
 ) =>
-  Effect.runPromise(
+  runGate(
     Effect.gen(function* () {
       const gates = env.OBJECT_GATES;
       if (!gates) {
-        throw new Error("object_gate_not_configured");
+        return yield* gateFailed("object_gate_not_configured");
       }
       const response = yield* retrying(
         () =>
@@ -496,13 +532,11 @@ const gateStatus = (
           delayMs: (attempt) => GATE_RETRY_DELAY_MS * attempt,
           isRetryable: isRetryableGateError,
         }
-      );
+      ).pipe(Effect.mapError((cause) => new GateFailure({ cause })));
       if (!response.ok) {
-        throw new Error("object_gate_unavailable");
+        return yield* gateFailed("object_gate_unavailable");
       }
-      const status = yield* Effect.promise(() =>
-        response.json<{ frozen: boolean }>()
-      );
+      const status = yield* binding(() => response.json<{ frozen: boolean }>());
       if (path === "freeze") {
         // Cached copies are served without asking the gate (fileCache.ts).
         yield* purgeFileCache([key]);
@@ -531,7 +565,7 @@ export const gatedEnv = <Env extends DeletionGateEnv>(env: Env): Env => {
   }
   const reads = retryingReads(env.BUCKET);
   const bucket = env.OBJECT_GATES
-    ? gatedBucket({ ...env, BUCKET: reads })
+    ? gatedBucket({ BUCKET: reads, OBJECT_GATES: env.OBJECT_GATES })
     : reads;
   gatedBuckets.add(bucket);
   return { ...env, BUCKET: bucket };
@@ -539,12 +573,10 @@ export const gatedEnv = <Env extends DeletionGateEnv>(env: Env): Env => {
 
 // Rollout must provision OBJECT_GATES and drain unfenced historical writers
 // before account deletion is enabled; code cannot check the drain.
-export function gatedBucket(env: DeletionGateEnv): R2Bucket {
-  if (!env.OBJECT_GATES) {
-    throw new Error("object_gate_not_configured");
-  }
-  const raw = env.BUCKET;
-  const gates = env.OBJECT_GATES;
+export function gatedBucket({
+  BUCKET: raw,
+  OBJECT_GATES: gates,
+}: Required<DeletionGateEnv>): R2Bucket {
   const write = Effect.fnUntraced(function* (
     key: string,
     op: GateWrite,
@@ -563,9 +595,9 @@ export function gatedBucket(env: DeletionGateEnv): R2Bucket {
       return yield* new GateFailure({ cause: new ObjectWriteBlockedError() });
     }
     if (!response.ok) {
-      throw new Error(`object_gate_write_${response.status}`);
+      return yield* gateFailed(`object_gate_write_${response.status}`);
     }
-    return deserialize<unknown>(yield* binding(() => response.text()));
+    return yield* deserialize<unknown>(yield* binding(() => response.text()));
   });
   const multipart = (key: string, uploadId: string): R2MultipartUpload => ({
     key,
@@ -588,7 +620,7 @@ export function gatedBucket(env: DeletionGateEnv): R2Bucket {
             })
           );
           if (!object) {
-            throw new Error("completed_object_missing");
+            return yield* gateFailed("completed_object_missing");
           }
           return object;
         })
@@ -609,9 +641,12 @@ export function gatedBucket(env: DeletionGateEnv): R2Bucket {
           options: R2PutOptions = {}
         ) =>
           runGate(
-            Effect.suspend(() =>
-              write(key, "put", body, { "x-options": serialize(options) })
-            ).pipe(Effect.map(restoreObject))
+            serialize(options).pipe(
+              Effect.flatMap((wired) =>
+                write(key, "put", body, { "x-options": wired })
+              ),
+              Effect.map(restoreObject)
+            )
           );
       }
       if (property === "createMultipartUpload") {
@@ -619,7 +654,7 @@ export function gatedBucket(env: DeletionGateEnv): R2Bucket {
           runGate(
             Effect.gen(function* () {
               const result = (yield* write(key, "create", null, {
-                "x-options": serialize(options),
+                "x-options": yield* serialize(options),
               })) as { uploadId: string };
               return multipart(key, result.uploadId);
             })

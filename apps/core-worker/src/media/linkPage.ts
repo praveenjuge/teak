@@ -34,7 +34,7 @@ export type LinkPageEnv = LinkFetcherEnv & {
 export const LINK_PAGE_CACHE_TTL_SECONDS = 24 * 60 * 60;
 
 export interface LinkPageDeps {
-  random?: () => number;
+  random?: Effect.Effect<number>;
   scrape?: (
     html: string,
     selectors: string[]

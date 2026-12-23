@@ -67,7 +67,7 @@ const PUBLISHED_FUTURE_TOLERANCE_MS = 36 * 60 * 60 * 1000;
  */
 export const plausiblePublishedAt = (
   value: unknown,
-  now = Date.now()
+  now: number
 ): string | null => {
   if (typeof value !== "string" || !value.trim()) {
     return null;
@@ -111,7 +111,7 @@ const serializeSearchFacets = (card: CardWithUrls) => ({
   visualStyles: card.visualStyles ?? [],
 });
 
-const serializeDisplayMetadata = (card: CardWithUrls) => {
+const serializeDisplayMetadata = (card: CardWithUrls, now: number) => {
   const preview = card.metadata?.linkPreview;
   const category = card.metadata?.linkCategory;
   return {
@@ -139,7 +139,7 @@ const serializeDisplayMetadata = (card: CardWithUrls) => {
       })) ?? [],
     linkAuthor: preview?.author ?? null,
     linkPreviewMedia: card.linkPreviewMedia ?? [],
-    linkPublishedAt: plausiblePublishedAt(preview?.publishedAt),
+    linkPublishedAt: plausiblePublishedAt(preview?.publishedAt, now),
     linkPublisher: preview?.publisher ?? null,
     linkSiteName: preview?.siteName ?? null,
     ...serializeLinkImageSizes(card),
@@ -193,6 +193,7 @@ export const serializeCard = (
   env: ReadEnv,
   card: CardWithUrls,
   requestUrl: string,
+  now: number,
   links?: CardLinks
 ) => ({
   aiSummary: card.aiSummary ?? null,
@@ -203,7 +204,7 @@ export const serializeCard = (
   article: serializeArticle(card),
   compactUrl: card.compactUrl ?? null,
   content: card.content,
-  ...serializeDisplayMetadata(card),
+  ...serializeDisplayMetadata(card, now),
   ...serializeDisplay(card),
   createdAt: card.createdAt,
   detailUrl: card.detailUrl ?? null,
@@ -249,6 +250,7 @@ export const serializeListCard = (
   env: ReadEnv,
   card: CardWithUrls,
   requestUrl: string,
+  now: number,
   include: Set<CardListInclude>
 ) => ({
   aiTags: card.aiTags ?? [],
@@ -284,7 +286,7 @@ export const serializeListCard = (
     ? {
         mimeType: card.fileMetadata?.mimeType ?? null,
         ...fileFields(card),
-        ...serializeDisplayMetadata(card),
+        ...serializeDisplayMetadata(card, now),
         archive: serializeArchive(card),
         article: serializeArticle(card),
         compactUrl: card.compactUrl ?? null,

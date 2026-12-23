@@ -1,5 +1,4 @@
 import type { WorkflowStepConfig } from "cloudflare:workers";
-import { NonRetryableError } from "cloudflare:workflows";
 import { Effect } from "effect";
 import { failureOf } from "../boundary/entry";
 import { errorMessage } from "../errors";
@@ -134,8 +133,4 @@ export const runReported = <T, E>(
     Effect.annotateLogs({ instanceId: run.instanceId }),
     Effect.withSpan("workflow run")
   );
-};
-
-export const stopRun = (reason: string): never => {
-  throw new NonRetryableError(reason);
 };

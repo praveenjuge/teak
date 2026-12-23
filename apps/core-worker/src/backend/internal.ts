@@ -1,5 +1,5 @@
 import { createHash, timingSafeEqual } from "node:crypto";
-import { Effect } from "effect";
+import { Clock, Effect } from "effect";
 import { fromPromise } from "../boundary/entry";
 import { answerJson } from "../boundary/route";
 import {
@@ -70,7 +70,10 @@ const recoveryTime = (value: unknown): number | undefined | null => {
 const RECOVERY_WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
 
 const outsideRecoveryWindow = (at: number | undefined) =>
-  at !== undefined && (at > Date.now() || at < Date.now() - RECOVERY_WINDOW_MS);
+  Effect.map(
+    Clock.currentTimeMillis,
+    (now) => at !== undefined && (at > now || at < now - RECOVERY_WINDOW_MS)
+  );
 
 /** Why the account's vault can't be restored: gone, or being deleted. */
 const accountRefusal = (teakUserId: string) =>
@@ -184,7 +187,7 @@ export const internalRoutes = () =>
           if (!TEAK_USER_ID.test(userId) || at === null) {
             return yield* invalid("Not a user and time");
           }
-          if (outsideRecoveryWindow(at)) {
+          if (yield* outsideRecoveryWindow(at)) {
             return yield* invalid("Pick a time in the last 30 days");
           }
           const bookmark = yield* vaultInvalid(userId, (vault) =>
@@ -213,7 +216,7 @@ export const internalRoutes = () =>
           ) {
             return yield* invalid("Name a bookmark or a time to restore to");
           }
-          if (at === null || outsideRecoveryWindow(at)) {
+          if (at === null || (yield* outsideRecoveryWindow(at))) {
             return yield* invalid("Pick a time in the last 30 days");
           }
           const vaults = yield* Vaults;

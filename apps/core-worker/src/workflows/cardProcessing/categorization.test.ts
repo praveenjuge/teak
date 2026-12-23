@@ -3,7 +3,7 @@ import { describe, expect, it } from "@teak/effect-test";
 import type { LinkCategoryMetadata } from "@teak/shared";
 import { sha256Hex } from "@teak/shared/files/hash";
 import { parseStructuredData } from "@teak/shared/linkCategory/rules";
-import { Effect } from "effect";
+import { Effect, Result } from "effect";
 import type { FilesOp } from "../../ops";
 import {
   CARD_ID,
@@ -443,11 +443,13 @@ describe("categorization", () => {
           expect(JSON.parse(json)).toEqual(raw);
           const digest = yield* Effect.promise(() => sha256Hex(json));
           expect(key).toBe(
-            rawMetadataKey(
-              "",
-              { _id: CARD_ID, userId: USER_ID },
-              "linkCategory",
-              digest
+            Result.getOrThrow(
+              rawMetadataKey(
+                "",
+                { _id: CARD_ID, userId: USER_ID },
+                "linkCategory",
+                digest
+              )
             )
           );
           expect(saved()).toMatchObject({

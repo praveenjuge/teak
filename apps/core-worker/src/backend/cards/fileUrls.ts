@@ -11,7 +11,7 @@ import {
   parseFilesKeyPrefix,
 } from "@teak/shared/files/storage";
 import { Data, Effect } from "effect";
-import { buildImageSigningPayload } from "../../protocol";
+import { buildImageSigningPayload, nowInSeconds } from "../../protocol";
 import { readSecret, readText, settings } from "../../services/config";
 import { hmacSha256Hex } from "../../services/crypto";
 import type { ReadEnv } from "../reads/context";
@@ -21,9 +21,7 @@ import type { ReadEnv } from "../reads/context";
 
 const SIGNED_URL_BUCKET_SECONDS = 6 * 60 * 60;
 
-export const bucketedSignatureExpiry = (
-  nowSeconds = Math.floor(Date.now() / 1000)
-): number =>
+export const bucketedSignatureExpiry = (nowSeconds: number): number =>
   (Math.floor(nowSeconds / SIGNED_URL_BUCKET_SECONDS) + 1) *
     SIGNED_URL_BUCKET_SECONDS +
   FILES_SIGNED_URL_MIN_VALIDITY_SECONDS;
@@ -89,6 +87,12 @@ const signingConfig = (
       );
 };
 
+/** The bucketed expiry of a file link signed now. */
+export const signatureExpiry = Effect.map(
+  nowInSeconds,
+  bucketedSignatureExpiry
+);
+
 const hmac = (secret: string, payload: string) =>
   hmacSha256Hex(secret, payload);
 
@@ -98,7 +102,7 @@ const signObjectUrl = Effect.fnUntraced(function* (
   response: DownloadResponsePolicy
 ) {
   const { base, secret } = yield* signingConfig(env);
-  const exp = String(bucketedSignatureExpiry());
+  const exp = String(yield* signatureExpiry);
   const signature = yield* hmac(
     secret,
     buildFileSigningPayload({ key, exp, ...response })
@@ -149,7 +153,7 @@ const signImageUrl = Effect.fnUntraced(function* (
   rendition: FilesImageRendition
 ) {
   const { base, secret } = yield* signingConfig(env);
-  const expiresAt = String(bucketedSignatureExpiry());
+  const expiresAt = String(yield* signatureExpiry);
   const signature = yield* hmac(
     secret,
     buildImageSigningPayload({ expiresAt, key, rendition })

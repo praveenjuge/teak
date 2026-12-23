@@ -8,7 +8,7 @@ const CHROME_RELEASE_DAYS = 14;
  * WAF, Akamai) refuse a Chrome years behind the current one, so the major
  * follows Chrome's release schedule instead of staying pinned.
  */
-export const browserUserAgent = (now = Date.now()): string => {
+export const browserUserAgent = (now: number): string => {
   const releases = Math.floor(
     (now - CHROME_153_STABLE) / (CHROME_RELEASE_DAYS * DAY_MS)
   );

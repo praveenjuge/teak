@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { Result } from "effect";
 import {
   detectCsvDelimiter,
   parseCsvRecords,
@@ -38,26 +39,28 @@ describe("shared CSV reader", () => {
   ];
   for (const [input, rows] of cases) {
     test(`parses ${JSON.stringify(input)}`, () => {
-      expect(parseCsvRows(input)).toEqual(rows);
+      expect(Result.getOrThrow(parseCsvRows(input))).toEqual(rows);
     });
   }
 
   test("a quote only opens a quoted cell at the start of the cell", () => {
-    expect(parseCsvRows('a,5" screen,b\n1,2,3')).toEqual([
+    expect(Result.getOrThrow(parseCsvRows('a,5" screen,b\n1,2,3'))).toEqual([
       ["a", '5" screen', "b"],
       ["1", "2", "3"],
     ]);
   });
 
   test("a closed multi-line cell before an unclosed quote stays one row", () => {
-    const records = parseCsvRecords('a,"x\ny"\n\n"b\nc,d');
+    const records = Result.getOrThrow(parseCsvRecords('a,"x\ny"\n\n"b\nc,d'));
     expect(records.rows).toEqual([["a", "x\ny"], ["b"], ["c", "d"]]);
     expect(records.numbers).toEqual([1, 3, 4]);
     expect([...records.problems]).toEqual([[1, "unclosed_quote"]]);
   });
 
   test("many stray quotes each end at their line, in bounded work", () => {
-    const records = parseCsvRecords(`h\n${'"x\n'.repeat(5001)}`);
+    const records = Result.getOrThrow(
+      parseCsvRecords(`h\n${'"x\n'.repeat(5001)}`)
+    );
     expect(records.rows).toHaveLength(5002);
     expect(records.rows[1]).toEqual(["x"]);
     expect(records.rows[5001]).toEqual(["x"]);
@@ -65,8 +68,10 @@ describe("shared CSV reader", () => {
   });
 
   test("an unclosed quote doesn't swallow a next row that opens with a quote", () => {
-    const records = parseCsvRecords(
-      'url,title\n"https://e.test/a,Broken\n"https://e.test/b",B\n"https://e.test/c",C'
+    const records = Result.getOrThrow(
+      parseCsvRecords(
+        'url,title\n"https://e.test/a,Broken\n"https://e.test/b",B\n"https://e.test/c",C'
+      )
     );
     expect(records.rows).toEqual([
       ["url", "title"],
@@ -78,7 +83,9 @@ describe("shared CSV reader", () => {
   });
 
   test("reads semicolon and tab separators, and detects them from the header", () => {
-    expect(parseCsvRows('a;"b;c"\n1;2', { delimiter: ";" })).toEqual([
+    expect(
+      Result.getOrThrow(parseCsvRows('a;"b;c"\n1;2', { delimiter: ";" }))
+    ).toEqual([
       ["a", "b;c"],
       ["1", "2"],
     ]);
@@ -91,7 +98,9 @@ describe("shared CSV reader", () => {
   });
 
   test("matches columns by name, ignoring case and order; strips a BOM", () => {
-    const table = readCsvTable("﻿Title,URL,Extra\nA,https://a.test,x\n\n");
+    const table = Result.getOrThrow(
+      readCsvTable("﻿Title,URL,Extra\nA,https://a.test,x\n\n")
+    );
     expect(table.has("url")).toBe(true);
     expect(table.has("missing")).toBe(false);
     expect(table.rows).toHaveLength(1);
@@ -100,12 +109,14 @@ describe("shared CSV reader", () => {
   });
 
   test("refuses more than 256 columns or 10,000 rows", () => {
-    expect(() => parseCsvRows(",".repeat(256))).toThrow("too many columns");
-    expect(() => parseCsvRows("a\n".repeat(10_002))).toThrow(
+    expect(() => Result.getOrThrow(parseCsvRows(",".repeat(256)))).toThrow(
+      "too many columns"
+    );
+    expect(() => Result.getOrThrow(parseCsvRows("a\n".repeat(10_002)))).toThrow(
       "exceeds 10,000 rows"
     );
     expect(
-      parseCsvRows("a\n".repeat(10_002), { maxRows: 20_000 })
+      Result.getOrThrow(parseCsvRows("a\n".repeat(10_002), { maxRows: 20_000 }))
     ).toHaveLength(10_002);
   });
 });
@@ -169,11 +180,15 @@ describe("strict CSV first", () => {
       /^\uFEFF/u,
       ""
     );
-    const strict = strictCsvRows(text, detectCsvDelimiter(text), 10_000);
+    const strict = Result.getOrThrow(
+      strictCsvRows(text, detectCsvDelimiter(text), 10_000)
+    );
     expect(strict).toEqual(
-      parseCsvRecords(text, {
-        delimiter: detectCsvDelimiter(text),
-      }).rows
+      Result.getOrThrow(
+        parseCsvRecords(text, {
+          delimiter: detectCsvDelimiter(text),
+        })
+      ).rows
     );
   });
 
@@ -183,8 +198,10 @@ describe("strict CSV first", () => {
       'title,url\n"Quoted" tail,https://a.example.com\n',
       'title,url\n"https://a,x\n"https://b",y\n',
     ]) {
-      expect(strictCsvRows(text, ",", 10_000)).toBeNull();
-      expect(parseCsvRows(text)).toEqual(parseCsvRecords(text).rows);
+      expect(Result.getOrThrow(strictCsvRows(text, ",", 10_000))).toBeNull();
+      expect(Result.getOrThrow(parseCsvRows(text))).toEqual(
+        Result.getOrThrow(parseCsvRecords(text)).rows
+      );
     }
   });
 });

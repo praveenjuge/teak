@@ -1,4 +1,14 @@
+import { Data, Result } from "effect";
 import { unzlibSync } from "fflate";
+
+/** A PNG this decoder doesn't read: damaged, interlaced or too large. */
+export class PngRefused extends Data.TaggedError("PngRefused")<{
+  readonly cause?: unknown;
+  readonly message: `png_${string}`;
+}> {}
+
+const refuse = (message: PngRefused["message"], cause?: unknown) =>
+  Result.fail(new PngRefused({ cause, message }));
 
 /**
  * The most pixels decoded. The palette reads a 64 × 64 sample, so anything
@@ -44,7 +54,7 @@ const unfilter = (
   height: number,
   rowBytes: number,
   bytesPerPixel: number
-): Uint8Array => {
+): Result.Result<Uint8Array, PngRefused> => {
   const out = new Uint8Array(height * rowBytes);
   for (let row = 0; row < height; row++) {
     const filter = data[row * (rowBytes + 1)];
@@ -77,22 +87,24 @@ const unfilter = (
           value = raw + paeth(left, up, upLeft);
           break;
         default:
-          throw new Error("png_filter_invalid");
+          return refuse("png_filter_invalid");
       }
       out[target + index] = value % 256;
     }
   }
-  return out;
+  return Result.succeed(out);
 };
 
 /**
  * Decodes a small, non-interlaced PNG (every colour type and bit depth) to
  * RGBA in plain JavaScript, so the palette needs no WASM codec in the
- * Worker. Throws on anything else.
+ * Worker. Refuses anything else.
  */
-export const decodePng = (bytes: Uint8Array): PngPixels => {
+export const decodePng = (
+  bytes: Uint8Array
+): Result.Result<PngPixels, PngRefused> => {
   if (!SIGNATURE.every((value, index) => bytes[index] === value)) {
-    throw new Error("png_signature_invalid");
+    return refuse("png_signature_invalid");
   }
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   let offset = 8;
@@ -108,7 +120,7 @@ export const decodePng = (bytes: Uint8Array): PngPixels => {
     const type = ascii(bytes, offset + 4);
     const start = offset + 8;
     if (start + length + 4 > bytes.length) {
-      throw new Error("png_truncated");
+      return refuse("png_truncated");
     }
     const data = bytes.subarray(start, start + length);
     if (type === "IHDR") {
@@ -117,7 +129,7 @@ export const decodePng = (bytes: Uint8Array): PngPixels => {
       bitDepth = data[8] ?? 0;
       colorType = data[9] ?? -1;
       if (data[12] !== 0) {
-        throw new Error("png_interlaced");
+        return refuse("png_interlaced");
       }
     } else if (type === "PLTE") {
       palette = data;
@@ -137,7 +149,7 @@ export const decodePng = (bytes: Uint8Array): PngPixels => {
     !BIT_DEPTHS[colorType]?.includes(bitDepth) ||
     (colorType === 3 && !palette)
   ) {
-    throw new Error("png_unsupported");
+    return refuse("png_unsupported");
   }
   const compressed = new Uint8Array(
     chunks.reduce((total, chunk) => total + chunk.length, 0)
@@ -151,11 +163,19 @@ export const decodePng = (bytes: Uint8Array): PngPixels => {
   // Filters work on whole bytes: a pixel under a byte counts as one.
   const bytesPerPixel = Math.max(1, bitsPerPixel / 8);
   const rowBytes = Math.ceil((width * bitsPerPixel) / 8);
-  const inflated = unzlibSync(compressed);
-  if (inflated.length < height * (rowBytes + 1)) {
-    throw new Error("png_truncated");
+  const unzipped = Result.try(() => unzlibSync(compressed));
+  if (Result.isFailure(unzipped)) {
+    return refuse("png_data_invalid", unzipped.failure);
   }
-  const raw = unfilter(inflated, height, rowBytes, bytesPerPixel);
+  const inflated = unzipped.success;
+  if (inflated.length < height * (rowBytes + 1)) {
+    return refuse("png_truncated");
+  }
+  const unfiltered = unfilter(inflated, height, rowBytes, bytesPerPixel);
+  if (Result.isFailure(unfiltered)) {
+    return Result.fail(unfiltered.failure);
+  }
+  const raw = unfiltered.success;
   const pixels = new Uint8Array(width * height * 4);
   const levels = 2 ** bitDepth;
   // The `channel`th sample of the pixel at `column` in `row`, as 0-255 for
@@ -193,5 +213,5 @@ export const decodePng = (bytes: Uint8Array): PngPixels => {
       }
     }
   }
-  return { height, pixels, width };
+  return Result.succeed({ height, pixels, width });
 };

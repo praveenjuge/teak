@@ -58,14 +58,15 @@ export interface RenderResult {
   status: number;
 }
 
-export function fixture(name: string): Promise<Uint8Array> {
-  return Bun.file(join(import.meta.dir, "fixtures", name)).bytes();
-}
+export const fixture = (name: string): Effect.Effect<Uint8Array> =>
+  Effect.promise(() =>
+    Bun.file(join(import.meta.dir, "fixtures", name)).bytes()
+  );
 
-const renderRequest = Effect.fn("render")(function* (
+export const render = Effect.fn("render")(function* (
   path: string,
   body: Uint8Array,
-  baseUrl: string
+  baseUrl: string = RENDERER_URL
 ) {
   const client = yield* HttpClient.HttpClient;
   const request = HttpClientRequest.post(rendererEndpoint(path, baseUrl)).pipe(
@@ -77,27 +78,13 @@ const renderRequest = Effect.fn("render")(function* (
   );
 }, Effect.provide(FetchHttpClient.layer));
 
-export function render(
-  path: string,
-  body: Uint8Array,
-  baseUrl = RENDERER_URL
-): Promise<RenderResult> {
-  return Effect.runPromise(renderRequest(path, body, baseUrl));
-}
-
-export function renderFixture(
+export const renderFixture = (
   path: string,
   name: string,
   baseUrl = RENDERER_URL
-): Promise<RenderResult> {
-  return Effect.runPromise(
-    Effect.promise(() => fixture(name)).pipe(
-      Effect.flatMap((bytes) => renderRequest(path, bytes, baseUrl))
-    )
-  );
-}
+) => Effect.flatMap(fixture(name), (bytes) => render(path, bytes, baseUrl));
 
-const decodeResult = Effect.fn("decodeResult")(function* (
+export const decodeResult = Effect.fn("decodeResult")(function* (
   response: Response
 ): Effect.fn.Return<RenderResult> {
   const bytes = new Uint8Array(
@@ -121,30 +108,23 @@ const decodeResult = Effect.fn("decodeResult")(function* (
     offset += part.length;
   }
   if (offset !== bytes.byteLength) {
-    throw new Error(
-      `Body is ${bytes.byteLength} bytes, parts add to ${offset}`
+    return yield* Effect.die(
+      new Error(`Body is ${bytes.byteLength} bytes, parts add to ${offset}`)
     );
   }
   return { status: 200, manifest, parts, error: null };
 });
-export const readResult = (response: Response) =>
-  Effect.runPromise(decodeResult(response));
 
-export function health(
-  baseUrl = RENDERER_URL
-): Promise<{ ok: boolean; protocol: number; busy: boolean }> {
-  return Effect.runPromise(
-    Effect.gen(function* () {
-      const client = yield* HttpClient.HttpClient;
-      const result = yield* client.get(rendererEndpoint("/health", baseUrl));
-      return (yield* result.json) as {
-        ok: boolean;
-        protocol: number;
-        busy: boolean;
-      };
-    }).pipe(Effect.provide(FetchHttpClient.layer))
-  );
-}
+export const health = (baseUrl?: string) =>
+  Effect.gen(function* () {
+    const client = yield* HttpClient.HttpClient;
+    const result = yield* client.get(rendererEndpoint("/health", baseUrl));
+    return (yield* result.json) as {
+      ok: boolean;
+      protocol: number;
+      busy: boolean;
+    };
+  }).pipe(Effect.provide(FetchHttpClient.layer));
 
 export function jpegSize(bytes: Uint8Array): { width: number; height: number } {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);

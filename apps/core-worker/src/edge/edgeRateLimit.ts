@@ -1,5 +1,5 @@
 import { PUBLIC_API_CORS_HEADERS } from "@teak/shared/publicApiHeaders";
-import { Effect, Result } from "effect";
+import { Clock, Effect, Result } from "effect";
 import type { EdgeHandoff } from "../backend/auth/edgeHandoff";
 import type { V1Caller, V1Refusal } from "../backend/auth/v1Caller";
 import type { WorkosResource } from "../backend/auth/workosConnectTokens";
@@ -207,7 +207,8 @@ const rateLimitedResponse = Effect.fnUntraced(function* (
   limit: number
 ) {
   const retryAfter = String(EDGE_RATE_LIMIT_PERIOD_SECONDS);
-  const retryAt = Date.now() + EDGE_RATE_LIMIT_PERIOD_SECONDS * 1000;
+  const retryAt =
+    (yield* Clock.currentTimeMillis) + EDGE_RATE_LIMIT_PERIOD_SECONDS * 1000;
   if (isMcpPath(request)) {
     return jsonRpcRateLimited(
       yield* readJsonRpcBody(request),

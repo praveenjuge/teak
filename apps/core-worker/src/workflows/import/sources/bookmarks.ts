@@ -1,12 +1,15 @@
 import { MAX_IMPORT_CARDS } from "@teak/shared/files/limits";
 import type { ImportCardInput } from "@teak/shared/import/validate";
 import { sanitizeExternalUrl } from "@teak/shared/utils/safeUrl";
+import { Result } from "effect";
 import { Parser } from "htmlparser2";
 import {
   cleanTags,
   folderPath,
   IMPORT_LIMIT_TEXT,
-  ImportLimitExceeded,
+  type ImportSourceError,
+  invalidSource,
+  overLimit,
 } from "./sourceItems";
 
 export interface ParsedBookmarkItem {
@@ -20,11 +23,14 @@ interface BookmarkList {
   pendingFolder?: string;
 }
 
-export function parseBookmarksHtml(html: string): ParsedBookmarkItem[] {
+export function parseBookmarksHtml(
+  html: string
+): Result.Result<ParsedBookmarkItem[], ImportSourceError> {
   const output: ParsedBookmarkItem[] = [];
   const lists: BookmarkList[] = [];
   let foundList = false;
   let finishedList = false;
+  let refused: Result.Result<never, ImportSourceError> | undefined;
   let heading: string[] | undefined;
   // The browser's own toolbar and "Other bookmarks" folders, which hold
   // everything; they're the top level, not folders of the user's.
@@ -40,7 +46,9 @@ export function parseBookmarksHtml(html: string): ParsedBookmarkItem[] {
         }
         if (name === "dl") {
           if (lists.length >= 128) {
-            throw new Error("Bookmark HTML nesting exceeds its limit");
+            refused = invalidSource("Bookmark HTML nesting exceeds its limit");
+            parser.pause();
+            return;
           }
           foundList = true;
           const parent = lists[lists.length - 1];
@@ -88,9 +96,11 @@ export function parseBookmarksHtml(html: string): ParsedBookmarkItem[] {
           // Firefox and Teak write tags as a comma-separated TAGS attribute.
           const tags = cleanTags((anchor.attributes.tags ?? "").split(","));
           if (output.length >= MAX_IMPORT_CARDS) {
-            throw new ImportLimitExceeded(
+            refused = overLimit(
               `Bookmark file exceeds ${IMPORT_LIMIT_TEXT} bookmarks`
             );
+            parser.pause();
+            return;
           }
           output.push(
             url
@@ -127,8 +137,10 @@ export function parseBookmarksHtml(html: string): ParsedBookmarkItem[] {
     { decodeEntities: true }
   );
   parser.end(html);
-  if (!foundList) {
-    throw new Error("Bookmarks HTML does not contain a bookmark list");
+  if (refused) {
+    return refused;
   }
-  return output;
+  return foundList
+    ? Result.succeed(output)
+    : invalidSource("Bookmarks HTML does not contain a bookmark list");
 }

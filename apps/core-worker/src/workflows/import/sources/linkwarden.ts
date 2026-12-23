@@ -4,9 +4,10 @@ import type { ParsedBookmarkItem } from "./bookmarks";
 import {
   folderPath,
   IMPORT_LIMIT_TEXT,
-  ImportLimitExceeded,
+  type ImportSourceError,
   linkItem,
   notAnExport,
+  overLimit,
   parseSourceDate,
 } from "./sourceItems";
 
@@ -40,17 +41,17 @@ const ids = (value: unknown): Set<unknown> =>
       : []
   );
 
-export function parseLinkwardenJson(json: string): ParsedBookmarkItem[] {
-  let parsed: unknown;
-  const parsedResult = Result.try(() => JSON.parse(json));
+export function parseLinkwardenJson(
+  json: string
+): Result.Result<ParsedBookmarkItem[], ImportSourceError> {
+  const parsedResult = Result.try((): unknown => JSON.parse(json));
   if (Result.isFailure(parsedResult)) {
-    notAnExport(SOURCE);
-  } else {
-    parsed = parsedResult.success;
+    return notAnExport(SOURCE);
   }
+  const parsed = parsedResult.success;
   const collections = (parsed as { collections?: unknown } | null)?.collections;
   if (!Array.isArray(collections)) {
-    notAnExport(SOURCE);
+    return notAnExport(SOURCE);
   }
   const user = parsed as { id?: unknown; pinnedLinks?: unknown };
   const pinnedLinks = ids(user.pinnedLinks);
@@ -86,7 +87,7 @@ export function parseLinkwardenJson(json: string): ParsedBookmarkItem[] {
     const folder = pathOf(collection);
     for (const link of collection.links as Array<LinkwardenLink | null>) {
       if (output.length >= MAX_IMPORT_CARDS) {
-        throw new ImportLimitExceeded(
+        return overLimit(
           `Linkwarden backup exceeds ${IMPORT_LIMIT_TEXT} links`
         );
       }
@@ -108,5 +109,5 @@ export function parseLinkwardenJson(json: string): ParsedBookmarkItem[] {
       );
     }
   }
-  return output;
+  return Result.succeed(output);
 }

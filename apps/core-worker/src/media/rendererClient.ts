@@ -1,5 +1,5 @@
 import { FILES_UPLOAD_MAX_BYTES } from "@teak/shared/files/storage";
-import { Data, Effect, Schema } from "effect";
+import { Data, Effect, Random, Schema } from "effect";
 import {
   RENDERER_ERROR_STATUS,
   RENDERER_PROTOCOL,
@@ -259,7 +259,7 @@ export const rendererJob = (
 export const renderer = (
   env: RendererEnv,
   job: RendererJob,
-  random: () => number = Math.random
+  random: Effect.Effect<number> = Random.next
 ): Effect.Effect<RendererResult, RendererError> =>
   rendererJob(job).pipe(Effect.provide(Containers.layer(env, random)));
 

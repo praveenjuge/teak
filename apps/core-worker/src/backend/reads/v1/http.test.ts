@@ -2,12 +2,11 @@ import { beforeEach, describe, expect, it } from "@teak/effect-test";
 import { Effect } from "effect";
 import { createApp } from "../../app";
 import type { Env } from "../../env";
-import { CLIENT_ID, fakeAuthKit } from "../../test/authKit";
+import { authKit, CLIENT_ID } from "../../test/authKit";
 import { type Scenario, scenario, userDoc } from "../../test/vaultScenario";
 import { serveWrite, type WriteCall } from "../../writes/serve";
 import { type ReadCall, serveRead } from "../serve";
 
-const authKit = await Effect.runPromise(fakeAuthKit());
 let world: Scenario;
 let failRead = false;
 let vaultCalls = 0;
@@ -51,23 +50,21 @@ const call = Effect.fnUntraced(function* (
   path: string,
   init: { body?: string; headers?: Record<string, string> } = {}
 ) {
-  const response = yield* Effect.flatMap(
-    Effect.promise(() => authKit.sign()),
-    (token) =>
-      Effect.promise(() =>
-        app.request(
-          path,
-          {
-            method,
-            body: init.body,
-            headers: {
-              Authorization: `Bearer ${token}`,
-              ...init.headers,
-            },
+  const response = yield* Effect.flatMap(authKit.sign(), (token) =>
+    Effect.promise(() =>
+      app.request(
+        path,
+        {
+          method,
+          body: init.body,
+          headers: {
+            Authorization: `Bearer ${token}`,
+            ...init.headers,
           },
-          env()
-        )
+        },
+        env()
       )
+    )
   );
   return {
     status: response.status,
@@ -183,16 +180,14 @@ describe("/v1 through the HttpApi contract", () => {
   it.live("a vault that throws fails the route as it did", () =>
     Effect.gen(function* () {
       failRead = true;
-      const response = yield* Effect.flatMap(
-        Effect.promise(() => authKit.sign()),
-        (token) =>
-          Effect.promise(() =>
-            app.request(
-              "/v1/cards",
-              { headers: { Authorization: `Bearer ${token}` } },
-              env()
-            )
+      const response = yield* Effect.flatMap(authKit.sign(), (token) =>
+        Effect.promise(() =>
+          app.request(
+            "/v1/cards",
+            { headers: { Authorization: `Bearer ${token}` } },
+            env()
           )
+        )
       );
       expect(response.status).toBe(500);
     })

@@ -1,6 +1,7 @@
-import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
+import { Effect } from "effect";
+import { expect, it } from "../../../../packages/effect-test/src/index";
 
 const REPO_ROOT = resolve(import.meta.dir, "../../../..");
 const FETCHER_DIR = resolve(import.meta.dir, "..");
@@ -25,17 +26,23 @@ const isUnder = (path: string, roots: string[]) =>
 
 // The image builds `server.ts` from only the files the Dockerfile copies, so
 // a new import from anywhere else breaks only the image build.
-test("the fetcher image copies every source file its server imports", async () => {
-  const build = await Bun.build({
-    entrypoints: [join(FETCHER_DIR, "src/server.ts")],
-    metafile: true,
-    target: "bun",
-  });
-  expect(build.success).toBe(true);
-  const sources = Object.keys(build.metafile?.inputs ?? {})
-    .map((input) => relative(REPO_ROOT, resolve(process.cwd(), input)))
-    .filter((path) => !path.includes("node_modules/"));
-  expect(sources.length).toBeGreaterThan(0);
-  expect(sources.filter((path) => !isUnder(path, copiedPaths()))).toEqual([]);
-  expect(sources.filter((path) => !isUnder(path, contextPaths()))).toEqual([]);
-});
+it.live("the fetcher image copies every source file its server imports", () =>
+  Effect.gen(function* () {
+    const build = yield* Effect.promise(() =>
+      Bun.build({
+        entrypoints: [join(FETCHER_DIR, "src/server.ts")],
+        metafile: true,
+        target: "bun",
+      })
+    );
+    expect(build.success).toBe(true);
+    const sources = Object.keys(build.metafile?.inputs ?? {})
+      .map((input) => relative(REPO_ROOT, resolve(process.cwd(), input)))
+      .filter((path) => !path.includes("node_modules/"));
+    expect(sources.length).toBeGreaterThan(0);
+    expect(sources.filter((path) => !isUnder(path, copiedPaths()))).toEqual([]);
+    expect(sources.filter((path) => !isUnder(path, contextPaths()))).toEqual(
+      []
+    );
+  })
+);

@@ -1,6 +1,6 @@
 import { crc32, deflateSync } from "node:zlib";
 import { describe, expect, it } from "@teak/effect-test";
-import { Effect } from "effect";
+import { Effect, Result } from "effect";
 import { MAX_SVG_SOURCE_BYTES as RENDERER_MAX_SVG_SOURCE_BYTES } from "../../container/src/jobs/svg";
 import { makePng } from "../test/testsupport";
 import { paletteFromPng } from "./palette";
@@ -65,7 +65,7 @@ describe("decodePng", () => {
     ]);
     const bytes = png(3, 5, 6, rows);
     // Unfiltered by another decoder (Photon).
-    expect(Array.from(decodePng(bytes).pixels)).toEqual(
+    expect(Array.from(Result.getOrThrow(decodePng(bytes)).pixels)).toEqual(
       [
         [0, 200, 0, 255, 60, 170, 0, 205, 120, 140, 0, 155],
         [7, 200, 40, 255, 74, 114, 80, 204, 201, 254, 120, 103],
@@ -77,15 +77,17 @@ describe("decodePng", () => {
   });
 
   it("decodes RGB, grey and grey with alpha", () => {
-    expect(Array.from(decodePng(png(1, 1, 2, [[0, 1, 2, 3]])).pixels)).toEqual([
-      1, 2, 3, 255,
-    ]);
-    expect(Array.from(decodePng(png(1, 1, 0, [[0, 9]])).pixels)).toEqual([
-      9, 9, 9, 255,
-    ]);
-    expect(Array.from(decodePng(png(1, 1, 4, [[0, 9, 7]])).pixels)).toEqual([
-      9, 9, 9, 7,
-    ]);
+    expect(
+      Array.from(
+        Result.getOrThrow(decodePng(png(1, 1, 2, [[0, 1, 2, 3]]))).pixels
+      )
+    ).toEqual([1, 2, 3, 255]);
+    expect(
+      Array.from(Result.getOrThrow(decodePng(png(1, 1, 0, [[0, 9]]))).pixels)
+    ).toEqual([9, 9, 9, 255]);
+    expect(
+      Array.from(Result.getOrThrow(decodePng(png(1, 1, 4, [[0, 9, 7]]))).pixels)
+    ).toEqual([9, 9, 9, 7]);
   });
 
   it("decodes a palette image with transparency", () => {
@@ -99,7 +101,7 @@ describe("decodePng", () => {
         chunk("tRNS", new Uint8Array([255, 0])),
       ]
     );
-    expect(Array.from(decodePng(bytes).pixels)).toEqual([
+    expect(Array.from(Result.getOrThrow(decodePng(bytes)).pixels)).toEqual([
       255, 0, 0, 255, 0, 0, 255, 0,
     ]);
   });
@@ -121,7 +123,7 @@ describe("decodePng", () => {
       [0, 192, 64, 255],
       [240, 160, 0, 255],
     ];
-    expect(Array.from(decodePng(bytes).pixels)).toEqual(
+    expect(Array.from(Result.getOrThrow(decodePng(bytes)).pixels)).toEqual(
       [1, 0, 1, 1, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 1, 1, 1, 1, 1, 1].flatMap(
         (index) => colours[index] ?? []
       )
@@ -131,7 +133,9 @@ describe("decodePng", () => {
   it("scales 2-bit grey to 0-255", () => {
     const bytes = png(4, 1, 0, [[0, 0b0001_1011]], [], 2);
     expect(
-      Array.from(decodePng(bytes).pixels).filter((_, index) => index % 4 === 0)
+      Array.from(Result.getOrThrow(decodePng(bytes)).pixels).filter(
+        (_, index) => index % 4 === 0
+      )
     ).toEqual([0, 85, 170, 255]);
   });
 
@@ -144,18 +148,20 @@ describe("decodePng", () => {
       [],
       16
     );
-    expect(Array.from(decodePng(bytes).pixels)).toEqual([
+    expect(Array.from(Result.getOrThrow(decodePng(bytes)).pixels)).toEqual([
       0x12, 0x56, 0x9a, 255,
     ]);
   });
 
   it("refuses what isn't a PNG, and interlaced PNGs", () => {
-    expect(() => decodePng(new Uint8Array([1, 2, 3]))).toThrow(
-      "png_signature_invalid"
-    );
+    expect(() =>
+      Result.getOrThrow(decodePng(new Uint8Array([1, 2, 3])))
+    ).toThrow("png_signature_invalid");
     const interlaced = png(1, 1, 2, [[0, 1, 2, 3]]);
     interlaced[8 + 8 + 12] = 1;
-    expect(() => decodePng(interlaced)).toThrow("png_interlaced");
+    expect(() => Result.getOrThrow(decodePng(interlaced))).toThrow(
+      "png_interlaced"
+    );
   });
 
   it.live("paletteFromPng names the colour of a sample", () =>

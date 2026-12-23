@@ -258,7 +258,7 @@ describe("trace sampling", () => {
           Effect.provide(
             Layer.merge(
               loggerLayer,
-              tracerLayer(sampled.api, 0.05, () => 0.01)
+              tracerLayer(sampled.api, 0.05, Effect.succeed(0.01))
             )
           )
         );
@@ -271,7 +271,7 @@ describe("trace sampling", () => {
           Effect.provide(
             Layer.merge(
               loggerLayer,
-              tracerLayer(unsampled.api, 0.05, () => 0.5)
+              tracerLayer(unsampled.api, 0.05, Effect.succeed(0.5))
             )
           )
         );
@@ -312,16 +312,16 @@ describe("trace sampling in a long-lived runtime", () => {
       const { api, spans } = fakeTracing();
       const runtime = ManagedRuntime.make(tracerLayer(api, 1));
       yield* Effect.promise(() =>
-        runtime.runPromise(call().pipe(sampleRun(() => 0.01)))
+        runtime.runPromise(call().pipe(sampleRun(Effect.succeed(0.01))))
       );
       yield* Effect.promise(() =>
-        runtime.runPromise(call().pipe(sampleRun(() => 0.5)))
+        runtime.runPromise(call().pipe(sampleRun(Effect.succeed(0.5))))
       );
       expect(
-        runtime.runSync(call().pipe(sampleRun(() => 0.5)))
+        runtime.runSync(call().pipe(sampleRun(Effect.succeed(0.5))))
       ).toBeUndefined();
       yield* Effect.promise(() =>
-        runtime.runPromise(call().pipe(sampleRun(() => 0.01)))
+        runtime.runPromise(call().pipe(sampleRun(Effect.succeed(0.01))))
       );
       expect(spans.map((span) => span.name)).toEqual(["call", "call"]);
       yield* Effect.promise(() => runtime.dispose());
@@ -335,7 +335,7 @@ describe("trace sampling in a long-lived runtime", () => {
         Layer.merge(tracerLayer(api, 1), Layer.succeed(TraceEveryRun, true))
       );
       yield* Effect.promise(() =>
-        runtime.runPromise(call().pipe(sampleRun(() => 0.5)))
+        runtime.runPromise(call().pipe(sampleRun(Effect.succeed(0.5))))
       );
       expect(spans.map((span) => span.name)).toEqual(["call"]);
       yield* Effect.promise(() => runtime.dispose());

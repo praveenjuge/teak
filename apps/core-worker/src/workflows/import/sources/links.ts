@@ -1,10 +1,12 @@
 import { MAX_IMPORT_CARDS } from "@teak/shared/files/limits";
+import { Result } from "effect";
 import type { ParsedBookmarkItem } from "./bookmarks";
 import {
   IMPORT_LIMIT_TEXT,
-  ImportLimitExceeded,
+  type ImportSourceError,
   linkItem,
   notAnExport,
+  overLimit,
 } from "./sourceItems";
 
 const MAX_LINE_LABEL = 200;
@@ -15,7 +17,9 @@ const MAX_LINE_LABEL = 200;
  * that isn't a link goes to the report with its line number; a file with no
  * links at all is not an export.
  */
-export function parseLinksText(text: string): ParsedBookmarkItem[] {
+export function parseLinksText(
+  text: string
+): Result.Result<ParsedBookmarkItem[], ImportSourceError> {
   const source = "Text file";
   const output: ParsedBookmarkItem[] = [];
   let links = 0;
@@ -26,9 +30,7 @@ export function parseLinksText(text: string): ParsedBookmarkItem[] {
       continue;
     }
     if (output.length >= MAX_IMPORT_CARDS) {
-      throw new ImportLimitExceeded(
-        `${source} exceeds ${IMPORT_LIMIT_TEXT} links`
-      );
+      return overLimit(`${source} exceeds ${IMPORT_LIMIT_TEXT} links`);
     }
     const separator = line.indexOf(" | ");
     const url = (separator === -1 ? line : line.slice(0, separator)).trim();
@@ -47,8 +49,5 @@ export function parseLinksText(text: string): ParsedBookmarkItem[] {
       })
     );
   }
-  if (links === 0) {
-    notAnExport(source);
-  }
-  return output;
+  return links === 0 ? notAnExport(source) : Result.succeed(output);
 }

@@ -79,15 +79,6 @@ export const accountWriteRun = <A>(
 export type AccountWrites = Partial<Record<AppApiFunctionName, AccountWrite>>;
 
 /** The signed-in owner (`requireSessionUser`); refuses a call with none. */
-export const requireOwner = (
-  ctx: AccountContext
-): { session: SessionCaller; teakUserId: string } => {
-  if (!(ctx.session && ctx.teakUserId)) {
-    throw refuse("UNAUTHENTICATED", "User must be authenticated");
-  }
-  return { session: ctx.session, teakUserId: ctx.teakUserId };
-};
-
 export const owner = (
   ctx: AccountContext
 ): Effect.Effect<{ session: SessionCaller; teakUserId: string }, ReadError> =>

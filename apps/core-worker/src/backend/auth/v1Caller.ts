@@ -5,7 +5,7 @@ import {
   TEAK_CLIENT_SOURCES,
   type TeakClientSource,
 } from "@teak/shared/publicApiHeaders";
-import { Effect } from "effect";
+import { Clock, Effect } from "effect";
 import { GlobalDatabase, type GlobalDatabaseFailed } from "../../services";
 import type { Env } from "../env";
 import {
@@ -90,7 +90,7 @@ const keyIsUsable = (
  */
 const keyOwner = Effect.fnUntraced(function* (token: string) {
   const { db } = yield* GlobalDatabase;
-  const key = yield* validateKey(db, token, Date.now());
+  const key = yield* validateKey(db, token, yield* Clock.currentTimeMillis);
   if (!key) {
     return { keyId: undefined, teakUserId: null };
   }

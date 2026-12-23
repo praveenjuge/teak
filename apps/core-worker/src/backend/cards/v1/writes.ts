@@ -14,7 +14,7 @@ import {
 import { PAGE_SNAPSHOT_ROLE } from "@teak/shared/pageArchive";
 import { isCardHidden } from "@teak/shared/tags";
 import { cardAppUrl } from "@teak/shared/webRoutes";
-import { Effect } from "effect";
+import { Clock, Effect } from "effect";
 import { asGlobalFailure } from "../../../services/globalDatabase";
 import { reprocessCardForUser } from "../../../workflows/cardProcessing/vault/reprocess";
 import { type ApiCardSource, changeSourceFor } from "../../auth/v1Caller";
@@ -122,6 +122,7 @@ const serializedCard = Effect.fn("v1.serializedCard")(function* (
     call.read.env,
     yield* finishedCardDetail(call.read, card),
     call.url,
+    yield* Clock.currentTimeMillis,
     yield* loadCardLinks(call.read, card)
   );
 });
@@ -386,6 +387,7 @@ const reorderPins: V1Write = Effect.fn("v1.reorderPins")(function* (call) {
         call.read.env,
         yield* finishedCardDetail(call.read, card),
         call.url,
+        yield* Clock.currentTimeMillis,
         new Set()
       )
     );

@@ -11,6 +11,7 @@ import {
 } from "@teak/shared/workosIds";
 import { Duration, Effect } from "effect";
 import type { JoseError, Jwt } from "effect/jose";
+import { nowInSeconds } from "../../protocol/signing";
 import {
   isKeySetUnavailable,
   isTokenExpired,
@@ -107,11 +108,12 @@ const verifyExpired = (
   if (!(typeof expiry === "number" && Number.isFinite(expiry))) {
     return Effect.fail("expired_without_expiry");
   }
-  const late = Math.max(0, Math.floor(Date.now() / 1000) - expiry + 1);
-  return verifyJwt(token, keys, {
-    ...options,
-    clockTolerance: Duration.seconds(late),
-  });
+  return Effect.flatMap(nowInSeconds, (now) =>
+    verifyJwt(token, keys, {
+      ...options,
+      clockTolerance: Duration.seconds(Math.max(0, now - expiry + 1)),
+    })
+  );
 };
 
 function connectTokenCheck(
@@ -154,7 +156,12 @@ function connectTokenCheck(
         () => verifyExpired(token, keys, options)
       )
     );
-    return principalOf(payload, config.audience, allowExpired);
+    return principalOf(
+      payload,
+      config.audience,
+      allowExpired,
+      yield* nowInSeconds
+    );
   }).pipe(
     Effect.map(
       (
@@ -182,7 +189,8 @@ function connectTokenCheck(
 const principalOf = (
   payload: JwtClaims,
   audience: string,
-  allowExpired: boolean
+  allowExpired: boolean,
+  nowSeconds: number
 ): WorkosConnectPrincipal | WorkosRevocationPrincipal | null => {
   const scopes =
     typeof payload.scope === "string" ? payload.scope.split(" ") : [];
@@ -197,7 +205,7 @@ const principalOf = (
     typeof payload.exp !== "number" ||
     payload.exp <= payload.iat ||
     payload.exp - payload.iat > MAX_TOKEN_LIFETIME_SECONDS ||
-    payload.iat > Math.floor(Date.now() / 1000) + CLOCK_TOLERANCE_SECONDS ||
+    payload.iat > nowSeconds + CLOCK_TOLERANCE_SECONDS ||
     typeof payload.scope !== "string" ||
     !REQUIRED_SCOPES.every((scope) => scopes.includes(scope))
   ) {

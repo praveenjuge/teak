@@ -1,9 +1,17 @@
 import { MAX_IMPORT_FILE_BYTES } from "@teak/shared/files/limits";
-import { validateImportCard } from "@teak/shared/import/validate";
+import { checkImportCard } from "@teak/shared/import/validate";
 import { urlKey } from "@teak/shared/utils/urlKey";
-import { Result } from "effect";
+import { Data, Result } from "effect";
 
 export type ImportIndexItem = ReturnType<typeof normalizeIndexItem>;
+
+/** An archive's card whose file isn't in the ZIP as the card says. */
+class ImportFileRefused extends Data.TaggedError("ImportFileRefused")<{
+  readonly message: string;
+}> {}
+
+const refuseFile = (message: string) =>
+  Result.fail(new ImportFileRefused({ message }));
 
 export function normalizeIndexItem(
   raw: unknown,
@@ -11,8 +19,8 @@ export function normalizeIndexItem(
   entries: Map<string, { uncompressedSize: number }>,
   seenUrls: Set<string>
 ) {
-  return Result.try(() => {
-    const card = validateImportCard(raw);
+  return Result.gen(function* () {
+    const card = yield* checkImportCard(raw);
     const seenKey = card.url ? (urlKey(card.url) ?? card.url) : undefined;
     if (seenKey && seenUrls.has(seenKey)) {
       return {
@@ -28,16 +36,16 @@ export function normalizeIndexItem(
     if (card.file) {
       const entry = entries.get(card.file.path);
       if (!entry) {
-        throw new Error(`Missing ZIP entry: ${card.file.path}`);
+        return yield* refuseFile(`Missing ZIP entry: ${card.file.path}`);
       }
       if (entry.uncompressedSize > MAX_IMPORT_FILE_BYTES) {
-        throw new Error("File exceeds the 20 MiB limit");
+        return yield* refuseFile("File exceeds the 20 MiB limit");
       }
       if (
         card.file.fileSize !== undefined &&
         card.file.fileSize !== entry.uncompressedSize
       ) {
-        throw new Error("File size does not match the archive entry");
+        return yield* refuseFile("File size does not match the archive entry");
       }
     }
     if (seenKey) {
@@ -89,8 +97,7 @@ export function normalizeIndexItem(
             ? value.content.slice(0, 100_000)
             : `Item ${sourceIndex + 1}`,
         failureCode: "INVALID_ITEM",
-        failureReason:
-          error instanceof Error ? error.message : "Invalid import item",
+        failureReason: error.message,
       };
     })
   );

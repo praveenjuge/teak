@@ -90,7 +90,7 @@ export const indexOmnivoreZip = Effect.fn("indexOmnivoreZip")(function* (
   const readFile = (file: MetadataFile) =>
     zipEntry(bucket, key, directory, file.entry, METADATA_LIMIT).pipe(
       Effect.flatMap((bytes) =>
-        Effect.try(() => readOmnivoreMetadata(decode(bytes)))
+        Effect.fromResult(readOmnivoreMetadata(decode(bytes)))
       ),
       Effect.mapError(() => new InvalidOpInput("invalid_import_source"))
     );

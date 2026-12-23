@@ -144,19 +144,19 @@ export const createBackend = (
                       >,
                     catch: (error) => settle(error, method),
                   }),
-                  (target) =>
-                    Effect.tryPromise({
-                      try: () => {
-                        const call = target[method];
-                        if (typeof call !== "function") {
-                          throw new NonRetryableError(
+                  (target) => {
+                    const call = target[method];
+                    return typeof call === "function"
+                      ? Effect.tryPromise({
+                          try: () => Reflect.apply(call, target, args),
+                          catch: (error) => settle(error, method),
+                        })
+                      : Effect.fail(
+                          new NonRetryableError(
                             `workflow_rpc_unknown:${method}`
-                          );
-                        }
-                        return Reflect.apply(call, target, args);
-                      },
-                      catch: (error) => settle(error, method),
-                    }),
+                          )
+                        );
+                  },
                   dispose
                 )
               )

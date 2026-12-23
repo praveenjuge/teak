@@ -20,16 +20,17 @@ export const fakeAuthKit = () =>
         key = privateKey as Jwk.PrivateKey,
       } = {}
     ) =>
-      Effect.runPromise(
-        signJwt(key, {
-          sub: USER_ID,
-          sid: SESSION_ID,
-          email_verified: true,
-          iss: issuer,
-          iat: secondsFromNow(0),
-          ...(expiresIn === null ? {} : { exp: secondsFromNow(expiresIn) }),
-          ...claims,
-        })
-      );
+      signJwt(key, {
+        sub: USER_ID,
+        sid: SESSION_ID,
+        email_verified: true,
+        iss: issuer,
+        iat: secondsFromNow(0),
+        ...(expiresIn === null ? {} : { exp: secondsFromNow(expiresIn) }),
+        ...claims,
+      });
     return { keySet, sign };
   });
+
+/** The key pair the tests share, made once per file. */
+export const authKit = await Effect.runPromise(fakeAuthKit());

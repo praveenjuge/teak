@@ -3,7 +3,7 @@ import {
   FILES_USER_KEY_ROOTS,
   isPendingUploadKey,
 } from "@teak/shared/files/storage";
-import { Data, Effect, Option, Schema } from "effect";
+import { Clock, Data, Effect, Option, Schema } from "effect";
 import { tryCall } from "../boundary/call";
 import {
   consumeMessages,
@@ -113,9 +113,10 @@ const CLEANUP_CONCURRENCY = 5;
 export const handleR2EventsBatch = (
   batch: MessageBatch<unknown>,
   env: Pick<BackgroundEnv, "BUCKET" | "R2_EVENTS">,
-  now = Date.now()
+  at?: number
 ): Effect.Effect<void> =>
   Effect.gen(function* () {
+    const now = at ?? (yield* Clock.currentTimeMillis);
     const later: { body: PendingUploadCheck; message: Message<unknown> }[] = [];
     const due = new Map<Message<unknown>, string>();
     for (const message of batch.messages) {

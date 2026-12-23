@@ -3,7 +3,7 @@ import { Effect } from "effect";
 import { createApp } from "../app";
 import type { Env } from "../env";
 import * as globalSchema from "../global/schema";
-import { fakeAuthKit, USER_ID } from "../test/authKit";
+import { authKit, USER_ID } from "../test/authKit";
 import {
   CONNECT_CLIENT,
   CONNECT_ISSUER,
@@ -23,7 +23,6 @@ import { serveWrite, type WriteCall } from "../writes/serve";
 // `POST /v1/oauth/disconnect` in the backend: a Connect grant disconnects
 // itself with its own token.
 
-const authKit = await Effect.runPromise(fakeAuthKit());
 const issuer = fakeConnectIssuer();
 const app = createApp({ keySet: () => authKit.keySet });
 const APP = "connect_app_cli";
@@ -118,7 +117,7 @@ describe("POST /v1/oauth/disconnect", () => {
     Effect.gen(function* () {
       const past = Math.floor(Date.now() / 1000) - 3600;
       const response = yield* disconnect(
-        yield* Effect.promise(() => issuer.sign({ exp: past, iat: past - 300 }))
+        yield* issuer.sign({ exp: past, iat: past - 300 })
       );
       expect(response.status).toBe(204);
       expect(workos).toContain(
@@ -131,9 +130,7 @@ describe("POST /v1/oauth/disconnect", () => {
       expect((yield* consent())?.revokedAt).toBeNumber();
 
       workos.length = 0;
-      expect(
-        (yield* disconnect(yield* Effect.promise(() => issuer.sign()))).status
-      ).toBe(204);
+      expect((yield* disconnect(yield* issuer.sign())).status).toBe(204);
       expect(workos).toEqual([]);
     })
   );

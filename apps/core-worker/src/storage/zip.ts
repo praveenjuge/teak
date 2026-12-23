@@ -411,10 +411,12 @@ export const zipEntryStream = (
       }
       let total = 0;
       let expanded: Uint8Array[] = [];
+      let tooLarge = false;
       const accept = (chunk: Uint8Array) => {
         total += chunk.length;
         if (total > limit || total > entry.uncompressedSize) {
-          throw new ArchiveEntryTooLargeError();
+          tooLarge = true;
+          return;
         }
         expanded.push(chunk);
       };
@@ -430,16 +432,17 @@ export const zipEntryStream = (
           }
           return expanded;
         }).pipe(
-          Effect.catch(({ cause: error }) => {
-            if (error instanceof OpFailure) {
-              return Effect.fail(error);
-            }
-            return isInflateError(error)
+          Effect.catch(({ cause: error }) =>
+            isInflateError(error)
               ? Effect.fail(
                   new OpFailure("archive_parse_failed", { cause: error })
                 )
-              : Effect.die(error);
-          })
+              : Effect.die(error)
+          ),
+          Effect.filterOrFail(
+            () => !tooLarge,
+            () => new ArchiveEntryTooLargeError()
+          )
         );
       // Small compressed chunks bound even a malicious DEFLATE expansion
       // before the size check runs. Never trust the central directory's

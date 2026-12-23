@@ -3,7 +3,7 @@ import {
   FILES_USER_KEY_ROOTS,
   isPendingUploadKey,
 } from "@teak/shared/files/storage";
-import { Data, Effect, Schema } from "effect";
+import { Clock, Data, Effect, Schema } from "effect";
 import { tryCall } from "../boundary/call";
 import { freezeObject } from "../deletionGate";
 import { InvalidOpInput, OpFailure } from "../opFailure";
@@ -308,7 +308,7 @@ export const cleanupStalePendingUploads = (
       env,
       prefix,
       optionalString(params, "cursor"),
-      Date.now()
+      yield* Clock.currentTimeMillis
     );
   });
 

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "@teak/effect-test";
 import { Effect } from "effect";
 import type { Env } from "../env";
-import { fakeAuthKit } from "../test/authKit";
+import { authKit, fakeAuthKit } from "../test/authKit";
 import {
   type Scenario,
   scenario,
@@ -13,7 +13,6 @@ import { authorizedCaller, changeSourceFor } from "./v1Caller";
 // A Teak app's AuthKit session on `/v1`: who it acts as, which app gets the
 // cards it saves, and what it is refused.
 
-const authKit = await Effect.runPromise(fakeAuthKit());
 let world: Scenario;
 
 beforeEach(() =>
@@ -46,12 +45,9 @@ describe("authorizeV1 with a session token", () => {
     () =>
       Effect.gen(function* () {
         yield* world.put("users", [userDoc()]);
-        const caller = yield* authorize(
-          yield* Effect.promise(() => authKit.sign()),
-          {
-            "Teak-Client": "android",
-          }
-        );
+        const caller = yield* authorize(yield* authKit.sign(), {
+          "Teak-Client": "android",
+        });
         expect(caller).toMatchObject({
           cardSource: "android",
           rateLimitKey: `session:${TEAK_USER}`,
@@ -65,9 +61,7 @@ describe("authorizeV1 with a session token", () => {
     Effect.gen(function* () {
       yield* world.put("users", [userDoc()]);
       for (const headers of [{}, { "Teak-Client": "toaster" }]) {
-        expect(
-          yield* authorize(yield* Effect.promise(() => authKit.sign()), headers)
-        ).toMatchObject({
+        expect(yield* authorize(yield* authKit.sign(), headers)).toMatchObject({
           cardSource: "web",
         });
       }
@@ -77,9 +71,7 @@ describe("authorizeV1 with a session token", () => {
   it.live("refuses a session whose account it can't use, saying why", () =>
     Effect.gen(function* () {
       yield* world.put("users", [userDoc({ emailVerified: false })]);
-      expect(
-        yield* authorize(yield* Effect.promise(() => authKit.sign()))
-      ).toEqual({
+      expect(yield* authorize(yield* authKit.sign())).toEqual({
         status: 403,
         body: {
           code: "ACCOUNT_UNAVAILABLE",
@@ -93,9 +85,7 @@ describe("authorizeV1 with a session token", () => {
 
   it.live("refuses a session with no account yet", () =>
     Effect.gen(function* () {
-      expect(
-        yield* authorize(yield* Effect.promise(() => authKit.sign()))
-      ).toMatchObject({
+      expect(yield* authorize(yield* authKit.sign())).toMatchObject({
         status: 403,
         body: { reason: "missing_mapping" },
       });
@@ -107,8 +97,8 @@ describe("authorizeV1 with a session token", () => {
       yield* world.put("users", [userDoc()]);
       const other = yield* fakeAuthKit();
       for (const token of [
-        yield* Effect.promise(() => authKit.sign({}, { expiresIn: -1 })),
-        yield* Effect.promise(() => other.sign()),
+        yield* authKit.sign({}, { expiresIn: -1 }),
+        yield* other.sign(),
       ]) {
         expect(yield* authorize(token)).toMatchObject({
           status: 401,
@@ -121,11 +111,7 @@ describe("authorizeV1 with a session token", () => {
   it.live("isn't taken on the MCP server", () =>
     Effect.gen(function* () {
       yield* world.put("users", [userDoc()]);
-      const caller = yield* authorize(
-        yield* Effect.promise(() => authKit.sign()),
-        {},
-        "mcp"
-      );
+      const caller = yield* authorize(yield* authKit.sign(), {}, "mcp");
       expect("teakUserId" in caller).toBe(false);
     })
   );

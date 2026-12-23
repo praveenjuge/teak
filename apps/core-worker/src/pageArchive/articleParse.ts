@@ -52,15 +52,15 @@ const CONTROL_TEXT =
   /^(?:(?:\[ ?edit(?: source)? ?\]|(?:read|show|see|view) (?:more|less)) ?)+$/u;
 const CONTROL_TEXT_MAX_LENGTH = 40;
 const SAFE_LINK = /^(?:https?:|mailto:)/iu;
-const taskMarks = () => {
+const taskMarks = Effect.sync(() => {
   const token = crypto.randomUUID().replaceAll("-", "");
   return {
     done: `teaktask${token}done`,
     open: `teaktask${token}open`,
     pattern: new RegExp(`teaktask${token}(done|open)[ \\t]*`, "gu"),
   };
-};
-type TaskMarks = ReturnType<typeof taskMarks>;
+});
+type TaskMarks = Effect.Success<typeof taskMarks>;
 
 interface SlimPage {
   candidates: string[];
@@ -76,7 +76,7 @@ const slimArchive = Effect.fnUntraced(function* (
 ) {
   const candidates: string[] = [];
   const indexes = new Map<string, number>();
-  const tasks = taskMarks();
+  const tasks = yield* taskMarks;
   const page: SlimPage = { candidates, html: "", tasks };
   const rewritten = yield* Effect.tryPromise(() =>
     createRewriter()

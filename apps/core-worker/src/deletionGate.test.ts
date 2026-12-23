@@ -728,9 +728,6 @@ describe("exact object deletion fence", () => {
   it.live("absent binding refuses unfenced storage access", () =>
     Effect.gen(function* () {
       const bucket = {} as R2Bucket;
-      expect(() => gatedBucket({ BUCKET: bucket })).toThrow(
-        "object_gate_not_configured"
-      );
       expect(
         yield* failureText(
           Effect.promise(() =>

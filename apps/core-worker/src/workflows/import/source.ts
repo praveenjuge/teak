@@ -5,7 +5,7 @@ import {
 import { isValidObjectKey } from "@teak/shared/files/storage";
 import { IMPORT_FAILURE, isImportMode } from "@teak/shared/importSources";
 import {
-  decodeMarkdownUtf8,
+  checkMarkdownUtf8,
   MARKDOWN_CONTENT_MAX_BYTES,
   MarkdownContentError,
 } from "@teak/shared/markdown";
@@ -27,11 +27,18 @@ import {
 import { importJsonPage } from "./json";
 import { indexOmnivoreZip, isZipSource } from "./omnivore";
 import type { ParsedBookmarkItem } from "./sources/bookmarks";
-import { ImportLimitExceeded } from "./sources/sourceItems";
+import type { ImportSourceError } from "./sources/sourceItems";
 import { parseImportSource } from "./sources/sources";
 
 export const INVALID_MISSING_URL_COLUMN =
   `invalid_${IMPORT_FAILURE.MISSING_URL_COLUMN}` as const;
+
+/** What the op answers for each way a source's file is refused. */
+const SOURCE_REFUSALS = {
+  ImportLimitExceeded: "invalid_bookmark_count",
+  ImportSourceInvalid: "invalid_import_source",
+  ImportUrlColumnMissing: INVALID_MISSING_URL_COLUMN,
+} as const satisfies Record<ImportSourceError["_tag"], `invalid_${string}`>;
 
 export function importIndexFailureClass(message: string): string {
   if (message === INVALID_MISSING_URL_COLUMN) {
@@ -155,26 +162,14 @@ export const importIndex = Effect.fn("importIndex")(function* (
     try: () => object.text(),
     catch: opError,
   });
-  const parsedResult = Result.try(() => parseImportSource(mode, text));
-  if (Result.isFailure(parsedResult)) {
-    const error = parsedResult.failure;
-
-    if (error instanceof ImportLimitExceeded) {
-      return yield* new InvalidOpInput("invalid_bookmark_count", {
-        cause: error,
-      });
-    }
-    if (
-      error instanceof Error &&
-      error.message === IMPORT_FAILURE.MISSING_URL_COLUMN
-    ) {
-      return yield* new InvalidOpInput(INVALID_MISSING_URL_COLUMN, {
-        cause: error,
-      });
-    }
-    return yield* new InvalidOpInput("invalid_import_source", { cause: error });
-  }
-  const parsed: ParsedBookmarkItem[] = parsedResult.success;
+  const parsed: ParsedBookmarkItem[] = yield* Effect.fromResult(
+    parseImportSource(mode, text)
+  ).pipe(
+    Effect.mapError(
+      (error) =>
+        new InvalidOpInput(SOURCE_REFUSALS[error._tag], { cause: error })
+    )
+  );
   if (parsed.length > MAX_IMPORT_CARDS) {
     return yield* new InvalidOpInput("invalid_bookmark_count");
   }
@@ -246,13 +241,7 @@ export const importMarkdown = Effect.fn("importMarkdown")(function* (
       MARKDOWN_CONTENT_MAX_BYTES,
       Number.POSITIVE_INFINITY
     ).pipe(
-      Effect.flatMap((bytes) =>
-        Effect.try({
-          try: () => decodeMarkdownUtf8(bytes),
-          catch: (error) =>
-            error instanceof MarkdownContentError ? error : opError(error),
-        })
-      )
+      Effect.flatMap((bytes) => Effect.fromResult(checkMarkdownUtf8(bytes)))
     )
   );
   if (Result.isSuccess(read)) {

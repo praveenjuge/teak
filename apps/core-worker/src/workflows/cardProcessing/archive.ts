@@ -4,7 +4,7 @@ import {
   type PageArchiveSkip,
   pageArchiveSkipReason,
 } from "@teak/shared/pageArchive";
-import { Effect } from "effect";
+import { Clock, Effect } from "effect";
 import { normalizeUrl } from "../../linkPreview/url";
 import { isSuperseded } from "../errors";
 import type { StepConfig } from "../runtime";
@@ -95,7 +95,7 @@ export const archivePage = Effect.fn("cardProcessing.archivePage")(function* (
   }
   const url = card.url as string;
   const snapshotKey = card.pendingPageSnapshotKey;
-  const startedAt = Date.now();
+  const startedAt = yield* Clock.currentTimeMillis;
   const destinationKey = objectKey(job, loaded, {
     cardId: job.cardId,
     fileName: "archive.html",
@@ -161,7 +161,7 @@ export const archivePage = Effect.fn("cardProcessing.archivePage")(function* (
         storageKey: result.storageKey,
       },
       cardId: job.cardId,
-      durationMs: Date.now() - startedAt,
+      durationMs: (yield* Clock.currentTimeMillis) - startedAt,
       ...(snapshotKey ? { snapshotKey } : {}),
     })
     .pipe(

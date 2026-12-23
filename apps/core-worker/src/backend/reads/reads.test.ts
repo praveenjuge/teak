@@ -4,7 +4,7 @@ import { Effect } from "effect";
 import { IN_WORKER_BACKEND_ORIGIN } from "../../edge/apiProxy";
 import { createApp } from "../app";
 import type { Env } from "../env";
-import { CLIENT_ID, fakeAuthKit } from "../test/authKit";
+import { authKit, CLIENT_ID } from "../test/authKit";
 import { doc, type Scenario, scenario, userDoc } from "../test/vaultScenario";
 import { type ReadCall, serveRead } from "./serve";
 
@@ -12,7 +12,6 @@ import { type ReadCall, serveRead } from "./serve";
 // caller's vault and the app API query runs there.
 // src/backend/writes/routes.test.ts has the writes.
 
-const authKit = await Effect.runPromise(fakeAuthKit());
 let world: Scenario;
 const vaults: string[] = [];
 const [olderCard, newerCard] = [
@@ -69,7 +68,7 @@ const appCall = Effect.fnUntraced(function* (
   const request = new Request(`https://teak-api.test${path}`, {
     method: "POST",
     headers: {
-      Authorization: `Bearer ${token ?? (yield* Effect.promise(() => authKit.sign()))}`,
+      Authorization: `Bearer ${token ?? (yield* authKit.sign())}`,
       "Content-Type": "application/json",
     },
     body: JSON.stringify(body),
@@ -149,9 +148,7 @@ describe("POST /app/<query>", () => {
   it.live("reads as no one for a session with no Teak user", () =>
     Effect.gen(function* () {
       vaults.length = 0;
-      const token = yield* Effect.promise(() =>
-        authKit.sign({ sub: "user_01NOBODYHERE" })
-      );
+      const token = yield* authKit.sign({ sub: "user_01NOBODYHERE" });
       const response = yield* appCall(
         "/app/folders/listFolders",
         {},

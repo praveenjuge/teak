@@ -1,6 +1,6 @@
 import { buildFileSigningPayload } from "@teak/shared/files/storage";
 import type { Effect } from "effect";
-import { nowInSeconds, type SignatureCheck, signatureCheck } from "./protocol";
+import { type SignatureCheck, signatureCheck } from "./protocol";
 
 export interface SignedFileRequestParams {
   cd?: string | null | undefined;
@@ -14,7 +14,7 @@ export interface SignedFileRequestParams {
 export const signedFileCheck = (
   secret: string,
   { key, exp, sig, ct, cd }: SignedFileRequestParams,
-  nowSeconds = nowInSeconds()
+  nowSeconds?: number
 ): Effect.Effect<SignatureCheck> =>
   signatureCheck(
     secret,

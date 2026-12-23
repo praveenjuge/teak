@@ -4,6 +4,7 @@ import {
   type SerializedCard,
   toDualTimestamp,
 } from "@teak/shared/export/serialize";
+import { Result } from "effect";
 import { parseCsvRows } from "./csv";
 
 const card = (overrides: Partial<SerializedCard> = {}): SerializedCard => ({
@@ -29,7 +30,7 @@ const guarded = (value: string) =>
 
 const parse = (csv: string) => {
   expect(csv.startsWith("﻿")).toBe(true);
-  return parseCsvRows(csv.slice(1));
+  return Result.getOrThrow(parseCsvRows(csv.slice(1)));
 };
 
 const seeded = (seed: number) => {

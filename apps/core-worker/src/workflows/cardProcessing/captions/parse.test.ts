@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { Result } from "effect";
 import {
   collapseRollingCaptions,
   cutTranscript,
@@ -35,17 +36,24 @@ describe("parseWebVtt", () => {
       "",
     ].join("\r\n");
 
-    expect(parseWebVtt(file)).toEqual(["Hello & welcome.", "Today: leaves <3"]);
+    expect(Result.getOrThrow(parseWebVtt(file))).toEqual([
+      "Hello & welcome.",
+      "Today: leaves <3",
+    ]);
   });
 
   test("tags nested to rebuild a tag leave no tag behind", () => {
-    const [cue] = parseWebVtt(vtt("<scr<b>ipt>Nested</b> <<i>c>tags</c>"));
+    const [cue] = Result.getOrThrow(
+      parseWebVtt(vtt("<scr<b>ipt>Nested</b> <<i>c>tags</c>"))
+    );
     expect(cue).not.toContain("<");
     expect(cue).toContain("Nested");
   });
 
   test("refuses a body that isn't WebVTT", () => {
-    expect(() => parseWebVtt("<html>Sorry</html>")).toThrow("not_webvtt");
+    expect(() => Result.getOrThrow(parseWebVtt("<html>Sorry</html>"))).toThrow(
+      "not_webvtt"
+    );
   });
 });
 
@@ -85,8 +93,10 @@ describe("cutTranscript", () => {
       { length: 40_000 },
       (_, i) => `cue ${i} says words`
     );
-    const text = webVttToTranscript(
-      `WEBVTT\n\n${cues.map((cue) => `00:00:00.000 --> 00:00:01.000\n${cue}`).join("\n\n")}`
+    const text = Result.getOrThrow(
+      webVttToTranscript(
+        `WEBVTT\n\n${cues.map((cue) => `00:00:00.000 --> 00:00:01.000\n${cue}`).join("\n\n")}`
+      )
     );
     expect(new TextEncoder().encode(text).byteLength).toBeLessThanOrEqual(
       512 * 1024
@@ -99,8 +109,10 @@ describe("cutTranscript", () => {
 describe("webVttToTranscript", () => {
   test("joins the cues and collapses rolling repeats", () => {
     expect(
-      webVttToTranscript(
-        vtt("so today", "so today we talk", "we talk about leaves")
+      Result.getOrThrow(
+        webVttToTranscript(
+          vtt("so today", "so today we talk", "we talk about leaves")
+        )
       )
     ).toBe("so today we talk about leaves");
   });

@@ -66,11 +66,10 @@ const callApp = Effect.fnUntraced(function* (
         write.run(ctx, parsed.args)
       )
     ).pipe(
-      Effect.match({
-        onFailure: (error) => appFailure(error, "write"),
-        onSuccess: (result) =>
-          appAnswer(200, toWireJson((result ?? null) as Value)),
-      })
+      Effect.map((result) =>
+        appAnswer(200, toWireJson((result ?? null) as Value))
+      ),
+      Effect.catch((error) => appFailure(error, "write"))
     );
   }
   return { status: response.status, body: JSON.parse(response.body) as any };

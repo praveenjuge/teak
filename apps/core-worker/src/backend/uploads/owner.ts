@@ -1,10 +1,11 @@
 import { Effect } from "effect";
-import { type AccountContext, requireOwner } from "../account/context";
+import { type AccountContext, owner } from "../account/context";
 import {
   type BackgroundContext,
   backgroundContext,
 } from "../background/context";
 import type { V1WriteCall } from "../cards/v1/writes";
+import type { ReadError } from "../reads/appApi";
 
 // The background context an upload's app action or `/v1` write runs with:
 // the signed-in owner's (or the API caller's) vault, D1 and Core Worker.
@@ -12,8 +13,8 @@ import type { V1WriteCall } from "../cards/v1/writes";
 /** The signed-in owner's background work; refuses a signed-out call. */
 export const ownerBackground = Effect.fnUntraced(function* (
   ctx: AccountContext
-): Effect.fn.Return<BackgroundContext> {
-  requireOwner(ctx);
+): Effect.fn.Return<BackgroundContext, ReadError> {
+  yield* owner(ctx);
   if (!ctx.background) {
     return yield* Effect.die(new Error("background_not_available"));
   }

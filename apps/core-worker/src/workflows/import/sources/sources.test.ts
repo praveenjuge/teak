@@ -1,7 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
+import { MAX_IMPORT_CARDS } from "@teak/shared/files/limits";
 import { validateImportCard } from "@teak/shared/import/validate";
 import { importMaxBytes } from "@teak/shared/importSources";
+import { Result } from "effect";
+import type { ParsedBookmarkItem } from "./bookmarks";
 import { parseInstapaperCsv } from "./instapaper";
 import { parseLinkwardenJson } from "./linkwarden";
 import { parseMymindCsv } from "./mymind";
@@ -13,7 +16,7 @@ import { parseImportSource } from "./sources";
 const fixture = (name: string) =>
   readFileSync(new URL(`./fixtures/${name}`, import.meta.url), "utf8");
 
-const expectValidCards = (items: ReturnType<typeof parsePocketExport>) => {
+const expectValidCards = (items: ParsedBookmarkItem[]) => {
   for (const item of items) {
     if (item.card) {
       expect(() => validateImportCard(item.card)).not.toThrow();
@@ -23,7 +26,7 @@ const expectValidCards = (items: ReturnType<typeof parsePocketExport>) => {
 
 describe("Pocket", () => {
   test("CSV: titles, pipe tags, archive status, saved date; extra columns ignored", () => {
-    const items = parsePocketExport(fixture("pocket.csv"));
+    const items = Result.getOrThrow(parsePocketExport(fixture("pocket.csv")));
     expect(items).toHaveLength(3);
     expect(items[0]?.card).toMatchObject({
       type: "link",
@@ -42,7 +45,9 @@ describe("Pocket", () => {
 
 describe("Instapaper", () => {
   test("Starred, Archive, own folders, JSON tags, selection as a highlight", () => {
-    const items = parseInstapaperCsv(fixture("instapaper.csv"));
+    const items = Result.getOrThrow(
+      parseInstapaperCsv(fixture("instapaper.csv"))
+    );
     expect(items[0]?.card).toMatchObject({
       content: "Starred article",
       isFavorited: true,
@@ -64,7 +69,7 @@ describe("Instapaper", () => {
 
 describe("Readwise Reader", () => {
   test("skips feed items; archive and shortlist; Python-style tags; BOM and CRLF", () => {
-    const items = parseReadwiseCsv(fixture("readwise.csv"));
+    const items = Result.getOrThrow(parseReadwiseCsv(fixture("readwise.csv")));
     expect(items.map((item) => item.card?.content)).toEqual([
       "Archived essay",
       "Shortlisted",
@@ -86,7 +91,7 @@ describe("Readwise Reader", () => {
 
 describe("mymind", () => {
   test("links, text-only cards as notes, empty cards fail on their own", () => {
-    const items = parseMymindCsv(fixture("mymind.csv"));
+    const items = Result.getOrThrow(parseMymindCsv(fixture("mymind.csv")));
     expect(items[0]?.card).toMatchObject({
       type: "link",
       url: "https://example.com/page",
@@ -106,7 +111,9 @@ describe("mymind", () => {
 
 describe("Linkwarden", () => {
   test("collections become folders with their parents; looped parents stop", () => {
-    const items = parseLinkwardenJson(fixture("linkwarden.json"));
+    const items = Result.getOrThrow(
+      parseLinkwardenJson(fixture("linkwarden.json"))
+    );
     expect(items).toHaveLength(3);
     expect(items[0]?.card).toMatchObject({
       content: "Linkwarden docs",
@@ -123,7 +130,9 @@ describe("Linkwarden", () => {
 
 describe("Omnivore", () => {
   test("a metadata file: labels as tags, Archived state, savedAt", () => {
-    const items = parseOmnivoreJson(fixture("omnivore-metadata.json"));
+    const items = Result.getOrThrow(
+      parseOmnivoreJson(fixture("omnivore-metadata.json"))
+    );
     expect(items[0]?.card).toMatchObject({
       content: "Why tabs win",
       url: "https://example.com/tabs",
@@ -151,7 +160,9 @@ describe("Omnivore", () => {
 
 describe("Text file of links", () => {
   test("one link per line, with or without a title; blank lines skipped, other lines reported", () => {
-    const items = parseImportSource("links", fixture("links.txt"));
+    const items = Result.getOrThrow(
+      parseImportSource("links", fixture("links.txt"))
+    );
     expect(items.map((item) => [item.card?.url, item.card?.content])).toEqual([
       ["https://example.com/links/one", "First link"],
       ["https://example.com/links/two", "https://example.com/links/two"],
@@ -167,7 +178,7 @@ describe("Text file of links", () => {
 });
 
 describe("parseImportSource", () => {
-  test("fuzz: truncated files throw or give items, never crash differently", () => {
+  test("fuzz: truncated files are refused or give items, and never throw", () => {
     const sources = {
       pocket: fixture("pocket.csv"),
       instapaper: fixture("instapaper.csv"),
@@ -180,16 +191,30 @@ describe("parseImportSource", () => {
     } as const;
     for (const [mode, text] of Object.entries(sources)) {
       for (let cut = 0; cut <= text.length; cut += 7) {
-        try {
-          const items = parseImportSource(
-            mode as keyof typeof sources,
-            text.slice(0, cut)
-          );
-          expectValidCards(items);
-        } catch (error) {
-          expect(error).toBeInstanceOf(Error);
+        const read = parseImportSource(
+          mode as keyof typeof sources,
+          text.slice(0, cut)
+        );
+        if (Result.isSuccess(read)) {
+          expectValidCards(read.success);
         }
       }
+    }
+  });
+
+  test("refuses a file past the item limit, however much of it is left", () => {
+    const anchor = '<a href="https://a.test/x">x</a>';
+    const many = anchor.repeat(MAX_IMPORT_CARDS + 50);
+    const files = {
+      bookmarks: `<DL>${many}</DL>`,
+      links: "https://a.test/x\n".repeat(MAX_IMPORT_CARDS + 50),
+      pocket: `<h1>Unread</h1>${many}`,
+    } as const;
+    for (const [mode, text] of Object.entries(files)) {
+      const read = parseImportSource(mode as keyof typeof files, text);
+      expect(Result.isFailure(read) && read.failure._tag).toBe(
+        "ImportLimitExceeded"
+      );
     }
   });
 });

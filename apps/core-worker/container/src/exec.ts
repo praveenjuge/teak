@@ -1,5 +1,5 @@
-import { Duration, Effect, Result } from "effect";
-import type { ToolCommand } from "./args";
+import { Clock, Duration, Effect, Result } from "effect";
+import type { CheckedCommand } from "./args";
 
 export const ADDRESS_SPACE_BYTES = 1_073_741_824;
 export const MAX_OPEN_FILES = 64;
@@ -89,10 +89,11 @@ const readBounded = Effect.fn("readBounded")(function* (
 });
 
 export const run = Effect.fn("run")(function* (
-  argv: ToolCommand,
+  checked: CheckedCommand,
   options: RunOptions
 ) {
-  const remaining = options.deadlineEpochMs - Date.now();
+  const argv = yield* Effect.orDie(Effect.fromResult(checked));
+  const remaining = options.deadlineEpochMs - (yield* Clock.currentTimeMillis);
   if (remaining <= 0) {
     return {
       exitCode: null,
@@ -119,10 +120,9 @@ export const run = Effect.fn("run")(function* (
       })
   );
   let timedOut = false;
+  const left = options.deadlineEpochMs - (yield* Clock.currentTimeMillis);
   yield* Effect.forkScoped(
-    Effect.sleep(
-      Duration.millis(Math.max(0, options.deadlineEpochMs - Date.now()))
-    ).pipe(
+    Effect.sleep(Duration.millis(Math.max(0, left))).pipe(
       Effect.andThen(
         Effect.sync(() => {
           timedOut = true;

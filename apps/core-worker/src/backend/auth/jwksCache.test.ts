@@ -14,10 +14,7 @@ const keyPair = Effect.fnUntraced(function* (kid: string) {
   const { jwk, privateKey } = yield* rsaKeyPair(kid);
   return {
     jwk,
-    sign: () =>
-      Effect.runPromise(
-        signJwt(privateKey, { sub: "user", exp: secondsFromNow(300) })
-      ),
+    sign: () => signJwt(privateKey, { sub: "user", exp: secondsFromNow(300) }),
   };
 });
 
@@ -48,8 +45,8 @@ describe("the JWKS cache", () => {
       const { reads, spy } = serve(() => Response.json({ keys: [first.jwk] }));
       restore = () => spy.mockRestore();
       const keys = remoteKeySet("https://keys.test/a");
-      yield* jwtVerify(yield* Effect.promise(() => first.sign()), keys);
-      yield* jwtVerify(yield* Effect.promise(() => first.sign()), keys);
+      yield* jwtVerify(yield* first.sign(), keys);
+      yield* jwtVerify(yield* first.sign(), keys);
       expect(reads).toEqual(["https://keys.test/a"]);
     })
   );
@@ -70,20 +67,16 @@ describe("the JWKS cache", () => {
         const start = 1_800_000_000_000;
         now.mockReturnValue(start);
         const keys = remoteKeySet("https://keys.test/b");
-        yield* jwtVerify(yield* Effect.promise(() => first.sign()), keys);
+        yield* jwtVerify(yield* first.sign(), keys);
         served = [first.jwk, second.jwk];
-        yield* Effect.flatMap(
-          Effect.promise(() => second.sign()),
-          (token) =>
-            Effect.promise(() =>
-              expect(
-                Effect.runPromise(jwtVerify(token, keys))
-              ).rejects.toThrow()
-            )
+        yield* Effect.flatMap(second.sign(), (token) =>
+          Effect.promise(() =>
+            expect(Effect.runPromise(jwtVerify(token, keys))).rejects.toThrow()
+          )
         );
         expect(reads).toHaveLength(1);
         now.mockReturnValue(start + 31_000);
-        yield* jwtVerify(yield* Effect.promise(() => second.sign()), keys);
+        yield* jwtVerify(yield* second.sign(), keys);
         expect(reads).toHaveLength(2);
       })
   );
@@ -106,17 +99,15 @@ describe("the JWKS cache", () => {
         });
         restore = () => spy.mockRestore();
         const keys = remoteKeySet("https://keys.test/c");
-        const failure = yield* Effect.flatMap(
-          Effect.promise(() => first.sign()),
-          (token) =>
-            Effect.promise(() =>
-              Effect.runPromise(jwtVerify(token, keys)).catch(
-                (error: unknown) => error
-              )
+        const failure = yield* Effect.flatMap(first.sign(), (token) =>
+          Effect.promise(() =>
+            Effect.runPromise(jwtVerify(token, keys)).catch(
+              (error: unknown) => error
             )
+          )
         );
         expect(isKeySetUnavailable(failure)).toBe(true);
-        yield* jwtVerify(yield* Effect.promise(() => first.sign()), keys);
+        yield* jwtVerify(yield* first.sign(), keys);
         expect(reads).toHaveLength(2);
       })
   );
@@ -130,7 +121,7 @@ describe("the JWKS cache", () => {
       const { reads, spy } = serve(() => Response.json({ keys: [first.jwk] }));
       restore = () => spy.mockRestore();
       const keys = remoteKeySet("https://keys.test/d");
-      const token = yield* Effect.promise(() => first.sign());
+      const token = yield* first.sign();
       yield* Effect.all([jwtVerify(token, keys), jwtVerify(token, keys)], {
         concurrency: "unbounded",
       });
@@ -152,12 +143,12 @@ describe("the JWKS cache", () => {
       const start = 1_800_000_000_000;
       now.mockReturnValue(start);
       const keys = remoteKeySet("https://keys.test/e");
-      yield* jwtVerify(yield* Effect.promise(() => first.sign()), keys);
+      yield* jwtVerify(yield* first.sign(), keys);
       now.mockReturnValue(start + 9 * 60_000);
-      yield* jwtVerify(yield* Effect.promise(() => first.sign()), keys);
+      yield* jwtVerify(yield* first.sign(), keys);
       expect(reads).toHaveLength(1);
       now.mockReturnValue(start + 11 * 60_000);
-      yield* jwtVerify(yield* Effect.promise(() => first.sign()), keys);
+      yield* jwtVerify(yield* first.sign(), keys);
       expect(reads).toHaveLength(2);
     })
   );

@@ -7,7 +7,7 @@
  */
 
 import { isValidObjectKey } from "@teak/shared/files/storage";
-import { Data, Effect, Result } from "effect";
+import { Clock, Data, Effect, Result } from "effect";
 import { hmacSha256Hex } from "../services/crypto";
 import {
   buildMultipartPartSigningPayload,
@@ -67,7 +67,11 @@ export const verifyHmacHex = (
     hexDigestsMatch(signature, expected)
   );
 
-export const nowInSeconds = (): number => Math.floor(Date.now() / 1000);
+/** The Clock's time in whole seconds, as signed links and requests carry it. */
+export const nowInSeconds: Effect.Effect<number> = Effect.map(
+  Clock.currentTimeMillis,
+  (now) => Math.floor(now / 1000)
+);
 
 type SignedExpiry = "valid" | "malformed" | "expired" | "too_far";
 
@@ -79,7 +83,7 @@ type SignedExpiry = "valid" | "malformed" | "expired" | "too_far";
 export const checkSignedExpiry = (
   expiresAt: string,
   maxTtlSeconds: number | null,
-  nowSeconds = nowInSeconds()
+  nowSeconds: number
 ): SignedExpiry => {
   const expiry = Number(expiresAt);
   if (!Number.isSafeInteger(expiry) || String(expiry) !== expiresAt) {
@@ -141,8 +145,9 @@ export const signatureCheck = Effect.fnUntraced(function* (
     payload: (expiresAt: string) => string;
     signature: string | null | undefined;
   },
-  nowSeconds = nowInSeconds()
+  now?: number
 ): Effect.fn.Return<SignatureCheck> {
+  const nowSeconds = now ?? (yield* nowInSeconds);
   const { expiresAt, signature } = fields;
   if (!(expiresAt && signature)) {
     return MISSING;
@@ -228,9 +233,10 @@ export const signUploadUrl = (
     size?: number | null;
     ttlSeconds?: number;
   },
-  nowSeconds = nowInSeconds()
+  now?: number
 ): Effect.Effect<SignedUploadUrl, SigningRefused> =>
   Effect.gen(function* (): Effect.fn.Return<SignedUploadUrl, SigningRefused> {
+    const nowSeconds = now ?? (yield* nowInSeconds);
     if (
       !Number.isSafeInteger(ttlSeconds) ||
       ttlSeconds <= 0 ||
@@ -307,9 +313,10 @@ export const uploadUrlCheck = (
   secret: string,
   url: URL,
   requestContentType: string | null,
-  nowSeconds = nowInSeconds()
+  now?: number
 ) =>
   Effect.gen(function* (): Effect.fn.Return<UploadUrlCheck> {
+    const nowSeconds = now ?? (yield* nowInSeconds);
     let key = "";
     const keyResult = Result.try(() =>
       decodeURIComponent(url.pathname.slice(`${FILES_UPLOAD_PATH}/`.length))
@@ -412,9 +419,10 @@ export const signMultipartPartUrl = (
     ttlSeconds?: number;
     uploadId: string;
   },
-  nowSeconds = nowInSeconds()
+  now?: number
 ): Effect.Effect<string, SigningRefused> =>
   Effect.gen(function* (): Effect.fn.Return<string, SigningRefused> {
+    const nowSeconds = now ?? (yield* nowInSeconds);
     if (
       !Number.isSafeInteger(ttlSeconds) ||
       ttlSeconds <= 0 ||
@@ -462,12 +470,9 @@ type MultipartPartUrlCheck =
 /** `FILES_MULTIPART_PART_PATH/<uploadId>/<partNumber>`; a test keeps the two in step. */
 export const MULTIPART_PART_ROUTE = /^\/__uploads\/v1\/([^/]+)\/(\d+)$/u;
 
-export const multipartPartUrlCheck = (
-  secret: string,
-  url: URL,
-  nowSeconds = nowInSeconds()
-) =>
+export const multipartPartUrlCheck = (secret: string, url: URL, now?: number) =>
   Effect.gen(function* (): Effect.fn.Return<MultipartPartUrlCheck> {
+    const nowSeconds = now ?? (yield* nowInSeconds);
     const match = MULTIPART_PART_ROUTE.exec(url.pathname);
     const key = url.searchParams.get("key");
     const expiresAt = url.searchParams.get("exp");

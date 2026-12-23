@@ -5,7 +5,7 @@ import {
 } from "@teak/shared/constants";
 import { inferFileFormat } from "@teak/shared/fileFormats";
 import { stageCompleted, stagePending } from "@teak/shared/processingStatus";
-import { Effect, Result } from "effect";
+import { Clock, Effect, Result } from "effect";
 import { withAiUsage } from "../../ai/aiUsage";
 import { errorMessage } from "../../errors";
 import {
@@ -448,9 +448,13 @@ const completeWithoutAi = Effect.fn(function* (
   yield* cardWrites(job).updateCardAI({
     aiTags: [],
     cardId: job.cardId,
-    processingStatus: { metadata: stageCompleted(Date.now(), 0) },
+    processingStatus: {
+      metadata: stageCompleted(yield* Clock.currentTimeMillis, 0),
+    },
     ...(read.aiOcrText ? { aiOcrText: read.aiOcrText } : {}),
-    ...(read.ocrChecked ? { ocrCheckedAt: Date.now() } : {}),
+    ...(read.ocrChecked
+      ? { ocrCheckedAt: yield* Clock.currentTimeMillis }
+      : {}),
   });
   return nothing("skipped");
 });
@@ -538,14 +542,14 @@ export const generateCardMetadata = Effect.fn(
     const saved = yield* saveCardAi(job, {
       cardId: job.cardId,
       processingStatus: {
-        metadata: stageCompleted(Date.now(), confidence),
+        metadata: stageCompleted(yield* Clock.currentTimeMillis, confidence),
       },
       ...(aiTags.length > 0 ? { aiTags } : {}),
       ...(aiSummary ? { aiSummary } : {}),
       ...language,
       ...(aiTranscript ? { aiTranscript } : {}),
       ...(aiOcrText ? { aiOcrText } : {}),
-      ...(ocrChecked ? { ocrCheckedAt: Date.now() } : {}),
+      ...(ocrChecked ? { ocrCheckedAt: yield* Clock.currentTimeMillis } : {}),
       ...(isVisualStyleCardType(type) && visualStyles?.length
         ? { visualStyles }
         : {}),

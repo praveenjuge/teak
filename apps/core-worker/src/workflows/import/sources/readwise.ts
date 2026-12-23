@@ -1,11 +1,13 @@
 import { MAX_IMPORT_CARDS } from "@teak/shared/files/limits";
+import { Result } from "effect";
 import type { ParsedBookmarkItem } from "./bookmarks";
 import { readCsvTable } from "./csv";
 import {
   IMPORT_LIMIT_TEXT,
-  ImportLimitExceeded,
+  type ImportSourceError,
   linkItem,
   notAnExport,
+  overLimit,
   parseSourceDate,
 } from "./sourceItems";
 
@@ -31,35 +33,38 @@ export function parseReaderTags(raw: string): string[] {
  * Reading progress, Location, Seen`. Feed items are RSS that Reader added on
  * its own; "shortlist" is Reader's Shortlist workflow.
  */
-export function parseReadwiseCsv(csv: string): ParsedBookmarkItem[] {
-  const table = readCsvTable(csv, { maxRows: MAX_ROWS });
-  if (!(table.has("url") && table.has("location"))) {
-    notAnExport(SOURCE);
-  }
-  const output: ParsedBookmarkItem[] = [];
-  for (const row of table.rows) {
-    const location = table.cell(row, "location").toLowerCase();
-    if (location === "feed") {
-      continue;
+export const parseReadwiseCsv = (
+  csv: string
+): Result.Result<ParsedBookmarkItem[], ImportSourceError> =>
+  Result.gen(function* () {
+    const table = yield* readCsvTable(csv, { maxRows: MAX_ROWS });
+    if (!(table.has("url") && table.has("location"))) {
+      return yield* notAnExport(SOURCE);
     }
-    if (output.length === MAX_IMPORT_CARDS) {
-      throw new ImportLimitExceeded(
-        `Readwise Reader export exceeds ${IMPORT_LIMIT_TEXT} items`
+    const output: ParsedBookmarkItem[] = [];
+    for (const row of table.rows) {
+      const location = table.cell(row, "location").toLowerCase();
+      if (location === "feed") {
+        continue;
+      }
+      if (output.length === MAX_IMPORT_CARDS) {
+        return yield* overLimit(
+          `Readwise Reader export exceeds ${IMPORT_LIMIT_TEXT} items`
+        );
+      }
+      const tags = parseReaderTags(table.cell(row, "document tags"));
+      output.push(
+        linkItem(SOURCE, {
+          url: table.cell(row, "url"),
+          title: table.cell(row, "title"),
+          tags,
+          createdAt: parseSourceDate(table.cell(row, "saved date")),
+          isArchived: location === "archive",
+          isFavorited:
+            location === "shortlist" ||
+            tags.some((tag) => tag.trim().toLowerCase() === "shortlist"),
+        })
       );
     }
-    const tags = parseReaderTags(table.cell(row, "document tags"));
-    output.push(
-      linkItem(SOURCE, {
-        url: table.cell(row, "url"),
-        title: table.cell(row, "title"),
-        tags,
-        createdAt: parseSourceDate(table.cell(row, "saved date")),
-        isArchived: location === "archive",
-        isFavorited:
-          location === "shortlist" ||
-          tags.some((tag) => tag.trim().toLowerCase() === "shortlist"),
-      })
-    );
-  }
-  return output;
-}
+    return output;
+  });

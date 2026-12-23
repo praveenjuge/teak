@@ -1,6 +1,6 @@
 import { Effect, Result } from "effect";
 import type { BackgroundContext } from "../background/context";
-import { isWorkosProductionApi, parseWorkosApiBase } from "../workos/workosApi";
+import { checkWorkosApiBase, isWorkosProductionApi } from "../workos/workosApi";
 import type { SeedOptions, SeedPack, SeedResult } from "./cards";
 import { deadLinksPack } from "./deadLinks";
 import { linkTranscriptsPack, pageArchiveMixPack } from "./linkStates";
@@ -39,9 +39,10 @@ export const isLocalDevWorker = (env: {
   if (!env.WORKOS_API_BASE_URL) {
     return false;
   }
-  return Result.try(
-    () => !isWorkosProductionApi(parseWorkosApiBase(env.WORKOS_API_BASE_URL))
-  ).pipe(Result.getOrElse(() => false));
+  return Result.match(checkWorkosApiBase(env.WORKOS_API_BASE_URL), {
+    onFailure: () => false,
+    onSuccess: (base) => !isWorkosProductionApi(base),
+  });
 };
 
 export interface DevSeedInput extends SeedOptions {

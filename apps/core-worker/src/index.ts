@@ -57,6 +57,7 @@ import {
   filesErrorEnvelope,
   multipartPartLimit,
   multipartPartUrlCheck,
+  nowInSeconds,
   SIGNED_REQUEST_HEADERS,
 } from "./protocol";
 import { handleQueueBatch, queueRole } from "./queues";
@@ -505,8 +506,7 @@ const signedObjectRefusal = Effect.fnUntraced(function* (
       sig: url.searchParams.get("sig"),
       ct: url.searchParams.get("ct"),
       cd: url.searchParams.get("cd"),
-    },
-    Math.floor(Date.now() / 1000)
+    }
   );
   return verification.ok
     ? null
@@ -642,7 +642,7 @@ const serveObject = Effect.fnUntraced(function* (
   if (Result.isFailure(read)) {
     const error = read.failure.cause;
     if (!(ranged && isUnsatisfiableRange(error))) {
-      throw error;
+      return yield* Effect.die(error);
     }
     const meta = yield* fromPromise(() => env.BUCKET.head(key));
     return meta
@@ -723,11 +723,9 @@ const serveObject = Effect.fnUntraced(function* (
 });
 
 /** Longest a cached copy lives: the signed link's own lifetime, at most. */
-const cachedLifetimeSeconds = (url: URL): number => {
+const cachedLifetimeSeconds = (url: URL, nowSeconds: number): number => {
   const expiresAt = Number(url.searchParams.get("exp"));
-  const left = Number.isFinite(expiresAt)
-    ? expiresAt - Math.floor(Date.now() / 1000)
-    : 0;
+  const left = Number.isFinite(expiresAt) ? expiresAt - nowSeconds : 0;
   return Math.max(0, Math.min(left, FILES_CACHE_MAX_AGE_SECONDS));
 };
 
@@ -748,7 +746,7 @@ const forWorkersCache = Effect.fnUntraced(function* (
   key: string,
   vary?: string
 ) {
-  const lifetime = cachedLifetimeSeconds(url);
+  const lifetime = cachedLifetimeSeconds(url, yield* nowInSeconds);
   const headers = new Headers(response.headers);
   if (response.status !== 200 || lifetime <= 0) {
     headers.set("Cache-Control", "no-store");

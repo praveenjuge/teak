@@ -1,5 +1,5 @@
 import type { PublicApiOperationId } from "@teak/api/contract";
-import { Effect } from "effect";
+import { Clock, Effect } from "effect";
 import { EXPORT_V1_WRITES } from "../../../workflows/export/vault/app";
 import { ACCOUNT_V1_WRITES } from "../../account/v1Writes";
 import { CARD_HELPER_V1_WRITES } from "../../cards/v1/helperWrites";
@@ -55,11 +55,11 @@ const V1_ERROR_STATUS: Partial<Record<string, number>> = {
   BILLING_DISABLED: 409,
 };
 
-const rateLimitHeaders = (retryAt?: number, limit?: number) => {
+const rateLimitHeaders = (now: number, retryAt?: number, limit?: number) => {
   if (!(typeof retryAt === "number" && Number.isFinite(retryAt))) {
     return {};
   }
-  const seconds = String(Math.max(1, Math.ceil((retryAt - Date.now()) / 1000)));
+  const seconds = String(Math.max(1, Math.ceil((retryAt - now) / 1000)));
   return {
     ...(typeof limit === "number" && Number.isFinite(limit)
       ? { "RateLimit-Limit": String(limit) }
@@ -72,7 +72,8 @@ const rateLimitHeaders = (retryAt?: number, limit?: number) => {
 
 const failure = (
   error: unknown,
-  fallbackMessage: string
+  fallbackMessage: string,
+  now: number
 ): ReadResponse | Effect.Effect<ReadResponse> => {
   if (error instanceof V1Error) {
     return respond({
@@ -100,6 +101,7 @@ const failure = (
         status: 429,
         body: { code, error: message, ...(retryAt ? { retryAt } : {}) },
         headers: rateLimitHeaders(
+          now,
           retryAt,
           typeof payload.limit === "number" ? payload.limit : undefined
         ),
@@ -164,9 +166,11 @@ export const v1WriteAnswer = Effect.fn("v1WriteAnswer")(function* (
         ? { status: 204, body: "", headers: gatewayHeaders() }
         : respond(answer);
     }),
-    Effect.catch((error) => {
-      const answer = failure(error, fallback);
-      return Effect.isEffect(answer) ? answer : Effect.succeed(answer);
-    })
+    Effect.catch(
+      Effect.fnUntraced(function* (error) {
+        const answer = failure(error, fallback, yield* Clock.currentTimeMillis);
+        return Effect.isEffect(answer) ? yield* answer : answer;
+      })
+    )
   );
 });

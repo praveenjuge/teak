@@ -1,6 +1,6 @@
 import { Cause, Effect, Exit } from "effect";
 import type { BackgroundContext } from "../../../backend/background/context";
-import { assertKeyInNamespace, coreOp } from "../../../backend/background/core";
+import { checkKeyInNamespace, coreOp } from "../../../backend/background/core";
 import {
   type DispatchRow,
   registerDispatchKind,
@@ -67,7 +67,7 @@ const abortImportUpload = Effect.fnUntraced(function* (
   if (!uploadId) {
     return;
   }
-  yield* Effect.try(() => assertKeyInNamespace(bg.env, key));
+  yield* Effect.fromResult(checkKeyInNamespace(bg.env, key));
   const result = yield* coreOp(bg.env, (core) =>
     core.abortMultipart({ key, uploadId })
   );

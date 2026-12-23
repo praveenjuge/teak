@@ -19,8 +19,8 @@ import {
   owner,
 } from "../../../backend/account/context";
 import {
-  assertKeyInNamespace,
   type CoreEnv,
+  checkKeyInNamespace,
   coreOp,
   multipartPartUrl,
 } from "../../../backend/background/core";
@@ -345,7 +345,7 @@ const signReportUrl = Effect.fnUntraced(function* (
   if (!secret) {
     return yield* Effect.die(new Error("files_worker_not_configured"));
   }
-  assertKeyInNamespace(ctx.env, key);
+  yield* Effect.orDie(Effect.fromResult(checkKeyInNamespace(ctx.env, key)));
   const base = ctx.env.FILES_BASE;
   if (!base) {
     return yield* Effect.die(new Error("files_worker_not_configured"));

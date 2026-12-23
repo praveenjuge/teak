@@ -1,7 +1,7 @@
 import { test } from "bun:test";
 import { describe, expect, it, runTest } from "@teak/effect-test";
 import { sha256Hex } from "@teak/shared/files/hash";
-import { Effect } from "effect";
+import { Effect, Result } from "effect";
 import { makeFetcher } from "../../../fetcher/src/handler";
 import { buildDebugRaw } from "../../linkPreview/parsing";
 import { SCRAPE_ELEMENTS } from "../../linkPreview/selectors";
@@ -299,11 +299,13 @@ describe("link metadata", () => {
           expect(JSON.parse(json)).toEqual(scrapeOf(LONG_PAGE));
           const digest = yield* Effect.promise(() => sha256Hex(json));
           expect(key).toBe(
-            rawMetadataKey(
-              "",
-              { _id: CARD_ID, userId: USER_ID },
-              "linkPreview",
-              digest
+            Result.getOrThrow(
+              rawMetadataKey(
+                "",
+                { _id: CARD_ID, userId: USER_ID },
+                "linkPreview",
+                digest
+              )
             )
           );
           expect(key).toContain(

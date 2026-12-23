@@ -1,7 +1,7 @@
 import { test } from "bun:test";
 import { beforeEach, describe, expect, it } from "@teak/effect-test";
 import { sha256Hex } from "@teak/shared/files/hash";
-import { Effect } from "effect";
+import { Effect, Result } from "effect";
 import type { FilesOp } from "../../ops";
 import {
   AI_METADATA_PROMPT_VERSION,
@@ -554,11 +554,13 @@ describe("generating metadata", () => {
         });
         const digest = yield* Effect.promise(() => sha256Hex(raw));
         const card = makeCard({});
-        const key = rawMetadataKey(
-          "",
-          { _id: card._id, userId: USER_ID },
-          "linkCategory",
-          digest
+        const key = Result.getOrThrow(
+          rawMetadataKey(
+            "",
+            { _id: card._id, userId: USER_ID },
+            "linkCategory",
+            digest
+          )
         );
         yield* Effect.promise(() => bucket.put(key, raw));
         const { generate } = setup(

@@ -9,6 +9,7 @@ import {
   renderer,
 } from "../media/rendererClient";
 import { OpFailure } from "../opFailure";
+import { nowInSeconds } from "../protocol";
 import { FilesBucket, type R2ReadFailed } from "../services";
 import { type ExifFacts, readExifFacts } from "./exif";
 import {
@@ -151,9 +152,10 @@ export const imageAnalysis = (
   sourceKey: string,
   origin: string,
   imageFetch: typeof fetch = fetch,
-  now = Math.floor(Date.now() / 1000)
+  at?: number
 ): Effect.Effect<ImageAnalysisResult, ImageAnalysisError> =>
   Effect.gen(function* () {
+    const now = at ?? (yield* nowInSeconds);
     const metadata = yield* FilesBucket.use((files) =>
       files.head(sourceKey)
     ).pipe(Effect.provide(FilesBucket.layer(env.BUCKET)));

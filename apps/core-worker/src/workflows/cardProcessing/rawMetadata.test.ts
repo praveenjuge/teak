@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@teak/effect-test";
 import { sha256Hex } from "@teak/shared/files/hash";
-import { Effect } from "effect";
+import { Effect, Result } from "effect";
 import { createMemoryBucket, runStep } from "../../test/cardProcessingKit";
 import { failureText } from "../../test/effects";
 import { hydrateArchivedMetadata, rawMetadataKey } from "./rawMetadata";
@@ -10,7 +10,9 @@ const CARD = { _id: "k57card1", userId: "user_1" };
 const archived = Effect.fnUntraced(function* (raw: unknown, keyPrefix = "") {
   const json = JSON.stringify(raw);
   const digest = yield* Effect.promise(() => sha256Hex(json));
-  const key = rawMetadataKey(keyPrefix, CARD, "linkPreview", digest);
+  const key = Result.getOrThrow(
+    rawMetadataKey(keyPrefix, CARD, "linkPreview", digest)
+  );
   const memory = createMemoryBucket();
   memory.objects.set(key, json);
   return { digest, env: { BUCKET: memory.bucket }, json, key, memory };

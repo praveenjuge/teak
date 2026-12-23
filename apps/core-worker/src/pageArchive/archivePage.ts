@@ -6,7 +6,7 @@ import {
   PAGE_SNAPSHOT_ROLE,
 } from "@teak/shared/files/pageArchive";
 import { parseCardObjectKey } from "@teak/shared/files/storage";
-import { Effect, Schema } from "effect";
+import { Clock, Effect, Schema } from "effect";
 import {
   FETCHER_ARCHIVE_HEADERS,
   FETCHER_ARCHIVE_PATH,
@@ -202,17 +202,18 @@ export const archivePage = (
   params: FilesArchivePageParams
 ): Effect.Effect<FilesArchivePageResult, ContainerError | R2ReadFailed> =>
   Effect.gen(function* () {
-    const deadline = Date.now() + ARCHIVE_DEADLINE_MS;
-    const jobFor = (
-      pageUrl: string,
-      source: FetcherArchiveJob["source"]
-    ): FetcherArchiveJob => ({
-      capturedAt: params.capturedAt,
-      pageUrl,
-      source,
-      timeoutMs: Math.max(ARCHIVE_MIN_TIMEOUT_MS, deadline - Date.now()),
-      ...(params.lean ? { lean: true } : {}),
-    });
+    const deadline = (yield* Clock.currentTimeMillis) + ARCHIVE_DEADLINE_MS;
+    const jobFor = (pageUrl: string, source: FetcherArchiveJob["source"]) =>
+      Effect.map(
+        Clock.currentTimeMillis,
+        (now): FetcherArchiveJob => ({
+          capturedAt: params.capturedAt,
+          pageUrl,
+          source,
+          timeoutMs: Math.max(ARCHIVE_MIN_TIMEOUT_MS, deadline - now),
+          ...(params.lean ? { lean: true } : {}),
+        })
+      );
     let archive: FetcherArchive | null = null;
     let source: FetcherArchiveJob["source"] = "extension";
     const snapshot = params.snapshotKey
@@ -221,7 +222,7 @@ export const archivePage = (
     if (snapshot) {
       archive = yield* buildInFetcher(
         env,
-        jobFor(params.url, "extension"),
+        yield* jobFor(params.url, "extension"),
         snapshot
       );
     }
@@ -241,7 +242,7 @@ export const archivePage = (
       }
       archive = yield* buildInFetcher(
         env,
-        jobFor(page.pageUrl, "server"),
+        yield* jobFor(page.pageUrl, "server"),
         Uint8Array.fromBase64(page.htmlGzipBase64)
       );
     }

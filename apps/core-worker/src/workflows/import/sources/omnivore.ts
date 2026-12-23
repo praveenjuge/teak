@@ -1,7 +1,12 @@
 import { Result } from "effect";
 import type { ParsedBookmarkItem } from "./bookmarks";
 import { parseOmnivoreHighlights } from "./highlightText";
-import { linkItem, notAnExport, parseSourceDate } from "./sourceItems";
+import {
+  type ImportSourceError,
+  linkItem,
+  notAnExport,
+  parseSourceDate,
+} from "./sourceItems";
 
 const SOURCE = "Omnivore";
 
@@ -24,26 +29,20 @@ export interface OmnivoreItem {
   url?: unknown;
 }
 
-export function readOmnivoreMetadata(json: string): OmnivoreItem[] {
-  let parsed: unknown;
-  const parsedResult = Result.try(() => JSON.parse(json));
-  if (Result.isFailure(parsedResult)) {
-    notAnExport(SOURCE);
-  } else {
-    parsed = parsedResult.success;
-  }
-  if (
-    !(
-      Array.isArray(parsed) &&
-      parsed.every(
-        (item) =>
-          item && typeof item === "object" && "url" in item && "savedAt" in item
-      )
-    )
-  ) {
-    notAnExport(SOURCE);
-  }
-  return parsed as OmnivoreItem[];
+const isMetadata = (parsed: unknown): parsed is OmnivoreItem[] =>
+  Array.isArray(parsed) &&
+  parsed.every(
+    (item) =>
+      item && typeof item === "object" && "url" in item && "savedAt" in item
+  );
+
+export function readOmnivoreMetadata(
+  json: string
+): Result.Result<OmnivoreItem[], ImportSourceError> {
+  const parsed = Result.try((): unknown => JSON.parse(json));
+  return Result.isSuccess(parsed) && isMetadata(parsed.success)
+    ? Result.succeed(parsed.success)
+    : notAnExport(SOURCE);
 }
 
 /**
@@ -77,6 +76,9 @@ export function omnivoreItem(
   });
 }
 
-export function parseOmnivoreJson(json: string): ParsedBookmarkItem[] {
-  return readOmnivoreMetadata(json).map((item) => omnivoreItem(item));
-}
+export const parseOmnivoreJson = (
+  json: string
+): Result.Result<ParsedBookmarkItem[], ImportSourceError> =>
+  Result.map(readOmnivoreMetadata(json), (items) =>
+    items.map((item) => omnivoreItem(item))
+  );

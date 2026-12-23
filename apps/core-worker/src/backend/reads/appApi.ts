@@ -8,6 +8,7 @@ import {
 import { PUBLIC_API_CORS_HEADERS } from "@teak/shared/publicApiHeaders";
 import {
   Cause,
+  Clock,
   Effect,
   Exit,
   Option,
@@ -17,7 +18,6 @@ import {
 } from "effect";
 import { tryCall } from "../../boundary/call";
 import { uuidUnsafe } from "../../services/crypto";
-import { log } from "../../services/logging";
 import { thrownBy } from "../background/causeMessage";
 import type { ReadContext } from "./context";
 
@@ -201,11 +201,11 @@ export const parseAppArgs = <A>(
 
 // RateLimit-Reset and Retry-After are delta-seconds, as the app API sends
 // them with a RATE_LIMITED refusal (`buildRateLimitHeaders`).
-const rateLimitHeaders = (retryAt: unknown): string[][] => {
+const rateLimitHeaders = (retryAt: unknown, now: number): string[][] => {
   if (!(typeof retryAt === "number" && Number.isFinite(retryAt))) {
     return [];
   }
-  const seconds = String(Math.max(1, Math.ceil((retryAt - Date.now()) / 1000)));
+  const seconds = String(Math.max(1, Math.ceil((retryAt - now) / 1000)));
   return [
     ["RateLimit-Remaining", "0"],
     ["RateLimit-Reset", seconds],
@@ -214,7 +214,8 @@ const rateLimitHeaders = (retryAt: unknown): string[][] => {
 };
 
 const failureAnswer = (
-  error: unknown
+  error: unknown,
+  now: number
 ): { answer: ReadResponse; internal: boolean } => {
   if (error instanceof InvalidCursorError) {
     return {
@@ -238,7 +239,10 @@ const failureAnswer = (
         code === "RATE_LIMITED"
           ? {
               ...answer,
-              headers: [...answer.headers, ...rateLimitHeaders(fields.retryAt)],
+              headers: [
+                ...answer.headers,
+                ...rateLimitHeaders(fields.retryAt, now),
+              ],
             }
           : answer,
       internal: false,
@@ -256,26 +260,22 @@ const failureAnswer = (
 const errorMessage = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
 
-export const appFailure = (error: unknown, kind: string): ReadResponse => {
-  const { answer, internal } = failureAnswer(error);
+/** What the app API answers for a failure; an internal one is logged. */
+export const appFailure = Effect.fnUntraced(function* (
+  error: unknown,
+  kind: string
+) {
+  const { answer, internal } = failureAnswer(
+    error,
+    yield* Clock.currentTimeMillis
+  );
   if (internal) {
-    log.error(`[appApi] ${kind} failed`, { error: errorMessage(error) });
+    yield* Effect.logError(`[appApi] ${kind} failed`, {
+      error: errorMessage(error),
+    });
   }
   return answer;
-};
-
-/** `appFailure` as an Effect: an internal failure is logged through Effect. */
-export const appFailureAnswer = (error: unknown, kind: string) => {
-  const { answer, internal } = failureAnswer(error);
-  return internal
-    ? Effect.as(
-        Effect.logError(`[appApi] ${kind} failed`, {
-          error: errorMessage(error),
-        }),
-        answer
-      )
-    : Effect.succeed(answer);
-};
+});
 
 /**
  * Runs an app function's code, which may throw or reject: what it throws
@@ -313,7 +313,7 @@ export const appReadAnswer = Effect.fn("appReadAnswer")(function* (
     Effect.map((result) =>
       appAnswer(200, toWireJson((result ?? null) as Value))
     ),
-    Effect.catch((error) => appFailureAnswer(error, "read"))
+    Effect.catch((error) => appFailure(error, "read"))
   );
 });
 

@@ -117,11 +117,10 @@ const prepare = (now: number) => ({
 
 const answered = (run: () => unknown) =>
   appOutcome(run).pipe(
-    Effect.match({
-      onSuccess: (result) =>
-        appAnswer(200, toWireJson((result ?? null) as Value)),
-      onFailure: (error) => appFailure(error, "write"),
-    })
+    Effect.map((result) =>
+      appAnswer(200, toWireJson((result ?? null) as Value))
+    ),
+    Effect.catch((error) => appFailure(error, "write"))
   );
 
 const asResponse = (response: ReturnType<typeof appAnswer>) => ({

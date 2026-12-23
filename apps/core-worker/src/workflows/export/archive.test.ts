@@ -1,16 +1,16 @@
 import { afterEach, describe, expect, setSystemTime, test } from "bun:test";
 import { it } from "@teak/effect-test";
 import { FILES_EXPORT_MANIFEST_VERSION } from "@teak/shared/files/storage";
-import { Effect } from "effect";
+import { Effect, Result } from "effect";
 import { unzipSync } from "fflate";
 import { zipDirectory, zipEntry } from "../../storage/zip";
 import { failed, failureText } from "../../test/effects";
 import { FakeBucket, makePng } from "../../test/testsupport";
 import {
   buildExportIntoBucket as buildExport,
+  checkExportManifest,
   ExportManifestInvalid,
   ExportTooLarge,
-  parseExportManifest,
 } from "./archive";
 
 const buildExportIntoBucket = (
@@ -36,27 +36,35 @@ describe("export manifest parsing", () => {
   };
 
   test("rejects malformed json, bad versions, and unsafe paths", () => {
-    expect(() => parseExportManifest("not-json")).toThrow(
+    expect(() => Result.getOrThrow(checkExportManifest("not-json"))).toThrow(
       ExportManifestInvalid
     );
     expect(() =>
-      parseExportManifest(JSON.stringify({ ...valid, v: 99 }))
-    ).toThrow(ExportManifestInvalid);
-    expect(() =>
-      parseExportManifest(
-        JSON.stringify({
-          ...valid,
-          entries: [{ path: "../escape", contentBase64: "" }],
-        })
+      Result.getOrThrow(
+        checkExportManifest(JSON.stringify({ ...valid, v: 99 }))
       )
     ).toThrow(ExportManifestInvalid);
     expect(() =>
-      parseExportManifest(
-        JSON.stringify({ ...valid, entries: [{ path: "/abs" }] })
+      Result.getOrThrow(
+        checkExportManifest(
+          JSON.stringify({
+            ...valid,
+            entries: [{ path: "../escape", contentBase64: "" }],
+          })
+        )
       )
     ).toThrow(ExportManifestInvalid);
     expect(() =>
-      parseExportManifest(JSON.stringify({ ...valid, entries: [{}] }))
+      Result.getOrThrow(
+        checkExportManifest(
+          JSON.stringify({ ...valid, entries: [{ path: "/abs" }] })
+        )
+      )
+    ).toThrow(ExportManifestInvalid);
+    expect(() =>
+      Result.getOrThrow(
+        checkExportManifest(JSON.stringify({ ...valid, entries: [{}] }))
+      )
     ).toThrow(ExportManifestInvalid);
   });
 });

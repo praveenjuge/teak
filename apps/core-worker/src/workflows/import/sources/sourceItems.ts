@@ -15,7 +15,7 @@ import {
 } from "@teak/shared/import/validate";
 import { MAX_TAG_NAME_LENGTH } from "@teak/shared/tags";
 import { sanitizeExternalUrl } from "@teak/shared/utils/safeUrl";
-import { Result } from "effect";
+import { Data, Result } from "effect";
 import type { ParsedBookmarkItem } from "./bookmarks";
 
 export interface SourceLink {
@@ -203,11 +203,34 @@ export function linkItem(source: string, link: SourceLink): ParsedBookmarkItem {
 
 export const IMPORT_LIMIT_TEXT = MAX_IMPORT_CARDS.toLocaleString("en-US");
 
-export class ImportLimitExceeded extends Error {
-  override name = "ImportLimitExceeded";
-}
+/** The file holds more items than one import takes. */
+export class ImportLimitExceeded extends Data.TaggedError(
+  "ImportLimitExceeded"
+)<{ readonly message: string }> {}
 
-export function notAnExport(source: string): never {
-  const article = /^[aeiou]/i.test(source) ? "an" : "a";
-  throw new Error(`This doesn't look like ${article} ${source} export`);
-}
+/** The file can't be read as an export of the source it was given as. */
+export class ImportSourceInvalid extends Data.TaggedError(
+  "ImportSourceInvalid"
+)<{ readonly message: string }> {}
+
+/** A CSV with no column of links, which the owner can fix by naming one. */
+export class ImportUrlColumnMissing extends Data.TaggedError(
+  "ImportUrlColumnMissing"
+)<{ readonly message: string }> {}
+
+/** Why a source's file is refused whole. */
+export type ImportSourceError =
+  | ImportLimitExceeded
+  | ImportSourceInvalid
+  | ImportUrlColumnMissing;
+
+export const overLimit = (message: string) =>
+  Result.fail(new ImportLimitExceeded({ message }));
+
+export const invalidSource = (message: string) =>
+  Result.fail(new ImportSourceInvalid({ message }));
+
+export const notAnExport = (source: string) =>
+  invalidSource(
+    `This doesn't look like ${/^[aeiou]/i.test(source) ? "an" : "a"} ${source} export`
+  );

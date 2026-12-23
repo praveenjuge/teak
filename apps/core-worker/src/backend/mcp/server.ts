@@ -17,7 +17,15 @@ import {
   MCP_SERVER_INFO,
   MCP_SERVER_INSTRUCTIONS,
 } from "@teak/shared/mcp/protocol";
-import { Cause, type Context, Effect, Layer, Result, Schema } from "effect";
+import {
+  Cause,
+  Clock,
+  type Context,
+  Effect,
+  Layer,
+  Result,
+  Schema,
+} from "effect";
 import { McpSchema, McpServer } from "effect/ai";
 import { route } from "../../boundary/router";
 import { API_PROXY_MAX_BODY_BYTES } from "../../edge/apiProxy";
@@ -33,8 +41,8 @@ import type { Env } from "../env";
 import { v1Operation } from "../reads/v1/operation";
 import {
   apiJson,
+  checkResources,
   protectedResourceUrl,
-  requireResources,
   withMcpCors,
 } from "./discovery";
 import { skillRegistrations } from "./skills";
@@ -345,7 +353,9 @@ const confirmedCall = (
 /** The card view (MCP Apps); its sandbox origin follows the server's URL. */
 const cardView = (env: Env) =>
   Effect.gen(function* () {
-    const mcpUrlDigest = yield* sha256Hex(requireResources(env).mcp);
+    const mcpUrlDigest = yield* sha256Hex(
+      (yield* Effect.orDie(Effect.fromResult(checkResources(env)))).mcp
+    );
     const html = yield* readCardView(env);
     return buildAppResourceContents({
       filesOrigin: filesOrigin(env),
@@ -416,9 +426,12 @@ export const mcpRequest = (env: Env, request: Request) =>
       );
       if (caller.status === 401) {
         // Tells the client where to sign in (RFC 9728).
+        const metadataUrl = yield* Effect.orDie(
+          Effect.fromResult(protectedResourceUrl(env, request.url))
+        );
         refused.headers.set(
           "WWW-Authenticate",
-          `Bearer resource_metadata="${protectedResourceUrl(env, request.url)}"`
+          `Bearer resource_metadata="${metadataUrl}"`
         );
       }
       return refused;
@@ -458,7 +471,7 @@ export const mcpRequest = (env: Env, request: Request) =>
           jsonRpcRateLimited(
             body,
             limited.headers,
-            limited.retryAt ?? Date.now()
+            limited.retryAt ?? (yield* Clock.currentTimeMillis)
           )
         );
       }

@@ -10,7 +10,6 @@ import {
   BACKUP_TASK,
   BACKUP_VERSION,
   type BackupHeader,
-  BackupRefused,
   type BackupSummary,
   backupFingerprint,
   backupKey,
@@ -282,13 +281,6 @@ export const restoreRefusal = Effect.gen(function* () {
     : null;
 });
 
-const refusable = <A>(run: () => A): Effect.Effect<A, BackupRefused> =>
-  Effect.try(run).pipe(
-    Effect.catch(({ cause }) =>
-      cause instanceof BackupRefused ? Effect.fail(cause) : Effect.die(cause)
-    )
-  );
-
 type Restored = RestoreSummary & { undo: string | null };
 
 export const restoreFromBackup = Effect.fn("UserVault.restoreFromBackup")(
@@ -317,7 +309,7 @@ export const restoreFromBackup = Effect.fn("UserVault.restoreFromBackup")(
     }
     const storage = yield* VaultStorage;
     const restored = yield* Effect.gen(function* () {
-      const contents = yield* refusable(() => readBackup(bytes));
+      const contents = yield* Effect.fromResult(readBackup(bytes));
       if (contents.header.teakUserId !== teakUserId) {
         return { refused: "That backup isn't this account's" };
       }
@@ -336,23 +328,20 @@ export const restoreFromBackup = Effect.fn("UserVault.restoreFromBackup")(
           }
           const undo = yield* storage.bookmark();
           const now = yield* Clock.currentTimeMillis;
-          const summary = yield* refusable(() =>
-            restoreBackup(
-              storage.sql,
-              (fn) => storage.stores().transactionSync(fn),
-              bytes,
-              contents,
-              applied,
-              now
-            )
+          const summary = yield* restoreBackup(
+            storage.sql,
+            (fn) => storage.stores().transactionSync(fn),
+            bytes,
+            contents,
+            applied,
+            now
           );
           return { ...summary, undo };
         })
       );
     }).pipe(
-      Effect.catchIf(
-        (error): error is BackupRefused => error instanceof BackupRefused,
-        (error) => Effect.succeed({ refused: error.message })
+      Effect.catchTag("BackupRefused", (error) =>
+        Effect.succeed({ refused: error.message })
       )
     );
     if ("refused" in restored) {

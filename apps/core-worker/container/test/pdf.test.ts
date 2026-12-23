@@ -1,5 +1,12 @@
-import { describe, expect, test } from "bun:test";
+import { test } from "bun:test";
 import { inflateSync } from "node:zlib";
+import { Effect } from "effect";
+import {
+  describe,
+  expect,
+  it,
+  runTest,
+} from "../../../../packages/effect-test/src/index";
 import { RENDERER_URL, renderFixture } from "./helpers";
 
 function pngSize(bytes: Uint8Array): { width: number; height: number } {
@@ -66,101 +73,129 @@ function darkPixels(bytes: Uint8Array): number {
 }
 
 describe.skipIf(!RENDERER_URL)("renderer PDF jobs", () => {
-  test("draws text set in a standard font the PDF does not embed", async () => {
-    const result = await renderFixture("/pdf/page?max=800", "sixty-pages.pdf");
-    expect(result.status).toBe(200);
-    expect(darkPixels(result.parts.page)).toBeGreaterThan(200);
-  });
+  it.live("draws text set in a standard font the PDF does not embed", () =>
+    Effect.gen(function* () {
+      const result = yield* renderFixture(
+        "/pdf/page?max=800",
+        "sixty-pages.pdf"
+      );
+      expect(result.status).toBe(200);
+      expect(darkPixels(result.parts.page)).toBeGreaterThan(200);
+    })
+  );
 
-  test("renders page one with its long side at max", async () => {
-    const result = await renderFixture("/pdf/page?max=400", "sixty-pages.pdf");
-    expect(result.status).toBe(200);
-    expect(result.manifest?.facts).toBeNull();
-    expect(result.manifest?.pages).toBe(60);
-    const size = pngSize(result.parts.page);
-    expect(result.manifest?.page).toEqual(size);
-    expect(size.height).toBe(400);
-    expect(Math.abs(size.width - 309.1)).toBeLessThan(1);
-  });
+  it.live("renders page one with its long side at max", () =>
+    Effect.gen(function* () {
+      const result = yield* renderFixture(
+        "/pdf/page?max=400",
+        "sixty-pages.pdf"
+      );
+      expect(result.status).toBe(200);
+      expect(result.manifest?.facts).toBeNull();
+      expect(result.manifest?.pages).toBe(60);
+      const size = pngSize(result.parts.page);
+      expect(result.manifest?.page).toEqual(size);
+      expect(size.height).toBe(400);
+      expect(Math.abs(size.width - 309.1)).toBeLessThan(1);
+    })
+  );
 
-  test("renders the page it is asked for", async () => {
-    const first = await renderFixture("/pdf/page?max=400", "sixty-pages.pdf");
-    const second = await renderFixture(
-      "/pdf/page?max=400&page=2",
-      "sixty-pages.pdf"
-    );
-    expect(second.status).toBe(200);
-    expect(second.manifest?.pages).toBe(60);
-    expect(second.manifest?.pageNumber).toBe(2);
-    expect(darkPixels(second.parts.page)).toBeGreaterThan(0);
-    expect(Buffer.from(second.parts.page)).not.toEqual(
-      Buffer.from(first.parts.page)
-    );
-  });
+  it.live("renders the page it is asked for", () =>
+    Effect.gen(function* () {
+      const first = yield* renderFixture(
+        "/pdf/page?max=400",
+        "sixty-pages.pdf"
+      );
+      const second = yield* renderFixture(
+        "/pdf/page?max=400&page=2",
+        "sixty-pages.pdf"
+      );
+      expect(second.status).toBe(200);
+      expect(second.manifest?.pages).toBe(60);
+      expect(second.manifest?.pageNumber).toBe(2);
+      expect(darkPixels(second.parts.page)).toBeGreaterThan(0);
+      expect(Buffer.from(second.parts.page)).not.toEqual(
+        Buffer.from(first.parts.page)
+      );
+    })
+  );
 
-  test("a page past the end is unsupported", async () => {
-    const result = await renderFixture("/pdf/page?page=2", "no-text.pdf");
-    expect(result.status).toBe(415);
-    expect(result.error?.message).toContain("no page 2");
-  });
+  it.live("a page past the end is unsupported", () =>
+    Effect.gen(function* () {
+      const result = yield* renderFixture("/pdf/page?page=2", "no-text.pdf");
+      expect(result.status).toBe(415);
+      expect(result.error?.message).toContain("no page 2");
+    })
+  );
 
-  test("a PDF without a text layer answers with no text part", async () => {
-    const result = await renderFixture("/pdf/text", "no-text.pdf");
-    expect(result.status).toBe(200);
-    expect(result.manifest?.pages).toBe(1);
-    expect(result.manifest?.parts).toEqual([]);
-  });
+  it.live("a PDF without a text layer answers with no text part", () =>
+    Effect.gen(function* () {
+      const result = yield* renderFixture("/pdf/text", "no-text.pdf");
+      expect(result.status).toBe(200);
+      expect(result.manifest?.pages).toBe(1);
+      expect(result.manifest?.parts).toEqual([]);
+    })
+  );
 
-  test("text stops at maxPages and says it was truncated", async () => {
-    const result = await renderFixture(
-      "/pdf/text?maxPages=50",
-      "sixty-pages.pdf"
-    );
-    expect(result.status).toBe(200);
-    expect(result.manifest?.pages).toBe(60);
-    expect(result.manifest?.truncated).toBe(true);
-    const text = new TextDecoder().decode(result.parts.text);
-    expect(text.startsWith("Marker-001.")).toBe(true);
-    expect(text).toContain("Marker-050.");
-    expect(text).not.toContain("Marker-051.");
-    expect(result.manifest?.parts).toEqual([
-      {
-        name: "text",
-        type: "text/plain; charset=utf-8",
-        length: result.parts.text.byteLength,
-      },
-    ]);
-  });
+  it.live("text stops at maxPages and says it was truncated", () =>
+    Effect.gen(function* () {
+      const result = yield* renderFixture(
+        "/pdf/text?maxPages=50",
+        "sixty-pages.pdf"
+      );
+      expect(result.status).toBe(200);
+      expect(result.manifest?.pages).toBe(60);
+      expect(result.manifest?.truncated).toBe(true);
+      const text = new TextDecoder().decode(result.parts.text);
+      expect(text.startsWith("Marker-001.")).toBe(true);
+      expect(text).toContain("Marker-050.");
+      expect(text).not.toContain("Marker-051.");
+      expect(result.manifest?.parts).toEqual([
+        {
+          name: "text",
+          type: "text/plain; charset=utf-8",
+          length: result.parts.text.byteLength,
+        },
+      ]);
+    })
+  );
 
-  test("text is complete when it covers every page", async () => {
-    const result = await renderFixture(
-      "/pdf/text?maxPages=500",
-      "sixty-pages.pdf"
-    );
-    expect(result.manifest?.truncated).toBe(false);
-    expect(new TextDecoder().decode(result.parts.text)).toContain(
-      "Marker-060."
-    );
-  });
+  it.live("text is complete when it covers every page", () =>
+    Effect.gen(function* () {
+      const result = yield* renderFixture(
+        "/pdf/text?maxPages=500",
+        "sixty-pages.pdf"
+      );
+      expect(result.manifest?.truncated).toBe(false);
+      expect(new TextDecoder().decode(result.parts.text)).toContain(
+        "Marker-060."
+      );
+    })
+  );
 
-  test("text is capped at maxChars", async () => {
-    const result = await renderFixture(
-      "/pdf/text?maxChars=20",
-      "sixty-pages.pdf"
-    );
-    expect(result.manifest?.truncated).toBe(true);
-    expect(new TextDecoder().decode(result.parts.text)).toBe(
-      // pdftotext ends each page with a form feed.
-      "Marker-001.\n\n\fMarker"
-    );
-  });
+  it.live("text is capped at maxChars", () =>
+    Effect.gen(function* () {
+      const result = yield* renderFixture(
+        "/pdf/text?maxChars=20",
+        "sixty-pages.pdf"
+      );
+      expect(result.manifest?.truncated).toBe(true);
+      expect(new TextDecoder().decode(result.parts.text)).toBe(
+        // pdftotext ends each page with a form feed.
+        "Marker-001.\n\n\fMarker"
+      );
+    })
+  );
 
   test.each(["/pdf/page", "/pdf/text"])(
     "%s refuses a password-protected PDF",
-    async (path) => {
-      const result = await renderFixture(path, "encrypted.pdf");
-      expect(result.status).toBe(415);
-      expect(result.error?.message).toContain("password");
-    }
+    (path) =>
+      runTest(
+        Effect.gen(function* () {
+          const result = yield* renderFixture(path, "encrypted.pdf");
+          expect(result.status).toBe(415);
+          expect(result.error?.message).toContain("password");
+        })
+      )
   );
 });

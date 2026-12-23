@@ -1,6 +1,6 @@
 import { describe, expect } from "bun:test";
 import { crc32, deflateSync } from "node:zlib";
-import { Effect } from "effect";
+import { Effect, Result } from "effect";
 import { it } from "../../../../packages/effect-test/src/index";
 import { decodePng } from "../../src/images/pngPixels";
 import { RESIZE_MAX_PIXELS, resizeImage } from "./resizeImage";
@@ -18,7 +18,7 @@ const describeImage = (bytes: Uint8Array) =>
 const pixelAt = (bytes: Uint8Array, x: number, y: number) =>
   Effect.promise(() => new Bun.Image(bytes).png().bytes()).pipe(
     Effect.map((png) => {
-      const { pixels, width } = decodePng(png);
+      const { pixels, width } = Result.getOrThrow(decodePng(png));
       return [...pixels.subarray((y * width + x) * 4, (y * width + x) * 4 + 4)];
     })
   );

@@ -15,7 +15,16 @@ import {
   type V1Refusal,
 } from "@teak/api/requestCheck";
 import { BootstrapAccountRequest } from "@teak/api/schemas/account";
-import { Cause, Context, Data, Effect, Layer, Option, Scope } from "effect";
+import {
+  Cause,
+  Context,
+  Data,
+  Effect,
+  Layer,
+  Option,
+  Random,
+  Scope,
+} from "effect";
 import {
   HttpRouter,
   HttpServer,
@@ -256,11 +265,10 @@ const ANSWER_CHECK_RATE = 0.05;
  */
 const noteAnswerDrift = (
   operationId: PublicApiOperationId,
-  response: Response,
-  sample = Math.random()
+  response: Response
 ) =>
   Effect.gen(function* () {
-    if (sample >= ANSWER_CHECK_RATE || response.status === 204) {
+    if (response.status === 204 || (yield* Random.next) >= ANSWER_CHECK_RATE) {
       return;
     }
     const body = yield* Effect.promise(() =>

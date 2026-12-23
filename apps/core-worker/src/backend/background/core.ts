@@ -3,7 +3,7 @@ import {
   filesUserKeyRoot,
   parseFilesKeyPrefix,
 } from "@teak/shared/files/storage";
-import { Effect, Schema } from "effect";
+import { Data, Effect, Result, Schema } from "effect";
 import { tryCall } from "../../boundary/call";
 import type { CoreBackgroundEnv } from "../../coreBackground";
 import { type DeletionGateEnv, gatedEnv } from "../../deletionGate";
@@ -12,7 +12,6 @@ import {
   type FilesErrorCode,
   type FilesOpOutcome,
   filesOpOutcome,
-  nowInSeconds,
   OpCallRejected,
   type SignedUploadUrl,
   signMultipartPartUrl,
@@ -43,19 +42,22 @@ export interface CoreEnv
     Partial<DeletionGateEnv>,
     CoreBackgroundEnv {}
 
-export const assertKeyInNamespace = (
+/** A file's key is outside this deployment's part of the bucket. */
+export class StorageKeyError extends Data.TaggedError("StorageKeyError")<{
+  readonly message: "invalid_storage_key_namespace";
+}> {}
+
+export const checkKeyInNamespace = (
   env: Pick<ReadEnv, "R2_KEY_PREFIX">,
   key: string
-): void => {
+): Result.Result<void, StorageKeyError> => {
   const prefix = parseFilesKeyPrefix(env.R2_KEY_PREFIX);
-  if (
-    !(
-      key.startsWith(filesUserKeyRoot(prefix)) ||
-      key.startsWith(filesExportKeyRoot(prefix))
-    )
-  ) {
-    throw new Error("invalid_storage_key_namespace");
-  }
+  return key.startsWith(filesUserKeyRoot(prefix)) ||
+    key.startsWith(filesExportKeyRoot(prefix))
+    ? Result.void
+    : Result.fail(
+        new StorageKeyError({ message: "invalid_storage_key_namespace" })
+      );
 };
 
 /** `isCoreWorkerConfigured`: ops can be sent and file links signed. */
@@ -120,7 +122,7 @@ export const uploadUrl = Effect.fn("core.uploadUrl")(function* (
     size?: number | null;
     ttlSeconds?: number;
   },
-  nowSeconds = nowInSeconds()
+  nowSeconds?: number
 ): Effect.fn.Return<SignedUploadUrl, CoreCallFailed> {
   const { base, secret } = yield* inNamespace(env, args.key);
   return yield* signUploadUrl({ base, secret, ...args }, nowSeconds).pipe(
@@ -137,7 +139,7 @@ export const multipartPartUrl = Effect.fn("core.multipartPartUrl")(function* (
     ttlSeconds?: number;
     uploadId: string;
   },
-  nowSeconds = nowInSeconds()
+  nowSeconds?: number
 ): Effect.fn.Return<string, CoreCallFailed> {
   const { base, secret } = yield* inNamespace(env, args.key);
   return yield* signMultipartPartUrl(
@@ -147,10 +149,9 @@ export const multipartPartUrl = Effect.fn("core.multipartPartUrl")(function* (
 });
 
 const keyInNamespace = (env: CoreEnv, key: string) =>
-  Effect.try({
-    try: () => assertKeyInNamespace(env, key),
-    catch: callFailed,
-  });
+  Effect.fromResult(checkKeyInNamespace(env, key)).pipe(
+    Effect.mapError(callFailed)
+  );
 
 const inNamespace = (env: CoreEnv, key: string) =>
   Effect.tap(coreWorker(env), () => keyInNamespace(env, key));

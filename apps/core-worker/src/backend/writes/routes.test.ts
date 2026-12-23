@@ -6,7 +6,7 @@ import { insertKey } from "../global/apiKeys";
 import * as globalSchema from "../global/schema";
 import type { ReadCall } from "../reads/serve";
 import { serveRead } from "../reads/serve";
-import { CLIENT_ID, fakeAuthKit } from "../test/authKit";
+import { authKit, CLIENT_ID } from "../test/authKit";
 import { selectRows, testGlobal, updateRows } from "../test/storage";
 import {
   type Scenario,
@@ -19,7 +19,6 @@ import * as vault from "../vault/schema";
 import { eq } from "../vault/sqlExpr";
 import { serveWrite, type WriteCall } from "./serve";
 
-const authKit = await Effect.runPromise(fakeAuthKit());
 let world: Scenario;
 const vaults: string[] = [];
 
@@ -60,19 +59,17 @@ const appWrite = Effect.fnUntraced(function* (
   body: unknown,
   extra: Partial<Env> = {}
 ) {
-  return yield* Effect.flatMap(
-    Effect.promise(() => authKit.sign()),
-    (token) =>
-      Effect.promise(() =>
-        app.fetch(
-          new Request(`https://teak-api.test${path}`, {
-            method: "POST",
-            headers: { Authorization: `Bearer ${token}` },
-            body: JSON.stringify(body),
-          }),
-          env(extra)
-        )
+  return yield* Effect.flatMap(authKit.sign(), (token) =>
+    Effect.promise(() =>
+      app.fetch(
+        new Request(`https://teak-api.test${path}`, {
+          method: "POST",
+          headers: { Authorization: `Bearer ${token}` },
+          body: JSON.stringify(body),
+        }),
+        env(extra)
       )
+    )
   );
 });
 
@@ -193,23 +190,21 @@ describe("/v1 with a Teak app's session", () => {
 
   it.live("saves a card in the session's vault", () =>
     Effect.gen(function* () {
-      const created = yield* Effect.flatMap(
-        Effect.promise(() => authKit.sign()),
-        (token) =>
-          Effect.promise(() =>
-            app.request(
-              "/v1/cards",
-              {
-                method: "POST",
-                headers: {
-                  Authorization: `Bearer ${token}`,
-                  "Teak-Client": "android",
-                },
-                body: JSON.stringify({ content: "From the Android app" }),
+      const created = yield* Effect.flatMap(authKit.sign(), (token) =>
+        Effect.promise(() =>
+          app.request(
+            "/v1/cards",
+            {
+              method: "POST",
+              headers: {
+                Authorization: `Bearer ${token}`,
+                "Teak-Client": "android",
               },
-              env()
-            )
+              body: JSON.stringify({ content: "From the Android app" }),
+            },
+            env()
           )
+        )
       );
       expect(created.status).toBe(200);
       expect(vaults).toEqual([TEAK_USER]);
@@ -221,20 +216,18 @@ describe("/v1 with a Teak app's session", () => {
 
   it.live("account operations take a session and refuse an API key", () =>
     Effect.gen(function* () {
-      const bySession = yield* Effect.flatMap(
-        Effect.promise(() => authKit.sign()),
-        (token) =>
-          Effect.promise(() =>
-            app.request(
-              "/v1/api-keys",
-              {
-                method: "POST",
-                headers: { Authorization: `Bearer ${token}` },
-                body: JSON.stringify({ name: "Script" }),
-              },
-              env()
-            )
+      const bySession = yield* Effect.flatMap(authKit.sign(), (token) =>
+        Effect.promise(() =>
+          app.request(
+            "/v1/api-keys",
+            {
+              method: "POST",
+              headers: { Authorization: `Bearer ${token}` },
+              body: JSON.stringify({ name: "Script" }),
+            },
+            env()
           )
+        )
       );
       expect(bySession.status).toBe(201);
       const byKey = yield* Effect.flatMap(keyFor(), (key) =>
@@ -272,7 +265,7 @@ describe("/v1 with a Teak app's session", () => {
   it.live("bootstrap answers for a session that already has an account", () =>
     Effect.gen(function* () {
       const answer = yield* Effect.flatMap(
-        Effect.promise(() => authKit.sign({ email: "reader@example.com" })),
+        authKit.sign({ email: "reader@example.com" }),
         (token) =>
           Effect.promise(() =>
             app.request(

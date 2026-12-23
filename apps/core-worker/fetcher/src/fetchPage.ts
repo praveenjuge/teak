@@ -1,4 +1,4 @@
-import { Effect, Result } from "effect";
+import { Clock, Effect, Result } from "effect";
 
 import {
   RedirectError,
@@ -24,7 +24,7 @@ const MAX_CONTENT_TYPE_LENGTH = 255;
 const UNCACHEABLE = /(?:^|[\s,])(?:no-store|private)(?:$|[\s,=])/i;
 
 /** What Chrome sends when someone opens a link in a new tab. */
-const navigationHeaders = () => ({
+const navigationHeaders = (now: number) => ({
   accept:
     "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
   "accept-language": "en-US,en;q=0.9",
@@ -33,7 +33,7 @@ const navigationHeaders = () => ({
   "sec-fetch-site": "none",
   "sec-fetch-user": "?1",
   "upgrade-insecure-requests": "1",
-  "user-agent": browserUserAgent(),
+  "user-agent": browserUserAgent(now),
 });
 
 /**
@@ -140,7 +140,7 @@ export const fetchLinkPage = Effect.fn("fetchLinkPage")(function* (
     safeFetchEffect(
       request.url,
       resolveDns,
-      { headers: navigationHeaders(), signal },
+      { headers: navigationHeaders(yield* Clock.currentTimeMillis), signal },
       pinnedFetch
     )
   );

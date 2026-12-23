@@ -1,4 +1,4 @@
-import { Effect, Schema } from "effect";
+import { Effect, Random, Schema } from "effect";
 import {
   FETCHER_HEADERS,
   FETCHER_PATH,
@@ -97,7 +97,7 @@ const readSkip = Effect.fnUntraced(function* (
 export const remoteAsset = (
   env: RemoteAssetEnv,
   params: FilesRemoteAssetParams,
-  random: () => number = Math.random
+  random: Effect.Effect<number> = Random.next
 ): Effect.Effect<FilesRemoteAssetResult, ContainerError | MediaStoreFailed> =>
   Effect.gen(function* () {
     const request: FetcherRequest = {

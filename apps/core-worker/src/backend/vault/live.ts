@@ -106,7 +106,9 @@ export const answerLivePings = (state: DurableObjectState) => {
  * Accepts a live socket for an upgrade the Worker already authorized, or
  * refuses past `LIVE_MAX_SOCKETS`.
  */
-export const acceptLive = (state: DurableObjectState): Response => {
+export const acceptLive = Effect.fnUntraced(function* (
+  state: DurableObjectState
+) {
   const open = state.getWebSockets(LIVE_TAG);
   if (open.length >= LIVE_MAX_SOCKETS) {
     open[0]?.close(4008, "Too many live connections");
@@ -114,7 +116,7 @@ export const acceptLive = (state: DurableObjectState): Response => {
   const { 0: client, 1: server } = new WebSocketPair();
   state.acceptWebSocket(server, [LIVE_TAG]);
   server.serializeAttachment({
-    openedAt: Date.now(),
+    openedAt: yield* Clock.currentTimeMillis,
     watches: [],
   } satisfies LiveAttachment);
   return new Response(null, {
@@ -122,7 +124,7 @@ export const acceptLive = (state: DurableObjectState): Response => {
     webSocket: client,
     headers: { "Sec-WebSocket-Protocol": LIVE_PROTOCOL },
   });
-};
+});
 
 export const liveMessage = (ws: WebSocket, data: string | ArrayBuffer) =>
   Effect.gen(function* () {

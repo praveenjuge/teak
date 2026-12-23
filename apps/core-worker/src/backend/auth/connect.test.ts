@@ -11,7 +11,7 @@ import { createApp } from "../app";
 import type { Env } from "../env";
 import * as globalSchema from "../global/schema";
 import { type ReadCall, serveRead } from "../reads/serve";
-import { CLIENT_ID, fakeAuthKit, USER_ID } from "../test/authKit";
+import { authKit, CLIENT_ID, USER_ID } from "../test/authKit";
 import {
   CONNECT_CLIENT,
   CONNECT_ISSUER,
@@ -34,7 +34,6 @@ import { serveWrite, type WriteCall } from "../writes/serve";
 // (src/auth/connect.ts) as `publicApi/http/auth.ts` checks them: the
 // issuer's signature for the API resource, then the consent and its owner.
 
-const authKit = await Effect.runPromise(fakeAuthKit());
 const issuer = fakeConnectIssuer();
 const app = createApp({ keySet: () => authKit.keySet });
 let world: Scenario;
@@ -100,7 +99,7 @@ const consents = () =>
 describe("a Connect token on /v1", () => {
   it.live("is accepted for its owner, and its consent recorded", () =>
     Effect.gen(function* () {
-      const answer = yield* getMe(yield* Effect.promise(() => issuer.sign()));
+      const answer = yield* getMe(yield* issuer.sign());
       expect(answer.status).toBe(200);
       expect(answer.body.data.id).toBe(TEAK_USER);
       const [consent] = yield* consents();
@@ -126,9 +125,7 @@ describe("a Connect token on /v1", () => {
           lastSeenAt: seen,
         }),
       ]);
-      expect(
-        (yield* getMe(yield* Effect.promise(() => issuer.sign()))).status
-      ).toBe(200);
+      expect((yield* getMe(yield* issuer.sign())).status).toBe(200);
       const [consent] = yield* consents();
       expect(consent?.firstSeenAt).toBe(seen);
       expect(consent?.lastSeenAt).toBeGreaterThan(seen);
@@ -153,9 +150,7 @@ describe("a Connect token on /v1", () => {
           revokedAt: 2,
         }),
       ]);
-      expect(yield* getMe(yield* Effect.promise(() => issuer.sign()))).toEqual(
-        refused
-      );
+      expect(yield* getMe(yield* issuer.sign())).toEqual(refused);
     })
   );
 
@@ -171,9 +166,7 @@ describe("a Connect token on /v1", () => {
           lastSeenAt: 1,
         }),
       ]);
-      expect(yield* getMe(yield* Effect.promise(() => issuer.sign()))).toEqual(
-        refused
-      );
+      expect(yield* getMe(yield* issuer.sign())).toEqual(refused);
     })
   );
 
@@ -183,12 +176,10 @@ describe("a Connect token on /v1", () => {
       Effect.gen(function* () {
         const now = Math.floor(Date.now() / 1000);
         for (const token of [
-          yield* Effect.promise(() => issuer.sign({ aud: MCP_RESOURCE })),
-          yield* Effect.promise(() =>
-            issuer.sign({ iat: now - 600, exp: now - 60 })
-          ),
-          yield* Effect.promise(() => issuer.sign({ sub: "user_01NOBODY" })),
-          yield* Effect.promise(() => issuer.sign({ scope: "openid" })),
+          yield* issuer.sign({ aud: MCP_RESOURCE }),
+          yield* issuer.sign({ iat: now - 600, exp: now - 60 }),
+          yield* issuer.sign({ sub: "user_01NOBODY" }),
+          yield* issuer.sign({ scope: "openid" }),
         ]) {
           expect(yield* getMe(token)).toEqual(refused);
         }
@@ -200,16 +191,14 @@ describe("a Connect token on /v1", () => {
     Effect.gen(function* () {
       world = yield* scenario();
       yield* world.put("users", [userDoc({ emailVerified: false })]);
-      expect(yield* getMe(yield* Effect.promise(() => issuer.sign()))).toEqual(
-        refused
-      );
+      expect(yield* getMe(yield* issuer.sign())).toEqual(refused);
     })
   );
 
   it.live("answers 500 where no Connect issuer is configured", () =>
     Effect.gen(function* () {
       expect(
-        yield* getMe(yield* Effect.promise(() => issuer.sign()), {
+        yield* getMe(yield* issuer.sign(), {
           WORKOS_AUTHKIT_DOMAIN: undefined,
         })
       ).toEqual({

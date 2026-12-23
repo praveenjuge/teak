@@ -24,13 +24,6 @@ export const supersededReason = (
 export const isSuperseded = (error: unknown): boolean =>
   supersededReason(error) !== null;
 
-/** For a step whose failure is otherwise kept: a superseded run still ends. */
-export const rethrowSuperseded = (error: unknown): void => {
-  if (isSuperseded(error)) {
-    throw error;
-  }
-};
-
 export const encodeStepError = (prefix: string, facts: object): Error =>
   new Error(`${prefix}${JSON.stringify(facts)}`);
 

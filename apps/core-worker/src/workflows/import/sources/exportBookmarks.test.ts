@@ -4,6 +4,7 @@ import {
   type SerializedCard,
   toDualTimestamp,
 } from "@teak/shared/export/serialize";
+import { Result } from "effect";
 import { parseBookmarksHtml } from "./bookmarks";
 
 const link = (overrides: Partial<SerializedCard> = {}): SerializedCard => ({
@@ -58,7 +59,7 @@ describe("buildBookmarksHtml", () => {
       link({ id: "c", url: "javascript:alert(1)", metadataTitle: "C" }),
       link({ id: "d", url: undefined, metadataTitle: "D" }),
     ]);
-    const parsed = parseBookmarksHtml(html);
+    const parsed = Result.getOrThrow(parseBookmarksHtml(html));
     expect(parsed.map((item) => item.card?.url)).toEqual(["https://a.example"]);
     expect(html).not.toContain("javascript:");
   });
@@ -73,7 +74,7 @@ describe("buildBookmarksHtml", () => {
     ]);
     expect(html).not.toContain("<script>");
     expect(html).not.toContain("<img");
-    const [item] = parseBookmarksHtml(html);
+    const [item] = Result.getOrThrow(parseBookmarksHtml(html));
     expect(item?.card?.content).toBe('<script>alert("x")</script> & co');
     expect(item?.card?.url).toBe('https://x.example/?q="a"&b=<c>');
     expect(item?.card?.folders).toEqual(['</DL><script>alert(1)</script>"']);
@@ -91,7 +92,7 @@ describe("buildBookmarksHtml", () => {
       const html = buildBookmarksHtml([
         link({ metadataTitle: title, folders: [title] }),
       ]);
-      const parsed = parseBookmarksHtml(html);
+      const parsed = Result.getOrThrow(parseBookmarksHtml(html));
       expect(parsed).toHaveLength(1);
       expect(parsed[0]?.card?.content).toBe(title);
       expect(parsed[0]?.card?.folders).toEqual([title]);

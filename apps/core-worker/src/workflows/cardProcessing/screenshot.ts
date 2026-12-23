@@ -3,7 +3,7 @@ import {
   stageCompleted,
   stageFailed,
 } from "@teak/shared/processingStatus";
-import { Effect, Result } from "effect";
+import { Clock, Effect, Result } from "effect";
 import { errorMessage } from "../../errors";
 import { normalizeUrl } from "../../linkPreview/url";
 import type {
@@ -92,18 +92,20 @@ const save = (
   screenshotKey: string,
   { height, storedBytes, width }: FilesCaptureScreenshotResult
 ) =>
-  cardWrites(job)
-    .saveScreenshot({
-      cardId: job.cardId,
-      // How much the page shows: a near-blank page's JPEG is tiny, and its
-      // tile uses the text layout instead (`isLowDetailScreenshot`).
-      screenshotBytes: storedBytes,
-      screenshotHeight: height,
-      screenshotStorageKey: screenshotKey,
-      screenshotUpdatedAt: Date.now(),
-      screenshotWidth: width,
-    })
-    .pipe(Effect.as<ScreenshotOutcome>({ status: "captured" }));
+  Effect.flatMap(Clock.currentTimeMillis, (now) =>
+    cardWrites(job)
+      .saveScreenshot({
+        cardId: job.cardId,
+        // How much the page shows: a near-blank page's JPEG is tiny, and its
+        // tile uses the text layout instead (`isLowDetailScreenshot`).
+        screenshotBytes: storedBytes,
+        screenshotHeight: height,
+        screenshotStorageKey: screenshotKey,
+        screenshotUpdatedAt: now,
+        screenshotWidth: width,
+      })
+      .pipe(Effect.as<ScreenshotOutcome>({ status: "captured" }))
+  );
 
 const screenshotTarget = Effect.fn(function* (
   job: CardJob,
@@ -235,7 +237,10 @@ export const captureScreenshotStep = Effect.fn("cardProcessing.screenshot")(
       const retry = parseScreenshotRetryableError(error);
       if (!retry) {
         if (!isNonRetryable(error)) {
-          yield* recordStage(job, stageFailed(Date.now(), "screenshot_error"));
+          yield* recordStage(
+            job,
+            stageFailed(yield* Clock.currentTimeMillis, "screenshot_error")
+          );
         }
         return yield* Effect.fail(error);
       }
@@ -249,14 +254,20 @@ export const captureScreenshotStep = Effect.fn("cardProcessing.screenshot")(
         cardId: job.cardId,
         type: retry.type,
       });
-      yield* recordStage(job, stageFailed(Date.now(), retry.type));
+      yield* recordStage(
+        job,
+        stageFailed(yield* Clock.currentTimeMillis, retry.type)
+      );
       return { reason: retry.type, status: "failed" } as ScreenshotOutcome;
     }
     const outcome = captured.success;
     if (outcome.status === "failed") {
-      yield* recordStage(job, stageFailed(Date.now(), outcome.reason));
+      yield* recordStage(
+        job,
+        stageFailed(yield* Clock.currentTimeMillis, outcome.reason)
+      );
     } else if (outcome.status === "skipped") {
-      yield* recordStage(job, stageCompleted(Date.now()));
+      yield* recordStage(job, stageCompleted(yield* Clock.currentTimeMillis));
     }
     return outcome;
   }

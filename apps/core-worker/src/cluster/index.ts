@@ -121,7 +121,7 @@ export const startAiBackfill = (
       yield* Effect.promise(() => initializeCluster(env));
       const runtime = built();
       if (!runtime) {
-        throw new Error("cluster_not_initialized");
+        return yield* Effect.die(new Error("cluster_not_initialized"));
       }
       yield* Effect.promise(() =>
         runtime.runPromise(

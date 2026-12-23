@@ -1,4 +1,4 @@
-import { Effect } from "effect";
+import { Clock, Effect } from "effect";
 import type { GlobalDatabaseFailed } from "../../services";
 import { globalHandle } from "../../services/globalDatabase";
 import type { ResolvedOwner } from "../reads/context";
@@ -52,8 +52,9 @@ export const sessionOwner = Effect.fnUntraced(function* (
   d1: D1Database,
   workosUserId: string,
   emailVerified: boolean,
-  now: number = Date.now()
+  at?: number
 ): Effect.fn.Return<ResolvedOwner, GlobalDatabaseFailed> {
+  const now = at ?? (yield* Clock.currentTimeMillis);
   const cached = emailVerified ? owners.get(workosUserId) : undefined;
   if (cached && now - cached.at < OWNER_TTL_MS) {
     return { status: "ok", teakUserId: cached.teakUserId };

@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { Result } from "effect";
 import {
   animationSampleCommand,
   audioCommand,
@@ -36,24 +37,36 @@ const animationJob = {
 };
 
 const ffmpegCommands: [string, string[]][] = [
-  ["frame", frameCommand(frameJob)],
-  ["frame+sample", frameCommand({ ...frameJob, sample })],
+  ["frame", Result.getOrThrow(frameCommand(frameJob))],
+  ["frame+sample", Result.getOrThrow(frameCommand({ ...frameJob, sample }))],
   [
     "tile+sample",
-    keyframeTileCommand({ ...frameJob, output: `${DIR}/tile-0.mkv`, sample }),
-  ],
-  ["animation sample", animationSampleCommand(animationJob)],
-  ["tile", keyframeTileCommand({ ...frameJob, output: `${DIR}/tile-0.mkv` })],
-  [
-    "sprite",
-    spriteCommand(
-      DIR,
-      [`${DIR}/tile-0.mkv`, `${DIR}/tile-1.mkv`],
-      `${DIR}/s.jpg`
+    Result.getOrThrow(
+      keyframeTileCommand({ ...frameJob, output: `${DIR}/tile-0.mkv`, sample })
     ),
   ],
-  ["audio", audioCommand(DIR, INPUT, 1, null)],
-  ["audio+whisper", audioCommand(DIR, INPUT, 1, `${DIR}/whisper.mp3`)],
+  ["animation sample", Result.getOrThrow(animationSampleCommand(animationJob))],
+  [
+    "tile",
+    Result.getOrThrow(
+      keyframeTileCommand({ ...frameJob, output: `${DIR}/tile-0.mkv` })
+    ),
+  ],
+  [
+    "sprite",
+    Result.getOrThrow(
+      spriteCommand(
+        DIR,
+        [`${DIR}/tile-0.mkv`, `${DIR}/tile-1.mkv`],
+        `${DIR}/s.jpg`
+      )
+    ),
+  ],
+  ["audio", Result.getOrThrow(audioCommand(DIR, INPUT, 1, null))],
+  [
+    "audio+whisper",
+    Result.getOrThrow(audioCommand(DIR, INPUT, 1, `${DIR}/whisper.mp3`)),
+  ],
 ];
 
 function valueAfter(
@@ -138,7 +151,7 @@ describe("ffmpeg hardening", () => {
   });
 
   test("ffprobe gets the same input restrictions", () => {
-    const argv = ffprobeCommand(DIR, INPUT);
+    const argv = Result.getOrThrow(ffprobeCommand(DIR, INPUT));
     expect(argv[0]).toBe("ffprobe");
     expect(argv).toContain("-hide_banner");
     expect(valueAfter(argv, "-loglevel")).toBe("error");
@@ -156,15 +169,21 @@ describe("ffmpeg hardening", () => {
     ["an escape", `${DIR}/../job-2/input`],
     ["the job dir itself", DIR],
   ])("refuses %s as an input or output path", (_, path) => {
-    expect(() => jobPath(DIR, path)).toThrow();
-    expect(() => ffprobeCommand(DIR, path)).toThrow();
-    expect(() => ffmpegCommand(DIR, [{ path }], [])).toThrow();
+    expect(() => Result.getOrThrow(jobPath(DIR, path))).toThrow();
+    expect(() => Result.getOrThrow(ffprobeCommand(DIR, path))).toThrow();
     expect(() =>
-      ffmpegCommand(DIR, [{ path: INPUT }], [{ target: path, options: [] }])
+      Result.getOrThrow(ffmpegCommand(DIR, [{ path }], []))
+    ).toThrow();
+    expect(() =>
+      Result.getOrThrow(
+        ffmpegCommand(DIR, [{ path: INPUT }], [{ target: path, options: [] }])
+      )
     ).toThrow();
   });
 });
 
 test("poppler refuses to write outside the job directory", () => {
-  expect(() => pdfPageCommand(DIR, INPUT, 1600, "/tmp/page")).toThrow();
+  expect(() =>
+    Result.getOrThrow(pdfPageCommand(DIR, INPUT, 1600, "/tmp/page"))
+  ).toThrow();
 });

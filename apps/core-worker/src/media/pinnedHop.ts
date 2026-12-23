@@ -62,7 +62,7 @@ const containerHop =
                 env,
                 FETCHER_STREAM_PATH,
                 request,
-                Math.random,
+                undefined,
                 timeoutMs + CONTAINER_START_ALLOWANCE_MS
               )
             : fetcherPost(env, FETCHER_HOP_PATH, request)
@@ -78,20 +78,26 @@ const containerHop =
             reason?: unknown;
           } | null;
           if (body?.reason === "blocked_url") {
-            throw new SsrfError(
-              "blocked_address",
-              "The link fetcher refused the destination"
+            return yield* Effect.fail(
+              new SsrfError(
+                "blocked_address",
+                "The link fetcher refused the destination"
+              )
             );
           }
-          throw new TypeError("fetch failed: link fetcher hop failed");
+          return yield* Effect.fail(
+            new TypeError("fetch failed: link fetcher hop failed")
+          );
         }
         const status = Number(
           response.headers.get(FETCHER_HOP_RESPONSE_HEADERS.status)
         );
         if (!(response.ok && status >= 200 && status <= 599)) {
           yield* discardResponse(response);
-          throw new TypeError(
-            `fetch failed: link fetcher status ${response.status}`
+          return yield* Effect.fail(
+            new TypeError(
+              `fetch failed: link fetcher status ${response.status}`
+            )
           );
         }
         const headers = new Headers();

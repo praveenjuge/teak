@@ -2,7 +2,7 @@ import {
   FILES_EXPORT_MANIFEST_VERSION,
   type FilesExportManifest,
 } from "@teak/shared/files/storage";
-import { Effect, Result, Stream } from "effect";
+import { Clock, Effect, Result, Stream } from "effect";
 import { Zip } from "effect/encoding";
 import { tryCall } from "../../boundary/call";
 import { OpFailure, opError } from "../../opFailure";
@@ -43,10 +43,14 @@ const isValidArchivePath = (path: string): boolean =>
   !path.split("/").includes("..") &&
   !path.includes("\0");
 
-export const parseExportManifest = (raw: string): FilesExportManifest => {
+const invalidManifest = () => Result.fail(new ExportManifestInvalid());
+
+export const checkExportManifest = (
+  raw: string
+): Result.Result<FilesExportManifest, ExportManifestInvalid> => {
   const parsedResult = Result.try(() => JSON.parse(raw));
   if (Result.isFailure(parsedResult)) {
-    throw new ExportManifestInvalid();
+    return invalidManifest();
   }
   const parsed: unknown = parsedResult.success;
   const manifest = parsed as FilesExportManifest;
@@ -59,20 +63,20 @@ export const parseExportManifest = (raw: string): FilesExportManifest => {
     typeof manifest.maxBytes !== "number" ||
     !(manifest.maxBytes > 0)
   ) {
-    throw new ExportManifestInvalid();
+    return invalidManifest();
   }
   for (const entry of manifest.entries) {
     if (!entry || typeof entry.path !== "string") {
-      throw new ExportManifestInvalid();
+      return invalidManifest();
     }
     if (!isValidArchivePath(entry.path)) {
-      throw new ExportManifestInvalid();
+      return invalidManifest();
     }
     if (entry.contentBase64 === undefined && !entry.storageKey) {
-      throw new ExportManifestInvalid();
+      return invalidManifest();
     }
   }
-  return manifest;
+  return Result.succeed(manifest);
 };
 
 const storage = <A>(run: () => PromiseLike<A>) =>
@@ -184,10 +188,7 @@ export const buildExportIntoBucket = Effect.fnUntraced(function* (
     return yield* new ExportManifestInvalid();
   }
   const raw = yield* storage(() => manifestObject.text());
-  const manifest = yield* Effect.try({
-    try: () => parseExportManifest(raw),
-    catch: opError,
-  });
+  const manifest = yield* Effect.fromResult(checkExportManifest(raw));
   const manifestEtag = manifestObject.httpEtag;
   const checkpointKey = `${artifactKey}.checkpoint.json`;
   const resultKey = `${artifactKey}.result.json`;
@@ -267,7 +268,8 @@ export const buildExportIntoBucket = Effect.fnUntraced(function* (
     totalBytes: 0,
   };
 
-  const lastModified = checkpoint?.lastModified ?? Date.now();
+  const lastModified =
+    checkpoint?.lastModified ?? (yield* Clock.currentTimeMillis);
   const zipStream = zipArchive(
     collectZipInputs(bucket, manifest, new Date(lastModified), stats)
   );

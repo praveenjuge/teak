@@ -9,7 +9,7 @@ import {
   FILES_SITE_ICON_PATH,
   parseSiteIconPath,
 } from "@teak/shared/files/siteIcons";
-import { Data, Effect } from "effect";
+import { Clock, Data, Effect } from "effect";
 import { HttpClient, HttpClientRequest } from "effect/http";
 import { discardBody, vendorHttpClient } from "../http/safeHttpClient";
 
@@ -160,7 +160,7 @@ export const handleSiteIconRequest = Effect.fn("SiteIcons.serve")(function* (
   const stored = yield* Effect.tryPromise(() => deps.bucket.get(key)).pipe(
     Effect.orElseSucceed(() => null)
   );
-  const now = deps.now?.() ?? Date.now();
+  const now = deps.now?.() ?? (yield* Clock.currentTimeMillis);
   if (stored && now - stored.uploaded.getTime() < REFRESH_AFTER_MS) {
     return remember(fromStore(stored));
   }

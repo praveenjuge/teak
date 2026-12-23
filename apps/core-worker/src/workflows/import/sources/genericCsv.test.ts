@@ -1,13 +1,14 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { validateImportCard } from "@teak/shared/import/validate";
+import { Result } from "effect";
 import { parseGenericCsv } from "./genericCsv";
 
 const fixture = (name: string) =>
   readFileSync(new URL(`./fixtures/csv/${name}`, import.meta.url), "utf8");
 
 const parse = (name: string) => {
-  const items = parseGenericCsv(fixture(name));
+  const items = Result.getOrThrow(parseGenericCsv(fixture(name)));
   for (const item of items) {
     if (item.card) {
       expect(() => validateImportCard(item.card)).not.toThrow();
@@ -44,13 +45,15 @@ describe("parseGenericCsv", () => {
   });
 
   test("an unclosed quote fails its own row and keeps the rows after it", () => {
-    const items = parseGenericCsv(
-      [
-        "url,title",
-        '"https://example.com/a,title',
-        "https://example.com/b,B",
-        "https://example.com/c,C",
-      ].join("\n")
+    const items = Result.getOrThrow(
+      parseGenericCsv(
+        [
+          "url,title",
+          '"https://example.com/a,title',
+          "https://example.com/b,B",
+          "https://example.com/c,C",
+        ].join("\n")
+      )
     );
     expect(items.map((item) => item.error ?? item.card?.url)).toEqual([
       "This row has a quote that is never closed. Close it, or remove it.",
@@ -61,9 +64,11 @@ describe("parseGenericCsv", () => {
   });
 
   test("text after a closing quote fails the row instead of joining the cell", () => {
-    const items = parseGenericCsv(
-      ["url,title", '"https://x.test/a,"tail,T', "https://x.test/b,B"].join(
-        "\n"
+    const items = Result.getOrThrow(
+      parseGenericCsv(
+        ["url,title", '"https://x.test/a,"tail,T', "https://x.test/b,B"].join(
+          "\n"
+        )
       )
     );
     expect(items.map((item) => item.error ?? item.card?.url)).toEqual([
@@ -73,15 +78,17 @@ describe("parseGenericCsv", () => {
   });
 
   test("links with spaces or without a real host go to the report", () => {
-    const items = parseGenericCsv(
-      [
-        "url,title",
-        '"https://example.com/a b",Space',
-        "https://nohost/,Single word",
-        "https://a..b/,Empty label",
-        "http://localhost:3000/x,Local",
-        "https://192.168.1.4/x,IP",
-      ].join("\n")
+    const items = Result.getOrThrow(
+      parseGenericCsv(
+        [
+          "url,title",
+          '"https://example.com/a b",Space',
+          "https://nohost/,Single word",
+          "https://a..b/,Empty label",
+          "http://localhost:3000/x,Local",
+          "https://192.168.1.4/x,IP",
+        ].join("\n")
+      )
     );
     expect(items.map((item) => item.error ?? item.card?.url)).toEqual([
       "Row 2: CSV link isn't a valid web address",
@@ -93,7 +100,7 @@ describe("parseGenericCsv", () => {
   });
   test("an empty file or a header with no rows is not a CSV export", () => {
     for (const text of ["", "﻿", "\n\n", "url,title\n", " , \n"]) {
-      expect(() => parseGenericCsv(text)).toThrow(
+      expect(() => Result.getOrThrow(parseGenericCsv(text))).toThrow(
         "This doesn't look like a CSV export"
       );
     }
@@ -103,7 +110,9 @@ describe("parseGenericCsv", () => {
     const text = fixture("full.csv") + fixture("quoted-newlines.csv");
     for (let cut = 0; cut <= text.length; cut += 3) {
       try {
-        for (const item of parseGenericCsv(text.slice(0, cut))) {
+        for (const item of Result.getOrThrow(
+          parseGenericCsv(text.slice(0, cut))
+        )) {
           if (item.card) {
             expect(() => validateImportCard(item.card)).not.toThrow();
           } else {

@@ -24,7 +24,7 @@ import {
   FILES_EXPORT_MANIFEST_VERSION,
   type FilesExportManifest,
 } from "@teak/shared/files/storage";
-import { Effect } from "effect";
+import { Clock, Effect } from "effect";
 import { failureOf } from "../../boundary/entry";
 import { errorMessage } from "../../errors";
 import type { ExportParams } from "../../protocol";
@@ -451,8 +451,10 @@ export const runExport = (
 
     // A retried build must write the same manifest, or its checkpoint (keyed
     // by the manifest's ETag) never matches and every attempt starts over.
-    const createdAtMs = yield* steps.run("archive clock", BACKEND_STEP, () =>
-      Effect.sync(() => Date.now())
+    const createdAtMs = yield* steps.run(
+      "archive clock",
+      BACKEND_STEP,
+      () => Clock.currentTimeMillis
     );
     archiveStarted = artifactKey;
     const archive: ArchiveResult = yield* steps

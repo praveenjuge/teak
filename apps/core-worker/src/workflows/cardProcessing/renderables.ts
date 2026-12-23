@@ -1,6 +1,6 @@
 import { inferFileFormat } from "@teak/shared/fileFormats";
 import { stageCompleted, stageFailed } from "@teak/shared/processingStatus";
-import { Effect } from "effect";
+import { Clock, Effect } from "effect";
 import { errorMessage } from "../../errors";
 import type { FilesOp, FilesOpParams, FilesOpResult } from "../../ops";
 import type {
@@ -402,7 +402,7 @@ export const generateRenderables = Effect.fn(
     handle(result);
   }
 
-  const now = Date.now();
+  const now = yield* Clock.currentTimeMillis;
   const saved = yield* cardWrites(job).updateCardProcessing({
     cardId: job.cardId,
     processingStatus: {

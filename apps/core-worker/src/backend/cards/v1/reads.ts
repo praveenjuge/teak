@@ -10,7 +10,7 @@ import {
 import { type CardOrderSort, isCardOrderSort } from "@teak/shared/search/sort";
 import { isSafeExternalUrl } from "@teak/shared/utils/safeUrl";
 import { urlKey } from "@teak/shared/utils/urlKey";
-import { Effect } from "effect";
+import { Clock, Effect } from "effect";
 import type { InvalidCursorError } from "../../reads/appApi";
 import type { ReadContext } from "../../reads/context";
 import { decodePageCursor, encodePageCursor } from "../../reads/pagination";
@@ -551,9 +551,10 @@ const cardsById = Effect.fn("v1.listCardsById")(function* (
   const items = include.has("processing")
     ? yield* withTranscripts(ctx, finished)
     : finished;
+  const now = yield* Clock.currentTimeMillis;
   return v1Json(200, {
     items: items.map((card) =>
-      serializeListCard(ctx.env, card, call.url, include)
+      serializeListCard(ctx.env, card, call.url, now, include)
     ),
     pageInfo: { hasMore: false, nextCursor: null },
   });
@@ -656,9 +657,10 @@ const listCards = Effect.fn("v1.listCards")(function* (
     options.searchQuery ?? "",
     ...(options.qualifiers?.phrases ?? []),
   ]);
+  const now = yield* Clock.currentTimeMillis;
   return v1Json(200, {
     items: items.map((card) => {
-      const listed = serializeListCard(ctx.env, card, call.url, include);
+      const listed = serializeListCard(ctx.env, card, call.url, now, include);
       const highlightMatch = highlightMatches.get(card._id);
       return highlightMatch ? { ...listed, highlightMatch } : listed;
     }),
@@ -708,10 +710,11 @@ const listCardChanges = Effect.fn("v1.listCardChanges")(function* (
     finishedCards(ctx, active).pipe(
       Effect.flatMap(
         Effect.fnUntraced(function* (finished) {
+          const now = yield* Clock.currentTimeMillis;
           return v1Json(200, {
             deletedIds,
             items: (yield* withTranscripts(ctx, finished)).map((card) =>
-              serializeCard(ctx.env, card, call.url)
+              serializeCard(ctx.env, card, call.url, now)
             ),
             pageInfo,
           });
@@ -843,6 +846,7 @@ const getCard = Effect.fn("v1.getCard")(function* (
       ctx.env,
       yield* finishedCardDetail(ctx, card),
       call.url,
+      yield* Clock.currentTimeMillis,
       yield* loadCardLinks(ctx, card)
     )
   );

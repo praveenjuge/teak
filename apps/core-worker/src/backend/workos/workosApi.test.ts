@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, test } from "bun:test";
+import { Result } from "effect";
 import {
+  checkWorkosApiBase,
   isWorkosProductionApi,
-  parseWorkosApiBase,
   workosIssuer,
 } from "./workosApi";
 
@@ -25,11 +26,15 @@ afterEach(() => {
 
 describe("WorkOS API base", () => {
   test("defaults to the production API", () => {
-    expect(parseWorkosApiBase(undefined).href).toBe("https://api.workos.com/");
-    expect(parseWorkosApiBase("https://api.workos.com").href).toBe(
+    expect(Result.getOrThrow(checkWorkosApiBase(undefined)).href).toBe(
       "https://api.workos.com/"
     );
-    expect(isWorkosProductionApi(parseWorkosApiBase(undefined))).toBe(true);
+    expect(
+      Result.getOrThrow(checkWorkosApiBase("https://api.workos.com")).href
+    ).toBe("https://api.workos.com/");
+    expect(
+      isWorkosProductionApi(Result.getOrThrow(checkWorkosApiBase(undefined)))
+    ).toBe(true);
   });
 
   test.each([
@@ -38,7 +43,7 @@ describe("WorkOS API base", () => {
     "http://[::1]:4100",
     "https://localhost:8443",
   ])("accepts the loopback emulator at %s", (value: string) => {
-    const base = parseWorkosApiBase(value);
+    const base = Result.getOrThrow(checkWorkosApiBase(value));
     expect(base.origin).toBe(new URL(value).origin);
     expect(isWorkosProductionApi(base)).toBe(false);
   });
@@ -54,7 +59,9 @@ describe("WorkOS API base", () => {
     "ftp://localhost:4100",
     "not a url",
   ])("refuses %s", (value: string) => {
-    expect(() => parseWorkosApiBase(value)).toThrow("WORKOS_API_BASE_URL");
+    expect(() => Result.getOrThrow(checkWorkosApiBase(value))).toThrow(
+      "WORKOS_API_BASE_URL"
+    );
   });
 
   test("keeps the production issuer whatever the API base", () => {

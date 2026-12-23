@@ -3,13 +3,14 @@ import {
   WORKOS_SESSION_ID,
   WORKOS_USER_ID,
 } from "@teak/shared/workosIds";
-import { Data, Effect } from "effect";
-import { parseWorkosApiBase, workosIssuer } from "../workos/workosApi";
+import { Data, Effect, Result } from "effect";
+import { checkWorkosApiBase, workosIssuer } from "../workos/workosApi";
 import {
   isKeySetUnavailable,
   type JwtClaims,
   type KeySet,
   remoteKeySet,
+  unreadableKeySet,
   verifyJwt,
 } from "./jwksCache";
 
@@ -26,16 +27,18 @@ export interface VerifiedSession {
 
 /**
  * The AuthKit client's signing keys, from WorkOS or, on a local run, the
- * emulator (`parseWorkosApiBase` allows only a loopback origin besides
+ * emulator (`checkWorkosApiBase` allows only a loopback origin besides
  * api.workos.com). Read through the isolate's JWKS cache (`jwksCache.ts`).
  */
 export const workosKeySet = (
   clientId: string,
   apiBaseUrl: string | undefined
 ): KeySet =>
-  remoteKeySet(
-    new URL(`/sso/jwks/${clientId}`, parseWorkosApiBase(apiBaseUrl)).href
-  );
+  Result.match(checkWorkosApiBase(apiBaseUrl), {
+    onFailure: unreadableKeySet,
+    onSuccess: (base) =>
+      remoteKeySet(new URL(`/sso/jwks/${clientId}`, base).href),
+  });
 
 /** WorkOS's signing keys couldn't be read: not the caller's fault. */
 export class KeySetUnavailable extends Error {

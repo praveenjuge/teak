@@ -1,4 +1,4 @@
-import { type Cause, Cron, Effect, Option, Schema } from "effect";
+import { type Cause, Clock, Cron, Effect, Option, Schema } from "effect";
 import { failureOf } from "../../boundary/entry";
 import { consumeMessages, QueueVerdict } from "../../boundary/queue";
 import { sendCronEvents } from "../../coreBackground";
@@ -106,11 +106,12 @@ const sweepAccounts = (after: string | null) =>
 export const startVaultSweep = Effect.fn("startVaultSweep")(function* (
   env: Pick<Env, "SWEEPS">,
   tasks: string[],
-  now: number = Date.now()
+  at?: number
 ) {
   if (tasks.length === 0 || !env.SWEEPS) {
     return null;
   }
+  const now = at ?? (yield* Clock.currentTimeMillis);
   const { sql } = yield* GlobalDatabase;
   const queues = yield* Queues;
   const runId = yield* randomUuid;
@@ -162,8 +163,10 @@ const recordSweep = (runId: string, ok: boolean) =>
         ? sql`UPDATE sweep_runs SET done = done + 1 WHERE id = ${runId}`
         : sql`UPDATE sweep_runs SET failed = failed + 1 WHERE id = ${runId}`
       ).pipe(
-        Effect.andThen(
-          sql`UPDATE sweep_runs SET finished_at = ${Date.now()} WHERE id = ${runId} AND finished_at IS NULL AND done + failed >= enqueued`
+        Effect.andThen(Clock.currentTimeMillis),
+        Effect.flatMap(
+          (now) =>
+            sql`UPDATE sweep_runs SET finished_at = ${now} WHERE id = ${runId} AND finished_at IS NULL AND done + failed >= enqueued`
         )
       )
     )
@@ -225,7 +228,8 @@ const IDEMPOTENCY_MAX_BATCHES = 20;
 
 /** `startIdempotencyCleanup`: expired `/v1` idempotency keys go. */
 export const cleanUpIdempotencyKeys = Effect.fn("cleanUpIdempotencyKeys")(
-  function* (now: number = Date.now()) {
+  function* () {
+    const now = yield* Clock.currentTimeMillis;
     const { sql } = yield* GlobalDatabase;
     let deleted = 0;
     for (let batch = 0; batch < IDEMPOTENCY_MAX_BATCHES; batch += 1) {

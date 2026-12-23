@@ -1,4 +1,4 @@
-import { Effect, Result } from "effect";
+import { Clock, Effect, Result } from "effect";
 import {
   type DnsResolver,
   type PinnedFetch,
@@ -119,7 +119,9 @@ export const fetchRemoteAsset = Effect.fn("fetchRemoteAsset")(function* (
       // clients outright: Figma's s3-alpha.figma.com sits behind AWS WAF bot
       // control, which answers 403 to undici's default `node` agent.
       {
-        headers: { "user-agent": browserUserAgent() },
+        headers: {
+          "user-agent": browserUserAgent(yield* Clock.currentTimeMillis),
+        },
         ...(signal ? { signal } : {}),
       },
       fetchHop

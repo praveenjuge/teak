@@ -8,6 +8,7 @@ import {
   FILES_PROCESSOR_VERSION,
   type FilesFinalizeImageParams,
   type FilesFinalizeImageResult,
+  nowInSeconds,
 } from "../protocol";
 import { FilesBucket, R2ReadFailed } from "../services";
 import { inspectImageContainer } from "./imageContainer";
@@ -156,9 +157,10 @@ export const finalizeImage = (
   params: FilesFinalizeImageParams,
   origin: string,
   imageFetch: typeof fetch = fetch,
-  now = Math.floor(Date.now() / 1000)
+  at?: number
 ): Effect.Effect<FilesFinalizeImageResult, FinalizeImageError> =>
   Effect.gen(function* () {
+    const now = at ?? (yield* nowInSeconds);
     const { destinationKey, sourceKey } = params;
     const metadata = yield* FilesBucket.use((files) =>
       files.head(sourceKey)

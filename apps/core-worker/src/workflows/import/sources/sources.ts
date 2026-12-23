@@ -1,4 +1,5 @@
 import type { ImportMode } from "@teak/shared/importSources";
+import type { Result } from "effect";
 import { type ParsedBookmarkItem, parseBookmarksHtml } from "./bookmarks";
 import { parseGenericCsv } from "./genericCsv";
 import { parseInstapaperCsv } from "./instapaper";
@@ -9,13 +10,14 @@ import { parseOmnivoreJson } from "./omnivore";
 import { parsePocketExport } from "./pocket";
 import { parseRaindropCsv } from "./raindrop";
 import { parseReadwiseCsv } from "./readwise";
+import { type ImportSourceError, invalidSource } from "./sourceItems";
 
 export type TextImportMode = Exclude<ImportMode, "archive">;
 
 export function parseImportSource(
   mode: TextImportMode,
   text: string
-): ParsedBookmarkItem[] {
+): Result.Result<ParsedBookmarkItem[], ImportSourceError> {
   switch (mode) {
     case "bookmarks":
       return parseBookmarksHtml(text);
@@ -38,6 +40,8 @@ export function parseImportSource(
     case "links":
       return parseLinksText(text);
     default:
-      throw new Error(`Unsupported import source: ${mode satisfies never}`);
+      return invalidSource(
+        `Unsupported import source: ${mode satisfies never}`
+      );
   }
 }

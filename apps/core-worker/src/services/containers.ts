@@ -1,4 +1,4 @@
-import { Context, Effect, Layer } from "effect";
+import { Context, Effect, Layer, Random } from "effect";
 import {
   type ContainerError,
   type ContainerPool,
@@ -50,7 +50,7 @@ export class Containers extends Context.Service<Containers, ContainersShape>()(
 ) {
   static readonly make = (
     env: ContainersEnv,
-    random: () => number = Math.random
+    random: Effect.Effect<number> = Random.next
   ): ContainersShape => {
     const pools = poolsFor(env);
     return {
@@ -83,6 +83,6 @@ export class Containers extends Context.Service<Containers, ContainersShape>()(
 
   static readonly layer = (
     env: ContainersEnv,
-    random: () => number = Math.random
+    random: Effect.Effect<number> = Random.next
   ) => Layer.succeed(Containers, Containers.make(env, random));
 }

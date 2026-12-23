@@ -1,3 +1,4 @@
+import { Data, Result } from "effect";
 import { FILES_TRANSCRIPT_MAX_BYTES } from "../../../protocol";
 
 const TIMING_ARROW = "-->";
@@ -32,10 +33,17 @@ const cueText = (lines: string[]): string =>
     .replace(WHITESPACE_REGEX, " ")
     .trim();
 
-export const parseWebVtt = (vtt: string): string[] => {
+/** The file at a captions address isn't WebVTT (often an HTML page). */
+export class NotWebVtt extends Data.TaggedError("NotWebVtt")<{
+  readonly message: "not_webvtt";
+}> {}
+
+export const parseWebVtt = (
+  vtt: string
+): Result.Result<string[], NotWebVtt> => {
   const body = vtt.replace(/^﻿/, "");
   if (!body.startsWith("WEBVTT")) {
-    throw new Error("not_webvtt");
+    return Result.fail(new NotWebVtt({ message: "not_webvtt" }));
   }
   const cues: string[] = [];
   for (const block of body.split(/\r?\n\s*\r?\n/)) {
@@ -49,7 +57,7 @@ export const parseWebVtt = (vtt: string): string[] => {
       cues.push(text);
     }
   }
-  return cues;
+  return Result.succeed(cues);
 };
 
 export const collapseRollingCaptions = (cues: string[]): string[] => {
@@ -97,5 +105,9 @@ export const cutTranscript = (
   return (space > 0 ? cut.slice(0, space) : cut).trimEnd();
 };
 
-export const webVttToTranscript = (vtt: string): string =>
-  cutTranscript(collapseRollingCaptions(parseWebVtt(vtt)).join(" "));
+export const webVttToTranscript = (
+  vtt: string
+): Result.Result<string, NotWebVtt> =>
+  Result.map(parseWebVtt(vtt), (cues) =>
+    cutTranscript(collapseRollingCaptions(cues).join(" "))
+  );

@@ -79,7 +79,7 @@ const syncingNotes = Effect.fnUntraced(function* (options: {
   yield* Layer.build(
     syncServerLayer({
       apply: options.apply,
-      caller: () => ({ cardSource: "web", teakUserId: "u1" }),
+      caller: Effect.succeed({ cardSource: "web", teakUserId: "u1" }),
       sockets,
     }).pipe(
       Layer.provide(

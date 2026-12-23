@@ -104,7 +104,7 @@ export const imageForAi = (
   env: Env,
   origin: string,
   sourceKey: string,
-  now = Math.floor(Date.now() / 1000),
+  now?: number,
   imageFetch: typeof fetch = fetch as typeof fetch
 ) =>
   Effect.gen(function* () {
@@ -270,7 +270,7 @@ export const generateImageMetadata = (
     sourceKey: string;
     title?: string | null;
   },
-  now = Math.floor(Date.now() / 1000),
+  now?: number,
   imageFetch: typeof fetch = fetch as typeof fetch
 ) =>
   Effect.gen(function* () {
@@ -321,7 +321,7 @@ export const imageText = (
 export const extractImageText = (
   env: Env,
   { origin, sourceKey }: { origin: string; sourceKey: string },
-  now = Math.floor(Date.now() / 1000),
+  now?: number,
   imageFetch: typeof fetch = fetch as typeof fetch
 ) =>
   Effect.gen(function* () {

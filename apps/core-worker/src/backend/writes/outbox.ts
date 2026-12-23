@@ -9,7 +9,7 @@ import {
   MAX_DISPATCH_DELETE_KEYS,
 } from "../../protocol";
 import { uuidUnsafe } from "../../services/crypto";
-import { assertKeyInNamespace } from "../background/core";
+import { checkKeyInNamespace } from "../background/core";
 import { cards, workflowDispatches } from "../vault/schema";
 import type { WriteContext } from "./context";
 
@@ -89,7 +89,7 @@ export const queueObjectDeletion = Effect.fnUntraced(function* (
     ...new Set(listed.filter((key): key is string => Boolean(key))),
   ];
   for (const key of usable) {
-    assertKeyInNamespace(ctx.env, key);
+    yield* Effect.orDie(Effect.fromResult(checkKeyInNamespace(ctx.env, key)));
   }
   for (let i = 0; i < usable.length; i += MAX_DISPATCH_DELETE_KEYS) {
     yield* insertDispatch(ctx, {

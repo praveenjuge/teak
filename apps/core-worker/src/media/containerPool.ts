@@ -1,4 +1,4 @@
-import { Data, Effect } from "effect";
+import { Data, Effect, Random } from "effect";
 import { tryCall } from "../boundary/call";
 import { OpFailure } from "../opFailure";
 import {
@@ -49,15 +49,15 @@ export const containerPoolSize = (instances: string | undefined): number => {
 };
 
 /**
- * Every instance once, starting at a random one. The names are Durable
- * Object ids, so they never change.
+ * Every instance once, starting where `random` (0 to 1) falls. The names are
+ * Durable Object ids, so they never change.
  */
 export const containerInstanceOrder = (
   size: number,
-  random: () => number,
+  random: number,
   prefix: ContainerPool["host"]
 ): string[] => {
-  const start = Math.floor(random() * size) % size;
+  const start = Math.floor(random * size) % size;
   return Array.from(
     { length: size },
     (_, index) => `${prefix}-${(start + index) % size}`
@@ -102,7 +102,7 @@ export interface PoolRequest {
 export const poolPost = (
   pool: ContainerPool,
   request: PoolRequest,
-  random: () => number = Math.random
+  random: Effect.Effect<number> = Random.next
 ): Effect.Effect<Response, ContainerError> =>
   Effect.gen(function* () {
     const { namespace, reasonPrefix } = pool;
@@ -110,7 +110,8 @@ export const poolPost = (
       return yield* new RendererUnavailable(`${reasonPrefix}binding_missing`);
     }
     let lastReason = "busy";
-    for (const name of containerInstanceOrder(pool.size, random, pool.host)) {
+    const order = containerInstanceOrder(pool.size, yield* random, pool.host);
+    for (const name of order) {
       const { body, contentType } = yield* containerStep(request.body).pipe(
         Effect.flatMap((value) =>
           Effect.isEffect(value) ? value : Effect.succeed(value)

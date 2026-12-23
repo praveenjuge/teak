@@ -1,10 +1,23 @@
 import { isAbsolute, relative, resolve } from "node:path";
+import { Data, Result } from "effect";
 
 declare const builtHere: unique symbol;
 export type ToolCommand = string[] & { readonly [builtHere]: true };
 
 const toolCommand = (argv: string[]): ToolCommand =>
   argv as unknown as ToolCommand;
+
+/** A command would read or write outside its job's directory: a bug. */
+export class PathOutsideJob extends Data.TaggedError("PathOutsideJob")<{
+  readonly path: string;
+}> {
+  override get message(): string {
+    return `Path ${this.path} is outside the job directory`;
+  }
+}
+
+/** A tool's command line, unless a path in it leaves the job's directory. */
+export type CheckedCommand = Result.Result<ToolCommand, PathOutsideJob>;
 
 export const FORMAT_WHITELIST = [
   "mov",
@@ -46,13 +59,16 @@ const INPUT_FLAGS = [
   "1",
 ];
 
-export function jobPath(jobDir: string, path: string): string {
+export function jobPath(
+  jobDir: string,
+  path: string
+): Result.Result<string, PathOutsideJob> {
   const resolved = resolve(path);
   const rel = relative(resolve(jobDir), resolved);
   if (!isAbsolute(path) || rel === "" || rel.startsWith("..")) {
-    throw new Error(`Path ${path} is outside the job directory`);
+    return Result.fail(new PathOutsideJob({ path }));
   }
-  return resolved;
+  return Result.succeed(resolved);
 }
 
 export interface FfmpegInput {
@@ -65,19 +81,21 @@ export interface FfmpegOutput {
   target: string;
 }
 
-export function ffprobeCommand(jobDir: string, input: string): ToolCommand {
-  return toolCommand([
-    "ffprobe",
-    ...QUIET_FLAGS,
-    "-max_alloc",
-    String(MAX_ALLOC_BYTES),
-    ...INPUT_FLAGS,
-    "-print_format",
-    "json",
-    "-show_format",
-    "-show_streams",
-    `file:${jobPath(jobDir, input)}`,
-  ]);
+export function ffprobeCommand(jobDir: string, input: string): CheckedCommand {
+  return Result.map(jobPath(jobDir, input), (path) =>
+    toolCommand([
+      "ffprobe",
+      ...QUIET_FLAGS,
+      "-max_alloc",
+      String(MAX_ALLOC_BYTES),
+      ...INPUT_FLAGS,
+      "-print_format",
+      "json",
+      "-show_format",
+      "-show_streams",
+      `file:${path}`,
+    ])
+  );
 }
 
 export function ffmpegCommand(
@@ -85,43 +103,45 @@ export function ffmpegCommand(
   inputs: FfmpegInput[],
   outputs: FfmpegOutput[],
   globalOptions: string[] = []
-): ToolCommand {
-  const argv = [
-    "ffmpeg",
-    "-nostdin",
-    ...QUIET_FLAGS,
-    "-y",
-    "-max_alloc",
-    String(MAX_ALLOC_BYTES),
-    "-filter_threads",
-    "1",
-    "-filter_complex_threads",
-    "1",
-    ...globalOptions,
-  ];
-  for (const input of inputs) {
-    argv.push(
-      ...(input.inputOptions ?? []),
-      ...INPUT_FLAGS,
-      "-i",
-      `file:${jobPath(jobDir, input.path)}`
-    );
-  }
-  for (const output of outputs) {
-    const target =
-      output.target === "pipe:1"
-        ? "pipe:1"
-        : `file:${jobPath(jobDir, output.target)}`;
-    argv.push(
-      ...output.options,
-      "-threads",
+): CheckedCommand {
+  return Result.gen(function* () {
+    const argv = [
+      "ffmpeg",
+      "-nostdin",
+      ...QUIET_FLAGS,
+      "-y",
+      "-max_alloc",
+      String(MAX_ALLOC_BYTES),
+      "-filter_threads",
       "1",
-      "-map_metadata",
-      "-1",
-      target
-    );
-  }
-  return toolCommand(argv);
+      "-filter_complex_threads",
+      "1",
+      ...globalOptions,
+    ];
+    for (const input of inputs) {
+      argv.push(
+        ...(input.inputOptions ?? []),
+        ...INPUT_FLAGS,
+        "-i",
+        `file:${yield* jobPath(jobDir, input.path)}`
+      );
+    }
+    for (const output of outputs) {
+      const target =
+        output.target === "pipe:1"
+          ? "pipe:1"
+          : `file:${yield* jobPath(jobDir, output.target)}`;
+      argv.push(
+        ...output.options,
+        "-threads",
+        "1",
+        "-map_metadata",
+        "-1",
+        target
+      );
+    }
+    return toolCommand(argv);
+  });
 }
 
 export interface SampleSize {
@@ -176,7 +196,7 @@ function sampleOutput(
   ];
 }
 
-export function frameCommand(job: FrameJob): ToolCommand {
+export function frameCommand(job: FrameJob): CheckedCommand {
   return ffmpegCommand(
     job.jobDir,
     [{ path: job.input, inputOptions: ["-ss", String(job.timeSeconds)] }],
@@ -198,7 +218,7 @@ export function frameCommand(job: FrameJob): ToolCommand {
   );
 }
 
-export function keyframeTileCommand(job: FrameJob): ToolCommand {
+export function keyframeTileCommand(job: FrameJob): CheckedCommand {
   return ffmpegCommand(
     job.jobDir,
     [
@@ -246,7 +266,9 @@ export interface AnimationSampleJob extends SampleSize {
   streamIndex: number;
 }
 
-export function animationSampleCommand(job: AnimationSampleJob): ToolCommand {
+export function animationSampleCommand(
+  job: AnimationSampleJob
+): CheckedCommand {
   const filters = [
     ...(job.framesPerSecond === null
       ? []
@@ -279,7 +301,7 @@ export function spriteCommand(
   jobDir: string,
   tiles: string[],
   output: string
-): ToolCommand {
+): CheckedCommand {
   const filter =
     tiles.length === 1
       ? "[0:v]null[out]"
@@ -302,7 +324,7 @@ export function audioCommand(
   input: string,
   streamIndex: number,
   whisperOutput: string | null
-): ToolCommand {
+): CheckedCommand {
   const map = ["-map", `0:${streamIndex}`, "-ac", "1"];
   const outputs: FfmpegOutput[] = [
     {
@@ -333,8 +355,10 @@ export function audioCommand(
   return ffmpegCommand(jobDir, [{ path: input }], outputs);
 }
 
-export function pdfInfoCommand(jobDir: string, input: string): ToolCommand {
-  return toolCommand(["pdfinfo", jobPath(jobDir, input)]);
+export function pdfInfoCommand(jobDir: string, input: string): CheckedCommand {
+  return Result.map(jobPath(jobDir, input), (path) =>
+    toolCommand(["pdfinfo", path])
+  );
 }
 
 export function pdfPageCommand(
@@ -343,37 +367,41 @@ export function pdfPageCommand(
   max: number,
   outputPrefix: string,
   page = 1
-): ToolCommand {
-  return toolCommand([
-    "pdftoppm",
-    "-f",
-    String(page),
-    "-l",
-    String(page),
-    "-singlefile",
-    "-png",
-    "-scale-to",
-    String(max),
-    jobPath(jobDir, input),
-    jobPath(jobDir, outputPrefix),
-  ]);
+): CheckedCommand {
+  return Result.gen(function* () {
+    return toolCommand([
+      "pdftoppm",
+      "-f",
+      String(page),
+      "-l",
+      String(page),
+      "-singlefile",
+      "-png",
+      "-scale-to",
+      String(max),
+      yield* jobPath(jobDir, input),
+      yield* jobPath(jobDir, outputPrefix),
+    ]);
+  });
 }
 
 export function pdfTextCommand(
   jobDir: string,
   input: string,
   maxPages: number
-): ToolCommand {
-  return toolCommand([
-    "pdftotext",
-    "-f",
-    "1",
-    "-l",
-    String(maxPages),
-    "-enc",
-    "UTF-8",
-    "-q",
-    jobPath(jobDir, input),
-    "-",
-  ]);
+): CheckedCommand {
+  return Result.map(jobPath(jobDir, input), (path) =>
+    toolCommand([
+      "pdftotext",
+      "-f",
+      "1",
+      "-l",
+      String(maxPages),
+      "-enc",
+      "UTF-8",
+      "-q",
+      path,
+      "-",
+    ])
+  );
 }

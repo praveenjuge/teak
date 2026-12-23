@@ -128,11 +128,10 @@ const open = Effect.fnUntraced(function* (
     response = yield* appOutcome(() =>
       accountWriteRun(write, accountContext(env, signedIn), parsed.args)
     ).pipe(
-      Effect.match({
-        onFailure: (error) => appFailure(error, "write"),
-        onSuccess: (result) =>
-          appAnswer(200, toWireJson((result ?? null) as Value)),
-      })
+      Effect.map((result) =>
+        appAnswer(200, toWireJson((result ?? null) as Value))
+      ),
+      Effect.catch((error) => appFailure(error, "write"))
     );
   }
   return { status: response.status, body: JSON.parse(response.body) as any };

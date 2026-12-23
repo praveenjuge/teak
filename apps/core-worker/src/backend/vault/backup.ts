@@ -1,7 +1,9 @@
-import { Effect, Option, Result, Schema } from "effect";
+import { Data, Effect, Option, Result, Schema } from "effect";
 import { Gunzip } from "fflate";
+import { errorMessage } from "../../errors";
 import { uuidUnsafe } from "../../services/crypto";
 import { newDocumentId } from "../writes/store";
+import { type TransactionSync, transact } from "../writes/transaction";
 import { BackupBucket, type BackupBucketError } from "./backupBucket";
 import { VAULT_MIGRATIONS_TABLE } from "./vaultMigrations";
 
@@ -42,9 +44,12 @@ export interface EmbeddingReconcile {
   vectorsToDelete: number;
 }
 
-export class BackupRefused extends Error {
-  override name = "BackupRefused";
-}
+/** A backup that can't be restored here, and why, for whoever asked. */
+export class BackupRefused extends Data.TaggedError("BackupRefused")<{
+  readonly message: string;
+}> {}
+
+const refuse = (message: string) => Result.fail(new BackupRefused({ message }));
 
 export const backupPrefix = (teakUserId: string) => `vaults/${teakUserId}/`;
 
@@ -82,21 +87,15 @@ const columnsOf = (sql: Sql, table: string): string[] =>
     .toArray()
     .map((column) => column.name);
 
-const encodeCell = (value: unknown): Cell => {
-  if (value === null || typeof value === "string") {
+const encodeCell = (value: SqlStorageValue): Cell => {
+  if (value === null || typeof value !== "object") {
     return value;
   }
-  if (typeof value === "number") {
-    return value;
-  }
-  if (value instanceof ArrayBuffer || ArrayBuffer.isView(value)) {
-    const bytes =
-      value instanceof ArrayBuffer
-        ? new Uint8Array(value)
-        : new Uint8Array(value.buffer, value.byteOffset, value.byteLength);
-    return { b: Buffer.from(bytes).toString("base64") };
-  }
-  throw new Error(`A vault cell of type ${typeof value} can't be backed up`);
+  // Bun's SQLite, in tests, answers a view where the vault answers a buffer.
+  const bytes = ArrayBuffer.isView(value)
+    ? new Uint8Array(value.buffer, value.byteOffset, value.byteLength)
+    : new Uint8Array(value);
+  return { b: Buffer.from(bytes).toString("base64") };
 };
 
 const decodeCell = (cell: Cell): string | number | null | ArrayBuffer => {
@@ -289,38 +288,65 @@ export const storeBackup = (
     })
   );
 
-const eachLine = (bytes: Uint8Array, onLine: (line: string) => void) => {
-  if (bytes.length === 0) {
-    throw new BackupRefused("Not a Teak vault backup");
-  }
-  const decoder = new TextDecoder();
-  let rest = "";
-  const gunzip = new Gunzip((chunk, final) => {
-    const text = rest + decoder.decode(chunk, { stream: !final });
-    let start = 0;
-    for (
-      let end = text.indexOf("\n");
-      end !== -1;
-      end = text.indexOf("\n", start)
-    ) {
-      if (end > start) {
-        onLine(text.slice(start, end));
+const unreadable = (error: unknown) =>
+  new BackupRefused({
+    message: `The backup can't be read: ${errorMessage(error)}`,
+  });
+
+const parseLine = <A>(line: string): Result.Result<A, BackupRefused> =>
+  Result.try({ try: () => JSON.parse(line) as A, catch: unreadable });
+
+/** Unzips a backup and hands `onLine` its lines, until one is refused. */
+const eachLine = (
+  bytes: Uint8Array,
+  onLine: (line: string) => Result.Result<void, BackupRefused>
+): Result.Result<void, BackupRefused> =>
+  Result.gen(function* () {
+    if (bytes.length === 0) {
+      return yield* refuse("Not a Teak vault backup");
+    }
+    const decoder = new TextDecoder();
+    let lines: string[] = [];
+    let rest = "";
+    const gunzip = new Gunzip((chunk, final) => {
+      const text = rest + decoder.decode(chunk, { stream: !final });
+      let start = 0;
+      for (
+        let end = text.indexOf("\n");
+        end !== -1;
+        end = text.indexOf("\n", start)
+      ) {
+        if (end > start) {
+          lines.push(text.slice(start, end));
+        }
+        start = end + 1;
       }
-      start = end + 1;
-    }
-    rest = text.slice(start);
-    if (rest.length > MAX_LINE_CHARS) {
-      throw new BackupRefused("A line of the backup is too long to be a row");
-    }
-    if (final && rest.length > 0) {
-      onLine(rest);
-      rest = "";
+      rest = text.slice(start);
+      if (final && rest.length > 0 && rest.length <= MAX_LINE_CHARS) {
+        lines.push(rest);
+        rest = "";
+      }
+    });
+    for (let at = 0; at < bytes.length; at += CHUNK) {
+      yield* Result.try({
+        try: () =>
+          gunzip.push(
+            bytes.subarray(at, at + CHUNK),
+            at + CHUNK >= bytes.length
+          ),
+        catch: unreadable,
+      });
+      // Outside the callback, so an error of `onLine`'s own isn't mistaken
+      // for a damaged file.
+      for (const line of lines) {
+        yield* onLine(line);
+      }
+      lines = [];
+      if (rest.length > MAX_LINE_CHARS) {
+        return yield* refuse("A line of the backup is too long to be a row");
+      }
     }
   });
-  for (let at = 0; at < bytes.length; at += CHUNK) {
-    gunzip.push(bytes.subarray(at, at + CHUNK), at + CHUNK >= bytes.length);
-  }
-};
 
 type BackupLine =
   | Cell[]
@@ -332,62 +358,59 @@ export interface BackupContents {
   tables: Map<string, { columns: string[]; count: number }>;
 }
 
-export const readBackup = (bytes: Uint8Array): BackupContents => {
-  const read: {
-    current: { columns: string[]; count: number } | null;
-    end: Record<string, number> | null;
-    header: BackupHeader | null;
-  } = { current: null, end: null, header: null };
-  const tables: BackupContents["tables"] = new Map();
-  const take = (line: string) => {
-    if (!read.header) {
-      const header = JSON.parse(line) as BackupHeader | null;
-      if (
-        header?.format !== BACKUP_FORMAT ||
-        header.version !== BACKUP_VERSION
-      ) {
-        throw new BackupRefused("Not a Teak vault backup");
+export const readBackup = (
+  bytes: Uint8Array
+): Result.Result<BackupContents, BackupRefused> =>
+  Result.gen(function* () {
+    const read: {
+      current: { columns: string[]; count: number } | null;
+      end: Record<string, number> | null;
+      header: BackupHeader | null;
+    } = { current: null, end: null, header: null };
+    const tables: BackupContents["tables"] = new Map();
+    const take = (line: string) =>
+      Result.gen(function* () {
+        if (!read.header) {
+          const header = yield* parseLine<BackupHeader | null>(line);
+          if (
+            header?.format !== BACKUP_FORMAT ||
+            header.version !== BACKUP_VERSION
+          ) {
+            return yield* refuse("Not a Teak vault backup");
+          }
+          read.header = header;
+          return;
+        }
+        const value = yield* parseLine<BackupLine | null>(line);
+        if (value === null || typeof value !== "object") {
+          return yield* refuse("The backup can't be read: a line isn't a row");
+        }
+        if (Array.isArray(value)) {
+          if (!read.current) {
+            return yield* refuse("A backup row comes before its table");
+          }
+          read.current.count += 1;
+        } else if ("end" in value) {
+          read.end = value.rows;
+        } else {
+          read.current = { columns: value.c, count: 0 };
+          tables.set(value.t, read.current);
+        }
+      });
+    yield* eachLine(bytes, take);
+    const { end, header } = read;
+    if (!(header && end)) {
+      return yield* refuse("The backup was cut short");
+    }
+    for (const [table, count] of Object.entries(end)) {
+      if (tables.get(table)?.count !== count) {
+        return yield* refuse(
+          `The backup's ${table} rows don't match its count`
+        );
       }
-      read.header = header;
-      return;
     }
-    const value = JSON.parse(line) as BackupLine;
-    if (Array.isArray(value)) {
-      if (!read.current) {
-        throw new BackupRefused("A backup row comes before its table");
-      }
-      read.current.count += 1;
-    } else if ("end" in value) {
-      read.end = value.rows;
-    } else {
-      read.current = { columns: value.c, count: 0 };
-      tables.set(value.t, read.current);
-    }
-  };
-  const attempt = Result.try(() => eachLine(bytes, take));
-  if (Result.isFailure(attempt)) {
-    const error = attempt.failure;
-
-    if (error instanceof BackupRefused) {
-      throw error;
-    }
-    throw new BackupRefused(
-      `The backup can't be read: ${error instanceof Error ? error.message : String(error)}`
-    );
-  }
-  const { end, header } = read;
-  if (!(header && end)) {
-    throw new BackupRefused("The backup was cut short");
-  }
-  for (const [table, count] of Object.entries(end)) {
-    if (tables.get(table)?.count !== count) {
-      throw new BackupRefused(
-        `The backup's ${table} rows don't match its count`
-      );
-    }
-  }
-  return { header, tables };
-};
+    return { header, tables };
+  });
 
 export interface LedgerRow extends Record<string, SqlStorageValue> {
   card_id: string;
@@ -440,70 +463,80 @@ export const reconcileEmbeddings = (
   return { reembed, vectorsToDelete };
 };
 
-export const restoreBackup = (
+/** Replaces the vault's rows with a backup's, in one transaction. */
+export const restoreBackup = Effect.fnUntraced(function* (
   sql: Sql,
-  transactionSync: (fn: () => void) => void,
+  transactionSync: TransactionSync,
   bytes: Uint8Array,
   contents: BackupContents,
   appliedMigrations: number,
   now: number
-): RestoreSummary => {
+): Effect.fn.Return<RestoreSummary, BackupRefused> {
   if (contents.header.migrations > appliedMigrations) {
-    throw new BackupRefused(
-      "The backup is from a newer vault than this one: deploy that version first"
-    );
+    return yield* new BackupRefused({
+      message:
+        "The backup is from a newer vault than this one: deploy that version first",
+    });
   }
   const rows: Record<string, number> = {};
   const skippedTables: string[] = [];
   const droppedColumns: Record<string, string[]> = {};
   let embeddings: EmbeddingReconcile = { reembed: 0, vectorsToDelete: 0 };
-  transactionSync(() => {
-    const before = vectorLedger(sql);
-    const tables = backupTables(sql).filter((table) => !LIVE_TABLES.has(table));
-    for (const table of tables) {
-      sql.exec(`DELETE FROM ${quote(table)}`);
-    }
-    let insert: ((row: Cell[]) => void) | null = null;
-    const startTable = (table: string, columns: string[]) => {
-      if (LIVE_TABLES.has(table)) {
-        return null;
+  yield* transact(
+    transactionSync,
+    Effect.gen(function* () {
+      const before = vectorLedger(sql);
+      const tables = backupTables(sql).filter(
+        (table) => !LIVE_TABLES.has(table)
+      );
+      for (const table of tables) {
+        sql.exec(`DELETE FROM ${quote(table)}`);
       }
-      if (!tables.includes(table)) {
-        skippedTables.push(table);
-        return null;
-      }
-      const present = new Set(columnsOf(sql, table));
-      const kept = columns
-        .map((column, index) => ({ column, index }))
-        .filter(({ column }) => present.has(column));
-      const dropped = columns.filter((column) => !present.has(column));
-      if (dropped.length) {
-        droppedColumns[table] = dropped;
-      }
-      rows[table] = contents.tables.get(table)?.count ?? 0;
-      const statement = `INSERT INTO ${quote(table)} (${kept.map(({ column }) => quote(column)).join(", ")}) VALUES (${kept.map(() => "?").join(", ")})`;
-      return (row: Cell[]) => {
-        sql.exec(
-          statement,
-          ...kept.map(({ index }) => decodeCell(row[index] ?? null))
-        );
+      let insert: ((row: Cell[]) => void) | null = null;
+      const startTable = (table: string, columns: string[]) => {
+        if (LIVE_TABLES.has(table)) {
+          return null;
+        }
+        if (!tables.includes(table)) {
+          skippedTables.push(table);
+          return null;
+        }
+        const present = new Set(columnsOf(sql, table));
+        const kept = columns
+          .map((column, index) => ({ column, index }))
+          .filter(({ column }) => present.has(column));
+        const dropped = columns.filter((column) => !present.has(column));
+        if (dropped.length) {
+          droppedColumns[table] = dropped;
+        }
+        rows[table] = contents.tables.get(table)?.count ?? 0;
+        const statement = `INSERT INTO ${quote(table)} (${kept.map(({ column }) => quote(column)).join(", ")}) VALUES (${kept.map(() => "?").join(", ")})`;
+        return (row: Cell[]) => {
+          sql.exec(
+            statement,
+            ...kept.map(({ index }) => decodeCell(row[index] ?? null))
+          );
+        };
       };
-    };
-    let header = true;
-    eachLine(bytes, (line) => {
-      if (header) {
-        header = false;
-        return;
-      }
-      const value = JSON.parse(line) as BackupLine;
-      if (Array.isArray(value)) {
-        insert?.(value);
-      } else if (!("end" in value)) {
-        insert = startTable(value.t, value.c);
-      }
-    });
-    embeddings = reconcileEmbeddings(sql, before, now);
-  });
+      let header = true;
+      yield* Effect.fromResult(
+        eachLine(bytes, (line) => {
+          if (header) {
+            header = false;
+            return Result.void;
+          }
+          return Result.map(parseLine<BackupLine>(line), (value) => {
+            if (Array.isArray(value)) {
+              insert?.(value);
+            } else if (!("end" in value)) {
+              insert = startTable(value.t, value.c);
+            }
+          });
+        })
+      );
+      embeddings = reconcileEmbeddings(sql, before, now);
+    })
+  );
   return {
     droppedColumns,
     embeddings,
@@ -511,7 +544,7 @@ export const restoreBackup = (
     skippedTables,
     takenAt: contents.header.takenAt,
   };
-};
+});
 
 export const accountBackups = (teakUserId: string) =>
   BackupBucket.use((bucket) => bucket.list(backupPrefix(teakUserId)));

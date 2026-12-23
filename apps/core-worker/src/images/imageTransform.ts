@@ -6,13 +6,14 @@ import {
   parseFilesImageSourcePath,
   requestedImageWidth,
 } from "@teak/shared/files/images";
-import { Clock, Data, Effect } from "effect";
+import { Data, Effect } from "effect";
 import { objectIsFrozen } from "../deletionGate";
 import type { CoreEnv as Env } from "../index";
 import {
   buildImageSigningPayload,
   buildImageSourceSigningPayload,
   checkSignedExpiry,
+  nowInSeconds,
   verifyHmacHex,
 } from "../protocol";
 import { FilesBucket, type R2ReadFailed, runThrowingCause } from "../services";
@@ -67,8 +68,8 @@ export const privateImageSource = Effect.fn("privateImageSource")(function* (
   imageFetch: ImageFetch = fetch as ImageFetch,
   now?: number
 ) {
-  const nowSeconds = now ?? Math.floor((yield* Clock.currentTimeMillis) / 1000);
-  const sourceExpiresAt = String(nowSeconds + SOURCE_URL_TTL_SECONDS);
+  const issuedAt = now ?? (yield* nowInSeconds);
+  const sourceExpiresAt = String(issuedAt + SOURCE_URL_TTL_SECONDS);
   const sourceSignature = yield* hmacSha256Hex(
     env.FILES_SIGNING_SECRET,
     buildImageSourceSigningPayload({ expiresAt: sourceExpiresAt, key })
@@ -316,10 +317,6 @@ const outerSignatureRefusal = Effect.fn("outerSignatureRefusal")(function* (
 const isFrozen = (env: Env, key: string) =>
   Effect.promise(() => objectIsFrozen(env, key));
 
-const nowSeconds = Effect.map(Clock.currentTimeMillis, (ms) =>
-  Math.floor(ms / 1000)
-);
-
 const cachedResponse = (edgeCache: Cache, cacheKey: Request) =>
   Effect.map(
     Effect.promise(() => edgeCache.match(cacheKey)),
@@ -343,7 +340,7 @@ export const imageSourceResponse = Effect.fn("imageSourceResponse")(function* (
   url = new URL(request.url),
   now?: number
 ): Effect.fn.Return<Response, R2ReadFailed, FilesBucket> {
-  const at = now ?? (yield* nowSeconds);
+  const at = now ?? (yield* nowInSeconds);
   const key = parseFilesImageSourcePath(url.pathname);
   const via = request.headers.get("via")?.toLowerCase() ?? "";
   const authorization = request.headers.get("authorization") ?? "";
@@ -388,7 +385,7 @@ export const imageRequestRefusal = Effect.fn("imageRequestRefusal")(function* (
     url,
     parsed.key,
     parsed.rendition,
-    yield* nowSeconds
+    yield* nowInSeconds
   );
 });
 
@@ -400,7 +397,7 @@ export const imageResponse = Effect.fn("imageResponse")(function* (
   ctx?: ExecutionContext,
   edgeCache: Cache | null = imageEdgeCache
 ): Effect.fn.Return<Response, R2ReadFailed, FilesBucket> {
-  const at = now ?? (yield* nowSeconds);
+  const at = now ?? (yield* nowInSeconds);
   const url = new URL(request.url);
   const parsed = parseFilesImagePath(url.pathname);
   if (!parsed) {
@@ -578,7 +575,7 @@ export const handleImageSourceRequest = (
   request: Request,
   env: Env,
   url = new URL(request.url),
-  now = Math.floor(Date.now() / 1000)
+  now?: number
 ): Promise<Response> =>
   respond(env, imageSourceResponse(request, env, url, now));
 
@@ -586,7 +583,7 @@ export const handleImageRequest = (
   request: Request,
   env: Env,
   imageFetch: ImageFetch = fetch as ImageFetch,
-  now = Math.floor(Date.now() / 1000),
+  now?: number,
   ctx?: ExecutionContext,
   edgeCache: Cache | null = imageEdgeCache
 ): Promise<Response> =>

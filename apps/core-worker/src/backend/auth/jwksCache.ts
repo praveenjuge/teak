@@ -15,7 +15,7 @@
  * Both token checks use it: AuthKit sessions (`workosSession.ts`) and WorkOS
  * Connect access tokens (`workosConnectTokens.ts`).
  */
-import { Context, Data, Duration, Effect, Schema } from "effect";
+import { Clock, Context, Data, Duration, Effect, Schema } from "effect";
 import { Signature } from "effect/crypto";
 import { HttpClient } from "effect/http";
 import { JoseError, Jwks, Jwt } from "effect/jose";
@@ -71,7 +71,7 @@ const readKeySet = Effect.fn("Jwks.read")(function* (
     Effect.mapError(unavailable)
   );
   return {
-    fetchedAt: Date.now(),
+    fetchedAt: yield* Clock.currentTimeMillis,
     keys: yield* Jwks.makeLocal(keySet),
   };
 });
@@ -96,12 +96,13 @@ const freshKeySet = (url: string) =>
   );
 
 /** The set at `url`: the kept one while it's fresh, otherwise a new read. */
-const cachedKeySet = (url: string) => {
-  const kept = keySets.get(url);
-  return kept && Date.now() - kept.fetchedAt < KEYS_TIME_TO_LIVE_MS
-    ? Effect.succeed(kept)
-    : freshKeySet(url);
-};
+const cachedKeySet = (url: string) =>
+  Effect.flatMap(Clock.currentTimeMillis, (now) => {
+    const kept = keySets.get(url);
+    return kept && now - kept.fetchedAt < KEYS_TIME_TO_LIVE_MS
+      ? Effect.succeed(kept)
+      : freshKeySet(url);
+  });
 
 const keysUnavailable = (cause: JwksUnavailable) =>
   new JoseError.JoseError({
@@ -109,6 +110,20 @@ const keysUnavailable = (cause: JwksUnavailable) =>
       description: cause.message,
       cause,
     }),
+  });
+
+/** A key set that can't be read at all, for a misconfigured address. */
+export const unreadableKeySet = (cause: Error): KeySet =>
+  Jwks.Jwks.of({
+    resolve: () =>
+      Effect.fail(
+        new JoseError.JoseError({
+          reason: new JoseError.KeySetUnavailable({
+            description: cause.message,
+            cause,
+          }),
+        })
+      ),
   });
 
 const isKeyNotFound = (error: JoseError.JoseError) =>
@@ -127,11 +142,12 @@ export const remoteKeySet = (url: string): KeySet =>
         const cached = yield* cachedKeySet(url).pipe(
           Effect.mapError(keysUnavailable)
         );
+        const now = yield* Clock.currentTimeMillis;
         return yield* cached.keys.resolve(selection).pipe(
           Effect.catchIf(
             (error) =>
               isKeyNotFound(error) &&
-              Date.now() - cached.fetchedAt > REFETCH_COOLDOWN_MS,
+              now - cached.fetchedAt > REFETCH_COOLDOWN_MS,
             () =>
               freshKeySet(url).pipe(
                 Effect.mapError(keysUnavailable),

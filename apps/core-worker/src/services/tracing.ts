@@ -5,6 +5,7 @@ import {
   Exit,
   Layer,
   Option,
+  Random,
   References,
   Result,
   Tracer,
@@ -226,12 +227,12 @@ const tracerFor = (api: CfTracing | undefined): Layer.Layer<never> =>
 export const tracerLayer = (
   api?: CfTracing,
   rate = TRACE_SAMPLE_RATE,
-  random: () => number = Math.random
+  random: Effect.Effect<number> = Random.next
 ): Layer.Layer<never> =>
   Layer.unwrap(
     (api ? Effect.succeed(api) : loadRuntimeTracing).pipe(
-      Effect.map((tracing) =>
-        random() < rate ? tracerFor(tracing) : untracedLayer
+      Effect.zipWith(random, (tracing, sample) =>
+        sample < rate ? tracerFor(tracing) : untracedLayer
       )
     )
   );
@@ -241,10 +242,10 @@ export const TraceEveryRun = Context.Reference<boolean>("teak/TraceEveryRun", {
 });
 
 export const sampleRun =
-  (random: () => number = Math.random) =>
+  (random: Effect.Effect<number> = Random.next) =>
   <A, E, R>(self: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> =>
     Effect.gen(function* () {
-      if ((yield* TraceEveryRun) || random() < TRACE_SAMPLE_RATE) {
+      if ((yield* TraceEveryRun) || (yield* random) < TRACE_SAMPLE_RATE) {
         return yield* self;
       }
       return yield* self.pipe(

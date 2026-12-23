@@ -16,7 +16,7 @@ import {
   remoteLookupInput,
   type StructuredDataResult,
 } from "@teak/shared/linkCategory/rules";
-import { Effect } from "effect";
+import { Clock, Effect } from "effect";
 import { StepFailed } from "../step";
 import {
   type CardJob,
@@ -58,7 +58,7 @@ const fetchStructuredData = (job: CardJob, url: string) =>
         ? html.slice(0, MAX_FETCH_BODY_SIZE)
         : html
     );
-    parsed.meta = { fetchedAt: Date.now() };
+    parsed.meta = { fetchedAt: yield* Clock.currentTimeMillis };
     return parsed as StructuredDataResult | null;
   }).pipe(Effect.catchCause(() => Effect.succeed(null)));
 
@@ -192,7 +192,8 @@ export const categorizeLink = Effect.fn("cardProcessing.categorizeLink")(
     const existingMetadata = contextCard.metadata?.linkCategory ?? undefined;
     const metadataFresh =
       existingMetadata?.fetchedAt &&
-      Date.now() - existingMetadata.fetchedAt < METADATA_TTL_MS;
+      (yield* Clock.currentTimeMillis) - existingMetadata.fetchedAt <
+        METADATA_TTL_MS;
     const cachedSourceUrl =
       normalizeUrlForComparison(existingMetadata?.sourceUrl) ||
       existingMetadata?.sourceUrl;
@@ -258,7 +259,8 @@ export const categorizeLink = Effect.fn("cardProcessing.categorizeLink")(
         ? structuredMeta.fetchedAt
         : undefined) ?? existingMetadata?.rawStructuredFetchedAt;
     const structuredFresh =
-      structuredFetchedAt && Date.now() - structuredFetchedAt < METADATA_TTL_MS;
+      structuredFetchedAt &&
+      (yield* Clock.currentTimeMillis) - structuredFetchedAt < METADATA_TTL_MS;
     const shouldFetchStructured =
       !!sourceUrl &&
       (refresh ||

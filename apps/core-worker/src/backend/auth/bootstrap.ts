@@ -9,7 +9,7 @@ import {
   WORKOS_USER_ID,
   workosDisplayName,
 } from "@teak/shared/workosIds";
-import { Data, Effect, Schema } from "effect";
+import { Clock, Data, Effect, Schema } from "effect";
 import { type GlobalDatabaseFailed, globalDb, Vaults } from "../../services";
 import { readSetting, settings } from "../../services/config";
 import { asGlobalFailure } from "../../services/globalDatabase";
@@ -17,7 +17,7 @@ import type { Env } from "../env";
 import { users } from "../global/schema";
 import {
   appAnswer,
-  appFailureAnswer,
+  appFailure,
   appOutcome,
   parseAppArgs,
   type ReadResponse,
@@ -279,16 +279,18 @@ export const bootstrap = (
   claims: JwtClaims | null,
   args: SignupContext
 ) =>
-  bootstrapUser(globalDb(env), claims, args, {
-    now: Date.now(),
-    signupsPaused: readSetting(env, settings.signupsPaused),
-    setUpNewAccount: (account) =>
-      Vaults.use((vaults) =>
-        vaults.call(account.teakUserId, (vault) =>
-          vault.setUpNewAccount(account)
-        )
-      ).pipe(Effect.provide(Vaults.layer(env.USER_VAULT))),
-  });
+  Effect.flatMap(Clock.currentTimeMillis, (now) =>
+    bootstrapUser(globalDb(env), claims, args, {
+      now,
+      signupsPaused: readSetting(env, settings.signupsPaused),
+      setUpNewAccount: (account) =>
+        Vaults.use((vaults) =>
+          vaults.call(account.teakUserId, (vault) =>
+            vault.setUpNewAccount(account)
+          )
+        ).pipe(Effect.provide(Vaults.layer(env.USER_VAULT))),
+    })
+  );
 
 export const bootstrapAnswer = (
   env: Env,
@@ -302,6 +304,6 @@ export const bootstrapAnswer = (
   }
   return appOutcome(() => bootstrap(env, claims, parsed.args)).pipe(
     Effect.map((result) => appAnswer(200, result)),
-    Effect.catch((error) => appFailureAnswer(error, "write"))
+    Effect.catch((error) => appFailure(error, "write"))
   );
 };

@@ -38,7 +38,7 @@ describe("Containers", () => {
       );
       const containers = Containers.make(
         { LINK_FETCHER: namespace, LINK_FETCHER_INSTANCES: "2" },
-        () => 0
+        Effect.succeed(0)
       );
       const response = yield* containers.post("fetcher", post("/hop"));
       expect(yield* Effect.promise(() => response.text())).toBe("ok");

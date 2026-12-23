@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 import { it, runTest } from "@teak/effect-test";
 import { PAGE_ARCHIVE_SCREENSHOT_MAX_BYTES } from "@teak/shared/files/pageArchive";
-import { Effect, Exit, Scope } from "effect";
+import { Effect, Exit, Result, Scope } from "effect";
 import { decodePng } from "./images/pngPixels";
 import {
   captureHtmlScreenshot,
@@ -110,9 +110,11 @@ describe("browser rendering with Quick Actions on a real Chrome", () => {
     </body></html>`;
         const screenshot = yield* captureHtmlScreenshot(browser, html);
         // Half size: decodePng refuses more than a megapixel.
-        const { pixels, width } = decodePng(
-          yield* Effect.promise(() =>
-            new Bun.Image(screenshot).resize(640).png().bytes()
+        const { pixels, width } = Result.getOrThrow(
+          decodePng(
+            yield* Effect.promise(() =>
+              new Bun.Image(screenshot).resize(640).png().bytes()
+            )
           )
         );
         const isRed = (x: number, y: number) => {

@@ -1,38 +1,47 @@
 import { MAX_IMPORT_CARDS } from "@teak/shared/files/limits";
+import { Result } from "effect";
 import { Parser } from "htmlparser2";
 import type { ParsedBookmarkItem } from "./bookmarks";
 import { readCsvTable } from "./csv";
 import {
   IMPORT_LIMIT_TEXT,
-  ImportLimitExceeded,
+  type ImportLimitExceeded,
+  type ImportSourceError,
   linkItem,
   notAnExport,
+  overLimit,
   parseSourceDate,
 } from "./sourceItems";
 
 const SOURCE = "Pocket";
 
-function parsePocketCsv(csv: string): ParsedBookmarkItem[] {
-  const table = readCsvTable(csv);
-  if (!(table.has("url") && table.has("time_added"))) {
-    notAnExport(SOURCE);
-  }
-  return table.rows.map((row) =>
-    linkItem(SOURCE, {
-      url: table.cell(row, "url"),
-      title: table.cell(row, "title"),
-      tags: table.cell(row, "tags").split("|"),
-      createdAt: parseSourceDate(table.cell(row, "time_added")),
-      isArchived: table.cell(row, "status").toLowerCase() === "archive",
-    })
-  );
-}
+const parsePocketCsv = (
+  csv: string
+): Result.Result<ParsedBookmarkItem[], ImportSourceError> =>
+  Result.gen(function* () {
+    const table = yield* readCsvTable(csv);
+    if (!(table.has("url") && table.has("time_added"))) {
+      return yield* notAnExport(SOURCE);
+    }
+    return table.rows.map((row) =>
+      linkItem(SOURCE, {
+        url: table.cell(row, "url"),
+        title: table.cell(row, "title"),
+        tags: table.cell(row, "tags").split("|"),
+        createdAt: parseSourceDate(table.cell(row, "time_added")),
+        isArchived: table.cell(row, "status").toLowerCase() === "archive",
+      })
+    );
+  });
 
-function parsePocketHtml(html: string): ParsedBookmarkItem[] {
+function parsePocketHtml(
+  html: string
+): Result.Result<ParsedBookmarkItem[], ImportSourceError> {
   const output: ParsedBookmarkItem[] = [];
   let heading: string[] | undefined;
   let archived = false;
   let sawSection = false;
+  let refused: Result.Result<never, ImportLimitExceeded> | undefined;
   let anchor:
     | { attributes: Record<string, string | undefined>; text: string[] }
     | undefined;
@@ -59,9 +68,11 @@ function parsePocketHtml(html: string): ParsedBookmarkItem[] {
         }
         if (name === "a" && anchor) {
           if (output.length >= MAX_IMPORT_CARDS) {
-            throw new ImportLimitExceeded(
+            refused = overLimit(
               `Pocket export exceeds ${IMPORT_LIMIT_TEXT} items`
             );
+            parser.pause();
+            return;
           }
           output.push(
             linkItem(SOURCE, {
@@ -79,13 +90,15 @@ function parsePocketHtml(html: string): ParsedBookmarkItem[] {
     { decodeEntities: true }
   );
   parser.end(html);
-  if (!sawSection) {
-    notAnExport(SOURCE);
+  if (refused) {
+    return refused;
   }
-  return output;
+  return sawSection ? Result.succeed(output) : notAnExport(SOURCE);
 }
 
-export function parsePocketExport(text: string): ParsedBookmarkItem[] {
+export function parsePocketExport(
+  text: string
+): Result.Result<ParsedBookmarkItem[], ImportSourceError> {
   return text.trimStart().startsWith("<")
     ? parsePocketHtml(text)
     : parsePocketCsv(text);
