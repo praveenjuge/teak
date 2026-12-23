@@ -159,6 +159,38 @@ describe("extension file saving", () => {
 
   test.each([
     [
+      "an address with an encoded slash",
+      "https://cdn.example.com/o/images%2Fcat.png?alt=media",
+      "image/png",
+      { fileName: "cat.png", mimeType: "image/png" },
+    ],
+    [
+      "a .jpg address served as WebP",
+      "https://cdn.example.com/cat.jpg",
+      "image/webp",
+      { fileName: "cat.webp", mimeType: "image/webp" },
+    ],
+  ])("saves %s", async (_name, assetUrl, contentType, upload) => {
+    const { dependencies, request } = createDependencies();
+    const baseFetch = dependencies.fetchImpl;
+    dependencies.fetchImpl = mock((url: string | URL | Request, init) =>
+      String(url) === assetUrl
+        ? Promise.resolve(
+            new Response("bytes", { headers: { "content-type": contentType } })
+          )
+        : baseFetch(url, init)
+    ) as unknown as typeof fetch;
+
+    await expect(
+      Effect.runPromise(saveAssetUrlToTeak(assetUrl, dependencies))
+    ).resolves.toEqual({ cardId: "card_1", status: "saved" });
+    expect(JSON.parse(String(request.mock.calls[0]?.[1]?.body))).toMatchObject(
+      upload
+    );
+  });
+
+  test.each([
+    [
       "a site that refuses the download",
       () => new Response("Forbidden", { status: 403 }),
       "ASSET_DOWNLOAD_FAILED",
