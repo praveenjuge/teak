@@ -18,7 +18,10 @@ describe("lockfile sync", () => {
     expect(pkg.scripts["pre-commit"]).toStartWith(
       "bun --no-env-file run scripts/repo/check-lockfile.ts && "
     );
-    expect(pkg["simple-git-hooks"]["pre-commit"]).toBe("bun run pre-commit");
+    expect(pkg.scripts.prepare).toContain("core.hooksPath .githooks");
+    expect(readFileSync(join(ROOT, ".githooks/pre-commit"), "utf-8")).toBe(
+      "#!/bin/sh\nbun run pre-commit\n"
+    );
   });
 
   test("guard runs under the Bun that CI pins", () => {

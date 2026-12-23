@@ -10,18 +10,18 @@
   "scripts": {
     "build": "turbo run build",
     "build:cli": "turbo run build --filter=teak-cli",
-    "check": "ultracite check",
+    "check": "biome check",
     "clean": "test ! -d .turbo/daemon || turbo daemon clean && rm -rf node_modules/.cache && find . \\( -name node_modules -o -name .git \\) -prune -o -name .turbo -type d -prune -exec rm -rf {} +",
     "dev": "bun --no-env-file run scripts/lib/launch.ts dev/dev.ts",
     "doctor": "bun --no-env-file run scripts/lib/launch.ts --no-install setup/doctor.ts",
     "effect-gate": "bun --no-env-file run scripts/ci/effect-gate.ts",
-    "fix": "ultracite fix",
+    "fix": "biome check --write",
     "generate": "turbo run generate",
     "postinstall": "bun --no-env-file run scripts/repo/prune-stale-packages.ts && bun --no-env-file run scripts/repo/postinstall-generate.ts",
     "lint": "turbo run lint",
     "plugin:openai": "bun --no-env-file run scripts/repo/openai-plugin.ts",
     "pre-commit": "bun --no-env-file run scripts/repo/check-lockfile.ts && biome check --staged --no-errors-on-unmatched && bun --no-env-file run scripts/repo/pre-commit-checks.ts",
-    "prepare": "[ -f .git ] || simple-git-hooks || exit 0",
+    "prepare": "[ -f .git ] || git config core.hooksPath .githooks || exit 0",
     "publish:raycast": "cd apps/raycast && bun run publish",
     "r2:lifecycle": "bun --no-env-file run scripts/cloudflare/cloudflare-r2-lifecycle.ts",
     "release:prepare": "bun --no-env-file run scripts/release/release-prepare.ts",
@@ -34,9 +34,6 @@
     "typecheck": "turbo run typecheck",
     "verify": "turbo run typecheck lint test test:repo --affected",
     "waf": "bun --no-env-file run scripts/cloudflare/cloudflare-waf.ts"
-  },
-  "simple-git-hooks": {
-    "pre-commit": "bun run pre-commit"
   },
   "overrides": {
     "@tiptap/markdown": {
@@ -54,9 +51,7 @@
     "@biomejs/biome": "2.6.10",
     "@effect/tsgo": "0.76.2",
     "effect": "catalog:",
-    "simple-git-hooks": "^2.14.0",
-    "turbo": "^2.11.14",
-    "ultracite": "8.3.2"
+    "turbo": "^2.11.14"
   },
   "packageManager": "bun@1.5.0",
   "engines": {
@@ -74,8 +69,6 @@
     "@types/node": "^26.6.12",
     "@workos-inc/node": "12.4.2",
     "@workos/authkit-session": "0.9.3",
-    "class-variance-authority": "^0.7.1",
-    "clsx": "^2.1.1",
     "effect": "4.2.1",
     "@effect/platform-bun": "4.2.1",
     "fflate": "^0.8.4",
@@ -83,7 +76,6 @@
     "htmlparser2": "^12.0.0",
     "marked": "18.4.1",
     "playwright-core": "1.65.1",
-    "tailwind-merge": "^3.7.3",
     "tailwindcss": "^4.3.5",
     "typescript": "npm:@typescript/typescript6@6.0.2",
     "icu-minify": "4.14.9",
@@ -96,7 +88,6 @@
     "@posthog/cli",
     "@teak/extension",
     "esbuild",
-    "simple-git-hooks",
     "workerd"
   ]
 }

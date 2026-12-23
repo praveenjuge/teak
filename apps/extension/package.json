@@ -23,10 +23,7 @@
     "@teak/api": "workspace:*",
     "@teak/i18n": "workspace:*",
     "@teak/shared": "workspace:*",
-    "class-variance-authority": "catalog:",
-    "clsx": "catalog:",
     "effect": "catalog:",
-    "tailwind-merge": "catalog:",
     "teak-sdk": "workspace:*",
     "vadivam": "catalog:"
   },

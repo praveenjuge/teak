@@ -1,7 +1,6 @@
 import { Effect, Schema } from "effect";
 import { Command, Component, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
-import { cn } from "../../lib/utils";
 import { MESSAGE_TYPES } from "../../types/messages";
 import { causeMessage, isErrorAnswer, messageOf } from "./answers";
 import { Extension } from "./Extension";
@@ -123,7 +122,5 @@ export const PrivateSessionNotice = <M>(
   className?: string
 ) =>
   h.p
-    .class(
-      cn("text-muted-foreground text-center text-xs text-balance", className)
-    )
+    .class("text-muted-foreground text-center text-xs text-balance", className)
     .children(translate(i18n, "extension.popup")("privateSession"));

@@ -38,11 +38,9 @@
     "@types/bun": "catalog:",
     "@types/turndown": "^5.0.6",
     "icu-minify": "catalog:",
-    "standardwebhooks": "^1.4.2",
     "teak-sdk": "workspace:*",
     "use-intl": "catalog:",
     "vite": "catalog:",
-    "vite-plugin-singlefile": "2.3.4",
     "wrangler": "catalog:"
   }
 }

@@ -4,7 +4,6 @@ import {
   type TeakNamespace,
   type TeakTranslator,
 } from "@teak/i18n";
-import { cva, type VariantProps } from "class-variance-authority";
 import { Option, Schema } from "effect";
 import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
@@ -26,7 +25,6 @@ import {
 } from "vadivam";
 import type { PopupStatus, PopupTone, SavedItem } from "../../lib/popupStatus";
 import { parseUrl } from "../../lib/restrictedUrl";
-import { cn } from "../../lib/utils";
 import type { PopupLocale } from "./Extension";
 
 export const I18n = Schema.declare(
@@ -90,39 +88,41 @@ export const Icon = <M>(
     .class("vadivam", options.class)
     .children(icon.map(([, attrs]) => h.path.attr("d", String(attrs.d ?? ""))));
 
-export const buttonVariants = cva(
-  "focus-visible:border-ring focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 inline-flex shrink-0 items-center justify-center gap-2 rounded-full text-sm font-medium whitespace-nowrap transition-all outline-none focus-visible:ring-[3px] disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
-  {
-    defaultVariants: {
-      size: "default",
-      variant: "default",
-    },
-    variants: {
-      size: {
-        default: "h-9 px-4 py-2 has-[>svg]:px-3",
-        icon: "size-9 rounded-full",
-        lg: "h-10 rounded-full px-6 has-[>svg]:px-4",
-        sm: "h-8 gap-1.5 rounded-full px-3 has-[>svg]:px-2.5",
-      },
-      variant: {
-        default: "bg-primary text-primary-foreground hover:bg-primary/90",
-        destructive:
-          "bg-destructive hover:bg-destructive/90 focus-visible:ring-destructive/20 dark:bg-destructive/60 dark:focus-visible:ring-destructive/40 text-white",
-        ghost:
-          "hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent/50",
-        link: "text-primary underline-offset-4 hover:underline",
-        outline:
-          "bg-background hover:bg-accent hover:text-accent-foreground dark:border-input dark:bg-input/30 dark:hover:bg-input/50 border",
-        secondary:
-          "bg-secondary text-secondary-foreground hover:bg-secondary/80",
-      },
-    },
-  }
-);
+const BUTTON_BASE =
+  "focus-visible:border-ring focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 inline-flex shrink-0 items-center justify-center gap-2 rounded-full text-sm font-medium whitespace-nowrap transition-all outline-none focus-visible:ring-[3px] disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4";
+
+const BUTTON_SIZES = {
+  default: "h-9 px-4 py-2 has-[>svg]:px-3",
+  icon: "size-9 rounded-full",
+  lg: "h-10 rounded-full px-6 has-[>svg]:px-4",
+  sm: "h-8 gap-1.5 rounded-full px-3 has-[>svg]:px-2.5",
+};
+
+const BUTTON_VARIANTS = {
+  default: "bg-primary text-primary-foreground hover:bg-primary/90",
+  destructive:
+    "bg-destructive hover:bg-destructive/90 focus-visible:ring-destructive/20 dark:bg-destructive/60 dark:focus-visible:ring-destructive/40 text-white",
+  ghost: "hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent/50",
+  link: "text-primary underline-offset-4 hover:underline",
+  outline:
+    "bg-background hover:bg-accent hover:text-accent-foreground dark:border-input dark:bg-input/30 dark:hover:bg-input/50 border",
+  secondary: "bg-secondary text-secondary-foreground hover:bg-secondary/80",
+};
+
+interface ButtonStyle {
+  readonly size?: keyof typeof BUTTON_SIZES;
+  readonly variant?: keyof typeof BUTTON_VARIANTS;
+}
+
+export const buttonVariants = ({
+  size = "default",
+  variant = "default",
+}: ButtonStyle) =>
+  `${BUTTON_BASE} ${BUTTON_SIZES[size]} ${BUTTON_VARIANTS[variant]}`;
 
 export const Button = <M>(
   h: Html.H<M>,
-  options: VariantProps<typeof buttonVariants> & { readonly class?: string }
+  options: ButtonStyle & { readonly class?: string }
 ) =>
   h.button
     .attrs({ "data-slot": "button", type: "button" })
@@ -213,10 +213,8 @@ export const StatusView = <M>(h: Html.H<M>, status: PopupStatus) => {
     .children(
       h.div
         .class(
-          cn(
-            "flex size-12 items-center justify-center rounded-full ring-8",
-            chip
-          )
+          "flex size-12 items-center justify-center rounded-full ring-8",
+          chip
         )
         .children(Icon(h, icon, { class: "size-5", strokeWidth: 2.5 })),
       h.div
@@ -240,17 +238,15 @@ export const StatusLine = <M>(h: Html.H<M>, status: PopupStatus) => {
   const { chip, icon, text } = TONES[status.tone];
   return h.p
     .attrs({ "aria-live": "polite", role: "status" })
-    .class(cn("flex items-center gap-2 px-1 text-sm font-medium", text))
+    .class("flex items-center gap-2 px-1 text-sm font-medium", text)
     .children(
       h.span
         .class(
-          cn(
-            "flex size-5 shrink-0 items-center justify-center rounded-full",
-            chip,
-            status.tone === "loading"
-              ? null
-              : "transition-transform duration-300 ease-out starting:scale-50"
-          )
+          "flex size-5 shrink-0 items-center justify-center rounded-full",
+          chip,
+          status.tone === "loading"
+            ? undefined
+            : "transition-transform duration-300 ease-out starting:scale-50"
         )
         .children(Icon(h, icon, { class: "size-3", strokeWidth: 3 })),
       status.title

@@ -1,6 +1,6 @@
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
-import { viteSingleFile } from "vite-plugin-singlefile";
+import { inlineAssetsPlugin } from "./inlineAssetsPlugin.mts";
 import { messagesPlugin } from "./messagesPlugin.mts";
 
 // One self-contained HTML file: MCP Apps hosts render the view from the
@@ -14,7 +14,7 @@ export default defineConfig({
     reportCompressedSize: false,
   },
   logLevel: "warn",
-  plugins: [messagesPlugin(), viteSingleFile()],
+  plugins: [messagesPlugin(), inlineAssetsPlugin()],
   resolve: {
     alias: {
       // The messages are already compiled (messagesPlugin).

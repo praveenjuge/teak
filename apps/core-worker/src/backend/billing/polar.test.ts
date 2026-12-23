@@ -1,8 +1,8 @@
 import { spyOn } from "bun:test";
+import { createHmac } from "node:crypto";
 import { beforeEach, describe, expect, it } from "@teak/effect-test";
 import { POLAR_PLAN_IDS } from "@teak/shared/polarPlans";
 import { Effect } from "effect";
-import { Webhook } from "standardwebhooks";
 import { cardEntitlement } from "../account/profile";
 import { createApp } from "../app";
 import type { Env } from "../env";
@@ -129,6 +129,12 @@ const subscription = (modifiedAt: string, status = "active") => ({
 
 let messages = 0;
 
+/** Signs as Polar does (Standard Webhooks), with the secret's own bytes. */
+const sign = (secret: string, id: string, at: Date, body: string) =>
+  `v1,${createHmac("sha256", secret)
+    .update(`${id}.${Math.floor(at.getTime() / 1000)}.${body}`)
+    .digest("base64")}`;
+
 const deliver = Effect.fnUntraced(function* (
   payload: unknown,
   {
@@ -146,7 +152,7 @@ const deliver = Effect.fnUntraced(function* (
         headers: {
           "webhook-id": id,
           "webhook-timestamp": String(Math.floor(at.getTime() / 1000)),
-          "webhook-signature": new Webhook(btoa(secret)).sign(id, at, body),
+          "webhook-signature": sign(secret, id, at, body),
         },
         body,
       }),

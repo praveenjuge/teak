@@ -1,6 +1,6 @@
 {
   "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
-  "extends": ["ultracite/biome/core", "ultracite/biome/react"],
+  "extends": ["./scripts/lint/biome-base.jsonc"],
   "files": {
     // .claude/skills links to .agents/skills. Biome follows the link but not
     // the .gitignore entries for the upstream skills under .agents/skills.
@@ -439,7 +439,7 @@
       }
     }
   ],
-  // Ultracite 8 turns on Markdown formatting. Its table padding rewrites every
+  // The Markdown formatter stays off. Its table padding rewrites every
   // table in the docs and agent guides, and the vendored skills come back
   // unformatted on every `skills` update.
   "markdown": {
@@ -458,7 +458,7 @@
         "noIncrementDecrement": "off",
         "useAtIndex": "off",
         "useErrorCause": "off",
-        // Ultracite 8 rules that would rewrite most files in the repo for no
+        // Base rules that would rewrite most files in the repo for no
         // behavior change: separated `import type` lines (keep inline
         // `type` specifiers), a `u` flag on every regex (an unsafe fix that
         // changes what some patterns match), and names on every capture group.
