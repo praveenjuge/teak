@@ -55,13 +55,10 @@
     {
       "path": "./scripts/lint/no-promise-code.grit",
       "includes": [
-        "*.{ts,tsx,mts,cts,astro}",
+        "*.{ts,tsx,mts,cts}",
         ".agents/**",
-        "apps/android/scripts/**",
-        "apps/apple/scripts/**",
         "apps/cli/**",
         "apps/core-worker/**",
-        "apps/docs/**",
         "apps/extension/**",
         "apps/raycast/**",
         "apps/web/**",
@@ -430,6 +427,28 @@
                   {
                     "group": ["effect", "effect/**", "@effect/**"],
                     "message": "Content scripts stay plain TypeScript; keep Effect in the background and popup."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      // What these reach through other workspaces is checked in
+      // scripts/repo/effect-free-apps.test.ts.
+      "includes": ["apps/android/**", "apps/apple/**", "apps/docs/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["effect", "effect/**", "@effect/**"],
+                    "message": "The website and the Apple and Android apps stay free of Effect; write plain TypeScript."
                   }
                 ]
               }

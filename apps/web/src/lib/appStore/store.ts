@@ -379,7 +379,8 @@ export class AppStore {
     );
   }
 
-  private now() {
+  /** The time, by the clock the store was opened with. */
+  now() {
     return this.parts.clock.currentTimeMillisUnsafe();
   }
 

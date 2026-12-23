@@ -5,12 +5,13 @@
  * Blume would skip fails here instead, so it never silently drops out of the
  * discovery index.
  */
+import { existsSync } from "node:fs";
+import { cp, mkdir, readdir, readFile, rename, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { runScript, ScriptFailure } from "@teak/scripts/lib/runtime";
 import { collectSkills } from "blume/ai/skills.ts";
-import { Console, Effect, FileSystem } from "effect";
 import { validatePublicSkill } from "../lib/agentSkills";
+import { runScript } from "./run-script";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const sourceDir = join(root, "../../.agents/skills");
@@ -19,29 +20,26 @@ const outDir = join(root, ".generated/agent-skills");
 export const PUBLIC_SKILLS = ["teak"] as const;
 
 /** Why Blume wouldn't publish each of `names` from `skillsDir`; empty when it would. */
-export const checkPublicSkills = Effect.fn("checkPublicSkills")(function* (
+export async function checkPublicSkills(
   skillsDir: string,
   names: readonly string[]
-) {
-  const fs = yield* FileSystem.FileSystem;
-  const errors = (yield* Effect.forEach(names, (name) => {
-    const dir = join(skillsDir, name);
-    return Effect.all([
-      fs.readFileString(join(dir, "SKILL.md")),
-      fs.readDirectory(dir),
-    ]).pipe(
-      Effect.map(
-        ([markdown, files]) => validatePublicSkill(name, markdown, files).errors
-      ),
-      Effect.orElseSucceed(() => [`${name}/SKILL.md is missing.`])
-    );
-  })).flat();
+): Promise<string[]> {
+  const checks = await Promise.all(
+    names.map(async (name) => {
+      const dir = join(skillsDir, name);
+      try {
+        const markdown = await readFile(join(dir, "SKILL.md"), "utf8");
+        return validatePublicSkill(name, markdown, await readdir(dir)).errors;
+      } catch {
+        return [`${name}/SKILL.md is missing.`];
+      }
+    })
+  );
+  const errors = checks.flat();
   if (errors.length > 0) {
     return errors;
   }
-  const { skills, warnings } = yield* Effect.promise(() =>
-    collectSkills(skillsDir)
-  );
+  const { skills, warnings } = await collectSkills(skillsDir);
   const published = new Set(skills.map((skill) => skill.name));
   return [
     ...warnings,
@@ -49,40 +47,39 @@ export const checkPublicSkills = Effect.fn("checkPublicSkills")(function* (
       .filter((name) => !published.has(name))
       .map((name) => `Blume would not publish ${name}.`),
   ];
-});
+}
 
 // Turbo runs the docs typecheck and build at once, and both generate. Copy
 // into a staging directory and swap it in, so neither run reads or deletes a
 // half-copied one; a run that loses the swap keeps the other's copy of the
 // same files.
-const generate = Effect.fn("generateSkills")(function* () {
-  const fs = yield* FileSystem.FileSystem;
+async function generate(): Promise<void> {
   const staging = `${outDir}.tmp-${process.pid}`;
-  const discard = fs.remove(staging, { force: true, recursive: true });
-  yield* discard;
-  yield* fs.makeDirectory(staging, { recursive: true });
+  const discard = () => rm(staging, { force: true, recursive: true });
+  await discard();
+  await mkdir(staging, { recursive: true });
   for (const skill of PUBLIC_SKILLS) {
-    yield* fs.copy(join(sourceDir, skill), join(staging, skill));
+    await cp(join(sourceDir, skill), join(staging, skill), { recursive: true });
   }
-  const errors = yield* checkPublicSkills(staging, PUBLIC_SKILLS);
+  const errors = await checkPublicSkills(staging, PUBLIC_SKILLS);
   if (errors.length > 0) {
-    yield* discard;
-    return yield* new ScriptFailure({
-      message: ["Public skills can't be published:", ...errors].join("\n  "),
-    });
+    await discard();
+    throw new Error(
+      ["Public skills can't be published:", ...errors].join("\n  ")
+    );
   }
-  yield* fs.remove(outDir, { force: true, recursive: true });
-  yield* fs.rename(staging, outDir).pipe(
-    Effect.catch((error) =>
-      discard.pipe(
-        Effect.andThen(fs.exists(join(outDir, PUBLIC_SKILLS[0], "SKILL.md"))),
-        Effect.flatMap((theirs) => (theirs ? Effect.void : Effect.fail(error)))
-      )
-    )
-  );
-  yield* Console.log(`Copied ${PUBLIC_SKILLS.join(", ")} to ${outDir}`);
-});
+  await rm(outDir, { force: true, recursive: true });
+  try {
+    await rename(staging, outDir);
+  } catch (error) {
+    await discard();
+    if (!existsSync(join(outDir, PUBLIC_SKILLS[0], "SKILL.md"))) {
+      throw error;
+    }
+  }
+  console.log(`Copied ${PUBLIC_SKILLS.join(", ")} to ${outDir}`);
+}
 
 if (import.meta.main) {
-  runScript(generate());
+  await runScript(generate);
 }

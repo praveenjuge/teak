@@ -32,10 +32,13 @@ describe("cardsSearchState", () => {
   });
 
   it("adds style/hue/hex/keyword filters on Enter", () => {
-    const next = applyEnterToCardsSearchState({
-      ...baseState(),
-      searchQuery: "vintage violet 663399 focus",
-    });
+    const next = applyEnterToCardsSearchState(
+      {
+        ...baseState(),
+        searchQuery: "vintage violet 663399 focus",
+      },
+      { now: new Date() }
+    );
 
     expect(next.styleFilters).toEqual(["vintage"]);
     expect(next.hueFilters).toEqual(["purple"]);
@@ -173,11 +176,14 @@ describe("the order a list is asked for", () => {
 
 describe("search qualifiers in the controller", () => {
   it("turns qualifiers and phrases into chips on Enter, written canonically", () => {
-    const next = applyEnterToCardsSearchState({
-      ...baseState(),
-      searchQuery:
-        'SITE:www.GitHub.com #Design "Design System" type:links notes #fff',
-    });
+    const next = applyEnterToCardsSearchState(
+      {
+        ...baseState(),
+        searchQuery:
+          'SITE:www.GitHub.com #Design "Design System" type:links notes #fff',
+      },
+      { now: new Date() }
+    );
     expect(next.qualifierChips).toEqual([
       "site:github.com",
       "tag:design",
@@ -192,10 +198,13 @@ describe("search qualifiers in the controller", () => {
   });
 
   it("keeps quotes inside a phrase chip", () => {
-    const next = applyEnterToCardsSearchState({
-      ...baseState(),
-      searchQuery: '"say \\"hi\\""',
-    });
+    const next = applyEnterToCardsSearchState(
+      {
+        ...baseState(),
+        searchQuery: '"say \\"hi\\""',
+      },
+      { now: new Date() }
+    );
     expect(next.keywordTags).toEqual(['"say \\"hi\\""']);
     expect(
       parseSearchQuery(buildCardsSearchQueryArgs(next).searchQuery ?? "")
@@ -204,11 +213,14 @@ describe("search qualifiers in the controller", () => {
   });
 
   it("does not repeat a chip already there", () => {
-    const next = applyEnterToCardsSearchState({
-      ...baseState(),
-      qualifierChips: ["tag:design"],
-      searchQuery: "tag:DESIGN folder:Inbox",
-    });
+    const next = applyEnterToCardsSearchState(
+      {
+        ...baseState(),
+        qualifierChips: ["tag:design"],
+        searchQuery: "tag:DESIGN folder:Inbox",
+      },
+      { now: new Date() }
+    );
     expect(next.qualifierChips).toEqual(["tag:design", "folder:Inbox"]);
   });
 
@@ -248,10 +260,13 @@ describe("search qualifiers in the controller", () => {
   it("a URL and typing give the same chips, and the URL keeps its order", () => {
     const query = "verify-navx -heron";
     const fromUrl = cardsSearchStateFromQuery(query);
-    const typed = applyEnterToCardsSearchState({
-      ...baseState(),
-      searchQuery: query,
-    });
+    const typed = applyEnterToCardsSearchState(
+      {
+        ...baseState(),
+        searchQuery: query,
+      },
+      { now: new Date() }
+    );
     expect(fromUrl.keywordTags).toEqual(["verify-navx", "-heron"]);
     expect(typed.keywordTags).toEqual(fromUrl.keywordTags);
     expect(fromUrl.searchQuery).toBe("");
@@ -271,7 +286,9 @@ describe("search qualifiers in the controller", () => {
     );
     expect(
       isSameSearch(
-        buildCardsSearchTerms(applyEnterToCardsSearchState(typing)),
+        buildCardsSearchTerms(
+          applyEnterToCardsSearchState(typing, { now: new Date() })
+        ),
         terms
       )
     ).toBe(true);
@@ -290,18 +307,23 @@ describe("search qualifiers in the controller", () => {
     expect(parseSearchQuery(terms).canonical).toBe("tag:fonts tag:type");
     expect(
       isSameSearch(
-        buildCardsSearchTerms(applyEnterToCardsSearchState(typing)),
+        buildCardsSearchTerms(
+          applyEnterToCardsSearchState(typing, { now: new Date() })
+        ),
         terms
       )
     ).toBe(true);
   });
 
   it("a lone OR group stays one search after Enter", () => {
-    const entered = applyEnterToCardsSearchState({
-      ...baseState(),
-      qualifierChips: ["tag:x"],
-      searchQuery: "tag:fonts OR tag:type",
-    });
+    const entered = applyEnterToCardsSearchState(
+      {
+        ...baseState(),
+        qualifierChips: ["tag:x"],
+        searchQuery: "tag:fonts OR tag:type",
+      },
+      { now: new Date() }
+    );
     expect(entered.keywordTags).toEqual(["(tag:fonts OR tag:type)"]);
     expect(parseSearchQuery(buildCardsSearchTerms(entered)).canonical).toBe(
       "tag:x (tag:fonts OR tag:type)"

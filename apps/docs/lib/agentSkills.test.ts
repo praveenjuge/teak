@@ -8,8 +8,6 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { ScriptServices } from "@teak/scripts/lib/runtime";
-import { Effect } from "effect";
 import { checkPublicSkills, PUBLIC_SKILLS } from "../scripts/generate-skills";
 import { SKILL_DESCRIPTION_MAX, validatePublicSkill } from "./agentSkills";
 
@@ -105,19 +103,14 @@ describe("checkPublicSkills", () => {
     return dir;
   };
 
-  const check = (dir: string, names: readonly string[]) =>
-    Effect.runPromise(
-      checkPublicSkills(dir, names).pipe(Effect.provide(ScriptServices))
-    );
-
   test("a broken or missing skill fails before Blume can skip it", async () => {
     expect(
-      await check(
+      await checkPublicSkills(
         skillsDir({ "teak/SKILL.md": skill("name: other\ndescription: x") }),
         ["teak"]
       )
     ).toEqual(['teak/SKILL.md names itself "other", not "teak".']);
-    expect(await check(skillsDir({}), ["teak"])).toEqual([
+    expect(await checkPublicSkills(skillsDir({}), ["teak"])).toEqual([
       "teak/SKILL.md is missing.",
     ]);
   });

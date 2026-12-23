@@ -2,9 +2,9 @@ import { describe, expect, test } from "bun:test";
 import type { PublicApiOperationCall } from "@teak/api/contract";
 import { TEAK_V1_TOOLS } from "@teak/api/mcp/catalog";
 import { it } from "@teak/effect-test";
-import { Effect } from "effect";
+import { Effect, Result } from "effect";
 import {
-  normalizeTagsToolInput,
+  checkTagsToolInput,
   registerTeakWebMcpTools,
   WEBMCP_CATALOG_TOOL_NAMES,
   WEBMCP_TAGS_TOOL_NAME,
@@ -210,26 +210,28 @@ describe("webmcp tools from the MCP catalog", () => {
 
 describe("webmcp tag tool", () => {
   test("trims the card id and cleans tag lists", () => {
-    expect(
-      normalizeTagsToolInput({ add: [" a ", ""], cardId: "  abc  " })
-    ).toEqual({ add: ["a"], cardId: "abc", remove: [] });
+    expect(checkTagsToolInput({ add: [" a ", ""], cardId: "  abc  " })).toEqual(
+      Result.succeed({ add: ["a"], cardId: "abc", remove: [] })
+    );
   });
 
+  const refusal = (input: unknown) =>
+    Result.match(checkTagsToolInput(input), {
+      onFailure: ({ message }) => message,
+      onSuccess: () => undefined,
+    });
+
   test("rejects empty edits, overlapping lists and malformed fields", () => {
-    expect(() => normalizeTagsToolInput({ cardId: "abc" })).toThrow(
+    expect(refusal({ cardId: "abc" })).toMatch(/add.*remove|empty/i);
+    expect(refusal({ add: [], cardId: "abc", remove: [] })).toMatch(
       /add.*remove|empty/i
     );
-    expect(() =>
-      normalizeTagsToolInput({ add: [], cardId: "abc", remove: [] })
-    ).toThrow(/add.*remove|empty/i);
-    expect(() =>
-      normalizeTagsToolInput({ add: ["Work"], cardId: "abc", remove: ["work"] })
-    ).toThrow(/both/i);
-    expect(() => normalizeTagsToolInput({ add: ["a"] })).toThrow(/"cardId"/);
-    expect(() => normalizeTagsToolInput({ add: "a", cardId: "abc" })).toThrow(
-      /"add"/
+    expect(refusal({ add: ["Work"], cardId: "abc", remove: ["work"] })).toMatch(
+      /both/i
     );
-    expect(() => normalizeTagsToolInput(null)).toThrow(/object/);
+    expect(refusal({ add: ["a"] })).toMatch(/"cardId"/);
+    expect(refusal({ add: "a", cardId: "abc" })).toMatch(/"add"/);
+    expect(refusal(null)).toMatch(/object/);
   });
 
   it.live("edits tags with the app's bulk edit and reads the card back", () =>

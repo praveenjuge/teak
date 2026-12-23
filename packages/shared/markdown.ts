@@ -1,10 +1,15 @@
 import { Data, Result } from "effect";
+import {
+  MARKDOWN_CONTENT_TOO_LARGE_MESSAGE,
+  MARKDOWN_INVALID_UTF8_MESSAGE,
+} from "./markdownMessages";
+
+export {
+  MARKDOWN_CONTENT_TOO_LARGE_MESSAGE,
+  MARKDOWN_INVALID_UTF8_MESSAGE,
+} from "./markdownMessages";
 
 export const MARKDOWN_CONTENT_MAX_BYTES = 512 * 1024;
-export const MARKDOWN_CONTENT_TOO_LARGE_MESSAGE =
-  "Text card content must not exceed 512 KiB when encoded as UTF-8.";
-export const MARKDOWN_INVALID_UTF8_MESSAGE =
-  "Markdown uploads must contain valid UTF-8 text.";
 
 export const MARKDOWN_ERROR_CODES = {
   CONTENT_TOO_LARGE: "CONTENT_TOO_LARGE",

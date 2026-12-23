@@ -1,4 +1,4 @@
-import { buildPublicApiOpenApi } from "@teak/api/openapi/document";
+import openApi from "@teak/api/openapi.json";
 import { resolveTeakDevApiUrl } from "@teak/shared/devUrls";
 import {
   ORGANIZATION_LOGO,
@@ -190,7 +190,7 @@ export default defineConfig({
     { from: "/docs/skills", to: "/docs/ai-agents", status: 301 },
     { from: "/changelog/09-*", to: "/changelog/september-2026", status: 301 },
     { from: "/authors/*", to: "/blog", status: 301 },
-    ...legacyReferenceRedirects(buildPublicApiOpenApi()),
+    ...legacyReferenceRedirects(openApi),
   ],
   markdown: {
     externalLinks: true,

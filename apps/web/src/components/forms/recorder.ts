@@ -1,6 +1,6 @@
 import { captureEvent } from "@teak/shared/analytics";
 import { captureClientException } from "@teak/shared/clientTelemetry";
-import { Effect, Fiber, Option, Stream } from "effect";
+import { Clock, Effect, Fiber, Option, Stream } from "effect";
 import * as Atom from "effect/reactivity/Atom";
 import { toast } from "@/components/ui/toast";
 import { dataOf } from "@/lib/appStore/store";
@@ -191,11 +191,12 @@ const save = Effect.gen(function* () {
     via: "recording",
   });
   const { uploadFile } = yield* fileUploads;
+  const now = yield* Clock.currentTimeMillis;
   yield* uploadFile(
-    new File([blob], `recording_${Date.now()}.${extension}`, {
+    new File([blob], `recording_${now}.${extension}`, {
       type: blob.type,
     }),
-    { additionalMetadata: { recordingTimestamp: Date.now() }, content: "" }
+    { additionalMetadata: { recordingTimestamp: now }, content: "" }
   ).pipe(
     Effect.flatMap((result) => {
       if (result.success) {
@@ -310,10 +311,11 @@ export const downloadRecording = Effect.gen(function* () {
   if (!unsaved) {
     return;
   }
+  const now = yield* Clock.currentTimeMillis;
   const url = URL.createObjectURL(unsaved.blob);
   const link = document.createElement("a");
   link.href = url;
-  link.download = `recording_${Date.now()}.${unsaved.extension}`;
+  link.download = `recording_${now}.${unsaved.extension}`;
   document.body.appendChild(link);
   link.click();
   link.remove();

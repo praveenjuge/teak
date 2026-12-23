@@ -1,8 +1,13 @@
 import { writeFileSync } from "node:fs";
 import path from "node:path";
-import { Effect } from "effect";
+import { Data, Effect } from "effect";
 import type { Plugin, Rolldown } from "vite";
 import type { ClientBuild } from "../src/server/clientFiles.ts";
+
+class BrowserBuildMissing extends Data.TaggedError("BrowserBuildMissing") {
+  override readonly message =
+    "The browser's build has to run before the Worker's.";
+}
 
 const ENTRY = "src/client.ts";
 const VIRTUAL = "virtual:teak-client";
@@ -97,10 +102,11 @@ export function clientFilesPlugin(): Plugin {
           modules: { [ENTRY]: ["/@vite/client"] },
         } satisfies ClientBuild)}`;
       }
-      if (!built) {
-        throw new Error("The browser's build has to run before the Worker's.");
-      }
-      return `export default ${JSON.stringify(built)}`;
+      return Effect.runPromise(
+        built
+          ? Effect.succeed(`export default ${JSON.stringify(built)}`)
+          : Effect.fail(new BrowserBuildMissing())
+      );
     },
   };
 }

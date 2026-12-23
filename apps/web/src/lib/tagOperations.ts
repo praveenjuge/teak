@@ -6,7 +6,7 @@ import * as UiAtom from "effect/ui/UiAtom";
 import { toast } from "@/components/ui/toast";
 import { v1Mutation } from "./appQueries";
 import { dataOf } from "./appStore/store";
-import { detached, queryAtom, writer } from "./appStore/ui";
+import { detached, queryAtom, storeTime, writer } from "./appStore/ui";
 import { currentTranslations } from "./i18n";
 import { tagQueries } from "./queries/tags";
 import { after, fire, runInScope } from "./scoped";
@@ -49,7 +49,7 @@ const unstalled = (get: Atom.AtomContext, operation: TagOperationView) => {
     return operation;
   }
   recheck(get, RECHECK_MS);
-  return isTagOperationStalled(operation)
+  return isTagOperationStalled(operation, storeTime(get))
     ? { ...operation, status: "failed" as const }
     : operation;
 };
@@ -61,7 +61,7 @@ export const shownLatestAtom = Atom.readable((get) => {
     return null;
   }
   if (latest.status === "completed" && latest.completedAt !== null) {
-    const left = latest.completedAt + TAG_OPERATION_OVERLAY_MS - Date.now();
+    const left = latest.completedAt + TAG_OPERATION_OVERLAY_MS - storeTime(get);
     if (left < 0) {
       return null;
     }
@@ -84,7 +84,11 @@ export const TagItems = UiAtom.share(
   Atom.readable((get) => {
     const summary = dataOf(get(summaryAtom));
     return summary
-      ? applyTagOperationToSummary(summary.items, get(shownLatestAtom))
+      ? applyTagOperationToSummary(
+          summary.items,
+          get(shownLatestAtom),
+          storeTime(get)
+        )
       : undefined;
   }),
   { name: "TagItems" }

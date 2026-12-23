@@ -2,7 +2,7 @@
  * What a file is, how big it may be and what its preview says. Apart from `fileFormats.ts`
  * because the SDK's declarations ship these types without `effect`.
  */
-import { FILES_UPLOAD_MAX_BYTES } from "./files/storage";
+import { FILES_UPLOAD_MAX_BYTES } from "./files/limits";
 
 export const MAX_FILE_SIZE = FILES_UPLOAD_MAX_BYTES;
 

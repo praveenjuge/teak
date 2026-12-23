@@ -4,7 +4,6 @@ import { getCollection, render } from "astro:content";
 import data from "blume:data";
 import Icon from "blume/components/Icon.astro";
 import { getBlumeCollection } from "blume/runtime";
-import { Effect } from "effect";
 import ChangelogBody from "../components/ChangelogBody.astro";
 import MarketingLayout from "../layouts/MarketingLayout.astro";
 
@@ -27,22 +26,16 @@ const routeByEntry = new Map(
   ])
 );
 
-const renderedEntries = await Effect.runPromise(
-  Effect.forEach(
-    entries,
-    (entry: DocsEntry) =>
-      Effect.promise<Awaited<ReturnType<typeof render>>>(() =>
-        render(entry)
-      ).pipe(
-        Effect.map(({ Content }) => ({
-          entry,
-          Content,
-          href: routeByEntry.get(entry.id),
-          id: entry.data.title.toLowerCase().replaceAll(/\s+/g, "-"),
-        }))
-      ),
-    { concurrency: "unbounded" }
-  )
+const renderedEntries = await Promise.all(
+  entries.map(async (entry: DocsEntry) => {
+    const { Content } = await render(entry);
+    return {
+      entry,
+      Content,
+      href: routeByEntry.get(entry.id),
+      id: entry.data.title.toLowerCase().replaceAll(/\s+/g, "-"),
+    };
+  })
 );
 
 const years: { months: { id: string; month: string }[]; year: string }[] = [];

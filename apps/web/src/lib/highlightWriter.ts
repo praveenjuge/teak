@@ -63,7 +63,7 @@ const createHighlightMutation = v1Mutation("createHighlight", {
               {
                 cardId: params.cardId,
                 id: optimisticHighlightId({ end, start }),
-                now: Date.now(),
+                now: client.now(),
               }
             ).list,
           }

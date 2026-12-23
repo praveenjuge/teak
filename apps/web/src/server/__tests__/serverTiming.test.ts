@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { it, TestClock } from "@teak/effect-test";
 import { Effect } from "effect";
 import { ServerTimings, timed } from "../serverTiming";
 
@@ -24,13 +25,21 @@ describe("ServerTimings", () => {
     ]);
   });
 
-  test("measures from a mark", () => {
-    const timings = new ServerTimings(Date.now() - 50);
-    timings.since("app", "start");
-    timings.since("never", "missing");
-    expect(timings.entries).toHaveLength(1);
-    expect(timings.entries[0]?.dur).toBeGreaterThanOrEqual(50);
-  });
+  it.effect("measures from a mark", () =>
+    Effect.gen(function* () {
+      const timings = new ServerTimings(0);
+      yield* TestClock.adjust(20);
+      yield* timings.mark("authed");
+      yield* TestClock.adjust(30);
+      yield* timings.since("app", "start");
+      yield* timings.since("loaders", "authed");
+      yield* timings.since("never", "missing");
+      expect(timings.entries).toEqual([
+        { dur: 50, name: "app" },
+        { dur: 30, name: "loaders" },
+      ]);
+    })
+  );
 
   test("escapes quotes and drops control characters in a description", () => {
     const timings = new ServerTimings(0);

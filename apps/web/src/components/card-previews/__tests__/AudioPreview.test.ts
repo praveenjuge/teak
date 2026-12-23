@@ -30,7 +30,7 @@ it.live(
         fileUrl: "https://files.teakvault.com/cards/original.webm",
         aiTranscript: "<spoken>",
       } as ClientCard;
-      try {
+      yield* Effect.gen(function* () {
         yield* act(() => root.show(Preview({ card })));
         const audio = container.querySelector("audio") as HTMLAudioElement;
         const seek = container.querySelector("input") as HTMLInputElement;
@@ -79,9 +79,13 @@ it.live(
         expect(
           container.querySelector('[role="status"]')?.textContent
         ).toContain("couldn't be loaded");
-      } finally {
-        yield* act(() => root.close());
-        container.remove();
-      }
+      }).pipe(
+        Effect.ensuring(
+          Effect.gen(function* () {
+            yield* act(() => root.close());
+            container.remove();
+          })
+        )
+      );
     })
 );

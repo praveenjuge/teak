@@ -1,7 +1,7 @@
 import {
   MARKDOWN_CONTENT_TOO_LARGE_MESSAGE,
   MARKDOWN_INVALID_UTF8_MESSAGE,
-} from "./markdown";
+} from "./markdownMessages";
 
 export const SIGNUPS_PAUSED_MESSAGE =
   "New sign-ups are paused right now. Please try again later.";

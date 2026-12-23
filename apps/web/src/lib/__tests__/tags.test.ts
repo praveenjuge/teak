@@ -32,9 +32,11 @@ const operation = (
   ...overrides,
 });
 
+const NOW = 1_000_000;
+
 describe("applyTagOperationToSummary", () => {
   test("a rename moves the count to the new name, re-sorted, as typed", () => {
-    expect(applyTagOperationToSummary(items, operation())).toEqual([
+    expect(applyTagOperationToSummary(items, operation(), NOW)).toEqual([
       { name: "design systems", count: 5, label: "Design Systems" },
       { name: "web", count: 3 },
       { name: "ux", count: 2 },
@@ -45,7 +47,8 @@ describe("applyTagOperationToSummary", () => {
     expect(
       applyTagOperationToSummary(
         items,
-        operation({ kind: "merge", from: "ux", to: "web" })
+        operation({ kind: "merge", from: "ux", to: "web" }),
+        NOW
       )
     ).toEqual([
       { name: "design", count: 5 },
@@ -57,41 +60,41 @@ describe("applyTagOperationToSummary", () => {
     expect(
       applyTagOperationToSummary(
         items,
-        operation({ kind: "delete", from: "web", to: undefined })
+        operation({ kind: "delete", from: "web", to: undefined }),
+        NOW
       ).map((item) => item.name)
     ).toEqual(["design", "ux"]);
   });
 
   test("leaves the list alone once the counts have caught up, or after a failure", () => {
-    const now = 1_000_000;
     expect(
       applyTagOperationToSummary(
         items,
         operation({
           status: "completed",
-          completedAt: now - TAG_OPERATION_OVERLAY_MS - 1,
+          completedAt: NOW - TAG_OPERATION_OVERLAY_MS - 1,
         }),
-        now
+        NOW
       )
     ).toEqual(items);
     expect(
-      applyTagOperationToSummary(items, operation({ status: "failed" }))
+      applyTagOperationToSummary(items, operation({ status: "failed" }), NOW)
     ).toEqual(items);
     expect(
       applyTagOperationToSummary(
         items,
-        operation({ updatedAt: now - 121_000 }),
-        now
+        operation({ updatedAt: NOW - 121_000 }),
+        NOW
       )
     ).toEqual(items);
     expect(
-      applyTagOperationToSummary(items, operation({ from: "missing" }))
+      applyTagOperationToSummary(items, operation({ from: "missing" }), NOW)
     ).toEqual(items);
   });
 
   test("a rename that only changes the case shows the new casing", () => {
     expect(
-      applyTagOperationToSummary(items, operation({ to: "Design" }))
+      applyTagOperationToSummary(items, operation({ to: "Design" }), NOW)
     ).toEqual([
       { name: "design", count: 5, label: "Design" },
       { name: "web", count: 3 },
@@ -100,7 +103,8 @@ describe("applyTagOperationToSummary", () => {
     expect(
       applyTagOperationToSummary(
         items,
-        operation({ kind: "merge", to: "Design" })
+        operation({ kind: "merge", to: "Design" }),
+        NOW
       )
     ).toEqual(items);
   });

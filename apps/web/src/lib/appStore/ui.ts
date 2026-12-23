@@ -32,6 +32,10 @@ export class StoreService extends Context.Service<StoreService, AppStore>()(
 /** What the app gives an Effect that reads its Atoms or writes to its store. */
 export type AppServices = AtomRegistry.AtomRegistry | StoreService;
 
+/** The time by the store's clock; 0 with no store, when nothing has a time. */
+export const storeTime = (get: <A>(atom: Atom.Atom<A>) => A): number =>
+  get(appStoreAtom)?.now() ?? 0;
+
 interface Selecting<Data, Selected> {
   select?: (data: Data) => Selected;
 }

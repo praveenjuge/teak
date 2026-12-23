@@ -7,7 +7,7 @@ import {
   TokenRefreshError,
 } from "@workos/authkit-session";
 import { OauthException } from "@workos-inc/node";
-import { Effect } from "effect";
+import { Data, Effect } from "effect";
 import { Cookies } from "effect/http";
 import { currentRequest } from "./requestContext";
 
@@ -197,11 +197,15 @@ export const endSession = Effect.fn("web.endSession")(function* (
   return logoutUrl;
 });
 
+/** The app's API was read by code that runs outside a request. */
+class NoRequestSession extends Data.TaggedError("NoRequestSession") {
+  override readonly message = "No session: this code runs outside a request";
+}
+
 /** This request's session (`server.ts` opened it). */
-export const currentSession = (): RequestSession => {
+export const currentSession = Effect.suspend(() => {
   const session = currentRequest()?.session;
-  if (!session) {
-    throw new Error("No session: this code runs outside a request");
-  }
-  return session;
-};
+  return session
+    ? Effect.succeed(session)
+    : Effect.fail(new NoRequestSession());
+});

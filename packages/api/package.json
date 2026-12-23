@@ -3,10 +3,12 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./openapi.json": "./openapi.json",
     "./*": "./src/*.ts"
   },
   "scripts": {
     "generate": "bun scripts/generate-openapi.ts",
+    "generate:docs": "bun scripts/generate-docs-reference.ts",
     "test": "bun test __tests__ --dots",
     "typecheck": "effect-tsgo tsc --noEmit"
   },

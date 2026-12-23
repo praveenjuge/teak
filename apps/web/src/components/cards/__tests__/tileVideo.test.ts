@@ -1,6 +1,5 @@
 import { describe, expect, test } from "bun:test";
-
-const { scrubFrameIndex } = await import("../tileVideo");
+import { scrubFrameIndex } from "../tileVideo";
 
 describe("scrubFrameIndex", () => {
   test.each([

@@ -90,8 +90,8 @@ beforeEach(() =>
         toastMock.mockClear();
       }
       jest.useFakeTimers();
-      globalThis.fetch = mock(
-        async () => new Response(null, { status: 200 })
+      globalThis.fetch = mock(() =>
+        Promise.resolve(new Response(null, { status: 200 }))
       ) as unknown as typeof fetch;
       const container = document.createElement("div");
       document.body.append(container);

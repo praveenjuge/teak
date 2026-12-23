@@ -90,7 +90,7 @@ describe("makeFileUploads", () => {
         mockFetch.mockResolvedValue({
           headers: new Headers({ ETag: '"browser-etag"' }),
           ok: true,
-          json: async () => ({ storageId: "store_1" }),
+          json: () => Promise.resolve({ storageId: "store_1" }),
         });
         mockFinalizeUploadedCard.mockResolvedValue({
           success: true,
@@ -347,7 +347,7 @@ describe("makeFileUploads", () => {
           .mockResolvedValueOnce({ success: false, error: "failed" });
         mockFetch.mockResolvedValue({
           ok: true,
-          json: async () => ({ storageId: "store_1" }),
+          json: () => Promise.resolve({ storageId: "store_1" }),
         });
         mockFinalizeUploadedCard.mockResolvedValue({
           success: true,

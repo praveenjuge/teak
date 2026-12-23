@@ -98,7 +98,7 @@ const countWrite = (store: AppStore, kind: WriteKind, more: 1 | -1) =>
       epoch: writes[kind].epoch + 1,
       running: writes[kind].running + more,
     },
-    ...(kind === "all" && more < 0 ? { endedAt: Date.now() } : {}),
+    ...(kind === "all" && more < 0 ? { endedAt: store.now() } : {}),
   }));
 
 /**
@@ -132,11 +132,12 @@ export const writeState = (store: AppStore, queryKey: QueryKey): WriteState => {
     : all;
 };
 
-const pollWhileWorking = (query: Query, { registry }: AppStore) => {
+const pollWhileWorking = (query: Query, store: AppStore) => {
+  const { registry } = store;
   if (registry.get(liveAtom)) {
     return holdsWorkInProgress(query.state.data) ? LIVE_POLL_MS : false;
   }
-  return Date.now() - registry.get(writesAtom).endedAt < AFTER_WRITE_POLL_MS ||
+  return store.now() - registry.get(writesAtom).endedAt < AFTER_WRITE_POLL_MS ||
     holdsWorkInProgress(query.state.data)
     ? PROCESSING_POLL_MS
     : false;

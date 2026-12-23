@@ -306,7 +306,7 @@ export interface CardWriteChange {
   readonly answer?: ClientCard | null;
   readonly cardIds: readonly string[];
   /** The write's change to one card, as its optimistic update makes it. */
-  readonly edit?: (card: ClientCard) => ClientCard | null;
+  readonly edit?: (card: ClientCard, now: number) => ClientCard | null;
   /** The `Reactivity` keys of the other reads it touches (`readKeys.ts`). */
   readonly keys?: readonly string[];
 }
@@ -356,7 +356,8 @@ export const cardWrite = <Variables, Result>(
           continue;
         }
         const old = was.get(cardId);
-        const now = old && edit ? edit(old) : knownCard(store, cardId);
+        const now =
+          old && edit ? edit(old, store.now()) : knownCard(store, cardId);
         if (now !== undefined) {
           after.set(cardId, now);
         }

@@ -12,18 +12,27 @@ export const mockFetch = mock();
 
 const originalFetch = global.fetch;
 
+/** Calls a fake that answers now, throws, or answers a Promise. */
+const calling = (step: (...args: any[]) => any, args: unknown[]) =>
+  Effect.tryPromise({
+    try: () => Promise.try(step, ...args),
+    catch: (error) => error,
+  });
+
 export const answeringWith =
   (impl: (...args: any[]) => any) =>
-  async (...args: any[]): Promise<Response> => {
-    const answer = await impl(...args);
-    if (answer instanceof Response) {
-      return answer;
-    }
-    return new Response(null, {
-      headers: answer?.headers,
-      status: answer?.status ?? 200,
-    });
-  };
+  (...args: any[]): Promise<Response> =>
+    Effect.runPromise(
+      Effect.map(calling(impl, args), (answer) =>
+        answer instanceof Response
+          ? answer
+          : new Response(null, {
+              headers: answer?.headers,
+              status: answer?.status ?? 200,
+            })
+      )
+    );
+
 const originalImage = global.Image;
 const originalURL = global.URL;
 
@@ -94,10 +103,6 @@ export const viaPromises = <D extends object>(dependencies: D): any =>
     Object.entries(dependencies).map(([name, step]) => [
       name,
       (...args: unknown[]) =>
-        Effect.tryPromise({
-          try: async () =>
-            await (step as (...a: unknown[]) => unknown)(...args),
-          catch: (error) => error,
-        }),
+        calling(step as (...a: unknown[]) => unknown, args),
     ])
   );

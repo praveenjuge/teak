@@ -2,7 +2,7 @@ import type { V1Body } from "@teak/api/operations";
 import { captureEvent } from "@teak/shared/analytics";
 import { captureClientException } from "@teak/shared/clientTelemetry";
 import { toThumbnailMimeType } from "@teak/shared/thumbnails";
-import { Effect, Layer, Schema, Stream } from "effect";
+import { Clock, Data, Effect, Layer, Schema, Stream } from "effect";
 import { FetchHttpClient } from "effect/http";
 import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import * as Command from "effect/ui/Command";
@@ -165,6 +165,10 @@ export class RunAction extends Command.Service<RunAction>()("card/RunAction", {
   ).pipe(Layer.provide(CardRunners.layer));
 }
 
+class NoDownload extends Data.TaggedError("NoDownload") {
+  override readonly message = "This file isn't available to download";
+}
+
 export class Download extends Command.Service<Download>()("card/Download", {
   args: withCardId,
   success: Outcome,
@@ -179,11 +183,7 @@ export class Download extends Command.Service<Download>()("card/Download", {
           // the whole file in memory first.
           appCall("getCardFileUrl", { params: { cardId } }).pipe(
             Effect.flatMap(({ url }) =>
-              url
-                ? Effect.succeed(url)
-                : Effect.fail(
-                    new Error("This file isn't available to download")
-                  )
+              url ? Effect.succeed(url) : Effect.fail(new NoDownload())
             ),
             Effect.match({
               onFailure: (error) => {
@@ -300,10 +300,10 @@ const changeImage = Effect.gen(function* () {
       unknown
     >
   ) =>
-    change.pipe(
+    Effect.all([change, Clock.currentTimeMillis]).pipe(
       Effect.match({
         onFailure: refuse,
-        onSuccess: (made) => {
+        onSuccess: ([made, now]) => {
           toast.success(words().t("hooks.linkThumbnail")(said), {
             action: made
               ? {
@@ -311,9 +311,7 @@ const changeImage = Effect.gen(function* () {
                   onClick: () => fire(takeBack(cardId, made.changeId)),
                 }
               : undefined,
-            duration: made
-              ? Math.max(made.undoUntil - Date.now(), UNDO_MS)
-              : UNDO_MS,
+            duration: made ? Math.max(made.undoUntil - now, UNDO_MS) : UNDO_MS,
           });
         },
       }),

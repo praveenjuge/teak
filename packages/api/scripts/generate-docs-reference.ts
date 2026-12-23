@@ -1,24 +1,27 @@
+/**
+ * Writes what the docs site renders the API reference from: the OpenAPI
+ * document and the API guide's operation tables. The docs site's `generate`
+ * runs it, so apps/docs itself never imports the contract or Effect.
+ */
 import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
-import { buildPublicApiOpenApi } from "@teak/api/openapi/document";
-import { runScript } from "@teak/scripts/lib/runtime";
+import { BunRuntime, BunServices } from "@effect/platform-bun";
 import { Console, Effect, FileSystem, Option } from "effect";
+import { buildPublicApiOpenApi } from "../src/openapi/document";
 import {
   appOperationsTable,
   publicOperationsTable,
-} from "../lib/apiOperationTables";
+} from "../src/openapi/operationTables";
 
-const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-const generatedDir = join(root, ".generated");
-const outPath = join(generatedDir, "openapi.json");
+const DOCS = join(import.meta.dir, "../../../apps/docs");
+const outPath = join(DOCS, ".generated/openapi.json");
 // Inside the content root, which `<include>` requires; the underscore keeps
 // it off the site. Ignored by git.
-const tablesDir = join(root, "content/docs/(developers)/_generated");
+const tablesDir = join(DOCS, "content/docs/(developers)/_generated");
 
-export const buildSpecJson = (spec: unknown): string =>
+const buildSpecJson = (spec: unknown): string =>
   `${JSON.stringify(spec, null, 2)}\n`;
 
-export const writeIfChanged = Effect.fn("writeIfChanged")(function* (
+const writeIfChanged = Effect.fn("writeIfChanged")(function* (
   path: string,
   content: string
 ) {
@@ -56,5 +59,5 @@ const main = Effect.forEach(
 );
 
 if (import.meta.main) {
-  runScript(main);
+  BunRuntime.runMain(main.pipe(Effect.provide(BunServices.layer)));
 }

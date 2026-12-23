@@ -1,5 +1,5 @@
 import { readResponseTextWithinLimit } from "@teak/api/boundedResponse";
-import { type Cause, Effect, Fiber } from "effect";
+import { type Cause, Clock, Effect, Fiber } from "effect";
 
 const MAX_BROWSER_PREVIEW_BYTES = 1024 * 1024;
 const MAX_MEMORY_CACHE_BYTES = 4 * 1024 * 1024;
@@ -19,7 +19,7 @@ export interface FileTextPreviewRequest {
 
 interface CachedPreview {
   byteLength: number;
-  expiresAt: number;
+  isExpired: () => boolean;
   source: string;
 }
 
@@ -82,7 +82,7 @@ export const cachedFileTextPreview = (cacheKey: string): string | undefined => {
   if (!cached) {
     return;
   }
-  if (cached.expiresAt <= Date.now()) {
+  if (cached.isExpired()) {
     dropCacheEntry(cacheKey);
     return;
   }
@@ -91,12 +91,13 @@ export const cachedFileTextPreview = (cacheKey: string): string | undefined => {
   return cached.source;
 };
 
-const cachePreview = (cacheKey: string, source: string) => {
+const cachePreview = (cacheKey: string, source: string, clock: Clock.Clock) => {
   const byteLength = new TextEncoder().encode(source).byteLength;
   dropCacheEntry(cacheKey);
+  const expiresAt = clock.currentTimeMillisUnsafe() + PREVIEW_CACHE_TTL_MS;
   previewCache.set(cacheKey, {
     byteLength,
-    expiresAt: Date.now() + PREVIEW_CACHE_TTL_MS,
+    isExpired: () => expiresAt <= clock.currentTimeMillisUnsafe(),
     source,
   });
   previewCacheBytes += byteLength;
@@ -133,9 +134,9 @@ export const requestFileTextPreview = ({
       maxBytes,
     }).pipe(
       Effect.tap((source) =>
-        Effect.sync(() => {
+        Effect.map(Clock.Clock, (clock) => {
           if (source !== null) {
-            cachePreview(cacheKey, source);
+            cachePreview(cacheKey, source, clock);
           }
         })
       ),

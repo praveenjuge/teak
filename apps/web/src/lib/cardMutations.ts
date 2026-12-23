@@ -137,7 +137,7 @@ export const createNote = v1Write(
       const placeholder = addCaptureToSearchQueries(client, {
         content: note.content,
         id: crypto.randomUUID(),
-        now: Date.now(),
+        now: client.now(),
       });
       if (placeholder) {
         notePlaceholders.set(note, placeholder);
@@ -272,7 +272,7 @@ const FIELD_READS: Partial<Record<CardField, readonly string[]>> = {
 const fieldWrite = cardWrite((update: CardFieldUpdate, result?: unknown) => ({
   answer: answeredCard(result),
   cardIds: [update.cardId],
-  edit: (card) => cardAfterFieldUpdate(card, update, Date.now()) ?? card,
+  edit: (card, now) => cardAfterFieldUpdate(card, update, now) ?? card,
   keys: FIELD_READS[update.field],
 }));
 
@@ -407,12 +407,12 @@ const BULK_READS: Partial<Record<BulkUpdate["action"], readonly string[]>> = {
 export const bulkUpdateCards = v1Write("bulkCards", sendBulk, {
   invalidates: cardWrite((update: BulkUpdate) => ({
     cardIds: update.cardIds,
-    edit: (card) =>
+    edit: (card, now) =>
       applyBulkActionToCard(
         card,
         update.action,
         update.tags,
-        Date.now(),
+        now,
         update.folderId
           ? { folderId: update.folderId, fromFolderId: update.fromFolderId }
           : undefined
@@ -450,12 +450,12 @@ export const setCardFolders = v1Mutation("setCardFolders", {
       params: { cardId },
     }: V1Input<"setCardFolders">) => ({
       cardIds: [cardId],
-      edit: (card) => cardWithFolderIds(card, folderIds, Date.now()),
+      edit: (card, now) => cardWithFolderIds(card, folderIds, now),
       keys: FOLDER_READS,
     })
   ),
   optimistic: (client, { body: { folderIds }, params: { cardId } }) => {
-    const now = Date.now();
+    const now = client.now();
     updateCardInSearchQueries(client, cardId, (card) =>
       cardWithFolderIds(card, folderIds, now)
     );
@@ -469,15 +469,13 @@ export const addCardsToFolder = v1Mutation("addCardsToFolder", {
       params: { folderId },
     }: V1Input<"addCardsToFolder">) => ({
       cardIds,
-      edit: (card) =>
-        applyBulkActionToCard(card, "addToFolder", [], Date.now(), {
-          folderId,
-        }),
+      edit: (card, now) =>
+        applyBulkActionToCard(card, "addToFolder", [], now, { folderId }),
       keys: FOLDER_READS,
     })
   ),
   optimistic: (client, { body: { cardIds }, params: { folderId } }) => {
-    const now = Date.now();
+    const now = client.now();
     updateCardsInSearchQueries(client, new Set(cardIds), (card) =>
       applyBulkActionToCard(card, "addToFolder", [], now, { folderId })
     );

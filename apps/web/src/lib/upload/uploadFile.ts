@@ -5,7 +5,7 @@ import {
   MULTIPART_UPLOAD_THRESHOLD,
 } from "@teak/shared/constants";
 import { inferFileFormat, isGenericMimeType } from "@teak/shared/fileFormats";
-import { Cause, Effect, Exit, Option } from "effect";
+import { Cause, Data, Effect, Exit, Option } from "effect";
 import { FetchHttpClient } from "effect/http";
 import {
   type AdditionalFileMetadata,
@@ -32,15 +32,9 @@ export interface FileUploadError {
   message: string;
 }
 
-export class UploadRejected extends Error {
-  readonly code?: CardErrorCode;
-
-  constructor(error: FileUploadError) {
-    super(error.message);
-    this.name = "UploadRejected";
-    this.code = error.code;
-  }
-}
+export class UploadRejected extends Data.TaggedError("UploadRejected")<
+  Readonly<FileUploadError>
+> {}
 
 export interface UploadAndCreateCardArgs {
   additionalMetadata?: AdditionalFileMetadata;

@@ -27,7 +27,7 @@ describe("file upload initialization and multipart flow", () => {
 
   it.live("uploads large files as recorded resumable parts", () =>
     Effect.gen(function* () {
-      const prepareMultipartUpload = mock(async () => ({
+      const prepareMultipartUpload = mock(() => ({
         partSize: 8 * 1024 * 1024,
         partUrls: [
           { partNumber: 1, uploadUrl: "https://upload/1" },
@@ -37,8 +37,8 @@ describe("file upload initialization and multipart flow", () => {
         uploadedParts: [],
         uploadKey: "pending-large",
       }));
-      const recordMultipartPart = mock(async () => null);
-      const completeMultipartUpload = mock(async () => ({
+      const recordMultipartPart = mock(() => null);
+      const completeMultipartUpload = mock(() => ({
         etag: '"complete-etag"',
         size: 9 * 1024 * 1024,
         uploadKey: "pending-large",
@@ -90,15 +90,15 @@ describe("file upload initialization and multipart flow", () => {
 
   it.live("resumes by uploading and recording only missing parts", () =>
     Effect.gen(function* () {
-      const prepareMultipartUpload = mock(async () => ({
+      const prepareMultipartUpload = mock(() => ({
         partSize: 8 * 1024 * 1024,
         partUrls: [{ partNumber: 2, uploadUrl: "https://upload/2" }],
         sessionId: "session-resumed",
         uploadedParts: [1],
         uploadKey: "pending-resumed",
       }));
-      const recordMultipartPart = mock(async () => null);
-      const completeMultipartUpload = mock(async () => ({
+      const recordMultipartPart = mock(() => null);
+      const completeMultipartUpload = mock(() => ({
         etag: '"resumed-etag"',
         size: 9 * 1024 * 1024,
         uploadKey: "pending-resumed",

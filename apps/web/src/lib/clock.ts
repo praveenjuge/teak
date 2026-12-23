@@ -1,4 +1,4 @@
-import { Effect, Schedule, Stream } from "effect";
+import { Clock, Effect, Schedule, Stream } from "effect";
 import * as Subscription from "effect/ui/Subscription";
 
 /**
@@ -8,7 +8,7 @@ import * as Subscription from "effect/ui/Subscription";
  */
 export const clock = <Msg>(message: (now: number) => Msg, every?: number) =>
   Subscription.make("clock", every ?? null, (interval) => {
-    const now = Effect.sync(() => message(Date.now()));
+    const now = Effect.map(Clock.currentTimeMillis, message);
     return interval === null
       ? Stream.fromEffect(now)
       : Stream.fromEffectSchedule(now, Schedule.spaced(interval));

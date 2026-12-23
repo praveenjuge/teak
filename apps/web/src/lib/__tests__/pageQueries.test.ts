@@ -1,7 +1,8 @@
 import { afterEach, expect, test } from "bun:test";
 import type { Id } from "@teak/api/appApi/model";
 import { it } from "@teak/effect-test";
-import { Effect, Fiber } from "effect";
+import { Deferred, Effect, Fiber } from "effect";
+import { workerTransport } from "@/__tests__/helpers/testDoubles";
 import { setWorkerTransport } from "../appApi";
 import { makeAppStore } from "../appQueryClient";
 import { firstLoadQueries, readsPages } from "../firstLoadQueries";
@@ -24,8 +25,6 @@ afterEach(() => {
   setWorkerTransport(null);
   process.env.VITE_PUBLIC_API_URL = previousApiUrl;
 });
-
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 it.live(
   "the library server fetches cards and profile without sidebar or setup reads",
@@ -91,28 +90,31 @@ it.live(
     Effect.gen(function* () {
       const LATE_MS = FIRST_LOAD_BUDGET_MS + 100;
       process.env.VITE_PUBLIC_API_URL = "https://api.test.example/api";
-      setWorkerTransport({
-        token: async () => "session-token",
-        fetch: async (request) => {
-          const { pathname } = new URL(request.url);
-          if (pathname.endsWith("/email-saving")) {
-            await sleep(LATE_MS);
-            return Response.json({ data: { address: "late@in.example.org" } });
-          }
-          return Response.json({
-            data: { id: "user_1" },
-            items: [],
-            pageInfo: { hasMore: false, nextCursor: null },
-          });
-        },
-      });
+      setWorkerTransport(
+        workerTransport(
+          Effect.fnUntraced(function* (request) {
+            const { pathname } = new URL(request.url);
+            if (pathname.endsWith("/email-saving")) {
+              yield* Effect.sleep(LATE_MS);
+              return Response.json({
+                data: { address: "late@in.example.org" },
+              });
+            }
+            return Response.json({
+              data: { id: "user_1" },
+              items: [],
+              pageInfo: { hasMore: false, nextCursor: null },
+            });
+          })
+        )
+      );
       const queryClient = yield* makeAppStore();
 
       yield* pageQueriesLoad(queryClient, {
         pathname: "/settings/integrations",
         searchStr: "",
       });
-      yield* Effect.promise(() => sleep(LATE_MS - FIRST_LOAD_BUDGET_MS + 100));
+      yield* Effect.sleep(LATE_MS - FIRST_LOAD_BUDGET_MS + 100);
 
       // What answered in time is handed to the browser with the page…
       expect(
@@ -135,7 +137,7 @@ it.live(
       process.env.VITE_PUBLIC_API_URL = "https://api.test.example/api";
       const requests: string[] = [];
       setWorkerTransport({
-        token: async () => "session-token",
+        token: () => Promise.resolve("session-token"),
         fetch: (request) => {
           const { pathname } = new URL(request.url);
           requests.push(pathname);
@@ -183,49 +185,50 @@ it.live(
     Effect.gen(function* () {
       process.env.VITE_PUBLIC_API_URL = "https://api.test.example/api";
       const requests: string[] = [];
-      const grid = Promise.withResolvers<void>();
-      setWorkerTransport({
-        token: async () => "session-token",
-        fetch: async (request) => {
-          const url = new URL(request.url);
-          requests.push(url.pathname);
-          if (url.pathname.endsWith("/folders/manual")) {
-            await grid.promise;
+      const grid = yield* Deferred.make<void>();
+      setWorkerTransport(
+        workerTransport(
+          Effect.fnUntraced(function* (request) {
+            const url = new URL(request.url);
+            requests.push(url.pathname);
+            if (url.pathname.endsWith("/folders/manual")) {
+              yield* Deferred.await(grid);
+              return Response.json({
+                id: "manual",
+                name: "Example",
+                kind: "manual",
+                query: null,
+                cardCount: 0,
+                color: null,
+                rules: null,
+                ruleRunId: null,
+                createdAt: 1,
+                updatedAt: 1,
+              });
+            }
+            if (
+              url.pathname.endsWith("/cards/library") &&
+              url.searchParams.get("folder") === "manual"
+            ) {
+              yield* Deferred.succeed(grid, undefined);
+            }
+            if (url.pathname.endsWith("/me")) {
+              return Response.json({
+                data: {
+                  id: "user_1",
+                  email: "user@example.org",
+                  locale: "en",
+                  setupStartedAt: null,
+                },
+              });
+            }
             return Response.json({
-              id: "manual",
-              name: "Example",
-              kind: "manual",
-              query: null,
-              cardCount: 0,
-              color: null,
-              rules: null,
-              ruleRunId: null,
-              createdAt: 1,
-              updatedAt: 1,
+              items: [],
+              pageInfo: { hasMore: false, nextCursor: null },
             });
-          }
-          if (
-            url.pathname.endsWith("/cards/library") &&
-            url.searchParams.get("folder") === "manual"
-          ) {
-            grid.resolve();
-          }
-          if (url.pathname.endsWith("/me")) {
-            return Response.json({
-              data: {
-                id: "user_1",
-                email: "user@example.org",
-                locale: "en",
-                setupStartedAt: null,
-              },
-            });
-          }
-          return Response.json({
-            items: [],
-            pageInfo: { hasMore: false, nextCursor: null },
-          });
-        },
-      });
+          })
+        )
+      );
       const store = yield* makeAppStore();
       yield* pageQueriesLoad(store, { pathname: "/f/manual", searchStr: "" });
       expect(requests.some((path) => path.endsWith("/folders"))).toBe(false);
@@ -300,33 +303,34 @@ it.live(
     Effect.gen(function* () {
       const CARDS_MS = FIRST_LOAD_BUDGET_MS + 200;
       process.env.VITE_PUBLIC_API_URL = "https://api.test.example/api";
-      setWorkerTransport({
-        token: async () => "session-token",
-        fetch: async (request) => {
-          const { pathname } = new URL(request.url);
-          if (pathname.endsWith("/me")) {
-            return Response.json({
-              data: {
-                id: "user_1",
-                email: "user@example.org",
-                locale: "en",
-                setupStartedAt: null,
-              },
-            });
-          }
-          if (pathname.endsWith("/cards/library")) {
-            await sleep(CARDS_MS);
+      setWorkerTransport(
+        workerTransport(
+          Effect.fnUntraced(function* (request) {
+            const { pathname } = new URL(request.url);
+            if (pathname.endsWith("/me")) {
+              return Response.json({
+                data: {
+                  id: "user_1",
+                  email: "user@example.org",
+                  locale: "en",
+                  setupStartedAt: null,
+                },
+              });
+            }
+            if (pathname.endsWith("/cards/library")) {
+              yield* Effect.sleep(CARDS_MS);
+              return Response.json({
+                items: [],
+                pageInfo: { hasMore: false, nextCursor: null },
+              });
+            }
             return Response.json({
               items: [],
               pageInfo: { hasMore: false, nextCursor: null },
             });
-          }
-          return Response.json({
-            items: [],
-            pageInfo: { hasMore: false, nextCursor: null },
-          });
-        },
-      });
+          })
+        )
+      );
       const store = yield* makeAppStore();
       const started = Date.now();
       const load = yield* streamedPageLoad(store, {
@@ -350,14 +354,16 @@ it.live(
     Effect.gen(function* () {
       const previousWindow = (globalThis as { window?: unknown }).window;
       (globalThis as { window?: unknown }).window = {};
-      setWorkerTransport({
-        token: async () => "session-token",
-        fetch: async () =>
-          Response.json({
-            items: [],
-            pageInfo: { hasMore: false, nextCursor: null },
-          }),
-      });
+      setWorkerTransport(
+        workerTransport(() =>
+          Effect.succeed(
+            Response.json({
+              items: [],
+              pageInfo: { hasMore: false, nextCursor: null },
+            })
+          )
+        )
+      );
       yield* Effect.gen(function* () {
         const load = yield* streamedPageLoad(yield* makeAppStore(), {
           pathname: "/",

@@ -156,7 +156,7 @@ const drawPage = Effect.fnUntraced(function* ({
     Option.isNone(
       yield* Fiber.await(screen).pipe(Effect.timeoutOption(SCREEN_GRACE_MS))
     );
-  timings.since("loaders", "authed");
+  yield* timings.since("loaders", "authed");
 
   store.registry.set(screenPendingAtom, pending);
   const rendered = yield* render.pipe(timed("render"));

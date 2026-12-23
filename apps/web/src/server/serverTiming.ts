@@ -24,16 +24,20 @@ export class ServerTimings {
   }
 
   /** Remembers now (ms) as `name`, for a later `since`. */
-  mark(name: string, at = Date.now()): void {
-    this.#marks.set(name, at);
+  mark(name: string): Effect.Effect<void> {
+    return Effect.map(Clock.currentTimeMillis, (now) => {
+      this.#marks.set(name, now);
+    });
   }
 
   /** Records the time from the mark `from` until now as `name`. */
-  since(name: string, from: string, desc?: string): void {
-    const start = this.#marks.get(from);
-    if (start !== undefined) {
-      this.record(name, Date.now() - start, desc);
-    }
+  since(name: string, from: string, desc?: string): Effect.Effect<void> {
+    return Effect.map(Clock.currentTimeMillis, (now) => {
+      const start = this.#marks.get(from);
+      if (start !== undefined) {
+        this.record(name, now - start, desc);
+      }
+    });
   }
 
   /** Adds one part; a name used again gets a number (`api`, `api2`). */
