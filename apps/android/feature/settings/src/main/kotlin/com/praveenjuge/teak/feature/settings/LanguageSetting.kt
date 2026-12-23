@@ -9,8 +9,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SnackbarDuration
@@ -29,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.praveenjuge.teak.core.designsystem.component.ListRow
+import com.praveenjuge.teak.core.designsystem.icon.Icons
 import com.praveenjuge.teak.core.i18n.tr
 import com.praveenjuge.teak.core.model.LOCALE_NAMES
 
