@@ -27,6 +27,7 @@ apps/core-worker/.wrangler/
 apps/core-worker/assets/mcp-app/
 apps/core-worker/development/.dev.vars
 apps/core-worker/development/.wrangler/
+apps/core-worker/src/test/browserRun/.wrangler/
 apps/core-worker/self-host/.wrangler/
 apps/core-worker/self-host/wrangler.deploy.jsonc
 apps/core-worker/worker-configuration.d.ts

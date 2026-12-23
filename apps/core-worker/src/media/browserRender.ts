@@ -1,11 +1,6 @@
-import type { Page } from "@cloudflare/puppeteer";
 import { Effect, Schema } from "effect";
-import {
-  InvalidOpInput,
-  OpFailure,
-  type OpInternal,
-  opError,
-} from "../opFailure";
+import { errorMessage } from "../errors";
+import { InvalidOpInput, OpFailure, OpInternal, opError } from "../opFailure";
 import { boundedText, opInput } from "../opParams";
 import {
   FILES_SCRAPE_LIMITS,
@@ -13,55 +8,60 @@ import {
   type FilesScrapeResult,
   SCREENSHOT_CLEANUP_CSS,
 } from "../protocol";
-import type { AcquireBrowser } from "./browserSessions";
 
 export const MAX_RENDER_HTML_BYTES = 2 * 1024 * 1024;
-const PAGE_TIMEOUT_MS = 30_000;
+const ACTION_TIMEOUT_MS = 30_000;
+const SCRAPE_TIMEOUT_MS = 10_000;
+const MAX_SCRAPE_CHARS = 8 * 1024 * 1024;
 
-const pageStep = <A>(
-  run: () => Promise<A>
-): Effect.Effect<A, OpFailure | OpInternal> =>
-  Effect.tryPromise({ try: run, catch: opError });
+/** The part of the Browser Run binding a render uses. */
+export type QuickActions = Pick<BrowserRun, "quickAction">;
 
-const withPage = <T>(
-  acquire: AcquireBrowser,
-  viewport: { height: number; width: number },
-  run: (page: Page) => Effect.Effect<T, OpFailure | OpInternal>
-): Effect.Effect<T, OpFailure | OpInternal> =>
-  Effect.gen(function* () {
-    const { browser } = yield* Effect.acquireRelease(
-      acquire,
-      (lease) => lease.release
-    );
-    const context = yield* Effect.acquireRelease(
-      pageStep(() => browser.createBrowserContext()),
-      (context) => pageStep(() => context.close()).pipe(Effect.ignore)
-    );
-    const page = yield* pageStep(() => context.newPage());
-    page.setDefaultTimeout(PAGE_TIMEOUT_MS);
-    yield* pageStep(() => page.setRequestInterception(true));
-    page.on("request", (request) => {
-      request.abort().catch(() => undefined);
-    });
-    yield* pageStep(() =>
-      page.evaluateOnNewDocument(() => {
-        const blocked = () => {
-          throw new Error("Network access is disabled");
-        };
-        const scope = globalThis as unknown as { navigator?: object };
-        Object.defineProperty(scope, "WebSocket", { value: blocked });
-        Object.defineProperty(scope, "EventSource", { value: blocked });
-        if (scope.navigator) {
-          Object.defineProperty(scope.navigator, "sendBeacon", {
-            value: () => false,
-          });
-        }
-      })
-    );
-    yield* pageStep(() => page.goto("about:blank"));
-    yield* pageStep(() => page.setViewport(viewport));
-    return yield* run(page);
-  }).pipe(Effect.scoped);
+/**
+ * Pages are untrusted, so a render reaches no network. Quick Actions abort
+ * every request the page itself makes, which leaves out sockets, prefetches and
+ * anything a popup loads. The policies below, no scripts for a screenshot and a
+ * sandboxed frame for a scrape stop those.
+ */
+const OFFLINE = {
+  actionTimeout: ACTION_TIMEOUT_MS,
+  rejectRequestPattern: [".*"],
+  viewport: FILES_SCREENSHOT_SIZE,
+} satisfies BrowserRunBaseOptions;
+
+const policy = (content: string) =>
+  `<meta http-equiv="Content-Security-Policy" content="${content}">`;
+
+const SCREENSHOT_POLICY = policy(
+  "default-src 'none'; img-src data:; style-src 'unsafe-inline' data:; font-src data:"
+);
+const SCRAPE_POLICY = policy(
+  "default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline'"
+);
+
+const quickAction = Effect.fnUntraced(function* (
+  run: () => Promise<Response>
+): Effect.fn.Return<Response, OpFailure | OpInternal> {
+  const response = yield* Effect.tryPromise(run).pipe(
+    Effect.tapError(({ cause }) => logUnavailable(errorMessage(cause))),
+    Effect.mapError(() => new OpFailure("browser_unavailable"))
+  );
+  if (response.ok) {
+    return response;
+  }
+  const detail = yield* Effect.tryPromise(() => response.text()).pipe(
+    Effect.orElseSucceed(() => "")
+  );
+  const message = `Browser Run ${response.status}: ${detail.slice(0, 500)}`;
+  if (response.status === 429 || response.status >= 500) {
+    yield* logUnavailable(message);
+    return yield* new OpFailure("browser_unavailable");
+  }
+  return yield* new OpInternal({ cause: new Error(message) });
+});
+
+const logUnavailable = (message: string) =>
+  Effect.logWarning("[core-worker] Browser Run unavailable", { message });
 
 export const decodeHtmlParam = Effect.fnUntraced(function* (
   value: unknown
@@ -103,28 +103,76 @@ export const decodeHtmlParam = Effect.fnUntraced(function* (
   return new TextDecoder().decode(bytes);
 });
 
-export const captureHtmlScreenshot = (
-  acquire: AcquireBrowser,
+// A binding call carries 32 MiB, and a string with any character past U+00FF,
+// such as a curly quote, takes two bytes for each character.
+const MAX_TWO_BYTE_CHARS = 15 * 1024 * 1024;
+const PIECE_CHARS = 1024 * 1024;
+const STYLE_TAG_OR_WIDE_CHAR =
+  /<\/?[Ss][Tt][Yy][Ll][Ee]\b|[\ud800-\udbff][\udc00-\udfff]|[\u0080-\uffff]/g;
+
+/**
+ * A page too long to send as it is, in ASCII: wide characters become escapes
+ * that CSS reads inside a `<style>` and HTML reads elsewhere. It goes piece by
+ * piece, through bytes, because a string stays two bytes wide when edited.
+ */
+const asciiIfLong = (html: string) => {
+  if (html.length <= MAX_TWO_BYTE_CHARS) {
+    return html;
+  }
+  const encoder = new TextEncoder();
+  const decoder = new TextDecoder();
+  const pieces: string[] = [];
+  let inStyle = false;
+  let from = 0;
+  while (from < html.length) {
+    // Neither a tag's start nor a surrogate pair spans a ">".
+    const close = html.indexOf(">", from + PIECE_CHARS);
+    const end = close === -1 ? html.length : close + 1;
+    const piece = html
+      .slice(from, end)
+      .replace(STYLE_TAG_OR_WIDE_CHAR, (match) => {
+        if (match.startsWith("<")) {
+          inStyle = !match.startsWith("</");
+          return match;
+        }
+        const code = match.codePointAt(0)?.toString(16);
+        return inStyle ? `\\${code} ` : `&#x${code};`;
+      });
+    pieces.push(decoder.decode(encoder.encode(piece)));
+    from = end;
+  }
+  return pieces.join("");
+};
+
+/**
+ * The policy has to come before anything of the page's, and a page without its
+ * doctype first would render in quirks mode.
+ */
+const screenshotDocument = (html: string) => {
+  const doctype = /<!doctype[^>]*>/iu.exec(html.slice(0, 1024))?.[0] ?? "";
+  return asciiIfLong(`${doctype}${SCREENSHOT_POLICY}${html}`);
+};
+
+export const captureHtmlScreenshot = Effect.fnUntraced(function* (
+  browser: QuickActions,
   html: string
-): Effect.Effect<Uint8Array, OpFailure | OpInternal> =>
-  withPage(acquire, FILES_SCREENSHOT_SIZE, (page) =>
-    Effect.gen(function* () {
-      yield* pageStep(() =>
-        page.setContent(html, {
-          timeout: PAGE_TIMEOUT_MS,
-          waitUntil: "domcontentloaded",
-        })
-      );
-      // Tidying is best effort: a page's Content-Security-Policy can refuse the
-      // style tag, and the screenshot is still worth taking without it.
-      yield* pageStep(() =>
-        page.addStyleTag({ content: SCREENSHOT_CLEANUP_CSS })
-      ).pipe(Effect.ignore);
-      return new Uint8Array(
-        yield* pageStep(() => page.screenshot({ quality: 80, type: "jpeg" }))
-      );
+): Effect.fn.Return<Uint8Array, OpFailure | OpInternal> {
+  const response = yield* quickAction(() =>
+    browser.quickAction("screenshot", {
+      ...OFFLINE,
+      addStyleTag: [{ content: SCREENSHOT_CLEANUP_CSS }],
+      html: screenshotDocument(html),
+      screenshotOptions: { quality: 80, type: "jpeg" },
+      setJavaScriptEnabled: false,
     })
   );
+  return new Uint8Array(
+    yield* Effect.tryPromise({
+      try: () => response.arrayBuffer(),
+      catch: opError,
+    })
+  );
+});
 
 export const readSelectors = opInput(
   Schema.mutable(
@@ -136,50 +184,121 @@ export const readSelectors = opInput(
   "invalid_selectors"
 );
 
-export const scrapeHtml = (
-  acquire: AcquireBrowser,
+const inlineJson = (value: unknown) =>
+  JSON.stringify(value).replaceAll("<", "\\u003c");
+
+/**
+ * Runs in the page, before its own scripts. A string, since a bundled function
+ * carries helpers the page doesn't have.
+ */
+const readerScript = (selectors: string[]) => `<script>(() => {
+  delete window.RTCPeerConnection;
+  delete window.webkitRTCPeerConnection;
+  const host = parent;
+  const page = document;
+  const selectors = ${inlineJson(selectors)};
+  const limits = ${inlineJson(FILES_SCRAPE_LIMITS)};
+  const cut = (text) => text ? text.slice(0, limits.valueChars) : undefined;
+  const read = (selector) => {
+    try {
+      return [...page.querySelectorAll(selector)].slice(0, limits.elements).map((element) => ({
+        attributes: element.attributes.length
+          ? [...element.attributes].map(({ name, value }) => ({ name, value: cut(value) ?? "" }))
+          : undefined,
+        html: cut(element.innerHTML.trim()),
+        text: cut(element.textContent.trim()),
+      }));
+    } catch {
+      return [];
+    }
+  };
+  page.addEventListener("DOMContentLoaded", () => host.postMessage(JSON.stringify(selectors.map(read)), "*"));
+})()</script>`;
+
+const RESULT_ID = "teak-result";
+
+// The page can post anything, so what it says is cut here and decoded there.
+const RECEIVER_SCRIPT = `<script>
+  addEventListener("message", ({ data }) => {
+    const result = document.createElement("pre");
+    result.id = "${RESULT_ID}";
+    result.hidden = true;
+    result.textContent = String(data).slice(0, ${MAX_SCRAPE_CHARS});
+    document.body.append(result);
+  }, { once: true });
+</script>`;
+
+/** The page in a frame that runs scripts and can't navigate or open windows. */
+const scrapeDocument = (html: string, selectors: string[]) => {
+  const page = `${readerScript(selectors)}${html}`
+    .replaceAll("&", "&amp;")
+    .replaceAll('"', "&quot;");
+  return `<!doctype html>${SCRAPE_POLICY}${RECEIVER_SCRIPT}<body><iframe sandbox="allow-scripts" srcdoc="${page}"></iframe></body>`;
+};
+
+const ScrapeAnswer = Schema.fromJsonString(
+  Schema.Struct({
+    result: Schema.NonEmptyArray(
+      Schema.Struct({
+        results: Schema.NonEmptyArray(Schema.Struct({ text: Schema.String })),
+      })
+    ),
+  })
+);
+
+const value = Schema.String.check(
+  Schema.isMaxLength(FILES_SCRAPE_LIMITS.valueChars)
+);
+const PageResults = Schema.fromJsonString(
+  Schema.mutable(
+    Schema.Array(
+      Schema.mutable(
+        Schema.Array(
+          Schema.Struct({
+            attributes: Schema.optionalKey(
+              Schema.mutable(
+                Schema.Array(Schema.Struct({ name: Schema.String, value }))
+              )
+            ),
+            html: Schema.optionalKey(value),
+            text: Schema.optionalKey(value),
+          })
+        ).check(Schema.isMaxLength(FILES_SCRAPE_LIMITS.elements))
+      )
+    )
+  )
+);
+const decodeAnswer = Schema.decodeUnknownEffect(ScrapeAnswer);
+const decodeResults = Schema.decodeUnknownEffect(PageResults);
+
+export const scrapeHtml = Effect.fnUntraced(function* (
+  browser: QuickActions,
   html: string,
   selectors: string[]
-): Effect.Effect<FilesScrapeResult, OpFailure | OpInternal> =>
-  withPage(acquire, FILES_SCREENSHOT_SIZE, (page) =>
-    Effect.gen(function* () {
-      yield* pageStep(() =>
-        page.setContent(html, {
-          timeout: 20_000,
-          waitUntil: "domcontentloaded",
-        })
-      );
-      const results: FilesScrapeResult["selectors"] = [];
-      for (const selector of selectors) {
-        const matches = yield* pageStep(() =>
-          page.$$eval(
-            selector,
-            (elements, limits) =>
-              elements.slice(0, limits.elements).map((node) => {
-                const element = node as unknown as {
-                  attributes: ArrayLike<{ name: string; value: string }>;
-                  innerHTML: string;
-                  textContent: string | null;
-                };
-                const text = element.textContent?.trim() || undefined;
-                const html = element.innerHTML.trim() || undefined;
-                const attributes = Array.from(element.attributes).map(
-                  (attribute) => ({
-                    name: attribute.name,
-                    value: attribute.value.slice(0, limits.valueChars),
-                  })
-                );
-                return {
-                  attributes: attributes.length ? attributes : undefined,
-                  html: html?.slice(0, limits.valueChars),
-                  text: text?.slice(0, limits.valueChars),
-                };
-              }),
-            FILES_SCRAPE_LIMITS
-          )
-        ).pipe(Effect.catch(() => Effect.succeed([])));
-        results.push({ results: matches, selector });
-      }
-      return { selectors: results };
+): Effect.fn.Return<FilesScrapeResult, OpFailure | OpInternal> {
+  const selector = `#${RESULT_ID}`;
+  const response = yield* quickAction(() =>
+    browser.quickAction("scrape", {
+      ...OFFLINE,
+      elements: [{ selector }],
+      html: scrapeDocument(html, selectors),
+      waitForSelector: { selector, timeout: SCRAPE_TIMEOUT_MS },
     })
   );
+  const body = yield* Effect.tryPromise({
+    try: () => response.text(),
+    catch: opError,
+  });
+  const results = yield* decodeAnswer(body).pipe(
+    Effect.flatMap(({ result: [first] }) =>
+      decodeResults(first.results[0].text)
+    ),
+    Effect.mapError((cause) => new OpInternal({ cause }))
+  );
+  return {
+    selectors: selectors.map((name, index) => ({
+      results: results[index] ?? [],
+      selector: name,
+    })),
+  };
+});

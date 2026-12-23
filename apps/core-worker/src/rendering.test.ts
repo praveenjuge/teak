@@ -4,15 +4,16 @@ import { gzipSync } from "node:zlib";
 import { PhotonImage } from "@cf-wasm/photon";
 import { it, runTest } from "@teak/effect-test";
 import { PAGE_ARCHIVE_SCREENSHOT_MAX_BYTES } from "@teak/shared/files/pageArchive";
-import { Effect } from "effect";
+import { Effect, Exit, Scope } from "effect";
 import {
   captureHtmlScreenshot,
   decodeHtmlParam,
   MAX_RENDER_HTML_BYTES,
+  type QuickActions,
   scrapeHtml,
 } from "./media/browserRender";
-import { launchLocalChrome, localChromeLease } from "./test/chromeTestSupport";
 import { failureText } from "./test/effects";
+import { localBrowserRun } from "./test/localBrowserRun";
 import { runOp } from "./test/opsHarness";
 import { FakeBucket } from "./test/testsupport";
 
@@ -38,11 +39,23 @@ const jpegSize = (bytes: Uint8Array) => {
   return null;
 };
 
+/**
+ * Set to a public https address whose requests are passed on to port 8917, the
+ * rendering tests run on Cloudflare's own browsers, through the signed-in
+ * Wrangler. Browser Run is refused by trycloudflare.com addresses.
+ */
+const REMOTE_ORIGIN = process.env.TEAK_TEST_BROWSER_RUN_ORIGIN;
+/** Time for a request passed on from there to arrive. */
+const settle = Effect.sleep(REMOTE_ORIGIN ? 8000 : 0);
+
+let origin = "";
+const scope = Effect.runSync(Scope.make());
+let browser: QuickActions;
 let hits: string[] = [];
 let server: ReturnType<typeof Bun.serve>;
 beforeAll(() => {
   server = Bun.serve({
-    port: 0,
+    port: REMOTE_ORIGIN ? 8917 : 0,
     fetch(request) {
       hits.push(new URL(request.url).pathname);
       return new Response("tracked", {
@@ -50,23 +63,36 @@ beforeAll(() => {
       });
     },
   });
+  origin = REMOTE_ORIGIN ?? `http://127.0.0.1:${server.port}`;
+  return Effect.runPromise(
+    localBrowserRun(Boolean(REMOTE_ORIGIN)).pipe(
+      Scope.provide(scope),
+      Effect.tap((started) =>
+        Effect.sync(() => {
+          browser = started;
+        })
+      )
+    )
+  );
+}, 120_000);
+afterAll(() => {
+  server.stop(true);
+  return Effect.runPromise(Scope.close(scope, Exit.void));
 });
-afterAll(() => server.stop(true));
 
-describe("browser rendering against a real Chrome", () => {
+describe("browser rendering with Quick Actions on a real Chrome", () => {
   it.live(
     "captures a 1280x720 JPEG of offline HTML without loading its resources",
     () =>
       Effect.gen(function* () {
         hits = [];
-        const origin = `http://127.0.0.1:${server.port}`;
         const html = `<!doctype html><html><body style="margin:0;background:#1e40af">
       <img src="${origin}/pixel.png">
       <link rel="stylesheet" href="${origin}/style.css">
       <script>fetch("${origin}/fetch").catch(() => {});</script>
       <div class="cookie-banner" style="height:300px;background:#fff">cookies</div>
     </body></html>`;
-        const jpeg = yield* captureHtmlScreenshot(localChromeLease, html);
+        const jpeg = yield* captureHtmlScreenshot(browser, html);
         expect(jpeg[0]).toBe(0xff);
         expect(jpeg[1]).toBe(0xd8);
         expect(jpegSize(jpeg)).toEqual({ height: 720, width: 1280 });
@@ -83,7 +109,7 @@ describe("browser rendering against a real Chrome", () => {
       style="width:400px;height:100px;margin:0 auto;padding-top:200px;background:#dc2626">
     </body></html>`;
         const image = PhotonImage.new_from_byteslice(
-          yield* captureHtmlScreenshot(localChromeLease, html)
+          yield* captureHtmlScreenshot(browser, html)
         );
         const pixels = image.get_raw_pixels();
         const width = image.get_width();
@@ -101,34 +127,33 @@ describe("browser rendering against a real Chrome", () => {
   );
 
   it.live(
-    "scrapes selectors after inline scripts run, with sockets and network disabled",
+    "scrapes selectors after inline scripts run, skipping one that isn't valid",
     () =>
       Effect.gen(function* () {
         hits = [];
-        const origin = `http://127.0.0.1:${server.port}`;
         const html = `<!doctype html><html><head>
       <title>Static title</title>
       <meta property="og:title" content="Card title">
       <meta property="og:image" content="https://cdn.example/cover.jpg">
       <script>
-        let socket = "allowed";
-        try { new WebSocket("ws://127.0.0.1:${server.port}"); } catch { socket = "blocked"; }
-        document.title = "Scripted title (" + socket + ")";
+        document.title = "Scripted title";
+        new WebSocket("${origin.replace("http", "ws")}/socket");
         fetch("${origin}/beacon").catch(() => {});
       </script>
     </head><body><img src="${origin}/img.png"></body></html>`;
-        const result = yield* scrapeHtml(localChromeLease, html, [
+        const result = yield* scrapeHtml(browser, html, [
           "title",
           'meta[property="og:image"]',
           "article h1",
+          "a[[",
         ]);
         expect(result.selectors).toEqual([
           {
             selector: "title",
             results: [
               {
-                html: "Scripted title (blocked)",
-                text: "Scripted title (blocked)",
+                html: "Scripted title",
+                text: "Scripted title",
               },
             ],
           },
@@ -144,45 +169,140 @@ describe("browser rendering against a real Chrome", () => {
             ],
           },
           { selector: "article h1", results: [] },
+          { selector: "a[[", results: [] },
         ]);
         expect(hits).toEqual([]);
       }),
     60_000
   );
 
+  // The ways out of a page, with the paths a page that isn't stopped reaches.
+  // Aborting a page's requests alone doesn't stop the last four kinds.
+  const waysOut: [string, string[], (http: string, ws: string) => string][] = [
+    [
+      "resources",
+      ["css", "frame", "img", "object", "preload", "video"],
+      (http) => `<link rel="stylesheet" href="${http}/css">
+        <link rel="preload" as="image" href="${http}/preload">
+        <img src="${http}/img"><iframe src="${http}/frame"></iframe>
+        <object data="${http}/object"></object><video src="${http}/video"></video>`,
+    ],
+    [
+      "requests from scripts",
+      ["beacon", "events", "fetch", "worker"],
+      (http) => `<script>
+        fetch("${http}/fetch", { keepalive: true, mode: "no-cors" });
+        navigator.sendBeacon("${http}/beacon", "x");
+        new EventSource("${http}/events");
+        const code = 'fetch("${http}/worker", { mode: "no-cors" })';
+        new Worker(URL.createObjectURL(new Blob([code])));
+      </script>`,
+    ],
+    [
+      "a refresh",
+      ["refresh"],
+      (http) => `<meta http-equiv="refresh" content="0;url=${http}/refresh">`,
+    ],
+    [
+      "a navigation",
+      ["top"],
+      (http) => `<script>top.location = "${http}/top";</script>`,
+    ],
+    [
+      "sockets, also from frames and workers",
+      ["blank", "data", "page", "srcdoc", "worker"],
+      (_http, ws) => `<iframe id="blank"></iframe>
+        <iframe srcdoc="<script>new WebSocket('${ws}/srcdoc')</script>"></iframe>
+        <iframe src="data:text/html,<script>new WebSocket('${ws}/data')</script>"></iframe>
+        <script>
+          new WebSocket("${ws}/page");
+          const code = 'new WebSocket("${ws}/worker")';
+          new Worker(URL.createObjectURL(new Blob([code])));
+          new blank.contentWindow.WebSocket("${ws}/blank");
+        </script>`,
+    ],
+    [
+      "a prefetch",
+      ["prefetch"],
+      (http) => `<link rel="prefetch" href="${http}/prefetch">`,
+    ],
+    [
+      "prerendered pages",
+      // Cloudflare's browsers don't prerender from a page given as HTML.
+      REMOTE_ORIGIN ? [] : ["prerender"],
+      (http) => `<script type="speculationrules">
+        {"prerender":[{"source":"list","urls":["${http}/prerender"]}]}
+      </script>`,
+    ],
+    [
+      "new windows",
+      ["form", "link", "open"],
+      (http) => `<a id="link" target="_blank" href="${http}/link">x</a>
+        <form id="form" target="_blank" action="${http}/form"></form>
+        <script>link.click(); form.submit(); window.open("${http}/open");</script>`,
+    ],
+  ];
+
+  // Long enough for a page that isn't stopped to reach the server.
+  const lingering = (): QuickActions => ({
+    quickAction: (action: string, options: object) =>
+      browser.quickAction(action as "screenshot", {
+        ...options,
+        waitForTimeout: REMOTE_ORIGIN ? 3000 : 1000,
+      }),
+  });
+
+  test.each(waysOut)(
+    "keeps %s off the network",
+    (_name, paths, wayOut) =>
+      runTest(
+        Effect.gen(function* () {
+          const html = `<!doctype html><title>Offline</title>${wayOut(origin, origin.replace("http", "ws"))}`;
+
+          hits = [];
+          yield* Effect.promise(() =>
+            lingering().quickAction("content", { html })
+          );
+          yield* settle;
+          expect(hits).toEqual(
+            expect.arrayContaining(paths.map((path) => `/${path}`))
+          );
+
+          hits = [];
+          yield* captureHtmlScreenshot(lingering(), html);
+          // A page that navigates away has no answer; it still loads nothing.
+          yield* Effect.exit(scrapeHtml(lingering(), html, ["title"]));
+          yield* settle;
+          expect(hits).toEqual([]);
+        })
+      ),
+    60_000
+  );
+
   it.live(
-    "runs operations back to back in one shared browser, each in its own context and still offline",
+    "captures a saved copy near the size limit, with characters past Latin-1",
     () =>
       Effect.gen(function* () {
-        hits = [];
-        const origin = `http://127.0.0.1:${server.port}`;
-        const browser = yield* Effect.acquireRelease(
-          Effect.promise(() => launchLocalChrome()),
-          (opened) => Effect.promise(() => opened.close())
-        );
-        let releases = 0;
-        const shared = Effect.succeed({
-          browser,
-          release: Effect.sync(() => {
-            releases += 1;
-          }),
-        });
-        const jpeg = yield* captureHtmlScreenshot(
-          shared,
-          `<body><img src="${origin}/first.png">first</body>`
-        );
-        const result = yield* scrapeHtml(
-          shared,
-          `<title>second</title><img src="${origin}/second.png">`,
-          ["title"]
-        );
-
+        const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9"><!--${"x".repeat(3_000_000)}--></svg>`;
+        const image = `<img src="data:image/svg+xml;base64,${btoa(svg)}">`;
+        const html = `<!doctype html><style>p::before{content:"’";}</style><p>☕</p>${image.repeat(5)}`;
+        expect(html.length).toBeGreaterThan(20_000_000);
+        const jpeg = yield* captureHtmlScreenshot(browser, html);
         expect(jpegSize(jpeg)).toEqual({ height: 720, width: 1280 });
-        expect(result.selectors[0]?.results[0]?.text).toBe("second");
-        expect(releases).toBe(2);
-        expect(browser.connected).toBe(true);
-        expect(browser.browserContexts()).toHaveLength(1);
-        expect(hits).toEqual([]);
+      }),
+    60_000
+  );
+
+  it.live(
+    "refuses an answer the page made up",
+    () =>
+      Effect.gen(function* () {
+        const forged = `<script>parent.postMessage('[[{"text":7}]]', "*")</script>`;
+        expect(
+          Exit.isFailure(
+            yield* Effect.exit(scrapeHtml(browser, forged, ["title"]))
+          )
+        ).toBe(true);
       }),
     60_000
   );
@@ -257,7 +377,7 @@ describe("rendering operations", () => {
         Effect.gen(function* () {
           const bucket = new FakeBucket();
           const browserRun = {
-            fetch: () =>
+            quickAction: () =>
               Promise.resolve(
                 new Response("Browser time limit exceeded for today", {
                   status: 429,
@@ -302,7 +422,7 @@ describe("rendering operations", () => {
           }
           let browserCalls = 0;
           const browserRun = {
-            fetch: () => {
+            quickAction: () => {
               browserCalls += 1;
               return Promise.resolve(
                 new Response("unexpected", { status: 500 })

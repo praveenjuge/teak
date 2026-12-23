@@ -13,7 +13,6 @@
     "typecheck": "effect-tsgo tsc --noEmit && effect-tsgo tsc -p container --noEmit && effect-tsgo tsc -p fetcher --noEmit && effect-tsgo tsc -p mcp-app --noEmit"
   },
   "dependencies": {
-    "@cloudflare/puppeteer": "2.0.1",
     "@effect/ai-cloudflare": "4.2.1",
     "@effect/platform-cloudflare": "catalog:",
     "@effect/sql-d1": "4.2.1",

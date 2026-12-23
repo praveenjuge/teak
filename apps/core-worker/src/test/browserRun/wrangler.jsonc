@@ -1,0 +1,10 @@
+{
+  // The Worker `localBrowserRun.ts` starts for tests; never deployed.
+  "name": "teak-test-browser-run",
+  "main": "worker.js",
+  "compatibility_date": "2026-08-01",
+  "browser": { "binding": "BROWSER" },
+  "env": {
+    "remote": { "browser": { "binding": "BROWSER", "remote": true } }
+  }
+}
