@@ -1,8 +1,7 @@
-import { dirname, extname, relative, resolve } from "node:path";
+import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { BunRuntime, BunServices } from "@effect/platform-bun";
-import { Data, Effect, FileSystem, Result } from "effect";
-import ts from "typescript";
+import { Data, Effect, FileSystem } from "effect";
 import workspace from "./package.json" with { type: "json" };
 
 class SdkBuildFailed extends Data.TaggedError("SdkBuildFailed")<{
@@ -11,211 +10,63 @@ class SdkBuildFailed extends Data.TaggedError("SdkBuildFailed")<{
 
 const here = dirname(fileURLToPath(import.meta.url));
 const sourceRoot = resolve(here, "src");
-const sharedRoot = resolve(here, "../shared");
-const apiRoot = resolve(here, "../api/src");
+const packagesRoot = resolve(here, "..");
 const entry = resolve(sourceRoot, "index.ts");
 const effectEntry = resolve(sourceRoot, "effect.ts");
 const schemaEntry = resolve(sourceRoot, "schema.ts");
+/**
+ * An entry of the declarations only. Bun leaves an import of `@teak/shared` in
+ * a declaration as it is written unless a file of that package is an entry.
+ */
+const sharedEntry = resolve(packagesRoot, "shared/fileKinds.ts");
 const output = resolve(here, "dist");
 const typesOutput = resolve(output, "types");
 
-const declarationPath = (
-  sourceFile: string
-): Result.Result<string, SdkBuildFailed> => {
-  const base = sourceFile.replace(/\.tsx?$/, ".d.ts");
-  if (base.startsWith(`${sourceRoot}/`)) {
-    return Result.succeed(resolve(typesOutput, relative(sourceRoot, base)));
-  }
-  if (base.startsWith(`${sharedRoot}/`)) {
-    return Result.succeed(
-      resolve(typesOutput, "shared", relative(sharedRoot, base))
-    );
-  }
-  if (base.startsWith(`${apiRoot}/`)) {
-    return Result.succeed(resolve(typesOutput, "api", relative(apiRoot, base)));
-  }
-  return Result.fail(
-    new SdkBuildFailed({
-      message: `The SDK cannot ship declarations for ${sourceFile}`,
-    })
-  );
-};
+const EFFECT_PEER = ["effect", "effect/*"];
 
-const options: ts.CompilerOptions = {
-  strict: true,
-  declaration: true,
-  emitDeclarationOnly: true,
-  noEmitOnError: true,
-  rootDir: resolve(here, ".."),
-  paths: {
-    "@teak/api/*": [resolve(apiRoot, "*")],
-    "@teak/shared/*": [resolve(sharedRoot, "*")],
-  },
-  outDir: resolve(output, "unmapped"),
-  moduleResolution: ts.ModuleResolutionKind.Bundler,
-  module: ts.ModuleKind.ESNext,
-  target: ts.ScriptTarget.ES2022,
-  skipLibCheck: true,
-};
-
-/** An import as the published declarations write it. */
-const publishedSpecifier = (
-  specifier: string,
-  fromSource: string
-): Result.Result<string, SdkBuildFailed> =>
-  Result.gen(function* () {
-    if (specifier.startsWith("@teak/")) {
-      const resolved = ts.resolveModuleName(
-        specifier,
-        fromSource,
-        options,
-        ts.sys
-      ).resolvedModule?.resolvedFileName;
-      if (!resolved) {
-        return yield* Result.fail(
-          new SdkBuildFailed({
-            message: `Cannot resolve ${specifier} from ${fromSource}`,
-          })
-        );
-      }
-      const target = (yield* declarationPath(resolved)).replace(
-        /\.d\.ts$/,
-        ".js"
-      );
-      const from = yield* declarationPath(fromSource);
-      const path = relative(dirname(from), target);
-      return path.startsWith(".") ? path : `./${path}`;
-    }
-    return /^\.{1,2}\//.test(specifier) && !extname(specifier)
-      ? `${specifier}.js`
-      : specifier;
+const failed = (what: string, logs: readonly unknown[]) =>
+  new SdkBuildFailed({
+    message: [`${what} failed`, ...logs.map(String)].join("\n"),
   });
 
 /**
- * Rewrites every import as published. The compiler calls this, so an import
- * the SDK can't ship goes to `refused` and is left as it is.
+ * Writes the three entry points' declarations, and those of every workspace
+ * file they reach, under `types/`. This is a build of its own because Bun
+ * minifies less in a build that also writes declarations.
  */
-const rewriteSpecifiers =
-  (
-    refused: SdkBuildFailed[]
-  ): ts.TransformerFactory<ts.SourceFile | ts.Bundle> =>
-  (context) => {
-    let fromSource = "";
-    const rewrite = (node: ts.Expression) =>
-      ts.isStringLiteral(node)
-        ? ts.factory.createStringLiteral(
-            Result.match(publishedSpecifier(node.text, fromSource), {
-              onFailure: (error) => {
-                refused.push(error);
-                return node.text;
-              },
-              onSuccess: (specifier) => specifier,
-            })
-          )
-        : node;
-    const visit: ts.Visitor = (node) => {
-      if (ts.isImportDeclaration(node)) {
-        return ts.factory.updateImportDeclaration(
-          node,
-          node.modifiers,
-          node.importClause,
-          rewrite(node.moduleSpecifier),
-          node.attributes
-        );
-      }
-      if (ts.isExportDeclaration(node) && node.moduleSpecifier) {
-        return ts.factory.updateExportDeclaration(
-          node,
-          node.modifiers,
-          node.isTypeOnly,
-          node.exportClause,
-          rewrite(node.moduleSpecifier),
-          node.attributes
-        );
-      }
-      if (
-        ts.isImportTypeNode(node) &&
-        ts.isLiteralTypeNode(node.argument) &&
-        ts.isStringLiteral(node.argument.literal)
-      ) {
-        return ts.factory.updateImportTypeNode(
-          node,
-          ts.factory.createLiteralTypeNode(
-            rewrite(node.argument.literal) as ts.StringLiteral
-          ),
-          node.attributes,
-          node.qualifier,
-          node.typeArguments,
-          node.isTypeOf
-        );
-      }
-      return ts.visitEachChild(node, visit, context);
-    };
-    return (root) => {
-      if (ts.isSourceFile(root)) {
-        fromSource = root.fileName;
-      }
-      return ts.visitEachChild(root, visit, context);
-    };
-  };
-
-interface Declaration {
-  readonly path: string;
-  readonly text: string;
-}
-
-/** The declarations the compiler emits for the three entry points. */
-const compiledDeclarations: Effect.Effect<
-  readonly Declaration[],
-  SdkBuildFailed
-> = Effect.gen(function* () {
-  const program = ts.createProgram([entry, effectEntry, schemaEntry], options);
-  const unmapped = resolve(output, "unmapped");
-  const refused: SdkBuildFailed[] = [];
-  const written: Declaration[] = [];
-  const emitted = program.emit(
-    undefined,
-    (path, text) => {
-      written.push({ path, text });
-    },
-    undefined,
-    true,
-    { afterDeclarations: [rewriteSpecifiers(refused)] }
+const declarations = Effect.gen(function* () {
+  const fs = yield* FileSystem.FileSystem;
+  const { logs, outputs, success } = yield* Effect.promise(() =>
+    Bun.build({
+      entrypoints: [entry, effectEntry, schemaEntry, sharedEntry],
+      root: packagesRoot,
+      target: "browser",
+      external: EFFECT_PEER,
+      dts: true,
+      throw: false,
+    })
   );
-  const diagnostics = [
-    ...ts.getPreEmitDiagnostics(program),
-    ...emitted.diagnostics,
-  ];
-  if (emitted.emitSkipped || diagnostics.length > 0) {
-    return yield* new SdkBuildFailed({
-      message: ts.formatDiagnosticsWithColorAndContext(diagnostics, {
-        getCanonicalFileName: (file) => file,
-        getCurrentDirectory: () => process.cwd(),
-        getNewLine: () => "\n",
+  if (!success) {
+    return yield* failed("Writing the declarations", logs);
+  }
+  yield* Effect.forEach(
+    outputs.filter(({ kind }) => kind === "declaration"),
+    (declaration) =>
+      Effect.gen(function* () {
+        const path = resolve(typesOutput, declaration.path);
+        const text = yield* Effect.promise(() => declaration.text());
+        // The package can't install a workspace package, and Bun doesn't say
+        // when it leaves an import of one behind: its types would be `any`.
+        const [unshippable] = /"@teak\/[^"]+"/.exec(text) ?? [];
+        if (unshippable) {
+          return yield* new SdkBuildFailed({
+            message: `The SDK cannot ship ${unshippable}, imported by ${declaration.path}`,
+          });
+        }
+        yield* fs.makeDirectory(dirname(path), { recursive: true });
+        yield* fs.writeFileString(path, text);
       }),
-    });
-  }
-  const [unshippable] = refused;
-  if (unshippable) {
-    return yield* unshippable;
-  }
-  return yield* Effect.forEach(written, ({ path, text }) =>
-    Effect.fromResult(
-      declarationPath(
-        resolve(
-          options.rootDir as string,
-          relative(unmapped, path).replace(/\.d\.ts$/, ".ts")
-        )
-      )
-    ).pipe(
-      Effect.map((target) => ({
-        path: target,
-        text: text.replace(
-          /import\("(\.{1,2}\/[^"]+?)(?<!\.js)"\)/g,
-          (_, specifier: string) => `import("${specifier}.js")`
-        ),
-      }))
-    )
+    { discard: true }
   );
 });
 
@@ -234,31 +85,15 @@ const bundle = (entrypoint: string, naming: string, external?: string[]) =>
   ).pipe(
     Effect.filterOrFail(
       ({ success }) => success,
-      ({ logs }) =>
-        new SdkBuildFailed({
-          message: [`Bundling ${naming} failed`, ...logs.map(String)].join(
-            "\n"
-          ),
-        })
+      ({ logs }) => failed(`Bundling ${naming}`, logs)
     )
   );
-
-const EFFECT_PEER = ["effect", "effect/*"];
 
 const build = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
   yield* fs.remove(output, { recursive: true, force: true });
 
-  const declarations = yield* compiledDeclarations;
-  yield* Effect.forEach(
-    declarations,
-    ({ path, text }) =>
-      fs
-        .makeDirectory(dirname(path), { recursive: true })
-        .pipe(Effect.andThen(fs.writeFileString(path, text))),
-    { discard: true }
-  );
-
+  yield* declarations;
   yield* bundle(entry, "index.js");
   yield* bundle(effectEntry, "effect.js", EFFECT_PEER);
   yield* bundle(schemaEntry, "schema.js", EFFECT_PEER);
@@ -271,9 +106,15 @@ const build = Effect.gen(function* () {
     license: workspace.license,
     type: workspace.type,
     exports: {
-      ".": { types: "./types/index.d.ts", import: "./index.js" },
-      "./effect": { types: "./types/effect.d.ts", import: "./effect.js" },
-      "./schema": { types: "./types/schema.d.ts", import: "./schema.js" },
+      ".": { types: "./types/sdk/src/index.d.ts", import: "./index.js" },
+      "./effect": {
+        types: "./types/sdk/src/effect.d.ts",
+        import: "./effect.js",
+      },
+      "./schema": {
+        types: "./types/sdk/src/schema.d.ts",
+        import: "./schema.js",
+      },
     },
     peerDependencies: workspace.peerDependencies,
     peerDependenciesMeta: workspace.peerDependenciesMeta,

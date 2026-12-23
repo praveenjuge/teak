@@ -41,8 +41,7 @@
     "@teak/shared": "workspace:*",
     "@types/bun": "catalog:",
     "@types/node": "catalog:",
-    "effect": "catalog:",
-    "typescript": "catalog:"
+    "effect": "catalog:"
   },
   "peerDependencies": {
     "effect": "^4.2.1"

@@ -217,7 +217,6 @@
         "@types/bun": "catalog:",
         "@types/node": "catalog:",
         "effect": "catalog:",
-        "typescript": "catalog:",
       },
       "peerDependencies": {
         "effect": "^4.2.1",
