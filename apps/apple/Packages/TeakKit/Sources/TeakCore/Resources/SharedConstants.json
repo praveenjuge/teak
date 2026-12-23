@@ -1057,7 +1057,10 @@
         "video/x-matroska",
         "video/x-msvideo",
         "video/mpeg",
-        "video/x-ms-wmv"
+        "video/x-ms-wmv",
+        "video/avi",
+        "video/msvideo",
+        "video/matroska"
       ],
       "preview": "motion",
       "suffixes": [
@@ -1169,7 +1172,9 @@
       "mimeType": "image/bmp",
       "mimeTypes": [
         "image/bmp",
-        "image/tiff"
+        "image/tiff",
+        "image/x-ms-bmp",
+        "image/x-bmp"
       ],
       "preview": "image",
       "suffixes": [
@@ -1201,7 +1206,9 @@
       "mimeType": "audio/wav",
       "mimeTypes": [
         "audio/wav",
-        "audio/x-wav"
+        "audio/x-wav",
+        "audio/wave",
+        "audio/vnd.wave"
       ],
       "preview": "audio",
       "suffixes": [
@@ -1216,7 +1223,8 @@
       "mimeType": "audio/mp4",
       "mimeTypes": [
         "audio/mp4",
-        "audio/x-m4a"
+        "audio/x-m4a",
+        "audio/m4a"
       ],
       "preview": "audio",
       "suffixes": [
@@ -1231,7 +1239,9 @@
       "kind": "audio",
       "mimeType": "audio/aac",
       "mimeTypes": [
-        "audio/aac"
+        "audio/aac",
+        "audio/x-aac",
+        "audio/vnd.dlna.adts"
       ],
       "preview": "audio",
       "suffixes": [
@@ -1247,7 +1257,8 @@
       "mimeTypes": [
         "audio/flac",
         "audio/ogg",
-        "audio/opus"
+        "audio/opus",
+        "audio/x-flac"
       ],
       "preview": "audio",
       "suffixes": [

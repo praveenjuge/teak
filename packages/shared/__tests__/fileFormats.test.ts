@@ -95,6 +95,25 @@ describe("file format registry", () => {
     expect(mimeTypeForFileName("component.vue")).toBe("text/x-vue");
   });
 
+  test.each([
+    ["memo.wav", "audio/wave", "wave-audio"],
+    ["memo.wav", "audio/vnd.wave", "wave-audio"],
+    ["memo.m4a", "audio/m4a", "mp4-audio"],
+    ["song.aac", "audio/x-aac", "aac-audio"],
+    ["song.aac", "audio/vnd.dlna.adts", "aac-audio"],
+    ["song.flac", "audio/x-flac", "other-audio"],
+    ["scan.bmp", "image/x-ms-bmp", "bitmap"],
+    ["scan.bmp", "image/x-bmp", "bitmap"],
+    ["clip.avi", "video/avi", "video"],
+    ["clip.avi", "video/msvideo", "video"],
+    ["clip.mkv", "video/matroska", "video"],
+  ])("takes %s sent as %s", (fileName, mimeType, id) => {
+    const file = validateUploadFile({ fileName, fileSize: 1, mimeType });
+    expect(file).toMatchObject({ format: { id }, mimeType });
+    // The other name of a format never changes what a missing type means.
+    expect(mimeTypeForFileName(fileName)).not.toBe(mimeType);
+  });
+
   test("treats animated GIF files as video-like motion", () => {
     expect(
       validateFileFormat({ fileName: "demo.gif", mimeType: "image/gif" })

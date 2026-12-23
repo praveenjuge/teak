@@ -67,6 +67,9 @@ const defineFormat = (
   mimeType: definition.mimeType ?? definition.mimeTypes[0] ?? "",
 });
 
+// `mimeTypes` lists every name browsers and systems give a format, not only
+// the registered one: macOS calls a WAV file `audio/vnd.wave`, and Windows an
+// AVI file `video/avi`. A name that is missing here refuses the file.
 export const FILE_FORMATS = [
   defineFormat({
     id: "design-tokens",
@@ -402,6 +405,9 @@ export const FILE_FORMATS = [
       "video/x-msvideo",
       "video/mpeg",
       "video/x-ms-wmv",
+      "video/avi",
+      "video/msvideo",
+      "video/matroska",
     ],
     preview: "motion",
   }),
@@ -466,7 +472,7 @@ export const FILE_FORMATS = [
     cardType: "image",
     extension: "image",
     kind: "image",
-    mimeTypes: ["image/bmp", "image/tiff"],
+    mimeTypes: ["image/bmp", "image/tiff", "image/x-ms-bmp", "image/x-bmp"],
     preview: "image",
   }),
   defineFormat({
@@ -484,7 +490,7 @@ export const FILE_FORMATS = [
     cardType: "audio",
     extension: "wav",
     kind: "audio",
-    mimeTypes: ["audio/wav", "audio/x-wav"],
+    mimeTypes: ["audio/wav", "audio/x-wav", "audio/wave", "audio/vnd.wave"],
     preview: "audio",
   }),
   defineFormat({
@@ -493,7 +499,7 @@ export const FILE_FORMATS = [
     cardType: "audio",
     extension: "m4a",
     kind: "audio",
-    mimeTypes: ["audio/mp4", "audio/x-m4a"],
+    mimeTypes: ["audio/mp4", "audio/x-m4a", "audio/m4a"],
     preview: "audio",
   }),
   defineFormat({
@@ -502,7 +508,7 @@ export const FILE_FORMATS = [
     cardType: "audio",
     extension: "aac",
     kind: "audio",
-    mimeTypes: ["audio/aac"],
+    mimeTypes: ["audio/aac", "audio/x-aac", "audio/vnd.dlna.adts"],
     preview: "audio",
   }),
   defineFormat({
@@ -511,7 +517,7 @@ export const FILE_FORMATS = [
     cardType: "audio",
     extension: "audio",
     kind: "audio",
-    mimeTypes: ["audio/flac", "audio/ogg", "audio/opus"],
+    mimeTypes: ["audio/flac", "audio/ogg", "audio/opus", "audio/x-flac"],
     preview: "audio",
   }),
 ] as const satisfies readonly FileFormatDefinition[];
