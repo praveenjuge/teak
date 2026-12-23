@@ -7,6 +7,7 @@ import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import type { UploadedFile } from "teak-sdk";
 import type { TeakSaveResponse } from "../types/messages";
+import { assetFileName } from "./assetFileName";
 import { browserCall } from "./browserCall";
 import { teakEffectClient } from "./oauthAuth";
 import {
@@ -15,9 +16,6 @@ import {
   savedResult,
   saveFailure,
 } from "./saveToTeak";
-
-const CONTENT_DISPOSITION_FILENAME_REGEX =
-  /filename\*?=(?:UTF-8''|")?([^";]+)/iu;
 
 export type { UploadedFile } from "teak-sdk";
 export interface FileUploadDependencies extends SaveToTeakDependencies {
@@ -69,25 +67,6 @@ export const isSafeDownloadableAssetUrl = (value: string): boolean => {
     hostname.endsWith(".localhost") ||
     hostname.endsWith(".local")
   );
-};
-
-const decodeComponent = Option.liftThrowable(decodeURIComponent);
-const decodedOr = (name: string) =>
-  Option.getOrElse(decodeComponent(name), () => name);
-
-const fileNameFromResponse = (response: Response, assetUrl: string): string => {
-  const disposition = response.headers.get("content-disposition") ?? "";
-  const dispositionName =
-    CONTENT_DISPOSITION_FILENAME_REGEX.exec(disposition)?.[1];
-  if (dispositionName) {
-    return decodedOr(dispositionName.trim());
-  }
-
-  const pathName = new URL(assetUrl).pathname.split("/").filter(Boolean).pop();
-  if (pathName) {
-    return decodedOr(pathName);
-  }
-  return "download";
 };
 
 export const saveFileToTeak = (
@@ -204,10 +183,15 @@ export const downloadAssetFile = (
     if (!bytes) {
       return yield* refuse(fileTooLargeResponse());
     }
+    const mimeType = response.headers.get("content-type") ?? bytes.type;
     return {
       bytes,
-      fileName: fileNameFromResponse(response, assetUrl),
-      mimeType: response.headers.get("content-type") ?? bytes.type,
+      fileName: assetFileName({
+        assetUrl,
+        disposition: response.headers.get("content-disposition"),
+        mimeType,
+      }),
+      mimeType,
       source: "context-menu-asset",
     } satisfies FileUploadInput;
   });
