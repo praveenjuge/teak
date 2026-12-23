@@ -20,7 +20,7 @@ import type { HighlightNode } from "./highlightCode";
  *
  * Code of any length is highlighted in the worker, which already holds the
  * highlight.js grammars, so the card modal doesn't carry a second copy
- * (about 50 KB gz). Code shows plain until its colours arrive, and the
+ * (about 18 KB gz). Code shows plain until its colours arrive, and the
  * server renders it plain too.
  */
 

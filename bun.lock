@@ -152,6 +152,7 @@
         "@workos-inc/node": "catalog:",
         "@workos/authkit-session": "catalog:",
         "effect": "catalog:",
+        "highlight.js": "11.11.2",
         "lowlight": "3.3.0",
         "marked": "catalog:",
         "posthog-js": "1.458.6",
