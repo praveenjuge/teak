@@ -15,7 +15,7 @@ packages:
     path: Packages/TeakKit
   PostHog:
     url: https://github.com/PostHog/posthog-ios
-    exactVersion: 3.92.0
+    exactVersion: 4.6.3
 
 settings:
   base:
