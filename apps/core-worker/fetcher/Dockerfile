@@ -10,7 +10,7 @@ COPY apps/core-worker/src/userAgent.ts apps/core-worker/src/
 COPY apps/core-worker/src/pageArchive/inline.ts apps/core-worker/src/pageArchive/css.ts apps/core-worker/src/pageArchive/html.ts apps/core-worker/src/pageArchive/textOnly.ts apps/core-worker/src/pageArchive/articleParse.ts apps/core-worker/src/pageArchive/rasterDataUri.ts apps/core-worker/src/pageArchive/
 COPY apps/core-worker/fetcher/src apps/core-worker/fetcher/src
 # pinnedFetch needs Bun 1.4.3+ (fetch with tls.serverName and proxy: false).
-RUN bun build apps/core-worker/fetcher/src/server.ts --compile --minify --target=bun-linux-x64-musl --outfile /build/fetcher
+RUN bun build apps/core-worker/fetcher/src/server.ts --compile --trim --minify --target=bun-linux-x64-musl --outfile /build/fetcher
 
 FROM --platform=linux/amd64 alpine:3.24.2
 # The compiled Bun binary links libstdc++ and libgcc, and carries its own

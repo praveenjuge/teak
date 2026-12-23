@@ -1,10 +1,10 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
-import { PhotonImage } from "@cf-wasm/photon";
 import { it, runTest } from "@teak/effect-test";
 import { PAGE_ARCHIVE_SCREENSHOT_MAX_BYTES } from "@teak/shared/files/pageArchive";
 import { Effect, Exit, Scope } from "effect";
+import { decodePng } from "./images/pngPixels";
 import {
   captureHtmlScreenshot,
   decodeHtmlParam,
@@ -108,20 +108,21 @@ describe("browser rendering with Quick Actions on a real Chrome", () => {
         const html = `<!doctype html><html style="background:#1e40af"><body
       style="width:400px;height:100px;margin:0 auto;padding-top:200px;background:#dc2626">
     </body></html>`;
-        const image = PhotonImage.new_from_byteslice(
-          yield* captureHtmlScreenshot(browser, html)
+        const screenshot = yield* captureHtmlScreenshot(browser, html);
+        // Half size: decodePng refuses more than a megapixel.
+        const { pixels, width } = decodePng(
+          yield* Effect.promise(() =>
+            new Bun.Image(screenshot).resize(640).png().bytes()
+          )
         );
-        const pixels = image.get_raw_pixels();
-        const width = image.get_width();
-        image.free();
         const isRed = (x: number, y: number) => {
           const at = (y * width + x) * 4;
           return (
             (pixels[at] as number) > 180 && (pixels[at + 2] as number) < 90
           );
         };
-        expect(isRed(20, 20)).toBe(false);
-        expect(isRed(640, 250)).toBe(true);
+        expect(isRed(10, 10)).toBe(false);
+        expect(isRed(320, 125)).toBe(true);
       }),
     60_000
   );

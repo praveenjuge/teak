@@ -60,7 +60,6 @@
   },
   "catalog": {
     "@modelcontextprotocol/client": "2.5.0",
-    "@cf-wasm/photon": "^0.4.0",
     "@effect/platform-browser": "4.2.1",
     "@effect/platform-cloudflare": "4.2.1",
     "@happy-dom/global-registrator": "21.0.4",
