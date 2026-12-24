@@ -189,6 +189,71 @@ describe("a direct upload", () => {
     })
   );
 
+  const picture = (fileName: string, fileType: string, decoded: string) => {
+    core.answers["finalize-image-upload"] = ({ destinationKey }) => ({
+      decodedFormat: decoded,
+      destinationKey,
+      height: 480,
+      sourceEtag: "source",
+      storedEtag: "stored",
+      storedFileSize: 2048,
+      storedMimeType: decoded,
+      width: 640,
+    });
+    return writeApp(world, "cards:finalizeUploadedCard", {
+      cardType: "image",
+      fileKey: `${PENDING}file/abc-${fileName}`,
+      fileName,
+      fileSize: 2048,
+      fileType,
+    });
+  };
+
+  it.live.each([
+    ["photo.jpg", "image/jpeg", "image/webp", "photo.webp", "image"],
+    ["Shot 1.2.png", "image/png", "image/jpeg", "Shot 1.2.jpg", "image"],
+    ["photo.JPG", "image/jpeg", "image/avif", "photo.avif", "image"],
+    ["loop.png", "image/png", "image/gif", "loop.gif", "video"],
+    ["photo.jpeg", "image/jpeg", "image/jpeg", "photo.jpeg", "image"],
+    [
+      `${"n".repeat(236)}.jpg`,
+      "image/jpeg",
+      "image/webp",
+      `${"n".repeat(235)}.webp`,
+      "image",
+    ],
+  ])(
+    "keeps a picture under the ending its bytes call for",
+    ([fileName, fileType, decoded, kept, type]) =>
+      Effect.gen(function* () {
+        const saved = yield* picture(fileName, fileType, decoded);
+        expect(saved.body).toMatchObject({ success: true });
+        expect(documents(world, vault.cards)).toEqual([
+          expect.objectContaining({
+            fileMetadata: expect.objectContaining({
+              fileName: kept,
+              height: 480,
+              mimeType: decoded,
+              width: 640,
+            }),
+            metadataTitle: kept,
+            type,
+          }),
+        ]);
+      })
+  );
+
+  it.live("refuses a picture decoded as a type Teak doesn't keep", () =>
+    Effect.gen(function* () {
+      const saved = yield* picture("photo.jpg", "image/jpeg", "image/jxl");
+      expect(saved.body).toMatchObject({
+        success: false,
+        errorCode: "TYPE_MISMATCH",
+      });
+      expect(documents(world, vault.cards)).toEqual([]);
+    })
+  );
+
   it.live(
     "finalizeUploadedCard refuses another account's key and a missing file",
     () =>
