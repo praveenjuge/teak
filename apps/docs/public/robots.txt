@@ -3,7 +3,9 @@ Content-Signal: search=yes, ai-input=yes, ai-train=yes
 Disallow: /api/v1/
 Disallow: /mcp
 Disallow: /v1
-Disallow: /app
+Disallow: /app$
+Disallow: /app/
+Disallow: /app?
 Disallow: /*public/fonts/
 Allow: /
 
