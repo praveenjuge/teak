@@ -97,7 +97,9 @@ const nameForDecodedImage = (
   ) {
     return fileName;
   }
-  const stem = fileName.slice(0, fileName.lastIndexOf("."));
+  // A file called just "jpg" is a picture too, with no dot to cut at.
+  const dot = fileName.lastIndexOf(".");
+  const stem = dot === -1 ? fileName : fileName.slice(0, dot);
   const room = MAX_FILE_NAME_LENGTH - extension.length - 1;
   return `${stem.slice(0, room)}.${extension}`;
 };

@@ -213,6 +213,7 @@ describe("a direct upload", () => {
     ["photo.jpg", "image/jpeg", "image/webp", "photo.webp", "image"],
     ["Shot 1.2.png", "image/png", "image/jpeg", "Shot 1.2.jpg", "image"],
     ["photo.JPG", "image/jpeg", "image/avif", "photo.avif", "image"],
+    ["jpg", "image/jpeg", "image/webp", "jpg.webp", "image"],
     ["loop.png", "image/png", "image/gif", "loop.gif", "video"],
     ["photo.jpeg", "image/jpeg", "image/jpeg", "photo.jpeg", "image"],
     [
