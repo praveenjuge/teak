@@ -1,8 +1,10 @@
 import type { CardCreationSource } from "@teak/shared/analytics";
 import type { CardType } from "@teak/shared/constants";
 import {
+  extensionForMimeType,
   inferFileFormat,
   isGenericMimeType,
+  MAX_FILE_NAME_LENGTH,
   MAX_FILE_SIZE,
   validateFileFormat,
   validateFileName,
@@ -78,6 +80,37 @@ const dropClientImageDimensions = (
       ([key]) => key !== "height" && key !== "width"
     )
   );
+
+/**
+ * The name a decoded picture is kept under. A web page's "photo.jpg" is often
+ * WebP inside, and files are served by the type their name gives, so a wrong
+ * ending gives way to the right one. A name that already fits stays.
+ */
+const nameForDecodedImage = (
+  fileName: string,
+  decodedMimeType: string | undefined
+): string => {
+  // BMP and TIFF share a format, which has no one ending of its own.
+  const extension =
+    extensionForMimeType(decodedMimeType) ?? decodedMimeType?.split("/")[1];
+  if (
+    !extension ||
+    inferFileFormat({ fileName, mimeType: decodedMimeType }) ||
+    !inferFileFormat({
+      fileName: `picture.${extension}`,
+      mimeType: decodedMimeType,
+    })
+  ) {
+    return fileName;
+  }
+  // A file called just "jpg" is a picture too, with no dot to cut at.
+  const dot = fileName.lastIndexOf(".");
+  const stem = dot === -1 ? fileName : fileName.slice(0, dot);
+  const room = MAX_FILE_NAME_LENGTH - extension.length - 1;
+  // A cut through an emoji would leave half of it, which no link can hold.
+  const kept = stem.slice(0, room).replace(/[\uD800-\uDBFF]$/u, "");
+  return `${kept}.${extension}`;
+};
 
 const userPrefix = (env: BackgroundContext["env"], userId: string) =>
   `${filesCardKeyPrefix(parseFilesKeyPrefix(env.R2_KEY_PREFIX), userId)}/`;
@@ -393,14 +426,21 @@ export const finalizeUpload = Effect.fn("uploads.finalize")(function* (
   const verifiedMimeType = normalizeMimeType(
     trustedImageFacts?.decodedFormat ?? storedMimeType
   );
+  const fileName = trustedImageFacts
+    ? nameForDecodedImage(validated.fileName, verifiedMimeType)
+    : validated.fileName;
+  const renamed = fileName !== validated.fileName;
   yield* checked(() => {
-    const requested = validateFileFormat({
-      fileName: validated.fileName,
-      mimeType: validated.requestedMimeType,
-    });
     const stored = validateFileFormat({
-      fileName: validated.fileName,
+      fileName,
       mimeType: verifiedMimeType,
+    });
+    if (renamed) {
+      return true;
+    }
+    const requested = validateFileFormat({
+      fileName,
+      mimeType: validated.requestedMimeType,
     });
     return requested.id === stored.id;
   }, fileRefusal).pipe(
@@ -414,6 +454,8 @@ export const finalizeUpload = Effect.fn("uploads.finalize")(function* (
     ),
     Effect.tapCause(() => deleteObject(bg, destinationKey))
   );
+  // The client told the type from the name, so a new name decides it again.
+  const claimedCardType = renamed ? undefined : args.cardType;
   const additionalMetadata =
     typeof args.additionalMetadata === "object" &&
     args.additionalMetadata !== null &&
@@ -434,13 +476,13 @@ export const finalizeUpload = Effect.fn("uploads.finalize")(function* (
               }
             : {}),
         },
-        cardType: validated.markdown ? "text" : args.cardType,
+        cardType: validated.markdown ? "text" : claimedCardType,
         content: validated.markdown ? outcome.data.content : args.content,
         ...(args.emailAttachment
           ? { emailAttachment: args.emailAttachment }
           : {}),
         fileKey: destinationKey,
-        fileName: validated.fileName,
+        fileName,
         fileSize: args.fileSize,
         fileType: verifiedMimeType ?? args.fileType,
         notes: args.notes ?? undefined,
