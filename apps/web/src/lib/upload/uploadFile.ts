@@ -4,7 +4,7 @@ import {
   MAX_FILE_SIZE,
   MULTIPART_UPLOAD_THRESHOLD,
 } from "@teak/shared/constants";
-import { inferFileFormat, isGenericMimeType } from "@teak/shared/fileFormats";
+import { inferFileFormat, mimeTypeForFormat } from "@teak/shared/fileFormats";
 import { Cause, Data, Effect, Exit, Option } from "effect";
 import { FetchHttpClient } from "effect/http";
 import {
@@ -165,9 +165,7 @@ const fileUpload = Effect.fn("upload.file")(function* ({
     );
   }
   const cardType = fileFormat.cardType;
-  const fileType = isGenericMimeType(file.type)
-    ? fileFormat.mimeType
-    : file.type;
+  const fileType = mimeTypeForFormat(fileFormat, file.type);
 
   let uploadKey: string;
   let fileEtag: string | undefined;

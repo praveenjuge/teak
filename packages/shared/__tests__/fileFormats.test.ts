@@ -46,6 +46,34 @@ const REQUIRED_FILE_NAMES = [
   "archive.zip",
 ] as const;
 
+const fileTypes = loadFixture<{
+  rows: {
+    fileName: string;
+    format: string | null;
+    kept: string | null;
+    mimeType: string;
+  }[];
+}>("fileTypes");
+
+describe("a file and the type its system gave it", () => {
+  for (const { fileName, format, kept, mimeType } of fileTypes.rows) {
+    test(`${fileName} sent as ${mimeType || "nothing"} is ${kept ?? "refused"}`, () => {
+      expect(inferFileFormat({ fileName, mimeType })?.id ?? null).toBe(format);
+      const file = { fileName, fileSize: 1, mimeType };
+      if (format === null) {
+        expect(() => validateUploadFile(file)).toThrow(
+          FileFormatValidationError
+        );
+      } else {
+        expect(validateUploadFile(file)).toMatchObject({
+          format: { id: format },
+          mimeType: kept,
+        });
+      }
+    });
+  }
+});
+
 describe("file format registry", () => {
   for (const fileName of REQUIRED_FILE_NAMES) {
     test(`supports ${fileName}`, () => {

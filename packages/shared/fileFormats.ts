@@ -69,7 +69,8 @@ const defineFormat = (
 
 // `mimeTypes` lists every name browsers and systems give a format, not only
 // the registered one: macOS calls a WAV file `audio/vnd.wave`, and Windows an
-// AVI file `video/avi`. A name that is missing here refuses the file.
+// AVI file `video/avi`. A name no format has is ignored and the file's name
+// decides; one that only another format has refuses the file.
 export const FILE_FORMATS = [
   defineFormat({
     id: "design-tokens",
@@ -391,7 +392,8 @@ export const FILE_FORMATS = [
     cardType: "video",
     extension: "mov",
     kind: "motion",
-    mimeTypes: ["video/quicktime", "video/x-m4v"],
+    // Android and Linux call an M4V file an MP4.
+    mimeTypes: ["video/quicktime", "video/x-m4v", "video/mp4"],
     preview: "motion",
   }),
   defineFormat({
@@ -408,6 +410,7 @@ export const FILE_FORMATS = [
       "video/avi",
       "video/msvideo",
       "video/matroska",
+      "video/vnd.avi",
     ],
     preview: "motion",
   }),
@@ -499,7 +502,8 @@ export const FILE_FORMATS = [
     cardType: "audio",
     extension: "m4a",
     kind: "audio",
-    mimeTypes: ["audio/mp4", "audio/x-m4a", "audio/m4a"],
+    // Android calls an M4A file `audio/mpeg`.
+    mimeTypes: ["audio/mp4", "audio/x-m4a", "audio/m4a", "audio/mpeg"],
     preview: "audio",
   }),
   defineFormat({
@@ -517,7 +521,13 @@ export const FILE_FORMATS = [
     cardType: "audio",
     extension: "audio",
     kind: "audio",
-    mimeTypes: ["audio/flac", "audio/ogg", "audio/opus", "audio/x-flac"],
+    mimeTypes: [
+      "audio/flac",
+      "audio/ogg",
+      "audio/opus",
+      "audio/x-flac",
+      "audio/x-opus+ogg",
+    ],
     preview: "audio",
   }),
 ] as const satisfies readonly FileFormatDefinition[];
@@ -646,6 +656,24 @@ const findFormatByFileName = (
 const findFormatByMime = (mimeType: string): FileFormatDefinition | undefined =>
   FILE_FORMATS.find((definition) => definition.mimeTypes.includes(mimeType));
 
+/**
+ * Whether a type says anything about a file. Systems name types from the
+ * file's extension, each in its own way (Linux calls a Figma file
+ * `application/x-xfig`), so a type no format here has is no reason to doubt
+ * the name.
+ */
+const isTellingType = (mimeType: string): boolean =>
+  !GENERIC_MIME_TYPES.has(mimeType) && findFormatByMime(mimeType) !== undefined;
+
+/** The type to keep for a file: what it was sent as, if its format has it. */
+export const mimeTypeForFormat = (
+  format: Pick<FileFormat, "mimeType" | "mimeTypes">,
+  mimeType: string | null | undefined
+): string => {
+  const normalized = normalizeMimeType(mimeType);
+  return format.mimeTypes.includes(normalized) ? normalized : format.mimeType;
+};
+
 const publicFormat = (definition: FileFormatDefinition): FileFormat => ({
   cardType: definition.cardType,
   extension: definition.extension,
@@ -677,10 +705,7 @@ export const inferFileFormat = (input: {
   const byFileName = findFormatByFileName(fileName, mimeType);
 
   if (byFileName) {
-    if (
-      GENERIC_MIME_TYPES.has(mimeType) ||
-      byFileName.mimeTypes.includes(mimeType)
-    ) {
+    if (byFileName.mimeTypes.includes(mimeType) || !isTellingType(mimeType)) {
       return publicFormat(byFileName);
     }
     return null;
@@ -718,12 +743,7 @@ const formatOf = (fileName: string, mimeType: string): Checked<FileFormat> => {
         );
   }
 
-  if (
-    !(
-      GENERIC_MIME_TYPES.has(mimeType) ||
-      byFileName.mimeTypes.includes(mimeType)
-    )
-  ) {
+  if (!byFileName.mimeTypes.includes(mimeType) && isTellingType(mimeType)) {
     return refuse("MIME_MISMATCH", FILE_VALIDATION_MESSAGES.MIME_MISMATCH);
   }
 
@@ -769,7 +789,7 @@ export const checkUploadFile = (
     Result.map(formatOf(fileName, mimeType), (format) => ({
       fileName,
       format,
-      mimeType: GENERIC_MIME_TYPES.has(mimeType) ? format.mimeType : mimeType,
+      mimeType: mimeTypeForFormat(format, mimeType),
     }))
   );
 };

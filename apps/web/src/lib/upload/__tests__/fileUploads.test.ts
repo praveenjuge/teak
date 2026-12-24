@@ -1,5 +1,6 @@
-import { beforeEach, describe, expect, mock } from "bun:test";
+import { afterEach, beforeEach, describe, expect, mock } from "bun:test";
 import { it } from "@teak/effect-test";
+import { configureAnalytics, resetAnalytics } from "@teak/shared/analytics";
 import { configureClientTelemetry } from "@teak/shared/clientTelemetry";
 import {
   CARD_ERROR_CODES,
@@ -20,6 +21,7 @@ describe("makeFileUploads", () => {
   const mockFinalizeUploadedCard = mock();
   const mockOnProgress = mock((_percent: number) => Effect.void);
   const mockCaptureException = mock();
+  const mockCaptureEvent = mock();
 
   const dependencies: FileUploadDependencies = viaPromises({
     uploadAndCreateCard: mockUploadAndCreateCard,
@@ -33,7 +35,11 @@ describe("makeFileUploads", () => {
     mockFetch.mockReset();
     mockCaptureException.mockReset();
     configureClientTelemetry({ captureException: mockCaptureException });
+    mockCaptureEvent.mockReset();
+    configureAnalytics({ capture: mockCaptureEvent });
   });
+
+  afterEach(resetAnalytics);
 
   const uploads = makeFileUploads(dependencies, englishUploadTranslators);
 
@@ -66,6 +72,12 @@ describe("makeFileUploads", () => {
           CARD_ERROR_CODES.UNSUPPORTED_TYPE
         );
         expect(mockCaptureException).not.toHaveBeenCalled();
+        expect(mockCaptureEvent).toHaveBeenCalledWith(
+          "file_upload_failed",
+          expect.objectContaining({
+            error_code: CARD_ERROR_CODES.UNSUPPORTED_TYPE,
+          })
+        );
       })
     );
 

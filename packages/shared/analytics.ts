@@ -155,6 +155,8 @@ export interface ClientEventCatalog {
   file_upload_failed: {
     bucket: string;
     error_class?: string;
+    /** Why Teak refused the file (`CARD_ERROR_CODES`), when it said. */
+    error_code?: string;
     size_bucket?: SizeBucket;
   };
   /**

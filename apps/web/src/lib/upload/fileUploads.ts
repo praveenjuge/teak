@@ -117,12 +117,13 @@ export const makeFileUploads = (
   ): Effect.Effect<UploadFileResult> => {
     const bucket = fileBucket(file.type);
     const failed = (error: unknown): UploadFileResult => {
+      const { code, message } = toFileUploadError(error, words);
       captureEvent("file_upload_failed", {
         bucket,
         error_class: normalizeErrorClass(error),
+        ...(code ? { error_code: code } : {}),
         size_bucket: resolveSizeBucket(file.size),
       });
-      const { code, message } = toFileUploadError(error, words);
       if (!isFileRefusal(code)) {
         captureClientException(error, {
           "error.code": code,

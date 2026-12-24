@@ -109,6 +109,24 @@ describe("cards.createFromFile", () => {
   );
 
   it.live(
+    "sends a file under Teak's type when its own is a system's name",
+    () =>
+      Effect.gen(function* () {
+        const bodies: unknown[] = [];
+        yield* Effect.promise(() =>
+          clientFor(uploadRoutes(bodies), []).cards.createFromFile({
+            bytes: new Blob(["fig"], { type: "application/x-xfig" }),
+            fileName: "design.fig",
+          })
+        );
+        expect(bodies).toEqual([
+          expect.objectContaining({ mimeType: "application/octet-stream" }),
+          expect.objectContaining({ mimeType: "application/octet-stream" }),
+        ]);
+      })
+  );
+
+  it.live(
     "an earlier attempt's upload creates the card without uploading again",
     () =>
       Effect.gen(function* () {

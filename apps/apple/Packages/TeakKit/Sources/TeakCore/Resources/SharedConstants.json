@@ -1039,7 +1039,8 @@
       "mimeType": "video/quicktime",
       "mimeTypes": [
         "video/quicktime",
-        "video/x-m4v"
+        "video/x-m4v",
+        "video/mp4"
       ],
       "preview": "motion",
       "suffixes": [
@@ -1060,7 +1061,8 @@
         "video/x-ms-wmv",
         "video/avi",
         "video/msvideo",
-        "video/matroska"
+        "video/matroska",
+        "video/vnd.avi"
       ],
       "preview": "motion",
       "suffixes": [
@@ -1224,7 +1226,8 @@
       "mimeTypes": [
         "audio/mp4",
         "audio/x-m4a",
-        "audio/m4a"
+        "audio/m4a",
+        "audio/mpeg"
       ],
       "preview": "audio",
       "suffixes": [
@@ -1258,7 +1261,8 @@
         "audio/flac",
         "audio/ogg",
         "audio/opus",
-        "audio/x-flac"
+        "audio/x-flac",
+        "audio/x-opus+ogg"
       ],
       "preview": "audio",
       "suffixes": [
