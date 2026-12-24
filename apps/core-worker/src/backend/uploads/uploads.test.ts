@@ -214,6 +214,7 @@ describe("a direct upload", () => {
     ["Shot 1.2.png", "image/png", "image/jpeg", "Shot 1.2.jpg", "image"],
     ["photo.JPG", "image/jpeg", "image/avif", "photo.avif", "image"],
     ["jpg", "image/jpeg", "image/webp", "jpg.webp", "image"],
+    ["scan.jpg", "image/jpeg", "image/tiff", "scan.tiff", "image"],
     ["loop.png", "image/png", "image/gif", "loop.gif", "video"],
     ["photo.jpeg", "image/jpeg", "image/jpeg", "photo.jpeg", "image"],
     [
@@ -221,6 +222,13 @@ describe("a direct upload", () => {
       "image/jpeg",
       "image/webp",
       `${"n".repeat(235)}.webp`,
+      "image",
+    ],
+    [
+      `${"n".repeat(234)}\u{1F9E1}.jpg`,
+      "image/jpeg",
+      "image/webp",
+      `${"n".repeat(234)}.webp`,
       "image",
     ],
   ])(

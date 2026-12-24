@@ -90,10 +90,16 @@ const nameForDecodedImage = (
   fileName: string,
   decodedMimeType: string | undefined
 ): string => {
-  const extension = extensionForMimeType(decodedMimeType);
+  // BMP and TIFF share a format, which has no one ending of its own.
+  const extension =
+    extensionForMimeType(decodedMimeType) ?? decodedMimeType?.split("/")[1];
   if (
     !extension ||
-    inferFileFormat({ fileName, mimeType: decodedMimeType }) !== null
+    inferFileFormat({ fileName, mimeType: decodedMimeType }) ||
+    !inferFileFormat({
+      fileName: `picture.${extension}`,
+      mimeType: decodedMimeType,
+    })
   ) {
     return fileName;
   }
@@ -101,7 +107,9 @@ const nameForDecodedImage = (
   const dot = fileName.lastIndexOf(".");
   const stem = dot === -1 ? fileName : fileName.slice(0, dot);
   const room = MAX_FILE_NAME_LENGTH - extension.length - 1;
-  return `${stem.slice(0, room)}.${extension}`;
+  // A cut through an emoji would leave half of it, which no link can hold.
+  const kept = stem.slice(0, room).replace(/[\uD800-\uDBFF]$/u, "");
+  return `${kept}.${extension}`;
 };
 
 const userPrefix = (env: BackgroundContext["env"], userId: string) =>
