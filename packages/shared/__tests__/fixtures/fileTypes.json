@@ -1,0 +1,95 @@
+{
+  "$comment": "validateUploadFile rows (packages/shared/fileFormats.ts): the format and type a file is kept under for the type its system gave it, or null when it's refused. The odd types are what Android, Linux and macOS call these files.",
+  "rows": [
+    {
+      "fileName": "design.fig",
+      "mimeType": "application/x-xfig",
+      "format": "figma",
+      "kept": "application/octet-stream"
+    },
+    {
+      "fileName": "design.fig",
+      "mimeType": "image/x-xfig",
+      "format": "figma",
+      "kept": "application/octet-stream"
+    },
+    {
+      "fileName": "report.pages",
+      "mimeType": "application/x-iwork-pages-sffpages",
+      "format": "pages",
+      "kept": "application/vnd.apple.pages"
+    },
+    {
+      "fileName": "budget.numbers",
+      "mimeType": "application/x-iwork-numbers-sffnumbers",
+      "format": "numbers",
+      "kept": "application/vnd.apple.numbers"
+    },
+    {
+      "fileName": "rows.csv",
+      "mimeType": "text/comma-separated-values",
+      "format": "csv",
+      "kept": "text/csv"
+    },
+    {
+      "fileName": "song.mp3",
+      "mimeType": "audio/x-mpeg",
+      "format": "mpeg-audio",
+      "kept": "audio/mpeg"
+    },
+    {
+      "fileName": "memo.m4a",
+      "mimeType": "audio/mpeg",
+      "format": "mp4-audio",
+      "kept": "audio/mpeg"
+    },
+    {
+      "fileName": "memo.opus",
+      "mimeType": "audio/x-opus+ogg",
+      "format": "other-audio",
+      "kept": "audio/x-opus+ogg"
+    },
+    {
+      "fileName": "clip.m4v",
+      "mimeType": "video/mp4",
+      "format": "quicktime",
+      "kept": "video/mp4"
+    },
+    {
+      "fileName": "clip.avi",
+      "mimeType": "video/vnd.avi",
+      "format": "video",
+      "kept": "video/vnd.avi"
+    },
+    {
+      "fileName": "photo.png",
+      "mimeType": "image/png",
+      "format": "png",
+      "kept": "image/png"
+    },
+    {
+      "fileName": "photo.png",
+      "mimeType": "",
+      "format": "png",
+      "kept": "image/png"
+    },
+    {
+      "fileName": "photo.png",
+      "mimeType": "video/mp4",
+      "format": null,
+      "kept": null
+    },
+    {
+      "fileName": "photo.jpg",
+      "mimeType": "application/pdf",
+      "format": null,
+      "kept": null
+    },
+    {
+      "fileName": "animation.riv",
+      "mimeType": "application/x-unheard-of",
+      "format": null,
+      "kept": null
+    }
+  ]
+}

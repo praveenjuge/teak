@@ -50,11 +50,17 @@ public enum FileFormats {
         return candidates.first { $0.mimeTypes.contains(mimeType) } ?? primary
     }
 
+    /// Whether a type says anything about a file. Systems name types from the file's extension, each in its own way,
+    /// so a type no format here has is no reason to doubt the name.
+    private static func isTelling(_ mimeType: String) -> Bool {
+        !isGenericMimeType(mimeType) && formats.contains { $0.mimeTypes.contains(mimeType) }
+    }
+
     public static func infer(fileName: String, mimeType: String? = nil) -> FileFormat? {
         guard let name = validFileName(fileName) else { return nil }
         let mime = normalizeMimeType(mimeType)
         if let format = byFileName(name, mimeType: mime) {
-            return isGenericMimeType(mime) || format.mimeTypes.contains(mime) ? format : nil
+            return format.mimeTypes.contains(mime) || !isTelling(mime) ? format : nil
         }
         if isGenericMimeType(mime) { return nil }
         guard let format = formats.first(where: { $0.mimeTypes.contains(mime) }) else { return nil }
@@ -72,6 +78,7 @@ public enum FileFormats {
 
     public static func uploadMimeType(fileName: String, mimeType: String?) -> String? {
         guard let format = infer(fileName: fileName, mimeType: mimeType) else { return nil }
-        return isGenericMimeType(mimeType) ? format.mimeType : normalizeMimeType(mimeType)
+        let mime = normalizeMimeType(mimeType)
+        return format.mimeTypes.contains(mime) ? mime : format.mimeType
     }
 }

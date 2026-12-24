@@ -2,10 +2,13 @@ import type { CardCreationSource } from "@teak/shared/analytics";
 import type { CardType } from "@teak/shared/constants";
 import {
   extensionForMimeType,
+  FILE_VALIDATION_MESSAGES,
+  FileFormatValidationError,
   inferFileFormat,
   isGenericMimeType,
   MAX_FILE_NAME_LENGTH,
   MAX_FILE_SIZE,
+  mimeTypeForFormat,
   validateFileFormat,
   validateFileName,
 } from "@teak/shared/fileFormats";
@@ -280,13 +283,10 @@ export const createUploadedCard = Effect.fnUntraced(function* (
       )
     );
   }
-  let resolvedMimeType = storedFormat.mimeType;
-  if (fileType && !isGenericMimeType(fileType)) {
-    resolvedMimeType = fileType;
-  }
-  if (storedFileType && !isGenericMimeType(storedFileType)) {
-    resolvedMimeType = storedFileType;
-  }
+  const resolvedMimeType = mimeTypeForFormat(
+    storedFormat,
+    isGenericMimeType(storedFileType) ? fileType : storedFileType
+  );
   const fileMetadata = Object.fromEntries(
     Object.entries({
       extension: storedFormat.extension,
@@ -435,6 +435,18 @@ export const finalizeUpload = Effect.fn("uploads.finalize")(function* (
       fileName,
       mimeType: verifiedMimeType,
     });
+    // Read from the bytes, so unlike a type a client sends, one this format
+    // doesn't have can't be put down to a system's odd name for it.
+    if (
+      trustedImageFacts &&
+      verifiedMimeType &&
+      !stored.mimeTypes.includes(verifiedMimeType)
+    ) {
+      throw new FileFormatValidationError(
+        "MIME_MISMATCH",
+        FILE_VALIDATION_MESSAGES.MIME_MISMATCH
+      );
+    }
     if (renamed) {
       return true;
     }

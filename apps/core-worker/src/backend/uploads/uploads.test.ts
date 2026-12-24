@@ -189,6 +189,39 @@ describe("a direct upload", () => {
     })
   );
 
+  it.live("takes a file under a type no format has, by its name", () =>
+    Effect.gen(function* () {
+      // What Linux calls a Figma file.
+      const file = {
+        fileName: "design.fig",
+        fileSize: 2048,
+        fileType: "application/x-xfig",
+      };
+      const signed = yield* writeApp(world, "cards:uploadAndCreateCard", file);
+      expect(signed.body).toMatchObject({ success: true });
+      core.answers["finalize-upload"] = ({ destinationKey }) => ({
+        destinationKey,
+        sourceEtag: "source",
+        storedEtag: "stored",
+        storedFileSize: file.fileSize,
+        storedMimeType: file.fileType,
+      });
+      const saved = yield* writeApp(world, "cards:finalizeUploadedCard", {
+        ...file,
+        fileKey: signed.body.uploadKey,
+      });
+      expect(saved.body).toMatchObject({ success: true });
+      expect(documents(world, vault.cards)).toEqual([
+        expect.objectContaining({
+          fileMetadata: expect.objectContaining({
+            mimeType: "application/octet-stream",
+          }),
+          type: "document",
+        }),
+      ]);
+    })
+  );
+
   const picture = (fileName: string, fileType: string, decoded: string) => {
     core.answers["finalize-image-upload"] = ({ destinationKey }) => ({
       decodedFormat: decoded,

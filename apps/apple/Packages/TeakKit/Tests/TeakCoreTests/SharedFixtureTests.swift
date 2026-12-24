@@ -68,6 +68,20 @@ struct FileNameRows: Decodable, Sendable {
     static let shared = Fixtures.load("fileNames", as: FileNameRows.self)
 }
 
+struct FileTypeRows: Decodable, Sendable {
+    struct Row: Decodable, Sendable, CustomTestStringConvertible {
+        let fileName: String
+        let mimeType: String
+        let format: String?
+        let kept: String?
+        var testDescription: String { "\(fileName) as \(mimeType)" }
+    }
+
+    let rows: [Row]
+
+    static let shared = Fixtures.load("fileTypes", as: FileTypeRows.self)
+}
+
 struct AppVersionRows: Decodable, Sendable {
     struct Row: Decodable, Sendable, CustomTestStringConvertible {
         let current: String
@@ -362,6 +376,12 @@ struct MarkdownBlockRows: Decodable, Sendable {
         case "TOO_MANY_TAGS": #expect(parsed.error == "Choose at most 20 tags at a time.")
         default: #expect(parsed.error == nil)
         }
+    }
+
+    @Test(arguments: FileTypeRows.shared.rows)
+    func keepsAFileUnderTheTypeTheBackendKeeps(row: FileTypeRows.Row) {
+        #expect(FileFormats.infer(fileName: row.fileName, mimeType: row.mimeType)?.id == row.format)
+        #expect(FileFormats.uploadMimeType(fileName: row.fileName, mimeType: row.mimeType) == row.kept)
     }
 
     @Test func takesTheFileNamesTheBackendTakes() {

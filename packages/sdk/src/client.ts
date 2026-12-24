@@ -1,9 +1,9 @@
 import {
   checkFileName,
   inferFileFormat,
-  isGenericMimeType,
   MAX_FILE_SIZE,
   mimeTypeForFileName,
+  mimeTypeForFormat,
 } from "@teak/shared/fileFormats";
 import { TAG_OPERATION_STALL_MS } from "@teak/shared/tags";
 import { Effect, Option, Stream } from "effect";
@@ -219,7 +219,7 @@ export const makeTeakClient = (options: TeakClientEffectOptions) => {
         new TeakApiError("UNSUPPORTED_TYPE", "Unsupported file type")
       );
     }
-    const mimeType = isGenericMimeType(typed) ? format.mimeType : typed;
+    const mimeType = mimeTypeForFormat(format, typed);
     let uploaded = earlier;
     if (!uploaded) {
       const upload = yield* createUpload({ fileName, fileSize, mimeType });
