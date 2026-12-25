@@ -19,7 +19,7 @@ import type { EmptyLibraryEvent } from "./EmptyLibrary";
 import { EmptySchema } from "./emptyState";
 
 // Populated libraries don't need the empty library's code on first load.
-const EmptyLibrary = Component.lazy("EmptyLibrary", () =>
+export const EmptyLibrary = Component.lazy("EmptyLibrary", () =>
   loadPart(
     () => import("./EmptyLibrary"),
     (module) => module.EmptyLibrary

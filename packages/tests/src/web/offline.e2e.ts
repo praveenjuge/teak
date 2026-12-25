@@ -1,6 +1,7 @@
 import { Effect } from "effect";
 import { runSpec } from "../effect/suite";
 import { appPath, composerOf, gotoApp } from "../helpers/app";
+import { markProcessing } from "../helpers/processing";
 import type { Browser } from "../helpers/test";
 import { expect, test } from "./fixtures";
 
@@ -22,6 +23,49 @@ const setOnline = (browser: Browser, online: boolean) =>
       return null;
     }, online)
   );
+
+interface KeptCard {
+  folderIds?: string[];
+  isFavorited?: boolean;
+  processingStatus?: { metadata?: { status?: string } };
+}
+
+/**
+ * The card in the browser's own copy of the library, or null until the copy
+ * is whole and has it. The page may have kept the card as it was made, so
+ * wait for the change a test needs, not only for the card.
+ */
+const keptCard = async (
+  browser: Browser,
+  cardId: string
+): Promise<KeptCard | null> => {
+  const kept = await browser.evaluate(async (id: string) => {
+    const databases = await indexedDB.databases();
+    const name = databases.find((database) =>
+      database.name?.startsWith("teak-library-")
+    )?.name;
+    if (!name) {
+      return "null";
+    }
+    return new Promise<string>((resolve) => {
+      const opening = indexedDB.open(name);
+      opening.onerror = () => resolve("null");
+      opening.onsuccess = () => {
+        const database = opening.result;
+        const read = database.transaction(["sync", "cards"]);
+        const whole = read.objectStore("sync").count();
+        const row = read.objectStore("cards").get(id);
+        read.oncomplete = () => {
+          database.close();
+          resolve(
+            JSON.stringify(whole.result > 0 ? (row.result?.card ?? null) : null)
+          );
+        };
+      };
+    });
+  }, cardId);
+  return JSON.parse(kept) as KeptCard | null;
+};
 
 test("the offline notice shows while the connection is down and goes on reconnecting", ({
   browser,
@@ -190,6 +234,155 @@ test("a note saved while offline shows at once, stays across pages, and arrives 
             { timeout: 30_000 }
           )
           .toBe(1)
+      );
+    })
+  ));
+
+test("a card, a folder and an empty Archive open for the first time while offline", ({
+  browser,
+  screen,
+  library,
+}) =>
+  runSpec(
+    Effect.gen(function* () {
+      const text = `Offline read ${Date.now()}`;
+      const folder = `Offline folder ${Date.now()}`;
+      const menu = screen.getByRole("navigation", "Menu");
+      const card = screen.getByRole("button", `Text: ${text}`, {
+        exact: false,
+      });
+      const cardId = yield* library.create(text);
+      const { id: folderId } = yield* Effect.promise(() =>
+        library.client.folders.create({ name: folder })
+      );
+      yield* Effect.promise(() =>
+        library.client.folders.addCards(folderId, [cardId])
+      );
+      yield* gotoApp(browser, "/");
+      yield* Effect.promise(() =>
+        expect(card).toBeVisible({ timeout: 30_000 })
+      );
+      yield* Effect.promise(() =>
+        expect(menu.getByRole("link", folder, { exact: false })).toBeVisible()
+      );
+      // The page gets ready on its own, without a card pointed at.
+      yield* Effect.promise(() =>
+        expect
+          .poll(
+            async () =>
+              (await keptCard(browser, cardId))?.folderIds?.includes(folderId),
+            { timeout: 30_000 }
+          )
+          .toBe(true)
+      );
+      yield* Effect.promise(() =>
+        expect
+          .poll(
+            () =>
+              browser.evaluate(() =>
+                ["OpenCard", "EmptyLibrary"].map((part) =>
+                  performance
+                    .getEntriesByType("resource")
+                    .some(({ name }) => name.includes(`/${part}`))
+                )
+              ),
+            { timeout: 30_000 }
+          )
+          .toEqual([true, true])
+      );
+
+      // Nothing more arrives: neither the app's code nor its data.
+      yield* Effect.promise(() =>
+        browser.route(/\/(?:assets|src|node_modules|v1)\//u, (route) =>
+          route.abort()
+        )
+      );
+      yield* setOnline(browser, false);
+
+      yield* Effect.promise(() => card.click());
+      yield* Effect.promise(() =>
+        expect(screen.getByRole("heading", "Details")).toBeVisible()
+      );
+      yield* Effect.promise(() => browser.keyboard.press("Escape"));
+      yield* Effect.promise(() =>
+        menu.getByRole("link", folder, { exact: false }).click()
+      );
+      yield* Effect.promise(() =>
+        expect(screen.getByRole("heading", folder)).toBeVisible()
+      );
+      yield* Effect.promise(() => expect(card).toBeVisible());
+      yield* Effect.promise(() => menu.getByRole("link", "Archive").click());
+      yield* Effect.promise(() =>
+        expect(
+          screen.getByText("Nothing archived", { exact: false })
+        ).toBeVisible()
+      );
+    })
+  ));
+
+test("a list with a card still processing opens while offline", ({
+  browser,
+  screen,
+  library,
+}) =>
+  runSpec(
+    Effect.gen(function* () {
+      const text = `Offline processing ${Date.now()}`;
+      const id = yield* library.create(text);
+      yield* library.waitForProcessing([id]);
+      yield* Effect.promise(() => library.client.cards.setFavorite(id, true));
+      // The browser's own copy of the library holds it as still processing.
+      yield* Effect.promise(() =>
+        browser.route("**/v1/cards/changes?**", (route) =>
+          runSpec(
+            Effect.gen(function* () {
+              const { headers, method, url } = route.request;
+              const response = yield* Effect.promise(() =>
+                fetch(url, { headers, method })
+              );
+              const answer: unknown = yield* Effect.promise(() =>
+                response.json()
+              );
+              yield* Effect.promise(() =>
+                route.fulfill({
+                  status: response.status,
+                  json: markProcessing(answer, id) as never,
+                })
+              );
+            })
+          )
+        )
+      );
+      yield* gotoApp(browser, "/");
+      yield* Effect.promise(() =>
+        expect
+          .poll(
+            async () => {
+              const card = await keptCard(browser, id);
+              return [card?.isFavorited, card?.processingStatus?.metadata];
+            },
+            { timeout: 30_000 }
+          )
+          .toEqual([true, { status: "pending" }])
+      );
+      yield* Effect.promise(() =>
+        browser.route(/\/v1\//u, (route) => route.abort())
+      );
+      yield* setOnline(browser, false);
+
+      yield* Effect.promise(() =>
+        screen
+          .getByRole("navigation", "Menu")
+          .getByRole("link", "Favorites")
+          .click()
+      );
+      yield* Effect.promise(() =>
+        expect(browser).toHaveURL(appPath("/favorites"))
+      );
+      yield* Effect.promise(() =>
+        expect(
+          screen.getByRole("button", `Text: ${text}`, { exact: false })
+        ).toBeVisible()
       );
     })
   ));
