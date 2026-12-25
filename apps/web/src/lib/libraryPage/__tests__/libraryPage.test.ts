@@ -403,3 +403,11 @@ it.live("a folder the list doesn't have waits for its own read", () =>
     expect(cardReads()).toEqual([expect.objectContaining({ folder: "f1" })]);
   })
 );
+
+it.live("adding cards to a listed folder knows it before its read", () =>
+  Effect.gen(function* () {
+    transport.seed("listFolders", { items: [folder()] });
+    yield* open({ addToFolderId: "f1" });
+    expect(view().addToFolder).toEqual({ id: "f1", name: "Recipes" });
+  })
+);
