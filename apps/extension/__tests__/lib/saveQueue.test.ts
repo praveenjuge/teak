@@ -3,7 +3,7 @@ import { Effect, Layer, ManagedRuntime } from "effect";
 import { IDBFactory, IDBKeyRange } from "fake-indexeddb";
 import type { TeakEffectClient } from "teak-sdk/effect";
 import { Auth } from "../../lib/auth";
-import type { OAuthState } from "../../lib/oauthAuth";
+import { AuthFailed, type OAuthState } from "../../lib/oauthAuth";
 import { type PendingSave, PendingSaves } from "../../lib/pendingSaves";
 import { SaveHooks, SaveQueue } from "../../lib/saveQueue";
 import { installChromeStorage } from "../helpers/chromeStorage";
@@ -17,7 +17,8 @@ const signedIn: OAuthState = {
 
 const boot = (options: {
   request: ApiRequest;
-  state?: () => OAuthState;
+  /** Who is signed in, or null when Teak can't be reached to say. */
+  state?: () => OAuthState | null;
   signIn?: () => void;
   saved?: (save: PendingSave) => void;
 }) => {
@@ -33,7 +34,12 @@ const boot = (options: {
             client: (): TeakEffectClient => apiEffectClient(options.request),
             initialize: Effect.void,
             signOut: Effect.succeed(undefined),
-            state: Effect.sync(() => options.state?.() ?? signedIn),
+            state: Effect.suspend(() => {
+              const state = options.state ? options.state() : signedIn;
+              return state
+                ? Effect.succeed(state)
+                : Effect.fail(new AuthFailed({ message: "Failed to fetch" }));
+            }),
             token: Effect.succeed(null),
           })
         ),
@@ -214,6 +220,8 @@ describe("SaveQueue", () => {
       runtime: { getManifest: () => ({ version: "1.2.3" }) },
     });
     const realFetch = globalThis.fetch;
+    const { BROWSER, WXT_POSTHOG_PROJECT_TOKEN } = process.env;
+    delete process.env.BROWSER;
     process.env.WXT_POSTHOG_PROJECT_TOKEN = "phc_test";
     const sent = mock(async (_url: unknown, _init?: RequestInit) =>
       Response.json({ status: 1 })
@@ -223,7 +231,9 @@ describe("SaveQueue", () => {
       sent.mock.calls.flatMap(
         ([, init]) => JSON.parse(String(init?.body)).batch
       );
+    let reachable = false;
     const background = boot({
+      state: () => (reachable ? signedIn : null),
       request: async () =>
         Response.json(
           { code: "RATE_LIMITED", error: "Too many requests" },
@@ -232,6 +242,10 @@ describe("SaveQueue", () => {
     });
     try {
       await background.queue((queue) => queue.enqueue(link));
+      expect(events()).toEqual([]);
+
+      reachable = true;
+      await background.queue((queue) => queue.resume);
       expect(events()).toMatchObject([
         {
           event: "extension_save_failed",
@@ -244,7 +258,16 @@ describe("SaveQueue", () => {
       expect(events()).toHaveLength(1);
     } finally {
       globalThis.fetch = realFetch;
-      delete process.env.WXT_POSTHOG_PROJECT_TOKEN;
+      for (const [name, value] of Object.entries({
+        BROWSER,
+        WXT_POSTHOG_PROJECT_TOKEN,
+      })) {
+        if (value === undefined) {
+          delete process.env[name];
+        } else {
+          process.env[name] = value;
+        }
+      }
       await background.dispose();
     }
   });

@@ -215,8 +215,13 @@ export class SaveQueue extends Context.Service<
             : save.kind;
         if (result.status === "saved") {
           yield* captureExtensionEvent("extension_card_saved", { via });
-        } else if (result.status === "error" && firstTry) {
-          // Once per save, not on each retry of one that waits.
+        } else if (
+          result.status === "error" &&
+          firstTry &&
+          save.firstAttemptAt !== undefined
+        ) {
+          // Once per save, not on each retry of one that waits. One that never
+          // got as far as an attempt, as when offline, still has its first.
           yield* captureExtensionEvent("extension_save_failed", {
             error_code: result.code ?? "unknown",
             via,
