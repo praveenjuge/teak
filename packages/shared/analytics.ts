@@ -151,6 +151,12 @@ export interface ClientEventCatalog {
   export_started: NoProperties;
   extension_card_saved: { card_type?: string; via?: string };
   extension_omnibox_used: { result: "card" | "search" };
+  /**
+   * The extension's first try at a save failed; retries send nothing more.
+   * `error_code` is Teak's or the download's code, such as `TYPE_MISMATCH` or
+   * `ASSET_REDIRECTED`, never the address.
+   */
+  extension_save_failed: { error_code: string; via: string };
   file_upload_completed: { bucket: string; size_bucket: SizeBucket };
   file_upload_failed: {
     bucket: string;
