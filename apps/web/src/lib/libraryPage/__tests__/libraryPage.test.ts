@@ -332,3 +332,74 @@ it.live("steps through the cards, from where the last step is going", () =>
     expect(view().steps).toMatchObject({ next: false, previous: true });
   })
 );
+
+const folder = (more: object = {}) => ({
+  cardCount: 1,
+  color: "blue",
+  id: "f1",
+  kind: "manual",
+  name: "Recipes",
+  query: null,
+  ...more,
+});
+
+it.live("a listed folder asks for its cards before its own read answers", () =>
+  Effect.gen(function* () {
+    transport.seed("listFolders", { items: [folder()] });
+    yield* open({ folderId: "f1" });
+    expect(view().folder?.name).toBe("Recipes");
+    expect(cardReads()).toEqual([expect.objectContaining({ folder: "f1" })]);
+
+    yield* answer([card("a", "soup")]);
+    expect(ids()).toEqual(["a"]);
+
+    yield* transport.reply("getFolder", folder({ name: "Dinner" }));
+    yield* settle();
+    expect(view().folder?.name).toBe("Dinner");
+    expect(cardReads()).toHaveLength(1);
+  })
+);
+
+it.live("a listed smart folder asks with its search from the start", () =>
+  Effect.gen(function* () {
+    transport.seed("listFolders", {
+      items: [folder({ kind: "smart", query: "type:link" })],
+    });
+    yield* open({ folderId: "f1" });
+    expect(cardReads()).toEqual([
+      expect.objectContaining({ folderQuery: "type:link" }),
+    ]);
+  })
+);
+
+it.live("a listed folder still opens when its own read fails", () =>
+  Effect.gen(function* () {
+    transport.seed("listFolders", { items: [folder()] });
+    yield* open({ folderId: "f1" });
+    yield* transport.reply("getFolder", new Error("Failed to fetch"));
+    yield* settle();
+    yield* answer([]);
+    expect(view().body.empty._tag).toBe("Folder");
+  })
+);
+
+it.live("a listed folder that is gone says so", () =>
+  Effect.gen(function* () {
+    transport.seed("listFolders", { items: [folder()] });
+    yield* open({ folderId: "f1" });
+    yield* transport.reply("getFolder", null);
+    yield* settle();
+    expect(view().body.empty._tag).toBe("MissingFolder");
+  })
+);
+
+it.live("a folder the list doesn't have waits for its own read", () =>
+  Effect.gen(function* () {
+    yield* open({ folderId: "f1" });
+    expect(cardReads()).toEqual([]);
+    expect(view().body.empty._tag).toBe("Loading");
+    yield* transport.reply("getFolder", folder());
+    yield* settle();
+    expect(cardReads()).toEqual([expect.objectContaining({ folder: "f1" })]);
+  })
+);
