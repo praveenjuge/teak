@@ -87,6 +87,20 @@ const tagsAtom = queryAtom(tagQueries.summary({}));
 const folderOf = Atom.family((folderId: string) =>
   queryAtom(folderQueries.folder({ folderId }))
 );
+/**
+ * A folder by its id. Until its own read answers, the folder list says what it
+ * is, so its page asks for its cards at once, and opens without a connection.
+ * Undefined while neither knows it, null when it's gone.
+ */
+const knownFolder = (
+  get: Atom.AtomContext,
+  folderId: string
+): FolderSummary | null | undefined => {
+  const folder = dataOf(get(folderOf(folderId)));
+  return folder === undefined
+    ? dataOf(get(foldersAtom))?.find(({ id }) => id === folderId)
+    : folder;
+};
 const anchorOf = Atom.family((cardId: string) =>
   queryAtom(cardQueries.similarAnchor({ cardId }))
 );
@@ -123,11 +137,11 @@ export const makeLibraryPage = (
 
   const folderAtom = Atom.make((get): FolderSummary | null | undefined => {
     const { folderId } = get(inputAtom);
-    return folderId ? dataOf(get(folderOf(folderId))) : undefined;
+    return folderId ? knownFolder(get, folderId) : undefined;
   });
   const addToFolderAtom = Atom.make((get) => {
     const { addToFolderId } = get(inputAtom);
-    const folder = addToFolderId && dataOf(get(folderOf(addToFolderId)));
+    const folder = addToFolderId && knownFolder(get, addToFolderId);
     return folder ? { id: folder.id, name: folder.name } : null;
   });
   const smartQueryAtom = Atom.make((get) => {
@@ -248,7 +262,9 @@ export const makeLibraryPage = (
       failure ??
       // Cards may be left to find, so it doesn't say there are none.
       (hasMore && get(displayAtom).length === 0 ? stuck : null) ??
-      (folderId ? failureOf(get(folderOf(folderId))) : null)
+      (folderId && get(folderAtom) === undefined
+        ? failureOf(get(folderOf(folderId)))
+        : null)
     );
   });
 
