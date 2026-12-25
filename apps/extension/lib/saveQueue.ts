@@ -202,17 +202,24 @@ export class SaveQueue extends Context.Service<
         interactive: boolean,
         pageSnapshot: PageSnapshot | null
       ) {
+        // Read now: the attempt itself marks the save as tried.
+        const firstTry = pending.firstAttemptAt === undefined;
         let [result, save] = yield* capture(pending, pageSnapshot);
         if (result.status === "unauthenticated" && interactive) {
           yield* auth.beginSignIn.pipe(Effect.ignore);
           [result, save] = yield* capture(save, null);
         }
+        const via =
+          save.kind === "content" && save.input.source === "shortcut"
+            ? "shortcut"
+            : save.kind;
         if (result.status === "saved") {
-          yield* captureExtensionEvent("extension_card_saved", {
-            via:
-              save.kind === "content" && save.input.source === "shortcut"
-                ? "shortcut"
-                : save.kind,
+          yield* captureExtensionEvent("extension_card_saved", { via });
+        } else if (result.status === "error" && firstTry) {
+          // Once per save, not on each retry of one that waits.
+          yield* captureExtensionEvent("extension_save_failed", {
+            error_code: result.code ?? "unknown",
+            via,
           });
         }
         const reached =

@@ -208,4 +208,44 @@ describe("SaveQueue", () => {
     expect(await offline.ids()).toEqual([]);
     await offline.dispose();
   });
+
+  test("a save that fails reports why once, without what was saved", async () => {
+    installChromeStorage({
+      runtime: { getManifest: () => ({ version: "1.2.3" }) },
+    });
+    const realFetch = globalThis.fetch;
+    process.env.WXT_POSTHOG_PROJECT_TOKEN = "phc_test";
+    const sent = mock(async (_url: unknown, _init?: RequestInit) =>
+      Response.json({ status: 1 })
+    );
+    globalThis.fetch = sent as unknown as typeof fetch;
+    const events = () =>
+      sent.mock.calls.flatMap(
+        ([, init]) => JSON.parse(String(init?.body)).batch
+      );
+    const background = boot({
+      request: async () =>
+        Response.json(
+          { code: "RATE_LIMITED", error: "Too many requests" },
+          { status: 429 }
+        ),
+    });
+    try {
+      await background.queue((queue) => queue.enqueue(link));
+      expect(events()).toMatchObject([
+        {
+          event: "extension_save_failed",
+          properties: { error_code: "RATE_LIMITED", via: "content" },
+        },
+      ]);
+      expect(JSON.stringify(events())).not.toContain("example.com");
+
+      await background.queue((queue) => queue.resume);
+      expect(events()).toHaveLength(1);
+    } finally {
+      globalThis.fetch = realFetch;
+      delete process.env.WXT_POSTHOG_PROJECT_TOKEN;
+      await background.dispose();
+    }
+  });
 });
