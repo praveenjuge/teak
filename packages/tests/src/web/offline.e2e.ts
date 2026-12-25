@@ -23,6 +23,30 @@ const setOnline = (browser: Browser, online: boolean) =>
     }, online)
   );
 
+/** Whether the browser's own copy of the library has been read whole. */
+const libraryKept = (browser: Browser) =>
+  browser.evaluate(async () => {
+    const databases = await indexedDB.databases();
+    const name = databases.find((database) =>
+      database.name?.startsWith("teak-library-")
+    )?.name;
+    if (!name) {
+      return false;
+    }
+    return new Promise<boolean>((resolve) => {
+      const opening = indexedDB.open(name);
+      opening.onerror = () => resolve(false);
+      opening.onsuccess = () => {
+        const database = opening.result;
+        const count = database.transaction("sync").objectStore("sync").count();
+        count.onsuccess = () => {
+          database.close();
+          resolve(count.result > 0);
+        };
+      };
+    });
+  });
+
 test("the offline notice shows while the connection is down and goes on reconnecting", ({
   browser,
   screen,
@@ -190,6 +214,82 @@ test("a note saved while offline shows at once, stays across pages, and arrives 
             { timeout: 30_000 }
           )
           .toBe(1)
+      );
+    })
+  ));
+
+test("a card, a folder and an empty Archive open for the first time while offline", ({
+  browser,
+  screen,
+  library,
+}) =>
+  runSpec(
+    Effect.gen(function* () {
+      const text = `Offline read ${Date.now()}`;
+      const folder = `Offline folder ${Date.now()}`;
+      const menu = screen.getByRole("navigation", "Menu");
+      const card = screen.getByRole("button", `Text: ${text}`, {
+        exact: false,
+      });
+      const cardId = yield* library.create(text);
+      const { id: folderId } = yield* Effect.promise(() =>
+        library.client.folders.create({ name: folder })
+      );
+      yield* Effect.promise(() =>
+        library.client.folders.addCards(folderId, [cardId])
+      );
+      yield* gotoApp(browser, "/");
+      yield* Effect.promise(() =>
+        expect(card).toBeVisible({ timeout: 30_000 })
+      );
+      yield* Effect.promise(() =>
+        expect(menu.getByRole("link", folder, { exact: false })).toBeVisible()
+      );
+      // The page gets ready on its own, without a card pointed at.
+      yield* Effect.promise(() =>
+        expect.poll(() => libraryKept(browser), { timeout: 30_000 }).toBe(true)
+      );
+      yield* Effect.promise(() =>
+        expect
+          .poll(
+            () =>
+              browser.evaluate(() =>
+                ["OpenCard", "EmptyLibrary"].map((part) =>
+                  performance
+                    .getEntriesByType("resource")
+                    .some(({ name }) => name.includes(`/${part}`))
+                )
+              ),
+            { timeout: 30_000 }
+          )
+          .toEqual([true, true])
+      );
+
+      // Nothing more arrives: neither the app's code nor its data.
+      yield* Effect.promise(() =>
+        browser.route(/\/(?:assets|src|node_modules|v1)\//u, (route) =>
+          route.abort()
+        )
+      );
+      yield* setOnline(browser, false);
+
+      yield* Effect.promise(() => card.click());
+      yield* Effect.promise(() =>
+        expect(screen.getByRole("heading", "Details")).toBeVisible()
+      );
+      yield* Effect.promise(() => browser.keyboard.press("Escape"));
+      yield* Effect.promise(() =>
+        menu.getByRole("link", folder, { exact: false }).click()
+      );
+      yield* Effect.promise(() =>
+        expect(screen.getByRole("heading", folder)).toBeVisible()
+      );
+      yield* Effect.promise(() => expect(card).toBeVisible());
+      yield* Effect.promise(() => menu.getByRole("link", "Archive").click());
+      yield* Effect.promise(() =>
+        expect(
+          screen.getByText("Nothing archived", { exact: false })
+        ).toBeVisible()
       );
     })
   ));

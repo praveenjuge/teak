@@ -244,10 +244,12 @@ export const followLocalLibrary = Effect.fnUntraced(function* (
     }
     if (
       param.cursor === null &&
+      navigator.onLine &&
       holdsWorkInProgress(pageOf(matched(query), 0, param.numItems).items)
     ) {
       // A card on it is still processing: the server's answer polls until
-      // it settles, and the copy catches up when its change arrives.
+      // it settles, and the copy catches up when its change arrives. Offline
+      // the copy answers: the page reads again on reconnecting.
       return;
     }
     return Effect.gen(function* () {

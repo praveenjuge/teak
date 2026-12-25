@@ -1,6 +1,7 @@
 import type { PublicApiOperationCall } from "@teak/api/contract";
 import { Effect, type Scope, Stream } from "effect";
 import * as Atom from "effect/reactivity/Atom";
+import { preloadOpenCard } from "@/components/card-modal/loadOpenCard";
 import { runFileDropZone } from "@/components/providers/fileDropZone";
 import { toast } from "@/components/ui/toast";
 import { TOAST_IDS } from "@/constants/toast";
@@ -16,6 +17,7 @@ import type { AppStore } from "./appStore";
 import { StoreService, writer } from "./appStore/ui";
 import { followAccountLanguage } from "./followLanguage";
 import { translationsAtom } from "./i18n";
+import { idle } from "./idle";
 import { localLibraryChanged, readsLocally } from "./localLibrary/reader";
 import { onlineAtom } from "./network";
 import { setOfflineJournal } from "./offlineSync";
@@ -153,6 +155,26 @@ const toastsBeforeOffline = running(
 );
 
 /**
+ * Loads what the library shows next, once the page is idle: an open card, and
+ * a view with no cards. A phone has no hover to load the card's code ahead, so
+ * the first tap waited for it, and offline neither ever came.
+ */
+const nextViews = idle().pipe(
+  Effect.andThen(
+    Effect.all(
+      [
+        preloadOpenCard,
+        Effect.ignore(
+          Effect.tryPromise(() => import("@/components/library/EmptyLibrary"))
+        ),
+      ],
+      { concurrency: "unbounded" }
+    )
+  ),
+  Effect.forkScoped
+);
+
+/**
  * Says so while the browser is offline: changes made meanwhile show at once
  * and save on reconnecting, which a spinning "Saving…" alone doesn't tell.
  */
@@ -224,6 +246,7 @@ export const accountServices = Effect.all(
     liveLibrary,
     offlineNotice,
     toastsBeforeOffline,
+    nextViews,
     webMcpTools,
     runUploads,
     runFileDropZone,
