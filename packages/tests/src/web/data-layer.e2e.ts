@@ -2,6 +2,7 @@ import type { WebRoute } from "@e2e-dev/web";
 import { Effect } from "effect";
 import { runSpec } from "../effect/suite";
 import { gotoApp } from "../helpers/app";
+import { markProcessing } from "../helpers/processing";
 import type { Browser, Screen } from "../helpers/test";
 import { expect, test } from "./fixtures";
 
@@ -158,25 +159,6 @@ test("writes reach the server one at a time, in the order they were made", ({
       expect(yield* Effect.promise(() => favoritedOnServer())).toBe(false);
     })
   ));
-
-const markProcessing = (value: unknown, id: string): unknown => {
-  if (Array.isArray(value)) {
-    return value.map((item) => markProcessing(item, id));
-  }
-  if (!value || typeof value !== "object") {
-    return value;
-  }
-  const record = value as Record<string, unknown>;
-  if (record.id === id) {
-    return { ...record, processingStatus: { metadata: { status: "pending" } } };
-  }
-  return Object.fromEntries(
-    Object.entries(record).map(([key, nested]) => [
-      key,
-      markProcessing(nested, id),
-    ])
-  );
-};
 
 test("a card still processing reads again until it settles, then stops", ({
   browser,

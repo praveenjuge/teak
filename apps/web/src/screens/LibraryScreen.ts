@@ -8,13 +8,17 @@ import * as UiAtom from "effect/ui/UiAtom";
 import * as UiSchema from "effect/ui/UiSchema";
 import { CardEscape } from "@/components/card-modal/CardEscape";
 import { cardModalFrameClass } from "@/components/card-modal/cardModalFrame";
-import { openCardLoaded } from "@/components/card-modal/loadOpenCard";
+import {
+  openCardLoaded,
+  preloadOpenCard,
+} from "@/components/card-modal/loadOpenCard";
 import type { OpenCardEvent } from "@/components/card-modal/OpenCard";
 import { OpeningCardDialog } from "@/components/card-modal/OpeningCardDialog";
 import type { CardWithUrls } from "@/components/cards";
 import { addCardActions } from "@/components/forms/addCard";
 import type { EmptyLibraryEvent } from "@/components/library/EmptyLibrary";
 import {
+  EmptyLibrary,
   LibraryBody,
   type LibraryBodyEvent,
 } from "@/components/library/LibraryBody";
@@ -29,6 +33,7 @@ import { type AppServices, shareQueries } from "@/lib/appStore/ui";
 import { clipFolderName } from "@/lib/clipFolderName";
 import type { FolderSummary } from "@/lib/folders";
 import { currentTranslations, I18n } from "@/lib/i18n";
+import { idle } from "@/lib/idle";
 import { placeOf, screenAtom, shownAtom } from "@/lib/libraryPage/screen";
 import { loadPart } from "@/lib/loadPart";
 import { pageTitle } from "@/lib/pageTitle";
@@ -297,12 +302,30 @@ class Act extends Command.Service<Act>()("library/Act", {
   );
 }
 
+/**
+ * Loads what the page shows next, once it's idle: an open card, and a view
+ * with no cards. A phone has no hover to load the card's code ahead, so the
+ * first tap waited for it, and offline neither ever came.
+ */
+const nextViews = idle().pipe(
+  Effect.andThen(
+    Effect.all(
+      [
+        preloadOpenCard,
+        Effect.ignore(Effect.tryPromise(() => EmptyLibrary.preload())),
+      ],
+      { concurrency: "unbounded" }
+    )
+  )
+);
+
 /** Keeps the page going while it's on the screen. */
 const OpenPage = Mount.make(
   "OpenLibraryPage",
   { args: { place: Place } },
   (_page: Element, { place }) =>
     Effect.gen(function* () {
+      yield* Effect.forkScoped(nextViews);
       const screen = yield* Atom.get(screenAtom(place));
       if (screen) {
         yield* screen.run;

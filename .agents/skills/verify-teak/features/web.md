@@ -333,7 +333,7 @@ User docs: [Features → Smart search](../../../../apps/docs/content/docs/featur
 
 - The header combobox ("Search everything", "Search favorites", …) or `/`; Ctrl+K (⌘K); sidebar links; `g e`, `g f`, `g a`, `g t` (Trash), `g l` (Tags), `g s`.
 
-**Proved by** `bunx e2e run src/web/search-qualifiers.e2e.ts src/web/search-url.e2e.ts src/web/revisit.e2e.ts src/web/sidebar-navigation.e2e.ts src/web/folders.e2e.ts src/web/tags.e2e.ts` from `packages/tests` (Search, Chips, Search in the URL, Revisit, Sidebar, Folder, Smart folder).
+**Proved by** `bunx e2e run src/web/search-qualifiers.e2e.ts src/web/search-url.e2e.ts src/web/revisit.e2e.ts src/web/sidebar-navigation.e2e.ts src/web/folders.e2e.ts src/web/tags.e2e.ts src/web/offline.e2e.ts` from `packages/tests` (Search, Chips, Search in the URL, Revisit, Sidebar, Folder, Smart folder, Local library offline).
 
 Precondition: a card holding this run's marker ([capture](./web.md#capture) or the API).
 
