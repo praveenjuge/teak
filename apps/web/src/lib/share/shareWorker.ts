@@ -166,7 +166,13 @@ const keepLoaded = async (urls) => {
 self.addEventListener("message", (event) => {
   const data = event.data;
   if (data?.type !== ASSETS_MESSAGE || !Array.isArray(data.urls)) return;
-  event.waitUntil(keepLoaded(data.urls.filter((url) => typeof url === "string")).catch(() => undefined));
+  // A page opened just as the worker activated is missed by the claim below,
+  // and nothing would claim it again until its next load.
+  // allSettled: a refused claim mustn't stop the files being kept.
+  event.waitUntil(Promise.allSettled([
+    self.clients.claim(),
+    keepLoaded(data.urls.filter((url) => typeof url === "string")),
+  ]));
 });
 
 self.addEventListener("install", () => self.skipWaiting());

@@ -7,7 +7,7 @@ import { shareWorkerSource } from "../shareWorker";
 type Listener = (event: Record<string, unknown>) => void;
 const ORIGIN = "https://teak.test";
 
-const startWorker = (stale = false) => {
+const startWorker = (stale = false, claimRefused = false) => {
   const listeners = new Map<string, Listener>();
   const caches = new Map<string, Map<string, Response>>();
   const cacheOf = (name: string) => {
@@ -45,10 +45,18 @@ const startWorker = (stale = false) => {
     };
     return Promise.resolve(basic());
   };
+  let claims = 0;
   const scope = {
     addEventListener: (type: string, listener: Listener) =>
       listeners.set(type, listener),
-    clients: { claim: () => Promise.resolve() },
+    clients: {
+      claim: () => {
+        claims += 1;
+        return claimRefused
+          ? Promise.reject(new Error("not active"))
+          : Promise.resolve();
+      },
+    },
     location: { origin: ORIGIN },
     skipWaiting: () => undefined,
   };
@@ -81,7 +89,7 @@ const startWorker = (stale = false) => {
     [...(caches.get("teak-app-assets-v1")?.keys() ?? [])].map(
       (url) => new URL(url).pathname
     );
-  return { fetched, kept, post, request };
+  return { claims: () => claims, fetched, kept, post, request };
 };
 
 const settle = () => Effect.sleep(1);
@@ -157,6 +165,28 @@ describe("the app's files in the service worker", () => {
         "/app/assets/react-B2.js",
         "/app/assets/globals-C3.css",
       ]);
+    })
+  );
+
+  it.live("claims a page that says it's open", () =>
+    Effect.gen(function* () {
+      const worker = startWorker();
+      yield* worker.post({ type: "something else", urls: [] });
+      expect(worker.claims()).toBe(0);
+      yield* worker.post({ type: APP_ASSETS_MESSAGE, urls: [] });
+      expect(worker.claims()).toBe(1);
+    })
+  );
+
+  it.live("keeps the files even when the claim is refused", () =>
+    Effect.gen(function* () {
+      const worker = startWorker(false, true);
+      const paths = ["/app/assets/a-1.js", "/app/assets/b-2.js"];
+      yield* worker.post({
+        type: APP_ASSETS_MESSAGE,
+        urls: paths.map((path) => `${ORIGIN}${path}`),
+      });
+      expect(worker.kept()).toEqual(paths);
     })
   );
 
