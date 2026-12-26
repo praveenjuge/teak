@@ -19,13 +19,13 @@ In the web app, go to **Settings → Import & export**, pick the source under **
 
 ## Sources
 
-Links keep their original save date when the file has one. A link written without `https://`, like `example.com/page`, gets it added. A nested folder becomes one folder named by its path, like **Work / Design**, joining an existing folder of that name.
+Links keep their original save date when the file has one. A nested folder becomes one folder named by its path, like **Work / Design**, joining an existing folder of that name.
 
 | Source | File to upload | What comes in |
 |---|---|---|
 | **Browser bookmarks** | Your browser's HTML export (`.html`) | Link cards with names and tags. Bookmark folders become folders. |
 | **CSV file** | Any CSV with a header row (`.csv`), separated by commas, semicolons or tabs | One link card per row, from the [CSV columns](#csv-columns). |
-| **Text file of links** | A `.txt` file with one link per line, optionally followed by ` \| Title`, as OneTab's **Export URLs** writes | Link cards, titled when the line has one. Non-link lines are listed in the import report. |
+| **Text file of links** | A `.txt` file with one link per line, optionally followed by ` \| Title`, as OneTab's **Export URLs** writes | Link cards, titled when the line has one. `https://` can be left off, as in `example.com/page`. Non-link lines are listed in the import report. |
 | **Pocket** | Pocket's CSV export (`.csv`) or its older HTML export | Links with titles and tags. Archived items go to Archive. |
 | **Raindrop.io** | The CSV from **Settings → Backups → Export** (`.csv`) | Links with titles, notes, tags, favorites, and saved dates. Collections become folders; the `highlights` column becomes [highlights](/docs/features#highlights). |
 | **Instapaper** | The CSV from **Settings → Export** (`.csv`) | Links with titles, tags, and highlighted text as a [highlight](/docs/features#highlights). **Archive** goes to Archive, **Starred** to Favorites, other folders become folders. |
@@ -55,7 +55,7 @@ url,title,tags,folder,note,created
 https://example.com,Example,"design, type",Work/Design,A note,2024-05-01
 ```
 
-Quote cells that hold a comma or line break. If two columns share a name, Teak reads the first. Rows without a valid web link are listed in the import report by row number (the header is row 1).
+Quote cells that hold a comma or line break. If two columns share a name, Teak reads the first. `https://` can be left off a link. Rows without a valid web link are listed in the import report by row number (the header is row 1).
 
 ## Duplicate handling
 
