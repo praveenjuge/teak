@@ -45,10 +45,16 @@ const startWorker = (stale = false) => {
     };
     return Promise.resolve(basic());
   };
+  let claims = 0;
   const scope = {
     addEventListener: (type: string, listener: Listener) =>
       listeners.set(type, listener),
-    clients: { claim: () => Promise.resolve() },
+    clients: {
+      claim: () => {
+        claims += 1;
+        return Promise.resolve();
+      },
+    },
     location: { origin: ORIGIN },
     skipWaiting: () => undefined,
   };
@@ -81,7 +87,7 @@ const startWorker = (stale = false) => {
     [...(caches.get("teak-app-assets-v1")?.keys() ?? [])].map(
       (url) => new URL(url).pathname
     );
-  return { fetched, kept, post, request };
+  return { claims: () => claims, fetched, kept, post, request };
 };
 
 const settle = () => Effect.sleep(1);
@@ -157,6 +163,16 @@ describe("the app's files in the service worker", () => {
         "/app/assets/react-B2.js",
         "/app/assets/globals-C3.css",
       ]);
+    })
+  );
+
+  it.live("claims a page that says it's open", () =>
+    Effect.gen(function* () {
+      const worker = startWorker();
+      yield* worker.post({ type: "something else", urls: [] });
+      expect(worker.claims()).toBe(0);
+      yield* worker.post({ type: APP_ASSETS_MESSAGE, urls: [] });
+      expect(worker.claims()).toBe(1);
     })
   );
 
