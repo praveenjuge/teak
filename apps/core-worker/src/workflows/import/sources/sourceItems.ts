@@ -140,7 +140,7 @@ export function isImportableHost(hostname: string): boolean {
 }
 
 const LINK_HOST = /^[^\s/?#:@]+/;
-const AFTER_HOST = /^(?::\d{1,5})?(?:[/?#]\S*)?$/;
+const AFTER_HOST = /^(?:$|[/?#]|:\d{1,5}(?:$|[/?#]))/;
 const NAME_LABEL = /^[\p{L}\p{M}\p{N}_-]+$/u;
 const TOP_LEVEL_LABEL = /^(?:[\p{L}\p{M}]{2,}|xn--[a-z0-9-]+)$/iu;
 
@@ -150,6 +150,9 @@ const TOP_LEVEL_LABEL = /^(?:[\p{L}\p{M}]{2,}|xn--[a-z0-9-]+)$/iu;
  * `example.com:8080`). An email address, a file path and a word don't fit.
  */
 const isSchemelessLink = (text: string): boolean => {
+  if (/\s/.test(text)) {
+    return false;
+  }
   const host = LINK_HOST.exec(text)?.[0] ?? "";
   const labels = host.replace(/\.$/, "").split(".");
   return (
