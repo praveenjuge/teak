@@ -11,7 +11,7 @@ import {
   rendererError,
   rendererResponse,
 } from "../test/testsupport";
-import { finalizeImage } from "./finalizeImage";
+import { finalizeImage, MAX_SINGLE_READ_BYTES } from "./finalizeImage";
 import { ImageFetchFailed } from "./imageFacts";
 
 const SECRET = "finalize-test-secret";
@@ -234,7 +234,8 @@ describe("finalize-image-upload", () => {
   it.live("refuses to promote bytes replaced after decode verification", () =>
     Effect.gen(function* () {
       const bucket = new FakeBucket();
-      const png = makePng(32, 24);
+      // Too big for one read, so the copy reads the source again.
+      const png = new Uint8Array(MAX_SINGLE_READ_BYTES + 1);
       bucket.objects.set(SOURCE_KEY, {
         bytes: png,
         httpMetadata: { contentType: "image/png" },
@@ -267,6 +268,125 @@ describe("finalize-image-upload", () => {
 
       expect(yield* failureText(runOp(env))).toContain("source_changed");
       expect(bucket.storedBytes(DEST_KEY)).toBeNull();
+    })
+  );
+});
+
+describe("one read for the usual picture", () => {
+  /** Every read of the source, in order. */
+  const countReads = (env: ReturnType<typeof makeEnv>) => {
+    const bucket = env.BUCKET as unknown as FakeBucket;
+    const reads: string[] = [];
+    const get = bucket.get.bind(bucket);
+    const head = bucket.head.bind(bucket);
+    bucket.get = (...args) => {
+      reads.push("get");
+      return get(...args);
+    };
+    bucket.head = (key) => {
+      reads.push("head");
+      return head(key);
+    };
+    return reads;
+  };
+  const info = { format: "png", height: 24, width: 32 };
+
+  it.live("decodes and stores a picture from a single read", () =>
+    Effect.gen(function* () {
+      const bytes = makePng(32, 24);
+      const env = makeEnv({ bytes, info });
+      const reads = countReads(env);
+      const result = yield* runOp(env, { expectedSize: bytes.length });
+
+      expect(reads).toEqual(["get"]);
+      expect(result).toMatchObject({
+        decodedFormat: "image/png",
+        height: 24,
+        storedFileSize: bytes.length,
+        width: 32,
+      });
+      const bucket = env.BUCKET as unknown as FakeBucket;
+      expect(bucket.storedBytes(DEST_KEY)).toEqual(bytes);
+      expect(bucket.puts.at(-1)?.httpMetadata).toEqual({
+        contentType: "image/png",
+      });
+    })
+  );
+
+  it.live("stores the bytes that decoded, whatever replaces them after", () =>
+    Effect.gen(function* () {
+      const bytes = makePng(32, 24);
+      const env = makeEnv({ bytes, info });
+      const bucket = env.BUCKET as unknown as FakeBucket;
+      (env as unknown as { IMAGES: unknown }).IMAGES = {
+        info: () => {
+          bucket.objects.set(SOURCE_KEY, {
+            bytes: new TextEncoder().encode("malicious replacement"),
+            httpMetadata: { contentType: "text/plain" },
+          });
+          return Promise.resolve(info);
+        },
+      };
+      yield* runOp(env, { expectedSize: bytes.length });
+      expect(bucket.storedBytes(DEST_KEY)).toEqual(bytes);
+    })
+  );
+
+  it.live("never holds a picture over the limit in memory", () =>
+    Effect.gen(function* () {
+      const bytes = new Uint8Array(MAX_SINGLE_READ_BYTES + 1);
+      const env = makeEnv({ bytes, info });
+      const reads = countReads(env);
+      yield* runOp(env, { expectedSize: bytes.length });
+      expect(reads).toEqual(["head", "get", "get"]);
+      reads.length = 0;
+      yield* runOp(env);
+      expect(reads).toEqual(["get", "head", "get", "get"]);
+    })
+  );
+
+  it.live("reads again for a picture the binding can't answer for", () =>
+    Effect.gen(function* () {
+      const bytes = makePng(32, 24);
+      const env = makeEnv({ bytes, info: new Error("decode failed") });
+      const probe = (() =>
+        Promise.resolve(
+          Response.json({ original: { format: "png", height: 24, width: 32 } })
+        )) as unknown as typeof fetch;
+      expect(
+        yield* runOp(env, { expectedSize: bytes.length }, probe)
+      ).toMatchObject({ decodedFormat: "image/png", height: 24, width: 32 });
+    })
+  );
+
+  it.live("refuses what the step-by-step path refuses, storing nothing", () =>
+    Effect.gen(function* () {
+      const bytes = makePng(32, 24);
+      const refusals = [
+        [info, { expectedSize: 1 }, "source_changed"],
+        [
+          info,
+          { expectedEtag: '"other"', expectedSize: bytes.length },
+          "source_changed",
+        ],
+        [
+          { format: "text", height: 1, width: 1 },
+          { expectedSize: bytes.length },
+          "not_an_image",
+        ],
+        [
+          { format: "png", height: 24_000, width: 10 },
+          { expectedSize: bytes.length },
+          "image_dimensions_too_large",
+        ],
+      ] as const;
+      for (const [decoded, params, code] of refusals) {
+        const env = makeEnv({ bytes, info: decoded });
+        expect(yield* failureText(runOp(env, params))).toContain(code);
+        expect(
+          (env.BUCKET as unknown as FakeBucket).storedBytes(DEST_KEY)
+        ).toBeNull();
+      }
     })
   );
 });

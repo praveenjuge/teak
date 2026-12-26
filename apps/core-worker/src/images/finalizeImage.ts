@@ -16,6 +16,7 @@ import {
   bindingImageInfo,
   type ImageFetchFailed,
   type RasterInfo,
+  readCloudflareImageInfo,
   urlProbeImageInfo,
 } from "./imageFacts";
 import {
@@ -29,6 +30,13 @@ import {
 
 const MAX_CONTAINER_FALLBACK_BYTES = 1024 * 1024;
 const MAX_IMAGE_DIMENSION = 10_000;
+
+/**
+ * Pictures up to this size are held in memory, so one read serves both the
+ * decode and the copy. Several uploads finish in one isolate at a time, and it
+ * has 128 MB for all of them.
+ */
+export const MAX_SINGLE_READ_BYTES = 8 * 1024 * 1024;
 
 export interface FinalizeImageFacts {
   decodedFormat: string;
@@ -152,11 +160,121 @@ const readSource = (
     )
   );
 
-export const finalizeImage = (
+const checkExpected = (
+  source: SourceVersion,
+  params: FilesFinalizeImageParams
+): Effect.Effect<void, OpFailure> =>
+  (params.expectedEtag && source.httpEtag !== params.expectedEtag) ||
+  (typeof params.expectedSize === "number" &&
+    source.size !== params.expectedSize)
+    ? Effect.fail(new OpFailure("source_changed"))
+    : Effect.void;
+
+const checkDimensions = (
+  facts: FinalizeImageFacts
+): Effect.Effect<void, OpFailure> =>
+  (facts.width !== null && facts.width > MAX_IMAGE_DIMENSION) ||
+  (facts.height !== null && facts.height > MAX_IMAGE_DIMENSION)
+    ? Effect.fail(new OpFailure("image_dimensions_too_large"))
+    : Effect.void;
+
+const storeImage = (
+  env: Env,
+  destinationKey: string,
+  source: R2Object,
+  body: ReadableStream | Uint8Array,
+  facts: FinalizeImageFacts
+): Effect.Effect<FilesFinalizeImageResult, MediaStoreFailed> =>
+  Effect.tryPromise({
+    try: () =>
+      env.BUCKET.put(destinationKey, body, {
+        httpMetadata: {
+          ...source.httpMetadata,
+          contentType: facts.decodedFormat,
+        },
+        customMetadata: {
+          ...source.customMetadata,
+          decodedFormat: facts.decodedFormat,
+          processorVersion: FILES_PROCESSOR_VERSION,
+          sourceEtag: source.httpEtag,
+        },
+      }),
+    catch: (cause) => new MediaStoreFailed({ cause, key: destinationKey }),
+  }).pipe(
+    Effect.map((stored) => ({
+      decodedFormat: facts.decodedFormat,
+      destinationKey,
+      height: facts.height,
+      sourceEtag: source.httpEtag,
+      storedEtag: stored.httpEtag,
+      storedFileSize: source.size,
+      storedMimeType: facts.decodedFormat,
+      width: facts.width,
+    }))
+  );
+
+/**
+ * The usual picture: one read, decoded from memory, and the very bytes that
+ * decoded are stored. Null when it's too big, or when the binding can't
+ * answer for it (an SVG, a file it calls broken), for the slower path that
+ * reads the source again at each step.
+ */
+const finalizedFromOneRead = (
+  env: Env,
+  params: FilesFinalizeImageParams
+): Effect.Effect<
+  FilesFinalizeImageResult | null,
+  MediaStoreFailed | OpFailure | R2ReadFailed
+> =>
+  Effect.gen(function* () {
+    const { destinationKey, expectedSize, sourceKey } = params;
+    const images = env.IMAGES;
+    if (
+      !images ||
+      (expectedSize ?? 0) > MAX_SINGLE_READ_BYTES ||
+      isSvgObject(sourceKey)
+    ) {
+      return null;
+    }
+    const source = yield* readSource(env.BUCKET, sourceKey);
+    yield* checkExpected(source, params).pipe(
+      Effect.tapError(() => discardBody(source))
+    );
+    if (
+      source.size > MAX_SINGLE_READ_BYTES ||
+      isSvgObject(sourceKey, source.httpMetadata?.contentType)
+    ) {
+      yield* discardBody(source);
+      return null;
+    }
+    const bytes = new Uint8Array(
+      yield* Effect.tryPromise({
+        try: () => source.arrayBuffer(),
+        catch: (cause) => new R2ReadFailed({ cause, key: sourceKey }),
+      })
+    );
+    const info = yield* Effect.tryPromise(() =>
+      images.info(new Blob([bytes]).stream())
+    ).pipe(
+      Effect.map(readCloudflareImageInfo),
+      Effect.catch(() => Effect.succeed(null))
+    );
+    if (!info || info.format === "image/svg+xml") {
+      return null;
+    }
+    const facts = rasterFacts(info, sourceKey);
+    if (!facts) {
+      return yield* new OpFailure("not_an_image");
+    }
+    yield* checkDimensions(facts);
+    return yield* storeImage(env, destinationKey, source, bytes, facts);
+  });
+
+const finalizedStepByStep = (
   env: Env,
   params: FilesFinalizeImageParams,
   origin: string,
-  imageFetch: typeof fetch = fetch,
+  imageFetch: typeof fetch,
   at?: number
 ): Effect.Effect<FilesFinalizeImageResult, FinalizeImageError> =>
   Effect.gen(function* () {
@@ -168,18 +286,7 @@ export const finalizeImage = (
     if (!metadata) {
       return yield* new OpFailure("source_not_found");
     }
-    const expectedEtag =
-      typeof params.expectedEtag === "string" && params.expectedEtag
-        ? params.expectedEtag
-        : null;
-    const expectedSize =
-      typeof params.expectedSize === "number" ? params.expectedSize : null;
-    if (
-      (expectedEtag && metadata.httpEtag !== expectedEtag) ||
-      (expectedSize !== null && metadata.size !== expectedSize)
-    ) {
-      return yield* new OpFailure("source_changed");
-    }
+    yield* checkExpected(metadata, params);
 
     const facts = isSvgObject(sourceKey, metadata.httpMetadata?.contentType)
       ? yield* svgFacts(env, sourceKey, metadata)
@@ -195,43 +302,24 @@ export const finalizeImage = (
         // incomplete. Accept that edge case only after validating the
         // complete, bounded container and reading trusted dimensions.
         (yield* validatedContainerFacts(env, sourceKey, metadata)));
-
-    if (
-      (facts.width !== null && facts.width > MAX_IMAGE_DIMENSION) ||
-      (facts.height !== null && facts.height > MAX_IMAGE_DIMENSION)
-    ) {
-      return yield* new OpFailure("image_dimensions_too_large");
-    }
+    yield* checkDimensions(facts);
 
     const source = yield* readSource(env.BUCKET, sourceKey);
     yield* unchanged(source, metadata).pipe(
       Effect.tapError(() => discardBody(source))
     );
-    const stored = yield* Effect.tryPromise({
-      try: () =>
-        env.BUCKET.put(destinationKey, source.body, {
-          httpMetadata: {
-            ...source.httpMetadata,
-            contentType: facts.decodedFormat,
-          },
-          customMetadata: {
-            ...source.customMetadata,
-            decodedFormat: facts.decodedFormat,
-            processorVersion: FILES_PROCESSOR_VERSION,
-            sourceEtag: source.httpEtag,
-          },
-        }),
-      catch: (cause) => new MediaStoreFailed({ cause, key: destinationKey }),
-    });
-
-    return {
-      decodedFormat: facts.decodedFormat,
-      destinationKey,
-      height: facts.height,
-      sourceEtag: source.httpEtag,
-      storedEtag: stored.httpEtag,
-      storedFileSize: source.size,
-      storedMimeType: facts.decodedFormat,
-      width: facts.width,
-    };
+    return yield* storeImage(env, destinationKey, source, source.body, facts);
   });
+
+export const finalizeImage = (
+  env: Env,
+  params: FilesFinalizeImageParams,
+  origin: string,
+  imageFetch: typeof fetch = fetch,
+  at?: number
+): Effect.Effect<FilesFinalizeImageResult, FinalizeImageError> =>
+  Effect.flatMap(finalizedFromOneRead(env, params), (finalized) =>
+    finalized
+      ? Effect.succeed(finalized)
+      : finalizedStepByStep(env, params, origin, imageFetch, at)
+  );
