@@ -1,7 +1,7 @@
 {
   "packageName": "com.praveenjuge.teak",
   "locale": "en-US",
-  "whatsNew": "Teak on the web now lives at teakvault.com/app, and links from the app open it there. Tags you type with a # in front save as the tag you'd search for. Smaller fixes and speed improvements.",
+  "whatsNew": "CSV, audio, video and image files that were refused because of how your phone labels them now save. Plus crash fixes and smaller improvements.",
   "listing": {
     "title": "Teak: Save Inspirations",
     "shortDescription": "Save anything, organize nothing. A private moodboard for links, images & notes.",
