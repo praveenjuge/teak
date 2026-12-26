@@ -336,12 +336,27 @@ describe("one read for the usual picture", () => {
     Effect.gen(function* () {
       const bytes = new Uint8Array(MAX_SINGLE_READ_BYTES + 1);
       const env = makeEnv({ bytes, info });
+      const bucket = env.BUCKET as unknown as FakeBucket;
+      const get = bucket.get.bind(bucket);
+      let held = 0;
+      bucket.get = (...args) => {
+        const object = get(...args);
+        if (object && "arrayBuffer" in object) {
+          const arrayBuffer = object.arrayBuffer.bind(object);
+          object.arrayBuffer = () => {
+            held += 1;
+            return arrayBuffer();
+          };
+        }
+        return object;
+      };
       const reads = countReads(env);
       yield* runOp(env, { expectedSize: bytes.length });
       expect(reads).toEqual(["head", "get", "get"]);
       reads.length = 0;
       yield* runOp(env);
       expect(reads).toEqual(["get", "head", "get", "get"]);
+      expect(held).toBe(0);
     })
   );
 
