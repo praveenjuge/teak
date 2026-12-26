@@ -11,7 +11,11 @@ import {
   rendererError,
   rendererResponse,
 } from "../test/testsupport";
-import { finalizeImage, MAX_SINGLE_READ_BYTES } from "./finalizeImage";
+import {
+  finalizeImage,
+  MAX_HELD_BYTES,
+  MAX_SINGLE_READ_BYTES,
+} from "./finalizeImage";
 import { ImageFetchFailed } from "./imageFacts";
 
 const SECRET = "finalize-test-secret";
@@ -318,8 +322,10 @@ describe("one read for the usual picture", () => {
       const bytes = makePng(32, 24);
       const env = makeEnv({ bytes, info });
       const bucket = env.BUCKET as unknown as FakeBucket;
+      let decoded: Response | undefined;
       (env as unknown as { IMAGES: unknown }).IMAGES = {
-        info: () => {
+        info: (stream: ReadableStream) => {
+          decoded = new Response(stream);
           bucket.objects.set(SOURCE_KEY, {
             bytes: new TextEncoder().encode("malicious replacement"),
             httpMetadata: { contentType: "text/plain" },
@@ -328,6 +334,13 @@ describe("one read for the usual picture", () => {
         },
       };
       yield* runOp(env, { expectedSize: bytes.length });
+      expect(
+        new Uint8Array(
+          yield* Effect.promise(
+            () => decoded?.arrayBuffer() ?? Promise.reject(new Error("unread"))
+          )
+        )
+      ).toEqual(bytes);
       expect(bucket.storedBytes(DEST_KEY)).toEqual(bytes);
     })
   );
@@ -357,6 +370,52 @@ describe("one read for the usual picture", () => {
       yield* runOp(env);
       expect(reads).toEqual(["get", "head", "get", "get"]);
       expect(held).toBe(0);
+    })
+  );
+
+  it.live("reads again when the first read breaks off", () =>
+    Effect.gen(function* () {
+      const bytes = makePng(32, 24);
+      const env = makeEnv({ bytes, info });
+      const bucket = env.BUCKET as unknown as FakeBucket;
+      const get = bucket.get.bind(bucket);
+      let broken = false;
+      bucket.get = (...args) => {
+        const object = get(...args);
+        if (!broken && object && "arrayBuffer" in object) {
+          broken = true;
+          object.arrayBuffer = () => Promise.reject(new Error("body lost"));
+        }
+        return object;
+      };
+      yield* runOp(env, { expectedSize: bytes.length });
+      expect(broken).toBe(true);
+      expect(bucket.storedBytes(DEST_KEY)).toEqual(bytes);
+    })
+  );
+
+  it.live("streams the pictures past what one isolate may hold", () =>
+    Effect.gen(function* () {
+      const bytes = new Uint8Array(MAX_SINGLE_READ_BYTES);
+      const fit = MAX_HELD_BYTES / MAX_SINGLE_READ_BYTES;
+      const env = makeEnv({ bytes, info });
+      const reads = countReads(env);
+      const many = (count: number) =>
+        Effect.all(
+          Array.from({ length: count }, () =>
+            runOp(env, { expectedSize: bytes.length })
+          ),
+          { concurrency: "unbounded" }
+        );
+      yield* many(fit + 2);
+      expect(reads.filter((read) => read === "head")).toHaveLength(2);
+      // Everything held is given back, after a refusal too.
+      yield* failureText(
+        runOp(makeEnv({ bytes, info: { ...info, format: "text" } }))
+      );
+      reads.length = 0;
+      yield* many(fit);
+      expect(reads).not.toContain("head");
     })
   );
 

@@ -33,10 +33,16 @@ const MAX_IMAGE_DIMENSION = 10_000;
 
 /**
  * Pictures up to this size are held in memory, so one read serves both the
- * decode and the copy. Several uploads finish in one isolate at a time, and it
- * has 128 MB for all of them.
+ * decode and the copy.
  */
 export const MAX_SINGLE_READ_BYTES = 8 * 1024 * 1024;
+
+/**
+ * What every upload finishing in this isolate may hold between them: the
+ * isolate has 128 MB for all its work. Past it, a picture is streamed.
+ */
+export const MAX_HELD_BYTES = 32 * 1024 * 1024;
+let heldBytes = 0;
 
 export interface FinalizeImageFacts {
   decodedFormat: string;
@@ -213,46 +219,24 @@ const storeImage = (
     }))
   );
 
-/**
- * The usual picture: one read, decoded from memory, and the very bytes that
- * decoded are stored. Null when it's too big, or when the binding can't
- * answer for it (an SVG, a file it calls broken), for the slower path that
- * reads the source again at each step.
- */
-const finalizedFromOneRead = (
+const finalizedFromMemory = (
   env: Env,
-  params: FilesFinalizeImageParams
+  images: ImagesBinding,
+  { destinationKey, sourceKey }: FilesFinalizeImageParams,
+  source: R2ObjectBody
 ): Effect.Effect<
   FilesFinalizeImageResult | null,
-  MediaStoreFailed | OpFailure | R2ReadFailed
+  MediaStoreFailed | OpFailure
 > =>
   Effect.gen(function* () {
-    const { destinationKey, expectedSize, sourceKey } = params;
-    const images = env.IMAGES;
-    if (
-      !images ||
-      (expectedSize ?? 0) > MAX_SINGLE_READ_BYTES ||
-      isSvgObject(sourceKey)
-    ) {
+    // A body that breaks off mid-read is read again, step by step.
+    const bytes = yield* Effect.tryPromise(() => source.arrayBuffer()).pipe(
+      Effect.map((buffer) => new Uint8Array(buffer)),
+      Effect.catch(() => Effect.succeed(null))
+    );
+    if (!bytes) {
       return null;
     }
-    const source = yield* readSource(env.BUCKET, sourceKey);
-    yield* checkExpected(source, params).pipe(
-      Effect.tapError(() => discardBody(source))
-    );
-    if (
-      source.size > MAX_SINGLE_READ_BYTES ||
-      isSvgObject(sourceKey, source.httpMetadata?.contentType)
-    ) {
-      yield* discardBody(source);
-      return null;
-    }
-    const bytes = new Uint8Array(
-      yield* Effect.tryPromise({
-        try: () => source.arrayBuffer(),
-        catch: (cause) => new R2ReadFailed({ cause, key: sourceKey }),
-      })
-    );
     const info = yield* Effect.tryPromise(() =>
       images.info(new Blob([bytes]).stream())
     ).pipe(
@@ -268,6 +252,53 @@ const finalizedFromOneRead = (
     }
     yield* checkDimensions(facts);
     return yield* storeImage(env, destinationKey, source, bytes, facts);
+  });
+
+/**
+ * The usual picture: one read, decoded from memory, and the very bytes that
+ * decoded are stored. Null when it's too big, when the read breaks off, or when
+ * the binding can't answer for it (an SVG, a file it calls broken), for the
+ * slower path that reads the source again at each step.
+ */
+const finalizedFromOneRead = (
+  env: Env,
+  params: FilesFinalizeImageParams
+): Effect.Effect<
+  FilesFinalizeImageResult | null,
+  MediaStoreFailed | OpFailure | R2ReadFailed
+> =>
+  Effect.gen(function* () {
+    const { expectedSize, sourceKey } = params;
+    const images = env.IMAGES;
+    if (
+      !images ||
+      (expectedSize ?? 0) > MAX_SINGLE_READ_BYTES ||
+      isSvgObject(sourceKey)
+    ) {
+      return null;
+    }
+    const source = yield* readSource(env.BUCKET, sourceKey);
+    yield* checkExpected(source, params).pipe(
+      Effect.tapError(() => discardBody(source))
+    );
+    if (
+      source.size > MAX_SINGLE_READ_BYTES ||
+      heldBytes + source.size > MAX_HELD_BYTES ||
+      isSvgObject(sourceKey, source.httpMetadata?.contentType)
+    ) {
+      yield* discardBody(source);
+      return null;
+    }
+    return yield* Effect.acquireUseRelease(
+      Effect.sync(() => {
+        heldBytes += source.size;
+      }),
+      () => finalizedFromMemory(env, images, params, source),
+      () =>
+        Effect.sync(() => {
+          heldBytes -= source.size;
+        })
+    );
   });
 
 const finalizedStepByStep = (
