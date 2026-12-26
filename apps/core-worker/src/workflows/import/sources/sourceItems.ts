@@ -139,6 +139,16 @@ export function isImportableHost(hostname: string): boolean {
   return labels.length >= 2 && labels.every((label) => HOST_LABEL.test(label));
 }
 
+// Dotted names ending in letters (or a punycode ending), then an optional port
+// and path: `example.com`, `www.example.co.uk/a?b`, `example.com:8080`. An
+// email address, a file path and a plain word don't fit.
+const SCHEMELESS_LINK =
+  /^(?:[\p{L}\p{M}\p{N}_-]+\.)+(?:[\p{L}\p{M}]{2,}|xn--[a-z0-9-]+)\.?(?::\d{1,5})?(?:[/?#]\S*)?$/iu;
+
+/** A link as people and spreadsheets write it, `https://` left off, made whole. */
+export const withScheme = (rawUrl: string): string =>
+  SCHEMELESS_LINK.test(rawUrl) ? `https://${rawUrl}` : rawUrl;
+
 /**
  * Why a source's link can't become a card, or `undefined` when it can.
  * `new URL` quietly drops line breaks and encodes spaces, so a cell that ran
@@ -170,7 +180,7 @@ export function importLinkProblem(
 }
 
 export function linkItem(source: string, link: SourceLink): ParsedBookmarkItem {
-  const rawUrl = link.url.trim();
+  const rawUrl = withScheme(link.url.trim());
   const title = link.title?.replace(/\s+/g, " ").trim() ?? "";
   const problem = importLinkProblem(source, rawUrl);
   const url = problem ? undefined : sanitizeExternalUrl(rawUrl);

@@ -19,7 +19,7 @@ In the web app, go to **Settings → Import & export**, pick the source under **
 
 ## Sources
 
-Links keep their original save date when the file has one. A nested folder becomes one folder named by its path, like **Work / Design**, joining an existing folder of that name.
+Links keep their original save date when the file has one. A link written without `https://`, like `example.com/page`, gets it added. A nested folder becomes one folder named by its path, like **Work / Design**, joining an existing folder of that name.
 
 | Source | File to upload | What comes in |
 |---|---|---|
@@ -55,7 +55,7 @@ url,title,tags,folder,note,created
 https://example.com,Example,"design, type",Work/Design,A note,2024-05-01
 ```
 
-Quote cells that hold a comma or line break. If two columns share a name, Teak reads the first. Rows without a valid `http` or `https` link are listed in the import report by row number (the header is row 1).
+Quote cells that hold a comma or line break. If two columns share a name, Teak reads the first. Rows without a valid web link are listed in the import report by row number (the header is row 1).
 
 ## Duplicate handling
 
