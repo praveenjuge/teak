@@ -177,6 +177,63 @@ describe("Text file of links", () => {
   });
 });
 
+describe("links without https://", () => {
+  const links = [
+    ["example.com", "https://example.com"],
+    ["www.example.co.uk/a?b=c#d", "https://www.example.co.uk/a?b=c#d"],
+    ["example.com:8080/x", "https://example.com:8080/x"],
+    ["münchen.de/plan", "https://münchen.de/plan"],
+    ["xn--mnchen-3ya.de", "https://xn--mnchen-3ya.de"],
+    ["http://example.com/kept", "http://example.com/kept"],
+  ] as const;
+
+  test("a text file of links takes them", () => {
+    const items = Result.getOrThrow(
+      parseImportSource("links", links.map(([raw]) => raw).join("\n"))
+    );
+    expect(items.map((item) => item.card?.url)).toEqual(
+      links.map(([, url]) => url)
+    );
+    expectValidCards(items);
+  });
+
+  test("a CSV takes them", () => {
+    const items = Result.getOrThrow(
+      parseImportSource("csv", `url\n${links.map(([raw]) => raw).join("\n")}`)
+    );
+    expect(items.map((item) => item.card?.url)).toEqual(
+      links.map(([, url]) => url)
+    );
+    expectValidCards(items);
+  });
+
+  test("words, addresses, numbers and other schemes are still refused", () => {
+    const others = [
+      "todo",
+      "someone@example.com",
+      "mailto:someone@example.com",
+      "javascript:alert(1)",
+      "1.2.3",
+      "localhost:3000",
+      "a..b",
+      "example.com and more",
+      "/home/notes.txt",
+    ];
+    const text = Result.getOrThrow(
+      parseImportSource("links", ["https://a.test", ...others].join("\n"))
+    );
+    const csv = Result.getOrThrow(
+      parseImportSource("csv", ["url", "https://a.test", ...others].join("\n"))
+    );
+    for (const items of [text, csv]) {
+      expect(items.flatMap((item) => item.card?.url ?? [])).toEqual([
+        "https://a.test",
+      ]);
+      expect(items.filter((item) => item.error)).toHaveLength(others.length);
+    }
+  });
+});
+
 describe("parseImportSource", () => {
   test("fuzz: truncated files are refused or give items, and never throw", () => {
     const sources = {

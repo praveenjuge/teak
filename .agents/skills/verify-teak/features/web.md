@@ -778,7 +778,7 @@ Steps:
   ```
 
 - **Teak archive with one bad file.** Make a fresh emulator user: `POST <emulatorOrigin>/user_management/users` with `Authorization: Bearer sk_test_default` and `{"email", "email_verified": true, "first_name", "last_name", "password"}`; sign in as it ([sign-in](./web.md#sign-in-and-sign-out)). "Teak archive" ("Up to 5.0 GB."), set `broken.zip` on `input[type=file][accept=".zip"]`, "Start import": "Last import: 36 created, 1 skipped, 1 failed — just now" (from a 38-card export; always exactly 1 failed). Only "<marker>-c.png" fails ("This file couldn't be imported from the archive. Upload it on its own.", also in `teak-import-report.txt`); "-a", "-b", "-d" import with images.
-- **Text file of links.** `links.txt`: "3 created, 0 skipped, 1 failed", the third titled "Third | with a pipe"; "not a link line" with "Line 6 isn't a link".
+- **Text file of links.** `links.txt`: "3 created, 0 skipped, 1 failed", the third titled "Third | with a pipe"; "not a link line" with "Line 6 isn't a link". A file or CSV with `example.com/<marker>` saves `https://example.com/<marker>`.
 - **Clean up.** Trash imported cards and folders ("Work / Design", "Reading", "Projects / Teak"), delete the fresh account, and delete the marked images forever.
 
 **Gotchas:**
