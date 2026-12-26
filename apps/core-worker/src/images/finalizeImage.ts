@@ -283,20 +283,26 @@ const finalizedFromOneRead = (
     );
     if (
       source.size > MAX_SINGLE_READ_BYTES ||
-      heldBytes + source.size > MAX_HELD_BYTES ||
       isSvgObject(sourceKey, source.httpMetadata?.contentType)
     ) {
       yield* discardBody(source);
       return null;
     }
     return yield* Effect.acquireUseRelease(
+      // Checked and taken in one step, so uploads side by side can't both take
+      // the last of it.
       Effect.sync(() => {
-        heldBytes += source.size;
+        const fits = heldBytes + source.size <= MAX_HELD_BYTES;
+        heldBytes += fits ? source.size : 0;
+        return fits;
       }),
-      () => finalizedFromMemory(env, images, params, source),
-      () =>
+      (fits) =>
+        fits
+          ? finalizedFromMemory(env, images, params, source)
+          : discardBody(source).pipe(Effect.as(null)),
+      (fits) =>
         Effect.sync(() => {
-          heldBytes -= source.size;
+          heldBytes -= fits ? source.size : 0;
         })
     );
   });
