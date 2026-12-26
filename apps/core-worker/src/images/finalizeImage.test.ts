@@ -64,6 +64,20 @@ const makeEnv = ({
   };
 };
 
+/** Has the bucket report `size` for every file: real big files take seconds. */
+const reportSize = (bucket: FakeBucket, size: number) => {
+  const get = bucket.get.bind(bucket);
+  const head = bucket.head.bind(bucket);
+  bucket.get = (...args) => {
+    const object = get(...args);
+    return object && Object.assign(object, { size });
+  };
+  bucket.head = (key) => {
+    const object = head(key);
+    return object && Object.assign(object, { size });
+  };
+};
+
 const failingProbe = (() =>
   Promise.resolve(new Response(null, { status: 503 }))) as typeof fetch;
 
@@ -239,7 +253,8 @@ describe("finalize-image-upload", () => {
     Effect.gen(function* () {
       const bucket = new FakeBucket();
       // Too big for one read, so the copy reads the source again.
-      const png = new Uint8Array(MAX_SINGLE_READ_BYTES + 1);
+      reportSize(bucket, MAX_SINGLE_READ_BYTES + 1);
+      const png = makePng(32, 24);
       bucket.objects.set(SOURCE_KEY, {
         bytes: png,
         httpMetadata: { contentType: "image/png" },
@@ -347,9 +362,10 @@ describe("one read for the usual picture", () => {
 
   it.live("never holds a picture over the limit in memory", () =>
     Effect.gen(function* () {
-      const bytes = new Uint8Array(MAX_SINGLE_READ_BYTES + 1);
-      const env = makeEnv({ bytes, info });
+      const size = MAX_SINGLE_READ_BYTES + 1;
+      const env = makeEnv({ info });
       const bucket = env.BUCKET as unknown as FakeBucket;
+      reportSize(bucket, size);
       const get = bucket.get.bind(bucket);
       let held = 0;
       bucket.get = (...args) => {
@@ -364,7 +380,7 @@ describe("one read for the usual picture", () => {
         return object;
       };
       const reads = countReads(env);
-      yield* runOp(env, { expectedSize: bytes.length });
+      yield* runOp(env, { expectedSize: size });
       expect(reads).toEqual(["head", "get", "get"]);
       reads.length = 0;
       yield* runOp(env);
@@ -396,23 +412,24 @@ describe("one read for the usual picture", () => {
 
   it.live("streams the pictures past what one isolate may hold", () =>
     Effect.gen(function* () {
-      const bytes = new Uint8Array(MAX_SINGLE_READ_BYTES);
-      const fit = MAX_HELD_BYTES / MAX_SINGLE_READ_BYTES;
-      const env = makeEnv({ bytes, info });
+      const size = MAX_SINGLE_READ_BYTES;
+      const fit = MAX_HELD_BYTES / size;
+      const env = makeEnv({ info });
+      reportSize(env.BUCKET as unknown as FakeBucket, size);
       const reads = countReads(env);
       const many = (count: number) =>
         Effect.all(
           Array.from({ length: count }, () =>
-            runOp(env, { expectedSize: bytes.length })
+            runOp(env, { expectedSize: size })
           ),
           { concurrency: "unbounded" }
         );
       yield* many(fit + 2);
       expect(reads.filter((read) => read === "head")).toHaveLength(2);
       // Everything held is given back, after a refusal too.
-      yield* failureText(
-        runOp(makeEnv({ bytes, info: { ...info, format: "text" } }))
-      );
+      const refused = makeEnv({ info: { ...info, format: "text" } });
+      reportSize(refused.BUCKET as unknown as FakeBucket, size);
+      yield* failureText(runOp(refused, { expectedSize: size }));
       reads.length = 0;
       yield* many(fit);
       expect(reads).not.toContain("head");
