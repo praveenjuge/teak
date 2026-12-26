@@ -7,7 +7,7 @@ import { shareWorkerSource } from "../shareWorker";
 type Listener = (event: Record<string, unknown>) => void;
 const ORIGIN = "https://teak.test";
 
-const startWorker = (stale = false) => {
+const startWorker = (stale = false, claimRefused = false) => {
   const listeners = new Map<string, Listener>();
   const caches = new Map<string, Map<string, Response>>();
   const cacheOf = (name: string) => {
@@ -52,7 +52,9 @@ const startWorker = (stale = false) => {
     clients: {
       claim: () => {
         claims += 1;
-        return Promise.resolve();
+        return claimRefused
+          ? Promise.reject(new Error("not active"))
+          : Promise.resolve();
       },
     },
     location: { origin: ORIGIN },
@@ -173,6 +175,18 @@ describe("the app's files in the service worker", () => {
       expect(worker.claims()).toBe(0);
       yield* worker.post({ type: APP_ASSETS_MESSAGE, urls: [] });
       expect(worker.claims()).toBe(1);
+    })
+  );
+
+  it.live("keeps the files even when the claim is refused", () =>
+    Effect.gen(function* () {
+      const worker = startWorker(false, true);
+      const paths = ["/app/assets/a-1.js", "/app/assets/b-2.js"];
+      yield* worker.post({
+        type: APP_ASSETS_MESSAGE,
+        urls: paths.map((path) => `${ORIGIN}${path}`),
+      });
+      expect(worker.kept()).toEqual(paths);
     })
   );
 

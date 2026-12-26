@@ -168,10 +168,11 @@ self.addEventListener("message", (event) => {
   if (data?.type !== ASSETS_MESSAGE || !Array.isArray(data.urls)) return;
   // A page opened just as the worker activated is missed by the claim below,
   // and nothing would claim it again until its next load.
-  event.waitUntil(Promise.all([
+  // allSettled: a refused claim mustn't stop the files being kept.
+  event.waitUntil(Promise.allSettled([
     self.clients.claim(),
     keepLoaded(data.urls.filter((url) => typeof url === "string")),
-  ]).catch(() => undefined));
+  ]));
 });
 
 self.addEventListener("install", () => self.skipWaiting());
