@@ -139,15 +139,30 @@ export function isImportableHost(hostname: string): boolean {
   return labels.length >= 2 && labels.every((label) => HOST_LABEL.test(label));
 }
 
-// Dotted names ending in letters (or a punycode ending), then an optional port
-// and path: `example.com`, `www.example.co.uk/a?b`, `example.com:8080`. An
-// email address, a file path and a plain word don't fit.
-const SCHEMELESS_LINK =
-  /^(?:[\p{L}\p{M}\p{N}_-]+\.)+(?:[\p{L}\p{M}]{2,}|xn--[a-z0-9-]+)\.?(?::\d{1,5})?(?:[/?#]\S*)?$/iu;
+const LINK_HOST = /^[^\s/?#:@]+/;
+const AFTER_HOST = /^(?::\d{1,5})?(?:[/?#]\S*)?$/;
+const NAME_LABEL = /^[\p{L}\p{M}\p{N}_-]+$/u;
+const TOP_LEVEL_LABEL = /^(?:[\p{L}\p{M}]{2,}|xn--[a-z0-9-]+)$/iu;
 
-/** A link as people and spreadsheets write it, `https://` left off, made whole. */
+/**
+ * Whether text is a link with `https://` left off: dotted names ending in
+ * letters, then an optional port and path (`www.example.co.uk/a?b`,
+ * `example.com:8080`). An email address, a file path and a word don't fit.
+ */
+const isSchemelessLink = (text: string): boolean => {
+  const host = LINK_HOST.exec(text)?.[0] ?? "";
+  const labels = host.replace(/\.$/, "").split(".");
+  return (
+    labels.length >= 2 &&
+    labels.every((label) => NAME_LABEL.test(label)) &&
+    TOP_LEVEL_LABEL.test(labels.at(-1) ?? "") &&
+    AFTER_HOST.test(text.slice(host.length))
+  );
+};
+
+/** A link as people and spreadsheets write it, made whole. */
 export const withScheme = (rawUrl: string): string =>
-  SCHEMELESS_LINK.test(rawUrl) ? `https://${rawUrl}` : rawUrl;
+  isSchemelessLink(rawUrl) ? `https://${rawUrl}` : rawUrl;
 
 /**
  * Why a source's link can't become a card, or `undefined` when it can.
