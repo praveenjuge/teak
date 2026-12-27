@@ -124,7 +124,7 @@ describe("UserVault", () => {
       );
       // Claiming a row fails, so the job stays due after each run.
       db.run(
-        "CREATE TRIGGER stuck BEFORE UPDATE ON workflow_dispatches BEGIN SELECT RAISE(ABORT, 'stuck'); END"
+        "CREATE TRIGGER stuck BEFORE UPDATE OF state ON workflow_dispatches BEGIN SELECT RAISE(ABORT, 'stuck'); END"
       );
       db.run(
         "CREATE TRIGGER stuck_delete BEFORE DELETE ON workflow_dispatches BEGIN SELECT RAISE(ABORT, 'stuck'); END"
@@ -135,6 +135,15 @@ describe("UserVault", () => {
       const before = Date.now();
       yield* Effect.promise(() => vault.alarm());
       expect(alarm()).toBeGreaterThanOrEqual(before + 1000);
+
+      // Nor does a write bring a job that has been stuck a while forward.
+      db.run("UPDATE workflow_dispatches SET not_before = not_before - 5000");
+      const later = yield* wakeVaultWithState(db, env);
+      const wroteAt = Date.now();
+      yield* Effect.promise(() =>
+        later.vault.runSweeps("teak_born_here", ["none"])
+      );
+      expect(later.alarm()).toBeGreaterThanOrEqual(wroteAt + 1000);
     })
   );
 });
