@@ -199,8 +199,8 @@ export const createTeakClient = (options: TeakClientOptions) => {
       create: promise(cards.create),
       /**
        * Saves a file as a card: checks it is a type and size Teak takes,
-       * uploads it, then creates the card. Pass `uploaded` (from
-       * `onUploaded`) to retry only the create.
+       * and uploads it with its details, and Teak makes the card as the file
+       * lands. Pass `uploaded` (from `onUploaded`) to retry only the create.
        */
       createFromFile: (
         input: CreateCardFromFileInput,

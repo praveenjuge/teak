@@ -93,7 +93,12 @@ describe("cards.createFromFile", () => {
           "POST /v1/cards",
         ]);
         expect(bodies).toEqual([
-          { fileName: "paper.pdf", fileSize: 8, mimeType: "application/pdf" },
+          {
+            card: { cardType: "document", tags: ["reading"] },
+            fileName: "paper.pdf",
+            fileSize: 8,
+            mimeType: "application/pdf",
+          },
           {
             cardType: "document",
             fileEtag: '"e1"',
@@ -106,6 +111,67 @@ describe("cards.createFromFile", () => {
         ]);
         expect(uploaded).toEqual([{ fileEtag: '"e1"', fileKey: "uploads/1" }]);
       })
+  );
+
+  const made = { appUrl: "https://teak.example/c", cardId: "card_2" };
+
+  it.live("answers the card Teak made as the file landed", () =>
+    Effect.gen(function* () {
+      const bodies: unknown[] = [];
+      const seen: string[] = [];
+      const uploaded: unknown[] = [];
+      const routes = uploadRoutes(bodies);
+      routes["PUT https://files.example/put/1"] = () =>
+        Response.json({ data: { key: "uploads/1", ...made }, ok: true });
+      const result = yield* Effect.promise(() =>
+        clientFor(routes, seen).cards.createFromFile(
+          {
+            bytes: new Uint8Array([1, 2, 3]),
+            fileName: "photo.png",
+            notes: "a note",
+            onUploaded: (done) => {
+              uploaded.push(done);
+            },
+          },
+          { idempotencyKey: "save-1" }
+        )
+      );
+      expect(result).toEqual({ ...made, status: "created" });
+      expect(seen).toEqual([
+        "POST /v1/uploads",
+        "PUT https://files.example/put/1",
+      ]);
+      expect(bodies).toEqual([
+        expect.objectContaining({
+          card: { cardType: "image", notes: "a note", saveId: "save-1" },
+        }),
+      ]);
+      expect(uploaded).toEqual([{ fileKey: "uploads/1" }]);
+    })
+  );
+
+  it.live("sends nothing for a save whose card is already made", () =>
+    Effect.gen(function* () {
+      const seen: string[] = [];
+      const routes = uploadRoutes([]);
+      routes["POST /v1/uploads"] = () =>
+        Response.json({
+          expiresIn: 60,
+          fileKey: "uploads/1",
+          maxFileSize: 100,
+          method: "PUT",
+          uploadUrl: "https://files.example/put/1",
+          ...made,
+        });
+      const result = yield* Effect.promise(() =>
+        clientFor(routes, seen).cards.createFromFile(
+          { bytes: new Uint8Array([1, 2, 3]), fileName: "photo.png" },
+          { idempotencyKey: "save-1" }
+        )
+      );
+      expect(result.cardId).toBe("card_2");
+      expect(seen).toEqual(["POST /v1/uploads"]);
+    })
   );
 
   it.live(

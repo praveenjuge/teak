@@ -26,6 +26,10 @@ import { type DevSeedInput, devSeed, isLocalDevWorker } from "../devSeed/packs";
 import type { Env } from "../env";
 import type { ReadResponse } from "../reads/appApi";
 import { type ReadCall, readAnswer } from "../reads/serve";
+import {
+  type FinishedUpload,
+  finishPendingUpload,
+} from "../uploads/finishUpload";
 import { queueBackendEvent } from "../writes/outbox";
 import { spendLimit } from "../writes/rateLimits";
 import { vaultWrite, type WriteStores } from "../writes/run";
@@ -211,6 +215,16 @@ export class UserVault extends DurableObject<Env> {
         this.inBackground(call.teakUserId, (bg) =>
           serveInboundInVault(bg, call)
         )
+      )
+    );
+  }
+
+  /** Makes the card of a file that has landed, if its upload said what of. */
+  finishUpload(teakUserId: string, key: string): Promise<FinishedUpload> {
+    return this.run(
+      vault.asOwner(
+        teakUserId,
+        this.inBackground(teakUserId, (bg) => finishPendingUpload(bg, key))
       )
     );
   }

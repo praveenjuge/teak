@@ -15,6 +15,7 @@ import {
 } from "../test/vaultScenario";
 import { documents, testSession, writeApp, writeV1 } from "../test/writeCalls";
 import * as vault from "../vault/schema";
+import { finishPendingUpload } from "./finishUpload";
 import { expiredUploadSessionsCleanup, MULTIPART_PART_SIZE } from "./multipart";
 
 // Files into cards in the backend: a direct upload (`cards:uploadAndCreateCard`
@@ -693,6 +694,227 @@ describe("/v1 uploads", () => {
         expect(refused.status).toBe(400);
         expect(refused.body.code).toBe("INVALID_INPUT");
       }
+    })
+  );
+});
+
+describe("an upload that says what card it becomes", () => {
+  const PAPER = {
+    fileName: "paper.pdf",
+    fileSize: 2048,
+    mimeType: "application/pdf",
+  };
+  const start = (card: Record<string, unknown>, file = PAPER) =>
+    writeV1(world, "createUpload", { body: { ...file, card } });
+  const finish = (key: string) =>
+    finishPendingUpload(backgroundFor(world, core), key);
+  const cards = () => documents(world, vault.cards);
+  const createCard = (fileKey: string) =>
+    writeV1(world, "createCard", {
+      body: { ...PAPER, fileKey, notes: "from the app" },
+    });
+
+  it.live("makes the card when the file lands, with no call from the app", () =>
+    Effect.gen(function* () {
+      const upload = yield* start({ notes: "read later", tags: ["reading"] });
+      expect(upload.status).toBe(200);
+      expect(upload.body.cardId).toBeUndefined();
+      expect(new URL(upload.body.uploadUrl).searchParams.get("card")).toBe(
+        TEAK_USER
+      );
+      expect(cards()).toEqual([]);
+      const finished = yield* finish(upload.body.fileKey);
+      expect(finished).toEqual({
+        cardId: cards()[0]?._id as string,
+        outcome: "made",
+      });
+      expect(cards()).toEqual([
+        expect.objectContaining({
+          metadataTitle: "paper.pdf",
+          notes: "read later",
+          tags: ["reading"],
+          type: "document",
+        }),
+      ]);
+      expect(deletedKeys()).toEqual([upload.body.fileKey]);
+    })
+  );
+
+  it.live("makes one card when the app and the backend both finish it", () =>
+    Effect.gen(function* () {
+      const { body } = yield* start({});
+      const finished = yield* finish(body.fileKey);
+      const fromApp = yield* createCard(body.fileKey);
+      expect(fromApp.body).toMatchObject({
+        cardId: finished.cardId,
+        status: "created",
+      });
+      expect((yield* finish(body.fileKey)).cardId).toBe(finished.cardId);
+      expect(cards()).toHaveLength(1);
+    })
+  );
+
+  it.live("makes one card when both finish it at the same moment", () =>
+    Effect.gen(function* () {
+      const { body } = yield* start({});
+      const [first, second, app] = yield* Effect.all(
+        [finish(body.fileKey), finish(body.fileKey), createCard(body.fileKey)],
+        { concurrency: "unbounded" }
+      );
+      expect(cards()).toHaveLength(1);
+      const cardId = cards()[0]?._id;
+      expect([first.cardId, second.cardId, app.body.cardId]).toEqual([
+        cardId,
+        cardId,
+        cardId,
+      ]);
+      // The copies nobody used are deleted, never the card's own file.
+      const dropped = core.calls
+        .filter((call) => call.op === "delete-object")
+        .map((call) => (call.params as { key: string }).key);
+      expect(dropped).not.toContain(cards()[0]?.fileKey);
+    })
+  );
+
+  it.live("answers the made card even once the uploaded file is gone", () =>
+    Effect.gen(function* () {
+      const { body } = yield* start({});
+      const { cardId } = yield* finish(body.fileKey);
+      core.answers["finalize-upload"] = { fail: "NOT_FOUND" };
+      expect(yield* finish(body.fileKey)).toEqual({ cardId, outcome: "made" });
+    })
+  );
+
+  it.live("a save tried again gets the same upload, then its card", () =>
+    Effect.gen(function* () {
+      const card = { saveId: "save-1" };
+      const first = yield* start(card);
+      const again = yield* start(card);
+      expect(again.body.fileKey).toBe(first.body.fileKey);
+      const { cardId } = yield* finish(first.body.fileKey);
+      const late = yield* start(card);
+      expect(late.body).toMatchObject({
+        appUrl: expect.stringContaining(cardId as string),
+        cardId,
+        fileKey: first.body.fileKey,
+      });
+      const other = yield* start(card, { ...PAPER, fileSize: 4096 });
+      expect(other.status).toBe(409);
+      expect(other.body.code).toBe("CONFLICT");
+      expect((yield* start({ saveId: "save-2" })).body.fileKey).not.toBe(
+        first.body.fileKey
+      );
+    })
+  );
+
+  it.live("leaves an upload without a card, or a bad file, alone", () =>
+    Effect.gen(function* () {
+      const plain = yield* writeV1(world, "createUpload", { body: PAPER });
+      expect(new URL(plain.body.uploadUrl).searchParams.get("card")).toBeNull();
+      expect(yield* finish(plain.body.fileKey)).toEqual({ outcome: "none" });
+      const { body } = yield* start({});
+      core.answers["finalize-upload"] = { fail: "NOT_FOUND" };
+      expect(yield* finish(body.fileKey)).toEqual({ outcome: "failed" });
+      expect(cards()).toEqual([]);
+    })
+  );
+
+  it.live("refuses a card the file can't be, before anything is sent", () =>
+    Effect.gen(function* () {
+      for (const card of [
+        { cardType: "image" },
+        { saveId: "" },
+        { saveId: "x".repeat(101) },
+        { tags: "reading" },
+        { tags: ["t".repeat(500)] },
+        { fileFacts: { fps: 30 } },
+        { url: "https://example.com" },
+        "yes",
+      ]) {
+        const refused = yield* writeV1(world, "createUpload", {
+          body: { ...PAPER, card },
+        });
+        expect(refused.status).toBe(400);
+      }
+      expect(documents(world, vault.pendingFileCards)).toEqual([]);
+    })
+  );
+
+  it.live("a large file's card is made as its upload finishes", () =>
+    Effect.gen(function* () {
+      const session = testSession(TEAK_USER);
+      const file = {
+        fileName: "talk.mp4",
+        fileSize: MULTIPART_PART_SIZE + 100,
+        fileType: "video/mp4",
+        fileLastModified: 1_700_000_000_000,
+      };
+      core.answers["finalize-upload"] = ({ destinationKey }) => ({
+        destinationKey,
+        sourceEtag: "joined",
+        storedEtag: "stored",
+        storedFileSize: file.fileSize,
+        storedMimeType: "video/mp4",
+      });
+      const prepare = (card: Record<string, unknown>) =>
+        writeV1(world, "prepareMultipartUpload", {
+          session,
+          body: { ...file, card },
+        });
+      yield* prepare({ notes: "first try", saveId: "talk" });
+      const prepared = yield* prepare({ notes: "a talk", saveId: "talk" });
+      const { sessionId } = prepared.body;
+      expect(prepared.body.partUrls).toHaveLength(2);
+      for (const [partNumber, size] of [
+        [1, MULTIPART_PART_SIZE],
+        [2, 100],
+      ] as const) {
+        yield* writeV1(world, "recordMultipartPart", {
+          session,
+          params: { sessionId },
+          body: { partNumber, etag: `"e${partNumber}"`, size },
+        });
+      }
+      const completed = yield* writeV1(world, "completeMultipartUpload", {
+        session,
+        params: { sessionId },
+      });
+      expect(cards()).toEqual([
+        expect.objectContaining({ notes: "a talk", type: "video" }),
+      ]);
+      const cardId = cards()[0]?._id as string;
+      expect(completed.body).toMatchObject({
+        appUrl: expect.stringContaining(cardId),
+        cardId,
+      });
+      const again = yield* prepare({ saveId: "talk" });
+      expect(again.body).toMatchObject({ cardId, partUrls: [] });
+    })
+  );
+
+  it.live("forgets an upload's card after a week", () =>
+    Effect.gen(function* () {
+      yield* start({});
+      const [row] = documents(world, vault.pendingFileCards);
+      expect(row?.expiresAt).toBe(
+        (row?.createdAt as number) + 7 * 24 * 60 * 60 * 1000
+      );
+      yield* world.put("pendingFileCards", [
+        doc("pendingFileCards", {
+          card: {},
+          createdAt: 1,
+          expiresAt: 2,
+          fileName: "old.pdf",
+          fileSize: 1,
+          fileType: "application/pdf",
+          source: "web",
+          sourceKey: `${PENDING}file/old.pdf`,
+        }),
+      ]);
+      yield* expiredUploadSessionsCleanup(backgroundFor(world, core));
+      expect(
+        documents(world, vault.pendingFileCards).map((kept) => kept._id)
+      ).toEqual([row?._id]);
     })
   );
 });

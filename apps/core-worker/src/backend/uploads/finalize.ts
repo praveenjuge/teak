@@ -52,7 +52,8 @@ import {
   queueCardProcessing,
   queueObjectDeletion,
 } from "../writes/outbox";
-import { fileRefusal } from "./mint";
+import { fileRefusal } from "./fileChecks";
+import { markUploadCardMade, readPendingCard } from "./pendingCards";
 
 export interface FinalizeArgs {
   additionalMetadata?: unknown;
@@ -372,7 +373,7 @@ const consumeUploadSession = Effect.fnUntraced(function* (
 const deleteObject = (bg: BackgroundContext, key: string) =>
   coreOp(bg.env, (core) => core.deleteObject({ key })).pipe(Effect.ignore);
 
-export const finalizeUpload = Effect.fn("uploads.finalize")(function* (
+const makeUploadedCard = Effect.fn("uploads.makeCard")(function* (
   bg: BackgroundContext,
   args: FinalizeArgs
 ) {
@@ -475,33 +476,43 @@ export const finalizeUpload = Effect.fn("uploads.finalize")(function* (
       ? { ...(args.additionalMetadata as Record<string, unknown>) }
       : {};
   const result = yield* bg
-    .writing((ctx) =>
-      finalizeUploadedCard(ctx, {
-        additionalMetadata: {
-          ...(isImageUpload
-            ? dropClientImageDimensions(additionalMetadata)
-            : additionalMetadata),
-          ...(trustedImageFacts?.width && trustedImageFacts?.height
-            ? {
-                height: trustedImageFacts.height,
-                width: trustedImageFacts.width,
-              }
+    .writing(
+      Effect.fnUntraced(function* (ctx) {
+        const pending = yield* readPendingCard(ctx, args.fileKey);
+        if (pending?.cardId) {
+          return { cardId: pending.cardId as string, copyUsed: false };
+        }
+        const { cardId } = yield* finalizeUploadedCard(ctx, {
+          additionalMetadata: {
+            ...(isImageUpload
+              ? dropClientImageDimensions(additionalMetadata)
+              : additionalMetadata),
+            ...(trustedImageFacts?.width && trustedImageFacts?.height
+              ? {
+                  height: trustedImageFacts.height,
+                  width: trustedImageFacts.width,
+                }
+              : {}),
+          },
+          cardType: validated.markdown ? "text" : claimedCardType,
+          content: validated.markdown ? outcome.data.content : args.content,
+          ...(args.emailAttachment
+            ? { emailAttachment: args.emailAttachment }
             : {}),
-        },
-        cardType: validated.markdown ? "text" : claimedCardType,
-        content: validated.markdown ? outcome.data.content : args.content,
-        ...(args.emailAttachment
-          ? { emailAttachment: args.emailAttachment }
-          : {}),
-        fileKey: destinationKey,
-        fileName,
-        fileSize: args.fileSize,
-        fileType: verifiedMimeType ?? args.fileType,
-        notes: args.notes ?? undefined,
-        source: args.source,
-        storedFileSize: outcome.data.storedFileSize,
-        storedFileType: storedMimeType,
-        tags: args.tags,
+          fileKey: destinationKey,
+          fileName,
+          fileSize: args.fileSize,
+          fileType: verifiedMimeType ?? args.fileType,
+          notes: args.notes ?? undefined,
+          source: args.source,
+          storedFileSize: outcome.data.storedFileSize,
+          storedFileType: storedMimeType,
+          tags: args.tags,
+        });
+        if (pending) {
+          yield* markUploadCardMade(ctx, pending, cardId);
+        }
+        return { cardId, copyUsed: true };
       })
     )
     .pipe(
@@ -511,8 +522,41 @@ export const finalizeUpload = Effect.fn("uploads.finalize")(function* (
           : deleteObject(bg, destinationKey)
       )
     );
+  if (!result.copyUsed) {
+    yield* deleteObject(bg, destinationKey);
+  }
+  return result.cardId;
+});
+
+/** The card already made from an upload, by whichever call got there first. */
+const cardMadeFrom = (bg: BackgroundContext, sourceKey: string) =>
+  bg
+    .writing((ctx) => readPendingCard(ctx, sourceKey))
+    .pipe(Effect.map((pending) => pending?.cardId as string | undefined));
+
+/**
+ * The card of an uploaded file. The app and the backend may both ask, at the
+ * same time or later: an upload that sent its `card` gets one card, and every
+ * call answers it.
+ */
+export const finalizeUpload = Effect.fn("uploads.finalize")(function* (
+  bg: BackgroundContext,
+  args: FinalizeArgs
+) {
+  const cardId =
+    (yield* cardMadeFrom(bg, args.fileKey)) ??
+    (yield* makeUploadedCard(bg, args).pipe(
+      // Another call may have made the card and cleared the file meanwhile.
+      Effect.catchCause((cause) =>
+        cardMadeFrom(bg, args.fileKey).pipe(
+          Effect.flatMap((made) =>
+            made ? Effect.succeed(made) : Effect.failCause(cause)
+          )
+        )
+      )
+    ));
   yield* bg
     .writing((ctx) => consumeUploadSession(ctx, args.fileKey))
     .pipe(Effect.ignoreCause);
-  return { success: true as const, cardId: result.cardId };
+  return { success: true as const, cardId };
 });

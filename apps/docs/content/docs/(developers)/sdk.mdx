@@ -47,7 +47,7 @@ Each method calls one [API](/docs/api) operation, with its rules, limits and err
 
 Some methods run a whole task:
 
-- `cards.createFromFile({ bytes, fileName, mimeType?, tags?, notes? })` checks the file, uploads it and creates the card. `onUploaded` returns the finished upload; pass it back as `uploaded` to retry only the create.
+- `cards.createFromFile({ bytes, fileName, mimeType?, tags?, notes? })` checks the file and uploads it with its details, and Teak makes the card as the file lands, even if your program stops there. `onUploaded` returns the finished upload; pass it back as `uploaded` to retry only the create.
 - `cards.pages(filters)` iterates a listing page by page; stop iterating to stop fetching.
 - `tags.waitFor(operation)`, `folders.waitForRuleRun(folderId, run)` and `exports.waitFor()` poll until done, backing off up to 3 seconds and giving up after `timeoutMs` (default 10 minutes). A stalled tag change returns `failed`. `waitFor` polls anything else.
 

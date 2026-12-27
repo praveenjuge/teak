@@ -1459,6 +1459,11 @@ object V1Wire {
         val uploadKey: String,
         val etag: String,
         val size: Double,
+        val appUrl: String? = null,
+        /**
+         * The card made from this file. Only for an upload that sent `card`; left out when the card isn't made yet.
+         */
+        val cardId: String? = null,
     )
 
     @Serializable
@@ -1629,6 +1634,7 @@ object V1Wire {
         val fileName: String,
         val fileSize: Double,
         val mimeType: String,
+        val card: V1Wire.UploadCard? = null,
     )
 
     @Serializable
@@ -1638,6 +1644,11 @@ object V1Wire {
         val maxFileSize: Double,
         val method: String,
         val uploadUrl: String,
+        val appUrl: String? = null,
+        /**
+         * The card made from this file. Only for an upload that sent `card`; left out when the card isn't made yet.
+         */
+        val cardId: String? = null,
     )
 
     @Serializable
@@ -3180,6 +3191,11 @@ object V1Wire {
         val partSize: Long,
         val partUrls: List<V1Wire.PrepareMultipartUploadAnswer.PartUrl>,
         val uploadedParts: List<Long>,
+        val appUrl: String? = null,
+        /**
+         * The card made from this file. Only for an upload that sent `card`; left out when the card isn't made yet.
+         */
+        val cardId: String? = null,
     ) {
         @Serializable
         data class PartUrl(
@@ -3194,6 +3210,7 @@ object V1Wire {
         val fileSize: Double,
         val fileLastModified: Double,
         val fileType: String,
+        val card: V1Wire.UploadCard? = null,
     )
 
     @Serializable
@@ -3924,6 +3941,22 @@ object V1Wire {
          * A language code Teak offers, such as `de` or `pt-BR`
          */
         val locale: String,
+    )
+
+    /**
+     * The card to make from this file. With it, Teak makes the card itself as soon as the whole file is in, even if your app stops there, so you don't need POST /v1/cards. An empty object is enough.
+     */
+    @Serializable
+    data class UploadCard(
+        /**
+         * Your own ID for this save. Send the same one when you try the whole upload again: within 7 days it answers the same upload, or the card it already made, so a retry never makes a second card.
+         */
+        val saveId: String? = null,
+        val cardType: String? = null,
+        val content: String? = null,
+        val notes: V1Wire.Clearable<String>? = null,
+        val tags: List<String>? = null,
+        val fileFacts: JsonElement? = null,
     )
 
     @Serializable
