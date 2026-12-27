@@ -5,7 +5,7 @@ import Foundation
 public enum LinkDone {
     public static func verb(_ category: String?) -> String {
         guard let category, !category.isEmpty else { return "done" }
-        return SharedConstants.shared.linkCategoryDoneVerbs[category] ?? "done"
+        return ServedLists.current.linkCategoryDoneVerbs[category] ?? "done"
     }
 
     public static func markLabel(_ category: String?) -> String { words(category).markAs }

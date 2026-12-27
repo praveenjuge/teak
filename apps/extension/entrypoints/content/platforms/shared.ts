@@ -1,3 +1,12 @@
+import type { PagePattern } from "@teak/shared/pagePatterns";
+
+/** Every post on the page, for the sites that list links to others. */
+export const findListedPosts = (
+  pattern: PagePattern,
+  root: ParentNode
+): HTMLElement[] =>
+  Array.from(root.querySelectorAll<HTMLElement>(pattern.posts.join(", ")));
+
 const TRACKING_SEARCH_PARAMS = [
   "fbclid",
   "gclid",

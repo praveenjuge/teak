@@ -203,13 +203,14 @@ public enum SearchTokens {
         if let type = CardType(rawValue: value) {
             return SearchToken(kind: .type, value: value, label: type.label)
         }
-        let constants = SharedConstants.shared
-        let word = value.trimmingCharacters(in: CharacterSet(charactersIn: constants.searchTokenTrimCharacters))
+        let lists = ServedLists.current
+        let edges = CharacterSet(charactersIn: SharedConstants.shared.searchTokenTrimCharacters)
+        let word = value.trimmingCharacters(in: edges)
         let facet = word.filter { $0.isLetter || $0.isNumber }
-        if let style = constants.visualStyleAliases[facet] {
+        if let style = lists.visualStyleAliases[facet] {
             return SearchToken(kind: .style, value: style, label: VisualStyle.label(style))
         }
-        if let hue = constants.colorHueAliases[facet], let bucket = ColorHue(hue) {
+        if let hue = lists.colorHueAliases[facet], let bucket = ColorHue(hue) {
             return SearchToken(kind: .hue, value: hue, label: bucket.label)
         }
         let hex = word.hasPrefix("#") ? String(word.dropFirst()) : word
@@ -496,6 +497,20 @@ public struct LibraryQuery: Hashable, Sendable {
         }
         if let words { args["q"] = words }
         return args
+    }
+
+    /// The view a Revisit deck is dealt from: the same search as `searchArgs`, without its order.
+    func revisitView(now: Date, timeZone: TimeZone) -> V1Wire.DealRevisitDeckBody {
+        let args = searchArgs(now: now, timeZone: timeZone)
+        func all(_ name: String) -> [String]? {
+            let values = args[all: name]
+            return values.isEmpty ? nil : values
+        }
+        let range = searchParts(now: now, timeZone: timeZone).1
+        return V1Wire.DealRevisitDeckBody(
+            q: args["q"], type: all("type")?.compactMap { V1Wire.CardType(rawValue: $0) },
+            favorited: args["favorited"] == nil ? nil : true, style: all("style"), hue: all("hue"), hex: all("hex"),
+            savedFrom: range?.lowerBound, savedTo: range?.upperBound, folder: args["folder"])
     }
 
     private static func milliseconds(_ value: Double) -> String {

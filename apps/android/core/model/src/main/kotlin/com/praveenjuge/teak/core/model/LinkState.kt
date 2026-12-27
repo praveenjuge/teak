@@ -12,7 +12,7 @@ data class LinkPrice(val amount: Double, val currency: String? = null)
 data class DoneWords(val markAs: UiText, val markAsNot: UiText, val state: UiText, val markedAs: UiText, val markedAsNot: UiText)
 
 object LinkState {
-    fun doneVerb(category: String?): String = category?.let(LINK_CATEGORY_DONE_VERBS::get) ?: "done"
+    fun doneVerb(category: String?): String = category?.let(ServedLists.current.linkCategoryDoneVerbs::get) ?: "done"
 
     fun words(verb: String): DoneWords? = when (verb) {
         "read" -> DoneWords(

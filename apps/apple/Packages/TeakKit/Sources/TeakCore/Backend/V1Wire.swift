@@ -147,6 +147,8 @@ public enum V1Wire {
         public static let listTopSites = Operation<V1Wire.Empty, V1Wire.ListTopSitesAnswer>(id: "listTopSites", method: "GET", path: "/v1/cards/top-sites")
         public static let getHiddenCards = Operation<V1Wire.Empty, V1Wire.GetHiddenCardsAnswer>(id: "getHiddenCards", method: "GET", path: "/v1/cards/hidden")
         public static let listLibraryCards = Operation<V1Wire.Empty, V1Wire.CardsPageResponse>(id: "listLibraryCards", method: "GET", path: "/v1/cards/library")
+        public static let recordCardRevisited = Operation<V1Wire.RecordCardRevisitedBody, V1Wire.Empty>(id: "recordCardRevisited", method: "POST", path: "/v1/cards/{cardId}/revisited")
+        public static let dealRevisitDeck = Operation<V1Wire.DealRevisitDeckBody, V1Wire.DealRevisitDeckAnswer>(id: "dealRevisitDeck", method: "POST", path: "/v1/cards/revisit")
         public static let requestLibraryMeaning = Operation<V1Wire.RequestLibraryMeaningBody, V1Wire.RequestLibraryMeaningAnswer>(id: "requestLibraryMeaning", method: "POST", path: "/v1/cards/library/meaning")
         public static let requestLibraryRelevance = Operation<V1Wire.RequestLibraryRelevanceBody, V1Wire.RequestLibraryRelevanceAnswer>(id: "requestLibraryRelevance", method: "POST", path: "/v1/cards/library/relevance")
         public static let listCardLinkSuggestions = Operation<V1Wire.Empty, V1Wire.ListCardLinkSuggestionsAnswer>(id: "listCardLinkSuggestions", method: "GET", path: "/v1/cards/link-suggestions")
@@ -254,6 +256,8 @@ public enum V1Wire {
             listTopSites,
             getHiddenCards,
             listLibraryCards,
+            recordCardRevisited,
+            dealRevisitDeck,
             requestLibraryMeaning,
             requestLibraryRelevance,
             listCardLinkSuggestions,
@@ -639,6 +643,14 @@ public enum V1Wire {
 
         public static func listLibraryCards(query: V1Wire.ListLibraryCardsQuery = .init()) -> Request<V1Wire.Empty, V1Wire.CardsPageResponse> {
             Request(operation: Operations.listLibraryCards, parameters: [:], query: query.items, body: nil)
+        }
+
+        public static func recordCardRevisited(cardId: String, body: V1Wire.RecordCardRevisitedBody) -> Request<V1Wire.RecordCardRevisitedBody, V1Wire.Empty> {
+            Request(operation: Operations.recordCardRevisited, parameters: ["cardId": cardId], query: [], body: body)
+        }
+
+        public static func dealRevisitDeck(body: V1Wire.DealRevisitDeckBody) -> Request<V1Wire.DealRevisitDeckBody, V1Wire.DealRevisitDeckAnswer> {
+            Request(operation: Operations.dealRevisitDeck, parameters: [:], query: [], body: body)
         }
 
         public static func requestLibraryMeaning(body: V1Wire.RequestLibraryMeaningBody) -> Request<V1Wire.RequestLibraryMeaningBody, V1Wire.RequestLibraryMeaningAnswer> {
@@ -2208,6 +2220,70 @@ extension V1Wire {
             self.uploadUrl = uploadUrl
             self.appUrl = appUrl
             self.cardId = cardId
+        }
+    }
+}
+
+extension V1Wire {
+    public struct DealRevisitDeckAnswer: Codable, Sendable, Hashable {
+        public var items: [V1Wire.CardListItem]
+        /// Whether the view has cards left to deal after these
+        public var hasMore: Bool
+
+        public init(items: [V1Wire.CardListItem], hasMore: Bool) {
+            self.items = items
+            self.hasMore = hasMore
+        }
+    }
+}
+
+extension V1Wire {
+    public struct DealRevisitDeckBody: Codable, Sendable, Hashable {
+        /// The search box: words, `#tags`, qualifiers like `is:pinned`, and the commands Teak's search box understands
+        public var q: String?
+        /// Card types to match; any of them
+        public var type: [V1Wire.CardType]?
+        /// Only favorites when true
+        public var favorited: Bool?
+        /// Visual styles; any of them
+        public var style: [String]?
+        /// Color hues; any of them
+        public var hue: [String]?
+        /// Colors by hex; any of them
+        public var hex: [String]?
+        public var savedFrom: Double?
+        public var savedTo: Double?
+        /// A folder ID: only its cards
+        public var folder: String?
+        /// With a smart `folder`: the folder's search as the grid has it, combined with `q`
+        public var folderQuery: String?
+        /// Only cards with this tag
+        public var tag: String?
+        /// How `q` finds cards, as on `listCards`
+        public var mode: V1Wire.SearchMode?
+        /// The person's time zone, such as `Asia/Kolkata`: a new deck starts at their midnight. UTC when left out or unknown.
+        public var timeZone: String?
+        /// Card IDs this app has shown already, so a keep still on its way isn't dealt again
+        public var seen: [String]?
+        /// Deal the view again from the start, kept cards included
+        public var startOver: Bool?
+
+        public init(q: String? = nil, type: [V1Wire.CardType]? = nil, favorited: Bool? = nil, style: [String]? = nil, hue: [String]? = nil, hex: [String]? = nil, savedFrom: Double? = nil, savedTo: Double? = nil, folder: String? = nil, folderQuery: String? = nil, tag: String? = nil, mode: V1Wire.SearchMode? = nil, timeZone: String? = nil, seen: [String]? = nil, startOver: Bool? = nil) {
+            self.q = q
+            self.type = type
+            self.favorited = favorited
+            self.style = style
+            self.hue = hue
+            self.hex = hex
+            self.savedFrom = savedFrom
+            self.savedTo = savedTo
+            self.folder = folder
+            self.folderQuery = folderQuery
+            self.tag = tag
+            self.mode = mode
+            self.timeZone = timeZone
+            self.seen = seen
+            self.startOver = startOver
         }
     }
 }
@@ -4630,6 +4706,17 @@ extension V1Wire {
 
         public init(q: String? = nil) {
             self.q = q
+        }
+    }
+}
+
+extension V1Wire {
+    public struct RecordCardRevisitedBody: Codable, Sendable, Hashable {
+        /// False takes back a keep, for Undo
+        public var kept: Bool
+
+        public init(kept: Bool) {
+            self.kept = kept
         }
     }
 }

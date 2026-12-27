@@ -230,7 +230,7 @@ object SearchQuery {
     }
 
     private fun typeForWord(word: String): CardType? =
-        CardType.fromWire(word) ?: CARD_TYPE_ALIASES[word]?.let(CardType::fromWire)
+        CardType.fromWire(word) ?: ServedLists.current.cardTypeAliases[word]?.let(CardType::fromWire)
 
     private fun parseType(value: String): CardType? {
         val word = value.trim().lowercase()
@@ -266,7 +266,7 @@ object SearchQuery {
             "type" -> parseType(value)?.let(SearchQualifier::Type)
             "is" -> {
                 val word = value.lowercase()
-                SearchIsValue.entries.firstOrNull { word in SEARCH_IS_WORDS[it.wire].orEmpty() }?.let(SearchQualifier::Is)
+                SearchIsValue.entries.firstOrNull { word in ServedLists.current.searchIsWords[it.wire].orEmpty() }?.let(SearchQualifier::Is)
             }
             "site" -> UrlHost.normalize(value)?.let(SearchQualifier::Site)
             "folder" -> SearchQualifier.Folder(value)

@@ -9925,6 +9925,237 @@
         }
       }
     },
+    "/v1/cards/{cardId}/revisited": {
+      "post": {
+        "operationId": "recordCardRevisited",
+        "summary": "Record that a card was kept in Revisit",
+        "description": "Takes the card off today's Revisit deck on every device and ranks it behind cards nobody has looked at lately. It moves neither `updatedAt` nor `sort=opened`. Cards in Trash return 404.",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "cardId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "kept": {
+                    "type": "boolean",
+                    "description": "False takes back a keep, for Undo"
+                  }
+                },
+                "required": [
+                  "kept"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Recorded"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "SESSION_REQUIRED: only a person signed in to a Teak app may do this, not an API key or connected app"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "NOT_FOUND: no such card"
+          }
+        }
+      }
+    },
+    "/v1/cards/revisit": {
+      "post": {
+        "operationId": "dealRevisitDeck",
+        "summary": "Today's Revisit deck",
+        "description": "Up to 20 cards from the view to keep or archive, the same on every device until midnight. Teak picks at random among cards not saved, opened or kept in the last 30 days, then the ones seen longest ago. Asking again answers what is left of the deck; once nothing is left, the next 20 are dealt.",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "q": {
+                    "type": "string",
+                    "description": "The search box: words, `#tags`, qualifiers like `is:pinned`, and the commands Teak's search box understands"
+                  },
+                  "type": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "text",
+                        "link",
+                        "image",
+                        "video",
+                        "audio",
+                        "document",
+                        "palette",
+                        "quote"
+                      ]
+                    },
+                    "description": "Card types to match; any of them"
+                  },
+                  "favorited": {
+                    "type": "boolean",
+                    "description": "Only favorites when true"
+                  },
+                  "style": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Visual styles; any of them"
+                  },
+                  "hue": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Color hues; any of them"
+                  },
+                  "hex": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Colors by hex; any of them"
+                  },
+                  "savedFrom": {
+                    "type": "number",
+                    "description": "With `savedTo`: only cards saved at or after this (Unix ms)"
+                  },
+                  "savedTo": {
+                    "type": "number",
+                    "description": "With `savedFrom`: only cards saved before this (Unix ms)"
+                  },
+                  "folder": {
+                    "type": "string",
+                    "description": "A folder ID: only its cards"
+                  },
+                  "folderQuery": {
+                    "type": "string",
+                    "description": "With a smart `folder`: the folder's search as the grid has it, combined with `q`"
+                  },
+                  "tag": {
+                    "type": "string",
+                    "description": "Only cards with this tag"
+                  },
+                  "mode": {
+                    "type": "string",
+                    "enum": [
+                      "hybrid",
+                      "keyword",
+                      "semantic"
+                    ],
+                    "description": "How `q` finds cards, as on `listCards`"
+                  },
+                  "timeZone": {
+                    "type": "string",
+                    "description": "The person's time zone, such as `Asia/Kolkata`: a new deck starts at their midnight. UTC when left out or unknown."
+                  },
+                  "seen": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Card IDs this app has shown already, so a keep still on its way isn't dealt again"
+                  },
+                  "startOver": {
+                    "type": "boolean",
+                    "description": "Deal the view again from the start, kept cards included"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/CardListItem"
+                      }
+                    },
+                    "hasMore": {
+                      "type": "boolean",
+                      "description": "Whether the view has cards left to deal after these"
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "hasMore"
+                  ],
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "INVALID_INPUT: a field is not valid"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "SESSION_REQUIRED: only a person signed in to a Teak app may do this, not an API key or connected app"
+          }
+        }
+      }
+    },
     "/v1/cards/library/meaning": {
       "post": {
         "operationId": "requestLibraryMeaning",

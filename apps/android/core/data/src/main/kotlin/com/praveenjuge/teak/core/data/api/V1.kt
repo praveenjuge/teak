@@ -34,6 +34,13 @@ object V1 {
 
     fun recordCardOpened(id: String) = write(Req.recordCardOpened(id), refreshesViews = false)
 
+    /** Deals cards and changes none, so no view reads again. */
+    fun dealRevisitDeck(body: V1Wire.DealRevisitDeckBody) =
+        call(Req.dealRevisitDeck(body), refreshesViews = false) { it.toSummaryPage() }
+
+    fun recordCardRevisited(id: String, kept: Boolean) =
+        write(Req.recordCardRevisited(id, V1Wire.RecordCardRevisitedBody(kept)), refreshesViews = false)
+
     fun setCardDone(id: String, done: Boolean) =
         if (done) write(Req.markCardDone(id)) else write(Req.unmarkCardDone(id))
 
@@ -136,8 +143,9 @@ object V1 {
     private fun <B, A, T> call(
         request: V1Wire.Request<B, A>,
         client: String = ANDROID_CLIENT,
+        refreshesViews: Boolean = true,
         decode: (A) -> T,
-    ) = V1Call(v1Request(request, client, refreshesViews = true)) {
+    ) = V1Call(v1Request(request, client, refreshesViews)) {
         decode(teakJson.decodeFromJsonElement(request.operation.answer, it))
     }
 

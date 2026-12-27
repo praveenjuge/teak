@@ -15,6 +15,7 @@ import {
   expect,
   it,
 } from "@teak/effect-test";
+import { clientLists } from "@teak/shared/clientLists";
 import { TEAK_APP_RESOURCE_URI } from "@teak/shared/mcp/appResource";
 import { Effect } from "effect";
 import { createApp } from "../app";
@@ -197,6 +198,21 @@ describe("OAuth discovery", () => {
         { WORKOS_AUTHKIT_DOMAIN: undefined }
       );
       expect(ours.status).toBe(500);
+    })
+  );
+
+  it.live("serves the client lists to anyone, the same until a deploy", () =>
+    Effect.gen(function* () {
+      const first = yield* fetchApp("/client-lists/v1.json");
+      const again = yield* fetchApp("/client-lists/v1.json");
+      expect(first.status).toBe(200);
+      expect(first.headers.get("Cache-Control")).toBe("public, max-age=300");
+      const lists = yield* Effect.promise(() => first.json());
+      expect(lists).toEqual({
+        version: expect.any(String),
+        ...JSON.parse(JSON.stringify(clientLists())),
+      });
+      expect(again.headers.get("ETag")).toBe(`"${lists.version}"`);
     })
   );
 

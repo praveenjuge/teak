@@ -1,10 +1,9 @@
 import { afterEach, describe, expect, test } from "bun:test";
+import { PAGE_PATTERNS } from "@teak/shared/pagePatterns";
 import { extractHackerNewsPost } from "../../entrypoints/content/platforms/hackernews";
 import { extractHeyDesignerPost } from "../../entrypoints/content/platforms/heydesigner";
-import { extractInstagramPost } from "../../entrypoints/content/platforms/instagram";
-import { extractPinterestPost } from "../../entrypoints/content/platforms/pinterest";
+import { extractOwnPost } from "../../entrypoints/content/platforms/ownPosts";
 import { extractSidebarPost } from "../../entrypoints/content/platforms/sidebar";
-import { extractXPost } from "../../entrypoints/content/platforms/x";
 
 const previousWindow = (globalThis as { window?: unknown }).window;
 
@@ -37,8 +36,9 @@ const createHackerNewsCell = ({
   storyId: string | null;
 }) =>
   ({
-    closest: () =>
-      storyId === null
+    // Only the row's tag: its class is the served pattern's to know.
+    closest: (selector: string) =>
+      storyId === null || selector !== "tr"
         ? null
         : ({
             getAttribute: (name: string) => (name === "id" ? storyId : null),
@@ -60,7 +60,7 @@ describe("social platform extractors", () => {
     setWindowOrigin("https://x.com");
 
     const post = createPost([createAnchor("/teak/status/123456789")]);
-    const extracted = extractXPost(post);
+    const extracted = extractOwnPost("x", PAGE_PATTERNS.x, post);
 
     expect(extracted).toEqual({
       platform: "x",
@@ -73,7 +73,11 @@ describe("social platform extractors", () => {
     setWindowOrigin("https://www.instagram.com");
 
     const post = createPost([createAnchor("/p/DBY4WfSxA0a/")]);
-    const extracted = extractInstagramPost(post);
+    const extracted = extractOwnPost(
+      "instagram",
+      PAGE_PATTERNS.instagram,
+      post
+    );
 
     expect(extracted).toEqual({
       platform: "instagram",
@@ -86,13 +90,44 @@ describe("social platform extractors", () => {
     setWindowOrigin("https://www.pinterest.com");
 
     const post = createPost([createAnchor("/pin/123456789012345/")]);
-    const extracted = extractPinterestPost(post);
+    const extracted = extractOwnPost(
+      "pinterest",
+      PAGE_PATTERNS.pinterest,
+      post
+    );
 
     expect(extracted).toEqual({
       platform: "pinterest",
       permalink: "https://www.pinterest.com/pin/123456789012345/",
       postKey: "pinterest:123456789012345",
     });
+  });
+
+  test("reads a post's address in a shape the backend added", () => {
+    setWindowOrigin("https://www.instagram.com");
+
+    const post = createPost([createAnchor("/teak/p/DBY4WfSxA0a/")]);
+    const served = {
+      ...PAGE_PATTERNS.instagram,
+      paths: [...(PAGE_PATTERNS.instagram.paths ?? []), "/*/p/:id"],
+    };
+
+    expect(
+      extractOwnPost("instagram", PAGE_PATTERNS.instagram, post)
+    ).toBeNull();
+    expect(extractOwnPost("instagram", served, post)?.postKey).toBe(
+      "instagram:DBY4WfSxA0a"
+    );
+  });
+
+  test("never takes a link to another site as a post", () => {
+    setWindowOrigin("https://x.com");
+
+    const post = createPost([
+      createAnchor("https://x.com.example.com/teak/status/1"),
+    ]);
+
+    expect(extractOwnPost("x", PAGE_PATTERNS.x, post)).toBeNull();
   });
 
   test("extracts Hacker News story permalink and key", () => {
@@ -102,7 +137,7 @@ describe("social platform extractors", () => {
       href: "https://example.com/story",
       storyId: "47295537",
     });
-    const extracted = extractHackerNewsPost(post);
+    const extracted = extractHackerNewsPost(PAGE_PATTERNS.hackernews, post);
 
     expect(extracted).toEqual({
       platform: "hackernews",
@@ -119,7 +154,7 @@ describe("social platform extractors", () => {
       storyId: "47295537",
     });
 
-    expect(extractHackerNewsPost(post)).toBeNull();
+    expect(extractHackerNewsPost(PAGE_PATTERNS.hackernews, post)).toBeNull();
   });
 
   test("extracts Sidebar post permalink and key from the outbound wrapper", () => {
@@ -130,7 +165,7 @@ describe("social platform extractors", () => {
         "https://sidebar.io/out?url=https%3A%2F%2Fexample.com%2Fstory%2F%3Fref%3Dsidebar#top"
       ),
     ]);
-    const extracted = extractSidebarPost(post);
+    const extracted = extractSidebarPost(PAGE_PATTERNS.sidebar, post);
 
     expect(extracted).toEqual({
       platform: "sidebar",
@@ -146,7 +181,7 @@ describe("social platform extractors", () => {
       createAnchor("https://sidebar.io/out?url=mailto:test@example.com"),
     ]);
 
-    expect(extractSidebarPost(post)).toBeNull();
+    expect(extractSidebarPost(PAGE_PATTERNS.sidebar, post)).toBeNull();
   });
 
   test("extracts HeyDesigner post permalink and key", () => {
@@ -157,7 +192,7 @@ describe("social platform extractors", () => {
         "https://example.com/story/?utm_source=heydesigner.com&utm_campaign=daily#section"
       )
     );
-    const extracted = extractHeyDesignerPost(post);
+    const extracted = extractHeyDesignerPost(PAGE_PATTERNS.heydesigner, post);
 
     expect(extracted).toEqual({
       platform: "heydesigner",
@@ -171,7 +206,7 @@ describe("social platform extractors", () => {
 
     const post = createQuerySelectorPost(null);
 
-    expect(extractHeyDesignerPost(post)).toBeNull();
+    expect(extractHeyDesignerPost(PAGE_PATTERNS.heydesigner, post)).toBeNull();
   });
 
   test("skips Hacker News rows without a story id", () => {
@@ -182,6 +217,6 @@ describe("social platform extractors", () => {
       storyId: null,
     });
 
-    expect(extractHackerNewsPost(post)).toBeNull();
+    expect(extractHackerNewsPost(PAGE_PATTERNS.hackernews, post)).toBeNull();
   });
 });

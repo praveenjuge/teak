@@ -17,7 +17,7 @@ public struct FileFormat: Decodable, Sendable, Hashable {
 
 /// Port of `inferFileFormat` and its helpers, reading the backend's registry.
 public enum FileFormats {
-    static var formats: [FileFormat] { SharedConstants.shared.fileFormats }
+    static var formats: [FileFormat] { ServedLists.current.fileFormats }
 
     public static func normalizeMimeType(_ value: String?) -> String {
         (value?.split(separator: ";", maxSplits: 1, omittingEmptySubsequences: false).first.map(String.init) ?? "")
@@ -25,7 +25,7 @@ public enum FileFormats {
     }
 
     public static func isGenericMimeType(_ value: String?) -> Bool {
-        SharedConstants.shared.genericMimeTypes.contains(normalizeMimeType(value))
+        ServedLists.current.genericMimeTypes.contains(normalizeMimeType(value))
     }
 
     public static func validFileName(_ name: String) -> String? {

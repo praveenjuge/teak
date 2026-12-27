@@ -45,6 +45,7 @@ import {
   searchUrl,
   stillSignedOut,
 } from "../lib/omnibox";
+import { PagePatternStore } from "../lib/pagePatternStore";
 import { capturePageSnapshot, type PageSnapshot } from "../lib/pageSnapshot";
 import { PendingSaves, storePendingSave } from "../lib/pendingSaves";
 import { toContextMenuStatus } from "../lib/popupStatus";
@@ -233,7 +234,11 @@ const backgroundServices = Layer.suspend(() =>
         })
       )
     ).pipe(Layer.provideMerge(Badges.layer)),
-    Layer.mergeAll(saveServices, BackgroundLocale.layer())
+    Layer.mergeAll(
+      saveServices,
+      BackgroundLocale.layer(),
+      PagePatternStore.layer()
+    )
   )
 );
 
@@ -241,6 +246,7 @@ type BackgroundServices =
   | Auth
   | Badges
   | BackgroundLocale
+  | PagePatternStore
   | PendingSaves
   | SaveQueue;
 
@@ -466,7 +472,12 @@ function answer(
     }
     if (message.type === MESSAGE_TYPES.GET_INLINE_LABELS) {
       const strings = yield* (yield* BackgroundLocale).ready;
-      return { labels: inlineLabels(strings.inline) };
+      const served = yield* PagePatternStore;
+      yield* Effect.forkDetach(served.refresh);
+      return {
+        labels: inlineLabels(strings.inline),
+        patterns: yield* served.current,
+      };
     }
 
     const auth = yield* Auth;

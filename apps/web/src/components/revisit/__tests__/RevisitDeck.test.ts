@@ -15,7 +15,9 @@ const { configureAnalytics, resetAnalytics } = await import(
 const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
 const transport = await createAppTransport();
 const Component = await import("effect/ui/Component");
-const { ChangeArchived, RevisitDeck } = await import("../RevisitDeck");
+const { ChangeArchived, RevisitDeck, TellKept } = await import(
+  "../RevisitDeck"
+);
 
 const Deck = RevisitDeck.pipe(
   Component.provide(
@@ -25,7 +27,8 @@ const Deck = RevisitDeck.pipe(
         (ok) => ({ _tag: "Changed" as const, archived, cardId, ok, round })
       )
     )
-  )
+  ),
+  Component.provide(TellKept.layer)
 );
 
 const card = (id: string) => ({
@@ -37,17 +40,22 @@ const card = (id: string) => ({
 });
 const ids = (prefix: string, count: number) =>
   Array.from({ length: count }, (_, index) => `${prefix}${index}`);
-/** The view's cards, answered in one page, for one shuffle seed. */
-const deal = (cardIds: string[], seed = 0) =>
-  transport.reply(
-    "listLibraryCards",
-    {
-      items: cardIds.map(card),
-      pageInfo: { hasMore: false, nextCursor: null },
-    },
-    (args) =>
-      (args.query as { shuffleSeed?: number } | undefined)?.shuffleSeed === seed
-  );
+/** Each tag's cards, dealt 20 at a time as Teak deals them. */
+const views = new Map<string, string[]>();
+const deal = (cardIds: string[], tag = "rv") => views.set(tag, cardIds);
+const dealt = (args: Record<string, unknown>) => {
+  const { seen, tag } = args.body as { seen: string[]; tag: string };
+  const cardIds = views.get(tag);
+  if (!cardIds) {
+    return Effect.fail(new Error("Fixture outage"));
+  }
+  const left = cardIds.filter((id) => !seen.includes(id));
+  return { hasMore: left.length > 20, items: left.slice(0, 20).map(card) };
+};
+const bodiesOf = (path: string) =>
+  transport.calls
+    .filter((call) => call.path === path)
+    .map(({ args }) => args.body);
 
 let root: Page;
 let events: [string, unknown][];
@@ -60,6 +68,10 @@ beforeEach(() => {
   events = [];
   opened = [];
   left = [];
+  views.clear();
+  transport.onCall(({ args, path }) =>
+    path === "dealRevisitDeck" ? dealt(args) : null
+  );
   archive = mock(() => Promise.resolve(true));
   unarchive = mock(() => Promise.resolve(true));
   configureAnalytics({
@@ -82,7 +94,7 @@ afterEach(() =>
 );
 afterAll(() => GlobalRegistrator.unregister());
 
-const show = Effect.fnUntraced(function* (seed = 0, shown = Deck) {
+const show = Effect.fnUntraced(function* (tag = "rv", shown = Deck) {
   yield* act(() =>
     Effect.gen(function* () {
       root.show(
@@ -90,16 +102,16 @@ const show = Effect.fnUntraced(function* (seed = 0, shown = Deck) {
           shown,
           {
             query: {
-              shuffleSeed: seed,
+              shuffleSeed: 7,
               sort: "shuffle",
-              tag: "rv",
+              tag,
             },
           },
           (event) => {
             if (event._tag === "OpenCard") {
               opened.push(event.cardId);
             } else {
-              left.push(event._tag === "Exit" ? "exit" : "startOver");
+              left.push("exit");
             }
           }
         )
@@ -151,7 +163,7 @@ const gate = () => {
 
 it.live("keeping and archiving every card ends the round", () =>
   Effect.gen(function* () {
-    yield* deal(ids("c", 3));
+    deal(ids("c", 3));
     yield* show();
     expect(status()).toStartWith("1 of 3.");
     expect(events).toEqual([["revisit_started", {}]]);
@@ -167,7 +179,20 @@ it.live("keeping and archiving every card ends the round", () =>
       { archived: 1, completed: true, kept: 2 },
     ]);
     yield* step(() => buttonNamed("Start over").click());
-    expect(left).toEqual(["startOver"]);
+    expect(status()).toStartWith("1 of 3.");
+    expect(bodiesOf("dealRevisitDeck")).toEqual([
+      expect.objectContaining({ seen: [], startOver: false, tag: "rv" }),
+      expect.objectContaining({ seen: [], startOver: true, tag: "rv" }),
+    ]);
+    expect(
+      transport.calls.filter(({ path }) => path === "recordCardRevisited")
+    ).toEqual(
+      ["c1", "c2"].map((cardId) =>
+        expect.objectContaining({
+          args: { body: { kept: true }, params: { cardId } },
+        })
+      )
+    );
   })
 );
 
@@ -175,7 +200,7 @@ it.live("the keys still work after Archive is clicked", () =>
   Effect.gen(function* () {
     const { answer, open } = gate();
     archive.mockImplementation(() => answer);
-    yield* deal(ids("c", 3));
+    deal(ids("c", 3));
     yield* show();
     const button = buttonNamed("Archive");
     button.focus();
@@ -191,7 +216,7 @@ it.live("the keys still work after Archive is clicked", () =>
 
 it.live("Undo from the end brings the last archived card back", () =>
   Effect.gen(function* () {
-    yield* deal(ids("c", 2));
+    deal(ids("c", 2));
     yield* show();
     yield* press("a");
     yield* press("k");
@@ -207,7 +232,7 @@ it.live("Undo from the end brings the last archived card back", () =>
 it.live("a failed archive leaves the card on top", () =>
   Effect.gen(function* () {
     archive.mockImplementation(() => Promise.resolve(false));
-    yield* deal(ids("c", 3));
+    deal(ids("c", 3));
     yield* show();
     yield* press("a");
     expect(onTop()).toBe("Card c0");
@@ -222,7 +247,7 @@ it.live(
     Effect.gen(function* () {
       const { answer, open } = gate();
       archive.mockImplementation(() => answer);
-      yield* deal(ids("c", 3));
+      deal(ids("c", 3));
       yield* show();
       yield* press("a");
       yield* press("z");
@@ -243,11 +268,11 @@ it.live(
     Effect.gen(function* () {
       const { answer, open } = gate();
       archive.mockImplementation(() => answer);
-      yield* deal(ids("c", 4));
-      yield* deal(ids("d", 4), 1);
+      deal(ids("c", 4));
+      deal(ids("d", 4), "other");
       yield* show();
       yield* press("a");
-      yield* show(1);
+      yield* show("other");
       expect(onTop()).toBe("Card d0");
       yield* step(() => open(true));
       expect(status()).toStartWith("1 of 4.");
@@ -258,7 +283,7 @@ it.live(
 
 it.live("a second round repeats no card", () =>
   Effect.gen(function* () {
-    yield* deal(ids("c", 22));
+    deal(ids("c", 22));
     yield* show();
     for (let kept = 0; kept < 20; kept += 1) {
       yield* press("k");
@@ -271,7 +296,7 @@ it.live("a second round repeats no card", () =>
 
 it.live("Space opens the card's details, and Close leaves the deck", () =>
   Effect.gen(function* () {
-    yield* deal(ids("c", 2));
+    deal(ids("c", 2));
     yield* show();
     yield* press(" ");
     expect(opened).toEqual(["c0"]);
@@ -299,7 +324,7 @@ const pointer = (target: Element, type: string, clientX: number) =>
 
 it.live("a long swipe keeps the card, and a short one doesn't open it", () =>
   Effect.gen(function* () {
-    yield* deal(ids("c", 2));
+    deal(ids("c", 2));
     yield* show();
     const details = buttonNamed("Open details");
     yield* pointer(details, "pointerdown", 100);
@@ -320,15 +345,28 @@ it.live("a long swipe keeps the card, and a short one doesn't open it", () =>
 
 it.live("cards that couldn't load can be tried again", () =>
   Effect.gen(function* () {
-    transport.seed("listLibraryCards", new Error("Fixture outage"));
     yield* show();
     expect(status()).toBe("Couldn't load cards");
-    transport.seed("listLibraryCards", {
-      items: ids("c", 1).map(card),
-      pageInfo: { hasMore: false, nextCursor: null },
-    });
+    deal(ids("c", 1));
     yield* step(() => buttonNamed("Retry").click());
     expect(onTop()).toBe("Card c0");
+  })
+);
+
+it.live("starting over is still starting over after it failed once", () =>
+  Effect.gen(function* () {
+    deal(ids("c", 1));
+    yield* show();
+    yield* press("ArrowRight");
+    views.clear();
+    yield* step(() => buttonNamed("Start over").click());
+    expect(status()).toBe("Couldn't load cards");
+    deal(ids("c", 1));
+    yield* step(() => buttonNamed("Retry").click());
+    expect(onTop()).toBe("Card c0");
+    expect(bodiesOf("dealRevisitDeck").at(-1)).toEqual(
+      expect.objectContaining({ seen: [], startOver: true })
+    );
   })
 );
 
@@ -339,21 +377,30 @@ test.each([
   runTest(
     Effect.scoped(
       Effect.gen(function* () {
-        transport.onCall(() =>
-          works
+        transport.onCall(({ args, path }) => {
+          if (path === "dealRevisitDeck") {
+            return dealt(args);
+          }
+          return works
             ? Effect.succeed({
                 failedIds: [],
                 results: [{ cardId: "c0", status: "success" }],
               })
-            : Effect.fail(new Error("Backend unavailable"))
-        );
-        yield* deal(ids("c", 3));
+            : Effect.fail(new Error("Backend unavailable"));
+        });
+        deal(ids("c", 3));
         yield* show(
-          0,
-          RevisitDeck.pipe(Component.provide(ChangeArchived.layer))
+          "rv",
+          RevisitDeck.pipe(
+            Component.provide(ChangeArchived.layer),
+            Component.provide(TellKept.layer)
+          )
         );
         yield* press("a");
-        expect(transport.calls.map(({ path }) => path)).toEqual(["bulkCards"]);
+        expect(transport.calls.map(({ path }) => path)).toEqual([
+          "dealRevisitDeck",
+          "bulkCards",
+        ]);
         expect(onTop()).toBe(`Card c${top}`);
       })
     )

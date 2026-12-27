@@ -1,16 +1,13 @@
+import type { PagePattern } from "@teak/shared/pagePatterns";
 import type { ExtractedPost } from "../../../types/social";
 import { canonicalizeOutboundUrl } from "./shared";
 
-const HEY_DESIGNER_POST_SELECTOR = "main article > section > ul > li";
-
-export const findHeyDesignerPosts = (root: ParentNode): HTMLElement[] =>
-  Array.from(root.querySelectorAll<HTMLElement>(HEY_DESIGNER_POST_SELECTOR));
-
 export const extractHeyDesignerPost = (
+  pattern: PagePattern,
   postElement: HTMLElement
 ): ExtractedPost | null => {
   const permalinkAnchor = postElement.querySelector<HTMLAnchorElement>(
-    ':scope > a[href^="http"]'
+    pattern.link
   );
   const href = permalinkAnchor?.getAttribute("href");
   if (!href) {

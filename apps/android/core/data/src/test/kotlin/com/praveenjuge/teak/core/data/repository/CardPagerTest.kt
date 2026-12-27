@@ -63,6 +63,8 @@ class CardPagerTest {
         override suspend fun setDone(id: String, done: Boolean) = error("unused")
         override suspend fun setPinned(id: String, pinned: Boolean) = error("unused")
         override suspend fun recordOpened(id: String) = error("unused")
+        override suspend fun revisitDeck(query: CardQuery, seen: List<String>, startOver: Boolean): CardSummaryPage = error("unused")
+        override suspend fun recordRevisited(id: String, kept: Boolean) = error("unused")
         override suspend fun bulk(action: BulkAction, ids: List<String>, tags: List<String>, folderId: String?): BulkResult = error("unused")
         override suspend fun refresh(id: String): RefreshOutcome = error("unused")
         override fun linkTargets(ids: List<String>): Flow<Result<List<CardLinkTarget>>> = error("unused")

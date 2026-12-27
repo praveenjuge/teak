@@ -5468,6 +5468,112 @@
    }
   ]
  },
+ "recordCardRevisited": {
+  "bodies": [
+   {
+    "sent": {
+     "kept": false
+    },
+    "kept": {
+     "kept": false
+    }
+   },
+   {
+    "sent": {
+     "kept": false
+    },
+    "kept": {
+     "kept": false
+    }
+   },
+   {
+    "sent": {
+     "kept": true
+    },
+    "kept": {
+     "kept": true
+    }
+   }
+  ]
+ },
+ "dealRevisitDeck": {
+  "answers": [
+   {
+    "sent": {
+     "items": [],
+     "hasMore": false
+    },
+    "kept": {
+     "items": [],
+     "hasMore": false
+    }
+   },
+   {
+    "sent": {
+     "items": [],
+     "hasMore": false
+    },
+    "kept": {
+     "items": [],
+     "hasMore": false
+    }
+   },
+   {
+    "sent": {
+     "items": [],
+     "hasMore": false
+    },
+    "kept": {
+     "items": [],
+     "hasMore": false
+    }
+   }
+  ],
+  "bodies": [
+   {
+    "sent": {
+     "timeZone": ""
+    },
+    "kept": {
+     "timeZone": ""
+    }
+   },
+   {
+    "sent": {
+     "type": [
+      "video",
+      "quote",
+      "link"
+     ],
+     "folderQuery": "\u0000"
+    },
+    "kept": {
+     "type": [
+      "video",
+      "quote",
+      "link"
+     ],
+     "folderQuery": "\u0000"
+    }
+   },
+   {
+    "sent": {
+     "style": [
+      "WA}",
+      "4"
+     ],
+     "hex": []
+    },
+    "kept": {
+     "style": [
+      "WA}",
+      "4"
+     ],
+     "hex": []
+    }
+   }
+  ]
+ },
  "requestLibraryMeaning": {
   "answers": [
    {

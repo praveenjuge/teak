@@ -177,6 +177,43 @@ export const LibrarySearch = strictStruct({
   ),
 });
 
+const {
+  excludePinned: _excludePinned,
+  shuffleSeed: _shuffleSeed,
+  sort: _sort,
+  archived: _archived,
+  trashed: _trashed,
+  ...revisitView
+} = LibrarySearch.fields;
+
+/** The view a Revisit deck is dealt from, and what to deal. */
+export const RevisitDeckRequest = strictStruct({
+  ...revisitView,
+  timeZone: Schema.optionalKey(
+    Schema.String.annotate({
+      description:
+        "The person's time zone, such as `Asia/Kolkata`: a new deck starts at their midnight. UTC when left out or unknown.",
+    })
+  ),
+  seen: Schema.optionalKey(
+    Schema.Array(Schema.String).annotate({
+      description:
+        "Card IDs this app has shown already, so a keep still on its way isn't dealt again",
+    })
+  ),
+  startOver: Schema.optionalKey(
+    Schema.Boolean.annotate({
+      description: "Deal the view again from the start, kept cards included",
+    })
+  ),
+});
+
+export const RecordRevisitedRequest = strictStruct({
+  kept: Schema.Boolean.annotate({
+    description: "False takes back a keep, for Undo",
+  }),
+});
+
 export const LibraryMeaningRequest = strictStruct({
   q: Schema.String.annotate({ description: "The search box" }),
   folder: Schema.optionalKey(
