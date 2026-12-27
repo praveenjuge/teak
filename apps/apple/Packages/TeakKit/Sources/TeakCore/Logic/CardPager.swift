@@ -136,7 +136,7 @@ public final class CardPager {
         task?.cancel()
         task = Task { [weak self, backend, reader] in
             do {
-                for try await listing in backend.subscribe({ try await reader.read() }) {
+                for try await listing in backend.subscribe(to: .cards(reader.query), { try await reader.read() }) {
                     guard let self, generation == self.generation else { return }
                     self.isChecking = false
                     self.show(listing)
@@ -212,6 +212,7 @@ struct CardListing: Sendable {
 final class CardListReader: Sendable {
     struct Held: Sendable {
         let version: Int
+        let liveVersion: Int
         /// How many cards the pages listed, repeats included.
         let loaded: Int
         let listing: CardListing
@@ -242,8 +243,11 @@ final class CardListReader: Sendable {
 
     func read() async throws -> LiveRead<CardListing.Shown, CardListing> {
         let version = backend.dataVersion
+        let liveVersion = backend.liveVersion
         let (held, wantsMore) = state.withLock { ($0.held, $0.wantsMore) }
-        let continues = held.map { wantsMore && $0.version == version && !$0.listing.isDone } ?? false
+        let continues = held.map { 
+            wantsMore && $0.version == version && $0.liveVersion == liveVersion && !$0.listing.isDone
+        } ?? false
         var listing = continues ? held?.listing ?? CardListing() : CardListing()
         var loaded = continues ? held?.loaded ?? 0 : 0
         // A list that was read to its end has room for cards added since, or its last ones would drop out.
@@ -259,11 +263,11 @@ final class CardListReader: Sendable {
             let answer = try request.decode(data)
             listing.append(answer, working: WorkInProgress.holds(data))
             loaded += answer.items.count
-            if !continues, top == nil { top = Held(version: version, loaded: loaded, listing: listing) }
+            if !continues, top == nil { top = Held(version: version, liveVersion: liveVersion, loaded: loaded, listing: listing) }
         } while held != nil && !continues && loaded < wanted && !listing.isDone
         try Task.checkCancellation()
         state.withLock { [listing, loaded, top] state in
-            state.held = Held(version: version, loaded: loaded, listing: listing)
+            state.held = Held(version: version, liveVersion: liveVersion, loaded: loaded, listing: listing)
             if let top { state.top = top }
             state.wantsMore = false
         }

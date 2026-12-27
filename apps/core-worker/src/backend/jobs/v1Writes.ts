@@ -1,7 +1,6 @@
 import type { PublicApiOperationId } from "@teak/api/contract";
 import {
   CreateImportRequest,
-  PrepareMultipartUploadRequest,
   RecordPartRequest,
   ResumeImportRequest,
 } from "@teak/api/schemas/transfers";
@@ -23,9 +22,6 @@ const jobOf = (call: V1WriteCall, name: string) => ({
 export const TRANSFER_V1_WRITES: Partial<
   Record<PublicApiOperationId, V1Write>
 > = {
-  prepareMultipartUpload: appBackedWrite("fileUploads:prepareMultipartUpload", {
-    input: (call) => decodeInput(PrepareMultipartUploadRequest, call.body),
-  }),
   recordMultipartPart: appBackedWrite("fileUploads:recordMultipartPart", {
     input: (call) =>
       Effect.map(decodeInput(RecordPartRequest, call.body), (part) => ({
@@ -34,10 +30,6 @@ export const TRANSFER_V1_WRITES: Partial<
       })),
     output: noContent,
   }),
-  completeMultipartUpload: appBackedWrite(
-    "fileUploads:completeMultipartUpload",
-    { input: (call) => ({ sessionId: call.params.sessionId }) }
-  ),
   createImport: appBackedWrite("importUpload:createImportUpload", {
     input: (call) => decodeInput(CreateImportRequest, call.body),
     output: importUpload,

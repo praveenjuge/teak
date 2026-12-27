@@ -467,15 +467,21 @@ export const TEAK_TOOLS = [
     name: "teak_v1_create_upload",
     title: "Create upload",
     description:
-      "Create a direct upload URL. PUT bytes to uploadUrl, then create a card with the returned fileKey.",
+      "Create a direct upload URL. Send card (tags, notes, or an empty object) and Teak makes the card once the bytes are PUT to uploadUrl; the PUT's answer has data.cardId. If it doesn't, or without card, create a card with the returned fileKey. A cardId in this result means the save already has its card.",
     annotations: WRITES,
     schema: bodyToolSchema("createUpload"),
     call: (input) => ({
       operationId: "createUpload",
       body: bodyOf("createUpload", input),
     }),
-    summary: () =>
-      "Upload URL created. PUT bytes to uploadUrl, then create a card with fileKey.",
+    summary: (payload, input) => {
+      if (typeof payload.cardId === "string") {
+        return `Already saved as card ${payload.cardId}. Nothing to upload.`;
+      }
+      return input.card
+        ? "Upload URL created. PUT bytes to uploadUrl; Teak makes the card and answers its data.cardId. Without one, create a card with fileKey."
+        : "Upload URL created. PUT bytes to uploadUrl, then create a card with fileKey.";
+    },
   }),
   tool({
     name: "search",

@@ -15,6 +15,7 @@ import {
   SavedPdf,
   ThumbnailChanged,
   UpdateCardRequest,
+  UploadCard,
 } from "../schemas/cards";
 import {
   ExportJob,
@@ -47,6 +48,7 @@ export const COMPONENT_SCHEMAS = {
   CardPageInfo,
   CreateCardRequest,
   CreateCardResponse,
+  UploadCard,
   CreateUploadRequest: PUBLIC_API_BODIES.createUpload,
   CreatePageSnapshotUploadRequest: PUBLIC_API_BODIES.createPageSnapshotUpload,
   CreateUploadResponse,

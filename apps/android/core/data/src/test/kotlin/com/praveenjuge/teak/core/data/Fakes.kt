@@ -211,9 +211,16 @@ object V1Answers {
         ),
     )
 
-    fun upload(fileKey: String, uploadUrl: String) = json(
+    fun upload(fileKey: String, uploadUrl: String, cardId: String? = null) = json(
         V1Wire.CreateUploadResponse.serializer(),
-        V1Wire.CreateUploadResponse(expiresIn = 900.0, fileKey = fileKey, maxFileSize = 100.0 * 1024 * 1024, method = "PUT", uploadUrl = uploadUrl),
+        V1Wire.CreateUploadResponse(
+            expiresIn = 900.0,
+            fileKey = fileKey,
+            maxFileSize = 100.0 * 1024 * 1024,
+            method = "PUT",
+            uploadUrl = uploadUrl,
+            cardId = cardId,
+        ),
     )
 
     fun authConfig(android: String) = json(

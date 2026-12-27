@@ -112,7 +112,7 @@ POST   /v1/cards/:cardId/refresh      also /restore
 DELETE /v1/cards/:cardId              to Trash; ?permanent=true skips it
 POST   /v1/cards/bulk                 up to 100, the CLI's bulk actions
 GET    /v1/cards/changes
-POST   /v1/uploads
+POST   /v1/uploads                    with `card: {}`, the PUT itself makes the card and answers data.cardId
 GET    /v1/tags                       POST /v1/tags/rename, /merge, /delete return an operation
 GET    /v1/tags/operations/:operationId
 GET    /v1/folders                    POST, GET/PATCH/DELETE /:folderId (cards kept), POST/DELETE /:folderId/cards

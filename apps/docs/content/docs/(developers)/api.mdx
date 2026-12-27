@@ -107,15 +107,17 @@ A palette's colors change with `addColors` and `removeColors`, each 1 to 12 hex 
 
 <Steps>
   <Step title="Create an upload">
-    Send the file name, media type, and size to `POST /v1/uploads`.
+    Send the file name, media type, and size to `POST /v1/uploads`, with `card` for the card to make: `{ "saveId": "photo-42", "content": "", "notes": "", "tags": [] }`, each field optional.
   </Step>
   <Step title="Upload the bytes">
-    `PUT` the file to the returned presigned URL and keep its `ETag` response header.
+    `PUT` the file to the returned presigned URL. Teak makes the card as the file lands and answers its `data.cardId` and `data.appUrl`. If your app stops here, the card is still made.
   </Step>
-  <Step title="Create the card">
-    Send the returned `fileKey`, the `fileEtag`, and file metadata to `POST /v1/cards`. Add `fileFacts` with what you measured in the file, such as a video's `width` and `height` or a recording's `duration` in seconds and `recordingTimestamp`; Teak reads an image's size itself.
+  <Step title="Create the card, if the answer named none">
+    Without `card`, or when the answer has no `cardId`, send the returned `fileKey`, the `ETag` response header as `fileEtag`, and file metadata to `POST /v1/cards`. If Teak already made the card, this answers that one, never a second. It also says why a card can't be made, such as `CARD_LIMIT_REACHED`. Add `fileFacts` with what you measured in the file, such as a video's `width` and `height` or a recording's `duration` in seconds and `recordingTimestamp`; Teak reads an image's size itself.
   </Step>
 </Steps>
+
+Choose a `saveId` of up to 100 characters for each file you save, and send the same one when you start over. For 7 days it answers the same upload, or the `cardId` it already made, and then there's nothing left to send. `card` takes `cardType` and `fileFacts` too.
 
 Files can be up to 100 MB, in common media, document, code, archive and design formats. `.md` and `.markdown` files become editable text cards and must be valid UTF-8 of at most 512 KiB; `.mdx` stays a document. A picture is checked by its bytes: a WebP sent as `photo.jpg` is saved as `photo.webp`.
 

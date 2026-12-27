@@ -5,15 +5,8 @@ import { Effect } from "effect";
 import type { Page, Shown } from "@/__tests__/helpers/page";
 
 // Read with Bun's own streams, before happy-dom replaces them.
-const { requestFileTextPreview } = await import("../fileTextPreviewCache");
-await Effect.runPromise(
-  requestFileTextPreview({
-    cacheKey: "post",
-    fetchImpl: (() =>
-      Promise.resolve(new Response("The post."))) as unknown as typeof fetch,
-    fileUrl: "https://files.test/post.md",
-  })
-);
+const { seedMarkdown } = await import("./seedText");
+await Effect.runPromise(seedMarkdown("post", "The post."));
 
 if (!GlobalRegistrator.isRegistered) {
   GlobalRegistrator.register({ url: "http://localhost:3000" });

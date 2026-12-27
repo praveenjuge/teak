@@ -176,26 +176,3 @@ export const plainText = (
       }
     })
     .join("");
-
-const normalizeTitle = (text: string) =>
-  text.replace(/\s+/gu, " ").trim().toLocaleLowerCase();
-
-export const withoutOpeningTitle = (
-  tokens: Token[],
-  title: string | undefined
-): Token[] => {
-  const opening = tokens.find(
-    (token) =>
-      token.type !== "space" &&
-      token.type !== "def" &&
-      token.type !== "html" &&
-      token.type !== "footnoteDef"
-  );
-  return title &&
-    opening?.type === "heading" &&
-    // A heading compared with the card's title, not a secret.
-    // nosemgrep
-    normalizeTitle(plainText(opening.tokens)) === normalizeTitle(title)
-    ? tokens.filter((token) => token !== opening)
-    : tokens;
-};

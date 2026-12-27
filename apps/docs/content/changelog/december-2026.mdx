@@ -26,8 +26,14 @@ changelog:
 - A JPEG, PNG, WebP, AVIF, HEIC, GIF, BMP or TIFF whose name doesn't match what's inside, such as a `photo.jpg` from a website that is really a WebP, now saves. Teak used to refuse it; now it keeps the file and corrects the ending, from every app, email and the API.
 - Files that Android, Linux or a Mac label in their own way now save too: CSV and M4A files from Android, Figma files from Linux, Pages and Numbers files from a Mac. Teak goes by the file name when it doesn't know the label.
 
+## Uploads that finish on their own
+
+- A file you upload now becomes a card as soon as it reaches Teak, even if you close the tab or the app before it's done saving. Before, a file whose app stopped at that moment was deleted a day later. This holds on the web and in the iPhone, iPad, Mac and Android apps.
+- Trying a failed upload again never makes a second card.
+
 ## For developers
 
+- `POST /v1/uploads` takes `card`, with what the card should hold. Teak then makes the card as the file lands, and the `PUT` answers its `cardId`, so `POST /v1/cards` isn't needed. Its `saveId` makes the whole upload safe to try again. The SDK's `cards.createFromFile`, the CLI and MCP use it too. Uploads without `card` work as before. See [Upload files](/docs/api#upload-files).
 - Self-hosted Workers are now named `teak-backend` (was `teak-core-worker`) and `teak-frontend` (was `teak-app`). Rename yours in the Cloudflare dashboard before your next deploy so the vaults and everything else stay attached. See [Self-hosting](/docs/self-hosting#core-worker).
 - `GET /v1/cards` takes `sort=title`, `site`, `updated` and `opened`, as do MCP, the SDK and `teak search --sort`. A keyword search's card whose highlight matched carries `highlightMatch`. See [Search and favorites](/docs/api#search-and-favorites).
 

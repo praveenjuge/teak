@@ -1,14 +1,11 @@
 import { parseArticleImageToken } from "@teak/shared/article";
+import { type PreparedMarkdown, withoutTitle } from "@teak/shared/preparedText";
 import type * as Html from "effect/ui/html/Html";
-import type { Token } from "marked";
 import { Favicon } from "@/components/media/Favicon";
 import { MediaImage } from "@/components/media/MediaImage";
 import { buttonVariants } from "@/components/ui/buttonVariants";
 import { skeleton } from "@/components/ui/parts";
-import {
-  type MarkdownRenderOptions,
-  renderMarkdownTokens,
-} from "./MarkdownRenderer";
+import { drawMarkdown, type MarkdownRenderOptions } from "./PreparedMarkdown";
 
 /** The reader's parts. `ArticleReader.tsx` holds its state. */
 
@@ -108,7 +105,7 @@ export const articleTitle = <M>(h: Html.H<M>, title: string) =>
  */
 export const articleBody = <M>(
   h: Html.H<M>,
-  tokens: Token[],
+  text: PreparedMarkdown,
   cardId: string,
   imageUrls: readonly string[],
   title: string | null
@@ -138,12 +135,11 @@ export const articleBody = <M>(
         : null;
     },
     newTab: true,
-    openingTitle: title ?? undefined,
     tableClass: "reader-table",
   };
   return h.div
     .class("contents")
-    .children(renderMarkdownTokens(h, tokens, options));
+    .children(drawMarkdown(h, withoutTitle(text, title), options));
 };
 
 export const articleFooter = <M>(

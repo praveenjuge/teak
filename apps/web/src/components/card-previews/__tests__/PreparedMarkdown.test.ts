@@ -1,14 +1,19 @@
 import { describe, expect, test } from "bun:test";
-import {
-  type MarkdownRenderOptions,
-  renderMarkdown,
-} from "../MarkdownRenderer";
+import { prepareMarkdown } from "@teak/shared/preparedMarkdown";
+import { withoutTitle } from "@teak/shared/preparedText";
+import { drawMarkdown, type MarkdownRenderOptions } from "../PreparedMarkdown";
 import { markupOf } from "./markup";
 
-const html = (source: string, options?: MarkdownRenderOptions<never>) =>
-  markupOf((h) => renderMarkdown(h, source, options));
+const html = (
+  source: string,
+  options?: MarkdownRenderOptions<never>,
+  title?: string
+) =>
+  markupOf((h) =>
+    drawMarkdown(h, withoutTitle(prepareMarkdown(source), title), options)
+  );
 
-describe("renderMarkdown", () => {
+describe("the server's Markdown", () => {
   test("renders a GFM table with alignment", () => {
     const out = html("| a | b |\n|:-|-:|\n| 1 | 2 |");
     expect(out).toContain("<table>");
@@ -64,11 +69,22 @@ describe("renderMarkdown", () => {
   });
 
   test("demotes h1 and drops an opening heading that repeats the title", () => {
-    const out = html("# Title\n\n# Other", {
-      demoteH1: true,
-      openingTitle: "title",
-    });
+    const out = html("# Title\n\n# Other", { demoteH1: true }, "title");
     expect(out).not.toContain("Title");
     expect(out).toContain("<h2>Other</h2>");
+  });
+
+  test("numbers footnotes without the ones a dropped heading held", () => {
+    const source = "# Title[^a]\n\nText[^b].\n\n[^a]: One.\n\n[^b]: Two.";
+    expect(html(source)).toContain('id="user-content-fnref-b">2</a>');
+    const untitled = html(source, {}, "Title");
+    expect(untitled).toContain('id="user-content-fnref-b">1</a>');
+    expect(untitled).not.toContain("One.");
+  });
+
+  test("drops an unsafe image", () => {
+    const out = html("![a](javascript:x) ![b](https://a.test/b.png)");
+    expect(out).not.toContain("javascript:");
+    expect(out).toContain('src="https://a.test/b.png"');
   });
 });

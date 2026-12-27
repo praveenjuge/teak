@@ -144,7 +144,7 @@ The first deploy creates the D1 database (`teak-global`), the R2 buckets (`teak-
   bunx wrangler vectorize create-metadata-index teak-cards-0 --property-name=type --type=string
   ```
 
-After the first deploy, add the bucket notification that lets abandoned uploads be deleted after a day:
+After the first deploy, add the bucket notification that lets Teak finish an upload whose app stopped halfway, and delete an abandoned one after a day:
 
 ```bash
 bunx wrangler r2 bucket notification create teak-files --event-type object-create --queue teak-r2-events --prefix users/

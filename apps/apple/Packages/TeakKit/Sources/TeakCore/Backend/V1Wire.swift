@@ -1865,11 +1865,16 @@ extension V1Wire {
         public var uploadKey: String
         public var etag: String
         public var size: Double
+        public var appUrl: String?
+        /// The card made from this file. Only for an upload that sent `card`; left out when the card isn't made yet.
+        public var cardId: String?
 
-        public init(uploadKey: String, etag: String, size: Double) {
+        public init(uploadKey: String, etag: String, size: Double, appUrl: String? = nil, cardId: String? = nil) {
             self.uploadKey = uploadKey
             self.etag = etag
             self.size = size
+            self.appUrl = appUrl
+            self.cardId = cardId
         }
     }
 }
@@ -2166,11 +2171,13 @@ extension V1Wire {
         public var fileName: String
         public var fileSize: Double
         public var mimeType: String
+        public var card: V1Wire.UploadCard?
 
-        public init(fileName: String, fileSize: Double, mimeType: String) {
+        public init(fileName: String, fileSize: Double, mimeType: String, card: V1Wire.UploadCard? = nil) {
             self.fileName = fileName
             self.fileSize = fileSize
             self.mimeType = mimeType
+            self.card = card
         }
     }
 }
@@ -2182,13 +2189,18 @@ extension V1Wire {
         public var maxFileSize: Double
         public var method: String
         public var uploadUrl: String
+        public var appUrl: String?
+        /// The card made from this file. Only for an upload that sent `card`; left out when the card isn't made yet.
+        public var cardId: String?
 
-        public init(expiresIn: Double, fileKey: String, maxFileSize: Double, method: String, uploadUrl: String) {
+        public init(expiresIn: Double, fileKey: String, maxFileSize: Double, method: String, uploadUrl: String, appUrl: String? = nil, cardId: String? = nil) {
             self.expiresIn = expiresIn
             self.fileKey = fileKey
             self.maxFileSize = maxFileSize
             self.method = method
             self.uploadUrl = uploadUrl
+            self.appUrl = appUrl
+            self.cardId = cardId
         }
     }
 }
@@ -4531,13 +4543,18 @@ extension V1Wire {
         public var partSize: Int
         public var partUrls: [V1Wire.PrepareMultipartUploadAnswer.PartUrl]
         public var uploadedParts: [Int]
+        public var appUrl: String?
+        /// The card made from this file. Only for an upload that sent `card`; left out when the card isn't made yet.
+        public var cardId: String?
 
-        public init(sessionId: String, uploadKey: String, partSize: Int, partUrls: [V1Wire.PrepareMultipartUploadAnswer.PartUrl], uploadedParts: [Int]) {
+        public init(sessionId: String, uploadKey: String, partSize: Int, partUrls: [V1Wire.PrepareMultipartUploadAnswer.PartUrl], uploadedParts: [Int], appUrl: String? = nil, cardId: String? = nil) {
             self.sessionId = sessionId
             self.uploadKey = uploadKey
             self.partSize = partSize
             self.partUrls = partUrls
             self.uploadedParts = uploadedParts
+            self.appUrl = appUrl
+            self.cardId = cardId
         }
     }
 }
@@ -4560,12 +4577,14 @@ extension V1Wire {
         public var fileSize: Double
         public var fileLastModified: Double
         public var fileType: String
+        public var card: V1Wire.UploadCard?
 
-        public init(fileName: String, fileSize: Double, fileLastModified: Double, fileType: String) {
+        public init(fileName: String, fileSize: Double, fileLastModified: Double, fileType: String, card: V1Wire.UploadCard? = nil) {
             self.fileName = fileName
             self.fileSize = fileSize
             self.fileLastModified = fileLastModified
             self.fileType = fileType
+            self.card = card
         }
     }
 }
@@ -5636,6 +5655,47 @@ extension V1Wire {
 
         public init(locale: String) {
             self.locale = locale
+        }
+    }
+}
+
+extension V1Wire {
+    /// The card to make from this file. With it, Teak makes the card itself as soon as the whole file is in, even if your app stops there, so you don't need POST /v1/cards. An empty object is enough.
+    public struct UploadCard: Codable, Sendable, Hashable {
+        /// Your own ID for this save. Send the same one when you try the whole upload again: within 7 days it answers the same upload, or the card it already made, so a retry never makes a second card.
+        public var saveId: String?
+        public var cardType: String?
+        public var content: String?
+        public var notes: V1Wire.Clearable<String>?
+        public var tags: [String]?
+        public var fileFacts: JSONValue?
+
+        public init(saveId: String? = nil, cardType: String? = nil, content: String? = nil, notes: V1Wire.Clearable<String>? = nil, tags: [String]? = nil, fileFacts: JSONValue? = nil) {
+            self.saveId = saveId
+            self.cardType = cardType
+            self.content = content
+            self.notes = notes
+            self.tags = tags
+            self.fileFacts = fileFacts
+        }
+
+        enum CodingKeys: String, CodingKey {
+            case saveId
+            case cardType
+            case content
+            case notes
+            case tags
+            case fileFacts
+        }
+
+        public init(from decoder: any Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            self.saveId = try container.decodeIfPresent(String.self, forKey: .saveId)
+            self.cardType = try container.decodeIfPresent(String.self, forKey: .cardType)
+            self.content = try container.decodeIfPresent(String.self, forKey: .content)
+            self.notes = try container.contains(.notes) ? container.decode(V1Wire.Clearable<String>.self, forKey: .notes) : nil
+            self.tags = try container.decodeIfPresent([String].self, forKey: .tags)
+            self.fileFacts = try container.decodeIfPresent(JSONValue.self, forKey: .fileFacts)
         }
     }
 }

@@ -117,6 +117,7 @@ export const coreOp = <Result>(
 export const uploadUrl = Effect.fn("core.uploadUrl")(function* (
   env: CoreEnv,
   args: {
+    cardFor?: string;
     contentType: string | null;
     key: string;
     size?: number | null;

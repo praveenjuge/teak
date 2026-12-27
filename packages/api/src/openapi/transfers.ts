@@ -18,7 +18,7 @@ export const transferOperations = {
   prepareMultipartUpload: {
     summary: "Start or resume a large upload in parts",
     description:
-      "Answers a signed link for each part. The same file (name, size and last change) resumes its upload.",
+      "Answers a signed link for each part. The same file (name, size and last change) resumes its upload. Send `card` and Teak makes the card when the upload finishes. A `cardId` in the answer means this save already has its card, with nothing left to upload.",
     security: "session",
     body: PrepareMultipartUploadRequest,
     response: MultipartUploadSession,
@@ -30,7 +30,8 @@ export const transferOperations = {
   },
   completeMultipartUpload: {
     summary: "Finish a large upload",
-    description: "Answers the uploaded file's key, for `createCard`.",
+    description:
+      "Answers the uploaded file's key, and the card made from it when the upload was started with `card`. Without a `cardId`, make the card with `createCard`.",
     security: "session",
     response: CompletedUpload,
   },
