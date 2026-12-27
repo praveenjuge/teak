@@ -104,8 +104,17 @@ export const background = Effect.fn("UserVault.background")(function* (
   return backgroundContext(storage.stores(), env, teakUserId);
 });
 
+// How long the alarm waits before it runs again on its own.
+const ALARM_REARM_MS = 1000;
+
+/**
+ * Wakes the vault for its next due job. A write wakes it at once, so a saved
+ * card's processing starts right away. The alarm re-arming itself waits at
+ * least `ALARM_REARM_MS`, so a job that can't progress never spins.
+ */
 export const armAlarm = Effect.fn("UserVault.armAlarm")(function* (
-  deletionAt?: number | null
+  deletionAt?: number | null,
+  waitMs = 0
 ) {
   const storage = yield* VaultStorage;
   const env = yield* VaultEnv;
@@ -127,8 +136,7 @@ export const armAlarm = Effect.fn("UserVault.armAlarm")(function* (
   if (!due.length) {
     return;
   }
-  // At least a second out, so a job that can't progress never spins.
-  const next = Math.max(Math.min(...due), now + 1000);
+  const next = Math.max(Math.min(...due), now + waitMs);
   const current = yield* storage.alarm;
   if (current === null || current > next) {
     yield* storage.setAlarm(next);
@@ -171,7 +179,7 @@ export const alarm = Effect.fn("UserVault.alarm")(function* () {
       Effect.catch((error) => Effect.die(error))
     );
   }
-  yield* armAlarm(deletionAt);
+  yield* armAlarm(deletionAt, ALARM_REARM_MS);
 });
 
 export const backUp = Effect.fn("UserVault.backUp")(function* (
