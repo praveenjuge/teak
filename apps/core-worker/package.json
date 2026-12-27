@@ -23,8 +23,10 @@
     "@teak/shared": "workspace:*",
     "effect": "catalog:",
     "fflate": "catalog:",
+    "highlight.js": "11.11.2",
     "htmlparser2": "catalog:",
     "linkedom": "^0.18.15",
+    "lowlight": "3.3.0",
     "postal-mime": "4.2.1",
     "turndown": "^7.2.5"
   },

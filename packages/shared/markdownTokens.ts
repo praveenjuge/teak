@@ -7,10 +7,9 @@ import {
 } from "marked";
 
 /**
- * Teak's one Markdown parse: marked with GFM and footnotes. The web app
- * renders its tokens (apps/web/src/components/card-previews/
- * MarkdownRenderer.ts), and the reader's text, which highlights anchor to,
- * is read from the same tokens (highlights/readerText.ts).
+ * Teak's one Markdown parse: marked with GFM and footnotes. The backend turns
+ * its tokens into what the apps draw and highlights anchor to
+ * (`preparedMarkdown.ts`).
  */
 
 export interface FootnoteRefToken extends Tokens.Generic {
@@ -63,9 +62,16 @@ const footnoteExtensions: TokenizerAndRendererExtension[] = [
   },
 ];
 
-const marked = new Marked({ extensions: footnoteExtensions, gfm: true });
+const marked = new Marked({ gfm: true });
+const withFootnotes = new Marked({
+  extensions: footnoteExtensions,
+  gfm: true,
+});
 
-export const lexMarkdown = (source: string): Token[] => marked.lexer(source);
+// Looking for footnotes searches the rest of the text at every paragraph, so
+// a long text without any (1 MB took about 4 s) is spared it.
+export const lexMarkdown = (source: string): Token[] =>
+  (source.includes("[^") ? withFootnotes : marked).lexer(source);
 
 const decodeNumeric = (value: string, base: number): string => {
   const code = Number.parseInt(value, base);
