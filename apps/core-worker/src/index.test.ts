@@ -747,6 +747,96 @@ describe("Workers Cache file reads", () => {
   );
 });
 
+describe("prepared text", () => {
+  const key = "users/u1/cards/f/file/a b.md";
+  const ctx = { waitUntil: () => undefined } as never;
+
+  const ask = Effect.fnUntraced(function* (
+    view: string,
+    {
+      bytes = new TextEncoder().encode("# Hi\n\n```ts\nlet a\n```"),
+      frozen = false,
+      signature,
+    }: {
+      bytes?: Uint8Array;
+      frozen?: boolean;
+      signature?: string;
+    } = {}
+  ) {
+    const env_ = env();
+    (env_.BUCKET as unknown as FakeBucket).objects.set(key, { bytes });
+    if (frozen) {
+      yield* Effect.promise(() => freezeObject(env_, key));
+    }
+    const url = new URL(
+      yield* signedUrl(`/${encodeURI(key)}`, { ct: "text/markdown" })
+    );
+    url.pathname = `/__prepared/v1/${view}${url.pathname}`;
+    if (signature) {
+      url.searchParams.set("sig", signature);
+    }
+    return yield* Effect.promise(() =>
+      worker.fetch(new Request(url), env_, ctx)
+    );
+  });
+
+  it.live("answers a file's own signed link, parsed and coloured", () =>
+    Effect.gen(function* () {
+      const response = yield* ask("markdown");
+      expect(response.status).toBe(200);
+      expect(response.headers.get("Content-Type")).toStartWith(
+        "application/json"
+      );
+      expect(response.headers.get("Access-Control-Allow-Origin")).toBe("*");
+      expect(yield* Effect.promise(() => response.json())).toEqual({
+        heading: "Hi",
+        kind: "markdown",
+        nodes: [
+          { children: ["Hi"], tag: "h1" },
+          "\n",
+          { code: "let a\n", colors: [3, 2, 3, 0], language: "ts", tag: "pre" },
+        ],
+      });
+    })
+  );
+
+  it.live("is cached and purged with the file", () =>
+    Effect.gen(function* () {
+      const env_ = env();
+      (env_.BUCKET as unknown as FakeBucket).objects.set(key, {
+        bytes: new TextEncoder().encode("a,b"),
+      });
+      const reads = new FileReads(ctx, env_);
+      const url = new URL(yield* signedUrl(`/${encodeURI(key)}`));
+      url.pathname = `/__prepared/v1/code-plain${url.pathname}`;
+      const response = yield* Effect.promise(() =>
+        worker.fetch(new Request(url), env_, {
+          exports: { FileReads: reads },
+          waitUntil: () => undefined,
+        } as never)
+      );
+      expect(response.headers.get("Cache-Tag")).toBe(yield* fileCacheTag(key));
+      expect(yield* Effect.promise(() => response.json())).toEqual({
+        code: "a,b",
+        colors: null,
+        kind: "code",
+      });
+    })
+  );
+
+  it.live("refuses what the file's own link would, and texts too long", () =>
+    Effect.gen(function* () {
+      const forged = yield* ask("markdown", { signature: "0".repeat(64) });
+      expect(forged.status).toBe(403);
+      expect((yield* ask("markdown", { frozen: true })).status).toBe(404);
+      expect((yield* ask("code-cobol")).status).toBe(404);
+      const long = new Uint8Array(1024 * 1024 + 1);
+      expect((yield* ask("markdown", { bytes: long })).status).toBe(413);
+      expect((yield* ask("article", { bytes: long })).status).toBe(200);
+    })
+  );
+});
+
 describe("API paths on the marketing host", () => {
   const originalFetch = globalThis.fetch;
   const apiEnv = (): Env => ({
