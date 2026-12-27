@@ -49,7 +49,7 @@ import com.praveenjuge.teak.core.model.PreparedText
 internal fun PreparedTextView(text: PreparedText, modifier: Modifier = Modifier) {
     SelectionContainer(modifier) {
         when (text) {
-            is PreparedText.Code -> CodeView(text.text, text.colors, MaterialTheme.typography.bodySmall)
+            is PreparedText.Code -> CodeView(text.text.removeSuffix("\n"), text.colors, MaterialTheme.typography.bodySmall)
             is PreparedText.Document -> TextSurface {
                 PreparedBlocks(text.blocks, MaterialTheme.typography.bodyMedium, inlineStyles())
             }
