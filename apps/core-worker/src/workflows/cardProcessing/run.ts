@@ -49,6 +49,7 @@ import {
   type HeldWrite,
   loadCard,
 } from "./context";
+import { resolveImageAnalysisKey } from "./imageAnalysisKey";
 import {
   fetchLinkMetadata,
   type LinkMetadataResult,
@@ -96,6 +97,8 @@ interface InitialFacts {
   classification: CompletedClassification | null;
   creationTime: number;
   hasArticle?: true;
+  /** The image can be described now, before its size is read again. */
+  imageReady?: true;
   linkCategory?: string;
   rev: number;
   userId?: string;
@@ -201,6 +204,9 @@ const processCard = Effect.fn("cardProcessing.run")(function* (
               : null,
           creationTime: card._creationTime,
           ...(card.article?.status === "ready" ? { hasArticle: true } : {}),
+          ...(card.type === "image" && resolveImageAnalysisKey(card)
+            ? { imageReady: true }
+            : {}),
           ...(card.metadata?.linkCategory?.category
             ? { linkCategory: card.metadata.linkCategory.category }
             : {}),
@@ -368,24 +374,32 @@ const processCard = Effect.fn("cardProcessing.run")(function* (
 
   const runMetadata = runMetadataStep(job, steps, cardType, held);
 
+  const paletteStep = steps
+    .run("extract palette", NO_RETRY(), () =>
+      extractPaletteFromImage(job).pipe(Effect.as(null))
+    )
+    .pipe(
+      unlessSuperseded(
+        "[cardProcessing] Palette extraction failed",
+        job,
+        Effect.succeed(null),
+        "error"
+      )
+    );
+  const renderablesSteps =
+    cardType === "image"
+      ? runRenderables.pipe(Effect.tap(() => paletteStep))
+      : runRenderables;
+
+  // Describing a video needs the thumbnail renderables makes, and an image
+  // of unknown size the one they read. Anything else doesn't wait for them.
+  const metadataNeedsRenderables =
+    cardType === "video" || (cardType === "image" && !initial.imageReady);
+
   let metadata: MetadataResult;
   let renderables: RenderablesResult | null = null;
-  if (cardType === "image" || cardType === "video") {
-    renderables = stages.renderables ? yield* runRenderables : null;
-    if (cardType === "image") {
-      yield* steps
-        .run("extract palette", NO_RETRY(), () =>
-          extractPaletteFromImage(job).pipe(Effect.as(null))
-        )
-        .pipe(
-          unlessSuperseded(
-            "[cardProcessing] Palette extraction failed",
-            job,
-            Effect.succeed(null),
-            "error"
-          )
-        );
-    }
+  if (metadataNeedsRenderables) {
+    renderables = stages.renderables ? yield* renderablesSteps : null;
     metadata = yield* runMetadata;
   } else {
     // Both settle before either's failure ends the run: a run that reported
@@ -395,7 +409,7 @@ const processCard = Effect.fn("cardProcessing.run")(function* (
       [
         Effect.result(runMetadata),
         Effect.result(
-          stages.renderables ? runRenderables : Effect.succeed(null)
+          stages.renderables ? renderablesSteps : Effect.succeed(null)
         ),
       ],
       { concurrency: "unbounded" }
