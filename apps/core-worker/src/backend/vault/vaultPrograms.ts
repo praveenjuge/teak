@@ -104,8 +104,18 @@ export const background = Effect.fn("UserVault.background")(function* (
   return backgroundContext(storage.stores(), env, teakUserId);
 });
 
+// How long a job that didn't progress waits before the alarm tries it again.
+const ALARM_RETRY_MS = 1000;
+
+/**
+ * Wakes the vault for its next due job. Work a write just queued is due now
+ * and wakes it at once, so a saved card's processing starts right away. The
+ * alarm re-arming itself, and a write that finds work long overdue, wait
+ * `ALARM_RETRY_MS`, so a job that can't progress never spins.
+ */
 export const armAlarm = Effect.fn("UserVault.armAlarm")(function* (
-  deletionAt?: number | null
+  deletionAt?: number | null,
+  afterRun = false
 ) {
   const storage = yield* VaultStorage;
   const env = yield* VaultEnv;
@@ -127,8 +137,9 @@ export const armAlarm = Effect.fn("UserVault.armAlarm")(function* (
   if (!due.length) {
     return;
   }
-  // At least a second out, so a job that can't progress never spins.
-  const next = Math.max(Math.min(...due), now + 1000);
+  const dueAt = Math.min(...due);
+  const retrying = afterRun || dueAt < now - ALARM_RETRY_MS;
+  const next = Math.max(dueAt, retrying ? now + ALARM_RETRY_MS : now);
   const current = yield* storage.alarm;
   if (current === null || current > next) {
     yield* storage.setAlarm(next);
@@ -171,7 +182,7 @@ export const alarm = Effect.fn("UserVault.alarm")(function* () {
       Effect.catch((error) => Effect.die(error))
     );
   }
-  yield* armAlarm(deletionAt);
+  yield* armAlarm(deletionAt, true);
 });
 
 export const backUp = Effect.fn("UserVault.backUp")(function* (

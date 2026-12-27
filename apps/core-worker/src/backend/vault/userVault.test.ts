@@ -102,7 +102,48 @@ describe("UserVault", () => {
         })
       );
       expect(alarm()).toBeGreaterThanOrEqual(before);
-      expect(alarm()).toBeLessThanOrEqual(Date.now() + 1000);
+      // Due at once: a floor here would delay every saved card's processing.
+      expect(alarm()).toBeLessThanOrEqual(Date.now());
+    })
+  );
+
+  it.live("waits a second before the alarm runs a stuck job again", () =>
+    Effect.gen(function* () {
+      const db = new Database(":memory:");
+      const env = {
+        GLOBAL_DB: fakeD1(migratedGlobalDb()),
+        WORKOS_CLIENT_ID: "client_01TEAKAPITEST",
+      };
+      const created = yield* wakeVaultWithState(db, env);
+      yield* Effect.promise(() =>
+        created.vault.setUpNewAccount({
+          email: "e2e-person@example.org",
+          platform: "web",
+          teakUserId: "teak_born_here",
+        })
+      );
+      // Claiming a row fails, so the job stays due after each run.
+      db.run(
+        "CREATE TRIGGER stuck BEFORE UPDATE OF state ON workflow_dispatches BEGIN SELECT RAISE(ABORT, 'stuck'); END"
+      );
+      db.run(
+        "CREATE TRIGGER stuck_delete BEFORE DELETE ON workflow_dispatches BEGIN SELECT RAISE(ABORT, 'stuck'); END"
+      );
+      // A firing alarm is no longer set, as in this freshly woken vault.
+      const { alarm, vault } = yield* wakeVaultWithState(db, env);
+      expect(alarm()).toBeNull();
+      const before = Date.now();
+      yield* Effect.promise(() => vault.alarm());
+      expect(alarm()).toBeGreaterThanOrEqual(before + 1000);
+
+      // Nor does a write bring a job that has been stuck a while forward.
+      db.run("UPDATE workflow_dispatches SET not_before = not_before - 5000");
+      const later = yield* wakeVaultWithState(db, env);
+      const wroteAt = Date.now();
+      yield* Effect.promise(() =>
+        later.vault.runSweeps("teak_born_here", ["none"])
+      );
+      expect(later.alarm()).toBeGreaterThanOrEqual(wroteAt + 1000);
     })
   );
 });

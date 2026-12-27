@@ -22,7 +22,10 @@ test(
         );
 
         // "Cancel export" takes the button's place, so a double-click's second
-        // click must not cancel the export the first one started.
+        // click must not cancel the export the first one started. A small export
+        // can be ready before "Cancel export" is ever drawn, so the button isn't
+        // checked here (`DataSettings.test.ts` does); the end of the test checks
+        // that nothing was canceled.
         yield* Effect.promise(() =>
           panel.getByRole("button", "Start export").dblclick()
         );
@@ -33,10 +36,6 @@ test(
             )
           ).toBeVisible()
         );
-        yield* Effect.promise(() =>
-          expect(panel.getByRole("button", "Cancel export")).toBeVisible()
-        );
-
         yield* Effect.promise(() =>
           expect(panel.getByText("Your export is ready")).toBeVisible({
             timeout: 120_000,
