@@ -2,7 +2,7 @@ import { CARD_LIST_INCLUDES, type CardListInclude } from "@teak/api/contract";
 import type { LibrarySearch } from "@teak/api/schemas/cardHelpers";
 import { cardTileText } from "@teak/shared/cardTileText";
 import { parseSearchQuery } from "@teak/shared/search/qualifiers";
-import { Clock, Effect } from "effect";
+import { Clock, Effect, Option } from "effect";
 import { contractQuery, decodeInput } from "../../reads/v1/appBacked";
 import type { V1Reads } from "../../reads/v1/envelope";
 import { v1Json } from "../../reads/v1/envelope";
@@ -125,7 +125,7 @@ export const CARD_LIBRARY_V1_READS: V1Reads = {
                 unsigned
               ).pipe(Effect.map(({ wordsMatched }) => wordsMatched === true))
             )
-          : null;
+          : Option.none<string>();
       const now = yield* Clock.currentTimeMillis;
       return v1Json(200, {
         items: page.page.map((card) => {
@@ -144,7 +144,10 @@ export const CARD_LIBRARY_V1_READS: V1Reads = {
           hasMore: !page.isDone,
           nextCursor: page.isDone ? null : page.continueCursor,
         },
-        ...(didYouMean === null ? {} : { didYouMean }),
+        ...Option.match(didYouMean, {
+          onNone: () => ({}),
+          onSome: (suggestion) => ({ didYouMean: suggestion }),
+        }),
       });
     });
     const { readCache } = ctx.vault;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@teak/effect-test";
 import { parseSearchQuery } from "@teak/shared/search/qualifiers";
-import { Effect } from "effect";
+import { Effect, Option } from "effect";
 import { readSearchDates, understoodSearch } from "./searchUnderstood";
 
 // Tuesday, 02:00 in Paris; still Monday evening in New York.
@@ -12,7 +12,7 @@ const read = (params: Record<string, string>) =>
     ({ date, query, restore }) => ({
       after: Number(query.get("createdAfter")),
       before: Number(query.get("createdBefore")),
-      date,
+      date: Option.getOrNull(date),
       q: query.get("q"),
       query,
       restore,
@@ -105,7 +105,7 @@ describe("understoodSearch", () => {
           parseSearchQuery(
             'chair "reading nook" tag:home -type:link -lamp (site:a.com OR site:b.com)'
           ),
-          null
+          Option.none()
         )
       ).toEqual({
         words: ["chair"],

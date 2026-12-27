@@ -13,7 +13,7 @@ import {
 import { type CardOrderSort, isCardOrderSort } from "@teak/shared/search/sort";
 import { isSafeExternalUrl } from "@teak/shared/utils/safeUrl";
 import { urlKey } from "@teak/shared/utils/urlKey";
-import { Clock, Effect } from "effect";
+import { Clock, Effect, Option } from "effect";
 import type { InvalidCursorError } from "../../reads/appApi";
 import type { ReadContext } from "../../reads/context";
 import { decodePageCursor, encodePageCursor } from "../../reads/pagination";
@@ -692,7 +692,7 @@ const searchedCards = Effect.fnUntraced(function* (
       ? yield* suggestSpelling(ctx, typed, (suggestion) =>
           findsWords(ctx, call, suggestion)
         )
-      : null;
+      : Option.none<string>();
   const now = yield* Clock.currentTimeMillis;
   return v1Json(200, {
     items: items.map((card) => {
@@ -706,7 +706,10 @@ const searchedCards = Effect.fnUntraced(function* (
       ? { searchMode: args.semanticRanking ? options.mode : "keyword" }
       : {}),
     ...(relevanceRanked === undefined ? {} : { relevanceRanked }),
-    ...(didYouMean === null ? {} : { didYouMean }),
+    ...Option.match(didYouMean, {
+      onNone: () => ({}),
+      onSome: (suggestion) => ({ didYouMean: suggestion }),
+    }),
   });
 });
 
@@ -720,7 +723,7 @@ const listCards = Effect.fn("v1.listCards")(function* (
   const { date, query, restore } = yield* readSearchDates(call.query, ctx.now);
   const answer = yield* searchedCards(ctx, { ...call, query });
   const parsed = parseSearchQuery(query.get("q") ?? "");
-  if (!(parsed.canonical || date)) {
+  if (!parsed.canonical && Option.isNone(date)) {
     return answer;
   }
   const body = answer.body as { didYouMean?: string };

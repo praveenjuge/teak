@@ -12,6 +12,7 @@ import com.praveenjuge.teak.core.model.CardType
 import com.praveenjuge.teak.core.model.Folder
 import com.praveenjuge.teak.core.model.FolderKind
 import com.praveenjuge.teak.core.model.LibraryFilters
+import com.praveenjuge.teak.core.model.SearchQuery
 import com.praveenjuge.teak.core.model.TimeSearch
 import com.praveenjuge.teak.core.model.TrashCount
 import com.praveenjuge.teak.core.model.UiText
@@ -529,5 +530,16 @@ class LibraryViewModelTest {
         val links = library(folderId = "f2")
         advanceUntilIdle()
         assertFalse(links.state.value.isArchive)
+    }
+
+    @Test
+    fun `a suggestion corrects the words and keeps the date and color beside them`() {
+        val dated = LibraryUiState(
+            search = "kestral blue last week",
+            timeFilter = SearchQuery.splitDate("kestral blue last week")?.filter,
+            searchWithoutDate = "kestral blue",
+        )
+        assertEquals("kestrel blue last week", dated.respelled("kestrel"))
+        assertEquals("kestrel tag:birds", LibraryUiState(search = "kestral tag:birds").respelled("kestrel tag:birds"))
     }
 }

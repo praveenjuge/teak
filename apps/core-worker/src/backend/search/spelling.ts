@@ -1,5 +1,5 @@
 import { parseSearchQuery } from "@teak/shared/search/qualifiers";
-import { Effect } from "effect";
+import { Effect, Option } from "effect";
 import type { ReadContext } from "../reads/context";
 import { vaultRows } from "../vault/vaultSql";
 import { searchDocuments, searchTextContents, TERM_SEPARATOR } from "./fts";
@@ -120,7 +120,7 @@ export const typoDistance = (left: string, right: string, limit: number) => {
 const closestWord = (
   word: string,
   vocabulary: SearchVocabulary
-): string | null => {
+): Option.Option<string> => {
   const limit = allowedEdits(word.length);
   const letters = lettersOf(word);
   let best: { distance: number; weight: number; word: string } | null = null;
@@ -143,7 +143,7 @@ const closestWord = (
       best = { distance, weight, word: candidate };
     }
   }
-  return best?.word ?? null;
+  return Option.fromNullishOr(best?.word);
 };
 
 /** `search` with each of `unknown`'s words swapped for the closest known one. */
@@ -151,20 +151,23 @@ export const respell = (
   search: string,
   unknown: readonly string[],
   vocabulary: SearchVocabulary
-): string | null => {
+): Option.Option<string> => {
   const replacements = new Map<string, string>();
   for (const term of unknown) {
-    const closest = closestWord(term.toLowerCase(), vocabulary);
-    if (closest && closest !== term.toLowerCase()) {
-      replacements.set(term, closest);
+    const word = term.toLowerCase();
+    const closest = closestWord(word, vocabulary);
+    if (Option.isSome(closest) && closest.value !== word) {
+      replacements.set(term, closest.value);
     }
   }
   return replacements.size === 0
-    ? null
-    : search
-        .split(/(\s+)/)
-        .map((part) => replacements.get(part) ?? part)
-        .join("");
+    ? Option.none()
+    : Option.some(
+        search
+          .split(/(\s+)/)
+          .map((part) => replacements.get(part) ?? part)
+          .join("")
+      );
 };
 
 const libraryVocabulary = Effect.fnUntraced(function* (
@@ -210,7 +213,7 @@ const isKnown = Effect.fnUntraced(function* (
 });
 
 /**
- * The search someone may have meant, or null. `findsWords` runs a search the
+ * The search someone may have meant, if any. `findsWords` runs a search the
  * way this one ran, so only a suggestion that finds a card is offered.
  */
 export const suggestSpelling = Effect.fn("search.suggestSpelling")(function* <
@@ -219,7 +222,7 @@ export const suggestSpelling = Effect.fn("search.suggestSpelling")(function* <
   ctx: Pick<ReadContext, "teakUserId" | "vault">,
   search: string,
   findsWords: (suggestion: string) => Effect.Effect<boolean, E>
-): Effect.fn.Return<string | null, E> {
+): Effect.fn.Return<Option.Option<string>, E> {
   const words = [...new Set(parseSearchQuery(search).terms)]
     .filter(
       (term) =>
@@ -232,12 +235,12 @@ export const suggestSpelling = Effect.fn("search.suggestSpelling")(function* <
     Effect.map(isKnown(ctx, ctx.teakUserId ?? "", word), (known) => !known)
   );
   if (unknown.length === 0) {
-    return null;
+    return Option.none();
   }
   const read = libraryVocabulary(ctx);
   const vocabulary = yield* ctx.vault.readCache?.vocabulary(read) ?? read;
   const suggestion = respell(search, unknown, vocabulary);
-  return suggestion !== null && (yield* findsWords(suggestion))
+  return Option.isSome(suggestion) && (yield* findsWords(suggestion.value))
     ? suggestion
-    : null;
+    : Option.none();
 });

@@ -77,6 +77,19 @@ class LibraryScreenTest {
     }
 
     @Test
+    fun `a search that finds nothing offers the spelling the server suggests`() {
+        var used: String? = null
+        show(
+            LibraryUiState(search = "kestral", paged = PagedCards(isLoading = false, didYouMean = "kestrel")),
+            LibraryActions(onUseSuggestion = { used = it }),
+        )
+
+        composeRule.onNodeWithText("Did you mean “kestrel”?").performClick()
+
+        assertEquals("kestrel", used)
+    }
+
+    @Test
     fun `tapping a tile opens its card`() {
         var opened: String? = null
         val note = CardSummary(id = "n1", creationTime = 0.0, type = CardType.Text, title = "", previewText = "Buy milk")

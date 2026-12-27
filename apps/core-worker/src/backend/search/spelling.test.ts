@@ -1,5 +1,13 @@
 import { describe, expect, test } from "bun:test";
-import { buildSearchVocabulary, respell, typoDistance } from "./spelling";
+import { Option } from "effect";
+import {
+  buildSearchVocabulary,
+  respell as respelled,
+  typoDistance,
+} from "./spelling";
+
+const respell = (...args: Parameters<typeof respelled>) =>
+  Option.getOrNull(respelled(...args));
 
 const vocabulary = buildSearchVocabulary([
   "kestrel",

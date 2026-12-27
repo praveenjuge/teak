@@ -22,6 +22,9 @@ import { invalidInput, parseOptionalString } from "./cardParams";
 const DATE_HELP =
   "Query parameter `date` must be words for a time, such as `today`, `last week`, `june 2024`, `2024-06-05` or `june 2024 to august 2024`";
 
+const TIME_ZONE_HELP =
+  "Query parameter `timeZone` must be an IANA time zone, such as `Europe/Paris`";
+
 export interface UnderstoodDate extends TimeFilter {
   /** The words it was read from. */
   readonly words: string;
@@ -36,14 +39,10 @@ const inTimeZone = <Read extends { range: TimeFilter["range"] }>(
   now: number,
   timeZone: DateTime.TimeZone,
   read: (localNow: Date) => Read | null
-): Read | null => {
+): Option.Option<Read> => {
   const { day, month, year } = DateTime.toParts(
     DateTime.makeZonedUnsafe(now, { timeZone })
   );
-  const found = read(new Date(year, month - 1, day, 12));
-  if (!found) {
-    return null;
-  }
   const midnight = (localTime: number) => {
     const local = new Date(localTime);
     return DateTime.toEpochMillis(
@@ -57,57 +56,59 @@ const inTimeZone = <Read extends { range: TimeFilter["range"] }>(
       )
     );
   };
-  return {
-    ...found,
-    range: {
-      end: midnight(found.range.end),
-      start: midnight(found.range.start),
-    },
-  };
+  return Option.map(
+    Option.fromNullishOr(read(new Date(year, month - 1, day, 12))),
+    (found) => ({
+      ...found,
+      range: {
+        end: midnight(found.range.end),
+        start: midnight(found.range.start),
+      },
+    })
+  );
 };
 
 /** Puts the date words back beside the rest of `q`. */
 type Restore = (rest: string) => string;
+
+const unchanged: Restore = (rest) => rest;
 
 /** The date words in `q`: all of it, or a phrase at its start or end. */
 const dateInSearch = (
   q: string,
   now: number,
   timeZone: DateTime.TimeZone
-): { date: UnderstoodDate; q: string; restore: Restore } | null => {
+): Option.Option<{ date: UnderstoodDate; q: string; restore: Restore }> => {
   const whole = inTimeZone(now, timeZone, (localNow) =>
     parseTimeSearchQuery(q, { now: localNow })
   );
-  if (whole) {
-    return { date: { ...whole, words: q }, q: "", restore: (rest) => rest };
-  }
-  let rest = "";
-  const part = inTimeZone(now, timeZone, (localNow) => {
-    const split = splitTimePhrase(q, { now: localNow });
-    rest = split?.rest ?? "";
-    return split?.timeFilter ?? null;
-  });
-  if (!part) {
-    return null;
+  if (Option.isSome(whole)) {
+    return Option.some({
+      date: { ...whole.value, words: q },
+      q: "",
+      restore: unchanged,
+    });
   }
   const typed = q.trim().replace(/\s+/g, " ");
-  if (typed.startsWith(`${rest} `)) {
-    const words = typed.slice(rest.length + 1);
-    return {
-      date: { ...part, words },
-      q: rest,
-      restore: (respelled) => `${respelled} ${words}`,
-    };
-  }
-  const words = typed.slice(0, typed.length - rest.length - 1);
-  return {
-    date: { ...part, words },
-    q: rest,
-    restore: (respelled) => `${words} ${respelled}`,
-  };
+  return Option.map(
+    inTimeZone(now, timeZone, (localNow) => {
+      const split = splitTimePhrase(q, { now: localNow });
+      return split && { ...split.timeFilter, rest: split.rest };
+    }),
+    ({ rest, ...filter }) => {
+      const dateLast = typed.startsWith(`${rest} `);
+      const words = dateLast
+        ? typed.slice(rest.length + 1)
+        : typed.slice(0, typed.length - rest.length - 1);
+      return {
+        date: { ...filter, words },
+        q: rest,
+        restore: (respelled) =>
+          dateLast ? `${respelled} ${words}` : `${words} ${respelled}`,
+      };
+    }
+  );
 };
-
-const unchanged: Restore = (rest) => rest;
 
 /**
  * `query` with its date words as `createdAfter` and `createdBefore`, which
@@ -119,52 +120,50 @@ export const readSearchDates = Effect.fnUntraced(function* (
   query: URLSearchParams,
   now: number
 ): Effect.fn.Return<
-  { date: UnderstoodDate | null; query: URLSearchParams; restore: Restore },
+  {
+    date: Option.Option<UnderstoodDate>;
+    query: URLSearchParams;
+    restore: Restore;
+  },
   V1Error
 > {
   const zoneName = parseOptionalString(query.get("timeZone"));
   const words = parseOptionalString(query.get("date"));
   if (!(zoneName || words)) {
-    return { date: null, query, restore: unchanged };
+    return { date: Option.none(), query, restore: unchanged };
   }
-  const timeZone = Option.getOrUndefined(
+  const timeZone = yield* Effect.fromOption(
     DateTime.zoneFromString(zoneName ?? "UTC")
-  );
-  if (!timeZone) {
-    return yield* Effect.fail(
-      invalidInput(
-        "Query parameter `timeZone` must be an IANA time zone, such as `Europe/Paris`"
-      )
-    );
-  }
+  ).pipe(Effect.mapError(() => invalidInput(TIME_ZONE_HELP)));
   const read = new URLSearchParams(query);
   read.delete("date");
   read.delete("timeZone");
   const dated = query.get("createdAfter") || query.get("createdBefore");
-  let date: UnderstoodDate | null = null;
+  let date = Option.none<UnderstoodDate>();
   let restore = unchanged;
   if (words) {
-    const found = inTimeZone(now, timeZone, (localNow) =>
-      parseTimeSearchQuery(words, { now: localNow })
-    );
-    if (!found) {
-      return yield* Effect.fail(invalidInput(DATE_HELP));
-    }
-    date = { ...found, words };
+    const found = yield* Effect.fromOption(
+      inTimeZone(now, timeZone, (localNow) =>
+        parseTimeSearchQuery(words, { now: localNow })
+      )
+    ).pipe(Effect.mapError(() => invalidInput(DATE_HELP)));
+    date = Option.some({ ...found, words });
   } else if (!dated) {
     const found = dateInSearch(query.get("q") ?? "", now, timeZone);
-    if (found) {
-      ({ date, restore } = found);
-      read.set("q", found.q);
+    if (Option.isSome(found)) {
+      date = Option.some(found.value.date);
+      ({ restore } = found.value);
+      read.set("q", found.value.q);
     }
   }
-  if (date) {
+  if (Option.isSome(date)) {
+    const { end, start } = date.value.range;
     if (!read.get("createdAfter")) {
-      read.set("createdAfter", String(date.range.start));
+      read.set("createdAfter", String(start));
     }
     if (!read.get("createdBefore")) {
       // A range ends before its last moment; `createdBefore` includes it.
-      read.set("createdBefore", String(date.range.end - 1));
+      read.set("createdBefore", String(end - 1));
     }
   }
   return { date, query: read, restore };
@@ -201,7 +200,7 @@ const partFilter = (part: string) => {
 
 export const understoodSearch = (
   parsed: ParsedSearchQuery,
-  date: UnderstoodDate | null
+  date: Option.Option<UnderstoodDate>
 ): SearchUnderstood => ({
   words: parsed.terms,
   phrases: parsed.phrases,
@@ -209,14 +208,10 @@ export const understoodSearch = (
     ...parsed.qualifiers.map(filterOf),
     ...searchExpressionParts(parsed).map(partFilter),
   ],
-  ...(date
-    ? {
-        date: {
-          words: date.words,
-          label: date.label,
-          start: date.range.start,
-          end: date.range.end,
-        },
-      }
-    : {}),
+  ...Option.match(date, {
+    onNone: () => ({}),
+    onSome: ({ label, range, words }) => ({
+      date: { words, label, start: range.start, end: range.end },
+    }),
+  }),
 });
