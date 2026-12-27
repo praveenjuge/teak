@@ -14,10 +14,9 @@ import {
   CARD_LINK_TITLE_MAX_LENGTH,
   MAX_CARD_LINKS,
 } from "@teak/shared/cardLinks";
+import { appLists } from "@teak/shared/clientLists";
 import {
   CARD_ERROR_MESSAGES,
-  CARD_TYPE_LABELS,
-  COLOR_HUE_ALIAS_MAP,
   COLOR_HUE_BUCKETS,
   COLOR_HUE_LABELS,
   type ColorHueBucket,
@@ -25,29 +24,16 @@ import {
   FREE_TIER_LIMIT,
   MAX_FILES_PER_UPLOAD,
   SIGNUPS_PAUSED_MESSAGE,
-  VISUAL_STYLE_ALIAS_MAP,
   VISUAL_STYLE_LABELS,
   VISUAL_STYLE_TAXONOMY,
 } from "@teak/shared/constants";
-import {
-  FILE_FORMATS,
-  GENERIC_MIME_TYPES,
-  MAX_FILE_NAME_LENGTH,
-  MAX_FILE_SIZE,
-} from "@teak/shared/fileFormats";
+import { MAX_FILE_NAME_LENGTH, MAX_FILE_SIZE } from "@teak/shared/fileFormats";
 import { FOLDER_ERROR_MESSAGES } from "@teak/shared/folders";
-import {
-  ACTIONABLE_LINK_CATEGORIES,
-  LINK_CATEGORY_DONE_VERB,
-} from "@teak/shared/linkCategories";
+import { ACTIONABLE_LINK_CATEGORIES } from "@teak/shared/linkCategories";
 import { MARKDOWN_CONTENT_MAX_BYTES } from "@teak/shared/markdown";
 import { MAX_PINNED_CARDS } from "@teak/shared/pins";
 import { SEARCH_TOKEN_TRIM_CHARACTERS } from "@teak/shared/search/constants";
-import {
-  CARD_TYPE_ALIASES,
-  SEARCH_IS_WORDS,
-  SEARCH_QUALIFIER_KEYS,
-} from "@teak/shared/search/qualifiers";
+import { SEARCH_QUALIFIER_KEYS } from "@teak/shared/search/qualifiers";
 import {
   SEARCH_EXCLUDE_HINTS,
   SEARCH_IS_OPTIONS,
@@ -82,15 +68,12 @@ export const COLOR_HUE_SWATCHES: Record<ColorHueBucket, string> = {
   neutral: "#737373",
 };
 
-const sortedRecord = <T>(record: Record<string, T>): Record<string, T> =>
-  Object.fromEntries(
-    Object.entries(record).sort(([a], [b]) => a.localeCompare(b))
-  );
+const lists = appLists();
 
 export const buildNativeConstants = () => ({
   cardTypes: [...cardTypes],
-  cardTypeLabels: CARD_TYPE_LABELS,
-  cardTypeAliases: sortedRecord(CARD_TYPE_ALIASES),
+  cardTypeLabels: lists.cardTypeLabels,
+  cardTypeAliases: lists.cardTypeAliases,
   limits: {
     freeTierCards: FREE_TIER_LIMIT,
     maxFileSize: MAX_FILE_SIZE,
@@ -113,20 +96,20 @@ export const buildNativeConstants = () => ({
   tagErrorMessages: TAG_ERROR_MESSAGES,
   folderErrorMessages: FOLDER_ERROR_MESSAGES,
   hiddenTagKeys: [...HIDDEN_TAG_KEYS],
-  linkCategoryDoneVerbs: sortedRecord(LINK_CATEGORY_DONE_VERB),
+  linkCategoryDoneVerbs: lists.linkCategoryDoneVerbs,
   actionableLinkCategories: [...ACTIONABLE_LINK_CATEGORIES].sort(),
   bulkCardActions: [...BULK_CARD_ACTIONS],
   visualStyles: [...VISUAL_STYLE_TAXONOMY],
   visualStyleLabels: VISUAL_STYLE_LABELS,
-  visualStyleAliases: sortedRecord(VISUAL_STYLE_ALIAS_MAP),
+  visualStyleAliases: lists.visualStyleAliases,
   colorHues: [...COLOR_HUE_BUCKETS],
   colorHueLabels: COLOR_HUE_LABELS,
-  colorHueAliases: sortedRecord(COLOR_HUE_ALIAS_MAP),
+  colorHueAliases: lists.colorHueAliases,
   colorHueSwatches: COLOR_HUE_SWATCHES,
-  genericMimeTypes: [...GENERIC_MIME_TYPES].sort(),
+  genericMimeTypes: lists.genericMimeTypes,
   cardLinkTokenPattern: CARD_LINK_PATTERN.source,
   searchQualifierKeys: [...SEARCH_QUALIFIER_KEYS],
-  searchIsWords: SEARCH_IS_WORDS,
+  searchIsWords: lists.searchIsWords,
   searchTokenTrimCharacters: SEARCH_TOKEN_TRIM_CHARACTERS,
   searchSuggestionHints: {
     qualifiers: SEARCH_QUALIFIER_HINTS,
@@ -139,21 +122,7 @@ export const buildNativeConstants = () => ({
     id,
     name: LOCALE_NAMES[id].native,
   })),
-  fileFormats: FILE_FORMATS.map((format) => ({
-    id: format.id,
-    cardType: format.cardType,
-    extension: format.extension,
-    kind: format.kind,
-    language: "language" in format ? format.language : undefined,
-    mimeType: format.mimeType,
-    mimeTypes: [...format.mimeTypes],
-    preview: format.preview,
-    suffixes: [...format.suffixes],
-    fileNames:
-      "fileNames" in format && format.fileNames
-        ? [...format.fileNames]
-        : undefined,
-  })),
+  fileFormats: lists.fileFormats,
 });
 
 export type NativeConstants = ReturnType<typeof buildNativeConstants>;

@@ -203,13 +203,14 @@ public enum SearchTokens {
         if let type = CardType(rawValue: value) {
             return SearchToken(kind: .type, value: value, label: type.label)
         }
-        let constants = SharedConstants.shared
-        let word = value.trimmingCharacters(in: CharacterSet(charactersIn: constants.searchTokenTrimCharacters))
+        let lists = ServedLists.current
+        let edges = CharacterSet(charactersIn: SharedConstants.shared.searchTokenTrimCharacters)
+        let word = value.trimmingCharacters(in: edges)
         let facet = word.filter { $0.isLetter || $0.isNumber }
-        if let style = constants.visualStyleAliases[facet] {
+        if let style = lists.visualStyleAliases[facet] {
             return SearchToken(kind: .style, value: style, label: VisualStyle.label(style))
         }
-        if let hue = constants.colorHueAliases[facet], let bucket = ColorHue(hue) {
+        if let hue = lists.colorHueAliases[facet], let bucket = ColorHue(hue) {
             return SearchToken(kind: .hue, value: hue, label: bucket.label)
         }
         let hex = word.hasPrefix("#") ? String(word.dropFirst()) : word

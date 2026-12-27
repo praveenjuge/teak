@@ -1,6 +1,7 @@
 import { APP_API_PATH_PREFIX } from "@teak/api/appApi/contract";
 import { WELL_KNOWN_PATHS } from "@teak/api/contract";
 import { parseBearer } from "@teak/shared/bearer";
+import { CLIENT_LISTS_PATH } from "@teak/shared/clientListsPath";
 import { PUBLIC_API_CORS_HEADERS } from "@teak/shared/publicApiHeaders";
 import { Effect, Result } from "effect";
 import type { EdgeHandoff } from "../backend/auth/edgeHandoff";
@@ -39,9 +40,14 @@ const WELL_KNOWN = new Set<string>(WELL_KNOWN_PATHS);
 /**
  * Public, identical-for-everyone documents. The edge answers them for a few
  * minutes; clients get the lifetime the backend chose (five minutes for the
- * OAuth discovery documents, `no-store` for the OpenAPI spec).
+ * OAuth discovery documents and the client lists, `no-store` for the OpenAPI
+ * spec).
  */
-const EDGE_CACHED_PATHS = new Set([...WELL_KNOWN, "/api/openapi.json"]);
+const EDGE_CACHED_PATHS = new Set([
+  ...WELL_KNOWN,
+  "/api/openapi.json",
+  `/api${CLIENT_LISTS_PATH}`,
+]);
 
 const SECURITY_HEADERS: Record<string, string> = {
   "Content-Security-Policy": "frame-ancestors 'none'",
@@ -108,6 +114,21 @@ const withSecurityHeaders = (response: Response): Response => {
     statusText: response.statusText,
     headers,
   });
+};
+
+const etagOf = (value: string) => value.trim().replace(/^W\//u, "");
+
+/** A 304 when the caller already holds the document it asked for. */
+const unlessHeld = (request: Request, response: Response): Response => {
+  const etag = response.headers.get("etag");
+  const held = request.headers.get("if-none-match");
+  if (!(etag && held?.split(",").some((tag) => etagOf(tag) === etagOf(etag)))) {
+    return response;
+  }
+  const headers = new Headers(response.headers);
+  headers.delete("content-length");
+  headers.delete("content-type");
+  return new Response(null, { status: 304, headers });
 };
 
 const upstreamHeaders = (request: Request, publicHost: string): Headers => {
@@ -259,7 +280,7 @@ export const handleApiProxyRequest = (
         if (cached) {
           const hit = withSecurityHeaders(cached);
           hit.headers.set("X-Request-Id", uuidUnsafe());
-          return hit;
+          return unlessHeld(request, hit);
         }
       }
 
@@ -294,7 +315,10 @@ export const handleApiProxyRequest = (
         ctx.waitUntil(
           cache.put(cacheKey, cacheableCopy(new Response(forCache, upstream)))
         );
-        return withSecurityHeaders(new Response(forClient, upstream));
+        return unlessHeld(
+          request,
+          withSecurityHeaders(new Response(forClient, upstream))
+        );
       }
 
       // A WebSocket's 101 answer carries the socket: copying it would drop it.

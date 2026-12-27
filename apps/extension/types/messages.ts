@@ -1,3 +1,4 @@
+import type { PagePatterns } from "@teak/shared/pagePatterns";
 import type { InlineLabels } from "../lib/inlineLabels";
 import type { Platform } from "./social";
 
@@ -28,6 +29,7 @@ export interface GetInlineLabelsRequest {
 
 export interface InlineLabelsResponse {
   labels: InlineLabels;
+  patterns: PagePatterns;
 }
 
 export interface SaveContentRequest {

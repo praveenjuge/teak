@@ -1,3 +1,4 @@
+import { CLIENT_LISTS_PATH } from "@teak/shared/clientListsPath";
 import { Effect } from "effect";
 import { fromPromise, runEntryPoint } from "../boundary/entry";
 import { answerJson } from "../boundary/route";
@@ -62,10 +63,13 @@ const jsonError = (code: string, error: string, status: number) =>
 
 const withNoStore = (request: Request, response: Response): Response => {
   // A WebSocket's 101 answer carries the socket; its headers are fixed. OAuth
-  // discovery's documents say themselves how long caches may keep them.
+  // discovery's documents and the client lists say themselves how long caches
+  // may keep them.
+  const { pathname } = new URL(request.url);
   if (
     response.status === 101 ||
-    new URL(request.url).pathname.startsWith("/.well-known/")
+    pathname.startsWith("/.well-known/") ||
+    pathname === CLIENT_LISTS_PATH
   ) {
     return response;
   }

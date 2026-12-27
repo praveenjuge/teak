@@ -65,11 +65,11 @@ public enum SearchSuggestions {
         let needle = value.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         switch key {
         case "type":
-            let constants = SharedConstants.shared
-            let types = constants.cardTypes.compactMap(CardType.init(rawValue:))
+            let lists = ServedLists.current
+            let types = SharedConstants.shared.cardTypes.compactMap(CardType.init(rawValue:))
             return rank(types, needle) { type in
-                let aliases = constants.cardTypeAliases.filter { $0.value == type.rawValue }.keys.sorted()
-                return ([type.rawValue, constants.cardTypeLabels[type.rawValue] ?? ""] + aliases).joined(separator: " ")
+                let aliases = lists.cardTypeAliases.filter { $0.value == type.rawValue }.keys.sorted()
+                return ([type.rawValue, lists.cardTypeLabels[type.rawValue] ?? ""] + aliases).joined(separator: " ")
             }
                 .prefix(groupLimit)
                 .map { complete(SearchQualifier(.type, $0.rawValue), group: "Types", label: $0.label) }

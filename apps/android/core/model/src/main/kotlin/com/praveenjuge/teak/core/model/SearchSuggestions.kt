@@ -54,10 +54,11 @@ object SearchSuggestions {
 
     private fun valueSuggestions(key: String, value: String): List<SearchSuggestion> {
         val needle = value.trim().lowercase()
+        val lists = ServedLists.current
         return when (key) {
             "type" -> rank(CARD_TYPES.mapNotNull { wire -> CardType.entries.firstOrNull { it.wireName == wire } }, needle) {
-                val aliases = CARD_TYPE_ALIASES.filterValues { type -> type == it.wireName }.keys
-                (listOf(it.wireName, CARD_TYPE_LABELS[it.wireName].orEmpty()) + aliases).joinToString(" ")
+                val aliases = lists.cardTypeAliases.filterValues { type -> type == it.wireName }.keys
+                (listOf(it.wireName, lists.cardTypeLabels[it.wireName].orEmpty()) + aliases).joinToString(" ")
             }
                 .take(GROUP_LIMIT)
                 .map { complete(SearchQualifier.Type(it), "Types", it.labelText) }

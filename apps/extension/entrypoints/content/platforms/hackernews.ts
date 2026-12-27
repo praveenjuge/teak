@@ -1,7 +1,8 @@
+import type { PagePattern } from "@teak/shared/pagePatterns";
 import type { ExtractedPost } from "../../../types/social";
+import { findListedPosts } from "./shared";
 
 const HACKER_NEWS_HOST = "news.ycombinator.com";
-const HACKER_NEWS_POST_SELECTOR = "tr.athing > td.title:last-child";
 
 const isExternalHttpUrl = (href: string): URL | null => {
   // biome-ignore lint/plugin/no-promise-code: content scripts stay Effect-free; they run on every page.
@@ -19,22 +20,25 @@ const isExternalHttpUrl = (href: string): URL | null => {
   }
 };
 
-export const findHackerNewsPosts = (root: ParentNode): HTMLElement[] =>
-  window.location.pathname === "/item"
-    ? []
-    : Array.from(root.querySelectorAll<HTMLElement>(HACKER_NEWS_POST_SELECTOR));
+export const findHackerNewsPosts = (
+  pattern: PagePattern,
+  root: ParentNode
+): HTMLElement[] =>
+  window.location.pathname === "/item" ? [] : findListedPosts(pattern, root);
 
 export const extractHackerNewsPost = (
+  pattern: PagePattern,
   postElement: HTMLElement
 ): ExtractedPost | null => {
-  const row = postElement.closest("tr.athing");
+  const row = postElement.closest("tr");
   const storyId = row?.getAttribute("id");
   if (!(storyId && /^\d+$/u.test(storyId))) {
     return null;
   }
 
-  const titleAnchor =
-    postElement.querySelector<HTMLAnchorElement>(".titleline > a");
+  const titleAnchor = postElement.querySelector<HTMLAnchorElement>(
+    pattern.link
+  );
   const href = titleAnchor?.getAttribute("href");
   if (!href) {
     return null;

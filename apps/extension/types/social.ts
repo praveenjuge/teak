@@ -1,10 +1,6 @@
-export type Platform =
-  | "x"
-  | "instagram"
-  | "pinterest"
-  | "hackernews"
-  | "sidebar"
-  | "heydesigner";
+import type { PagePatternPlatform } from "@teak/shared/pagePatterns";
+
+export type Platform = PagePatternPlatform;
 
 export type InlineSaveButtonVariant = "overlay" | "compact";
 export type InlineSavePermalinkPolicy = "same-host" | "external-http";
