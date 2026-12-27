@@ -56,13 +56,17 @@ export class Containers extends Context.Service<Containers, ContainersShape>()(
     const pools = poolsFor(env);
     // The renderer takes one job at a time, so its callers spread out; the
     // fetcher takes several, so they share the instance that's already awake.
-    const starts: Record<ContainerHost, Effect.Effect<number>> = {
-      fetcher: random ?? warmStart(pools.fetcher.size),
-      renderer: random ?? Random.next,
-    };
+    const postTo = (host: ContainerHost, request: PoolRequest) =>
+      host === "fetcher"
+        ? poolPost(
+            pools.fetcher,
+            request,
+            random ?? warmStart(pools.fetcher.size)
+          )
+        : poolPost(pools.renderer, request, random ?? Random.next);
     return {
       post: (host, request) =>
-        poolPost(pools[host], request, starts[host]).pipe(
+        postTo(host, request).pipe(
           Effect.withSpan(`Containers.${host}`, {
             attributes: { "container.path": request.path },
           })
