@@ -132,6 +132,7 @@ const searchOptions = Effect.fnUntraced(function* (
     searchQuery: options.searchQuery,
     archivedInTrash: qualifiers.archivedInTrash,
     done: qualifiers.done,
+    gone: qualifiers.gone,
     todo: qualifiers.todo,
     ocrTexts: qualifiers.ocrTexts,
     phrases: qualifiers.phrases,

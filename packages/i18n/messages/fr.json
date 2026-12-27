@@ -949,6 +949,9 @@
       "addImage": "Ajouter une image",
       "archivedCopy": "Copie enregistrée",
       "archivedCopyTooltip": "La page d’origine avait disparu lors de la dernière vérification, le {date}",
+      "gone": "Disparu du web",
+      "goneTooltip": "Teak a constaté le {date} que cette page n’existe plus",
+      "goneTooltipCopy": "Teak a constaté le {date} que cette page n’existe plus. L’ouvrir affiche votre copie enregistrée",
       "attachedMedia": "Média joint à la publication {number}",
       "attachedVideo": "Vidéo jointe {number}",
       "imageAlt": "Image du lien",
@@ -1379,7 +1382,8 @@
         "archived": "Archivées",
         "done": "Terminées",
         "todo": "À faire",
-        "pinned": "Épinglées"
+        "pinned": "Épinglées",
+        "gone": "Disparu du web"
       },
       "hiddenTagCount": "Affiche les fiches masquées · {count}"
     },
@@ -1877,6 +1881,7 @@
         "done": "Terminées",
         "todo": "À faire",
         "pinned": "Épinglées",
+        "gone": "Disparu du web",
         "price": "Prix {bound}",
         "text": "Texte « {text} »"
       }

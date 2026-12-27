@@ -35,6 +35,7 @@ import type { WriteContext } from "../writes/context";
 import type { VaultWork } from "../writes/run";
 import { causeMessage } from "./causeMessage";
 import type { BackgroundContext } from "./context";
+import { sweepSavedLinks } from "./links/linkSweep";
 import { sweepFinishedLinkPastes } from "./links/pasteLinks";
 
 // The periodic work each vault does for its own account: the queue's consumer
@@ -336,6 +337,8 @@ export const VAULT_SWEEPS: Record<string, VaultSweep> = {
   sweepOrphanedObjects,
   sweepVectorLedger,
   workflowDispatchWatchdog: watchOutbox,
+  // Last: it waits on other people's sites.
+  sweepSavedLinks: (bg) => Effect.asVoid(sweepSavedLinks(bg)),
 };
 
 export const vaultSweeps = Effect.fn("vaultSweeps")(function* (

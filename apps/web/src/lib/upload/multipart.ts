@@ -1,14 +1,19 @@
+import type { V1Input } from "@teak/api/operations";
 import { Effect } from "effect";
 import { putParts, uploadStep } from "./pipeline";
+
+/** The card an upload asks for: Teak makes it once the whole file is in. */
+export type UploadCard = NonNullable<V1Input<"createUpload">["body"]["card"]>;
 
 export interface MultipartUploadDependencies {
   completeMultipartUpload: (args: {
     sessionId: string;
   }) => Effect.Effect<
-    { etag: string; size: number; uploadKey: string },
+    { cardId?: string; etag: string; size: number; uploadKey: string },
     unknown
   >;
   prepareMultipartUpload: (args: {
+    card: UploadCard;
     fileLastModified: number;
     fileName: string;
     fileSize: number;
@@ -23,6 +28,8 @@ export interface MultipartUploadDependencies {
 }
 
 interface MultipartUploadSession {
+  /** Set when an earlier try already made the card. */
+  cardId?: string;
   partSize: number;
   partUrls: Array<{ partNumber: number; uploadUrl: string }>;
   sessionId: string;
@@ -34,11 +41,13 @@ export const MULTIPART_CONCURRENCY = 3;
 
 export const uploadMultipartFile = Effect.fn("upload.multipartFile")(
   function* ({
+    card,
     dependencies,
     file,
     fileType,
     onProgress,
   }: {
+    card: UploadCard;
     dependencies: MultipartUploadDependencies;
     file: File;
     fileType: string;
@@ -46,12 +55,16 @@ export const uploadMultipartFile = Effect.fn("upload.multipartFile")(
   }) {
     const session = yield* uploadStep("prepareMultipartUpload", () =>
       dependencies.prepareMultipartUpload({
+        card,
         fileLastModified: file.lastModified,
         fileName: file.name,
         fileSize: file.size,
         fileType,
       })
     );
+    if (session.cardId) {
+      return { cardId: session.cardId, uploadKey: session.uploadKey };
+    }
     const total = session.partUrls.length;
     yield* putParts({
       concurrency: MULTIPART_CONCURRENCY,
@@ -75,6 +88,10 @@ export const uploadMultipartFile = Effect.fn("upload.multipartFile")(
     const completed = yield* uploadStep("completeMultipartUpload", () =>
       dependencies.completeMultipartUpload({ sessionId: session.sessionId })
     );
-    return { etag: completed.etag, uploadKey: completed.uploadKey };
+    return {
+      cardId: completed.cardId,
+      etag: completed.etag,
+      uploadKey: completed.uploadKey,
+    };
   }
 );

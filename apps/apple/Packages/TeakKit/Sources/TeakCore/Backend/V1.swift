@@ -122,9 +122,11 @@ public enum V1 {
         }
     }
 
-    static func createUpload(fileName: String, fileSize: Int, mimeType: String) -> APIRequest<UploadPipeline.Target> {
-        call(Req.createUpload(body: V1Wire.CreateUploadRequest(fileName: fileName, fileSize: Double(fileSize), mimeType: mimeType)))
-            .map { UploadPipeline.Target(fileKey: $0.fileKey, uploadUrl: $0.uploadUrl) }
+    static func createUpload(fileName: String, fileSize: Int, mimeType: String,
+                             card: V1Wire.UploadCard) -> APIRequest<UploadPipeline.Target> {
+        call(Req.createUpload(body: V1Wire.CreateUploadRequest(
+            fileName: fileName, fileSize: Double(fileSize), mimeType: mimeType, card: card)))
+            .map { UploadPipeline.Target(fileKey: $0.fileKey, uploadUrl: $0.uploadUrl, cardId: $0.cardId) }
     }
 
 

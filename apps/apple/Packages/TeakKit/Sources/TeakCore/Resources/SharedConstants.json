@@ -361,6 +361,11 @@
       "pinned",
       "pin",
       "pins"
+    ],
+    "gone": [
+      "gone",
+      "dead",
+      "broken"
     ]
   },
   "searchTokenTrimCharacters": ",.;:!?()[]{}\"'",
@@ -510,6 +515,15 @@
           "pins"
         ],
         "messageKey": "search.suggestions.isOptions.pinned"
+      },
+      {
+        "value": "gone",
+        "words": [
+          "gone",
+          "dead",
+          "broken"
+        ],
+        "messageKey": "search.suggestions.isOptions.gone"
       }
     ],
     "groups": {

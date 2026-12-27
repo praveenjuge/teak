@@ -173,4 +173,9 @@ export const SEARCH_IS_OPTIONS = [
     words: ["pinned", "pin", "pins"],
     messageKey: "search.suggestions.isOptions.pinned",
   },
+  {
+    value: "gone",
+    words: ["gone", "dead", "broken"],
+    messageKey: "search.suggestions.isOptions.gone",
+  },
 ] as const satisfies readonly SearchIsOption[];

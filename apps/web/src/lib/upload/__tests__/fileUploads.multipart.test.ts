@@ -88,6 +88,51 @@ describe("file upload initialization and multipart flow", () => {
     })
   );
 
+  it.live("takes the card Teak made as the last part joined", () =>
+    Effect.gen(function* () {
+      const cardMade = mock();
+      const prepareMultipartUpload = mock((_args: object) => ({
+        partSize: 9 * 1024 * 1024,
+        partUrls: [{ partNumber: 1, uploadUrl: "https://upload/1" }],
+        sessionId: "session-1",
+        uploadedParts: [],
+        uploadKey: "pending-large",
+      }));
+      const uploads = uploadsWith({
+        cardMade,
+        completeMultipartUpload: () => ({
+          cardId: "card-made",
+          etag: '"complete-etag"',
+          size: 9 * 1024 * 1024,
+          uploadKey: "pending-large",
+        }),
+        finalizeUploadedCard,
+        prepareMultipartUpload,
+        recordMultipartPart: mock(() => null),
+        uploadAndCreateCard,
+      });
+      const file = new File([new Uint8Array(9 * 1024 * 1024)], "large.mp4", {
+        type: "video/mp4",
+      });
+      mockFetch.mockResolvedValue({
+        headers: new Headers({ ETag: "etag-1" }),
+        status: 204,
+      });
+
+      expect(yield* uploads.uploadFile(file)).toEqual({
+        cardId: "card-made",
+        success: true,
+      });
+      expect(prepareMultipartUpload).toHaveBeenCalledWith(
+        expect.objectContaining({
+          card: { cardType: "video", saveId: expect.any(String) },
+        })
+      );
+      expect(cardMade).toHaveBeenCalledWith("card-made");
+      expect(finalizeUploadedCard).not.toHaveBeenCalled();
+    })
+  );
+
   it.live("resumes by uploading and recording only missing parts", () =>
     Effect.gen(function* () {
       const prepareMultipartUpload = mock(() => ({

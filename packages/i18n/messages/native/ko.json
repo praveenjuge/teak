@@ -721,7 +721,8 @@
         "archived": "보관됨",
         "done": "완료",
         "todo": "할 일",
-        "pinned": "고정됨"
+        "pinned": "고정됨",
+        "gone": "웹에서 사라짐"
       },
       "chips": {
         "tag": "태그",

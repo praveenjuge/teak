@@ -135,6 +135,44 @@ describe("Opening a link card", () => {
       })
     ));
 
+  test("a link marked gone shows it on its tile, and is:gone finds only it", ({
+    browser,
+    library,
+    screen,
+    webAccount,
+  }) =>
+    runSpec(
+      Effect.gen(function* () {
+        yield* seedScenario(webAccount, "dead-links", {});
+        const { items } = yield* Effect.promise(() =>
+          library.client.cards.search({ query: "is:gone" })
+        );
+        expect(items.map((card) => card.metadataTitle)).toEqual(["Gone: 410"]);
+        expect(items[0]?.goneAt).toBeGreaterThan(0);
+
+        yield* gotoApp(browser, "/?q=is%3Agone");
+        const tiles = browser.locator("[data-card-shell]");
+        yield* Effect.promise(() =>
+          expect(tiles).toHaveCount(1, { timeout: 15_000 })
+        );
+        yield* Effect.promise(() =>
+          expect(
+            tiles.first().getByRole("img", "Gone from the web")
+          ).toBeVisible()
+        );
+
+        yield* gotoApp(browser, `/?card=${items[0]?.id}`);
+        yield* Effect.promise(() =>
+          expect(
+            screen
+              .getByRole("dialog")
+              .getByText("Gone from the web", { exact: true })
+              .first()
+          ).toBeVisible({ timeout: 15_000 })
+        );
+      })
+    ));
+
   test("Open link goes through /open only for a link with a copy, and an alive page goes on to the original", ({
     browser,
     library,

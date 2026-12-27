@@ -126,6 +126,7 @@ export interface CardQualifiers {
   done?: boolean;
   expression?: string;
   folderNames?: string[];
+  gone?: boolean;
   ocrTexts?: string[];
   phrases?: string[];
   prices?: PriceBound[];
@@ -375,6 +376,7 @@ export const parseCardsQueryOptions = Effect.fnUntraced(function* (
               ? { expression: formatSearchExpression(parsed.expression) }
               : {}),
             folderNames: parsed.folders,
+            ...(parsed.gone ? { gone: true } : {}),
             ...(parsed.ocrTexts.length > 0
               ? { ocrTexts: parsed.ocrTexts }
               : {}),

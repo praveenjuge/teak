@@ -592,7 +592,7 @@ User docs: [Features → Saved copies of pages](../../../../apps/docs/content/do
 
 On the web, every way to open a link card's page goes one path. A link with an archived copy opens a new tab at `/open/<cardId>`, which checks the page: alive or unsure goes on to the original; gone (404, 410, dead domain) shows Teak's archived copy. A link without a copy opens directly. A page found gone gets an "Archived copy" chip in the card dialog.
 
-- `open-link-route`, `open-check`, `archive-view`, `archive-missing`, `open-unavailable`, `dead-chip`
+- `open-link-route`, `open-check`, `archive-view`, `archive-missing`, `open-unavailable`, `dead-chip`, `gone-mark`
 
 **Reach it:**
 
@@ -606,6 +606,7 @@ Preconditions: seed `dead-links` ("Before driving" in [the skill](../SKILL.md#be
 - **Cached.** Reopening within 6 hours skips "Opening…".
 - **Over `/v1`.** The network log shows `POST /v1/cards/<id>/link-check` for the open, and the dialog chip reads `GET /v1/cards/<id>/link-check`; no `/app/card/linkCheck/...` call.
 - **Try the original.** Loads the real 404 in the tab; Back returns. "Open in Teak" opens the card's dialog.
+- **Gone mark.** Without opening it, "Gone: 410" has the crossed-globe mark on its tile and "Gone from the web" in its open panel; `is:gone` lists only it ("Gone" is suggested after `is:`), and `-is:gone` leaves it out. The background check that sets the mark is in [backend](./backend.md#backend) **Saved-link sweep**.
 - **Dialog chip.** "Gone: 404" shows the chip after "httpbin.org"; the title's `href` is unchanged.
 - **Unavailable.** `/open/not-a-card` and the "Gone, in Trash" card: the wordmark, "This card isn’t available.", "Back to Teak", tab "Card not available · Teak".
 - **390 px, dark, keyboard.** "No longer available" with buttons under "More actions"; the frame stays white in dark; Tab reaches the bar before the frame.

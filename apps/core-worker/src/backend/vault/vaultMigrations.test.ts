@@ -67,7 +67,7 @@ describe("vault migrations", () => {
       expect(
         db
           .query(
-            "SELECT count(*) AS n FROM pragma_table_info('cards') WHERE name = 'opened_at'"
+            "SELECT count(*) AS n FROM pragma_table_info('cards') WHERE name = 'gone_at'"
           )
           .get()
       ).toEqual({ n: 1 });
@@ -102,7 +102,7 @@ describe("vault migrations", () => {
   it.live("a failed migration leaves nothing behind", () =>
     Effect.gen(function* () {
       const db = drizzleMigrated(VAULT_MIGRATIONS - 1);
-      db.run("CREATE TABLE pending_file_cards (id text)");
+      db.run("ALTER TABLE cards ADD COLUMN gone_at integer");
       yield* Effect.promise(() =>
         expect(Effect.runPromise(run(db, migrateVault))).rejects.toThrow()
       );

@@ -949,6 +949,9 @@
       "addImage": "Añadir una imagen",
       "archivedCopy": "Copia guardada",
       "archivedCopyTooltip": "La página original ya no existía en la última comprobación, el {date}",
+      "gone": "Ya no está en la web",
+      "goneTooltip": "Teak detectó el {date} que esta página ya no existe",
+      "goneTooltipCopy": "Teak detectó el {date} que esta página ya no existe. Al abrirla verás tu copia guardada",
       "attachedMedia": "Contenido adjunto de la publicación {number}",
       "attachedVideo": "Vídeo adjunto {number}",
       "imageAlt": "Imagen del enlace",
@@ -1379,7 +1382,8 @@
         "archived": "Archivadas",
         "done": "Hechas",
         "todo": "Pendientes",
-        "pinned": "Fijadas"
+        "pinned": "Fijadas",
+        "gone": "Ya no está en la web"
       },
       "hiddenTagCount": "Muestra tarjetas ocultas · {count}"
     },
@@ -1877,6 +1881,7 @@
         "done": "Hechas",
         "todo": "Pendientes",
         "pinned": "Fijadas",
+        "gone": "Ya no está en la web",
         "price": "Precio {bound}",
         "text": "Texto «{text}»"
       }

@@ -17,6 +17,7 @@ const uploadFile = mock(
 );
 mock.module("@/lib/upload/fileUploads", () => ({
   fileUploads: Effect.succeed({ uploadFile }),
+  saveIdOf: () => "save_recording",
 }));
 const { act, openPage, draw } = await import("@/__tests__/helpers/page");
 const { addCardServices } = await import("../addCardServices");

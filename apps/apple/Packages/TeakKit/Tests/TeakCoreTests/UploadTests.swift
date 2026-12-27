@@ -10,19 +10,22 @@ private func file(_ name: String, bytes: Int = 1024) -> URL {
     return url
 }
 
-private func backend(putStatuses: [Int] = [200], create: (Int, [String: Any]) = (201, ["cardId": "card_1", "status": "created", "appUrl": "https://teakvault.com/app/cards/card_1"]))
+private func backend(putStatuses: [Int] = [200], prepared: [String: Any] = [:], putAnswer: [String: Any] = [:], create: (Int, [String: Any]) = (201, ["cardId": "card_1", "status": "created", "appUrl": "https://teakvault.com/app/cards/card_1"]))
     -> ScriptedTransport {
     let puts = Counter()
     nonisolated(unsafe) let create = create
+    nonisolated(unsafe) let prepared = prepared
+    nonisolated(unsafe) let putAnswer = putAnswer
     return ScriptedTransport { request, body in
         if request.httpMethod == "PUT" {
             let index = puts.next()
-            return (putStatuses[min(index, putStatuses.count - 1)], [:])
+            return (putStatuses[min(index, putStatuses.count - 1)], putAnswer)
         }
         switch route(request) {
         case "POST v1/uploads":
-            return (201, ["fileKey": "users/u/file/a.png", "uploadUrl": "https://files.example/put?sig=1",
-                          "expiresIn": 900, "maxFileSize": 104_857_600, "method": "PUT"])
+            let target: [String: Any] = ["fileKey": "users/u/file/a.png", "uploadUrl": "https://files.example/put?sig=1",
+                                         "expiresIn": 900, "maxFileSize": 104_857_600, "method": "PUT"]
+            return (201, target.merging(prepared) { _, made in made })
         case "POST v1/cards":
             return create
         default:
@@ -37,7 +40,22 @@ private func pipeline(_ transport: ScriptedTransport) -> UploadPipeline {
 }
 
 @Suite(.english) struct UploadTests {
-    @Test func asksWhereToPutTheFileThenMakesTheCardWithItsETag() async throws {
+    @Test func returnsTheCardTeakMadeAsTheFileLanded() async throws {
+        let transport = backend(putAnswer: ["ok": true, "data": ["cardId": "card_9", "key": "users/u/file/a.png"]])
+        let item = UploadItem(fileURL: file("photo.png"))
+        #expect(try await pipeline(transport).upload(item) == "card_9")
+        #expect(transport.requests.map { $0.0.httpMethod } == ["POST", "PUT"])
+        let card = transport.requests[0].1["card"] as? [String: Any]
+        #expect(card?["saveId"] as? String == item.saveId)
+    }
+
+    @Test func returnsTheCardAnEarlierTryMade() async throws {
+        let transport = backend(prepared: ["cardId": "card_9", "appUrl": "https://teakvault.com/app/cards/card_9"])
+        #expect(try await pipeline(transport).upload(UploadItem(fileURL: file("photo.png"))) == "card_9")
+        #expect(transport.count == 1)
+    }
+
+    @Test func asksWhereToPutTheFileThenMakesTheCardWhenTheUploadNamesNone() async throws {
         let transport = backend()
         let item = UploadItem(fileURL: file("photo.png"), mimeType: "application/octet-stream")
         #expect(try await pipeline(transport).upload(item) == "card_1")

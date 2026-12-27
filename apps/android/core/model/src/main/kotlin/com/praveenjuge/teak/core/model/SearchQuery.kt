@@ -21,7 +21,7 @@ enum class PriceComparison(val symbol: String) {
 
 data class PriceBound(val op: PriceComparison, val amount: Double)
 
-enum class SearchIsValue(val wire: String) { Favorite("fav"), Archived("archived"), Done("done"), Todo("todo"), Pinned("pinned") }
+enum class SearchIsValue(val wire: String) { Favorite("fav"), Archived("archived"), Done("done"), Todo("todo"), Pinned("pinned"), Gone("gone") }
 
 sealed interface SearchQualifier {
     val key: String
@@ -484,6 +484,7 @@ object QualifierChips {
         SearchIsValue.Done -> UiText.of("native.filters.is.done")
         SearchIsValue.Todo -> UiText.of("native.filters.is.todo")
         SearchIsValue.Pinned -> UiText.of("native.filters.is.pinned")
+        SearchIsValue.Gone -> UiText.of("native.filters.is.gone")
     }
 
     fun describe(qualifier: SearchQualifier, anchorTitle: String? = null): QualifierChip? = when (qualifier) {

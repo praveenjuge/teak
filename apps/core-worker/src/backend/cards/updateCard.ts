@@ -368,6 +368,7 @@ const applyCardFieldEdit = Effect.fnUntraced(function* (
         "categorize",
         stagePending()
       );
+      state.updateData.goneAt = undefined;
       state.updateData.pageArchive = undefined;
       state.updateData.pendingPageSnapshotKey = undefined;
       state.updateData.pendingPageSnapshotAt = undefined;
