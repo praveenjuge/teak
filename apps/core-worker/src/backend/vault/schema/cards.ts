@@ -74,6 +74,7 @@ export const cards = sqliteTable(
     savedAt: whole("saved_at").notNull(),
     updatedAt: whole("updated_at").notNull(),
     openedAt: whole("opened_at"),
+    goneAt: whole("gone_at"),
   },
   (t) => [
     index("cards_created").on(t.createdAt),
@@ -328,6 +329,7 @@ export const linkChecks = sqliteTable(
     reason: text("reason"),
     checkedAt: whole("checked_at"),
     checkingUntil: whole("checking_until"),
+    sweptAt: whole("swept_at"),
   },
   (t) => [index("link_checks_card").on(t.cardId)]
 );

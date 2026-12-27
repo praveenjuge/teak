@@ -228,6 +228,7 @@ const cards = Schema.Struct({
   isArchived: Schema.optional(Schema.Literal(true)),
   archivedAt: Schema.optional(Schema.Number),
   completedAt: Schema.optional(Schema.Number),
+  goneAt: Schema.optional(Schema.Number),
   isHidden: Schema.optional(Schema.Literal(true)),
   folderIds: Schema.optional(Schema.Array(IdOf("folders"))),
   article: Schema.optional(
@@ -1046,6 +1047,7 @@ const linkChecks = Schema.Struct({
   reason: Schema.optional(Schema.String),
   checkedAt: Schema.optional(Schema.Number),
   checkingUntil: Schema.optional(Schema.Number),
+  sweptAt: Schema.optional(Schema.Number),
   cardId: IdOf("cards"),
 });
 

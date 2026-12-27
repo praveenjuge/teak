@@ -949,6 +949,9 @@
       "addImage": "Bild hinzufügen",
       "archivedCopy": "Gespeicherte Kopie",
       "archivedCopyTooltip": "Die Originalseite war bei der letzten Prüfung am {date} nicht mehr verfügbar",
+      "gone": "Aus dem Web verschwunden",
+      "goneTooltip": "Teak hat am {date} festgestellt, dass diese Seite nicht mehr existiert",
+      "goneTooltipCopy": "Teak hat am {date} festgestellt, dass diese Seite nicht mehr existiert. Beim Öffnen erscheint deine gespeicherte Kopie",
       "attachedMedia": "Angehängte Beitragsmedien {number}",
       "attachedVideo": "Angehängtes Video {number}",
       "imageAlt": "Linkbild",
@@ -1379,7 +1382,8 @@
         "archived": "Archiviert",
         "done": "Erledigt",
         "todo": "Offen",
-        "pinned": "Angeheftet"
+        "pinned": "Angeheftet",
+        "gone": "Aus dem Web verschwunden"
       },
       "hiddenTagCount": "Zeigt ausgeblendete Karten · {count}"
     },
@@ -1877,6 +1881,7 @@
         "done": "Erledigt",
         "todo": "Offen",
         "pinned": "Angeheftet",
+        "gone": "Aus dem Web verschwunden",
         "price": "Preis {bound}",
         "text": "Text „{text}“"
       }

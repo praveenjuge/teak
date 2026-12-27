@@ -20,6 +20,12 @@ changelog:
 - A link with an article shows its **Reading time** in Details.
 - The iPhone, iPad, Mac and Android apps pin cards: **Pin to top** in a card's menu, with the same **Pinned** row as the web above Home.
 
+## Know when a page is gone
+
+- Teak now checks your saved links in the background. A link whose page has disappeared is marked **Gone from the web**, and opening it goes to Teak's saved copy. Before, Teak only found out when you opened it.
+- Search `is:gone` in any app to list them. If a page comes back, the mark goes away.
+- Older links without a saved copy get one, a few at a time, while their page is still up. See [Pages gone from the web](/docs/features#pages-gone-from-the-web).
+
 ## Save files Teak used to refuse
 
 - A JPEG, PNG, WebP, AVIF, HEIC, GIF, BMP or TIFF whose name doesn't match what's inside, such as a `photo.jpg` from a website that is really a WebP, now saves. Teak used to refuse it; now it keeps the file and corrects the ending, from every app, email and the API.
@@ -36,6 +42,7 @@ changelog:
 - A folder's rule run now says how many cards it changed, each counted once (`changedCount`), next to `filedCount` and `taggedCount`.
 - For Teak's apps, `GET /v1/tags/summary` now documents each tag's `label`, how it was last typed, and `GET /v1/tags/operations/latest` returns a full tag operation.
 - `GET /v1/imports/latest` now documents every field of an import: its source, status, counts and whether a report of failed items is ready.
+- Links whose page is gone from the web carry `goneAt`, and `is:gone` in `q` finds them. See [Search qualifiers](/docs/api#search-qualifiers).
 - `POST /v1/cards/bulk` can add cards to a folder, take them out, or move them between folders (`addToFolder`, `removeFromFolder`, `moveToFolder`). `POST /v1/cards` takes `trashedDuplicate`, so a link already in Trash can be reported or brought back instead of saved twice. Cards now say what the apps draw and filter on: the link preview's state and image sizes, the styles and colors the visual filters match, and whether Teak read text from a card's file or image. A link's `article` adds its title, byline and language, and the `key` a highlight's `articleKey` points to. Lists include `fileDuration` too. An uploaded file's card takes `fileFacts`: a video's size, and a recording's length and time. For Teak's apps, the library grid has its own list, `GET /v1/cards/library`, beside meaning search and Best match. See [Teak's apps](/docs/api#teaks-apps).
 - Highlights now say where they sit in the article (`articleKey`, `start`, `end`, `prefix` and `suffix`), and `POST /v1/cards/:cardId/highlights` takes `articleKey`, `start` and `end` to highlight an exact span. Its answer says whether the passage merged with others (`merged`).
 - Setting or resetting a link's image now also answers `thumbnailChange`, the change Teak's apps can undo. For Teak's apps, `GET /v1/vault-setup` says whether a new account's sample cards are still going in, and link checks and link pastes document every field they answer.

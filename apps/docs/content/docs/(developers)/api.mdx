@@ -218,10 +218,11 @@ A search's `searchMode` is the mode that ran: `keyword` with `mode=keyword`, whe
 | `is:archived` | Like `archived=only`; with `trashed=true`, the trashed cards that were archived |
 | `is:done` | Links with `completedAt` set |
 | `is:todo` | Links not done whose `linkCategory` is `article`, `book`, `movie`, `tv`, `news`, `podcast`, `music`, `product`, `recipe`, `course`, `event`, `app` or `game` |
+| `is:gone` | Links with `goneAt` set: their page is [gone from the web](/docs/features#pages-gone-from-the-web) |
 | `site:github.com` | Links from that host, ignoring `www.`, case, port and path; Unicode hosts match their punycode form; subdomains are separate |
 | `text:4411`, `text:"total due"` | Images, videos, links and scanned PDFs whose own words (read from the image, the link's preview and screenshot, or a scan's first 3 pages) contain it |
 
-`is:done`, `is:todo` and `price:` narrow the search to links. A qualifier contradicting a parameter returns no cards (`?type=link&q=type:image`). Text a qualifier can't use, such as `type:banana`, is searched as words.
+`is:done`, `is:todo`, `is:gone` and `price:` narrow the search to links. A qualifier contradicting a parameter returns no cards (`?type=link&q=type:image`). Text a qualifier can't use, such as `type:banana`, is searched as words.
 
 Operators: `-` binds tightest, then a space, then `OR`. A lowercase `or`, a `-` inside a word, and `-like:` or `-mood:` are searched as words. Exclusions and `OR` groups filter meaning matches too. Unbalanced parentheses close at the end, groups nest at most 4 deep, and past 64 words and filters the rest is searched as words. [Hidden cards](#hidden-cards) stay out unless a side of the search asks for their tag.
 

@@ -465,6 +465,7 @@ describe("sweeps", () => {
       "cleanupExpiredFolderRuleRuns",
       "cleanupExpiredUploadSessions",
       "cleanupSemanticSearchCache",
+      "sweepSavedLinks",
       "workflowDispatchWatchdog",
     ]);
     expect(dueVaultSweeps(Date.UTC(2026, 11, 8, 5, 45))).toEqual([]);
@@ -477,7 +478,7 @@ describe("sweeps", () => {
       tasks: dueVaultSweeps(Date.UTC(2026, 11, 7, 0, quarter * 15)),
     })).filter(({ tasks }) => tasks.length > 0);
     expect(rounds.map(({ at }) => at / 60)).toEqual([1, 7, 13, 19]);
-    expect(rounds[0]?.tasks.length).toBe(13);
+    expect(rounds[0]?.tasks.length).toBe(14);
   });
 
   it.live("fans out to every live account", () =>

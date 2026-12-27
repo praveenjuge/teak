@@ -51,7 +51,7 @@ teak cards duplicate https://example.com
 teak download <card-id> -o ./original.png
 ```
 
-Search qualifiers: `tag:design` (or `#design`), `type:link`, `is:fav`, `is:pinned`, `is:archived`, `site:github.com`, `folder:"Reading list"`, `"quoted phrases"`. Sort `newest` (default), `oldest` or `shuffle`.
+Search qualifiers: `tag:design` (or `#design`), `type:link`, `is:fav`, `is:pinned`, `is:archived`, `is:gone` (its page is gone from the web), `site:github.com`, `folder:"Reading list"`, `"quoted phrases"`. Sort `newest` (default), `oldest` or `shuffle`.
 
 ```bash
 teak cards update <card-id> --title "Homepage ideas"

@@ -50,6 +50,7 @@ export interface SearchOptions {
   favorited?: boolean;
   folderId?: string;
   folderIds?: string[];
+  gone?: boolean;
   hexFilters?: string[];
   hueFilters?: string[];
   includeHidden?: boolean;
@@ -153,6 +154,7 @@ export const normalizeCardsQueryOptions = Effect.fnUntraced(function* (
     folderId: args.folderId,
     folderIds: args.folderIds?.length ? args.folderIds : undefined,
     done: args.done === true || undefined,
+    gone: args.gone === true || undefined,
     todo: args.todo === true || undefined,
     ocrTexts: args.ocrTexts?.length ? args.ocrTexts : undefined,
     phrases: args.phrases?.length ? args.phrases : undefined,
@@ -207,6 +209,7 @@ const searchFilterOf = (options: SearchOptions): CardSearchFilter => {
         ...(options.folderId ? [options.folderId] : []),
         ...(options.folderIds ?? []),
       ],
+      gone: options.gone === true,
       ocrTexts: options.ocrTexts ?? [],
       phrases: options.phrases ?? [],
       pinned: options.pinned === true,

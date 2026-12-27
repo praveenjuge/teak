@@ -613,7 +613,7 @@ describe("filterLocalCards price:", () => {
   });
 });
 
-describe("filterLocalCards is:done and is:todo", () => {
+describe("filterLocalCards is:done, is:todo and is:gone", () => {
   const link = (
     id: string,
     category: string | undefined,
@@ -632,7 +632,7 @@ describe("filterLocalCards is:done and is:todo", () => {
   const cards = [
     link("read", "article", 7, { completedAt: 1 }),
     link("unread", "article", 6),
-    link("film", "movie", 5),
+    link("film", "movie", 5, { goneAt: 1 }),
     link("repo", "repo", 4),
     link("pending", undefined, 3),
     link("archived-done", "book", 2, { completedAt: 1, isArchived: true }),
@@ -654,6 +654,9 @@ describe("filterLocalCards is:done and is:todo", () => {
     ["is:todo film", ["film"]],
     ["is:done is:todo", []],
     ["is:todo type:image", []],
+    ["is:gone", ["film"]],
+    ["is:gone is:done", []],
+    ["-is:gone is:todo", ["unread"]],
   ])("%s", (searchTerms: string, expected: string[]) => {
     expect(ids(searchTerms)).toEqual(expected);
   });

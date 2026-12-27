@@ -20,6 +20,7 @@ export interface CompletedCardDef extends DefaultCardDef {
   aiOcrText?: string;
   completedAt?: number;
   folderIds?: string[];
+  goneAt?: number;
   pageArchive?: CardDoc["pageArchive"];
   pinPosition?: number;
   savedAt?: number;
@@ -87,6 +88,7 @@ export const insertCompletedCards = Effect.fnUntraced(function* (
         ? { isDeleted: true as const, deletedAt: timestamp }
         : {}),
       completedAt: def.completedAt,
+      goneAt: def.goneAt,
       pageArchive: def.pageArchive,
       ...(def.pinPosition !== undefined && !def.isArchived
         ? { pinPosition: def.pinPosition }

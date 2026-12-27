@@ -29,8 +29,12 @@ export const DEAD_LINKS_NXDOMAIN_URL =
   "https://teak-dead-links.invalid/article";
 export const DEAD_LINKS_CAPTURED_AT = Date.UTC(2026, 9, 19, 9);
 
+const DEAD_LINKS_MARKED_AT = Date.UTC(2026, 10, 20, 9);
+
 interface DeadLinkCase {
   archive: "full" | "text_only" | null;
+  /** Already marked gone from the web, as two background checks would. */
+  marked?: true;
   path: string;
   slug: string;
   title: string;
@@ -39,7 +43,13 @@ interface DeadLinkCase {
 
 export const DEAD_LINK_CASES: readonly DeadLinkCase[] = [
   { slug: "404", path: "/status/404", title: "Gone: 404", archive: "full" },
-  { slug: "410", path: "/status/410", title: "Gone: 410", archive: "full" },
+  {
+    slug: "410",
+    path: "/status/410",
+    title: "Gone: 410",
+    archive: "full",
+    marked: true,
+  },
   {
     slug: "nxdomain",
     path: DEAD_LINKS_NXDOMAIN_URL,
@@ -170,6 +180,7 @@ export const deadLinksScenario = (bg: BackgroundContext, origin: string) => {
       tags: [DEAD_LINKS_TAG],
       createdAt: DEAD_LINKS_CAPTURED_AT + index * 60_000,
       ...(pageArchive ? { pageArchive } : {}),
+      ...(item.marked ? { goneAt: DEAD_LINKS_MARKED_AT } : {}),
       ...(item.trashed ? { isDeleted: true } : {}),
     };
   });
@@ -206,7 +217,7 @@ const writeStubPageArchives = (
 export const deadLinksPack: SeedPack = {
   name: "dead-links",
   description:
-    "Link cards with archived copies whose pages are gone or not: 404, 410, a domain that no longer exists (opens the copy), 403, 500, a page that answers after 6 seconds and a live one (open the original), plus a 404 with no copy (opens directly), one in Trash and a text-only copy. They point at httpbin.org unless `origin` names a server that answers `/status/<code>` and `/delay/<s>`. The copies are small pages written through the Core Worker. Search `#scenario-dead-links`.",
+    "Link cards with archived copies whose pages are gone or not: 404, 410, a domain that no longer exists (opens the copy), 403, 500, a page that answers after 6 seconds and a live one (open the original), plus a 404 with no copy (opens directly), one in Trash and a text-only copy. The 410 is already marked gone from the web (`is:gone`). They point at httpbin.org unless `origin` names a server that answers `/status/<code>` and `/delay/<s>`. The copies are small pages written through the Core Worker. Search `#scenario-dead-links`.",
   seed: Effect.fn("devSeed.deadLinks")(function* (bg, { origin }) {
     const { archives, defs } = deadLinksScenario(
       bg,

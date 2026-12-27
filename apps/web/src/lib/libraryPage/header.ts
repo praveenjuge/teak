@@ -83,7 +83,10 @@ const suggestionIcon = ({
       return "ocr";
     case "is": {
       const value = insert.replace(/^-?is:/, "");
-      return value === "archived" || value === "done" || value === "todo"
+      return value === "archived" ||
+        value === "done" ||
+        value === "todo" ||
+        value === "gone"
         ? value
         : "is";
     }

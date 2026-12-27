@@ -130,7 +130,7 @@ const narrowTypes = (
   if (parsed.done && parsed.todo) {
     return null;
   }
-  if (parsed.prices.length > 0 || parsed.done || parsed.todo) {
+  if (parsed.prices.length > 0 || parsed.done || parsed.todo || parsed.gone) {
     if (narrowed && !narrowed.includes("link")) {
       return null;
     }
@@ -246,6 +246,9 @@ export const buildRuleMatcher = Effect.fnUntraced(function* (
         matchesDoneState(card, parsed)
       )
     ) {
+      return false;
+    }
+    if (parsed.gone && card.goneAt === undefined) {
       return false;
     }
     if (parsed.pinned && card.pinPosition === undefined) {

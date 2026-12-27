@@ -166,6 +166,7 @@ export const CardTile = Html.component({
               })
             : null,
         favorited: marked && Boolean(card.isFavorited),
+        gone: marked && card.goneAt ? t("cardPreviews.link")("gone") : null,
       },
       failedIcon
     );
