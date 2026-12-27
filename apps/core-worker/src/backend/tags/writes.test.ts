@@ -172,6 +172,11 @@ describe("tag operations", () => {
           passChanged: 0,
         });
         expect(operation(started._id)?.cursor).toBeUndefined();
+        expect(
+          (yield* callV1(world, "getTagOperation", {
+            operationId: started._id,
+          })).body
+        ).toMatchObject({ isProcessing: true, status: "running" });
         expect(queuedTasks(world)).toMatchObject([
           {
             name: "tags.runTagOperationBatch",
@@ -206,6 +211,7 @@ describe("tag operations", () => {
             kind: "delete",
             to: null,
             status: "completed",
+            isProcessing: false,
             error: null,
           },
         });

@@ -72,9 +72,8 @@ describe("SaveDetails", () => {
   test("Enter picks the highlighted suggestion, recent tags first", () => {
     const s = focus(ready())
       .send(SaveDetailsMessage.MovedHighlight({ down: true }))
-      .send(SaveDetailsMessage.MovedHighlight({ down: true }))
       .send(SaveDetailsMessage.PressedEnter());
-    expect(s.model.current.tags).toEqual(["design"]);
+    expect(s.model.current.tags).toEqual(["reading"]);
     lastDraft(s);
     s.keepPending(PatchCard);
   });
