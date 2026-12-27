@@ -5,6 +5,7 @@ import {
   publicApiEndpointLabel,
   TEAK_OAUTH_CLIENTS_PATH,
 } from "@teak/api/contract";
+import { CLIENT_LISTS_PATH } from "@teak/shared/clientListsPath";
 import { isLocalDevelopmentHostname } from "@teak/shared/localHosts";
 import { MCP_CORS_HEADERS } from "@teak/shared/mcp/protocol";
 import { OAUTH_SURFACES } from "@teak/shared/oauthSurfaces";
@@ -14,6 +15,7 @@ import { Data, Effect, Result } from "effect";
 import { type RouteHandler, route } from "../../boundary/router";
 import { uuidUnsafe } from "../../services/crypto";
 import { connectIssuer, connectResources } from "../auth/connect";
+import { clientListsDocument } from "../documents/clientLists";
 import type { Env } from "../env";
 
 // OAuth discovery and the API's index: `/.well-known/oauth-protected-resource` (and `/mcp` under it) for
@@ -292,6 +294,23 @@ export const discoveryRoutes = () => [
             },
           })
         )
+      )
+    )
+  ),
+
+  // The lists the apps and the extension read instead of waiting for a store
+  // release (`@teak/shared/clientLists`).
+  route("OPTIONS", CLIENT_LISTS_PATH, preflight(v1Preflight)),
+  route("GET", CLIENT_LISTS_PATH, () =>
+    Effect.map(clientListsDocument, ({ body, etag }) =>
+      withGatewayHeaders(
+        new Response(body, {
+          headers: {
+            "Cache-Control": DISCOVERY_CACHE_CONTROL,
+            "Content-Type": "application/json; charset=utf-8",
+            ETag: etag,
+          },
+        })
       )
     )
   ),

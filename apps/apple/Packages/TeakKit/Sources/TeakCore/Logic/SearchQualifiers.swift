@@ -206,7 +206,7 @@ public enum SearchQualifiers {
     }
 
     private static func typeForWord(_ word: String) -> CardType? {
-        CardType(rawValue: word) ?? SharedConstants.shared.cardTypeAliases[word].flatMap(CardType.init(rawValue:))
+        CardType(rawValue: word) ?? ServedLists.current.cardTypeAliases[word].flatMap(CardType.init(rawValue:))
     }
 
     private static func parseType(_ value: String) -> CardType? {
@@ -277,7 +277,7 @@ public enum SearchQualifiers {
             return parseType(value).map { SearchQualifier(key, $0.rawValue) }
         case .is:
             let word = value.lowercased()
-            let words = SharedConstants.shared.searchIsWords
+            let words = ServedLists.current.searchIsWords
             return SearchIsValue.allCases.first { words[$0.rawValue]?.contains(word) == true }
                 .map { SearchQualifier(key, $0.rawValue) }
         case .site:

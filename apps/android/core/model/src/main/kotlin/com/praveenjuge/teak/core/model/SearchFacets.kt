@@ -27,10 +27,10 @@ data class SearchFacets(
 
         fun style(value: String): String? {
             val word = facetWord(value).ifEmpty { return null }
-            return if (word in VISUAL_STYLES) word else VISUAL_STYLE_ALIASES[word.replace("-", "")]
+            return if (word in VISUAL_STYLES) word else ServedLists.current.visualStyleAliases[word.replace("-", "")]
         }
 
-        fun hue(value: String): String? = facetWord(value).replace("-", "").ifEmpty { null }?.let(COLOR_HUE_ALIASES::get)
+        fun hue(value: String): String? = facetWord(value).replace("-", "").ifEmpty { null }?.let(ServedLists.current.colorHueAliases::get)
 
         fun hex(value: String): String? {
             val digits = value.trim().removePrefix("#")

@@ -43,10 +43,13 @@ final class AppModel {
     @ObservationIgnored private var startedAt: ContinuousClock.Instant?
     @ObservationIgnored private let pathMonitor = NWPathMonitor()
     @ObservationIgnored private let defaults: UserDefaults
+    @ObservationIgnored private let servedLists: ServedListsStore
     @ObservationIgnored var onSignedOut: (() -> Void)?
 
     init(config: TeakConfig = .current) {
         self.config = config
+        ServedListsStore.useSaved(config: config)
+        servedLists = ServedListsStore(config: config)
         session = TeakServices.session(config: config, resuming: Self.resumesSession)
         backend = TeakBackend(config: config, session: session)
         spotlight = SpotlightIndexer(session: session)
@@ -138,14 +141,15 @@ final class AppModel {
     }
     #endif
 
-    /// Spotlight and the favorites widget read hundreds of cards and their pictures, so they wait until the
-    /// library has had the connection to itself.
+    /// Spotlight and the favorites widget read hundreds of cards and their pictures, so they and the served
+    /// lists wait until the library has had the connection to itself.
     private func startUpkeep() {
         upkeepTask = Task {
             try? await Task.sleep(for: .seconds(3))
             guard !Task.isCancelled else { return }
             refreshSpotlight()
             favoritesWidget.start()
+            await servedLists.refresh()
         }
     }
 
@@ -171,7 +175,10 @@ final class AppModel {
         if let startedAt, startedAt.duration(to: .now) < .seconds(2) { return }
         Task { await session.reloadIfChanged() }
         backend.refresh()
-        if isBackendAuthenticated { refreshSpotlight() }
+        if isBackendAuthenticated {
+            refreshSpotlight()
+            Task { [servedLists] in await servedLists.refresh() }
+        }
     }
 
     private func refreshSpotlight() {

@@ -396,6 +396,37 @@ describe("requests the proxy leaves alone", () => {
 });
 
 describe("edge-cached discovery documents", () => {
+  it.live("tells a caller holding the client lists they haven't changed", () =>
+    Effect.gen(function* () {
+      const cache = new FakeCache();
+      const { calls, edge } = upstream(
+        () =>
+          new Response('{"version":"a"}', {
+            headers: { "Cache-Control": "public, max-age=300", ETag: '"a"' },
+          })
+      );
+      const ask = (held: string) =>
+        proxy(
+          new Request("https://teakvault.com/api/client-lists/v1.json", {
+            headers: { "If-None-Match": held },
+          }),
+          { cache, edge }
+        );
+      expect((yield* ask('"a"')).status).toBe(304);
+      yield* settle();
+      const cached = yield* ask('W/"a"');
+      expect(cached.status).toBe(304);
+      expect(yield* Effect.promise(() => cached.text())).toBe("");
+      expect(cached.headers.get("ETag")).toBe('"a"');
+      const changed = yield* ask('"b"');
+      expect(changed.status).toBe(200);
+      expect(yield* Effect.promise(() => changed.text())).toBe(
+        '{"version":"a"}'
+      );
+      expect(calls).toHaveLength(1);
+    })
+  );
+
   test.each([
     [
       "an authorized request",

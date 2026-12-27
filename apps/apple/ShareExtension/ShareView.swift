@@ -127,6 +127,7 @@ final class ShareModel {
                 withAnimation(.easeOut(duration: 0.35)) { thumbnails[file] = image }
             }
         }
+        ServedListsStore.useSaved()
         let session = TeakServices.session()
         let user = try? await session.restore()
         let api = TeakServices.http(session: session, client: TeakAPI.shareClient)

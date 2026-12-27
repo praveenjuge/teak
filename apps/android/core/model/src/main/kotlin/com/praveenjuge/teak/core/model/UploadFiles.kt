@@ -11,7 +11,7 @@ object UploadFiles {
     fun normalizeMimeType(value: String?): String = value?.substringBefore(';')?.trim()?.lowercase().orEmpty()
 
     fun isGenericMimeType(value: String?): Boolean =
-        normalizeMimeType(value).let { it in GENERIC_MIME_TYPES || it in RESOLVER_PLACEHOLDERS }
+        normalizeMimeType(value).let { it in ServedLists.current.genericMimeTypes || it in RESOLVER_PLACEHOLDERS }
 
     fun mimeType(reported: String?, fromName: String?): String =
         reported?.takeUnless(::isGenericMimeType) ?: fromName ?: reported?.takeIf(String::isNotBlank) ?: "application/octet-stream"

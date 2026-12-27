@@ -20,6 +20,7 @@ import com.posthog.PostHog
 import com.posthog.android.PostHogAndroid
 import com.posthog.android.PostHogAndroidConfig
 import com.praveenjuge.teak.core.data.Analytics
+import com.praveenjuge.teak.core.data.ServedListsStore
 import com.praveenjuge.teak.core.data.auth.SessionState
 import com.praveenjuge.teak.core.data.catchingFailures
 import com.praveenjuge.teak.core.data.di.ApplicationScope
@@ -59,6 +60,7 @@ class TeakApplication : Application(), Configuration.Provider, SingletonImageLoa
     @Inject lateinit var language: LanguageRepository
     @Inject lateinit var uploads: UploadRepository
     @Inject lateinit var favoritesWidget: FavoritesWidgetWriter
+    @Inject lateinit var servedLists: ServedListsStore
 
     override val workManagerConfiguration: Configuration
         get() = Configuration.Builder().setWorkerFactory(workerFactory).build()
@@ -79,6 +81,7 @@ class TeakApplication : Application(), Configuration.Provider, SingletonImageLoa
             e2eLaunch.orElse(null)?.let { launch -> catchingFailures { launch.adoptSession() } }
             account.start()
         }
+        scope.launch { servedLists.start() }
         scope.launch { catchingFailures { uploads.sweepAbandoned() } }
         TilePrefetchWorker.schedule(this)
     }
