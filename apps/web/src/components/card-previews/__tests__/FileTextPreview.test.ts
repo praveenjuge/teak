@@ -1,152 +1,130 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, mock, test } from "bun:test";
 import { it } from "@teak/effect-test";
+import { prepareMarkdown } from "@teak/shared/preparedMarkdown";
+import type { PreparedText } from "@teak/shared/preparedText";
 import { Effect } from "effect";
-import type { Shown } from "@/__tests__/helpers/page";
 
 const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
 const transport = await createAppTransport();
-const renderMarkup = (node: Shown) =>
-  renderHtml(node, transport.client).replace(
-    / data-effect-state="[^"]*"/gu,
-    ""
-  );
-const renderSource = (code: string, language?: string) =>
-  renderMarkup(draw(SourceCode, { code, language: language ?? null }));
-const renderMarkdownFile = Effect.fnUntraced(function* (source: string) {
-  const fileUrl = `https://files.test/${encodeURIComponent(source)}`;
-  yield* requestFileTextPreview({
-    cacheKey: fileUrl,
-    fetchImpl: (() =>
-      Promise.resolve(new Response(source))) as unknown as typeof fetch,
-    fileUrl,
+const { renderHtml, draw } = await import("@/__tests__/helpers/page");
+const { FileTextPreview } = await import("../FileTextPreview");
+const { fileTextProps, requestPreparedText } = await import(
+  "../preparedTextCache"
+);
+const { seedText } = await import("./seedText");
+
+const markupOf = Effect.fnUntraced(function* (
+  cardId: string,
+  text: PreparedText
+) {
+  yield* seedText(cardId, text);
+  const props = fileTextProps({
+    cardId,
+    fileUrl: "https://files.test/file",
+    format: { preview: text.kind === "markdown" ? "markdown" : "source" },
   });
-  return renderMarkup(
-    draw(
-      FileTextPreview,
-      fileTextProps({
-        fileUrl,
-        format: { preview: "markdown" } as never,
-      })
-    )
-  );
+  return props
+    ? renderHtml(draw(FileTextPreview, props), transport.client).replace(
+        / data-effect-state="[^"]*"/gu,
+        ""
+      )
+    : "";
 });
 
-const { renderHtml, draw } = await import("@/__tests__/helpers/page");
-const { FileTextPreview, fileTextProps } = await import("../FileTextPreview");
-const { SourceCode } = await import("../SourceCode");
-const { loadFileTextPreview, requestFileTextPreview } = await import(
-  "../fileTextPreviewCache"
-);
-const { grammarFor } = await import("../codeGrammars");
-const { highlightCode } = await import("../highlightCode");
-
 describe("file text previews", () => {
-  test.each([
-    ["javascript", "const value = 1;"],
-    ["js", "const value = 1;"],
-    ["jsx", "const element = <Button />;"],
-    ["typescript", "const value: number = 1;"],
-    ["ts", "const value: number = 1;"],
-    ["tsx", "const element: Node = <Button />;"],
-    ["html", "<strong>Text</strong>"],
-    ["markup", "<strong>Text</strong>"],
-    ["mdx", "<Component />"],
-    ["css", "body { color: red; }"],
-    ["json", '{"value": 1}'],
-    ["markdown", "# Heading"],
-  ])("highlights the supported %s language", (language, code) => {
-    const grammar = grammarFor(language);
-    expect(grammar).toBeString();
-    const nodes = highlightCode(grammar as string, code);
-    expect(nodes.some((node) => node.type === "element")).toBe(true);
-  });
-
-  test("the server renders code plain; colours come after hydration", () => {
-    const markup = renderSource("const element = <Button />;", "tsx");
-
-    expect(markup).not.toContain("<span");
-    expect(markup).not.toContain("<Button");
-    expect(markup).toContain("const element = &lt;Button /&gt;;");
-  });
-
-  test.each([
-    undefined,
-    "text",
-    "plain",
-    "unknown-language",
-    "__proto__",
-    "constructor",
-    "toString",
-  ])("renders %s source as inert plain text", (language) => {
-    const markup = renderSource("<script>alert(1)</script>\n", language);
-
-    expect(markup).not.toContain("<script>");
-    expect(markup).toContain("&lt;script&gt;alert(1)&lt;/script&gt;\n");
-  });
-
-  test("escapes source code instead of executing markup", () => {
-    const markup = renderSource(
-      'const value = "<script>alert(1)</script>";',
-      "tsx"
-    );
-
-    expect(markup).not.toContain("<script>");
-    expect(markup).toContain("&lt;");
-  });
-
-  it.live("sanitizes Markdown HTML and unsafe links", () =>
+  it.live("draws code in the server's colours, as inert text", () =>
     Effect.gen(function* () {
-      const markup = yield* renderMarkdownFile(
-        "# Safe\n<script>alert(1)</script>\n[bad](javascript:alert(1))"
-      );
+      const markup = yield* markupOf("code", {
+        code: "let a = <b>;",
+        colors: [3, 2, 9, 0],
+        kind: "code",
+      });
+      expect(markup).toContain('<span class="code-keyword">let</span>');
+      expect(markup).toContain(" a = &lt;b&gt;;");
+    })
+  );
 
+  it.live("draws plain text without colours", () =>
+    Effect.gen(function* () {
+      const markup = yield* markupOf("plain", {
+        code: "<script>alert(1)</script>\n",
+        colors: null,
+        kind: "code",
+      });
+      expect(markup).not.toContain("<span");
+      expect(markup).toContain("&lt;script&gt;alert(1)&lt;/script&gt;\n");
+    })
+  );
+
+  it.live("draws Markdown with its code blocks coloured", () =>
+    Effect.gen(function* () {
+      const markup = yield* markupOf(
+        "markdown",
+        prepareMarkdown(
+          "# Safe\n<script>alert(1)</script>\n[bad](javascript:alert(1))\n\n```ts\nlet a\n```\n\n```\nraw\n```",
+          () => [3, 2, 3, 0]
+        )
+      );
       expect(markup).toContain("Safe");
       expect(markup).not.toContain("<script>");
-      expect(markup).not.toContain('href="javascript:');
+      expect(markup).not.toContain("javascript:");
+      expect(markup).toContain('<span class="code-keyword">let</span>');
+      expect(markup).toContain("<pre><code>raw\n</code></pre>");
     })
   );
 
-  it.live("renders MDX as inert Markdown without a source disclosure", () =>
+  test("shows only text files as text", () => {
+    const of = (format: Parameters<typeof fileTextProps>[0]["format"]) =>
+      fileTextProps({ fileUrl: "https://files.test/a", format })?.view;
+    expect(of({ language: "tsx", preview: "source" })).toEqual({
+      grammar: "typescript",
+      kind: "code",
+    });
+    expect(of({ language: "__proto__", preview: "source" })).toEqual({
+      grammar: null,
+      kind: "code",
+    });
+    expect(of({ preview: "pdf" })).toBeUndefined();
+    expect(of(null)).toBeUndefined();
+  });
+});
+
+describe("requestPreparedText", () => {
+  const request = (cacheKey: string, fetchImpl: () => Promise<Response>) =>
+    requestPreparedText({
+      cacheKey,
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+      fileUrl: "https://files.test/users/u/a%20b.md?exp=1&sig=2",
+      view: { kind: "markdown" },
+    });
+
+  it.live("asks for the prepared version once, with the file's signature", () =>
     Effect.gen(function* () {
-      const markup = yield* renderMarkdownFile(
-        'import Widget from "./Widget"\n\n<Widget />'
+      const answer = mock((_url?: string) =>
+        Promise.resolve(Response.json(prepareMarkdown("Hi")))
       );
-
-      expect(markup).not.toContain("<summary");
-      expect(markup).not.toContain("<Widget");
-      expect(markup).toContain("Widget");
+      const [first, second] = yield* Effect.all(
+        [request("once", answer), request("once", answer)],
+        { concurrency: 2 }
+      );
+      expect(first).toBe(second);
+      expect(yield* request("once", answer)).toBe(first);
+      expect(answer).toHaveBeenCalledTimes(1);
+      expect(answer.mock.calls[0]?.[0]).toBe(
+        "https://files.test/__prepared/v1/markdown/users/u/a%20b.md?exp=1&sig=2"
+      );
     })
   );
 
-  it.live(
-    "cancels unknown-length previews before buffering past the limit",
-    () =>
-      Effect.gen(function* () {
-        let cancelled = false;
-        const fetchImpl = () =>
-          Promise.resolve(
-            new Response(
-              new ReadableStream<Uint8Array>({
-                cancel() {
-                  cancelled = true;
-                },
-                start(controller) {
-                  controller.enqueue(new Uint8Array([65, 66, 67]));
-                  controller.enqueue(new Uint8Array([68, 69, 70]));
-                },
-              })
-            )
-          );
-
-        expect(
-          yield* loadFileTextPreview("https://files.example/source", {
-            fetchImpl: fetchImpl as typeof fetch,
-            maxBytes: 5,
-          })
-        ).toBeNull();
-        // The stream hears it a moment after the answer.
-        yield* Effect.sleep(1);
-        expect(cancelled).toBe(true);
-      })
+  it.live("is null for a text the server can't show, and asks again", () =>
+    Effect.gen(function* () {
+      const refuse = () => Promise.resolve(new Response(null, { status: 413 }));
+      expect(yield* request("large", refuse)).toBeNull();
+      expect(
+        yield* request("large", () =>
+          Promise.resolve(Response.json(prepareMarkdown("Hi")))
+        )
+      ).not.toBeNull();
+    })
   );
 });

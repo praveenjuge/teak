@@ -16,7 +16,7 @@ const renderMarkup = (node: Shown) =>
 const { makeReader } = await import("./views");
 const Reader = makeReader();
 const { articleReaderState } = await import("../articleReaderState");
-const { requestFileTextPreview } = await import("../fileTextPreviewCache");
+const { seedMarkdown: seed } = await import("./seedText");
 
 const TEXT_KEY = "users/u/cards/card_1/article-text/a.md";
 const IMAGE_URL =
@@ -45,15 +45,6 @@ const MARKDOWN = [
   "",
   "Water weekly.",
 ].join("\n");
-
-const seed = Effect.fnUntraced(function* (key: string, markdown: string) {
-  yield* requestFileTextPreview({
-    cacheKey: key,
-    fetchImpl: (() =>
-      Promise.resolve(new Response(markdown))) as unknown as typeof fetch,
-    fileUrl: "https://files.test/article.md",
-  });
-});
 
 const card = (fields: Record<string, unknown> = {}) =>
   ({

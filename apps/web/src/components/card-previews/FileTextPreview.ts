@@ -1,39 +1,28 @@
 import "@/styles/typeset.css";
-import type { FileFormat } from "@teak/shared/fileFormats";
+import type { PreparedNode } from "@teak/shared/preparedText";
 import { Schema } from "effect";
 import * as Html from "effect/ui/html/Html";
-import type { Token } from "marked";
 import { skeleton } from "@/components/ui/parts";
 import { I18n } from "@/lib/i18n";
-import { textPreviewKey } from "./fileTextPreviewCache";
-import {
-  type MarkdownRenderOptions,
-  renderMarkdownTokens,
-} from "./MarkdownRenderer";
+import { drawMarkdown } from "./PreparedMarkdown";
 import {
   LoadedText,
   LoadPreviewText,
+  PreparedViewSchema,
   PreviewText,
   previewTextNow,
 } from "./previewText";
-import { SourceCode } from "./SourceCode";
+import { sourceCode } from "./SourceCode";
 
-const FINAL_NEWLINE = /\n$/u;
-
-const markdownBody = <M>(h: Html.H<M>, tokens: Token[]) => {
-  const options: MarkdownRenderOptions<M> = {
-    codeBlock: ({ code, key, language }) =>
-      language
-        ? SourceCode(h, {
-            key,
-            props: { code: code.replace(FINAL_NEWLINE, ""), language },
-          })
-        : h.code.children(code),
-  };
-  return h.div
-    .class("typeset typeset-docs max-w-[37em] pb-6")
-    .children(renderMarkdownTokens(h, tokens, options));
-};
+const markdownBody = <M>(h: Html.H<M>, nodes: readonly PreparedNode[]) =>
+  h.div.class("typeset typeset-docs max-w-[37em] pb-6").children(
+    drawMarkdown(h, nodes, {
+      codeBlock: ({ code, colors, language }) =>
+        language
+          ? sourceCode(h, { code, colors })
+          : h.pre.children(h.code.children(code)),
+    })
+  );
 
 const SKELETON_LINES = [
   "h-7 w-2/5",
@@ -50,46 +39,28 @@ export const FileTextPreview = Html.component({
   props: Schema.Struct({
     cacheKey: Schema.String,
     fileUrl: Schema.String,
-    language: Schema.NullOr(Schema.String),
-    markdown: Schema.Boolean,
+    view: PreparedViewSchema,
   }),
   model: PreviewText,
   message: Schema.Union([LoadedText, Schema.TaggedStruct("FileChanged", {})]),
   reads: { i18n: I18n },
 }).make({
   init: ($) => {
-    const { cacheKey, fileUrl, markdown } = $.props;
-    const text = previewTextNow(cacheKey, markdown);
+    const text = previewTextNow($.props.cacheKey);
     return text._tag === "Loading"
-      ? $.set(text).run(
-          LoadPreviewText.make({
-            cacheKey,
-            fileUrl,
-            markdown,
-            maxBytes: undefined,
-          })
-        )
+      ? $.set(text).run(LoadPreviewText.make($.props))
       : text;
   },
   onPropsChange: (props, previous) =>
-    props.cacheKey === previous.cacheKey && props.markdown === previous.markdown
-      ? undefined
-      : { _tag: "FileChanged" },
+    props.cacheKey === previous.cacheKey ? undefined : { _tag: "FileChanged" },
   update: ($, message) => {
-    const { cacheKey, fileUrl, markdown } = $.props;
+    const { cacheKey } = $.props;
     if (message._tag === "LoadedText") {
       return message.cacheKey === cacheKey ? message.text : $.model;
     }
-    const text = previewTextNow(cacheKey, markdown);
+    const text = previewTextNow(cacheKey);
     return text._tag === "Loading"
-      ? $.set(text).run(
-          LoadPreviewText.make({
-            cacheKey,
-            fileUrl,
-            markdown,
-            maxBytes: undefined,
-          })
-        )
+      ? $.set(text).run(LoadPreviewText.make($.props))
       : text;
   },
   view: (h, text) => {
@@ -106,32 +77,12 @@ export const FileTextPreview = Html.component({
               skeleton(h, `rounded-md ${size}`).attr("aria-hidden", "true")
             )
           );
-      case "Markdown":
-        return h.lazy(markdownBody, text.tokens);
-      case "Source":
-        return h.div.class("contents").children(
-          SourceCode(h, {
-            key: "source",
-            props: { code: text.text, language: h.props.language },
-          })
-        );
+      case "Ready":
+        return text.text.kind === "markdown"
+          ? h.lazy(markdownBody, text.text.nodes)
+          : h.lazy(sourceCode, text.text);
       default:
         return h.div.class("contents");
     }
   },
-});
-
-export const fileTextProps = ({
-  cardId,
-  fileUrl,
-  format,
-}: {
-  cardId?: string;
-  fileUrl: string;
-  format: FileFormat;
-}) => ({
-  cacheKey: textPreviewKey({ cardId, fileUrl }),
-  fileUrl,
-  language: format.language ?? null,
-  markdown: format.preview === "markdown",
 });

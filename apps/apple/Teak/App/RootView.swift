@@ -50,6 +50,7 @@ struct RootView: View {
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { app.becameActive() }
+            if phase == .background { app.wentToBackground() }
         }
         .onChange(of: app.phase, initial: true) { _, phase in router.follow(phase) }
         #if os(iOS)

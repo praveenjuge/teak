@@ -9,10 +9,9 @@ import { forgetUpload } from "@/lib/upload/pendingUploads";
 import { retryUpload } from "@/lib/upload/uploads";
 import { preloadOpenCard } from "../card-modal/loadOpenCard";
 import {
-  previewsAsText,
-  requestFileTextPreview,
-  textPreviewKey,
-} from "../card-previews/fileTextPreviewCache";
+  fileTextProps,
+  requestPreparedText,
+} from "../card-previews/preparedTextCache";
 import { preloadMarkdownTextEditor } from "../text-editor/richEditorLater";
 import { TileCard } from "./CardTile";
 import { CopyCard, OpenCardLink, RefreshCard } from "./cardItemCommands";
@@ -32,22 +31,18 @@ export class WarmCard extends Command.Service<WarmCard>()("cards/Warm", {
       (store) =>
         ({ card: { fileUrl, ...rest }, detail }) => {
           const { id, type } = rest;
-          const asText =
+          const text =
             type === "document" &&
-            fileUrl &&
-            previewsAsText(cardFileFormat(rest));
+            fileTextProps({
+              cardId: id,
+              fileUrl,
+              format: cardFileFormat(rest),
+            });
           return Effect.all(
             [
               preloadOpenCard,
               Effect.sync(() => prefetchCardModalMedia({ ...rest, fileUrl })),
-              asText
-                ? Effect.ignore(
-                    requestFileTextPreview({
-                      cacheKey: textPreviewKey({ cardId: id, fileUrl }),
-                      fileUrl,
-                    })
-                  )
-                : Effect.void,
+              text ? Effect.ignore(requestPreparedText(text)) : Effect.void,
               detail
                 ? Effect.ignore(store.prefetch(cardQueries.byUrlId({ id })))
                 : Effect.void,

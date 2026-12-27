@@ -1,209 +1,44 @@
-import type { Token, Tokens } from "marked";
 import { parseArticleImageToken } from "../article";
-import {
-  decodeEntities,
-  type FootnoteDefToken,
-  type FootnoteRefToken,
-  footnoteDefinitions,
-  footnoteKey,
-  lexMarkdown,
-  withoutOpeningTitle,
-} from "../markdownTokens";
+import { prepareMarkdown } from "../preparedMarkdown";
+import { type PreparedNode, withoutTitle } from "../preparedText";
 import { normalizeReaderText } from "./anchor";
+import { BACK_ARROW, FOOTNOTES_LABEL } from "./constants";
 
-const NEWLINE = "\n";
-const FOOTNOTES_LABEL = "Footnotes";
-const BACK_ARROW = "↩";
-
-interface Context {
-  definitions: Map<string, FootnoteDefToken>;
-  footnoteOrder: string[];
-  imageCount: number;
-  referenceCounts: Map<string, number>;
-}
-
-const footnoteReference = (token: FootnoteRefToken, context: Context) => {
-  const label = footnoteKey(token.label);
-  if (!context.definitions.has(label)) {
-    return `[^${token.label}]`;
-  }
-  let index = context.footnoteOrder.indexOf(label);
-  if (index < 0) {
-    index = context.footnoteOrder.push(label) - 1;
-  }
-  context.referenceCounts.set(
-    label,
-    (context.referenceCounts.get(label) ?? 0) + 1
-  );
-  return String(index + 1);
-};
-
-const imageText = ({ href, title }: Tokens.Image, context: Context) => {
-  const index = parseArticleImageToken(href);
-  return index !== null && index < context.imageCount ? (title ?? "") : "";
-};
-
-const inlineText = (tokens: Token[] | undefined, context: Context): string =>
-  (tokens ?? [])
-    .map((token) => {
-      switch (token.type) {
-        case "text":
-          return token.tokens
-            ? inlineText(token.tokens, context)
-            : decodeEntities(token.text);
-        case "escape":
-        case "codespan":
-          return token.text;
-        case "strong":
-        case "em":
-        case "del":
-        case "link":
-          return inlineText(token.tokens, context);
+const textOf = (nodes: readonly PreparedNode[], imageCount: number): string =>
+  nodes
+    .map((node) => {
+      if (typeof node === "string") {
+        return node;
+      }
+      switch (node.tag) {
         case "br":
-          return NEWLINE;
-        case "image":
-          return imageText(token as Tokens.Image, context);
-        case "footnoteRef":
-          return footnoteReference(token as FootnoteRefToken, context);
-        case "html":
+        case "check":
+        case "hr":
           return "";
+        case "img": {
+          // The reader shows an image's caption, and only its own images.
+          const index = parseArticleImageToken(node.src);
+          return index !== null && index < imageCount ? (node.title ?? "") : "";
+        }
+        case "noteBack":
+          return node.nth > 1 ? `${BACK_ARROW}${node.nth}` : BACK_ARROW;
+        case "noteRef":
+          return String(node.number);
+        case "notes":
+          return `${FOOTNOTES_LABEL}\n${textOf(node.children, imageCount)}`;
+        case "pre":
+          return node.code;
         default:
-          return typeof (token as Tokens.Generic).text === "string"
-            ? (token as Tokens.Generic).text
-            : "";
+          return textOf(node.children, imageCount);
       }
     })
     .join("");
 
-const listItemText = (item: Tokens.ListItem, context: Context): string => {
-  const children = item.tokens.filter((token) => token.type !== "space");
-  let text = "";
-  children.forEach((child, index) => {
-    const isText = child.type === "text" || child.type === "paragraph";
-    if (child.type === "checkbox") {
-      text += " ";
-      return;
-    }
-    if (item.loose || !isText || index > 0) {
-      text += NEWLINE;
-    }
-    text +=
-      isText && !item.loose
-        ? inlineText(child.tokens, context)
-        : (blockText(child, context) ?? "");
-  });
-  const tail = children.at(-1);
-  if (
-    item.loose ||
-    (tail && tail.type !== "text" && tail.type !== "paragraph")
-  ) {
-    text += NEWLINE;
-  }
-  return text;
-};
-
-const tableText = (table: Tokens.Table, context: Context): string =>
-  [table.header, ...table.rows]
-    .flat()
-    .map((cell) => inlineText(cell.tokens, context))
-    .join("");
-
-function blockText(token: Token, context: Context): string | null {
-  switch (token.type) {
-    case "paragraph":
-    case "heading":
-      return inlineText(token.tokens, context);
-    case "text":
-      return inlineText(token.tokens ?? [token], context);
-    case "blockquote":
-      return blocksText(token.tokens ?? [], context, true);
-    case "list":
-      return (token as Tokens.List).items
-        .map((item) => NEWLINE + listItemText(item, context))
-        .join("")
-        .concat(NEWLINE);
-    case "table":
-      return tableText(token as Tokens.Table, context);
-    case "code":
-      return `${(token as Tokens.Code).text}\n`;
-    case "hr":
-      return "";
-    case "space":
-    case "def":
-    case "html":
-    case "footnoteDef":
-      return null;
-    default:
-      return typeof (token as Tokens.Generic).text === "string"
-        ? (token as Tokens.Generic).text
-        : null;
-  }
-}
-
-function blocksText(tokens: Token[], context: Context, around = false) {
-  const parts: string[] = [];
-  for (const token of tokens) {
-    const text = blockText(token, context);
-    if (text === null) {
-      continue;
-    }
-    if (around || parts.length > 0) {
-      parts.push(NEWLINE);
-    }
-    parts.push(text);
-  }
-  if (around && parts.length > 0) {
-    parts.push(NEWLINE);
-  }
-  return parts.join("");
-}
-
-const backReferences = (label: string, context: Context) => {
-  const count = context.referenceCounts.get(label) ?? 1;
-  let text = "";
-  for (let reference = 1; reference <= count; reference++) {
-    text += reference > 1 ? ` ${BACK_ARROW}${reference}` : BACK_ARROW;
-  }
-  return text;
-};
-
-const footnotesText = (context: Context): string => {
-  let items = "";
-  // biome-ignore lint/style/useForOf: the order grows while it is walked
-  for (let index = 0; index < context.footnoteOrder.length; index++) {
-    const label = context.footnoteOrder[index];
-    const tokens = (context.definitions.get(label)?.tokens ?? []).filter(
-      (token) => token.type !== "space"
-    );
-    const tail = tokens.at(-1);
-    const body = tokens.map((token) =>
-      token === tail && token.type === "paragraph"
-        ? `${inlineText(token.tokens, context)} ${backReferences(label, context)}`
-        : (blockText(token, context) ?? "")
-    );
-    if (tail?.type !== "paragraph") {
-      body.push(backReferences(label, context));
-    }
-    items += `${NEWLINE}${NEWLINE}${body.map((text) => text + NEWLINE).join("")}`;
-  }
-  return `${FOOTNOTES_LABEL}${NEWLINE}${items}${NEWLINE}`;
-};
-
+/** An article's text as the reader shows it, which highlights anchor to. */
 export const markdownToReaderText = (
   markdown: string,
   { imageCount = 0, title }: { imageCount?: number; title?: string } = {}
-): string => {
-  const tokens = lexMarkdown(markdown);
-  const context: Context = {
-    definitions: footnoteDefinitions(tokens),
-    footnoteOrder: [],
-    imageCount,
-    referenceCounts: new Map(),
-  };
-  const content = blocksText(withoutOpeningTitle(tokens, title), context);
-  const footnotes =
-    context.footnoteOrder.length > 0
-      ? `${content ? NEWLINE : ""}${footnotesText(context)}`
-      : "";
-  return normalizeReaderText(content + footnotes);
-};
+): string =>
+  normalizeReaderText(
+    textOf(withoutTitle(prepareMarkdown(markdown), title), imageCount)
+  );

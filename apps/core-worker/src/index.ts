@@ -15,6 +15,7 @@ import {
   filesExportKeyRoot,
   parseCardObjectKey,
 } from "@teak/shared/files/storage";
+import { FILES_PREPARED_PATH } from "@teak/shared/preparedText";
 import { Effect, Result } from "effect";
 import { backendEdge, backendInbound, handleSweepBatch } from "./backend";
 import { storeObject } from "./backend/background/core";
@@ -49,6 +50,11 @@ import { signedFileCheck } from "./lib";
 import type { FilesOp, FilesOpParams, FilesOpResult } from "./ops";
 import { runOp } from "./ops";
 import { PAGE_ARCHIVE_CONTENT_SECURITY_POLICY } from "./pageArchive/inline";
+import {
+  type PreparedTextRead,
+  preparedTextOf,
+  readPreparedText,
+} from "./preparedText/read";
 import {
   FILES_MULTIPART_PART_PATH,
   FILES_UPLOAD_PATH,
@@ -469,6 +475,24 @@ const serve = Effect.fnUntraced(function* (
     );
   }
 
+  if (url.pathname.startsWith(`${FILES_PREPARED_PATH}/`)) {
+    if (requestMethod !== "GET") {
+      return new Response(null, { status: 405 });
+    }
+    const prepared = preparedTextOf(url);
+    if (!prepared) {
+      return noStore(404);
+    }
+    const refused = yield* signedObjectRefusal(env, url, prepared.key);
+    if (refused) {
+      return refused;
+    }
+    const preparedReads = cachedFileReads(ctx);
+    return preparedReads
+      ? yield* fromPromise(() => preparedReads.fetch(request))
+      : yield* preparedTextResponse(env, prepared);
+  }
+
   if (requestMethod !== "GET" && requestMethod !== "HEAD") {
     return new Response(null, { status: 405 });
   }
@@ -722,6 +746,17 @@ const serveObject = Effect.fnUntraced(function* (
   return new Response(clientBody, { headers });
 });
 
+const preparedTextResponse = Effect.fnUntraced(function* (
+  env: CoreEnv,
+  wanted: PreparedTextRead
+) {
+  const response = yield* readPreparedText(env, wanted);
+  if (response.ok) {
+    allowAnyOriginForSignedUrl(response.headers);
+  }
+  return response;
+});
+
 /** Longest a cached copy lives: the signed link's own lifetime, at most. */
 const cachedLifetimeSeconds = (url: URL, nowSeconds: number): number => {
   const expiresAt = Number(url.searchParams.get("exp"));
@@ -796,6 +831,22 @@ const serveCachedRead = Effect.fnUntraced(function* (
       handleImageRequest(request, env, fetch, undefined, ctx, null)
     );
     return yield* forWorkersCache(image, url, imageKey, "Accept");
+  }
+
+  if (url.pathname.startsWith(`${FILES_PREPARED_PATH}/`)) {
+    const prepared = preparedTextOf(url);
+    if (!prepared) {
+      return noStore(404);
+    }
+    const refused = yield* signedObjectRefusal(env, url, prepared.key);
+    return (
+      refused ??
+      (yield* forWorkersCache(
+        yield* preparedTextResponse(env, prepared),
+        url,
+        prepared.key
+      ))
+    );
   }
 
   const key = decodeObjectKey(url.pathname);

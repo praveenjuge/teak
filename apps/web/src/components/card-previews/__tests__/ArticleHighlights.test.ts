@@ -9,15 +9,7 @@ import type { NewHighlight } from "@/lib/cardHighlights";
 
 // The reader's text cache reads a Response's stream, which needs Bun's own
 // streams: every article is put in it before happy-dom replaces them.
-const { requestFileTextPreview } = await import("../fileTextPreviewCache");
-const seed = Effect.fnUntraced(function* (key: string, markdown: string) {
-  yield* requestFileTextPreview({
-    cacheKey: key,
-    fetchImpl: (() =>
-      Promise.resolve(new Response(markdown))) as unknown as typeof fetch,
-    fileUrl: "https://files.test/article.md",
-  });
-});
+const { seedMarkdown: seed } = await import("./seedText");
 const keyOf = (name: string) =>
   `users/u/cards/card_1/article-text/r1-${name.replace(/\W/gu, "")}.md`;
 

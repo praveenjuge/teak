@@ -62,7 +62,6 @@ import {
   Span,
 } from "./readerMarks";
 
-const ARTICLE_MAX_BYTES = 2.5 * 1024 * 1024;
 const NO_IMAGES: readonly string[] = [];
 const NO_HIGHLIGHTS: readonly CardHighlight[] = [];
 
@@ -116,7 +115,7 @@ const TrackOpened = Command.make(
 
 const textNow = ({ article }: ClientCard): PreviewText =>
   article?.key
-    ? previewTextNow(article.key, true)
+    ? previewTextNow(article.key)
     : { _tag: article ? "Failed" : "Loading" };
 
 /** What has to run for `text`: load it, or count the article as opened. */
@@ -127,12 +126,11 @@ const commandsFor = (card: ClientCard, text: PreviewText) => {
       LoadPreviewText.make({
         cacheKey: article.key,
         fileUrl: article.textUrl,
-        markdown: true,
-        maxBytes: ARTICLE_MAX_BYTES,
+        view: { kind: "article" },
       }),
     ];
   }
-  return text._tag === "Markdown" && article?.wordCount !== undefined
+  return text._tag === "Ready" && article?.wordCount !== undefined
     ? [
         TrackOpened.make({
           category: card.linkCategory ?? "none",
@@ -246,7 +244,7 @@ export const ArticleReader = Html.component({
             .run(...commandsFor(card, text));
         }
         // A fresh URL for an article already shown changes nothing.
-        if (message.url && $.model.text._tag !== "Markdown") {
+        if (message.url && $.model.text._tag !== "Ready") {
           const text = textNow(card);
           return $.evolve({ text }).run(...commandsFor(card, text));
         }
@@ -339,7 +337,11 @@ export const ArticleReader = Html.component({
       const note = state.kind === "preparing" ? t("preparing") : null;
       return articleSkeleton(h, { label: note ?? t("loading"), note });
     }
-    if (state.kind === "failed" || model.text._tag !== "Markdown" || !article) {
+    const text =
+      model.text._tag === "Ready" && model.text.text.kind === "markdown"
+        ? model.text.text
+        : null;
+    if (state.kind === "failed" || !(text && article)) {
       const failed = state.kind === "failed";
       return articleMessage(h, {
         message: t(failed ? "failed" : "loadFailed"),
@@ -454,9 +456,7 @@ export const ArticleReader = Html.component({
                     : null,
               })
             )
-            .children(
-              h.lazy(articleBody, model.text.tokens, card.id, imageUrls, title)
-            ),
+            .children(h.lazy(articleBody, text, card.id, imageUrls, title)),
           highlights &&
             selected &&
             HighlightButton(h, {
