@@ -119,8 +119,6 @@ object V1 {
 
     fun getTagSummary() = read(Req.getTagSummary()) { it.summary?.toTagSummary() }
 
-    fun requestTagSummary() = write(Req.requestTagSummary())
-
     fun startTagOperation(kind: TagOperationKind, from: String, to: String?): V1Call<TagOperation> = when (kind) {
         TagOperationKind.Rename -> call(Req.renameTag(V1Wire.RenameTagBody(from = from, to = to.orEmpty()))) { it.toTagOperation() }
         TagOperationKind.Merge -> call(Req.mergeTags(V1Wire.MergeTagsBody(from = from, into = to.orEmpty()))) { it.toTagOperation() }

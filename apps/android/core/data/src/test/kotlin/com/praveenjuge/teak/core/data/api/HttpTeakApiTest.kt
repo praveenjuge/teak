@@ -323,8 +323,8 @@ class HttpTeakApiTest {
         answering { route, _ ->
             when (route) {
                 "GET /v1/cards/c1" ->
-                    if (cardReads.getAndIncrement() == 0) json("""{"processingStatus":{"metadata":{"status":"in_progress"}}}""")
-                    else json("""{"processingStatus":{"metadata":{"status":"completed"}}}""")
+                    if (cardReads.getAndIncrement() == 0) json("""{"id":"c1","isProcessing":true}""")
+                    else json("""{"id":"c1","isProcessing":false}""")
                 else -> json("""{"items":[{"id":"card_2","title":"Title ${linkReads.incrementAndGet()}"}]}""")
             }
         }
@@ -347,7 +347,7 @@ class HttpTeakApiTest {
     fun `in the background a view doesn't read on its own`() = runBlocking {
         device.foreground.value = false
         val reads = AtomicInteger()
-        answering { _, _ -> reads.incrementAndGet(); json("""{"job":{"status":"running"}}""") }
+        answering { _, _ -> reads.incrementAndGet(); json("""{"job":{"status":"running","isProcessing":true}}""") }
         val view = api().subscribe(V1.getTagOperation("op").request).produceIn(scope)
 
         view.receive()
@@ -397,13 +397,10 @@ class HttpTeakApiTest {
     @Test
     fun `reads work in progress the way the web does`() {
         fun holds(json: String) = WorkInProgress.holds(teakJson.parseToJsonElement(json))
-        assertTrue(holds("""{"processingStatus":{"ai":{"status":"pending"}}}"""))
-        assertTrue(holds("""{"processingStatus":{"archive":{"status":"in_progress"}}}"""))
-        assertFalse(holds("""{"processingStatus":{"ai":{"status":"completed"}}}"""))
+        assertTrue(holds("""{"id":"a","isProcessing":true}"""))
+        assertFalse(holds("""{"id":"a","isProcessing":false}"""))
         assertTrue(holds("""{"items":[{"id":"a"},{"id":"b","isProcessing":true}]}"""))
-        assertTrue(holds("""{"job":{"status":"running"},"canStartNew":false}"""))
-        assertTrue(holds("""{"items":[],"isRefreshing":true}"""))
-        assertFalse(holds("""{"items":[],"isRefreshing":false}"""))
+        assertTrue(holds("""{"job":{"status":"running","isProcessing":true},"canStartNew":false}"""))
         assertFalse(holds("null"))
     }
 
@@ -486,7 +483,7 @@ class HttpTeakApiTest {
     fun `with the socket up, work in progress is watched, not polled`() = runBlocking {
         val reads = AtomicInteger()
         val vault = Vault()
-        val api = liveApi(vault) { reads.incrementAndGet(); json("""{"job":{"status":"running"}}""") }
+        val api = liveApi(vault) { reads.incrementAndGet(); json("""{"job":{"status":"running","isProcessing":true}}""") }
         val socket = withTimeout(5_000) { vault.opened.receive() }
         socket.say("""{"cardIds":[],"tables":[],"resync":true}""")
         delay(200)

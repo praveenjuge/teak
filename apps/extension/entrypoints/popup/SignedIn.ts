@@ -657,7 +657,6 @@ export const SignedInNoDeps = SignedInDef.make({
             alreadySaved: model.autoSave.state === "duplicate",
             cardId: detailsCardId,
             i18n: props.i18n,
-            userId: props.user.id,
           },
         })
       : showPlaceholder && DetailsPlaceholder(h, props.i18n);

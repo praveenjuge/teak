@@ -33,6 +33,7 @@ const card = {
   linkPreviewImageUrl: null,
   metadataDescription: null,
   metadataTitle: "A note worth keeping",
+  title: "A note worth keeping",
   notes: null,
   screenshotUrl: null,
   tags: [],

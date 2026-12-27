@@ -715,7 +715,7 @@ it.live(
         );
         expect(
           yield* listTags.pipe(Effect.provide(teakClientLayer(options)))
-        ).toEqual({ items: [] });
+        ).toEqual({ items: [], recent: [] });
         expect(apiRequests).toBe(1);
       }).pipe(
         Effect.ensuring(
@@ -812,10 +812,10 @@ it.live(
         const saved = JSON.parse(readFileSync(file, "utf8"));
         saved.expiresAt = 0;
         writeFileSync(file, JSON.stringify(saved));
-        expect(yield* api.tags.list()).toEqual({ items: [] });
+        expect(yield* api.tags.list()).toEqual({ items: [], recent: [] });
         tokenStatus = 503;
         releaseApi();
-        expect(yield* Fiber.join(first)).toEqual({ items: [] });
+        expect(yield* Fiber.join(first)).toEqual({ items: [], recent: [] });
         expect(refreshes).toBe(1);
       }).pipe(
         Effect.ensuring(
@@ -908,12 +908,12 @@ it.live(
         const api = yield* TeakClient.pipe(
           Effect.provide(teakClientLayer({ apiUrl: server.url.origin }))
         );
-        expect(yield* api.tags.list()).toEqual({ items: [] });
+        expect(yield* api.tags.list()).toEqual({ items: [], recent: [] });
         expect(
           yield* Effect.fromNullishOr(overlapping).pipe(
             Effect.flatMap(Fiber.join)
           )
-        ).toEqual({ items: [] });
+        ).toEqual({ items: [], recent: [] });
         expect(refreshes).toBe(1);
       }).pipe(
         Effect.ensuring(

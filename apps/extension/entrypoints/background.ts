@@ -15,7 +15,7 @@ import { APP_URL } from "../lib/appUrl";
 import { Auth } from "../lib/auth";
 import { browserCall, postQuietly } from "../lib/browserCall";
 import { makeBrowserStorage } from "../lib/browserStorage";
-import { captureOwner, teakSite } from "../lib/captureOwner";
+import { captureOwner, siteStorageKey, teakSite } from "../lib/captureOwner";
 import {
   createDraftKeeper,
   loadSaveDetails,
@@ -50,7 +50,6 @@ import { capturePageSnapshot, type PageSnapshot } from "../lib/pageSnapshot";
 import { PendingSaves, storePendingSave } from "../lib/pendingSaves";
 import { toContextMenuStatus } from "../lib/popupStatus";
 import { isPrivateSession } from "../lib/privateSession";
-import { clearRecentTags, rememberTags } from "../lib/recentTags";
 import { apiRequestsInLastMinute } from "../lib/requestBudget";
 import {
   isRestrictedUrl,
@@ -178,7 +177,7 @@ class Badges extends Context.Service<
       });
       const queuePatch = yield* makePatchQueue();
       // An edit that can't reach Teak waits in the edit journal instead.
-      const sendPatch = (payload: PatchCardPayload) =>
+      const patchCard = (payload: PatchCardPayload) =>
         Effect.flatMap(queuePatch(payload), (result) => {
           const journal = editJournalRef.current;
           return result.status === "error" &&
@@ -189,15 +188,6 @@ class Badges extends Context.Service<
               )
             : Effect.succeed(result);
         });
-      const patchCard = (payload: PatchCardPayload) =>
-        Effect.tap(sendPatch(payload), (result) =>
-          Effect.gen(function* () {
-            const owner = yield* captureOwner;
-            if (result.status === "updated" && payload.addedTags && owner) {
-              yield* rememberTags(owner, payload.addedTags).pipe(Effect.ignore);
-            }
-          })
-        );
       return Badges.of({
         pages,
         shortcut,
@@ -566,7 +556,6 @@ function answer(
         }
         if (message.type === MESSAGE_TYPES.SIGN_OUT) {
           yield* auth.signOut;
-          yield* clearRecentTags.pipe(Effect.ignore);
           const tabs = yield* browserCall("tabs.query", () =>
             browser.tabs.query({})
           );
@@ -710,7 +699,15 @@ export default defineBackground(() => {
     })
   );
   browser.runtime.onStartup.addListener(createContextMenus);
-  browser.runtime.onInstalled.addListener(createContextMenus);
+  browser.runtime.onInstalled.addListener(() => {
+    createContextMenus();
+    // Versions up to 1.1.3 kept recent tags here; Teak lists them now.
+    run(
+      browserCall("storage.remove", () =>
+        browser.storage.local.remove(siteStorageKey("teakRecentTags"))
+      ).pipe(Effect.ignore)
+    );
+  });
   browser.contextMenus.onClicked.addListener((info, tab) =>
     run(handleContextMenuClick(info, tab))
   );

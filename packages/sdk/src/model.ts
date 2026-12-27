@@ -171,6 +171,11 @@ export interface Card {
    * it out.
    */
   isPinned?: boolean;
+  /**
+   * True while Teak is still working on the card, so reading it again can
+   * bring something new. Servers that predate it leave it out.
+   */
+  isProcessing?: boolean;
   linkAuthor: string | null;
   /**
    * What a link is (`article`, `movie`, `product`…), or null. A plain
@@ -359,6 +364,14 @@ export interface TagSummary {
   count: number;
   name: string;
 }
+export interface TagList {
+  items: TagSummary[];
+  /**
+   * The tags you put on cards last, newest first, as you typed them. Empty
+   * on servers that predate it.
+   */
+  recent: string[];
+}
 export type FolderColor = (typeof FOLDER_COLORS)[number];
 export interface Folder {
   /**
@@ -418,6 +431,8 @@ export interface FolderRuleRun {
   filedCount: number;
   folderId: string;
   id: string;
+  /** The run or its undo is still going; missing from an older server. */
+  isProcessing?: boolean;
   status: FolderRuleRunStatus;
   /** Cards the run added tags to. */
   taggedCount: number;
@@ -434,6 +449,8 @@ export interface TagOperation {
   /** The tag being changed, lowercased. */
   from: string;
   id: string;
+  /** The change is still going; missing from an older server. */
+  isProcessing?: boolean;
   kind: TagOperationKind;
   /** Cards looked at so far. */
   processed: number;

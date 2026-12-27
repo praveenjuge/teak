@@ -95,10 +95,10 @@ class OrganizeViewModelsTest {
     }
 
     @Test
-    fun `tags list by use, and an empty summary is asked for once`() = runTest {
+    fun `tags list by use`() = runTest {
         val viewModel = TagsViewModel(tags)
         advanceUntilIdle()
-        assertEquals(1, tags.summaryRequests)
+        assertTrue(viewModel.state.value.isLoading)
 
         tags.summaryState.value = TagSummary(listOf(TagCount("ui", 2.0), TagCount("design", 5.0)))
         advanceUntilIdle()
@@ -154,7 +154,6 @@ class OrganizeViewModelsTest {
         assertEquals(TagOperationStatus.Completed, viewModel.state.value.operation?.status)
         assertEquals(2.0, viewModel.state.value.operation?.changed)
         assertEquals(emptyList(), viewModel.state.value.shown)
-        assertEquals(1, tags.summaryRequests)
     }
 
     @Test
@@ -182,40 +181,6 @@ class OrganizeViewModelsTest {
         advanceUntilIdle()
         assertFalse(viewModel.state.value.failed)
         assertEquals(listOf("design"), viewModel.state.value.tags.map { it.name })
-    }
-
-    @Test
-    fun `a failed summary request stops loading and is asked for again on retry`() = runTest {
-        tags.requestSummaryError = TeakException("OFFLINE", "offline")
-        val viewModel = TagsViewModel(tags)
-        advanceUntilIdle()
-        assertEquals(1, tags.summaryRequests)
-        assertFalse(viewModel.state.value.isLoading)
-        assertTrue(viewModel.state.value.failed)
-
-        tags.requestSummaryError = null
-        viewModel.reload()
-        advanceUntilIdle()
-        assertEquals(2, tags.summaryRequests)
-        assertTrue(viewModel.state.value.isLoading)
-        assertFalse(viewModel.state.value.failed)
-    }
-
-    @Test
-    fun `a summary that fails after it was asked for is asked for again on retry`() = runTest {
-        val viewModel = TagsViewModel(tags)
-        advanceUntilIdle()
-        assertEquals(1, tags.summaryRequests)
-
-        tags.summaryError = TeakException("OFFLINE", "offline")
-        viewModel.reload()
-        advanceUntilIdle()
-        assertTrue(viewModel.state.value.failed)
-
-        tags.summaryError = null
-        viewModel.reload()
-        advanceUntilIdle()
-        assertEquals(2, tags.summaryRequests)
     }
 
     @Test

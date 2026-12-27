@@ -11,7 +11,7 @@ import {
   EMPTY_FIELDS,
   unsendFailedChange,
 } from "../../lib/draftSync";
-import { suggestTags } from "../../lib/recentTags";
+import { suggestTags } from "../../lib/suggestTags";
 import { MESSAGE_TYPES, type PatchCardPayload } from "../../types/messages";
 import { type DraftPort, Extension } from "./Extension";
 import { Button, I18n, Icon, translate } from "./view";
@@ -24,7 +24,6 @@ const Fields = Schema.Struct({
 });
 
 const Change = Schema.Struct({
-  addedTags: Schema.optionalKey(Schema.Array(Schema.String)),
   cardId: Schema.String,
   notes: Schema.optionalKey(Schema.NullOr(Schema.String)),
   tags: Schema.optionalKey(Schema.Array(Schema.String)),
@@ -56,8 +55,8 @@ export const SaveDetailsMessage = UiSchema.TaggedEnum({
   LoadedDetails: {
     card: Schema.NullOr(Fields),
     libraryTags: Schema.Array(Schema.String),
+    recentTags: Schema.Array(Schema.String),
   },
-  LoadedRecentTags: { tags: Schema.Array(Schema.String) },
   MovedHighlight: { down: Schema.Boolean },
   PickedSuggestion: { tag: Schema.String },
   PressedBackspace: {},
@@ -96,6 +95,7 @@ export class LoadDetails extends Command.Service<LoadDetails>()(
                 ? SaveDetailsMessage.LoadedDetails({
                     card: result.value.card ?? null,
                     libraryTags: result.value.libraryTags,
+                    recentTags: result.value.recentTags,
                   })
                 : SaveDetailsMessage.FailedLoadDetails();
             }),
@@ -108,25 +108,9 @@ export class LoadDetails extends Command.Service<LoadDetails>()(
 const DetailsAnswer = Schema.Struct({
   card: Schema.optional(Fields),
   libraryTags: Schema.Array(Schema.String),
+  recentTags: Schema.Array(Schema.String),
   status: Schema.Literal("ok"),
 });
-
-export class LoadRecentTags extends Command.Service<LoadRecentTags>()(
-  "teak/extension/popup/LoadRecentTags",
-  { args: { userId: Schema.String }, success: SaveDetailsMessage }
-) {
-  static readonly layer = this.toLayer(
-    Effect.gen(function* () {
-      const extension = yield* Extension;
-      return ({ userId }) =>
-        extension
-          .recentTags(userId)
-          .pipe(
-            Effect.map((tags) => SaveDetailsMessage.LoadedRecentTags({ tags }))
-          );
-    })
-  );
-}
 
 const outcomeOf = (answer: unknown): typeof PatchOutcome.Type => {
   if (typeof answer !== "object" || answer === null || !("status" in answer)) {
@@ -166,7 +150,6 @@ export class PatchCard extends Command.Service<PatchCard>()(
 
 const toPayload = (change: Change): PatchCardPayload => ({
   cardId: change.cardId,
-  ...(change.addedTags ? { addedTags: [...change.addedTags] } : {}),
   ...(change.notes === undefined ? {} : { notes: change.notes }),
   ...(change.tags ? { tags: [...change.tags] } : {}),
 });
@@ -219,7 +202,6 @@ const SaveDetailsDef = Html.component({
     alreadySaved: Schema.Boolean,
     cardId: Schema.String,
     i18n: I18n,
-    userId: Schema.String,
   }),
 });
 
@@ -313,14 +295,12 @@ export const SaveDetailsNoDeps = SaveDetailsDef.make({
       tagError: null,
       tagFocused: false,
       tagInput: "",
-    })
-      .run(LoadRecentTags.make({ userId: $.props.userId }))
-      .run(
-        LoadDetails.make({
-          alreadySaved: $.props.alreadySaved,
-          cardId: $.props.cardId,
-        })
-      ),
+    }).run(
+      LoadDetails.make({
+        alreadySaved: $.props.alreadySaved,
+        cardId: $.props.cardId,
+      })
+    ),
   update: ($, message) => {
     const props = $.props;
     const edited = (model: Model) => {
@@ -384,14 +364,15 @@ export const SaveDetailsNoDeps = SaveDetailsDef.make({
           )
         ),
       ClickedRetryLoad: () =>
-        $.set({ ...$.model, load: props.alreadySaved ? "loading" : "ready" })
-          .run(LoadRecentTags.make({ userId: props.userId }))
-          .run(
-            LoadDetails.make({
-              alreadySaved: props.alreadySaved,
-              cardId: props.cardId,
-            })
-          ),
+        $.set({
+          ...$.model,
+          load: props.alreadySaved ? "loading" : "ready",
+        }).run(
+          LoadDetails.make({
+            alreadySaved: props.alreadySaved,
+            cardId: props.cardId,
+          })
+        ),
       ClickedRetrySave: () => saved($.model),
       FailedLoadDetails: () =>
         $.set({ ...$.model, load: props.alreadySaved ? "error" : "ready" }),
@@ -426,7 +407,7 @@ export const SaveDetailsNoDeps = SaveDetailsDef.make({
           SaveDetailsEvents.KeptOpen()
         ),
       HidNoteSaved: () => $.set({ ...$.model, noteSaved: false }),
-      LoadedDetails: ({ card, libraryTags }) => {
+      LoadedDetails: ({ card, libraryTags, recentTags }) => {
         const fields: CardFields | null =
           card && ($.model.load !== "ready" || settled($.model)) ? card : null;
         return $.set({
@@ -436,10 +417,10 @@ export const SaveDetailsNoDeps = SaveDetailsDef.make({
             ? { confirmed: fields, current: fields, sent: fields }
             : {}),
           libraryTags,
+          recentTags,
           load: "ready",
         });
       },
-      LoadedRecentTags: ({ tags }) => $.set({ ...$.model, recentTags: tags }),
       MovedHighlight: ({ down }) => {
         const last = suggestionsOf($.model).length - 1;
         const index = $.model.highlighted;
@@ -701,7 +682,6 @@ export const SaveDetails = SaveDetailsNoDeps.pipe(
   Component.provide((_props: Props) =>
     Layer.mergeAll(
       LoadDetails.layer,
-      LoadRecentTags.layer,
       PatchCard.layer,
       PostDraft.layer.pipe(Layer.provide(SaveDetailsPort.layer))
     )

@@ -981,6 +981,10 @@ object V1Wire {
         val isArchived: Boolean,
         val isFavorited: Boolean,
         /**
+         * True while Teak is still working on this, so reading it again can bring something new.
+         */
+        val isProcessing: Boolean? = null,
+        /**
          * True while the card is pinned to the top of the library, at most 12 cards. Archiving or trashing a card unpins it.
          */
         val isPinned: Boolean? = null,
@@ -1187,6 +1191,10 @@ object V1Wire {
          * True while the card is pinned to the top of the library, at most 12 cards. Archiving or trashing a card unpins it.
          */
         val isPinned: Boolean? = null,
+        /**
+         * True while Teak is still working on this, so reading it again can bring something new.
+         */
+        val isProcessing: Boolean? = null,
         /**
          * True when one of the card's tags is `secret` or `hidden` (any case). Hidden cards are left out of every list and search unless the search names one of those tags, as `q=#secret`, `q=tag:hidden` or `tag=secret`. Getting the card by id, `/v1/cards/changes` and exports still include it. Read-only: change the tags to change it.
          */
@@ -1838,6 +1846,10 @@ object V1Wire {
     data class ExportJob(
         val id: String,
         val status: V1Wire.ExportJob.Status,
+        /**
+         * True while Teak is still working on this, so reading it again can bring something new.
+         */
+        val isProcessing: Boolean? = null,
         val stage: V1Wire.ExportJob.Stage? = null,
         val processedCount: Double? = null,
         val cardCount: Double? = null,
@@ -2034,6 +2046,10 @@ object V1Wire {
         val id: String,
         val folderId: String,
         val status: V1Wire.FolderRuleRun.Status,
+        /**
+         * True while Teak is still working on this, so reading it again can bring something new.
+         */
+        val isProcessing: Boolean? = null,
         val filedCount: Double,
         val taggedCount: Double,
         val changedCount: Double,
@@ -2190,6 +2206,10 @@ object V1Wire {
     @Serializable
     data class GetCardSimilarSummaryAnswer(
         val status: V1Wire.SimilarityStatus,
+        /**
+         * True while Teak is still working on this, so reading it again can bring something new.
+         */
+        val isProcessing: Boolean? = null,
         val title: String? = null,
     )
 
@@ -2280,6 +2300,10 @@ object V1Wire {
             val id: String,
             val mode: V1Wire.ImportMode,
             val status: V1Wire.GetLatestImportAnswer.Import.Status,
+            /**
+             * True while Teak is still working on this, so reading it again can bring something new.
+             */
+            val isProcessing: Boolean? = null,
             val phase: String,
             val fileName: String,
             val fileSize: Double,
@@ -2327,6 +2351,10 @@ object V1Wire {
     @Serializable
     data class GetLinkPasteAnswer(
         val status: V1Wire.GetLinkPasteAnswer.Status,
+        /**
+         * True while Teak is still working on this, so reading it again can bring something new.
+         */
+        val isProcessing: Boolean? = null,
         val total: Long,
         val processed: Long,
         val created: Long,
@@ -2445,6 +2473,10 @@ object V1Wire {
          * `running` while a new account's sample cards are added
          */
         val status: V1Wire.GetVaultSetupAnswer.Status,
+        /**
+         * True while Teak is still working on this, so reading it again can bring something new.
+         */
+        val isProcessing: Boolean? = null,
         /**
          * When the setup started (Unix ms); null once it's ready
          */
@@ -3709,6 +3741,10 @@ object V1Wire {
          */
         val to: String? = null,
         val status: V1Wire.TagOperationStatus,
+        /**
+         * True while Teak is still working on this, so reading it again can bring something new.
+         */
+        val isProcessing: Boolean? = null,
         val total: Double,
         val processed: Double,
         val changed: Double,
@@ -3748,6 +3784,10 @@ object V1Wire {
          */
         val to: String? = null,
         val status: V1Wire.TagOperationStatus,
+        /**
+         * True while Teak is still working on this, so reading it again can bring something new.
+         */
+        val isProcessing: Boolean? = null,
         val total: Double,
         val processed: Double,
         val changed: Double,
@@ -3794,6 +3834,10 @@ object V1Wire {
          * Lowercase tag names on cards outside Trash and Archive, including tags Teak added, with the number of cards that have each. Any name works as the `tag` filter on GET /v1/cards.
          */
         val items: List<V1Wire.TagSummary>,
+        /**
+         * The tags you put on cards last, newest first and as you typed them, at most 20. Tags Teak added are left out until you keep them.
+         */
+        val recent: List<String>? = null,
     )
 
     @Serializable
@@ -3939,6 +3983,10 @@ object V1Wire {
          */
         val isArchived: Boolean,
         val isFavorited: Boolean,
+        /**
+         * True while Teak is still working on this, so reading it again can bring something new.
+         */
+        val isProcessing: Boolean? = null,
         /**
          * True while the card is pinned to the top of the library, at most 12 cards. Archiving or trashing a card unpins it.
          */

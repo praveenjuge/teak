@@ -22,8 +22,7 @@ const favorite = Effect.fn("tools.favoriteCard")(function* (raw: unknown) {
     appUrl: updated.appUrl,
     cardId: updated.id,
     isFavorited: updated.isFavorited,
-    title:
-      updated.metadataTitle ?? (updated.content.slice(0, 80) || "Untitled"),
+    title: updated.title,
   };
 });
 

@@ -768,6 +768,10 @@
           "isFavorited": {
             "type": "boolean"
           },
+          "isProcessing": {
+            "type": "boolean",
+            "description": "True while Teak is still working on this, so reading it again can bring something new."
+          },
           "isPinned": {
             "type": "boolean",
             "description": "True while the card is pinned to the top of the library, at most 12 cards. Archiving or trashing a card unpins it."
@@ -1492,6 +1496,10 @@
           "isPinned": {
             "type": "boolean",
             "description": "True while the card is pinned to the top of the library, at most 12 cards. Archiving or trashing a card unpins it."
+          },
+          "isProcessing": {
+            "type": "boolean",
+            "description": "True while Teak is still working on this, so reading it again can bring something new."
           },
           "isHidden": {
             "type": "boolean",
@@ -2622,6 +2630,10 @@
               "failed"
             ]
           },
+          "isProcessing": {
+            "type": "boolean",
+            "description": "True while Teak is still working on this, so reading it again can bring something new."
+          },
           "total": {
             "type": "number",
             "description": "Cards carrying the tag when the change started (counted up to 10000)."
@@ -2714,6 +2726,10 @@
               "completed",
               "failed"
             ]
+          },
+          "isProcessing": {
+            "type": "boolean",
+            "description": "True while Teak is still working on this, so reading it again can bring something new."
           },
           "total": {
             "type": "number",
@@ -3251,6 +3267,10 @@
               "superseded"
             ]
           },
+          "isProcessing": {
+            "type": "boolean",
+            "description": "True while Teak is still working on this, so reading it again can bring something new."
+          },
           "filedCount": {
             "type": "number",
             "description": "Cards the run filed into the folder."
@@ -3570,6 +3590,10 @@
               "canceled",
               "expired"
             ]
+          },
+          "isProcessing": {
+            "type": "boolean",
+            "description": "True while Teak is still working on this, so reading it again can bring something new."
           },
           "stage": {
             "anyOf": [
@@ -4437,6 +4461,10 @@
           "isFavorited": {
             "type": "boolean"
           },
+          "isProcessing": {
+            "type": "boolean",
+            "description": "True while Teak is still working on this, so reading it again can bring something new."
+          },
           "isPinned": {
             "type": "boolean",
             "description": "True while the card is pinned to the top of the library, at most 12 cards. Archiving or trashing a card unpins it."
@@ -4795,6 +4823,13 @@
               "$ref": "#/components/schemas/TagSummary"
             },
             "description": "Lowercase tag names on cards outside Trash and Archive, including tags Teak added, with the number of cards that have each. Any name works as the `tag` filter on GET /v1/cards."
+          },
+          "recent": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The tags you put on cards last, newest first and as you typed them, at most 20. Tags Teak added are left out until you keep them."
           }
         },
         "required": [
@@ -9384,6 +9419,10 @@
                       ],
                       "description": "`running` while a new account's sample cards are added"
                     },
+                    "isProcessing": {
+                      "type": "boolean",
+                      "description": "True while Teak is still working on this, so reading it again can bring something new."
+                    },
                     "startedAt": {
                       "anyOf": [
                         {
@@ -10863,6 +10902,10 @@
                         "unavailable"
                       ]
                     },
+                    "isProcessing": {
+                      "type": "boolean",
+                      "description": "True while Teak is still working on this, so reading it again can bring something new."
+                    },
                     "title": {
                       "type": "string"
                     }
@@ -11389,6 +11432,10 @@
                         "stopped_at_limit"
                       ]
                     },
+                    "isProcessing": {
+                      "type": "boolean",
+                      "description": "True while Teak is still working on this, so reading it again can bring something new."
+                    },
                     "total": {
                       "type": "integer"
                     },
@@ -11760,6 +11807,10 @@
                                 "failed",
                                 "canceled"
                               ]
+                            },
+                            "isProcessing": {
+                              "type": "boolean",
+                              "description": "True while Teak is still working on this, so reading it again can bring something new."
                             },
                             "phase": {
                               "type": "string"
@@ -12774,7 +12825,7 @@
       },
       "post": {
         "operationId": "requestTagSummary",
-        "summary": "Ask Teak to count the tags again",
+        "summary": "Does nothing: older apps call it, and tags are always counted",
         "security": [
           {
             "session": []

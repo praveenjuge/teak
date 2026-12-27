@@ -1,5 +1,6 @@
 import { Effect } from "effect";
 import { type V1Reads, v1Json } from "../reads/v1/envelope";
+import { isJobProcessing } from "../reads/v1/isProcessing";
 import {
   getLatestTagOperation,
   getTagOperation,
@@ -18,6 +19,7 @@ export const serializeTagOperation = (operation: TagOperationSummary) => ({
   from: operation.from,
   to: operation.to ?? null,
   status: operation.status,
+  isProcessing: isJobProcessing(operation.status),
   total: operation.total,
   processed: operation.processed,
   changed: operation.changed,

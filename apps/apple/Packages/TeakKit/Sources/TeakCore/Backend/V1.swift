@@ -187,7 +187,6 @@ public enum V1 {
 
 
     public static let tagSummary = call(Req.getTagSummary()).map { $0.summary.map { TagSummary($0) } }
-    public static let requestTagSummary = write(Req.requestTagSummary())
     /// Every tag in the library with its card count, read right away (unlike the summary).
     public static let tags = call(Req.listTags()).map { $0.items.map { TagSummary.Item(name: $0.name, count: $0.count) } }
 

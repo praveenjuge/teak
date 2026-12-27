@@ -86,6 +86,7 @@ const sampleCard = {
   screenshotUrl: null,
   linkPreviewImageUrl: null,
   metadataTitle: "Teak",
+  title: "Teak",
   metadataDescription: "Personal knowledge hub",
 };
 

@@ -100,10 +100,6 @@ describe("isPatchCardPayload", () => {
     ["tags", { cardId: "abc123", tags: ["design"] }],
     ["a note", { cardId: "abc123", notes: "x".repeat(10_000) }],
     ["a cleared note", { cardId: "abc123", notes: null }],
-    [
-      "tags with the ones added",
-      { addedTags: ["Lamps"], cardId: "abc123", tags: ["design", "lamps"] },
-    ],
   ])("accepts %s", (_label, payload) => {
     expect(isPatchCardPayload(payload)).toBe(true);
   });
@@ -116,14 +112,6 @@ describe("isPatchCardPayload", () => {
     ["too many tags", { cardId: "abc", tags: new Array(101).fill("t") }],
     ["a huge note", { cardId: "abc", notes: "x".repeat(100_001) }],
     ["tags that aren't strings", { cardId: "abc", tags: [1] }],
-    [
-      "an added tag the change doesn't set",
-      { addedTags: ["other"], cardId: "abc", tags: ["design"] },
-    ],
-    [
-      "added tags without tags",
-      { addedTags: ["design"], cardId: "abc", notes: "x" },
-    ],
   ])("refuses %s", (_label, payload) => {
     expect(isPatchCardPayload(payload)).toBe(false);
   });
@@ -136,9 +124,10 @@ describe("loadSaveDetails", () => {
       { name: "design", count: 9 },
       { name: "art", count: 9 },
     ],
+    recent: ["Reading", "design"],
   });
 
-  test("offers the library's most used tags first", async () => {
+  test("offers the tags added last, and the library's most used first", async () => {
     const request = mock(async () => tags.clone());
     expect(
       await Effect.runPromise(
@@ -147,7 +136,11 @@ describe("loadSaveDetails", () => {
           { client: apiEffectClient(request) }
         )
       )
-    ).toEqual({ status: "ok", libraryTags: ["art", "design", "rare"] });
+    ).toEqual({
+      status: "ok",
+      libraryTags: ["art", "design", "rare"],
+      recentTags: ["Reading", "design"],
+    });
     expect(request).toHaveBeenCalledTimes(1);
   });
 
@@ -167,6 +160,7 @@ describe("loadSaveDetails", () => {
     ).toEqual({
       status: "ok",
       libraryTags: ["art", "design", "rare"],
+      recentTags: ["Reading", "design"],
       card: { notes: "", tags: ["design"] },
     });
   });

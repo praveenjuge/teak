@@ -31,8 +31,6 @@ interface FoldersRepository {
 interface TagsRepository {
     val summary: Flow<Result<TagSummary?>>
 
-    suspend fun requestSummary()
-
     suspend fun start(kind: TagOperationKind, from: String, to: String? = null): TagOperation
 
     fun operation(id: String): Flow<Result<TagOperation?>>
@@ -70,8 +68,6 @@ class DefaultFoldersRepository @Inject constructor(private val api: TeakApi) : F
 @Singleton
 class DefaultTagsRepository @Inject constructor(private val api: TeakApi) : TagsRepository {
     override val summary: Flow<Result<TagSummary?>> = api.subscribe(V1.getTagSummary())
-
-    override suspend fun requestSummary() = api.send(V1.requestTagSummary())
 
     override suspend fun start(kind: TagOperationKind, from: String, to: String?): TagOperation =
         api.send(V1.startTagOperation(kind, from, to?.trim()))

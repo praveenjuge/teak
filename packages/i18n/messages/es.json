@@ -1620,8 +1620,7 @@
       "noMatches": "No hay tarjetas que coincidan",
       "unreachable": "No se pudo conectar con Teak",
       "rateLimited": "Demasiadas búsquedas, vaya más despacio",
-      "cardType": "{type, select, text {texto} link {enlace} image {imagen} video {vídeo} audio {audio} document {documento} palette {paleta} quote {cita} other {{type}}}",
-      "untitled": "{type, select, text {Texto sin título} link {Enlace sin título} image {Imagen sin título} video {Vídeo sin título} audio {Audio sin título} document {Documento sin título} palette {Paleta sin título} quote {Cita sin título} other {{type} sin título}}"
+      "cardType": "{type, select, text {texto} link {enlace} image {imagen} video {vídeo} audio {audio} document {documento} palette {paleta} quote {cita} other {{type}}}"
     },
     "inline": {
       "idle": "Guardar en Teak",
@@ -1704,7 +1703,6 @@
       "title": "Etiquetas",
       "findTag": "Buscar una etiqueta",
       "loading": "Cargando etiquetas",
-      "loadFailed": "No se pudieron cargar sus etiquetas.",
       "noTags": "Aún no hay etiquetas",
       "noTagsDescription": "Aquí aparecen las etiquetas que añade a sus tarjetas y las que sugiere Teak.",
       "noMatches": "Ninguna etiqueta coincide con «{query}».",

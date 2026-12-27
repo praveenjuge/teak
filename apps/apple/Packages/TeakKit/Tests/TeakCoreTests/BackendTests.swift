@@ -28,7 +28,7 @@ private let trashCount = APIRequest<Count>("GET", "v1/trash/count")
 private struct Page: Decodable, Equatable {
     struct Item: Decodable, Equatable {
         let id: String
-        let processingStatus: [String: [String: String]]?
+        let isProcessing: Bool?
     }
 
     let items: [Item]
@@ -55,14 +55,14 @@ private struct Page: Decodable, Equatable {
         let reads = Counter()
         let transport = ScriptedTransport { _, _ -> (Int, Any) in
             reads.next() == 0
-                ? (200, ["items": [["id": "card_1", "processingStatus": ["ai": ["status": "pending"]]]]])
+                ? (200, ["items": [["id": "card_1", "isProcessing": true]]])
                 : (200, ["items": [["id": "card_1"]]])
         }
         let backend = try await signedInBackend(transport, pollInterval: .milliseconds(20))
         var view = backend.subscribe(APIRequest<Page>("GET", "v1/cards")).makeAsyncIterator()
 
         _ = try await view.next()
-        #expect(try await view.next() == Page(items: [.init(id: "card_1", processingStatus: nil)]))
+        #expect(try await view.next() == Page(items: [.init(id: "card_1", isProcessing: nil)]))
         let settled = transport.count
         try await Task.sleep(for: .milliseconds(150))
         #expect(transport.count == settled, "nothing left to watch, so it waits to be asked")
@@ -181,14 +181,11 @@ private struct Page: Decodable, Equatable {
 
     @Test func readsWorkInProgressTheWayTheWebDoes() {
         func holds(_ json: String) -> Bool { WorkInProgress.holds(Data(json.utf8)) }
-        #expect(holds(#"{"processingStatus":{"ai":{"status":"pending"}}}"#))
-        #expect(holds(#"{"processingStatus":{"archive":{"status":"in_progress"}}}"#))
-        #expect(!holds(#"{"processingStatus":{"ai":{"status":"completed"}}}"#))
-        #expect(holds(#"{"items":[{"id":"a"},{"id":"b","processingStatus":{"ai":{"status":"pending"}}}]}"#))
-        #expect(holds(#"[{"items":[]},{"items":[{"processingStatus":{"ai":{"status":"in_progress"}}}]}]"#))
-        #expect(holds(#"{"job":{"status":"running"},"canStartNew":false}"#))
-        #expect(holds(#"{"summary":{"items":[],"isRefreshing":true}}"#))
-        #expect(!holds(#"{"summary":{"items":[],"isRefreshing":false}}"#))
+        #expect(holds(#"{"id":"a","isProcessing":true}"#))
+        #expect(!holds(#"{"id":"a","isProcessing":false}"#))
+        #expect(holds(#"{"items":[{"id":"a"},{"id":"b","isProcessing":true}]}"#))
+        #expect(holds(#"[{"items":[]},{"items":[{"isProcessing":true}]}]"#))
+        #expect(holds(#"{"job":{"status":"running","isProcessing":true},"canStartNew":false}"#))
         #expect(!holds("null"))
     }
 }
