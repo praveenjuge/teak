@@ -22,6 +22,7 @@ import {
   tagCardRange,
   takeRange,
 } from "../../search/lists";
+import type { MaybeMeaning } from "../../search/meaning";
 import { type KeyedRange, pageKeyed } from "../../search/paging";
 import { cards, folderCards } from "../../vault/schema";
 import { and, eq, type Fragment, gte, isNull, lte } from "../../vault/sqlExpr";
@@ -334,13 +335,20 @@ export const pinnedCards = (
   );
 
 export interface CardsPage {
-  items: CardDoc[];
+  items: MaybeMeaning[];
   pageInfo: { hasMore: boolean; nextCursor: string | null };
+  /** On a search with words: whether any card holds them all. */
+  wordsMatched?: boolean;
 }
 
-const page = (items: CardDoc[], nextCursor: string | null): CardsPage => ({
+const page = (
+  items: MaybeMeaning[],
+  nextCursor: string | null,
+  wordsMatched?: boolean
+): CardsPage => ({
   items,
   pageInfo: { nextCursor, hasMore: nextCursor !== null },
+  ...(wordsMatched === undefined ? {} : { wordsMatched }),
 });
 
 const relevancePage = Effect.fnUntraced(function* (
@@ -378,7 +386,8 @@ const relevancePage = Effect.fnUntraced(function* (
     ordered.slice(offset, offset + args.limit),
     hasMore
       ? encodeCursor({ mode: "relevance", offset: offset + args.limit, ranked })
-      : null
+      : null,
+    result.wordsMatched
   );
 });
 
@@ -409,8 +418,9 @@ export const searchPage = Effect.fnUntraced(function* (
     });
   }
   const anchor = cursor.mode === "match" ? cursor.anchor : undefined;
-  let items: CardDoc[];
+  let items: MaybeMeaning[];
   let hasMore: boolean;
+  let wordsMatched: boolean | undefined;
   if (options.searchQuery || options.ocrTexts || options.similarity) {
     const result = yield* searchCardsByQuery(ctx, options);
     const remaining = anchor
@@ -418,6 +428,7 @@ export const searchPage = Effect.fnUntraced(function* (
       : result.cards;
     items = remaining.slice(0, limit);
     hasMore = remaining.length > limit;
+    wordsMatched = result.wordsMatched;
     if (!(hasMore || args.hasCursor) && result.hitScanBudget) {
       return yield* Effect.fail(searchTooBroad());
     }
@@ -431,7 +442,8 @@ export const searchPage = Effect.fnUntraced(function* (
     items,
     hasMore && last
       ? encodeCursor({ mode: "match", anchor: matchAnchorOf(last) })
-      : null
+      : null,
+    wordsMatched
   );
 });
 

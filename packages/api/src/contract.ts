@@ -673,6 +673,14 @@ export const CARD_LIST_PARAMS = {
     kind: "timestamp",
     doc: "Saved at or before this time (Unix ms), by savedAt",
   },
+  date: {
+    kind: "text",
+    doc: "When cards were saved, in words: today, last week, june 2024, 2024-06-05, or two with to between; read in timeZone",
+  },
+  timeZone: {
+    kind: "text",
+    doc: "The caller's IANA time zone, such as Europe/Paris (UTC without it). Without a date it also reads one at the start or end of q, such as figma last week",
+  },
   limit: {
     kind: "integer",
     min: 1,

@@ -1918,7 +1918,7 @@
           },
           "matchedByMeaning": {
             "type": "boolean",
-            "description": "True on a search's card that matched by meaning only, not by its words. Only the Teak apps' library list (`GET /v1/cards/library`) sets it."
+            "description": "True on a search's card that matched by meaning only, not by its words. Left out on every other card."
           },
           "highlightMatch": {
             "type": "object",
@@ -2353,6 +2353,13 @@
           "relevanceRanked": {
             "type": "boolean",
             "description": "With `q` and `sort=relevance`: whether the search's top results are ordered by how well they match. `false` when scoring was slow, failed, rate-limited, or AI is turned off for the account; the results then keep the search order."
+          },
+          "understood": {
+            "$ref": "#/components/schemas/SearchUnderstood"
+          },
+          "didYouMean": {
+            "type": "string",
+            "description": "On a search's first page, when no card holds all its words: the same search with misspelled words corrected from the person's own library. Only a search that finds cards is suggested."
           }
         },
         "required": [
@@ -5224,6 +5231,24 @@
             "description": "Only cards saved at or before this time (Unix ms), by `savedAt`.",
             "schema": {
               "type": "number"
+            }
+          },
+          {
+            "in": "query",
+            "name": "date",
+            "required": false,
+            "description": "When cards were saved, in English words: `today`, `yesterday`, `last week`, `monday`, `this month`, `june 2024`, `2024`, `2024-06-05`, or two of them with `to` between. Read by the calendar of `timeZone`; weeks start on Sunday. `createdAfter` or `createdBefore` sent too replaces its start or end. Words Teak can't read return `400 INVALID_INPUT`.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "timeZone",
+            "required": false,
+            "description": "The caller's IANA time zone, such as `Europe/Paris`, for the words in `date`; UTC without it. Sent without a date, it also lets `q` hold one at its start or end: `figma last week` finds `figma` among cards saved last week. The answer's `understood` says what was read as a date.",
+            "schema": {
+              "type": "string"
             }
           },
           {

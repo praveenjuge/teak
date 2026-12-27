@@ -126,6 +126,7 @@ A manual folder can have [rules](/docs/features#folder-rules): `teak folders rul
 | `--folder <folder>` | One folder, by name or ID |
 | `--style`, `--hue`, `--hex` | Visual style (`minimal`), color family (`blue`) or exact color (`#112233`). Repeatable. |
 | `--date <phrase>` | When it was saved: `today`, `last week`, `march 2026`, `2026-01-01 to 2026-02-01` |
+| `--time-zone <zone>` | The time zone `--date` is read in, such as `Europe/Paris`. This computer's without it. A date at the start or end of a search works too: `teak search "figma last week"` |
 | `--created-after` / `--created-before` | A date (`2026-01-01`, midnight UTC), a date and time (`2026-01-01T09:30:00Z`), an age (`30m`, `2h`, `3d`, `1w`) or a millisecond timestamp |
 | `--mode hybrid\|keyword\|semantic` | Words and meaning (default), words only, or meaning only |
 | `--sort newest\|oldest\|relevance\|shuffle\|title\|site\|updated\|opened` | Order. `relevance` (Best match) prints `relevance: unranked` when it couldn't score; `title` is A–Z, `site` groups by website, `opened` lists cards last opened in a Teak app first |
@@ -141,6 +142,8 @@ teak search '(site:github.com OR site:gitlab.com) -is:archived'
 teak search -- -tag:old
 teak similar <card-id> --type link
 ```
+
+A search that finds nothing may print `Did you mean: …` to stderr.
 
 `teak similar <id>` (or `--similar-to <id>` on any listing) lists the cards closest in meaning to a card.
 

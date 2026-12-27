@@ -226,60 +226,54 @@
   "queries": [
    {
     "sent": {
-     "sort": "shuffle",
-     "shuffleSeed": 6,
-     "favorited": false
+     "shuffleSeed": 2139936221,
+     "folder": "",
+     "archived": "exclude"
     },
     "items": [
      [
-      "sort",
-      "shuffle"
-     ],
-     [
       "shuffleSeed",
-      "6"
+      "2139936221"
      ],
      [
-      "favorited",
-      "false"
+      "folder",
+      ""
+     ],
+     [
+      "archived",
+      "exclude"
      ]
     ]
    },
    {
     "sent": {
-     "shuffleSeed": 6,
-     "favorited": false,
-     "sort": "shuffle"
+     "similarTo": "",
+     "archived": "only",
+     "timeZone": "$>"
     },
     "items": [
      [
-      "sort",
-      "shuffle"
+      "similarTo",
+      ""
      ],
      [
-      "shuffleSeed",
-      "6"
+      "archived",
+      "only"
      ],
      [
-      "favorited",
-      "false"
+      "timeZone",
+      "$>"
      ]
     ]
    },
    {
     "sent": {
-     "createdBefore": 0,
-     "limit": 7,
-     "hex": []
+     "mode": "hybrid"
     },
     "items": [
      [
-      "limit",
-      "7"
-     ],
-     [
-      "createdBefore",
-      "0"
+      "mode",
+      "hybrid"
      ]
     ]
    }
@@ -5417,17 +5411,65 @@
      "items": [],
      "pageInfo": {
       "hasMore": true,
-      "nextCursor": ""
+      "nextCursor": "\n"
      },
-     "relevanceRanked": false
+     "understood": {
+      "words": [
+       "",
+       "y(L",
+       ""
+      ],
+      "phrases": [],
+      "filters": [
+       {
+        "key": "0",
+        "value": "\u0000",
+        "query": "Jxb"
+       },
+       {
+        "key": "G",
+        "value": "",
+        "query": ""
+       },
+       {
+        "key": "\n",
+        "value": "mrH",
+        "query": "Fz"
+       }
+      ]
+     }
     },
     "kept": {
      "items": [],
      "pageInfo": {
       "hasMore": true,
-      "nextCursor": ""
+      "nextCursor": "\n"
      },
-     "relevanceRanked": false
+     "understood": {
+      "words": [
+       "",
+       "y(L",
+       ""
+      ],
+      "phrases": [],
+      "filters": [
+       {
+        "key": "0",
+        "value": "\u0000",
+        "query": "Jxb"
+       },
+       {
+        "key": "G",
+        "value": "",
+        "query": ""
+       },
+       {
+        "key": "\n",
+        "value": "mrH",
+        "query": "Fz"
+       }
+      ]
+     }
     }
    },
    {
@@ -5436,13 +5478,15 @@
      "pageInfo": {
       "hasMore": true,
       "nextCursor": null
-     }
+     },
+     "similarity": "ok"
     },
     "kept": {
      "items": [],
      "pageInfo": {
       "hasMore": true
-     }
+     },
+     "similarity": "ok"
     }
    }
   ],

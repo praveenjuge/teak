@@ -769,7 +769,8 @@
         "noMatches": "No hay tarjetas que coincidan",
         "noResults": "No hay resultados para «{query}»",
         "noCardsFrom": "No hay tarjetas de esa fecha.",
-        "checkSpelling": "Revise la ortografía o pruebe con otra búsqueda."
+        "checkSpelling": "Revise la ortografía o pruebe con otra búsqueda.",
+        "didYouMean": "¿Quiso decir «{suggestion}»?"
       }
     },
     "search": {

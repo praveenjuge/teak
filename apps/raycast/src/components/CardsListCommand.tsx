@@ -39,6 +39,7 @@ import {
 import {
   applyArchivedFilter,
   applySortFilter,
+  applySuggestion,
   applyTagFilter,
   applyTrashedFilter,
   applyTypeFilter,
@@ -199,6 +200,7 @@ function CardsList({
   }
   const { items, nextCursor } = shown;
   const similarity = shown.answer?.similarity;
+  const suggestion = shown.answer?.didYouMean;
   const setItems = useCallback(
     (update: (previous: RaycastCard[]) => RaycastCard[]) =>
       setShown((previous) => ({ ...previous, items: update(previous.items) })),
@@ -410,6 +412,9 @@ function CardsList({
       title: "No similar cards",
     };
   }
+  if (suggestion) {
+    empty = { ...empty, description: `Did you mean "${suggestion}"?` };
+  }
   if (showHiddenCardsHint) {
     empty = { ...empty, description: HIDDEN_CARDS_HINT };
   }
@@ -435,6 +440,17 @@ function CardsList({
               setQuery((previous) => applyTrashedFilter(previous, undefined))
             }
             title="Leave Trash"
+          />
+        ) : null}
+        {suggestion ? (
+          <Action
+            icon={Icon.MagnifyingGlass}
+            onAction={() =>
+              setQuery((previous) =>
+                applySuggestion(previous, requestInput.query ?? "", suggestion),
+              )
+            }
+            title={`Search for "${suggestion}"`}
           />
         ) : null}
         {archivedView && !inTrash ? (

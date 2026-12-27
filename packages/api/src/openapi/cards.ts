@@ -174,6 +174,20 @@ export const cardOperations = {
             "Only cards saved at or before this time (Unix ms), by `savedAt`.",
         })
       ),
+      date: Schema.optionalKey(
+        Schema.String.annotate({
+          queryReading: TEXT,
+          description:
+            "When cards were saved, in English words: `today`, `yesterday`, `last week`, `monday`, `this month`, `june 2024`, `2024`, `2024-06-05`, or two of them with `to` between. Read by the calendar of `timeZone`; weeks start on Sunday. `createdAfter` or `createdBefore` sent too replaces its start or end. Words Teak can't read return `400 INVALID_INPUT`.",
+        })
+      ),
+      timeZone: Schema.optionalKey(
+        Schema.String.annotate({
+          queryReading: TEXT,
+          description:
+            "The caller's IANA time zone, such as `Europe/Paris`, for the words in `date`; UTC without it. Sent without a date, it also lets `q` hold one at its start or end: `figma last week` finds `figma` among cards saved last week. The answer's `understood` says what was read as a date.",
+        })
+      ),
       include: Schema.optionalKey(
         Schema.String.annotate({
           description: "Comma-separated values: content, metadata, processing",

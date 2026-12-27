@@ -41,7 +41,7 @@ import { gridView, reportFirstGridPage } from "@/lib/gridTiming";
 import { translationsAtom } from "@/lib/i18n";
 import type { LibraryArgs } from "@/lib/librarySearch";
 import type { LibraryView } from "@/lib/libraryViews";
-import { searchNoteText, spellingFor } from "@/lib/noResults";
+import { searchNoteText } from "@/lib/noResults";
 import { gridCardsQueryArgs, showsPinnedStrip } from "@/lib/pinnedCards";
 import {
   cardQueries,
@@ -50,7 +50,6 @@ import {
   libraryCards,
 } from "@/lib/queries/cards";
 import { folderQueries } from "@/lib/queries/folders";
-import { tagQueries } from "@/lib/queries/tags";
 import { fire } from "@/lib/scoped";
 import { reportSearch } from "@/lib/searchAnalytics";
 import { meaningAtom, rankingAtom } from "@/lib/searchRequests";
@@ -83,7 +82,6 @@ const NO_CARDS: readonly ClientCard[] = [];
 
 const foldersAtom = queryAtom(folderQueries.list());
 const pinnedAtom = queryAtom(cardQueries.pinned());
-const tagsAtom = queryAtom(tagQueries.summary({}));
 const folderOf = Atom.family((folderId: string) =>
   queryAtom(folderQueries.folder({ folderId }))
 );
@@ -246,6 +244,7 @@ export const makeLibraryPage = (
     return {
       answered: Boolean(data),
       cards: shown ? libraryCards(shown) : NO_CARDS,
+      didYouMean: data?.pages[0]?.didYouMean ?? null,
       failure,
       hasMore: Boolean(
         data && hasPageAfter(options as never, data as InfiniteData<unknown>)
@@ -367,12 +366,7 @@ export const makeLibraryPage = (
           : null,
       query: searchTerms,
       suggestion:
-        foundNothing && searchTerms !== ""
-          ? spellingFor(searchTerms, store, {
-              folders: dataOf(get(foldersAtom))?.map(({ name }) => name),
-              tags: dataOf(get(tagsAtom))?.items,
-            })
-          : null,
+        foundNothing && searchTerms !== "" ? get(listAtom).didYouMean : null,
       todo: Boolean(
         parseSearchQuery(query).todo ||
           parseSearchQuery(get(smartQueryAtom) ?? "").todo

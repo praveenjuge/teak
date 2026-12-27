@@ -30,6 +30,7 @@ import {
 } from "./documentSearch";
 import type { VisualFilterState } from "./filters";
 import { type CardSearchDocument, SEARCH_INDEX_RESULT_LIMIT } from "./fts";
+import { type MaybeMeaning, markMeaning } from "./meaning";
 import type { searchCardsPaginatedArgs } from "./paginated";
 import type { ResolvedSearch } from "./planner";
 
@@ -41,20 +42,14 @@ export interface SearchPage {
   continueCursor: string | null;
   isDone: boolean;
   page: CardWithUrls[];
+  /** On a search with words: whether any card holds them all. */
+  wordsMatched?: boolean;
 }
-
-export type MaybeMeaning = CardDoc & { matchedByMeaning?: true };
 
 const SEARCH_PAGE_CANDIDATE_LIMIT = 401;
 
 export const offsetCursor = (isDone: boolean, next: number) =>
   isDone ? null : encodePageCursor({ offset: next });
-
-const withMeaning = (
-  card: CardDoc,
-  matchedByMeaning: ReadonlySet<string>
-): MaybeMeaning =>
-  matchedByMeaning.has(card._id) ? { ...card, matchedByMeaning: true } : card;
 
 export interface SearchPageInput {
   args: typeof searchCardsPaginatedArgs.Type;
@@ -110,7 +105,8 @@ export const searchPage = Effect.fn("search.searchPage")(function* (
   const relevanceText = sort === "relevance" ? semanticQueryText(parsed) : "";
   const pageOf = Effect.fnUntraced(function* (
     ordered: SearchCandidate[],
-    matchedByMeaning: ReadonlySet<string>
+    matchedByMeaning: ReadonlySet<string>,
+    wordsMatched: boolean
   ) {
     const slice = ordered.slice(offset, offset + pageSize);
     const loaded = yield* loadCardMap(
@@ -119,11 +115,14 @@ export const searchPage = Effect.fn("search.searchPage")(function* (
     );
     const page = slice.flatMap((candidate) => {
       const card = candidate.card ?? loaded.get(candidate.cardId);
-      return card ? [withMeaning(card, matchedByMeaning)] : [];
+      return card ? [card] : [];
     });
     const isDone = ordered.length <= offset + pageSize;
     const answer: SearchPage = {
-      page: yield* input.finishPage(page),
+      page: yield* input.finishPage(
+        yield* markMeaning(ctx, page, matchedByMeaning, resolved.matchesWords)
+      ),
+      wordsMatched,
       isDone,
       continueCursor: offsetCursor(isDone, offset + pageSize),
     };
@@ -171,6 +170,9 @@ export const searchPage = Effect.fn("search.searchPage")(function* (
     const matched = candidates
       .filter(keeps)
       .slice(0, SEARCH_PAGE_CANDIDATE_LIMIT);
+    const wordsMatched = matched.some((candidate) =>
+      resolved.matchesWords(candidate.searchableText)
+    );
     let ordered = matched;
     const matchedByMeaning = new Set<string>();
     if (ranking) {
@@ -187,11 +189,7 @@ export const searchPage = Effect.fn("search.searchPage")(function* (
             keywordMatches.has(cardId) || meaningMatches.has(cardId),
           set: (cardId, card) => meaningMatches.set(cardId, card),
         },
-        semanticOptions(
-          matched.some((candidate) =>
-            resolved.matchesWords(candidate.searchableText)
-          )
-        )
+        semanticOptions(wordsMatched)
       );
       for (const match of semantic) {
         const keywordMatch = keywordMatches.get(match.cardId);
@@ -227,7 +225,7 @@ export const searchPage = Effect.fn("search.searchPage")(function* (
         compareCardsBySavedAt(asSaved(left), asSaved(right), sort)
       );
     }
-    return yield* pageOf(ordered, matchedByMeaning);
+    return yield* pageOf(ordered, matchedByMeaning, wordsMatched);
   }
 
   const searchTexts = new Map<string, string>();
@@ -268,21 +266,22 @@ export const searchPage = Effect.fn("search.searchPage")(function* (
 
   let filteredResults = uniqueResults;
   const matchedByMeaning = new Set<string>();
+  const holdsEveryWord = (card: CardDoc) =>
+    resolved.matchesWords(
+      searchTexts.get(card._id) ?? buildCardSearchText(card)
+    );
+  const wordsMatched = uniqueResults.some(holdsEveryWord);
   if (ranking) {
     const cardsById = new Map<string, CardDoc>(
       uniqueResults.map((card) => [card._id, card] as const)
     );
     const keywordMatches = new Set<string>(cardsById.keys());
-    const holdsEveryWord = (card: CardDoc) =>
-      resolved.matchesWords(
-        searchTexts.get(card._id) ?? buildCardSearchText(card)
-      );
     const { matches: semantic, minScore } = yield* loadSemanticMatches(
       ctx,
       searchArgs,
       ranking,
       cardsById,
-      semanticOptions(uniqueResults.some(holdsEveryWord))
+      semanticOptions(wordsMatched)
     );
     for (const match of semantic) {
       const keywordMatch = keywordMatches.has(match.cardId)
@@ -321,10 +320,14 @@ export const searchPage = Effect.fn("search.searchPage")(function* (
   const isDone = sorted.length <= offset + pageSize;
   const answer: SearchPage = {
     page: yield* input.finishPage(
-      sorted
-        .slice(offset, offset + pageSize)
-        .map((card) => withMeaning(card, matchedByMeaning))
+      yield* markMeaning(
+        ctx,
+        sorted.slice(offset, offset + pageSize),
+        matchedByMeaning,
+        resolved.matchesWords
+      )
     ),
+    wordsMatched,
     isDone,
     continueCursor: offsetCursor(isDone, offset + pageSize),
   };

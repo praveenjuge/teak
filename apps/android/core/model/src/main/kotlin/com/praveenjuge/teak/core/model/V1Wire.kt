@@ -1274,7 +1274,7 @@ object V1Wire {
          */
         val contentIsExcerpt: Boolean? = null,
         /**
-         * True on a search's card that matched by meaning only, not by its words. Only the Teak apps' library list (`GET /v1/cards/library`) sets it.
+         * True on a search's card that matched by meaning only, not by its words. Left out on every other card.
          */
         val matchedByMeaning: Boolean? = null,
         /**
@@ -1383,6 +1383,11 @@ object V1Wire {
          * With `q` and `sort=relevance`: whether the search's top results are ordered by how well they match. `false` when scoring was slow, failed, rate-limited, or AI is turned off for the account; the results then keep the search order.
          */
         val relevanceRanked: Boolean? = null,
+        val understood: V1Wire.SearchUnderstood? = null,
+        /**
+         * On a search's first page, when no card holds all its words: the same search with misspelled words corrected from the person's own library. Only a search that finds cards is suggested.
+         */
+        val didYouMean: String? = null,
     )
 
     @Serializable
@@ -2834,6 +2839,14 @@ object V1Wire {
         val createdAfter: Double? = null,
         val createdBefore: Double? = null,
         /**
+         * When cards were saved, in English words: `today`, `yesterday`, `last week`, `monday`, `this month`, `june 2024`, `2024`, `2024-06-05`, or two of them with `to` between. Read by the calendar of `timeZone`; weeks start on Sunday. `createdAfter` or `createdBefore` sent too replaces its start or end. Words Teak can't read return `400 INVALID_INPUT`.
+         */
+        val date: String? = null,
+        /**
+         * The caller's IANA time zone, such as `Europe/Paris`, for the words in `date`; UTC without it. Sent without a date, it also lets `q` hold one at its start or end: `figma last week` finds `figma` among cards saved last week. The answer's `understood` says what was read as a date.
+         */
+        val timeZone: String? = null,
+        /**
          * Comma-separated values: content, metadata, processing
          */
         val include: String? = null,
@@ -2860,6 +2873,8 @@ object V1Wire {
                 hex?.forEach { add("hex" to it) }
                 createdAfter?.let { add("createdAfter" to V1Wire.queryNumber(it)) }
                 createdBefore?.let { add("createdBefore" to V1Wire.queryNumber(it)) }
+                date?.let { add("date" to it) }
+                timeZone?.let { add("timeZone" to it) }
                 include?.let { add("include" to it) }
             }
 
@@ -3445,6 +3460,54 @@ object V1Wire {
             /** The entry for a JSON string, or [Unknown]. */
             fun of(value: String): SearchMode = entries.firstOrNull { it != Unknown && it.value == value } ?: Unknown
         }
+    }
+
+    /**
+     * With `q` or `date`: how Teak read the search, ready to show as filters.
+     */
+    @Serializable
+    data class SearchUnderstood(
+        /**
+         * The words left to search for
+         */
+        val words: List<String>,
+        /**
+         * The quoted phrases, without their quotes
+         */
+        val phrases: List<String>,
+        val filters: List<V1Wire.SearchUnderstood.Filter>,
+        val date: V1Wire.SearchUnderstood.Date? = null,
+    ) {
+        @Serializable
+        data class Date(
+            /**
+             * The words it was read from, such as `last week`
+             */
+            val words: String,
+            /**
+             * The date in English, such as `Last Week` or `Jun 2024`
+             */
+            val label: String,
+            val start: Double,
+            val end: Double,
+        )
+
+        @Serializable
+        data class Filter(
+            /**
+             * What it filters by: a qualifier (`tag`, `type`, `is`, `site`, `folder`, `price`, `text`, `like`, `mood`), `words` for words left out, or `any` for a group such as `a OR b`. More may be added.
+             */
+            val key: String,
+            val value: String,
+            /**
+             * The filter as `q` writes it, such as `-tag:old`
+             */
+            val query: String,
+            /**
+             * The filter leaves these cards out
+             */
+            val excluded: Boolean? = null,
+        )
     }
 
     @Serializable

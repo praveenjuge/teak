@@ -451,6 +451,7 @@ internal object Catalog {
         "native.filters.empty.archiveMessage" to R.string.native_filters_empty_archiveMessage,
         "native.filters.empty.archiveTitle" to R.string.native_filters_empty_archiveTitle,
         "native.filters.empty.checkSpelling" to R.string.native_filters_empty_checkSpelling,
+        "native.filters.empty.didYouMean" to R.string.native_filters_empty_didYouMean,
         "native.filters.empty.filtersMessage" to R.string.native_filters_empty_filtersMessage,
         "native.filters.empty.folderMessage" to R.string.native_filters_empty_folderMessage,
         "native.filters.empty.folderTitle" to R.string.native_filters_empty_folderTitle,

@@ -156,11 +156,14 @@ public struct CardPage: Sendable {
     public let nextCursor: String?
     /// With `like:` or `mood:`: `ok`, `pending` while the card is still being read, or `unavailable`.
     public let similarity: String?
+    /// When no card holds the search's words: the search with its spelling corrected.
+    public let didYouMean: String?
 
-    public init(items: [CardSummary], nextCursor: String?, similarity: String? = nil) {
+    public init(items: [CardSummary], nextCursor: String?, similarity: String? = nil, didYouMean: String? = nil) {
         self.items = items
         self.nextCursor = nextCursor
         self.similarity = similarity
+        self.didYouMean = didYouMean
     }
 
     public var isDone: Bool { nextCursor == nil }

@@ -166,6 +166,14 @@ describe("newer card fields", () => {
     ).toThrow(RaycastApiError);
   });
 
+  test("keeps the spelling the API suggests", () => {
+    const page = { items: [], pageInfo: { hasMore: false, nextCursor: null } };
+    expect(
+      parseCardsPageResponse({ ...page, didYouMean: "kestrel" }).didYouMean,
+    ).toBe("kestrel");
+    expect(parseCardsPageResponse(page).didYouMean).toBeUndefined();
+  });
+
   test("keeps the similarity status of a page of similar cards", () => {
     const page = parseCardsPageResponse({
       items: [],

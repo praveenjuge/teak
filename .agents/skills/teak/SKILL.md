@@ -102,7 +102,7 @@ Base URL `https://teakvault.com/api`, with `Authorization: Bearer <OAuth access 
 
 ```text
 GET    /v1/me                         plan and card usage
-GET    /v1/cards                      q, type, tag, favorited, trashed, archived, folder, style, hue, hex, createdAfter, createdBefore, sort, shuffleSeed, include
+GET    /v1/cards                      q, type, tag, favorited, trashed, archived, folder, style, hue, hex, createdAfter, createdBefore, date (words, with timeZone), sort, shuffleSeed, include
 POST   /v1/cards
 GET    /v1/cards/duplicate?url=       check before saving a link
 GET    /v1/cards/:cardId              also /content, /highlights

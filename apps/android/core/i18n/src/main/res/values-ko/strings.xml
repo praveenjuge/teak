@@ -526,6 +526,7 @@
     <string name="native_filters_empty_archiveMessage">카드를 보관하면 라이브러리에서 숨겨집니다.</string>
     <string name="native_filters_empty_archiveTitle">보관된 카드가 없습니다</string>
     <string name="native_filters_empty_checkSpelling">철자를 확인하거나 다른 검색어로 검색해 보세요.</string>
+    <string name="native_filters_empty_didYouMean">“%1$s”을(를) 찾으셨나요?</string>
     <string name="native_filters_empty_filtersMessage">다른 필터를 사용해 보세요.</string>
     <string name="native_filters_empty_folderMessage">이 폴더에 아직 카드가 없습니다.</string>
     <string name="native_filters_empty_folderTitle">빈 폴더</string>

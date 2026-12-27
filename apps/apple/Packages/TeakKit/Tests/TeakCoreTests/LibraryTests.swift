@@ -260,6 +260,14 @@ struct TimeSearchRows: Decodable, Sendable {
         #expect(SearchTokens.suggestions(for: "ty").map(\.value) == ["type:"])
     }
 
+    @Test func aSuggestionCorrectsTypedWordsAndTokens() {
+        let query = LibraryQuery(text: "nestng last week", tokens: [SearchTokens.classify("kestral"), SearchTokens.tag("birds")])
+        #expect(query.searchText() == "kestral tag:birds nestng")
+        let next = query.respelled("kestrel tag:birds nesting")
+        #expect(next.text == "nesting last week")
+        #expect(next.tokens.map(\.value) == ["kestrel", "birds"])
+    }
+
     @Test func titlesAndEmptyStatesFollowTheQuery() {
         #expect(LibraryQuery(tokens: [SearchTokens.classify("retro")]).title == "Filtered")
         #expect(LibraryQuery(tokens: [SearchTokens.classify("favs")]).title == "Favorites")

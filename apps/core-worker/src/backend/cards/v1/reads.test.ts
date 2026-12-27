@@ -179,6 +179,47 @@ describe("GET /v1/cards", () => {
       })
   );
 
+  it.live("says how it read the search", () =>
+    Effect.gen(function* () {
+      const found = yield* v1("/v1/cards?q=tomato%20tag:recipes%20-basil");
+      expect(found.body.understood).toEqual({
+        words: ["tomato"],
+        phrases: [],
+        filters: [
+          { key: "tag", value: "recipes", query: "tag:recipes" },
+          { key: "words", value: "basil", query: "-basil", excluded: true },
+        ],
+      });
+      const dated = yield* v1(
+        "/v1/cards?q=tomato%20january%201970&timeZone=UTC&mode=keyword"
+      );
+      expect(ids(dated.body)).toEqual([soup._id]);
+      expect(dated.body.understood.date).toMatchObject({
+        words: "january 1970",
+        start: 0,
+      });
+      expect((yield* v1("/v1/cards")).body.understood).toBeUndefined();
+    })
+  );
+
+  it.live("suggests the spelling that finds cards, never a hidden one's", () =>
+    Effect.gen(function* () {
+      const typo = yield* v1("/v1/cards?q=tomatto%20tag:recipes&mode=keyword");
+      expect(ids(typo.body)).toEqual([]);
+      expect(typo.body.didYouMean).toBe("tomato tag:recipes");
+      const dated = yield* v1(
+        "/v1/cards?q=tomatto%20yesterday%20to%20today&timeZone=UTC"
+      );
+      expect(dated.body.didYouMean).toBeUndefined();
+      const filtered = yield* v1("/v1/cards?q=tomatto%20type:image");
+      expect(filtered.body.didYouMean).toBeUndefined();
+      const secret = yield* v1("/v1/cards?q=secrte");
+      expect(secret.body.didYouMean).toBeUndefined();
+      const right = yield* v1("/v1/cards?q=tomato");
+      expect(right.body.didYouMean).toBeUndefined();
+    })
+  );
+
   it.live("titles each card as the apps show it, with its text's start", () =>
     Effect.gen(function* () {
       const listed = (yield* v1("/v1/cards")).body.items as Record<

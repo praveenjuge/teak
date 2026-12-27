@@ -245,6 +245,7 @@
       "trash": "La papelera está vacía.",
       "cards": "No hay tarjetas."
     },
+    "didYouMean": "¿Quiso decir {suggestion}?",
     "stoppedAt": "Se detuvo en {count, plural, one {# tarjeta} other {# tarjetas}}; la lista continúa.",
     "similar": {
       "pending": "Teak aún está analizando esta tarjeta. Vuelva a intentarlo en un momento.",
@@ -317,8 +318,10 @@
       "invalid": "un color de paleta debe ser un código hex como #FF5500"
     },
     "date": {
-      "invalid": "date debe ser una expresión como \"today\", \"last week\", \"march 2026\" o \"2026-01-01 to 2026-02-01\"",
       "help": "creadas en un intervalo, como \"last week\" o \"march 2026\""
+    },
+    "timeZone": {
+      "help": "zona horaria IANA para leer las fechas, como Europe/Paris (por defecto, la de este ordenador)"
     },
     "mustBe": "{name} debe ser {values}",
     "seed": {

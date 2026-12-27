@@ -460,7 +460,7 @@ export const CardListItem = Schema.Struct({
   matchedByMeaning: Schema.optionalKey(
     Schema.Boolean.annotate({
       description:
-        "True on a search's card that matched by meaning only, not by its words. Only the Teak apps' library list (`GET /v1/cards/library`) sets it.",
+        "True on a search's card that matched by meaning only, not by its words. Left out on every other card.",
     })
   ),
   highlightMatch: Schema.optionalKey(
@@ -759,6 +759,53 @@ export const BulkCardsResponse = Schema.Struct({
   }),
 }).annotate({ identifier: "BulkCardsResponse" });
 
+export const SearchUnderstood = Schema.Struct({
+  words: Schema.Array(Schema.String).annotate({
+    description: "The words left to search for",
+  }),
+  phrases: Schema.Array(Schema.String).annotate({
+    description: "The quoted phrases, without their quotes",
+  }),
+  filters: Schema.Array(
+    Schema.Struct({
+      key: Schema.String.annotate({
+        description:
+          "What it filters by: a qualifier (`tag`, `type`, `is`, `site`, `folder`, `price`, `text`, `like`, `mood`), `words` for words left out, or `any` for a group such as `a OR b`. More may be added.",
+      }),
+      value: Schema.String,
+      query: Schema.String.annotate({
+        description: "The filter as `q` writes it, such as `-tag:old`",
+      }),
+      excluded: Schema.optionalKey(
+        Schema.Literal(true).annotate({
+          description: "The filter leaves these cards out",
+        })
+      ),
+    })
+  ),
+  date: Schema.optionalKey(
+    Schema.Struct({
+      words: Schema.String.annotate({
+        description: "The words it was read from, such as `last week`",
+      }),
+      label: Schema.String.annotate({
+        description: "The date in English, such as `Last Week` or `Jun 2024`",
+      }),
+      start: Schema.Finite.annotate({
+        description: "Cards saved at or after this (Unix ms)",
+      }),
+      end: Schema.Finite.annotate({
+        description: "Cards saved before this (Unix ms)",
+      }),
+    })
+  ),
+}).annotate({
+  identifier: "SearchUnderstood",
+  description:
+    "With `q` or `date`: how Teak read the search, ready to show as filters.",
+});
+export type SearchUnderstood = typeof SearchUnderstood.Type;
+
 export const CardsPageResponse = Schema.Struct({
   items: Schema.Array(CardListItem),
   pageInfo: CardPageInfo,
@@ -778,6 +825,13 @@ export const CardsPageResponse = Schema.Struct({
     Schema.Boolean.annotate({
       description:
         "With `q` and `sort=relevance`: whether the search's top results are ordered by how well they match. `false` when scoring was slow, failed, rate-limited, or AI is turned off for the account; the results then keep the search order.",
+    })
+  ),
+  understood: Schema.optionalKey(SearchUnderstood),
+  didYouMean: Schema.optionalKey(
+    Schema.String.annotate({
+      description:
+        "On a search's first page, when no card holds all its words: the same search with misspelled words corrected from the person's own library. Only a search that finds cards is suggested.",
     })
   ),
 }).annotate({ identifier: "CardsPageResponse" });

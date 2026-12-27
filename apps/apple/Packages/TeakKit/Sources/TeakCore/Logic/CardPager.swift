@@ -22,6 +22,8 @@ public final class CardPager {
     /// With `like:` or `mood:`: `pending` while the card is still being read, `unavailable` for a card in
     /// Trash or not found.
     public private(set) var similarity: String?
+    /// When no card holds the search's words: the search with its spelling corrected.
+    public private(set) var didYouMean: String?
     /// Changes when the pager shows another query's cards, not when it reads the same ones again.
     public private(set) var queryGeneration = 0
     @ObservationIgnored public var onLoad: (@MainActor (_ cards: [CardSummary], _ left: [String]) -> Void)?
@@ -99,6 +101,7 @@ public final class CardPager {
         isDone = false
         isStale = false
         similarity = nil
+        didYouMean = nil
         error = nil
         isChecking = false
         wantsMoreOnceChecked = false
@@ -158,6 +161,7 @@ public final class CardPager {
         error = nil
         isDone = listing.isDone
         similarity = listing.similarity
+        didYouMean = listing.didYouMean
         let left = loadedIds?.subtracting(listing.ids) ?? []
         loadedIds = listing.ids
         onLoad?(cards, Array(left))
@@ -178,13 +182,14 @@ struct CardListing: Sendable {
     private(set) var ids: Set<String> = []
     private(set) var nextCursor: String?
     private(set) var similarity: String?
+    private(set) var didYouMean: String?
     /// Whether any of the cards is still being processed.
     private(set) var working = false
 
     var isDone: Bool { nextCursor == nil }
 
     mutating func append(_ page: CardPage, working: Bool) {
-        if nextCursor == nil { similarity = page.similarity }
+        if nextCursor == nil { (similarity, didYouMean) = (page.similarity, page.didYouMean) }
         for card in page.items where ids.insert(card.id).inserted { cards.append(card) }
         nextCursor = page.nextCursor
         self.working = self.working || working
@@ -195,9 +200,10 @@ struct CardListing: Sendable {
         let cards: [CardSummary]
         let isDone: Bool
         let similarity: String?
+        let didYouMean: String?
     }
 
-    var shown: Shown { Shown(cards: cards, isDone: isDone, similarity: similarity) }
+    var shown: Shown { Shown(cards: cards, isDone: isDone, similarity: similarity, didYouMean: didYouMean) }
 }
 
 /// Reads one query's cards. Asked for more, it reads the next page and adds it to those it holds; otherwise, or

@@ -157,6 +157,20 @@ describe("the library grid", () => {
     })
   );
 
+  it.live("suggests a spelling only when no card holds the words", () =>
+    Effect.gen(function* () {
+      yield* create({ content: "Kestrel nesting boxes" });
+      const typo = yield* library("?q=kestral");
+      expect(typo.body.items).toEqual([]);
+      expect(typo.body.didYouMean).toBe("kestrel");
+      expect((yield* library("?q=kestrel")).body.didYouMean).toBeUndefined();
+      expect((yield* library("?q=zebra")).body.didYouMean).toBeUndefined();
+      expect(
+        (yield* library("?q=kestral&type=link")).body.didYouMean
+      ).toBeUndefined();
+    })
+  );
+
   it.live("leaves out pinned cards, and lists Trash on its own", () =>
     Effect.gen(function* () {
       const pinned = yield* create({ content: "Pinned" });

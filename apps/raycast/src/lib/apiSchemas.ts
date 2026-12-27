@@ -154,6 +154,7 @@ export interface TagsResponse {
 export type SimilarityStatus = NonNullable<CardsPage["similarity"]>;
 
 export interface CardsResponse {
+  didYouMean?: string;
   items: RaycastCard[];
   nextCursor: string | null;
   similarity?: SimilarityStatus;
@@ -181,10 +182,17 @@ export type QuickSaveResponse = Omit<CreateCardResponse, "appUrl" | "card"> & {
 
 const SIMILARITY_STATUSES: readonly string[] = ["ok", "pending", "unavailable"];
 
+/** The published SDK's types don't name `didYouMean` yet. */
+const suggestionOf = (page: object): string | undefined =>
+  "didYouMean" in page && typeof page.didYouMean === "string"
+    ? page.didYouMean
+    : undefined;
+
 export const decodeCardsPage = (
   page: CardsPage,
 ): Effect.Effect<CardsResponse, RaycastApiError> =>
   Effect.map(Effect.forEach(page.items, decodeRaycastCard), (items) => ({
+    didYouMean: suggestionOf(page),
     items,
     nextCursor: page.pageInfo.nextCursor,
     similarity:

@@ -170,6 +170,7 @@ fun LibraryRoute(
             onRestoreCard = viewModel::restoreCard,
             onMoreLikeThis = { id -> setSearch("like:$id") },
             onRevisit = { revisiting = true },
+            onUseSuggestion = { setSearch(state.respelled(it)) },
             onSaveSearch = viewModel::saveSearchAsFolder,
             onUndo = viewModel::undo,
             onDismissMessage = viewModel::dismissMessage,
@@ -220,6 +221,7 @@ internal data class LibraryActions(
     val onRestoreCard: (String) -> Unit = {},
     val onMoreLikeThis: (String) -> Unit = {},
     val onRevisit: () -> Unit = {},
+    val onUseSuggestion: (String) -> Unit = {},
     val onSaveSearch: (String) -> Unit = {},
     val onUndo: (LibraryMessage) -> Unit = {},
     val onDismissMessage: (Long) -> Unit = {},
@@ -423,7 +425,7 @@ private fun LibraryContent(state: LibraryUiState, selectedCardId: String?, actio
                         verticalArrangement = Arrangement.Center,
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        LibraryEmpty(state.emptyState, actions.onWriteNote)
+                        LibraryEmpty(state.emptyState, paged.didYouMean, actions)
                         if (state.hasHiddenCards) {
                             Text(
                                 Tags.hiddenCardsHint.resolve(),
@@ -446,7 +448,7 @@ private fun LibraryContent(state: LibraryUiState, selectedCardId: String?, actio
 }
 
 @Composable
-private fun LibraryEmpty(emptyState: LibraryEmptyState, onWriteNote: () -> Unit) {
+private fun LibraryEmpty(emptyState: LibraryEmptyState, didYouMean: String?, actions: LibraryActions) {
     val copy = when (emptyState) {
         is LibraryEmptyState.NoMatches -> emptyState.copy
         LibraryEmptyState.FirstCard -> {
@@ -455,7 +457,7 @@ private fun LibraryEmpty(emptyState: LibraryEmptyState, onWriteNote: () -> Unit)
                 message = tr("native.library.firstCard.message"),
                 icon = ImageVector.vectorResource(DesignR.drawable.teak_logo),
                 action = {
-                    Button(onClick = onWriteNote) {
+                    Button(onClick = actions.onWriteNote) {
                         Icon(Icons.Outlined.EditNote, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
                         Spacer(Modifier.width(ButtonDefaults.IconSpacing))
                         Text(tr("native.library.firstCard.writeNote"))
@@ -473,7 +475,14 @@ private fun LibraryEmpty(emptyState: LibraryEmptyState, onWriteNote: () -> Unit)
         EmptyKind.Folder -> Icons.Outlined.Folder
         EmptyKind.Similar -> Icons.Outlined.AutoAwesome
     }
-    EmptyState(title = copy.title.resolve(), message = copy.message.resolve(), icon = icon)
+    EmptyState(
+        title = copy.title.resolve(),
+        message = copy.message.resolve(),
+        icon = icon,
+        action = didYouMean?.let { suggestion ->
+            { TextButton(onClick = { actions.onUseSuggestion(suggestion) }) { Text(tr("native.filters.empty.didYouMean", suggestion)) } }
+        },
+    )
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)

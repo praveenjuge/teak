@@ -552,6 +552,7 @@
     <string name="native_filters_empty_archiveMessage">Archivez une fiche pour la sortir de votre bibliothèque.</string>
     <string name="native_filters_empty_archiveTitle">Rien d’archivé</string>
     <string name="native_filters_empty_checkSpelling">Vérifiez l’orthographe ou lancez une nouvelle recherche.</string>
+    <string name="native_filters_empty_didYouMean">Vouliez-vous dire « %1$s » ?</string>
     <string name="native_filters_empty_filtersMessage">Essayez d’autres filtres.</string>
     <string name="native_filters_empty_folderMessage">Aucune fiche dans ce dossier pour l’instant.</string>
     <string name="native_filters_empty_folderTitle">Dossier vide</string>

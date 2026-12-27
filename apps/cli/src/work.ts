@@ -167,6 +167,11 @@ export const writeCards = Effect.fn("writeCards")(function* <
   } else if (!page.similarity || page.similarity === "ok") {
     // A similar-cards listing that isn't ready says why below instead.
     yield* printList([], emptyListingMessage(mode, options), options);
+    if (page.didYouMean) {
+      yield* stderr(
+        `${text("list.didYouMean", { suggestion: page.didYouMean })}\n`
+      );
+    }
   }
   if (stoppedEarly && !options.json) {
     yield* stderr(`${text("list.stoppedAt", { count: MAX_ALL_CARDS })}\n`);

@@ -245,6 +245,7 @@
       "trash": "Der Papierkorb ist leer.",
       "cards": "Keine Karten."
     },
+    "didYouMean": "Meinten Sie: {suggestion}",
     "stoppedAt": "Bei {count, plural, one {# Karte} other {# Karten}} angehalten; die Liste geht weiter.",
     "similar": {
       "pending": "Teak lernt diese Karte noch kennen. Versuchen Sie es gleich noch einmal.",
@@ -317,8 +318,10 @@
       "invalid": "Eine Palettenfarbe muss ein Hex-Code wie #FF5500 sein"
     },
     "date": {
-      "invalid": "date muss eine Angabe wie \"today\", \"last week\", \"march 2026\" oder \"2026-01-01 to 2026-02-01\" sein",
       "help": "in einem Zeitraum erstellt, etwa \"last week\" oder \"march 2026\""
+    },
+    "timeZone": {
+      "help": "IANA-Zeitzone, in der Daten gelesen werden, z. B. Europe/Paris (Standard: die dieses Computers)"
     },
     "mustBe": "{name} muss {values} sein",
     "seed": {

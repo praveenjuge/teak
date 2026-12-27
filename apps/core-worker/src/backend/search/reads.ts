@@ -341,14 +341,20 @@ export const SEARCH_READS: AppReads = {
   ...CARD_LINK_READS,
   "cards:searchCards": searchCards,
   "cards:searchCardsPaginated": appRead(searchCardsPaginatedArgs, (ctx, args) =>
-    searchPaginated(ctx, args, attachGridFileUrls)
+    Effect.map(
+      searchPaginated(ctx, args, attachGridFileUrls),
+      ({ wordsMatched: _, ...result }) => result
+    )
   ),
   "cards:searchMobileCardSummariesPaginated": appRead(
     searchCardsPaginatedArgs,
     (ctx, args) =>
       Effect.map(
         searchPaginated(ctx, args, attachCardSummaryUrls),
-        (result) => ({ ...result, page: result.page.map(toMobileCardSummary) })
+        ({ wordsMatched: _, ...result }) => ({
+          ...result,
+          page: result.page.map(toMobileCardSummary),
+        })
       )
   ),
   "cards:similarAnchorSummary": similarAnchorSummary,

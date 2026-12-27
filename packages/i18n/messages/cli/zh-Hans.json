@@ -245,6 +245,7 @@
       "trash": "废纸篓是空的。",
       "cards": "没有卡片。"
     },
+    "didYouMean": "您是不是要找：{suggestion}",
     "stoppedAt": "已在 {count, plural, other {# 张卡片}}处停止；列表还有更多。",
     "similar": {
       "pending": "仍在分析这张卡片。请稍后重试。",
@@ -317,8 +318,10 @@
       "invalid": "调色板颜色必须是十六进制代码，例如 #FF5500"
     },
     "date": {
-      "invalid": "日期必须是类似 \"today\"、\"last week\"、\"march 2026\" 或 \"2026-01-01 to 2026-02-01\" 的短语",
       "help": "创建于某个时间段，例如 \"last week\" 或 \"march 2026\""
+    },
+    "timeZone": {
+      "help": "用于读取日期的 IANA 时区，例如 Europe/Paris（默认使用此电脑的时区）"
     },
     "mustBe": "{name} 必须是 {values}",
     "seed": {

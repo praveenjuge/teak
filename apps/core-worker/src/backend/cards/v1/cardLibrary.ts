@@ -10,7 +10,9 @@ import {
   type SearchCardsPaginatedArgs,
   searchCardsPaginatedArgs,
   searchPaginated,
+  unsigned,
 } from "../../search/paginated";
+import { suggestSpelling } from "../../search/spelling";
 import { signatureExpiry } from "../fileUrls";
 import { attachGridFileUrls, type CardDoc } from "../finish";
 import { serializeListCard } from "./cardSerialize";
@@ -108,6 +110,22 @@ export const CARD_LIBRARY_V1_READS: V1Reads = {
         page.page as unknown as CardDoc[],
         [parsed.text, ...parsed.phrases]
       );
+      const didYouMean =
+        search.q && !cursor && page.wordsMatched === false
+          ? yield* suggestSpelling(ctx, search.q, (searchQuery) =>
+              searchPaginated(
+                ctx,
+                {
+                  ...args,
+                  mode: "keyword",
+                  paginationOpts: { cursor: null, numItems: 1 },
+                  searchQuery,
+                  sort: "newest",
+                },
+                unsigned
+              ).pipe(Effect.map(({ wordsMatched }) => wordsMatched === true))
+            )
+          : null;
       const now = yield* Clock.currentTimeMillis;
       return v1Json(200, {
         items: page.page.map((card) => {
@@ -126,6 +144,7 @@ export const CARD_LIBRARY_V1_READS: V1Reads = {
           hasMore: !page.isDone,
           nextCursor: page.isDone ? null : page.continueCursor,
         },
+        ...(didYouMean === null ? {} : { didYouMean }),
       });
     });
     const { readCache } = ctx.vault;

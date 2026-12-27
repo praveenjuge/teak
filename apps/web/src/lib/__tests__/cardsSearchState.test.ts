@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { parseSearchQuery } from "@teak/shared";
+import { parseSearchQuery, splitTimePhrase } from "@teak/shared";
 import { CARD_ORDER_SORTS } from "@teak/shared/search/sort";
 import type { CardsSearchState } from "../cardsSearchState";
 import {
@@ -12,7 +12,6 @@ import {
   createInitialCardsSearchState,
   isSameSearch,
   orderQueryArgs,
-  splitTimePhrase,
 } from "../cardsSearchState";
 
 const baseState = (): CardsSearchState => createInitialCardsSearchState();

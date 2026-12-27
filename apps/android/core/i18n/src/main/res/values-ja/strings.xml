@@ -526,6 +526,7 @@
     <string name="native_filters_empty_archiveMessage">カードをアーカイブすると、ライブラリに表示されなくなります。</string>
     <string name="native_filters_empty_archiveTitle">アーカイブしたカードはありません</string>
     <string name="native_filters_empty_checkSpelling">スペルを確認するか、別のキーワードで検索してください。</string>
+    <string name="native_filters_empty_didYouMean">もしかして「%1$s」ですか？</string>
     <string name="native_filters_empty_filtersMessage">別のフィルタをお試しください。</string>
     <string name="native_filters_empty_folderMessage">このフォルダにはまだカードがありません。</string>
     <string name="native_filters_empty_folderTitle">空のフォルダ</string>

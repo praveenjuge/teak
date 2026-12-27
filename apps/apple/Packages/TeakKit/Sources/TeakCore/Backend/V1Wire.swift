@@ -1482,7 +1482,7 @@ extension V1Wire {
         public var visualStyles: [String]?
         /// The grid preview holds only the beginning of this card's content.
         public var contentIsExcerpt: Bool?
-        /// True on a search's card that matched by meaning only, not by its words. Only the Teak apps' library list (`GET /v1/cards/library`) sets it.
+        /// True on a search's card that matched by meaning only, not by its words. Left out on every other card.
         public var matchedByMeaning: Bool?
         /// On a keyword search's card, the first highlight whose passage (or else note) holds one of the search's words: an excerpt of about 160 characters around the word, with `…` where it was cut, and the word's UTF-16 offsets in it. Left out when no highlight matched.
         public var highlightMatch: V1Wire.CardListItem.HighlightMatch?
@@ -1735,13 +1735,18 @@ extension V1Wire {
         public var searchMode: V1Wire.SearchMode?
         /// With `q` and `sort=relevance`: whether the search's top results are ordered by how well they match. `false` when scoring was slow, failed, rate-limited, or AI is turned off for the account; the results then keep the search order.
         public var relevanceRanked: Bool?
+        public var understood: V1Wire.SearchUnderstood?
+        /// On a search's first page, when no card holds all its words: the same search with misspelled words corrected from the person's own library. Only a search that finds cards is suggested.
+        public var didYouMean: String?
 
-        public init(items: [V1Wire.CardListItem], pageInfo: V1Wire.CardPageInfo, similarity: V1Wire.SimilarityStatus? = nil, searchMode: V1Wire.SearchMode? = nil, relevanceRanked: Bool? = nil) {
+        public init(items: [V1Wire.CardListItem], pageInfo: V1Wire.CardPageInfo, similarity: V1Wire.SimilarityStatus? = nil, searchMode: V1Wire.SearchMode? = nil, relevanceRanked: Bool? = nil, understood: V1Wire.SearchUnderstood? = nil, didYouMean: String? = nil) {
             self.items = items
             self.pageInfo = pageInfo
             self.similarity = similarity
             self.searchMode = searchMode
             self.relevanceRanked = relevanceRanked
+            self.understood = understood
+            self.didYouMean = didYouMean
         }
     }
 }
@@ -4058,10 +4063,14 @@ extension V1Wire {
         public var hex: [String]?
         public var createdAfter: Double?
         public var createdBefore: Double?
+        /// When cards were saved, in English words: `today`, `yesterday`, `last week`, `monday`, `this month`, `june 2024`, `2024`, `2024-06-05`, or two of them with `to` between. Read by the calendar of `timeZone`; weeks start on Sunday. `createdAfter` or `createdBefore` sent too replaces its start or end. Words Teak can't read return `400 INVALID_INPUT`.
+        public var date: String?
+        /// The caller's IANA time zone, such as `Europe/Paris`, for the words in `date`; UTC without it. Sent without a date, it also lets `q` hold one at its start or end: `figma last week` finds `figma` among cards saved last week. The answer's `understood` says what was read as a date.
+        public var timeZone: String?
         /// Comma-separated values: content, metadata, processing
         public var include: String?
 
-        public init(q: String? = nil, similarTo: String? = nil, mode: V1Wire.SearchMode? = nil, id: [String]? = nil, limit: Int? = nil, cursor: String? = nil, sort: V1Wire.CardSort? = nil, shuffleSeed: Int? = nil, type: [V1Wire.CardType]? = nil, tag: String? = nil, favorited: Bool? = nil, pinned: Bool? = nil, trashed: Bool? = nil, folder: String? = nil, archived: V1Wire.ListCardsQuery.Archived? = nil, style: [String]? = nil, hue: [String]? = nil, hex: [String]? = nil, createdAfter: Double? = nil, createdBefore: Double? = nil, include: String? = nil) {
+        public init(q: String? = nil, similarTo: String? = nil, mode: V1Wire.SearchMode? = nil, id: [String]? = nil, limit: Int? = nil, cursor: String? = nil, sort: V1Wire.CardSort? = nil, shuffleSeed: Int? = nil, type: [V1Wire.CardType]? = nil, tag: String? = nil, favorited: Bool? = nil, pinned: Bool? = nil, trashed: Bool? = nil, folder: String? = nil, archived: V1Wire.ListCardsQuery.Archived? = nil, style: [String]? = nil, hue: [String]? = nil, hex: [String]? = nil, createdAfter: Double? = nil, createdBefore: Double? = nil, date: String? = nil, timeZone: String? = nil, include: String? = nil) {
             self.q = q
             self.similarTo = similarTo
             self.mode = mode
@@ -4082,6 +4091,8 @@ extension V1Wire {
             self.hex = hex
             self.createdAfter = createdAfter
             self.createdBefore = createdBefore
+            self.date = date
+            self.timeZone = timeZone
             self.include = include
         }
     }
@@ -4917,6 +4928,62 @@ extension V1Wire {
 }
 
 extension V1Wire {
+    /// With `q` or `date`: how Teak read the search, ready to show as filters.
+    public struct SearchUnderstood: Codable, Sendable, Hashable {
+        /// The words left to search for
+        public var words: [String]
+        /// The quoted phrases, without their quotes
+        public var phrases: [String]
+        public var filters: [V1Wire.SearchUnderstood.Filter]
+        public var date: V1Wire.SearchUnderstood.Date?
+
+        public init(words: [String], phrases: [String], filters: [V1Wire.SearchUnderstood.Filter], date: V1Wire.SearchUnderstood.Date? = nil) {
+            self.words = words
+            self.phrases = phrases
+            self.filters = filters
+            self.date = date
+        }
+    }
+}
+
+extension V1Wire.SearchUnderstood {
+    public struct Date: Codable, Sendable, Hashable {
+        /// The words it was read from, such as `last week`
+        public var words: String
+        /// The date in English, such as `Last Week` or `Jun 2024`
+        public var label: String
+        public var start: Double
+        public var end: Double
+
+        public init(words: String, label: String, start: Double, end: Double) {
+            self.words = words
+            self.label = label
+            self.start = start
+            self.end = end
+        }
+    }
+}
+
+extension V1Wire.SearchUnderstood {
+    public struct Filter: Codable, Sendable, Hashable {
+        /// What it filters by: a qualifier (`tag`, `type`, `is`, `site`, `folder`, `price`, `text`, `like`, `mood`), `words` for words left out, or `any` for a group such as `a OR b`. More may be added.
+        public var key: String
+        public var value: String
+        /// The filter as `q` writes it, such as `-tag:old`
+        public var query: String
+        /// The filter leaves these cards out
+        public var excluded: Bool?
+
+        public init(key: String, value: String, query: String, excluded: Bool? = nil) {
+            self.key = key
+            self.value = value
+            self.query = query
+            self.excluded = excluded
+        }
+    }
+}
+
+extension V1Wire {
     public struct SetCardFoldersAnswer: Codable, Sendable, Hashable {
         public var folderIds: [String]
 
@@ -5613,6 +5680,8 @@ extension V1Wire.ListCardsQuery: V1Wire.Query {
         if let value = self.hex { items += value.map { QueryItem("hex", $0) } }
         if let value = self.createdAfter { items.append(QueryItem("createdAfter", V1Wire.queryNumber(value))) }
         if let value = self.createdBefore { items.append(QueryItem("createdBefore", V1Wire.queryNumber(value))) }
+        if let value = self.date { items.append(QueryItem("date", value)) }
+        if let value = self.timeZone { items.append(QueryItem("timeZone", value)) }
         if let value = self.include { items.append(QueryItem("include", value)) }
         return items
     }

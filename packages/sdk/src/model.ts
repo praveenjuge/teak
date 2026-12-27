@@ -316,7 +316,21 @@ export interface PageInfo {
   hasMore: boolean;
   nextCursor: string | null;
 }
+/** How Teak read a search, ready to show as filters. */
+export interface SearchUnderstood {
+  /** The date read from `date`, or from `query` with a `timeZone`. */
+  date?: { end: number; label: string; start: number; words: string };
+  /** `key` is a qualifier's name, `words` for words left out, or `any` for a group. */
+  filters: { excluded?: true; key: string; query: string; value: string }[];
+  phrases: string[];
+  words: string[];
+}
 export interface CardsPage {
+  /**
+   * On a search's first page, when no card holds all its words: the same
+   * search with its spelling corrected, if that finds cards.
+   */
+  didYouMean?: string;
   items: CardListItem[];
   pageInfo: PageInfo;
   /** With a query and `sort: "relevance"`: whether the top results were scored. */
@@ -328,6 +342,8 @@ export interface CardsPage {
    * `unavailable` for a card in Trash or not found.
    */
   similarity?: "ok" | "pending" | "unavailable";
+  /** With a query or `date`: how Teak read the search. */
+  understood?: SearchUnderstood;
 }
 export interface CardChangesResponse {
   deletedIds: string[];
@@ -772,6 +788,11 @@ export interface CardListInput {
   createdAfter?: number;
   createdBefore?: number;
   cursor?: string;
+  /**
+   * When cards were saved, in English words: `last week`, `june 2024`,
+   * `2024-06-05 to 2024-07-01`. Read by the calendar of `timeZone`.
+   */
+  date?: string;
   favorited?: boolean;
   /** Only cards in this folder id. */
   folder?: string;
@@ -800,6 +821,11 @@ export interface CardListInput {
   sort?: CardSort;
   style?: string | readonly string[];
   tag?: string;
+  /**
+   * Your IANA time zone, such as `Europe/Paris`, for `date`; UTC without it.
+   * Without a date, it also reads one at the start or end of `query`.
+   */
+  timeZone?: string;
   trashed?: boolean;
   type?: CardType | string | readonly (CardType | string)[];
 }

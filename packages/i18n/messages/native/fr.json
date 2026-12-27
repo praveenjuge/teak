@@ -769,7 +769,8 @@
         "noMatches": "Aucune fiche correspondante",
         "noResults": "Aucun résultat pour « {query} »",
         "noCardsFrom": "Aucune fiche pour cette période.",
-        "checkSpelling": "Vérifiez l’orthographe ou lancez une nouvelle recherche."
+        "checkSpelling": "Vérifiez l’orthographe ou lancez une nouvelle recherche.",
+        "didYouMean": "Vouliez-vous dire « {suggestion} » ?"
       }
     },
     "search": {

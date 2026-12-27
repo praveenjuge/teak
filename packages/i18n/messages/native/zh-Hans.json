@@ -769,7 +769,8 @@
         "noMatches": "没有匹配的卡片",
         "noResults": "没有“{query}”的结果",
         "noCardsFrom": "该时间段内没有卡片。",
-        "checkSpelling": "请检查拼写或尝试新的搜索。"
+        "checkSpelling": "请检查拼写或尝试新的搜索。",
+        "didYouMean": "您是不是要找“{suggestion}”？"
       }
     },
     "search": {

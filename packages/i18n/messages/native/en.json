@@ -769,7 +769,8 @@
         "noMatches": "No matching cards",
         "noResults": "No results for “{query}”",
         "noCardsFrom": "No cards from that time.",
-        "checkSpelling": "Check the spelling or try a new search."
+        "checkSpelling": "Check the spelling or try a new search.",
+        "didYouMean": "Did you mean “{suggestion}”?"
       }
     },
     "search": {

@@ -11,6 +11,7 @@ import {
   type SearchExpression,
   searchExpressionParts,
   semanticRequestFor,
+  splitTimePhrase,
   type TimeFilter,
 } from "@teak/shared";
 import type {
@@ -281,60 +282,6 @@ export function isSameSearch(left: string, right: string): boolean {
     parseSearchQuery(left).canonical.toLowerCase() ===
     parseSearchQuery(right).canonical.toLowerCase()
   );
-}
-
-const MAX_TIME_PHRASE_WORDS = 9;
-
-/**
- * Finds a date phrase at the start or end of a longer search, such as
- * `kestrel last week` or `yesterday design notes`, and returns its filter
- * with the words left over. A lone month name, year or number beside other
- * words stays a word (`things i may need`, `iphone 2024`), and words with
- * quotes, parentheses, `-` or a qualifier are never part of a date.
- */
-export function splitTimePhrase(
-  query: string,
-  options: { now: Date; weekStart?: 0 | 1 }
-): { rest: string; timeFilter: TimeFilter } | null {
-  const words = query.trim().split(/\s+/).filter(Boolean);
-  if (words.length < 2) {
-    return null;
-  }
-  const parseOptions = {
-    now: options.now,
-    weekStart: options.weekStart ?? 0,
-  };
-  const dateOf = (phraseWords: string[]) => {
-    if (phraseWords.some((word) => /[:"“”()]|^-|^#/.test(word))) {
-      return null;
-    }
-    const filter = parseTimeSearchQuery(phraseWords.join(" "), parseOptions);
-    if (
-      !filter ||
-      (phraseWords.length === 1 &&
-        (filter.kind === "month" || /^\d+$/.test(phraseWords[0] ?? "")))
-    ) {
-      return null;
-    }
-    return filter;
-  };
-  const longest = Math.min(MAX_TIME_PHRASE_WORDS, words.length - 1);
-  for (let length = longest; length >= 1; length -= 1) {
-    const trailing =
-      words.at(-length - 1) === "OR" ? null : dateOf(words.slice(-length));
-    if (trailing) {
-      return {
-        rest: words.slice(0, -length).join(" "),
-        timeFilter: trailing,
-      };
-    }
-    const leading =
-      words[length] === "OR" ? null : dateOf(words.slice(0, length));
-    if (leading) {
-      return { rest: words.slice(length).join(" "), timeFilter: leading };
-    }
-  }
-  return null;
 }
 
 export function applyEnterToCardsSearchState(

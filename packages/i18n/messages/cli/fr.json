@@ -245,6 +245,7 @@
       "trash": "La Corbeille est vide.",
       "cards": "Aucune fiche."
     },
+    "didYouMean": "Vouliez-vous dire : {suggestion}",
     "stoppedAt": "Arrêté à {count, plural, one {# fiche} other {# fiches}} ; la liste continue.",
     "similar": {
       "pending": "Teak apprend encore à connaître cette fiche. Réessayez dans un instant.",
@@ -317,8 +318,10 @@
       "invalid": "une couleur de palette doit être un code hex comme #FF5500"
     },
     "date": {
-      "invalid": "la date doit être une expression comme \"today\", \"last week\", \"march 2026\" ou \"2026-01-01 to 2026-02-01\"",
       "help": "créée dans une période, comme \"last week\" ou \"march 2026\""
+    },
+    "timeZone": {
+      "help": "fuseau horaire IANA pour lire les dates, comme Europe/Paris (par défaut, celui de cet ordinateur)"
     },
     "mustBe": "{name} doit être {values}",
     "seed": {

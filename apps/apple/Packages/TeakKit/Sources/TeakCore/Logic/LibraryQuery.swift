@@ -428,6 +428,22 @@ public struct LibraryQuery: Hashable, Sendable {
         searchParts(now: now, timeZone: timeZone).words
     }
 
+    /// The typed text and tokens with the words the API's `suggestion` corrected.
+    public func respelled(_ suggestion: String) -> (text: String, tokens: [SearchToken]) {
+        let sent = (searchText() ?? "").split(whereSeparator: \.isWhitespace).map(String.init)
+        let corrected = suggestion.split(whereSeparator: \.isWhitespace).map(String.init)
+        guard sent.count == corrected.count else { return (text, tokens) }
+        let swaps = Dictionary(zip(sent, corrected), uniquingKeysWith: { first, _ in first })
+        func respell(_ words: String) -> String {
+            words.split(separator: " ", omittingEmptySubsequences: false)
+                .map { swaps[String($0)] ?? String($0) }.joined(separator: " ")
+        }
+        return (respell(text), tokens.map { token in
+            guard token.kind == .keyword else { return token }
+            return SearchToken(kind: .keyword, value: respell(token.value), label: respell(token.label))
+        })
+    }
+
     private var parsedSearch: ParsedSearchQuery { SearchQualifiers.parse(searchText() ?? "") }
 
     public var revealsHiddenCards: Bool { parsedSearch.tags.contains(where: HiddenTags.isHidden) }

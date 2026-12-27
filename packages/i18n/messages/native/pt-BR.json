@@ -769,7 +769,8 @@
         "noMatches": "Nenhum card encontrado",
         "noResults": "Nenhum resultado para “{query}”",
         "noCardsFrom": "Nenhum card desse período.",
-        "checkSpelling": "Verifique a ortografia ou tente outra pesquisa."
+        "checkSpelling": "Verifique a ortografia ou tente outra pesquisa.",
+        "didYouMean": "Você quis dizer “{suggestion}”?"
       }
     },
     "search": {

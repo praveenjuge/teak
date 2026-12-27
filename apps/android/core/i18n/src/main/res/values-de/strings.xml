@@ -552,6 +552,7 @@
     <string name="native_filters_empty_archiveMessage">Archivieren Sie eine Karte, um sie aus Ihrer Bibliothek herauszuhalten.</string>
     <string name="native_filters_empty_archiveTitle">Nichts archiviert</string>
     <string name="native_filters_empty_checkSpelling">Prüfen Sie die Schreibweise oder versuchen Sie eine andere Suche.</string>
+    <string name="native_filters_empty_didYouMean">Meinten Sie „%1$s“?</string>
     <string name="native_filters_empty_filtersMessage">Versuchen Sie andere Filter.</string>
     <string name="native_filters_empty_folderMessage">Noch keine Karten in diesem Ordner.</string>
     <string name="native_filters_empty_folderTitle">Leerer Ordner</string>
