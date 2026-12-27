@@ -444,7 +444,7 @@ const serve = Effect.fnUntraced(function* (
     if (requestMethod !== "PUT") {
       return methodNotAllowed(request, "PUT");
     }
-    return yield* handleSignedUpload(request, env, url);
+    return yield* handleSignedUpload(request, env, url, ctx);
   }
 
   if (url.pathname.startsWith(`${FILES_IMAGE_SOURCE_PATH}/`)) {

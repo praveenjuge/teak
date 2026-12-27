@@ -286,6 +286,28 @@ describe("an upload that makes its card", () => {
     })
   );
 
+  it.live("holds the request open until the card is made", () =>
+    Effect.gen(function* () {
+      const world = withVault(made);
+      const request = yield* signedUploadRequest(
+        new TextEncoder().encode("x"),
+        { cardFor: OWNER }
+      );
+      const held: Promise<unknown>[] = [];
+      // The client is gone, so nothing waits for this answer.
+      worker
+        .fetch(request, world.env, {
+          waitUntil: (work: Promise<unknown>) => held.push(work),
+        } as never)
+        .catch(() => undefined);
+      while (held.length === 0) {
+        yield* Effect.sleep(1);
+      }
+      yield* Effect.promise(() => Promise.all(held));
+      expect(world.asked).toEqual([[OWNER, KEY]]);
+    })
+  );
+
   it.live("still takes the file when no card could be made", () =>
     Effect.gen(function* () {
       for (const answer of [

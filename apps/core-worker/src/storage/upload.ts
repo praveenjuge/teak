@@ -1,5 +1,5 @@
 import { FILES_UPLOAD_MAX_BYTES } from "@teak/shared/files/storage";
-import { Effect, Result } from "effect";
+import { Effect, Fiber, Result } from "effect";
 import type { AppUrlEnv } from "../backend/reads/appUrl";
 import { madeCardFields } from "../backend/uploads/owner";
 import { ObjectWriteBlockedError } from "../deletionGate";
@@ -67,7 +67,34 @@ export const uploadError = (
     status
   );
 
-export const handleSignedUpload = Effect.fnUntraced(function* (
+/**
+ * Runs `effect` to its end even if the client hangs up. Cloudflare stops a
+ * request's work once its client is gone, unless `waitUntil` holds it: up to
+ * 30 seconds more.
+ */
+const outlivingClient = <A, E, R>(
+  effect: Effect.Effect<A, E, R>,
+  ctx: Pick<ExecutionContext, "waitUntil">
+) =>
+  Effect.gen(function* () {
+    const context = yield* Effect.context<never>();
+    const fiber = yield* Effect.forkDetach(effect);
+    ctx.waitUntil(Effect.runPromiseWith(context)(Fiber.await(fiber)));
+    return yield* Fiber.join(fiber);
+  });
+
+/**
+ * PUT to a signed upload URL. Once its bytes are in, the file is stored and
+ * its card made even if the app is closed before the answer.
+ */
+export const handleSignedUpload = (
+  request: Request,
+  env: UploadEnv & AppUrlEnv,
+  url: URL,
+  ctx: Pick<ExecutionContext, "waitUntil">
+) => outlivingClient(takeSignedUpload(request, env, url), ctx);
+
+const takeSignedUpload = Effect.fnUntraced(function* (
   request: Request,
   env: UploadEnv & AppUrlEnv,
   url: URL
