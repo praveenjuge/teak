@@ -18,6 +18,7 @@ changelog:
 - Search now finds words in your highlights and their notes. A matching link shows the passage under **Matched highlight** or **Matched note**, on the web and in the iPhone, iPad, Mac and Android apps.
 - **Did you mean** now looks through your whole library, in every app, and only suggests a search that finds something.
 - Sort your library by **Title A–Z**, **Site**, **Recently updated** or **Recently opened**, next to Newest, Oldest, Shuffle and Revisit, in every app.
+- **Revisit** now deals one deck a day, the same on every device, and starts with cards you haven't looked at in a month. Cards you keep are remembered, so you can start on the web and finish on your phone. The iPhone, iPad, Mac and Android apps get this with their next update. See [Sort and share a search](/docs/features#sort-and-share-a-search).
 - A link with an article shows its **Reading time** in Details.
 - The iPhone, iPad, Mac and Android apps pin cards: **Pin to top** in a card's menu, with the same **Pinned** row as the web above Home.
 
@@ -36,6 +37,10 @@ changelog:
 
 - A file you upload now becomes a card as soon as it reaches Teak, even if you close the tab or the app before it's done saving. Before, a file whose app stopped at that moment was deleted a day later. This holds on the web and in the iPhone, iPad, Mac and Android apps.
 - Trying a failed upload again never makes a second card.
+
+## Articles and files open faster
+
+- Saved articles, Markdown files and code files now reach the web app ready to show, with the code already colored. Long ones open sooner, above all on slower devices. Your highlights stay where they were.
 
 ## For developers
 
@@ -61,6 +66,7 @@ changelog:
 
 ## Fixes
 
+- In a Markdown file, a checklist with blank lines between its items now shows its checkboxes.
 - A tag typed with a `#`, such as `#Reading`, is now the tag `reading`, the one `#reading` finds in search. Before, it became a separate `#reading` tag that search couldn't find and the Tags page listed as "# #reading". This holds on the web, in the iPhone, iPad, Mac and Android apps, and through the API, CLI and MCP. Tags you already saved with a `#`, and tags in files you import, stay as they are. To drop the `#` from one, rename it on the Tags page, or merge it into the tag without `#` if you already have one.
 - `teak cards list --limit 1.5` and the CLI's other `--limit` flags said the limit "must be a positive number", although 1.5 is positive. The error now gives the real rule: a whole number of 1 or more. It reads the same in all eight CLI languages.
 - **Save Asset to Teak** in the browser extension now says why a file didn't save, in your Teak language. A file over 100 MB says so, and an image Teak can't download from its site tells you to save it to your computer and upload it from the popup. Before, every failure read "The asset could not be downloaded safely." in English, even for a file that was simply too large.

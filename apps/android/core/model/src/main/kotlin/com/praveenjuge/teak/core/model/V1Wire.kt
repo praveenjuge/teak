@@ -115,6 +115,8 @@ object V1Wire {
         val listTopSites = Operation<Unit, V1Wire.ListTopSitesAnswer>("listTopSites", "GET", "/v1/cards/top-sites", Unit.serializer(), V1Wire.ListTopSitesAnswer.serializer())
         val getHiddenCards = Operation<Unit, V1Wire.GetHiddenCardsAnswer>("getHiddenCards", "GET", "/v1/cards/hidden", Unit.serializer(), V1Wire.GetHiddenCardsAnswer.serializer())
         val listLibraryCards = Operation<Unit, V1Wire.CardsPageResponse>("listLibraryCards", "GET", "/v1/cards/library", Unit.serializer(), V1Wire.CardsPageResponse.serializer())
+        val recordCardRevisited = Operation<V1Wire.RecordCardRevisitedBody, Unit>("recordCardRevisited", "POST", "/v1/cards/{cardId}/revisited", V1Wire.RecordCardRevisitedBody.serializer(), Unit.serializer())
+        val dealRevisitDeck = Operation<V1Wire.DealRevisitDeckBody, V1Wire.DealRevisitDeckAnswer>("dealRevisitDeck", "POST", "/v1/cards/revisit", V1Wire.DealRevisitDeckBody.serializer(), V1Wire.DealRevisitDeckAnswer.serializer())
         val requestLibraryMeaning = Operation<V1Wire.RequestLibraryMeaningBody, V1Wire.RequestLibraryMeaningAnswer>("requestLibraryMeaning", "POST", "/v1/cards/library/meaning", V1Wire.RequestLibraryMeaningBody.serializer(), V1Wire.RequestLibraryMeaningAnswer.serializer())
         val requestLibraryRelevance = Operation<V1Wire.RequestLibraryRelevanceBody, V1Wire.RequestLibraryRelevanceAnswer>("requestLibraryRelevance", "POST", "/v1/cards/library/relevance", V1Wire.RequestLibraryRelevanceBody.serializer(), V1Wire.RequestLibraryRelevanceAnswer.serializer())
         val listCardLinkSuggestions = Operation<Unit, V1Wire.ListCardLinkSuggestionsAnswer>("listCardLinkSuggestions", "GET", "/v1/cards/link-suggestions", Unit.serializer(), V1Wire.ListCardLinkSuggestionsAnswer.serializer())
@@ -222,6 +224,8 @@ object V1Wire {
             listTopSites,
             getHiddenCards,
             listLibraryCards,
+            recordCardRevisited,
+            dealRevisitDeck,
             requestLibraryMeaning,
             requestLibraryRelevance,
             listCardLinkSuggestions,
@@ -510,6 +514,12 @@ object V1Wire {
 
         fun listLibraryCards(query: V1Wire.ListLibraryCardsQuery = V1Wire.ListLibraryCardsQuery()): Request<Unit, V1Wire.CardsPageResponse> =
             Request(Operations.listLibraryCards, emptyMap(), query.items, null)
+
+        fun recordCardRevisited(cardId: String, body: V1Wire.RecordCardRevisitedBody): Request<V1Wire.RecordCardRevisitedBody, Unit> =
+            Request(Operations.recordCardRevisited, mapOf("cardId" to cardId), emptyList(), body)
+
+        fun dealRevisitDeck(body: V1Wire.DealRevisitDeckBody): Request<V1Wire.DealRevisitDeckBody, V1Wire.DealRevisitDeckAnswer> =
+            Request(Operations.dealRevisitDeck, emptyMap(), emptyList(), body)
 
         fun requestLibraryMeaning(body: V1Wire.RequestLibraryMeaningBody): Request<V1Wire.RequestLibraryMeaningBody, V1Wire.RequestLibraryMeaningAnswer> =
             Request(Operations.requestLibraryMeaning, emptyMap(), emptyList(), body)
@@ -1662,6 +1672,73 @@ object V1Wire {
          * The card made from this file. Only for an upload that sent `card`; left out when the card isn't made yet.
          */
         val cardId: String? = null,
+    )
+
+    @Serializable
+    data class DealRevisitDeckAnswer(
+        val items: List<V1Wire.CardListItem>,
+        /**
+         * Whether the view has cards left to deal after these
+         */
+        val hasMore: Boolean,
+    )
+
+    @Serializable
+    data class DealRevisitDeckBody(
+        /**
+         * The search box: words, `#tags`, qualifiers like `is:pinned`, and the commands Teak's search box understands
+         */
+        val q: String? = null,
+        /**
+         * Card types to match; any of them
+         */
+        val type: List<V1Wire.CardType>? = null,
+        /**
+         * Only favorites when true
+         */
+        val favorited: Boolean? = null,
+        /**
+         * Visual styles; any of them
+         */
+        val style: List<String>? = null,
+        /**
+         * Color hues; any of them
+         */
+        val hue: List<String>? = null,
+        /**
+         * Colors by hex; any of them
+         */
+        val hex: List<String>? = null,
+        val savedFrom: Double? = null,
+        val savedTo: Double? = null,
+        /**
+         * A folder ID: only its cards
+         */
+        val folder: String? = null,
+        /**
+         * With a smart `folder`: the folder's search as the grid has it, combined with `q`
+         */
+        val folderQuery: String? = null,
+        /**
+         * Only cards with this tag
+         */
+        val tag: String? = null,
+        /**
+         * How `q` finds cards, as on `listCards`
+         */
+        val mode: V1Wire.SearchMode? = null,
+        /**
+         * The person's time zone, such as `Asia/Kolkata`: a new deck starts at their midnight. UTC when left out or unknown.
+         */
+        val timeZone: String? = null,
+        /**
+         * Card IDs this app has shown already, so a keep still on its way isn't dealt again
+         */
+        val seen: List<String>? = null,
+        /**
+         * Deal the view again from the start, kept cards included
+         */
+        val startOver: Boolean? = null,
     )
 
     @Serializable
@@ -3258,6 +3335,14 @@ object V1Wire {
                 q?.let { add("q" to it) }
             }
     }
+
+    @Serializable
+    data class RecordCardRevisitedBody(
+        /**
+         * False takes back a keep, for Undo
+         */
+        val kept: Boolean,
+    )
 
     @Serializable
     data class RecordImportPartBody(

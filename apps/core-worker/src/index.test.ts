@@ -829,7 +829,8 @@ describe("prepared text", () => {
       const forged = yield* ask("markdown", { signature: "0".repeat(64) });
       expect(forged.status).toBe(403);
       expect((yield* ask("markdown", { frozen: true })).status).toBe(404);
-      expect((yield* ask("code-cobol")).status).toBe(404);
+      expect((yield* ask("slides")).status).toBe(404);
+      expect((yield* ask("code-cobol")).status).toBe(200);
       const long = new Uint8Array(1024 * 1024 + 1);
       expect((yield* ask("markdown", { bytes: long })).status).toBe(413);
       expect((yield* ask("article", { bytes: long })).status).toBe(200);

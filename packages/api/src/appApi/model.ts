@@ -224,6 +224,7 @@ const cards = Schema.Struct({
   notes: Schema.optional(Schema.String),
   isFavorited: Schema.optional(Schema.Boolean),
   openedAt: Schema.optional(Schema.Number),
+  revisitedAt: Schema.optional(Schema.Number),
   pinPosition: Schema.optional(Schema.Number),
   isDeleted: Schema.optional(Schema.Boolean),
   isArchived: Schema.optional(Schema.Literal(true)),

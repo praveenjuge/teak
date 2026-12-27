@@ -105,6 +105,36 @@ class DefaultCardsRepositoryTest {
     }
 
     @Test
+    fun `the day's Revisit deck comes from the view, without cards archived offline`() = runTest {
+        api.responses["dealRevisitDeck"] = {
+            buildJsonObject {
+                put("items", buildJsonArray { add(note("c1")); add(note("c2")) })
+                put("hasMore", true)
+            }
+        }
+        outbox.add(listOf(OutboxItem.Edit("e1", "c1", CardFieldChange.Archive(true))))
+        val deck = repository.revisitDeck(
+            CardQuery(search = "minimal posters", range = CreatedAtRange(10, 20), filters = LibraryFilters(favoritesOnly = true), folderId = "f1"),
+            seen = listOf("c0"),
+            startOver = false,
+        )
+
+        assertEquals(listOf("c2"), deck.page.map { it.id })
+        assertFalse(deck.isDone)
+        val call = api.calls.single()
+        assertFalse(call.refreshesViews)
+        val body = call.body!!.jsonObject
+        assertEquals("posters", body["q"]?.jsonPrimitive?.content)
+        assertEquals(listOf("minimal"), body["style"]?.jsonArray?.map { it.jsonPrimitive.content })
+        assertEquals("true", body["favorited"]?.jsonPrimitive?.content)
+        assertEquals("f1", body["folder"]?.jsonPrimitive?.content)
+        assertEquals("10.0", body["savedFrom"]?.jsonPrimitive?.content)
+        assertEquals("20.0", body["savedTo"]?.jsonPrimitive?.content)
+        assertEquals(listOf("c0"), body["seen"]?.jsonArray?.map { it.jsonPrimitive.content })
+        assertFalse("type" in body)
+    }
+
+    @Test
     fun `edits go out one field at a time, clearing notes with null`() = runTest {
         repository.apply(
             "c1",

@@ -219,6 +219,14 @@ export const PUBLIC_API_OPERATIONS = {
     method: "POST",
     path: "/v1/cards/{cardId}/opened",
   },
+  recordCardRevisited: {
+    method: "POST",
+    path: "/v1/cards/{cardId}/revisited",
+  },
+  dealRevisitDeck: {
+    method: "POST",
+    path: "/v1/cards/revisit",
+  },
   requestLibraryMeaning: {
     method: "POST",
     path: "/v1/cards/library/meaning",

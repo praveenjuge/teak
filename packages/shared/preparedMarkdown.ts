@@ -95,6 +95,10 @@ const inlineToken = (token: Token, context: Context): PreparedNode[] => {
         },
       ];
     }
+    // In a task with a paragraph of its own. Only the box: highlights anchor to
+    // the text, which never had a space here.
+    case "checkbox":
+      return [{ checked: Boolean(token.checked), tag: "check" }];
     case "footnoteRef":
       return [footnoteReference(token as FootnoteRefToken, context)];
     case "html":

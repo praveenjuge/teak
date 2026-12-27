@@ -19,18 +19,17 @@ final class RevisitModel {
 
     @ObservationIgnored private let backend: TeakBackend
     @ObservationIgnored private let library: LibraryModel
-    @ObservationIgnored private var args: QueryParams
-    @ObservationIgnored private var cursor: String?
-    @ObservationIgnored private var seed = ShuffleSeed.next(after: nil)
+    @ObservationIgnored private let query: LibraryQuery
+    @ObservationIgnored private var seen: [String] = []
+    /// Keeps and their undos go out in the order they were made.
+    @ObservationIgnored private var telling: Task<Void, Never>?
     @ObservationIgnored private var history: [(id: String, archived: Bool)] = []
     @ObservationIgnored private var isReporting = false
 
     init(backend: TeakBackend, library: LibraryModel) {
         self.backend = backend
         self.library = library
-        var query = library.query
-        query.sort = .newest
-        args = query.searchArgs()
+        query = library.query
     }
 
     var current: CardSummary? { index < cards.count ? cards[index] : nil }
@@ -42,28 +41,13 @@ final class RevisitModel {
     func deal(startOver: Bool = false) async {
         guard !isPending else { return }
         finish(completed: false)
-        if startOver {
-            seed = ShuffleSeed.next(after: seed)
-            cursor = nil
-        }
+        if !failed { seen = startOver ? [] : cards.map(\.id) }
         isLoading = true
         failed = false
-        var query = args
-        query["sort"] = "shuffle"
-        query["shuffleSeed"] = String(seed)
         do {
-            var dealt: [CardSummary] = []
-            var done = false
-            while dealt.count < Self.deckSize, !done {
-                query["limit"] = String(Self.deckSize - dealt.count)
-                query["cursor"] = cursor
-                let page = try await backend.send(V1.listCards(query))
-                dealt += page.items.filter { card in !dealt.contains { $0.id == card.id } }
-                cursor = page.nextCursor
-                done = page.isDone || cursor == nil
-            }
-            cards = Array(dealt.prefix(Self.deckSize))
-            isExhausted = done
+            let deck = try await backend.send(V1.revisitDeck(query, seen: seen, startOver: startOver))
+            cards = deck.cards
+            isExhausted = !deck.hasMore
             index = 0
             archived = 0
             kept = 0
@@ -99,9 +83,17 @@ final class RevisitModel {
     func keep() {
         guard let card = current, !isPending else { return }
         history.append((card.id, false))
+        tellKept([card.id], true)
         kept += 1
         index += 1
         if current == nil { finish(completed: true) }
+    }
+
+    private func tellKept(_ ids: [String], _ kept: Bool) {
+        telling = Task { [backend, telling] in
+            await telling?.value
+            for id in ids { _ = try? await backend.send(V1.recordRevisited(id, kept: kept)) }
+        }
     }
 
     func finish(completed: Bool) {
@@ -123,6 +115,7 @@ final class RevisitModel {
                 return
             }
         } else {
+            tellKept([last.id], false)
             kept -= 1
         }
         history.removeLast()
@@ -141,6 +134,7 @@ final class RevisitModel {
             return
         }
         archived -= 1
+        tellKept(history[(at + 1)...].map(\.id), false)
         kept -= history.count - at - 1
         index = at
         history.removeSubrange(at...)
@@ -207,7 +201,7 @@ struct RevisitView: View {
             } description: {
                 Text(tr("native.errors.offline"))
             } actions: {
-                Button(tr("common.retry")) { Task { await model.deal() } }.buttonStyle(.bordered)
+                Button(tr("common.retry")) { Task { await model.deal(startOver: model.isExhausted) } }.buttonStyle(.bordered)
             }
         } else if model.cards.isEmpty {
             ContentUnavailableView {

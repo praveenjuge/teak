@@ -81,6 +81,17 @@ const VIEWS = new Map<string, PreparedView>(
   ).map((view) => [viewSegment(view), view])
 );
 
+const CODE_LANGUAGE = /^code-([a-z]{1,20})$/u;
+
+/** A code view may name the file's language: the apps don't know grammars. */
+const viewOf = (segment: string): PreparedView | null => {
+  const language = CODE_LANGUAGE.exec(segment)?.[1];
+  return (
+    VIEWS.get(segment) ??
+    (language ? { grammar: grammarFor(language), kind: "code" } : null)
+  );
+};
+
 /**
  * The prepared version of a stored text, from its own signed link: the same
  * signature covers both, since both show the same file.
@@ -99,7 +110,7 @@ export const parsePreparedTextPath = (
 ): { path: string; view: PreparedView } | null => {
   const rest = pathname.slice(FILES_PREPARED_PATH.length + 1);
   const slash = rest.indexOf("/");
-  const view = VIEWS.get(rest.slice(0, slash));
+  const view = viewOf(rest.slice(0, slash));
   return pathname.startsWith(`${FILES_PREPARED_PATH}/`) && slash > 0 && view
     ? { path: rest.slice(slash), view }
     : null;

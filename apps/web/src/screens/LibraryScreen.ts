@@ -87,7 +87,7 @@ const said = <T extends { readonly _tag: string }>() =>
       typeof value === "object" && value !== null && "_tag" in value
   );
 type DeckEvent =
-  | { readonly _tag: "Exit" | "StartOver" }
+  | { readonly _tag: "Exit" }
   | {
       readonly _tag: "OpenCard";
       readonly cardId: string;
@@ -214,8 +214,6 @@ const onDeck = ({ address, page }: Screen, event: DeckEvent) => {
   switch (event._tag) {
     case "OpenCard":
       return address.openCard(event.cardId);
-    case "StartOver":
-      return page.revisit.startOver();
     default:
       // Escape can reach the deck just before the card over it shows.
       return address.closeCard() || page.revisit.exit();

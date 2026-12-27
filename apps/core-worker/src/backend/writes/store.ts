@@ -30,6 +30,12 @@ const codecOf = (table: AnyTable): TableCodec => {
   return codec;
 };
 
+/** Card columns that say it was looked at: apps needn't read the card again. */
+const SEEN_COLUMNS: ReadonlySet<string> = new Set([
+  "opened_at",
+  "revisited_at",
+]);
+
 const ID_ALPHABET = "0123456789abcdefghjkmnpqrstvwxyz";
 const ID_LENGTH = 32;
 
@@ -203,11 +209,10 @@ export class VaultDocs {
       yield* vaultRun(
         sql`UPDATE ${sql(codec.name)} SET ${sql.update(set)} WHERE ${sql(codec.key)} = ${id}`
       );
-      const openedOnly =
+      const seenOnly =
         codec.name === "cards" &&
-        changed.length === 1 &&
-        changed[0] === "opened_at";
-      this.db.changed?.(openedOnly ? "card_opens" : codec.name, id);
+        changed.every((name) => SEEN_COLUMNS.has(name));
+      this.db.changed?.(seenOnly ? "card_opens" : codec.name, id);
     });
   }
 }

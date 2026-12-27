@@ -49,6 +49,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import java.io.File
 import java.io.IOException
+import java.time.ZoneId
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -79,6 +80,15 @@ interface CardsRepository {
     suspend fun setPinned(id: String, pinned: Boolean)
 
     suspend fun recordOpened(id: String)
+
+    /**
+     * What is left of today's Revisit deck, or the next one once none is. Teak picks the cards, so every device
+     * shows the same ones. `seen` are the cards shown here already; `startOver` deals the whole view again.
+     */
+    suspend fun revisitDeck(query: CardQuery, seen: List<String>, startOver: Boolean): CardSummaryPage
+
+    /** Remembers that a card was kept in Revisit, or with `kept` false takes that back. */
+    suspend fun recordRevisited(id: String, kept: Boolean)
     suspend fun moveToTrash(id: String)
     suspend fun restore(id: String)
     suspend fun deleteForever(id: String)
@@ -167,6 +177,32 @@ class DefaultCardsRepository @Inject constructor(
     override suspend fun recordOpened(id: String) {
         try {
             api.send(V1.recordCardOpened(id))
+        } catch (_: TeakException) {
+        }
+    }
+
+    override suspend fun revisitDeck(query: CardQuery, seen: List<String>, startOver: Boolean): CardSummaryPage {
+        val params = query.filters.toListParams(query.search).groupBy({ it.first }, { it.second })
+        val body = V1Wire.DealRevisitDeckBody(
+            q = params["q"]?.single(),
+            type = params["type"]?.map(V1Wire.CardType::of),
+            favorited = query.filters.favoritesOnly.takeIf { it },
+            style = params["style"],
+            hue = params["hue"],
+            hex = params["hex"],
+            savedFrom = query.range?.start?.toDouble(),
+            savedTo = query.range?.endExclusive?.toDouble(),
+            folder = query.folderId,
+            timeZone = ZoneId.systemDefault().id,
+            seen = seen,
+            startOver = startOver,
+        )
+        return api.send(V1.dealRevisitDeck(body)).withPending(outbox.pendingEdits.first(), query.filters)
+    }
+
+    override suspend fun recordRevisited(id: String, kept: Boolean) {
+        try {
+            api.send(V1.recordCardRevisited(id, kept))
         } catch (_: TeakException) {
         }
     }

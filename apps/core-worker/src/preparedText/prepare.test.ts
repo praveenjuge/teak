@@ -1,7 +1,12 @@
 import { test } from "bun:test";
 import { describe, expect, it, runTest } from "@teak/effect-test";
-import { colorRuns, type PreparedText } from "@teak/shared/preparedText";
+import {
+  colorRuns,
+  type PreparedText,
+  parsePreparedTextPath,
+} from "@teak/shared/preparedText";
 import { Effect } from "effect";
+import fixture from "../../../../packages/shared/__tests__/fixtures/preparedText.json";
 import { prepareText } from "./prepare";
 
 const codeOf = (prepared: PreparedText) =>
@@ -75,4 +80,50 @@ describe("prepareText", () => {
       );
     })
   );
+});
+
+// The rows the Apple and Android apps draw from (`fixtures/preparedText.json`).
+describe("the native apps' prepared texts", () => {
+  test.each(fixture.markdown)("Markdown: $name", ({ markdown, prepared }) =>
+    runTest(
+      Effect.gen(function* () {
+        const live: unknown = yield* prepareText(markdown, {
+          kind: "markdown",
+        });
+        expect(live).toEqual(prepared);
+      })
+    )
+  );
+
+  test.each(fixture.code)("code in $language", ({ code, language, prepared }) =>
+    runTest(
+      Effect.gen(function* () {
+        const parsed = parsePreparedTextPath(
+          `/__prepared/v1/code-${language ?? "plain"}/users/a/file`
+        );
+        const live: unknown = yield* prepareText(
+          code,
+          parsed?.view ?? { kind: "article" }
+        );
+        expect(live).toEqual(prepared);
+      })
+    )
+  );
+
+  test.each([
+    ["code-tsx", { grammar: "typescript", kind: "code" }],
+    ["code-markup", { grammar: "xml", kind: "code" }],
+    ["code-xml", { grammar: "xml", kind: "code" }],
+    ["code-csv", { grammar: null, kind: "code" }],
+    ["code-constructor", { grammar: null, kind: "code" }],
+    ["markdown", { kind: "markdown" }],
+    ["code-", null],
+    ["code-a1", null],
+    ["other", null],
+  ] as const)("reads the view %s", (segment, view) => {
+    expect(
+      parsePreparedTextPath(`/__prepared/v1/${segment}/users/a/file`)?.view ??
+        null
+    ).toEqual(view);
+  });
 });

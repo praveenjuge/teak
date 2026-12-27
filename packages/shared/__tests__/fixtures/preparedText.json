@@ -1,0 +1,796 @@
+{
+  "$comment": "Text files as the Core Worker prepares them and the blocks the native apps draw: PreparedText on Apple and Android. `prepared` is what prepareText answers (apps/core-worker/src/preparedText/prepare.test.ts checks it), and a link's `url` is its prepared version. The web draws `prepared` itself. A block has only its kind's fields, and a style is there only when it is on.",
+  "links": [
+    {
+      "signed": "https://files.example.com/users/a/b%20c.md?exp=1&sig=2",
+      "view": "markdown",
+      "url": "https://files.example.com/__prepared/v1/markdown/users/a/b%20c.md?exp=1&sig=2"
+    },
+    {
+      "signed": "http://localhost:8787/users/a/b.tsx?exp=1&sig=2",
+      "view": "code-tsx",
+      "url": "http://localhost:8787/__prepared/v1/code-tsx/users/a/b.tsx?exp=1&sig=2"
+    }
+  ],
+  "markdown": [
+    {
+      "name": "inline styles, a line break and a link",
+      "markdown": "# Trip *plan*\n\nPack **bags**,\n`socks` and ~~hats~~.  \nSee [the **map**](https://example.com/map).",
+      "prepared": {
+        "heading": "Trip plan",
+        "kind": "markdown",
+        "nodes": [
+          {
+            "children": [
+              "Trip ",
+              {
+                "children": ["plan"],
+                "tag": "em"
+              }
+            ],
+            "tag": "h1"
+          },
+          "\n",
+          {
+            "children": [
+              "Pack ",
+              {
+                "children": ["bags"],
+                "tag": "strong"
+              },
+              ",\n",
+              {
+                "children": ["socks"],
+                "tag": "code"
+              },
+              " and ",
+              {
+                "children": ["hats"],
+                "tag": "del"
+              },
+              ".",
+              {
+                "tag": "br"
+              },
+              "\n",
+              "See ",
+              {
+                "children": [
+                  "the ",
+                  {
+                    "children": ["map"],
+                    "tag": "strong"
+                  }
+                ],
+                "href": "https://example.com/map",
+                "tag": "a"
+              },
+              "."
+            ],
+            "tag": "p"
+          }
+        ]
+      },
+      "blocks": [
+        {
+          "type": "heading",
+          "level": 1,
+          "text": [
+            {
+              "text": "Trip "
+            },
+            {
+              "text": "plan",
+              "italic": true
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "text": [
+            {
+              "text": "Pack "
+            },
+            {
+              "text": "bags",
+              "bold": true
+            },
+            {
+              "text": ", "
+            },
+            {
+              "text": "socks",
+              "code": true
+            },
+            {
+              "text": " and "
+            },
+            {
+              "text": "hats",
+              "strike": true
+            },
+            {
+              "text": ".\nSee "
+            },
+            {
+              "text": "the ",
+              "link": "https://example.com/map"
+            },
+            {
+              "text": "map",
+              "bold": true,
+              "link": "https://example.com/map"
+            },
+            {
+              "text": "."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "lists inside lists, and tasks",
+      "markdown": "- one\n  - nested\n- [x] done\n- [ ] open\n\n3. third\n\n   more\n4. fourth",
+      "prepared": {
+        "heading": null,
+        "kind": "markdown",
+        "nodes": [
+          {
+            "children": [
+              "\n",
+              {
+                "children": [
+                  "one",
+                  "\n",
+                  {
+                    "children": [
+                      "\n",
+                      {
+                        "children": ["nested"],
+                        "tag": "li",
+                        "task": false
+                      },
+                      "\n"
+                    ],
+                    "tag": "ul"
+                  },
+                  "\n"
+                ],
+                "tag": "li",
+                "task": false
+              },
+              "\n",
+              {
+                "children": [
+                  {
+                    "checked": true,
+                    "tag": "check"
+                  },
+                  " ",
+                  "\n",
+                  "done"
+                ],
+                "tag": "li",
+                "task": true
+              },
+              "\n",
+              {
+                "children": [
+                  {
+                    "checked": false,
+                    "tag": "check"
+                  },
+                  " ",
+                  "\n",
+                  "open"
+                ],
+                "tag": "li",
+                "task": true
+              },
+              "\n"
+            ],
+            "tag": "ul"
+          },
+          "\n",
+          {
+            "children": [
+              "\n",
+              {
+                "children": [
+                  "\n",
+                  {
+                    "children": ["third"],
+                    "tag": "p"
+                  },
+                  "\n",
+                  {
+                    "children": ["more"],
+                    "tag": "p"
+                  },
+                  "\n"
+                ],
+                "tag": "li",
+                "task": false
+              },
+              "\n",
+              {
+                "children": [
+                  "\n",
+                  {
+                    "children": ["fourth"],
+                    "tag": "p"
+                  },
+                  "\n"
+                ],
+                "tag": "li",
+                "task": false
+              },
+              "\n"
+            ],
+            "start": 3,
+            "tag": "ol"
+          }
+        ]
+      },
+      "blocks": [
+        {
+          "type": "list",
+          "items": [
+            {
+              "marker": "•",
+              "blocks": [
+                {
+                  "type": "paragraph",
+                  "text": [
+                    {
+                      "text": "one"
+                    }
+                  ]
+                },
+                {
+                  "type": "list",
+                  "items": [
+                    {
+                      "marker": "•",
+                      "blocks": [
+                        {
+                          "type": "paragraph",
+                          "text": [
+                            {
+                              "text": "nested"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "marker": "•",
+              "checked": true,
+              "blocks": [
+                {
+                  "type": "paragraph",
+                  "text": [
+                    {
+                      "text": "done"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "marker": "•",
+              "checked": false,
+              "blocks": [
+                {
+                  "type": "paragraph",
+                  "text": [
+                    {
+                      "text": "open"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "list",
+          "items": [
+            {
+              "marker": "3.",
+              "blocks": [
+                {
+                  "type": "paragraph",
+                  "text": [
+                    {
+                      "text": "third"
+                    }
+                  ]
+                },
+                {
+                  "type": "paragraph",
+                  "text": [
+                    {
+                      "text": "more"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "marker": "4.",
+              "blocks": [
+                {
+                  "type": "paragraph",
+                  "text": [
+                    {
+                      "text": "fourth"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a task list with room between its items",
+      "markdown": "- [x] milk\n\n- [ ] bread",
+      "prepared": {
+        "heading": null,
+        "kind": "markdown",
+        "nodes": [
+          {
+            "children": [
+              "\n",
+              {
+                "children": [
+                  "\n",
+                  {
+                    "children": [
+                      {
+                        "checked": true,
+                        "tag": "check"
+                      },
+                      "milk"
+                    ],
+                    "tag": "p"
+                  },
+                  "\n"
+                ],
+                "tag": "li",
+                "task": true
+              },
+              "\n",
+              {
+                "children": [
+                  "\n",
+                  {
+                    "children": [
+                      {
+                        "checked": false,
+                        "tag": "check"
+                      },
+                      "bread"
+                    ],
+                    "tag": "p"
+                  },
+                  "\n"
+                ],
+                "tag": "li",
+                "task": true
+              },
+              "\n"
+            ],
+            "tag": "ul"
+          }
+        ]
+      },
+      "blocks": [
+        {
+          "type": "list",
+          "items": [
+            {
+              "marker": "•",
+              "checked": true,
+              "blocks": [
+                {
+                  "type": "paragraph",
+                  "text": [
+                    {
+                      "text": "milk"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "marker": "•",
+              "checked": false,
+              "blocks": [
+                {
+                  "type": "paragraph",
+                  "text": [
+                    {
+                      "text": "bread"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a quote that holds a list, and a rule",
+      "markdown": "> Go early\n>\n> - by train\n\n---\n\nDone",
+      "prepared": {
+        "heading": null,
+        "kind": "markdown",
+        "nodes": [
+          {
+            "children": [
+              "\n",
+              {
+                "children": ["Go early"],
+                "tag": "p"
+              },
+              "\n",
+              {
+                "children": [
+                  "\n",
+                  {
+                    "children": ["by train"],
+                    "tag": "li",
+                    "task": false
+                  },
+                  "\n"
+                ],
+                "tag": "ul"
+              },
+              "\n"
+            ],
+            "tag": "blockquote"
+          },
+          "\n",
+          {
+            "tag": "hr"
+          },
+          "\n",
+          {
+            "children": ["Done"],
+            "tag": "p"
+          }
+        ]
+      },
+      "blocks": [
+        {
+          "type": "quote",
+          "blocks": [
+            {
+              "type": "paragraph",
+              "text": [
+                {
+                  "text": "Go early"
+                }
+              ]
+            },
+            {
+              "type": "list",
+              "items": [
+                {
+                  "marker": "•",
+                  "blocks": [
+                    {
+                      "type": "paragraph",
+                      "text": [
+                        {
+                          "text": "by train"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "rule"
+        },
+        {
+          "type": "paragraph",
+          "text": [
+            {
+              "text": "Done"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a table",
+      "markdown": "| Name | Count |\n| :--- | ---: |\n| **Teak** | 2 |",
+      "prepared": {
+        "heading": null,
+        "kind": "markdown",
+        "nodes": [
+          {
+            "children": [
+              {
+                "children": [
+                  {
+                    "children": [
+                      {
+                        "align": "left",
+                        "children": ["Name"],
+                        "tag": "th"
+                      },
+                      {
+                        "align": "right",
+                        "children": ["Count"],
+                        "tag": "th"
+                      }
+                    ],
+                    "tag": "tr"
+                  }
+                ],
+                "tag": "thead"
+              },
+              {
+                "children": [
+                  {
+                    "children": [
+                      {
+                        "align": "left",
+                        "children": [
+                          {
+                            "children": ["Teak"],
+                            "tag": "strong"
+                          }
+                        ],
+                        "tag": "td"
+                      },
+                      {
+                        "align": "right",
+                        "children": ["2"],
+                        "tag": "td"
+                      }
+                    ],
+                    "tag": "tr"
+                  }
+                ],
+                "tag": "tbody"
+              }
+            ],
+            "tag": "table"
+          }
+        ]
+      },
+      "blocks": [
+        {
+          "type": "table",
+          "rows": [
+            [
+              {
+                "align": "left",
+                "text": [
+                  {
+                    "text": "Name"
+                  }
+                ]
+              },
+              {
+                "align": "right",
+                "text": [
+                  {
+                    "text": "Count"
+                  }
+                ]
+              }
+            ],
+            [
+              {
+                "align": "left",
+                "text": [
+                  {
+                    "text": "Teak",
+                    "bold": true
+                  }
+                ]
+              },
+              {
+                "align": "right",
+                "text": [
+                  {
+                    "text": "2"
+                  }
+                ]
+              }
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "name": "code, coloured where its language is known",
+      "markdown": "```ts\nlet a = \"é😀\"; // b\n```\n\n```\nraw\n```",
+      "prepared": {
+        "heading": null,
+        "kind": "markdown",
+        "nodes": [
+          {
+            "code": "let a = \"é😀\"; // b\n",
+            "colors": [3, 2, 5, 0, 5, 4, 2, 0, 4, 1, 1, 0],
+            "language": "ts",
+            "tag": "pre"
+          },
+          "\n",
+          {
+            "code": "raw\n",
+            "colors": null,
+            "language": null,
+            "tag": "pre"
+          }
+        ]
+      },
+      "blocks": [
+        {
+          "type": "code",
+          "text": "let a = \"é😀\"; // b",
+          "colors": [3, 2, 5, 0, 5, 4, 2, 0, 4, 1, 1, 0]
+        },
+        {
+          "type": "code",
+          "text": "raw"
+        }
+      ]
+    },
+    {
+      "name": "pictures as links, and a footnote",
+      "markdown": "![A map](https://example.com/map.png) ![](https://example.com/b.png)\n\nWhy.[^1]\n\n[^1]: Because.",
+      "prepared": {
+        "heading": null,
+        "kind": "markdown",
+        "nodes": [
+          {
+            "children": [
+              {
+                "alt": "A map",
+                "src": "https://example.com/map.png",
+                "tag": "img",
+                "title": null
+              },
+              " ",
+              {
+                "alt": "",
+                "src": "https://example.com/b.png",
+                "tag": "img",
+                "title": null
+              }
+            ],
+            "tag": "p"
+          },
+          "\n",
+          {
+            "children": [
+              "Why.",
+              {
+                "id": "1",
+                "nth": 1,
+                "number": 1,
+                "tag": "noteRef"
+              }
+            ],
+            "tag": "p"
+          },
+          "\n",
+          {
+            "children": [
+              "\n",
+              {
+                "children": [
+                  "\n",
+                  {
+                    "children": [
+                      "Because.",
+                      " ",
+                      {
+                        "id": "1",
+                        "nth": 1,
+                        "tag": "noteBack"
+                      }
+                    ],
+                    "tag": "p"
+                  },
+                  "\n"
+                ],
+                "id": "1",
+                "tag": "note"
+              },
+              "\n"
+            ],
+            "tag": "notes"
+          }
+        ]
+      },
+      "blocks": [
+        {
+          "type": "paragraph",
+          "text": [
+            {
+              "text": "A map",
+              "link": "https://example.com/map.png"
+            },
+            {
+              "text": " "
+            },
+            {
+              "text": "https://example.com/b.png",
+              "link": "https://example.com/b.png"
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "text": [
+            {
+              "text": "Why."
+            },
+            {
+              "text": "1",
+              "raised": true
+            }
+          ]
+        },
+        {
+          "type": "rule"
+        },
+        {
+          "type": "list",
+          "items": [
+            {
+              "marker": "1.",
+              "blocks": [
+                {
+                  "type": "paragraph",
+                  "text": [
+                    {
+                      "text": "Because."
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "code": [
+    {
+      "language": "typescript",
+      "code": "const n = 1; // \"é😀\"\n",
+      "prepared": {
+        "code": "const n = 1; // \"é😀\"\n",
+        "colors": [5, 2, 5, 0, 1, 3, 2, 0, 8, 1, 1, 0],
+        "kind": "code"
+      }
+    },
+    {
+      "language": null,
+      "code": "const n = 1; // \"é😀\"\n",
+      "prepared": {
+        "code": "const n = 1; // \"é😀\"\n",
+        "colors": null,
+        "kind": "code"
+      }
+    }
+  ]
+}
