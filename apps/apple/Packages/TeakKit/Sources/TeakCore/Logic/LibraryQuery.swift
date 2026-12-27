@@ -143,6 +143,7 @@ public struct SearchToken: Identifiable, Hashable, Sendable {
             case .done: return "circle-check"
             case .todo: return "circle"
             case .pinned: return "pin"
+            case .gone: return "circle-x"
             default: return "heart"
             }
         case .like: return "sparkles"

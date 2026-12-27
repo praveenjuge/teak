@@ -4,6 +4,7 @@ import {
   CircleCheck,
   File,
   Globe,
+  GlobeX,
   Heart,
   Highlighter,
   MessageSquareText,
@@ -91,6 +92,8 @@ export interface TileMarks {
   /** "Marked as read" and the like, or null while it isn't done. */
   readonly done: string | null;
   readonly favorited: boolean;
+  /** "Gone from the web", or null while its page is there. */
+  readonly gone: string | null;
 }
 
 const PictureFailed = Schema.TaggedStruct("PictureFailed", {
@@ -268,12 +271,17 @@ const video = (h: H, body: Body<"Video">) => {
     .children(Icon(h, Play, { class: "size-6 text-white" }));
 };
 
-const marks = (h: H, { done, favorited }: TileMarks) =>
-  (done || favorited) &&
+const marks = (h: H, { done, favorited, gone }: TileMarks) =>
+  (done || favorited || gone) &&
   h.span
     .attr("data-card-marks", "")
     .class("flex shrink-0 items-center gap-1")
     .children(
+      gone &&
+        h.span
+          .attrs({ "aria-label": gone, role: "img", title: gone })
+          .class(CARD_MARK)
+          .children(Icon(h, GlobeX)),
       done &&
         h.span
           .attrs({ "aria-label": done, role: "img" })
@@ -471,7 +479,7 @@ export const drawTile = (
     .children(
       tile(h, body, tileMarks, failedIcon),
       !hasFooter &&
-        (tileMarks.done || tileMarks.favorited) &&
+        (tileMarks.done || tileMarks.favorited || tileMarks.gone) &&
         h.div
           .class("pointer-events-none absolute right-2 bottom-2 z-10")
           .children(marks(h, tileMarks))

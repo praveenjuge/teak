@@ -59,6 +59,7 @@ export interface LocalSearchCard {
   completedAt?: number | null;
   content?: string;
   createdAt: number;
+  goneAt?: number | null;
   hasFileText?: boolean;
   hasOcrText?: boolean;
   hasTranscript?: boolean;
@@ -98,6 +99,7 @@ export const tokenizeSearchQuery = (query: string) =>
 
 const expressionCardOf = (card: LocalSearchCard): ExpressionCard => ({
   completedAt: card.completedAt ?? undefined,
+  goneAt: card.goneAt ?? undefined,
   isArchived: card.isArchived,
   isFavorited: card.isFavorited,
   metadata: {
@@ -279,6 +281,9 @@ export const filterLocalCards = <Card extends LocalSearchCard>(
         return false;
       }
       if (parsed.pinned && card.isPinned !== true) {
+        return false;
+      }
+      if (parsed.gone && !card.goneAt) {
         return false;
       }
 

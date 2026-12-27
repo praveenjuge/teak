@@ -97,6 +97,7 @@ export interface CardSearchFilter {
   expressionFolders?: ReadonlyMap<string, string | null>;
   favoritesOnly: boolean;
   folderIds: readonly string[];
+  gone: boolean;
   ocrTexts: readonly string[];
   phrases: readonly string[];
   pinned: boolean;
@@ -137,7 +138,8 @@ export const matchesCardSearch = (
     ) &&
     matchesImageText(card.aiOcrText, filter.ocrTexts) &&
     matchesDoneState(card, filter) &&
-    !(filter.pinned && card.pinPosition === undefined);
+    !(filter.pinned && card.pinPosition === undefined) &&
+    !(filter.gone && card.goneAt === undefined);
   if (!passes) {
     return false;
   }
@@ -236,7 +238,7 @@ export const expandFolderSearch = Effect.fnUntraced(function* (
 export const narrowTypesForQuery = (
   parsed: Pick<
     ParsedSearchQuery,
-    "done" | "prices" | "similarity" | "todo" | "types"
+    "done" | "gone" | "prices" | "similarity" | "todo" | "types"
   >,
   types: readonly CardType[] | undefined
 ): CardType[] | null | undefined => {
@@ -252,7 +254,7 @@ export const narrowTypesForQuery = (
   if (parsed.done && parsed.todo) {
     return null;
   }
-  if (parsed.prices.length > 0 || parsed.done || parsed.todo) {
+  if (parsed.prices.length > 0 || parsed.done || parsed.todo || parsed.gone) {
     if (narrowed && !narrowed.includes("link")) {
       return null;
     }
@@ -350,6 +352,7 @@ export const resolveSearch = Effect.fnUntraced(function* (
     expressionFolders,
     favoritesOnly: Boolean(view.favoritesOnly || parsed.favorite),
     folderIds,
+    gone: parsed.gone,
     ocrTexts,
     phrases,
     pinned: parsed.pinned,
@@ -373,6 +376,7 @@ export const resolveSearch = Effect.fnUntraced(function* (
     ocrTexts.length === 0 &&
     !parsed.done &&
     !parsed.todo &&
+    !parsed.gone &&
     !parsed.pinned;
   const matchesDocument = (document: SearchDocument) =>
     (includeHidden || document.isHidden !== true) &&
@@ -409,6 +413,7 @@ export const resolveSearch = Effect.fnUntraced(function* (
       ocrTexts.length > 0 ||
       parsed.done ||
       parsed.todo ||
+      parsed.gone ||
       parsed.pinned,
     includeHidden,
     matches,

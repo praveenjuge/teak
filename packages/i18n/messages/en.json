@@ -949,6 +949,9 @@
       "addImage": "Add an image",
       "archivedCopy": "Archived copy",
       "archivedCopyTooltip": "The original page was gone when last checked on {date}",
+      "gone": "Gone from the web",
+      "goneTooltip": "Teak found this page gone on {date}",
+      "goneTooltipCopy": "Teak found this page gone on {date}. Opening it shows your saved copy",
       "attachedMedia": "Attached post media {number}",
       "attachedVideo": "Attached video {number}",
       "imageAlt": "Link image",
@@ -1379,7 +1382,8 @@
         "archived": "Archived",
         "done": "Done",
         "todo": "To do",
-        "pinned": "Pinned"
+        "pinned": "Pinned",
+        "gone": "Gone from the web"
       },
       "hiddenTagCount": "Shows hidden cards · {count}"
     },
@@ -1875,6 +1879,7 @@
         "done": "Done",
         "todo": "To do",
         "pinned": "Pinned",
+        "gone": "Gone from the web",
         "price": "Price {bound}",
         "text": "Text “{text}”"
       }

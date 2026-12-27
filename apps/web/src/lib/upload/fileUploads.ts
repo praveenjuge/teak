@@ -21,7 +21,6 @@ import {
   translateErrorKey,
   translateServerMessage,
 } from "@/lib/serverErrors";
-import type { AdditionalFileMetadata } from "@/lib/upload/mediaMetadata";
 import type {
   FileUploadDependencies,
   FileUploadError,
@@ -37,11 +36,27 @@ export interface UploadWords {
 }
 
 export interface UploadOptions {
-  additionalMetadata?: AdditionalFileMetadata;
   content?: string;
   /** 0 to 100. */
   onProgress?: (progress: number) => Effect.Effect<void>;
+  /** When a recording was made (Unix ms). */
+  recordingTimestamp?: number;
+  /** The same for every try of one save; the file's own when left out. */
+  saveId?: string;
 }
+
+const saveIds = new WeakMap<Blob, string>();
+
+/** One id per file, so sending it again never makes a second card. */
+export const saveIdOf = (file: Blob): string => {
+  const known = saveIds.get(file);
+  if (known) {
+    return known;
+  }
+  const id = crypto.randomUUID();
+  saveIds.set(file, id);
+  return id;
+};
 
 /** Told about each file of a batch. */
 export interface EachUpload {
@@ -113,7 +128,11 @@ export const makeFileUploads = (
 
   const uploadFile = (
     file: File,
-    { onProgress = () => Effect.void, ...options }: UploadOptions = {}
+    {
+      onProgress = () => Effect.void,
+      saveId = saveIdOf(file),
+      ...options
+    }: UploadOptions = {}
   ): Effect.Effect<UploadFileResult> => {
     const bucket = fileBucket(file.type);
     const failed = (error: unknown): UploadFileResult => {
@@ -145,7 +164,7 @@ export const makeFileUploads = (
             tooLarge: translateErrorKey(errors, "cards.FILE_TOO_LARGE"),
             unsupportedType: t("unsupportedType"),
           },
-          options,
+          options: { ...options, saveId },
           report: onProgress,
         })
       ),
@@ -218,9 +237,21 @@ export const makeFileUploads = (
 type CreateCardInput = V1Input<"createCard">;
 
 /**
- * Makes the card for an uploaded file; it joins the lists where it shows
- * without them reading again (`cardCreated`).
+ * A card Teak made as its file landed: nothing to send, but it joins the
+ * lists where it shows without them reading again (`cardCreated`).
  */
+const showMadeCard = v1Write(
+  "showMadeCard",
+  (id: string) => Effect.succeed(id),
+  {
+    invalidates: cardCreated<string, string>((cardId) => ({
+      cardId,
+      keys: NEW_CARD_READS,
+    })),
+  }
+);
+
+/** Asks for the card of an uploaded file whose upload named none. */
 const createFileCard = v1Write(
   "createCard",
   (input: CreateCardInput) => sendV1Write("createCard", input),
@@ -259,6 +290,7 @@ export const fileUploads: Effect.Effect<
   const { t } = (yield* currentTranslations)();
   const createUpload = yield* writer(v1Mutation("createUpload", quiet));
   const createCard = yield* writer(createFileCard);
+  const cardMade = yield* writer(showMadeCard);
   const prepare = yield* writer(v1Mutation("prepareMultipartUpload", quiet));
   const complete = yield* writer(v1Mutation("completeMultipartUpload", quiet));
   const recordPart = yield* writer(
@@ -266,12 +298,11 @@ export const fileUploads: Effect.Effect<
   );
   return makeFileUploads(
     {
+      cardMade,
       completeMultipartUpload: ({ sessionId }) =>
         complete({ params: { sessionId } }),
       finalizeUploadedCard: ({
-        additionalMetadata,
-        cardType,
-        content,
+        card: { saveId: _, ...card },
         fileEtag,
         fileKey,
         fileName,
@@ -280,10 +311,8 @@ export const fileUploads: Effect.Effect<
       }) =>
         createCard({
           body: {
-            cardType,
-            ...(content ? { content } : {}),
+            ...card,
             ...(fileEtag ? { fileEtag } : {}),
-            ...(additionalMetadata ? { fileFacts: additionalMetadata } : {}),
             fileKey,
             fileName,
             ...(fileSize === undefined ? {} : { fileSize }),
@@ -296,9 +325,12 @@ export const fileUploads: Effect.Effect<
       prepareMultipartUpload: (body) => prepare({ body }),
       recordMultipartPart: ({ sessionId, ...body }) =>
         recordPart({ params: { sessionId }, body }),
-      uploadAndCreateCard: ({ fileName, fileSize, fileType }) =>
-        createUpload({ body: { fileName, fileSize, mimeType: fileType } }).pipe(
-          Effect.map(({ fileKey, uploadUrl }) => ({
+      uploadAndCreateCard: ({ card, fileName, fileSize, fileType }) =>
+        createUpload({
+          body: { card, fileName, fileSize, mimeType: fileType },
+        }).pipe(
+          Effect.map(({ cardId, fileKey, uploadUrl }) => ({
+            cardId,
             success: true as const,
             uploadKey: fileKey,
             uploadUrl,

@@ -949,6 +949,9 @@
       "addImage": "添加图片",
       "archivedCopy": "已保存的副本",
       "archivedCopyTooltip": "上次于 {date} 检查时，原网页已不存在",
+      "gone": "已从网上消失",
+      "goneTooltip": "Teak 于 {date} 发现此页面已不存在",
+      "goneTooltipCopy": "Teak 于 {date} 发现此页面已不存在。打开时会显示你保存的副本",
       "attachedMedia": "帖子附带的媒体 {number}",
       "attachedVideo": "附带的视频 {number}",
       "imageAlt": "链接图片",
@@ -1379,7 +1382,8 @@
         "archived": "已归档",
         "done": "已完成",
         "todo": "待办",
-        "pinned": "置顶"
+        "pinned": "置顶",
+        "gone": "已从网上消失"
       },
       "hiddenTagCount": "显示隐藏的卡片 · {count}"
     },
@@ -1875,6 +1879,7 @@
         "done": "已完成",
         "todo": "待办",
         "pinned": "置顶",
+        "gone": "已从网上消失",
         "price": "价格 {bound}",
         "text": "文字“{text}”"
       }

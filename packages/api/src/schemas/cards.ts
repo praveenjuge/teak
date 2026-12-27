@@ -227,6 +227,10 @@ const cardFields = {
     description:
       "When the link was marked read, watched, bought or otherwise done (POST /v1/cards/{cardId}/done), or null when it isn't. `is:done` and `is:todo` in `q` filter on it.",
   }),
+  goneAt: count().annotate({
+    description:
+      "When Teak marked the link's page gone from the web (it answered 404 or 410, or its domain no longer exists, on two checks at least a day apart), or null while it's there or unknown. Teak checks saved links in the background, about once a month each. `is:gone` in `q` filters on it. Read-only.",
+  }),
   folderIds: Schema.Array(Schema.String).annotate({
     description: `Ids of the folders the card is in (at most ${MAX_FOLDERS_PER_CARD}).`,
   }),
@@ -400,6 +404,7 @@ export const LIST_CARD_FIELDS = [
   "isDeleted",
   "isArchived",
   "completedAt",
+  "goneAt",
   "folderIds",
   "isFavorited",
   "isPinned",

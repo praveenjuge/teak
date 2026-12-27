@@ -412,6 +412,7 @@ private fun qualifierIcon(qualifier: SearchQualifier): ImageVector = when (quali
         SearchIsValue.Todo -> Icons.Outlined.Circle
         SearchIsValue.Favorite -> Icons.Outlined.FavoriteBorder
         SearchIsValue.Pinned -> Icons.Outlined.PushPin
+        SearchIsValue.Gone -> Icons.Outlined.LinkOff
     }
     is SearchQualifier.Site -> Icons.Outlined.Language
     is SearchQualifier.Folder -> Icons.Outlined.Folder

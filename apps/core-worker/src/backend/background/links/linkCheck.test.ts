@@ -27,12 +27,19 @@ import * as vault from "../../vault/schema";
 import { vaultRun } from "../../vault/vaultSql";
 import { refuse } from "../../writes/context";
 import { vaultWrite } from "../../writes/run";
+import { backgroundContext } from "../context";
 import {
   LINK_CHECK_ALIVE_TTL_MS,
   LINK_CHECK_DEAD_TTL_MS,
   type LinkCheckDeps,
   linkCheckWrites,
 } from "./linkCheck";
+import {
+  LINK_SWEEP_BATCH,
+  LINK_SWEEP_COPIES,
+  LINK_SWEEP_EVERY_MS,
+  sweepSavedLinks,
+} from "./linkSweep";
 
 // `card/linkCheck.ts` in the backend: opening a link card answers where to go,
 // with a fresh answer reused, one check per card at a time, the Core
@@ -447,5 +454,123 @@ describe("where opening a link goes", () => {
       });
       expect((yield* open(42)).status).toBe(400);
     })
+  );
+});
+
+const DAY = 24 * 60 * 60 * 1000;
+
+const sweep = () =>
+  sweepSavedLinks(
+    backgroundContext(world.writeStores, world.env, TEAK_USER, () => clock),
+    0
+  );
+
+const cardOf = (cardId: string) =>
+  documents(world, vault.cards).find((card) => card._id === cardId);
+
+const gone: FilesLinkCheckResult = {
+  outcome: "dead",
+  reason: "http_404",
+  httpStatus: 404,
+};
+
+const copyRuns = () =>
+  documents(world, vault.workflowDispatches).filter(
+    (row) => row.kind === "cardProcessing"
+  );
+
+describe("the background sweep", () => {
+  it.live("marks a card gone only on a second dead answer a day later", () =>
+    Effect.gen(function* () {
+      const cardId = yield* linkCard();
+      workerAnswer = () => workerSays(gone);
+      expect(yield* sweep()).toMatchObject({ dead: 1 });
+      expect(cardOf(cardId)?.goneAt).toBeUndefined();
+      clock += DAY / 4;
+      expect(yield* sweep()).toMatchObject({ dead: 0 });
+      clock += DAY;
+      expect(yield* sweep()).toMatchObject({ dead: 1 });
+      expect(cardOf(cardId)).toMatchObject({ goneAt: clock, updatedAt: clock });
+      // Opening it days later goes straight to the copy.
+      clock += 5 * DAY;
+      workerCalls = [];
+      expect((yield* open(cardId)).body).toMatchObject({
+        target: "archive",
+        outcome: "cached_dead",
+      });
+      expect(workerCalls).toEqual([]);
+      // A page that comes back loses the mark.
+      clock += 3 * DAY;
+      workerAnswer = () =>
+        workerSays({ outcome: "alive", reason: "ok", httpStatus: 200 });
+      yield* sweep();
+      expect(cardOf(cardId)?.goneAt).toBeUndefined();
+    })
+  );
+
+  it.live("an unsure answer changes no mark and waits its turn", () =>
+    Effect.gen(function* () {
+      const cardId = yield* linkCard({ goneAt: 5 });
+      workerAnswer = () =>
+        workerSays({
+          outcome: "unsure",
+          reason: "http_status",
+          httpStatus: 403,
+        });
+      expect(yield* sweep()).toMatchObject({ unsure: 1 });
+      expect(cardOf(cardId)?.goneAt).toBe(5);
+      expect(rows()).toEqual([expect.objectContaining({ sweptAt: clock })]);
+      expect(yield* sweep()).toMatchObject({ unsure: 0 });
+    })
+  );
+
+  it.live("stops when the fetcher is down, and records nothing", () =>
+    Effect.gen(function* () {
+      yield* linkCard();
+      yield* linkCard();
+      workerAnswer = () =>
+        workerSays({ outcome: "unsure", reason: "fetcher_unavailable" });
+      expect(yield* sweep()).toMatchObject({ unsure: 0 });
+      expect(workerCalls).toHaveLength(2);
+      expect(rows()).toEqual([]);
+    })
+  );
+
+  it.live("takes a batch, oldest first, and skips new and trashed links", () =>
+    Effect.gen(function* () {
+      yield* linkCard({ createdAt: NOW - 1000 });
+      yield* linkCard({ isDeleted: true, deletedAt: 1 });
+      yield* linkCard({ url: "javascript:alert(1)" });
+      for (let index = 0; index < LINK_SWEEP_BATCH + 1; index += 1) {
+        yield* linkCard({ createdAt: 2000 + index });
+      }
+      expect(yield* sweep()).toMatchObject({
+        alive: LINK_SWEEP_BATCH - 1,
+        unsure: 1,
+      });
+      expect(yield* sweep()).toMatchObject({ alive: 2, unsure: 0 });
+      expect(yield* sweep()).toMatchObject({ alive: 0 });
+      clock += LINK_SWEEP_EVERY_MS;
+      expect(yield* sweep()).toMatchObject({ alive: LINK_SWEEP_BATCH - 1 });
+    })
+  );
+
+  it.live(
+    "queues a few missing copies of live pages, never a hopeless one",
+    () =>
+      Effect.gen(function* () {
+        const failed = (error: string) => ({
+          pageArchive: undefined,
+          processingStatus: { archive: { error, status: "failed" } },
+        });
+        yield* linkCard({ ...failed("too_large"), createdAt: 1 });
+        yield* linkCard();
+        for (let index = 0; index < LINK_SWEEP_COPIES + 1; index += 1) {
+          yield* linkCard(failed("unreachable"));
+        }
+        expect(yield* sweep()).toMatchObject({ copies: LINK_SWEEP_COPIES });
+        expect(copyRuns()).toHaveLength(LINK_SWEEP_COPIES);
+        expect(copyRuns()[0]?.params).toMatchObject({ archiveOnly: true });
+      })
   );
 });

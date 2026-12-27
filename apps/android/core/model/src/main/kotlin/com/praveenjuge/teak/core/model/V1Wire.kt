@@ -958,6 +958,10 @@ object V1Wire {
          */
         val completedAt: Double? = null,
         /**
+         * When Teak marked the link's page gone from the web (it answered 404 or 410, or its domain no longer exists, on two checks at least a day apart), or null while it's there or unknown. Teak checks saved links in the background, about once a month each. `is:gone` in `q` filters on it. Read-only.
+         */
+        val goneAt: Double? = null,
+        /**
          * Ids of the folders the card is in (at most 50).
          */
         val folderIds: List<String>? = null,
@@ -1164,6 +1168,10 @@ object V1Wire {
          * When the link was marked read, watched, bought or otherwise done (POST /v1/cards/{cardId}/done), or null when it isn't. `is:done` and `is:todo` in `q` filter on it.
          */
         val completedAt: Double? = null,
+        /**
+         * When Teak marked the link's page gone from the web (it answered 404 or 410, or its domain no longer exists, on two checks at least a day apart), or null while it's there or unknown. Teak checks saved links in the background, about once a month each. `is:gone` in `q` filters on it. Read-only.
+         */
+        val goneAt: Double? = null,
         /**
          * Ids of the folders the card is in (at most 50).
          */
@@ -2821,7 +2829,7 @@ object V1Wire {
     @Serializable
     data class ListCardsQuery(
         /**
-         * Search text with optional qualifiers: tag:name or #name, type:link, is:fav, is:pinned (cards pinned to the top), is:archived, is:done (links marked done), is:todo (links to read, watch or buy that are not done yet), site:github.com, folder:"Reading list", like:<cardId> (the cards closest in meaning to that card), mood:"moody brutalist" (images by mood), price:<100 (also >, <=, >= and =; only links with a price match), text:"total due" (only the words Teak read in images, video thumbnails, link previews and scanned PDFs) and "quoted phrases". A - before a word, phrase or qualifier leaves those cards out (design -figma, -tag:old; not like: or mood:), uppercase OR matches either side (tag:fonts OR tag:type), and parentheses group: (site:github.com OR site:gitlab.com) -is:archived. Qualifiers combine with the other filters. A `-` binds tightest, then a space, then `OR`; lowercase `or` and a `-` inside a word (`to-do`) are plain text. Several `price:` bounds make a range. Cards tagged `secret` or `hidden` (`isHidden`) are left out of every list unless the search names one of those tags: `q=#secret`, `q=tag:hidden` or `tag=secret` (`-tag:hidden` never shows them, and `tag:hidden OR tag:x` shows them only through the `tag:hidden` side). The plain word `secret` does not show them.
+         * Search text with optional qualifiers: tag:name or #name, type:link, is:fav, is:pinned (cards pinned to the top), is:archived, is:done (links marked done), is:todo (links to read, watch or buy that are not done yet), is:gone (links whose page is gone from the web), site:github.com, folder:"Reading list", like:<cardId> (the cards closest in meaning to that card), mood:"moody brutalist" (images by mood), price:<100 (also >, <=, >= and =; only links with a price match), text:"total due" (only the words Teak read in images, video thumbnails, link previews and scanned PDFs) and "quoted phrases". A - before a word, phrase or qualifier leaves those cards out (design -figma, -tag:old; not like: or mood:), uppercase OR matches either side (tag:fonts OR tag:type), and parentheses group: (site:github.com OR site:gitlab.com) -is:archived. Qualifiers combine with the other filters. A `-` binds tightest, then a space, then `OR`; lowercase `or` and a `-` inside a word (`to-do`) are plain text. Several `price:` bounds make a range. Cards tagged `secret` or `hidden` (`isHidden`) are left out of every list unless the search names one of those tags: `q=#secret`, `q=tag:hidden` or `tag=secret` (`-tag:hidden` never shows them, and `tag:hidden OR tag:x` shows them only through the `tag:hidden` side). The plain word `secret` does not show them.
          */
         val q: String? = null,
         /**
@@ -3814,6 +3822,10 @@ object V1Wire {
          * When the link was marked read, watched, bought or otherwise done (POST /v1/cards/{cardId}/done), or null when it isn't. `is:done` and `is:todo` in `q` filter on it.
          */
         val completedAt: Double? = null,
+        /**
+         * When Teak marked the link's page gone from the web (it answered 404 or 410, or its domain no longer exists, on two checks at least a day apart), or null while it's there or unknown. Teak checks saved links in the background, about once a month each. `is:gone` in `q` filters on it. Read-only.
+         */
+        val goneAt: Double? = null,
         /**
          * Ids of the folders the card is in (at most 50).
          */

@@ -949,6 +949,9 @@
       "addImage": "이미지 추가",
       "archivedCopy": "저장된 사본",
       "archivedCopyTooltip": "{date}에 마지막으로 확인했을 때 원본 페이지가 사라졌습니다",
+      "gone": "웹에서 사라짐",
+      "goneTooltip": "{date}에 확인했을 때 이 페이지가 사라졌습니다",
+      "goneTooltipCopy": "{date}에 확인했을 때 이 페이지가 사라졌습니다. 열면 저장된 사본이 표시됩니다",
       "attachedMedia": "첨부된 게시물 미디어 {number}",
       "attachedVideo": "첨부된 동영상 {number}",
       "imageAlt": "링크 이미지",
@@ -1379,7 +1382,8 @@
         "archived": "보관됨",
         "done": "완료",
         "todo": "할 일",
-        "pinned": "고정됨"
+        "pinned": "고정됨",
+        "gone": "웹에서 사라짐"
       },
       "hiddenTagCount": "숨긴 카드 표시 · {count}"
     },
@@ -1875,6 +1879,7 @@
         "done": "완료",
         "todo": "할 일",
         "pinned": "고정됨",
+        "gone": "웹에서 사라짐",
         "price": "가격 {bound}",
         "text": "텍스트 “{text}”"
       }

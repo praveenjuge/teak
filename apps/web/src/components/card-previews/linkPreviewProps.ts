@@ -70,16 +70,22 @@ export function linkPreviewProps(
   ].filter((image): image is { alt: string; url: string } =>
     Boolean(image.url)
   );
-  const archiveHint =
-    checkedDeadAt === null
-      ? null
-      : t("archivedCopyTooltip", {
-          date: new Intl.DateTimeFormat(locale, {
-            day: "numeric",
-            month: "short",
-            year: "numeric",
-          }).format(checkedDeadAt),
-        });
+  const archived = opensThroughLinkCheck(card);
+  const formatDate = new Intl.DateTimeFormat(locale, {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+  let archiveHint: string | null = null;
+  if (card.goneAt) {
+    archiveHint = t(archived ? "goneTooltipCopy" : "goneTooltip", {
+      date: formatDate.format(card.goneAt),
+    });
+  } else if (checkedDeadAt !== null) {
+    archiveHint = t("archivedCopyTooltip", {
+      date: formatDate.format(checkedDeadAt),
+    });
+  }
   return {
     cardId: card.id,
     part,
@@ -87,9 +93,9 @@ export function linkPreviewProps(
     description: linkDescription || null,
     note: note || null,
     href: sanitizeExternalUrl(card.url) ?? null,
-    archived: opensThroughLinkCheck(card),
+    archived,
     archiveHint,
-    archiveLabel: t("archivedCopy"),
+    archiveLabel: t(card.goneAt ? "gone" : "archivedCopy"),
     addImage: canReplaceImage ? t("addImage") : null,
     upload: upload ? { alt: t("uploadingAlt"), url: upload } : null,
     images,

@@ -949,6 +949,9 @@
       "addImage": "画像を追加",
       "archivedCopy": "保存されたコピー",
       "archivedCopyTooltip": "{date} の前回の確認時点で、元のページはなくなっていました",
+      "gone": "ウェブから消えたページ",
+      "goneTooltip": "{date}の確認時に、このページはなくなっていました",
+      "goneTooltipCopy": "{date}の確認時に、このページはなくなっていました。開くと保存済みのコピーが表示されます",
       "attachedMedia": "投稿に添付されたメディア {number}",
       "attachedVideo": "添付された動画 {number}",
       "imageAlt": "リンクの画像",
@@ -1379,7 +1382,8 @@
         "archived": "アーカイブ済み",
         "done": "完了",
         "todo": "未完了",
-        "pinned": "ピン留め"
+        "pinned": "ピン留め",
+        "gone": "ウェブから消えたページ"
       },
       "hiddenTagCount": "非表示のカードを表示 · {count}"
     },
@@ -1875,6 +1879,7 @@
         "done": "完了",
         "todo": "未完了",
         "pinned": "ピン留め",
+        "gone": "ウェブから消えたページ",
         "price": "価格 {bound}",
         "text": "テキスト「{text}」"
       }

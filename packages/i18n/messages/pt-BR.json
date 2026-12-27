@@ -949,6 +949,9 @@
       "addImage": "Adicionar uma imagem",
       "archivedCopy": "Cópia salva",
       "archivedCopyTooltip": "A página original não existia mais na última verificação, em {date}",
+      "gone": "Fora da web",
+      "goneTooltip": "O Teak viu em {date} que esta página não existe mais",
+      "goneTooltipCopy": "O Teak viu em {date} que esta página não existe mais. Ao abrir, aparece sua cópia salva",
       "attachedMedia": "Mídia anexada à publicação {number}",
       "attachedVideo": "Vídeo anexado {number}",
       "imageAlt": "Imagem do link",
@@ -1379,7 +1382,8 @@
         "archived": "Arquivados",
         "done": "Concluídos",
         "todo": "A fazer",
-        "pinned": "Fixados"
+        "pinned": "Fixados",
+        "gone": "Fora da web"
       },
       "hiddenTagCount": "Mostra cards ocultos · {count}"
     },
@@ -1875,6 +1879,7 @@
         "done": "Concluídos",
         "todo": "A fazer",
         "pinned": "Fixados",
+        "gone": "Fora da web",
         "price": "Preço {bound}",
         "text": "Texto “{text}”"
       }

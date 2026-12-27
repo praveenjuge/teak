@@ -282,6 +282,11 @@
           "group": "Exclude",
           "insert": "-is:pinned",
           "complete": true
+        },
+        {
+          "group": "Exclude",
+          "insert": "-is:gone",
+          "complete": true
         }
       ]
     },
@@ -420,6 +425,11 @@
         {
           "group": "Show",
           "insert": "is:pinned",
+          "complete": true
+        },
+        {
+          "group": "Show",
+          "insert": "is:gone",
           "complete": true
         }
       ]

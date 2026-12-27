@@ -386,6 +386,7 @@ val SEARCH_IS_WORDS: Map<String, List<String>> = mapOf(
     "done" to listOf("done", "completed", "finished"),
     "todo" to listOf("todo", "to-do"),
     "pinned" to listOf("pinned", "pin", "pins"),
+    "gone" to listOf("gone", "dead", "broken"),
 )
 
 const val SEARCH_TOKEN_TRIM_CHARACTERS = ",.;:!?()[]{}\"'"
@@ -417,6 +418,7 @@ val SEARCH_IS_OPTIONS: List<SearchIsOption> = listOf(
     SearchIsOption(value = "done", words = listOf("done", "completed", "finished"), messageKey = "search.suggestions.isOptions.done"),
     SearchIsOption(value = "todo", words = listOf("todo", "to-do"), messageKey = "search.suggestions.isOptions.todo"),
     SearchIsOption(value = "pinned", words = listOf("pinned", "pin", "pins"), messageKey = "search.suggestions.isOptions.pinned"),
+    SearchIsOption(value = "gone", words = listOf("gone", "dead", "broken"), messageKey = "search.suggestions.isOptions.gone"),
 )
 
 val SEARCH_SUGGESTION_GROUPS: Map<String, String> = mapOf(

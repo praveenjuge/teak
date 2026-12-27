@@ -18,7 +18,13 @@ export const SEARCH_QUALIFIER_KEYS = [
 ] as const;
 export type SearchQualifierKey = (typeof SEARCH_QUALIFIER_KEYS)[number];
 
-export type SearchIsValue = "fav" | "archived" | "done" | "todo" | "pinned";
+export type SearchIsValue =
+  | "fav"
+  | "archived"
+  | "done"
+  | "todo"
+  | "pinned"
+  | "gone";
 
 export type PriceComparison = "<" | ">" | "<=" | ">=" | "=";
 
@@ -68,6 +74,8 @@ export interface ParsedSearchQuery {
   expression?: SearchExpression;
   favorite: boolean;
   folders: string[];
+  /** Links whose page is gone from the web. */
+  gone: boolean;
   ocrTexts: string[];
   phrases: string[];
   pinned: boolean;
@@ -100,6 +108,7 @@ export const SEARCH_IS_WORDS: Readonly<
   done: ["done", "completed", "finished"],
   todo: ["todo", "to-do"],
   pinned: ["pinned", "pin", "pins"],
+  gone: ["gone", "dead", "broken"],
 };
 
 const FAVORITE_WORDS = new Set(SEARCH_IS_WORDS.fav);
@@ -107,6 +116,7 @@ const ARCHIVED_WORDS = new Set(SEARCH_IS_WORDS.archived);
 const DONE_WORDS = new Set(SEARCH_IS_WORDS.done);
 const TODO_WORDS = new Set(SEARCH_IS_WORDS.todo);
 const PINNED_WORDS = new Set(SEARCH_IS_WORDS.pinned);
+const GONE_WORDS = new Set(SEARCH_IS_WORDS.gone);
 
 interface RawToken {
   negated: boolean;
@@ -381,6 +391,9 @@ const parseQualifier = (
       }
       if (PINNED_WORDS.has(word)) {
         return { key, value: "pinned" };
+      }
+      if (GONE_WORDS.has(word)) {
+        return { key, value: "gone" };
       }
       return ARCHIVED_WORDS.has(word) ? { key, value: "archived" } : null;
     }
@@ -821,6 +834,7 @@ const buildParsedQuery = (root: SearchExpression | null): ParsedSearchQuery => {
     done: is.has("done"),
     todo: is.has("todo"),
     pinned: is.has("pinned"),
+    gone: is.has("gone"),
     sites,
     folders,
     similarity,

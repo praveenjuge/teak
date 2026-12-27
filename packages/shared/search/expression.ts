@@ -15,6 +15,7 @@ import {
 export interface ExpressionCard {
   aiOcrText?: string;
   completedAt?: number;
+  goneAt?: number;
   isArchived?: boolean;
   isFavorited?: boolean;
   metadata?: {
@@ -70,6 +71,8 @@ export const cardMatchesQualifier = (
           return card.isArchived === true;
         case "pinned":
           return card.pinPosition !== undefined;
+        case "gone":
+          return card.goneAt !== undefined;
         case "done":
           return matchesDoneState(card, { done: true, todo: false });
         default:

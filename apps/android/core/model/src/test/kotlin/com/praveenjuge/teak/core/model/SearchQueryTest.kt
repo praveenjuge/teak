@@ -45,6 +45,7 @@ class SearchQueryTest {
         "done" -> JsonPrimitive(parsed.done)
         "todo" -> JsonPrimitive(parsed.todo)
         "text" -> JsonPrimitive(parsed.text)
+        "canonical" -> JsonPrimitive(parsed.canonical)
         else -> error("No field $name")
     }
 
