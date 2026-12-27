@@ -123,7 +123,7 @@ private func followedBackend(_ transport: ScriptedTransport, _ sockets: Scripted
     }
 
     @Test func withTheSocketUpWorkInProgressIsWatchedNotPolled() async throws {
-        let transport = ScriptedTransport { _, _ in (200, ["status": "running", "isProcessing": true]) }
+        let transport = ScriptedTransport { _, _ in (200, ["status": "running", "isProcessing": true] as [String: Any]) }
         let sockets = ScriptedSockets()
         let (backend, following) = try await followedBackend(transport, sockets)
         defer { following.cancel() }
@@ -144,7 +144,7 @@ private func followedBackend(_ transport: ScriptedTransport, _ sockets: Scripted
     }
 
     @Test func aDroppedSocketOpensAgainAndMeanwhileWorkIsPolled() async throws {
-        let transport = ScriptedTransport { _, _ in (200, ["status": "running", "isProcessing": true]) }
+        let transport = ScriptedTransport { _, _ in (200, ["status": "running", "isProcessing": true] as [String: Any]) }
         let sockets = ScriptedSockets()
         let (backend, following) = try await followedBackend(transport, sockets)
         defer { following.cancel() }
