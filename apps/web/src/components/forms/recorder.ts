@@ -6,7 +6,7 @@ import { toast } from "@/components/ui/toast";
 import { dataOf } from "@/lib/appStore/store";
 import { currentTranslations } from "@/lib/i18n";
 import { attempt, Rejected } from "@/lib/scoped";
-import { fileUploads } from "@/lib/upload/fileUploads";
+import { fileUploads, saveIdOf } from "@/lib/upload/fileUploads";
 import { accountAtom, savePrompts } from "./composerState";
 
 /** A recording that isn't a card yet. */
@@ -196,7 +196,7 @@ const save = Effect.gen(function* () {
     new File([blob], `recording_${now}.${extension}`, {
       type: blob.type,
     }),
-    { additionalMetadata: { recordingTimestamp: now }, content: "" }
+    { content: "", recordingTimestamp: now, saveId: saveIdOf(blob) }
   ).pipe(
     Effect.flatMap((result) => {
       if (result.success) {
