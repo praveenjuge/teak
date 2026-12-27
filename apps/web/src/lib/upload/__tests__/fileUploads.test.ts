@@ -19,11 +19,13 @@ import {
 describe("makeFileUploads", () => {
   const mockUploadAndCreateCard = mock();
   const mockFinalizeUploadedCard = mock();
+  const mockCardMade = mock();
   const mockOnProgress = mock((_percent: number) => Effect.void);
   const mockCaptureException = mock();
   const mockCaptureEvent = mock();
 
   const dependencies: FileUploadDependencies = viaPromises({
+    cardMade: mockCardMade,
     uploadAndCreateCard: mockUploadAndCreateCard,
     finalizeUploadedCard: mockFinalizeUploadedCard,
   });
@@ -31,6 +33,7 @@ describe("makeFileUploads", () => {
   beforeEach(() => {
     mockUploadAndCreateCard.mockReset();
     mockFinalizeUploadedCard.mockReset();
+    mockCardMade.mockReset();
     mockOnProgress.mockClear();
     mockFetch.mockReset();
     mockCaptureException.mockReset();
@@ -124,6 +127,63 @@ describe("makeFileUploads", () => {
         );
         expect(result.success).toBe(true);
         expect((result as any).cardId).toBe("card_1");
+      })
+    );
+  });
+
+  describe("uploadFile - a card Teak made", () => {
+    const signed = {
+      success: true,
+      uploadKey: "store_1",
+      uploadUrl: "https://upload",
+    };
+
+    it.live("takes the card the upload's answer names", () =>
+      Effect.gen(function* () {
+        mockUploadAndCreateCard.mockResolvedValue(signed);
+        mockFetch.mockImplementation(() =>
+          Response.json({ data: { cardId: "card_made" }, ok: true })
+        );
+        const file = new File(["x"], "photo.png", { type: "image/png" });
+
+        expect(
+          yield* uploads.uploadFile(file, { recordingTimestamp: 7 })
+        ).toEqual({ cardId: "card_made", success: true });
+        expect(mockUploadAndCreateCard).toHaveBeenCalledWith({
+          card: {
+            cardType: "image",
+            fileFacts: { recordingTimestamp: 7 },
+            saveId: expect.any(String),
+          },
+          fileName: "photo.png",
+          fileSize: 1,
+          fileType: "image/png",
+        });
+        expect(mockCardMade).toHaveBeenCalledWith("card_made");
+        expect(mockFinalizeUploadedCard).not.toHaveBeenCalled();
+      })
+    );
+
+    it.live("sends a file again under the same id, and takes its card", () =>
+      Effect.gen(function* () {
+        const file = new File(["x"], "photo.png", { type: "image/png" });
+        mockUploadAndCreateCard.mockResolvedValue(signed);
+        mockFetch.mockResolvedValue({ status: 403 });
+        expect((yield* uploads.uploadFile(file)).success).toBe(false);
+
+        mockUploadAndCreateCard.mockResolvedValue({
+          ...signed,
+          cardId: "card_made",
+        });
+        expect(yield* uploads.uploadFile(file)).toEqual({
+          cardId: "card_made",
+          success: true,
+        });
+        const [first, again] = mockUploadAndCreateCard.mock.calls.map(
+          ([args]) => args.card.saveId
+        );
+        expect(again).toBe(first);
+        expect(mockFetch).toHaveBeenCalledTimes(1);
       })
     );
   });

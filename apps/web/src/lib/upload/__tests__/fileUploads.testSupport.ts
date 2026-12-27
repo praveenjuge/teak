@@ -33,69 +33,12 @@ export const answeringWith =
       )
     );
 
-const originalImage = global.Image;
-const originalURL = global.URL;
-
-class MockImage {
-  onload: any;
-  onerror: any;
-  width = 0;
-  height = 0;
-  naturalWidth = 0;
-  naturalHeight = 0;
-
-  set src(value: string) {
-    setTimeout(() => {
-      if (value === "blob:url") {
-        this.naturalWidth = 100;
-        this.naturalHeight = 200;
-        this.onload?.();
-      } else {
-        this.onerror?.();
-      }
-    }, 10);
-  }
-}
-
-class MockVideo {
-  muted = false;
-  playsInline = false;
-  preload = "";
-  onloadedmetadata: any;
-  onerror: any;
-  videoWidth = 0;
-  videoHeight = 0;
-
-  set src(value: string) {
-    setTimeout(() => {
-      if (value === "blob:url") {
-        this.videoWidth = 1280;
-        this.videoHeight = 720;
-        this.onloadedmetadata?.();
-      } else {
-        this.onerror?.();
-      }
-    }, 10);
-  }
-}
-
 beforeAll(() => {
   global.fetch = asFetch(answeringWith(mockFetch));
-  global.window = {} as any;
-  global.document = {
-    createElement: (tag: string) => (tag === "video" ? new MockVideo() : {}),
-  } as any;
-  global.URL = class extends originalURL {
-    static override createObjectURL = mock(() => "blob:url");
-    static override revokeObjectURL = mock();
-  } as any;
-  global.Image = MockImage as any;
 });
 
 afterAll(() => {
   global.fetch = originalFetch;
-  global.Image = originalImage;
-  global.URL = originalURL;
 });
 
 export const viaPromises = <D extends object>(dependencies: D): any =>

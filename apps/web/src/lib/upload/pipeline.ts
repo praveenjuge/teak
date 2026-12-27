@@ -3,7 +3,7 @@ import {
   HttpBody,
   HttpClient,
   HttpClientRequest,
-  type HttpClientResponse,
+  HttpClientResponse,
 } from "effect/http";
 
 // Uploads as Effects. A PUT to storage is one Effect with a deadline per
@@ -95,6 +95,23 @@ export const uploadRetrySchedule = Schedule.exponential("300 millis", 3);
 export const uploadEtag = (
   response: HttpClientResponse.HttpClientResponse
 ): string | undefined => response.headers.etag;
+
+const MadeCard = Schema.Struct({
+  data: Schema.Struct({ cardId: Schema.optionalKey(Schema.String) }),
+});
+
+/**
+ * The card Teak made as the file landed, from the upload's answer. The file
+ * is in either way, so an answer that can't be read names none.
+ */
+export const uploadedCardId = (
+  response: HttpClientResponse.HttpClientResponse
+): Effect.Effect<string | undefined> =>
+  HttpClientResponse.schemaBodyJson(MadeCard)(response).pipe(
+    Effect.timeout("10 seconds"),
+    Effect.map(({ data }) => data.cardId),
+    Effect.orElseSucceed(() => undefined)
+  );
 
 /**
  * PUTs `body` to a signed storage URL: each attempt has a deadline for its

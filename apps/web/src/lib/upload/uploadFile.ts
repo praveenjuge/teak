@@ -1,4 +1,4 @@
-import type { CardErrorCode, CardType } from "@teak/shared/constants";
+import type { CardErrorCode } from "@teak/shared/constants";
 import {
   CARD_ERROR_CODES,
   MAX_FILE_SIZE,
@@ -8,17 +8,15 @@ import { inferFileFormat, mimeTypeForFormat } from "@teak/shared/fileFormats";
 import { Cause, Data, Effect, Exit, Option } from "effect";
 import { FetchHttpClient } from "effect/http";
 import {
-  type AdditionalFileMetadata,
-  buildAdditionalFileMetadata,
-} from "./mediaMetadata";
-import {
   type MultipartUploadDependencies,
+  type UploadCard,
   uploadMultipartFile,
 } from "./multipart";
 import {
   isAbortError,
   putUpload,
   uploadEtag,
+  uploadedCardId,
   uploadFailureOf,
   uploadStep,
 } from "./pipeline";
@@ -37,15 +35,15 @@ export class UploadRejected extends Data.TaggedError("UploadRejected")<
 > {}
 
 export interface UploadAndCreateCardArgs {
-  additionalMetadata?: AdditionalFileMetadata;
-  cardType: CardType;
-  content?: string;
+  card: UploadCard;
   fileName: string;
   fileSize: number;
   fileType: string;
 }
 
 export interface UploadAndCreateCardResult {
+  /** Set when an earlier try already made the card. */
+  cardId?: string;
   error?: string;
   errorCode?: CardErrorCode | (string & {});
   success: boolean;
@@ -54,9 +52,7 @@ export interface UploadAndCreateCardResult {
 }
 
 export interface FinalizeUploadedCardArgs {
-  additionalMetadata?: AdditionalFileMetadata;
-  cardType: CardType;
-  content?: string;
+  card: UploadCard;
   fileEtag?: string;
   fileKey: string;
   fileName: string;
@@ -73,6 +69,9 @@ export interface FinalizeUploadedCardResult {
 
 export interface FileUploadDependencies
   extends Partial<MultipartUploadDependencies> {
+  /** Told of a card Teak made as the file landed. */
+  cardMade: (cardId: string) => Effect.Effect<unknown, unknown>;
+  /** Asks for the card of a file whose upload named none. */
   finalizeUploadedCard: (
     args: FinalizeUploadedCardArgs
   ) => Effect.Effect<FinalizeUploadedCardResult, unknown>;
@@ -93,7 +92,13 @@ export interface FileUploadInput {
   dependencies: FileUploadDependencies;
   file: File;
   messages: FileUploadMessages;
-  options: { additionalMetadata?: AdditionalFileMetadata; content?: string };
+  options: {
+    content?: string;
+    /** When a recording was made (Unix ms). */
+    recordingTimestamp?: number;
+    /** The same for every try of one file, so a retry makes no second card. */
+    saveId: string;
+  };
   report: (progress: number) => Effect.Effect<void>;
 }
 
@@ -124,6 +129,7 @@ export const fileUploadOutcome = (
 
 const fileUpload = Effect.fn("upload.file")(function* ({
   dependencies: {
+    cardMade,
     completeMultipartUpload,
     finalizeUploadedCard,
     prepareMultipartUpload,
@@ -148,10 +154,6 @@ const fileUpload = Effect.fn("upload.file")(function* ({
       })
     );
   }
-  const additionalMetadata = yield* buildAdditionalFileMetadata(
-    file,
-    options.additionalMetadata
-  );
   const fileFormat = inferFileFormat({
     fileName: file.name,
     mimeType: file.type,
@@ -164,11 +166,25 @@ const fileUpload = Effect.fn("upload.file")(function* ({
       })
     );
   }
-  const cardType = fileFormat.cardType;
   const fileType = mimeTypeForFormat(fileFormat, file.type);
+  const { content, recordingTimestamp, saveId } = options;
+  const card: UploadCard = {
+    cardType: fileFormat.cardType,
+    saveId,
+    ...(content ? { content } : {}),
+    ...(recordingTimestamp === undefined
+      ? {}
+      : { fileFacts: { recordingTimestamp } }),
+  };
+  const landed = (cardId: string) =>
+    Effect.as(
+      uploadStep("cardMade", () => cardMade(cardId)),
+      cardId
+    );
 
   let uploadKey: string;
   let fileEtag: string | undefined;
+  let madeCardId: string | undefined;
   if (
     file.size >= MULTIPART_UPLOAD_THRESHOLD &&
     prepareMultipartUpload &&
@@ -176,6 +192,7 @@ const fileUpload = Effect.fn("upload.file")(function* ({
     completeMultipartUpload
   ) {
     const completed = yield* uploadMultipartFile({
+      card,
       dependencies: {
         completeMultipartUpload,
         prepareMultipartUpload,
@@ -187,17 +204,19 @@ const fileUpload = Effect.fn("upload.file")(function* ({
     });
     uploadKey = completed.uploadKey;
     fileEtag = completed.etag;
+    madeCardId = completed.cardId;
   } else {
     const signed = yield* uploadStep("uploadAndCreateCard", () =>
       uploadAndCreateCard({
         fileName: file.name,
         fileType,
         fileSize: file.size,
-        cardType,
-        content: options.content,
-        additionalMetadata,
+        card,
       })
     );
+    if (signed.success && signed.cardId) {
+      return yield* landed(signed.cardId);
+    }
     if (!(signed.success && signed.uploadKey && signed.uploadUrl)) {
       return yield* Effect.fail(
         new UploadRejected({
@@ -212,8 +231,12 @@ const fileUpload = Effect.fn("upload.file")(function* ({
     yield* report(25);
     const response = yield* putUpload(signed.uploadUrl, file, fileType);
     fileEtag = uploadEtag(response);
+    madeCardId = yield* uploadedCardId(response);
   }
   yield* report(75);
+  if (madeCardId) {
+    return yield* landed(madeCardId);
+  }
 
   const finalized = yield* uploadStep("finalizeUploadedCard", () =>
     finalizeUploadedCard({
@@ -222,9 +245,7 @@ const fileUpload = Effect.fn("upload.file")(function* ({
       fileSize: file.size,
       fileType,
       fileEtag,
-      cardType,
-      content: options.content,
-      additionalMetadata,
+      card,
     })
   );
   if (!(finalized.success && finalized.cardId)) {
