@@ -721,7 +721,8 @@
         "archived": "Arquivados",
         "done": "Concluídos",
         "todo": "A fazer",
-        "pinned": "Fixados"
+        "pinned": "Fixados",
+        "gone": "Fora da web"
       },
       "chips": {
         "tag": "Tag",

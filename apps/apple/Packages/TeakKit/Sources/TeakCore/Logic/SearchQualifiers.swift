@@ -11,7 +11,7 @@ public enum SearchQualifierKey: String, CaseIterable, Sendable {
 }
 
 public enum SearchIsValue: String, Sendable, CaseIterable {
-    case fav, archived, done, todo, pinned
+    case fav, archived, done, todo, pinned, gone
 
     public var label: String {
         switch self {
@@ -20,6 +20,7 @@ public enum SearchIsValue: String, Sendable, CaseIterable {
         case .done: tr("native.filters.is.done")
         case .todo: tr("native.filters.is.todo")
         case .pinned: tr("native.filters.is.pinned")
+        case .gone: tr("native.filters.is.gone")
         }
     }
 }

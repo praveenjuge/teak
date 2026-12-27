@@ -122,6 +122,7 @@ export function searchFilterChips(
       qualifier.key === "is" &&
       (qualifier.value === "archived" ||
         qualifier.value === "todo" ||
+        qualifier.value === "gone" ||
         qualifier.value === "done")
     ) {
       icon = qualifier.value;

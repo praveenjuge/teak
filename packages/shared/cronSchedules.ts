@@ -68,6 +68,12 @@ export const CRONS = {
     schedule: "0 1,7,13,19 * * *",
     everyMs: 6 * HOUR_MS,
   },
+  // Marks saved links whose page is gone and saves the copies that are missing.
+  sweepSavedLinks: {
+    name: "sweep-saved-links",
+    schedule: "0 1,7,13,19 * * *",
+    everyMs: 6 * HOUR_MS,
+  },
   sweepOrphanedObjects: {
     name: "sweep-orphaned-objects",
     schedule: "0 1 * * 1",

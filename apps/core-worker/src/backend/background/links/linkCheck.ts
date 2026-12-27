@@ -12,6 +12,7 @@ import {
   accountWrite,
   owner,
 } from "../../account/context";
+import { patchCard } from "../../cards/cardWrites";
 import { objectUrl } from "../../cards/fileUrls";
 import type { ReadEnv } from "../../reads/context";
 import { cards, linkChecks } from "../../vault/schema";
@@ -30,11 +31,16 @@ import { coreOp, isCoreConfigured } from "../core";
 type CardDoc = Doc<"cards">;
 type LinkCheckDoc = Doc<"linkChecks">;
 
+// A background sweep (linkSweep.ts) looks at every saved link over time and
+// records what it finds here too. Only it marks a card gone.
+
 const MINUTE = 60 * 1000;
 const HOUR = 60 * MINUTE;
 
 export const LINK_CHECK_ALIVE_TTL_MS = 24 * HOUR;
 export const LINK_CHECK_DEAD_TTL_MS = 6 * HOUR;
+/** A card marked gone opens its copy at once; the sweep looks again weekly. */
+export const LINK_CHECK_GONE_TTL_MS = 8 * 24 * HOUR;
 export const LINK_CHECK_CLAIM_MS = 5000;
 export const LINK_CHECK_WAIT_MS = 4000;
 const LINK_CHECK_POLL_INTERVAL_MS = 250;
@@ -98,12 +104,12 @@ const defaultDeps: LinkCheckDeps = {
   now: Date.now,
 };
 
-const isFresh = (row: LinkCheckDoc | null, now: number) => {
+const isFresh = (row: LinkCheckDoc | null, now: number, gone = false) => {
   if (!(row?.outcome && row.checkedAt !== undefined)) {
     return false;
   }
-  const ttl =
-    row.outcome === "alive" ? LINK_CHECK_ALIVE_TTL_MS : LINK_CHECK_DEAD_TTL_MS;
+  const deadTtl = gone ? LINK_CHECK_GONE_TTL_MS : LINK_CHECK_DEAD_TTL_MS;
+  const ttl = row.outcome === "alive" ? LINK_CHECK_ALIVE_TTL_MS : deadTtl;
   return now - row.checkedAt < ttl;
 };
 
@@ -153,7 +159,10 @@ export const readLinkCheckState = Effect.fnUntraced(function* (
       storageKey: card.pageArchive.storageKey,
     },
     cardId: card._id,
-    cached: row?.outcome && isFresh(row, now) ? storedOutcome(row) : null,
+    cached:
+      row?.outcome && isFresh(row, now, card.goneAt !== undefined)
+        ? storedOutcome(row)
+        : null,
     url,
   };
 });
@@ -167,7 +176,7 @@ export const claimLinkCheck = Effect.fnUntraced(function* (
     return { kind: "unavailable" };
   }
   const row = yield* readRow(ctx.docs, cardId);
-  if (row?.outcome && isFresh(row, ctx.now)) {
+  if (row?.outcome && isFresh(row, ctx.now, card.goneAt !== undefined)) {
     return { kind: "cached", ...storedOutcome(row) };
   }
   if (row?.checkingUntil !== undefined && row.checkingUntil > ctx.now) {
@@ -185,6 +194,11 @@ export const claimLinkCheck = Effect.fnUntraced(function* (
   return { kind: "claimed" };
 });
 
+/**
+ * Records an answer. `swept` is the background sweep's: it notes when it
+ * looked, and a second dead answer in a row, at least a day after the first
+ * (linkSweep.ts), marks the card gone. Any live answer takes the mark off.
+ */
 export const finishLinkCheck = Effect.fnUntraced(function* (
   ctx: WriteContext,
   {
@@ -192,12 +206,14 @@ export const finishLinkCheck = Effect.fnUntraced(function* (
     httpStatus,
     outcome,
     reason,
+    swept = false,
     url,
   }: {
     cardId: string;
     httpStatus?: number;
     outcome: FilesLinkCheckOutcome;
     reason?: string;
+    swept?: boolean;
     url: string;
     userId?: string;
   },
@@ -211,16 +227,34 @@ export const finishLinkCheck = Effect.fnUntraced(function* (
     }
     return null;
   }
-  if (sanitizeExternalUrl(card.url) !== url) {
+  if ((sanitizeExternalUrl(card.url) ?? card.url) !== url) {
     return null;
   }
+  const sweptAt = swept ? { sweptAt: now } : {};
   if (outcome === "unsure") {
-    if (row?.outcome) {
-      yield* ctx.docs.patch(linkChecks, row._id, { checkingUntil: undefined });
+    if (row && (swept || row.outcome || row.sweptAt !== undefined)) {
+      yield* ctx.docs.patch(linkChecks, row._id, {
+        checkingUntil: undefined,
+        ...sweptAt,
+      });
     } else if (row) {
       yield* ctx.docs.delete(linkChecks, row._id);
+    } else if (swept) {
+      yield* ctx.docs.insert(linkChecks, { cardId, ...sweptAt });
     }
     return null;
+  }
+  const cameBack = outcome === "alive" && card.goneAt !== undefined;
+  const confirmedGone =
+    outcome === "dead" &&
+    swept &&
+    row?.outcome === "dead" &&
+    card.goneAt === undefined;
+  if (cameBack || confirmedGone) {
+    yield* patchCard(ctx, cardId, {
+      goneAt: confirmedGone ? now : undefined,
+      updatedAt: now,
+    });
   }
   if (
     row &&
@@ -230,8 +264,11 @@ export const finishLinkCheck = Effect.fnUntraced(function* (
     row.checkedAt !== undefined &&
     now - row.checkedAt < LINK_CHECK_ALIVE_REWRITE_MS
   ) {
-    if (row.checkingUntil !== undefined) {
-      yield* ctx.docs.patch(linkChecks, row._id, { checkingUntil: undefined });
+    if (swept || row.checkingUntil !== undefined) {
+      yield* ctx.docs.patch(linkChecks, row._id, {
+        checkingUntil: undefined,
+        ...sweptAt,
+      });
     }
     return null;
   }
@@ -241,6 +278,7 @@ export const finishLinkCheck = Effect.fnUntraced(function* (
     httpStatus,
     outcome,
     reason,
+    ...sweptAt,
   };
   if (row) {
     yield* ctx.docs.patch(linkChecks, row._id, fields);
@@ -297,7 +335,10 @@ const OUTCOMES = new Set<FilesLinkCheckOutcome>(["alive", "dead", "unsure"]);
 type CheckAnswer = Omit<FilesLinkCheckResult, "reason"> & { reason: string };
 
 /** `askWorker`: the Core Worker's look at the page; never fails. */
-const askWorker = (env: ReadEnv, url: string): Effect.Effect<CheckAnswer> =>
+export const askWorker = (
+  env: ReadEnv,
+  url: string
+): Effect.Effect<CheckAnswer> =>
   coreOp(env, (core) => core.checkLink({ url }), {
     timeoutMs: LINK_CHECK_WORKER_TIMEOUT_MS,
   }).pipe(

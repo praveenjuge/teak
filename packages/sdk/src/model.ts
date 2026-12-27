@@ -134,6 +134,11 @@ export interface Card {
   fileWidth?: number | null;
   /** Ids of the folders the card is in. */
   folderIds: string[];
+  /**
+   * When the link's page was found gone from the web, or null. Servers that
+   * predate the check leave it out.
+   */
+  goneAt?: number | null;
   /** True when Teak read text from the card's file, such as a PDF's pages. */
   hasFileText?: boolean;
   /** True when Teak read text in the card's image (`text:` matches it). */

@@ -66,6 +66,7 @@ export const VAULT_SWEEP_SCHEDULE: Record<string, Schedule> = {
   sweepOrphanedObjects: MONDAY_01,
   sweepVectorLedger: MONDAY_01,
   workflowDispatchWatchdog: EVERY_6H,
+  sweepSavedLinks: EVERY_6H,
 };
 
 const parsedCrons = new Map<string, Cron.Cron>();

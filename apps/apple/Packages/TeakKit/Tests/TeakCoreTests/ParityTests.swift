@@ -123,6 +123,7 @@ struct SearchQualifierRows: Decodable, Sendable {
         case "done": .bool(parsed.has(.done))
         case "todo": .bool(parsed.has(.todo))
         case "text": .string(parsed.text)
+        case "canonical": .string(parsed.canonical)
         default: nil
         }
     }

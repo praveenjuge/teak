@@ -71,6 +71,16 @@ Teak keeps a private copy of every saved page: one file of text, styles, fonts a
 - **Details** show **Archived copy** with its size, **Text only**, **Saving a copy…**, or **Couldn't save a copy** with the reason.
 - [Refresh details](#refresh-details) saves a new copy, unless the link has [highlights](#highlights).
 
+### Pages gone from the web
+
+Teak checks your saved links in the background, up to 40 a day and about once a month each, those left longest first.
+
+- A page that answers "not found", or whose domain is gone, on two checks at least a day apart is marked **Gone from the web**. On the web app its card shows the mark, and opening it goes to Teak's copy if there is one.
+- `is:gone` finds these links in every app. Save it as a [smart folder](#smart-folders) to keep a list.
+- Teak looks at a gone page again every week, and takes the mark off if the page comes back.
+- Links with no saved copy get one while their page is still up.
+- A page that refuses Teak, is slow or shows an error isn't counted as gone.
+
 ### Read
 
 On the web, a link whose saved copy holds an article shows **Preview · Read** (`R` switches). **Read** lays out the article's text and images cleanly, with **Open original ↗** below.
@@ -182,6 +192,7 @@ Search covers titles, descriptions, tags, notes, transcripts, file text, and wor
 | **Type** | `type:link`, `type:pdf` | That type; plurals and words like `photo` or `bookmark` work too |
 | **State** | `is:fav`, `is:archived`, `is:pinned` | Favorites, archived or pinned only |
 | **Done** | `is:done`, `is:todo` | Links [marked done](#read-watch-and-buy), or not |
+| **Gone** | `is:gone` | Links whose [page is gone from the web](#pages-gone-from-the-web) |
 | **Site** | `site:github.com` | Links from that site, and text saved from it. Ignores `www.` and case; excludes subdomains |
 | **Folder** | `folder:Inbox`, `folder:"Reading list"` | That folder (not smart folders) |
 | **Price** | `price:<100`, `price:=0` | Product links by price, any currency |

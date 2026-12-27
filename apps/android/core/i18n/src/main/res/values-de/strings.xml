@@ -578,6 +578,7 @@
     <string name="native_filters_is_archived">Archiviert</string>
     <string name="native_filters_is_done">Erledigt</string>
     <string name="native_filters_is_fav">Favoriten</string>
+    <string name="native_filters_is_gone">Aus dem Web verschwunden</string>
     <string name="native_filters_is_pinned">Angeheftet</string>
     <string name="native_filters_is_todo">Offen</string>
     <string name="native_filters_price_atLeast">%1$s oder mehr</string>
@@ -943,6 +944,7 @@
     <string name="search_suggestions_isOptions_archived">Archiviert</string>
     <string name="search_suggestions_isOptions_done">Erledigt</string>
     <string name="search_suggestions_isOptions_fav">Favoriten</string>
+    <string name="search_suggestions_isOptions_gone">Aus dem Web verschwunden</string>
     <string name="search_suggestions_isOptions_pinned">Angeheftet</string>
     <string name="search_suggestions_isOptions_todo">Offen</string>
     <string name="search_suggestions_orDetail">Eine der beiden Seiten passt</string>

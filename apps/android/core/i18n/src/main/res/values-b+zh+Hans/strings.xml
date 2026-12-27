@@ -552,6 +552,7 @@
     <string name="native_filters_is_archived">已归档</string>
     <string name="native_filters_is_done">已完成</string>
     <string name="native_filters_is_fav">收藏</string>
+    <string name="native_filters_is_gone">已从网上消失</string>
     <string name="native_filters_is_pinned">置顶</string>
     <string name="native_filters_is_todo">待办</string>
     <string name="native_filters_price_atLeast">%1$s 或以上</string>
@@ -901,6 +902,7 @@
     <string name="search_suggestions_isOptions_archived">已归档</string>
     <string name="search_suggestions_isOptions_done">已完成</string>
     <string name="search_suggestions_isOptions_fav">收藏</string>
+    <string name="search_suggestions_isOptions_gone">已从网上消失</string>
     <string name="search_suggestions_isOptions_pinned">置顶</string>
     <string name="search_suggestions_isOptions_todo">待办</string>
     <string name="search_suggestions_orDetail">符合任意一侧即可</string>

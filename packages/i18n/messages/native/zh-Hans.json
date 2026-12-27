@@ -721,7 +721,8 @@
         "archived": "已归档",
         "done": "已完成",
         "todo": "待办",
-        "pinned": "置顶"
+        "pinned": "置顶",
+        "gone": "已从网上消失"
       },
       "chips": {
         "tag": "标签",

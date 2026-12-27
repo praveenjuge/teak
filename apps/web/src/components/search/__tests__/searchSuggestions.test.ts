@@ -101,6 +101,7 @@ describe("buildSearchSuggestions", () => {
       "is:done",
       "is:todo",
       "is:pinned",
+      "is:gone",
     ]);
     expect(inserts("IS:arch")).toEqual(["is:archived"]);
     expect(inserts("is:fin")).toEqual(["is:done"]);
