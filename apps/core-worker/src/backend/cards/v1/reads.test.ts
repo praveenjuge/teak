@@ -207,6 +207,10 @@ describe("GET /v1/cards", () => {
       const typo = yield* v1("/v1/cards?q=tomatto%20tag:recipes&mode=keyword");
       expect(ids(typo.body)).toEqual([]);
       expect(typo.body.didYouMean).toBe("tomato tag:recipes");
+      const shuffled = yield* v1(
+        "/v1/cards?q=tomatto&mode=keyword&sort=shuffle&shuffleSeed=7"
+      );
+      expect(shuffled.body.didYouMean).toBe("tomato");
       const dated = yield* v1(
         "/v1/cards?q=tomatto%20yesterday%20to%20today&timeZone=UTC"
       );

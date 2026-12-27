@@ -81,6 +81,10 @@ describe("readSearchDates", () => {
       const found = yield* read({ createdAfter: "5", date: "today" });
       expect(found.after).toBe(5);
       expect(found.before).toBe(Date.UTC(2024, 5, 12) - 1);
+      expect(found.date?.range).toEqual({
+        end: Date.UTC(2024, 5, 12),
+        start: 5,
+      });
     })
   );
 

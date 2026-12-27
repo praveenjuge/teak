@@ -2472,6 +2472,92 @@
         ],
         "additionalProperties": true
       },
+      "SearchUnderstood": {
+        "type": "object",
+        "properties": {
+          "words": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The words left to search for"
+          },
+          "phrases": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The quoted phrases, without their quotes"
+          },
+          "filters": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "description": "What it filters by: a qualifier (`tag`, `type`, `is`, `site`, `folder`, `price`, `text`, `like`, `mood`), `words` for words left out, or `any` for a group such as `a OR b`. More may be added."
+                },
+                "value": {
+                  "type": "string"
+                },
+                "query": {
+                  "type": "string",
+                  "description": "The filter as `q` writes it, such as `-tag:old`"
+                },
+                "excluded": {
+                  "type": "boolean",
+                  "enum": [
+                    true
+                  ],
+                  "description": "The filter leaves these cards out"
+                }
+              },
+              "required": [
+                "key",
+                "value",
+                "query"
+              ],
+              "additionalProperties": true
+            }
+          },
+          "date": {
+            "type": "object",
+            "properties": {
+              "words": {
+                "type": "string",
+                "description": "The words it was read from, such as `last week`"
+              },
+              "label": {
+                "type": "string",
+                "description": "The date in English, such as `Last Week` or `Jun 2024`"
+              },
+              "start": {
+                "type": "number",
+                "description": "Cards saved at or after this (Unix ms)"
+              },
+              "end": {
+                "type": "number",
+                "description": "Cards saved before this (Unix ms)"
+              }
+            },
+            "required": [
+              "words",
+              "label",
+              "start",
+              "end"
+            ],
+            "additionalProperties": true
+          }
+        },
+        "required": [
+          "words",
+          "phrases",
+          "filters"
+        ],
+        "additionalProperties": true,
+        "description": "With `q` or `date`: how Teak read the search, ready to show as filters."
+      },
       "CardChangesResponse": {
         "type": "object",
         "properties": {

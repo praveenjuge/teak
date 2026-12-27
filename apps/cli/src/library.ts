@@ -109,6 +109,8 @@ const mergePages = (pages: readonly CardsPage[], all: boolean): CardsPage => {
       ? {}
       : { relevanceRanked: first.relevanceRanked }),
     ...(first.similarity ? { similarity: first.similarity } : {}),
+    ...(first.didYouMean ? { didYouMean: first.didYouMean } : {}),
+    ...(first.understood ? { understood: first.understood } : {}),
   };
 };
 

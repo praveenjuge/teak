@@ -208,6 +208,8 @@ describe("teak cards", () => {
       );
       const result = yield* teak("search", "kestral");
       expect(result.stderr).toContain("Did you mean: kestrel");
+      const all = yield* teak("search", "kestral", "--all");
+      expect(all.stderr).toContain("Did you mean: kestrel");
     })
   );
 });

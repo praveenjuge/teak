@@ -308,6 +308,7 @@ const shuffledPage = Effect.fnUntraced(function* (
   const items: CardDoc[] = [];
   let cursor = args.options.cursor;
   let hasMore = true;
+  let wordsMatched: boolean | undefined;
   for (
     let read = 0;
     read < MAX_SHUFFLE_READS && items.length < args.options.limit && hasMore;
@@ -328,11 +329,13 @@ const shuffledPage = Effect.fnUntraced(function* (
       cursor
     );
     items.push(...page.items);
+    wordsMatched ??= page.wordsMatched;
     cursor = page.pageInfo.nextCursor ?? undefined;
     hasMore = page.pageInfo.hasMore;
   }
   return {
     items,
+    ...(wordsMatched === undefined ? {} : { wordsMatched }),
     pageInfo: { hasMore, nextCursor: hasMore ? (cursor ?? null) : null },
   };
 });

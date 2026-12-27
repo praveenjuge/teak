@@ -13,7 +13,11 @@ import {
 } from "@teak/shared/utils/timeSearch";
 import { DateTime, Effect, Option } from "effect";
 import type { V1Error } from "../../reads/v1/envelope";
-import { invalidInput, parseOptionalString } from "./cardParams";
+import {
+  invalidInput,
+  parseOptionalString,
+  parseTimestampQuery,
+} from "./cardParams";
 
 // What a card search understood: `date` and `timeZone` read as a range of
 // saved dates, and the parts of `q` as the filters they are, so a client can
@@ -165,6 +169,13 @@ export const readSearchDates = Effect.fnUntraced(function* (
       // A range ends before its last moment; `createdBefore` includes it.
       read.set("createdBefore", String(end - 1));
     }
+    date = Option.some({
+      ...date.value,
+      range: {
+        end: (parseTimestampQuery(read.get("createdBefore")) ?? end - 1) + 1,
+        start: parseTimestampQuery(read.get("createdAfter")) ?? start,
+      },
+    });
   }
   return { date, query: read, restore };
 });
