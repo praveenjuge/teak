@@ -26,8 +26,7 @@ const expectSourcePreview = Effect.fnUntraced(function* (browser: Browser) {
       )
       .toBe(SOURCE)
   );
-  // The page shows the code plain at once; its colours come from the
-  // text preview worker a moment later.
+  // The server sends the code with its colours, so they show together.
   const appearanceOf = () =>
     Effect.promise(() =>
       browser.evaluate((selector: string) => {

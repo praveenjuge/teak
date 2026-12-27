@@ -13,9 +13,9 @@ import { Icon } from "@/components/ui/Icon";
 import { OpenedCard } from "@/lib/cardSchema";
 import type { ClientCard } from "@/lib/cardTypes";
 import { I18n } from "@/lib/i18n";
-import { FileTextPreview, fileTextProps } from "./FileTextPreview";
-import { previewsAsText } from "./fileTextPreviewCache";
+import { FileTextPreview } from "./FileTextPreview";
 import { MEDIA_LOADING_CLASS } from "./ImagePreview";
+import { fileTextProps } from "./preparedTextCache";
 
 const previewFactLabels = (
   card: ClientCard,
@@ -167,6 +167,7 @@ export const DocumentPreview = Html.component({
         })
       );
     }
+    const text = fileTextProps({ cardId: card.id, fileUrl, format });
     const facts = [
       documentKindLabel(
         format,
@@ -205,13 +206,7 @@ export const DocumentPreview = Html.component({
                 t("openFile")
               )
         ),
-      fileUrl &&
-        format &&
-        previewsAsText(format) &&
-        FileTextPreview(h, {
-          key: "text",
-          props: fileTextProps({ cardId: card.id, fileUrl, format }),
-        })
+      text && FileTextPreview(h, { key: "text", props: text })
     );
   },
 });
