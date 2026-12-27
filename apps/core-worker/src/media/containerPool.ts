@@ -1,4 +1,4 @@
-import { Data, Effect, Random } from "effect";
+import { Clock, Data, Effect, Random } from "effect";
 import { tryCall } from "../boundary/call";
 import { OpFailure } from "../opFailure";
 import {
@@ -47,6 +47,23 @@ export const containerPoolSize = (instances: string | undefined): number => {
     ? Math.min(parsed, MAX_POOL_SIZE)
     : DEFAULT_POOL_SIZE;
 };
+
+/** How long every caller starts at the same instance (`warmStart`). */
+export const WARM_START_WINDOW_MS = 5 * 60 * 1000;
+
+/**
+ * Where to start in `containerInstanceOrder` so calls close together land on
+ * one instance. An idle Container sleeps after 90 seconds and takes seconds
+ * to start, so a link's page, picture and saved copy shouldn't each wake a
+ * different one. A busy instance still passes its caller on. The start moves
+ * every window, so an instance that hangs can't hold up every call for long.
+ */
+export const warmStart = (size: number): Effect.Effect<number> =>
+  Effect.map(
+    Clock.currentTimeMillis,
+    // Half a step in, so rounding never lands on the instance before.
+    (now) => ((Math.floor(now / WARM_START_WINDOW_MS) % size) + 0.5) / size
+  );
 
 /**
  * Every instance once, starting where `random` (0 to 1) falls. The names are

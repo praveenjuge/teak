@@ -5,6 +5,7 @@ import {
   containerPoolSize,
   type PoolRequest,
   poolPost,
+  warmStart,
 } from "../media/containerPool";
 
 export interface ContainersEnv {
@@ -50,12 +51,18 @@ export class Containers extends Context.Service<Containers, ContainersShape>()(
 ) {
   static readonly make = (
     env: ContainersEnv,
-    random: Effect.Effect<number> = Random.next
+    random?: Effect.Effect<number>
   ): ContainersShape => {
     const pools = poolsFor(env);
+    // The renderer takes one job at a time, so its callers spread out; the
+    // fetcher takes several, so they share the instance that's already awake.
+    const starts: Record<ContainerHost, Effect.Effect<number>> = {
+      fetcher: random ?? warmStart(pools.fetcher.size),
+      renderer: random ?? Random.next,
+    };
     return {
       post: (host, request) =>
-        poolPost(pools[host], request, random).pipe(
+        poolPost(pools[host], request, starts[host]).pipe(
           Effect.withSpan(`Containers.${host}`, {
             attributes: { "container.path": request.path },
           })
@@ -83,6 +90,6 @@ export class Containers extends Context.Service<Containers, ContainersShape>()(
 
   static readonly layer = (
     env: ContainersEnv,
-    random: Effect.Effect<number> = Random.next
+    random?: Effect.Effect<number>
   ) => Layer.succeed(Containers, Containers.make(env, random));
 }
