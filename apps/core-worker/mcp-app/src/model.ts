@@ -89,32 +89,15 @@ const hostOf = (url: string | null): string | null => {
   return new URL(url).hostname.replace(/^www\./u, "");
 };
 
-const shortUrl = (url: string | null): string | null =>
-  url
-    ? url
-        .replace(/^https?:\/\/(?:www\.)?/u, "")
-        .replace(/\/$/u, "")
-        .slice(0, 140) || null
-    : null;
-
 const cardTitle = (card: ApiCard, type: CardType): string | null => {
-  if (type === "link") {
-    return (
-      text(card.linkPreviewTitle) ??
-      text(card.metadataTitle) ??
-      shortUrl(httpUrl(card.url))
-    );
-  }
-  if (type === "image" || type === "video" || type === "audio") {
-    return text(card.metadataTitle) ?? text(card.fileName);
-  }
-  if (type === "document") {
-    return text(card.fileName) ?? text(card.metadataTitle);
+  if (type === "text" || type === "quote") {
+    return firstLine(typeof card.content === "string" ? card.content : "");
   }
   if (type === "palette") {
     return text(card.metadataTitle);
   }
-  return firstLine(typeof card.content === "string" ? card.content : "");
+  // A file just uploaded is shown from the call's input, which has no title.
+  return text(card.title) ?? text(card.fileName);
 };
 
 /**

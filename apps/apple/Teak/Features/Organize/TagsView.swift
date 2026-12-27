@@ -24,7 +24,6 @@ final class TagsModel {
     func start() {
         guard task == nil else { return }
         task = Task {
-            _ = try? await backend.send(V1.requestTagSummary)
             while !Task.isCancelled {
                 do {
                     for try await value in backend.subscribe(V1.tagSummary) {

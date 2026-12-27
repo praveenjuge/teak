@@ -24,7 +24,7 @@ const getCard = Effect.fn("tools.getCard")(function* (raw: unknown) {
     isFavorited: card.isFavorited,
     notes: card.notes,
     tags: card.tags,
-    title: card.metadataTitle ?? (card.content.slice(0, 80) || "Untitled"),
+    title: card.title,
     type: card.type,
     updatedAt: card.updatedAt,
     url: card.url,

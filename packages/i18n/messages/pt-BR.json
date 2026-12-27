@@ -1616,8 +1616,7 @@
       "noMatches": "Nenhum card encontrado",
       "unreachable": "Não foi possível acessar o Teak",
       "rateLimited": "Pesquisas demais, vá com calma",
-      "cardType": "{type, select, text {texto} link {link} image {imagem} video {vídeo} audio {áudio} document {documento} palette {paleta} quote {citação} other {{type}}}",
-      "untitled": "{type, select, text {Texto sem título} link {Link sem título} image {Imagem sem título} video {Vídeo sem título} audio {Áudio sem título} document {Documento sem título} palette {Paleta sem título} quote {Citação sem título} other {{type} sem título}}"
+      "cardType": "{type, select, text {texto} link {link} image {imagem} video {vídeo} audio {áudio} document {documento} palette {paleta} quote {citação} other {{type}}}"
     },
     "inline": {
       "idle": "Salvar no Teak",
@@ -1700,7 +1699,6 @@
       "title": "Tags",
       "findTag": "Encontrar uma tag",
       "loading": "Carregando tags",
-      "loadFailed": "Não foi possível carregar suas tags.",
       "noTags": "Nenhuma tag ainda",
       "noTagsDescription": "As tags que você adiciona aos cards e as que o Teak sugere aparecem aqui.",
       "noMatches": "Nenhuma tag corresponde a “{query}”.",

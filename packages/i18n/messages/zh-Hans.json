@@ -1616,8 +1616,7 @@
       "noMatches": "没有匹配的卡片",
       "unreachable": "无法连接到 Teak",
       "rateLimited": "搜索过于频繁，请放慢速度",
-      "cardType": "{type, select, text {文本} link {链接} image {图片} video {视频} audio {音频} document {文档} palette {调色板} quote {引用} other {{type}}}",
-      "untitled": "{type, select, text {无标题文本} link {无标题链接} image {无标题图片} video {无标题视频} audio {无标题音频} document {无标题文档} palette {无标题调色板} quote {无标题引用} other {无标题{type}}}"
+      "cardType": "{type, select, text {文本} link {链接} image {图片} video {视频} audio {音频} document {文档} palette {调色板} quote {引用} other {{type}}}"
     },
     "inline": {
       "idle": "保存到 Teak",
@@ -1700,7 +1699,6 @@
       "title": "标签",
       "findTag": "查找标签",
       "loading": "正在加载标签",
-      "loadFailed": "无法加载你的标签。",
       "noTags": "还没有标签",
       "noTagsDescription": "你为卡片添加的标签以及 Teak 建议的标签都会显示在这里。",
       "noMatches": "没有符合“{query}”的标签。",

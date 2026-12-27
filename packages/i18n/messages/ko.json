@@ -1616,8 +1616,7 @@
       "noMatches": "일치하는 카드가 없습니다",
       "unreachable": "Teak에 연결할 수 없습니다",
       "rateLimited": "검색이 너무 많습니다. 잠시 후 다시 시도하세요",
-      "cardType": "{type, select, text {텍스트} link {링크} image {이미지} video {동영상} audio {오디오} document {문서} palette {팔레트} quote {인용} other {{type}}}",
-      "untitled": "{type, select, text {제목 없는 텍스트} link {제목 없는 링크} image {제목 없는 이미지} video {제목 없는 동영상} audio {제목 없는 오디오} document {제목 없는 문서} palette {제목 없는 팔레트} quote {제목 없는 인용} other {제목 없는 {type}}}"
+      "cardType": "{type, select, text {텍스트} link {링크} image {이미지} video {동영상} audio {오디오} document {문서} palette {팔레트} quote {인용} other {{type}}}"
     },
     "inline": {
       "idle": "Teak에 저장",
@@ -1700,7 +1699,6 @@
       "title": "태그",
       "findTag": "태그 찾기",
       "loading": "태그를 불러오는 중",
-      "loadFailed": "태그를 불러오지 못했습니다.",
       "noTags": "아직 태그가 없습니다",
       "noTagsDescription": "카드에 추가한 태그와 Teak이 추천한 태그가 여기에 표시됩니다.",
       "noMatches": "“{query}”와(과) 일치하는 태그가 없습니다.",

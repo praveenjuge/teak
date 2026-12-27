@@ -20,7 +20,13 @@ import {
   PUBLIC_API_CARD_TYPES,
   SEARCH_MODES,
 } from "../contract";
-import { intersect, looseStruct, strictStruct, Url } from "../schema";
+import {
+  intersect,
+  isProcessing,
+  looseStruct,
+  strictStruct,
+  Url,
+} from "../schema";
 
 const text = () => Schema.NullOr(Schema.String);
 const count = () => Schema.NullOr(Schema.Finite);
@@ -229,6 +235,7 @@ const cardFields = {
       "Archived cards are hidden from the library and listings unless you ask for them with `archived`.",
   }),
   isFavorited: Schema.Boolean,
+  isProcessing,
   isPinned: Schema.Boolean.annotate({
     description: `True while the card is pinned to the top of the library, at most ${MAX_PINNED_CARDS} cards. Archiving or trashing a card unpins it.`,
   }),
@@ -396,6 +403,7 @@ export const LIST_CARD_FIELDS = [
   "folderIds",
   "isFavorited",
   "isPinned",
+  "isProcessing",
   "isHidden",
   "linkPreviewImageUrl",
   "linkPreviewImageSize",

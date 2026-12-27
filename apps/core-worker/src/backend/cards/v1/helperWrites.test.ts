@@ -43,11 +43,13 @@ describe("Vault setup", () => {
   it.live("running while a new vault's sample cards go in, then ready", () =>
     Effect.gen(function* () {
       expect((yield* read("getVaultSetup")).body).toEqual({
+        isProcessing: false,
         status: "ready",
         startedAt: null,
       });
       yield* startVaultSetup(world.stores.vault, 1234);
       expect((yield* read("getVaultSetup")).body).toEqual({
+        isProcessing: true,
         status: "running",
         startedAt: 1234,
       });
@@ -147,7 +149,7 @@ describe("Sites and links", () => {
     Effect.gen(function* () {
       expect(
         (yield* read("getCardSimilarSummary", { cardId: "card_missing" })).body
-      ).toEqual({ status: "unavailable" });
+      ).toEqual({ isProcessing: false, status: "unavailable" });
     })
   );
 

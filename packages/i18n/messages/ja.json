@@ -1616,8 +1616,7 @@
       "noMatches": "一致するカードはありません",
       "unreachable": "Teak に接続できませんでした",
       "rateLimited": "検索回数が多すぎます。少し時間をおいてください",
-      "cardType": "{type, select, text {テキスト} link {リンク} image {画像} video {動画} audio {音声} document {ドキュメント} palette {パレット} quote {引用} other {{type}}}",
-      "untitled": "{type, select, text {無題のテキスト} link {無題のリンク} image {無題の画像} video {無題の動画} audio {無題の音声} document {無題のドキュメント} palette {無題のパレット} quote {無題の引用} other {無題の{type}}}"
+      "cardType": "{type, select, text {テキスト} link {リンク} image {画像} video {動画} audio {音声} document {ドキュメント} palette {パレット} quote {引用} other {{type}}}"
     },
     "inline": {
       "idle": "Teak に保存",
@@ -1700,7 +1699,6 @@
       "title": "タグ",
       "findTag": "タグを検索",
       "loading": "タグを読み込み中",
-      "loadFailed": "タグを読み込めませんでした。",
       "noTags": "タグはまだありません",
       "noTagsDescription": "カードに付けたタグや、Teak がおすすめするタグがここに表示されます。",
       "noMatches": "「{query}」に一致するタグはありません。",

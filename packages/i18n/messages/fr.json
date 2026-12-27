@@ -1616,8 +1616,7 @@
       "noMatches": "Aucune fiche correspondante",
       "unreachable": "Impossible de joindre Teak",
       "rateLimited": "Trop de recherches, ralentissez",
-      "cardType": "{type, select, text {texte} link {lien} image {image} video {vidéo} audio {audio} document {document} palette {palette} quote {citation} other {{type}}}",
-      "untitled": "{type, select, text {Texte sans titre} link {Lien sans titre} image {Image sans titre} video {Vidéo sans titre} audio {Audio sans titre} document {Document sans titre} palette {Palette sans titre} quote {Citation sans titre} other {{type} sans titre}}"
+      "cardType": "{type, select, text {texte} link {lien} image {image} video {vidéo} audio {audio} document {document} palette {palette} quote {citation} other {{type}}}"
     },
     "inline": {
       "idle": "Enregistrer dans Teak",
@@ -1700,7 +1699,6 @@
       "title": "Tags",
       "findTag": "Trouver un tag",
       "loading": "Chargement des tags",
-      "loadFailed": "Impossible de charger vos tags.",
       "noTags": "Aucun tag pour l’instant",
       "noTagsDescription": "Les tags que vous ajoutez aux fiches, et ceux que Teak suggère, apparaissent ici.",
       "noMatches": "Aucun tag ne correspond à « {query} ».",

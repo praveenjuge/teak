@@ -1,7 +1,7 @@
 import type { TeakTranslator } from "@teak/i18n";
 import { truncateCodePoints } from "@teak/shared/utils/codePoints";
 import { cardSiteHost, hostForDisplay } from "@teak/shared/utils/urlHost";
-import { Effect, Fiber, Option } from "effect";
+import { Effect, Fiber, Option, Schema } from "effect";
 import type { TeakEffectClient } from "teak-sdk/effect";
 import { parseUrl } from "./restrictedUrl";
 
@@ -15,15 +15,15 @@ export const OMNIBOX_RATE_LIMIT_PAUSE_MS = 5000;
 /** Chromium reads suggestion descriptions as XML; Firefox shows plain text. */
 export type OmniboxFlavor = "chromium" | "firefox";
 
-export interface OmniboxCard {
-  appUrl: string;
-  content?: string | null;
-  metadataTitle?: string | null;
-  sourceTitle?: string | null;
-  sourceUrl?: string | null;
-  type: string;
-  url?: string | null;
-}
+const OmniboxCard = Schema.Struct({
+  appUrl: Schema.String,
+  sourceUrl: Schema.optional(Schema.NullOr(Schema.String)),
+  title: Schema.String,
+  type: Schema.String,
+  url: Schema.optional(Schema.NullOr(Schema.String)),
+});
+export type OmniboxCard = typeof OmniboxCard.Type;
+const isOmniboxCard = Schema.is(OmniboxCard);
 
 export type OmniboxOutcome =
   | { kind: "short" }
@@ -64,26 +64,11 @@ export const truncateTitle = (
     : `${truncateCodePoints(text, limit - 1).trimEnd()}…`;
 
 // Control characters would also break the XML Chromium parses.
-const collapse = (value: string | null | undefined) =>
-  (value ?? "").replace(/[\p{Cc}\s]+/gu, " ").trim();
+const collapse = (value: string) => value.replace(/[\p{Cc}\s]+/gu, " ").trim();
 
 const displayHost = (card: OmniboxCard) => {
   const host = cardSiteHost(card);
   return host ? hostForDisplay(host) : "";
-};
-
-export const omniboxCardTitle = (
-  card: OmniboxCard,
-  t: OmniboxStrings
-): string => {
-  const content = collapse(card.content);
-  return (
-    collapse(card.metadataTitle) ||
-    (content === card.url ? "" : content) ||
-    collapse(card.sourceTitle) ||
-    displayHost(card) ||
-    t("untitled", { type: card.type })
-  );
 };
 
 export function buildSuggestions(
@@ -92,7 +77,7 @@ export function buildSuggestions(
   t: OmniboxStrings
 ): OmniboxSuggestion[] {
   return cards.map((card) => {
-    const title = truncateTitle(omniboxCardTitle(card, t));
+    const title = truncateTitle(collapse(card.title));
     const host = displayHost(card);
     const details = [
       t("cardType", { type: card.type }),
@@ -315,7 +300,6 @@ export const searchOmnibox = (
 ): Effect.Effect<OmniboxOutcome> =>
   client.cards
     .list({
-      include: "content",
       limit: OMNIBOX_RESULT_LIMIT,
       // Chromium drops an extension's suggestions that arrive about 1.5 s
       // after the last keystroke; ranking by meaning often takes longer, so
@@ -326,13 +310,7 @@ export const searchOmnibox = (
     .pipe(
       Effect.map(({ items }): OmniboxOutcome => {
         const cards = (items as unknown[])
-          .filter(
-            (item): item is OmniboxCard =>
-              typeof item === "object" &&
-              item !== null &&
-              typeof (item as OmniboxCard).appUrl === "string" &&
-              typeof (item as OmniboxCard).type === "string"
-          )
+          .filter(isOmniboxCard)
           .slice(0, OMNIBOX_RESULT_LIMIT);
         return cards.length > 0
           ? { kind: "results", cards }

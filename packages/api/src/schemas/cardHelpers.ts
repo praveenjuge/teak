@@ -2,7 +2,7 @@ import { cardTypes } from "@teak/shared/constants";
 import { CARD_LIST_SORTS } from "@teak/shared/search/sort";
 import { Schema } from "effect";
 import { SEARCH_MODES } from "../contract";
-import { looseStruct, strictStruct } from "../schema";
+import { isProcessing, looseStruct, strictStruct } from "../schema";
 
 const cardType = Schema.Literals(cardTypes);
 
@@ -10,6 +10,7 @@ export const VaultSetup = Schema.Struct({
   status: Schema.Literals(["running", "ready"]).annotate({
     description: "`running` while a new account's sample cards are added",
   }),
+  isProcessing: Schema.optionalKey(isProcessing),
   startedAt: Schema.NullOr(Schema.Finite).annotate({
     description: "When the setup started (Unix ms); null once it's ready",
   }),
@@ -202,6 +203,7 @@ export const LibrarySearchOutcome = Schema.Struct({
 
 export const SimilarSummary = Schema.Struct({
   status: Schema.Literals(["ok", "pending", "unavailable"]),
+  isProcessing: Schema.optionalKey(isProcessing),
   title: Schema.optionalKey(Schema.String),
 });
 
@@ -267,6 +269,7 @@ export const LinkPasteStarted = Schema.Struct({ id: Schema.String });
 
 export const LinkPaste = Schema.Struct({
   status: Schema.Literals(["running", "done", "failed", "stopped_at_limit"]),
+  isProcessing: Schema.optionalKey(isProcessing),
   total: Schema.Finite.check(Schema.isInt()),
   processed: Schema.Finite.check(Schema.isInt()),
   created: Schema.Finite.check(Schema.isInt()),

@@ -41,7 +41,7 @@ Each method calls one [API](/docs/api) operation, with its rules, limits and err
 
 - **Cards:** `cards.list`, `search`, `favorites`, `pinned`, `similar`, `get`, `links`, `content` (`{ kind: "article" }` for a link's article), `create`, `update`, `duplicate`, `setFavorite`, `setPinned`, `reorderPinned`, `setArchived`, `setDone`, `savePdf`, `refresh`, `setThumbnail` (bytes and a MIME type, or `{ fileKey }` from `createThumbnailUpload`), `resetThumbnail`, `delete` (`{ permanent: true }` for a card in Trash), `restore`, `bulk`, and `changes`. Listings take the [`GET /v1/cards`](/docs/api#search-and-favorites) filters (`CARD_LIST_PARAMS`; `SEARCH_QUERY_HELP` covers every qualifier) and an `AbortSignal` as `{ signal }`.
 - **Folders:** `folders.list`, `get`, `create`, `update` (including a manual folder's rules), `delete`, `addCards`, `removeCards`, `getRuleRun`, `waitForRuleRun`, and `undoRuleRun`.
-- **Tags:** `tags.list`, `rename`, `merge`, `delete`, `operation`, and `waitFor`.
+- **Tags:** `tags.list` (`items`, plus `recent`, the last 20 tags you added), `rename`, `merge`, `delete`, `operation`, and `waitFor`.
 - **Highlights:** `highlights.list(cardId)`, `create(cardId, { quote, note?, prefix?, suffix? })`, `update(id, { note })`, and `delete(id)`.
 - **Everything else:** `me`, `uploads.create` and `uploads.putFile`, `exports.start`, `exports.latest` and `exports.waitFor`, and `pageSnapshots.createUpload` (a link's [saved copy](/docs/api#saved-copies-of-pages) from a browser extension).
 

@@ -38,7 +38,7 @@ describe("the background's messages", () => {
       },
       {
         type: MESSAGE_TYPES.PATCH_CARD,
-        payload: { cardId: "card_1", tags: ["Design"], addedTags: ["design"] },
+        payload: { cardId: "card_1", tags: ["Design"] },
       },
       {
         type: MESSAGE_TYPES.LOAD_SAVE_DETAILS,
@@ -83,10 +83,6 @@ describe("the background's messages", () => {
         payload: { cardId: "card 1", tags: [] },
       },
       { type: MESSAGE_TYPES.PATCH_CARD, payload: { cardId: "card_1" } },
-      {
-        type: MESSAGE_TYPES.PATCH_CARD,
-        payload: { cardId: "card_1", tags: ["a"], addedTags: ["b"] },
-      },
       { type: MESSAGE_TYPES.LOAD_SAVE_DETAILS, payload: { cardId: "card_1" } },
     ]) {
       expect(accepts(message)).toBe(false);

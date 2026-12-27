@@ -1,6 +1,6 @@
 import { FILES_IMPORT_MODES } from "@teak/shared/files/limits";
 import { Schema } from "effect";
-import { strictStruct } from "../schema";
+import { isProcessing, strictStruct } from "../schema";
 
 const fileFacts = {
   fileName: Schema.String,
@@ -81,6 +81,7 @@ export const Import = Schema.Struct({
     "failed",
     "canceled",
   ]),
+  isProcessing: Schema.optionalKey(isProcessing),
   phase: Schema.String,
   ...fileFacts,
   parsedCount: Schema.Finite.check(Schema.isInt()),

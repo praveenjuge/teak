@@ -7,11 +7,11 @@ export const linkCard = {
   id: "k1",
   isFavorited: true,
   linkPreviewImageUrl: "https://files.teakvault.com/r2/k1.webp?exp=1&sig=a",
-  linkPreviewTitle: "Variable fonts, explained",
   linkSiteName: "Example",
   notes: "Read before the redesign",
   tags: ["fonts"],
   thumbnailUrl: null,
+  title: "Variable fonts, explained",
   type: "link",
   url: "https://example.com/fonts",
 };

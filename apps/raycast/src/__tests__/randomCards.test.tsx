@@ -33,6 +33,7 @@ const card = (id: string, title: string) => ({
   linkPreviewImageUrl: null,
   metadataDescription: null,
   metadataTitle: title,
+  title,
   notes: null,
   screenshotUrl: null,
   tags: [],

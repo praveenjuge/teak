@@ -1,4 +1,4 @@
-import { MAX_TAG_NAME_LENGTH, tagKey } from "@teak/shared/tags";
+import { MAX_TAG_NAME_LENGTH } from "@teak/shared/tags";
 import { Schema } from "effect";
 import type { PatchCardPayload } from "../types/messages";
 
@@ -20,9 +20,6 @@ const Tag = Schema.String.check(
 export const CardId = Schema.String.check(Schema.isPattern(CARD_ID));
 
 export const PatchCardPayloadSchema = Schema.Struct({
-  addedTags: Schema.optionalKey(
-    Schema.Array(Schema.String).check(Schema.isMaxLength(MAX_PATCH_TAGS))
-  ),
   cardId: CardId,
   notes: Schema.optionalKey(
     Schema.NullOr(
@@ -34,13 +31,7 @@ export const PatchCardPayloadSchema = Schema.Struct({
   ),
 }).check(
   Schema.makeFilter(
-    ({ addedTags, notes, tags }) =>
-      (tags !== undefined || notes !== undefined) &&
-      (addedTags === undefined ||
-        (tags !== undefined &&
-          addedTags.every((tag) =>
-            tags.some((name) => tagKey(name) === tagKey(tag))
-          )))
+    ({ notes, tags }) => tags !== undefined || notes !== undefined
   )
 );
 

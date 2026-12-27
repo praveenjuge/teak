@@ -3,7 +3,6 @@ import { englishMessages } from "@teak/i18n";
 import { Story } from "effect/ui/testing";
 import {
   LoadDetails,
-  LoadRecentTags,
   PatchCard,
   PostDraft,
   SaveDetails,
@@ -12,21 +11,22 @@ import {
 } from "../../entrypoints/popup/SaveDetails";
 
 const i18n = { locale: "en", messages: englishMessages } as const;
-const props = { alreadySaved: false, cardId: "card_1", i18n, userId: "u1" };
+const props = { alreadySaved: false, cardId: "card_1", i18n };
 const { details, status } = englishMessages.extension.popup;
 
 type Cursor = ReturnType<typeof start>;
 
 const start = (overrides: Partial<typeof props> = {}) =>
-  Story.start(SaveDetails, { ...props, ...overrides }).resolve(
-    LoadRecentTags,
-    SaveDetailsMessage.LoadedRecentTags({ tags: ["reading"] })
-  );
+  Story.start(SaveDetails, { ...props, ...overrides });
 
 const ready = () =>
   start().resolve(
     LoadDetails,
-    SaveDetailsMessage.LoadedDetails({ card: null, libraryTags: ["design"] })
+    SaveDetailsMessage.LoadedDetails({
+      card: null,
+      libraryTags: ["design"],
+      recentTags: ["reading"],
+    })
   );
 
 const lastDraft = (s: Cursor) => {
@@ -59,7 +59,7 @@ describe("SaveDetails", () => {
     s.send(SaveDetailsMessage.PressedEnter());
     expect(s.model.current.tags).toEqual(["Ideas"]);
     expect(s.model.tagInput).toBe("");
-    const change = { addedTags: ["Ideas"], cardId: "card_1", tags: ["Ideas"] };
+    const change = { cardId: "card_1", tags: ["Ideas"] };
     expect(patchArgs(s)).toEqual({ change });
     lastDraft(s);
     s.resolve(
@@ -157,6 +157,7 @@ describe("SaveDetails", () => {
       SaveDetailsMessage.LoadedDetails({
         card: { notes: "Mine", tags: ["kept"] },
         libraryTags: [],
+        recentTags: [],
       })
     );
     expect(s.model.load).toBe("ready");
@@ -174,7 +175,7 @@ describe("SaveDetails", () => {
     expect(s.model.load).toBe("error");
     s.send(SaveDetailsMessage.ClickedRetryLoad());
     expect(s.model.load).toBe("loading");
-    s.keepPending(LoadDetails).keepPending(LoadRecentTags);
+    s.keepPending(LoadDetails);
   });
 
   test("a card changed elsewhere is read again, while nothing is unsaved", () => {
@@ -193,6 +194,7 @@ describe("SaveDetails", () => {
       SaveDetailsMessage.LoadedDetails({
         card: { notes: "From the app", tags: ["ai-tag"] },
         libraryTags: ["design"],
+        recentTags: [],
       })
     );
     expect(s.model.current).toEqual({
@@ -219,6 +221,7 @@ describe("SaveDetails", () => {
       SaveDetailsMessage.LoadedDetails({
         card: { notes: "", tags: ["to read", "gone"] },
         libraryTags: [],
+        recentTags: [],
       })
     );
     s.send(SaveDetailsMessage.ChangedNotes({ notes: "Mine" }));
@@ -246,6 +249,7 @@ describe("SaveDetails", () => {
       SaveDetailsMessage.LoadedDetails({
         card: { notes: "Mine", tags: ["to read"] },
         libraryTags: [],
+        recentTags: [],
       })
     );
     expect(s.model.current.tags).toEqual(["to read"]);

@@ -75,7 +75,6 @@ export interface SaveDetailsDraftMessage {
 }
 
 export interface PatchCardPayload {
-  addedTags?: string[];
   cardId: string;
   notes?: string | null;
   tags?: string[];
@@ -156,6 +155,7 @@ export type SaveDetailsResponse =
   | {
       card?: { notes: string; tags: string[] };
       libraryTags: string[];
+      recentTags: string[];
       status: "ok";
     }
   | SaveUnauthenticatedResponse

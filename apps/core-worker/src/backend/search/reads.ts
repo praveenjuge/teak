@@ -26,6 +26,7 @@ import {
 import { keepVisible, takeCardList } from "../cards/list";
 import { type AppReads, appRead, DocumentId, ReadError } from "../reads/appApi";
 import type { ReadContext } from "../reads/context";
+import { isCardProcessing } from "../reads/v1/isProcessing";
 import { cards } from "../vault/schema";
 import { eq } from "../vault/sqlExpr";
 import { vaultDocument } from "../vault/vaultSql";
@@ -168,18 +169,6 @@ const searchCards = appRead(
   })
 );
 
-const RUNNING_STAGES = new Set(["pending", "in_progress"]);
-
-const isProcessing = (card: CardWithUrls) =>
-  Object.values(card.processingStatus ?? {}).some(
-    (stage) =>
-      stage !== undefined &&
-      typeof stage === "object" &&
-      stage !== null &&
-      "status" in stage &&
-      RUNNING_STAGES.has(String(stage.status))
-  );
-
 const toMobileCardSummary = (card: CardWithUrls) => {
   const previewText = cardPreviewText(card as unknown as CardDoc);
   const linkCategory = card.metadata?.linkCategory;
@@ -194,7 +183,7 @@ const toMobileCardSummary = (card: CardWithUrls) => {
     hasThumbnailOverride: card.hasThumbnailOverride,
     isArchived: card.isArchived || undefined,
     isFavorited: card.isFavorited || undefined,
-    isProcessing: isProcessing(card) || undefined,
+    isProcessing: isCardProcessing(card) || undefined,
     linkCategory: linkCategory?.category,
     linkPrice: linkCategory?.price,
     linkPreviewImageUrl: card.linkPreviewImageUrl,

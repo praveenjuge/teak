@@ -164,7 +164,7 @@ describe("teak-sdk", () => {
         }) as typeof fetch,
       });
       yield* Effect.promise(() =>
-        expect(client.tags.list()).resolves.toEqual({ items: [] })
+        expect(client.tags.list()).resolves.toEqual({ items: [], recent: [] })
       );
       expect(calls).toEqual(["Bearer old", "Bearer new"]);
     })

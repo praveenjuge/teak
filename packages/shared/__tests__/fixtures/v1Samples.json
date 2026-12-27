@@ -2326,71 +2326,47 @@
   "answers": [
    {
     "sent": {
-     "isComplete": false,
+     "isComplete": true,
      "items": [
       {
-       "count": 0,
+       "count": 1000000000000000,
        "name": "😀"
-      },
-      {
-       "count": 0,
-       "name": "E{}"
-      },
-      {
-       "count": -1000000000000000,
-       "name": "lAm"
       }
      ]
     },
     "kept": {
-     "isComplete": false,
+     "isComplete": true,
      "items": [
       {
-       "count": 0,
+       "count": 1000000000000000,
        "name": "😀"
-      },
-      {
-       "count": 0,
-       "name": "E{}"
-      },
-      {
-       "count": -1000000000000000,
-       "name": "lAm"
       }
      ]
     }
    },
    {
     "sent": {
-     "isComplete": false,
+     "isComplete": true,
      "items": [
       {
-       "count": 0,
-       "name": "}Qs"
-      },
-      {
-       "count": 0,
-       "name": "+"
-      },
-      {
        "count": 1000000000000000,
+       "name": "\t"
+      },
+      {
+       "count": 0,
        "name": ""
       }
      ]
     },
     "kept": {
-     "isComplete": false,
+     "isComplete": true,
      "items": [
       {
-       "count": 0,
-       "name": "}Qs"
-      },
-      {
-       "count": 0,
-       "name": "+"
-      },
-      {
        "count": 1000000000000000,
+       "name": "\t"
+      },
+      {
+       "count": 0,
        "name": ""
       }
      ]
@@ -5078,30 +5054,31 @@
   "answers": [
    {
     "sent": {
-     "status": "running",
+     "status": "ready",
      "startedAt": null
     },
     "kept": {
-     "status": "running"
-    }
-   },
-   {
-    "sent": {
-     "status": "ready",
-     "startedAt": 1000000000000000
-    },
-    "kept": {
-     "status": "ready",
-     "startedAt": 1000000000000000
+     "status": "ready"
     }
    },
    {
     "sent": {
      "status": "running",
+     "isProcessing": false,
      "startedAt": null
     },
     "kept": {
-     "status": "running"
+     "status": "running",
+     "isProcessing": false
+    }
+   },
+   {
+    "sent": {
+     "status": "ready",
+     "startedAt": null
+    },
+    "kept": {
+     "status": "ready"
     }
    }
   ]
@@ -5897,21 +5874,23 @@
    {
     "sent": {
      "status": "ok",
-     "title": "\n"
+     "title": "�"
     },
     "kept": {
      "status": "ok",
-     "title": "\n"
+     "title": "�"
     }
    },
    {
     "sent": {
-     "status": "pending",
-     "title": "-="
+     "status": "unavailable",
+     "isProcessing": true,
+     "title": ""
     },
     "kept": {
-     "status": "pending",
-     "title": "-="
+     "status": "unavailable",
+     "isProcessing": true,
+     "title": ""
     }
    }
   ]

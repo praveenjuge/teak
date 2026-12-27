@@ -20,17 +20,6 @@ const IMAGE_EXTENSIONS = new Set([
 const normalizeWhitespace = (value: string): string =>
   value.replace(/\s+/g, " ").trim();
 
-const firstMeaningfulLine = (value: string): string | null => {
-  for (const line of value.split("\n")) {
-    const normalized = normalizeWhitespace(line);
-    if (normalized) {
-      return normalized;
-    }
-  }
-
-  return null;
-};
-
 const withMaxLength = (value: string, maxLength: number): string => {
   if (value.length <= maxLength) {
     return value;
@@ -39,22 +28,9 @@ const withMaxLength = (value: string, maxLength: number): string => {
   return `${value.slice(0, Math.max(1, maxLength - 1)).trimEnd()}…`;
 };
 
-const fallbackTitle = (card: RaycastCard): string =>
-  normalizeWhitespace(card.fileName ?? "") || `Untitled ${card.type}`;
-
-export const getCardTitle = (card: RaycastCard, maxLength = 88): string => {
-  const metadataTitle = normalizeWhitespace(card.metadataTitle ?? "");
-  if (metadataTitle) {
-    return withMaxLength(metadataTitle, maxLength);
-  }
-
-  const fromContent = firstMeaningfulLine(cardLinksToText(card.content));
-  if (fromContent) {
-    return withMaxLength(fromContent, maxLength);
-  }
-
-  return fallbackTitle(card);
-};
+/** The title Teak shows for the card in every app, cut to fit. */
+export const getCardTitle = (card: RaycastCard, maxLength = 88): string =>
+  withMaxLength(normalizeWhitespace(card.title), maxLength);
 
 export const isHttpUrl = (value: string | null | undefined): boolean => {
   if (!value) {

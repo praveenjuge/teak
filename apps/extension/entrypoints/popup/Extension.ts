@@ -25,7 +25,6 @@ import {
   pendingSaveStore,
   storePendingSaveFromPopup,
 } from "../../lib/pendingSaves";
-import { readRecentTags } from "../../lib/recentTags";
 import {
   LIBRARY_LIVE_PORT,
   type LibraryLiveMessage,
@@ -141,7 +140,6 @@ export class Extension extends Context.Service<
     readonly storageChanges: Stream.Stream<StorageChange>;
     readonly libraryChanges: Stream.Stream<LibraryLiveMessage>;
     readonly activeTab: Effect.Effect<ActiveTab | undefined>;
-    readonly recentTags: (userId: string) => Effect.Effect<readonly string[]>;
     readonly openDraftPort: Effect.Effect<DraftPort, never, Scope.Scope>;
     readonly closeWindow: Effect.Effect<void>;
     readonly openUploadWindow: Effect.Effect<void>;
@@ -217,7 +215,6 @@ export class Extension extends Context.Service<
         Effect.map((tabs) => tabs[0]),
         Effect.orElseSucceed(() => undefined)
       ),
-      recentTags: readRecentTags,
       openDraftPort,
       closeWindow: Effect.sync(() => window.close()),
       openUploadWindow: Effect.tryPromise(() =>

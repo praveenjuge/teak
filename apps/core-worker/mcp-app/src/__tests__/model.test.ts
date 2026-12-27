@@ -135,16 +135,6 @@ describe("card images and titles", () => {
     ).toBe("https://files.teakvault.com/screenshot.webp");
   });
 
-  test("a link not read yet is titled by its address", () => {
-    expect(
-      toTeakCard({
-        id: "k2",
-        type: "link",
-        url: "https://www.example.com/articles/fonts/",
-      })?.title
-    ).toBe("example.com/articles/fonts");
-  });
-
   test("a palette without a name has no title", () => {
     expect(
       toTeakCard({ ...paletteCard, metadataTitle: null })?.title

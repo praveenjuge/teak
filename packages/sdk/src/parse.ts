@@ -16,8 +16,8 @@ import type {
   Me,
   RefreshCardResponse,
   SavedPdf,
+  TagList,
   TagOperation,
-  TagSummary,
 } from "./model";
 
 /**
@@ -121,8 +121,10 @@ export const asTagOperation: AnswerParser<TagOperation> = (value) =>
     asOperation(value),
     ({ operationId: _operationId, ...operation }) => operation
   );
-export const asTags: AnswerParser<{ items: TagSummary[] }> = (value) =>
-  Effect.map(asItems(value), ({ items }) => ({
+const asTagItems = answer<{ items: unknown[]; recent?: unknown }>()(Items);
+export const asTags: AnswerParser<TagList> = (value) =>
+  Effect.map(asTagItems(value), ({ items, recent }) => ({
+    recent: isStrings(recent) ? [...recent] : [],
     items: items.filter(isObject).map((tag) => ({
       count: Number(tag.count) || 0,
       name: String(tag.name || ""),
