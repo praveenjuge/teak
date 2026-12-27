@@ -116,6 +116,29 @@ private struct Page: Decodable, Equatable {
         #expect(transport.requests.map { route($0.0) } == ["GET v1/trash/count", "POST v1/cards/c1/opened"])
     }
 
+    @Test func aRevisitDeckAsksForTheViewAndLeavesLiveViewsAsTheyAre() async throws {
+        let transport = ScriptedTransport { request, _ -> (Int, Any) in
+            route(request) == "GET v1/trash/count" ? (200, ["count": 0] as [String: Any])
+                : (200, ["items": [], "hasMore": true] as [String: Any])
+        }
+        let backend = try await signedInBackend(transport)
+        var view = backend.subscribe(trashCount).makeAsyncIterator()
+        #expect(try await view.next() == Count(count: 0))
+
+        let zone = try #require(TimeZone(identifier: "Asia/Kolkata"))
+        let query = LibraryQuery(text: "posters", filters: LibraryFilters(favoritesOnly: true, types: [.link]), sort: .shuffle(seed: 4))
+        let request = V1.revisitDeck(query, seen: ["c0"], startOver: true, timeZone: zone)
+        #expect(request.body == .object(["q": "posters", "type": ["link"], "favorited": true, "timeZone": "Asia/Kolkata",
+                                         "seen": ["c0"], "startOver": true]))
+        let deck = try await backend.send(request)
+        #expect(deck.cards.isEmpty)
+        #expect(deck.hasMore)
+        _ = try await backend.send(V1.recordRevisited("c1", kept: false))
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(transport.requests.map { route($0.0) }
+            == ["GET v1/trash/count", "POST v1/cards/revisit", "POST v1/cards/c1/revisited"])
+    }
+
     @Test func aSignedOutReadEndsTheView() async throws {
         let transport = ScriptedTransport { _, _ in (401, ["code": "UNAUTHENTICATED", "error": "Sign in"]) }
         let backend = try await signedInBackend(transport)

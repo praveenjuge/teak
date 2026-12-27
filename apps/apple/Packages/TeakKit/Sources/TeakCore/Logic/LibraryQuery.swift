@@ -499,6 +499,20 @@ public struct LibraryQuery: Hashable, Sendable {
         return args
     }
 
+    /// The view a Revisit deck is dealt from: the same search as `searchArgs`, without its order.
+    func revisitView(now: Date, timeZone: TimeZone) -> V1Wire.DealRevisitDeckBody {
+        let args = searchArgs(now: now, timeZone: timeZone)
+        func all(_ name: String) -> [String]? {
+            let values = args[all: name]
+            return values.isEmpty ? nil : values
+        }
+        let range = searchParts(now: now, timeZone: timeZone).1
+        return V1Wire.DealRevisitDeckBody(
+            q: args["q"], type: all("type")?.compactMap { V1Wire.CardType(rawValue: $0) },
+            favorited: args["favorited"] == nil ? nil : true, style: all("style"), hue: all("hue"), hex: all("hex"),
+            savedFrom: range?.lowerBound, savedTo: range?.upperBound, folder: args["folder"])
+    }
+
     private static func milliseconds(_ value: Double) -> String {
         String(Int64(value.rounded(.down)))
     }

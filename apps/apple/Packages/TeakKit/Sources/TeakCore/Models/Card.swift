@@ -166,6 +166,17 @@ public struct CardPage: Sendable {
     public var isDone: Bool { nextCursor == nil }
 }
 
+/// Cards to go through in Revisit, and whether the view has more to deal after them.
+public struct RevisitDeck: Sendable {
+    public let cards: [CardSummary]
+    public let hasMore: Bool
+
+    public init(cards: [CardSummary], hasMore: Bool) {
+        self.cards = cards
+        self.hasMore = hasMore
+    }
+}
+
 public struct CardColor: Codable, Sendable, Hashable {
     public let hex: String
     public let name: String?

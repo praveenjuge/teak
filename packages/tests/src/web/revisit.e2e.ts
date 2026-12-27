@@ -121,31 +121,46 @@ test("Revisit deals 20 cards to keep or archive, and 20 more without repeats", (
       );
       yield* reloadApp(browser);
       yield* Effect.promise(() =>
-        expect(progress("1 of 20")).toBeVisible({ timeout: 30_000 })
+        expect(progress("1 of 19")).toBeVisible({ timeout: 30_000 })
       );
       expect(yield* current()).toBe(second);
 
       const seen: string[] = [];
-      for (let position = 1; position <= 20; position++) {
-        yield* Effect.promise(() =>
-          expect(progress(`${position} of 20`)).toBeVisible()
-        );
-        seen.push(yield* current());
-        yield* press("ArrowRight");
-      }
+      const keep = Effect.fnUntraced(function* (from: number, total: number) {
+        for (let position = from; position <= total; position++) {
+          yield* Effect.promise(() =>
+            expect(progress(`${position} of ${total}`)).toBeVisible()
+          );
+          seen.push(yield* current());
+          yield* press("ArrowRight");
+        }
+      });
+
+      // A kept card is remembered: the deck goes on where it was left.
+      seen.push(second);
+      const kept = browser.waitForResponse("**/v1/cards/*/revisited");
+      yield* press("ArrowRight");
+      yield* Effect.promise(() => kept);
+      yield* reloadApp(browser);
       yield* Effect.promise(() =>
-        expect(deck.getByRole("button", "Revisit 20 more")).toBeVisible()
+        expect(progress("1 of 18")).toBeVisible({ timeout: 30_000 })
       );
+      yield* keep(1, 18);
       yield* Effect.promise(() =>
         deck.getByRole("button", "Revisit 20 more").click()
       );
       yield* Effect.promise(() =>
-        expect(progress("1 of 1")).toBeVisible({ timeout: 30_000 })
+        expect(progress("1 of 2")).toBeVisible({ timeout: 30_000 })
       );
-      seen.push(yield* current());
-      yield* press("ArrowRight");
+      yield* keep(1, 2);
       yield* Effect.promise(() =>
         expect(deck.getByRole("button", "Start over")).toBeVisible()
+      );
+      yield* Effect.promise(() =>
+        deck.getByRole("button", "Start over").click()
+      );
+      yield* Effect.promise(() =>
+        expect(progress("1 of 20")).toBeVisible({ timeout: 30_000 })
       );
       expect(new Set(seen).size).toBe(VISIBLE - 1);
       expect(seen).not.toContain(first);

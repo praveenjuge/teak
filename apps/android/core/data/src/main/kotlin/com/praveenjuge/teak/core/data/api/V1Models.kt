@@ -70,6 +70,8 @@ internal fun V1Wire.CardsPageResponse.toSummaryPage() = CardSummaryPage(
     similarity = similarity?.value,
 )
 
+internal fun V1Wire.DealRevisitDeckAnswer.toSummaryPage() = CardSummaryPage(items.mapNotNull { it.toSummary() }, isDone = !hasMore)
+
 internal fun V1Wire.Card.toCard() = Card(
     id = id,
     creationTime = createdAt,

@@ -846,6 +846,13 @@ export const CardsPageResponse = Schema.Struct({
   ),
 }).annotate({ identifier: "CardsPageResponse" });
 
+export const RevisitDeck = Schema.Struct({
+  items: Schema.Array(CardListItem),
+  hasMore: Schema.Boolean.annotate({
+    description: "Whether the view has cards left to deal after these",
+  }),
+});
+
 export const CardChangesResponse = Schema.Struct({
   deletedIds: Schema.Array(Schema.String).annotate({
     description:

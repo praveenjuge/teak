@@ -337,7 +337,7 @@ private fun DeckEnd(state: RevisitUiState, onDealAgain: () -> Unit, onClose: () 
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             OutlinedButton(onClick = onDealAgain) {
                 Text(
-                    if (state.cards.size >= RevisitViewModel.DECK_SIZE) {
+                    if (state.hasMore) {
                         tr("native.revisit.revisitMore", count = RevisitViewModel.DECK_SIZE)
                     } else {
                         tr("native.revisit.startOver")

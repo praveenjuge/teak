@@ -1,4 +1,5 @@
 import { PUBLIC_API_MAX_LIMIT } from "@teak/shared/publicApiLimits";
+import { REVISIT_DECK_SIZE } from "@teak/shared/revisit";
 import { CARD_LIST_SORTS } from "@teak/shared/search/sort";
 import { Schema } from "effect";
 import { PUBLIC_API_CARD_TYPES, SEARCH_MODES } from "../contract";
@@ -16,7 +17,9 @@ import {
   LinkPaste,
   LinkPasteStarted,
   MediaUrl,
+  RecordRevisitedRequest,
   RefreshMediaUrlRequest,
+  RevisitDeckRequest,
   SimilarSummary,
   StartLinkPasteRequest,
   TopSites,
@@ -25,7 +28,7 @@ import {
   UndoThumbnailRequest,
   VaultSetup,
 } from "../schemas/cardHelpers";
-import { CardsPageResponse } from "../schemas/cards";
+import { CardsPageResponse, RevisitDeck } from "../schemas/cards";
 import type { ApiOperations } from "./build";
 import { pageCursor, pageLimit, refused } from "./query";
 
@@ -198,6 +201,23 @@ export const cardHelperOperations = {
     query: LIBRARY_QUERY,
     response: CardsPageResponse,
     errors: { 400: "INVALID_INPUT: a parameter or cursor is not valid" },
+  },
+  recordCardRevisited: {
+    summary: "Record that a card was kept in Revisit",
+    description:
+      "Takes the card off today's Revisit deck on every device and ranks it behind cards nobody has looked at lately. It moves neither `updatedAt` nor `sort=opened`. Cards in Trash return 404.",
+    security: "session",
+    body: RecordRevisitedRequest,
+    responseDescription: "Recorded",
+    errors: notFound,
+  },
+  dealRevisitDeck: {
+    summary: "Today's Revisit deck",
+    description: `Up to ${REVISIT_DECK_SIZE} cards from the view to keep or archive, the same on every device until midnight. Teak picks at random among cards not saved, opened or kept in the last 30 days, then the ones seen longest ago. Asking again answers what is left of the deck; once nothing is left, the next ${REVISIT_DECK_SIZE} are dealt.`,
+    security: "session",
+    body: RevisitDeckRequest,
+    response: RevisitDeck,
+    errors: { 400: "INVALID_INPUT: a field is not valid" },
   },
   requestLibraryMeaning: {
     summary: "Look up the library grid's search by meaning",

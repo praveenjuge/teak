@@ -9,6 +9,7 @@ import { asGlobalFailure } from "../../services/globalDatabase";
 import { causeMessage } from "../background/causeMessage";
 import { deletePolarCustomer } from "../billing/polarApi";
 import { cardStorageObjectKeys } from "../cards/deleteCard";
+import { clearRevisitDecks } from "../cards/revisitDecks";
 import { DOCUMENT_TABLES } from "../documents/tables";
 import { listKeysByStatus, revokeKey } from "../global/apiKeys";
 import type { GlobalDb } from "../reads/context";
@@ -357,6 +358,7 @@ const accountData = Effect.fn("accountDeletion.accountData")(function* (
       }
       yield* claimVaultSetup(ctx.vault);
       yield* clearLocale(ctx.vault);
+      yield* clearRevisitDecks(ctx.vault);
     })
   );
   const { global, teakUserId } = deps;

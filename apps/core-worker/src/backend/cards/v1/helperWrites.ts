@@ -14,6 +14,7 @@ import { decodeInput } from "../../reads/v1/appBacked";
 import { V1Error, v1Json } from "../../reads/v1/envelope";
 import { appBackedWrite } from "../../writes/v1/appBacked";
 import { libraryAppArgs } from "./cardLibrary";
+import { dealRevisitDeck, recordCardRevisited } from "./revisit";
 import type { V1Write } from "./writes";
 
 const unknownMediaUrl = () =>
@@ -53,6 +54,8 @@ const mediaKeyOf = Effect.fnUntraced(function* (env: ReadEnv, url: string) {
 export const CARD_HELPER_V1_WRITES: Partial<
   Record<PublicApiOperationId, V1Write>
 > = {
+  dealRevisitDeck,
+  recordCardRevisited,
   emptyTrash: appBackedWrite("cards:emptyTrash"),
   refreshCardMediaUrl: appBackedWrite("cards:refreshCardMediaUrl", {
     input: Effect.fnUntraced(function* (call) {

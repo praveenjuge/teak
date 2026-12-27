@@ -7,7 +7,6 @@ import com.praveenjuge.teak.core.data.catchingFailures
 import com.praveenjuge.teak.core.data.api.TeakException
 import com.praveenjuge.teak.core.data.repository.CardQuery
 import com.praveenjuge.teak.core.data.repository.CardsRepository
-import com.praveenjuge.teak.core.model.CardSort
 import com.praveenjuge.teak.core.model.CardSummary
 import com.praveenjuge.teak.core.model.UiText
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -15,9 +14,11 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import java.time.LocalDate
 import javax.inject.Inject
 
 data class RevisitStep(val cardId: String, val archived: Boolean)
@@ -26,6 +27,7 @@ data class RevisitUiState(
     val isLoading: Boolean = true,
     val failed: Boolean = false,
     val cards: List<CardSummary> = emptyList(),
+    val hasMore: Boolean = false,
     val position: Int = 0,
     val steps: List<RevisitStep> = emptyList(),
     val archivingId: String? = null,
@@ -47,31 +49,45 @@ class RevisitViewModel @Inject constructor(
     private val _state = MutableStateFlow(RevisitUiState())
     val state: StateFlow<RevisitUiState> = _state.asStateFlow()
     private var query: CardQuery? = null
+    private var dealtOn: LocalDate? = null
+    private var seen: List<String> = emptyList()
+    private var startOver = false
     private var loading: Job? = null
+
+    /** Keeps and their undos go out in the order they were made. */
+    private val telling = Mutex()
 
     private var reportingFrom: Int? = null
 
     fun start(view: CardQuery) {
-        if (query == view) {
+        if (query == view && dealtOn == LocalDate.now()) {
             val state = _state.value
             if (state.cards.isNotEmpty() && !state.isFinished && reportingFrom == null) startReporting()
             return
         }
         query = view
+        seen = emptyList()
+        startOver = false
         deal()
     }
 
+    /** Deals the first deck, the next one, or with none left the view from its start; after a failure, the same again. */
     fun deal() {
         val view = query ?: return
+        val last = _state.value
+        if (last.isFinished) {
+            startOver = !last.hasMore
+            seen = if (startOver) emptyList() else last.cards.map { it.id }
+        }
         finish(completed = false)
         loading?.cancel()
         _state.value = RevisitUiState()
-        val deck = view.copy(filters = view.filters.sorted(CardSort.Shuffle))
+        dealtOn = LocalDate.now()
         loading = viewModelScope.launch {
-            catchingFailures { readDeck(deck) }
-                .onSuccess { cards ->
-                    _state.update { it.copy(isLoading = false, cards = cards) }
-                    if (cards.isNotEmpty()) startReporting()
+            catchingFailures { repository.revisitDeck(view, seen, startOver) }
+                .onSuccess { deck ->
+                    _state.update { it.copy(isLoading = false, cards = deck.page, hasMore = !deck.isDone) }
+                    if (deck.page.isNotEmpty()) startReporting()
                 }
                 .onFailure { _state.update { it.copy(isLoading = false, failed = true) } }
         }
@@ -96,18 +112,6 @@ class RevisitViewModel @Inject constructor(
         if (_state.value.isFinished) finish(completed = true)
     }
 
-    private suspend fun readDeck(deck: CardQuery): List<CardSummary> {
-        val cards = LinkedHashMap<String, CardSummary>()
-        var cursor: String? = null
-        repeat(MAX_DECK_PAGES) {
-            val page = repository.page(deck, cursor, DECK_SIZE - cards.size).first().getOrThrow()
-            page.page.filterNot { it.archived }.forEach { cards.putIfAbsent(it.id, it) }
-            cursor = page.continueCursor
-            if (cards.size >= DECK_SIZE || page.isDone || cursor == null) return cards.values.take(DECK_SIZE)
-        }
-        return cards.values.take(DECK_SIZE)
-    }
-
     fun keep() {
         val state = _state.value
         val card = state.current ?: return
@@ -115,6 +119,7 @@ class RevisitViewModel @Inject constructor(
         _state.update {
             it.copy(position = it.position + 1, steps = it.steps + RevisitStep(card.id, archived = false), archivedNote = null)
         }
+        tellKept(card.id, true)
         finishIfDone()
     }
 
@@ -144,7 +149,10 @@ class RevisitViewModel @Inject constructor(
         val state = _state.value
         val last = state.steps.lastOrNull() ?: return
         if (state.archivingId != null) return
-        if (!last.archived) return stepBack()
+        if (!last.archived) {
+            tellKept(last.cardId, false)
+            return stepBack()
+        }
         _state.update { it.copy(archivingId = last.cardId, archivedNote = null) }
         viewModelScope.launch {
             catchingFailures { repository.setArchived(last.cardId, false) }
@@ -154,6 +162,10 @@ class RevisitViewModel @Inject constructor(
                 }
                 .onFailure { e -> _state.update { it.copy(archivingId = null, error = failureMessage(e)) } }
         }
+    }
+
+    private fun tellKept(id: String, kept: Boolean) {
+        viewModelScope.launch { telling.withLock { repository.recordRevisited(id, kept) } }
     }
 
     private fun stepBack() = _state.update {
@@ -173,6 +185,5 @@ class RevisitViewModel @Inject constructor(
 
     companion object {
         const val DECK_SIZE = 20
-        private const val MAX_DECK_PAGES = 5
     }
 }

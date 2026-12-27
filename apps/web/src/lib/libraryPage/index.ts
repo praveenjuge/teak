@@ -614,7 +614,6 @@ export const makeLibraryPage = (
       }
       setSort(previous ?? "newest", { replace: true });
     },
-    startOver: () => search.reshuffle({ replace: true }),
     unarchive: (cardId: string) =>
       succeeded(runner.runBulk("unarchive", [cardId], { silent: true })),
   };
