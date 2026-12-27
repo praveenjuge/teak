@@ -1,5 +1,7 @@
 import { describe, expect, it } from "@teak/effect-test";
 import { Effect, Layer } from "effect";
+import { TestClock } from "effect/testing";
+import { WARM_START_WINDOW_MS } from "../media/containerPool";
 import { fetcherJson } from "../media/linkFetcher";
 import { INSTANCE_BUSY_STATUS } from "../media/mediaRenderer";
 import { Containers } from "./containers";
@@ -43,6 +45,35 @@ describe("Containers", () => {
       const response = yield* containers.post("fetcher", post("/hop"));
       expect(yield* Effect.promise(() => response.text())).toBe("ok");
       expect(seen).toEqual(["fetcher-0 POST /hop", "fetcher-1 POST /hop"]);
+    })
+  );
+
+  it.effect("post keeps link fetches on one instance, then moves on", () =>
+    Effect.gen(function* () {
+      const { namespace, seen } = fakeNamespace(() => new Response("ok"));
+      // Each op makes its own service, as separate workflow steps do.
+      const fetchOnce = Effect.suspend(() =>
+        Containers.make({
+          LINK_FETCHER: namespace,
+          LINK_FETCHER_INSTANCES: "4",
+        }).post("fetcher", post("/hop"))
+      );
+      const windows: string[][] = [];
+      for (let window = 0; window < 5; window += 1) {
+        seen.length = 0;
+        for (let call = 0; call < 8; call += 1) {
+          yield* fetchOnce;
+        }
+        windows.push([...new Set(seen.map((line) => line.split(" ")[0]))]);
+        yield* TestClock.adjust(WARM_START_WINDOW_MS);
+      }
+      expect(windows).toEqual([
+        ["fetcher-0"],
+        ["fetcher-1"],
+        ["fetcher-2"],
+        ["fetcher-3"],
+        ["fetcher-0"],
+      ]);
     })
   );
 
