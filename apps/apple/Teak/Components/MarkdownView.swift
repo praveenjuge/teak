@@ -22,7 +22,7 @@ struct MarkdownView: View {
     @ViewBuilder private func view(for block: MarkdownBlock) -> some View {
         switch block {
         case let .heading(level, text):
-            let style = headingStyle(level)
+            let style = Self.headingStyle(level)
             inline(text, style, weight: .semibold).font(.allo(style)).fontWeight(.semibold)
         case let .paragraph(text):
             VStack(alignment: .leading, spacing: 0) {
@@ -169,7 +169,7 @@ struct MarkdownView: View {
         return pill
     }
 
-    private func headingStyle(_ level: Int) -> Font.TextStyle {
+    static func headingStyle(_ level: Int) -> Font.TextStyle {
         switch level {
         case 1: .title2
         case 2: .title3
@@ -228,7 +228,7 @@ private struct MarkdownTableView: View {
     }
 }
 
-private struct CappedWidth: Layout {
+struct CappedWidth: Layout {
     let maxWidth: CGFloat
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {

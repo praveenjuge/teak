@@ -54,7 +54,6 @@ import androidx.compose.ui.unit.sp
 import com.praveenjuge.teak.core.model.MarkdownBlock
 import com.praveenjuge.teak.core.model.MarkdownBlocks
 import com.praveenjuge.teak.core.model.MarkdownListItem
-import com.praveenjuge.teak.core.model.MarkdownTable
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -97,11 +96,7 @@ private fun MarkdownBlockView(block: MarkdownBlock, style: TextStyle, inline: In
     when (block) {
         is MarkdownBlock.Heading -> InlineText(
             text = block.text,
-            style = style.copy(
-                fontSize = (style.fontSize.value + (headingSteps.getOrNull(block.level - 1) ?: 0)).sp,
-                fontWeight = FontWeight.Bold,
-                lineHeight = 1.3.em,
-            ).withAlloOpticalSize(),
+            style = headingStyle(style, block.level),
             inline = inline,
             modifier = Modifier.semantics { heading() },
         )
@@ -121,16 +116,13 @@ private fun MarkdownBlockView(block: MarkdownBlock, style: TextStyle, inline: In
                 }
             }
         }
-        is MarkdownBlock.Table -> TableView(block.table, style, inline)
-        is MarkdownBlock.Quote -> Row(Modifier.height(IntrinsicSize.Min)) {
-            Box(
-                Modifier
-                    .width(3.dp)
-                    .fillMaxHeight()
-                    .background(MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(2.dp)),
-            )
-            InlineText(block.text, style.copy(color = secondary), inline, Modifier.padding(start = 11.dp))
+        is MarkdownBlock.Table -> {
+            val rows = listOf(block.table.header) + block.table.rows
+            TableFrame(rows = rows.size, columns = block.table.header.size) { row, column, weight ->
+                InlineText(rows[row].getOrElse(column) { "" }, style.copy(fontWeight = weight ?: style.fontWeight), inline)
+            }
         }
+        is MarkdownBlock.Quote -> QuoteFrame { InlineText(block.text, style.copy(color = secondary), inline) }
         is MarkdownBlock.Code -> Text(
             text = block.text,
             style = style.copy(fontFamily = FontFamily.Monospace, fontSize = style.fontSize * 0.85f),
@@ -171,9 +163,30 @@ private fun TaskRow(
 }
 
 @Composable
-private fun TableView(table: MarkdownTable, style: TextStyle, inline: InlineStyles) {
+internal fun headingStyle(style: TextStyle, level: Int): TextStyle = style.copy(
+    fontSize = (style.fontSize.value + (headingSteps.getOrNull(level - 1) ?: 0)).sp,
+    fontWeight = FontWeight.Bold,
+    lineHeight = 1.3.em,
+).withAlloOpticalSize()
+
+@Composable
+internal fun QuoteFrame(content: @Composable () -> Unit) {
+    Row(Modifier.height(IntrinsicSize.Min)) {
+        Box(
+            Modifier
+                .width(3.dp)
+                .fillMaxHeight()
+                .background(MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(2.dp)),
+        )
+        Box(Modifier.padding(start = 11.dp)) { content() }
+    }
+}
+
+/** A table that scrolls sideways; its first row is the header, whose cells get a weight. */
+@Composable
+internal fun TableFrame(rows: Int, columns: Int, cell: @Composable (row: Int, column: Int, weight: FontWeight?) -> Unit) {
     val colors = MaterialTheme.colorScheme
-    val description = tr("native.notes.table", count = table.rows.size)
+    val description = tr("native.notes.table", count = rows - 1)
     val shape = RoundedCornerShape(10.dp)
     Box(
         Modifier
@@ -181,12 +194,12 @@ private fun TableView(table: MarkdownTable, style: TextStyle, inline: InlineStyl
             .horizontalScroll(rememberScrollState())
             .semantics {
                 contentDescription = description
-                collectionInfo = CollectionInfo(rowCount = table.rows.size + 1, columnCount = table.header.size)
+                collectionInfo = CollectionInfo(rowCount = rows, columnCount = columns)
             },
     ) {
-        TableGrid(table.header.size, Modifier.clip(shape).border(1.dp, colors.outlineVariant, shape)) {
-            (listOf(table.header) + table.rows).forEachIndexed { rowIndex, row ->
-                row.forEachIndexed { columnIndex, text ->
+        TableGrid(columns, Modifier.clip(shape).border(1.dp, colors.outlineVariant, shape)) {
+            repeat(rows) { rowIndex ->
+                repeat(columns) { columnIndex ->
                     Box(
                         Modifier
                             .background(if (rowIndex == 0) colors.surfaceVariant else Color.Transparent)
@@ -194,7 +207,7 @@ private fun TableView(table: MarkdownTable, style: TextStyle, inline: InlineStyl
                             .padding(horizontal = 12.dp, vertical = 8.dp)
                             .semantics { collectionItemInfo = CollectionItemInfo(rowIndex, 1, columnIndex, 1) },
                     ) {
-                        InlineText(text, if (rowIndex == 0) style.copy(fontWeight = FontWeight.SemiBold) else style, inline)
+                        cell(rowIndex, columnIndex, FontWeight.SemiBold.takeIf { rowIndex == 0 })
                     }
                 }
             }
@@ -289,7 +302,7 @@ private fun CardLinkPill(match: CardLinks.Match, target: CardLinkTarget?, onOpen
 internal data class InlineStyles(val code: SpanStyle, val link: TextLinkStyles)
 
 @Composable
-private fun inlineStyles(): InlineStyles {
+internal fun inlineStyles(): InlineStyles {
     val colors = MaterialTheme.colorScheme
     return InlineStyles(
         code = SpanStyle(fontFamily = FontFamily.Monospace, background = colors.surfaceVariant),

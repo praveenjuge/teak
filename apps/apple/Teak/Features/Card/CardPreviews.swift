@@ -359,7 +359,7 @@ private struct SeekBar: View {
 struct DocumentPreview: View {
     let card: Card
     @Environment(\.openURL) private var openURL
-    @State private var text: String?
+    @State private var text: PreparedText?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -382,17 +382,7 @@ struct DocumentPreview: View {
                     }
                 }
             }
-            if let text {
-                switch CardSheet.textPreviewKind(card) {
-                case .markdown: MarkdownView(markdown: text, textStyle: .callout)
-                case .code:
-                    ScrollView(.horizontal) {
-                        Text(text).font(.footnote.monospaced()).textSelection(.enabled).padding(12)
-                    }
-                    .background(.fill.tertiary, in: .rect(cornerRadius: 12))
-                case nil: EmptyView()
-                }
-            }
+            if let text { PreparedTextView(text: text) }
             if let url = SafeURL.sanitize(card.fileUrl) {
                 Button(tr("native.card.preview.viewDocument"), icon: "file-search") { openURL(url) }
                     .buttonStyle(.glass)
@@ -402,10 +392,11 @@ struct DocumentPreview: View {
     }
 
     private func loadText() async {
-        guard CardSheet.textPreviewKind(card) != nil, let url = SafeURL.sanitize(card.fileUrl),
-              let data = try? await ImagePipeline.shared.data(for: url), data.count <= CardSheet.textPreviewLimit
+        guard let view = CardSheet.preparedView(card),
+              let url = SafeURL.sanitize(card.fileUrl).flatMap({ PreparedText.url($0, view: view) }),
+              let data = try? await ImagePipeline.shared.data(for: url)
         else { return }
-        text = String(data: data, encoding: .utf8)
+        text = await Task.detached { try? PreparedText(json: data) }.value
     }
 }
 

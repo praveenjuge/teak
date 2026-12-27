@@ -7,6 +7,7 @@ import android.provider.MediaStore
 import android.webkit.MimeTypeMap
 import androidx.core.content.FileProvider
 import com.praveenjuge.teak.core.model.Card
+import com.praveenjuge.teak.core.model.PreparedText
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -23,16 +24,15 @@ internal const val TEXT_PREVIEW_LIMIT = 512 * 1024
 private val markdownExtensions = setOf("md", "mdx", "markdown")
 private val textExtensions = setOf("json", "yaml", "yml", "toml", "csv", "xml", "txt")
 
-internal enum class TextPreviewKind { Markdown, Code }
-
-internal fun textPreviewKind(card: Card): TextPreviewKind? {
+/** The server's view of a text file (packages/shared/preparedText.ts), or null for a file that isn't shown as text. */
+internal fun preparedView(card: Card): String? {
     val file = card.fileMetadata ?: return null
     if ((file.fileSize ?: 0.0) > TEXT_PREVIEW_LIMIT) return null
     val extension = file.fileName?.substringAfterLast('.', "")?.lowercase().orEmpty()
     return when {
-        extension in markdownExtensions -> TextPreviewKind.Markdown
+        extension in markdownExtensions -> "markdown"
         file.language != null || file.mimeType?.startsWith("text/") == true || extension in textExtensions ->
-            TextPreviewKind.Code
+            "code-${file.language ?: "plain"}"
         else -> null
     }
 }
@@ -48,12 +48,10 @@ class CardFiles @Inject constructor(
     @ApplicationContext private val context: Context,
     private val client: OkHttpClient,
 ) {
-    suspend fun fetchText(url: String): String? = withContext(Dispatchers.IO) {
+    suspend fun fetchPrepared(url: String, view: String): PreparedText? = withContext(Dispatchers.IO) {
         runCatching {
-            open(url).use { response ->
-                val source = response.body?.source() ?: return@use null
-                if (source.request(TEXT_PREVIEW_LIMIT + 1L)) null else source.buffer.readUtf8()
-            }
+            val prepared = PreparedText.url(url, view) ?: return@runCatching null
+            open(prepared).use { response -> response.body?.string()?.let(PreparedText::parse) }
         }.getOrNull()
     }
 

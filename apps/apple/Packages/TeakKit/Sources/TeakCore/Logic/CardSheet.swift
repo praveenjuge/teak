@@ -221,16 +221,15 @@ public enum CardSheet {
         card.metadata?.linkPreview?.description?.nonEmpty ?? card.metadataDescription?.nonEmpty
     }
 
-    public enum TextPreviewKind: Sendable { case markdown, code }
-
-    public static func textPreviewKind(_ card: Card) -> TextPreviewKind? {
+    /// The server's view of a text file (`PreparedText`), or nil for a file that isn't shown as text.
+    public static func preparedView(_ card: Card) -> String? {
         let file = card.fileMetadata
         if let size = file?.fileSize, size > Double(textPreviewLimit) { return nil }
         let ext = file?.fileName?.split(separator: ".").last.map { $0.lowercased() } ?? ""
-        if ["md", "mdx", "markdown"].contains(ext) { return .markdown }
+        if ["md", "mdx", "markdown"].contains(ext) { return "markdown" }
         if file?.language != nil || file?.mimeType?.hasPrefix("text/") == true
             || ["json", "yaml", "yml", "toml", "csv", "xml"].contains(ext) {
-            return .code
+            return "code-\(file?.language ?? "plain")"
         }
         return nil
     }
