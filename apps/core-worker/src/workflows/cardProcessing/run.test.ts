@@ -126,7 +126,7 @@ const setup = (
         testDeps(env, backend.binding, ops.ops, options.deps)
       )
     );
-  return { backend, fakeStep, ops, run };
+  return { backend, card, fakeStep, ops, run };
 };
 
 const stageHistory = (
@@ -473,51 +473,81 @@ describe("card processing", () => {
       })
   );
 
-  it.live(
-    "an image card: renderables, palette, then metadata, one after another",
-    () =>
-      Effect.gen(function* () {
-        const card = makeCard({
-          fileKey: "users/x/cards/c/file/a.png",
-          fileMetadata: {
-            fileName: "a.png",
-            height: 600,
-            mimeType: "image/png",
-            width: 800,
-          },
-          processingStatus: {
-            categorize: { status: "completed" },
-            classify: { confidence: 0.97, status: "completed" },
-            metadata: { status: "pending" },
-            renderables: { status: "pending" },
-          },
-          type: "image",
-        });
-        const { backend, fakeStep, run } = setup(card, {
-          "analyze-image": {
-            data: { height: 600, palette: ["#112233"], width: 800 },
-          },
-          "generate-image-metadata": {
-            data: { summary: "A photo", tags: ["sky"] },
-          },
-        });
+  const imageRun = (size?: { height: number; width: number }) =>
+    setup(
+      makeCard({
+        fileKey: "users/x/cards/c/file/a.png",
+        fileMetadata: { fileName: "a.png", mimeType: "image/png", ...size },
+        processingStatus: {
+          categorize: { status: "completed" },
+          classify: { confidence: 0.97, status: "completed" },
+          metadata: { status: "pending" },
+          renderables: { status: "pending" },
+        },
+        type: "image",
+      }),
+      {
+        "analyze-image": {
+          data: { height: 600, palette: ["#112233"], width: 800 },
+        },
+        "generate-image-metadata": {
+          data: { summary: "A photo", tags: ["sky"] },
+        },
+      }
+    );
 
-        yield* Effect.promise(() => run());
+  it.live("an image card: described while its colors are read", () =>
+    Effect.gen(function* () {
+      const { backend, card, fakeStep, run } = imageRun({
+        height: 600,
+        width: 800,
+      });
 
-        expect(fakeStep.names()).toEqual([
-          "load card",
-          "generate renderables",
-          "extract palette",
-          "generate metadata",
-          "emit completion",
-          "report complete",
-        ]);
-        expect(stageHistory(backend.stageWrites, "renderables")).toEqual([
-          "in_progress",
-          "completed",
-        ]);
-        expect(card.aiSummary).toBe("A photo");
-      })
+      yield* Effect.promise(() => run());
+
+      expect(fakeStep.names().toSorted()).toEqual([
+        "emit completion",
+        "extract palette",
+        "generate metadata",
+        "generate renderables",
+        "load card",
+        "report complete",
+      ]);
+      // Both stages started before either finished.
+      const started = backend.stageWrites
+        .filter(({ stage }) => stage === "metadata" || stage === "renderables")
+        .map(({ status }) => status);
+      expect(started).toEqual([
+        "in_progress",
+        "in_progress",
+        "completed",
+        "completed",
+      ]);
+      expect(card?.aiSummary).toBe("A photo");
+      expect(reported(backend)).toEqual(["complete"]);
+    })
+  );
+
+  it.live("an image of unknown size: its size first, then metadata", () =>
+    Effect.gen(function* () {
+      const { backend, card, fakeStep, run } = imageRun();
+
+      yield* Effect.promise(() => run());
+
+      expect(fakeStep.names()).toEqual([
+        "load card",
+        "generate renderables",
+        "extract palette",
+        "generate metadata",
+        "emit completion",
+        "report complete",
+      ]);
+      expect(stageHistory(backend.stageWrites, "renderables")).toEqual([
+        "in_progress",
+        "completed",
+      ]);
+      expect(card?.aiSummary).toBe("A photo");
+    })
   );
 
   it.live("a video card: its thumbnail before metadata, which reads it", () =>

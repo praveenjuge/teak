@@ -357,7 +357,12 @@ export const createCardVault = (
       merge(card as FakeCard, stages);
       return null;
     }),
-    updateCardFileMetadata: write("updateCardFileMetadata", () => null),
+    updateCardFileMetadata: write("updateCardFileMetadata", (args) => {
+      const target = card as FakeCard;
+      const { height, width } = args as { height: number; width: number };
+      target.fileMetadata = { ...target.fileMetadata, height, width };
+      return null;
+    }),
     updateCardFilePreview: write("updateCardFilePreview", () => null),
     updateCardMediaFacts: write("updateCardMediaFacts", () => null),
     updateCardThumbnail: write("updateCardThumbnail", (args) => {
