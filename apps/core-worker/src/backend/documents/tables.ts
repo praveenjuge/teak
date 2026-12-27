@@ -150,6 +150,7 @@ export const DOCUMENT_TABLES: readonly DocumentTable[] = [
   inVault("importJobs", vault.importJobs, PER_USER_SWEPT),
   inVault("importJobItems", vault.importJobItems, PER_USER),
   inVault("fileUploadSessions", vault.fileUploadSessions, PER_USER_SWEPT),
+  inVault("pendingFileCards", vault.pendingFileCards, PER_USER_SWEPT),
   inVault("linkPasteJobs", vault.linkPasteJobs, PER_USER_SWEPT),
   inVault("inboundEmailReceipts", vault.inboundEmailReceipts, PER_USER_SWEPT),
 ];

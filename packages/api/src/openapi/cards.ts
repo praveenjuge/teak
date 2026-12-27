@@ -194,6 +194,8 @@ export const cardOperations = {
   },
   createUpload: {
     summary: "Create a presigned upload",
+    description:
+      "Answers a signed URL to PUT the file to. Send `card` with what the card should hold and Teak makes it as soon as the file is in: the PUT's answer then carries `data.cardId` and `data.appUrl`. When it carries neither, or you sent no `card`, make the card with POST /v1/cards and the `fileKey`; it never makes a second one. With a `card.saveId` whose card is already made, this answers with that `cardId` and there is nothing to upload.",
     response: CreateUploadResponse,
     responseDescription: "Prepared direct file upload",
   },

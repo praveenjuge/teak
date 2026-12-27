@@ -1,3 +1,4 @@
+import { cardAppUrl } from "@teak/shared/webRoutes";
 import { Effect } from "effect";
 import { type AccountContext, owner } from "../account/context";
 import {
@@ -6,6 +7,7 @@ import {
 } from "../background/context";
 import type { V1WriteCall } from "../cards/v1/writes";
 import type { ReadError } from "../reads/appApi";
+import { type AppUrlEnv, appBaseUrl } from "../reads/appUrl";
 
 // The background context an upload's app action or `/v1` write runs with:
 // the signed-in owner's (or the API caller's) vault, D1 and Core Worker.
@@ -23,3 +25,13 @@ export const ownerBackground = Effect.fnUntraced(function* (
 
 export const v1Background = (call: V1WriteCall): BackgroundContext =>
   backgroundContext(call.stores, call.prepare.env, call.prepare.teakUserId);
+
+/** How an upload's answer names the card made from it, once there is one. */
+export const madeCardFields = (
+  env: AppUrlEnv,
+  requestUrl: string,
+  cardId: string | undefined
+) =>
+  cardId === undefined
+    ? {}
+    : { appUrl: cardAppUrl(appBaseUrl(env, requestUrl), cardId), cardId };

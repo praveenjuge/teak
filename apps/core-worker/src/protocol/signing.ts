@@ -216,10 +216,12 @@ export interface SignedUploadUrl {
 /**
  * A PUT URL for one object. A null content type leaves it unbound (the
  * Worker stores the request's own); a null size relies on the Worker's cap.
+ * With `cardFor`, that account's vault makes the file's card as it lands.
  */
 export const signUploadUrl = (
   {
     base,
+    cardFor,
     contentType,
     key,
     secret,
@@ -227,6 +229,7 @@ export const signUploadUrl = (
     ttlSeconds = FILES_UPLOAD_TTL_SECONDS,
   }: {
     base: string;
+    cardFor?: string;
     contentType: string | null;
     key: string;
     secret: string;
@@ -248,6 +251,7 @@ export const signUploadUrl = (
     const signature = yield* hmacSha256Hex(
       secret,
       buildUploadSigningPayload({
+        cardFor,
         contentType: contentType ?? "",
         expiresAt: String(expiresAt),
         key,
@@ -257,6 +261,9 @@ export const signUploadUrl = (
     const url = new URL(
       `${withoutTrailingSlash(base)}${FILES_UPLOAD_PATH}/${encodeURIComponent(key)}`
     );
+    if (cardFor !== undefined) {
+      url.searchParams.set("card", cardFor);
+    }
     if (contentType !== null) {
       url.searchParams.set("ct", contentType);
     }
@@ -269,7 +276,14 @@ export const signUploadUrl = (
   });
 
 type UploadUrlCheck =
-  | { contentType: string; key: string; ok: true; size: number | null }
+  | {
+      /** The account whose vault makes the file's card. */
+      cardFor?: string;
+      contentType: string;
+      key: string;
+      ok: true;
+      size: number | null;
+    }
   | {
       code: FilesErrorCode;
       message: string;
@@ -358,6 +372,7 @@ export const uploadUrlCheck = (
         status: 400,
       };
     }
+    const cardFor = url.searchParams.get("card") ?? undefined;
     const sizeText = url.searchParams.get("sz");
     const size = sizeText ? Number.parseInt(sizeText, 10) : null;
     const check = yield* signatureCheck(
@@ -367,6 +382,7 @@ export const uploadUrlCheck = (
         maxTtlSeconds: FILES_UPLOAD_MAX_TTL_SECONDS,
         payload: (exp) =>
           buildUploadSigningPayload({
+            cardFor,
             contentType: boundContentType ? contentType : "",
             expiresAt: exp,
             key,
@@ -376,7 +392,9 @@ export const uploadUrlCheck = (
       },
       nowSeconds
     );
-    return check.ok ? { contentType, key, ok: true, size } : authFailure(check);
+    return check.ok
+      ? { cardFor, contentType, key, ok: true, size }
+      : authFailure(check);
   });
 
 const multipartTtlLimit = (size: number | null): number =>

@@ -102,7 +102,7 @@ describe("vault migrations", () => {
   it.live("a failed migration leaves nothing behind", () =>
     Effect.gen(function* () {
       const db = drizzleMigrated(VAULT_MIGRATIONS - 1);
-      db.run("ALTER TABLE cards ADD COLUMN opened_at integer");
+      db.run("CREATE TABLE pending_file_cards (id text)");
       yield* Effect.promise(() =>
         expect(Effect.runPromise(run(db, migrateVault))).rejects.toThrow()
       );

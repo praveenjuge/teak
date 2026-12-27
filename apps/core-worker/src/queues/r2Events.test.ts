@@ -1,11 +1,17 @@
-import { describe, expect, it } from "@teak/effect-test";
+import type { Database } from "bun:sqlite";
+import { beforeEach, describe, expect, it } from "@teak/effect-test";
 import { FILES_PENDING_UPLOAD_STALE_AFTER_MS } from "@teak/shared/files/storage";
-import { Effect } from "effect";
+import { Effect, Layer } from "effect";
+import { fakeD1, migratedGlobalDb } from "../backend/test/storage";
+import type { FinishedUpload } from "../backend/uploads/finishUpload";
+import { GlobalDatabase, Vaults } from "../services";
 import { createFakeBatch, createFakeQueue } from "../test/fakeQueue";
+import { finishingVaults } from "../test/fakeVault";
 import { FakeBucket } from "../test/testsupport";
 import type { BackgroundEnv } from "../workflows/runtime";
 import {
-  handleR2EventsBatch,
+  APP_FINISHES_WITHIN_MS,
+  handleR2EventsBatch as handleBatch,
   MAX_QUEUE_DELAY_SECONDS,
   sweepStalePendingUploads,
 } from "./r2Events";
@@ -13,6 +19,7 @@ import {
 const HOUR_MS = 60 * 60 * 1000;
 const NOW = Date.parse("2026-10-16T12:00:00Z");
 const PENDING = "users/u1/cards/upload-pending-v2/file/photo.jpg";
+const SNAPSHOT = "users/u1/cards/upload-pending-v2/page-snapshot/page";
 const DEV_PENDING = "dev/users/u1/cards/upload-pending-v2/file/photo.jpg";
 
 const created = (key: string, uploadedAt: number, action = "PutObject") => ({
@@ -22,6 +29,33 @@ const created = (key: string, uploadedAt: number, action = "PutObject") => ({
   eventTime: new Date(uploadedAt).toISOString(),
   object: { eTag: "etag", key, size: 1 },
 });
+
+/** What the owner's vault answers, and what it was asked to finish. */
+let answer: () => Promise<FinishedUpload>;
+let vaults: ReturnType<typeof finishingVaults>;
+let global: Database;
+
+beforeEach(() => {
+  answer = () => Promise.resolve({ cardId: "card-1", outcome: "made" });
+  vaults = finishingVaults(() => answer());
+  global = migratedGlobalDb();
+  for (const key of [PENDING, SNAPSHOT]) {
+    global.run(
+      "INSERT INTO account_storage_objects (id, creation_time, user_id, key) VALUES (?, 1, 'teak_owner', ?)",
+      [key, key]
+    );
+  }
+});
+
+const handleR2EventsBatch = (...args: Parameters<typeof handleBatch>) =>
+  handleBatch(...args).pipe(
+    Effect.provide(
+      Layer.merge(
+        GlobalDatabase.layer(fakeD1(global)),
+        Vaults.layer(vaults.namespace)
+      )
+    )
+  );
 
 const setup = () => {
   const bucket = new FakeBucket();
@@ -34,35 +68,79 @@ const setup = () => {
 };
 
 describe("pending upload events", () => {
-  it.live(
-    "a new pending upload is held for 12 hours, then until it is 24 hours old",
-    () =>
-      Effect.gen(function* () {
-        const { env, events } = setup();
-        const first = createFakeBatch("teak-r2-events", [
-          created(PENDING, NOW),
-        ]);
-        yield* handleR2EventsBatch(first.batch, env, NOW);
-        expect(first.outcomes()).toEqual(["ack"]);
-        expect(events.sent).toEqual([
-          {
-            body: {
-              key: PENDING,
-              kind: "pending-upload-check",
-              uploadedAt: NOW,
-            },
-            delaySeconds: MAX_QUEUE_DELAY_SECONDS,
-          },
-        ]);
+  const landed = (bucket: FakeBucket, key = PENDING) =>
+    bucket.objects.set(key, { bytes: new Uint8Array([1]), uploadedAt: NOW });
+  const check = (key = PENDING) => ({
+    key,
+    kind: "pending-upload-check" as const,
+    uploadedAt: NOW,
+  });
+  const run = Effect.fnUntraced(function* (
+    env: Parameters<typeof handleBatch>[1],
+    body: unknown,
+    at: number
+  ) {
+    const { batch, outcomes } = createFakeBatch("teak-r2-events", [body]);
+    yield* handleR2EventsBatch(batch, env, at);
+    expect(outcomes()).toEqual(["ack"]);
+  });
 
-        const later = NOW + 15 * HOUR_MS;
-        const second = createFakeBatch("teak-r2-events", [
-          events.sent[0]?.body,
-        ]);
-        yield* handleR2EventsBatch(second.batch, env, later);
-        expect(second.outcomes()).toEqual(["ack"]);
-        expect(events.sent[1]?.delaySeconds).toBe(9 * 60 * 60);
-      })
+  it.live("gives the app a minute, then has the owner's vault finish", () =>
+    Effect.gen(function* () {
+      const { bucket, env, events } = setup();
+      landed(bucket);
+      yield* run(env, created(PENDING, NOW), NOW + 20_000);
+      expect(vaults.asked).toEqual([]);
+      expect(events.sent).toEqual([{ body: check(), delaySeconds: 40 }]);
+      yield* run(env, events.sent[0]?.body, NOW + APP_FINISHES_WITHIN_MS);
+      expect(vaults.asked).toEqual([["teak_owner", PENDING]]);
+      expect(events.sent).toHaveLength(1);
+    })
+  );
+
+  it.live("leaves a file whose card the app already made", () =>
+    Effect.gen(function* () {
+      const { env, events } = setup();
+      yield* run(env, check(), NOW + 2 * APP_FINISHES_WITHIN_MS);
+      expect(vaults.asked).toEqual([]);
+      expect(events.sent).toEqual([]);
+    })
+  );
+
+  it.live("tries a file that isn't finished again, less and less often", () =>
+    Effect.gen(function* () {
+      const { bucket, env, events } = setup();
+      landed(bucket);
+      answer = () => Promise.resolve({ outcome: "failed" });
+      yield* run(env, check(), NOW + APP_FINISHES_WITHIN_MS);
+      yield* run(env, check(), NOW + HOUR_MS);
+      yield* run(env, check(), NOW + 20 * HOUR_MS);
+      // A vault that can't be reached counts as not finished.
+      answer = () => Promise.reject(new Error("vault is restarting"));
+      yield* run(env, check(), NOW + 2 * HOUR_MS);
+      expect(events.sent.map((sent) => sent.delaySeconds)).toEqual([
+        60,
+        60 * 60,
+        4 * 60 * 60,
+        2 * 60 * 60,
+      ]);
+    })
+  );
+
+  it.live("only waits for an upload that sent no card", () =>
+    Effect.gen(function* () {
+      const { bucket, env, events } = setup();
+      landed(bucket);
+      landed(bucket, SNAPSHOT);
+      answer = () => Promise.resolve({ outcome: "none" });
+      yield* run(env, check(), NOW + HOUR_MS);
+      yield* run(env, check(SNAPSHOT), NOW + 15 * HOUR_MS);
+      expect(vaults.asked).toEqual([["teak_owner", PENDING]]);
+      expect(events.sent.map((sent) => sent.delaySeconds)).toEqual([
+        MAX_QUEUE_DELAY_SECONDS,
+        9 * 60 * 60,
+      ]);
+    })
   );
 
   it.live("deletes a pending upload still there after 24 hours", () =>

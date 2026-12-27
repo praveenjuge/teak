@@ -19,6 +19,7 @@ import type {
   CardsPage,
   CreateCardFromFileInput,
   CreateCardInput,
+  CreateCardResponse,
   CreateHighlightInput,
   CreatePageSnapshotUploadInput,
   CreateThumbnailUploadInput,
@@ -28,10 +29,13 @@ import type {
   FolderRuleRun,
   FolderRulesInput,
   LatestExport,
+  PutFileResult,
   RequestOptions,
   TagOperation,
   TeakClientOptions,
   UpdateCardInput,
+  UploadCardInput,
+  UploadedCard,
   UploadedFile,
 } from "./model";
 import type { ForeignAnswer } from "./oauthHttp";
@@ -80,6 +84,58 @@ const withoutTrailingSlashes = (value: string) => {
   return value.slice(0, end);
 };
 
+/** The card an upload's answer names; an answer that can't be read has none. */
+const uploadedCardIn = (response: Response): Effect.Effect<UploadedCard> =>
+  Effect.tryPromise(() => response.json() as Promise<unknown>).pipe(
+    Effect.map((body): UploadedCard => {
+      const data = isObject(body) ? body.data : undefined;
+      return isObject(data) &&
+        typeof data.cardId === "string" &&
+        typeof data.appUrl === "string"
+        ? { appUrl: data.appUrl, cardId: data.cardId }
+        : {};
+    }),
+    Effect.orElseSucceed((): UploadedCard => ({}))
+  );
+
+const MAX_SAVE_ID_LENGTH = 100;
+
+/**
+ * A file's card as its upload sends it, or nothing for one POST /v1/cards
+ * must judge: `sourceUrl` and `trashedDuplicate` are refused for files.
+ */
+const uploadCard = (
+  fields: Omit<CreateCardInput, "url">,
+  saveId: string | undefined
+): UploadCardInput | undefined => {
+  const {
+    cardType,
+    content,
+    notes,
+    sourceTitle,
+    sourceUrl,
+    tags,
+    trashedDuplicate,
+  } = fields;
+  return sourceTitle === undefined &&
+    sourceUrl === undefined &&
+    trashedDuplicate === undefined
+    ? {
+        cardType,
+        content,
+        notes,
+        tags,
+        ...(saveId && saveId.length <= MAX_SAVE_ID_LENGTH ? { saveId } : {}),
+      }
+    : undefined;
+};
+
+const madeCard = ({
+  appUrl,
+  cardId,
+}: UploadedCard): CreateCardResponse | undefined =>
+  appUrl && cardId ? { appUrl, cardId, status: "created" } : undefined;
+
 /** A `TokenProvider` whose answers may be Effects. */
 export interface TokenEffectProvider {
   getAccessToken: () => ForeignAnswer<string | null>;
@@ -120,7 +176,10 @@ export const makeTeakClient = (options: TeakClientEffectOptions) => {
   const invalid = (message: string) =>
     Effect.fail(new TeakApiError("INVALID_INPUT", message));
 
-  /** Sends bytes to a signed upload URL; interrupting it stops the upload. */
+  /**
+   * Sends bytes to a signed upload URL; interrupting it stops the upload.
+   * Answers the card too, for an upload that sent its `card`.
+   */
   const putFile = Effect.fnUntraced(function* (
     uploadUrl: string,
     bytes: BodyInit,
@@ -146,7 +205,12 @@ export const makeTeakClient = (options: TeakClientEffectOptions) => {
         )
       );
     }
-    return { fileEtag: response.headers.get("etag") ?? undefined };
+    const made = yield* uploadedCardIn(response);
+    const result: PutFileResult = {
+      fileEtag: response.headers.get("etag") ?? undefined,
+      ...made,
+    };
+    return result;
   });
   const createThumbnailUpload = (
     id: string,
@@ -220,10 +284,23 @@ export const makeTeakClient = (options: TeakClientEffectOptions) => {
       );
     }
     const mimeType = mimeTypeForFormat(format, typed);
+    const cardType = fields.cardType ?? format.cardType;
     let uploaded = earlier;
     if (!uploaded) {
-      const upload = yield* createUpload({ fileName, fileSize, mimeType });
-      const { fileEtag } = yield* putFile(
+      const upload = yield* createUpload({
+        card: uploadCard(
+          { ...fields, cardType },
+          requestOptions?.idempotencyKey
+        ),
+        fileName,
+        fileSize,
+        mimeType,
+      });
+      const saved = madeCard(upload);
+      if (saved) {
+        return saved;
+      }
+      const { fileEtag, ...sent } = yield* putFile(
         upload.uploadUrl,
         bytes as BodyInit,
         mimeType
@@ -232,11 +309,15 @@ export const makeTeakClient = (options: TeakClientEffectOptions) => {
       if (onUploaded) {
         yield* onUploaded(uploaded);
       }
+      const made = madeCard(sent);
+      if (made) {
+        return made;
+      }
     }
     return yield* createCard(
       {
         ...fields,
-        cardType: fields.cardType ?? format.cardType,
+        cardType,
         fileKey: uploaded.fileKey,
         ...(uploaded.fileEtag ? { fileEtag: uploaded.fileEtag } : {}),
         fileName,
@@ -309,8 +390,8 @@ export const makeTeakClient = (options: TeakClientEffectOptions) => {
       create: createCard,
       /**
        * Saves a file as a card: checks it is a type and size Teak takes,
-       * uploads it, then creates the card. Pass `uploaded` (from
-       * `onUploaded`) to retry only the create.
+       * and uploads it with its details, and Teak makes the card as the file
+       * lands. Pass `uploaded` (from `onUploaded`) to retry only the create.
        */
       createFromFile,
       /**

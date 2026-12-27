@@ -1,31 +1,22 @@
 import { CARD_ERROR_CODES, CARD_ERROR_MESSAGES } from "@teak/shared/constants";
 import {
-  FileFormatValidationError,
-  fileUploadErrorCode,
-  validateUploadFile,
-} from "@teak/shared/fileFormats";
-import {
   buildCardObjectKey,
   FILES_PENDING_CARD_SEGMENT,
   parseFilesKeyPrefix,
 } from "@teak/shared/files/storage";
-import {
-  isMarkdownFileName,
-  MarkdownContentError,
-  validateMarkdownByteLength,
-} from "@teak/shared/markdown";
 import { Effect } from "effect";
 import { registerOwnedObject } from "../../workflows/cardProcessing/vault/ownership";
 import { readFreeCardAllowance } from "../account/profile";
 import type { BackgroundContext } from "../background/context";
 import { type CoreEnv, uploadUrl } from "../background/core";
 import type { ReadError } from "../reads/appApi";
+import { appError, refuse, type WriteContext } from "../writes/context";
+import { validateUploadRequest } from "./fileChecks";
 import {
-  appError,
-  checked,
-  refuse,
-  type WriteContext,
-} from "../writes/context";
+  findSavedUpload,
+  rememberUploadCard,
+  type UploadCardPlan,
+} from "./pendingCards";
 
 // A signed URL a client (or the Core Worker, for an email's attachment) PUTs
 // a file to before its card exists: `mintPendingUpload` and
@@ -36,30 +27,6 @@ import {
 // since both await. `mintPendingUpload` does all three for one file.
 
 export const UPLOAD_URL_EXPIRES_IN_SECONDS = 60 * 10;
-
-/** What a shared file check threw, as the refusal the apps show. */
-export const fileRefusal = (error: unknown): ReadError | null => {
-  if (error instanceof FileFormatValidationError) {
-    return refuse(fileUploadErrorCode(error), error.message);
-  }
-  if (error instanceof MarkdownContentError) {
-    return refuse(error.code, error.message);
-  }
-  return null;
-};
-
-export const validateUploadRequest = (args: {
-  fileName: string;
-  fileSize: number;
-  mimeType: string;
-}) =>
-  checked(() => {
-    const validated = validateUploadFile(args);
-    if (isMarkdownFileName(validated.fileName)) {
-      validateMarkdownByteLength(args.fileSize);
-    }
-    return validated;
-  }, fileRefusal);
 
 export const ensureCardQuotaAvailable = Effect.fnUntraced(function* (
   ctx: WriteContext
@@ -86,33 +53,45 @@ export const ensureCardQuotaAvailable = Effect.fnUntraced(function* (
 });
 
 export interface PendingUpload {
+  /** The card an earlier try of the same save already made. */
+  cardId?: string;
   fileName: string;
   key: string;
 }
 
 export const planPendingUpload = Effect.fnUntraced(function* (
   ctx: WriteContext,
-  args: { fileName: string; fileSize: number; mimeType: string }
+  args: { fileName: string; fileSize: number; mimeType: string },
+  card?: UploadCardPlan
 ): Effect.fn.Return<PendingUpload, ReadError> {
   const { fileName } = yield* validateUploadRequest(args);
+  const file = { ...args, fileName };
+  const saved = yield* findSavedUpload(ctx, card?.saveId, file);
+  if (saved?.cardId) {
+    return { cardId: saved.cardId, fileName, key: saved.sourceKey };
+  }
   yield* ensureCardQuotaAvailable(ctx);
-  return {
-    fileName,
-    key: buildCardObjectKey({
+  const key =
+    saved?.sourceKey ??
+    buildCardObjectKey({
       envPrefix: parseFilesKeyPrefix(ctx.env.R2_KEY_PREFIX),
       userId: ctx.teakUserId,
       cardId: FILES_PENDING_CARD_SEGMENT,
       role: "file",
       fileName,
-    }),
-  };
+    });
+  if (card) {
+    yield* rememberUploadCard(ctx, key, file, card);
+  }
+  return { fileName, key };
 });
 
 export const signPendingUpload = (
   env: CoreEnv,
-  args: { fileSize: number; key: string; mimeType: string }
+  args: { cardFor?: string; fileSize: number; key: string; mimeType: string }
 ) =>
   uploadUrl(env, {
+    cardFor: args.cardFor,
     contentType: args.mimeType || "application/octet-stream",
     key: args.key,
     size: args.fileSize,
@@ -139,13 +118,17 @@ export const pendingUploadRegistered = Effect.fn("uploads.registerPending")(
 
 export const mintPendingUpload = Effect.fn("uploads.mintPending")(function* (
   bg: BackgroundContext,
-  args: { fileName: string; fileSize: number; mimeType: string }
+  args: { fileName: string; fileSize: number; mimeType: string },
+  card?: UploadCardPlan
 ) {
-  const planned = yield* bg.writing((ctx) => planPendingUpload(ctx, args));
+  const planned = yield* bg.writing((ctx) =>
+    planPendingUpload(ctx, args, card)
+  );
   yield* pendingUploadRegistered(bg, planned.key);
   const signed = yield* signPendingUpload(bg.env, {
     ...args,
+    cardFor: card ? bg.teakUserId : undefined,
     key: planned.key,
   });
-  return { fileName: planned.fileName, ...signed };
+  return { cardId: planned.cardId, fileName: planned.fileName, ...signed };
 });

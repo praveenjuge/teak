@@ -9,7 +9,11 @@ import {
   LINKED_PDF_V1_WRITES,
   LINKED_PDF_WRITES,
 } from "./linkedPdf";
-import { MULTIPART_ACCOUNT_WRITES, MULTIPART_APP_WRITES } from "./multipart";
+import {
+  MULTIPART_ACCOUNT_WRITES,
+  MULTIPART_APP_WRITES,
+  MULTIPART_V1_WRITES,
+} from "./multipart";
 import {
   THUMBNAIL_ACCOUNT_WRITES,
   THUMBNAIL_APP_WRITES,
@@ -33,6 +37,7 @@ export const UPLOAD_ACCOUNT_WRITES: AccountWrites = {
 export const UPLOAD_V1_WRITES: Partial<Record<PublicApiOperationId, V1Write>> =
   {
     ...UPLOAD_CARD_V1_WRITES,
+    ...MULTIPART_V1_WRITES,
     ...THUMBNAIL_V1_WRITES,
     ...LINKED_PDF_V1_WRITES,
   };
