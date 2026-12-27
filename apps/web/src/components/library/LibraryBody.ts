@@ -14,6 +14,7 @@ import { ComposerProps } from "../forms/Composer";
 import { LibraryGrid } from "../grids/LibraryGrid";
 import { SelectableGridProps } from "../grids/SelectableGrid";
 import { PinnedStrip } from "../pinned";
+import { DidYouMean } from "../search/DidYouMean";
 import { RelatedResultsToggle } from "../search/RelatedResultsToggle";
 import type { EmptyLibraryEvent } from "./EmptyLibrary";
 import { EmptySchema } from "./emptyState";
@@ -76,6 +77,8 @@ export const LibraryBody = Html.component({
         query: Schema.String,
       })
     ),
+    /** A better spelling, offered above cards that lack the search's words. */
+    suggestion: Schema.NullOr(Schema.String),
     trash: Schema.Boolean,
   }),
   model: Schema.Null,
@@ -96,6 +99,7 @@ export const LibraryBody = Html.component({
       settingUp,
       showsComposer,
       smartQuery,
+      suggestion,
       trash,
     } = h.props;
     const cards = () => {
@@ -131,6 +135,13 @@ export const LibraryBody = Html.component({
         }),
       trash && !settingUp && TrashRetentionNote(h, { key: "retention" }),
       settingUp && VaultSetupState(h, { key: "setup" }),
+      suggestion !== null &&
+        !settingUp &&
+        DidYouMean(h, {
+          key: "suggestion",
+          props: { class: "mb-3", suggestion },
+          onEmit: (event) => Own.Empty({ event }),
+        }),
       related !== null &&
         !settingUp &&
         RelatedResultsToggle(h, {

@@ -338,6 +338,15 @@ export const makeLibraryPage = (
   const chipsAtom = Atom.make((get) =>
     searchChips(get(searchAtom), get(translationsAtom))
   );
+  const suggestionAtom = Atom.make((get) => {
+    const pending = get(pendingAtom);
+    return pending.cards ||
+      pending.typing ||
+      pending.meaning ||
+      get(searchAtom).searchTerms === ""
+      ? null
+      : get(listAtom).didYouMean;
+  });
   const noResultsAtom = Atom.make((get) => {
     const { folderId, view } = get(inputAtom);
     const shown = get(searchAtom);
@@ -365,8 +374,7 @@ export const makeLibraryPage = (
           ? searchNoteText(searchTerms, hasFilters)
           : null,
       query: searchTerms,
-      suggestion:
-        foundNothing && searchTerms !== "" ? get(listAtom).didYouMean : null,
+      suggestion: foundNothing ? get(suggestionAtom) : null,
       todo: Boolean(
         parseSearchQuery(query).todo ||
           parseSearchQuery(get(smartQueryAtom) ?? "").todo
@@ -491,6 +499,7 @@ export const makeLibraryPage = (
         query === undefined
           ? null
           : { folderNames: get(folderNamesAtom), query },
+      suggestion: get(displayAtom).length > 0 ? get(suggestionAtom) : null,
       trash: view === "trash" && !folderId,
     };
   });
