@@ -6,19 +6,25 @@ public enum AuthOutcome: Sendable {
     case noSession
 }
 
-/// The signed-in app's backend, over `/v1`. Nothing is pushed: a live view (`subscribe`) reads when it starts,
-/// again whenever the app comes back (`refresh`) and after every write, every few seconds for a while after a
-/// write, and every few seconds while what it shows is still being worked on (a card being processed, a job
+/// The signed-in app's backend, over `/v1`. A live view (`subscribe`) reads when it starts, again whenever the
+/// app comes back (`refresh`) and after every write, and again when the vault says over the live socket
+/// (`followLibrary`) that something it shows changed. While the socket is down, it reads every few seconds
+/// for a while after a write and while what it shows is still being worked on (a card being processed, a job
 /// running, a summary being rebuilt). Writes go out one at a time, in the order they were made.
 public final class TeakBackend: TeakCaller, @unchecked Sendable {
-    /// How often a live view reads while there's work to watch.
+    /// How often a live view reads while there's work to watch and the live socket is down.
     public static let pollInterval: Duration = .milliseconds(2500)
+    /// How often it does with the socket up, in case a change was missed.
+    static let livePollInterval: Duration = .seconds(15)
+    /// How long a read waits with the socket up, so a write's answer and the vault's word of it cause one read.
+    static let settleTime: Duration = .milliseconds(100)
     /// How long after a write every live view keeps reading.
     public static let afterWriteWindow: TimeInterval = 20
 
     let api: TeakAPI
     let session: TeakSession
     private let pollInterval: Duration
+    private let live: LiveLibrary
     private let signal = RefreshSignal()
     private let writes = WriteQueue()
     private let auth = AuthBroadcast()
@@ -27,9 +33,16 @@ public final class TeakBackend: TeakCaller, @unchecked Sendable {
         self.init(apiURL: config.apiURL, session: session, bootstrap: TeakServices.bootstrap(config: config, session: session))
     }
 
-    public init(apiURL: URL, session: TeakSession, transport: any HTTPTransport = URLSessionTransport(),
-                pollInterval: Duration = TeakBackend.pollInterval, bootstrap: TeakAPI.Bootstrap? = nil) {
+    public convenience init(apiURL: URL, session: TeakSession, transport: any HTTPTransport = URLSessionTransport(),
+                            pollInterval: Duration = TeakBackend.pollInterval, bootstrap: TeakAPI.Bootstrap? = nil) {
+        self.init(apiURL: apiURL, session: session, transport: transport, pollInterval: pollInterval,
+                  bootstrap: bootstrap, live: LiveLibrary(apiURL: apiURL))
+    }
+
+    init(apiURL: URL, session: TeakSession, transport: any HTTPTransport, pollInterval: Duration,
+         bootstrap: TeakAPI.Bootstrap? = nil, live: LiveLibrary) {
         self.session = session
+        self.live = live
         self.pollInterval = pollInterval
         api = TeakAPI(baseURL: apiURL, transport: transport, bootstrap: bootstrap) {
             try await session.accessToken(forceRefresh: $0)
@@ -69,6 +82,25 @@ public final class TeakBackend: TeakCaller, @unchecked Sendable {
         signal.fire()
     }
 
+    /// Follows the account's library over the live socket until cancelled or signed out, connecting again with a
+    /// fresh token whenever it drops.
+    public func followLibrary() async {
+        var backoff: Duration = .seconds(1)
+        while !Task.isCancelled {
+            let opened = ContinuousClock.now
+            do {
+                guard let token = try await session.accessToken() else { return }
+                await live.follow(token: token) { [signal] in signal.fire($0) }
+                signal.wentDown()
+            } catch let error as TeakError where error.isSignedOut {
+                return
+            } catch {}
+            if opened.duration(to: .now) > .seconds(60) { backoff = .seconds(1) }
+            try? await Task.sleep(for: backoff)
+            backoff = min(backoff * 2, .seconds(30))
+        }
+    }
+
     public func keepTokenFresh() async {
         var backoff: Duration = .seconds(1)
         while !Task.isCancelled {
@@ -89,19 +121,22 @@ public final class TeakBackend: TeakCaller, @unchecked Sendable {
     /// A live view: the current result, then each change. A first read that fails, or a signed-out read, ends
     /// it with that error; a later failure (a dropped connection) keeps what it showed and reads again.
     public func subscribe<T>(_ request: APIRequest<T>) -> AsyncThrowingStream<T, any Error> {
-        subscribe { [api] in
+        subscribe(to: LiveScope(path: request.path, query: request.query)) { [api] in
             let data = try await api.raw(request)
             return LiveRead(key: data, working: WorkInProgress.holds(data)) { try request.decode(data) }
         }
     }
 
-    func subscribe<Key, T>(_ read: @escaping @Sendable () async throws -> LiveRead<Key, T>)
+    func subscribe<Key, T>(to scope: LiveScope, _ read: @escaping @Sendable () async throws -> LiveRead<Key, T>)
         -> AsyncThrowingStream<T, any Error> {
         AsyncThrowingStream { continuation in
             let task = Task { [signal, writes, pollInterval] in
+                let view = signal.add(scope)
+                defer { signal.remove(view) }
                 var last: Key?
                 while !Task.isCancelled {
-                    let seen = signal.generation
+                    let seen = signal.seen(by: view)
+                    let started = ContinuousClock.now
                     var working = false
                     do {
                         let answer = try await read()
@@ -116,8 +151,16 @@ public final class TeakBackend: TeakCaller, @unchecked Sendable {
                             return
                         }
                     }
-                    let recentWrite = await writes.endedWithin(Self.afterWriteWindow)
-                    await signal.wait(since: seen, atMost: working || recentWrite ? pollInterval : nil)
+                    let limit: Duration? = if signal.isLive {
+                        working ? Self.livePollInterval : nil
+                    } else {
+                        await writes.endedWithin(Self.afterWriteWindow) || working ? pollInterval : nil
+                    }
+                    await signal.wait(view, since: seen, for: .anything, atMost: limit)
+                    guard signal.isLive, !Task.isCancelled else { continue }
+                    let early = scope.pace - started.duration(to: .now)
+                    if early > .zero { await signal.wait(view, since: seen, for: .asking, atMost: early) }
+                    try? await Task.sleep(for: Self.settleTime)
                 }
                 continuation.finish()
             }
@@ -128,6 +171,10 @@ public final class TeakBackend: TeakCaller, @unchecked Sendable {
     /// Changes when a write starts and when live views are asked to read again: an answer read before then may
     /// be old.
     var dataVersion: Int { signal.version }
+
+    /// Changes when the vault says something changed. A list read before then can still be shown while it's read
+    /// again, but not added to.
+    var liveVersion: Int { signal.liveVersion }
 
     /// A read goes straight out, as does a write no view shows. Any other write waits for the ones before it,
     /// then every live view reads again.
@@ -147,56 +194,109 @@ struct LiveRead<Key: Equatable & Sendable, Value: Sendable>: Sendable {
     let value: @Sendable () throws -> Value
 }
 
+/// Tells live views when to read again: all of them when asked, or those that show what a library change wrote.
 final class RefreshSignal: Sendable {
+    /// How often a view was told to read again.
+    struct Seen: Equatable {
+        var asks = 0
+        var changes = 0
+    }
+
+    enum Cause {
+        case asking, anything
+    }
+
+    private struct View {
+        let scope: LiveScope
+        var seen = Seen()
+        var waiter: (id: UUID, cause: Cause, continuation: CheckedContinuation<Void, Never>)?
+    }
+
     private struct State {
-        var generation = 0
         var version = 0
-        var waiters: [UUID: CheckedContinuation<Void, Never>] = [:]
+        var liveVersion = 0
+        var isLive = false
+        var views: [UUID: View] = [:]
     }
 
     private let state = OSAllocatedUnfairLock(initialState: State())
 
-    var generation: Int { state.withLock { $0.generation } }
-
     var version: Int { state.withLock { $0.version } }
+
+    var liveVersion: Int { state.withLock { $0.liveVersion } }
+
+    /// Whether the vault is telling the app of its changes.
+    var isLive: Bool { state.withLock { $0.isLive } }
+
+    func add(_ scope: LiveScope) -> UUID {
+        let id = UUID()
+        state.withLock { $0.views[id] = View(scope: scope) }
+        return id
+    }
+
+    func remove(_ view: UUID) { state.withLock { _ = $0.views.removeValue(forKey: view) } }
+
+    func seen(by view: UUID) -> Seen { state.withLock { $0.views[view]?.seen ?? Seen() } }
 
     /// What was read so far may be old, though there's nothing new to read yet.
     func invalidate() { state.withLock { $0.version += 1 } }
 
-    func fire() {
+    /// Tells every view to read again, or with a `change` from the vault, those that show it.
+    func fire(_ change: LibraryChange? = nil) {
         let woken = state.withLock { state in
-            state.generation += 1
-            state.version += 1
-            defer { state.waiters = [:] }
-            return state.waiters
+            if change == nil {
+                state.version += 1
+            } else {
+                state.liveVersion += 1
+                state.isLive = true
+            }
+            var woken: [CheckedContinuation<Void, Never>] = []
+            for (id, var view) in state.views where change.map(view.scope.shows) ?? true {
+                if change == nil { view.seen.asks += 1 } else { view.seen.changes += 1 }
+                if let waiter = view.waiter, change == nil || waiter.cause == .anything {
+                    woken.append(waiter.continuation)
+                    view.waiter = nil
+                }
+                state.views[id] = view
+            }
+            return woken
         }
-        for waiter in woken.values { waiter.resume() }
+        for waiter in woken { waiter.resume() }
     }
 
-    func wait(since seen: Int, atMost limit: Duration?) async {
+    func wentDown() { state.withLock { $0.isLive = false } }
+
+    /// Waits until `view` is told to read again for `cause`, or for `limit`.
+    func wait(_ view: UUID, since seen: Seen, for cause: Cause, atMost limit: Duration?) async {
         let id = UUID()
         await withTaskCancellationHandler {
             await withCheckedContinuation { (waiter: CheckedContinuation<Void, Never>) in
                 let waits = state.withLock { state in
-                    guard state.generation == seen, !Task.isCancelled else { return false }
-                    state.waiters[id] = waiter
+                    guard let now = state.views[view]?.seen, !Task.isCancelled,
+                          cause == .asking ? now.asks == seen.asks : now == seen else { return false }
+                    state.views[view]?.waiter = (id, cause, waiter)
                     return true
                 }
                 guard waits else { return waiter.resume() }
                 if let limit {
                     Task {
                         try? await Task.sleep(for: limit)
-                        self.release(id)
+                        self.release(view, id)
                     }
                 }
             }
         } onCancel: {
-            release(id)
+            release(view, id)
         }
     }
 
-    private func release(_ id: UUID) {
-        state.withLock { $0.waiters.removeValue(forKey: id) }?.resume()
+    private func release(_ view: UUID, _ id: UUID) {
+        let waiter = state.withLock { state -> CheckedContinuation<Void, Never>? in
+            guard state.views[view]?.waiter?.id == id else { return nil }
+            defer { state.views[view]?.waiter = nil }
+            return state.views[view]?.waiter?.continuation
+        }
+        waiter?.resume()
     }
 }
 
