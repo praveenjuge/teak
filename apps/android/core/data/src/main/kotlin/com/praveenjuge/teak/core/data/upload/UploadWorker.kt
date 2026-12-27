@@ -51,6 +51,7 @@ class UploadWorker @AssistedInject constructor(
                 ?.let { runCatching { Json.decodeFromString<Map<String, Double>>(it) }.getOrNull() }
                 .orEmpty(),
             source = inputData.getString(KEY_SOURCE) ?: CARD_SOURCE,
+            saveId = id.toString(),
         )
         // Android can refuse a foreground service when a queued upload resumes in the background
         // (for example when the network comes back). The upload still runs, just without the notification,

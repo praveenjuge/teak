@@ -2160,6 +2160,76 @@
         ],
         "additionalProperties": true
       },
+      "UploadCard": {
+        "type": "object",
+        "properties": {
+          "saveId": {
+            "type": "string",
+            "description": "Your own ID for this save. Send the same one when you try the whole upload again: within 7 days it answers the same upload, or the card it already made, so a retry never makes a second card.",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "cardType": {
+            "type": "string",
+            "enum": [
+              "text",
+              "link",
+              "image",
+              "video",
+              "audio",
+              "document",
+              "palette",
+              "quote"
+            ],
+            "description": "The type you expect. Left out, Teak reads it from the file's name and type."
+          },
+          "content": {
+            "type": "string"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 64
+            }
+          },
+          "fileFacts": {
+            "type": "object",
+            "properties": {
+              "duration": {
+                "type": "number",
+                "minimum": 0
+              },
+              "height": {
+                "type": "number",
+                "minimum": 0
+              },
+              "recordingTimestamp": {
+                "type": "number",
+                "minimum": 0
+              },
+              "width": {
+                "type": "number",
+                "minimum": 0
+              }
+            },
+            "additionalProperties": true,
+            "description": "What the uploader measured in the file, kept on an uploaded-file card: a video's or image's `width` and `height` in pixels, a recording's `duration` in seconds and when it was recorded (`recordingTimestamp`, Unix ms). Teak reads an image's own size and keeps that instead. Only with `fileKey`."
+          }
+        },
+        "additionalProperties": true,
+        "description": "The card to make from this file. With it, Teak makes the card itself as soon as the whole file is in, even if your app stops there, so you don't need POST /v1/cards. An empty object is enough."
+      },
       "CreateUploadRequest": {
         "type": "object",
         "properties": {
@@ -2173,6 +2243,9 @@
           "mimeType": {
             "type": "string",
             "minLength": 1
+          },
+          "card": {
+            "$ref": "#/components/schemas/UploadCard"
           }
         },
         "required": [
@@ -2217,6 +2290,15 @@
           "uploadUrl": {
             "type": "string",
             "format": "uri"
+          },
+          "appUrl": {
+            "type": "string",
+            "format": "uri",
+            "description": "The card in Teak. Comes with `cardId`."
+          },
+          "cardId": {
+            "type": "string",
+            "description": "The card made from this file. Only for an upload that sent `card`; left out when the card isn't made yet."
           }
         },
         "required": [
@@ -5331,6 +5413,7 @@
       "post": {
         "operationId": "createUpload",
         "summary": "Create a presigned upload",
+        "description": "Answers a signed URL to PUT the file to. Send `card` with what the card should hold and Teak makes it as soon as the file is in: the PUT's answer then carries `data.cardId` and `data.appUrl`. When it carries neither, or you sent no `card`, make the card with POST /v1/cards and the `fileKey`; it never makes a second one. With a `card.saveId` whose card is already made, this answers with that `cardId` and there is nothing to upload.",
         "security": [
           {
             "bearerAuth": []
@@ -11044,7 +11127,7 @@
       "post": {
         "operationId": "prepareMultipartUpload",
         "summary": "Start or resume a large upload in parts",
-        "description": "Answers a signed link for each part. The same file (name, size and last change) resumes its upload.",
+        "description": "Answers a signed link for each part. The same file (name, size and last change) resumes its upload. Send `card` and Teak makes the card when the upload finishes. A `cardId` in the answer means this save already has its card, with nothing left to upload.",
         "security": [
           {
             "session": []
@@ -11069,6 +11152,9 @@
                   },
                   "fileType": {
                     "type": "string"
+                  },
+                  "card": {
+                    "$ref": "#/components/schemas/UploadCard"
                   }
                 },
                 "required": [
@@ -11123,6 +11209,15 @@
                       "items": {
                         "type": "integer"
                       }
+                    },
+                    "appUrl": {
+                      "type": "string",
+                      "format": "uri",
+                      "description": "The card in Teak. Comes with `cardId`."
+                    },
+                    "cardId": {
+                      "type": "string",
+                      "description": "The card made from this file. Only for an upload that sent `card`; left out when the card isn't made yet."
                     }
                   },
                   "required": [
@@ -11218,7 +11313,7 @@
       "post": {
         "operationId": "completeMultipartUpload",
         "summary": "Finish a large upload",
-        "description": "Answers the uploaded file's key, for `createCard`.",
+        "description": "Answers the uploaded file's key, and the card made from it when the upload was started with `card`. Without a `cardId`, make the card with `createCard`.",
         "security": [
           {
             "session": []
@@ -11251,6 +11346,15 @@
                     },
                     "size": {
                       "type": "number"
+                    },
+                    "appUrl": {
+                      "type": "string",
+                      "format": "uri",
+                      "description": "The card in Teak. Comes with `cardId`."
+                    },
+                    "cardId": {
+                      "type": "string",
+                      "description": "The card made from this file. Only for an upload that sent `card`; left out when the card isn't made yet."
                     }
                   },
                   "required": [

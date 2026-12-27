@@ -88,8 +88,8 @@ object V1 {
 
     fun emptyTrash() = call(Req.emptyTrash()) { it.toTrashCount() }
 
-    fun createUpload(fileName: String, fileSize: Long, mimeType: String, client: String) = call(
-        Req.createUpload(V1Wire.CreateUploadRequest(fileName = fileName, fileSize = fileSize.toDouble(), mimeType = mimeType)),
+    fun createUpload(fileName: String, fileSize: Long, mimeType: String, card: V1Wire.UploadCard, client: String) = call(
+        Req.createUpload(V1Wire.CreateUploadRequest(fileName, fileSize.toDouble(), mimeType, card)),
         client = client,
     ) { it }
 

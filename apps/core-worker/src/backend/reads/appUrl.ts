@@ -27,7 +27,12 @@ const selfHostedAppUrl = (raw: string | undefined): string | undefined => {
     : undefined;
 };
 
-export const appBaseUrl = (env: ReadEnv, requestUrl: string): string => {
+export type AppUrlEnv = Pick<
+  ReadEnv,
+  "SITE_URL" | "TEAK_DEV_APP_URL" | "TEAK_DEV_DEPLOYMENT"
+>;
+
+export const appBaseUrl = (env: AppUrlEnv, requestUrl: string): string => {
   const { hostname } = new URL(requestUrl);
   if (
     isLocalDevelopmentHostname(hostname) ||

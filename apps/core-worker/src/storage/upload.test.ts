@@ -1,10 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import { it, runTest } from "@teak/effect-test";
 import { Effect } from "effect";
+import type { FinishedUpload } from "../backend/uploads/finishUpload";
 import { freezeObject } from "../deletionGate";
 import worker, { type Env } from "../index";
 import { buildUploadSigningPayload } from "../protocol";
 import { hmacSha256Hex } from "../services/crypto";
+import { finishingVaults } from "../test/fakeVault";
 import { handleOp, opCall } from "../test/opsHarness";
 import { FakeBucket, withObjectGates } from "../test/testsupport";
 
@@ -18,6 +20,7 @@ const env = (): Env =>
 
 interface UploadUrlOptions {
   boundSize?: number | null;
+  cardFor?: string;
   contentType?: string;
   expSecondsFromNow?: number;
   key?: string;
@@ -27,6 +30,7 @@ const signedUploadRequest = (
   body: Uint8Array | null,
   {
     boundSize = null,
+    cardFor,
     contentType = "text/plain",
     expSecondsFromNow = 600,
     key = "users/u1/cards/file/abc-test.txt",
@@ -39,6 +43,7 @@ const signedUploadRequest = (
     const sig = yield* hmacSha256Hex(
       SECRET,
       buildUploadSigningPayload({
+        cardFor,
         contentType,
         expiresAt: exp,
         key: decodeURIComponent(key),
@@ -47,6 +52,9 @@ const signedUploadRequest = (
     );
     url.searchParams.set("exp", exp);
     url.searchParams.set("sig", sig);
+    if (cardFor) {
+      url.searchParams.set("card", cardFor);
+    }
     if (contentType) {
       url.searchParams.set("ct", contentType);
     }
@@ -233,6 +241,85 @@ describe("signed single-file uploads", () => {
         } as never)
       );
       expect(response.status).toBe(409);
+    })
+  );
+});
+
+describe("an upload that makes its card", () => {
+  const OWNER = "teak_owner";
+  const KEY = "users/u1/cards/file/abc-test.txt";
+  const send = Effect.fnUntraced(function* (
+    worldEnv: Env,
+    options: UploadUrlOptions = { cardFor: OWNER },
+    overrides: Record<string, string> = {}
+  ) {
+    const request = yield* signedUploadRequest(
+      new TextEncoder().encode("x"),
+      options,
+      overrides
+    );
+    const response = yield* Effect.promise(() =>
+      worker.fetch(request, worldEnv, { waitUntil: () => undefined } as never)
+    );
+    const { data } = (yield* Effect.promise(() => response.json())) as {
+      data?: { appUrl?: string; cardId?: string };
+    };
+    return { data, status: response.status };
+  });
+  const withVault = (answer: () => Promise<FinishedUpload>) => {
+    const { asked, namespace } = finishingVaults(answer);
+    return { asked, env: { ...env(), USER_VAULT: namespace } as Env };
+  };
+  const made = () =>
+    Promise.resolve<FinishedUpload>({ cardId: "card-1", outcome: "made" });
+
+  it.live("answers the card its owner's vault made", () =>
+    Effect.gen(function* () {
+      const world = withVault(made);
+      const { data, status } = yield* send(world.env);
+      expect(status).toBe(200);
+      expect(data).toMatchObject({
+        appUrl: expect.stringContaining("card-1"),
+        cardId: "card-1",
+      });
+      expect(world.asked).toEqual([[OWNER, KEY]]);
+    })
+  );
+
+  it.live("still takes the file when no card could be made", () =>
+    Effect.gen(function* () {
+      for (const answer of [
+        () => Promise.resolve<FinishedUpload>({ outcome: "failed" }),
+        () => Promise.reject(new Error("vault is restarting")),
+      ]) {
+        const { data, status } = yield* send(withVault(answer).env);
+        expect(status).toBe(200);
+        expect(data?.cardId).toBeUndefined();
+      }
+    })
+  );
+
+  it.live("answers the card to a file sent again after it was made", () =>
+    Effect.gen(function* () {
+      const world = withVault(made);
+      yield* Effect.promise(() => freezeObject(world.env as never, KEY));
+      expect(yield* send(world.env)).toMatchObject({
+        data: { cardId: "card-1" },
+        status: 200,
+      });
+    })
+  );
+
+  it.live("asks no vault without a signed owner", () =>
+    Effect.gen(function* () {
+      const world = withVault(made);
+      expect((yield* send(world.env, {})).data?.cardId).toBeUndefined();
+      expect((yield* send(world.env, {}, { card: OWNER })).status).toBe(403);
+      expect(
+        (yield* send(world.env, { cardFor: OWNER }, { card: "teak_other" }))
+          .status
+      ).toBe(403);
+      expect(world.asked).toEqual([]);
     })
   );
 });

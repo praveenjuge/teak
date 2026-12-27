@@ -163,6 +163,8 @@ export const asStartedExport = answer<{ job: ExportJob }>()(
 );
 export const asUpload = answer<CreateUploadResponse>()(
   Schema.Struct({
+    appUrl: Schema.optionalKey(Schema.String),
+    cardId: Schema.optionalKey(Schema.String),
     expiresIn: Schema.Number,
     fileKey: Schema.String,
     maxFileSize: Schema.Number,
