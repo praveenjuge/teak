@@ -26,8 +26,8 @@ final class AppModel {
     private(set) var authMode: AuthMode?
     private(set) var user: SessionUser?
     private(set) var sessionLoaded: Bool
-    private(set) var isOnline = true
-    private(set) var isBackendAuthenticated = false
+    private(set) var isOnline = true { didSet { if isOnline != oldValue { followLibrary() } } }
+    private(set) var isBackendAuthenticated = false { didSet { if isBackendAuthenticated != oldValue { followLibrary() } } }
     private(set) var configurationError: String?
     private(set) var keychainUnavailable = false
     /// The keychain failed for a reason other than the device being locked, which waiting won't fix.
@@ -38,6 +38,8 @@ final class AppModel {
     @ObservationIgnored private var tokenTask: Task<Void, Never>?
     @ObservationIgnored private var identifyTask: Task<Void, Never>?
     @ObservationIgnored private var upkeepTask: Task<Void, Never>?
+    @ObservationIgnored private var liveTask: Task<Void, Never>?
+    @ObservationIgnored private var isInBackground = false
     @ObservationIgnored private var startedAt: ContinuousClock.Instant?
     @ObservationIgnored private let pathMonitor = NWPathMonitor()
     @ObservationIgnored private let defaults: UserDefaults
@@ -147,7 +149,23 @@ final class AppModel {
         }
     }
 
+    /// Holds the live socket while someone is signed in, online and the app isn't in the background.
+    private func followLibrary() {
+        liveTask?.cancel()
+        liveTask = isBackendAuthenticated && isOnline && !isInBackground
+            ? Task { [backend] in await backend.followLibrary() } : nil
+    }
+
+    func wentToBackground() {
+        isInBackground = true
+        followLibrary()
+    }
+
     func becameActive() {
+        if isInBackground {
+            isInBackground = false
+            followLibrary()
+        }
         if keychainUnavailable || keychainFailed { restoreSession() }
         // Opening the app also makes it active, and everything on screen has just been read.
         if let startedAt, startedAt.duration(to: .now) < .seconds(2) { return }

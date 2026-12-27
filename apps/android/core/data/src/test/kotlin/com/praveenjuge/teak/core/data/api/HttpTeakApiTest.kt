@@ -25,6 +25,16 @@ import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import okhttp3.mockwebserver.RecordedRequest
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.serialization.json.boolean
+import kotlinx.serialization.json.decodeFromJsonElement
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonPrimitive
+import okhttp3.Response
+import okhttp3.WebSocket
+import okhttp3.WebSocketListener
+import java.io.File
 import org.junit.After
 import org.junit.Test
 import java.util.concurrent.ConcurrentLinkedQueue
@@ -397,6 +407,117 @@ class HttpTeakApiTest {
     @Test
     fun `the API base drops a trailing slash`() {
         assertEquals("https://teakvault.com/api", TeakConfig("https://teakvault.com/api/", "1.0.99", isDebug = false).appApiUrl)
+    }
+
+    /** The vault's end of the live socket, and the API following it. */
+    private class Vault : WebSocketListener() {
+        val opened = Channel<WebSocket>(Channel.UNLIMITED)
+        val heard = ConcurrentLinkedQueue<String>()
+
+        override fun onOpen(webSocket: WebSocket, response: Response) {
+            opened.trySend(webSocket)
+        }
+
+        override fun onMessage(webSocket: WebSocket, text: String) {
+            heard += text
+        }
+
+        override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
+            webSocket.close(1000, null)
+        }
+    }
+
+    private fun WebSocket.say(change: String) {
+        send("""{"_tag":"Chunk","requestId":"1","values":[$change]}""")
+    }
+
+    private fun liveApi(vault: Vault, livePingMs: Long = 60_000, answer: (String) -> MockResponse): HttpTeakApi {
+        answering { route, _ ->
+            if (route == "GET /app/live") {
+                MockResponse().withWebSocketUpgrade(vault).setHeader("Sec-WebSocket-Protocol", "teak-live")
+            } else {
+                answer(route)
+            }
+        }
+        return HttpTeakApi(
+            server.url("/api").toString(), OkHttpClient(), device, { "token_1" }, { true }, flowOf("u1"), scope,
+            pollIntervalMs = 50, livePingMs = livePingMs,
+        )
+    }
+
+    @Test
+    fun `a view reads again for the changes it shows`() {
+        val rows = teakJson.parseToJsonElement(File("../../../../packages/shared/__tests__/fixtures/liveChanges.json").readText()).jsonObject.getValue("rows").jsonArray
+        rows.map { it.jsonObject }.forEach { row ->
+            val query = row["query"]?.jsonObject.orEmpty().flatMap { (name, values) ->
+                values.jsonArray.map { name to it.jsonPrimitive.content }
+            }
+            val scope = LiveScope(row.getValue("path").jsonPrimitive.content, query)
+            val change = teakJson.decodeFromJsonElement<LibraryChange>(row.getValue("change"))
+            assertEquals(row.getValue("shows").jsonPrimitive.boolean, scope.shows(change), row.toString())
+        }
+    }
+
+    @Test
+    fun `a change from the vault reads again the views that show it`() = runBlocking {
+        val reads = AtomicInteger()
+        val vault = Vault()
+        val api = liveApi(vault) { json("""{"count":${reads.getAndIncrement()}}""") }
+        val socket = withTimeout(5_000) { vault.opened.receive() }
+        val asked = generateSequence { server.takeRequest(1, java.util.concurrent.TimeUnit.SECONDS) }.first { it.path == "/api/app/live" }
+        assertEquals("teak-live, teak-auth.token_1", asked.getHeader("Sec-WebSocket-Protocol"))
+        waitFor { vault.heard.any { "WatchLibrary" in it } }
+        val view = api.subscribe(V1.getCard("a").request).produceIn(scope)
+        assertEquals("""{"count":0}""", view.receive().getOrThrow().toString())
+
+        socket.say("""{"cardIds":["b"],"tables":[],"resync":false}""")
+        delay(300)
+        assertEquals(1, reads.get(), "another card's change")
+
+        socket.say("""{"cardIds":["a"],"tables":[],"resync":false}""")
+        assertEquals("""{"count":1}""", withTimeout(5_000) { view.receive() }.getOrThrow().toString())
+        view.cancel()
+    }
+
+    @Test
+    fun `with the socket up, work in progress is watched, not polled`() = runBlocking {
+        val reads = AtomicInteger()
+        val vault = Vault()
+        val api = liveApi(vault) { reads.incrementAndGet(); json("""{"job":{"status":"running","isProcessing":true}}""") }
+        val socket = withTimeout(5_000) { vault.opened.receive() }
+        socket.say("""{"cardIds":[],"tables":[],"resync":true}""")
+        delay(200)
+        val view = api.subscribe(V1.getTagOperation("op").request).produceIn(scope)
+
+        view.receive()
+        delay(300)
+
+        assertEquals(1, reads.get())
+        view.cancel()
+    }
+
+    @Test
+    fun `a dropped or quiet socket opens again`() = runBlocking {
+        val vault = Vault()
+        liveApi(vault, livePingMs = 100) { json("{}") }
+
+        withTimeout(5_000) { vault.opened.receive() }.close(4001, "Reconnect with a fresh credential")
+        // The vault never answers this one's pings.
+        withTimeout(5_000) { vault.opened.receive() }
+        withTimeout(5_000) { vault.opened.receive() }
+        assertTrue(LiveLibrary.PING in vault.heard)
+    }
+
+    @Test
+    fun `in the background the socket is closed`() = runBlocking {
+        device.foreground.value = false
+        val vault = Vault()
+        liveApi(vault) { json("{}") }
+
+        assertNull(withTimeoutOrNull(300) { vault.opened.receive() })
+        device.foreground.value = true
+        withTimeout(5_000) { vault.opened.receive() }
+        Unit
     }
 
     private suspend fun waitFor(condition: () -> Boolean) = withTimeout(5_000) {

@@ -1,7 +1,7 @@
 import { Effect, Schema } from "effect";
 import * as Html from "effect/ui/html/Html";
 import * as HtmlServer from "effect/ui/html/HtmlServer";
-import type { MarkdownNode } from "../MarkdownRenderer";
+import type { MarkdownNode } from "../PreparedMarkdown";
 
 /** The HTML of the nodes a view function gives. */
 export const markupOf = (

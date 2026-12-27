@@ -5,13 +5,19 @@ import com.praveenjuge.teak.core.data.auth.SignInException
 import com.praveenjuge.teak.core.model.UiText
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -34,6 +40,7 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import java.io.IOException
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
@@ -48,12 +55,18 @@ class HttpTeakApi(
     private val pollIntervalMs: Long = POLL_INTERVAL_MS,
     private val afterWriteWindowMs: Long = AFTER_WRITE_WINDOW_MS,
     private val retryMs: Long = RETRY_MS,
+    livePingMs: Long = LiveLibrary.PING_MS,
     private val now: () -> Long = System::currentTimeMillis,
 ) : TeakApi {
     private val root = baseUrl.trimEnd('/').toHttpUrl()
     private val http = httpClient.newBuilder().callTimeout(CALL_TIMEOUT_MS, java.util.concurrent.TimeUnit.MILLISECONDS).build()
     private val generation = MutableStateFlow(0L)
     private val writes = Mutex()
+    private val live = LiveLibrary(root, httpClient, livePingMs)
+    private val views: MutableSet<LiveView> = ConcurrentHashMap.newKeySet()
+
+    /** Whether the vault is telling the app of its changes. */
+    @Volatile private var isLive = false
 
     @Volatile private var lastWriteEndedAt = Long.MIN_VALUE / 2
 
@@ -61,6 +74,11 @@ class HttpTeakApi(
         scope.launch { device.online.drop(1).filter { it }.collect { refresh() } }
         scope.launch { device.foreground.drop(1).filter { it }.collect { refresh() } }
         scope.launch { sessionChanges.distinctUntilChanged().drop(1).collect { refresh() } }
+        scope.launch {
+            combine(sessionChanges, device.online, device.foreground) { account, online, foreground ->
+                account.takeIf { online && foreground }
+            }.distinctUntilChanged().collectLatest { account -> if (account != null) followLibrary() }
+        }
     }
 
     override val isConnected: Flow<Boolean> = device.online
@@ -71,11 +89,54 @@ class HttpTeakApi(
 
     fun refresh() = generation.update { it + 1 }
 
+    /** A view on screen, and how many of the vault's changes it shows. */
+    private class LiveView(request: V1Request) {
+        val scope = LiveScope(request.path, request.query)
+        val changes = MutableStateFlow(0L)
+    }
+
+    /** Holds the live socket until cancelled, connecting again with a fresh token whenever it drops. */
+    private suspend fun followLibrary() {
+        var backoffMs = FIRST_RECONNECT_MS
+        while (true) {
+            val opened = now()
+            try {
+                token(false)?.let { live.follow(it, ::changed) }
+            } catch (_: IOException) {
+            } catch (_: TeakException) {
+            } catch (_: SignInException) {
+            } catch (_: IllegalArgumentException) {
+            } finally {
+                isLive = false
+            }
+            if (now() - opened > STEADY_MS) backoffMs = FIRST_RECONNECT_MS
+            delay(backoffMs)
+            backoffMs = minOf(backoffMs * 2, LAST_RECONNECT_MS)
+        }
+    }
+
+    private fun changed(change: LibraryChange) {
+        isLive = true
+        views.forEach { view -> if (view.scope.shows(change)) view.changes.update { it + 1 } }
+    }
+
     override fun subscribe(request: V1Request): Flow<Result<JsonElement>> = flow {
+        val view = LiveView(request)
+        views += view
+        try {
+            readWhileShown(request, view)
+        } finally {
+            views -= view
+        }
+    }
+
+    private suspend fun FlowCollector<Result<JsonElement>>.readWhileShown(request: V1Request, view: LiveView) {
         var shown: String? = null
         var working = false
         while (true) {
             var seen = generation.value
+            val seenChanges = view.changes.value
+            val started = now()
             val asAccount = signedIn()
             val outcome = read(request)
             val key = outcome.fold({ it.toString() }, { "!" + ((it as? TeakException)?.let { e -> e.code ?: e.message } ?: it) }) +
@@ -85,12 +146,18 @@ class HttpTeakApi(
                 shown = key
             }
             val stillWorking = outcome.getOrNull()?.let(WorkInProgress::holds) ?: working
-            if (working && !stillWorking) {
+            if (working && !stillWorking && !isLive) {
                 refresh()
                 seen = generation.value
             }
             working = stillWorking
-            waitForRefresh(seen, nextReadAfter(outcome, working))
+            waitForRefresh(nextReadAfter(outcome, working), generation to seen, view.changes to seenChanges)
+            if (isLive) {
+                val early = view.scope.paceMs - (now() - started)
+                if (early > 0) waitForRefresh(early, generation to seen)
+                // A write's answer and the vault's word of it then cause one read.
+                delay(SETTLE_MS)
+            }
         }
     }
 
@@ -114,16 +181,15 @@ class HttpTeakApi(
             if (failure?.code == UNAUTHENTICATED || failure?.isNotFound == true) return null
             return retryMs
         }
+        if (isLive) return if (working) LIVE_POLL_INTERVAL_MS else null
         val recentWrite = now() - lastWriteEndedAt < afterWriteWindowMs
         return if (recentWrite || working) pollIntervalMs else null
     }
 
-    private suspend fun waitForRefresh(seen: Long, atMostMs: Long?) {
-        if (atMostMs == null) {
-            generation.first { it != seen }
-        } else {
-            withTimeoutOrNull(atMostMs) { generation.first { it != seen } }
-        }
+    /** Waits until one of [counts] is past what was seen of it, or for [atMostMs]. */
+    private suspend fun waitForRefresh(atMostMs: Long?, vararg counts: Pair<StateFlow<Long>, Long>) {
+        val told = counts.map { (count, seen) -> count.filter { it != seen } }.merge()
+        if (atMostMs == null) told.first() else withTimeoutOrNull(atMostMs) { told.first() }
     }
 
     override suspend fun write(request: V1Request): JsonElement =
@@ -188,7 +254,15 @@ class HttpTeakApi(
     }
 
     companion object {
+        /** How often a view reads while there's work to watch and the live socket is down. */
         const val POLL_INTERVAL_MS = 2_500L
+
+        /** How often it does with the socket up, in case a change was missed. */
+        private const val LIVE_POLL_INTERVAL_MS = 15_000L
+        private const val SETTLE_MS = 100L
+        private const val FIRST_RECONNECT_MS = 1_000L
+        private const val LAST_RECONNECT_MS = 30_000L
+        private const val STEADY_MS = 60_000L
         const val AFTER_WRITE_WINDOW_MS = 20_000L
         const val RETRY_MS = 10_000L
         private const val CALL_TIMEOUT_MS = 30_000L

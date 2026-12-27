@@ -1,0 +1,133 @@
+{
+  "$comment": "Which live views a library change (packages/api/src/live.ts) makes the Apple and Android apps read again. `path` and `query` are the view's request; a query name's values are a list.",
+  "rows": [
+    { "path": "v1/cards", "change": { "resync": true }, "shows": true },
+    { "path": "v1/auth/config", "change": { "resync": true }, "shows": false },
+    { "path": "v1/cards", "change": { "cardIds": ["a"] }, "shows": true },
+    {
+      "path": "v1/cards",
+      "change": { "tables": ["folder_cards"] },
+      "shows": true
+    },
+    { "path": "v1/cards", "change": { "tables": ["folders"] }, "shows": true },
+    {
+      "path": "v1/cards",
+      "change": { "tables": ["card_opens"] },
+      "shows": false
+    },
+    {
+      "path": "v1/cards",
+      "query": { "sort": ["opened"] },
+      "change": { "tables": ["card_opens"] },
+      "shows": true
+    },
+    {
+      "path": "v1/cards",
+      "change": {
+        "tables": [
+          "card_links",
+          "export_jobs",
+          "import_jobs",
+          "highlights",
+          "tag_operations"
+        ]
+      },
+      "shows": false
+    },
+    {
+      "path": "v1/cards",
+      "change": { "tables": ["not_known_yet"] },
+      "shows": true
+    },
+    {
+      "path": "v1/auth/config",
+      "change": { "cardIds": ["a"], "tables": ["not_known_yet"] },
+      "shows": false
+    },
+    {
+      "path": "v1/cards/a",
+      "change": { "cardIds": ["a", "b"] },
+      "shows": true
+    },
+    { "path": "v1/cards/a", "change": { "cardIds": ["b"] }, "shows": false },
+    {
+      "path": "v1/cards/a",
+      "change": { "tables": ["folder_cards"] },
+      "shows": true
+    },
+    {
+      "path": "v1/cards/a",
+      "change": { "tables": ["folders"] },
+      "shows": false
+    },
+    {
+      "path": "v1/cards/a/backlinks",
+      "change": { "cardIds": ["b"] },
+      "shows": false
+    },
+    {
+      "path": "v1/cards/a/backlinks",
+      "change": { "cardIds": ["b"], "tables": ["card_links"] },
+      "shows": true
+    },
+    {
+      "path": "v1/cards/a/similar-summary",
+      "change": { "cardIds": ["a"] },
+      "shows": true
+    },
+    {
+      "path": "v1/cards/link-targets",
+      "query": { "id": ["b", "c"] },
+      "change": { "cardIds": ["c"] },
+      "shows": true
+    },
+    {
+      "path": "v1/cards/link-targets",
+      "query": { "id": ["b", "c"] },
+      "change": { "cardIds": ["a"] },
+      "shows": false
+    },
+    {
+      "path": "v1/cards/hidden",
+      "change": { "cardIds": ["a"] },
+      "shows": true
+    },
+    { "path": "v1/trash/count", "change": { "cardIds": ["a"] }, "shows": true },
+    {
+      "path": "v1/trash/count",
+      "change": { "tables": ["folders"] },
+      "shows": false
+    },
+    { "path": "v1/me", "change": { "cardIds": ["a"] }, "shows": true },
+    {
+      "path": "v1/folders",
+      "change": { "tables": ["folders"] },
+      "shows": true
+    },
+    {
+      "path": "v1/folders/f",
+      "change": { "tables": ["folder_cards"] },
+      "shows": true
+    },
+    {
+      "path": "v1/tags/summary",
+      "change": { "cardIds": ["a"] },
+      "shows": true
+    },
+    {
+      "path": "v1/tags/summary",
+      "change": { "tables": ["folders"] },
+      "shows": false
+    },
+    {
+      "path": "v1/tags/operations/o",
+      "change": { "tables": ["tag_operations"] },
+      "shows": true
+    },
+    {
+      "path": "v1/tags/operations/o",
+      "change": { "tables": [], "cardIds": [] },
+      "shows": false
+    }
+  ]
+}
