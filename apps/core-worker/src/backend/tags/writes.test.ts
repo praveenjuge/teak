@@ -15,7 +15,7 @@ import { documents, queuedTasks, runTasks, writeApp } from "../test/writeCalls";
 import * as vault from "../vault/schema";
 import { vaultWrite } from "../writes/run";
 import { VaultDocs } from "../writes/store";
-import { listTagSummary } from "./queries";
+import { listTagSummary, listTags } from "./queries";
 
 let world: Scenario;
 
@@ -74,6 +74,22 @@ const summary = () => Effect.runSync(listTagSummary(world.stores)).items;
 
 const tagCounts = () =>
   Object.fromEntries(summary().map((item) => [item.name, item.count]));
+
+it.live("a suggested tag someone keeps is their newest tag", () =>
+  Effect.gen(function* () {
+    const id = yield* insert({ aiTags: ["zeta"] });
+    yield* Effect.sleep(5);
+    yield* insert({ tags: ["alpha"] });
+    expect((yield* listTags(world.stores)).recent).toEqual(["alpha"]);
+    yield* Effect.sleep(5);
+    yield* writeApp(world, "cards:updateCardField", {
+      cardId: id,
+      field: "tags",
+      value: ["zeta"],
+    });
+    expect((yield* listTags(world.stores)).recent).toEqual(["zeta", "alpha"]);
+  })
+);
 
 describe("tags saved with a leading #", () => {
   it.live(

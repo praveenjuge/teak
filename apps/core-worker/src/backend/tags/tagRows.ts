@@ -56,7 +56,10 @@ export const syncCardTagRows = Effect.fnUntraced(function* (
   let changed = false;
   const kept = new Set<string>();
   for (const row of existing) {
-    if (!(fields && wanted.has(row.tag)) || kept.has(row.tag)) {
+    // A suggested tag someone keeps is a new row, so it counts as added now
+    // (`recentTags`); so is one that goes back to being only Teak's.
+    const changedOwner = Boolean(row.label) !== Boolean(wanted.get(row.tag));
+    if (!(fields && wanted.has(row.tag)) || kept.has(row.tag) || changedOwner) {
       yield* ctx.docs.delete(cardSearchTags, row._id);
       changed = true;
       continue;
