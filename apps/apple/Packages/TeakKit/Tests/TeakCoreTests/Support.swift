@@ -28,13 +28,12 @@ final class ScriptedTransport: HTTPTransport, FileUploadTransport, @unchecked Se
         return (data, HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: nil)!)
     }
 
-    func put(_ file: URL, to url: URL, contentType: String) async throws -> (status: Int, etag: String?) {
+    func put(_ file: URL, to url: URL, contentType: String) async throws -> StoredFile {
         var request = URLRequest(url: url)
         request.httpMethod = "PUT"
         request.setValue(contentType, forHTTPHeaderField: "Content-Type")
         let (data, response) = try await data(for: request)
-        _ = data
-        return (response.statusCode, "\"etag-1\"")
+        return StoredFile(status: response.statusCode, etag: "\"etag-1\"", answer: data)
     }
 }
 
