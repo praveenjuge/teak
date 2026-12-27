@@ -1,4 +1,6 @@
 import type { Doc } from "@teak/api/appApi/model";
+import type { PublicApiOperationId } from "@teak/api/contract";
+import { PrepareMultipartUploadRequest } from "@teak/api/schemas/transfers";
 import { MULTIPART_UPLOAD_THRESHOLD } from "@teak/shared/constants";
 import {
   buildCardObjectKey,
@@ -15,16 +17,24 @@ import {
   isCoreConfigured,
   multipartPartUrl,
 } from "../background/core";
+import type { V1Write, V1WriteCall } from "../cards/v1/writes";
 import { DocumentId } from "../reads/appApi";
+import { decodeInput } from "../reads/v1/appBacked";
+import { v1Json } from "../reads/v1/envelope";
 import { fileUploadSessions } from "../vault/schema";
 import { type AppWrites, appWrite } from "../writes/appWrite";
 import { refuse, type WriteContext } from "../writes/context";
+import { validateUploadRequest } from "./fileChecks";
+import { finishPendingUpload } from "./finishUpload";
+import { ensureCardQuotaAvailable, pendingUploadRegistered } from "./mint";
+import { madeCardFields, ownerBackground, v1Background } from "./owner";
 import {
-  ensureCardQuotaAvailable,
-  pendingUploadRegistered,
-  validateUploadRequest,
-} from "./mint";
-import { ownerBackground } from "./owner";
+  deleteExpiredPendingCards,
+  findSavedUpload,
+  rememberUploadCard,
+  type UploadCardPlan,
+  uploadCardPlan,
+} from "./pendingCards";
 
 // A large file's upload in parts (`fileUploads.ts`): the app asks for a
 // session and a signed URL per part, records each part it PUT, and
@@ -46,6 +56,8 @@ const MAX_PAGES = 100;
 const ETAG_PATTERN = /^"?[A-Za-z0-9+/=_-]{1,512}"?$/u;
 
 interface SessionResponse {
+  /** The card an earlier try of the same save already made. */
+  cardId?: string;
   partSize: number;
   partUrls: { partNumber: number; uploadUrl: string }[];
   sessionId: string;
@@ -116,7 +128,8 @@ type PrepareArgs = typeof prepareArgs.Type;
 
 const prepareMultipartUpload = Effect.fn("uploads.prepareMultipart")(function* (
   bg: BackgroundContext,
-  args: PrepareArgs
+  args: PrepareArgs,
+  card?: UploadCardPlan
 ) {
   yield* validateUploadRequest({
     fileName: args.fileName,
@@ -131,7 +144,35 @@ const prepareMultipartUpload = Effect.fn("uploads.prepareMultipart")(function* (
   if (!isCoreConfigured(bg.env)) {
     return yield* Effect.fail(new Error("files_worker_not_configured"));
   }
-  const existing = yield* bg.writing((ctx) => findActiveSession(ctx, args));
+  const file = {
+    fileName: args.fileName,
+    fileSize: args.fileSize,
+    mimeType: args.fileType,
+  };
+  const { existing, saved } = yield* bg.writing(
+    Effect.fnUntraced(function* (ctx) {
+      const saved = yield* findSavedUpload(ctx, card?.saveId, file);
+      if (saved?.cardId) {
+        return { existing: null, saved };
+      }
+      const existing = yield* findActiveSession(ctx, args);
+      if (existing && card) {
+        yield* rememberUploadCard(ctx, existing.sourceKey, file, card);
+      }
+      return { existing, saved: null };
+    })
+  );
+  if (saved) {
+    const done: SessionResponse = {
+      cardId: saved.cardId,
+      sessionId: saved._id,
+      uploadKey: saved.sourceKey,
+      partSize: MULTIPART_PART_SIZE,
+      uploadedParts: [],
+      partUrls: [],
+    };
+    return done;
+  }
   if (existing) {
     const resumed: SessionResponse = {
       sessionId: existing._id,
@@ -161,6 +202,9 @@ const prepareMultipartUpload = Effect.fn("uploads.prepareMultipart")(function* (
     .writing(
       Effect.fnUntraced(function* (ctx) {
         yield* ensureCardQuotaAvailable(ctx);
+        if (card) {
+          yield* rememberUploadCard(ctx, sourceKey, file, card);
+        }
         return yield* ctx.docs.insert(fileUploadSessions, {
           ...args,
           sourceKey,
@@ -330,6 +374,67 @@ export const MULTIPART_ACCOUNT_WRITES: AccountWrites = {
   ),
 };
 
+/** The Teak app's own background; these calls take only a signed-in person. */
+const signedInBackground = (call: V1WriteCall) =>
+  call.read.session
+    ? Effect.succeed(v1Background(call))
+    : Effect.fail(refuse("UNAUTHENTICATED", "User must be authenticated"));
+
+/** POST /v1/uploads/multipart: with `card`, Teak makes the card at the end. */
+const prepareMultipartForV1: V1Write = Effect.fn("v1.prepareMultipartUpload")(
+  function* (call) {
+    const { card, ...file } = yield* decodeInput(
+      PrepareMultipartUploadRequest,
+      call.body
+    );
+    const bg = yield* signedInBackground(call);
+    const plan =
+      card &&
+      (yield* uploadCardPlan(
+        {
+          fileName: file.fileName,
+          fileSize: file.fileSize,
+          mimeType: file.fileType,
+        },
+        card,
+        call.cardSource
+      ));
+    const { cardId, ...session } = yield* prepareMultipartUpload(
+      bg,
+      file,
+      plan
+    );
+    return v1Json(200, {
+      ...session,
+      ...madeCardFields(call.read.env, call.url, cardId),
+    });
+  }
+);
+
+/** POST /v1/uploads/multipart/{sessionId}/complete, and the file's card. */
+const completeMultipartForV1: V1Write = Effect.fn("v1.completeMultipartUpload")(
+  function* (call) {
+    const { sessionId } = yield* decodeInput(
+      Schema.Struct({ sessionId: DocumentId }),
+      { sessionId: call.params.sessionId }
+    );
+    const bg = yield* signedInBackground(call);
+    const completed = yield* completeMultipartUpload(bg, sessionId);
+    const finished = yield* finishPendingUpload(bg, completed.uploadKey);
+    return v1Json(200, {
+      ...completed,
+      ...madeCardFields(call.read.env, call.url, finished.cardId),
+    });
+  }
+);
+
+export const MULTIPART_V1_WRITES: Partial<
+  Record<PublicApiOperationId, V1Write>
+> = {
+  prepareMultipartUpload: prepareMultipartForV1,
+  completeMultipartUpload: completeMultipartForV1,
+};
+
 /**
  * `expireUploadSessions` (the Core Worker's hourly cleanup, for one vault):
  * expired sessions are deleted, a still-uploading one's multipart upload
@@ -339,6 +444,7 @@ export const MULTIPART_ACCOUNT_WRITES: AccountWrites = {
 export const expiredUploadSessionsCleanup = Effect.fn(
   "uploads.cleanupExpiredSessions"
 )(function* (bg: BackgroundContext) {
+  yield* deleteExpiredPendingCards(bg);
   let cleaned = 0;
   for (let page = 0; page < MAX_PAGES; page += 1) {
     const sessions = yield* bg.writing((ctx) =>

@@ -1,5 +1,7 @@
 import { Effect } from "effect";
 import { VaultCallError } from "../backend/background/vaultCall";
+import type { FinishedUpload } from "../backend/uploads/finishUpload";
+import type { UserVault } from "../backend/vault/userVault";
 import { tryCall } from "../boundary/call";
 import { errorMessage } from "../errors";
 import type { WorkflowRpcGuard } from "../protocol";
@@ -38,6 +40,20 @@ export const fakeVaults = (binding: VaultBinding) => ({
     imports: (vault) => target(binding, vault),
   }),
 });
+
+/** Vaults that only finish uploads, and the [owner, key] pairs asked for. */
+export const finishingVaults = (answer: () => Promise<FinishedUpload>) => {
+  const asked: string[][] = [];
+  const namespace = {
+    getByName: () => ({
+      finishUpload: (owner: string, key: string) => {
+        asked.push([owner, key]);
+        return answer();
+      },
+    }),
+  } as unknown as DurableObjectNamespace<UserVault>;
+  return { asked, namespace };
+};
 
 export const TEST_VAULT = "teak_test_user";
 export const TEST_SIGNING_SECRET = "test-files-signing-secret";

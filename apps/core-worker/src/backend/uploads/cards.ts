@@ -27,14 +27,15 @@ import { ReadError } from "../reads/appApi";
 import { V1Error } from "../reads/v1/envelope";
 import { appError, refuse } from "../writes/context";
 import { spendLimit } from "../writes/rateLimits";
+import { validateUploadRequest } from "./fileChecks";
 import { finalizeUpload } from "./finalize";
 import {
   ensureCardQuotaAvailable,
   mintPendingUpload,
   pendingUploadRegistered,
-  validateUploadRequest,
 } from "./mint";
-import { v1Background } from "./owner";
+import { madeCardFields, v1Background } from "./owner";
+import { uploadCardPlan } from "./pendingCards";
 
 // Uploading a file into a card, as the apps do (`cards:uploadAndCreateCard`
 // in `card/uploadCard.ts`, `cards:finalizeUploadedCard` in
@@ -176,7 +177,12 @@ const createUpload: V1Write = Effect.fn("v1.createUpload")(function* (call) {
   if ("error" in parsed) {
     return yield* Effect.fail(invalid(parsed.error));
   }
-  const minted = yield* mintPendingUpload(v1Background(call), parsed.body);
+  const { card, ...file } = parsed.body;
+  const minted = yield* mintPendingUpload(
+    v1Background(call),
+    file,
+    card && (yield* uploadCardPlan(file, card, call.cardSource))
+  );
   return {
     status: 200,
     body: {
@@ -187,6 +193,7 @@ const createUpload: V1Write = Effect.fn("v1.createUpload")(function* (call) {
         : MAX_FILE_SIZE,
       method: "PUT",
       uploadUrl: minted.uploadUrl,
+      ...madeCardFields(call.read.env, call.url, minted.cardId),
     },
   };
 });

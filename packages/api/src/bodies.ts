@@ -36,8 +36,9 @@ import {
 } from "@teak/shared/thumbnails";
 import { Exit, Schema, type SchemaIssue, SchemaTransformation } from "effect";
 import type { PublicApiOperationId } from "./contract";
-import { leafMessage, leaves } from "./issues";
+import { explainFirstIssue, leafMessage, leaves } from "./issues";
 import { documented } from "./schema";
+import { UploadCard } from "./schemas/cards";
 
 export const THUMBNAIL_TYPES_DESCRIPTION =
   "JPEG, PNG, WebP, GIF (its first frame) or AVIF. SVG and HEIC are refused.";
@@ -241,6 +242,7 @@ export const PUBLIC_API_BODIES = {
       fileName: filledString("fileName"),
       fileSize: size("fileSize"),
       mimeType: filledString("mimeType"),
+      card: Schema.optionalKey(UploadCard),
     },
     "CreateUploadRequest"
   ),
@@ -394,6 +396,9 @@ const explainIssue = (
   const excess = all.find(
     (leaf) => leaf._tag === "Pointer" && leaf.issue._tag === "UnexpectedKey"
   );
+  if (excess?._tag === "Pointer" && excess.path.length > 1) {
+    return explainFirstIssue(excess);
+  }
   if (excess) {
     return `Body may include only ${listNames(publicApiBodyFields(operationId))}`;
   }

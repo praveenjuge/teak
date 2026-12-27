@@ -14,7 +14,8 @@ import m0009 from "../../../migrations/vault/0009_vault_rows_without_owner.sql";
 import m0010 from "../../../migrations/vault/0010_locale_in_vault_meta.sql";
 import m0011 from "../../../migrations/vault/0011_imports_upload_through_sessions.sql";
 import m0012 from "../../../migrations/vault/0012_card_opened_at.sql";
-import m0013 from "../../../migrations/vault/0013_links_gone_from_the_web.sql";
+import m0013 from "../../../migrations/vault/0013_pending_file_cards.sql";
+import m0014 from "../../../migrations/vault/0014_links_gone_from_the_web.sql";
 
 // The vault's schema, migrated by Effect's Migrator (`effect_sql_migrations`).
 // Each migration is a SQL file in migrations/vault, written by hand; add the
@@ -42,7 +43,8 @@ export const VAULT_MIGRATION_FILES: readonly (readonly [
   ["locale_in_vault_meta", m0010],
   ["imports_upload_through_sessions", m0011],
   ["card_opened_at", m0012],
-  ["links_gone_from_the_web", m0013],
+  ["pending_file_cards", m0013],
+  ["links_gone_from_the_web", m0014],
 ];
 
 export const VAULT_MIGRATIONS = VAULT_MIGRATION_FILES.length;

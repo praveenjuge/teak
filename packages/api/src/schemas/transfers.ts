@@ -1,6 +1,7 @@
 import { FILES_IMPORT_MODES } from "@teak/shared/files/limits";
 import { Schema } from "effect";
 import { strictStruct } from "../schema";
+import { UploadCard, uploadedCardFields } from "./cards";
 
 const fileFacts = {
   fileName: Schema.String,
@@ -21,6 +22,7 @@ const part = strictStruct({
 export const PrepareMultipartUploadRequest = strictStruct({
   ...fileFacts,
   fileType: Schema.String,
+  card: Schema.optionalKey(UploadCard),
 });
 
 export const MultipartUploadSession = Schema.Struct({
@@ -34,6 +36,7 @@ export const MultipartUploadSession = Schema.Struct({
     })
   ),
   uploadedParts: Schema.Array(Schema.Finite.check(Schema.isInt())),
+  ...uploadedCardFields,
 });
 
 export const RecordPartRequest = part;
@@ -44,6 +47,7 @@ export const CompletedUpload = Schema.Struct({
   }),
   etag: Schema.String,
   size: Schema.Finite,
+  ...uploadedCardFields,
 });
 
 export const CreateImportRequest = strictStruct({

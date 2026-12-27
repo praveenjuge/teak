@@ -2,6 +2,7 @@ import {
   FILES_PENDING_UPLOAD_STALE_AFTER_MS,
   FILES_USER_KEY_ROOTS,
   isPendingUploadKey,
+  parseCardObjectKey,
 } from "@teak/shared/files/storage";
 import { Clock, Data, Effect, Option, Schema } from "effect";
 import { tryCall } from "../boundary/call";
@@ -12,7 +13,7 @@ import {
 } from "../boundary/queue";
 import { errorMessage } from "../errors";
 import type { FilesOpOutcome } from "../protocol";
-import { Queues } from "../services";
+import { GlobalDatabase, Queues, Vaults } from "../services";
 import { filesOp, filesOpCause } from "../workflows/filesOps";
 import type { BackgroundEnv } from "../workflows/runtime";
 
@@ -105,46 +106,142 @@ const RETRY_IN_A_MINUTE = QueueVerdict.retry(60);
 
 const CLEANUP_CONCURRENCY = 5;
 
+/** How long the app and the upload's own answer have to make the card. */
+export const APP_FINISHES_WITHIN_MS = 60 * 1000;
+
+/** The account a stored key belongs to, from D1's ledger. */
+const ownerOf = (key: string) =>
+  GlobalDatabase.use(({ db: { sql } }) =>
+    Effect.map(
+      sql<{
+        userId: string;
+      }>`SELECT user_id AS "userId" FROM account_storage_objects WHERE key = ${key} LIMIT 2`,
+      (owners) => (owners.length === 1 ? owners[0]?.userId : undefined)
+    )
+  );
+
 /**
- * Pending uploads from R2's events: an upload not stale yet is re-queued,
- * in one send, to be checked when it may be; a stale one is deleted. Every
- * other event is acked untouched.
+ * Makes the card of an upload whose app never came back for it. Answers
+ * whether the upload is worth trying again before it is a day old.
+ */
+const finishAbandoned = (
+  bucket: R2Bucket,
+  key: string
+): Effect.Effect<
+  "retry" | "settled" | "waits",
+  never,
+  GlobalDatabase | Vaults
+> =>
+  Effect.gen(function* () {
+    if (!(yield* r2(() => bucket.head(key)))) {
+      return "settled";
+    }
+    if (parseCardObjectKey(key).role !== "file") {
+      return "waits";
+    }
+    const owner = yield* ownerOf(key);
+    if (!owner) {
+      return "waits";
+    }
+    const finished = yield* Vaults.use((vaults) =>
+      vaults.call(owner, (vault) => vault.finishUpload(owner, key))
+    );
+    if (finished.outcome === "made") {
+      return "settled";
+    }
+    return finished.outcome === "none" ? "waits" : "retry";
+  }).pipe(
+    Effect.catch((error) =>
+      Effect.logWarning("[r2-events] a landed file wasn't finished").pipe(
+        Effect.annotateLogs({ error: errorMessage(error.cause) }),
+        Effect.as("retry" as const)
+      )
+    ),
+    Effect.withSpan("r2Events.finishAbandoned")
+  );
+
+/** Tried again once it is twice as old, so about ten times in its day. */
+const retryDelaySeconds = (uploadedAt: number, now: number): number =>
+  Math.min(
+    recheckDelaySeconds(uploadedAt, now),
+    Math.ceil(Math.max(now - uploadedAt, APP_FINISHES_WITHIN_MS) / 1000)
+  );
+
+/**
+ * Pending uploads from R2's events. A minute after a file lands its card is
+ * made, if the app hasn't (`finishAbandoned`); one that can't be is tried
+ * again, less and less often, and a file still pending after a day is
+ * deleted. Every other event is acked untouched.
  */
 export const handleR2EventsBatch = (
   batch: MessageBatch<unknown>,
   env: Pick<BackgroundEnv, "BUCKET" | "R2_EVENTS">,
   at?: number
-): Effect.Effect<void> =>
+): Effect.Effect<void, never, GlobalDatabase | Vaults> =>
   Effect.gen(function* () {
     const now = at ?? (yield* Clock.currentTimeMillis);
-    const later: { body: PendingUploadCheck; message: Message<unknown> }[] = [];
+    const later: {
+      body: PendingUploadCheck;
+      delaySeconds: number;
+      message: Message<unknown>;
+    }[] = [];
+    const landed: {
+      body: PendingUploadCheck;
+      message: Message<unknown>;
+    }[] = [];
     const due = new Map<Message<unknown>, string>();
     for (const message of batch.messages) {
       const pending = pendingUploadOf(message.body);
       if (!pending) {
         message.ack();
-      } else if (
-        pending.uploadedAt + FILES_PENDING_UPLOAD_STALE_AFTER_MS >
-        now
-      ) {
+        continue;
+      }
+      const age = now - pending.uploadedAt;
+      const body: PendingUploadCheck = {
+        kind: "pending-upload-check",
+        ...pending,
+      };
+      if (age >= FILES_PENDING_UPLOAD_STALE_AFTER_MS) {
+        due.set(message, pending.key);
+      } else if (age < APP_FINISHES_WITHIN_MS) {
         later.push({
-          body: { kind: "pending-upload-check", ...pending },
+          body,
+          delaySeconds: Math.min(
+            APP_FINISHES_WITHIN_MS / 1000,
+            Math.ceil((APP_FINISHES_WITHIN_MS - age) / 1000)
+          ),
           message,
         });
       } else {
-        due.set(message, pending.key);
+        landed.push({ body, message });
       }
     }
+    yield* Effect.forEach(
+      landed,
+      ({ body, message }) =>
+        Effect.map(finishAbandoned(env.BUCKET, body.key), (outcome) => {
+          if (outcome === "settled") {
+            message.ack();
+            return;
+          }
+          later.push({
+            body,
+            delaySeconds:
+              outcome === "waits"
+                ? recheckDelaySeconds(body.uploadedAt, now)
+                : retryDelaySeconds(body.uploadedAt, now),
+            message,
+          });
+        }),
+      { concurrency: CLEANUP_CONCURRENCY, discard: true }
+    );
     if (later.length > 0) {
       yield* settleMessages(
         later.map(({ message }) => message),
         Queues.use((queues) =>
           queues.sendBatch(
             "R2_EVENTS",
-            later.map(({ body }) => ({
-              body,
-              delaySeconds: recheckDelaySeconds(body.uploadedAt, now),
-            }))
+            later.map(({ body, delaySeconds }) => ({ body, delaySeconds }))
           )
         ).pipe(Effect.provide(Queues.layer(env))),
         ({ cause }) =>

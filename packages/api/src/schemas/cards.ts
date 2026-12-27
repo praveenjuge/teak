@@ -583,6 +583,64 @@ const fileFactsAnything = Schema.Any.check(
   })
 ) as unknown as typeof FileFacts;
 
+/** The longest `saveId` an upload's card may carry. */
+export const MAX_UPLOAD_SAVE_ID_LENGTH = 100;
+
+const SAVE_ID = `\`card.saveId\` must be 1 to ${MAX_UPLOAD_SAVE_ID_LENGTH} characters`;
+
+/**
+ * The card an upload becomes, sent before the file. Both request readers
+ * use it, so its fields carry the words of each (`message`, `refusal`).
+ */
+export const UploadCard = strictStruct({
+  saveId: Schema.optionalKey(
+    Schema.String.annotate({
+      description:
+        "Your own ID for this save. Send the same one when you try the whole upload again: within 7 days it answers the same upload, or the card it already made, so a retry never makes a second card.",
+      message: SAVE_ID,
+    }).check(
+      Schema.isMinLength(1, { message: SAVE_ID }),
+      Schema.isMaxLength(MAX_UPLOAD_SAVE_ID_LENGTH, { message: SAVE_ID })
+    )
+  ),
+  cardType: Schema.optionalKey(
+    cardTypeText.annotate({
+      description:
+        "The type you expect. Left out, Teak reads it from the file's name and type.",
+      message: "`card.cardType` must be a string",
+    })
+  ),
+  content: Schema.optionalKey(
+    Schema.String.annotate({ message: "`card.content` must be a string" })
+  ),
+  notes: Schema.optionalKey(
+    text().annotate({ message: "`card.notes` must be a string or null" })
+  ),
+  tags: Schema.optionalKey(
+    tagList().annotate({ message: "`card.tags` must be an array of strings" })
+  ),
+  fileFacts: Schema.optionalKey(fileFactsAnything),
+}).annotate({
+  identifier: "UploadCard",
+  description:
+    "The card to make from this file. With it, Teak makes the card itself as soon as the whole file is in, even if your app stops there, so you don't need POST /v1/cards. An empty object is enough.",
+  message: "`card` must be an object",
+  refusal: "`card` must be an object",
+});
+
+/** The card an upload that sent `card` became, in the answers that name it. */
+export const uploadedCardFields = {
+  appUrl: Schema.optionalKey(
+    Url.annotate({ description: "The card in Teak. Comes with `cardId`." })
+  ),
+  cardId: Schema.optionalKey(
+    Schema.String.annotate({
+      description:
+        "The card made from this file. Only for an upload that sent `card`; left out when the card isn't made yet.",
+    })
+  ),
+};
+
 export const CreateCardRequest = Schema.Struct({
   cardType: Schema.optionalKey(
     cardTypeText.annotate({
@@ -703,6 +761,7 @@ export const CreateUploadResponse = Schema.Struct({
   maxFileSize: Schema.Finite,
   method: Schema.Literal("PUT"),
   uploadUrl: Url,
+  ...uploadedCardFields,
 }).annotate({ identifier: "CreateUploadResponse" });
 
 const BULK_NEEDS = "Body must include a valid `operation` and `items`";

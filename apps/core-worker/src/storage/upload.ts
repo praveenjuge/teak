@@ -1,5 +1,7 @@
 import { FILES_UPLOAD_MAX_BYTES } from "@teak/shared/files/storage";
 import { Effect, Result } from "effect";
+import type { AppUrlEnv } from "../backend/reads/appUrl";
+import { madeCardFields } from "../backend/uploads/owner";
 import { ObjectWriteBlockedError } from "../deletionGate";
 import { errorMessage } from "../errors";
 import {
@@ -12,11 +14,37 @@ import {
 import { readSecret, settings } from "../services/config";
 import { uuidUnsafe } from "../services/crypto";
 import { log } from "../services/logging";
+import { Vaults } from "../services/vaults";
 
 export interface UploadEnv {
   BUCKET: R2Bucket;
   FILES_SIGNING_SECRET: string;
 }
+
+/**
+ * How long an upload's answer waits for its card. The vault carries on past
+ * it, and R2's event picks up a card that was never made.
+ */
+const CARD_WAIT_MS = 25_000;
+
+/**
+ * The card of a file that just landed, made in its owner's vault, for the
+ * upload's own answer. None when it isn't made: the app then asks for the
+ * card (POST /v1/cards), which says why.
+ */
+const cardOfUpload = (owner: string, key: string) =>
+  Vaults.use((vaults) =>
+    vaults.call(owner, (vault) => vault.finishUpload(owner, key))
+  ).pipe(
+    Effect.timeout(CARD_WAIT_MS),
+    Effect.map((finished) => finished.cardId),
+    Effect.catch((error) =>
+      Effect.logWarning("[core-worker] upload answered without a card").pipe(
+        Effect.annotateLogs({ error: errorMessage(error) }),
+        Effect.as(undefined)
+      )
+    )
+  );
 
 const signedUploadResponse = (body: unknown, status = 200): Response => {
   const response = Response.json(body, {
@@ -41,7 +69,7 @@ export const uploadError = (
 
 export const handleSignedUpload = Effect.fnUntraced(function* (
   request: Request,
-  env: UploadEnv,
+  env: UploadEnv & AppUrlEnv,
   url: URL
 ) {
   const requestId =
@@ -54,7 +82,7 @@ export const handleSignedUpload = Effect.fnUntraced(function* (
   if (!upload.ok) {
     return uploadError(requestId, upload.code, upload.message, upload.status);
   }
-  const { contentType, key, size: boundSize } = upload;
+  const { cardFor, contentType, key, size: boundSize } = upload;
 
   const contentLength = Number.parseInt(
     request.headers.get("content-length") ?? "",
@@ -98,6 +126,17 @@ export const handleSignedUpload = Effect.fnUntraced(function* (
   if (Result.isFailure(result)) {
     const error = result.failure.cause;
     if (error instanceof ObjectWriteBlockedError) {
+      // A file sent again after its card was made, whose answer was lost.
+      const cardId = cardFor ? yield* cardOfUpload(cardFor, key) : undefined;
+      if (cardId) {
+        return signedUploadResponse(
+          filesSuccessEnvelope(requestId, {
+            key,
+            size: contentLength,
+            ...madeCardFields(env, url.href, cardId),
+          })
+        );
+      }
       return uploadError(
         requestId,
         "CONFLICT",
@@ -112,11 +151,13 @@ export const handleSignedUpload = Effect.fnUntraced(function* (
     return uploadError(requestId, "INTERNAL", "Upload failed", 500);
   }
   const stored = result.success;
+  const cardId = cardFor ? yield* cardOfUpload(cardFor, key) : undefined;
   const response = signedUploadResponse(
     filesSuccessEnvelope(requestId, {
       etag: stored.httpEtag,
       key,
       size: contentLength,
+      ...madeCardFields(env, url.href, cardId),
     })
   );
   response.headers.set("ETag", stored.httpEtag);

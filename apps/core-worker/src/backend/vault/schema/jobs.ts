@@ -1,5 +1,11 @@
 import { flag, json, systemFields, whole } from "../../schema/columns";
-import { index, real, sqliteTable, text } from "../../schema/table";
+import {
+  index,
+  real,
+  sqliteTable,
+  text,
+  uniqueIndex,
+} from "../../schema/table";
 
 export const exportJobs = sqliteTable(
   "export_jobs",
@@ -142,6 +148,29 @@ export const fileUploadSessions = sqliteTable(
     index("file_upload_sessions_source_key").on(t.sourceKey),
     index("file_upload_sessions_expires_at").on(t.expiresAt),
     index("file_upload_sessions_import_job").on(t.importJobId),
+  ]
+);
+
+/** `pendingFileCards`: the card an upload becomes, and the one it became. */
+export const pendingFileCards = sqliteTable(
+  "pending_file_cards",
+  {
+    ...systemFields(),
+    sourceKey: text("source_key").notNull(),
+    saveId: text("save_id"),
+    fileName: text("file_name").notNull(),
+    fileSize: whole("file_size").notNull(),
+    fileType: text("file_type").notNull(),
+    card: json("card").notNull(),
+    source: text("source").notNull(),
+    cardId: text("card_id"),
+    createdAt: whole("created_at").notNull(),
+    expiresAt: whole("expires_at").notNull(),
+  },
+  (t) => [
+    uniqueIndex("pending_file_cards_source_key").on(t.sourceKey),
+    index("pending_file_cards_save_id").on(t.saveId),
+    index("pending_file_cards_expires_at").on(t.expiresAt),
   ]
 );
 

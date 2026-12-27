@@ -629,7 +629,18 @@ export interface CreateCardFromFileInput
   /** An earlier attempt's finished upload: the card is created from it. */
   uploaded?: UploadedFile;
 }
+/** The card an upload becomes, sent before its file. */
+export interface UploadCardInput
+  extends Pick<CreateCardInput, "cardType" | "content" | "notes" | "tags"> {
+  /**
+   * Your own ID for this save, at most 100 characters: trying the whole
+   * upload again with it never makes a second card.
+   */
+  saveId?: string;
+}
 export interface CreateUploadInput {
+  /** Teak makes this card itself once the file is in. */
+  card?: UploadCardInput;
   fileName: string;
   fileSize: number;
   mimeType: string;
@@ -643,7 +654,16 @@ export interface CreateThumbnailUploadInput {
   fileSize: number;
   mimeType: string;
 }
-export interface CreateUploadResponse {
+/** The card made from an uploaded file, once there is one. */
+export interface UploadedCard {
+  appUrl?: string;
+  cardId?: string;
+}
+/** What `uploads.putFile` answers: the file's ETag, and its card if made. */
+export interface PutFileResult extends UploadedCard {
+  fileEtag?: string;
+}
+export interface CreateUploadResponse extends UploadedCard {
   expiresIn: number;
   fileKey: string;
   maxFileSize: number;

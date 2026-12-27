@@ -131,14 +131,18 @@ export const buildImageSigningPayload = ({
  * worker stores the request's validated Content-Type but the signature does
  * not cover it — used when the encoding is decided at generation time
  * (e.g. WebP-vs-JPEG video frames).
+ * `cardFor` names the account whose vault makes the file's card once it is
+ * in; without one the payload is as it always was.
  */
 export const buildUploadSigningPayload = ({
+  cardFor,
   contentType,
   expiresAt,
   key,
   method = "PUT",
   size = null,
 }: {
+  cardFor?: string;
   contentType: string;
   expiresAt: string;
   key: string;
@@ -153,6 +157,7 @@ export const buildUploadSigningPayload = ({
     contentType,
     size === null ? "" : String(size),
     expiresAt,
+    ...(cardFor === undefined ? [] : [`card:${cardFor}`]),
   ].join("\n");
 
 export const buildImageSourceSigningPayload = ({

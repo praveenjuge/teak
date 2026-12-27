@@ -1,4 +1,5 @@
 import { Effect } from "effect";
+import type { GlobalDatabase, Vaults } from "../services";
 import type { TeakConfig } from "../services/config";
 import type { BackgroundEnv } from "../workflows/runtime";
 import {
@@ -14,7 +15,7 @@ export const handleQueueBatch = (
   batch: MessageBatch<unknown>,
   env: BackgroundEnv,
   ctx: ExecutionContext
-): Effect.Effect<void, never, TeakConfig> => {
+): Effect.Effect<void, never, GlobalDatabase | TeakConfig | Vaults> => {
   switch (queueRole(batch.queue)) {
     case "object-deletions":
       return handleObjectDeletionBatch(batch, env);

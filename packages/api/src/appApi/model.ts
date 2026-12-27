@@ -42,7 +42,8 @@ export type TableName =
   | "cardTombstones"
   | "apiKeyAuthCache"
   | "importJobItems"
-  | "fileUploadSessions";
+  | "fileUploadSessions"
+  | "pendingFileCards";
 
 /** A document ID: a string tagged with its table. */
 export type Id<T extends TableName> = string & { __tableName: T };
@@ -769,6 +770,27 @@ const fileUploadSessions = Schema.Struct({
   partSize: Schema.Number,
 });
 
+const pendingFileCards = Schema.Struct({
+  _id: IdOf("pendingFileCards"),
+  _creationTime: Schema.Number,
+  sourceKey: Schema.String,
+  saveId: Schema.optional(Schema.String),
+  fileName: Schema.String,
+  fileSize: Schema.Number,
+  fileType: Schema.String,
+  card: Schema.Struct({
+    cardType: Schema.optional(Schema.String),
+    content: Schema.optional(Schema.String),
+    fileFacts: Schema.optional(Schema.Record(Schema.String, Schema.Number)),
+    notes: Schema.optional(Schema.String),
+    tags: Schema.optional(Schema.Array(Schema.String)),
+  }),
+  source: Schema.String,
+  cardId: Schema.optional(IdOf("cards")),
+  createdAt: Schema.Number,
+  expiresAt: Schema.Number,
+});
+
 const folderCards = Schema.Struct({
   _id: IdOf("folderCards"),
   _creationTime: Schema.Number,
@@ -1271,6 +1293,7 @@ export const TABLES = {
   linkedPdfs,
   linkPasteJobs,
   operationalRetentionStates,
+  pendingFileCards,
   searchRelevanceResults,
   semanticSearchResults,
   sweepCursors,
