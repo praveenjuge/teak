@@ -12,6 +12,7 @@ import { type CardWithUrls, isOptimisticCard } from "../cards/types";
 import { tileSizes } from "../media/gridTileWidth";
 import {
   columnsForWidth,
+  columnWidthIn,
   GRID_COLUMNS_TEMPLATE,
   GRID_GUTTER,
 } from "./gridColumns";
@@ -19,12 +20,7 @@ import { KEY_ATTRIBUTE } from "./gridGlide";
 import { rememberedGrid } from "./gridMemory";
 import { priorityCardIds } from "./gridPriority";
 import { Frame, GridReport, Heights, NearEnd, TrackGrid } from "./gridTracker";
-import {
-  columnWidthOf,
-  keysInWindow,
-  planMasonry,
-  windowAround,
-} from "./masonryWindow";
+import { keysInWindow, planMasonry, windowAround } from "./masonryWindow";
 
 /** The cell kept for the composer, which the page draws over it. */
 export const COMPOSER_KEY = "add-form";
@@ -88,6 +84,8 @@ export const CardGrid = Html.component({
     ),
     frame: Schema.NullOr(Frame),
     heights: Schema.NullOr(Heights),
+    /** The widest the tiles have been: pictures don't go back to a smaller copy. */
+    pictureWidth: Schema.Number,
     /** More cards were asked for, and haven't come. */
     requested: Schema.Boolean,
     visible: Schema.Number,
@@ -102,6 +100,7 @@ export const CardGrid = Html.component({
       active: null,
       frame: before?.frame ?? null,
       heights: before?.heights ?? null,
+      pictureWidth: before ? columnWidthIn(before.frame.width) : 0,
       requested: false,
       visible: firstVisible(props.resetKey, props.cards.length),
     };
@@ -131,6 +130,10 @@ export const CardGrid = Html.component({
         return $.evolve({
           frame: message.frame,
           heights: message.heights ?? $.model.heights,
+          pictureWidth: Math.max(
+            $.model.pictureWidth,
+            columnWidthIn(message.frame.width)
+          ),
         });
       case "Measured":
         return $.evolve({ heights: message.heights });
@@ -175,7 +178,7 @@ export const CardGrid = Html.component({
       }
     }
   },
-  view: (h, { active, frame, heights, visible }) => {
+  view: (h, { active, frame, heights, pictureWidth, visible }) => {
     const {
       cards,
       composerHeight,
@@ -201,9 +204,7 @@ export const CardGrid = Html.component({
     const picked = new Set(selected);
 
     const columns = frame ? columnsForWidth(frame.width) : 0;
-    const columnWidth = frame
-      ? columnWidthOf(frame.width, columns, GRID_GUTTER)
-      : 0;
+    const columnWidth = frame ? columnWidthIn(frame.width) : 0;
     const known = heights?.width === columnWidth ? heights.byKey : undefined;
     const plan =
       frame &&
@@ -238,7 +239,7 @@ export const CardGrid = Html.component({
             ])
           )
         : keys;
-    const sizes = tileSizes(columnWidth);
+    const sizes = tileSizes(pictureWidth);
 
     const cell = (key: string) => {
       const card = byKey.get(key);

@@ -10,10 +10,10 @@ import {
   observeResize,
 } from "@/lib/scoped";
 import { cardElement, cardElements, cardIdOf } from "../cards/cardElement";
-import { columnsForWidth, GRID_GUTTER } from "./gridColumns";
+import { columnWidthIn } from "./gridColumns";
 import { KEY_ATTRIBUTE, makeGridGlide } from "./gridGlide";
 import { rememberedGrid, rememberGrid } from "./gridMemory";
-import { columnWidthOf, windowAround } from "./masonryWindow";
+import { windowAround } from "./masonryWindow";
 
 /** The grid's size, and the part of it to render, in its own pixels. */
 export const Frame = Schema.Struct({
@@ -67,6 +67,19 @@ const sameFrame = (a: typeof Frame.Type | null, b: typeof Frame.Type) =>
 
 /** How long the grid takes to settle in a new width. */
 const REFLOW_MS = 600;
+/** The longest the grid waits for its width to stop changing. */
+const RESIZE_WAIT_MS = 400;
+
+/** Whether something beside the grid, such as the sidebar, is changing width. */
+const widthSliding = () =>
+  document
+    .getAnimations()
+    .some(
+      (animation) =>
+        animation instanceof CSSTransition &&
+        animation.transitionProperty === "width" &&
+        animation.playState === "running"
+    );
 /** Column widths whose heights are kept: closing a card goes back to one. */
 const KEPT_WIDTHS = 3;
 
@@ -77,9 +90,6 @@ const KEPT_WIDTHS = 3;
  */
 const heightOf = (cell: Element) =>
   Math.round(cell.getBoundingClientRect().height * 64) / 64;
-
-const columnWidthIn = (width: number) =>
-  columnWidthOf(width, columnsForWidth(width), GRID_GUTTER);
 
 /** Moves the focus to a card, and the page only as far as it must. */
 export const focusCard = (element: HTMLElement) => {
@@ -189,9 +199,33 @@ export const TrackGrid = Mount.makeStream(
             (key) => key !== null && glide.topOf(key) !== null
           ) ?? glide.firstSeen();
 
+        /** The width seen a frame ago, while it isn't laid out for yet. */
+        let changing: { since: number; width: number } | null = null;
+        /**
+         * The sidebar moves the grid's edge a little in every frame. Laying the
+         * cards out for each would wrap their words again and again, so they
+         * go with the edge as they are until it stops.
+         */
+        const stillChanging = (width: number) => {
+          const now = performance.now();
+          const before = changing;
+          changing = { since: before?.since ?? now, width };
+          if (
+            (before?.width === width && !widthSliding()) ||
+            now - changing.since > RESIZE_WAIT_MS
+          ) {
+            changing = null;
+          }
+          return changing !== null;
+        };
+
         const follow = () => {
           const width = grid.clientWidth;
           if (width === 0 || width === resizing?.width) {
+            return;
+          }
+          if (frame && width !== frame.width && stillChanging(width)) {
+            inFrame();
             return;
           }
           const next = frameOf(grid);
@@ -222,6 +256,7 @@ export const TrackGrid = Mount.makeStream(
           }
         };
 
+        const inFrame = yield* inNextFrame(follow);
         const cells = new ResizeObserver((entries) => {
           if (heights.width > 0 && !resizing) {
             measure(entries.map((entry) => entry.target));
@@ -315,7 +350,6 @@ export const TrackGrid = Mount.makeStream(
           }
         };
 
-        const inFrame = yield* inNextFrame(follow);
         yield* listen(window, "scroll", inFrame, { passive: true });
         yield* listen(window, "resize", inFrame);
         yield* listen(window, "wheel", letGo, { passive: true });

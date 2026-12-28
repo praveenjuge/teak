@@ -240,3 +240,114 @@ test("the grid moves smoothly as a card opens and closes beside it", ({
       expectSteady(yield* close);
     })
   ));
+
+interface ReloadWindow {
+  __columnWidths: number[];
+  __reloads: number;
+}
+
+/** Counts pictures told to load again, and notes how wide the tiles get. */
+const watchTiles = (browser: Browser) =>
+  browser.evaluate(() => {
+    const page = window as unknown as ReloadWindow;
+    page.__columnWidths = [];
+    page.__reloads = 0;
+    const grid = document.querySelector("[data-slot='masonry-layout']");
+    new MutationObserver((changes) => {
+      for (const { attributeName, target } of changes) {
+        if (target instanceof HTMLImageElement) {
+          page.__reloads += 1;
+        } else if (attributeName === "style" && target.parentNode === grid) {
+          const width = Math.round((target as HTMLElement).offsetWidth);
+          if (page.__columnWidths.at(-1) !== width) {
+            page.__columnWidths.push(width);
+          }
+        }
+      }
+    }).observe(document.querySelector("main") ?? document.body, {
+      attributeFilter: ["sizes", "src", "srcset", "style"],
+      subtree: true,
+    });
+    return null;
+  });
+
+test("tiles and their pictures don't flicker as the sidebar or a card opens and closes", ({
+  browser,
+  library,
+  screen,
+}) =>
+  runSpec(
+    Effect.gen(function* () {
+      const id = yield* library.create("A card beside pictures");
+      yield* gotoApp(browser, "/");
+      const tile = browser.locator(
+        `[data-slot='card-grid'] [data-card-id="${id}"]`
+      );
+      const panel = screen.getByRole("dialog");
+      yield* Effect.promise(() => expect(tile).toBeVisible());
+      // A new account's sample cards have pictures.
+      yield* Effect.promise(() =>
+        expect(
+          browser.locator("[data-slot='card-grid'] img[srcset]").first()
+        ).toBeVisible()
+      );
+      yield* still(browser);
+      const gridWidth = () =>
+        browser.evaluate(
+          () =>
+            document.querySelector("[data-slot='masonry-layout']")
+              ?.clientWidth ?? 0
+        );
+      yield* Effect.promise(() => watchTiles(browser));
+      for (const act of [
+        () => browser.keyboard.press("ControlOrMeta+b"),
+        () => browser.keyboard.press("ControlOrMeta+b"),
+        async () => {
+          await tile.click();
+          await expect(panel).toBeVisible();
+        },
+        async () => {
+          await browser.keyboard.press("Escape");
+          await expect(panel).toBeHidden();
+        },
+      ]) {
+        const before = yield* Effect.promise(gridWidth);
+        yield* Effect.promise(() =>
+          browser.evaluate(() => {
+            const cell = document.querySelector<HTMLElement>(
+              "[data-slot='masonry-layout'] > *"
+            );
+            (window as unknown as ReloadWindow).__columnWidths = [
+              Math.round(cell?.offsetWidth ?? 0),
+            ];
+            return null;
+          })
+        );
+        yield* Effect.promise(act);
+        yield* Effect.promise(() => expect.poll(gridWidth).not.toBe(before));
+        // The old width and one new: not another for each step of the sidebar's slide.
+        yield* Effect.promise(() =>
+          expect
+            .poll(() =>
+              browser.evaluate(
+                () => (window as unknown as ReloadWindow).__columnWidths.length
+              )
+            )
+            .toBe(2)
+        );
+        yield* still(browser);
+        expect(
+          yield* Effect.promise(() =>
+            browser.evaluate(
+              () => (window as unknown as ReloadWindow).__columnWidths.length
+            )
+          )
+        ).toBe(2);
+      }
+      expect(
+        yield* Effect.promise(() =>
+          browser.evaluate(() => (window as unknown as ReloadWindow).__reloads)
+        )
+      ).toBe(0);
+    })
+  ));

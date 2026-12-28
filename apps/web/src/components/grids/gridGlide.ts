@@ -44,7 +44,12 @@ export const makeGridGlide = (grid: HTMLElement) => {
 
   const glide = (cell: Element, from: Keyframe) => {
     const before = gliding.get(cell);
-    const animation = cell.animate([from, {}], GLIDE);
+    // One still fading in goes on from there.
+    const start =
+      before?.playState === "running"
+        ? { opacity: getComputedStyle(cell).opacity, ...from }
+        : from;
+    const animation = cell.animate([start, {}], GLIDE);
     before?.cancel();
     gliding.set(cell, animation);
     animation.onfinish = () => {
