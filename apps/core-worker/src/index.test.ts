@@ -12,7 +12,10 @@ import { buildFileSigningPayload } from "@teak/shared/files/storage";
 import { Effect } from "effect";
 import { freezeObject, gatedEnv } from "./deletionGate";
 import worker, { type Env, FileReads } from "./index";
-import { buildMultipartPartSigningPayload } from "./protocol";
+import {
+  buildImageSigningPayload,
+  buildMultipartPartSigningPayload,
+} from "./protocol";
 import { hmacSha256Hex } from "./services/crypto";
 import { fileCacheTag } from "./storage/fileCache";
 import { handleOp, opCall } from "./test/opsHarness";
@@ -333,6 +336,35 @@ describe("core worker handler", () => {
         });
         expect(reported).toEqual([]);
       })
+  );
+
+  it.live("the web app can read a resized picture, to copy it", () =>
+    Effect.gen(function* () {
+      const env_ = env();
+      seed(env_);
+      const key = "users/u1/cards/f/x.png";
+      const expiresAt = String(Math.floor(Date.now() / 1000) + 3600);
+      const sig = yield* hmacSha256Hex(
+        SECRET,
+        buildImageSigningPayload({ expiresAt, key, rendition: "grid" })
+      );
+      const url = `https://files.teakvault.com/__images/v1/grid/${key}?exp=${expiresAt}`;
+      // What a copy cached before the header says.
+      const cached = {
+        exports: {
+          FileReads: { fetch: () => Promise.resolve(new Response("picture")) },
+        },
+        waitUntil: () => undefined,
+      } as never;
+      const read = (target: string) =>
+        Effect.promise(() => worker.fetch(new Request(target), env_, cached));
+      const picture = yield* read(`${url}&sig=${sig}`);
+      expect(picture.status).toBe(200);
+      expect(picture.headers.get("access-control-allow-origin")).toBe("*");
+      const refused = yield* read(`${url}&sig=${"0".repeat(64)}`);
+      expect(refused.status).toBe(403);
+      expect(refused.headers.get("access-control-allow-origin")).toBe("*");
+    })
   );
 
   it.live("serves signed downloads with nosniff, length, etag, and CORS", () =>

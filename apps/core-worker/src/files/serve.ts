@@ -20,6 +20,7 @@ import { handleSignedUpload } from "../storage/upload";
 import { handleMultipartPart } from "./multipartPart";
 import { isCachedObjectRead, serveObject } from "./object";
 import {
+  allowAnyOriginForSignedUrl,
   corsPreflight,
   decodeObjectKey,
   json,
@@ -39,6 +40,27 @@ const cachedFileReads = (ctx: ExecutionContext): CachedFileReads | null => {
     ?.FileReads;
   return reads && typeof reads.fetch === "function" ? reads : null;
 };
+
+const imageAnswer = Effect.fnUntraced(function* (
+  request: Request,
+  env: CoreEnv,
+  url: URL,
+  ctx: ExecutionContext
+) {
+  const reads = cachedFileReads(ctx);
+  if (reads && request.method.toUpperCase() === "GET") {
+    const refused = yield* imageRequestRefusal(env, url);
+    return refused === null
+      ? yield* fromPromise(() => reads.fetch(request))
+      : new Response(null, {
+          status: refused,
+          headers: { "Cache-Control": "no-store" },
+        });
+  }
+  return yield* fromPromise(() =>
+    handleImageRequest(request, env, fetch, undefined, ctx)
+  );
+});
 
 /**
  * The files origin: signed uploads and downloads, thumbnails, prepared text
@@ -108,19 +130,12 @@ export const serveFiles = Effect.fnUntraced(function* (
     if (requestMethod !== "GET" && requestMethod !== "HEAD") {
       return new Response(null, { status: 405 });
     }
-    const imageReads = cachedFileReads(ctx);
-    if (imageReads && requestMethod === "GET") {
-      const refused = yield* imageRequestRefusal(env, url);
-      return refused === null
-        ? yield* fromPromise(() => imageReads.fetch(request))
-        : new Response(null, {
-            status: refused,
-            headers: { "Cache-Control": "no-store" },
-          });
-    }
-    return yield* fromPromise(() =>
-      handleImageRequest(request, env, fetch, undefined, ctx)
-    );
+    // The web app reads a resized picture to copy it, when a card has no
+    // original. Said out here, so a copy cached without it says it too.
+    const image = yield* imageAnswer(request, env, url, ctx);
+    const answer = new Response(image.body, image);
+    allowAnyOriginForSignedUrl(answer.headers);
+    return answer;
   }
 
   if (url.pathname.startsWith(`${FILES_PREPARED_PATH}/`)) {
