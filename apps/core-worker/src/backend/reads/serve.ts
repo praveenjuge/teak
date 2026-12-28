@@ -28,6 +28,8 @@ export type ReadCall =
       session: SessionCaller | null;
     }
   | {
+      /** The request limit's bucket to spend first (../writes/requestLimit.ts). */
+      chargeTo?: string;
       kind: "v1";
       operationId: PublicApiOperationId;
       params: Record<string, string>;

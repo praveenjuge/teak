@@ -76,7 +76,10 @@ import { restoreStackTraces } from "./startup/quietDefinitions";
 import { fileCacheTag, setFileReadsLookup } from "./storage/fileCache";
 import { handleSignedUpload } from "./storage/upload";
 import { isServerFault, reportServerErrorResponse } from "./telemetry";
+import { runQuickCard } from "./workflows/cardProcessing/quick";
+import type { QuickCardRun } from "./workflows/dispatch";
 import type { BackgroundEnv } from "./workflows/runtime";
+import { runInWorkflow } from "./workflows/step";
 
 export { UserVault } from "./backend";
 export { ObjectDeletionGate } from "./deletionGate";
@@ -1034,6 +1037,13 @@ export class CoreOps extends WorkerEntrypoint<Env> {
     params: CoreOpParams<"vector-similar">
   ): Promise<FilesOpResult<"vector-similar">> {
     return this.#run("vector-similar", params);
+  }
+
+  /** Answers at once; the run goes on in this invocation. */
+  runCard(run: QuickCardRun): void {
+    takeIsolateStart();
+    const env = gatedEnv(this.env) as unknown as BackgroundEnv;
+    this.ctx.waitUntil(runInWorkflow(env, runQuickCard(env, run)));
   }
 
   #run<Op extends FilesOp>(

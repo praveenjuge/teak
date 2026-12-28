@@ -10,7 +10,6 @@ import { Effect } from "effect";
 import { createApp } from "../app";
 import type { Env } from "../env";
 import * as globalSchema from "../global/schema";
-import { type ReadCall, serveRead } from "../reads/serve";
 import { authKit, CLIENT_ID, USER_ID } from "../test/authKit";
 import {
   CONNECT_CLIENT,
@@ -19,6 +18,7 @@ import {
   fakeConnectIssuer,
   MCP_RESOURCE,
 } from "../test/connectTokens";
+import { fakeVault } from "../test/fakeVault";
 import { selectRows, testGlobal } from "../test/storage";
 import {
   doc,
@@ -28,7 +28,6 @@ import {
   userDoc,
 } from "../test/vaultScenario";
 import { eq } from "../vault/sqlExpr";
-import { serveWrite, type WriteCall } from "../writes/serve";
 
 // WorkOS Connect tokens on `/v1`, checked by the backend itself
 // (src/auth/connect.ts) as `publicApi/http/auth.ts` checks them: the
@@ -60,13 +59,7 @@ const env = (extra: Partial<Env> = {}) =>
     GLOBAL_DB: world.d1,
     WORKOS_AUTHKIT_DOMAIN: CONNECT_ISSUER,
     USER_VAULT: {
-      getByName: () => ({
-        serveRead: (call: ReadCall) => serveRead(world.stores, world.env, call),
-        serveWrite: (call: WriteCall) =>
-          serveWrite(world.writeStores, world.env, call),
-        // The caller's own API limit (src/auth/rateLimits.ts), never hit here.
-        chargeApiRequest: () => Promise.resolve({ ok: true }),
-      }),
+      getByName: () => fakeVault(world),
     },
     ...extra,
   }) as unknown as Env;

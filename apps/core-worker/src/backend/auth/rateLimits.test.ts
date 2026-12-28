@@ -4,14 +4,14 @@ import { Vaults } from "../../services";
 import type { Env } from "../env";
 import { fakeD1, migratedGlobalDb } from "../test/storage";
 import type { EdgeHandoff } from "./edgeHandoff";
-import { apiRequestLimit, invalidAuthLimit } from "./rateLimits";
+import { chargeRequest, invalidAuthLimit } from "./rateLimits";
 
 const limitInvalidAuth = (env: Env, handoff: EdgeHandoff | null) =>
   invalidAuthLimit(env, handoff);
 const limitApiRequest = (
   env: Env,
   caller: { rateLimitKey: string; teakUserId: string }
-) => apiRequestLimit(caller).pipe(Effect.provide(Vaults.layer(env.USER_VAULT)));
+) => chargeRequest(caller).pipe(Effect.provide(Vaults.layer(env.USER_VAULT)));
 
 // The public API's request limits: the shared invalid-credential limit,
 // skipped where the edge proxy already charged the request (`EdgeHandoff`),
@@ -90,8 +90,8 @@ describe("limitApiRequest", () => {
     Effect.gen(function* () {
       const open = vaults({ ok: true });
       const env = envWith({ USER_VAULT: open.USER_VAULT });
-      expect(yield* limitApiRequest(env, caller)).toBeNull();
-      expect(yield* limitApiRequest(env, caller)).toBeNull();
+      yield* limitApiRequest(env, caller);
+      yield* limitApiRequest(env, caller);
       expect(open.charged).toEqual([
         { key: "key:apikey_1", teakUserId: "teak_user_1" },
         { key: "key:apikey_1", teakUserId: "teak_user_1" },
@@ -102,11 +102,13 @@ describe("limitApiRequest", () => {
   it.live("answers 429 with when to retry once the bucket is empty", () =>
     Effect.gen(function* () {
       const empty = vaults({ ok: false, retryAt: Date.now() + 2500 });
-      const refusal = yield* limitApiRequest(
-        envWith({ USER_VAULT: empty.USER_VAULT }),
-        caller
+      const limited = yield* Effect.flip(
+        limitApiRequest(envWith({ USER_VAULT: empty.USER_VAULT }), caller)
       );
-      expect(refusal).toMatchObject({
+      expect(limited._tag).toBe("ApiRequestLimited");
+      expect(
+        limited._tag === "ApiRequestLimited" && limited.refusal(Date.now())
+      ).toMatchObject({
         headers: { "RateLimit-Limit": "120", "Retry-After": "3" },
         status: 429,
       });

@@ -6,8 +6,10 @@ import type { EdgeHandoff } from "./edgeHandoff";
 
 // The public API's request limits in the backend. Each caller's own limit
 // (`publicApiRequests`, per API key or Connect client) is exact: a token
-// bucket in the caller's vault, charged in a write of its own, for every
-// request. The edge proxy's limits come first and are only coarse: the
+// bucket in the caller's vault, charged for every request. The call that does
+// an operation's work charges it too (`requestBucket`, ../writes/
+// requestLimit.ts); a request the Worker answers itself is charged alone
+// (`chargeRequest`). The edge proxy's limits come first and are only coarse: the
 // Workers Rate Limiting binding counts per location, so a burst can pass it.
 // Credentials that don't check out share one coarse limit, `invalidApiAuth`,
 // kept by the binding `INVALID_AUTH_LIMITER` instead of one bucket every
@@ -75,18 +77,34 @@ export const invalidAuthLimit = Effect.fn("auth.invalidAuthLimit")(function* (
     : rateLimited(now + 1000, RATE_LIMIT_CONFIG.invalidApiAuth.capacity, now);
 });
 
-export const apiRequestLimit = Effect.fn("auth.apiRequestLimit")(
+/** The caller's own request limit is spent, so its request did nothing. */
+export class ApiRequestLimited extends Schema.TaggedError<ApiRequestLimited>()(
+  "ApiRequestLimited",
+  { retryAt: Schema.UndefinedOr(Schema.Number) }
+) {
+  /** The 429 `/v1` answers. */
+  refusal(now: number) {
+    return rateLimited(
+      this.retryAt,
+      RATE_LIMIT_CONFIG.publicApiRequests.capacity,
+      now
+    );
+  }
+}
+
+/** The bucket a caller's requests are charged to in its vault. */
+export const requestBucket = (caller: { rateLimitKey: string }): string =>
+  `key:${caller.rateLimitKey}`;
+
+/** Charges a request that needs nothing else of the vault. */
+export const chargeRequest = Effect.fn("auth.chargeRequest")(
   function* (caller: { rateLimitKey: string; teakUserId: string }) {
     const vaults = yield* Vaults;
-    const result = yield* vaults.call(caller.teakUserId, (vault) =>
-      vault.chargeApiRequest(caller.teakUserId, `key:${caller.rateLimitKey}`)
+    const spent = yield* vaults.call(caller.teakUserId, (vault) =>
+      vault.chargeApiRequest(caller.teakUserId, requestBucket(caller))
     );
-    return result.ok
-      ? null
-      : rateLimited(
-          result.retryAt,
-          RATE_LIMIT_CONFIG.publicApiRequests.capacity,
-          yield* Clock.currentTimeMillis
-        );
+    if (!spent.ok) {
+      return yield* new ApiRequestLimited({ retryAt: spent.retryAt });
+    }
   }
 );

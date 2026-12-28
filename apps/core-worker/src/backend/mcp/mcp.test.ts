@@ -20,15 +20,16 @@ import { TEAK_APP_RESOURCE_URI } from "@teak/shared/mcp/appResource";
 import { Effect } from "effect";
 import { timedRequest } from "../../requestTiming";
 import { createApp } from "../app";
+import { requestBucket } from "../auth/rateLimits";
 import type { Env } from "../env";
 import { insertKey } from "../global/apiKeys";
-import { type ReadCall, serveRead } from "../reads/serve";
 import { authKit, CLIENT_ID } from "../test/authKit";
 import {
   CONNECT_ISSUER,
   fakeConnectIssuer,
   MCP_RESOURCE,
 } from "../test/connectTokens";
+import { fakeVault, spendRequestLimit } from "../test/fakeVault";
 import { testGlobal } from "../test/storage";
 import {
   type Scenario,
@@ -36,7 +37,7 @@ import {
   TEAK_USER,
   userDoc,
 } from "../test/vaultScenario";
-import { serveWrite, type WriteCall } from "../writes/serve";
+import { vaultRows } from "../vault/vaultSql";
 
 // OAuth discovery and the MCP server through the whole app. The MCP server
 // runs its tools against a vault, as `/v1` would.
@@ -57,6 +58,7 @@ const issuer = fakeConnectIssuer();
 const app = createApp({ keySet: () => authKit.keySet });
 let world: Scenario;
 let apiKey: string;
+let apiKeyBucket: string;
 const saved: Record<string, string | undefined> = {};
 
 beforeAll(() => {
@@ -82,12 +84,16 @@ beforeEach(() =>
     Effect.gen(function* () {
       world = yield* scenario();
       yield* world.put("users", [userDoc()]);
-      ({ key: apiKey } = yield* insertKey(testGlobal(world.d1), {
+      const inserted = yield* insertKey(testGlobal(world.d1), {
         name: "MCP",
         now: Date.now(),
         ownerId: TEAK_USER,
         scopes: ["full_access"],
-      }));
+      });
+      apiKey = inserted.key;
+      apiKeyBucket = requestBucket({
+        rateLimitKey: `component:${inserted.keyId}`,
+      });
     })
   )
 );
@@ -112,13 +118,7 @@ const env = (extra: Partial<Env> = {}) =>
     GLOBAL_DB: world.d1,
     ...PROCESS_SETTINGS,
     USER_VAULT: {
-      getByName: () => ({
-        serveRead: (call: ReadCall) => serveRead(world.stores, world.env, call),
-        serveWrite: (call: WriteCall) =>
-          serveWrite(world.writeStores, world.env, call),
-        // The caller's own API limit (src/auth/rateLimits.ts), never hit here.
-        chargeApiRequest: () => Promise.resolve({ ok: true }),
-      }),
+      getByName: () => fakeVault(world),
     },
     ...extra,
   }) as unknown as Env;
@@ -421,26 +421,15 @@ describe("POST /mcp", () => {
     "a lone message over the caller's limit gets a JSON-RPC 429; a batch charges each tool call",
     () =>
       Effect.gen(function* () {
-        const charges: string[] = [];
+        const calls: string[] = [];
         const spent = {
-          USER_VAULT: {
-            getByName: () => ({
-              serveRead: (call: ReadCall) =>
-                serveRead(world.stores, world.env, call),
-              chargeApiRequest: (_teakUserId: string, key: string) => {
-                charges.push(key);
-                return Promise.resolve({
-                  ok: false,
-                  retryAt: Date.now() + 2500,
-                });
-              },
-            }),
-          },
+          USER_VAULT: { getByName: () => fakeVault(world, calls) },
         };
+        yield* spendRequestLimit(world, apiKeyBucket);
         const ping = rpc("ping");
         const lone = yield* mcp(ping, { extra: spent });
         expect(lone.status).toBe(429);
-        expect(lone.headers.get("Retry-After")).toMatch(/^[1-3]$/u);
+        expect(lone.headers.get("Retry-After")).toMatch(/^\d+$/u);
         expect(lone.headers.get("Access-Control-Allow-Origin")).toBe("*");
         expect(lone.body).toEqual({
           jsonrpc: "2.0",
@@ -451,7 +440,26 @@ describe("POST /mcp", () => {
             data: { retryAt: expect.any(Number) },
           },
         });
-        expect(charges).toHaveLength(1);
+        expect(calls).toEqual(["chargeApiRequest"]);
+
+        // A tool call carries its charge, and does nothing once refused.
+        const tool = yield* mcp(
+          callTool("teak_v1_create_card", { content: "Over the limit" }),
+          { extra: spent }
+        );
+        expect(tool.status).toBe(429);
+        expect(tool.body.error.code).toBe(-31_429);
+        expect(calls.slice(1)).toEqual(["serveWrite"]);
+        expect(
+          yield* vaultRows(world.stores.vault.sql`SELECT id FROM cards`)
+        ).toEqual([]);
+
+        // One refused for its arguments never reaches its operation.
+        const invalid = yield* mcp(callTool("teak_v1_create_card", {}), {
+          extra: spent,
+        });
+        expect(invalid.status).toBe(429);
+        expect(calls.slice(2)).toEqual(["chargeApiRequest"]);
 
         const batch = yield* mcp(
           [callTool("teak_v1_list_cards", {}), rpc("tools/list")],
@@ -463,7 +471,7 @@ describe("POST /mcp", () => {
           status: 429,
         });
         expect(batch.body[1].result.tools.length).toBeGreaterThan(0);
-        expect(charges).toHaveLength(2);
+        expect(calls.slice(3)).toEqual(["serveRead"]);
       })
   );
 

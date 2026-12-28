@@ -36,7 +36,7 @@ import {
   finishPendingUpload,
 } from "../uploads/finishUpload";
 import { queueBackendEvent } from "../writes/outbox";
-import { spendLimit } from "../writes/rateLimits";
+import { metered, spendApiRequest } from "../writes/requestLimit";
 import { vaultWrite, type WriteStores } from "../writes/run";
 import { type WriteCall, writeAnswer } from "../writes/serve";
 import type {
@@ -208,8 +208,20 @@ export class UserVault extends DurableObject<Env> {
         Effect.gen({ self: this }, function* () {
           const storage = yield* VaultStorage;
           const env = yield* VaultEnv;
-          const { global, vault: db } = storage.stores();
-          return yield* readAnswer({ global, vault: db }, env, call);
+          const stores = storage.stores();
+          if (call.kind === "v1" && call.chargeTo !== undefined) {
+            yield* vault.rememberOwner(call.teakUserId);
+          }
+          return yield* metered(
+            stores,
+            env,
+            call,
+            readAnswer(
+              { global: stores.global, vault: stores.vault },
+              env,
+              call
+            )
+          );
         })
       ).pipe(Effect.map(this.marked))
     );
@@ -223,7 +235,9 @@ export class UserVault extends DurableObject<Env> {
         trace,
         vault.asOwner(
           call.teakUserId,
-          this.withStores((stores, env) => writeAnswer(stores, env, call))
+          this.withStores((stores, env) =>
+            metered(stores, env, call, writeAnswer(stores, env, call))
+          )
         )
       ).pipe(
         Effect.tap((answer) => this.endSignedOut(call, answer)),
@@ -370,23 +384,22 @@ export class UserVault extends DurableObject<Env> {
     );
   }
 
+  /** Charges a request the Worker answers itself; other calls carry theirs. */
   chargeApiRequest(
     teakUserId: string,
     key: string
   ): Promise<{ ok: boolean; retryAt?: number }> {
     return this.run(
-      Effect.gen({ self: this }, function* () {
-        yield* vault.rememberOwner(teakUserId);
-        return yield* this.write(
-          teakUserId,
-          Effect.fnUntraced(function* (ctx) {
-            const result = yield* spendLimit(ctx, "publicApiRequests", { key });
-            return result.ok
-              ? { ok: true }
-              : { ok: false, retryAt: ctx.now + result.retryAfter };
-          })
-        );
-      })
+      vault.rememberOwner(teakUserId).pipe(
+        Effect.andThen(
+          this.withStores((stores, env) =>
+            spendApiRequest(stores, env, teakUserId, key)
+          )
+        ),
+        Effect.map((retryAt) =>
+          retryAt === null ? { ok: true } : { ok: false, retryAt }
+        )
+      )
     );
   }
 

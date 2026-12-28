@@ -1,5 +1,9 @@
+import type { CardProcessingParams } from "@teak/shared/files/cardProcessing";
 import { isValidObjectKey } from "@teak/shared/files/storage";
 import { Effect, Fiber, Result, Schema } from "effect";
+import { tryCall } from "../boundary/call";
+import { errorMessage } from "../errors";
+import type { CoreOps } from "../index";
 import type { InvalidOpInput } from "../opFailure";
 import { opInput } from "../opParams";
 import {
@@ -24,9 +28,16 @@ export interface ObjectDeletionMessage {
   keys: string[];
 }
 
+/** A card-processing run done at once (`runQuickCard`). */
+export interface QuickCardRun {
+  instanceId: string;
+  params: CardProcessingParams & WorkflowOriginParams;
+}
+
 export interface WorkflowBindingsEnv
   extends TelemetryEnvVars,
     Partial<Record<WorkflowBindingName, Workflow>> {
+  CORE?: Pick<CoreOps, "runCard">;
   OBJECT_DELETIONS?: Queue<ObjectDeletionMessage>;
 }
 
@@ -109,7 +120,7 @@ const parseItem = (record: unknown): DispatchItem | null => {
     return { keys: keys as string[], type: "delete-objects" };
   }
   if (record.type === "workflow") {
-    const { id, params, terminate, workflow } = record;
+    const { id, params, quick, terminate, workflow } = record;
     if (
       !(isWorkflowName(workflow) && isWorkflowInstanceId(id) && params) ||
       typeof params !== "object" ||
@@ -126,6 +137,7 @@ const parseItem = (record: unknown): DispatchItem | null => {
     return {
       id,
       params: params as Record<string, unknown>,
+      ...(quick === true && workflow === "card-processing" ? { quick } : {}),
       ...(terminate ? { terminate: terminate as string[] } : {}),
       type: "workflow",
       workflow,
@@ -191,6 +203,39 @@ export const dispatchItems = (
     return { results };
   });
 
+/**
+ * Hands a quick run to the Worker, which answers before the run is done. One
+ * that can't be handed over starts as a Workflow instead.
+ */
+const startQuickRun = (
+  env: WorkflowBindingsEnv,
+  item: Extract<DispatchItem, { type: "workflow" }>,
+  origin: WorkflowOriginParams
+): Effect.Effect<boolean> => {
+  const { CORE } = env;
+  if (!(item.quick && CORE)) {
+    return Effect.succeed(false);
+  }
+  return tryCall({
+    try: () =>
+      CORE.runCard({
+        instanceId: item.id,
+        params: {
+          ...(item.params as unknown as CardProcessingParams),
+          ...origin,
+        },
+      }),
+    catch: errorMessage,
+  }).pipe(
+    Effect.as(true),
+    Effect.catch((error) =>
+      Effect.logWarning("[dispatch] quick run not started", { error }).pipe(
+        Effect.as(false)
+      )
+    )
+  );
+};
+
 /** Queues the deletions and starts the runs, noting each item's outcome. */
 const deliver = (
   env: WorkflowBindingsEnv,
@@ -229,8 +274,18 @@ const deliver = (
         item: Extract<DispatchItem, { type: "workflow" }>;
       }>
     >();
+    const quick = yield* Effect.forEach(
+      items,
+      (item) =>
+        item?.type === "workflow"
+          ? startQuickRun(env, item, origin)
+          : Effect.succeed(false),
+      { concurrency: "unbounded" }
+    );
     items.forEach((item, index) => {
-      if (item?.type === "workflow") {
+      if (quick[index]) {
+        results[index] = { index, ok: true };
+      } else if (item?.type === "workflow") {
         const group = byWorkflow.get(item.workflow) ?? [];
         group.push({ index, item });
         byWorkflow.set(item.workflow, group);

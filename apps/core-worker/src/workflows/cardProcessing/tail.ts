@@ -57,12 +57,7 @@ export const linkScreenshotSteps = Effect.fn("cardProcessing.screenshotSteps")(
             name: "card.screenshot",
             stage: "screenshot",
           },
-          (ctx) =>
-            captureScreenshotStep(
-              job,
-              ctx.attempt,
-              steps.once ? { lastAttempt: true } : {}
-            )
+          (ctx) => captureScreenshotStep(job, ctx.attempt)
         )
       )
       .pipe(

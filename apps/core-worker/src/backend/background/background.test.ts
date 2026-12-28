@@ -29,7 +29,13 @@ import {
 import { VaultDocs } from "../writes/store";
 import { nextAlarmJobAt } from "./alarm";
 import { type BackgroundEnv, backgroundContext } from "./context";
-import { nextDispatchAt, outboxFlush, staleRunsReconcile } from "./dispatch";
+import type { CoreOps } from "./core";
+import {
+  completeRun,
+  nextDispatchAt,
+  outboxFlush,
+  staleRunsReconcile,
+} from "./dispatch";
 import { EMBEDDING_ALARM_JOB } from "./embeddings";
 import {
   CRON_JOBS,
@@ -345,6 +351,101 @@ describe("outbox dispatcher", () => {
         error: WORKFLOW_INSTANCE_MISSING,
         state: "pending",
       });
+    })
+  );
+
+  const cardRun = () => outbox().find((row) => row.kind === "cardProcessing");
+
+  it.live("runs a text card at once, without a workflow", () =>
+    Effect.gen(function* () {
+      const id = yield* createCard({ content: "Hello", type: "text" });
+      const core = fakeCoreBindings();
+      yield* outboxFlush(bg({ ...core.env, CORE: core.quickCore }));
+      expect(core.runs).toEqual([]);
+      expect(core.quickRuns).toEqual([
+        {
+          instanceId: `card-${id}-1`,
+          params: {
+            cardId: id as never,
+            rev: 1,
+            vault: TEAK_USER,
+          },
+        },
+      ]);
+      yield* bg().writing((ctx) =>
+        completeRun(ctx, { instanceId: `card-${id}-1`, status: "complete" })
+      );
+      expect(cardRun()?.state).toBe("done");
+    })
+  );
+
+  it.live("starts a workflow for what a quick run gave back", () =>
+    Effect.gen(function* () {
+      const id = yield* createCard({ content: "Hello", type: "text" });
+      const core = fakeCoreBindings();
+      const env = { ...core.env, CORE: core.quickCore };
+      yield* outboxFlush(bg(env));
+      yield* bg().writing((ctx) =>
+        completeRun(ctx, {
+          error: WORKFLOW_INSTANCE_MISSING,
+          instanceId: `card-${id}-1`,
+          status: "errored",
+        })
+      );
+      yield* outboxFlush(bg(env));
+      expect(core.quickRuns).toHaveLength(1);
+      expect(core.runs).toEqual([
+        {
+          id: `card-${id}-1`,
+          params: { cardId: id, rev: 1, vault: TEAK_USER },
+          workflow: "card-processing",
+        },
+      ]);
+    })
+  );
+
+  it.live("finds a quick run that was lost within two minutes", () =>
+    Effect.gen(function* () {
+      yield* createCard({ content: "Hello", type: "text" });
+      const core = fakeCoreBindings();
+      const env = { ...core.env, CORE: core.quickCore };
+      yield* outboxFlush(bg(env));
+      const due = yield* nextDispatchAt({
+        docs: new VaultDocs(world.writeStores.vault),
+      });
+      expect(due).toBeLessThanOrEqual(now + 2 * 60 * 1000);
+      now += 2 * 60 * 1000;
+      yield* staleRunsReconcile(bg(env));
+      yield* outboxFlush(bg(env));
+      expect(core.runs).toHaveLength(1);
+    })
+  );
+
+  it.live("starts a workflow when a quick run can't be handed over", () =>
+    Effect.gen(function* () {
+      yield* createCard({ content: "Hello", type: "text" });
+      const core = fakeCoreBindings();
+      const refusing = {
+        runCard: () => {
+          throw new Error("overloaded");
+        },
+      } as unknown as CoreOps;
+      yield* outboxFlush(bg({ ...core.env, CORE: refusing }));
+      expect(core.runs).toHaveLength(1);
+      expect(cardRun()?.state).toBe("sent");
+    })
+  );
+
+  it.live("keeps links on workflows, and most of a big batch", () =>
+    Effect.gen(function* () {
+      yield* createCard({ content: "https://example.com", type: "link" });
+      for (let index = 0; index < 12; index += 1) {
+        yield* createCard({ content: `Note ${index}`, type: "text" });
+      }
+      const core = fakeCoreBindings();
+      yield* outboxFlush(bg({ ...core.env, CORE: core.quickCore }));
+      expect(core.quickRuns).toHaveLength(10);
+      expect(core.runs).toHaveLength(3);
     })
   );
 
