@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
+  extensionForMimeType,
   FILE_FORMATS,
   FileFormatValidationError,
   fileUploadErrorCode,
@@ -140,6 +141,13 @@ describe("file format registry", () => {
     expect(file).toMatchObject({ format: { id }, mimeType });
     // The other name of a format never changes what a missing type means.
     expect(mimeTypeForFileName(fileName)).not.toBe(mimeType);
+  });
+
+  test("names a file after its type with a plain extension", () => {
+    expect(extensionForMimeType("application/json")).toBe("json");
+    expect(extensionForMimeType("text/plain")).toBe("txt");
+    expect(extensionForMimeType("text/typescript")).toBe("ts");
+    expect(extensionForMimeType("image/bmp")).toBeUndefined();
   });
 
   test("treats animated GIF files as video-like motion", () => {

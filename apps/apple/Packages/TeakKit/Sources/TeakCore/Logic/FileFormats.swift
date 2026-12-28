@@ -50,10 +50,17 @@ public enum FileFormats {
         return candidates.first { $0.mimeTypes.contains(mimeType) } ?? primary
     }
 
+    /// The format a type belongs to first of all, among those a type alone can mean: `text/plain` is text, not code,
+    /// and only a name can say `theme.css`.
+    private static func byMimeType(_ mimeType: String) -> FileFormat? {
+        let candidates = formats.filter { format in format.suffixes.contains { !$0.contains(".") } }
+        return candidates.first { $0.mimeType == mimeType } ?? candidates.first { $0.mimeTypes.contains(mimeType) }
+    }
+
     /// Whether a type says anything about a file. Systems name types from the file's extension, each in its own way,
     /// so a type no format here has is no reason to doubt the name.
     private static func isTelling(_ mimeType: String) -> Bool {
-        !isGenericMimeType(mimeType) && formats.contains { $0.mimeTypes.contains(mimeType) }
+        !isGenericMimeType(mimeType) && byMimeType(mimeType) != nil
     }
 
     public static func infer(fileName: String, mimeType: String? = nil) -> FileFormat? {
@@ -63,7 +70,7 @@ public enum FileFormats {
             return format.mimeTypes.contains(mime) || !isTelling(mime) ? format : nil
         }
         if isGenericMimeType(mime) { return nil }
-        guard let format = formats.first(where: { $0.mimeTypes.contains(mime) }) else { return nil }
+        guard let format = byMimeType(mime) else { return nil }
         if format.id == "markdown" {
             return FileFormat(id: format.id, cardType: "document", extension: format.extension, kind: format.kind,
                               language: format.language, mimeType: format.mimeType, mimeTypes: format.mimeTypes,

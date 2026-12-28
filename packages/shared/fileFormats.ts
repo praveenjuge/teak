@@ -120,6 +120,53 @@ export const FILE_FORMATS = [
     preview: "source",
   }),
   defineFormat({
+    id: "yaml",
+    suffixes: ["yaml", "yml"],
+    cardType: "document",
+    extension: "yaml",
+    kind: "source",
+    language: "yaml",
+    mimeTypes: [
+      "application/yaml",
+      "application/x-yaml",
+      "text/yaml",
+      "text/x-yaml",
+      "text/plain",
+    ],
+    preview: "source",
+  }),
+  defineFormat({
+    id: "javascript",
+    suffixes: ["js", "mjs", "cjs"],
+    cardType: "document",
+    extension: "js",
+    kind: "source",
+    language: "javascript",
+    mimeTypes: [
+      "text/javascript",
+      "application/javascript",
+      "application/x-javascript",
+      "text/plain",
+    ],
+    preview: "source",
+  }),
+  defineFormat({
+    id: "typescript",
+    suffixes: ["ts", "mts", "cts"],
+    cardType: "document",
+    extension: "ts",
+    kind: "source",
+    language: "typescript",
+    // Browsers call a `.ts` file `video/mp2t`, which no format has.
+    mimeTypes: [
+      "text/typescript",
+      "application/typescript",
+      "application/x-typescript",
+      "text/plain",
+    ],
+    preview: "source",
+  }),
+  defineFormat({
     id: "tsx",
     suffixes: ["tsx"],
     cardType: "document",
@@ -653,8 +700,18 @@ const findFormatByFileName = (
   );
 };
 
-const findFormatByMime = (mimeType: string): FileFormatDefinition | undefined =>
-  FILE_FORMATS.find((definition) => definition.mimeTypes.includes(mimeType));
+/** The formats a type alone can mean: not `theme.css`, which only a name can. */
+const FORMATS_BY_MIME: readonly FileFormatDefinition[] = FILE_FORMATS.filter(
+  ({ suffixes }) => suffixes.some((suffix) => !suffix.includes("."))
+);
+
+/** The format a type belongs to first of all: `text/plain` is text, not code. */
+const findFormatByMime = (
+  mimeType: string,
+  formats = FORMATS_BY_MIME
+): FileFormatDefinition | undefined =>
+  formats.find((definition) => definition.mimeType === mimeType) ??
+  formats.find((definition) => definition.mimeTypes.includes(mimeType));
 
 /**
  * Whether a type says anything about a file. Systems name types from the
@@ -808,13 +865,10 @@ export const extensionForMimeType = (
   if (GENERIC_MIME_TYPES.has(normalized)) {
     return;
   }
-  const named = FILE_FORMATS.filter((definition) =>
-    (definition.suffixes as readonly string[]).includes(definition.extension)
-  );
-  return (
-    named.find((definition) => definition.mimeType === normalized) ??
-    named.find((definition) =>
-      (definition.mimeTypes as readonly string[]).includes(normalized)
+  return findFormatByMime(
+    normalized,
+    FORMATS_BY_MIME.filter(({ extension, suffixes }) =>
+      suffixes.includes(extension)
     )
   )?.extension;
 };

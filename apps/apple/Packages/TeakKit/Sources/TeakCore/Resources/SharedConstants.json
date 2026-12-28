@@ -644,6 +644,66 @@
       ]
     },
     {
+      "id": "yaml",
+      "cardType": "document",
+      "extension": "yaml",
+      "kind": "source",
+      "language": "yaml",
+      "mimeType": "application/yaml",
+      "mimeTypes": [
+        "application/yaml",
+        "application/x-yaml",
+        "text/yaml",
+        "text/x-yaml",
+        "text/plain"
+      ],
+      "preview": "source",
+      "suffixes": [
+        "yaml",
+        "yml"
+      ]
+    },
+    {
+      "id": "javascript",
+      "cardType": "document",
+      "extension": "js",
+      "kind": "source",
+      "language": "javascript",
+      "mimeType": "text/javascript",
+      "mimeTypes": [
+        "text/javascript",
+        "application/javascript",
+        "application/x-javascript",
+        "text/plain"
+      ],
+      "preview": "source",
+      "suffixes": [
+        "js",
+        "mjs",
+        "cjs"
+      ]
+    },
+    {
+      "id": "typescript",
+      "cardType": "document",
+      "extension": "ts",
+      "kind": "source",
+      "language": "typescript",
+      "mimeType": "text/typescript",
+      "mimeTypes": [
+        "text/typescript",
+        "application/typescript",
+        "application/x-typescript",
+        "text/plain"
+      ],
+      "preview": "source",
+      "suffixes": [
+        "ts",
+        "mts",
+        "cts"
+      ]
+    },
+    {
       "id": "tsx",
       "cardType": "document",
       "extension": "tsx",

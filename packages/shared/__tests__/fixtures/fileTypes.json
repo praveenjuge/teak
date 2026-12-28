@@ -90,6 +90,66 @@
       "mimeType": "application/x-unheard-of",
       "format": null,
       "kept": null
+    },
+    {
+      "fileName": "config.yaml",
+      "mimeType": "text/plain",
+      "format": "yaml",
+      "kept": "text/plain"
+    },
+    {
+      "fileName": "config.yml",
+      "mimeType": "application/yaml",
+      "format": "yaml",
+      "kept": "application/yaml"
+    },
+    {
+      "fileName": "config.yaml",
+      "mimeType": "application/x-yaml",
+      "format": "yaml",
+      "kept": "application/x-yaml"
+    },
+    {
+      "fileName": "index.ts",
+      "mimeType": "video/mp2t",
+      "format": "typescript",
+      "kept": "text/typescript"
+    },
+    {
+      "fileName": "index.ts",
+      "mimeType": "text/typescript",
+      "format": "typescript",
+      "kept": "text/typescript"
+    },
+    {
+      "fileName": "index.tsx",
+      "mimeType": "text/typescript",
+      "format": "tsx",
+      "kept": "text/typescript"
+    },
+    {
+      "fileName": "index.js",
+      "mimeType": "text/javascript",
+      "format": "javascript",
+      "kept": "text/javascript"
+    },
+    {
+      "fileName": "tailwind.config.js",
+      "mimeType": "text/javascript",
+      "format": "tailwind-config",
+      "kept": "text/javascript"
+    },
+    {
+      "fileName": "settings.toml",
+      "mimeType": "text/plain",
+      "format": "text",
+      "kept": "text/plain"
+    },
+    {
+      "fileName": "data",
+      "mimeType": "application/json",
+      "format": "json",
+      "kept": "application/json"
     }
   ]
 }
