@@ -96,14 +96,18 @@ export const persistently = <R>(
 
 /**
  * Runs behind the signed-in app for one session, until its Scope closes.
- * `pageToken` is the token the server rendered the page with.
+ * `pageToken` is the token the server rendered the page with. A page the
+ * browser kept has none: the server's own page, on its way, brings it
+ * (`arrivingToken`).
  */
 export const keepSession = Effect.fnUntraced(function* ({
+  arrivingToken,
   pageToken,
   sessionId,
   userId,
 }: {
-  pageToken: string;
+  arrivingToken?: Effect.Effect<string | null>;
+  pageToken: string | null;
   sessionId: string;
   userId: string;
 }) {
@@ -115,7 +119,8 @@ export const keepSession = Effect.fnUntraced(function* ({
   const update = (changes: Partial<PageSession>) =>
     Effect.sync(() => change(changes));
 
-  let token: string | null = pageToken;
+  let token = pageToken;
+  let arriving = arrivingToken;
   /** The token the app API was last given. */
   let handedOut: string | null = null;
   /** This device's clock minus WorkOS's (seconds), once a renewal shows it. */
@@ -137,7 +142,9 @@ export const keepSession = Effect.fnUntraced(function* ({
 
   const renewOnce = Effect.gen(function* () {
     const askedAt = yield* now;
-    const fresh = yield* askForToken;
+    const brought = arriving ? yield* arriving : null;
+    arriving = undefined;
+    const fresh = brought ?? (yield* askForToken);
     const { iat, sub } = (fresh === null ? null : claimsOf(fresh)) ?? {};
     if (iat !== undefined) {
       clockOffset = askedAt - iat;
@@ -191,7 +198,7 @@ export const keepSession = Effect.fnUntraced(function* ({
   // The server checked the page's token moments ago, so the first reads use
   // it even when this device's clock says it's over.
   const first = Effect.suspend(() =>
-    handedOut === null && token === pageToken
+    handedOut === null && pageToken !== null && token === pageToken
       ? Effect.succeed(pageToken)
       : current
   );

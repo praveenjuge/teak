@@ -6,6 +6,18 @@ import {
   APP_ASSETS_MESSAGE,
 } from "./appAssets";
 import {
+  APP_PAGE_PATH,
+  APP_PAGES_CACHE,
+  APP_PAGES_LIMIT,
+  APP_PAGES_MAX_AGE_MS,
+  APP_SESSION_PATH,
+  FORGET_PAGES_MESSAGE,
+  FRESH_PAGE_HEADER,
+  KEEP_PAGE_MESSAGE,
+  PAGE_GONE_STATUS,
+  TOKEN_SCRIPT,
+} from "./appPages";
+import {
   SHARE_ACTION_PATH,
   SHARE_CACHE,
   SHARE_ENCODED_BUDGET,
@@ -19,7 +31,7 @@ import {
 } from "./sharedContent";
 
 /**
- * The service worker's source, served at `/app/sw.js`. It has two jobs:
+ * The service worker's source, served at `/app/sw.js`. It has three jobs:
  *
  * - Shares: take a POST from the system share sheet to `/app/share`, keep
  *   its files in Cache Storage, and send the app to the library with the
@@ -31,7 +43,12 @@ import {
  *   code from disk, which outlasts the browser's HTTP cache, and older
  *   files stay there for a tab still running the previous deploy.
  *
- * Pages themselves always come from the network; there is no offline page.
+ * - Library pages: it keeps the last few the server sent, without their access
+ *   token, and shows one at once on the next visit while it asks the server for
+ *   the page again. The app then takes the server's answers and its token from
+ *   that same response (lib/savedPage.ts). A reload always waits for the
+ *   server, as does any other page. Signing in or out, and a page the server
+ *   answers with a redirect, delete all of them.
  */
 export const shareWorkerSource = `"use strict";
 const CACHE = ${JSON.stringify(SHARE_CACHE)};
@@ -44,6 +61,14 @@ const ASSETS = ${JSON.stringify(APP_ASSETS_CACHE)};
 const ASSETS_PATH = ${JSON.stringify(`${APP_BASE_PATH}/assets/`)};
 const ASSETS_LIMIT = ${APP_ASSETS_LIMIT};
 const ASSETS_MESSAGE = ${JSON.stringify(APP_ASSETS_MESSAGE)};
+
+const PAGES = ${JSON.stringify(APP_PAGES_CACHE)};
+const PAGES_LIMIT = ${APP_PAGES_LIMIT};
+const PAGES_MAX_AGE = ${APP_PAGES_MAX_AGE_MS};
+const PAGE_PATH = ${APP_PAGE_PATH};
+const SESSION_PATH = ${APP_SESSION_PATH};
+const TOKEN_SCRIPT = ${JSON.stringify(TOKEN_SCRIPT)};
+const KEPT_AT = "x-teak-kept-at";
 
 const prune = async () => {
   const cache = await caches.open(CACHE);
@@ -125,10 +150,10 @@ const keep = async (files) => {
 const isAsset = (url) =>
   url.origin === self.location.origin && url.pathname.startsWith(ASSETS_PATH);
 
-// Drops the oldest files once there are more than ASSETS_LIMIT.
-const trim = async (cache) => {
+// Drops the oldest entries once there are more than \`limit\`.
+const trim = async (cache, limit) => {
   const keys = await cache.keys();
-  for (const request of keys.slice(0, Math.max(0, keys.length - ASSETS_LIMIT))) {
+  for (const request of keys.slice(0, Math.max(0, keys.length - limit))) {
     await cache.delete(request);
   }
 };
@@ -136,7 +161,7 @@ const trim = async (cache) => {
 const keepAsset = async (cache, request, response) => {
   if (!response.ok || response.type !== "basic") return;
   await cache.put(request, response);
-  await trim(cache);
+  await trim(cache, ASSETS_LIMIT);
 };
 
 const asset = async (request) => {
@@ -163,8 +188,123 @@ const keepLoaded = async (urls) => {
   }
 };
 
+// Goes up whenever the pages are deleted, so one still arriving isn't kept.
+let pagesEpoch = 0;
+const forgetPages = async () => {
+  pagesEpoch += 1;
+  await caches.delete(PAGES);
+};
+
+const pageKey = (url) => url.origin + url.pathname.replace(/\\/$/, "");
+const filesOf = (html) => [...new Set(
+  [...html.matchAll(/ (?:href|src)="([^"]+)"/g)]
+    .map(([, href]) => new URL(href, self.location.origin))
+    .filter(isAsset)
+    .map((url) => url.href)
+)];
+
+// Keeps a page the server sent whole and with its cards.
+const keepPage = async (url, response, html, epoch) => {
+  const files = filesOf(html);
+  const whole = html.endsWith("</html>") && html.includes('"listLibraryCards"') &&
+    (!html.includes('"pending":true') || html.includes('id="screen"'));
+  if (!whole || !files.some((href) => href.endsWith(".js"))) return;
+  await keepLoaded(files);
+  const token = html.indexOf(TOKEN_SCRIPT);
+  if (token < 0) return;
+  const end = html.indexOf("</script>", token) + "</script>".length;
+  const headers = new Headers(response.headers);
+  headers.delete("content-encoding");
+  headers.delete("content-length");
+  headers.set(KEPT_AT, String(Date.now()));
+  const cache = await caches.open(PAGES);
+  if (epoch !== pagesEpoch) return;
+  await cache.delete(pageKey(url));
+  await cache.put(pageKey(url), new Response(html.slice(0, token) + html.slice(end), { headers }));
+  await trim(cache, PAGES_LIMIT);
+};
+
+// The page this browser kept, if it can open with no help from the network.
+const keptPage = async (url) => {
+  const page = await (await caches.open(PAGES)).match(pageKey(url));
+  if (!page || !(Date.now() - Number(page.headers.get(KEPT_AT)) < PAGES_MAX_AGE)) return;
+  const assets = await caches.open(ASSETS);
+  const files = await Promise.all(
+    filesOf(await page.clone().text()).map((href) => assets.match(href))
+  );
+  return files.every(Boolean) ? page : undefined;
+};
+
+// The server's page as text, kept for the next visit; no text is a redirect.
+const freshPage = async (url, request, wait) => {
+  const epoch = pagesEpoch;
+  const response = await fetch(request);
+  if (response.type === "opaqueredirect") {
+    await forgetPages();
+    return {};
+  }
+  if (!response.ok) throw new Error("page " + response.status);
+  const html = await response.text();
+  wait(keepPage(url, response, html, epoch).catch(() => undefined));
+  return { html };
+};
+const pageRequest = (url) =>
+  new Request(url.href, { credentials: "same-origin", headers: { accept: "text/html" }, redirect: "manual" });
+
+// The server's answers to page loads that a kept page covered, by the tab.
+const arriving = new Map();
+
+const page = async (event, url) => {
+  const wait = (work) => event.waitUntil(work);
+  const reloads = event.request.isReloadNavigation || event.request.cache !== "default";
+  const kept = await keptPage(url).catch(() => undefined);
+  if (kept && !reloads) {
+    const fresh = freshPage(url, event.request, wait);
+    arriving.set(event.resultingClientId, fresh);
+    wait(fresh.catch(() => undefined));
+    return kept;
+  }
+  const epoch = pagesEpoch;
+  try {
+    const response = await fetch(event.request);
+    if (response.type === "opaqueredirect") await forgetPages();
+    else if (response.ok) {
+      const copy = response.clone();
+      wait(copy.text().then((html) => keepPage(url, copy, html, epoch)).catch(() => undefined));
+    }
+    return response;
+  } catch (error) {
+    if (kept) return kept;
+    throw error;
+  }
+};
+
+const answerFresh = async (event, url) => {
+  const held = arriving.get(event.clientId);
+  arriving.delete(event.clientId);
+  const { html } = await (held ?? freshPage(url, pageRequest(url), (work) => event.waitUntil(work)));
+  return html === undefined
+    ? new Response(null, { status: ${PAGE_GONE_STATUS} })
+    : new Response(html, { headers: { "content-type": "text/html; charset=utf-8" } });
+};
+
 self.addEventListener("message", (event) => {
   const data = event.data;
+  if (data?.type === ${JSON.stringify(FORGET_PAGES_MESSAGE)}) {
+    event.waitUntil(forgetPages());
+    return;
+  }
+  if (data?.type === ${JSON.stringify(KEEP_PAGE_MESSAGE)}) {
+    const url = new URL(String(data.path), self.location.origin);
+    if (url.origin === self.location.origin && PAGE_PATH.test(url.pathname)) {
+      const work = [];
+      event.waitUntil(
+        freshPage(url, pageRequest(url), (keeping) => work.push(keeping))
+          .then(() => Promise.all(work)).catch(() => undefined)
+      );
+    }
+    return;
+  }
   if (data?.type !== ASSETS_MESSAGE || !Array.isArray(data.urls)) return;
   // A page opened just as the worker activated is missed by the claim below,
   // and nothing would claim it again until its next load.
@@ -184,6 +324,17 @@ self.addEventListener("fetch", (event) => {
   if (event.request.method === "GET" && isAsset(url)) {
     event.respondWith(asset(event.request).catch(() => fetch(event.request)));
     return;
+  }
+  if (event.request.method === "GET" && url.origin === self.location.origin) {
+    if (event.request.headers.has(${JSON.stringify(FRESH_PAGE_HEADER)})) {
+      event.respondWith(answerFresh(event, url));
+      return;
+    }
+    if (event.request.mode === "navigate") {
+      if (SESSION_PATH.test(url.pathname)) event.waitUntil(forgetPages());
+      else if (PAGE_PATH.test(url.pathname) && !url.search) event.respondWith(page(event, url));
+      return;
+    }
   }
   if (event.request.method !== "POST" || url.origin !== self.location.origin || url.pathname !== ${JSON.stringify(SHARE_ACTION_PATH)}) return;
   event.respondWith(share(event.request).catch(() =>

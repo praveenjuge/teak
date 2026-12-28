@@ -16,14 +16,16 @@ import {
   readPage,
   readScreen,
   readShell,
+  readToken,
   type ScreenData,
 } from "@/lib/pageData";
 import { routerAtom } from "@/lib/routerAtom";
-import { listen } from "@/lib/scoped";
+import { openKeptPage } from "@/lib/savedPage";
+import { heard, listen } from "@/lib/scoped";
 import { SCREEN_ARRIVED, screenPendingAtom } from "@/lib/screenArrival";
 import { App } from "./App";
 import { loadPage } from "./pages";
-import { appServices } from "./services";
+import { appServices, type SessionTokens } from "./services";
 
 const element = (id: string) => document.getElementById(id);
 
@@ -64,7 +66,22 @@ export const start = Effect.gen(function* () {
   }
   const store = yield* makeAppStore();
   yield* followAppStore(store);
-  store.hydrate(page.entries);
+  const token = readToken();
+  let tokens: SessionTokens = { pageToken: token ?? null };
+  if (token === undefined) {
+    // A page this browser kept, which comes whole from its disk.
+    if (document.readyState === "loading") {
+      yield* heard(document, "DOMContentLoaded");
+    }
+    const arrivingToken = yield* openKeptPage(store, page, [
+      ...page.entries,
+      ...(arrivedScreen()?.entries ?? []),
+    ]);
+    yield* Effect.forkScoped(arrivingToken);
+    tokens = { arrivingToken, pageToken: null };
+  } else {
+    store.hydrate(page.entries);
+  }
   openSession(store, page.session);
   const routing = yield* Layer.build(
     BrowserRouter.layer({
@@ -115,7 +132,7 @@ export const start = Effect.gen(function* () {
       yield* Effect.forkScoped(showToastsIn(toasts));
     }
     yield* root.adopted;
-    yield* appServices(router, page.session);
+    yield* appServices(router, page.session, tokens);
     // The page's buttons show before they work; this marks the moment they
     // do, which end-to-end tests wait for before clicking.
     document.documentElement.dataset.hydrated = "";

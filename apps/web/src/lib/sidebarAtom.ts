@@ -1,5 +1,6 @@
 import { Effect } from "effect";
 import * as Atom from "effect/reactivity/Atom";
+import { forgetKeptPages } from "./share/forgetPages";
 import {
   clampSidebarWidth,
   SIDEBAR_COOKIE_NAME,
@@ -27,10 +28,13 @@ export const sidebarAtom = Atom.make<SidebarLayout | null>(null).pipe(
 );
 
 const keep = (name: string, value: boolean | number) =>
-  Effect.sync(() => {
-    // eslint-disable-next-line unicorn/no-document-cookie -- the Cookie Store API is missing in older Safari
-    document.cookie = `${name}=${value}; path=/; max-age=${COOKIE_MAX_AGE}`;
-  });
+  Effect.andThen(
+    Effect.sync(() => {
+      // eslint-disable-next-line unicorn/no-document-cookie -- the Cookie Store API is missing in older Safari
+      document.cookie = `${name}=${value}; path=/; max-age=${COOKIE_MAX_AGE}`;
+    }),
+    forgetKeptPages
+  );
 
 export const changeSidebar = (change: Partial<SidebarLayout>) =>
   Atom.update(sidebarAtom, (now) => (now ? { ...now, ...change } : now));

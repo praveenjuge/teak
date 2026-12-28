@@ -92,7 +92,9 @@ const seenAtom = Atom.readable((get) => {
 export const authGateAtom = Atom.make((get): AuthGate => {
   const seen = get(seenAtom);
   const { bootstrap, openEarly, owner, phase, profile } = seen;
-  const tokenFailed = get(sessionAtom).failed && phase !== "ready";
+  // A library already open, from a page this browser kept, stays open.
+  const tokenFailed =
+    get(sessionAtom).failed && phase !== "ready" && !openEarly;
   if (get(bootstrapFailedAtom) || tokenFailed) {
     return { retry: "renew", state: "unavailable" };
   }

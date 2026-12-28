@@ -17,6 +17,7 @@ import { localeAtom } from "./localeAtom";
 import { setPostHogPersonProperties } from "./posthog-client";
 import { accountQueries } from "./queries/account";
 import { locationAtom } from "./routerAtom";
+import { forgetKeptPages } from "./share/forgetPages";
 
 class MessagesUnavailable extends Data.TaggedError("MessagesUnavailable")<{
   readonly cause: unknown;
@@ -41,7 +42,10 @@ const speak = (locale: UiLocale) =>
 
 /** Shows the app in a language, and keeps it for the next page load. */
 export const showLanguage = (locale: UiLocale) =>
-  Effect.tap(speak(locale), () => Effect.sync(() => writeLocaleCookie(locale)));
+  speak(locale).pipe(
+    Effect.tap(() => Effect.sync(() => writeLocaleCookie(locale))),
+    Effect.tap(() => forgetKeptPages)
+  );
 
 /** `?__locale=` shows the pseudo language, outside production. */
 export const followPseudoLanguage = Atom.toStream(locationAtom).pipe(

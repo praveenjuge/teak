@@ -446,6 +446,17 @@ it.live(
     })
 );
 
+it.live("a library open before its token stays open without one", () =>
+  Effect.gen(function* () {
+    transport = yield* Effect.promise(() => createAppTransport());
+    transport.seed("getMe", me(profile));
+    yield* mount("checking");
+    yield* act(() => setSession({ failed: true }));
+
+    expect(text()).toContain("Vault open");
+  })
+);
+
 it.live("offers a retry when no token arrives before the vault opens", () =>
   Effect.gen(function* () {
     transport = yield* Effect.promise(() => createAppTransport());
@@ -462,7 +473,6 @@ it.live("offers a retry when no token arrives before the vault opens", () =>
 it.live("opens the vault once Try again gets a new token", () =>
   Effect.gen(function* () {
     transport = yield* Effect.promise(() => createAppTransport());
-    transport.seed("getMe", me(profile));
     yield* mount("checking");
     // As `lib/accessToken.ts` does: the first try gets none, the second one.
     let tries = 0;
@@ -481,6 +491,7 @@ it.live("opens the vault once Try again gets a new token", () =>
 
     yield* act(() => button("Try again").click());
     expect(tries).toBe(2);
+    yield* act(() => transport.reply("getMe", me(profile)));
     expect(text()).toContain("Vault open");
   })
 );

@@ -5,6 +5,7 @@ import { clearLibrarySnapshot } from "./librarySnapshot";
 import { clearLocaleCookie } from "./locale";
 import { deleteLocalLibraries } from "./localLibrary/reader";
 import { resetPostHogUser } from "./posthog-client";
+import { endKeptPages } from "./share/forgetPages";
 
 const endSession = Effect.suspend(() =>
   HttpClient.post(SIGN_OUT_PATH).pipe(
@@ -21,6 +22,7 @@ const endSession = Effect.suspend(() =>
 export const signOut: Effect.Effect<void, unknown> = Effect.gen(function* () {
   resetPostHogUser();
   yield* clearLibrarySnapshot;
+  yield* endKeptPages;
   // Cards kept in this browser leave with the person.
   yield* deleteLocalLibraries;
   // The next account on this browser starts from its own language.

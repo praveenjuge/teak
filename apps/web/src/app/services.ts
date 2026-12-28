@@ -11,6 +11,7 @@ import { followPseudoLanguage } from "@/lib/followLanguage";
 import { followSidebar } from "@/lib/followSidebar";
 import type { AppSession } from "@/lib/pageData";
 import { locationAtom } from "@/lib/routerAtom";
+import { keepPageKept } from "@/lib/savedPage";
 import { keepShareWorker } from "@/lib/share/registerShareWorker";
 import { followTheme } from "@/lib/themePreference";
 
@@ -30,20 +31,28 @@ const approachPages = (router: Router.Router) =>
     Effect.forkScoped
   );
 
+/** Where the session's first access token comes from. */
+export type SessionTokens = Pick<
+  Parameters<typeof keepSession>[0],
+  "arrivingToken" | "pageToken"
+>;
+
 /** What runs behind the pages for as long as the app is open. */
 export const appServices = (
   router: Router.Router,
-  { accessToken, sessionId, userId }: AppSession
+  { sessionId, userId }: AppSession,
+  tokens: SessionTokens
 ) =>
   Effect.all(
     [
-      keepSession({ pageToken: accessToken, sessionId, userId }),
+      keepSession({ ...tokens, sessionId, userId }),
       runAuthGate(userId),
       approachPages(router),
       followPseudoLanguage,
       followSidebar,
       followTheme,
       keepShareWorker,
+      keepPageKept,
       during(frameOpenAtom, (open) =>
         open ? Effect.andThen(addCardServices, shortcutServices) : Effect.void
       ),

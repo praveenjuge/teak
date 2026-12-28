@@ -117,6 +117,20 @@ User docs: [Features → Install the web app](../../../../apps/docs/content/docs
 - Wait for `navigator.serviceWorker.controller` before posting a share.
 - A form posted to `/share` from another origin still hits the worker.
 
+## Opening from the browser's own copy
+
+The service worker shows the library page it kept at once, then takes the server's (`apps/web/src/lib/share/shareWorker.ts`, `savedPage.ts`).
+
+- `web-saved-page-open`, `web-saved-page-offline`, `web-saved-page-sign-out`
+
+**Reach it:** open `<web>/`, close the tab, and open it again.
+
+**Proved by** `bunx e2e run src/web/saved-page.e2e.ts` from `e2e`.
+
+- A page from the browser has no `#token` element; the server's has one. A reload always asks the server.
+- The first visit only starts the worker, so open the library twice before looking for a kept page.
+- Offline, the library must still show its cards. Signing out must leave no `teak-app-pages-v1` in `caches.keys()`.
+
 ## Errors and resilience
 
 User docs: [Features → Saving while offline or when a save fails](../../../../apps/docs/content/docs/features.mdx#saving-while-offline-or-when-a-save-fails).

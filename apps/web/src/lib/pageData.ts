@@ -25,7 +25,10 @@ const State = Schema.declare((value: unknown): value is RenderedState =>
 
 /** What the server knows of the person it renders a page for. */
 export const AppSession = Schema.Struct({
-  /** Covers the page's first reads; `lib/accessToken.ts` renews it. */
+  /**
+   * Covers the page's first reads; `lib/accessToken.ts` renews it. The page
+   * carries it apart (`readToken`), and one the browser kept has none.
+   */
   accessToken: Schema.String,
   locale: Schema.Literals([...SUPPORTED_LOCALES, PSEUDO_LOCALE]),
   /**
@@ -66,9 +69,11 @@ export type ScreenData = typeof ScreenData.Type;
 /** What a script of the page says, if it is there yet. */
 const reader = <A>(id: string, schema: Schema.Codec<A, unknown>) => {
   const decode = Schema.decodeUnknownOption(Schema.fromJsonString(schema));
-  return () =>
-    Option.getOrUndefined(decode(document.getElementById(id)?.textContent));
+  return (from: Document = document) =>
+    Option.getOrUndefined(decode(from.getElementById(id)?.textContent));
 };
 export const readPage = reader("page", PageData);
 export const readShell = reader("state", State);
 export const readScreen = reader("screen", ScreenData);
+/** The page's access token, or none in a page the browser kept. */
+export const readToken = reader("token", Schema.String);

@@ -869,13 +869,51 @@ export class AppStore {
         continue;
       }
       entry.updatedAt = updatedAt;
-      entry.state = {
-        fetchingNextPage: false,
-        result: AsyncResult.success(data),
-      };
+      entry.state = hydrated(data);
     }
   }
+
+  /**
+   * As `hydrate`, for a page this browser kept: nothing reads its answers
+   * again until the server's page is here. That page's answers then take their
+   * place through the function this gives, and what a person changed
+   * meanwhile, or the page lacks, is read again. No page (`null`) reads all of
+   * them again.
+   */
+  hydrateKept(
+    entries: readonly DehydratedEntry[]
+  ): (fresh: readonly DehydratedEntry[] | null) => void {
+    const kept = new Map(
+      entries.map(({ data, queryKey }) => {
+        const entry = this.entry(queryKey);
+        entry.updatedAt = this.now();
+        entry.state = hydrated(data);
+        return [entry, entry.state] as const;
+      })
+    );
+    return (fresh) => {
+      for (const { data, queryKey } of fresh ?? []) {
+        const entry = this.entry(queryKey);
+        if (entry.state !== (kept.get(entry) ?? INITIAL)) {
+          continue;
+        }
+        kept.delete(entry);
+        entry.updatedAt = this.now();
+        entry.state = hydrated(
+          replaceEqualDeep(dataOf(entry.state.result), data)
+        );
+      }
+      for (const entry of kept.keys()) {
+        this.readAgain(entry);
+      }
+    };
+  }
 }
+
+const hydrated = (data: unknown): QueryState => ({
+  fetchingNextPage: false,
+  result: AsyncResult.success(data),
+});
 
 const markStale = (entry: Entry) => {
   entry.updatedAt = 0;

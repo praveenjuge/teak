@@ -5,6 +5,7 @@ import { APP_BACKGROUND_COLOR } from "@/lib/appTheme";
 import type { PageData, ScreenData } from "@/lib/pageData";
 import { filesOrigin } from "@/lib/public-env";
 import { SCREEN_ARRIVED } from "@/lib/screenArrival";
+import { TOKEN_SCRIPT } from "@/lib/share/appPages";
 import { THEME_FROM_STORAGE } from "@/lib/theme";
 import alloFont from "@/styles/fonts/Allo-latin.woff2?url";
 import appCss from "@/styles/globals.css?url";
@@ -117,7 +118,7 @@ export const pageDocument = (
     readonly scripts: readonly string[];
   }
 ): readonly [start: string, end: string] => {
-  const template = `<!doctype html><html><head>${headTags([...new Set([entry, ...scripts])], nonce)}</head><body class='caret-primary accent-primary selection:bg-primary selection:text-primary-foreground touch-manipulation font-sans font-features-["ss01"] text-sm antialiased [text-rendering:optimizeLegibility]'><div class="contents" id="app"><!--app-html--></div><div aria-live="polite" class="contents" id="toasts"></div>${json("page", data)}${TAIL}`;
+  const template = `<!doctype html><html><head>${headTags([...new Set([entry, ...scripts])], nonce)}</head><body class='caret-primary accent-primary selection:bg-primary selection:text-primary-foreground touch-manipulation font-sans font-features-["ss01"] text-sm antialiased [text-rendering:optimizeLegibility]'><div class="contents" id="app"><!--app-html--></div><div aria-live="polite" class="contents" id="toasts"></div>${json("page", { ...data, session: { ...data.session, accessToken: "" } })}${TOKEN_SCRIPT}${HtmlServer.serializeState(data.session.accessToken as never)}</script>${TAIL}`;
   const page = HtmlServer.document(template, rendered, { nonce });
   // Last, so the app and its state are there when it runs, and `async`, so it
   // doesn't wait for the rest of a page that still streams.
