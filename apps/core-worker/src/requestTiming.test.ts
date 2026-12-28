@@ -117,7 +117,7 @@ describe("request timing", () => {
   it.live("sends a failed request's error code, and leaves its body", () =>
     Effect.gen(function* () {
       const answer = yield* time(
-        "/v1/cards/abc",
+        "/v1/cards/secret-card",
         Response.json({ code: "NOT_FOUND", error: "x" }, { status: 404 }),
         { coldStart: true, note: (ctx) => noteCaller(ctx, "api") }
       );
@@ -126,7 +126,7 @@ describe("request timing", () => {
         outcome: "error",
         route: "getCard",
       });
-      expect(JSON.stringify(sent)).not.toContain("abc");
+      expect(JSON.stringify(sent)).not.toContain("secret-card");
       expect(yield* Effect.promise(() => answer.json())).toMatchObject({
         code: "NOT_FOUND",
       });
