@@ -11,6 +11,7 @@ import {
   Highlighter,
   MessageSquareText,
   Play,
+  Quote,
 } from "vadivam";
 import { Icon } from "@/components/ui/Icon";
 import { Refreshed } from "../media/freshMedia";
@@ -231,7 +232,7 @@ const note = (
 
 const quote = (h: H, { body, source }: Body<"Quote">) =>
   h.figure.class(CARD_TILE, "tile-quote").children(
-    h.span.attr("aria-hidden", "true").class("tile-quote-mark").children("“"),
+    Icon(h, Quote, { class: "tile-quote-mark" }),
     h.blockquote
       .attr("dir", "auto")
       .class(
@@ -346,7 +347,7 @@ const footer = (h: H) =>
 
 const footerText = (h: H, title: string, detail: string | null) => [
   h.p.attr("dir", "auto").class("tile-footer-text").children(title),
-  detail && h.span.class("fine-print tabular no-shrink").children(detail),
+  detail && h.span.class("muted tabular no-shrink").children(detail),
 ];
 
 const FALLBACK_PREVIEW = "tile-fallback";

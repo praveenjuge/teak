@@ -1,5 +1,6 @@
 import { Effect } from "effect";
 import { runSpec } from "../effect/suite";
+import { answer } from "../helpers/answers";
 import { gotoApp } from "../helpers/app";
 import type { Browser } from "../helpers/test";
 import { describe } from "../helpers/test";
@@ -106,6 +107,93 @@ describe("Card tiles", () => {
         expect(yield* Effect.promise(() => hexOpacity())).toBe("0");
         yield* Effect.promise(() => swatch.hover());
         yield* Effect.promise(() => expect.poll(hexOpacity).toBe("0.8"));
+      })
+    ));
+
+  test("every word in the grid is the same size", ({
+    browser,
+    library,
+    screen,
+    webAccount: _signedIn,
+  }) =>
+    runSpec(
+      Effect.gen(function* () {
+        const sourceUrl = "https://example.com/page";
+        for (const content of [
+          "Short note",
+          "# A heading\n\nWords under it.",
+          "- [ ] Oat milk\n- [x] Lemons",
+          "A long note that runs on past the eighty letters a short one may have, so it is set as a paragraph.",
+        ]) {
+          yield* library.create(content, { sourceUrl });
+        }
+        yield* library.create("Less, but better.", {
+          cardType: "quote",
+          sourceUrl,
+        });
+        // What the local stack's links don't have: a price, a missing picture
+        // and the passage a search found. The page keeps its own copy of the
+        // library from this feed, and shows it from the next list on.
+        yield* answer(browser, "GET", "/v1/cards/changes*", (body) => ({
+          ...body,
+          items: (body.items as { type: string }[]).map((card) =>
+            card.type === "link"
+              ? {
+                  ...card,
+                  highlightMatch: {
+                    field: "quote",
+                    highlightId: "highlight",
+                    matchEnd: 8,
+                    matchStart: 4,
+                    text: "The word it found",
+                  },
+                  linkPreviewImageUrl: null,
+                  linkPrice: { amount: 12, currency: "USD" },
+                  screenshotUrl: null,
+                }
+              : card
+          ),
+        }));
+        yield* gotoApp(browser, "/favorites");
+        yield* Effect.promise(() =>
+          screen.getByRole("link", "Everything").click()
+        );
+
+        const grid = browser.locator('[data-slot="card-grid"]');
+        for (const text of ["Oat milk", "Less, but better.", "0:17", "PDF"]) {
+          yield* Effect.promise(() =>
+            expect(grid.getByText(text, { exact: true }).first()).toBeVisible({
+              timeout: 30_000,
+            })
+          );
+        }
+        for (const text of ["example.com", "$12", "The word it found"]) {
+          yield* Effect.promise(() =>
+            expect(grid.getByText(text, { exact: false }).first()).toBeVisible()
+          );
+        }
+
+        const sizes = yield* Effect.promise(() =>
+          browser.evaluate(() => {
+            const found: Record<string, string[]> = {};
+            for (const element of document.querySelectorAll(
+              '[data-slot="card-grid"] *'
+            )) {
+              const text = [...element.childNodes]
+                .filter((node) => node.nodeType === Node.TEXT_NODE)
+                .map((node) => node.textContent?.trim())
+                .join("");
+              if (text) {
+                const { fontSize } = getComputedStyle(element);
+                found[fontSize] = [...(found[fontSize] ?? []), text];
+              }
+            }
+            return found;
+          })
+        );
+        const { "14px": right, ...others } = sizes;
+        expect(others).toEqual({});
+        expect(right.length).toBeGreaterThan(15);
       })
     ));
 });
