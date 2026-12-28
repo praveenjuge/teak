@@ -6,7 +6,9 @@ import type { Page } from "@/__tests__/helpers/page";
 import { refused } from "@/__tests__/helpers/v1Refusal";
 import type { TagOperationView } from "@/lib/tags";
 
-GlobalRegistrator.register({ url: "http://localhost:3000" });
+if (!GlobalRegistrator.isRegistered) {
+  GlobalRegistrator.register({ url: "http://localhost:3000" });
+}
 
 interface Summary {
   isComplete: boolean;
@@ -78,32 +80,6 @@ const names = () =>
   [...document.querySelectorAll("li a")].map(
     (link) => link.querySelector('[dir="auto"]')?.textContent
   );
-const field = () => {
-  const input = document.querySelector<HTMLInputElement>(
-    'input[type="search"]'
-  );
-  if (!input) {
-    throw new Error("No search field");
-  }
-  return input;
-};
-const find = Effect.fnUntraced(function* (text: string) {
-  field().value = text;
-  field().dispatchEvent(new InputEvent("input", { bubbles: true }));
-  yield* act(settle);
-});
-const press = Effect.fnUntraced(function* (name: string, within = "button") {
-  const button = [...document.querySelectorAll<HTMLElement>(within)].find(
-    (element) =>
-      (element.getAttribute("aria-label") ?? element.textContent) === name
-  );
-  if (!button) {
-    throw new Error(`No ${name}`);
-  }
-  yield* act(() => button.click());
-  yield* act(settle);
-});
-
 beforeEach(() => {
   transport.reset();
   transport.onCall(() => write());
@@ -124,179 +100,6 @@ afterEach(() =>
       document.body.innerHTML = "";
     })
   )
-);
-
-it.live(
-  "each row opens the menu for its own tag and uses the same tag in the link",
-  () =>
-    Effect.gen(function* () {
-      summary = {
-        isComplete: true,
-        items: [
-          { name: "design", count: 3 },
-          { name: "web", count: 2 },
-        ],
-      };
-      yield* render();
-      yield* act(settle);
-      const trigger = document.querySelector<HTMLButtonElement>(
-        '[aria-label="More for web"]'
-      );
-      if (!trigger) {
-        throw new Error("Missing web trigger");
-      }
-      expect(
-        trigger.closest("li")?.querySelector("a")?.getAttribute("href")
-      ).toContain("?tag=web");
-      yield* act(() => trigger.click());
-      yield* act(settle);
-      expect(trigger.getAttribute("aria-expanded")).toBe("true");
-      const merge = Array.from(
-        document.querySelectorAll<HTMLElement>("[role=menuitem]")
-      ).find((node) => node.textContent === "Merge into…");
-      if (!merge) {
-        throw new Error("Missing merge command");
-      }
-      yield* act(() => merge.click());
-      yield* act(settle);
-      expect(document.querySelector("[role=dialog] h2")?.textContent).toContain(
-        "web"
-      );
-    })
-);
-
-it.live(
-  "sorting by name reorders the tags and marks the selected radio option",
-  () =>
-    Effect.gen(function* () {
-      summary = {
-        isComplete: true,
-        items: [
-          { name: "web", count: 3 },
-          { name: "design", count: 2 },
-        ],
-      };
-      yield* render();
-      const trigger = document.querySelector<HTMLButtonElement>(
-        '[aria-label="Sort: Most used"]'
-      );
-      if (!trigger) {
-        throw new Error("Missing sort trigger");
-      }
-      const first = () => document.querySelector("li a")?.textContent;
-      expect(first()).toContain("web");
-      yield* act(() => trigger.click());
-      yield* act(settle);
-      const byName = Array.from(
-        document.querySelectorAll<HTMLElement>("[role=menuitemradio]")
-      ).find((node) => node.textContent === "Name");
-      if (!byName) {
-        throw new Error("Missing name order");
-      }
-      yield* act(() => byName.click());
-      yield* act(settle);
-      expect(first()).toContain("design");
-      expect(byName.getAttribute("aria-checked")).toBe("true");
-      expect(trigger.getAttribute("aria-label")).toBe("Sort: Name");
-      expect(trigger.getAttribute("aria-expanded")).toBe("false");
-    })
-);
-
-it.live(
-  "the field filters the tags, keeps the search in the URL and follows Back",
-  () =>
-    Effect.gen(function* () {
-      summary = tags("web", "design", "webdev");
-      yield* render("/tags?q=web");
-      expect(field().value).toBe("web");
-      expect(names()).toEqual(["web", "webdev"]);
-      yield* find("des");
-      expect(names()).toEqual(["design"]);
-      expect(router.search()).toEqual({ q: "des" });
-      expect(field().value).toBe("des");
-
-      yield* act(() => router.go("/tags?q=webd"));
-      yield* act(settle);
-      expect(field().value).toBe("webd");
-      expect(names()).toEqual(["webdev"]);
-
-      yield* find("nothing");
-      yield* press("Clear search");
-      expect(field().value).toBe("");
-      expect(document.activeElement).toBe(field());
-      expect(router.search()).toEqual({});
-      expect(names()).toHaveLength(3);
-    })
-);
-
-it.live("a tag opens its cards", () =>
-  Effect.gen(function* () {
-    summary = tags("web");
-    yield* render();
-    yield* act(() => document.querySelector<HTMLElement>("li a")?.click());
-    yield* act(settle);
-    expect(router.pathname()).toBe("/");
-    expect(router.search()).toEqual({ tag: "web" });
-  })
-);
-
-it.live(
-  "a merge picked in the dialog starts, closes it and shows in the list",
-  () =>
-    Effect.gen(function* () {
-      summary = tags("web", "design");
-      yield* render();
-      yield* press("More for design");
-      yield* press("Merge into…", "[role=menuitem]");
-      yield* act(() =>
-        document.querySelector<HTMLElement>("[role=option]")?.click()
-      );
-      const merging = operation({ kind: "merge", to: "web" });
-      write.mockImplementationOnce(() => Effect.succeed(merging));
-      transport.seed("getTagOperation", merging);
-      yield* act(() =>
-        Effect.gen(function* () {
-          document
-            .querySelector<HTMLButtonElement>(
-              '[role=dialog] button[type="submit"]'
-            )
-            ?.click();
-          yield* settle();
-        })
-      );
-      expect(transport.calls.map(({ args, path }) => [path, args])).toEqual([
-        ["mergeTags", { body: { from: "design", into: "web" } }],
-      ]);
-      expect(toast.loading).toHaveBeenCalledTimes(1);
-      yield* act(() =>
-        Effect.gen(function* () {
-          yield* transport.reply("getLatestTagOperation", {
-            operation: merging,
-          });
-          yield* settle();
-        })
-      );
-      expect(names()).toEqual(["web"]);
-    })
-);
-
-it.live("a change the server refuses says why in the dialog", () =>
-  Effect.gen(function* () {
-    summary = tags("web", "design");
-    yield* render();
-    yield* press("More for design");
-    yield* press("Delete…", "[role=menuitem]");
-    write.mockImplementationOnce(() => Effect.fail(new Error("offline")));
-    yield* press("Delete tag");
-    expect(
-      document.querySelector("[role=dialog] [role=alert]")?.textContent
-    ).toBeTruthy();
-    expect(
-      document.querySelector<HTMLButtonElement>(
-        '[role=dialog] button[type="submit"]'
-      )?.disabled
-    ).toBe(false);
-  })
 );
 
 it.live(

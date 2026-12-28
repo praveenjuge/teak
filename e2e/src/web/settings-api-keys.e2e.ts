@@ -2,7 +2,7 @@ import { Effect } from "effect";
 import { runSpec } from "../effect/suite";
 import { refuse } from "../helpers/answers";
 import { apiStatus, openSecurity } from "../helpers/app";
-import { recordCopies } from "../helpers/page-hooks";
+import { pressWhileComposing, recordCopies } from "../helpers/page-hooks";
 import { describe, type Screen } from "../helpers/test";
 import { expect, test } from "./fixtures";
 
@@ -40,18 +40,7 @@ describe("Settings: API keys", () => {
         yield* Effect.promise(() => keys.name.fill("  Notes  "));
         // The Enter that ends a word in a Japanese keyboard isn't one to save.
         yield* Effect.promise(() => keys.name.focus());
-        yield* Effect.promise(() =>
-          browser.evaluate(() => {
-            document.activeElement?.dispatchEvent(
-              new KeyboardEvent("keydown", {
-                bubbles: true,
-                isComposing: true,
-                key: "Enter",
-              })
-            );
-            return null;
-          })
-        );
+        yield* pressWhileComposing(browser, "Enter");
         yield* Effect.promise(() => expect(keys.create).toBeEnabled());
         yield* Effect.promise(() => expect(keys.name).toHaveValue("  Notes  "));
         yield* Effect.promise(() => keys.name.press("Enter"));

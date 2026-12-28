@@ -6,6 +6,8 @@ import {
   gotoApp,
   onScreenText,
 } from "../helpers/app";
+import { refuse } from "../helpers/answers";
+import { pressWhileComposing } from "../helpers/page-hooks";
 import { expect, test } from "./fixtures";
 
 const FIRST_CARD = "Good design is as little design as possible";
@@ -341,5 +343,100 @@ test("save a search as a smart folder; a card saved later shows up live", ({
           screen.getByText("No cards match this smart folder.")
         ).toBeVisible({ timeout: 30_000 })
       );
+    })
+  ));
+
+test("a card's folders: the keys pick or create one, and a refused check goes back", ({
+  browser,
+  screen,
+  library,
+}) =>
+  runSpec(
+    Effect.gen(function* () {
+      const id = yield* library.create("Filed by keyboard");
+      const make = (name: string) =>
+        Effect.promise(() => library.client.folders.create({ name }));
+      const fonts = yield* make("Fonts");
+      const maps = yield* make("Maps");
+      const foldersOf = () =>
+        library.client.cards.get(id).then(({ folderIds }) => folderIds);
+      yield* gotoApp(browser, "/");
+      const card = screen.getByText("Filed by keyboard", { exact: false });
+      yield* Effect.promise(() => card.secondaryTap());
+      yield* Effect.promise(() =>
+        screen.getByRole("menuitem", "Select", { exact: false }).click()
+      );
+      const pick = Effect.gen(function* () {
+        yield* Effect.promise(() =>
+          screen.getByRole("button", "More actions").click()
+        );
+        yield* Effect.promise(() =>
+          screen.getByRole("menuitem", "Add to folder…").click()
+        );
+      });
+      const find = screen.getByLabel("Search folders");
+      const highlighted = () =>
+        browser.evaluate(
+          () =>
+            document.getElementById(
+              document.activeElement?.getAttribute("aria-activedescendant") ??
+                ""
+            )?.textContent ?? ""
+        );
+      const press = (key: string) =>
+        Effect.promise(() => browser.keyboard.press(key));
+      // Up from the first match wraps to Create.
+      yield* pick;
+      yield* Effect.promise(() => find.fill("Fo"));
+      yield* Effect.promise(() => expect.poll(highlighted).toContain("Fonts"));
+      yield* press("ArrowUp");
+      yield* Effect.promise(() =>
+        expect.poll(highlighted).toContain("Create folder “Fo”")
+      );
+      yield* pressWhileComposing(browser, "Enter");
+      yield* press("Enter");
+      yield* Effect.promise(() =>
+        expect(
+          screen.getByText("Added 1 card to Fo", { exact: false })
+        ).toBeVisible({ timeout: 30_000 })
+      );
+      const { items } = yield* Effect.promise(() =>
+        library.client.folders.list()
+      );
+      const fo = items.find(({ name }) => name === "Fo");
+      yield* Effect.promise(() =>
+        expect.poll(foldersOf).toEqual([fo?.id ?? "no folder Fo"])
+      );
+
+      yield* Effect.promise(() => card.secondaryTap());
+      yield* Effect.promise(() =>
+        screen.getByRole("menuitem", "Add to folder…").click()
+      );
+      const dialog = screen.getByRole("dialog", "Folders");
+      const box = (name: string) =>
+        dialog.getByRole("button", name, { exact: true });
+      const shows = (name: string, checked: boolean) =>
+        Effect.promise(() =>
+          expect(box(name)).toHaveAttribute("aria-pressed", String(checked))
+        );
+      yield* shows("Fo", true);
+      yield* shows("Maps", false);
+      yield* Effect.promise(() => box("Maps").click());
+      yield* shows("Maps", true);
+      yield* Effect.promise(() => expect.poll(foldersOf).toContain(maps.id));
+      const outage = yield* refuse(
+        browser,
+        "PUT",
+        `/v1/cards/${id}/folders`,
+        400
+      );
+      yield* Effect.promise(() => box("Fonts").click());
+      yield* Effect.promise(() =>
+        expect(dialog.getByRole("alert")).toBeVisible()
+      );
+      yield* shows("Fonts", false);
+      yield* shows("Maps", true);
+      yield* outage.works;
+      expect(yield* Effect.promise(foldersOf)).not.toContain(fonts.id);
     })
   ));

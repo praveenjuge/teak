@@ -1,5 +1,5 @@
 import { Effect } from "effect";
-import type { Browser } from "./test";
+import { type Browser, expect } from "./test";
 
 /**
  * Stand-ins for the Playwright page events that e2e doesn't offer: init
@@ -129,3 +129,24 @@ export const recordCopies = (browser: Browser) =>
     );
     return { copies };
   });
+
+/**
+ * Presses `key` as a Japanese, Chinese or Korean keyboard does while it still
+ * picks a word, and checks that the page leaves it alone. Playwright can't
+ * type with such a keyboard.
+ */
+export const pressWhileComposing = (browser: Browser, key: string) =>
+  Effect.promise(() =>
+    browser.evaluate(
+      (pressed) =>
+        document.activeElement?.dispatchEvent(
+          new KeyboardEvent("keydown", {
+            bubbles: true,
+            cancelable: true,
+            isComposing: true,
+            key: pressed,
+          })
+        ) ?? null,
+      key
+    )
+  ).pipe(Effect.map((untouched) => expect(untouched).toBe(true)));
