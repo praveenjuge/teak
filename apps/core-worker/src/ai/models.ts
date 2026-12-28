@@ -114,9 +114,11 @@ const chatMessages = (prompt: Prompt.Prompt): ChatMessage[] => {
       continue;
     }
     const parts: ChatPart[] = [];
-    for (const part of message.content as ReadonlyArray<
-      Prompt.TextPart | Prompt.FilePart | { readonly type: string }
-    >) {
+    for (const part of message.content as readonly (
+      | Prompt.TextPart
+      | Prompt.FilePart
+      | { readonly type: string }
+    )[]) {
       if (part.type === "text") {
         parts.push({ text: (part as Prompt.TextPart).text, type: "text" });
       } else if (
@@ -167,10 +169,10 @@ export const answerParts = (answer: unknown): Response.PartEncoded[] => {
   const value = (
     typeof answer === "object" && answer !== null ? answer : {}
   ) as {
-    choices?: Array<{
+    choices?: {
       finish_reason?: unknown;
       message?: { content?: unknown };
-    }>;
+    }[];
     response?: unknown;
     usage?: { completion_tokens?: unknown; prompt_tokens?: unknown };
   };

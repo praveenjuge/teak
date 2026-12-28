@@ -124,7 +124,7 @@ export const gzipText = (
 type ExecuteScript = (injection: {
   func: typeof serializeRenderedPage;
   target: { tabId: number };
-}) => Promise<Array<{ result?: unknown }>>;
+}) => Promise<{ result?: unknown }[]>;
 
 export interface CapturePageSnapshotDependencies {
   executeScript?: ExecuteScript;
@@ -154,7 +154,7 @@ export const capturePageSnapshot = (
     dependencies.executeScript ??
     ((injection) =>
       browser.scripting.executeScript(injection) as Promise<
-        Array<{ result?: unknown }>
+        { result?: unknown }[]
       >);
   return Effect.gen(function* () {
     const [first] = yield* browserCall("scripting.executeScript", () =>

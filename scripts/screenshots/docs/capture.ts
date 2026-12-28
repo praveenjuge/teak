@@ -161,7 +161,7 @@ const settle = (page: Page) =>
     yield* step(() => page.waitForLoadState("networkidle")).pipe(Effect.ignore);
     yield* step(
       () =>
-        // biome-ignore-start lint/plugin/no-promise-code: runs in the page, which has no Effect.
+        /* eslint-disable teak/no-promise-code -- runs in the page, which has no Effect. */
         page.evaluate(async () => {
           await document.fonts.ready;
           await Promise.all(
@@ -174,7 +174,7 @@ const settle = (page: Page) =>
               .map((image) => image.decode().catch(() => undefined))
           );
         })
-      // biome-ignore-end lint/plugin/no-promise-code: runs in the page.
+      /* eslint-enable teak/no-promise-code */
     );
     yield* pause(page, 600);
   });
@@ -300,10 +300,7 @@ const fallingwater = (page: Page) =>
 const viewMenu = (page: Page, name: RegExp | string) =>
   step(() => page.getByRole("button", { name, exact: true }).first().click());
 
-type Prepare = (
-  page: Page
-  // biome-ignore lint/suspicious/noConfusingVoidType: steps that only prepare the page succeed with void.
-) => Effect.Effect<Prepared | void, ScreenshotFailed>;
+type Prepare = (page: Page) => Effect.Effect<Prepared | void, ScreenshotFailed>;
 
 const PREPARE: Record<string, Prepare> = {
   library,

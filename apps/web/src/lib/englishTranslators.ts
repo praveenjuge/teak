@@ -12,5 +12,5 @@ export const englishTranslator = <const N extends TeakNamespace>(
 
 export const englishErrors: ErrorsTranslator = englishTranslator("errors");
 
-// biome-ignore lint/plugin: the one place this English default is written down.
+// eslint-disable-next-line teak/no-ui-string -- the one place this English default is written down.
 export const US_ENGLISH_LOCALE = "en-US";

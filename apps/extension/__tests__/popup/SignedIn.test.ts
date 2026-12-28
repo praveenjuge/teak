@@ -25,7 +25,7 @@ const props = {
   user: { email: "person@example.com", id: "u1" },
 };
 
-const names = (s: { pending: ReadonlyArray<{ command: { name: string } }> }) =>
+const names = (s: { pending: readonly { command: { name: string } }[] }) =>
   s.pending.map(({ command }) => command.name);
 
 const opened = (overrides: Partial<typeof props> = {}) =>

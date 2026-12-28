@@ -52,7 +52,7 @@ export const createFakeBatch = (
 };
 
 export const createFakeQueue = (options: { failSend?: boolean } = {}) => {
-  const sent: Array<{ body: unknown; delaySeconds?: number }> = [];
+  const sent: { body: unknown; delaySeconds?: number }[] = [];
   const queue = {
     send: (body: unknown, sendOptions?: { delaySeconds?: number }) =>
       Effect.runPromise(

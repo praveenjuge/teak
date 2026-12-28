@@ -59,7 +59,7 @@ export const observeNavigation = <E, R>(
     yield* Effect.promise(() =>
       browser.evaluate(
         (): Promise<null> =>
-          // biome-ignore lint/plugin/no-promise-code: This animation-frame callback runs in the page, which has no Effect runtime.
+          // eslint-disable-next-line teak/no-promise-code -- This animation-frame callback runs in the page, which has no Effect runtime.
           new Promise((resolve) => requestAnimationFrame(() => resolve(null)))
       )
     );

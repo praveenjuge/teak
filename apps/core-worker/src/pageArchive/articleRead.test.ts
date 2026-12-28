@@ -7,7 +7,7 @@ import { extractArticleFromArchive } from "./article";
 // The archived page is read through FilesBucket: a transient R2 error is
 // tried again, and any other comes back as R2 threw it.
 
-const bucketAnswering = (answers: Array<Error | null>) => {
+const bucketAnswering = (answers: (Error | null)[]) => {
   let reads = 0;
   return {
     reads: () => reads,

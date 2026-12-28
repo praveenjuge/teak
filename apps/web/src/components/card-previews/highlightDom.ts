@@ -163,7 +163,7 @@ export const textOffsetAtPoint = (
     caretRangeFromPoint?: (x: number, y: number) => Range | null;
   };
   let node: Node | undefined;
-  let offset = 0;
+  let offset: number;
   const position = doc.caretPositionFromPoint?.(x, y);
   if (position) {
     node = position.offsetNode;

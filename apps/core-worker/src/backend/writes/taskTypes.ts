@@ -4,7 +4,7 @@ import type { WriteContext } from "./context";
 
 export type VaultTask = (
   ctx: WriteContext,
-  // biome-ignore lint/suspicious/noExplicitAny: each task checks its own JSON arguments.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- each task checks its own JSON arguments.
   args: any
 ) => Effect.Effect<unknown, ReadError>;
 

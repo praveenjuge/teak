@@ -805,7 +805,7 @@ export default defineBackground(() => {
         ).pipe(Effect.provide(Auth.layer)),
       show: (text, outcome) => {
         signedOut = stillSignedOut(signedOut, outcome);
-        showDefault(outcome);
+        void showDefault(outcome);
         if (outcome.kind === "results") {
           suggest?.(buildSuggestions(outcome.cards, flavor, strings.omnibox));
           return;
@@ -823,15 +823,15 @@ export default defineBackground(() => {
     browser.omnibox.onInputStarted.addListener(() => {
       search.reset();
       signedOut = false;
-      showDefault({ kind: "short" });
+      void showDefault({ kind: "short" });
       run(
         Effect.gen(function* () {
           strings = yield* (yield* BackgroundLocale).ready;
-          showDefault({ kind: "short" });
+          void showDefault({ kind: "short" });
           const state = yield* (yield* Auth).state;
           if (!state.authenticated) {
             signedOut = true;
-            showDefault({ kind: "signedOut" });
+            void showDefault({ kind: "signedOut" });
           }
         })
       );

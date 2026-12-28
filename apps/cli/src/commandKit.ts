@@ -142,7 +142,7 @@ export type Plain<T> = {
 type PlainValue<V> =
   V extends Option.Option<infer A>
     ? PlainValue<A> | undefined
-    : V extends ReadonlyArray<infer A>
+    : V extends readonly (infer A)[]
       ? PlainValue<A>[]
       : Exclude<V, Problem>;
 

@@ -76,11 +76,11 @@ describe("traceExport", () => {
         const exported = sent.find((request) => request.url === EXPORT_URL);
         expect(exported?.headers["content-type"]).toContain("application/json");
         const body = JSON.parse(exported?.body ?? "{}");
-        const spans = body.resourceSpans[0].scopeSpans[0].spans as Array<{
-          attributes: Array<{ key: string }>;
+        const spans = body.resourceSpans[0].scopeSpans[0].spans as {
+          attributes: { key: string }[];
           name: string;
           traceId: string;
-        }>;
+        }[];
         const names = spans.map((span) => span.name);
         expect(names).toContain("library.search");
         const traceId = traceparent.split("-")[1];

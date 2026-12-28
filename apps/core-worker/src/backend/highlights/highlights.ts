@@ -535,7 +535,7 @@ export const applyAnchors = Effect.fnUntraced(function* (
 export const insertImportedHighlights = Effect.fnUntraced(function* (
   ctx: WriteContext,
   card: Pick<CardDoc, "id">,
-  imported: Array<{ note?: string; quote: string }>,
+  imported: { note?: string; quote: string }[],
   now = ctx.now
 ): Effect.fn.Return<number> {
   const existing = yield* loadCardHighlights(ctx, card.id);

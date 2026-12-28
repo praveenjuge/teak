@@ -5,7 +5,7 @@ const lexer = new Marked({ gfm: true });
 
 function holdsCodeBlock(token: Token): boolean {
   let found = token.type === "code";
-  lexer.walkTokens([token], (child) => {
+  void lexer.walkTokens([token], (child) => {
     found ||= child.type === "code";
   });
   return found;

@@ -84,7 +84,11 @@ function TagsList({
   const { push } = useNavigation();
   const read = useTeakRead(tagsAtom);
   const { error, isLoading } = read;
-  const tags: TagSummary[] = error ? [] : (read.data?.items ?? []);
+  const items = read.data?.items;
+  const tags = useMemo<TagSummary[]>(
+    () => (error ? [] : (items ?? [])),
+    [error, items],
+  );
   const load = read.reload;
 
   const filteredTags = useMemo(() => {

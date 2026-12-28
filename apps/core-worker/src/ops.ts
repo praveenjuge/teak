@@ -144,9 +144,9 @@ export const opRun = <Op extends FilesOp>(
           }).pipe(Effect.andThen(failed))
         : failed;
     }),
-    Effect.catchTag("OpInternal", ({ cause }) => {
+    Effect.catchTag("OpInternal", ({ cause }) =>
       // Error objects serialize to {} in Workers logs, so log their fields.
-      return Effect.logError("[core-worker] operation failed", {
+      Effect.logError("[core-worker] operation failed", {
         message: cause instanceof Error ? cause.message : "internal_error",
         op,
         requestId,
@@ -175,8 +175,8 @@ export const opRun = <Op extends FilesOp>(
             )
           )
         )
-      );
-    })
+      )
+    )
   );
 };
 

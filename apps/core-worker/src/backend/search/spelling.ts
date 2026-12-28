@@ -30,7 +30,7 @@ export type SearchVocabulary = ReadonlyMap<string, VocabularyWord>;
 const lettersOf = (word: string) => {
   let letters = 0;
   for (let index = 0; index < word.length; index += 1) {
-    // biome-ignore lint/suspicious/noBitwiseOperators: a set of letters in one number
+    // eslint-disable-next-line no-bitwise -- a set of letters in one number
     letters |= 1 << (word.charCodeAt(index) % 32);
   }
   return letters;
@@ -40,7 +40,7 @@ const bitCount = (value: number) => {
   let bits = value;
   let count = 0;
   while (bits !== 0) {
-    // biome-ignore lint/suspicious/noBitwiseOperators: drops the lowest bit
+    // eslint-disable-next-line no-bitwise -- drops the lowest bit
     bits &= bits - 1;
     count += 1;
   }
@@ -128,7 +128,7 @@ const closestWord = (
     // One edit changes at most two letters of the set.
     if (
       Math.abs(candidate.length - word.length) > limit ||
-      // biome-ignore lint/suspicious/noBitwiseOperators: comparing letter sets
+      // eslint-disable-next-line no-bitwise -- comparing letter sets
       bitCount(letters ^ theirs) > limit * 2
     ) {
       continue;

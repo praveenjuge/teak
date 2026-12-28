@@ -174,7 +174,7 @@ const ALWAYS_REMOVED_ATTRIBUTES = new Set([
 
 const isScriptUrl = (value: string): boolean => {
   // Browsers ignore whitespace and control characters inside the scheme.
-  // biome-ignore lint/suspicious/noControlCharactersInRegex: browsers strip them from schemes
+  // eslint-disable-next-line no-control-regex -- browsers strip them from schemes
   const compact = value.replace(/[\u0000- ]/gu, "").toLowerCase();
   return (
     compact.startsWith("javascript:") ||
@@ -272,7 +272,7 @@ interface CollectedPage {
   baseUrl: string;
   dir?: string;
   html: string;
-  images: Array<string | null>;
+  images: (string | null)[];
   lang?: string;
   styleAttributes: string[];
   styleBlocks: string[];
@@ -757,7 +757,7 @@ const renderFull = Effect.fnUntraced(function* (
 });
 
 const fetchAssets = (
-  urls: Array<{ kind: "font" | "image"; url: string }>,
+  urls: { kind: "font" | "image"; url: string }[],
   budget: InputBudget,
   deps: PageArchiveDeps,
   assets: Map<string, InlineAsset>

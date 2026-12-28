@@ -1,541 +1,193 @@
+// Formatting and import order. The lint rules are in bunfig.toml.
 {
   "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
-  "extends": ["./scripts/lint/biome-base.jsonc"],
   "files": {
-    // .claude/skills links to .agents/skills. Biome follows the link but not
-    // the .gitignore entries for the upstream skills under .agents/skills.
-    // packages/api/openapi.json is written by `bun run generate` there, and
-    // v1Samples.json by packages/api/scripts/generate-native.ts. The Vadivam
-    // symbols are Xcode's custom symbol template, written by
-    // apps/apple/scripts/vadivam-symbols.ts and checked against it.
+    "ignoreUnknown": true,
     "includes": [
+      "**",
+      "!!**/node_modules",
+      "!!**/.git",
+      "!!**/dist",
+      "!!**/build",
+      "!!**/out",
+      "!!**/.turbo",
+      "!!**/.wrangler",
+      "!!**/.wrangler-dry-run",
+      "!!**/.cache",
+      "!!**/.vite",
+      "!!**/.astro",
+      "!!**/_astro",
+      "!!**/public/build",
+      "!!**/_generated",
+      "!!**/*.gen.*",
+      "!!**/*.generated.*",
+      "!!**/*.auto.*",
+      "!!**/generated",
+      "!!**/auto-generated",
+      "!!**/codegen",
+      "!!**/__generated__",
+      "!!**/schema.d.ts",
+      "!!**/*.d.ts.map",
+      "!!**/coverage",
+      "!!**/android/build",
+      "!!**/ios/build",
+      "!!**/DerivedData/**/*",
+      "!!**/bun.lock",
+      "!!**/worker-configuration.d.ts",
       "!!.claude/skills",
       "!!packages/api/openapi.json",
       "!!packages/shared/__tests__/fixtures/v1Samples.json",
       "!!apps/apple/Shared/Vadivam.xcassets"
     ]
   },
-  "plugins": [
-    {
-      "path": "./scripts/lint/no-floating-assertion.grit",
-      "includes": [
-        "**/*.test.*",
-        "**/*.spec.*",
-        "**/*.e2e.*",
-        "**/__tests__/**"
-      ]
-    },
-    {
-      "path": "./scripts/lint/no-remove-child.grit",
-      "includes": ["**/apps/web/src/**"]
-    },
-    {
-      "path": "./scripts/lint/no-e2e-agent.grit",
-      "includes": ["**/packages/tests/src/**"]
-    },
-    {
-      "path": "./scripts/lint/no-e2e-guesswork.grit",
-      "includes": [
-        "**/packages/tests/src/**",
-        "!**/packages/tests/src/helpers/test.ts"
-      ]
-    },
-    {
-      "path": "./scripts/lint/no-bare-app-reload.grit",
-      "includes": [
-        "**/packages/tests/src/web/**",
-        "**/packages/tests/src/journey/**",
-        "**/packages/tests/src/matrix/**"
-      ]
-    },
-    {
-      "path": "./scripts/lint/no-translucent-icon-color.grit",
-      "includes": ["**/*.tsx"]
-    },
-    {
-      "path": "./scripts/lint/no-promise-code.grit",
-      "includes": [
-        "*.{ts,tsx,mts,cts}",
-        ".agents/**",
-        "apps/cli/**",
-        "apps/core-worker/**",
-        "apps/extension/**",
-        "apps/raycast/**",
-        "apps/web/**",
-        "packages/api/**",
-        "packages/i18n/**",
-        "packages/sdk/**",
-        "packages/shared/**",
-        "packages/tests/**",
-        "scripts/**",
-        "!**/__tests__/**",
-        "!**/*.test.*",
-        "!**/*.e2e.ts"
-      ]
+  "formatter": {
+    "enabled": true,
+    "formatWithErrors": true,
+    "indentStyle": "space",
+    "indentWidth": 2,
+    "lineEnding": "lf",
+    "lineWidth": 80,
+    "attributePosition": "auto",
+    "bracketSpacing": true
+  },
+  "assist": {
+    "actions": {
+      "source": {
+        "organizeImports": "on",
+        "useSortedAttributes": "on",
+        "useSortedKeys": "off",
+        "useSortedEnumMembers": "off",
+        "noDuplicateClasses": "on",
+        "useSortedInterfaceMembers": "on",
+        "useSortedProperties": "on",
+        "useSortedPackageJson": "on"
+      }
     }
-  ],
+  },
+  "linter": {
+    "enabled": false
+  },
   "javascript": {
-    "globals": [
-      "Bun",
-      "TEAK_DEPLOYED",
-      "chrome",
-      "defineBackground",
-      "defineContentScript",
-      "__DEV__",
-      "WebSocketPair",
-      "WebSocketRequestResponsePair",
-      "browser",
-      "webkit"
-    ]
+    "formatter": {
+      "arrowParentheses": "always",
+      "bracketSameLine": false,
+      "jsxQuoteStyle": "double",
+      "quoteProperties": "asNeeded",
+      "semicolons": "always",
+      "trailingCommas": "es5"
+    }
+  },
+  "css": {
+    "formatter": {
+      "enabled": true,
+      "lineEnding": "lf",
+      "lineWidth": 80,
+      "quoteStyle": "double"
+    },
+    "parser": {
+      "allowWrongLineComments": false,
+      "cssModules": false,
+      "tailwindDirectives": true
+    }
+  },
+  "json": {
+    "assist": {
+      "enabled": false
+    },
+    "formatter": {
+      "enabled": true,
+      "indentStyle": "space",
+      "indentWidth": 2,
+      "lineEnding": "lf",
+      "lineWidth": 80,
+      "trailingCommas": "none"
+    },
+    "parser": {
+      "allowTrailingCommas": false
+    }
+  },
+  "html": {
+    "formatter": {
+      "enabled": true
+    }
+  },
+  "markdown": {
+    "parser": {
+      "frontmatter": true
+    },
+    "formatter": {
+      "enabled": false
+    }
+  },
+  "tailwind": {
+    "mergeFunctions": ["cn"]
+  },
+  "vcs": {
+    "enabled": true,
+    "clientKind": "git",
+    "useIgnoreFile": true,
+    "defaultBranch": "main"
   },
   "overrides": [
     {
-      // This folder's package.json only marks it free of side effects, so a deployed bundle can leave it out; its
-      // dependencies are the Core Worker's.
-      "includes": ["apps/core-worker/src/backend/devSeed/**"],
-      "linter": {
-        "rules": {
-          "correctness": {
-            "noUndeclaredDependencies": "off"
-          }
-        }
-      }
-    },
-    {
       "includes": [
-        "**/__tests__/**",
-        "**/*.test.*",
-        "**/*.test-utils.*",
-        "**/test/**",
-        "**/tests/**",
-        "**/*.e2e.ts"
+        "**/dist",
+        "**/build",
+        "**/out",
+        "**/coverage",
+        "**/*.min.js",
+        "**/*.min.css",
+        "**/worker-configuration.d.ts",
+        ".env",
+        ".env.*"
       ],
-      "linter": {
-        "rules": {
-          "suspicious": {
-            "noExplicitAny": "off"
-          },
-          "correctness": {
-            "noComponentHookFactories": "off"
-          },
-          "performance": {
-            // End-to-end tests read the text a person sees, which is
-            // innerText; textContent also returns hidden and script text.
-            "useDomNodeTextContent": "off"
-          }
-        }
-      }
-    },
-    {
-      // This folder's package.json only says its files have no side effects,
-      // so the deployed bundle can drop them. Its dependencies are core-worker's.
-      "includes": ["apps/core-worker/src/backend/devSeed/**"],
-      "linter": {
-        "rules": {
-          "correctness": { "noUndeclaredDependencies": "off" }
-        }
-      }
-    },
-    {
-      // Raycast's Detail.Metadata.Label and Form components aren't DOM labels.
-      "includes": ["apps/raycast/**"],
-      "linter": {
-        "rules": {
-          "a11y": { "noLabelWithoutControl": "off" }
-        }
-      }
-    },
-    {
-      "includes": ["apps/raycast/src/components/**"],
-      "linter": {
-        "rules": {
-          "suspicious": { "noImportCycles": "off" }
-        }
-      }
-    },
-    {
-      "includes": [
-        "apps/web/src/**/*.ts",
-        "apps/extension/entrypoints/**/*.ts",
-        "apps/core-worker/mcp-app/src/**/*.ts",
-        "!**/__tests__/**",
-        "!**/*.test.*",
-        "!apps/web/src/components/ui/**"
-      ],
-      "plugins": ["./scripts/lint/no-ui-string.grit"],
-      "linter": {
-        "rules": {
-          "style": {
-            "noJsxLiterals": {
-              "level": "error",
-              "options": {
-                "ignoreProps": true,
-                "allowedStrings": [
-                  "·",
-                  "−",
-                  "&ldquo;",
-                  "&rdquo;",
-                  "—",
-                  "–",
-                  "/",
-                  "…",
-                  "+",
-                  "×",
-                  "%",
-                  ":",
-                  "(",
-                  ")",
-                  "|",
-                  "•",
-                  "→",
-                  "←",
-                  "↵",
-                  "⌘",
-                  "⇧",
-                  "⌥",
-                  "⌃",
-                  "Teak"
-                ]
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "includes": [
-        "apps/web/src/components/**",
-        "apps/web/src/lib/**",
-        "!**/__tests__/**"
-      ],
-      "linter": {
-        "rules": {
-          "style": {
-            "noRestrictedImports": {
-              "level": "error",
-              "options": {
-                "patterns": [
-                  {
-                    "group": ["@/screens", "@/screens/**", "**/screens/**"],
-                    "message": "Screens use components and lib, not the other way round. Move what both need into components/ or lib/."
-                  },
-                  {
-                    "group": ["@/app/**", "**/app/**"],
-                    "message": "The app uses components and lib, not the other way round. Move what both need into components/ or lib/."
-                  }
-                ]
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      // Generated files that must stay byte-for-byte as their
-      // writers leave them:
-      // - SharedConstants.json: apps/apple/scripts/shared-constants.ts,
-      //   checked in scripts/repo/native-constants.test.ts
-      // - Safari manifests: scripts/release/release-version.ts, every release
-      // - xcassets Contents.json: Xcode
-      "includes": [
-        "apps/apple/Packages/TeakKit/Sources/TeakCore/Resources/SharedConstants.json",
-        "apps/apple/SafariExtension/Resources/manifest.json",
-        "**/*.xcassets/**/Contents.json"
-      ],
-      "formatter": { "enabled": false },
-      "linter": { "enabled": false },
-      "assist": { "enabled": false }
-    },
-    {
-      "includes": ["apps/raycast/raycast-env.d.ts"],
-      "linter": {
-        "rules": {
-          "style": {
-            "noNamespace": "off"
-          },
-          "complexity": {
-            "noBannedTypes": "off"
-          }
-        }
-      }
-    },
-    {
-      "includes": [
-        "**/*.test.ts",
-        "**/*.test.tsx",
-        "**/*.e2e.ts",
-        "**/*.test-utils.ts",
-        "**/__tests__/**"
-      ],
-      "linter": {
-        "rules": {
-          "style": {
-            "noNonNullAssertion": "off"
-          }
-        }
-      }
-    },
-    {
-      "includes": [
-        "**/*.ts",
-        "**/*.tsx",
-        "!**/*.test.ts",
-        "!**/*.test.tsx",
-        "!**/*.e2e.ts",
-        "!**/__tests__/**",
-        "!**/_generated/**",
-        "!**/*.d.ts",
-        "!apps/web/src/components/ui/**"
-      ],
-      "linter": {
-        "rules": {
-          "style": {
-            "noExcessiveLinesPerFile": {
-              "level": "warn",
-              "options": { "maxLines": 1000, "skipBlankLines": true }
-            }
-          }
-        }
-      }
-    },
-    {
-      "includes": [
-        "packages/shared/files/ssrf.ts",
-        "packages/shared/utils/colorUtils.ts",
-        "packages/shared/search/shuffle.ts",
-        "packages/shared/audioWave.ts"
-      ],
-      "linter": {
-        "rules": {
-          "suspicious": {
-            "noBitwiseOperators": "off"
-          }
-        }
-      }
-    },
-    {
-      "includes": [
-        "apps/core-worker/src/workflows/export/bookmarks.ts",
-        "apps/core-worker/src/workflows/export/constants.ts",
-        "apps/core-worker/src/workflows/export/csv.ts",
-        "apps/core-worker/src/workflows/export/serialize.ts",
-        "packages/shared/files/ssrf.ts",
-        "apps/core-worker/src/storage/documentText.ts",
-        "apps/core-worker/src/backend/mcp/protocol.ts",
-        "packages/shared/posthog.ts"
-      ],
-      "linter": {
-        "rules": {
-          "style": {
-            "noRestrictedImports": {
-              "level": "error",
-              "options": {
-                "patterns": [
-                  {
-                    "group": ["node:*", "node:*/**", "zod", "zod/**"],
-                    "message": "This module stays free of Node and zod imports."
-                  }
-                ]
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "includes": [
-        "apps/core-worker/src/linkPreview/**",
-        "apps/core-worker/src/protocol/staticHtml.ts",
-        "apps/core-worker/src/workflows/cardProcessing/social/**",
-        "!apps/core-worker/src/workflows/cardProcessing/social/x.ts",
-        "!apps/core-worker/src/workflows/cardProcessing/social/*.test.ts"
-      ],
-      "linter": {
-        "rules": {
-          "style": {
-            "noRestrictedGlobals": {
-              "level": "error",
-              "options": {
-                "deniedGlobals": {
-                  "fetch": "Fetch user-controlled URLs with safeFetch from @teak/shared/files/ssrf."
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      // Raycast's AI tool schema extractor (`ray build`) only reads the tool's
-      // `Input` when declared as a type alias; interfaces break extraction with
-      // "No item type".
-      "includes": ["apps/raycast/src/tools/**"],
-      "linter": {
-        "rules": {
-          "style": {
-            "useConsistentTypeDefinitions": "off"
-          }
-        }
-      }
-    },
-    {
-      // Biome does not analyze Astro template expressions, so it reports every
-      // frontmatter variable and import as unused even when the template uses
-      // them (e.g. `class:list`, `{navLinks.map(...)}`). Astro still
-      // typechecks these files during `astro build`.
-      "includes": ["**/*.astro"],
-      "linter": {
-        "rules": {
-          "correctness": {
-            "noUnusedVariables": "off",
-            "noUnusedImports": "off"
-          }
-        }
-      }
-    },
-    {
-      // Raycast's `ray lint` gate enforces Prettier formatting; Biome and
-      // Prettier disagree on line breaks, so formatting here belongs to
-      // Prettier. Biome lint rules still apply.
-      "includes": ["apps/raycast/**"],
       "formatter": {
         "enabled": false
       }
     },
     {
-      "includes": [
-        "apps/extension/**",
-        "!apps/extension/entrypoints/background.ts",
-        "!apps/extension/lib/oauthAuth.ts",
-        "!apps/extension/lib/auth.ts",
-        "!apps/extension/lib/cardDetails.ts",
-        "!apps/extension/lib/saveToTeak.ts",
-        "!apps/extension/lib/saveFileToTeak.ts",
-        "!apps/extension/__tests__/**"
-      ],
-      "linter": {
-        "rules": {
-          "style": {
-            "noRestrictedImports": {
-              "level": "error",
-              "options": {
-                "patterns": [
-                  {
-                    "group": ["**/oauthAuth", "**/oauthAuth.ts"],
-                    "message": "lib/oauthAuth is background-worker only. Read the capture owner from lib/captureOwner instead."
-                  }
-                ]
-              }
-            }
-          }
+      "includes": ["**/package.json", ".github/**/*.json"],
+      "assist": {
+        "enabled": true
+      },
+      "json": {
+        "parser": {
+          "allowTrailingCommas": true
         }
       }
     },
     {
       "includes": [
-        "apps/extension/entrypoints/content.ts",
-        "apps/extension/entrypoints/content/**",
-        "apps/extension/lib/inlineLabels.ts",
-        "apps/extension/lib/visiblePoll.ts",
-        "apps/extension/types/**"
+        "**/*.jsonc",
+        "**/{tsconfig,jsconfig}.json",
+        "**/tsconfig.*.json",
+        ".vscode/*.json"
       ],
-      "linter": {
-        "rules": {
-          "style": {
-            "noRestrictedImports": {
-              "level": "error",
-              "options": {
-                "patterns": [
-                  {
-                    "group": ["effect", "effect/**", "@effect/**"],
-                    "message": "Content scripts stay plain TypeScript; keep Effect in the background and popup."
-                  }
-                ]
-              }
-            }
-          }
+      "json": {
+        "parser": {
+          "allowComments": true,
+          "allowTrailingCommas": true
         }
       }
     },
     {
-      // What these reach through other workspaces is checked in
-      // scripts/repo/effect-free-apps.test.ts.
-      "includes": ["apps/android/**", "apps/apple/**", "apps/docs/**"],
-      "linter": {
-        "rules": {
-          "style": {
-            "noRestrictedImports": {
-              "level": "error",
-              "options": {
-                "patterns": [
-                  {
-                    "group": ["effect", "effect/**", "@effect/**"],
-                    "message": "The website and the Apple and Android apps stay free of Effect; write plain TypeScript."
-                  }
-                ]
-              }
-            }
-          }
-        }
+      "includes": [
+        "apps/apple/Packages/TeakKit/Sources/TeakCore/Resources/SharedConstants.json",
+        "apps/apple/SafariExtension/Resources/manifest.json",
+        "**/*.xcassets/**/Contents.json"
+      ],
+      "formatter": {
+        "enabled": false
+      },
+      "assist": {
+        "enabled": false
+      }
+    },
+    {
+      "includes": ["apps/raycast/**"],
+      "formatter": {
+        "enabled": false
       }
     }
-  ],
-  // The Markdown formatter stays off. Its table padding rewrites every
-  // table in the docs and agent guides, and the vendored skills come back
-  // unformatted on every `skills` update.
-  "markdown": {
-    "formatter": { "enabled": false }
-  },
-  "linter": {
-    "rules": {
-      "a11y": {
-        // Safari's `-apple-system-body` font shorthand is the sanctioned
-        // dynamic-type value for Apple-only stylesheets.
-        "useGenericFontNames": "off"
-      },
-      "style": {
-        "useFilenamingConvention": "off",
-        "useDestructuring": "off",
-        "noIncrementDecrement": "off",
-        "useAtIndex": "off",
-        "useErrorCause": "off",
-        // Base rules that would rewrite most files in the repo for no
-        // behavior change: separated `import type` lines (keep inline
-        // `type` specifiers), a `u` flag on every regex (an unsafe fix that
-        // changes what some patterns match), and names on every capture group.
-        "useImportType": { "level": "error", "options": { "style": "auto" } },
-        "useUnicodeRegex": "off",
-        "useNamedCaptureGroup": "off",
-        "useThisInClassMethods": "off",
-        "noExcessiveClassesPerFile": "off",
-        // getElementById needs no CSS escaping of the id.
-        "useDomQuerySelector": "off"
-      },
-      "complexity": {
-        "noExcessiveCognitiveComplexity": "off"
-      },
-      "performance": {
-        "noJsxPropsBind": "off",
-        "noAwaitInLoops": "off",
-        "useTopLevelRegex": "off"
-      },
-      "correctness": {
-        // False-positives on workspace aliases and virtual modules (wxt,
-        // astro, raycast).
-        "noUnresolvedImports": "off",
-        // Bundler-resolved monorepo (Next/WXT); extensions would break
-        // resolution.
-        "useImportExtensions": "off"
-      },
-      "suspicious": {
-        "noShadow": "off",
-        // Biome flags any Astro file without script-y frontmatter (and
-        // comment-only generated bundles) as an empty source.
-        "noEmptySource": "off",
-        "noLoopFunc": "off",
-        "noDuplicateSelectors": "off",
-        "useBaseline": "off"
-      }
-    }
-  }
+  ]
 }

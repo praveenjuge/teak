@@ -32,8 +32,8 @@ export interface WikipediaPageRef {
   title: string;
 }
 
-export const parseWikipediaUrl = (url: string): WikipediaPageRef | null => {
-  return Result.try(() => {
+export const parseWikipediaUrl = (url: string): WikipediaPageRef | null =>
+  Result.try(() => {
     const parsed = new URL(url);
     const lang = parsed.hostname.toLowerCase().match(WIKIPEDIA_HOST_REGEX)?.[1];
     if (
@@ -52,7 +52,6 @@ export const parseWikipediaUrl = (url: string): WikipediaPageRef | null => {
     }
     return { lang, title };
   }).pipe(Result.getOrElse(() => null));
-};
 
 export const wikipediaSummaryUrl = ({ lang, title }: WikipediaPageRef) =>
   `https://${lang}.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title)}`;

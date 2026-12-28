@@ -68,7 +68,7 @@ export const localBrowserRun = Effect.fnUntraced(function* (remote: boolean) {
   const url = yield* readyUrl(wrangler.stdout);
   const browser: QuickActions = {
     quickAction: (action: string, options: unknown) =>
-      // biome-ignore lint/plugin/no-promise-code: stands in for a binding, which answers with a Promise
+      // eslint-disable-next-line teak/no-promise-code -- stands in for a binding, which answers with a Promise
       fetch(url, { body: JSON.stringify({ action, options }), method: "POST" }),
   };
   return browser;

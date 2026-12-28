@@ -21,7 +21,7 @@ const trackedFiles = (pattern: string): string[] => {
  * Every tracked or staged file and its folders. A file that exists only in
  * this checkout (ignored, or not added yet) is missing from everyone else's.
  */
-export const committedPaths = (files: readonly string[]): Set<string> => {
+const committedPaths = (files: readonly string[]): Set<string> => {
   const paths = new Set<string>();
   for (const file of files) {
     for (let path = file; path !== "."; path = dirname(path)) {
@@ -53,7 +53,7 @@ const guideFiles = (): string[] =>
 const reviewedGuides = (): string[] =>
   trackedFiles(":(glob).agents/runbooks/*.md").sort();
 
-export const rootedPaths = (markdown: string, rooted = ROOTED): string[] =>
+const rootedPaths = (markdown: string, rooted = ROOTED): string[] =>
   [...markdown.matchAll(/`([^`\s]+)`/g)]
     .map((match) =>
       (match[1] ?? "").replace(/:\d[\d–-]*$/, "").replace(/[.,:;]+$/, "")

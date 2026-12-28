@@ -83,7 +83,7 @@ Format with `Intl`, passing the `intl` locale that `I18n` gives a component (or 
 
 ## Lint
 
-Biome `noJsxLiterals` flags JSX text in `apps/web/src` and the extension's `entrypoints` and `components`, and `scripts/lint/no-ui-string.grit` flags words in attributes and toasts and fixed `"en-US"` locales. Tests and `apps/web/src/components/ui/**` are exempt; punctuation and "Teak" are allowed.
+The lint rule `teak/no-ui-string` (`scripts/lint/plugin.ts`) flags words in elements, attributes and toasts, and fixed `"en-US"` locales, in `apps/web/src`, the extension's `entrypoints` and `apps/core-worker/mcp-app/src`. Tests and `apps/web/src/components/ui/**` are exempt; punctuation, links, handles and "Teak" are allowed.
 
 ## Glossary
 

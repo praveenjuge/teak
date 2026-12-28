@@ -204,10 +204,10 @@ effectTest(
       const read = yield* Effect.promise(() =>
         client.readResource({ uri: "ui://teak/cards.html" })
       );
-      const [content] = read.contents as unknown as Array<{
+      const [content] = read.contents as unknown as {
         _meta: unknown;
         text: string;
-      }>;
+      }[];
       expect(content?.text).toBe(readFileSync(CARD_VIEW, "utf8"));
       expect(content?._meta).toEqual({
         ui: {

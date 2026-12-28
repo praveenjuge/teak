@@ -3,7 +3,7 @@ import { trimTrailingSlashes } from "./routePath";
 
 // Control characters (including tab/newline) and backslashes can be normalized
 // by URL parsing/navigation into a different host, so reject them outright.
-// biome-ignore lint/suspicious/noControlCharactersInRegex: intentional control-char rejection
+// eslint-disable-next-line no-control-regex -- intentional control-char rejection
 const UNSAFE_CHARS = /[\u0000-\u001F\u007F\\]/;
 
 const SENTINEL_ORIGIN = "https://teak.internal";

@@ -329,10 +329,10 @@ effectTest(
       const read = yield* Effect.promise(() =>
         client.readResource({ uri: "ui://teak/cards.html" })
       );
-      const [content] = read.contents as unknown as Array<{
+      const [content] = read.contents as unknown as {
         _meta: { ui: { csp: { resourceDomains: string[] }; domain: string } };
         text: string;
-      }>;
+      }[];
       expect(content?.text).toContain("<!doctype html>");
       expect(content?._meta.ui.domain).toMatch(
         /^[0-9a-f]{32}\.claudemcpcontent\.com$/u

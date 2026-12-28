@@ -125,10 +125,10 @@ const readHighlights = Effect.fn(function* (
   while (start < highlighted.length) {
     const batch = highlighted.slice(start, start + CARDS_PAGE_SIZE);
     const result: {
-      cards: Array<{
+      cards: {
         cardId: string;
         highlights: NonNullable<ExportableCard["highlights"]>;
-      }>;
+      }[];
       read: number;
     } = yield* call(() =>
       backend.exports().getExportHighlights({
@@ -292,7 +292,7 @@ export const runExport = (
       return canceled;
     }
     const inputs = yield* readArchiveCards(backend, jobId, pages);
-    const folders: Array<{ id: string; name: string }> =
+    const folders: { id: string; name: string }[] =
       yield* exportsApi.getExportFolderNames({ jobId });
     const folderNames = new Map(
       folders.map((folder) => [folder.id, folder.name] as const)

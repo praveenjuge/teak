@@ -10,12 +10,12 @@ if (!GlobalRegistrator.isRegistered) {
 
 const shared = [new File(["a"], "a.png", { type: "image/png" })];
 const enqueueFiles = mock((_files: File[]) => undefined);
-const takes: Array<{ id: string; keep: boolean }> = [];
+const takes: { id: string; keep: boolean }[] = [];
 const discarded: string[] = [];
-const prompts: Array<{
+const prompts: {
   message: string;
   options: { action: { onClick: () => void }; onDismiss: () => void };
-}> = [];
+}[] = [];
 mock.module("@/lib/upload/uploads", () => ({
   enqueueFiles: (files: File[]) => Effect.sync(() => enqueueFiles(files)),
 }));

@@ -51,7 +51,7 @@ export const moveCardToTrash = (
       onAction: (current) =>
         runTeak(
           Effect.gen(function* () {
-            current.hide();
+            void current.hide();
             const outcome = yield* Effect.result(restoreCard(card.id));
             if (Result.isFailure(outcome)) {
               const error = outcome.failure;

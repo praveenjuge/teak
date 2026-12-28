@@ -65,7 +65,7 @@ export const createCardVault = (
   card: FakeCard | null,
   handlers: Record<string, FakeHandler> = {}
 ) => {
-  const stageWrites: Array<{ stage: string; status: string }> = [];
+  const stageWrites: { stage: string; status: string }[] = [];
   const record = (stages: Record<string, unknown> | undefined) => {
     for (const [stage, value] of Object.entries(stages ?? {})) {
       stageWrites.push({
@@ -388,7 +388,7 @@ export const createFakeOps = (
     Record<FilesOp, OpAnswer | ((params: Record<string, unknown>) => OpAnswer)>
   >
 ) => {
-  const calls: Array<{ op: FilesOp; params: Record<string, unknown> }> = [];
+  const calls: { op: FilesOp; params: Record<string, unknown> }[] = [];
   const ops: FilesOpRunner = <Op extends FilesOp>(spec: FilesOpCall<Op>) =>
     Effect.try({
       try: (): FilesOpOutcome<FilesOpResult<Op>> => {
@@ -510,7 +510,7 @@ export const testJob = (
 export const createContainerNetwork = (
   route: (url: string, init: RequestInit) => Response | undefined
 ) => {
-  const requests: Array<{ addresses: string[]; url: string }> = [];
+  const requests: { addresses: string[]; url: string }[] = [];
   const handle = makeFetcher({
     pinnedFetch: (url, addresses, init) =>
       Effect.runPromise(

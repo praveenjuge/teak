@@ -185,7 +185,7 @@ describe("loadSaveDetails", () => {
 describe("makePatchQueue", () => {
   test("lands one card's patches in the order they were sent", async () => {
     const landed: string[] = [];
-    const releases: Array<() => void> = [];
+    const releases: (() => void)[] = [];
     const send = mock((payload: { cardId: string; notes?: string | null }) =>
       Effect.callback<CardPatchResponse>((resume) => {
         releases.push(() => {

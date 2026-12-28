@@ -143,7 +143,7 @@ const settle = (page: Page) =>
   promised(
     "waiting for images and fonts",
     () =>
-      // biome-ignore-start lint/plugin/no-promise-code: runs in the page, which has no Effect.
+      /* eslint-disable teak/no-promise-code -- runs in the page, which has no Effect. */
       page.evaluate(async () => {
         await document.fonts.ready;
         await Promise.all(
@@ -170,14 +170,14 @@ const settle = (page: Page) =>
           )
         );
       })
-    // biome-ignore-end lint/plugin/no-promise-code: runs in the page.
+    /* eslint-enable teak/no-promise-code */
   );
 
 /** Encodes a PNG as WebP in the page's canvas. */
 const toWebp = (page: Page, png: Uint8Array) =>
   promised("encoding WebP", () =>
     page.evaluate(
-      // biome-ignore lint/plugin/no-promise-code: runs in the page, which has no Effect.
+      // eslint-disable-next-line teak/no-promise-code -- runs in the page, which has no Effect.
       async ({ base64, quality }) => {
         const image = new Image();
         image.src = `data:image/png;base64,${base64}`;

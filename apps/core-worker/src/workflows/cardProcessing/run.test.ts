@@ -132,7 +132,7 @@ const setup = (
 };
 
 const stageHistory = (
-  writes: Array<{ stage: string; status: string }>,
+  writes: { stage: string; status: string }[],
   stage: string
 ) => writes.filter((write) => write.stage === stage).map((w) => w.status);
 

@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 // apps/apple has no package.json: @teak/scripts, which runs these tests, declares happy-dom.
-// biome-ignore lint/correctness/noUndeclaredDependencies: declared by @teak/scripts
+// eslint-disable-next-line import/no-extraneous-dependencies -- declared by @teak/scripts
 import { Window } from "happy-dom";
 
 const resource = (name: string) =>

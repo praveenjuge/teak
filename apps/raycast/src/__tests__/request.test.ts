@@ -487,7 +487,7 @@ describe("raycast files, folders and tags", () => {
       "poster.png",
     );
     writeFileSync(filePath, "png-bytes");
-    const calls: Array<{ body: unknown; method: string; url: string }> = [];
+    const calls: { body: unknown; method: string; url: string }[] = [];
     globalThis.fetch = withDiscovery(
       mock((input: RequestInfo | URL, init?: RequestInit) => {
         const url = String(input);
@@ -544,7 +544,7 @@ describe("raycast files, folders and tags", () => {
   });
 
   describe("folders and tags", () => {
-    const calls: Array<{ body: unknown; method: string; url: string }> = [];
+    const calls: { body: unknown; method: string; url: string }[] = [];
     const respondWith = (response: () => Response) => {
       calls.length = 0;
       globalThis.fetch = withDiscovery(

@@ -121,7 +121,7 @@ export interface FilesRelevanceParams {
 
 export interface FilesRelevanceResult extends FilesDecisionFacts {
   /** One score per card, 0 to `RELEVANCE_MAX_SCORE`. */
-  scores: Array<{ id: string; score: number }>;
+  scores: { id: string; score: number }[];
 }
 
 const isFiniteProbability = (value: unknown): value is number =>
@@ -257,7 +257,7 @@ export const readRelevanceResult = (
   }
   const expected = new Set(cardIds);
   const seen = new Set<string>();
-  const read: Array<{ id: string; score: number }> = [];
+  const read: { id: string; score: number }[] = [];
   for (const entry of scores) {
     if (!entry || typeof entry !== "object") {
       return null;

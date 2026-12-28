@@ -105,9 +105,9 @@ const asBody = (bytes: Uint8Array) => {
 export const fakeHttpEtag = (bytes: Uint8Array): string => {
   let hash = 0x81_1c_9d_c5;
   for (const byte of bytes) {
-    // biome-ignore lint/suspicious/noBitwiseOperators: FNV-1a hashing is bitwise by nature.
+    // eslint-disable-next-line no-bitwise -- FNV-1a hashing is bitwise by nature.
     hash ^= byte;
-    // biome-ignore lint/suspicious/noBitwiseOperators: force unsigned comparison via shift.
+    // eslint-disable-next-line no-bitwise -- force unsigned comparison via shift.
     hash = Math.imul(hash, 0x01_00_01_93) >>> 0;
   }
   return `"${hash.toString(16)}-${bytes.length.toString(16)}"`;
@@ -121,7 +121,7 @@ export class FakeBucket {
   listCalls = 0;
   objects = new Map<string, FakeStoredObject>();
   puts: PutRecord[] = [];
-  multipartCompletions: Array<{ key: string; bytes: Uint8Array }> = [];
+  multipartCompletions: { key: string; bytes: Uint8Array }[] = [];
   failKeys = new Set<string>();
   failMultipartPartOnce = new Set<number>();
   multipartUploads = new Map<
@@ -303,7 +303,7 @@ export class FakeBucket {
             return { partNumber, etag: `etag-${partNumber}` };
           })
         ),
-      complete: (completed?: Array<{ partNumber: number }>) => {
+      complete: (completed?: { partNumber: number }[]) => {
         const parts = (
           completed ??
           [...upload.parts.keys()].map((partNumber) => ({ partNumber }))
@@ -424,7 +424,7 @@ export const mediaFacts = (overrides: Record<string, unknown> = {}) => ({
 
 export const rendererResponse = (
   fields: Record<string, unknown>,
-  parts: Array<{ bytes: Uint8Array; name: string; type: string }> = []
+  parts: { bytes: Uint8Array; name: string; type: string }[] = []
 ): Response => {
   const body = new Uint8Array(
     parts.reduce((total, part) => total + part.bytes.length, 0)

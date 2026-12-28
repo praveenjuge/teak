@@ -59,7 +59,6 @@ export default defineContentScript({
 
     const savedPostKeys = new Set<string>();
     let isAuthenticated = false;
-    let stopAuthPoll: (() => void) | undefined;
     let scanTimer: number | undefined;
 
     const scheduleScan = () => {
@@ -97,9 +96,9 @@ export default defineContentScript({
       }
     };
 
-    // biome-ignore lint/plugin/no-promise-code: content scripts stay Effect-free; they run on every page.
+    // eslint-disable-next-line teak/no-promise-code -- content scripts stay Effect-free; they run on every page.
     const refreshAuthState = async () => {
-      // biome-ignore lint/plugin/no-promise-code: content scripts stay Effect-free; they run on every page.
+      // eslint-disable-next-line teak/no-promise-code -- content scripts stay Effect-free; they run on every page.
       try {
         const response = await sendRuntimeMessage<AuthStateResponse>({
           type: MESSAGE_TYPES.GET_AUTH_STATE,
@@ -132,13 +131,13 @@ export default defineContentScript({
       subtree: true,
     });
 
-    stopAuthPoll = startVisiblePoll(document, 15_000, () => {
+    const stopAuthPoll = startVisiblePoll(document, 15_000, () => {
       void refreshAuthState();
       void refreshInline(scheduleScan);
     });
 
     window.addEventListener("beforeunload", () => {
-      stopAuthPoll?.();
+      stopAuthPoll();
       if (scanTimer) {
         clearTimeout(scanTimer);
       }
@@ -199,7 +198,7 @@ const mountPoint = (
 
 /** Only selectors this browser can run: an invalid one throws when used. */
 const hasUsableSelectors = ({ link, mount, posts }: PagePattern): boolean => {
-  // biome-ignore lint/plugin/no-promise-code: content scripts stay Effect-free; they run on every page.
+  // eslint-disable-next-line teak/no-promise-code -- content scripts stay Effect-free; they run on every page.
   try {
     const probe = document.createDocumentFragment();
     for (const selector of [...posts, link, ...(mount ? [mount] : [])]) {
@@ -226,7 +225,7 @@ let labels: InlineLabels = ENGLISH_INLINE_LABELS;
  * The button's words in the account's language and the page patterns the
  * backend serves; `onPatterns` runs when those changed.
  */
-// biome-ignore lint/plugin/no-promise-code: content scripts stay Effect-free; they run on every page.
+// eslint-disable-next-line teak/no-promise-code -- content scripts stay Effect-free; they run on every page.
 const refreshInline = async (onPatterns: () => void) => {
   const response = await sendRuntimeMessage<InlineLabelsResponse>({
     type: MESSAGE_TYPES.GET_INLINE_LABELS,
@@ -492,7 +491,7 @@ const createSaveButton = (
   return button;
 };
 
-// biome-ignore lint/plugin/no-promise-code: content scripts stay Effect-free; they run on every page.
+// eslint-disable-next-line teak/no-promise-code -- content scripts stay Effect-free; they run on every page.
 const handleButtonClick = async (
   button: HTMLButtonElement,
   savedPostKeys: Set<string>
@@ -514,7 +513,7 @@ const handleButtonClick = async (
 
   setButtonState(button, "saving");
 
-  // biome-ignore lint/plugin/no-promise-code: content scripts stay Effect-free; they run on every page.
+  // eslint-disable-next-line teak/no-promise-code -- content scripts stay Effect-free; they run on every page.
   try {
     const response = await sendRuntimeMessage<TeakSaveResponse>({
       type: MESSAGE_TYPES.SAVE_POST,

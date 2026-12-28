@@ -12,7 +12,7 @@ const component = (name: string): unknown =>
         )?.onLoadMore;
       }
       const accessories =
-        (props.accessories as Array<{ tooltip?: string }> | undefined) ?? [];
+        (props.accessories as { tooltip?: string }[] | undefined) ?? [];
       const words = [
         props.title,
         props.subtitle,

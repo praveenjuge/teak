@@ -6,7 +6,7 @@ import {
   seedTeakSignIn,
 } from "./raycastApiMock";
 
-const toasts: Array<{ title: string; message?: string }> = [];
+const toasts: { title: string; message?: string }[] = [];
 mock.module("@raycast/api", () => ({
   ...createRaycastApiMock(false),
   Toast: { Style: { Failure: "failure" } },

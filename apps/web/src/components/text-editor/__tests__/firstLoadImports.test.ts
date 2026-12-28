@@ -10,7 +10,7 @@ const transpilers = {
 function staticTiptapImports(entry: string): string[] {
   const seen = new Set<string>();
   const chains: string[] = [];
-  const pending: Array<{ chain: string[]; file: string }> = [
+  const pending: { chain: string[]; file: string }[] = [
     { chain: [entry], file: entry },
   ];
   for (let next = pending.pop(); next; next = pending.pop()) {

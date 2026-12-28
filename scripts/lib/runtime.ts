@@ -41,7 +41,6 @@ export const ScriptServices = Layer.mergeAll(
 
 export type ScriptServices = Layer.Success<typeof ScriptServices>;
 
-// biome-ignore lint/suspicious/noConfusingVoidType: programs that end in a `yield*` of an Effect<void> answer void.
 export type ScriptResult = number | undefined | void;
 
 export const asScript = <E, R>(

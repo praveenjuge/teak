@@ -22,7 +22,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { Effect } from "effect";
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
-// biome-ignore lint/correctness/noUndeclaredDependencies: playwright-core comes with packages/tests, which this script runs beside.
+// eslint-disable-next-line import/no-extraneous-dependencies -- playwright-core comes with packages/tests, which this script runs beside.
 import { chromium } from "playwright-core";
 import { loopbackUrl } from "../../../../scripts/lib/e2e-session.ts";
 

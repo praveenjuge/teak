@@ -226,9 +226,9 @@ describe("classification step", () => {
           content: "light blue, dark green, mint cream",
           type: "text",
         });
-        const colors = writes.find((args) => args.colors)?.colors as Array<{
+        const colors = writes.find((args) => args.colors)?.colors as {
           hex: string;
-        }>;
+        }[];
         expect(colors.map((color) => color.hex)).toEqual([
           "#ADD8E6",
           "#006400",

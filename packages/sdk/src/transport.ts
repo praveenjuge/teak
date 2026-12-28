@@ -131,7 +131,7 @@ const cancellableBody = (response: Response, signal?: AbortSignal | null) => {
     signal.addEventListener("abort", stop, { once: true });
   }
   const body = new ReadableStream<Uint8Array>({
-    // biome-ignore lint/plugin/no-promise-code: Web Streams wait for pull to settle before requesting another chunk.
+    // eslint-disable-next-line teak/no-promise-code -- Web Streams wait for pull to settle before requesting another chunk.
     async pull(controller) {
       const chunk = await reader.read().catch((error) => {
         release();
@@ -154,7 +154,7 @@ const cancellableBody = (response: Response, signal?: AbortSignal | null) => {
 };
 
 const cancellableBodies = (fetchImpl: typeof fetch): typeof fetch =>
-  // biome-ignore lint/plugin/no-promise-code: FetchHttpClient.Fetch accepts a native fetch implementation returning a Promise<Response>.
+  // eslint-disable-next-line teak/no-promise-code -- FetchHttpClient.Fetch accepts a native fetch implementation returning a Promise<Response>.
   (async (input: RequestInfo | URL, init?: RequestInit) =>
     cancellableBody(
       await fetchImpl(input, init),

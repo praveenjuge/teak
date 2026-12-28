@@ -39,7 +39,7 @@ interface AgeCondition {
   type: "Age";
 }
 
-// biome-ignore lint/style/useConsistentTypeDefinitions: an interface has no implicit index signature, which live rules need.
+// eslint-disable-next-line @typescript-eslint/consistent-type-definitions -- an interface has no implicit index signature, which live rules need.
 export type LifecycleRule = {
   abortMultipartUploadsTransition?: { condition: AgeCondition };
   conditions: { prefix: string };

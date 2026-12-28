@@ -389,7 +389,7 @@ describe("teak-sdk", () => {
   const recordingClient = (
     respond: () => Response = () => new Response(null, { status: 204 })
   ) => {
-    const seen: Array<{ headers: Headers; method: string; url: string }> = [];
+    const seen: { headers: Headers; method: string; url: string }[] = [];
     const client = createTeakClient({
       baseUrl: "https://api.example",
       tokenProvider: { getAccessToken: () => "token" },

@@ -42,12 +42,12 @@ import {
 // third of the popup's code). main.ts preloads both right after the mount;
 // until they arrive, the placeholder rows and an inert ⋯ button stand in.
 export const SaveDetails = Component.lazy("SaveDetails", () =>
-  // biome-ignore lint/plugin/no-promise-code: Component.lazy takes a Promise of the component.
+  // eslint-disable-next-line teak/no-promise-code -- Component.lazy takes a Promise of the component.
   import("./SaveDetails").then((module) => module.SaveDetails)
 );
 
 export const AccountMenu = Component.lazy("AccountMenu", () =>
-  // biome-ignore lint/plugin/no-promise-code: Component.lazy takes a Promise of the component.
+  // eslint-disable-next-line teak/no-promise-code -- Component.lazy takes a Promise of the component.
   import("./AccountMenu").then((module) => module.AccountMenu)
 );
 

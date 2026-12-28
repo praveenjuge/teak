@@ -79,7 +79,7 @@ export interface CardDetailField {
   value: string;
 }
 
-const present = (fields: Array<{ label: string; value?: string | null }>) =>
+const present = (fields: { label: string; value?: string | null }[]) =>
   fields.filter((field): field is CardDetailField =>
     Boolean(field.value?.trim())
   );

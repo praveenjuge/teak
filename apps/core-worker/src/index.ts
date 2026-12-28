@@ -61,7 +61,7 @@ const serve = Effect.fnUntraced(function* (
   }
   if (bindings.API_PUBLIC_HOST && url.hostname === bindings.API_PUBLIC_HOST) {
     return yield* Effect.promise(() =>
-      // biome-ignore lint/plugin/no-promise-code: Workers must pass the original request through to the public host origin.
+      // eslint-disable-next-line teak/no-promise-code -- Workers must pass the original request through to the public host origin.
       fetch(request)
     );
   }

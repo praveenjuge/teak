@@ -322,7 +322,7 @@ const insertReaderMix = (
           fileName: "archive.html",
         });
         archives.push({ key, kind, url });
-        let article: CardDoc["processingStatus"] = {};
+        let article: CardDoc["processingStatus"];
         if ("none" in setup) {
           article = { article: stageCompleted(CAPTURED_AT) };
         } else if ("stage" in setup) {

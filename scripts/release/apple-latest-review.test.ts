@@ -18,7 +18,7 @@ const fakeAsc = (answer: (args: string[]) => AscReply) =>
   Layer.succeed(Asc, { run: (args) => Effect.sync(() => answer(args)) });
 
 const response = (
-  versions: Array<{ id: string; state: string; version: string }>
+  versions: { id: string; state: string; version: string }[]
 ) => ({
   data: versions.map(({ id, state, version }) => ({
     attributes: { appVersionState: state, versionString: version },

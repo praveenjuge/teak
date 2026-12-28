@@ -43,6 +43,7 @@ export class SsrfError extends Data.TaggedError("SsrfError")<{
 export class RedirectError extends SsrfError {
   override readonly name = "RedirectError";
 
+  // eslint-disable-next-line @typescript-eslint/no-useless-constructor -- it narrows the reasons.
   constructor(
     reason: "invalid_redirect" | "too_many_redirects",
     message: string

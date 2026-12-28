@@ -57,7 +57,7 @@ export const VECTOR_ID_MAX_BYTES = 64;
 export const VECTOR_QUERY_MAX_CHARS = 500;
 
 export interface FilesEmbedUpsertParams {
-  items: Array<{ id: string; text: string; type?: string }>;
+  items: { id: string; text: string; type?: string }[];
   namespace: string;
   shard: number;
 }
@@ -85,7 +85,7 @@ export interface FilesVectorQueryParams {
 }
 
 export interface FilesVectorQueryResult {
-  matches: Array<{ id: string; score: number }>;
+  matches: { id: string; score: number }[];
 }
 
 export interface FilesVectorSimilarParams {
@@ -97,7 +97,7 @@ export interface FilesVectorSimilarParams {
 
 export interface FilesVectorSimilarResult {
   found: boolean;
-  matches: Array<{ id: string; score: number }>;
+  matches: { id: string; score: number }[];
 }
 
 /** Vectorize namespace names are at most 64 bytes. */

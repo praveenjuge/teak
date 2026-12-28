@@ -7,7 +7,7 @@ import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { type AppServices, StoreService } from "@/lib/appStore/ui";
 import type { EachUpload } from "../fileUploads";
 
-const batches: Array<{ files: string[]; finish: () => void }> = [];
+const batches: { files: string[]; finish: () => void }[] = [];
 let crash = false;
 mock.module("../fileUploads", () => ({
   fileUploads: Effect.succeed({

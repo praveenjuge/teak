@@ -81,7 +81,7 @@ describe("renderer outputs", () => {
 
 describe("renderer calls", () => {
   const namespaceAnswering = (
-    ...answers: Array<Response | Error | ((request: Request) => Response)>
+    ...answers: (Response | Error | ((request: Request) => Response))[]
   ) => {
     const seen: string[] = [];
     const namespace = {

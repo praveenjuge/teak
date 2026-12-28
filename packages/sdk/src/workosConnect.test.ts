@@ -30,7 +30,7 @@ afterEach(() => {
 });
 
 const transport = (respond: (url: string, init: RequestInit) => Response) => {
-  const calls: Array<{ url: string; init: RequestInit }> = [];
+  const calls: { url: string; init: RequestInit }[] = [];
   globalThis.fetch = ((input: string | URL | Request, init?: RequestInit) => {
     const call = { url: String(input), init: init ?? {} };
     calls.push(call);

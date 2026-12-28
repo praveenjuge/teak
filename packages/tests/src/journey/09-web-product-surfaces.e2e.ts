@@ -234,7 +234,7 @@ https://example.com/editor
         const searchPayload = (yield* Effect.promise(() =>
           searchResponse.json()
         )) as {
-          items?: Array<{ content?: string }>;
+          items?: { content?: string }[];
         };
         expect(
           searchPayload.items?.filter((card) => card.content?.includes(marker))

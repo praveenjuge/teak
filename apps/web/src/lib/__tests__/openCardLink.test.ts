@@ -17,7 +17,7 @@ const link = (fields: Partial<OpenableCard> = {}): OpenableCard => ({
 });
 
 const recorder = () => {
-  const opened: Array<{ features: string; target: string; url: string }> = [];
+  const opened: { features: string; target: string; url: string }[] = [];
   return {
     open: (url: string, target: string, features: string) => {
       opened.push({ features, target, url });

@@ -4,7 +4,7 @@ import {
   FILES_PENDING_CARD_SEGMENT,
   parseFilesKeyPrefix,
 } from "@teak/shared/files/storage";
-import { Effect, Schema } from "effect";
+import { Effect } from "effect";
 import { randomUuid } from "../../services/crypto";
 import type { BackgroundContext } from "../background/context";
 import {
@@ -111,14 +111,12 @@ const sessionForOwner = Effect.fnUntraced(function* (
     : null;
 });
 
-const prepareArgs = Schema.Struct({
-  fileName: Schema.String,
-  fileSize: Schema.Finite,
-  fileType: Schema.String,
-  fileLastModified: Schema.Finite,
-});
-
-type PrepareArgs = typeof prepareArgs.Type;
+interface PrepareArgs {
+  readonly fileLastModified: number;
+  readonly fileName: string;
+  readonly fileSize: number;
+  readonly fileType: string;
+}
 
 const prepareMultipartUpload = Effect.fn("uploads.prepareMultipart")(function* (
   bg: BackgroundContext,

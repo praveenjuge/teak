@@ -49,11 +49,11 @@ describe("countSource", () => {
     expect(counts).toEqual(zero());
   });
 
-  test("skips code under Biome's no-promise-code suppression", () => {
+  test("skips the line under a disabled no-promise-code", () => {
     const counts = countSource(
       "a.tsx",
       [
-        "// biome-ignore lint/plugin/no-promise-code: runs in the page.",
+        "// eslint-disable-next-line teak/no-promise-code -- runs in the page.",
         "page.evaluate(async () => document.title);",
         "const later = async () => 1;",
       ].join("\n")
@@ -61,15 +61,15 @@ describe("countSource", () => {
     expect(counts.async).toBe(1);
   });
 
-  test("skips every line in a biome-ignore-start/end range", () => {
+  test("skips every line in a disabled no-promise-code range", () => {
     const counts = countSource(
       "a.ts",
       [
-        "// biome-ignore-start lint/plugin/no-promise-code: runs in the page.",
+        "/* eslint-disable teak/no-promise-code -- runs in the page. */",
         "page.evaluate(async () => {",
         "  await Promise.all([new Promise((resolve) => resolve(1))]);",
         "});",
-        "// biome-ignore-end lint/plugin/no-promise-code: runs in the page.",
+        "/* eslint-enable teak/no-promise-code */",
         "const later = async () => 1;",
       ].join("\n")
     );
@@ -101,7 +101,7 @@ describe("the ratchet", () => {
     );
   });
 
-  test("clean workspaces must be the ones Biome holds at zero", () => {
+  test("clean workspaces must be the ones bun lint holds at zero", () => {
     const now = { "apps/a": zero(), "apps/b": counts(1), ".": zero() };
     expect(clean(now)).toEqual([".", "apps/a"]);
     expect(banDrift([], clean(now))).toEqual({

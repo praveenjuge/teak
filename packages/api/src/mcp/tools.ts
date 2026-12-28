@@ -32,7 +32,7 @@ export type PublicApiToolExecutor<E = never, R = never> = (
 ) => Effect.Effect<Response, E, R>;
 
 export interface McpToolResult {
-  content: Array<{ text: string; type: "text" }>;
+  content: { text: string; type: "text" }[];
   isError?: boolean;
   structuredContent?: JsonObject;
 }

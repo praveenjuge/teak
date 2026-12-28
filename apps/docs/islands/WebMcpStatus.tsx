@@ -1,4 +1,4 @@
-// biome-ignore lint/correctness/noUndeclaredDependencies: Blume renders islands with its own React.
+// eslint-disable-next-line import/no-extraneous-dependencies -- Blume renders islands with its own React.
 import { useEffect, useState } from "react";
 
 export const client = "only";

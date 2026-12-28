@@ -39,7 +39,7 @@ describe("Queues.sendInBatches", () => {
       const queue = createFakeQueue();
       let sends = 0;
       const flaky = {
-        sendBatch: (messages: Array<{ body: unknown }>) => {
+        sendBatch: (messages: { body: unknown }[]) => {
           sends += 1;
           return sends === 2
             ? Promise.reject(new Error("queue_down"))

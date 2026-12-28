@@ -75,7 +75,7 @@ export const vendorHttpClient = (
         FetchHttpClient.Fetch,
         fetcher ??
           ((input: RequestInfo | URL, init?: RequestInit) =>
-            // biome-ignore lint/plugin/no-promise-code: A vendor transport must dispatch through the platform fetch active at request time.
+            // eslint-disable-next-line teak/no-promise-code -- A vendor transport must dispatch through the platform fetch active at request time.
             globalThis.fetch(input, init))
       )
     )

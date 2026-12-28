@@ -101,7 +101,7 @@ export interface Card {
   colorHexes?: string[];
   /** The color families the card's colors fall in (the `hue` filter). */
   colorHues?: string[];
-  colors: Array<{ hex: string; name?: string }>;
+  colors: { hex: string; name?: string }[];
   compactUrl: string | null;
   /**
    * When the link was marked read, watched, bought or done, or null.
@@ -182,7 +182,7 @@ export interface Card {
    * string: new categories are added over time.
    */
   linkCategory?: string | null;
-  linkFacts: Array<{ label: string; value: string }>;
+  linkFacts: { label: string; value: string }[];
   /** The link's favicon, or null. Servers that predate it leave it out. */
   linkFaviconUrl?: string | null;
   /** A PDF the link's page offers, such as a paper's full text, or null. */
@@ -192,7 +192,7 @@ export interface Card {
   /** The size of the image `linkPreviewImageUrl` shows, or null. */
   linkPreviewImageSize?: { height: number; width: number } | null;
   linkPreviewImageUrl: string | null;
-  linkPreviewMedia: Array<{
+  linkPreviewMedia: {
     type: "image" | "video";
     url: string;
     contentType?: string;
@@ -202,7 +202,7 @@ export interface Card {
     posterContentType?: string;
     posterWidth?: number;
     posterHeight?: number;
-  }>;
+  }[];
   /**
    * Whether Teak could read the link's page (`success` or `error`), or null
    * before it tried.

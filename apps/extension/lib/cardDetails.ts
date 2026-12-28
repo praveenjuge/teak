@@ -113,7 +113,7 @@ export const loadSaveDetails = (
   );
 
 export const makePatchQueue = (send: typeof patchCard = patchCard) =>
-  Effect.gen(function* () {
+  Effect.sync(() => {
     const locks = new Map<
       string,
       { semaphore: Semaphore.Semaphore; users: number }

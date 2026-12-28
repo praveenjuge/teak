@@ -18,6 +18,7 @@ export const missingBuildEnvError = (
     ? null
     : "VITE_PUBLIC_API_URL is not set, so this extension build couldn't reach Teak. Run 'bun run setup --target extension' (or export the variable), then build again.";
 
+// eslint-disable-next-line @typescript-eslint/no-inferrable-types -- as `false` alone, the check below would never read the token.
 export const FIREFOX_SENDS_TELEMETRY: boolean = false;
 
 export const getPostHogProjectToken = (): string | undefined =>

@@ -1,9 +1,9 @@
 #!/usr/bin/env bun
 // `bun run check:backend`: the quick check to run while changing the backend.
-// Types in every workspace, Biome on the changed files, and the Core Worker
-// tests whose imports reach a changed file, all at once. It prints one line per
-// check, and the output of what failed. `bun run verify` stays the check
-// before a push.
+// Types in every workspace, lint and format on the changed files, and the Core
+// Worker tests whose imports reach a changed file, all at once. It prints one
+// line per check, and the output of what failed. `bun run verify` stays the
+// check before a push.
 import { join } from "node:path";
 import { Clock, Console, Effect, FileSystem } from "effect";
 import { type RunCommandResult, runCommand } from "../dev/proc.ts";
@@ -151,6 +151,12 @@ const main = Effect.fn("checkBackend")(function* () {
       check("types", [process.execPath, "run", "types"], ROOT, everything),
       check(
         "lint",
+        [process.execPath, "lint", "--no-script", `--changed=${base}`],
+        ROOT,
+        everything
+      ),
+      check(
+        "format",
         [
           join(ROOT, "node_modules/.bin/biome"),
           "check",

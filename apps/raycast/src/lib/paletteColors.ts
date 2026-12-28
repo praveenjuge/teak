@@ -42,7 +42,7 @@ export const storedPaletteHex = (hex: string): string => {
 };
 
 export const paletteHexes = (
-  colors: ReadonlyArray<{ hex: string }> | undefined,
+  colors: readonly { hex: string }[] | undefined,
 ): string[] =>
   Array.from(
     new Set((colors ?? []).map((color) => storedPaletteHex(color.hex))),

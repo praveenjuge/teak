@@ -72,7 +72,7 @@ const isRenderableImageUrl = (value: string | null | undefined): boolean => {
 };
 
 export const getHeroMediaUrl = (card: RaycastCard): string | null => {
-  const candidates: Array<string | null | undefined> = [
+  const candidates: (string | null | undefined)[] = [
     card.screenshotUrl,
     card.thumbnailUrl,
     card.linkPreviewImageUrl,

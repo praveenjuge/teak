@@ -51,7 +51,7 @@ export interface ImportItem {
   folders?: string[];
   height?: number;
   /** A link's highlights in the source; never stored on the item. */
-  highlights?: Array<{ note?: string; quote: string }>;
+  highlights?: { note?: string; quote: string }[];
   importedCompletedAt?: number;
   importedCreatedAt?: number;
   importedPinPosition?: number;

@@ -22,7 +22,7 @@ const TRACKING_SEARCH_PARAMS = [
 ] as const;
 
 const parseHttpUrl = (value: string, baseUrl?: string): URL | null => {
-  // biome-ignore lint/plugin/no-promise-code: content scripts stay Effect-free; they run on every page.
+  // eslint-disable-next-line teak/no-promise-code -- content scripts stay Effect-free; they run on every page.
   try {
     const parsed = baseUrl ? new URL(value, baseUrl) : new URL(value);
     if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {

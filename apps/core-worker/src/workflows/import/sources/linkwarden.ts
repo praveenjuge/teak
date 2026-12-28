@@ -85,14 +85,14 @@ export function parseLinkwardenJson(
       continue;
     }
     const folder = pathOf(collection);
-    for (const link of collection.links as Array<LinkwardenLink | null>) {
+    for (const link of collection.links as (LinkwardenLink | null)[]) {
       if (output.length >= MAX_IMPORT_CARDS) {
         return overLimit(
           `Linkwarden backup exceeds ${IMPORT_LIMIT_TEXT} links`
         );
       }
       const tags = Array.isArray(link?.tags)
-        ? (link.tags as Array<{ name?: unknown } | null>).map((tag) =>
+        ? (link.tags as ({ name?: unknown } | null)[]).map((tag) =>
             text(tag?.name)
           )
         : [];

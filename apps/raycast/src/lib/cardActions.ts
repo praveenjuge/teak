@@ -48,7 +48,7 @@ const changeArchive = (
           onAction: (current) =>
             runTeak(
               Effect.gen(function* () {
-                current.hide();
+                void current.hide();
                 const restored = yield* Effect.result(
                   setCardArchived(card.id, false),
                 );

@@ -93,8 +93,8 @@ describe("getRawText", () => {
 
 describe("getRawAttribute", () => {
   const createAttributes = (
-    attrs: Array<{ name?: string; value?: string }>
-  ): Array<{ name?: string; value?: string }> => attrs;
+    attrs: { name?: string; value?: string }[]
+  ): { name?: string; value?: string }[] => attrs;
 
   it("should return undefined for empty map", () => {
     const map = new Map();

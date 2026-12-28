@@ -115,14 +115,12 @@ const LANGUAGE_TAG = /^([a-z]{2,3})(?:-[a-z0-9]{1,8})*$/u;
 // Not a language: undetermined, multiple, uncoded, no content, private use.
 const NOT_A_LANGUAGE = /^(?:und|mul|mis|zxx|q[a-t][a-z])$/u;
 
-const canonicalLanguage = (code: string): string => {
-  return Result.try(() => {
-    // `jpn` → `ja`, `iw` → `he`: BCP 47 uses the shortest code.
-    return (
+const canonicalLanguage = (code: string): string =>
+  Result.try(
+    () =>
+      // `jpn` → `ja`, `iw` → `he`: BCP 47 uses the shortest code.
       Intl.getCanonicalLocales(code)[0]?.toLowerCase().split("-")[0] ?? code
-    );
-  }).pipe(Result.getOrElse(() => code));
-};
+  ).pipe(Result.getOrElse(() => code));
 
 export const normalizeAiLanguage = (value: unknown): string | undefined => {
   if (typeof value !== "string" || value.length > 35) {

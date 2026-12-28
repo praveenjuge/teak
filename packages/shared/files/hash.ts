@@ -5,7 +5,7 @@ const hex = (bytes: ArrayBuffer): string =>
 
 const encoder = new TextEncoder();
 
-// biome-ignore lint/plugin/no-promise-code: Web Crypto exposes digest only as a Promise to these runtime-independent consumers.
+// eslint-disable-next-line teak/no-promise-code -- Web Crypto exposes digest only as a Promise to these runtime-independent consumers.
 export async function sha256Hex(
   value: string | ArrayBuffer | Uint8Array
 ): Promise<string> {

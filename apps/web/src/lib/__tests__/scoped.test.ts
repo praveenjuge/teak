@@ -51,7 +51,7 @@ describe("scoped Effects", () => {
   it.live("attempt keeps what the promise rejected with", () => {
     const cause = new Error("refused");
     const failing = {
-      // biome-ignore lint/suspicious/noThenProperty: a thenable that rejects.
+      // eslint-disable-next-line unicorn/no-thenable -- a thenable that rejects.
       then: (_ok: unknown, fail: (error: unknown) => void) => fail(cause),
     } as PromiseLike<never>;
     return Effect.flip(attempt(() => failing)).pipe(

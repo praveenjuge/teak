@@ -720,12 +720,12 @@ export const runImport = (
       const page: {
         continueCursor: string;
         isDone: boolean;
-        page: Array<{
+        page: {
           content?: string;
           failureReason?: string;
           fileName?: string;
           sourceIndex: number;
-        }>;
+        }[];
       } = yield* imports.getFailureReportRows({
         cursor: reportCursor,
         jobId,

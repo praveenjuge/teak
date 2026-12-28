@@ -45,7 +45,7 @@ const card = (id: string, title: string) => ({
 
 let container: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
-let requests: Array<{ method: string; url: URL; body: unknown }>;
+let requests: { method: string; url: URL; body: unknown }[];
 
 const serve = (cards: ReturnType<typeof card>[]) => {
   requests = [];

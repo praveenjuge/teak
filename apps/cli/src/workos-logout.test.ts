@@ -204,9 +204,9 @@ test.each([0, 1])(
         writeFileSync(file, JSON.stringify(saved), { mode: 0o600 });
         writeFileSync(
           join(directory, "security"),
-          '#!/bin/sh\nif [ "$1" = "find-generic-password" ]; then cat "$TEAK_TEST_KEYCHAIN_FILE"; exit 0; fi\nexit ' +
-            writeStatus +
-            "\n",
+          `#!/bin/sh\nif [ "$1" = "find-generic-password" ]; then cat "$TEAK_TEST_KEYCHAIN_FILE"; exit 0; fi\nexit ${
+            writeStatus
+          }\n`,
           { mode: 0o700 }
         );
         const run = () =>

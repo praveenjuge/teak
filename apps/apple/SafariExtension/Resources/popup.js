@@ -137,7 +137,7 @@ const renderTags = () => {
     remove.addEventListener("click", () => {
       card.tags = card.tags.filter((item) => item !== tag);
       renderTags();
-      saveTags();
+      void saveTags();
     });
     chip.append(name, remove);
     chips.insertBefore(chip, tagInput);
@@ -175,7 +175,7 @@ const renderSuggestions = () => {
     option.addEventListener("mousedown", (event) => event.preventDefault());
     option.addEventListener("click", () => {
       addTag(tag);
-      saveTags();
+      void saveTags();
       tagInput.focus();
     });
     suggestionList.append(option);
@@ -379,7 +379,7 @@ tagInput.addEventListener("input", renderSuggestions);
 tagInput.addEventListener("blur", () => {
   addTag(tagInput.value);
   renderSuggestions();
-  saveTags();
+  void saveTags();
 });
 tagInput.addEventListener("keydown", (event) => {
   if (event.isComposing) {
@@ -389,7 +389,7 @@ tagInput.addEventListener("keydown", (event) => {
     event.preventDefault();
     addTag(tagInput.value);
     if (event.key === "Enter") {
-      saveTags();
+      void saveTags();
     }
   } else if (event.key === "Backspace" && !tagInput.value && card.tags.length) {
     event.preventDefault();
@@ -398,10 +398,10 @@ tagInput.addEventListener("keydown", (event) => {
   }
 });
 note.addEventListener("blur", () => {
-  saveNote();
+  void saveNote();
 });
 detailRetry.addEventListener("click", () => {
-  sendChange(card.failed);
+  void sendChange(card.failed);
 });
 
 signInButton.addEventListener("click", () => {
@@ -415,7 +415,7 @@ signInButton.addEventListener("click", () => {
 });
 
 retryButton.addEventListener("click", () => {
-  run();
+  void run();
 });
 
 openTeakButton.addEventListener("click", () => {
@@ -435,8 +435,8 @@ signOutButton.addEventListener("click", () => {
 // Safari closes the popup without a blur, so what's typed is sent as it goes.
 window.addEventListener("pagehide", () => {
   addTag(tagInput.value);
-  saveTags();
-  saveNote();
+  void saveTags();
+  void saveNote();
 });
 
-run();
+void run();

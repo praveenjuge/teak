@@ -27,12 +27,12 @@ export const INBOUND_EMAIL_MAX_BODY_BYTES =
   (INBOUND_EMAIL_MAX_REQUEST_BYTES - INBOUND_EMAIL_ENVELOPE_BYTES) / 2;
 
 export interface InboundEmailPayload {
-  attachments: Array<{
+  attachments: {
     fileName: string;
     index: number;
     mimeType: string;
     size: number;
-  }>;
+  }[];
   date: string | null;
   from: string;
   html: string | null;

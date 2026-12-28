@@ -10,7 +10,7 @@ interface ToastState {
 }
 
 const toasts: ToastState[] = [];
-let tabs: Array<{ active: boolean; title?: string; url: string }> = [];
+let tabs: { active: boolean; title?: string; url: string }[] = [];
 
 mockSignedInTeak();
 mock.module("@raycast/api", () => ({
@@ -56,7 +56,7 @@ const card = {
   metadataDescription: null,
 };
 
-const requests: Array<{ body?: unknown; method: string; path: string }> = [];
+const requests: { body?: unknown; method: string; path: string }[] = [];
 const answerSaves = (outcome: Record<string, unknown>) => {
   globalThis.fetch = mock((input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(String(input));

@@ -12,7 +12,7 @@ const parsePermalink = (
   pattern: PagePattern,
   href: string
 ): ExtractedPost | null => {
-  // biome-ignore lint/plugin/no-promise-code: content scripts stay Effect-free; they run on every page.
+  // eslint-disable-next-line teak/no-promise-code -- content scripts stay Effect-free; they run on every page.
   try {
     const parsed = new URL(href, window.location.origin);
     const id = isPlatformInlineSaveHost(platform, parsed.hostname)

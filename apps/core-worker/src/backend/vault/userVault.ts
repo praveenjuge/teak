@@ -117,7 +117,7 @@ export class UserVault extends DurableObject<Env> {
       fork: (effect) => this.runtime.runFork(effect.pipe(sampleRun())),
     });
     // A migration that throws resets the object, so the next call retries it.
-    ctx.blockConcurrencyWhile(() => this.run(vault.wake()));
+    void ctx.blockConcurrencyWhile(() => this.run(vault.wake()));
   }
 
   override fetch(request: Request): Response {

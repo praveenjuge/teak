@@ -26,7 +26,7 @@ function fixture(
   site = "https://teak.example"
 ) {
   const document = teakDocument(issuer);
-  const calls: Array<{ url: string; init?: RequestInit }> = [];
+  const calls: { url: string; init?: RequestInit }[] = [];
   const transport = asFetch((url, init) => {
     const key = String(url);
     calls.push({ url: key, init });

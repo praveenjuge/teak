@@ -19,7 +19,7 @@ const pdf = (headers: Record<string, string> = {}) =>
   });
 
 const network = (route: (url: string) => Response) => {
-  const requests: Array<{ redirect?: string; url: string }> = [];
+  const requests: { redirect?: string; url: string }[] = [];
   const fetcher = ((input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
     requests.push({ redirect: init?.redirect, url });

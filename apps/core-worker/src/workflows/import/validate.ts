@@ -52,7 +52,7 @@ export interface ImportHighlightInput {
 }
 
 export interface ImportCardInput {
-  colors?: Array<{ hex: string; name?: string }>;
+  colors?: { hex: string; name?: string }[];
   completedAt?: number;
   content: string;
   createdAt?: number;
@@ -350,7 +350,7 @@ export const checkImportCard = (
       // Only the fields a stored color takes, so one color with an extra or
       // `null` field can't make the backend refuse the whole staged batch.
       colors: Array.isArray(rawColors)
-        ? (rawColors as Array<{ hex: string; name?: unknown }>).map(
+        ? (rawColors as { hex: string; name?: unknown }[]).map(
             ({ hex, name }) =>
               typeof name === "string" ? { hex, name } : { hex }
           )

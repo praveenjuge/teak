@@ -75,7 +75,7 @@
         "$TURBO_ROOT$/apps/raycast/src/**",
         "$TURBO_ROOT$/apps/web/package.json",
         "$TURBO_ROOT$/apps/web/src/**",
-        "$TURBO_ROOT$/biome.jsonc"
+        "$TURBO_ROOT$/bunfig.toml"
       ]
     }
   }

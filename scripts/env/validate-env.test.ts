@@ -33,7 +33,7 @@ describe("validateWebEnvContent", () => {
   test("expands $VARIABLE references before URL validation", () => {
     const content = [
       "API_ORIGIN=http://localhost:4104",
-      // biome-ignore lint/suspicious/noTemplateCurlyInString: intentional dotenv fixture, not a template
+      // eslint-disable-next-line no-template-curly-in-string -- intentional dotenv fixture, not a template
       "VITE_PUBLIC_API_URL=${API_ORIGIN}",
       authInputs,
     ].join("\n");

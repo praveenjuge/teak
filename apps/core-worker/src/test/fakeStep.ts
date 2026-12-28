@@ -45,8 +45,8 @@ export const createFakeStep = (
   } = {}
 ) => {
   const records: StepRecord[] = [];
-  const sleeps: Array<{ duration: number | string; name: string }> = [];
-  const delays: Array<{ attempt: number; delay: unknown; name: string }> = [];
+  const sleeps: { duration: number | string; name: string }[] = [];
+  const delays: { attempt: number; delay: unknown; name: string }[] = [];
   const failures = new Map(
     Object.entries(options.failures ?? {}).map(([name, failure]) => [
       name,

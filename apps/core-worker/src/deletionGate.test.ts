@@ -223,7 +223,7 @@ describe("exact object deletion fence", () => {
     () =>
       Effect.gen(function* () {
         const t = fixture();
-        const pending: Array<() => void> = [];
+        const pending: (() => void)[] = [];
         t.env.BUCKET.resumeMultipartUpload = () => ({
           abort: () => Promise.resolve(),
           complete: () => Promise.resolve(null),

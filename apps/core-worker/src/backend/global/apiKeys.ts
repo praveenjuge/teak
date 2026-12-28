@@ -102,7 +102,7 @@ const sameHash = (a: string, b: string) => {
   }
   let result = 0;
   for (let i = 0; i < a.length; i++) {
-    // biome-ignore lint/suspicious/noBitwiseOperators: a constant-time compare.
+    // eslint-disable-next-line no-bitwise -- a constant-time compare.
     result |= a.charCodeAt(i) ^ b.charCodeAt(i);
   }
   return result === 0;

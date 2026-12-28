@@ -41,11 +41,11 @@ const SESSION_HEADER = "mcp-session-id";
 const VERSION_HEADER = "mcp-protocol-version";
 
 export interface McpServerInfo {
-  readonly icons?: ReadonlyArray<{
+  readonly icons?: readonly {
     readonly mimeType?: string;
     readonly sizes?: readonly string[];
     readonly src: string;
-  }>;
+  }[];
   readonly instructions: string;
   readonly name: string;
   readonly title?: string;

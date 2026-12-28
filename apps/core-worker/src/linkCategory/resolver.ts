@@ -344,7 +344,7 @@ const PROVIDER_CATEGORY_HINTS: Record<string, LinkCategory> = {
   kindle: "book",
 };
 
-const HEURISTIC_KEYWORDS: Array<{ keyword: RegExp; category: LinkCategory }> = [
+const HEURISTIC_KEYWORDS: { keyword: RegExp; category: LinkCategory }[] = [
   { keyword: /blog|post/i, category: "article" },
   { keyword: /news|press/i, category: "news" },
   { keyword: /doc(s)?\/|documentation|changelog/i, category: "software" },

@@ -115,7 +115,7 @@ export const createPinnedFetch =
               pinnedInit.signal = init.signal
                 ? AbortSignal.any([init.signal, interrupt])
                 : interrupt;
-              // biome-ignore lint/plugin/no-promise-code: This Bun transport requires the checked address, TLS serverName and proxy:false on the same socket.
+              // eslint-disable-next-line teak/no-promise-code -- This Bun transport requires the checked address, TLS serverName and proxy:false on the same socket.
               return fetch(attempt.target, pinnedInit);
             })
           );

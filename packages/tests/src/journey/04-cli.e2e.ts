@@ -238,7 +238,7 @@ effectTest(
           readerKey
         );
         const { items } = (yield* Effect.promise(() => response.json())) as {
-          items: Array<{ article: unknown; id: string; url: string | null }>;
+          items: { article: unknown; id: string; url: string | null }[];
         };
         const research = items.find((item) =>
           item.url?.startsWith("https://example.com/reader/research")

@@ -226,7 +226,7 @@ describe("Chrome OAuth background credentials", () => {
       if (development) {
         process.env.DEV = "true";
       }
-      const calls: Array<{ url: string; init?: RequestInit }> = [];
+      const calls: { url: string; init?: RequestInit }[] = [];
       globalThis.fetch = withDiscovery(
         mock((input, init) => {
           calls.push({ url: String(input), init });

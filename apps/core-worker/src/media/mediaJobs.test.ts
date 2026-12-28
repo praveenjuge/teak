@@ -190,8 +190,8 @@ describe("process-audio", () => {
       );
     };
 
-  const fakeAi = (answers: Array<Error | string>) => {
-    const runs: Array<{ bytes: number; contentType: string }> = [];
+  const fakeAi = (answers: (Error | string)[]) => {
+    const runs: { bytes: number; contentType: string }[] = [];
     return {
       ai: {
         run: (_model: string, args: Record<string, unknown>) =>

@@ -468,6 +468,7 @@ export const accountDeletion = Effect.fn("accountDeletion")(function* (
     yield* deleteMeta(deps.stores.vault, DELETING_KEY);
     return null;
   }
+  // eslint-disable-next-line oxc/no-accumulating-spread -- one small row, a few stages.
   let state: StateRow = stored;
   if (
     state.nextAttemptAt &&

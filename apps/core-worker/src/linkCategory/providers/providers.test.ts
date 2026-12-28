@@ -11,7 +11,7 @@ import { enrichYoutube, formatVideoLength } from "./youtube";
 const createMap = (
   entries: [
     string,
-    { text?: string; attributes?: Array<{ name?: string; value?: string }> },
+    { text?: string; attributes?: { name?: string; value?: string }[] },
   ][]
 ): RawSelectorMap => new Map(entries);
 

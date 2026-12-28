@@ -31,7 +31,7 @@ interface MultipartUploadSession {
   /** Set when an earlier try already made the card. */
   cardId?: string;
   partSize: number;
-  partUrls: Array<{ partNumber: number; uploadUrl: string }>;
+  partUrls: { partNumber: number; uploadUrl: string }[];
   sessionId: string;
   uploadedParts: number[];
   uploadKey: string;

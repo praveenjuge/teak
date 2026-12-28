@@ -114,7 +114,7 @@ browser.runtime.onInstalled.addListener(() => {
 });
 
 browser.contextMenus?.onClicked.addListener((info, tab) => {
-  handleMenuClick(info, tab);
+  void handleMenuClick(info, tab);
 });
 
 browser.commands?.onCommand.addListener(async (command, tab) => {
@@ -128,6 +128,6 @@ browser.commands?.onCommand.addListener(async (command, tab) => {
 
 browser.tabs.onUpdated.addListener((tabId, changeInfo) => {
   if (changeInfo.status === "loading") {
-    paint(tabId, "", t("actionTitle"));
+    void paint(tabId, "", t("actionTitle"));
   }
 });

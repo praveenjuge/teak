@@ -177,7 +177,7 @@ export const createTeakClient = (options: TeakClientOptions) => {
    * iterating to stop fetching. `list` picks the listing (`cards.search`,
    * `cards.favorites`...); `cards.list` by default.
    */
-  // biome-ignore lint/plugin/no-promise-code: SDK callers consume a lazy AsyncGenerator and may stop between pages.
+  // eslint-disable-next-line teak/no-promise-code -- SDK callers consume a lazy AsyncGenerator and may stop between pages.
   async function* pages(
     input: CardListInput = {},
     list: (page: CardListInput) => Promise<CardsPage> = listCards

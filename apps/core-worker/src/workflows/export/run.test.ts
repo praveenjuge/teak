@@ -55,15 +55,15 @@ const exportBackend = (
   cards: FakeCard[],
   options: {
     cancelRequested?: boolean;
-    folders?: Array<{ id: string; name: string }>;
+    folders?: { id: string; name: string }[];
     highlights?: Record<
       string,
-      Array<{
+      {
         anchored: boolean;
         createdAt: number;
         note?: string;
         quote: string;
-      }>
+      }[]
     >;
     pageSize?: number;
   } = {}

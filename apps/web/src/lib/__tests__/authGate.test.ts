@@ -246,7 +246,7 @@ it.live(
       expect(text()).toBe("App frame");
       expect(ensureCalls()).toHaveLength(0);
 
-      // biome-ignore lint/suspicious/noDocumentCookie: the AuthKit callback leaves this cookie, which the boundary reads
+      // eslint-disable-next-line unicorn/no-document-cookie -- the AuthKit callback leaves this cookie, which the boundary reads
       document.cookie = "teak_auth_method=GoogleOAuth";
       yield* act(() => answerAuth(true));
       yield* act(transport.settle);
@@ -254,7 +254,7 @@ it.live(
         { body: { authMethod: "GoogleOAuth", platform: "web" } },
       ]);
       expect(text()).toBe("Vault open");
-      // biome-ignore lint/suspicious/noDocumentCookie: clears the cookie the test set
+      // eslint-disable-next-line unicorn/no-document-cookie -- clears the cookie the test set
       document.cookie = "teak_auth_method=; Max-Age=0";
     })
 );

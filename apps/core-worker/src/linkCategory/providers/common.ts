@@ -8,7 +8,7 @@ export interface ProviderEnrichmentResult {
 }
 
 export interface RawSelectorEntry {
-  attributes?: Array<{ name?: string; value?: string }>;
+  attributes?: { name?: string; value?: string }[];
   text?: string;
 }
 

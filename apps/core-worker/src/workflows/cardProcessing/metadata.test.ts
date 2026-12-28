@@ -63,7 +63,7 @@ let aiError: "capacity" | "invalid" | null;
 let aiPrompts: string[];
 
 const workersAi = {
-  run: (_model: string, input: { messages: Array<{ content: string }> }) => {
+  run: (_model: string, input: { messages: { content: string }[] }) => {
     aiPrompts.push(input.messages.at(-1)?.content ?? "");
     if (aiError === "capacity") {
       return Promise.reject(

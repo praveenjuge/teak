@@ -36,10 +36,9 @@ const LONE_URL = /^https?:\/\/\S+$/i;
 
 const clean = (value: string | null | undefined) => (value ?? "").trim();
 
-const encodedLength = (char: string) => {
+const encodedLength = (char: string) =>
   // A lone surrogate becomes U+FFFD when written to a URL.
-  return encodeURIComponent(char.toWellFormed()).length;
-};
+  encodeURIComponent(char.toWellFormed()).length;
 
 const cutToEncoded = (value: string, budget: number): [string, number] => {
   let used = 0;

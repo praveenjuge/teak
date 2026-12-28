@@ -95,8 +95,7 @@ export const indexOmnivoreZip = Effect.fn("indexOmnivoreZip")(function* (
       Effect.mapError(() => new InvalidOpInput("invalid_import_source"))
     );
   let total: number;
-  let pageItems: Array<{ index: number; item: OmnivoreItem; prefix: string }> =
-    [];
+  let pageItems: { index: number; item: OmnivoreItem; prefix: string }[] = [];
   const pageEnd = cursor + FILES_IMPORT_PAGE_ITEMS;
   if (chained) {
     total = files.at(-1)?.end ?? 0;

@@ -33,7 +33,7 @@ interface LiveAttachment {
   readonly session?: string;
   /** The address it opened with, which cards' `appUrl` follows. */
   readonly url?: string;
-  readonly watches: ReadonlyArray<string | number>;
+  readonly watches: readonly (string | number)[];
 }
 
 const LIVE_TAG = "live";

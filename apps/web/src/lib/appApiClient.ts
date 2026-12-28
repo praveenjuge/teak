@@ -104,7 +104,7 @@ const reportAnswerDrift = (operationId: string, problem: string) => {
 
 export const appApiLayer = Layer.effect(
   AppApi,
-  Effect.gen(function* () {
+  Effect.sync(() => {
     let client: V1Client | undefined;
     const clientOf = Effect.suspend(() => {
       if (client) {

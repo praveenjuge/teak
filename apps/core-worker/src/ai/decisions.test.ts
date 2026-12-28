@@ -29,7 +29,7 @@ interface Call {
  * A Clef answer as Workers AI gives it: `model`, `answers` and `usage` are
  * all required (Cloudflare's output schema), and a score carries its legend.
  */
-export const clefAnswer = (
+const clefAnswer = (
   answers: Record<string, Record<string, unknown>>,
   usage = { input_tokens: 10, output_tokens: 0 }
 ) => ({

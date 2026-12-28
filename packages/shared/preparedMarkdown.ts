@@ -263,7 +263,7 @@ const backReferences = (label: string, context: Context): PreparedNode[] => {
 
 const footnotes = (context: Context): PreparedNode => {
   const notes: PreparedNode[] = [];
-  // biome-ignore lint/style/useForOf: the order grows while it is walked
+  // eslint-disable-next-line @typescript-eslint/prefer-for-of -- the order grows while it is walked
   for (let index = 0; index < context.footnoteOrder.length; index++) {
     const label = context.footnoteOrder[index];
     const tokens = (context.definitions.get(label)?.tokens ?? []).filter(

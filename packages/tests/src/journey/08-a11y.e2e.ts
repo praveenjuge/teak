@@ -71,11 +71,11 @@ const seriousViolations = (browser: Browser) =>
             context: Document,
             options: object
           ) => Promise<{
-            violations: Array<{
+            violations: {
               id: string;
               impact?: string | null;
-              nodes: Array<{ target: Array<string | string[]> }>;
-            }>;
+              nodes: { target: (string | string[])[] }[];
+            }[];
           }>;
         };
       };

@@ -337,7 +337,7 @@ const teakFetch = ((input: RequestInfo | URL, init?: RequestInit) => {
   if (url.href === base || url.href.startsWith(`${base}/`)) {
     recordApiRequest();
   }
-  // biome-ignore lint/plugin/no-promise-code: the SDK's transport takes a fetch function; this one only adds options to it.
+  // eslint-disable-next-line teak/no-promise-code -- the SDK's transport takes a fetch function; this one only adds options to it.
   return fetch(input, { ...init, credentials: "omit", redirect: "error" });
 }) as typeof fetch;
 

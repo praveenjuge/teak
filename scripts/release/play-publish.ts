@@ -40,13 +40,11 @@ export class PlayCallFailed extends Data.TaggedError("PlayCallFailed")<{
   readonly status?: number;
 }> {}
 
-const StoreListing = Schema.Struct({
-  fullDescription: Schema.String,
-  shortDescription: Schema.String,
-  title: Schema.String,
-});
-
-type StoreListing = typeof StoreListing.Type;
+interface StoreListing {
+  readonly fullDescription: string;
+  readonly shortDescription: string;
+  readonly title: string;
+}
 
 /** apps/android/store/store.config.json */
 const StoreConfig = Schema.Struct({

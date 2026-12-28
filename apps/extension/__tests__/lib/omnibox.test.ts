@@ -196,7 +196,7 @@ describe("where Enter goes", () => {
 describe("input throttle", () => {
   test("sends at most once a second during a minute of fast typing", () => {
     const clock = fakeClock();
-    const sent: Array<{ at: number; text: string }> = [];
+    const sent: { at: number; text: string }[] = [];
     const throttle = createInputThrottle(
       { debounceMs: 400, minIntervalMs: 1000 },
       (text) => sent.push({ at: clock.now(), text }),
@@ -236,7 +236,7 @@ describe("input throttle", () => {
 
   test("text typed inside the window waits for its end", () => {
     const clock = fakeClock();
-    const sent: Array<{ at: number; text: string }> = [];
+    const sent: { at: number; text: string }[] = [];
     const throttle = createInputThrottle(
       { debounceMs: 400, minIntervalMs: 1000 },
       (text) => sent.push({ at: clock.now(), text }),
@@ -348,11 +348,11 @@ describe("an address-bar session", () => {
   const setup = () => {
     const clock = fakeClock();
     const shown: [string, OmniboxOutcome["kind"]][] = [];
-    const requests: Array<{
+    const requests: {
       resolve: (outcome: OmniboxOutcome) => void;
       signal: { aborted: boolean };
       text: string;
-    }> = [];
+    }[] = [];
     const session = createOmniboxSearch({
       clock,
       runFork: (effect) => Effect.runFork(effect),

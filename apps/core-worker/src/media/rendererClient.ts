@@ -50,7 +50,7 @@ export interface RendererPartSpec {
 
 export interface RendererManifest {
   facts: Record<string, unknown> | null;
-  parts: Array<{ length: number; name: string; type: string }>;
+  parts: { length: number; name: string; type: string }[];
   protocol: number;
   [field: string]: unknown;
 }

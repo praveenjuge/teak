@@ -18,12 +18,12 @@
  *
  * A boundary that has to stay Promise code (a callback a browser page runs,
  * a platform handler that must return a Promise) says so with
- * `// biome-ignore lint/plugin/no-promise-code: <why>` on the line above;
- * the gate doesn't count it, and Biome doesn't flag it.
+ * `// eslint-disable-next-line teak/no-promise-code -- <why>` on the line
+ * above; the gate doesn't count it, and `bun lint` doesn't flag it.
  *
- * Workspaces with no count left are held at zero by Biome too
- * (scripts/lint/no-promise-code.grit, listed in biome.jsonc), so the editor
- * flags a regression before CI does. The gate fails until a newly clean
+ * Workspaces with no count left are held at zero by `bun lint` too
+ * (teak/no-promise-code, switched on per folder in bunfig.toml), so the
+ * commit hook flags a regression before CI does. The gate fails until a newly clean
  * workspace is on that list.
  */
 import { join, relative } from "node:path";
@@ -31,7 +31,7 @@ import { Console, Effect, FileSystem, Schema } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import ts from "typescript";
 import { runScript, ScriptFailure } from "../lib/runtime.ts";
-import { decodedWith, readJsonc } from "../repo/files.ts";
+import { decodedWith, readToml } from "../repo/files.ts";
 import { workspaceDirectories } from "../repo/workspaces.ts";
 
 export const KINDS = [
@@ -122,25 +122,31 @@ const isGlobalFetch = (callee: ts.Expression): boolean =>
     ts.isIdentifier(callee.expression) &&
     GLOBAL_OBJECTS.has(callee.expression.text));
 
-export const ALLOW = "biome-ignore lint/plugin/no-promise-code";
-const ALLOW_START = "biome-ignore-start lint/plugin/no-promise-code";
-const ALLOW_END = "biome-ignore-end lint/plugin/no-promise-code";
+const RULE = "teak/no-promise-code";
+const ALLOW = /(?:es|ox)lint-disable-next-line (.*)/;
+const ALLOW_START = /eslint-disable (.*)/;
+const ALLOW_END = /eslint-enable (.*)/;
+
+const names = (comment: RegExp, line: string): boolean =>
+  comment.exec(line)?.[1]?.split(" -- ")[0]?.includes(RULE) ?? false;
 
 /**
- * The lines Biome's suppressions cover: the line after a `biome-ignore`, and
- * every line between a `biome-ignore-start` and its `biome-ignore-end`.
+ * The lines the lint comments cover: the line after an
+ * `eslint-disable-next-line`, and every line between an `eslint-disable` and
+ * its `eslint-enable`. Raycast's own ESLint doesn't know the rule, so there the
+ * comment starts with `oxlint-`, which only `bun lint` reads.
  */
 export const allowedLines = (lines: readonly string[]): Set<number> => {
   const allowed = new Set<number>();
   let inRange = false;
   for (const [index, line] of lines.entries()) {
-    if (line.includes(ALLOW_START)) {
+    if (names(ALLOW_START, line)) {
       inRange = true;
-    } else if (line.includes(ALLOW_END)) {
+    } else if (names(ALLOW_END, line)) {
       inRange = false;
     } else if (inRange) {
       allowed.add(index);
-    } else if (line.includes(ALLOW)) {
+    } else if (names(ALLOW, line)) {
       allowed.add(index + 1);
     }
   }
@@ -296,7 +302,7 @@ export const canLower = (
     KINDS.some((kind) => (current[workspace]?.[kind] ?? 0) < before[kind])
   );
 
-/** Workspaces with nothing left, which Biome holds at zero. */
+/** Workspaces with nothing left, which `bun lint` holds at zero. */
 export const clean = (current: Record<string, Counts>): string[] =>
   Object.entries(current)
     .filter(([, counts]) => total(counts) === 0)
@@ -328,7 +334,7 @@ export const table = (current: Record<string, Counts>): string => {
     )
     .join("\n")
     .concat(
-      `\nClean (held at zero by Biome): ${clean(current).join(", ") || "none"}`
+      `\nClean (held at zero by bun lint): ${clean(current).join(", ") || "none"}`
     );
 };
 
@@ -354,45 +360,33 @@ const markdown = (current: Record<string, Counts>, found: Rise[]): string => {
   ].join("\n");
 };
 
-export const BAN_PLUGIN = "./scripts/lint/no-promise-code.grit";
-
-const BiomeConfig = Schema.Struct({
-  plugins: Schema.Array(
-    Schema.Union([
-      Schema.String,
+const LintConfig = Schema.Struct({
+  lint: Schema.Struct({
+    overrides: Schema.Array(
       Schema.Struct({
-        path: Schema.String,
-        includes: Schema.optional(Schema.Array(Schema.String)),
-      }),
-    ])
-  ),
+        files: Schema.Array(Schema.String),
+        rules: Schema.optional(Schema.Record(Schema.String, Schema.Unknown)),
+      })
+    ),
+  }),
 });
 
-const rootIncludes = ["*.{ts,tsx,mts,cts}", ".agents/**"];
+/** The only folder of TypeScript outside the workspaces. */
+const ROOT_FOLDER = ".agents";
 
 export const bannedWorkspaces = Effect.fnUntraced(function* (root: string) {
-  const { plugins } = yield* decodedWith(BiomeConfig)(readJsonc)(
-    join(root, "biome.jsonc")
+  const { lint } = yield* decodedWith(LintConfig)(readToml)(
+    join(root, "bunfig.toml")
   );
-  const plugin = plugins.find(
-    (entry) => typeof entry !== "string" && entry.path === BAN_PLUGIN
-  );
-  const includes = typeof plugin === "object" ? (plugin.includes ?? []) : [];
-  const held = includes
-    .filter(
-      (glob) =>
-        !glob.startsWith("!") &&
-        glob.endsWith("/**") &&
-        !rootIncludes.includes(glob)
-    )
-    .map((glob) => glob.slice(0, -3));
-  if (rootIncludes.every((glob) => includes.includes(glob))) {
-    held.push(ROOT_WORKSPACE);
-  }
-  return held.sort();
+  return lint.overrides
+    .filter(({ rules }) => rules?.[RULE] === "error")
+    .flatMap(({ files }) => files)
+    .map((glob) => glob.replace(/\/\*\*$/, ""))
+    .map((folder) => (folder === ROOT_FOLDER ? ROOT_WORKSPACE : folder))
+    .sort();
 });
 
-/** Clean workspaces Biome doesn't hold yet, and held ones that aren't clean. */
+/** Clean workspaces `bun lint` doesn't hold yet, and held ones that aren't clean. */
 export const banDrift = (
   held: readonly string[],
   cleanNow: readonly string[]
@@ -477,11 +471,11 @@ export const main = Effect.fn("effectGate")(function* (
         "",
         ...drift.missing.map(
           (workspace) =>
-            `${workspace} has no Promise code left: add ${workspace === ROOT_WORKSPACE ? rootIncludes.join(", ") : `"${workspace}/**"`} to the includes of ${BAN_PLUGIN} in biome.jsonc so it stays that way.`
+            `${workspace} has no Promise code left: add "${workspace === ROOT_WORKSPACE ? ROOT_FOLDER : workspace}/**" to the files of ${RULE} in bunfig.toml so it stays that way.`
         ),
         ...drift.unclean.map(
           (workspace) =>
-            `biome.jsonc holds ${workspace} at zero, but the gate counts Promise code there.`
+            `bunfig.toml holds ${workspace} at zero, but the gate counts Promise code there.`
         ),
       ].join("\n"),
     });

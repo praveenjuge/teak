@@ -21,7 +21,7 @@ export const capturePageErrors = (browser: Browser) =>
     yield* Effect.promise(() =>
       browser.addInitScript((hookPath: string) => {
         const report = (message: string) => {
-          // biome-ignore lint/plugin/no-promise-code: Serialized into the browser page without access to the Effect runtime.
+          // eslint-disable-next-line teak/no-promise-code -- Serialized into the browser page without access to the Effect runtime.
           fetch(`${location.origin}${hookPath}page-error`, {
             body: message,
             keepalive: true,
@@ -70,7 +70,7 @@ export const recordToasts = (browser: Browser) =>
               ? [node]
               : node.querySelectorAll('[data-slot="toast"]');
             for (const toast of added) {
-              // biome-ignore lint/plugin/no-promise-code: Serialized into the browser page without access to the Effect runtime.
+              // eslint-disable-next-line teak/no-promise-code -- Serialized into the browser page without access to the Effect runtime.
               fetch(`${location.origin}${hookPath}toast`, {
                 body: toast.textContent ?? "",
                 keepalive: true,

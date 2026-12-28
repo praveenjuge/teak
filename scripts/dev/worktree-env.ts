@@ -65,11 +65,11 @@ const RESERVED_PORTS = new Set([
 export const hashPath = (path: string): number => {
   let hash = 0x81_1c_9d_c5;
   for (let i = 0; i < path.length; i++) {
-    // biome-ignore lint/suspicious/noBitwiseOperators: FNV-1a requires it
+    // eslint-disable-next-line no-bitwise -- FNV-1a requires it
     hash ^= path.charCodeAt(i);
     hash = Math.imul(hash, 0x01_00_01_93);
   }
-  // biome-ignore lint/suspicious/noBitwiseOperators: FNV-1a requires it
+  // eslint-disable-next-line no-bitwise -- FNV-1a requires it
   return hash >>> 0;
 };
 
@@ -195,7 +195,6 @@ const git = (root: string, args: string[]) =>
 
 const LEASE_FILE = "teak-worktree-slots.json";
 
-const Leases = Schema.Record(Schema.String, Schema.Int);
 const decodeLeases = Schema.decodeUnknownOption(
   Schema.fromJsonString(Schema.Unknown)
 );
@@ -212,7 +211,7 @@ const readLeases = Effect.fnUntraced(function* (path: string) {
   }
   return Object.fromEntries(
     Object.entries(parsed).filter(([, value]) => Schema.is(Schema.Int)(value))
-  ) as typeof Leases.Type;
+  ) as Record<string, number>;
 });
 
 /**

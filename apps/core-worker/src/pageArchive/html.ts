@@ -93,5 +93,4 @@ export const atEndTag = (element: RewriterElement, callback: () => void) => {
   }
 };
 
-// biome-ignore lint/correctness/noUndeclaredVariables: a Workers runtime global
 export const createRewriter = (): HTMLRewriter => new HTMLRewriter();

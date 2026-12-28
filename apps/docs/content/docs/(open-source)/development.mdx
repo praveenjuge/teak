@@ -77,22 +77,22 @@ bun run check:backend    # Types, lint and the backend tests your change reaches
 bun run verify           # typecheck + lint + test for what this branch changed
 bun run --cwd packages/tests e2e # The end-to-end suite, on its own local stack
 
-bun run check            # Quality report (Biome)
+bun run check            # Lint and format
 bun run fix              # Auto-fix issues
 bun run generate         # Write generated files: git-ignored Worker types and extension theme and _locales; committed Raycast tables and self-host config
 
-bun run pre-commit       # The commit hook: lockfile, Biome on staged files, staged workspaces' checks
+bun run pre-commit       # The commit hook: lockfile, lint and format on staged files, staged workspaces' checks
 bun run publish:raycast  # Publish to Raycast store
 bun run clean            # Clear Turborepo caches
 ```
 
 ## Commit hook and CI
 
-The commit hook (`bun run pre-commit`, which runs `scripts/repo/pre-commit-checks.ts`) checks `bun.lock` against the manifests, runs Biome on the staged files, then, when a workspace holds a staged file, runs `bun run types` over every workspace and `lint` for the staged ones, and the repo checks in `scripts/repo/` (plus the other `scripts/` tests when `scripts/` is staged). It doesn't run Effect's diagnostics or build anything: CI runs every workspace's checks on every push. To check everything your branch changed before you push, run `bun run verify`.
+The commit hook (`bun run pre-commit`, which runs `scripts/repo/pre-commit-checks.ts`) checks `bun.lock` against the manifests, lints the staged files and checks their format, then, when a workspace holds a staged file, runs `bun run types` over every workspace and `lint` for the staged ones, and the repo checks in `scripts/repo/` (plus the other `scripts/` tests when `scripts/` is staged). It doesn't run Effect's diagnostics or build anything: CI runs every workspace's checks on every push. To check everything your branch changed before you push, run `bun run verify`.
 
 Git skips the commit hook for a merge or a rebase, so the push hook (`bun run pre-push`) runs the repo checks in `scripts/repo/` once more, in about 7 seconds.
 
-`bun run check:backend` (`scripts/repo/check-backend.ts`) is the quick check while you change `apps/core-worker` or a package it uses. It compares with `origin/main`, including files you haven't committed, and runs types, Biome on the changed files and the Core Worker tests whose imports reach them, all at once. It prints one line per check and the output of what failed. It leaves out `src/rendering.test.ts`, which starts a browser, unless you changed rendering, and runs every test when you change a file that no import reaches, such as `wrangler.jsonc`.
+`bun run check:backend` (`scripts/repo/check-backend.ts`) is the quick check while you change `apps/core-worker` or a package it uses. It compares with `origin/main`, including files you haven't committed, and runs types, lint and format on the changed files, and the Core Worker tests whose imports reach them, all at once. It prints one line per check and the output of what failed. It leaves out `src/rendering.test.ts`, which starts a browser, unless you changed rendering, and runs every test when you change a file that no import reaches, such as `wrangler.jsonc`.
 
 Two checks run in the hook only when their own inputs change, because Turbo replays a cached pass otherwise:
 
@@ -105,7 +105,7 @@ Each test in `scripts/` has Bun's 5-second limit, and the hook runs them while o
 
 On every pull request and push to `main`:
 
-- **`Unit Tests`** (`.github/workflows/unit-tests.yml`) runs Biome, the env audit, the generated Worker types, and typecheck and unit tests in every workspace; production builds of every workspace except the docs; and the Firefox extension build with `web-ext lint`. The `apple`, `android`, `renderer` and `docs-site` jobs run only when their own paths change (the `changes` job lists them). Otherwise they report skipped, which a required check counts as passing.
+- **`Unit Tests`** (`.github/workflows/unit-tests.yml`) runs lint and format, the env audit, the generated Worker types, and typecheck and unit tests in every workspace; production builds of every workspace except the docs; and the Firefox extension build with `web-ext lint`. The `apple`, `android`, `renderer` and `docs-site` jobs run only when their own paths change (the `changes` job lists them). Otherwise they report skipped, which a required check counts as passing.
 - **`E2E`** runs the end-to-end suites ([CI jobs](/docs/testing#end-to-end-suite)).
 
 `.github/actions/setup-bun` installs the pinned Bun and, with `install: "true"`, the dependencies from Bun's download cache, keyed on `bun.lock`. `.github/actions/e2e-suite` caches Playwright's browsers the same way. Typecheck, tests and builds restore Turbo's cache, so a workspace whose inputs haven't changed replays its last pass, as it does locally. A new push to a pull request cancels its older run. On `main` the running check finishes and only the newest push waits, so its path filters compare it with the last commit whose run of that workflow passed (`scripts/ci/last-passing-commit.ts`).

@@ -11,12 +11,12 @@ export interface ExportableCard {
   aiLanguage?: string;
   aiSummary?: string;
   aiTags?: string[];
-  colors?: Array<{
+  colors?: {
     hex: string;
     name?: string;
     rgb?: { r: number; g: number; b: number };
     hsl?: { h: number; s: number; l: number };
-  }>;
+  }[];
   completedAt?: number;
   content?: string;
   createdAt: number;
@@ -33,12 +33,12 @@ export interface ExportableCard {
   };
   folderIds?: string[];
   hasHighlights?: boolean;
-  highlights?: Array<{
+  highlights?: {
     anchored: boolean;
     createdAt: number;
     note?: string;
     quote: string;
-  }>;
+  }[];
   id: string;
   isArchived?: boolean;
   isDeleted?: boolean;
@@ -82,7 +82,7 @@ export interface SerializedCard {
   aiLanguage?: string;
   aiSummary?: string;
   aiTags: string[];
-  colors?: Array<{ hex: string; name?: string }>;
+  colors?: { hex: string; name?: string }[];
   completedAt?: DualTimestamp;
   content: string;
   createdAt: DualTimestamp;

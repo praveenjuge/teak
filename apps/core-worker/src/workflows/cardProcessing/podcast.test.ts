@@ -34,7 +34,7 @@ let aiPrompts: string[];
 let aiFails: boolean;
 
 const workersAi = {
-  run: (_model: string, input: { messages: Array<{ content: string }> }) => {
+  run: (_model: string, input: { messages: { content: string }[] }) => {
     aiPrompts.push(input.messages.at(-1)?.content ?? "");
     return Promise.resolve({
       response: aiFails

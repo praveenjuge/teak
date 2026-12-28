@@ -17,14 +17,15 @@ const DERIVED_CARD_FIELDS = [
   "urlKey",
 ] as const satisfies readonly (keyof DerivedCardFields)[];
 
-const DERIVED_FROM_FIELDS = [
-  "aiSummary",
-  "aiTags",
-  "aiTranscriptCharCount",
-  "sourceUrl",
-  "tags",
-  "url",
-] as const satisfies readonly (keyof CardDoc)[];
+type DerivedFromFields = Pick<
+  CardDoc,
+  | "aiSummary"
+  | "aiTags"
+  | "aiTranscriptCharCount"
+  | "sourceUrl"
+  | "tags"
+  | "url"
+>;
 
 export const cardNeedsAiMetadata = (
   card: Pick<CardDoc, "aiSummary" | "aiTags" | "aiTranscriptCharCount">
@@ -34,7 +35,7 @@ export const cardNeedsAiMetadata = (
   card.aiTranscriptCharCount === undefined;
 
 export const deriveCardFields = (
-  card: Pick<CardDoc, (typeof DERIVED_FROM_FIELDS)[number]>
+  card: DerivedFromFields
 ): DerivedCardFields => ({
   aiPending: cardNeedsAiMetadata(card) ? true : undefined,
   isHidden: isHiddenTagList(card.tags) ? true : undefined,

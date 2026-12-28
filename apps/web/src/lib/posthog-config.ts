@@ -95,7 +95,7 @@ const isBundledFrame = ({ filename }: ExceptionFrame) =>
 
 // Frames arrive before symbolication, so Effect UI's frames look like the
 // app's own Vite chunks under /assets/. Teak code never calls removeChild
-// (scripts/lint/no-remove-child.grit), so this error comes from an extension
+// (teak/no-remove-child in scripts/lint/plugin.ts), so this error comes from an extension
 // editing the DOM Effect UI owns.
 const isExternalDomMutation = (entry: ExceptionEntry) =>
   entry.type === "NotFoundError" &&

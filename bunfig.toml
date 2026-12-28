@@ -2,3 +2,405 @@
 # Use hoisted linker to ensure transitive dependencies are available
 # (bun's isolated mode can cause missing peer deps in monorepos)
 linker = "hoisted"
+
+# `bun run check` lints with `bun lint` and `bun run fix` also writes its fixes.
+# Bun's own defaults stay on; the rules below are added to them.
+[lint]
+# apps/raycast/eslint.config.mjs is for Raycast's `ray lint`, which rejects
+# comments about rules it doesn't know: write those as `oxlint-disable` there.
+disableNestedConfig = true
+plugins = ["./scripts/lint/plugin.ts"]
+ignorePatterns = [
+  # Links to .agents/skills.
+  ".claude/skills",
+  ".astro/",
+  "dist/",
+  "*.gen.ts",
+  "worker-configuration.d.ts",
+]
+
+[lint.globals]
+defineBackground = "readonly"
+defineContentScript = "readonly"
+
+[lint.rules]
+# Likely mistakes.
+array-callback-return = "error"
+default-case = "error"
+default-case-last = "error"
+eqeqeq = "error"
+guard-for-in = "error"
+no-alert = "error"
+no-constructor-return = "error"
+no-cond-assign = "error"
+no-case-declarations = "error"
+no-constant-condition = "error"
+no-control-regex = "error"
+no-empty = "error"
+no-empty-character-class = "error"
+no-empty-pattern = "error"
+no-empty-static-block = "error"
+no-eq-null = "error"
+no-eval = "error"
+no-ex-assign = "error"
+no-global-assign = "error"
+no-inner-declarations = "error"
+no-label-var = "error"
+no-labels = ["error", { allowLoop = true }]
+no-new = "error"
+no-nonoctal-decimal-escape = "error"
+no-octal = "error"
+no-octal-escape = "error"
+no-param-reassign = "error"
+no-proto = "error"
+no-prototype-builtins = "error"
+no-return-assign = "error"
+no-self-assign = "error"
+no-self-compare = "error"
+no-sequences = "error"
+no-shadow-restricted-names = "error"
+no-template-curly-in-string = "error"
+no-unassigned-vars = "error"
+no-unused-labels = "error"
+no-unused-private-class-members = "error"
+no-unused-vars = "error"
+no-useless-backreference = "error"
+no-with = "error"
+radix = "error"
+require-yield = "error"
+"@typescript-eslint/ban-ts-comment" = "error"
+"@typescript-eslint/no-duplicate-enum-values" = "error"
+"@typescript-eslint/no-explicit-any" = "error"
+"@typescript-eslint/no-extra-non-null-assertion" = "error"
+"@typescript-eslint/no-namespace" = "error"
+"@typescript-eslint/no-non-null-asserted-optional-chain" = "error"
+"@typescript-eslint/no-non-null-assertion" = "error"
+"@typescript-eslint/no-unsafe-declaration-merging" = "error"
+"@typescript-eslint/no-unsafe-function-type" = "error"
+"@typescript-eslint/no-unused-expressions" = "error"
+"@typescript-eslint/no-wrapper-object-types" = "error"
+"import/no-cycle" = "error"
+"import/no-extraneous-dependencies" = "error"
+"oxc/approx-constant" = "error"
+"oxc/bad-min-max-func" = "error"
+"oxc/misrefactored-assign-op" = "error"
+"oxc/no-accumulating-spread" = "error"
+"oxc/only-used-in-recursion" = "error"
+"promise/no-nesting" = "error"
+"unicorn/error-message" = "error"
+"unicorn/new-for-builtins" = "error"
+"unicorn/no-document-cookie" = "error"
+"unicorn/no-instanceof-array" = "error"
+"unicorn/no-thenable" = "error"
+"unicorn/require-number-to-fixed-digits-argument" = "error"
+
+# These read types, so the first one costs the run its seconds.
+"@typescript-eslint/no-floating-promises" = "error"
+"@typescript-eslint/no-for-in-array" = "error"
+"@typescript-eslint/only-throw-error" = "error"
+"@typescript-eslint/prefer-find" = "error"
+"@typescript-eslint/prefer-readonly" = "error"
+"@typescript-eslint/prefer-reduce-type-parameter" = "error"
+
+# One way to write things.
+arrow-body-style = "error"
+curly = "error"
+default-param-last = "error"
+grouped-accessor-pairs = "error"
+no-array-constructor = "error"
+no-bitwise = "error"
+no-delete-var = "error"
+no-div-regex = "error"
+no-else-return = "error"
+no-extra-boolean-cast = "error"
+no-extra-label = "error"
+no-lone-blocks = "error"
+no-lonely-if = "error"
+no-multi-assign = "error"
+no-multi-str = "error"
+no-negated-condition = "error"
+no-nested-ternary = "error"
+no-new-wrappers = "error"
+no-regex-spaces = "error"
+no-undef-init = "error"
+no-unneeded-ternary = "error"
+no-useless-catch = "error"
+no-useless-computed-key = "error"
+no-useless-concat = "error"
+no-useless-constructor = "error"
+no-useless-escape = "error"
+no-useless-rename = "error"
+no-var = "error"
+object-shorthand = "error"
+operator-assignment = "error"
+prefer-arrow-callback = "error"
+prefer-const = ["error", { ignoreReadBeforeAssign = true }]
+prefer-exponentiation-operator = "error"
+prefer-numeric-literals = "error"
+prefer-object-has-own = "error"
+prefer-object-spread = "error"
+prefer-regex-literals = "error"
+prefer-rest-params = "error"
+prefer-spread = "error"
+prefer-template = "error"
+symbol-description = "error"
+vars-on-top = "error"
+yoda = "error"
+"@typescript-eslint/adjacent-overload-signatures" = "error"
+"@typescript-eslint/array-type" = ["error", { default = "array" }]
+"@typescript-eslint/consistent-type-definitions" = "error"
+"@typescript-eslint/consistent-type-imports" = ["error", { disallowTypeAnnotations = false, fixStyle = "inline-type-imports" }]
+"@typescript-eslint/explicit-member-accessibility" = ["error", { accessibility = "no-public" }]
+"@typescript-eslint/method-signature-style" = "error"
+"@typescript-eslint/no-empty-interface" = "error"
+"@typescript-eslint/no-inferrable-types" = "error"
+"@typescript-eslint/no-this-alias" = ["error", { allowedNames = ["self"] }]
+"@typescript-eslint/no-unnecessary-type-constraint" = "error"
+"@typescript-eslint/no-useless-empty-export" = "error"
+"@typescript-eslint/parameter-properties" = "error"
+"@typescript-eslint/prefer-as-const" = "error"
+"@typescript-eslint/prefer-for-of" = "error"
+"@typescript-eslint/prefer-function-type" = "error"
+"@typescript-eslint/prefer-namespace-keyword" = "error"
+"@typescript-eslint/triple-slash-reference" = ["error", { path = "always" }]
+"@typescript-eslint/unified-signatures" = "error"
+"import/first" = "error"
+"unicorn/no-lonely-if" = "error"
+"unicorn/no-static-only-class" = "error"
+"unicorn/no-useless-switch-case" = "error"
+"unicorn/numeric-separators-style" = ["error", { number = { fractionGroupLength = 3 } }]
+"unicorn/prefer-array-flat-map" = "error"
+"unicorn/prefer-array-index-of" = "error"
+"unicorn/prefer-array-some" = "error"
+"unicorn/prefer-date-now" = "error"
+"unicorn/prefer-math-min-max" = "error"
+"unicorn/prefer-module" = "error"
+"unicorn/prefer-node-protocol" = "error"
+"unicorn/prefer-number-properties" = "error"
+"unicorn/prefer-optional-catch-binding" = "error"
+"unicorn/prefer-regexp-test" = "error"
+"unicorn/prefer-string-slice" = "error"
+"unicorn/prefer-string-trim-start-end" = "error"
+
+# JSX, which the docs and Raycast use.
+"react-hooks/exhaustive-deps" = "error"
+"react/button-has-type" = "error"
+"react/jsx-fragments" = "error"
+"react/jsx-key" = "error"
+"react/jsx-no-comment-textnodes" = "error"
+"react/jsx-no-duplicate-props" = "error"
+"react/jsx-no-leaked-render" = "error"
+"react/jsx-no-script-url" = "error"
+"react/jsx-no-target-blank" = "error"
+"react/jsx-no-useless-fragment" = "error"
+"react/no-array-index-key" = "error"
+"react/no-children-prop" = "error"
+"react/no-danger" = "error"
+"react/no-unknown-property" = "error"
+"react/no-unstable-nested-components" = "error"
+"react/self-closing-comp" = "error"
+
+# Effect's `this` inside `Effect.gen({ self: this }, ...)` counts as no use.
+"@typescript-eslint/no-unused-private-class-members" = "off"
+
+# Teak's own, everywhere.
+"teak/no-floating-assertion" = "error"
+no-restricted-syntax = [
+  "error",
+  { selector = "TSEnumDeclaration", message = "Use a union of strings." },
+  { selector = "CallExpression[callee.property.name='forEach'][arguments.0.params.length=1]", message = "Use for...of." },
+]
+
+# Later entries win over earlier ones. scripts/repo/repo-hygiene.test.ts checks
+# that every file and folder named here exists.
+
+[[lint.overrides]]
+files = ["apps/apple/SafariExtension/**"]
+globals = { browser = "readonly" }
+
+[[lint.overrides]]
+files = [
+  "*.test.*",
+  "*.spec.*",
+  "*.e2e.*",
+  "*.test-utils.*",
+  "**/__tests__/**",
+  "**/test/**",
+  "**/tests/**",
+]
+rules = { "@typescript-eslint/no-explicit-any" = "off", "@typescript-eslint/no-floating-promises" = "off", "@typescript-eslint/no-non-null-assertion" = "off", "react/no-array-index-key" = "off" }
+
+[[lint.overrides]]
+# This folder's package.json only says its files have no side effects, so the
+# deployed bundle can drop them. Its dependencies are core-worker's.
+files = ["apps/core-worker/src/backend/devSeed/**"]
+rules = { "import/no-extraneous-dependencies" = "off" }
+
+[[lint.overrides]]
+files = ["*.ts", "*.tsx"]
+excludeFiles = [
+  "*.test.*",
+  "*.e2e.ts",
+  "**/__tests__/**",
+  "*.d.ts",
+  "apps/web/src/components/ui/**",
+]
+rules = { max-lines = ["warn", { max = 1000, skipBlankLines = true }] }
+
+[[lint.overrides]]
+files = [
+  "packages/shared/files/ssrf.ts",
+  "packages/shared/utils/colorUtils.ts",
+  "packages/shared/search/shuffle.ts",
+  "packages/shared/audioWave.ts",
+]
+rules = { no-bitwise = "off" }
+
+[[lint.overrides]]
+files = ["apps/raycast/src/components/**"]
+rules = { "import/no-cycle" = "off" }
+
+[[lint.overrides]]
+# Raycast's AI tool schema extractor (`ray build`) only reads the tool's `Input`
+# when declared as a type alias; interfaces break it with "No item type".
+files = ["apps/raycast/src/tools/**"]
+rules = { "@typescript-eslint/consistent-type-definitions" = "off" }
+
+[[lint.overrides]]
+# Written by Raycast.
+files = ["apps/raycast/raycast-env.d.ts"]
+rules = { "@typescript-eslint/no-namespace" = "off", "@typescript-eslint/no-empty-object-type" = "off" }
+
+# --- Which code may import or call what ---
+
+[[lint.overrides]]
+files = ["apps/web/src/components/**", "apps/web/src/lib/**"]
+excludeFiles = ["**/__tests__/**"]
+[lint.overrides.rules]
+no-restricted-imports = ["error", { patterns = [
+  { group = ["@/screens", "@/screens/**", "**/screens/**"], message = "Screens use components and lib, not the other way round. Move what both need into components/ or lib/." },
+  { group = ["@/app/**", "**/app/**"], message = "The app uses components and lib, not the other way round. Move what both need into components/ or lib/." },
+] }]
+
+[[lint.overrides]]
+files = [
+  "apps/core-worker/src/workflows/export/bookmarks.ts",
+  "apps/core-worker/src/workflows/export/constants.ts",
+  "apps/core-worker/src/workflows/export/csv.ts",
+  "apps/core-worker/src/workflows/export/serialize.ts",
+  "packages/shared/files/ssrf.ts",
+  "apps/core-worker/src/storage/documentText.ts",
+  "apps/core-worker/src/backend/mcp/protocol.ts",
+  "packages/shared/posthog.ts",
+]
+[lint.overrides.rules]
+no-restricted-imports = ["error", { patterns = [
+  { group = ["node:*", "node:*/**", "zod", "zod/**"], message = "This module stays free of Node and zod imports." },
+] }]
+
+[[lint.overrides]]
+files = [
+  "apps/core-worker/src/linkPreview/**",
+  "apps/core-worker/src/protocol/staticHtml.ts",
+  "apps/core-worker/src/workflows/cardProcessing/social/**",
+]
+excludeFiles = [
+  "apps/core-worker/src/workflows/cardProcessing/social/x.ts",
+  "apps/core-worker/src/workflows/cardProcessing/social/*.test.ts",
+]
+[lint.overrides.rules]
+no-restricted-globals = ["error", { name = "fetch", message = "Fetch user-controlled URLs with safeFetch from @teak/shared/files/ssrf." }]
+
+[[lint.overrides]]
+files = ["apps/extension/**"]
+excludeFiles = [
+  "apps/extension/entrypoints/background.ts",
+  "apps/extension/lib/oauthAuth.ts",
+  "apps/extension/lib/auth.ts",
+  "apps/extension/lib/cardDetails.ts",
+  "apps/extension/lib/saveToTeak.ts",
+  "apps/extension/lib/saveFileToTeak.ts",
+  "apps/extension/__tests__/**",
+]
+[lint.overrides.rules]
+no-restricted-imports = ["error", { patterns = [
+  { group = ["**/oauthAuth", "**/oauthAuth.ts"], message = "lib/oauthAuth is background-worker only. Read the capture owner from lib/captureOwner instead." },
+] }]
+
+[[lint.overrides]]
+files = [
+  "apps/extension/entrypoints/content.ts",
+  "apps/extension/entrypoints/content/**",
+  "apps/extension/lib/inlineLabels.ts",
+  "apps/extension/lib/visiblePoll.ts",
+  "apps/extension/types/**",
+]
+[lint.overrides.rules]
+no-restricted-imports = ["error", { patterns = [
+  { group = ["effect", "effect/**", "@effect/**"], message = "Content scripts stay plain TypeScript; keep Effect in the background and popup." },
+] }]
+
+[[lint.overrides]]
+# What these reach through other workspaces is checked in
+# scripts/repo/effect-free-apps.test.ts.
+files = ["apps/android/**", "apps/apple/**", "apps/docs/**"]
+[lint.overrides.rules]
+no-restricted-imports = ["error", { patterns = [
+  { group = ["effect", "effect/**", "@effect/**"], message = "The website and the Apple and Android apps stay free of Effect; write plain TypeScript." },
+] }]
+
+# --- Teak's own rules (scripts/lint/plugin.ts) ---
+
+[[lint.overrides]]
+files = ["apps/web/src/**"]
+rules = { "teak/no-remove-child" = "error" }
+
+[[lint.overrides]]
+files = ["*.tsx", "apps/web/src/**/*.ts", "apps/extension/entrypoints/**/*.ts"]
+rules = { "teak/no-translucent-icon-color" = "error" }
+
+[[lint.overrides]]
+files = [
+  "apps/web/src/**/*.ts",
+  "apps/extension/entrypoints/**/*.ts",
+  "apps/core-worker/mcp-app/src/**/*.ts",
+]
+excludeFiles = ["**/__tests__/**", "*.test.*", "apps/web/src/components/ui/**"]
+rules = { "teak/no-ui-string" = "error" }
+
+[[lint.overrides]]
+files = ["packages/tests/src/**"]
+rules = { "teak/no-e2e-agent" = "error" }
+
+[[lint.overrides]]
+files = ["packages/tests/src/**"]
+excludeFiles = ["packages/tests/src/helpers/test.ts"]
+rules = { "teak/no-e2e-guesswork" = "error" }
+
+[[lint.overrides]]
+files = [
+  "packages/tests/src/web/**",
+  "packages/tests/src/journey/**",
+  "packages/tests/src/matrix/**",
+]
+rules = { "teak/no-bare-app-reload" = "error" }
+
+[[lint.overrides]]
+# The workspaces with no Promise-style code left. scripts/ci/effect-gate.ts
+# fails until a newly clean one is listed here.
+files = [
+  ".agents/**",
+  "apps/cli/**",
+  "apps/core-worker/**",
+  "apps/extension/**",
+  "apps/raycast/**",
+  "apps/web/**",
+  "packages/api/**",
+  "packages/i18n/**",
+  "packages/sdk/**",
+  "packages/shared/**",
+  "packages/tests/**",
+  "scripts/**",
+]
+excludeFiles = ["**/__tests__/**", "*.test.*", "*.e2e.ts"]
+rules = { "teak/no-promise-code" = "error" }

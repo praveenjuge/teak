@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import biome from "../../biome.jsonc";
+import bunfig from "../../bunfig.toml";
 import { workspaceDirectories } from "./workspaces";
 
 const ROOT = join(import.meta.dir, "../..");
@@ -13,35 +13,25 @@ const INDEPENDENT_WORKSPACES = new Set(["apps/raycast"]);
 // `catalog:`, so they write out the catalog's range instead.
 const NPM_PUBLISHED_WORKSPACES = new Set(["apps/cli"]);
 
-type BiomePlugin = { includes?: string[]; path: string } | string;
-
-interface BiomeConfig {
-  overrides?: { includes?: string[]; plugins?: BiomePlugin[] }[];
-  plugins?: BiomePlugin[];
+interface LintConfig {
+  overrides: { excludeFiles?: string[]; files: string[] }[];
+  plugins: string[];
 }
 
-const literalPath = (pattern: string): string | null => {
-  const path = pattern.replace(/^!/, "").replace(/^\*\*\//, "");
-  return /[*?[{]/.test(path) ? null : path;
+/** The folders of a pattern before its first wildcard. */
+const literalPath = (pattern: string): string => {
+  const parts = pattern.split("/");
+  const wildcard = parts.findIndex((part) => /[*?[{]/.test(part));
+  return parts.slice(0, wildcard === -1 ? undefined : wildcard).join("/");
 };
 
-const biomePaths = (config: BiomeConfig): string[] => {
-  const plugins = [
-    ...(config.plugins ?? []),
-    ...(config.overrides ?? []).flatMap((override) => override.plugins ?? []),
-  ];
-  const patterns = [
-    ...plugins.flatMap((plugin) =>
-      typeof plugin === "string"
-        ? [plugin]
-        : [plugin.path, ...(plugin.includes ?? [])]
-    ),
-    ...(config.overrides ?? []).flatMap((override) => override.includes ?? []),
-  ];
-  return patterns
+const lintPaths = ({ overrides, plugins }: LintConfig): string[] => [
+  ...plugins,
+  ...overrides
+    .flatMap(({ excludeFiles = [], files }) => [...files, ...excludeFiles])
     .map(literalPath)
-    .filter((path): path is string => path !== null);
-};
+    .filter((path) => path !== ""),
+];
 
 const workspaces = (): string[] => workspaceDirectories(ROOT);
 
@@ -77,11 +67,11 @@ const dependencies = (): Dependency[] =>
     });
 
 describe("repo hygiene", () => {
-  test("every file biome.jsonc names exists", () => {
-    const paths = biomePaths(biome as BiomeConfig);
+  test("every file bunfig.toml's lint rules name exists", () => {
+    const paths = lintPaths(bunfig.lint as LintConfig);
     expect(paths.length).toBeGreaterThan(0);
     for (const path of paths) {
-      expect(existsSync(join(ROOT, path)), `biome.jsonc names ${path}`).toBe(
+      expect(existsSync(join(ROOT, path)), `bunfig.toml names ${path}`).toBe(
         true
       );
     }

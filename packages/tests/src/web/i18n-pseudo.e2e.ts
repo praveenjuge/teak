@@ -41,7 +41,7 @@ test("the pseudo-locale reaches the sidebar, search and settings", ({
       );
       yield* Effect.promise(() =>
         browser.evaluate(() => {
-          // biome-ignore lint/suspicious/noDocumentCookie: clears the pseudo-locale for the next spec, as the app itself does.
+          // eslint-disable-next-line unicorn/no-document-cookie -- clears the pseudo-locale for the next spec, as the app itself does.
           document.cookie = "teak-locale=; path=/; max-age=0";
           return null;
         })

@@ -5,7 +5,7 @@ import { findListedPosts } from "./shared";
 const HACKER_NEWS_HOST = "news.ycombinator.com";
 
 const isExternalHttpUrl = (href: string): URL | null => {
-  // biome-ignore lint/plugin/no-promise-code: content scripts stay Effect-free; they run on every page.
+  // eslint-disable-next-line teak/no-promise-code -- content scripts stay Effect-free; they run on every page.
   try {
     const parsed = new URL(href, window.location.origin);
     if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {

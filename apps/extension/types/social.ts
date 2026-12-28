@@ -93,7 +93,7 @@ export const isSupportedInlineSaveHost = (hostname: string): boolean =>
   );
 
 const canParseHttpUrl = (value: string): URL | null => {
-  // biome-ignore lint/plugin/no-promise-code: content scripts stay Effect-free; they run on every page.
+  // eslint-disable-next-line teak/no-promise-code -- content scripts stay Effect-free; they run on every page.
   try {
     const parsed = new URL(value);
     if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {

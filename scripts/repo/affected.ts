@@ -104,7 +104,6 @@ export const READS: Readonly<Record<string, readonly string[]>> = {
     "apps/raycast",
     "apps/web/package.json",
     "apps/web/src",
-    "biome.jsonc",
     "plugins",
   ],
 };

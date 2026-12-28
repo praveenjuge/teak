@@ -8,7 +8,7 @@ export const localeFromCookie = (value: string | undefined): UiLocale =>
   resolveUiLocale(value, { allowPseudo: allowPseudoLocale });
 
 export const writeLocaleCookie = (locale: UiLocale) => {
-  // biome-ignore lint/suspicious/noDocumentCookie: the server reads this cookie on the next render, which Cookie Store can't promise in every browser.
+  // eslint-disable-next-line unicorn/no-document-cookie -- the server reads this cookie on the next render, which Cookie Store can't promise in every browser.
   document.cookie = `${LOCALE_COOKIE}=${locale}; path=/; max-age=${LOCALE_COOKIE_MAX_AGE}; samesite=lax`;
 };
 
@@ -21,7 +21,7 @@ export const readLocaleCookie = (): UiLocale => {
 };
 
 export const clearLocaleCookie = () => {
-  // biome-ignore lint/suspicious/noDocumentCookie: see writeLocaleCookie.
+  // eslint-disable-next-line unicorn/no-document-cookie -- see writeLocaleCookie.
   document.cookie = `${LOCALE_COOKIE}=; path=/; max-age=0; samesite=lax`;
 };
 

@@ -25,7 +25,7 @@ export interface FilesCreateMultipartParams {
 export interface FilesCompleteMultipartParams {
   expectedSize: number;
   key: string;
-  parts: Array<{ etag: string; partNumber: number }>;
+  parts: { etag: string; partNumber: number }[];
   uploadId: string;
 }
 
@@ -43,7 +43,7 @@ export interface FilesListObjectsParams {
 
 export interface FilesListObjectsResult {
   cursor: string | null;
-  objects: Array<{ key: string; lastModified: number; size: number }>;
+  objects: { key: string; lastModified: number; size: number }[];
   truncated: boolean;
 }
 
@@ -144,11 +144,11 @@ export interface FilesExtractImportFilesParams {
   sourceEtag?: string;
 }
 
-export type FilesExtractImportFilesResult = Array<{
+export type FilesExtractImportFilesResult = {
   bytes: number;
   destinationKey: string;
   path: string;
-}>;
+}[];
 
 /**
  * The user an op's Workers AI calls are counted against. Any op may carry

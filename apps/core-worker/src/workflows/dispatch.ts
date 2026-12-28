@@ -269,10 +269,10 @@ const deliver = (
 
     const byWorkflow = new Map<
       WorkflowName,
-      Array<{
+      {
         index: number;
         item: Extract<DispatchItem, { type: "workflow" }>;
-      }>
+      }[]
     >();
     const quick = yield* Effect.forEach(
       items,

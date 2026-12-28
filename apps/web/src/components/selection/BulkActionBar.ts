@@ -70,13 +70,11 @@ const SelectionActions = Schema.Literals([
   "copyLinks",
 ]);
 const Action = Schema.Union([SelectionActions, Schema.Literal("cancel")]);
-const Item = Schema.Struct({
-  value: Action,
-  label: Schema.String,
-  shortcut: Schema.optional(
-    Schema.Struct({ keys: Schema.String, label: Schema.String })
-  ),
-});
+interface Item {
+  readonly label: string;
+  readonly shortcut?: { readonly keys: string; readonly label: string };
+  readonly value: typeof Action.Type;
+}
 const Props = Schema.Struct({
   /** The bar only adds the picked cards to this folder. */
   addToFolder: Schema.NullOr(BarFolder),
@@ -113,7 +111,7 @@ function contents(p: typeof Props.Type, { t: words }: Translations) {
     label,
     shortcut: selectionShortcut(value, context),
   });
-  const items: (typeof Item.Type)[] = [];
+  const items: Item[] = [];
   if (!addToFolder && view !== "trash") {
     for (const action of menuActions) {
       if (action === "removeFromFolder") {
@@ -157,12 +155,7 @@ function contents(p: typeof Props.Type, { t: words }: Translations) {
 }
 type Contents = ReturnType<typeof contents>;
 
-function control(
-  h: H,
-  state: State,
-  item: typeof Item.Type,
-  disabled: boolean
-) {
+function control(h: H, state: State, item: Item, disabled: boolean) {
   const { value, label, shortcut } = item;
   const cancel = value === "cancel";
   const remove = value === "deleteForever";

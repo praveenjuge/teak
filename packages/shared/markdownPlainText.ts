@@ -121,7 +121,7 @@ export function markdownToPlainText(
     return "";
   }
   let windowLength = 8 * maxLength + 1024;
-  let text = "";
+  let text: string;
   while (true) {
     const window = input.slice(0, windowLength);
     text = joinLines(blockLines(lexMarkdown(withCardLinkTitles(window))));

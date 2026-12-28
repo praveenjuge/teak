@@ -14,7 +14,7 @@ const encode = (text: string) => new TextEncoder().encode(text);
 const bytesOf = (size: number, fill = 7) => new Uint8Array(size).fill(fill);
 
 interface Recorded {
-  assets: Array<{ kind: string; url: string }>;
+  assets: { kind: string; url: string }[];
   sheets: string[];
 }
 
@@ -75,7 +75,7 @@ const archive = (
 
 const parse = (html: string) => {
   const found: {
-    attributes: Array<{ name: string; tag: string; value: string }>;
+    attributes: { name: string; tag: string; value: string }[];
     tags: string[];
   } = { attributes: [], tags: [] };
   return createRewriter()

@@ -184,7 +184,7 @@ const pageFor = {
 
 const trimImages = (page: Page) =>
   promised("trimming framed captures", () =>
-    // biome-ignore lint/plugin/no-promise-code: runs in the page, which has no Effect.
+    // eslint-disable-next-line teak/no-promise-code -- runs in the page, which has no Effect.
     page.$$eval("img.trim", async (images) => {
       for (const image of images as HTMLImageElement[]) {
         await image.decode();
@@ -277,7 +277,7 @@ const fitHeadline = Effect.fnUntraced(function* (
 const settle = (page: Page) =>
   promised("waiting for images and fonts", () =>
     page.$$eval("img", (images) =>
-      // biome-ignore lint/plugin/no-promise-code: runs in the page, which has no Effect.
+      // eslint-disable-next-line teak/no-promise-code -- runs in the page, which has no Effect.
       Promise.all((images as HTMLImageElement[]).map((image) => image.decode()))
     )
   ).pipe(

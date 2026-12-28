@@ -89,7 +89,7 @@ export const safeFetchEffect = Effect.fnUntraced(function* (
         if (pinnedFetch) {
           return pinnedFetch(currentUrl, addresses, options);
         }
-        // biome-ignore lint/plugin/no-promise-code: The fetch transport itself must dispatch the validated hop without re-entering HttpClient.
+        // eslint-disable-next-line teak/no-promise-code -- The fetch transport itself must dispatch the validated hop without re-entering HttpClient.
         return fetch(currentUrl, options);
       },
       catch: asFailure,

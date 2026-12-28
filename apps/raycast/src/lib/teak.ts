@@ -54,7 +54,7 @@ const loopbackUrl = (url: string): string | null => {
 
 const send = (url: string, init?: RequestInit) =>
   Effect.tryPromise({
-    // biome-ignore lint/plugin/no-promise-code: the SDK requests a raw Fetch implementation with its own AbortSignal.
+    // oxlint-disable-next-line teak/no-promise-code -- the SDK requests a raw Fetch implementation with its own AbortSignal.
     try: () => globalThis.fetch(url, init),
     catch: (error) => error,
   });

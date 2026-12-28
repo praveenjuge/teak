@@ -553,7 +553,7 @@ export const extractZipEntries = Effect.fn("extractZipEntries")(function* (
   requested: unknown[],
   expectedEtag?: string
 ): Effect.fn.Return<
-  Array<{ bytes: number; destinationKey: string; path: string }>,
+  { bytes: number; destinationKey: string; path: string }[],
   ZipError | R2WriteFailed
 > {
   if (
@@ -591,11 +591,11 @@ export const extractZipEntries = Effect.fn("extractZipEntries")(function* (
   }
   const directory = yield* zipDirectory(bucket, archiveKey, expectedEtag);
   const byName = new Map(directory.entries.map((entry) => [entry.name, entry]));
-  const result: Array<{
+  const result: {
     bytes: number;
     destinationKey: string;
     path: string;
-  }> = [];
+  }[] = [];
   for (const item of validated) {
     const entry = byName.get(item.path);
     if (!entry || entry.name.endsWith("/")) {

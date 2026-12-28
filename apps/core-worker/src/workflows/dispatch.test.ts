@@ -8,16 +8,14 @@ const VAULT = { vault: "teak_user_1" };
 
 const fakeWorkflow = (
   options: {
-    errors?: Array<{ code: number; index: number; message: string }>;
+    errors?: { code: number; index: number; message: string }[];
     statuses?: Record<string, string>;
   } = {}
 ) => {
-  const created: Array<{ id: string; params: unknown }> = [];
+  const created: { id: string; params: unknown }[] = [];
   const terminated: string[] = [];
   const binding = {
-    createBatch: (batch: {
-      instances: Array<{ id: string; params: unknown }>;
-    }) => {
+    createBatch: (batch: { instances: { id: string; params: unknown }[] }) => {
       created.push(...batch.instances);
       return Promise.resolve({ created: [], errors: options.errors ?? [] });
     },
@@ -72,7 +70,7 @@ describe("dispatchItems analytics events", () => {
   });
 
   const posthog = (statuses: number[] = []) => {
-    const requests: Array<{ body: unknown; url: string }> = [];
+    const requests: { body: unknown; url: string }[] = [];
     globalThis.fetch = ((url: string, init: RequestInit) => {
       requests.push({ body: JSON.parse(String(init.body)), url });
       return Promise.resolve(

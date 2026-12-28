@@ -159,6 +159,7 @@ type SecurityOf<Id extends PublicApiOperationId> =
  * An endpoint with its schemas' types filled in: `HttpApiEndpoint.make`
  * called with them, as {@link endpointOf} calls it.
  */
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- only its return type is used, below.
 const typedEndpoint = <
   Method extends HttpMethod.HttpMethod,
   const Id extends string,
@@ -194,6 +195,7 @@ const typedEndpoint = <
   >;
 
 /** The type `HttpApiEndpoint` gives a params or query schema. */
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- only its return type is used, above.
 declare const paramsCodec: <S extends Schema.Top>(
   schema: S
 ) => [S] extends [never] ? never : Schema.toCodecStringTree<S>;

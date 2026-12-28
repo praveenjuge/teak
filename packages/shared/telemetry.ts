@@ -191,7 +191,6 @@ const scrubPrivateKeys = (value: string): string => {
       if (marker === -1) {
         output += `${value.slice(copyFrom, begin)}[REDACTED_PRIVATE_KEY]`;
         copyFrom = value.length;
-        searchFrom = value.length;
         break search;
       }
       if (value.startsWith(PRIVATE_KEY_BEGIN, marker)) {
@@ -252,7 +251,7 @@ export const scrubTelemetryValue = (value: unknown): unknown => {
 };
 
 export const ignoreTelemetryError = (record: () => void): boolean => {
-  // biome-ignore lint/plugin/no-promise-code: A consumer-provided telemetry callback may throw synchronously, even outside an Effect runtime.
+  // eslint-disable-next-line teak/no-promise-code -- A consumer-provided telemetry callback may throw synchronously, even outside an Effect runtime.
   try {
     record();
     return true;

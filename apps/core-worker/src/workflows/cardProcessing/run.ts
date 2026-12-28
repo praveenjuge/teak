@@ -416,7 +416,7 @@ export const processCard = Effect.fn("cardProcessing.run")(function* (
     cardType === "video" || (cardType === "image" && !initial.imageReady);
 
   let metadata: MetadataResult;
-  let renderables: RenderablesResult | null = null;
+  let renderables: RenderablesResult | null;
   if (metadataNeedsRenderables) {
     renderables = stages.renderables ? yield* renderablesSteps : null;
     metadata = yield* runMetadata;

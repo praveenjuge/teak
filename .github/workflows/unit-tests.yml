@@ -99,7 +99,7 @@ jobs:
           path: .turbo/cache
           key: turbo-test-${{ runner.os }}-${{ github.sha }}
           restore-keys: turbo-test-${{ runner.os }}-
-      - name: Format and lint (Biome)
+      - name: Format and lint
         run: bun run check
       # Counts the Promise-style code left in each workspace (async, new
       # Promise, .then, try/catch, raw fetch) and fails if a count rises above
