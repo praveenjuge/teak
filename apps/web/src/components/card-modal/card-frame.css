@@ -170,13 +170,16 @@
 
   .stage-image {
     display: flex;
-    min-height: 100%;
-    align-items: center;
     justify-content: center;
-    padding: 1rem;
+  }
+
+  .stage-audio {
+    padding: 1.25rem;
 
     :where([data-card-layout="panel"]) & {
-      padding: 2rem;
+      padding-inline: 1.5rem;
+      padding-top: 1.5rem;
+      padding-bottom: 0;
     }
   }
 
@@ -190,13 +193,9 @@
 
   .stage-document {
     height: 70dvh;
-    padding: 0.5rem;
 
     :where([data-card-layout="panel"]) & {
       height: 60dvh;
-      padding-inline: 1.5rem;
-      padding-top: 1.5rem;
-      padding-bottom: 0;
     }
   }
 

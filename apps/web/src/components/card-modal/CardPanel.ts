@@ -10,13 +10,12 @@ import {
   normalizeUrlHost,
   urlHostForDisplay,
 } from "@teak/shared/utils/urlHost";
-import { Effect, Layer, Option, Schema } from "effect";
-import * as Command from "effect/ui/Command";
+import { Schema } from "effect";
 import * as Component from "effect/ui/Component";
 import * as Html from "effect/ui/html/Html";
 import * as UiSchema from "effect/ui/UiSchema";
 import type * as View from "effect/ui/View";
-import { ChevronDown, EyeOff, LoaderCircle } from "vadivam";
+import { EyeOff, LoaderCircle } from "vadivam";
 import { RemoveHighlight } from "@/components/card-previews/highlightCommands";
 import { cardTypeLabel } from "@/components/cards/cardTypeLabel";
 import { Favicon } from "@/components/media/Favicon";
@@ -33,15 +32,10 @@ import { US_ENGLISH_LOCALE } from "@/lib/englishTranslators";
 import { Folders } from "@/lib/folderCommands";
 import { FOLDER_DOT_CLASSES } from "@/lib/folders";
 import { I18n, type Translations } from "@/lib/i18n";
-import { Flag, readNow, storedKey } from "@/lib/storage";
 import { ActionButton } from "./CardActionButton";
 import { Insights } from "./CardInsights";
 import { CardTagField } from "./CardTagField";
-import {
-  type CardDetailField,
-  getCardDetailSections,
-  keyDetailLabels,
-} from "./cardDetails";
+import { type CardDetailField, getCardDetailSections } from "./cardDetails";
 import { panelFieldAttribute } from "./cardModalKeys";
 import { HighlightList } from "./HighlightList";
 import { PageArchiveRow, pageArchiveRowState } from "./PageArchiveRow";
@@ -94,26 +88,9 @@ const Message = UiSchema.TaggedEnum({
   ...panelEvents,
   ClickedColor: { hex: Schema.String },
   RemovedHighlight: { id: Schema.String },
-  ToggledDetails: {},
 });
 type H = Html.H<typeof Message.Type>;
 type Part = View.Children<typeof Message.Type, AppServices>[number];
-
-const DETAILS_EXPANDED = storedKey(
-  "local",
-  "teak.cardModal.detailsExpanded",
-  Flag
-);
-
-class KeepDetailsOpen extends Command.Service<KeepDetailsOpen>()(
-  "cards/KeepDetailsOpen",
-  { args: { open: Schema.Boolean } }
-) {
-  // Private windows and blocked storage keep it for this visit only.
-  static readonly layer = this.toLayer(({ open }) =>
-    Effect.ignore(DETAILS_EXPANDED.write(open))
-  );
-}
 
 const ROW_TEXT_BUTTON_CLASS = "card-row-button";
 
@@ -157,7 +134,7 @@ function notesSection(
   return section(
     h,
     { title: t("notes") },
-    h.div.class("positioned").children(
+    h.label.class("card-notes-field").children(
       h.textarea
         .attrs({
           ...panelFieldAttribute("notes"),
@@ -173,7 +150,7 @@ function notesSection(
         .on("blur", Message.LeftNotes()),
       !(readOnly || notes) &&
         kbdGroup(h, ["N"], {
-          class: "card-notes-keys",
+          class: "card-field-key",
         })
     )
   );
@@ -382,7 +359,7 @@ function imageRow(
   );
 }
 
-function detailsSection(h: H, i18n: Translations, props: Props, open: boolean) {
+function detailsSection(h: H, i18n: Translations, props: Props) {
   const { card, image } = props;
   const t = i18n.t("cardModal.details");
   const sections = getCardDetailSections(card, {
@@ -390,12 +367,6 @@ function detailsSection(h: H, i18n: Translations, props: Props, open: boolean) {
     locale: i18n.intl ?? US_ENGLISH_LOCALE,
     t,
   });
-  const keyLabels = keyDetailLabels(t);
-  const first = sections.details.filter(({ label }) => keyLabels.has(label));
-  const more = [
-    ...sections.details.filter(({ label }) => !keyLabels.has(label)),
-    ...sections.camera,
-  ];
   const source = sanitizeExternalUrl(card.sourceUrl);
   const sourceHost = source && normalizeUrlHost(source);
   const archive = pageArchiveRowState(card);
@@ -422,23 +393,12 @@ function detailsSection(h: H, i18n: Translations, props: Props, open: boolean) {
         key: `archive-${archive.kind}`,
         props: { state: archive },
       }),
-    ...detailRows(h, first),
+    ...detailRows(h, [...sections.details, ...sections.camera]),
   ];
   return section(
     h,
     { title: t("title") },
-    h.dl.class("small").children(...rows, ...(open ? detailRows(h, more) : [])),
-    more.length > 0 &&
-      h.button
-        .attrs({ "aria-expanded": open ? "true" : "false", type: "button" })
-        .class("card-details-toggle")
-        .on("click", Message.ToggledDetails())
-        .children(
-          t(open ? "fewerDetails" : "moreDetails"),
-          Icon(h, ChevronDown, {
-            class: open ? "card-details-icon-open" : "card-details-icon",
-          })
-        )
+    h.dl.class("small").children(...rows)
   );
 }
 
@@ -476,23 +436,15 @@ const backlinkSection = (
 export const CardPanel = Html.component({
   name: "CardPanel",
   props: Props,
-  model: Schema.Struct({ detailsOpen: Schema.Boolean }),
+  model: Schema.Null,
   message: Message,
   events: Events,
   reads: { folders: Folders, i18n: I18n },
 })
   .make({
-    init: () => ({
-      detailsOpen: Option.getOrElse(readNow(DETAILS_EXPANDED), () => false),
-    }),
+    init: () => null,
     update: ($, event) => {
       switch (event._tag) {
-        case "ToggledDetails": {
-          const detailsOpen = !$.model.detailsOpen;
-          return $.evolve({ detailsOpen }).run(
-            KeepDetailsOpen.make({ open: detailsOpen })
-          );
-        }
         case "RemovedHighlight": {
           const highlight = $.props.highlights.find(
             ({ id }) => id === event.id
@@ -515,7 +467,7 @@ export const CardPanel = Html.component({
           return $.emit(event);
       }
     },
-    view: (h, { detailsOpen }) => {
+    view: (h) => {
       const p = h.props;
       const { card } = p;
       const { i18n } = h.reads;
@@ -551,13 +503,11 @@ export const CardPanel = Html.component({
           folderSection(h, t, folders, Boolean(card.isDeleted)),
         tagSection(h, t, card),
         insights(h, t, p),
-        detailsSection(h, i18n, p, detailsOpen),
+        detailsSection(h, i18n, p),
         p.backlinks &&
           p.backlinks.items.length > 0 &&
           backlinkSection(h, t, p.backlinks)
       );
     },
   })
-  .pipe(
-    Component.provide(Layer.mergeAll(KeepDetailsOpen.layer, CopyText.layer))
-  );
+  .pipe(Component.provide(CopyText.layer));

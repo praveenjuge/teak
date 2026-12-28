@@ -62,13 +62,13 @@ const CARD_TYPE_SPECS = {
     editableText: false,
     file: true,
     pictureTile: true,
-    stage: "stage-video",
+    stage: (card) => (isGifCard(card) ? "stage-image" : "stage-video"),
   },
   audio: {
     editableText: false,
     file: true,
     pictureTile: false,
-    stage: CENTERED_STAGE,
+    stage: "stage-audio",
   },
   document: {
     editableText: false,

@@ -126,19 +126,20 @@ it.live("only a note that already has notes shows them", () =>
   })
 );
 
-it.live("the details stay open for the next card", () =>
+it.live("every detail shows at once", () =>
   Effect.gen(function* () {
-    const card = cardOf({ fileName: "plan.pdf", type: "document" });
-    yield* show(card);
-    expect(rowOf("File name")).toBeUndefined();
-    yield* act(() =>
-      document.querySelector<HTMLElement>("[aria-expanded='false']")?.click()
+    yield* show(
+      cardOf({
+        fileName: "plan.pdf",
+        fileSize: 2048,
+        mimeType: "application/pdf",
+        type: "document",
+      })
     );
     expect(rowOf("File name")?.textContent).toContain("plan.pdf");
-    yield* act(() => root?.close());
-    root = undefined;
-    yield* show(card);
-    expect(rowOf("File name")).toBeDefined();
+    expect(rowOf("File size")).toBeDefined();
+    expect(rowOf("File type")?.textContent).toContain("application/pdf");
+    expect(document.querySelector("[aria-expanded]")).toBeNull();
   })
 );
 

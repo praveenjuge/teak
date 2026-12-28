@@ -23,7 +23,6 @@ import {
   MediaSize,
 } from "./lightbox";
 
-const TALL_IMAGE_RATIO = 1.5;
 /** Past twice its size a picture is only blurry. */
 const LARGEST_ZOOM = 2;
 
@@ -66,8 +65,6 @@ export const ImagePreview = Html.component({
     src: Schema.NullOr(Schema.String),
     width: Schema.Number,
     height: Schema.Number,
-    /** Fills the width, however high that makes it. */
-    tall: Schema.Boolean,
     alt: Schema.String,
     labels: LightboxLabels,
     unavailable: Schema.String,
@@ -132,65 +129,55 @@ export const ImagePreview = Html.component({
         width: String(p.width),
         height: String(p.height),
         alt: p.alt,
-        "data-fit": p.tall ? "width" : "contain",
         "data-loading": loaded ? undefined : "true",
       })
-      .class(
-        "image-preview-image",
-        p.tall ? "full-width" : "image-preview-fit",
-        // Its room is kept while it loads, so what is under it doesn't move.
-        !(p.tall || loaded) && "image-preview-sized",
-        !p.tall && loaded && "auto-width"
-      )
-      .style({
-        "--image-ratio": String(p.height > 0 ? p.width / p.height : 1),
-        "--image-width": `${p.width}px`,
-      })
+      .class("image-preview-image")
       .on("load", Loaded.make({}))
       .on("error", Failed.make({}))
       .onMount(checkLoaded());
     const fit =
       size && lightboxFit(size, Math.max(size.width, p.width) * LARGEST_ZOOM);
-    return h.div
-      .class(
-        "image-preview",
-        p.tall ? "image-preview-panel" : "image-preview-sheet"
-      )
-      .children(
-        !loaded &&
-          h.div
-            .attrs({ "aria-hidden": "true", "data-slot": "media-loading" })
-            .class("image-preview-loading", MEDIA_LOADING_CLASS),
-        h.button
-          .key("enlarge")
-          .attrs({
-            "aria-description": p.labels.open,
-            "aria-haspopup": "dialog",
-            type: "button",
-          })
-          .class("image-preview-zoom", p.tall && "full-width")
-          .on("click", Clicked.make({ id: h.id("image") }))
-          .children(image),
-        fit &&
-          lightbox(
-            h,
-            {
-              close: Closed.make({}),
-              labels: p.labels,
-              name: p.alt,
-              open: enlarged,
-            },
-            [
-              h.img
-                .key(media.src)
-                .attrs({ alt: p.alt, src: media.src })
-                // A see-through picture needs its page under it.
-                .class("image-preview-full", fit.class)
-                .style(fit.style)
-                .on("click", Closed.make({})),
-            ]
-          )
-      );
+    return (
+      h.div
+        .class("image-preview")
+        // Fills the width, unless that would only blur a small picture.
+        .style({ "--image-width": `${p.width * LARGEST_ZOOM}px` })
+        .children(
+          !loaded &&
+            h.div
+              .attrs({ "aria-hidden": "true", "data-slot": "media-loading" })
+              .class("image-preview-loading", MEDIA_LOADING_CLASS),
+          h.button
+            .key("enlarge")
+            .attrs({
+              "aria-description": p.labels.open,
+              "aria-haspopup": "dialog",
+              type: "button",
+            })
+            .class("image-preview-zoom")
+            .on("click", Clicked.make({ id: h.id("image") }))
+            .children(image),
+          fit &&
+            lightbox(
+              h,
+              {
+                close: Closed.make({}),
+                labels: p.labels,
+                name: p.alt,
+                open: enlarged,
+              },
+              [
+                h.img
+                  .key(media.src)
+                  .attrs({ alt: p.alt, src: media.src })
+                  // A see-through picture needs its page under it.
+                  .class("image-preview-full", fit.class)
+                  .style(fit.style)
+                  .on("click", Closed.make({})),
+              ]
+            )
+        )
+    );
   },
 });
 
@@ -202,11 +189,6 @@ export const imagePreviewProps = (card: ClientCard, i18n: Translations) => {
     src: card.detailUrl ?? card.thumbnailUrl ?? card.fileUrl ?? null,
     width: width ?? 512,
     height: height ?? 512,
-    tall:
-      typeof width === "number" &&
-      typeof height === "number" &&
-      width > 0 &&
-      height / width >= TALL_IMAGE_RATIO,
     alt: imageAltText(card, t("alt")),
     labels: lightboxLabels(i18n),
     unavailable: card.fileName || t("unavailable"),
@@ -221,5 +203,4 @@ export const gifPreviewProps = (
   ...imagePreviewProps(card, i18n),
   alt: card.fileName || card.content || i18n.t("cardPreviews.video")("gifAlt"),
   src,
-  tall: true,
 });

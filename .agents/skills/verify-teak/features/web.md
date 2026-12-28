@@ -472,7 +472,7 @@ Preconditions: signed in, a marked text card ([capture](./web.md#capture), [find
 - **Lightbox.** Click an image in an open card: it fills the window. Escape, the picture, "Close" or the dark part closes only the lightbox. A video plays on from the same second, both ways. Once more at 390×844.
 - **Card intent.** Hovering a card briefly starts its details request; opening it within five seconds uses that answer.
 - **Rapid next.** 25 quick clicks on "Next card": the button never moves and `?card=` lands 25 on.
-- **Photo details.** With Pillow, save a JPEG with EXIF Make, Model, ISO, `DateTimeOriginal` 14:30:05 and offset +05:30. "More details": the camera, "ISO", and "Taken" "May 17, 2026, 02:30 PM UTC+5:30" in any `timezoneId`; no location.
+- **Photo details.** With Pillow, save a JPEG with EXIF Make, Model, ISO, `DateTimeOriginal` 14:30:05 and offset +05:30. Details: the camera, "ISO", and "Taken" "May 17, 2026, 02:30 PM UTC+5:30" in any `timezoneId`; no location.
 - **Leave right after typing.** Leave within a second (type button, tag chip, Back): text kept. Reload at once: "Leave site?"; staying saves.
 - **Same action, every surface.** Favorite, "Archive" and "Move to Trash" from right-click, the grid key, the dialog and the bulk bar: instant, each with "Undo" where offered, and all agree after reload.
 - **Touch.** `viewport: 820×1180, hasTouch: true, isMobile: true`: "More actions" always shown, no "Favorite"/"Open link", no key letters in the menu.

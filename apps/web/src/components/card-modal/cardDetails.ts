@@ -84,9 +84,6 @@ const present = (fields: { label: string; value?: string | null }[]) =>
     Boolean(field.value?.trim())
   );
 
-export const keyDetailLabels = (t: CardDetailsTranslator) =>
-  new Set([t("added"), t("savedAgain"), t("fileSize")]);
-
 export function getCardDetailSections(
   card: CardDetailsSource,
   {

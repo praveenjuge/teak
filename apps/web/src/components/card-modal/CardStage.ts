@@ -19,7 +19,7 @@ import {
 import { Jump } from "@/components/card-previews/readerMarks";
 import { ShortcutTipView } from "@/components/shortcuts/shortcutTipView";
 import { CardHighlights } from "@/lib/cardSchema";
-import { cardStageClass, cardTitle } from "@/lib/cardTypes";
+import { cardStageClass, cardTitle, isGifCard } from "@/lib/cardTypes";
 import { I18n } from "@/lib/i18n";
 import { listen } from "@/lib/scoped";
 import { CardLayout } from "./cardModalFrame";
@@ -275,6 +275,7 @@ export const CardStage = Html.component({
     } = h.props;
     const { t } = h.reads.i18n;
     const readable = articleReaderState(card).kind !== "none";
+    const gif = card.type === "video" && isGifCard(card);
     return h.main
       .attrs({
         "aria-label": t("cardModal.header")("contentLabel", {
@@ -285,8 +286,8 @@ export const CardStage = Html.component({
       })
       .class(
         "card-view card-stage",
-        card.type === "image" && "tinted",
-        card.type === "video" && "card-stage-dark"
+        (card.type === "image" || gif) && "tinted",
+        card.type === "video" && !gif && "card-stage-dark"
       )
       .onMount(KeepScroll({ cardId: card.id, view }))
       .children(

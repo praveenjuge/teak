@@ -392,17 +392,35 @@
   }
 
   .card-tag-field {
-    display: flex;
-    min-width: 6rem;
-    flex: 1;
+    display: inline-flex;
+    max-width: 100%;
     align-items: center;
-    gap: 0.25rem;
+    cursor: text;
+
+    /* With no tags before it, its text lines up with the heading. */
+    :where(:empty) + & {
+      margin-left: -0.375rem;
+    }
+  }
+
+  /* The key that starts a field, right after what the field says. */
+  .card-field-key {
+    pointer-events: none;
+
+    :where(input, textarea):focus ~ & {
+      display: none;
+    }
+
+    @media (width < 40rem) {
+      display: none;
+    }
   }
 
   .card-tag-input {
+    field-sizing: content;
     height: 1.5rem;
     min-width: 0;
-    flex: 1;
+    max-width: 100%;
     border-radius: var(--radius-md);
     background-color: transparent;
     padding-inline: 0.375rem;
@@ -411,7 +429,7 @@
     outline-style: none;
 
     &::placeholder {
-      color: color-mix(in oklab, var(--muted-foreground) 60%, transparent);
+      color: var(--muted-foreground);
     }
 
     &:focus-visible {
@@ -422,18 +440,6 @@
     &[aria-invalid="true"]:not(:focus-visible) {
       box-shadow: 0 0 0 1px
         color-mix(in oklab, var(--destructive) 60%, transparent);
-    }
-  }
-
-  .card-tag-keys {
-    pointer-events: none;
-
-    :where(.card-tag-input):focus ~ & {
-      display: none;
-    }
-
-    @media (width < 40rem) {
-      display: none;
     }
   }
 
@@ -460,7 +466,7 @@
     border-color: var(--highlight-active);
     padding-left: 0.75rem;
     font-size: 0.875rem;
-    line-height: 1.625;
+    line-height: 1.4;
   }
 
   .highlight-list-note {
@@ -709,13 +715,18 @@
     text-align: right;
   }
 
-  .card-notes {
+  .card-notes-field {
     margin-inline: -0.5rem;
-    display: block;
+    display: flex;
+    align-items: center;
+    cursor: text;
+  }
+
+  .card-notes {
     field-sizing: content;
     max-height: 18rem;
-    min-height: 2.25rem;
-    width: calc(100% + 1rem);
+    min-height: 2rem;
+    width: 100%;
     resize: none;
     border-radius: var(--radius-md);
     background-color: transparent;
@@ -726,7 +737,12 @@
     outline-style: none;
 
     &::placeholder {
-      color: color-mix(in oklab, var(--muted-foreground) 60%, transparent);
+      color: var(--muted-foreground);
+    }
+
+    /* Only as wide as its placeholder, so the key comes right after it. */
+    &:placeholder-shown:not(:focus, :read-only) {
+      width: auto;
     }
 
     @media (hover: hover) {
@@ -742,21 +758,6 @@
     &:focus-visible {
       background-color: var(--background);
       box-shadow: 0 0 0 1px var(--focus-ring);
-    }
-  }
-
-  .card-notes-keys {
-    pointer-events: none;
-    position: absolute;
-    top: 0.5rem;
-    right: 0;
-
-    :where(.card-notes):focus ~ & {
-      display: none;
-    }
-
-    @media (width < 40rem) {
-      display: none;
     }
   }
 
@@ -879,43 +880,6 @@
     align-items: center;
     justify-content: flex-end;
     gap: 0.125rem;
-  }
-
-  .card-details-toggle {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.25rem;
-    font-size: 0.75rem;
-    line-height: var(--leading-xs);
-    font-weight: 500;
-    color: var(--muted-foreground);
-
-    @media (hover: hover) {
-      &:hover {
-        color: var(--foreground);
-      }
-    }
-  }
-
-  .card-details-icon-open {
-    width: 0.75rem;
-    height: 0.75rem;
-    rotate: 180deg;
-    transition:
-      transform 150ms var(--ease),
-      translate 150ms var(--ease),
-      scale 150ms var(--ease),
-      rotate 150ms var(--ease);
-  }
-
-  .card-details-icon {
-    width: 0.75rem;
-    height: 0.75rem;
-    transition:
-      transform 150ms var(--ease),
-      translate 150ms var(--ease),
-      scale 150ms var(--ease),
-      rotate 150ms var(--ease);
   }
 
   .card-backlinks {

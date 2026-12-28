@@ -102,7 +102,7 @@ function field(
   { error, input }: typeof TagEdits.Type,
   lastTag: string | undefined
 ) {
-  return h.span.class("card-tag-field").children(
+  return h.label.class("card-tag-field").children(
     h.input
       .attrs({
         ...panelFieldAttribute("tags"),
@@ -134,7 +134,7 @@ function field(
       ),
     !input &&
       kbdGroup(h, ["T"], {
-        class: "card-tag-keys",
+        class: "card-field-key",
       })
   );
 }

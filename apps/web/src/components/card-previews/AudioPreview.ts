@@ -118,7 +118,6 @@ const playback = Mount.makeStream(
 const Props = Schema.Struct({
   cardId: Schema.String,
   src: Schema.NullOr(Schema.String),
-  name: Schema.NullOr(Schema.String),
   transcript: Schema.NullOr(Schema.String),
   transcriptLabel: Schema.String,
   duration: Schema.Number,
@@ -287,9 +286,9 @@ export const AudioPreview = Html.component({
   },
   view: (h, state) => {
     const p = h.props;
-    const caption = state.media.failed
-      ? h.p.attr("role", "status").class("audio-caption").children(p.failure)
-      : p.name && h.p.class("audio-caption-line").children(p.name);
+    const failure =
+      state.media.failed &&
+      h.p.attr("role", "status").class("audio-caption").children(p.failure);
     const transcript =
       p.transcript &&
       h.div
@@ -307,12 +306,7 @@ export const AudioPreview = Html.component({
         );
     return h.div
       .class("audio-preview")
-      .children(
-        h.div
-          .class("audio-preview-column")
-          .children(controls(h, p, state), caption),
-        transcript
-      );
+      .children(controls(h, p, state), failure, transcript);
   },
 });
 
@@ -324,7 +318,6 @@ export const audioPreviewProps = (
   return {
     cardId: card.id,
     src: card.fileUrl ?? null,
-    name: card.fileName ?? null,
     duration: card.fileDuration ?? 0,
     transcript: card.aiTranscript ?? null,
     transcriptLabel: t("transcript"),

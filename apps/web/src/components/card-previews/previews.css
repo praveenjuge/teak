@@ -225,9 +225,9 @@
   }
 
   .video-preview-player {
+    display: block;
     height: 100%;
     width: 100%;
-    border-radius: var(--radius-xl);
     background-color: black;
     object-fit: contain;
   }
@@ -238,7 +238,6 @@
     top: 0;
     bottom: 4rem;
     cursor: zoom-in;
-    border-radius: var(--radius-xl);
     outline-style: none;
 
     &:focus-visible {
@@ -539,25 +538,12 @@
   }
 
   .audio-caption {
-    padding-inline: 0.75rem;
-    font-size: 0.875rem;
-    line-height: var(--leading-sm);
-    color: var(--muted-foreground);
-  }
-
-  .audio-caption-line {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    padding-inline: 0.75rem;
     font-size: 0.875rem;
     line-height: var(--leading-sm);
     color: var(--muted-foreground);
   }
 
   .audio-transcript {
-    width: 100%;
-    max-width: 36rem;
     border-radius: var(--radius-xl);
     border-width: 1px;
     background-color: var(--background);
@@ -593,22 +579,8 @@
 
   .audio-preview {
     display: flex;
-    min-height: 100%;
-    width: 100%;
     flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 1rem;
-    padding: 0.5rem;
-  }
-
-  .audio-preview-column {
-    width: 100%;
-    max-width: 36rem;
-
-    :where(& > :not(:last-child)) {
-      margin-block-end: 0.75rem;
-    }
+    gap: 0.75rem;
   }
 
   .reader-note-anchor {
@@ -1085,18 +1057,25 @@
     height: 100%;
     width: 100%;
     flex-direction: column;
+    overflow: hidden;
   }
 
   .pdf-loading {
     position: absolute;
     inset: 0;
-    border-radius: var(--radius-xl);
   }
 
   .pdf-frame {
     height: 100%;
     width: 100%;
-    border-radius: var(--radius-xl);
+
+    /* Pushes the dark edges a browser's viewer draws beside a page out of
+       the panel, so the page itself reaches both sides. */
+    :where([data-card-layout="panel"]) & {
+      width: calc(100% + 1.25rem);
+      max-width: none;
+      margin-inline: -0.625rem;
+    }
   }
 
   .document-preview {
@@ -1166,7 +1145,7 @@
     padding: 0;
     text-align: center;
     font-size: 1.25rem;
-    line-height: 1.625;
+    line-height: 1.35;
     font-weight: 500;
     font-style: italic;
     box-shadow: none;
@@ -1187,7 +1166,7 @@
 
     @media (width >= 48rem) {
       font-size: 1.5rem;
-      line-height: 1.625;
+      line-height: 1.35;
     }
 
     .dark & {
@@ -1238,58 +1217,29 @@
     position: relative;
     display: block;
     height: auto;
-    border-radius: var(--radius-md);
-    object-fit: contain;
-    box-shadow:
-      0 1px 3px 0 rgb(0 0 0 / 0.1),
-      0 1px 2px -1px rgb(0 0 0 / 0.1);
-  }
-
-  .image-preview-fit {
-    max-height: 60dvh;
-    max-width: 100%;
-  }
-
-  .image-preview-sized {
-    width: min(var(--image-width), 60dvh * var(--image-ratio));
+    width: 100%;
   }
 
   .image-preview {
     position: relative;
-    display: flex;
-    width: 100%;
-    justify-content: center;
-  }
-
-  .image-preview-panel {
-    min-height: 100%;
-    max-width: 48rem;
-    align-items: flex-start;
-    align-self: flex-start;
-  }
-
-  .image-preview-sheet {
-    height: 100%;
-    align-items: center;
+    width: min(100%, var(--image-width));
   }
 
   .image-preview-loading {
     position: absolute;
     inset: 0;
-    border-radius: var(--radius-md);
   }
 
   .image-preview-zoom {
     position: relative;
     display: block;
-    max-width: 100%;
-    min-width: 0;
+    width: 100%;
     cursor: zoom-in;
-    border-radius: var(--radius-md);
     outline-style: none;
 
     &:focus-visible {
-      box-shadow: 0 0 0 2px var(--focus-ring);
+      outline: 2px solid var(--focus-ring);
+      outline-offset: -2px;
     }
   }
 
