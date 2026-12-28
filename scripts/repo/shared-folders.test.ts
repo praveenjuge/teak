@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-// packages/shared once held 57 loose files. Each goes in the folder for its
+// packages/shared once held 55 loose files. Each goes in the folder for its
 // subject, and workspaces.mdx says what each folder is for.
 
 const ROOT = join(import.meta.dir, "../..");
