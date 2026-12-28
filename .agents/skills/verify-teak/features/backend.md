@@ -240,7 +240,7 @@ Steps:
 - **Billing off (local stack).** Add `"BILLING_DISABLED": "true"` to `vars` in `.agents/.state/backend/dev/wrangler.json`: no "Plan" in nav or palette, badge "Pro", `/settings/plan` lands on `/settings`, `/v1/me` has `plan` `"pro"` and `cardLimit` `null`. Remove it after.
 - **(account) First deploy.** After creating the guide's queues and Vectorize index, `bun run deploy:self-host -- --with-secrets` provisions the bucket and KV; a second deploy provisions nothing.
 - **(account) Gateway.** Save a link on a deployment using this Worker: AI Gateway `default` lists requests for its tags and summary, with no prompt or reply body.
-- **Covered by unit tests.** The deletion project: `packages/shared/__tests__/posthog.test.ts` and `scripts/repo/teak-posthog-token.test.ts`.
+- **Covered by unit tests.** The deletion project: `packages/shared/__tests__/telemetry/posthog.test.ts` and `scripts/repo/teak-posthog-token.test.ts`.
 
 **Gotchas:**
 
