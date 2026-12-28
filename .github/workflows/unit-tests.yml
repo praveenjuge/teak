@@ -27,6 +27,7 @@ jobs:
       apple: ${{ steps.filter.outputs.apple }}
       android: ${{ steps.filter.outputs.android }}
       renderer: ${{ steps.filter.outputs.renderer }}
+      rendering: ${{ steps.filter.outputs.rendering }}
       docs: ${{ steps.filter.outputs.docs }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -72,6 +73,13 @@ jobs:
           # The Android app's version comes from the root package.json.
           changed android "$fixtures" apps/android .github/actions/setup-android-sdk package.json
           changed renderer apps/core-worker/container scripts/ci/renderer.ts .github/actions/setup-bun
+          # A new Wrangler brings its own browser simulation. BROWSER_CODE in
+          # scripts/repo/check-backend.ts lists the same paths.
+          if git diff "$BASE" HEAD -- bun.lock | grep -qE '^[+-] +"(wrangler|miniflare)":'; then
+            echo "rendering=true" | tee -a "$GITHUB_OUTPUT"
+          else
+            changed rendering apps/core-worker/src/media apps/core-worker/src/pageArchive apps/core-worker/src/rendering.test.ts apps/core-worker/src/test/localBrowserRun.ts
+          fi
           changed docs apps/docs packages/shared packages/sdk .agents/skills package.json bun.lock .github/actions/setup-bun
 
   test:
@@ -251,3 +259,22 @@ jobs:
         if: failure()
         working-directory: .
         run: bun --no-env-file scripts/ci/renderer.ts logs
+
+  # Renders pages in a real browser, about 25 seconds of tests, so it runs only
+  # when the code it covers changes. E2E's daily run has it too.
+  rendering:
+    needs: changes
+    if: needs.changes.outputs.rendering == 'true'
+    name: Browser rendering
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup-bun
+        with:
+          node: "true"
+          install: "true"
+          filter: "@teak/core-worker"
+      - name: Render pages in a real browser
+        working-directory: apps/core-worker
+        run: bun run test:browser

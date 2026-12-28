@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
+  BROWSER_CODE,
   BROWSER_TEST,
   failedTests,
   testPlan,
@@ -44,6 +45,15 @@ describe("which backend tests a change runs", () => {
     expect(
       existsSync(join(import.meta.dir, "../../apps/core-worker", BROWSER_TEST))
     ).toBe(true);
+  });
+
+  test("Unit Tests runs the browser test when the same code changes", () => {
+    const workflow = readFileSync(
+      join(import.meta.dir, "../../.github/workflows/unit-tests.yml"),
+      "utf8"
+    );
+    const paths = /^ +changed rendering (.+)$/m.exec(workflow)?.[1];
+    expect(paths?.split(" ")).toEqual(BROWSER_CODE);
   });
 });
 

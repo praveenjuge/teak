@@ -16,8 +16,18 @@ const TEST_DIRS = ["src", "container/src", "fetcher/src", "mcp-app/src"];
 
 /** Starts a real browser, which takes longer than the other tests together. */
 export const BROWSER_TEST = "src/rendering.test.ts";
-const BROWSER_CODE =
-  /^apps\/core-worker\/src\/(?:media\/|pageArchive\/|rendering\.test\.ts$|test\/localBrowserRun\.ts$)/;
+/**
+ * What the browser test proves. Unit Tests runs it when these change, or the
+ * locked Wrangler, whose browser it is; E2E runs it daily.
+ */
+export const BROWSER_CODE = [
+  "src/media",
+  "src/pageArchive",
+  BROWSER_TEST,
+  "src/test/localBrowserRun.ts",
+].map((path) => `${WORKER}${path}`);
+const inBrowserCode = (path: string): boolean =>
+  BROWSER_CODE.some((code) => path === code || path.startsWith(`${code}/`));
 
 /** Reached by reading or preloading, so Bun can't follow an import to it. */
 const readByTests = (path: string): boolean =>
@@ -35,9 +45,7 @@ export interface TestPlan {
 /** The `bun test` arguments for these changed files, from `base` on. */
 export const testPlan = (changed: string[], base: string): TestPlan => {
   const all = changed.some(readByTests);
-  const skipsBrowser = !(
-    all || changed.some((path) => BROWSER_CODE.test(path))
-  );
+  const skipsBrowser = !(all || changed.some(inBrowserCode));
   return {
     args: [
       "test",
