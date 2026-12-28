@@ -100,6 +100,11 @@ const take = async (
     await browser.evaluate(inPage.compose, [[...step.compose], step.final]);
   } else if ("correct" in step) {
     await browser.evaluate(inPage.correctWord, [...step.correct]);
+  } else if ("deleteAnyway" in step) {
+    for (let left = step.deleteAnyway; left > 0; left -= 1) {
+      await browser.evaluate(inPage.deleteAnyway);
+      await browser.evaluate(inPage.nextFrame);
+    }
   } else if ("click" in step) {
     await browser.locator(step.click).first().click();
   } else if ("slideTo" in step) {
