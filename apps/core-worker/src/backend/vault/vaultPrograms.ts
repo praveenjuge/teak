@@ -1,6 +1,11 @@
 import { Cause, Clock, Effect } from "effect";
 import { SqlClient } from "effect/sql";
-import { accountDeletion, vaultIsDeleting } from "../account/deletion";
+import { accountDeletion } from "../account/deletion";
+import {
+  forgetAccountFacts,
+  refreshAccountFacts,
+  vaultIsDeleting,
+} from "../account/facts";
 import { alarmJobs, nextAlarmJobAt } from "../background/alarm";
 import { backgroundContext } from "../background/context";
 import { vaultSweeps } from "../background/vaultSweeps";
@@ -77,7 +82,22 @@ export const rememberOwner = Effect.fn("UserVault.rememberOwner")(function* (
 
 export const deleting = Effect.gen(function* () {
   const storage = yield* VaultStorage;
-  return yield* vaultIsDeleting(storage.stores());
+  return yield* vaultIsDeleting(storage.stores().vault);
+});
+
+export const refreshAccount = Effect.fn("UserVault.refreshAccount")(function* (
+  teakUserId: string
+) {
+  const { global, vault } = (yield* VaultStorage).stores();
+  yield* refreshAccountFacts(vault, {
+    env: yield* VaultEnv,
+    global,
+    now: yield* Clock.currentTimeMillis,
+    teakUserId,
+  }).pipe(
+    // Callers see D1's own error, as they do from a write.
+    Effect.catch((failed) => Effect.die(failed.cause))
+  );
 });
 
 export const appliedMigrations = Effect.gen(function* () {
@@ -122,7 +142,7 @@ export const armAlarm = Effect.fn("UserVault.armAlarm")(function* (
   const stores = storage.stores();
   const now = yield* Clock.currentTimeMillis;
   const deletingAt =
-    deletionAt !== null && (yield* vaultIsDeleting(stores))
+    deletionAt !== null && (yield* vaultIsDeleting(stores.vault))
       ? (deletionAt ?? now)
       : null;
   const jobsAt = (yield* owner)
@@ -390,6 +410,8 @@ export const reconcileAfterRecovery = Effect.fn(
     return { applied: false } as const;
   }
   const now = yield* Clock.currentTimeMillis;
+  // The plan went back in time with the vault; D1's didn't.
+  yield* forgetAccountFacts({ sql: storage.sqlClient });
   const embeddings: EmbeddingReconcile = yield* storage.transaction(() =>
     reconcileEmbeddings(storage.sql, before, now)
   );

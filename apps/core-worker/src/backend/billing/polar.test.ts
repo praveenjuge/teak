@@ -19,12 +19,14 @@ const SECRET = "polar_whs_test_secret";
 const PRODUCT = POLAR_PLAN_IDS.production.monthly;
 let world: Scenario;
 let events: PolarAccountEvent[];
+let planChanges: string[];
 
 beforeEach(() =>
   Effect.runPromise(
     Effect.gen(function* () {
       world = yield* scenario();
       events = [];
+      planChanges = [];
     })
   )
 );
@@ -36,6 +38,10 @@ const env = (extra: Partial<Env> = {}) =>
     POLAR_WEBHOOK_SECRET: SECRET,
     USER_VAULT: {
       getByName: () => ({
+        accountPlanChanged: (teakUserId: string) => {
+          planChanges.push(teakUserId);
+          return Promise.resolve();
+        },
         recordAccountEvent: (event: PolarAccountEvent) => {
           events.push(event);
           return Promise.resolve();
@@ -226,12 +232,41 @@ describe("POST /polar/events", () => {
           data: subscription("2026-12-02T00:00:00Z"),
         });
         expect(yield* cardEntitlement(ctx, TEAK_USER)).toBe(false);
+        // Its vault keeps the plan for its writes, so it is told each time.
+        expect(planChanges).toEqual([TEAK_USER]);
         yield* deliver({
           type: "product.created",
           timestamp: "2026-12-02T00:00:00Z",
           data: product,
         });
         expect(yield* cardEntitlement(ctx, TEAK_USER)).toBe(true);
+      })
+  );
+
+  it.live(
+    "fails the webhook when the vault can't be told, so Polar retries",
+    () =>
+      Effect.gen(function* () {
+        yield* world.put("polar:customers", [
+          { id: "cus_1", userId: TEAK_USER, metadata: {} },
+        ]);
+        const answer = yield* deliver(
+          {
+            type: "subscription.updated",
+            timestamp: "2026-12-02T00:00:00Z",
+            data: subscription("2026-12-02T00:00:00Z"),
+          },
+          {
+            extra: {
+              USER_VAULT: {
+                getByName: () => ({
+                  accountPlanChanged: () => Promise.reject(new Error("reset")),
+                }),
+              } as unknown as Env["USER_VAULT"],
+            },
+          }
+        );
+        expect(answer.status).toBe(500);
       })
   );
 

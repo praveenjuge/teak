@@ -19,7 +19,8 @@ import { backupKey } from "../vault/backup";
 import * as vault from "../vault/schema";
 import { eq } from "../vault/sqlExpr";
 import { vaultRun } from "../vault/vaultSql";
-import { accountDeletion, vaultIsDeleting } from "./deletion";
+import { accountDeletion } from "./deletion";
+import { vaultIsDeleting } from "./facts";
 
 // The account writes (src/backend/account): API keys, Settings' switches,
 // signed-in devices and account deletion, each checked against what it
@@ -466,7 +467,7 @@ describe("Account deletion", () => {
       });
       const [owner] = yield* selectRows(global(), globalSchema.users);
       expect(owner?.deletionStartedAt).toBe(state?.startedAt ?? -1);
-      expect(yield* vaultIsDeleting(world.writeStores)).toBe(true);
+      expect(yield* vaultIsDeleting(world.writeStores.vault)).toBe(true);
       expect(
         (yield* writeApp(world, "accountDeletion:deleteMyAccount")).status
       ).toBe(200);
@@ -532,7 +533,7 @@ describe("Account deletion", () => {
         const [owner] = yield* selectRows(global(), globalSchema.users);
         expect(owner?.deletedAt).toBeNumber();
         expect(owner?.name).toBeNull();
-        expect(yield* vaultIsDeleting(world.writeStores)).toBe(false);
+        expect(yield* vaultIsDeleting(world.writeStores.vault)).toBe(false);
         expect(outbox().map((row) => row.kind)).toEqual(
           expect.arrayContaining([
             "deleteAnalyticsPerson",
