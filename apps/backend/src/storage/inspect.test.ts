@@ -9,7 +9,11 @@ import { inspection, zipFacts } from "./inspect";
 
 const converting = (data: string, seen: string[] = []): WorkersAiBinding => ({
   run: () => Promise.reject(new Error("no model runs")),
-  toMarkdown: ({ name }) => {
+  toMarkdown: ({ blob, name }) => {
+    // The real service refuses a file without a type.
+    if (!blob.type) {
+      return Promise.reject(new Error("invalid file"));
+    }
     seen.push(name);
     return Promise.resolve({
       data,

@@ -71,10 +71,12 @@ export const officeText = Effect.fn("officeText")(function* (
     try: () => object.arrayBuffer(),
     catch: (cause) => new R2ReadFailed({ cause, key }),
   });
+  // Workers AI refuses a file without a type, and reads the format from the name.
+  const blob = new Blob([bytes], { type: "application/octet-stream" });
   const converted = yield* tryCall({
     try: () =>
       ai.toMarkdown?.(
-        { blob: new Blob([bytes]), name },
+        { blob, name },
         { conversionOptions: { output: { format: "text" } } }
       ),
     catch: (cause) => ({ cause }),
@@ -87,6 +89,9 @@ export const officeText = Effect.fn("officeText")(function* (
           )
     )
   );
+  if (converted?.format === "error") {
+    yield* Effect.logWarning("Office file not converted", converted.error);
+  }
   return converted?.format === "text"
     ? cleanOfficeText(converted.data).slice(
         0,
