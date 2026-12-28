@@ -1,4 +1,3 @@
-import type { Doc } from "@teak/api/appApi/model";
 import { MAX_FOLDER_RULES, MAX_FOLDERS_PER_CARD } from "@teak/shared/folders";
 import { Effect } from "effect";
 import { patchCard } from "../cards/cardWrites";
@@ -6,6 +5,7 @@ import {
   autoTagsForJoinedFolders,
   readApplication,
 } from "../cards/folderMembership";
+import type { Doc } from "../documents/model";
 import { cards, folders } from "../vault/schema";
 import type { WriteContext } from "../writes/context";
 import { buildRuleMatcher } from "./rulePreview";

@@ -1,4 +1,3 @@
-import type { Doc } from "@teak/api/appApi/model";
 import {
   articleObjectDigest,
   replaceArticleImageTokens,
@@ -10,6 +9,7 @@ import { objectIsFrozen } from "../../../deletionGate";
 import { readBodyWithLimitEffect } from "../../../http/safeFetch";
 import { sha256Hex } from "../../../services/crypto";
 import { checkKeyInNamespace } from "../../background/core";
+import type { Doc } from "../../documents/model";
 import type { ReadContext, ReadEnv } from "../../reads/context";
 import { V1Error } from "../../reads/v1/envelope";
 import { cardTextContents } from "../../vault/schema";

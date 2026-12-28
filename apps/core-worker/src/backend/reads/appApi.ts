@@ -1,7 +1,7 @@
-import type { Value } from "@teak/api/appApi/value";
 import { Cause, Effect, Schema } from "effect";
 import { tryCall } from "../../boundary/call";
 import { thrownBy } from "../background/causeMessage";
+import type { Value } from "../documents/value";
 
 // What the backend's reads and writes share: the errors they fail with, a
 // page to read, and a document ID's shape.

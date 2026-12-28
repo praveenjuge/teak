@@ -1,6 +1,6 @@
-import type { Doc } from "@teak/api/appApi/model";
 import { RECENT_TAG_LIMIT } from "@teak/shared/tags";
 import { Effect } from "effect";
+import type { Doc } from "../documents/model";
 import type { ReadContext } from "../reads/context";
 import { readMeta } from "../vault/meta";
 import { tagOperations } from "../vault/schema";

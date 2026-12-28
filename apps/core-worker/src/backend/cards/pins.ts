@@ -1,4 +1,3 @@
-import type { Doc } from "@teak/api/appApi/model";
 import {
   MAX_PINNED_CARDS,
   PIN_ERROR_CODES,
@@ -6,6 +5,7 @@ import {
 } from "@teak/shared/pins";
 import { isCardHidden } from "@teak/shared/tags";
 import { Effect } from "effect";
+import type { Doc } from "../documents/model";
 import type { ReadError } from "../reads/appApi";
 import { cards } from "../vault/schema";
 import { appError, refuse, type WriteContext } from "../writes/context";

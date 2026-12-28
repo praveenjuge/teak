@@ -1,4 +1,3 @@
-import type { Doc } from "@teak/api/appApi/model";
 import {
   explainInvalidFolderName,
   FOLDER_ERROR_MESSAGES,
@@ -18,6 +17,7 @@ import {
   folderNotFound,
   requireFolderForUser,
 } from "../cards/folderMembership";
+import type { Doc } from "../documents/model";
 import type { ReadError } from "../reads/appApi";
 import { cards, folderCards, folders } from "../vault/schema";
 import { refuse, type WriteContext } from "../writes/context";

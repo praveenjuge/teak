@@ -1,4 +1,3 @@
-import type { Doc } from "@teak/api/appApi/model";
 import type { CardRunStage } from "@teak/shared/files/cardProcessing";
 import { parseFilesKeyPrefix } from "@teak/shared/files/storage";
 import {
@@ -8,6 +7,7 @@ import {
 } from "@teak/shared/processingStatus";
 import { Effect } from "effect";
 import { type CardPatch, patchCard } from "../../../backend/cards/cardWrites";
+import type { Doc } from "../../../backend/documents/model";
 import { cards } from "../../../backend/vault/schema";
 import type { WriteContext } from "../../../backend/writes/context";
 

@@ -1,4 +1,3 @@
-import type { Doc } from "@teak/api/appApi/model";
 import {
   FOLDER_ERROR_MESSAGES,
   FOLDER_RULE_RUN_UNDO_MS,
@@ -20,6 +19,7 @@ import {
   autoTagsForJoinedFolders,
   readApplication,
 } from "../cards/folderMembership";
+import type { Doc } from "../documents/model";
 import type { ReadError } from "../reads/appApi";
 import { isDocumentId } from "../reads/appApi";
 import {

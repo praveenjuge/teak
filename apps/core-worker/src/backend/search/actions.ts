@@ -1,4 +1,3 @@
-import type { Doc } from "@teak/api/appApi/model";
 import { RELEVANCE_MAX_SCORE } from "@teak/shared/files/decisions";
 import { parseSearchQuery } from "@teak/shared/search/qualifiers";
 import { RELEVANCE_CANDIDATE_LIMIT } from "@teak/shared/search/relevance";
@@ -14,6 +13,7 @@ import {
   type SearchCacheWriter,
   semanticRanking,
 } from "../cards/v1/cardSemantic";
+import type { Doc } from "../documents/model";
 import type { AnyTable } from "../schema/table";
 import {
   cards,

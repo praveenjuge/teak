@@ -1,4 +1,3 @@
-import type { Doc } from "@teak/api/appApi/model";
 import { WORKFLOW_INSTANCE_MISSING } from "@teak/shared/files/cardProcessing";
 import { Effect, Result } from "effect";
 import type { Fragment } from "effect/sql/Statement";
@@ -8,6 +7,7 @@ import {
   MAX_DISPATCH_ITEMS,
   type WorkflowName,
 } from "../../protocol";
+import type { Doc } from "../documents/model";
 import type { ReadError } from "../reads/appApi";
 import { workflowDispatches } from "../vault/schema";
 import { outcomeOf, vaultRun } from "../vault/vaultSql";

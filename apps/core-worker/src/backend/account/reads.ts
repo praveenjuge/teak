@@ -1,4 +1,3 @@
-import type { Doc } from "@teak/api/appApi/model";
 import {
   DEFAULT_MINIMUM_APP_VERSIONS,
   parseAppVersion,
@@ -12,6 +11,7 @@ import {
 } from "../../email/inboundEmail";
 import { readSetting, settings } from "../../services/config";
 import { asGlobalFailure } from "../../services/globalDatabase";
+import type { Doc } from "../documents/model";
 import { listApiKeys } from "../global/apiKeys";
 import { workosConsents } from "../global/schema";
 import type { PageRequest } from "../reads/appApi";

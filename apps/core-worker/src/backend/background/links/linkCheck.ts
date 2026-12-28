@@ -1,4 +1,3 @@
-import type { Doc } from "@teak/api/appApi/model";
 import { sanitizeExternalUrl } from "@teak/shared/utils/safeUrl";
 import { urlHostForDisplay } from "@teak/shared/utils/urlHost";
 import { Effect } from "effect";
@@ -9,6 +8,7 @@ import type {
 import { type AccountContext, owner } from "../../account/context";
 import { patchCard } from "../../cards/cardWrites";
 import { objectUrl } from "../../cards/fileUrls";
+import type { Doc } from "../../documents/model";
 import type { ReadEnv } from "../../reads/context";
 import { cards, linkChecks } from "../../vault/schema";
 import type { WriteContext } from "../../writes/context";

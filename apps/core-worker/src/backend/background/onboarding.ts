@@ -1,4 +1,3 @@
-import type { Doc } from "@teak/api/appApi/model";
 import { inferFileFormat } from "@teak/shared/fileFormats";
 import {
   buildCardObjectKey,
@@ -23,6 +22,7 @@ import {
   type CompletedCardDef,
   insertCompletedCards,
 } from "../cards/completedCards";
+import type { Doc } from "../documents/model";
 import { insertFolder } from "../folders/folders";
 import type { ReadError } from "../reads/appApi";
 import { cards, folders } from "../vault/schema";

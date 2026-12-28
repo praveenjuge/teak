@@ -1,6 +1,6 @@
-import type { Doc } from "@teak/api/appApi/model";
 import { Effect } from "effect";
 import { readOwnCard } from "../cards/reads";
+import type { Doc } from "../documents/model";
 import { ReadError } from "../reads/appApi";
 import type { ReadContext } from "../reads/context";
 import { importJobItems, importJobs, linkPasteJobs } from "../vault/schema";

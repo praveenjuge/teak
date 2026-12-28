@@ -1,8 +1,8 @@
 import { RpcTarget } from "cloudflare:workers";
-import type { Doc } from "@teak/api/appApi/model";
 import { MAX_HIGHLIGHTS_PER_CARD } from "@teak/shared/highlights/constants";
 import { Effect } from "effect";
 import { inVault, type VaultCall } from "../../../backend/background/vaultCall";
+import type { Doc } from "../../../backend/documents/model";
 import { readLiveFolders } from "../../../backend/folders/queries";
 import {
   decodePageCursor,

@@ -1,4 +1,3 @@
-import type { Doc } from "@teak/api/appApi/model";
 import {
   buildCardObjectKey,
   parseFilesKeyPrefix,
@@ -9,6 +8,7 @@ import { causeMessage } from "../background/causeMessage";
 import type { BackgroundContext } from "../background/context";
 import { isCoreConfigured } from "../background/core";
 import type { CompletedCardDef } from "../cards/completedCards";
+import type { Doc } from "../documents/model";
 import { cards } from "../vault/schema";
 import type { WriteContext } from "../writes/context";
 

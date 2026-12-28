@@ -1,7 +1,7 @@
-import type { Doc } from "@teak/api/appApi/model";
 import { isHiddenTagList } from "@teak/shared/tags";
 import { cardSiteHost } from "@teak/shared/utils/urlHost";
 import { urlKey } from "@teak/shared/utils/urlKey";
+import type { Doc } from "../documents/model";
 
 type CardDoc = Doc<"cards">;
 

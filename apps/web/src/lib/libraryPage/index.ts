@@ -1,4 +1,3 @@
-import type { Id } from "@teak/api/appApi/model";
 import { formatSearchQualifier, parseSearchQuery } from "@teak/shared";
 import { captureEvent } from "@teak/shared/analytics";
 import { captureClientException } from "@teak/shared/clientTelemetry";
@@ -152,7 +151,7 @@ export const makeLibraryPage = (
     return folder?.kind === "smart" ? (folder.query ?? "") : undefined;
   });
   const pageAtom = Atom.make((get) => ({
-    folderId: get(folderAtom)?.id as Id<"folders"> | undefined,
+    folderId: get(folderAtom)?.id,
     folderQuery: get(smartQueryAtom),
     view: get(inputAtom).view,
     weekStart: 0 as const,

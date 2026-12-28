@@ -1,4 +1,3 @@
-import type { Doc } from "@teak/api/appApi/model";
 import { MAX_HIGHLIGHTS_PER_CARD } from "@teak/shared/highlights/constants";
 import {
   buildCardSearchText,
@@ -6,6 +5,7 @@ import {
   highlightSearchText,
 } from "@teak/shared/search/searchText";
 import { Effect } from "effect";
+import type { Doc } from "../documents/model";
 import { syncCardTagRows } from "../tags/tagRows";
 import { cardSearchDocuments, cards } from "../vault/schema";
 import { vaultRows } from "../vault/vaultSql";

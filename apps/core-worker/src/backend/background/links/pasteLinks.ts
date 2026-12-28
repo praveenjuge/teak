@@ -1,4 +1,3 @@
-import type { Doc } from "@teak/api/appApi/model";
 import {
   CARD_ERROR_CODES,
   LINK_PASTE_ACTIVE_CODE,
@@ -12,6 +11,7 @@ import {
 import { urlKey } from "@teak/shared/utils/urlKey";
 import { Effect, Result } from "effect";
 import { createCardForUser } from "../../cards/createCard";
+import type { Doc } from "../../documents/model";
 import { ReadError } from "../../reads/appApi";
 import { linkPasteJobs } from "../../vault/schema";
 import { outcomeOf, vaultRows, vaultRun } from "../../vault/vaultSql";

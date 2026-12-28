@@ -1,4 +1,3 @@
-import type { Doc } from "@teak/api/appApi/model";
 import type { PublicApiOperationId } from "@teak/api/contract";
 import {
   explainInvalidCardSource,
@@ -16,6 +15,7 @@ import { Clock, Effect } from "effect";
 import { asGlobalFailure } from "../../../services/globalDatabase";
 import { reprocessCardForUser } from "../../../workflows/cardProcessing/vault/reprocess";
 import { changeSourceFor } from "../../auth/v1Caller";
+import type { Doc } from "../../documents/model";
 import { isDocumentId } from "../../reads/appApi";
 import { appBaseUrl } from "../../reads/appUrl";
 import { V1Error } from "../../reads/v1/envelope";

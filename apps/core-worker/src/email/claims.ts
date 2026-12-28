@@ -1,10 +1,10 @@
-import type { Doc } from "@teak/api/appApi/model";
 import {
   type EmailAttachmentSkipReason,
   type EmailReceivedOutcome,
   resolveSizeBucket,
 } from "@teak/shared/analytics";
 import { Effect } from "effect";
+import type { Doc } from "../backend/documents/model";
 import type { ReadError } from "../backend/reads/appApi";
 import { inboundEmailReceipts } from "../backend/vault/schema";
 import { refuse, type WriteContext } from "../backend/writes/context";

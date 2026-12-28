@@ -1,4 +1,3 @@
-import type { Doc } from "@teak/api/appApi/model";
 import type { CardCreationSource } from "@teak/shared/analytics";
 import type { CardType } from "@teak/shared/constants";
 import { CARD_RUN_STAGES } from "@teak/shared/files/cardProcessing";
@@ -10,6 +9,7 @@ import { thrownBy } from "../background/causeMessage";
 import type { BackgroundContext } from "../background/context";
 import { type DispatchRow, registerDispatchKind } from "../background/dispatch";
 import { patchCard } from "../cards/cardWrites";
+import type { Doc } from "../documents/model";
 import { cards } from "../vault/schema";
 import { errorCode, type WriteContext } from "../writes/context";
 import { insertDispatch, queueCardProcessing } from "../writes/outbox";

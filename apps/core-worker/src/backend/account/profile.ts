@@ -1,4 +1,3 @@
-import type { Doc } from "@teak/api/appApi/model";
 import { FREE_TIER_LIMIT } from "@teak/shared/constants";
 import { isApprovedActiveSubscription } from "@teak/shared/polarPlans";
 import { Effect } from "effect";
@@ -7,6 +6,7 @@ import {
   asGlobalFailure,
   type GlobalDatabaseFailed,
 } from "../../services/globalDatabase";
+import type { Doc } from "../documents/model";
 import { billingSubscriptions, users } from "../global/schema";
 import { appBaseUrl as appBaseUrlFor } from "../reads/appUrl";
 import type { ReadContext, ReadEnv } from "../reads/context";

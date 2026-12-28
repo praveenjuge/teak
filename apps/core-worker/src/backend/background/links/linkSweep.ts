@@ -1,7 +1,7 @@
-import type { Doc } from "@teak/api/appApi/model";
 import { pageArchiveSkipReason } from "@teak/shared/pageArchive";
 import { sanitizeExternalUrl } from "@teak/shared/utils/safeUrl";
 import { Effect, Random } from "effect";
+import type { Doc } from "../../documents/model";
 import { cards } from "../../vault/schema";
 import { vaultRows } from "../../vault/vaultSql";
 import type { WriteContext } from "../../writes/context";

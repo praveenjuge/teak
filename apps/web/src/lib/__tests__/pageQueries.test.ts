@@ -1,5 +1,4 @@
 import { afterEach, expect, test } from "bun:test";
-import type { Id } from "@teak/api/appApi/model";
 import { it } from "@teak/effect-test";
 import { Deferred, Effect, Fiber } from "effect";
 import { workerTransport } from "@/__tests__/helpers/testDoubles";
@@ -291,7 +290,7 @@ test("a known smart folder preloads the grid under its current rule", () => {
   });
   expect(queries.find(readsPages)?.queryKey).toEqual(
     cardQueries.search({
-      folderId: "mood" as Id<"folders">,
+      folderId: "mood",
       folderQuery: "type:image",
     }).queryKey
   );

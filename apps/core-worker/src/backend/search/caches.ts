@@ -1,4 +1,3 @@
-import type { Doc } from "@teak/api/appApi/model";
 import { CARD_EMBEDDING_VERSION } from "@teak/shared/files/embeddings";
 import {
   type RelevanceScore,
@@ -6,6 +5,7 @@ import {
 } from "@teak/shared/search/relevance";
 import { Effect } from "effect";
 import { sha256Hex } from "../../services/crypto";
+import type { Doc } from "../documents/model";
 import type { ReadContext } from "../reads/context";
 import type { AnyTable } from "../schema/table";
 import { searchRelevanceResults, semanticSearchResults } from "../vault/schema";

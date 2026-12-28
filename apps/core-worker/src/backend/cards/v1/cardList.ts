@@ -1,4 +1,3 @@
-import type { Doc } from "@teak/api/appApi/model";
 import type { CardType } from "@teak/shared/constants";
 import { MAX_PINNED_CARDS } from "@teak/shared/pins";
 import { clampPublicApiLimit } from "@teak/shared/publicApiLimits";
@@ -10,6 +9,7 @@ import {
 import { shuffleBySeed, shuffleRank } from "@teak/shared/search/shuffle";
 import { savedAtOf } from "@teak/shared/search/sort";
 import { Effect } from "effect";
+import type { Doc } from "../../documents/model";
 import type { InvalidCursorError } from "../../reads/appApi";
 import type { ReadContext } from "../../reads/context";
 import { decodePageCursor } from "../../reads/pagination";

@@ -1,4 +1,3 @@
-import type { Doc } from "@teak/api/appApi/model";
 import type { CardChangeSource } from "@teak/shared/analytics";
 import { parseCardTitle } from "@teak/shared/cardTitle";
 import { CARD_ERROR_CODES, CARD_ERROR_MESSAGES } from "@teak/shared/constants";
@@ -27,6 +26,7 @@ import {
 } from "@teak/shared/utils/colorUtils";
 import { assertSafeExternalUrl } from "@teak/shared/utils/safeUrl";
 import { Effect } from "effect";
+import type { Doc } from "../documents/model";
 import type { ReadError } from "../reads/appApi";
 import { cards } from "../vault/schema";
 import {

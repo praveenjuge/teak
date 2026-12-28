@@ -1,4 +1,3 @@
-import type { Doc } from "@teak/api/appApi/model";
 import { readRelevanceResult } from "@teak/shared/files/decisions";
 import {
   CARD_EMBEDDING_VERSION,
@@ -29,6 +28,7 @@ import { sha256Hex } from "../../../services/crypto";
 import type { GlobalDatabaseFailed } from "../../../services/globalDatabase";
 import { causeMessage } from "../../background/causeMessage";
 import { type CoreOps, coreOp } from "../../background/core";
+import type { Doc } from "../../documents/model";
 import type { ReadError } from "../../reads/appApi";
 import type { ReadContext, ReadEnv } from "../../reads/context";
 import {

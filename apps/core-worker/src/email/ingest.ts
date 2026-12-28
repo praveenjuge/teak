@@ -1,4 +1,3 @@
-import type { Doc } from "@teak/api/appApi/model";
 import type { EmailAttachmentSkipReason } from "@teak/shared/analytics";
 import { CARD_ERROR_CODES } from "@teak/shared/constants";
 import { inferFileFormat } from "@teak/shared/fileFormats";
@@ -10,6 +9,7 @@ import {
   registerDispatchKind,
 } from "../backend/background/dispatch";
 import { createCardForUser } from "../backend/cards/createCard";
+import type { Doc } from "../backend/documents/model";
 import { inboundEmailSettings, users } from "../backend/global/schema";
 import type { ReadError } from "../backend/reads/appApi";
 import type { GlobalDb } from "../backend/reads/context";

@@ -1,4 +1,3 @@
-import type { Id } from "@teak/api/appApi/model";
 import { TAGS_PATH } from "@teak/shared/webRoutes";
 import type { QueryKey } from "@/lib/appStore";
 import { initialCardsSearchQueryArgs } from "./cardsSearchState";
@@ -101,7 +100,7 @@ export function firstLoadQueries(
       cardQueries.search({
         ...gridCardsQueryArgs(cardsArgs, pinnedStrip),
         ...(folderQuery === undefined ? {} : { folderQuery }),
-        ...(folderId ? { folderId: folderId as Id<"folders"> } : {}),
+        ...(folderId ? { folderId } : {}),
       })
     );
   }

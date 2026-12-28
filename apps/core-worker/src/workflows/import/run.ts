@@ -1,8 +1,8 @@
-import type { Id } from "@teak/api/appApi/model";
 import { CARD_ERROR_MESSAGES } from "@teak/shared/constants";
 import { isMarkdownFileName } from "@teak/shared/markdown";
 import { urlKey } from "@teak/shared/utils/urlKey";
 import { Clock, Effect, Result } from "effect";
+import type { Id } from "../../backend/documents/model";
 import { failureOf } from "../../boundary/entry";
 import { errorMessage } from "../../errors";
 import { InvalidOpInput } from "../../opFailure";

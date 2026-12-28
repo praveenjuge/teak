@@ -1,10 +1,10 @@
 import { Buffer } from "node:buffer";
-import type { Id } from "@teak/api/appApi/model";
 import {
   FILES_EXPORT_MANIFEST_VERSION,
   type FilesExportManifest,
 } from "@teak/shared/files/storage";
 import { Clock, Effect } from "effect";
+import type { Id } from "../../backend/documents/model";
 import { failureOf } from "../../boundary/entry";
 import { errorMessage } from "../../errors";
 import type { ExportParams } from "../../protocol";

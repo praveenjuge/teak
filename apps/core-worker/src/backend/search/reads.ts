@@ -1,10 +1,10 @@
-import { documentSize, type Value } from "@teak/api/appApi/value";
 import { TRASH_COUNT_LIMIT } from "@teak/shared/constants";
 import { cardUrlHost, hostForDisplay } from "@teak/shared/utils/urlHost";
 import { Effect } from "effect";
 import { downloadUrl } from "../cards/fileUrls";
 import type { CardDoc } from "../cards/finish";
 import { keepVisible } from "../cards/list";
+import { documentSize, type Value } from "../documents/value";
 import { ReadError } from "../reads/appApi";
 import type { ReadContext } from "../reads/context";
 import { cards } from "../vault/schema";

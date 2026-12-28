@@ -1,4 +1,3 @@
-import type { Doc } from "@teak/api/appApi/model";
 import type { CardType } from "@teak/shared/constants";
 import type { SearchQuickCommand } from "@teak/shared/search/constants";
 import {
@@ -26,6 +25,7 @@ import { Effect } from "effect";
 import { SEARCH_PREFIX_MAX_BYTES } from "../../storage/documentText";
 import type { CardDoc } from "../cards/finish";
 import type { CardListScope } from "../cards/list";
+import type { Doc } from "../documents/model";
 import type { ReadContext } from "../reads/context";
 import { cardSearchDocuments, folders } from "../vault/schema";
 import { vaultDocument, vaultDocuments } from "../vault/vaultSql";

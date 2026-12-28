@@ -1,4 +1,3 @@
-import type { Doc } from "@teak/api/appApi/model";
 import { cardTypeStages } from "@teak/shared/files/cardProcessing";
 import { pageArchiveSkipReason } from "@teak/shared/pageArchive";
 import {
@@ -10,6 +9,7 @@ import {
 } from "@teak/shared/processingStatus";
 import { Effect } from "effect";
 import { patchCard } from "../../../backend/cards/cardWrites";
+import type { Doc } from "../../../backend/documents/model";
 import { cards } from "../../../backend/vault/schema";
 import type { WriteContext } from "../../../backend/writes/context";
 import { queueBackendEvent } from "../../../backend/writes/outbox";

@@ -1,4 +1,3 @@
-import type { Doc } from "@teak/api/appApi/model";
 import type {
   ServerEventCatalog,
   ServerEventName,
@@ -10,6 +9,7 @@ import {
 } from "../../protocol";
 import { uuidUnsafe } from "../../services/crypto";
 import { checkKeyInNamespace } from "../background/core";
+import type { Doc } from "../documents/model";
 import { cards, workflowDispatches } from "../vault/schema";
 import type { WriteContext } from "./context";
 

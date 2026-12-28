@@ -1,4 +1,3 @@
-import type { Doc } from "@teak/api/appApi/model";
 import { PAGE_ARCHIVE_ROLE } from "@teak/shared/files/pageArchive";
 import type { PageArchiveFailureReason } from "@teak/shared/pageArchive";
 import {
@@ -14,6 +13,7 @@ import {
   type CompletedCardDef,
   insertCompletedCards,
 } from "../cards/completedCards";
+import type { Doc } from "../documents/model";
 import { cards } from "../vault/schema";
 import {
   ALREADY_SEEDED,

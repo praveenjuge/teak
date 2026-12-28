@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { documentSize } from "../../src/appApi/value";
+import { documentSize } from "./value";
 
 describe("stored sizes", () => {
   test("counts a new document's ID and creation time", () => {

@@ -1,6 +1,6 @@
-import type { Doc } from "@teak/api/appApi/model";
 import { Effect } from "effect";
 import { patchCard } from "../../../backend/cards/cardWrites";
+import type { Doc } from "../../../backend/documents/model";
 import { cards } from "../../../backend/vault/schema";
 import type { WriteContext } from "../../../backend/writes/context";
 import { queueObjectDeletion } from "../../../backend/writes/outbox";

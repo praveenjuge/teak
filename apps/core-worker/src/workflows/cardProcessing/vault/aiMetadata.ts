@@ -1,4 +1,3 @@
-import type { Doc } from "@teak/api/appApi/model";
 import {
   mergeProcessingStages,
   type ProcessingStatus,
@@ -6,6 +5,7 @@ import {
 import { buildColorFacets } from "@teak/shared/utils/colorUtils";
 import { Effect } from "effect";
 import { type CardPatch, patchCard } from "../../../backend/cards/cardWrites";
+import type { Doc } from "../../../backend/documents/model";
 import { autoFileCard } from "../../../backend/folders/autoFile";
 import { cards } from "../../../backend/vault/schema";
 import type { WriteContext } from "../../../backend/writes/context";

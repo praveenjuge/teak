@@ -1,6 +1,6 @@
-import { documentSize, type Value } from "@teak/api/appApi/value";
 import { beforeAll, describe, expect, it } from "@teak/effect-test";
 import { Effect } from "effect";
+import { documentSize, type Value } from "../documents/value";
 import { listTags } from "../tags/queries";
 import { callV1 } from "../test/readCalls";
 import { doc, type Scenario, scenario, userDoc } from "../test/vaultScenario";

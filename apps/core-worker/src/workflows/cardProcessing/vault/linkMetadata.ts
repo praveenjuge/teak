@@ -1,10 +1,10 @@
-import type { Doc } from "@teak/api/appApi/model";
 import {
   filesCardKeyPrefix,
   parseFilesKeyPrefix,
 } from "@teak/shared/files/storage";
 import { Effect } from "effect";
 import { type CardPatch, patchCard } from "../../../backend/cards/cardWrites";
+import type { Doc } from "../../../backend/documents/model";
 import { cards } from "../../../backend/vault/schema";
 import type { WriteContext } from "../../../backend/writes/context";
 import { queueObjectDeletion } from "../../../backend/writes/outbox";

@@ -1,4 +1,3 @@
-import type { Doc } from "@teak/api/appApi/model";
 import { isWorkosIssuer, validateOAuthUrl } from "@teak/shared/oauthUrl";
 import {
   PRODUCTION_WORKOS_RESOURCES,
@@ -8,6 +7,7 @@ import {
 import { Clock, Effect, Result } from "effect";
 import type { GlobalDatabaseFailed } from "../../services";
 import { asGlobalFailure } from "../../services/globalDatabase";
+import type { Doc } from "../documents/model";
 import { users, workosConsents } from "../global/schema";
 import type { GlobalDb } from "../reads/context";
 import { documentsOfRows } from "../reads/documents";

@@ -1,5 +1,5 @@
-import type { Value } from "@teak/api/appApi/value";
 import { Effect } from "effect";
+import type { Value } from "../documents/value";
 import { ReadError } from "../reads/appApi";
 import type { GlobalDb, ReadEnv, VaultDb } from "../reads/context";
 import type { VaultDocs } from "./store";

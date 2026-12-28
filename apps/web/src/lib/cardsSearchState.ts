@@ -1,4 +1,3 @@
-import type { Id } from "@teak/api/appApi/model";
 import {
   classifySearchToken,
   combineSearchQueries,
@@ -68,7 +67,7 @@ export type CardsVisualFilters = Pick<
 export interface CardsSearchQueryArgs {
   createdAtRange?: TimeFilter["range"];
   favoritesOnly?: boolean;
-  folderId?: Id<"folders">;
+  folderId?: string;
   folderQuery?: string;
   hexFilters?: string[];
   hueFilters?: ColorHueBucket[];

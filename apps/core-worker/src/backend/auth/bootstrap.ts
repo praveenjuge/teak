@@ -1,4 +1,3 @@
-import type { Doc } from "@teak/api/appApi/model";
 import {
   SIGNUP_PLATFORMS,
   signupMethodFromWorkos,
@@ -7,6 +6,7 @@ import { Clock, Data, Effect, Schema } from "effect";
 import { type GlobalDatabaseFailed, globalDb, Vaults } from "../../services";
 import { readSetting, settings } from "../../services/config";
 import { asGlobalFailure } from "../../services/globalDatabase";
+import type { Doc } from "../documents/model";
 import type { Env } from "../env";
 import { users } from "../global/schema";
 import type { GlobalDb } from "../reads/context";

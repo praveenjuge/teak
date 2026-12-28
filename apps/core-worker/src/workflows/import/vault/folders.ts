@@ -1,4 +1,3 @@
-import type { Doc } from "@teak/api/appApi/model";
 import {
   explainInvalidFolderName,
   folderNameKey,
@@ -7,6 +6,7 @@ import {
   normalizeFolderName,
 } from "@teak/shared/folders";
 import { Effect } from "effect";
+import type { Doc } from "../../../backend/documents/model";
 import { insertFolder } from "../../../backend/folders/folders";
 import { readLiveFolders } from "../../../backend/folders/queries";
 import { folders } from "../../../backend/vault/schema";

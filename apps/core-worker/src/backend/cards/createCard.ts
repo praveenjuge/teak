@@ -1,4 +1,3 @@
-import type { Doc } from "@teak/api/appApi/model";
 import type { CardCreationSource } from "@teak/shared/analytics";
 import { normalizeCardSource } from "@teak/shared/cardSource";
 import { truncateCardTitle } from "@teak/shared/cardTitle";
@@ -27,6 +26,7 @@ import { extractUrlFromContent } from "@teak/shared/utils/linkDetection";
 import { assertSafeExternalUrl } from "@teak/shared/utils/safeUrl";
 import { urlKey } from "@teak/shared/utils/urlKey";
 import { Effect } from "effect";
+import type { Doc } from "../documents/model";
 import type { ReadError } from "../reads/appApi";
 import { cards } from "../vault/schema";
 import { appError, refuse, type WriteContext } from "../writes/context";

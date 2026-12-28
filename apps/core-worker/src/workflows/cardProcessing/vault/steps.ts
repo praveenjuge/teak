@@ -1,4 +1,3 @@
-import type { Doc } from "@teak/api/appApi/model";
 import { resolveSizeBucket } from "@teak/shared/analytics";
 import { cardTypeStages } from "@teak/shared/files/cardProcessing";
 import type { LinkCategoryMetadata } from "@teak/shared/linkCategories";
@@ -17,6 +16,7 @@ import {
 import { Effect } from "effect";
 import { type CardPatch, patchCard } from "../../../backend/cards/cardWrites";
 import { normalizeQuoteContent } from "../../../backend/cards/quoteFormatting";
+import type { Doc } from "../../../backend/documents/model";
 import type { ReadError } from "../../../backend/reads/appApi";
 import { cards } from "../../../backend/vault/schema";
 import { refuse, type WriteContext } from "../../../backend/writes/context";

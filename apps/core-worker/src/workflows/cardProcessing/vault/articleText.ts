@@ -1,4 +1,3 @@
-import type { Doc } from "@teak/api/appApi/model";
 import {
   type ARTICLE_FAILURE_REASONS,
   ARTICLE_IMAGE_ROLE,
@@ -19,6 +18,7 @@ import {
 import { Effect } from "effect";
 import { deleteArticleTextRow } from "../../../backend/cards/cardRows";
 import { patchCard } from "../../../backend/cards/cardWrites";
+import type { Doc } from "../../../backend/documents/model";
 import type { ReadError } from "../../../backend/reads/appApi";
 import { cards } from "../../../backend/vault/schema";
 import { refuse, type WriteContext } from "../../../backend/writes/context";

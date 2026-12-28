@@ -1,5 +1,3 @@
-import type { Doc } from "@teak/api/appApi/model";
-import type { Value } from "@teak/api/appApi/value";
 import type { PublicApiOperationId } from "@teak/api/contract";
 import {
   buildCardObjectKey,
@@ -23,6 +21,8 @@ import type { BackgroundContext } from "../background/context";
 import { coreOp, isCoreConfigured, uploadUrl } from "../background/core";
 import { patchCard } from "../cards/cardWrites";
 import { cardAnswer, loadCard } from "../cards/v1/writes";
+import type { Doc } from "../documents/model";
+import type { Value } from "../documents/value";
 import { ReadError } from "../reads/appApi";
 import { type V1Answer, V1Error } from "../reads/v1/envelope";
 import { cards } from "../vault/schema";

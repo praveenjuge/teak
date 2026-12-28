@@ -1,4 +1,3 @@
-import type { Doc } from "@teak/api/appApi/model";
 import { MULTIPART_UPLOAD_THRESHOLD } from "@teak/shared/constants";
 import {
   buildCardObjectKey,
@@ -14,6 +13,7 @@ import {
   isCoreConfigured,
   multipartPartUrl,
 } from "../background/core";
+import type { Doc } from "../documents/model";
 import { v1Json } from "../reads/v1/envelope";
 import { fileUploadSessions } from "../vault/schema";
 import { refuse, type WriteContext } from "../writes/context";

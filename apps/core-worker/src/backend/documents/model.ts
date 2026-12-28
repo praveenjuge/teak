@@ -1,10 +1,8 @@
 import { Schema } from "effect";
 
-// The documents the backend stores, by table, as the apps and Workers see
-// them: one Effect Schema per table (`TABLES`), and `Doc<T>` read from it.
-// Frozen from Convex's inferred types when Teak left Convex (Dec 2026);
-// edited by hand from here on, with the backend code that stores them
-// (`apps/core-worker/src/backend`).
+// The documents the backend stores, by table: one Effect Schema per table
+// (`TABLES`), and `Doc<T>` read from it. What the API answers is in
+// `packages/api/src/schemas`.
 
 export type TableName =
   | "users"

@@ -1,4 +1,3 @@
-import type { Doc, Id } from "@teak/api/appApi/model";
 import type { CardRunStage } from "@teak/shared/files/cardProcessing";
 import type { DnsResolver, PinnedFetch } from "@teak/shared/files/ssrf";
 import {
@@ -8,6 +7,7 @@ import {
 } from "@teak/shared/files/storage";
 import { Data, Effect } from "effect";
 import { type AiGateReader, createAiGateReader } from "../../ai/aiGate";
+import type { Doc, Id } from "../../backend/documents/model";
 import { createDohResolver } from "../../dns";
 import {
   createContainerPinnedFetch,

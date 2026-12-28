@@ -1,4 +1,3 @@
-import type { Doc } from "@teak/api/appApi/model";
 import { decodeRequest } from "@teak/api/issues";
 import { CreateCardRequest } from "@teak/api/schemas/cards";
 import type { CardCreationSource } from "@teak/shared/analytics";
@@ -10,6 +9,7 @@ import {
   createCardPayload,
   explainInvalidTags,
 } from "../cards/v1/payloads";
+import type { Doc } from "../documents/model";
 import type { ReadError } from "../reads/appApi";
 import { V1Error } from "../reads/v1/envelope";
 import { pendingFileCards } from "../vault/schema";

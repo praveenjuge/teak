@@ -1,4 +1,3 @@
-import type { Id } from "@teak/api/appApi/model";
 import { CardsPageResponse } from "@teak/api/schemas/cards";
 import { Clock, Effect, Option, PubSub, Schema } from "effect";
 import { inputOf } from "./appQueries";
@@ -38,9 +37,7 @@ const snapshot = storedKey(
 );
 
 const pageQuery = (folder: string | null) =>
-  cardQueries.search(
-    folder ? { folderId: folder as Id<"folders"> } : { excludePinned: true }
-  );
+  cardQueries.search(folder ? { folderId: folder } : { excludePinned: true });
 
 const snapshotFolder = (key: QueryKey): string | null | undefined => {
   if (key[0] !== "app" || key[1] !== "listLibraryCards") {

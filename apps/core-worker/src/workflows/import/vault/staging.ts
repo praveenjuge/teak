@@ -1,4 +1,3 @@
-import type { Doc } from "@teak/api/appApi/model";
 import type { CardType } from "@teak/shared/constants";
 import { MAX_PINNED_CARDS } from "@teak/shared/pins";
 import { Effect, Result } from "effect";
@@ -7,6 +6,7 @@ import {
   findCardByUrl,
 } from "../../../backend/cards/createCard";
 import { readPinnedCards } from "../../../backend/cards/pins";
+import type { Doc } from "../../../backend/documents/model";
 import { insertImportedHighlights } from "../../../backend/highlights/highlights";
 import { ReadError } from "../../../backend/reads/appApi";
 import {

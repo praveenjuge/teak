@@ -1,6 +1,6 @@
-import type { Doc } from "@teak/api/appApi/model";
 import { Effect } from "effect";
 import { randomBytes, runCryptoSync } from "../../services/crypto";
+import type { Doc } from "../documents/model";
 import type { ReadError } from "../reads/appApi";
 import { cards } from "../vault/schema";
 import type { WriteContext } from "../writes/context";

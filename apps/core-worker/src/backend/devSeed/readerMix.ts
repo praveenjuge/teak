@@ -1,4 +1,3 @@
-import type { Doc } from "@teak/api/appApi/model";
 import {
   articleImageObjectKey,
   articlePlainText,
@@ -28,6 +27,7 @@ import {
   type CompletedCardDef,
   insertCompletedCards,
 } from "../cards/completedCards";
+import type { Doc } from "../documents/model";
 import type { ReadError } from "../reads/appApi";
 import { cards } from "../vault/schema";
 import {

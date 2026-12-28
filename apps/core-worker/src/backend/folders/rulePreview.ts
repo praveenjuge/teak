@@ -1,4 +1,3 @@
-import { documentSize, type Value } from "@teak/api/appApi/value";
 import type { CardType } from "@teak/shared/constants";
 import {
   explainInvalidSmartFolderQuery,
@@ -26,6 +25,7 @@ import { isCardHidden, isHiddenTagList, tagKey } from "@teak/shared/tags";
 import { cardUrlHost } from "@teak/shared/utils/urlHost";
 import { Effect, Result } from "effect";
 import type { CardDoc } from "../cards/finish";
+import { documentSize, type Value } from "../documents/value";
 import { ReadError } from "../reads/appApi";
 import type { ReadContext } from "../reads/context";
 import { cards, folders } from "../vault/schema";

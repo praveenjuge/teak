@@ -1,4 +1,3 @@
-import type { Id } from "@teak/api/appApi/model";
 import {
   type CardListSort,
   resolveQuickSearchCommand,
@@ -71,7 +70,7 @@ export interface SearchUrlWriteOptions {
 
 /** The page a search belongs to, and its URL. */
 export interface SearchPage {
-  readonly folderId?: Id<"folders">;
+  readonly folderId?: string;
   readonly folderQuery?: string;
   readonly navigateView?: (view: LibraryView) => void;
   readonly readUrl: () => SearchUrlState;

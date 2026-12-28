@@ -1,7 +1,7 @@
-import type { Value } from "@teak/api/appApi/value";
 import { Effect } from "effect";
 import type { WorkflowRpcGuard } from "../../protocol";
 import { GlobalDatabaseFailed } from "../../services/globalDatabase";
+import type { Value } from "../documents/value";
 import { ReadError } from "../reads/appApi";
 import { vaultRows } from "../vault/vaultSql";
 import type { WriteContext } from "../writes/context";

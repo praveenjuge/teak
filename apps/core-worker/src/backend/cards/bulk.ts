@@ -1,4 +1,3 @@
-import type { Doc } from "@teak/api/appApi/model";
 import type { CardChangeSource } from "@teak/shared/analytics";
 import {
   type BulkCardAction,
@@ -11,6 +10,7 @@ import {
 } from "@teak/shared/tags";
 import { Effect, Result } from "effect";
 import { log } from "../../services/logging";
+import type { Doc } from "../documents/model";
 import type { ReadError } from "../reads/appApi";
 import { cards } from "../vault/schema";
 import { outcomeOf } from "../vault/vaultSql";

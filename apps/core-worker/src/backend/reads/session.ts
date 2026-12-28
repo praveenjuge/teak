@@ -1,9 +1,9 @@
-import type { Doc } from "@teak/api/appApi/model";
 import { Effect } from "effect";
 import {
   asGlobalFailure,
   type GlobalDatabaseFailed,
 } from "../../services/globalDatabase";
+import type { Doc } from "../documents/model";
 import { users } from "../global/schema";
 import type { GlobalDb, ResolvedOwner } from "./context";
 import { documentsOfRows } from "./documents";

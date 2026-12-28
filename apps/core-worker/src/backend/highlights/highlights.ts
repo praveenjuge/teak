@@ -1,4 +1,3 @@
-import type { Doc } from "@teak/api/appApi/model";
 import {
   type HighlightSpan,
   spansOverlap,
@@ -19,6 +18,7 @@ import { RATE_LIMIT_CONFIG } from "@teak/shared/rateLimits";
 import { Effect } from "effect";
 import { patchCard } from "../cards/cardWrites";
 import { onCardChanged } from "../cards/onCardChanged";
+import type { Doc } from "../documents/model";
 import type { ReadError } from "../reads/appApi";
 import { cards, highlights } from "../vault/schema";
 import { refuse, type WriteContext } from "../writes/context";

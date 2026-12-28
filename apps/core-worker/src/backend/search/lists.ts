@@ -1,4 +1,3 @@
-import type { Doc } from "@teak/api/appApi/model";
 import type { CardType } from "@teak/shared/constants";
 import { shuffleDescends, shuffleStart } from "@teak/shared/search/shuffle";
 import { Effect } from "effect";
@@ -13,6 +12,7 @@ import {
   scopeArchived,
   scopeDeleted,
 } from "../cards/list";
+import type { Doc } from "../documents/model";
 import type { InvalidCursorError } from "../reads/appApi";
 import type { ReadContext } from "../reads/context";
 import { decodePageCursor, encodePageCursor } from "../reads/pagination";

@@ -1,4 +1,3 @@
-import type { Doc } from "@teak/api/appApi/model";
 import type { CardListInclude } from "@teak/api/contract";
 import {
   PUBLIC_API_DEFAULT_LIMIT,
@@ -16,6 +15,7 @@ import { type CardOrderSort, isCardOrderSort } from "@teak/shared/search/sort";
 import { isSafeExternalUrl } from "@teak/shared/utils/safeUrl";
 import { urlKey } from "@teak/shared/utils/urlKey";
 import { Clock, Effect, Option } from "effect";
+import type { Doc } from "../../documents/model";
 import type { InvalidCursorError, ReadError } from "../../reads/appApi";
 import type { ReadContext } from "../../reads/context";
 import { decodePageCursor, encodePageCursor } from "../../reads/pagination";

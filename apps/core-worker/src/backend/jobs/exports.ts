@@ -1,4 +1,3 @@
-import type { Doc } from "@teak/api/appApi/model";
 import {
   buildFileSigningPayload,
   filesExportKeyRoot,
@@ -8,6 +7,7 @@ import {
 import { Effect } from "effect";
 import { readSecret, readText, settings } from "../../services/config";
 import { hmacSha256Hex } from "../../services/crypto";
+import type { Doc } from "../documents/model";
 import type { ReadContext } from "../reads/context";
 import { exportJobs } from "../vault/schema";
 import { vaultDocuments } from "../vault/vaultSql";

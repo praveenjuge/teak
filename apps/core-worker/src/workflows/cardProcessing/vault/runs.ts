@@ -1,4 +1,3 @@
-import type { Doc } from "@teak/api/appApi/model";
 import { articleSkipReason } from "@teak/shared/article";
 import {
   CARD_RUN_STAGES,
@@ -17,6 +16,7 @@ import {
   registerDispatchKind,
 } from "../../../backend/background/dispatch";
 import { patchCard } from "../../../backend/cards/cardWrites";
+import type { Doc } from "../../../backend/documents/model";
 import { applyAutoFileRulesToCard } from "../../../backend/folders/autoFile";
 import { cards, workflowDispatches } from "../../../backend/vault/schema";
 import type { WriteContext } from "../../../backend/writes/context";

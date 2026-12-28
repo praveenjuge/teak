@@ -1,4 +1,3 @@
-import type { Doc } from "@teak/api/appApi/model";
 import { renameTagInSearchQuery } from "@teak/shared/search/qualifiers";
 import {
   explainInvalidTagName,
@@ -15,6 +14,7 @@ import {
 } from "@teak/shared/tags";
 import { Effect, Result } from "effect";
 import { patchCard } from "../cards/cardWrites";
+import type { Doc } from "../documents/model";
 import { readLiveFolders } from "../folders/queries";
 import type { ReadError } from "../reads/appApi";
 import { cardSearchTags, cards, folders, tagOperations } from "../vault/schema";

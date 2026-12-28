@@ -1,5 +1,5 @@
-import type { Doc } from "@teak/api/appApi/model";
 import { Effect } from "effect";
+import type { Doc } from "../documents/model";
 import type { ReadContext } from "../reads/context";
 import { documentsOfRows } from "../reads/documents";
 import type { AnyTable } from "../schema/table";

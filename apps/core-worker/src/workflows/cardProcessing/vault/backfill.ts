@@ -1,9 +1,9 @@
-import type { Doc } from "@teak/api/appApi/model";
 import { stageFailed } from "@teak/shared/processingStatus";
 import { Effect } from "effect";
 import type { BackgroundContext } from "../../../backend/background/context";
 import { patchCard } from "../../../backend/cards/cardWrites";
 import { cardNeedsAiMetadata } from "../../../backend/cards/derived";
+import type { Doc } from "../../../backend/documents/model";
 import { cards } from "../../../backend/vault/schema";
 import {
   and,

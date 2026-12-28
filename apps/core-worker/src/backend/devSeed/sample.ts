@@ -1,4 +1,3 @@
-import type { Doc } from "@teak/api/appApi/model";
 import { Effect } from "effect";
 import {
   isOnboardingCard,
@@ -8,6 +7,7 @@ import {
   type CompletedCardDef,
   insertCompletedCards,
 } from "../cards/completedCards";
+import type { Doc } from "../documents/model";
 import { cards } from "../vault/schema";
 import { ALREADY_SEEDED, link, palette, type SeedPack } from "./cards";
 

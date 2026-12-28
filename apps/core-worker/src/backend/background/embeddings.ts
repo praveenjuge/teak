@@ -1,4 +1,3 @@
-import type { Doc } from "@teak/api/appApi/model";
 import {
   CURRENT_VECTOR_SHARD,
   EMBED_UPSERT_MAX_ITEMS,
@@ -8,6 +7,7 @@ import {
 import { parseFilesKeyPrefix } from "@teak/shared/files/storage";
 import { Effect } from "effect";
 import type { Fragment } from "effect/sql/Statement";
+import type { Doc } from "../documents/model";
 import { cardEmbeddings, cards, cardTextContents } from "../vault/schema";
 import type { WriteContext } from "../writes/context";
 import type { AlarmJob, AlarmReadContext } from "./alarm";

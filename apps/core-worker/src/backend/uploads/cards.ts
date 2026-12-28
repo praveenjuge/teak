@@ -1,4 +1,3 @@
-import type { Value } from "@teak/api/appApi/value";
 import { MAX_FILE_SIZE } from "@teak/shared/fileFormats";
 import {
   buildCardObjectKey,
@@ -17,6 +16,7 @@ import { RATE_LIMIT_CONFIG } from "@teak/shared/rateLimits";
 import { Effect } from "effect";
 import { uploadUrl } from "../background/core";
 import type { CreateFileCardPayload } from "../cards/v1/payloads";
+import type { Value } from "../documents/value";
 import { V1Error } from "../reads/v1/envelope";
 import { appError, refuse } from "../writes/context";
 import { spendLimit } from "../writes/rateLimits";

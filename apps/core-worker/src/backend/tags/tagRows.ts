@@ -1,6 +1,6 @@
-import type { Doc } from "@teak/api/appApi/model";
 import { tagKey } from "@teak/shared/tags";
 import { Effect } from "effect";
+import type { Doc } from "../documents/model";
 import { writeMeta } from "../vault/meta";
 import { cardSearchTags } from "../vault/schema";
 import type { WriteContext } from "../writes/context";

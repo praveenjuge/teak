@@ -1,5 +1,5 @@
-import { TABLES, type TableName } from "@teak/api/appApi/model";
 import { SchemaAST } from "effect";
+import { TABLES, type TableName } from "../documents/model";
 
 interface Validator {
   element?: Validator;

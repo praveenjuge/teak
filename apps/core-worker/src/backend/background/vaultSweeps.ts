@@ -1,4 +1,3 @@
-import type { Doc } from "@teak/api/appApi/model";
 import { TRASH_RETENTION_MS } from "@teak/shared/constants";
 import { Effect } from "effect";
 import { listVaultObjects, type VaultObjectsPage } from "../../coreBackground";
@@ -16,6 +15,7 @@ import {
   permanentDeleteCard,
 } from "../cards/deleteCard";
 import { dropExpiredKeys } from "../cards/v1/idempotency";
+import type { Doc } from "../documents/model";
 import type { ReadError } from "../reads/appApi";
 import { expiredUploadSessionsCleanup } from "../uploads/multipart";
 import {

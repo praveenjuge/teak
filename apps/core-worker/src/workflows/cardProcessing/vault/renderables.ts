@@ -1,10 +1,10 @@
-import type { Doc } from "@teak/api/appApi/model";
 import {
   mergeProcessingStages,
   stageFailed,
 } from "@teak/shared/processingStatus";
 import { Effect } from "effect";
 import { patchCard } from "../../../backend/cards/cardWrites";
+import type { Doc } from "../../../backend/documents/model";
 import { cards } from "../../../backend/vault/schema";
 import type { WriteContext } from "../../../backend/writes/context";
 import { FILES_WAVEFORM_BARS } from "../../../protocol";

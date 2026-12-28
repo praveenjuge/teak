@@ -1,4 +1,3 @@
-import type { Doc } from "@teak/api/appApi/model";
 import type { FilesImageRendition } from "@teak/shared/files/images";
 import { isFileUnreadable } from "@teak/shared/processingStatus";
 import { Effect } from "effect";
@@ -14,6 +13,7 @@ import {
   loadOwnedCard,
   type ReprocessLimitName,
 } from "../../../backend/cards/updateCard";
+import type { Doc } from "../../../backend/documents/model";
 import type { ReadError } from "../../../backend/reads/appApi";
 import { refuse, type WriteContext } from "../../../backend/writes/context";
 import { queueCardProcessing } from "../../../backend/writes/outbox";

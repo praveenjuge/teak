@@ -1,9 +1,9 @@
-import type { Doc } from "@teak/api/appApi/model";
 import {
   codePointLength,
   truncateCodePoints,
 } from "@teak/shared/utils/codePoints";
 import { Effect } from "effect";
+import type { Doc } from "../../../backend/documents/model";
 import { cardTextContents } from "../../../backend/vault/schema";
 import type { WriteContext } from "../../../backend/writes/context";
 import { SEARCH_PREFIX_MAX_BYTES } from "../../../storage/documentText";

@@ -1,4 +1,3 @@
-import type { Doc } from "@teak/api/appApi/model";
 import {
   filesExportKeyRoot,
   parseFilesKeyPrefix,
@@ -7,6 +6,7 @@ import { Effect } from "effect";
 import type { BackgroundContext } from "../../../backend/background/context";
 import { coreOp } from "../../../backend/background/core";
 import { registerDispatchKind } from "../../../backend/background/dispatch";
+import type { Doc } from "../../../backend/documents/model";
 import {
   ACTIVE_EXPORT_STATUSES,
   EXPORT_QUOTA_WINDOW_MS,

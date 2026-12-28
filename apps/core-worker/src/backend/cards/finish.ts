@@ -1,6 +1,6 @@
-import type { Doc } from "@teak/api/appApi/model";
 import type { FilesImageRendition } from "@teak/shared/files/images";
 import { Effect } from "effect";
+import type { Doc } from "../documents/model";
 import type { ReadContext, ReadEnv } from "../reads/context";
 import { cardTextContents } from "../vault/schema";
 import { vaultDocuments } from "../vault/vaultSql";

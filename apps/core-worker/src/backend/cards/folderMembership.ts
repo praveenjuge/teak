@@ -1,10 +1,10 @@
-import type { Doc } from "@teak/api/appApi/model";
 import {
   FOLDER_ERROR_MESSAGES,
   MAX_FOLDERS_PER_CARD,
 } from "@teak/shared/folders";
 import { MAX_CARD_TAGS, tagKey } from "@teak/shared/tags";
 import { Effect } from "effect";
+import type { Doc } from "../documents/model";
 import type { ReadError } from "../reads/appApi";
 import { isDocumentId } from "../reads/appApi";
 import { cards, folderRuleApplications, folders } from "../vault/schema";

@@ -1,7 +1,7 @@
-import type { Doc } from "@teak/api/appApi/model";
 import { MAX_HIGHLIGHTS_PER_CARD } from "@teak/shared/highlights/constants";
 import { Effect } from "effect";
 import type { Fragment } from "effect/sql/Statement";
+import type { Doc } from "../documents/model";
 import type { AnyTable } from "../schema/table";
 import {
   cardEmbeddings,

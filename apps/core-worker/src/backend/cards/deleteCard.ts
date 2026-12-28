@@ -1,6 +1,6 @@
-import type { Doc } from "@teak/api/appApi/model";
 import { TRASH_RETENTION_MS } from "@teak/shared/constants";
 import { Effect } from "effect";
+import type { Doc } from "../documents/model";
 import type { ReadError } from "../reads/appApi";
 import { countTrashedCards } from "../search/reads";
 import {
