@@ -213,11 +213,38 @@
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    border-color: var(--border);
+    outline-color: color-mix(in oklab, var(--ring) 50%, transparent);
   }
 
   body {
-    @apply text-foreground bg-gray-50 dark:bg-gray-950;
+    background-color: oklch(98.5% 0.002 247.839);
+    font-family: var(--font-sans);
+    font-feature-settings: "ss01";
+    font-size: 0.875rem;
+    line-height: var(--leading-sm);
+    color: var(--foreground);
+    accent-color: var(--primary);
+    caret-color: var(--primary);
+    touch-action: manipulation;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  .dark body {
+    background-color: oklch(13% 0.028 261.692);
+  }
+
+  ::selection {
+    background-color: var(--primary);
+    color: var(--primary-foreground);
+  }
+
+  /* The two places the app draws in, which aren't boxes of their own. */
+  #app,
+  #toasts {
+    display: contents;
   }
 }
 

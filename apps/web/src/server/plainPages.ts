@@ -85,7 +85,7 @@ const template = `<!doctype html>
 })();
 </script>
 </head>
-<body class="font-sans text-sm antialiased"><!--app-html--></body>
+<body><!--app-html--></body>
 </html>`;
 
 export const localeOf = (request: Request) => {

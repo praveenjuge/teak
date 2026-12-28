@@ -12,7 +12,8 @@
  * What it measures:
  * - webJs: gzip bytes of the JS the library page starts with
  *   (`FIRST_LOAD_MODULES` and all they import), each file once.
- * - webCss: gzip bytes of the stylesheet every page links.
+ * - webCss: gzip bytes of the stylesheet every page links and of any
+ *   the library's views import.
  * - font: bytes of the upright Latin font files that stylesheet loads (an
  *   `@font-face` with no `font-style: italic`, whose `unicode-range`, if any,
  *   covers "A"). Italic faces and other scripts load only when a page uses them.
@@ -74,12 +75,13 @@ export const kb = (bytes: number): string => `${(bytes / 1024).toFixed(1)} KB`;
 /** What the web build writes about its browser files (clientFilesPlugin.ts). */
 const ClientFiles = Schema.Struct({
   modules: Schema.Record(Schema.String, Schema.Array(Schema.String)),
+  styles: Schema.Record(Schema.String, Schema.Array(Schema.String)),
 });
 export type ClientFiles = typeof ClientFiles.Type;
 
 /** The built files of `modules` and all they import, each once, in order. */
 export const firstLoadFiles = (
-  { modules: built }: ClientFiles,
+  { modules: built }: Pick<ClientFiles, "modules">,
   modules: readonly string[]
 ): Result.Result<string[], ScriptFailure> => {
   const files = new Set<string>();
@@ -97,7 +99,7 @@ export const firstLoadFiles = (
   return Result.succeed([...files]);
 };
 
-/** The app's stylesheet, `globals.css`; other sheets come with lazy parts. */
+/** The app's stylesheet, `globals.css`; other sheets come with their views. */
 const PAGE_STYLESHEET = /^globals-[\w-]+\.css$/u;
 
 const coversLatinA = (unicodeRange: string | undefined): boolean =>
@@ -249,8 +251,12 @@ const measureWeb = Effect.fn("sizeBudget.web")(function* (root: string) {
   }
   let webCss = 0;
   const fonts = new Set<string>();
-  for (const sheet of stylesheets) {
-    const bytes = yield* fs.readFile(asset(`/app/assets/${sheet}`));
+  const views = FIRST_LOAD_MODULES.flatMap((name) => built.styles[name] ?? []);
+  for (const sheet of new Set([
+    ...stylesheets.map((name) => `/app/assets/${name}`),
+    ...views,
+  ])) {
+    const bytes = yield* fs.readFile(asset(sheet));
     webCss += gzipBytes(bytes);
     for (const font of uprightLatinFonts(new TextDecoder().decode(bytes))) {
       fonts.add(font);

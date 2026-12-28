@@ -160,12 +160,13 @@ const drawPage = Effect.fnUntraced(function* ({
 
   store.registry.set(screenPendingAtom, pending);
   const rendered = yield* render.pipe(timed("render"));
-  const { early, entry, scripts } = clientFiles(route._tag);
+  const { early, entry, scripts, styles } = clientFiles(route._tag);
   const [start, end] = pageDocument(rendered, {
     data: { entries: store.dehydrate(), pending, session },
     entry,
     nonce,
     scripts,
+    styles,
   });
   const headers = {
     "Content-Type": "text/html; charset=utf-8",

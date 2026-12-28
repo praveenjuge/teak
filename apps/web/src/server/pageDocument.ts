@@ -37,7 +37,11 @@ const SHOW_SCREEN = `(()=>{const t=document.getElementById("screen-html");if(!wi
 
 const FILES_ORIGIN = filesOrigin();
 
-const headTags = (scripts: readonly string[], nonce: string) =>
+const headTags = (
+  scripts: readonly string[],
+  styles: readonly string[],
+  nonce: string
+) =>
   [
     meta({ charset: "utf-8" }),
     meta({
@@ -70,6 +74,7 @@ const headTags = (scripts: readonly string[], nonce: string) =>
       content: APP_BACKGROUND_COLOR.dark,
     }),
     link({ rel: "stylesheet", href: appCss }),
+    ...styles.map((href) => link({ rel: "stylesheet", href })),
     link({
       rel: "preload",
       href: alloFont,
@@ -111,14 +116,16 @@ export const pageDocument = (
     entry,
     nonce,
     scripts,
+    styles,
   }: {
     readonly data: PageData;
     readonly entry: string;
     readonly nonce: string;
     readonly scripts: readonly string[];
+    readonly styles: readonly string[];
   }
 ): readonly [start: string, end: string] => {
-  const template = `<!doctype html><html><head>${headTags([...new Set([entry, ...scripts])], nonce)}</head><body class='caret-primary accent-primary selection:bg-primary selection:text-primary-foreground touch-manipulation font-sans font-features-["ss01"] text-sm antialiased [text-rendering:optimizeLegibility]'><div class="contents" id="app"><!--app-html--></div><div aria-live="polite" class="contents" id="toasts"></div>${json("page", { ...data, session: { ...data.session, accessToken: "" } })}${TOKEN_SCRIPT}${HtmlServer.serializeState(data.session.accessToken as never)}</script>${TAIL}`;
+  const template = `<!doctype html><html><head>${headTags([...new Set([entry, ...scripts])], styles, nonce)}</head><body><div id="app"><!--app-html--></div><div aria-live="polite" id="toasts"></div>${json("page", { ...data, session: { ...data.session, accessToken: "" } })}${TOKEN_SCRIPT}${HtmlServer.serializeState(data.session.accessToken as never)}</script>${TAIL}`;
   const page = HtmlServer.document(template, rendered, { nonce });
   // Last, so the app and its state are there when it runs, and `async`, so it
   // doesn't wait for the rest of a page that still streams.

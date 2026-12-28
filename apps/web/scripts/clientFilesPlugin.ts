@@ -29,6 +29,15 @@ const filesOf = (
   return found;
 };
 
+const stylesOf =
+  (bundle: Rolldown.OutputBundle) =>
+  (fileName: string): string[] => {
+    const file = bundle[fileName];
+    return file?.type === "chunk"
+      ? [...(file.viteMetadata?.importedCss ?? [])]
+      : [];
+  };
+
 /**
  * Tells the Worker which of the browser's files a page starts with, so it
  * can name them all in the page it renders. The browser's build runs first,
@@ -64,6 +73,7 @@ export function clientFilesPlugin(): Plugin {
         return;
       }
       const modules: Record<string, string[]> = {};
+      const styles: Record<string, string[]> = {};
       let entry = "";
       for (const file of Object.values(bundle)) {
         if (file.type !== "chunk" || !file.facadeModuleId) {
@@ -72,14 +82,16 @@ export function clientFilesPlugin(): Plugin {
         const name = path
           .relative(root, file.facadeModuleId)
           .replaceAll(path.sep, "/");
-        modules[name] = [...filesOf(bundle, file.fileName)].map(
+        const files = [...filesOf(bundle, file.fileName)];
+        modules[name] = files.map((fileName) => `/${fileName}`);
+        styles[name] = [...new Set(files.flatMap(stylesOf(bundle)))].map(
           (fileName) => `/${fileName}`
         );
         if (file.isEntry) {
           entry = `/${file.fileName}`;
         }
       }
-      built = { entry, modules };
+      built = { entry, modules, styles };
     },
     // For the size check (scripts/ci/size-budget.ts), beside the build.
     writeBundle() {
@@ -100,6 +112,7 @@ export function clientFilesPlugin(): Plugin {
         return `export default ${JSON.stringify({
           entry: `/${ENTRY}`,
           modules: { [ENTRY]: ["/@vite/client"] },
+          styles: {},
         } satisfies ClientBuild)}`;
       }
       return Effect.runPromise(

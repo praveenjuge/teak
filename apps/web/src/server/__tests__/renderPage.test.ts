@@ -18,6 +18,7 @@ const FILES: ClientFiles = () => ({
   early: ["/app/assets/app-1.js"],
   entry: "/app/assets/index-1.js",
   scripts: ["/app/assets/app-1.js", "/app/assets/LibraryScreen-1.js"],
+  styles: ["/app/assets/TagsScreen-1.css"],
 });
 
 const previousApiUrl = process.env.VITE_PUBLIC_API_URL;
@@ -122,6 +123,10 @@ it.live("a page carries its own title, language, files and session", () =>
     expect(response.headers.get("link")).toContain("</app/assets/app-1.js>");
     const html = yield* Effect.promise(() => response.text());
     expect(html).toMatch(/<html lang="de"/);
+    // In the head, so the first paint is already styled.
+    expect(html.slice(0, html.indexOf("<body"))).toContain(
+      '<link rel="stylesheet" href="/app/assets/TagsScreen-1.css">'
+    );
     expect(html.match(/<title/g)).toHaveLength(1);
     // The app runs as soon as it's loaded, so what it reads comes before it.
     const run = html.indexOf('src="/app/assets/index-1.js"');
