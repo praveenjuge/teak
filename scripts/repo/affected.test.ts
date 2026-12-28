@@ -107,6 +107,11 @@ test("Teak's settings in the shell reach a build and nothing else", () => {
   expect(taskEnv("build", shell)).toEqual(shell);
 });
 
+test("a commit's own index doesn't reach the git commands of the checks", () => {
+  const hook = { GIT_INDEX_FILE: ".git/index.lock", HOME: "/home/a" };
+  expect(taskEnv("test:repo", hook)).toEqual({ HOME: "/home/a" });
+});
+
 // A file one workspace reads in another, that neither its package.json nor
 // READS names, could change without `bun run verify` running its checks.
 const OUTSIDE =

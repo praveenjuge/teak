@@ -70,15 +70,23 @@ export const planJobs = (
  */
 const TEAK_SETTING = /^(?:POSTHOG|TEAK|VITE_PUBLIC|WORKOS|WXT)_/;
 
+/**
+ * `git commit -a` points these at the commit in progress, by a path from the
+ * repository's root. A test's own git commands would then read or write the
+ * wrong repository.
+ */
+const GIT_HOOK = /^GIT_(?:DIR|INDEX_FILE|PREFIX|WORK_TREE)$/;
+
 export const taskEnv = (
   task: string,
   env: Readonly<Record<string, string | undefined>>
 ): Record<string, string | undefined> =>
-  task === "build"
-    ? { ...env }
-    : Object.fromEntries(
-        Object.entries(env).filter(([name]) => !TEAK_SETTING.test(name))
-      );
+  Object.fromEntries(
+    Object.entries(env).filter(
+      ([name]) =>
+        !GIT_HOOK.test(name) && (task === "build" || !TEAK_SETTING.test(name))
+    )
+  );
 
 const runJob = Effect.fnUntraced(function* ({ dir, name, task }: Job) {
   const started = yield* Clock.currentTimeMillis;
