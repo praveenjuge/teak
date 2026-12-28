@@ -51,10 +51,10 @@ const features = [
     description:
       "Import browser bookmarks, a Raindrop CSV or a Teak archive. Teak skips duplicate links. Export your library and original files as a ZIP.",
     imageAlt:
-      "Teak's Import & export settings with the import source picker and Start export",
-    imageHeight: 812,
+      "Teak's Import & export settings with Start import and Start export",
+    imageHeight: 420,
     imageSrc: "/home-showcase/import-web.webp",
-    imageWidth: 1448,
+    imageWidth: 1344,
     visual: "portable",
   },
   {
@@ -63,10 +63,10 @@ const features = [
     description:
       "Use Teak through the REST API, MCP, CLI, Raycast AI tools, the ChatGPT connector or the agent skill.",
     imageAlt:
-      "Teak security settings showing signed-in devices and the connected Teak CLI",
-    imageHeight: 786,
+      "Teak security settings showing signed-in devices and connected apps, the Teak CLI among them",
+    imageHeight: 962,
     imageSrc: "/home-showcase/connected-apps-web.webp",
-    imageWidth: 1448,
+    imageWidth: 1344,
     visual: "agents",
   },
 ] as const;
@@ -161,7 +161,12 @@ const features = [
     bottom: 2.25rem;
     width: 88%;
   }
-  .feature-portable > .feature-visual > img { width: 66%; }
+  /* Short enough to show whole. */
+  .feature-portable > .feature-visual > img {
+    top: 50%;
+    width: 84%;
+    transform: translate(-50%, -50%);
+  }
   .feature-agents > .feature-visual > img { width: 78%; }
 
   .capture-scene {

@@ -152,6 +152,65 @@ const signIn = Effect.fnUntraced(function* (
   yield* step(() => page.close());
 });
 
+/**
+ * The devices, apps and imports Settings lists. The local stack has no
+ * connected apps, and its devices and imports are left from earlier runs.
+ */
+const showSampleSettings = Effect.fnUntraced(function* (
+  context: BrowserContext
+) {
+  const lastUsedAt = Date.now();
+  const connectedAt = lastUsedAt - 30 * 86_400_000;
+  const pageInfo = { hasMore: false, nextCursor: null };
+  yield* step(() =>
+    context.route(/\/v1\/imports\/latest(\?|$)/, (route) =>
+      route.fulfill({ json: { import: null } })
+    )
+  );
+  yield* step(() =>
+    context.route(/\/v1\/connections(\?|$)/, (route) =>
+      route.fulfill({
+        json: {
+          items: ["Chrome extension", "Raycast", "Teak CLI"].map((name) => ({
+            clientId: name,
+            connectedAt,
+            consentId: name,
+            lastUsedAt,
+            name,
+          })),
+          pageInfo,
+        },
+      })
+    )
+  );
+  yield* step(
+    () =>
+      /* eslint-disable teak/no-promise-code -- Playwright's own handler. */
+      context.route(/\/v1\/sessions(\?|$)/, async (route) => {
+        const response = await route.fetch();
+        const { items } = await response.json();
+        const [first] = items;
+        const device = (browser: string, os: string, current: boolean) => ({
+          ...first,
+          agent: { browser, kind: "browser", os },
+          current,
+          id: `${browser}-${os}`,
+          lastActiveAt: lastUsedAt,
+        });
+        await route.fulfill({
+          json: {
+            items: [
+              device("chrome", "macos", true),
+              device("safari", "ios", false),
+            ],
+            pageInfo,
+          },
+        });
+      })
+    /* eslint-enable teak/no-promise-code */
+  );
+});
+
 const settle = (page: Page) =>
   Effect.gen(function* () {
     yield* appear(page.getByRole("status", { name: "Loading cards" }), {
@@ -225,12 +284,15 @@ const settingsColumn = (page: Page, heading: string, last: Locator) =>
       page.getByRole("heading", { name: heading, exact: true, level: 2 })
     );
     const bottom = yield* boxOf(last);
-    const x = top.x - 32;
+    const card = yield* boxOf(
+      page.locator('[data-slot="settings-group"]').first()
+    );
+    const x = card.x - 32;
     const y = top.y - 32;
     return {
       x,
       y,
-      width: VIEWPORT.width - x,
+      width: card.width + 64,
       height: bottom.y + bottom.height + 32 - y,
     };
   });
@@ -625,6 +687,7 @@ const captureAll = Effect.fn("captureDocsShots")(function* (wanted: string[]) {
       );
     })
   );
+  yield* showSampleSettings(context);
   yield* signIn(context, account).pipe(
     Effect.mapError((error) => failed(`signing in: ${error.message}`))
   );

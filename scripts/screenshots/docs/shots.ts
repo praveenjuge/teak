@@ -276,14 +276,14 @@ SHOTS.push(
     kind: "web",
     layout: "raw",
     out: HOME_SHOWCASE,
-    alt: "Teak's Import & export settings with the import source picker and Start export",
+    alt: "Teak's Import & export settings with Start import and Start export",
   },
   {
     name: "connected-apps-web",
     kind: "web",
     layout: "raw",
     out: HOME_SHOWCASE,
-    alt: "Teak security settings showing signed-in devices and the connected Teak CLI",
+    alt: "Teak security settings showing signed-in devices and connected apps, the Teak CLI among them",
   }
 );
 
