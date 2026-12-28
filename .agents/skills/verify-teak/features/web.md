@@ -402,7 +402,7 @@ Cleanup: remove the marker chip from "Start here" and Save, undo any open run, d
 
 User docs: [Features → Grid](../../../../apps/docs/content/docs/features.mdx#grid).
 
-- `tile-note`, `tile-quote`, `tile-link`, `tile-document`, `tile-media`, `tile-palette`, `tile-audio`, `tile-marks`, `tile-states`, `tile-scroll-stable`, `tile-first-pictures`
+- `tile-note`, `tile-tasks`, `tile-quote`, `tile-link`, `tile-document`, `tile-media`, `tile-palette`, `tile-audio`, `tile-marks`, `tile-states`, `tile-scroll-stable`, `tile-first-pictures`
 
 **Reach it:**
 
@@ -412,6 +412,7 @@ User docs: [Features → Grid](../../../../apps/docs/content/docs/features.mdx#g
 
 *Driving it with the e2e MCP server and the API.*
 
+- **Tasks.** `POST /v1/cards` `{"content":"verify-<run-id>\n\n- [ ] One\n- [ ] Two"}`: click One's box on the tile. It is struck through below Two, no card opens, and `GET` shows `- [ ] Two\n- [x] One`. Its text opens the note.
 - **Processing.** Right after the `POST`: the processing bar, up to a minute.
 - **Price.** A read price shows "$…" before the marks; the local stack rarely gets one, so `Card.test.ts` covers the cases.
 - **Done and favorite.** `POST /v1/cards/<id>/done` and `PATCH /v1/cards/<id>/favorite` `{"isFavorited":true}`: the footer ends with check and heart.

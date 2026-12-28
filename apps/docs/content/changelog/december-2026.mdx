@@ -34,6 +34,10 @@ changelog:
 - Files that Android, Linux or a Mac label in their own way now save too: CSV and M4A files from Android, Figma files from Linux, Pages and Numbers files from a Mac. Teak goes by the file name when it doesn't know the label.
 - YAML, TypeScript and JavaScript files now save whatever type they are sent with, and their cards name them correctly. A `.yaml` file used to say "TOKENS.JSON" and a `.ts` file "TSX".
 
+## Tick a checklist from your library
+
+- On the web, a note with a checklist now shows its checkboxes right on its card. Click one to tick it without opening the note; it moves below the open items, as it does in the note. It works in the Pinned row and offline too.
+
 ## Uploads that finish on their own
 
 - A file you upload now becomes a card as soon as it reaches Teak, even if you close the tab or the app before it's done saving. Before, a file whose app stopped at that moment was deleted a day later. This holds on the web and in the iPhone, iPad, Mac and Android apps.
@@ -45,6 +49,7 @@ changelog:
 
 ## For developers
 
+- `PATCH /v1/cards/:cardId` takes `tasks`, to tick or untick a note's checklist items by their text without sending the whole note. MCP and the SDK take it too, and the CLI has `teak cards update --check` and `--uncheck`. See [Edit a card](/docs/api#edit-a-card).
 - `POST /v1/uploads` takes `card`, with what the card should hold. Teak then makes the card as the file lands, and the `PUT` answers its `cardId`, so `POST /v1/cards` isn't needed. Its `saveId` makes the whole upload safe to try again. The SDK's `cards.createFromFile`, the CLI and MCP use it too. Uploads without `card` work as before. See [Upload files](/docs/api#upload-files).
 - Self-hosted Workers are now named `teak-backend` (was `teak-core-worker`) and `teak-frontend` (was `teak-app`). Rename yours in the Cloudflare dashboard before your next deploy so the vaults and everything else stay attached. See [Self-hosting](/docs/self-hosting#backend).
 - `GET /v1/cards` takes `sort=title`, `site`, `updated` and `opened`, as do MCP, the SDK and `teak search --sort`. A keyword search's card whose highlight matched carries `highlightMatch`. See [Search and favorites](/docs/api#search-and-favorites).

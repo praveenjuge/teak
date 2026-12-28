@@ -12,7 +12,7 @@ import {
   refreshable,
   refreshed,
 } from "../media/freshMedia";
-import { drawTile, TileMessage } from "./drawTile";
+import { drawTile, Ticked, TileMessage } from "./drawTile";
 import { resolveLinkCardImage } from "./linkCardImage";
 import { tileBody, tileSource, tileStrip } from "./tileBody";
 import { type CardWithUrls, isOptimisticCard } from "./types";
@@ -55,6 +55,8 @@ export const CardTile = Html.component({
     /** Shows whether it's a favorite, or done. */
     marked: Schema.Boolean,
     sizes: Schema.String,
+    /** Whether a press on a task's box ticks it. */
+    tickable: Schema.optional(Schema.Boolean),
   }),
   model: Schema.Struct({
     failedIcon: Schema.NullOr(Schema.String),
@@ -63,6 +65,7 @@ export const CardTile = Html.component({
     useScreenshot: Schema.Boolean,
   }),
   message: TileMessage,
+  events: Ticked,
   reads: {
     i18n: I18n,
     markdown: {
@@ -95,6 +98,8 @@ export const CardTile = Html.component({
     switch (message._tag) {
       case "SourceChanged":
         return start(card);
+      case "Ticked":
+        return $.emit(message);
       case "IconFailed":
         return $.evolve({ failedIcon: message.icon });
       case "Refreshed": {
@@ -135,7 +140,7 @@ export const CardTile = Html.component({
     }
   },
   view: (h, { failedIcon, picture, strip, useScreenshot }) => {
-    const { card, isPriority, marked, sizes } = h.props;
+    const { card, isPriority, marked, sizes, tickable = false } = h.props;
     const { t } = h.reads.i18n;
     const source = pictureOf(card, useScreenshot);
     const { content, tileText, type } = card;
@@ -178,7 +183,8 @@ export const CardTile = Html.component({
         favorited: marked && Boolean(card.isFavorited),
         gone: marked && card.goneAt ? t("cardPreviews.link")("gone") : null,
       },
-      failedIcon
+      failedIcon,
+      tickable
     );
   },
 });

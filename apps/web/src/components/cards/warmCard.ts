@@ -1,6 +1,7 @@
 import { Effect } from "effect";
 import type { AppStore } from "@/lib/appStore/store";
 import { cardFileFormat } from "@/lib/cardTypes";
+import { markdownTools } from "@/lib/markdownLater";
 import { prefetchCardModalMedia } from "@/lib/prefetchCardMedia";
 import { cardQueries } from "@/lib/queries/cards";
 import { preloadOpenCard } from "../card-modal/loadOpenCard";
@@ -33,6 +34,7 @@ export const warmCard = (
         detail
           ? Effect.ignore(store.prefetch(cardQueries.byUrlId({ id })))
           : Effect.void,
+        type === "text" ? Effect.ignore(markdownTools) : Effect.void,
         detail && type === "text"
           ? Effect.ignore(preloadMarkdownTextEditor)
           : Effect.void,

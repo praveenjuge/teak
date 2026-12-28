@@ -1,6 +1,4 @@
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { getSchema } from "@tiptap/core";
 import { history } from "@tiptap/pm/history";
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
@@ -10,11 +8,7 @@ import {
   markdownManager,
   prepareMarkdownDocument,
 } from "../markdownDocument";
-import {
-  moveToggledTaskItem,
-  sortedTaskOrder,
-  taskListSortPlugin,
-} from "../taskListSort";
+import { moveToggledTaskItem, taskListSortPlugin } from "../taskListSort";
 
 const schema = getSchema(documentExtensions());
 
@@ -177,26 +171,6 @@ test("a caret inside the moved item moves with it", () => {
   expect($from.parent.textContent).toBe("Alpha");
   expect($from.parentOffset).toBe(2);
 });
-
-// Apple's and Android's TaskLists.sortedOrder run these rows too.
-const orderRows = (
-  JSON.parse(
-    readFileSync(
-      join(
-        import.meta.dir,
-        "../../../../../../packages/shared/__tests__/fixtures/taskLists.json"
-      ),
-      "utf8"
-    )
-  ) as { order: { checked: boolean[]; index: number; order: number[] }[] }
-).order;
-
-test.each(orderRows)(
-  "orders $checked with item $index toggled as $order",
-  ({ checked, index, order }) => {
-    expect(sortedTaskOrder(checked, index)).toEqual(order);
-  }
-);
 
 test("a caret in another item of the moved run stays in that item", () => {
   let state = stateFor("- [ ] Alpha\n- [ ] Beta\n- [ ] Gamma");

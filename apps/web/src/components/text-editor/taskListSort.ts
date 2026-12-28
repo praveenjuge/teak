@@ -1,3 +1,4 @@
+import { sortedTaskOrder } from "@teak/shared/text/taskLists";
 import { Extension } from "@tiptap/core";
 import { isHistoryTransaction } from "@tiptap/pm/history";
 import { Fragment, type Node as ProseMirrorNode } from "@tiptap/pm/model";
@@ -64,20 +65,6 @@ function findToggledTaskItem(tr: Transaction): number | null {
     found = tr.mapping.slice(index + 1).map(from);
   }
   return found;
-}
-
-export function sortedTaskOrder(
-  checked: readonly boolean[],
-  index: number
-): number[] {
-  const others = checked.map((_, at) => at).filter((at) => at !== index);
-  let target = 0;
-  for (const [position, at] of others.entries()) {
-    if (!checked[at]) {
-      target = position + 1;
-    }
-  }
-  return [...others.slice(0, target), index, ...others.slice(target)];
 }
 
 export function moveToggledTaskItem(

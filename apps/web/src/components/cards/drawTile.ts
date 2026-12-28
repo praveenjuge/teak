@@ -1,6 +1,8 @@
+import type { TileRow, TileTask } from "@teak/shared/cards/cardTileText";
 import { Schema } from "effect";
 import type * as Html from "effect/ui/html/Html";
 import {
+  Check,
   CircleCheck,
   File,
   Globe,
@@ -33,6 +35,8 @@ export type TileBody =
       readonly body: string | null;
       readonly empty: string;
       readonly heading: string | null;
+      /** A note with tasks, line by line; null for any other. */
+      readonly rows: readonly TileRow[] | null;
       readonly source: string | null;
     }
   | {
@@ -104,11 +108,18 @@ const PictureFailed = Schema.TaggedStruct("PictureFailed", {
 const IconFailed = Schema.TaggedStruct("IconFailed", {
   icon: Schema.String,
 });
+/** A task's box was pressed: `checked` is what it asks for. */
+export const Ticked = Schema.TaggedStruct("Ticked", {
+  checked: Schema.Boolean,
+  line: Schema.Number,
+  text: Schema.String,
+});
 export const TileMessage = Schema.Union([
   IconFailed,
   PictureFailed,
   Refreshed,
   Schema.TaggedStruct("SourceChanged", {}),
+  Ticked,
 ]);
 type H = Html.H<typeof TileMessage.Type>;
 
@@ -126,8 +137,85 @@ const sourceLine = (h: H, source: string | null) =>
 const HEADING =
   "text-[17px] leading-snug font-semibold tracking-[-0.01em] break-words";
 const SHORT_NOTE = 80;
+const NOTE_TEXT =
+  "min-h-0 flex-1 space-y-1.5 overflow-hidden [mask-image:linear-gradient(to_bottom,#000_65%,transparent)]";
 
-const note = (h: H, { body, empty, heading, source }: Body<"Note">) => {
+const noteHeading = (h: H, heading: string | null) =>
+  heading &&
+  h.p.attr("dir", "auto").class("line-clamp-2", HEADING).children(heading);
+
+/**
+ * A task with its box. The box takes no focus, like the tile's other
+ * buttons: the card is one stop, and a keyboard ticks tasks in the open note.
+ */
+const taskRow = (h: H, task: TileTask, tickable: boolean) => {
+  const { checked, depth = 0, line, name, text } = task;
+  const box = h.span
+    .attrs({
+      "aria-checked": `${checked}`,
+      "aria-label": text,
+      role: "checkbox",
+    })
+    .class(
+      "-m-1.5 shrink-0 p-1.5",
+      tickable &&
+        "group/box cursor-pointer pointer-coarse:-m-2.5 pointer-coarse:p-2.5"
+    )
+    .children(
+      h.span
+        .class(
+          "mt-[3px] flex size-[15px] items-center justify-center rounded-[4px] border-[1.5px] transition-colors duration-150 motion-reduce:transition-none",
+          checked
+            ? "border-primary bg-primary text-primary-foreground"
+            : "border-muted-foreground/65 group-hover/box:border-primary bg-background"
+        )
+        .children(
+          checked && Icon(h, Check, { class: "size-2.5", strokeWidth: 3.5 })
+        )
+    );
+  return h.div
+    .class("flex items-start gap-2 text-[13px] leading-relaxed")
+    .style({ paddingInlineStart: depth > 0 ? `${depth * 1.25}rem` : null })
+    .children(
+      tickable
+        ? box.on(
+            "click",
+            Ticked.make({ checked: !checked, line, text: name ?? text })
+          )
+        : box,
+      h.span
+        .attr("dir", "auto")
+        .class(
+          "line-clamp-2 min-w-0 flex-1 break-words",
+          checked && "text-muted-foreground line-through"
+        )
+        .children(text)
+    );
+};
+
+const note = (
+  h: H,
+  { body, empty, heading, rows, source }: Body<"Note">,
+  tickable: boolean
+) => {
+  if (rows) {
+    return words(h).children(
+      h.div.class(NOTE_TEXT).children(
+        noteHeading(h, heading),
+        rows.map((row) =>
+          "line" in row
+            ? taskRow(h, row, tickable)
+            : h.p
+                .attr("dir", "auto")
+                .class(
+                  "text-muted-foreground text-[13px] leading-relaxed break-words"
+                )
+                .children(row.text)
+        )
+      ),
+      sourceLine(h, source)
+    );
+  }
   if (!(heading || body)) {
     return words(h).children(
       h.p
@@ -147,24 +235,16 @@ const note = (h: H, { body, empty, heading, source }: Body<"Note">) => {
     );
   }
   return words(h).children(
-    h.div
-      .class(
-        "min-h-0 flex-1 space-y-1.5 overflow-hidden [mask-image:linear-gradient(to_bottom,#000_65%,transparent)]"
-      )
-      .children(
-        heading &&
-          h.p
-            .attr("dir", "auto")
-            .class("line-clamp-2", HEADING)
-            .children(heading),
-        h.p
-          .attr("dir", "auto")
-          .class(
-            "text-[13px] leading-relaxed break-words whitespace-pre-line",
-            heading && "text-muted-foreground"
-          )
-          .children(body)
-      ),
+    h.div.class(NOTE_TEXT).children(
+      noteHeading(h, heading),
+      h.p
+        .attr("dir", "auto")
+        .class(
+          "text-[13px] leading-relaxed break-words whitespace-pre-line",
+          heading && "text-muted-foreground"
+        )
+        .children(body)
+    ),
     sourceLine(h, source)
   );
 };
@@ -445,11 +525,12 @@ const tile = (
   h: H,
   body: TileBody,
   tileMarks: TileMarks,
-  failedIcon: string | null
+  failedIcon: string | null,
+  tickable: boolean
 ) => {
   switch (body._tag) {
     case "Note":
-      return note(h, body);
+      return note(h, body, tickable);
     case "Quote":
       return quote(h, body);
     case "Palette":
@@ -482,13 +563,15 @@ export const drawTile = (
   h: H,
   body: TileBody,
   tileMarks: TileMarks,
-  failedIcon: string | null
+  failedIcon: string | null,
+  /** A press on a task's box ticks it, rather than opening the card. */
+  tickable: boolean
 ) => {
   const hasFooter = body._tag === "Link" || body._tag === "Document";
   return h.div
     .class("contents")
     .children(
-      tile(h, body, tileMarks, failedIcon),
+      tile(h, body, tileMarks, failedIcon, tickable),
       !hasFooter &&
         (tileMarks.done || tileMarks.favorited || tileMarks.gone) &&
         h.div

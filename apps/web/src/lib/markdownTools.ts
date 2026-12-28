@@ -4,6 +4,7 @@
 // server, so the first load needs none of it.
 
 export { cardTileText, contentTitle } from "@teak/shared/cards/cardTileText";
+export { withTask } from "@teak/shared/text/taskLists";
 export {
   extractLinkList,
   noteCaptureSavedMessage,

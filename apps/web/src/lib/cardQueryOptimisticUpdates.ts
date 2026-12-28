@@ -2,6 +2,7 @@ import { combineSearchQueries, filterLocalCards } from "@teak/shared";
 import type { BulkCardAction } from "@teak/shared/cards/bulkCardActions";
 import type { ColorHueBucket, VisualStyle } from "@teak/shared/constants";
 import { isHiddenTagList, normalizeTagList } from "@teak/shared/cards/tags";
+import type { TaskEdit } from "@teak/shared/text/taskLists";
 import { extractUrlFromContent } from "@teak/shared/utils/linkDetection";
 import { urlKey } from "@teak/shared/utils/urlKey";
 import type { AppStore, InfiniteData } from "@/lib/appStore";
@@ -10,6 +11,7 @@ import { APP_QUERY_ROOT } from "./appQueryClient";
 import { findTag, tagsWithAdded, tagsWithout } from "./cardTags";
 import type { ClientCard } from "./cardTypes";
 import type { LibraryQuery } from "./librarySearch";
+import { loadedMarkdownTools } from "./markdownLater";
 import { editPaletteColors } from "./paletteColors";
 
 export function cardMatchesSearchQuery(
@@ -164,6 +166,7 @@ export type CardField =
   | "removeColor"
   | "restore"
   | "tags"
+  | "task"
   | "unarchive"
   | "undone"
   | "url";
@@ -176,6 +179,7 @@ type FolderAction = Extract<
 export interface CardFieldEdit {
   field: CardField;
   tagToRemove?: string;
+  task?: TaskEdit;
   value?: boolean | string | string[] | null;
 }
 
@@ -193,7 +197,7 @@ const TEXT_FIELDS = new Set<CardField>([
 
 export function cardAfterFieldUpdate(
   card: ClientCard,
-  { field, value, tagToRemove }: CardFieldEdit,
+  { field, value, tagToRemove, task }: CardFieldEdit,
   now: number
 ): ClientCard | null {
   switch (field) {
@@ -234,6 +238,21 @@ export function cardAfterFieldUpdate(
             updatedAt: now,
           }
         : card;
+    case "task": {
+      const tools = loadedMarkdownTools();
+      const content =
+        task && tools && card.content && tools.withTask(card.content, task);
+      if (!content) {
+        return null;
+      }
+      const { tileText: _tileText, ...rest } = card;
+      return {
+        ...rest,
+        content,
+        tileText: tools.cardTileText({ content, type: card.type }),
+        updatedAt: now,
+      };
+    }
     case "tags": {
       const tags = Array.isArray(value)
         ? normalizeTagList(value, card.tags)

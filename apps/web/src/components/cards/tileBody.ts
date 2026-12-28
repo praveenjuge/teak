@@ -121,6 +121,7 @@ export const tileBody = (input: TileInput): TileBody => {
       body: t.body("fileUnreadable"),
       empty: t.body("emptyNote"),
       heading: card.fileName ?? null,
+      rows: null,
       source: null,
     };
   }
@@ -131,6 +132,7 @@ export const tileBody = (input: TileInput): TileBody => {
         body,
         empty: t.body("emptyNote"),
         heading: words.heading || null,
+        rows: words.rows ?? null,
         source,
       };
     case "quote":

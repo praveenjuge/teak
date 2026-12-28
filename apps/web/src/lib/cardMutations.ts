@@ -152,6 +152,7 @@ const cardFieldWrite = ({
   cardId,
   field,
   tagToRemove,
+  task,
   value,
 }: CardFieldUpdate): Effect.Effect<unknown, unknown> => {
   const params = { cardId };
@@ -185,6 +186,11 @@ const cardFieldWrite = ({
         params,
         body: { removeAiTags: tagToRemove ? [tagToRemove] : [] },
       });
+    case "task":
+      return sendV1Write("updateCard", {
+        params,
+        body: { tasks: task ? [task] : [] },
+      });
     case "addColor":
     case "removeColor":
       return sendV1Write("updateCard", {
@@ -209,6 +215,7 @@ const cardFieldEvent = ({
   cardId,
   field,
   tagToRemove,
+  task,
   value,
 }: CardFieldUpdate): SyncEvent | null => {
   const edited = (changes: Record<string, unknown>): SyncEvent => ({
@@ -232,6 +239,8 @@ const cardFieldEvent = ({
       return edited({ tags: Array.isArray(value) ? value : [] });
     case "removeAiTag":
       return edited({ removeAiTags: tagToRemove ? [tagToRemove] : [] });
+    case "task":
+      return edited({ tasks: task ? [task] : [] });
     case "addColor":
       return edited({ addColors: [String(value)] });
     case "removeColor":
@@ -264,6 +273,7 @@ const FIELD_READS: Partial<Record<CardField, readonly string[]>> = {
   removeAiTag: TAG_READS,
   restore: TRASH_READS,
   tags: TAG_READS,
+  task: TITLE_READS,
   unarchive: SHOWN_READS,
   url: [ReadKey.cardLinks, ReadKey.topSites],
 };
@@ -287,7 +297,20 @@ const sendCardField = (
 
 export const updateCardField = v1Write("updateCard", sendCardField, {
   invalidates: fieldWrite,
-  optimistic: applyCardFieldUpdate,
+  optimistic: (client, update) => {
+    const now = client.now();
+    applyCardFieldUpdate(client, update, now);
+    // A pinned note's boxes are ticked right in the row.
+    if (update.field === "task") {
+      updatePinned(client, (cards) =>
+        cards.map((card) =>
+          card.id === update.cardId
+            ? (cardAfterFieldUpdate(card, update, now) ?? card)
+            : card
+        )
+      );
+    }
+  },
 });
 
 const setCardFavorite = v1Write("setCardFavorite", sendCardField, {

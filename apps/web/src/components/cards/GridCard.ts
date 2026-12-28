@@ -28,6 +28,7 @@ import {
   cardCommands,
   RemoveUpload,
   RetryUpload,
+  TickTask,
   WarmCard,
 } from "./cardCommands";
 import { isCardProcessing, tileColor } from "./cardDisplay";
@@ -86,6 +87,12 @@ const Message = UiSchema.TaggedEnum({
   TipDue: { tip: Tipped },
   Retried: {},
   Removed: {},
+  /** `checked` is what the press asks for. */
+  Ticked: {
+    checked: Schema.Boolean,
+    line: Schema.Number,
+    text: Schema.String,
+  },
   Settled: {},
 });
 
@@ -250,6 +257,16 @@ export const GridCard = Html.component({
           $.run(RetryUpload.make({ cardId: card.id }).pipe(Command.asNoop)),
         Removed: () =>
           $.run(RemoveUpload.make({ cardId: card.id }).pipe(Command.asNoop)),
+        // As with a press on the card, not the end of a long press.
+        Ticked: ({ checked, line, text }) =>
+          menu?.context
+            ? $.model
+            : $.run(
+                TickTask.make({
+                  cardId: card.id,
+                  task: { checked, line, text },
+                }).pipe(Command.asNoop)
+              ),
         Settled: () => $.model,
       });
     },
@@ -285,7 +302,15 @@ export const GridCard = Html.component({
           : undefined;
 
       const tile = CardTile(h, {
-        props: { card, isPriority, marked: !pending, sizes },
+        onEmit: ({ checked, line, text }) =>
+          Message.Ticked({ checked, line, text }),
+        props: {
+          card,
+          isPriority,
+          marked: !pending,
+          sizes,
+          tickable: !(pending || selecting || card.isDeleted),
+        },
       });
       let button = h.div
         .ref(cardRef)
