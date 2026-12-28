@@ -3,6 +3,7 @@ import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import { it } from "@teak/effect-test";
 import { Effect } from "effect";
 import type { Page } from "@/__tests__/helpers/page";
+import { V1Failed, V1Refusal } from "@/lib/v1Errors";
 
 if (!GlobalRegistrator.isRegistered) {
   GlobalRegistrator.register({ url: "http://localhost:3000" });
@@ -83,6 +84,60 @@ it.live("an image that still fails after the fresh URL goes blank", () =>
     const container = yield* renderImage();
     yield* failToLoad(container);
     yield* failToLoad(container);
+
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(container.querySelector("img")).toBeNull();
+  })
+);
+
+it.live(
+  "an image whose refresh got no answer asks again once the connection is back",
+  () =>
+    Effect.gen(function* () {
+      refresh.mockImplementationOnce(() =>
+        Promise.reject(
+          new V1Failed({
+            cause: new TypeError("Failed to fetch"),
+            message: "Failed to fetch",
+            operationId: "refreshCardMediaUrl",
+          })
+        )
+      );
+      const container = yield* renderImage();
+      yield* failToLoad(container);
+      yield* act(() => transport.settle());
+      expect(refresh).toHaveBeenCalledTimes(1);
+
+      yield* act(() =>
+        Effect.gen(function* () {
+          window.dispatchEvent(new Event("online"));
+          yield* transport.settle();
+        })
+      );
+
+      expect(refresh).toHaveBeenCalledTimes(2);
+      expect(container.querySelector("img")?.getAttribute("src")).toBe(
+        `${FRESH}&teak_retry=1`
+      );
+    })
+);
+
+it.live("an image Teak refuses a fresh URL for goes blank at once", () =>
+  Effect.gen(function* () {
+    refresh.mockImplementationOnce(() =>
+      Promise.reject(
+        new V1Refusal({
+          code: "INVALID_INPUT",
+          details: {},
+          message: "File does not belong to the specified card",
+          operationId: "refreshCardMediaUrl",
+          status: 400,
+        })
+      )
+    );
+    const container = yield* renderImage();
+    yield* failToLoad(container);
+    yield* act(() => transport.settle());
 
     expect(refresh).toHaveBeenCalledTimes(1);
     expect(container.querySelector("img")).toBeNull();

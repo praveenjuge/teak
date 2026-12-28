@@ -3,12 +3,21 @@ import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import { it } from "@teak/effect-test";
 import { Effect } from "effect";
 import type { Page } from "@/__tests__/helpers/page";
+import { V1Failed } from "@/lib/v1Errors";
 
 if (!GlobalRegistrator.isRegistered) {
   GlobalRegistrator.register({ url: "http://localhost:3000" });
 }
 
-const refreshMediaUrl = mock(() => Promise.reject(new Error("expired")));
+const refreshMediaUrl = mock(() =>
+  Promise.reject(
+    new V1Failed({
+      cause: new TypeError("Failed to fetch"),
+      message: "Failed to fetch",
+      operationId: "refreshCardMediaUrl",
+    })
+  )
+);
 const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
 const transport = await createAppTransport();
 transport.onCall(() => refreshMediaUrl());
@@ -58,7 +67,7 @@ it.live(
       yield* act(() =>
         Effect.gen(function* () {
           img()?.dispatchEvent(new Event("error"));
-          yield* Effect.promise(() => Promise.resolve());
+          yield* transport.settle();
         })
       );
 
