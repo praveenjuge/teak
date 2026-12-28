@@ -94,6 +94,32 @@ describe("Trash", () => {
   );
 });
 
+describe("Hidden cards", () => {
+  it.live("a view and a folder say that a hidden tag hides their cards", () =>
+    Effect.gen(function* () {
+      const folder = yield* writeV1(world, "createFolder", {
+        ...signedIn,
+        body: { name: "Private" },
+      });
+      const cardId = yield* create({
+        content: "Out of sight",
+        tags: ["secret"],
+      });
+      yield* writeV1(world, "setCardFolders", {
+        ...signedIn,
+        body: { folderIds: [folder.body.id] },
+        params: { cardId },
+      });
+      const hides = (place: string) =>
+        Effect.map(read("getHiddenCards", {}, place), ({ body }) => body);
+      expect(yield* hides("?view=all")).toEqual({ hidden: true });
+      expect(yield* hides(`?folder=${folder.body.id}`)).toEqual({
+        hidden: true,
+      });
+    })
+  );
+});
+
 describe("Sites and links", () => {
   it.live("top sites counts the hosts the links come from", () =>
     Effect.gen(function* () {

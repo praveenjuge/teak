@@ -1,7 +1,7 @@
 import { isCardHidden } from "@teak/shared/cards/tags";
 import { Effect } from "effect";
 import type { ReadContext } from "../reads/context";
-import { cards, folderCards, folders } from "../vault/schema";
+import { cards, folderCards } from "../vault/schema";
 import { orderBy, sql, whereClause } from "../vault/sqlExpr";
 import { vaultDocument, vaultQuery } from "../vault/vaultSql";
 import type { CardDoc } from "./finish";
@@ -48,14 +48,6 @@ export const viewHasHiddenCards = Effect.fnUntraced(function* (
     return false;
   }
   if (args.folderId) {
-    const folder = yield* vaultDocument<{ userId: string }>(
-      ctx.vault,
-      folders,
-      ctx.vault.sql`WHERE id = ${args.folderId} LIMIT 1`
-    );
-    if (!folder || folder.userId !== ctx.teakUserId) {
-      return false;
-    }
     const [row] = yield* vaultQuery<{ cardId: string }>(
       ctx.vault,
       sql`SELECT card_id AS "cardId" FROM ${folderCards} ${whereClause(folderCardRowsWhere(args.folderId, {}))} ${orderBy(...folderCardRowsOrder("desc"))} LIMIT ${1}`
