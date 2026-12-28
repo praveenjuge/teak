@@ -1,5 +1,5 @@
 import { describe, expect } from "bun:test";
-import { it } from "@teak/effect-test";
+import { it } from "@teak/shared/testing/effectTest";
 import { Effect } from "effect";
 import { failed } from "../test/effects";
 import { extractArticleFromArchive } from "./article";

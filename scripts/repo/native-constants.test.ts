@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import { it } from "@teak/effect-test";
 import { COLOR_HUE_BUCKETS } from "@teak/shared/constants";
+import { it } from "@teak/shared/testing/effectTest";
 import { Effect } from "effect";
 import {
   SHARED_CONSTANTS_PATH as ANDROID_PATH,

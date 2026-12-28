@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { it, runTest } from "@teak/effect-test";
+import { it, runTest } from "@teak/shared/testing/effectTest";
 import { Effect, Option } from "effect";
 import { PageRoute } from "../lib/appRoutes";
 import { RequestSession } from "../server/requestSession";

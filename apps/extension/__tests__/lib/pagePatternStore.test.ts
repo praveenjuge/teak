@@ -1,6 +1,12 @@
 /// <reference types="bun" />
-import { afterEach, beforeEach, expect, it } from "@teak/effect-test";
+
 import { PAGE_PATTERNS } from "@teak/shared/pagePatterns";
+import {
+  afterEach,
+  beforeEach,
+  expect,
+  it,
+} from "@teak/shared/testing/effectTest";
 import { Effect, Layer } from "effect";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientResponse from "effect/http/HttpClientResponse";

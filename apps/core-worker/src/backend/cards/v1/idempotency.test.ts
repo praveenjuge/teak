@@ -1,5 +1,10 @@
-import { beforeEach, describe, expect, it } from "@teak/effect-test";
 import { API_IDEMPOTENCY_KEY_TTL_MS } from "@teak/shared/constants";
+import {
+  beforeEach,
+  describe,
+  expect,
+  it,
+} from "@teak/shared/testing/effectTest";
 import { Deferred, Effect, Fiber } from "effect";
 import { sha256Hex } from "../../../services/crypto";
 import { failureText } from "../../../test/effects";

@@ -1,5 +1,5 @@
-import { describe, expect, it } from "@teak/effect-test";
 import type { PinnedFetch } from "@teak/shared/files/ssrf";
+import { describe, expect, it } from "@teak/shared/testing/effectTest";
 import { Effect } from "effect";
 import { makeFetcher } from "../../fetcher/src/handler";
 import { FakeBucket } from "../test/testsupport";

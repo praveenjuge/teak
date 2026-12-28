@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { it } from "@teak/effect-test";
+import { it } from "@teak/shared/testing/effectTest";
 import { Deferred, Effect, Fiber } from "effect";
 import { refused } from "@/__tests__/helpers/v1Refusal";
 import {

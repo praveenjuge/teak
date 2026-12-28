@@ -2,7 +2,7 @@ import { afterAll, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { platform, tmpdir } from "node:os";
 import { join } from "node:path";
-import { runTest } from "@teak/effect-test";
+import { runTest } from "@teak/shared/testing/effectTest";
 import { serve } from "bun";
 import { Effect } from "effect";
 import { startTeak } from "./test/teak";

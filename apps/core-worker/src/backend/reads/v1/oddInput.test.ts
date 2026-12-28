@@ -4,7 +4,7 @@ import {
   type PublicApiOperationId,
 } from "@teak/api/contract";
 import { API_OPERATIONS } from "@teak/api/openapi/document";
-import { describe, expect, it } from "@teak/effect-test";
+import { describe, expect, it } from "@teak/shared/testing/effectTest";
 import { Effect } from "effect";
 import { authorizedCaller, type V1Caller } from "../../auth/v1Caller";
 import type { Env } from "../../env";

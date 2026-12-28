@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "@teak/effect-test";
+import { describe, expect, it } from "@teak/shared/testing/effectTest";
 import { Effect } from "effect";
 import { heifExifLocation, parseTiffExif, readExifFacts } from "./exif";
 

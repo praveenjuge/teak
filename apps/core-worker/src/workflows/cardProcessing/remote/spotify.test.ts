@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { it, runTest } from "@teak/effect-test";
+import { it, runTest } from "@teak/shared/testing/effectTest";
 import { Effect } from "effect";
 import { buildRawSelectorMap } from "../../../linkCategory/enrichment";
 import { richSiteJson } from "../../../test/richSites";

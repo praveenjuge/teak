@@ -15,8 +15,8 @@ import {
   toolInputSchema,
 } from "@teak/api/mcp/catalog";
 import { runTeakV1Tool } from "@teak/api/mcp/tools";
-import { it } from "@teak/effect-test";
 import { CARD_ERROR_CODES } from "@teak/shared/constants";
+import { it } from "@teak/shared/testing/effectTest";
 import { Effect } from "effect";
 import { commandPaths, findCommand } from "../../apps/cli/src/help";
 import { program } from "../../apps/cli/src/index";

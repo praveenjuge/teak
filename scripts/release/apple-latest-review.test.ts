@@ -1,4 +1,10 @@
-import { describe, expect, it, TestClock, test } from "@teak/effect-test";
+import {
+  describe,
+  expect,
+  it,
+  TestClock,
+  test,
+} from "@teak/shared/testing/effectTest";
 import { Effect, Fiber, Layer, Result } from "effect";
 
 import {

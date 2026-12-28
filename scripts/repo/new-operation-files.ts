@@ -163,7 +163,7 @@ const testFile = ({ area, id, method, path, takesBody }: NewOperation) => {
       : []),
     ...(takesBody ? ['body: { value: "TODO" }'] : []),
   ];
-  return `import { describe, expect, it } from "@teak/effect-test";
+  return `import { describe, expect, it } from "@teak/shared/testing/effectTest";
 import { Effect } from "effect";
 import { scenario, userDoc } from "${helpers}/vaultScenario";
 import { asUser } from "${helpers}/writeCalls";

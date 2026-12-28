@@ -1,8 +1,8 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
-import { it, runTest } from "@teak/effect-test";
 import { PAGE_ARCHIVE_SCREENSHOT_MAX_BYTES } from "@teak/shared/files/pageArchive";
+import { it, runTest } from "@teak/shared/testing/effectTest";
 import { Effect, Exit, Result, Scope } from "effect";
 import { decodePng } from "./images/pngPixels";
 import {

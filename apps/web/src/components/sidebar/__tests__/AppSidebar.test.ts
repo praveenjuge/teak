@@ -1,6 +1,6 @@
 import { afterAll, afterEach, expect, mock, test } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
-import { it, runTest } from "@teak/effect-test";
+import { it, runTest } from "@teak/shared/testing/effectTest";
 import { Effect } from "effect";
 import type { Page } from "@/__tests__/helpers/page";
 

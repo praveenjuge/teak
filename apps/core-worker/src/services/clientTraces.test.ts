@@ -1,4 +1,9 @@
-import { afterEach, describe, expect, it } from "@teak/effect-test";
+import {
+  afterEach,
+  describe,
+  expect,
+  it,
+} from "@teak/shared/testing/effectTest";
 import { Effect, Option } from "effect";
 import {
   forwardMetrics,

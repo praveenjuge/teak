@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { it, runTest } from "@teak/effect-test";
 import { FILES_UPLOAD_MAX_BYTES } from "@teak/shared/files/storage";
+import { it, runTest } from "@teak/shared/testing/effectTest";
 import { Effect } from "effect";
 import { RENDERER_MAX_INPUT_BYTES } from "../../container/src/protocol";
 import { OpFailure } from "../opFailure";

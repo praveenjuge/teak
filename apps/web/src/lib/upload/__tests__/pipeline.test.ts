@@ -1,5 +1,5 @@
 import { describe, expect, mock, test } from "bun:test";
-import { it, TestClock } from "@teak/effect-test";
+import { it, TestClock } from "@teak/shared/testing/effectTest";
 import { Cause, Duration, Effect, Exit, Fiber } from "effect";
 import { FetchHttpClient, type HttpClient } from "effect/http";
 import {

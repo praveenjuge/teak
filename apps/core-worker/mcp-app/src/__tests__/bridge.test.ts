@@ -1,5 +1,5 @@
 import { AppBridge } from "@modelcontextprotocol/ext-apps/app-bridge";
-import { describe, expect, it } from "@teak/effect-test";
+import { describe, expect, it } from "@teak/shared/testing/effectTest";
 import { Effect, Fiber } from "effect";
 import { HostBridge, type ToolResult } from "../bridge";
 

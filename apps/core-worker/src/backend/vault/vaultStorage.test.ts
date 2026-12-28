@@ -1,5 +1,5 @@
 import { Database } from "bun:sqlite";
-import { describe, expect, it } from "@teak/effect-test";
+import { describe, expect, it } from "@teak/shared/testing/effectTest";
 import { Effect, Schema } from "effect";
 import { failed } from "../../test/effects";
 import type { Env } from "../env";

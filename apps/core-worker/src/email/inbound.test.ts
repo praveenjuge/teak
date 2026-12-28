@@ -1,4 +1,9 @@
-import { beforeEach, describe, expect, it } from "@teak/effect-test";
+import {
+  beforeEach,
+  describe,
+  expect,
+  it,
+} from "@teak/shared/testing/effectTest";
 import { Effect } from "effect";
 import { backgroundContext } from "../backend/background/context";
 import type { Env } from "../backend/env";

@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { expect, layer } from "@teak/effect-test";
+import { expect, layer } from "@teak/shared/testing/effectTest";
 import { Effect, FileSystem } from "effect";
 import { ScriptServices } from "../lib/runtime.ts";
 import { staleNestedPackages } from "./prune-stale-packages.ts";

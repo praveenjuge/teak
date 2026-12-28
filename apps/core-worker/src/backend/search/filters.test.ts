@@ -1,5 +1,5 @@
-import { describe, expect, it } from "@teak/effect-test";
 import { SEARCH_MAX_VISUAL_FILTERS_PER_DIMENSION } from "@teak/shared/search/constants";
+import { describe, expect, it } from "@teak/shared/testing/effectTest";
 import { Effect } from "effect";
 import { normalizeVisualFilterArgs } from "./filters";
 

@@ -5,7 +5,7 @@ import {
   expect,
   it,
   runTest,
-} from "../../../../packages/effect-test/src/index";
+} from "../../../../packages/shared/testing/effectTest";
 import { jpegSize, mp3FrameInfo, RENDERER_URL, renderFixture } from "./helpers";
 
 describe.skipIf(!RENDERER_URL)("renderer media jobs", () => {

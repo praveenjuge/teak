@@ -1,7 +1,7 @@
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, layer, test } from "@teak/effect-test";
+import { describe, expect, layer, test } from "@teak/shared/testing/effectTest";
 import { ConfigProvider, Effect, Layer } from "effect";
 import { HttpClient, HttpClientResponse } from "effect/http";
 import { ScriptServices } from "../../lib/runtime.ts";

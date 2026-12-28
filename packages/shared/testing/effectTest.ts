@@ -1,7 +1,7 @@
 /**
  * Effect tests on bun:test, the way @effect/vitest writes them.
  *
- *   import { describe, expect, it, layer } from "@teak/effect-test";
+ *   import { describe, expect, it, layer } from "@teak/shared/testing/effectTest";
  *
  *   it.effect("retries", () =>
  *     Effect.gen(function* () {

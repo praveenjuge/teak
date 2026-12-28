@@ -1,4 +1,4 @@
-import { describe, expect, it } from "@teak/effect-test";
+import { describe, expect, it } from "@teak/shared/testing/effectTest";
 import { Deferred, Effect, Fiber } from "effect";
 import { SCRAPE_ELEMENTS } from "../../linkPreview/selectors";
 import type { FilesOp } from "../../ops";

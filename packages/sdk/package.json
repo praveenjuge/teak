@@ -37,7 +37,6 @@
   "devDependencies": {
     "@effect/platform-bun": "catalog:",
     "@teak/api": "workspace:*",
-    "@teak/effect-test": "workspace:*",
     "@teak/shared": "workspace:*",
     "@types/bun": "catalog:",
     "@types/node": "catalog:",

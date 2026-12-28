@@ -1,4 +1,4 @@
-import { describe, expect, it, test } from "@teak/effect-test";
+import { describe, expect, it, test } from "@teak/shared/testing/effectTest";
 import { Effect } from "effect";
 import {
   type BucketConfig,

@@ -1,6 +1,11 @@
 import type { Database } from "bun:sqlite";
-import { beforeEach, describe, expect, it } from "@teak/effect-test";
 import { FILES_PENDING_UPLOAD_STALE_AFTER_MS } from "@teak/shared/files/storage";
+import {
+  beforeEach,
+  describe,
+  expect,
+  it,
+} from "@teak/shared/testing/effectTest";
 import { Effect, Layer } from "effect";
 import { fakeD1, migratedGlobalDb } from "../backend/test/storage";
 import type { FinishedUpload } from "../backend/uploads/finishUpload";

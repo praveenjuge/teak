@@ -1,5 +1,5 @@
 import { describe, expect } from "bun:test";
-import { it } from "@teak/effect-test";
+import { it } from "@teak/shared/testing/effectTest";
 import { Effect, Layer } from "effect";
 import { GlobalDatabase } from "../services/globalDatabase";
 import { Vaults } from "../services/vaults";

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { runTest } from "@teak/effect-test";
+import { runTest } from "@teak/shared/testing/effectTest";
 import { Effect, Result } from "effect";
 import { nativeFiles } from "../scripts/native/files";
 import { v1Models } from "../scripts/native/v1";

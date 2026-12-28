@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { describe, expect, test } from "@teak/effect-test";
+import { describe, expect, test } from "@teak/shared/testing/effectTest";
 
 const WORKER_ROOT = join(import.meta.dir, "../..");
 

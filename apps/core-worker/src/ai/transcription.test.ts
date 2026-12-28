@@ -1,4 +1,4 @@
-import { describe, expect, it } from "@teak/effect-test";
+import { describe, expect, it } from "@teak/shared/testing/effectTest";
 import { Effect } from "effect";
 import { TranscriptionModel } from "effect/ai";
 import { FILES_TRANSCRIPT_MAX_BYTES } from "../protocol";

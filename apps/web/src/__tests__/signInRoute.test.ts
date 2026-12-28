@@ -8,7 +8,7 @@ import {
   setSystemTime,
   test,
 } from "bun:test";
-import { it, runTest } from "@teak/effect-test";
+import { it, runTest } from "@teak/shared/testing/effectTest";
 import { sessionEncryption } from "@workos/authkit-session";
 import { Effect, Option } from "effect";
 import { withRequest } from "../server/requestStorage";

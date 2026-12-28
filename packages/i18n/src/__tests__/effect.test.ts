@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { it } from "@teak/effect-test";
+import { it } from "@teak/shared/testing/effectTest";
 import { Effect, Schema } from "effect";
 import de from "../../messages/de.json";
 import { catalogSchema, Translator, translate } from "../effect";

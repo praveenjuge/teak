@@ -1,6 +1,11 @@
 import { test } from "bun:test";
-import { beforeEach, describe, expect, it } from "@teak/effect-test";
 import { sha256Hex } from "@teak/shared/files/hash";
+import {
+  beforeEach,
+  describe,
+  expect,
+  it,
+} from "@teak/shared/testing/effectTest";
 import { Effect, Result } from "effect";
 import type { FilesOp } from "../../ops";
 import {

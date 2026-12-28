@@ -1,5 +1,10 @@
-import { beforeEach, describe, expect, it } from "@teak/effect-test";
 import { filesCardKeyPrefix } from "@teak/shared/files/storage";
+import {
+  beforeEach,
+  describe,
+  expect,
+  it,
+} from "@teak/shared/testing/effectTest";
 import { THUMBNAIL_UNDO_WINDOW_MS } from "@teak/shared/thumbnails";
 import { Effect } from "effect";
 import { fakeCore } from "../test/fakeCore";

@@ -19,7 +19,6 @@
   },
   "devDependencies": {
     "@effect/platform-bun": "catalog:",
-    "@teak/effect-test": "workspace:*",
     "@types/bun": "catalog:"
   }
 }

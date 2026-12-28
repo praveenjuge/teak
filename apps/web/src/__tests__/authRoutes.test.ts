@@ -1,5 +1,5 @@
 import { afterAll, afterEach, describe, expect, test } from "bun:test";
-import { it, runTest } from "@teak/effect-test";
+import { it, runTest } from "@teak/shared/testing/effectTest";
 import { Effect, Option } from "effect";
 import { FetchHttpClient } from "effect/http";
 import { workosEntryRedirect } from "@/lib/auth-entry";

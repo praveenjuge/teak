@@ -1,5 +1,5 @@
 import { expect } from "bun:test";
-import { it } from "@teak/effect-test";
+import { it } from "@teak/shared/testing/effectTest";
 import { Effect } from "effect";
 import { currentRequest } from "../requestContext";
 import { RequestSession } from "../requestSession";

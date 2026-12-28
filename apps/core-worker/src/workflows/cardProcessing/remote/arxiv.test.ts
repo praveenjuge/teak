@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { it } from "@teak/effect-test";
+import { it } from "@teak/shared/testing/effectTest";
 import { Effect, Result } from "effect";
 import { richSiteFixture, xmlResponse } from "../../../test/richSites";
 import { socialFetch } from "../../../test/socialFetch";

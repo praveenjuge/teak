@@ -1,5 +1,11 @@
 import { setSystemTime } from "bun:test";
-import { afterEach, beforeEach, describe, expect, it } from "@teak/effect-test";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+} from "@teak/shared/testing/effectTest";
 import { Effect } from "effect";
 import {
   type Scenario,

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect } from "bun:test";
-import { it } from "@teak/effect-test";
+import { it } from "@teak/shared/testing/effectTest";
 import { Effect } from "effect";
 import {
   ACCESS_TOKEN_REFRESH_MARGIN_MS,

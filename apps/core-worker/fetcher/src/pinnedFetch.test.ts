@@ -8,7 +8,7 @@ import {
   describe,
   expect,
   it,
-} from "../../../../packages/effect-test/src/index";
+} from "../../../../packages/shared/testing/effectTest";
 import { createPinnedFetch, pinnedAttempts } from "./pinnedFetch";
 
 describe("pinnedFetch", () => {

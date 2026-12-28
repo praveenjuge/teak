@@ -1,6 +1,12 @@
 import { setSystemTime } from "bun:test";
-import { afterEach, beforeEach, describe, expect, it } from "@teak/effect-test";
 import { filesCardKeyPrefix } from "@teak/shared/files/storage";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+} from "@teak/shared/testing/effectTest";
 import { Effect } from "effect";
 import { callV1, session } from "../../test/readCalls";
 import {

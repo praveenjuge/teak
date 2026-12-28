@@ -1,5 +1,6 @@
 import { test } from "bun:test";
 import { exports as cloudflareExports } from "cloudflare:workers";
+import { buildFileSigningPayload } from "@teak/shared/files/storage";
 import {
   afterEach,
   beforeEach,
@@ -7,8 +8,7 @@ import {
   expect,
   it,
   runTest,
-} from "@teak/effect-test";
-import { buildFileSigningPayload } from "@teak/shared/files/storage";
+} from "@teak/shared/testing/effectTest";
 import { Effect } from "effect";
 import { freezeObject, gatedEnv } from "./deletionGate";
 import worker, { type Env, FileReads } from "./index";

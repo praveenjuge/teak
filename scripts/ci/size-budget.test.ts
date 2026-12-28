@@ -1,4 +1,4 @@
-import { describe, expect, test } from "@teak/effect-test";
+import { describe, expect, test } from "@teak/shared/testing/effectTest";
 import { Result } from "effect";
 import {
   FIRST_LOAD_MODULES,

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { it } from "@teak/effect-test";
+import { it } from "@teak/shared/testing/effectTest";
 import { Effect } from "effect";
 import { strToU8, zipSync } from "fflate";
 import {

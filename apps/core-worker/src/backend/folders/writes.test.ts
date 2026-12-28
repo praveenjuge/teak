@@ -1,5 +1,4 @@
 import { setSystemTime } from "bun:test";
-import { afterEach, beforeEach, describe, expect, it } from "@teak/effect-test";
 import {
   FOLDER_ERROR_MESSAGES,
   FOLDER_RULE_RUN_UNDO_MS,
@@ -7,6 +6,13 @@ import {
   MAX_FOLDERS_PER_CARD,
   MAX_FOLDERS_PER_USER,
 } from "@teak/shared/folders";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+} from "@teak/shared/testing/effectTest";
 import { Effect } from "effect";
 import { doc, type Scenario, scenario, userDoc } from "../test/vaultScenario";
 import { asUser, documents, queuedTasks, runTasks } from "../test/writeCalls";

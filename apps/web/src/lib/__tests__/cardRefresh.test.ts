@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { it } from "@teak/effect-test";
+import { it } from "@teak/shared/testing/effectTest";
 import { Effect } from "effect";
 import { makeAppStore } from "../appQueryClient";
 import { type AppStore, queryOptions } from "../appStore/store";

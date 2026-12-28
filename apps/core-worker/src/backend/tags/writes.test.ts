@@ -1,5 +1,10 @@
-import { beforeEach, describe, expect, it } from "@teak/effect-test";
 import { TAG_OPERATION_STALL_MS } from "@teak/shared/tags";
+import {
+  beforeEach,
+  describe,
+  expect,
+  it,
+} from "@teak/shared/testing/effectTest";
 import { Effect } from "effect";
 import { markVaultDeleting } from "../account/facts";
 import { insertCard, type NewCard } from "../cards/cardWrites";

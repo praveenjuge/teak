@@ -3,7 +3,7 @@ import {
   describe,
   expect,
   it,
-} from "../../../../packages/effect-test/src/index";
+} from "../../../../packages/shared/testing/effectTest";
 import type { CheckedCommand, ToolCommand } from "./args";
 import { ADDRESS_SPACE_BYTES, limitedCommand, run } from "./exec";
 

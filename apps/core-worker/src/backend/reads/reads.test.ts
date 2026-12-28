@@ -1,5 +1,5 @@
-import { describe, expect, it } from "@teak/effect-test";
 import { PUBLIC_API_CORS_HEADERS } from "@teak/shared/publicApiHeaders";
+import { describe, expect, it } from "@teak/shared/testing/effectTest";
 import { Effect } from "effect";
 import { IN_WORKER_BACKEND_ORIGIN } from "../../edge/apiProxy";
 import { createApp } from "../app";

@@ -60,7 +60,9 @@ test("shared helpers stay portable across browsers, Workers and the CLI", () => 
     (path) =>
       path.startsWith(shared) &&
       /\.[cm]?tsx?$/.test(path) &&
-      !path.startsWith("packages/shared/__tests__/")
+      !path.startsWith("packages/shared/__tests__/") &&
+      // Test helpers, which only tests import.
+      !path.startsWith("packages/shared/testing/")
   );
   expect(files.length).toBeGreaterThan(0);
   expect(files.filter((path) => /\.(test|spec)\./.test(path))).toEqual([]);

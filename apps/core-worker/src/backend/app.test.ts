@@ -1,5 +1,5 @@
-import { describe, expect, it } from "@teak/effect-test";
 import { isAppVersionBelow } from "@teak/shared/appVersions";
+import { describe, expect, it } from "@teak/shared/testing/effectTest";
 import { Effect } from "effect";
 import { FilesOpError } from "../protocol";
 import { createApp } from "./app";

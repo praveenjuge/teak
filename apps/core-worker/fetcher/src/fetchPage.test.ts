@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { Effect, Fiber } from "effect";
-import { it, runTest } from "../../../../packages/effect-test/src/index";
 import type { PinnedFetch } from "../../../../packages/shared/files/ssrf";
+import { it, runTest } from "../../../../packages/shared/testing/effectTest";
 import { parseLinkPreview } from "../../src/linkPreview/parsing";
 import { SCRAPE_ELEMENTS } from "../../src/linkPreview/selectors";
 import { buildSelectorResultsFromHtml } from "../../src/protocol/staticHtml";

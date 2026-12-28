@@ -1,4 +1,4 @@
-import { describe, expect, it } from "@teak/effect-test";
+import { describe, expect, it } from "@teak/shared/testing/effectTest";
 import { Effect, Exit, Layer } from "effect";
 import { WorkersAi } from "../ai/workersAi";
 import type { Env } from "../backend/env";

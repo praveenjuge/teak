@@ -1,4 +1,9 @@
-import { beforeAll, describe, expect, it } from "@teak/effect-test";
+import {
+  beforeAll,
+  describe,
+  expect,
+  it,
+} from "@teak/shared/testing/effectTest";
 import { Effect } from "effect";
 import { doc, type Scenario, scenario, TEAK_USER } from "../test/vaultScenario";
 import { asUser } from "../test/writeCalls";

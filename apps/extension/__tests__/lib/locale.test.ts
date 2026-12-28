@@ -1,7 +1,13 @@
 /// <reference types="bun" />
 
 import { mock, spyOn } from "bun:test";
-import { afterEach, beforeEach, describe, expect, it } from "@teak/effect-test";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+} from "@teak/shared/testing/effectTest";
 import { Effect, Fiber, Schedule, Stream } from "effect";
 import type { Browser } from "wxt/browser";
 import { makeContextMenuBuilder } from "../../lib/contextMenus";

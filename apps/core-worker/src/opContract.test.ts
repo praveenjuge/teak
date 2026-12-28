@@ -1,5 +1,10 @@
 import { spyOn, test } from "bun:test";
-import { afterEach, describe, expect, it } from "@teak/effect-test";
+import {
+  afterEach,
+  describe,
+  expect,
+  it,
+} from "@teak/shared/testing/effectTest";
 import { Effect } from "effect";
 import { opRun } from "./ops";
 import { runObserved } from "./services/observability";

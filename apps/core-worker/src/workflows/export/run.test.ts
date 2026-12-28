@@ -1,5 +1,10 @@
 import { setSystemTime } from "bun:test";
-import { afterEach, describe, expect, it } from "@teak/effect-test";
+import {
+  afterEach,
+  describe,
+  expect,
+  it,
+} from "@teak/shared/testing/effectTest";
 import { Effect } from "effect";
 import { unzipSync } from "fflate";
 import { runStep } from "../../test/cardProcessingKit";

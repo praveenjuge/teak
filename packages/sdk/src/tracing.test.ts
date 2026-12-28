@@ -1,5 +1,5 @@
 import { afterEach, describe, expect } from "bun:test";
-import { it } from "@teak/effect-test";
+import { it } from "@teak/shared/testing/effectTest";
 import { Effect } from "effect";
 import { createTeakClient } from "./index";
 

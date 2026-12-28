@@ -1,5 +1,5 @@
 import { expect } from "bun:test";
-import { it, TestClock } from "@teak/effect-test";
+import { it, TestClock } from "@teak/shared/testing/effectTest";
 import { Effect } from "effect";
 import * as Atom from "effect/reactivity/Atom";
 import * as AtomRegistry from "effect/reactivity/AtomRegistry";

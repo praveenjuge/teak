@@ -1,6 +1,6 @@
 import { afterAll, expect, mock } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
-import { it } from "@teak/effect-test";
+import { it } from "@teak/shared/testing/effectTest";
 import { Effect } from "effect";
 import type { ClientCard } from "@/lib/cardTypes";
 

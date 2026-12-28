@@ -1,7 +1,7 @@
-import { describe, expect, it } from "@teak/effect-test";
 import { inferFileFormat } from "@teak/shared/fileFormats";
 import { sha256Hex } from "@teak/shared/files/hash";
 import { filesCardKeyPrefix } from "@teak/shared/files/storage";
+import { describe, expect, it } from "@teak/shared/testing/effectTest";
 import { Effect } from "effect";
 import { freezeObject, gatedEnv } from "../../deletionGate";
 import { documentTextObjectKey } from "../../storage/documentText";

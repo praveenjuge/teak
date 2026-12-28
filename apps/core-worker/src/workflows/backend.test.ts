@@ -1,4 +1,4 @@
-import { expect, it } from "@teak/effect-test";
+import { expect, it } from "@teak/shared/testing/effectTest";
 import { Effect } from "effect";
 import { failureText } from "../test/effects";
 import { fakeVaults, TEST_VAULT } from "../test/fakeVault";

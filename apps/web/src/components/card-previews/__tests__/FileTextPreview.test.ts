@@ -1,7 +1,7 @@
 import { describe, expect, mock, test } from "bun:test";
-import { it } from "@teak/effect-test";
 import { prepareMarkdown } from "@teak/shared/preparedMarkdown";
 import type { PreparedText } from "@teak/shared/preparedText";
+import { it } from "@teak/shared/testing/effectTest";
 import { Effect } from "effect";
 
 const { createAppTransport } = await import("@/__tests__/helpers/appTransport");

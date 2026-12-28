@@ -1,5 +1,5 @@
-import { describe, expect, it } from "@teak/effect-test";
 import { SsrfError } from "@teak/shared/files/ssrf";
+import { describe, expect, it } from "@teak/shared/testing/effectTest";
 import { Effect } from "effect";
 import { createDohResolver } from "../dns";
 import { safeFetchEffect } from "../http/safeFetch";

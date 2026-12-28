@@ -1,4 +1,9 @@
-import { describe, expect, it, TestClock } from "@teak/effect-test";
+import {
+  describe,
+  expect,
+  it,
+  TestClock,
+} from "@teak/shared/testing/effectTest";
 import { Clock, Data, Effect, Fiber } from "effect";
 import { pollUntil } from "./release-cli.ts";
 

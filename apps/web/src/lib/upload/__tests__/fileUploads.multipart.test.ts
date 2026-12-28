@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, mock } from "bun:test";
-import { it } from "@teak/effect-test";
+import { it } from "@teak/shared/testing/effectTest";
 import { Effect } from "effect";
 import { asFetch } from "@/__tests__/helpers/testDoubles";
 import { refused } from "@/__tests__/helpers/v1Refusal";

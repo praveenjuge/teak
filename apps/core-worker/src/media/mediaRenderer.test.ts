@@ -1,4 +1,4 @@
-import { describe, expect, it } from "@teak/effect-test";
+import { describe, expect, it } from "@teak/shared/testing/effectTest";
 import { Effect } from "effect";
 import { CONTAINER_BUSY_STATUS } from "../../container/src/protocol";
 import {

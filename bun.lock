@@ -20,7 +20,6 @@
       "devDependencies": {
         "@effect/platform-node": "4.2.1",
         "@teak/api": "workspace:*",
-        "@teak/effect-test": "workspace:*",
         "@teak/i18n": "workspace:*",
         "@teak/shared": "workspace:*",
         "@types/node": "^26.6.12",
@@ -52,7 +51,6 @@
         "@modelcontextprotocol/client": "catalog:",
         "@modelcontextprotocol/ext-apps": "2.0.4",
         "@resvg/resvg-wasm": "catalog:",
-        "@teak/effect-test": "workspace:*",
         "@types/bun": "catalog:",
         "@types/turndown": "^5.0.6",
         "icu-minify": "catalog:",
@@ -90,7 +88,6 @@
       "devDependencies": {
         "@happy-dom/global-registrator": "catalog:",
         "@tailwindcss/vite": "catalog:",
-        "@teak/effect-test": "workspace:*",
         "fake-indexeddb": "^6.2.5",
         "tailwindcss": "catalog:",
         "vite": "catalog:",
@@ -148,7 +145,6 @@
         "@posthog/cli": "0.20.2",
         "@resvg/resvg-wasm": "catalog:",
         "@tailwindcss/vite": "catalog:",
-        "@teak/effect-test": "workspace:*",
         "@types/node": "catalog:",
         "cf": "1.0.0",
         "icu-minify": "catalog:",
@@ -164,16 +160,6 @@
       },
       "devDependencies": {
         "@effect/platform-bun": "catalog:",
-        "@teak/effect-test": "workspace:*",
-        "@types/bun": "catalog:",
-      },
-    },
-    "packages/effect-test": {
-      "name": "@teak/effect-test",
-      "dependencies": {
-        "effect": "catalog:",
-      },
-      "devDependencies": {
         "@types/bun": "catalog:",
       },
     },
@@ -185,7 +171,7 @@
         "use-intl": "catalog:",
       },
       "devDependencies": {
-        "@teak/effect-test": "workspace:*",
+        "@teak/shared": "workspace:*",
         "icu-minify": "catalog:",
       },
     },
@@ -195,7 +181,6 @@
       "devDependencies": {
         "@effect/platform-bun": "catalog:",
         "@teak/api": "workspace:*",
-        "@teak/effect-test": "workspace:*",
         "@teak/shared": "workspace:*",
         "@types/bun": "catalog:",
         "@types/node": "catalog:",
@@ -216,7 +201,6 @@
         "marked": "catalog:",
       },
       "devDependencies": {
-        "@teak/effect-test": "workspace:*",
         "@types/bun": "catalog:",
       },
     },
@@ -256,7 +240,6 @@
         "wrangler": "catalog:",
       },
       "devDependencies": {
-        "@teak/effect-test": "workspace:*",
         "@types/bun": "catalog:",
         "@types/node": "catalog:",
         "fontkitten": "catalog:",
@@ -1110,8 +1093,6 @@
     "@teak/core-worker": ["@teak/core-worker@workspace:apps/core-worker"],
 
     "@teak/docs": ["@teak/docs@workspace:apps/docs"],
-
-    "@teak/effect-test": ["@teak/effect-test@workspace:packages/effect-test"],
 
     "@teak/extension": ["@teak/extension@workspace:apps/extension"],
 

@@ -1,5 +1,5 @@
 import { resolve } from "node:path";
-import { describe, expect, it, test } from "@teak/effect-test";
+import { describe, expect, it, test } from "@teak/shared/testing/effectTest";
 import { Effect } from "effect";
 import { unstable_readConfig } from "wrangler";
 import {

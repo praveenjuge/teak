@@ -1,5 +1,5 @@
-import { describe, expect, it } from "@teak/effect-test";
 import { CARD_ERROR_MESSAGES } from "@teak/shared/constants";
+import { describe, expect, it } from "@teak/shared/testing/effectTest";
 import { Effect } from "effect";
 import { strToU8, zipSync } from "fflate";
 import { runStep } from "../../test/cardProcessingKit";

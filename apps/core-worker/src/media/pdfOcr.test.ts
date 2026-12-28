@@ -1,5 +1,5 @@
 import { mock } from "bun:test";
-import { expect, it } from "@teak/effect-test";
+import { expect, it } from "@teak/shared/testing/effectTest";
 import { Effect } from "effect";
 import { runOp } from "../test/opsHarness";
 import {

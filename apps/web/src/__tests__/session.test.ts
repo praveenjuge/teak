@@ -6,7 +6,7 @@ import {
   describe,
   expect,
 } from "bun:test";
-import { it } from "@teak/effect-test";
+import { it } from "@teak/shared/testing/effectTest";
 import { sessionEncryption } from "@workos/authkit-session";
 import { Effect, Option } from "effect";
 import { SESSION_TOKEN_PATH } from "@/lib/authUrls";

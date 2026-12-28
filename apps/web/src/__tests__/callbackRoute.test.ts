@@ -7,7 +7,7 @@ import {
   spyOn,
   test,
 } from "bun:test";
-import { it, runTest } from "@teak/effect-test";
+import { it, runTest } from "@teak/shared/testing/effectTest";
 import { Effect, Option } from "effect";
 
 const originalFetch = globalThis.fetch;

@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, test } from "bun:test";
-import { it } from "@teak/effect-test";
+import { it } from "@teak/shared/testing/effectTest";
 import { Effect } from "effect";
 import { e2eForwardTarget, FakeLinkFetcher } from "../e2e/fakeLinkFetcher";
 import { checkLink } from "./linkCheck";

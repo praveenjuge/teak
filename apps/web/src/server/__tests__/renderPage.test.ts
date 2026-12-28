@@ -1,5 +1,5 @@
 import { afterEach, expect } from "bun:test";
-import { it } from "@teak/effect-test";
+import { it } from "@teak/shared/testing/effectTest";
 import { Deferred, Effect } from "effect";
 import { workerTransport } from "@/__tests__/helpers/testDoubles";
 import { setWorkerTransport } from "@/lib/appApi";

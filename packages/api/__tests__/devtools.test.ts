@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, test } from "bun:test";
-import { it } from "@teak/effect-test";
+import { it } from "@teak/shared/testing/effectTest";
 import { Effect, Layer, Tracer } from "effect";
 import {
   devToolsBatch,

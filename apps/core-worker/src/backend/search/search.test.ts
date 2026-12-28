@@ -1,7 +1,12 @@
-import { beforeAll, describe, expect, it } from "@teak/effect-test";
 import { CARD_EMBEDDING_VERSION } from "@teak/shared/files/embeddings";
 import { sha256Hex } from "@teak/shared/files/hash";
 import { relevanceSearchKey } from "@teak/shared/search/relevance";
+import {
+  beforeAll,
+  describe,
+  expect,
+  it,
+} from "@teak/shared/testing/effectTest";
 import { Effect } from "effect";
 import type { ReadContext } from "../reads/context";
 import { callV1 } from "../test/readCalls";

@@ -1,5 +1,5 @@
 import { dirname, join, relative } from "node:path";
-import { expect, layer, test } from "@teak/effect-test";
+import { expect, layer, test } from "@teak/shared/testing/effectTest";
 import { Effect, FileSystem, Glob, Schema } from "effect";
 import { ScriptServices } from "../lib/runtime.ts";
 import { decodedWith, readJsonc } from "./files.ts";

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { it } from "@teak/effect-test";
+import { it } from "@teak/shared/testing/effectTest";
 import { Effect, Layer } from "effect";
 import { FetchHttpClient } from "effect/http";
 import { asFetch } from "@/__tests__/helpers/testDoubles";

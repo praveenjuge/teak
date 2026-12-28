@@ -1,5 +1,5 @@
-import { describe, expect, it } from "@teak/effect-test";
 import { FILES_UPLOAD_MAX_BYTES } from "@teak/shared/files/storage";
+import { describe, expect, it } from "@teak/shared/testing/effectTest";
 import { Effect } from "effect";
 import {
   extractDocumentFileText,

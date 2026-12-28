@@ -9,7 +9,7 @@ import {
 import { platform, tmpdir } from "node:os";
 import { join } from "node:path";
 import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
-import { it, runTest } from "@teak/effect-test";
+import { it, runTest } from "@teak/shared/testing/effectTest";
 import { env, serve, spawn } from "bun";
 import { Deferred, Effect, Fiber } from "effect";
 import { TeakClient } from "teak-sdk/effect";

@@ -1,7 +1,7 @@
 import { describe, expect } from "bun:test";
 import { crc32, deflateSync } from "node:zlib";
 import { Effect, Result } from "effect";
-import { it } from "../../../../packages/effect-test/src/index";
+import { it } from "../../../../packages/shared/testing/effectTest";
 import { decodePng } from "../../src/images/pngPixels";
 import { RESIZE_MAX_PIXELS, resizeImage } from "./resizeImage";
 

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, mock } from "bun:test";
-import { it } from "@teak/effect-test";
+import { it } from "@teak/shared/testing/effectTest";
 
 const toastLoading = mock();
 const toastSuccess = mock();

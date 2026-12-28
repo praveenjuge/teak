@@ -5,7 +5,7 @@ import {
   newSyncIdentity,
   syncOnce,
 } from "@teak/api/syncClient";
-import { describe, expect, it } from "@teak/effect-test";
+import { describe, expect, it } from "@teak/shared/testing/effectTest";
 import { Effect, Layer, Queue } from "effect";
 import { EventJournal } from "effect/eventlog";
 import { Socket } from "effect/socket";

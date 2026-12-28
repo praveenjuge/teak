@@ -1,4 +1,4 @@
-import { expect, layer } from "@teak/effect-test";
+import { expect, layer } from "@teak/shared/testing/effectTest";
 import { Effect } from "effect";
 import { ScriptServices } from "../lib/runtime.ts";
 import { staleCopies } from "./generated-copies.ts";

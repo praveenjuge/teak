@@ -5,7 +5,7 @@ import {
   describe,
   expect,
   it,
-} from "@teak/effect-test";
+} from "@teak/shared/testing/effectTest";
 import { Effect } from "effect";
 import { createApp } from "../app";
 import type { Env } from "../env";

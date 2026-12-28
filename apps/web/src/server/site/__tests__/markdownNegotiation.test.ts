@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { it } from "@teak/effect-test";
 import { SITE_HEADERS } from "@teak/shared/siteHeaders";
+import { it } from "@teak/shared/testing/effectTest";
 import { Effect, Option } from "effect";
 import {
   markdownPathFor,

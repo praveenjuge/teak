@@ -1,6 +1,6 @@
 import { afterAll, afterEach, expect } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
-import { it, TestClock } from "@teak/effect-test";
+import { it, TestClock } from "@teak/shared/testing/effectTest";
 import { Effect, Fiber } from "effect";
 import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 

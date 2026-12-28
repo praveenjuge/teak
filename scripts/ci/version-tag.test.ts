@@ -1,7 +1,7 @@
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, layer, test } from "@teak/effect-test";
+import { describe, expect, layer, test } from "@teak/shared/testing/effectTest";
 import { ConfigProvider, Effect, Layer } from "effect";
 import { ScriptServices } from "../lib/runtime.ts";
 import { Gh, type GhAnswer } from "../release/gh.ts";

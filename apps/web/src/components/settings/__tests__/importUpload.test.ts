@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, mock, test } from "bun:test";
-import { it } from "@teak/effect-test";
+import { it } from "@teak/shared/testing/effectTest";
 import { Cause, Effect, Exit, Fiber } from "effect";
 import { importState } from "../ImportSection";
 import { sendImportParts, type UploadPlan } from "../importUpload";

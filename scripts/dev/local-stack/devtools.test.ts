@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, test } from "bun:test";
-import { it } from "@teak/effect-test";
+import { it } from "@teak/shared/testing/effectTest";
 import type { ServerWebSocket } from "bun";
 import { Effect, Exit, Scope } from "effect";
 import { devToolsOn, startDevToolsRelay } from "./devtools.ts";

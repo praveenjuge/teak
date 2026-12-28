@@ -1,6 +1,11 @@
 import { setSystemTime } from "bun:test";
-import { beforeEach, describe, expect, it } from "@teak/effect-test";
 import { FREE_TIER_LIMIT } from "@teak/shared/constants";
+import {
+  beforeEach,
+  describe,
+  expect,
+  it,
+} from "@teak/shared/testing/effectTest";
 import { Effect } from "effect";
 import { listTagSummary } from "../tags/queries";
 import {

@@ -6,6 +6,8 @@ import {
   StreamableHTTPClientTransport,
   type VersionNegotiationMode,
 } from "@modelcontextprotocol/client";
+import { clientLists } from "@teak/shared/clientLists";
+import { TEAK_APP_RESOURCE_URI } from "@teak/shared/mcp/appResource";
 import {
   afterAll,
   afterEach,
@@ -14,9 +16,7 @@ import {
   describe,
   expect,
   it,
-} from "@teak/effect-test";
-import { clientLists } from "@teak/shared/clientLists";
-import { TEAK_APP_RESOURCE_URI } from "@teak/shared/mcp/appResource";
+} from "@teak/shared/testing/effectTest";
 import { Effect } from "effect";
 import { timedRequest } from "../../requestTiming";
 import { createApp } from "../app";

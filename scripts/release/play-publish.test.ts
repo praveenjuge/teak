@@ -1,7 +1,13 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { describe, expect, it, layer, test } from "@teak/effect-test";
+import {
+  describe,
+  expect,
+  it,
+  layer,
+  test,
+} from "@teak/shared/testing/effectTest";
 import { Effect, Layer, Redacted } from "effect";
 import { FetchHttpClient } from "effect/http";
 import { ScriptServices } from "../lib/runtime.ts";

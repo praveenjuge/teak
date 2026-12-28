@@ -1,4 +1,4 @@
-import { describe, expect, test } from "@teak/effect-test";
+import { describe, expect, test } from "@teak/shared/testing/effectTest";
 import { privateKeyOf, releaseVersionOf } from "./npm-release.ts";
 
 describe("npm release", () => {

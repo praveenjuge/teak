@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, mock } from "bun:test";
-import { it } from "@teak/effect-test";
 import type { UploadMultipleFilesResultItem } from "@teak/shared";
 import { MAX_FILES_PER_UPLOAD } from "@teak/shared/constants";
+import { it } from "@teak/shared/testing/effectTest";
 import { Effect, Exit, Scope } from "effect";
 import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { type AppServices, StoreService } from "@/lib/appStore/ui";

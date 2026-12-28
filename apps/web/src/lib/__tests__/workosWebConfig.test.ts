@@ -1,5 +1,5 @@
 import { describe, expect } from "bun:test";
-import { it } from "@teak/effect-test";
+import { it } from "@teak/shared/testing/effectTest";
 import { ConfigProvider, Effect } from "effect";
 import { workosWebConfig } from "@/lib/workos-config";
 

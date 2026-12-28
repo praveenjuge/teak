@@ -1,9 +1,9 @@
 import { describe, expect, test } from "bun:test";
-import { it } from "@teak/effect-test";
 import {
   DECISION_THRESHOLDS,
   DECISION_VERSIONS,
 } from "@teak/shared/files/decisions";
+import { it } from "@teak/shared/testing/effectTest";
 import { Effect } from "effect";
 import type { FilesOpsEnv } from "../ops";
 import { failed, failureText } from "../test/effects";

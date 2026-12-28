@@ -1,5 +1,5 @@
-import { describe, expect, it } from "@teak/effect-test";
 import { sha256Hex } from "@teak/shared/files/hash";
+import { describe, expect, it } from "@teak/shared/testing/effectTest";
 import { Effect, Result } from "effect";
 import { createMemoryBucket, runStep } from "../../test/cardProcessingKit";
 import { failureText } from "../../test/effects";

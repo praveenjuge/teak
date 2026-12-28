@@ -1,6 +1,6 @@
 import { afterEach, describe, expect } from "bun:test";
 import type { SyncEvent } from "@teak/api/sync";
-import { it } from "@teak/effect-test";
+import { it } from "@teak/shared/testing/effectTest";
 import { Effect } from "effect";
 import { makeAppStore } from "../appQueryClient";
 import { writeTo } from "../appStore/ui";

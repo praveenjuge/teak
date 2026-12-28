@@ -1,10 +1,10 @@
 import { test } from "bun:test";
-import { describe, expect, it, runTest } from "@teak/effect-test";
 import {
   colorRuns,
   type PreparedText,
   parsePreparedTextPath,
 } from "@teak/shared/preparedText";
+import { describe, expect, it, runTest } from "@teak/shared/testing/effectTest";
 import { Effect } from "effect";
 import fixture from "../../../../packages/shared/__tests__/fixtures/preparedText.json";
 import { prepareText } from "./prepare";

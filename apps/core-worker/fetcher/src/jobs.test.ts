@@ -1,7 +1,7 @@
 import { describe, expect } from "bun:test";
 import { Effect, Fiber } from "effect";
-import { it } from "../../../../packages/effect-test/src/index";
 import type { PinnedFetch } from "../../../../packages/shared/files/ssrf";
+import { it } from "../../../../packages/shared/testing/effectTest";
 import { makeFetcher } from "./handler";
 import {
   FETCHER_ARCHIVE_HEADERS,

@@ -1,5 +1,5 @@
 import { describe, expect } from "bun:test";
-import { it } from "@teak/effect-test";
+import { it } from "@teak/shared/testing/effectTest";
 import { Effect } from "effect";
 import { makeFetcher } from "../fetcher/src/handler";
 import { FETCHER_PAGE_PATH } from "../fetcher/src/protocol";

@@ -1,5 +1,11 @@
-import { afterEach, beforeEach, describe, expect, it } from "@teak/effect-test";
 import { TEAK_CLIENT_HEADER } from "@teak/shared/publicApiHeaders";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+} from "@teak/shared/testing/effectTest";
 import { Effect } from "effect";
 import worker, { type Env } from "./index";
 import { noteCaller, noteToolCall, timedRequest } from "./requestTiming";

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "@teak/effect-test";
+import { describe, expect, it } from "@teak/shared/testing/effectTest";
 import { Effect, Layer } from "effect";
 import { TestClock } from "effect/testing";
 import { WARM_START_WINDOW_MS } from "../media/containerPool";

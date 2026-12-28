@@ -1,7 +1,7 @@
 import { test } from "bun:test";
-import { describe, expect, it } from "@teak/effect-test";
 import type { LinkCategoryMetadata } from "@teak/shared";
 import { sha256Hex } from "@teak/shared/files/hash";
+import { describe, expect, it } from "@teak/shared/testing/effectTest";
 import { Effect, Result } from "effect";
 import { parseStructuredData } from "../../linkCategory/rules";
 import type { FilesOp } from "../../ops";

@@ -1,5 +1,10 @@
 import { test } from "bun:test";
-import { beforeEach, describe, expect, it } from "@teak/effect-test";
+import {
+  beforeEach,
+  describe,
+  expect,
+  it,
+} from "@teak/shared/testing/effectTest";
 import { Effect } from "effect";
 import { freezeObject, gatedEnv } from "../../deletionGate";
 import type { FilesOp } from "../../ops";

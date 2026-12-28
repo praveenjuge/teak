@@ -1,5 +1,5 @@
 import { crc32, deflateSync } from "node:zlib";
-import { describe, expect, it } from "@teak/effect-test";
+import { describe, expect, it } from "@teak/shared/testing/effectTest";
 import { Effect, Result } from "effect";
 import { MAX_SVG_SOURCE_BYTES as RENDERER_MAX_SVG_SOURCE_BYTES } from "../../container/src/jobs/svg";
 import { makePng } from "../test/testsupport";

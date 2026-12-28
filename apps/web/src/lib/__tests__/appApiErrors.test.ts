@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, mock } from "bun:test";
-import { it, TestClock } from "@teak/effect-test";
+import { it, TestClock } from "@teak/shared/testing/effectTest";
 import { Effect, Fiber } from "effect";
 
 import.meta.env.VITE_PUBLIC_API_URL = "https://api.test.example/api";

@@ -3,7 +3,7 @@ import {
   describe,
   expect,
   it,
-} from "../../../../packages/effect-test/src/index";
+} from "../../../../packages/shared/testing/effectTest";
 import { RENDERER_URL, render } from "./helpers";
 
 const encode = (text: string) => new TextEncoder().encode(text);

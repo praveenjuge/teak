@@ -1,8 +1,13 @@
 import { setSystemTime, spyOn } from "bun:test";
 import { createHash } from "node:crypto";
-import { beforeEach, describe, expect, it } from "@teak/effect-test";
 import { anchorContext } from "@teak/shared/highlights/anchor";
 import { markdownToReaderText } from "@teak/shared/highlights/readerText";
+import {
+  beforeEach,
+  describe,
+  expect,
+  it,
+} from "@teak/shared/testing/effectTest";
 import { Effect } from "effect";
 import { insertCard, type NewCard } from "../cards/cardWrites";
 import { bucketServing } from "../test/coreOps";

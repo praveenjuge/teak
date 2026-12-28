@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { it, runTest } from "@teak/effect-test";
+import { it, runTest } from "@teak/shared/testing/effectTest";
 import { Effect } from "effect";
 import { discoverAuthServer } from "./index";
 import { asFetch } from "./testSupport";

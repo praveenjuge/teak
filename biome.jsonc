@@ -63,7 +63,6 @@
         "apps/raycast/**",
         "apps/web/**",
         "packages/api/**",
-        "packages/effect-test/**",
         "packages/i18n/**",
         "packages/sdk/**",
         "packages/shared/**",

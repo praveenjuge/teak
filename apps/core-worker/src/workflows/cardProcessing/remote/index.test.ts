@@ -1,5 +1,5 @@
 import { spyOn, test } from "bun:test";
-import { describe, expect, it } from "@teak/effect-test";
+import { describe, expect, it } from "@teak/shared/testing/effectTest";
 import { Effect } from "effect";
 import { buildRawSelectorMap } from "../../../linkCategory/enrichment";
 import {

@@ -1,5 +1,5 @@
-import { describe, expect, it } from "@teak/effect-test";
 import { parseSearchQuery } from "@teak/shared/search/qualifiers";
+import { describe, expect, it } from "@teak/shared/testing/effectTest";
 import { Effect, Option } from "effect";
 import type { CardsQuery } from "./cardParams";
 import { readSearchDates, understoodSearch } from "./searchUnderstood";

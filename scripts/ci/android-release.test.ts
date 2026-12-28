@@ -1,4 +1,4 @@
-import { describe, expect, test } from "@teak/effect-test";
+import { describe, expect, test } from "@teak/shared/testing/effectTest";
 import { mapIdOf, versionCode } from "./android-release.ts";
 import { refusal } from "./release-assets.ts";
 

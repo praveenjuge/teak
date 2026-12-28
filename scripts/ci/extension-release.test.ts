@@ -1,4 +1,4 @@
-import { describe, expect, test } from "@teak/effect-test";
+import { describe, expect, test } from "@teak/shared/testing/effectTest";
 import { amoAlreadyHas, releaseZipName } from "./extension-release.ts";
 
 describe("extension release", () => {

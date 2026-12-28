@@ -1,4 +1,4 @@
-import { describe, expect, it } from "@teak/effect-test";
+import { describe, expect, it } from "@teak/shared/testing/effectTest";
 import { Effect } from "effect";
 import type { FetcherPageResponse } from "../../fetcher/src/protocol";
 import type { FilesScrapeResult } from "../protocol";

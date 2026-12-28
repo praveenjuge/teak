@@ -104,7 +104,7 @@ describe("apps that stay free of Effect", () => {
   test("none of their files imports it, tests and types included", () => {
     expect(tracked.length).toBeGreaterThan(50);
     const imports =
-      /(?:\bfrom|\bimport|\brequire\()\s*\(?\s*["'](effect|effect\/[^"']+|@effect\/[^"']+|teak-sdk\/effect|@teak\/(?:scripts\/lib\/runtime|effect-test)[^"']*)["']/;
+      /(?:\bfrom|\bimport|\brequire\()\s*\(?\s*["'](effect|effect\/[^"']+|@effect\/[^"']+|teak-sdk\/effect|@teak\/(?:scripts\/lib\/runtime|shared\/testing\/)[^"']*)["']/;
     expect(tracked.filter((path) => imports.test(read(path)))).toEqual([]);
   });
 

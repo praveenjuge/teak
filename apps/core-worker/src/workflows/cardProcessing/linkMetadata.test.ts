@@ -1,6 +1,6 @@
 import { test } from "bun:test";
-import { describe, expect, it, runTest } from "@teak/effect-test";
 import { sha256Hex } from "@teak/shared/files/hash";
+import { describe, expect, it, runTest } from "@teak/shared/testing/effectTest";
 import { Effect, Result } from "effect";
 import { makeFetcher } from "../../../fetcher/src/handler";
 import { buildDebugRaw } from "../../linkPreview/parsing";

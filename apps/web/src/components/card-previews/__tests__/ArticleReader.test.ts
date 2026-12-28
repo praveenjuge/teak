@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { it } from "@teak/effect-test";
+import { it } from "@teak/shared/testing/effectTest";
 import { Effect } from "effect";
 import type { Shown } from "@/__tests__/helpers/page";
 import { renderHtml } from "@/__tests__/helpers/page";

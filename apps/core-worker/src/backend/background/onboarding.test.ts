@@ -1,5 +1,10 @@
-import { beforeEach, describe, expect, it } from "@teak/effect-test";
 import { filesCardKeyPrefix } from "@teak/shared/files/storage";
+import {
+  beforeEach,
+  describe,
+  expect,
+  it,
+} from "@teak/shared/testing/effectTest";
 import { Effect } from "effect";
 import { filesSuccessEnvelope } from "../../protocol";
 import { setUpNewAccount } from "../account/signup";

@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, mock } from "bun:test";
-import { it } from "@teak/effect-test";
 import { configureAnalytics, resetAnalytics } from "@teak/shared/analytics";
 import { configureClientTelemetry } from "@teak/shared/clientTelemetry";
 import {
@@ -7,6 +6,7 @@ import {
   CARD_ERROR_MESSAGES,
   MAX_FILE_SIZE,
 } from "@teak/shared/constants";
+import { it } from "@teak/shared/testing/effectTest";
 import { Effect, Fiber } from "effect";
 import { makeFileUploads } from "../fileUploads";
 import type { FileUploadDependencies } from "../uploadFile";

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { it } from "@teak/effect-test";
+import { it } from "@teak/shared/testing/effectTest";
 import { Effect } from "effect";
 import { APP_ASSETS_LIMIT, APP_ASSETS_MESSAGE } from "../appAssets";
 import { shareWorkerSource } from "../shareWorker";

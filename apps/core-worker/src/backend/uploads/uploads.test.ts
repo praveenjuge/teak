@@ -1,7 +1,12 @@
-import { beforeEach, describe, expect, it } from "@teak/effect-test";
 import { MAX_FILE_SIZE } from "@teak/shared/fileFormats";
 import { filesCardKeyPrefix } from "@teak/shared/files/storage";
 import { MARKDOWN_CONTENT_MAX_BYTES } from "@teak/shared/markdown";
+import {
+  beforeEach,
+  describe,
+  expect,
+  it,
+} from "@teak/shared/testing/effectTest";
 import { Effect } from "effect";
 import { outboxFlush } from "../background/dispatch";
 import { accountStorageObjects } from "../global/schema";

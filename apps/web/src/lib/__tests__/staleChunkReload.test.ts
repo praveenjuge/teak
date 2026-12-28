@@ -1,5 +1,5 @@
 import { describe, expect } from "bun:test";
-import { it, TestClock } from "@teak/effect-test";
+import { it, TestClock } from "@teak/shared/testing/effectTest";
 import { Effect } from "effect";
 import { reloadOnStaleChunk } from "../staleChunkReload";
 

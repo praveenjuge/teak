@@ -1,6 +1,6 @@
 import { describe, expect, mock } from "bun:test";
-import { it } from "@teak/effect-test";
 import { POSTHOG_INGEST_HOST } from "@teak/shared/posthog";
+import { it } from "@teak/shared/testing/effectTest";
 import { Effect } from "effect";
 import { createPostHogBatch } from "../src/posthog";
 

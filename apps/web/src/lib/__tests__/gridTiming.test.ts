@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
-import { it } from "@teak/effect-test";
 import { configureAnalytics, resetAnalytics } from "@teak/shared/analytics";
+import { it } from "@teak/shared/testing/effectTest";
 import { Effect } from "effect";
 import {
   gridView,

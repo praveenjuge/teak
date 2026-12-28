@@ -6,7 +6,7 @@ import {
   describe,
   expect,
   it,
-} from "../../../../../packages/effect-test/src/index";
+} from "../../../../../packages/shared/testing/effectTest";
 import { unpremultiply } from "../svgDraw";
 import { svgJob } from "./svg";
 

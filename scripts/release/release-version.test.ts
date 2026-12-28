@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { describe, expect, layer, test } from "@teak/effect-test";
+import { describe, expect, layer, test } from "@teak/shared/testing/effectTest";
 import { Effect, FileSystem, Result } from "effect";
 import { ScriptServices } from "../lib/runtime.ts";
 import {

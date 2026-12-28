@@ -1,5 +1,11 @@
-import { afterEach, beforeEach, describe, expect, it } from "@teak/effect-test";
 import { POLAR_PLAN_IDS } from "@teak/shared/polarPlans";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+} from "@teak/shared/testing/effectTest";
 import { Effect } from "effect";
 import { validateKey } from "../global/apiKeys";
 import * as globalSchema from "../global/schema";

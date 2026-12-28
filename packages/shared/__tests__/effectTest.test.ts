@@ -17,12 +17,12 @@ import {
   runTest,
   TestClock,
   TestConsole,
-} from "../src/index.ts";
+} from "../testing/effectTest";
 
 class Counter extends Context.Service<
   Counter,
   { readonly next: Effect.Effect<number> }
->()("@teak/effect-test/Counter") {
+>()("@teak/shared/testing/effectTest/Counter") {
   static readonly builds = { count: 0 };
   static readonly releases = { count: 0 };
   static readonly layer = Layer.effect(

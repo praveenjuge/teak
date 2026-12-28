@@ -1,5 +1,10 @@
-import { beforeAll, describe, expect, it } from "@teak/effect-test";
 import { POLAR_PLAN_IDS } from "@teak/shared/polarPlans";
+import {
+  beforeAll,
+  describe,
+  expect,
+  it,
+} from "@teak/shared/testing/effectTest";
 import { Effect } from "effect";
 import { USER_ID } from "../test/authKit";
 import { callV1 } from "../test/readCalls";

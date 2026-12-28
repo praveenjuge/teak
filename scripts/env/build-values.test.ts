@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { it } from "@teak/effect-test";
+import { it } from "@teak/shared/testing/effectTest";
 import { $ } from "bun";
 import { Effect } from "effect";
 import { APP_BUILD_VALUES, GITHUB_SECRETS } from "./build-values.ts";

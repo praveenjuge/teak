@@ -1,4 +1,9 @@
-import { beforeEach, describe, expect, it } from "@teak/effect-test";
+import {
+  beforeEach,
+  describe,
+  expect,
+  it,
+} from "@teak/shared/testing/effectTest";
 import { Cause, Deferred, Effect, Exit, References } from "effect";
 import { type Scenario, scenario, TEAK_USER } from "../test/vaultScenario";
 import * as vault from "../vault/schema";

@@ -1,6 +1,6 @@
 import { expect } from "bun:test";
 import { LibraryChange } from "@teak/api/live";
-import { it } from "@teak/effect-test";
+import { it } from "@teak/shared/testing/effectTest";
 import { Effect } from "effect";
 import { createAppTransport } from "@/__tests__/helpers/appTransport";
 

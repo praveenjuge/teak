@@ -1,5 +1,5 @@
 import { describe, expect, mock } from "bun:test";
-import { it } from "@teak/effect-test";
+import { it } from "@teak/shared/testing/effectTest";
 import { Effect } from "effect";
 import { type CheckoutTab, reserveCheckoutTab } from "@/lib/checkout-tab";
 

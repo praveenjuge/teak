@@ -1,6 +1,11 @@
-import { beforeEach, describe, expect, it } from "@teak/effect-test";
 import { FREE_TIER_LIMIT } from "@teak/shared/constants";
 import { POLAR_PLAN_IDS } from "@teak/shared/polarPlans";
+import {
+  beforeEach,
+  describe,
+  expect,
+  it,
+} from "@teak/shared/testing/effectTest";
 import { Effect } from "effect";
 import * as globalSchema from "../global/schema";
 import { testGlobal, updateRows } from "../test/storage";

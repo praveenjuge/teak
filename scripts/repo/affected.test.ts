@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
-import { describe, expect, layer, test } from "@teak/effect-test";
+import { describe, expect, layer, test } from "@teak/shared/testing/effectTest";
 import { Effect, FileSystem } from "effect";
 import { ScriptServices } from "../lib/runtime.ts";
 import {

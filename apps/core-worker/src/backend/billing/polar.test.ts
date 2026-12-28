@@ -1,7 +1,12 @@
 import { spyOn } from "bun:test";
 import { createHmac } from "node:crypto";
-import { beforeEach, describe, expect, it } from "@teak/effect-test";
 import { POLAR_PLAN_IDS } from "@teak/shared/polarPlans";
+import {
+  beforeEach,
+  describe,
+  expect,
+  it,
+} from "@teak/shared/testing/effectTest";
 import { Effect } from "effect";
 import { cardEntitlement } from "../account/profile";
 import { createApp } from "../app";

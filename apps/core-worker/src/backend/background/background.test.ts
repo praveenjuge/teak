@@ -1,5 +1,10 @@
-import { beforeEach, describe, expect, it } from "@teak/effect-test";
 import { WORKFLOW_INSTANCE_MISSING } from "@teak/shared/files/cardProcessing";
+import {
+  beforeEach,
+  describe,
+  expect,
+  it,
+} from "@teak/shared/testing/effectTest";
 import { Cron, Deferred, Effect, Fiber, Layer } from "effect";
 import { TestClock } from "effect/testing";
 import { filesSuccessEnvelope } from "../../protocol";

@@ -33,7 +33,6 @@
     "@modelcontextprotocol/client": "catalog:",
     "@modelcontextprotocol/ext-apps": "2.0.4",
     "@resvg/resvg-wasm": "catalog:",
-    "@teak/effect-test": "workspace:*",
     "@types/bun": "catalog:",
     "@types/turndown": "^5.0.6",
     "icu-minify": "catalog:",

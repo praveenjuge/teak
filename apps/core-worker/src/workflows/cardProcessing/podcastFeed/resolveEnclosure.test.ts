@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { it } from "@teak/effect-test";
+import { it } from "@teak/shared/testing/effectTest";
 import { Effect } from "effect";
 import { buildRawSelectorMap } from "../../../linkCategory/enrichment";
 import { jsonResponse, socialFetch } from "../../../test/socialFetch";

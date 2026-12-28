@@ -1,6 +1,12 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it, TestClock, test } from "@teak/effect-test";
+import {
+  describe,
+  expect,
+  it,
+  TestClock,
+  test,
+} from "@teak/shared/testing/effectTest";
 import { Effect, Fiber, Layer } from "effect";
 import { PRODUCTS } from "../ci/version-tag.ts";
 import { Gh, type GhAnswer } from "./gh.ts";

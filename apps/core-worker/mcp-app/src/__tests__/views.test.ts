@@ -1,6 +1,6 @@
 import { test } from "bun:test";
-import { describe, expect, it, runTest } from "@teak/effect-test";
 import { SUPPORTED_LOCALES } from "@teak/i18n";
+import { describe, expect, it, runTest } from "@teak/shared/testing/effectTest";
 import { Effect } from "effect";
 import { HtmlServer } from "effect/ui/html";
 import { HtmlLocator, HtmlScene } from "effect/ui/html/testing";

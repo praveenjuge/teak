@@ -1,10 +1,10 @@
 import { describe, expect, test } from "bun:test";
-import { it } from "@teak/effect-test";
 import {
   isSameUserNamespace,
   isValidObjectKey,
   parseFilesKeyPrefix,
 } from "@teak/shared/files/storage";
+import { it } from "@teak/shared/testing/effectTest";
 import { Effect } from "effect";
 import { failed, failureText } from "../test/effects";
 import {

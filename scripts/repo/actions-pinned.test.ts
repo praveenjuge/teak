@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, layer, test } from "@teak/effect-test";
+import { describe, expect, layer, test } from "@teak/shared/testing/effectTest";
 import { Effect, FileSystem } from "effect";
 import { ScriptServices } from "../lib/runtime.ts";
 import { readYaml } from "./files.ts";

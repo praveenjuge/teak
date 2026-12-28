@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "@teak/effect-test";
+import { describe, expect, it } from "@teak/shared/testing/effectTest";
 import { Effect, Result } from "effect";
 import { xmlElementsUnder } from "../xmlDocument";
 import { feedItems, MAX_FEED_ITEMS, parseFeedLoosely } from "./feed";

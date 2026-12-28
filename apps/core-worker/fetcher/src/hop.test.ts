@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { Effect } from "effect";
-import { it, runTest } from "../../../../packages/effect-test/src/index";
 import type { PinnedFetch } from "../../../../packages/shared/files/ssrf";
+import { it, runTest } from "../../../../packages/shared/testing/effectTest";
 import { makeFetcher } from "./handler";
 import { FETCHER_HOP_RESPONSE_HEADERS } from "./protocol";
 

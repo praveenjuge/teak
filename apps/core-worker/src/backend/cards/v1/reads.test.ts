@@ -1,5 +1,10 @@
 import { createHash } from "node:crypto";
-import { beforeAll, describe, expect, it } from "@teak/effect-test";
+import {
+  beforeAll,
+  describe,
+  expect,
+  it,
+} from "@teak/shared/testing/effectTest";
 import { Effect } from "effect";
 import type { ReadEnv } from "../../reads/context";
 import { bucketServing } from "../../test/coreOps";

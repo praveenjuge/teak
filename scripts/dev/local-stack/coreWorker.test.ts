@@ -1,5 +1,5 @@
 import { isAbsolute, join } from "node:path";
-import { describe, expect, it, test } from "@teak/effect-test";
+import { describe, expect, it, test } from "@teak/shared/testing/effectTest";
 import { Effect, Fiber, FileSystem, Layer, Stream } from "effect";
 import { ChildProcessSpawner } from "effect/process";
 import deployed from "../../../apps/core-worker/wrangler.jsonc";

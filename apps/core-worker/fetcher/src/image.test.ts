@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { Effect } from "effect";
-import { expect, it } from "../../../../packages/effect-test/src/index";
+import { expect, it } from "../../../../packages/shared/testing/effectTest";
 
 const REPO_ROOT = resolve(import.meta.dir, "../../../..");
 const FETCHER_DIR = resolve(import.meta.dir, "..");

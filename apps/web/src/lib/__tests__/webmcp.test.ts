@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { PublicApiOperationCall } from "@teak/api/contract";
 import { teakV1Tools } from "@teak/api/mcp/catalog";
-import { it } from "@teak/effect-test";
+import { it } from "@teak/shared/testing/effectTest";
 import { Effect, Result } from "effect";
 import {
   checkTagsToolInput,

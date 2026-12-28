@@ -17,7 +17,6 @@
     "marked": "catalog:"
   },
   "devDependencies": {
-    "@teak/effect-test": "workspace:*",
     "@types/bun": "catalog:"
   }
 }

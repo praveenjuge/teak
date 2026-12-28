@@ -1,6 +1,11 @@
 /// <reference types="bun" />
 
-import { describe, expect, it, TestClock } from "@teak/effect-test";
+import {
+  describe,
+  expect,
+  it,
+  TestClock,
+} from "@teak/shared/testing/effectTest";
 import { Effect } from "effect";
 import type { Browser } from "wxt/browser";
 import {

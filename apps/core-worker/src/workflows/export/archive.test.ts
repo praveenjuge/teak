@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, setSystemTime, test } from "bun:test";
-import { it } from "@teak/effect-test";
 import { FILES_EXPORT_MANIFEST_VERSION } from "@teak/shared/files/storage";
+import { it } from "@teak/shared/testing/effectTest";
 import { Effect, Result } from "effect";
 import { unzipSync } from "fflate";
 import { zipDirectory, zipEntry } from "../../storage/zip";

@@ -1,4 +1,9 @@
-import { describe, expect, it, TestClock } from "@teak/effect-test";
+import {
+  describe,
+  expect,
+  it,
+  TestClock,
+} from "@teak/shared/testing/effectTest";
 import { Effect, Fiber, Stream } from "effect";
 import { type TagOperation, TeakApiError, TeakClient } from "./effect";
 import { asFetch } from "./testSupport";

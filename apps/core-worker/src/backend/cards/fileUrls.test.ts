@@ -1,10 +1,15 @@
 import { setSystemTime } from "bun:test";
 import { createHmac } from "node:crypto";
-import { afterEach, describe, expect, it } from "@teak/effect-test";
 import {
   buildFileSigningPayload,
   FILES_SIGNED_URL_MIN_VALIDITY_SECONDS,
 } from "@teak/shared/files/storage";
+import {
+  afterEach,
+  describe,
+  expect,
+  it,
+} from "@teak/shared/testing/effectTest";
 import { Effect } from "effect";
 import { buildImageSigningPayload } from "../../protocol";
 import { failureText } from "../../test/effects";

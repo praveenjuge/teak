@@ -1,9 +1,14 @@
-import { afterEach, describe, expect, it } from "@teak/effect-test";
 import {
   type DnsResolver,
   RedirectError,
   SsrfError,
 } from "@teak/shared/files/ssrf";
+import {
+  afterEach,
+  describe,
+  expect,
+  it,
+} from "@teak/shared/testing/effectTest";
 import { Effect } from "effect";
 import { failed, failureText } from "../test/effects";
 import {

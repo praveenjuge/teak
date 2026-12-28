@@ -1,5 +1,4 @@
 import { describe, expect, test } from "bun:test";
-import { it } from "@teak/effect-test";
 import { Effect } from "effect";
 import {
   buildRelevanceCardText,
@@ -7,6 +6,7 @@ import {
   orderByRelevance,
   relevanceSearchKey,
 } from "../../search/relevance";
+import { it } from "../../testing/effectTest";
 
 const ids = (cards: { id: string }[]) => cards.map((card) => card.id);
 
