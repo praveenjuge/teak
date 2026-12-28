@@ -238,6 +238,18 @@ export const editorCases = [
   ]),
   list("formatting", [
     {
+      name: "a link's address changes with a click on Apply",
+      note: "See [the docs](https://a.example/old) now",
+      steps: [
+        { at: "See the |docs now", to: "See the docs| now" },
+        { press: "Mod+k" },
+        { press: "End Shift+Home" },
+        { type: "https://a.example/new" },
+        { click: ".editor-link button" },
+      ],
+      saves: "See [the docs](https://a.example/new) now",
+    },
+    {
       name: "bold on a selection and off again",
       note: "One two three",
       steps: [
