@@ -70,7 +70,18 @@ test("Focus on an existing note: write, leave with Esc, and the edit saves", ({
           .poll(() => runSpec(library.read(id)))
           .toBe(`${marker} written in focus again`)
       );
+      yield* Effect.promise(() => expect(focus).toBeHidden());
+      yield* Effect.promise(() =>
+        expect(cardDialog.getByRole("textbox", "Markdown content")).toHaveText(
+          `${marker} written in focus again`
+        )
+      );
 
+      yield* Effect.promise(() =>
+        cardDialog.getByRole("button", "Focus").click()
+      );
+      yield* Effect.promise(() => expect(focus).toBeVisible());
+      yield* getBlockEditor(focus);
       yield* goToEnd(browser, FOCUS_EDITOR);
       yield* Effect.promise(() => browser.keyboard.press("Shift+ArrowLeft"));
       yield* Effect.promise(() => browser.keyboard.press("ControlOrMeta+k"));
@@ -100,6 +111,46 @@ test("Focus on an existing note: write, leave with Esc, and the edit saves", ({
       yield* Effect.promise(() => expect(cardDialog).toBeVisible());
     })
   ));
+
+for (const how of ["mouse", "keyboard"] as const) {
+  test(`Save in Focus by ${how} says so and closes, with the note already saved`, ({
+    browser,
+    screen,
+    library,
+  }) =>
+    runSpec(
+      Effect.gen(function* () {
+        const marker = generateTestContent("Focus save");
+        const id = yield* library.create(marker);
+        const cardDialog = yield* library.open(id);
+        yield* Effect.promise(() => browser.keyboard.press("ControlOrMeta+e"));
+        const focus = screen.getByRole("dialog", "Focus");
+        const editor = yield* getBlockEditor(focus);
+        yield* goToEnd(browser, FOCUS_EDITOR);
+        yield* Effect.promise(() => editor.pressSequentially(" kept"));
+        // It saves itself after a pause, so Save has nothing left to send.
+        yield* Effect.promise(() =>
+          expect.poll(() => runSpec(library.read(id))).toBe(`${marker} kept`)
+        );
+
+        yield* Effect.promise(() =>
+          how === "mouse"
+            ? focus.getByRole("button", "Save", { exact: false }).click()
+            : editor.press("ControlOrMeta+Enter")
+        );
+        yield* Effect.promise(() => expect(focus).toBeHidden());
+        yield* Effect.promise(() => expect(cardDialog).toBeFocused());
+        yield* Effect.promise(() =>
+          expect(screen.getByText("Changes saved")).toBeVisible()
+        );
+        yield* Effect.promise(() =>
+          expect(
+            cardDialog.getByRole("textbox", "Markdown content")
+          ).toHaveText(`${marker} kept`)
+        );
+      })
+    ));
+}
 
 test("the composer's Focus is the same Focus, and Save creates the card", ({
   browser,

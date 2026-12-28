@@ -37,6 +37,7 @@ const Message = UiSchema.TaggedEnum({
   ClosedFocus: {},
   HitLimit: {},
   OpenedFocus: {},
+  SavedFocus: {},
 });
 
 class SayTooLarge extends Command.Service<SayTooLarge>()(
@@ -123,6 +124,10 @@ export const TextPreview = Html.component({
             : { behindFocus: $.props.value, usedFocus: true };
         case "ClosedFocus":
           return $.evolve({ behindFocus: null });
+        // Most of the note has saved itself by now, so closing is what shows
+        // that Save worked.
+        case "SavedFocus":
+          return $.evolve({ behindFocus: null }).emit(Events.Saved());
         case "HitLimit":
           return $.run(SayTooLarge.make());
         default:
@@ -196,7 +201,7 @@ export const TextPreview = Html.component({
                   LimitExceeded: () => Message.HitLimit(),
                   OpenCard: ({ cardId }) => Message.OpenedCard({ id: cardId }),
                   RequestedClose: () => Message.ClosedFocus(),
-                  Save: () => Message.Saved(),
+                  Save: () => Message.SavedFocus(),
                 },
                 props: {
                   canSave: true,

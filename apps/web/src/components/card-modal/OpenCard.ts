@@ -773,7 +773,11 @@ export const OpenCard = Html.component({
         LeftNotes: () => send(null),
         LeftTitle: () => send(null),
         LeftPage: () => send(null),
-        Saved: () => send(null, true),
+        // Asked for with everything already saved, it only says so.
+        Saved: () =>
+          card && unsaved.length === 0 && edits.saving === 0
+            ? $.run(TellSaved.make({}).pipe(Command.asNoop))
+            : send(null, true),
         SentEdits: ({
           asked,
           cardId: sentFor,
