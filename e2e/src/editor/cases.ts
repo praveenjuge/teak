@@ -17,6 +17,8 @@ export type Step =
   /** A phone keyboard replaces the word before the caret. */
   | { readonly correct: readonly [string, string] }
   | { readonly click: string }
+  /** The caret slid from a line's start on to something that isn't text. */
+  | { readonly slideTo: string }
   | { readonly sync: string };
 
 export interface EditorCase {
@@ -151,6 +153,13 @@ export const editorCases = [
       steps: [{ at: "|Two" }, { press: "Backspace" }],
       saves: "OneTwo",
       caret: "One|Two",
+    },
+    {
+      name: "the left arrow goes over a divider in one press",
+      note: "One\n\n---\n\nTwo",
+      steps: [{ at: "|Two" }, { press: "ArrowLeft" }, { type: "!" }],
+      caret: "One!|",
+      saves: "One!\n\n---\n\nTwo",
     },
   ]),
   list("deleting", [
@@ -496,6 +505,24 @@ export const editorCases = [
       note: "- [ ] Trip\n- [ ] Tickets",
       steps: [{ at: "Tick|ets" }, { press: "Tab" }],
       saves: "- [ ] Trip\n  - [ ] Tickets",
+    },
+    {
+      name: "typing works after the caret slides on to the checkbox",
+      note: "- [ ] One\n- [ ] Two",
+      steps: [
+        { at: "|Two" },
+        { slideTo: "li:nth-child(2) label" },
+        { type: "Zy" },
+      ],
+      caret: "Zy|Two",
+      saves: "- [ ] One\n- [ ] ZyTwo",
+    },
+    {
+      name: "typing works after the caret slides past the checkbox",
+      note: "- [ ] One\n- [ ] Two",
+      steps: [{ at: "|Two" }, { slideTo: "li:nth-child(2)" }, { type: "Zy" }],
+      caret: "Zy|Two",
+      saves: "- [ ] One\n- [ ] ZyTwo",
     },
     {
       name: "Backspace at the start makes it text",

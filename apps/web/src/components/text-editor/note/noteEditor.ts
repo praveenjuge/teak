@@ -169,6 +169,7 @@ export const makeNoteEditor = Effect.fnUntraced(function* (
   /** An edit the browser made anyway: done again once it has. */
   let uncancelled: Edit | null = null;
   let isTripleClick = false;
+  let isMovingBack = false;
   const listeners = new Set<() => void>();
   const keyHandlers: KeyHandler[] = [];
 
@@ -358,7 +359,18 @@ export const makeNoteEditor = Effect.fnUntraced(function* (
     ) {
       history = { ...history, open: null };
       select(anchor, head);
+    } else if (head === anchor) {
+      // Safari and Chrome can leave the caret beside a divider, or an iPhone
+      // at a to-do's checkbox, where they take no typing.
+      const leaves = leavesOf(state.blocks);
+      const before = leaves[leaves.indexOf(headLeaf(state)) - 1];
+      if (isMovingBack && before && !view.isCaretInText()) {
+        select(endOf(before));
+      } else {
+        view.showSelection(state);
+      }
     }
+    isMovingBack = false;
   };
 
   const focus = () => {
@@ -617,6 +629,8 @@ export const makeNoteEditor = Effect.fnUntraced(function* (
     const key = keyFrom(event);
     if (handled(key) || pressed(key, event.code)) {
       event.preventDefault();
+    } else {
+      isMovingBack = event.key === "ArrowLeft" || event.key === "ArrowUp";
     }
   };
 

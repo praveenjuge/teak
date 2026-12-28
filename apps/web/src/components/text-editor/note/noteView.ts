@@ -620,14 +620,18 @@ export const makeNoteView = (root: HTMLElement, options: NoteViewOptions) => {
     return anchor && head ? { anchor, head } : null;
   };
 
+  /** False beside a divider or at a checkbox, where typing does nothing. */
+  const isCaretInText = () => {
+    const selection = document.getSelection();
+    return [selection?.anchorNode, selection?.focusNode].every(
+      (node) => node && leafElementAround(node)
+    );
+  };
+
   const showSelection = ({ anchor, head }: NoteState) => {
     const shown = readSelection();
-    const isInText = [
-      document.getSelection()?.anchorNode,
-      document.getSelection()?.focusNode,
-    ].every((node) => node && leafElementAround(node));
     if (
-      isInText &&
+      isCaretInText() &&
       shown?.anchor.leaf === anchor.leaf &&
       shown.anchor.offset === anchor.offset &&
       shown.head.leaf === head.leaf &&
@@ -729,6 +733,7 @@ export const makeNoteView = (root: HTMLElement, options: NoteViewOptions) => {
       return undefined;
     },
     pillAt,
+    isCaretInText,
     pointAt,
     readSelection,
     rectOf,
