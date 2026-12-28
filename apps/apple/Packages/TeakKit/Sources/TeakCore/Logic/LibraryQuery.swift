@@ -266,8 +266,7 @@ public enum SearchTokens {
 
     private static func lifted(_ qualifier: SearchQualifier) -> SearchToken? {
         switch qualifier.key {
-        case .type: token(for: qualifier)
-        case .is where [SearchIsValue.fav.rawValue, SearchIsValue.archived.rawValue].contains(qualifier.value): token(for: qualifier)
+        case .type, .is: token(for: qualifier)
         default: nil
         }
     }

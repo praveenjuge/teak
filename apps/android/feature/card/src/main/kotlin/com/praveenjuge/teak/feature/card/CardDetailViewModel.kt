@@ -28,6 +28,7 @@ import com.praveenjuge.teak.core.model.CardSheet
 import com.praveenjuge.teak.core.model.CardType
 import com.praveenjuge.teak.core.model.Folder
 import com.praveenjuge.teak.core.model.LinkState
+import com.praveenjuge.teak.core.model.PreparedText
 import com.praveenjuge.teak.core.model.RefreshOutcome
 import com.praveenjuge.teak.core.model.ShareTarget
 import com.praveenjuge.teak.core.model.UiText
@@ -61,7 +62,7 @@ data class CardDetailUiState(
     val loadFailed: Boolean = false,
     val favoriteOverride: Boolean? = null,
     val doneOverride: Boolean? = null,
-    val documentText: String? = null,
+    val documentText: PreparedText? = null,
     val isTransferring: Boolean = false,
     val isRefreshing: Boolean = false,
     val linkTargets: Map<String, CardLinkTarget> = emptyMap(),
@@ -458,11 +459,12 @@ class CardDetailViewModel @AssistedInject constructor(
     }
 
     private fun loadDocumentText(card: Card) {
-        if (requestedDocumentText || textPreviewKind(card) == null) return
+        val view = preparedView(card)
+        if (requestedDocumentText || view == null) return
         val url = safeExternalUrl(card.fileUrl) ?: return
         requestedDocumentText = true
         viewModelScope.launch {
-            val text = files.fetchText(url) ?: return@launch
+            val text = files.fetchPrepared(url, view) ?: return@launch
             _uiState.update { it.copy(documentText = text) }
         }
     }

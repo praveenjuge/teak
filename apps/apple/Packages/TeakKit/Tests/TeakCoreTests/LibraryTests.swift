@@ -149,6 +149,17 @@ struct TimeSearchRows: Decodable, Sendable {
         #expect(token.value == value)
     }
 
+    @Test(arguments: [
+        ("is:archived", "Archived"), ("is:done", "Done"), ("is:todo", "To do"), ("is:pinned", "Pinned"),
+        ("is:gone", "Gone from the web"),
+    ])
+    func aTypedShowFilterBecomesItsOwnToken(input: String, label: String) {
+        let tokens = SearchTokens.parse("poster \(input)", now: tuesdayNoon, timeZone: newYork)
+        #expect(tokens.map(\.kind) == [.keyword, .qualifier])
+        #expect(tokens.last?.value == input)
+        #expect(tokens.last?.label == label)
+    }
+
     @Test func keepsMultiWordDatesTogether() {
         let tokens = SearchTokens.parse("blue posters from June 5 2024 to July 6 2025, favs", now: tuesdayNoon, timeZone: newYork)
         #expect(tokens.map(\.kind) == [.hue, .keyword, .date, .favorites])

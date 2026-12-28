@@ -38,7 +38,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -51,6 +50,7 @@ import com.praveenjuge.teak.core.model.CardColor
 import com.praveenjuge.teak.core.model.CardSheet
 import com.praveenjuge.teak.core.model.CardType
 import com.praveenjuge.teak.core.model.MarkdownListItem
+import com.praveenjuge.teak.core.model.PreparedText
 import com.praveenjuge.teak.core.model.UiText
 import com.praveenjuge.teak.core.model.parseHexArgb
 import java.util.Locale
@@ -62,7 +62,7 @@ private val SWATCH_HEIGHT = 128.dp
 @Composable
 internal fun CardPreview(
     card: Card,
-    documentText: String?,
+    documentText: PreparedText?,
     offlineFile: String?,
     onCopyColor: (String) -> Unit,
     onViewDocument: (String) -> Unit,
@@ -99,7 +99,7 @@ internal fun CardPreview(
 }
 
 @Composable
-private fun TextSurface(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+internal fun TextSurface(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     Box(
         modifier
             .fillMaxWidth()
@@ -332,7 +332,7 @@ internal fun documentFacts(card: Card, locale: Locale = Locale.getDefault()): Li
 }
 
 @Composable
-private fun DocumentPreview(card: Card, text: String?, onViewDocument: (String) -> Unit, modifier: Modifier) {
+private fun DocumentPreview(card: Card, text: PreparedText?, onViewDocument: (String) -> Unit, modifier: Modifier) {
     val file = card.fileMetadata
     val title = listOf(card.metadataTitle, file?.fileName).firstOrNull { !it.isNullOrBlank() } ?: tr("native.card.preview.attachment")
     val facts = documentFacts(card, LocalConfiguration.current.locales[0]).map { it.resolve() }
@@ -364,17 +364,7 @@ private fun DocumentPreview(card: Card, text: String?, onViewDocument: (String) 
                 }
             }
         }
-        if (text != null) {
-            when (textPreviewKind(card)) {
-                TextPreviewKind.Markdown -> TextSurface { MarkdownText(text, style = MaterialTheme.typography.bodyMedium) }
-                TextPreviewKind.Code -> TextSurface {
-                    SelectionContainer {
-                        Text(text, style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace))
-                    }
-                }
-                null -> Unit
-            }
-        }
+        if (text != null) PreparedTextView(text)
         if (fileUrl != null) {
             FilledTonalButton(onClick = { onViewDocument(fileUrl) }) {
                 Icon(Icons.Outlined.Preview, contentDescription = null, modifier = Modifier.size(18.dp))
