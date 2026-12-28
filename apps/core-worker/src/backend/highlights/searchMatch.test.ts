@@ -1,8 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import {
-  findHighlightMatch,
-  HIGHLIGHT_EXCERPT_CHARS,
-} from "../../highlights/searchMatch";
+import { findHighlightMatch, HIGHLIGHT_EXCERPT_CHARS } from "./searchMatch";
 
 describe("findHighlightMatch", () => {
   const marked = (match: ReturnType<typeof findHighlightMatch>) =>

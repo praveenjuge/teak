@@ -1,8 +1,8 @@
-import { API_KEY_TOKEN_PREFIX } from "@teak/shared/apiKeyFormat";
 import { Data, Effect, Schema } from "effect";
 import type { SqlError } from "effect/sql";
 import { randomHex, sha256Hex } from "../../services/crypto";
 import { asGlobalFailure } from "../../services/globalDatabase";
+import { API_KEY_TOKEN_PREFIX } from "../auth/apiKeyFormat";
 import type { GlobalDb } from "../reads/context";
 import { newDocumentId } from "../writes/store";
 

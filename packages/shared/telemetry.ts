@@ -101,7 +101,7 @@ const BEARER_PATTERN = /\bbearer\s+[a-z0-9._~+/=-]+/giu;
 const CREDENTIAL_HEADER_PATTERN =
   /\b((?:proxy-)?authorization|set-cookie|cookie)[^\S\r\n]*:[^\S\r\n]*\S[^\r\n]*/giu;
 // Credentials recognisable by their shape alone: Teak API keys
-// (`apiKeyFormat.ts`), JWTs, WorkOS secret keys and sealed session cookies.
+// (`apiKeyFormat.ts` in the backend), JWTs, WorkOS secret keys and sealed session cookies.
 const TEAK_API_KEY_PATTERN = /\bteakapi_[a-z0-9_]+/giu;
 const JWT_PATTERN = /\beyJ[a-z0-9_-]{5,}\.[a-z0-9_-]{5,}\.[a-z0-9_-]+/giu;
 const SECRET_KEY_PATTERN = /\bsk_(?:test|live)_[a-z0-9]{16,}/giu;

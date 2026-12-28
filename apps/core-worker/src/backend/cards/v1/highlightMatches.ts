@@ -1,8 +1,8 @@
+import { Effect } from "effect";
 import {
   findHighlightMatch,
   type HighlightSearchMatch,
-} from "@teak/shared/highlights/searchMatch";
-import { Effect } from "effect";
+} from "../../highlights/searchMatch";
 import type { ReadContext } from "../../reads/context";
 import { vaultRows } from "../../vault/vaultSql";
 import type { CardDoc } from "../finish";

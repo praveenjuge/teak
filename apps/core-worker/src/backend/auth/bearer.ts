@@ -1,4 +1,4 @@
-import { isWellFormedApiKey } from "@teak/shared/apiKeyFormat";
+import { isWellFormedApiKey } from "./apiKeyFormat";
 
 export const MAX_BEARER_LENGTH = 16_384;
 
