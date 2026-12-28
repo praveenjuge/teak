@@ -1,6 +1,5 @@
 import { Effect } from "effect";
 import { GateFailure, gateCall, runGate } from "./gateFailure";
-import { deserialize, serialize } from "./gateWire";
 import type { ObjectDeletionGate } from "./objectDeletionGate";
 import { retrying } from "./retry";
 import { purgeFileCache } from "./storage/fileCache";
@@ -45,36 +44,42 @@ export type GateWrite<A> =
 const gateFailed = (message: string) =>
   new GateFailure({ cause: new Error(message) });
 
-const restoreObject = (value: unknown): R2Object | null => {
-  if (value === null) {
+const restoreObject = ({
+  checksums,
+  metadataHeaders,
+  ...object
+}: StoredObject): R2Object => ({
+  ...object,
+  checksums: {
+    ...checksums,
+    toJSON: () =>
+      Object.fromEntries(
+        Object.entries(checksums)
+          .filter(([, checksum]) => checksum instanceof ArrayBuffer)
+          .map(([algorithm, checksum]) => [
+            algorithm,
+            [...new Uint8Array(checksum as ArrayBuffer)]
+              .map((byte) => byte.toString(16).padStart(2, "0"))
+              .join(""),
+          ])
+      ),
+  },
+  writeHttpMetadata(headers: Headers) {
+    for (const [name, item] of Object.entries(metadataHeaders)) {
+      headers.set(name, item);
+    }
+  },
+});
+
+/**
+ * A write's bytes as a stream: RPC sends at most 32 MiB of anything else. The
+ * stream keeps its length, which R2 needs.
+ */
+const streamOf = (body: BodyInit | null | undefined): ReadableStream | null => {
+  if (body === null || body === undefined) {
     return null;
   }
-  const { metadataHeaders, ...object } = value as R2Object & {
-    metadataHeaders: [string, string][];
-  };
-  const checksums = object.checksums ?? {};
-  return {
-    ...object,
-    checksums: {
-      ...checksums,
-      toJSON: () =>
-        Object.fromEntries(
-          Object.entries(checksums)
-            .filter(([, checksum]) => checksum instanceof ArrayBuffer)
-            .map(([algorithm, checksum]) => [
-              algorithm,
-              [...new Uint8Array(checksum as ArrayBuffer)]
-                .map((byte) => byte.toString(16).padStart(2, "0"))
-                .join(""),
-            ])
-        ),
-    },
-    writeHttpMetadata(headers: Headers) {
-      for (const [name, item] of metadataHeaders) {
-        headers.set(name, item);
-      }
-    },
-  };
+  return body instanceof ReadableStream ? body : new Response(body).body;
 };
 
 // A gate can fail a call while Cloudflare restarts or moves its Durable Object
@@ -95,49 +100,34 @@ const isRetryableGateError = (error: unknown): boolean => {
   );
 };
 
-const gateStatus = (
+const askGate = <A>(
   env: DeletionGateEnv,
   key: string,
-  path: "freeze" | "status"
+  ask: (gate: DurableObjectStub<ObjectDeletionGate>) => Promise<A>
 ) =>
+  Effect.gen(function* () {
+    const gates = env.OBJECT_GATES;
+    if (!gates) {
+      return yield* gateFailed("object_gate_not_configured");
+    }
+    return yield* retrying(() => ask(gates.get(gates.idFromName(key))), {
+      attempts: GATE_ATTEMPTS,
+      delayMs: (attempt) => GATE_RETRY_DELAY_MS * attempt,
+      isRetryable: isRetryableGateError,
+    }).pipe(Effect.mapError((cause) => new GateFailure({ cause })));
+  });
+
+/** Refuses every later write to the key; true once it can be deleted. */
+export const freezeObject = (env: DeletionGateEnv, key: string) =>
   runGate(
-    Effect.gen(function* () {
-      const gates = env.OBJECT_GATES;
-      if (!gates) {
-        return yield* gateFailed("object_gate_not_configured");
-      }
-      const response = yield* retrying(
-        () =>
-          gates
-            .get(gates.idFromName(key))
-            .fetch(
-              `https://object-gate/${path}`,
-              path === "freeze" ? { method: "POST" } : undefined
-            ),
-        {
-          attempts: GATE_ATTEMPTS,
-          delayMs: (attempt) => GATE_RETRY_DELAY_MS * attempt,
-          isRetryable: isRetryableGateError,
-        }
-      ).pipe(Effect.mapError((cause) => new GateFailure({ cause })));
-      if (!response.ok) {
-        return yield* gateFailed("object_gate_unavailable");
-      }
-      const status = yield* gateCall(() =>
-        response.json<{ frozen: boolean }>()
-      );
-      if (path === "freeze") {
-        // Cached copies are served without asking the gate (fileCache.ts).
-        yield* purgeFileCache([key]);
-      }
-      return status.frozen === true;
-    })
+    askGate(env, key, (gate) => gate.freeze()).pipe(
+      // Cached copies are served without asking the gate (fileCache.ts).
+      Effect.tap(() => purgeFileCache([key]))
+    )
   );
 
-export const freezeObject = (env: DeletionGateEnv, key: string) =>
-  gateStatus(env, key, "freeze");
 export const objectIsFrozen = (env: DeletionGateEnv, key: string) =>
-  gateStatus(env, key, "status");
+  runGate(askGate(env, key, (gate) => gate.isFrozen()));
 
 const gatedBuckets = new WeakSet<R2Bucket>();
 
@@ -166,57 +156,42 @@ export function gatedBucket({
   BUCKET: raw,
   OBJECT_GATES: gates,
 }: Required<DeletionGateEnv>): R2Bucket {
-  const write = Effect.fnUntraced(function* (
+  const write = <A>(
     key: string,
-    op: "abort" | "complete" | "create" | "part" | "put",
-    body?: BodyInit | null,
-    headers: Record<string, string> = {}
-  ) {
-    const response = yield* gateCall(() =>
-      gates.get(gates.idFromName(key)).fetch(`https://object-gate/${op}`, {
-        method: "POST",
-        body,
-        headers: { "x-key": key, ...headers },
-      })
-    );
-    if (response.status === 409) {
-      yield* gateCall(() => response.body?.cancel());
-      return yield* new GateFailure({ cause: new ObjectWriteBlockedError() });
-    }
-    if (!response.ok) {
-      return yield* gateFailed(`object_gate_write_${response.status}`);
-    }
-    return yield* deserialize<unknown>(yield* gateCall(() => response.text()));
-  });
+    send: (
+      gate: DurableObjectStub<ObjectDeletionGate>
+    ) => PromiseLike<GateWrite<A>>
+  ) =>
+    Effect.gen(function* () {
+      const answer = yield* gateCall(() =>
+        send(gates.get(gates.idFromName(key)))
+      );
+      return answer.blocked
+        ? yield* new GateFailure({ cause: new ObjectWriteBlockedError() })
+        : answer.value;
+    });
   const multipart = (key: string, uploadId: string): R2MultipartUpload => ({
     key,
     uploadId,
     uploadPart: (number, body) =>
       runGate(
-        Effect.gen(function* () {
-          return (yield* write(key, "part", body as BodyInit, {
-            "x-upload-id": uploadId,
-            "x-part": String(number),
-          })) as R2UploadedPart;
-        })
+        write(key, (gate) =>
+          gate.uploadPart(key, uploadId, number, streamOf(body as BodyInit))
+        )
       ),
     complete: (parts) =>
       runGate(
-        Effect.gen(function* () {
-          const object = restoreObject(
-            yield* write(key, "complete", JSON.stringify(parts), {
-              "x-upload-id": uploadId,
-            })
-          );
-          if (!object) {
-            return yield* gateFailed("completed_object_missing");
-          }
-          return object;
-        })
+        write(key, (gate) => gate.completeUpload(key, uploadId, parts)).pipe(
+          Effect.flatMap((object) =>
+            object
+              ? Effect.succeed(restoreObject(object))
+              : Effect.fail(gateFailed("completed_object_missing"))
+          )
+        )
       ),
     abort: () =>
       runGate(
-        write(key, "abort", null, { "x-upload-id": uploadId }).pipe(
+        write(key, (gate) => gate.abortUpload(key, uploadId)).pipe(
           Effect.asVoid
         )
       ),
@@ -230,23 +205,17 @@ export function gatedBucket({
           options: R2PutOptions = {}
         ) =>
           runGate(
-            serialize(options).pipe(
-              Effect.flatMap((wired) =>
-                write(key, "put", body, { "x-options": wired })
-              ),
-              Effect.map(restoreObject)
+            write(key, (gate) => gate.put(key, streamOf(body), options)).pipe(
+              Effect.map((object) => object && restoreObject(object))
             )
           );
       }
       if (property === "createMultipartUpload") {
         return (key: string, options: R2MultipartOptions = {}) =>
           runGate(
-            Effect.gen(function* () {
-              const result = (yield* write(key, "create", null, {
-                "x-options": yield* serialize(options),
-              })) as { uploadId: string };
-              return multipart(key, result.uploadId);
-            })
+            write(key, (gate) => gate.createUpload(key, options)).pipe(
+              Effect.map((uploadId) => multipart(key, uploadId))
+            )
           );
       }
       if (property === "resumeMultipartUpload") {

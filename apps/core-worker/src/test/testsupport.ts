@@ -395,11 +395,7 @@ export function withObjectGates<T extends { BUCKET: unknown }>(
         );
         instances.set(key, gate);
       }
-      const instance = gate;
-      return {
-        fetch: (input: RequestInfo, init?: RequestInit) =>
-          instance.fetch(new Request(input, init)),
-      };
+      return gate;
     },
   };
   return {
