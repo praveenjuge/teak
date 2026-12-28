@@ -360,7 +360,7 @@ const escapeLine = (line: string, index: number): string => {
   const escaped = line
     .replace(/^( {0,3})(#{1,6}|[-+])(?=[ \t]|$)/u, "$1\\$2")
     .replace(/^( {0,3}\d{1,9})([.)])(?=[ \t]|$)/u, "$1\\$2")
-    .replace(/^( {0,3})(-[ \t]*-[ \t]*-[- \t]*)$/u, "$1\\$2");
+    .replace(/^( {0,3})(-[- \t]*)$/u, "$1\\$2");
   if (index === 0) {
     return escaped.replace(/^ {4}/u, "&nbsp;   ");
   }
@@ -487,14 +487,57 @@ const runEnd = (
 const sameTarget = (left: Link, right: Link | undefined) =>
   left.href === right?.href && left.title === right.title;
 
-const writePart = (part: CardPill | TextRun) => {
+const ADDRESS = /(https?:\/\/|www\.)[^\s<]+/giu;
+
+/**
+ * Text with its web addresses as typed, since the parser takes one to the
+ * letter, escapes and all. An address it would read any other way is written
+ * so that it reads none there. `next` is the character after the text.
+ */
+const writeText = (value: string, next: string): string => {
+  let written = "";
+  let last = 0;
+  for (const { 0: found, 1: scheme, index } of value.matchAll(ADDRESS)) {
+    const end = index + found.length;
+    const [read] = lexNote(found) as Tokens.Paragraph[];
+    const isKept =
+      !/[*\\`~]/u.test(found) &&
+      /^(?:$|\s)/u.test(value.slice(end) || next) &&
+      read.tokens.every(({ raw, type }) =>
+        type === "link" ? raw.startsWith(scheme) : type === "text"
+      );
+    written += escapeMarkdownText(value.slice(last, index)).replace(
+      /<$/u,
+      "\\<"
+    );
+    written += isKept
+      ? found
+      : escapeMarkdownText(found).replace(/(?=:\/\/|(?<=www)\.)/giu, "\\");
+    last = end;
+  }
+  return written + escapeMarkdownText(value.slice(last));
+};
+
+const writePart = (part: CardPill | TextRun, next: string) => {
   if (part.type === "card") {
     return cardLinkMarkdown(part);
   }
-  return part.marks.code ? codeSpan(part.text) : escapeMarkdownText(part.text);
+  if (part.marks.code) {
+    return codeSpan(part.text);
+  }
+  return part.marks.link
+    ? escapeMarkdownText(part.text)
+    : writeText(part.text, next);
 };
 
-const writeInline = (inline: readonly Inline[], lineBreak = "  \n"): string => {
+const HARD_BREAK = "  \n";
+
+/** `tagged` writes marks as HTML tags, which work beside any character. */
+const inlineMarkdown = (
+  inline: readonly Inline[],
+  lineBreak: string,
+  tagged: boolean
+): string => {
   const parts = withoutOuterSpaces(inline);
   const whole = textOf(parts);
   const starts = [0];
@@ -536,7 +579,7 @@ const writeInline = (inline: readonly Inline[], lineBreak = "  \n"): string => {
     tags: boolean
   ) => {
     const { sign, tag } = DELIMITED[name];
-    return !tags &&
+    return !(tags || tagged) &&
       canFlank(
         edge(index, false, name),
         index > 0 ? edge(index - 1, true) : ""
@@ -615,7 +658,7 @@ const writeInline = (inline: readonly Inline[], lineBreak = "  \n"): string => {
       openAt(index, true);
     }
     if (part.type !== "break") {
-      line += writePart(part);
+      line += writePart(part, whole.charAt(starts[index + 1]));
     } else if (lineBreak === " ") {
       line += lineBreak;
     } else {
@@ -627,6 +670,105 @@ const writeInline = (inline: readonly Inline[], lineBreak = "  \n"): string => {
     line += open.pop()?.close ?? "";
   }
   return line;
+};
+
+const words = (value: string) => value.replace(/\s+/gu, " ").trim();
+
+/** The line as Markdown can hold it, to compare two by. */
+const comparable = (inline: readonly Inline[]): Leaf => {
+  const parts = joinInline(
+    withoutOuterSpaces(inline).map((part) =>
+      part.type === "break" ? text(" ") : part
+    )
+  ).map((part) =>
+    part.type === "text"
+      ? { ...part, text: part.text.replace(/\s+/gu, " ") }
+      : part
+  );
+  const last = parts.length - 1;
+  return paragraph(
+    joinInline(
+      parts.map((part, index) => {
+        if (part.type !== "text" || part.marks.code) {
+          return part;
+        }
+        const start = index === 0 ? part.text.trimStart() : part.text;
+        return text(index === last ? start.trimEnd() : start, part.marks);
+      })
+    )
+  );
+};
+
+/** How well a line's Markdown says what the line does. */
+const readsAs = (
+  written: string,
+  inline: readonly Inline[]
+): "no" | "same" | "words" => {
+  const value = textOf(inline);
+  if (
+    written === value &&
+    value.search(ADDRESS) < 0 &&
+    inline.every(({ marks }) => sameMarks(marks, NO_MARKS))
+  ) {
+    return "same";
+  }
+  const reading: Reading = { refused: false };
+  const [line, ...others] = readBlocks(
+    lexNote(escapeLines(written.trim())),
+    reading
+  );
+  if (reading.refused || others.length > 0 || !(line && isLeaf(line))) {
+    return "no";
+  }
+  if (words(textOf(line.inline)) !== words(value)) {
+    return "no";
+  }
+  return sameBlocks([comparable(line.inline)], [comparable(inline)])
+    ? "same"
+    : "words";
+};
+
+const writtenLines = new WeakMap<readonly Inline[], Map<string, string>>();
+
+/**
+ * A line's Markdown. Signs in an unlucky place can read as something else,
+ * so it is read back: failing that its marks are tags, and failing that they
+ * go, since the words matter more.
+ */
+const writeInline = (
+  inline: readonly Inline[],
+  lineBreak = HARD_BREAK
+): string => {
+  const known = writtenLines.get(inline)?.get(lineBreak);
+  if (known !== undefined) {
+    return known;
+  }
+  const write = () => {
+    const signs = inlineMarkdown(inline, lineBreak, false);
+    if (!words(textOf(inline))) {
+      return signs;
+    }
+    const asSigns = readsAs(signs, inline);
+    if (asSigns === "same") {
+      return signs;
+    }
+    const tags = inlineMarkdown(inline, lineBreak, true);
+    const asTags = readsAs(tags, inline);
+    if (asTags === "same" || (asTags === "words" && asSigns === "no")) {
+      return tags;
+    }
+    if (asSigns === "words") {
+      return signs;
+    }
+    const plain = inline.map((part) =>
+      part.type === "text" ? { ...part, marks: NO_MARKS } : part
+    );
+    return inlineMarkdown(joinInline(plain), lineBreak, false);
+  };
+  const written = write();
+  const lines = writtenLines.get(inline) ?? new Map<string, string>();
+  writtenLines.set(inline, lines.set(lineBreak, written));
+  return written;
 };
 
 const CLOSING_SIGNS = /(^|[ \t])(#+[ \t]*)$/u;

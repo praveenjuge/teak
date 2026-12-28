@@ -124,8 +124,7 @@ const sameLink = (left: Link | undefined, right: Link | undefined) =>
   (left !== undefined &&
     right !== undefined &&
     left.href === right.href &&
-    left.title === right.title &&
-    left.bare === right.bare);
+    left.title === right.title);
 
 export const sameMarks = (left: Marks, right: Marks): boolean =>
   left === right ||

@@ -48,7 +48,7 @@ const OptionsSchema = Schema.declare(
 );
 
 /**
- * The element Tiptap edits in. It is never registered: the browser treats it
+ * The element the note is edited in. It is never registered: the browser treats it
  * as a plain element, and its events carry what the editor reports, in the
  * same turn as the keystroke, so a dialog that closes on the next key already
  * has the last edit.
@@ -109,7 +109,7 @@ const AttachEditor = Mount.make(
         )
       );
       // An empty editor looks the same as its stand-in, so let that show
-      // before Tiptap takes the page for a moment.
+      // before the editor takes the page for a moment.
       if (options.value === "") {
         yield* Effect.yieldNow;
       }
