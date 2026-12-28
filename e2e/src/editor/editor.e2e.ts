@@ -12,7 +12,7 @@ import * as inPage from "./inPage";
 const ORIGIN = "https://note-editor.test";
 const PAGE =
   "../../../apps/web/src/components/text-editor/__tests__/editorPage.ts";
-const HTML = `<!doctype html><link rel="stylesheet" href="/editorPage.css"><style>.hidden { display: none }</style><body><script type="module" src="/editorPage.js"></script>`;
+const HTML = `<!doctype html><link rel="stylesheet" href="/editorPage.css"><style>.not-shown { display: none }</style><body><script type="module" src="/editorPage.js"></script>`;
 
 /** The editor and its page as one script and one style sheet. */
 const buildPage = () => {

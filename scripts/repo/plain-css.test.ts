@@ -33,10 +33,12 @@ const APPS: Record<string, App> = {
       "contains-task-list",
       "data-footnote-backref",
       "footnotes",
+      // On <html> beside `dark`, which is the one with a style.
+      "light",
       "task-list-item",
     ],
     sheet: "apps/web/src/styles/globals.css",
-    todo: ["apps/web/src/components/text-editor/"],
+    todo: [],
     views: "apps/web/src",
   },
 };
@@ -61,8 +63,10 @@ const UTILITY = new RegExp(
 );
 
 interface ViewStrings {
-  /** Class names passed to `.class(...)`. */
+  /** Class names passed to `.class(...)` and `.classList`'s methods. */
   classes: string[];
+  /** The CSS a file carries in its strings. */
+  css: string;
   /** Every other word in the file's strings that reads as a utility. */
   utilities: string[];
 }
@@ -70,7 +74,7 @@ interface ViewStrings {
 const words = (text: string) => text.split(/\s+/).filter(Boolean);
 
 const stringsOf = (path: string, source: string): ViewStrings => {
-  const found: ViewStrings = { classes: [], utilities: [] };
+  const found: ViewStrings = { classes: [], css: "", utilities: [] };
   const visit = (node: ts.Node, inClass: boolean) => {
     if (ts.isBinaryExpression(node)) {
       // In `size === "lg" && "wide"`, only "wide" is a class.
@@ -80,7 +84,9 @@ const stringsOf = (path: string, source: string): ViewStrings => {
       return;
     }
     // A string with a brace is a stylesheet of its own.
-    if (ts.isStringLiteralLike(node) && !node.text.includes("{")) {
+    if (ts.isTemplateLiteralToken(node) && node.text.includes("{")) {
+      found.css += node.text;
+    } else if (ts.isStringLiteralLike(node) && !node.text.includes("{")) {
       if (inClass) {
         found.classes.push(...words(node.text));
       }
@@ -92,7 +98,8 @@ const stringsOf = (path: string, source: string): ViewStrings => {
       const { expression } = node;
       const sets =
         ts.isPropertyAccessExpression(expression) &&
-        expression.name.text === "class";
+        (expression.name.text === "class" ||
+          expression.expression.getText().endsWith(".classList"));
       visit(expression, false);
       for (const argument of node.arguments) {
         visit(argument, sets);
@@ -111,10 +118,12 @@ describe("reading a view", () => {
       stringsOf(
         "a.ts",
         `h.div.class("card", tone === "error" && "card-error").attr("role", "x");
+         node.classList.remove("card-off");
          const TONE = "hover:bg-accent px-2.5 [&>svg]:size-4 w-[9rem] text-muted-foreground/50 menu-item";`
       )
     ).toEqual({
-      classes: ["card", "card-error"],
+      classes: ["card", "card-error", "card-off"],
+      css: "",
       utilities: [
         "hover:bg-accent",
         "px-2.5",
@@ -137,8 +146,8 @@ const sheetsOf = (path: string, app: string): string[] =>
     }
   );
 
-const classesIn = (path: string): string[] =>
-  [...read(path).matchAll(/\.([a-z][\w-]*)/gi)].map(([, name = ""]) => name);
+const classesIn = (css: string): string[] =>
+  [...css.matchAll(/\.([a-z][\w-]*)/gi)].map(([, name = ""]) => name);
 
 for (const [app, { hooks, sheet, todo, views }] of Object.entries(APPS)) {
   describe(app, () => {
@@ -165,11 +174,13 @@ for (const [app, { hooks, sheet, todo, views }] of Object.entries(APPS)) {
         ...hooks,
         ...sheetsOf(sheet, app)
           .filter((path) => tracked(path).length > 0)
-          .flatMap(classesIn),
+          .flatMap((path) => classesIn(read(path))),
       ]);
       expect(
-        strings.flatMap(([path, { classes }]) => {
-          const own = new Set(sheetsOf(path, app).flatMap(classesIn));
+        strings.flatMap(([path, { classes, css }]) => {
+          const own = new Set(
+            [css, ...sheetsOf(path, app).map(read)].flatMap(classesIn)
+          );
           return classes
             .filter((name) => !everywhere.has(name) && !own.has(name))
             .map((name) => `${path}: ${name}`);
