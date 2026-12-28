@@ -1,6 +1,6 @@
 import { afterEach, describe, expect } from "bun:test";
 import { it } from "@teak/effect-test";
-import { Deferred, Effect, Fiber } from "effect";
+import { Deferred, Effect, Exit, Fiber } from "effect";
 import { dispatchItems, parseDispatchItems } from "./dispatch";
 
 const VAULT = { vault: "teak_user_1" };
@@ -140,6 +140,47 @@ describe("dispatchItems analytics events", () => {
         { index: 0, ok: true },
         { index: 1, ok: true },
       ]);
+    })
+  );
+
+  it.live("still delivers the events when starting the runs blows up", () =>
+    Effect.gen(function* () {
+      const answered = yield* Deferred.make<void>();
+      let delivered = false;
+      globalThis.fetch = (() =>
+        Effect.runPromise(
+          Deferred.await(answered).pipe(
+            Effect.map(() => {
+              delivered = true;
+              return new Response("{}");
+            })
+          )
+        )) as unknown as typeof fetch;
+      const broken = {
+        createBatch: () => Promise.resolve(undefined),
+      } as unknown as Workflow;
+      const sending = yield* Effect.forkChild(
+        Effect.exit(
+          dispatchItems(
+            { CARD_PROCESSING: broken, POSTHOG_PROJECT_TOKEN: "phc_test" },
+            yield* parseDispatchItems([
+              signedUp,
+              {
+                id: "card-abc-1",
+                params: { cardId: "abc", rev: 1 },
+                type: "workflow",
+                workflow: "card-processing",
+              },
+            ]),
+            VAULT
+          )
+        )
+      );
+      yield* Effect.sleep("20 millis");
+      expect(sending.pollUnsafe()).toBeUndefined();
+      yield* Deferred.succeed(answered, undefined);
+      expect(Exit.isFailure(yield* Fiber.join(sending))).toBe(true);
+      expect(delivered).toBe(true);
     })
   );
 
