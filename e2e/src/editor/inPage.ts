@@ -56,6 +56,16 @@ export const placeCaret = ([at, to]: [string, string | null]) => {
   return null;
 };
 
+/** Leaves the caret at the start of an element that may hold no text. */
+export const slideCaret = (selector: string) => {
+  const element = document.querySelector(`[role="textbox"] ${selector}`);
+  if (!element) {
+    throw new Error(`No ${selector} in the note`);
+  }
+  document.getSelection()?.setBaseAndExtent(element, 0, element, 0);
+  return null;
+};
+
 /** The caret's block with a `|` where the caret is, or both ends of a range. */
 export const readCaret = () => {
   const selection = document.getSelection();
