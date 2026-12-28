@@ -52,13 +52,13 @@ const trashedNotes = Array.from({ length: TRASHED }, (_, index) =>
 
 const searchDocument = (card: (typeof appleCards)[number], text: string) =>
   doc("cardSearchDocuments", {
-    cardId: card._id,
+    cardId: card.id,
     searchableText: text,
     type: card.type,
     sourceUpdatedAt: card.updatedAt,
     cardCreatedAt: card.createdAt,
     cardSavedAt: card.savedAt,
-    cardCreationTime: card._creationTime,
+    cardCreationTime: card.creationTime,
   });
 
 beforeAll(() =>
@@ -74,7 +74,7 @@ beforeAll(() =>
       ]);
       yield* world.put("cardTextContents", [
         doc("cardTextContents", {
-          cardId: fileCard._id,
+          cardId: fileCard.id,
           kind: "document",
           text: "An apple orchard guide",
           charCount: 22,
@@ -107,8 +107,8 @@ describe("a search past the index's 1,024 results", () => {
       });
       // The file card is in range and holds "apple", but the retry filled
       // every slot from the index, so its text is never read.
-      expect(answer.page.map((card) => card._id).sort()).toEqual(
-        recent.map((card) => card._id).sort()
+      expect(answer.page.map((card) => card.id).sort()).toEqual(
+        recent.map((card) => card.id).sort()
       );
     })
   );
@@ -118,7 +118,7 @@ describe("a search past the index's 1,024 results", () => {
       const answer = yield* search({
         searchQuery: "orchard",
       });
-      expect(answer.page.map((card) => card._id)).toEqual([fileCard._id]);
+      expect(answer.page.map((card) => card.id)).toEqual([fileCard.id]);
     })
   );
 });

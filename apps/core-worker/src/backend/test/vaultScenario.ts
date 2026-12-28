@@ -35,14 +35,14 @@ export const newId = () => {
 export const doc = (
   table: string,
   fields: Record<string, unknown>
-): StoredDocument & { _id: string } => {
+): StoredDocument & { id: string } => {
   const base = sampleDocument(table, "sparse");
   return {
     ...base,
-    _id: newId(),
-    _creationTime: 1_764_000_000_000 + counter,
+    id: newId(),
+    creationTime: 1_764_000_000_000 + counter,
     ...fields,
-  } as StoredDocument & { _id: string };
+  } as StoredDocument & { id: string };
 };
 
 export const userDoc = (overrides: Record<string, unknown> = {}) =>

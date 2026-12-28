@@ -446,7 +446,7 @@ describe("categorization", () => {
             Result.getOrThrow(
               rawMetadataKey(
                 "",
-                { _id: CARD_ID, userId: USER_ID },
+                { id: CARD_ID, userId: USER_ID },
                 "linkCategory",
                 digest
               )

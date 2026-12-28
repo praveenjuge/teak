@@ -67,7 +67,7 @@ const billingUser = Effect.fn("billing.user")(function* (ctx: AccountContext) {
   if (!profile) {
     return yield* Effect.fail(appError("User not found"));
   }
-  return { teakUserId: profile._id, email: profile.email };
+  return { teakUserId: profile.id, email: profile.email };
 });
 
 const customerRow = Effect.fn("billing.customerRow")(function* (

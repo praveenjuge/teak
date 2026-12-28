@@ -3,8 +3,8 @@ import { describe, expect, test } from "bun:test";
 import { compareCardsBySavedAt, savedAtOf } from "../../search/sort";
 
 interface Card {
-  _creationTime: number;
   createdAt: number;
+  creationTime: number;
   id: string;
   savedAt?: number;
 }
@@ -17,19 +17,19 @@ const order = (cards: Card[], sort: "newest" | "oldest") =>
 describe("compareCardsBySavedAt", () => {
   const resaved: Card = {
     id: "resaved",
-    _creationTime: 1,
+    creationTime: 1,
     createdAt: 1000,
     savedAt: 9000,
   };
   const recent: Card = {
     id: "recent",
-    _creationTime: 2,
+    creationTime: 2,
     createdAt: 5000,
     savedAt: 5000,
   };
   const middle: Card = {
     id: "middle",
-    _creationTime: 3,
+    creationTime: 3,
     createdAt: 3000,
     savedAt: 3000,
   };
@@ -48,7 +48,7 @@ describe("compareCardsBySavedAt", () => {
   });
 
   test("orders a card without savedAt by its createdAt", () => {
-    const legacy: Card = { id: "legacy", _creationTime: 4, createdAt: 4000 };
+    const legacy: Card = { id: "legacy", creationTime: 4, createdAt: 4000 };
     expect(order([middle, legacy, recent], "newest")).toEqual([
       "recent",
       "legacy",
@@ -61,14 +61,14 @@ describe("compareCardsBySavedAt", () => {
     ]);
   });
 
-  test("breaks a tie on the saved date by _creationTime", () => {
+  test("breaks a tie on the saved date by creationTime", () => {
     const first: Card = {
       id: "first",
-      _creationTime: 10,
+      creationTime: 10,
       createdAt: 1,
       savedAt: 7000,
     };
-    const second: Card = { id: "second", _creationTime: 20, createdAt: 7000 };
+    const second: Card = { id: "second", creationTime: 20, createdAt: 7000 };
     expect(order([first, second], "newest")).toEqual(["second", "first"]);
     expect(order([second, first], "oldest")).toEqual(["first", "second"]);
   });

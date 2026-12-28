@@ -228,7 +228,7 @@ const findExpiredReadyJobs = Effect.fnUntraced(function* (
     exportJobs,
     ctx.docs
       .sql`WHERE status = ${EXPORT_STATUS.READY} AND expires_at <= ${ctx.now} ORDER BY expires_at, creation_time LIMIT ${limit}`
-  )).map((job) => ({ _id: job._id, artifactKey: job.artifactKey }));
+  )).map((job) => ({ id: job.id, artifactKey: job.artifactKey }));
 });
 
 const expireJob = Effect.fnUntraced(function* (
@@ -249,7 +249,7 @@ export const cleanupExpiredExports = Effect.fn("exports.cleanupExpired")(
     for (let page = 0; page < EXPORT_CLEANUP_PAGES; page += 1) {
       const limit = EXPORT_CLEANUP_BATCH + skipped.size;
       const jobs = yield* bg.writing((ctx) => findExpiredReadyJobs(ctx, limit));
-      for (const job of jobs.filter((row) => !skipped.has(row._id))) {
+      for (const job of jobs.filter((row) => !skipped.has(row.id))) {
         if (job.artifactKey) {
           const keys = exportArtifactObjectKeys(job.artifactKey);
           const deleted = yield* coreOp(bg.env, (core) =>
@@ -259,20 +259,20 @@ export const cleanupExpiredExports = Effect.fn("exports.cleanupExpired")(
               Effect.as(
                 Effect.logError("[exports] artifact delete failed", {
                   error: error instanceof Error ? error.message : String(error),
-                  jobId: job._id,
+                  jobId: job.id,
                 }),
                 null
               )
             )
           );
           if (deleted?.kind !== "ok") {
-            skipped.add(job._id);
+            skipped.add(job.id);
             continue;
           }
         }
         yield* bg.writing(
           Effect.fnUntraced(function* (ctx) {
-            yield* expireJob(ctx, job._id);
+            yield* expireJob(ctx, job.id);
           })
         );
         expired += 1;

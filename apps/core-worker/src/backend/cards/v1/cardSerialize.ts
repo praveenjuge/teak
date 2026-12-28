@@ -200,7 +200,7 @@ export const serializeCard = (
   aiSummary: card.aiSummary ?? null,
   aiTags: card.aiTags ?? [],
   aiTranscript: card.aiTranscript ?? null,
-  appUrl: cardAppUrl(appBaseUrl(env, requestUrl), card._id),
+  appUrl: cardAppUrl(appBaseUrl(env, requestUrl), card.id),
   archive: serializeArchive(card),
   article: serializeArticle(card),
   compactUrl: card.compactUrl ?? null,
@@ -216,7 +216,7 @@ export const serializeCard = (
   fileName: card.fileMetadata?.fileName ?? null,
   filePreview: card.fileMetadata?.preview ?? null,
   fileSize: card.fileMetadata?.fileSize ?? null,
-  id: card._id,
+  id: card.id,
   imageExif: card.fileMetadata?.exif ?? null,
   archivedAt: card.archivedAt ?? null,
   highlightCount: card.highlightCount ?? 0,
@@ -257,14 +257,14 @@ export const serializeListCard = (
   include: Set<CardListInclude>
 ) => ({
   aiTags: card.aiTags ?? [],
-  appUrl: cardAppUrl(appBaseUrl(env, requestUrl), card._id),
+  appUrl: cardAppUrl(appBaseUrl(env, requestUrl), card.id),
   ...serializeDisplay(card),
   completedAt: card.completedAt ?? null,
   goneAt: card.goneAt ?? null,
   createdAt: card.createdAt,
   folderIds: card.folderIds ?? [],
   highlightCount: card.highlightCount ?? 0,
-  id: card._id,
+  id: card.id,
   isArchived: Boolean(card.isArchived),
   isFavorited: Boolean(card.isFavorited),
   isHidden: isCardHidden(card),
@@ -368,7 +368,7 @@ export const loadCardLinks = Effect.fnUntraced(function* (
       }
     }
     return {
-      id: linked._id,
+      id: linked.id,
       title: cardDisplayTitle(
         linked,
         cardPreviewText(linked, (title, id) => found.get(id) ?? title)
@@ -391,7 +391,7 @@ export const loadCardLinks = Effect.fnUntraced(function* (
     ctx.vault,
     cardLinks,
     ctx.vault
-      .sql`WHERE to_card_id = ${card._id} ORDER BY creation_time DESC, id DESC LIMIT ${BACKLINK_SCAN_LIMIT}`
+      .sql`WHERE to_card_id = ${card.id} ORDER BY creation_time DESC, id DESC LIMIT ${BACKLINK_SCAN_LIMIT}`
   );
   const visible = (yield* Effect.forEach(rows, (row) =>
     readCard(ctx, row.fromCardId)

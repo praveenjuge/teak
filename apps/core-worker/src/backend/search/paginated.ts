@@ -156,7 +156,7 @@ const orderedSearchPage = Effect.fnUntraced(function* (
       );
       wordsMatched ??= read.wordsMatched;
       for (const card of read.page) {
-        found.set(card._id, card);
+        found.set(card.id, card);
       }
       cursor = read.isDone ? null : read.continueCursor;
     } while (cursor && found.size < ORDERED_SORT_CARD_LIMIT);
@@ -172,7 +172,7 @@ const orderedSearchPage = Effect.fnUntraced(function* (
   if (readCache && isCacheableOrdering(args)) {
     const ids = yield* readCache.orderedIds(
       orderingKey(ctx, args, sort),
-      Effect.map(ordered, (cards) => cards.map((card) => card._id))
+      Effect.map(ordered, (cards) => cards.map((card) => card.id))
     );
     total = ids.length;
     pageCards = yield* finishedCards(
@@ -358,7 +358,7 @@ export const searchPaginated: (
     });
     let ordered = similar;
     if (shuffle) {
-      ordered = shuffleBySeed(similar, seed, (card) => card._id);
+      ordered = shuffleBySeed(similar, seed, (card) => card.id);
     } else if (sort !== "relevance") {
       ordered = similar.sort((a, b) => compareCardsBySavedAt(a, b, sort));
     }

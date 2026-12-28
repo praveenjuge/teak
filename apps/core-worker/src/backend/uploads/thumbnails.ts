@@ -209,7 +209,7 @@ const changeThumbnail = Effect.fnUntraced(function* (
   const changeId = uuidUnsafe();
   const deleteAfter = ctx.now + THUMBNAIL_UNDO_WINDOW_MS;
   const previous = card.thumbnailOverride ?? null;
-  const patched = yield* patchCard(ctx, card._id, {
+  const patched = yield* patchCard(ctx, card.id, {
     thumbnailOverride: next,
     previousThumbnailOverride: { override: previous, changeId, deleteAfter },
     thumbnailChangeId: changeId,
@@ -220,7 +220,7 @@ const changeThumbnail = Effect.fnUntraced(function* (
   }
   if (previous) {
     yield* ctx.later(THUMBNAIL_UNDO_WINDOW_MS, DELETE_REPLACED_THUMBNAIL_TASK, {
-      cardId: card._id,
+      cardId: card.id,
       storageKey: previous.storageKey,
     });
   }
@@ -418,7 +418,7 @@ const createThumbnailUpload: V1Write<"createThumbnailUpload"> = Effect.fn(
     body: yield* thumbnailAnswer(
       createThumbnailUploadUrl(v1Background(call), {
         ...upload,
-        cardId: card._id,
+        cardId: card.id,
       })
     ),
   };
@@ -458,7 +458,7 @@ const setCardThumbnail: V1Write<"setCardThumbnail"> = Effect.fn(
   const card = yield* loadCard(call, { includeDeleted: true });
   const bg = v1Background(call);
   const change = yield* thumbnailAnswer(
-    setThumbnail(bg, { cardId: card._id, fileKey: call.body.fileKey })
+    setThumbnail(bg, { cardId: card.id, fileKey: call.body.fileKey })
   );
   if (!isTeakApp(call.cardSource)) {
     yield* bg.writing((ctx) =>
@@ -467,7 +467,7 @@ const setCardThumbnail: V1Write<"setCardThumbnail"> = Effect.fn(
       })
     );
   }
-  return yield* changedCardAnswer(call, card._id, change);
+  return yield* changedCardAnswer(call, card.id, change);
 });
 
 /** DELETE /v1/cards/{cardId}/thumbnail. */
@@ -479,7 +479,7 @@ const resetCardThumbnail: V1Write<"resetCardThumbnail"> = Effect.fn(
   const change = yield* thumbnailAnswer(
     bg.writing(
       Effect.fnUntraced(function* (ctx) {
-        const result = yield* resetThumbnail(ctx, card._id);
+        const result = yield* resetThumbnail(ctx, card.id);
         if (result.changeId && !isTeakApp(call.cardSource)) {
           yield* queueBackendEvent(
             ctx,
@@ -492,7 +492,7 @@ const resetCardThumbnail: V1Write<"resetCardThumbnail"> = Effect.fn(
       })
     )
   );
-  return yield* changedCardAnswer(call, card._id, change);
+  return yield* changedCardAnswer(call, card.id, change);
 });
 
 export const THUMBNAIL_V1_WRITES: V1Writes = {

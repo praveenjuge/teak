@@ -143,8 +143,8 @@ export const inboundEmailSettings = sqliteTable(
   (t) => [index("inbound_email_settings_user").on(t.userId)]
 );
 
-// Billing: Polar's customers, subscriptions and products. Rows have no `_id`
-// or `_creationTime`; they are keyed by Polar's own IDs. A field
+// Billing: Polar's customers, subscriptions and products. Rows have no
+// `creationTime`, and their IDs are Polar's own. A field
 // Polar sends as optional and nullable is JSON, which keeps the two apart.
 
 /** Polar `customers`: a Teak user's Polar customer. */

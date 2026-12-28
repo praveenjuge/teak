@@ -292,7 +292,7 @@ export const storeDocumentText = Effect.fn("cardProcessing.storeDocumentText")(
     }
     const key = documentTextObjectKey(
       filesCardKeyPrefix(loaded.keyPrefix, job.origin.vault),
-      card._id,
+      card.id,
       yield* sha256Hex(text)
     );
     const charCount = Array.from(text).length;

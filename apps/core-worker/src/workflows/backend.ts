@@ -12,6 +12,7 @@ import {
 import type { CardProcessingVault } from "./cardProcessing/vault/rpc";
 import type { ExportVault } from "./export/vault/rpc";
 import type { ImportVault } from "./import/vault/rpc";
+import { withCurrentNames } from "./oldNames";
 
 // A run's calls into its account's vault: typed Durable Object RPC on
 // `USER_VAULT`. The vault hands each pipeline an `RpcTarget` of its methods
@@ -150,7 +151,7 @@ export const createBackend = (
                       ? Effect.tryPromise({
                           try: () => Reflect.apply(call, target, args),
                           catch: (error) => settle(error, method),
-                        })
+                        }).pipe(Effect.map(withCurrentNames))
                       : Effect.fail(
                           new NonRetryableError(
                             `workflow_rpc_unknown:${method}`

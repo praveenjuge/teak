@@ -14,7 +14,7 @@ import {
 // (`publicApi/http/serializers.ts`).
 
 export const serializeTagOperation = (operation: TagOperationSummary) => ({
-  id: operation._id,
+  id: operation.id,
   kind: operation.kind,
   from: operation.from,
   to: operation.to ?? null,

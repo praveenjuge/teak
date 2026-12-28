@@ -30,7 +30,7 @@ const card = (fields: Record<string, unknown>) => {
 const searchDocument = (of: ReturnType<typeof card>) => {
   const source = of as Record<string, unknown>;
   return doc("cardSearchDocuments", {
-    cardId: of._id,
+    cardId: of.id,
     searchableText: [
       source.content,
       ...((source.tags as string[] | undefined) ?? []),
@@ -46,7 +46,7 @@ const searchDocument = (of: ReturnType<typeof card>) => {
     sourceUpdatedAt: source.updatedAt,
     cardCreatedAt: source.createdAt,
     cardSavedAt: source.savedAt,
-    cardCreationTime: of._creationTime,
+    cardCreationTime: of.creationTime,
   });
 };
 
@@ -65,7 +65,7 @@ const link = card({
   urlHost: "example.com",
   urlKey: "example.com/a",
 });
-const linker = card({ content: `See [[Broth|teak:${soup._id}]]` });
+const linker = card({ content: `See [[Broth|teak:${soup.id}]]` });
 const archived = card({ content: "Archived tomato plan", isArchived: true });
 const trashed = card({
   content: "Old tomato list",
@@ -85,15 +85,15 @@ beforeAll(() =>
       yield* world.put("cardSearchDocuments", all.map(searchDocument));
       yield* world.put("cardLinks", [
         doc("cardLinks", {
-          fromCardId: linker._id,
-          toCardId: soup._id,
+          fromCardId: linker.id,
+          toCardId: soup.id,
           createdAt: saved,
         }),
       ]);
       yield* world.put("cardSearchTags", [
         ...[soup, bread].map((entry) =>
           doc("cardSearchTags", {
-            cardId: entry._id,
+            cardId: entry.id,
             tag: "recipes",
             type: "text",
             isFavorited: (entry as { isFavorited?: true }).isFavorited,
@@ -149,7 +149,7 @@ describe("GET /v1/cards", () => {
       const cursor = encodeURIComponent(first.body.pageInfo.nextCursor);
       const second = yield* v1(`/v1/cards?limit=3&cursor=${cursor}`);
       expect([...ids(first.body), ...ids(second.body)]).toEqual(
-        live.map((c) => c._id)
+        live.map((c) => c.id)
       );
       expect(second.body.pageInfo).toEqual({
         hasMore: false,
@@ -163,14 +163,14 @@ describe("GET /v1/cards", () => {
     () =>
       Effect.gen(function* () {
         const found = yield* v1("/v1/cards?q=tomat&mode=keyword");
-        expect(ids(found.body)).toEqual([soup._id]);
+        expect(ids(found.body)).toEqual([soup.id]);
         expect(found.body.searchMode).toBe("keyword");
         expect(
           new Set(ids((yield* v1("/v1/cards?q=basil%20sourdo")).body))
-        ).toEqual(new Set([soup._id, bread._id]));
+        ).toEqual(new Set([soup.id, bread.id]));
         expect(
           ids((yield* v1("/v1/cards?q=tomato&archived=include")).body)
-        ).toEqual([archived._id, soup._id]);
+        ).toEqual([archived.id, soup.id]);
       })
   );
 
@@ -188,7 +188,7 @@ describe("GET /v1/cards", () => {
       const dated = yield* v1(
         "/v1/cards?q=tomato%20january%201970&timeZone=UTC&mode=keyword"
       );
-      expect(ids(dated.body)).toEqual([soup._id]);
+      expect(ids(dated.body)).toEqual([soup.id]);
       expect(dated.body.understood.date).toMatchObject({
         words: "january 1970",
         start: 0,
@@ -226,17 +226,17 @@ describe("GET /v1/cards", () => {
         unknown
       >[];
       const byId = new Map(listed.map((item) => [item.id, item]));
-      expect(byId.get(soup._id)).toMatchObject({
+      expect(byId.get(soup.id)).toMatchObject({
         title: "Tomato soup with basil",
         previewText: "Tomato soup with basil",
         aspectRatio: null,
       });
-      expect(byId.get(link._id)).toMatchObject({ title: "example.com" });
-      expect(byId.get(linker._id)).toMatchObject({
+      expect(byId.get(link.id)).toMatchObject({ title: "example.com" });
+      expect(byId.get(linker.id)).toMatchObject({
         title: "See Broth",
         previewText: "See Broth",
       });
-      const one = yield* v1(`/v1/cards/${soup._id}`);
+      const one = yield* v1(`/v1/cards/${soup.id}`);
       expect(one.body).toMatchObject({
         title: "Tomato soup with basil",
         previewText: "Tomato soup with basil",
@@ -252,13 +252,13 @@ describe("GET /v1/cards", () => {
         string,
         unknown
       >[];
-      expect(listed.find((item) => item.id === bread._id)).toMatchObject({
+      expect(listed.find((item) => item.id === bread.id)).toMatchObject({
         title: "Bread log",
         metadataTitleEdited: true,
       });
-      expect(
-        (yield* v1(`/v1/cards/${soup._id}`)).body.metadataTitleEdited
-      ).toBe(false);
+      expect((yield* v1(`/v1/cards/${soup.id}`)).body.metadataTitleEdited).toBe(
+        false
+      );
     })
   );
 
@@ -303,10 +303,10 @@ describe("GET /v1/cards?id=", () => {
   it.live("answers exactly those cards outside Trash, in the order asked", () =>
     Effect.gen(function* () {
       const { body, status } = yield* v1(
-        `/v1/cards?id=${hidden._id}&id=missing&id=${trashed._id}&id=${archived._id}&id=${soup._id}&id=${hidden._id}&include=metadata`
+        `/v1/cards?id=${hidden.id}&id=missing&id=${trashed.id}&id=${archived.id}&id=${soup.id}&id=${hidden.id}&include=metadata`
       );
       expect(status).toBe(200);
-      expect(ids(body)).toEqual([hidden._id, archived._id, soup._id]);
+      expect(ids(body)).toEqual([hidden.id, archived.id, soup.id]);
       expect(body.pageInfo).toEqual({ hasMore: false, nextCursor: null });
       expect(body.items[2]).toHaveProperty("thumbnailUrl");
     })
@@ -314,7 +314,7 @@ describe("GET /v1/cards?id=", () => {
 
   it.live("refuses other parameters and more than 100 ids", () =>
     Effect.gen(function* () {
-      const mixed = yield* v1(`/v1/cards?id=${soup._id}&q=tomato`);
+      const mixed = yield* v1(`/v1/cards?id=${soup.id}&q=tomato`);
       expect(mixed.status).toBe(400);
       expect(JSON.stringify(mixed.body)).toContain("`q`");
       const many = Array.from({ length: 101 }, (_, at) => `id=c${at}`).join(
@@ -328,14 +328,14 @@ describe("GET /v1/cards?id=", () => {
 describe("GET /v1/cards/{cardId}?includeTrashed", () => {
   it.live("finds a card in Trash only when asked", () =>
     Effect.gen(function* () {
-      expect((yield* v1(`/v1/cards/${trashed._id}`)).status).toBe(404);
+      expect((yield* v1(`/v1/cards/${trashed.id}`)).status).toBe(404);
       expect(
-        (yield* v1(`/v1/cards/${trashed._id}?includeTrashed=false`)).status
+        (yield* v1(`/v1/cards/${trashed.id}?includeTrashed=false`)).status
       ).toBe(404);
-      const found = yield* v1(`/v1/cards/${trashed._id}?includeTrashed=true`);
+      const found = yield* v1(`/v1/cards/${trashed.id}?includeTrashed=true`);
       expect(found.status).toBe(200);
-      expect(found.body).toMatchObject({ id: trashed._id, isDeleted: true });
-      expect(yield* v1(`/v1/cards/${trashed._id}?includeTrashed=yes`)).toEqual({
+      expect(found.body).toMatchObject({ id: trashed.id, isDeleted: true });
+      expect(yield* v1(`/v1/cards/${trashed.id}?includeTrashed=yes`)).toEqual({
         status: 400,
         body: {
           code: "INVALID_INPUT",
@@ -427,9 +427,9 @@ describe("GET /v1/cards/{cardId}/content from storage", () => {
       extractedAt: 1,
     },
   });
-  const textRow = (of: { _id: string }, kind: string, fields: object) =>
+  const textRow = (of: { id: string }, kind: string, fields: object) =>
     doc("cardTextContents", {
-      cardId: of._id,
+      cardId: of.id,
       kind,
       ...fields,
     });
@@ -462,10 +462,10 @@ describe("GET /v1/cards/{cardId}/content from storage", () => {
   it.live("reads a document's whole text from storage", () =>
     Effect.gen(function* () {
       expect(
-        (yield* v1(`/v1/cards/${documentCard._id}/content`, coreServing(full)))
+        (yield* v1(`/v1/cards/${documentCard.id}/content`, coreServing(full)))
           .body
       ).toEqual({
-        cardId: documentCard._id,
+        cardId: documentCard.id,
         kind: "document",
         text: full,
         charCount: full.length,
@@ -479,7 +479,7 @@ describe("GET /v1/cards/{cardId}/content from storage", () => {
     () =>
       Effect.gen(function* () {
         const { body } = yield* v1(
-          `/v1/cards/${documentCard._id}/content`,
+          `/v1/cards/${documentCard.id}/content`,
           coreServing("Something else entirely")
         );
         expect(body).toMatchObject({
@@ -530,13 +530,13 @@ describe("cards in live changes", () => {
   it.live("each is what getCard answers, trashed ones too", () =>
     Effect.gen(function* () {
       const { cards, deletedIds } = yield* read([
-        soup._id,
-        trashed._id,
+        soup.id,
+        trashed.id,
         tombstoneId,
       ]);
-      const soupRead = yield* v1(`/v1/cards/${soup._id}`);
+      const soupRead = yield* v1(`/v1/cards/${soup.id}`);
       const trashedRead = yield* v1(
-        `/v1/cards/${trashed._id}?includeTrashed=true`
+        `/v1/cards/${trashed.id}?includeTrashed=true`
       );
       expect(JSON.parse(JSON.stringify(cards))).toEqual([
         soupRead.body,
@@ -551,9 +551,9 @@ describe("cards in live changes", () => {
     Effect.gen(function* () {
       const long = card({ content: "a".repeat(MAX_LIVE_CARDS_LENGTH) });
       yield* world.put("cards", [long]);
-      const { cards, deletedIds } = yield* read([long._id, bread._id]);
+      const { cards, deletedIds } = yield* read([long.id, bread.id]);
       expect((cards as { id: string }[]).map(({ id }) => id)).toEqual([
-        bread._id,
+        bread.id,
       ]);
       expect(deletedIds).toEqual([]);
     })
@@ -568,7 +568,7 @@ describe("cards in live changes", () => {
       });
       yield* world.put("cards", [file]);
       const { FILES_SIGNING_SECRET: _secret, ...env } = world.env;
-      const answer = yield* read([file._id], env);
+      const answer = yield* read([file.id], env);
       expect(answer).toEqual({});
     })
   );

@@ -49,7 +49,7 @@ const highlightArticle = Effect.fnUntraced(function* (
   }
   const article = yield* highlightableArticle(card);
   return {
-    cardId: card._id,
+    cardId: card.id,
     imageCount: article.imageKeys.length,
     textKey: article.textKey,
     title:

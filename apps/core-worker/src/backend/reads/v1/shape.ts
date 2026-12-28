@@ -2,7 +2,7 @@ import type { PageRequest } from "../appApi";
 import { type V1Answer, v1Json } from "./envelope";
 
 // How a domain read's or write's result becomes a `/v1` answer: a
-// document's `_id` is `id` and `_creationTime` is `createdAt`.
+// document's `creationTime` is `createdAt`, unless it has its own.
 
 type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
 
@@ -19,9 +19,7 @@ export const publicShape = (value: unknown): Json => {
     if (field === undefined) {
       continue;
     }
-    if (key === "_id") {
-      shaped.id = publicShape(field);
-    } else if (key === "_creationTime") {
+    if (key === "creationTime") {
       if (!("createdAt" in record)) {
         shaped.createdAt = publicShape(field);
       }

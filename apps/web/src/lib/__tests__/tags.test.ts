@@ -21,7 +21,7 @@ const items = [
 const operation = (
   overrides: Partial<TagOperationView> = {}
 ): TagOperationView => ({
-  _id: "op1",
+  id: "op1",
   kind: "rename",
   from: "design",
   to: "Design Systems",

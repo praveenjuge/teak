@@ -15,7 +15,7 @@ import {
 
 const linkCard = (
   fields: Partial<CategorizationContextCard>
-): CategorizationContextCard => ({ _id: "card_1", type: "link", ...fields });
+): CategorizationContextCard => ({ id: "card_1", type: "link", ...fields });
 
 const storedCategory = (
   raw: LinkCategoryMetadata["raw"]
@@ -1100,7 +1100,7 @@ describe("enrichLinkCategory", () => {
 
 test("the snapshot it works from leaves unrelated customer fields out", () => {
   const card = {
-    _id: "card1",
+    id: "card1",
     aiTranscript: "transcript",
     content: "private ".repeat(10_000),
     metadata: {

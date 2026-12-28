@@ -189,5 +189,5 @@ export const stagedJob = (fields: Record<string, unknown> = {}) =>
       ...fields,
     });
     yield* kit.world.put("importJobs", [job]);
-    return job._id;
+    return job.id;
   });

@@ -57,7 +57,7 @@ const TRASHED_CARDS: KeyedRange<CardDoc> = {
   table: cards,
   where: eq(cards.isDeleted, true),
   columns: [cards.savedAt, cards.creationTime, cards.id],
-  keyOf: (card) => [card.savedAt, card._creationTime, card._id],
+  keyOf: (card) => [card.savedAt, card.creationTime, card.id],
   order: "asc",
 };
 

@@ -80,12 +80,12 @@ export const listTags = Effect.fnUntraced(function* (ctx: VaultReader) {
 });
 
 export interface TagOperationSummary {
-  _id: string;
   changed: number;
   completedAt?: number;
   createdAt: number;
   error?: string;
   from: string;
+  id: string;
   kind: TagOperationDoc["kind"];
   processed: number;
   status: TagOperationDoc["status"];
@@ -97,7 +97,7 @@ export interface TagOperationSummary {
 const tagOperationSummary = (
   operation: TagOperationDoc
 ): TagOperationSummary => ({
-  _id: operation._id,
+  id: operation.id,
   kind: operation.kind,
   from: operation.from,
   ...(operation.to === undefined ? {} : { to: operation.to }),

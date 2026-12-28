@@ -104,7 +104,7 @@ const updateNote = (highlightId: string, note: string | null) =>
   asUser(world, "updateHighlight", { params: { highlightId }, body: { note } });
 
 const card = (id: string) =>
-  documents(world, vault.cards).find((row) => row._id === id);
+  documents(world, vault.cards).find((row) => row.id === id);
 
 const rows = () => documents(world, vault.highlights);
 
@@ -259,7 +259,7 @@ describe("making highlights", () => {
         const merged = yield* create(id, "marigolds around");
         expect(merged.body).toMatchObject({
           merged: true,
-          id: anchored._id,
+          id: anchored.id,
           quote: "Plant marigolds around",
         });
         expect(rows()).toHaveLength(200);
@@ -374,7 +374,7 @@ describe("notes and removal", () => {
           updatedAt: 1,
         }),
       ]);
-      const existing = rows()[0]?._id as string;
+      const existing = rows()[0]?.id as string;
       for (const highlightId of ["not-an-id"]) {
         expect(yield* updateNote(highlightId, "mine")).toMatchObject({
           status: 404,

@@ -135,7 +135,7 @@ const linkSiteSummary = (job: CardJob, loaded: LoadedCard) => {
   return hydrateArchivedMetadata(
     job.env,
     { keyPrefix: loaded.keyPrefix, userId: job.origin.vault },
-    { _id: card._id, metadata: { linkCategory } }
+    { id: card.id, metadata: { linkCategory } }
   ).pipe(
     Effect.map((hydrated): string | undefined => {
       const raw = hydrated.metadata.linkCategory?.raw as

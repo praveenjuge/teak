@@ -170,7 +170,7 @@ export const rememberUploadCard = Effect.fnUntraced(function* (
   if (!known) {
     yield* ctx.docs.insert(pendingFileCards, row);
   } else if (!known.cardId) {
-    yield* ctx.docs.patch(pendingFileCards, known._id, row);
+    yield* ctx.docs.patch(pendingFileCards, known.id, row);
   }
 });
 
@@ -179,7 +179,7 @@ export const markUploadCardMade = Effect.fnUntraced(function* (
   pending: PendingCardDoc,
   cardId: string
 ) {
-  yield* ctx.docs.patch(pendingFileCards, pending._id, { cardId });
+  yield* ctx.docs.patch(pendingFileCards, pending.id, { cardId });
 });
 
 export const deleteExpiredPendingCards = Effect.fn(

@@ -68,8 +68,8 @@ export interface CategorizationLinkPreview {
 }
 
 export interface CategorizationContextCard {
-  _id: string;
   content?: string;
+  id: string;
   metadata?: {
     linkCategory?: LinkCategoryMetadata;
     linkPreview?: CategorizationLinkPreview;
@@ -95,7 +95,7 @@ export const projectCategorizationSnapshot = (
 ): CategorizationContextCard => {
   const preview = card.metadata?.linkPreview;
   return {
-    _id: card._id,
+    id: card.id,
     userId: card.userId,
     type: card.type,
     url: card.url,

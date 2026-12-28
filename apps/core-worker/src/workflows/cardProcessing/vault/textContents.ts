@@ -10,7 +10,7 @@ import type { WriteContext } from "../../../backend/writes/context";
 
 type CardDoc = Doc<"cards">;
 export type TextRow = Doc<"cardTextContents">;
-type NewTextRow = Omit<TextRow, "_id" | "_creationTime">;
+type NewTextRow = Omit<TextRow, "id" | "creationTime">;
 
 // A transcript is at most FILES_TRANSCRIPT_MAX_BYTES (512 KB), so 16 parts;
 // 32 is the old 1 MB card.
@@ -91,20 +91,20 @@ export const writeTextRow = Effect.fnUntraced(function* (
     existing.charCount !== row.charCount ||
     existing.truncated !== row.truncated
   ) {
-    yield* ctx.docs.replace(cardTextContents, existing._id, row);
+    yield* ctx.docs.replace(cardTextContents, existing.id, row);
   }
 });
 
 const deleteTranscriptRows = Effect.fnUntraced(function* (
   ctx: WriteContext,
-  card: Pick<CardDoc, "_id" | "aiTranscriptCharCount">
+  card: Pick<CardDoc, "id" | "aiTranscriptCharCount">
 ) {
   if (card.aiTranscriptCharCount === undefined) {
     return;
   }
-  for (const row of yield* cardTextRows(ctx, card._id)) {
+  for (const row of yield* cardTextRows(ctx, card.id)) {
     if (row.kind === "transcript") {
-      yield* ctx.docs.delete(cardTextContents, row._id);
+      yield* ctx.docs.delete(cardTextContents, row.id);
     }
   }
 });
@@ -116,7 +116,7 @@ export const CLEARED_TRANSCRIPT = {
 
 export const clearCardTranscript = Effect.fnUntraced(function* (
   ctx: WriteContext,
-  card: Pick<CardDoc, "_id" | "aiTranscriptCharCount">
+  card: Pick<CardDoc, "id" | "aiTranscriptCharCount">
 ): Effect.fn.Return<typeof CLEARED_TRANSCRIPT> {
   yield* deleteTranscriptRows(ctx, card);
   return CLEARED_TRANSCRIPT;
@@ -124,7 +124,7 @@ export const clearCardTranscript = Effect.fnUntraced(function* (
 
 export const storeCardTranscript = Effect.fnUntraced(function* (
   ctx: WriteContext,
-  card: Pick<CardDoc, "_id" | "aiTranscriptCharCount">,
+  card: Pick<CardDoc, "id" | "aiTranscriptCharCount">,
   transcript: string
 ): Effect.fn.Return<
   Pick<CardDoc, "aiTranscriptCharCount" | "aiTranscriptPreview">
@@ -140,7 +140,7 @@ export const storeCardTranscript = Effect.fnUntraced(function* (
   const charCount = codePointLength(stored);
   for (const [part, text] of parts.entries()) {
     yield* ctx.docs.insert(cardTextContents, {
-      cardId: card._id,
+      cardId: card.id,
       kind: "transcript",
       text,
       part,

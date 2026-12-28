@@ -11,7 +11,6 @@ import {
 } from "./constants";
 
 export interface ExportableCard {
-  _id: string;
   aiLanguage?: string;
   aiSummary?: string;
   aiTags?: string[];
@@ -43,6 +42,7 @@ export interface ExportableCard {
     note?: string;
     quote: string;
   }>;
+  id: string;
   isArchived?: boolean;
   isDeleted?: boolean;
   isFavorited?: boolean;
@@ -184,7 +184,7 @@ export function serializeCard(
     }
   }
   const serialized: SerializedCard = {
-    id: card._id,
+    id: card.id,
     type: card.type,
     content: card.content ?? "",
     tags: Array.isArray(card.tags) ? [...card.tags] : [],
@@ -250,7 +250,7 @@ export function serializeCard(
   if (options.includeFile && card.type !== "text") {
     const fileName = sanitizeFilename(card.fileMetadata?.fileName);
     const file: SerializedCardFile = {
-      path: buildFilePath(card._id, card.fileMetadata?.fileName),
+      path: buildFilePath(card.id, card.fileMetadata?.fileName),
       fileName,
     };
     if (card.fileMetadata?.mimeType) {

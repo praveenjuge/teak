@@ -122,7 +122,7 @@ const keepSearchDocuments = Effect.fnUntraced(function* (
       (args.includeHidden || !isCardHidden(card)) &&
       args.resultFilter(card, document.searchableText)
     ) {
-      found.set(card._id, card);
+      found.set(card.id, card);
     }
   }
   // The 1,024-result cap is reached before the read can tell the matches
@@ -164,7 +164,7 @@ const addCardsFoundByFileText = Effect.fnUntraced(function* (
       return;
     }
     const card = loaded.get(row.cardId);
-    if (!card || found.cards.has(card._id)) {
+    if (!card || found.cards.has(card.id)) {
       continue;
     }
     const searchableText = buildCardSearchText(card, row.text);
@@ -172,7 +172,7 @@ const addCardsFoundByFileText = Effect.fnUntraced(function* (
       matchesIndexFilters(card, args) &&
       args.resultFilter(card, searchableText)
     ) {
-      found.cards.set(card._id, card);
+      found.cards.set(card.id, card);
     }
   }
 });

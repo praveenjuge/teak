@@ -4,6 +4,7 @@ import { tryCall } from "../boundary/call";
 import { failureOf } from "../boundary/entry";
 import { errorMessage } from "../errors";
 import { observabilityLayer, type TeakConfig } from "../services";
+import { withCurrentNames } from "./oldNames";
 import type { StepConfig, StepContext, Steps } from "./runtime";
 
 // A workflow step's boundary. `effectSteps` runs every step body as an
@@ -152,7 +153,7 @@ export const effectSteps = (step: Steps): EffectSteps => ({
             )
           )
         )
-      )
+      ).pipe(Effect.map(withCurrentNames))
     ),
 });
 

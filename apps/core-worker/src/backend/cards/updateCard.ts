@@ -300,7 +300,7 @@ const discardArticleObjects = Effect.fnUntraced(function* (
   if (!previous) {
     return;
   }
-  yield* deleteArticleTextRow(ctx, card._id);
+  yield* deleteArticleTextRow(ctx, card.id);
   yield* queueObjectDeletion(ctx, [previous.textKey, ...previous.imageKeys]);
 });
 

@@ -240,7 +240,7 @@ const deleteStoredRows = Effect.fnUntraced(function* (
   if (cardDocs.length) {
     for (const card of cardDocs) {
       yield* queueObjectDeletion(ctx, cardStorageObjectKeys(card));
-      yield* ctx.docs.delete(cards, card._id);
+      yield* ctx.docs.delete(cards, card.id);
     }
     return true;
   }
@@ -255,8 +255,7 @@ const deleteStoredRows = Effect.fnUntraced(function* (
       job.reportKey,
       ...Array.from(
         { length: job.stagedItems?.parts ?? 0 },
-        (_, index) =>
-          `${userPrefix}/imports/${job._id}/staged/${index + 1}.json`
+        (_, index) => `${userPrefix}/imports/${job.id}/staged/${index + 1}.json`
       ),
     ]);
   }

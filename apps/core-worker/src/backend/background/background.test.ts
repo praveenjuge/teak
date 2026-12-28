@@ -168,7 +168,7 @@ describe("a run's calls into the vault", () => {
         ).toBe(true);
         expect(settledCalls).toHaveLength(3);
         expect(
-          documents(world, vault.cards).find((row) => row._id === id)
+          documents(world, vault.cards).find((row) => row.id === id)
         ).toMatchObject({ metadataTitle: "New" });
       })
   );
@@ -347,7 +347,7 @@ describe("outbox dispatcher", () => {
       const row = outbox().find((entry) => entry.kind === "cardProcessing");
       now += 2 * 60 * 60 * 1000;
       yield* staleRunsReconcile(bg(fakeCoreBindings().env));
-      expect(outbox().find((entry) => entry._id === row?._id)).toMatchObject({
+      expect(outbox().find((entry) => entry.id === row?.id)).toMatchObject({
         error: WORKFLOW_INSTANCE_MISSING,
         state: "pending",
       });
@@ -477,7 +477,7 @@ describe("outbox dispatcher", () => {
           params: { ids: ["k_embedded"], shard: 0 },
         })
       );
-      const id = outbox()[0]?._id as string;
+      const id = outbox()[0]?.id as string;
       yield* bg().writing(
         Effect.fnUntraced(function* (ctx) {
           yield* ctx.docs.patch(vault.workflowDispatches, id, {
@@ -492,14 +492,14 @@ describe("outbox dispatcher", () => {
       ).toBe(now - 60 * 1000);
       const ops = fakeOps(() => ({ deleted: 1 }));
       yield* outboxFlush(bg({ CORE: ops.fetcher, ...fakeCoreBindings().env }));
-      expect(outbox().find((row) => row._id === id)).toMatchObject({
+      expect(outbox().find((row) => row.id === id)).toMatchObject({
         error: "interrupted",
         state: "pending",
       });
       now += 31_000;
       yield* outboxFlush(bg({ CORE: ops.fetcher, ...fakeCoreBindings().env }));
       expect(ops.calls).toHaveLength(1);
-      expect(outbox().find((row) => row._id === id)?.state).toBe("done");
+      expect(outbox().find((row) => row.id === id)?.state).toBe("done");
     })
   );
 });
@@ -596,7 +596,7 @@ describe("embeddings", () => {
       expect(row?.dueAt).toBeUndefined();
       expect(row?.hash).toBeString();
       yield* bg().writing((ctx) =>
-        ctx.docs.patch(vault.cardEmbeddings, row?._id as string, { dueAt: now })
+        ctx.docs.patch(vault.cardEmbeddings, row?.id as string, { dueAt: now })
       );
       yield* EMBEDDING_ALARM_JOB.run(bg(env));
       expect(ops.calls).toHaveLength(1);
@@ -946,7 +946,7 @@ describe("sweeps", () => {
       ).toEqual({
         failed: ["unknown"],
       });
-      expect(documents(world, vault.cards).map((card) => card._id)).toEqual([
+      expect(documents(world, vault.cards).map((card) => card.id)).toEqual([
         recent,
       ]);
       expect(

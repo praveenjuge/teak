@@ -354,7 +354,7 @@ const reorderPins: V1Write<"reorderPinnedCards"> = Effect.fn("v1.reorderPins")(
         yield* reorderPinnedCards(ctx, cardIds);
         const named = new Set<string>(cardIds);
         const kept = (yield* readPinnedCards(ctx)).filter(
-          (card) => !isCardHidden(card) || named.has(card._id)
+          (card) => !isCardHidden(card) || named.has(card.id)
         );
         if (recordsChangeEvents(call)) {
           yield* queueBackendEvent(ctx, "card_pins_reordered", ctx.teakUserId, {
@@ -429,24 +429,24 @@ const updateCard: V1Write<"updateCard"> = Effect.fn("v1.updateCard")(
           edits.push({ field: "tags", value: patch.tags });
         }
         if (edits.length > 0) {
-          yield* updateCardFields(ctx, card._id, edits);
+          yield* updateCardFields(ctx, card.id, edits);
         }
         if (patch.isArchived !== undefined) {
           yield* updateCardField(
             ctx,
             {
-              cardId: card._id,
+              cardId: card.id,
               field: patch.isArchived ? "archive" : "unarchive",
             },
             { source: changeSourceFor(call.cardSource) }
           );
         }
         if (patch.folderIds !== undefined) {
-          yield* setCardFolders(ctx, card._id, patch.folderIds);
+          yield* setCardFolders(ctx, card.id, patch.folderIds);
         }
       })
     );
-    return yield* cardAnswer(call, card._id);
+    return yield* cardAnswer(call, card.id);
   }
 );
 
@@ -468,11 +468,11 @@ const deleteCard: V1Write<"deleteCard"> = Effect.fn("v1.deleteCard")(
       call,
       Effect.fnUntraced(function* (ctx) {
         if (permanent) {
-          yield* permanentDeleteCard(ctx, card._id, { requireTrashed: true });
+          yield* permanentDeleteCard(ctx, card.id, { requireTrashed: true });
         } else {
           yield* updateCardField(
             ctx,
-            { cardId: card._id, field: "delete" },
+            { cardId: card.id, field: "delete" },
             { source: changeSourceFor(call.cardSource) }
           );
         }
@@ -490,7 +490,7 @@ const restoreCard: V1Write<"restoreCard"> = Effect.fn("v1.restoreCard")(
       call,
       Effect.fnUntraced(function* (ctx) {
         if (card.isDeleted) {
-          yield* updateCardField(ctx, { cardId: card._id, field: "restore" });
+          yield* updateCardField(ctx, { cardId: card.id, field: "restore" });
         }
       })
     );
@@ -506,14 +506,14 @@ const setDone = (done: boolean) =>
       call,
       Effect.fnUntraced(function* (ctx) {
         yield* updateCardField(ctx, {
-          cardId: card._id,
+          cardId: card.id,
           field: done ? "done" : "undone",
         });
         if (
           recordsChangeEvents(call) &&
           (card.completedAt !== undefined) !== done
         ) {
-          const after = yield* ctx.docs.get<Doc<"cards">>(cards, card._id);
+          const after = yield* ctx.docs.get<Doc<"cards">>(cards, card.id);
           yield* queueBackendEvent(ctx, "card_done_toggled", ctx.teakUserId, {
             category:
               (
@@ -527,7 +527,7 @@ const setDone = (done: boolean) =>
         }
       })
     );
-    return yield* cardAnswer(call, card._id);
+    return yield* cardAnswer(call, card.id);
   });
 
 /** PATCH /v1/cards/{cardId}/favorite. */
@@ -538,13 +538,13 @@ const setFavorite: V1Write<"setCardFavorite"> = Effect.fn("v1.setFavorite")(
       call,
       Effect.fnUntraced(function* (ctx) {
         yield* updateCardField(ctx, {
-          cardId: card._id,
+          cardId: card.id,
           field: "isFavorited",
           value: call.body.isFavorited,
         });
       })
     );
-    return yield* cardAnswer(call, card._id);
+    return yield* cardAnswer(call, card.id);
   }
 );
 
@@ -557,7 +557,7 @@ const setPinned: V1Write<"setCardPinned"> = Effect.fn("v1.setPinned")(
       Effect.fnUntraced(function* (ctx) {
         const { changed } = yield* setCardPinned(
           ctx,
-          card._id,
+          card.id,
           call.body.isPinned
         );
         if (changed && recordsChangeEvents(call)) {
@@ -568,7 +568,7 @@ const setPinned: V1Write<"setCardPinned"> = Effect.fn("v1.setPinned")(
         }
       })
     );
-    return yield* cardAnswer(call, card._id);
+    return yield* cardAnswer(call, card.id);
   }
 );
 
@@ -577,7 +577,7 @@ const refreshCard: V1Write<"refreshCard"> = Effect.fn("v1.refreshCard")(
   function* (call) {
     const card = yield* loadCard(call, { includeDeleted: true });
     const result = yield* inVault(call, (ctx) =>
-      reprocessCardForUser(ctx, card._id)
+      reprocessCardForUser(ctx, card.id)
     );
     return { status: 202, body: { ...result, status: "queued" } };
   }
@@ -595,7 +595,7 @@ const recordCardOpened: V1Write<"recordCardOpened"> = Effect.fn(
   yield* inVault(
     call,
     Effect.fnUntraced(function* (ctx) {
-      yield* ctx.docs.patch(cards, card._id, { openedAt: ctx.now });
+      yield* ctx.docs.patch(cards, card.id, { openedAt: ctx.now });
     })
   );
   return { status: 204, body: null };

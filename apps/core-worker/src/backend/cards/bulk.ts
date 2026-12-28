@@ -158,8 +158,8 @@ export const applyCardAction = Effect.fnUntraced(function* (
       yield* applyFolderMembership(ctx, {
         action: FOLDER_ACTIONS[action] as FolderMembershipAction,
         cardId,
-        folderId: folder._id,
-        fromFolderId: fromFolder?._id,
+        folderId: folder.id,
+        fromFolderId: fromFolder?.id,
       });
       return;
     }

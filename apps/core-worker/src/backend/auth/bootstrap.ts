@@ -121,7 +121,7 @@ const syncOwner = Effect.fnUntraced(function* (
   }
   if (Object.keys(patch).length) {
     yield* asGlobalFailure(
-      db.sql`UPDATE users SET ${db.sql.update(patch)} WHERE id = ${owner._id}`
+      db.sql`UPDATE users SET ${db.sql.update(patch)} WHERE id = ${owner.id}`
     );
   }
 });

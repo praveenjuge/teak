@@ -126,7 +126,7 @@ const recordCount = Effect.fnUntraced(function* (
   if (dropSnapshot) {
     yield* queueObjectDeletion(ctx, card.pendingPageSnapshotKey);
   }
-  yield* patchCard(ctx, card._id, {
+  yield* patchCard(ctx, card.id, {
     hasHighlights: count > 0 ? true : undefined,
     highlightCount: count > 0 ? count : undefined,
     ...(dropSnapshot
@@ -240,7 +240,7 @@ const placeSpan = Effect.fnUntraced(function* (
   }
   if (group.length === 0) {
     const id = yield* ctx.docs.insert(highlights, {
-      cardId: card._id,
+      cardId: card.id,
       quote: union.quote,
       ...(union.prefix === undefined ? {} : { prefix: union.prefix }),
       ...(union.suffix === undefined ? {} : { suffix: union.suffix }),
@@ -257,7 +257,7 @@ const placeSpan = Effect.fnUntraced(function* (
   const members = [
     ...group.map((row) => ({
       createdAt: row.createdAt,
-      id: row._id as string | undefined,
+      id: row.id as string | undefined,
       note: row.note,
     })),
     { createdAt: placement.createdAt, id: placement.id, note: placement.note },
@@ -340,7 +340,7 @@ export const createHighlight = Effect.fnUntraced(function* (
     );
   }
   yield* limitWrites(ctx);
-  const rows = yield* loadCardHighlights(ctx, card._id);
+  const rows = yield* loadCardHighlights(ctx, card.id);
   const same = rows.find(
     (row) => isAnchored(row) && row.start === args.start && row.end === args.end
   );
@@ -349,16 +349,16 @@ export const createHighlight = Effect.fnUntraced(function* (
       return { created: false, highlight: same, merged: false };
     }
     const now = ctx.now;
-    yield* ctx.docs.patch(highlights, same._id, { note, updatedAt: now });
-    yield* patchCard(ctx, card._id, { updatedAt: now });
-    yield* onCardChanged(ctx, card._id);
+    yield* ctx.docs.patch(highlights, same.id, { note, updatedAt: now });
+    yield* patchCard(ctx, card.id, { updatedAt: now });
+    yield* onCardChanged(ctx, card.id);
     yield* queueBackendEvent(ctx, "highlight_note_saved", userId, {
       cleared: false,
       source,
     });
     return {
       created: false,
-      highlight: yield* highlightRow(ctx, same._id),
+      highlight: yield* highlightRow(ctx, same.id),
       merged: false,
     };
   }
@@ -420,7 +420,7 @@ export const updateHighlightNote = Effect.fnUntraced(function* (
   }
   yield* limitWrites(ctx);
   const now = ctx.now;
-  yield* ctx.docs.patch(highlights, row._id, { note, updatedAt: now });
+  yield* ctx.docs.patch(highlights, row.id, { note, updatedAt: now });
   if (yield* ctx.docs.get<CardDoc>(cards, row.cardId)) {
     yield* patchCard(ctx, row.cardId, { updatedAt: now });
     yield* onCardChanged(ctx, row.cardId);
@@ -429,7 +429,7 @@ export const updateHighlightNote = Effect.fnUntraced(function* (
     cleared: note === undefined,
     source,
   });
-  return yield* highlightRow(ctx, row._id);
+  return yield* highlightRow(ctx, row.id);
 });
 
 export const removeHighlight = Effect.fnUntraced(function* (
@@ -440,13 +440,13 @@ export const removeHighlight = Effect.fnUntraced(function* (
   const row = yield* ownedHighlight(ctx, highlightId);
   yield* assertAccountNotDeleting(ctx);
   yield* limitWrites(ctx);
-  yield* ctx.docs.delete(highlights, row._id);
+  yield* ctx.docs.delete(highlights, row.id);
   const card = yield* ctx.docs.get<CardDoc>(cards, row.cardId);
   if (card) {
     yield* recordCount(
       ctx,
       card,
-      (yield* loadCardHighlights(ctx, card._id)).length,
+      (yield* loadCardHighlights(ctx, card.id)).length,
       ctx.now
     );
   }
@@ -469,7 +469,7 @@ export const pendingAnchors = Effect.fnUntraced(function* (
   }
   const pending = (yield* loadCardHighlights(ctx, cardId))
     .filter((row) => row.unanchored === true)
-    .map((row) => ({ highlightId: row._id, quote: row.quote }));
+    .map((row) => ({ highlightId: row.id, quote: row.quote }));
   return pending.length > 0
     ? {
         imageCount: article.imageKeys.length,
@@ -499,7 +499,7 @@ export const applyAnchors = Effect.fnUntraced(function* (
   let rows = yield* loadCardHighlights(ctx, cardId);
   let placedCount = 0;
   for (const { highlightId, ...span } of anchors) {
-    const row = rows.find((candidate) => candidate._id === highlightId);
+    const row = rows.find((candidate) => candidate.id === highlightId);
     if (row?.unanchored !== true) {
       continue;
     }
@@ -507,10 +507,10 @@ export const applyAnchors = Effect.fnUntraced(function* (
       articleKey: textKey,
       capQuote: false,
       card,
-      others: rows.filter((candidate) => candidate._id !== row._id),
+      others: rows.filter((candidate) => candidate.id !== row.id),
       placement: {
         createdAt: row.createdAt,
-        id: row._id,
+        id: row.id,
         note: row.note,
         span,
       },
@@ -522,7 +522,7 @@ export const applyAnchors = Effect.fnUntraced(function* (
     } else {
       const fresh = yield* ctx.docs.get<HighlightDoc>(highlights, placed.id);
       rows = rows.map((candidate) =>
-        candidate._id === placed.id && fresh ? fresh : candidate
+        candidate.id === placed.id && fresh ? fresh : candidate
       );
     }
   }
@@ -534,11 +534,11 @@ export const applyAnchors = Effect.fnUntraced(function* (
 
 export const insertImportedHighlights = Effect.fnUntraced(function* (
   ctx: WriteContext,
-  card: Pick<CardDoc, "_id">,
+  card: Pick<CardDoc, "id">,
   imported: Array<{ note?: string; quote: string }>,
   now = ctx.now
 ): Effect.fn.Return<number> {
-  const existing = yield* loadCardHighlights(ctx, card._id);
+  const existing = yield* loadCardHighlights(ctx, card.id);
   const room = MAX_HIGHLIGHTS_PER_CARD - existing.length;
   let written = 0;
   for (const highlight of imported) {
@@ -555,7 +555,7 @@ export const insertImportedHighlights = Effect.fnUntraced(function* (
       continue;
     }
     yield* ctx.docs.insert(highlights, {
-      cardId: card._id,
+      cardId: card.id,
       quote,
       ...(note ? { note } : {}),
       unanchored: true,
@@ -566,7 +566,7 @@ export const insertImportedHighlights = Effect.fnUntraced(function* (
     written += 1;
   }
   if (written > 0) {
-    const fresh = yield* ctx.docs.get<CardDoc>(cards, card._id);
+    const fresh = yield* ctx.docs.get<CardDoc>(cards, card.id);
     if (fresh) {
       yield* recordCount(ctx, fresh, existing.length + written, now);
     }

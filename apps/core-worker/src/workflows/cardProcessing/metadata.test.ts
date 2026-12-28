@@ -557,7 +557,7 @@ describe("generating metadata", () => {
         const key = Result.getOrThrow(
           rawMetadataKey(
             "",
-            { _id: card._id, userId: USER_ID },
+            { id: card.id, userId: USER_ID },
             "linkCategory",
             digest
           )

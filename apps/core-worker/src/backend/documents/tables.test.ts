@@ -33,7 +33,7 @@ describe("the table map", () => {
       const codec = codecFor(spec);
       const fields = tableFields(table);
       expect(fieldsOf(codec)).toEqual(
-        ["_creationTime", "_id", ...fields.map(({ field }) => field)].sort()
+        ["creationTime", "id", ...fields.map(({ field }) => field)].sort()
       );
       for (const { field, optional } of fields) {
         const column = codec.columns.find((c) => c.field === field);

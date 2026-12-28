@@ -87,7 +87,7 @@ describe("starting a paste", () => {
         expect(started.body).toEqual({ id: expect.any(String) });
         expect(jobs()).toMatchObject([
           {
-            _id: started.body.id,
+            id: started.body.id,
             urls: ["https://a.example.com/one", "https://b.example.com/two"],
             total: 2,
             omittedOverLimit: 0,
@@ -316,9 +316,7 @@ describe("sweeping finished pastes", () => {
           sweepFinishedLinkPastes
         );
         expect(swept).toEqual({ deleted: 3, more: false });
-        expect(jobs().map((row) => row._id)).toEqual(
-          kept.map((row) => row._id)
-        );
+        expect(jobs().map((row) => row.id)).toEqual(kept.map((row) => row.id));
       })
   );
 

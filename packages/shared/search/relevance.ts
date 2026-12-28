@@ -12,10 +12,10 @@ export interface RelevanceScore {
 }
 
 interface RelevanceCard {
-  _id: string;
   aiSummary?: string;
   aiTags?: string[];
   content?: string;
+  id: string;
   metadata?: {
     linkPreview?: { description?: string; status?: string; title?: string };
   };
@@ -52,9 +52,9 @@ export const buildRelevanceCardText = (card: RelevanceCard): string => {
 
 export const currentRelevanceScores = (
   scores: readonly RelevanceScore[] | null | undefined,
-  cards: readonly { _id: string; updatedAt: number }[]
+  cards: readonly { id: string; updatedAt: number }[]
 ): Map<string, number> => {
-  const updatedAt = new Map(cards.map((card) => [card._id, card.updatedAt]));
+  const updatedAt = new Map(cards.map((card) => [card.id, card.updatedAt]));
   const current = new Map<string, number>();
   for (const entry of scores ?? []) {
     if (updatedAt.get(entry.cardId) === entry.cardUpdatedAt) {
@@ -64,12 +64,12 @@ export const currentRelevanceScores = (
   return current;
 };
 
-export const orderByRelevance = <Card extends { _id: string }>(
+export const orderByRelevance = <Card extends { id: string }>(
   cards: readonly Card[],
   scores: ReadonlyMap<string, number>
 ): Card[] =>
   cards
-    .map((card, index) => ({ card, index, score: scores.get(card._id) }))
+    .map((card, index) => ({ card, index, score: scores.get(card.id) }))
     .sort((left, right) => {
       if (left.score !== undefined && right.score !== undefined) {
         return right.score - left.score || left.index - right.index;

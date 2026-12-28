@@ -121,7 +121,7 @@ const cleanUpFolderRuleRuns: VaultSweep = (bg) =>
           (run.status === "running" || run.status === "undoing") &&
           ctx.now - run.updatedAt < FOLDER_RULE_RUN_STALL_MS
         ) {
-          yield* ctx.docs.patch(folderRuleRuns, run._id, {
+          yield* ctx.docs.patch(folderRuleRuns, run.id, {
             expiresAt: ctx.now + FOLDER_RULE_RUN_STALL_MS,
           });
           continue;
@@ -129,13 +129,13 @@ const cleanUpFolderRuleRuns: VaultSweep = (bg) =>
         const changes = yield* vaultRows<{ id: string }>(
           ctx.vault.sql<{
             id: string;
-          }>`SELECT id FROM folder_rule_run_changes WHERE run_id = ${run._id} LIMIT ${FOLDER_RULE_CLEANUP_BATCH_SIZE}`
+          }>`SELECT id FROM folder_rule_run_changes WHERE run_id = ${run.id} LIMIT ${FOLDER_RULE_CLEANUP_BATCH_SIZE}`
         );
         for (const change of changes) {
           yield* ctx.docs.delete(folderRuleRunChanges, change.id);
         }
         if (changes.length < FOLDER_RULE_CLEANUP_BATCH_SIZE) {
-          yield* ctx.docs.delete(folderRuleRuns, run._id);
+          yield* ctx.docs.delete(folderRuleRuns, run.id);
         } else {
           rowsLeft = true;
         }
@@ -243,7 +243,7 @@ const referencedKeys = Effect.fnUntraced(function* (
     add([
       job.sourceKey,
       job.reportKey,
-      ...importStagedPartKeys(userPrefix, job._id, job.stagedItems),
+      ...importStagedPartKeys(userPrefix, job.id, job.stagedItems),
     ]);
   }
   for (const job of yield* ctx.docs.all<Doc<"exportJobs">>(exportJobs)) {

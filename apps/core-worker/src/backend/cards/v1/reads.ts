@@ -383,7 +383,7 @@ const orderedPage = Effect.fnUntraced(function* (
     const found = new Map<string, CardDoc>();
     if (args.options.pinnedOnly && !searches) {
       for (const card of (yield* pinnedPage(ctx, args)).items) {
-        found.set(card._id, card);
+        found.set(card.id, card);
       }
     } else {
       let cursor: string | undefined;
@@ -405,7 +405,7 @@ const orderedPage = Effect.fnUntraced(function* (
           : yield* scannedPage(ctx, pageArgs);
         wordsMatched ??= read.wordsMatched;
         for (const card of read.items) {
-          found.set(card._id, card);
+          found.set(card.id, card);
         }
         cursor = read.pageInfo.hasMore
           ? (read.pageInfo.nextCursor ?? undefined)
@@ -426,7 +426,7 @@ const orderedPage = Effect.fnUntraced(function* (
     const ids = yield* readCache.orderedIds(
       JSON.stringify(["v1", sort, args.folderId ?? null, filters]),
       Effect.gen(function* () {
-        return (yield* order()).map((card) => card._id);
+        return (yield* order()).map((card) => card.id);
       })
     );
     total = ids.length;
@@ -493,7 +493,7 @@ const resolveFolder = Effect.fnUntraced(function* (
     );
   }
   if (folder.kind !== "smart") {
-    return { folderId: folder._id, options };
+    return { folderId: folder.id, options };
   }
   const { folder: _folder, ...query } = call.query;
   const combined = combineSearchQueries(folder.query ?? "", query.q ?? "");
@@ -545,10 +545,10 @@ const cardsById = Effect.fn("v1.listCardsById")(function* (
       ctx.vault,
       cards,
       sql`${whereClause(and(inArray(cards.id, ids), isNull(cards.isDeleted)))}`
-    )).map((card) => [card._id, card])
+    )).map((card) => [card.id, card])
   );
   const ordered = ids.flatMap((id) => {
-    const card = found.get(id as CardDoc["_id"]);
+    const card = found.get(id as CardDoc["id"]);
     return card ? [card] : [];
   });
   const finished = yield* finishedCards(ctx, ordered);
@@ -691,7 +691,7 @@ const searchedCards = Effect.fnUntraced(function* (
   return v1Json(200, {
     items: items.map((card) => {
       const listed = serializeListCard(ctx.env, card, call.url, now, include);
-      const highlightMatch = highlightMatches.get(card._id);
+      const highlightMatch = highlightMatches.get(card.id);
       return highlightMatch ? { ...listed, highlightMatch } : listed;
     }),
     pageInfo: page.pageInfo,
@@ -782,7 +782,7 @@ const listCardChanges = Effect.fn("v1.listCardChanges")(function* (
           );
     for (const card of rows) {
       if (card.isDeleted) {
-        deletedIds.push(card._id);
+        deletedIds.push(card.id);
       } else {
         active.push(card);
       }
@@ -795,8 +795,8 @@ const listCardChanges = Effect.fn("v1.listCardChanges")(function* (
           phase: "cards",
           cursor: encodePageCursor([
             last.updatedAt,
-            last._creationTime,
-            last._id,
+            last.creationTime,
+            last.id,
           ]),
         }),
       });
@@ -828,7 +828,7 @@ const listCardChanges = Effect.fn("v1.listCardChanges")(function* (
           nextCursor: encodeChangesCursor({
             phase: "tombstones",
             after: {
-              creationTime: last._creationTime,
+              creationTime: last.creationTime,
               deletedAt: last.deletedAt,
             },
           }),

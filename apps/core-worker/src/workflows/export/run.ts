@@ -94,8 +94,8 @@ const readArchiveCards = Effect.fn(function* (
   const seen = new Set<string>();
   const add = (cards: readonly ExportableCard[]) => {
     for (const card of cards) {
-      if (!seen.has(card._id)) {
-        seen.add(card._id);
+      if (!seen.has(card.id)) {
+        seen.add(card.id);
         inputs.push({ card, fileKey: card.fileKey });
       }
     }
@@ -132,7 +132,7 @@ const readHighlights = Effect.fn(function* (
       read: number;
     } = yield* call(() =>
       backend.exports().getExportHighlights({
-        cardIds: batch.map((input) => input.card._id as Id<"cards">),
+        cardIds: batch.map((input) => input.card.id as Id<"cards">),
         jobId,
       })
     );
@@ -140,7 +140,7 @@ const readHighlights = Effect.fn(function* (
       result.cards.map((entry) => [entry.cardId, entry.highlights])
     );
     for (const input of batch.slice(0, result.read)) {
-      const highlights = byCard.get(input.card._id);
+      const highlights = byCard.get(input.card.id);
       if (highlights) {
         input.card = { ...input.card, highlights };
       }
@@ -162,8 +162,7 @@ export const buildExportManifest = (args: {
   const serializedCards = inputs.map((input) =>
     serializeCard(input.card, {
       folderNames,
-      includeFile:
-        Boolean(input.fileKey) && !omittedCardIds.has(input.card._id),
+      includeFile: Boolean(input.fileKey) && !omittedCardIds.has(input.card.id),
     })
   );
   const filesIncluded = serializedCards.filter(
@@ -202,7 +201,7 @@ export const buildExportManifest = (args: {
         path: CSV_ENTRY_NAME,
       },
       ...withFiles.map((input) => ({
-        path: buildFilePath(input.card._id, input.card.fileMetadata?.fileName),
+        path: buildFilePath(input.card.id, input.card.fileMetadata?.fileName),
         storageKey: input.fileKey as string,
       })),
     ],
@@ -313,8 +312,8 @@ export const runExport = (
       inputs
         .filter((input) => input.fileKey)
         .map((input) => [
-          buildFilePath(input.card._id, input.card.fileMetadata?.fileName),
-          input.card._id,
+          buildFilePath(input.card.id, input.card.fileMetadata?.fileName),
+          input.card.id,
         ])
     );
     const archiveWithout = (omittedCardIds: ReadonlySet<string>) =>

@@ -13,13 +13,13 @@ const USER_PREFIX = "users/0000abcd/cards";
 const SOURCE_KEY = `${USER_PREFIX}/upload-pending-v2/import-source/source.zip`;
 
 interface Item {
-  _id: string;
   content: string;
   extractedFileKey?: string;
   failureCode?: string;
   failureReason?: string;
   fileName?: string;
   filePath?: string;
+  id: string;
   mimeType?: string;
   sourceIndex: number;
   status: string;
@@ -142,7 +142,7 @@ const stagedBackend = (job: Record<string, unknown> = {}) => {
       if (!items.some((entry) => entry.sourceIndex === item.sourceIndex)) {
         items.push({
           ...item,
-          _id: `item-${String(item.sourceIndex)}`,
+          id: `item-${String(item.sourceIndex)}`,
           status: "failed",
         });
       }
@@ -188,7 +188,7 @@ const stagedBackend = (job: Record<string, unknown> = {}) => {
       if (item.failureCode) {
         items.push({
           ...item,
-          _id: `item-${String(item.sourceIndex)}`,
+          id: `item-${String(item.sourceIndex)}`,
           status: "failed",
         });
         counts.failedCount += 1;
@@ -249,7 +249,7 @@ const writtenParts = (test: ReturnType<typeof setup>) =>
 
 const stageParts = (
   test: ReturnType<typeof setup>,
-  parts: Omit<Item, "_id" | "status">[][]
+  parts: Omit<Item, "id" | "status">[][]
 ) => {
   for (const [index, items] of parts.entries()) {
     test.bucket.objects.set(partKey(index + 1), {

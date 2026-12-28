@@ -58,7 +58,7 @@ describe("the export Workflow's calls", () => {
     () =>
       Effect.gen(function* () {
         yield* start();
-        const jobId = jobs()[0]?._id as string;
+        const jobId = jobs()[0]?.id as string;
         const canceled = yield* asUser(world, "cancelExport", {
           params: { exportId: jobId },
         });
@@ -101,7 +101,7 @@ describe("the export Workflow's calls", () => {
   it.live("a run that died fails its export; failExport ends it as told", () =>
     Effect.gen(function* () {
       yield* start();
-      const jobId = jobs()[0]?._id as string;
+      const jobId = jobs()[0]?.id as string;
       yield* outboxFlush(backgroundFor(world, core));
       yield* call("completeDispatch", {
         instanceId: `export-${jobId}`,
@@ -122,13 +122,11 @@ describe("the export Workflow's calls", () => {
       ]);
       const running = jobs().find((job) => job.status === "running");
       yield* call("failExport", {
-        jobId: running?._id,
+        jobId: running?.id,
         failureClass: "cap_exceeded",
       });
       expect(
-        documents(world, vault.exportJobs).find(
-          (job) => job._id === running?._id
-        )
+        documents(world, vault.exportJobs).find((job) => job.id === running?.id)
       ).toMatchObject({ status: "failed", failureClass: "cap_exceeded" });
     })
   );
@@ -139,7 +137,7 @@ describe("POST /v1/exports", () => {
     Effect.gen(function* () {
       const started = yield* writeV1(world, "startExport");
       expect(started.status).toBe(202);
-      const jobId = jobs()[0]?._id;
+      const jobId = jobs()[0]?.id;
       expect(started.body).toEqual({
         job: {
           id: jobId,
@@ -248,7 +246,7 @@ describe("/v1 exports for a Teak app", () => {
     Effect.gen(function* () {
       const session = testSession(TEAK_USER);
       yield* start();
-      const exportId = jobs()[0]?._id as string;
+      const exportId = jobs()[0]?.id as string;
       const canceled = yield* writeV1(world, "cancelExport", {
         session,
         params: { exportId },

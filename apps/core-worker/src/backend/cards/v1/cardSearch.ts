@@ -128,7 +128,7 @@ export const searchCardsByQuery = Effect.fnUntraced(function* (
       resultFilter: (card, searchableText) => {
         const kept = keep(card, searchableText);
         if (kept && holdsEveryWord(searchableText)) {
-          holdingWords.add(card._id);
+          holdingWords.add(card.id);
         }
         return kept;
       },
@@ -143,20 +143,20 @@ export const searchCardsByQuery = Effect.fnUntraced(function* (
     });
     const wordMatches = searchQuery
       ? new Set(
-          (yield* searchCardsByDocument(ctx, read)).map((card) => card._id)
+          (yield* searchCardsByDocument(ctx, read)).map((card) => card.id)
         )
       : null;
     found.push(
       wordMatches
-        ? imageMatches.filter((card) => wordMatches.has(card._id))
+        ? imageMatches.filter((card) => wordMatches.has(card.id))
         : imageMatches
     );
   }
   const unique = [
-    ...new Map(found.flat().map((card) => [card._id, card] as const)).values(),
+    ...new Map(found.flat().map((card) => [card.id, card] as const)).values(),
   ];
   const hitScanBudget = scanBudget.hitSearchLimit === true;
-  const wordsMatched = unique.some((card) => holdingWords.has(card._id));
+  const wordsMatched = unique.some((card) => holdingWords.has(card.id));
   if (!semantic) {
     return {
       cards: (options.keepSearchOrder ? unique : sortCards(unique, sort)).slice(
@@ -173,12 +173,12 @@ export const searchCardsByQuery = Effect.fnUntraced(function* (
     for (const group of found) {
       const card = group[rank];
       if (card) {
-        keywordOrder.push(card._id);
+        keywordOrder.push(card.id);
       }
     }
   }
   const cardsById = new Map<string, CardDoc>(
-    unique.map((card) => [card._id, card] as const)
+    unique.map((card) => [card.id, card] as const)
   );
   const { matches, minScore } = yield* loadSemanticMatches(
     ctx,
@@ -302,7 +302,7 @@ const searchCardsByExactTag = Effect.fnUntraced(function* (
       (includeHidden || !isCardHidden(card)) &&
       (yield* args.resultFilter(card))
     ) {
-      found.set(card._id, card);
+      found.set(card.id, card);
       if (found.size >= matchLimit) {
         break;
       }
@@ -351,11 +351,7 @@ export const searchCardsByTag = Effect.fnUntraced(function* (
     })
   );
   const sorted = sortCards(
-    [
-      ...new Map(
-        found.flat().map((card) => [card._id, card] as const)
-      ).values(),
-    ],
+    [...new Map(found.flat().map((card) => [card.id, card] as const)).values()],
     sort
   );
   return { cards: sorted.slice(0, limit), hasMore: sorted.length > limit };

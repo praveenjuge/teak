@@ -136,7 +136,7 @@ describe("addOnboardingCards", () => {
       );
       for (const card of cards.values()) {
         expect(card.tags).toEqual([ONBOARDING_TAG]);
-        expect(card.folderIds).toEqual([folders[0]?._id]);
+        expect(card.folderIds).toEqual([folders[0]?.id]);
         expect(card.metadataStatus).toBe("completed");
       }
       const image = cards.get("image");

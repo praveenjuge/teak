@@ -128,7 +128,7 @@ export const CARD_LIBRARY_V1_READS: V1Reads = {
             ALL_INCLUDES
           );
           const listed = preview ? gridPreviewOf(cardList) : cardList;
-          const highlightMatch = highlightMatches.get(card._id);
+          const highlightMatch = highlightMatches.get(card.id);
           return highlightMatch ? { ...listed, highlightMatch } : listed;
         }),
         pageInfo: {

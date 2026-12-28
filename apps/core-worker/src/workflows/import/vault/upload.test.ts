@@ -188,9 +188,9 @@ describe("upload", () => {
           params: { jobId: first },
         }),
       ]);
-      const source = jobs().find((job) => job._id === first)?.sourceKey;
+      const source = jobs().find((job) => job.id === first)?.sourceKey;
       yield* outboxFlush(background());
-      expect(jobs().map((job) => job._id)).toEqual([second]);
+      expect(jobs().map((job) => job.id)).toEqual([second]);
       expect(items()).toEqual([]);
       expect(
         kit.bindings.deletions.flatMap((item) => item.keys).sort()
@@ -208,7 +208,7 @@ describe("upload", () => {
       expect(yield* expireAbandonedImportUploads(background(later))).toBe(1);
       expect(kit.coreCalls.at(-1)).toMatchObject({ op: "abort-multipart" });
       expect(jobs()[0]).toMatchObject({
-        _id: jobId,
+        id: jobId,
         status: "failed",
         failureClass: "upload_expired",
         completedAt: later,

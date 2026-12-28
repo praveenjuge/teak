@@ -93,7 +93,7 @@ const highlightTextOf = Effect.fnUntraced(function* (
           ctx.vault.sql<{
             note: string | null;
             quote: string;
-          }>`SELECT note, quote FROM highlights WHERE card_id = ${card._id} ORDER BY created_at, creation_time LIMIT ${MAX_HIGHLIGHTS_PER_CARD * 2}`
+          }>`SELECT note, quote FROM highlights WHERE card_id = ${card.id} ORDER BY created_at, creation_time LIMIT ${MAX_HIGHLIGHTS_PER_CARD * 2}`
         )
       )
     : undefined;
@@ -106,7 +106,7 @@ const cardGone = Effect.fnUntraced(function* (
   previousCard: CardDoc | undefined
 ) {
   if (existing) {
-    yield* ctx.docs.delete(cardSearchDocuments, existing._id);
+    yield* ctx.docs.delete(cardSearchDocuments, existing.id);
   }
   if (
     !previousCard ||
@@ -175,7 +175,7 @@ export const onCardChanged = Effect.fnUntraced(function* (
     sourceUpdatedAt: card.updatedAt,
     cardCreatedAt: card.createdAt,
     cardSavedAt: card.savedAt,
-    cardCreationTime: card._creationTime,
+    cardCreationTime: card.creationTime,
   };
   if (existing) {
     if (
@@ -191,7 +191,7 @@ export const onCardChanged = Effect.fnUntraced(function* (
       existing.isHidden !== value.isHidden ||
       existing.urlHost !== value.urlHost
     ) {
-      yield* ctx.docs.replace(cardSearchDocuments, existing._id, value);
+      yield* ctx.docs.replace(cardSearchDocuments, existing.id, value);
     }
   } else {
     yield* ctx.docs.insert(cardSearchDocuments, value);

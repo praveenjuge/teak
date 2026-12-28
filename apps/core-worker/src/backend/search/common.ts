@@ -83,7 +83,7 @@ export const loadCardMap = Effect.fnUntraced(function* (
       cards,
       ctx.vault.sql`WHERE id IN ${ctx.vault.sql.in(batch)}`
     )) {
-      byId.set(card._id, card);
+      byId.set(card.id, card);
     }
   }
   return byId;

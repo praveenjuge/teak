@@ -36,8 +36,8 @@ export const savedAtOf = (card: {
 }): number => card.savedAt ?? card.createdAt;
 
 interface SavedCard {
-  _creationTime: number;
   createdAt: number;
+  creationTime: number;
   savedAt?: number;
 }
 
@@ -48,12 +48,12 @@ export const compareCardsBySavedAt = (
 ): number => {
   const byDate =
     savedAtOf(left) - savedAtOf(right) ||
-    left._creationTime - right._creationTime;
+    left.creationTime - right.creationTime;
   return sort === "oldest" ? byDate : -byDate;
 };
 
 export interface OrderedCard extends SavedCard {
-  _id: string;
+  id: string;
   openedAt?: number;
   title: string;
   updatedAt: number;
@@ -74,7 +74,7 @@ const compareNames = (left: string, right: string): number => {
 /** Newest saved first, then ID: every order's last word, so pages never shuffle. */
 const newestFirst = (left: OrderedCard, right: OrderedCard): number =>
   compareCardsBySavedAt(left, right, "newest") ||
-  Number(left._id > right._id) - Number(left._id < right._id);
+  Number(left.id > right.id) - Number(left.id < right.id);
 
 const latestFirst = (left?: number, right?: number): number => {
   if (left === right) {

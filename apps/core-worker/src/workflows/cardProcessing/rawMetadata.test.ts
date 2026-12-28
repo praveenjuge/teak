@@ -5,7 +5,7 @@ import { createMemoryBucket, runStep } from "../../test/cardProcessingKit";
 import { failureText } from "../../test/effects";
 import { hydrateArchivedMetadata, rawMetadataKey } from "./rawMetadata";
 
-const CARD = { _id: "k57card1", userId: "user_1" };
+const CARD = { id: "k57card1", userId: "user_1" };
 
 const archived = Effect.fnUntraced(function* (raw: unknown, keyPrefix = "") {
   const json = JSON.stringify(raw);

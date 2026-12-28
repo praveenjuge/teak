@@ -196,7 +196,7 @@ describe("the day's Revisit deck", () => {
       yield* keep(id);
       expect(notifications).toEqual(["card_opens"]);
       expect(
-        documents(world, vault.cards).find((card) => card._id === id)
+        documents(world, vault.cards).find((card) => card.id === id)
       ).toMatchObject({ revisitedAt: NOON, updatedAt: NOON - 90 * DAY });
     })
   );

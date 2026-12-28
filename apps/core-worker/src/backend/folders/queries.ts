@@ -19,10 +19,10 @@ export interface FolderRules {
 }
 
 export interface FolderSummary {
-  _id: string;
   activeCardCount: number;
   color?: string;
   createdAt: number;
+  id: string;
   kind: FolderDoc["kind"];
   name: string;
   query?: string;
@@ -65,7 +65,7 @@ export const folderSummary = Effect.fnUntraced(function* (
   folder: FolderDoc
 ): Effect.fn.Return<FolderSummary> {
   return {
-    _id: folder._id,
+    id: folder.id,
     name: folder.name,
     ...(folder.color ? { color: folder.color } : {}),
     kind: folder.kind,
@@ -73,7 +73,7 @@ export const folderSummary = Effect.fnUntraced(function* (
       ? { query: folder.query ?? "" }
       : { rules: folderRulesOf(folder) }),
     ...(folder.ruleRunId ? { ruleRunId: folder.ruleRunId } : {}),
-    activeCardCount: yield* readFolderCardCount(ctx, folder._id),
+    activeCardCount: yield* readFolderCardCount(ctx, folder.id),
     createdAt: folder.createdAt,
     updatedAt: folder.updatedAt,
   };
@@ -127,13 +127,13 @@ export const requireOwnFolder = Effect.fnUntraced(function* (
 });
 
 export interface FolderRuleRunSummary {
-  _id: string;
   canUndo: boolean;
   changedCount: number;
   completedAt?: number;
   createdAt: number;
   filedCount: number;
   folderId: string;
+  id: string;
   status: RuleRunDoc["status"];
   taggedCount: number;
 }
@@ -142,7 +142,7 @@ const ruleRunSummary = (
   run: RuleRunDoc,
   now: number
 ): FolderRuleRunSummary => ({
-  _id: run._id,
+  id: run.id,
   folderId: run.folderId,
   status: run.status,
   filedCount: run.filedCount,

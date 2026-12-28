@@ -65,7 +65,7 @@ export const getOrCreateImportFolderIds = Effect.fnUntraced(function* (
       id = null;
       const existing = yield* liveFolderNamed(ctx, nameKey);
       if (existing) {
-        id = existing.kind === "manual" ? existing._id : null;
+        id = existing.kind === "manual" ? existing.id : null;
       } else {
         cache.count ??= (yield* readLiveFolders(ctx)).length;
         if (cache.count < MAX_FOLDERS_PER_USER) {

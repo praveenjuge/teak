@@ -107,7 +107,7 @@ export const similarAnchorSummary = Effect.fnUntraced(function* (
   const [embedding] = yield* vaultRows<{ hash: string | null }>(
     ctx.vault.sql<{
       hash: string | null;
-    }>`SELECT hash FROM card_embeddings WHERE card_id = ${card._id} LIMIT 1`
+    }>`SELECT hash FROM card_embeddings WHERE card_id = ${card.id} LIMIT 1`
   );
   return {
     status:

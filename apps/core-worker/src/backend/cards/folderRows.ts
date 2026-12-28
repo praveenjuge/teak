@@ -62,7 +62,7 @@ export const syncCardFolderRows = Effect.fnUntraced(function* (
   const seen = new Set<string>();
   for (const row of existingRows) {
     if (!(card && wanted.has(row.folderId)) || seen.has(row.folderId)) {
-      yield* ctx.docs.delete(folderCards, row._id);
+      yield* ctx.docs.delete(folderCards, row.id);
       continue;
     }
     seen.add(row.folderId);
@@ -74,7 +74,7 @@ export const syncCardFolderRows = Effect.fnUntraced(function* (
       row.cardCreatedAt !== fields.cardCreatedAt ||
       row.cardSavedAt !== fields.cardSavedAt
     ) {
-      yield* ctx.docs.patch(folderCards, row._id, fields);
+      yield* ctx.docs.patch(folderCards, row.id, fields);
     }
   }
 

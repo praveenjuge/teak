@@ -22,7 +22,7 @@ export type LimitResult =
   | { ok: false; retryAfter: number };
 
 interface BucketRow {
-  _id: string;
+  id: string;
   ts: number;
   value: number;
 }
@@ -101,7 +101,7 @@ export const spendLimit = Effect.fnUntraced(function* (
   );
   if (status.ok) {
     if (existing) {
-      yield* ctx.docs.patch(rateLimits, existing._id, { ts: ctx.now, value });
+      yield* ctx.docs.patch(rateLimits, existing.id, { ts: ctx.now, value });
     } else {
       yield* ctx.docs.insert(rateLimits, { name, key, ts: ctx.now, value });
     }

@@ -131,8 +131,8 @@ export class VaultDocs {
       const id = newDocumentId();
       const row = yield* encode(codec, {
         ...withoutUndefined(fields),
-        _id: id,
-        _creationTime: nextCreationTime(this.now()),
+        id,
+        creationTime: nextCreationTime(this.now()),
       });
       const { sql } = this.db;
       yield* vaultRun(sql`INSERT INTO ${sql(codec.name)} ${sql.insert(row)}`);
@@ -169,8 +169,8 @@ export class VaultDocs {
       }
       yield* this.write(table, id, current, {
         ...value,
-        _id: current._id,
-        _creationTime: current._creationTime,
+        id: current.id,
+        creationTime: current.creationTime,
       });
     });
   }

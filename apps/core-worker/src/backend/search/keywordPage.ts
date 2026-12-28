@@ -219,7 +219,7 @@ export const searchPage = Effect.fn("search.searchPage")(function* (
       const asSaved = (candidate: SearchCandidate) => ({
         createdAt: candidate.savedAt,
         savedAt: candidate.savedAt,
-        _creationTime: candidate.creationTime,
+        creationTime: candidate.creationTime,
       });
       ordered.sort((left, right) =>
         compareCardsBySavedAt(asSaved(left), asSaved(right), sort)
@@ -245,9 +245,9 @@ export const searchPage = Effect.fn("search.searchPage")(function* (
       return imageMatches;
     }
     const wordMatches = new Set(
-      (yield* searchCardsByDocument(ctx, read)).map((card) => card._id)
+      (yield* searchCardsByDocument(ctx, read)).map((card) => card.id)
     );
-    return imageMatches.filter((card) => wordMatches.has(card._id));
+    return imageMatches.filter((card) => wordMatches.has(card.id));
   });
   let searchResults: CardDoc[] = [];
   if (keywordSearch) {
@@ -261,19 +261,19 @@ export const searchPage = Effect.fn("search.searchPage")(function* (
     );
   }
   const uniqueResults = searchResults
-    .filter((card) => matchesFilters(card, searchTexts.get(card._id)))
+    .filter((card) => matchesFilters(card, searchTexts.get(card.id)))
     .slice(0, SEARCH_PAGE_CANDIDATE_LIMIT);
 
   let filteredResults = uniqueResults;
   const matchedByMeaning = new Set<string>();
   const holdsEveryWord = (card: CardDoc) =>
     resolved.matchesWords(
-      searchTexts.get(card._id) ?? buildCardSearchText(card)
+      searchTexts.get(card.id) ?? buildCardSearchText(card)
     );
   const wordsMatched = uniqueResults.some(holdsEveryWord);
   if (ranking) {
     const cardsById = new Map<string, CardDoc>(
-      uniqueResults.map((card) => [card._id, card] as const)
+      uniqueResults.map((card) => [card.id, card] as const)
     );
     const keywordMatches = new Set<string>(cardsById.keys());
     const { matches: semantic, minScore } = yield* loadSemanticMatches(
@@ -295,7 +295,7 @@ export const searchPage = Effect.fn("search.searchPage")(function* (
       }
     }
     filteredResults = fuseRankings(
-      uniqueResults.map((card) => card._id),
+      uniqueResults.map((card) => card.id),
       semantic,
       { mode, limit: SEARCH_PAGE_CANDIDATE_LIMIT, minScore }
     ).flatMap((cardId) => cardsById.get(cardId) ?? []);
@@ -303,7 +303,7 @@ export const searchPage = Effect.fn("search.searchPage")(function* (
 
   let sorted: CardDoc[];
   if (shuffle) {
-    sorted = shuffleBySeed(filteredResults, input.seed, (card) => card._id);
+    sorted = shuffleBySeed(filteredResults, input.seed, (card) => card.id);
   } else if (relevanceText) {
     sorted = args.useRelevanceScores
       ? orderByRelevance(

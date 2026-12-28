@@ -147,7 +147,7 @@ export const consentAuthorization = Effect.fn("auth.consentAuthorization")(
       );
     } else if (now - existing.lastSeenAt >= LAST_SEEN_INTERVAL_MS) {
       yield* asGlobalFailure(
-        sql`UPDATE workos_consents SET last_seen_at = ${now} WHERE id = ${existing._id} AND last_seen_at < ${now}`
+        sql`UPDATE workos_consents SET last_seen_at = ${now} WHERE id = ${existing.id} AND last_seen_at < ${now}`
       );
     }
     return owner;

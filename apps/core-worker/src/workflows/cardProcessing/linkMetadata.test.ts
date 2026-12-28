@@ -302,7 +302,7 @@ describe("link metadata", () => {
             Result.getOrThrow(
               rawMetadataKey(
                 "",
-                { _id: CARD_ID, userId: USER_ID },
+                { id: CARD_ID, userId: USER_ID },
                 "linkPreview",
                 digest
               )

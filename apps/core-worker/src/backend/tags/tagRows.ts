@@ -60,7 +60,7 @@ export const syncCardTagRows = Effect.fnUntraced(function* (
     // (`recentTags`); so is one that goes back to being only Teak's.
     const changedOwner = Boolean(row.label) !== Boolean(wanted.get(row.tag));
     if (!(fields && wanted.has(row.tag)) || kept.has(row.tag) || changedOwner) {
-      yield* ctx.docs.delete(cardSearchTags, row._id);
+      yield* ctx.docs.delete(cardSearchTags, row.id);
       changed = true;
       continue;
     }
@@ -77,7 +77,7 @@ export const syncCardTagRows = Effect.fnUntraced(function* (
     }
     if (Object.keys(patch).length > 0) {
       patch.sourceUpdatedAt = fields.sourceUpdatedAt;
-      yield* ctx.docs.patch(cardSearchTags, row._id, patch);
+      yield* ctx.docs.patch(cardSearchTags, row.id, patch);
       changed = true;
     }
   }

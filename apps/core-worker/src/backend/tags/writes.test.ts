@@ -68,10 +68,10 @@ const start = (
 const nextPass = () => runTasks(world, Date.now() + 60_000);
 
 const card = (id: string) =>
-  documents(world, vault.cards).find((row) => row._id === id);
+  documents(world, vault.cards).find((row) => row.id === id);
 
 const operation = (id: string) =>
-  documents(world, vault.tagOperations).find((row) => row._id === id);
+  documents(world, vault.tagOperations).find((row) => row.id === id);
 
 const summary = () => Effect.runSync(listTagSummary(world.stores)).items;
 
@@ -283,27 +283,27 @@ describe("tag operations", () => {
       const triage = folder({ autoTags: ["later"], hasRules: true });
       yield* world.put("folders", [work, smart, triage]);
       const read = (id: string) =>
-        documents(world, vault.folders).find((row) => row._id === id);
+        documents(world, vault.folders).find((row) => row.id === id);
 
       yield* start("rename", "proj", "project");
       yield* nextPass();
-      expect(read(work._id)).toMatchObject({
+      expect(read(work.id)).toMatchObject({
         autoTags: ["project", "urgent"],
         autoFileQuery: "tag:project type:link",
       });
-      expect(read(work._id)?.updatedAt).toBeGreaterThan(1000);
-      expect(read(smart._id)?.query).toBe(
+      expect(read(work.id)?.updatedAt).toBeGreaterThan(1000);
+      expect(read(smart.id)?.query).toBe(
         "(tag:project OR tag:other) -tag:projector"
       );
 
       yield* start("merge", "urgent", "project");
       yield* nextPass();
-      expect(read(work._id)?.autoTags).toEqual(["project"]);
+      expect(read(work.id)?.autoTags).toEqual(["project"]);
 
       yield* start("delete", "later");
       yield* nextPass();
-      expect(read(triage._id)?.autoTags).toBeUndefined();
-      expect(read(triage._id)?.hasRules).toBeUndefined();
+      expect(read(triage.id)?.autoTags).toBeUndefined();
+      expect(read(triage.id)?.hasRules).toBeUndefined();
     })
   );
 

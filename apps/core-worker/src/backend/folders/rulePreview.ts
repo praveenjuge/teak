@@ -157,7 +157,7 @@ const resolveFolderNames = Effect.fnUntraced(function* (
     if (!folder || folder.kind === "smart") {
       return null;
     }
-    ids.push(folder._id);
+    ids.push(folder.id);
   }
   return ids;
 });

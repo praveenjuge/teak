@@ -85,13 +85,13 @@ const pickCards = Effect.fn("revisit.pickCards")(function* (
       unsigned
     );
     for (const card of read.page) {
-      if (dealt.has(card._id)) {
+      if (dealt.has(card.id)) {
         continue;
       }
       if (isDueRevisit(card, now)) {
-        due.add(card._id);
+        due.add(card.id);
       } else {
-        recent.set(card._id, lastSeenAt(card));
+        recent.set(card.id, lastSeenAt(card));
       }
     }
     cursor = read.isDone ? null : read.continueCursor;
@@ -215,7 +215,7 @@ export const recordCardRevisited: V1Write<"recordCardRevisited"> = Effect.fn(
   const { kept } = call.body;
   const card = yield* loadCard(call);
   yield* inVault(call, (ctx) =>
-    ctx.docs.patch(cards, card._id, {
+    ctx.docs.patch(cards, card.id, {
       revisitedAt: kept ? ctx.now : undefined,
     })
   );

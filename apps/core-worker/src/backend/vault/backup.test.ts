@@ -67,14 +67,14 @@ const setUp = Effect.fnUntraced(function* () {
   put(db, "cards", [first, second]);
   put(db, "cardTextContents", [
     doc("cardTextContents", {
-      cardId: first._id,
+      cardId: first.id,
       kind: "document",
       text: "lighthouse keeper",
     }),
   ]);
   put(db, "cardEmbeddings", [
     doc("cardEmbeddings", {
-      cardId: first._id,
+      cardId: first.id,
       hash: "h1",
       shard: 0,
     }),
@@ -142,7 +142,7 @@ describe("vault backups", () => {
         put(db, "cards", [later]);
         put(db, "cardEmbeddings", [
           doc("cardEmbeddings", {
-            cardId: later._id,
+            cardId: later.id,
             hash: "h2",
             shard: 0,
           }),
@@ -165,10 +165,10 @@ describe("vault backups", () => {
           hash: string | null;
           pending_vector_delete_at: number | null;
         }[];
-        const restoredRow = ledger.find((row) => row.card_id === first._id);
+        const restoredRow = ledger.find((row) => row.card_id === first.id);
         expect(restoredRow?.hash).toBeNull();
         expect(restoredRow?.due_at).toBeNumber();
-        const orphan = ledger.find((row) => row.card_id === later._id);
+        const orphan = ledger.find((row) => row.card_id === later.id);
         expect(orphan?.pending_vector_delete_at).toBeNumber();
       })
   );
@@ -317,9 +317,9 @@ describe("vault backups", () => {
           doc("folderCards", {
             addedAt: 1,
             cardCreatedAt: 1,
-            cardId: first._id,
+            cardId: first.id,
             cardSavedAt: 1,
-            folderId: folder._id,
+            folderId: folder.id,
             type: "text",
           }),
         ]);
@@ -346,8 +346,8 @@ describe("vault backups", () => {
               "count",
             ],
           },
-          ["k1", 1, folder._id, OWNER, 0, 5],
-          ["k2", 1, folder._id, OWNER, 3, -2],
+          ["k1", 1, folder.id, OWNER, 0, 5],
+          ["k2", 1, folder.id, OWNER, 3, -2],
           {
             t: "user_card_usage",
             c: [
@@ -413,7 +413,7 @@ describe("vault backups", () => {
           db.query("SELECT value FROM vault_meta WHERE key = 'locale'").get()
         ).toEqual({ value: "fr" });
         expect(db.query("SELECT folder_id FROM folder_cards").all()).toEqual([
-          { folder_id: folder._id },
+          { folder_id: folder.id },
         ]);
       })
   );

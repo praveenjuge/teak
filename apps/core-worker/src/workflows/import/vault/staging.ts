@@ -93,7 +93,7 @@ const insertFailedItem = (
   ctx.docs.insert(importJobItems, {
     ...item,
     status: "failed",
-    jobId: job._id,
+    jobId: job.id,
     createdAt: ctx.now,
     updatedAt: ctx.now,
   });
@@ -257,7 +257,7 @@ const createImportedCard = Effect.fnUntraced(function* (
   if (item.highlights?.length) {
     yield* insertImportedHighlights(
       ctx,
-      { _id: cardId as Doc<"cards">["_id"] },
+      { id: cardId as Doc<"cards">["id"] },
       item.highlights
     );
   }

@@ -69,12 +69,12 @@ export const reorderPinnedCards = Effect.fnUntraced(function* (
   cardIds: readonly string[]
 ): Effect.fn.Return<CardDoc[], ReadError> {
   const pins = yield* readPinnedCards(ctx);
-  const byId = new Map<string, CardDoc>(pins.map((card) => [card._id, card]));
+  const byId = new Map<string, CardDoc>(pins.map((card) => [card.id, card]));
   const unique = new Set(cardIds);
   if (
     unique.size !== cardIds.length ||
     cardIds.some((id) => !byId.has(id)) ||
-    pins.some((card) => !(isCardHidden(card) || unique.has(card._id as string)))
+    pins.some((card) => !(isCardHidden(card) || unique.has(card.id as string)))
   ) {
     return yield* Effect.fail(
       refuse("INVALID_INPUT", PIN_ERROR_MESSAGES.ORDER_MISMATCH)
@@ -82,13 +82,13 @@ export const reorderPinnedCards = Effect.fnUntraced(function* (
   }
   const order = [
     ...cardIds,
-    ...pins.map((card) => card._id as string).filter((id) => !unique.has(id)),
+    ...pins.map((card) => card.id as string).filter((id) => !unique.has(id)),
   ];
   const ordered: CardDoc[] = [];
   for (const [index, id] of order.entries()) {
     const card = byId.get(id) as CardDoc;
     if (card.pinPosition !== index) {
-      yield* ctx.docs.patch(cards, card._id, {
+      yield* ctx.docs.patch(cards, card.id, {
         pinPosition: index,
         updatedAt: ctx.now,
       });

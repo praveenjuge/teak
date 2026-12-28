@@ -87,11 +87,11 @@ const putCard = Effect.fnUntraced(function* (
     ...fields,
   });
   yield* world.put("cards", [row]);
-  return row._id;
+  return row.id;
 });
 
 const card = (id: string): Record<string, any> | undefined =>
-  documents(world, vault.cards).find((row) => row._id === id);
+  documents(world, vault.cards).find((row) => row.id === id);
 
 const outbox = () => documents(world, vault.workflowDispatches);
 

@@ -69,7 +69,7 @@ const dropImportSession = Effect.fnUntraced(function* (
 ) {
   const session = yield* importSession(ctx, jobId);
   if (session) {
-    yield* ctx.docs.delete(fileUploadSessions, session._id);
+    yield* ctx.docs.delete(fileUploadSessions, session.id);
   }
 });
 
@@ -213,9 +213,9 @@ export const reserveJob = Effect.fnUntraced(function* (
   });
   if (previous && !isActiveImport(previous.status)) {
     yield* insertDispatch(ctx, {
-      key: `importCleanup:${previous._id}`,
+      key: `importCleanup:${previous.id}`,
       kind: CLEANUP_IMPORT_KIND,
-      params: { jobId: previous._id },
+      params: { jobId: previous.id },
     });
   }
   return jobId;
@@ -481,8 +481,8 @@ export const getFailureReportRows = Effect.fnUntraced(function* (
   const page = rows.slice(0, numItems);
   const last = page.at(-1) as ImportItemDoc;
   return nextPage(page, {
-    creationTime: last._creationTime,
-    id: last._id,
+    creationTime: last.creationTime,
+    id: last.id,
     sourceIndex: last.sourceIndex,
   });
 });
@@ -490,7 +490,7 @@ export const getFailureReportRows = Effect.fnUntraced(function* (
 export const findExpiredUploads = (
   ctx: WriteContext,
   limit: number
-): Effect.Effect<{ _id: string; sourceKey: string; uploadId: string }[]> =>
+): Effect.Effect<{ id: string; sourceKey: string; uploadId: string }[]> =>
   ctx.docs
     .all<SessionDoc>(
       fileUploadSessions,
@@ -510,7 +510,7 @@ export const findExpiredUploads = (
               (job.completionClaim?.expiresAt ?? 0) <= ctx.now
               ? [
                   {
-                    _id: job._id,
+                    id: job.id,
                     sourceKey: session.sourceKey,
                     uploadId: session.uploadId,
                   },
@@ -559,13 +559,13 @@ export const queueImportJobObjects = Effect.fnUntraced(function* (
     job.reportKey,
     ...importStagedPartKeys(
       importUserKeyPrefix(ctx.env, ctx.teakUserId),
-      job._id,
+      job.id,
       job.stagedItems
     ),
   ]);
   const unclaimed = (yield* ctx.docs.all<ImportItemDoc>(
     importJobItems,
-    ctx.docs.sql`WHERE job_id = ${job._id}`
+    ctx.docs.sql`WHERE job_id = ${job.id}`
   )).flatMap((item) =>
     item.status !== "created" && item.extractedFileKey
       ? [item.extractedFileKey]

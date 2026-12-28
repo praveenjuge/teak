@@ -13,9 +13,7 @@ export const matchHighlights = Effect.fnUntraced(function* (
   words: string[]
 ): Effect.fn.Return<Map<string, HighlightSearchMatch>> {
   const query = words.join(" ").trim();
-  const ids = items
-    .filter((card) => card.hasHighlights)
-    .map((card) => card._id);
+  const ids = items.filter((card) => card.hasHighlights).map((card) => card.id);
   const matches = new Map<string, HighlightSearchMatch>();
   if (!query || ids.length === 0) {
     return matches;

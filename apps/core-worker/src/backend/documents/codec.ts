@@ -38,16 +38,6 @@ export const tableCodec = (
   { nullable = [] }: { nullable?: readonly string[] } = {}
 ): TableCodec => {
   const { columns, name } = tableConfig(table);
-  const system = "creationTime" in columns;
-  const fieldFor = (key: string) => {
-    if (system && key === "id") {
-      return "_id";
-    }
-    if (system && key === "creationTime") {
-      return "_creationTime";
-    }
-    return key;
-  };
   const codec: Column[] = [];
   for (const [key, column] of Object.entries(columns)) {
     if (LOCAL_COLUMNS.has(key)) {
@@ -55,7 +45,7 @@ export const tableCodec = (
     }
     codec.push({
       column: column.name,
-      field: fieldFor(key),
+      field: key,
       kind: column.kind,
       notNull: column.notNull,
       nullIsValue: nullable.includes(key),

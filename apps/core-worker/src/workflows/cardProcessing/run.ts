@@ -214,7 +214,7 @@ export const processCard = Effect.fn("cardProcessing.run")(function* (
                   type: card.type,
                 }
               : null,
-          creationTime: card._creationTime,
+          creationTime: card.creationTime,
           ...(card.article?.status === "ready" ? { hasArticle: true } : {}),
           ...(card.type === "image" && resolveImageAnalysisKey(card)
             ? { imageReady: true }

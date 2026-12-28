@@ -54,7 +54,7 @@ const linkedCard = Effect.fnUntraced(function* (
     }
   }
   return {
-    id: card._id,
+    id: card.id,
     title: cardDisplayTitle(
       card,
       cardPreviewText(card, (title, id) => titles.get(id) ?? title)
@@ -191,7 +191,7 @@ export const searchCardLinkSuggestions = Effect.fnUntraced(function* (
     includeHidden
   )).filter(
     (card) =>
-      card._id !== args.excludeCardId &&
+      card.id !== args.excludeCardId &&
       !card.isDeleted &&
       (includeHidden || !isCardHidden(card))
   );
@@ -212,7 +212,7 @@ export const getCardBacklinks = Effect.fnUntraced(function* (
   }
   const { backlinks, truncated } = yield* loadBacklinks(
     ctx,
-    card._id,
+    card.id,
     BACKLINK_PANEL_LIMIT,
     titleLookup(ctx)
   );

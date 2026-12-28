@@ -185,7 +185,7 @@ export const resumeImportUpload = Effect.fn("import.resumeUpload")(function* (
   const upload = yield* ctx.writing(
     Effect.fnUntraced(function* (write) {
       const job = yield* findUploadForUser(write);
-      const session = job && (yield* importSession(write, job._id));
+      const session = job && (yield* importSession(write, job.id));
       return job && session ? { job, session } : null;
     })
   );
@@ -217,7 +217,7 @@ export const resumeImportUpload = Effect.fn("import.resumeUpload")(function* (
     uploaded: uploadedParts,
   });
   return {
-    jobId: job._id,
+    jobId: job.id,
     partSize: IMPORT_PART_BYTES,
     uploadedParts,
     parts,

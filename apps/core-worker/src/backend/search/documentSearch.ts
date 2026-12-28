@@ -103,8 +103,8 @@ const keepSearchDocuments = Effect.fnUntraced(function* (
       (args.includeHidden || !isCardHidden(card)) &&
       (!args.resultFilter || args.resultFilter(card, document.searchableText))
     ) {
-      cardsById.set(card._id, card);
-      args.searchTexts?.set(card._id, document.searchableText);
+      cardsById.set(card.id, card);
+      args.searchTexts?.set(card.id, document.searchableText);
     }
   }
   // The 1,024-result cap is checked before probing exhaustion, so a
@@ -139,8 +139,8 @@ export const searchCardsByDocument = Effect.fnUntraced(function* (
       has: (cardId) => found.cardsById.has(cardId),
       wanted: () => found.matchLimit - found.cardsById.size,
       add: (card, searchableText) => {
-        found.cardsById.set(card._id, card);
-        args.searchTexts?.set(card._id, searchableText);
+        found.cardsById.set(card.id, card);
+        args.searchTexts?.set(card.id, searchableText);
       },
     });
   }
@@ -161,8 +161,8 @@ export const searchCandidateOf = (
   searchableText = ""
 ): SearchCandidate => ({
   card,
-  cardId: card._id,
-  creationTime: card._creationTime,
+  cardId: card.id,
+  creationTime: card.creationTime,
   savedAt: cardSavedAt(card),
   searchableText,
 });
@@ -209,7 +209,7 @@ export const searchCandidatesByDocument = Effect.fnUntraced(function* (
       has: (cardId) => found.has(cardId),
       wanted: () => matchLimit - found.size,
       add: (card, searchableText) =>
-        found.set(card._id, searchCandidateOf(card, searchableText)),
+        found.set(card.id, searchCandidateOf(card, searchableText)),
     });
   }
   return Array.from(found.values());
@@ -336,7 +336,7 @@ export const loadSemanticMatches = Effect.fnUntraced(function* (
     : floor;
   for (const { card, match } of kept) {
     if (match.score >= minScore) {
-      cardsById.set(card._id, card);
+      cardsById.set(card.id, card);
     }
   }
   return {
@@ -379,7 +379,7 @@ const addCardsFoundByFileText = Effect.fnUntraced(function* (
       return;
     }
     const card = loaded.get(row.cardId);
-    if (!card || found.has(card._id)) {
+    if (!card || found.has(card.id)) {
       continue;
     }
     const searchableText = buildCardSearchText(card, row.text);

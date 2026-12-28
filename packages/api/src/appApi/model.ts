@@ -59,8 +59,8 @@ const IdOf = <T extends TableName>(table: T) =>
   );
 
 const accountDeletionStates = Schema.Struct({
-  _id: IdOf("accountDeletionStates"),
-  _creationTime: Schema.Number,
+  id: IdOf("accountDeletionStates"),
+  creationTime: Schema.Number,
   workosUserId: Schema.optional(Schema.String),
   generation: Schema.optional(Schema.Number),
   initiationProvider: Schema.optional(Schema.Literal("workos")),
@@ -90,16 +90,16 @@ const accountDeletionStates = Schema.Struct({
 });
 
 const accountStorageObjects = Schema.Struct({
-  _id: IdOf("accountStorageObjects"),
-  _creationTime: Schema.Number,
+  id: IdOf("accountStorageObjects"),
+  creationTime: Schema.Number,
   exportJobId: Schema.optional(IdOf("exportJobs")),
   userId: Schema.String,
   key: Schema.String,
 });
 
 const apiIdempotencyKeys = Schema.Struct({
-  _id: IdOf("apiIdempotencyKeys"),
-  _creationTime: Schema.Number,
+  id: IdOf("apiIdempotencyKeys"),
+  creationTime: Schema.Number,
   leaseToken: Schema.optional(Schema.String),
   expiresAt: Schema.Number,
   userId: Schema.String,
@@ -115,8 +115,8 @@ const apiIdempotencyKeys = Schema.Struct({
 });
 
 const apiKeyAuthCache = Schema.Struct({
-  _id: IdOf("apiKeyAuthCache"),
-  _creationTime: Schema.Number,
+  id: IdOf("apiKeyAuthCache"),
+  creationTime: Schema.Number,
   userId: Schema.String,
   tokenHash: Schema.String,
   keyId: Schema.String,
@@ -125,15 +125,15 @@ const apiKeyAuthCache = Schema.Struct({
 });
 
 const appApiSessions = Schema.Struct({
-  _id: IdOf("appApiSessions"),
-  _creationTime: Schema.Number,
+  id: IdOf("appApiSessions"),
+  creationTime: Schema.Number,
   sessionId: Schema.String,
   firstSeenAt: Schema.Number,
 });
 
 const cardEmbeddings = Schema.Struct({
-  _id: IdOf("cardEmbeddings"),
-  _creationTime: Schema.Number,
+  id: IdOf("cardEmbeddings"),
+  creationTime: Schema.Number,
   attempts: Schema.optional(Schema.Number),
   shard: Schema.optional(Schema.Number),
   namespace: Schema.optional(Schema.String),
@@ -147,16 +147,16 @@ const cardEmbeddings = Schema.Struct({
 });
 
 const cardLinks = Schema.Struct({
-  _id: IdOf("cardLinks"),
-  _creationTime: Schema.Number,
+  id: IdOf("cardLinks"),
+  creationTime: Schema.Number,
   createdAt: Schema.Number,
   fromCardId: IdOf("cards"),
   toCardId: IdOf("cards"),
 });
 
 const cardSearchDocuments = Schema.Struct({
-  _id: IdOf("cardSearchDocuments"),
-  _creationTime: Schema.Number,
+  id: IdOf("cardSearchDocuments"),
+  creationTime: Schema.Number,
   urlHost: Schema.optional(Schema.String),
   isFavorited: Schema.optional(Schema.Boolean),
   isDeleted: Schema.optional(Schema.Boolean),
@@ -182,8 +182,8 @@ const cardSearchDocuments = Schema.Struct({
 });
 
 const cardSearchTags = Schema.Struct({
-  _id: IdOf("cardSearchTags"),
-  _creationTime: Schema.Number,
+  id: IdOf("cardSearchTags"),
+  creationTime: Schema.Number,
   label: Schema.optional(Schema.String),
   isFavorited: Schema.optional(Schema.Boolean),
   isDeleted: Schema.optional(Schema.Boolean),
@@ -206,8 +206,8 @@ const cardSearchTags = Schema.Struct({
 });
 
 const cards = Schema.Struct({
-  _id: IdOf("cards"),
-  _creationTime: Schema.Number,
+  id: IdOf("cards"),
+  creationTime: Schema.Number,
   deletedAt: Schema.optional(Schema.Number),
   url: Schema.optional(Schema.String),
   urlHost: Schema.optional(Schema.String),
@@ -672,8 +672,8 @@ const cards = Schema.Struct({
 });
 
 const cardTextContents = Schema.Struct({
-  _id: IdOf("cardTextContents"),
-  _creationTime: Schema.Number,
+  id: IdOf("cardTextContents"),
+  creationTime: Schema.Number,
   sourceKey: Schema.optional(Schema.String),
   part: Schema.optional(Schema.Number),
   text: Schema.String,
@@ -684,15 +684,15 @@ const cardTextContents = Schema.Struct({
 });
 
 const cardTombstones = Schema.Struct({
-  _id: IdOf("cardTombstones"),
-  _creationTime: Schema.Number,
+  id: IdOf("cardTombstones"),
+  creationTime: Schema.Number,
   deletedAt: Schema.Number,
   cardId: IdOf("cards"),
 });
 
 const devPushLeases = Schema.Struct({
-  _id: IdOf("devPushLeases"),
-  _creationTime: Schema.Number,
+  id: IdOf("devPushLeases"),
+  creationTime: Schema.Number,
   holderId: Schema.optional(Schema.String),
   holderLabel: Schema.optional(Schema.String),
   lastPush: Schema.optional(
@@ -707,8 +707,8 @@ const devPushLeases = Schema.Struct({
 });
 
 const exportJobs = Schema.Struct({
-  _id: IdOf("exportJobs"),
-  _creationTime: Schema.Number,
+  id: IdOf("exportJobs"),
+  creationTime: Schema.Number,
   expiresAt: Schema.optional(Schema.Number),
   completedAt: Schema.optional(Schema.Number),
   startedAt: Schema.optional(Schema.Number),
@@ -744,8 +744,8 @@ const exportJobs = Schema.Struct({
 });
 
 const fileUploadSessions = Schema.Struct({
-  _id: IdOf("fileUploadSessions"),
-  _creationTime: Schema.Number,
+  id: IdOf("fileUploadSessions"),
+  creationTime: Schema.Number,
   teakUserId: Schema.optional(Schema.String),
   identityKey: Schema.optional(Schema.String),
   importJobId: Schema.optional(IdOf("importJobs")),
@@ -772,8 +772,8 @@ const fileUploadSessions = Schema.Struct({
 });
 
 const pendingFileCards = Schema.Struct({
-  _id: IdOf("pendingFileCards"),
-  _creationTime: Schema.Number,
+  id: IdOf("pendingFileCards"),
+  creationTime: Schema.Number,
   sourceKey: Schema.String,
   saveId: Schema.optional(Schema.String),
   fileName: Schema.String,
@@ -793,8 +793,8 @@ const pendingFileCards = Schema.Struct({
 });
 
 const folderCards = Schema.Struct({
-  _id: IdOf("folderCards"),
-  _creationTime: Schema.Number,
+  id: IdOf("folderCards"),
+  creationTime: Schema.Number,
   isDeleted: Schema.optional(Schema.Literal(true)),
   isArchived: Schema.optional(Schema.Literal(true)),
   type: Schema.Literals([
@@ -815,8 +815,8 @@ const folderCards = Schema.Struct({
 });
 
 const folderRuleApplications = Schema.Struct({
-  _id: IdOf("folderRuleApplications"),
-  _creationTime: Schema.Number,
+  id: IdOf("folderRuleApplications"),
+  creationTime: Schema.Number,
   filed: Schema.optional(Schema.Literal(true)),
   cardId: IdOf("cards"),
   folderId: IdOf("folders"),
@@ -824,8 +824,8 @@ const folderRuleApplications = Schema.Struct({
 });
 
 const folderRuleRunChanges = Schema.Struct({
-  _id: IdOf("folderRuleRunChanges"),
-  _creationTime: Schema.Number,
+  id: IdOf("folderRuleRunChanges"),
+  creationTime: Schema.Number,
   filed: Schema.optional(Schema.Literal(true)),
   cardId: IdOf("cards"),
   runId: IdOf("folderRuleRuns"),
@@ -833,8 +833,8 @@ const folderRuleRunChanges = Schema.Struct({
 });
 
 const folderRuleRuns = Schema.Struct({
-  _id: IdOf("folderRuleRuns"),
-  _creationTime: Schema.Number,
+  id: IdOf("folderRuleRuns"),
+  creationTime: Schema.Number,
   completedAt: Schema.optional(Schema.Number),
   cursor: Schema.optional(Schema.String),
   changedCount: Schema.optional(Schema.Number),
@@ -855,8 +855,8 @@ const folderRuleRuns = Schema.Struct({
 });
 
 const folders = Schema.Struct({
-  _id: IdOf("folders"),
-  _creationTime: Schema.Number,
+  id: IdOf("folders"),
+  creationTime: Schema.Number,
   query: Schema.optional(Schema.String),
   color: Schema.optional(
     Schema.Literals([
@@ -885,8 +885,8 @@ const folders = Schema.Struct({
 });
 
 const highlights = Schema.Struct({
-  _id: IdOf("highlights"),
-  _creationTime: Schema.Number,
+  id: IdOf("highlights"),
+  creationTime: Schema.Number,
   prefix: Schema.optional(Schema.String),
   suffix: Schema.optional(Schema.String),
   start: Schema.optional(Schema.Number),
@@ -902,8 +902,8 @@ const highlights = Schema.Struct({
 });
 
 const importJobItems = Schema.Struct({
-  _id: IdOf("importJobItems"),
-  _creationTime: Schema.Number,
+  id: IdOf("importJobItems"),
+  creationTime: Schema.Number,
   url: Schema.optional(Schema.String),
   urlKey: Schema.optional(Schema.String),
   tags: Schema.optional(Schema.Array(Schema.String)),
@@ -968,8 +968,8 @@ const importJobItems = Schema.Struct({
 });
 
 const importJobs = Schema.Struct({
-  _id: IdOf("importJobs"),
-  _creationTime: Schema.Number,
+  id: IdOf("importJobs"),
+  creationTime: Schema.Number,
   completedAt: Schema.optional(Schema.Number),
   sourceEtag: Schema.optional(Schema.String),
   startedAt: Schema.optional(Schema.Number),
@@ -1029,8 +1029,8 @@ const importJobs = Schema.Struct({
 });
 
 const inboundEmailReceipts = Schema.Struct({
-  _id: IdOf("inboundEmailReceipts"),
-  _creationTime: Schema.Number,
+  id: IdOf("inboundEmailReceipts"),
+  creationTime: Schema.Number,
   pendingAttachments: Schema.optional(
     Schema.Array(
       Schema.Struct({
@@ -1053,8 +1053,8 @@ const inboundEmailReceipts = Schema.Struct({
 });
 
 const inboundEmailSettings = Schema.Struct({
-  _id: IdOf("inboundEmailSettings"),
-  _creationTime: Schema.Number,
+  id: IdOf("inboundEmailSettings"),
+  creationTime: Schema.Number,
   lastReceivedAt: Schema.optional(Schema.Number),
   userId: Schema.String,
   updatedAt: Schema.Number,
@@ -1063,8 +1063,8 @@ const inboundEmailSettings = Schema.Struct({
 });
 
 const linkChecks = Schema.Struct({
-  _id: IdOf("linkChecks"),
-  _creationTime: Schema.Number,
+  id: IdOf("linkChecks"),
+  creationTime: Schema.Number,
   outcome: Schema.optional(Schema.Literals(["alive", "dead"])),
   httpStatus: Schema.optional(Schema.Number),
   reason: Schema.optional(Schema.String),
@@ -1075,8 +1075,8 @@ const linkChecks = Schema.Struct({
 });
 
 const linkedPdfs = Schema.Struct({
-  _id: IdOf("linkedPdfs"),
-  _creationTime: Schema.Number,
+  id: IdOf("linkedPdfs"),
+  creationTime: Schema.Number,
   cardId: Schema.optional(IdOf("cards")),
   fileKey: Schema.String,
   status: Schema.Literals(["pending", "failed", "done"]),
@@ -1088,8 +1088,8 @@ const linkedPdfs = Schema.Struct({
 });
 
 const linkPasteJobs = Schema.Struct({
-  _id: IdOf("linkPasteJobs"),
-  _creationTime: Schema.Number,
+  id: IdOf("linkPasteJobs"),
+  creationTime: Schema.Number,
   finishedAt: Schema.optional(Schema.Number),
   status: Schema.Literals(["failed", "done", "running", "stopped_at_limit"]),
   updatedAt: Schema.Number,
@@ -1107,8 +1107,8 @@ const linkPasteJobs = Schema.Struct({
 });
 
 const operationalRetentionStates = Schema.Struct({
-  _id: IdOf("operationalRetentionStates"),
-  _creationTime: Schema.Number,
+  id: IdOf("operationalRetentionStates"),
+  creationTime: Schema.Number,
   updatedAt: Schema.Number,
   kind: Schema.Literal("idempotency"),
   cursor: Schema.Union([Schema.String, Schema.Null]),
@@ -1116,8 +1116,8 @@ const operationalRetentionStates = Schema.Struct({
 });
 
 const searchRelevanceResults = Schema.Struct({
-  _id: IdOf("searchRelevanceResults"),
-  _creationTime: Schema.Number,
+  id: IdOf("searchRelevanceResults"),
+  creationTime: Schema.Number,
   expiresAt: Schema.Number,
   createdAt: Schema.Number,
   key: Schema.String,
@@ -1131,8 +1131,8 @@ const searchRelevanceResults = Schema.Struct({
 });
 
 const semanticSearchResults = Schema.Struct({
-  _id: IdOf("semanticSearchResults"),
-  _creationTime: Schema.Number,
+  id: IdOf("semanticSearchResults"),
+  creationTime: Schema.Number,
   status: Schema.optional(Schema.Literal("pending")),
   expiresAt: Schema.Number,
   createdAt: Schema.Number,
@@ -1146,16 +1146,16 @@ const semanticSearchResults = Schema.Struct({
 });
 
 const sweepCursors = Schema.Struct({
-  _id: IdOf("sweepCursors"),
-  _creationTime: Schema.Number,
+  id: IdOf("sweepCursors"),
+  creationTime: Schema.Number,
   name: Schema.Literal("vectorLedger"),
   updatedAt: Schema.Number,
   cursor: Schema.Union([Schema.String, Schema.Null]),
 });
 
 const tagOperations = Schema.Struct({
-  _id: IdOf("tagOperations"),
-  _creationTime: Schema.Number,
+  id: IdOf("tagOperations"),
+  creationTime: Schema.Number,
   completedAt: Schema.optional(Schema.Number),
   error: Schema.optional(Schema.String),
   cursor: Schema.optional(Schema.String),
@@ -1173,8 +1173,8 @@ const tagOperations = Schema.Struct({
 });
 
 const users = Schema.Struct({
-  _id: IdOf("users"),
-  _creationTime: Schema.Number,
+  id: IdOf("users"),
+  creationTime: Schema.Number,
   identityOrigin: Schema.optional(Schema.Literal("workos")),
   workosUserId: Schema.optional(Schema.String),
   workosDeletedAt: Schema.optional(Schema.Number),
@@ -1187,8 +1187,8 @@ const users = Schema.Struct({
 });
 
 const workflowDispatches = Schema.Struct({
-  _id: IdOf("workflowDispatches"),
-  _creationTime: Schema.Number,
+  id: IdOf("workflowDispatches"),
+  creationTime: Schema.Number,
   keys: Schema.optional(Schema.Array(Schema.String)),
   error: Schema.optional(Schema.String),
   cardId: Schema.optional(IdOf("cards")),
@@ -1252,8 +1252,8 @@ const workflowDispatches = Schema.Struct({
 });
 
 const workosConsents = Schema.Struct({
-  _id: IdOf("workosConsents"),
-  _creationTime: Schema.Number,
+  id: IdOf("workosConsents"),
+  creationTime: Schema.Number,
   revokedAt: Schema.optional(Schema.Number),
   disconnectCompletedAt: Schema.optional(Schema.Number),
   workosUserId: Schema.String,

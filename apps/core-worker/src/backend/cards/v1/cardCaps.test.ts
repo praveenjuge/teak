@@ -26,13 +26,13 @@ const card = (fields: Record<string, unknown>) => {
 
 const searchDocument = (of: ReturnType<typeof card>) =>
   doc("cardSearchDocuments", {
-    cardId: of._id,
+    cardId: of.id,
     searchableText: of.content,
     type: of.type,
     sourceUpdatedAt: of.updatedAt,
     cardCreatedAt: of.createdAt,
     cardSavedAt: of.savedAt,
-    cardCreationTime: of._creationTime,
+    cardCreationTime: of.creationTime,
   });
 
 const folder = doc("folders", {
@@ -43,7 +43,7 @@ const folder = doc("folders", {
   updatedAt: 1,
 });
 // Oldest first: three images, then 120 newer links, all in the folder.
-const inFolder = { folderIds: [folder._id] };
+const inFolder = { folderIds: [folder.id] };
 const images = [1, 2, 3].map(() =>
   card({ type: "image", content: "photo", ...inFolder })
 );
@@ -66,8 +66,8 @@ beforeAll(() =>
         "folderCards",
         [...images, ...links].map((entry) =>
           doc("folderCards", {
-            folderId: folder._id,
-            cardId: entry._id,
+            folderId: folder.id,
+            cardId: entry.id,
             type: entry.type,
             cardCreatedAt: entry.createdAt,
             cardSavedAt: entry.savedAt,
@@ -111,7 +111,7 @@ const listCards = Effect.fnUntraced(function* (query: string) {
 });
 
 const ids = (items: { id: string }[]) => items.map((item) => item.id);
-const imageIds = images.map((entry) => entry._id).reverse();
+const imageIds = images.map((entry) => entry.id).reverse();
 
 const TOO_BROAD = {
   code: "INVALID_INPUT",
@@ -245,8 +245,8 @@ describe("a listing's words read file text", () => {
       );
       const found = ids(answer.body.items);
       expect(found).toHaveLength(100);
-      expect(found).not.toContain(first._id);
-      expect(found).not.toContain(second._id);
+      expect(found).not.toContain(first.id);
+      expect(found).not.toContain(second.id);
     })
   );
 });

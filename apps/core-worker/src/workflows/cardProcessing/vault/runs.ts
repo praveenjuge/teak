@@ -48,7 +48,7 @@ const previousSentInstances = Effect.fnUntraced(function* (
   ))
     .filter(
       (other) =>
-        other._id !== row._id &&
+        other.id !== row.id &&
         other.state === "sent" &&
         other.instanceId !== undefined
     )
@@ -70,17 +70,17 @@ const takeSnapshotWaitingAfterRun = Effect.fnUntraced(function* (
   }
   if (
     paramsOf(row).archiveOnly === true &&
-    (card.pendingPageSnapshotAt ?? 0) <= (row.sentAt ?? row._creationTime)
+    (card.pendingPageSnapshotAt ?? 0) <= (row.sentAt ?? row.creationTime)
   ) {
     return null;
   }
-  yield* patchCard(ctx, card._id, {
+  yield* patchCard(ctx, card.id, {
     processingStatus: mergeProcessingStages(card.processingStatus, {
       archive: stagePending(),
       article: stagePending(),
     }),
   });
-  return card._id;
+  return card.id;
 });
 
 const failCardRun = Effect.fnUntraced(function* (
@@ -106,7 +106,7 @@ const failCardRun = Effect.fnUntraced(function* (
   yield* markUnfinishedCardStagesFailed(
     ctx,
     {
-      cardId: card._id,
+      cardId: card.id,
       stages: [
         ...CARD_RUN_STAGES,
         ...(archiveSeparately ? [] : (["archive"] as const)),
@@ -118,7 +118,7 @@ const failCardRun = Effect.fnUntraced(function* (
     error
   );
   if (archiveSeparately || articleSeparately) {
-    yield* queueCardProcessing(ctx, card._id, {
+    yield* queueCardProcessing(ctx, card.id, {
       ...(archiveSeparately ? { archiveOnly: true } : { articleOnly: true }),
       ...(refresh ? { refresh: true } : {}),
     });
@@ -144,7 +144,7 @@ const fileCardWithoutAiTags = Effect.fnUntraced(function* (
   }
   const metadata = card.processingStatus?.metadata?.status;
   if (metadata !== "pending" && metadata !== "in_progress") {
-    yield* applyAutoFileRulesToCard(ctx, card._id);
+    yield* applyAutoFileRulesToCard(ctx, card.id);
   }
 });
 
@@ -171,7 +171,7 @@ registerDispatchKind("cardProcessing", {
       return { skip: FILE_UNREADABLE };
     }
     if (row.reset) {
-      yield* initializeCardProcessingState(ctx, card._id, {
+      yield* initializeCardProcessingState(ctx, card.id, {
         refresh: paramsOf(row).refresh === true,
       });
     }

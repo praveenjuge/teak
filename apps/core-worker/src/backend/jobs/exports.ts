@@ -26,7 +26,7 @@ const isExpired = (expiresAt: number | undefined, now: number) =>
 /** `summarizeJob`, without the fields a job doesn't have. */
 export const summarizeJob = (job: ExportJobDoc, now: number) => {
   const summary = {
-    id: job._id,
+    id: job.id,
     status: job.status,
     cardCount: job.cardCount,
     filesIncluded: job.filesIncluded,

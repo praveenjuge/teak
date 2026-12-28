@@ -114,7 +114,7 @@ describe("the Workflow's vault calls", () => {
         expect(second.page[0]).toMatchObject({
           content: "Item 4",
           failureReason: "Bad link",
-          _id: expect.any(String),
+          id: expect.any(String),
         });
       })
   );

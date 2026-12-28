@@ -152,7 +152,7 @@ const ensureFolder = Effect.fnUntraced(function* (
   );
   if (existing) {
     return existing.kind === "manual" && existing.deletingAt === undefined
-      ? existing._id
+      ? existing.id
       : null;
   }
   const folderId = yield* insertFolder(
@@ -257,7 +257,7 @@ const extractDocumentText = Effect.fn("onboarding.extractDocumentText")(
           parseFilesKeyPrefix(bg.env.R2_KEY_PREFIX),
           bg.teakUserId
         ),
-        card._id,
+        card.id,
         yield* sha256Hex(text)
       );
       if (card.documentTextKey !== key) {
@@ -269,7 +269,7 @@ const extractDocumentText = Effect.fn("onboarding.extractDocumentText")(
       }
       yield* bg.writing((ctx) =>
         saveDocumentText(ctx, {
-          cardId: card._id,
+          cardId: card.id,
           key,
           text: searchPrefix(text),
           charCount: codePointLength(text),

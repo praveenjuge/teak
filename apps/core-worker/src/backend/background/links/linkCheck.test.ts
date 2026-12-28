@@ -121,7 +121,7 @@ const linkCard = Effect.fnUntraced(function* (
     ...fields,
   });
   yield* world.put("cards", [card]);
-  return card._id;
+  return card.id;
 });
 
 const checkRow = (cardId: string, fields: Record<string, unknown>) =>
@@ -294,7 +294,7 @@ describe("where opening a link goes", () => {
               },
               Effect.fnUntraced(function* (ctx) {
                 const [row] = rows();
-                yield* ctx.docs.patch(vault.linkChecks, row?._id as string, {
+                yield* ctx.docs.patch(vault.linkChecks, row?.id as string, {
                   outcome: "dead",
                   reason: "http_404",
                   httpStatus: 404,
@@ -407,7 +407,7 @@ const sweep = () =>
   );
 
 const cardOf = (cardId: string) =>
-  documents(world, vault.cards).find((card) => card._id === cardId);
+  documents(world, vault.cards).find((card) => card.id === cardId);
 
 const gone: FilesLinkCheckResult = {
   outcome: "dead",

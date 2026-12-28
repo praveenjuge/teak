@@ -39,7 +39,7 @@ const recordCardTombstone = Effect.fnUntraced(function* (
       .sql`WHERE deleted_at < ${ctx.now - CARD_TOMBSTONE_RETENTION_MS} ORDER BY deleted_at, creation_time LIMIT ${PRUNE_ON_WRITE_LIMIT}`
   );
   for (const row of expired) {
-    yield* ctx.docs.delete(cardTombstones, row._id);
+    yield* ctx.docs.delete(cardTombstones, row.id);
   }
 });
 
@@ -53,7 +53,7 @@ const deleteCardFolderRuleRows = Effect.fnUntraced(function* (
       .sql`WHERE card_id = ${cardId} ORDER BY folder_id, creation_time LIMIT ${FOLDER_RULE_CLEANUP_BATCH_SIZE + 1}`
   );
   for (const row of applications.slice(0, FOLDER_RULE_CLEANUP_BATCH_SIZE)) {
-    yield* ctx.docs.delete(folderRuleApplications, row._id);
+    yield* ctx.docs.delete(folderRuleApplications, row.id);
   }
   const changes = yield* ctx.docs.all<Doc<"folderRuleRunChanges">>(
     folderRuleRunChanges,
@@ -61,7 +61,7 @@ const deleteCardFolderRuleRows = Effect.fnUntraced(function* (
       .sql`WHERE card_id = ${cardId} ORDER BY creation_time LIMIT ${FOLDER_RULE_CLEANUP_BATCH_SIZE + 1}`
   );
   for (const row of changes.slice(0, FOLDER_RULE_CLEANUP_BATCH_SIZE)) {
-    yield* ctx.docs.delete(folderRuleRunChanges, row._id);
+    yield* ctx.docs.delete(folderRuleRunChanges, row.id);
   }
   if (
     applications.length > FOLDER_RULE_CLEANUP_BATCH_SIZE ||
@@ -123,10 +123,10 @@ const deleteCardForever = Effect.fnUntraced(function* (
   ctx: WriteContext,
   card: CardDoc
 ) {
-  yield* ctx.docs.delete(cards, card._id);
-  yield* deleteCardFolderRuleRows(ctx, card._id);
-  yield* recordCardTombstone(ctx, card._id);
-  yield* onCardChanged(ctx, card._id, card);
+  yield* ctx.docs.delete(cards, card.id);
+  yield* deleteCardFolderRuleRows(ctx, card.id);
+  yield* recordCardTombstone(ctx, card.id);
+  yield* onCardChanged(ctx, card.id, card);
   yield* queueObjectDeletion(ctx, cardStorageObjectKeys(card));
 });
 

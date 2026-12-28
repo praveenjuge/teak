@@ -61,14 +61,14 @@ const trashed = card({ content: "Citrus in the bin", isDeleted: true });
 
 const highlight = (fields: Record<string, unknown>) =>
   doc("highlights", {
-    cardId: linked._id,
+    cardId: linked.id,
     source: "reader",
     updatedAt: 1,
     ...fields,
   });
 
 const run = doc("folderRuleRuns", {
-  folderId: archive._id,
+  folderId: archive.id,
   status: "done",
   phase: "file",
   filedCount: 2,
@@ -81,7 +81,7 @@ const run = doc("folderRuleRuns", {
 
 const tagRow = (tag: string, fields: Record<string, unknown> = {}) =>
   doc("cardSearchTags", {
-    cardId: citrus._id,
+    cardId: citrus.id,
     tag,
     type: "text",
     cardCreatedAt: 1,
@@ -105,7 +105,7 @@ beforeAll(() =>
       yield* world.put("folderRuleRuns", [run]);
       yield* world.put("cardSearchTags", [
         tagRow("design"),
-        tagRow("design", { cardId: linked._id }),
+        tagRow("design", { cardId: linked.id }),
         tagRow("art"),
         tagRow("old", { isArchived: true }),
       ]);
@@ -117,7 +117,7 @@ describe("folders", () => {
   it.live("a folder being deleted reads as missing", () =>
     Effect.gen(function* () {
       const answer = yield* callV1(world, "getFolder", {
-        folderId: leaving._id,
+        folderId: leaving.id,
       });
       expect(answer).toEqual({
         status: 404,
@@ -247,13 +247,13 @@ describe("tags", () => {
     Effect.gen(function* () {
       const local = yield* scenario();
       yield* local.put("cardSearchTags", [
-        tagRow("later", { label: "Later", _creationTime: 1 }),
-        tagRow("design", { label: "design", _creationTime: 2 }),
-        tagRow("ai-only", { _creationTime: 9 }),
-        tagRow("trashed", { label: "x", _creationTime: 9, isDeleted: true }),
-        tagRow("later", { label: "LATER", _creationTime: 3 }),
+        tagRow("later", { label: "Later", creationTime: 1 }),
+        tagRow("design", { label: "design", creationTime: 2 }),
+        tagRow("ai-only", { creationTime: 9 }),
+        tagRow("trashed", { label: "x", creationTime: 9, isDeleted: true }),
+        tagRow("later", { label: "LATER", creationTime: 3 }),
         ...Array.from({ length: 25 }, (_, index) =>
-          tagRow(`old${index}`, { label: `old${index}`, _creationTime: 0 })
+          tagRow(`old${index}`, { label: `old${index}`, creationTime: 0 })
         ),
       ]);
       const { recent } = yield* listTags(local.stores);
@@ -297,12 +297,12 @@ describe("tags", () => {
       yield* local.put("tagOperations", [older, newer]);
       const latest = (yield* asUser(local, "getLatestTagOperation")).body
         .operation;
-      expect(latest.id).toBe(newer._id);
+      expect(latest.id).toBe(newer.id);
       const v1 = yield* callV1(local, "getTagOperation", {
-        operationId: older._id,
+        operationId: older.id,
       });
       expect(v1.body).toMatchObject({
-        id: older._id,
+        id: older.id,
         to: "b",
         error: null,
         completedAt: null,

@@ -107,7 +107,7 @@ export const completeEmailAttachment = Effect.fnUntraced(function* (
     ...rest
   } = attachments[position] as PendingAttachment;
   next[position] = { ...rest, cardId: cardId as never, state: "done" };
-  yield* ctx.docs.patch(inboundEmailReceipts, receipt._id, {
+  yield* ctx.docs.patch(inboundEmailReceipts, receipt.id, {
     cardIds: [...receipt.cardIds, cardId],
     pendingAttachments: next,
   });
@@ -119,7 +119,7 @@ const updateAttachment = Effect.fnUntraced(function* (
   index: number,
   change: Partial<PendingAttachment>
 ) {
-  yield* ctx.docs.patch(inboundEmailReceipts, receipt._id, {
+  yield* ctx.docs.patch(inboundEmailReceipts, receipt.id, {
     pendingAttachments: (receipt.pendingAttachments ?? []).map((attachment) =>
       attachment.index === index
         ? (Object.fromEntries(
@@ -186,7 +186,7 @@ export const claimEmailAttachment = Effect.fnUntraced(function* (
     claimToken: token,
     fileName: attachment.fileName,
     mimeType: attachment.mimeType,
-    receiptId: receipt._id,
+    receiptId: receipt.id,
     size: attachment.size,
     status: "claimed",
     userId: ctx.teakUserId,

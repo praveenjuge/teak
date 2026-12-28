@@ -7,7 +7,7 @@ import { listCardHighlights } from "./queries";
 // them, with the public API's serializers (`publicApi/http/serializers.ts`).
 
 export const serializeHighlight = (highlight: {
-  _id: string;
+  id: string;
   articleKey?: string;
   cardId: string;
   createdAt: number;
@@ -26,7 +26,7 @@ export const serializeHighlight = (highlight: {
   cardId: highlight.cardId,
   createdAt: highlight.createdAt,
   end: highlight.end ?? null,
-  id: highlight._id,
+  id: highlight.id,
   note: highlight.note ?? null,
   prefix: highlight.prefix ?? null,
   quote: highlight.quote,

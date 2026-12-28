@@ -287,7 +287,7 @@ export const relevanceScores = Effect.fn("relevanceScores")(function* (
   const userId = ctx.teakUserId ?? "";
   const cached = yield* cachedRelevanceScores(ctx, text);
   const current = currentRelevanceScores(cached, list);
-  const missing = list.filter((card) => !current.has(card._id));
+  const missing = list.filter((card) => !current.has(card.id));
   if (missing.length === 0) {
     return answer({ outcome: "ok", scores: cached });
   }
@@ -303,7 +303,7 @@ export const relevanceScores = Effect.fn("relevanceScores")(function* (
         aiUsage: { userId },
         query: text,
         cards: missing.map((card) => ({
-          id: card._id,
+          id: card.id,
           text: buildRelevanceCardText(card),
         })),
       }),
@@ -313,7 +313,7 @@ export const relevanceScores = Effect.fn("relevanceScores")(function* (
       (data) =>
         readRelevanceResult(
           data,
-          missing.map((card) => card._id)
+          missing.map((card) => card.id)
         )?.scores ?? null
     ),
     Effect.catch((failed) =>
@@ -328,11 +328,11 @@ export const relevanceScores = Effect.fn("relevanceScores")(function* (
   if (!scored) {
     return answer({ outcome: "unavailable", scores: cached });
   }
-  const updatedAt = new Map(missing.map((card) => [card._id, card.updatedAt]));
+  const updatedAt = new Map(missing.map((card) => [card.id, card.updatedAt]));
   const fresh = scored.map(({ id, score }) => ({
-    cardId: id as CardDoc["_id"],
+    cardId: id as CardDoc["id"],
     score,
-    cardUpdatedAt: updatedAt.get(id as CardDoc["_id"]) ?? 0,
+    cardUpdatedAt: updatedAt.get(id as CardDoc["id"]) ?? 0,
   }));
   if (cache) {
     const searchKey = yield* Effect.promise(() => relevanceSearchKey(text));

@@ -82,7 +82,7 @@ const createFolder = Effect.fnUntraced(function* (
 });
 
 const card = (id: string): Record<string, any> | undefined =>
-  documents(world, vault.cards).find((row) => row._id === id);
+  documents(world, vault.cards).find((row) => row.id === id);
 
 const runs = (id: string) =>
   documents(world, vault.workflowDispatches).filter(
@@ -143,7 +143,7 @@ describe("a card's run", () => {
           }),
         ];
         yield* world.put("cards", [row]);
-        const id = row._id;
+        const id = row.id;
         const refresh = yield* app("refreshCard", { params: { cardId: id } });
         expect(refresh.body).toMatchObject({ cardId: id });
         expect(runs(id)).toMatchObject([
@@ -320,16 +320,16 @@ describe("Refresh details' media links", () => {
             params: { cardId },
             body: { key, ...(rendition ? { rendition } : {}) },
           });
-        const signed = yield* refresh(own._id, thumbnail);
+        const signed = yield* refresh(own.id, thumbnail);
         expect(signed.status).toBe(200);
         expect(signed.body.url).toStartWith(
           `${world.env.FILES_BASE}/${thumbnail}`
         );
-        const grid = yield* refresh(own._id, thumbnail, "grid");
+        const grid = yield* refresh(own.id, thumbnail, "grid");
         expect(grid.body.url).toContain("/grid/");
-        expect(
-          (yield* refresh(own._id, `${PREFIX}/k1/other.webp`)).status
-        ).toBe(404);
+        expect((yield* refresh(own.id, `${PREFIX}/k1/other.webp`)).status).toBe(
+          404
+        );
       })
   );
 });
@@ -348,7 +348,7 @@ describe("the AI backfill", () => {
       ...fields,
     });
     yield* world.put("cards", [row]);
-    return row._id;
+    return row.id;
   });
 
   it.live("queues an AI-only run for each card AI never reached", () =>

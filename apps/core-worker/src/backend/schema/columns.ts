@@ -4,7 +4,8 @@ import { integer, jsonText, real, text } from "./table";
 // keys are the document's field names, so the codec (src/backend/documents/codec.ts)
 // turns a document into a row and back from the schema alone:
 //
-// - `id` and `creationTime` are the document's `_id` and `_creationTime`.
+// - `id` and `creationTime` are on every document; the time orders rows made
+//   in the same millisecond, so it isn't a card's `createdAt`.
 // - A string, number or boolean field is its own column; a missing optional
 //   field is NULL.
 // - An object, array or untyped field is JSON text; NULL is a missing field

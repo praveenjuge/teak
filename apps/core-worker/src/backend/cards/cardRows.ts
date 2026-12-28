@@ -28,8 +28,8 @@ const rowsWhere = <D>(
   table: AnyTable,
   where: Fragment,
   limit: number
-): Effect.Effect<(D & { _id: string })[]> =>
-  ctx.docs.all<D & { _id: string }>(
+): Effect.Effect<(D & { id: string })[]> =>
+  ctx.docs.all<D & { id: string }>(
     table,
     ctx.docs.sql`WHERE ${where} ORDER BY creation_time LIMIT ${limit}`
   );
@@ -38,7 +38,7 @@ const uniqueRow = Effect.fnUntraced(function* <D>(
   ctx: WriteContext,
   table: AnyTable,
   where: Fragment
-): Effect.fn.Return<(D & { _id: string }) | null> {
+): Effect.fn.Return<(D & { id: string }) | null> {
   const rows = yield* rowsWhere<D>(ctx, table, where, 2);
   if (rows.length > 1) {
     return yield* Effect.die(
@@ -58,7 +58,7 @@ export const deleteCardTextRows = Effect.fnUntraced(function* (
     ctx.docs.sql`card_id = ${cardId}`,
     MAX_TEXT_ROWS_PER_CARD
   )) {
-    yield* ctx.docs.delete(cardTextContents, row._id);
+    yield* ctx.docs.delete(cardTextContents, row.id);
   }
 });
 
@@ -73,7 +73,7 @@ export const deleteArticleTextRow = Effect.fnUntraced(function* (
     MAX_TEXT_ROWS_PER_CARD
   )).find((text) => text.kind === "article");
   if (row) {
-    yield* ctx.docs.delete(cardTextContents, row._id);
+    yield* ctx.docs.delete(cardTextContents, row.id);
   }
 });
 
@@ -87,7 +87,7 @@ export const deleteLinkCheckRows = Effect.fnUntraced(function* (
     ctx.docs.sql`card_id = ${cardId}`
   );
   if (row) {
-    yield* ctx.docs.delete(linkChecks, row._id);
+    yield* ctx.docs.delete(linkChecks, row.id);
   }
 });
 
@@ -106,7 +106,7 @@ export const deleteLinkedPdfRowsAsLink = Effect.fnUntraced(function* (
   if (row.status !== "done") {
     yield* queueObjectDeletion(ctx, row.fileKey);
   }
-  yield* ctx.docs.delete(linkedPdfs, row._id);
+  yield* ctx.docs.delete(linkedPdfs, row.id);
 });
 
 export const deleteLinkedPdfRowsAsDocument = Effect.fnUntraced(function* (
@@ -119,7 +119,7 @@ export const deleteLinkedPdfRowsAsDocument = Effect.fnUntraced(function* (
     ctx.docs.sql`card_id = ${cardId}`
   );
   if (row) {
-    yield* ctx.docs.delete(linkedPdfs, row._id);
+    yield* ctx.docs.delete(linkedPdfs, row.id);
   }
 });
 
@@ -132,7 +132,7 @@ export const deleteCardHighlightRows = Effect.fnUntraced(function* (
     ctx.docs
       .sql`WHERE card_id = ${cardId} ORDER BY created_at, creation_time LIMIT ${MAX_HIGHLIGHTS_PER_CARD * 2}`
   )) {
-    yield* ctx.docs.delete(highlights, row._id);
+    yield* ctx.docs.delete(highlights, row.id);
   }
 });
 
@@ -153,7 +153,7 @@ export const markCardForEmbedding = Effect.fnUntraced(function* (
   }
   const dueAt = ctx.now + EMBED_DEBOUNCE_MS;
   if (row) {
-    yield* ctx.docs.patch(cardEmbeddings, row._id, {
+    yield* ctx.docs.patch(cardEmbeddings, row.id, {
       attempts: undefined,
       dueAt,
       lastError: undefined,
@@ -177,10 +177,10 @@ export const tombstoneCardEmbedding = Effect.fnUntraced(function* (
     return;
   }
   if (row.shard === undefined) {
-    yield* ctx.docs.delete(cardEmbeddings, row._id);
+    yield* ctx.docs.delete(cardEmbeddings, row.id);
     return;
   }
-  yield* ctx.docs.patch(cardEmbeddings, row._id, {
+  yield* ctx.docs.patch(cardEmbeddings, row.id, {
     dueAt: undefined,
     pendingVectorDeleteAt: ctx.now,
   });

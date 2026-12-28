@@ -17,7 +17,7 @@ import { previewFolderRule } from "./rulePreview";
 // (`publicApi/http/serializers.ts`).
 
 export const serializeFolder = (folder: FolderSummary) => ({
-  id: folder._id,
+  id: folder.id,
   name: folder.name,
   color: folder.color ?? null,
   kind: folder.kind,
@@ -33,7 +33,7 @@ export const serializeFolder = (folder: FolderSummary) => ({
 });
 
 export const serializeFolderRuleRun = (run: FolderRuleRunSummary) => ({
-  id: run._id,
+  id: run.id,
   folderId: run.folderId,
   status: run.status,
   isProcessing: isJobProcessing(run.status),

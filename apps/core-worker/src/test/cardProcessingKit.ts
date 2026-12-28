@@ -32,15 +32,15 @@ export const CARD_ID = "k57card0000000000000000000000001";
 export const USER_ID = TEST_VAULT;
 
 export type FakeCard = Record<string, unknown> & {
-  _id: string;
+  id: string;
   processingRev?: number;
   processingStatus?: Record<string, Record<string, unknown>>;
   type: string;
 };
 
 export const makeCard = (fields: Partial<FakeCard> = {}): FakeCard => ({
-  _creationTime: Date.now() - 5000,
-  _id: CARD_ID,
+  creationTime: Date.now() - 5000,
+  id: CARD_ID,
   content: "",
   createdAt: Date.now() - 5000,
   processingRev: 1,

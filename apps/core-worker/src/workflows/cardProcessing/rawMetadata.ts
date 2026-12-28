@@ -24,17 +24,17 @@ export class RawMetadataUnreadable extends Data.TaggedError(
 
 export const rawMetadataKey = (
   keyPrefix: string,
-  card: { _id: string; userId: string },
+  card: { id: string; userId: string },
   kind: RawMetadataKind,
   digest: string
 ): Result.Result<string, RawMetadataUnreadable> => {
-  if (!(/^[a-f0-9]{64}$/.test(digest) && /^[a-z0-9]+$/i.test(card._id))) {
+  if (!(/^[a-f0-9]{64}$/.test(digest) && /^[a-z0-9]+$/i.test(card.id))) {
     return Result.fail(
       new RawMetadataUnreadable({ message: "raw_metadata_invalid_key" })
     );
   }
   return Result.succeed(
-    `${filesCardKeyPrefix(keyPrefix, card.userId)}/${card._id}/raw-${kind}/${digest}.json`
+    `${filesCardKeyPrefix(keyPrefix, card.userId)}/${card.id}/raw-${kind}/${digest}.json`
   );
 };
 
@@ -121,7 +121,7 @@ export const archiveRawMetadata = <T extends ArchivablePart>(
     const key = yield* Effect.fromResult(
       rawMetadataKey(
         owner.keyPrefix,
-        { _id: job.cardId, userId: owner.userId },
+        { id: job.cardId, userId: owner.userId },
         kind,
         digest
       )
@@ -165,7 +165,7 @@ export const archiveRawMetadata = <T extends ArchivablePart>(
 
 export const hydrateArchivedMetadata = <
   T extends {
-    _id: string;
+    id: string;
     metadata?: {
       linkCategory?: ArchivablePart;
       linkPreview?: ArchivablePart;
@@ -192,7 +192,7 @@ export const hydrateArchivedMetadata = <
         const key = yield* Effect.fromResult(
           rawMetadataKey(
             owner.keyPrefix,
-            { _id: card._id, userId: owner.userId },
+            { id: card.id, userId: owner.userId },
             kind,
             part.rawSha256
           )

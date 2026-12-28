@@ -159,7 +159,7 @@ const prepareMultipartUpload = Effect.fn("uploads.prepareMultipart")(function* (
   if (saved) {
     const done: SessionResponse = {
       cardId: saved.cardId,
-      sessionId: saved._id,
+      sessionId: saved.id,
       uploadKey: saved.sourceKey,
       partSize: MULTIPART_PART_SIZE,
       uploadedParts: [],
@@ -169,7 +169,7 @@ const prepareMultipartUpload = Effect.fn("uploads.prepareMultipart")(function* (
   }
   if (existing) {
     const resumed: SessionResponse = {
-      sessionId: existing._id,
+      sessionId: existing.id,
       uploadKey: existing.sourceKey,
       partSize: existing.partSize,
       uploadedParts: existing.parts.map((part) => part.partNumber),
@@ -261,7 +261,7 @@ export const recordSessionPart = Effect.fnUntraced(function* (
     .filter((part) => part.partNumber !== args.partNumber)
     .concat({ partNumber: args.partNumber, etag: args.etag, size: args.size })
     .sort((left, right) => left.partNumber - right.partNumber);
-  yield* ctx.docs.patch(fileUploadSessions, session._id, {
+  yield* ctx.docs.patch(fileUploadSessions, session.id, {
     parts,
     updatedAt: ctx.now,
   });
@@ -415,7 +415,7 @@ export const expiredUploadSessionsCleanup = Effect.fn(
         ).pipe(Effect.ignore);
       }
       yield* bg.writing((ctx) =>
-        ctx.docs.delete(fileUploadSessions, session._id)
+        ctx.docs.delete(fileUploadSessions, session.id)
       );
       cleaned += 1;
     }

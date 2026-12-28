@@ -21,7 +21,7 @@ export const markMeaning = Effect.fnUntraced(function* (
   candidates: ReadonlySet<string>,
   holdsEveryWord: (searchableText: string) => boolean
 ): Effect.fn.Return<MaybeMeaning[]> {
-  const ids = cards.flatMap(({ _id }) => (candidates.has(_id) ? [_id] : []));
+  const ids = cards.flatMap(({ id }) => (candidates.has(id) ? [id] : []));
   if (ids.length === 0) {
     return [...cards];
   }
@@ -37,8 +37,8 @@ export const markMeaning = Effect.fnUntraced(function* (
     }
   }
   return cards.map((card) =>
-    candidates.has(card._id) &&
-    !holdsEveryWord(texts.get(card._id) ?? buildCardSearchText(card))
+    candidates.has(card.id) &&
+    !holdsEveryWord(texts.get(card.id) ?? buildCardSearchText(card))
       ? { ...card, matchedByMeaning: true }
       : card
   );

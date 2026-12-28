@@ -22,7 +22,7 @@ import {
 import { validateImportCard } from "../../import/validate";
 
 const baseCard = {
-  _id: "card_1",
+  id: "card_1",
   type: "image",
   content: "hello world",
   url: "https://example.com",
@@ -124,7 +124,7 @@ const folderNames = new Map([
 describe("serializeCard", () => {
   test("carries a link's highlights, and an import reads them back", () => {
     const out = serializeCard({
-      _id: "card_h",
+      id: "card_h",
       content: "Gardens",
       createdAt: 1,
       highlights: [
@@ -162,7 +162,7 @@ describe("serializeCard", () => {
 
   test("keeps the page a text card was saved from", () => {
     const out = serializeCard({
-      _id: "card_q",
+      id: "card_q",
       content: "A quote",
       createdAt: 1,
       sourceTitle: "An essay",
@@ -253,7 +253,7 @@ describe("serializeCard", () => {
 
   test("handles missing optional fields", () => {
     const out = serializeCard({
-      _id: "c2",
+      id: "c2",
       type: "text",
       content: "",
       createdAt: 1,
@@ -298,7 +298,7 @@ describe("serializeCard", () => {
 
   test("leaves out blank titles and summaries", () => {
     const out = serializeCard({
-      _id: "c3",
+      id: "c3",
       type: "link",
       content: "x",
       metadataTitle: "   ",

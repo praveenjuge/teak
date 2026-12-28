@@ -109,8 +109,8 @@ const server = createTestHarness({
 
 const loadedCard = (processingRev: number) => ({
   card: {
-    _creationTime: 1,
-    _id: CARD_ID,
+    creationTime: 1,
+    id: CARD_ID,
     content: "A note about bread",
     processingRev,
     type: "text",

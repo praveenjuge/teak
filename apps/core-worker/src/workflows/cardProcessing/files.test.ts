@@ -46,7 +46,7 @@ describe("document text", () => {
         const text = "Quarterly plan";
         const key = documentTextObjectKey(
           filesCardKeyPrefix("", USER_ID),
-          card._id,
+          card.id,
           yield* Effect.promise(() => sha256Hex(text))
         );
         expect(yield* Effect.promise(() => freezeObject(env, key))).toBe(true);

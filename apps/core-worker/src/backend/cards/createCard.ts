@@ -238,7 +238,7 @@ const resaveCard = Effect.fnUntraced(function* (
     snapshot !== null &&
     pageArchiveSkipReason({ ...card, ...snapshot }) === null &&
     !(yield* isCardRunInFlight(ctx, card));
-  yield* patchCard(ctx, card._id, {
+  yield* patchCard(ctx, card.id, {
     savedAt: ctx.now,
     updatedAt: ctx.now,
     ...(wasArchived ? { isArchived: undefined, archivedAt: undefined } : {}),
@@ -253,14 +253,14 @@ const resaveCard = Effect.fnUntraced(function* (
       : {}),
   } as CardPatch);
   if (archiveNow) {
-    yield* queueCardProcessing(ctx, card._id, { archiveOnly: true });
+    yield* queueCardProcessing(ctx, card.id, { archiveOnly: true });
   }
   yield* queueBackendEvent(ctx, "card_resaved", ctx.teakUserId, {
     source,
     was_archived: wasArchived,
   });
   return {
-    cardId: card._id,
+    cardId: card.id,
     outcome: "resaved",
     ...(wasArchived ? { wasArchived: true } : {}),
   };
@@ -348,11 +348,11 @@ export const createCardForUser = Effect.fnUntraced(function* (
       if (pageSnapshotKey) {
         yield* queueObjectDeletion(ctx, pageSnapshotKey);
       }
-      return { cardId: trashed._id, outcome: "inTrash" };
+      return { cardId: trashed.id, outcome: "inTrash" };
     }
     if (trashed) {
-      yield* updateCardField(ctx, { cardId: trashed._id, field: "restore" });
-      const restored = yield* ctx.docs.get<CardDoc>(cards, trashed._id);
+      yield* updateCardField(ctx, { cardId: trashed.id, field: "restore" });
+      const restored = yield* ctx.docs.get<CardDoc>(cards, trashed.id);
       if (restored) {
         return {
           ...(yield* resaveCard(ctx, restored, { pageSnapshotKey, source })),

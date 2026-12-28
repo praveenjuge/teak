@@ -128,7 +128,7 @@ export const extractArticle = Effect.fn("cardProcessing.extractArticle")(
     const textDigest = yield* sha256Hex(result.markdown);
     const textKey =
       storedKey(current ? [current.textKey] : [], textDigest) ??
-      articleTextObjectKey(prefix, card._id, job.rev, textDigest);
+      articleTextObjectKey(prefix, card.id, job.rev, textDigest);
     const images = yield* Effect.forEach(
       result.images,
       (image) => {
@@ -138,7 +138,7 @@ export const extractArticle = Effect.fn("cardProcessing.extractArticle")(
             body,
             key:
               storedKey(current?.imageKeys ?? [], digest) ??
-              articleImageObjectKey(prefix, card._id, job.rev, digest),
+              articleImageObjectKey(prefix, card.id, job.rev, digest),
           }))
         );
       },

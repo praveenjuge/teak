@@ -88,8 +88,8 @@ const paramsOf = (id: PublicApiOperationId) =>
     [...PUBLIC_API_OPERATIONS[id].path.matchAll(/\{(\w+)\}/g)].map(
       ([, name]) => {
         const known: Record<string, string> = {
-          cardId: card._id,
-          folderId: folder._id,
+          cardId: card.id,
+          folderId: folder.id,
         };
         return [name as string, known[name as string] ?? "abc"];
       }

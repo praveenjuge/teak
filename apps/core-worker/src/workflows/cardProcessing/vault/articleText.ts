@@ -80,10 +80,10 @@ const assertOwnArticleKeys = Effect.fnUntraced(function* (
 ) {
   const prefix = ownerKeyPrefix(ctx, ctx.teakUserId);
   if (
-    !isArticleObjectKey(textKey, prefix, card._id, ARTICLE_TEXT_ROLE) ||
+    !isArticleObjectKey(textKey, prefix, card.id, ARTICLE_TEXT_ROLE) ||
     imageKeys.length > ARTICLE_MAX_IMAGES ||
     imageKeys.some(
-      (key) => !isArticleObjectKey(key, prefix, card._id, ARTICLE_IMAGE_ROLE)
+      (key) => !isArticleObjectKey(key, prefix, card.id, ARTICLE_IMAGE_ROLE)
     )
   ) {
     return yield* Effect.fail(
@@ -93,7 +93,7 @@ const assertOwnArticleKeys = Effect.fnUntraced(function* (
 });
 
 const completeArticleStage = (ctx: WriteContext, card: CardDoc) =>
-  patchCard(ctx, card._id, {
+  patchCard(ctx, card.id, {
     processingStatus: mergeProcessingStages(card.processingStatus, {
       article: stageCompleted(ctx.now),
     }),
@@ -144,8 +144,8 @@ export const saveArticleText = Effect.fnUntraced(function* (
     return false;
   }
   const now = ctx.now;
-  yield* writeTextRow(ctx, yield* textRowOf(ctx, card._id, "article"), {
-    cardId: card._id,
+  yield* writeTextRow(ctx, yield* textRowOf(ctx, card.id, "article"), {
+    cardId: card.id,
     kind: "article",
     text: searchPrefix(args.searchText),
     sourceKey: args.textKey,
@@ -162,7 +162,7 @@ export const saveArticleText = Effect.fnUntraced(function* (
     [args.textKey, ...imageKeys]
   );
   const wordCount = Math.max(0, Math.round(args.article.wordCount));
-  yield* patchCard(ctx, card._id, {
+  yield* patchCard(ctx, card.id, {
     article: {
       status: "ready",
       textKey: args.textKey,
@@ -184,7 +184,7 @@ export const saveArticleText = Effect.fnUntraced(function* (
     updatedAt: now,
   });
   if (card.hasHighlights) {
-    yield* queueHighlightAnchoring(ctx, card._id);
+    yield* queueHighlightAnchoring(ctx, card.id);
   }
   yield* queueBackendEvent(ctx, "article_extracted", ctx.teakUserId, {
     outcome: "article",
@@ -207,11 +207,11 @@ export const recordNoArticle = Effect.fnUntraced(function* (
     return false;
   }
   if (previous) {
-    yield* deleteArticleTextRow(ctx, card._id);
+    yield* deleteArticleTextRow(ctx, card.id);
     yield* queueReplacedKeys(ctx, articleKeys(previous), []);
   }
   const now = ctx.now;
-  yield* patchCard(ctx, card._id, {
+  yield* patchCard(ctx, card.id, {
     ...(previous ? clearedArticleText(card) : {}),
     article: { status: "none", extractedAt: now },
     processingStatus: mergeProcessingStages(card.processingStatus, {

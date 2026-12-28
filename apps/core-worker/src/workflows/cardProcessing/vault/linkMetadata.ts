@@ -31,7 +31,7 @@ export const ownerKeyPrefix = (ctx: WriteContext, userId: string) =>
  */
 export const assertArchivedRawReference = Effect.fnUntraced(function* (
   ctx: WriteContext,
-  card: Pick<CardDoc, "_id">,
+  card: Pick<CardDoc, "id">,
   kind: "linkCategory" | "linkPreview",
   part:
     | { raw?: unknown; rawSha256?: string; rawStorageKey?: string }
@@ -51,10 +51,10 @@ export const assertArchivedRawReference = Effect.fnUntraced(function* (
       )
     );
   }
-  if (!/^[a-z0-9]+$/i.test(card._id)) {
+  if (!/^[a-z0-9]+$/i.test(card.id)) {
     return yield* Effect.die(new Error("raw_metadata_invalid_key"));
   }
-  const key = `${ownerKeyPrefix(ctx, ctx.teakUserId)}/${card._id}/raw-${kind}/${digest}.json`;
+  const key = `${ownerKeyPrefix(ctx, ctx.teakUserId)}/${card.id}/raw-${kind}/${digest}.json`;
   if (part.rawStorageKey !== key) {
     return yield* Effect.die(new Error("raw_metadata_card_namespace_mismatch"));
   }

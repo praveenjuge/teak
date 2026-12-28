@@ -3,9 +3,9 @@ import { documentSize } from "../../src/appApi/value";
 
 describe("stored sizes", () => {
   test("counts a new document's ID and creation time", () => {
-    expect(documentSize({ a: "x" })).toBe(2 + 1 + 1 + 3 + 38 + 23);
-    expect(documentSize({ _id: "id", _creationTime: 1 })).toBe(
-      2 + 4 + 4 + 14 + 9
+    expect(documentSize({ a: "x" })).toBe(2 + 1 + 1 + 3 + 37 + 22);
+    expect(documentSize({ id: "id", creationTime: 1 })).toBe(
+      2 + 3 + 4 + 13 + 9
     );
   });
 });

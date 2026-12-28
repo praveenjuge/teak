@@ -124,7 +124,7 @@ describe("a direct upload", () => {
       });
       const [card] = documents(world, vault.cards);
       expect(card).toMatchObject({
-        _id: answer.body.cardId,
+        id: answer.body.cardId,
         type: "document",
         metadataTitle: "paper.pdf",
         tags: ["reading"],
@@ -568,8 +568,8 @@ describe("/v1 uploads", () => {
         expect(answer.status).toBe(200);
         const [card] = documents(world, vault.cards);
         expect(answer.body).toEqual({
-          appUrl: expect.stringContaining(card?._id as string),
-          cardId: card?._id,
+          appUrl: expect.stringContaining(card?.id as string),
+          cardId: card?.id,
           status: "created",
         });
         expect(card).toMatchObject({ type: "document", notes: "read later" });
@@ -688,7 +688,7 @@ describe("an upload that says what card it becomes", () => {
       expect(cards()).toEqual([]);
       const finished = yield* finish(upload.body.fileKey);
       expect(finished).toEqual({
-        cardId: cards()[0]?._id as string,
+        cardId: cards()[0]?.id as string,
         outcome: "made",
       });
       expect(cards()).toEqual([
@@ -850,7 +850,7 @@ describe("an upload that says what card it becomes", () => {
         { concurrency: "unbounded" }
       );
       expect(cards()).toHaveLength(1);
-      const cardId = cards()[0]?._id;
+      const cardId = cards()[0]?.id;
       expect([first.cardId, second.cardId, app.body.cardId]).toEqual([
         cardId,
         cardId,
@@ -987,7 +987,7 @@ describe("an upload that says what card it becomes", () => {
       expect(cards()).toEqual([
         expect.objectContaining({ notes: "a talk", type: "video" }),
       ]);
-      const cardId = cards()[0]?._id as string;
+      const cardId = cards()[0]?.id as string;
       expect(completed.body).toMatchObject({
         appUrl: expect.stringContaining(cardId),
         cardId,
@@ -1018,8 +1018,8 @@ describe("an upload that says what card it becomes", () => {
       ]);
       yield* expiredUploadSessionsCleanup(backgroundFor(world, core));
       expect(
-        documents(world, vault.pendingFileCards).map((kept) => kept._id)
-      ).toEqual([row?._id]);
+        documents(world, vault.pendingFileCards).map((kept) => kept.id)
+      ).toEqual([row?.id]);
     })
   );
 });

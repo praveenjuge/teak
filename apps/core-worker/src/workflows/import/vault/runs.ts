@@ -102,7 +102,7 @@ const cleanup = Effect.fn("cleanupImportJob")(function* (
     Effect.fnUntraced(function* (ctx) {
       yield* queueImportJobObjects(ctx, job);
       if (session) {
-        yield* ctx.docs.delete(fileUploadSessions, session._id);
+        yield* ctx.docs.delete(fileUploadSessions, session.id);
       }
     })
   );
@@ -133,7 +133,7 @@ export const expireAbandonedImportUploads = Effect.fn(
     const outcome = yield* Effect.exit(
       abortImportUpload(bg, job.sourceKey, job.uploadId).pipe(
         Effect.andThen(() =>
-          bg.writing((ctx) => expireAbandonedUpload(ctx, job._id))
+          bg.writing((ctx) => expireAbandonedUpload(ctx, job.id))
         )
       )
     );
@@ -146,7 +146,7 @@ export const expireAbandonedImportUploads = Effect.fn(
       failed += 1;
       yield* Effect.logError("[imports] upload not expired", {
         error: error instanceof Error ? error.message : String(error),
-        jobId: job._id,
+        jobId: job.id,
       });
     }
   }

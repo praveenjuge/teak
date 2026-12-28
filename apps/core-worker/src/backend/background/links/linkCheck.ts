@@ -142,7 +142,7 @@ export const readLinkCheckState = Effect.fnUntraced(function* (
   if (!card.pageArchive) {
     return { kind: "original", url };
   }
-  const row = yield* readRow(docs, card._id);
+  const row = yield* readRow(docs, card.id);
   const sourceHost =
     urlHostForDisplay(card.pageArchive.sourceUrl) ?? urlHostForDisplay(url);
   return {
@@ -153,7 +153,7 @@ export const readLinkCheckState = Effect.fnUntraced(function* (
       ...(sourceHost === undefined ? {} : { sourceHost }),
       storageKey: card.pageArchive.storageKey,
     },
-    cardId: card._id,
+    cardId: card.id,
     cached:
       row?.outcome && isFresh(row, now, card.goneAt !== undefined)
         ? storedOutcome(row)
@@ -182,7 +182,7 @@ export const claimLinkCheck = Effect.fnUntraced(function* (
   }
   const checkingUntil = ctx.now + LINK_CHECK_CLAIM_MS;
   if (row) {
-    yield* ctx.docs.patch(linkChecks, row._id, { checkingUntil });
+    yield* ctx.docs.patch(linkChecks, row.id, { checkingUntil });
   } else {
     yield* ctx.docs.insert(linkChecks, { cardId, checkingUntil });
   }
@@ -218,7 +218,7 @@ export const finishLinkCheck = Effect.fnUntraced(function* (
   const row = yield* readRow(ctx.docs, cardId);
   if (!card) {
     if (row) {
-      yield* ctx.docs.delete(linkChecks, row._id);
+      yield* ctx.docs.delete(linkChecks, row.id);
     }
     return null;
   }
@@ -228,12 +228,12 @@ export const finishLinkCheck = Effect.fnUntraced(function* (
   const sweptAt = swept ? { sweptAt: now } : {};
   if (outcome === "unsure") {
     if (row && (swept || row.outcome || row.sweptAt !== undefined)) {
-      yield* ctx.docs.patch(linkChecks, row._id, {
+      yield* ctx.docs.patch(linkChecks, row.id, {
         checkingUntil: undefined,
         ...sweptAt,
       });
     } else if (row) {
-      yield* ctx.docs.delete(linkChecks, row._id);
+      yield* ctx.docs.delete(linkChecks, row.id);
     } else if (swept) {
       yield* ctx.docs.insert(linkChecks, { cardId, ...sweptAt });
     }
@@ -260,7 +260,7 @@ export const finishLinkCheck = Effect.fnUntraced(function* (
     now - row.checkedAt < LINK_CHECK_ALIVE_REWRITE_MS
   ) {
     if (swept || row.checkingUntil !== undefined) {
-      yield* ctx.docs.patch(linkChecks, row._id, {
+      yield* ctx.docs.patch(linkChecks, row.id, {
         checkingUntil: undefined,
         ...sweptAt,
       });
@@ -276,7 +276,7 @@ export const finishLinkCheck = Effect.fnUntraced(function* (
     ...sweptAt,
   };
   if (row) {
-    yield* ctx.docs.patch(linkChecks, row._id, fields);
+    yield* ctx.docs.patch(linkChecks, row.id, fields);
   } else {
     yield* ctx.docs.insert(linkChecks, { cardId, ...fields });
   }

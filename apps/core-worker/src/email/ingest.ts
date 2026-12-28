@@ -189,7 +189,7 @@ const ingestWrite = Effect.fnUntraced(function* (
     );
     return {
       fresh: false,
-      receiptId: uploads.length > 0 ? existing._id : null,
+      receiptId: uploads.length > 0 ? existing.id : null,
       status: "duplicate",
       uploads,
     };
@@ -345,7 +345,7 @@ export const ingestEmail = Effect.fn("email.ingest")(function* (
     if (ingested.status !== "duplicate") {
       yield* asGlobalFailure(
         bg.stores.global
-          .sql`UPDATE inbound_email_settings SET last_received_at = ${bg.now()} WHERE id = ${settings._id}`
+          .sql`UPDATE inbound_email_settings SET last_received_at = ${bg.now()} WHERE id = ${settings.id}`
       );
     }
     if (ingested.fresh) {

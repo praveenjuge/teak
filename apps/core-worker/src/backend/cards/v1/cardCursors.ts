@@ -98,12 +98,12 @@ export const decodeCursor = Effect.fnUntraced(function* (
 });
 
 export const matchAnchorOf = (card: CardDoc): MatchAnchor => ({
-  id: String(card._id),
+  id: String(card.id),
   savedAt: savedAtOf(card),
 });
 
 export const listAnchorOf = (card: CardDoc): ListAnchor => ({
-  creationTime: card._creationTime,
+  creationTime: card.creationTime,
   savedAt: savedAtOf(card),
 });
 

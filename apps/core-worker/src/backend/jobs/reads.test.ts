@@ -44,7 +44,7 @@ const importJob = doc("importJobs", {
 });
 const failedItem = (sourceIndex: number, fields: Record<string, unknown>) =>
   doc("importJobItems", {
-    jobId: importJob._id,
+    jobId: importJob.id,
     sourceIndex,
     status: "failed",
     type: "text",
@@ -84,12 +84,12 @@ describe("exports", () => {
           { ...local.stores, env: local.env, now, teakUserId: TEAK_USER },
           jobId
         );
-      expect(yield* url(expired._id)).toBeNull();
-      expect(yield* url(running._id)).toBeNull();
-      expect(yield* failureText(url(outside._id))).toContain(
+      expect(yield* url(expired.id)).toBeNull();
+      expect(yield* url(running.id)).toBeNull();
+      expect(yield* failureText(url(outside.id))).toContain(
         "invalid_storage_key_namespace"
       );
-      expect(yield* url(inUsers._id)).toStartWith(
+      expect(yield* url(inUsers.id)).toStartWith(
         `${local.env.FILES_BASE}/users/${TEAK_USER}/archive.zip?exp=`
       );
     })
@@ -100,7 +100,7 @@ describe("imports", () => {
   it.live("its failed items, in source order, named by what they held", () =>
     Effect.gen(function* () {
       const { body } = yield* asUser(world, "listImportFailures", {
-        params: { importId: importJob._id },
+        params: { importId: importJob.id },
       });
       expect(body.items).toEqual([
         {

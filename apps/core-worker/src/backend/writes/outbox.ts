@@ -167,7 +167,7 @@ const runOf = Effect.fnUntraced(function* (
   const [row] = yield* ctx.docs.all<DispatchDoc>(
     workflowDispatches,
     ctx.docs
-      .sql`WHERE instance_id = ${cardProcessingInstanceId(card._id, rev)} ORDER BY creation_time LIMIT 1`
+      .sql`WHERE instance_id = ${cardProcessingInstanceId(card.id, rev)} ORDER BY creation_time LIMIT 1`
   );
   return row ?? null;
 });

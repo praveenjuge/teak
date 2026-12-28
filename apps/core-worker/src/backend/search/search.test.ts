@@ -35,7 +35,7 @@ const searchDocument = (
 ) => {
   const source = of as Record<string, unknown>;
   return doc("cardSearchDocuments", {
-    cardId: of._id,
+    cardId: of.id,
     searchableText: [
       source.content,
       ...((source.tags as string[] | undefined) ?? []),
@@ -51,7 +51,7 @@ const searchDocument = (
     sourceUpdatedAt: source.updatedAt,
     cardCreatedAt: source.createdAt,
     cardSavedAt: source.savedAt,
-    cardCreationTime: of._creationTime,
+    cardCreationTime: of.creationTime,
     ...extra,
   });
 };
@@ -89,7 +89,7 @@ const linkCard = card({
   urlKey: "example.com/a",
 });
 const linker = card({
-  content: `See [[Broth|teak:${soup._id}]] and [[Gone|teak:missing]]`,
+  content: `See [[Broth|teak:${soup.id}]] and [[Gone|teak:missing]]`,
 });
 const meaningOnly = card({ content: "Gazpacho, served chilled" });
 // Split at its vowel signs, "दुनिया" would be "द", "न" and the prefix "य",
@@ -136,7 +136,7 @@ beforeAll(() =>
       yield* world.put("cardSearchDocuments", [searchDocument(pdf)]);
       yield* world.put("cardTextContents", [
         doc("cardTextContents", {
-          cardId: pdf._id,
+          cardId: pdf.id,
           kind: "document",
           text: "A field guide to heirloom tomatoes",
           charCount: 34,
@@ -146,7 +146,7 @@ beforeAll(() =>
       yield* world.put("cardSearchTags", [
         ...[soup, bread].map((entry) =>
           doc("cardSearchTags", {
-            cardId: entry._id,
+            cardId: entry.id,
             tag: "recipes",
             type: "text",
             isFavorited: (entry as { isFavorited?: boolean }).isFavorited,
@@ -158,8 +158,8 @@ beforeAll(() =>
       ]);
       yield* world.put("cardLinks", [
         doc("cardLinks", {
-          fromCardId: linker._id,
-          toCardId: soup._id,
+          fromCardId: linker.id,
+          toCardId: soup.id,
           createdAt: 1,
         }),
       ]);
@@ -169,9 +169,9 @@ beforeAll(() =>
             sha256Hex(`${CARD_EMBEDDING_VERSION}\ncold soup`)
           ),
           ranking: [
-            { cardId: meaningOnly._id, score: 0.8 },
-            { cardId: soup._id, score: 0.7 },
-            { cardId: trashed._id, score: 0.9 },
+            { cardId: meaningOnly.id, score: 0.8 },
+            { cardId: soup.id, score: 0.7 },
+            { cardId: trashed.id, score: 0.9 },
           ],
           createdAt: 1,
           expiresAt: 2,
@@ -181,10 +181,10 @@ beforeAll(() =>
             sha256Hex(`${CARD_EMBEDDING_VERSION}\nzxqvbnm`)
           ),
           ranking: [
-            { cardId: linkCard._id, score: 0.68 },
-            { cardId: meaningOnly._id, score: 0.67 },
-            { cardId: tomatoes._id, score: 0.66 },
-            { cardId: soup._id, score: 0.61 },
+            { cardId: linkCard.id, score: 0.68 },
+            { cardId: meaningOnly.id, score: 0.67 },
+            { cardId: tomatoes.id, score: 0.66 },
+            { cardId: soup.id, score: 0.61 },
           ],
           createdAt: 1,
           expiresAt: 2,
@@ -194,23 +194,23 @@ beforeAll(() =>
             sha256Hex(`${CARD_EMBEDDING_VERSION}\nfrosty`)
           ),
           ranking: [
-            { cardId: meaningOnly._id, score: 0.71 },
-            { cardId: tomatoes._id, score: 0.67 },
+            { cardId: meaningOnly.id, score: 0.71 },
+            { cardId: tomatoes.id, score: 0.67 },
           ],
           createdAt: 1,
           expiresAt: 2,
         }),
         doc("semanticSearchResults", {
           key: yield* Effect.promise(() =>
-            sha256Hex(`${CARD_EMBEDDING_VERSION}\nlike\n${soup._id}`)
+            sha256Hex(`${CARD_EMBEDDING_VERSION}\nlike\n${soup.id}`)
           ),
           ranking: [
-            { cardId: soup._id, score: 0.99 },
-            { cardId: trashed._id, score: 0.9 },
-            { cardId: archived._id, score: 0.86 },
-            { cardId: meaningOnly._id, score: 0.74 },
-            { cardId: tomatoes._id, score: 0.82 },
-            { cardId: bread._id, score: 0.64 },
+            { cardId: soup.id, score: 0.99 },
+            { cardId: trashed.id, score: 0.9 },
+            { cardId: archived.id, score: 0.86 },
+            { cardId: meaningOnly.id, score: 0.74 },
+            { cardId: tomatoes.id, score: 0.82 },
+            { cardId: bread.id, score: 0.64 },
           ],
           createdAt: 1,
           expiresAt: 2,
@@ -220,7 +220,7 @@ beforeAll(() =>
             sha256Hex(`${CARD_EMBEDDING_VERSION}\nwarm soup`)
           ),
           status: "pending",
-          ranking: [{ cardId: meaningOnly._id, score: 0.6 }],
+          ranking: [{ cardId: meaningOnly.id, score: 0.6 }],
           createdAt: 1,
           expiresAt: 2,
         }),
@@ -229,16 +229,16 @@ beforeAll(() =>
         doc("searchRelevanceResults", {
           key: yield* Effect.promise(() => relevanceSearchKey("tomato soup")),
           scores: [
-            { cardId: soup._id, score: 0.8, cardUpdatedAt: soup.updatedAt },
+            { cardId: soup.id, score: 0.8, cardUpdatedAt: soup.updatedAt },
           ],
           createdAt: 1,
           expiresAt: 2,
         }),
       ]);
       yield* world.put("cardEmbeddings", [
-        doc("cardEmbeddings", { cardId: soup._id }),
+        doc("cardEmbeddings", { cardId: soup.id }),
         doc("cardEmbeddings", {
-          cardId: pdf._id,
+          cardId: pdf.id,
           hash: "a".repeat(64),
         }),
       ]);
@@ -264,11 +264,11 @@ const search = (
 
 type PageOf = Effect.Success<ReturnType<typeof search>>;
 
-const ids = (page: { page: { _id: string }[] }) =>
-  page.page.map((entry) => entry._id).sort();
+const ids = (page: { page: { id: string }[] }) =>
+  page.page.map((entry) => entry.id).sort();
 
-const sorted = (...entries: { _id: string }[]) =>
-  entries.map((entry) => entry._id).sort();
+const sorted = (...entries: { id: string }[]) =>
+  entries.map((entry) => entry.id).sort();
 
 describe("keyword search", () => {
   it.live("finds any term, the last one as a prefix, and file text", () =>
@@ -324,9 +324,7 @@ describe("meaning matches", () => {
     Effect.gen(function* () {
       const page = yield* search({ searchQuery: "cold soup" });
       expect(ids(page)).toEqual(sorted(soup, meaningOnly));
-      const byMeaning = page.page.find(
-        (entry) => entry._id === meaningOnly._id
-      );
+      const byMeaning = page.page.find((entry) => entry.id === meaningOnly.id);
       expect(byMeaning?.matchedByMeaning).toBe(true);
       expect(
         ids(yield* search({ searchQuery: "cold soup", mode: "keyword" }))
@@ -347,8 +345,8 @@ describe("meaning matches", () => {
               vectorQuery: () =>
                 Promise.resolve({
                   matches: [
-                    { id: meaningOnly._id, score: 0.8 },
-                    { id: soup._id, score: 0.7 },
+                    { id: meaningOnly.id, score: 0.8 },
+                    { id: soup.id, score: 0.7 },
                   ],
                 }),
             } as never,
@@ -363,8 +361,8 @@ describe("meaning matches", () => {
           .sort()
       ).toEqual(
         [
-          [soup._id, undefined],
-          [meaningOnly._id, true],
+          [soup.id, undefined],
+          [meaningOnly.id, true],
         ].sort()
       );
     })
@@ -390,7 +388,7 @@ describe("similar cards", () => {
     "a like: search leaves out its card, the view and distant cards",
     () =>
       Effect.gen(function* () {
-        const page = yield* search({ searchQuery: `like:${soup._id}` });
+        const page = yield* search({ searchQuery: `like:${soup.id}` });
         expect(ids(page)).toEqual(sorted(tomatoes, meaningOnly));
         expect(page.page.some((entry) => entry.matchedByMeaning)).toBe(false);
       })
@@ -400,25 +398,22 @@ describe("similar cards", () => {
     Effect.gen(function* () {
       const order = Effect.fnUntraced(function* (sort: "newest" | "relevance") {
         return (yield* search({
-          searchQuery: `like:${soup._id}`,
+          searchQuery: `like:${soup.id}`,
           sort,
-        })).page.map((entry) => entry._id);
+        })).page.map((entry) => entry.id);
       });
-      expect(yield* order("relevance")).toEqual([
-        tomatoes._id,
-        meaningOnly._id,
-      ]);
-      expect(yield* order("newest")).toEqual([meaningOnly._id, tomatoes._id]);
+      expect(yield* order("relevance")).toEqual([tomatoes.id, meaningOnly.id]);
+      expect(yield* order("newest")).toEqual([meaningOnly.id, tomatoes.id]);
     })
   );
 
   it.live("words beside like: must all be in a card", () =>
     Effect.gen(function* () {
       expect(
-        ids(yield* search({ searchQuery: `like:${soup._id} growing balcony` }))
+        ids(yield* search({ searchQuery: `like:${soup.id} growing balcony` }))
       ).toEqual(sorted(tomatoes));
       expect(
-        ids(yield* search({ searchQuery: `like:${soup._id} balcony gazpacho` }))
+        ids(yield* search({ searchQuery: `like:${soup.id} balcony gazpacho` }))
       ).toEqual([]);
     })
   );
@@ -432,14 +427,14 @@ describe("pages", () => {
       let pages = 0;
       do {
         const body: PageOf = yield* search({}, 2, cursor);
-        seen.push(...body.page.map((entry) => entry._id));
+        seen.push(...body.page.map((entry) => entry.id));
         cursor = body.isDone ? null : body.continueCursor;
         pages += 1;
       } while (cursor && pages < 20);
       const library = all.filter(
         (entry) => ![secret, trashed, archived].includes(entry as typeof secret)
       );
-      expect(seen).toEqual([...library].reverse().map((entry) => entry._id));
+      expect(seen).toEqual([...library].reverse().map((entry) => entry.id));
     })
   );
 
@@ -455,7 +450,7 @@ describe("pages", () => {
       expect(second.isDone).toBe(true);
       expect(second.continueCursor).toBeNull();
       expect(
-        [...first.page, ...second.page].map((entry) => entry._id).sort()
+        [...first.page, ...second.page].map((entry) => entry.id).sort()
       ).toEqual(sorted(soup, tomatoes, pdf));
     })
   );

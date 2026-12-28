@@ -19,7 +19,7 @@ const unauthenticated = () =>
   });
 
 const importSummary = (job: ImportJobDoc) => ({
-  id: job._id,
+  id: job.id,
   mode: job.mode,
   status: job.status,
   phase: job.phase,

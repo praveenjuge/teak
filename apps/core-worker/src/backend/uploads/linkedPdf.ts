@@ -82,7 +82,7 @@ const existingDocument = Effect.fnUntraced(function* (
     return null;
   }
   const card = yield* ctx.docs.get<CardDoc>(cards, row.cardId);
-  return card && !card.isDeleted ? card._id : null;
+  return card && !card.isDeleted ? card.id : null;
 });
 
 const rowForCard = Effect.fnUntraced(function* (
@@ -127,7 +127,7 @@ const claimLinkedPdf = Effect.fnUntraced(function* (
       refuse("INVALID_INPUT", SAVE_PDF_ERROR_MESSAGES.NO_PDF)
     );
   }
-  const row = yield* rowForCard(ctx, card._id);
+  const row = yield* rowForCard(ctx, card.id);
   if (row && row.pdfUrl === pdfUrl) {
     const existingId = yield* existingDocument(ctx, row);
     if (existingId) {
@@ -170,7 +170,7 @@ const claimLinkedPdf = Effect.fnUntraced(function* (
   }
   let linkedPdfId: string;
   if (row) {
-    yield* ctx.docs.patch(linkedPdfs, row._id, {
+    yield* ctx.docs.patch(linkedPdfs, row.id, {
       cardId: undefined,
       claimToken,
       fileKey,
@@ -178,14 +178,14 @@ const claimLinkedPdf = Effect.fnUntraced(function* (
       status: "pending",
       updatedAt: ctx.now,
     });
-    linkedPdfId = row._id;
+    linkedPdfId = row.id;
   } else {
     linkedPdfId = yield* ctx.docs.insert(linkedPdfs, {
       claimToken,
       createdAt: ctx.now,
       fileKey,
       pdfUrl,
-      sourceCardId: card._id,
+      sourceCardId: card.id,
       status: "pending",
       updatedAt: ctx.now,
     });
@@ -228,7 +228,7 @@ const completeLinkedPdf = Effect.fnUntraced(function* (
     storedFileSize: args.fileSize,
     storedFileType: args.storedMimeType,
   });
-  yield* ctx.docs.patch(linkedPdfs, row._id, {
+  yield* ctx.docs.patch(linkedPdfs, row.id, {
     cardId,
     status: "done",
     updatedAt: ctx.now,
@@ -246,7 +246,7 @@ const failLinkedPdf = Effect.fnUntraced(function* (
     return;
   }
   if (row.status === "pending" && row.claimToken === args.claimToken) {
-    yield* ctx.docs.patch(linkedPdfs, row._id, {
+    yield* ctx.docs.patch(linkedPdfs, row.id, {
       status: "failed",
       updatedAt: ctx.now,
     });
@@ -330,7 +330,7 @@ const saveCardPdf: V1Write<"saveCardPdf"> = Effect.fn("v1.saveCardPdf")(
     const fromApp = isTeakApp(call.cardSource);
     const result = yield* saveLinkedPdf(
       bg,
-      card._id,
+      card.id,
       fromApp ? "web" : "api"
     ).pipe(
       Effect.catchCause((cause) => {

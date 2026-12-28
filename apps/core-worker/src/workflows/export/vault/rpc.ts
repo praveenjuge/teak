@@ -40,7 +40,7 @@ const defined = <T extends Record<string, unknown>>(row: T): T =>
 
 const exportCardRow = (card: CardDoc) =>
   defined({
-    _id: card._id,
+    id: card.id,
     type: card.type,
     content: card.content,
     url: card.url,
@@ -113,7 +113,7 @@ const snapshotPage = Effect.fnUntraced(function* (
     if (!isActiveCard(card)) {
       continue;
     }
-    cardIds.push(card._id);
+    cardIds.push(card.id);
     addedBytes += card.type === "text" ? 0 : (card.fileMetadata?.fileSize ?? 0);
   }
   const last = page.at(-1);
@@ -123,8 +123,8 @@ const snapshotPage = Effect.fnUntraced(function* (
         ? null
         : encodePageCursor({
             createdAt: last.createdAt,
-            creationTime: last._creationTime,
-            id: last._id,
+            creationTime: last.creationTime,
+            id: last.id,
           }),
     isDone,
     cardIds,
@@ -167,7 +167,7 @@ const exportHighlights = Effect.fnUntraced(function* (
     if (!(card?.hasHighlights && isActiveCard(card))) {
       continue;
     }
-    const rows = (yield* loadCardHighlights(ctx, card._id)).map((row) => {
+    const rows = (yield* loadCardHighlights(ctx, card.id)).map((row) => {
       units += row.quote.length + (row.note?.length ?? 0);
       return {
         quote: row.quote,
@@ -302,7 +302,7 @@ export class ExportVault extends RpcTarget {
       Effect.fnUntraced(function* (ctx) {
         return (yield* readExportJob(ctx, jobId))
           ? (yield* readLiveFolders(ctx)).map((folder) => ({
-              id: folder._id,
+              id: folder.id,
               name: folder.name,
             }))
           : [];

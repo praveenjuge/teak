@@ -45,7 +45,7 @@ const GRID_SEMANTIC_TIMEOUT_MS = 5000;
 
 type CacheTable = typeof searchRelevanceResults | typeof semanticSearchResults;
 
-const findEntry = <T extends { _id: string }>(
+const findEntry = <T extends { id: string }>(
   ctx: WriteContext,
   table: CacheTable,
   key: string
@@ -58,11 +58,11 @@ const findEntry = <T extends { _id: string }>(
 const writeEntry = Effect.fnUntraced(function* (
   ctx: WriteContext,
   table: CacheTable,
-  existing: { _id: string } | null,
+  existing: { id: string } | null,
   row: Record<string, unknown>
 ) {
   if (existing) {
-    yield* ctx.docs.replace(table as AnyTable, existing._id, row);
+    yield* ctx.docs.replace(table as AnyTable, existing.id, row);
   } else {
     yield* ctx.docs.insert(table as AnyTable, row);
   }

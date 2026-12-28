@@ -59,9 +59,9 @@ export const ownerRow = Effect.fn("profile.ownerRow")(function* (
 });
 
 export interface SessionProfileUser {
-  _id: string;
   email: string;
   emailVerified: true;
+  id: string;
   image: null;
   name: string | null;
 }
@@ -85,7 +85,7 @@ export const profileOf = Effect.fn("profile.session")(function* (
     return null;
   }
   const profile: SessionProfileUser = {
-    _id: teakUserId,
+    id: teakUserId,
     email,
     emailVerified: true,
     name: claimEmail

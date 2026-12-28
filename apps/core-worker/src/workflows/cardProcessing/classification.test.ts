@@ -29,12 +29,12 @@ const classify = Effect.fnUntraced(function* (
   fields: Record<string, unknown> | null
 ) {
   const card = fields
-    ? ({ _id: "c1", userId: USER_ID, ...fields } as unknown as FakeCard)
+    ? ({ id: "c1", userId: USER_ID, ...fields } as unknown as FakeCard)
     : null;
   const backend = createCardVault(card);
   const env = testEnv();
   const job: CardJob = {
-    cardId: (card?._id ?? "c1") as CardJob["cardId"],
+    cardId: (card?.id ?? "c1") as CardJob["cardId"],
     deps: testDeps(
       env,
       backend.binding,

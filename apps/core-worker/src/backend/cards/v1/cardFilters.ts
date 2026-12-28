@@ -87,7 +87,7 @@ export const normalizeTag = (value?: string): string | undefined =>
 const finiteOrUndefined = (value?: number) =>
   typeof value === "number" && Number.isFinite(value) ? value : undefined;
 
-type SortedCard = Pick<CardDoc, "_id" | "createdAt" | "savedAt">;
+type SortedCard = Pick<CardDoc, "id" | "createdAt" | "savedAt">;
 
 export const compareCards = (
   left: SortedCard,
@@ -97,10 +97,10 @@ export const compareCards = (
   const leftSavedAt = savedAtOf(left);
   const rightSavedAt = savedAtOf(right);
   if (leftSavedAt === rightSavedAt) {
-    if (left._id === right._id) {
+    if (left.id === right.id) {
       return 0;
     }
-    const ascending = left._id < right._id ? -1 : 1;
+    const ascending = left.id < right.id ? -1 : 1;
     return sort === "oldest" ? ascending : -ascending;
   }
   return sort === "oldest"
@@ -119,7 +119,7 @@ export const isAfterMatchAnchor = (
   compareCards(
     card,
     {
-      _id: anchor.id as CardDoc["_id"],
+      id: anchor.id as CardDoc["id"],
       createdAt: anchor.savedAt,
       savedAt: anchor.savedAt,
     },

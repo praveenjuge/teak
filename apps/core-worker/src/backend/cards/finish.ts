@@ -207,12 +207,12 @@ export const attachFileUrls = Effect.fn("cards.attachFileUrls")(function* (
       gridImageKeys.add(preview.screenshotStorageKey);
       keys.screenshotKey = preview.screenshotStorageKey;
     }
-    keysByCard.set(card._id, keys);
+    keysByCard.set(card.id, keys);
   }
 
   const imagesById = new Map(
     cards.flatMap((card) =>
-      card.type === "image" && card.fileKey ? [[card._id, card.fileKey]] : []
+      card.type === "image" && card.fileKey ? [[card.id, card.fileKey]] : []
     )
   );
   const fileNamesByKey = new Map(
@@ -243,7 +243,7 @@ export const attachFileUrls = Effect.fn("cards.attachFileUrls")(function* (
 
   return cards.map((stored) => {
     const { workflowArtifactKeys: _artifacts, ...card } = stored;
-    const keys = keysByCard.get(card._id) ?? {};
+    const keys = keysByCard.get(card.id) ?? {};
     const linkPreviewMedia = keys.linkPreviewMedia?.flatMap((item) => {
       const url =
         item.type === "image"
@@ -271,7 +271,7 @@ export const attachFileUrls = Effect.fn("cards.attachFileUrls")(function* (
     const fallbackLinkPreviewImageUrl =
       linkPreviewMedia?.find((item) => item.type === "image")?.url ??
       linkPreviewMedia?.find((item) => item.type === "video")?.posterUrl;
-    const imageUrls = imageRenditions.get(card._id);
+    const imageUrls = imageRenditions.get(card.id);
     const overrideUrl = keys.thumbnailOverrideKey
       ? gridUrlMap.get(keys.thumbnailOverrideKey)
       : undefined;
@@ -344,7 +344,7 @@ const MAX_TEXT_ROWS_PER_CARD = 33;
 
 export const readCardTranscript = Effect.fnUntraced(function* (
   ctx: Pick<ReadContext, "vault">,
-  card: Pick<CardDoc, "_id" | "aiTranscriptCharCount">
+  card: Pick<CardDoc, "id" | "aiTranscriptCharCount">
 ): Effect.fn.Return<string | undefined> {
   if (card.aiTranscriptCharCount === undefined) {
     return;
@@ -353,7 +353,7 @@ export const readCardTranscript = Effect.fnUntraced(function* (
     ctx.vault,
     cardTextContents,
     ctx.vault
-      .sql`WHERE card_id = ${card._id} ORDER BY creation_time, id LIMIT ${MAX_TEXT_ROWS_PER_CARD}`
+      .sql`WHERE card_id = ${card.id} ORDER BY creation_time, id LIMIT ${MAX_TEXT_ROWS_PER_CARD}`
   ))
     .filter((row) => row.kind === "transcript")
     .sort((left, right) => (left.part ?? 0) - (right.part ?? 0));

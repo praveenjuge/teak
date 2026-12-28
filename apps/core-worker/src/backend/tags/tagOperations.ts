@@ -99,7 +99,7 @@ const rewriteFolderTagRules = Effect.fnUntraced(function* (
       }
     }
     if (Object.keys(patch).length > 0) {
-      yield* ctx.docs.patch(folders, folder._id, { ...patch, updatedAt: now });
+      yield* ctx.docs.patch(folders, folder.id, { ...patch, updatedAt: now });
     }
   }
 });
@@ -147,7 +147,7 @@ export const startTagOperation = Effect.fnUntraced(function* (
         refuse("TAG_OPERATION_RUNNING", TAG_ERROR_MESSAGES.OPERATION_RUNNING)
       );
     }
-    yield* ctx.docs.patch(tagOperations, running._id, {
+    yield* ctx.docs.patch(tagOperations, running.id, {
       status: "failed",
       error: "Stopped before it finished",
       updatedAt: now,
@@ -205,7 +205,7 @@ type Position = [number, number, number];
 const positionOf = (row: TagDoc): Position => [
   row.isDeleted === undefined ? -1 : Number(row.isDeleted),
   row.cardSavedAt,
-  row._creationTime,
+  row.creationTime,
 ];
 
 const parseCursor = (cursor: string | undefined): Position | null => {
@@ -299,7 +299,7 @@ export const runTagOperationBatch = Effect.fnUntraced(function* (
     if (!(tags || aiTags)) {
       continue;
     }
-    yield* patchCard(ctx, card._id, {
+    yield* patchCard(ctx, card.id, {
       ...(tags ? { tags: tags.length > 0 ? tags : undefined } : {}),
       ...(aiTags ? { aiTags: aiTags.length > 0 ? aiTags : undefined } : {}),
       updatedAt: now,

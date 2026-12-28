@@ -18,7 +18,7 @@ const linkCard = (
   url: string,
   fields: Partial<CategorizationContextCard> = {}
 ): CategorizationContextCard => ({
-  _id: "card_1",
+  id: "card_1",
   type: "link",
   url,
   metadata: { linkPreview: { status: "success", title: "A page" } },

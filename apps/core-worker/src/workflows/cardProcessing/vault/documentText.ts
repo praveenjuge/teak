@@ -32,14 +32,14 @@ export const saveDocumentText = Effect.fnUntraced(function* (
     args.key !==
     documentTextObjectKey(
       ownerKeyPrefix(ctx, ctx.teakUserId),
-      card._id,
+      card.id,
       digestOfKey(args.key) ?? ""
     )
   ) {
     return yield* Effect.die(new Error("document_text_invalid_key"));
   }
-  yield* writeTextRow(ctx, yield* textRowOf(ctx, card._id, "document"), {
-    cardId: card._id,
+  yield* writeTextRow(ctx, yield* textRowOf(ctx, card.id, "document"), {
+    cardId: card.id,
     kind: "document",
     text: searchPrefix(args.text),
     sourceKey: args.key,
@@ -56,7 +56,7 @@ export const saveDocumentText = Effect.fnUntraced(function* (
   if (card.documentTextKey && card.documentTextKey !== args.key) {
     yield* queueObjectDeletion(ctx, card.documentTextKey);
   }
-  return yield* patchCard(ctx, card._id, {
+  return yield* patchCard(ctx, card.id, {
     documentTextKey: args.key,
     hasExtractedText: true,
     extractedTextCharCount: args.charCount,

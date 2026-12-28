@@ -42,7 +42,7 @@ const trash = (cardId: string) =>
   asUser(world, "deleteCard", { params: { cardId } });
 
 const card = (id: string) =>
-  documents(world, vault.cards).find((row) => row._id === id);
+  documents(world, vault.cards).find((row) => row.id === id);
 
 const summary = () => Effect.runSync(listTagSummary(world.stores)).items;
 
@@ -263,7 +263,7 @@ describe("deleting for good", () => {
       const [ledger] = documents(world, vault.cardEmbeddings);
       yield* new VaultDocs(world.writeStores.vault).patch(
         vault.cardEmbeddings,
-        ledger?._id,
+        ledger?.id,
         { shard: 1, hash: "h", dueAt: undefined }
       );
       yield* trash(id);
@@ -300,7 +300,7 @@ describe("deleting for good", () => {
       }
       const emptied = yield* asUser(world, "emptyTrash");
       expect(emptied.body).toEqual({ count: 2, more: false });
-      expect(documents(world, vault.cards).map((row) => row._id)).toEqual([
+      expect(documents(world, vault.cards).map((row) => row.id)).toEqual([
         ids[2],
       ]);
       yield* asUser(world, "emptyTrash");

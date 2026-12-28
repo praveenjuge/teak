@@ -73,7 +73,7 @@ const syncCardLinks = Effect.fnUntraced(function* (
     if (wanted.has(row.toCardId) && !kept.has(row.toCardId)) {
       kept.add(row.toCardId);
     } else {
-      yield* ctx.docs.delete(cardLinks, row._id);
+      yield* ctx.docs.delete(cardLinks, row.id);
     }
   }
   if (!card) {
@@ -104,7 +104,7 @@ const deleteCardLinksForCard = Effect.fnUntraced(function* (
   const out = yield* outgoing(ctx, cardId, DELETE_PAGE_SIZE);
   const into = yield* incoming(ctx, cardId, DELETE_PAGE_SIZE - out.length);
   for (const row of [...out, ...into]) {
-    yield* ctx.docs.delete(cardLinks, row._id);
+    yield* ctx.docs.delete(cardLinks, row.id);
   }
   if (out.length + into.length >= DELETE_PAGE_SIZE) {
     yield* ctx.schedule(deleteCardLinksForCard(ctx, cardId));

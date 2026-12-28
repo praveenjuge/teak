@@ -214,7 +214,7 @@ const scanFolderCards = Effect.fnUntraced(function* (
         ...savedBounds(f.cardSavedAt, anchoredBounds(options, anchor))
       ),
       columns: [f.cardSavedAt, f.creationTime, f.id],
-      keyOf: (row) => [row.cardSavedAt, row._creationTime, row._id],
+      keyOf: (row) => [row.cardSavedAt, row.creationTime, row.id],
       order,
     },
     (row) => !types?.length || types.includes(row.type as CardType),
@@ -226,7 +226,7 @@ const scanFolderCards = Effect.fnUntraced(function* (
     if (
       isAtOrBeforeAnchor(
         row.cardSavedAt,
-        row._creationTime,
+        row.creationTime,
         anchor,
         order === "desc"
       )
@@ -243,7 +243,7 @@ const scanFolderCards = Effect.fnUntraced(function* (
     itemCursors.push(
       encodeCursor({
         mode: "list",
-        anchor: { creationTime: row._creationTime, savedAt: row.cardSavedAt },
+        anchor: { creationTime: row.creationTime, savedAt: row.cardSavedAt },
       })
     );
   }
@@ -284,7 +284,7 @@ export const scanCards = Effect.fnUntraced(function* (
       table: cards,
       where,
       columns: [cards.savedAt, cards.creationTime, cards.id],
-      keyOf: (card) => [card.savedAt, card._creationTime, card._id],
+      keyOf: (card) => [card.savedAt, card.creationTime, card.id],
       order,
     },
     keep,
@@ -296,7 +296,7 @@ export const scanCards = Effect.fnUntraced(function* (
     if (
       isAtOrBeforeAnchor(
         savedAtOf(card),
-        card._creationTime,
+        card.creationTime,
         anchor,
         order === "desc"
       ) ||
@@ -519,8 +519,8 @@ export const shufflePage = Effect.fnUntraced(function* (
   if (options.searchQuery || options.ocrTexts || options.similarity) {
     const { cards, wordsMatched } = yield* searchCardsByQuery(ctx, options);
     return yield* setPage(
-      cards.map((card) => card._id),
-      new Map(cards.map((card) => [card._id, card])),
+      cards.map((card) => card.id),
+      new Map(cards.map((card) => [card.id, card])),
       wordsMatched
     );
   }

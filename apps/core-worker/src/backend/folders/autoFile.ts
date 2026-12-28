@@ -72,18 +72,18 @@ export const autoFileCard = Effect.fnUntraced(function* (
     if (next.length >= MAX_FOLDERS_PER_CARD) {
       break;
     }
-    if (next.includes(folder._id)) {
+    if (next.includes(folder.id)) {
       continue;
     }
-    if ((yield* readApplication(ctx, card._id, folder._id))?.filed === true) {
+    if ((yield* readApplication(ctx, card.id, folder.id))?.filed === true) {
       continue;
     }
     const matches = yield* buildRuleMatcher(ctx, folder.autoFileQuery ?? "");
     if (!matches?.(card, text)) {
       continue;
     }
-    next.push(folder._id);
-    filedFolderIds.push(folder._id);
+    next.push(folder.id);
+    filedFolderIds.push(folder.id);
   }
   if (filedFolderIds.length === 0) {
     return { filedFolderIds };
@@ -104,7 +104,7 @@ export const applyAutoFileRulesToCard = Effect.fnUntraced(function* (
   if (!result.folderIds) {
     return [];
   }
-  yield* patchCard(ctx, card._id, {
+  yield* patchCard(ctx, card.id, {
     folderIds: result.folderIds as CardDoc["folderIds"],
     ...(result.tags ? { tags: result.tags } : {}),
     updatedAt: ctx.now,

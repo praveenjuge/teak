@@ -57,7 +57,7 @@ const pageData = Effect.fn(function* (job: CardJob, loaded: LoadedCard) {
     job.env,
     { keyPrefix: loaded.keyPrefix, userId: job.origin.vault },
     {
-      _id: card._id,
+      id: card.id,
       metadata: {
         ...(card.metadata?.linkCategory
           ? { linkCategory: card.metadata.linkCategory }

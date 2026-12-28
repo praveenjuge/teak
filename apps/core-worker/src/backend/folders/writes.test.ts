@@ -57,7 +57,7 @@ const putCards = Effect.fnUntraced(function* (
 ) {
   const cards = fields.map(card);
   yield* world.put("cards", cards);
-  return cards.map((row) => row._id);
+  return cards.map((row) => row.id);
 });
 
 const putFolders = Effect.fnUntraced(function* (count: number, fields = {}) {
@@ -72,14 +72,14 @@ const putFolders = Effect.fnUntraced(function* (count: number, fields = {}) {
     })
   );
   yield* world.put("folders", folders);
-  return folders.map((folder) => folder._id);
+  return folders.map((folder) => folder.id);
 });
 
 const cardOf = (id?: string) =>
-  documents(world, vault.cards).find((row) => row._id === id);
+  documents(world, vault.cards).find((row) => row.id === id);
 
 const folderRow = (id: string) =>
-  documents(world, vault.folders).find((row) => row._id === id);
+  documents(world, vault.folders).find((row) => row.id === id);
 
 const activeCount = (folderId: string) =>
   documents(world, vault.folderCards).filter(

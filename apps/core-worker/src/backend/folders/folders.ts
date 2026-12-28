@@ -59,7 +59,7 @@ const assertNameAvailable = Effect.fnUntraced(function* (
   exceptId?: string
 ) {
   for (const folder of yield* foldersNamed(ctx, folderNameKey(name))) {
-    if (folder._id !== exceptId && folder.deletingAt === undefined) {
+    if (folder.id !== exceptId && folder.deletingAt === undefined) {
       return yield* Effect.fail(
         refuse("CONFLICT", FOLDER_ERROR_MESSAGES.DUPLICATE_NAME)
       );
@@ -171,7 +171,7 @@ export const updateFolder = Effect.fnUntraced(function* (
     const name = normalizeFolderName(args.name);
     if (name !== folder.name) {
       if (folderNameKey(name) !== folder.nameKey) {
-        yield* assertNameAvailable(ctx, name, folder._id);
+        yield* assertNameAvailable(ctx, name, folder.id);
       }
       patch.name = name;
       patch.nameKey = folderNameKey(name);
@@ -183,7 +183,7 @@ export const updateFolder = Effect.fnUntraced(function* (
   if (Object.keys(patch).length === 0) {
     return yield* folderSummary(ctx, folder);
   }
-  yield* ctx.docs.patch(folders, folder._id, { ...patch, updatedAt: ctx.now });
+  yield* ctx.docs.patch(folders, folder.id, { ...patch, updatedAt: ctx.now });
   if (
     folder.kind === "manual" &&
     patch.nameKey !== undefined &&
@@ -213,15 +213,15 @@ export const updateFolder = Effect.fnUntraced(function* (
         }
       }
       if (Object.keys(otherPatch).length > 0) {
-        yield* ctx.docs.patch(folders, other._id, {
+        yield* ctx.docs.patch(folders, other.id, {
           ...otherPatch,
           updatedAt: ctx.now,
         });
       }
     }
   }
-  yield* startFolderRuleRun(ctx, yield* readFolder(ctx, folder._id), rulePlan);
-  return yield* folderSummary(ctx, yield* readFolder(ctx, folder._id));
+  yield* startFolderRuleRun(ctx, yield* readFolder(ctx, folder.id), rulePlan);
+  return yield* folderSummary(ctx, yield* readFolder(ctx, folder.id));
 });
 
 export const deleteFolder = Effect.fnUntraced(function* (
@@ -230,12 +230,12 @@ export const deleteFolder = Effect.fnUntraced(function* (
 ): Effect.fn.Return<string, ReadError> {
   const folder = yield* requireFolderForUser(ctx, folderId);
   const deletingAt = ctx.now;
-  yield* ctx.docs.patch(folders, folder._id, { deletingAt });
+  yield* ctx.docs.patch(folders, folder.id, { deletingAt });
   yield* ctx.later(FOLDER_DELETE_UNDO_MS, DELETE_FOLDER_TASK, {
-    folderId: folder._id,
+    folderId: folder.id,
     deletingAt,
   });
-  return folder._id;
+  return folder.id;
 });
 
 export const restoreFolder = Effect.fnUntraced(function* (
@@ -254,12 +254,12 @@ export const restoreFolder = Effect.fnUntraced(function* (
       refuse("CONFLICT", "This folder can no longer be restored")
     );
   }
-  yield* assertNameAvailable(ctx, folder.name, folder._id);
+  yield* assertNameAvailable(ctx, folder.name, folder.id);
   yield* assertFolderLimit(ctx);
   if (folder.hasRules === true) {
     yield* assertRuleFolderAvailable(ctx);
   }
-  yield* ctx.docs.patch(folders, folder._id, { deletingAt: undefined });
+  yield* ctx.docs.patch(folders, folder.id, { deletingAt: undefined });
   return yield* folderSummary(ctx, { ...folder, deletingAt: undefined });
 });
 
@@ -281,12 +281,12 @@ export const deleteFolderBatch = Effect.fnUntraced(function* (
     const card = yield* ctx.docs.get<Doc<"cards">>(cards, row.cardId);
     const remaining = (card?.folderIds ?? []).filter((id) => id !== folderId);
     if (card && remaining.length !== (card.folderIds ?? []).length) {
-      yield* patchCard(ctx, card._id, {
+      yield* patchCard(ctx, card.id, {
         folderIds: remaining.length > 0 ? remaining : undefined,
         updatedAt: ctx.now,
       });
     } else {
-      yield* ctx.docs.delete(folderCards, row._id);
+      yield* ctx.docs.delete(folderCards, row.id);
     }
   }
   if (

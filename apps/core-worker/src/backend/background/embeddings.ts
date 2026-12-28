@@ -87,8 +87,7 @@ interface Claimed {
 const textOf = Effect.fnUntraced(function* (ctx: WriteContext, card: CardDoc) {
   const texts = yield* ctx.docs.all<Doc<"cardTextContents">>(
     cardTextContents,
-    ctx.docs
-      .sql`WHERE card_id = ${card._id} ORDER BY creation_time, id LIMIT 33`
+    ctx.docs.sql`WHERE card_id = ${card.id} ORDER BY creation_time, id LIMIT 33`
   );
   const isArticle = card.article?.status === "ready";
   const extracted = card.hasExtractedText
@@ -116,7 +115,7 @@ const claimDue = Effect.fnUntraced(function* (
       ctx.now + 1000,
       EMBED_CLAIM_MAX_CARDS
     )) {
-      yield* ctx.docs.patch(cardEmbeddings, row._id, {
+      yield* ctx.docs.patch(cardEmbeddings, row.id, {
         leaseUntil: ctx.now + EMBED_CLAIM_LEASE_MS,
       });
     }
@@ -128,7 +127,7 @@ const claimDue = Effect.fnUntraced(function* (
     ctx.now + 1000,
     EMBED_CLAIM_MAX_CARDS
   )) {
-    yield* ctx.docs.patch(cardEmbeddings, row._id, {
+    yield* ctx.docs.patch(cardEmbeddings, row.id, {
       leaseUntil: ctx.now + EMBED_CLAIM_LEASE_MS,
     });
     const card = yield* ctx.docs.get<CardDoc>(cards, row.cardId);
@@ -163,7 +162,7 @@ const handOffStale = Effect.fnUntraced(function* (
   row: EmbeddingRow,
   wroteVector: boolean
 ) {
-  yield* ctx.docs.patch(cardEmbeddings, row._id, {
+  yield* ctx.docs.patch(cardEmbeddings, row.id, {
     leaseUntil: undefined,
     ...(wroteVector ? { dueAt: row.dueAt ?? ctx.now, hash: undefined } : {}),
   });
@@ -185,9 +184,9 @@ const recordEmbedded = Effect.fnUntraced(function* (
     if (row && !card && row.pendingVectorDeleteAt === undefined) {
       const shard = args.shard ?? row.shard;
       if (shard === undefined) {
-        yield* ctx.docs.delete(cardEmbeddings, row._id);
+        yield* ctx.docs.delete(cardEmbeddings, row.id);
       } else {
-        yield* ctx.docs.patch(cardEmbeddings, row._id, {
+        yield* ctx.docs.patch(cardEmbeddings, row.id, {
           dueAt: undefined,
           leaseUntil: undefined,
           namespace: args.namespace ?? row.namespace,
@@ -198,7 +197,7 @@ const recordEmbedded = Effect.fnUntraced(function* (
     } else if (args.hash !== undefined && args.shard !== undefined) {
       if (row) {
         if (row.shard === undefined) {
-          yield* ctx.docs.patch(cardEmbeddings, row._id, { shard: args.shard });
+          yield* ctx.docs.patch(cardEmbeddings, row.id, { shard: args.shard });
         }
       } else {
         yield* ctx.docs.insert(cardEmbeddings, {
@@ -214,7 +213,7 @@ const recordEmbedded = Effect.fnUntraced(function* (
     yield* handOffStale(ctx, row, args.hash !== undefined);
     return;
   }
-  yield* ctx.docs.patch(cardEmbeddings, row._id, {
+  yield* ctx.docs.patch(cardEmbeddings, row.id, {
     attempts: undefined,
     dueAt: undefined,
     embeddedAt: args.hash === undefined ? undefined : ctx.now,
@@ -242,7 +241,7 @@ const recordFailures = Effect.fnUntraced(function* (
     }
     const attempts = (row.attempts ?? 0) + 1;
     const lastError = error.slice(0, 200);
-    yield* ctx.docs.patch(cardEmbeddings, row._id, {
+    yield* ctx.docs.patch(cardEmbeddings, row.id, {
       attempts,
       dueAt:
         attempts >= MAX_EMBED_ATTEMPTS
@@ -406,7 +405,7 @@ export const tombstonedVectorsDeletion = Effect.fn("tombstonedVectorsDeletion")(
           bg.writing(
             Effect.fnUntraced(function* (ctx) {
               for (const row of group) {
-                yield* ctx.docs.delete(cardEmbeddings, row._id);
+                yield* ctx.docs.delete(cardEmbeddings, row.id);
               }
             })
           )
@@ -419,7 +418,7 @@ export const tombstonedVectorsDeletion = Effect.fn("tombstonedVectorsDeletion")(
                 Effect.fnUntraced(function* (ctx) {
                   for (const row of group) {
                     const attempts = (row.attempts ?? 0) + 1;
-                    yield* ctx.docs.patch(cardEmbeddings, row._id, {
+                    yield* ctx.docs.patch(cardEmbeddings, row.id, {
                       attempts,
                       leaseUntil:
                         ctx.now +
@@ -439,7 +438,7 @@ export const tombstonedVectorsDeletion = Effect.fn("tombstonedVectorsDeletion")(
       Effect.fnUntraced(function* (ctx) {
         for (const row of tombstones) {
           if (row.shard === undefined) {
-            yield* ctx.docs.delete(cardEmbeddings, row._id);
+            yield* ctx.docs.delete(cardEmbeddings, row.id);
           }
         }
       })

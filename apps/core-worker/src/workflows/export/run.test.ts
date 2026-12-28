@@ -14,7 +14,6 @@ const ARTIFACT_KEY = "exports/0123456789abcdef/job-1-2026-10-16.zip";
 const MANIFEST_KEY = `${ARTIFACT_KEY}.manifest.json`;
 
 interface FakeCard {
-  _id: string;
   aiSummary?: string;
   aiTags?: string[];
   content: string;
@@ -23,6 +22,7 @@ interface FakeCard {
   fileMetadata?: { fileName: string; fileSize: number; mimeType?: string };
   folderIds?: string[];
   hasHighlights?: boolean;
+  id: string;
   isDeleted?: boolean;
   isFavorited?: boolean;
   notes?: string;
@@ -33,7 +33,7 @@ interface FakeCard {
 }
 
 const card = (id: string, fileName?: string): FakeCard => ({
-  _id: id,
+  id,
   content: `card ${id}`,
   createdAt: 1,
   type: fileName ? "image" : "text",
@@ -69,7 +69,7 @@ const exportBackend = (
   };
   const owned: string[] = [];
   const active = (id: string) =>
-    cards.find((entry) => entry._id === id && entry.isDeleted !== true);
+    cards.find((entry) => entry.id === id && entry.isDeleted !== true);
   const pageOf = (cursor: unknown, numItems: unknown) => {
     const size = options.pageSize ?? (numItems as number);
     const start = Number(cursor ?? 0);
@@ -113,7 +113,7 @@ const exportBackend = (
     },
     getExportSnapshotPage: ({ cursor, numItems }) => {
       const { page, ...rest } = pageOf(cursor, numItems);
-      return { ...rest, cardIds: page.map((entry) => entry._id) };
+      return { ...rest, cardIds: page.map((entry) => entry.id) };
     },
     isCancelRequested: () => job.cancelRequested,
     markExportRunning: () => {

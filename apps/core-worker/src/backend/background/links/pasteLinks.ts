@@ -96,7 +96,7 @@ const finish = Effect.fnUntraced(function* (
   job: LinkPasteDoc,
   progress: JobProgress
 ) {
-  yield* ctx.docs.patch(linkPasteJobs, job._id, {
+  yield* ctx.docs.patch(linkPasteJobs, job.id, {
     ...progress,
     updatedAt: ctx.now,
     finishedAt: ctx.now,
@@ -194,7 +194,7 @@ export const runLinkPasteBatch = Effect.fnUntraced(function* (
     yield* finish(ctx, job, progress);
     return;
   }
-  yield* ctx.docs.patch(linkPasteJobs, job._id, {
+  yield* ctx.docs.patch(linkPasteJobs, job.id, {
     ...progress,
     updatedAt: ctx.now,
   });

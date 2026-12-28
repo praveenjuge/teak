@@ -33,7 +33,7 @@ import { type KeyedRange, pageKeyed } from "./paging";
 type FolderCardDoc = Doc<"folderCards">;
 type CardSearchTagDoc = Doc<"cardSearchTags">;
 
-const cardKey = (card: CardDoc) => [card.savedAt, card._creationTime, card._id];
+const cardKey = (card: CardDoc) => [card.savedAt, card.creationTime, card.id];
 
 export const cardListRange = (
   options: CardListOptions,
@@ -68,8 +68,8 @@ export const hostCardListRange = (
   keyOf: (card) => [
     card.urlHost ?? null,
     card.savedAt,
-    card._creationTime,
-    card._id,
+    card.creationTime,
+    card.id,
   ],
   order,
 });
@@ -86,7 +86,7 @@ export const folderCardRange = (
   table: folderCards,
   where: folderCardRowsWhere(options.folderId, options),
   columns: [folderCards.cardSavedAt, folderCards.creationTime, folderCards.id],
-  keyOf: (row) => [row.cardSavedAt, row._creationTime, row._id],
+  keyOf: (row) => [row.cardSavedAt, row.creationTime, row.id],
   order,
 });
 
@@ -132,7 +132,7 @@ export const tagCardRange = (
       cardSearchTags.creationTime,
       cardSearchTags.id,
     ],
-    keyOf: (row) => [row.cardSavedAt, row.cardId, row._creationTime, row._id],
+    keyOf: (row) => [row.cardSavedAt, row.cardId, row.creationTime, row.id],
     order,
   };
 };
@@ -198,7 +198,7 @@ const shuffleSegmentRange = (
         : [])
     ),
     columns: [cards.shuffleKey, cards.creationTime, cards.id],
-    keyOf: (card) => [card.shuffleKey ?? null, card._creationTime, card._id],
+    keyOf: (card) => [card.shuffleKey ?? null, card.creationTime, card.id],
     order: descends ? "desc" : "asc",
   };
 };

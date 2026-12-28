@@ -86,14 +86,14 @@ const recordApplication = Effect.fnUntraced(function* (
     if (existing.filed === true && keys.length === existing.tagKeys.length) {
       return;
     }
-    yield* ctx.docs.patch(folderRuleApplications, existing._id, {
+    yield* ctx.docs.patch(folderRuleApplications, existing.id, {
       filed: true,
       tagKeys: keys,
     });
     return;
   }
   yield* ctx.docs.insert(folderRuleApplications, {
-    cardId: card._id,
+    cardId: card.id,
     folderId,
     filed: true,
     tagKeys: keys,
@@ -123,7 +123,7 @@ export const autoTagsForJoinedFolders = Effect.fnUntraced(function* (
     if (folder?.hasRules !== true || folder.deletingAt !== undefined) {
       continue;
     }
-    const existing = yield* readApplication(ctx, card._id, folderId);
+    const existing = yield* readApplication(ctx, card.id, folderId);
     const done = new Set(existing?.tagKeys ?? []);
     const applied: string[] = [];
     const addedHere: string[] = [];
@@ -167,7 +167,7 @@ const writeCardFolders = Effect.fnUntraced(function* (
     return yield* Effect.fail(folderLimit());
   }
   const { tags } = yield* autoTagsForJoinedFolders(ctx, card, next);
-  return yield* patchCard(ctx, card._id, {
+  return yield* patchCard(ctx, card.id, {
     folderIds: next.length > 0 ? (next as CardDoc["folderIds"]) : undefined,
     ...(tags ? { tags } : {}),
     updatedAt: ctx.now,
@@ -196,8 +196,8 @@ export const setCardFolders = Effect.fnUntraced(function* (
     if (folder.kind === "smart") {
       return yield* Effect.fail(smartFolderMembership());
     }
-    if (!next.includes(folder._id)) {
-      next.push(folder._id);
+    if (!next.includes(folder.id)) {
+      next.push(folder.id);
     }
   }
   for (const id of yield* foldersBeingDeleted(ctx, card.folderIds ?? [])) {

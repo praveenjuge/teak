@@ -115,7 +115,7 @@ export const listConnections = Effect.fn("account.listConnections")(function* (
     }));
   const last = rows.at(-1);
   return last && rows.length >= numItems
-    ? nextPage(page, [last.firstSeenAt, last._creationTime, last._id])
+    ? nextPage(page, [last.firstSeenAt, last.creationTime, last.id])
     : lastPage(page);
 });
 

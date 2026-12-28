@@ -18,12 +18,12 @@ import { assertCardCapacity } from "./usage";
 
 type CardDoc = Doc<"cards">;
 
-export type CardPatch = Partial<Omit<CardDoc, "_id" | "_creationTime">>;
+export type CardPatch = Partial<Omit<CardDoc, "id" | "creationTime">>;
 
 export type NewCard = Omit<
   CardDoc,
-  | "_id"
-  | "_creationTime"
+  | "id"
+  | "creationTime"
   | "aiPending"
   | "isHidden"
   | "urlHost"

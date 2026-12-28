@@ -68,7 +68,7 @@ const validatorOf = (
 
 const shapeOf = (table: TableName): Validator => {
   const { fields = {}, ...shape } = validatorOf(TABLES[table].ast);
-  const { _id, _creationTime, ...rest } = fields;
+  const { id, creationTime, ...rest } = fields;
   return { ...shape, fields: rest };
 };
 
@@ -139,7 +139,7 @@ const fill = (
 };
 
 /**
- * A document of `table` in wire JSON form, with `_id` and `_creationTime`,
+ * A document of `table` in wire JSON form, with `id` and `creationTime`,
  * and `overrides` on top (the user key, say).
  */
 export const sampleDocument = (
@@ -148,8 +148,8 @@ export const sampleDocument = (
   overrides: Record<string, unknown> = {}
 ) => ({
   ...fill(tableShape(table), table, variant),
-  _id: `${table}_${variant}`,
-  _creationTime: variant === "other" ? 1_733_212_345_678 : 1_733_212_345_678.25,
+  id: `${table}_${variant}`,
+  creationTime: variant === "other" ? 1_733_212_345_678 : 1_733_212_345_678.25,
   ...overrides,
 });
 

@@ -260,7 +260,7 @@ describe("media links", () => {
       thumbnailKey: thumbnail,
     });
     yield* world.put("cards", [card]);
-    return card._id;
+    return card.id;
   });
 
   const refresh = (cardId: string, body: Record<string, unknown>) =>
@@ -513,7 +513,7 @@ describe("the new sorts", () => {
         expect(notifications).toContain("card_opens");
         expect(notifications).not.toContain("cards");
         const row = documents(world, vault.cards).find(
-          (card) => card._id === cherry10
+          (card) => card.id === cherry10
         );
         expect(row).toMatchObject({
           openedAt: 1_020_000,

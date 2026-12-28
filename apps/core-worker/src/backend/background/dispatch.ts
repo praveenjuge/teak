@@ -136,7 +136,7 @@ export const runTask = Effect.fnUntraced(function* (
   row: DispatchRow,
   spec: Extract<DispatchKindSpec, { delivery: "task" }>
 ) {
-  yield* ctx.docs.delete(workflowDispatches, row._id);
+  yield* ctx.docs.delete(workflowDispatches, row.id);
   const attempt = yield* outcomeOf(ctx.savepoint(spec.run(ctx, row)));
   if (Result.isFailure(attempt)) {
     yield* Effect.logError("[vault] task failed", {
@@ -164,7 +164,7 @@ const claimRow = Effect.fnUntraced(function* (
 ): Effect.fn.Return<Claimed | null, ReadError> {
   const spec = dispatchSpecFor(row.kind);
   if (!spec) {
-    yield* patchRow(ctx, row._id, {
+    yield* patchRow(ctx, row.id, {
       error: "unknown_dispatch_kind",
       finishedAt: ctx.now,
       state: "failed",
@@ -172,10 +172,10 @@ const claimRow = Effect.fnUntraced(function* (
     return null;
   }
   if (spec.delivery === "analytics-event") {
-    yield* ctx.docs.delete(workflowDispatches, row._id);
+    yield* ctx.docs.delete(workflowDispatches, row.id);
     return captureEvents && row.params
       ? {
-          id: row._id,
+          id: row.id,
           item: {
             ...(row.params as Omit<
               Extract<DispatchItem, { type: "analytics-event" }>,
@@ -192,15 +192,15 @@ const claimRow = Effect.fnUntraced(function* (
     return null;
   }
   if (spec.delivery === "delete-objects" || spec.delivery === "call") {
-    yield* patchRow(ctx, row._id, {
+    yield* patchRow(ctx, row.id, {
       attempts: (row.attempts ?? 0) + 1,
       sentAt: ctx.now,
       state: "sent",
     });
     return spec.delivery === "call"
-      ? { id: row._id, kind: "call", row }
+      ? { id: row.id, kind: "call", row }
       : {
-          id: row._id,
+          id: row.id,
           item: { keys: row.keys ?? [], type: "delete-objects" },
           kind: "item",
         };
@@ -209,7 +209,7 @@ const claimRow = Effect.fnUntraced(function* (
     ? yield* spec.prepare(ctx, row)
     : { terminate: [] as string[] };
   if ("skip" in prepared) {
-    yield* patchRow(ctx, row._id, {
+    yield* patchRow(ctx, row.id, {
       error: prepared.skip,
       finishedAt: ctx.now,
       state: "done",
@@ -225,7 +225,7 @@ const claimRow = Effect.fnUntraced(function* (
     prepared.terminate.length === 0 &&
     spec.quick !== undefined &&
     (yield* spec.quick(ctx, row));
-  yield* patchRow(ctx, row._id, {
+  yield* patchRow(ctx, row.id, {
     attempts: (row.attempts ?? 0) + 1,
     lastReconciledAt: undefined,
     params: (quick
@@ -236,7 +236,7 @@ const claimRow = Effect.fnUntraced(function* (
     state: "sent",
   });
   return {
-    id: row._id,
+    id: row.id,
     item: {
       id: row.instanceId as string,
       params,
@@ -427,7 +427,7 @@ const reclaimInterruptedCalls = Effect.fnUntraced(function* (
   )).filter((row) => dispatchSpecFor(row.kind)?.delivery === "call");
   yield* release(
     ctx,
-    interrupted.map((row) => row._id),
+    interrupted.map((row) => row.id),
     "interrupted"
   );
 });
@@ -493,14 +493,14 @@ export const completeRun = Effect.fnUntraced(function* (
     row.state === "sent" &&
     (row.attempts ?? 1) < MAX_DISPATCH_ATTEMPTS
   ) {
-    yield* patchRow(ctx, row._id, {
+    yield* patchRow(ctx, row.id, {
       error: WORKFLOW_INSTANCE_MISSING,
       notBefore: ctx.now,
       state: "pending",
     });
     return null;
   }
-  yield* patchRow(ctx, row._id, {
+  yield* patchRow(ctx, row.id, {
     finishedAt: ctx.now,
     state: status === "complete" ? "done" : "failed",
     ...(error ? { error: error.slice(0, 300) } : {}),
@@ -567,7 +567,7 @@ export const staleRunsReconcile = Effect.fn("staleRunsReconcile")(function* (
       }
       for (const row of stale) {
         if (open.includes(row.instanceId as string)) {
-          yield* patchRow(ctx, row._id, { lastReconciledAt: ctx.now });
+          yield* patchRow(ctx, row.id, { lastReconciledAt: ctx.now });
         }
       }
     })
@@ -582,7 +582,7 @@ export const pruneOutbox = Effect.fnUntraced(function* (ctx: WriteContext) {
   );
   yield* markDelivered(
     ctx,
-    sentDeletes.map((row) => row._id)
+    sentDeletes.map((row) => row.id)
   );
   yield* vaultRun(
     ctx.vault

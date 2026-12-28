@@ -8,10 +8,10 @@ import {
   relevanceSearchKey,
 } from "../../search/relevance";
 
-const ids = (cards: { _id: string }[]) => cards.map((card) => card._id);
+const ids = (cards: { id: string }[]) => cards.map((card) => card.id);
 
 describe("orderByRelevance", () => {
-  const cards = ["a", "b", "c", "d", "e"].map((_id) => ({ _id }));
+  const cards = ["a", "b", "c", "d", "e"].map((id) => ({ id }));
 
   test("scored cards first, highest first, the rest in search order", () => {
     const scores = new Map([
@@ -41,8 +41,8 @@ test("only scores of unedited cards count", () => {
       { cardId: "gone", score: 1, cardUpdatedAt: 10 },
     ],
     [
-      { _id: "a", updatedAt: 10 },
-      { _id: "b", updatedAt: 11 },
+      { id: "a", updatedAt: 10 },
+      { id: "b", updatedAt: 11 },
     ]
   );
   expect([...current]).toEqual([["a", 3]]);
@@ -50,7 +50,7 @@ test("only scores of unedited cards count", () => {
 
 test("a card's text holds what Clef needs and stays short", () => {
   const text = buildRelevanceCardText({
-    _id: "a",
+    id: "a",
     type: "link",
     updatedAt: 1,
     urlHost: "example.com",

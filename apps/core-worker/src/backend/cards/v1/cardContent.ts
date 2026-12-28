@@ -67,10 +67,10 @@ const cardTextSource = Effect.fnUntraced(function* (
   const wants = (candidate: CardTextKind) =>
     kind === undefined || kind === candidate;
   if (wants("article") && card.article?.status === "ready") {
-    const row = yield* textRow(ctx, card._id, "article");
+    const row = yield* textRow(ctx, card.id, "article");
     if (row) {
       return {
-        cardId: card._id,
+        cardId: card.id,
         kind: "article",
         text: row.text,
         sourceKey: card.article.textKey,
@@ -81,10 +81,10 @@ const cardTextSource = Effect.fnUntraced(function* (
     }
   }
   if (wants("document") && card.hasExtractedText) {
-    const row = yield* textRow(ctx, card._id, "document");
+    const row = yield* textRow(ctx, card.id, "document");
     if (row) {
       return {
-        cardId: card._id,
+        cardId: card.id,
         kind: "document",
         text: row.text,
         sourceKey: row.sourceKey,
@@ -98,7 +98,7 @@ const cardTextSource = Effect.fnUntraced(function* (
     : undefined;
   if (transcript?.trim()) {
     return {
-      cardId: card._id,
+      cardId: card.id,
       kind: "transcript",
       text: transcript,
       charCount: card.aiTranscriptCharCount ?? codePointLength(transcript),
@@ -111,7 +111,7 @@ const cardTextSource = Effect.fnUntraced(function* (
     card.content
   ) {
     return {
-      cardId: card._id,
+      cardId: card.id,
       kind: "content",
       text: card.content,
       charCount: codePointLength(card.content),
@@ -233,7 +233,7 @@ export const cardContent = Effect.fn("cardContent")(function* (
       Effect.catch((failed) =>
         Effect.as(
           Effect.logWarning("[publicApi] stored document text unreadable", {
-            cardId: card._id,
+            cardId: card.id,
             message: failed.message,
           }),
           null

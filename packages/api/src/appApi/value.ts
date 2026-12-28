@@ -42,8 +42,8 @@ const valueSize = (value: Value | undefined): number => {
   return size;
 };
 
-const ID_SIZE_ESTIMATE = 38;
-const CREATION_TIME_SIZE = 23;
+const ID_SIZE_ESTIMATE = 37;
+const CREATION_TIME_SIZE = 22;
 
 /**
  * A document's stored size, counting an ID and creation time it doesn't
@@ -53,5 +53,5 @@ export const documentSize = (
   document: Record<string, Value | undefined>
 ): number =>
   valueSize(document as Value) +
-  (document._id === undefined ? ID_SIZE_ESTIMATE : 0) +
-  (document._creationTime === undefined ? CREATION_TIME_SIZE : 0);
+  (document.id === undefined ? ID_SIZE_ESTIMATE : 0) +
+  (document.creationTime === undefined ? CREATION_TIME_SIZE : 0);

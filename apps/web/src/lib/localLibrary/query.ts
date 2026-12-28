@@ -136,8 +136,8 @@ const byNewest = (left: ClientCard, right: ClientCard): number =>
   Number(left.id < right.id) - Number(left.id > right.id);
 
 const orderedOf = (card: ClientCard) => ({
-  _creationTime: card.createdAt,
-  _id: card.id,
+  creationTime: card.createdAt,
+  id: card.id,
   createdAt: card.createdAt,
   savedAt: card.savedAt ?? card.createdAt,
   title: card.title,

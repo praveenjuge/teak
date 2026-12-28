@@ -66,8 +66,8 @@ const applyFolderMembershipToCards = Effect.fnUntraced(function* (
           applyFolderMembership(ctx, {
             action,
             cardId,
-            folderId: folder._id,
-            fromFolderId: fromFolder?._id,
+            folderId: folder.id,
+            fromFolderId: fromFolder?.id,
           })
         );
         result.updatedIds.push(cardId);

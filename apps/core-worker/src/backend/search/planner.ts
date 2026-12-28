@@ -71,7 +71,7 @@ export const expressionTextReader = (
       return;
     }
     remaining -= chars;
-    return (yield* readSearchDocument(ctx, card._id))?.searchableText;
+    return (yield* readSearchDocument(ctx, card.id))?.searchableText;
   });
 };
 
@@ -196,7 +196,7 @@ export const resolveFolderNames = Effect.fnUntraced(function* (
     if (!live || live.kind === "smart") {
       return null;
     }
-    folderIds.push(live._id);
+    folderIds.push(live.id);
   }
   return folderIds;
 });
@@ -324,7 +324,7 @@ export const resolveSearch = Effect.fnUntraced(function* (
     if (!folder) {
       return null;
     }
-    folderIds.push(folder._id);
+    folderIds.push(folder.id);
   }
   const named = yield* resolveFolderNames(ctx, parsed.folders);
   if (!named) {
