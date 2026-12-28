@@ -68,7 +68,7 @@ export const cardFrame = <M, R = never>(
     },
     view: (d) =>
       h.div
-        .class("contents")
+        .class("no-box")
         .children(
           d
             .portal(h.div)
@@ -85,11 +85,13 @@ export const cardFrame = <M, R = never>(
                 .popup(beside ? d.initialFocus(surface) : surface)
                 .children(
                   d
-                    .title(h.h2.class("sr-only"))
+                    .title(h.h2.class("visually-hidden"))
                     .attr("aria-hidden", hiddenIf(titleShows))
                     .children(title),
                   description !== undefined &&
-                    d.description(h.p.class("sr-only")).children(description),
+                    d
+                      .description(h.p.class("visually-hidden"))
+                      .children(description),
                   ...children
                 )
             )
@@ -100,26 +102,33 @@ export const cardFrame = <M, R = never>(
 /** What stands in for the card itself while it loads. */
 export const stageSkeleton = <M>(h: Html.H<M>, loading: string) => [
   h.div
-    .class("flex h-14 shrink-0 items-center px-5")
-    .children(skeleton(h, "h-4 w-48")),
+    .class("card-stage-skeleton-bar")
+    .children(skeleton(h, "skeleton-text-lg")),
   h.div
-    .class("grid flex-1 place-items-center py-16")
-    .children(spinner(h, loading, "text-muted-foreground size-5")),
+    .class("card-stage-skeleton")
+    .children(spinner(h, loading, "icon-lg muted")),
 ];
 
-export const SIDEBAR_CLASS = "border-border/60 shrink-0";
+export const SIDEBAR_CLASS = "card-sidebar";
 
 /** What stands in for the sidebar while the card loads. */
 export const sidebarSkeleton = <M>(h: Html.H<M>) =>
   h.div.class(SIDEBAR_CLASS).children(
     h.div
       .attr("aria-hidden", "true")
-      .class("panel:px-6 space-y-6 px-5 py-5")
+      .class("card-sidebar-skeleton")
       .children(
-        ["w-3/5", "w-[85%]", "w-[45%]"].map((width) =>
+        [
+          "card-skeleton-text-md",
+          "card-skeleton-text-lg",
+          "card-skeleton-text-sm",
+        ].map((width) =>
           h.div
-            .class("space-y-2")
-            .children(skeleton(h, "h-3 w-14"), skeleton(h, `h-4 ${width}`))
+            .class("stack")
+            .children(
+              skeleton(h, "card-skeleton-label"),
+              skeleton(h, `skeleton-text ${width}`)
+            )
         )
       )
   );

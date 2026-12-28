@@ -85,7 +85,7 @@ export const LibraryHeader = Html.component({
     const { i18n, scrolled } = h.reads;
     const t = i18n.t("search");
     const shown = opened || (search !== null && search.field.clear !== null);
-    const aside = opened ? "contents max-sm:hidden" : "contents";
+    const aside = opened ? "contents-wide" : "no-box";
     return pageHeader(h, {
       actions: search && [
         SearchActions(h, {
@@ -118,24 +118,23 @@ export const LibraryHeader = Html.component({
                 })
           ),
       ],
-      leading: h.div
-        .class(aside)
-        .children(
-          SidebarToggleButton(h, { key: "sidebar", props: { class: "-ml-2" } })
-        ),
+      leading: h.div.class(aside).children(
+        SidebarToggleButton(h, {
+          key: "sidebar",
+          props: { class: "flush-start" },
+        })
+      ),
       scrolled,
       search:
         search &&
-        h.div
-          .class("relative min-h-9 min-w-0 flex-1", !shown && "max-sm:hidden")
-          .children(
-            SearchField(h, {
-              key: "field",
-              props: { ...search.field, id: h.id("search"), opened },
-              onEmit: (event) => event,
-            })
-          ),
-      title: h.div.class("contents", shown && "max-sm:hidden").children(
+        h.div.class("library-search", !shown && "wide-only").children(
+          SearchField(h, {
+            key: "field",
+            props: { ...search.field, id: h.id("search"), opened },
+            onEmit: (event) => event,
+          })
+        ),
+      title: h.div.class("no-box", shown && "wide-only").children(
         title === null
           ? FolderTitle(h, {
               key: "folder",

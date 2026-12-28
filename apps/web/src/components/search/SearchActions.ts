@@ -35,24 +35,21 @@ export const SearchActions = Html.component({
   update: ($, event) => $.emit(event),
   view: (h) => {
     const { cancel, open, reshuffle, view } = h.props;
-    const rest = cancel === null ? "contents" : "contents max-sm:hidden";
-    return h.div.class("contents").children(
+    const rest = cancel === null ? "no-box" : "contents-wide";
+    return h.div.class("no-box").children(
       open !== null &&
         h.button
           .attrs({ "aria-label": open, "data-slot": "button", type: "button" })
           .class(
             buttonVariants({ size: "icon", variant: "ghost" }),
-            "text-muted-foreground size-9 shrink-0 sm:hidden"
+            "search-open"
           )
           .on("click", Message.Open())
-          .children(Icon(h, Search, { class: "size-4" })),
+          .children(Icon(h, Search, { class: "icon-md" })),
       cancel !== null &&
         h.button
           .attrs({ "data-slot": "button", type: "button" })
-          .class(
-            buttonVariants({ variant: "ghost" }),
-            "text-muted-foreground h-9 shrink-0 px-2 sm:hidden"
-          )
+          .class(buttonVariants({ variant: "ghost" }), "search-done")
           .on("mousedown", () => undefined, { preventDefault: true })
           .on("click", Message.Cancel())
           .children(cancel),

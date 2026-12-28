@@ -29,30 +29,31 @@ export const StatusScreen = Html.component({
   view: (h) => {
     const { action, message, role, secondary } = h.props;
     const button = h.button.attrs({ "data-slot": "button", type: "button" });
-    return h.section
-      .class("fixed inset-0 grid place-items-center p-6")
-      .children(
-        h.div
-          .attr("role", role)
-          .class("flex max-w-xs flex-col items-center gap-6 text-center")
-          .children(
-            Wordmark(h, "text-foreground h-6 w-auto"),
-            h.p
-              .class("text-muted-foreground text-base text-balance")
-              .children(message),
-            h.div.class("flex flex-col items-center gap-2").children(
+    return h.section.class("status-screen").children(
+      h.div
+        .attr("role", role)
+        .class("status-screen-body")
+        .children(
+          Wordmark(h, "status-screen-logo"),
+          h.p.class("lead").children(message),
+          h.div.class("status-screen-actions").children(
+            button
+              .class(
+                buttonVariants({
+                  className: "status-screen-button",
+                  size: "lg",
+                })
+              )
+              .on("click", Message.ClickedAction())
+              .children(action),
+            secondary &&
               button
-                .class(buttonVariants({ className: "min-w-32", size: "lg" }))
-                .on("click", Message.ClickedAction())
-                .children(action),
-              secondary &&
-                button
-                  .disabled(secondary.disabled)
-                  .class(buttonVariants({ variant: "ghost" }))
-                  .on("click", Message.ClickedSecondary())
-                  .children(secondary.label)
-            )
+                .disabled(secondary.disabled)
+                .class(buttonVariants({ variant: "ghost" }))
+                .on("click", Message.ClickedSecondary())
+                .children(secondary.label)
           )
-      );
+        )
+    );
   },
 });

@@ -1,3 +1,4 @@
+import "./previews.css";
 import { Schema } from "effect";
 import * as Html from "effect/ui/html/Html";
 import { I18n } from "@/lib/i18n";
@@ -20,11 +21,7 @@ export const QuotePreview = Html.component({
   view: (h) => {
     const p = h.props;
     const { t } = h.reads.i18n;
-    const mark = h.span
-      .attr("aria-hidden", "true")
-      .class(
-        "text-muted-foreground/20 pointer-events-none absolute font-serif text-6xl leading-none select-none"
-      );
+    const mark = h.span.attr("aria-hidden", "true").class("quote-mark");
     const field = h.textarea
       .attrs({
         "data-slot": "textarea",
@@ -32,22 +29,20 @@ export const QuotePreview = Html.component({
         placeholder: t("cardPreviews.quote")("placeholder"),
         readonly: p.readOnly ? "" : undefined,
       })
-      .class(
-        "placeholder:text-muted-foreground flex field-sizing-content transition-[color,box-shadow] outline-none min-h-0 w-auto max-w-full min-w-48 resize-none rounded-none border-0 bg-transparent p-0 text-center text-xl leading-relaxed font-medium italic shadow-none focus-visible:border-0 focus-visible:ring-0 md:text-2xl md:leading-relaxed dark:bg-transparent"
-      )
+      .class("quote-field")
       .value(p.value)
       .on("input", ({ value }) =>
         p.readOnly ? undefined : Change.make({ value })
       );
     return h.div
-      .class("flex min-h-full items-center justify-center px-6 py-12")
+      .class("quote-preview")
       .children(
         h.div
-          .class("relative w-fit max-w-2xl")
+          .class("quote-preview-body")
           .children(
-            mark.class("-top-8 -left-4").children("“"),
+            mark.class("quote-mark-open").children("“"),
             field,
-            mark.class("-right-4 -bottom-12").children("”")
+            mark.class("quote-mark-close").children("”")
           )
       );
   },

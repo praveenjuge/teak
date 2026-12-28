@@ -1,3 +1,4 @@
+import "./previews.css";
 import { parseArticleImageToken } from "@teak/shared/text/article";
 import {
   type PreparedMarkdown,
@@ -12,16 +13,16 @@ import { drawMarkdown, type MarkdownRenderOptions } from "./PreparedMarkdown";
 
 /** The reader's parts. `ArticleReader.tsx` holds its state. */
 
-export const READING_COLUMN = "mx-auto w-full max-w-[68ch]";
+export const READING_COLUMN = "reading-column";
 const lines = [
-  "w-full",
-  "w-11/12",
-  "w-full",
-  "w-10/12",
-  "w-full",
-  "w-9/12",
-  "w-full",
-  "w-2/3",
+  "full-width",
+  "reader-line-xl",
+  "full-width",
+  "reader-line-lg",
+  "full-width",
+  "reader-line-md",
+  "full-width",
+  "reader-line-sm",
 ];
 
 export const articleSkeleton = <M>(
@@ -31,15 +32,15 @@ export const articleSkeleton = <M>(
   const line = (size: string) => skeleton(h, size).attr("aria-hidden", "true");
   return h.div
     .attrs({ "aria-label": label, role: "status" })
-    .class(READING_COLUMN, "flex flex-col gap-3")
+    .class(READING_COLUMN, "color-form")
     .children(
-      line("h-4 w-48"),
-      line("mt-3 h-8 w-11/12"),
-      line("h-8 w-3/5"),
+      line("skeleton-text-lg"),
+      line("reader-skeleton-title"),
+      line("reader-skeleton-title-end"),
       h.div
-        .class("mt-6 flex flex-col gap-3")
-        .children(lines.map((width) => line(`h-4 ${width}`))),
-      note && h.p.class("text-muted-foreground mt-4 text-sm").children(note)
+        .class("reader-skeleton-lines")
+        .children(lines.map((width) => line(`skeleton-text ${width}`))),
+      note && h.p.class("reader-skeleton-label").children(note)
     );
 };
 
@@ -55,14 +56,17 @@ export const articleMessage = <M>(
 ) =>
   h.div
     .attr("role", "status")
-    .class(READING_COLUMN, "flex flex-col items-start gap-2 py-8")
+    .class(READING_COLUMN, "reader-message")
     .children(
-      h.p.class("text-muted-foreground text-sm").children(message),
+      h.p.class("note").children(message),
       retry &&
         h.button
           .attrs({ type: "button", "data-slot": "button" })
           .disabled(retry.disabled)
-          .class(buttonVariants({ size: "sm", variant: "link" }), "h-auto px-0")
+          .class(
+            buttonVariants({ size: "sm", variant: "link" }),
+            "reader-message-action"
+          )
           .on("click", retry.click)
           .children(retry.label)
     );
@@ -75,32 +79,23 @@ export const articleFacts = <M>(
     icon,
   }: { facts: string[]; host: string | null; icon: string | null }
 ) =>
-  h.header
-    .class(
-      "text-muted-foreground flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-sm"
-    )
-    .children(
-      facts.map((fact, index) =>
-        h.span.class("inline-flex min-w-0 items-center gap-1.5").children(
-          index > 0 && h.span.attr("aria-hidden", "true").children("·"),
-          index === 0 &&
-            host &&
-            Favicon(h, {
-              key: "favicon",
-              props: { class: "size-3.5", src: icon },
-            }),
-          h.span.class("truncate").children(fact)
-        )
+  h.header.class("reader-facts").children(
+    facts.map((fact, index) =>
+      h.span.class("reader-source").children(
+        index > 0 && h.span.attr("aria-hidden", "true").children("·"),
+        index === 0 &&
+          host &&
+          Favicon(h, {
+            key: "favicon",
+            props: { class: "icon-sm", src: icon },
+          }),
+        h.span.class("one-line").children(fact)
       )
-    );
+    )
+  );
 
 export const articleTitle = <M>(h: Html.H<M>, title: string) =>
-  h.h1
-    .class(
-      "mt-4 text-2xl leading-tight font-semibold tracking-tight text-balance md:text-3xl"
-    )
-    .attr("dir", "auto")
-    .children(title);
+  h.h1.class("reader-title").attr("dir", "auto").children(title);
 
 /**
  * The article's Markdown, never the page's HTML: GFM, the article's own
@@ -126,7 +121,7 @@ export const articleBody = <M>(
               props: {
                 alt,
                 cardId,
-                class: "h-auto w-full rounded-lg",
+                class: "reader-image",
                 height: 512,
                 lazy: true,
                 src: url,
@@ -141,7 +136,7 @@ export const articleBody = <M>(
     tableClass: "reader-table",
   };
   return h.div
-    .class("contents")
+    .class("no-box")
     .attr("data-article-blocks", "")
     .children(drawMarkdown(h, withoutTitle(text, title), options));
 };
@@ -162,33 +157,25 @@ export const articleFooter = <M>(
   }
 ) => {
   const [before, link, after] = savedFrom.split("{link}");
-  return h.footer
-    .class(
-      "border-border/70 text-muted-foreground mt-12 flex flex-col gap-1 border-t pt-4 text-sm"
+  return h.footer.class("reader-footer").children(
+    shortened && h.p.children(shortened),
+    h.p.children(
+      before,
+      h.a
+        .class("reader-original")
+        .attrs({
+          href: href ?? undefined,
+          rel: "noopener noreferrer",
+          target: "_blank",
+        })
+        .on(
+          "click",
+          ({ button, alt, shift }) =>
+            open !== null && button === 0 && !alt && !shift ? open : undefined,
+          { preventDefault: true }
+        )
+        .children(link),
+      after
     )
-    .children(
-      shortened && h.p.children(shortened),
-      h.p.children(
-        before,
-        h.a
-          .class(
-            "text-foreground font-medium underline decoration-1 underline-offset-4"
-          )
-          .attrs({
-            href: href ?? undefined,
-            rel: "noopener noreferrer",
-            target: "_blank",
-          })
-          .on(
-            "click",
-            ({ button, alt, shift }) =>
-              open !== null && button === 0 && !alt && !shift
-                ? open
-                : undefined,
-            { preventDefault: true }
-          )
-          .children(link),
-        after
-      )
-    );
+  );
 };

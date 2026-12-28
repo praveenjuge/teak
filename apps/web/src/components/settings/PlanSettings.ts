@@ -1,3 +1,4 @@
+import "./settings.css";
 import type { TeakTranslator } from "@teak/shared/i18n";
 import { captureEvent } from "@teak/shared/telemetry/analytics";
 import { captureClientException } from "@teak/shared/telemetry/clientTelemetry";
@@ -183,53 +184,37 @@ interface Data {
   readonly usage: string;
   readonly usageLabel: string;
 }
-const GROUP = "bg-card divide-y overflow-hidden rounded-xl border";
+const GROUP = "settings-group";
 function hero(h: H, p: Data) {
-  return h.div
-    .class(
-      "fade-in animate-in bg-card flex items-center gap-4 rounded-xl border px-5 py-5 duration-300"
-    )
-    .children(
-      h.span
-        .attr("aria-hidden", "true")
-        .class(
-          "border-primary/35 text-primary flex size-10 shrink-0 items-center justify-center rounded-[10px] border"
-        )
-        .children(Icon(h, Sparkles, { class: "size-5", strokeWidth: 1.6 })),
-      h.div
-        .class("min-w-0")
-        .children(
-          h.p
-            .class(
-              "text-primary text-[11px] leading-4 font-semibold tracking-[0.12em] uppercase"
-            )
-            .children(p.eyebrow),
-          h.p
-            .class("mt-0.5 text-[17px] leading-6 font-semibold tracking-tight")
-            .children(p.heroTitle),
-          h.p
-            .class("text-muted-foreground text-[13px] leading-5")
-            .children(p.thanks)
-        )
-    );
+  return h.div.class("appear pro-hero").children(
+    h.span
+      .attr("aria-hidden", "true")
+      .class("pro-hero-icon")
+      .children(Icon(h, Sparkles, { class: "icon-lg", strokeWidth: 1.6 })),
+    h.div
+      .class("can-shrink")
+      .children(
+        h.p.class("pro-hero-eyebrow").children(p.eyebrow),
+        h.p.class("pro-hero-title").children(p.heroTitle),
+        h.p.class("pro-hero-text").children(p.thanks)
+      )
+  );
 }
 
 function usage(h: H, p: Data) {
   if (p.loading) {
     return h.span
       .attr("aria-hidden", "true")
-      .class("flex items-center gap-3")
+      .class("row-wide")
       .children(
-        ["h-1.5", "h-4"].map((size) =>
+        ["plan-usage-meter", "skeleton-text"].map((size) =>
           h.span
             .attr("data-slot", "setting-value-skeleton")
-            .class("bg-muted mx-0 block w-24 animate-pulse rounded-full", size)
+            .class("plan-usage-value", size)
         )
       );
   }
-  return p.pro
-    ? h.span.class("text-muted-foreground text-sm").children(p.usage)
-    : usageMeter(h, p);
+  return p.pro ? h.span.class("note").children(p.usage) : usageMeter(h, p);
 }
 
 function currentPlan(h: H, p: Data) {
@@ -241,12 +226,12 @@ function currentPlan(h: H, p: Data) {
       .attr("data-slot", "badge")
       .class(
         badgeVariants({ variant: p.pro ? "default" : "outline" }),
-        "fade-in animate-in duration-300"
+        "appear settings-appear"
       )
       .children(p.badge);
   return h.section
     .attrs({ "aria-labelledby": "current-plan-title", id: "current-plan" })
-    .class("scroll-mt-20")
+    .class("settings-section")
     .children(
       h.div
         .attr("data-slot", "settings-group")
@@ -261,15 +246,14 @@ function currentPlan(h: H, p: Data) {
           dataRow(h, {
             label: p.usageLabel,
             description:
-              free &&
-              h.span.class(full && "text-destructive").children(p.remaining),
+              free && h.span.class(full && "danger").children(p.remaining),
             action: usage(h, p),
           }),
           free &&
             full &&
             h.p
               .attr("role", "status")
-              .class("text-destructive px-4 py-2.5 text-[13px] leading-5")
+              .class("plan-error")
               .children(p.limitReached),
           p.pro &&
             dataRow(h, {
@@ -290,32 +274,23 @@ function proFeatureList<M>(
   h: Html.H<M>,
   t: TeakTranslator<"settings.subscription">
 ) {
-  return h.ul
-    .class("grid grid-cols-1 gap-x-6 gap-y-2.5 px-4 py-4 sm:grid-cols-2")
-    .children(
-      PRO_FEATURE_KEYS.map((feature) =>
-        h.li
-          .class("text-muted-foreground flex items-center gap-2 text-sm")
-          .children(
-            Icon(h, Check, {
-              class: "text-primary size-3.5 shrink-0",
-              strokeWidth: 2.5,
-            }),
-            h.span.children(t(`features.${feature}`))
-          )
+  return h.ul.class("pro-features").children(
+    PRO_FEATURE_KEYS.map((feature) =>
+      h.li.class("pro-feature").children(
+        Icon(h, Check, {
+          class: "pro-feature-icon",
+          strokeWidth: 2.5,
+        }),
+        h.span.children(t(`features.${feature}`))
       )
-    );
+    )
+  );
 }
 
 function caption<M>(h: Html.H<M>, id: string, title: string) {
   return h.div
-    .class("flex min-h-7 flex-wrap items-center justify-between gap-x-3 px-1")
-    .children(
-      h.h3
-        .attr("id", id)
-        .class("text-muted-foreground text-[13px] leading-5 font-medium")
-        .children(title)
-    );
+    .class("plan-caption")
+    .children(h.h3.attr("id", id).class("plan-caption-title").children(title));
 }
 
 const plansFrom = ({ intl, t: translations }: Translations) => {
@@ -351,11 +326,11 @@ function upgrade(
       "data-slot": "settings-section",
       id: "upgrade",
     })
-    .class("scroll-mt-20 space-y-2")
+    .class("plan-upgrade")
     .children(
       caption(h, "upgrade-title", t("title")),
-      h.fieldset.class("grid grid-cols-1 gap-3 sm:grid-cols-2").children(
-        h.legend.class("sr-only").children(t("choosePlan")),
+      h.fieldset.class("plan-options").children(
+        h.legend.class("visually-hidden").children(t("choosePlan")),
         plansFrom(i18n).map((plan) =>
           planOption(
             h,
@@ -368,35 +343,25 @@ function upgrade(
       ),
       h.div
         .attr("data-slot", "settings-group")
-        .class("bg-card divide-y overflow-hidden rounded-xl border mt-3")
+        .class("plan-features")
         .children(
           h.div.children(
-            h.p
-              .class(
-                "text-muted-foreground px-4 pt-4 text-[13px] leading-5 font-medium"
-              )
-              .children(t("everythingInPro")),
+            h.p.class("plan-features-title").children(t("everythingInPro")),
             proFeatureList(h, t)
           ),
-          h.div
-            .class(
-              "flex flex-wrap items-center justify-between gap-3 px-4 py-3"
-            )
-            .children(
-              h.span
-                .class("text-muted-foreground text-[13px]")
-                .children(t("cancelAnytime")),
-              h.button
-                .attrs({ type: "button", "data-slot": "button" })
-                .disabled(busy)
-                .on("click", Message.ClickedCheckout())
-                .class(buttonVariants())
-                .children(
-                  busy
-                    ? spinner(h, i18n.t("ui")("loading"))
-                    : t("continueToCheckout")
-                )
-            )
+          h.div.class("plan-checkout").children(
+            h.span.class("plan-checkout-note").children(t("cancelAnytime")),
+            h.button
+              .attrs({ type: "button", "data-slot": "button" })
+              .disabled(busy)
+              .on("click", Message.ClickedCheckout())
+              .class(buttonVariants())
+              .children(
+                busy
+                  ? spinner(h, i18n.t("ui")("loading"))
+                  : t("continueToCheckout")
+              )
+          )
         )
     );
 }
@@ -524,7 +489,7 @@ export const PlanSettings = Html.component({
               "aria-labelledby": "pro-features-title",
               id: "pro-features",
             })
-            .class("space-y-2")
+            .class("stack")
             .children(
               caption(h, "pro-features-title", t("includedTitle")),
               h.div
@@ -536,9 +501,7 @@ export const PlanSettings = Html.component({
           (returned
             ? h.p
                 .attr("role", "status")
-                .class(
-                  "bg-card text-muted-foreground rounded-xl border px-5 py-4 text-[13px] leading-5"
-                )
+                .class("plan-notice")
                 .children(t("finishingUpgrade"))
             : upgrade(h, { busy: opening === "checkout", selected }, i18n))
       );

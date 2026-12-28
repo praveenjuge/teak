@@ -28,29 +28,19 @@ export const VaultSetupState = Html.component({
     const t = h.reads.i18n.t("feedback.vaultSetup");
     return h.div
       .attrs({ "aria-live": "polite", role: "status" })
-      .class(
-        "fade-in animate-in mx-auto flex min-h-[calc(100dvh-10rem)] max-w-xs flex-col items-center justify-center gap-5 pb-16 text-center duration-500 motion-reduce:animate-none"
-      )
+      .class("appear vault-setup")
       .children(
-        LogoMark(h, "size-8"),
+        LogoMark(h, "icon-xl"),
         h.div
           .attr("aria-hidden", "true")
-          .class(
-            "bg-muted relative -mt-1 h-0.5 w-30 overflow-hidden rounded-full"
-          )
-          .children(
-            h.span.class(
-              "animate-progress-slide bg-foreground absolute inset-y-0 left-0 w-2/5 rounded-full motion-reduce:translate-x-3/4 motion-reduce:animate-none"
-            )
-          ),
-        h.div.class("space-y-1").children(
-          h.h3.class("font-medium").children(t("title")),
+          .class("vault-setup-track")
+          .children(h.span.class("vault-setup-bar")),
+        h.div.class("stack-xs").children(
+          h.h3.class("medium").children(t("title")),
           h.p
             .key(String(step))
             .attr("aria-hidden", "true")
-            .class(
-              "fade-in slide-in-from-bottom-1 animate-in text-muted-foreground text-balance duration-300 motion-reduce:animate-none"
-            )
+            .class("appear vault-setup-step")
             .children(`${t(`steps.${STEPS[step] ?? STEPS[0]}`)}…`)
         )
       );

@@ -1,3 +1,4 @@
+import "./settings.css";
 import { htmlLang, isSupportedLocale } from "@teak/shared/i18n";
 import { Layer, Schema } from "effect";
 import * as Component from "effect/ui/Component";
@@ -34,16 +35,10 @@ function row<R = never>(
 ) {
   return h.div
     .attrs({ id, "data-slot": "settings-row" })
-    .class(
-      "fallback:min-h-14 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-2.5"
-    )
+    .class("settings-row")
     .children(
-      h.div
-        .class("min-w-0 flex-1 basis-24 text-sm leading-5 font-normal")
-        .children(title),
-      h.div
-        .class("flex max-w-full shrink-0 flex-wrap items-center gap-2")
-        .children(action)
+      h.div.class("settings-row-name").children(title),
+      h.div.class("settings-row-action").children(action)
     );
 }
 
@@ -73,7 +68,7 @@ export const AppearanceSettings = Html.component({
         i18n.t("settings.pages")("appearance.title"),
         h.div
           .attr("data-slot", "settings-group")
-          .class("bg-card divide-y overflow-hidden rounded-xl border")
+          .class("settings-group")
           .children(
             row(
               h,

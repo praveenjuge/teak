@@ -34,15 +34,15 @@ export const SidebarToggleButton = Html.component({
         })
         .class(
           buttonVariants({
-            className: "text-muted-foreground size-8 shrink-0 md:hidden",
+            className: "sidebar-toggle",
             size: "icon",
             variant: "ghost",
           }),
-          !sidebar && "hidden",
+          !sidebar && "not-shown",
           h.props.class
         )
         .on("click", Message.Clicked())
-        .children(Icon(h, PanelLeft, { class: "size-4" }));
+        .children(Icon(h, PanelLeft, { class: "icon-md" }));
     },
   })
   .pipe(Component.provide(sidebarCommands));

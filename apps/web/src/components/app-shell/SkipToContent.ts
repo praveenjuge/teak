@@ -43,9 +43,7 @@ export const SkipToContent = Html.component({
     view: (h) =>
       h.a
         .attr("href", `#${MAIN_CONTENT_ID}`)
-        .class(
-          "bg-background focus-visible:ring-ring sr-only rounded-full px-4 py-2 text-sm font-medium shadow-md outline-none focus-visible:not-sr-only focus-visible:fixed focus-visible:top-3 focus-visible:left-3 focus-visible:z-[100] focus-visible:ring-[3px]"
-        )
+        .class("skip-to-content")
         // Keeps the hash out of the URL, which holds the library's search.
         .on("click", Message.Clicked(), { preventDefault: true })
         .children(h.reads.i18n.t("appShell")("skipToContent")),

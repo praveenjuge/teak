@@ -117,7 +117,7 @@ export const drawMarkdown = <M>(
           .children(
             h.h2
               .attr("id", "user-content-footnote-label")
-              .class("sr-only")
+              .class("visually-hidden")
               .children(FOOTNOTES_LABEL),
             "\n",
             h.ol.children(draw(node.children))

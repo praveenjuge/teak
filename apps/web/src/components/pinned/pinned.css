@@ -1,0 +1,107 @@
+@layer components {
+  .pinned-item {
+    position: relative;
+    width: 12rem;
+    flex-shrink: 0;
+    cursor: grab;
+    touch-action: pan-x;
+    scroll-snap-align: start;
+    --card-tile-height: 10.5rem;
+
+    &[data-dragging] {
+      z-index: 30;
+      translate: var(--sortable-drag-x) var(--sortable-drag-y);
+      cursor: grabbing;
+      opacity: 0.8;
+    }
+
+    @media (width >= 40rem) {
+      width: 14rem;
+    }
+
+    & [data-card-footer] {
+      display: none;
+    }
+
+    &:has(~ [data-dragging]) {
+      translate: 0.375rem 0;
+    }
+
+    [data-dragging] ~ & {
+      translate: -0.375rem 0;
+    }
+  }
+
+  .pinned-grip {
+    position: absolute;
+    bottom: 0.25rem;
+    left: 0.25rem;
+    z-index: 10;
+    display: none;
+    width: 2.25rem;
+    height: 2.25rem;
+    touch-action: none;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--radius-full);
+    background-color: color-mix(in oklab, var(--background) 90%, transparent);
+    color: var(--muted-foreground);
+    box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+
+    @media (any-pointer: coarse) {
+      display: flex;
+    }
+  }
+
+  .pinned {
+    position: relative;
+    margin-top: 0.75rem;
+    margin-bottom: 1.5rem;
+    border-radius: 1rem;
+    background-color: color-mix(in oklab, var(--muted) 50%, transparent);
+    padding-inline: 1rem;
+    padding-top: 0.5rem;
+    padding-bottom: 0;
+
+    @media (width >= 40rem) {
+      padding-inline: 1.25rem;
+      padding-top: 0.75rem;
+      padding-bottom: 0.25rem;
+    }
+
+    & [data-pin-mark] {
+      display: none;
+    }
+  }
+
+  .pinned-mark {
+    position: absolute;
+    top: -0.75rem;
+    left: 0.75rem;
+    display: flex;
+    width: 1.5rem;
+    height: 1.5rem;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--radius-full);
+    border-width: 1px;
+    background-color: var(--background);
+    color: var(--muted-foreground);
+    box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+
+    @media (width >= 40rem) {
+      left: 1rem;
+    }
+  }
+
+  .pinned-list {
+    margin-inline: -0.25rem;
+    display: flex;
+    scroll-snap-type: x proximity;
+    gap: 0.75rem;
+    overflow-x: auto;
+    padding-inline: 0.25rem;
+    padding-top: 0.25rem;
+    padding-bottom: 0.75rem;
+  }
+}

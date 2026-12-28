@@ -49,8 +49,7 @@ export const suggestionIcons = {
   or: Split,
 };
 
-export const moreFiltersClass =
-  "bg-background text-muted-foreground ring-border/70 hover:text-foreground inline-flex h-6 shrink-0 items-center rounded-md px-1.5 text-xs font-medium shadow-xs ring-1";
+export const moreFiltersClass = "more-filters";
 
 export interface FilterChip {
   ariaLabel: string;

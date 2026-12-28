@@ -1,3 +1,4 @@
+import "./previews.css";
 import { Schema } from "effect";
 import * as Html from "effect/ui/html/Html";
 import * as UiSchema from "effect/ui/UiSchema";
@@ -95,26 +96,20 @@ type Shown = ReturnType<typeof shownImage>;
 function picture(h: H, p: P, shown: Shown) {
   if (!shown) {
     return h.div
-      .class(
-        "text-muted-foreground flex h-32 flex-col items-center justify-center gap-1.5 rounded-2xl border border-dashed text-sm"
-      )
-      .children(Icon(h, ImagePlus, { class: "size-5" }), p.addImage);
+      .class("link-preview-no-picture")
+      .children(Icon(h, ImagePlus, { class: "icon-lg" }), p.addImage);
   }
   const img = h.img
     .key(shown.src)
     .attrs({ src: shown.src, alt: shown.alt })
-    .class(
-      "h-auto max-h-[30vh] w-auto max-w-full self-start rounded-2xl border bg-muted object-cover object-top md:max-h-[50vh]"
-    );
+    .class("link-preview-picture");
   if (p.upload) {
     return h.span
       .attr("aria-busy", "true")
-      .class("relative block self-start overflow-hidden rounded-2xl")
+      .class("link-preview-picture-frame")
       .children(
         img,
-        h.span
-          .attr("aria-hidden", "true")
-          .class("bg-background/50 absolute inset-0 animate-pulse")
+        h.span.attr("aria-hidden", "true").class("link-preview-picture-loading")
       );
   }
   return img
@@ -131,9 +126,9 @@ function thumbnail(h: H, p: P, shown: Shown, over: boolean) {
       "data-no-drop": "",
     })
     .class(
-      "relative rounded-2xl outline-2 outline-offset-4 transition-[outline-color]",
-      over ? "outline-primary outline-dashed" : "outline-transparent",
-      shown !== null && "self-start"
+      "link-preview-thumbnail",
+      over ? "link-preview-thumbnail-drop" : "link-preview-thumbnail-idle",
+      shown !== null && "link-preview-thumbnail-fit"
     )
     .dropTarget({ accepts: ["Files"], dropEffect: "copy" })
     .on("dragenter", Local.Drag({ active: true }))
@@ -149,51 +144,37 @@ function archivedCopy(h: H, p: P) {
   }
   // The chip sits inside the real link. Keep one interactive element and
   // show the same hint on keyboard focus as on pointer hover.
-  return h.div.class("flex").children(
-    h.span.class("group/archive relative shrink-0").children(
+  return h.div.class("link-preview-archive").children(
+    h.span.class("link-preview-archive-badge").children(
       h.span
         .attr("data-slot", "badge")
         .class(badgeVariants({ variant: "outline" }))
         .children(p.archiveLabel),
       h.span
         .attr("role", "tooltip")
-        .class(
-          "bg-foreground text-background pointer-events-none absolute bottom-full left-1/2 z-50 mb-1 hidden w-44 -translate-x-1/2 rounded-md px-3 py-1.5 text-xs text-balance group-focus-visible:block group-hover/archive:block"
-        )
+        .class("link-preview-archive-tip")
         .children(p.archiveHint)
     )
   );
 }
 const description = (h: H, p: P) =>
   p.description &&
-  h.p
-    .class("text-muted-foreground line-clamp-3 pt-1 text-sm leading-relaxed")
-    .children(p.description);
+  h.p.class("link-preview-description").children(p.description);
 const note = (h: H, p: P) =>
-  p.note &&
-  h.p
-    .attr("dir", "auto")
-    .class("text-sm leading-relaxed break-words")
-    .children(p.note);
+  p.note && h.p.attr("dir", "auto").class("link-preview-note").children(p.note);
 function facts(h: H, p: P) {
   if (!p.facts.length) {
     return null;
   }
   return h.dl
-    .class("grid grid-cols-2 gap-2")
+    .class("link-preview-facts")
     .children(
       p.facts.map((fact) =>
         h.div
-          .class("bg-card flex flex-col gap-0.5 rounded-xl border px-3 py-2")
+          .class("link-preview-fact")
           .children(
-            h.dt
-              .class(
-                "text-muted-foreground truncate text-xs font-medium tracking-wide uppercase"
-              )
-              .children(fact.label),
-            h.dd
-              .class("text-foreground text-sm font-semibold break-words")
-              .children(fact.value)
+            h.dt.class("link-preview-fact-name").children(fact.label),
+            h.dd.class("link-preview-fact-value").children(fact.value)
           )
       )
     );
@@ -202,7 +183,7 @@ function attachments(h: H, p: P) {
   if (!p.media.length) {
     return null;
   }
-  return h.div.class("flex flex-col gap-4").children(
+  return h.div.class("link-preview-attachments").children(
     p.media.map((item) =>
       item.video
         ? h.video
@@ -214,7 +195,7 @@ function attachments(h: H, p: P) {
               poster: item.poster ?? undefined,
               preload: "metadata",
             })
-            .class("w-full rounded-xl border bg-black")
+            .class("link-preview-video")
             .children(
               h.source.attrs({ src: item.url, type: item.mime ?? undefined }),
               h.track.attr("kind", "captions")
@@ -227,7 +208,7 @@ function attachments(h: H, p: P) {
               width: item.width ?? undefined,
               height: item.height ?? undefined,
             })
-            .class("w-full rounded-xl border object-contain")
+            .class("link-preview-image")
     )
   );
 }
@@ -291,11 +272,11 @@ export const LinkPreview = Html.component({
     const shown = shownImage(p, state);
     if (p.part === "about") {
       return h.div
-        .class("flex flex-col gap-4 empty:hidden")
+        .class("link-preview")
         .children(
           (p.archiveHint || p.description) &&
             h.div
-              .class("space-y-1.5")
+              .class("stack-sm")
               .children(archivedCopy(h, p), description(h, p)),
           facts(h, p),
           note(h, p),
@@ -305,7 +286,7 @@ export const LinkPreview = Html.component({
     const image = thumbnail(h, p, shown, state.dragging);
     const link = p.href
       ? h.a
-          .class("group block")
+          .class("link-preview-link")
           .attrs({
             "aria-label": p.title,
             href: p.href,
@@ -320,9 +301,9 @@ export const LinkPreview = Html.component({
                 : undefined,
             { preventDefault: true }
           )
-      : h.div.class("block");
+      : h.div.class("link-preview-block");
     return h.div
-      .class("flex w-full flex-col")
+      .class("link-preview-body")
       .children(image && (shown ? link.children(image) : image));
   },
 });

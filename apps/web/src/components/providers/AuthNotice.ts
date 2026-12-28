@@ -93,7 +93,7 @@ export const AuthNotice = Html.component({
     view: (h) => {
       const { gate, i18n, signingOut } = h.reads;
       const blocked = gate.state === "blocked";
-      return h.div.class("contents").children(
+      return h.div.class("no-box").children(
         gate.state !== "open" &&
           gate.state !== "loading" &&
           StatusScreen(h, {

@@ -1,3 +1,4 @@
+import "./open-card.css";
 import { Effect, Queue, Schedule, Schema, Stream } from "effect";
 import * as Component from "effect/ui/Component";
 import * as Html from "effect/ui/html/Html";
@@ -142,22 +143,17 @@ const TakeFocus = Mount.make(
 const press = (control: CardControl) => Message.Pressed({ control });
 
 const phoneHeader = (h: H, i18n: Translations, { saveStatus }: Shown) =>
-  h.header
-    .class("flex h-12 shrink-0 items-center gap-2 border-b pr-2 pl-4")
-    .children(
-      h.span
-        .attr("role", "status")
-        .class(
-          "min-w-0 flex-1 truncate text-xs",
-          saveStatus === "error" ? "text-destructive" : "text-muted-foreground"
-        )
-        .children(
-          saveStatus
-            ? saveStateLabel(saveStatus, i18n.t("cardModal"), i18n.t("common"))
-            : ""
-        ),
-      closeButton(h, { i18n }, press)
-    );
+  h.header.class("card-phone-header").children(
+    h.span
+      .attr("role", "status")
+      .class("card-phone-title", saveStatus === "error" ? "danger" : "muted")
+      .children(
+        saveStatus
+          ? saveStateLabel(saveStatus, i18n.t("cardModal"), i18n.t("common"))
+          : ""
+      ),
+    closeButton(h, { i18n }, press)
+  );
 
 const stepButtons = (
   h: H,
@@ -181,12 +177,10 @@ const phoneBar = (h: H, i18n: Translations, shown: Shown) => {
   const { card, controls, steps } = shown;
   return h.nav
     .attr("aria-label", i18n.t("cardModal.header")("actionsLabel"))
-    .class(
-      "bg-background flex shrink-0 items-center gap-1 border-t px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]"
-    )
+    .class("card-phone-bar")
     .children(
       ...stepButtons(h, i18n, steps),
-      h.span.class("flex-1"),
+      h.span.class("fill"),
       !card.isDeleted &&
         ActionButton(h, {
           key: "favorite",
@@ -209,29 +203,25 @@ const phoneBar = (h: H, i18n: Translations, shown: Shown) => {
 
 /** The bar over a card beside the library, before and after it loads. */
 const panelBar = (h: H, i18n: Translations, shown: Shown | null) =>
-  h.header
-    .class(
-      "border-border/60 bg-background relative z-20 flex h-13 shrink-0 items-center gap-1 border-b px-3 pt-px"
-    )
-    .children(
-      closeButton(h, { i18n }, press),
-      ...(shown ? stepButtons(h, i18n, shown.steps) : []),
-      h.span.class("flex-1"),
-      ...(shown && !shown.card.isDeleted
-        ? [
-            ...sidebarActions(h, { ...shown, i18n }, press),
-            CardActionsMenu(h, {
-              key: "more",
-              onEmit: ({ control }) => press(control),
-              props: {
-                card: shown.card,
-                controls: shown.controls,
-              },
-            }),
-            primaryButton(h, { ...shown, i18n }, press),
-          ]
-        : [])
-    );
+  h.header.class("card-panel-bar").children(
+    closeButton(h, { i18n }, press),
+    ...(shown ? stepButtons(h, i18n, shown.steps) : []),
+    h.span.class("fill"),
+    ...(shown && !shown.card.isDeleted
+      ? [
+          ...sidebarActions(h, { ...shown, i18n }, press),
+          CardActionsMenu(h, {
+            key: "more",
+            onEmit: ({ control }) => press(control),
+            props: {
+              card: shown.card,
+              controls: shown.controls,
+            },
+          }),
+          primaryButton(h, { ...shown, i18n }, press),
+        ]
+      : [])
+  );
 
 /** The dialog a card opens in, with everything in it. */
 export const CardDialog = Html.component({
@@ -297,7 +287,7 @@ export const CardDialog = Html.component({
                   })
                 : h.div
                     .key("loading")
-                    .class("flex min-w-0 flex-col")
+                    .class("column")
                     .children(...stageSkeleton(h, i18n.t("ui")("loading"))),
               shown
                 ? CardSidebar(h, {
@@ -344,7 +334,7 @@ export const CardDialog = Html.component({
                 tabindex: "-1",
                 type: "file",
               })
-              .class("sr-only")
+              .class("visually-hidden")
               .value("")
               .on("change", ({ files: [file] }) =>
                 file ? Message.PickedImage({ file }) : undefined

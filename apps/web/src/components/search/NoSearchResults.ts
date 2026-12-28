@@ -106,11 +106,8 @@ export const NoSearchResults = Html.component({
         message = t("noMatchesFor", { query });
       }
 
-      return h.div.class("space-y-4 py-12 text-center").children(
-        h.p
-          .attr("dir", "auto")
-          .class("text-muted-foreground break-words")
-          .children(message),
+      return h.div.class("empty-state").children(
+        h.p.attr("dir", "auto").class("no-results-text").children(message),
         suggestion &&
           DidYouMean(h, {
             key: "suggestion",
@@ -118,13 +115,11 @@ export const NoSearchResults = Html.component({
             onEmit: (event) => event,
           }),
         chips.length > 1 &&
-          h.div.class("space-y-2").children(
-            h.p
-              .class("text-muted-foreground text-xs")
-              .children(t("tryRemoving")),
+          h.div.class("stack").children(
+            h.p.class("fine-print").children(t("tryRemoving")),
             h.ul
               .attr("aria-label", t("filtersLabel"))
-              .class("flex flex-wrap justify-center gap-1.5")
+              .class("no-results-filters")
               .children(
                 chips.map(({ key, label }) =>
                   h.li.key(key).children(
@@ -135,21 +130,21 @@ export const NoSearchResults = Html.component({
                       })
                       .class(
                         buttonVariants({ variant: "outline" }),
-                        "h-7 max-w-72 gap-1 px-2 text-xs"
+                        "no-results-filter"
                       )
                       .on("click", NoResultsEvent.RemovedChip({ key }))
                       .children(
                         h.span
                           .attr("dir", "auto")
-                          .class("truncate")
+                          .class("one-line")
                           .children(label),
-                        Icon(h, X, { class: "size-3 opacity-60" })
+                        Icon(h, X, { class: "no-results-filter-remove" })
                       )
                   )
                 )
               )
           ),
-        h.div.class("flex flex-wrap justify-center gap-2").children(
+        h.div.class("wrap-centered").children(
           noteText !== null &&
             button(h)
               .class(buttonVariants())

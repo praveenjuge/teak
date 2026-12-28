@@ -1,3 +1,4 @@
+import "./previews.css";
 import "@/styles/typeset.css";
 import type { PreparedNode } from "@teak/shared/text/preparedText";
 import { Schema } from "effect";
@@ -15,7 +16,7 @@ import {
 import { sourceCode } from "./SourceCode";
 
 const markdownBody = <M>(h: Html.H<M>, nodes: readonly PreparedNode[]) =>
-  h.div.class("typeset typeset-docs max-w-[37em] pb-6").children(
+  h.div.class("typeset typeset-docs file-text").children(
     drawMarkdown(h, nodes, {
       codeBlock: ({ code, colors, language }) =>
         language
@@ -25,12 +26,12 @@ const markdownBody = <M>(h: Html.H<M>, nodes: readonly PreparedNode[]) =>
   );
 
 const SKELETON_LINES = [
-  "h-7 w-2/5",
-  "h-4 w-full",
-  "h-4 w-11/12",
-  "h-6 w-1/3",
-  "h-4 w-10/12",
-  "h-4 w-3/4",
+  "file-line-title",
+  "file-line-full",
+  "file-line-xl",
+  "file-line-heading",
+  "file-line-lg",
+  "skeleton-text-most",
 ];
 
 /** A Markdown or source file's text, as a page or as code. */
@@ -71,10 +72,10 @@ export const FileTextPreview = Html.component({
             "aria-label": h.reads.i18n.t("cardPreviews.fileText")("loading"),
             role: "status",
           })
-          .class("flex max-w-[37em] flex-col gap-3 pb-6")
+          .class("file-text-skeleton")
           .children(
             SKELETON_LINES.map((size) =>
-              skeleton(h, `rounded-md ${size}`).attr("aria-hidden", "true")
+              skeleton(h, `file-line ${size}`).attr("aria-hidden", "true")
             )
           );
       case "Ready":
@@ -82,7 +83,7 @@ export const FileTextPreview = Html.component({
           ? h.lazy(markdownBody, text.text.nodes)
           : h.lazy(sourceCode, text.text);
       default:
-        return h.div.class("contents");
+        return h.div.class("no-box");
     }
   },
 });

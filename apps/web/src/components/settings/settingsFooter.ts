@@ -1,3 +1,4 @@
+import "./settings.css";
 import type * as Html from "effect/ui/html/Html";
 import { ArrowUpRight } from "vadivam";
 import type { Translations } from "@/lib/i18n";
@@ -26,13 +27,11 @@ export function settingsFooter<M>(
   const links = HELP_LINKS.map(({ href, id }) =>
     h.a
       .attrs({ href, rel: "noopener", target: "_blank" })
-      .class(
-        "flex min-h-12 items-center justify-between gap-4 px-4 py-2.5 outline-none transition-colors hover:bg-accent/50 focus-visible:bg-accent/50"
-      )
+      .class("app-row")
       .children(
-        h.span.class("min-w-0 flex-1 text-sm leading-5").children(t(id)),
+        h.span.class("app-row-name").children(t(id)),
         Icon(h, ArrowUpRight, {
-          class: "text-muted-foreground size-3.5 shrink-0",
+          class: "icon-sm muted no-shrink",
         })
       )
   );
@@ -40,12 +39,10 @@ export function settingsFooter<M>(
     VERSION &&
     h.div
       .attr("data-slot", "settings-row")
-      .class(
-        "flex min-h-12 flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-2.5 text-sm"
-      )
+      .class("settings-footer-row")
       .children(
         h.span.children(t("versionLabel")),
-        h.span.class("text-muted-foreground tabular-nums").children(VERSION)
+        h.span.class("settings-version").children(VERSION)
       );
   const feedback = t
     .markup("feedback", {
@@ -58,31 +55,25 @@ export function settingsFooter<M>(
     .map((part) => {
       if (part === "{email}") {
         return h.a
-          .class("text-primary font-medium select-all")
+          .class("settings-email")
           .attr("href", `mailto:${EMAIL}`)
           .children(EMAIL);
       }
       if (part === "{handle}") {
         return h.a
-          .class("text-primary font-medium")
+          .class("settings-footer-link")
           .attrs({ href: SOCIAL_URL, rel: "noopener", target: "_blank" })
           .children("@praveenjuge");
       }
       return part;
     });
   const logo = h.div
-    .class("flex items-center space-x-2")
+    .class("row-spaced")
     .children(
-      wordmark(
-        h,
-        "pointer-events-none h-5 w-auto shrink-0 select-none",
-        "#dc2626"
-      ),
+      wordmark(h, "wordmark-sm", "#dc2626"),
       h.span
         .attr("data-slot", "badge")
-        .class(
-          "bg-background text-foreground inline-flex w-fit shrink-0 items-center justify-center gap-1 overflow-hidden rounded-xl border px-2 py-0.5 text-xs font-medium whitespace-nowrap transition-[color,box-shadow]"
-        )
+        .class("status-badge")
         .children(translations("screens.logo")("earlyAccess"))
     );
   const signature = h.svg
@@ -92,26 +83,24 @@ export function settingsFooter<M>(
       fill: "currentColor",
       viewBox: "0 0 138 48",
     })
-    .class("text-muted-foreground w-24")
+    .class("settings-signature")
     .children(h.path.attr("d", SIGNATURE));
   return h.div
-    .class("contents")
+    .class("no-box")
     .children(
       h.nav
         .attr("aria-label", t("linksLabel"))
         .children(
           h.div
             .attr("data-slot", "settings-group")
-            .class("bg-card divide-y overflow-hidden rounded-xl border")
+            .class("settings-group")
             .children(links, version)
         ),
       h.div
-        .class("mt-3 flex flex-col items-start gap-4 px-1")
+        .class("settings-footer")
         .children(
           logo,
-          h.div
-            .class("text-muted-foreground text-[13px] leading-5 break-words")
-            .children(feedback),
+          h.div.class("settings-footer-note").children(feedback),
           signature
         )
     );

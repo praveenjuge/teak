@@ -37,33 +37,32 @@ interface CardTypeSpec {
   stage: StagePadding;
 }
 
-const CENTERED_STAGE =
-  "panel:p-10 flex min-h-full items-center justify-center p-5";
+const CENTERED_STAGE = "stage-centered";
 
 const CARD_TYPE_SPECS = {
   text: {
     editableText: true,
     file: false,
     pictureTile: false,
-    stage: "panel:px-6 panel:pt-6 mx-auto w-full max-w-3xl px-5 pt-5 pb-6",
+    stage: "stage-text",
   },
   link: {
     editableText: false,
     file: false,
     pictureTile: false,
-    stage: "panel:px-6 panel:pt-6 px-5 pt-5",
+    stage: "stage-link",
   },
   image: {
     editableText: false,
     file: true,
     pictureTile: true,
-    stage: "panel:p-8 flex min-h-full items-center justify-center p-4",
+    stage: "stage-image",
   },
   video: {
     editableText: false,
     file: true,
     pictureTile: true,
-    stage: "flex aspect-video items-center justify-center bg-black",
+    stage: "stage-video",
   },
   audio: {
     editableText: false,
@@ -77,8 +76,8 @@ const CARD_TYPE_SPECS = {
     pictureTile: true,
     stage: (card) =>
       cardFileFormat(card)?.preview === "pdf" && card.fileUrl
-        ? "panel:h-[60dvh] panel:px-6 panel:pt-6 panel:pb-0 h-[70dvh] p-2"
-        : "panel:px-6 panel:pt-6 panel:pb-2 p-5",
+        ? "stage-document"
+        : "stage-document-text",
   },
   palette: {
     editableText: false,

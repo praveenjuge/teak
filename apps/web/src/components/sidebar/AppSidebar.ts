@@ -77,7 +77,7 @@ export const AppSidebar = Html.component({
       SavedFolder: ($) => $.model,
     },
     view: (h, { dialog, open }) =>
-      h.div.class("contents").children(
+      h.div.class("no-box").children(
         SidebarPanel(h, {
           key: "panel",
           onEmit: {

@@ -35,27 +35,27 @@ export const manualFolders = <T extends Pick<FolderSummary, "kind">>(
 export const FOLDER_NAME_INPUT_MAX_LENGTH = MAX_FOLDER_NAME_LENGTH * 2;
 
 export const FOLDER_DOT_CLASSES: Record<FolderColor, string> = {
-  gray: "bg-zinc-400",
-  red: "bg-red-500",
-  orange: "bg-orange-500",
-  amber: "bg-amber-400",
-  green: "bg-emerald-500",
-  teal: "bg-teal-500",
-  blue: "bg-blue-500",
-  violet: "bg-violet-500",
-  pink: "bg-pink-500",
+  gray: "dot-gray",
+  red: "dot-red",
+  orange: "dot-orange",
+  amber: "dot-amber",
+  green: "dot-green",
+  teal: "dot-teal",
+  blue: "dot-blue",
+  violet: "dot-violet",
+  pink: "dot-pink",
 };
 
 export const FOLDER_ICON_CLASSES: Record<FolderColor, string> = {
-  gray: "text-zinc-500 fill-zinc-500/15",
-  red: "text-red-500 fill-red-500/15",
-  orange: "text-orange-500 fill-orange-500/15",
-  amber: "text-amber-500 fill-amber-500/15",
-  green: "text-emerald-500 fill-emerald-500/15",
-  teal: "text-teal-500 fill-teal-500/15",
-  blue: "text-blue-500 fill-blue-500/15",
-  violet: "text-violet-500 fill-violet-500/15",
-  pink: "text-pink-500 fill-pink-500/15",
+  gray: "folder-icon-gray",
+  red: "folder-icon-red",
+  orange: "folder-icon-orange",
+  amber: "folder-icon-amber",
+  green: "folder-icon-green",
+  teal: "folder-icon-teal",
+  blue: "folder-icon-blue",
+  violet: "folder-icon-violet",
+  pink: "folder-icon-pink",
 };
 
 export const folderColorLabel = (color: FolderColor, t: FoldersTranslator) =>

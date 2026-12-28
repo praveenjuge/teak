@@ -55,7 +55,7 @@ export const picture = <M>(
   { fade = !priority, fit }: { fade?: boolean; fit?: string } = {}
 ) =>
   src === null
-    ? h.span.attr("aria-hidden", "true").class("block h-full w-full")
+    ? h.span.attr("aria-hidden", "true").class("fill-box")
     : h.img
         .attrs({
           alt,
@@ -68,10 +68,5 @@ export const picture = <M>(
           src,
           width: String(width),
         })
-        .class(
-          "h-full w-full object-cover data-broken:opacity-0",
-          fit,
-          fade &&
-            "opacity-0 transition-opacity duration-200 data-loaded:opacity-100 motion-reduce:transition-none"
-        )
+        .class("picture", fit, fade && "picture-fading")
         .onMount(watchPicture().pipe(Mount.map(onFailed)));

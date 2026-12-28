@@ -1,0 +1,167 @@
+@layer components {
+  .settings-skeleton-text {
+    flex: 1;
+
+    :where(& > :not(:last-child)) {
+      margin-block-end: 0.5rem;
+    }
+  }
+
+  .settings-bar {
+    border-radius: var(--radius-full);
+  }
+
+  .settings-skeleton-link {
+    display: flex;
+    align-items: center;
+    gap: 0.875rem;
+    padding: 0.875rem 1rem;
+  }
+
+  .settings-skeleton-link-icon {
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
+    border-radius: 0.25rem;
+  }
+
+  .settings-skeleton-link-name {
+    height: 0.875rem;
+    width: 6rem;
+  }
+
+  .settings-skeleton-link-detail {
+    height: 0.75rem;
+    width: 10rem;
+  }
+
+  .settings-skeleton-page {
+    display: flow-root;
+  }
+
+  .settings-skeleton-header {
+    margin-bottom: 0.75rem;
+    border-bottom-width: 1px;
+    border-color: transparent;
+  }
+
+  .settings-skeleton-menu {
+    margin-left: -0.5rem;
+    display: flex;
+    width: 2rem;
+    height: 2rem;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    color: var(--muted-foreground);
+
+    @media (width >= 48rem) {
+      display: none;
+    }
+  }
+
+  .settings-skeleton-nav {
+    padding-inline: 0.625rem;
+    padding-top: 0.5rem;
+
+    :where(& > :not(:last-child)) {
+      margin-block-end: 1rem;
+    }
+  }
+
+  .settings-skeleton-nav-item {
+    height: 1rem;
+    width: 7rem;
+  }
+
+  .settings-skeleton-intro {
+    padding-bottom: 1.5rem;
+
+    :where(& > :not(:last-child)) {
+      margin-block-end: 0.625rem;
+    }
+  }
+
+  .settings-skeleton-heading {
+    height: 1.25rem;
+    width: 6rem;
+  }
+
+  .settings-skeleton-intro-text {
+    height: 1rem;
+    width: 16rem;
+    max-width: 100%;
+  }
+
+  .settings-skeleton-section {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    border-top-width: 1px;
+    padding-block: 1.5rem;
+  }
+
+  .settings-skeleton-section-name {
+    height: 1rem;
+    width: 6rem;
+  }
+
+  .settings-skeleton-section-detail {
+    height: 0.875rem;
+    width: 14rem;
+  }
+
+  .settings-skeleton-button {
+    height: 2rem;
+    width: 6rem;
+    border-radius: var(--radius-full);
+    border-width: 1px;
+  }
+
+  .settings-skeleton-links {
+    border-radius: var(--radius-xl);
+    border-width: 1px;
+
+    :where(& > :not(:last-child)) {
+      border-bottom-width: 1px;
+    }
+  }
+
+  .settings-columns {
+    margin-top: 0.5rem;
+    margin-bottom: 2.5rem;
+    display: flex;
+    width: 100%;
+    max-width: 64rem;
+    gap: 2.5rem;
+  }
+
+  .settings-aside {
+    display: none;
+    width: 13rem;
+    flex-shrink: 0;
+
+    @media (width >= 48rem) {
+      display: block;
+    }
+  }
+
+  .settings-sticky {
+    position: sticky;
+    top: 4rem;
+  }
+
+  .settings-content {
+    max-width: 42rem;
+    min-width: 0;
+    flex: 1;
+  }
+
+  .settings-heading {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: 0.5rem;
+  }
+}

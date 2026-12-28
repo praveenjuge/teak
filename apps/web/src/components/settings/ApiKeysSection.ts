@@ -1,3 +1,4 @@
+import "./settings.css";
 import type { V1Result } from "@teak/api/operations";
 import type { TeakTranslator } from "@teak/shared/i18n";
 import { API_KEY_NAME_MAX_LENGTH } from "@teak/shared/account/apiKeyName";
@@ -294,14 +295,14 @@ function header(
     .markup("apiDescription", { link: (text) => `{link}${text}{link}` })
     .split("{link}");
   return dataRow(h, {
-    icon: iconTile(h, KeyIcon, "bg-amber-500 text-white"),
+    icon: iconTile(h, KeyIcon, "settings-tile-keys"),
     label: t("apiTitle"),
     labelId: "api-keys-title",
     description: h.span.children(
       before,
       h.a
         .attrs({ href: API_DOCS_URL, rel: "noopener", target: "_blank" })
-        .class("text-primary font-medium hover:underline")
+        .class("api-keys-docs")
         .children(link),
       after
     ),
@@ -323,10 +324,10 @@ function nameField(
   { name, disabled }: { name: string; disabled: boolean },
   t: TeakTranslator<"settings.apiKeys">
 ) {
-  return h.div.class("flex flex-col gap-1.5 px-4 py-3").children(
+  return h.div.class("api-key-name").children(
     h.label
       .attrs({ for: "api-key-name", "data-slot": "label" })
-      .class("flex items-center gap-2 text-xs font-normal select-none")
+      .class("api-key-name-label")
       .children(t("nameLabel")),
     h.input
       .attrs({
@@ -335,7 +336,7 @@ function nameField(
         maxlength: String(API_KEY_NAME_MAX_LENGTH),
         placeholder: t("namePlaceholder"),
       })
-      .class(inputClass, "h-8 sm:max-w-xs")
+      .class(inputClass, "api-key-name-input")
       .disabled(disabled)
       .value(name)
       .on("input", ({ value }) => Message.UpdatedName({ value }))
@@ -356,10 +357,10 @@ function revealed(
   const t = translations("settings.apiKeys");
   return h.div
     .key(id)
-    .class("bg-muted/40 space-y-2.5 px-4 py-3")
+    .class("api-key-new")
     .children(
-      h.p.class("text-sm font-medium").children(t("copyNewKey")),
-      h.div.class("flex gap-2").children(
+      h.p.class("plan-option-name").children(t("copyNewKey")),
+      h.div.class("row-gap").children(
         h.input
           .ref(revealField.at(id))
           .attrs({
@@ -368,7 +369,7 @@ function revealed(
             readonly: "",
             autocomplete: "off",
           })
-          .class(inputClass, "bg-background font-mono text-base md:text-xs")
+          .class(inputClass, "api-key-new-value")
           .value(Redacted.value(secret))
           .on("focus", Message.FocusedReveal({ id })),
         h.button
@@ -406,27 +407,21 @@ function keyRow(
       .disabled(busy !== null)
       .class(buttonVariants({ size: "icon", variant: "ghost" }));
   const summary = h.div
-    .class("min-w-0 flex-1")
+    .class("grows")
     .children(
-      name && h.p.class("truncate text-sm font-medium").children(name),
+      name && h.p.class("row-title").children(name),
+      h.p.class(name ? "api-key-detail" : "api-key-masked").children(maskedKey),
       h.p
-        .class(
-          name
-            ? "text-muted-foreground truncate font-mono text-xs leading-5"
-            : "truncate font-mono text-[13px] leading-5"
-        )
-        .children(maskedKey),
-      h.p
-        .class("text-muted-foreground text-xs leading-5")
+        .class("connection-detail")
         .children(date ? t("created", { date }) : "\u00a0")
     );
   return h.li
     .key(id)
-    .class("flex items-center gap-3 px-4 py-2.5")
+    .class("api-key-row")
     .children(
-      iconTile(h, KeyIcon, "bg-muted text-muted-foreground"),
+      iconTile(h, KeyIcon, "settings-tile-muted"),
       summary,
-      h.div.class("text-muted-foreground flex shrink-0 items-center").children(
+      h.div.class("api-key-actions").children(
         (status === "active" || status === "disabled") &&
           action(t("regenerateLabel", { identity }), t("regenerateKey"))
             .on(
@@ -453,17 +448,17 @@ function keyList(
   i18n: Translations
 ) {
   const t = i18n.t("settings.apiKeys");
-  return h.div.class("divide-y").children(
+  return h.div.class("settings-skeleton-list").children(
     h.ul
       .attr("aria-label", t("listLabel"))
-      .class("divide-y")
+      .class("settings-skeleton-list")
       .children(keys.map((key) => keyRow(h, key, model, i18n))),
-    h.div.class("flex justify-end px-2 py-1.5").children(
+    h.div.class("api-keys-more").children(
       h.button
         .attrs({ type: "button", "data-slot": "button" })
         .class(
           buttonVariants({ size: "sm", variant: "ghost" }),
-          "text-destructive hover:bg-destructive/10 hover:text-destructive"
+          "connections-end-all"
         )
         .disabled(model.busy !== null)
         .on("click", Message.ClickedAsk({ asked: Asked.RevokeAll() }))
@@ -568,17 +563,12 @@ export const ApiKeysSection = Html.component({
         feedback &&
           h.p
             .attr("role", failure ? "alert" : "status")
-            .class(
-              "px-4 py-2.5 text-xs leading-5",
-              failure ? "text-destructive" : "text-muted-foreground"
-            )
+            .class("api-keys-note", failure ? "danger" : "muted")
             .children(t(feedback)),
         h.reads.reveals.map((reveal) => revealed(h, reveal, i18n)),
         loading && listSkeleton(h, t("loading")),
         keys?.length === 0 &&
-          h.p
-            .class("text-muted-foreground px-4 py-3 text-[13px] leading-5")
-            .children(t("empty")),
+          h.p.class("connections-empty").children(t("empty")),
         keys && keys.length > 0 && keyList(h, keys, model, i18n),
         asked &&
           Confirmation(h, {

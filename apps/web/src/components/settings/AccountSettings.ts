@@ -1,3 +1,4 @@
+import "./settings.css";
 import type { V1Result } from "@teak/api/operations";
 import { LOCALE_NAMES } from "@teak/shared/i18n";
 import { captureEvent } from "@teak/shared/telemetry/analytics";
@@ -45,7 +46,7 @@ import { ids, type Section, sectionTile } from "./settingsLinks";
 import { settingsPage } from "./settingsView";
 import "@/lib/settingsEnglish";
 
-const LOADED = "fade-in animate-in duration-300";
+const LOADED = "appear settings-appear";
 const ACTIVE_EXPORT = new Set(["pending", "running"]);
 
 const Sessions = sharePages("AccountSessions", {
@@ -125,13 +126,13 @@ interface Data {
 }
 type H = Html.H<typeof Message.Type>;
 type Content = View.Input<typeof Message.Type>;
-const GROUP = "bg-card divide-y overflow-hidden rounded-xl border";
-const LABEL = "text-sm leading-5 font-normal";
+const GROUP = "settings-group";
+const LABEL = "settings-label";
 
 function skeleton(h: H, size: string) {
   return h.span
     .attrs({ "aria-hidden": "true", "data-slot": "setting-value-skeleton" })
-    .class("bg-muted fallback:h-4 mx-0 block animate-pulse rounded-full", size);
+    .class("setting-value-skeleton", size);
 }
 
 function row(
@@ -144,26 +145,19 @@ function row(
   const heading = labelId ? h.h3.attr("id", labelId) : h.div;
   return h.div
     .attr("data-slot", "settings-row")
-    .class(
-      "flex min-h-14 flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-2.5"
-    )
+    .class("account-row")
     .children(
       h.div
-        .class("flex min-w-0 flex-1 basis-24 items-center gap-3")
+        .class("settings-row-main")
         .children(
           h.div
-            .class("min-w-0 flex-1")
+            .class("grows")
             .children(
               heading.class(LABEL).children(label),
-              description &&
-                h.div
-                  .class("text-muted-foreground text-[13px] leading-5")
-                  .children(description)
+              description && h.div.class("pro-hero-text").children(description)
             )
         ),
-      h.div
-        .class("flex max-w-full shrink-0 flex-wrap items-center gap-2")
-        .children(action)
+      h.div.class("settings-row-action").children(action)
     );
 }
 
@@ -175,9 +169,7 @@ function emailAddress(h: H, props: Data) {
   // Wrap only before @, truncating overly long parts independently.
   const at = email.lastIndexOf("@");
   const part = (text: string) =>
-    h.span
-      .class("inline-block max-w-full truncate whitespace-nowrap align-bottom")
-      .children(text);
+    h.span.class("account-email-part").children(text);
   return h.span
     .attr("title", email)
     .children(
@@ -188,11 +180,11 @@ function emailAddress(h: H, props: Data) {
 }
 
 function profile(h: H, props: Data) {
-  let label: Content = skeleton(h, "w-40");
-  let description: Content = skeleton(h, "mt-1.5 w-56");
+  let label: Content = skeleton(h, "width-40");
+  let description: Content = skeleton(h, "account-email-skeleton");
   if (!props.loading) {
     label = h.span
-      .class(LOADED, props.name && "[overflow-wrap:anywhere]")
+      .class(LOADED, props.name && "account-name")
       .children(props.name ?? emailAddress(h, props));
     description =
       props.name && h.span.class(LOADED).children(emailAddress(h, props));
@@ -208,7 +200,7 @@ function profile(h: H, props: Data) {
     );
   return h.section
     .attrs({ id: "profile", "aria-label": props.signedInAs })
-    .class("scroll-mt-20")
+    .class("settings-section")
     .children(
       h.div
         .attr("data-slot", "settings-group")
@@ -225,38 +217,34 @@ function linkRow(
   value?: Content
 ) {
   return link(h, SETTINGS_PATHS[id])
-    .class(
-      "hover:bg-accent/50 focus-visible:bg-accent/50 flex min-h-12 items-center justify-between gap-4 px-4 py-2.5 transition-colors outline-none"
-    )
+    .class("account-link")
     .children(
       h.span
-        .class("flex min-w-0 flex-1 items-center gap-3")
+        .class("app-row-main")
         .children(
           summary !== undefined && sectionTile(h, id),
           h.span
-            .class("min-w-0 flex-1")
+            .class("grows")
             .children(
-              h.span.class("block text-sm leading-5").children(label),
+              h.span.class("account-link-name").children(label),
               summary !== undefined &&
                 h.span
-                  .class(
-                    "text-muted-foreground block text-[13px] leading-5 break-words"
+                  .class("account-link-summary")
+                  .children(
+                    summary ?? skeleton(h, "account-link-summary-skeleton")
                   )
-                  .children(summary ?? skeleton(h, "mt-1.5 w-28"))
             )
         ),
       " ",
       h.span
-        .class(
-          "text-muted-foreground flex shrink-0 items-center gap-1.5 text-sm"
-        )
-        .children(value, Icon(h, ChevronRight, { class: "size-4 opacity-70" }))
+        .class("app-row-action")
+        .children(value, Icon(h, ChevronRight, { class: "account-link-arrow" }))
     );
 }
 
 function plan(h: H, props: Data) {
   if (props.loading) {
-    return row(h, props.plan, skeleton(h, "w-24"));
+    return row(h, props.plan, skeleton(h, "account-plan-skeleton"));
   }
   if (props.premium) {
     const badge = h.span
@@ -280,24 +268,25 @@ function plan(h: H, props: Data) {
 function usage(h: H, props: Data) {
   let action: Content = h.span
     .attr("aria-hidden", "true")
-    .class("flex items-center gap-3")
-    .children(skeleton(h, "h-1.5 w-24"), skeleton(h, "w-24"));
-  let description: Content = skeleton(h, "my-0.5 w-20");
+    .class("row-wide")
+    .children(
+      skeleton(h, "account-meter-skeleton"),
+      skeleton(h, "account-plan-skeleton")
+    );
+  let description: Content = skeleton(h, "account-usage-skeleton");
   if (!props.loading) {
     action = props.premium
-      ? h.span
-          .class(LOADED, "text-muted-foreground text-sm")
-          .children(props.usage)
+      ? h.span.class(LOADED, "note").children(props.usage)
       : h.div.class(LOADED).children(usageMeter(h, props));
     description =
       !props.premium &&
       h.span
-        .class(props.count >= FREE_TIER_LIMIT && "text-destructive")
+        .class(props.count >= FREE_TIER_LIMIT && "danger")
         .children(props.remaining);
   }
   return h.section
     .attrs({ id: "usage", "aria-labelledby": "usage-title" })
-    .class("scroll-mt-20")
+    .class("settings-section")
     .children(
       h.div
         .attr("data-slot", "settings-group")
@@ -326,7 +315,7 @@ function shortcuts(h: H, props: Data) {
       "aria-labelledby": "shortcuts-title",
       "data-slot": "settings-section",
     })
-    .class("scroll-mt-20 max-md:hidden")
+    .class("account-shortcuts")
     .children(
       h.div
         .attr("data-slot", "settings-group")
@@ -534,7 +523,7 @@ export const AccountSettings = Html.component({
         usage(h, data),
         h.nav
           .attr("aria-label", data.sectionsLabel)
-          .class("md:hidden")
+          .class("phone-only")
           .children(
             h.ul
               .class(GROUP)

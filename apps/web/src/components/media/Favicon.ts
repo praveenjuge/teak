@@ -27,10 +27,10 @@ export const Favicon = Html.component({
             src,
             width: "14",
           })
-          .class("fallback:size-3.5 fallback:rounded-[3px] shrink-0", className)
+          .class("favicon", className)
           .on("error", { _tag: "Failed", src })
       : Icon(h, Globe, {
-          class: `text-muted-foreground fallback:size-3.5 shrink-0 ${className}`,
+          class: `favicon-fallback ${className}`,
         });
   },
 });

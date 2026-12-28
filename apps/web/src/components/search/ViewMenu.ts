@@ -21,12 +21,10 @@ import {
 } from "@/components/ui/tooltipStyles";
 import { cardTypeIcons } from "@/lib/cardTypeIcons";
 
-const positioner = "m-0 overflow-visible border-0 bg-transparent p-0";
-const itemClass =
-  "relative flex cursor-default items-center gap-2 rounded-sm py-1.5 pr-2 text-sm outline-hidden select-none data-disabled:pointer-events-none data-disabled:opacity-50 data-highlighted:bg-accent data-highlighted:text-accent-foreground [&_svg]:size-4 [&_svg]:shrink-0";
-const checkClass =
-  "pointer-events-none absolute left-2 flex size-3.5 items-center justify-center";
-const heading = "text-muted-foreground px-2 py-1.5 text-xs font-normal";
+const positioner = "positioner";
+const itemClass = "menu-item highlightable view-menu-item";
+const checkClass = "menu-check";
+const heading = "menu-label";
 const Message = UiSchema.TaggedEnum({
   Toggle: { open: Schema.Boolean },
   Pick: { value: Schema.String },
@@ -88,43 +86,34 @@ export const ViewMenu = Html.component({
                 "data-slot": "button",
                 type: "button",
               })
-              .class(
-                buttonVariants({ variant: "ghost" }),
-                "text-muted-foreground hover:text-foreground data-popup-open:bg-accent data-popup-open:text-foreground relative h-9 shrink-0 gap-1.5 px-2.5 font-normal max-lg:w-9 max-lg:px-0"
-              ),
+              .class(buttonVariants({ variant: "ghost" }), "view-menu-trigger"),
           })
           .children(
             Icon(h, SlidersHorizontal, {
-              class: p.count || p.ordered ? "size-4 text-primary" : "size-4",
+              class:
+                p.count || p.ordered
+                  ? "view-menu-trigger-icon-active"
+                  : "icon-md",
             }),
             h.span
               .attr("aria-hidden", "true")
-              .class("max-lg:hidden")
+              .class("desktop-only")
               .children(p.title),
             p.count > 0 &&
               h.span
                 .attr("aria-hidden", "true")
-                .class(
-                  "bg-primary text-primary-foreground flex size-4 items-center justify-center rounded-full text-[10px] font-semibold tabular-nums max-lg:absolute max-lg:top-1 max-lg:right-1 max-lg:size-3.5 max-lg:text-[9px]"
-                )
+                .class("view-menu-count")
                 .children(String(p.count)),
             !p.count &&
               p.ordered &&
-              h.span
-                .attr("aria-hidden", "true")
-                .class(
-                  "bg-primary size-1.5 rounded-full max-lg:absolute max-lg:top-2 max-lg:right-2"
-                )
+              h.span.attr("aria-hidden", "true").class("view-menu-dot")
           );
-        const divider = () =>
-          m.separator(h.div.class("bg-border -mx-1 my-1 h-px"));
+        const divider = () => m.separator(h.div.class("menu-separator"));
         const popup = m
           .popup(
             h.div
               .attr("data-slot", "dropdown-menu-content")
-              .class(
-                "bg-popover text-popover-foreground max-h-(--available-height) w-52 origin-(--transform-origin) overflow-x-hidden overflow-y-auto rounded-xl border p-1 shadow-md outline-none transition-[opacity,scale] duration-150 data-starting-style:scale-95 data-starting-style:opacity-0 data-ending-style:scale-95 data-ending-style:opacity-0"
-              )
+              .class("menu popup-motion popup-scroll menu-md")
           )
           .children(
             p.types.length > 0 && h.div.class(heading).children(p.show),
@@ -132,7 +121,7 @@ export const ViewMenu = Html.component({
               m
                 .checkboxItem({
                   value,
-                  element: h.div.class(itemClass, "pl-8"),
+                  element: h.div.class(itemClass, "menu-item-inset"),
                   closeOnClick: false,
                 })
                 .children(
@@ -144,7 +133,7 @@ export const ViewMenu = Html.component({
                     ?.children(Icon(h, Check)),
                   isCardType(value) &&
                     Icon(h, cardTypeIcons[value], {
-                      class: "text-muted-foreground",
+                      class: "muted",
                     }),
                   label
                 )
@@ -153,7 +142,7 @@ export const ViewMenu = Html.component({
               m
                 .item({
                   value: "clear",
-                  element: h.div.class(itemClass, "pl-2 text-muted-foreground"),
+                  element: h.div.class(itemClass, "view-menu-label"),
                   closeOnClick: false,
                 })
                 .children(p.clear),
@@ -167,8 +156,8 @@ export const ViewMenu = Html.component({
                       value,
                       element: h.div.class(
                         itemClass,
-                        "pl-8",
-                        value === "revisit" && "flex-wrap"
+                        "menu-item-inset",
+                        value === "revisit" && "view-menu-item-wrap"
                       ),
                       closeOnClick: true,
                     })
@@ -178,18 +167,14 @@ export const ViewMenu = Html.component({
                           value,
                           element: h.span.class(checkClass),
                         })
-                        ?.children(
-                          Icon(h, Circle, { class: "size-2 fill-current" })
-                        ),
+                        ?.children(Icon(h, Circle, { class: "icon-dot" })),
                       label,
                       value === "revisit" &&
                         Icon(h, Layers, {
-                          class: "text-muted-foreground ml-auto",
+                          class: "muted push-right",
                         }),
                       disabled &&
-                        h.span
-                          .class("text-muted-foreground w-full text-xs")
-                          .children(p.empty)
+                        h.span.class("view-menu-note").children(p.empty)
                     )
                 )
               ),
@@ -198,12 +183,12 @@ export const ViewMenu = Html.component({
               m
                 .item({
                   value: "save",
-                  element: h.div.class(itemClass, "pl-2"),
+                  element: h.div.class(itemClass, "menu-item-flush"),
                 })
                 .children(Icon(h, FolderSearch), p.save)
           );
         return h.div
-          .class("contents")
+          .class("no-box")
           .children(
             trigger,
             m.positioner(h.div.class(positioner)).children(popup)
@@ -234,7 +219,7 @@ export const Reshuffle = Html.component({
         RequestedClose: () => DiceMessage.Show({ open: false }),
       },
       view: (tip) =>
-        h.div.class("contents").children(
+        h.div.class("no-box").children(
           tip
             .trigger(
               h.button
@@ -245,11 +230,11 @@ export const Reshuffle = Html.component({
                 })
                 .class(
                   buttonVariants({ size: "icon", variant: "ghost" }),
-                  "text-muted-foreground hover:text-foreground size-9 shrink-0"
+                  "reshuffle"
                 )
                 .on("click", DiceMessage.Roll())
             )
-            .children(Icon(h, Dices, { class: "size-4" })),
+            .children(Icon(h, Dices, { class: "icon-md" })),
           tip
             .positioner(h.div.class(tooltipPositioner))
             .children(

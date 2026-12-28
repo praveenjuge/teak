@@ -478,9 +478,9 @@ export const SelectableGrid = Html.component({
         }
       };
 
-      return h.div.class("contents").children(
+      return h.div.class("no-box").children(
         h.div
-          .class(selecting && "select-none")
+          .class(selecting && "no-select")
           .onMount(
             GridKeys({
               addToFolder: addToFolder !== null,

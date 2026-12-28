@@ -1,3 +1,4 @@
+import "./settings.css";
 import type { V1Result } from "@teak/api/operations";
 import { captureEvent } from "@teak/shared/telemetry/analytics";
 import { captureClientException } from "@teak/shared/telemetry/clientTelemetry";
@@ -178,9 +179,7 @@ function readyDetails<M>(
 ) {
   const t = translations("settings.export");
   return h.span
-    .class(
-      "flex flex-wrap gap-x-2 [&>span+span]:before:mr-2 [&>span+span]:before:content-['·']"
-    )
+    .class("export-details")
     .children(
       h.span.children(t("cardCount", { count: job.cardCount ?? 0 })),
       typeof job.sizeBytes === "number" &&
@@ -304,26 +303,20 @@ export const ExportSection = Html.component({
           dataRow(h, {
             icon: h.span
               .class(
-                "flex size-7 shrink-0 items-center justify-center rounded-lg",
-                ready && "bg-emerald-500 text-white",
-                !(ready || active) && "bg-muted text-muted-foreground"
+                "settings-tile",
+                ready && "settings-tile-export",
+                !(ready || active) && "settings-tile-muted"
               )
               .children(
                 active
                   ? spinner(h, loading)
-                  : Icon(h, ready ? CircleCheck : Archive, { class: "size-4" })
+                  : Icon(h, ready ? CircleCheck : Archive, { class: "icon-md" })
               ),
             label: active?.title ?? t(ready ? "ready" : "title"),
             description: describe(),
             action: action(),
           }),
-          ready &&
-            note &&
-            h.p
-              .class(
-                "text-muted-foreground border-t px-4 py-2.5 text-[13px] leading-5"
-              )
-              .children(note)
+          ready && note && h.p.class("export-note").children(note)
         )
       );
     },

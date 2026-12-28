@@ -18,10 +18,7 @@ export const sidebarGroupLabel = <M>(h: Html.H<M>, label: string) =>
       "data-sidebar": "group-label",
       "data-slot": "sidebar-group-label",
     })
-    .class(
-      "text-sidebar-foreground/60 flex h-6 shrink-0 items-center rounded-md px-[9px] text-[11px] font-medium transition-[margin,opacity] duration-150 ease-out",
-      "group-data-[collapsible=icon]:-mt-6 group-data-[collapsible=icon]:opacity-0"
-    )
+    .class("sidebar-group-label", "sidebar-group-label-collapse")
     .children(label);
 
 export const sidebarMenu = <M>(h: Html.H<M>) =>
@@ -41,9 +38,9 @@ export const sidebarMenuSkeleton = <M>(h: Html.H<M>, width: string) =>
         "data-sidebar": "menu-skeleton",
         "data-slot": "sidebar-menu-skeleton",
       })
-      .class("flex h-7 items-center gap-2 rounded-md px-[9px]")
+      .class("sidebar-menu-skeleton")
       .children(
-        skeleton(h, "size-3.5 rounded-md"),
-        skeleton(h, "h-3 flex-1").style({ maxWidth: width })
+        skeleton(h, "sidebar-skeleton-icon"),
+        skeleton(h, "sidebar-skeleton-text").style({ maxWidth: width })
       )
   );

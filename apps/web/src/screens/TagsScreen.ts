@@ -1,3 +1,4 @@
+import "@/components/tags/tags.css";
 import { tagKey } from "@teak/shared/cards/tags";
 import { Cause, Effect, Schema, Stream } from "effect";
 import * as Atom from "effect/reactivity/Atom";
@@ -220,7 +221,7 @@ export const TagsScreen = Html.component({
           i18n
         );
       const sorts = { count: t("sortMostUsed"), name: t("sortName") };
-      return h.div.class("w-full pb-16").children(
+      return h.div.class("tags-screen").children(
         pageHeader(h, {
           actions: SortTags(h, {
             props: {
@@ -231,7 +232,7 @@ export const TagsScreen = Html.component({
             },
             onEmit: ({ value }) => Message.PickedSort({ value }),
           }),
-          leading: SidebarToggleButton(h, { props: { class: "-ml-2" } }),
+          leading: SidebarToggleButton(h, { props: { class: "flush-start" } }),
           scrolled,
           search: findTags(h, t("findTag"), query, (value) =>
             Message.Typed({ value })
@@ -239,7 +240,10 @@ export const TagsScreen = Html.component({
           title: pageTitle(
             h,
             t("title"),
-            count && [count, h.span.class("sr-only").children(t("tagsSuffix"))]
+            count && [
+              count,
+              h.span.class("visually-hidden").children(t("tagsSuffix")),
+            ]
           ),
         }),
         TagList(h, {

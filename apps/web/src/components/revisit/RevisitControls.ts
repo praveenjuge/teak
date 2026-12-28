@@ -1,3 +1,4 @@
+import "./revisit.css";
 import { Schema } from "effect";
 import * as Html from "effect/ui/html/Html";
 import * as HtmlCommand from "effect/ui/html/HtmlCommand";
@@ -31,40 +32,34 @@ export const DeckHeader = Html.component({
   update: ($, event) => $.emit(event),
   view: (h) => {
     const p = h.props;
-    return h.header
-      .class("flex items-center justify-between gap-3 px-4 py-3 sm:px-6")
-      .children(
-        h.span.class("font-medium").children(p.title),
-        p.progress
-          ? h.div.class("flex items-center gap-3").children(
-              h.div
-                .attr("aria-hidden", "true")
-                .class("bg-muted h-1 w-24 overflow-hidden rounded-full sm:w-40")
-                .children(
-                  h.div
-                    .class(
-                      "bg-primary h-full rounded-full transition-[width] duration-200 motion-reduce:transition-none"
-                    )
-                    .style({ width: `${p.fraction * 100}%` })
-                ),
-              h.span
-                .class("text-muted-foreground text-sm tabular-nums")
-                .children(p.progress)
-            )
-          : h.span,
-        h.button
-          .attrs({
-            "aria-label": p.close,
-            type: "button",
-            "data-slot": "button",
-          })
-          .class(
-            buttonVariants({ size: "icon", variant: "ghost" }),
-            "text-muted-foreground size-9"
+    return h.header.class("revisit-header").children(
+      h.span.class("medium").children(p.title),
+      p.progress
+        ? h.div.class("row-wide").children(
+            h.div
+              .attr("aria-hidden", "true")
+              .class("revisit-progress")
+              .children(
+                h.div
+                  .class("revisit-progress-bar")
+                  .style({ width: `${p.fraction * 100}%` })
+              ),
+            h.span.class("revisit-count").children(p.progress)
           )
-          .on("click", Close.make({}))
-          .children(Icon(h, X, { class: "size-4" }))
-      );
+        : h.span,
+      h.button
+        .attrs({
+          "aria-label": p.close,
+          type: "button",
+          "data-slot": "button",
+        })
+        .class(
+          buttonVariants({ size: "icon", variant: "ghost" }),
+          "header-icon-button muted"
+        )
+        .on("click", Close.make({}))
+        .children(Icon(h, X, { class: "icon-md" }))
+    );
   },
 });
 
@@ -92,33 +87,27 @@ export const DeckActions = Html.component({
         "data-slot": "button",
         type: "button",
       })
-      .class("aria-disabled:cursor-default aria-disabled:opacity-50");
-    const kbd = h.kbd
-      .attr("data-slot", "kbd")
-      .class(
-        "fallback:bg-muted fallback:text-muted-foreground fallback:font-sans pointer-events-none inline-flex h-5 w-fit min-w-5 items-center justify-center gap-1 rounded-sm border px-1 text-[11px] leading-none font-medium select-none max-sm:hidden"
-      );
-    return h.div.class("flex gap-3").children(
+      .class("revisit-action");
+    const kbd = h.kbd.attr("data-slot", "kbd").class("revisit-action-key");
+    return h.div.class("revisit-actions").children(
       button
         .class(buttonVariants({ size: "lg" }))
         .on("click", "archive")
         .children(
           p.pending
-            ? Icon(h, LoaderCircle, { class: "animate-spin" })
+            ? Icon(h, LoaderCircle, { class: "spin" })
             : Icon(h, Archive),
           p.archive,
           kbd
-            .class(
-              "bg-primary-foreground/20 text-primary-foreground border-transparent"
-            )
-            .children(Icon(h, ArrowLeft, { class: "size-3" }))
+            .class("revisit-action-key-on-primary")
+            .children(Icon(h, ArrowLeft, { class: "icon-xs" }))
         ),
       button
         .class(buttonVariants({ size: "lg", variant: "outline" }))
         .on("click", "keep")
         .children(
           p.keep,
-          kbd.children(Icon(h, ArrowRight, { class: "size-3" }))
+          kbd.children(Icon(h, ArrowRight, { class: "icon-xs" }))
         )
     );
   },
@@ -152,21 +141,17 @@ export const DeckNotice = Html.component({
     if (p.kind === "loading") {
       return h.div
         .attrs({ "aria-label": p.title, role: "status" })
-        .class("flex w-full max-w-md flex-col items-center gap-6")
-        .children(
-          h.div.class(
-            "bg-muted h-[min(26rem,var(--revisit-card-height))] w-full animate-pulse rounded-2xl motion-reduce:animate-none"
-          )
-        );
+        .class("revisit-notice")
+        .children(h.div.class("revisit-loading"));
     }
     const button = h.button.attrs({ type: "button", "data-slot": "button" });
     const outline = button.class(buttonVariants({ variant: "outline" }));
     const done = outline.on("click", Message.Exit()).children(p.done);
     if (p.kind !== "finished") {
       return h.div
-        .class("flex flex-col items-center gap-3 text-center")
+        .class("revisit-failed")
         .children(
-          h.p.class("font-medium").children(p.title),
+          h.p.class("medium").children(p.title),
           p.kind === "error"
             ? outline
                 .on("click", Message.Retry())
@@ -175,21 +160,19 @@ export const DeckNotice = Html.component({
         );
     }
     return h.div
-      .class("flex flex-col items-center gap-4 text-center")
+      .class("revisit-done")
       .children(
         h.span
-          .class(
-            "bg-primary/10 text-primary flex size-12 items-center justify-center rounded-full"
-          )
-          .children(Icon(h, Check, { class: "size-5" })),
+          .class("revisit-done-icon")
+          .children(Icon(h, Check, { class: "icon-lg" })),
         h.div
-          .class("space-y-1")
+          .class("stack-xs")
           .children(
-            h.p.class("text-xl font-semibold").children(p.title),
-            h.p.class("text-muted-foreground text-sm").children(p.summary)
+            h.p.class("revisit-done-title").children(p.title),
+            h.p.class("note").children(p.summary)
           ),
         h.div
-          .class("flex flex-wrap justify-center gap-2")
+          .class("wrap-centered")
           .children(
             button
               .ref(more)

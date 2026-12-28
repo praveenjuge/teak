@@ -1,3 +1,4 @@
+import "./open-card.css";
 import { MAX_HIGHLIGHTS_PER_CARD } from "@teak/shared/highlights/constants";
 import { Effect, Queue, Schema, Stream } from "effect";
 import * as Html from "effect/ui/html/Html";
@@ -26,7 +27,7 @@ import { CardLayout } from "./cardModalFrame";
 export const StageView = Schema.Literals(["preview", "read"]);
 export type StageView = typeof StageView.Type;
 
-export const READ_STAGE_CLASS = "panel:px-10 panel:pt-6 panel:pb-10 px-5 py-8";
+export const READ_STAGE_CLASS = "card-reading-stage";
 
 const { linkPart: _, ...shownPreview } = previewProps;
 
@@ -126,7 +127,7 @@ export const StageViewToggle = Html.component({
                 "aria-keyshortcuts": "R",
                 "aria-label": t("viewLabel"),
               })
-              .class("flex w-fit items-center rounded-md shadow-xs")
+              .class("stage-toggle")
           )
           .children(
             viewItems.map(({ value }) =>
@@ -134,36 +135,30 @@ export const StageViewToggle = Html.component({
                 .item({
                   element: h.button
                     .attrs({ "data-slot": "toggle-group-item", type: "button" })
-                    .class(
-                      "border-input hover:bg-accent hover:text-accent-foreground focus-visible:border-ring focus-visible:ring-ring/50 inline-flex h-8 min-w-0 flex-1 shrink-0 items-center justify-center border border-l-0 bg-transparent px-3 text-sm font-medium whitespace-nowrap transition-[color,box-shadow] outline-none first:rounded-l-md first:border-l last:rounded-r-md focus:z-10 focus-visible:z-10 focus-visible:ring-[3px] data-pressed:bg-foreground data-pressed:text-background data-pressed:hover:bg-foreground/90 data-pressed:hover:text-background"
-                    ),
+                    .class("stage-toggle-item"),
                   value,
                 })
                 .children(t(value))
             )
           ),
     });
-    return h.div
-      .class(
-        "bg-background/80 sticky top-0 z-10 flex justify-center px-5 py-2 backdrop-blur"
-      )
-      .children(
-        h.div
-          .attr("id", h.id("toggle"))
-          .class("w-fit")
-          .onMount(WatchPointing())
-          .children(toggle),
-        ShortcutTipView(h, {
-          onEmit: () => ViewMessage.Tip({ open: false }),
-          props: {
-            anchor: h.id("toggle"),
-            keys: ["R"],
-            label: t("toggleTooltip"),
-            open,
-            side: "bottom",
-          },
-        })
-      );
+    return h.div.class("stage-toggle-bar").children(
+      h.div
+        .attr("id", h.id("toggle"))
+        .class("stage-toggle-fit")
+        .onMount(WatchPointing())
+        .children(toggle),
+      ShortcutTipView(h, {
+        onEmit: () => ViewMessage.Tip({ open: false }),
+        props: {
+          anchor: h.id("toggle"),
+          keys: ["R"],
+          label: t("toggleTooltip"),
+          open,
+          side: "bottom",
+        },
+      })
+    );
   },
 });
 
@@ -289,9 +284,9 @@ export const CardStage = Html.component({
         role: layout === "panel" ? "region" : undefined,
       })
       .class(
-        "card-view relative min-w-0 shrink-0",
-        card.type === "image" && "bg-muted/40",
-        card.type === "video" && "bg-black"
+        "card-view card-stage",
+        card.type === "image" && "tinted",
+        card.type === "video" && "card-stage-dark"
       )
       .onMount(KeepScroll({ cardId: card.id, view }))
       .children(
@@ -325,7 +320,10 @@ export const CardStage = Html.component({
               )
           : h.div
               .key(`preview:${card.id}`)
-              .class(cardStageClass(card), readable && "-mt-5")
+              .class(
+                cardStageClass(card),
+                readable && "card-stage-under-toggle"
+              )
               .children(
                 CardPreview(h, {
                   onEmit: (event) => event,

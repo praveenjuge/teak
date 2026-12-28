@@ -1,3 +1,4 @@
+import "./folder-dialogs.css";
 import { MAX_SMART_FOLDER_QUERY_LENGTH } from "@teak/shared/cards/folders";
 import { Effect, Schema } from "effect";
 import * as Component from "effect/ui/Component";
@@ -60,10 +61,8 @@ const focusTags = Mount.make("FocusFolderTags", {}, (node: HTMLInputElement) =>
     return Component.noop;
   })
 );
-export const fieldLabel =
-  "flex items-center gap-2 text-sm/none font-medium select-none";
-export const fieldInput =
-  "border-input selection:bg-primary selection:text-primary-foreground placeholder:text-muted-foreground dark:bg-input/30 flex h-9 w-full min-w-0 rounded-full border bg-transparent px-3 py-1 transition-[color,box-shadow] outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 md:text-sm";
+export const fieldLabel = "field-label";
+export const fieldInput = "rule-input";
 
 function tags(h: H, p: P) {
   const input = h.input
@@ -75,9 +74,7 @@ function tags(h: H, p: P) {
       "aria-invalid": p.tagInvalid ? "true" : undefined,
     })
     .key("tag-input")
-    .class(
-      "placeholder:text-muted-foreground h-6 min-w-24 flex-1 bg-transparent px-1 text-sm outline-none disabled:cursor-not-allowed"
-    )
+    .class("rule-tag-input")
     .disabled(p.atTagLimit)
     .value(p.tagInput)
     .on("input", ({ value }) => RuleAction.TagInput({ value }))
@@ -97,29 +94,25 @@ function tags(h: H, p: P) {
       },
       { preventDefault: true }
     );
-  return h.div.class("space-y-2").children(
+  return h.div.class("stack").children(
     h.label.attr("for", TAGS_ID).class(fieldLabel).children(p.tagsLabel),
     h.div
       .class(
-        "focus-within:border-ring focus-within:ring-ring/50 flex min-h-9 flex-wrap items-center gap-1 rounded-md border bg-transparent px-1.5 py-1 shadow-xs focus-within:ring-[3px]",
-        p.tagInvalid ? "border-destructive" : "border-input"
+        "rule-tags",
+        p.tagInvalid ? "rule-tags-invalid" : "folder-choice-unchecked"
       )
       .children(
         p.tags.map(({ tag, remove }) =>
           h.span
             .key(`tag:${tag}`)
-            .class(
-              "bg-secondary text-secondary-foreground inline-flex h-6 max-w-full items-center gap-0.5 rounded pr-0.5 pl-1.5 text-sm"
-            )
+            .class("rule-tag")
             .children(
-              h.span.attr("dir", "auto").class("truncate").children(tag),
+              h.span.attr("dir", "auto").class("one-line").children(tag),
               h.button
                 .attrs({ type: "button", "aria-label": remove })
-                .class(
-                  "hover:bg-foreground/10 focus-visible:ring-ring flex size-5 items-center justify-center rounded-sm outline-none focus-visible:ring-2"
-                )
+                .class("rule-tag-remove")
                 .on("click", RuleAction.RemoveTag({ tag }))
-                .children(Icon(h, X, { class: "size-3" }))
+                .children(Icon(h, X, { class: "icon-xs" }))
             )
         ),
         p.focusTags ? input.onMount(focusTags()) : input
@@ -130,20 +123,14 @@ function tags(h: H, p: P) {
           id: `${TAGS_ID}-help`,
           role: p.tagInvalid ? "alert" : undefined,
         })
-        .class(
-          "text-sm",
-          p.tagInvalid ? "text-destructive" : "text-muted-foreground"
-        )
+        .class("small", p.tagInvalid ? "danger" : "muted")
         .children(p.tagHelp),
-    p.hiddenWarning &&
-      h.p
-        .class("text-sm text-amber-700 dark:text-amber-400")
-        .children(p.hiddenWarning)
+    p.hiddenWarning && h.p.class("rule-tag-warning").children(p.hiddenWarning)
   );
 }
 
 function fileQuery(h: H, p: P) {
-  return h.div.class("space-y-2").children(
+  return h.div.class("stack").children(
     h.label.attr("for", QUERY_ID).class(fieldLabel).children(p.fileLabel),
     h.input
       .attrs({
@@ -157,7 +144,7 @@ function fileQuery(h: H, p: P) {
         maxlength: String(MAX_SMART_FOLDER_QUERY_LENGTH * 2),
         placeholder: "tag:fonts type:link",
       })
-      .class(fieldInput, "font-mono text-[13px]")
+      .class(fieldInput, "mono")
       .value(p.query)
       .on("input", ({ value }) => RuleAction.FileQuery({ value })),
     h.p
@@ -166,10 +153,7 @@ function fileQuery(h: H, p: P) {
         id: `${QUERY_ID}-help`,
         role: p.queryInvalid ? "alert" : undefined,
       })
-      .class(
-        "text-sm empty:hidden",
-        p.queryInvalid ? "text-destructive" : "text-muted-foreground"
-      )
+      .class("rule-query", p.queryInvalid ? "danger" : "muted")
       .children(p.queryHelp),
     p.showEnabled &&
       Checkbox(h, {
@@ -177,24 +161,14 @@ function fileQuery(h: H, p: P) {
         onEmit: { Toggled: ({ checked }) => RuleAction.Enabled({ checked }) },
         view: (c) =>
           h.div
-            .class("flex items-center gap-2")
+            .class("row")
             .children(
               c
-                .root(
-                  h.button
-                    .attr("id", ENABLED_ID)
-                    .class(
-                      "peer border-input bg-background focus-visible:border-ring focus-visible:ring-ring/50 data-checked:border-primary data-checked:bg-primary data-checked:text-primary-foreground dark:bg-input/30 dark:data-checked:bg-primary flex size-4 shrink-0 items-center justify-center rounded-[4px] border shadow-xs transition-shadow outline-none focus-visible:ring-[3px]"
-                    )
-                )
+                .root(h.button.attr("id", ENABLED_ID).class("rule-checkbox"))
                 .children(
                   c
-                    .indicator(
-                      h.span.class(
-                        "flex items-center justify-center text-current"
-                      )
-                    )
-                    .children(Icon(h, Check, { class: "size-3.5" }))
+                    .indicator(h.span.class("rule-checkbox-mark"))
+                    .children(Icon(h, Check, { class: "icon-sm" }))
                 ),
               h.label
                 .attr("for", ENABLED_ID)
@@ -218,29 +192,24 @@ export const FolderRulesFields = Html.component({
     const p = h.props;
     const link = h.button
       .attr("type", "button")
-      .class(
-        buttonVariants({ size: "sm", variant: "link" }),
-        "text-muted-foreground hover:text-foreground h-auto px-0"
-      );
+      .class(buttonVariants({ size: "sm", variant: "link" }), "rule-link");
     if (!p.expanded) {
-      return h.div.class("border-t pt-4").children(
+      return h.div.class("rule-section").children(
         link
-          .class("gap-1.5")
+          .class("rule-link-row")
           .on("click", RuleAction.Expand())
-          .children(Icon(h, Plus, { class: "size-3.5" }), p.addRule)
+          .children(Icon(h, Plus, { class: "icon-sm" }), p.addRule)
       );
     }
     return h.fieldset
-      .class("space-y-4 border-t pt-5")
+      .class("rule-fieldset")
       .children(
-        h.legend.class("sr-only").children(p.legend),
+        h.legend.class("visually-hidden").children(p.legend),
         tags(h, p),
         fileQuery(h, p),
         p.lastRunText &&
           h.div
-            .class(
-              "text-muted-foreground flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-sm"
-            )
+            .class("rule-matches")
             .children(
               h.span.children(p.lastRunText),
               p.canUndo &&
@@ -250,10 +219,7 @@ export const FolderRulesFields = Html.component({
                   .children(p.undoLastRun)
             ),
         p.undoError &&
-          h.p
-            .attr("role", "alert")
-            .class("text-destructive text-sm")
-            .children(p.undoError)
+          h.p.attr("role", "alert").class("error-text").children(p.undoError)
       );
   },
 });

@@ -1,3 +1,4 @@
+import "./open-card.css";
 import { doneActionLabel } from "@teak/shared/cards/linkCategories";
 import { Schema } from "effect";
 import * as Html from "effect/ui/html/Html";
@@ -49,14 +50,12 @@ export const Controls = Schema.Struct({
 });
 export type Controls = typeof Controls.Type;
 
-export const HEADER_ICON_CLASS =
-  "fallback:text-muted-foreground fallback:hover:bg-muted hover:text-foreground focus-visible:ring-ring data-popup-open:bg-muted data-popup-open:text-foreground fallback:size-8 fallback:disabled:pointer-events-none fallback:disabled:opacity-35 fallback:[&_svg]:size-4 flex shrink-0 items-center justify-center rounded-full transition-colors focus-visible:ring-2 focus-visible:outline-none";
+export const HEADER_ICON_CLASS = "card-header-icon";
 
 const PRIMARY_CLASS = {
-  compact:
-    "panel:ml-1.5 h-8 rounded-full bg-foreground px-3.5 text-background hover:bg-foreground/85",
-  full: "h-9 w-full rounded-full bg-foreground text-background hover:bg-foreground/85",
-  quiet: "h-8 w-full rounded-full",
+  compact: "card-primary-compact",
+  full: "card-primary-full",
+  quiet: "card-primary-quiet",
 };
 type Press<M> = (control: CardControl) => M;
 interface Shown {
@@ -185,7 +184,7 @@ export const sidebarActions = <M>(
       onEmit: () => press(button.id),
       props: {
         ...button,
-        className: `${HEADER_ICON_CLASS}${on ? " text-primary" : ""}`,
+        className: `${HEADER_ICON_CLASS}${on ? " card-primary-on" : ""}`,
       },
     });
   });
@@ -196,12 +195,12 @@ export const deleteForeverButton = Html.ref("DeleteForever", "button");
 export function trashActions<M>(h: Html.H<M>, shown: Shown, press: Press<M>) {
   const t = shown.i18n.t("cardModal.trash");
   const button = h.button.attrs({ "data-slot": "button", type: "button" });
-  return h.div.class("flex flex-col gap-2").children(
-    h.div.class("space-y-2").children(
+  return h.div.class("column-gap").children(
+    h.div.class("stack").children(
       h.p
         .attr("role", "status")
-        .class("text-muted-foreground flex items-center gap-1.5 text-sm")
-        .children(Icon(h, Trash, { class: "size-3.5" }), t("inTrash")),
+        .class("card-trash-note")
+        .children(Icon(h, Trash, { class: "icon-sm" }), t("inTrash")),
       button
         .class(buttonVariants({ className: PRIMARY_CLASS.full, size: "sm" }))
         .on("click", press("restore"))
@@ -212,8 +211,7 @@ export function trashActions<M>(h: Html.H<M>, shown: Shown, press: Press<M>) {
       .ref(deleteForeverButton)
       .class(
         buttonVariants({
-          className:
-            "text-destructive hover:bg-destructive/10 hover:text-destructive h-8 w-full rounded-full",
+          className: "card-trash-delete",
           size: "sm",
           variant: "ghost",
         })

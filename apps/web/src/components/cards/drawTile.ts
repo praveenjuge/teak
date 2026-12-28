@@ -125,26 +125,20 @@ type H = Html.H<typeof TileMessage.Type>;
 
 const pictureFailed = (url: string) => PictureFailed.make({ url });
 
-const words = (h: H) => h.div.class(CARD_TILE, "flex flex-col p-4");
+const words = (h: H) => h.div.class(CARD_TILE, "tile-words");
 
 const sourceLine = (h: H, source: string | null) =>
-  source &&
-  h.p
-    .attr("dir", "ltr")
-    .class("text-muted-foreground truncate pt-1.5 text-xs")
-    .children(source);
+  source && h.p.attr("dir", "ltr").class("tile-source").children(source);
 
 const MAX_TASK_KEY = 9;
 
-const HEADING =
-  "text-[17px] leading-snug font-semibold tracking-[-0.01em] break-words";
+const HEADING = "tile-heading";
 const SHORT_NOTE = 80;
-const NOTE_TEXT =
-  "min-h-0 flex-1 space-y-1.5 overflow-hidden [mask-image:linear-gradient(to_bottom,#000_65%,transparent)]";
+const NOTE_TEXT = "tile-note";
 
 const noteHeading = (h: H, heading: string | null) =>
   heading &&
-  h.p.attr("dir", "auto").class("line-clamp-2", HEADING).children(heading);
+  h.p.attr("dir", "auto").class("clamp-2", HEADING).children(heading);
 
 /**
  * A task with its box. The box takes no focus, like the tile's other
@@ -158,34 +152,23 @@ const taskRow = (h: H, task: TileTask, tickable: boolean, number: number) => {
       "aria-label": text,
       role: "checkbox",
     })
-    .class(
-      "-m-1.5 shrink-0 p-1.5",
-      tickable &&
-        "group/box cursor-pointer pointer-coarse:-m-2.5 pointer-coarse:p-2.5"
-    )
+    .class("task-box", tickable && "task-box-tickable")
     .children(
       h.span
-        .class(
-          "mt-[3px] flex size-[15px] items-center justify-center rounded-[4px] border-[1.5px] transition-colors duration-150 motion-reduce:transition-none",
-          checked
-            ? "border-primary bg-primary text-primary-foreground"
-            : "border-muted-foreground/65 group-hover/box:border-primary bg-background"
-        )
+        .class("task-box-square", checked ? "is-checked" : "task-box-open")
         .children(
           checked
-            ? Icon(h, Check, { class: "size-2.5", strokeWidth: 3.5 })
+            ? Icon(h, Check, { class: "task-check", strokeWidth: 3.5 })
             : tickable &&
                 number <= MAX_TASK_KEY &&
                 h.span
                   .attr("aria-hidden", "true")
-                  .class(
-                    "text-muted-foreground hidden text-[10px] leading-none font-medium group-has-[[data-slot=card]:focus-visible]/card:block"
-                  )
+                  .class("task-key")
                   .children(`${number}`)
         )
     );
   return h.div
-    .class("flex items-start gap-2 text-[13px] leading-relaxed")
+    .class("task-row")
     .style({ paddingInlineStart: depth > 0 ? `${depth * 1.25}rem` : null })
     .children(
       tickable
@@ -196,10 +179,7 @@ const taskRow = (h: H, task: TileTask, tickable: boolean, number: number) => {
         : box,
       h.span
         .attr("dir", "auto")
-        .class(
-          "line-clamp-2 min-w-0 flex-1 break-words",
-          checked && "text-muted-foreground line-through"
-        )
+        .class("task-text", checked && "task-text-done")
         .children(text)
     );
 };
@@ -222,32 +202,18 @@ const note = (
                 rows.slice(0, index + 1).filter((other) => "line" in other)
                   .length
               )
-            : h.p
-                .attr("dir", "auto")
-                .class(
-                  "text-muted-foreground text-[13px] leading-relaxed break-words"
-                )
-                .children(row.text)
+            : h.p.attr("dir", "auto").class("tile-note-text").children(row.text)
         )
       ),
       sourceLine(h, source)
     );
   }
   if (!(heading || body)) {
-    return words(h).children(
-      h.p
-        .class(
-          "text-muted-foreground flex flex-1 items-center justify-center text-[13px] italic"
-        )
-        .children(empty)
-    );
+    return words(h).children(h.p.class("tile-note-empty").children(empty));
   }
   if (!heading && (body?.length ?? 0) <= SHORT_NOTE) {
     return words(h).children(
-      h.p
-        .attr("dir", "auto")
-        .class("flex flex-1 items-center text-balance", HEADING)
-        .children(body),
+      h.p.attr("dir", "auto").class("tile-note-short", HEADING).children(body),
       sourceLine(h, source)
     );
   }
@@ -256,10 +222,7 @@ const note = (
       noteHeading(h, heading),
       h.p
         .attr("dir", "auto")
-        .class(
-          "text-[13px] leading-relaxed break-words whitespace-pre-line",
-          heading && "text-muted-foreground"
-        )
+        .class("tile-note-line", heading && "muted")
         .children(body)
     ),
     sourceLine(h, source)
@@ -267,70 +230,46 @@ const note = (
 };
 
 const quote = (h: H, { body, source }: Body<"Quote">) =>
-  h.figure.class(CARD_TILE, "m-0 flex flex-col justify-center p-4").children(
-    h.span
-      .attr("aria-hidden", "true")
-      .class(
-        "text-primary pointer-events-none h-4 text-[40px] leading-[0.75] font-bold select-none"
-      )
-      .children("“"),
+  h.figure.class(CARD_TILE, "tile-quote").children(
+    h.span.attr("aria-hidden", "true").class("tile-quote-mark").children("“"),
     h.blockquote
       .attr("dir", "auto")
       .class(
         // Four lines and a source don't fit a tile in the narrowest columns.
-        source ? "line-clamp-3" : "line-clamp-4",
-        "m-0 shrink-0 text-[17px] leading-snug font-medium tracking-[-0.01em] text-pretty break-words"
+        source ? "tile-quote-3-lines" : "tile-quote-4-lines",
+        "tile-quote-text"
       )
       .children(body),
     source && h.figcaption(sourceLine(h, source))
   );
 
 const palette = (h: H, { colors }: Body<"Palette">) =>
-  h.div
-    .class(CARD_TILE, "flex border-black/5 bg-transparent dark:border-white/10")
-    .children(
-      colors.map((hex) =>
-        h.div
-          .attr("title", hex)
-          .class(
-            "group/swatch flex min-w-0 flex-1 items-end justify-center overflow-hidden pb-2 transition-[flex-grow] duration-300 ease-out hover:flex-[2.6] motion-reduce:transition-none"
-          )
-          .style({ backgroundColor: hex, color: readableTextOn(hex) })
-          .children(
-            h.span
-              .class(
-                "font-mono text-[10px] font-medium whitespace-nowrap uppercase opacity-0 transition-opacity duration-200 group-hover/swatch:opacity-80"
-              )
-              .children(hex)
-          )
-      )
-    );
+  h.div.class(CARD_TILE, "tile-palette").children(
+    colors.map((hex) =>
+      h.div
+        .attr("title", hex)
+        .class("tile-swatch")
+        .style({ backgroundColor: hex, color: readableTextOn(hex) })
+        .children(h.span.class("tile-swatch-code").children(hex))
+    )
+  );
 
 const audio = (h: H, { duration, heights }: Body<"Audio">) =>
-  h.div.class(CARD_TILE, "bg-muted flex items-center gap-3 px-4").children(
+  h.div.class(CARD_TILE, "tile-audio").children(
     h.span
-      .class(
-        "bg-foreground text-background flex size-9 shrink-0 items-center justify-center rounded-full"
-      )
-      .children(
-        Icon(h, Play, { class: "size-3.5 translate-x-px fill-current" })
-      ),
+      .class("tile-audio-play")
+      .children(Icon(h, Play, { class: "tile-audio-play-icon" })),
     h.div
-      .class(
-        "flex h-12 min-w-0 flex-1 items-center justify-between gap-px overflow-hidden"
-      )
+      .class("tile-audio-bars")
       .children(
         heights.map((height) =>
           h.div
-            .class("bg-foreground/40 shrink-0 rounded-full")
+            .class("tile-audio-bar")
             .style({ height, width: `${AUDIO_WAVE_BAR_WIDTH_PX}px` })
         )
       ),
     // Muted text on the muted tile falls short of WCAG AA contrast.
-    duration &&
-      h.span
-        .class("text-foreground/70 shrink-0 text-xs tabular-nums")
-        .children(duration)
+    duration && h.span.class("tile-audio-length").children(duration)
   );
 
 /** Room for a picture, over the local copy it takes the place of. */
@@ -340,7 +279,7 @@ const surface = (
   under: string | null = null,
   color: string | null = null
 ) =>
-  h.div.class(MEDIA_SURFACE, under && "bg-cover bg-center").style({
+  h.div.class(MEDIA_SURFACE, under && "tile-surface").style({
     aspectRatio: String(ratio),
     backgroundColor: color,
     backgroundImage: under && `url("${under}")`,
@@ -375,15 +314,15 @@ const video = (h: H, body: Body<"Video">) => {
     );
   }
   return surface(h, ratio)
-    .class("flex items-center justify-center bg-black text-white")
-    .children(Icon(h, Play, { class: "size-6 text-white" }));
+    .class("tile-video")
+    .children(Icon(h, Play, { class: "tile-video-icon" }));
 };
 
 const marks = (h: H, { done, favorited, gone }: TileMarks) =>
   (done || favorited || gone) &&
   h.span
     .attr("data-card-marks", "")
-    .class("flex shrink-0 items-center gap-1")
+    .class("tile-marks")
     .children(
       gone &&
         h.span
@@ -399,61 +338,45 @@ const marks = (h: H, { done, favorited, gone }: TileMarks) =>
         h.span
           .attr("aria-hidden", "true")
           .class(CARD_MARK)
-          .children(
-            Icon(h, Heart, { class: "fill-destructive text-destructive" })
-          )
+          .children(Icon(h, Heart, { class: "danger-filled" }))
     );
 
 const footer = (h: H) =>
-  h.div
-    .attr("data-card-footer", "")
-    .class(
-      "border-border/80 flex h-10 min-w-0 items-center gap-2 border-t pr-2 pl-3"
-    );
+  h.div.attr("data-card-footer", "").class("tile-footer");
 
 const footerText = (h: H, title: string, detail: string | null) => [
-  h.p
-    .attr("dir", "auto")
-    .class("min-w-0 flex-1 truncate text-[13px] leading-snug font-medium")
-    .children(title),
-  detail &&
-    h.span
-      .class("text-muted-foreground shrink-0 text-xs tabular-nums")
-      .children(detail),
+  h.p.attr("dir", "auto").class("tile-footer-text").children(title),
+  detail && h.span.class("fine-print tabular no-shrink").children(detail),
 ];
 
-const FALLBACK_PREVIEW = "bg-muted flex flex-col items-center justify-center";
+const FALLBACK_PREVIEW = "tile-fallback";
 
 const documentPage = (h: H, body: Body<"Document">, tileMarks: TileMarks) =>
   h.div.class(CARD_FRAME).children(
     body.picture
-      ? h.div
-          .class(CARD_PREVIEW, "bg-muted flex items-end justify-center pt-4")
+      ? h.div.class(CARD_PREVIEW, "tile-document").children(
+          h.div
+            .class("tile-document-page")
+            .style({ aspectRatio: String(body.ratio) })
+            .children(
+              picture(h, body.picture, pictureFailed, {
+                fade: false,
+                fit: "picture-top",
+              })
+            )
+        )
+      : h.div
+          .class(CARD_PREVIEW, FALLBACK_PREVIEW, "tile-document-empty")
           .children(
-            h.div
-              .class(
-                "relative w-[50%] overflow-hidden rounded-t-[4px] bg-white shadow-[0_10px_30px_-10px_rgb(0_0_0/0.35),0_0_0_1px_rgb(0_0_0/0.06)]"
-              )
-              .style({ aspectRatio: String(body.ratio) })
-              .children(
-                picture(h, body.picture, pictureFailed, {
-                  fade: false,
-                  fit: "object-top",
-                })
-              )
-          )
-      : h.div.class(CARD_PREVIEW, FALLBACK_PREVIEW, "gap-2").children(
-          Icon(h, File, {
-            class: "text-muted-foreground size-9",
-            strokeWidth: 1.5,
-          }),
-          body.format &&
-            h.span
-              .class("text-foreground/70 text-xs font-semibold tracking-wide")
-              .children(body.format)
-        ),
+            Icon(h, File, {
+              class: "header-icon-button muted",
+              strokeWidth: 1.5,
+            }),
+            body.format &&
+              h.span.class("tile-document-type").children(body.format)
+          ),
     footer(h).children(
-      Icon(h, File, { class: "text-muted-foreground size-4" }),
+      Icon(h, File, { class: "icon-md muted" }),
       footerText(h, body.title, body.format),
       marks(h, tileMarks)
     )
@@ -478,30 +401,27 @@ const link = (
             src: site.icon,
             width: "14",
           })
-          .class("shrink-0", size)
+          .class("no-shrink", size)
           .on("error", IconFailed.make({ icon: site.icon }))
-      : Icon(h, Globe, { class: `text-muted-foreground shrink-0 ${size}` }));
+      : Icon(h, Globe, { class: `muted no-shrink ${size}` }));
   return h.div.class(CARD_FRAME).children(
     body.picture
       ? h.div
-          .class(
-            CARD_PREVIEW,
-            "card-grid:aspect-(--link-image-ratio) bg-(--tile-color,transparent)"
-          )
+          .class(CARD_PREVIEW, "tile-link-picture")
           .style({ "--link-image-ratio": String(body.ratio) })
           .children(
             picture(h, body.picture, pictureFailed, {
-              fit: body.wide ? "object-center" : "object-top",
+              fit: body.wide ? "picture-center" : "picture-top",
             })
           )
       : h.div
-          .class(CARD_PREVIEW, FALLBACK_PREVIEW, "gap-2.5 p-4")
+          .class(CARD_PREVIEW, FALLBACK_PREVIEW, "tile-link-plain")
           .children(
             site && [
-              siteIcon("size-10 rounded-[10px]"),
+              siteIcon("tile-link-icon"),
               h.p
                 .attr("dir", "ltr")
-                .class("text-muted-foreground max-w-full truncate text-[13px]")
+                .class("tile-link-host")
                 .children(site.host),
             ]
           ),
@@ -512,26 +432,22 @@ const link = (
           "data-highlight-match": "",
           role: "note",
         })
-        .class(
-          "border-border/80 text-muted-foreground flex gap-1.5 border-t px-3 py-2 text-xs leading-snug"
-        )
+        .class("tile-link-words")
         .children(
           Icon(h, match.note ? MessageSquareText : Highlighter, {
-            class: "mt-px size-3.5 shrink-0",
+            class: "tile-link-words-icon",
           }),
           h.p
             .attr("dir", "auto")
-            .class("text-foreground/80 line-clamp-2 min-w-0")
+            .class("tile-link-words-text")
             .children(
               match.before,
-              h.mark
-                .class("text-foreground rounded-[2px] bg-(--highlight) px-px")
-                .children(match.marked),
+              h.mark.class("tile-match").children(match.marked),
               match.after
             )
         ),
     footer(h).children(
-      siteIcon("size-4 rounded"),
+      siteIcon("tile-footer-icon"),
       footerText(h, body.title, body.price),
       marks(h, tileMarks)
     )
@@ -564,10 +480,7 @@ const tile = (
       return link(h, body, tileMarks, failedIcon);
     default:
       return words(h).children(
-        h.p
-          .attr("dir", "auto")
-          .class("line-clamp-5 text-[13px] font-medium break-words")
-          .children(body.body)
+        h.p.attr("dir", "auto").class("tile-text").children(body.body)
       );
   }
 };
@@ -586,13 +499,11 @@ export const drawTile = (
 ) => {
   const hasFooter = body._tag === "Link" || body._tag === "Document";
   return h.div
-    .class("contents")
+    .class("no-box")
     .children(
       tile(h, body, tileMarks, failedIcon, tickable),
       !hasFooter &&
         (tileMarks.done || tileMarks.favorited || tileMarks.gone) &&
-        h.div
-          .class("pointer-events-none absolute right-2 bottom-2 z-10")
-          .children(marks(h, tileMarks))
+        h.div.class("tile-corner").children(marks(h, tileMarks))
     );
 };

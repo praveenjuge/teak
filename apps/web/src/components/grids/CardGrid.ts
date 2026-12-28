@@ -242,7 +242,7 @@ export const CardGrid = Html.component({
         // Placed cards are new elements: moving the ones the server painted
         // in rows would count as a layout shift.
         .key(placement && card ? `placed:${key}` : key)
-        .class(placement && "absolute top-0 left-0")
+        .class(placement && "card-grid-cell")
         .style(
           placement
             ? {
@@ -279,17 +279,13 @@ export const CardGrid = Html.component({
       );
     };
 
-    return h.div.class("contents").children(
+    return h.div.class("no-box").children(
       h.div
         .attrs({
           "data-item-count": String(keys.length),
           "data-slot": "masonry-layout",
         })
-        .class(
-          plan
-            ? "relative overflow-clip [overflow-clip-margin:12px]"
-            : "relative grid auto-rows-max content-start items-start"
-        )
+        .class(plan ? "card-grid-masonry" : "card-grid-rows")
         .style(
           plan
             ? { height: `${plan.height}px` }
@@ -314,20 +310,16 @@ export const CardGrid = Html.component({
         h.div
           .key("end")
           .attr("aria-hidden", "true")
-          .class("h-10 w-full")
+          .class("card-grid-more")
           .onMount(
             NearEnd({ loading: loadingMore, total: cards.length, visible })
           ),
       loadingMore &&
         h.div
           .key("loading")
-          .class("flex justify-center py-6")
+          .class("card-grid-loading")
           .children(
-            spinner(
-              h,
-              h.reads.i18n.t("ui")("loading"),
-              "text-muted-foreground size-5"
-            )
+            spinner(h, h.reads.i18n.t("ui")("loading"), "icon-lg muted")
           )
     );
   },

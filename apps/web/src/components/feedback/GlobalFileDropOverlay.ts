@@ -18,26 +18,22 @@ export const GlobalFileDropOverlay = Html.component({
   init: () => null,
   update: () => null,
   view: (h) =>
-    h.div.class("contents").children(
+    h.div.class("no-box").children(
       h.reads.dragging
         ? h.div
             .attrs({
               "aria-hidden": "true",
               "data-testid": "global-file-drop-overlay",
             })
-            .class("pointer-events-none fixed inset-0 z-50")
+            .class("drop-overlay")
             .children(
-              h.div.class(
-                "border-primary/60 absolute inset-2 rounded-xl border-2 border-dashed"
-              ),
+              h.div.class("drop-overlay-frame"),
               h.div
-                .class(
-                  "bg-primary text-primary-foreground absolute top-4 left-1/2 flex -translate-x-1/2 items-center gap-2 rounded-full px-4 py-1.5 text-xs shadow-sm"
-                )
+                .class("drop-overlay-label")
                 .children(
-                  Icon(h, Upload, { class: "size-3.5" }),
+                  Icon(h, Upload, { class: "icon-sm" }),
                   h.span
-                    .class("font-medium")
+                    .class("medium")
                     .children(h.reads.i18n.t("feedback.fileDrop")("dropFiles"))
                 )
             )

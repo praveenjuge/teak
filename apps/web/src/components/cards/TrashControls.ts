@@ -108,18 +108,18 @@ export const EmptyTrashButton = Html.component({
       const t = h.reads.i18n.t("cards.emptyTrash");
       const trash = dataOf(h.reads.trash);
       const count = trash?.count ?? 0;
-      return h.div.class("contents").children(
+      return h.div.class("no-box").children(
         h.button
           .attrs({ "data-slot": "button", title: t("button"), type: "button" })
           .class(
             buttonVariants({ size: "sm", variant: "ghost" }),
-            "text-muted-foreground shrink-0"
+            "muted no-shrink"
           )
           .disabled(count === 0)
           .on("click", Message.Asked())
           .children(
             Icon(h, Trash),
-            h.span.class("max-sm:sr-only").children(t("button"))
+            h.span.class("sr-only-phone").children(t("button"))
           ),
         used &&
           LazyConfirmation(h, {
@@ -154,7 +154,7 @@ export const TrashRetentionNote = Html.component({
   update: ($) => $.model,
   view: (h) =>
     h.p
-      .class("text-muted-foreground mb-4 text-sm")
+      .class("trash-note")
       .children(
         h.reads.i18n.t("cards.trash")("retention", { days: RETENTION_DAYS })
       ),

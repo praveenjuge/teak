@@ -1,3 +1,4 @@
+import "./previews.css";
 import {
   MAX_PALETTE_COLORS,
   parsePaletteHex,
@@ -51,26 +52,16 @@ function buttons(h: H, { hex, copy, remove }: Swatch, canRemove: boolean) {
   return [
     h.button
       .attrs({ "aria-label": copy, title: copy, type: "button" })
-      .class(
-        "focus-visible:ring-ring/50 flex size-full cursor-pointer items-end justify-center p-4 outline-none focus-visible:ring-[3px] focus-visible:ring-inset"
-      )
+      .class("swatch-copy")
       .style({ backgroundColor: hex })
       .on("click", Message.PressedCopy({ hex }))
-      .children(
-        h.span
-          .class(
-            "bg-background/90 text-foreground group-hover:bg-background inline-flex h-8 items-center rounded-full px-3 text-sm font-medium tabular-nums shadow-xs transition-colors"
-          )
-          .children(hex)
-      ),
+      .children(h.span.class("swatch-code").children(hex)),
     canRemove &&
       h.button
         .attrs({ "aria-label": remove, title: remove, type: "button" })
-        .class(
-          "bg-background/90 text-foreground hover:bg-background focus-visible:ring-ring/50 absolute top-2 right-2 flex size-7 cursor-pointer items-center justify-center rounded-full opacity-0 shadow-xs transition-opacity outline-none group-hover:opacity-100 focus-visible:opacity-100 focus-visible:ring-[3px] [@media(hover:none)]:opacity-100"
-        )
+        .class("swatch-remove")
         .on("click", Message.PressedRemove({ hex }))
-        .children(Icon(h, X, { class: "size-3.5" })),
+        .children(Icon(h, X, { class: "icon-sm" })),
   ];
 }
 
@@ -105,50 +96,25 @@ const swatchRow = (
     },
     view: (m) => {
       const colors = swatches.map((c) => {
-        const swatch = h.div
-          .key(c.id)
-          .attr("id", c.id)
-          .class(
-            "group relative flex h-32 min-w-24 flex-1 basis-0 md:h-56 md:min-w-28"
-          );
+        const swatch = h.div.key(c.id).attr("id", c.id).class("swatch");
         return (
           canRemove ? m.trigger(swatch.attr("tabindex", "-1")) : swatch
         ).children(buttons(h, c, canRemove));
       });
-      const popup = m
-        .popup(
-          h.div.class(
-            "bg-popover text-popover-foreground min-w-32 rounded-xl border p-1 shadow-md outline-none"
-          )
-        )
-        .children(
-          m
-            .item({
-              value: "remove",
-              element: h.div.class(
-                "relative flex cursor-default select-none items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-hidden data-highlighted:bg-accent data-highlighted:text-accent-foreground"
-              ),
-            })
-            .children(removeLabel)
-        );
+      const popup = m.popup(h.div.class("menu menu-compact")).children(
+        m
+          .item({
+            value: "remove",
+            element: h.div.class("menu-item highlightable swatch-menu-item"),
+          })
+          .children(removeLabel)
+      );
       return h.div
-        .class(
-          "flex w-full max-w-3xl flex-wrap overflow-hidden rounded-2xl border"
-        )
+        .class("swatch-row")
         .children(
           colors,
-          m
-            .backdrop(
-              h.div.class(
-                "fixed inset-0 m-0 size-full border-0 bg-transparent p-0"
-              )
-            )
-            ?.children(),
-          m
-            .positioner(
-              h.div.class("m-0 overflow-visible border-0 bg-transparent p-0")
-            )
-            .children(popup)
+          m.backdrop(h.div.class("swatch-row-overlay"))?.children(),
+          m.positioner(h.div.class("positioner")).children(popup)
         );
     },
   });
@@ -170,15 +136,13 @@ interface Form {
 
 function picker(h: H, p: Form) {
   return h.label
-    .class(
-      "relative size-9 flex-none cursor-pointer overflow-hidden rounded-md border"
-    )
+    .class("color-picker")
     .style({ backgroundColor: p.color })
     .children(
-      h.span.class("sr-only").children(p.pick),
+      h.span.class("visually-hidden").children(p.pick),
       h.input
         .attr("type", "color")
-        .class("absolute inset-0 size-full cursor-pointer opacity-0")
+        .class("color-picker-input")
         .disabled(p.saving)
         .value(p.color.toLowerCase())
         .on("input", ({ value }) =>
@@ -199,9 +163,7 @@ function field(h: H, p: Form) {
       readonly: p.saving ? "" : undefined,
       spellcheck: "false",
     })
-    .class(
-      "border-input selection:bg-primary selection:text-primary-foreground placeholder:text-muted-foreground dark:bg-input/30 h-9 min-w-0 rounded-full border bg-transparent px-3 text-base md:text-sm flex w-full py-1 transition-[color,box-shadow] outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 font-mono"
-    )
+    .class("input color-code-input")
     .value(p.text)
     .on("input", ({ value }) => Message.Typed({ value }));
 }
@@ -223,17 +185,14 @@ const addColor = (h: H, p: Form) =>
         })
         .children(Icon(h, Plus), p.trigger);
       const form = h.form
-        .class("flex flex-col gap-3")
+        .class("color-form")
         .on("submit", Message.Submitted(), { preventDefault: true })
         .children(
           h.div
-            .class("flex items-center gap-2")
+            .class("row")
             .children(picker(h, p), d.initialFocus(field(h, p))),
           p.problem &&
-            h.p
-              .class("text-destructive text-sm")
-              .attr("id", p.problemId)
-              .children(p.problem),
+            h.p.class("error-text").attr("id", p.problemId).children(p.problem),
           h.button
             .attrs({ type: "submit", "data-slot": "button" })
             .disabled(!p.canAdd)
@@ -247,26 +206,16 @@ const addColor = (h: H, p: Form) =>
               "aria-label": p.trigger,
               "data-slot": "popover-content",
             })
-            .class(
-              "bg-popover text-popover-foreground w-64 p-4 origin-(--transform-origin) rounded-md border shadow-md outline-hidden transition-[opacity,scale] data-starting-style:scale-95 data-starting-style:opacity-0 data-ending-style:scale-95 data-ending-style:opacity-0"
-            )
+            .class("color-popover")
         )
         .children(form);
       return h.div
-        .class("contents")
+        .class("no-box")
         .children(
           trigger,
           d
             .portal(h.div)
-            ?.children(
-              d
-                .positioner(
-                  h.div.class(
-                    "m-0 overflow-visible border-0 bg-transparent p-0"
-                  )
-                )
-                .children(popup)
-            )
+            ?.children(d.positioner(h.div.class("positioner")).children(popup))
         );
     },
   });
@@ -351,35 +300,31 @@ export const Palette = Html.component({
       } else if (next.hex && next.isTaken) {
         problem = t("alreadyAdded", { hex: next.hex });
       }
-      return h.div
-        .class("flex min-h-full flex-col items-center justify-center gap-4")
-        .children(
-          swatches.length > 0
-            ? swatchRow(h, {
-                canRemove,
-                menu,
-                removeLabel: t("removeColor"),
-                swatches,
-              })
-            : h.p
-                .class("text-muted-foreground flex h-32 items-center")
-                .children(t("empty")),
-          canEdit &&
-            (canAdd || draft !== null) &&
-            addColor(h, {
-              canAdd: next.canAdd,
-              color: next.hex ?? DEFAULT_PICKER_HEX,
-              label: t("hexCode"),
-              open: draft !== null,
-              pick: t("pickColor"),
-              problem,
-              problemId: `palette-${card.id}-problem`,
-              saving,
-              submit: t("add"),
-              text: draft ?? "",
-              trigger: t("addColor"),
+      return h.div.class("palette-preview").children(
+        swatches.length > 0
+          ? swatchRow(h, {
+              canRemove,
+              menu,
+              removeLabel: t("removeColor"),
+              swatches,
             })
-        );
+          : h.p.class("palette-preview-empty").children(t("empty")),
+        canEdit &&
+          (canAdd || draft !== null) &&
+          addColor(h, {
+            canAdd: next.canAdd,
+            color: next.hex ?? DEFAULT_PICKER_HEX,
+            label: t("hexCode"),
+            open: draft !== null,
+            pick: t("pickColor"),
+            problem,
+            problemId: `palette-${card.id}-problem`,
+            saving,
+            submit: t("add"),
+            text: draft ?? "",
+            trigger: t("addColor"),
+          })
+      );
     },
   })
   .pipe(

@@ -1,3 +1,4 @@
+import "./folder-dialogs.css";
 import type { TeakTranslator } from "@teak/shared/i18n";
 import { parseSearchQuery } from "@teak/shared";
 import {
@@ -398,9 +399,9 @@ type H = Html.H<typeof Message.Type>;
 type P = ReturnType<typeof dataFrom>;
 
 function swatches(h: H, p: P) {
-  return h.fieldset.class("space-y-2").children(
-    h.legend.class("mb-2 text-sm font-medium").children(p.colorLegend),
-    h.div.class("flex flex-wrap gap-1.5").children(
+  return h.fieldset.class("stack").children(
+    h.legend.class("color-legend").children(p.colorLegend),
+    h.div.class("wrap").children(
       p.colors.map(({ value, label }) => {
         const checked = p.color === value;
         return h.button
@@ -411,17 +412,15 @@ function swatches(h: H, p: P) {
             "aria-pressed": checked ? "true" : "false",
           })
           .class(
-            "ring-offset-background focus-visible:ring-ring flex size-6 items-center justify-center rounded-full ring-offset-2 transition-shadow outline-none focus-visible:ring-2",
-            value
-              ? FOLDER_DOT_CLASSES[value]
-              : "border-muted-foreground/50 border-[1.5px] border-dashed",
-            checked && "ring-foreground/70 ring-2"
+            "color-choice",
+            value ? FOLDER_DOT_CLASSES[value] : "color-choice-none",
+            checked && "color-choice-picked"
           )
           .on("click", Message.PickedColor({ color: value }))
           .children(
             checked &&
               Icon(h, Check, {
-                class: value ? "size-3 text-white" : "size-3 text-foreground",
+                class: value ? "color-choice-check" : "color-choice-none-check",
               })
           );
       })
@@ -440,7 +439,7 @@ function nameInput(h: H, p: P) {
       "aria-describedby": p.nameError ? `${NAME_ID}-error` : undefined,
       "aria-invalid": p.nameError ? "true" : undefined,
     })
-    .class(fieldInput, "text-base")
+    .class(fieldInput, "folder-name-input")
     .value(p.name)
     .on("input", ({ value }) => Message.TypedName({ value }));
 }
@@ -460,9 +459,7 @@ function queryInput(h: H, p: P) {
       "aria-describedby": p.queryHelp ? `${QUERY_ID}-help` : undefined,
       "aria-invalid": p.queryInvalid ? "true" : undefined,
     })
-    .class(
-      "border-input placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:bg-input/30 dark:aria-invalid:ring-destructive/40 flex field-sizing-content max-h-32 min-h-0 w-full resize-none rounded-xl border bg-transparent px-3 py-2 font-mono text-[13px] transition-[color,box-shadow] outline-none focus-visible:ring-[3px] md:text-sm"
-    )
+    .class("folder-query-input")
     .value(p.query)
     .on("input", ({ value }) => Message.TypedQuery({ value }))
     .on(
@@ -488,20 +485,15 @@ function dialog(h: H, p: P) {
       const query = queryInput(h, p);
       const focusSearch = p.isSmart && p.focusQuery;
       const header = h.div
-        .class("flex flex-col gap-2 text-center sm:text-left")
+        .class("dialog-header")
         .children(
-          d.title(h.h2.class("text-lg/none font-semibold")).children(p.title),
+          d.title(h.h2.class("dialog-title")).children(p.title),
           d
-            .description(
-              h.p.class(
-                "text-muted-foreground text-sm",
-                !p.isSmart && "sr-only"
-              )
-            )
+            .description(h.p.class("note", !p.isSmart && "visually-hidden"))
             .children(p.description)
         );
       const footer = h.div
-        .class("flex flex-col-reverse gap-2 sm:flex-row sm:justify-end")
+        .class("dialog-footer")
         .children(
           d
             .close(
@@ -517,10 +509,10 @@ function dialog(h: H, p: P) {
             .children(p.submit)
         );
       const form = h.form
-        .class("space-y-5")
+        .class("stack-xl")
         .on("submit", Message.Submitted(), { preventDefault: true })
         .children(
-          h.div.class("space-y-2").children(
+          h.div.class("stack").children(
             h.label
               .attr("for", NAME_ID)
               .class(fieldLabel)
@@ -529,11 +521,11 @@ function dialog(h: H, p: P) {
             p.nameError &&
               h.p
                 .attrs({ id: `${NAME_ID}-error`, role: "alert" })
-                .class("text-destructive text-sm")
+                .class("error-text")
                 .children(p.nameError)
           ),
           p.isSmart &&
-            h.div.class("space-y-2").children(
+            h.div.class("stack").children(
               h.label
                 .attr("for", QUERY_ID)
                 .class(fieldLabel)
@@ -545,12 +537,7 @@ function dialog(h: H, p: P) {
                     id: `${QUERY_ID}-help`,
                     role: p.queryInvalid ? "alert" : undefined,
                   })
-                  .class(
-                    "text-sm",
-                    p.queryInvalid
-                      ? "text-destructive"
-                      : "text-muted-foreground"
-                  )
+                  .class("small", p.queryInvalid ? "danger" : "muted")
                   .children(p.queryHelp)
             ),
           swatches(h, p),
@@ -562,7 +549,7 @@ function dialog(h: H, p: P) {
           p.rulesError &&
             h.p
               .attr("role", "alert")
-              .class("text-destructive text-sm")
+              .class("error-text")
               .children(p.rulesError),
           footer
         );
@@ -570,13 +557,11 @@ function dialog(h: H, p: P) {
         .close(
           h.button
             .attrs({ "aria-label": p.close, "data-slot": "dialog-close" })
-            .class(
-              "text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-ring/50 absolute top-4 right-4 inline-flex size-8 items-center justify-center rounded-full transition-colors outline-none focus-visible:ring-[3px]"
-            )
+            .class("dialog-close-round")
         )
-        .children(Icon(h, X, { class: "size-4" }));
+        .children(Icon(h, X, { class: "icon-md" }));
       return h.div
-        .class("contents")
+        .class("no-box")
         .children(
           d
             .portal(h.div)
@@ -584,7 +569,7 @@ function dialog(h: H, p: P) {
               d.backdrop(
                 h.div
                   .attr("data-slot", "dialog-overlay")
-                  .class(dialogBackdrop, "bg-black/50 dark:bg-black/80")
+                  .class(dialogBackdrop, "backdrop-dark")
               ),
               d
                 .viewport(h.div.class(dialogViewport))
@@ -595,8 +580,8 @@ function dialog(h: H, p: P) {
                         .attr("data-slot", "dialog-content")
                         .class(
                           dialogPopup,
-                          "grid max-h-[calc(100dvh-2rem)] gap-4 overflow-y-auto p-6",
-                          p.rules ? "sm:max-w-md" : "sm:max-w-sm"
+                          "folder-dialog",
+                          p.rules ? "dialog-md" : "dialog-sm"
                         )
                     )
                     .children(header, form, close)

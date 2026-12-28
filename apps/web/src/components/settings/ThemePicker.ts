@@ -1,3 +1,4 @@
+import "./settings.css";
 import { Schema } from "effect";
 import * as Html from "effect/ui/html/Html";
 import { Icon } from "@/components/ui/Icon";
@@ -13,9 +14,8 @@ export const ThemeProps = Schema.Struct({
   ),
 });
 
-const GROUP = "bg-muted inline-flex min-w-0 rounded-lg p-0.5";
-const BUTTON =
-  "focus-visible:ring-ring inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-[13px] transition-colors outline-none focus-visible:ring-[3px]";
+const GROUP = "theme-picker";
+const BUTTON = "theme-choice";
 export const ThemePicker = Html.component({
   name: "ThemePicker",
   model: Schema.Struct({}),
@@ -27,7 +27,7 @@ export const ThemePicker = Html.component({
   update: ($, message) => $.emit(message),
   view: (h) =>
     h.fieldset.class(GROUP).children(
-      h.legend.class("sr-only").children(h.props.title),
+      h.legend.class("visually-hidden").children(h.props.title),
       ...THEME_OPTIONS.map(({ icon, value }, i) => {
         const selected = h.props.theme === value;
         const { label, name } = h.props.options[i];
@@ -39,12 +39,10 @@ export const ThemePicker = Html.component({
           })
           .class(
             BUTTON,
-            selected
-              ? "bg-background text-foreground dark:bg-input font-medium shadow-xs"
-              : "text-foreground/70 hover:text-foreground [&>svg]:text-foreground [&>svg]:opacity-70 hover:[&>svg]:opacity-100"
+            selected ? "theme-choice-picked" : "theme-choice-other"
           )
           .on("click", Picked.make({ value }))
-          .children(Icon(h, icon, { class: "size-3.5" }), name);
+          .children(Icon(h, icon, { class: "icon-sm" }), name);
       })
     ),
 });

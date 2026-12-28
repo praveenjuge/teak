@@ -142,11 +142,11 @@ it.live(
       expect(detail).toContain(`Signed in ${utc.format(here.signedInAt)}`);
       expect(detail).toContain(`Last active ${utc.format(here.lastActiveAt)}`);
       expect(detail).toContain('aria-hidden="true"');
-      expect(detail).toContain("invisible");
+      expect(detail).toContain("unseen");
       expect(region("devices").textContent).toMatch(
         /Signed in .*\d{1,2}:\d{2}/
       );
-      expect(region("devices").querySelector(".invisible")).toBeNull();
+      expect(region("devices").querySelector(".unseen")).toBeNull();
     })
 );
 

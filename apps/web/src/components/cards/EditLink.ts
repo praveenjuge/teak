@@ -87,9 +87,7 @@ function address(
       spellcheck: "false",
       "data-slot": "input",
     })
-    .class(
-      "border-input selection:bg-primary selection:text-primary-foreground placeholder:text-muted-foreground dark:bg-input/30 focus-visible:border-ring focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 flex h-9 w-full min-w-0 rounded-full border bg-transparent px-3 py-1 text-base transition-[color,box-shadow] outline-none focus-visible:ring-[3px] md:text-sm"
-    )
+    .class("input")
     .value(value)
     .on("input", ({ value }) => Message.Input({ value }));
   return invalid
@@ -157,71 +155,57 @@ export const EditLink = Html.component({
         view: (d) => {
           const button = h.button.attr("type", "button");
           const header = h.div
-            .class("flex flex-col gap-2 text-center sm:text-left")
+            .class("dialog-header")
             .children(
               d
-                .title(h.h2.class("pr-8 text-lg/none font-semibold"))
+                .title(h.h2.class("dialog-title-beside-close"))
                 .children(t("title")),
-              d
-                .description(h.p.class("text-muted-foreground text-sm"))
-                .children(t("description"))
+              d.description(h.p.class("note")).children(t("description"))
             );
-          const field = h.div.class("space-y-2").children(
+          const field = h.div.class("stack").children(
             h.label
               .attr("for", INPUT_ID)
-              .class(
-                "flex items-center gap-2 text-sm/none font-medium select-none"
-              )
+              .class("field-label")
               .children(t("label")),
             d.initialFocus(address(h, value, error !== null)),
             error &&
               h.p
                 .attrs({ id: `${INPUT_ID}-error`, role: "alert" })
-                .class("text-destructive text-sm")
+                .class("error-text")
                 .children(error)
           );
-          const footer = h.div
-            .class("flex flex-col-reverse gap-2 sm:flex-row sm:justify-end")
-            .children(
-              d
-                .close(button.class(buttonVariants({ variant: "outline" })))
-                .children(tc("cancel")),
-              h.button
-                .attr("type", "submit")
-                .class(buttonVariants())
-                .disabled(saving || !value.trim())
-                .children(saving ? tc("saving") : tc("save"))
-            );
+          const footer = h.div.class("dialog-footer").children(
+            d
+              .close(button.class(buttonVariants({ variant: "outline" })))
+              .children(tc("cancel")),
+            h.button
+              .attr("type", "submit")
+              .class(buttonVariants())
+              .disabled(saving || !value.trim())
+              .children(saving ? tc("saving") : tc("save"))
+          );
           const form = h.form
             .attr("novalidate", "")
-            .class("space-y-5")
+            .class("stack-xl")
             .on("submit", Message.Submit(), { preventDefault: true })
             .children(field, footer);
           const close = d
-            .close(
-              button
-                .attr("aria-label", tc("close"))
-                .class(
-                  "text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-ring absolute top-3 right-3 flex size-7 items-center justify-center rounded-md transition-colors focus-visible:ring-2 focus-visible:outline-hidden"
-                )
-            )
-            .children(Icon(h, X, { class: "size-4" }));
+            .close(button.attr("aria-label", tc("close")).class("dialog-close"))
+            .children(Icon(h, X, { class: "icon-md" }));
           const popup = d
             .popup(
               h.div
                 .attr("data-slot", "dialog-content")
-                .class(dialogPopup, "grid max-w-md gap-4 p-6")
+                .class(dialogPopup, "dialog-form")
             )
             .children(header, form, close);
           return h.div
-            .class("contents")
+            .class("no-box")
             .children(
               d
                 .portal(h.div)
                 ?.children(
-                  d.backdrop(
-                    h.div.class(dialogBackdrop, "bg-black/50 dark:bg-black/80")
-                  ),
+                  d.backdrop(h.div.class(dialogBackdrop, "backdrop-dark")),
                   d.viewport(h.div.class(dialogViewport)).children(popup)
                 )
             );

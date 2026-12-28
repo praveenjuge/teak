@@ -1,3 +1,4 @@
+import "./open-card.css";
 import type { TeakTranslator } from "@teak/shared/i18n";
 import { Schema } from "effect";
 import * as Component from "effect/ui/Component";
@@ -21,8 +22,7 @@ import { I18n } from "@/lib/i18n";
 import { translateServerMessage } from "@/lib/serverErrors";
 import { panelFieldAttribute } from "./cardModalKeys";
 
-const chipRemoveClass =
-  "flex size-4 shrink-0 items-center justify-center rounded-sm text-muted-foreground hover:bg-foreground/10 hover:text-foreground pointer-fine:absolute pointer-fine:-top-1.5 pointer-fine:-right-1.5 pointer-fine:rounded-full pointer-fine:bg-foreground pointer-fine:text-background pointer-fine:opacity-0 pointer-fine:shadow-sm pointer-fine:transition-opacity pointer-fine:hover:bg-foreground pointer-fine:hover:text-background pointer-fine:focus-visible:opacity-100 pointer-fine:group-hover/tag:opacity-100 [&_svg]:size-3 pointer-fine:[&_svg]:size-2.5";
+const chipRemoveClass = "card-tag-remove";
 
 const Message = UiSchema.TaggedEnum({
   Added: {},
@@ -47,13 +47,11 @@ export const suggestedTags = (card: {
 function ownTag(h: H, t: T, tag: string, readOnly: boolean) {
   return h.span
     .key(tag)
-    .class(
-      "group/tag bg-secondary text-secondary-foreground relative inline-flex h-6 max-w-full items-center gap-0.5 rounded-md pr-1 pl-2 text-sm pointer-fine:pr-2"
-    )
+    .class("card-tag")
     .children(
       h.button
         .attrs({ dir: "auto", title: t("showTagged", { tag }), type: "button" })
-        .class("truncate hover:underline hover:underline-offset-2")
+        .class("card-tag-name")
         .on("click", Message.ClickedTag({ tag }))
         .children(tag),
       !readOnly && removeButton(h, t("removeTag", { tag }), tag, false)
@@ -63,9 +61,7 @@ function ownTag(h: H, t: T, tag: string, readOnly: boolean) {
 function suggestedTag(h: H, t: T, tag: string, readOnly: boolean) {
   return h.span
     .key(tag)
-    .class(
-      "group/tag text-muted-foreground outline-border relative inline-flex h-6 max-w-full items-center gap-1 rounded-md pr-1 pl-1.5 text-sm outline-1 -outline-offset-1 outline-dashed pointer-fine:pr-2"
-    )
+    .class("card-tag-suggested")
     .children(
       readOnly
         ? h.button
@@ -74,9 +70,7 @@ function suggestedTag(h: H, t: T, tag: string, readOnly: boolean) {
               title: t("teakTagHint", { tag }),
               type: "button",
             })
-            .class(
-              "truncate hover:underline hover:underline-offset-2 hover:text-foreground"
-            )
+            .class("card-tag-suggested-name")
             .on("click", Message.ClickedTag({ tag }))
             .children(tag)
         : h.button
@@ -85,13 +79,11 @@ function suggestedTag(h: H, t: T, tag: string, readOnly: boolean) {
               title: t("keepTagHint", { tag }),
               type: "button",
             })
-            .class(
-              "hover:text-foreground inline-flex min-w-0 items-center gap-1"
-            )
+            .class("card-tag-suggested-add")
             .on("click", Message.ClickedKeep({ tag }))
             .children(
-              Icon(h, Plus, { class: "size-3 shrink-0" }),
-              h.span.attr("dir", "auto").class("truncate").children(tag)
+              Icon(h, Plus, { class: "icon-xs no-shrink" }),
+              h.span.attr("dir", "auto").class("one-line").children(tag)
             ),
       !readOnly && removeButton(h, t("removeTeakTag", { tag }), tag, true)
     );
@@ -110,7 +102,7 @@ function field(
   { error, input }: typeof TagEdits.Type,
   lastTag: string | undefined
 ) {
-  return h.span.class("flex min-w-24 flex-1 items-center gap-1").children(
+  return h.span.class("card-tag-field").children(
     h.input
       .attrs({
         ...panelFieldAttribute("tags"),
@@ -122,9 +114,7 @@ function field(
         maxlength: "100",
         placeholder: t("addTagPlaceholder"),
       })
-      .class(
-        "peer placeholder:text-muted-foreground/60 focus-visible:bg-background focus-visible:ring-ring/40 aria-invalid:ring-destructive/60 h-6 min-w-0 flex-1 rounded-md bg-transparent px-1.5 text-sm outline-none focus-visible:ring-1 aria-invalid:ring-1"
-      )
+      .class("card-tag-input")
       .value(input)
       .on("input", ({ value }) => Message.Typed({ value }))
       .on(
@@ -144,7 +134,7 @@ function field(
       ),
     !input &&
       kbdGroup(h, ["T"], {
-        class: "pointer-events-none peer-focus:hidden max-sm:hidden",
+        class: "card-tag-keys",
       })
   );
 }
@@ -193,12 +183,12 @@ export const CardTagField = Html.component({
       const { card, readOnly } = h.props;
       const { i18n } = h.reads;
       const t = i18n.t("cardModal.panel");
-      return h.div.class("contents").children(
+      return h.div.class("no-box").children(
         h.div
-          .class("flex flex-wrap items-center gap-1")
+          .class("card-tags")
           .children(
             h.div
-              .class("contents")
+              .class("no-box")
               .children(
                 ...card.tags.map((tag) => ownTag(h, t, tag, readOnly)),
                 ...suggestedTags(card).map((tag) =>
@@ -211,7 +201,7 @@ export const CardTagField = Html.component({
           model.error &&
           h.p
             .attrs({ id: h.id("error"), role: "alert" })
-            .class("text-destructive mt-1.5 text-xs")
+            .class("card-tags-error")
             .children(translateServerMessage(i18n.t("errors"), model.error))
       );
     },

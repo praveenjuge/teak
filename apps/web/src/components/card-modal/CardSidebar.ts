@@ -1,3 +1,4 @@
+import "./open-card.css";
 import { Schema } from "effect";
 import * as Html from "effect/ui/html/Html";
 import * as HtmlCommand from "effect/ui/html/HtmlCommand";
@@ -101,10 +102,11 @@ export const CardSidebar = Html.component({
       .attr("aria-label", i18n.t("cardModal.header")("detailsLabel"))
       .class(
         SIDEBAR_CLASS,
-        "relative",
+        "positioned",
         // A line sets the details off from an article, or on a phone from
         // anything but a link's own picture.
-        (reading || (layout === "sheet" && card.type !== "link")) && "border-t"
+        (reading || (layout === "sheet" && card.type !== "link")) &&
+          "card-sidebar-divided"
       )
       .children(
         // Always in the page, so screen readers hear "Saving…", "Saved" and
@@ -114,10 +116,8 @@ export const CardSidebar = Html.component({
           .key("status")
           .attr("role", "status")
           .class(
-            "panel:right-6 absolute top-0.5 right-5 text-xs",
-            saveStatus === "error"
-              ? "text-destructive"
-              : "text-muted-foreground"
+            "card-sidebar-saved",
+            saveStatus === "error" ? "danger" : "muted"
           )
           .children(
             saveStatus
@@ -130,7 +130,7 @@ export const CardSidebar = Html.component({
           ),
         h.div
           .key("header")
-          .class("panel:px-6 space-y-4 px-5 pt-5 pb-1 empty:hidden")
+          .class("card-sidebar-top")
           .children(
             titled &&
               CardTitle(h, {

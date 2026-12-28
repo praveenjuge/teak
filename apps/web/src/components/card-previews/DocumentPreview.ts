@@ -1,3 +1,4 @@
+import "./previews.css";
 import type { TeakTranslator } from "@teak/shared/i18n";
 import {
   type FileFormat,
@@ -120,14 +121,14 @@ const Pdf = Html.component({
   init: () => false,
   update: () => true,
   view: (h, loaded) =>
-    h.div.class("relative flex h-full w-full flex-col").children(
+    h.div.class("pdf-preview").children(
       !loaded &&
         h.div
           .attrs({ "aria-hidden": "true", "data-slot": "media-loading" })
-          .class("absolute inset-0 rounded-xl", MEDIA_LOADING_CLASS),
+          .class("pdf-loading", MEDIA_LOADING_CLASS),
       // PDF viewers require an unsandboxed frame. Only use the card's file URL.
       h.iframe
-        .class("h-full w-full rounded-xl")
+        .class("pdf-frame")
         .attrs({ src: h.props.url, title: h.props.title })
         .on("load", Loaded.make({}))
     ),
@@ -158,7 +159,7 @@ export const DocumentPreview = Html.component({
       // page half its width. The viewer reads the address only as it loads, so
       // the key changes too.
       const url = layout === "panel" ? `${fileUrl}#toolbar=0` : fileUrl;
-      return h.div.class("contents").children(
+      return h.div.class("no-box").children(
         Pdf(h, {
           key: url,
           props: { title: fileName, url },
@@ -174,21 +175,19 @@ export const DocumentPreview = Html.component({
       ),
       ...previewFactLabels(card, i18n.t("cardPreviews.document.facts")),
     ].filter(Boolean);
-    return h.div.class("flex h-full flex-col gap-4").children(
+    return h.div.class("document-preview").children(
       h.div
         .key("file")
-        .class("flex items-center gap-3 rounded-xl border p-4")
+        .class("document-file")
         .children(
           Icon(h, iconForKind(format?.kind ?? card.fileKind ?? ""), {
-            class: "text-muted-foreground size-5 shrink-0",
+            class: "document-file-icon",
           }),
           h.div
-            .class("min-w-0 flex-1")
+            .class("grows")
             .children(
-              h.p.class("truncate font-medium").children(fileName),
-              h.p
-                .class("text-muted-foreground text-xs")
-                .children(facts.join(" · ") || t("file"))
+              h.p.class("document-file-name").children(fileName),
+              h.p.class("fine-print").children(facts.join(" · ") || t("file"))
             ),
           fileUrl &&
             h.a

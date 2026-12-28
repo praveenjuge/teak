@@ -1,3 +1,4 @@
+import "./revisit.css";
 import { REVISIT_DECK_SIZE } from "@teak/shared/cards/revisit";
 import { Effect, Equal, Predicate, Schema } from "effect";
 import * as Command from "effect/ui/Command";
@@ -280,7 +281,7 @@ const deckCardWidth = (card: CardWithUrls): string => {
 
 const deckCard = (h: H, card: CardWithUrls) =>
   h.div
-    .class("max-h-(--revisit-card-height)")
+    .class("revisit-card-height")
     .style({ width: deckCardWidth(card) })
     .children(
       CardTile(h, {
@@ -334,68 +335,57 @@ const topCard = (
   const added = new Intl.DateTimeFormat(i18n.intl, {
     dateStyle: "medium",
   }).format(card.createdAt);
-  const badge = (text: string) =>
-    h.span.class("bg-muted rounded-full px-2 py-0.5 text-xs").children(text);
-  return h.div
-    .class("relative flex w-full max-w-md flex-col items-center")
-    .children(
-      leaving &&
-        h.div
-          .key(`leaving-${leaving.card.id}`)
-          .attr("aria-hidden", "true")
-          .class(
-            "fade-out animate-out fill-mode-forwards pointer-events-none absolute inset-x-0 top-0 z-10 flex justify-center duration-180",
-            leaving.move === "archive"
-              ? "motion-safe:slide-out-to-left-24"
-              : "motion-safe:slide-out-to-right-24"
-          )
-          .onMount(LeaveScreen().pipe(Mount.map(() => Message.Left())))
-          .children(deckCard(h, leaving.card)),
+  const badge = (text: string) => h.span.class("revisit-badge").children(text);
+  return h.div.class("revisit-top").children(
+    leaving &&
       h.div
-        .key(card.id)
+        .key(`leaving-${leaving.card.id}`)
+        .attr("aria-hidden", "true")
         .class(
-          "fade-in animate-in not-data-dragging:transition-transform flex w-full touch-pan-y justify-center duration-200 select-none motion-reduce:transition-none",
-          model.undone
-            ? "motion-safe:slide-in-from-left-24"
-            : "motion-safe:slide-in-from-bottom-2"
+          "revisit-leaving",
+          leaving.move === "archive"
+            ? "revisit-leaving-left"
+            : "revisit-leaving-right"
         )
-        .onMount(
-          DragCard({ disabled: model.pending !== null }).pipe(
-            Mount.map(fromGesture)
-          )
+        .onMount(LeaveScreen().pipe(Mount.map(() => Message.Left())))
+        .children(deckCard(h, leaving.card)),
+    h.div
+      .key(card.id)
+      .class(
+        "appear revisit-entering",
+        model.undone ? "revisit-from-left" : "revisit-from-below"
+      )
+      .onMount(
+        DragCard({ disabled: model.pending !== null }).pipe(
+          Mount.map(fromGesture)
         )
-        .children(
-          h.button
-            .attrs({
-              "aria-label": t("openDetails", { type: typeLabel }),
-              type: "button",
-            })
-            .class(
-              "focus-visible:ring-ring w-full cursor-pointer rounded-2xl text-left focus-visible:ring-2 focus-visible:outline-none"
-            )
+      )
+      .children(
+        h.button
+          .attrs({
+            "aria-label": t("openDetails", { type: typeLabel }),
+            type: "button",
+          })
+          .class("revisit-open")
+          .children(h.div.class("revisit-card").children(deckCard(h, card)))
+      ),
+    h.div
+      .key("about")
+      .class("revisit-facts")
+      .children(
+        h.span.children(typeLabel),
+        h.span.attr("aria-hidden", "true").children("·"),
+        h.span.children(t("added", { date: added })),
+        now?.isDeleted && badge(t("inTrash")),
+        !now?.isDeleted && now?.isArchived && badge(t("archived")),
+        hint &&
+          h.span
+            .class("strong")
             .children(
-              h.div.class("flex justify-center").children(deckCard(h, card))
+              t(hint === "archive" ? "releaseToArchive" : "releaseToKeep")
             )
-        ),
-      h.div
-        .key("about")
-        .class(
-          "text-muted-foreground mt-3 flex min-h-6 flex-wrap items-center justify-center gap-x-2 gap-y-1 text-sm"
-        )
-        .children(
-          h.span.children(typeLabel),
-          h.span.attr("aria-hidden", "true").children("·"),
-          h.span.children(t("added", { date: added })),
-          now?.isDeleted && badge(t("inTrash")),
-          !now?.isDeleted && now?.isArchived && badge(t("archived")),
-          hint &&
-            h.span
-              .class("text-foreground font-medium")
-              .children(
-                t(hint === "archive" ? "releaseToArchive" : "releaseToKeep")
-              )
-        )
-    );
+      )
+  );
 };
 
 const noticeKind = (model: Model) => {
@@ -409,7 +399,7 @@ const notice = (h: H, model: Model, title: string, i18n: Translations) => {
   const t = deckWords(i18n);
   const common = i18n.t("common");
   const kind = noticeKind(model);
-  return h.div.class("flex w-full flex-col items-center gap-4").children(
+  return h.div.class("revisit-notice-frame").children(
     DeckNotice(h, {
       key: kind,
       onEmit: {
@@ -433,9 +423,7 @@ const notice = (h: H, model: Model, title: string, i18n: Translations) => {
     }),
     kind === "finished" &&
       model.archivedIds.length > 0 &&
-      h.p
-        .class("text-muted-foreground text-xs")
-        .children(withKeys(h, t, "undoHint"))
+      h.p.class("fine-print").children(withKeys(h, t, "undoHint"))
   );
 };
 
@@ -606,23 +594,19 @@ export const RevisitDeck = Html.component({
         Settled: () => undefined,
       },
       view: (d) =>
-        h.div.class("contents").children(
+        h.div.class("no-box").children(
           d.portal(h.div)?.children(
             d
               .popup(
-                h.div
-                  .attr(REVISIT_DECK_ATTRIBUTE, "")
-                  .class(
-                    "bg-background fixed top-0 left-0 h-dvh w-dvw overscroll-contain transition-opacity duration-200 outline-none [--revisit-card-height:min(50dvh,34rem)] motion-reduce:transition-none data-starting-style:opacity-0"
-                  )
+                h.div.attr(REVISIT_DECK_ATTRIBUTE, "").class("revisit-page")
               )
               .children(
-                d.title(h.h2.class("sr-only")).children(t("title")),
+                d.title(h.h2.class("visually-hidden")).children(t("title")),
                 d
-                  .description(h.p.class("sr-only"))
+                  .description(h.p.class("visually-hidden"))
                   .children(t("description", { undoKey: UNDO_KEY })),
                 h.div
-                  .class("flex h-dvh w-full flex-col overflow-hidden")
+                  .class("revisit-column")
                   .onMount(DeckKeys({ takes }).pipe(Mount.map(fromGesture)))
                   .children(
                     DeckHeader(h, {
@@ -638,7 +622,7 @@ export const RevisitDeck = Html.component({
                     // its buttons again on every keep or archive.
                     h.div
                       .attr("role", "status")
-                      .class("sr-only")
+                      .class("visually-hidden")
                       .onMount(
                         TrackRound({
                           archived: countOf(model, "archived"),
@@ -648,39 +632,31 @@ export const RevisitDeck = Html.component({
                         })
                       )
                       .children(announced),
+                    h.div.class("revisit-stage").children(
+                      showing
+                        ? topCard(h, model, dataOf(h.reads.live), i18n)
+                        : notice(h, model, noticeTitle, i18n),
+                      showing &&
+                        h.div.class("revisit-controls").children(
+                          DeckActions(h, {
+                            onEmit: (action) => Message.Acted({ action }),
+                            props: {
+                              archive: t("archive"),
+                              keep: t("keep"),
+                              pending: pending !== null,
+                            },
+                          }),
+                          h.p
+                            .class("revisit-hint-keys")
+                            .children(withKeys(h, t, "keyHints")),
+                          h.p
+                            .class("revisit-hint-touch")
+                            .children(t("swipeHint"))
+                        )
+                    ),
                     h.div
-                      .class(
-                        "flex min-h-0 flex-1 flex-col items-center justify-center gap-6 overflow-hidden px-4"
-                      )
-                      .children(
-                        showing
-                          ? topCard(h, model, dataOf(h.reads.live), i18n)
-                          : notice(h, model, noticeTitle, i18n),
-                        showing &&
-                          h.div
-                            .class("flex flex-col items-center gap-3")
-                            .children(
-                              DeckActions(h, {
-                                onEmit: (action) => Message.Acted({ action }),
-                                props: {
-                                  archive: t("archive"),
-                                  keep: t("keep"),
-                                  pending: pending !== null,
-                                },
-                              }),
-                              h.p
-                                .class(
-                                  "text-muted-foreground text-xs max-sm:hidden"
-                                )
-                                .children(withKeys(h, t, "keyHints")),
-                              h.p
-                                .class(
-                                  "text-muted-foreground text-xs sm:hidden"
-                                )
-                                .children(t("swipeHint"))
-                            )
-                      ),
-                    h.div.attr("aria-hidden", "true").class("h-20 shrink-0")
+                      .attr("aria-hidden", "true")
+                      .class("revisit-footer-space")
                   )
               )
           )

@@ -51,9 +51,7 @@ export const FilterMenu = Html.component({
           .popup(
             h.div
               .attr("data-slot", "dropdown-menu-content")
-              .class(
-                "bg-popover text-popover-foreground max-h-(--available-height) w-56 origin-(--transform-origin) overflow-x-hidden overflow-y-auto rounded-xl border p-1 shadow-md outline-none transition-[opacity,scale] duration-150 data-starting-style:scale-95 data-starting-style:opacity-0 data-ending-style:scale-95 data-ending-style:opacity-0"
-              )
+              .class("menu popup-motion popup-scroll filter-menu")
           )
           .children(
             items.map((chip) =>
@@ -62,46 +60,38 @@ export const FilterMenu = Html.component({
                   value: chip.value,
                   element: h.div
                     .attr("aria-label", chip.ariaLabel)
-                    .class(
-                      "relative flex cursor-default items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-hidden select-none data-highlighted:bg-accent data-highlighted:text-accent-foreground [&_svg]:size-4 [&_svg]:shrink-0"
-                    ),
+                    .class("menu-item highlightable filter-menu-item"),
                 })
                 .children(
                   chip.icon === "hex"
                     ? h.span
-                        .class("size-3 shrink-0 rounded-full border")
+                        .class("filter-menu-swatch")
                         .style({ backgroundColor: chip.label })
                     : Icon(h, filterIcons[chip.icon]),
                   h.span
-                    .class("min-w-0 flex-1 truncate")
+                    .class("truncate-fill")
                     .attr("dir", "auto")
                     .children(
                       chip.prefix &&
-                        h.span
-                          .class("text-muted-foreground")
-                          .children(chip.prefix, " "),
+                        h.span.class("muted").children(chip.prefix, " "),
                       chip.excluded &&
                         h.span
                           .attr("aria-hidden", "true")
-                          .class("text-muted-foreground")
+                          .class("muted")
                           .children("−"),
                       h.span
-                        .class(chip.excluded && "text-muted-foreground")
+                        .class(chip.excluded && "muted")
                         .children(chip.label)
                     ),
-                  Icon(h, X, { class: "opacity-50" })
+                  Icon(h, X, { class: "half-visible" })
                 )
             )
           );
         return h.div
-          .class("contents")
+          .class("no-box")
           .children(
             trigger,
-            m
-              .positioner(
-                h.div.class("m-0 overflow-visible border-0 bg-transparent p-0")
-              )
-              .children(popup)
+            m.positioner(h.div.class("positioner")).children(popup)
           );
       },
     });

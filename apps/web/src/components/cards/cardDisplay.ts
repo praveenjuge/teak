@@ -3,18 +3,17 @@ import { hexToRgb } from "@teak/shared/utils/colorUtils";
 import { processingStage } from "@/lib/cardTypes";
 import { formatClockTime } from "@/lib/clockTime";
 
-const CARD_RINGS =
-  "group-has-[[data-slot=card]:focus-visible]/card:ring-2 group-has-[[data-slot=card]:focus-visible]/card:ring-ring group-has-[[data-slot=card]:focus-visible]/card:ring-offset-2 group-has-[[data-slot=card]:focus-visible]/card:ring-offset-background group-data-[selected]/card:ring-2 group-data-[selected]/card:ring-primary! group-data-[selected]/card:ring-offset-2 group-data-[selected]/card:ring-offset-background";
+const CARD_RINGS = "tile-rings";
 
-const ROW_HEIGHT = "h-(--card-tile-height)";
+const ROW_HEIGHT = "tile-row-height";
 
-export const CARD_FRAME = `relative w-full overflow-hidden rounded-xl border border-border/80 bg-card transition-colors duration-200 group-hover/card:border-foreground/20 ${CARD_RINGS}`;
+export const CARD_FRAME = `tile-frame ${CARD_RINGS}`;
 
-export const CARD_TILE = `${CARD_FRAME} aspect-[4/3] ${ROW_HEIGHT}`;
+export const CARD_TILE = `${CARD_FRAME} tile-ratio ${ROW_HEIGHT}`;
 
-export const CARD_PREVIEW = `relative aspect-[4/3] w-full overflow-hidden ${ROW_HEIGHT}`;
+export const CARD_PREVIEW = `tile-preview ${ROW_HEIGHT}`;
 
-export const MEDIA_SURFACE = `relative w-full overflow-hidden ${ROW_HEIGHT} rounded-xl bg-(--tile-color,var(--color-muted)) outline-1 outline-black/5 -outline-offset-1 dark:outline-white/10 ${CARD_RINGS}`;
+export const MEDIA_SURFACE = `media-surface ${ROW_HEIGHT} media-surface-color ${CARD_RINGS}`;
 
 const PICTURE_TYPES = new Set(["image", "video", "link"]);
 
@@ -27,11 +26,9 @@ export const tileColor = (card: {
   return hex && card.type && PICTURE_TYPES.has(card.type) ? hex : undefined;
 };
 
-export const CARD_BADGE =
-  "pointer-events-none absolute bottom-2.5 left-2.5 flex h-[22px] max-w-[calc(100%-1.25rem)] items-center gap-1.5 truncate whitespace-nowrap rounded-full bg-gray-950/60 px-2 font-semibold text-[11.5px] text-white tabular-nums tracking-[0.01em] backdrop-blur-md";
+export const CARD_BADGE = "tile-badge";
 
-export const CARD_MARK =
-  "flex size-6 items-center justify-center rounded-full bg-background/90 shadow-sm ring-1 ring-black/5 backdrop-blur-md dark:ring-white/10 [&_svg]:size-3";
+export const CARD_MARK = "tile-mark";
 
 const MIN_MEDIA_RATIO = 3 / 4;
 const MAX_MEDIA_RATIO = 16 / 9;

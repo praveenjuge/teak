@@ -101,65 +101,52 @@ export const RecordingDialog = Html.component({
           const button = h.button.attr("type", "button");
           const outline = button.class(buttonVariants({ variant: "outline" }));
           const primary = button.class(buttonVariants());
-          const buttons = h.div
-            .class("flex flex-wrap justify-center gap-2")
-            .children(
+          const buttons = h.div.class("wrap-centered").children(
+            outline
+              .disabled(!active || saving)
+              .on("click", Message.Discard())
+              .children(t("discardRecording")),
+            unsaved &&
               outline
-                .disabled(!active || saving)
-                .on("click", Message.Discard())
-                .children(t("discardRecording")),
-              unsaved &&
-                outline
-                  .on("click", Message.Download())
-                  .children(Icon(h, Download), t("downloadRecording")),
-              unsaved
-                ? primary
-                    .disabled(saving)
-                    .on("click", Message.Retry())
-                    .children(i18n.t("common")("tryAgain"))
-                : primary
-                    .disabled(!recording || saving)
-                    .on("click", Message.Stop())
-                    .children(Icon(h, Square), t("stopAndSave"))
-            );
+                .on("click", Message.Download())
+                .children(Icon(h, Download), t("downloadRecording")),
+            unsaved
+              ? primary
+                  .disabled(saving)
+                  .on("click", Message.Retry())
+                  .children(i18n.t("common")("tryAgain"))
+              : primary
+                  .disabled(!recording || saving)
+                  .on("click", Message.Stop())
+                  .children(Icon(h, Square), t("stopAndSave"))
+          );
           const popup = d
             .popup(
               h.div
                 .attr("data-slot", "dialog-content")
-                .class(
-                  dialogPopup,
-                  "grid max-w-sm gap-4 p-6 text-center sm:max-w-lg"
-                )
+                .class(dialogPopup, "recording-dialog")
             )
             .children(
+              d.title(h.h2.class("dialog-title")).children(t("recordingTitle")),
               d
-                .title(h.h2.class("text-lg/none font-semibold"))
-                .children(t("recordingTitle")),
-              d
-                .description(
-                  h.p
-                    .attr("aria-live", "polite")
-                    .class("text-muted-foreground text-sm")
-                )
+                .description(h.p.attr("aria-live", "polite").class("note"))
                 .children(status),
               h.div
-                .class("flex flex-col items-center gap-4 py-3")
+                .class("recording-body")
                 .children(
                   h.div
-                    .class("text-primary font-mono text-2xl tabular-nums")
+                    .class("recording-time")
                     .children(formatClockTime(state.elapsed)),
                   buttons
                 )
             );
           return h.div
-            .class("contents")
+            .class("no-box")
             .children(
               d
                 .portal(h.div)
                 ?.children(
-                  d.backdrop(
-                    h.div.class(dialogBackdrop, "bg-black/50 dark:bg-black/80")
-                  ),
+                  d.backdrop(h.div.class(dialogBackdrop, "backdrop-dark")),
                   d.viewport(h.div.class(dialogViewport)).children(popup)
                 )
             );

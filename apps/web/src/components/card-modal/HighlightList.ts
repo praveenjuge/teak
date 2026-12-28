@@ -1,3 +1,4 @@
+import "./open-card.css";
 import { Schema } from "effect";
 import * as Html from "effect/ui/html/Html";
 import { Menu } from "effect/ui/kit/Menu";
@@ -25,36 +26,25 @@ function passage(
   missing: string
 ) {
   const text = [
-    h.span
-      .class(
-        "line-clamp-3 border-l-2 border-[var(--highlight-active)] pl-3 text-sm leading-relaxed"
-      )
-      .attr("dir", "auto")
-      .children(row.quote),
+    h.span.class("highlight-quote").attr("dir", "auto").children(row.quote),
     row.note &&
       h.span
-        .class(
-          "text-muted-foreground mt-1 line-clamp-3 pl-3.5 text-[13px] whitespace-pre-line"
-        )
+        .class("highlight-list-note")
         .attr("dir", "auto")
         .children(row.note),
   ];
   return isAnchored(row)
     ? h.button
         .attr("type", "button")
-        .class(
-          "hover:bg-foreground/5 focus-visible:ring-ring flex w-full min-w-0 flex-col rounded-md py-1.5 pr-7 pl-1 text-left transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none disabled:pointer-events-none"
-        )
+        .class("highlight-passage-button")
         .disabled(!canJump)
         .on("click", Message.Jumped({ id: row.id }))
         .children(...text)
     : h.div
-        .class("flex min-w-0 flex-col py-1.5 pr-7 pl-1")
+        .class("highlight-passage")
         .children(
           ...text,
-          h.span
-            .class("text-muted-foreground mt-1 pl-3.5 text-xs")
-            .children(missing)
+          h.span.class("highlight-list-hint").children(missing)
         );
 }
 
@@ -111,11 +101,11 @@ export const HighlightList = Html.component({
         RequestedQuery: () => undefined,
       },
       view: (m) => {
-        const list = h.ul.class("-mx-1 space-y-1").children(
+        const list = h.ul.class("highlight-list").children(
           ...items.map((row) =>
             h.li
               .key(row.id)
-              .class("group/highlight relative")
+              .class("highlight-item")
               .children(
                 passage(h, row, canJump, missing),
                 canRemove &&
@@ -127,9 +117,7 @@ export const HighlightList = Html.component({
                           "aria-label": words("highlightActions"),
                           type: "button",
                         })
-                        .class(
-                          "text-muted-foreground hover:bg-foreground/10 hover:text-foreground focus-visible:ring-ring absolute top-1 right-0 flex size-6 items-center justify-center rounded-md opacity-0 transition-opacity duration-150 group-focus-within/highlight:opacity-100 group-hover/highlight:opacity-100 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:outline-none data-popup-open:opacity-100 pointer-coarse:opacity-100 [&_svg]:size-3.5"
-                        ),
+                        .class("highlight-item-remove"),
                     })
                     .children(Icon(h, Ellipsis))
               )
@@ -142,29 +130,21 @@ export const HighlightList = Html.component({
           .item({
             value: "remove",
             element: h.div.class(
-              "relative flex cursor-default select-none items-center gap-2 rounded-md px-2 py-1.5 text-sm outline-hidden data-highlighted:bg-accent data-highlighted:text-accent-foreground"
+              "menu-item highlightable highlight-remove-choice"
             ),
           })
           .children(
-            Icon(h, Trash, { class: "text-muted-foreground size-4 shrink-0" }),
+            Icon(h, Trash, { class: "icon-md muted no-shrink" }),
             removeLabel
           );
         const popup = m
-          .popup(
-            h.div.class(
-              "bg-popover text-popover-foreground min-w-32 rounded-xl border p-1 shadow-md outline-none"
-            )
-          )
+          .popup(h.div.class("menu menu-compact"))
           .children(remove);
         return h.div
-          .class("contents")
+          .class("no-box")
           .children(
             list,
-            m
-              .positioner(
-                h.div.class("m-0 overflow-visible border-0 bg-transparent p-0")
-              )
-              .children(popup)
+            m.positioner(h.div.class("positioner")).children(popup)
           );
       },
     });

@@ -332,20 +332,17 @@ export const SidebarNav = Html.component({
           "data-sidebar": "sidebar",
           "data-slot": "sidebar-inner",
         })
-        .class("bg-sidebar flex h-full w-full flex-col")
+        .class("sidebar-nav")
         .children(
           h.div
             .attrs({ "data-sidebar": "header", "data-slot": "sidebar-header" })
-            .class(
-              "flex h-13 flex-row items-center gap-0.5 px-2 py-0 group-data-[collapsible=icon]:h-auto group-data-[collapsible=icon]:flex-col group-data-[collapsible=icon]:justify-start group-data-[collapsible=icon]:pt-2.5 group-data-[collapsible=icon]:pb-0"
-            )
+            .class("sidebar-header")
             .children(
               sidebarMenu(h)
-                .class("w-auto")
+                .class("auto-width")
                 .children(
                   item({
-                    className:
-                      "h-8 w-auto px-[7px] group-data-[collapsible=icon]:h-8! group-data-[collapsible=icon]:px-[7px]! hover:bg-transparent active:bg-transparent [&>svg]:size-[18px] [&>svg]:opacity-100",
+                    className: "sidebar-logo",
                     content: [LogoMark(h)],
                     label: t("home"),
                     named: true,
@@ -353,7 +350,7 @@ export const SidebarNav = Html.component({
                     to: GO_TO.all.href,
                   })
                 ),
-              h.span.class("flex-1 group-data-[collapsible=icon]:hidden"),
+              h.span.class("sidebar-label"),
               h.button
                 .attrs({
                   "aria-expanded": open ? "true" : "false",
@@ -363,9 +360,7 @@ export const SidebarNav = Html.component({
                   id: rowId("toggle"),
                   type: "button",
                 })
-                .class(
-                  "text-sidebar-foreground ring-sidebar-ring hover:bg-sidebar-accent flex size-8 shrink-0 items-center justify-center rounded-md outline-hidden transition-colors focus-visible:ring-2 max-md:hidden [&>svg]:opacity-60 [&>svg]:transition-opacity hover:[&>svg]:opacity-100"
-                )
+                .class("sidebar-collapse")
                 .on("click", Message.Toggled())
                 .on("focus", ({ focusVisible }) => namesToggle(focusVisible))
                 .on("pointerenter", ({ pointerType }) =>
@@ -373,17 +368,14 @@ export const SidebarNav = Html.component({
                 )
                 .on("pointerleave", Message.Left())
                 .on("blur", Message.Left())
-                .children(Icon(h, PanelLeft, { class: "size-4" }))
+                .children(Icon(h, PanelLeft, { class: "icon-md" }))
             ),
           h.div
             .attrs({
               "data-sidebar": "content",
               "data-slot": "sidebar-content",
             })
-            .class(
-              "flex min-h-0 flex-1 flex-col gap-1 overflow-auto overscroll-contain group-data-[collapsible=icon]:overflow-hidden",
-              "data-[overflow-bottom]:mask-b-from-[calc(100%-1.5rem)] data-[overflow-top]:mask-t-from-[calc(100%-1.5rem)]"
-            )
+            .class("sidebar-content", "sidebar-content-fade")
             .onMount(fadeEdges())
             .children(
               sidebarGroup(h).children(
@@ -397,7 +389,7 @@ export const SidebarNav = Html.component({
                             key: "new",
                             props: {
                               add,
-                              className: "data-popup-open:bg-sidebar-accent",
+                              className: "sidebar-new-open",
                               phone: false,
                             },
                             onEmit: {
@@ -428,7 +420,7 @@ export const SidebarNav = Html.component({
           // these, in the collapsed rail too.
           h.div
             .attrs({ "data-sidebar": "footer", "data-slot": "sidebar-footer" })
-            .class("flex flex-col gap-2 p-2")
+            .class("sidebar-footer")
             .children(
               sidebarMenu(h).children(
                 SECONDARY_VIEWS.map(view),

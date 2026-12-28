@@ -44,27 +44,23 @@ const PlainPage = Html.component({
     HtmlHead.link({ rel: "manifest", href: "/app/manifest.webmanifest" }),
   ],
   view: (h) =>
-    h.main.class("fixed inset-0 grid place-items-center p-6").children(
-      h.div
-        .class("flex max-w-xs flex-col items-center gap-6 text-center")
-        .children(
-          wordmark(h, "text-foreground h-6 w-auto"),
-          h.div
-            .class("space-y-2")
-            .children(
-              h.props.title &&
-                h.h1
-                  .class("text-foreground text-lg font-semibold")
-                  .children(h.props.title),
-              h.p
-                .class("text-muted-foreground text-base text-balance")
-                .children(h.props.body)
-            ),
-          h.a
-            .attr("href", h.props.link.href)
-            .class(buttonVariants({ className: "min-w-32", size: "lg" }))
-            .children(h.props.link.label)
-        )
+    h.main.class("status-screen").children(
+      h.div.class("status-screen-body").children(
+        wordmark(h, "status-screen-logo"),
+        h.div
+          .class("stack")
+          .children(
+            h.props.title &&
+              h.h1.class("section-heading").children(h.props.title),
+            h.p.class("lead").children(h.props.body)
+          ),
+        h.a
+          .attr("href", h.props.link.href)
+          .class(
+            buttonVariants({ className: "status-screen-button", size: "lg" })
+          )
+          .children(h.props.link.label)
+      )
     ),
 });
 

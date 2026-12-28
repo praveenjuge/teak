@@ -55,10 +55,10 @@ export const LoadFailed = Html.component({
     view: (h) =>
       h.div
         .attr("role", "alert")
-        .class("flex flex-col items-center gap-4 py-24 text-center")
+        .class("load-failed")
         .children(
           h.p
-            .class("text-muted-foreground text-balance")
+            .class("muted balance")
             .children(h.reads.i18n.t("app.globalError")("message")),
           h.button
             .attrs({ "data-slot": "button", type: "button" })

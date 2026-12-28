@@ -1,3 +1,4 @@
+import "./open-link.css";
 import { APP_BASE_PATH } from "@teak/shared/web/webRoutes";
 import { Effect, Schema } from "effect";
 import { FetchHttpClient, HttpClient } from "effect/http";
@@ -65,7 +66,7 @@ const Bar = Html.component({
         RequestedQuery: () => undefined,
       },
       view: (m) =>
-        h.div.class("shrink-0 sm:hidden").children(
+        h.div.class("archive-menu-positioner").children(
           m
             .trigger({
               element: h.button
@@ -74,70 +75,54 @@ const Bar = Html.component({
                   buttonVariants({
                     size: "icon",
                     variant: "ghost",
-                    className: "size-8",
+                    className: "icon-xl",
                   })
                 ),
             })
-            .children(Icon(h, Ellipsis, { class: "size-4" })),
-          m
-            .positioner(
-              h.div.class("m-0 overflow-visible border-0 bg-transparent p-0")
-            )
-            .children(
-              m
-                .popup(
-                  h.div.class(
-                    "bg-popover text-popover-foreground rounded-xl border p-1 shadow-md outline-none"
-                  )
-                )
-                .children(
-                  links.map(({ value, label, href }) =>
-                    m
-                      .linkItem({
-                        value,
-                        element: link(href).class(
-                          "data-highlighted:bg-accent flex items-center rounded-md px-2 py-1.5 text-sm outline-none"
-                        ),
-                      })
-                      .children(label)
-                  )
-                )
-            )
-        ),
-    });
-    return h.header
-      .class(
-        "bg-background sticky top-0 z-10 flex h-11 shrink-0 items-center gap-2 border-b px-3"
-      )
-      .children(
-        Icon(h, Archive, { class: "text-muted-foreground size-4 shrink-0" }),
-        h.h1.class("shrink-0").children(
-          h.span
-            .attr("data-slot", "badge")
-            .class(badgeVariants({ variant: "secondary" }))
-            .children(p.title)
-        ),
-        h.p
-          .attr("title", p.detail)
-          .class("text-muted-foreground min-w-0 flex-1 truncate text-sm")
-          .children(
-            h.span.class("hidden sm:inline").children(p.detail),
-            h.span.class("sm:hidden").children(p.short)
-          ),
-        h.div.class("hidden shrink-0 items-center gap-1 sm:flex").children(
-          links.map(({ value, label, href }) =>
-            link(href)
-              .class(
-                buttonVariants({
-                  size: "sm",
-                  variant: value === "card" ? "outline" : "ghost",
-                })
+            .children(Icon(h, Ellipsis, { class: "icon-md" })),
+          m.positioner(h.div.class("positioner")).children(
+            m.popup(h.div.class("menu")).children(
+              links.map(({ value, label, href }) =>
+                m
+                  .linkItem({
+                    value,
+                    element: link(href).class("archive-menu-item"),
+                  })
+                  .children(label)
               )
-              .children(label)
+            )
           )
         ),
-        menu
-      );
+    });
+    return h.header.class("archive-bar").children(
+      Icon(h, Archive, { class: "icon-md muted no-shrink" }),
+      h.h1.class("no-shrink").children(
+        h.span
+          .attr("data-slot", "badge")
+          .class(badgeVariants({ variant: "secondary" }))
+          .children(p.title)
+      ),
+      h.p
+        .attr("title", p.detail)
+        .class("archive-bar-title")
+        .children(
+          h.span.class("archive-date-long").children(p.detail),
+          h.span.class("archive-date-short").children(p.short)
+        ),
+      h.div.class("archive-bar-actions").children(
+        links.map(({ value, label, href }) =>
+          link(href)
+            .class(
+              buttonVariants({
+                size: "sm",
+                variant: value === "card" ? "outline" : "ghost",
+              })
+            )
+            .children(label)
+        )
+      ),
+      menu
+    );
   },
 });
 
@@ -150,8 +135,8 @@ export const ArchiveFrame = Html.component({
   init: () => null,
   update: () => null,
   view: (h) =>
-    h.div.class("min-h-0 flex-1 bg-white").children(
-      h.iframe.class("block size-full border-0 bg-white").attrs({
+    h.div.class("archive-frame").children(
+      h.iframe.class("archive-page").attrs({
         referrerpolicy: "no-referrer",
         sandbox: ARCHIVE_FRAME_SANDBOX,
         title: h.props.title,
@@ -173,16 +158,12 @@ const Missing = Html.component({
   update: () => null,
   view: (h) =>
     h.div
-      .class(
-        "flex flex-1 flex-col items-center justify-center gap-3 p-4 text-center"
-      )
+      .class("archive-missing")
       .children(
-        h.p.class("text-sm").children(h.props.text),
+        h.p.class("small").children(h.props.text),
         h.a
           .attrs({ href: h.props.url, rel: "noopener noreferrer" })
-          .class(
-            "text-muted-foreground hover:text-foreground text-sm underline-offset-4 hover:underline"
-          )
+          .class("archive-missing-link")
           .children(h.props.label)
       ),
 });
@@ -242,9 +223,9 @@ export const ArchivedCopyView = Html.component({
             key: "frame",
             props: { src: archiveUrl, title: t("frameTitle", { host }) },
           })
-        : h.div.class("min-h-0 flex-1 bg-white").children();
+        : h.div.class("archive-frame").children();
     };
-    return h.div.class("bg-background flex h-dvh flex-col").children(
+    return h.div.class("archive").children(
       Bar(h, {
         key: "bar",
         props: {

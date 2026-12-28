@@ -24,16 +24,14 @@ export const settingsTitle = <M>(
       .children(
         id === "account"
           ? title
-          : h.span.class("flex min-w-0 items-center gap-2").children(
-              h.span
-                .class("text-muted-foreground shrink-0")
-                .children(back(title)),
+          : h.span.class("settings-heading").children(
+              h.span.class("muted no-shrink").children(back(title)),
               Icon(h, ChevronRight, {
-                class: "text-muted-foreground size-3.5 shrink-0",
+                class: "icon-sm muted no-shrink",
               }),
               h.span
                 .attr("aria-current", "page")
-                .class("truncate")
+                .class("one-line")
                 .children(t(`nav.${id}`))
             )
       )

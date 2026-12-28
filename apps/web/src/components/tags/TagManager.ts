@@ -1,3 +1,5 @@
+import "@/components/folders/folder-dialogs.css";
+import "./tags.css";
 import {
   MAX_TAG_NAME_LENGTH,
   tagKey,
@@ -227,10 +229,10 @@ type Data = ReturnType<typeof dataFrom>;
 type H = Html.H<typeof Message.Type>;
 
 function renameField(h: H, p: Data) {
-  return h.div.class("space-y-2").children(
+  return h.div.class("stack").children(
     h.label
       .attrs({ for: INPUT_ID, "data-slot": "label" })
-      .class("text-sm/none font-medium flex items-center gap-2 select-none")
+      .class("tag-field-label")
       .children(p.newName),
     h.input
       .attrs({
@@ -268,10 +270,9 @@ function navigate(p: Data, { key, composing }: Html.KeyPayload) {
 }
 
 function mergeSearch(h: H, p: Data) {
-  return h.div.class("relative border-y").children(
+  return h.div.class("list-search").children(
     Icon(h, Search, {
-      class:
-        "text-muted-foreground pointer-events-none absolute top-1/2 left-5 size-4 -translate-y-1/2",
+      class: "list-search-icon",
     }),
     h.input
       .attrs({
@@ -286,10 +287,7 @@ function mergeSearch(h: H, p: Data) {
         "aria-label": p.findTag,
         placeholder: p.findTag,
       })
-      .class(
-        fieldClass,
-        "h-11 rounded-none border-0 pl-11 shadow-none focus-visible:ring-0"
-      )
+      .class(fieldClass, "merge-search")
       .value(p.query)
       .on("input", ({ value }) => Message.TypedQuery({ value }))
       .on("keydown", (event) => navigate(p, event), { preventDefault: true })
@@ -311,36 +309,30 @@ function mergeList(h: H, p: Data) {
         type: "button",
       })
       .class(
-        "hover:bg-accent focus-visible:bg-accent flex w-full items-center gap-2.5 rounded-md px-3 py-2 text-left text-sm outline-none",
-        active && !selected && "bg-accent/60",
-        selected && "bg-accent text-accent-foreground"
+        "merge-option",
+        active && !selected && "merge-option-picked",
+        selected && "is-highlighted"
       )
       .on("click", Message.Picked({ value: item.name, index }))
       .on("pointerenter", Message.Highlighted({ index }))
       .children(
-        Icon(h, Tag, { class: "text-muted-foreground size-3.5 shrink-0" }),
+        Icon(h, Tag, { class: "icon-sm muted no-shrink" }),
         h.span
           .attrs({ dir: "auto", title: item.label })
-          .class("min-w-0 flex-1 truncate")
+          .class("truncate-fill")
           .children(item.label),
         selected
-          ? Icon(h, Check, { class: "size-4" })
-          : h.span
-              .class("text-muted-foreground text-xs tabular-nums")
-              .children(item.count)
+          ? Icon(h, Check, { class: "icon-md" })
+          : h.span.class("fine-print tabular").children(item.count)
       );
   });
   return h.div
     .attrs({ id: LIST_ID, role: "listbox", "aria-label": p.tagsLabel })
-    .class("max-h-64 overflow-y-auto p-1.5")
+    .class("merge-options")
     .children(
-      options.length === 0 &&
-        h.p
-          .class("text-muted-foreground px-3 py-6 text-center text-sm")
-          .children(p.empty),
+      options.length === 0 && h.p.class("list-empty").children(p.empty),
       options,
-      p.more &&
-        h.p.class("text-muted-foreground px-3 py-2 text-xs").children(p.more)
+      p.more && h.p.class("merge-note").children(p.more)
     );
 }
 
@@ -350,23 +342,20 @@ function form(h: H, p: Data) {
     p.errorText &&
     h.div
       .attrs({ role: "alert", id: `${INPUT_ID}-error` })
-      .class("space-y-1.5 text-sm", merge && "border-t px-5 py-3")
+      .class("tag-form-error", merge && "tag-form-error-flush")
       .children(
-        h.p.class("text-destructive").children(p.errorText),
+        h.p.class("danger").children(p.errorText),
         p.suggest &&
           h.button
             .attr("type", "button")
-            .class(buttonVariants({ variant: "link" }), "h-auto p-0")
+            .class(buttonVariants({ variant: "link" }), "tag-form-retry")
             .on("click", Message.ClickedMerge())
             .children(p.suggest)
       );
   const footer = h.div
     .key("footer")
     .attr("data-slot", "dialog-footer")
-    .class(
-      "flex flex-col-reverse gap-2 sm:flex-row sm:justify-end",
-      merge && "border-t p-4"
-    )
+    .class("dialog-footer", merge && "tag-form-footer")
     .children(
       h.button
         .attr("type", "button")
@@ -379,13 +368,13 @@ function form(h: H, p: Data) {
           buttonVariants({
             variant: p.mode === "delete" ? "destructive" : "default",
           }),
-          "max-w-full"
+          "tag-form-submit"
         )
         .disabled(!p.canSubmit)
-        .children(h.span.class("truncate").children(p.submit))
+        .children(h.span.class("one-line").children(p.submit))
     );
   return h.form
-    .class("min-w-0", !merge && "space-y-5")
+    .class("can-shrink", !merge && "stack-xl")
     .on("submit", Message.Submitted(), { preventDefault: true })
     .children(
       p.mode === "rename" && renameField(h, p),

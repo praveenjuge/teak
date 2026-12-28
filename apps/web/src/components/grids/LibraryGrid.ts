@@ -82,22 +82,20 @@ export const LibraryGrid = Html.component({
     // it, so nothing the grid does takes its focus or its text.
     return h.div
       .attr("data-slot", "card-grid")
-      .class("relative")
+      .class("positioned")
       .onMount(EnterGrid())
       .children(
         showsComposer &&
           h.div
             .key("composer")
-            .class(
-              "pointer-events-none absolute inset-x-0 top-0 z-1 grid items-start"
-            )
+            .class("library-grid-first")
             .style({
               gap: `${GRID_GUTTER}px`,
               gridTemplateColumns: GRID_COLUMNS_TEMPLATE,
             })
             .children(
               h.div
-                .class("pointer-events-auto")
+                .class("library-grid-cell")
                 .onMount(FollowHeight())
                 .children(
                   Composer(h, { props: { autoFocus: false, onOpenCard } })

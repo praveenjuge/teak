@@ -47,28 +47,26 @@ export const SidebarDrawer = Html.component({
         view: (d) => {
           const portal = d.portal(h.div);
           if (!portal) {
-            return h.div.class("contents").children();
+            return h.div.class("no-box").children();
           }
           return portal.children(
             d
               .backdrop(
                 h.div
                   .attr("data-slot", "sheet-overlay")
-                  .class(dialogBackdrop, "bg-black/40")
+                  .class(dialogBackdrop, "backdrop-light")
               )
               ?.children(),
             d
               .popup(
                 h.div
                   .attrs({ "data-slot": "sidebar", "data-mobile": "true" })
-                  .class(
-                    "bg-sidebar text-sidebar-foreground fixed inset-y-0 left-0 h-full w-72 max-w-full border-r shadow-lg outline-none transition-transform duration-200 motion-reduce:transition-none data-starting-style:-translate-x-full data-ending-style:-translate-x-full"
-                  )
+                  .class("sidebar-drawer")
               )
               .children(
-                d.title(h.h2.class("sr-only")).children(t("menu")),
+                d.title(h.h2.class("visually-hidden")).children(t("menu")),
                 d
-                  .description(h.p.class("sr-only"))
+                  .description(h.p.class("visually-hidden"))
                   .children(t("menuDescription")),
                 SidebarNav(h, {
                   key: "nav",

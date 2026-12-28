@@ -1,3 +1,4 @@
+import "./selection.css";
 import { BULK_CARD_ACTIONS } from "@teak/shared/cards/bulkCardActions";
 import { Schema } from "effect";
 import * as Html from "effect/ui/html/Html";
@@ -163,7 +164,7 @@ function control(h: H, state: State, item: Item, disabled: boolean) {
   const style = buttonVariants({
     size: "sm",
     variant: named ? "default" : "secondary",
-    className: "max-w-[55%]",
+    className: "bulk-action",
   });
   const button = h.button
     .attrs({
@@ -176,12 +177,16 @@ function control(h: H, state: State, item: Item, disabled: boolean) {
     .disabled(!cancel && disabled)
     .class(
       cancel &&
-        buttonVariants({ size: "icon", variant: "ghost", className: "size-8" }),
+        buttonVariants({
+          size: "icon",
+          variant: "ghost",
+          className: "icon-xl",
+        }),
       remove &&
         buttonVariants({
           size: "sm",
           variant: "outline",
-          className: "text-destructive hover:text-destructive",
+          className: "bulk-action-delete",
         }),
       !(cancel || remove) && style
     )
@@ -189,7 +194,7 @@ function control(h: H, state: State, item: Item, disabled: boolean) {
   const children = [
     Icon(h, icons[value]),
     !cancel &&
-      h.span.class(remove ? "max-sm:sr-only" : "truncate").children(label),
+      h.span.class(remove ? "sr-only-phone" : "one-line").children(label),
   ];
   if (!shortcut) {
     return button.children(children);
@@ -208,35 +213,25 @@ function control(h: H, state: State, item: Item, disabled: boolean) {
     },
     view: (tip) =>
       h.div
-        .class("contents")
+        .class("no-box")
         .children(
           tip.trigger(button).children(children),
           tip
-            .positioner(
-              h.div.class("m-0 overflow-visible border-0 bg-transparent p-0")
-            )
+            .positioner(h.div.class("positioner"))
             .children(
               tip
                 .popup(
                   h.div
                     .attr("data-slot", "tooltip-content")
-                    .class(
-                      "bg-foreground text-background flex w-fit items-center gap-2 rounded-md px-3 py-1.5 text-xs text-balance"
-                    )
+                    .class("bulk-action-tip")
                 )
                 .children(
                   label,
                   h.kbd
                     .attrs({ "aria-hidden": "true", "data-slot": "kbd" })
-                    .class(
-                      "bg-muted text-muted-foreground pointer-events-none inline-flex h-5 w-fit min-w-5 items-center justify-center rounded-sm border px-1 font-sans text-[11px] leading-none font-medium select-none"
-                    )
+                    .class("bulk-action-key")
                     .children(shortcut.label),
-                  tip.arrow(
-                    h.div.class(
-                      "bg-foreground z-50 size-2.5 rotate-45 rounded-[2px] data-[side=bottom]:-top-1 data-[side=top]:-bottom-1"
-                    )
-                  )
+                  tip.arrow(h.div.class("tooltip-arrow-vertical"))
                 )
             )
         ),
@@ -276,13 +271,13 @@ function moreMenu(h: H, state: State, p: Contents) {
         })
         .children(
           Icon(h, Ellipsis),
-          h.span.class("max-sm:sr-only").children(p.more)
+          h.span.class("sr-only-phone").children(p.more)
         );
       const rows = p.items.flatMap(({ value, label, shortcut }) => [
         (value === "addTags" ||
           value === "addToFolder" ||
           value === "delete") &&
-          m.separator(h.div.class("bg-border -mx-1 my-1 h-px")),
+          m.separator(h.div.class("menu-separator")),
         m
           .item({
             value,
@@ -292,19 +287,19 @@ function moreMenu(h: H, state: State, p: Contents) {
                 "aria-keyshortcuts": shortcut?.keys,
               })
               .class(
-                "relative flex cursor-default select-none items-center gap-2 rounded-md px-2 py-1.5 text-sm outline-hidden data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0",
+                "menu-item menu-item-md",
                 value === "delete"
-                  ? "text-destructive data-highlighted:bg-destructive/10 dark:data-highlighted:bg-destructive/20"
-                  : "data-highlighted:bg-accent data-highlighted:text-accent-foreground [&_svg]:text-muted-foreground"
+                  ? "menu-item-danger"
+                  : "highlightable menu-item-plain"
               ),
           })
           .children(
             Icon(h, icons[value]),
-            h.span.class("truncate").children(label),
+            h.span.class("one-line").children(label),
             shortcut &&
               h.span
                 .attr("aria-hidden", "true")
-                .class("text-muted-foreground ml-auto text-xs tracking-widest")
+                .class("menu-shortcut")
                 .children(shortcut.label)
           ),
       ]);
@@ -312,21 +307,17 @@ function moreMenu(h: H, state: State, p: Contents) {
         .popup(
           h.div
             .attr("data-slot", "dropdown-menu-content")
-            .class(
-              "bg-popover text-popover-foreground max-h-(--available-height) w-52 overflow-y-auto rounded-xl border p-1 shadow-md outline-none"
-            )
+            .class("menu bulk-menu")
         )
         .children(rows);
       return h.div
-        .class("contents")
+        .class("no-box")
         .children(
           trigger,
           m
-            .positioner(
-              h.div.class("m-0 overflow-visible border-0 bg-transparent p-0")
-            )
+            .positioner(h.div.class("positioner"))
             .children(
-              h.div.class("contents").onMount(runShortcuts()).children(popup)
+              h.div.class("no-box").onMount(runShortcuts()).children(popup)
             )
         );
     },
@@ -363,16 +354,14 @@ export const BulkActionBar = Html.component({
   view: (h, state) => {
     const p = contents(h.props, h.reads.i18n);
     return h.div
-      .class(
-        "fade-in animate-in bg-background fixed top-0 right-(--teak-content-right) left-(--teak-content-left) z-50 border-b pt-[env(safe-area-inset-top)] transition-[left] duration-150 ease-out"
-      )
+      .class("appear bulk-bar")
       .children(
         h.div
-          .class("mx-auto flex h-13 max-w-7xl items-center gap-2 px-4")
+          .class("bulk-bar-row")
           .children(
             h.span
               .attr("aria-live", "polite")
-              .class("mr-auto truncate text-sm font-medium tabular-nums")
+              .class("bulk-bar-count")
               .children(p.count),
             control(h, state, p.primary, p.disabled),
             p.remove && control(h, state, p.remove, p.disabled),

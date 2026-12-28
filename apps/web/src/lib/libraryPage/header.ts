@@ -250,7 +250,7 @@ export const makeHeader = (
                     ? null
                     : smartQueryProps(
                         {
-                          className: "max-w-[45%] shrink-0",
+                          className: "search-locked-query",
                           folderNames,
                           inline: true,
                           query: smartQuery,

@@ -1,3 +1,4 @@
+import "./settings.css";
 import type * as Html from "effect/ui/html/Html";
 import { ArrowUpRight } from "vadivam";
 import { buttonVariants } from "../ui/buttonVariants";
@@ -13,14 +14,11 @@ export function customerPortalButton<M>(
 ) {
   return h.button
     .attrs({ "aria-label": label, type: "button", "data-slot": "button" })
-    .class(
-      buttonVariants({ variant: "link", size: "sm" }),
-      "text-muted-foreground hover:text-foreground inline-flex items-center gap-1 text-sm"
-    )
+    .class(buttonVariants({ variant: "link", size: "sm" }), "customer-portal")
     .disabled(loading)
     .on("click", open)
     .children(
       loading ? spinner(h, loadingLabel) : label,
-      !loading && Icon(h, ArrowUpRight, { class: "size-3.5" })
+      !loading && Icon(h, ArrowUpRight, { class: "icon-sm" })
     );
 }

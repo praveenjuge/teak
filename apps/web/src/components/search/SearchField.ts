@@ -103,32 +103,26 @@ const filterChip = (h: H, chip: typeof Chip.Type) =>
   h.button
     .key(chip.key)
     .attrs({ type: "button", "aria-label": chip.ariaLabel, title: chip.title })
-    .class(
-      "inline-flex h-6 max-w-80 min-w-12 shrink items-center gap-1 rounded-md px-1.5 text-xs transition-colors [&_svg]:size-3 [&_svg]:shrink-0",
-      chip.dashed
-        ? "text-muted-foreground border border-dashed"
-        : "bg-background text-foreground ring-border/70 hover:bg-accent shadow-xs ring-1"
-    )
+    .class("filter-chip", chip.dashed ? "chip-dashed" : "filter-chip-solid")
     .on("mousedown", () => undefined, keepFocus)
     .on("click", Message.Remove({ key: chip.key }))
     .children(
       chip.icon === "hex"
         ? h.span
-            .class("size-3 shrink-0 rounded-full border")
+            .class("filter-menu-swatch")
             .style({ backgroundColor: chip.label })
         : Icon(h, filterIcons[chip.icon]),
-      chip.prefix &&
-        h.span.class("text-muted-foreground shrink-0").children(chip.prefix),
+      chip.prefix && h.span.class("muted no-shrink").children(chip.prefix),
       chip.excluded &&
         h.span
           .attr("aria-hidden", "true")
-          .class("text-muted-foreground shrink-0")
+          .class("muted no-shrink")
           .children("−"),
       h.span
         .attr("dir", "auto")
-        .class("truncate", chip.excluded && "text-muted-foreground")
+        .class("one-line", chip.excluded && "muted")
         .children(chip.label),
-      Icon(h, X, { class: "opacity-50" })
+      Icon(h, X, { class: "half-visible" })
     );
 
 const moreFilters = (h: H, activated: boolean) => {
@@ -179,18 +173,13 @@ const moreFilters = (h: H, activated: boolean) => {
 
 const suggestionRow = (h: H, row: typeof Suggestion.Type) => [
   Icon(h, suggestionIcons[row.icon], {
-    class: "text-muted-foreground size-4 shrink-0",
+    class: "icon-md muted no-shrink",
   }),
   h.span
     .attr("dir", "auto")
-    .class("min-w-0 flex-1 truncate", !row.complete && "font-mono text-[13px]")
+    .class("truncate-fill", !row.complete && "mono")
     .children(row.label),
-  row.detail &&
-    h.span
-      .class(
-        "text-muted-foreground min-w-0 shrink truncate text-xs tabular-nums"
-      )
-      .children(row.detail),
+  row.detail && h.span.class("suggestion-detail").children(row.detail),
 ];
 
 /**
@@ -238,7 +227,7 @@ export const SearchField = Html.component({
     const hasChips = p.chips.length > 0 || p.locked !== null;
     return h.form
       .attrs({ "aria-label": p.formLabel, ...webMcpForm })
-      .class("w-full")
+      .class("full-width")
       .on("submit", ({ fields }) => Message.Query({ value: fields.q ?? "" }))
       .children(
         Autocomplete(h, {
@@ -286,11 +275,7 @@ export const SearchField = Html.component({
                     "Keyword query to filter the user's Teak cards.",
                   type: "search",
                 })
-                .class(
-                  "selection:bg-primary selection:text-primary-foreground placeholder:text-muted-foreground flex h-full w-full min-w-20 flex-1 rounded-none border-0 bg-transparent px-0.5 py-1 text-sm shadow-none outline-none focus-visible:ring-0 focus-visible:outline-none dark:bg-transparent [&::-webkit-search-cancel-button]:hidden",
-                  hasChips &&
-                    "max-sm:min-w-10 max-sm:placeholder:text-transparent"
-                )
+                .class("search-input", hasChips && "search-input-phone")
                 .on("focusin", Message.Focus())
                 // With no list to close, the Autocomplete says nothing, and
                 // suggestions that load later would open over the cards.
@@ -327,81 +312,58 @@ export const SearchField = Html.component({
               .class(searchFieldClassName)
               .children(
                 Icon(h, Search, {
-                  class:
-                    "text-muted-foreground group-focus-within/search:text-foreground size-4 shrink-0",
+                  class: "search-field-icon",
                 }),
                 p.locked && SmartQueryChips(h, { props: p.locked }),
                 p.chips.length > 0 &&
                   h.div
-                    .class(
-                      "flex min-w-0 shrink items-center gap-1 overflow-hidden"
-                    )
+                    .class("search-chips")
                     .children(p.chips.map((chip) => filterChip(h, chip))),
                 p.overflow.length > 0 && moreFilters(h, model.overflow),
                 input,
                 p.clear === null
-                  ? kbd(
-                      h,
-                      "/",
-                      "bg-background group-focus-within/search:hidden max-sm:hidden pointer-coarse:hidden"
-                    )
+                  ? kbd(h, "/", "search-key")
                   : h.button
                       .attrs({ type: "button", "aria-label": p.clear })
-                      .class(
-                        "text-muted-foreground hover:bg-accent hover:text-foreground flex size-6 shrink-0 items-center justify-center rounded-md"
-                      )
+                      .class("search-clear")
                       .on("mousedown", () => undefined, keepFocus)
                       .on("click", Message.Clear())
-                      .children(Icon(h, X, { class: "size-3.5" }))
+                      .children(Icon(h, X, { class: "icon-sm" }))
               );
             const rows = p.groups.map((group) =>
               a.group({ group: group.heading, element: h.div }).children(
                 a
                   .groupLabel({
                     group: group.heading,
-                    element: h.div.class(
-                      "text-muted-foreground px-2 pt-2 pb-1 text-xs font-medium"
-                    ),
+                    element: h.div.class("suggestion-heading"),
                   })
                   .children(group.heading),
                 group.items.map((row) =>
                   a
                     .item({
                       value: row.id,
-                      element: h.div.class(
-                        "data-highlighted:bg-accent data-highlighted:text-accent-foreground flex min-h-9 cursor-default items-center gap-2 rounded-md px-2 py-1.5 text-sm select-none"
-                      ),
+                      element: h.div.class("highlightable suggestion"),
                     })
                     .children(...suggestionRow(h, row))
                 )
               )
             );
             const popup = a
-              .popup(
-                h.div.class(
-                  "bg-popover text-popover-foreground max-h-[min(20rem,var(--available-height))] w-(--anchor-width) overflow-y-auto overscroll-contain rounded-lg border p-1 shadow-md outline-none transition-[opacity,scale] duration-100 data-starting-style:scale-95 data-starting-style:opacity-0"
-                )
-              )
+              .popup(h.div.class("suggestions"))
               .children(
                 a
                   .list(
                     h.div
                       .attr("aria-label", p.suggestionsLabel)
-                      .class("outline-none")
+                      .class("suggestions-list")
                   )
                   .children(rows)
               );
             return h.div
-              .class("contents")
+              .class("no-box")
               .children(
                 field,
-                a
-                  .positioner(
-                    h.div.class(
-                      "m-0 overflow-visible border-0 bg-transparent p-0"
-                    )
-                  )
-                  .children(popup)
+                a.positioner(h.div.class("positioner")).children(popup)
               );
           },
         })

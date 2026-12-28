@@ -52,7 +52,7 @@ export const SidebarPanel = Html.component({
     if (sidebar?.isMobile) {
       return h.div
         .key("drawer")
-        .class("contents")
+        .class("no-box")
         .children(Drawer(h, { key: "drawer", ...nav }));
     }
     const open = sidebar?.open ?? true;
@@ -64,19 +64,17 @@ export const SidebarPanel = Html.component({
         "data-slot": "sidebar",
         "data-state": open ? "expanded" : "collapsed",
       })
-      .class("group text-sidebar-foreground hidden md:block")
+      .class("sidebar-panel")
       .children(
         h.div
           .attr("data-slot", "sidebar-gap")
           .class(
-            "relative bg-transparent transition-[width] duration-150 ease-out group-data-[resizing]/sidebar-wrapper:transition-none",
-            open ? "w-(--sidebar-width)" : "w-(--sidebar-width-icon)"
+            "sidebar-gap",
+            open ? "sidebar-gap-open" : "sidebar-gap-icons"
           ),
         h.div
           .attr("data-slot", "sidebar-container")
-          .class(
-            "group/sidebar-panel fixed inset-y-0 left-0 z-10 hidden h-svh w-(--sidebar-width) border-r transition-[left,right,width] duration-150 ease-out group-data-[collapsible=icon]:w-(--sidebar-width-icon) group-data-[resizing]/sidebar-wrapper:transition-none md:flex"
-          )
+          .class("sidebar-container")
           .children(
             SidebarNav(h, { key: "nav", ...nav }),
             SidebarRail(h, { key: "rail", props: {} })

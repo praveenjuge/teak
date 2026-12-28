@@ -1,3 +1,4 @@
+import "./folder-dialogs.css";
 import { MAX_FOLDERS_PER_CARD } from "@teak/shared/cards/folders";
 import { Schema } from "effect";
 import * as Component from "effect/ui/Component";
@@ -102,9 +103,7 @@ const dataFrom = (
         : null),
     folders: shown.map((folder) => ({
       checked: props.checked?.includes(folder.id) ?? false,
-      color: folder.color
-        ? FOLDER_DOT_CLASSES[folder.color]
-        : "border-muted-foreground/50 border-[1.5px]",
+      color: folder.color ? FOLDER_DOT_CLASSES[folder.color] : "dot-empty",
       count: folder.cardCount ?? 0,
       id: folder.id,
       name: folder.name,
@@ -151,9 +150,7 @@ function search(h: H, p: Data) {
       placeholder: p.placeholder,
       maxlength: String(FOLDER_NAME_INPUT_MAX_LENGTH),
     })
-    .class(
-      "selection:bg-primary selection:text-primary-foreground placeholder:text-muted-foreground dark:bg-input/30 flex h-11 w-full min-w-0 rounded-none border-0 bg-transparent py-1 pr-3 pl-11 text-base shadow-none outline-none focus-visible:ring-0 md:text-sm"
-    )
+    .class("folder-search")
     .value(p.query)
     .on("input", ({ value }) => Message.Typed({ value }))
     .on("keydown", (event) => keyAction(p, event), { preventDefault: true });
@@ -180,9 +177,7 @@ function choice(
   const active = index === p.active;
   const base = h.button
     .attr("type", "button")
-    .class(
-      "flex w-full items-center gap-2.5 rounded-md px-3 py-2 text-left text-sm outline-none"
-    )
+    .class("folder-choice")
     .disabled(!folder && p.busy)
     .on(
       "click",
@@ -191,7 +186,7 @@ function choice(
         : Message.ClickedCreate()
     );
   const button = p.checklist
-    ? base.class("hover:bg-accent focus-visible:bg-accent")
+    ? base.class("folder-choice-enabled")
     : (active ? base.ref(activeOption) : base)
         .attrs({
           id: optionId(index),
@@ -199,28 +194,24 @@ function choice(
           "aria-selected": active ? "true" : "false",
           tabindex: "-1",
         })
-        .class(active && "bg-accent text-accent-foreground")
+        .class(active && "is-highlighted")
         .on("pointerenter", ({ pointerType }) =>
           pointerType === "mouse" ? Message.Highlighted({ index }) : undefined
         );
-  const name = h.span.class("min-w-0 flex-1 truncate");
+  const name = h.span.class("truncate-fill");
   if (!folder) {
     return button.children(
-      Icon(h, Plus, { class: "text-muted-foreground size-4" }),
+      Icon(h, Plus, { class: "icon-md muted" }),
       name.children(p.create)
     );
   }
-  const dot = h.span
-    .attr("aria-hidden", "true")
-    .class("inline-block size-2.5 shrink-0 rounded-full", folder.color);
+  const dot = h.span.attr("aria-hidden", "true").class("dot", folder.color);
   const label = name.attr("title", folder.name).children(folder.name);
   if (!p.checklist) {
     return button.children(
       dot,
       label,
-      h.span
-        .class("text-muted-foreground text-xs tabular-nums")
-        .children(String(folder.count))
+      h.span.class("fine-print tabular").children(String(folder.count))
     );
   }
   return button
@@ -229,12 +220,10 @@ function choice(
       h.span
         .attr("aria-hidden", "true")
         .class(
-          "flex size-4 shrink-0 items-center justify-center rounded-[4px] border",
-          folder.checked
-            ? "border-primary bg-primary text-primary-foreground"
-            : "border-input"
+          "folder-choice-check",
+          folder.checked ? "is-checked" : "folder-choice-unchecked"
         )
-        .children(folder.checked && Icon(h, Check, { class: "size-3" })),
+        .children(folder.checked && Icon(h, Check, { class: "icon-xs" })),
       dot,
       label
     );
@@ -247,12 +236,10 @@ function options(h: H, p: Data) {
   }
   const list = (p.checklist ? h.ul : h.div.attr("role", "listbox"))
     .attrs({ id: LIST_ID, "aria-label": p.label })
-    .class("max-h-72 overflow-y-auto p-1.5");
+    .class("folder-choices");
   if (!rows.length) {
     return list.children(
-      (p.checklist ? h.li : h.p)
-        .class("text-muted-foreground px-3 py-6 text-center text-sm")
-        .children(p.empty)
+      (p.checklist ? h.li : h.p).class("list-empty").children(p.empty)
     );
   }
   return list.children(
@@ -271,30 +258,26 @@ function dialog(h: H, p: Data) {
     view: (d) => {
       const header = h.div
         .attr("data-slot", "dialog-header")
-        .class("flex flex-col gap-2 px-5 pt-5 pb-3 text-center sm:text-left")
+        .class("folder-chooser-header")
         .children(
           d
             .title(
               h.h2
                 .attr("data-slot", "dialog-title")
-                .class("pr-8 text-lg/none font-semibold")
+                .class("dialog-title-beside-close")
             )
             .children(p.title),
           d
             .description(
               h.p
                 .attr("data-slot", "dialog-description")
-                .class(
-                  "text-muted-foreground text-sm",
-                  !p.checklist && "sr-only"
-                )
+                .class("note", !p.checklist && "visually-hidden")
             )
             .children(p.description)
         );
-      const field = h.div.class("relative border-y").children(
+      const field = h.div.class("list-search").children(
         Icon(h, Search, {
-          class:
-            "text-muted-foreground pointer-events-none absolute top-1/2 left-5 size-4 -translate-y-1/2",
+          class: "list-search-icon",
         }),
         d.initialFocus(search(h, p))
       );
@@ -302,19 +285,14 @@ function dialog(h: H, p: Data) {
         .close(
           h.button
             .attrs({ "aria-label": p.close, "data-slot": "dialog-close" })
-            .class(
-              "text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-ring absolute top-3 right-3 flex size-7 items-center justify-center rounded-md transition-colors focus-visible:ring-2 focus-visible:outline-hidden"
-            )
+            .class("dialog-close")
         )
-        .children(Icon(h, X, { class: "size-4" }));
+        .children(Icon(h, X, { class: "icon-md" }));
       const popup = d
         .popup(
           h.div
             .attr("data-slot", "dialog-content")
-            .class(
-              dialogPopup,
-              "grid max-h-[90dvh] grid-rows-[auto_auto_minmax(0,1fr)_auto] sm:max-w-sm"
-            )
+            .class(dialogPopup, "folder-chooser")
         )
         .children(
           header,
@@ -323,12 +301,12 @@ function dialog(h: H, p: Data) {
           p.error &&
             h.p
               .attr("role", "alert")
-              .class("text-destructive border-t px-5 py-3 text-sm")
+              .class("folder-chooser-error")
               .children(p.error),
           close
         );
       return h.div
-        .class("contents")
+        .class("no-box")
         .children(
           d
             .portal(h.div)
@@ -336,7 +314,7 @@ function dialog(h: H, p: Data) {
               d.backdrop(
                 h.div
                   .attr("data-slot", "dialog-overlay")
-                  .class(dialogBackdrop, "bg-black/50 dark:bg-black/80")
+                  .class(dialogBackdrop, "backdrop-dark")
               ),
               d.viewport(h.div.class(dialogViewport)).children(popup)
             )

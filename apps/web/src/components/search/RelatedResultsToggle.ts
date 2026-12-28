@@ -19,7 +19,7 @@ export const RelatedResultsToggle = Html.component({
   update: ($, message) => $.emit(message),
   view: (h) => {
     const { showRelated } = h.props;
-    return h.div.class("mb-3 flex min-h-7 items-center").children(
+    return h.div.class("related-results").children(
       h.button
         .attrs({
           "data-slot": "button",
@@ -28,7 +28,7 @@ export const RelatedResultsToggle = Html.component({
         })
         .class(
           buttonVariants({ size: "sm", variant: "ghost" }),
-          "text-muted-foreground -ms-2 h-7 px-2"
+          "related-results-toggle"
         )
         .on("click", Event.ToggledRelated())
         .children(

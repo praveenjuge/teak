@@ -46,29 +46,29 @@ export const PathPageSkeleton = Html.component({
     const { i18n, pathname, scrolled } = h.reads;
     if (isSettingsPath(pathname)) {
       return h.div
-        .class("contents")
+        .class("no-box")
         .children(SettingsPageSkeleton(h, { key: "settings", props: {} }));
     }
     const view = libraryViewForPath(pathname);
-    return h.div.class("contents").children(
+    return h.div.class("no-box").children(
       pageHeader(h, {
         leading: SidebarToggleButton(h, {
           key: "sidebar",
-          props: { class: "-ml-2" },
+          props: { class: "flush-start" },
         }),
         scrolled,
         search:
           view &&
           h.div
             .attr("aria-hidden", "true")
-            .class("relative min-w-0 flex-1 max-sm:hidden")
+            .class("page-skeleton-search")
             .children(
               h.div.class(searchFieldClassName).children(
                 Icon(h, Search, {
-                  class: "text-muted-foreground size-4 shrink-0",
+                  class: "icon-md muted no-shrink",
                 }),
                 h.span
-                  .class("text-muted-foreground truncate px-0.5 text-sm")
+                  .class("page-skeleton-search-label")
                   .children(
                     libraryViewSearchPlaceholder(
                       view,

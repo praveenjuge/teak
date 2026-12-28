@@ -1,3 +1,4 @@
+import "./settings.css";
 import { IMPORT_PICKER_MODES } from "@teak/shared/files/importSources";
 import { Schema } from "effect";
 import * as Html from "effect/ui/html/Html";
@@ -97,7 +98,7 @@ type Idle = Extract<typeof Stage.Type, { _tag: "Idle" }>;
 function sourceHint(h: H, stage: Idle, open: boolean) {
   const { example } = stage;
   return h.div.children(
-    h.p.class("text-muted-foreground text-xs leading-5").children(stage.hint),
+    h.p.class("connection-detail").children(stage.hint),
     example &&
       Collapsible(h, {
         props: { open },
@@ -107,27 +108,16 @@ function sourceHint(h: H, stage: Idle, open: boolean) {
         },
         view: (c) =>
           c.root(h.div).children(
-            c
-              .trigger(
-                h.button.class(
-                  "group text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 inline-flex items-center gap-1 rounded-sm text-xs leading-5 outline-none focus-visible:ring-[3px]"
-                )
-              )
-              .children(
-                Icon(h, ChevronRight, {
-                  class:
-                    "size-3.5 transition-transform duration-200 ease-out group-data-panel-open:rotate-90",
-                }),
-                example
-              ),
+            c.trigger(h.button.class("import-hint")).children(
+              Icon(h, ChevronRight, {
+                class: "import-hint-icon",
+              }),
+              example
+            ),
             c
               .panel(h.div)
               ?.children(
-                h.pre
-                  .class(
-                    "bg-muted mt-1.5 overflow-x-auto rounded-lg px-3 py-2 font-mono text-xs leading-5"
-                  )
-                  .children(CSV_EXAMPLE)
+                h.pre.class("import-hint-sample").children(CSV_EXAMPLE)
               )
           ),
       })
@@ -147,7 +137,7 @@ function idle(h: H, p: P, stage: Idle, model: State) {
     onEmit: ({ value }) => Message.Source({ value }),
   });
   return h.div
-    .class("divide-y transition-colors", model.dragging && "bg-primary/5")
+    .class("import-idle", model.dragging && "import-idle-drop")
     .attr("data-no-drop", "")
     .dropTarget({ accepts: ["Files"], dropEffect: "copy" })
     .on("dragenter", Message.Drag({ active: true }))
@@ -161,31 +151,25 @@ function idle(h: H, p: P, stage: Idle, model: State) {
         label: stage.file,
         description: sourceHint(h, stage, model.example),
         action: h.div
-          .class("contents")
+          .class("no-box")
           .children(
-            h.span
-              .class(
-                "text-muted-foreground text-xs max-sm:hidden pointer-coarse:hidden"
-              )
-              .children(stage.orDrop),
+            h.span.class("import-drop-hint").children(stage.orDrop),
             choose(h, p.choose)
           ),
       }),
       stage.lastText !== null &&
         h.div
-          .class(
-            "text-muted-foreground flex min-w-0 items-center gap-2 px-4 py-2.5 text-xs leading-5"
-          )
+          .class("import-notes")
           .children(
             stage.loading && spinner(h, p.loading),
             h.span
-              .class("min-w-0 break-words")
+              .class("settings-nav-label")
               .children(
                 h.span
-                  .class(stage.lastHidden && "invisible")
+                  .class(stage.lastHidden && "unseen")
                   .children(stage.lastText),
                 stage.lastFile &&
-                  h.span.class("block break-words").children(stage.lastFile)
+                  h.span.class("import-note-text").children(stage.lastFile)
               )
           )
     );
@@ -205,14 +189,12 @@ function stageView(h: H, p: P, model: State) {
     case "Confirming":
       return dataRow(h, {
         icon: h.span
-          .class(
-            "bg-muted text-muted-foreground flex size-7 shrink-0 items-center justify-center rounded-lg"
-          )
-          .children(Icon(h, FileText, { class: "size-4" })),
-        label: h.span.class("block truncate").children(stage.name),
+          .class("import-stage-icon")
+          .children(Icon(h, FileText, { class: "icon-md" })),
+        label: h.span.class("import-stage-label").children(stage.name),
         description: stage.description,
         action: h.div
-          .class("contents")
+          .class("no-box")
           .children(
             button(h).on("click", Message.Discard()).children(stage.cancel),
             button(h, "default")
@@ -221,42 +203,37 @@ function stageView(h: H, p: P, model: State) {
           ),
       });
     case "Running":
-      return h.div.class("min-w-0 px-4 py-3 text-sm").children(
+      return h.div.class("import-stage").children(
         h.div
           .attr("aria-live", "polite")
-          .class("min-w-0 space-y-2.5 rounded-xl border p-4")
+          .class("import-stage-card")
           .children(
             h.div
-              .class("flex items-center gap-2")
+              .class("row")
               .children(
                 spinner(h, p.loading),
-                h.span.class("font-medium").children(stage.phase),
+                h.span.class("medium").children(stage.phase),
                 stage.upload &&
-                  h.span
-                    .class("text-muted-foreground ml-auto")
-                    .children(stage.upload)
+                  h.span.class("muted push-right").children(stage.upload)
               ),
             h.div
-              .class("bg-muted h-1 overflow-hidden rounded-full")
+              .class("import-progress")
               .children(
                 h.div
-                  .class(
-                    "bg-primary h-full rounded-full transition-[width] duration-500"
-                  )
+                  .class("import-progress-bar")
                   .style({ width: `${String(stage.percent)}%` })
               ),
             stage.counts.length > 0 &&
               h.div
-                .class("text-muted-foreground flex flex-wrap gap-x-3")
+                .class("import-counts")
                 .children(
                   stage.counts.map((count) =>
                     h.span
-                      .class(count.destructive && "text-destructive")
+                      .class(count.destructive && "danger")
                       .children(count.text)
                   )
                 ),
-            stage.background &&
-              h.p.class("text-muted-foreground").children(stage.background)
+            stage.background && h.p.class("muted").children(stage.background)
           )
       );
     default:
@@ -267,19 +244,17 @@ function stageView(h: H, p: P, model: State) {
 function failures(h: H, p: P) {
   return (
     p.samples.length > 0 &&
-    h.div.class("min-w-0 space-y-1.5 px-4 py-3 text-sm").children(
-      h.div.class("font-medium").children(p.failedItems),
-      h.ul.class("max-h-40 space-y-1.5 overflow-y-auto pr-1").children(
+    h.div.class("import-failures").children(
+      h.div.class("medium").children(p.failedItems),
+      h.ul.class("import-failure-list").children(
         p.samples.map(({ item, reason }) =>
-          h.li.class("flex min-w-0 items-start gap-2").children(
-            Icon(h, X, { class: "text-destructive mt-0.5 size-3.5 shrink-0" }),
-            h.span.class("min-w-0").children(
+          h.li.class("import-failure").children(
+            Icon(h, X, { class: "import-failure-icon" }),
+            h.span.class("can-shrink").children(
               // Older reports already prefix the reason with the item label.
               !reason.startsWith(`${item} `) &&
-                h.span.class("block break-words").children(item),
-              h.span
-                .class("text-muted-foreground block break-words")
-                .children(reason)
+                h.span.class("import-note-text").children(item),
+              h.span.class("import-failure-reason").children(reason)
             )
           )
         )
@@ -326,7 +301,7 @@ export const ImportView = Html.component({
     const input = h.input
       .ref(fileInput)
       .attrs({ type: "file", accept: p.accept, "aria-label": p.fileLabel })
-      .class("hidden")
+      .class("not-shown")
       .value("")
       .on("change", ({ files: [file] }) =>
         file ? Message.Selected({ file }) : undefined
@@ -337,28 +312,26 @@ export const ImportView = Html.component({
         "data-slot": "settings-section",
         "aria-labelledby": "import-title",
       })
-      .class("scroll-mt-20 space-y-2")
+      .class("plan-upgrade")
       .children(
         h.div
-          .class(
-            "flex min-h-7 flex-wrap items-center justify-between gap-x-3 px-1"
-          )
+          .class("plan-caption")
           .children(
             h.h3
               .attr("id", "import-title")
-              .class("text-muted-foreground text-[13px] leading-5 font-medium")
+              .class("plan-caption-title")
               .children(p.title)
           ),
         h.div
           .attr("data-slot", "settings-group")
-          .class("bg-card divide-y overflow-hidden rounded-xl border")
+          .class("settings-group")
           .children(
             stageView(h, p, model),
             (p.stage._tag === "Idle" || p.stage._tag === "Interrupted") &&
               input,
             p.cancel &&
               h.div
-                .class("flex justify-end px-4 py-2.5")
+                .class("import-again")
                 .children(
                   button(h, "ghost")
                     .on("click", Message.Cancel())
@@ -366,24 +339,22 @@ export const ImportView = Html.component({
                 ),
             p.failure &&
               h.div
-                .class(
-                  "bg-destructive/2 text-destructive min-w-0 px-4 py-3 text-sm"
-                )
+                .class("import-error")
                 .children(
-                  h.div.class("font-medium").children(p.stopped),
-                  h.p.class("mt-1 break-words").children(p.failure)
+                  h.div.class("medium").children(p.stopped),
+                  h.p.class("import-error-text").children(p.failure)
                 ),
             failures(h, p),
             p.report &&
               h.div
-                .class("flex min-w-0 flex-wrap justify-end gap-2 px-4 py-2.5")
+                .class("import-actions")
                 .children(
                   button(h)
-                    .class("min-w-0")
+                    .class("can-shrink")
                     .on("click", Message.CopyReport())
                     .children(Icon(h, Copy), p.copy),
                   button(h)
-                    .class("min-w-0")
+                    .class("can-shrink")
                     .on("click", Message.DownloadReport())
                     .children(Icon(h, Download), p.download)
                 )

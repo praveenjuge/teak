@@ -119,15 +119,15 @@ it.live(
       expect(sprite()).toBeNull();
 
       yield* move("pointerenter", 10);
-      expect(sprite()?.className).toContain("opacity-0");
+      expect(sprite()?.className).toContain("see-through");
       sprite()?.dispatchEvent(new Event("load"));
       yield* move("pointermove", 100);
-      expect(sprite()?.className).not.toContain("opacity-0");
+      expect(sprite()?.className).not.toContain("see-through");
       expect(sprite()?.style.left).toBe("-500%");
       expect(container.textContent).toBe("0:17");
 
       yield* move("pointerleave", 0);
-      expect(sprite()?.className).toContain("opacity-0");
+      expect(sprite()?.className).toContain("see-through");
       expect(container.textContent).toBe("");
     })
 );

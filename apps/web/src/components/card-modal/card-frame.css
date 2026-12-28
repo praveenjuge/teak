@@ -1,0 +1,212 @@
+@layer components {
+  .card-panel-frame {
+    position: fixed;
+    inset-block: 0;
+    right: 0;
+    display: flex;
+    width: var(--teak-card-panel-width);
+    flex-direction: column;
+    outline-style: none;
+
+    &[data-open] {
+      animation: enter 150ms ease;
+      transition-duration: 150ms;
+      --enter-opacity: 0;
+    }
+  }
+
+  .card-sheet-frame {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    display: flex;
+    height: 94dvh;
+    width: 100%;
+    flex-direction: column;
+    outline-style: none;
+
+    &[data-open] {
+      animation: enter 150ms ease;
+      transition-duration: 150ms;
+      --enter-opacity: 0;
+      --enter-translate-y: 100%;
+    }
+  }
+
+  .card-surface {
+    position: relative;
+    display: flex;
+    min-height: 0;
+    width: 100%;
+    flex: 1;
+    flex-direction: column;
+    overflow: hidden;
+    background-color: var(--background);
+  }
+
+  .card-surface-panel {
+    border-left-width: 1px;
+
+    @media (width < 72rem) {
+      box-shadow: 0 25px 50px -12px rgb(0 0 0 / 0.25);
+    }
+  }
+
+  .card-surface-sheet {
+    border-top-left-radius: 1rem;
+    border-top-right-radius: 1rem;
+    border-top-width: 1px;
+    box-shadow: 0 25px 50px -12px rgb(0 0 0 / 0.25);
+  }
+
+  .card-scroller {
+    display: flex;
+    min-height: 0;
+    flex: 1;
+    flex-direction: column;
+    overflow-y: auto;
+  }
+
+  .card-overlay {
+    position: fixed;
+    inset: 0;
+    background-color: color-mix(in oklab, black 50%, transparent);
+
+    &[data-open] {
+      animation: enter 150ms ease;
+      transition-duration: 150ms;
+      --enter-opacity: 0;
+    }
+
+    .dark & {
+      background-color: color-mix(in oklab, black 80%, transparent);
+    }
+  }
+
+  .card-stage-skeleton-bar {
+    display: flex;
+    height: 3.5rem;
+    flex-shrink: 0;
+    align-items: center;
+    padding-inline: 1.25rem;
+  }
+
+  .card-stage-skeleton {
+    display: grid;
+    flex: 1;
+    place-items: center;
+    padding-block: 4rem;
+  }
+
+  .card-sidebar {
+    flex-shrink: 0;
+    border-color: color-mix(in oklab, var(--border) 60%, transparent);
+  }
+
+  .card-sidebar-skeleton {
+    padding: 1.25rem;
+
+    :where(& > :not(:last-child)) {
+      margin-block-end: 1.5rem;
+    }
+
+    :where([data-card-layout="panel"]) & {
+      padding-inline: 1.5rem;
+    }
+  }
+
+  .card-skeleton-text-md {
+    width: 60%;
+  }
+
+  .card-skeleton-text-lg {
+    width: 85%;
+  }
+
+  .card-skeleton-text-sm {
+    width: 45%;
+  }
+
+  .card-skeleton-label {
+    height: 0.75rem;
+    width: 3.5rem;
+  }
+
+  .stage-centered {
+    display: flex;
+    min-height: 100%;
+    align-items: center;
+    justify-content: center;
+    padding: 1.25rem;
+
+    :where([data-card-layout="panel"]) & {
+      padding: 2.5rem;
+    }
+  }
+
+  .stage-text {
+    margin-inline: auto;
+    width: 100%;
+    max-width: 48rem;
+    padding-inline: 1.25rem;
+    padding-top: 1.25rem;
+    padding-bottom: 1.5rem;
+
+    :where([data-card-layout="panel"]) & {
+      padding-inline: 1.5rem;
+      padding-top: 1.5rem;
+    }
+  }
+
+  .stage-link {
+    padding-inline: 1.25rem;
+    padding-top: 1.25rem;
+
+    :where([data-card-layout="panel"]) & {
+      padding-inline: 1.5rem;
+      padding-top: 1.5rem;
+    }
+  }
+
+  .stage-image {
+    display: flex;
+    min-height: 100%;
+    align-items: center;
+    justify-content: center;
+    padding: 1rem;
+
+    :where([data-card-layout="panel"]) & {
+      padding: 2rem;
+    }
+  }
+
+  .stage-video {
+    display: flex;
+    aspect-ratio: 16 / 9;
+    align-items: center;
+    justify-content: center;
+    background-color: black;
+  }
+
+  .stage-document {
+    height: 70dvh;
+    padding: 0.5rem;
+
+    :where([data-card-layout="panel"]) & {
+      height: 60dvh;
+      padding-inline: 1.5rem;
+      padding-top: 1.5rem;
+      padding-bottom: 0;
+    }
+  }
+
+  .stage-document-text {
+    padding: 1.25rem;
+
+    :where([data-card-layout="panel"]) & {
+      padding-inline: 1.5rem;
+      padding-top: 1.5rem;
+      padding-bottom: 0.5rem;
+    }
+  }
+}

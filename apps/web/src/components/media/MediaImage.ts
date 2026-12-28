@@ -53,7 +53,7 @@ export const MediaImage = Html.component({
   view: (h, media) => {
     const p = h.props;
     return media.failed || !media.src
-      ? h.span.attr("aria-hidden", "true").class("block h-full w-full")
+      ? h.span.attr("aria-hidden", "true").class("fill-box")
       : h.img
           .attrs({
             alt: p.alt,

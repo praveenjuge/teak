@@ -411,7 +411,7 @@ export const LibraryScreen = Html.component({
     view: (h, { form, formOpen, tagCard, tagsOpen }) => {
       const { i18n, phone, shown, signedIn } = h.reads;
       if (!shown) {
-        return h.div.class("relative");
+        return h.div.class("positioned");
       }
       const t = i18n.t("screens.cards");
       const { body, cardId, cards, folder, revisit, selectedCard } = shown;
@@ -421,7 +421,7 @@ export const LibraryScreen = Html.component({
         cards.find(({ id }) => id === tagCard);
       const open = cardId !== null;
       const layout = phone ? "sheet" : "panel";
-      return h.div.class("relative").children(
+      return h.div.class("positioned").children(
         h.div
           .key("page")
           .attr("hidden", "")

@@ -11,7 +11,7 @@ Read [Architecture](/docs/architecture) first for how the pieces fit and the rul
 
 ## Web app (`apps/web`)
 
-[Effect UI](https://effect.website) on Vite, with Tailwind v4, running as the `teak-frontend` Cloudflare Worker (`vite.config.ts`, `cloudflare.config.ts`; `bun run dev` runs it in workerd, and Workers Builds deploys it with the `cf` CLI). Sign-in is WorkOS AuthKit (`@workos/authkit-session`, `src/server/requestSession.ts`). Nothing under `src` is shared with another workspace.
+[Effect UI](https://effect.website) on Vite, styled with plain CSS, running as the `teak-frontend` Cloudflare Worker (`vite.config.ts`, `cloudflare.config.ts`; `bun run dev` runs it in workerd, and Workers Builds deploys it with the `cf` CLI). Sign-in is WorkOS AuthKit (`@workos/authkit-session`, `src/server/requestSession.ts`). Nothing under `src` is shared with another workspace.
 
 | Folder | What goes there |
 | --- | --- |

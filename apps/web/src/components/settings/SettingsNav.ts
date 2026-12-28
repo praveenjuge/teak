@@ -1,3 +1,4 @@
+import "./settings.css";
 import { SETTINGS_PATHS } from "@teak/shared/web/webRoutes";
 import { Schema } from "effect";
 import * as Component from "effect/ui/Component";
@@ -42,21 +43,21 @@ export const SettingsNav = Html.component({
         dataOf(billing)?.enabled ?? true
       );
       return h.nav.attr("aria-label", t("label")).children(
-        h.ul.class("space-y-0.5").children(
+        h.ul.class("settings-nav").children(
           sections.map(({ href, id }) => {
             const current = active === id;
             const page = link(h, href);
             return h.li.children(
               (current ? page.attr("aria-current", "page") : page)
                 .class(
-                  "flex min-h-8 items-center gap-2.5 rounded-lg px-2 py-1.5 text-sm leading-5 transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring",
+                  "settings-nav-link",
                   current
-                    ? "bg-accent text-foreground font-medium"
-                    : "text-muted-foreground hover:bg-accent/60 hover:text-foreground"
+                    ? "settings-nav-link-current"
+                    : "settings-nav-link-other"
                 )
                 .children(
                   sectionTile(h, id, true),
-                  h.span.class("min-w-0 break-words").children(t(id))
+                  h.span.class("settings-nav-label").children(t(id))
                 )
             );
           })
@@ -79,11 +80,11 @@ export const SettingsHeader = Html.component({
     view: (h) => {
       const { i18n, pathname, scrolled } = h.reads;
       return pageHeader(h, {
-        leading: SidebarToggleButton(h, { props: { class: "-ml-2" } }),
+        leading: SidebarToggleButton(h, { props: { class: "flush-start" } }),
         scrolled,
         title: settingsTitle(h, i18n, pathname, (title) =>
           link(h, SETTINGS_PATHS.account)
-            .class("hover:text-foreground transition-colors")
+            .class("settings-crumb")
             .children(title)
         ),
       });

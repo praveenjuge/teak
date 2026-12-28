@@ -22,6 +22,6 @@ export const ShortcutsDialog = Html.component({
   update: () => null,
   view: (h) =>
     h.div
-      .class("contents")
+      .class("no-box")
       .children(h.reads.overlays.listed && Sheet(h, { props: {} })),
 });

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import ts from "typescript";
 
 // Teak's own screens are styled with named classes in plain CSS: a view says
@@ -9,12 +9,35 @@ import ts from "typescript";
 
 const ROOT = join(import.meta.dir, "../..");
 
-/** Each app's folders already on named classes, as git pathspecs. */
-const APPS: Record<string, { hooks: string[]; views: string[] }> = {
+interface App {
+  /** Set for tests, scripts and code to find, with no style of their own. */
+  hooks: readonly string[];
+  /** The stylesheet every page has, with all it imports. */
+  sheet: string;
+  /** Views still on Tailwind. Take a line out as each one moves. */
+  todo: readonly string[];
+  views: string;
+}
+
+const APPS: Record<string, App> = {
   "apps/extension": {
-    // Set for tests and scripts to find, with no style of their own.
     hooks: ["vadivam"],
-    views: ["apps/extension/entrypoints"],
+    sheet: "apps/extension/style.css",
+    todo: [],
+    views: "apps/extension/entrypoints",
+  },
+  "apps/web": {
+    hooks: [
+      "vadivam",
+      // GitHub's names in Markdown, which notes copied out keep.
+      "contains-task-list",
+      "data-footnote-backref",
+      "footnotes",
+      "task-list-item",
+    ],
+    sheet: "apps/web/src/styles/globals.css",
+    todo: ["apps/web/src/components/text-editor/"],
+    views: "apps/web/src",
   },
 };
 
@@ -28,7 +51,8 @@ const tracked = (...paths: string[]): string[] =>
     .split("\n")
     .filter((path) => path && Bun.file(join(ROOT, path)).size > 0);
 
-const VARIANT = /(?:[a-z@*][\w-]*(?:\[[^\]\s]*\])?(?:\/[\w-]+)?|\[[^\]\s]+\]):/;
+const VARIANT =
+  /(?:hover|focus|focus-within|focus-visible|active|disabled|dark|before|after|placeholder|file|selection|first|last|odd|even|empty|print|sm|md|lg|xl|2xl|(?:group|peer|data|aria|has|not|in|max|min|motion|pointer|supports|nth)-[^\s:]+|@[^\s:]+|\[[&@][^\s]*\]):/;
 const VALUE =
   /(?:\d[\d./]*|px|auto|full|none|screen|min|max|fit|xs|sm|md|lg|[2-9]?xl|start|end|center|between|(?:muted|primary|accent|destructive|card|popover|secondary)(?:-foreground)?|foreground|background|border|input|(?:amber|emerald|red|blue|gray|zinc)-\d+|\[[^\]\s]+\])/;
 /** What a Tailwind utility looks like: `hover:bg-accent`, `px-2.5`, `w-[9rem]`. */
@@ -102,10 +126,27 @@ describe("reading a view", () => {
   });
 });
 
-for (const [app, { hooks, views }] of Object.entries(APPS)) {
+/** The stylesheets a file imports: itself and theirs, for a stylesheet. */
+const sheetsOf = (path: string, app: string): string[] =>
+  [...read(path).matchAll(/@?import "([^"]+\.css)"/g)].flatMap(
+    ([, to = ""]) => {
+      const sheet = to.startsWith("@/")
+        ? join(app, "src", to.slice(2))
+        : join(dirname(path), to);
+      return [sheet, ...(path.endsWith(".css") ? sheetsOf(sheet, app) : [])];
+    }
+  );
+
+const classesIn = (path: string): string[] =>
+  [...read(path).matchAll(/\.([a-z][\w-]*)/gi)].map(([, name = ""]) => name);
+
+for (const [app, { hooks, sheet, todo, views }] of Object.entries(APPS)) {
   describe(app, () => {
-    const files = tracked(...views).filter(
-      (path) => /\.tsx?$/.test(path) && !path.includes("__tests__")
+    const files = tracked(views).filter(
+      (path) =>
+        /\.tsx?$/.test(path) &&
+        !path.includes("__tests__") &&
+        !todo.some((start) => path.startsWith(start))
     );
     const strings = files.map(
       (path) => [path, stringsOf(path, read(path))] as const
@@ -119,23 +160,20 @@ for (const [app, { hooks, views }] of Object.entries(APPS)) {
       ).toEqual([]);
     });
 
-    test("every class it sets is in a stylesheet", () => {
-      const styled = new Set([
+    test("every class a view sets is in a stylesheet it has", () => {
+      const everywhere = new Set([
         ...hooks,
-        ...tracked(app)
-          .filter((path) => path.endsWith(".css"))
-          .flatMap((path) =>
-            [...read(path).matchAll(/\.([a-z][\w-]*)/gi)].map(
-              ([, name]) => name
-            )
-          ),
+        ...sheetsOf(sheet, app)
+          .filter((path) => tracked(path).length > 0)
+          .flatMap(classesIn),
       ]);
       expect(
-        strings.flatMap(([path, { classes }]) =>
-          classes
-            .filter((name) => !styled.has(name))
-            .map((name) => `${path}: ${name}`)
-        )
+        strings.flatMap(([path, { classes }]) => {
+          const own = new Set(sheetsOf(path, app).flatMap(classesIn));
+          return classes
+            .filter((name) => !everywhere.has(name) && !own.has(name))
+            .map((name) => `${path}: ${name}`);
+        })
       ).toEqual([]);
     });
   });

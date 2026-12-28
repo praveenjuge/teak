@@ -1,3 +1,4 @@
+import "./open-card.css";
 import { Effect, Schema } from "effect";
 import * as Command from "effect/ui/Command";
 import * as Component from "effect/ui/Component";
@@ -87,7 +88,7 @@ export const CardTitle = Html.component({
     if (!editable) {
       return h.h2
         .attrs({ dir: "auto", title })
-        .class("line-clamp-3 text-base leading-snug font-semibold break-words")
+        .class("card-title")
         .children(title);
     }
     const field = h.textarea
@@ -99,9 +100,7 @@ export const CardTitle = Html.component({
         placeholder: t("header.titlePlaceholder"),
         rows: "1",
       })
-      .class(
-        "placeholder:text-muted-foreground/60 hover:bg-muted/70 focus-visible:bg-muted/70 -mx-1.5 block field-sizing-content max-h-[calc(3lh+0.5rem)] w-[calc(100%+0.75rem)] resize-none overflow-hidden rounded-md bg-transparent px-1.5 py-1 text-base leading-snug font-semibold transition-colors outline-none focus-visible:max-h-48 focus-visible:overflow-y-auto"
-      )
+      .class("card-title-input")
       .value(titleValue)
       .on("input", ({ value }) =>
         Message.ChangedTitle({ value: value.replace(/\s*\n\s*/g, " ") })
@@ -113,6 +112,6 @@ export const CardTitle = Html.component({
           key === "Enter" && !composing ? Message.PressedEnter() : undefined,
         { preventDefault: true }
       );
-    return h.div.class("group/title relative").children(field);
+    return h.div.class("card-title-frame").children(field);
   },
 });

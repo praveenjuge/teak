@@ -1,3 +1,4 @@
+import "./previews.css";
 import { Effect, Schema } from "effect";
 import * as Component from "effect/ui/Component";
 import * as Html from "effect/ui/html/Html";
@@ -34,7 +35,7 @@ export const imageAltText = (
     .map((value) => value?.trim())
     .find(Boolean) ?? fallback;
 
-export const MEDIA_LOADING_CLASS = "animate-pulse bg-muted";
+export const MEDIA_LOADING_CLASS = "media-loading";
 
 const Loaded = Schema.TaggedStruct("Loaded", {});
 const Failed = Schema.TaggedStruct("Failed", {});
@@ -120,7 +121,7 @@ export const ImagePreview = Html.component({
   view: (h, { enlarged, loaded, media, size }) => {
     const p = h.props;
     if (!media.src || media.failed) {
-      return h.p.class("text-muted-foreground text-sm").children(p.unavailable);
+      return h.p.class("note").children(p.unavailable);
     }
     // A new picture is a new element, so its load is checked again.
     const image = h.img
@@ -135,12 +136,11 @@ export const ImagePreview = Html.component({
         "data-loading": loaded ? undefined : "true",
       })
       .class(
-        "relative block h-auto rounded-md object-contain shadow-sm",
-        p.tall ? "w-full" : "max-h-[60dvh] max-w-full",
+        "image-preview-image",
+        p.tall ? "full-width" : "image-preview-fit",
         // Its room is kept while it loads, so what is under it doesn't move.
-        !(p.tall || loaded) &&
-          "w-[min(var(--image-width),60dvh*var(--image-ratio))]",
-        !p.tall && loaded && "w-auto"
+        !(p.tall || loaded) && "image-preview-sized",
+        !p.tall && loaded && "auto-width"
       )
       .style({
         "--image-ratio": String(p.height > 0 ? p.width / p.height : 1),
@@ -153,16 +153,14 @@ export const ImagePreview = Html.component({
       size && lightboxFit(size, Math.max(size.width, p.width) * LARGEST_ZOOM);
     return h.div
       .class(
-        "relative flex w-full justify-center",
-        p.tall
-          ? "min-h-full max-w-3xl items-start self-start"
-          : "h-full items-center"
+        "image-preview",
+        p.tall ? "image-preview-panel" : "image-preview-sheet"
       )
       .children(
         !loaded &&
           h.div
             .attrs({ "aria-hidden": "true", "data-slot": "media-loading" })
-            .class("absolute inset-0 rounded-md", MEDIA_LOADING_CLASS),
+            .class("image-preview-loading", MEDIA_LOADING_CLASS),
         h.button
           .key("enlarge")
           .attrs({
@@ -170,10 +168,7 @@ export const ImagePreview = Html.component({
             "aria-haspopup": "dialog",
             type: "button",
           })
-          .class(
-            "focus-visible:ring-ring relative block max-w-full min-w-0 cursor-zoom-in rounded-md outline-none focus-visible:ring-2",
-            p.tall && "w-full"
-          )
+          .class("image-preview-zoom", p.tall && "full-width")
           .on("click", Clicked.make({ id: h.id("image") }))
           .children(image),
         fit &&
@@ -190,7 +185,7 @@ export const ImagePreview = Html.component({
                 .key(media.src)
                 .attrs({ alt: p.alt, src: media.src })
                 // A see-through picture needs its page under it.
-                .class("bg-background block cursor-zoom-out", fit.class)
+                .class("image-preview-full", fit.class)
                 .style(fit.style)
                 .on("click", Closed.make({})),
             ]

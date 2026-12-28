@@ -93,11 +93,6 @@ export function smartQueryProps(
     inline,
     label: t("label", { query }),
     query,
-    className: cn(
-      inline
-        ? "flex min-w-0 flex-nowrap gap-1 overflow-hidden"
-        : "flex max-h-[3.375rem] flex-wrap gap-1.5 overflow-hidden",
-      className
-    ),
+    className: cn(inline ? "smart-query-inline" : "smart-query", className),
   };
 }

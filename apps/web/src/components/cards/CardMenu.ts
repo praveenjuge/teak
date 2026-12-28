@@ -123,70 +123,56 @@ export const CardMenu = Html.component({
         Settled: () => undefined,
       },
       view: (m) =>
-        m
-          .positioner(
-            h.div.class("m-0 overflow-visible border-0 bg-transparent p-0")
-          )
-          .children(
-            m
-              .popup(
-                h.div
-                  .attrs({
-                    "data-slot": `${slot}-content`,
-                    "aria-label": p.label,
-                  })
-                  .class(
-                    "bg-popover text-popover-foreground max-h-(--available-height) w-48 origin-(--transform-origin) overflow-x-hidden overflow-y-auto rounded-xl border p-1 shadow-md outline-none"
-                  )
-              )
-              .children(
-                p.entries.map((entry) => {
-                  if ("separator" in entry) {
-                    return m.separator(
-                      h.div
-                        .class("bg-border -mx-1 my-1 h-px")
-                        .key(entry.separator)
-                    );
-                  }
-                  return m
-                    .item({
-                      value: entry.id,
-                      element: h.div
-                        .attrs({
-                          "data-slot": `${slot}-item`,
-                          "aria-keyshortcuts": entry.shortcut?.keys,
-                          "data-variant": entry.destructive
-                            ? "destructive"
-                            : "default",
-                        })
-                        .class(
-                          "relative flex cursor-default select-none items-center gap-2 rounded-md px-2 py-1.5 text-sm outline-hidden data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0",
-                          entry.destructive
-                            ? "text-destructive data-highlighted:bg-destructive/10 dark:data-highlighted:bg-destructive/20"
-                            : "data-highlighted:bg-accent data-highlighted:text-accent-foreground"
-                        ),
-                    })
-                    .children(
-                      Icon(h, icons[entry.icon], {
-                        class:
-                          entry.iconClassName ??
-                          (entry.destructive
-                            ? "text-destructive"
-                            : "text-muted-foreground"),
-                      }),
-                      entry.label,
-                      entry.shortcut &&
-                        h.span
-                          .attr("aria-hidden", "true")
-                          .class(
-                            "text-muted-foreground ml-auto text-xs tracking-widest pointer-coarse:hidden"
-                          )
-                          .children(entry.shortcut.label)
-                    );
+        m.positioner(h.div.class("positioner")).children(
+          m
+            .popup(
+              h.div
+                .attrs({
+                  "data-slot": `${slot}-content`,
+                  "aria-label": p.label,
                 })
-              )
-          ),
+                .class("menu popup-scroll card-menu")
+            )
+            .children(
+              p.entries.map((entry) => {
+                if ("separator" in entry) {
+                  return m.separator(
+                    h.div.class("menu-separator").key(entry.separator)
+                  );
+                }
+                return m
+                  .item({
+                    value: entry.id,
+                    element: h.div
+                      .attrs({
+                        "data-slot": `${slot}-item`,
+                        "aria-keyshortcuts": entry.shortcut?.keys,
+                        "data-variant": entry.destructive
+                          ? "destructive"
+                          : "default",
+                      })
+                      .class(
+                        "menu-item menu-item-md",
+                        entry.destructive ? "menu-item-danger" : "highlightable"
+                      ),
+                  })
+                  .children(
+                    Icon(h, icons[entry.icon], {
+                      class:
+                        entry.iconClassName ??
+                        (entry.destructive ? "danger" : "muted"),
+                    }),
+                    entry.label,
+                    entry.shortcut &&
+                      h.span
+                        .attr("aria-hidden", "true")
+                        .class("menu-shortcut-fine")
+                        .children(entry.shortcut.label)
+                  );
+              })
+            )
+        ),
     });
-    return h.div.class("contents").onMount(runShortcuts()).children(menu);
+    return h.div.class("no-box").onMount(runShortcuts()).children(menu);
   },
 });

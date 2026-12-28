@@ -26,8 +26,7 @@ import { HANDLE, ITEM, LIST, StripReport, TrackStrip } from "./stripTracker";
 
 const HELP_ID = "pinned-strip-help";
 const TITLE_ID = "pinned-strip-title";
-const ITEM_CLASS =
-  "relative w-48 shrink-0 cursor-grab touch-pan-x snap-start sm:w-56 [--card-tile-height:10.5rem] [&_[data-card-footer]]:hidden [&:has(~[data-dragging])]:translate-x-1.5 [[data-dragging]~&]:-translate-x-1.5 data-dragging:z-30 data-dragging:cursor-grabbing data-dragging:opacity-80 data-dragging:[translate:var(--sortable-drag-x)_var(--sortable-drag-y)]";
+const ITEM_CLASS = "pinned-item";
 const ACTIONS: CardActionId[] = [...STRIP_CARD_ACTIONS];
 
 export const PinnedStripEvent = UiSchema.TaggedEnum({
@@ -173,7 +172,7 @@ export const PinnedStrip = Html.component({
     view: (h, { asked, asking, moved, sortable }) => {
       const { cards, openId } = h.props;
       if (cards.length === 0) {
-        return h.div.class("contents").children();
+        return h.div.class("no-box").children();
       }
       const t = h.reads.i18n.t("pinned.strip");
       const askedCard = cards.find(({ id }) => id === asked?.cardId);
@@ -204,17 +203,13 @@ export const PinnedStrip = Html.component({
             sortable &&
               h.span
                 .attrs({ "aria-hidden": "true", [HANDLE]: "" })
-                .class(
-                  "bg-background/90 text-muted-foreground absolute bottom-1 left-1 z-10 hidden size-9 touch-none items-center justify-center rounded-full shadow-xs [@media(any-pointer:coarse)]:flex"
-                )
-                .children(Icon(h, GripVertical, { class: "size-4" }))
+                .class("pinned-grip")
+                .children(Icon(h, GripVertical, { class: "icon-md" }))
           );
 
       return h.section
         .attr("aria-labelledby", TITLE_ID)
-        .class(
-          "bg-muted/50 relative mt-3 mb-6 rounded-2xl px-4 pt-2 pb-0 sm:px-5 sm:pt-3 sm:pb-1 [&_[data-pin-mark]]:hidden"
-        )
+        .class("pinned")
         .onMount(
           GridKeys({
             addToFolder: false,
@@ -228,11 +223,12 @@ export const PinnedStrip = Html.component({
         .children(
           h.span
             .attrs({ "aria-hidden": "true", "data-pinned-badge": "" })
-            .class(
-              "bg-background text-muted-foreground absolute -top-3 left-3 flex size-6 items-center justify-center rounded-full border shadow-xs sm:left-4"
-            )
-            .children(Icon(h, Pin, { class: "size-3" })),
-          h.h2.attr("id", TITLE_ID).class("sr-only").children(t("title")),
+            .class("pinned-mark")
+            .children(Icon(h, Pin, { class: "icon-xs" })),
+          h.h2
+            .attr("id", TITLE_ID)
+            .class("visually-hidden")
+            .children(t("title")),
           h.ul
             .attrs({
               "aria-describedby": HELP_ID,
@@ -241,17 +237,20 @@ export const PinnedStrip = Html.component({
               "data-sortable": sortable ? "" : undefined,
               [LIST]: "pinned",
             })
-            .class("-mx-1 flex snap-x gap-3 overflow-x-auto px-1 pt-1 pb-3")
+            .class("pinned-list")
             .onMount(
               TrackStrip({ ids: cards.map(({ id }) => id as string) }).pipe(
                 Mount.map((report) => report)
               )
             )
             .children(cards.map(slot)),
-          h.p.attr("id", HELP_ID).class("sr-only").children(t("instructions")),
+          h.p
+            .attr("id", HELP_ID)
+            .class("visually-hidden")
+            .children(t("instructions")),
           h.p
             .attrs({ "aria-live": "polite", role: "status" })
-            .class("sr-only")
+            .class("visually-hidden")
             .children(moved ? t("moved", moved) : ""),
           asking &&
             askedCard &&

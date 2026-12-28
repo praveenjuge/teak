@@ -1,3 +1,4 @@
+import "./shortcuts.css";
 import { Schema } from "effect";
 import * as Component from "effect/ui/Component";
 import * as Html from "effect/ui/html/Html";
@@ -43,32 +44,28 @@ type H = Html.H<typeof Message.Type>;
 
 function shortcut(h: H, row: Row, then: string) {
   const keys = row.keys.flatMap((key, i) => {
-    const cap = kbd(
-      h,
-      key,
-      row.syntax ? "font-mono tracking-normal" : undefined
-    );
+    const cap = kbd(h, key, row.syntax ? "shortcuts-key" : undefined);
     return row.sequence && i > 0
       ? [
-          h.span
-            .attr("aria-hidden", "true")
-            .class("text-muted-foreground text-xs")
-            .children(then),
+          h.span.attr("aria-hidden", "true").class("fine-print").children(then),
           cap,
         ]
       : [cap];
   });
   return h.div
-    .class("flex h-7 items-center justify-between gap-3")
+    .class("shortcuts-row")
     .children(
-      h.dt.class("min-w-0 truncate text-[13px]").children(row.label),
+      h.dt.class("shortcuts-name").children(row.label),
       h.dd
-        .class("shrink-0")
+        .class("no-shrink")
         .children(
           h.span
             .attr("data-slot", "kbd-group")
-            .class("inline-flex items-center gap-1")
-            .children(h.span.class("sr-only").children(row.accessible), keys)
+            .class("inline-row")
+            .children(
+              h.span.class("visually-hidden").children(row.accessible),
+              keys
+            )
         )
     );
 }
@@ -79,9 +76,7 @@ function section(h: H, group: Group, i: number, then: string) {
     .attr("aria-labelledby", id)
     .children(
       h.h3
-        .class(
-          "bg-background text-muted-foreground sticky top-0 z-10 pt-3 pb-1 text-xs font-medium"
-        )
+        .class("shortcuts-section-title")
         .attr("id", id)
         .children(group.title),
       h.dl.children(group.rows.map((row) => shortcut(h, row, then)))
@@ -131,27 +126,23 @@ export const ShortcutsSheet = Html.component({
         view: (d) => {
           const portal = d.portal(h.div);
           if (!portal) {
-            return h.div.class("contents").children();
+            return h.div.class("no-box").children();
           }
           const backdrop = d
             .backdrop(
               h.div
                 .attr("data-slot", "dialog-overlay")
-                .class(dialogBackdrop, "bg-black/50 dark:bg-black/80")
+                .class(dialogBackdrop, "backdrop-dark")
             )
             ?.children();
           const header = h.div
-            .class("flex flex-col gap-1 border-b px-5 pt-5 pb-3 text-left")
+            .class("shortcuts-header")
             .children(
-              d
-                .title(h.h2.class("pr-8 text-base font-semibold"))
-                .children(t("title")),
-              d
-                .description(h.p.class("text-muted-foreground text-xs"))
-                .children(t("description"))
+              d.title(h.h2.class("shortcuts-title")).children(t("title")),
+              d.description(h.p.class("fine-print")).children(t("description"))
             );
           const rows = h.div
-            .class("min-h-0 overflow-y-auto px-5 pb-3")
+            .class("shortcuts-list")
             .children(
               groups.map((group, i) => section(h, group, i, t("then")))
             );
@@ -162,11 +153,9 @@ export const ShortcutsSheet = Html.component({
                   "aria-label": i18n.t("ui")("close"),
                   "data-slot": "dialog-close",
                 })
-                .class(
-                  "text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-ring absolute top-3 right-3 flex size-7 items-center justify-center rounded-md transition-colors focus-visible:ring-2 focus-visible:outline-hidden"
-                )
+                .class("dialog-close")
             )
-            .children(Icon(h, X, { class: "size-4" }));
+            .children(Icon(h, X, { class: "icon-md" }));
           const popup = d
             .popup(
               h.div
@@ -174,14 +163,11 @@ export const ShortcutsSheet = Html.component({
                   [SHORTCUTS_DIALOG_ATTRIBUTE]: "",
                   "data-slot": "dialog-content",
                 })
-                .class(
-                  dialogPopup,
-                  "flex max-h-[calc(100dvh-4rem)] flex-col overflow-hidden sm:max-w-sm"
-                )
+                .class(dialogPopup, "shortcuts-dialog")
             )
             .children(header, rows, close);
           return h.div
-            .class("contents")
+            .class("no-box")
             .children(
               portal.children(
                 backdrop,

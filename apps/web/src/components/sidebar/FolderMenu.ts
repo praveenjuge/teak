@@ -17,13 +17,10 @@ import { sidebarMenuActionClass } from "@/components/ui/sidebarStyles";
 import { FOLDER_DOT_CLASSES, folderColorLabel } from "@/lib/folders";
 import { I18n } from "@/lib/i18n";
 
-const popup =
-  "bg-popover text-popover-foreground max-h-(--available-height) origin-(--transform-origin) overflow-x-hidden overflow-y-auto rounded-xl border p-1 shadow-md outline-none transition-[opacity,scale] duration-150 data-starting-style:scale-95 data-starting-style:opacity-0 data-ending-style:scale-95 data-ending-style:opacity-0";
-const positioner = "m-0 overflow-visible border-0 bg-transparent p-0";
-const row =
-  "relative flex cursor-default select-none items-center gap-2 rounded-md py-1.5 pr-2 text-sm outline-hidden [&_svg]:size-4 [&_svg]:shrink-0";
-const normal =
-  "data-highlighted:bg-accent data-highlighted:text-accent-foreground [&_svg]:text-muted-foreground";
+const popup = "menu popup-motion popup-scroll";
+const positioner = "positioner";
+const row = "menu-item folder-menu-item";
+const normal = "highlightable menu-item-plain";
 const Color = Schema.NullOr(Schema.Literals(FOLDER_COLORS));
 const Picked = {
   Toggled: { open: Schema.Boolean },
@@ -121,48 +118,44 @@ export const FolderMenu = Html.component({
             },
           },
           view: (c) =>
-            h.div.class("contents").children(
+            h.div.class("no-box").children(
               m
                 .item({
                   element: c.submenuTrigger(
-                    h.div.class(row, normal, "pl-2 data-popup-open:bg-accent")
+                    h.div.class(row, normal, "folder-menu-color")
                   ),
                   value: "color",
                 })
                 .children(
                   Icon(h, Palette),
                   color,
-                  Icon(h, ChevronRight, { class: "ml-auto" })
+                  Icon(h, ChevronRight, { class: "push-end" })
                 ),
               c.positioner(h.div.class(positioner)).children(
-                c.popup(h.div.class(popup, "w-40")).children(
+                c.popup(h.div.class(popup, "width-40")).children(
                   c.radioGroup(h.div).children(
                     swatches.map(({ color: swatch, label, value }) =>
                       c
                         .radioItem({
-                          element: h.div.class(row, normal, "pl-8"),
+                          element: h.div.class(row, normal, "menu-item-inset"),
                           value,
                         })
                         .children(
                           c
                             .radioItemIndicator({
-                              element: h.span.class(
-                                "absolute left-2 flex size-3.5 items-center justify-center"
-                              ),
+                              element: h.span.class("folder-menu-color-check"),
                               value,
                             })
                             ?.children(
                               Icon(h, Circle, {
-                                class: "size-2 fill-current",
+                                class: "icon-dot",
                               })
                             ),
                           h.span
                             .attr("aria-hidden", "true")
                             .class(
-                              "inline-block size-2.5 shrink-0 rounded-full",
-                              swatch
-                                ? FOLDER_DOT_CLASSES[swatch]
-                                : "border-muted-foreground/50 border-[1.5px]"
+                              "dot",
+                              swatch ? FOLDER_DOT_CLASSES[swatch] : "dot-empty"
                             ),
                           label
                         )
@@ -172,7 +165,7 @@ export const FolderMenu = Html.component({
               )
             ),
         });
-        return h.div.class("contents").children(
+        return h.div.class("no-box").children(
           m
             .trigger({
               element: h.button
@@ -189,31 +182,28 @@ export const FolderMenu = Html.component({
             m
               .popup(
                 h.div
-                  .class(popup, "w-48")
+                  .class(popup, "folder-menu-width")
                   .attr("data-slot", "dropdown-menu-content")
               )
               .children(
                 m
                   .item({
-                    element: h.div.class(row, normal, "pl-2"),
+                    element: h.div.class(row, normal, "menu-item-flush"),
                     value: "edit",
                   })
                   .children(Icon(h, Pencil), edit),
                 search &&
                   m
                     .item({
-                      element: h.div.class(row, normal, "pl-2"),
+                      element: h.div.class(row, normal, "menu-item-flush"),
                       value: "search",
                     })
                     .children(Icon(h, FolderSearch), search),
                 colors,
-                m.separator(h.div.class("bg-border -mx-1 my-1 h-px")),
+                m.separator(h.div.class("menu-separator")),
                 m
                   .item({
-                    element: h.div.class(
-                      row,
-                      "text-destructive pl-2 data-highlighted:bg-destructive/10 dark:data-highlighted:bg-destructive/20"
-                    ),
+                    element: h.div.class(row, "folder-menu-delete"),
                     value: "delete",
                   })
                   .children(Icon(h, Trash), remove)

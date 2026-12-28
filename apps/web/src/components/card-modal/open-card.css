@@ -1,0 +1,1245 @@
+@layer components {
+  .card-actions-trigger-open {
+    background-color: var(--muted);
+    color: var(--foreground);
+  }
+
+  .card-actions-tip {
+    width: fit-content;
+    border-radius: var(--radius-md);
+    background-color: var(--foreground);
+    padding: 0.375rem 0.75rem;
+    font-size: 0.75rem;
+    line-height: var(--leading-xs);
+    text-wrap: balance;
+    color: var(--background);
+  }
+
+  .card-actions-menu {
+    max-height: var(--available-height);
+    width: 15rem;
+    overflow-y: auto;
+  }
+
+  .card-actions-facts {
+    margin-top: 0.25rem;
+    border-top-width: 1px;
+    padding-inline: 0.5rem;
+    padding-top: 0.5rem;
+    padding-bottom: 0.375rem;
+    font-size: 0.75rem;
+    line-height: var(--leading-xs);
+    font-weight: 400;
+    color: var(--muted-foreground);
+  }
+
+  .card-actions-key {
+    font-family: var(--font-sans);
+  }
+
+  .card-header-icon {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--radius-full);
+    transition: var(--transition-colors);
+    width: 2rem;
+    height: 2rem;
+    color: var(--muted-foreground);
+
+    @media (hover: hover) {
+      &:hover {
+        color: var(--foreground);
+        background-color: var(--muted);
+      }
+    }
+
+    &:focus-visible {
+      box-shadow: 0 0 0 2px var(--focus-ring);
+      outline-style: none;
+    }
+
+    &[data-popup-open] {
+      background-color: var(--muted);
+      color: var(--foreground);
+    }
+
+    &:disabled {
+      pointer-events: none;
+      opacity: 0.35;
+    }
+
+    & svg {
+      width: 1rem;
+      height: 1rem;
+    }
+  }
+
+  .card-primary-compact {
+    height: 2rem;
+    border-radius: var(--radius-full);
+    background-color: var(--foreground);
+    padding-inline: 0.875rem;
+    color: var(--background);
+
+    @media (hover: hover) {
+      &:hover {
+        background-color: color-mix(
+          in oklab,
+          var(--foreground) 85%,
+          transparent
+        );
+      }
+    }
+
+    :where([data-card-layout="panel"]) & {
+      margin-left: 0.375rem;
+    }
+  }
+
+  .card-primary-full {
+    height: 2.25rem;
+    width: 100%;
+    border-radius: var(--radius-full);
+    background-color: var(--foreground);
+    color: var(--background);
+
+    @media (hover: hover) {
+      &:hover {
+        background-color: color-mix(
+          in oklab,
+          var(--foreground) 85%,
+          transparent
+        );
+      }
+    }
+  }
+
+  .card-primary-quiet {
+    height: 2rem;
+    width: 100%;
+    border-radius: var(--radius-full);
+  }
+
+  .card-primary-on {
+    color: var(--primary-text);
+  }
+
+  .card-trash-note {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+    font-size: 0.875rem;
+    line-height: var(--leading-sm);
+    color: var(--muted-foreground);
+  }
+
+  .card-trash-delete {
+    height: 2rem;
+    width: 100%;
+    border-radius: var(--radius-full);
+    color: var(--destructive);
+
+    @media (hover: hover) {
+      &:hover {
+        background-color: color-mix(
+          in oklab,
+          var(--destructive) 10%,
+          transparent
+        );
+        color: var(--destructive);
+      }
+    }
+  }
+
+  .page-archive-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    color: var(--muted-foreground);
+  }
+
+  .page-archive-loading {
+    height: 0.75rem;
+    width: 3rem;
+    animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+    background-color: var(--accent);
+    border-radius: var(--radius-md);
+  }
+
+  .page-archive-info {
+    display: flex;
+    width: 1.25rem;
+    height: 1.25rem;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--radius-sm);
+    color: var(--muted-foreground);
+
+    @media (hover: hover) {
+      &:hover {
+        color: var(--foreground);
+      }
+    }
+
+    &:focus-visible {
+      box-shadow: 0 0 0 2px var(--focus-ring);
+      outline-style: none;
+    }
+
+    & svg {
+      width: 0.875rem;
+      height: 0.875rem;
+    }
+  }
+
+  .page-archive-tip {
+    width: fit-content;
+    max-width: 16rem;
+    border-radius: var(--radius-md);
+    background-color: var(--foreground);
+    padding: 0.375rem 0.75rem;
+    text-align: left;
+    font-size: 0.75rem;
+    line-height: var(--leading-xs);
+    text-wrap: balance;
+    white-space: normal;
+    color: var(--background);
+  }
+
+  .page-archive-tip-arrow {
+    width: 0.625rem;
+    height: 0.625rem;
+    rotate: 45deg;
+    border-radius: 2px;
+    background-color: var(--foreground);
+
+    &[data-side="bottom"] {
+      top: -0.25rem;
+    }
+
+    &[data-side="left"] {
+      right: -0.25rem;
+    }
+
+    &[data-side="right"] {
+      left: -0.25rem;
+    }
+
+    &[data-side="top"] {
+      bottom: -0.25rem;
+    }
+  }
+
+  .page-archive-value {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    color: var(--muted-foreground);
+  }
+
+  .page-archive-tip-positioner {
+    overflow: visible;
+    border-width: 0;
+    background-color: transparent;
+    padding: 0;
+  }
+
+  .page-archive-row {
+    display: flex;
+    min-height: 1.75rem;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+
+  .page-archive-detail {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  .card-tag-remove {
+    display: flex;
+    width: 1rem;
+    height: 1rem;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--radius-sm);
+    color: var(--muted-foreground);
+
+    @media (hover: hover) {
+      &:hover {
+        background-color: color-mix(
+          in oklab,
+          var(--foreground) 10%,
+          transparent
+        );
+        color: var(--foreground);
+      }
+    }
+
+    & svg {
+      width: 0.75rem;
+      height: 0.75rem;
+    }
+
+    @media (pointer: fine) {
+      position: absolute;
+      top: -0.375rem;
+      right: -0.375rem;
+      border-radius: var(--radius-full);
+      background-color: var(--foreground);
+      color: var(--background);
+      opacity: 0;
+      box-shadow:
+        0 1px 3px 0 rgb(0 0 0 / 0.1),
+        0 1px 2px -1px rgb(0 0 0 / 0.1);
+      transition: opacity 150ms var(--ease);
+
+      @media (hover: hover) {
+        :where(.card-tag, .card-tag-suggested):hover & {
+          opacity: 1;
+        }
+
+        &:hover {
+          background-color: var(--foreground);
+          color: var(--background);
+        }
+      }
+
+      &:focus-visible {
+        opacity: 1;
+      }
+
+      & svg {
+        width: 0.625rem;
+        height: 0.625rem;
+      }
+    }
+  }
+
+  .card-tag {
+    position: relative;
+    display: inline-flex;
+    height: 1.5rem;
+    max-width: 100%;
+    align-items: center;
+    gap: 0.125rem;
+    border-radius: var(--radius-md);
+    background-color: var(--secondary);
+    padding-right: 0.25rem;
+    padding-left: 0.5rem;
+    font-size: 0.875rem;
+    line-height: var(--leading-sm);
+    color: var(--secondary-foreground);
+
+    @media (pointer: fine) {
+      padding-right: 0.5rem;
+    }
+  }
+
+  .card-tag-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+
+    @media (hover: hover) {
+      &:hover {
+        text-decoration-line: underline;
+        text-underline-offset: 2px;
+      }
+    }
+  }
+
+  .card-tag-suggested {
+    position: relative;
+    display: inline-flex;
+    height: 1.5rem;
+    max-width: 100%;
+    align-items: center;
+    gap: 0.25rem;
+    border-radius: var(--radius-md);
+    padding-right: 0.25rem;
+    padding-left: 0.375rem;
+    font-size: 0.875rem;
+    line-height: var(--leading-sm);
+    color: var(--muted-foreground);
+    outline-width: 1px;
+    outline-offset: -1px;
+    outline-color: var(--border);
+    outline-style: dashed;
+
+    @media (pointer: fine) {
+      padding-right: 0.5rem;
+    }
+  }
+
+  .card-tag-suggested-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+
+    @media (hover: hover) {
+      &:hover {
+        color: var(--foreground);
+        text-decoration-line: underline;
+        text-underline-offset: 2px;
+      }
+    }
+  }
+
+  .card-tag-suggested-add {
+    display: inline-flex;
+    min-width: 0;
+    align-items: center;
+    gap: 0.25rem;
+
+    @media (hover: hover) {
+      &:hover {
+        color: var(--foreground);
+      }
+    }
+  }
+
+  .card-tag-field {
+    display: flex;
+    min-width: 6rem;
+    flex: 1;
+    align-items: center;
+    gap: 0.25rem;
+  }
+
+  .card-tag-input {
+    height: 1.5rem;
+    min-width: 0;
+    flex: 1;
+    border-radius: var(--radius-md);
+    background-color: transparent;
+    padding-inline: 0.375rem;
+    font-size: 0.875rem;
+    line-height: var(--leading-sm);
+    outline-style: none;
+
+    &::placeholder {
+      color: color-mix(in oklab, var(--muted-foreground) 60%, transparent);
+    }
+
+    &:focus-visible {
+      background-color: var(--background);
+      box-shadow: 0 0 0 1px var(--focus-ring);
+    }
+
+    &[aria-invalid="true"]:not(:focus-visible) {
+      box-shadow: 0 0 0 1px
+        color-mix(in oklab, var(--destructive) 60%, transparent);
+    }
+  }
+
+  .card-tag-keys {
+    pointer-events: none;
+
+    :where(.card-tag-input):focus ~ & {
+      display: none;
+    }
+
+    @media (width < 40rem) {
+      display: none;
+    }
+  }
+
+  .card-tags {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem;
+  }
+
+  .card-tags-error {
+    margin-top: 0.375rem;
+    font-size: 0.75rem;
+    line-height: var(--leading-xs);
+    color: var(--destructive);
+  }
+
+  .highlight-quote {
+    overflow: hidden;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    border-left-width: 2px;
+    border-color: var(--highlight-active);
+    padding-left: 0.75rem;
+    font-size: 0.875rem;
+    line-height: 1.625;
+  }
+
+  .highlight-list-note {
+    margin-top: 0.25rem;
+    overflow: hidden;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    padding-left: 0.875rem;
+    font-size: 13px;
+    white-space: pre-line;
+    color: var(--muted-foreground);
+  }
+
+  .highlight-passage-button {
+    display: flex;
+    width: 100%;
+    min-width: 0;
+    flex-direction: column;
+    border-radius: var(--radius-md);
+    padding-block: 0.375rem;
+    padding-right: 1.75rem;
+    padding-left: 0.25rem;
+    text-align: left;
+    transition: var(--transition-colors);
+
+    @media (hover: hover) {
+      &:hover {
+        background-color: color-mix(
+          in oklab,
+          var(--foreground) 5%,
+          transparent
+        );
+      }
+    }
+
+    &:focus-visible {
+      box-shadow: 0 0 0 2px var(--focus-ring);
+      outline-style: none;
+    }
+
+    &:disabled {
+      pointer-events: none;
+    }
+  }
+
+  .highlight-passage {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    padding-block: 0.375rem;
+    padding-right: 1.75rem;
+    padding-left: 0.25rem;
+  }
+
+  .highlight-list-hint {
+    margin-top: 0.25rem;
+    padding-left: 0.875rem;
+    font-size: 0.75rem;
+    line-height: var(--leading-xs);
+    color: var(--muted-foreground);
+  }
+
+  .highlight-list {
+    margin-inline: -0.25rem;
+
+    :where(& > :not(:last-child)) {
+      margin-block-end: 0.25rem;
+    }
+  }
+
+  .highlight-item {
+    position: relative;
+  }
+
+  .highlight-item-remove {
+    position: absolute;
+    top: 0.25rem;
+    right: 0;
+    display: flex;
+    width: 1.5rem;
+    height: 1.5rem;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--radius-md);
+    color: var(--muted-foreground);
+    opacity: 0;
+    transition: opacity 150ms var(--ease);
+
+    :where(.highlight-item):focus-within & {
+      opacity: 1;
+    }
+
+    @media (hover: hover) {
+      :where(.highlight-item):hover & {
+        opacity: 1;
+      }
+
+      &:hover {
+        background-color: color-mix(
+          in oklab,
+          var(--foreground) 10%,
+          transparent
+        );
+        color: var(--foreground);
+      }
+    }
+
+    &:focus-visible {
+      opacity: 1;
+      box-shadow: 0 0 0 2px var(--focus-ring);
+      outline-style: none;
+    }
+
+    &[data-popup-open] {
+      opacity: 1;
+    }
+
+    @media (pointer: coarse) {
+      opacity: 1;
+    }
+
+    & svg {
+      width: 0.875rem;
+      height: 0.875rem;
+    }
+  }
+
+  .highlight-remove-choice {
+    border-radius: var(--radius-md);
+    padding: 0.375rem 0.5rem;
+  }
+
+  .card-phone-header {
+    display: flex;
+    height: 3rem;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 0.5rem;
+    border-bottom-width: 1px;
+    padding-right: 0.5rem;
+    padding-left: 1rem;
+  }
+
+  .card-phone-title {
+    min-width: 0;
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 0.75rem;
+    line-height: var(--leading-xs);
+  }
+
+  .card-phone-bar {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 0.25rem;
+    border-top-width: 1px;
+    background-color: var(--background);
+    padding-inline: 0.5rem;
+    padding-top: 0.5rem;
+    padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+  }
+
+  .card-panel-bar {
+    position: relative;
+    z-index: 20;
+    display: flex;
+    height: 3.25rem;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 0.25rem;
+    border-bottom-width: 1px;
+    border-color: color-mix(in oklab, var(--border) 60%, transparent);
+    background-color: var(--background);
+    padding-inline: 0.75rem;
+    padding-top: 1px;
+  }
+
+  .card-row-button {
+    display: inline-flex;
+    height: 1.5rem;
+    align-items: center;
+    gap: 0.25rem;
+    border-radius: var(--radius-md);
+    padding-inline: 0.375rem;
+    color: var(--muted-foreground);
+    transition: var(--transition-colors);
+
+    &:last-child {
+      margin-right: -0.375rem;
+    }
+
+    @media (hover: hover) {
+      &:hover {
+        background-color: color-mix(
+          in oklab,
+          var(--foreground) 5%,
+          transparent
+        );
+        color: var(--foreground);
+      }
+    }
+
+    &:focus-visible {
+      box-shadow: 0 0 0 2px var(--focus-ring);
+      outline-style: none;
+    }
+
+    &:disabled {
+      pointer-events: none;
+      opacity: 0.5;
+    }
+
+    & svg {
+      width: 0.875rem;
+      height: 0.875rem;
+    }
+  }
+
+  .card-section-header {
+    display: flex;
+    height: 1.25rem;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+
+  .card-section-title {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    font-size: 0.75rem;
+    line-height: var(--leading-xs);
+    font-weight: 500;
+    color: var(--muted-foreground);
+  }
+
+  .card-row-value {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    text-align: right;
+  }
+
+  .card-notes {
+    margin-inline: -0.5rem;
+    display: block;
+    field-sizing: content;
+    max-height: 18rem;
+    min-height: 2.25rem;
+    width: calc(100% + 1rem);
+    resize: none;
+    border-radius: var(--radius-md);
+    background-color: transparent;
+    padding: 0.25rem 0.5rem;
+    font-size: 0.875rem;
+    line-height: 1.625;
+    transition: var(--transition-colors);
+    outline-style: none;
+
+    &::placeholder {
+      color: color-mix(in oklab, var(--muted-foreground) 60%, transparent);
+    }
+
+    @media (hover: hover) {
+      &:hover {
+        background-color: color-mix(
+          in oklab,
+          var(--foreground) 3%,
+          transparent
+        );
+      }
+    }
+
+    &:focus-visible {
+      background-color: var(--background);
+      box-shadow: 0 0 0 1px var(--focus-ring);
+    }
+  }
+
+  .card-notes-keys {
+    pointer-events: none;
+    position: absolute;
+    top: 0.5rem;
+    right: 0;
+
+    :where(.card-notes):focus ~ & {
+      display: none;
+    }
+
+    @media (width < 40rem) {
+      display: none;
+    }
+  }
+
+  .card-folder-button {
+    display: inline-flex;
+    height: 1.5rem;
+    max-width: 100%;
+    align-items: center;
+    gap: 0.375rem;
+    border-radius: var(--radius-md);
+    padding-inline: 0.5rem;
+    font-size: 0.875rem;
+    line-height: var(--leading-sm);
+    box-shadow: inset 0 0 0 1px var(--border);
+
+    @media (hover: hover) {
+      &:hover {
+        background-color: color-mix(
+          in oklab,
+          var(--foreground) 5%,
+          transparent
+        );
+      }
+    }
+
+    &:disabled {
+      pointer-events: none;
+    }
+
+    &:focus-visible {
+      box-shadow: inset 0 0 0 1px var(--focus-ring);
+    }
+  }
+
+  .card-folder-dots {
+    display: flex;
+    flex-shrink: 0;
+
+    :where(& > :not(:last-child)) {
+      margin-inline-end: -0.125rem;
+    }
+  }
+
+  .card-folder-dot {
+    display: inline-block;
+    width: 0.625rem;
+    height: 0.625rem;
+    flex-shrink: 0;
+    border-radius: var(--radius-full);
+  }
+
+  .card-tags-hidden {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    font-size: 0.75rem;
+    line-height: var(--leading-xs);
+    color: var(--muted-foreground);
+  }
+
+  .card-outside-link {
+    display: block;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+
+    @media (hover: hover) {
+      &:hover {
+        text-decoration-line: underline;
+        text-underline-offset: 2px;
+      }
+    }
+  }
+
+  .card-link-value {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.375rem;
+  }
+
+  .card-row-icon-button {
+    margin-right: -0.25rem;
+    display: flex;
+    width: 1.5rem;
+    height: 1.5rem;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--radius-md);
+    color: var(--muted-foreground);
+    transition: var(--transition-colors);
+
+    @media (hover: hover) {
+      &:hover {
+        background-color: color-mix(
+          in oklab,
+          var(--foreground) 5%,
+          transparent
+        );
+        color: var(--foreground);
+      }
+    }
+
+    &:focus-visible {
+      box-shadow: 0 0 0 2px var(--focus-ring);
+      outline-style: none;
+    }
+
+    & svg {
+      width: 0.875rem;
+      height: 0.875rem;
+    }
+  }
+
+  .card-image-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.125rem;
+  }
+
+  .card-details-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    font-size: 0.75rem;
+    line-height: var(--leading-xs);
+    font-weight: 500;
+    color: var(--muted-foreground);
+
+    @media (hover: hover) {
+      &:hover {
+        color: var(--foreground);
+      }
+    }
+  }
+
+  .card-details-icon-open {
+    width: 0.75rem;
+    height: 0.75rem;
+    rotate: 180deg;
+    transition:
+      transform 150ms var(--ease),
+      translate 150ms var(--ease),
+      scale 150ms var(--ease),
+      rotate 150ms var(--ease);
+  }
+
+  .card-details-icon {
+    width: 0.75rem;
+    height: 0.75rem;
+    transition:
+      transform 150ms var(--ease),
+      translate 150ms var(--ease),
+      scale 150ms var(--ease),
+      rotate 150ms var(--ease);
+  }
+
+  .card-backlinks {
+    margin-inline: -0.25rem;
+
+    :where(& > :not(:last-child)) {
+      margin-block-end: 0.125rem;
+    }
+  }
+
+  .card-backlink {
+    display: flex;
+    width: 100%;
+    min-width: 0;
+    align-items: center;
+    gap: 0.5rem;
+    border-radius: var(--radius-md);
+    padding: 0.25rem;
+    text-align: left;
+    font-size: 0.875rem;
+    line-height: var(--leading-sm);
+
+    @media (hover: hover) {
+      &:hover {
+        background-color: color-mix(
+          in oklab,
+          var(--foreground) 5%,
+          transparent
+        );
+      }
+    }
+
+    &:disabled {
+      pointer-events: none;
+    }
+  }
+
+  .card-backlinks-note {
+    padding-inline: 0.25rem;
+    font-size: 0.75rem;
+    line-height: var(--leading-xs);
+    color: var(--muted-foreground);
+  }
+
+  .card-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+    padding: 1.25rem;
+
+    :where([data-card-layout="panel"]) & {
+      padding-inline: 1.5rem;
+    }
+  }
+
+  .card-title {
+    overflow: hidden;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    font-size: 1rem;
+    line-height: 1.375;
+    font-weight: 600;
+    overflow-wrap: break-word;
+  }
+
+  .card-title-input {
+    margin-inline: -0.375rem;
+    display: block;
+    field-sizing: content;
+    max-height: calc(3lh + 0.5rem);
+    width: calc(100% + 0.75rem);
+    resize: none;
+    overflow: hidden;
+    border-radius: var(--radius-md);
+    background-color: transparent;
+    padding: 0.25rem 0.375rem;
+    font-size: 1rem;
+    line-height: 1.375;
+    font-weight: 600;
+    transition: var(--transition-colors);
+    outline-style: none;
+
+    &::placeholder {
+      color: color-mix(in oklab, var(--muted-foreground) 60%, transparent);
+    }
+
+    @media (hover: hover) {
+      &:hover {
+        background-color: color-mix(in oklab, var(--muted) 70%, transparent);
+      }
+    }
+
+    &:focus-visible {
+      max-height: 12rem;
+      overflow-y: auto;
+      background-color: color-mix(in oklab, var(--muted) 70%, transparent);
+    }
+  }
+
+  .card-title-frame {
+    position: relative;
+  }
+
+  .card-reading-stage {
+    padding: 2rem 1.25rem;
+
+    :where([data-card-layout="panel"]) & {
+      padding-inline: 2.5rem;
+      padding-top: 1.5rem;
+      padding-bottom: 2.5rem;
+    }
+  }
+
+  .stage-toggle {
+    display: flex;
+    width: fit-content;
+    align-items: center;
+    border-radius: var(--radius-md);
+    box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+  }
+
+  .stage-toggle-item {
+    display: inline-flex;
+    height: 2rem;
+    min-width: 0;
+    flex: 1;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    border-width: 1px;
+    border-left-width: 0;
+    border-color: var(--input);
+    background-color: transparent;
+    padding-inline: 0.75rem;
+    font-size: 0.875rem;
+    line-height: var(--leading-sm);
+    font-weight: 500;
+    white-space: nowrap;
+    transition:
+      color 150ms var(--ease),
+      box-shadow 150ms var(--ease);
+    outline-style: none;
+
+    &:first-child {
+      border-top-left-radius: var(--radius-md);
+      border-bottom-left-radius: var(--radius-md);
+      border-left-width: 1px;
+    }
+
+    &:last-child {
+      border-top-right-radius: var(--radius-md);
+      border-bottom-right-radius: var(--radius-md);
+    }
+
+    @media (hover: hover) {
+      &:hover {
+        background-color: var(--accent);
+        color: var(--accent-foreground);
+      }
+
+      &[data-pressed]:hover {
+        background-color: color-mix(
+          in oklab,
+          var(--foreground) 90%,
+          transparent
+        );
+        color: var(--background);
+      }
+    }
+
+    &:focus {
+      z-index: 10;
+    }
+
+    &:focus-visible {
+      z-index: 10;
+      border-color: var(--ring);
+      box-shadow: 0 0 0 3px var(--focus-ring);
+      transition-property: var(--focus-transition);
+    }
+
+    &[data-pressed] {
+      background-color: var(--foreground);
+      color: var(--background);
+    }
+  }
+
+  .stage-toggle-bar {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    display: flex;
+    justify-content: center;
+    background-color: color-mix(in oklab, var(--background) 80%, transparent);
+    padding: 0.5rem 1.25rem;
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+  }
+
+  .stage-toggle-fit {
+    width: fit-content;
+  }
+
+  .card-stage {
+    position: relative;
+    min-width: 0;
+    flex-shrink: 0;
+  }
+
+  .card-stage-dark {
+    background-color: black;
+  }
+
+  .card-stage-under-toggle {
+    margin-top: -1.25rem;
+  }
+
+  .card-insights-title {
+    display: flex;
+    height: 1.25rem;
+    align-items: center;
+    gap: 0.25rem;
+    font-size: 0.75rem;
+    line-height: var(--leading-xs);
+    font-weight: 500;
+    color: var(--muted-foreground);
+  }
+
+  .card-insights-text {
+    font-size: 0.875rem;
+    line-height: 1.625;
+    overflow-wrap: break-word;
+    white-space: pre-wrap;
+    color: color-mix(in oklab, var(--foreground) 80%, transparent);
+  }
+
+  .card-insights-more {
+    font-size: 0.75rem;
+    line-height: var(--leading-xs);
+    font-weight: 500;
+    color: var(--muted-foreground);
+
+    @media (hover: hover) {
+      &:hover {
+        color: var(--foreground);
+      }
+    }
+  }
+
+  .card-insights-color {
+    position: relative;
+    width: 1.5rem;
+    height: 1.5rem;
+    border-radius: var(--radius-full);
+    box-shadow: inset 0 0 0 1px rgb(0 0 0/0.12);
+    transition:
+      transform 150ms var(--ease),
+      translate 150ms var(--ease),
+      scale 150ms var(--ease),
+      rotate 150ms var(--ease);
+    outline-style: none;
+
+    @media (hover: hover) {
+      &:hover {
+        scale: 110%;
+      }
+    }
+
+    &:focus-visible {
+      box-shadow:
+        0 0 0 2px var(--background),
+        0 0 0 4px var(--focus-ring),
+        inset 0 0 0 1px rgb(0 0 0/0.12);
+    }
+  }
+
+  .card-sidebar-divided {
+    border-top-width: 1px;
+  }
+
+  .card-sidebar-saved {
+    position: absolute;
+    top: 0.125rem;
+    right: 1.25rem;
+    font-size: 0.75rem;
+    line-height: var(--leading-xs);
+
+    :where([data-card-layout="panel"]) & {
+      right: 1.5rem;
+    }
+  }
+
+  .card-sidebar-top {
+    padding-inline: 1.25rem;
+    padding-top: 1.25rem;
+    padding-bottom: 0.25rem;
+
+    :where(& > :not(:last-child)) {
+      margin-block-end: 1rem;
+    }
+
+    &:empty {
+      display: none;
+    }
+
+    :where([data-card-layout="panel"]) & {
+      padding-inline: 1.5rem;
+    }
+  }
+}

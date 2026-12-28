@@ -1,3 +1,4 @@
+import "./settings.css";
 import type { V1Result } from "@teak/api/operations";
 import { Effect, Layer, Schema } from "effect";
 import * as Command from "effect/ui/Command";
@@ -139,7 +140,7 @@ export const EmailSection = Html.component({
       const [before, after] = senderText.split("{sender}");
       const senderLine = h.span.children(
         before,
-        h.span.class("font-medium").children(sender),
+        h.span.class("medium").children(sender),
         after
       );
       const at = address?.lastIndexOf("@") ?? -1;
@@ -147,10 +148,8 @@ export const EmailSection = Html.component({
       const control = loading
         ? h.span
             .attrs({ "aria-busy": "true", role: "status" })
-            .class(
-              "bg-muted block h-[22px] w-[38px] animate-pulse rounded-full"
-            )
-            .children(h.span.class("sr-only").children(loading))
+            .class("switch-skeleton")
+            .children(h.span.class("visually-hidden").children(loading))
         : Switch(h, {
             props: { checked, disabled },
             onToggle: (next) => Message.Toggled({ enabled: next.checked }),
@@ -159,22 +158,16 @@ export const EmailSection = Html.component({
                 .root(
                   h.button
                     .attr("aria-label", title)
-                    .class(
-                      "focus-visible:ring-ring inline-flex h-[22px] w-[38px] shrink-0 items-center rounded-full p-0.5 transition-colors outline-none focus-visible:ring-[3px] disabled:cursor-not-allowed disabled:opacity-50",
-                      checked ? "bg-primary" : "bg-input dark:bg-muted"
-                    )
+                    .class("switch", checked ? "dot-primary" : "switch-off")
                 )
                 .children(
                   parts.thumb(
-                    h.span.class(
-                      "size-[18px] rounded-full bg-white shadow-sm transition-transform",
-                      checked && "translate-x-4"
-                    )
+                    h.span.class("switch-thumb", checked && "switch-thumb-on")
                   )
                 ),
           });
       const row = dataRow(h, {
-        icon: iconTile(h, Mail, "bg-blue-500 text-white"),
+        icon: iconTile(h, Mail, "settings-tile-email"),
         label: title,
         labelId: "save-by-email-title",
         description: !checked && senderText ? senderLine : t("intro"),
@@ -182,17 +175,15 @@ export const EmailSection = Html.component({
       });
       const addressRow =
         address &&
-        h.div.class("flex min-w-0 items-center gap-2 px-4 py-3").children(
+        h.div.class("email-address-row").children(
           h.span
             .attrs({ "data-slot": "inbound-address", title: address })
-            .class(
-              "bg-muted flex h-8 min-w-0 flex-1 items-center rounded-md px-3 font-mono text-[13px]"
-            )
+            .class("email-address")
             .children(
               h.span
-                .class("min-w-0 truncate")
+                .class("truncate-in-row")
                 .children(address.slice(0, middle)),
-              h.span.class("shrink-0").children(address.slice(middle))
+              h.span.class("no-shrink").children(address.slice(middle))
             ),
           h.button
             .attrs({
@@ -210,22 +201,15 @@ export const EmailSection = Html.component({
         row,
         addressRow,
         checked &&
-          h.p
-            .class(
-              "text-muted-foreground flex flex-col px-4 py-2.5 text-[13px] leading-5"
-            )
-            .children(
-              senderLine,
-              last &&
-                // On a line of its own, so the page doesn't move when the
-                // browser's clock gives it a longer time.
-                h.span.class(now === null && "invisible").children(last)
-            ),
+          h.p.class("email-note").children(
+            senderLine,
+            last &&
+              // On a line of its own, so the page doesn't move when the
+              // browser's clock gives it a longer time.
+              h.span.class(now === null && "unseen").children(last)
+          ),
         failure &&
-          h.p
-            .attr("role", "alert")
-            .class("text-destructive px-4 py-2.5 text-xs leading-5")
-            .children(t(failure))
+          h.p.attr("role", "alert").class("email-error").children(t(failure))
       );
     },
     subscriptions: () => [clock((now) => Message.Ticked({ now }))],

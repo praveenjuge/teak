@@ -223,7 +223,7 @@ export const CommandPalette = Html.component({
       const { i18n, overlays } = h.reads;
       const t = i18n.t("commandPalette");
       const { results, status } = resultsOf(model, h.reads);
-      return h.div.class("contents").children(
+      return h.div.class("no-box").children(
         PaletteView(h, {
           key: "palette",
           onEmit: {

@@ -1,3 +1,4 @@
+import "./previews.css";
 import type { TeakTranslator } from "@teak/shared/i18n";
 import { Effect, Option, Queue, Schema, Stream } from "effect";
 import * as Command from "effect/ui/Command";
@@ -146,9 +147,9 @@ type State = typeof Model.Type;
  */
 function thinnedOut(index: number) {
   if (index % 2 === 1) {
-    return "@max-[540px]/player:hidden";
+    return "audio-bar-wide-only";
   }
-  return index % 4 === 2 && "@max-[370px]/player:hidden";
+  return index % 4 === 2 && "audio-bar-medium-only";
 }
 
 function waveform(h: H, p: P, { duration, media, time }: State) {
@@ -161,10 +162,10 @@ function waveform(h: H, p: P, { duration, media, time }: State) {
       .attr("data-wave-bar", "")
       .attr("aria-hidden", "true")
       .class(
-        "rounded-full transition-colors motion-reduce:transition-none",
-        p.real && "min-w-0 flex-1",
+        "audio-bar",
+        p.real && "grows",
         p.real && thinnedOut(index),
-        index < played ? "bg-primary" : "bg-muted-foreground"
+        index < played ? "dot-primary" : "audio-bar-unplayed"
       )
       .attr(
         "style",
@@ -184,17 +185,12 @@ function waveform(h: H, p: P, { duration, media, time }: State) {
       step: "any",
       type: "range",
     })
-    .class(
-      "absolute inset-0 h-full w-full cursor-pointer opacity-0 disabled:cursor-default"
-    )
+    .class("audio-seek")
     .disabled(media.failed || duration <= 0)
     .value(String(Math.min(time, duration)))
     .on("input", ({ value }) => Action.Seek({ position: Number(value) }));
   return h.div
-    .class(
-      "has-[input:focus-visible]:ring-ring/50 relative flex h-10 min-w-0 flex-1 items-center justify-between rounded-full has-[input:focus-visible]:ring-[3px]",
-      p.real && "gap-px"
-    )
+    .class("audio-waveform", p.real && "audio-waveform-bars")
     .children(bars, seek);
 }
 
@@ -220,22 +216,16 @@ function controls(h: H, p: P, state: State) {
       type: "button",
       "aria-label": playing ? p.pause : p.play,
     })
-    .class(buttonVariants({ size: "icon", className: "size-11" }))
+    .class(buttonVariants({ size: "icon", className: "audio-play" }))
     .disabled(failed)
     .on("click", Action.Toggle())
-    .children(
-      Icon(h, playing ? Pause : Play, { class: "size-4 fill-current" })
-    );
+    .children(Icon(h, playing ? Pause : Play, { class: "audio-play-icon" }));
   return h.div
-    .class(
-      "bg-card @container/player flex h-16 items-center gap-3 rounded-full border py-2 pr-5 pl-2.5"
-    )
+    .class("audio-player")
     .children(
       button,
       waveform(h, p, state),
-      h.span
-        .class("text-muted-foreground shrink-0 text-xs tabular-nums")
-        .children(clock(state)),
+      h.span.class("fine-print tabular no-shrink").children(clock(state)),
       h.audio
         .ref(audioRef)
         .attrs({ hidden: "", preload: "metadata", src })
@@ -298,40 +288,28 @@ export const AudioPreview = Html.component({
   view: (h, state) => {
     const p = h.props;
     const caption = state.media.failed
-      ? h.p
-          .attr("role", "status")
-          .class("text-muted-foreground px-3 text-sm")
-          .children(p.failure)
-      : p.name &&
-        h.p
-          .class("text-muted-foreground truncate px-3 text-sm")
-          .children(p.name);
+      ? h.p.attr("role", "status").class("audio-caption").children(p.failure)
+      : p.name && h.p.class("audio-caption-line").children(p.name);
     const transcript =
       p.transcript &&
       h.div
-        .class("bg-background w-full max-w-xl rounded-xl border")
+        .class("audio-transcript")
         .children(
           h.div
-            .class("flex w-full items-center gap-2 px-3 pt-3 text-left")
+            .class("audio-transcript-toggle")
             .children(
-              Icon(h, Sparkles, { class: "text-primary h-4 w-4" }),
-              h.span.class("font-medium").children(p.transcriptLabel)
+              Icon(h, Sparkles, { class: "audio-transcript-icon" }),
+              h.span.class("medium").children(p.transcriptLabel)
             ),
           h.div
-            .class("max-h-64 overflow-y-auto p-3")
-            .children(
-              h.p
-                .class("text-sm leading-relaxed whitespace-pre-wrap")
-                .children(p.transcript)
-            )
+            .class("audio-transcript-body")
+            .children(h.p.class("audio-transcript-text").children(p.transcript))
         );
     return h.div
-      .class(
-        "flex min-h-full w-full flex-col items-center justify-center gap-4 p-2"
-      )
+      .class("audio-preview")
       .children(
         h.div
-          .class("w-full max-w-xl space-y-3")
+          .class("audio-preview-column")
           .children(controls(h, p, state), caption),
         transcript
       );

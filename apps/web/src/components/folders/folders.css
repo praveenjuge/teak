@@ -1,0 +1,149 @@
+@layer components {
+  .smart-query-inline {
+    display: flex;
+    min-width: 0;
+    flex-wrap: nowrap;
+    gap: 0.25rem;
+    overflow: hidden;
+  }
+
+  .smart-query {
+    display: flex;
+    max-height: 3.375rem;
+    flex-wrap: wrap;
+    gap: 0.375rem;
+    overflow: hidden;
+  }
+
+  .page-title-row {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: 0.5rem;
+    padding-right: 0.5rem;
+
+    @media (width < 40rem) {
+      flex: 1;
+    }
+  }
+
+  .folder-title-dot {
+    display: inline-block;
+    width: 0.5rem;
+    height: 0.5rem;
+    flex-shrink: 0;
+    border-radius: var(--radius-full);
+  }
+
+  .folder-title-edit {
+    width: 1.75rem;
+    height: 1.75rem;
+    flex-shrink: 0;
+    color: var(--muted-foreground);
+  }
+
+  .query-chip {
+    display: inline-flex;
+    height: 1.5rem;
+    max-width: min(18rem, 100%);
+    flex-shrink: 0;
+    align-items: center;
+    gap: 0.25rem;
+    border-radius: var(--radius-md);
+    padding-inline: 0.5rem;
+    font-size: 0.75rem;
+    line-height: var(--leading-xs);
+  }
+
+  .query-chip-inline {
+    :where([data-inline]) & {
+      max-width: 10rem;
+      min-width: 2.5rem;
+      flex-shrink: 1;
+      padding-inline: 0.375rem;
+    }
+  }
+
+  .query-chip-filter {
+    background-color: var(--secondary);
+    color: var(--secondary-foreground);
+
+    :where([data-inline]) & {
+      background-color: color-mix(in oklab, var(--foreground) 6%, transparent);
+      color: var(--muted-foreground);
+    }
+  }
+
+  .dot-gray {
+    background-color: var(--zinc-400);
+  }
+
+  .dot-red {
+    background-color: var(--red-500);
+  }
+
+  .dot-orange {
+    background-color: var(--orange-500);
+  }
+
+  .dot-amber {
+    background-color: var(--amber-400);
+  }
+
+  .dot-teal {
+    background-color: var(--teal-500);
+  }
+
+  .dot-violet {
+    background-color: var(--violet-500);
+  }
+
+  .dot-pink {
+    background-color: var(--pink-500);
+  }
+
+  .folder-icon-gray {
+    fill: color-mix(in oklab, var(--zinc-500) 15%, transparent);
+    color: var(--zinc-500);
+  }
+
+  .folder-icon-red {
+    fill: color-mix(in oklab, var(--red-500) 15%, transparent);
+    color: var(--red-500);
+  }
+
+  .folder-icon-orange {
+    fill: color-mix(in oklab, var(--orange-500) 15%, transparent);
+    color: var(--orange-500);
+  }
+
+  .folder-icon-amber {
+    fill: color-mix(in oklab, var(--amber-500) 15%, transparent);
+    color: var(--amber-500);
+  }
+
+  .folder-icon-green {
+    fill: color-mix(in oklab, var(--emerald-500) 15%, transparent);
+    color: var(--emerald-500);
+  }
+
+  .folder-icon-teal {
+    fill: color-mix(in oklab, var(--teal-500) 15%, transparent);
+    color: var(--teal-500);
+  }
+
+  .folder-icon-blue {
+    fill: color-mix(in oklab, var(--blue-500) 15%, transparent);
+    color: var(--blue-500);
+  }
+
+  .folder-icon-violet {
+    fill: color-mix(in oklab, var(--violet-500) 15%, transparent);
+    color: var(--violet-500);
+  }
+
+  .folder-icon-pink {
+    fill: color-mix(in oklab, var(--pink-500) 15%, transparent);
+    color: var(--pink-500);
+  }
+}

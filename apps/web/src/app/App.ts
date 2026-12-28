@@ -67,7 +67,7 @@ const AppFrame = Html.component({
         : undefined;
     // A redirect straight on to another site shows nothing until it's slow.
     const standalone = route._tag === "OpenLink";
-    const quiet = () => h.div.key("quiet").class("bg-background min-h-dvh");
+    const quiet = () => h.div.key("quiet").class("app-quiet");
     if (gate.state === "loading" && standalone) {
       return quiet();
     }
@@ -109,7 +109,7 @@ const AppFrame = Html.component({
       }
       return TagsPage(h, { key: "tags", fallback: orSkeleton, props: {} });
     };
-    return h.div.class("contents").children(
+    return h.div.class("no-box").children(
       open && GlobalFileDropOverlay(h, { key: "drop", props: {} }),
       h.div
         .key("frame")
@@ -117,7 +117,7 @@ const AppFrame = Html.component({
           "data-resizing": sidebar?.isResizing ? "true" : undefined,
           "data-slot": "sidebar-wrapper",
         })
-        .class("group/sidebar-wrapper flex min-h-svh w-full")
+        .class("app")
         .style({
           "--sidebar-width": `${sidebar?.width ?? SIDEBAR_DEFAULT_WIDTH}px`,
           "--sidebar-width-icon": "3rem",
@@ -130,13 +130,11 @@ const AppFrame = Html.component({
           h.main
             .key("main")
             .attrs({ "data-slot": "sidebar-inset", id: MAIN_CONTENT_ID })
-            .class(
-              "bg-background relative mr-(--teak-content-right) flex w-full min-w-0 flex-1 flex-col outline-none"
-            )
+            .class("app-main")
             .children(
               h.div
                 .attr("data-slot", open ? undefined : "page-loading")
-                .class("mx-auto w-full max-w-7xl px-4 pb-10")
+                .class("app-page")
                 .children(page())
             )
         )

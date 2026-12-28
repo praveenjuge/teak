@@ -27,11 +27,13 @@ export const PageFailed = Html.component({
     if (reloadingForStaleChunk()) {
       return h.div;
     }
-    return h.div.class("contents").children(
+    return h.div.class("no-box").children(
       menuButton &&
         h.div
-          .class("flex h-12 items-center md:hidden")
-          .children(SidebarToggleButton(h, { props: { class: "-ml-2" } })),
+          .class("page-failed-header")
+          .children(
+            SidebarToggleButton(h, { props: { class: "flush-start" } })
+          ),
       LoadFailed(h, {
         key: "failed",
         props: { boundary, error: Cause.squash(cause) },

@@ -22,13 +22,11 @@ export const kbdGroup = <M>(
 ) =>
   h.span
     .attrs({ "aria-hidden": "true", "data-slot": "kbd-group" })
-    .class("inline-flex items-center gap-1", options.class)
+    .class("inline-row", options.class)
     .children(
       keys.flatMap((key, index) => [
         options.between && index > 0
-          ? h.span
-              .class("text-muted-foreground text-xs")
-              .children(options.between)
+          ? h.span.class("fine-print").children(options.between)
           : null,
         kbd(h, key, options.key),
       ])
@@ -37,7 +35,7 @@ export const kbdGroup = <M>(
 export const spinner = <M>(h: Html.H<M>, label: string, className?: string) =>
   h.span.attrs({ role: "status", "aria-label": label }).children(
     Icon(h, LoaderCircle, {
-      class: className ? `animate-spin ${className}` : "size-4 animate-spin",
+      class: className ? `spin ${className}` : "icon-md spin",
     })
   );
 

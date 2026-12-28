@@ -1,3 +1,4 @@
+import "./previews.css";
 import { isFileUnreadable } from "@teak/shared/cards/processingStatus";
 import { Schema } from "effect";
 import * as Html from "effect/ui/html/Html";
@@ -84,7 +85,7 @@ export const CardPreview = Html.component({
       if (isFileUnreadable(card.processingStatus)) {
         return h.p
           .attr("role", "status")
-          .class("text-muted-foreground self-center text-center text-sm")
+          .class("preview-missing")
           .children(i18n.t("cards.body")("fileUnreadable"));
       }
       switch (card.type) {
@@ -136,9 +137,9 @@ export const CardPreview = Html.component({
         case "palette":
           return Palette(h, { props: { card } });
         default:
-          return h.div.class("whitespace-pre-wrap").children(card.content);
+          return h.div.class("preview-text").children(card.content);
       }
     };
-    return h.div.class("contents").children(preview());
+    return h.div.class("no-box").children(preview());
   },
 });

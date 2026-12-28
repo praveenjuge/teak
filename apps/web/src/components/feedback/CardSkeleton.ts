@@ -5,28 +5,32 @@ import { GRID_COLUMNS_TEMPLATE, GRID_GUTTER } from "../grids/gridColumns";
 import { skeleton } from "../ui/parts";
 
 const SKELETON_OPACITIES = [
-  "opacity-95",
-  "opacity-90",
-  "opacity-85",
-  "opacity-80",
-  "opacity-75",
-  "opacity-70",
-  "opacity-65",
-  "opacity-60",
-  "opacity-55",
-  "opacity-50",
-  "opacity-45",
-  "opacity-40",
-  "opacity-35",
-  "opacity-30",
-  "opacity-25",
-  "opacity-20",
-  "opacity-15",
-  "opacity-10",
-  "opacity-5",
+  "fade-95",
+  "fade-90",
+  "fade-85",
+  "fade-80",
+  "fade-75",
+  "dimmed",
+  "fade-65",
+  "dimmed-more",
+  "fade-55",
+  "half-visible",
+  "fade-45",
+  "fade-40",
+  "fade-35",
+  "fade-30",
+  "fade-25",
+  "fade-20",
+  "fade-15",
+  "fade-10",
+  "fade-5",
 ];
 
-const LINES = ["h-4 w-3/4", "h-3 w-full", "h-3 w-5/6"];
+const LINES = [
+  "skeleton-text-most",
+  "card-skeleton-line",
+  "card-skeleton-line-short",
+];
 
 /** Cards on their way, in the library's grid. */
 export const CardsGrid = Html.component({
@@ -43,7 +47,7 @@ export const CardsGrid = Html.component({
         "aria-label": h.reads.i18n.t("feedback.cardsGrid")("loading"),
         role: "status",
       })
-      .class("grid items-start")
+      .class("card-skeleton-grid")
       .style({
         gap: `${GRID_GUTTER}px`,
         gridTemplateColumns: GRID_COLUMNS_TEMPLATE,
@@ -53,12 +57,10 @@ export const CardsGrid = Html.component({
           h.div.class(opacity).children(
             h.div
               .attr("data-slot", "card")
-              .class(
-                "bg-card flex aspect-[4/3] flex-col gap-6 rounded-2xl border p-4"
-              )
+              .class("card-skeleton")
               .children(
                 h.div
-                  .class("space-y-3")
+                  .class("card-skeleton-lines")
                   .children(LINES.map((size) => skeleton(h, size)))
               )
           )

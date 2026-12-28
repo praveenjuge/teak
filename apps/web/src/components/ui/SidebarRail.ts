@@ -97,8 +97,8 @@ export const SidebarRail = Html.component({
           type: "button",
         })
         .class(
-          "hover:after:bg-sidebar-border group-data-[resizing]/sidebar-wrapper:after:bg-sidebar-ring absolute inset-y-0 -right-3 z-20 hidden w-3 -translate-x-1/2 touch-none transition-colors ease-out after:absolute after:inset-y-0 after:left-1/2 after:w-px after:transition-colors sm:flex",
-          open ? "cursor-col-resize" : "cursor-e-resize"
+          "sidebar-rail",
+          open ? "sidebar-rail-resize" : "sidebar-rail-expand"
         )
         .on("click", Message.Clicked())
         .on("dblclick", Message.DoubleClicked())

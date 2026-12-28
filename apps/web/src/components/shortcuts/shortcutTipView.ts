@@ -1,3 +1,4 @@
+import "./shortcuts.css";
 import { Schema } from "effect";
 import * as Html from "effect/ui/html/Html";
 import { Tooltip } from "effect/ui/kit/Tooltip";
@@ -51,7 +52,7 @@ export const ShortcutTipView = Html.component({
             )
             .children(
               h.span.attr("dir", "auto").children(label),
-              note && h.span.class("tabular-nums opacity-60").children(note),
+              note && h.span.class("shortcut-tip-keys").children(note),
               keys.length > 0 &&
                 kbdGroup(h, keys, {
                   between: sequence

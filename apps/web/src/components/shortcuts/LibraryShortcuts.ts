@@ -34,7 +34,7 @@ export const LibraryShortcuts = Html.component({
   update: () => null,
   view: (h) =>
     h.div
-      .class("contents")
+      .class("no-box")
       .children(
         h.reads.overlays.searched && Palette(h, { key: "palette", props: {} }),
         ShortcutsDialog(h, { key: "shortcuts", props: {} })

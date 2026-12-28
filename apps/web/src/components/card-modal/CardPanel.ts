@@ -1,3 +1,4 @@
+import "./open-card.css";
 import type { TeakTranslator } from "@teak/shared/i18n";
 import { isCardType } from "@teak/shared/constants";
 import type { FolderColor } from "@teak/shared/cards/folders";
@@ -114,8 +115,7 @@ class KeepDetailsOpen extends Command.Service<KeepDetailsOpen>()(
   );
 }
 
-const ROW_TEXT_BUTTON_CLASS =
-  "inline-flex h-6 items-center gap-1 rounded-md px-1.5 text-muted-foreground transition-colors last:-mr-1.5 hover:bg-foreground/5 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-3.5";
+const ROW_TEXT_BUTTON_CLASS = "card-row-button";
 
 const section = (
   h: H,
@@ -124,18 +124,11 @@ const section = (
 ) =>
   h.section
     .attr("aria-label", title)
-    .class("space-y-1.5")
+    .class("stack-sm")
     .children(
       h.div
-        .class("flex h-5 items-center justify-between gap-2")
-        .children(
-          h.h3
-            .class(
-              "text-muted-foreground flex items-center gap-1 text-xs font-medium"
-            )
-            .children(title),
-          action
-        ),
+        .class("card-section-header")
+        .children(h.h3.class("card-section-title").children(title), action),
       ...children
     );
 
@@ -144,11 +137,11 @@ const row = (
   { label, title }: { label: string; title?: string },
   ...children: Part[]
 ) =>
-  h.div.class("flex min-h-7 items-center justify-between gap-4").children(
-    h.dt.class("text-muted-foreground shrink-0").children(label),
+  h.div.class("page-archive-row").children(
+    h.dt.class("muted no-shrink").children(label),
     h.dd
       .attr("title", title)
-      .class("min-w-0 truncate text-right")
+      .class("card-row-value")
       .children(...children)
   );
 
@@ -164,7 +157,7 @@ function notesSection(
   return section(
     h,
     { title: t("notes") },
-    h.div.class("relative").children(
+    h.div.class("positioned").children(
       h.textarea
         .attrs({
           ...panelFieldAttribute("notes"),
@@ -174,16 +167,13 @@ function notesSection(
           placeholder: readOnly ? t("noNotes") : t("notesPlaceholder"),
           readonly: readOnly ? "" : undefined,
         })
-        .class(
-          "peer placeholder:text-muted-foreground/60 hover:bg-foreground/[0.03] focus-visible:bg-background focus-visible:ring-ring/40 -mx-2 block field-sizing-content max-h-72 min-h-9 w-[calc(100%+1rem)] resize-none rounded-md bg-transparent px-2 py-1 text-sm leading-relaxed transition-colors outline-none focus-visible:ring-1"
-        )
+        .class("card-notes")
         .value(notes)
         .on("input", ({ value }) => Message.ChangedNotes({ value }))
         .on("blur", Message.LeftNotes()),
       !(readOnly || notes) &&
         kbdGroup(h, ["N"], {
-          class:
-            "pointer-events-none absolute top-2 right-0 peer-focus:hidden max-sm:hidden",
+          class: "card-notes-keys",
         })
     )
   );
@@ -200,7 +190,7 @@ function folderSection(
   return section(
     h,
     { title: t("folders") },
-    h.div.class("flex flex-wrap items-center gap-1").children(
+    h.div.class("card-tags").children(
       h.button
         .attrs({
           "aria-label": t(readOnly ? "inFolders" : "inFoldersChange", {
@@ -209,28 +199,24 @@ function folderSection(
           title: names,
           type: "button",
         })
-        .class(
-          "ring-border hover:bg-foreground/5 inline-flex h-6 max-w-full items-center gap-1.5 rounded-md px-2 text-sm ring-1 ring-inset disabled:pointer-events-none"
-        )
+        .class("card-folder-button")
         .disabled(readOnly)
         .on("click", Message.ClickedFolders())
         .children(
-          h.span.class("flex shrink-0 -space-x-0.5").children(
+          h.span.class("card-folder-dots").children(
             ...folders.slice(0, 3).map(({ color, id }) =>
               h.span
                 .key(id)
                 .attr("aria-hidden", "true")
                 .class(
-                  "size-2.5 inline-block shrink-0 rounded-full",
-                  color
-                    ? FOLDER_DOT_CLASSES[color]
-                    : "border-muted-foreground/50 border-[1.5px]"
+                  "card-folder-dot",
+                  color ? FOLDER_DOT_CLASSES[color] : "dot-empty"
                 )
             )
           ),
           h.span
             .attr("dir", "auto")
-            .class("truncate")
+            .class("one-line")
             .children(
               folders.length === 1
                 ? (first?.name ?? "")
@@ -262,8 +248,8 @@ function tagSection(
     isCardHidden(card) &&
     h.span
       .attr("title", t("hiddenHint"))
-      .class("text-muted-foreground inline-flex items-center gap-1 text-xs")
-      .children(Icon(h, EyeOff, { class: "size-3" }), t("hidden"));
+      .class("card-tags-hidden")
+      .children(Icon(h, EyeOff, { class: "icon-xs" }), t("hidden"));
   return section(
     h,
     { action: hidden, title: t("tags") },
@@ -310,7 +296,7 @@ function insights(
 const outsideLink = (h: H, href: string, title: string | undefined) =>
   h.a
     .attrs({ href, rel: "noopener noreferrer", target: "_blank", title })
-    .class("block min-w-0 truncate hover:underline hover:underline-offset-2");
+    .class("card-outside-link");
 
 function typeRow(h: H, { t }: Translations, { canPickType, card }: Props) {
   const details = t("cardModal.details");
@@ -342,11 +328,11 @@ function linkRow(h: H, { t }: Translations, { canEditLink, card }: Props) {
   return row(
     h,
     { label: t("cardModal.details")("url") },
-    h.span.class("flex min-w-0 items-center justify-end gap-1.5").children(
+    h.span.class("card-link-value").children(
       hostname &&
         Favicon(h, {
           key: "favicon",
-          props: { class: "size-3.5", src: getFaviconUrl(hostname) ?? null },
+          props: { class: "icon-sm", src: getFaviconUrl(hostname) ?? null },
         }),
       outsideLink(h, url, card.url ?? undefined).children(
         card.url?.replace(/^https?:\/\/(www\.)?/, "") ?? ""
@@ -356,8 +342,7 @@ function linkRow(h: H, { t }: Translations, { canEditLink, card }: Props) {
           key: "edit-link",
           onEmit: () => Message.ClickedEditLink(),
           props: {
-            className:
-              "-mr-1 flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-foreground/5 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-3.5",
+            className: "card-row-icon-button",
             id: "editLink",
             label: editLabel,
             side: "left",
@@ -382,7 +367,7 @@ function imageRow(
   return row(
     h,
     { label: details("image") },
-    h.span.class("flex items-center justify-end gap-0.5").children(
+    h.span.class("card-image-actions").children(
       canReset &&
         button(menu("resetImage"))
           .on("click", Message.ClickedResetImage())
@@ -390,7 +375,7 @@ function imageRow(
       button(menu("replaceImage"))
         .on("click", Message.ClickedReplaceImage())
         .children(
-          busy && Icon(h, LoaderCircle, { class: "size-4 animate-spin" }),
+          busy && Icon(h, LoaderCircle, { class: "icon-md spin" }),
           details("replaceImage")
         )
     )
@@ -442,22 +427,16 @@ function detailsSection(h: H, i18n: Translations, props: Props, open: boolean) {
   return section(
     h,
     { title: t("title") },
-    h.dl
-      .class("text-sm")
-      .children(...rows, ...(open ? detailRows(h, more) : [])),
+    h.dl.class("small").children(...rows, ...(open ? detailRows(h, more) : [])),
     more.length > 0 &&
       h.button
         .attrs({ "aria-expanded": open ? "true" : "false", type: "button" })
-        .class(
-          "text-muted-foreground hover:text-foreground inline-flex items-center gap-1 text-xs font-medium"
-        )
+        .class("card-details-toggle")
         .on("click", Message.ToggledDetails())
         .children(
           t(open ? "fewerDetails" : "moreDetails"),
           Icon(h, ChevronDown, {
-            class: open
-              ? "size-3 transition-transform rotate-180"
-              : "size-3 transition-transform",
+            class: open ? "card-details-icon-open" : "card-details-icon",
           })
         )
   );
@@ -471,29 +450,26 @@ const backlinkSection = (
   section(
     h,
     { title: t("linkedFrom") },
-    h.ul.class("-mx-1 space-y-0.5").children(
+    h.ul.class("card-backlinks").children(
       ...items.map(({ id, title, type }) =>
         h.li.key(id).children(
           h.button
             .attrs({ title: title ?? undefined, type: "button" })
-            .class(
-              "hover:bg-foreground/5 flex w-full min-w-0 items-center gap-2 rounded-md px-1 py-1 text-left text-sm disabled:pointer-events-none"
-            )
+            .class("card-backlink")
             .on("click", Message.OpenedBacklink({ id }))
             .children(
               Icon(h, cardTypeIcons[isCardType(type) ? type : "text"], {
-                class: "text-muted-foreground size-3.5 shrink-0",
+                class: "icon-sm muted no-shrink",
               }),
               h.span
                 .attr("dir", "auto")
-                .class("truncate")
+                .class("one-line")
                 .children(title ?? "")
             )
         )
       )
     ),
-    hasMore &&
-      h.p.class("text-muted-foreground px-1 text-xs").children(t("andMore"))
+    hasMore && h.p.class("card-backlinks-note").children(t("andMore"))
   );
 
 /** What the card dialog says about a card, beside the card itself. */
@@ -548,7 +524,7 @@ export const CardPanel = Html.component({
       const folders = (dataOf(h.reads.folders) ?? []).filter(({ id }) =>
         folderIds.includes(id)
       );
-      return h.div.class("panel:px-6 flex flex-col gap-6 px-5 py-5").children(
+      return h.div.class("card-panel").children(
         // A note's own text is its notes, so a "Notes" field on it would be a
         // note on a note. It shows only for one that already has notes (from
         // the API).

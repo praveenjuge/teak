@@ -33,11 +33,11 @@ export const DidYouMean = Html.component({
         link: (text) => text,
       })
       .split("{suggestion}");
-    return h.p.class("text-sm", h.props.class).children(
+    return h.p.class("small", h.props.class).children(
       before,
       h.button
         .attrs({ "data-slot": "button", dir: "auto", type: "button" })
-        .class(buttonVariants({ variant: "link" }), "h-auto p-0 font-medium")
+        .class(buttonVariants({ variant: "link" }), "did-you-mean-fix")
         .on("click", Event.UsedSuggestion({ search: suggestion }))
         .children(suggestion),
       after

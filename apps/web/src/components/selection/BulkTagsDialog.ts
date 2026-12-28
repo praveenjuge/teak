@@ -1,3 +1,4 @@
+import "./selection.css";
 import { MAX_BULK_TAGS, MAX_TAG_NAME_LENGTH } from "@teak/shared/cards/tags";
 import { Schema } from "effect";
 import * as Html from "effect/ui/html/Html";
@@ -78,7 +79,7 @@ function choices(h: H, p: Data, picked: readonly string[]) {
   if (p.mode === "add" || !p.suggestions.length) {
     return;
   }
-  return h.div.class("flex max-h-40 flex-wrap gap-2 overflow-y-auto").children(
+  return h.div.class("bulk-tags").children(
     p.suggestions.map((tag) => {
       const selected = picked.includes(tag);
       return h.button
@@ -94,17 +95,20 @@ function choices(h: H, p: Data, picked: readonly string[]) {
             variant: selected ? "default" : "outline",
             size: "sm",
           }),
-          "max-w-full justify-start"
+          "bulk-tag"
         )
         .on("click", Message.Toggle({ tag }))
-        .children(h.span.class("truncate").children(tag));
+        .children(h.span.class("one-line").children(tag));
     })
   );
 }
 function form(h: H, p: Data, state: State, words: ReturnType<typeof wording>) {
   const { problem, canSubmit } = edit(p, state);
-  const field = h.div.class("space-y-2").children(
-    h.label.attr("for", INPUT_ID).class("sr-only").children(words.label),
+  const field = h.div.class("stack").children(
+    h.label
+      .attr("for", INPUT_ID)
+      .class("visually-hidden")
+      .children(words.label),
     h.input
       .attrs({
         id: INPUT_ID,
@@ -116,14 +120,11 @@ function form(h: H, p: Data, state: State, words: ReturnType<typeof wording>) {
       .value(state.input)
       .on("input", ({ value }) => Message.Typed({ value })),
     problem &&
-      h.p
-        .attr("role", "alert")
-        .class("text-destructive text-sm")
-        .children(words[problem])
+      h.p.attr("role", "alert").class("error-text").children(words[problem])
   );
   const footer = h.div
     .attr("data-slot", "dialog-footer")
-    .class("flex flex-col-reverse gap-2 sm:flex-row sm:justify-end")
+    .class("dialog-footer")
     .children(
       h.button
         .attrs({ type: "button", "data-slot": "button" })
@@ -137,7 +138,7 @@ function form(h: H, p: Data, state: State, words: ReturnType<typeof wording>) {
         .children(words.submit)
     );
   return h.form
-    .class("space-y-4")
+    .class("stack-lg")
     .on("submit", Message.Submit(), { preventDefault: true })
     .children(choices(h, p, state.picked), field, footer);
 }

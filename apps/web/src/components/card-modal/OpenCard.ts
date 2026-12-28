@@ -949,7 +949,7 @@ export const OpenCard = Html.component({
       const words = i18n.t("cards.deleteForeverDialog");
 
       return h.div
-        .class("contents")
+        .class("no-box")
         .onMount(
           KeepEdits({
             cardId,
@@ -958,7 +958,7 @@ export const OpenCard = Html.component({
           })
         )
         .children(
-          h.span.class("hidden").onMount(
+          h.span.class("not-shown").onMount(
             WatchCard({
               card: open ? card : null,
               missing: Boolean(

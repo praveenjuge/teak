@@ -27,7 +27,7 @@ const NewActionsEvent = UiSchema.TaggedEnum({
   Picked: { value: NewAction },
   Pointed: { show: Schema.Boolean },
 });
-const positioner = "m-0 overflow-visible border-0 bg-transparent p-0";
+const positioner = "positioner";
 /** What adding a card can do now. */
 export const AddState = Schema.Struct({
   canStartRecording: Schema.Boolean,
@@ -139,7 +139,7 @@ export const NewActions = Html.component({
               .on("blur", Message.Pointed({ show: false })),
           })
           .children(
-            Icon(h, Plus, { class: p.phone ? "size-4" : undefined }),
+            Icon(h, Plus, { class: p.phone ? "icon-md" : undefined }),
             !p.phone && h.span.children(newLabel)
           );
         const popup = m
@@ -147,9 +147,7 @@ export const NewActions = Html.component({
             h.div
               .attr("data-slot", "dropdown-menu-content")
               .onMount(runShortcuts())
-              .class(
-                "bg-popover text-popover-foreground max-h-(--available-height) w-52 origin-(--transform-origin) overflow-x-hidden overflow-y-auto rounded-xl border p-1 shadow-md outline-none transition-[opacity,scale] duration-150 data-starting-style:scale-95 data-starting-style:opacity-0 data-ending-style:scale-95 data-ending-style:opacity-0"
-              )
+              .class("menu popup-motion popup-scroll menu-md")
           )
           .children(
             items.map(({ value, key, label }) =>
@@ -161,24 +159,20 @@ export const NewActions = Html.component({
                       "data-slot": "dropdown-menu-item",
                       "aria-keyshortcuts": key,
                     })
-                    .class(
-                      "relative flex cursor-default select-none items-center gap-2 rounded-md px-2 py-1.5 text-sm outline-hidden data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0 data-highlighted:bg-accent data-highlighted:text-accent-foreground [&_svg]:text-muted-foreground"
-                    ),
+                    .class("menu-item highlightable new-menu-item"),
                 })
                 .children(
                   Icon(h, icons[value]),
                   label,
                   h.span
                     .attr("aria-hidden", "true")
-                    .class(
-                      "text-muted-foreground ml-auto text-xs tracking-widest pointer-coarse:hidden"
-                    )
+                    .class("menu-shortcut-fine")
                     .children(key)
                 )
             )
           );
         return h.div
-          .class("contents")
+          .class("no-box")
           .children(
             trigger,
             m.positioner(h.div.class(positioner)).children(popup)

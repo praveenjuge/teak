@@ -1,3 +1,4 @@
+import "./previews.css";
 import { Effect, FiberSet, Queue, Schema, Stream } from "effect";
 import * as Command from "effect/ui/Command";
 import * as Component from "effect/ui/Component";
@@ -205,10 +206,10 @@ export const VideoPreview = Html.component({
           unsupported
         );
     const fit = lightboxFit(size);
-    return h.div.class("relative h-full w-full").children(
+    return h.div.class("video-preview").children(
       player("video", enlarged ? null : resume)
         .attr("autoplay", enlarged ? undefined : "")
-        .class("h-full w-full rounded-xl bg-black object-contain"),
+        .class("video-preview-player"),
       // Over the picture but not the player's own controls under it.
       h.button
         .key("enlarge")
@@ -217,9 +218,7 @@ export const VideoPreview = Html.component({
           "aria-label": labels.open,
           type: "button",
         })
-        .class(
-          "absolute inset-x-0 top-0 bottom-16 cursor-zoom-in rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-inset"
-        )
+        .class("video-preview-zoom")
         .on("click", { _tag: "Clicked", id: h.id("video") }),
       lightbox(
         h,
@@ -232,7 +231,7 @@ export const VideoPreview = Html.component({
         [
           player("large", resume)
             .attrs({ autoplay: "", playsinline: "" })
-            .class("block bg-black", fit.class)
+            .class("video-preview-poster", fit.class)
             .style(fit.style),
         ]
       )

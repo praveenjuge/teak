@@ -1,3 +1,4 @@
+import "./settings.css";
 import type * as Html from "effect/ui/html/Html";
 import type * as View from "effect/ui/View";
 import { cn } from "@/lib/utils";
@@ -20,32 +21,25 @@ export function dataRow<M>(
     action: View.Input<M>;
   }
 ) {
-  const labelClass = "text-sm leading-5 font-normal";
+  const labelClass = "settings-label";
   return h.div
     .attr("data-slot", "settings-row")
-    .class(
-      "fallback:min-h-14 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-2.5"
-    )
+    .class("settings-row")
     .children(
       h.div
-        .class("flex min-w-0 flex-1 basis-24 items-center gap-3")
+        .class("settings-row-main")
         .children(
           icon,
           h.div
-            .class("min-w-0 flex-1")
+            .class("grows")
             .children(
               labelId
                 ? h.h3.attr("id", labelId).class(labelClass).children(label)
                 : h.div.class(labelClass).children(label),
-              description &&
-                h.div
-                  .class("text-muted-foreground text-[13px] leading-5")
-                  .children(description)
+              description && h.div.class("pro-hero-text").children(description)
             )
         ),
-      h.div
-        .class("flex max-w-full shrink-0 flex-wrap items-center gap-2")
-        .children(action)
+      h.div.class("settings-row-action").children(action)
     );
 }
 
@@ -57,10 +51,8 @@ export function iconTile<M>(
 ) {
   return h.span
     .attr("aria-hidden", "true")
-    .class(
-      cn("flex size-7 shrink-0 items-center justify-center rounded-lg", color)
-    )
-    .children(Icon(h, icon, { class: "size-4" }));
+    .class(cn("settings-tile", color))
+    .children(Icon(h, icon, { class: "icon-md" }));
 }
 
 /** A card named by the row or caption whose id is `${id}-title`. */
@@ -75,11 +67,11 @@ export function settingsCard<M, R = never>(
       "aria-labelledby": `${id}-title`,
       "data-slot": "settings-section",
     })
-    .class("scroll-mt-20")
+    .class("settings-section")
     .children(
       h.div
         .attr("data-slot", "settings-group")
-        .class("bg-card divide-y overflow-hidden rounded-xl border")
+        .class("settings-group")
         .children(...children)
     );
 }
@@ -96,41 +88,43 @@ export function settingsList<M, R = never>(
       "aria-labelledby": `${id}-title`,
       "data-slot": "settings-section",
     })
-    .class("scroll-mt-20 space-y-2")
+    .class("plan-upgrade")
     .children(
       h.div
-        .class(
-          "flex min-h-7 flex-wrap items-center justify-between gap-x-3 px-1"
-        )
+        .class("plan-caption")
         .children(
           h.h3
             .attr("id", `${id}-title`)
-            .class("text-muted-foreground text-[13px] leading-5 font-medium")
+            .class("plan-caption-title")
             .children(title),
           action
         ),
       h.div
         .attr("data-slot", "settings-group")
-        .class("bg-card divide-y overflow-hidden rounded-xl border")
+        .class("settings-group")
         .children(...children)
     );
 }
 
 export function listSkeleton<M>(h: Html.H<M>, label: string, rows = 2) {
-  const bar = (width: string) =>
-    h.span.class("bg-muted block h-3 animate-pulse rounded-full", width);
+  const bar = (width: string) => h.span.class("settings-skeleton-bar", width);
   const row = () =>
     h.div
-      .class("flex items-center gap-3 px-4 py-3")
+      .class("settings-skeleton-row")
       .children(
-        h.span.class("bg-muted size-7 shrink-0 animate-pulse rounded-lg"),
-        h.span.class("flex-1 space-y-2").children(bar("w-2/5"), bar("w-1/4"))
+        h.span.class("settings-skeleton-tile"),
+        h.span
+          .class("settings-skeleton-text")
+          .children(
+            bar("settings-skeleton-title"),
+            bar("settings-skeleton-detail")
+          )
       );
   return h.div.attrs({ "aria-busy": "true", role: "status" }).children(
-    h.span.class("sr-only").children(label),
+    h.span.class("visually-hidden").children(label),
     h.div
       .attr("aria-hidden", "true")
-      .class("divide-y")
+      .class("settings-skeleton-list")
       .children(Array.from({ length: rows }, row))
   );
 }
@@ -151,11 +145,9 @@ export function settingsPage<M, R = never>(
   ...sections: View.Input<M, R>[]
 ) {
   return h.div
-    .class("contents")
+    .class("no-box")
     .children(
-      h.h2
-        .class("pb-6 text-[22px] leading-7 font-semibold tracking-tight")
-        .children(title),
-      h.div.class("flex flex-col gap-7").children(...sections)
+      h.h2.class("settings-title").children(title),
+      h.div.class("settings-sections").children(...sections)
     );
 }

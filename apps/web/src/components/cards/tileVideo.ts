@@ -142,7 +142,7 @@ const playWhile = Mount.make(
 export const playBadge = <M>(h: Html.H<M>, duration: string | null) =>
   h.div
     .class(CARD_BADGE)
-    .children(Icon(h, Play, { class: "size-2.5 fill-current" }), duration);
+    .children(Icon(h, Play, { class: "tile-play-icon" }), duration);
 
 const video = {
   duration: Schema.NullOr(Schema.String),
@@ -203,8 +203,8 @@ export const ScrubTile = Html.component({
               src: scrub.url,
             })
             .class(
-              "pointer-events-none absolute max-w-none",
-              !(loaded && position !== null) && "opacity-0"
+              "tile-scrub",
+              !(loaded && position !== null) && "see-through"
             )
             .style(
               scrubSpriteStyle(
@@ -253,7 +253,7 @@ export const HoverVideoTile = Html.component({
       .onMount(watchHover().pipe(Mount.map((state) => Hovered.make({ state }))))
       .children(
         still &&
-          h.div.class(over && "invisible").children(picture(h, still, failed)),
+          h.div.class(over && "unseen").children(picture(h, still, failed)),
         loaded &&
           h.video
             .attrs({
@@ -264,9 +264,9 @@ export const HoverVideoTile = Html.component({
               src: url,
             })
             .class(
-              "h-full w-full object-cover",
-              still && "absolute inset-0",
-              still && !over && "invisible"
+              "tile-hover-video",
+              still && "fill-parent",
+              still && !over && "unseen"
             )
             .onMount(playWhile({ playing: over }))
             .children(h.track.attr("kind", "captions")),

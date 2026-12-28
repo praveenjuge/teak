@@ -1,0 +1,103 @@
+@layer components {
+  .bulk-action {
+    max-width: 55%;
+  }
+
+  .bulk-action-delete {
+    color: var(--destructive);
+
+    @media (hover: hover) {
+      &:hover {
+        color: var(--destructive);
+      }
+    }
+  }
+
+  .bulk-action-tip {
+    display: flex;
+    width: fit-content;
+    align-items: center;
+    gap: 0.5rem;
+    border-radius: var(--radius-md);
+    background-color: var(--foreground);
+    padding: 0.375rem 0.75rem;
+    font-size: 0.75rem;
+    line-height: var(--leading-xs);
+    text-wrap: balance;
+    color: var(--background);
+  }
+
+  .bulk-action-key {
+    pointer-events: none;
+    display: inline-flex;
+    height: 1.25rem;
+    width: fit-content;
+    min-width: 1.25rem;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--radius-sm);
+    border-width: 1px;
+    background-color: var(--muted);
+    padding-inline: 0.25rem;
+    font-family: var(--font-sans);
+    font-size: 11px;
+    line-height: 1;
+    font-weight: 500;
+    color: var(--muted-foreground);
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  .bulk-menu {
+    max-height: var(--available-height);
+    width: 13rem;
+    overflow-y: auto;
+  }
+
+  .bulk-bar {
+    position: fixed;
+    top: 0;
+    right: var(--teak-content-right);
+    left: var(--teak-content-left);
+    z-index: 50;
+    border-bottom-width: 1px;
+    background-color: var(--background);
+    padding-top: env(safe-area-inset-top);
+    animation-timing-function: var(--ease-out);
+    transition: left 150ms var(--ease-out);
+  }
+
+  .bulk-bar-row {
+    margin-inline: auto;
+    display: flex;
+    height: 3.25rem;
+    max-width: 80rem;
+    align-items: center;
+    gap: 0.5rem;
+    padding-inline: 1rem;
+  }
+
+  .bulk-bar-count {
+    margin-right: auto;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 0.875rem;
+    line-height: var(--leading-sm);
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .bulk-tags {
+    display: flex;
+    max-height: 10rem;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    overflow-y: auto;
+  }
+
+  .bulk-tag {
+    max-width: 100%;
+    justify-content: flex-start;
+  }
+}

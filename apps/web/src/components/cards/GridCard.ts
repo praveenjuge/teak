@@ -116,10 +116,8 @@ const WaitForTip = Command.make(
 
 const collapsedSelection = () => window.getSelection()?.isCollapsed ?? true;
 
-const ROUND_CHECK =
-  "absolute -top-2 -left-2 flex size-6 items-center justify-center rounded-full border shadow-sm ring-2 ring-background";
-const QUICK_ACTION =
-  "bg-background/85 text-foreground hover:bg-background data-popup-open:bg-background flex size-7 items-center justify-center rounded-full shadow-sm ring-1 ring-black/5 backdrop-blur-md transition-colors dark:ring-white/10 [&_svg]:size-3.5 [&_svg]:opacity-80 [&_svg]:transition-opacity hover:[&_svg]:opacity-100";
+const ROUND_CHECK = "grid-card-check";
+const QUICK_ACTION = "grid-card-action";
 
 /**
  * A card in the grid or the pinned strip: its tile, what shows over it on
@@ -356,10 +354,10 @@ export const GridCard = Html.component({
           tabindex: pending || !tabStop ? "-1" : "0",
         })
         .class(
-          "text-card-foreground relative flex scroll-my-20 flex-col gap-6 rounded-2xl border-0 bg-transparent p-0 contain-layout contain-style outline-none",
-          pending ? "cursor-default" : "cursor-pointer",
-          !card.isDeleted && pending && !failed && "opacity-70",
-          card.isDeleted && "opacity-60"
+          "grid-card-button",
+          pending ? "grid-card-selecting" : "grid-card-open",
+          !card.isDeleted && pending && !failed && "dimmed",
+          card.isDeleted && "dimmed-more"
         )
         .on("click", Message.Pressed())
         .on(
@@ -422,64 +420,60 @@ export const GridCard = Html.component({
           .on("pointerdown", Message.LeftTip())
           .on("click", Message.Acted({ action: id }));
 
-      const quickActions = h.div
-        .class(
-          "pointer-events-none absolute top-2.5 right-2.5 z-20 flex items-center gap-1 opacity-0 transition-opacity duration-150 group-hover/card:pointer-events-auto group-hover/card:opacity-100 group-has-[[data-slot=card]:focus-visible]/card:opacity-100 has-data-popup-open:pointer-events-auto has-data-popup-open:opacity-100 pointer-coarse:pointer-events-auto pointer-coarse:opacity-100"
-        )
-        .children(
-          // Without hover, only More shows: it holds every action.
-          card.url &&
-            !card.isDeleted &&
-            quickAction(t("menu.openLink"))
-              .attr("title", t("menu.openLink"))
-              .class("pointer-coarse:hidden")
-              .on("click", Message.ClickedLink())
-              .children(Icon(h, ArrowUpRight)),
-          offers("favorite") &&
-            tipped(
-              "favorite",
-              quickAction(label("favorite"))
-                .attr("aria-pressed", `${Boolean(card.isFavorited)}`)
-                .class("pointer-coarse:hidden")
-            ).children(
-              Icon(h, Heart, { class: cardActionIconClass("favorite", card) })
-            ),
-          quickAction(t("menu.moreActions"))
-            .ref(moreRef)
-            .attrs({
-              "aria-controls": moreOpen ? menuId : undefined,
-              "aria-expanded": `${moreOpen}`,
-              "aria-haspopup": "menu",
-              "data-popup-open": moreOpen ? "" : undefined,
-              id: moreId,
-              title: t("menu.moreActions"),
+      const quickActions = h.div.class("grid-card-actions").children(
+        // Without hover, only More shows: it holds every action.
+        card.url &&
+          !card.isDeleted &&
+          quickAction(t("menu.openLink"))
+            .attr("title", t("menu.openLink"))
+            .class("grid-card-action-fine")
+            .on("click", Message.ClickedLink())
+            .children(Icon(h, ArrowUpRight)),
+        offers("favorite") &&
+          tipped(
+            "favorite",
+            quickAction(label("favorite"))
+              .attr("aria-pressed", `${Boolean(card.isFavorited)}`)
+              .class("grid-card-action-fine")
+          ).children(
+            Icon(h, Heart, { class: cardActionIconClass("favorite", card) })
+          ),
+        quickAction(t("menu.moreActions"))
+          .ref(moreRef)
+          .attrs({
+            "aria-controls": moreOpen ? menuId : undefined,
+            "aria-expanded": `${moreOpen}`,
+            "aria-haspopup": "menu",
+            "data-popup-open": moreOpen ? "" : undefined,
+            id: moreId,
+            title: t("menu.moreActions"),
+          })
+          // The press dismisses an open menu before the click arrives.
+          .on("pointerdown", Message.PressedMore({ open: moreOpen }))
+          .on("pointercancel", Message.PressedMore({ open: false }))
+          .on("click", ({ pointerType }) =>
+            Message.ToggledMore({
+              method: pointerType === "" ? "keyboard" : "mouse",
+              open: moreOpen,
             })
-            // The press dismisses an open menu before the click arrives.
-            .on("pointerdown", Message.PressedMore({ open: moreOpen }))
-            .on("pointercancel", Message.PressedMore({ open: false }))
-            .on("click", ({ pointerType }) =>
-              Message.ToggledMore({
-                method: pointerType === "" ? "keyboard" : "mouse",
-                open: moreOpen,
-              })
-            )
-            .on(
-              "keydown",
-              (event) =>
-                event.key === "ArrowDown" || event.key === "ArrowUp"
-                  ? Message.ToggledMore({ method: "keyboard", open: false })
-                  : menuKey(event),
-              { preventDefault: true }
-            )
-            .children(Icon(h, Ellipsis))
-        );
+          )
+          .on(
+            "keydown",
+            (event) =>
+              event.key === "ArrowDown" || event.key === "ArrowUp"
+                ? Message.ToggledMore({ method: "keyboard", open: false })
+                : menuKey(event),
+            { preventDefault: true }
+          )
+          .children(Icon(h, Ellipsis))
+      );
 
       let shell = h.div
         .attrs({
           "data-card-shell": "",
           "data-selected": selected || open ? "true" : undefined,
         })
-        .class("group/card relative isolate")
+        .class("grid-card")
         .style({ "--tile-color": tileColor(card) });
       if (!pending) {
         shell = shell
@@ -496,25 +490,22 @@ export const GridCard = Html.component({
           );
       }
 
-      return h.div.class("contents").children(
+      return h.div.class("no-box").children(
         shell.children(
           button.children(
             pending &&
               !failed &&
               pendingMark(h, translations("cards.pendingUpload"), upload),
-            h.div.attr("data-slot", "card-content").class("p-0").children(tile),
+            h.div
+              .attr("data-slot", "card-content")
+              .class("grid-card-content")
+              .children(tile),
             !(pending || card.isDeleted) &&
               isCardProcessing(card) &&
               h.div
                 .attr("aria-hidden", "true")
-                .class(
-                  "pointer-events-none absolute inset-x-4 bottom-0 h-0.5 overflow-hidden rounded-full"
-                )
-                .children(
-                  h.div.class(
-                    "animate-progress-slide bg-foreground/30 h-full w-1/3 rounded-full motion-reduce:animate-none"
-                  )
-                )
+                .class("grid-card-progress")
+                .children(h.div.class("grid-card-progress-bar"))
           ),
           failed &&
             uploadFailure(h, translations("cards.pendingUpload"), failed, {
@@ -527,12 +518,10 @@ export const GridCard = Html.component({
               .attr("aria-hidden", "true")
               .class(
                 ROUND_CHECK,
-                "pointer-events-none z-10",
-                selected
-                  ? "border-primary bg-primary text-primary-foreground"
-                  : "border-foreground/25 bg-background"
+                "grid-card-check-picked",
+                selected ? "is-checked" : "grid-card-check-empty"
               )
-              .children(selected && Icon(h, Check, { class: "size-3.5" })),
+              .children(selected && Icon(h, Check, { class: "icon-sm" })),
           !(pending || selecting) &&
             offers("select") &&
             tipped(
@@ -543,11 +532,8 @@ export const GridCard = Html.component({
                   tabindex: "-1",
                   type: "button",
                 })
-                .class(
-                  ROUND_CHECK,
-                  "border-foreground/25 bg-background text-muted-foreground hover:text-foreground z-20 opacity-0 transition-opacity duration-150 group-hover/card:opacity-100 group-has-[[data-slot=card]:focus-visible]/card:opacity-100 focus-visible:opacity-100"
-                )
-            ).children(Icon(h, Check, { class: "size-3.5", strokeWidth: 2.5 })),
+                .class(ROUND_CHECK, "grid-card-check-button")
+            ).children(Icon(h, Check, { class: "icon-sm", strokeWidth: 2.5 })),
           !(pending || selecting) && quickActions
         ),
         tip?.open &&

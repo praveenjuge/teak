@@ -37,26 +37,22 @@ export const Confirmation = Html.component({
         });
         const header = h.div
           .attr("data-slot", "dialog-header")
-          .class("flex flex-col gap-2 text-center sm:text-left")
+          .class("dialog-header")
           .children(
             d
               .title(
-                h.h2
-                  .attr("data-slot", "dialog-title")
-                  .class("text-lg/none font-semibold")
+                h.h2.attr("data-slot", "dialog-title").class("dialog-title")
               )
               .children(h.props.title),
             d
               .description(
-                h.p
-                  .attr("data-slot", "dialog-description")
-                  .class("text-muted-foreground text-sm")
+                h.p.attr("data-slot", "dialog-description").class("note")
               )
               .children(h.props.description)
           );
         const footer = h.div
           .attr("data-slot", "dialog-footer")
-          .class("flex flex-col-reverse gap-2 sm:flex-row sm:justify-end")
+          .class("dialog-footer")
           .children(
             d
               .initialFocus(
@@ -69,7 +65,7 @@ export const Confirmation = Html.component({
               .children(h.props.confirmLabel)
           );
         return h.div
-          .class("contents")
+          .class("no-box")
           .children(
             d
               .portal(h.div)
@@ -77,7 +73,7 @@ export const Confirmation = Html.component({
                 d.backdrop(
                   h.div
                     .attr("data-slot", "dialog-overlay")
-                    .class(dialogBackdrop, "bg-black/50 dark:bg-black/80")
+                    .class(dialogBackdrop, "backdrop-dark")
                 ),
                 d
                   .viewport(h.div.class(dialogViewport))
@@ -86,7 +82,7 @@ export const Confirmation = Html.component({
                       .popup(
                         h.div
                           .attr("data-slot", "dialog-content")
-                          .class(dialogPopup, "grid max-w-md gap-4 p-6")
+                          .class(dialogPopup, "dialog-form")
                       )
                       .children(header, footer)
                   )

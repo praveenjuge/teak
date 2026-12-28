@@ -1,3 +1,4 @@
+import "./open-link.css";
 import { Schema } from "effect";
 import * as Component from "effect/ui/Component";
 import * as Html from "effect/ui/html/Html";
@@ -51,36 +52,29 @@ export const CheckingLink = Html.component({
               decoding: "async",
               loading: "lazy",
             })
-            .class("size-4 shrink-0 rounded-[3px]")
+            .class("open-link-favicon")
             .on("error", Check.IconFailed({ src: p.icon }))
-        : Icon(h, Globe, { class: "text-muted-foreground size-4 shrink-0" });
-    return h.main
-      .class("bg-background flex min-h-dvh items-center justify-center p-4")
-      .children(
-        h.div
-          .attr("aria-live", "polite")
-          .class(
-            "flex max-w-full flex-col items-center gap-3 text-center transition-opacity duration-150 ease-out",
-            p.visible && p.checking ? "opacity-100" : "opacity-0"
-          )
-          .children(
-            p.checking &&
-              h.p
-                .class(
-                  "text-muted-foreground flex max-w-[80vw] min-w-0 items-center gap-2 text-sm"
-                )
-                .children(
-                  favicon,
-                  h.span.class("truncate").children(p.checking)
-                ),
-            p.original &&
-              h.a
-                .attrs({ href: p.original, rel: "noopener noreferrer" })
-                .class("text-sm underline-offset-4 hover:underline")
-                .on("click", Check.OpenOriginal(), { preventDefault: true })
-                .children(p.openOriginal)
-          )
-      );
+        : Icon(h, Globe, { class: "icon-md muted no-shrink" });
+    return h.main.class("open-link-checking").children(
+      h.div
+        .attr("aria-live", "polite")
+        .class(
+          "open-link-column",
+          p.visible && p.checking ? "is-visible" : "see-through"
+        )
+        .children(
+          p.checking &&
+            h.p
+              .class("open-link-url")
+              .children(favicon, h.span.class("one-line").children(p.checking)),
+          p.original &&
+            h.a
+              .attrs({ href: p.original, rel: "noopener noreferrer" })
+              .class("open-link-now")
+              .on("click", Check.OpenOriginal(), { preventDefault: true })
+              .children(p.openOriginal)
+        )
+    );
   },
 });
 
@@ -97,28 +91,22 @@ export const UnavailableCard = Html.component({
     update: ($, message) => $.run(follow(message)),
     view: (h) => {
       const t = h.reads.i18n.t("screens.openLink");
-      return h.main
-        .class("bg-background flex min-h-dvh items-center justify-center p-6")
-        .children(
+      return h.main.class("open-link-unavailable").children(
+        h.div.class("status-screen-body").children(
+          wordmark(h, "status-screen-logo"),
           h.div
-            .class("flex max-w-xs flex-col items-center gap-6 text-center")
+            .class("stack")
             .children(
-              wordmark(h, "text-foreground h-6 w-auto"),
-              h.div
-                .class("space-y-2")
-                .children(
-                  h.h1
-                    .class("text-foreground text-lg font-semibold")
-                    .children(t("unavailable")),
-                  h.p
-                    .class("text-muted-foreground text-base text-balance")
-                    .children(t("unavailableBody"))
-                ),
-              link(h, "/")
-                .class(buttonVariants({ className: "min-w-32", size: "lg" }))
-                .children(t("backToTeak"))
+              h.h1.class("section-heading").children(t("unavailable")),
+              h.p.class("lead").children(t("unavailableBody"))
+            ),
+          link(h, "/")
+            .class(
+              buttonVariants({ className: "status-screen-button", size: "lg" })
             )
-        );
+            .children(t("backToTeak"))
+        )
+      );
     },
   })
   .pipe(Component.provide(navigationCommands));

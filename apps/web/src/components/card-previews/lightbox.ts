@@ -1,3 +1,4 @@
+import "./previews.css";
 import { Effect, Schema } from "effect";
 import * as Command from "effect/ui/Command";
 import type * as Html from "effect/ui/html/Html";
@@ -56,8 +57,8 @@ export const lightboxFit = (
 ) => ({
   class:
     height / width >= SCROLLING_RATIO
-      ? "h-auto w-[min(var(--lightbox-width),96vw,48rem)]"
-      : "h-auto w-[min(var(--lightbox-width),96vw,94dvh*var(--lightbox-ratio))]",
+      ? "lightbox-fit-width"
+      : "lightbox-fit-screen",
   style: {
     // Keeps its room while it loads.
     "aspect-ratio": `auto ${width} / ${height}`,
@@ -93,21 +94,19 @@ export const lightbox = <M, R = never>(
     },
     view: (d) =>
       h.div
-        .class("contents")
+        .class("no-box")
         .children(
           d
             .portal(h.div)
             ?.children(
               d
-                .backdrop(h.div.class(dialogBackdrop, "bg-black/90"))
+                .backdrop(h.div.class(dialogBackdrop, "lightbox-backdrop"))
                 ?.children(),
               d
                 .popup(
                   h.div
                     .attrs({ [LIGHTBOX_ATTRIBUTE]: "", "aria-label": name })
-                    .class(
-                      "fixed inset-0 m-auto h-fit max-h-dvh w-fit max-w-full overflow-y-auto outline-none transition-opacity duration-200 data-starting-style:opacity-0 data-ending-style:opacity-0 motion-reduce:transition-none"
-                    )
+                    .class("lightbox")
                 )
                 .children(
                   ...children,
@@ -115,11 +114,9 @@ export const lightbox = <M, R = never>(
                     .close(
                       h.button
                         .attrs({ "aria-label": labels.close, type: "button" })
-                        .class(
-                          "fixed top-[max(0.75rem,env(safe-area-inset-top))] right-3 grid size-10 place-items-center rounded-full bg-black/60 text-white transition-colors outline-none hover:bg-black/80 focus-visible:ring-2 focus-visible:ring-white"
-                        )
+                        .class("lightbox-close")
                     )
-                    .children(Icon(h, X, { class: "size-5" }))
+                    .children(Icon(h, X, { class: "icon-lg" }))
                 )
             )
         ),

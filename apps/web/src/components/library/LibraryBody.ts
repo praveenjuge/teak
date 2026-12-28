@@ -124,12 +124,12 @@ export const LibraryBody = Html.component({
             fallback: () => CardsGrid(h, { key: "loading" }),
           });
     };
-    return h.div.class("contents").children(
+    return h.div.class("no-box").children(
       smartQuery &&
         SmartQueryChips(h, {
           key: "query",
           props: smartQueryProps(
-            { ...smartQuery, className: "mb-3 sm:hidden" },
+            { ...smartQuery, className: "library-query" },
             h.reads.i18n.t
           ),
         }),
@@ -139,7 +139,7 @@ export const LibraryBody = Html.component({
         !settingUp &&
         DidYouMean(h, {
           key: "suggestion",
-          props: { class: "mb-3", suggestion },
+          props: { class: "library-did-you-mean", suggestion },
           onEmit: (event) => Own.Empty({ event }),
         }),
       related !== null &&

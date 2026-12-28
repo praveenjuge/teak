@@ -1,3 +1,4 @@
+import "./palette.css";
 import { Schema } from "effect";
 import * as Html from "effect/ui/html/Html";
 import { Autocomplete } from "effect/ui/kit/Autocomplete";
@@ -105,54 +106,46 @@ function contents(h: H, row: Option) {
     row.icon === "folder"
       ? h.span
           .attr("aria-hidden", "true")
-          .class("flex size-4 shrink-0 items-center justify-center")
+          .class("palette-glyph")
           .children(
-            h.span.class(
-              "inline-block size-[7px] shrink-0 rounded-full",
-              row.color ?? "border-muted-foreground/50 border-[1.5px]"
-            )
+            h.span.class("palette-folder-dot", row.color ?? "dot-empty")
           )
       : Icon(h, icons[row.icon], { class: row.color });
   const hint =
     row.keys &&
     row.keys.length > 0 &&
     kbdGroup(h, row.keys, {
-      class: "ml-auto pointer-coarse:hidden",
-      key: "h-4 min-w-4 text-[10px]",
+      class: "palette-hint",
+      key: "palette-hint-key",
       between: row.value.startsWith("view:") ? h.props.thenLabel : undefined,
     });
   return [
     glyph,
-    row.icon === "smart" && h.span.class("sr-only").children(h.props.smart),
+    row.icon === "smart" &&
+      h.span.class("visually-hidden").children(h.props.smart),
     h.span
       .attr("dir", "auto")
-      .class("min-w-0 truncate", row.host && "flex-1")
+      .class("truncate-in-row", row.host && "fill")
       .children(row.label),
-    row.host &&
-      h.span
-        .class("text-muted-foreground max-w-[40%] shrink-0 truncate text-xs")
-        .children(row.host),
+    row.host && h.span.class("palette-detail").children(row.host),
     hint,
   ];
 }
 function cardStatus(h: H) {
   const p = h.props;
   if (p.status === "error") {
-    return h.p
-      .attr("role", "status")
-      .class("text-muted-foreground px-2 py-1 text-[13px]")
-      .children(p.error);
+    return h.p.attr("role", "status").class("palette-status").children(p.error);
   }
   return h.div
     .attrs({ role: "status", "aria-label": p.loading })
-    .class("space-y-1 px-2 py-1")
+    .class("palette-loading")
     .children(
       [0, 1, 2].map(() =>
         h.div
-          .class("flex h-7 items-center gap-2")
+          .class("palette-loading-row")
           .children(
-            skeleton(h, "size-4 rounded-sm"),
-            skeleton(h, "h-3.5 w-2/3")
+            skeleton(h, "palette-loading-icon"),
+            skeleton(h, "palette-loading-text")
           )
       )
     );
@@ -193,10 +186,10 @@ function commands(h: H) {
         .inputGroup(
           h.div
             .attr("data-slot", "command-input-wrapper")
-            .class("flex h-10 items-center gap-2 border-b px-3")
+            .class("palette-field")
         )
         .children(
-          Icon(h, Search, { class: "text-muted-foreground size-4 shrink-0" }),
+          Icon(h, Search, { class: "icon-md muted no-shrink" }),
           a.input(
             h.input
               .attrs({
@@ -204,9 +197,7 @@ function commands(h: H) {
                 placeholder: p.placeholder,
                 "data-slot": "command-input",
               })
-              .class(
-                "placeholder:text-muted-foreground flex h-10 w-full rounded-md bg-transparent py-3 text-sm outline-hidden disabled:cursor-not-allowed disabled:opacity-50"
-              )
+              .class("palette-input")
           )
         );
       const groups = p.groups.map((group) =>
@@ -215,15 +206,13 @@ function commands(h: H) {
             group: group.id,
             element: h.div
               .attr("data-slot", "command-group")
-              .class("text-foreground px-1 py-0.5"),
+              .class("palette-group"),
           })
           .children(
             a
               .groupLabel({
                 group: group.id,
-                element: h.div.class(
-                  "text-muted-foreground px-2 pt-1.5 pb-0.5 text-[11px] font-medium"
-                ),
+                element: h.div.class("palette-group-label"),
               })
               .children(group.heading),
             group.id === "cards" && p.status !== "ready" && cardStatus(h),
@@ -233,9 +222,7 @@ function commands(h: H) {
                   value: row.value,
                   element: h.div
                     .attrs({ title: row.title, "data-slot": "command-item" })
-                    .class(
-                      "data-highlighted:bg-accent data-highlighted:text-accent-foreground [&_svg:not([class*='text-'])]:text-muted-foreground relative flex cursor-default items-center gap-2 rounded-sm px-2 py-1 text-[13px] outline-hidden select-none data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"
-                    ),
+                    .class("highlightable palette-item"),
                 })
                 .children(...contents(h, row))
             )
@@ -248,26 +235,20 @@ function commands(h: H) {
               "aria-label": p.resultsLabel,
               "data-slot": "command-list",
             })
-            .class(
-              "max-h-[min(50vh,360px)] scroll-py-1 overflow-x-hidden overflow-y-auto pb-1"
-            )
+            .class("palette-list")
         )
         .children(
           !groups.length &&
             a
               .empty(
-                h.div
-                  .attr("data-slot", "command-empty")
-                  .class("text-muted-foreground py-4 text-center text-[13px]")
+                h.div.attr("data-slot", "command-empty").class("palette-empty")
               )
               .children(p.noResults),
           groups
         );
       return h.div
         .attr("data-slot", "command")
-        .class(
-          "bg-popover text-popover-foreground flex h-full w-full flex-col overflow-hidden"
-        )
+        .class("palette")
         .children(input, list);
     },
   });
@@ -292,44 +273,34 @@ export const PaletteView = Html.component({
       view: (d) => {
         const portal = d.portal(h.div);
         if (!portal) {
-          return h.div.class("contents").children();
+          return h.div.class("no-box").children();
         }
         const backdrop = d
           .backdrop(
             h.div
               .attr("data-slot", "dialog-overlay")
-              .class(
-                dialogBackdrop,
-                "bg-black/50 duration-150 dark:bg-black/80"
-              )
+              .class(dialogBackdrop, "palette-backdrop")
           )
           ?.children();
         const popup = d
           .popup(
             h.div
               .attr("data-slot", "dialog-content")
-              .class(
-                dialogPopup,
-                "max-w-[520px] overflow-hidden rounded-xl duration-150"
-              )
+              .class(dialogPopup, "palette-popup")
           )
           .children(
-            d.title(h.h2.class("sr-only")).children(h.props.title),
-            d.description(h.p.class("sr-only")).children(h.props.description),
+            d.title(h.h2.class("visually-hidden")).children(h.props.title),
+            d
+              .description(h.p.class("visually-hidden"))
+              .children(h.props.description),
             commands(h)
           );
         return h.div
-          .class("contents")
+          .class("no-box")
           .children(
             portal.children(
               backdrop,
-              d
-                .viewport(
-                  h.div.class(
-                    "fixed inset-0 grid items-start justify-items-center px-2 pt-[20vh]"
-                  )
-                )
-                .children(popup)
+              d.viewport(h.div.class("palette-viewport")).children(popup)
             )
           );
       },

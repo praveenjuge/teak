@@ -122,23 +122,19 @@ const skeletonRows = <M>(h: Html.H<M>) =>
   SKELETON_WIDTHS.map((width) => sidebarMenuSkeleton(h, width).key(width));
 
 const failedView = (h: H, i18n: Translations, error: unknown) =>
-  sidebarGroup(h, "pt-3 group-data-[collapsible=icon]:hidden").children(
+  sidebarGroup(h, "folders-failed").children(
     sidebarGroupLabel(h, i18n.t("sidebar.folders")("title")),
     h.div
       .attr("role", "alert")
-      .class("px-2 pt-0.5")
+      .class("folders-failed-body")
       .onMount(report({ error }))
       .children(
         h.p
-          .class(
-            "text-sidebar-foreground/55 text-[12px] leading-snug text-balance"
-          )
+          .class("folders-failed-text")
           .children(i18n.t("sidebar.folders")("loadFailed")),
         h.button
           .attr("type", "button")
-          .class(
-            "bg-sidebar-accent text-sidebar-foreground ring-sidebar-ring hover:bg-sidebar-border mt-2 inline-flex h-7 items-center rounded-md px-2.5 text-[12px] font-medium outline-hidden transition-colors focus-visible:ring-2"
-          )
+          .class("folders-retry")
           .on("click", Message.ClickedRetry())
           .children(i18n.t("common")("tryAgain"))
       )
@@ -336,8 +332,7 @@ export const FolderTree = Html.component({
               })
               .class(
                 sidebarMenuButtonVariants({}),
-                model.drop === id &&
-                  "bg-sidebar-accent text-sidebar-accent-foreground ring-sidebar-ring ring-1"
+                model.drop === id && "folder-row-drop"
               )
               .on("focus", ({ focusVisible }) => approached(focusVisible))
               .on("pointerenter", ({ pointerType }) =>
@@ -357,13 +352,13 @@ export const FolderTree = Html.component({
                 // Wrapped, so the folder's color wins over the menu's icon style.
                 h.span
                   .attr("aria-hidden", "true")
-                  .class("flex size-3.5 shrink-0 items-center justify-center")
+                  .class("folder-row-icon")
                   .children(
                     Icon(h, smart ? FolderSearch : Folder, {
-                      class: `size-3.5 ${
+                      class: `icon-sm ${
                         color
                           ? FOLDER_ICON_CLASSES[color]
-                          : "text-sidebar-foreground opacity-55"
+                          : "folder-row-count-icon"
                       }`,
                     })
                   ),
@@ -375,9 +370,7 @@ export const FolderTree = Html.component({
                   "data-sidebar": "menu-badge",
                   "data-slot": "sidebar-menu-badge",
                 })
-                .class(
-                  "text-sidebar-foreground/45 peer-data-[active=true]/menu-button:text-sidebar-accent-foreground/70 pointer-events-none absolute top-1 right-1 flex h-5 min-w-5 items-center justify-center rounded-md px-1 text-[11px] tabular-nums transition-opacity select-none group-data-[collapsible=icon]:hidden not-pointer-fine:right-8 group-has-data-popup-open/menu-item:opacity-0 max-md:right-8 md:group-focus-within/menu-item:opacity-0 md:group-hover/menu-item:opacity-0"
-                )
+                .class("folder-row-count")
                 .children(String(count)),
             model.menuLoaded
               ? FolderMenu(h, {
@@ -421,7 +414,7 @@ export const FolderTree = Html.component({
               })
               .class(
                 sidebarMenuButtonVariants({
-                  className: "hidden group-data-[collapsible=icon]:flex",
+                  className: "sidebar-collapsed-only",
                 })
               )
               .on("click", Message.ClickedNew())
@@ -433,27 +426,19 @@ export const FolderTree = Html.component({
               .on("blur", Message.Left())
               .children(Icon(h, FolderPlus)),
             h.div
-              .class(
-                "border-sidebar-border mt-0.5 rounded-lg border border-dashed px-3 pt-2.5 pb-3 group-data-[collapsible=icon]:hidden"
-              )
+              .class("folders-empty")
               .children(
-                h.p
-                  .class(
-                    "text-sidebar-foreground/55 text-[12px] leading-snug text-balance"
-                  )
-                  .children(t("emptyHint")),
+                h.p.class("folders-failed-text").children(t("emptyHint")),
                 h.button
                   .attr("type", "button")
                   .ref(newButton)
-                  .class(
-                    "bg-sidebar-accent text-sidebar-foreground ring-sidebar-ring hover:bg-sidebar-border mt-2.5 inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-[12px] font-medium outline-hidden transition-colors focus-visible:ring-2 [&>svg]:size-3.5"
-                  )
+                  .class("folders-empty-new")
                   .on("click", Message.ClickedNew())
                   .children(Icon(h, FolderPlus), newFolder)
               )
           );
 
-      return sidebarGroup(h, "pt-3").children(
+      return sidebarGroup(h, "folders").children(
         sidebarGroupLabel(h, title),
         folders?.length !== 0 &&
           h.button
@@ -465,9 +450,7 @@ export const FolderTree = Html.component({
               type: "button",
             })
             .ref(newButton)
-            .class(
-              "text-sidebar-foreground ring-sidebar-ring hover:bg-sidebar-accent hover:text-sidebar-accent-foreground absolute top-3.5 right-3 flex aspect-square w-5 items-center justify-center rounded-md p-0 outline-hidden transition-colors group-data-[collapsible=icon]:hidden after:absolute after:-inset-2 focus-visible:ring-2 md:after:hidden [&>svg]:size-3.5 [&>svg]:shrink-0 [&>svg]:opacity-50 [&>svg]:transition-opacity hover:[&>svg]:opacity-100"
-            )
+            .class("folders-new")
             .on("click", Message.ClickedNew())
             .children(Icon(h, Plus)),
         sidebarMenu(h).children(
@@ -515,7 +498,7 @@ export const FolderTreeSkeleton = Html.component({
   init: () => null,
   update: () => null,
   view: (h) =>
-    sidebarGroup(h, "pt-3").children(
+    sidebarGroup(h, "folders").children(
       sidebarGroupLabel(h, h.reads.i18n.t("sidebar.folders")("title")),
       sidebarMenu(h).children(skeletonRows(h))
     ),

@@ -1,3 +1,4 @@
+import "./settings.css";
 import { Schema } from "effect";
 import * as Html from "effect/ui/html/Html";
 import { makeSelect } from "effect/ui/kit/Select";
@@ -26,8 +27,7 @@ export function makeSettingsSelect<
     uiLocale: Schema.String,
     secondary: Schema.Record(Schema.String, Schema.NullOr(Schema.String)),
   });
-  const arrow =
-    "bg-popover sticky z-10 flex w-full cursor-default items-center justify-center py-1";
+  const arrow = "select-arrow";
   const component = Html.component({
     name,
     props: Props,
@@ -67,31 +67,27 @@ export function makeSettingsSelect<
                 element: h.div
                   .attr("lang", h.props.languageNames ? value : uiLocale)
                   .attr("data-slot", "select-item")
-                  .class(
-                    "data-highlighted:bg-accent data-highlighted:text-accent-foreground relative flex w-full cursor-default items-center gap-2 rounded-sm py-1.5 pr-8 pl-2 text-sm outline-hidden select-none"
-                  ),
+                  .class("menu-item highlightable select-item"),
                 value,
               })
               .children(
                 select
                   .itemIndicator({
-                    element: h.span.class(
-                      "absolute right-2 flex size-3.5 items-center justify-center"
-                    ),
+                    element: h.span.class("select-item-check"),
                     value,
                   })
                   ?.children(
                     Icon(h, Check, {
-                      class: "text-muted-foreground size-4",
+                      class: "icon-md muted",
                     })
                   ),
                 select
-                  .itemText(h.div.class("flex items-center gap-2"))
+                  .itemText(h.div.class("row"))
                   .children(
                     name,
                     secondary[value]
                       ? h.span
-                          .class("text-muted-foreground")
+                          .class("muted")
                           .attr("lang", uiLocale)
                           .children(secondary[value])
                       : undefined
@@ -103,38 +99,34 @@ export function makeSettingsSelect<
               h.div
                 .attr("aria-label", label)
                 .attr("data-slot", "select-content")
-                .class(
-                  "bg-popover text-popover-foreground relative max-h-(--available-height) min-w-[max(8rem,var(--anchor-width))] origin-(--transform-origin) overflow-x-hidden overflow-y-auto rounded-xl border shadow-md outline-none transition-[opacity,scale] duration-150 data-starting-style:scale-95 data-starting-style:opacity-0 data-ending-style:scale-95 data-ending-style:opacity-0"
-                )
+                .class("popup-motion popup-scroll select-popup")
             )
             .children(
               select
-                .scrollUpArrow({ element: h.div.class(arrow, "top-0") })
-                ?.children(Icon(h, ChevronUp, { class: "size-4" })),
-              select.list(h.div.class("scroll-my-1 p-1")).children(options),
+                .scrollUpArrow({
+                  element: h.div.class(arrow, "select-arrow-up"),
+                })
+                ?.children(Icon(h, ChevronUp, { class: "icon-md" })),
+              select.list(h.div.class("select-list")).children(options),
               select
                 .scrollDownArrow({
-                  element: h.div.class(arrow, "bottom-0"),
+                  element: h.div.class(arrow, "select-arrow-down"),
                 })
-                ?.children(Icon(h, ChevronDown, { class: "size-4" }))
+                ?.children(Icon(h, ChevronDown, { class: "icon-md" }))
             );
-          return h.div.class("flex items-center gap-2").children(
+          return h.div.class("row").children(
             pending
               ? h.span
                   .attrs({ role: "status", "aria-label": saving })
-                  .children(
-                    Icon(h, LoaderCircle, { class: "size-4 animate-spin" })
-                  )
+                  .children(Icon(h, LoaderCircle, { class: "icon-md spin" }))
               : undefined,
             select
               .trigger(
                 h.button
-                  .class(!h.props.languageNames && "min-w-44")
+                  .class(!h.props.languageNames && "select-wide")
                   .attr("aria-label", label)
                   .attr("data-slot", "select-trigger")
-                  .class(
-                    "border-input focus-visible:border-ring focus-visible:ring-ring/50 data-placeholder:text-muted-foreground dark:bg-input/30 dark:hover:bg-input/50 flex h-8 w-fit items-center justify-between gap-2 rounded-full border bg-transparent px-3 py-2 text-sm whitespace-nowrap shadow-xs transition-[color,box-shadow] outline-none focus-visible:ring-[3px] disabled:cursor-not-allowed disabled:opacity-50"
-                  )
+                  .class("select-trigger")
               )
               .children(
                 select
@@ -145,16 +137,12 @@ export function makeSettingsSelect<
                   ),
                 select.icon(h.span).children(
                   Icon(h, ChevronDown, {
-                    class: "text-muted-foreground size-4 opacity-50",
+                    class: "select-trigger-icon",
                   })
                 )
               ),
-            select.backdrop(h.div.class("m-0 border-0 bg-transparent p-0")),
-            select
-              .positioner(
-                h.div.class("m-0 overflow-visible border-0 bg-transparent p-0")
-              )
-              .children(popup)
+            select.backdrop(h.div.class("select-positioner")),
+            select.positioner(h.div.class("positioner")).children(popup)
           );
         },
       });

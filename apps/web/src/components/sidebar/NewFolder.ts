@@ -95,19 +95,13 @@ export const NewFolder = Html.component({
         : serverError;
       return sidebarMenuItem(h).children(
         h.form
-          .class(
-            "bg-sidebar-accent/70 ring-sidebar-ring/40 flex h-7 items-center gap-2 rounded-md px-[9px] ring-1"
-          )
+          .class("new-folder")
           .on("submit", () => Message.Submitted(), { preventDefault: true })
           .children(
             h.span
               .attr("aria-hidden", "true")
-              .class("flex size-3.5 shrink-0 items-center justify-center")
-              .children(
-                h.span.class(
-                  "border-muted-foreground/50 inline-block size-[7px] shrink-0 rounded-full border-[1.5px]"
-                )
-              ),
+              .class("folder-row-icon")
+              .children(h.span.class("new-folder-dot")),
             h.input
               .attrs({
                 "aria-describedby": error ? ERROR_ID : undefined,
@@ -117,9 +111,7 @@ export const NewFolder = Html.component({
                 maxlength: String(FOLDER_NAME_INPUT_MAX_LENGTH),
                 placeholder: t("placeholder"),
               })
-              .class(
-                "text-sidebar-foreground placeholder:text-sidebar-foreground/40 min-w-0 flex-1 bg-transparent text-[13px] outline-none"
-              )
+              .class("new-folder-input")
               .value(name)
               .on("input", ({ value }) => Message.Typed({ value }))
               .on("focus", () => Message.Focused())
@@ -135,9 +127,7 @@ export const NewFolder = Html.component({
         error &&
           h.p
             .attrs({ id: ERROR_ID, role: "alert" })
-            .class(
-              "text-destructive px-[9px] pt-1 pb-0.5 text-[11px] leading-snug"
-            )
+            .class("new-folder-error")
             .children(error)
       );
     },

@@ -23,25 +23,21 @@ export const uploadFailure = <M>(
       .class(buttonVariants({ size: "sm", variant }))
       .on("click", () => message)
       .children(label);
-  return h.div
-    .class(
-      "bg-background/85 absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 rounded-2xl p-3 text-center"
-    )
-    .children(
-      h.p
-        .attrs({ role: "alert", title: reason })
-        .class("text-destructive flex items-center gap-1.5 text-sm font-medium")
-        .children(
-          Icon(h, CircleExclamationPoint, { class: "size-4" }),
-          t("failed")
-        ),
-      h.div
-        .class("flex gap-2")
-        .children(
-          button(t("retry"), "outline", on.retry),
-          button(t("remove"), "ghost", on.remove)
-        )
-    );
+  return h.div.class("upload-failure").children(
+    h.p
+      .attrs({ role: "alert", title: reason })
+      .class("upload-failure-text")
+      .children(
+        Icon(h, CircleExclamationPoint, { class: "icon-md" }),
+        t("failed")
+      ),
+    h.div
+      .class("row-gap")
+      .children(
+        button(t("retry"), "outline", on.retry),
+        button(t("remove"), "ghost", on.remove)
+      )
+  );
 };
 
 /** Over a card that isn't saved yet: a spinner, and its upload's progress. */
@@ -50,13 +46,11 @@ export const pendingMark = <M>(
   t: Words,
   upload: PendingUpload | null
 ) => [
-  h.div
-    .class("absolute inset-0 z-10 flex items-center justify-center")
-    .children(
-      Icon(h, LoaderCircle, {
-        class: "text-muted-foreground size-4 animate-spin",
-      })
-    ),
+  h.div.class("upload-pending").children(
+    Icon(h, LoaderCircle, {
+      class: "upload-pending-spinner",
+    })
+  ),
   upload &&
     h.div
       .attrs({
@@ -66,14 +60,10 @@ export const pendingMark = <M>(
         "aria-valuenow": String(upload.progress),
         role: "progressbar",
       })
-      .class(
-        "bg-foreground/10 absolute inset-x-4 bottom-2 z-10 h-1 overflow-hidden rounded-full"
-      )
+      .class("upload-progress")
       .children(
         h.div
-          .class(
-            "bg-foreground/60 h-full rounded-full transition-[width] duration-200 motion-reduce:transition-none"
-          )
+          .class("upload-progress-bar")
           .style({ width: `${upload.progress}%` })
       ),
 ];

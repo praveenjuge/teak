@@ -4,32 +4,32 @@
    `ease-*`. Slides take spacing steps, or the element's full size with none. */
 
 /* Not inherited, so an animated parent doesn't change an animated child. */
-@property --tw-enter-opacity {
+@property --enter-opacity {
   syntax: "*";
   inherits: false;
   initial-value: 1;
 }
-@property --tw-enter-scale {
+@property --enter-scale {
   syntax: "*";
   inherits: false;
   initial-value: 1;
 }
-@property --tw-enter-translate-x {
+@property --enter-translate-x {
   syntax: "*";
   inherits: false;
   initial-value: 0;
 }
-@property --tw-enter-translate-y {
+@property --enter-translate-y {
   syntax: "*";
   inherits: false;
   initial-value: 0;
 }
-@property --tw-exit-opacity {
+@property --exit-opacity {
   syntax: "*";
   inherits: false;
   initial-value: 1;
 }
-@property --tw-exit-translate-x {
+@property --exit-translate-x {
   syntax: "*";
   inherits: false;
   initial-value: 0;
@@ -38,54 +38,75 @@
 @theme inline {
   --animate-in: enter var(--tw-duration, 150ms) var(--tw-ease, ease);
   --animate-out: exit var(--tw-duration, 150ms) var(--tw-ease, ease);
+}
 
-  @keyframes enter {
-    from {
-      opacity: var(--tw-enter-opacity, 1);
-      transform: translate3d(
-          var(--tw-enter-translate-x, 0),
-          var(--tw-enter-translate-y, 0),
-          0
-        )
-        scale(var(--tw-enter-scale, 1));
-    }
+@keyframes enter {
+  from {
+    opacity: var(--enter-opacity, 1);
+    transform: translate3d(
+        var(--enter-translate-x, 0),
+        var(--enter-translate-y, 0),
+        0
+      )
+      scale(var(--enter-scale, 1));
   }
+}
 
-  @keyframes exit {
-    to {
-      opacity: var(--tw-exit-opacity, 1);
-      transform: translate3d(var(--tw-exit-translate-x, 0), 0, 0);
-    }
+@keyframes exit {
+  to {
+    opacity: var(--exit-opacity, 1);
+    transform: translate3d(var(--exit-translate-x, 0), 0, 0);
+  }
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.5;
+  }
+}
+
+@keyframes progress-slide {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(250%);
   }
 }
 
 @utility fade-in {
-  --tw-enter-opacity: 0;
+  --enter-opacity: 0;
 }
 @utility fade-out {
-  --tw-exit-opacity: 0;
+  --exit-opacity: 0;
 }
 @utility zoom-in-* {
-  --tw-enter-scale: calc(--value(integer) / 100);
-  --tw-enter-scale: --value([number]);
+  --enter-scale: calc(--value(integer) / 100);
+  --enter-scale: --value([number]);
 }
 @utility slide-in-from-top-* {
-  --tw-enter-translate-y: calc(--value(integer) * var(--spacing) * -1);
+  --enter-translate-y: calc(--value(integer) * var(--spacing) * -1);
 }
 @utility slide-in-from-bottom {
-  --tw-enter-translate-y: 100%;
+  --enter-translate-y: 100%;
 }
 @utility slide-in-from-bottom-* {
-  --tw-enter-translate-y: calc(--value(integer) * var(--spacing));
+  --enter-translate-y: calc(--value(integer) * var(--spacing));
 }
 @utility slide-in-from-left-* {
-  --tw-enter-translate-x: calc(--value(integer) * var(--spacing) * -1);
+  --enter-translate-x: calc(--value(integer) * var(--spacing) * -1);
 }
 @utility slide-out-to-left-* {
-  --tw-exit-translate-x: calc(--value(integer) * var(--spacing) * -1);
+  --exit-translate-x: calc(--value(integer) * var(--spacing) * -1);
 }
 @utility slide-out-to-right-* {
-  --tw-exit-translate-x: calc(--value(integer) * var(--spacing));
+  --exit-translate-x: calc(--value(integer) * var(--spacing));
 }
 /* An exit keeps its last frame until the element leaves the page. */
 @utility fill-mode-forwards {

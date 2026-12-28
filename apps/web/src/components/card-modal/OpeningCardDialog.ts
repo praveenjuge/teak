@@ -54,7 +54,7 @@ export const OpeningCardDialog = Html.component({
               .class(CARD_SCROLLER_CLASS)
               .children(
                 h.div
-                  .class("flex min-w-0 flex-col")
+                  .class("column")
                   .children(...stageSkeleton(h, t("ui")("loading"))),
                 sidebarSkeleton(h)
               )

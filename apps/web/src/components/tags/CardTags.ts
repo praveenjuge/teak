@@ -1,3 +1,4 @@
+import "./tags.css";
 import type { TeakTranslator } from "@teak/shared/i18n";
 import { Schema } from "effect";
 import * as Component from "effect/ui/Component";
@@ -20,8 +21,7 @@ import { I18n, type Translations } from "@/lib/i18n";
 import { translateServerMessage } from "@/lib/serverErrors";
 import { fieldClass, tagDialog, tagInputClass } from "./tagDialog";
 
-const TAG_CHIP_CLASS =
-  "inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-l-full border border-r-0 bg-background px-3 font-medium text-sm has-[>svg]:px-2.5 dark:border-input dark:bg-input/30 [&_svg]:size-4 [&_svg]:shrink-0";
+const TAG_CHIP_CLASS = "tag-chip";
 
 const Message = UiSchema.TaggedEnum({
   Added: {},
@@ -51,7 +51,7 @@ function chips(h: H, tags: readonly string[], t: T, ai: boolean) {
   const buttons = tags.map((name) =>
     h.div
       .key(name)
-      .class("inline-flex")
+      .class("tag-chip-pair")
       .children(
         h.span.class(TAG_CHIP_CLASS).children(ai && Icon(h, Sparkles), name),
         h.button
@@ -64,7 +64,7 @@ function chips(h: H, tags: readonly string[], t: T, ai: boolean) {
           })
           .class(
             buttonVariants({ size: "sm", variant: "outline" }),
-            "rounded-l-none"
+            "tag-chip-remove"
           )
           .on("click", Message.ClickedRemove({ ai, tag: name }))
           .children(Icon(h, X))
@@ -74,9 +74,9 @@ function chips(h: H, tags: readonly string[], t: T, ai: boolean) {
     .key(ai ? "teak" : "user")
     .children(
       h.h3
-        .class("text-sm leading-none font-medium")
+        .class("tag-dialog-section")
         .children(t(ai ? "teakTags" : "yourTags")),
-      h.div.class("mt-2 flex flex-wrap gap-2").children(buttons)
+      h.div.class("tag-dialog-chips").children(buttons)
     );
 }
 function tagField(
@@ -89,9 +89,9 @@ function tagField(
   return h.div.children(
     h.label
       .attr("for", "new-tag")
-      .class("text-sm/none font-medium flex items-center gap-2 select-none")
+      .class("tag-field-label")
       .children(t("addLabel")),
-    h.div.class("mt-2 flex gap-2").children(
+    h.div.class("tag-field").children(
       h.input
         .attrs({
           id: "new-tag",
@@ -100,7 +100,7 @@ function tagField(
           maxlength: "100",
           placeholder: t("placeholder"),
         })
-        .class(fieldClass, tagInputClass, "flex-1")
+        .class(fieldClass, tagInputClass, "fill")
         .value(input)
         .on("input", ({ value }) => Message.Typed({ value }))
         .on(
@@ -125,7 +125,7 @@ function tagField(
     error &&
       h.p
         .attr("role", "alert")
-        .class("text-destructive mt-2 text-sm")
+        .class("tag-field-error")
         .children(translateServerMessage(i18n.t("errors"), error))
   );
 }
@@ -185,14 +185,14 @@ export const CardTags = Html.component({
         Message.ClickedClose(),
         () =>
           h.div
-            .class("space-y-4")
+            .class("stack-lg")
             .children(
               tagField(h, model, i18n),
               chips(h, tags, t, false),
               chips(h, aiTags, t, true),
               !(tags.length || aiTags.length) &&
                 h.div
-                  .class("text-muted-foreground py-4 text-center")
+                  .class("tag-dialog-empty")
                   .children(h.p.children(t("empty")))
             )
       );

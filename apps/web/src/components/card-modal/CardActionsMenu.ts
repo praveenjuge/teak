@@ -1,3 +1,4 @@
+import "./open-card.css";
 import { Schema } from "effect";
 import * as Html from "effect/ui/html/Html";
 import { Menu } from "effect/ui/kit/Menu";
@@ -210,7 +211,7 @@ export const CardActionsMenu = Html.component({
     const groups = menuGroups(card, controls, i18n);
     const items = groups.flat();
     if (!items.length) {
-      return h.div.class("contents").children();
+      return h.div.class("no-box").children();
     }
     const label = t("moreActions");
     // "Press <kbd>?</kbd> for all shortcuts", in pieces: every second one is
@@ -256,7 +257,7 @@ export const CardActionsMenu = Html.component({
             RequestedClose: () => Message.ToggledTip({ open: false }),
           },
           view: (tip) =>
-            h.div.class("contents").children(
+            h.div.class("no-box").children(
               m
                 .trigger({
                   element: tip.trigger(
@@ -271,33 +272,23 @@ export const CardActionsMenu = Html.component({
                       })
                       .class(
                         HEADER_ICON_CLASS,
-                        open && "bg-muted text-foreground"
+                        open && "card-actions-trigger-open"
                       )
                   ),
                 })
                 .children(Icon(h, Ellipsis)),
               tip
-                .positioner(
-                  h.div.class(
-                    "m-0 overflow-visible border-0 bg-transparent p-0"
-                  )
-                )
+                .positioner(h.div.class("positioner"))
                 .children(
                   tip
                     .popup(
                       h.div
                         .attr("data-slot", "tooltip-content")
-                        .class(
-                          "bg-foreground text-background w-fit rounded-md px-3 py-1.5 text-xs text-balance"
-                        )
+                        .class("card-actions-tip")
                     )
                     .children(
                       label,
-                      tip.arrow(
-                        h.div.class(
-                          "bg-foreground z-50 size-2.5 rotate-45 rounded-[2px] data-[side=bottom]:-top-1 data-[side=top]:-bottom-1"
-                        )
-                      )
+                      tip.arrow(h.div.class("tooltip-arrow-vertical"))
                     )
                 )
             ),
@@ -313,62 +304,54 @@ export const CardActionsMenu = Html.component({
                   "aria-busy": item.busy ? "true" : undefined,
                 })
                 .class(
-                  "relative flex cursor-default select-none items-center gap-2 rounded-md px-2 py-1.5 text-sm outline-hidden data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0",
+                  "menu-item menu-item-md",
                   item.value === "moveToTrash"
-                    ? "text-destructive data-highlighted:bg-destructive/10 dark:data-highlighted:bg-destructive/20"
-                    : "data-highlighted:bg-accent data-highlighted:text-accent-foreground [&_svg]:text-muted-foreground"
+                    ? "menu-item-danger"
+                    : "highlightable menu-item-plain"
                 ),
             })
             .children(
               Icon(h, item.busy ? LoaderCircle : item.icon, {
-                class: item.busy ? "animate-spin" : undefined,
+                class: item.busy ? "spin" : undefined,
               }),
               item.label,
               item.keyLabel &&
                 h.span
                   .attr("aria-hidden", "true")
-                  .class(
-                    "text-muted-foreground ml-auto text-xs tracking-widest"
-                  )
+                  .class("menu-shortcut")
                   .children(item.keyLabel)
             );
         const rows = groups.flatMap((group, index) => [
-          index > 0 && m.separator(h.div.class("bg-border -mx-1 my-1 h-px")),
+          index > 0 && m.separator(h.div.class("menu-separator")),
           ...group.map(row),
         ]);
         const popup = m
           .popup(
             h.div
               .attr("data-slot", "dropdown-menu-content")
-              .class(
-                "bg-popover text-popover-foreground max-h-(--available-height) w-60 overflow-y-auto rounded-xl border p-1 shadow-md outline-none"
-              )
+              .class("menu card-actions-menu")
           )
           .children(
             rows,
             hint.length > 0 &&
               h.div
-                .class(
-                  "text-muted-foreground mt-1 border-t px-2 pt-2 pb-1.5 text-xs font-normal"
-                )
+                .class("card-actions-facts")
                 .children(
                   hint.map((part, i) =>
-                    i % 2 ? h.kbd.class("font-sans").children(part) : part
+                    i % 2
+                      ? h.kbd.class("card-actions-key").children(part)
+                      : part
                   )
                 )
           );
         return h.div
-          .class("contents")
+          .class("no-box")
           .children(
             trigger,
-            m
-              .positioner(
-                h.div.class("m-0 overflow-visible border-0 bg-transparent p-0")
-              )
-              .children(popup)
+            m.positioner(h.div.class("positioner")).children(popup)
           );
       },
     });
-    return h.div.class("contents").onMount(runShortcuts()).children(menu);
+    return h.div.class("no-box").onMount(runShortcuts()).children(menu);
   },
 });

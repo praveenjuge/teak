@@ -60,26 +60,19 @@ const notice = (
     quiet?: boolean;
   }
 ) =>
-  h.div
-    .class(
-      "flex flex-col items-center gap-3 py-24 text-center",
-      quiet && "text-muted-foreground"
-    )
-    .children(
-      h.span
-        .class(
-          "bg-muted text-muted-foreground flex size-10 items-center justify-center rounded-full"
-        )
-        .children(Icon(h, icon, { class: "size-4" })),
-      h.p.class(!quiet && "text-muted-foreground text-sm").children(message),
-      hint && h.p.class("text-muted-foreground text-xs").children(hint),
-      action &&
-        h.button
-          .attrs({ "data-slot": "button", type: "button" })
-          .class(buttonVariants({ variant: "outline" }))
-          .on("click", action.send)
-          .children(action.icon && Icon(h, action.icon), action.label)
-    );
+  h.div.class("library-notice", quiet && "muted").children(
+    h.span
+      .class("library-notice-icon")
+      .children(Icon(h, icon, { class: "icon-md" })),
+    h.p.class(!quiet && "note").children(message),
+    hint && h.p.class("fine-print").children(hint),
+    action &&
+      h.button
+        .attrs({ "data-slot": "button", type: "button" })
+        .class(buttonVariants({ variant: "outline" }))
+        .on("click", action.send)
+        .children(action.icon && Icon(h, action.icon), action.label)
+  );
 
 /** The library's page when it has no cards to show. */
 export const EmptyLibrary = Html.component({
@@ -103,9 +96,9 @@ export const EmptyLibrary = Html.component({
       case "Failed":
         return h.div
           .attr("role", "alert")
-          .class("space-y-4 py-12 text-center")
+          .class("empty-state")
           .children(
-            h.p.class("text-muted-foreground").children(t("loadFailed")),
+            h.p.class("muted").children(t("loadFailed")),
             h.button
               .attrs({ "data-slot": "button", type: "button" })
               .class(buttonVariants({ variant: "outline" }))
@@ -151,13 +144,10 @@ export const EmptyLibrary = Html.component({
         });
       case "Library":
         return h.div
-          .class("contents")
+          .class("no-box")
           .children(
             FirstNote(h, { props: { autoFocus: true, onOpenCard } }),
-            hint &&
-              h.p
-                .class("text-muted-foreground mt-4 text-center text-xs")
-                .children(hint)
+            hint && h.p.class("library-notice-hint").children(hint)
           );
       case "Similar": {
         let message = t(empty.like ? "nothingSimilar" : "noMoodMatches");
@@ -168,8 +158,8 @@ export const EmptyLibrary = Html.component({
         } else if (empty.outcome === "unavailable") {
           message = t("semanticUnavailable");
         }
-        return h.div.class("space-y-3 py-12 text-center").children(
-          h.p.class("text-muted-foreground").children(message),
+        return h.div.class("library-empty").children(
+          h.p.class("muted").children(message),
           (empty.outcome === "pending" || empty.outcome === "unavailable") &&
             h.button
               .attrs({ "data-slot": "button", type: "button" })
@@ -184,7 +174,7 @@ export const EmptyLibrary = Html.component({
           onEmit: (event) => event,
         });
       default:
-        return h.div.class("contents");
+        return h.div.class("no-box");
     }
   },
 });

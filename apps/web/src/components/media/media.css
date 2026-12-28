@@ -1,0 +1,15 @@
+@layer components {
+  .favicon {
+    flex-shrink: 0;
+    width: 0.875rem;
+    height: 0.875rem;
+    border-radius: 3px;
+  }
+
+  .favicon-fallback {
+    flex-shrink: 0;
+    color: var(--muted-foreground);
+    width: 0.875rem;
+    height: 0.875rem;
+  }
+}

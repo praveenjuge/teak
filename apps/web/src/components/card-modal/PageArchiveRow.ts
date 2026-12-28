@@ -1,3 +1,4 @@
+import "./open-card.css";
 import {
   type PageArchiveFailureReason,
   toPageArchiveFailureReason,
@@ -88,11 +89,11 @@ export const PageArchiveRow = Html.component({
       }
       if (state.kind === "saving") {
         return h.span
-          .class("text-muted-foreground inline-flex items-center gap-2")
+          .class("page-archive-status")
           .children(
             h.span
               .attrs({ "aria-hidden": "true", "data-slot": "skeleton" })
-              .class("bg-accent fallback:rounded-md h-3 w-12 animate-pulse"),
+              .class("page-archive-loading"),
             t("archiveSaving")
           );
       }
@@ -109,48 +110,33 @@ export const PageArchiveRow = Html.component({
                   type: "button",
                   "data-slot": "tooltip-trigger",
                 })
-                .class(
-                  "text-muted-foreground hover:text-foreground focus-visible:ring-ring flex size-5 shrink-0 items-center justify-center rounded-sm focus-visible:ring-2 focus-visible:outline-none [&_svg]:size-3.5"
-                )
+                .class("page-archive-info")
             )
             .children(Icon(h, Info));
           const popup = tip
             .popup(
               h.div
                 .attr("data-slot", open ? "tooltip-content" : undefined)
-                .class(
-                  "bg-foreground text-background w-fit max-w-64 rounded-md px-3 py-1.5 text-left text-xs text-balance whitespace-normal"
-                )
+                .class("page-archive-tip")
             )
-            .children(
-              reason,
-              tip.arrow(
-                h.div.class(
-                  "bg-foreground size-2.5 rotate-45 rounded-[2px] data-[side=bottom]:-top-1 data-[side=left]:-right-1 data-[side=right]:-left-1 data-[side=top]:-bottom-1"
-                )
-              )
-            );
+            .children(reason, tip.arrow(h.div.class("page-archive-tip-arrow")));
           return h.div
-            .class("text-muted-foreground inline-flex items-center gap-1")
+            .class("page-archive-value")
             .children(
               h.span.children(t("archiveFailed")),
               trigger,
               tip
-                .positioner(
-                  h.div.class("overflow-visible border-0 bg-transparent p-0")
-                )
+                .positioner(h.div.class("page-archive-tip-positioner"))
                 .children(popup)
             );
         },
       });
     };
     return h.div
-      .class("flex min-h-7 items-center justify-between gap-4")
+      .class("page-archive-row")
       .children(
-        h.dt.class("text-muted-foreground shrink-0").children(t("archive")),
-        h.dd
-          .class("min-w-0 truncate text-right whitespace-nowrap")
-          .children(content())
+        h.dt.class("muted no-shrink").children(t("archive")),
+        h.dd.class("page-archive-detail").children(content())
       );
   },
 });

@@ -233,7 +233,7 @@ export const OpenLinkScreen = Html.component({
     view: (h, { copy, phase, slow, visible }) => {
       const { host, original } = h.reads.link;
       const t = h.reads.i18n.t("screens.openLink");
-      return h.div.class("contents").children(
+      return h.div.class("no-box").children(
         phase === "unavailable" &&
           UnavailableCard(h, { key: "unavailable", props: {} }),
         phase === "unavailable" &&

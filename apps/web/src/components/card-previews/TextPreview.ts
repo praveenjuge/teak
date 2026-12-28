@@ -1,3 +1,4 @@
+import "./previews.css";
 import { Effect, Queue, Schema, Stream } from "effect";
 import * as Command from "effect/ui/Command";
 import * as Component from "effect/ui/Component";
@@ -139,9 +140,7 @@ export const TextPreview = Html.component({
           // the details stack under it, it is only as tall as its text (with
           // room to tap), so a one-line note doesn't push Notes and Tags off
           // the screen.
-          .class(
-            "group/text-preview relative h-full max-md:[--teak-note-min-height:6rem]"
-          )
+          .class("text-preview")
           .onMount(WatchFocusKey({ active: !readOnly && behindFocus === null }))
           .children(
             !readOnly &&
@@ -149,8 +148,7 @@ export const TextPreview = Html.component({
                 key: "focus",
                 onEmit: () => Message.OpenedFocus(),
                 props: {
-                  className:
-                    "text-muted-foreground hover:bg-accent hover:text-accent-foreground focus-visible:ring-ring/50 absolute top-2 right-2 z-10 inline-flex size-8 items-center justify-center rounded-md outline-none transition-all focus-visible:ring-[3px] [&_svg]:size-4",
+                  className: "text-preview-focus",
                   id: "focus",
                   label: words("focus"),
                   shortcut: FOCUS_NOTE_KEYS,
@@ -175,7 +173,9 @@ export const TextPreview = Html.component({
                 cardLinks,
                 // Room for the focus button, so a long first line doesn't run
                 // under it.
-                className: readOnly ? "h-full" : "h-full pr-9",
+                className: readOnly
+                  ? "text-preview-editor"
+                  : "text-preview-editor-with-focus",
                 disabled: readOnly,
                 minHeight: "var(--teak-note-min-height, 55vh)",
                 placeholder: words("placeholder"),

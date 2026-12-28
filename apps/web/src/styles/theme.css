@@ -103,15 +103,6 @@
   --color-sidebar-ring: var(--sidebar-ring);
   --animate-progress-slide: progress-slide 1.4s cubic-bezier(0.65, 0, 0.35, 1)
     infinite;
-
-  @keyframes progress-slide {
-    from {
-      transform: translateX(-100%);
-    }
-    to {
-      transform: translateX(250%);
-    }
-  }
 }
 
 :root {
@@ -121,6 +112,10 @@
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
   --radius-full: calc(infinity * 1px);
+  --font-sans:
+    "Allo", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+    "Helvetica Neue", Arial, sans-serif;
+  --font-serif: ui-serif, Georgia, Cambria, "Times New Roman", Times, serif;
   --font-mono:
     ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono",
     "Courier New", monospace;
@@ -138,6 +133,25 @@
     border-color 150ms var(--ease), outline-color 150ms var(--ease),
     text-decoration-color 150ms var(--ease), fill 150ms var(--ease),
     stroke 150ms var(--ease);
+  /* A focused control moves everything but its ring, which shows at once. */
+  --focus-transition:
+    color, background-color, border-color, text-decoration-color, fill, stroke,
+    opacity, translate, scale, rotate, transform;
+  --amber-400: oklch(82.8% 0.189 84.429);
+  --amber-500: oklch(76.9% 0.188 70.08);
+  --amber-700: oklch(55.5% 0.163 48.998);
+  --blue-500: oklch(62.3% 0.214 259.815);
+  --cyan-600: oklch(60.9% 0.126 221.723);
+  --emerald-500: oklch(69.6% 0.17 162.48);
+  --gray-950: oklch(13% 0.028 261.692);
+  --indigo-500: oklch(58.5% 0.233 277.117);
+  --orange-500: oklch(70.5% 0.213 47.604);
+  --pink-500: oklch(65.6% 0.241 354.308);
+  --red-500: oklch(63.7% 0.237 25.331);
+  --teal-500: oklch(70.4% 0.14 182.503);
+  --violet-500: oklch(60.6% 0.25 292.717);
+  --zinc-400: oklch(70.5% 0.015 286.067);
+  --zinc-500: oklch(55.2% 0.016 285.938);
   --background: oklch(1 0 0);
   --foreground: oklch(0.13 0.028 261.692);
   --card: oklch(1 0 0);

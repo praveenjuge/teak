@@ -1,3 +1,4 @@
+import "./settings.css";
 import type { V1Result } from "@teak/api/operations";
 import type { TeakTranslator } from "@teak/shared/i18n";
 import { Effect, Layer, Schema } from "effect";
@@ -278,12 +279,10 @@ const rowsLeft = ({ rows }: ListProps, { removed }: Model) =>
 function readError(h: H, kind: Kind, { t }: Translations) {
   return h.div
     .attr("role", "alert")
-    .class(
-      "bg-destructive/2 flex items-center justify-between gap-3 px-4 py-3 text-sm"
-    )
+    .class("connections-error")
     .children(
       h.p
-        .class("text-destructive")
+        .class("danger")
         .children(t("settings.connections")(`${kind}LoadFailed`)),
       button(h)
         .class(buttonVariants({ size: "sm", variant: "outline" }))
@@ -301,32 +300,28 @@ function rowView(
   const t = translations("settings.connections");
   const device = row.mobile ? Smartphone : Laptop;
   const detail = h.p
-    .class("text-muted-foreground text-xs leading-5", row.hidden && "invisible")
+    .class("connection-detail", row.hidden && "unseen")
     .children(row.detail);
   return h.li
     .key(row.id)
     .attr("data-testid", `connection-${row.id}`)
-    .class("flex items-center gap-3 px-4 py-3")
+    .class("settings-skeleton-row")
     .children(
       kind === "devices"
-        ? iconTile(h, device, "bg-blue-500 text-white")
-        : iconTile(h, AppWindow, "bg-indigo-500 text-white"),
+        ? iconTile(h, device, "settings-tile-email")
+        : iconTile(h, AppWindow, "settings-tile-connection"),
       h.div
-        .class("min-w-0 flex-1")
+        .class("grows")
         .children(
           h.div
-            .class("flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1")
+            .class("connection-name")
             .children(
-              h.p
-                .class("min-w-0 truncate text-sm font-medium")
-                .children(row.name),
+              h.p.class("row-title can-shrink").children(row.name),
               row.current &&
                 h.span
-                  .class(
-                    "text-muted-foreground inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] leading-4 font-medium"
-                  )
+                  .class("connection-current")
                   .children(
-                    h.span.class("size-1.5 rounded-full bg-emerald-500"),
+                    h.span.class("connection-current-dot"),
                     t("thisDevice")
                   )
             ),
@@ -336,7 +331,7 @@ function rowView(
         .ref(rowButton.at(row.id))
         .class(
           buttonVariants({ size: "sm", variant: "ghost" }),
-          "text-muted-foreground hover:text-foreground"
+          "connection-revoke"
         )
         .attr("aria-label", row.action)
         .disabled(busy !== null)
@@ -365,13 +360,13 @@ function othersView(
       : t("otherDevicesSignedOut", { count: result.count });
   };
   const failed = others?.result === "failed";
-  return h.div.class("flex flex-col items-end gap-1 px-2 py-1.5").children(
+  return h.div.class("connections-others").children(
     // Goes with the last other device; what was signed out stays said.
     hasOthers &&
       button(h)
         .class(
           buttonVariants({ size: "sm", variant: "ghost" }),
-          "text-destructive hover:bg-destructive/10 hover:text-destructive"
+          "connections-end-all"
         )
         .disabled(busy !== null)
         .on("click", Message.ClickedOthers())
@@ -381,10 +376,7 @@ function othersView(
         ),
     others &&
       h.p
-        .class(
-          "text-xs leading-5",
-          failed ? "text-destructive" : "text-muted-foreground"
-        )
+        .class("connections-end-all-error", failed ? "danger" : "muted")
         .attr("role", failed ? "alert" : "status")
         .children(said(others))
   );
@@ -489,34 +481,31 @@ const ConnectionList = Html.component({
               confirmLabel: t("signOutOthersConfirm"),
             }
           : rows?.find(({ id }) => id === asked)?.confirm;
-      return h.div.class("divide-y").children(
+      return h.div.class("settings-skeleton-list").children(
         readFailed && readError(h, kind, i18n),
         !(rows || readFailed) &&
           listSkeleton(h, t(devices ? "loadingDevices" : "loadingApps"), 1),
         model.failed &&
           h.p
-            .class("text-destructive px-4 py-2.5 text-sm")
+            .class("connections-note-error")
             .attr("role", "alert")
             .children(t("updateFailed")),
         rows &&
           rows.length > 0 &&
           h.ul
             .attr("aria-label", t(devices ? "devicesTitle" : "appsTitle"))
-            .class("divide-y")
+            .class("settings-skeleton-list")
             .children(rows.map((row) => rowView(h, row, { busy, kind }, i18n))),
         rows?.length === 0 &&
           !more &&
           h.p
-            .class("text-muted-foreground px-4 py-3 text-[13px] leading-5")
+            .class("connections-empty")
             .children(t(devices ? "noDevices" : "noApps")),
         (hasOthers || (devices && model.others)) &&
           othersView(h, model, hasOthers, i18n),
         more &&
           button(h)
-            .class(
-              buttonVariants({ variant: "ghost" }),
-              "text-muted-foreground h-11 w-full rounded-none"
-            )
+            .class(buttonVariants({ variant: "ghost" }), "connections-more")
             .disabled(loadingMore)
             .on("click", Message.ClickedMore())
             .children(

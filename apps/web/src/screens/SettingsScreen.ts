@@ -29,7 +29,7 @@ export const SettingsScreen = Html.component({
   init: () => null,
   update: () => null,
   view: (h) =>
-    h.div.class("contents").children(
+    h.div.class("no-box").children(
       SettingsHeader(h, { key: "header", props: {} }),
       h.div.class(settingsColumns).children(
         h.aside

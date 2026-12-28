@@ -34,6 +34,4 @@ export const cardActionIconClass = (
   action: CardActionId,
   card: ActionCard
 ): string | undefined =>
-  action === "favorite" && card.isFavorited
-    ? "fill-destructive text-destructive"
-    : undefined;
+  action === "favorite" && card.isFavorited ? "danger-filled" : undefined;

@@ -24,7 +24,7 @@ const picked = {
 const Message = UiSchema.TaggedEnum({ ...picked, Pressed: {} });
 const NewButtonEvent = UiSchema.TaggedEnum(picked);
 
-const className = "text-muted-foreground size-9 shrink-0 md:hidden";
+const className = "new-button";
 
 /** The phone header's New button; the sidebar has its own. */
 export const NewButton = Html.component({
@@ -62,8 +62,8 @@ export const NewButton = Html.component({
               : undefined,
           { preventDefault: true }
         )
-        .children(Icon(h, Plus, { class: "size-4" }));
-    return h.div.class("contents").children(
+        .children(Icon(h, Plus, { class: "icon-md" }));
+    return h.div.class("no-box").children(
       pressed
         ? NewActions(h, {
             key: "new",

@@ -1,3 +1,4 @@
+import "./settings.css";
 import { Cause, Schema } from "effect";
 import * as Html from "effect/ui/html/Html";
 import { ArrowUpRight } from "vadivam";
@@ -55,10 +56,8 @@ function apps(h: Html.H<never>, { t: translations }: Translations) {
       title: t("appsTitle"),
       action: h.a
         .attrs({ href: ALL_APPS_URL, rel: "noopener", target: "_blank" })
-        .class(
-          "text-muted-foreground hover:text-foreground inline-flex items-center gap-1 text-[13px] leading-5"
-        )
-        .children(t("allApps"), Icon(h, ArrowUpRight, { class: "size-3.5" })),
+        .class("apps-link")
+        .children(t("allApps"), Icon(h, ArrowUpRight, { class: "icon-sm" })),
     },
     APP_LINKS.map(({ href, id, logo }) => {
       const name = t(`apps.${id}`);
@@ -69,16 +68,12 @@ function apps(h: Html.H<never>, { t: translations }: Translations) {
           target: "_blank",
           "aria-label": t("opensInNewTab", { name: `${name} ${get}` }),
         })
-        .class(
-          "flex min-h-12 items-center justify-between gap-4 px-4 py-2.5 outline-none transition-colors hover:bg-accent/50 focus-visible:bg-accent/50"
-        )
+        .class("app-row")
         .children(
-          h.span.class("flex min-w-0 flex-1 items-center gap-3").children(
+          h.span.class("app-row-main").children(
             h.span
               .attr("aria-hidden", "true")
-              .class(
-                "flex size-7 shrink-0 items-center justify-center rounded-lg border border-black/5 bg-white"
-              )
+              .class("app-row-tile")
               .children(
                 h.img
                   .attrs({
@@ -87,16 +82,14 @@ function apps(h: Html.H<never>, { t: translations }: Translations) {
                     width: "18",
                     height: "18",
                   })
-                  .class("size-[18px] object-contain")
+                  .class("app-row-logo")
               ),
-            h.span.class("min-w-0 flex-1 text-sm leading-5").children(name)
+            h.span.class("app-row-name").children(name)
           ),
           " ",
           h.span
-            .class(
-              "text-muted-foreground flex shrink-0 items-center gap-1.5 text-sm"
-            )
-            .children(get, Icon(h, ArrowUpRight, { class: "size-3.5" }))
+            .class("app-row-action")
+            .children(get, Icon(h, ArrowUpRight, { class: "icon-sm" }))
         );
     })
   );

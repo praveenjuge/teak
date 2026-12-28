@@ -1,3 +1,4 @@
+import "./previews.css";
 import "./sourceCodePreview.css";
 import { type CodeColors, colorRuns } from "@teak/shared/text/preparedText";
 import type * as Html from "effect/ui/html/Html";
@@ -9,9 +10,7 @@ export const sourceCode = <M>(
 ) =>
   h.pre
     .attr("data-not-typeset", "")
-    .class(
-      "source-code-preview max-h-[70vh] overflow-auto rounded-xl p-4 font-mono text-xs leading-5"
-    )
+    .class("source-code-preview source-code")
     .children(
       h.code.children(
         colorRuns(code, colors).map(({ color, text }) =>

@@ -297,8 +297,8 @@ export const Composer = Html.component({
           blurOnEscape: true,
           cardLinks: links,
           className: hasContent
-            ? "h-full min-h-20 flex-1 p-2 pb-12"
-            : "h-full min-h-20 flex-1 p-2",
+            ? "composer-editor-with-actions"
+            : "composer-editor",
           disabled: false,
           minHeight: "5rem",
           placeholder,
@@ -326,14 +326,17 @@ export const Composer = Html.component({
           id: h.id("focus"),
           type: "button",
         })
-        .class(buttonVariants({ size: "sm", variant: "outline" }), "w-8 px-0")
+        .class(
+          buttonVariants({ size: "sm", variant: "outline" }),
+          "composer-focus"
+        )
         .on("click", Message.OpenedFocus())
         .on("pointerenter", ({ pointerType }) =>
           pointerType === "touch" ? undefined : Message.PointedAtFocus()
         )
         .on("pointerleave", Message.LeftTip())
         .on("pointerdown", Message.LeftTip())
-        .children(Icon(h, Focus, { class: "size-4" }));
+        .children(Icon(h, Focus, { class: "icon-md" }));
       const saveButton = h.button
         .attrs({
           "aria-keyshortcuts": ariaKeyShortcut(SAVE_NOTE_KEYS),
@@ -344,34 +347,31 @@ export const Composer = Html.component({
         .children(
           saveLabel,
           kbdGroup(h, keys(SAVE_NOTE_KEYS), {
-            class: "max-sm:hidden",
-            key: "border-transparent bg-primary-foreground/20 text-primary-foreground",
+            class: "wide-only",
+            key: "key-on-primary",
           })
         );
 
       return h.div
         .attrs({ [NEW_NOTE_COMPOSER_ATTRIBUTE]: "", "data-slot": "card" })
-        .class(
-          "group/composer bg-card text-card-foreground focus-within:border-ring focus-within:ring-ring/50 relative flex min-h-36 w-full flex-col gap-6 overflow-hidden rounded-2xl border p-0 shadow-none focus-within:ring-[3px]"
-        )
+        .class("composer")
         .on("focusin", Message.TookFocus())
         .onMount(Show())
         .children(
           !hasContent &&
             kbdGroup(h, ["N"], {
-              class:
-                "pointer-events-none absolute top-3 right-3 group-focus-within/composer:hidden max-sm:hidden pointer-coarse:hidden",
+              class: "composer-shortcut",
             }),
           h.div
             .attr("data-slot", "card-content")
-            .class("h-full p-0")
+            .class("composer-content")
             .children(
               h.form
                 .attr(
                   "data-card-creation-status",
                   canCreate === undefined ? "loading" : "ready"
                 )
-                .class("relative flex min-h-36 flex-1 flex-col")
+                .class("composer-form")
                 .onMount(
                   WatchRoom({
                     full: canCreate === false,
@@ -386,7 +386,7 @@ export const Composer = Html.component({
                   editor,
                   h.div
                     .attr("data-editor-avoid", "")
-                    .class("absolute right-3 bottom-3 flex justify-end gap-2")
+                    .class("composer-actions")
                     .children(hasContent && [focusButton, saveButton])
                 )
             ),
@@ -452,27 +452,23 @@ export const FirstNote = Html.component({
   view: (h) => {
     const t = h.reads.i18n.t("forms.emptyState");
     return h.div
-      .class("mx-auto flex max-w-xs flex-col items-center gap-5 py-20")
+      .class("first-note")
       .children(
         h.div
-          .class("flex items-center space-x-2")
+          .class("row-spaced")
           .children(
-            Wordmark(h, "pointer-events-none h-5 w-auto shrink-0 select-none"),
+            Wordmark(h, "wordmark-sm"),
             h.span
               .attr("data-slot", "badge")
-              .class(
-                "bg-background text-foreground inline-flex w-fit shrink-0 items-center justify-center gap-1 overflow-hidden rounded-xl border px-2 py-0.5 text-xs font-medium whitespace-nowrap transition-[color,box-shadow]"
-              )
+              .class("status-badge")
               .children(h.reads.i18n.t("screens.logo")("earlyAccess"))
           ),
         Composer(h, { props: h.props }),
         h.div
-          .class("space-y-1 text-center")
+          .class("first-note-text")
           .children(
-            h.h3.class("font-medium").children(t("title")),
-            h.p
-              .class("text-muted-foreground text-balance")
-              .children(t("description"))
+            h.h3.class("medium").children(t("title")),
+            h.p.class("muted balance").children(t("description"))
           )
       );
   },

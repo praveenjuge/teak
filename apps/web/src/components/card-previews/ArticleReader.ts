@@ -1,3 +1,4 @@
+import "./previews.css";
 import "@/styles/typeset.css";
 import { captureEvent } from "@teak/shared/telemetry/analytics";
 import { articleWordsBucket } from "@teak/shared/text/article";
@@ -328,7 +329,7 @@ export const ArticleReader = Html.component({
     const state = articleReaderState(card);
     const article = card.article ?? undefined;
     if (state.kind === "none") {
-      return h.div.class("contents");
+      return h.div.class("no-box");
     }
     if (
       state.kind === "preparing" ||
@@ -392,7 +393,7 @@ export const ArticleReader = Html.component({
               id: anchor,
               style: `left:${left}px;top:${top}px;width:${width}px;height:${height}px`,
             })
-            .class("pointer-events-none absolute"),
+            .class("reader-note-anchor"),
         HighlightNote(h, {
           key: `${opened.span.start}-${opened.span.end}`,
           props: {
@@ -424,7 +425,7 @@ export const ArticleReader = Html.component({
         // The title and the body each take their own text's direction: the
         // header's site name is Latin, so one `dir="auto"` on the whole
         // article would read an Arabic article left to right.
-        .class(READING_COLUMN, "relative")
+        .class(READING_COLUMN, "positioned")
         .attrs({
           [ARTICLE_READER_ATTRIBUTE]: card.id,
           lang: article.lang ?? undefined,
@@ -446,7 +447,7 @@ export const ArticleReader = Html.component({
           }),
           title && articleTitle(h, title),
           h.div
-            .class("typeset typeset-reader mt-6")
+            .class("typeset typeset-reader reader-body")
             .attrs({ [ARTICLE_BODY_ATTRIBUTE]: "", dir: "auto" })
             .onMount(
               SaveTypedNote({

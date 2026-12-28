@@ -40,7 +40,7 @@ export const ShellOverlays = Html.component({
   update: { OpenedRecorder: ($) => $.evolve({ recorded: true }) },
   view: (h, { recorded }) =>
     h.div
-      .class("contents")
+      .class("no-box")
       .children(
         SkipToContent(h, { key: "skip", props: {} }),
         LibraryShortcuts(h, { key: "shortcuts", props: {} }),

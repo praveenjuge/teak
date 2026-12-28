@@ -99,12 +99,9 @@ export const ActionButton = Html.component({
       .disabled(!!p.disabled)
       .on("click", Message.Activate());
     const graphic = p.busy
-      ? Icon(h, LoaderCircle, { class: "animate-spin" })
+      ? Icon(h, LoaderCircle, { class: "spin" })
       : Icon(h, icon, {
-          class:
-            p.id === "favorite" && p.pressed
-              ? "fill-destructive text-destructive"
-              : undefined,
+          class: p.id === "favorite" && p.pressed ? "danger-filled" : undefined,
         });
     return Tooltip(h, {
       props: {
@@ -118,7 +115,7 @@ export const ActionButton = Html.component({
         RequestedClose: () => Message.Tip({ open: false }),
       },
       view: (tip) =>
-        h.div.class("contents").children(
+        h.div.class("no-box").children(
           tip
             .trigger(button)
             .children(
