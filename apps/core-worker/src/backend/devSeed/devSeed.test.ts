@@ -85,7 +85,6 @@ describe("POST /internal/dev/seed", () => {
         {
           ...world.env,
           GLOBAL_DB: world.d1,
-          // nosemgrep: codacy.yaml.security.hard-coded-tokens
           TEAK_API_ADMIN_TOKEN: TOKEN,
           USER_VAULT: {
             getByName: (teakUserId: string) => ({

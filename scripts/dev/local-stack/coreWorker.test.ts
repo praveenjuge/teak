@@ -145,7 +145,6 @@ describe("coreWorkerConfigs keeps the local Worker local", () => {
     expect(worker.vars).toMatchObject({
       FILES_BASE: `http://127.0.0.1:${ports.coreWorker}`,
       FILES_SIGNING_SECRET: E2E_FILES_SIGNING_SECRET,
-      // nosemgrep: codacy.yaml.security.hard-coded-tokens
       TEAK_API_ADMIN_TOKEN: LOCAL_ADMIN_TOKEN,
       TEAK_DEV_APP_URL: backend.appOrigin,
       WORKOS_API_BASE_URL: backend.workos.apiBaseUrl,

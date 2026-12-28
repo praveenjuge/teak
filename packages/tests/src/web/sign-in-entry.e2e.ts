@@ -20,7 +20,6 @@ const redirectTarget = Effect.fnUntraced(function* (
   accept = "*/*"
 ) {
   // The path is a fixed test route on the local app.
-  // nosemgrep: rules_lgpl_javascript_ssrf_rule-node-ssrf
   const response = yield* Effect.promise(() =>
     fetch(appPath(path), {
       headers: { accept },

@@ -76,7 +76,6 @@ export const apiFetch = Effect.fn("apiFetch")(function* (
   init: RequestInit = {}
 ) {
   // The origin is the fixed local API; tests pass only literal paths.
-  // nosemgrep: rules_lgpl_javascript_ssrf_rule-node-ssrf
   const response = yield* requestWeb(`${env.apiUrl}${path}`, {
     ...init,
     headers: {

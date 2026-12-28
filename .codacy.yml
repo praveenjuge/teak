@@ -1,7 +1,0 @@
----
-# SQLint parses SQL as PostgreSQL; the backend's migrations are SQLite that
-# Drizzle generates (backtick identifiers), so it can't read them.
-engines:
-  SQLint:
-    exclude_paths:
-      - "apps/core-worker/migrations/**"

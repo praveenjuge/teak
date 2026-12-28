@@ -393,7 +393,6 @@ describe("PostHog error reporter", () => {
     return sent;
   };
   // A test fixture value, not a real token.
-  // nosemgrep: codacy.yaml.security.hard-coded-tokens
   const env = { POSTHOG_PROJECT_TOKEN: "phc_test" };
 
   it.live(

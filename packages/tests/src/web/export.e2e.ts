@@ -70,7 +70,6 @@ test(
           Effect.flatMap((value) => Effect.promise(() => value.json()))
         )) as { url: string };
         // The signed URL is the local Core Worker's own origin.
-        // nosemgrep: rules_lgpl_javascript_ssrf_rule-node-ssrf
         const response = yield* Effect.promise(() => fetch(url));
         expect(response.status).toBe(200);
         const bytes = new Uint8Array(

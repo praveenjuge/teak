@@ -43,7 +43,6 @@ const main = Effect.gen(function* () {
   const reports = resolvePostHogToken({
     analyticsEnabled: env.TEAK_ANALYTICS_ENABLED,
     // Read from the environment, not a hard-coded token.
-    // nosemgrep: codacy.yaml.security.hard-coded-tokens
     token: env.VITE_PUBLIC_POSTHOG_PROJECT_TOKEN,
   });
   if (

@@ -226,7 +226,6 @@ export const withoutTitle = (
   title &&
   heading !== null &&
   // A heading compared with the card's title, not a secret.
-  // nosemgrep
   normalizeTitle(heading) === normalizeTitle(title)
     ? // The heading, and the line break after it.
       (rest ?? nodes.slice(2))

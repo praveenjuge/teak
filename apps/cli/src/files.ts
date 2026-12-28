@@ -387,7 +387,6 @@ export const fetchBytes = (url: string) =>
       );
     }
     const http = yield* HttpClient.HttpClient;
-    // nosemgrep: rules_lgpl_javascript_ssrf_rule-node-ssrf
     const response = yield* http
       .get(target)
       .pipe(Effect.mapError(() => new TeakApiError("NETWORK_ERROR")));

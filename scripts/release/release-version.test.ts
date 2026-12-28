@@ -127,7 +127,6 @@ layer(ScriptServices, { excludeTestServices: true })((it) => {
           );
           yield* broken(`${applePbxproj} MARKETING_VERSION: 1.0.59`);
           // A temporary test fixture.
-          // nosemgrep: javascript_pathtraversal_rule-non-literal-fs-filename
           fs.writeFileSync(path.join(root, appleProjectYml), "name: Teak\n");
           yield* broken(`${appleProjectYml} MARKETING_VERSION: missing`);
           writeAppleVersion("1.0.60");

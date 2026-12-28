@@ -179,7 +179,6 @@ export class Emulator extends Context.Service<Emulator, EmulatorShape>()(
           "/user_management/password_reset/confirm",
           {
             new_password: password,
-            // nosemgrep: codacy.yaml.security.hard-coded-tokens
             token: reset.password_reset_token,
           },
           Schema.Unknown

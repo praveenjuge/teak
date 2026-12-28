@@ -62,7 +62,6 @@ const time = Effect.fnUntraced(function* (
       coldStart,
       ctx,
       // A test fixture value, not a real token.
-      // nosemgrep: codacy.yaml.security.hard-coded-tokens
       env: { POSTHOG_PROJECT_TOKEN: token },
       request: new Request(`${API}${path}`, { headers }),
     },

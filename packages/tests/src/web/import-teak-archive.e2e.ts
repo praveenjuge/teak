@@ -25,7 +25,6 @@ const exportArchiveOf = Effect.fnUntraced(function* (apiKey: string) {
     { intervals: [500, 1000], timeout: 90_000 }
   );
   // The signed URL is the local Core Worker's own origin.
-  // nosemgrep: rules_lgpl_javascript_ssrf_rule-node-ssrf
   const archive = yield* Effect.promise(() => fetch(downloadUrl));
   expect(archive.status).toBe(200);
   const path = join(mkdtempSync(join(tmpdir(), "teak-archive-")), "vault.zip");

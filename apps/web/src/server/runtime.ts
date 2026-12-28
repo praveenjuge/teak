@@ -105,7 +105,6 @@ export const errorReporterLayer: Layer.Layer<never, never, WorkerPlatform> =
           lib: "teak-web-server",
           libVersion: packageJson.version,
           // Inlined at build time, not a hard-coded token.
-          // nosemgrep: codacy.yaml.security.hard-coded-tokens
           token: import.meta.env.VITE_PUBLIC_POSTHOG_PROJECT_TOKEN,
         });
         if (!batch.enabled) {

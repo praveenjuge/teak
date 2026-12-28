@@ -30,7 +30,6 @@ const failingOp = Effect.fnUntraced(function* (token?: string) {
     BUCKET: { get: () => Promise.reject(new Error("r2_unavailable")) },
     FILES_SIGNING_SECRET: SECRET,
     // A test fixture value ("phc_test" or none), not a real token.
-    // nosemgrep: codacy.yaml.security.hard-coded-tokens
     POSTHOG_PROJECT_TOKEN: token,
   }) as unknown as FilesOpsEnv;
   const response = yield* Effect.promise(() =>
@@ -103,7 +102,6 @@ describe("core worker error reporting", () => {
         const env_ = {
           BUCKET: {},
           FILES_SIGNING_SECRET: SECRET,
-          // nosemgrep: codacy.yaml.security.hard-coded-tokens
           POSTHOG_PROJECT_TOKEN: "phc_test",
         } as unknown as Env;
         const pending: Promise<unknown>[] = [];

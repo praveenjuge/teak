@@ -328,7 +328,6 @@ describe("POST /mcp", () => {
               coldStart: true,
               ctx,
               // A test fixture value, not a real token.
-              // nosemgrep: codacy.yaml.security.hard-coded-tokens
               env: { POSTHOG_PROJECT_TOKEN: "phc_test" },
               request: request.clone(),
             },

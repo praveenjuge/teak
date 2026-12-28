@@ -261,7 +261,6 @@ export const coreWorkerConfigs = (
       WORKOS_API_BASE_URL: backend.workos.apiBaseUrl,
       // The emulator's key: never a real WorkOS key in a local config.
       WORKOS_API_KEY: backend.workos.apiKey,
-      // nosemgrep: codacy.yaml.security.hard-coded-tokens
       TEAK_API_ADMIN_TOKEN: LOCAL_ADMIN_TOKEN,
       ...(options.remote ? { AI_GATEWAY_ID: DEV_AI_GATEWAY } : {}),
       ...(backend.devTools ? { TEAK_DEVTOOLS_URL: backend.devTools } : {}),

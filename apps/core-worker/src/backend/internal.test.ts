@@ -32,7 +32,6 @@ const listBackups = (
 describe("the /internal routes", () => {
   it.live("answer the admin token", () =>
     Effect.gen(function* () {
-      // nosemgrep: codacy.yaml.security.hard-coded-tokens
       const response = yield* listBackups("teak_owner", {
         TEAK_API_ADMIN_TOKEN: TOKEN,
       });

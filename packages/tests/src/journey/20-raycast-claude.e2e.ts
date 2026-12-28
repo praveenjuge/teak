@@ -192,7 +192,6 @@ effectTest(
     )?.[1];
     expect(metadataUrl).toBeDefined();
     // The URL the local MCP endpoint itself just named.
-    // nosemgrep: rules_lgpl_javascript_ssrf_rule-node-ssrf
     const { resource } = (yield* Effect.promise(() =>
       fetch(metadataUrl as string)
     ).pipe(Effect.flatMap((value) => Effect.promise(() => value.json())))) as {
