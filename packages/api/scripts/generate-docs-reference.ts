@@ -46,8 +46,8 @@ const spec = {
 const main = Effect.forEach(
   [
     [outPath, buildSpecJson(spec)],
-    [join(tablesDir, "public-operations.mdx"), publicOperationsTable(spec)],
-    [join(tablesDir, "app-operations.mdx"), appOperationsTable(spec)],
+    [join(tablesDir, "public-operations.mdx"), publicOperationsTable()],
+    [join(tablesDir, "app-operations.mdx"), appOperationsTable()],
   ] as const,
   ([path, content]) =>
     writeIfChanged(path, content).pipe(

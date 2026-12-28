@@ -12,7 +12,7 @@ import {
   type PublicApiOperationId,
 } from "@teak/api/contract";
 import type { ApiOperation } from "@teak/api/openapi/build";
-import { API_OPERATIONS } from "@teak/api/openapi/document";
+import { API_OPERATIONS } from "@teak/api/openapi/areas";
 import { Context, Effect, Layer } from "effect";
 import { HttpClient, HttpClientRequest } from "effect/http";
 import { TeakStack } from "./stack";

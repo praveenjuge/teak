@@ -7,7 +7,7 @@ import {
 import type { PublicApiOperationId } from "./contract";
 import { type V1Input, v1Endpoint } from "./httpApi";
 import { decodeRequest, leafMessage, leaves } from "./issues";
-import { API_OPERATIONS } from "./openapi/document";
+import { API_OPERATIONS } from "./openapi/areas";
 
 export interface V1Refusal {
   code: "BAD_REQUEST" | "INVALID_INPUT";

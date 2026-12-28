@@ -15,18 +15,22 @@ import {
   type PublicApiOperationId,
   publicApiPathParams,
 } from "./contract";
-import { accountOperations } from "./openapi/account";
+import {
+  API_AREAS,
+  type BodyOf,
+  type OperationOf,
+  type PathNamesOf,
+  type QueryOf,
+  type ResponseOf,
+} from "./openapi/areas";
 import type { ApiOperation, OperationSecurity } from "./openapi/build";
-import { cardHelperOperations } from "./openapi/cardHelpers";
-import { cardOperations } from "./openapi/cards";
-import { exportOperations } from "./openapi/exports";
-import { folderOperations } from "./openapi/folders";
-import { highlightOperations } from "./openapi/highlights";
-import { metaOperations } from "./openapi/meta";
-import { organizingOperations } from "./openapi/organizing";
-import { tagOperations } from "./openapi/tags";
-import { transferOperations } from "./openapi/transfers";
 import { ApiError } from "./schemas/meta";
+
+/** `Authorization: Bearer`, with what the document says about the token. */
+const bearer = (format: string, description: string) =>
+  HttpApiSecurity.bearer.pipe(
+    HttpApiSecurity.annotateMerge(OpenApi.annotations({ description, format }))
+  );
 
 /**
  * A key, OAuth token or Teak app session, sent as `Authorization: Bearer`.
@@ -37,7 +41,12 @@ export class V1Auth extends HttpApiMiddleware.Service<V1Auth>()(
   "@teak/api/V1Auth",
   {
     requiredForClient: true,
-    security: { bearerAuth: HttpApiSecurity.bearer },
+    security: {
+      bearerAuth: bearer(
+        "OAuth access token or teakapi_ API key",
+        "Bearer token. Accepts either an OAuth 2.0 access token (obtained via browser sign-in; expires after 1 hour and is refreshable) or a teakapi_ API key."
+      ),
+    },
   }
 ) {}
 
@@ -49,7 +58,12 @@ export class V1Session extends HttpApiMiddleware.Service<V1Session>()(
   "@teak/api/V1Session",
   {
     requiredForClient: true,
-    security: { session: HttpApiSecurity.bearer },
+    security: {
+      session: bearer(
+        "AuthKit session access token",
+        "A Teak app's own sign-in. The account operations marked session-only take nothing else."
+      ),
+    },
   }
 ) {}
 
@@ -61,7 +75,12 @@ export class V1Connect extends HttpApiMiddleware.Service<V1Connect>()(
   "@teak/api/V1Connect",
   {
     requiredForClient: true,
-    security: { connectRevocation: HttpApiSecurity.bearer },
+    security: {
+      connectRevocation: bearer(
+        "WorkOS Connect API access JWT",
+        "Signed Connect token for https://teakvault.com/api. New application-wide disconnects require a live access token. Expired tokens can replay a completed receipt or resume an already acknowledged operation; API keys, refresh tokens and session tokens are rejected."
+      ),
+    },
   }
 ) {}
 
@@ -79,56 +98,20 @@ type RouterPath<Path extends string> =
     ? `${Head}:${Name}${RouterPath<Rest>}`
     : Path;
 
-type PathNames<Path extends string> =
-  Path extends `${string}{${infer Name}}${infer Rest}`
-    ? Name | PathNames<Rest>
-    : never;
-
-type ParamsOf<Id extends PublicApiOperationId> = [
-  PathNames<Spec<Id>["path"]>,
-] extends [never]
+type ParamsOf<Id extends PublicApiOperationId> = [PathNamesOf<Id>] extends [
+  never,
+]
   ? never
-  : Schema.Struct<Record<PathNames<Spec<Id>["path"]>, Schema.String>>;
+  : Schema.Struct<Record<PathNamesOf<Id>, Schema.String>>;
 
-const AREAS = {
-  meta: metaOperations,
-  cards: cardOperations,
-  tags: tagOperations,
-  folders: folderOperations,
-  highlights: highlightOperations,
-  exports: exportOperations,
-  account: accountOperations,
-  cardHelpers: cardHelperOperations,
-  transfers: transferOperations,
-  organizing: organizingOperations,
-} as const;
-
-type Areas = typeof AREAS;
+type Areas = typeof API_AREAS;
 type Area = keyof Areas;
-type AreaOperations = { [A in Area]: Areas[A] }[Area];
-type Operation<Id extends PublicApiOperationId> =
-  AreaOperations extends infer Ops
-    ? Ops extends Record<Id, infer Op>
-      ? Op
-      : never
-    : never;
 
-type QueryOf<Id extends PublicApiOperationId> =
-  Operation<Id> extends { query: infer Query extends Schema.Top }
-    ? Query
-    : never;
-
-type PayloadOf<Id extends PublicApiOperationId> =
-  Id extends keyof typeof PUBLIC_API_BODIES
-    ? (typeof PUBLIC_API_BODIES)[Id]
-    : Operation<Id> extends { body: infer Body extends Schema.Top }
-      ? Body
-      : never;
-
-type SuccessOf<Id extends PublicApiOperationId> =
-  Operation<Id> extends { response: infer Response extends Schema.Top }
-    ? Response
-    : HttpApiSchema.NoContent;
+type SuccessOf<Id extends PublicApiOperationId> = [ResponseOf<Id>] extends [
+  never,
+]
+  ? HttpApiSchema.NoContent
+  : ResponseOf<Id>;
 
 type DecodedOf<S> = [S] extends [never]
   ? undefined
@@ -138,8 +121,8 @@ type DecodedOf<S> = [S] extends [never]
 
 /** An operation's request as its schemas decode it (`decodeV1Request`). */
 export interface V1Input<Id extends PublicApiOperationId> {
-  readonly body: DecodedOf<PayloadOf<Id>>;
-  readonly params: Readonly<Record<PathNames<Spec<Id>["path"]>, string>>;
+  readonly body: DecodedOf<BodyOf<Id>>;
+  readonly params: Readonly<Record<PathNamesOf<Id>, string>>;
   readonly query: [QueryOf<Id>] extends [never]
     ? Readonly<Record<never, never>>
     : DecodedOf<QueryOf<Id>>;
@@ -147,11 +130,11 @@ export interface V1Input<Id extends PublicApiOperationId> {
 
 /** The middleware an operation goes through, if any. */
 type SecurityOf<Id extends PublicApiOperationId> =
-  Operation<Id> extends { security: "none" }
+  OperationOf<Id> extends { security: "none" }
     ? never
-    : Operation<Id> extends { security: "connect" }
+    : OperationOf<Id> extends { security: "connect" }
       ? V1Connect
-      : Operation<Id> extends { security: "session" }
+      : OperationOf<Id> extends { security: "session" }
         ? V1Session
         : V1Auth;
 
@@ -215,7 +198,7 @@ type EndpointFor<Id extends PublicApiOperationId> =
       RouterPath<Spec<Id>["path"]>,
       ParamsOf<Id>,
       QueryOf<Id>,
-      PayloadOf<Id>,
+      BodyOf<Id>,
       SuccessOf<Id>
     >
   > extends infer Endpoint
@@ -290,7 +273,7 @@ type GroupOf<A extends Area> = HttpApiGroup.HttpApiGroup<
 >;
 
 const groupOf = <A extends Area>(area: A): GroupOf<A> => {
-  const endpoints = Object.entries(AREAS[area]).map(([id, operation]) =>
+  const endpoints = Object.entries(API_AREAS[area]).map(([id, operation]) =>
     endpointOf(id as PublicApiOperationId, operation as ApiOperation)
   );
   const group = HttpApiGroup.make(area) as unknown as {
@@ -329,22 +312,24 @@ export class TeakApi extends HttpApi.make("teak")
 
 /** The area (group) each operation is in. */
 export const V1_GROUP_OF = Object.fromEntries(
-  Object.entries(AREAS).flatMap(([area, operations]) =>
+  Object.entries(API_AREAS).flatMap(([area, operations]) =>
     Object.keys(operations).map((id) => [id, area])
   )
 ) as Record<PublicApiOperationId, Area>;
 
-export const V1_AREAS = Object.keys(AREAS) as readonly Area[];
+export const V1_AREAS = Object.keys(API_AREAS) as readonly Area[];
 /** The operations in an area. */
 export const v1OperationsIn = (area: Area) =>
-  Object.keys(AREAS[area]) as PublicApiOperationId[];
+  Object.keys(API_AREAS[area]) as PublicApiOperationId[];
 
 /**
  * An operation as its area declares it. Its `query` is the declared struct
  * (numbers and booleans as such), not the endpoint's string-tree codec.
  */
 export const v1Declaration = (id: PublicApiOperationId): ApiOperation =>
-  (AREAS[V1_GROUP_OF[id]] as Record<string, ApiOperation>)[id] as ApiOperation;
+  (API_AREAS[V1_GROUP_OF[id]] as Record<string, ApiOperation>)[
+    id
+  ] as ApiOperation;
 
 /** Who may call an operation, as its area declares it: `key` by default. */
 export const v1Security = (id: PublicApiOperationId): OperationSecurity =>

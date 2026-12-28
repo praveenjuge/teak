@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { TEAK_TOOLS } from "@teak/api/mcp/catalog";
-import { API_OPERATIONS } from "@teak/api/openapi/document";
+import { API_OPERATIONS } from "@teak/api/openapi/areas";
 import { readArguments } from "./new-operation.ts";
 import {
   AREAS,

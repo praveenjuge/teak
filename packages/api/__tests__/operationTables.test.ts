@@ -1,19 +1,17 @@
 import { describe, expect, test } from "bun:test";
 import { PUBLIC_API_OPERATIONS } from "../src/contract";
-import { buildPublicApiOpenApi } from "../src/openapi/document";
 import {
   appOperationsTable,
   publicOperationsTable,
 } from "../src/openapi/operationTables";
 
-const spec = buildPublicApiOpenApi();
 const rows = (table: string) =>
   table.split("\n").filter((line) => line.startsWith("| `"));
 
 describe("API guide operation tables", () => {
   test("list every operation once, apps' own apart", () => {
-    const publicRows = rows(publicOperationsTable(spec));
-    const appRows = rows(appOperationsTable(spec));
+    const publicRows = rows(publicOperationsTable());
+    const appRows = rows(appOperationsTable());
     expect(publicRows.length + appRows.length).toBe(
       Object.keys(PUBLIC_API_OPERATIONS).length
     );

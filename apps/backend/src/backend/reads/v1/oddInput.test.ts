@@ -3,7 +3,7 @@ import {
   PUBLIC_API_OPERATIONS,
   type PublicApiOperationId,
 } from "@teak/api/contract";
-import { API_OPERATIONS } from "@teak/api/openapi/document";
+import { API_OPERATIONS } from "@teak/api/openapi/areas";
 import { describe, expect, it } from "@teak/shared/testing/effectTest";
 import { Effect } from "effect";
 import { authorizedCaller, type V1Caller } from "../../auth/v1Caller";
