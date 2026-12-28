@@ -144,6 +144,8 @@ function linkEditor(h: H, p: Data, state: State) {
     h.button
       .attrs({ type: "button", "data-slot": "button" })
       .class(buttonVariants({ size: "sm", variant: "ghost" }))
+      // The field keeps the focus: with it gone, the bar closes before the click.
+      .on("mousedown", () => undefined, { preventDefault: "always" })
       .on("click", Message.Apply())
       .children(p.apply),
     state.invalid &&
