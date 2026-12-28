@@ -1,9 +1,7 @@
 /**
  * Raycast can't import the workspace when it ships, so it carries a generated
- * copy of Teak's card link reader: the same rules for which `[[Title|teak:id]]`
- * tokens are links and which sit in code. scripts/repo/generated-copies.ts
- * writes it; this lives outside apps/raycast, which is published to the
- * Raycast Store as it is.
+ * copy of Teak's card link reader. This lives outside apps/raycast, which is
+ * published to the Raycast Store as it is.
  */
 import { basename, resolve } from "node:path";
 import { Data, Effect, FileSystem, Stream } from "effect";

@@ -16,11 +16,11 @@ import {
 import { emulatorSeed, type StackPorts, stackUrls } from "./config.ts";
 import type { emulatorDevIdentity } from "./devAccount.ts";
 
-// Hosted AuthKit treats a refresh token as single use, but replaying it
-// within 30 seconds returns the same rotated tokens, so a refresh the browser
-// abandoned mid-navigation doesn't end the session
-// (https://workos.com/docs/authkit/session-resilience). The emulator rotates
-// with no grace window, so a small proxy in front of it adds production's.
+// Hosted AuthKit treats a refresh token as single use, but replaying it within
+// 30 seconds returns the same rotated tokens
+// (https://workos.com/docs/authkit/session-resilience), so a refresh the
+// browser abandoned mid-navigation doesn't end the session. The emulator has no
+// grace window, so a small proxy in front of it adds production's.
 const REFRESH_GRACE_MS = 30_000;
 const APPLE_APP_REDIRECT_URI = "teak://auth/callback";
 

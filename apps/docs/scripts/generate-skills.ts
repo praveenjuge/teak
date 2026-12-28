@@ -1,9 +1,8 @@
 /**
  * Copies the public skills into `.generated/agent-skills` for Blume's
- * `agents.skills`, which serves them under `/.well-known/agent-skills/`.
- * Blume reads real directories only, so a symlink would be skipped. A skill
- * Blume would skip fails here instead, so it never silently drops out of the
- * discovery index.
+ * `agents.skills`. Blume reads real directories only, so a symlink would be
+ * skipped. A skill Blume would skip fails here instead, so it never silently
+ * drops out of the discovery index.
  */
 import { existsSync } from "node:fs";
 import { cp, mkdir, readdir, readFile, rename, rm } from "node:fs/promises";

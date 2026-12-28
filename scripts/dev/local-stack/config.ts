@@ -58,11 +58,9 @@ export const stackUrls = (
   emulatorOrigin: `http://localhost:${ports.emulator}`,
 });
 
-// The web app's settings. The stack passes them as process environment,
-// which vite.config.ts and the Cloudflare plugin (the Worker's secrets, and
-// WORKOS_API_* in development mode: apps/web/cloudflare.config.ts) prefer
-// over apps/web/.env.local, so the stack never rewrites that file. AuthKit
-// reads WORKOS_API_* to reach a WorkOS API other than api.workos.com.
+// The web app's settings, passed as process environment, which vite.config.ts
+// and the Cloudflare plugin prefer over apps/web/.env.local, so the stack never
+// rewrites that file.
 export const emulatorWebEnv = (ports: StackPorts, publicOrigin?: string) => {
   const urls = stackUrls(ports, publicOrigin);
   const common = {

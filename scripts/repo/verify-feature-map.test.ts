@@ -48,11 +48,9 @@ const recipeFiles = (): string[] => [
   ...featureFiles().map((file) => join(FEATURES, file)),
 ];
 
-// Ports are leased per checkout (scripts/dev/worktree-env.ts), so a recipe
-// takes them from `bun run dev --status`. A port the recipe binds itself
-// (`--port 8799`) is the exception.
-// A recipe may start its own server on a fixed port (`wrangler dev --port
-// 8799`) and then open it; every other port comes from the stack's status.
+// Ports are leased per checkout, so a recipe takes them from `bun run dev
+// --status`. The exception is a port the recipe binds itself (`wrangler dev
+// --port 8799`).
 const hardCodedPorts = (markdown: string): string[] => {
   const ownPorts = new Set(
     [...markdown.matchAll(/\bdev\b[^`\n]*?--port[ =](\d+)/g)].map(

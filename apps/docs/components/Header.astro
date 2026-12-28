@@ -16,10 +16,9 @@ const navLinks = [
 ];
 
 // The header carries its own script and hide rule: docs pages use Blume's
-// layout, which loads neither BaseLayout nor styles/marketing.css. Placed
-// before the header, the script marks signed-in visitors before it paints.
-// scripts/check-header-visibility.ts checks every built page. The
-// speculation rules let Chrome prerender the library from "Open Teak".
+// layout, which loads neither BaseLayout nor styles/marketing.css. The script
+// comes first, so it marks signed-in visitors before the header paints.
+// scripts/check-header-visibility.ts checks every built page.
 ---
 
 <script is:inline set:html={appEntryScript()} />

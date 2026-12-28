@@ -1,12 +1,10 @@
 /**
- * The state file a running stack records, and the process helpers that start
- * and stop one. `bun run dev` and the E2E suite run the same local stack
- * (scripts/dev/local-stack) and share them, so each refuses to start on the
- * other's ports and either can be stopped after a crash.
+ * The state file a running stack records, and the helpers that start and stop
+ * one. `bun run dev` and the E2E suite share them, so each refuses to start on
+ * the other's ports and either can be stopped after a crash.
  *
- * The e2e CLI loads this file under Node (e2e/src/helpers/env.ts),
- * so it uses only `node:` modules and Effect, no Bun APIs. The readers stay
- * synchronous for those callers; what can throw goes through `Result.try`.
+ * The e2e CLI loads this file under Node, so it uses only `node:` modules and
+ * Effect, no Bun APIs, and its readers stay synchronous.
  */
 
 import { execFileSync } from "node:child_process";

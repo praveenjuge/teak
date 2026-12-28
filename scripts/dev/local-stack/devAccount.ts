@@ -7,14 +7,11 @@ import type { StackState, StackUrls } from "../../lib/stack-state.ts";
 import { waitForTeakAccount } from "../../lib/teak-account.ts";
 import { EMULATOR_API_KEY, EMULATOR_CLIENT_ID } from "./config.ts";
 
-// The account `bun run dev` signs in with. Its WorkOS identity (user ID,
-// email, password) and the emulator's signing key are made once per checkout
-// and kept in .agents/.state, so the emulator, which keeps everything in
-// memory, comes back with the same user and keys on every start: the local
-// vault stays this user's, and a session the browser holds still verifies.
-// Once the stack answers, a first sign-in opens the vault (`ensureUserWithSignup`) and
-// The backend's dev seed adds the sample cards to a vault that has only its
-// onboarding ones.
+// The account `bun run dev` signs in with. Its WorkOS identity and the
+// emulator's signing key are made once per checkout and kept in .agents/.state,
+// because the emulator keeps everything in memory: the local vault stays this
+// user's, and a session the browser holds still verifies. The first sign-in
+// opens the vault, and the dev seed adds the sample cards.
 
 const IDENTITY_PATH = join(
   import.meta.dir,

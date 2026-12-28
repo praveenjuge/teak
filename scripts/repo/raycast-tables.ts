@@ -1,10 +1,8 @@
 /**
  * Raycast can't import the workspace when it ships, and the teak-sdk it pins
  * (1.1.0) doesn't export the done verbs, so it carries a generated copy
- * (apps/raycast/src/lib/teakTables.ts). Hidden tags and the hue and style
- * filters already come from teak-sdk. scripts/repo/generated-copies.ts writes
- * it; this lives outside apps/raycast, which is published to the Raycast
- * Store as it is.
+ * (apps/raycast/src/lib/teakTables.ts). This lives outside apps/raycast, which
+ * is published to the Raycast Store as it is.
  */
 import { LINK_CATEGORY_DONE_VERB } from "@teak/shared/cards/linkCategories";
 

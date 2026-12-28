@@ -84,10 +84,8 @@ export interface PollWindow<E> {
 
 /**
  * Runs `attempt` until it succeeds. A failure `retryOn` accepts is retried
- * after `interval` while attempts and time remain, the last pause ending at
- * the deadline for one final attempt; otherwise the failure is the result.
- * `attempt` receives the time left before the deadline. Release waits use
- * this so each one states its bounds in one place.
+ * after `interval` while attempts and time remain, the last pause ending at the
+ * deadline for one final attempt. `attempt` receives the time left.
  */
 export const pollUntil = <A, E, R>(
   attempt: (remaining: Duration.Duration) => Effect.Effect<A, E, R>,

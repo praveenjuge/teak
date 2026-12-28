@@ -1,17 +1,14 @@
 /**
  * Bounded subprocess runner for repo scripts, on Effect's ChildProcess.
  *
- * The child leads its own process group, so the whole tree ends with it: a
- * timeout, an interrupted script (runMain interrupts on SIGINT and SIGTERM)
- * or a normal exit all signal the group, SIGTERM first and SIGKILL after
- * `exitGraceMs`. A CLI that starts a server and exits without waiting for it
- * would otherwise leave that server holding its port. Only the group created
- * here is signalled, so a process some other command started is never
- * touched.
+ * The child leads its own process group, so the whole tree ends with it,
+ * SIGTERM first and SIGKILL after `exitGraceMs`: a CLI that starts a server and
+ * exits would otherwise leave it holding its port. Only the group created here
+ * is signalled.
  *
- * Timeouts succeed (never fail) with a nonzero exit and the timeout recorded
- * on stderr, so existing tail-extraction surfaces it. Spawn failures fail
- * with the spawner's PlatformError.
+ * A timeout succeeds with a nonzero exit and the timeout recorded on stderr, so
+ * existing tail-extraction surfaces it. Spawn failures fail with the spawner's
+ * PlatformError.
  */
 import { Effect, Fiber, Option, Ref, Stream } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";

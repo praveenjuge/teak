@@ -76,10 +76,9 @@ const succeeds = (argv: string[], cwd: string, env: Env) =>
   );
 
 /**
- * Whether to run the Containers: Docker must run and run their linux/amd64
- * images natively. On Apple silicon that takes Rosetta (Docker Desktop's
- * default, `colima start --vz-rosetta`), which Docker doesn't report, so
- * `TEAK_DEV_CONTAINERS=1` turns them on there; under QEMU alone Bun crashes
+ * Whether to run the Containers: Docker must run their linux/amd64 images
+ * natively. On Apple silicon that takes Rosetta, which Docker doesn't report,
+ * so `TEAK_DEV_CONTAINERS=1` turns them on there; under QEMU alone Bun crashes
  * in their build. `TEAK_DEV_CONTAINERS=0` turns them off anywhere.
  */
 const runsContainers = Effect.fnUntraced(function* (

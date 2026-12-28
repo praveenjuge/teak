@@ -1,11 +1,10 @@
 import type { Plugin } from "vite";
 
 /**
- * The top-level message namespaces the extension reads. Every other part of
- * packages/shared/i18n's catalogs is the web app's (about 95% of each file), so the
- * build leaves it out of the popup and background bundles.
- * __tests__/vite/extensionMessages.test.ts checks the extension's code only
- * asks for these.
+ * The top-level message namespaces the extension reads. The rest of the
+ * catalogs is the web app's (about 95% of each file), so the build leaves it
+ * out. __tests__/vite/extensionMessages.test.ts checks the extension's code
+ * only asks for these.
  */
 export const EXTENSION_NAMESPACES: readonly string[] = ["extension"];
 

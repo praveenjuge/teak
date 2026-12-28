@@ -1,9 +1,8 @@
 /**
- * Postinstall: delete packages in a workspace's own node_modules that bun.lock
- * no longer puts there. Bun nests a copy when a workspace needs a version
- * other than the hoisted one, but leaves it behind once the lockfile drops
- * it, so an older checkout keeps loading the old copy (teak-raycast kept
- * teak-sdk 1.0.93 after its pin moved to the workspace's 1.1.0).
+ * Postinstall: deletes packages in a workspace's own node_modules that bun.lock
+ * no longer puts there. Bun leaves a nested copy behind once the lockfile drops
+ * it, so an older checkout keeps loading it (teak-raycast kept teak-sdk 1.0.93
+ * after its pin moved to 1.1.0).
  */
 import { join } from "node:path";
 import { Console, Effect, FileSystem, Schema } from "effect";

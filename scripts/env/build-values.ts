@@ -1,10 +1,8 @@
 /**
- * The values Teak's Workers don't declare themselves. Each Worker lists its
- * secrets under `secrets.required` in its Wrangler config: a deploy fails
- * while one is missing, and `wrangler types` writes them into its `Env`.
- * What's left are GitHub Actions secrets and the values builds inline;
- * `build-values.test.ts` fails when the repository uses one that isn't
- * listed here, or stops using one that is.
+ * The values Teak's Workers don't declare themselves in `secrets.required`:
+ * GitHub Actions secrets and the values builds inline. `build-values.test.ts`
+ * fails when the repository uses one that isn't listed here, or stops using one
+ * that is.
  */
 
 /** GitHub Actions secrets the workflows read (`secrets.<NAME>`). */

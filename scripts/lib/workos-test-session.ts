@@ -1,13 +1,11 @@
 /**
  * Headless WorkOS AuthKit session against a web app, through WorkOS or the
- * local stack's emulator (`apiOrigin`).
+ * local stack's emulator (`apiOrigin`): a throwaway, already-verified user
+ * signed in with the password grant, its tokens sealed into the `wos-session`
+ * cookie the web app reads.
  *
- * Creates a throwaway, already-verified WorkOS user with a random password,
- * signs in with the password grant, and seals the tokens into the session
- * cookie the web app (@workos/authkit-session, apps/web/src/server/requestSession.ts)
- * reads (the SDK's own `sessionEncryption.sealData` with the web's
- * WORKOS_COOKIE_PASSWORD and ttl 0, cookie `wos-session`). Callers must
- * always run `cleanup()`, which deletes the WorkOS user. Nothing here logs emails, passwords, tokens, or cookies.
+ * Callers must always run `cleanup()`, which deletes the WorkOS user. Nothing
+ * here logs emails, passwords, tokens, or cookies.
  */
 
 import { randomBytes } from "node:crypto";

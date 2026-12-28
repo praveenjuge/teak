@@ -20,12 +20,11 @@ import {
 } from "../lib.ts";
 
 /**
- * Records the tour video every new account gets, with its thumbnail and its
- * hover strip, from a new account on the local stack (`bun run dev --detach`).
- *
- * The page's clock moves one frame at a time, so the film is smooth however
- * slow the machine. The library in the film shows the tour's own thumbnail:
- * after a change to the library's look, run it twice.
+ * Records the tour video every new account gets, with its thumbnail and hover
+ * strip, from a new account on the local stack. The page's clock moves one
+ * frame at a time, so the film is smooth however slow the machine. The film
+ * shows the tour's own thumbnail: after a change to the library's look, run it
+ * twice.
  */
 
 const ASSETS = path.join(ROOT, "apps/backend/assets/onboarding");

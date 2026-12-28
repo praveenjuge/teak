@@ -36,11 +36,10 @@ import {
   Wordmark,
 } from "./view";
 
-// Two parts the first paint doesn't need are chunks of their own, so the
-// popup's main chunk is smaller to load and run: the tag and note fields
-// (shown once a save lands) and the account menu (the kit's Menu is about a
-// third of the popup's code). main.ts preloads both right after the mount;
-// until they arrive, the placeholder rows and an inert ⋯ button stand in.
+// Two parts the first paint doesn't need are chunks of their own: the tag and
+// note fields (shown once a save lands) and the account menu (about a third of
+// the popup's code). main.ts preloads both right after the mount; placeholder
+// rows and an inert ⋯ button stand in.
 export const SaveDetails = Component.lazy("SaveDetails", () =>
   // eslint-disable-next-line teak/no-promise-code -- Component.lazy takes a Promise of the component.
   import("./SaveDetails").then((module) => module.SaveDetails)

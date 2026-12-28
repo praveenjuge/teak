@@ -1,10 +1,8 @@
 /**
- * Builds apps/backend/self-host/wrangler.jsonc from Teak's own
- * apps/backend/wrangler.jsonc, so a binding, queue, cron or limit added
- * there reaches self-hosted deployments. It keeps every setting and swaps
- * only what names Teak's deployment: the Worker's name, its routes, resource
- * IDs, container app names, vars and required secrets. Paths move one folder
- * up. scripts/repo/generated-copies.ts writes it.
+ * Builds apps/backend/self-host/wrangler.jsonc from Teak's own config, so a
+ * binding, queue, cron or limit added there reaches self-hosted deployments. It
+ * swaps only what names Teak's deployment. scripts/repo/generated-copies.ts
+ * writes it.
  */
 import { join } from "node:path";
 import { Effect, Result } from "effect";

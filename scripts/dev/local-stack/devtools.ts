@@ -1,12 +1,8 @@
 /**
- * The Effect DevTools relay `bun run dev` runs (TEAK_DEVTOOLS=0 turns it
- * off). The web app and the dev scripts stream their spans to it over a
- * WebSocket, and the backend posts each run's spans to `/spans`
- * (`@teak/api/devtools`). It forwards them to the Effect DevTools panel (the
- * Effect VS Code extension, ws://localhost:34437) while the panel is open,
- * and drops them otherwise, so a dev session without the panel keeps
- * nothing and logs nothing. It connects to the panel again every two seconds
- * while dev runs, so the panel can open at any time.
+ * The Effect DevTools relay `bun run dev` runs (TEAK_DEVTOOLS=0 turns it off).
+ * The apps stream their spans to it, and it forwards them to the Effect VS Code
+ * extension's panel while that is open and drops them otherwise. It tries the
+ * panel every two seconds, so the panel can open at any time.
  */
 import { BunHttpServer } from "@effect/platform-bun";
 import { DEVTOOLS_SPANS_PATH } from "@teak/api/devtools";

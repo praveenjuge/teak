@@ -2,10 +2,8 @@ import { Duration, Effect, Schedule, Schema } from "effect";
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
 
 // The `/v1` calls a local stack's dev and E2E sign-ins make with an AuthKit
-// access token, on Effect's HttpClient: the session-only operations, and
-// opening the account's vault the way the web app's first sign-in does.
-// Promise forms are kept for the scripts that call them (devAccount.ts,
-// verify-teak's api-key.ts). Runs under Bun and under the e2e CLI's Node.
+// access token. Promise forms are kept for the scripts that call them. Runs
+// under Bun and under the e2e CLI's Node.
 
 /**
  * A `/v1` call signed in with an AuthKit access token: the answer's JSON, or

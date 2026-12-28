@@ -142,9 +142,8 @@ export const STORES: Record<StoreId, Store> = {
   },
   // The Chrome Web Store and Firefox AMO share one set of 1280 × 800 images.
   // Popup shots lay the popup (`overlay`) over the page it saved (`source`),
-  // both captured at 2x from the signed-in extension. Native browser UI (the
-  // right-click menu, the address-bar dropdown, the toolbar badge) can't be
-  // captured from page content, so it has no shot here.
+  // both captured at 2x. Native browser UI can't be captured from page content,
+  // so it has no shot here.
   extension: {
     layout: "extension",
     sourceDir: "scripts/screenshots/store/source/extension",

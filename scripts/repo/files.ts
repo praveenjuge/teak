@@ -1,8 +1,6 @@
 /**
- * Reading the repository's own config files as data: YAML (workflows,
- * skill frontmatter), JSONC (bun.lock, tsconfig, Wrangler),
- * TOML (bunfig), each through Bun's own parsers and, given a Schema, decoded
- * to a checked shape. A file that doesn't parse or decode fails with
+ * Reads the repository's own YAML, JSONC and TOML config files, decoded with a
+ * Schema when given one. A file that doesn't parse or decode fails with
  * `ConfigFileInvalid`, naming the file.
  */
 import { Data, Effect, FileSystem, Result, Schema } from "effect";

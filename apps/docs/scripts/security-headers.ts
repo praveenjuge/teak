@@ -50,10 +50,9 @@ export interface Rule {
 }
 
 /**
- * One `Link` rule per top-level section (`/docs*`, `/blog*`) and one for the
- * home page, each with the preloads that section's pages share, and with
- * `Vary: Accept`, because a page asked for as Markdown answers with its
- * Markdown twin (apps/web/src/server/site). A rule per page would pass
+ * One `Link` rule per top-level section and one for the home page, each with
+ * the preloads that section's pages share, and with `Vary: Accept`, because a
+ * page can answer with its Markdown twin. A rule per page would pass
  * Cloudflare's limit of 100 rules.
  */
 export function pageRules(pages: { html: string; path: string }[]): Rule[] {

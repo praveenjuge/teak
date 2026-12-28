@@ -11,11 +11,9 @@ import type * as KeyValueStore from "effect/persistence/KeyValueStore";
 import { Socket } from "effect/socket";
 import type { PatchCardPayload } from "../types/messages";
 
-// The popup's card edits, kept while offline (`@teak/api/sync`): an edit
-// that can't reach Teak goes to an effect/eventlog journal in the
-// extension's IndexedDB, one per account, and syncs to the account's vault
-// over the sync socket once it can. Saves keep their own queue
-// (`./pendingSaves.ts`), which also holds files.
+// The popup's card edits, kept while offline in an effect/eventlog journal, one
+// per account, and synced to the account's vault once it can be reached. Saves
+// keep their own queue (`./pendingSaves.ts`), which also holds files.
 
 export interface EditJournalOptions {
   readonly apiBase: () => string;

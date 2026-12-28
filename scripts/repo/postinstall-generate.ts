@@ -1,9 +1,8 @@
 /**
- * Postinstall: write the git-ignored generated files (Worker types, the
- * extension's theme and manifest strings) so editors and
- * direct `tsc` or `bun test` runs find them. `bun run typecheck`, `test` and
- * `build` write them again first. A failure only warns: a filtered install may
- * lack the tools, and those commands report it later.
+ * Postinstall: writes the git-ignored generated files so editors and direct
+ * `tsc` or `bun test` runs find them. A failure only warns: a filtered install
+ * may lack the tools, and `typecheck`, `test` and `build` write them again and
+ * report it.
  */
 import { Console, Effect } from "effect";
 import { runScript } from "../lib/runtime.ts";

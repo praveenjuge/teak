@@ -1,9 +1,7 @@
 #!/usr/bin/env bun
-// Claude Code PostToolUse hook (.claude/settings.json): formats the file an
-// Edit or Write just changed with `bun fmt`, so the pre-commit check doesn't
-// stop on formatting. Formatting only: `bun lint` reads types and takes
-// seconds, so `bun run fix` and the pre-commit hook keep that. Runs before the
-// agent's next step, so it never races a later edit. Never fails the tool call.
+// Claude Code PostToolUse hook: formats the file an Edit or Write just changed,
+// so the pre-commit check doesn't stop on formatting. `bun lint` takes seconds,
+// so the pre-commit hook keeps that. Never fails the tool call.
 import { existsSync } from "node:fs";
 import { join, relative } from "node:path";
 import { Effect } from "effect";

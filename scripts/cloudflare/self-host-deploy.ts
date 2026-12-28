@@ -1,11 +1,9 @@
 #!/usr/bin/env bun
 
-// Deploys a self-hosted backend from apps/backend/self-host/wrangler.jsonc
-// with the deployment's own values from self-host/.env, so a self-hoster
-// never edits a committed config. Run it as `bun run deploy:self-host` from
-// apps/backend; arguments after `--` go to `wrangler deploy` (for
-// example `-- --dry-run --outdir /tmp/out`), except `--with-secrets`, which
-// uploads self-host/.env.secrets with the deploy.
+// Deploys a self-hosted backend from apps/backend/self-host/wrangler.jsonc with
+// the values in self-host/.env, so a self-hoster never edits a committed
+// config. Arguments after `--` go to `wrangler deploy`, except
+// `--with-secrets`, which uploads self-host/.env.secrets with the deploy.
 
 import { join } from "node:path";
 import { Console, Effect, FileSystem, Result } from "effect";

@@ -1,10 +1,8 @@
 #!/usr/bin/env bun
-// The commit hook's checks. When a workspace holds a staged file, Bun's type
-// checker reads every workspace (`bun run types`, a few seconds), so a break in
-// a dependent shows here; Effect's diagnostics wait for CI's `typecheck`. Lint
-// runs only for the workspaces with a staged file, and the docs' own
-// typecheck, which also checks its pages, only for the docs. The repo tests (scripts/repo) always run, because they check
-// rules that span the whole repo, such as generated copies.
+// The commit hook's checks. Types are read across every workspace, so a break
+// in a dependent shows here; Effect's diagnostics wait for CI. Lint runs only
+// for the workspaces with a staged file. The repo tests always run, because
+// they check rules that span the whole repo.
 import { join } from "node:path";
 import { Console, Effect } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";

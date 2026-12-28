@@ -21,19 +21,16 @@ export const SIGN_IN_ORIGINS = [
 ];
 
 /**
- * Runs just before the site header (components/Header.astro), so a signed-in
- * visitor never sees Login and Register flash before "Open Teak". The app
- * keeps the cookie on teakvault.com; it is a hint only, and a stale one costs
- * one redirect.
+ * Runs just before the site header, so a signed-in visitor never sees Login and
+ * Register flash before "Open Teak". The cookie is a hint only; a stale one
+ * costs one redirect.
  *
- * - Marks <html data-signed-in> for the header's own CSS, which hides
- *   `[data-signed-out-only]` or `[data-signed-in-only]`.
- * - Points sign-up and sign-in links (`a[data-app-entry]`) at the app itself,
- *   or at the page a link names in `data-signed-in-href`.
- * - Does both again after Blume's client-side navigation (Astro's
- *   ClientRouter), which replaces <html>'s attributes with the next page's.
- * - Opens connections to the sign-in hosts when a pointer or focus reaches
- *   one of those links, so the click doesn't wait on DNS and TLS.
+ * - Marks <html data-signed-in> for the header's own CSS, and points
+ *   `a[data-app-entry]` links at the app, or at their `data-signed-in-href`.
+ * - Does both again after Astro's ClientRouter navigates, which replaces
+ *   <html>'s attributes with the next page's.
+ * - Opens connections to the sign-in hosts when a pointer or focus reaches one
+ *   of those links.
  */
 export function appEntryScript(
   signedInUrl = `${WEB_APP_URL}/`,
@@ -84,13 +81,11 @@ export function appEntryScript(
 }
 
 /**
- * Speculation Rules for the links into the library: once a pointer rests on
- * "Open Teak" (or a link `appEntryScript` points at the app) Chrome
- * prerenders the signed-in library, so the click shows a page that is
- * already drawn. Only the app's own start page qualifies: signed-out links
- * go to `/app/sign-in` and `/app/sign-up`, which start a sign-in and must
- * not run ahead of a click. Links that open a new tab get their own rule
- * with `target_hint`, which Chrome needs to prerender into one.
+ * Speculation Rules: once a pointer rests on "Open Teak", Chrome prerenders the
+ * signed-in library. Only the app's own start page qualifies: `/app/sign-in`
+ * and `/app/sign-up` start a sign-in and must not run ahead of a click. Links
+ * that open a new tab get their own rule with `target_hint`, which Chrome needs
+ * to prerender into one.
  */
 export function appSpeculationRules(appUrl = `${WEB_APP_URL}/`) {
   const toApp = { href_matches: appUrl };

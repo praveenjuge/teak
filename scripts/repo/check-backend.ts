@@ -1,9 +1,7 @@
 #!/usr/bin/env bun
-// `bun run check:backend`: the quick check to run while changing the backend.
-// Types in every workspace, lint and format on the changed files, and the backend
-// tests whose imports reach a changed file, all at once. It prints one
-// line per check, and the output of what failed. `bun run verify` stays the
-// check before a push.
+// `bun run check:backend`: types in every workspace, lint and format on the
+// changed files, and the backend tests whose imports reach one, all at once.
+// `bun run verify` stays the check before a push.
 import { join } from "node:path";
 import { Clock, Console, Effect } from "effect";
 import { type RunCommandResult, runCommand } from "../dev/proc.ts";
