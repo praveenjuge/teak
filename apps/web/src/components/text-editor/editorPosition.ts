@@ -5,17 +5,42 @@ import * as Positioning from "effect/ui/kit/Positioning";
 export interface EditorAnchor {
   clientRect?: (() => DOMRect | null) | null;
   dom: HTMLElement;
-  /** "table" sits over the top right corner; a function gives the room a menu at the caret may use. */
+  /** "table" sits over the top right corner, "selection" over the middle; a function gives the room a menu at the caret may use. */
   placement?:
-    "table" | ((caret: DOMRect, editor: HTMLElement) => Positioning.Rect);
+    | "selection"
+    | "table"
+    | ((caret: DOMRect, editor: HTMLElement) => Positioning.Rect);
 }
 
-// Tiptap's virtual caret moves when a surrounding scroller moves, even
+// The caret moves when a surrounding scroller moves, even
 // though the editor's selection hasn't changed.
 function editorPosition(element: HTMLElement, anchor: EditorAnchor) {
   const { placement } = anchor;
   const measure = () => {
     const rect = anchor.clientRect?.() ?? anchor.dom.getBoundingClientRect();
+    if (placement === "selection") {
+      return Positioning.trackArgs(
+        {
+          anchor: rect,
+          positionMethod: "fixed",
+          align: "center",
+          sideOffset: 8,
+          collisionBoundary: {
+            x: 0,
+            y: 0,
+            width: window.innerWidth,
+            height: window.innerHeight,
+          },
+          collisionPadding: 8,
+          collisionAvoidance: {
+            side: "flip",
+            align: "shift",
+            fallbackAxisSide: "none",
+          },
+        },
+        { side: "top", anchorSelector: "" }
+      );
+    }
     return placement === "table"
       ? Positioning.trackArgs(
           {

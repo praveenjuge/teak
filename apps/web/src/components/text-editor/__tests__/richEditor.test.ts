@@ -6,8 +6,19 @@ import { Effect } from "effect";
 if (!GlobalRegistrator.isRegistered) {
   GlobalRegistrator.register({ url: "http://localhost:3000" });
 }
-const { attach, closeAfterEach, press, settle, t } =
-  await import("./attachEditor");
+const {
+  attach,
+  caretAt,
+  closeAfterEach,
+  enter,
+  press,
+  settle,
+  t,
+  textIn,
+  type,
+} = await import("./attachEditor");
+const { headLeaf, selectAll } = await import("../note/edits");
+const { textOf } = await import("../note/note");
 closeAfterEach();
 afterAll(() => GlobalRegistrator.unregister());
 
@@ -21,8 +32,8 @@ it.live(
   () =>
     Effect.gen(function* () {
       const { editor, reports } = attach();
-      const { dom } = editor.view;
-      editor.commands.insertContent("/heading");
+      const { dom } = editor;
+      type(editor, "/heading");
       yield* Effect.promise(() => settle());
       expect(names()).toEqual(["Heading 1", "Heading 2", "Heading 3"]);
       const list = document.querySelector('[role="listbox"]');
@@ -37,7 +48,7 @@ it.live(
       );
 
       press(dom, "Enter");
-      editor.commands.insertContent("Plans");
+      type(editor, "Plans");
       yield* Effect.promise(() => settle());
       expect(options()).toHaveLength(0);
       expect(dom.hasAttribute("aria-controls")).toBe(false);
@@ -50,17 +61,17 @@ it.live(
   () =>
     Effect.gen(function* () {
       const { editor } = attach({ blurOnEscape: true });
-      editor.commands.insertContent("/zzz");
+      type(editor, "/zzz");
       yield* Effect.promise(() => settle());
       expect(document.querySelector('[role="listbox"]')).toBeNull();
-      editor.commands.setContent("");
-      editor.commands.insertContent("/quote");
+      editor.run(selectAll);
+      type(editor, "/quote");
       yield* Effect.promise(() => settle());
       expect(names()).toEqual(["Quote"]);
-      press(editor.view.dom, "Escape");
+      press(editor.dom, "Escape");
       yield* Effect.promise(() => settle());
       expect(document.querySelector('[role="listbox"]')).toBeNull();
-      expect(editor.getText()).toBe("/quote");
+      expect(textIn(editor)).toBe("/quote");
     })
 );
 
@@ -76,18 +87,18 @@ it.live(
         )
       );
       const { editor, reports } = attach({ cardLinks: { search } });
-      editor.commands.insertContent("[[nothing");
+      type(editor, "[[nothing");
       expect(document.querySelector('[aria-busy="true"]')).not.toBeNull();
       // Enter waits for the answer instead of breaking the line.
-      press(editor.view.dom, "Enter");
-      expect(editor.getText()).toBe("[[nothing");
+      enter(editor);
+      expect(textIn(editor)).toBe("[[nothing");
       yield* Effect.promise(() => settle());
       expect(document.querySelector('[role="status"]')?.textContent).toBe(
         t("cardLinkMenu.noMatches")
       );
 
-      editor.commands.setContent("");
-      editor.commands.insertContent("[[trip");
+      editor.run(selectAll);
+      type(editor, "[[trip");
       yield* Effect.promise(() => settle());
       expect(search).toHaveBeenLastCalledWith("trip");
       expect(names()).toEqual(["Trip ideas"]);
@@ -101,9 +112,9 @@ it.live(
 
 test("an edit reaches the owner before the save key that follows it", () => {
   const { editor, reports } = attach();
-  editor.commands.insertContent("Milk");
+  editor.type("Milk");
   expect(reports.changed).toHaveBeenLastCalledWith("Milk");
-  press(editor.view.dom, "Enter", { ctrlKey: true });
+  press(editor.dom, "Enter", { ctrlKey: true });
   expect(reports.save).toHaveBeenCalledTimes(1);
   expect(reports.changed).toHaveBeenCalledTimes(1);
 });
@@ -123,7 +134,8 @@ it.live(
       const button = () =>
         element.querySelector(`button[aria-label="${t("table.options")}"]`);
       expect(button()).toBeNull();
-      editor.commands.focus(3);
+      editor.focus();
+      caretAt(editor, "|A");
       yield* Effect.promise(() => settle());
       expect(button()).not.toBeNull();
       (button() as HTMLElement).click();
@@ -137,20 +149,20 @@ it.live(
 
       show({ ...given, disabled: true });
       yield* Effect.promise(() => settle());
-      expect(editor.isEditable).toBe(false);
+      expect(editor.isEditable()).toBe(false);
       expect(button()).toBeNull();
     })
 );
 
 test("an owner handing back an earlier edit doesn't undo a newer one", () => {
   const { editor, options: given, show } = attach();
-  editor.commands.insertContent("Mil");
-  editor.commands.insertContent("k");
+  editor.type("Mil");
+  type(editor, "k");
   show({ ...given, value: "Mil" });
-  expect(editor.getText()).toBe("Milk");
+  expect(textIn(editor)).toBe("Milk");
   show({ ...given, value: "Milk" });
   show({ ...given, value: "Mil" });
-  expect(editor.getText()).toBe("Mil");
+  expect(textIn(editor)).toBe("Mil");
 });
 
 it.live(
@@ -158,8 +170,8 @@ it.live(
   () =>
     Effect.gen(function* () {
       const { editor } = attach();
-      const { dom } = editor.view;
-      editor.commands.insertContent("/heading");
+      const { dom } = editor;
+      type(editor, "/heading");
       yield* Effect.promise(() => settle());
       expect(options()).toHaveLength(3);
       expect(press(dom, "Escape")).toBe(false);
@@ -174,8 +186,8 @@ test("takes the caret over from Markdown, wherever it was", () => {
   const { editor, focusAt } = attach({ value });
   const before = (caret: number) => {
     focusAt(value, caret);
-    const { $from } = editor.state.selection;
-    return $from.parent.textContent.slice(0, $from.parentOffset);
+    const state = editor.state();
+    return textOf(headLeaf(state).inline).slice(0, state.head.offset);
   };
   expect(before(value.indexOf("ds\n"))).toBe("Some bold wor");
   expect(before(value.indexOf("ld**"))).toBe("Some bo");

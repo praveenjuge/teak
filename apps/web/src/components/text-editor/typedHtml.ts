@@ -1,14 +1,15 @@
-import { Marked, type Token, type Tokens } from "marked";
+import {
+  lexMarkdown,
+  type Token,
+  type Tokens,
+} from "@teak/shared/text/markdownTokens";
 import { escapeOutsideCodeSpans } from "./typedHtmlSpans";
 
-const lexer = new Marked({ gfm: true });
-
 function holdsCodeBlock(token: Token): boolean {
-  let found = token.type === "code";
-  void lexer.walkTokens([token], (child) => {
-    found ||= child.type === "code";
-  });
-  return found;
+  const { items = [], tokens = [] } = token as Partial<Tokens.List> & {
+    tokens?: Token[];
+  };
+  return token.type === "code" || [...items, ...tokens].some(holdsCodeBlock);
 }
 
 function escapeBlock(block: Token): string {
@@ -29,7 +30,7 @@ export function escapeTypedHtml(source: string): string {
   if (!source.includes("<")) {
     return source;
   }
-  const blocks = lexer.lexer(source);
+  const blocks = lexMarkdown(source);
   if (blocks.map((block) => block.raw).join("") !== source) {
     return escapeOutsideCodeSpans(source);
   }

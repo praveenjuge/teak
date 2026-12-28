@@ -1171,6 +1171,10 @@
         "table": "Tabelle"
       }
     },
+    "task": {
+      "checkbox": "Kontrollkästchen für „{task}“",
+      "emptyCheckbox": "Kontrollkästchen für eine leere Aufgabe"
+    },
     "table": {
       "options": "Tabellenoptionen",
       "headerPlaceholder": "Kopfzeile",

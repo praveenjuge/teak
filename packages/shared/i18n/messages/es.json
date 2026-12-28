@@ -1171,6 +1171,10 @@
         "table": "Tabla"
       }
     },
+    "task": {
+      "checkbox": "Casilla de la tarea {task}",
+      "emptyCheckbox": "Casilla de una tarea vacía"
+    },
     "table": {
       "options": "Opciones de la tabla",
       "headerPlaceholder": "Encabezado",

@@ -1171,6 +1171,10 @@
         "table": "表格"
       }
     },
+    "task": {
+      "checkbox": "任务“{task}”的复选框",
+      "emptyCheckbox": "空任务的复选框"
+    },
     "table": {
       "options": "表格选项",
       "headerPlaceholder": "表头",

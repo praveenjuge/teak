@@ -1,8 +1,5 @@
 import type { TeakTranslator } from "@teak/shared/i18n";
 import { isSafeExternalUrl } from "@teak/shared/utils/safeUrl";
-import type { Editor } from "@tiptap/core";
-import { BubbleMenuPlugin } from "@tiptap/extension-bubble-menu";
-import { PluginKey } from "@tiptap/pm/state";
 import { Effect, Schema } from "effect";
 import * as BrowserHost from "effect/ui/html/BrowserHost";
 import * as Html from "effect/ui/html/Html";
@@ -13,6 +10,19 @@ import { buttonVariants } from "@/components/ui/buttonVariants";
 import { Icon } from "@/components/ui/Icon";
 import { ariaKeyShortcut, platformKey } from "@/lib/keyboardShortcuts";
 import { inNextFrame, listen, resource } from "@/lib/scoped";
+import { EditorAnchorSchema, FollowEditor } from "./editorPosition";
+import {
+  hasMark,
+  headLeaf,
+  isCollapsed,
+  linkAt,
+  type NoteState,
+  rangeOf,
+  setLink,
+  toggleMark,
+} from "./note/edits";
+import { isPlain } from "./note/note";
+import type { NoteEditor } from "./note/noteEditor";
 
 const formats = [
   { id: "bold", icon: LetterB, keys: ["Mod", "B"] },
@@ -24,6 +34,8 @@ const formats = [
 const Tool = Schema.Literals(formats.map(({ id }) => id));
 type Tool = typeof Tool.Type;
 const labels = Schema.Struct({
+  /** The selection the bar stands over; none hides it. */
+  anchor: Schema.NullOr(EditorAnchorSchema),
   toolbar: Schema.String,
   bold: Schema.String,
   italic: Schema.String,
@@ -192,16 +204,26 @@ const Toolbar = Html.component({
       return $.emit(Action.Apply({ url: url.trim() }));
     },
   },
-  view: (h, state) =>
-    h.div
-      .attrs({ "aria-label": h.props.toolbar, role: "toolbar" })
-      .class(
-        "teak-editor-formatting max-w-[calc(100dvw-1rem)] bg-popover text-popover-foreground flex flex-wrap items-center gap-1 rounded-xl border p-1 shadow-md"
-      )
-      .children(
-        formats.map((tool) => control(h, h.props, state, tool)),
-        linkEditor(h, h.props, state)
-      ),
+  view: (h, state) => {
+    const { anchor } = h.props;
+    if (!anchor) {
+      return h.div.class("hidden");
+    }
+    return (
+      h.div
+        .attrs({ "aria-label": h.props.toolbar, role: "toolbar" })
+        // The top layer, so a narrow composer doesn't cut the bar off.
+        .popover("manual", true)
+        .onMount(FollowEditor({ anchor }))
+        .class(
+          "teak-editor-formatting max-w-[calc(100dvw-1rem)] bg-popover text-popover-foreground flex flex-wrap items-center gap-1 rounded-xl border p-1 shadow-md"
+        )
+        .children(
+          formats.map((tool) => control(h, h.props, state, tool)),
+          linkEditor(h, h.props, state)
+        )
+    );
+  },
 });
 
 const marks = {
@@ -210,229 +232,42 @@ const marks = {
   strikethrough: "strike",
   inlineCode: "code",
 } as const;
-function mountToolbar(editor: Editor, props: Data) {
-  return Effect.gen(function* () {
-    if (editor.isDestroyed) {
-      return;
-    }
-    const dom = editor.view.dom;
-    const element = dom.ownerDocument.createElement("div");
-    // The top layer, so a narrow composer doesn't cut the bar off.
-    element.popover = "manual";
-    element.className = "m-0 overflow-visible border-0 bg-transparent p-0";
-    element.style.visibility = "hidden";
-    element.style.position = "fixed";
-    element.style.inset = "auto";
-    const pluginKey = new PluginKey("teakFormatting");
-    let selection: { from: number; to: number } | null = null;
-    const enabled = () =>
-      editor.isEditable &&
-      !editor.isActive("codeBlock") &&
-      !editor.isActive("literalMarkdown");
-    const visible = () =>
-      enabled() && (!editor.state.selection.empty || selection !== null);
-    const position = (meta: "show" | "hide" | "updatePosition") =>
-      editor.view.dispatch(editor.state.tr.setMeta(pluginKey, meta));
-    // The menu can show just after its dialog or page took the editor out of
-    // the document, where a popover can't open. If the editor comes back, the
-    // menu's next move (`onUpdate`) opens it.
-    const openPopover = () => {
-      if (
-        "showPopover" in element &&
-        element.isConnected &&
-        !element.matches(":popover-open")
-      ) {
-        element.showPopover();
-      }
-    };
-    const focusLink = yield* inNextFrame(() => {
-      if (!editor.isDestroyed && selection) {
-        position("updatePosition");
-        element.querySelector("input")?.focus();
-      }
-    });
-    const root = yield* BrowserHost.mountEffect(Toolbar, props, element, {
-      head: false,
-      key: editor.instanceId,
-      onEmit: handle,
-    });
-    function closeLink() {
-      selection = null;
-      root.send(Message.Link({ url: null }));
-      position(visible() ? "updatePosition" : "hide");
-    }
-    function openLink() {
-      if (!enabled()) {
-        return;
-      }
-      if (!selection) {
-        const { from, to } = editor.state.selection;
-        selection = { from, to };
-        root.send(
-          Message.Link({ url: editor.getAttributes("link").href ?? "" })
-        );
-      }
-      position("show");
-      focusLink();
-    }
-    function handle(action: typeof Action.Type) {
-      if (editor.isDestroyed) {
-        return;
-      }
-      if (action._tag === "Apply") {
-        if (!selection) {
-          return;
-        }
-        const range = selection;
-        selection = null;
-        const chain = editor
-          .chain()
-          .focus()
-          .setTextSelection(range)
-          .extendMarkRange("link");
-        if (action.url) {
-          chain.setLink({ href: action.url }).run();
-        } else {
-          chain.unsetLink().run();
-        }
-        closeLink();
-        return;
-      }
-      if (action._tag === "Cancel") {
-        closeLink();
-        editor.commands.focus();
-        return;
-      }
-      switch (action.tool) {
-        case "bold":
-          editor.chain().focus().toggleBold().run();
-          break;
-        case "italic":
-          editor.chain().focus().toggleItalic().run();
-          break;
-        case "strikethrough":
-          editor.chain().focus().toggleStrike().run();
-          break;
-        case "inlineCode":
-          editor.chain().focus().toggleCode().run();
-          break;
-        case "editLink":
-          if (selection) {
-            closeLink();
-          } else {
-            openLink();
-          }
-          break;
-        default:
-          break;
-      }
-    }
-    let active: Tool[] = [];
-    const sync = () => {
-      const next = formats.flatMap(({ id }) =>
-        id !== "editLink" && editor.isActive(marks[id]) ? [id] : []
-      );
-      if (
-        next.length !== active.length ||
-        next.some((id, i) => active[i] !== id)
-      ) {
-        active = next;
-        root.send(Message.Active({ marks: next }));
-      }
-    };
-    const changed = ({
-      transaction,
-    }: {
-      transaction: Editor["state"]["tr"];
-    }) => {
-      if (selection && transaction.docChanged) {
-        closeLink();
-      }
-      if (
-        transaction.docChanged ||
-        transaction.selectionSet ||
-        transaction.storedMarksSet
-      ) {
-        sync();
-      }
-    };
-    yield* resource(() => {
-      editor.registerPlugin(
-        BubbleMenuPlugin({
-          pluginKey,
-          editor,
-          element,
-          updateDelay: 0,
-          shouldShow: visible,
-          options: {
-            placement: "top",
-            strategy: "fixed",
-            offset: 8,
-            onUpdate: openPopover,
-            onShow: () => {
-              openPopover();
-              if (selection) {
-                focusLink();
-              }
-            },
-          },
-        })
-      );
-      editor.on("transaction", changed);
-      sync();
-      return () => {
-        editor.off("transaction", changed);
-        if (!editor.isDestroyed) {
-          editor.unregisterPlugin(pluginKey);
-        }
-        element.remove();
-      };
-    });
-    yield* listen(dom, "keydown", (event: KeyboardEvent) => {
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
-        event.preventDefault();
-        openLink();
-      } else if (event.key === "Escape" && selection && !event.isComposing) {
-        // The link field is open but hasn't got the focus yet.
-        event.preventDefault();
-        event.stopPropagation();
-        closeLink();
-      }
-    });
-    yield* listen(
-      dom.ownerDocument,
-      "scroll",
-      () => {
-        if (element.isConnected && !editor.isDestroyed) {
-          position("updatePosition");
-        }
-      },
-      { capture: true, passive: true }
-    );
-    // Keep Escape and Enter inside the link editor, even in a card dialog.
-    yield* listen(element, "keydown", (event: KeyboardEvent) => {
-      if (
-        !(event.target instanceof HTMLInputElement) ||
-        event.isComposing ||
-        event.keyCode === 229
-      ) {
-        return;
-      }
-      if (event.key === "Enter" || event.key === "Escape") {
-        event.preventDefault();
-        event.stopPropagation();
-        root.send(event.key === "Enter" ? Message.Apply() : Message.Cancel());
-      }
-    });
-  });
-}
-
-/** The formatting bubble over a selection, for as long as the Scope lives. */
-export const editorFormatting = (
-  editor: Editor,
+/** The formatting bar over a selection, for as long as the Scope lives. */
+export const editorFormatting = Effect.fnUntraced(function* (
+  editor: NoteEditor,
   t: TeakTranslator<"textEditor">
-) =>
-  mountToolbar(editor, {
+) {
+  const { dom } = editor;
+  const element = dom.ownerDocument.createElement("div");
+  element.className = "contents";
+  yield* resource(() => {
+    dom.parentElement?.append(element);
+    return () => element.remove();
+  });
+  /** The note and selection a link is being written for. */
+  let linking: NoteState | null = null;
+  const enabled = () =>
+    editor.isEditable() && !isPlain(headLeaf(editor.state()));
+  const anchorFor = () => {
+    const state = linking ?? editor.state();
+    const isUsed =
+      editor.isFocused() || element.contains(dom.ownerDocument.activeElement);
+    if (
+      !(enabled() && isUsed) ||
+      (isCollapsed(state) && !linking) ||
+      editor.view.pillAt(state)
+    ) {
+      return null;
+    }
+    const { from, to } = rangeOf(state);
+    return {
+      clientRect: () => editor.view.rectOf(from, to),
+      dom,
+      placement: "selection" as const,
+    };
+  };
+  const props = () => ({
+    anchor: anchorFor(),
     toolbar: t("formatting.toolbar"),
     bold: t("formatting.bold"),
     italic: t("formatting.italic"),
@@ -443,3 +278,122 @@ export const editorFormatting = (
     apply: t("linkEditor.apply"),
     invalidUrl: t("linkEditor.invalidUrl"),
   });
+  const focusLink = yield* inNextFrame(() => {
+    if (linking && !editor.isClosed()) {
+      element.querySelector("input")?.focus();
+    }
+  });
+  const root = yield* BrowserHost.mountEffect(Toolbar, props(), element, {
+    head: false,
+    key: `${editor.id}-formatting`,
+    onEmit: handle,
+  });
+
+  let shown = false;
+  let shownFor: NoteState | null = null;
+  let active: readonly Tool[] = [];
+  const draw = (moved = true) => {
+    const state = editor.state();
+    if (linking && linking.blocks !== state.blocks) {
+      linking = null;
+      root.send(Message.Link({ url: null }));
+    }
+    const next = props();
+    const isShown = next.anchor !== null;
+    if (isShown !== shown || (isShown && (moved || shownFor !== state))) {
+      root.setProps(next);
+    }
+    shown = isShown;
+    shownFor = state;
+    const now = formats.flatMap(({ id }) =>
+      id !== "editLink" && isShown && hasMark(state, marks[id]) ? [id] : []
+    );
+    if (now.join() !== active.join()) {
+      active = now;
+      root.send(Message.Active({ marks: now }));
+    }
+  };
+  function closeLink() {
+    linking = null;
+    root.send(Message.Link({ url: null }));
+    draw();
+  }
+  function openLink() {
+    if (!enabled()) {
+      return;
+    }
+    if (!linking) {
+      linking = editor.state();
+      root.send(Message.Link({ url: linkAt(linking)?.href ?? "" }));
+      draw();
+    }
+    focusLink();
+  }
+  function handle(action: typeof Action.Type) {
+    if (editor.isClosed()) {
+      return;
+    }
+    switch (action._tag) {
+      case "Apply": {
+        const at = linking;
+        if (at) {
+          linking = null;
+          editor.focus();
+          editor.select(at.anchor, at.head);
+          editor.run(setLink(action.url || null));
+          closeLink();
+        }
+        return;
+      }
+      case "Cancel":
+        editor.focus();
+        closeLink();
+        return;
+      default:
+        if (action.tool !== "editLink") {
+          editor.run(toggleMark(marks[action.tool]));
+        } else if (linking) {
+          closeLink();
+        } else {
+          openLink();
+        }
+    }
+  }
+  yield* resource(() => {
+    draw();
+    return editor.onChange(() => draw(false));
+  });
+  yield* listen(element, "focusout", () => {
+    queueMicrotask(() => {
+      if (!editor.isClosed()) {
+        draw();
+      }
+    });
+  });
+  yield* listen(dom, "keydown", (event: KeyboardEvent) => {
+    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+      event.preventDefault();
+      openLink();
+    } else if (event.key === "Escape" && linking && !event.isComposing) {
+      // The link field is open but hasn't got the focus yet.
+      event.preventDefault();
+      event.stopPropagation();
+      closeLink();
+    }
+  });
+  // Keep Escape and Enter inside the link editor, even in a card dialog.
+  yield* listen(element, "keydown", (event: KeyboardEvent) => {
+    if (
+      !(event.target instanceof HTMLInputElement) ||
+      event.isComposing ||
+      event.keyCode === 229
+    ) {
+      return;
+    }
+    if (event.key === "Enter" || event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      root.send(event.key === "Enter" ? Message.Apply() : Message.Cancel());
+    }
+  });
+});

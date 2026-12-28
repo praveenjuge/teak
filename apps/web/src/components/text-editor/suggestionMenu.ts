@@ -1,10 +1,3 @@
-import type { Editor } from "@tiptap/core";
-import type { PluginKey } from "@tiptap/pm/state";
-import {
-  exitSuggestion,
-  type SuggestionOptions,
-  type SuggestionProps,
-} from "@tiptap/suggestion";
 import { Effect, Schema, Stream } from "effect";
 import { Component, Mount } from "effect/ui";
 import * as BrowserHost from "effect/ui/html/BrowserHost";
@@ -20,10 +13,13 @@ import {
   EditorAnchorSchema,
   FollowEditor,
 } from "./editorPosition";
+import { type Edit, isCollapsed, type NoteState } from "./note/edits";
+import { headLeaf, spliceLeaf } from "./note/edits";
+import { type Blocks, sliceInline, textOf } from "./note/note";
+import type { EditorKey, NoteEditor } from "./note/noteEditor";
 
 /**
- * The list that opens at the caret as you type `/` or `[[`. Tiptap says when
- * it opens, changes and closes; each opening is one mounted Effect UI tree in
+ * The list that opens at the caret as you type `/` or `[[`. Each opening is one mounted Effect UI tree in
  * its own Scope, and focus stays in the editor, which names the highlighted
  * option for screen readers.
  */
@@ -167,23 +163,47 @@ type Found<Item> =
   { status: "error" | "loading" } | { items: readonly Item[]; status: "ready" };
 
 export interface SuggestionSource<Item> {
+  /** Whether the list may open where the caret is. */
+  allow: (state: NoteState) => boolean;
   class: string;
-  key: PluginKey;
+  /** The edit an item makes, once what was typed to find it is gone. */
+  edit: (item: Item) => Edit;
+  items?: (query: string) => readonly Item[];
   label: () => string;
   note?: (status: Found<Item>["status"], query: string) => SuggestionNote;
   option: (item: Item) => SuggestionOption;
+  /** Finds what was typed at the end of a line: all of it, then the query. */
+  pattern: RegExp;
   placement?: EditorAnchor["placement"];
-  /** Finds the items itself, when Tiptap's own `items` can't. */
+  /** Looks the items up, when `items` can't know them. */
   search?: (query: string) => Effect.Effect<readonly Item[], unknown>;
   slot: string;
 }
 
-export const suggestionMenu =
-  <Item>(
-    source: SuggestionSource<Item>
-  ): NonNullable<SuggestionOptions<Item>["render"]> =>
-  () => {
-    let current: SuggestionProps<Item> | undefined;
+/** What was typed to open the list, and where. */
+interface Trigger {
+  readonly end: number;
+  readonly leaf: number;
+  readonly query: string;
+  readonly start: number;
+}
+
+export interface SuggestionMenu {
+  readonly isOpen: () => boolean;
+}
+
+/** Watches what is typed, for as long as the Scope lives. */
+export const suggestionMenu = <Item>(
+  editor: NoteEditor,
+  source: SuggestionSource<Item>
+) =>
+  Effect.gen(function* () {
+    const { dom } = editor;
+    const menuId = `teak-${source.slot}-${editor.id}`;
+    let trigger: Trigger | null = null;
+    /** Closed with Escape: it stays closed until something else opens it. */
+    let dismissed: Trigger | null = null;
+    let blocks: Blocks = editor.state().blocks;
     let found: Found<Item> = { status: "loading" };
     let selected = 0;
     let render: ((props: typeof Suggestions.props.Type) => void) | undefined;
@@ -191,20 +211,30 @@ export const suggestionMenu =
     let stopSearch: (() => void) | undefined;
 
     const items = () => (found.status === "ready" ? found.items : []);
-    const menuId = (editor: Editor) =>
-      `teak-${source.slot}-${editor.instanceId}`;
-    const read = (props: SuggestionProps<Item>) => ({
+    const findTrigger = (): Trigger | null => {
+      const state = editor.state();
+      if (!(isCollapsed(state) && editor.isEditable() && source.allow(state))) {
+        return null;
+      }
+      const { leaf, offset: end } = state.head;
+      const typed = textOf(sliceInline(headLeaf(state).inline, 0, end));
+      const match = source.pattern.exec(typed);
+      return (
+        match && { end, leaf, query: match[2], start: end - match[1].length }
+      );
+    };
+
+    const read = ({ leaf, query, start }: Trigger) => ({
       anchor: {
-        clientRect: props.clientRect,
-        dom: props.editor.view.dom,
+        clientRect: () => editor.view.rectOf({ leaf, offset: start }),
+        dom,
         placement: source.placement,
       },
       class: source.class,
-      id: menuId(props.editor),
+      id: menuId,
       label: source.label(),
       note:
-        (items().length === 0 && source.note?.(found.status, props.query)) ||
-        null,
+        (items().length === 0 && source.note?.(found.status, query)) || null,
       options: items().map((item) => ({
         written: false,
         ...source.option(item),
@@ -213,35 +243,28 @@ export const suggestionMenu =
       slot: source.slot,
     });
     const draw = () => {
-      if (!current || current.editor.isDestroyed) {
+      if (!trigger || editor.isClosed()) {
         return;
       }
-      const { dom } = current.editor.view;
       if (items()[selected]) {
-        const id = menuId(current.editor);
-        dom.setAttribute("aria-controls", id);
-        dom.setAttribute("aria-activedescendant", `${id}-${selected}`);
+        dom.setAttribute("aria-controls", menuId);
+        dom.setAttribute("aria-activedescendant", `${menuId}-${selected}`);
       } else {
         dom.removeAttribute("aria-controls");
         dom.removeAttribute("aria-activedescendant");
       }
-      render?.(read(current));
-    };
-    const choose = (index: number) => {
-      const item = items()[index];
-      if (item) {
-        current?.command(item);
-      }
+      render?.(read(trigger));
     };
 
     const find = (query: string) => {
-      const { search } = source;
-      if (!search) {
+      selected = 0;
+      if (!source.search) {
+        found = { items: source.items?.(query) ?? [], status: "ready" };
         return;
       }
       stopSearch?.();
       found = { status: "loading" };
-      const searched = search(query).pipe(
+      const searched = source.search(query).pipe(
         Effect.match({
           onFailure: (): Found<Item> => ({ status: "error" }),
           onSuccess: (matches): Found<Item> => ({
@@ -259,21 +282,9 @@ export const suggestionMenu =
       );
       stopSearch = runInScope(Effect.forkScoped(searched));
     };
-    const show = (next: SuggestionProps<Item>) => {
-      const query = current?.query;
-      current = next;
-      selected = 0;
-      if (!source.search) {
-        found = { items: next.items, status: "ready" };
-      } else if (next.query !== query) {
-        find(next.query);
-      }
-    };
 
-    const open = (props: SuggestionProps<Item>) =>
+    const open = (at: Trigger) =>
       Effect.gen(function* () {
-        const { view } = props.editor;
-        const { dom } = view;
         const element = dom.ownerDocument.createElement("div");
         element.className = "contents";
         yield* resource(() => {
@@ -286,66 +297,107 @@ export const suggestionMenu =
         });
         const root = yield* BrowserHost.mountEffect(
           Suggestions,
-          read(props),
+          read(at),
           element,
           {
             head: false,
-            key: menuId(props.editor),
+            key: menuId,
             onEmit: ({ index }) => choose(index),
           }
         );
         render = root.setProps;
-        // A dialog around the editor sees Esc first and prevents it to stay
-        // open (Focus does, while a menu is up), and ProseMirror ignores
-        // prevented events, so the menu listens for that Esc itself.
-        yield* listen(dom, "keydown", (event: KeyboardEvent) => {
-          if (event.key === "Escape" && event.defaultPrevented) {
-            exitSuggestion(view, source.key);
-          }
-        });
       });
 
-    return {
-      onStart: (props) => {
-        show(props);
-        close = runInScope(open(props));
-        draw();
-      },
-      onUpdate: (props) => {
-        show(props);
-        draw();
-      },
-      onExit: () => {
-        stopSearch?.();
-        close?.();
-        close = undefined;
-        render = undefined;
-        current = undefined;
-      },
-      onKeyDown: ({ event, view }) => {
-        if (event.key === "Escape") {
-          exitSuggestion(view, source.key);
-          return true;
-        }
-        const last = items().length - 1;
-        if (!current || last < 0) {
-          // Enter waits for the search rather than breaking the line.
-          return (
-            event.key === "Enter" &&
-            Boolean(current) &&
-            found.status === "loading"
-          );
-        }
-        if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-          selected = step(selected, last, event.key === "ArrowDown" ? 1 : -1);
-          draw();
-          return true;
-        }
-        if (event.key === "Enter") {
-          choose(selected);
-          return true;
-        }
-        return false;
-      },
+    const hide = () => {
+      stopSearch?.();
+      close?.();
+      stopSearch = undefined;
+      close = undefined;
+      render = undefined;
+      trigger = null;
     };
-  };
+    const dismiss = () => {
+      dismissed = trigger;
+      hide();
+    };
+
+    const update = () => {
+      const state = editor.state();
+      const isEdited = state.blocks !== blocks;
+      ({ blocks } = state);
+      const next = findTrigger();
+      const isDismissed =
+        next?.leaf === dismissed?.leaf && next?.start === dismissed?.start;
+      if (!next || !isDismissed) {
+        dismissed = null;
+      }
+      // It opens as someone types, not as the caret passes a "/".
+      if (!next || dismissed || !(trigger || isEdited)) {
+        hide();
+        return;
+      }
+      const before = trigger;
+      trigger = next;
+      if (before?.leaf !== next.leaf || before.start !== next.start) {
+        hide();
+        trigger = next;
+        find(next.query);
+        close = runInScope(open(next));
+      } else if (before.query !== next.query) {
+        find(next.query);
+      }
+      draw();
+    };
+
+    const choose = (index: number) => {
+      const item = items()[index];
+      const at = trigger;
+      if (!(item && at)) {
+        return;
+      }
+      hide();
+      editor.focus();
+      editor.run((state) => {
+        const without = spliceLeaf(state, at.leaf, at.start, at.end, []);
+        return source.edit(item)(without) ?? without;
+      });
+    };
+
+    const onKey = ({ key, mod }: EditorKey) => {
+      if (!trigger || mod) {
+        return false;
+      }
+      if (key === "Escape") {
+        dismiss();
+        return true;
+      }
+      const last = items().length - 1;
+      if (last < 0) {
+        // Enter waits for the search rather than breaking the line.
+        return key === "Enter" && found.status === "loading";
+      }
+      if (key === "ArrowDown" || key === "ArrowUp") {
+        selected = step(selected, last, key === "ArrowDown" ? 1 : -1);
+        draw();
+        return true;
+      }
+      if (key === "Enter") {
+        choose(selected);
+        return true;
+      }
+      return false;
+    };
+
+    yield* resource(() => editor.onChange(update));
+    yield* resource(() => editor.onKey(onKey));
+    yield* resource(() => hide);
+    // A dialog around the editor sees Esc first and prevents it to stay open
+    // (Focus does, while a menu is up), and the editor ignores prevented keys,
+    // so the menu listens for that Esc itself.
+    yield* listen(dom, "keydown", (event: KeyboardEvent) => {
+      if (event.key === "Escape" && event.defaultPrevented && trigger) {
+        dismiss();
+      }
+    });
+    return { isOpen: () => trigger !== null } satisfies SuggestionMenu;
+  });

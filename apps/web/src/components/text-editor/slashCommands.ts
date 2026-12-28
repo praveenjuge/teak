@@ -1,5 +1,4 @@
 import type { englishMessages, TeakTranslator } from "@teak/shared/i18n";
-import type { ChainedCommands, Editor, Range } from "@tiptap/core";
 import {
   Code,
   Heading1,
@@ -14,72 +13,84 @@ import {
   Table,
   Type,
 } from "vadivam";
-import { insertNewTable } from "./tableEditing";
+import {
+  insertDivider,
+  insertTable,
+  setBlock,
+  toggleList,
+  toggleQuote,
+} from "./note/blockEdits";
+import { type Edit } from "./note/edits";
 
 type SlashCommandId =
   keyof (typeof englishMessages)["textEditor"]["slashMenu"]["commands"];
 
 export interface SlashCommandSuggestionItem {
-  command: (editor: Editor, range: Range) => boolean;
+  edit: Edit;
   icon: IconNode;
   id: SlashCommandId;
   keywords: string[];
   title: string;
 }
 
-function block(
+const block = (
   id: SlashCommandId,
   title: string,
   keywords: string[],
   icon: IconNode,
-  apply: (chain: ChainedCommands) => ChainedCommands
-): SlashCommandSuggestionItem {
-  return {
-    id,
-    title,
-    keywords,
-    icon,
-    command: (editor, range) =>
-      apply(editor.chain().focus().deleteRange(range)).run(),
-  };
-}
+  edit: Edit
+): SlashCommandSuggestionItem => ({ edit, icon, id, keywords, title });
+
+const heading = (level: number) => setBlock({ level, type: "heading" });
 
 export const commands: SlashCommandSuggestionItem[] = [
-  block("text", "Text", ["p", "paragraph"], Type, (chain) =>
-    chain.setParagraph()
+  block(
+    "text",
+    "Text",
+    ["p", "paragraph"],
+    Type,
+    setBlock({ type: "paragraph" })
   ),
-  block("h1", "Heading 1", ["title", "big", "large"], Heading1, (chain) =>
-    chain.setHeading({ level: 1 })
+  block("h1", "Heading 1", ["title", "big", "large"], Heading1, heading(1)),
+  block("h2", "Heading 2", ["subtitle", "medium"], Heading2, heading(2)),
+  block("h3", "Heading 3", ["subtitle", "small"], Heading3, heading(3)),
+  block(
+    "bulletList",
+    "Bullet List",
+    ["unordered"],
+    List,
+    toggleList("bulletList")
   ),
-  block("h2", "Heading 2", ["subtitle", "medium"], Heading2, (chain) =>
-    chain.setHeading({ level: 2 })
+  block(
+    "orderedList",
+    "Numbered List",
+    ["ordered"],
+    ListOrdered,
+    toggleList("orderedList")
   ),
-  block("h3", "Heading 3", ["subtitle", "small"], Heading3, (chain) =>
-    chain.setHeading({ level: 3 })
+  block(
+    "taskList",
+    "Task List",
+    ["todo", "checkbox"],
+    ListChecks,
+    toggleList("taskList")
   ),
-  block("bulletList", "Bullet List", ["unordered"], List, (chain) =>
-    chain.toggleBulletList()
+  block("blockquote", "Quote", ["blockquote"], Quote, toggleQuote),
+  block(
+    "codeBlock",
+    "Code",
+    ["codeblock"],
+    Code,
+    setBlock({ language: "plaintext", type: "code" }, true)
   ),
-  block("orderedList", "Numbered List", ["ordered"], ListOrdered, (chain) =>
-    chain.toggleOrderedList()
+  block("divider", "Divider", [], Minus, insertDivider),
+  block(
+    "table",
+    "Table",
+    ["grid", "columns", "rows"],
+    Table,
+    insertTable(3, 3)
   ),
-  block("taskList", "Task List", ["todo", "checkbox"], ListChecks, (chain) =>
-    chain.toggleTaskList()
-  ),
-  block("blockquote", "Quote", ["blockquote"], Quote, (chain) =>
-    chain.setParagraph().toggleBlockquote()
-  ),
-  block("codeBlock", "Code", ["codeblock"], Code, (chain) =>
-    chain.toggleCodeBlock({ language: "plaintext" })
-  ),
-  block("divider", "Divider", [], Minus, (chain) => chain.setHorizontalRule()),
-  {
-    id: "table",
-    title: "Table",
-    keywords: ["grid", "columns", "rows"],
-    icon: Table,
-    command: insertNewTable,
-  },
 ];
 
 /** The commands whose name, in the reader's language or English, or whose keywords hold `query`. */

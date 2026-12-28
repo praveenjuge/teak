@@ -1,12 +1,19 @@
 import { describe, expect, test } from "bun:test";
+import { leavesOf, NO_MARKS, paragraph } from "../note/note";
 import {
   hasSameMarkdownMeaning,
+  isLiteral,
   isWithinMarkdownLimit,
-  markdownManager,
-  noteCaptureSavedMessage,
-  prepareMarkdownDocument,
-  prepareNoteCapture,
-} from "../markdownDocument";
+  noteMarkdown,
+  openNote,
+} from "../note/noteMarkdown";
+import { noteCaptureSavedMessage, prepareNoteCapture } from "../noteCapture";
+
+const saved = (source: string) => noteMarkdown(openNote(source));
+const cardsIn = (source: string) =>
+  leavesOf(openNote(source))
+    .flatMap(({ inline }) => inline)
+    .filter(({ type }) => type === "card").length;
 
 const fixtures = [
   ["headings", "# Title\n\n## Section\n\n### Detail"],
@@ -46,21 +53,12 @@ describe("Markdown compatibility", () => {
   test.each(["", "\n", "  "])(
     "starts a blank rich draft without rewriting %s",
     (source) => {
-      expect(prepareMarkdownDocument(source).literal).toBe(false);
+      expect(isLiteral(openNote(source))).toBe(false);
     }
   );
   test.each(fixtures)("preserves %s through rich editing", (_name, source) => {
-    const prepared = prepareMarkdownDocument(source);
-    expect(prepared.literal).toBe(false);
-    if (prepared.literal) {
-      throw new Error(`Unexpected source fallback: ${source}`);
-    }
-    expect(
-      hasSameMarkdownMeaning(
-        source,
-        markdownManager.serialize(prepared.document)
-      )
-    ).toBe(true);
+    expect(isLiteral(openNote(source))).toBe(false);
+    expect(hasSameMarkdownMeaning(source, saved(source))).toBe(true);
   });
 
   test.each([
@@ -86,9 +84,8 @@ describe("Markdown compatibility", () => {
   ])(
     "keeps unsupported content, images and raw HTML as inert literal text: %s",
     (source) => {
-      const prepared = prepareMarkdownDocument(source);
-      expect(prepared.literal).toBe(true);
-      expect(markdownManager.serialize(prepared.document)).toBe(source);
+      expect(isLiteral(openNote(source))).toBe(true);
+      expect(saved(source)).toBe(source);
     }
   );
 
@@ -134,9 +131,7 @@ describe("Markdown compatibility", () => {
     expect(isWithinMarkdownLimit("a".repeat(512 * 1024 + 1))).toBe(false);
     expect(isWithinMarkdownLimit("é".repeat(256 * 1024))).toBe(true);
     expect(isWithinMarkdownLimit(`${"é".repeat(256 * 1024)}a`)).toBe(false);
-    expect(prepareMarkdownDocument("a".repeat(512 * 1024 + 1)).literal).toBe(
-      true
-    );
+    expect(isLiteral(openNote("a".repeat(512 * 1024 + 1)))).toBe(true);
   });
 
   test.each(["https://example.com", "#ff0000", "> A quote", "Plain text"])(
@@ -150,10 +145,8 @@ describe("Markdown compatibility", () => {
     "https://example.com/search?q=teak&page=2",
     "https://en.wikipedia.org/wiki/Teak_(disambiguation)",
   ])("captures a pasted URL as that bare URL: %s", (url) => {
-    const pasted = markdownManager.serialize(
-      prepareMarkdownDocument(url).document
-    );
-    expect(prepareNoteCapture(pasted)).toEqual({ content: url });
+    expect(saved(url)).toBe(url);
+    expect(prepareNoteCapture(saved(url))).toEqual({ content: url });
   });
   test.each([
     "# Note\n\n[Link](https://example.com)",
@@ -194,36 +187,25 @@ describe("[[…]] card links", () => {
   ])(
     "a note with a link %s stays rich and round-trips exactly",
     (_, source) => {
-      const prepared = prepareMarkdownDocument(source);
-      expect(prepared.literal).toBe(false);
-      expect(markdownManager.serialize(prepared.document)).toBe(source);
-      expect(
-        JSON.stringify(prepared.document).match(/"type":"cardLink"/g)
-      ).toHaveLength(source.split("[[").length - 1);
+      expect(saved(source)).toBe(source);
+      expect(cardsIn(source)).toBe(source.split("[[").length - 1);
     }
   );
 
   test("a token in code stays code, not a pill", () => {
     const source = `\`[[A|teak:${id}]]\` code`;
-    const prepared = prepareMarkdownDocument(source);
-    expect(prepared.literal).toBe(false);
-    expect(JSON.stringify(prepared.document)).not.toContain("cardLink");
-    expect(markdownManager.serialize(prepared.document)).toBe(source);
+    expect(isLiteral(openNote(source))).toBe(false);
+    expect(cardsIn(source)).toBe(0);
+    expect(saved(source)).toBe(source);
   });
 
   test("a pill serializes to a valid token whatever its title", () => {
-    expect(
-      markdownManager.serialize({
-        type: "doc",
-        content: [
-          {
-            type: "paragraph",
-            content: [
-              { type: "cardLink", attrs: { cardId: id, title: "a | b ]]" } },
-            ],
-          },
-        ],
-      })
-    ).toBe(`[[a b|teak:${id}]]`);
+    const pill = {
+      cardId: id,
+      marks: NO_MARKS,
+      title: "a | b ]]",
+      type: "card",
+    } as const;
+    expect(noteMarkdown([paragraph([pill])])).toBe(`[[a b|teak:${id}]]`);
   });
 });

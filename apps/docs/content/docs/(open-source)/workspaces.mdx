@@ -57,8 +57,7 @@ Import with `@/` across feature folders.
 - Unit tests show a component with `draw` and `openPage` from `src/__tests__/helpers/page.ts`, which mounts it as the app does. Wrap whatever changes the page in its `act`, an Effect: `yield*` it in an `it.live` or `it.effect` test, or it does nothing.
 - An Atom that starts work which changes the store (such as a search) forks it with plain `Effect.forkScoped`. With `startImmediately` the change lands while the Atom is still being made, which makes it again without end.
 - `effect-lazy` in `apps/web/vite.config.ts` lists the Effect modules only lazy code uses. When first-load code starts using one, take it off the list, or the whole lazy chunk joins the first load.
-- The Markdown editor supplies its own menus. Keep `editorcn-content` and `data-preset="block"` for editorcn typography without importing its Tailwind theme.
-- Tiptap can normalize unsupported Markdown on load. Keep the original string until an edit, and check the compatibility corpus in `apps/web/src/components/text-editor/__tests__` before upgrading. In table cells a card link's pipe would be escaped, which other clients can't parse. After a serializer change, run `e2e/src/web/note-tables.e2e.ts` and the Markdown editor journeys.
+- The Markdown editor is Teak's own (`src/components/text-editor/note`): `note.ts` is a note as blocks, `noteMarkdown.ts` reads and writes its Markdown, `edits.ts` and its neighbours are the edits, each a function from one state to the next, `noteView.ts` draws, and `noteEditor.ts` takes the browser's events. A note it can't write back with the same meaning opens as plain Markdown. After a change, run `bun run --cwd e2e e2e:editor`, and add a case to `e2e/src/editor/cases.ts` for a new one. In table cells a card link's pipe would be escaped, which other clients can't parse.
 
 </Visibility>
 

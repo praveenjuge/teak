@@ -1,12 +1,11 @@
 import { describe, expect, test } from "bun:test";
-import { markdownManager, prepareMarkdownDocument } from "../markdownDocument";
+import { noteMarkdown, openNote } from "../note/noteMarkdown";
 import { extractLinkList } from "../noteCapture";
 
 const urls = (count: number, prefix = "https://example.com/paste") =>
   Array.from({ length: count }, (_, index) => `${prefix}/${index + 1}`);
 
-const pasted = (text: string) =>
-  markdownManager.serialize(prepareMarkdownDocument(text).document);
+const pasted = (text: string) => noteMarkdown(openNote(text));
 
 const TWELVE = [
   ...urls(10, "https://example.com/paste-links"),

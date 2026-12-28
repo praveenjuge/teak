@@ -1,5 +1,5 @@
+import { lexMarkdown } from "@teak/shared/text/markdownTokens";
 import { Effect } from "effect";
-import { Marked } from "marked";
 import { runSpec } from "../effect/suite";
 import { describe } from "../helpers/test";
 import {
@@ -11,12 +11,10 @@ import {
 } from "./editor-library";
 import { expect, generateTestContent, test } from "./fixtures";
 
-const lexer = new Marked({ gfm: true });
-
 const tableCells = (markdown: string) => {
-  const table = lexer
-    .lexer(markdown)
-    .find((token) => token.type === "table") as
+  const table = lexMarkdown(markdown).find(
+    (token) => token.type === "table"
+  ) as
     | {
         header: { text: string }[];
         rows: { text: string }[][];

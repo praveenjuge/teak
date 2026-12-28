@@ -1,16 +1,18 @@
 import type { TeakTranslator } from "@teak/shared/i18n";
+import {
+  lexMarkdown,
+  type Token,
+  type Tokens,
+} from "@teak/shared/text/markdownTokens";
 import { extractUrlFromContent } from "@teak/shared/utils/linkDetection";
 import {
   isSafeExternalUrl,
   sanitizeExternalUrl,
 } from "@teak/shared/utils/safeUrl";
 import { urlKey } from "@teak/shared/utils/urlKey";
-import { Marked, type Token, type Tokens } from "marked";
 import { englishTranslator } from "@/lib/englishTranslators";
 
 const englishTextEditor = englishTranslator("textEditor");
-
-const lexer = new Marked({ gfm: true });
 
 const NAMED_ENTITIES: Record<string, string> = {
   amp: "&",
@@ -27,8 +29,7 @@ const codePointText = (codePoint: number) =>
     : String.fromCodePoint(codePoint);
 
 /** The entities the editor writes into a link's label, decoded in one pass
- * as Tiptap decodes them (a URL label never holds the C1 controls Tiptap
- * also remaps). */
+ * (a URL label never holds a control character). */
 const decodeHtmlEntities = (text: string) =>
   text.replace(
     /&(?:#(\d{1,7})|#[xX]([0-9a-fA-F]{1,6})|(lt|gt|quot|amp));/g,
@@ -67,7 +68,7 @@ function selfLinkHref(token: Token | undefined): string | undefined {
 }
 
 export function prepareNoteCapture(source: string): NoteCapture {
-  const tokens = lexer.lexer(source).filter((token) => token.type !== "space");
+  const tokens = lexMarkdown(source).filter((token) => token.type !== "space");
   const token = tokens[0];
   if (!token || (tokens.length === 1 && token.type === "blockquote")) {
     return { content: source };
@@ -199,7 +200,7 @@ export function extractLinkList(markdown: string): string[] | null {
     return null;
   }
   const links: string[] = [];
-  for (const token of lexer.lexer(markdown)) {
+  for (const token of lexMarkdown(markdown)) {
     const lines = blockLinkLines(token);
     if (lines === null) {
       return null;

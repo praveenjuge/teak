@@ -1171,6 +1171,10 @@
         "table": "表"
       }
     },
+    "task": {
+      "checkbox": "タスク「{task}」のチェックボックス",
+      "emptyCheckbox": "空のタスクのチェックボックス"
+    },
     "table": {
       "options": "表のオプション",
       "headerPlaceholder": "見出し",

@@ -1,52 +1,48 @@
 import "./editor.css";
-import type { TeakTranslator } from "@teak/shared/i18n";
 import { cardLinkTokenTitle } from "@teak/shared/cards/cardLinks";
+import type { TeakTranslator } from "@teak/shared/i18n";
 import { isSafeExternalUrl } from "@teak/shared/utils/safeUrl";
-import { Editor, Extension } from "@tiptap/core";
-import Placeholder from "@tiptap/extension-placeholder";
-import { Markdown } from "@tiptap/markdown";
-import type { Node } from "@tiptap/pm/model";
-import {
-  type EditorState,
-  NodeSelection,
-  Plugin,
-  PluginKey,
-  Selection,
-} from "@tiptap/pm/state";
-import {
-  AddMarkStep,
-  ReplaceAroundStep,
-  ReplaceStep,
-} from "@tiptap/pm/transform";
-import Suggestion from "@tiptap/suggestion";
 import { Effect } from "effect";
 import { toast } from "@/components/ui/toast";
 import { cardTypeIcons } from "@/lib/cardTypeIcons";
-import { runInScope } from "@/lib/scoped";
+import { listen, runInScope } from "@/lib/scoped";
 import { extractFilesFromDataTransfer } from "@/lib/upload/fileDrop";
 import { cardLinkPills } from "./CardLinkPill";
 import { avoidedRects, cardLinkMenuBoundary } from "./cardLinkRoom";
 import { editorFormatting } from "./EditorControls";
 import {
-  documentExtensions,
+  cellAt,
+  endOf,
+  headLeaf,
+  insertInline,
+  isCollapsed,
+  type NoteState,
+  selectedLeaves,
+  setLink,
+  typingMarks,
+} from "./note/edits";
+import { isPlain, leavesOf, NO_MARKS, text } from "./note/note";
+import { makeNoteEditor, type NoteEditor } from "./note/noteEditor";
+import {
   hasSameMarkdownMeaning,
-  isWithinMarkdownLimit,
-  markdownManager,
-  prepareMarkdownDocument,
-} from "./markdownDocument";
+  isLiteral,
+  noteMarkdown,
+  openNote,
+  pointInNote,
+} from "./note/noteMarkdown";
+import { copySelection, pasteNote } from "./note/clipboard";
 import {
   matchingCommands,
   type SlashCommandSuggestionItem,
 } from "./slashCommands";
 import { suggestionMenu } from "./suggestionMenu";
 import { tableMenu } from "./TableMenu";
-import { pasteIntoTable, TableKeys } from "./tableEditing";
-import { TaskListSort } from "./taskListSort";
+import { MAX_TABLE_ROWS } from "./tableEditing";
 import type { CardLinkOptions, CardLinkSuggestion } from "./types";
 
 /**
- * Teak's Markdown editor on Tiptap Core, with no UI framework around it:
- * `attachRichEditor` runs it in an element for as long as a Scope lives.
+ * Teak's Markdown editor, with no UI framework around it: `attachRichEditor`
+ * runs it in an element for as long as a Scope lives.
  */
 
 export interface RichEditorOptions {
@@ -76,301 +72,161 @@ export interface RichEditorReports {
 }
 
 export interface RichEditor {
-  readonly editor: Editor;
-  /**
-   * Focuses now, where the caret was in the note's Markdown; Tiptap's own
-   * command waits a frame.
-   */
+  readonly editor: NoteEditor;
+  /** Focuses where the caret was in the note's Markdown. */
   readonly focusAt: (markdown: string, caret: number) => void;
   readonly show: (next: RichEditorOptions) => void;
 }
 
-const slashKey = new PluginKey("teakSlashCommands");
-const cardLinkKey = new PluginKey("teakCardLinks");
-const isSuggesting = (state: EditorState) =>
-  Boolean(
-    slashKey.getState(state)?.active || cardLinkKey.getState(state)?.active
-  );
 const CARD_LINK_SEARCH_DEBOUNCE_MS = 150;
 const MAX_UNANSWERED = 50;
 
-const inCode = (editor: Editor) =>
-  editor.isActive("codeBlock") ||
-  editor.isActive("literalMarkdown") ||
-  editor.isActive("code");
+const SLASH_COMMAND = /(?:^|\s)(\/([^\s/]*))$/u;
+const CARD_LINK = /(\[\[((?:(?!\[\[)[^\]\n\uFFFC])*))$/u;
 
-const selectedCardLink = ({ selection }: EditorState): string | null =>
-  selection instanceof NodeSelection && selection.node.type.name === "cardLink"
-    ? String(selection.node.attrs.cardId)
-    : null;
+/** Neither code nor a table's cell, which take no blocks and no card links. */
+const isInText = (state: NoteState) =>
+  !(isPlain(headLeaf(state)) || cellAt(state.blocks, state.head.leaf));
 
-const slashCommands = (options: () => RichEditorOptions) =>
-  Extension.create({
-    name: "teakSlashCommands",
-    addProseMirrorPlugins() {
-      return [
-        Suggestion<SlashCommandSuggestionItem>({
-          editor: this.editor,
-          char: "/",
-          command: ({ editor, range, props }) => props.command(editor, range),
-          pluginKey: slashKey,
-          render: suggestionMenu({
-            class: "max-h-64 w-64",
-            key: slashKey,
-            label: () => options().t("slashMenu.label"),
-            option: ({ icon, id }) => ({
-              icon,
-              key: id,
-              label: options().t(`slashMenu.commands.${id}`),
-            }),
-            slot: "slash-menu",
-          }),
-          items: ({ query }) => matchingCommands(query, options().t),
-          allow: ({ editor }) =>
-            !(
-              editor.isActive("codeBlock") ||
-              editor.isActive("literalMarkdown") ||
-              editor.isActive("table")
-            ),
-        }),
-      ];
-    },
+/** The lists that open at the caret for `/` and `[[`. */
+const suggestions = Effect.fnUntraced(function* (
+  editor: NoteEditor,
+  options: () => RichEditorOptions
+) {
+  const commands = yield* suggestionMenu<SlashCommandSuggestionItem>(editor, {
+    allow: isInText,
+    class: "max-h-64 w-64",
+    edit: ({ edit }) => edit,
+    items: (query) => matchingCommands(query, options().t),
+    label: () => options().t("slashMenu.label"),
+    option: ({ icon, id }) => ({
+      icon,
+      key: id,
+      label: options().t(`slashMenu.commands.${id}`),
+    }),
+    pattern: SLASH_COMMAND,
+    slot: "slash-menu",
   });
-
-const cardLinks = (
-  options: () => RichEditorOptions,
-  openCard: (cardId: string) => void
-) =>
-  Extension.create({
-    name: "teakCardLinks",
-    addKeyboardShortcuts() {
+  const links = yield* suggestionMenu<CardLinkSuggestion>(editor, {
+    allow: (state) =>
+      Boolean(options().cardLinks) &&
+      isInText(state) &&
+      !typingMarks(state).code,
+    class: "max-h-[clamp(80px,var(--available-height,256px),256px)] w-72",
+    edit:
+      ({ id, title }) =>
+      (state) =>
+        insertInline(state, [
+          {
+            cardId: id,
+            marks: NO_MARKS,
+            title: cardLinkTokenTitle(title),
+            type: "card",
+          },
+          text(" "),
+        ]),
+    label: () => options().t("cardLinkMenu.label"),
+    note: (status, query) => {
+      const { t } = options();
+      if (status === "loading") {
+        return { kind: status, text: t("cardLinkMenu.searching") };
+      }
+      if (status === "error") {
+        return { kind: status, text: t("cardLinkMenu.searchFailed") };
+      }
       return {
-        Enter: () => {
-          const cardId = selectedCardLink(this.editor.state);
-          if (!(cardId && options().opensCards)) {
-            return false;
-          }
-          openCard(cardId);
-          return true;
-        },
+        kind: "none",
+        text: t(
+          query.trim() ? "cardLinkMenu.noMatches" : "cardLinkMenu.noCards"
+        ),
       };
     },
-    addProseMirrorPlugins() {
-      return [
-        Suggestion<CardLinkSuggestion>({
-          editor: this.editor,
-          pluginKey: cardLinkKey,
-          char: "[[",
-          allowSpaces: true,
-          allowedPrefixes: null,
-          items: () => [],
-          // A link's `|` would need escaping in a table cell, which the
-          // card-link parsers outside the editor don't read.
-          allow: ({ editor }) =>
-            Boolean(options().cardLinks) &&
-            !options().disabled &&
-            !inCode(editor) &&
-            !editor.isActive("table"),
-          command: ({ editor, range, props: item }) => {
-            editor
-              .chain()
-              .focus()
-              .insertContentAt(range, [
-                {
-                  type: "cardLink",
-                  attrs: {
-                    cardId: item.id,
-                    title: cardLinkTokenTitle(item.title),
-                  },
-                },
-                { type: "text", text: " " },
-              ])
-              .run();
-          },
-          render: suggestionMenu({
-            class:
-              "max-h-[clamp(80px,var(--available-height,256px),256px)] w-72",
-            key: cardLinkKey,
-            label: () => options().t("cardLinkMenu.label"),
-            note: (status, query) => {
-              const { t } = options();
-              if (status === "loading") {
-                return { kind: status, text: t("cardLinkMenu.searching") };
-              }
-              if (status === "error") {
-                return { kind: status, text: t("cardLinkMenu.searchFailed") };
-              }
-              return {
-                kind: "none",
-                text: t(
-                  query.trim()
-                    ? "cardLinkMenu.noMatches"
-                    : "cardLinkMenu.noCards"
-                ),
-              };
-            },
-            option: ({ id, title, type }) => ({
-              icon: cardTypeIcons[type] ?? cardTypeIcons.text,
-              key: id,
-              label: title,
-              written: true,
-            }),
-            placement: (caret, dom) =>
-              cardLinkMenuBoundary(caret, avoidedRects(dom), {
-                height: window.innerHeight,
-                width: window.innerWidth,
-              }),
-            search: (query) => {
-              const { cardLinks: links } = options();
-              return links
-                ? Effect.sleep(CARD_LINK_SEARCH_DEBOUNCE_MS).pipe(
-                    Effect.andThen(links.search(query.trim()))
-                  )
-                : Effect.succeed([]);
-            },
-            slot: "card-link-menu",
-          }),
-        }),
-      ];
+    option: ({ id, title, type }) => ({
+      icon: cardTypeIcons[type] ?? cardTypeIcons.text,
+      key: id,
+      label: title,
+      written: true,
+    }),
+    pattern: CARD_LINK,
+    placement: (caret, dom) =>
+      cardLinkMenuBoundary(caret, avoidedRects(dom), {
+        height: window.innerHeight,
+        width: window.innerWidth,
+      }),
+    search: (query) => {
+      const { cardLinks } = options();
+      return cardLinks
+        ? Effect.sleep(CARD_LINK_SEARCH_DEBOUNCE_MS).pipe(
+            Effect.andThen(cardLinks.search(query.trim()))
+          )
+        : Effect.succeed([]);
     },
+    slot: "card-link-menu",
   });
+  return () => commands.isOpen() || links.isOpen();
+});
 
-const markdownSafety = (
+/** Copying, cutting, pasting and dropping. */
+const clipboard = Effect.fnUntraced(function* (
+  editor: NoteEditor,
   options: () => RichEditorOptions,
   reports: RichEditorReports
-) =>
-  Extension.create({
-    name: "teakMarkdownSafety",
-    addKeyboardShortcuts() {
-      return {
-        "Mod-Enter": () => !options().disabled && reports.save(),
-        "Mod-e": () => !options().disabled && reports.fullScreen(),
-        Escape: () => {
-          if (!options().blurOnEscape || isSuggesting(this.editor.state)) {
-            return false;
-          }
-          this.editor.view.dom.blur();
-          return true;
-        },
-      };
-    },
-    addProseMirrorPlugins() {
-      return [
-        new Plugin({
-          filterTransaction(transaction) {
-            if (
-              !transaction.docChanged ||
-              transaction.getMeta("teakExternalSync")
-            ) {
-              return true;
-            }
-            if (options().disabled) {
-              return false;
-            }
-            const markdown = markdownManager.serialize(
-              transaction.doc.toJSON()
-            );
-            if (!isWithinMarkdownLimit(markdown)) {
-              queueMicrotask(() => reports.limitExceeded());
-              return false;
-            }
-            let safe = true;
-            for (const step of transaction.steps) {
-              if (
-                step instanceof AddMarkStep &&
-                step.mark.type.name === "link" &&
-                !isSafeExternalUrl(step.mark.attrs.href)
-              ) {
-                safe = false;
-              }
-              if (
-                step instanceof ReplaceStep ||
-                step instanceof ReplaceAroundStep
-              ) {
-                step.slice.content.descendants((node) => {
-                  if (
-                    node.marks.some(
-                      (mark) =>
-                        mark.type.name === "link" &&
-                        !isSafeExternalUrl(mark.attrs.href)
-                    )
-                  ) {
-                    safe = false;
-                  }
-                });
-              }
-            }
-            if (!safe) {
-              queueMicrotask(() =>
-                toast.error(options().t("note.unsafeChange"))
-              );
-            }
-            if (safe) {
-              transaction.setMeta("teakMarkdown", markdown);
-            }
-            return safe;
-          },
-        }),
-      ];
-    },
-  });
-
-/**
- * Brings the document to `value`, written elsewhere (processing, another
- * device). Only what differs is replaced, so a caret outside the change stays
- * where it was instead of jumping.
- */
-const replaceDocument = (
-  editor: Editor,
-  document: ReturnType<typeof prepareMarkdownDocument>["document"]
-) => {
-  const { doc } = editor.state;
-  const next = editor.schema.nodeFromJSON(document);
-  const start = doc.content.findDiffStart(next.content);
-  const end = doc.content.findDiffEnd(next.content);
-  if (start === null || !end) {
-    return;
-  }
-  let { a: endA, b: endB } = end;
-  const overlap = start - Math.min(endA, endB);
-  if (overlap > 0) {
-    endA += overlap;
-    endB += overlap;
-  }
-  editor.view.dispatch(
-    editor.state.tr
-      .replace(start, endA, next.slice(start, endB))
-      .setMeta("teakExternalSync", true)
-      .setMeta("preventUpdate", true)
-      .setMeta("addToHistory", false)
-  );
-};
-
-/** In no note: Unicode keeps it for private use. */
-const CARET = "\uE000";
-
-/** Where a caret in the Markdown is in the document made from it. */
-const selectionAt = (doc: Node, markdown: string, caret: number) => {
-  if (caret >= markdown.length) {
-    return Selection.atEnd(doc);
-  }
-  const marked = doc.type.schema.nodeFromJSON(
-    prepareMarkdownDocument(
-      markdown.slice(0, caret) + CARET + markdown.slice(caret)
-    ).document
-  );
-  let at: number | undefined;
-  marked.descendants((node, position) => {
-    const offset = node.text?.indexOf(CARET) ?? -1;
-    if (offset >= 0) {
-      at = position + offset;
+) {
+  const { dom } = editor;
+  const isOwn = (event: Event) => event.target !== null && !isInField(event);
+  yield* listen(dom, "paste", (event: ClipboardEvent) => {
+    if (!isOwn(event)) {
+      return;
     }
-    return at === undefined;
+    event.preventDefault();
+    const data = event.clipboardData;
+    if (!(editor.isEditable() && data)) {
+      return;
+    }
+    if (!data.getData("text/plain")) {
+      const { files } = extractFilesFromDataTransfer(data);
+      if (!(files.length > 0 && reports.pasteFiles(files))) {
+        toast.info(options().t("note.pasteUnsupported"));
+      }
+      return;
+    }
+    const url = data.getData("text/plain").trim();
+    const state = editor.state();
+    if (
+      !(isCollapsed(state) || selectedLeaves(state).every(isPlain)) &&
+      isSafeExternalUrl(url) &&
+      !/\s/u.test(url)
+    ) {
+      editor.run(setLink(url));
+      return;
+    }
+    editor.run(pasteNote(data));
   });
-  return at === undefined
-    ? Selection.atEnd(doc)
-    : Selection.near(doc.resolve(Math.min(at, doc.content.size)));
-};
+  const copy = (event: ClipboardEvent) => {
+    if (
+      isOwn(event) &&
+      event.clipboardData &&
+      copySelection(editor, event.clipboardData)
+    ) {
+      event.preventDefault();
+      return true;
+    }
+    return false;
+  };
+  yield* listen(dom, "copy", copy);
+  yield* listen(dom, "cut", (event: ClipboardEvent) => {
+    if (copy(event) && editor.isEditable()) {
+      editor.run((state) => insertInline(state, []));
+    }
+  });
+  yield* listen(dom, "dragover", (event: DragEvent) => event.preventDefault());
+  yield* listen(dom, "drop", (event: DragEvent) => {
+    event.preventDefault();
+    toast.info(options().t("note.dropUnsupported"));
+  });
+});
+
+const isInField = ({ target }: Event) => target instanceof HTMLInputElement;
 
 export const attachRichEditor = Effect.fnUntraced(function* (
   element: HTMLElement,
@@ -379,9 +235,7 @@ export const attachRichEditor = Effect.fnUntraced(function* (
 ) {
   let current = initial;
   const options = () => current;
-  const prepared = prepareMarkdownDocument(initial.value);
   let lastValue = initial.value;
-  let lastSerialized = markdownManager.serialize(prepared.document);
   // Edits the owner hasn't handed back yet. Its answer can arrive after a
   // newer keystroke, and must not undo it.
   let unanswered: string[] = [];
@@ -391,122 +245,75 @@ export const attachRichEditor = Effect.fnUntraced(function* (
     targets: from.cardLinks?.targets,
   });
   const pills = cardLinkPills(linksOf(initial));
+  const placeholder = () =>
+    current.placeholder ?? current.t("note.placeholder");
 
-  const instance = yield* Effect.acquireRelease(
-    Effect.sync(() => {
-      const editor: Editor = new Editor({
-        element,
-        content: prepared.document,
-        editable: !initial.disabled,
-        autofocus: initial.autoFocus ? "end" : false,
-        extensions: [
-          ...documentExtensions({ cardLinkNode: pills.node }),
-          TaskListSort,
-          TableKeys(isSuggesting, () => options().t("table.headerPlaceholder")),
-          Markdown,
-          Placeholder.configure({
-            showOnlyWhenEditable: false,
-            placeholder: () =>
-              options().placeholder ?? options().t("note.placeholder"),
-          }),
-          slashCommands(options),
-          cardLinks(options, reports.openCard),
-          markdownSafety(options, reports),
-        ],
-        editorProps: {
-          attributes: () => ({
-            role: "textbox",
-            "aria-label": options().ariaLabel ?? options().t("note.ariaLabel"),
-            "aria-multiline": "true",
-            "aria-placeholder":
-              options().placeholder ?? options().t("note.placeholder"),
-            spellcheck: "true",
-            "aria-readonly": String(Boolean(options().disabled)),
-          }),
-          handleDOMEvents: {
-            // ProseMirror cancels every Escape, and a dialog around the
-            // editor leaves a cancelled one alone. Unless a list here wants
-            // it, let it through to close the dialog.
-            keydown: (view, event) =>
-              event.key === "Escape" &&
-              !event.isComposing &&
-              !options().blurOnEscape &&
-              !isSuggesting(view.state),
-          },
-          handleDrop(_view, event) {
-            event.preventDefault();
-            toast.info(options().t("note.dropUnsupported"));
-            return true;
-          },
-          handlePaste(view, event) {
-            const text = event.clipboardData?.getData("text/plain") ?? "";
-            const { selection } = view.state;
-            if (options().disabled) {
-              return true;
-            }
-            event.preventDefault();
-            if (!text) {
-              const { files } = extractFilesFromDataTransfer(
-                event.clipboardData
-              );
-              if (files.length > 0 && reports.pasteFiles(files)) {
-                return true;
-              }
-              toast.info(options().t("note.pasteUnsupported"));
-              return true;
-            }
-            if (
-              !(selection.empty || editor.isActive("literalMarkdown")) &&
-              isSafeExternalUrl(text.trim())
-            ) {
-              editor.chain().focus().setLink({ href: text.trim() }).run();
-              return true;
-            }
-            const pasted = prepareMarkdownDocument(text);
-            if (
-              pasteIntoTable(
-                editor,
-                text,
-                pasted.literal ? null : (pasted.document.content ?? [])
-              )
-            ) {
-              return true;
-            }
-            if (editor.isActive("literalMarkdown") && selection.from === 0) {
-              editor.commands.insertContent({
-                type: "literalMarkdown",
-                content: [{ type: "text", text }],
-              });
-            } else if (editor.isActive("literalMarkdown") || pasted.literal) {
-              editor.commands.insertContent({ type: "text", text });
-            } else {
-              editor.commands.insertContent(pasted.document.content ?? []);
-            }
-            return true;
-          },
-        },
-        onUpdate({ editor: updated, transaction, appendedTransactions }) {
-          const markdown: string =
-            (
-              appendedTransactions[appendedTransactions.length - 1] ??
-              transaction
-            ).getMeta("teakMarkdown") ??
-            markdownManager.serialize(updated.getJSON());
-          if (markdown === lastSerialized) {
-            return;
+  const editor = yield* makeNoteEditor({
+    blocks: openNote(initial.value),
+    editable: !initial.disabled,
+    element,
+    headerPlaceholder: () => current.t("table.headerPlaceholder"),
+    makePill: pills.makePill,
+    maxTableRows: MAX_TABLE_ROWS,
+    onEdit: (markdown) => {
+      if (markdown !== lastValue) {
+        lastValue = markdown;
+        unanswered = [...unanswered.slice(-MAX_UNANSWERED), markdown];
+        reports.changed(markdown);
+      }
+    },
+    onLimitExceeded: reports.limitExceeded,
+    placeholder,
+    taskLabel: (task) =>
+      task
+        ? current.t("task.checkbox", { task })
+        : current.t("task.emptyCheckbox"),
+  });
+  const { dom } = editor;
+
+  const isSuggesting = yield* suggestions(editor, options);
+  yield* clipboard(editor, options, reports);
+  yield* Effect.acquireRelease(
+    Effect.sync(() =>
+      editor.onKey(({ key, mod }) => {
+        if (key === "Escape") {
+          if (!current.blurOnEscape || isSuggesting()) {
+            return false;
           }
-          lastSerialized = markdown;
-          if (markdown !== lastValue) {
-            lastValue = markdown;
-            unanswered = [...unanswered.slice(-MAX_UNANSWERED), markdown];
-            reports.changed(markdown);
-          }
-        },
-      });
-      return editor;
-    }),
-    (editor) => Effect.sync(() => editor.destroy())
+          dom.blur();
+          return true;
+        }
+        const pill = editor.view.pillAt(editor.state())?.pill;
+        if (key === "Enter" && !mod && pill && current.opensCards) {
+          reports.openCard(pill.cardId);
+          return true;
+        }
+        if (!mod || current.disabled) {
+          return false;
+        }
+        return key === "Enter"
+          ? reports.save()
+          : key.toLowerCase() === "e" && reports.fullScreen();
+      })
+    ),
+    (remove) => Effect.sync(remove)
   );
+
+  const describe = () => {
+    const attributes = {
+      "aria-label": current.ariaLabel ?? current.t("note.ariaLabel"),
+      "aria-multiline": "true",
+      "aria-placeholder": placeholder(),
+      "aria-readonly": String(Boolean(current.disabled)),
+      role: "textbox",
+      spellcheck: "true",
+    };
+    for (const [name, value] of Object.entries(attributes)) {
+      dom.setAttribute(name, value);
+    }
+    editor.redecorate();
+  };
+  describe();
 
   // The menus over the editor, which a read-only note has no use for.
   let closeTools: (() => void) | undefined;
@@ -516,14 +323,25 @@ export const attachRichEditor = Effect.fnUntraced(function* (
       ? undefined
       : runInScope(
           Effect.andThen(
-            editorFormatting(instance, current.t),
-            tableMenu(instance, current.t)
+            editorFormatting(editor, current.t),
+            tableMenu(editor, current.t)
           )
         );
   };
   yield* Effect.acquireRelease(Effect.sync(showTools), () =>
     Effect.sync(() => closeTools?.())
   );
+
+  const goToEnd = () => {
+    const last = leavesOf(editor.state().blocks).at(-1);
+    if (last) {
+      editor.select(endOf(last));
+    }
+  };
+  if (initial.autoFocus) {
+    goToEnd();
+    editor.focus();
+  }
 
   const showValue = (value: string) => {
     const answered = unanswered.lastIndexOf(value);
@@ -536,38 +354,32 @@ export const attachRichEditor = Effect.fnUntraced(function* (
     }
     lastValue = value;
     // The same note written another way (an older save's escaping) leaves the
-    // document, and the caret, alone.
+    // blocks, and the caret, alone.
     if (
-      !instance.isActive("literalMarkdown") &&
-      hasSameMarkdownMeaning(value, lastSerialized)
+      isLiteral(editor.state().blocks) ||
+      !hasSameMarkdownMeaning(value, noteMarkdown(editor.state().blocks))
     ) {
-      return;
+      editor.replace(openNote(value));
     }
-    const { document } = prepareMarkdownDocument(value);
-    replaceDocument(instance, document);
-    lastSerialized = markdownManager.serialize(document);
   };
 
   return {
-    editor: instance,
+    editor,
     focusAt: (markdown, caret) => {
-      const { state, view } = instance;
-      view.dispatch(
-        state.tr.setSelection(selectionAt(state.doc, markdown, caret))
-      );
-      view.focus();
+      editor.select(pointInNote(editor.state().blocks, markdown, caret));
+      editor.focus();
     },
     show: (next) => {
       const previous = current;
       current = next;
-      if (instance.isDestroyed) {
+      if (editor.isClosed()) {
         return;
       }
       pills.show(linksOf(next));
       showValue(next.value);
       const toggled = Boolean(previous.disabled) !== Boolean(next.disabled);
       if (toggled) {
-        instance.setEditable(!next.disabled, false);
+        editor.setEditable(!next.disabled);
       }
       if (toggled || previous.t !== next.t) {
         showTools();
@@ -578,10 +390,7 @@ export const attachRichEditor = Effect.fnUntraced(function* (
         previous.ariaLabel !== next.ariaLabel ||
         previous.placeholder !== next.placeholder
       ) {
-        // An empty transaction redraws the attributes and the placeholder.
-        instance.view.dispatch(
-          instance.state.tr.setMeta("teakEditorAttributes", true)
-        );
+        describe();
       }
     },
   } satisfies RichEditor;

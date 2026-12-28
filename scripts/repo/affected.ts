@@ -82,6 +82,7 @@ export const READS: Readonly<Record<string, readonly string[]>> = {
     "apps/cli/src",
     "apps/backend/src/email",
     "apps/extension",
+    "apps/web/src/components/text-editor",
     "packages/shared",
   ],
   // Its tests cover the workflows, the native apps' scripts and the tools that

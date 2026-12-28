@@ -124,16 +124,6 @@ export default defineConfig(({ mode }) => {
     resolve: {
       alias: [
         { find: /^@\//, replacement: `${path.resolve("src")}/` },
-        // Tiptap's drag handle imports Yjs for collaborative editing, which
-        // Teak doesn't do: stand-ins keep ~30 KB gz out of the editor.
-        {
-          find: /^@tiptap\/y-tiptap$/,
-          replacement: path.resolve("src/lib/editor-stubs/yTiptap.ts"),
-        },
-        {
-          find: /^@tiptap\/extension-collaboration$/,
-          replacement: path.resolve("src/lib/editor-stubs/collaboration.ts"),
-        },
         // Messages are compiled as they're bundled (precompileMessagesPlugin),
         // so use-intl formats them without intl-messageformat.
         {

@@ -1171,6 +1171,10 @@
         "table": "Tableau"
       }
     },
+    "task": {
+      "checkbox": "Case à cocher de la tâche {task}",
+      "emptyCheckbox": "Case à cocher d’une tâche vide"
+    },
     "table": {
       "options": "Options du tableau",
       "headerPlaceholder": "En-tête",

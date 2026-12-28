@@ -4,30 +4,24 @@ import { it } from "@teak/shared/testing/effectTest";
 import { Effect } from "effect";
 
 GlobalRegistrator.register({ url: "http://localhost:3000" });
-const { Editor } = await import("@tiptap/core");
-const { documentExtensions, prepareMarkdownDocument } =
-  await import("../markdownDocument");
-const { englishTranslator } = await import("@/lib/englishTranslators");
-const { runInScope } = await import("@/lib/scoped");
-const { editorFormatting } = await import("../EditorControls");
+const { hasMark } = await import("../note/edits");
+const { attach, caretAt, closeAfterEach } = await import("./attachEditor");
+closeAfterEach();
 afterAll(() => GlobalRegistrator.unregister());
 it.live(
   "format controls track marks, hold the original selection during a link edit and clean up on unmount",
   () =>
     Effect.gen(function* () {
-      const container = document.body.appendChild(
-        document.createElement("div")
-      );
-      const host = container.appendChild(document.createElement("div"));
-      const editor = new Editor({
+      const {
+        close,
+        editor,
         element: host,
-        extensions: documentExtensions(),
-        content: prepareMarkdownDocument("First Second").document,
+      } = attach({
+        value: "First Second",
       });
-      const close = runInScope(
-        editorFormatting(editor, englishTranslator("textEditor"))
-      );
-      editor.commands.setTextSelection({ from: 1, to: 6 });
+      const container = document.body;
+      editor.focus();
+      caretAt(editor, "|First", "First|");
       yield* Effect.promise(() => window.happyDOM.waitUntilComplete());
       const bold = host.querySelector<HTMLButtonElement>(
         'button[aria-label="Bold"]'
@@ -38,9 +32,9 @@ it.live(
       expect(bold.getAttribute("aria-pressed")).toBe("false");
       bold.click();
       yield* Effect.promise(() => window.happyDOM.waitUntilComplete());
-      expect(editor.isActive("bold")).toBe(true);
+      expect(hasMark(editor.state(), "bold")).toBe(true);
       expect(bold.getAttribute("aria-pressed")).toBe("true");
-      editor.view.dom.dispatchEvent(
+      editor.dom.dispatchEvent(
         new KeyboardEvent("keydown", {
           key: "k",
           ctrlKey: true,
@@ -68,7 +62,7 @@ it.live(
       enter("javascript:alert(1)");
       yield* Effect.promise(() => window.happyDOM.waitUntilComplete());
       expect(field.getAttribute("aria-invalid")).toBe("true");
-      editor.commands.setTextSelection({ from: 7, to: 13 });
+      caretAt(editor, "|Second", "Second|");
       enter("https://example.com");
       yield* Effect.promise(() => window.happyDOM.waitUntilComplete());
       expect(host.querySelector("a")?.textContent).toBe("First");
@@ -83,14 +77,14 @@ it.live(
           cancelable: true,
           ...init,
         });
-        editor.view.dom.dispatchEvent(event);
+        editor.dom.dispatchEvent(event);
         return event;
       };
       let reachedDialog = false;
       container.addEventListener("keydown", (event) => {
         reachedDialog ||= event.key === "Escape";
       });
-      editor.commands.setTextSelection({ from: 7, to: 13 });
+      caretAt(editor, "|Second", "Second|");
       key({ ctrlKey: true, key: "k" });
       expect(key({ key: "Escape" }).defaultPrevented).toBe(true);
       expect(reachedDialog).toBe(false);
@@ -100,20 +94,12 @@ it.live(
       expect(reachedDialog).toBe(true);
       close();
       expect(host.querySelector("[role=toolbar]")).toBeNull();
-      editor.destroy();
-      container.remove();
     })
 );
 
 it.live("a menu shown after its editor left the page opens nothing", () =>
   Effect.gen(function* () {
-    const container = document.body.appendChild(document.createElement("div"));
-    const host = container.appendChild(document.createElement("div"));
-    const editor = new Editor({
-      element: host,
-      extensions: documentExtensions(),
-      content: prepareMarkdownDocument("First Second").document,
-    });
+    const { editor, element: container } = attach({ value: "First Second" });
     // Browsers refuse a popover outside the document; happy-dom has none.
     const open = new WeakSet<HTMLElement>();
     const original = Object.getOwnPropertyDescriptor(
@@ -131,6 +117,9 @@ it.live("a menu shown after its editor left the page opens nothing", () =>
       opened += 1;
       open.add(this);
     };
+    HTMLElement.prototype.hidePopover = function (this: HTMLElement) {
+      open.delete(this);
+    };
     HTMLElement.prototype.matches = function (
       this: HTMLElement,
       selector: string
@@ -142,30 +131,26 @@ it.live("a menu shown after its editor left the page opens nothing", () =>
     yield* Effect.addFinalizer(() =>
       Effect.sync(() => {
         HTMLElement.prototype.matches = matches;
+        Reflect.deleteProperty(HTMLElement.prototype, "hidePopover");
         if (original) {
           Object.defineProperty(HTMLElement.prototype, "showPopover", original);
         } else {
           Reflect.deleteProperty(HTMLElement.prototype, "showPopover");
         }
-        editor.destroy();
-        container.remove();
       })
-    );
-    const close = runInScope(
-      editorFormatting(editor, englishTranslator("textEditor"))
     );
     yield* Effect.promise(() => window.happyDOM.waitUntilComplete());
 
     container.remove();
-    editor.commands.setTextSelection({ from: 1, to: 6 });
+    caretAt(editor, "|First", "First|");
     yield* Effect.promise(() => window.happyDOM.waitUntilComplete());
     expect({ opened, refused }).toEqual({ opened: 0, refused: 0 });
 
     // Back on the page, the menu's next move opens it.
     document.body.append(container);
-    editor.commands.setTextSelection({ from: 1, to: 5 });
+    editor.focus();
+    caretAt(editor, "|First", "Firs|t");
     yield* Effect.promise(() => window.happyDOM.waitUntilComplete());
     expect({ opened, refused }).toEqual({ opened: 1, refused: 0 });
-    close();
   })
 );
