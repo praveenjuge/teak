@@ -32,20 +32,23 @@ import {
 import { RAYCAST_TABLES_PATH, renderRaycastTables } from "./raycast-tables.ts";
 
 const ROOT = join(import.meta.dir, "../..");
-const BIOME = join(ROOT, "node_modules/.bin/biome");
 
 export class FormatFailed extends Data.TaggedError("FormatFailed")<{
   readonly message: string;
 }> {}
 
-/** Formats a file the way `biome check` expects it, by its path. */
-const biome = Effect.fnUntraced(function* (path: string, contents: string) {
+/** Formats a file the way `bun run check` expects it, by its path. */
+const formatted = Effect.fnUntraced(function* (path: string, contents: string) {
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
   const handle = yield* spawner.spawn(
-    ChildProcess.make(BIOME, ["format", `--stdin-file-path=${path}`], {
-      cwd: ROOT,
-      stdin: Stream.make(new TextEncoder().encode(contents)),
-    })
+    ChildProcess.make(
+      process.execPath,
+      ["fmt", "--no-script", `--stdin-filepath=${path}`],
+      {
+        cwd: ROOT,
+        stdin: Stream.make(new TextEncoder().encode(contents)),
+      }
+    )
   );
   const [stdout, stderr, exitCode] = yield* Effect.all(
     [
@@ -57,7 +60,7 @@ const biome = Effect.fnUntraced(function* (path: string, contents: string) {
   );
   if (exitCode !== 0) {
     return yield* new FormatFailed({
-      message: `biome couldn't format ${path}: ${stderr}`,
+      message: `bun fmt couldn't format ${path}: ${stderr}`,
     });
   }
   return stdout;
@@ -100,10 +103,10 @@ export const renderCopies = Effect.fn("renderCopies")(function* (
   const files = new Map<string, string>();
   for (const group of groups) {
     for (const [path, contents] of yield* GROUPS[group]()) {
-      // Biome skips git-ignored paths; Raycast's renderers apply Prettier.
+      // `bun fmt` skips git-ignored paths; Raycast's renderers apply Prettier.
       files.set(
         path,
-        group === "self-host" ? yield* biome(path, contents) : contents
+        group === "self-host" ? yield* formatted(path, contents) : contents
       );
     }
   }

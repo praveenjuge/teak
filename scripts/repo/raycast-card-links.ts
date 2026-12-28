@@ -5,7 +5,7 @@
  * writes it; this lives outside apps/raycast, which is published to the
  * Raycast Store as it is.
  */
-import { resolve } from "node:path";
+import { basename, resolve } from "node:path";
 import { Data, Effect, FileSystem, Stream } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
@@ -27,9 +27,9 @@ export class BunFmtFailed extends Data.TaggedError("BunFmtFailed")<{
 }> {}
 
 /**
- * Raycast's `ray lint` checks Prettier's formatting with its defaults, which
- * are also `bun fmt`'s. The two differ on a few constructs, so run
- * `bun run --cwd apps/raycast lint` after changing cardLinks.ts.
+ * Raycast's `ray lint` checks Prettier's formatting with its defaults. `bun fmt`
+ * differs from it on a few constructs, so run `bun run --cwd apps/raycast lint`
+ * after changing cardLinks.ts.
  */
 const bunFmt = Effect.fnUntraced(function* (source: string) {
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
@@ -39,9 +39,9 @@ const bunFmt = Effect.fnUntraced(function* (source: string) {
       [
         "fmt",
         "--no-script",
-        "--no-config",
-        "--no-editorconfig",
-        `--stdin-filepath=${TEAK_CARD_LINKS_PATH}`,
+        "--trailing-comma=all",
+        // Not its path, which bunfig.toml ignores.
+        `--stdin-filepath=${basename(TEAK_CARD_LINKS_PATH)}`,
       ],
       { stdin: Stream.make(new TextEncoder().encode(source)) }
     )

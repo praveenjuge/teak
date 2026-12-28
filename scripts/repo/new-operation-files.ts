@@ -80,11 +80,16 @@ const addBefore = (
   return `${text.slice(0, at)}${added}${text.slice(at)}`;
 };
 
-/** Imports `name` from `from`; Biome sorts and joins the imports after. */
-const importing = (text: string, name: string, from: string) =>
-  new RegExp(`import[^;]*\\b${name}\\b[^;]*from`).test(text)
-    ? text
+/** Imports `name` from `from`, beside what the file imports from there. */
+const importing = (text: string, name: string, from: string) => {
+  if (new RegExp(`import[^;]*\\b${name}\\b[^;]*from`).test(text)) {
+    return text;
+  }
+  const named = new RegExp(`^import \\{([^}]*)\\} from "${from}";`, "m");
+  return named.test(text)
+    ? text.replace(named, `import { ${name}, $1 } from "${from}";`)
     : text.replace(/^import /m, `import { ${name} } from "${from}";\nimport `);
+};
 
 const pathParams = (path: string) =>
   [...path.matchAll(/\{(\w+)\}/g)].map(([, name]) => name as string);

@@ -22,7 +22,7 @@ Allo has no Greek, Cyrillic, CJK, Arabic or Indic letters; text in those
 scripts uses the system font, with or without this split.
 The upright face is variable; it keeps its optical-size axis and its weight
 axis from 400 to 700, the weights the app sets (100 to 900 before).
-It writes the files and apps/web/src/styles/fonts.css (formatted with Biome),
+It writes the files and apps/web/src/styles/fonts.css (formatted with `bun fmt`),
 and the same files and CSS to apps/extension/assets for the extension popup.
 """
 
@@ -155,7 +155,7 @@ def main() -> None:
     for _, css in OUTPUTS:
         css.write_text(header + "\n" + "\n".join(rules))
         # In the repo's own style, so the commit hook's check passes.
-        subprocess.run(["bunx", "biome", "format", "--write", str(css)], check=True)
+        subprocess.run(["bun", "fmt", "--no-script", str(css)], check=True)
 
 
 if __name__ == "__main__":

@@ -39,19 +39,17 @@ export const readWorkspaces = Effect.fn("readWorkspaces")(function* (
   const byName = new Map(
     manifests.map(({ dir, manifest }) => [manifest.name, dir])
   );
-  return manifests.map(
-    ({ dir, manifest }): Workspace => ({
-      // By name, whatever the range: the root `overrides` gives Raycast the
-      // workspace's teak-sdk though its manifest pins a published one.
-      dependsOn: Object.keys({
-        ...manifest.dependencies,
-        ...manifest.devDependencies,
-      }).flatMap((name) => byName.get(name) ?? []),
-      dir,
-      name: manifest.name,
-      scripts: manifest.scripts ?? {},
-    })
-  );
+  return manifests.map(({ dir, manifest }): Workspace => ({
+    // By name, whatever the range: the root `overrides` gives Raycast the
+    // workspace's teak-sdk though its manifest pins a published one.
+    dependsOn: Object.keys({
+      ...manifest.dependencies,
+      ...manifest.devDependencies,
+    }).flatMap((name) => byName.get(name) ?? []),
+    dir,
+    name: manifest.name,
+    scripts: manifest.scripts ?? {},
+  }));
 });
 
 /**
@@ -118,7 +116,7 @@ const READ_ONLY_BY_READERS = [
   /^apps\/(?:android|apple)\//,
   /^plugins\//,
   /^[^/]+\.md$/,
-  /^(?:\.codacy\.yml|\.gitignore|LICENSE|biome\.jsonc|server\.json|skills-lock\.json)$/,
+  /^(?:\.codacy\.yml|\.gitignore|LICENSE|server\.json|skills-lock\.json)$/,
 ];
 
 const isUnder = (path: string, folder: string): boolean =>

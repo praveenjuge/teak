@@ -50,15 +50,13 @@ export const readArguments = (
   });
   const [id = "", method = "", path = ""] = positionals;
   const { area, sdk = `${area}.${id}` } = values;
-  if (
-    !(
-      /^[a-z][A-Za-z]+$/.test(id) &&
-      METHODS.includes(method) &&
-      /^\/v1(?:\/(?:[a-z-]+|\{[a-z][A-Za-z]*\}))+$/.test(path) &&
-      isArea(area) &&
-      /^\w+\.\w+$/.test(sdk)
-    )
-  ) {
+  if (!(
+    /^[a-z][A-Za-z]+$/.test(id) &&
+    METHODS.includes(method) &&
+    /^\/v1(?:\/(?:[a-z-]+|\{[a-z][A-Za-z]*\}))+$/.test(path) &&
+    isArea(area) &&
+    /^\w+\.\w+$/.test(sdk)
+  )) {
     return { problem: USAGE };
   }
   if (Object.hasOwn(PUBLIC_API_OPERATIONS, id)) {
@@ -109,12 +107,7 @@ const main = Effect.fn("newOperation")(function* (args: string[]) {
   for (const [path, text] of files) {
     yield* fs.writeFileString(join(ROOT, path), text);
   }
-  yield* run([
-    join(ROOT, "node_modules/.bin/biome"),
-    "check",
-    "--write",
-    ...files.keys(),
-  ]);
+  yield* run([process.execPath, "fmt", "--no-script", ...files.keys()]);
   for (const script of GENERATE) {
     yield* run([process.execPath, "--no-env-file", "run", script]);
   }

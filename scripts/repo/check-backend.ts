@@ -5,7 +5,7 @@
 // line per check, and the output of what failed. `bun run verify` stays the
 // check before a push.
 import { join } from "node:path";
-import { Clock, Console, Effect, FileSystem } from "effect";
+import { Clock, Console, Effect } from "effect";
 import { type RunCommandResult, runCommand } from "../dev/proc.ts";
 import { runScript, ScriptFailure } from "../lib/runtime.ts";
 import { GitFailed } from "./check-lockfile.ts";
@@ -131,7 +131,6 @@ const everything = ({ stdout, stderr }: RunCommandResult) => ({
 });
 
 const main = Effect.fn("checkBackend")(function* () {
-  const fs = yield* FileSystem.FileSystem;
   const base = (yield* git(["merge-base", "HEAD", "origin/main"])).trim();
   const changed = [
     ...paths(yield* git(["diff", "--name-only", "--no-renames", "-z", base])),
@@ -141,9 +140,6 @@ const main = Effect.fn("checkBackend")(function* () {
     yield* Console.log("Nothing has changed since origin/main.");
     return;
   }
-  const present = yield* Effect.filter(changed, (path) =>
-    fs.exists(join(ROOT, path))
-  );
   const plan = testPlan(changed, base);
 
   const reports = yield* Effect.all(
@@ -158,10 +154,11 @@ const main = Effect.fn("checkBackend")(function* () {
       check(
         "format",
         [
-          join(ROOT, "node_modules/.bin/biome"),
-          "check",
-          "--no-errors-on-unmatched",
-          ...present,
+          process.execPath,
+          "fmt",
+          "--no-script",
+          "--check",
+          `--changed=${base}`,
         ],
         ROOT,
         everything
