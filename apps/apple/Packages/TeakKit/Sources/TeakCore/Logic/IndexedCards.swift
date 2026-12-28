@@ -160,12 +160,11 @@ public enum CardIndex {
         public var isEmpty: Bool { index.isEmpty && remove.isEmpty }
     }
 
-    /// What a library view's cards tell Spotlight. Cards in Trash and archived
-    /// cards leave it, and a view that could list hidden cards adds nothing.
-    /// `left` holds the cards that dropped out of the view since it last
-    /// loaded: in the plain library, newest first, only leaving Trash,
-    /// the Archive, a hidden tag or deletion does that. A view that empties at
-    /// once is more likely a read while signed out, so it removes nothing.
+    /// What a library view's cards tell Spotlight. Cards in Trash, archived
+    /// cards and hidden ones stay out. `left` holds the cards that dropped out
+    /// since it last loaded, which in the plain library only those three or
+    /// deletion do. A view that empties at once is more likely a read while
+    /// signed out, so it removes nothing.
     public static func changes(_ cards: [CardSummary], left: [String] = [], in query: LibraryQuery) -> Changes {
         if query.isTrash { return Changes(remove: cards.map(\.id)) }
         let reveals = revealsHidden(query)

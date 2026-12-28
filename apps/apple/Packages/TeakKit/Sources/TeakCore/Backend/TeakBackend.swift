@@ -6,11 +6,10 @@ public enum AuthOutcome: Sendable {
     case noSession
 }
 
-/// The signed-in app's backend, over `/v1`. A live view (`subscribe`) reads when it starts, again whenever the
-/// app comes back (`refresh`) and after every write, and again when the vault says over the live socket
-/// (`followLibrary`) that something it shows changed. While the socket is down, it reads every few seconds
-/// for a while after a write and while what it shows is still being worked on (a card being processed, a job
-/// running, a summary being rebuilt). Writes go out one at a time, in the order they were made.
+/// The signed-in app's backend, over `/v1`. A live view (`subscribe`) reads when it starts, when the app
+/// comes back, after every write, and when the live socket (`followLibrary`) says something it shows changed.
+/// While the socket is down, it polls for a while after a write and while a card or job is still being worked
+/// on. Writes go out one at a time, in order.
 public final class TeakBackend: TeakCaller, @unchecked Sendable {
     /// How often a live view reads while there's work to watch and the live socket is down.
     public static let pollInterval: Duration = .milliseconds(2500)

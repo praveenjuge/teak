@@ -1,11 +1,9 @@
 import Foundation
 
-/// A port of `parseSearchQuery` and its helpers in
-/// `packages/shared/search/qualifiers.ts`, so the search field turns
-/// typed qualifiers into chips the way the web does. The backend parses the
-/// search text itself, operators included; this reads only the flat form and
-/// decides what each chip says. Text with `-`, `OR` or parentheses is sent as
-/// typed (`hasOperators`).
+/// A port of `parseSearchQuery` in `packages/shared/search/qualifiers.ts`, so
+/// typed qualifiers become chips as on the web. It reads only the flat form:
+/// text with `-`, `OR` or parentheses is sent as typed (`hasOperators`), and
+/// the backend parses it.
 public enum SearchQualifierKey: String, CaseIterable, Sendable {
     case tag, type, `is`, site, folder, like, mood, price, text
 }

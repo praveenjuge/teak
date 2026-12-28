@@ -8,12 +8,10 @@ public struct TimeFilter: Hashable, Sendable {
     public let range: CreatedAtRange
 }
 
-/// Turns searches like "last week", "monday", "June 2024" or
-/// "2024-06-05 to 2024-07-01" into a created-at range, so the library filters
-/// by date instead of searching text. Port of `parseTimeSearchQuery`
-/// (`packages/shared/utils/timeSearch.ts`) with weeks starting on
-/// Sunday; `timeSearch.json` holds the rows both run. A month name alone
-/// ("march") stays a word, as on the web and Android.
+/// Turns searches like "last week" or "June 2024" into a created-at range. Port
+/// of `parseTimeSearchQuery` (`packages/shared/utils/timeSearch.ts`) with weeks
+/// starting on Sunday; `timeSearch.json` holds the rows both run. A month name
+/// alone ("march") stays a word, as on the web and Android.
 public enum TimeSearch {
     private struct DayRange {
         let start: Date
