@@ -6,7 +6,7 @@ import {
 import { captureClientException } from "@teak/shared/telemetry/clientTelemetry";
 import { IMPORT_MODES } from "@teak/shared/files/importSources";
 import { normalizeErrorClass } from "@teak/shared/telemetry/telemetry";
-import { Data, Effect, Fiber, Layer, Schema, Stream } from "effect";
+import { Data, Effect, Fiber, Layer, Ref, Schema, Stream } from "effect";
 import { FetchHttpClient, HttpClient } from "effect/http";
 import * as Atom from "effect/reactivity/Atom";
 import * as AtomRegistry from "effect/reactivity/AtomRegistry";
@@ -38,6 +38,8 @@ const chosenFileAtom = Atom.make<File | null>(null).pipe(Atom.keepAlive);
 
 interface Transfer {
   readonly fiber: Fiber.Fiber<string | null>;
+  /** The import it fills, known here before the page has read it. */
+  readonly importId: Ref.Ref<string | null>;
   readonly percent: number;
 }
 
@@ -115,7 +117,8 @@ export class SendFile extends Command.Service<SendFile>()("settings/SendFile", {
 
       const upload = (
         file: File,
-        { mode, resume }: { mode: ImportJob["mode"]; resume: boolean }
+        { mode, resume }: { mode: ImportJob["mode"]; resume: boolean },
+        importId: Transfer["importId"]
       ) =>
         Effect.gen(function* () {
           captureEvent("import_started");
@@ -124,9 +127,15 @@ export class SendFile extends Command.Service<SendFile>()("settings/SendFile", {
             fileSize: file.size,
             fileLastModified: file.lastModified,
           };
-          const plan = yield* resume
-            ? resumeImport({ body: fields })
-            : create({ body: { mode, ...fields } });
+          // A cancel waits for the answer, or the import would stay open.
+          const plan = yield* Effect.uninterruptible(
+            Effect.tap(
+              resume
+                ? resumeImport({ body: fields })
+                : create({ body: { mode, ...fields } }),
+              ({ id }) => Ref.set(importId, id)
+            )
+          );
           const params = { importId: plan.id };
           yield* sendImportParts(file, plan, progress, (part) =>
             recordPart({ params, body: part })
@@ -183,8 +192,9 @@ export class SendFile extends Command.Service<SendFile>()("settings/SendFile", {
             return finished;
           }
           registry.set(chosenFileAtom, null);
-          const fiber = yield* Effect.forkDetach(upload(file, args));
-          registry.set(transferAtom, { fiber, percent: 0 });
+          const importId = yield* Ref.make<string | null>(null);
+          const fiber = yield* Effect.forkDetach(upload(file, args, importId));
+          registry.set(transferAtom, { fiber, importId, percent: 0 });
           const exit = yield* Fiber.await(fiber);
           if (exit._tag === "Success" && exit.value !== null) {
             yield* followToEnd(exit.value);
@@ -210,8 +220,9 @@ export class CancelImport extends Command.Service<CancelImport>()(
           if (transfer) {
             yield* Fiber.interrupt(transfer.fiber);
           }
-          if (importId) {
-            yield* cancel({ params: { importId } });
+          const id = transfer ? yield* Ref.get(transfer.importId) : importId;
+          if (id) {
+            yield* cancel({ params: { importId: id } });
           }
         }).pipe(
           Effect.catch((error) =>

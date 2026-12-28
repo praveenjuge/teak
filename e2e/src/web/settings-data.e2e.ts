@@ -238,6 +238,50 @@ describe("Settings: import and export", () => {
       })
     ));
 
+  test("an import can be cancelled before the page has heard of it", ({
+    browser,
+    screen,
+    webAccount: _signedIn,
+  }) =>
+    runSpec(
+      Effect.gen(function* () {
+        yield* answer(browser, "GET", "/v1/imports/latest", () => ({
+          import: null,
+        }));
+        const parts = yield* hold(browser, "PUT", "/**");
+        const created = yield* hold(browser, "POST", "/v1/imports");
+        const { button, choose } = yield* openImport(browser, screen);
+        const cancel = Effect.fnUntraced(function* (meanwhile: () => void) {
+          const cancelled = browser.waitForResponse("**/v1/imports/*/cancel");
+          yield* Effect.promise(() => button("Cancel import").click());
+          meanwhile();
+          const response = yield* Effect.promise(() => cancelled);
+          expect(response.status).toBe(200);
+          yield* Effect.promise(() =>
+            expect(button("Choose file")).toBeVisible()
+          );
+        });
+        const start = Effect.gen(function* () {
+          yield* choose(chosen);
+          yield* Effect.promise(() => button("Start import").click());
+          yield* Effect.promise(() =>
+            expect.poll(() => created.waiting.length).toBe(1)
+          );
+        });
+        // While its file is on the way.
+        yield* start;
+        created.send();
+        yield* Effect.promise(() =>
+          expect.poll(() => parts.waiting.length).toBe(1)
+        );
+        yield* cancel(() => undefined);
+        parts.send();
+        // Before the backend has even answered.
+        yield* start;
+        yield* cancel(created.send);
+      })
+    ));
+
   test("an upload carries on in another page, can be cancelled, and resumes after a reload", ({
     browser,
     screen,
