@@ -9,9 +9,10 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { it, runTest } from "@teak/effect-test";
-import { env, serve, spawn } from "bun";
+import { serve } from "bun";
 import { Effect } from "effect";
 import { EXIT } from "./runtime";
+import { spawnTeak, startTeak, teakHere } from "./test/teak";
 
 const configHome = mkdtempSync(join(tmpdir(), "teak-cli-commands-"));
 const workDirectory = mkdtempSync(join(tmpdir(), "teak-cli-work-"));
@@ -80,76 +81,20 @@ beforeEach(() => {
   requests.length = 0;
 });
 
-const teakWithEnv = Effect.fnUntraced(function* (
-  extraEnv: Record<string, string>,
-  ...args: string[]
-) {
-  const child = spawn(
-    [process.execPath, "run", join(import.meta.dir, "index.ts"), ...args],
-    {
-      cwd: workDirectory,
-      env: {
-        ...env,
-        TEAK_API_KEY: API_KEY,
-        TEAK_API_URL: server.url.toString(),
-        XDG_CONFIG_HOME: configHome,
-        ...extraEnv,
-      },
-      stderr: "pipe",
-      stdout: "pipe",
-      timeout: 15_000,
-    }
-  );
-  const [code, stdout, stderr] = yield* Effect.all(
-    [
-      Effect.promise(() => child.exited),
-      Effect.promise(() => new Response(child.stdout).text()),
-      Effect.promise(() => new Response(child.stderr).text()),
-    ],
-    { concurrency: "unbounded" }
-  );
-  return { code, stderr, stdout };
+const where = (extraEnv: Record<string, string> = {}) => ({
+  cwd: workDirectory,
+  env: {
+    TEAK_API_KEY: API_KEY,
+    TEAK_API_URL: server.url.toString(),
+    XDG_CONFIG_HOME: configHome,
+    ...extraEnv,
+  },
 });
-const teak = (...args: string[]) => teakWithEnv({}, ...args);
-
-const teakWithStdin = Effect.fnUntraced(function* (
-  input: string,
-  keepOpen: boolean,
-  ...args: string[]
-) {
-  const child = spawn(
-    [process.execPath, "run", join(import.meta.dir, "index.ts"), ...args],
-    {
-      cwd: workDirectory,
-      env: {
-        ...env,
-        TEAK_API_KEY: API_KEY,
-        TEAK_API_URL: server.url.toString(),
-        XDG_CONFIG_HOME: configHome,
-      },
-      stderr: "pipe",
-      stdin: "pipe",
-      stdout: "pipe",
-      timeout: 15_000,
-    }
-  );
-  child.stdin.write(input);
-  if (!keepOpen) {
-    child.stdin.end();
-  }
-  const [code, stdout, stderr] = yield* Effect.all(
-    [
-      Effect.promise(() => child.exited),
-      Effect.promise(() => new Response(child.stdout).text()),
-      Effect.promise(() => new Response(child.stderr).text()),
-    ],
-    { concurrency: "unbounded" }
-  );
-  if (keepOpen) {
-    child.stdin.end();
-  }
-  return { code, stderr, stdout };
-});
+const teak = (...args: string[]) => teakHere(where(), args);
+const teakWithEnv = (extraEnv: Record<string, string>, ...args: string[]) =>
+  startTeak(where(extraEnv), args);
+const teakWithStdin = (input: string, keepOpen: boolean, ...args: string[]) =>
+  startTeak({ ...where(), input, keepOpen }, args);
 
 describe("teak cards", () => {
   it.live("lists cards one per line and reports the next cursor", () =>
@@ -1220,15 +1165,14 @@ describe("teak design rules", () => {
           bulkAnswers({ gone: ["INTERNAL_ERROR", "Failed to restore card"] })
         );
         const url = server.url.toString();
-        const result = yield* teakWithEnv(
-          { TEAK_API_URL: "" },
+        const result = yield* teakHere(where({ TEAK_API_URL: "" }), [
           "--api-url",
           url,
           "--api-key",
           API_KEY,
           "restore",
-          "gone"
-        );
+          "gone",
+        ]);
         const retry = result.stderr.trim().split("\n").at(-1) ?? "";
         expect(retry).toBe(
           `Retry the failed ones: teak --api-url ${url} --api-key '<API_KEY>' restore gone`
@@ -1536,27 +1480,7 @@ describe("teak CLI guidelines", () => {
       routes.set("GET /v1/exports/latest", () =>
         json({ canStartNew: false, job, nextAvailableAt: null })
       );
-      const child = spawn(
-        [
-          process.execPath,
-          "run",
-          join(import.meta.dir, "index.ts"),
-          "export",
-          "--wait",
-        ],
-        {
-          cwd: workDirectory,
-          env: {
-            ...env,
-            TEAK_API_KEY: API_KEY,
-            TEAK_API_URL: server.url.toString(),
-            XDG_CONFIG_HOME: configHome,
-          },
-          stderr: "pipe",
-          stdout: "pipe",
-          timeout: 15_000,
-        }
-      );
+      const child = yield* spawnTeak(where(), ["export", "--wait"]);
       const deadline = Date.now() + 10_000;
       while (
         !requests.some((request) => request.path === "/v1/exports/latest") &&

@@ -13,6 +13,7 @@ import { it, runTest } from "@teak/effect-test";
 import { env, serve, spawn } from "bun";
 import { Deferred, Effect, Fiber } from "effect";
 import { TeakClient } from "teak-sdk/effect";
+import { spawnTeak, startTeak } from "./test/teak";
 
 const listTags = Effect.flatMap(TeakClient, (client) => client.tags.list());
 /** A script that runs `calls` with one signed-in client named `c`. */
@@ -150,38 +151,19 @@ const file = join(
   "teak",
   `credentials-${Bun.CryptoHasher.hash("sha256", server.url.origin, "hex")}.json`
 );
+const root = join(import.meta.dir, "..");
 const childEnv = () => ({
-  ...env,
   PATH: `${directory}:${env.PATH}`,
   XDG_CONFIG_HOME: directory,
   TEAK_API_URL: server.url.origin,
   TEAK_API_KEY: "",
   TEAK_AUTH_URL: "",
 });
-const run = (args: string[]) =>
-  Effect.runPromise(
-    Effect.gen(function* () {
-      const child = spawn(
-        [process.execPath, "--no-env-file", "run", "src/index.ts", ...args],
-        {
-          cwd: new URL("..", import.meta.url).pathname,
-          env: childEnv(),
-          stdout: "pipe",
-          stderr: "pipe",
-          timeout: 10_000,
-        }
-      );
-      const [code, stdout, stderr] = yield* Effect.all(
-        [
-          Effect.promise(() => child.exited),
-          Effect.promise(() => new Response(child.stdout).text()),
-          Effect.promise(() => new Response(child.stderr).text()),
-        ],
-        { concurrency: "unbounded" }
-      );
-      return { code, stdout, stderr };
-    })
-  );
+const where = (extraEnv: Record<string, string> = {}) => ({
+  cwd: root,
+  env: { ...childEnv(), ...extraEnv },
+});
+const run = (args: string[]) => startTeak(where(), args);
 const login = Effect.fnUntraced(function* (
   flip = false,
   invalidState = false,
@@ -189,24 +171,11 @@ const login = Effect.fnUntraced(function* (
   unsafeLock = false,
   json = false
 ) {
-  const child = spawn(
-    [
-      process.execPath,
-      "--no-env-file",
-      "run",
-      "src/index.ts",
-      ...(json ? ["--json"] : []),
-      "login",
-      "--no-browser",
-    ],
-    {
-      cwd: new URL("..", import.meta.url).pathname,
-      env: childEnv(),
-      stdout: "pipe",
-      stderr: "pipe",
-      timeout: 10_000,
-    }
-  );
+  const child = yield* spawnTeak(where(), [
+    ...(json ? ["--json"] : []),
+    "login",
+    "--no-browser",
+  ]);
   const urlReader = child.stderr.getReader();
   let urlText = "";
   while (!urlText.includes("\n")) {
@@ -230,7 +199,7 @@ const login = Effect.fnUntraced(function* (
   );
   const callback = new URL(authorization.searchParams.get("redirect_uri")!);
   if (signoutBeforeCallback) {
-    expect((yield* Effect.promise(() => run(["logout"]))).code).toBe(0);
+    expect((yield* run(["logout"])).code).toBe(0);
   }
   if (moveTokenEndpoint) {
     tokenPath = "/moved-token";
@@ -304,10 +273,8 @@ it.live("CLI signs in with WorkOS and disconnects on logout", () =>
       clientId: "client_01ALPHACLI",
       ownerId: "verified-owner",
     });
-    expect(
-      (yield* Effect.promise(() => run(["auth", "status", "--json"]))).code
-    ).toBe(0);
-    expect((yield* Effect.promise(() => run(["logout"]))).code).toBe(0);
+    expect((yield* run(["auth", "status", "--json"])).code).toBe(0);
+    expect((yield* run(["logout"])).code).toBe(0);
     expect(disconnects).toBe(1);
     expect(readFileSync(file, "utf8")).toBe("");
   })
@@ -318,7 +285,7 @@ it.live("--json login prints only JSON on stdout", () =>
     expect(result.code).toBe(0);
     expect(JSON.parse(result.stdout)).toBe("Logged in to Teak.");
     expect(result.stderr).toContain("/oauth2/authorize");
-    expect((yield* Effect.promise(() => run(["logout"]))).code).toBe(0);
+    expect((yield* run(["logout"])).code).toBe(0);
   })
 );
 test.if(platform() === "darwin")(
@@ -387,8 +354,8 @@ it.live(
     Effect.gen(function* () {
       expect((yield* login()).code).toBe(0);
       discoveryRequests = 0;
-      expect((yield* Effect.promise(() => run(["tags"]))).code).toBe(0);
-      expect((yield* Effect.promise(() => run(["tags"]))).code).toBe(0);
+      expect((yield* run(["tags"])).code).toBe(0);
+      expect((yield* run(["tags"])).code).toBe(0);
       expect(apiRequests).toBe(2);
       expect(discoveryRequests).toBe(0);
     })
@@ -399,18 +366,18 @@ it.live(
     Effect.gen(function* () {
       expect((yield* login()).code).toBe(0);
       environment = "beta";
-      expect((yield* Effect.promise(() => run(["tags"]))).code).toBe(0);
+      expect((yield* run(["tags"])).code).toBe(0);
       expect(apiRequests).toBe(1);
       const saved = JSON.parse(readFileSync(file, "utf8"));
       saved.expiresAt = 0;
       const expired = JSON.stringify(saved);
       writeFileSync(file, expired);
-      const result = yield* Effect.promise(() => run(["tags"]));
+      const result = yield* run(["tags"]);
       expect(result.code).toBe(3);
       expect(refreshes).toBe(0);
       expect(apiRequests).toBe(1);
       expect(readFileSync(file, "utf8")).toBe(expired);
-      expect((yield* Effect.promise(() => run(["logout"]))).code).toBe(0);
+      expect((yield* run(["logout"])).code).toBe(0);
       expect(disconnects).toBe(1);
       expect(readFileSync(file, "utf8")).toBe("");
     })
@@ -424,7 +391,7 @@ it.live(
       environment = "beta";
       applicationRevoked = true;
       discoveryRequests = 0;
-      const result = yield* Effect.promise(() => run(["tags"]));
+      const result = yield* run(["tags"]);
       expect(result.code).toBe(3);
       expect(discoveryRequests).toBe(1);
       expect(refreshes).toBe(0);
@@ -437,21 +404,12 @@ it.live(
     Effect.gen(function* () {
       expect((yield* login()).code).toBe(0);
       discoveryRequests = 0;
-      const child = spawn(
-        [process.execPath, "--no-env-file", "run", "src/index.ts", "tags"],
-        {
-          cwd: new URL("..", import.meta.url).pathname,
-          env: { ...childEnv(), TEAK_AUTH_URL: `${server.url.origin}/beta` },
-          stdout: "pipe",
-          stderr: "pipe",
-          timeout: 10_000,
-        }
+      const result = yield* startTeak(
+        where({ TEAK_AUTH_URL: `${server.url.origin}/beta` }),
+        ["tags"]
       );
-      const stderr = yield* Effect.promise(() =>
-        new Response(child.stderr).text()
-      );
-      expect(yield* Effect.promise(() => child.exited)).toBe(1);
-      expect(stderr).toContain("does not match TEAK_AUTH_URL");
+      expect(result.code).toBe(1);
+      expect(result.stderr).toContain("does not match TEAK_AUTH_URL");
       expect(discoveryRequests).toBe(1);
       expect(apiRequests).toBe(0);
     })
@@ -469,7 +427,7 @@ it.live(
       );
       const child = spawn([process.execPath, "--no-env-file", "-e", script], {
         cwd: new URL("..", import.meta.url).pathname,
-        env: childEnv(),
+        env: { ...env, ...childEnv() },
         stdout: "pipe",
         stderr: "pipe",
         timeout: 10_000,
@@ -495,16 +453,12 @@ it.live(
       saved.expiresAt = 0;
       writeFileSync(file, JSON.stringify(saved));
       tokenStatus = 503;
-      expect((yield* Effect.promise(() => run(["auth", "status"]))).code).toBe(
-        3
-      );
+      expect((yield* run(["auth", "status"])).code).toBe(3);
       expect(JSON.parse(readFileSync(file, "utf8")).refreshToken).toBe(
         saved.refreshToken
       );
       tokenStatus = 200;
-      expect((yield* Effect.promise(() => run(["auth", "status"]))).code).toBe(
-        0
-      );
+      expect((yield* run(["auth", "status"])).code).toBe(0);
     })
 );
 
@@ -520,7 +474,7 @@ it.live(
       const script = clientScript("c.tags.list()");
       const child = spawn([process.execPath, "--no-env-file", "-e", script], {
         cwd: new URL("..", import.meta.url).pathname,
-        env: childEnv(),
+        env: { ...env, ...childEnv() },
         stdout: "pipe",
         stderr: "pipe",
         timeout: 10_000,
@@ -553,7 +507,7 @@ it.live("CLI clears a revoked refresh token and asks for a new sign-in", () =>
     writeFileSync(file, JSON.stringify(saved));
     tokenStatus = 400;
     tokenBody = { error: "invalid_grant" };
-    const result = yield* Effect.promise(() => run(["auth", "status"]));
+    const result = yield* run(["auth", "status"]);
     expect(result.code).toBe(3);
     expect(result.stderr).toContain("teak login");
     expect(readFileSync(file, "utf8")).toBe("");
@@ -575,7 +529,7 @@ test.each([
         const credentials = JSON.stringify(saved);
         writeFileSync(file, credentials);
         unsafeTokenEndpoint = endpoint;
-        const result = yield* Effect.promise(() => run(["tags"]));
+        const result = yield* run(["tags"]);
         expect(result.code).toBe(1);
         expect(result.stderr).toContain("Unsafe OAuth discovery URL");
         expect(refreshes).toBe(0);
@@ -592,9 +546,7 @@ test.each([
   runTest(
     Effect.gen(function* () {
       writeFileSync(file, corrupt);
-      expect((yield* Effect.promise(() => run(["auth", "status"]))).code).toBe(
-        3
-      );
+      expect((yield* run(["auth", "status"])).code).toBe(3);
       expect(exchanges).toBe(0);
       expect(refreshes).toBe(0);
     })
@@ -611,9 +563,7 @@ it.live(
         expiresAt: Date.now() + 3_600_000,
       });
       writeFileSync(legacyFile, legacy);
-      expect((yield* Effect.promise(() => run(["auth", "status"]))).code).toBe(
-        3
-      );
+      expect((yield* run(["auth", "status"])).code).toBe(3);
       expect(readFileSync(legacyFile, "utf8")).toBe(legacy);
       expect(exchanges).toBe(0);
       expect(refreshes).toBe(0);
@@ -655,13 +605,9 @@ it.live("CLI coordinates expired refreshes across separate processes", () =>
     const saved = JSON.parse(readFileSync(file, "utf8"));
     saved.expiresAt = 0;
     writeFileSync(file, JSON.stringify(saved));
-    const results = yield* Effect.all(
-      [
-        Effect.promise(() => run(["tags"])),
-        Effect.promise(() => run(["tags"])),
-      ],
-      { concurrency: "unbounded" }
-    );
+    const results = yield* Effect.all([run(["tags"]), run(["tags"])], {
+      concurrency: "unbounded",
+    });
     expect(results.map((result) => result.code)).toEqual([0, 0]);
     expect(refreshes).toBe(1);
     expect(JSON.parse(readFileSync(file, "utf8")).refreshToken).toBe(
@@ -740,13 +686,13 @@ it.live(
       expect((yield* login()).code).toBe(0);
       holdFirstApi = true;
       rejectRefreshReplay = true;
-      const first = run(["tags"]);
+      const first = yield* Effect.forkChild(run(["tags"]));
       yield* Effect.gen(function* () {
         yield* Effect.promise(() => apiStarted);
         const saved = JSON.parse(readFileSync(file, "utf8"));
         saved.expiresAt = 0;
         writeFileSync(file, JSON.stringify(saved));
-        expect((yield* Effect.promise(() => run(["tags"]))).code).toBe(0);
+        expect((yield* run(["tags"])).code).toBe(0);
       }).pipe(
         Effect.ensuring(
           Effect.sync(() => {
@@ -754,7 +700,7 @@ it.live(
           })
         )
       );
-      expect((yield* Effect.promise(() => first)).code).toBe(0);
+      expect((yield* Fiber.join(first)).code).toBe(0);
       expect(refreshes).toBe(1);
       expect(JSON.parse(readFileSync(file, "utf8")).refreshToken).toBe(
         "refresh-1"
@@ -968,6 +914,6 @@ it.live(
       );
       expect((yield* login()).code).toBe(0);
       expect(disconnects).toBe(0);
-      expect((yield* Effect.promise(() => run(["tags", "list"]))).code).toBe(0);
+      expect((yield* run(["tags", "list"])).code).toBe(0);
     })
 );

@@ -33,7 +33,7 @@ Use the lowest layer that can observe the behavior.
 | `apps/web` | `src/**/*.test.ts` (Bun with happy-dom, `--parallel`), beside the code. Use `src/__tests__` for route and wiring tests. Server route logic lives in plain functions (`src/lib/share/shareActionRoute.ts`, `src/server/`) that tests call. |
 | `packages/tests` | `src/**/*.e2e.ts` (e2e; each `e2e*.config.ts` names the directories it runs), `src/**/*.test.ts` (Bun) |
 | `apps/core-worker` | `src/**/*.test.ts` beside the code (the backend's in `src/backend`), `container/src`, `fetcher/src` and `mcp-app/src/__tests__` |
-| `apps/cli`, `packages/sdk` | `src/**` |
+| `apps/cli`, `packages/sdk` | `src/**`. The CLI's tests run commands inside the test process with `teakHere` (`apps/cli/src/test/teak.ts`), and start the built CLI with `startTeak` only for stdin, signals, prompts and commands that run side by side. |
 | `apps/raycast` | `src/__tests__/**` |
 | `apps/extension` | `__tests__/**` |
 | `packages/i18n` | `src/__tests__/**`. The catalog check is `scripts/repo/i18n-catalog.test.ts`. |

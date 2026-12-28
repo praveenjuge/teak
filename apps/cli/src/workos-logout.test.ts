@@ -3,8 +3,9 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { platform, tmpdir } from "node:os";
 import { join } from "node:path";
 import { runTest } from "@teak/effect-test";
-import { serve, spawn } from "bun";
+import { serve } from "bun";
 import { Effect } from "effect";
+import { startTeak } from "./test/teak";
 
 const directory = mkdtempSync(join(tmpdir(), "teak-connect-logout-"));
 mkdirSync(join(directory, "teak"));
@@ -81,6 +82,21 @@ const server = serve({
   },
 });
 afterAll(() => server.stop());
+const logout = (extraEnv: Record<string, string> = {}) =>
+  startTeak(
+    {
+      cwd: join(import.meta.dir, ".."),
+      env: {
+        PATH: `${directory}:${process.env.PATH}`,
+        XDG_CONFIG_HOME: directory,
+        TEAK_API_URL: server.url.origin,
+        TEAK_AUTH_URL: server.url.origin,
+        ...extraEnv,
+      },
+    },
+    ["logout"]
+  );
+
 test.each([204, 200, 302, 401, 503])(
   "WorkOS CLI disconnect requires confirmed 204 (%i)",
   (status) =>
@@ -104,33 +120,14 @@ test.each([204, 200, 302, 401, 503])(
         });
         writeFileSync(file, original, { mode: 0o600 });
         const before = disconnects;
-        const child = spawn(
-          [process.execPath, "run", "src/index.ts", "logout"],
-          {
-            cwd: new URL("..", import.meta.url).pathname,
-            env: {
-              ...process.env,
-              PATH: `${directory}:${process.env.PATH}`,
-              XDG_CONFIG_HOME: directory,
-              TEAK_API_URL: server.url.origin,
-              TEAK_AUTH_URL: server.url.origin,
-              TEAK_API_KEY: "unused-api-key",
-            },
-            stdout: "pipe",
-            stderr: "pipe",
-          }
-        );
-        const code = yield* Effect.promise(() => child.exited);
-        const output = yield* Effect.promise(() =>
-          new Response(child.stderr).text()
-        );
+        const run = yield* logout({ TEAK_API_KEY: "unused-api-key" });
         expect(disconnects - before).toBe(1);
         if (status === 204) {
-          expect(code).toBe(0);
+          expect(run.code).toBe(0);
           expect(readFileSync(file, "utf8")).toBe("");
         } else {
-          expect(code).not.toBe(0);
-          expect(output).toContain("credentials are still saved");
+          expect(run.code).not.toBe(0);
+          expect(run.stderr).toContain("credentials are still saved");
           expect(readFileSync(file, "utf8")).toBe(original);
         }
       })
@@ -165,24 +162,8 @@ test.each([204, 503])(
           { mode: 0o600 }
         );
         const before = refreshes;
-        const child = spawn(
-          [process.execPath, "run", "src/index.ts", "logout"],
-          {
-            cwd: new URL("..", import.meta.url).pathname,
-            env: {
-              ...process.env,
-              PATH: `${directory}:${process.env.PATH}`,
-              XDG_CONFIG_HOME: directory,
-              TEAK_API_URL: server.url.origin,
-              TEAK_AUTH_URL: server.url.origin,
-            },
-            stdout: "pipe",
-            stderr: "pipe",
-          }
-        );
-        expect(yield* Effect.promise(() => child.exited)).toBe(
-          status === 204 ? 0 : 1
-        );
+        const run = yield* logout();
+        expect(run.code).toBe(status === 204 ? 0 : 1);
         expect(refreshes - before).toBe(1);
         expect(
           status === 204
@@ -228,25 +209,11 @@ test.each([0, 1])(
             "\n",
           { mode: 0o700 }
         );
-        const run = Effect.fnUntraced(function* () {
-          const child = spawn(
-            [process.execPath, "run", "src/index.ts", "logout"],
-            {
-              cwd: new URL("..", import.meta.url).pathname,
-              env: {
-                ...process.env,
-                PATH: `${directory}:${process.env.PATH}`,
-                XDG_CONFIG_HOME: directory,
-                TEAK_API_URL: server.url.origin,
-                TEAK_AUTH_URL: server.url.origin,
-                TEAK_TEST_KEYCHAIN_FILE: stale,
-              },
-              stdout: "pipe",
-              stderr: "pipe",
-            }
+        const run = () =>
+          Effect.map(
+            logout({ TEAK_TEST_KEYCHAIN_FILE: stale }),
+            ({ code }) => code
           );
-          return yield* Effect.promise(() => child.exited);
-        });
         yield* Effect.gen(function* () {
           responseStatus = 401;
           refreshAllowed = true;
@@ -309,28 +276,12 @@ test.each([
         writeFileSync(file, original, { mode: 0o600 });
         const before = disconnects;
         yield* Effect.gen(function* () {
-          const child = spawn(
-            [process.execPath, "run", "src/index.ts", "logout"],
-            {
-              cwd: new URL("..", import.meta.url).pathname,
-              env: {
-                ...process.env,
-                PATH: `${directory}:${process.env.PATH}`,
-                XDG_CONFIG_HOME: directory,
-                TEAK_API_URL: server.url.origin,
-                TEAK_AUTH_URL: server.url.origin,
-              },
-              stdout: "pipe",
-              stderr: "pipe",
-            }
-          );
-          expect(yield* Effect.promise(() => child.exited)).toBe(clear ? 0 : 1);
+          const run = yield* logout();
+          expect(run.code).toBe(clear ? 0 : 1);
           expect(readFileSync(file, "utf8")).toBe(clear ? "" : original);
           expect(disconnects - before).toBe(1);
           if (clear) {
-            expect(
-              yield* Effect.promise(() => new Response(child.stderr).text())
-            ).toContain("other installations");
+            expect(run.stderr).toContain("other installations");
           }
         }).pipe(
           Effect.ensuring(
