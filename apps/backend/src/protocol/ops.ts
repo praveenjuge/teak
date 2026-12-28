@@ -25,7 +25,13 @@ export interface FilesCapabilities {
 }
 
 /** A Worker that doesn't know a mode answers INVALID_INPUT. */
-export const FILES_INSPECT_MODES = ["css", "pdf", "text", "zip"] as const;
+export const FILES_INSPECT_MODES = [
+  "css",
+  "office",
+  "pdf",
+  "text",
+  "zip",
+] as const;
 export type FilesInspectMode = (typeof FILES_INSPECT_MODES)[number];
 
 export const isFilesInspectMode = (value: unknown): value is FilesInspectMode =>

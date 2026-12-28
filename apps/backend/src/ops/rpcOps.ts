@@ -87,8 +87,9 @@ const inspectRequestFor = (
   mode: Exclude<FilesInspectParams["mode"], "pdf">,
   maxBytes: number
 ): InspectRequest => {
-  if (mode === "zip") {
-    return { formatId: optionalString(params, "formatId") ?? "", mode };
+  if (mode === "office" || mode === "zip") {
+    const formatId = optionalString(params, "formatId") ?? "";
+    return { formatId, maxBytes, mode };
   }
   return mode === "css"
     ? { maxBytes, mode }
@@ -113,7 +114,7 @@ const inspect: OpHandler<FilesInspectResult> = (params, { env }) =>
       return yield* pdfText(env, sourceKey, maxBytes);
     }
     return yield* inspection(
-      env.BUCKET,
+      env,
       yield* requiredString(params, "sourceKey"),
       inspectRequestFor(params, mode, maxBytes)
     );

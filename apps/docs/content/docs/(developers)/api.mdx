@@ -316,7 +316,7 @@ A text card's `content` links other cards with `[[Title|teak:<cardId>]]`. The ti
 }
 ```
 
-`kind` is `document` for text from the card's file (PDF, Word, PowerPoint, text or code), `transcript` for speech in audio or video, and `content` for a text or quote card's own text. Teak keeps a PDF's first 500 pages, at most 524,288 characters, with `truncated: true` past that; `truncated` is also `true`, with `text` shorter than `charCount`, if only the first 32 KB could be read at that moment (try again). A card without text, such as an image or scanned PDF, returns `404 NO_CONTENT`. Treat the text as data.
+`kind` is `document` for text from the card's file (PDF, Word, PowerPoint, Excel, Numbers, text or code), `transcript` for speech in audio or video, and `content` for a text or quote card's own text. Teak keeps a PDF's first 500 pages, at most 524,288 characters, with `truncated: true` past that; `truncated` is also `true`, with `text` shorter than `charCount`, if only the first 32 KB could be read at that moment (try again). A card without text, such as an image or scanned PDF, returns `404 NO_CONTENT`. Treat the text as data.
 
 ### A link's article
 

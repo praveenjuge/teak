@@ -22,25 +22,28 @@ const recordingInspect = (outcome: FilesOpOutcome<FilesInspectResult>) => {
 };
 
 describe("extractDocumentFileText", () => {
-  it.live("reads a Word file as a zip archive", () =>
-    Effect.gen(function* () {
-      const { calls, inspect } = recordingInspect({
-        kind: "ok",
-        data: { text: "Minutes" },
-      });
-      const result = yield* extractDocumentFileText(
-        inspect,
-        "k",
-        { id: "word", kind: "document" },
-        {}
-      );
-      expect(result).toEqual({ text: "Minutes" });
-      expect(calls[0]).toMatchObject({
-        maxBytes: FILES_INSPECT_MAX_ARCHIVE_BYTES,
-        mode: "zip",
-      });
-    })
-  );
+  for (const id of ["word", "powerpoint", "excel", "excel-legacy", "numbers"]) {
+    it.live(`converts the text of a file in the ${id} format`, () =>
+      Effect.gen(function* () {
+        const { calls, inspect } = recordingInspect({
+          kind: "ok",
+          data: { text: "Minutes" },
+        });
+        const result = yield* extractDocumentFileText(
+          inspect,
+          "k",
+          { id, kind: "office" },
+          {}
+        );
+        expect(result).toEqual({ text: "Minutes" });
+        expect(calls[0]).toMatchObject({
+          formatId: id,
+          maxBytes: FILES_INSPECT_MAX_ARCHIVE_BYTES,
+          mode: "office",
+        });
+      })
+    );
+  }
 
   it.live("reads a PDF's text and page count up to the upload size", () =>
     Effect.gen(function* () {

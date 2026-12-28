@@ -24,6 +24,11 @@ export interface WorkersAiBinding {
     args: Record<string, unknown>,
     options?: WorkersAiRunOptions
   ) => Promise<unknown>;
+  /** Missing on the local stack's fake. */
+  toMarkdown?: (
+    file: MarkdownDocument,
+    options?: ConversionRequestOptions
+  ) => Promise<ConversionResponse>;
 }
 
 export interface AiGatewayEnv {

@@ -25,7 +25,14 @@ export interface ExtractedDocumentText {
 }
 
 const TEXT_FORMAT_KINDS = ["markdown", "source", "text", "tokens"];
-const ARCHIVE_FORMAT_IDS = ["word", "powerpoint"];
+/** What Workers AI reads (storage/officeText.ts); older ones have no text. */
+const OFFICE_FORMAT_IDS = [
+  "excel",
+  "excel-legacy",
+  "numbers",
+  "powerpoint",
+  "word",
+];
 
 /**
  * A document's text, with the PDF's page count when it reported one. Empty
@@ -40,16 +47,16 @@ export const extractDocumentFileText = <E>(
   card: { fileMetadata?: { kind?: string } | null }
 ): Effect.Effect<ExtractedDocumentText, E> =>
   Effect.gen(function* () {
-    const archive = ARCHIVE_FORMAT_IDS.includes(format.id);
+    const office = OFFICE_FORMAT_IDS.includes(format.id);
     const pdf = format.kind === "pdf";
     const text = TEXT_FORMAT_KINDS.includes(format.kind);
-    if (!(archive || pdf || text)) {
+    if (!(office || pdf || text)) {
       return { text: "" };
     }
     let mode: FilesInspectMode = "text";
     let maxBytes = FILES_INSPECT_MAX_SOURCE_BYTES;
-    if (archive) {
-      mode = "zip";
+    if (office) {
+      mode = "office";
       maxBytes = FILES_INSPECT_MAX_ARCHIVE_BYTES;
     } else if (pdf) {
       mode = "pdf";

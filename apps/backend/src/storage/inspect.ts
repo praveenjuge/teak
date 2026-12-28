@@ -3,27 +3,18 @@ import { Effect } from "effect";
 import { OpFailure } from "../ops/opFailure";
 import { FILES_EXTRACTED_TEXT_MAX_BYTES } from "../protocol";
 import { FilesBucket, R2ReadFailed } from "../services";
-import { type ZipError, zipDirectory, zipEntry, zipRange } from "./zip";
+import { type OfficeTextEnv, officeText } from "./officeText";
+import { type ZipError, zipDirectory, zipRange } from "./zip";
 
 export const MAX_PDF_TEXT_PAGES = FILES_PDF_TEXT_MAX_PAGES;
 export const MAX_ARCHIVE_ENTRIES = 10_000;
-const MAX_ARCHIVE_ENTRY_BYTES = 512 * 1024;
 const PPTX_SLIDE_REGEX = /^ppt\/slides\/slide\d+\.xml$/iu;
-const DOCX_TEXT_PATH = "word/document.xml";
-const XML_ENTITY_REGEX = /&(amp|apos|gt|lt|quot|#39);/gu;
-const XML_ENTITIES: Record<string, string> = {
-  "&#39;": "'",
-  "&amp;": "&",
-  "&apos;": "'",
-  "&gt;": ">",
-  "&lt;": "<",
-  "&quot;": '"',
-};
 const CSS_COLOR_VARIABLE_REGEX =
   /--[a-z0-9_-]+\s*:\s*(?:#[0-9a-f]{3,8}\b|(?:rgb|hsl|oklab|oklch|lab|lch|color)\([^;]+\))/giu;
 
 export type InspectRequest =
-  | { formatId: string; mode: "zip" }
+  | { formatId: string; maxBytes: number; mode: "office" }
+  | { formatId: string; maxBytes: number; mode: "zip" }
   | { maxBytes: number; mode: "css" }
   | { maxBytes: number; mode: "text"; rtf: boolean };
 
@@ -32,23 +23,15 @@ export interface InspectResult {
   text?: string;
 }
 
+const countWords = (text: string): number =>
+  Array.from(text.matchAll(/[\p{L}\p{N}]+(?:['’-][\p{L}\p{N}]+)*/gu)).length;
+
 export const textFacts = (text: string): Record<string, number> => ({
   characterCount: text.length,
   headingCount: Array.from(text.matchAll(/^\s{0,3}#{1,6}\s+/gmu)).length,
   lineCount: text.length === 0 ? 0 : text.split(/\r?\n/u).length,
-  wordCount: Array.from(text.matchAll(/[\p{L}\p{N}]+(?:['’-][\p{L}\p{N}]+)*/gu))
-    .length,
+  wordCount: countWords(text),
 });
-
-// Word and PowerPoint split one word across runs (a spell-check mark, a bold
-// letter), so only paragraph ends and breaks separate text.
-const decodeXmlText = (value: string): string =>
-  value
-    .replace(/<\/[wa]:p>|<[wa]:(?:br|cr|tab)\b[^>]*>/gu, " ")
-    .replace(/<[^>]+>/gu, "")
-    .replace(XML_ENTITY_REGEX, (entity) => XML_ENTITIES[entity] ?? entity)
-    .replace(/\s+/gu, " ")
-    .trim();
 
 export const extractRtfText = (value: string): string =>
   value
@@ -82,36 +65,18 @@ const boundedRead = (
     return yield* zipRange(bucket, key, 0, maxBytes);
   });
 
-export interface ZipInspection {
-  facts: {
-    archiveDirectoryCount: number;
-    archiveFileCount: number;
-    compressedBytes: number;
-    inspectedEntryCount: number;
-    slideCount?: number;
-    uncompressedBytes: number;
-    wordCount?: number;
-  };
-  text: string;
-}
-
-export const zipInspection = Effect.fn("zipInspection")(function* (
+/** How many files, folders and slides an archive holds, from its directory. */
+export const zipFacts = Effect.fn("zipFacts")(function* (
   bucket: R2Bucket,
   key: string,
   formatId: string
-): Effect.fn.Return<ZipInspection, ZipError> {
-  const directory = yield* zipDirectory(bucket, key);
-  const entries = directory.entries;
-
+): Effect.fn.Return<Record<string, number>, ZipError> {
+  const { entries } = yield* zipDirectory(bucket, key);
   let archiveDirectoryCount = 0;
   let archiveFileCount = 0;
   let slideCount = 0;
   let compressedBytes = 0;
   let uncompressedBytes = 0;
-  let textBytes = 0;
-  const textParts: string[] = [];
-  const decoder = new TextDecoder();
-
   for (const entry of entries.slice(0, MAX_ARCHIVE_ENTRIES)) {
     compressedBytes += entry.compressedSize;
     uncompressedBytes += entry.uncompressedSize;
@@ -120,71 +85,47 @@ export const zipInspection = Effect.fn("zipInspection")(function* (
     } else {
       archiveFileCount += 1;
     }
-
-    if (formatId === "powerpoint" && PPTX_SLIDE_REGEX.test(entry.name)) {
+    if (PPTX_SLIDE_REGEX.test(entry.name)) {
       slideCount += 1;
     }
-
-    const shouldReadText =
-      formatId === "word"
-        ? entry.name === DOCX_TEXT_PATH
-        : formatId === "powerpoint" && PPTX_SLIDE_REGEX.test(entry.name);
-
-    if (
-      !shouldReadText ||
-      textBytes >= FILES_EXTRACTED_TEXT_MAX_BYTES ||
-      entry.uncompressedSize > MAX_ARCHIVE_ENTRY_BYTES
-    ) {
-      continue;
-    }
-
-    // An entry that can't be read adds no text; the rest still count.
-    const entryBytes = yield* zipEntry(
-      bucket,
-      key,
-      directory,
-      entry,
-      MAX_ARCHIVE_ENTRY_BYTES
-    ).pipe(Effect.catch(() => Effect.succeed(null)));
-    if (!entryBytes) {
-      continue;
-    }
-    textBytes += entryBytes.byteLength;
-    if (textBytes <= FILES_EXTRACTED_TEXT_MAX_BYTES) {
-      const decoded = decodeXmlText(decoder.decode(entryBytes));
-      if (decoded) {
-        textParts.push(decoded);
-      }
-    }
   }
-
-  const text = textParts.join("\n").trim();
   return {
-    facts: {
-      archiveDirectoryCount,
-      archiveFileCount,
-      compressedBytes,
-      inspectedEntryCount: entries.length,
-      ...(formatId === "powerpoint" ? { slideCount } : {}),
-      ...(text ? { wordCount: textFacts(text).wordCount } : {}),
-      uncompressedBytes,
-    },
-    text,
+    archiveDirectoryCount,
+    archiveFileCount,
+    compressedBytes,
+    inspectedEntryCount: entries.length,
+    ...(formatId === "powerpoint" ? { slideCount } : {}),
+    uncompressedBytes,
   };
 });
 
 export type InspectError = OpFailure | R2ReadFailed;
 
 export const inspection = (
-  bucket: R2Bucket,
+  env: OfficeTextEnv,
   key: string,
   request: InspectRequest
 ): Effect.Effect<InspectResult, InspectError> =>
   Effect.gen(function* () {
-    if (request.mode === "zip") {
-      return yield* zipInspection(bucket, key, request.formatId);
+    if (request.mode === "office") {
+      return {
+        text: yield* officeText(env, key, request.formatId, request.maxBytes),
+      };
     }
-    const bytes = yield* boundedRead(bucket, key, request.maxBytes);
+    if (request.mode === "zip") {
+      const facts = yield* zipFacts(env.BUCKET, key, request.formatId);
+      // A count is worth no retry, so a failed conversion only leaves it out.
+      const text = yield* officeText(
+        env,
+        key,
+        request.formatId,
+        request.maxBytes
+      ).pipe(Effect.orElseSucceed(() => ""));
+      return {
+        facts: { ...facts, ...(text && { wordCount: countWords(text) }) },
+      };
+    }
+    const bytes = yield* boundedRead(env.BUCKET, key, request.maxBytes);
     if (!bytes) {
       return yield* new OpFailure("source_not_found");
     }
