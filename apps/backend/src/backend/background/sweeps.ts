@@ -14,6 +14,7 @@ import { reportBackgroundError } from "../../telemetry";
 import type { BackgroundEnv as WorkerBackgroundEnv } from "../../workflows/runtime";
 import type { Env } from "../env";
 import { BACKUP_TASK } from "../vault/backup";
+import { runRestoreDrill } from "../vault/restoreDrill";
 import { workosEvents } from "../workos/client";
 import {
   type AuthFailure,
@@ -44,6 +45,7 @@ const HOURLY_45 = schedule("hourly-45", "45 * * * *");
 const EVERY_6H = schedule("every-6h", "0 1,7,13,19 * * *");
 const DAILY_01 = schedule("daily-01", "0 1 * * *");
 const MONDAY_01 = schedule("monday-01", "0 1 * * 1");
+const MONDAY_09 = schedule("monday-09", "0 9 * * 1");
 
 export const VAULT_SWEEP_SCHEDULE: Record<string, JobSchedule> = {
   // First: its runs do the AI steps too, so the AI backfill skips those cards.
@@ -359,6 +361,11 @@ export const CRON_JOBS: readonly CronJob[] = [
           )
         )
       ),
+  },
+  {
+    name: "restore-practice",
+    schedule: MONDAY_09,
+    run: (env) => runRestoreDrill(env),
   },
   {
     name: "workos-auth-failures",

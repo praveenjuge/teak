@@ -156,6 +156,16 @@ Run these from `apps/backend` with Wrangler's login, or with `cf`.
    bunx wrangler r2 bucket lifecycle list teak-vault-backups
    ```
 
+### Check that restores work
+
+Every Monday at 09:00 UTC the `restore-practice` cron
+(`apps/backend/src/backend/vault/restoreDrill.ts`) fills a vault that belongs to
+nobody with sample cards, damages it, and restores it from a backup and then
+with PITR. It logs `[restore practice] every row came back`, with `toMoment` true
+when PITR ran. A row that is missing or changed logs `[cron] failed` with the
+task `restore-practice` and is reported as an error: fix that before you need a
+restore.
+
 ### Restore one account
 
 A restore replaces the account's whole vault. Only restore with Praveen's OK,

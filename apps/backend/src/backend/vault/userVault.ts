@@ -59,6 +59,11 @@ import {
   noteSignOut,
   signOutOf,
 } from "./liveSessions";
+import {
+  type DrillStep,
+  practiseRestore,
+  type VaultRows,
+} from "./restoreDrill";
 import * as vault from "./vaultPrograms";
 import {
   VaultEnv,
@@ -424,6 +429,11 @@ export class UserVault extends DurableObject<Env> {
 
   restoreRefusal(): string | null {
     return this.runSync(vault.restoreRefusal);
+  }
+
+  /** A step of the weekly restore practice, in the vault it uses. */
+  practiseRestore(step: DrillStep): Promise<VaultRows> {
+    return this.run(practiseRestore(step));
   }
 
   bookmark(at?: number): Promise<string> {
