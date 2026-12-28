@@ -1332,7 +1332,7 @@ extension V1Wire {
 }
 
 extension V1Wire {
-    /// document: text extracted from the card's file (PDF, Word, PowerPoint, text or code). transcript: the speech in its audio or video. content: a text or quote card's written text. article: a link's article from its saved copy, as Markdown whose images are signed URLs valid for 7 days; the default for a link that has one.
+    /// document: text extracted from the card's file (PDF, Word, PowerPoint, Excel, Numbers, text or code). transcript: the speech in its audio or video. content: a text or quote card's written text. article: a link's article from its saved copy, as Markdown whose images are signed URLs valid for 7 days; the default for a link that has one.
     public enum CardContentKind: RawRepresentable, Codable, Sendable, Hashable {
         case document
         case transcript
@@ -2997,7 +2997,7 @@ extension V1Wire.GetBillingAnswer {
 extension V1Wire {
     public struct GetCardContentAnswer: Codable, Sendable, Hashable {
         public var cardId: String
-        /// document: text extracted from the card's file (PDF, Word, PowerPoint, text or code). transcript: the speech in its audio or video. content: a text or quote card's written text. article: a link's article from its saved copy, as Markdown whose images are signed URLs valid for 7 days; the default for a link that has one.
+        /// document: text extracted from the card's file (PDF, Word, PowerPoint, Excel, Numbers, text or code). transcript: the speech in its audio or video. content: a text or quote card's written text. article: a link's article from its saved copy, as Markdown whose images are signed URLs valid for 7 days; the default for a link that has one.
         public var kind: V1Wire.CardContentKind
         public var text: String
         public var charCount: Double

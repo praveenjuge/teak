@@ -1069,7 +1069,7 @@ object V1Wire {
     )
 
     /**
-     * document: text extracted from the card's file (PDF, Word, PowerPoint, text or code). transcript: the speech in its audio or video. content: a text or quote card's written text. article: a link's article from its saved copy, as Markdown whose images are signed URLs valid for 7 days; the default for a link that has one.
+     * document: text extracted from the card's file (PDF, Word, PowerPoint, Excel, Numbers, text or code). transcript: the speech in its audio or video. content: a text or quote card's written text. article: a link's article from its saved copy, as Markdown whose images are signed URLs valid for 7 days; the default for a link that has one.
      */
     @Serializable(with = V1Wire.CardContentKind.Serializer::class)
     enum class CardContentKind(val value: String) {
@@ -2150,7 +2150,7 @@ object V1Wire {
     data class GetCardContentAnswer(
         val cardId: String,
         /**
-         * document: text extracted from the card's file (PDF, Word, PowerPoint, text or code). transcript: the speech in its audio or video. content: a text or quote card's written text. article: a link's article from its saved copy, as Markdown whose images are signed URLs valid for 7 days; the default for a link that has one.
+         * document: text extracted from the card's file (PDF, Word, PowerPoint, Excel, Numbers, text or code). transcript: the speech in its audio or video. content: a text or quote card's written text. article: a link's article from its saved copy, as Markdown whose images are signed URLs valid for 7 days; the default for a link that has one.
          */
         val kind: V1Wire.CardContentKind,
         val text: String,

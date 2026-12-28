@@ -1103,7 +1103,7 @@ export const CardText = Schema.Struct({
     "article",
   ]).annotate({
     description:
-      "document: text extracted from the card's file (PDF, Word, PowerPoint, text or code). transcript: the speech in its audio or video. content: a text or quote card's written text. article: a link's article from its saved copy, as Markdown whose images are signed URLs valid for 7 days; the default for a link that has one.",
+      "document: text extracted from the card's file (PDF, Word, PowerPoint, Excel, Numbers, text or code). transcript: the speech in its audio or video. content: a text or quote card's written text. article: a link's article from its saved copy, as Markdown whose images are signed URLs valid for 7 days; the default for a link that has one.",
   }),
   text: Schema.String,
   charCount: Schema.Finite.annotate({
