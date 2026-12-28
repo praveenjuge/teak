@@ -1,6 +1,7 @@
 import { afterEach, describe, expect } from "bun:test";
 import { it } from "@teak/effect-test";
 import { Deferred, Effect, Exit, Fiber } from "effect";
+import { until } from "../test/effects";
 import { dispatchItems, parseDispatchItems } from "./dispatch";
 
 const VAULT = { vault: "teak_user_1" };
@@ -132,7 +133,7 @@ describe("dispatchItems analytics events", () => {
           VAULT
         )
       );
-      yield* Effect.sleep("20 millis");
+      yield* until(() => cards.created.length > 0);
       expect(cards.created.map(({ id }) => id)).toEqual(["card-abc-1"]);
 
       yield* Deferred.succeed(answered, undefined);
@@ -156,8 +157,12 @@ describe("dispatchItems analytics events", () => {
             })
           )
         )) as unknown as typeof fetch;
+      let tried = false;
       const broken = {
-        createBatch: () => Promise.resolve(undefined),
+        createBatch: () => {
+          tried = true;
+          return Promise.resolve(undefined);
+        },
       } as unknown as Workflow;
       const sending = yield* Effect.forkChild(
         Effect.exit(
@@ -176,7 +181,7 @@ describe("dispatchItems analytics events", () => {
           )
         )
       );
-      yield* Effect.sleep("20 millis");
+      yield* until(() => tried);
       expect(sending.pollUnsafe()).toBeUndefined();
       yield* Deferred.succeed(answered, undefined);
       expect(Exit.isFailure(yield* Fiber.join(sending))).toBe(true);

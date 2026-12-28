@@ -15,7 +15,7 @@ import {
   testEnv,
   textMetadataAnswer,
 } from "../../test/cardProcessingKit";
-import { failureText } from "../../test/effects";
+import { failureText, until } from "../../test/effects";
 import { createFakeStep } from "../../test/fakeStep";
 import { TEST_VAULT } from "../../test/fakeVault";
 import { opError } from "../../test/opsHarness";
@@ -223,7 +223,7 @@ describe("card processing", () => {
         );
 
         const running = yield* Effect.forkChild(Effect.promise(() => run()));
-        yield* Effect.sleep("200 millis");
+        yield* until(() => reported(backend).length > 0);
         expect(card.aiTags).toEqual(["type"]);
         expect(reported(backend)).toEqual(["complete"]);
         expect(sent).toEqual([
