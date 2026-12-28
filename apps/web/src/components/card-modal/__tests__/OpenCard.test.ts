@@ -708,7 +708,7 @@ it.effect("a PDF in the panel has no tools of the browser's", () =>
       }),
     });
     expect(dialog()?.querySelector("iframe")?.getAttribute("src")).toBe(
-      `${fileUrl}#toolbar=0`
+      `${fileUrl}#toolbar=0&view=FitH`
     );
   })
 );

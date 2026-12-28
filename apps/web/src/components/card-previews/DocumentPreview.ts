@@ -156,9 +156,10 @@ export const DocumentPreview = Html.component({
     });
     if (format?.preview === "pdf" && fileUrl) {
       // The viewer's tools don't fit the panel: they'd be cut off, or leave the
-      // page half its width. The viewer reads the address only as it loads, so
-      // the key changes too.
-      const url = layout === "panel" ? `${fileUrl}#toolbar=0` : fileUrl;
+      // page half its width. FitH makes a small page as wide as the panel too.
+      // The viewer reads the address only as it loads, so the key changes too.
+      const url =
+        layout === "panel" ? `${fileUrl}#toolbar=0&view=FitH` : fileUrl;
       return h.div.class("no-box").children(
         Pdf(h, {
           key: url,
