@@ -4129,11 +4129,28 @@ object V1Wire {
          */
         val removeColors: List<String>? = null,
         /**
+         * Text cards only. Tasks (`- [ ] …`) to tick or untick, in order, leaving the rest of the note as it is. A ticked task moves below the open ones in its list, as in Teak's apps. A task that is that way already is left alone; one the note doesn't have fails with 400. They apply after `content`.
+         */
+        val tasks: List<V1Wire.UpdateCardRequest.Task>? = null,
+        /**
          * Replaces the card's own tags.
          */
         val tags: List<String>? = null,
         val url: String? = null,
-    )
+    ) {
+        @Serializable
+        data class Task(
+            /**
+             * True ticks the task; false unticks it.
+             */
+            val checked: Boolean,
+            val line: Long? = null,
+            /**
+             * The task's text after its checkbox, as Markdown or as plain words. The first 200 characters are compared.
+             */
+            val text: String,
+        )
+    }
 
     @Serializable
     data class UpdateMeAnswer(

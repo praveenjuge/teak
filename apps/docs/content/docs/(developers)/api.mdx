@@ -94,12 +94,14 @@ When a save is just a link (`url`, or `content` that is only the link) and a car
 
 ## Edit a card
 
-`PATCH /v1/cards/:cardId` takes `content`, `notes`, `tags`, `url`, `metadataTitle`, `removeAiTags`, `addColors`, `removeColors`, `isArchived` or `folderIds`, and returns the updated card with its `processingStatus`. Every field is checked first, so an invalid one leaves the card unchanged and the error names it.
+`PATCH /v1/cards/:cardId` takes `content`, `notes`, `tags`, `url`, `metadataTitle`, `removeAiTags`, `addColors`, `removeColors`, `tasks`, `isArchived` or `folderIds`, and returns the updated card with its `processingStatus`. Every field is checked first, so an invalid one leaves the card unchanged and the error names it.
 
 - `metadataTitle` works for every card type, trimmed to 512 characters; `null` or blank clears it. Processing never overwrites a title you edited.
 - Changing `content` or `url` processes the card again, at most once a minute per card; edits within the minute save at once, and one more run follows.
 - A link with [highlights](#highlights) can't change its `url` (`409 CONFLICT`) until they're removed.
 - `tags` replaces your own tags (up to 64 characters each). `removeAiTags` drops tags Teak added, matched ignoring case, such as `{ "removeAiTags": ["inspiration"] }`.
+
+`tasks` ticks or unticks a note's checklist items without sending the whole note: `{ "tasks": [{ "text": "Oat milk", "checked": true }] }`, up to 100, in order. `text` is the item's words after its checkbox; `line` (from 0) tells apart items with the same text. A ticked item moves below the open ones in its list. An item the note doesn't have fails with `400 INVALID_INPUT`, and a card that isn't a note with `400 TYPE_MISMATCH`. The card isn't processed again.
 
 A palette's colors change with `addColors` and `removeColors`, each 1 to 12 hex codes (`#FF5500` or `f50`). Colors are saved as `#RRGGBB`; an eight-digit `#RRGGBBAA` keeps its alpha but counts as its RGB color in `removeColors`. Removes apply first, so one request can swap a color; a duplicate add is skipped and unknown colors are ignored. Past 1 to 12 colors, or on a card that isn't a palette, the request fails with `400`. Each of a card's `colors` has a `hex`, and a `name` when it has a common one.
 

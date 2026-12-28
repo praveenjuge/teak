@@ -38,7 +38,7 @@ describe("card tool argument errors", () => {
       expect(
         yield* errorText("teak_v1_update_card", { cardId: "card_1" })
       ).toBe(
-        "Send at least one of `content`, `url`, `notes`, `tags`, `metadataTitle`, `removeAiTags`, `addColors`, `removeColors`"
+        "Send at least one of `content`, `url`, `notes`, `tags`, `metadataTitle`, `removeAiTags`, `addColors`, `removeColors`, `tasks`"
       );
     })
   );

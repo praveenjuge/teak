@@ -266,6 +266,8 @@ exports[`the command surface stays as published 1`] = `
             "--tags <tags>",
             "--add-color <hex>",
             "--remove-color <hex>",
+            "--check <task>",
+            "--uncheck <task>",
           ],
         },
         {

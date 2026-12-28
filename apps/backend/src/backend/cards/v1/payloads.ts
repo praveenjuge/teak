@@ -17,6 +17,7 @@ import {
   CARD_TAG_ERROR_MESSAGES,
   MAX_TAG_NAME_LENGTH,
 } from "@teak/shared/cards/tags";
+import type { TaskEdit } from "@teak/shared/text/taskLists";
 import { extractPaletteColors } from "@teak/shared/utils/colorUtils";
 import { isSafeExternalUrl } from "@teak/shared/utils/safeUrl";
 
@@ -282,6 +283,7 @@ export interface PatchCardPayload {
   removeAiTags?: string[];
   removeColors?: string[];
   tags?: string[];
+  tasks?: readonly TaskEdit[];
   url?: string;
 }
 
@@ -321,6 +323,9 @@ export const patchCardPayload = (
   }
   if (source.removeColors !== undefined) {
     next.removeColors = parsePaletteColorList(source.removeColors);
+  }
+  if (source.tasks !== undefined) {
+    next.tasks = source.tasks;
   }
   if (source.isArchived !== undefined) {
     next.isArchived = source.isArchived;

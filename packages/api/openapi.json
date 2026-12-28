@@ -4465,6 +4465,35 @@
             "minItems": 1,
             "maxItems": 12
           },
+          "tasks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "checked": {
+                  "type": "boolean",
+                  "description": "True ticks the task; false unticks it."
+                },
+                "line": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "The line the task is on, counted from 0, to tell apart tasks with the same text. When it has moved, the nearest task with that text is used."
+                },
+                "text": {
+                  "type": "string",
+                  "description": "The task's text after its checkbox, as Markdown or as plain words. The first 200 characters are compared."
+                }
+              },
+              "required": [
+                "checked",
+                "text"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Text cards only. Tasks (`- [ ] …`) to tick or untick, in order, leaving the rest of the note as it is. A ticked task moves below the open ones in its list, as in Teak's apps. A task that is that way already is left alone; one the note doesn't have fails with 400. They apply after `content`.",
+            "minItems": 1,
+            "maxItems": 100
+          },
           "tags": {
             "type": "array",
             "items": {

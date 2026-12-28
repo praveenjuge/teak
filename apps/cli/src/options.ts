@@ -130,6 +130,10 @@ export const parsePaletteColor = (value: string): Parsed<string> => {
     : refuse(message("options.paletteColor.invalid"));
 };
 
+/** A task of a note, by its text as typed. */
+export const parseTaskText = (value: string): Parsed<string> =>
+  Result.succeed(value);
+
 const listed = (values: readonly string[]) =>
   new Intl.ListFormat(htmlLang(cliLocale()), { type: "disjunction" }).format(
     values

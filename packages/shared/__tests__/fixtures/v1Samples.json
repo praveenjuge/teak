@@ -1151,38 +1151,34 @@
   "bodies": [
    {
     "sent": {
-     "isArchived": false
-    },
-    "kept": {
-     "isArchived": false
-    }
-   },
-   {
-    "sent": {
-     "metadataTitle": "�",
-     "folderIds": [],
-     "notes": ""
-    },
-    "kept": {
-     "metadataTitle": "�",
-     "folderIds": [],
-     "notes": ""
-    }
-   },
-   {
-    "sent": {
-     "addColors": [
-      "=",
+     "removeAiTags": [
+      "",
       "/:S",
       ""
      ]
     },
     "kept": {
-     "addColors": [
-      "=",
+     "removeAiTags": [
+      "",
       "/:S",
       ""
      ]
+    }
+   },
+   {
+    "sent": {
+     "content": "\u0000"
+    },
+    "kept": {
+     "content": "\u0000"
+    }
+   },
+   {
+    "sent": {
+     "isArchived": false
+    },
+    "kept": {
+     "isArchived": false
     }
    }
   ]

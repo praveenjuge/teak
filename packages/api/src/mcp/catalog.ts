@@ -468,7 +468,7 @@ export const TEAK_TOOLS = [
     name: "teak_v1_update_card",
     title: "Update card",
     description:
-      "Update an existing card. tags replaces the card's own tags; removeAiTags drops tags Teak added. On a palette card, addColors and removeColors change its colors (hex codes such as #FF5500); removes apply first.",
+      "Update an existing card. tags replaces the card's own tags; removeAiTags drops tags Teak added. On a palette card, addColors and removeColors change its colors (hex codes such as #FF5500); removes apply first. On a note, tasks ticks or unticks checklist items without sending the whole content.",
     annotations: IDEMPOTENT_DESTRUCTIVE,
     schema: updateCardSchema,
     call: ({ cardId, ...body }) => ({

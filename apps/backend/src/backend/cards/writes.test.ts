@@ -355,6 +355,70 @@ describe("bulk actions", () => {
   );
 });
 
+describe("a note's tasks", () => {
+  const note = "Groceries\n\n- [ ] Milk\n- [ ] Eggs";
+
+  it.live(
+    "ticks one, moves it below the open ones and works nothing out again",
+    () =>
+      Effect.gen(function* () {
+        const id = yield* create({ cardType: "text", content: note });
+        const before = card(id);
+        const answer = yield* edit(id, {
+          tasks: [{ checked: true, line: 2, text: "Milk" }],
+        });
+        expect(answer.status).toBe(200);
+        const content = "Groceries\n\n- [ ] Eggs\n- [x] Milk";
+        expect(answer.body.content).toBe(content);
+        expect(card(id)).toMatchObject({
+          content,
+          processingRev: before?.processingRev,
+          processingStatus: before?.processingStatus,
+        });
+        expect(runs(id)).toHaveLength(1);
+      })
+  );
+
+  it.live(
+    "ticks the right one after its line moved, and unticks it again",
+    () =>
+      Effect.gen(function* () {
+        const id = yield* create({ cardType: "text", content: note });
+        const tick = (checked: boolean, text: string) =>
+          edit(id, { tasks: [{ checked, line: 2, text }] });
+        yield* tick(true, "Milk");
+        yield* tick(true, "Eggs");
+        expect(card(id)?.content).toBe("Groceries\n\n- [x] Eggs\n- [x] Milk");
+        yield* tick(false, "Milk");
+        expect(card(id)?.content).toBe("Groceries\n\n- [ ] Milk\n- [x] Eggs");
+      })
+  );
+
+  it.live(
+    "refuses a task the note doesn't have, and a card without tasks",
+    () =>
+      Effect.gen(function* () {
+        const id = yield* create({ cardType: "text", content: note });
+        const tasks = [
+          { checked: true, text: "Milk" },
+          { checked: true, text: "Bread" },
+        ];
+        expect(yield* edit(id, { tasks })).toMatchObject({
+          status: 400,
+          body: { code: "INVALID_INPUT" },
+        });
+        expect(card(id)?.content).toBe(note);
+        const quote = yield* create({
+          cardType: "quote",
+          content: "- [ ] Milk",
+        });
+        expect(
+          yield* edit(quote, { tasks: [{ checked: true, text: "Milk" }] })
+        ).toMatchObject({ status: 400, body: { code: "TYPE_MISMATCH" } });
+      })
+  );
+});
+
 describe("a palette's colors", () => {
   it.live("a color saved with alpha goes by its RGB and comes back whole", () =>
     Effect.gen(function* () {

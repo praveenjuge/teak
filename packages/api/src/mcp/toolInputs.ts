@@ -334,6 +334,7 @@ export const UPDATE_CARD_FIELDS = [
   "removeAiTags",
   "addColors",
   "removeColors",
+  "tasks",
 ] as const;
 export const updateCardSchema = Schema.Struct({
   cardId: idSchema,
@@ -359,6 +360,20 @@ export const updateCardSchema = Schema.Struct({
     described(
       paletteColorsSchema,
       "Palette cards only: hex codes to remove. A palette keeps at least one color."
+    )
+  ),
+  tasks: Schema.optionalKey(
+    described(
+      Schema.Array(
+        Schema.Struct({
+          checked: Schema.Boolean,
+          line: Schema.optionalKey(Schema.Int),
+          text: nonEmptyString,
+        })
+      ).check(
+        Schema.isMinLength(1, { message: "must name at least one task" })
+      ),
+      "Text cards only: checklist items to tick (checked: true) or untick, by their text. line (from 0) tells apart items with the same text."
     )
   ),
 }).check(

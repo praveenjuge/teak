@@ -489,7 +489,7 @@ describe("POST /mcp", () => {
       ).toEqual([
         "INVALID_INPUT: Send `content`, `url` or `fileKey`",
         "INVALID_INPUT: `fileName` is required with `fileKey`; `mimeType` is required with `fileKey`",
-        "INVALID_INPUT: Send at least one of `content`, `url`, `notes`, `tags`, `metadataTitle`, `removeAiTags`, `addColors`, `removeColors`",
+        "INVALID_INPUT: Send at least one of `content`, `url`, `notes`, `tags`, `metadataTitle`, `removeAiTags`, `addColors`, `removeColors`, `tasks`",
       ]);
     })
   );

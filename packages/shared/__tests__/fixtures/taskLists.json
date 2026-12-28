@@ -1,5 +1,5 @@
 {
-  "$comment": "Ticking a task in a note. `order`: where the items of one list go once item `index` is toggled to the state `checked` lists (sortedTaskOrder in apps/web/src/components/text-editor/taskListSort.ts, TaskLists.sortedOrder on Apple and Android). `toggle`: the note after tapping the task on `line` (0-based), or null when that line isn't a task the apps show; the web's editor does this on its document, Apple and Android on the Markdown (TaskLists.toggle).",
+  "$comment": "Ticking a task in a note. `order`: where the items of one list go once item `index` is toggled to the state `checked` lists (sortedTaskOrder in packages/shared/text/taskLists.ts, TaskLists.sortedOrder on Apple and Android). `toggle`: the note after tapping the task on `line` (0-based), or null when that line isn't a task the apps show; the web's editor does this on its document, everything else on the Markdown (withTask in packages/shared/taskLists.ts, TaskLists.toggle on Apple and Android).",
   "order": [
     {
       "checked": [false, false, false],

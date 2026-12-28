@@ -478,6 +478,8 @@
     "replacesTheCardSOwn": "remplace les tags propres à la fiche",
     "addAColorToA": "ajoute une couleur à une fiche palette ; répétable",
     "removeAColorFromA": "retire une couleur d’une fiche palette (avant tout --add-color) ; répétable",
+    "tickATaskInA": "coche une tâche d’une note, d’après son texte ; répétable",
+    "untickATaskInA": "décoche une tâche d’une note, d’après son texte ; répétable",
     "changeACardSContent": "Modifie le contenu, le titre, les notes, le lien, les tags ou les couleurs de palette d’une fiche",
     "listFavoriteCards": "Liste les fiches favorites",
     "everyPinnedCardSId": "l’id de chaque fiche épinglée, de la première à la dernière",

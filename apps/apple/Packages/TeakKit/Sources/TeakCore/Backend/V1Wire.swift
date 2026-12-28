@@ -5723,11 +5723,13 @@ extension V1Wire {
         public var addColors: [String]?
         /// Palette cards only. Hex codes to remove; every copy of each goes, and colors the palette doesn't have are ignored. A palette keeps at least one color. Removes apply before addColors, so one request can swap a color.
         public var removeColors: [String]?
+        /// Text cards only. Tasks (`- [ ] …`) to tick or untick, in order, leaving the rest of the note as it is. A ticked task moves below the open ones in its list, as in Teak's apps. A task that is that way already is left alone; one the note doesn't have fails with 400. They apply after `content`.
+        public var tasks: [V1Wire.UpdateCardRequest.Task]?
         /// Replaces the card's own tags.
         public var tags: [String]?
         public var url: String?
 
-        public init(content: String? = nil, metadataTitle: V1Wire.Clearable<String>? = nil, isArchived: Bool? = nil, folderIds: [String]? = nil, notes: V1Wire.Clearable<String>? = nil, removeAiTags: [String]? = nil, addColors: [String]? = nil, removeColors: [String]? = nil, tags: [String]? = nil, url: String? = nil) {
+        public init(content: String? = nil, metadataTitle: V1Wire.Clearable<String>? = nil, isArchived: Bool? = nil, folderIds: [String]? = nil, notes: V1Wire.Clearable<String>? = nil, removeAiTags: [String]? = nil, addColors: [String]? = nil, removeColors: [String]? = nil, tasks: [V1Wire.UpdateCardRequest.Task]? = nil, tags: [String]? = nil, url: String? = nil) {
             self.content = content
             self.metadataTitle = metadataTitle
             self.isArchived = isArchived
@@ -5736,6 +5738,7 @@ extension V1Wire {
             self.removeAiTags = removeAiTags
             self.addColors = addColors
             self.removeColors = removeColors
+            self.tasks = tasks
             self.tags = tags
             self.url = url
         }
@@ -5749,6 +5752,7 @@ extension V1Wire {
             case removeAiTags
             case addColors
             case removeColors
+            case tasks
             case tags
             case url
         }
@@ -5763,8 +5767,25 @@ extension V1Wire {
             self.removeAiTags = try container.decodeIfPresent([String].self, forKey: .removeAiTags)
             self.addColors = try container.decodeIfPresent([String].self, forKey: .addColors)
             self.removeColors = try container.decodeIfPresent([String].self, forKey: .removeColors)
+            self.tasks = try container.decodeIfPresent([V1Wire.UpdateCardRequest.Task].self, forKey: .tasks)
             self.tags = try container.decodeIfPresent([String].self, forKey: .tags)
             self.url = try container.decodeIfPresent(String.self, forKey: .url)
+        }
+    }
+}
+
+extension V1Wire.UpdateCardRequest {
+    public struct Task: Codable, Sendable, Hashable {
+        /// True ticks the task; false unticks it.
+        public var checked: Bool
+        public var line: Int?
+        /// The task's text after its checkbox, as Markdown or as plain words. The first 200 characters are compared.
+        public var text: String
+
+        public init(checked: Bool, line: Int? = nil, text: String) {
+            self.checked = checked
+            self.line = line
+            self.text = text
         }
     }
 }

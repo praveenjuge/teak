@@ -516,7 +516,26 @@ const tag = Schema.String.check(
 const tagList = () => Schema.Array(tag);
 
 const PATCH_FIELDS =
-  "content, url, metadataTitle, notes, tags, removeAiTags, addColors, removeColors, isArchived, folderIds";
+  "content, url, metadataTitle, notes, tags, removeAiTags, addColors, removeColors, tasks, isArchived, folderIds";
+
+export const MAX_TASK_EDITS = 100;
+
+/** A task in a note to tick or untick. */
+export const TaskEdit = Schema.Struct({
+  checked: Schema.Boolean.annotate({
+    description: "True ticks the task; false unticks it.",
+  }),
+  line: Schema.optionalKey(
+    Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)).annotate({
+      description:
+        "The line the task is on, counted from 0, to tell apart tasks with the same text. When it has moved, the nearest task with that text is used.",
+    })
+  ),
+  text: Schema.String.annotate({
+    description:
+      "The task's text after its checkbox, as Markdown or as plain words. The first 200 characters are compared.",
+  }),
+});
 
 /** A list of 1 to `MAX_PALETTE_COLORS` hex codes, counted as the vault reads it. */
 const colorList = (name: string, description: string) => {
@@ -994,6 +1013,22 @@ export const UpdateCardRequest = Schema.Struct({
   removeColors: colorList(
     "removeColors",
     "Palette cards only. Hex codes to remove; every copy of each goes, and colors the palette doesn't have are ignored. A palette keeps at least one color. Removes apply before addColors, so one request can swap a color."
+  ),
+  tasks: Schema.optionalKey(
+    Schema.Array(TaskEdit)
+      .annotate({
+        description:
+          "Text cards only. Tasks (`- [ ] …`) to tick or untick, in order, leaving the rest of the note as it is. A ticked task moves below the open ones in its list, as in Teak's apps. A task that is that way already is left alone; one the note doesn't have fails with 400. They apply after `content`.",
+        refusal: `\`tasks\` must be a list of 1 to ${MAX_TASK_EDITS} \`{ text, checked, line? }\``,
+      })
+      .check(
+        Schema.isMinLength(1, {
+          message: `\`tasks\` must be a list of 1 to ${MAX_TASK_EDITS} \`{ text, checked, line? }\``,
+        }),
+        Schema.isMaxLength(MAX_TASK_EDITS, {
+          message: `\`tasks\` must be a list of 1 to ${MAX_TASK_EDITS} \`{ text, checked, line? }\``,
+        })
+      )
   ),
   tags: Schema.optionalKey(
     tagList().annotate({

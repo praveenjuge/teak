@@ -478,6 +478,8 @@
     "replacesTheCardSOwn": "替换卡片自身的标签",
     "addAColorToA": "给调色板卡片添加颜色；可重复",
     "removeAColorFromA": "从调色板卡片移除颜色（在任何 --add-color 之前）；可重复",
+    "tickATaskInA": "按文本勾选笔记中的任务；可重复",
+    "untickATaskInA": "按文本取消勾选笔记中的任务；可重复",
     "changeACardSContent": "更改卡片的内容、标题、笔记、链接、标签或调色板颜色",
     "listFavoriteCards": "列出收藏的卡片",
     "everyPinnedCardSId": "每张置顶卡片的 ID，从第一张到最后一张",

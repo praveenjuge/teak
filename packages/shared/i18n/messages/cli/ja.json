@@ -478,6 +478,8 @@
     "replacesTheCardSOwn": "カード自身のタグを置き換えます",
     "addAColorToA": "パレットカードに色を追加します。複数指定可",
     "removeAColorFromA": "パレットカードから色を削除します（--add-color より先に実行）。複数指定可",
+    "tickATaskInA": "メモ内のタスクをテキストで指定してチェックします。複数指定可",
+    "untickATaskInA": "メモ内のタスクをテキストで指定してチェックを外します。複数指定可",
     "changeACardSContent": "カードの内容、タイトル、メモ、リンク、タグ、パレットの色を変更します",
     "listFavoriteCards": "お気に入りのカードを一覧表示します",
     "everyPinnedCardSId": "ピン留めしたすべてのカードの ID（先頭から順に）",

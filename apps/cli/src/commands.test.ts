@@ -371,6 +371,28 @@ describe("teak parity commands", () => {
     })
   );
 
+  it.live("cards update ticks and unticks tasks by their text", () =>
+    Effect.gen(function* () {
+      routes.set("PATCH /v1/cards/card_a", () => json(card("card_a")));
+      const result = yield* teak(
+        "cards",
+        "update",
+        "card_a",
+        "--check",
+        "Oat milk",
+        "--uncheck",
+        "Lemons"
+      );
+      expect(result.code).toBe(0);
+      expect(JSON.parse(requests[0]?.body ?? "{}")).toEqual({
+        tasks: [
+          { checked: true, text: "Oat milk" },
+          { checked: false, text: "Lemons" },
+        ],
+      });
+    })
+  );
+
   it.live("tags rename --wait polls until every card has changed", () =>
     Effect.gen(function* () {
       const operation = (status: string, changed: number) => ({

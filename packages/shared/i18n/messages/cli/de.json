@@ -478,6 +478,8 @@
     "replacesTheCardSOwn": "ersetzt die eigenen Tags der Karte",
     "addAColorToA": "einer Palettenkarte eine Farbe hinzufügen; wiederholbar",
     "removeAColorFromA": "eine Farbe aus einer Palettenkarte entfernen (vor jedem --add-color); wiederholbar",
+    "tickATaskInA": "eine Aufgabe in einer Notiz anhand ihres Texts abhaken; wiederholbar",
+    "untickATaskInA": "das Häkchen einer Aufgabe in einer Notiz anhand ihres Texts entfernen; wiederholbar",
     "changeACardSContent": "Inhalt, Titel, Notizen, Link, Tags oder Palettenfarben einer Karte ändern",
     "listFavoriteCards": "Favoriten auflisten",
     "everyPinnedCardSId": "die ID jeder angehefteten Karte, von der ersten bis zur letzten",

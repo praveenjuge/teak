@@ -81,6 +81,7 @@ import {
   parseDuration,
   parseLimit,
   parsePaletteColor,
+  parseTaskText,
   parseTime,
   parseType,
 } from "./options";
@@ -463,6 +464,15 @@ const cardsUpdate = Command.make(
       message("program.removeAColorFromA"),
       parsePaletteColor,
       { metavar: "hex" }
+    ),
+    check: repeated("check", message("program.tickATaskInA"), parseTaskText, {
+      metavar: "task",
+    }),
+    uncheck: repeated(
+      "uncheck",
+      message("program.untickATaskInA"),
+      parseTaskText,
+      { metavar: "task" }
     ),
   },
   act("cards update", ({ id, ...options }) => updateCard(id, options))

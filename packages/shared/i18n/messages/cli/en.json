@@ -478,6 +478,8 @@
     "replacesTheCardSOwn": "replaces the card's own tags",
     "addAColorToA": "add a color to a palette card; repeatable",
     "removeAColorFromA": "remove a color from a palette card (before any --add-color); repeatable",
+    "tickATaskInA": "tick a task in a note, by its text; repeatable",
+    "untickATaskInA": "untick a task in a note, by its text; repeatable",
     "changeACardSContent": "Change a card's content, title, notes, link, tags, or palette colors",
     "listFavoriteCards": "List favorite cards",
     "everyPinnedCardSId": "every pinned card's id, first to last",

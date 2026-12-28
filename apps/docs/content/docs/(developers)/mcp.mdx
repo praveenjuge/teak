@@ -147,7 +147,7 @@ List and search tools take the [`GET /v1/cards`](/docs/api#search-and-favorites)
 
 - `teak_v1_create_card`: text or URL fields, or uploaded-file fields `{ fileKey, fileEtag?, fileName, mimeType, fileSize?, cardType? }`, plus `sourceUrl`, `sourceTitle` and `idempotencyKey` ([Create behavior](/docs/api#create-behavior)). Pass the upload PUT's `ETag` header as `fileEtag`. Output: `{ status: "created", cardId, appUrl, card?, resaved?, wasArchived? }`; a link already in Teak is [re-saved](/docs/api#saving-a-link-again).
 - `teak_v1_create_upload`: `{ fileName, mimeType, fileSize, card? }` → `{ uploadUrl, fileKey, method: "PUT", maxFileSize, expiresIn }`. With `card`, the `PUT` itself makes the card and answers its `cardId`, so `teak_v1_create_card` isn't needed ([Upload files](/docs/api#upload-files)).
-- `teak_v1_update_card`: `{ cardId, content?, url?, notes?, tags?, metadataTitle?, removeAiTags?, addColors?, removeColors? }` → the updated card ([Edit a card](/docs/api#edit-a-card)).
+- `teak_v1_update_card`: `{ cardId, content?, url?, notes?, tags?, metadataTitle?, removeAiTags?, addColors?, removeColors?, tasks? }` → the updated card ([Edit a card](/docs/api#edit-a-card)).
 - `teak_v1_set_card_favorite`: `{ cardId, isFavorited }` → the updated card.
 - `teak_v1_set_card_pinned`: `{ cardId, isPinned }` → the updated card; `teak_v1_reorder_pinned_cards`: `{ cardIds }`, every pinned card's id first to last → `{ items, total }` ([Pinned cards](/docs/api#pinned-cards)).
 - `teak_v1_set_card_done`: `{ cardId, done }` → the updated card ([Mark a link done](/docs/api#mark-a-link-done)).

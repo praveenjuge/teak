@@ -17,6 +17,7 @@ import {
   normalizeTagList,
   tagKey,
 } from "@teak/shared/cards/tags";
+import { type TaskEdit, withTask } from "@teak/shared/text/taskLists";
 import {
   buildColorFacets,
   MAX_PALETTE_COLORS,
@@ -63,6 +64,7 @@ export const UPDATE_CARD_FIELDS = [
   "removeAiTag",
   "addColor",
   "removeColor",
+  "task",
   "delete",
   "restore",
   "archive",
@@ -82,6 +84,7 @@ const EDITABLE_CARD_FIELDS = [
   "removeAiTag",
   "addColor",
   "removeColor",
+  "task",
 ] as const satisfies readonly UpdateCardField[];
 
 type EditableCardField = (typeof EDITABLE_CARD_FIELDS)[number];
@@ -343,6 +346,26 @@ const applyCardFieldEdit = Effect.fnUntraced(function* (
         );
       }
       state.shouldSchedulePipeline = true;
+      return true;
+    }
+
+    // The note's words stay the same, so nothing about it is worked out again.
+    case "task": {
+      if (card.type !== "text") {
+        return yield* Effect.fail(
+          refuse("TYPE_MISMATCH", "Only text cards have tasks you can tick")
+        );
+      }
+      const edited = withTask(card.content, value as TaskEdit);
+      if (edited === null) {
+        return yield* Effect.fail(
+          refuse("INVALID_INPUT", "This note has no task with that text")
+        );
+      }
+      if (edited === card.content) {
+        return false;
+      }
+      state.updateData.content = edited;
       return true;
     }
 

@@ -56,6 +56,7 @@ Search qualifiers: `tag:design` (or `#design`), `type:link`, `is:fav`, `is:pinne
 ```bash
 teak cards update <card-id> --title "Homepage ideas"
 teak cards update <palette-id> --add-color "#2A9D8F" --remove-color "#F1FAEE"
+teak cards update <note-id> --check "Oat milk" --uncheck "Lemons"
 teak tags add <card-id> approved
 teak tags remove <card-id> draft  # also removes tags Teak added
 teak fav <card-id>                # unfav
@@ -106,7 +107,7 @@ GET    /v1/cards                      q, type, tag, favorited, trashed, archived
 POST   /v1/cards
 GET    /v1/cards/duplicate?url=       check before saving a link
 GET    /v1/cards/:cardId              also /content, /highlights
-PATCH  /v1/cards/:cardId              content, url, notes, tags, metadataTitle, removeAiTags, addColors, removeColors, isArchived
+PATCH  /v1/cards/:cardId              content, url, notes, tags, metadataTitle, removeAiTags, addColors, removeColors, tasks, isArchived
 PATCH  /v1/cards/:cardId/favorite
 POST   /v1/cards/:cardId/refresh      also /restore
 DELETE /v1/cards/:cardId              to Trash; ?permanent=true skips it

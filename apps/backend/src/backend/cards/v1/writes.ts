@@ -415,6 +415,9 @@ const updateCard: V1Write<"updateCard"> = Effect.fn("v1.updateCard")(
         if (patch.content !== undefined) {
           edits.push({ field: "content", value: patch.content });
         }
+        for (const value of patch.tasks ?? []) {
+          edits.push({ field: "task", value });
+        }
         if (patch.url !== undefined) {
           edits.push({ field: "url", value: patch.url });
         }

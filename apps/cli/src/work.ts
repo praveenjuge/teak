@@ -353,15 +353,21 @@ export const updateCard = Effect.fn("updateCard")(function* (
   id: string,
   options: GlobalOptions & {
     addColor?: string[];
+    check?: string[];
     content?: string;
     notes?: string;
     removeColor?: string[];
     tags?: string;
     title?: string;
+    uncheck?: string[];
     url?: string;
   }
 ) {
   const content = yield* readContentOption(options.content);
+  const tasks = [
+    ...(options.check ?? []).map((name) => ({ checked: true, text: name })),
+    ...(options.uncheck ?? []).map((name) => ({ checked: false, text: name })),
+  ];
   const card = yield* (yield* TeakClient).cards.update(id, {
     addColors: options.addColor?.length ? options.addColor : undefined,
     removeColors: options.removeColor?.length ? options.removeColor : undefined,
@@ -369,6 +375,7 @@ export const updateCard = Effect.fn("updateCard")(function* (
     metadataTitle: options.title,
     notes: options.notes,
     tags: parseTags(options.tags),
+    tasks: tasks.length ? tasks : undefined,
     url: options.url,
   });
   yield* printCard(card, options);

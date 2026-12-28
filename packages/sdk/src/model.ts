@@ -573,6 +573,14 @@ export interface CreateCardInput {
    */
   url?: string;
 }
+/** A checklist item to tick or untick, by its text. */
+export interface TaskEdit {
+  checked: boolean;
+  /** The line it's on, from 0, to tell apart items with the same text. */
+  line?: number;
+  /** Its text after the checkbox, as Markdown or plain words. */
+  text: string;
+}
 export interface UpdateCardInput {
   /** Palette cards only: hex codes to add, such as `#FF5500`. */
   addColors?: string[];
@@ -587,6 +595,8 @@ export interface UpdateCardInput {
   /** Palette cards only: hex codes to remove. Removes apply before `addColors`. */
   removeColors?: string[];
   tags?: string[];
+  /** Text cards only: checklist items to tick or untick, in order. */
+  tasks?: TaskEdit[];
   url?: string;
 }
 export interface Me {

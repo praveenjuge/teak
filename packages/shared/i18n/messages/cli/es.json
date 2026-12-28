@@ -478,6 +478,8 @@
     "replacesTheCardSOwn": "reemplaza las etiquetas propias de la tarjeta",
     "addAColorToA": "añade un color a una tarjeta de paleta; repetible",
     "removeAColorFromA": "quita un color de una tarjeta de paleta (antes de cualquier --add-color); repetible",
+    "tickATaskInA": "marca una tarea de una nota por su texto; repetible",
+    "untickATaskInA": "desmarca una tarea de una nota por su texto; repetible",
     "changeACardSContent": "Cambia el contenido, título, notas, enlace, etiquetas o colores de paleta de una tarjeta",
     "listFavoriteCards": "Lista las tarjetas favoritas",
     "everyPinnedCardSId": "el id de cada tarjeta fijada, de la primera a la última",
