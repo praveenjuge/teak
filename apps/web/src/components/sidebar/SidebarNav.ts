@@ -327,7 +327,7 @@ export const SidebarNav = Html.component({
           "data-sidebar": "sidebar",
           "data-slot": "sidebar-inner",
         })
-        .class("sidebar-nav")
+        .class("sidebar-nav one-size")
         .children(
           h.div
             .attrs({ "data-sidebar": "header", "data-slot": "sidebar-header" })

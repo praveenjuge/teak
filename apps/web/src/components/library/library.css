@@ -22,8 +22,6 @@
   .library-notice-hint {
     margin-top: 1rem;
     text-align: center;
-    font-size: 0.75rem;
-    line-height: var(--leading-xs);
     color: var(--muted-foreground);
   }
 

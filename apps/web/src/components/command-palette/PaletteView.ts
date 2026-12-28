@@ -116,7 +116,6 @@ function contents(h: H, row: Option) {
     row.keys.length > 0 &&
     kbdGroup(h, row.keys, {
       class: "palette-hint",
-      key: "palette-hint-key",
       between: row.value.startsWith("view:") ? h.props.thenLabel : undefined,
     });
   return [
@@ -248,7 +247,7 @@ function commands(h: H) {
         );
       return h.div
         .attr("data-slot", "command")
-        .class("palette")
+        .class("palette one-size")
         .children(input, list);
     },
   });

@@ -51,6 +51,18 @@
     gap: 0.25rem;
   }
 
+  /*
+   * The sidebar, the page header with its search, and the grid: one size for
+   * every word, whatever shared part it stands in.
+   */
+  .one-size {
+    font-size: 13px;
+
+    & :is(.button, .fine-print, .note, .row-title, .small) {
+      font-size: inherit;
+    }
+  }
+
   .fine-print {
     font-size: 0.75rem;
     line-height: var(--leading-xs);

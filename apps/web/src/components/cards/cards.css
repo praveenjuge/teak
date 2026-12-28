@@ -1,4 +1,4 @@
-/* Text on a card has one size, the page's 14px. No rule here sets another. */
+/* Text on a card has one size, `one-size`'s. No rule here sets another. */
 @layer components {
   .tile-rings {
     :where(.grid-card):has(:is([data-slot="card"]:focus-visible)) & {
@@ -430,7 +430,7 @@
   }
 
   .task-box-square {
-    margin-top: 3px;
+    margin-top: 2px;
     display: flex;
     width: 15px;
     height: 15px;

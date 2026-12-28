@@ -281,7 +281,7 @@ const deckCardWidth = (card: CardWithUrls): string => {
 
 const deckCard = (h: H, card: CardWithUrls) =>
   h.div
-    .class("revisit-card-height")
+    .class("revisit-card-height one-size")
     .style({ width: deckCardWidth(card) })
     .children(
       CardTile(h, {

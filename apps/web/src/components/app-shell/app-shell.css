@@ -109,8 +109,6 @@
     text-overflow: ellipsis;
     white-space: nowrap;
     padding-inline: 0.125rem;
-    font-size: 0.875rem;
-    line-height: var(--leading-sm);
     color: var(--muted-foreground);
   }
 
@@ -128,8 +126,7 @@
     background-color: var(--background);
     padding-inline: 1rem;
     padding-block: 0.5rem;
-    font-size: 0.875rem;
-    line-height: var(--leading-sm);
+    font-size: 13px;
     font-weight: 500;
     box-shadow:
       0 4px 6px -1px rgb(0 0 0 / 0.1),

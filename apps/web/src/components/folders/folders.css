@@ -51,8 +51,6 @@
     gap: 0.25rem;
     border-radius: var(--radius-md);
     padding-inline: 0.5rem;
-    font-size: 0.75rem;
-    line-height: var(--leading-xs);
   }
 
   .query-chip-inline {

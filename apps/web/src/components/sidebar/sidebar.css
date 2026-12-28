@@ -320,7 +320,6 @@
   }
 
   .folders-failed-text {
-    font-size: 12px;
     line-height: 1.375;
     text-wrap: balance;
     color: color-mix(in oklab, var(--sidebar-foreground) 55%, transparent);
@@ -334,7 +333,6 @@
     border-radius: var(--radius-md);
     background-color: var(--sidebar-accent);
     padding-inline: 0.625rem;
-    font-size: 12px;
     font-weight: 500;
     color: var(--sidebar-foreground);
     outline-style: none;
@@ -392,7 +390,6 @@
     justify-content: center;
     border-radius: var(--radius-md);
     padding-inline: 0.25rem;
-    font-size: 11px;
     color: color-mix(in oklab, var(--sidebar-foreground) 45%, transparent);
     font-variant-numeric: tabular-nums;
     transition: opacity 150ms var(--ease);
@@ -468,7 +465,6 @@
     border-radius: var(--radius-md);
     background-color: var(--sidebar-accent);
     padding-inline: 0.625rem;
-    font-size: 12px;
     font-weight: 500;
     color: var(--sidebar-foreground);
     outline-style: none;
@@ -590,7 +586,6 @@
     min-width: 0;
     flex: 1;
     background-color: transparent;
-    font-size: 13px;
     color: var(--sidebar-foreground);
     outline-style: none;
 
@@ -603,7 +598,6 @@
     padding-inline: 9px;
     padding-top: 0.25rem;
     padding-bottom: 0.125rem;
-    font-size: 11px;
     line-height: 1.375;
     color: var(--destructive);
   }

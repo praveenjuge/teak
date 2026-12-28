@@ -36,10 +36,6 @@
     top: 0.75rem;
     right: 0.75rem;
 
-    & kbd {
-      font-size: inherit;
-    }
-
     :where(.composer):focus-within & {
       display: none;
     }

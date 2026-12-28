@@ -1,5 +1,5 @@
 /** The page header's look. */
-export const headerBar = "page-header";
+export const headerBar = "page-header one-size";
 
 // With a search on wide screens: title on the left, the search in a fixed
 // middle slot, actions on the right, so the search sits in the same place on

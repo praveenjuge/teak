@@ -124,7 +124,7 @@ export const LibraryBody = Html.component({
             fallback: () => CardsGrid(h, { key: "loading" }),
           });
     };
-    return h.div.class("no-box").children(
+    return h.div.class("no-box one-size").children(
       smartQuery &&
         SmartQueryChips(h, {
           key: "query",

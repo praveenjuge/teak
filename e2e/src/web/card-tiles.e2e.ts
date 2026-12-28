@@ -9,6 +9,39 @@ import { expect, test } from "./fixtures";
 const tile = (browser: Browser, label: string) =>
   browser.locator(`[data-card-shell]:has([aria-label^="${label}"])`);
 
+/** The words on the page that aren't 13px, by their size. */
+const otherSizes = (browser: Browser) =>
+  Effect.promise(() =>
+    browser.evaluate(() => {
+      const found: Record<string, string[]> = {};
+      let right = 0;
+      for (const element of document.body.querySelectorAll("*")) {
+        const words =
+          element instanceof HTMLInputElement
+            ? element.value || element.placeholder
+            : [...element.childNodes]
+                .filter((node) => node.nodeType === Node.TEXT_NODE)
+                .map((node) => node.textContent?.trim())
+                .join("");
+        const { height, width } = element.getBoundingClientRect();
+        // Words only a screen reader says stand in a box of one pixel.
+        const seen = width > 1 && height > 1 && element.checkVisibility();
+        if (words && seen) {
+          const { fontSize } = getComputedStyle(element);
+          if (fontSize === "13px") {
+            right += 1;
+          } else {
+            found[fontSize] = [...(found[fontSize] ?? []), words];
+          }
+        }
+      }
+      if (right === 0) {
+        found["13px"] = ["No words at all"];
+      }
+      return found;
+    })
+  );
+
 describe("Card tiles", () => {
   test("each card type has its own tile", ({
     browser,
@@ -110,7 +143,7 @@ describe("Card tiles", () => {
       })
     ));
 
-  test("every word in the grid is the same size", ({
+  test("every word in the sidebar, the search and the grid is the same size", ({
     browser,
     library,
     screen,
@@ -173,27 +206,36 @@ describe("Card tiles", () => {
           );
         }
 
-        const sizes = yield* Effect.promise(() =>
-          browser.evaluate(() => {
-            const found: Record<string, string[]> = {};
-            for (const element of document.querySelectorAll(
-              '[data-slot="card-grid"] *'
-            )) {
-              const text = [...element.childNodes]
-                .filter((node) => node.nodeType === Node.TEXT_NODE)
-                .map((node) => node.textContent?.trim())
-                .join("");
-              if (text) {
-                const { fontSize } = getComputedStyle(element);
-                found[fontSize] = [...(found[fontSize] ?? []), text];
-              }
-            }
-            return found;
-          })
+        expect(yield* otherSizes(browser)).toEqual({});
+
+        const view = screen.getByRole("button", "View");
+        yield* Effect.promise(() => view.click());
+        yield* Effect.promise(() =>
+          expect(screen.getByRole("menu")).toBeVisible()
         );
-        const { "14px": right, ...others } = sizes;
-        expect(others).toEqual({});
-        expect(right.length).toBeGreaterThan(15);
+        expect(yield* otherSizes(browser)).toEqual({});
+        yield* Effect.promise(() => browser.keyboard.press("Escape"));
+
+        const search = screen.getByRole("combobox", "Search everything");
+        yield* Effect.promise(() => search.fill("tag:"));
+        yield* Effect.promise(() =>
+          expect(screen.getByRole("listbox")).toBeVisible()
+        );
+        expect(yield* otherSizes(browser)).toEqual({});
+
+        yield* gotoApp(browser, "/?q=type%3Aimage%20nothing-has-this");
+        yield* Effect.promise(() =>
+          expect(
+            screen.getByText("Or remove a filter", { exact: false })
+          ).toBeVisible()
+        );
+        expect(yield* otherSizes(browser)).toEqual({});
+
+        yield* Effect.promise(() => browser.keyboard.press("ControlOrMeta+k"));
+        yield* Effect.promise(() =>
+          expect(screen.getByRole("dialog")).toBeVisible()
+        );
+        expect(yield* otherSizes(browser)).toEqual({});
       })
     ));
 });

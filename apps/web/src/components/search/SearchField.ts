@@ -342,7 +342,7 @@ export const SearchField = Html.component({
               )
             );
             const popup = a
-              .popup(h.div.class("suggestions"))
+              .popup(h.div.class("suggestions one-size"))
               .children(
                 a
                   .list(
