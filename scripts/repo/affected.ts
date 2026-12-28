@@ -112,11 +112,11 @@ export const READS: Readonly<Record<string, readonly string[]>> = {
  * bunfig.toml, tsconfig.effect.json, a new one) reaches every workspace.
  */
 const READ_ONLY_BY_READERS = [
-  /^\.(?:agents|claude|githooks|github)\//,
+  /^\.(?:agents|claude|claude-plugin|githooks|github)\//,
   /^apps\/(?:android|apple)\//,
   /^plugins\//,
   /^[^/]+\.md$/,
-  /^(?:\.codacy\.yml|\.git-blame-ignore-revs|\.gitignore|LICENSE|server\.json|skills-lock\.json)$/,
+  /^(?:\.codacy\.yml|\.git-blame-ignore-revs|\.git-blame-ignore-revs|\.gitignore|\.mcp\.json|LICENSE|server\.json|skills-lock\.json)$/,
 ];
 
 const isUnder = (path: string, folder: string): boolean =>
