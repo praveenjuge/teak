@@ -14,6 +14,8 @@ export interface DemoCard {
   duration?: string;
   favicon?: string;
   favorite?: boolean;
+  /** The folder the card is in, which the demo's sidebar counts. */
+  folder?: string;
   id: string;
   image?: DemoImage;
   summary?: string;
@@ -24,6 +26,7 @@ export interface DemoCard {
 }
 
 export const SHORT_NOTE = 80;
+export const READING_LIST = "Reading list";
 
 export const noteParts = (content = "") => {
   const breakAt = content.indexOf("\n");
@@ -75,6 +78,7 @@ export const DEMO_COLUMNS: DemoCard[][] = [
     {
       id: "inter",
       type: "link",
+      folder: READING_LIST,
       title: "Inter font family",
       url: "https://rsms.me/inter/",
       favicon: "/home-demo/favicon-inter.webp",
@@ -96,6 +100,7 @@ export const DEMO_COLUMNS: DemoCard[][] = [
     {
       id: "shadcn",
       type: "link",
+      folder: READING_LIST,
       title: "shadcn/ui - The Foundation for your Design System",
       url: "https://ui.shadcn.com",
       favicon: "/home-demo/favicon-shadcn.webp",
@@ -132,6 +137,7 @@ export const DEMO_COLUMNS: DemoCard[][] = [
     {
       id: "refactoring-ui",
       type: "link",
+      folder: READING_LIST,
       title: "Refactoring UI",
       url: "https://www.refactoringui.com",
       favicon: "/home-demo/favicon-refactoring.webp",
@@ -188,7 +194,7 @@ export const DEMO_COLUMNS: DemoCard[][] = [
     {
       id: "kickoff-memo",
       type: "audio",
-      title: "Kickoff voice memo",
+      title: "Kickoff voice memo.m4a",
       duration: "2:14",
       tags: ["client"],
       summary:
@@ -231,6 +237,7 @@ export const DEMO_COLUMNS: DemoCard[][] = [
     {
       id: "nng",
       type: "link",
+      folder: READING_LIST,
       title: "10 Usability Heuristics for User Interface Design",
       url: "https://www.nngroup.com/articles/ten-usability-heuristics/",
       favicon: "/home-demo/favicon-nng.webp",
@@ -293,6 +300,7 @@ export const DEMO_COLUMNS: DemoCard[][] = [
     {
       id: "laws-of-ux",
       type: "link",
+      folder: READING_LIST,
       title: "Laws of UX",
       url: "https://lawsofux.com",
       favicon: "/home-demo/favicon-lawsofux.webp",

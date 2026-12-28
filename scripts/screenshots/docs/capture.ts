@@ -286,6 +286,116 @@ const showSampleText = (context: BrowserContext) =>
   );
 
 /**
+ * What a search by meaning adds to the cards that hold the words, by query,
+ * and the tags of the samples. Both need Workers AI, which a cloud session's
+ * stack fakes.
+ */
+const SAMPLE_RELATED: Record<string, string[]> = {
+  architecture: [
+    "Diamond pattern facade.jpg",
+    "Curved oak ceiling.jpg",
+    "Concrete skylights.jpg",
+    "White concrete curves.jpg",
+    "Axel Towers, Copenhagen.jpg",
+    "Looking up, concrete.jpg",
+    "Fallingwater.jpg",
+    "Eames lounge by the fire.jpg",
+    LINKS_NOTE,
+    "Desert modernism",
+  ],
+  "japanese prints": [
+    "Under the Wave off Kanagawa.jpg",
+    "Mishima, Morning Mist.jpg",
+  ],
+};
+
+const SAMPLE_TAGS: [name: string, count: number][] = [
+  ["design", 27],
+  ["architecture", 11],
+  ["minimalism", 10],
+  ["palette", 9],
+  ["colors", 8],
+  ["getting-started", 8],
+  ["color", 6],
+  ["halden", 6],
+  ["typography", 6],
+  ["ui", 6],
+  ["inspiration", 5],
+  ["interior", 5],
+  ["modern", 5],
+  ["abstract", 4],
+  ["art", 4],
+  ["interface", 4],
+  ["nature", 4],
+  ["reading", 4],
+  ["branding", 3],
+  ["building", 3],
+  ["creativity", 3],
+  ["ideas", 3],
+  ["poster", 3],
+  ["print", 3],
+  ["furniture", 2],
+  ["japan", 2],
+  ["moodboard", 2],
+  ["pattern", 2],
+  ["quotes", 2],
+  ["warm", 2],
+];
+
+const showSampleSearches = Effect.fnUntraced(function* (
+  context: BrowserContext
+) {
+  yield* step(() =>
+    context.route(/\/v1\/tags\/summary(\?|$)/, (route) =>
+      route.fulfill({
+        json: {
+          summary: {
+            items: SAMPLE_TAGS.map(([name, count]) => ({ count, name })),
+          },
+        },
+      })
+    )
+  );
+  yield* step(
+    () =>
+      /* eslint-disable teak/no-promise-code -- Playwright's own handler. */
+      context.route(/\/v1\/cards\/library\?/, async (route) => {
+        const url = new URL(route.request().url());
+        const related = SAMPLE_RELATED[url.searchParams.get("q") ?? ""];
+        if (!related) {
+          return route.fallback();
+        }
+        const answer = await route.fetch().catch(() => undefined);
+        url.searchParams.delete("q");
+        url.searchParams.delete("sort");
+        url.searchParams.set("limit", "100");
+        const all = await route.fetch({ url: url.href }).catch(() => undefined);
+        if (!(answer && all)) {
+          return route.abort().catch(() => undefined);
+        }
+        const found = await answer.json();
+        const { items } = await all.json();
+        const shown = new Set(found.items.map(({ id }: { id: string }) => id));
+        const more = related.flatMap((title) =>
+          items
+            .filter(
+              (card: { id: string; title: string }) =>
+                card.title === title && !shown.has(card.id)
+            )
+            .map((card: object) => ({ ...card, matchedByMeaning: true }))
+        );
+        await route
+          .fulfill({
+            json: { ...found, items: [...found.items, ...more] },
+            response: answer,
+          })
+          .catch(() => undefined);
+      })
+    /* eslint-enable teak/no-promise-code */
+  );
+});
+
+/**
  * Site icons, fetched here: the stack can't in a cloud session, where every
  * link would show the plain globe.
  */
@@ -633,10 +743,10 @@ const PREPARE: Record<string, Prepare> = {
       yield* appear(keep);
       for (let tries = 0; tries < 15; tries += 1) {
         yield* settle(page);
-        const images = yield* step(() =>
-          page.getByRole("dialog").last().locator("img").count()
-        );
-        if (images) {
+        const deck = page.getByRole("dialog").last();
+        const images = yield* step(() => deck.locator("img").count());
+        const starter = yield* step(() => deck.getByText(/Teak/).count());
+        if (images && !starter) {
           break;
         }
         yield* step(() => keep.click());
@@ -800,6 +910,7 @@ const captureAll = Effect.fn("captureDocsShots")(function* (wanted: string[]) {
   );
   yield* showSampleSettings(context);
   yield* showSampleText(context);
+  yield* showSampleSearches(context);
   yield* showSiteIcons(context);
   yield* signIn(context, account).pipe(
     Effect.mapError((error) => failed(`signing in: ${error.message}`))

@@ -7,6 +7,7 @@ import {
   DEMO_COLUMNS,
   type DemoCard,
   noteParts,
+  READING_LIST,
   SHORT_NOTE,
 } from "../lib/home-demo-cards";
 
@@ -53,9 +54,9 @@ const sidebarFolders = [
   { color: "oklch(0.65 0.22 0)", icon: "folder-search", label: "Moodboard" },
   {
     color: "oklch(0.62 0.14 250)",
-    count: 12,
+    count: columns.flat().filter(({ folder }) => folder === READING_LIST).length,
     icon: "folder",
-    label: "Reading list",
+    label: READING_LIST,
   },
 ];
 const sidebarBottom = [
@@ -70,16 +71,16 @@ const tileClass = `${frameClass} aspect-[4/3]`;
 const previewClass = "relative block aspect-[4/3] w-full overflow-hidden";
 const footerClass =
   "flex h-10 min-w-0 items-center gap-2 border-t border-border/80 pr-2 pl-3";
-const footerTitleClass = "min-w-0 flex-1 truncate text-[13px] font-medium";
+const footerTitleClass = "min-w-0 flex-1 truncate leading-snug font-medium";
 const badgeClass =
-  "pointer-events-none absolute bottom-2.5 left-2.5 flex h-[22px] items-center gap-1.5 rounded-full bg-gray-950/60 px-2 text-[11.5px] font-semibold whitespace-nowrap text-white tabular-nums backdrop-blur-md";
+  "pointer-events-none absolute bottom-2.5 left-2.5 flex h-6 items-center gap-1.5 rounded-full bg-gray-950/60 px-2 font-semibold whitespace-nowrap text-white tabular-nums backdrop-blur-md";
 const mediaRatio = ({ width, height }: { width: number; height: number }) =>
   Math.min(Math.max(width / height, 3 / 4), 16 / 9);
 const hostOf = (url?: string) =>
   url ? new URL(url).hostname.replace(/^www\./, "") : "";
 
 const chipClass =
-  "demo-chip inline-flex h-8 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-full border bg-background px-2.5 text-sm font-medium whitespace-nowrap transition-all hover:bg-accent hover:text-accent-foreground dark:border-input dark:bg-input/30 dark:hover:bg-input/50 [&_svg]:size-3.5";
+  "demo-chip inline-flex h-8 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-full border bg-background px-2.5 font-medium whitespace-nowrap transition-all hover:bg-accent hover:text-accent-foreground dark:border-input dark:bg-input/30 dark:hover:bg-input/50 [&_svg]:size-3.5";
 ---
 
 <div class="app-demo" data-app-demo>
@@ -99,45 +100,45 @@ const chipClass =
 
     <div class="demo-viewport @container" data-demo-viewport>
       <aside class="demo-sidebar" aria-hidden="true">
-        <span class="flex items-center justify-between px-2 pb-3">
-          <img alt="" class="h-5 w-auto" height="18" src="/logos/logo-light.svg" width="52" />
-          <Icon class="text-muted-foreground" name="panel-left" size={16} />
+        <span class="demo-sidebar-top">
+          <img alt="" class="size-[18px]" height="18" src="/favicon.svg" width="18" />
+          <Icon name="panel-left" size={16} />
         </span>
         {sidebarTop.map(({ active, icon, label }) => (
           <span class:list={["demo-nav", { "demo-nav-active": active }]}>
-            <Icon name={icon} size={15} />
+            <Icon name={icon} size={14} />
             {label}
           </span>
         ))}
         <span class="demo-nav-heading">
           Folders
-          <Icon name="plus" size={13} />
+          <Icon name="plus" size={14} />
         </span>
         {sidebarFolders.map(({ color, count, icon, label }) => (
           <span class="demo-nav">
-            <Icon color={color} name={icon} size={15} />
+            <Icon class="demo-nav-folder" color={color} name={icon} size={14} />
             <span class="flex-1">{label}</span>
-            {count && <span class="text-[11px] text-muted-foreground tabular-nums">{count}</span>}
+            {count ? <span class="text-foreground/45 tabular-nums">{count}</span> : null}
           </span>
         ))}
-        <span class="mt-auto flex flex-col gap-0.5">
+        <span class="mt-auto flex flex-col gap-1.5">
           {sidebarBottom.map(({ icon, label }) => (
             <span class="demo-nav">
-              <Icon name={icon} size={15} />
+              <Icon name={icon} size={14} />
               {label}
             </span>
           ))}
         </span>
       </aside>
-      <div class="demo-main @container px-4 text-sm text-foreground" data-demo-main>
+      <div class="demo-main @container px-4 text-foreground" data-demo-main>
         <form aria-label="Search cards" class="demo-header" data-demo-search>
-          <span class="font-medium max-[520px]:hidden">Everything</span>
+          <span class="font-medium @max-[32.5rem]:hidden">Everything</span>
           <label class="demo-search group">
-            <Icon class="shrink-0 text-muted-foreground group-focus-within:text-primary" name="search" size={16} />
+            <Icon class="shrink-0 text-muted-foreground group-focus-within:text-foreground" name="search" size={16} />
             <input
               aria-label="Search everything"
               autocomplete="off"
-              class="h-10 w-full min-w-0 flex-1 bg-transparent px-2.5 text-sm outline-none [&::-webkit-search-cancel-button]:hidden placeholder:text-muted-foreground"
+              class="h-9 w-full min-w-0 flex-1 bg-transparent px-1.5 outline-none [&::-webkit-search-cancel-button]:hidden placeholder:text-muted-foreground"
               data-demo-query
               name="q"
               placeholder="Search everything"
@@ -145,7 +146,7 @@ const chipClass =
             />
             <kbd class="demo-kbd max-[420px]:hidden">/</kbd>
           </label>
-          <span aria-hidden="true" class="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-full px-2.5 text-muted-foreground"><Icon name="sliders-horizontal" size={16} /><span class="max-[640px]:hidden">View</span></span>
+          <span aria-hidden="true" class="inline-flex h-9 shrink-0 items-center justify-center justify-self-end gap-1.5 px-2 font-medium text-muted-foreground"><Icon name="sliders-horizontal" size={16} /><span class="max-[640px]:hidden">View</span></span>
         </form>
 
         <div class="demo-filters pb-5" data-demo-filters hidden>
@@ -178,12 +179,12 @@ const chipClass =
                     <kbd aria-hidden="true" class="demo-kbd pointer-events-none absolute top-3 right-3">N</kbd>
                     <textarea
                       aria-label="Write a note"
-                      class="min-h-36 w-full flex-1 resize-none bg-transparent px-3.5 py-3 text-sm leading-relaxed outline-none placeholder:text-muted-foreground"
+                      class="min-h-36 w-full flex-1 resize-none bg-transparent p-3 leading-normal outline-none placeholder:text-muted-foreground"
                       data-demo-note-input
                       maxlength="280"
                       placeholder="Write a note..."></textarea>
                     <span class="absolute right-3 bottom-3 flex justify-end gap-2" data-demo-note-actions hidden>
-                      <button class="inline-flex h-8 cursor-pointer items-center justify-center rounded-full bg-primary px-3 text-sm font-medium text-primary-foreground transition-all hover:bg-primary/90" type="submit">Save</button>
+                      <button class="inline-flex h-8 cursor-pointer items-center justify-center rounded-full bg-primary px-3 font-medium text-primary-foreground transition-all hover:bg-primary/90" type="submit">Save</button>
                     </span>
                   </form>
                 </div>
@@ -204,11 +205,11 @@ const chipClass =
                       return (
                         <span class={`${tileClass} flex flex-col p-4`}>
                           {!heading && body.length <= SHORT_NOTE ? (
-                            <span class="flex flex-1 items-center text-[17px] leading-snug font-semibold tracking-[-0.01em] text-balance break-words">{body}</span>
+                            <span class="flex flex-1 items-center leading-normal font-semibold text-balance break-words">{body}</span>
                           ) : (
                             <span class="min-h-0 flex-1 space-y-1.5 overflow-hidden [mask-image:linear-gradient(to_bottom,#000_65%,transparent)]">
-                              {heading && <span class="line-clamp-2 block text-[17px] leading-snug font-semibold tracking-[-0.01em] break-words">{heading}</span>}
-                              <span class:list={["block text-[13px] leading-relaxed whitespace-pre-line break-words", { "text-muted-foreground": heading }]}>{body}</span>
+                              {heading && <span class="line-clamp-2 block leading-normal font-semibold break-words">{heading}</span>}
+                              <span class:list={["block leading-normal whitespace-pre-line break-words", { "text-muted-foreground": heading }]}>{body}</span>
                             </span>
                           )}
                         </span>
@@ -217,8 +218,10 @@ const chipClass =
 
                     {card.type === "quote" && (
                       <span class={`${tileClass} flex flex-col justify-center p-4`}>
-                        <span aria-hidden="true" class="h-4 text-[40px] leading-[0.75] font-bold text-primary select-none">&ldquo;</span>
-                        <span class="line-clamp-4 text-[17px] leading-snug font-medium tracking-[-0.01em] text-pretty">{card.content}</span>
+                        <svg aria-hidden="true" class="mb-1.5 size-4 shrink-0 rotate-180 text-primary" fill="currentColor" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 24 24">
+                          <path d="M16.797 20S21.728 15.481 22 7.805c0-5.073-7.563-5.073-7.563 0S22 12.88 22 7.805M4.36 20s4.931-4.519 5.203-12.195c0-5.073-7.563-5.073-7.563 0s7.563 5.074 7.563 0" />
+                        </svg>
+                        <span class="line-clamp-4 leading-normal font-medium text-pretty">{card.content}</span>
                       </span>
                     )}
 
@@ -231,7 +234,7 @@ const chipClass =
                         ) : (
                           <span class={`${previewClass} flex flex-col items-center justify-center gap-2.5 bg-muted p-4`}>
                             {card.favicon && <img alt="" class="size-10 rounded-[10px]" height="40" src={card.favicon} width="40" />}
-                            <span class="max-w-full truncate text-[13px] text-muted-foreground">{hostOf(card.url)}</span>
+                            <span class="max-w-full truncate text-muted-foreground">{hostOf(card.url)}</span>
                           </span>
                         )}
                         <span class={footerClass}>
@@ -267,7 +270,7 @@ const chipClass =
                             <span class="block shrink-0 rounded-full bg-foreground/40" style={`width: 2px; height: ${getAudioWaveHeight(card.id, index)}`}></span>
                           ))}
                         </span>
-                        <span class="shrink-0 text-xs text-muted-foreground tabular-nums">{card.duration}</span>
+                        <span class="shrink-0 text-foreground/70 tabular-nums">{card.duration}</span>
                       </span>
                     )}
 
@@ -281,7 +284,7 @@ const chipClass =
                         <span class={footerClass}>
                           <Icon class="shrink-0 text-muted-foreground" name="file" size={16} />
                           <span class={footerTitleClass}>{card.title}</span>
-                          <span class="shrink-0 text-xs text-muted-foreground">PDF</span>
+                          <span class="shrink-0 text-muted-foreground">PDF</span>
                           <span class="demo-heart"><Icon name="heart" size={12} /></span>
                         </span>
                       </span>
@@ -315,14 +318,14 @@ const chipClass =
 
       <div aria-labelledby="demo-panel-title" class="demo-panel" data-demo-panel hidden role="dialog" tabindex="-1">
         <div class="demo-panel-bar">
-          <button aria-label="Close" class="demo-panel-action" data-demo-close type="button"><Icon name="x" size={18} /></button>
-          <button aria-label="Previous card" class="demo-panel-action" data-demo-previous type="button"><Icon name="chevron-left" size={18} /></button>
-          <button aria-label="Next card" class="demo-panel-action" data-demo-next type="button"><Icon name="chevron-right" size={18} /></button>
+          <button aria-label="Close" class="demo-panel-action" data-demo-close type="button"><Icon name="x" size={16} /></button>
+          <button aria-label="Previous card" class="demo-panel-action" data-demo-previous type="button"><Icon name="chevron-left" size={16} /></button>
+          <button aria-label="Next card" class="demo-panel-action" data-demo-next type="button"><Icon name="chevron-right" size={16} /></button>
           <span class="flex-1"></span>
-          <button aria-label="Favorite" class="demo-panel-action" data-demo-panel-favorite type="button"><Icon name="heart" size={17} /></button>
-          <button aria-label="Copy" class="demo-panel-action" data-demo-panel-copy type="button"><Icon name="copy" size={17} /></button>
-          <a aria-label="Add to a folder in the Teak web app" class="demo-panel-action demo-panel-folder" href="https://teakvault.com/app" rel="noopener noreferrer" target="_blank"><Icon name="folder-plus" size={17} /></a>
-          <a aria-label="More actions in the Teak web app" class="demo-panel-action" href="https://teakvault.com/app" rel="noopener noreferrer" target="_blank"><Icon name="ellipsis" size={17} /></a>
+          <button aria-label="Favorite" class="demo-panel-action" data-demo-panel-favorite type="button"><Icon name="heart" size={16} /></button>
+          <button aria-label="Copy" class="demo-panel-action" data-demo-panel-copy type="button"><Icon name="copy" size={16} /></button>
+          <a aria-label="Add to a folder in the Teak web app" class="demo-panel-action demo-panel-folder" href="https://teakvault.com/app" rel="noopener noreferrer" target="_blank"><Icon name="folder-plus" size={16} /></a>
+          <a aria-label="More actions in the Teak web app" class="demo-panel-action" href="https://teakvault.com/app" rel="noopener noreferrer" target="_blank"><Icon name="ellipsis" size={16} /></a>
           <a class="demo-panel-main" data-demo-panel-link href="https://teakvault.com/app" rel="noopener noreferrer" target="_blank">
             <span>Open</span>
             <Icon name="arrow-up-right" size={15} />
@@ -331,41 +334,70 @@ const chipClass =
             <Icon name="download" size={15} />
             <span>Download</span>
           </a>
+          <a aria-label="Edit in the Teak web app" class="demo-panel-main" data-demo-panel-edit hidden href="https://teakvault.com/app" rel="noopener noreferrer" target="_blank">
+            <Icon name="pencil" size={15} />
+            <span>Edit</span>
+          </a>
         </div>
         <div class="demo-panel-scroller" data-demo-panel-scroller>
           <div class="demo-panel-preview" data-demo-panel-preview></div>
-          <h2 class="text-base leading-snug font-semibold text-balance" data-demo-panel-title id="demo-panel-title"></h2>
-          <section class="flex flex-col gap-2" data-demo-panel-tags-section>
-            <p class="demo-panel-label">Tags</p>
-            <div class="flex flex-wrap gap-1.5" data-demo-panel-badges></div>
-          </section>
-          <section class="flex flex-col gap-2">
-            <p class="demo-panel-label"><Icon name="sparkles" size={13} /> Summary</p>
-            <p class="leading-relaxed whitespace-pre-wrap" data-demo-panel-summary></p>
-          </section>
-          <section class="flex flex-col gap-2" data-demo-panel-colors-section hidden>
-            <p class="demo-panel-label">Colors</p>
-            <div class="flex flex-wrap gap-1.5" data-demo-panel-colors></div>
-          </section>
-          <section class="flex flex-col gap-2">
-            <p class="demo-panel-label">Details</p>
-            <dl class="flex flex-col gap-2 text-sm">
-              <div class="flex items-center justify-between gap-4">
-                <dt class="text-muted-foreground">Type</dt>
-                <dd><button class="demo-panel-type" data-demo-panel-type type="button"></button></dd>
+          <div class="demo-panel-body">
+            <h2 class="text-base leading-snug font-semibold break-words" data-demo-panel-title id="demo-panel-title"></h2>
+            <section class="demo-panel-section" data-demo-panel-notes-section>
+              <h3 class="demo-panel-label">Notes</h3>
+              <a aria-label="Add a note in the Teak web app" class="demo-panel-add" href="https://teakvault.com/app" rel="noopener noreferrer" target="_blank">
+                Add a note <kbd aria-hidden="true" class="demo-kbd">N</kbd>
+              </a>
+            </section>
+            <section class="demo-panel-section">
+              <h3 class="demo-panel-label">Tags</h3>
+              <div class="flex flex-wrap items-center gap-1">
+                <span class="contents" data-demo-panel-badges></span>
+                <a aria-label="Add tag in the Teak web app" class="demo-panel-add px-1.5" href="https://teakvault.com/app" rel="noopener noreferrer" target="_blank">
+                  Add tag <kbd aria-hidden="true" class="demo-kbd">T</kbd>
+                </a>
               </div>
-              <div class="flex items-center justify-between gap-4" data-demo-panel-site-row hidden>
-                <dt class="text-muted-foreground">URL</dt>
-                <dd class="flex min-w-0 items-center gap-1.5" data-demo-panel-site></dd>
-              </div>
-            </dl>
-          </section>
+            </section>
+            <section class="demo-panel-section">
+              <h3 class="demo-panel-label"><Icon name="sparkles" size={12} /> Summary</h3>
+              <p class="leading-relaxed whitespace-pre-wrap text-foreground/80" data-demo-panel-summary></p>
+            </section>
+            <section class="demo-panel-section">
+              <h3 class="demo-panel-label">Details</h3>
+              <dl>
+                <div class="demo-panel-row">
+                  <dt>Type</dt>
+                  <dd><button class="demo-panel-type" data-demo-panel-type type="button"></button></dd>
+                </div>
+                <div class="demo-panel-row" data-demo-panel-folder-row hidden>
+                  <dt>Folders</dt>
+                  <dd class="flex items-center gap-1.5 text-muted-foreground"><span class="size-2.5 rounded-full bg-blue-500"></span>{READING_LIST}</dd>
+                </div>
+                <div class="demo-panel-row" data-demo-panel-site-row hidden>
+                  <dt>URL</dt>
+                  <dd class="flex min-w-0 items-center gap-1.5" data-demo-panel-site></dd>
+                </div>
+                <div class="demo-panel-row">
+                  <dt>Added</dt>
+                  <dd data-demo-panel-added></dd>
+                </div>
+                <div class="demo-panel-row" data-demo-panel-file-row hidden>
+                  <dt>File name</dt>
+                  <dd class="truncate" data-demo-panel-file></dd>
+                </div>
+                <div class="demo-panel-row" data-demo-panel-colors-row hidden>
+                  <dt>Colors</dt>
+                  <dd class="flex flex-wrap justify-end gap-1.5" data-demo-panel-colors></dd>
+                </div>
+              </dl>
+            </section>
+          </div>
         </div>
       </div>
     </div>
   </div>
 
-  {[...typeEntries.map(([type, { icon }]) => [type, icon]), ["hash", "hash"], ["sparkles", "sparkles"], ["play", "play"], ["heart", "heart"], ["trash", "trash-2"]].map(([key, icon]) => (
+  {[...typeEntries.map(([type, { icon }]) => [type, icon]), ["hash", "hash"], ["sparkles", "sparkles"], ["play", "play"], ["plus", "plus"], ["heart", "heart"], ["trash", "trash-2"]].map(([key, icon]) => (
     <template data-demo-icon={key}><Icon name={icon} size={14} /></template>
   ))}
   <script is:inline type="application/json" data-demo-cards set:html={JSON.stringify(cardsById)} />
@@ -389,16 +421,11 @@ const chipClass =
     overflow: hidden;
     border: 1px solid rgb(255 255 255 / 0.18);
     border-radius: 0.875rem;
-    background: var(--color-gray-50);
+    background: var(--background);
     box-shadow:
       0 30px 80px -20px rgb(25 40 28 / 0.45),
       0 12px 24px -12px rgb(25 40 28 / 0.3);
     text-align: left;
-  }
-
-  .dark .demo-window,
-  [data-theme="dark"] .demo-window {
-    background: var(--color-gray-950);
   }
 
   .demo-chrome {
@@ -432,6 +459,7 @@ const chipClass =
     display: flex;
     height: clamp(30rem, 62vw, 40rem);
     overflow: hidden;
+    font-size: 13px;
   }
 
   .demo-sidebar {
@@ -439,39 +467,57 @@ const chipClass =
     width: 13rem;
     flex: none;
     flex-direction: column;
-    gap: 0.125rem;
-    padding: 1rem 0.625rem;
+    gap: 0.375rem;
+    padding: 0 0.5rem 0.5rem;
     border-right: 1px solid var(--border);
     background: var(--background);
-    font-size: 0.8125rem;
+    color: color-mix(in oklab, var(--foreground) 75%, transparent);
+  }
+
+  .demo-sidebar-top {
+    display: flex;
+    height: 3.25rem;
+    flex: none;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 0.5rem 0 9px;
   }
 
   .demo-nav {
     display: flex;
-    height: 2rem;
+    height: 1.75rem;
+    flex: none;
     align-items: center;
-    gap: 0.625rem;
-    padding: 0 0.625rem;
+    gap: 0.5rem;
+    padding: 0 9px;
     border-radius: 0.5rem;
-    color: var(--foreground);
   }
 
   .demo-nav svg {
-    color: var(--muted-foreground);
+    opacity: 0.55;
   }
 
   .demo-nav-active {
     background: var(--muted);
+    color: var(--foreground);
     font-weight: 500;
+  }
+
+  .demo-nav-active svg,
+  .demo-nav svg.demo-nav-folder {
+    opacity: 1;
   }
 
   .demo-nav-heading {
     display: flex;
+    height: 1.5rem;
+    flex: none;
     align-items: center;
     justify-content: space-between;
-    padding: 1.25rem 0.625rem 0.375rem;
-    color: var(--muted-foreground);
-    font-size: 0.6875rem;
+    margin-top: 0.75rem;
+    padding: 0 9px;
+    color: color-mix(in oklab, var(--foreground) 60%, transparent);
+    font-weight: 500;
   }
 
   .demo-main {
@@ -490,41 +536,52 @@ const chipClass =
     position: sticky;
     top: 0;
     z-index: 11;
-    display: flex;
-    height: 4rem;
+    display: grid;
+    height: 3.25rem;
+    grid-template-columns: minmax(4rem, 1fr) minmax(0, 36rem) minmax(auto, 1fr);
     align-items: center;
     gap: 1rem;
+    margin-bottom: 0.75rem;
+  }
+
+  @container (max-width: 32.49rem) {
+    .demo-header {
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
   }
 
   .demo-search {
     display: flex;
     min-width: 0;
-    flex: 1;
-    max-width: 30rem;
     align-items: center;
-    margin-inline: auto;
-    padding: 0 0.5rem 0 0.875rem;
-    border-radius: 9999px;
-    background: var(--muted);
+    padding: 0 0.5rem 0 0.625rem;
+    border-radius: 0.625rem;
+    background: color-mix(in oklab, var(--muted) 60%, transparent);
     cursor: text;
   }
 
   .demo-search:focus-within {
-    box-shadow: 0 0 0 1px var(--primary);
+    background: var(--background);
+    box-shadow:
+      0 0 0 1px var(--border),
+      0 1px 3px rgb(0 0 0 / 0.1);
   }
 
   .demo-kbd {
     display: inline-flex;
-    width: 1.25rem;
+    min-width: 1.25rem;
     height: 1.25rem;
     align-items: center;
     justify-content: center;
+    padding: 0 0.25rem;
     border: 1px solid var(--border);
-    border-radius: 0.3rem;
-    background: var(--background);
+    border-radius: 0.375rem;
+    background: var(--muted);
     color: var(--muted-foreground);
     font-family: inherit;
-    font-size: 0.6875rem;
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1;
   }
 
   @media (max-width: 47.99rem) {
@@ -759,8 +816,9 @@ const chipClass =
     height: 3.25rem;
     flex: none;
     align-items: center;
-    padding: 0 0.625rem;
-    border-bottom: 1px solid var(--border);
+    gap: 0.25rem;
+    padding: 0 0.75rem;
+    border-bottom: 1px solid color-mix(in oklab, var(--border) 60%, transparent);
   }
 
   .demo-panel-action {
@@ -770,7 +828,7 @@ const chipClass =
     flex: none;
     align-items: center;
     justify-content: center;
-    border-radius: 0.5rem;
+    border-radius: 9999px;
     color: var(--muted-foreground);
     cursor: pointer;
   }
@@ -801,7 +859,7 @@ const chipClass =
     border-radius: 9999px;
     background: var(--foreground);
     color: var(--background);
-    font-size: 0.8125rem;
+    font-size: 0.875rem;
     font-weight: 500;
     text-decoration: none;
   }
@@ -811,13 +869,52 @@ const chipClass =
   }
 
   .demo-panel-scroller {
-    display: flex;
     min-height: 0;
     flex: 1;
+    overflow-y: auto;
+  }
+
+  .demo-panel-body {
+    display: flex;
     flex-direction: column;
     gap: 1.5rem;
-    overflow-y: auto;
-    padding: 1.25rem;
+    padding: 1.25rem 1.5rem;
+  }
+
+  .demo-panel-section {
+    display: flex;
+    flex-direction: column;
+    gap: 0.375rem;
+  }
+
+  .demo-panel-add {
+    display: inline-flex;
+    height: 1.5rem;
+    align-items: center;
+    gap: 0.375rem;
+    color: var(--muted-foreground);
+    text-decoration: none;
+  }
+
+  .demo-panel-add:hover {
+    color: var(--foreground);
+  }
+
+  .demo-panel-row {
+    display: flex;
+    min-height: 2rem;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+
+  .demo-panel-row[hidden] {
+    display: none;
+  }
+
+  .demo-panel-row dt {
+    flex: none;
+    color: var(--muted-foreground);
   }
 
   .demo-panel-preview {
@@ -832,10 +929,15 @@ const chipClass =
   .demo-panel-label,
   .demo-panel-type {
     display: inline-flex;
+    height: 1.25rem;
     align-items: center;
-    gap: 0.375rem;
+    gap: 0.25rem;
     color: var(--muted-foreground);
-    font-size: 0.8125rem;
+  }
+
+  .demo-panel-label {
+    font-size: 0.75rem;
+    font-weight: 500;
   }
 
   .demo-panel-type {

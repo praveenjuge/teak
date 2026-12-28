@@ -7,9 +7,13 @@ import {
 } from "../lib/home-demo-cards";
 
 const tagClass =
-  "inline-flex h-7 shrink-0 cursor-pointer items-center gap-1 rounded-md bg-muted px-2 text-[13px] whitespace-nowrap text-foreground hover:bg-accent [&_svg]:size-3 [&_svg]:text-muted-foreground";
+  "inline-flex h-6 shrink-0 cursor-pointer items-center gap-1 rounded-md px-2 whitespace-nowrap hover:underline";
+const savedTagClass = `${tagClass} bg-secondary text-secondary-foreground`;
+/** A tag Teak suggests, which one click adds in the app. */
+const suggestedTagClass = `${tagClass} text-muted-foreground outline-1 -outline-offset-1 outline-dashed outline-border hover:text-foreground [&_svg]:size-3`;
+const DAY_MS = 86_400_000;
 const activeChipClass =
-  "inline-flex h-8 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-full bg-primary px-2.5 text-sm font-medium whitespace-nowrap text-primary-foreground transition-all hover:bg-primary/90 [&_svg]:size-3.5";
+  "inline-flex h-8 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-full bg-primary px-2.5 font-medium whitespace-nowrap text-primary-foreground transition-all hover:bg-primary/90 [&_svg]:size-3.5";
 
 interface FilterState {
   favorites: boolean;
@@ -264,7 +268,7 @@ export function mountHomeAppDemo(root: HTMLElement) {
       body.append(
         el(
           "span",
-          "flex flex-1 items-center text-[17px] leading-snug font-semibold tracking-[-0.01em] text-balance break-words",
+          "flex flex-1 items-center leading-normal font-semibold text-balance break-words",
           text
         )
       );
@@ -277,7 +281,7 @@ export function mountHomeAppDemo(root: HTMLElement) {
         words.append(
           el(
             "span",
-            "line-clamp-2 block text-[17px] leading-snug font-semibold tracking-[-0.01em] break-words",
+            "line-clamp-2 block leading-normal font-semibold break-words",
             heading
           )
         );
@@ -285,7 +289,7 @@ export function mountHomeAppDemo(root: HTMLElement) {
       words.append(
         el(
           "span",
-          `block text-[13px] leading-relaxed whitespace-pre-line break-words${heading ? " text-muted-foreground" : ""}`,
+          `block leading-normal whitespace-pre-line break-words${heading ? " text-muted-foreground" : ""}`,
           text
         )
       );
@@ -325,13 +329,18 @@ export function mountHomeAppDemo(root: HTMLElement) {
   const panelPreview = $<HTMLElement>("[data-demo-panel-preview]");
   const panelSummary = $<HTMLElement>("[data-demo-panel-summary]");
   const panelBadges = $<HTMLElement>("[data-demo-panel-badges]");
-  const tagsSection = $<HTMLElement>("[data-demo-panel-tags-section]");
+  const notesSection = $<HTMLElement>("[data-demo-panel-notes-section]");
   const panelColors = $<HTMLElement>("[data-demo-panel-colors]");
-  const colorsSection = $<HTMLElement>("[data-demo-panel-colors-section]");
+  const colorsRow = $<HTMLElement>("[data-demo-panel-colors-row]");
+  const folderRow = $<HTMLElement>("[data-demo-panel-folder-row]");
+  const panelAdded = $<HTMLElement>("[data-demo-panel-added]");
+  const panelFile = $<HTMLElement>("[data-demo-panel-file]");
+  const fileRow = $<HTMLElement>("[data-demo-panel-file-row]");
   const favoriteAction = $<HTMLButtonElement>("[data-demo-panel-favorite]");
   const copyAction = $<HTMLButtonElement>("[data-demo-panel-copy]");
   const linkAction = $<HTMLAnchorElement>("[data-demo-panel-link]");
   const downloadAction = $<HTMLAnchorElement>("[data-demo-panel-download]");
+  const editAction = $<HTMLAnchorElement>("[data-demo-panel-edit]");
   const panelSite = $<HTMLElement>("[data-demo-panel-site]");
   const siteRow = $<HTMLElement>("[data-demo-panel-site-row]");
   const panelScroller = $<HTMLElement>("[data-demo-panel-scroller]");
@@ -353,10 +362,8 @@ export function mountHomeAppDemo(root: HTMLElement) {
         card.type === "document") &&
       image
     ) {
-      const frame = el("span", "relative block overflow-hidden rounded-xl");
-      const ratio = image.width / image.height;
-      frame.style.aspectRatio = `${ratio}`;
-      frame.style.width = `min(100%, ${22 * ratio}rem)`;
+      const frame = el("span", "relative block w-full overflow-hidden");
+      frame.style.aspectRatio = `${image.width / image.height}`;
       const img = el("img", "h-full w-full object-cover");
       img.src = image.full ?? image.src;
       img.alt = card.content ?? card.title ?? "";
@@ -380,7 +387,7 @@ export function mountHomeAppDemo(root: HTMLElement) {
 
     if (card.type === "link") {
       if (image) {
-        const img = el("img", "w-full rounded-xl border object-cover");
+        const img = el("img", "block w-full object-cover");
         img.src = image.src;
         img.alt = "";
         panelPreview.append(img);
@@ -391,7 +398,7 @@ export function mountHomeAppDemo(root: HTMLElement) {
     if (card.type === "palette") {
       const wrap = el(
         "span",
-        "grid w-full grid-cols-5 overflow-hidden rounded-xl border"
+        "mx-6 mt-6 grid w-full grid-cols-5 overflow-hidden rounded-2xl border"
       );
       for (const hex of card.colors ?? []) {
         const swatch = el(
@@ -414,11 +421,11 @@ export function mountHomeAppDemo(root: HTMLElement) {
     if (card.type === "audio") {
       const player = el(
         "span",
-        "flex h-16 w-full items-center gap-3 rounded-full border bg-card px-4"
+        "mx-6 mt-6 flex h-16 w-full items-center gap-3 rounded-full border bg-card pr-5 pl-2.5"
       );
       const play = el(
         "span",
-        "flex size-9 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground [&_svg]:size-4"
+        "flex size-11 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground [&_svg]:size-4 [&_svg_*]:fill-current"
       );
       play.append(icon("play"));
       const bars = el(
@@ -440,15 +447,43 @@ export function mountHomeAppDemo(root: HTMLElement) {
       return;
     }
 
+    if (card.type === "quote") {
+      const wrap = el(
+        "span",
+        "relative mx-10 my-12 block text-center text-2xl leading-[1.35] font-medium text-balance italic"
+      );
+      const markClass =
+        "pointer-events-none absolute font-serif text-6xl leading-none text-muted-foreground/20 select-none";
+      const [opening, closing] = [
+        el("span", `${markClass} -top-8 -left-4`, "\u201C"),
+        el("span", `${markClass} -right-4 -bottom-12`, "\u201D"),
+      ];
+      opening.ariaHidden = "true";
+      closing.ariaHidden = "true";
+      wrap.append(opening, card.content ?? "", closing);
+      panelPreview.append(wrap);
+      return;
+    }
+
     panelPreview.append(
       el(
         "span",
-        card.type === "quote"
-          ? "w-full py-8 text-center text-xl leading-relaxed font-medium text-balance italic"
-          : "min-h-40 w-full text-base leading-relaxed whitespace-pre-wrap",
+        "w-full px-6 pt-8 pb-6 text-base leading-relaxed whitespace-pre-wrap",
         card.content
       )
     );
+  };
+
+  /** One of the visitor's own notes is from now, the others a day apart. */
+  const addedOn = (id: string) => {
+    const age = id.startsWith("note-") ? 0 : Object.keys(cards).indexOf(id) + 1;
+    return new Date(Date.now() - age * DAY_MS).toLocaleDateString("en-US", {
+      day: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
+      month: "short",
+      year: "numeric",
+    });
   };
 
   const renderFavorite = (id: string) => {
@@ -460,8 +495,8 @@ export function mountHomeAppDemo(root: HTMLElement) {
     favoriteAction.classList.toggle("demo-filled", isFavorite);
   };
 
-  const addTag = (content: Node[], onClick: () => void) => {
-    const tag = el("button", tagClass);
+  const addTag = (className: string, content: Node[], onClick: () => void) => {
+    const tag = el("button", className);
     tag.type = "button";
     tag.append(...content);
     tag.addEventListener("click", onClick);
@@ -548,30 +583,44 @@ export function mountHomeAppDemo(root: HTMLElement) {
 
     panelBadges.replaceChildren();
     for (const tag of card.tags ?? []) {
-      addTag([el("span", undefined, tag)], filterByKeyword(tag));
+      addTag(savedTagClass, [el("span", undefined, tag)], filterByKeyword(tag));
     }
     for (const tag of card.aiTags ?? []) {
+      if (card.tags?.includes(tag)) {
+        continue;
+      }
       addTag(
-        [icon("sparkles"), el("span", undefined, tag)],
+        suggestedTagClass,
+        [icon("plus"), el("span", undefined, tag)],
         filterByKeyword(tag)
       );
     }
-    tagsSection.hidden = panelBadges.childElementCount === 0;
+    // A note or a quote is edited in place, so it has no notes of its own.
+    notesSection.hidden = card.type === "text" || card.type === "quote";
 
     panelColors.replaceChildren();
     if (card.type !== "palette") {
       for (const hex of card.colors ?? []) {
-        const dot = el("span", "size-6 rounded-full border border-black/10");
+        const dot = el(
+          "span",
+          "size-4.5 rounded-full shadow-[inset_0_0_0_1px_rgb(0_0_0/0.12)]"
+        );
         dot.style.backgroundColor = hex;
         dot.title = hex;
         panelColors.append(dot);
       }
     }
-    colorsSection.hidden = panelColors.childElementCount === 0;
+    colorsRow.hidden = panelColors.childElementCount === 0;
+    folderRow.hidden = !card.folder;
+    panelAdded.textContent = addedOn(id);
+    const fileName = card.type === "link" ? undefined : card.title;
+    panelFile.textContent = fileName ?? "";
+    fileRow.hidden = !fileName;
 
     renderFavorite(id);
     const file = card.type === "link" ? undefined : card.image;
     linkAction.hidden = !card.url;
+    editAction.hidden = card.type !== "text";
     if (card.url) {
       linkAction.href = card.url;
     }

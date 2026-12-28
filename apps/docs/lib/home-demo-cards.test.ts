@@ -46,3 +46,20 @@ describe("pickDemoColumns", () => {
     );
   });
 });
+
+// The app sets its sidebar, search and grid at 13px (`one-size`), and so does
+// the demo of them: only the open card has other sizes.
+test("the demo's sidebar, search and grid set no text size of their own", async () => {
+  const demo = await Bun.file(
+    `${import.meta.dir}/../components/HomeAppDemo.astro`
+  ).text();
+  const library = demo.slice(0, demo.indexOf('class="demo-panel"'));
+
+  expect(library).toContain("data-demo-grid");
+  expect(
+    library.match(
+      /\btext-(?:xs|sm|base|\d?[lx]+|\[[\d.]+(?:px|rem)\])(?![\w-])/g
+    )
+  ).toBeNull();
+  expect(demo).toMatch(/\.demo-viewport \{[^}]*font-size: 13px;/);
+});
