@@ -52,6 +52,7 @@ export type TileBody =
       readonly color: string | null;
       readonly picture: TilePicture | null;
       readonly ratio: number;
+      readonly under: string | null;
     }
   | {
       readonly _tag: "Video";
@@ -61,6 +62,7 @@ export type TileBody =
       readonly isGif: boolean;
       readonly picture: TilePicture | null;
       readonly ratio: number;
+      readonly under: string | null;
     }
   | {
       readonly _tag: "Document";
@@ -234,17 +236,26 @@ const audio = (h: H, { duration, heights }: Body<"Audio">) =>
         .children(duration)
   );
 
-const surface = (h: H, ratio: number) =>
-  h.div.class(MEDIA_SURFACE).style({ aspectRatio: String(ratio) });
+/** Room for a picture, over the local copy it takes the place of. */
+const surface = (
+  h: H,
+  ratio: number,
+  under: string | null = null,
+  color: string | null = null
+) =>
+  h.div.class(MEDIA_SURFACE, under && "bg-cover bg-center").style({
+    aspectRatio: String(ratio),
+    backgroundColor: color,
+    backgroundImage: under && `url("${under}")`,
+  });
 
 const image = (h: H, body: Body<"Image">) =>
-  h.div
-    .class(MEDIA_SURFACE)
-    .style({ aspectRatio: String(body.ratio), backgroundColor: body.color })
-    .children(body.picture && picture(h, body.picture, pictureFailed));
+  surface(h, body.ratio, body.under, body.color).children(
+    body.picture && picture(h, body.picture, pictureFailed)
+  );
 
 const video = (h: H, body: Body<"Video">) => {
-  const { duration, hover, isGif, picture: still, ratio } = body;
+  const { duration, hover, isGif, picture: still, ratio, under } = body;
   const onEmit = {
     Failed: ({ url }: { url: string }) => pictureFailed(url),
   };
@@ -261,7 +272,7 @@ const video = (h: H, body: Body<"Video">) => {
     });
   }
   if (still) {
-    return surface(h, ratio).children(
+    return surface(h, ratio, under).children(
       picture(h, still, pictureFailed),
       !isGif && playBadge(h, duration)
     );

@@ -93,12 +93,11 @@
     "MediaRenderer": { "type": "durable-object", "storage": "sqlite" },
     "LinkFetcher": { "type": "durable-object", "storage": "sqlite" },
     "UserVault": { "type": "durable-object", "storage": "sqlite" },
-    // The Effect Cluster pilot, unbound and about to be deleted
-    // (src/retiredCluster.ts).
-    "ClusterEntity": { "type": "durable-object", "storage": "sqlite" },
-    "ClusterWorkflow": { "type": "durable-object", "storage": "sqlite" },
-    "ClusterDurableQueue": { "type": "durable-object", "storage": "sqlite" },
-    "ClusterSingleton": { "type": "durable-object", "storage": "sqlite" },
+    // The Effect Cluster pilot's classes, deleted on Dec 28, 2026.
+    "ClusterEntity": { "type": "durable-object", "state": "deleted" },
+    "ClusterWorkflow": { "type": "durable-object", "state": "deleted" },
+    "ClusterDurableQueue": { "type": "durable-object", "state": "deleted" },
+    "ClusterSingleton": { "type": "durable-object", "state": "deleted" },
     // Signed file and thumbnail GETs (src/index.ts FileReads), behind
     // Workers Cache: a hit is served without running the Worker. Every other
     // entrypoint stays uncached, so API answers never reach the cache.

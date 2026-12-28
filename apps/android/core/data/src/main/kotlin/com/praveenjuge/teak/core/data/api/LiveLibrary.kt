@@ -8,6 +8,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonObject
 import okhttp3.HttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -18,13 +19,15 @@ import okhttp3.WebSocketListener
 /**
  * What the account's vault says right after writes commit, from this device or anywhere else (`LibraryChange` in
  * packages/api/src/live.ts). [tables] are the other tables written, by name. With [resync] anything may have
- * changed: it is the first change of every connection.
+ * changed: it is the first change of every connection. [cards] are the changed cards as `getCard` answers them, those
+ * that fit: a card left out is to be read.
  */
 @Serializable
 internal data class LibraryChange(
     val cardIds: List<String> = emptyList(),
     val tables: List<String> = emptyList(),
     val resync: Boolean = false,
+    val cards: List<JsonObject> = emptyList(),
 )
 
 /**
@@ -45,6 +48,10 @@ internal class LiveScope(path: String, private val query: List<Pair<String, Stri
 
     fun shows(change: LibraryChange): Boolean =
         root != "auth" && (change.resync || change.tables.any(::showsTable) || showsCards(change.cardIds))
+
+    /** The answer to this view's read that [change] already brings, when it shows one whole card. */
+    fun answerIn(change: LibraryChange): JsonObject? =
+        if (cardId == null || parts.size != 2) null else change.cards.firstOrNull { it.string("id") == cardId }
 
     private fun showsTable(table: String): Boolean = when (table) {
         "card_links" -> parts.last() == "backlinks" || parts.last() == "link-targets"
@@ -131,6 +138,6 @@ internal class LiveLibrary(
 
         /** The vault's runtime answers this exact text without waking the vault. */
         const val PING = """{"_tag":"Ping"}"""
-        private const val WATCH = """{"_tag":"Request","id":"1","tag":"WatchLibrary","payload":null,"headers":[]}"""
+        private const val WATCH = """{"_tag":"Request","id":"1","tag":"WatchLibrary","payload":{"cards":true},"headers":[]}"""
     }
 }

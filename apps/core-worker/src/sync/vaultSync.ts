@@ -124,8 +124,7 @@ const handlersFor = <R>(
     Effect.gen(function* () {
       const { cardSource, teakUserId } = yield* caller;
       const write = syncWriteOf(event);
-      // A dropped socket interrupts the batch between writes, not inside one:
-      // a write cut off could leave its idempotency key held.
+      // A dropped socket interrupts the batch between writes, not inside one.
       const answer = yield* Effect.uninterruptible(
         apply({
           kind: "v1",

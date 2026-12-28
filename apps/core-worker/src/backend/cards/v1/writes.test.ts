@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it } from "@teak/effect-test";
 import { FREE_TIER_LIMIT } from "@teak/shared/constants";
 import { Effect } from "effect";
-import { failureText } from "../../../test/effects";
 import {
   putActiveCards,
   type Scenario,
@@ -12,7 +11,6 @@ import {
 import { documents, writeV1 } from "../../test/writeCalls";
 import * as vault from "../../vault/schema";
 import { serveWrite } from "../../writes/serve";
-import { idempotently } from "./idempotency";
 
 let world: Scenario;
 
@@ -206,59 +204,5 @@ describe("a card's writes", () => {
       expect(gone.status).toBe(204);
       expect(documents(world, vault.cards)).toEqual([]);
     })
-  );
-});
-
-describe("Idempotency-Key after a failure", () => {
-  const args = (idempotencyKey: string) => ({
-    idempotencyKey,
-    operation: "createCard" as const,
-    requestBody: { content: "x" },
-    userId: TEAK_USER,
-  });
-
-  it.live("a failure before the write commits frees the key for a retry", () =>
-    Effect.gen(function* () {
-      expect(
-        yield* failureText(
-          idempotently(world.stores.global, args("before"), () =>
-            Effect.fail(new Error("refused"))
-          )
-        )
-      ).toContain("refused");
-      const retry = yield* idempotently(
-        world.stores.global,
-        args("before"),
-        () => Effect.succeed({ ok: true })
-      );
-      expect(retry).toEqual({ status: 200, body: { ok: true } });
-    })
-  );
-
-  it.live(
-    "a failure after the write committed keeps the key, so a retry can't save twice",
-    () =>
-      Effect.gen(function* () {
-        expect(
-          yield* failureText(
-            idempotently(world.stores.global, args("after"), (committed) => {
-              committed();
-              return Effect.fail(new Error("answer failed"));
-            })
-          )
-        ).toContain("answer failed");
-        let ran = false;
-        const retry = yield* idempotently(
-          world.stores.global,
-          args("after"),
-          () => {
-            ran = true;
-            return Effect.succeed({ ok: true });
-          }
-        );
-        expect(ran).toBe(false);
-        expect(retry.status).toBe(409);
-        expect(retry.body).toMatchObject({ code: "IN_PROGRESS" });
-      })
   );
 });

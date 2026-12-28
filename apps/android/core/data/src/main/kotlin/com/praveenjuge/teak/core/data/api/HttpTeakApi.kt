@@ -89,10 +89,13 @@ class HttpTeakApi(
 
     fun refresh() = generation.update { it + 1 }
 
-    /** A view on screen, and how many of the vault's changes it shows. */
+    /** How many of the vault's changes a view shows, and the answer the latest brought along, if any. */
+    private class Told(val changes: Long, val answer: JsonObject? = null)
+
+    /** A view on screen, and what the vault told it. */
     private class LiveView(request: V1Request) {
         val scope = LiveScope(request.path, request.query)
-        val changes = MutableStateFlow(0L)
+        val told = MutableStateFlow(Told(0))
     }
 
     /** Holds the live socket until cancelled, connecting again with a fresh token whenever it drops. */
@@ -117,7 +120,9 @@ class HttpTeakApi(
 
     private fun changed(change: LibraryChange) {
         isLive = true
-        views.forEach { view -> if (view.scope.shows(change)) view.changes.update { it + 1 } }
+        views.forEach { view -> 
+            if (view.scope.shows(change)) view.told.update { Told(it.changes + 1, view.scope.answerIn(change)) }
+        }
     }
 
     override fun subscribe(request: V1Request): Flow<Result<JsonElement>> = flow {
@@ -133,12 +138,22 @@ class HttpTeakApi(
     private suspend fun FlowCollector<Result<JsonElement>>.readWhileShown(request: V1Request, view: LiveView) {
         var shown: String? = null
         var working = false
+        var seen = Long.MIN_VALUE
+        var told = view.told.value
+        var updatedAt = Double.NEGATIVE_INFINITY
+        /** The vault's own answer, when its latest change is all that's new. */
+        fun brought(asked: Long, latest: Told): JsonObject? =
+            latest.answer.takeIf { latest !== told && asked == seen }?.takeIf { it.updatedAt() >= updatedAt }
         while (true) {
-            var seen = generation.value
-            val seenChanges = view.changes.value
+            val asked = generation.value
+            val latest = view.told.value
+            val brought = brought(asked, latest)
+            seen = asked
+            told = latest
             val started = now()
             val asAccount = signedIn()
-            val outcome = read(request)
+            val outcome = if (brought != null) Result.success(brought) else read(request)
+            updatedAt = (outcome.getOrNull() as? JsonObject)?.updatedAt() ?: Double.NEGATIVE_INFINITY
             val key = outcome.fold({ it.toString() }, { "!" + ((it as? TeakException)?.let { e -> e.code ?: e.message } ?: it) }) +
                 "|" + asAccount
             if (key != shown) {
@@ -151,8 +166,8 @@ class HttpTeakApi(
                 seen = generation.value
             }
             working = stillWorking
-            waitForRefresh(nextReadAfter(outcome, working), generation to seen, view.changes to seenChanges)
-            if (isLive) {
+            waitForRefresh(nextReadAfter(outcome, working), generation to seen, view.told to told)
+            if (isLive && brought(generation.value, view.told.value) == null) {
                 val early = view.scope.paceMs - (now() - started)
                 if (early > 0) waitForRefresh(early, generation to seen)
                 // A write's answer and the vault's word of it then cause one read.
@@ -186,9 +201,11 @@ class HttpTeakApi(
         return if (recentWrite || working) pollIntervalMs else null
     }
 
-    /** Waits until one of [counts] is past what was seen of it, or for [atMostMs]. */
-    private suspend fun waitForRefresh(atMostMs: Long?, vararg counts: Pair<StateFlow<Long>, Long>) {
-        val told = counts.map { (count, seen) -> count.filter { it != seen } }.merge()
+    private fun JsonObject.updatedAt(): Double = string("updatedAt")?.toDoubleOrNull() ?: Double.NEGATIVE_INFINITY
+
+    /** Waits until one of [flows] is past what was seen of it, or for [atMostMs]. */
+    private suspend fun waitForRefresh(atMostMs: Long?, vararg flows: Pair<StateFlow<Any>, Any>) {
+        val told = flows.map { (flow, seen) -> flow.filter { it != seen } }.merge()
         if (atMostMs == null) told.first() else withTimeoutOrNull(atMostMs) { told.first() }
     }
 

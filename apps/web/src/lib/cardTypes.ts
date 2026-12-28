@@ -17,6 +17,8 @@ export type ClientCard = Omit<
   V1Schema<"CardListItem"> & Partial<V1Schema<"Card">>,
   "type"
 > & {
+  /** The picture just uploaded, from this device, until its own has loaded. */
+  localPreviewUrl?: string;
   /** On grid pages only, for the web app (`@teak/api/webOnly`). */
   tileText?: CardTileText;
   type: CardType;

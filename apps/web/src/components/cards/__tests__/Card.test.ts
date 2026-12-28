@@ -89,6 +89,26 @@ describe("Cards/Card", () => {
     expect(markup).toContain('src="https://example.com/screenshot.jpg"');
   });
 
+  test("a picture just uploaded keeps its local copy under the stored one", () => {
+    const photo = {
+      fileUrl: "https://example.com/photo.png",
+      fileHeight: 500,
+      fileWidth: 300,
+      type: "image",
+      url: undefined,
+    };
+    const draw = (more = {}) =>
+      renderMarkup(
+        Card({ card: createLinkCard({ ...photo, ...more }) as any })
+      );
+    const local = "blob:https://example.com/1";
+
+    const markup = draw({ localPreviewUrl: local });
+    expect(markup).toContain(local);
+    expect(markup).toContain('src="https://example.com/photo.png"');
+    expect(draw()).not.toContain("background-image");
+  });
+
   test("draws a note's tile from the server's tile text when it came with one", () => {
     const markup = renderMarkup(
       Card({

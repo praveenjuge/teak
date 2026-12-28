@@ -5,10 +5,10 @@ import {
   freezeObject,
   gatedBucket,
   gatedEnv,
-  ObjectDeletionGate,
+  type ObjectGates,
   objectIsFrozen,
-  WRITE_LEASE_MS,
 } from "./deletionGate";
+import { ObjectDeletionGate, WRITE_LEASE_MS } from "./objectDeletionGate";
 import { failed, failureText } from "./test/effects";
 import { FakeBucket, withObjectGates } from "./test/testsupport";
 
@@ -70,14 +70,21 @@ const fixture = (put: () => Promise<unknown> = () => Promise.resolve(null)) => {
     { storage } as unknown as DurableObjectState,
     env as unknown as { BUCKET: R2Bucket }
   );
-  const request = (op: string, body?: string) =>
-    gate.fetch(
-      new Request(`https://gate/${op}`, {
-        method: "POST",
-        headers: { "x-key": "users/exact/file", "x-upload-id": "upload_1" },
-        body,
-      })
+  const key = "users/exact/file";
+  const operations = {
+    abort: () => gate.abortUpload(key, "upload_1"),
+    complete: () => gate.completeUpload(key, "upload_1", []),
+    create: () => gate.createUpload(key, {}),
+    part: (body: ReadableStream | null) =>
+      gate.uploadPart(key, "upload_1", 1, body),
+    put: (body: ReadableStream | null) => gate.put(key, body, {}),
+  };
+  const request = async (op: string, body = "") => {
+    const answer = await operations[op as keyof typeof operations](
+      new Response(body).body
     );
+    return answer.blocked ? "blocked" : "done";
+  };
   return { values, aborted, gate, request, env };
 };
 
@@ -85,24 +92,12 @@ describe("exact object deletion fence", () => {
   it.live("freeze permanently denies old and newly signed writes", () =>
     Effect.gen(function* () {
       const t = fixture();
+      expect(yield* Effect.promise(() => t.gate.freeze())).toBe(true);
       expect(
-        yield* Effect.flatMap(
-          Effect.promise(() => t.request("freeze")),
-          (response) => Effect.promise(() => response.json())
-        )
-      ).toEqual({ frozen: true });
-      expect(
-        (yield* Effect.promise(() => t.request("put", "private data"))).status
-      ).toBe(409);
-      expect((yield* Effect.promise(() => t.request("create"))).status).toBe(
-        409
-      );
-      expect(
-        yield* Effect.flatMap(
-          Effect.promise(() => t.request("freeze")),
-          (response) => Effect.promise(() => response.json())
-        )
-      ).toEqual({ frozen: true });
+        yield* Effect.promise(() => t.request("put", "private data"))
+      ).toBe("blocked");
+      expect(yield* Effect.promise(() => t.request("create"))).toBe("blocked");
+      expect(yield* Effect.promise(() => t.gate.freeze())).toBe(true);
     })
   );
   it.live(
@@ -120,23 +115,13 @@ describe("exact object deletion fence", () => {
         while (finish === undefined) {
           yield* Effect.promise(() => Promise.resolve());
         }
-        expect(
-          yield* Effect.flatMap(
-            Effect.promise(() => t.request("freeze")),
-            (response) => Effect.promise(() => response.json())
-          )
-        ).toEqual({ frozen: false });
-        expect(
-          (yield* Effect.promise(() => t.request("put", "later"))).status
-        ).toBe(409);
+        expect(yield* Effect.promise(() => t.gate.freeze())).toBe(false);
+        expect(yield* Effect.promise(() => t.request("put", "later"))).toBe(
+          "blocked"
+        );
         finish();
         yield* Effect.promise(() => write);
-        expect(
-          yield* Effect.flatMap(
-            Effect.promise(() => t.request("freeze")),
-            (response) => Effect.promise(() => response.json())
-          )
-        ).toEqual({ frozen: true });
+        expect(yield* Effect.promise(() => t.gate.freeze())).toBe(true);
         expect(t.values.has("active")).toBe(false);
       })
   );
@@ -146,17 +131,12 @@ describe("exact object deletion fence", () => {
       expect(
         yield* failureText(Effect.promise(() => t.request("put", "data")))
       ).toContain("R2 unavailable");
-      expect(
-        yield* Effect.flatMap(
-          Effect.promise(() => t.request("freeze")),
-          (response) => Effect.promise(() => response.json())
-        )
-      ).toEqual({ frozen: false });
+      expect(yield* Effect.promise(() => t.gate.freeze())).toBe(false);
       expect(t.values.has("leases")).toBe(false);
       expect(t.values.has("failedSince")).toBe(true);
-      expect(
-        (yield* Effect.promise(() => t.request("put", "retry"))).status
-      ).toBe(409);
+      expect(yield* Effect.promise(() => t.request("put", "retry"))).toBe(
+        "blocked"
+      );
     })
   );
   it.live(
@@ -173,12 +153,7 @@ describe("exact object deletion fence", () => {
         }
         expect(t.values.has("leases")).toBe(false);
         expect(typeof t.values.get("failedSince")).toBe("number");
-        expect(
-          yield* Effect.flatMap(
-            Effect.promise(() => t.request("freeze")),
-            (response) => Effect.promise(() => response.json())
-          )
-        ).toEqual({ frozen: false });
+        expect(yield* Effect.promise(() => t.gate.freeze())).toBe(false);
       })
   );
   it.live(
@@ -200,26 +175,12 @@ describe("exact object deletion fence", () => {
               Effect.promise(() => t.request("put", "cut off"))
             )
           ).toContain("client went away");
-          expect(
-            (yield* Effect.promise(() => t.request("put", "retry"))).status
-          ).toBe(200);
-          expect(
-            yield* Effect.flatMap(
-              Effect.promise(() => t.request("freeze")),
-              (response) => Effect.promise(() => response.json())
-            )
-          ).toEqual({
-            frozen: false,
-          });
+          expect(yield* Effect.promise(() => t.request("put", "retry"))).toBe(
+            "done"
+          );
+          expect(yield* Effect.promise(() => t.gate.freeze())).toBe(false);
           setSystemTime(new Date(start + WRITE_LEASE_MS));
-          expect(
-            yield* Effect.flatMap(
-              Effect.promise(() => t.request("freeze")),
-              (response) => Effect.promise(() => response.json())
-            )
-          ).toEqual({
-            frozen: true,
-          });
+          expect(yield* Effect.promise(() => t.gate.freeze())).toBe(true);
           expect(t.values.has("leases")).toBe(false);
           expect(t.values.has("failedSince")).toBe(false);
         }).pipe(
@@ -230,20 +191,6 @@ describe("exact object deletion fence", () => {
           )
         );
       })
-  );
-  it.live("an unknown operation is refused without holding the key busy", () =>
-    Effect.gen(function* () {
-      const t = fixture();
-      expect((yield* Effect.promise(() => t.request("rename"))).status).toBe(
-        400
-      );
-      expect(
-        yield* Effect.flatMap(
-          Effect.promise(() => t.request("freeze")),
-          (response) => Effect.promise(() => response.json())
-        )
-      ).toEqual({ frozen: true });
-    })
   );
   test.each(["create", "complete", "part"])(
     "ambiguous multipart %s cannot certify deletion",
@@ -262,23 +209,12 @@ describe("exact object deletion fence", () => {
             });
           }
           expect(
-            yield* failureText(
-              Effect.promise(() =>
-                t.request(operation, operation === "create" ? undefined : "[]")
-              )
-            )
+            yield* failureText(Effect.promise(() => t.request(operation)))
           ).toContain("R2 outcome unknown");
+          expect(yield* Effect.promise(() => t.gate.freeze())).toBe(false);
           expect(
-            yield* Effect.flatMap(
-              Effect.promise(() => t.request("freeze")),
-              (response) => Effect.promise(() => response.json())
-            )
-          ).toEqual({
-            frozen: false,
-          });
-          expect(
-            (yield* Effect.promise(() => t.request("put", "late retry"))).status
-          ).toBe(409);
+            yield* Effect.promise(() => t.request("put", "late retry"))
+          ).toBe("blocked");
         })
       )
   );
@@ -302,23 +238,13 @@ describe("exact object deletion fence", () => {
           yield* Effect.promise(() => Promise.resolve());
         }
         expect(pending).toHaveLength(2);
-        expect(
-          yield* Effect.flatMap(
-            Effect.promise(() => t.request("freeze")),
-            (response) => Effect.promise(() => response.json())
-          )
-        ).toEqual({ frozen: false });
+        expect(yield* Effect.promise(() => t.gate.freeze())).toBe(false);
         for (const finish of pending) {
           finish();
         }
-        expect((yield* Effect.promise(() => first)).status).toBe(200);
-        expect((yield* Effect.promise(() => second)).status).toBe(200);
-        expect(
-          yield* Effect.flatMap(
-            Effect.promise(() => t.request("freeze")),
-            (response) => Effect.promise(() => response.json())
-          )
-        ).toEqual({ frozen: true });
+        expect(yield* Effect.promise(() => first)).toBe("done");
+        expect(yield* Effect.promise(() => second)).toBe("done");
+        expect(yield* Effect.promise(() => t.gate.freeze())).toBe(true);
       })
   );
   it.live(
@@ -340,29 +266,15 @@ describe("exact object deletion fence", () => {
             )
           ).toContain("client went away");
           t.env.BUCKET.resumeMultipartUpload = resume;
-          expect(
-            (yield* Effect.promise(() => t.request("part", "retry"))).status
-          ).toBe(200);
-          expect(
-            (yield* Effect.promise(() => t.request("complete", "[]"))).status
-          ).toBe(200);
-          expect(
-            yield* Effect.flatMap(
-              Effect.promise(() => t.request("freeze")),
-              (response) => Effect.promise(() => response.json())
-            )
-          ).toEqual({
-            frozen: false,
-          });
+          expect(yield* Effect.promise(() => t.request("part", "retry"))).toBe(
+            "done"
+          );
+          expect(yield* Effect.promise(() => t.request("complete", "[]"))).toBe(
+            "done"
+          );
+          expect(yield* Effect.promise(() => t.gate.freeze())).toBe(false);
           setSystemTime(new Date(start + WRITE_LEASE_MS));
-          expect(
-            yield* Effect.flatMap(
-              Effect.promise(() => t.request("freeze")),
-              (response) => Effect.promise(() => response.json())
-            )
-          ).toEqual({
-            frozen: true,
-          });
+          expect(yield* Effect.promise(() => t.gate.freeze())).toBe(true);
           expect(t.values.has("leases")).toBe(false);
           expect(t.values.has("failedSince")).toBe(false);
         }).pipe(
@@ -379,42 +291,28 @@ describe("exact object deletion fence", () => {
     () =>
       Effect.gen(function* () {
         const t = fixture();
-        expect((yield* Effect.promise(() => t.request("create"))).status).toBe(
-          200
-        );
+        expect(yield* Effect.promise(() => t.request("create"))).toBe("done");
         expect(t.values.get("uploadId")).toBe("upload_1");
-        expect((yield* Effect.promise(() => t.request("create"))).status).toBe(
-          200
-        );
+        expect(yield* Effect.promise(() => t.request("create"))).toBe("done");
         expect(t.values.get("uploadId")).toBe("upload_1");
-        expect(
-          yield* Effect.flatMap(
-            Effect.promise(() => t.request("freeze")),
-            (response) => Effect.promise(() => response.json())
-          )
-        ).toEqual({ frozen: true });
+        expect(yield* Effect.promise(() => t.gate.freeze())).toBe(true);
         expect(t.aborted).toEqual(["users/exact/file/upload_1"]);
-        expect(
-          (yield* Effect.promise(() => t.request("part", "bytes"))).status
-        ).toBe(409);
-        expect(
-          (yield* Effect.promise(() => t.request("complete", "[]"))).status
-        ).toBe(409);
+        expect(yield* Effect.promise(() => t.request("part", "bytes"))).toBe(
+          "blocked"
+        );
+        expect(yield* Effect.promise(() => t.request("complete", "[]"))).toBe(
+          "blocked"
+        );
       })
   );
   it.live("persisted unfinished operations stay denied after a restart", () =>
     Effect.gen(function* () {
       const t = fixture();
       t.values.set("active", "crashed-operation");
-      expect(
-        yield* Effect.flatMap(
-          Effect.promise(() => t.request("freeze")),
-          (response) => Effect.promise(() => response.json())
-        )
-      ).toEqual({ frozen: false });
-      expect(
-        (yield* Effect.promise(() => t.request("put", "data"))).status
-      ).toBe(409);
+      expect(yield* Effect.promise(() => t.gate.freeze())).toBe(false);
+      expect(yield* Effect.promise(() => t.request("put", "data"))).toBe(
+        "blocked"
+      );
     })
   );
   it.live(
@@ -432,27 +330,13 @@ describe("exact object deletion fence", () => {
           ).toContain("R2 unavailable");
 
           setSystemTime(new Date(start + WRITE_LEASE_MS - 1));
-          expect(
-            yield* Effect.flatMap(
-              Effect.promise(() => t.request("freeze")),
-              (response) => Effect.promise(() => response.json())
-            )
-          ).toEqual({
-            frozen: false,
-          });
+          expect(yield* Effect.promise(() => t.gate.freeze())).toBe(false);
           setSystemTime(new Date(start + WRITE_LEASE_MS));
-          expect(
-            yield* Effect.flatMap(
-              Effect.promise(() => t.request("freeze")),
-              (response) => Effect.promise(() => response.json())
-            )
-          ).toEqual({
-            frozen: true,
-          });
+          expect(yield* Effect.promise(() => t.gate.freeze())).toBe(true);
           expect(t.values.has("active")).toBe(false);
-          expect(
-            (yield* Effect.promise(() => t.request("put", "late"))).status
-          ).toBe(409);
+          expect(yield* Effect.promise(() => t.request("put", "late"))).toBe(
+            "blocked"
+          );
         }).pipe(
           Effect.ensuring(
             Effect.sync(() => {
@@ -471,32 +355,11 @@ describe("exact object deletion fence", () => {
         yield* Effect.gen(function* () {
           const t = fixture();
           t.values.set("active", "crashed-operation");
-          expect(
-            yield* Effect.flatMap(
-              Effect.promise(() => t.request("freeze")),
-              (response) => Effect.promise(() => response.json())
-            )
-          ).toEqual({
-            frozen: false,
-          });
+          expect(yield* Effect.promise(() => t.gate.freeze())).toBe(false);
           setSystemTime(new Date(start + WRITE_LEASE_MS - 1));
-          expect(
-            yield* Effect.flatMap(
-              Effect.promise(() => t.request("freeze")),
-              (response) => Effect.promise(() => response.json())
-            )
-          ).toEqual({
-            frozen: false,
-          });
+          expect(yield* Effect.promise(() => t.gate.freeze())).toBe(false);
           setSystemTime(new Date(start + WRITE_LEASE_MS));
-          expect(
-            yield* Effect.flatMap(
-              Effect.promise(() => t.request("freeze")),
-              (response) => Effect.promise(() => response.json())
-            )
-          ).toEqual({
-            frozen: true,
-          });
+          expect(yield* Effect.promise(() => t.gate.freeze())).toBe(true);
         }).pipe(
           Effect.ensuring(
             Effect.sync(() => {
@@ -514,12 +377,7 @@ describe("exact object deletion fence", () => {
         yield* Effect.promise(() => t.request("create"));
         yield* Effect.promise(() => t.request("abort"));
         expect(t.values.has("uploadId")).toBe(false);
-        expect(
-          yield* Effect.flatMap(
-            Effect.promise(() => t.request("freeze")),
-            (response) => Effect.promise(() => response.json())
-          )
-        ).toEqual({ frozen: true });
+        expect(yield* Effect.promise(() => t.gate.freeze())).toBe(true);
         expect(t.aborted).toEqual(["users/exact/file/upload_1"]);
       })
   );
@@ -582,18 +440,14 @@ describe("exact object deletion fence", () => {
           t.env.BUCKET.resumeMultipartUpload = () => {
             throw new Error("R2: NoSuchUpload (10024)");
           };
-          expect(
-            (yield* Effect.promise(() => t.request(operation))).status
-          ).toBe(200);
+          yield* Effect.promise(
+            async () =>
+              await (operation === "freeze"
+                ? t.gate.freeze()
+                : t.request(operation))
+          );
           expect(t.values.has("uploadId")).toBe(false);
-          expect(
-            yield* Effect.flatMap(
-              Effect.promise(() => t.request("freeze")),
-              (response) => Effect.promise(() => response.json())
-            )
-          ).toEqual({
-            frozen: true,
-          });
+          expect(yield* Effect.promise(() => t.gate.freeze())).toBe(true);
         })
       )
   );
@@ -608,12 +462,7 @@ describe("exact object deletion fence", () => {
         yield* failureText(Effect.promise(() => t.request("abort")))
       ).toContain("ServiceUnavailable");
       expect(t.values.get("uploadId")).toBe("upload_1");
-      expect(
-        yield* Effect.flatMap(
-          Effect.promise(() => t.request("freeze")),
-          (response) => Effect.promise(() => response.json())
-        )
-      ).toEqual({ frozen: false });
+      expect(yield* Effect.promise(() => t.gate.freeze())).toBe(false);
     })
   );
   it.live(
@@ -626,23 +475,11 @@ describe("exact object deletion fence", () => {
         t.env.BUCKET.resumeMultipartUpload = () => {
           throw new Error("R2: NoSuchUpload (10024)");
         };
-        expect((yield* Effect.promise(() => t.request("abort"))).status).toBe(
-          200
-        );
+        expect(yield* Effect.promise(() => t.request("abort"))).toBe("done");
         expect(t.values.has("active")).toBe(false);
         expect(t.values.has("uploadId")).toBe(false);
-        expect(
-          yield* Effect.flatMap(
-            Effect.promise(() => t.request("freeze")),
-            (response) => Effect.promise(() => response.json())
-          )
-        ).toEqual({ frozen: true });
-        expect(
-          yield* Effect.flatMap(
-            Effect.promise(() => t.request("freeze")),
-            (response) => Effect.promise(() => response.json())
-          )
-        ).toEqual({ frozen: true });
+        expect(yield* Effect.promise(() => t.gate.freeze())).toBe(true);
+        expect(yield* Effect.promise(() => t.gate.freeze())).toBe(true);
       })
   );
   it.live(
@@ -656,21 +493,16 @@ describe("exact object deletion fence", () => {
           throw new Error("R2: ServiceUnavailable (10043)");
         };
         expect(
-          yield* failureText(Effect.promise(() => t.request("freeze")))
+          yield* failureText(Effect.promise(() => t.gate.freeze()))
         ).toContain("ServiceUnavailable");
         expect(t.values.get("uploadId")).toBe("upload_1");
         expect(t.values.get("uploadKey")).toBe("users/exact/file");
         expect(t.values.get("frozen")).toBe(true);
-        expect(
-          (yield* Effect.promise(() => t.request("complete", "[]"))).status
-        ).toBe(409);
+        expect(yield* Effect.promise(() => t.request("complete", "[]"))).toBe(
+          "blocked"
+        );
         t.env.BUCKET.resumeMultipartUpload = resume;
-        expect(
-          yield* Effect.flatMap(
-            Effect.promise(() => t.request("freeze")),
-            (response) => Effect.promise(() => response.json())
-          )
-        ).toEqual({ frozen: true });
+        expect(yield* Effect.promise(() => t.gate.freeze())).toBe(true);
         expect(t.values.has("uploadId")).toBe(false);
         expect(t.aborted).toEqual(["users/exact/file/upload_1"]);
       })
@@ -691,14 +523,7 @@ describe("exact object deletion fence", () => {
           expect(t.values.get("uploadId")).toBe("upload_1");
           expect(t.values.get("uploadKey")).toBe("users/exact/file");
           expect(t.values.has("active")).toBe(true);
-          expect(
-            yield* Effect.flatMap(
-              Effect.promise(() => t.request("freeze")),
-              (response) => Effect.promise(() => response.json())
-            )
-          ).toEqual({
-            frozen: false,
-          });
+          expect(yield* Effect.promise(() => t.gate.freeze())).toBe(false);
         })
       )
   );
@@ -717,12 +542,7 @@ describe("exact object deletion fence", () => {
           "NoSuchUpload (10024)"
         );
         expect(t.values.get("uploadId")).toBe("upload_1");
-        expect(
-          yield* Effect.flatMap(
-            Effect.promise(() => t.request("freeze")),
-            (response) => Effect.promise(() => response.json())
-          )
-        ).toEqual({ frozen: false });
+        expect(yield* Effect.promise(() => t.gate.freeze())).toBe(false);
       })
   );
   it.live("absent binding refuses unfenced storage access", () =>
@@ -744,23 +564,16 @@ it.live(
   () =>
     Effect.gen(function* () {
       const t = fixture();
-      yield* Effect.promise(() => t.request("freeze"));
+      yield* Effect.promise(() => t.gate.freeze());
       let cancelled = false;
       const body = new ReadableStream({
         cancel() {
           cancelled = true;
         },
       });
-      const response = yield* Effect.promise(() =>
-        t.gate.fetch(
-          new Request("https://gate/put", {
-            method: "POST",
-            headers: { "x-key": "users/exact/file" },
-            body,
-          })
-        )
-      );
-      expect(response.status).toBe(409);
+      expect(
+        yield* Effect.promise(() => t.gate.put("users/exact/file", body, {}))
+      ).toEqual({ blocked: true });
       expect(cancelled).toBe(true);
       expect(t.values.has("active")).toBe(false);
     })
@@ -775,19 +588,20 @@ describe("gate calls while Cloudflare restarts the object", () => {
     let calls = 0;
     const namespace = {
       idFromName: (key: string) => key,
-      get: () => ({
-        fetch: () => {
+      get: () => {
+        const answer = () => {
           calls += 1;
           return calls <= failures
             ? Promise.reject(error)
-            : Promise.resolve(Response.json({ frozen: true }));
-        },
-      }),
+            : Promise.resolve(true);
+        };
+        return { freeze: answer, isFrozen: answer };
+      },
     };
     return {
       env: {
         BUCKET: {} as R2Bucket,
-        OBJECT_GATES: namespace as unknown as DurableObjectNamespace,
+        OBJECT_GATES: namespace as unknown as ObjectGates,
       },
       calls: () => calls,
     };
