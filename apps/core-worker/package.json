@@ -9,7 +9,7 @@
     "deploy:self-host": "bun run build:mcp-app && bun --no-env-file run ../../scripts/repo/generated-copies.ts self-host && bun --no-env-file run ../../scripts/cloudflare/self-host-deploy.ts",
     "dev:local": "wrangler dev --var POSTHOG_PROJECT_TOKEN:",
     "generate": "wrangler types",
-    "test": "bun test --parallel --no-isolate src container/src fetcher/src mcp-app/src",
+    "test": "bun test --parallel=2 --no-isolate src container/src fetcher/src mcp-app/src",
     "typecheck": "effect-tsgo tsc --noEmit && effect-tsgo tsc -p container --noEmit && effect-tsgo tsc -p fetcher --noEmit && effect-tsgo tsc -p mcp-app --noEmit"
   },
   "dependencies": {
