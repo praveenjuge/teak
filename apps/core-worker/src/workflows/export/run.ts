@@ -1,25 +1,5 @@
 import { Buffer } from "node:buffer";
 import type { Id } from "@teak/api/appApi/model";
-import { exportArtifactObjectKeys } from "@teak/shared/export/artifactKey";
-import { buildBookmarksHtml } from "@teak/shared/export/bookmarks";
-import {
-  BOOKMARKS_ENTRY_NAME,
-  CARDS_ENTRY_NAME,
-  CSV_ENTRY_NAME,
-  EXPORT_FAILURE_CLASS,
-  type ExportFailureClass,
-  MANIFEST_ENTRY_NAME,
-  MAX_EXPORT_BYTES,
-  MAX_EXPORT_CARDS,
-} from "@teak/shared/export/constants";
-import { buildCardsCsv } from "@teak/shared/export/csv";
-import {
-  buildFilePath,
-  buildManifest,
-  computeExpiry,
-  type ExportableCard,
-  serializeCard,
-} from "@teak/shared/export/serialize";
 import {
   FILES_EXPORT_MANIFEST_VERSION,
   type FilesExportManifest,
@@ -45,6 +25,26 @@ import {
   StepFailed,
   type WorkflowServices,
 } from "../step";
+import { exportArtifactObjectKeys } from "./artifactKey";
+import { buildBookmarksHtml } from "./bookmarks";
+import {
+  BOOKMARKS_ENTRY_NAME,
+  CARDS_ENTRY_NAME,
+  CSV_ENTRY_NAME,
+  EXPORT_FAILURE_CLASS,
+  type ExportFailureClass,
+  MANIFEST_ENTRY_NAME,
+  MAX_EXPORT_BYTES,
+  MAX_EXPORT_CARDS,
+} from "./constants";
+import { buildCardsCsv } from "./csv";
+import {
+  buildFilePath,
+  buildManifest,
+  computeExpiry,
+  type ExportableCard,
+  serializeCard,
+} from "./serialize";
 
 export type ExportOutcome = "canceled" | "failed" | "ready";
 

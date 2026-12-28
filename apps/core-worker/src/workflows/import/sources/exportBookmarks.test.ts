@@ -1,10 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { buildBookmarksHtml, escapeHtml } from "@teak/shared/export/bookmarks";
-import {
-  type SerializedCard,
-  toDualTimestamp,
-} from "@teak/shared/export/serialize";
 import { Result } from "effect";
+import { buildBookmarksHtml, escapeHtml } from "../../export/bookmarks";
+import { type SerializedCard, toDualTimestamp } from "../../export/serialize";
 import { parseBookmarksHtml } from "./bookmarks";
 
 const link = (overrides: Partial<SerializedCard> = {}): SerializedCard => ({

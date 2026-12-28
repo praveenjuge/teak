@@ -1,6 +1,6 @@
 // The Netscape bookmark format that Chrome, Firefox and Safari import.
 
-import { sanitizeExternalUrl } from "../utils/safeUrl";
+import { sanitizeExternalUrl } from "@teak/shared/utils/safeUrl";
 import type { SerializedCard } from "./serialize";
 
 const ENTITIES: Record<string, string> = {

@@ -1,10 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { buildCardsCsv, CSV_COLUMNS, csvCell } from "@teak/shared/export/csv";
-import {
-  type SerializedCard,
-  toDualTimestamp,
-} from "@teak/shared/export/serialize";
 import { Result } from "effect";
+import { buildCardsCsv, CSV_COLUMNS, csvCell } from "../../export/csv";
+import { type SerializedCard, toDualTimestamp } from "../../export/serialize";
 import { parseCsvRows } from "./csv";
 
 const card = (overrides: Partial<SerializedCard> = {}): SerializedCard => ({

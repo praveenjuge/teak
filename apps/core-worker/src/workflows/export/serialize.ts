@@ -1,4 +1,4 @@
-import { isHiddenTagList } from "../tags";
+import { isHiddenTagList } from "@teak/shared/tags";
 import {
   APP_NAME,
   EXPORT_RETENTION_MS,

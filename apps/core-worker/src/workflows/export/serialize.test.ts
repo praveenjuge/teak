@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { EXPORT_RETENTION_MS } from "../../export/constants";
+import { validateImportCard } from "@teak/shared/import/validate";
+import { EXPORT_RETENTION_MS } from "./constants";
 import {
   buildFilePath,
   buildManifest,
@@ -9,8 +10,7 @@ import {
   sanitizeFilename,
   serializeCard,
   toDualTimestamp,
-} from "../../export/serialize";
-import { validateImportCard } from "../../import/validate";
+} from "./serialize";
 
 const baseCard = {
   id: "card_1",

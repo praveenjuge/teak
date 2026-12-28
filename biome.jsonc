@@ -316,10 +316,10 @@
     },
     {
       "includes": [
-        "packages/shared/export/bookmarks.ts",
-        "packages/shared/export/constants.ts",
-        "packages/shared/export/csv.ts",
-        "packages/shared/export/serialize.ts",
+        "apps/core-worker/src/workflows/export/bookmarks.ts",
+        "apps/core-worker/src/workflows/export/constants.ts",
+        "apps/core-worker/src/workflows/export/csv.ts",
+        "apps/core-worker/src/workflows/export/serialize.ts",
         "packages/shared/files/ssrf.ts",
         "packages/shared/documentText.ts",
         "packages/shared/mcp/protocol.ts",
