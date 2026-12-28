@@ -38,6 +38,8 @@ jobs:
       contents: read
     outputs:
       e2e: ${{ steps.filter.outputs.e2e }}
+      shards: ${{ steps.filter.outputs.shards }}
+      specs: ${{ steps.filter.outputs.specs }}
       timings: ${{ steps.timings.outputs.timings }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -58,48 +60,39 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: bun --no-env-file scripts/ci/last-passing-commit.ts e2e.yml
-      # A pull request's checkout is it merged into its base, so the first
-      # parent is the base. No known base, or a diff that fails, counts as a
-      # change.
-      - id: filter
-        env:
-          BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || steps.base.outputs.sha }}
-        run: |
-          if [ -n "$BASE" ] && git diff --quiet "$BASE" HEAD -- . \
-            ':(exclude)apps/docs/content' \
-            ':(exclude).agents' \
-            ':(exclude,glob)**/*.md' \
-            ':(exclude)apps/apple' \
-            ':(exclude)apps/android'; then
-            echo "e2e=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "e2e=true" >> "$GITHUB_OUTPUT"
-          fi
       # Read once here, because every shard must split by the same numbers.
       # Without them the shards still cover every spec, less evenly.
       - name: Read how long each spec took on main lately
         id: timings
-        if: steps.filter.outputs.e2e == 'true'
         continue-on-error: true
         timeout-minutes: 1
         env:
           GH_TOKEN: ${{ github.token }}
         run: bun --no-env-file scripts/ci/spec-timings.ts
+      # A pull request's checkout is it merged into its base, so the first
+      # parent is the base. No known base, or a diff that fails, runs every spec.
+      - name: Pick the specs this change needs
+        id: filter
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || steps.base.outputs.sha }}
+          E2E_TIMINGS: ${{ steps.timings.outputs.timings }}
+        run: bun --no-env-file scripts/ci/affected-specs.ts $BASE
 
   pull-request:
     needs: changes
-    if: ${{ !cancelled() && (needs.changes.result == 'failure' || needs.changes.outputs.e2e == 'true') }}
-    name: Chromium ${{ matrix.shard }}/6
+    if: ${{ !cancelled() && (needs.changes.result == 'failure' || (needs.changes.outputs.e2e == 'true' && needs.changes.outputs.shards != '[]')) }}
+    name: Chromium ${{ matrix.shard }}/${{ strategy.job-total }}
     runs-on: ubuntu-latest
     # Takes about 2 minutes. A stuck part holds every push queued on main.
     timeout-minutes: 15
     env:
-      E2E_SHARD: ${{ matrix.shard }}/6
+      E2E_SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
+      E2E_SPECS: ${{ needs.changes.outputs.specs }}
       E2E_TIMINGS: ${{ needs.changes.outputs.timings }}
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6]
+        shard: ${{ fromJSON(needs.changes.outputs.shards || '[1, 2, 3, 4, 5, 6]') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -113,7 +106,8 @@ jobs:
       - uses: ./.github/actions/e2e-suite
         with:
           args: --config e2e.config.ts --retries 1
-          artifact: e2e-pr-shard-${{ matrix.shard }}
+          # Only whole runs say how long every spec takes (spec-timings.ts).
+          artifact: ${{ needs.changes.outputs.specs && 'e2e-some' || 'e2e-pr' }}-shard-${{ matrix.shard }}
 
   extension-and-smoke:
     needs: changes
@@ -191,6 +185,12 @@ jobs:
             args: --config e2e.webkit.config.ts
             artifact: e2e-results
             timeout: 40
+          # A push runs only the specs it may break, so once a day they all run.
+          - name: Every Chromium spec
+            args: --config e2e.config.ts --retries 1
+            filter: "@teak/e2e @teak/web @teak/backend @teak/scripts teak-cli"
+            artifact: e2e-chromium-results
+            timeout: 30
           # The specs that failed on GitHub now and then, 50 times each. Drop
           # one once it has passed here for a week.
           - name: Repeat flaky browser specs

@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, layer, test } from "@teak/shared/testing/effectTest";
 import { Effect, Schema } from "effect";
+import { shardsFor } from "../ci/affected-specs.ts";
 import { ScriptServices } from "../lib/runtime.ts";
 import { readYaml } from "./files.ts";
 
@@ -86,7 +87,17 @@ describe("queueProblems", () => {
 
 test("E2E starts every shard it splits the specs into", () => {
   const e2e = readFileSync(join(WORKFLOWS, "e2e.yml"), "utf8");
-  const total = Number(/E2E_SHARD: .+\/(\d+)$/m.exec(e2e)?.[1]);
-  const started = /shard: \[(.+)\]/.exec(e2e)?.[1]?.split(", ").map(Number);
-  expect(started).toEqual(Array.from({ length: total }, (_, i) => i + 1));
+  // As many as there are jobs, however many specs the change needs.
+  expect(e2e).toContain(
+    // eslint-disable-next-line no-template-curly-in-string -- a GitHub expression
+    "E2E_SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}"
+  );
+  const all = /shards \|\| '(\[.+\])'/.exec(e2e)?.[1] ?? "[]";
+  const slow = Object.fromEntries([["a", 1e6]]);
+  expect(JSON.parse(all)).toEqual(
+    shardsFor(
+      Array.from({ length: 99 }, () => "a"),
+      slow
+    )
+  );
 });

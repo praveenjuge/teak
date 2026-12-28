@@ -56,6 +56,12 @@ export const shardFiles = (
 
 const SHARD = /^(\d+)\/(\d+)$/;
 
+/** The specs scripts/ci/affected-specs.ts picked; undefined for every one. */
+const pickedSpecs = (): string[] | undefined =>
+  process.env.E2E_SPECS
+    ? (JSON.parse(process.env.E2E_SPECS) as string[])
+    : undefined;
+
 /**
  * The spec files of `E2E_SHARD=<index>/<total>`, or every pattern when it's
  * unset. CI sets it per matrix job instead of `--shard`, which cuts by test
@@ -63,7 +69,8 @@ const SHARD = /^(\d+)\/(\d+)$/;
  */
 export const shardTests = (
   patterns: readonly string[],
-  shard = process.env.E2E_SHARD
+  shard = process.env.E2E_SHARD,
+  picked = pickedSpecs()
 ): string[] => {
   if (!shard) {
     return [...patterns];
@@ -74,6 +81,10 @@ export const shardTests = (
   if (!(match && index >= 1 && index <= total)) {
     throw new Error(`E2E_SHARD must look like 2/4, not "${shard}"`);
   }
-  const shards = shardFiles(specFiles(patterns), total, readTimings());
+  const shards = shardFiles(
+    picked ?? specFiles(patterns),
+    total,
+    readTimings()
+  );
   return shards[index - 1] ?? [];
 };
