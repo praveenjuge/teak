@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it } from "@teak/effect-test";
 import { WORKFLOW_INSTANCE_MISSING } from "@teak/shared/files/cardProcessing";
-import { Effect, Layer } from "effect";
+import { Deferred, Effect, Fiber, Layer } from "effect";
 import { filesSuccessEnvelope } from "../../protocol";
 import { PendingCleanupFailed } from "../../queues/r2Events";
 import { GlobalDatabase, Queues } from "../../services";
 import type { QueuesEnv } from "../../services/queues";
-import { failed } from "../../test/effects";
+import { failed, until } from "../../test/effects";
 import type { Env } from "../env";
 import { capturePostHog, fakeCoreBindings } from "../test/coreBindings";
 import { coreOps } from "../test/coreOps";
@@ -161,6 +161,44 @@ describe("outbox dispatcher", () => {
           )
         );
       })
+  );
+
+  it.live("puts a refused deletion back while PostHog has yet to answer", () =>
+    Effect.gen(function* () {
+      const answered = yield* Deferred.make<Response>();
+      const originalFetch = globalThis.fetch;
+      yield* Effect.addFinalizer(() =>
+        Effect.sync(() => {
+          globalThis.fetch = originalFetch;
+        })
+      );
+      globalThis.fetch = (() =>
+        Effect.runPromise(Deferred.await(answered))) as unknown as typeof fetch;
+      yield* createCard({ content: "Hello", type: "text" });
+      yield* bg().writing((ctx) =>
+        insertDispatch(ctx, {
+          key: "deleteObjects",
+          keys: ["prod/users/teak_u1/cards/c1/original/a.png"],
+          kind: "deleteObjects",
+        })
+      );
+      const refusing = {
+        ...fakeCoreBindings().env,
+        OBJECT_DELETIONS: undefined,
+        POSTHOG_PROJECT_TOKEN: "phc_test",
+      };
+      const flushing = yield* Effect.forkChild(outboxFlush(bg(refusing)));
+      const deletion = () =>
+        outbox().find((entry) => entry.kind === "deleteObjects");
+      yield* until(
+        () => deletion()?.state === "pending" && deletion()?.attempts === 1
+      );
+      expect(flushing.pollUnsafe()).toBeUndefined();
+
+      yield* Deferred.succeed(answered, new Response("{}"));
+      yield* Fiber.join(flushing);
+      expect(deletion()).toMatchObject({ attempts: 1, state: "pending" });
+    })
   );
 
   it.live("puts a refused run back with a backoff", () =>
