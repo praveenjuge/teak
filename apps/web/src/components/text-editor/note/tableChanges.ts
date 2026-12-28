@@ -55,8 +55,9 @@ const inTable =
     return place && edit(state, place);
   };
 
+/** The caret stays in its cell, beside what was added. */
 export const addRow = (below: boolean): Edit =>
-  inTable((state, { column, row, rows, table }) => {
+  inTable((state, { row, rows, table }) => {
     const at = below ? row + 1 : Math.max(1, row);
     const added: Group = {
       children: cellsOf(rows[0]).map(() => emptyCell(false)),
@@ -64,11 +65,11 @@ export const addRow = (below: boolean): Edit =>
       type: "row",
     };
     const blocks = withRows(state, table, rows.toSpliced(at, 0, added));
-    return caretInCell(blocks, table.id, at, column);
+    return { ...state, blocks };
   });
 
 export const addColumn = (after: boolean): Edit =>
-  inTable((state, { column, row, rows, table }) => {
+  inTable((state, { column, rows, table }) => {
     const at = after ? column + 1 : column;
     const blocks = withRows(
       state,
@@ -78,7 +79,7 @@ export const addColumn = (after: boolean): Edit =>
         children: one.children.toSpliced(at, 0, emptyCell(index === 0)),
       }))
     );
-    return caretInCell(blocks, table.id, row, at);
+    return { ...state, blocks };
   });
 
 export const deleteRow: Edit = inTable((state, { column, row, rows, table }) =>

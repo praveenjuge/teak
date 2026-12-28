@@ -9,7 +9,7 @@ const { attach, caretAt, closeAfterEach, enter, paste, press, textIn, type } =
 const { insertTable } = await import("../note/blockEdits");
 const { cellAt, startOf } = await import("../note/edits");
 const { isGroup, leavesOf } = await import("../note/note");
-const { MAX_TABLE_COLUMNS, MAX_TABLE_ROWS, tableActions } =
+const { MAX_TABLE_COLUMNS, MAX_TABLE_ROWS, tableActions, tableEdits } =
   await import("../tableEditing");
 closeAfterEach();
 afterAll(() => GlobalRegistrator.unregister());
@@ -145,6 +145,23 @@ describe("keys", () => {
 });
 
 describe("the ⋯ menu", () => {
+  test.each([
+    ["addColumnAfter", 0, 1],
+    ["addColumnBefore", 1, 1],
+    ["addRowAfter", 0, 1],
+    ["addRowBefore", 0, 2],
+  ] as const)(
+    "the caret stays in its cell through %s",
+    (action, column, row) => {
+      const { editor } = attach({ value: twoByTwo });
+      caretAt(editor, "1|");
+      editor.run(tableEdits[action]);
+      type(editor, "!");
+      expect(cell(editor)).toMatchObject({ column, row });
+      expect(editor.markdown()).toContain("1!");
+    }
+  );
+
   const disabledIn = (editor: Attached) =>
     Object.fromEntries(
       tableActions(cell(editor)).map((item) => [item.action, item.disabled])

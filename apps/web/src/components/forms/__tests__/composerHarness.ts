@@ -3,7 +3,7 @@ import { Effect } from "effect";
 import type { createAppTransport } from "@/__tests__/helpers/appTransport";
 import { act, draw, openPage } from "@/__tests__/helpers/page";
 
-/** Leaves the editor's plain textarea in place: happy-dom can't run Tiptap. */
+/** Leaves the editor's plain textarea in place: the rich one loads later. */
 export const keepPlainEditor = () =>
   mock.module("@/components/text-editor/richEditorLater", () => ({
     loadedRichEditor: () => null,
