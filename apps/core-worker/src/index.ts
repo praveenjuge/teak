@@ -67,10 +67,12 @@ import {
   SIGNED_REQUEST_HEADERS,
 } from "./protocol";
 import { handleQueueBatch, queueRole } from "./queues";
+import { timedRequest } from "./requestTiming";
 import type { Bindings } from "./services";
 import type { TeakConfig } from "./services/config";
 import { readSecret, readText, settings } from "./services/config";
 import { uuidUnsafe } from "./services/crypto";
+import { takeIsolateStart } from "./startup/isolate";
 import { restoreStackTraces } from "./startup/quietDefinitions";
 import { fileCacheTag, setFileReadsLookup } from "./storage/fileCache";
 import { handleSignedUpload } from "./storage/upload";
@@ -1039,6 +1041,7 @@ export class CoreOps extends WorkerEntrypoint<Env> {
     op: Op,
     params: CoreOpParams<Op>
   ): Promise<FilesOpResult<Op>> {
+    takeIsolateStart();
     return runOp(gatedEnv(this.env), op, params, {
       ctx: this.ctx,
       origin: readText(this.env, settings.filesBase),
@@ -1066,21 +1069,25 @@ export class WebReads extends WorkerEntrypoint<Env> {
       const { ctx, env } = this;
       const backend = backendEdge(env, ctx);
       const target = `${IN_WORKER_BACKEND_ORIGIN}${upstreamPath}${url.search}`;
+      const coldStart = takeIsolateStart();
       return runEntryPoint(
         { ctx, env },
-        Effect.gen(function* () {
-          const response = yield* fromPromise(() =>
-            backend.fetch(
-              new Request(target, { headers: request.headers, method })
-            )
-          );
-          if (isServerFault(request, response)) {
-            yield* fromPromise(() =>
-              reportServerErrorResponse(env, ctx, request, response)
+        timedRequest(
+          { coldStart, ctx, env, request },
+          Effect.gen(function* () {
+            const response = yield* fromPromise(() =>
+              backend.fetch(
+                new Request(target, { headers: request.headers, method })
+              )
             );
-          }
-          return response;
-        }).pipe(
+            if (isServerFault(request, response)) {
+              yield* fromPromise(() =>
+                reportServerErrorResponse(env, ctx, request, response)
+              );
+            }
+            return response;
+          })
+        ).pipe(
           Effect.annotateLogs({
             "http.method": method,
             "http.path": url.pathname,
@@ -1101,28 +1108,33 @@ export class WebReads extends WorkerEntrypoint<Env> {
 // failure or defect once, and rejects with the original error so Workers
 // logs it and retries what it retries (a queue batch).
 const coreWorker = {
-  fetch: (request, env, ctx) =>
-    runEntryPoint(
+  fetch: (request, env, ctx) => {
+    const coldStart = takeIsolateStart();
+    return runEntryPoint(
       { ctx, env },
-      Effect.gen(function* () {
-        const response = yield* serve(
-          request,
-          { ...env, BACKEND: backendEdge(env, ctx) },
-          ctx
-        );
-        if (isServerFault(request, response)) {
-          yield* fromPromise(() =>
-            reportServerErrorResponse(env, ctx, request, response)
+      timedRequest(
+        { coldStart, ctx, env, request },
+        Effect.gen(function* () {
+          const response = yield* serve(
+            request,
+            { ...env, BACKEND: backendEdge(env, ctx) },
+            ctx
           );
-        }
-        return response;
-      }).pipe(
+          if (isServerFault(request, response)) {
+            yield* fromPromise(() =>
+              reportServerErrorResponse(env, ctx, request, response)
+            );
+          }
+          return response;
+        })
+      ).pipe(
         Effect.annotateLogs({
           "http.method": request.method.toUpperCase(),
           "http.path": new URL(request.url).pathname,
         })
       )
-    ),
+    );
+  },
   queue: (batch, env, ctx) =>
     runEntryPoint(
       { ctx, env },

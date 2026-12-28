@@ -53,7 +53,7 @@ Not obvious from the names:
 - `page_archive_failed`: 408, 425, 429 and 5xx count only after three retries. Archive and article events never fail the card.
 - Mail refused at delivery and failed attachment uploads have no event (the Worker logs `upload_refused`).
 - `$ai_generation` (Core Worker) uses PostHog's `$ai_*` properties; cost comes from `apps/core-worker/src/ai/aiPricing.ts`. Never prompts or outputs.
-- `api_request` and `mcp_tool_called` are in the catalog, but the backend doesn't send them (`apps/core-worker/src/backend/mcp/server.ts`).
+- `api_request` (each `/v1` or `/mcp` request) and `mcp_tool_called` (each tool call in one) cover every caller, sampled at 20% and named to no one (`apps/core-worker/src/requestTiming.ts`): count each as `1 / sample_rate`. Requests that started a new isolate are always sent, marked `cold_start` (the Worker) or `vault_start = isolate` (the vault); `vault_start = object` is a sleeping vault waking. `duration_ms` can't include the Worker's own start, because its clock stands still while it loads; the answer's `Server-Timing: worker;desc=start` lets a probe from outside time that.
 
 `$exception` events are built and scrubbed in `packages/shared/posthog.ts`. PostHog stores one whose frames name an unknown `platform` but never files it as an issue; its `$cymbal_errors` property then says why. Retryable backend errors aren't reported.
 
@@ -88,7 +88,7 @@ Events have descriptions in PostHog's data management. Links: `https://us.postho
 
 | Item | ID |
 | --- | --- |
-| Dashboards: Growth & activation (home), Cards & AI pipeline, Revenue, Reliability (its API panel is empty while `api_request` isn't sent), Web traffic, Speed (web vitals + first grid page, p75, test accounts excluded) | 2201877, 2201878, 2201879, 2201880, 2201829, 2533092 |
+| Dashboards: Growth & activation (home), Cards & AI pipeline, Revenue, Reliability, Web traffic, Speed (web vitals + first grid page, p75, test accounts excluded) | 2201877, 2201878, 2201879, 2201880, 2201829, 2533092 |
 | Alerts (hourly, email): New error issue (insight `QjW9RAVi`), Checkout failed (insight `xkZQ2tkH`) | `01a13143-d6ce-0000-799f-c53dc3d8b386`, `01a13143-dcde-0000-369c-7a2ab5474e66` |
 | Survey: Send feedback (web tab) | `01a13144-47ae-0000-cc6e-2e48a7b78868` |
 | Survey: How is Teak working for you? (after a first `revisit_finished`) | `01a1f43d-5a7c-0000-84bb-043b1177b41b` |

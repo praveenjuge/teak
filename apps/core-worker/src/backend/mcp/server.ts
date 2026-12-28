@@ -6,7 +6,12 @@ import {
 } from "@teak/api/contract";
 import { v1ReadsBody } from "@teak/api/httpApi";
 import { TEAK_V1_TOOLS } from "@teak/api/mcp/catalog";
-import { isTeakV1Tool, runTeakV1Tool } from "@teak/api/mcp/tools";
+import {
+  isTeakV1Tool,
+  type McpToolResult,
+  mcpToolOutcome,
+  runTeakV1Tool,
+} from "@teak/api/mcp/tools";
 import { TEAK_FILES_ORIGIN } from "@teak/shared/filesOrigins";
 import {
   buildAppResourceContents,
@@ -21,6 +26,7 @@ import {
   Cause,
   Clock,
   type Context,
+  Duration,
   Effect,
   Layer,
   Result,
@@ -31,6 +37,7 @@ import { route } from "../../boundary/router";
 import { API_PROXY_MAX_BODY_BYTES } from "../../edge/apiProxy";
 import { jsonRpcRateLimited } from "../../edge/edgeRateLimit";
 import { errorMessage } from "../../errors";
+import { noteToolCall, noteVaultStart } from "../../requestTiming";
 import type { Bindings, TeakConfig } from "../../services";
 import { readText, settings } from "../../services/config";
 import { sha256Hex } from "../../services/crypto";
@@ -61,7 +68,7 @@ import { serveMcpMessages } from "./transport";
 // caller's own, exact limit is charged once for a lone message, before it
 // runs, which a burst meets as a 429 like the edge's; in a batch, each tool
 // call is charged and refused on its own.
-// The `mcp_tool_called` analytics event isn't sent here yet.
+// Each call is timed for `mcp_tool_called` (src/requestTiming.ts).
 
 /** Operations answered on their own routes, never as a tool. */
 const STANDALONE_OPERATIONS = new Set<PublicApiOperationId>([
@@ -73,6 +80,7 @@ const STANDALONE_OPERATIONS = new Set<PublicApiOperationId>([
 interface McpCall {
   caller: V1Caller;
   charged: boolean;
+  ctx: object;
   env: Env;
   origin: string;
   services: Context.Context<Bindings | TeakConfig>;
@@ -121,7 +129,7 @@ const readCardView = Effect.fn("mcp.readCardView")(function* (env: Env) {
 });
 
 const executeOperation = (
-  { caller, charged, origin }: McpCall,
+  { caller, charged, ctx, origin }: McpCall,
   call: PublicApiOperationCall
 ) =>
   Effect.gen(function* () {
@@ -145,7 +153,7 @@ const executeOperation = (
     if (limited) {
       return apiJson(limited.status, limited.body, limited.headers);
     }
-    return yield* v1Operation(caller, {
+    const response = yield* v1Operation(caller, {
       body:
         v1ReadsBody(call.operationId) && call.body !== undefined
           ? JSON.stringify(call.body)
@@ -156,6 +164,8 @@ const executeOperation = (
       params: { ...(call.params ?? {}) },
       url: url.href,
     });
+    noteVaultStart(ctx, response);
+    return response;
   });
 
 const TOOL_CALL_FAILED = {
@@ -183,16 +193,24 @@ const callTool = (
     ? runTeakV1Tool(name, input, (operation) =>
         executeOperation(call, operation)
       ).pipe(
-        Effect.map((result) => result as unknown as McpSchema.CallToolResult),
         Effect.catchCause((cause) =>
           Effect.logError("[mcp] Tool call failed").pipe(
             Effect.annotateLogs({
               error: errorMessage(Cause.squash(cause)),
               tool: name,
             }),
-            Effect.as(TOOL_CALL_FAILED as unknown as McpSchema.CallToolResult)
+            Effect.as(TOOL_CALL_FAILED as unknown as McpToolResult)
           )
         ),
+        Effect.timed,
+        Effect.map(([took, result]) => {
+          noteToolCall(call.ctx, {
+            ...mcpToolOutcome(result),
+            duration_ms: Duration.toMillis(took),
+            tool: name,
+          });
+          return result as unknown as McpSchema.CallToolResult;
+        }),
         Effect.withSpan(`mcp tool ${name}`)
       )
     : Effect.fail(new Cause.NoSuchElementError(`Unknown tool: ${name}`));
@@ -401,7 +419,7 @@ const readMessages = (request: Request) =>
     )
   );
 
-export const mcpRequest = (env: Env, request: Request) =>
+export const mcpRequest = (env: Env, request: Request, ctx: object) =>
   Effect.gen(function* () {
     if (request.method === "OPTIONS") {
       return withMcpCors(new Response(null, { status: 204 }));
@@ -479,6 +497,7 @@ export const mcpRequest = (env: Env, request: Request) =>
     const call: McpCall = {
       caller,
       charged: !batch,
+      ctx,
       env,
       origin: new URL(request.url).origin,
       services: yield* Effect.context<Bindings | TeakConfig>(),
@@ -502,5 +521,7 @@ export const mcpRequest = (env: Env, request: Request) =>
 /** `/mcp` (the router takes `/mcp/` as the same route). */
 export const mcpRoutes = () =>
   (["GET", "POST", "DELETE", "OPTIONS"] as const).map((method) =>
-    route(method, "/mcp", ({ env, request }) => mcpRequest(env, request))
+    route(method, "/mcp", ({ ctx, env, request }) =>
+      mcpRequest(env, request, ctx)
+    )
   );

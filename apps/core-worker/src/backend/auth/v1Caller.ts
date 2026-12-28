@@ -98,7 +98,8 @@ const keyOwner = Effect.fnUntraced(function* (token: string) {
   return { keyId: key.keyId, teakUserId: usable ? key.ownerId : null };
 });
 
-const clientSource = (request: Request): TeakClientSource => {
+/** The Teak app a session request names in its header. */
+export const clientSource = (request: Request): TeakClientSource => {
   const named = request.headers.get(TEAK_CLIENT_HEADER)?.trim().toLowerCase();
   return (
     TEAK_CLIENT_SOURCES.find((source) => source === named) ?? ("web" as const)

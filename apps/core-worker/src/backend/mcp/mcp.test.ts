@@ -18,6 +18,7 @@ import {
 import { clientLists } from "@teak/shared/clientLists";
 import { TEAK_APP_RESOURCE_URI } from "@teak/shared/mcp/appResource";
 import { Effect } from "effect";
+import { timedRequest } from "../../requestTiming";
 import { createApp } from "../app";
 import type { Env } from "../env";
 import { insertKey } from "../global/apiKeys";
@@ -290,6 +291,66 @@ const callTool = (name: string, args: unknown) =>
   rpc("tools/call", { name, arguments: args });
 
 describe("POST /mcp", () => {
+  it.live("times each tool call for analytics", () =>
+    Effect.gen(function* () {
+      const originalFetch = globalThis.fetch;
+      const sent: any[] = [];
+      const pending: Promise<unknown>[] = [];
+      const ctx = {
+        waitUntil: (promise: Promise<unknown>) => {
+          pending.push(promise);
+        },
+      };
+      const request = new Request("https://teakvault.com/mcp", {
+        method: "POST",
+        headers: {
+          Accept: "application/json, text/event-stream",
+          Authorization: `Bearer ${apiKey}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(
+          callTool("teak_v1_get_card", { cardId: "missing" })
+        ),
+      });
+      yield* Effect.acquireUseRelease(
+        Effect.sync(() => {
+          globalThis.fetch = ((url: string, init: RequestInit) => {
+            if (!String(url).includes("/batch/")) {
+              return originalFetch(url, init);
+            }
+            sent.push(...JSON.parse(String(init.body)).batch);
+            return Promise.resolve(Response.json({ status: 1 }));
+          }) as unknown as typeof fetch;
+        }),
+        () =>
+          timedRequest(
+            {
+              coldStart: true,
+              ctx,
+              // A test fixture value, not a real token.
+              // nosemgrep: codacy.yaml.security.hard-coded-tokens
+              env: { POSTHOG_PROJECT_TOKEN: "phc_test" },
+              request: request.clone(),
+            },
+            Effect.promise(() =>
+              app.fetch(request, env(), ctx as unknown as ExecutionContext)
+            )
+          ).pipe(Effect.andThen(Effect.promise(() => Promise.all(pending)))),
+        () =>
+          Effect.sync(() => {
+            globalThis.fetch = originalFetch;
+          })
+      );
+      const call = sent.find(({ event }) => event === "mcp_tool_called");
+      expect(call?.properties).toMatchObject({
+        outcome: "error",
+        tool: "teak_v1_get_card",
+      });
+      expect(call?.properties.duration_ms).toBeGreaterThanOrEqual(0);
+      expect(JSON.stringify(sent)).not.toContain("missing");
+    })
+  );
+
   it.live(
     "negotiates a protocol version it supports, never echoing one it doesn't",
     () =>

@@ -5,6 +5,7 @@ import {
 } from "cloudflare:workers";
 import { Effect } from "effect";
 import { gatedEnv } from "../deletionGate";
+import { takeIsolateStart } from "../startup/isolate";
 import { runCardProcessing } from "./cardProcessing/run";
 import { runExport } from "./export/run";
 import { runImport } from "./import/run";
@@ -33,7 +34,10 @@ const runWorkflow = <Params, Result>(
 ): Promise<Result> =>
   runInWorkflow(
     env,
-    Effect.suspend(() => run(toRun(env, event as never, step))).pipe(
+    Effect.suspend(() => {
+      takeIsolateStart();
+      return run(toRun(env, event as never, step));
+    }).pipe(
       Effect.annotateLogs({ instanceId: event.instanceId, workflow }),
       Effect.withSpan(`workflow ${workflow}`)
     )

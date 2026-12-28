@@ -1,5 +1,7 @@
+import { Effect } from "effect";
 import type { InboundAnswer } from "../email/ingest";
 import { serveInboundAttachment, serveInboundEmail } from "../email/serve";
+import { noteCaller } from "../requestTiming";
 import { createApp } from "./app";
 import { type EdgeHandoff, handOff } from "./auth/edgeHandoff";
 import {
@@ -30,7 +32,18 @@ export const backendEdge = (env: Env, ctx: ExecutionContext) => ({
     request: Request,
     resource: WorkosResource
   ): Promise<V1Caller | V1Refusal> =>
-    runRejectingAsThrown(authorizedCaller(env, request, resource)),
+    runRejectingAsThrown(
+      authorizedCaller(env, request, resource).pipe(
+        Effect.tap((caller) =>
+          Effect.sync(() =>
+            noteCaller(
+              ctx,
+              "teakUserId" in caller ? caller.cardSource : undefined
+            )
+          )
+        )
+      )
+    ),
   fetch: (request: Request, handoff?: EdgeHandoff): Promise<Response> => {
     if (handoff) {
       handOff(request, handoff);

@@ -6,6 +6,11 @@ import type { WorkflowRpcGuard } from "../../protocol";
 import { inVaultTrace } from "../../services/clientTraces";
 import { sampleRun } from "../../services/tracing";
 import { Vaults } from "../../services/vaults";
+import {
+  takeIsolateStart,
+  type VaultStart,
+  vaultStartHeader,
+} from "../../startup/isolate";
 import { CardProcessingVault } from "../../workflows/cardProcessing/vault/rpc";
 import { ExportVault } from "../../workflows/export/vault/rpc";
 import { ImportVault } from "../../workflows/import/vault/rpc";
@@ -81,6 +86,11 @@ export class UserVault extends DurableObject<Env> {
 
   private readonly sync: VaultSync<VaultServices>;
 
+  /** What this vault's first caller waited for, until an answer says so. */
+  private started: VaultStart | null = takeIsolateStart()
+    ? "isolate"
+    : "object";
+
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     this.runtime = ManagedRuntime.make(vaultLayer(ctx, env));
@@ -135,6 +145,19 @@ export class UserVault extends DurableObject<Env> {
     return this.runtime.runSync(asThrown(effect).pipe(sampleRun()));
   }
 
+  /** `answer`, marked when its caller waited for this vault to start. */
+  private readonly marked = (answer: ReadResponse): ReadResponse => {
+    const { started } = this;
+    if (!started) {
+      return answer;
+    }
+    this.started = null;
+    return {
+      ...answer,
+      headers: [...answer.headers, vaultStartHeader(started)],
+    };
+  };
+
   private traced<A, E, R>(
     name: string,
     call: ReadCall | WriteCall,
@@ -164,7 +187,7 @@ export class UserVault extends DurableObject<Env> {
           const { global, vault: db } = storage.stores();
           return yield* readAnswer({ global, vault: db }, env, call);
         })
-      )
+      ).pipe(Effect.map(this.marked))
     );
   }
 
@@ -178,7 +201,7 @@ export class UserVault extends DurableObject<Env> {
           call.teakUserId,
           this.withStores((stores, env) => writeAnswer(stores, env, call))
         )
-      )
+      ).pipe(Effect.map(this.marked))
     );
   }
 

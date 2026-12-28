@@ -3,6 +3,7 @@ import { tryCall } from "./boundary/call";
 import { InvalidOpInput } from "./opFailure";
 import { retrying } from "./retry";
 import { uuidUnsafe } from "./services/crypto";
+import { takeIsolateStart } from "./startup/isolate";
 import { purgeFileCache } from "./storage/fileCache";
 import { isMissingMultipartUpload } from "./storage/missingMultipartUpload";
 import { retryingReads } from "./storage/r2Retry";
@@ -274,6 +275,7 @@ export class ObjectDeletionGate {
   private readonly state: DurableObjectState;
   private readonly env: DeletionGateEnv;
   constructor(state: DurableObjectState, env: DeletionGateEnv) {
+    takeIsolateStart();
     this.state = state;
     this.env = env;
   }

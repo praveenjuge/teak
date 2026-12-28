@@ -5,6 +5,7 @@ import {
   bindingsLayer,
   type TeakConfig,
 } from "../services";
+import { takeIsolateStart } from "../startup/isolate";
 import { tryCall } from "./call";
 
 // Every way into the Worker (fetch, queue, scheduled, email, a route,
@@ -48,13 +49,15 @@ export interface Invocation {
 export const runEntryPoint = <A, E>(
   { ctx, env }: Invocation,
   effect: Effect.Effect<A, E, Bindings | TeakConfig>
-): Promise<A> =>
-  Effect.runPromise(
+): Promise<A> => {
+  takeIsolateStart();
+  return Effect.runPromise(
     effect.pipe(
       Effect.withErrorReporting,
       Effect.provide(bindingsLayer(env, (promise) => ctx.waitUntil(promise)))
     )
   );
+};
 
 export const fromPromise = <A>(run: () => PromiseLike<A> | A) =>
   tryCall({ try: run, catch: (cause) => cause }).pipe(Effect.orDie);

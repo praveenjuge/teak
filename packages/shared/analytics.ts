@@ -222,17 +222,25 @@ export interface ServerEventCatalog {
     $ai_trace_id?: string;
   };
   /**
-   * One REST call to the public API (`publicApi/http/router.ts`); MCP calls
-   * send `mcp_tool_called` instead. `route` is the operation id, never the
-   * path; `error_code` is the API's error code for a 4xx or 5xx.
+   * One `/v1` or `/mcp` request, sampled (`apps/core-worker/src/requestTiming.ts`).
+   * `route` is the operation id, or `mcp`, never the path; `error_code` is the
+   * API's error code for a 4xx or 5xx. `cold_start` and `vault_start` mark a
+   * request that waited for a new Worker or vault to load: `duration_ms` can't
+   * include the Worker's own start.
    */
   api_request: {
     caller_source: string;
+    cold_start: boolean;
+    /** The Cloudflare data center that answered. */
+    colo?: string;
     duration_ms: number;
     error_code?: string;
     outcome: "ok" | "error" | "unauthorized";
     route: string;
+    /** The share of such requests sent: count each event as 1 / this. */
+    sample_rate: number;
     status: number;
+    vault_start?: "isolate" | "object";
   };
   article_extracted: {
     outcome: "article" | "none" | "failed";
@@ -295,9 +303,12 @@ export interface ServerEventCatalog {
     stopped_at_limit: boolean;
   };
   link_pdf_saved: { source: LinkPdfSaveSource };
+  /** One tool call in a sampled `/mcp` request. */
   mcp_tool_called: {
+    cold_start: boolean;
     duration_ms: number;
     outcome: "ok" | "error" | "unauthorized";
+    sample_rate: number;
     status?: number;
     tool: string;
   };
