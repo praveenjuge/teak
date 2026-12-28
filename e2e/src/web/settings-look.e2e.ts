@@ -140,7 +140,7 @@ describe("Settings: how it looks", () => {
       })
     ));
 
-  test("a toast is one line where there is room, and a whole row or area is its button", ({
+  test("the whole Keyboard shortcuts row opens the list", ({
     browser,
     screen,
     webAccount: _signedIn,
@@ -156,7 +156,16 @@ describe("Settings: how it looks", () => {
         yield* Effect.promise(() =>
           expect(screen.getByRole("dialog", "Keyboard shortcuts")).toBeVisible()
         );
+      })
+    ));
 
+  test("a toast is one line where there is room", ({
+    browser,
+    screen,
+    webAccount: _signedIn,
+  }) =>
+    runSpec(
+      Effect.gen(function* () {
         yield* gotoApp(browser, "/settings/data");
         const start = screen.getByRole("button", "Start export");
         yield* Effect.promise(() => start.click());
@@ -166,7 +175,17 @@ describe("Settings: how it looks", () => {
         yield* Effect.promise(() => expect(words).toBeVisible());
         const said = yield* Effect.promise(() => words.boundingBox());
         expect(said?.height ?? 0).toBeLessThan(25);
+      })
+    ));
 
+  test("all of the import dialog's file area opens the picker", ({
+    browser,
+    screen,
+    webAccount: _signedIn,
+  }) =>
+    runSpec(
+      Effect.gen(function* () {
+        yield* gotoApp(browser, "/settings/data");
         yield* Effect.promise(() =>
           screen.getByRole("button", "Start import").click()
         );

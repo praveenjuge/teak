@@ -53,7 +53,7 @@ Preconditions: signed in ([sign-in](./web.md#sign-in-and-sign-out)); no key name
 - **Revoke.** With two new keys, revoke the older: the focus goes to the next "Revoke …". "Revoke all keys": Cancel; never confirm on the shared account.
 - **Revoked key stops.** `bun .agents/skills/verify-teak/scripts/api-key.ts mint` (listed "verify-teak"), `check` → 200; revoke it in the list: `check` → 401 within 15 s; `revoke` clears the file. Revoke every key the run made.
 - **Back from checkout.** `/settings/plan?checkout=success`: free shows "Finishing your upgrade. This takes a few seconds."; Pro shows "Welcome to Pro!" and drops the param. Real checkout needs Polar (not local).
-- **Focus.** Tab on `/settings`: "Skip to content", then Enter and Tab: "Sign out", URL unchanged.
+- **Focus.** Tab on `/settings`: "Skip to content", then Enter and Tab: "Sign out", URL unchanged. Every focused control shows a 2 px gray ring; a field, a thin border with a faint halo.
 - **Red text.** axe `color-contrast` (`node_modules/axe-core/axe.min.js`, a context with `bypassCSP: true`) finds nothing on Settings at 390 px, light or dark.
 - **Phone.** 390 px German: summaries wrap, never "…"; the email breaks only before `@`.
 
