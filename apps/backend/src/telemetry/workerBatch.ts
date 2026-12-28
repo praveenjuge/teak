@@ -1,5 +1,5 @@
 import { createPostHogBatch } from "@teak/api/posthog";
-import packageJson from "../package.json";
+import packageJson from "../../package.json";
 
 interface TelemetryEnvVars {
   POSTHOG_PROJECT_TOKEN?: string;

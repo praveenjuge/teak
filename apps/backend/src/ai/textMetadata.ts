@@ -1,8 +1,8 @@
 import { Data, Effect } from "effect";
 import type { Response } from "effect/ai";
 import { errorMessage } from "../errors";
-import { InvalidOpInput, OpFailure } from "../opFailure";
-import type { FilesOpsEnv } from "../ops";
+import { InvalidOpInput, OpFailure } from "../ops/opFailure";
+import type { FilesOpsEnv } from "../ops/ops";
 import {
   type FilesAiGenerationFacts,
   type FilesTextMetadataOpResult,

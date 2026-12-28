@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { it, runTest } from "@teak/shared/testing/effectTest";
 import { Effect } from "effect";
 import type { FinishedUpload } from "../backend/uploads/finishUpload";
-import { freezeObject } from "../deletionGate";
+import { freezeObject } from "../deletionGate/deletionGate";
 import worker, { type Env } from "../index";
 import { buildUploadSigningPayload } from "../protocol";
 import { hmacSha256Hex } from "../services/crypto";

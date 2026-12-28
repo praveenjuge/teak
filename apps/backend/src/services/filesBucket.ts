@@ -1,5 +1,5 @@
 import { Context, Data, Effect, Layer } from "effect";
-import { retrying } from "../retry";
+import { retrying } from "../http/retry";
 import {
   isTransientR2Error,
   R2_READ_ATTEMPTS,

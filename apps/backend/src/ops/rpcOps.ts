@@ -30,18 +30,18 @@ import {
 } from "../ai/vectors";
 import { finalizeImage } from "../images/finalizeImage";
 import { extractImageText } from "../images/imageMetadata";
-import { checkLinkOp } from "../linkCheck";
+import { checkLinkOp } from "./linkCheck";
 import { linkedPdf, parseLinkedPdfParams } from "../media/linkedPdf";
 import { pdfText } from "../media/mediaJobs";
 import { rendererHealth } from "../media/rendererClient";
-import { InvalidOpInput } from "../opFailure";
+import { InvalidOpInput } from "./opFailure";
 import {
   objectKeyParam,
   optionalString,
   type RawOpParams,
   requiredString,
   sameUserKeys,
-} from "../opParams";
+} from "./opParams";
 import type {
   FilesCapabilities,
   FilesCompleteMultipartParams,

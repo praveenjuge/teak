@@ -1,8 +1,8 @@
 import { describe, expect, it } from "@teak/shared/testing/effectTest";
 import { Effect } from "effect";
 import { createDohResolver } from "./dns";
-import { dohServer } from "./test/dohServer";
-import { failureText } from "./test/effects";
+import { dohServer } from "../test/dohServer";
+import { failureText } from "../test/effects";
 
 const PUBLIC = "93.184.216.34";
 const PUBLIC_V6 = "2606:2800:220:1:248:1893:25c8:1946";

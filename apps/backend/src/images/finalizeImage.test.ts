@@ -1,7 +1,7 @@
 import { describe, expect, it } from "@teak/shared/testing/effectTest";
 import { Effect } from "effect";
 import { MediaStoreFailed } from "../media/mediaJobs";
-import { OpFailure } from "../opFailure";
+import { OpFailure } from "../ops/opFailure";
 import { failed, failureText } from "../test/effects";
 import {
   FakeBucket,

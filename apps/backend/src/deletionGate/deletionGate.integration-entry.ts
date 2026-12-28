@@ -1,13 +1,13 @@
 import { WorkerEntrypoint } from "cloudflare:workers";
 import { Effect } from "effect";
-import { tryCall } from "./boundary/call";
+import { tryCall } from "../boundary/call";
 import {
   freezeObject,
   gatedBucket,
   type ObjectGates,
   objectIsFrozen,
 } from "./deletionGate";
-import { errorMessage } from "./errors";
+import { errorMessage } from "../errors";
 
 export { ObjectDeletionGate } from "./objectDeletionGate";
 

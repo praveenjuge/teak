@@ -11,12 +11,12 @@ import type { GateAction } from "./deletionGate.integration-entry";
 const MIB = 1024 * 1024;
 
 const server = createTestHarness({
-  root: join(import.meta.dir, ".."),
+  root: join(import.meta.dir, "../.."),
   workers: [
     {
       config: {
         name: "teak-gate-engine-test",
-        main: "src/deletionGate.integration-entry.ts",
+        main: "src/deletionGate/deletionGate.integration-entry.ts",
         compatibility_date: "2026-08-01",
         compatibility_flags: ["nodejs_compat"],
         r2_buckets: [{ binding: "BUCKET", bucket_name: "gate-test" }],

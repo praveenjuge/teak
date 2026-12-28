@@ -5,8 +5,8 @@ import {
 } from "@teak/shared/files/storage";
 import { Clock, Data, Effect, Schema } from "effect";
 import { tryCall } from "../boundary/call";
-import { freezeObject } from "../deletionGate";
-import { InvalidOpInput, OpFailure } from "../opFailure";
+import { freezeObject } from "../deletionGate/deletionGate";
+import { InvalidOpInput, OpFailure } from "../ops/opFailure";
 import {
   ObjectKey,
   objectKeyParam,
@@ -15,8 +15,8 @@ import {
   type RawOpParams,
   requiredString,
   sameUserKeys,
-} from "../opParams";
-import type { FilesOpsEnv } from "../ops";
+} from "../ops/opParams";
+import type { FilesOpsEnv } from "../ops/ops";
 import {
   FILES_MULTIPART_MAX_PARTS,
   FILES_PROCESSOR_VERSION,

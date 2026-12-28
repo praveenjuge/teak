@@ -2,7 +2,7 @@ import { test } from "bun:test";
 import { CARD_EMBEDDING_MODEL } from "@teak/shared/files/embeddings";
 import { describe, expect, it } from "@teak/shared/testing/effectTest";
 import { Effect } from "effect";
-import type { FilesOpsEnv } from "../ops";
+import type { FilesOpsEnv } from "../ops/ops";
 import { runOp as runOpInProcess } from "../test/opsHarness";
 
 const SECRET = "test-secret";

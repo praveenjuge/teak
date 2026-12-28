@@ -1,8 +1,8 @@
 import { Effect } from "effect";
 import { AiUsage } from "../ai/aiUsage";
-import { gatedEnv } from "../deletionGate";
-import type { FilesOp, FilesOpParams, FilesOpResult } from "../ops";
-import { type FilesOpsEnv, OpReportFailed, opRun } from "../ops";
+import { gatedEnv } from "../deletionGate/deletionGate";
+import type { FilesOp, FilesOpParams, FilesOpResult } from "../ops/ops";
+import { type FilesOpsEnv, OpReportFailed, opRun } from "../ops/ops";
 import {
   asFilesOpError,
   type FilesErrorCode,

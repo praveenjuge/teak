@@ -8,7 +8,7 @@ import {
   RendererDeclined,
   renderer,
 } from "../media/rendererClient";
-import { OpFailure } from "../opFailure";
+import { OpFailure } from "../ops/opFailure";
 import { nowInSeconds } from "../protocol";
 import { FilesBucket, type R2ReadFailed } from "../services";
 import { type ExifFacts, readExifFacts } from "./exif";

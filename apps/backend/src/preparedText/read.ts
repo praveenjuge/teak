@@ -6,7 +6,10 @@ import {
 } from "@teak/shared/text/preparedText";
 import { Effect, Result } from "effect";
 import { fromPromise } from "../boundary/entry";
-import { type DeletionGateEnv, objectIsFrozen } from "../deletionGate";
+import {
+  type DeletionGateEnv,
+  objectIsFrozen,
+} from "../deletionGate/deletionGate";
 import { prepareText } from "./prepare";
 
 export interface PreparedTextRead {

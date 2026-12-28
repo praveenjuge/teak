@@ -21,8 +21,8 @@ import {
 } from "../media/containerPool";
 import { discardResponse, fetcherJob } from "../media/linkFetcher";
 import { type LinkPageEnv, linkPage } from "../media/linkPage";
-import type { InvalidOpInput } from "../opFailure";
-import { ObjectKey, opInput, type RawOpParams } from "../opParams";
+import type { InvalidOpInput } from "../ops/opFailure";
+import { ObjectKey, opInput, type RawOpParams } from "../ops/opParams";
 import {
   FILES_LINK_PAGE_MAX_URL_LENGTH,
   isRemoteAssetPageUrl,

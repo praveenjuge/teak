@@ -20,7 +20,7 @@ Split any insight by `$lib`.
 | Web app | `web` | Pageviews, vitals, exceptions, client events, replay, survey | `apps/web/src/lib/posthog-client.ts`, `posthog-config.ts` |
 | Web server | `teak-web-server` | Requests the Worker failed to answer | `apps/web/src/server.ts` |
 | Backend | `teak-backend` | Server events (no exceptions) | `apps/backend/src/backend/writes/outbox.ts` |
-| Backend, files and Workflows | `teak-files-worker` | Errors, non-retryable workflow failures, `$ai_generation` | `apps/backend/src/telemetry.ts`, `src/workflows/telemetry.ts` |
+| Backend, files and Workflows | `teak-files-worker` | Errors, non-retryable workflow failures, `$ai_generation` | `apps/backend/src/telemetry/telemetry.ts`, `src/workflows/telemetry.ts` |
 | Browser extension | `teak-extension` | Errors, extension events | `apps/extension/lib/telemetry.ts` |
 | Apple app | `posthog-ios` | Lifecycle, crashes, a few client events, survey (iPhone, iPad); extensions send nothing | `apps/apple/Teak/App/PostHogReporting.swift` |
 | Android app | `posthog-android` | As Apple, through `core/data/.../Analytics.kt` | `apps/android/.../TeakApplication.kt` |
@@ -51,7 +51,7 @@ Not obvious from the names:
 - `page_archive_failed`: 408, 425, 429 and 5xx count only after three retries. Archive and article events never fail the card.
 - Mail refused at delivery and failed attachment uploads have no event (the Worker logs `upload_refused`).
 - `$ai_generation` (Backend) uses PostHog's `$ai_*` properties; cost comes from `apps/backend/src/ai/aiPricing.ts`. Never prompts or outputs.
-- `api_request` (each `/v1` or `/mcp` request) and `mcp_tool_called` (each tool call in one) cover every caller, sampled at 20% and named to no one (`apps/backend/src/requestTiming.ts`): count each as `1 / sample_rate`. Requests that started a new isolate are always sent, marked `cold_start` (the Worker) or `vault_start = isolate` (the vault); `vault_start = object` is a sleeping vault waking. `duration_ms` can't include the Worker's own start, because its clock stands still while it loads; the answer's `Server-Timing: worker;desc=start` lets a probe from outside time that.
+- `api_request` (each `/v1` or `/mcp` request) and `mcp_tool_called` (each tool call in one) cover every caller, sampled at 20% and named to no one (`apps/backend/src/telemetry/requestTiming.ts`): count each as `1 / sample_rate`. Requests that started a new isolate are always sent, marked `cold_start` (the Worker) or `vault_start = isolate` (the vault); `vault_start = object` is a sleeping vault waking. `duration_ms` can't include the Worker's own start, because its clock stands still while it loads; the answer's `Server-Timing: worker;desc=start` lets a probe from outside time that.
 
 `$exception` events are built and scrubbed in `packages/shared/telemetry/posthog.ts`. PostHog stores one whose frames name an unknown `platform` but never files it as an issue; its `$cymbal_errors` property then says why. Retryable backend errors aren't reported.
 

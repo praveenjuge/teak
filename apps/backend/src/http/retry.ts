@@ -1,5 +1,5 @@
 import { Duration, Effect, Schedule } from "effect";
-import { tryCall } from "./boundary/call";
+import { tryCall } from "../boundary/call";
 
 export interface RetryPolicy {
   attempts: number;

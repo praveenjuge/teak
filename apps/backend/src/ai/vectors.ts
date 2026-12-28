@@ -22,10 +22,10 @@ import {
 import { Data, Effect, Schema } from "effect";
 import { tryCall } from "../boundary/call";
 import { errorMessage } from "../errors";
-import { InvalidOpInput, OpFailure } from "../opFailure";
-import { opInput, type RawOpParams } from "../opParams";
-import type { FilesOpsEnv } from "../ops";
-import { retrying } from "../retry";
+import { InvalidOpInput, OpFailure } from "../ops/opFailure";
+import { opInput, type RawOpParams } from "../ops/opParams";
+import type { FilesOpsEnv } from "../ops/ops";
+import { retrying } from "../http/retry";
 import { VectorIndexes } from "../services/vectorIndexes";
 import { AiCallFailed, aiFailure } from "./aiEffect";
 import { embedMany } from "./models";

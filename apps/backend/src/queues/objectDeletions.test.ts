@@ -1,7 +1,7 @@
 import { spyOn } from "bun:test";
 import { describe, expect, it } from "@teak/shared/testing/effectTest";
 import { Effect } from "effect";
-import { OpReportFailed } from "../ops";
+import { OpReportFailed } from "../ops/ops";
 import { createFakeBatch, createFakeQueue } from "../test/fakeQueue";
 import { FakeBucket } from "../test/testsupport";
 import { type FilesOpRunner, filesOp } from "../workflows/filesOps";

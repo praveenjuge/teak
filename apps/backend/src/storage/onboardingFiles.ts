@@ -1,8 +1,13 @@
 import { Effect, Result, Schema } from "effect";
 import { tryCall } from "../boundary/call";
 import { errorMessage } from "../errors";
-import { InvalidOpInput } from "../opFailure";
-import { boundedText, ObjectKey, opInput, type RawOpParams } from "../opParams";
+import { InvalidOpInput } from "../ops/opFailure";
+import {
+  boundedText,
+  ObjectKey,
+  opInput,
+  type RawOpParams,
+} from "../ops/opParams";
 import {
   FILES_ONBOARDING_ASSET_PATH,
   FILES_ONBOARDING_MAX_FILES,

@@ -5,8 +5,11 @@ import {
 } from "@teak/shared/files/storage";
 import { Data, Effect, Result, Schema } from "effect";
 import { tryCall } from "../../boundary/call";
-import type { CoreBackgroundEnv } from "../../coreBackground";
-import { type DeletionGateEnv, gatedEnv } from "../../deletionGate";
+import type { CoreBackgroundEnv } from "../../ops/coreBackground";
+import {
+  type DeletionGateEnv,
+  gatedEnv,
+} from "../../deletionGate/deletionGate";
 import type { CoreOpMethods } from "../../ops/entrypoint";
 import {
   type FilesErrorCode,
@@ -23,7 +26,7 @@ import type { ReadEnv } from "../reads/context";
 // (R2, Workers AI, Vectorize, Containers) go to its `CoreOps` entrypoint over
 // the `CORE` self-binding, a fresh invocation, so heavy work never runs on a
 // vault's thread. Starting Workflows, looking up how runs ended and queueing
-// the AI backfill are plain calls (src/coreBackground.ts) on this Worker's
+// the AI backfill are plain calls (src/ops/coreBackground.ts) on this Worker's
 // own bindings.
 
 /** The `CoreOps` entrypoint over the `CORE` self-binding, one method per op. */

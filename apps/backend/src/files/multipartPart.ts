@@ -1,5 +1,5 @@
 import { Effect, Result } from "effect";
-import { ObjectWriteBlockedError } from "../deletionGate";
+import { ObjectWriteBlockedError } from "../deletionGate/deletionGate";
 import { errorMessage } from "../errors";
 import type { CoreEnv } from "../index";
 import { multipartPartLimit, multipartPartUrlCheck } from "../protocol";

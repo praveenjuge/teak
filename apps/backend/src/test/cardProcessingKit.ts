@@ -1,7 +1,7 @@
 import { Effect } from "effect";
 import { makeFetcher } from "../../fetcher/src/handler";
 import { createAiGateReader } from "../ai/aiGate";
-import { type FilesOp, type FilesOpResult, OpReportFailed } from "../ops";
+import { type FilesOp, type FilesOpResult, OpReportFailed } from "../ops/ops";
 import {
   asFilesOpError,
   type FilesErrorCode,

@@ -1,6 +1,6 @@
 import { Data, Effect } from "effect";
 import type { AiError } from "effect/ai";
-import { OpFailure } from "../opFailure";
+import { OpFailure } from "../ops/opFailure";
 import type { FilesAiGenerationFacts } from "../protocol";
 import { AiUsage } from "./aiUsage";
 import { workersAiFailureOf } from "./models";

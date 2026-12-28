@@ -1,5 +1,5 @@
 import { Data, Effect } from "effect";
-import { tryCall } from "./boundary/call";
+import { tryCall } from "../boundary/call";
 
 /** Any failure in or around a gate; callers see the original error. */
 export class GateFailure extends Data.TaggedError("GateFailure")<{

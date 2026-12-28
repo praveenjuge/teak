@@ -32,7 +32,7 @@ import { route } from "../../boundary/router";
 import { API_PROXY_MAX_BODY_BYTES } from "../../edge/apiProxy";
 import { jsonRpcRateLimited } from "../../edge/edgeRateLimit";
 import { errorMessage } from "../../errors";
-import { noteToolCall, noteVaultStart } from "../../requestTiming";
+import { noteToolCall, noteVaultStart } from "../../telemetry/requestTiming";
 import type { Bindings, TeakConfig } from "../../services";
 import { readText, settings } from "../../services/config";
 import { sha256Hex } from "../../services/crypto";
@@ -72,7 +72,7 @@ import { serveMcpMessages } from "./transport";
 // vault call that runs an operation charges the caller's own, exact limit and
 // refuses it once that is spent. A lone message over the limit is a 429 like
 // the edge's; in a batch, each tool call is charged and refused on its own.
-// Each call is timed for `mcp_tool_called` (src/requestTiming.ts).
+// Each call is timed for `mcp_tool_called` (src/telemetry/requestTiming.ts).
 
 /** Operations answered on their own routes, never as a tool. */
 const STANDALONE_OPERATIONS = new Set<PublicApiOperationId>([

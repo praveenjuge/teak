@@ -43,7 +43,7 @@ import {
 } from "../media/mediaJobs";
 import { pdfOcr } from "../media/pdfOcr";
 import { parseRemoteAssetParams, remoteAsset } from "../media/remoteAsset";
-import { InvalidOpInput, OpFailure, opError } from "../opFailure";
+import { InvalidOpInput, OpFailure, opError } from "./opFailure";
 import {
   derivedKeyParams,
   objectKeyParam,
@@ -52,7 +52,7 @@ import {
   optionalString,
   optionalTitle,
   requiredString,
-} from "../opParams";
+} from "./opParams";
 import {
   archivePage,
   parseArchivePageParams,

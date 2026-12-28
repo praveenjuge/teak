@@ -16,7 +16,7 @@ import {
   WorkersAiTranscriptionModel,
 } from "../ai/transcription";
 import { errorMessage } from "../errors";
-import { OpFailure } from "../opFailure";
+import { OpFailure } from "../ops/opFailure";
 import {
   FILES_SCRUB_FRAMES,
   FILES_TRANSCRIPTION_MODEL,

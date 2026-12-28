@@ -1,6 +1,6 @@
 import { MAX_IMPORT_CARDS } from "@teak/shared/files/limits";
 import { Effect } from "effect";
-import { InvalidOpInput } from "../../opFailure";
+import { InvalidOpInput } from "../../ops/opFailure";
 import {
   FILES_IMPORT_PAGE_BYTES,
   FILES_IMPORT_PAGE_ITEMS,

@@ -1,6 +1,6 @@
 import { buildFileSigningPayload } from "@teak/shared/files/storage";
 import type { Effect } from "effect";
-import { type SignatureCheck, signatureCheck } from "./protocol";
+import { type SignatureCheck, signatureCheck } from "../protocol";
 
 export interface SignedFileRequestParams {
   cd?: string | null | undefined;

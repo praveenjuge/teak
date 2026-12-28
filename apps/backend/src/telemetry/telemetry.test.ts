@@ -6,11 +6,11 @@ import {
   it,
 } from "@teak/shared/testing/effectTest";
 import { Effect } from "effect";
-import worker, { type Env } from "./index";
-import type { FilesOpsEnv } from "./ops";
+import worker, { type Env } from "../index";
+import type { FilesOpsEnv } from "../ops/ops";
 import { isServerFault } from "./telemetry";
-import { handleOp, opCall, TEST_SECRET as SECRET } from "./test/opsHarness";
-import { withObjectGates } from "./test/testsupport";
+import { handleOp, opCall, TEST_SECRET as SECRET } from "../test/opsHarness";
+import { withObjectGates } from "../test/testsupport";
 
 const finalizeCall = (sourceKey: string) =>
   opCall("finalize-upload", {

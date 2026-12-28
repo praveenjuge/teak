@@ -1,6 +1,6 @@
 import { Effect } from "effect";
 import type { RendererEnv } from "../media/rendererClient";
-import { OpFailure } from "../opFailure";
+import { OpFailure } from "../ops/opFailure";
 import { FilesBucket, R2ReadFailed } from "../services";
 import {
   type RenderedSvg,

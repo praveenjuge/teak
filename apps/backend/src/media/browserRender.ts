@@ -1,7 +1,12 @@
 import { Effect, Schema } from "effect";
 import { errorMessage } from "../errors";
-import { InvalidOpInput, OpFailure, OpInternal, opError } from "../opFailure";
-import { boundedText, opInput } from "../opParams";
+import {
+  InvalidOpInput,
+  OpFailure,
+  OpInternal,
+  opError,
+} from "../ops/opFailure";
+import { boundedText, opInput } from "../ops/opParams";
 import {
   FILES_SCRAPE_LIMITS,
   FILES_SCREENSHOT_SIZE,

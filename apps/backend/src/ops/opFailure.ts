@@ -1,5 +1,5 @@
 import { Data } from "effect";
-import type { FilesAiGenerationFacts, FilesErrorCode } from "./protocol";
+import type { FilesAiGenerationFacts, FilesErrorCode } from "../protocol";
 
 const OP_FAILURES = {
   ai_capacity: { code: "AI_CAPACITY", retryable: false },

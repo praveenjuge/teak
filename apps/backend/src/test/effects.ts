@@ -1,7 +1,7 @@
 import { Cause, Effect, Schedule } from "effect";
 import { failureOf } from "../boundary/entry";
 import { errorMessage } from "../errors";
-import { OpFailure } from "../opFailure";
+import { OpFailure } from "../ops/opFailure";
 
 const thrownBy = (cause: Cause.Cause<unknown>): unknown => {
   const error = Cause.squash(cause);

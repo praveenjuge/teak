@@ -7,9 +7,9 @@ import type {
   StoredObject,
 } from "./deletionGate";
 import { type GateFailure, gateCall, runGate } from "./gateFailure";
-import { uuidUnsafe } from "./services/crypto";
-import { takeIsolateStart } from "./startup/isolate";
-import { isMissingMultipartUpload } from "./storage/missingMultipartUpload";
+import { uuidUnsafe } from "../services/crypto";
+import { takeIsolateStart } from "../startup/isolate";
+import { isMissingMultipartUpload } from "../storage/missingMultipartUpload";
 
 /**
  * How long a write's lease blocks a freeze. A write that throws leaves its
@@ -98,7 +98,7 @@ const cancel = (body: ReadableStream | null) => gateCall(() => body?.cancel());
 /**
  * One object key's gate: every write to the key goes through it, and once the
  * key is frozen for deletion no write is let through again. Called over RPC by
- * `gatedBucket`, `freezeObject` and `objectIsFrozen` (src/deletionGate.ts).
+ * `gatedBucket`, `freezeObject` and `objectIsFrozen` (src/deletionGate/deletionGate.ts).
  */
 export class ObjectDeletionGate extends DurableObject<DeletionGateEnv> {
   constructor(ctx: DurableObjectState, env: DeletionGateEnv) {

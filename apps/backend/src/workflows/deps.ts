@@ -1,5 +1,5 @@
 import { Clock, Data, Effect } from "effect";
-import type { FilesOp, FilesOpResult } from "../ops";
+import type { FilesOp, FilesOpResult } from "../ops/ops";
 import type { FilesOpOutcome } from "../protocol";
 import { type Backend, BackendError } from "./backend";
 import {

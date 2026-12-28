@@ -6,7 +6,7 @@ import { FILES_PREPARED_PATH } from "@teak/shared/text/preparedText";
 import { Effect } from "effect";
 import { isLocalDevWorker } from "../backend/devSeed/packs";
 import { fromPromise } from "../boundary/entry";
-import { gatedEnv } from "../deletionGate";
+import { gatedEnv } from "../deletionGate/deletionGate";
 import {
   handleImageRequest,
   handleImageSourceRequest,

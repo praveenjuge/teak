@@ -3,8 +3,8 @@ import {
   parseFilesKeyPrefix,
 } from "@teak/shared/files/storage";
 import { Effect, Schema } from "effect";
-import { gatedEnv, type ObjectGates } from "./deletionGate";
-import { errorMessage } from "./errors";
+import { gatedEnv, type ObjectGates } from "../deletionGate/deletionGate";
+import { errorMessage } from "../errors";
 import {
   InvalidOpInput,
   type OpFailure,
@@ -20,15 +20,15 @@ import {
   isWorkflowInstanceId,
   isWorkflowName,
   MAX_DISPATCH_ITEMS,
-} from "./protocol";
-import { listObjects, type R2WriteFailed } from "./storage/objectOps";
+} from "../protocol";
+import { listObjects, type R2WriteFailed } from "../storage/objectOps";
 import {
   dispatchItems,
   parseDispatchItems,
   type WorkflowBindingsEnv,
   workflowBinding,
-} from "./workflows/dispatch";
-import { type Ending, instanceEnding } from "./workflows/instanceStatus";
+} from "../workflows/dispatch";
+import { type Ending, instanceEnding } from "../workflows/instanceStatus";
 
 export interface CoreBackgroundEnv extends WorkflowBindingsEnv {
   BUCKET?: R2Bucket;

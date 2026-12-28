@@ -2,7 +2,7 @@ import type { DnsResolver, PinnedFetch } from "@teak/shared/files/ssrf";
 import { FILES_UPLOAD_MAX_BYTES } from "@teak/shared/files/storage";
 import { Effect, Option } from "effect";
 import { FETCHER_STREAM_MAX_TIMEOUT_MS } from "../../../fetcher/src/protocol";
-import { ObjectWriteBlockedError } from "../../deletionGate";
+import { ObjectWriteBlockedError } from "../../deletionGate/deletionGate";
 import { safeFetchEffect } from "../../http/safeFetch";
 import { TEAKBOT_USER_AGENT } from "../../userAgent";
 import { call, type StepCallFailed } from "../step";

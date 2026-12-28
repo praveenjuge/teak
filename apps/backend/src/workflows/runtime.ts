@@ -2,12 +2,12 @@ import type { WorkflowStepConfig } from "cloudflare:workers";
 import { Effect } from "effect";
 import { failureOf } from "../boundary/entry";
 import { errorMessage } from "../errors";
-import type { FilesOpsEnv } from "../ops";
+import type { FilesOpsEnv } from "../ops/ops";
 import type {
   WorkflowCompletionStatus,
   WorkflowOriginParams,
 } from "../protocol";
-import type { TelemetryEnvVars } from "../telemetry";
+import type { TelemetryEnvVars } from "../telemetry/telemetry";
 import { type Backend, createBackend, type VaultCallsEnv } from "./backend";
 import { call, causeOf, effectSteps, type WorkflowServices } from "./step";
 

@@ -1,10 +1,10 @@
 import { describe, expect } from "bun:test";
 import { it } from "@teak/shared/testing/effectTest";
 import { Effect } from "effect";
-import { makeFetcher } from "../fetcher/src/handler";
-import { FETCHER_PAGE_PATH } from "../fetcher/src/protocol";
-import { runOp } from "./test/opsHarness";
-import { FakeBucket } from "./test/testsupport";
+import { makeFetcher } from "../../fetcher/src/handler";
+import { FETCHER_PAGE_PATH } from "../../fetcher/src/protocol";
+import { runOp } from "../test/opsHarness";
+import { FakeBucket } from "../test/testsupport";
 
 describe("archive-page", () => {
   const DESTINATION = "users/u1/cards/c1/page-archive/r1-archive.html";

@@ -7,13 +7,13 @@ import {
   it,
 } from "@teak/shared/testing/effectTest";
 import { Effect } from "effect";
-import worker, { type Env } from "./index";
+import worker, { type Env } from "../index";
 import { noteCaller, noteToolCall, timedRequest } from "./requestTiming";
 import {
   resetIsolateStart,
   takeIsolateStart,
   vaultStartHeader,
-} from "./startup/isolate";
+} from "../startup/isolate";
 
 interface Sent {
   distinct_id: string;

@@ -1,8 +1,8 @@
 import { describe, expect } from "bun:test";
 import { it } from "@teak/shared/testing/effectTest";
 import { Effect } from "effect";
-import { signedFileCheck } from "./lib";
-import { FILE_SIGNING_TEST_VECTOR } from "./protocol/testVectors";
+import { signedFileCheck } from "./signedLinks";
+import { FILE_SIGNING_TEST_VECTOR } from "../protocol/testVectors";
 
 const {
   secret: SECRET,

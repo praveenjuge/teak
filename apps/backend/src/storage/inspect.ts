@@ -1,6 +1,6 @@
 import { FILES_PDF_TEXT_MAX_PAGES } from "@teak/shared/files/limits";
 import { Effect } from "effect";
-import { OpFailure } from "../opFailure";
+import { OpFailure } from "../ops/opFailure";
 import { FILES_EXTRACTED_TEXT_MAX_BYTES } from "../protocol";
 import { FilesBucket, R2ReadFailed } from "../services";
 import { type ZipError, zipDirectory, zipEntry, zipRange } from "./zip";

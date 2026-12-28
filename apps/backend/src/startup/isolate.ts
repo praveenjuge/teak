@@ -1,7 +1,7 @@
 // Whether this isolate has done any work yet. The first thing to run in a new
 // isolate waited for the whole Worker to load, and nothing inside it can time
 // that wait: a Worker's clock stands still while modules load. So the first
-// taker is told, and marks its request (src/requestTiming.ts).
+// taker is told, and marks its request (src/telemetry/requestTiming.ts).
 
 let fresh = true;
 

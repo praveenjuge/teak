@@ -1,5 +1,5 @@
 import { Effect } from "effect";
-import { retrying } from "../retry";
+import { retrying } from "../http/retry";
 
 // R2 occasionally fails a read with an error Cloudflare documents as safe to
 // retry: 10001 (internal error), 10043 (service unavailable) and 10058 (too

@@ -11,7 +11,7 @@ import {
   FETCHER_STREAM_PATH,
   type FetcherHopRequest,
 } from "../../fetcher/src/protocol";
-import { OpFailure } from "../opFailure";
+import { OpFailure } from "../ops/opFailure";
 import { CONTAINER_START_ALLOWANCE_MS } from "./containerPool";
 import {
   discardResponse,

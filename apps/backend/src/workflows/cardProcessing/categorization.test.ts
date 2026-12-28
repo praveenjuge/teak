@@ -4,7 +4,7 @@ import { sha256Hex } from "@teak/shared/files/hash";
 import { describe, expect, it } from "@teak/shared/testing/effectTest";
 import { Effect, Result } from "effect";
 import { parseStructuredData } from "../../linkCategory/rules";
-import type { FilesOp } from "../../ops";
+import type { FilesOp } from "../../ops/ops";
 import {
   CARD_ID,
   createCardVault,

@@ -1,7 +1,7 @@
 import { describe, expect } from "bun:test";
 import { it } from "@teak/shared/testing/effectTest";
 import { Effect } from "effect";
-import type { FilesOpsEnv } from "../ops";
+import type { FilesOpsEnv } from "../ops/ops";
 import { FakeBucket } from "../test/testsupport";
 import { filesOp } from "./filesOps";
 

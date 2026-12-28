@@ -210,7 +210,7 @@ export interface ServerEventCatalog {
     $ai_trace_id?: string;
   };
   /**
-   * One `/v1` or `/mcp` request, sampled (`apps/backend/src/requestTiming.ts`).
+   * One `/v1` or `/mcp` request, sampled (`apps/backend/src/telemetry/requestTiming.ts`).
    * `route` is the operation id, or `mcp`, never the path; `error_code` is the
    * API's error code for a 4xx or 5xx. `cold_start` and `vault_start` mark a
    * request that waited for a new Worker or vault to load: `duration_ms` can't

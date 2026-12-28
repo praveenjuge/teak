@@ -5,7 +5,7 @@ import {
 import { Clock, Effect, Result, Stream } from "effect";
 import { Zip } from "effect/encoding";
 import { tryCall } from "../../boundary/call";
-import { OpFailure, opError } from "../../opFailure";
+import { OpFailure, opError } from "../../ops/opFailure";
 import { sha256Hex } from "../../services/crypto";
 
 const MISSING_FILE_MAX_ATTEMPTS = 2;

@@ -9,7 +9,10 @@ import {
   References,
   Tracer,
 } from "effect";
-import { createWorkerBatch, workerEventProperties } from "../workerBatch";
+import {
+  createWorkerBatch,
+  workerEventProperties,
+} from "../telemetry/workerBatch";
 import { envConfigProvider, settings } from "./config";
 import { loggable } from "./logging";
 

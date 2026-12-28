@@ -6,8 +6,8 @@ import {
   it,
 } from "@teak/shared/testing/effectTest";
 import { Effect } from "effect";
-import { freezeObject, gatedEnv } from "../../deletionGate";
-import type { FilesOp } from "../../ops";
+import { freezeObject, gatedEnv } from "../../deletionGate/deletionGate";
+import type { FilesOp } from "../../ops/ops";
 import {
   createCardVault,
   createFakeOps,

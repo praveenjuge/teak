@@ -5,7 +5,7 @@ import {
 import { FILES_EXTRACTED_TEXT_MAX_CHARACTERS } from "@teak/shared/files/limits";
 import { codePointLength } from "@teak/shared/utils/codePoints";
 import { Data, Effect } from "effect";
-import { objectIsFrozen } from "../../../deletionGate";
+import { objectIsFrozen } from "../../../deletionGate/deletionGate";
 import { readBodyWithLimitEffect } from "../../../http/safeFetch";
 import { sha256Hex } from "../../../services/crypto";
 import { checkKeyInNamespace } from "../../background/core";

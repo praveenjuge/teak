@@ -7,7 +7,7 @@ import {
   it,
 } from "@teak/shared/testing/effectTest";
 import { Effect, Result } from "effect";
-import type { FilesOp } from "../../ops";
+import type { FilesOp } from "../../ops/ops";
 import {
   AI_METADATA_PROMPT_VERSION,
   buildLinkMetadataPrompt,

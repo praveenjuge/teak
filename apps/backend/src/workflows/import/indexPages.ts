@@ -1,9 +1,9 @@
 import { isMarkdownFileName } from "@teak/shared/text/markdown";
 import { urlKey } from "@teak/shared/utils/urlKey";
 import { Effect } from "effect";
-import { InvalidOpInput } from "../../opFailure";
+import { InvalidOpInput } from "../../ops/opFailure";
 import { sha256Hex } from "../../services/crypto";
-import { reportBackgroundError } from "../../telemetry";
+import { reportBackgroundError } from "../../telemetry/telemetry";
 import {
   call,
   causeOf,

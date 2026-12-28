@@ -11,7 +11,7 @@ import {
 } from "@teak/shared/text/markdown";
 import { Effect, Result } from "effect";
 import { tryCall } from "../../boundary/call";
-import { InvalidOpInput, OpFailure, opError } from "../../opFailure";
+import { InvalidOpInput, OpFailure, opError } from "../../ops/opFailure";
 import {
   FILES_IMPORT_PAGE_BYTES,
   FILES_IMPORT_PAGE_ITEMS,

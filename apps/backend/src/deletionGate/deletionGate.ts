@@ -1,10 +1,10 @@
 import { Effect } from "effect";
 import { GateFailure, gateCall, runGate } from "./gateFailure";
 import type { ObjectDeletionGate } from "./objectDeletionGate";
-import { retrying } from "./retry";
-import { purgeFileCache } from "./storage/fileCache";
-import { retryingReads } from "./storage/r2Retry";
-import { ObjectWriteBlockedError } from "./storage/writeBlocked";
+import { retrying } from "../http/retry";
+import { purgeFileCache } from "../storage/fileCache";
+import { retryingReads } from "../storage/r2Retry";
+import { ObjectWriteBlockedError } from "../storage/writeBlocked";
 
 export type ObjectGates = DurableObjectNamespace<ObjectDeletionGate>;
 
@@ -13,7 +13,7 @@ export interface DeletionGateEnv {
   OBJECT_GATES?: ObjectGates;
 }
 
-export { ObjectWriteBlockedError } from "./storage/writeBlocked";
+export { ObjectWriteBlockedError } from "../storage/writeBlocked";
 
 /** An R2Object as the gate sends it: `restoreObject` gives its methods back. */
 export type StoredObject = Pick<

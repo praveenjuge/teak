@@ -2,7 +2,7 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { it } from "@teak/shared/testing/effectTest";
 import { Effect } from "effect";
 import { e2eForwardTarget, FakeLinkFetcher } from "../e2e/fakeLinkFetcher";
-import { checkLink } from "./linkCheck";
+import { checkLink } from "./ops/linkCheck";
 import { createContainerPinnedFetch } from "./media/pinnedHop";
 import { archivePage } from "./pageArchive/archivePage";
 import { FakeBucket } from "./test/testsupport";

@@ -1,7 +1,7 @@
 import { MAX_IMPORT_CARDS } from "@teak/shared/files/limits";
 import { Effect, Sink, Stream } from "effect";
 import { JsonArray } from "effect/encoding";
-import { InvalidOpInput, OpFailure } from "../../opFailure";
+import { InvalidOpInput, OpFailure } from "../../ops/opFailure";
 import {
   FILES_IMPORT_PAGE_BYTES,
   FILES_IMPORT_PAGE_ITEMS,

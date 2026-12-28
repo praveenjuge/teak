@@ -7,11 +7,11 @@ import {
 } from "@teak/shared/testing/effectTest";
 import { Effect } from "effect";
 import { opRun } from "./ops";
-import { runObserved } from "./services/observability";
-import { failureText } from "./test/effects";
-import { runOp } from "./test/opsHarness";
-import { FakeBucket } from "./test/testsupport";
-import { filesOp } from "./workflows/filesOps";
+import { runObserved } from "../services/observability";
+import { failureText } from "../test/effects";
+import { runOp } from "../test/opsHarness";
+import { FakeBucket } from "../test/testsupport";
+import { filesOp } from "../workflows/filesOps";
 
 const realFetch = globalThis.fetch;
 afterEach(() => {

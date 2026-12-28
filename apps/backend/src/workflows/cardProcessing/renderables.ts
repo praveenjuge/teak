@@ -5,7 +5,7 @@ import {
 } from "@teak/shared/cards/processingStatus";
 import { Clock, Effect } from "effect";
 import { errorMessage } from "../../errors";
-import type { FilesOp, FilesOpParams, FilesOpResult } from "../../ops";
+import type { FilesOp, FilesOpParams, FilesOpResult } from "../../ops/ops";
 import type {
   FilesAnimationPaletteResult,
   FilesPdfThumbnailResult,

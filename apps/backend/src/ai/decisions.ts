@@ -28,9 +28,9 @@ import {
 import { Effect, Option, Schema } from "effect";
 import { imageForAi } from "../images/imageMetadata";
 import type { CoreEnv as Env } from "../index";
-import { InvalidOpInput, OpFailure } from "../opFailure";
-import { boundedText, opInput, type RawOpParams } from "../opParams";
-import type { FilesOpsEnv } from "../ops";
+import { InvalidOpInput, OpFailure } from "../ops/opFailure";
+import { boundedText, opInput, type RawOpParams } from "../ops/opParams";
+import type { FilesOpsEnv } from "../ops/ops";
 import { AiCallFailed, aiFailure } from "./aiEffect";
 import { isAiPaused } from "./aiGate";
 import { WorkersAiCloudflareClient, withWorkersAiCall } from "./models";

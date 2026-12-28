@@ -5,7 +5,7 @@ import {
 } from "@teak/shared/files/decisions";
 import { it } from "@teak/shared/testing/effectTest";
 import { Effect } from "effect";
-import type { FilesOpsEnv } from "../ops";
+import type { FilesOpsEnv } from "../ops/ops";
 import { failed, failureText } from "../test/effects";
 import { provideAi } from "./aiEffect";
 import { withAiUsage } from "./aiUsage";

@@ -1,8 +1,11 @@
 import { TRASH_RETENTION_MS } from "@teak/shared/constants";
 import { Effect } from "effect";
-import { listVaultObjects, type VaultObjectsPage } from "../../coreBackground";
+import {
+  listVaultObjects,
+  type VaultObjectsPage,
+} from "../../ops/coreBackground";
 import { pruneInboundReceipts } from "../../email/ingest";
-import { opCause } from "../../opFailure";
+import { opCause } from "../../ops/opFailure";
 import { runAiBackfill } from "../../workflows/cardProcessing/vault/backfill";
 import { cleanupExpiredExports } from "../../workflows/export/vault/jobs";
 import {

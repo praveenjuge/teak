@@ -4,8 +4,8 @@ import { Effect, Fiber, Result, Schema } from "effect";
 import { tryCall } from "../boundary/call";
 import { errorMessage } from "../errors";
 import type { CoreOps } from "../index";
-import type { InvalidOpInput } from "../opFailure";
-import { opInput } from "../opParams";
+import type { InvalidOpInput } from "../ops/opFailure";
+import { opInput } from "../ops/opParams";
 import {
   type AnalyticsEventItem,
   type DispatchItem,
@@ -21,7 +21,10 @@ import {
   type WorkflowOriginParams,
 } from "../protocol";
 import { Queues } from "../services/queues";
-import { sendBackendEvents, type TelemetryEnvVars } from "../telemetry";
+import {
+  sendBackendEvents,
+  type TelemetryEnvVars,
+} from "../telemetry/telemetry";
 import { isFinishedState } from "./instanceStatus";
 
 export interface ObjectDeletionMessage {

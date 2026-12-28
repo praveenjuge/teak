@@ -1,7 +1,7 @@
 import { describe, expect, it } from "@teak/shared/testing/effectTest";
 import { Effect } from "effect";
 import { strToU8, zipSync } from "fflate";
-import type { FilesOpsEnv } from "./ops";
+import type { FilesOpsEnv } from "./ops/ops";
 import { handleOp, opCall } from "./test/opsHarness";
 import { FakeBucket } from "./test/testsupport";
 

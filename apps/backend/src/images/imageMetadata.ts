@@ -4,7 +4,7 @@ import { generateText, hasText } from "../ai/models";
 import type { WorkersAi } from "../ai/workersAi";
 import { errorMessage } from "../errors";
 import type { CoreEnv as Env } from "../index";
-import { InvalidOpInput, OpFailure } from "../opFailure";
+import { InvalidOpInput, OpFailure } from "../ops/opFailure";
 import {
   type FilesImageMetadataResult,
   IMAGE_LANGUAGE_RULES,

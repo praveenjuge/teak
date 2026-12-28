@@ -9,8 +9,8 @@ import {
   objectIsFrozen,
 } from "./deletionGate";
 import { ObjectDeletionGate, WRITE_LEASE_MS } from "./objectDeletionGate";
-import { failed, failureText } from "./test/effects";
-import { FakeBucket, withObjectGates } from "./test/testsupport";
+import { failed, failureText } from "../test/effects";
+import { FakeBucket, withObjectGates } from "../test/testsupport";
 
 const fixture = (put: () => Promise<unknown> = () => Promise.resolve(null)) => {
   const values = new Map<string, unknown>();

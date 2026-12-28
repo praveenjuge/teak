@@ -9,7 +9,7 @@ import {
   type RendererSource,
   renderer,
 } from "../media/rendererClient";
-import type { OpFailure } from "../opFailure";
+import type { OpFailure } from "../ops/opFailure";
 
 const MAX_SVG_RENDER_EDGE = 2048;
 // A 2048 × 2048 RGBA PNG that doesn't compress at all, plus its headers.

@@ -1,16 +1,16 @@
 import { Data, Effect } from "effect";
-import { type AiUsageContext, withAiUsage } from "./ai/aiUsage";
+import { type AiUsageContext, withAiUsage } from "../ai/aiUsage";
 import { OpFailure, opError } from "./opFailure";
 import type { RawOpParams } from "./opParams";
-import type { FilesOpsEnv, OpContext, OpDefinition, OpHandler } from "./ops/op";
-import { RPC_OPS } from "./ops/rpcOps";
-import { WORKFLOW_OPS } from "./ops/workflowOps";
-import { FilesOpError } from "./protocol";
-import { uuidUnsafe } from "./services/crypto";
-import { runObserved } from "./services/observability";
-import { reportInternalOpError } from "./telemetry";
+import type { FilesOpsEnv, OpContext, OpDefinition, OpHandler } from "./op";
+import { RPC_OPS } from "./rpcOps";
+import { WORKFLOW_OPS } from "./workflowOps";
+import { FilesOpError } from "../protocol";
+import { uuidUnsafe } from "../services/crypto";
+import { runObserved } from "../services/observability";
+import { reportInternalOpError } from "../telemetry/telemetry";
 
-export type { FilesOpsEnv } from "./ops/op";
+export type { FilesOpsEnv } from "./op";
 
 export const getFilesOpObjectKey = (params: unknown): string => {
   if (!params || typeof params !== "object" || Array.isArray(params)) {

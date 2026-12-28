@@ -10,7 +10,7 @@ import {
   reportBackgroundError,
   type TelemetryEnvVars,
   workerEventProperties,
-} from "../telemetry";
+} from "../telemetry/telemetry";
 import { isSuperseded } from "./errors";
 import { causeOf, StepNonRetryable } from "./step";
 

@@ -1,6 +1,6 @@
 import { Effect } from "effect";
 import type { CoreEnv as Env } from "../index";
-import { OpFailure } from "../opFailure";
+import { OpFailure } from "../ops/opFailure";
 import { FilesBucket, type R2ReadFailed } from "../services";
 import { IMAGES_BINDING_MAX_INPUT_BYTES } from "./imagesBinding";
 import { ImageFetchFailed, privateImageSource } from "./imageTransform";

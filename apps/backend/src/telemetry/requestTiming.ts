@@ -4,12 +4,16 @@ import type {
   ServerEventName,
 } from "@teak/shared/telemetry/analytics";
 import { Clock, Effect, Random } from "effect";
-import { type ApiCardSource, clientSource } from "./backend/auth/v1Caller";
-import { isMcpPathname, upstreamPathFor } from "./edge/apiProxy";
-import type { AnalyticsEventItem } from "./protocol";
-import { readSecret, settings } from "./services/config";
-import { uuidUnsafe } from "./services/crypto";
-import { type VaultStart, vaultStartOf, WORKER_START } from "./startup/isolate";
+import { type ApiCardSource, clientSource } from "../backend/auth/v1Caller";
+import { isMcpPathname, upstreamPathFor } from "../edge/apiProxy";
+import type { AnalyticsEventItem } from "../protocol";
+import { readSecret, settings } from "../services/config";
+import { uuidUnsafe } from "../services/crypto";
+import {
+  type VaultStart,
+  vaultStartOf,
+  WORKER_START,
+} from "../startup/isolate";
 import { sendBackendEvents, type TelemetryEnvVars } from "./telemetry";
 
 // How long API and MCP requests take, for every caller. The apps time their

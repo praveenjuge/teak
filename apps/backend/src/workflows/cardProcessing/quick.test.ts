@@ -1,7 +1,7 @@
 import { WORKFLOW_INSTANCE_MISSING } from "@teak/shared/files/cardProcessing";
 import { describe, expect, it } from "@teak/shared/testing/effectTest";
 import { Effect } from "effect";
-import type { FilesOp } from "../../ops";
+import type { FilesOp } from "../../ops/ops";
 import {
   CARD_ID,
   createCardVault,

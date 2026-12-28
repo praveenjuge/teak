@@ -7,7 +7,7 @@ import {
   toDataUrl,
 } from "../images/imageMetadata";
 import type { CoreEnv as Env } from "../index";
-import { OpFailure } from "../opFailure";
+import { OpFailure } from "../ops/opFailure";
 import {
   FILES_PDF_OCR_MAX_PAGES,
   type FilesPdfOcrResult,

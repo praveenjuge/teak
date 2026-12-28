@@ -16,7 +16,7 @@ While you work, run `bun run check:backend` from the repo root. It checks types 
 | `src/backend/vault/`, `src/backend/global/` | The two databases: one vault (a SQLite Durable Object) per account, and D1 for what crosses accounts |
 | `src/backend/background/` | The vault's alarm, its outbox, sweeps and crons |
 | `src/workflows/` | Long jobs: card processing, imports, exports |
-| `src/ops.ts`, `src/ops/` | File and AI work. An op in `src/ops/rpcOps.ts` is also a method on the `CORE` binding |
+| `src/ops/` | File and AI work, by name in `src/ops/ops.ts`. An op in `src/ops/rpcOps.ts` is also a method on the `CORE` binding |
 | `src/files/` | The files origin: signed uploads, downloads and thumbnails |
 | `src/media/`, `src/images/`, `src/storage/`, `src/ai/`, `src/http/` | Containers and screenshots, images, R2, Workers AI, safe fetching |
 | `migrations/vault/`, `migrations/global/` | SQL for each database |

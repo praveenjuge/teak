@@ -15,7 +15,7 @@ const withoutBrowser = `--path-ignore-patterns=${BROWSER_TEST}`;
 describe("which backend tests a change runs", () => {
   test("follows imports from an ordinary change, without the browser test", () => {
     const { args } = testPlan(
-      ["apps/backend/src/retry.ts", "packages/shared/files/ssrf.ts"],
+      ["apps/backend/src/http/retry.ts", "packages/shared/files/ssrf.ts"],
       "abc"
     );
     expect(args).toContain(follows);

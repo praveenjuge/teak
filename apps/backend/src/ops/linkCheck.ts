@@ -6,11 +6,11 @@ import {
   SsrfError,
 } from "@teak/shared/files/ssrf";
 import { Effect, Result, Schema } from "effect";
-import { createDohLookup, DNS_NXDOMAIN, type DnsLookup } from "./dns";
-import { RendererUnavailable } from "./media/containerPool";
-import type { LinkFetcherEnv } from "./media/linkFetcher";
-import { discardResponse } from "./media/linkFetcher";
-import { createContainerPinnedFetch } from "./media/pinnedHop";
+import { createDohLookup, DNS_NXDOMAIN, type DnsLookup } from "../http/dns";
+import { RendererUnavailable } from "../media/containerPool";
+import type { LinkFetcherEnv } from "../media/linkFetcher";
+import { discardResponse } from "../media/linkFetcher";
+import { createContainerPinnedFetch } from "../media/pinnedHop";
 import { boundedText, opInput, type RawOpParams } from "./opParams";
 import {
   FILES_LINK_CHECK_MAX_REDIRECTS,
@@ -19,8 +19,8 @@ import {
   type FilesLinkCheckParams,
   type FilesLinkCheckReason,
   type FilesLinkCheckResult,
-} from "./protocol";
-import { TEAKBOT_USER_AGENT } from "./userAgent";
+} from "../protocol";
+import { TEAKBOT_USER_AGENT } from "../userAgent";
 
 // The `check-link` op: is a saved link's page still there? It answers `dead`
 // only for a 404 or 410 after redirects, or a domain that no longer exists.

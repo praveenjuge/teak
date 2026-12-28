@@ -4,7 +4,7 @@ import {
   RENDERER_ERROR_STATUS,
   RENDERER_PROTOCOL,
 } from "../../container/src/protocol";
-import { OpFailure } from "../opFailure";
+import { OpFailure } from "../ops/opFailure";
 import { Containers } from "../services/containers";
 import {
   CONTAINER_START_ALLOWANCE_MS,

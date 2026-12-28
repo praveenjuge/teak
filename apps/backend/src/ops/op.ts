@@ -1,9 +1,9 @@
 import type { Effect } from "effect";
 import type { AiGatewayEnv, WorkersAiBinding } from "../ai/aiGateway";
-import type { ObjectGates } from "../deletionGate";
+import type { ObjectGates } from "../deletionGate/deletionGate";
 import type { QuickActions } from "../media/browserRender";
-import type { OpFailure, OpInternal } from "../opFailure";
-import type { RawOpParams } from "../opParams";
+import type { OpFailure, OpInternal } from "./opFailure";
+import type { RawOpParams } from "./opParams";
 import type { VaultCallsEnv } from "../workflows/backend";
 import type { WorkflowBindingsEnv } from "../workflows/dispatch";
 

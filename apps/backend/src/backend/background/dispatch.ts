@@ -1,7 +1,7 @@
 import { WORKFLOW_INSTANCE_MISSING } from "@teak/shared/files/cardProcessing";
 import { Effect, Result } from "effect";
 import type { Fragment } from "effect/sql/Statement";
-import { dispatchVaultItems, runEndings } from "../../coreBackground";
+import { dispatchVaultItems, runEndings } from "../../ops/coreBackground";
 import {
   type DispatchItem,
   MAX_DISPATCH_ITEMS,

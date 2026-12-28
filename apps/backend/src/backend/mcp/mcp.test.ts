@@ -18,7 +18,7 @@ import {
   it,
 } from "@teak/shared/testing/effectTest";
 import { Effect } from "effect";
-import { timedRequest } from "../../requestTiming";
+import { timedRequest } from "../../telemetry/requestTiming";
 import { createApp } from "../app";
 import { requestBucket } from "../auth/rateLimits";
 import type { Env } from "../env";

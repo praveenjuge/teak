@@ -2,7 +2,7 @@ import { Effect, Layer } from "effect";
 import { AiError, TranscriptionModel } from "effect/ai";
 import { tryCall } from "../boundary/call";
 import { errorMessage } from "../errors";
-import { OpFailure } from "../opFailure";
+import { OpFailure } from "../ops/opFailure";
 import { FILES_TRANSCRIPT_MAX_BYTES } from "../protocol";
 import { isAudioDecodeError } from "./transcript";
 

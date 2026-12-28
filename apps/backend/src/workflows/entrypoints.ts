@@ -4,7 +4,7 @@ import {
   type WorkflowStep,
 } from "cloudflare:workers";
 import { Effect } from "effect";
-import { gatedEnv } from "../deletionGate";
+import { gatedEnv } from "../deletionGate/deletionGate";
 import { takeIsolateStart } from "../startup/isolate";
 import { runCardProcessing } from "./cardProcessing/run";
 import { runExport } from "./export/run";

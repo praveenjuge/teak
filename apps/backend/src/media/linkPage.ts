@@ -5,8 +5,12 @@ import {
   type FetcherPageResponse,
 } from "../../fetcher/src/protocol";
 import { errorMessage } from "../errors";
-import { type InvalidOpInput, OpFailure, type OpInternal } from "../opFailure";
-import { boundedText, opInput, type RawOpParams } from "../opParams";
+import {
+  type InvalidOpInput,
+  OpFailure,
+  type OpInternal,
+} from "../ops/opFailure";
+import { boundedText, opInput, type RawOpParams } from "../ops/opParams";
 import {
   FILES_LINK_PAGE_MAX_URL_LENGTH,
   type FilesLinkPageParams,

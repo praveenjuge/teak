@@ -5,9 +5,9 @@ import {
 } from "@teak/shared/files/storage";
 import { Effect, Result } from "effect";
 import { fromPromise } from "../boundary/entry";
-import { objectIsFrozen } from "../deletionGate";
+import { objectIsFrozen } from "../deletionGate/deletionGate";
 import type { CoreEnv } from "../index";
-import { signedFileCheck } from "../lib";
+import { signedFileCheck } from "./signedLinks";
 import { PAGE_ARCHIVE_CONTENT_SECURITY_POLICY } from "../pageArchive/inline";
 import { type PreparedTextRead, readPreparedText } from "../preparedText/read";
 import {

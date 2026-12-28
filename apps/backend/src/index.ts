@@ -6,7 +6,7 @@ import { backendEdge, backendInbound, runCrons } from "./backend";
 import { storeObject } from "./backend/background/core";
 import type { Env as BackendEnv } from "./backend/env";
 import { fromPromise, runEntryPoint } from "./boundary/entry";
-import { gatedEnv } from "./deletionGate";
+import { gatedEnv } from "./deletionGate/deletionGate";
 import {
   handleApiProxyRequest,
   IN_WORKER_BACKEND_ORIGIN,
@@ -20,18 +20,21 @@ import { emailDelivery, emailDeps } from "./email";
 import type { Deps, InboundEmailEnv } from "./email/types";
 import { serveFiles } from "./files/serve";
 import { handleQueueBatch } from "./queues";
-import { timedRequest } from "./requestTiming";
+import { timedRequest } from "./telemetry/requestTiming";
 import type { Bindings } from "./services";
 import type { TeakConfig } from "./services/config";
 import { takeIsolateStart } from "./startup/isolate";
 import { restoreStackTraces } from "./startup/quietDefinitions";
-import { isServerFault, reportServerErrorResponse } from "./telemetry";
+import {
+  isServerFault,
+  reportServerErrorResponse,
+} from "./telemetry/telemetry";
 import type { BackgroundEnv } from "./workflows/runtime";
 
 export { UserVault } from "./backend";
 export { FileReads } from "./files/fileReads";
 export { LinkFetcher, MediaRenderer } from "./media/mediaRenderer";
-export { ObjectDeletionGate } from "./objectDeletionGate";
+export { ObjectDeletionGate } from "./deletionGate/objectDeletionGate";
 export { CoreOps } from "./ops/entrypoint";
 export {
   CardProcessingWorkflow,

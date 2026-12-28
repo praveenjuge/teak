@@ -7,7 +7,7 @@ import { FILES_CACHE_MAX_AGE_SECONDS } from "@teak/shared/files/storage";
 import { FILES_PREPARED_PATH } from "@teak/shared/text/preparedText";
 import { Effect } from "effect";
 import { fromPromise, runEntryPoint } from "../boundary/entry";
-import { gatedEnv } from "../deletionGate";
+import { gatedEnv } from "../deletionGate/deletionGate";
 import { handleImageRequest } from "../images/imageTransform";
 import type { CoreEnv, Env } from "../index";
 import { preparedTextOf } from "../preparedText/read";

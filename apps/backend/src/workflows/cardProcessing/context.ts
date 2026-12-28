@@ -8,7 +8,7 @@ import {
 import { Data, Effect } from "effect";
 import { type AiGateReader, createAiGateReader } from "../../ai/aiGate";
 import type { Doc, Id } from "../../backend/documents/model";
-import { createDohResolver } from "../../dns";
+import { createDohResolver } from "../../http/dns";
 import {
   createContainerPinnedFetch,
   createContainerStreamingFetch,

@@ -1,6 +1,6 @@
 import type { D1Client } from "@effect/sql-d1";
 import type { SqliteClient } from "@effect/sql-sqlite-do";
-import type { ObjectGates } from "../../deletionGate";
+import type { ObjectGates } from "../../deletionGate/deletionGate";
 import type { JwtClaims } from "../auth/jwksCache";
 import type { CoreOps } from "../background/core";
 import type { VaultReadCache } from "../search/readCache";

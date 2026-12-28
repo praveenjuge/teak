@@ -1,7 +1,7 @@
 import { Context, Data, Effect, Layer } from "effect";
 import { tryCall } from "../boundary/call";
 import { errorMessage } from "../errors";
-import { OpFailure } from "../opFailure";
+import { OpFailure } from "../ops/opFailure";
 import type { FilesAiGenerationFacts } from "../protocol";
 import {
   type AiGatewayEnv,

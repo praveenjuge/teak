@@ -23,8 +23,8 @@ import {
   fetcherJob,
   type LinkFetcherEnv,
 } from "../media/linkFetcher";
-import type { InvalidOpInput } from "../opFailure";
-import { ObjectKey, opInput, type RawOpParams } from "../opParams";
+import type { InvalidOpInput } from "../ops/opFailure";
+import { ObjectKey, opInput, type RawOpParams } from "../ops/opParams";
 import {
   FILES_LINK_PAGE_MAX_URL_LENGTH,
   type FilesArticleImage,

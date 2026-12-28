@@ -6,7 +6,7 @@ import { isValidObjectKey } from "@teak/shared/files/storage";
 import { Effect, Stream } from "effect";
 import { Inflate } from "fflate";
 import { tryCall } from "../boundary/call";
-import { InvalidOpInput, OpFailure } from "../opFailure";
+import { InvalidOpInput, OpFailure } from "../ops/opFailure";
 import { R2ReadFailed } from "../services/filesBucket";
 import { isSafeArchivePath } from "../workflows/import/validate";
 import { R2WriteFailed } from "./objectOps";

@@ -3,7 +3,7 @@ import { it } from "@teak/shared/testing/effectTest";
 import { Effect } from "effect";
 import { provideAi } from "../ai/aiEffect";
 import type { CoreEnv } from "../index";
-import { OpFailure } from "../opFailure";
+import { OpFailure } from "../ops/opFailure";
 import { MAX_IMAGE_OCR_CHARS } from "../protocol";
 import { failed, failureText } from "../test/effects";
 import { imageText, parseImageMetadata, parseImageText } from "./imageMetadata";

@@ -1,6 +1,6 @@
 import { Effect } from "effect";
-import type { FilesOp } from "../ops";
-import { type FilesOpsEnv, type OpReportFailed, opRun } from "../ops";
+import type { FilesOp } from "../ops/ops";
+import { type FilesOpsEnv, type OpReportFailed, opRun } from "../ops/ops";
 import {
   type FilesAiGenerationFacts,
   type FilesErrorCode,

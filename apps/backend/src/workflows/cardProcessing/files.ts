@@ -5,7 +5,7 @@ import type {
 import { filesCardKeyPrefix } from "@teak/shared/files/storage";
 import { Data, Effect } from "effect";
 import { errorMessage } from "../../errors";
-import { InvalidOpInput } from "../../opFailure";
+import { InvalidOpInput } from "../../ops/opFailure";
 import {
   type ExtractedDocumentText,
   extractDocumentFileText,

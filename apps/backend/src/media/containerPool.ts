@@ -1,6 +1,6 @@
 import { Clock, Data, Effect, Random } from "effect";
 import { tryCall } from "../boundary/call";
-import { OpFailure } from "../opFailure";
+import { OpFailure } from "../ops/opFailure";
 import {
   CONTAINER_READY_TIMEOUT_MS,
   INSTANCE_BUSY_STATUS,

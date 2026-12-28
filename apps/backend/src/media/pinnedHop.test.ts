@@ -1,7 +1,7 @@
 import { SsrfError } from "@teak/shared/files/ssrf";
 import { describe, expect, it } from "@teak/shared/testing/effectTest";
 import { Effect } from "effect";
-import { createDohResolver } from "../dns";
+import { createDohResolver } from "../http/dns";
 import { safeFetchEffect } from "../http/safeFetch";
 import { createContainerNetwork } from "../test/cardProcessingKit";
 import { dohServer } from "../test/dohServer";

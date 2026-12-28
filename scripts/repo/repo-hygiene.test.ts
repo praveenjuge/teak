@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import bunfig from "../../bunfig.toml";
 import { workspaceDirectories } from "./workspaces";
@@ -162,5 +162,15 @@ describe("repo hygiene", () => {
     const used = new Set(dependencies().map(({ name }) => name));
     const unused = Object.keys(rootCatalog()).filter((name) => !used.has(name));
     expect(unused).toEqual([]);
+  });
+
+  // A file for one job goes in that job's folder. These serve the Worker as a
+  // whole, or are named by a Dockerfile or a workflow.
+  test("the backend's source has no loose files", () => {
+    const source = join(ROOT, "apps/backend/src");
+    const loose = readdirSync(source).filter(
+      (name) => name.endsWith(".ts") && !name.endsWith(".test.ts")
+    );
+    expect(loose.sort()).toEqual(["errors.ts", "index.ts", "userAgent.ts"]);
   });
 });

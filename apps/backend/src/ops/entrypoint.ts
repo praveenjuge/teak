@@ -1,7 +1,7 @@
 import { WorkerEntrypoint } from "cloudflare:workers";
-import { gatedEnv } from "../deletionGate";
+import { gatedEnv } from "../deletionGate/deletionGate";
 import type { Env } from "../index";
-import { type FilesOpParams, type FilesOpResult, runOp } from "../ops";
+import { type FilesOpParams, type FilesOpResult, runOp } from "./ops";
 import type { FilesAiUsageAttribution } from "../protocol";
 import { readText, settings } from "../services/config";
 import { takeIsolateStart } from "../startup/isolate";

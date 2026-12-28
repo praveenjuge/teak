@@ -2,7 +2,7 @@ import { FILES_UPLOAD_MAX_BYTES } from "@teak/shared/files/storage";
 import { Effect, Fiber, Result } from "effect";
 import type { AppUrlEnv } from "../backend/reads/appUrl";
 import { madeCardFields } from "../backend/uploads/owner";
-import { ObjectWriteBlockedError } from "../deletionGate";
+import { ObjectWriteBlockedError } from "../deletionGate/deletionGate";
 import { errorMessage } from "../errors";
 import {
   type FilesErrorCode,

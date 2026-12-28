@@ -1,13 +1,13 @@
 import { describe, expect, test } from "bun:test";
 import { it, runTest } from "@teak/shared/testing/effectTest";
 import { Effect } from "effect";
-import type { DnsAnswer, DnsLookup } from "./dns";
+import type { DnsAnswer, DnsLookup } from "../http/dns";
 import { checkLink } from "./linkCheck";
-import { createContainerPinnedFetch } from "./media/pinnedHop";
+import { createContainerPinnedFetch } from "../media/pinnedHop";
 import type { FilesOpsEnv } from "./ops";
-import type { FilesLinkCheckResult } from "./protocol";
-import { createContainerNetwork } from "./test/cardProcessingKit";
-import { runOp } from "./test/opsHarness";
+import type { FilesLinkCheckResult } from "../protocol";
+import { createContainerNetwork } from "../test/cardProcessingKit";
+import { runOp } from "../test/opsHarness";
 
 const PUBLIC = "93.184.216.34";
 

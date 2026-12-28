@@ -1,8 +1,8 @@
 import { deflateSync } from "node:zlib";
 import { Cause, Effect, Semaphore } from "effect";
 import { tryCall } from "../boundary/call";
-import type { ObjectGates } from "../deletionGate";
-import { ObjectDeletionGate } from "../objectDeletionGate";
+import type { ObjectGates } from "../deletionGate/deletionGate";
+import { ObjectDeletionGate } from "../deletionGate/objectDeletionGate";
 
 const pngChunk = (type: string, data: Uint8Array): Uint8Array => {
   const out = new Uint8Array(12 + data.length);

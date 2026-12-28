@@ -7,7 +7,7 @@ import { consumeMessages, QueueVerdict } from "../boundary/queue";
 import { errorMessage } from "../errors";
 import { MAX_DISPATCH_DELETE_KEYS } from "../protocol";
 import { Queues } from "../services/queues";
-import { reportBackgroundError } from "../telemetry";
+import { reportBackgroundError } from "../telemetry/telemetry";
 import {
   type FilesOpRunner,
   filesOp,

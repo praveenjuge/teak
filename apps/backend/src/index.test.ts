@@ -10,7 +10,7 @@ import {
   runTest,
 } from "@teak/shared/testing/effectTest";
 import { Effect } from "effect";
-import { freezeObject, gatedEnv } from "./deletionGate";
+import { freezeObject, gatedEnv } from "./deletionGate/deletionGate";
 import worker, { type Env, FileReads } from "./index";
 import {
   buildImageSigningPayload,

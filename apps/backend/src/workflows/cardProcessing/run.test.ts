@@ -1,7 +1,7 @@
 import { describe, expect, it } from "@teak/shared/testing/effectTest";
 import { Deferred, Effect, Fiber } from "effect";
 import { SCRAPE_ELEMENTS } from "../../linkPreview/selectors";
-import type { FilesOp } from "../../ops";
+import type { FilesOp } from "../../ops/ops";
 import { buildSelectorResultsFromHtml } from "../../protocol";
 import {
   CARD_ID,

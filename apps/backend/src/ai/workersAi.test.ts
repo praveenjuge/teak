@@ -1,7 +1,7 @@
 import { describe, expect } from "bun:test";
 import { it } from "@teak/shared/testing/effectTest";
 import { Effect } from "effect";
-import { OpFailure } from "../opFailure";
+import { OpFailure } from "../ops/opFailure";
 import { failed } from "../test/effects";
 import { aiCall, provideAi } from "./aiEffect";
 import type { WorkersAiRunOptions } from "./aiGateway";

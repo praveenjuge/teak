@@ -1,7 +1,7 @@
 import type { DnsResolver } from "@teak/shared/files/ssrf";
 import { Data, Effect, Result, Schema } from "effect";
 import { HttpClient } from "effect/http";
-import { discardBody, vendorHttpClient } from "./http/safeHttpClient";
+import { discardBody, vendorHttpClient } from "./safeHttpClient";
 
 // A Worker's own `fetch` cannot pin a connection to an address, so names are
 // resolved over DNS-over-HTTPS and the link fetcher connects to the result.

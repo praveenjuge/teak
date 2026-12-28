@@ -4,8 +4,13 @@ import {
   FETCHER_PATH,
   type FetcherRequest,
 } from "../../fetcher/src/protocol";
-import type { InvalidOpInput } from "../opFailure";
-import { boundedText, ObjectKey, opInput, type RawOpParams } from "../opParams";
+import type { InvalidOpInput } from "../ops/opFailure";
+import {
+  boundedText,
+  ObjectKey,
+  opInput,
+  type RawOpParams,
+} from "../ops/opParams";
 import {
   FILES_REMOTE_ASSET_MAX_BYTES,
   FILES_REMOTE_ASSET_MAX_URL_LENGTH,

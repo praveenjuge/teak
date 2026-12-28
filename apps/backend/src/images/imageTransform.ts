@@ -7,7 +7,7 @@ import {
   requestedImageWidth,
 } from "@teak/shared/files/images";
 import { Data, Effect } from "effect";
-import { objectIsFrozen } from "../deletionGate";
+import { objectIsFrozen } from "../deletionGate/deletionGate";
 import type { CoreEnv as Env } from "../index";
 import {
   buildImageSigningPayload,

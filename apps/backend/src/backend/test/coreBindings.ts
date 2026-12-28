@@ -4,7 +4,7 @@ import type { WorkflowName } from "../../protocol";
 import type { QuickCardRun } from "../../workflows/dispatch";
 
 // The Worker's own bindings the backend's background work reaches
-// (src/coreBackground.ts): the three Workflows, the object-deletion queue, and PostHog over `fetch`. Each records what it was handed.
+// (src/ops/coreBackground.ts): the three Workflows, the object-deletion queue, and PostHog over `fetch`. Each records what it was handed.
 
 export interface FakeRun {
   id: string;

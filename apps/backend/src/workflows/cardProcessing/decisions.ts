@@ -5,8 +5,8 @@ import {
 import { Cause, Duration, Effect } from "effect";
 import { AiUsage, withAiUsage } from "../../ai/aiUsage";
 import { errorMessage } from "../../errors";
-import { InvalidOpInput } from "../../opFailure";
-import type { FilesOp, FilesOpParams } from "../../ops";
+import { InvalidOpInput } from "../../ops/opFailure";
+import type { FilesOp, FilesOpParams } from "../../ops/ops";
 import { call, causeOf } from "../step";
 import {
   observeAiGeneration,

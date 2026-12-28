@@ -1,7 +1,7 @@
 import { Effect } from "effect";
 import type { InboundAnswer } from "../email/ingest";
 import { serveInboundAttachment, serveInboundEmail } from "../email/serve";
-import { noteCaller } from "../requestTiming";
+import { noteCaller } from "../telemetry/requestTiming";
 import { createApp } from "./app";
 import { type EdgeHandoff, handOff } from "./auth/edgeHandoff";
 import {

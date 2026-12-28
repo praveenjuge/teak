@@ -3,7 +3,7 @@ import { Effect } from "effect";
 import type { CoreEnv as Env } from "../index";
 import type { ContainerError } from "../media/containerPool";
 import { MediaStoreFailed } from "../media/mediaJobs";
-import { OpFailure } from "../opFailure";
+import { OpFailure } from "../ops/opFailure";
 import {
   FILES_PROCESSOR_VERSION,
   type FilesFinalizeImageParams,
