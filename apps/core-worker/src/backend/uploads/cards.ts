@@ -23,7 +23,7 @@ import type { V1Write, V1WriteCall } from "../cards/v1/writes";
 import { V1Error } from "../reads/v1/envelope";
 import { appError, refuse } from "../writes/context";
 import { spendLimit } from "../writes/rateLimits";
-import { finalizeUpload } from "./finalize";
+import { finalizeUpload, type OnCardMade } from "./finalize";
 import { mintPendingUpload, pendingUploadRegistered } from "./mint";
 import { madeCardFields, v1Background } from "./owner";
 import { uploadCardPlan } from "./pendingCards";
@@ -142,21 +142,26 @@ const createPageSnapshotUpload: V1Write = Effect.fn(
  */
 export const createUploadedCardForV1 = (
   call: V1WriteCall,
-  payload: CreateFileCardPayload
+  payload: CreateFileCardPayload,
+  onMade: OnCardMade
 ) =>
-  finalizeUpload(v1Background(call), {
-    additionalMetadata: payload.fileFacts,
-    cardType: payload.cardType,
-    content: payload.content,
-    fileEtag: payload.fileEtag,
-    fileKey: payload.fileKey,
-    fileName: payload.fileName,
-    fileSize: payload.fileSize,
-    fileType: payload.mimeType,
-    notes: payload.notes === null ? undefined : payload.notes,
-    source: call.cardSource,
-    tags: payload.tags,
-  }).pipe(Effect.map((uploaded) => uploaded.cardId));
+  finalizeUpload(
+    v1Background(call),
+    {
+      additionalMetadata: payload.fileFacts,
+      cardType: payload.cardType,
+      content: payload.content,
+      fileEtag: payload.fileEtag,
+      fileKey: payload.fileKey,
+      fileName: payload.fileName,
+      fileSize: payload.fileSize,
+      fileType: payload.mimeType,
+      notes: payload.notes === null ? undefined : payload.notes,
+      source: call.cardSource,
+      tags: payload.tags,
+    },
+    onMade
+  ).pipe(Effect.map((uploaded) => uploaded.cardId));
 
 export const UPLOAD_CARD_V1_WRITES: Partial<
   Record<PublicApiOperationId, V1Write>

@@ -1,20 +1,25 @@
 import { API_IDEMPOTENCY_KEY_TTL_MS } from "@teak/shared/constants";
 import { Clock, Effect, Schema } from "effect";
-import { randomUuid, sha256Hex } from "../../../services/crypto";
-import {
-  asGlobalFailure,
-  type GlobalDatabaseFailed,
-} from "../../../services/globalDatabase";
-import type { GlobalDb } from "../../reads/context";
+import { sha256Hex } from "../../../services/crypto";
+import { asGlobalFailure } from "../../../services/globalDatabase";
+import type { GlobalDb, VaultDb } from "../../reads/context";
 import type { V1Answer } from "../../reads/v1/envelope";
-import { newDocumentId } from "../../writes/store";
+import { addMeta, readMeta, writeMeta } from "../../vault/meta";
+import { vaultRun } from "../../vault/vaultSql";
+import type { WriteContext } from "../../writes/context";
+import {
+  type PrepareContext,
+  vaultWrite,
+  type WriteStores,
+} from "../../writes/run";
 import { parseOptionalString } from "./payloads";
 
-// `Idempotency-Key` on POST /v1/cards and /v1/cards/bulk
-// (`publicApi/http/idempotency.ts` and `idempotency.ts`), in D1
-// `api_idempotency_keys`: a repeat of a finished request replays its answer,
-// one still running answers 409 IN_PROGRESS, a key reused for another request
-// answers 409 CONFLICT, and a failure before the write commits frees the key.
+// `Idempotency-Key` on POST /v1/cards and /v1/cards/bulk. A key is kept in
+// the vault (`vault_meta`) by the transaction that saves its cards, so the two
+// are there together or not at all: a repeat of a finished request replays its
+// answer, and a request that saved nothing leaves its key free. One still
+// running answers 409 IN_PROGRESS, and a key reused for another request
+// answers 409 CONFLICT.
 
 /** The paths keys were first stored under; they never change. */
 const IDEMPOTENCY_NAMESPACES = {
@@ -24,11 +29,82 @@ const IDEMPOTENCY_NAMESPACES = {
 
 export type IdempotentOperation = keyof typeof IDEMPOTENCY_NAMESPACES;
 
-const IDEMPOTENCY_PENDING_LEASE_MS = 10 * 60 * 1000;
+type Vault = Pick<VaultDb, "sql">;
 
-const KeyRow = Schema.Struct({
-  expires_at: Schema.Number,
-  id: Schema.String,
+const KEY_PREFIX = "idempotency:";
+/** The first key past every one with the prefix (";" follows ":"). */
+const KEY_PREFIX_END = "idempotency;";
+/** When this vault first kept a key itself; until then D1 had them all. */
+const SINCE_KEY = "idempotency_since";
+
+const Kept = Schema.fromJsonString(
+  Schema.Struct({
+    /** The answer sent; none if the request ended before it was worded. */
+    answer: Schema.optional(Schema.Unknown),
+    expiresAt: Schema.Number,
+    /** What the write did, from which the answer can be worded again. */
+    outcome: Schema.Unknown,
+    path: Schema.String,
+    requestHash: Schema.String,
+  })
+);
+type Kept = typeof Kept.Type;
+const decodeKept = Schema.decodeUnknownEffect(Kept);
+
+const readKept = Effect.fnUntraced(function* (vault: Vault, key: string) {
+  const text = yield* readMeta(vault, key);
+  return text === undefined ? null : yield* Effect.orDie(decodeKept(text));
+});
+
+/** Expired keys go; `vault_meta` holds them with the vault's other facts. */
+export const dropExpiredKeys = (vault: Vault, now: number) =>
+  Effect.asVoid(
+    vaultRun(
+      vault.sql`DELETE FROM vault_meta WHERE key >= ${KEY_PREFIX} AND key < ${KEY_PREFIX_END} AND json_extract(value, '$.expiresAt') <= ${now}`
+    )
+  );
+
+/** Every key goes, with the account whose cards their answers hold. */
+export const forgetKeys = (vault: Vault) =>
+  Effect.asVoid(
+    vaultRun(
+      vault.sql`DELETE FROM vault_meta WHERE key >= ${KEY_PREFIX} AND key < ${KEY_PREFIX_END}`
+    )
+  );
+
+/**
+ * The keyed requests each vault is running, by key, with what they ask. In
+ * memory, as the work itself is: a vault that restarts forgets both.
+ */
+const running = new WeakMap<Vault, Map<string, string>>();
+
+const runningIn = (vault: Vault) => {
+  let requests = running.get(vault);
+  if (!requests) {
+    requests = new Map();
+    running.set(vault, requests);
+  }
+  return requests;
+};
+
+const CONFLICT: V1Answer = {
+  status: 409,
+  body: {
+    code: "CONFLICT",
+    error: "Idempotency-Key was already used with a different request",
+  },
+};
+
+const IN_PROGRESS: V1Answer = {
+  status: 409,
+  body: {
+    code: "IN_PROGRESS",
+    error: "Idempotency-Key is already being processed; retry shortly",
+  },
+  headers: { "Retry-After": "1" },
+};
+
+const GlobalKeyRow = Schema.Struct({
   method: Schema.String,
   path: Schema.String,
   request_hash: Schema.String,
@@ -36,174 +112,143 @@ const KeyRow = Schema.Struct({
   response_status: Schema.Number,
   state: Schema.Literals(["pending", "completed"]),
 });
-const decodeKeyRows = Schema.decodeUnknownEffect(Schema.Array(KeyRow));
-
-const bodyText = (value: unknown) => JSON.stringify(value ?? null);
-
-interface Reservation {
-  keyHash: string;
-  leaseToken: string;
-  requestHash: string;
-}
-
-const conflict = (status: 409, code: string, error: string, retry = false) => ({
-  status,
-  body: { code, error },
-  ...(retry ? { headers: { "Retry-After": "1" } } : {}),
-});
-
-const recordFor = ({ sql }: GlobalDb, userId: string, keyHash: string) =>
-  asGlobalFailure(
-    sql`SELECT * FROM api_idempotency_keys WHERE user_id = ${userId} AND key_hash = ${keyHash} LIMIT 1`.pipe(
-      Effect.flatMap(decodeKeyRows),
-      Effect.map((rows) => rows[0])
-    )
-  );
-
-const begin = Effect.fn("idempotency.begin")(function* (
-  db: GlobalDb,
-  args: { keyHash: string; path: string; requestHash: string; userId: string }
-) {
-  const now = yield* Clock.currentTimeMillis;
-  const existing = yield* recordFor(db, args.userId, args.keyHash);
-  if (existing && existing.expires_at > now) {
-    if (
-      existing.method !== "POST" ||
-      existing.path !== args.path ||
-      existing.request_hash !== args.requestHash
-    ) {
-      return conflict(
-        409,
-        "CONFLICT",
-        "Idempotency-Key was already used with a different request"
-      ) as Reservation | V1Answer;
-    }
-    if (existing.state === "completed") {
-      return { status: existing.response_status, body: existing.response_body };
-    }
-    return conflict(
-      409,
-      "IN_PROGRESS",
-      "Idempotency-Key is already being processed; retry shortly",
-      true
-    );
-  }
-  const leaseToken = yield* randomUuid;
-  const pending = {
-    method: "POST",
-    path: args.path,
-    request_hash: args.requestHash,
-    state: "pending",
-    lease_token: leaseToken,
-    response_status: 0,
-    response_body: bodyText(null),
-    expires_at:
-      now + Math.min(API_IDEMPOTENCY_KEY_TTL_MS, IDEMPOTENCY_PENDING_LEASE_MS),
-    updated_at: now,
-  };
-  const { sql } = db;
-  const claimed = yield* asGlobalFailure(
-    existing
-      ? sql`UPDATE api_idempotency_keys SET ${sql.update(pending)} WHERE id = ${existing.id} AND expires_at <= ${now} RETURNING id`
-      : sql`INSERT INTO api_idempotency_keys ${sql.insert({
-          ...pending,
-          id: newDocumentId(),
-          creation_time: now,
-          user_id: args.userId,
-          key_hash: args.keyHash,
-          created_at: now,
-        })} ON CONFLICT DO NOTHING RETURNING id`
-  );
-  if (claimed.length === 0) {
-    return conflict(
-      409,
-      "IN_PROGRESS",
-      "Idempotency-Key is already being processed; retry shortly",
-      true
-    );
-  }
-  return { keyHash: args.keyHash, leaseToken, requestHash: args.requestHash };
-});
-
-const holdsLease = (
-  { sql }: GlobalDb,
-  userId: string,
-  reservation: Reservation
-) =>
-  sql`user_id = ${userId} AND key_hash = ${reservation.keyHash} AND request_hash = ${reservation.requestHash} AND state = 'pending' AND lease_token = ${reservation.leaseToken}`;
+const decodeGlobalRows = Schema.decodeUnknownEffect(Schema.Array(GlobalKeyRow));
 
 /**
- * Runs a write under the request's `Idempotency-Key`, when it has one. `run`
- * answers the request's body and calls `committed` once its write is in; a
- * failure before that frees the key for a retry, one after it keeps the key,
- * so a retry can't save the card twice.
+ * The answer to a key D1 `api_idempotency_keys` still holds. Keys were kept
+ * there before vaults kept their own, and count until they expire.
  */
-export const idempotently = <A, E>(
-  db: GlobalDb,
-  args: {
+const answerFromD1 = Effect.fn("idempotency.fromD1")(function* (
+  { sql }: GlobalDb,
+  request: { keyHash: string; path: string; requestHash: string },
+  prepare: PrepareContext
+) {
+  const [row] = yield* asGlobalFailure(
+    sql`SELECT * FROM api_idempotency_keys WHERE user_id = ${prepare.teakUserId} AND key_hash = ${request.keyHash} AND expires_at > ${prepare.now} LIMIT 1`.pipe(
+      Effect.flatMap(decodeGlobalRows)
+    )
+  );
+  if (!row) {
+    return null;
+  }
+  if (
+    row.method !== "POST" ||
+    row.path !== request.path ||
+    row.request_hash !== request.requestHash
+  ) {
+    return CONFLICT;
+  }
+  return row.state === "completed"
+    ? { status: row.response_status, body: row.response_body }
+    : IN_PROGRESS;
+});
+
+/** Whether D1 may hold a key from before this vault kept its own. */
+const mayBeInD1 = Effect.fnUntraced(function* (vault: Vault, now: number) {
+  const since = yield* readMeta(vault, SINCE_KEY);
+  return (
+    since === undefined || now < Number(since) + API_IDEMPOTENCY_KEY_TTL_MS
+  );
+});
+
+/** Keeps the request's key with what its write did, in that transaction. */
+export type KeepKey<Outcome> = (
+  ctx: WriteContext,
+  outcome: Outcome
+) => Effect.Effect<void>;
+
+/**
+ * Runs a write under the request's `Idempotency-Key`, when it has one. `work`
+ * calls `keep` in the transaction that saves its cards, and `answer` words
+ * what it did; a retry after an answer that never went out words it again.
+ */
+export const idempotently = <Outcome, E, E2>(
+  request: {
     idempotencyKey: string | null;
     operation: IdempotentOperation;
+    prepare: PrepareContext;
     requestBody: unknown;
-    userId: string;
+    stores: WriteStores;
   },
-  run: (committed: () => void) => Effect.Effect<A, E>
-): Effect.Effect<V1Answer, E | GlobalDatabaseFailed> =>
+  work: (keep: KeepKey<Outcome>) => Effect.Effect<Outcome, E>,
+  answer: (outcome: Outcome) => Effect.Effect<unknown, E2>
+) =>
   Effect.gen(function* () {
-    const key = parseOptionalString(args.idempotencyKey);
-    if (!key) {
-      const body: unknown = yield* run(() => undefined);
-      return { status: 200, body };
+    const { prepare, stores } = request;
+    const { vault } = stores;
+    const idempotencyKey = parseOptionalString(request.idempotencyKey);
+    if (!idempotencyKey) {
+      const outcome = yield* work(() => Effect.void);
+      return { status: 200, body: yield* answer(outcome) } as V1Answer;
     }
-    const path = IDEMPOTENCY_NAMESPACES[args.operation];
+    const path = IDEMPOTENCY_NAMESPACES[request.operation];
     const [keyHash, requestHash] = yield* Effect.all([
-      sha256Hex(`${args.userId}:${key}`),
+      sha256Hex(`${prepare.teakUserId}:${idempotencyKey}`),
       sha256Hex(
-        JSON.stringify({ body: args.requestBody, method: "POST", path })
+        JSON.stringify({ body: request.requestBody, method: "POST", path })
       ),
     ]);
-    const reservation = yield* begin(db, {
-      keyHash,
-      path,
-      requestHash,
-      userId: args.userId,
+    const key = `${KEY_PREFIX}${keyHash}`;
+    const kept = (outcome: Outcome, now: number, body?: unknown) =>
+      JSON.stringify({
+        ...(body === undefined ? {} : { answer: body }),
+        expiresAt: now + API_IDEMPOTENCY_KEY_TTL_MS,
+        outcome,
+        path,
+        requestHash,
+      } satisfies Kept);
+    const keep: KeepKey<Outcome> = Effect.fnUntraced(function* (ctx, outcome) {
+      yield* addMeta(ctx.vault, SINCE_KEY, String(ctx.now));
+      yield* writeMeta(ctx.vault, key, kept(outcome, ctx.now));
     });
-    if (!("leaseToken" in reservation)) {
-      return reservation;
-    }
-    let committed = false;
-    const body: unknown = yield* run(() => {
-      committed = true;
-    }).pipe(
-      Effect.onError(() =>
-        committed
-          ? Effect.void
-          : asGlobalFailure(
-              db.sql`DELETE FROM api_idempotency_keys WHERE ${holdsLease(db, args.userId, reservation)}`
-            ).pipe(
-              Effect.catch((release) =>
-                Effect.logError("[idempotency] Release failed", {
-                  error: release.cause,
-                })
-              )
-            )
-      )
+
+    const run = Effect.gen(function* () {
+      const now = yield* Clock.currentTimeMillis;
+      const known = yield* readKept(vault, key);
+      if (known && known.expiresAt > now) {
+        if (known.path !== path || known.requestHash !== requestHash) {
+          return CONFLICT;
+        }
+        return {
+          status: 200,
+          body: known.answer ?? (yield* answer(known.outcome as Outcome)),
+        };
+      }
+      if (yield* mayBeInD1(vault, now)) {
+        const old = yield* answerFromD1(
+          prepare.global,
+          { keyHash, path, requestHash },
+          { ...prepare, now }
+        );
+        if (old) {
+          return old;
+        }
+      }
+      const outcome = yield* work(keep);
+      const saved = yield* readKept(vault, key);
+      if (!saved || saved.expiresAt <= now) {
+        // The cards were there already, so no transaction of its own made them.
+        yield* vaultWrite(stores, prepare, (ctx) => keep(ctx, outcome));
+      }
+      const body = yield* answer(outcome);
+      // An update, so a key that has gone with its account stays gone.
+      yield* vaultRun(
+        vault.sql`UPDATE vault_meta SET value = ${kept(outcome, now, body)} WHERE key = ${key}`
+      );
+      return { status: 200, body };
+    });
+
+    return yield* Effect.suspend(
+      (): Effect.Effect<V1Answer, Effect.Error<typeof run>> => {
+        const requests = runningIn(vault);
+        const other = requests.get(key);
+        if (other !== undefined) {
+          return Effect.succeed(other === requestHash ? IN_PROGRESS : CONFLICT);
+        }
+        requests.set(key, requestHash);
+        return run.pipe(
+          Effect.ensuring(Effect.sync(() => requests.delete(key)))
+        );
+      }
     );
-    const now = yield* Clock.currentTimeMillis;
-    yield* asGlobalFailure(
-      db.sql`UPDATE api_idempotency_keys SET ${db.sql.update({
-        state: "completed",
-        lease_token: null,
-        response_status: 200,
-        response_body: bodyText(body),
-        expires_at: now + API_IDEMPOTENCY_KEY_TTL_MS,
-        updated_at: now,
-      })} WHERE ${holdsLease(db, args.userId, reservation)}`
-    ).pipe(
-      Effect.catch((failed) =>
-        Effect.logError("[idempotency] Completion failed", {
-          error: failed.cause,
-        })
-      )
-    );
-    return { status: 200, body };
   }).pipe(Effect.withSpan("idempotently"));
