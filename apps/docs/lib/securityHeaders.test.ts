@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
-  preloadRules,
+  pageRules,
   SITE_HEADERS,
   sharedPreloads,
   withSiteHeaders,
@@ -83,13 +83,25 @@ describe("Early Hints preloads", () => {
   });
 
   test("groups them by top-level section, under Cloudflare's rule limit", () => {
-    const rules = preloadRules([
+    const rules = pageRules([
       { path: "/", html: page("/_astro/home.css") },
       { path: "/docs/a", html: page("/_astro/a.css") },
       { path: "/docs/b", html: page("/_astro/b.css") },
     ]);
     expect(rules.map((rule) => rule.path)).toEqual(["/", "/docs*"]);
-    expect(rules[1]?.lines[0]).toContain("</_astro/base.css>");
-    expect(rules[1]?.lines[0]).not.toContain("a.css");
+    expect(rules[1]?.lines[1]).toContain("</_astro/base.css>");
+    expect(rules[1]?.lines[1]).not.toContain("a.css");
+  });
+
+  test("keeps a page's HTML and Markdown apart in caches", () => {
+    const rules = pageRules([
+      { path: "/", html: "" },
+      { path: "/pricing", html: "" },
+      { path: "/app", html: "" },
+    ]);
+    expect(rules).toEqual([
+      { path: "/", lines: ["Vary: Accept"] },
+      { path: "/pricing*", lines: ["Vary: Accept"] },
+    ]);
   });
 });

@@ -51,23 +51,30 @@ export interface Rule {
 
 /**
  * One `Link` rule per top-level section (`/docs*`, `/blog*`) and one for the
- * home page, each with the preloads that section's pages share. A rule per
- * page would pass Cloudflare's limit of 100 rules.
+ * home page, each with the preloads that section's pages share, and with
+ * `Vary: Accept`, because a page asked for as Markdown answers with its
+ * Markdown twin (apps/web/src/server/site). A rule per page would pass
+ * Cloudflare's limit of 100 rules.
  */
-export function preloadRules(pages: { html: string; path: string }[]): Rule[] {
+export function pageRules(pages: { html: string; path: string }[]): Rule[] {
   const sections = new Map<string, string[]>();
   for (const { html, path: page } of pages) {
+    // public/app only stands in for the app, which has its own headers.
+    if (page.split("/")[1] === "app") {
+      continue;
+    }
     const section = page === "/" ? "/" : `/${page.split("/")[1]}*`;
     sections.set(section, [...(sections.get(section) ?? []), html]);
   }
-  return [...sections]
-    .map(([section, htmls]) => ({
-      path: section,
-      lines: [sharedPreloads(htmls)].flatMap((links) =>
+  return [...sections].map(([section, htmls]) => ({
+    path: section,
+    lines: [
+      "Vary: Accept",
+      ...[sharedPreloads(htmls)].flatMap((links) =>
         links.length > 0 ? [`Link: ${links.join(", ")}`] : []
       ),
-    }))
-    .filter((rule) => rule.lines.length > 0);
+    ],
+  }));
 }
 
 function parseRules(file: string): Rule[] {
@@ -88,7 +95,7 @@ function parseRules(file: string): Rule[] {
 // Cloudflare joins a header that several matching rules set with a comma, and
 // `*, *` is not a valid CORS value. A narrower rule that repeats one of these
 // headers with the same value is redundant under `/*`, so drop the repeat.
-export function withSiteHeaders(file: string, preloads: Rule[] = []): string {
+export function withSiteHeaders(file: string, pages: Rule[] = []): string {
   const site = new Set(
     Object.entries(SITE_HEADERS).map(
       ([name, value]) => `${name.toLowerCase()}: ${value}`
@@ -110,7 +117,7 @@ export function withSiteHeaders(file: string, preloads: Rule[] = []): string {
     path: "/.well-known/openai-apps-challenge",
     lines: ["Content-Type: text/plain; charset=utf-8"],
   });
-  rules.push(...preloads, {
+  rules.push(...pages, {
     path: "/*",
     lines: Object.entries(SITE_HEADERS).map(
       ([name, value]) => `${name}: ${value}`
@@ -131,14 +138,14 @@ export async function writeSiteHeaders(dist: string): Promise<void> {
       path: `/${name.replace(/(^|\/)index\.html$/, "").replace(/\.html$/, "")}`,
     }))
   );
-  const preloads = preloadRules(pages);
+  const sections = pageRules(pages);
   const file = path.join(dist, "_headers");
   await writeFile(
     file,
-    withSiteHeaders(await readFile(file, "utf8"), preloads)
+    withSiteHeaders(await readFile(file, "utf8"), sections)
   );
   console.log(
-    `Added the site-wide headers and ${preloads.length} Early Hints rules to dist/_headers`
+    `Added the site-wide headers and ${sections.length} page rules to dist/_headers`
   );
 }
 
