@@ -519,6 +519,36 @@ describe("card processing", () => {
       })
   );
 
+  it.live("a metadata-only run takes a screenshot the link never got", () =>
+    Effect.gen(function* () {
+      const card = makeCard({
+        content: "https://example.com/article",
+        metadata: { linkPreview: { status: "success", title: "Kept" } },
+        processingStatus: {
+          categorize: { status: "completed" },
+          classify: { confidence: 0.9, status: "completed" },
+          metadata: { status: "pending" },
+          renderables: { status: "completed" },
+        },
+        type: "link",
+        url: "https://example.com/article",
+      });
+      const { ops, run } = setup(
+        card,
+        {
+          "capture-screenshot": { data: { height: 900, width: 1440 } },
+          "fetch-link-page": yield* linkPage(),
+          "generate-link-metadata": textMetadataAnswer(["article"]),
+        },
+        { metadataOnly: true }
+      );
+
+      yield* Effect.promise(() => run());
+
+      expect(ops.opsCalled()).toContain("capture-screenshot");
+    })
+  );
+
   const imageRun = (size?: { height: number; width: number }) =>
     setup(
       makeCard({

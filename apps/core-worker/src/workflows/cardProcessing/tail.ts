@@ -10,9 +10,9 @@ import { readLinkImageText } from "./linkText";
 import { findPodcastEpisode, transcribeFoundEpisode } from "./podcast";
 import { captureScreenshotStep, SCREENSHOT_STEP } from "./screenshot";
 
-// The stages that follow a card's AI metadata, shared by card processing and
-// the AI backfill, which runs them again once metadata it had to wait
-// for has come. Step names are durable history: never rename one.
+// The stages that follow a card's AI metadata, shared by a full run and the
+// AI backfill's metadata-only one, which runs them once metadata it had to
+// wait for has come. Step names are durable history: never rename one.
 
 const PODCAST_STEP = exponentialStep(2, 60_000, "15 minutes");
 const LINK_TEXT_STEP = exponentialStep(3, 30_000, "5 minutes");

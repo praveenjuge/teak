@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it } from "@teak/effect-test";
 import { WORKFLOW_INSTANCE_MISSING } from "@teak/shared/files/cardProcessing";
-import { Deferred, Effect, Fiber, Layer } from "effect";
+import { Cron, Deferred, Effect, Fiber, Layer } from "effect";
+import { TestClock } from "effect/testing";
 import { filesSuccessEnvelope } from "../../protocol";
 import { PendingCleanupFailed } from "../../queues/r2Events";
-import { GlobalDatabase, Queues } from "../../services";
-import type { QueuesEnv } from "../../services/queues";
+import { GlobalDatabase, Vaults } from "../../services";
 import { failed, until } from "../../test/effects";
 import type { Env } from "../env";
 import { capturePostHog, fakeCoreBindings } from "../test/coreBindings";
@@ -32,16 +32,43 @@ import { type BackgroundEnv, backgroundContext } from "./context";
 import { nextDispatchAt, outboxFlush, staleRunsReconcile } from "./dispatch";
 import { EMBEDDING_ALARM_JOB } from "./embeddings";
 import {
+  CRON_JOBS,
   cleanUpIdempotencyKeys,
+  cronOf,
   dueVaultSweeps,
+  resumeVaultSweep,
   runCrons,
-  startVaultSweep,
+  runVaultSweep,
+  VAULT_SWEEP_SCHEDULE,
 } from "./sweeps";
 import { guarded } from "./vaultCall";
 import { vaultSweeps } from "./vaultSweeps";
 
-const cronLayer = (env: Pick<Env, "GLOBAL_DB"> & QueuesEnv) =>
-  Layer.mergeAll(GlobalDatabase.layer(env.GLOBAL_DB), Queues.layer(env));
+/** Vaults that answer each sweep with `answer`, recording who was asked. */
+const sweptVaults = (
+  answer: (teakUserId: string, call: number) => { failed: string[] } = () => ({
+    failed: [],
+  })
+) => {
+  const swept: { tasks: string[]; teakUserId: string }[] = [];
+  const runSweeps = (teakUserId: string, tasks: string[]) =>
+    Effect.runPromise(
+      Effect.sync(() => {
+        swept.push({ tasks, teakUserId });
+        return answer(teakUserId, swept.length);
+      })
+    );
+  const namespace = {
+    getByName: () => ({ runSweeps }),
+  } as unknown as Env["USER_VAULT"];
+  return { namespace, swept };
+};
+
+const cronLayer = (vaults = sweptVaults()) =>
+  Layer.mergeAll(
+    GlobalDatabase.layer(world.d1 as unknown as Env["GLOBAL_DB"]),
+    Vaults.layer(vaults.namespace)
+  );
 
 // The background frame in a test vault: a run's calls, the outbox
 // dispatcher, the embedding ledger's job and the cron sweeps, with the Core
@@ -546,6 +573,9 @@ describe("embeddings", () => {
   );
 });
 
+const byUser = (a: { teakUserId: string }, b: { teakUserId: string }) =>
+  a.teakUserId.localeCompare(b.teakUserId);
+
 describe("sweeps", () => {
   it("picks each tick's tasks by schedule", () => {
     // Monday 2026-12-07 01:00: everything, weekly tasks included.
@@ -574,7 +604,7 @@ describe("sweeps", () => {
     expect(dueVaultSweeps(Date.UTC(2026, 11, 7, 4, 0))).toEqual([]);
   });
 
-  it("every task shares four rounds a day, so each account gets four messages", () => {
+  it("every task shares four rounds a day, so each account is woken four times", () => {
     const rounds = Array.from({ length: 24 * 4 }, (_, quarter) => ({
       at: quarter * 15,
       tasks: dueVaultSweeps(Date.UTC(2026, 11, 7, 0, quarter * 15)),
@@ -583,78 +613,211 @@ describe("sweeps", () => {
     expect(rounds[0]?.tasks.length).toBe(14);
   });
 
-  it.live("fans out to every live account", () =>
+  const sweepRuns = () =>
+    GlobalDatabase.use(
+      ({ sql }) =>
+        sql<{
+          done: number;
+          enqueued: number;
+          failed: number;
+          finished_at: number | null;
+        }>`SELECT enqueued, done, failed, finished_at FROM sweep_runs`
+    );
+
+  it("every account task falls on one of the sweep's ticks", () => {
+    const sweep = CRON_JOBS.find((job) => job.name === "vault-sweep");
+    const from = new Date(Date.UTC(2026, 11, 7));
+    for (const due of Object.values(VAULT_SWEEP_SCHEDULE)) {
+      const next = Cron.next(cronOf(due.cron), from);
+      expect(Cron.match(cronOf(sweep?.schedule.cron ?? ""), next)).toBe(true);
+    }
+  });
+
+  it("every job has its own name and falls on the trigger's quarter-hours", () => {
+    expect(new Set(CRON_JOBS.map((job) => job.name)).size).toBe(
+      CRON_JOBS.length
+    );
+    for (const job of CRON_JOBS) {
+      const next = Cron.next(
+        cronOf(job.schedule.cron),
+        new Date(Date.UTC(2026, 11, 7))
+      );
+      expect(next.getUTCMinutes() % 15).toBe(0);
+    }
+  });
+
+  it.live("runs the due tasks in every live account's vault", () =>
     Effect.gen(function* () {
-      const sent: unknown[] = [];
-      const sweeps = {
-        sendBatch: (messages: { body: unknown }[]) => {
-          sent.push(...messages.map((message) => message.body));
-          return Promise.resolve();
-        },
-      };
       yield* world.put("users", [
         userDoc({
           teakUserId: "teak_gone",
           deletedAt: 1,
           workosUserId: "user_01TEAKAPIGONE",
         }),
+        userDoc({
+          teakUserId: "teak_zed",
+          workosUserId: "user_01TEAKAPIZED",
+        }),
       ]);
-      const sweepEnv = {
-        GLOBAL_DB: world.d1,
-        SWEEPS: sweeps,
-      } as unknown as Env;
-      yield* startVaultSweep(sweepEnv, ["cleanupOldDeletedCards"]).pipe(
-        Effect.provide(cronLayer(sweepEnv))
+      const vaults = sweptVaults((teakUserId) => ({
+        failed: teakUserId === "teak_zed" ? ["cleanupOldDeletedCards"] : [],
+      }));
+      yield* Effect.gen(function* () {
+        yield* runVaultSweep(["cleanupOldDeletedCards"]);
+        expect(vaults.swept.toSorted(byUser)).toEqual(
+          [
+            { tasks: ["cleanupOldDeletedCards"], teakUserId: TEAK_USER },
+            { tasks: ["cleanupOldDeletedCards"], teakUserId: "teak_zed" },
+          ].toSorted(byUser)
+        );
+        expect(yield* sweepRuns()).toEqual([
+          {
+            done: 1,
+            enqueued: 2,
+            failed: 1,
+            finished_at: expect.any(Number) as unknown as number,
+          },
+        ]);
+      }).pipe(Effect.provide(cronLayer(vaults)));
+    })
+  );
+
+  it.live("tries an account again when its vault was reset mid-sweep", () =>
+    Effect.gen(function* () {
+      const vaults = sweptVaults((_user, call) => {
+        if (call === 1) {
+          throw new Error("Durable Object reset because its code was updated.");
+        }
+        return { failed: [] };
+      });
+      yield* Effect.gen(function* () {
+        const sweep = yield* Effect.forkChild(
+          runVaultSweep(["cleanupOldDeletedCards"])
+        );
+        // D1's own answers come in real time, so the clock moves in steps.
+        while (vaults.swept.length < 2) {
+          yield* TestClock.adjust("30 seconds");
+          yield* Effect.promise(() => Bun.sleep(1));
+        }
+        yield* Fiber.join(sweep);
+        expect(vaults.swept).toHaveLength(2);
+        expect(yield* sweepRuns()).toMatchObject([{ done: 1, failed: 0 }]);
+      }).pipe(
+        Effect.provide(cronLayer(vaults)),
+        Effect.provide(TestClock.layer())
       );
-      expect(sent).toMatchObject([
-        { tasks: ["cleanupOldDeletedCards"], teakUserId: TEAK_USER },
+    })
+  );
+
+  it.live("carries on a sweep that was cut short, past the accounts done", () =>
+    Effect.gen(function* () {
+      yield* world.put("users", [
+        userDoc({
+          teakUserId: "zz_last",
+          workosUserId: "user_01TEAKAPILAST",
+        }),
       ]);
+      const vaults = sweptVaults();
+      const cutShort = (id: string, minutesAgo: number) =>
+        GlobalDatabase.use(
+          ({ sql }) =>
+            sql`INSERT INTO sweep_runs ${sql.insert({
+              done: 1,
+              enqueued: 1,
+              failed: 0,
+              id,
+              started_at: Date.now() - minutesAgo * 60_000,
+              tasks: JSON.stringify(["cleanupOldDeletedCards"]),
+            })}`
+        );
+      yield* Effect.gen(function* () {
+        // One still running, and one the next round has already covered.
+        yield* cutShort("running", 5);
+        yield* cutShort("stale", 7 * 60);
+        yield* resumeVaultSweep();
+        expect(vaults.swept).toEqual([]);
+
+        yield* cutShort("cut", 20);
+        yield* resumeVaultSweep();
+        expect(vaults.swept).toEqual([
+          { tasks: ["cleanupOldDeletedCards"], teakUserId: "zz_last" },
+        ]);
+        yield* resumeVaultSweep();
+        expect(vaults.swept).toHaveLength(1);
+      }).pipe(Effect.provide(cronLayer(vaults)));
     })
   );
 
   it.live("runs the weekly pending-upload sweep once, on its tick", () =>
     Effect.gen(function* () {
-      const swept: number[] = [];
+      const uploads: number[] = [];
       const deps = {
         sweepStalePendingUploads: () => {
-          swept.push(1);
+          uploads.push(1);
           return Effect.succeed({ complete: true, deleted: 0 });
         },
       };
       const ctx = { waitUntil: () => undefined };
       const monday01 = Date.UTC(2026, 11, 7, 1, 0, 20);
-      const sent: unknown[] = [];
-      const env = {
-        GLOBAL_DB: world.d1,
-        SWEEPS: {
-          sendBatch: (messages: { body: unknown }[]) => {
-            sent.push(...messages.map((message) => message.body));
-            return Promise.resolve();
-          },
-        },
-      } as unknown as Parameters<typeof runCrons>[0];
-      yield* runCrons(env, monday01, ctx, deps).pipe(
-        Effect.provide(cronLayer(env))
-      );
-      expect(swept).toHaveLength(1);
-      yield* runCrons(env, Date.UTC(2026, 11, 7, 1, 15), ctx, deps).pipe(
-        Effect.provide(cronLayer(env))
-      );
-      yield* runCrons(env, Date.UTC(2026, 11, 8, 1, 0), ctx, deps).pipe(
-        Effect.provide(cronLayer(env))
-      );
-      expect(swept).toHaveLength(1);
-      sent.length = 0;
-      yield* runCrons(env, monday01, ctx, {
-        sweepStalePendingUploads: () =>
-          Effect.fail(
-            new PendingCleanupFailed({ cause: new Error("list failed") })
-          ),
-      }).pipe(Effect.provide(cronLayer(env)));
-      // A failed sweep doesn't stop the backend's jobs.
-      expect(sent).toMatchObject([
-        { tasks: expect.arrayContaining(["sweepOrphanedObjects"]) },
-      ]);
+      const vaults = sweptVaults();
+      const env = {} as unknown as Parameters<typeof runCrons>[0];
+      yield* Effect.gen(function* () {
+        yield* runCrons(env, monday01, ctx, deps);
+        expect(uploads).toHaveLength(1);
+        yield* runCrons(env, Date.UTC(2026, 11, 7, 1, 15), ctx, deps);
+        yield* runCrons(env, Date.UTC(2026, 11, 8, 1, 0), ctx, deps);
+        expect(uploads).toHaveLength(1);
+        vaults.swept.length = 0;
+        yield* runCrons(env, monday01, ctx, {
+          sweepStalePendingUploads: () =>
+            Effect.fail(
+              new PendingCleanupFailed({ cause: new Error("list failed") })
+            ),
+        });
+        // A failed sweep doesn't stop the backend's jobs.
+        expect(vaults.swept).toMatchObject([
+          { tasks: expect.arrayContaining(["sweepOrphanedObjects"]) },
+        ]);
+      }).pipe(Effect.provide(cronLayer(vaults)));
+    })
+  );
+
+  it.live("deletes expired idempotency keys at a quarter to", () =>
+    Effect.gen(function* () {
+      const keys = () =>
+        GlobalDatabase.use(
+          ({ sql }) =>
+            sql<{ id: string }>`SELECT id FROM api_idempotency_keys ORDER BY id`
+        );
+      const putKey = (id: string, expiresAt: number) =>
+        GlobalDatabase.use(
+          ({ sql }) =>
+            sql`INSERT INTO api_idempotency_keys ${sql.insert({
+              created_at: 1,
+              creation_time: 1,
+              expires_at: expiresAt,
+              id,
+              key_hash: id,
+              method: "POST",
+              path: "/v1/cards",
+              request_hash: "hash",
+              response_body: "null",
+              response_status: 0,
+              state: "pending",
+              updated_at: 1,
+              user_id: TEAK_USER,
+            })}`
+        );
+      yield* Effect.gen(function* () {
+        yield* putKey("expired", 1);
+        yield* putKey("kept", Date.now() + 60_000);
+        const env = {} as unknown as Parameters<typeof runCrons>[0];
+        const ctx = { waitUntil: () => undefined };
+        yield* runCrons(env, Date.UTC(2026, 11, 7, 3, 0), ctx);
+        expect(yield* keys()).toHaveLength(2);
+        yield* runCrons(env, Date.UTC(2026, 11, 7, 3, 45), ctx);
+        expect(yield* keys()).toEqual([{ id: "kept" }]);
+      }).pipe(Effect.provide(cronLayer()));
     })
   );
 

@@ -101,6 +101,7 @@ interface InitialFacts {
   /** The image can be described now, before its size is read again. */
   imageReady?: true;
   linkCategory?: string;
+  needsScreenshot?: true;
   rev: number;
   userId?: string;
 }
@@ -212,6 +213,10 @@ const processCard = Effect.fn("cardProcessing.run")(function* (
           ...(card.metadata?.linkCategory?.category
             ? { linkCategory: card.metadata.linkCategory.category }
             : {}),
+          ...(card.type === "link" &&
+          card.processingStatus?.screenshot?.status !== "completed"
+            ? { needsScreenshot: true }
+            : {}),
           rev: card.processingRev ?? 0,
           userId: job.origin.vault,
         };
@@ -268,6 +273,9 @@ const processCard = Effect.fn("cardProcessing.run")(function* (
     }
     if (initial.hasArticle && metadata.mode === "completed") {
       yield* summarizeArticleStep(job, steps);
+    }
+    if (initial.needsScreenshot && metadata.mode === "completed") {
+      yield* linkScreenshotSteps(job, steps);
     }
     return completedResult(classified, cardType, metadata, null);
   }

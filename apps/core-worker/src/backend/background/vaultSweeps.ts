@@ -38,9 +38,8 @@ import type { BackgroundContext } from "./context";
 import { sweepSavedLinks } from "./links/linkSweep";
 import { sweepFinishedLinkPastes } from "./links/pasteLinks";
 
-// The periodic work each vault does for its own account: the queue's consumer
-// runs the tasks a sweep names in the account's vault
-// (src/background/sweeps.ts). Each task pages through its rows a write at a
+// The periodic work each vault does for its own account: a sweep
+// (src/backend/background/sweeps.ts) calls the vault with the tasks due. Each task pages through its rows a write at a
 // time, so one bad row never stops the rest, and reads nothing outside the
 // vault but the Core Worker.
 
@@ -311,7 +310,7 @@ const sweepOrphanedObjects: VaultSweep = Effect.fn("sweeps.orphanedObjects")(
 );
 
 export const VAULT_SWEEPS: Record<string, VaultSweep> = {
-  aiMetadataBackfill: (bg) => Effect.asVoid(runAiBackfill(bg)),
+  aiMetadataBackfill: runAiBackfill,
   cleanupAbandonedImportUploads: (bg) =>
     Effect.asVoid(expireAbandonedImportUploads(bg)),
   cleanupExpiredExports: (bg) => Effect.asVoid(cleanupExpiredExports(bg)),

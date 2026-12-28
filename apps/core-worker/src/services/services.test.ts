@@ -240,8 +240,8 @@ describe("Queues", () => {
         },
       } as unknown as Queue<unknown>;
       yield* Queues.use((queues) =>
-        queues.sendBatch("SWEEPS", [{ body: { n: 1 } }])
-      ).pipe(Effect.provide(Queues.layer({ SWEEPS: queue })));
+        queues.sendBatch("R2_EVENTS", [{ body: { n: 1 } }])
+      ).pipe(Effect.provide(Queues.layer({ R2_EVENTS: queue })));
       expect(sent).toEqual([{ body: { n: 1 } }]);
     })
   );

@@ -17,12 +17,11 @@ import {
 } from "@teak/shared/files/storage";
 import { FILES_PREPARED_PATH } from "@teak/shared/preparedText";
 import { Effect, Result } from "effect";
-import { backendEdge, backendInbound, handleSweepBatch } from "./backend";
+import { backendEdge, backendInbound, runCrons } from "./backend";
 import { storeObject } from "./backend/background/core";
 import { isLocalDevWorker } from "./backend/devSeed/packs";
 import type { Env as BackendEnv } from "./backend/env";
 import { fromPromise, runEntryPoint } from "./boundary/entry";
-import { wakeClusterCrons } from "./cluster";
 import {
   gatedEnv,
   ObjectWriteBlockedError,
@@ -66,7 +65,7 @@ import {
   nowInSeconds,
   SIGNED_REQUEST_HEADERS,
 } from "./protocol";
-import { handleQueueBatch, queueRole } from "./queues";
+import { handleQueueBatch } from "./queues";
 import { timedRequest } from "./requestTiming";
 import type { Bindings } from "./services";
 import type { TeakConfig } from "./services/config";
@@ -79,15 +78,15 @@ import { handleSignedUpload } from "./storage/upload";
 import { isServerFault, reportServerErrorResponse } from "./telemetry";
 import type { BackgroundEnv } from "./workflows/runtime";
 
+export { UserVault } from "./backend";
+export { ObjectDeletionGate } from "./deletionGate";
+export { LinkFetcher, MediaRenderer } from "./media/mediaRenderer";
 export {
   ClusterDurableQueue,
   ClusterEntity,
   ClusterSingleton,
   ClusterWorkflow,
-} from "@effect/platform-cloudflare/CloudflareDurableObjects";
-export { UserVault } from "./backend";
-export { ObjectDeletionGate } from "./deletionGate";
-export { LinkFetcher, MediaRenderer } from "./media/mediaRenderer";
+} from "./retiredCluster";
 export {
   CardProcessingWorkflow,
   ExportWorkflow,
@@ -1140,9 +1139,7 @@ const coreWorker = {
       { ctx, env },
       Effect.suspend(
         (): Effect.Effect<void, never, Bindings | TeakConfig> =>
-          queueRole(batch.queue) === "api-sweeps"
-            ? handleSweepBatch(batch)
-            : handleQueueBatch(batch, gatedEnv(env), ctx)
+          handleQueueBatch(batch, gatedEnv(env), ctx)
       ).pipe(
         Effect.annotateLogs({ queue: batch.queue }),
         Effect.withSpan("queue")
@@ -1151,7 +1148,7 @@ const coreWorker = {
   scheduled: (controller, env, ctx) =>
     runEntryPoint(
       { ctx, env },
-      wakeClusterCrons(env).pipe(
+      runCrons(env, controller.scheduledTime, ctx).pipe(
         Effect.annotateLogs({ cron: controller.cron }),
         Effect.withSpan("scheduled")
       )

@@ -14,7 +14,6 @@
   },
   "dependencies": {
     "@effect/ai-cloudflare": "4.2.1",
-    "@effect/platform-cloudflare": "catalog:",
     "@effect/sql-d1": "4.2.1",
     "@effect/sql-sqlite-do": "4.2.1",
     "@mozilla/readability": "^0.6.0",

@@ -17,12 +17,7 @@ import {
 } from "../../../backend/test/vaultScenario";
 import { documents, writeApp } from "../../../backend/test/writeCalls";
 import * as vault from "../../../backend/vault/schema";
-import { failureText } from "../../../test/effects";
-import {
-  claimAiBackfillCards,
-  releaseAiBackfillCards,
-  runAiBackfill,
-} from "./backfill";
+import { queueAiBackfill, runAiBackfill } from "./backfill";
 
 let world: Scenario;
 let now: number;
@@ -91,6 +86,9 @@ const runs = (id: string) =>
   documents(world, vault.workflowDispatches).filter(
     (row) => row.kind === "cardProcessing" && row.cardId === id
   );
+
+const outbox = () =>
+  documents(world, vault.workflowDispatches) as Record<string, any>[];
 
 const events = (name: string) =>
   documents(world, vault.workflowDispatches).filter(
@@ -351,42 +349,42 @@ describe("the AI backfill", () => {
     return row._id;
   });
 
-  it.live(
-    "claims cards AI never reached, queues them, and gives back the claim when queueing fails",
-    () =>
-      Effect.gen(function* () {
-        const id = yield* putWaiting();
-        yield* putWaiting({ createdAt: now - 60 * 1000 });
-        const started: unknown[] = [];
-        expect(
-          yield* runAiBackfill(bg(), (_env, vaultName, cards) =>
-            Effect.sync(() => {
-              started.push(
-                ...cards.map((claimed) => ({ ...claimed, vaultName }))
-              );
-            })
-          )
-        ).toBe(1);
-        expect(started).toEqual([
-          { attempt: 1, cardId: id, rev: 3, vaultName: TEAK_USER },
-        ]);
-        expect(card(id)?.aiBackfillAttempts).toBe(1);
+  it.live("queues an AI-only run for each card AI never reached", () =>
+    Effect.gen(function* () {
+      const id = yield* putWaiting();
+      const second = yield* putWaiting();
+      const fresh = yield* putWaiting({ createdAt: now - 60 * 1000 });
+      yield* runAiBackfill(bg());
+      const queued = outbox().filter((row) => row.kind === "cardProcessing");
+      expect(queued.map((row) => row.params)).toEqual(
+        expect.arrayContaining([
+          { cardId: id, metadataOnly: true, rev: 4 },
+          { cardId: second, metadataOnly: true, rev: 4 },
+        ])
+      );
+      expect(queued).toHaveLength(2);
+      const [first, next] = queued
+        .map((row) => row.notBefore as number)
+        .toSorted((a, b) => a - b);
+      expect((next ?? 0) - (first ?? 0)).toBeGreaterThan(0);
+      expect(card(id)?.aiBackfillAttempts).toBe(1);
+      expect(card(fresh)?.aiBackfillAttempts).toBeUndefined();
 
-        expect(
-          yield* failureText(
-            runAiBackfill(bg(), () => Effect.fail(new Error("cluster down")))
-          )
-        ).toContain("cluster down");
-        expect(card(id)?.aiBackfillAttempts).toBe(1);
-      })
+      // Its run is queued already: another sweep doesn't replace it.
+      yield* runAiBackfill(bg());
+      expect(card(id)).toMatchObject({
+        aiBackfillAttempts: 1,
+        processingRev: 4,
+      });
+    })
   );
 
   it.live("gives up on a card after a day of attempts", () =>
     Effect.gen(function* () {
       const id = yield* putWaiting({ aiBackfillAttempts: 4 });
-      expect(yield* bg().writing(claimAiBackfillCards)).toEqual({
-        cards: [],
+      expect(yield* bg().writing(queueAiBackfill)).toEqual({
         exhausted: 1,
+        queued: 0,
       });
       expect(card(id)).toMatchObject({
         aiTags: [],
@@ -395,9 +393,6 @@ describe("the AI backfill", () => {
         },
       });
       expect(card(id)?.aiPending).toBeUndefined();
-      const other = yield* putWaiting({ aiBackfillAttempts: 2 });
-      yield* bg().writing((ctx) => releaseAiBackfillCards(ctx, [other]));
-      expect(card(other)?.aiBackfillAttempts).toBe(1);
     })
   );
 });

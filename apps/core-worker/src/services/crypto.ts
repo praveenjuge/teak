@@ -3,7 +3,7 @@ import { Digest, Mac, SecureRandom, Signature } from "effect/crypto";
 import { Hex } from "effect/encoding";
 
 // Teak's hashing, HMAC signing and randomness, on effect/crypto.
-// `cryptoLayer` is in every Worker, vault and cluster runtime. Hashes and
+// `cryptoLayer` is in every Worker and vault runtime. Hashes and
 // HMACs are deterministic, so their Effects carry the WebCrypto services
 // themselves (one context built synchronously at module load: a resolved
 // value, safe to share between requests on Workers) and need nothing.

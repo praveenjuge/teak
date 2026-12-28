@@ -94,7 +94,10 @@ const failCardRun = Effect.fnUntraced(function* (
     return;
   }
   const refresh = params.refresh === true;
-  const narrowed = params.archiveOnly === true || params.articleOnly === true;
+  const narrowed =
+    params.archiveOnly === true ||
+    params.articleOnly === true ||
+    params.metadataOnly === true;
   const archiveSeparately =
     !narrowed && pageArchiveSkipReason(card, { refresh }) === null;
   const articleSeparately =

@@ -1,4 +1,3 @@
-import { CRONS } from "@teak/shared/cronSchedules";
 import type {
   FilesCardTypeDecisionParams,
   FilesCardTypeDecisionResult,
@@ -437,7 +436,7 @@ const OPS = {
         return {
           dispatchItems: DISPATCH_ITEM_TYPES,
           importModes: FILES_IMPORT_MODES,
-          crons: [CRONS.sweepStalePendingUploads.name],
+          crons: ["sweep-stale-pending-uploads"],
           ai: Boolean(env.AI),
           browser: Boolean(env.BROWSER),
           images: Boolean(env.IMAGES),

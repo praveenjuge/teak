@@ -80,11 +80,7 @@
       { "name": "OBJECT_GATES", "class_name": "ObjectDeletionGate" },
       { "name": "MEDIA_RENDERER", "class_name": "MediaRenderer" },
       { "name": "LINK_FETCHER", "class_name": "LinkFetcher" },
-      { "name": "USER_VAULT", "class_name": "UserVault" },
-      { "name": "CLUSTER_ENTITY", "class_name": "ClusterEntity" },
-      { "name": "CLUSTER_WORKFLOW", "class_name": "ClusterWorkflow" },
-      { "name": "CLUSTER_QUEUE", "class_name": "ClusterDurableQueue" },
-      { "name": "CLUSTER_SINGLETON", "class_name": "ClusterSingleton" }
+      { "name": "USER_VAULT", "class_name": "UserVault" }
     ]
   },
   // UserVault came over from the teak-api Worker on Dec 6, 2026 (a
@@ -94,6 +90,8 @@
     "MediaRenderer": { "type": "durable-object", "storage": "sqlite" },
     "LinkFetcher": { "type": "durable-object", "storage": "sqlite" },
     "UserVault": { "type": "durable-object", "storage": "sqlite" },
+    // The Effect Cluster pilot, unbound and about to be deleted
+    // (src/retiredCluster.ts).
     "ClusterEntity": { "type": "durable-object", "storage": "sqlite" },
     "ClusterWorkflow": { "type": "durable-object", "storage": "sqlite" },
     "ClusterDurableQueue": { "type": "durable-object", "storage": "sqlite" },
@@ -160,7 +158,6 @@
   "queues": {
     "producers": [
       { "binding": "OBJECT_DELETIONS", "queue": "teak-object-deletions" },
-      { "binding": "SWEEPS", "queue": "teak-api-sweeps" },
       { "binding": "R2_EVENTS", "queue": "teak-r2-events" }
     ],
     "consumers": [
@@ -182,13 +179,6 @@
         "max_batch_size": 100,
         "max_batch_timeout": 30,
         "max_retries": 5
-      },
-      {
-        "queue": "teak-api-sweeps",
-        "max_batch_size": 10,
-        "max_batch_timeout": 30,
-        "max_retries": 3,
-        "max_concurrency": 2
       }
     ]
   },
