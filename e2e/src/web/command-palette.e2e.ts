@@ -218,3 +218,51 @@ test("an old Settings dialog link opens the page that replaced it", ({
       );
     })
   ));
+
+test("keys typed while the palette is still loading stay out of the library", ({
+  browser,
+  screen,
+  webAccount: _signedIn,
+}) =>
+  runSpec(
+    Effect.gen(function* () {
+      const held: (() => void)[] = [];
+      yield* Effect.promise(() =>
+        browser.route(/CommandPalette-.*\.js/u, (route) =>
+          runSpec(
+            Effect.gen(function* () {
+              yield* Effect.callback<void>((resume) => {
+                held.push(() => resume(Effect.void));
+              });
+              yield* Effect.promise(() => route.fallback());
+            })
+          )
+        )
+      );
+      yield* gotoApp(browser, "/tags");
+      const press = (key: string) =>
+        Effect.promise(() => browser.keyboard.press(key));
+      yield* press("ControlOrMeta+k");
+      yield* Effect.promise(() =>
+        expect.poll(() => held.length).toBeGreaterThan(0)
+      );
+      yield* press("g");
+      yield* press("f");
+      for (const send of held.splice(0)) {
+        send();
+      }
+      yield* Effect.promise(() =>
+        expect(screen.getByRole("dialog", "Command palette")).toBeVisible()
+      );
+      expect(yield* Effect.promise(() => pathOf(browser.url()))).toBe("/tags");
+      yield* press("Escape");
+      yield* Effect.promise(() =>
+        expect(screen.getByRole("dialog", "Command palette")).toBeHidden()
+      );
+      yield* press("g");
+      yield* press("f");
+      yield* Effect.promise(() =>
+        expect.poll(() => pathOf(browser.url())).toBe("/favorites")
+      );
+    })
+  ));

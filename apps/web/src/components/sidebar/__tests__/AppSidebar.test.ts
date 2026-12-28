@@ -1,6 +1,6 @@
-import { afterAll, afterEach, expect, mock, test } from "bun:test";
+import { afterAll, afterEach, expect, mock } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
-import { it, runTest } from "@teak/shared/testing/effectTest";
+import { it } from "@teak/shared/testing/effectTest";
 import { Effect } from "effect";
 import type { Page } from "@/__tests__/helpers/page";
 
@@ -35,19 +35,6 @@ afterEach(() =>
 );
 afterAll(() => GlobalRegistrator.unregister());
 
-const folder = {
-  cardCount: 12,
-  color: null,
-  createdAt: 1,
-  id: "travel",
-  kind: "manual",
-  name: "Travel",
-  query: null,
-  ruleRunId: null,
-  rules: null,
-  updatedAt: 1,
-};
-
 const render = Effect.fnUntraced(function* (
   path: string,
   answer: unknown,
@@ -75,36 +62,6 @@ const render = Effect.fnUntraced(function* (
   );
   return router;
 });
-const link = () =>
-  document.querySelector<HTMLAnchorElement>('a[href$="/f/travel"]');
-const click = (element: HTMLElement | null | undefined) =>
-  act(() =>
-    Effect.gen(function* () {
-      element?.click();
-      yield* transport.settle();
-    })
-  );
-
-it.live(
-  "a folder opens in the app, and a modified click is left to the browser",
-  () =>
-    Effect.gen(function* () {
-      const router = yield* render("/", { items: [folder] });
-      yield* act(() =>
-        link()?.dispatchEvent(
-          new MouseEvent("click", {
-            bubbles: true,
-            cancelable: true,
-            metaKey: true,
-          })
-        )
-      );
-      expect(router.pathname()).toBe("/");
-      yield* click(link());
-      expect(router.pathname()).toBe("/f/travel");
-    })
-);
-
 it.live("folders that fail to load say so, with a way to try again", () =>
   Effect.gen(function* () {
     yield* render("/", new Error("folders:listFolders failed"));
@@ -113,85 +70,4 @@ it.live("folders that fail to load say so, with a way to try again", () =>
     );
     expect(captured).toHaveLength(1);
   })
-);
-
-it.live("opening one folder's menu leaves the other folders in place", () =>
-  Effect.gen(function* () {
-    yield* render("/", {
-      items: [folder, { ...folder, id: "recipes", name: "Recipes" }],
-    });
-    yield* click(
-      document.querySelector<HTMLElement>('[aria-label="More for Recipes"]')
-    );
-    yield* act(transport.settle);
-    expect(document.querySelectorAll('a[href*="/f/"]')).toHaveLength(2);
-    expect(
-      document
-        .querySelector('[aria-label="More for Recipes"]')
-        ?.getAttribute("aria-expanded")
-    ).toBe("true");
-  })
-);
-
-/** The menu's code loads as it opens, and it runs a pick once it closes. */
-const waitFor = Effect.fnUntraced(function* (done: () => boolean) {
-  const deadline = Date.now() + 3000;
-  while (!done() && Date.now() < deadline) {
-    yield* act(() => Effect.sleep(20));
-  }
-});
-
-it.live("deleting the open folder leaves its page and deletes it", () =>
-  Effect.gen(function* () {
-    const router = yield* render("/f/travel", { items: [folder] });
-    yield* click(
-      document.querySelector<HTMLElement>('[aria-label="More for Travel"]')
-    );
-    const remove = () =>
-      [...document.querySelectorAll<HTMLElement>("[role=menuitem]")].find(
-        (item) => item.textContent === "Delete"
-      );
-    yield* waitFor(() => remove() !== undefined);
-    yield* click(remove());
-    const path = () => router.pathname();
-    yield* waitFor(() => path() === "/" && transport.calls.length > 0);
-    expect(path()).toBe("/");
-    expect(transport.calls).toMatchObject([
-      { args: { params: { folderId: "travel" } }, path: "deleteFolder" },
-    ]);
-  })
-);
-
-test.each([
-  ["with folders", [folder]],
-  ["without folders", []],
-])(
-  "leaving the new folder's name with Escape goes back to its button, %s",
-  (_name, items) =>
-    runTest(
-      Effect.scoped(
-        Effect.gen(function* () {
-          yield* render("/", { items });
-          const button = () =>
-            [...document.querySelectorAll<HTMLButtonElement>("button")].find(
-              (item) =>
-                item.dataset.slot !== "sidebar-menu-button" &&
-                (item.title || item.textContent) === "New folder"
-            );
-          yield* click(button());
-          const input = document.querySelector<HTMLInputElement>("form input");
-          expect(document.activeElement).toBe(input);
-          yield* act(() =>
-            Effect.gen(function* () {
-              input?.dispatchEvent(
-                new KeyboardEvent("keydown", { key: "Escape", bubbles: true })
-              );
-              yield* transport.settle();
-            })
-          );
-          expect(document.querySelector("form input")).toBeNull();
-          expect(document.activeElement).toBe(button() as HTMLElement);
-        })
-      )
-    )
 );

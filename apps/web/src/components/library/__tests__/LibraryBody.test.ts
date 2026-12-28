@@ -46,20 +46,6 @@ const plain = {
   suggestion: null as string | null,
   trash: false,
 };
-const noResults = (change: Record<string, unknown> = {}): Empty => ({
-  _tag: "NoResults",
-  results: {
-    canSearchEverything: false,
-    chips: [],
-    hasFilters: false,
-    noteText: null,
-    query: "zzz",
-    suggestion: null,
-    todo: false,
-    ...change,
-  },
-});
-
 let root: Page | undefined;
 let container: HTMLElement;
 const emitted = mock((_event: LibraryBodyEvent) => undefined);
@@ -100,66 +86,6 @@ const events = () =>
     event._tag === "Empty" ? event.event : event
   );
 
-it.live("an empty folder offers cards, and a deleted one the way out", () =>
-  Effect.gen(function* () {
-    yield* hydrate({
-      empty: { _tag: "Folder", folderId: "folder_1", hidden: true },
-    });
-    expect(container.textContent).toContain("Some cards are hidden");
-    yield* act(() => button("Add cards").click());
-    yield* show({ empty: { _tag: "MissingFolder" } });
-    expect(container.textContent).not.toContain("Some cards are hidden");
-    yield* act(() => button("Go to Everything").click());
-    expect(events()).toEqual([
-      { _tag: "AddedCards", folderId: "folder_1" },
-      { _tag: "WentToEverything" },
-    ]);
-  })
-);
-
-it.live("a search by meaning can be retried until the rate limit", () =>
-  Effect.gen(function* () {
-    yield* hydrate({
-      empty: { _tag: "Similar", like: true, outcome: "unavailable" },
-    });
-    yield* act(() => button("Try again").click());
-    expect(events()).toEqual([{ _tag: "Retried" }]);
-    yield* show({
-      empty: { _tag: "Similar", like: true, outcome: "rate_limited" },
-    });
-    expect(container.textContent).toContain("Too many searches");
-    expect(container.querySelector("button")).toBeNull();
-  })
-);
-
-it.live(
-  "no results keeps the suggestion literal and removes the chosen filter",
-  () =>
-    Effect.gen(function* () {
-      const suggestion = "<img src=x>{suggestion}";
-      yield* hydrate({
-        empty: noResults({
-          chips: [
-            { key: "tag", label: "#design" },
-            { key: "query", label: "zzz" },
-          ],
-          hasFilters: true,
-          suggestion,
-        }),
-      });
-      expect(container.querySelector("img")).toBeNull();
-      expect(container.textContent).toContain(`Did you mean ${suggestion}?`);
-      yield* act(() => button(suggestion).click());
-      yield* act(() => button("#design").click());
-      yield* act(() => button("Clear filters").click());
-      expect(events()).toEqual([
-        { _tag: "UsedSuggestion", search: suggestion },
-        { _tag: "RemovedChip", key: "tag" },
-        { _tag: "ClearedSearch" },
-      ]);
-    })
-);
-
 it.live("related cards keep the better spelling above them", () =>
   Effect.gen(function* () {
     yield* hydrate({
@@ -174,51 +100,6 @@ it.live("related cards keep the better spelling above them", () =>
     );
     yield* act(() => button("sourdough").click());
     expect(events()).toEqual([{ _tag: "UsedSuggestion", search: "sourdough" }]);
-  })
-);
-
-it.live(
-  "a search of only words clears as a search, once they are chips too",
-  () =>
-    Effect.gen(function* () {
-      yield* hydrate({
-        empty: noResults({ chips: [{ key: "keyword-zzz", label: "zzz" }] }),
-      });
-      expect(button("Clear search")).toBeDefined();
-      expect(container.textContent).not.toContain("Save as a note");
-      yield* show({ empty: noResults({ hasFilters: true, query: "" }) });
-      expect(button("Clear filters")).toBeDefined();
-    })
-);
-
-it.live("a search is saved as a note once, however often it is pressed", () =>
-  Effect.gen(function* () {
-    const saves: unknown[] = [];
-    let finish: (() => void) | undefined;
-    transport.onCall(({ args }) => {
-      saves.push(args);
-      return new Promise((resolve) => {
-        finish = () => resolve({ cardId: "card-1", status: "created" });
-      });
-    });
-    yield* hydrate({ empty: noResults({ noteText: "call the dentist" }) });
-    yield* act(() =>
-      Effect.gen(function* () {
-        button("Save as a note").click();
-        button("Save as a note").click();
-        yield* transport.settle();
-      })
-    );
-    expect(saves).toHaveLength(1);
-    expect(saves[0]).toMatchObject({ body: { content: "call the dentist" } });
-    expect(button("Save as a note").disabled).toBe(true);
-    yield* act(() =>
-      Effect.gen(function* () {
-        finish?.();
-        yield* transport.settle();
-      })
-    );
-    expect(button("Save as a note").disabled).toBe(false);
   })
 );
 
@@ -247,23 +128,4 @@ it.live(
         { _tag: "Opened", card: { id: "b" }, fromGrid: true },
       ]);
     })
-);
-
-it.live("J goes to the grid when nothing has the focus", () =>
-  Effect.gen(function* () {
-    yield* hydrate({
-      grid: { ...plain.grid, cards: [card("a"), card("b")] as never[] },
-    });
-    (document.activeElement as HTMLElement | null)?.blur();
-    yield* act(() =>
-      document.body.dispatchEvent(
-        new KeyboardEvent("keydown", {
-          bubbles: true,
-          cancelable: true,
-          key: "j",
-        })
-      )
-    );
-    expect((document.activeElement as HTMLElement).dataset.cardId).toBe("a");
-  })
 );

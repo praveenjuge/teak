@@ -292,3 +292,66 @@ test("a 13th pin is refused with a message", ({ browser, screen, library }) =>
       ).toHaveLength(12);
     })
   ));
+
+test("pinned cards can't be picked, and one that leaves passes its focus on", ({
+  browser,
+  screen,
+  library,
+}) =>
+  runSpec(
+    Effect.gen(function* () {
+      const ids: string[] = [];
+      for (const name of ["one", "two", "three"]) {
+        ids.push(yield* library.create(`Pinboard row ${name}`));
+      }
+      yield* library.waitForProcessing(ids);
+      for (const id of ids) {
+        yield* Effect.promise(() => library.client.cards.setPinned(id, true));
+      }
+      const strip = screen.getByRole("region", "Pinned");
+      const card = (name: string) =>
+        strip.getByRole("button", `Text: Pinboard row ${name}`);
+      const press = (key: string) =>
+        Effect.promise(() => browser.keyboard.press(key));
+      yield* gotoApp(browser, "/");
+      yield* Effect.promise(() =>
+        expect(
+          browser.locator("[data-pinned-strip][data-sortable]")
+        ).toBeAttached({ timeout: 30_000 })
+      );
+      // The last one pinned comes first: three, two, one.
+      yield* Effect.promise(() => card("three").focus());
+      yield* press("Alt+ArrowLeft");
+      yield* press("x");
+      yield* press("t");
+      const tags = screen.getByRole("dialog", "Manage Tags");
+      yield* Effect.promise(() => expect(tags).toBeVisible());
+      yield* Effect.promise(() =>
+        expect(
+          screen.getByText("1 card selected", { exact: false })
+        ).toBeHidden()
+      );
+      yield* press("Escape");
+      yield* Effect.promise(() => expect(tags).toBeHidden());
+      yield* Effect.promise(() => expect(card("three")).toBeFocused());
+      yield* press("p");
+      yield* Effect.promise(() => expect(card("three")).toHaveCount(0));
+      yield* Effect.promise(() => expect(card("two")).toBeFocused());
+
+      // One that leaves while the search box has the focus takes nothing.
+      const search = screen.getByRole("combobox");
+      yield* Effect.promise(() => search.focus());
+      yield* Effect.promise(() =>
+        library.client.cards.setPinned(ids[1], false)
+      );
+      yield* Effect.promise(() =>
+        expect(card("two")).toHaveCount(0, { timeout: 30_000 })
+      );
+      yield* Effect.promise(() => expect(search).toBeFocused());
+      expect(
+        (yield* Effect.promise(() => library.client.cards.pinned())).items.map(
+          ({ content }) => content
+        )
+      ).toEqual(["Pinboard row one"]);
+    })
+  ));
