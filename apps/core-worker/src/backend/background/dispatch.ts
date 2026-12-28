@@ -338,6 +338,11 @@ const sendItems = Effect.fnUntraced(function* (
     failed = retryable();
     error = errorText(sent.failure);
   }
+  // Nothing to write down for events, and a write that fails here would
+  // stop the send beside this one.
+  if (delivered.length === 0 && failed.length === 0) {
+    return;
+  }
   yield* bg.writing(
     Effect.fnUntraced(function* (ctx) {
       yield* markDelivered(ctx, delivered);
@@ -399,12 +404,24 @@ export const outboxFlush = Effect.fn("outboxFlush")(function* (
     if (claimed.length === 0) {
       return;
     }
-    yield* sendItems(
-      bg,
-      claimed.filter(
-        (entry): entry is Extract<Claimed, { kind: "item" }> =>
-          entry.kind === "item"
-      )
+    const items = claimed.filter(
+      (entry): entry is Extract<Claimed, { kind: "item" }> =>
+        entry.kind === "item"
+    );
+    const isEvent = ({ item }: (typeof items)[number]) =>
+      item.type === "analytics-event";
+    // Events go on their own, so what happened to the runs and deletions is
+    // written down at once: a restart while PostHog is slow must not lose a
+    // refused deletion.
+    yield* Effect.all(
+      [
+        sendItems(
+          bg,
+          items.filter((entry) => !isEvent(entry))
+        ),
+        sendItems(bg, items.filter(isEvent)),
+      ],
+      { concurrency: "unbounded", discard: true }
     );
     yield* runCalls(
       bg,
