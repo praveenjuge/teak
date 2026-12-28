@@ -22,8 +22,11 @@ interface Catalog {
 const isMessage = (value: unknown): value is Message =>
   typeof value === "string" || Array.isArray(value);
 
-const fillFrom = (fallback: Catalog, catalog: Catalog): Catalog =>
-  Object.fromEntries(
+// Words the fallback lacks stay: the web app's English loads in parts
+// (apps/web/src/lib/settingsEnglish.ts), a translation all at once.
+const fillFrom = (fallback: Catalog, catalog: Catalog): Catalog => ({
+  ...catalog,
+  ...Object.fromEntries(
     Object.entries(fallback).map(([key, value]) => {
       const own = catalog[key];
       if (isMessage(value)) {
@@ -31,7 +34,8 @@ const fillFrom = (fallback: Catalog, catalog: Catalog): Catalog =>
       }
       return [key, fillFrom(value, own && !isMessage(own) ? own : {})];
     })
-  );
+  ),
+});
 
 export const withEnglishFallback = (
   messages: PartialMessages | Messages

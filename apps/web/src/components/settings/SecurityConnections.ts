@@ -32,6 +32,7 @@ import {
   neighborOf,
   settingsList,
 } from "./settingsView";
+import "@/lib/settingsEnglish";
 
 const BROWSER_NAMES: Record<string, string> = {
   chrome: "Chrome",

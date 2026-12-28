@@ -26,6 +26,7 @@ import { inputClass } from "../ui/partStyles";
 import { spinner } from "../ui/parts";
 import { toast } from "../ui/toast";
 import { dataRow, settingsCard } from "./settingsView";
+import "@/lib/settingsEnglish";
 
 const FORM_ID = "delete-account-form";
 const Message = UiSchema.TaggedEnum({

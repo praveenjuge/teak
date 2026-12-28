@@ -24,6 +24,13 @@ class MessagesUnavailable extends Data.TaggedError("MessagesUnavailable")<{
 
 const speak = (locale: UiLocale) =>
   Effect.gen(function* () {
+    // The pseudo language is made from English, so all of it comes first.
+    if (locale === PSEUDO_LOCALE) {
+      yield* Effect.tryPromise({
+        try: () => import("./settingsEnglish"),
+        catch: (cause) => new MessagesUnavailable({ cause }),
+      });
+    }
     const messages = yield* Effect.tryPromise({
       try: () => loadMessages(locale),
       catch: (cause) => new MessagesUnavailable({ cause }),

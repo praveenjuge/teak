@@ -23,6 +23,7 @@ import { serverErrorMessage } from "@/lib/serverErrors";
 import { isAbortError } from "@/lib/upload/pipeline";
 import { toast } from "../ui/toast";
 import { sendImportParts } from "./importUpload";
+import "@/lib/settingsEnglish";
 
 export type ImportJob = NonNullable<V1Result<"getLatestImport">["import"]>;
 

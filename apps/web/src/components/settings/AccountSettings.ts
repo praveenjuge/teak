@@ -43,6 +43,7 @@ import { usageMeter } from "./PlanOption";
 import { settingsFooter } from "./settingsFooter";
 import { ids, type Section, sectionTile } from "./settingsLinks";
 import { settingsPage } from "./settingsView";
+import "@/lib/settingsEnglish";
 
 const LOADED = "fade-in animate-in duration-300";
 const ACTIVE_EXPORT = new Set(["pending", "running"]);

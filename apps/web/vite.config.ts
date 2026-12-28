@@ -10,6 +10,7 @@ import { installFilesPlugin } from "./scripts/installFilesPlugin.ts";
 import { noReactPlugin } from "./scripts/noReactPlugin.ts";
 import { precompileMessagesPlugin } from "./scripts/precompileMessagesPlugin.ts";
 import { sitePlugin } from "./scripts/sitePlugin.ts";
+import { stripApiDocsPlugin } from "./scripts/stripApiDocsPlugin.ts";
 import { resolvePostHogToken } from "./src/lib/analyticsGate.ts";
 
 /**
@@ -160,6 +161,7 @@ export default defineConfig(({ mode }) => {
       noReactPlugin(),
       clientFilesPlugin(),
       precompileMessagesPlugin(),
+      stripApiDocsPlugin(),
       installFilesPlugin(),
       sitePlugin(mode),
       // Env types come from cloudflare.config.ts itself

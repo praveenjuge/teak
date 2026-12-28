@@ -12,14 +12,18 @@ import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import * as UiAtom from "effect/ui/UiAtom";
 import { type LocaleState, localeAtom } from "./localeAtom";
 
+/** Every namespace but the other apps', which the web build leaves out. */
+type WebNamespace = Exclude<
+  TeakNamespace,
+  "extension" | `extension.${string}` | "mcpApp" | `mcpApp.${string}`
+>;
+
 export interface Translations {
   /** For `Intl`: undefined in English, so dates follow the browser. */
   readonly intl: string | undefined;
   readonly locale: UiLocale;
-  /** One namespace's messages: `h.reads.i18n.t("settings.export")("title")`. */
-  readonly t: <const N extends TeakNamespace>(
-    namespace: N
-  ) => TeakTranslator<N>;
+  /** One namespace's messages: `h.reads.i18n.t("folders.picker")("title")`. */
+  readonly t: <const N extends WebNamespace>(namespace: N) => TeakTranslator<N>;
 }
 
 export const makeTranslations = ({
@@ -31,7 +35,7 @@ export const makeTranslations = ({
   return {
     locale,
     intl: intlLocale(locale),
-    t: <const N extends TeakNamespace>(namespace: N) => {
+    t: <const N extends WebNamespace>(namespace: N) => {
       const translator =
         made.get(namespace) ?? createTeakTranslator(locale, all, namespace);
       made.set(namespace, translator);

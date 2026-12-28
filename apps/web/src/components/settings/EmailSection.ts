@@ -19,6 +19,7 @@ import { Icon } from "../ui/Icon";
 import { spinner } from "../ui/parts";
 import { formatRelativeTime } from "./importExportFormat";
 import { dataRow, iconTile, settingsCard } from "./settingsView";
+import "@/lib/settingsEnglish";
 
 export const EmailSaving = shareQuery(
   "EmailSaving",

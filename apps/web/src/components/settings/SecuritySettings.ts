@@ -7,6 +7,7 @@ import { Account } from "./account";
 import { DeleteAccount } from "./DeleteAccount";
 import { ConnectedApps, Devices } from "./SecurityConnections";
 import { listSkeleton, settingsList, settingsPage } from "./settingsView";
+import "@/lib/settingsEnglish";
 
 export const SecuritySettings = Html.component({
   name: "SecuritySettings",

@@ -7,6 +7,7 @@ import { Icon } from "../ui/Icon";
 import { ApiKeys, ApiKeysSection } from "./ApiKeysSection";
 import { EmailSaving, EmailSection } from "./EmailSection";
 import { settingsList, settingsPage } from "./settingsView";
+import "@/lib/settingsEnglish";
 
 const ALL_APPS_URL = "https://teakvault.com/apps";
 

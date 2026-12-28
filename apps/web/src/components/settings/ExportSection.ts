@@ -22,6 +22,7 @@ import { spinner } from "../ui/parts";
 import { toast } from "../ui/toast";
 import { formatCountdown } from "./importExportFormat";
 import { dataRow, settingsList } from "./settingsView";
+import "@/lib/settingsEnglish";
 
 /**
  * "Cancel export" takes "Start export"'s place, so the second click of a

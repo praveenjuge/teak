@@ -4,7 +4,8 @@
   "private": true,
   "sideEffects": [
     "*.css",
-    "./src/lib/client-telemetry.ts"
+    "./src/lib/client-telemetry.ts",
+    "./src/lib/settingsEnglish.ts"
   ],
   "type": "module",
   "scripts": {

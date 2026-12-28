@@ -34,6 +34,7 @@ import {
   TakeReport,
   UploadPercent,
 } from "./importTransfer";
+import "@/lib/settingsEnglish";
 
 type ImportProgress = Pick<
   ImportJob,

@@ -30,6 +30,7 @@ import {
   neighborOf,
   settingsCard,
 } from "./settingsView";
+import "@/lib/settingsEnglish";
 
 const API_DOCS_URL = "https://teakvault.com/docs/api";
 const UNNAMED = ["", "API Keys", "Default API key"];

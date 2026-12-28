@@ -5,6 +5,7 @@ import { failedRead, LoadFailed } from "../feedback/LoadFailed";
 import { ExportSection, LatestExport } from "./ExportSection";
 import { ImportSection, LatestImport } from "./ImportSection";
 import { settingsPage } from "./settingsView";
+import "@/lib/settingsEnglish";
 
 export const DataSettings = Html.component({
   name: "DataSettings",

@@ -36,6 +36,7 @@ import {
 import { customerPortalButton } from "./customerPortalButton";
 import { planOption, usageMeter } from "./PlanOption";
 import { dataRow, settingsPage } from "./settingsView";
+import "@/lib/settingsEnglish";
 
 const PLANS = getPolarPlanIds(
   process.env.NODE_ENV === "production" ? "production" : "development"

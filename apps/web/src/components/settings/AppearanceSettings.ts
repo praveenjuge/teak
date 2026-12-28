@@ -17,6 +17,7 @@ import {
 } from "./LanguageRow";
 import { settingsPage } from "./settingsView";
 import { Theme, ThemePicker } from "./ThemePicker";
+import "@/lib/settingsEnglish";
 
 const Message = UiSchema.TaggedEnum({
   PickedLanguage: { value: Language },
