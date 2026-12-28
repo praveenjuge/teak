@@ -1,5 +1,6 @@
 import type { Effect } from "effect";
 import type { AiGatewayEnv, WorkersAiBinding } from "../ai/aiGateway";
+import type { ObjectGates } from "../deletionGate";
 import type { QuickActions } from "../media/browserRender";
 import type { OpFailure, OpInternal } from "../opFailure";
 import type { RawOpParams } from "../opParams";
@@ -27,7 +28,7 @@ export interface FilesOpsEnv
   LINK_PAGE_CACHE?: KVNamespace;
   MEDIA_RENDERER?: DurableObjectNamespace;
   MEDIA_RENDERER_INSTANCES?: string;
-  OBJECT_GATES?: DurableObjectNamespace;
+  OBJECT_GATES?: ObjectGates;
   POSTHOG_PROJECT_TOKEN?: string;
 }
 

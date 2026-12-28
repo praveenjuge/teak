@@ -1,5 +1,6 @@
 import type { D1Client } from "@effect/sql-d1";
 import type { SqliteClient } from "@effect/sql-sqlite-do";
+import type { ObjectGates } from "../../deletionGate";
 import type { JwtClaims } from "../auth/jwksCache";
 import type { CoreOps } from "../background/core";
 import type { VaultReadCache } from "../search/readCache";
@@ -36,7 +37,7 @@ export interface ReadEnv {
   INBOUND_EMAIL_DOMAIN?: string;
   MINIMUM_ANDROID_APP_VERSION?: string;
   MINIMUM_APPLE_APP_VERSION?: string;
-  OBJECT_GATES?: DurableObjectNamespace;
+  OBJECT_GATES?: ObjectGates;
   POSTHOG_INTERNAL_ACCOUNTS?: string;
   R2_KEY_PREFIX?: string;
   SIGNUPS_PAUSED?: string;

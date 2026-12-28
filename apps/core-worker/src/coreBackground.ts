@@ -3,7 +3,7 @@ import {
   parseFilesKeyPrefix,
 } from "@teak/shared/files/storage";
 import { Effect, Schema } from "effect";
-import { gatedEnv } from "./deletionGate";
+import { gatedEnv, type ObjectGates } from "./deletionGate";
 import { errorMessage } from "./errors";
 import {
   InvalidOpInput,
@@ -32,7 +32,7 @@ import { type Ending, instanceEnding } from "./workflows/instanceStatus";
 
 export interface CoreBackgroundEnv extends WorkflowBindingsEnv {
   BUCKET?: R2Bucket;
-  OBJECT_GATES?: DurableObjectNamespace;
+  OBJECT_GATES?: ObjectGates;
 }
 
 const vaultOf = opInput(

@@ -5,10 +5,10 @@ import {
   freezeObject,
   gatedBucket,
   gatedEnv,
-  ObjectDeletionGate,
+  type ObjectGates,
   objectIsFrozen,
-  WRITE_LEASE_MS,
 } from "./deletionGate";
+import { ObjectDeletionGate, WRITE_LEASE_MS } from "./objectDeletionGate";
 import { failed, failureText } from "./test/effects";
 import { FakeBucket, withObjectGates } from "./test/testsupport";
 
@@ -787,7 +787,7 @@ describe("gate calls while Cloudflare restarts the object", () => {
     return {
       env: {
         BUCKET: {} as R2Bucket,
-        OBJECT_GATES: namespace as unknown as DurableObjectNamespace,
+        OBJECT_GATES: namespace as unknown as ObjectGates,
       },
       calls: () => calls,
     };

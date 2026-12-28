@@ -1,7 +1,8 @@
 import { deflateSync } from "node:zlib";
 import { Cause, Effect, Semaphore } from "effect";
 import { tryCall } from "../boundary/call";
-import { ObjectDeletionGate } from "../deletionGate";
+import type { ObjectGates } from "../deletionGate";
+import { ObjectDeletionGate } from "../objectDeletionGate";
 
 const pngChunk = (type: string, data: Uint8Array): Uint8Array => {
   const out = new Uint8Array(12 + data.length);
@@ -351,7 +352,7 @@ export class FakeBucket {
 
 export function withObjectGates<T extends { BUCKET: unknown }>(
   env: T
-): T & { OBJECT_GATES: DurableObjectNamespace } {
+): T & { OBJECT_GATES: ObjectGates } {
   const instances = new Map<string, ObjectDeletionGate>();
   const namespace = {
     idFromName: (key: string) => key,
@@ -403,7 +404,7 @@ export function withObjectGates<T extends { BUCKET: unknown }>(
   };
   return {
     ...env,
-    OBJECT_GATES: namespace as unknown as DurableObjectNamespace,
+    OBJECT_GATES: namespace as unknown as ObjectGates,
   };
 }
 

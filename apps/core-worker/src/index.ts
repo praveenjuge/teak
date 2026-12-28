@@ -29,9 +29,9 @@ import { isServerFault, reportServerErrorResponse } from "./telemetry";
 import type { BackgroundEnv } from "./workflows/runtime";
 
 export { UserVault } from "./backend";
-export { ObjectDeletionGate } from "./deletionGate";
 export { FileReads } from "./files/fileReads";
 export { LinkFetcher, MediaRenderer } from "./media/mediaRenderer";
+export { ObjectDeletionGate } from "./objectDeletionGate";
 export { CoreOps } from "./ops/entrypoint";
 export {
   ClusterDurableQueue,
