@@ -14,6 +14,10 @@ export type Step =
   | { readonly copyPaste: "copy" | "cut"; readonly at?: string }
   /** Typing through an input method: what it shows, then what is chosen. */
   | { readonly compose: readonly string[]; readonly final: string }
+  /** A word an Android keyboard still underlines, so it may change it. */
+  | { readonly underline: string }
+  /** It moves its underline to the word at the caret, and changes that. */
+  | { readonly rewrite: readonly [string, string] }
   /** A phone keyboard replaces the word before the caret. */
   | { readonly correct: readonly [string, string] }
   /** Backspace on Android, where Chrome deletes although it was told not to. */
@@ -858,6 +862,31 @@ export const editorCases = [
         { type: "Eggs" },
       ],
       saves: "- [ ] Buy milk\n- [ ] Eggs",
+    },
+    {
+      name: "a tap on an earlier word while another is underlined",
+      note: "Warm today",
+      steps: [
+        { at: "today|" },
+        { type: " " },
+        { underline: "ok" },
+        { at: "War|m today ok" },
+        { type: "x" },
+      ],
+      saves: "Warxm today ok",
+    },
+    {
+      name: "a tap on another line while a word is underlined",
+      note: "World\n\nTwo",
+      steps: [
+        { at: "Two|" },
+        { type: " " },
+        { underline: "ok" },
+        { at: "World|" },
+        { rewrite: ["World", "Worlds"] },
+      ],
+      saves: "Worlds\n\nTwo ok",
+      caret: "Worlds|",
     },
     {
       name: "Backspace inside a word takes one letter each time",
