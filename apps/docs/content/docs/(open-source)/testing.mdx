@@ -42,7 +42,7 @@ Use the lowest layer that can observe the behavior.
 | `apps/android` | `tests/*.test.ts` (run by the `@teak/scripts` test task) and JUnit in each module's `src/test`; `core:model` reads the same shared fixtures |
 | repo scripts | `scripts/**/*.test.ts`, the `@teak/scripts` workspace's test task |
 
-`bun run test` runs every workspace's `test` task through Turbo, as the `Unit Tests` workflow does; `bun run verify` runs `typecheck`, `lint` and `test` for what this branch changed. For the backend alone, `bun run check:backend` is quicker ([Commit hook and CI](/docs/development#commit-hook-and-ci)). The Core Worker's test files run on every core and share globals within a process, so a test puts back any global it changes.
+`bun run test` runs every workspace's `test` task through Turbo, as the `Unit Tests` workflow does; `bun run verify` runs `typecheck`, `lint` and `test` for what this branch changed. For the backend alone, `bun run check:backend` is quicker ([Commit hook and CI](/docs/development#commit-hook-and-ci)). The Core Worker's test files run in two processes and share globals within each, so a test puts back any global it changes. Two leaves room for the other workspaces' tests, which Turbo runs beside them: the CLI's start real `teak` processes and time out when every core is busy.
 
 Turbo replays a cached pass until the workspace's files change. A test that reads another workspace's file lists it under `test.inputs` in its `turbo.json` with a `$TURBO_ROOT$/` path (as `packages/sdk/turbo.json` does), writing `*` for a directory name with parentheses such as `(developers)` (`scripts/repo/turbo-affected.test.ts` checks). The repo checks in `scripts/` read the whole tree.
 
