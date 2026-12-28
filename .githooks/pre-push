@@ -1,3 +1,4 @@
 #!/bin/sh
-# Merges and rebases skip the commit hook, so the repo-wide checks run again here.
+# Merges and rebases skip the commit hook, so the repo-wide checks run again here,
+# with the rules every E2E spec follows (under a second).
 bun run pre-push

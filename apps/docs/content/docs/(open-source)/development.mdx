@@ -89,7 +89,7 @@ bun run publish:raycast  # Publish to Raycast store
 
 The commit hook (`bun run pre-commit`, which runs `scripts/repo/pre-commit-checks.ts`) checks `bun.lock` against the manifests, lints the staged files and checks their format, then, when a workspace holds a staged file, runs `bun run types` over every workspace and `lint` for the staged ones, and the repo checks in `scripts/repo/` (plus the other `scripts/` tests when `scripts/` is staged, and the unit tests in `e2e/`, which check how specs are written, when that is). It doesn't run Effect's diagnostics or build anything: CI runs every workspace's checks on every push. To check everything your branch changed before you push, run `bun run verify`.
 
-Git skips the commit hook for a merge or a rebase, so the push hook (`bun run pre-push`) runs the repo checks in `scripts/repo/` once more, in about 7 seconds.
+Git skips the commit hook for a merge or a rebase, so the push hook (`bun run pre-push`) runs the repo checks in `scripts/repo/` once more, and the E2E suite's own unit tests, in about 7 seconds.
 
 `bun run check:backend` (`scripts/repo/check-backend.ts`) is the quick check while you change `apps/backend` or a package it uses. It compares with `origin/main`, including files you haven't committed, and runs types, lint and format on the changed files, and the backend tests whose imports reach them, all at once. It prints one line per check and the output of what failed. It leaves out `src/rendering.test.ts`, which starts a browser, unless you changed rendering, and runs every test when you change a file that no import reaches, such as `wrangler.jsonc`.
 
