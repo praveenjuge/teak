@@ -2,7 +2,7 @@ import { Context, Data, Effect, Layer } from "effect";
 import { tryCall } from "../boundary/call";
 import { planSendBatches } from "../queues/sendBatch";
 
-export type QueueName = "OBJECT_DELETIONS" | "R2_EVENTS" | "SWEEPS";
+export type QueueName = "OBJECT_DELETIONS" | "R2_EVENTS";
 
 export type QueuesEnv = Partial<Record<QueueName, Queue<unknown>>>;
 

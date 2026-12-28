@@ -424,16 +424,35 @@ const signatureProblem = Effect.fnUntraced(function* (
   return "no matching signature" as const;
 });
 
+/** What an account's vault is told of a webhook that is about it. */
+export interface PolarListeners<E> {
+  /** Analytics events Teak's own handlers (`polarWebhookEvents`) send. */
+  onAccountEvent: (event: PolarAccountEvent) => Effect.Effect<void, E>;
+  /** The account's subscription changed in D1. */
+  onPlanChanged: (teakUserId: string) => Effect.Effect<void, E>;
+}
+
+/** The account the plan reads find a Polar customer's subscription for. */
+const customerAccount = (sql: D1Client.D1Client, customerId: string) =>
+  Effect.map(
+    asGlobalFailure(
+      sql<{
+        userId: string;
+      }>`SELECT user_id AS "userId" FROM billing_customers WHERE id = ${customerId} LIMIT 1`
+    ),
+    ([row]) => row?.userId
+  );
+
 /**
  * `POST /polar/events`, as the component's `registerRoutes` answers it: a
  * webhook signed with `POLAR_WEBHOOK_SECRET` is mirrored into D1 and
- * answered 202; a bad signature 403. `onAccountEvent` gets the analytics
- * events Teak's own handlers (`polarWebhookEvents`) send.
+ * answered 202; a bad signature 403. A listener that fails fails the webhook,
+ * which Polar then sends again.
  */
 export const polarWebhook = Effect.fn("polar.webhook")(function* <E>(
   request: Request,
   env: PolarWebhookEnv & { GLOBAL_DB: D1Database },
-  onAccountEvent: (event: PolarAccountEvent) => Effect.Effect<void, E>
+  { onAccountEvent, onPlanChanged }: PolarListeners<E>
 ): Effect.fn.Return<Response, E | GlobalDatabaseFailed | PolarMirrorFailed> {
   const webhookSecret = readSecret(env, settings.polarWebhookSecret);
   if (!webhookSecret) {
@@ -452,13 +471,19 @@ export const polarWebhook = Effect.fn("polar.webhook")(function* <E>(
   const sql = globalSqlClient(env.GLOBAL_DB);
   switch (type) {
     case "subscription.created":
-    case "subscription.updated":
+    case "subscription.updated": {
+      const subscription = yield* readPayload(type, Subscription, data);
       yield* upsertPolarRow(
         sql,
         "polar:subscriptions",
-        subscriptionRow(yield* readPayload(type, Subscription, data))
+        subscriptionRow(subscription)
       );
+      const account = yield* customerAccount(sql, subscription.customer_id);
+      if (account) {
+        yield* onPlanChanged(account);
+      }
       break;
+    }
     case "product.created":
     case "product.updated":
       yield* upsertPolarRow(

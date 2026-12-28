@@ -2,6 +2,7 @@ import type { TeakTranslator } from "@teak/i18n";
 import type { CardTileText } from "@teak/shared/cardTileText";
 import { gridImageSrcSet } from "@teak/shared/files/images";
 import { formatLinkPrice } from "@teak/shared/price";
+import { isFileUnreadable } from "@teak/shared/processingStatus";
 import {
   hostForDisplay,
   normalizeUrlHost,
@@ -114,6 +115,15 @@ export const tileBody = (input: TileInput): TileBody => {
           width: size.width ?? 512,
         };
 
+  if (isFileUnreadable(card.processingStatus)) {
+    return {
+      _tag: "Note",
+      body: t.body("fileUnreadable"),
+      empty: t.body("emptyNote"),
+      heading: card.fileName ?? null,
+      source: null,
+    };
+  }
   switch (card.type) {
     case "text":
       return {

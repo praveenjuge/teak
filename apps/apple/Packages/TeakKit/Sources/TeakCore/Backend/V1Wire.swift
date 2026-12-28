@@ -1113,7 +1113,7 @@ extension V1Wire {
         public var highlightCount: Double?
         public var isDeleted: Bool?
         public var metadataStatus: String?
-        /// Per-stage processing state (classify, categorize, metadata, renderables, screenshot, archive, article), or null once nothing is tracked.
+        /// Per-stage processing state (classify, categorize, metadata, renderables, screenshot, archive, article), or null once nothing is tracked. A card made from an uploaded file has no fileUrl until the file is checked and stored, about a second later. A file that can't be read leaves its stages failed with the error file_unreadable.
         public var processingStatus: JSONValue?
         public var linkPreviewDescription: String?
         public var linkFacts: [V1Wire.LinkFact]?
@@ -1475,7 +1475,7 @@ extension V1Wire {
         /// The start of the card's text (an audio card's transcript), up to 280 characters, or null when it has none.
         public var previewText: String?
         public var metadataStatus: String?
-        /// Per-stage processing state (classify, categorize, metadata, renderables, screenshot, archive, article), or null once nothing is tracked.
+        /// Per-stage processing state (classify, categorize, metadata, renderables, screenshot, archive, article), or null once nothing is tracked. A card made from an uploaded file has no fileUrl until the file is checked and stored, about a second later. A file that can't be read leaves its stages failed with the error file_unreadable.
         public var processingStatus: JSONValue?
         public var savedAt: Double?
         /// True when the screenshot shows next to nothing, such as a blank page, so the apps show the link's text instead.
@@ -5440,7 +5440,7 @@ extension V1Wire {
         public var highlightCount: Double?
         public var isDeleted: Bool?
         public var metadataStatus: String?
-        /// Per-stage processing state (classify, categorize, metadata, renderables, screenshot, archive, article), or null once nothing is tracked.
+        /// Per-stage processing state (classify, categorize, metadata, renderables, screenshot, archive, article), or null once nothing is tracked. A card made from an uploaded file has no fileUrl until the file is checked and stored, about a second later. A file that can't be read leaves its stages failed with the error file_unreadable.
         public var processingStatus: JSONValue?
         public var linkPreviewDescription: String?
         public var linkFacts: [V1Wire.LinkFact]?

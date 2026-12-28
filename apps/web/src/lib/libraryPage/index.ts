@@ -55,7 +55,10 @@ import { reportSearch } from "@/lib/searchAnalytics";
 import { meaningAtom, rankingAtom } from "@/lib/searchRequests";
 import type { LibrarySort, SearchUrlState } from "@/lib/searchUrlState";
 import { steadyAtom } from "@/lib/steadyAtom";
-import { pendingUploadsAtom } from "@/lib/upload/pendingUploads";
+import {
+  pendingUploadsAtom,
+  uploadShowsMore,
+} from "@/lib/upload/pendingUploads";
 import { makeHeader } from "./header";
 import { narrowsBeyondWords, searchChips, searchResults } from "./results";
 import { makeVaultSetup } from "./vaultSetup";
@@ -403,13 +406,20 @@ export const makeLibraryPage = (
     if (uploads.length === 0) {
       return cards;
     }
-    // A made card replaces its placeholder as soon as it shows.
-    const shown = new Set(cards.map(({ id }) => id as string));
+    // A made card replaces its placeholder as soon as it has all that shows.
+    const shown = new Map(cards.map((card) => [card.id as string, card]));
+    const held = new Set<string>();
+    const waiting = uploads.filter((upload) => {
+      const made = upload.cardId ? shown.get(upload.cardId) : undefined;
+      if (made && uploadShowsMore(upload, made)) {
+        held.add(made.id);
+        return true;
+      }
+      return !made;
+    });
     return [
-      ...uploads
-        .filter(({ cardId }) => !(cardId && shown.has(cardId)))
-        .map(({ card }) => card),
-      ...cards,
+      ...waiting.map(({ card }) => card),
+      ...cards.filter(({ id }) => !held.has(id)),
     ];
   });
 

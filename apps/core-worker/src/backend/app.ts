@@ -73,16 +73,21 @@ export const createApp = ({
       syncSocket(request, env, keySet(env))
     ),
 
-    // Polar's webhooks, verified here (src/billing/polar.ts). An event about
-    // an account is also kept in that account's vault.
+    // Polar's webhooks, verified here (src/billing/polar.ts). That
+    // account's vault is told of its new plan, and keeps the event.
     route("POST", "/polar/events", ({ env, request }) =>
       Effect.gen(function* () {
         const vaults = yield* Vaults;
-        return yield* polarWebhook(request, env, (event) =>
-          vaults.call(event.teakUserId, (vault) =>
-            vault.recordAccountEvent(event)
-          )
-        ).pipe(Effect.orDie);
+        return yield* polarWebhook(request, env, {
+          onAccountEvent: (event) =>
+            vaults.call(event.teakUserId, (vault) =>
+              vault.recordAccountEvent(event)
+            ),
+          onPlanChanged: (teakUserId) =>
+            vaults.call(teakUserId, (vault) =>
+              vault.accountPlanChanged(teakUserId)
+            ),
+        }).pipe(Effect.orDie);
       })
     ),
 

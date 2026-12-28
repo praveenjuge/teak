@@ -1,7 +1,6 @@
 import type { Doc } from "@teak/api/appApi/model";
 import { stageFailed } from "@teak/shared/processingStatus";
 import { Effect } from "effect";
-import { promised } from "../../../backend/background/causeMessage";
 import type { BackgroundContext } from "../../../backend/background/context";
 import { patchCard } from "../../../backend/cards/cardWrites";
 import { cardNeedsAiMetadata } from "../../../backend/cards/derived";
@@ -19,12 +18,15 @@ import {
 } from "../../../backend/vault/sqlExpr";
 import { vaultQuery } from "../../../backend/vault/vaultSql";
 import type { WriteContext } from "../../../backend/writes/context";
-import { type ClusterEnv, startAiBackfill } from "../../../cluster";
+import {
+  isCardRunInFlight,
+  pendingCardRuns,
+  queueCardProcessing,
+} from "../../../backend/writes/outbox";
 
-// The AI backfill (`ai/backfill.ts`, `ai/queries.ts`): cards whose AI output
-// never came are claimed a batch at a time, each attempt counted, and handed
-// to a durable AI backfill run (src/cluster/aiBackfill.ts), which runs
-// their AI steps against the vault.
+// The AI backfill: cards whose AI output never came are claimed a batch at a
+// time, each attempt counted, and each gets a card-processing run that does
+// only the AI steps (`metadataOnly`), which waits while Workers AI is busy.
 // A card that failed every attempt in a day gives up with no tags.
 
 type CardDoc = Doc<"cards">;
@@ -35,6 +37,8 @@ const MAX_AI_BACKFILL_ATTEMPTS =
   AI_BACKFILL_RETRY_WINDOW_HOURS / AI_BACKFILL_INTERVAL_HOURS;
 const AI_BACKFILL_BATCH_SIZE = 50;
 const AI_BACKFILL_GRACE_MS = 5 * 60 * 1000;
+/** Runs start this far apart, so a long backfill doesn't crowd Workers AI. */
+const AI_BACKFILL_SPACING_MS = 5000;
 const AI_BACKFILL_SCAN_LIMIT = 5 * AI_BACKFILL_BATCH_SIZE;
 
 const findCardsMissingAi = Effect.fnUntraced(function* (
@@ -76,22 +80,21 @@ const findCardsMissingAi = Effect.fnUntraced(function* (
   return found;
 });
 
-type AiBackfillClaim =
-  | { outcome: "claimed"; attempt: number; rev: number }
-  | { outcome: "exhausted" | "skipped" };
-
 const claimAiBackfillCard = Effect.fnUntraced(function* (
   ctx: WriteContext,
   cardId: string
-): Effect.fn.Return<AiBackfillClaim> {
+): Effect.fn.Return<"claimed" | "exhausted" | "skipped"> {
   const card = yield* ctx.docs.get<CardDoc>(cards, cardId);
   if (
     !card ||
     card.isDeleted === true ||
     !cardNeedsAiMetadata(card) ||
-    ctx.account.deleting
+    ctx.account.deleting ||
+    // Its own run is still on it, and a new one would drop that work.
+    (yield* isCardRunInFlight(ctx, card)) ||
+    (yield* pendingCardRuns(ctx, cardId)).length > 0
   ) {
-    return { outcome: "skipped" };
+    return "skipped";
   }
   const attempts = card.aiBackfillAttempts ?? 0;
   if (attempts >= MAX_AI_BACKFILL_ATTEMPTS) {
@@ -107,102 +110,40 @@ const claimAiBackfillCard = Effect.fnUntraced(function* (
       },
       updatedAt: ctx.now,
     });
-    return { outcome: "exhausted" };
+    return "exhausted";
   }
   yield* ctx.docs.patch(cards, cardId, { aiBackfillAttempts: attempts + 1 });
-  return {
-    outcome: "claimed",
-    attempt: attempts + 1,
-    rev: card.processingRev ?? 0,
-  };
+  return "claimed";
 });
 
-export interface AiBackfillCards {
-  cards: { attempt: number; cardId: string; rev: number }[];
-  exhausted: number;
-}
-
-export const claimAiBackfillCards = Effect.fnUntraced(function* (
-  ctx: WriteContext
-): Effect.fn.Return<AiBackfillCards> {
-  const claimed: AiBackfillCards["cards"] = [];
+/** Queues an AI-only run for each card that is still waiting for AI. */
+export const queueAiBackfill = Effect.fnUntraced(function* (ctx: WriteContext) {
+  let queued = 0;
   let exhausted = 0;
   for (const cardId of yield* findCardsMissingAi(ctx)) {
     const claim = yield* claimAiBackfillCard(ctx, cardId);
-    if (claim.outcome === "claimed") {
-      claimed.push({ attempt: claim.attempt, cardId, rev: claim.rev });
-    } else if (claim.outcome === "exhausted") {
+    if (claim === "claimed") {
+      yield* queueCardProcessing(ctx, cardId, {
+        delayMs: queued * AI_BACKFILL_SPACING_MS,
+        metadataOnly: true,
+      });
+      queued += 1;
+    } else if (claim === "exhausted") {
       exhausted += 1;
       yield* Effect.logWarning(
         "[ai/backfill] Gave up after repeated failures",
-        {
-          cardId,
-        }
+        { cardId }
       );
     }
   }
-  return { cards: claimed, exhausted };
+  return { exhausted, queued };
 });
-
-export const releaseAiBackfillCards = Effect.fnUntraced(function* (
-  ctx: WriteContext,
-  cardIds: readonly string[]
-): Effect.fn.Return<null> {
-  for (const cardId of cardIds) {
-    const attempts =
-      (yield* ctx.docs.get<CardDoc>(cards, cardId))?.aiBackfillAttempts ?? 0;
-    if (attempts > 0 && !ctx.account.deleting) {
-      yield* ctx.docs.patch(cards, cardId, {
-        aiBackfillAttempts: attempts - 1,
-      });
-    }
-  }
-  return null;
-});
-
-export type AiBackfillHandOff = (
-  env: BackgroundContext["env"],
-  vault: string,
-  cards: AiBackfillCards["cards"]
-) => Effect.Effect<void, unknown>;
-
-const startRuns: AiBackfillHandOff = (env, vault, claimed) =>
-  promised(() => startAiBackfill(env as unknown as ClusterEnv, vault, claimed));
 
 export const runAiBackfill = Effect.fn("aiBackfill.run")(function* (
-  bg: BackgroundContext,
-  handOff: AiBackfillHandOff = startRuns
+  bg: BackgroundContext
 ) {
-  const { cards: claimed, exhausted } = yield* bg.writing(claimAiBackfillCards);
-  if (exhausted > 0) {
-    yield* Effect.logWarning(
-      "[aiBackfill] gave up on cards after repeated failures",
-      {
-        exhausted,
-      }
-    );
+  const { exhausted, queued } = yield* bg.writing(queueAiBackfill);
+  if (queued > 0 || exhausted > 0) {
+    yield* Effect.log("[aiBackfill] queued", { exhausted, queued });
   }
-  if (claimed.length === 0) {
-    return 0;
-  }
-  yield* handOff(bg.env, bg.teakUserId, claimed).pipe(
-    Effect.onError(() =>
-      bg
-        .writing((ctx) =>
-          releaseAiBackfillCards(
-            ctx,
-            claimed.map(({ cardId }) => cardId)
-          )
-        )
-        .pipe(
-          Effect.catchCause((cause) =>
-            Effect.logError(
-              "[aiBackfill] could not release claimed cards",
-              cause
-            )
-          )
-        )
-    )
-  );
-  return claimed.length;
 });

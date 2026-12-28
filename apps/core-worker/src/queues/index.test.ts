@@ -4,12 +4,12 @@ import { queueRole } from ".";
 describe("queueRole", () => {
   test("names the same role on every deployment", () => {
     for (const queue of [
-      "teak-api-sweeps",
-      "teak-api-sweeps-dev",
-      "teak-e2e-api-sweeps",
-      "teak-local-api-sweeps",
+      "teak-r2-events",
+      "teak-r2-events-dev",
+      "teak-e2e-r2-events",
+      "teak-local-r2-events",
     ]) {
-      expect(queueRole(queue), queue).toBe("api-sweeps");
+      expect(queueRole(queue), queue).toBe("r2-events");
     }
   });
 });

@@ -2,13 +2,8 @@ import type { CoreOps } from "./background/core";
 
 export type Env = Omit<
   Cloudflare.Env,
-  | "CORE"
-  | "INVALID_AUTH_LIMITER"
-  | "SWEEPS"
-  | "VAULT_BACKUPS"
-  | "WORKOS_CLIENT_ID"
+  "CORE" | "INVALID_AUTH_LIMITER" | "VAULT_BACKUPS" | "WORKOS_CLIENT_ID"
 > & {
-  SWEEPS?: Queue<unknown>;
   VAULT_BACKUPS?: R2Bucket;
   INVALID_AUTH_LIMITER?: RateLimit;
   CORE?: CoreOps;

@@ -258,9 +258,9 @@ export const apiKeys = sqliteTable(
 );
 
 /**
- * One cross-user sweep a Cron Trigger started (src/background/sweeps.ts):
- * which tasks it fans out, how many accounts' messages it queued, and how
- * many the queue's consumer has finished. The backend's own: never copied.
+ * One round of the accounts' own periodic work (src/backend/background/sweeps.ts):
+ * which tasks were due, how many accounts it has reached (`enqueued`), and
+ * how many of those succeeded. The backend's own: never copied.
  */
 export const sweepRuns = sqliteTable(
   "sweep_runs",

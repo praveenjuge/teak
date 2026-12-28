@@ -282,12 +282,21 @@ describe("vault backups", () => {
         });
         yield* Effect.promise(() => vault.restoreToBookmark("a-bookmark"));
         db.run("DELETE FROM vault_meta WHERE key = 'recovery_pending'");
+        meta(db, "account_facts", '{"checkedAt":1,"isPro":true}');
         expect(
           yield* Effect.promise(() => vault.reconcileAfterRecovery(before))
         ).toEqual({
           applied: true,
           embeddings: { reembed: 1, vectorsToDelete: 0 },
         });
+        // The plan the vault had back then may not be today's.
+        expect(
+          db
+            .query<{ value: string }, []>(
+              "SELECT value FROM vault_meta WHERE key = 'account_facts'"
+            )
+            .get()?.value
+        ).toStartWith("forgotten:");
       })
   );
 

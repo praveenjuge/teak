@@ -73,6 +73,7 @@ bun run build            # Production build (all)
 bun run types            # Type errors in every workspace, in seconds (bun check)
 bun run lint && bun run typecheck # typecheck adds Effect's diagnostics, as CI does
 bun run test             # Every workspace's tests and repo checks (turbo)
+bun run check:backend    # Types, lint and the backend tests your change reaches
 bun run verify           # typecheck + lint + test for what this branch changed
 bun run --cwd packages/tests e2e # The end-to-end suite, on its own local stack
 
@@ -88,6 +89,8 @@ bun run clean            # Clear Turborepo caches
 ## Commit hook and CI
 
 The commit hook (`bun run pre-commit`, which runs `scripts/repo/pre-commit-checks.ts`) checks `bun.lock` against the manifests, runs Biome on the staged files, then, when a workspace holds a staged file, runs `bun run types` over every workspace and `lint` for the staged ones, and the repo checks in `scripts/repo/` (plus the other `scripts/` tests when `scripts/` is staged). It doesn't run Effect's diagnostics or build anything: CI runs every workspace's checks on every push. To check everything your branch changed before you push, run `bun run verify`.
+
+`bun run check:backend` (`scripts/repo/check-backend.ts`) is the quick check while you change `apps/core-worker` or a package it uses. It compares with `origin/main`, including files you haven't committed, and runs types, Biome on the changed files and the Core Worker tests whose imports reach them, all at once. It prints one line per check and the output of what failed. It leaves out `src/rendering.test.ts`, which starts a browser, unless you changed rendering, and runs every test when you change a file that no import reaches, such as `wrangler.jsonc`.
 
 Two checks run in the hook only when their own inputs change, because Turbo replays a cached pass otherwise:
 

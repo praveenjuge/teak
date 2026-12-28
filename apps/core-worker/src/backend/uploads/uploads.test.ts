@@ -3,6 +3,7 @@ import { MAX_FILE_SIZE } from "@teak/shared/fileFormats";
 import { filesCardKeyPrefix } from "@teak/shared/files/storage";
 import { MARKDOWN_CONTENT_MAX_BYTES } from "@teak/shared/markdown";
 import { Effect } from "effect";
+import { outboxFlush } from "../background/dispatch";
 import { accountStorageObjects } from "../global/schema";
 import { backgroundFor, fakeCore } from "../test/fakeCore";
 import { selectRows } from "../test/storage";
@@ -15,6 +16,7 @@ import {
 } from "../test/vaultScenario";
 import { documents, testSession, writeApp, writeV1 } from "../test/writeCalls";
 import * as vault from "../vault/schema";
+import { storeCardFile } from "./fileCards";
 import { finishPendingUpload } from "./finishUpload";
 import { expiredUploadSessionsCleanup, MULTIPART_PART_SIZE } from "./multipart";
 import { pendingCardNow } from "./pendingCards";
@@ -714,6 +716,25 @@ describe("an upload that says what card it becomes", () => {
     writeV1(world, "createCard", {
       body: { ...PAPER, fileKey, notes: "from the app" },
     });
+  /** What the vault's alarm does next, once a landed file has its card. */
+  const storeFiles = () => outboxFlush(backgroundFor(world, core));
+  const PHOTO = {
+    fileName: "photo.jpg",
+    fileSize: 2048,
+    mimeType: "image/jpeg",
+  };
+  const decodedAs = (decodedFormat: string) => {
+    core.answers["finalize-image-upload"] = ({ destinationKey }) => ({
+      decodedFormat,
+      destinationKey,
+      height: 300,
+      sourceEtag: "source",
+      storedEtag: "stored",
+      storedFileSize: 2048,
+      storedMimeType: decodedFormat,
+      width: 400,
+    });
+  };
 
   it.live("makes the card when the file lands, with no call from the app", () =>
     Effect.gen(function* () {
@@ -737,7 +758,132 @@ describe("an upload that says what card it becomes", () => {
           type: "document",
         }),
       ]);
+      // The upload is answered before its file is checked and stored.
+      expect(cards()[0]?.fileKey).toBeUndefined();
+      expect(core.calls).toEqual([]);
+      expect(deletedKeys()).toEqual([]);
+
+      yield* storeFiles();
+      expect(cards()[0]?.fileKey).toStartWith(`${PREFIX}stored/file/`);
+      expect(outbox().map((row) => row.kind)).toContain("cardProcessing");
       expect(deletedKeys()).toEqual([upload.body.fileKey]);
+    })
+  );
+
+  it.live("gives the card its picture's size, type and name once read", () =>
+    Effect.gen(function* () {
+      decodedAs("image/gif");
+      const { body } = yield* start(
+        { fileFacts: { height: 1, width: 1 } },
+        PHOTO
+      );
+      yield* finish(body.fileKey);
+      expect(cards()[0]).toMatchObject({
+        metadataTitle: "photo.jpg",
+        type: "image",
+      });
+      yield* storeFiles();
+      expect(cards()).toEqual([
+        expect.objectContaining({
+          fileMetadata: expect.objectContaining({
+            fileName: "photo.gif",
+            height: 300,
+            mimeType: "image/gif",
+            width: 400,
+          }),
+          metadataTitle: "photo.gif",
+          type: "video",
+        }),
+      ]);
+    })
+  );
+
+  it.live("marks a card whose file can't be read, and keeps it so", () =>
+    Effect.gen(function* () {
+      core.answers["finalize-image-upload"] = { fail: "UNSUPPORTED" };
+      const { body } = yield* start({}, PHOTO);
+      const { cardId } = yield* finish(body.fileKey);
+      yield* storeFiles();
+      const [card] = cards();
+      expect(card?.fileKey).toBeUndefined();
+      expect(card?.processingStatus).toMatchObject({
+        metadata: { error: "file_unreadable", status: "failed" },
+        renderables: { error: "file_unreadable", status: "failed" },
+      });
+      expect(deletedKeys()).toEqual([body.fileKey]);
+      expect(outbox().map((row) => row.kind)).not.toContain("cardProcessing");
+
+      expect(yield* finish(body.fileKey)).toEqual({ cardId, outcome: "made" });
+      const refresh = yield* writeV1(world, "refreshCard", {
+        params: { cardId: cardId as string },
+      });
+      expect(refresh.status).toBe(409);
+      expect(cards()).toEqual([card]);
+    })
+  );
+
+  it.live("tries again when a file couldn't be stored for now", () =>
+    Effect.gen(function* () {
+      const answer = core.answers["finalize-upload"];
+      core.answers["finalize-upload"] = { fail: "INTERNAL" };
+      const { body } = yield* start({});
+      const { cardId } = yield* finish(body.fileKey);
+      yield* storeFiles();
+      const [row] = outbox().filter(({ kind }) => kind === "storeCardFile");
+      expect(row).toMatchObject({ attempts: 1, state: "pending" });
+      expect(cards()[0]?.processingStatus).toMatchObject({
+        renderables: { status: "pending" },
+      });
+      // Asked for again meanwhile, the card is named and its file kept.
+      expect(yield* finish(body.fileKey)).toEqual({ cardId, outcome: "made" });
+      expect((yield* createCard(body.fileKey)).body.cardId).toBe(cardId);
+      expect(deletedKeys()).toEqual([]);
+
+      core.answers["finalize-upload"] = answer;
+      yield* storeCardFile(backgroundFor(world, core), {
+        cardId: cardId as string,
+        sourceKey: body.fileKey,
+      });
+      expect(cards()[0]?.fileKey).toStartWith(`${PREFIX}stored/file/`);
+      expect(deletedKeys()).toEqual([body.fileKey]);
+    })
+  );
+
+  it.live("stores nothing for a card deleted before its file was read", () =>
+    Effect.gen(function* () {
+      const { body } = yield* start({});
+      const { cardId } = yield* finish(body.fileKey);
+      yield* backgroundFor(world, core).writing((ctx) =>
+        ctx.docs.delete(vault.cards, cardId as string)
+      );
+      yield* storeFiles();
+      expect(core.calls).toEqual([]);
+      expect(deletedKeys()).toEqual([body.fileKey]);
+    })
+  );
+
+  it.live("a note's card waits for its text", () =>
+    Effect.gen(function* () {
+      core.answers["finalize-upload"] = ({ destinationKey }) => ({
+        content: "# Hello",
+        destinationKey,
+        sourceEtag: "source",
+        storedEtag: "stored",
+        storedFileSize: 7,
+        storedMimeType: "text/markdown",
+      });
+      const { body } = yield* start(
+        {},
+        { fileName: "note.md", fileSize: 7, mimeType: "text/markdown" }
+      );
+      yield* finish(body.fileKey);
+      expect(cards()).toEqual([
+        expect.objectContaining({
+          content: "# Hello",
+          fileKey: expect.any(String),
+          type: "text",
+        }),
+      ]);
     })
   );
 
@@ -808,14 +954,11 @@ describe("an upload that says what card it becomes", () => {
     })
   );
 
-  it.live("leaves an upload without a card, or a bad file, alone", () =>
+  it.live("leaves an upload without a card alone", () =>
     Effect.gen(function* () {
       const plain = yield* writeV1(world, "createUpload", { body: PAPER });
       expect(new URL(plain.body.uploadUrl).searchParams.get("card")).toBeNull();
       expect(yield* finish(plain.body.fileKey)).toEqual({ outcome: "none" });
-      const { body } = yield* start({});
-      core.answers["finalize-upload"] = { fail: "NOT_FOUND" };
-      expect(yield* finish(body.fileKey)).toEqual({ outcome: "failed" });
       expect(cards()).toEqual([]);
     })
   );

@@ -46,7 +46,7 @@ Secrets, put with the owner's OK (`secrets.required` lists them):
 `SITE_URL`, `BILLING_DISABLED`, `PUBLIC_ORIGIN` and `WORKOS_RESOURCE_ORIGIN`
 stay unset; the defaults are production's.
 
-Manage them with `cf workers secrets update|delete|list <NAME> --worker core-worker`
+Manage them with `cf workers secrets update|delete|list <NAME> --worker teak-backend`
 (`delete` needs `--force`; `list` shows names only), or
 `bunx wrangler secret put <NAME>` in `apps/core-worker`.
 
@@ -112,14 +112,14 @@ Teak's own deployments of `apps/core-worker`. How it is built is "Core Worker (`
 
 | Worker | Config | Notes |
 | --- | --- | --- |
-| `core-worker` (production) | `apps/core-worker/wrangler.jsonc` | Serves `files.teakvault.com` from `teak-files-prod`, and `teakvault.com/api` and `/mcp`. Container apps keep their `teak-files-proxy-*` names; renaming would create new apps. |
+| `teak-backend` (production) | `apps/core-worker/wrangler.jsonc` | Serves `files.teakvault.com` from `teak-files-prod`, and `teakvault.com/api` and `/mcp`. Container apps keep their `teak-files-proxy-*` names; renaming would create new apps. |
 | self-hosted | `apps/core-worker/self-host/wrangler.jsonc` | `bun run deploy:self-host` deploys an ignored copy, `self-host/wrangler.deploy.jsonc`, because Wrangler writes resource IDs back into the config it deployed. |
 
 The Worker needs Workers Paid: `cpu_ms` 5 minutes and `subrequests` 20,000 let a 10,000-file export run in one request. A named AI gateway must exist before a deploy that names it.
 
 ### Deploying
 
-Workers Builds deploys `core-worker` from `main` with `bun run deploy` (D1 migrations to `teak-global`, then `wrangler deploy`). D1 migrations aren't rolled back, so a rolled-back Worker runs against a database a newer one migrated. The renderer image rolls out after the Worker, so media ops answer `RENDERER_UNAVAILABLE` (and retry) until a renderer is up.
+Workers Builds deploys `teak-backend` from `main` with `bun run deploy` (D1 migrations to `teak-global`, then `wrangler deploy`). D1 migrations aren't rolled back, so a rolled-back Worker runs against a database a newer one migrated. The renderer image rolls out after the Worker, so media ops answer `RENDERER_UNAVAILABLE` (and retry) until a renderer is up.
 
 From `apps/core-worker`:
 
@@ -155,7 +155,7 @@ Each config lists its secrets under `secrets.required`: a deploy fails while one
 
 ### Save by email
 
-Email Routing on `in.teakvault.com` has a literal `save@` rule with action **Send to a Worker** (`core-worker`), with Subaddressing on. `INBOUND_EMAIL_DOMAIN` is `in.teakvault.com` and `MAX_BODY_BYTES` is `1048576`.
+Email Routing on `in.teakvault.com` has a literal `save@` rule with action **Send to a Worker** (`teak-backend`), with Subaddressing on. `INBOUND_EMAIL_DOMAIN` is `in.teakvault.com` and `MAX_BODY_BYTES` is `1048576`.
 
 **Rollback:** disable the subdomain's `save@` rule (or Email Routing on the subdomain). The backend can stay deployed.
 
@@ -220,7 +220,7 @@ and tell him what you will restore to.
    the Core Worker:
 
    ```bash
-   cf workers secrets update TEAK_API_ADMIN_TOKEN --worker core-worker --type secret_text --text "$(cat <file>)"
+   cf workers secrets update TEAK_API_ADMIN_TOKEN --worker teak-backend --type secret_text --text "$(cat <file>)"
    ```
 
    Then set `ORIGIN=https://teakvault.com/api` and
@@ -269,7 +269,7 @@ and tell him what you will restore to.
 5. Delete the token, and trash its file:
 
    ```bash
-   cf workers secrets delete TEAK_API_ADMIN_TOKEN --worker core-worker --force
+   cf workers secrets delete TEAK_API_ADMIN_TOKEN --worker teak-backend --force
    ```
 
 ### What a restore doesn't change

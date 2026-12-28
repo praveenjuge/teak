@@ -2,6 +2,7 @@ import type { V1Schema } from "@teak/api/operations";
 import type { CardTileText } from "@teak/shared/cardTileText";
 import type { CardType } from "@teak/shared/constants";
 import { type FileFormat, inferFileFormat } from "@teak/shared/fileFormats";
+import { isFileUnreadable } from "@teak/shared/processingStatus";
 import type { IconNode } from "vadivam";
 import { cardTypeIcons } from "./cardTypeIcons";
 import { type LinkTitleTranslator, resolveLinkTitle } from "./linkTitle";
@@ -96,6 +97,16 @@ const specOf = (type: string | undefined): CardTypeSpec | undefined =>
 
 export const isFileCardType = (type: string | undefined): boolean =>
   specOf(type)?.file === true;
+
+/** Whether a card has a file to download: not one that couldn't be read. */
+export const hasFile = (card: {
+  fileName?: string | null;
+  processingStatus?: Record<string, unknown> | null;
+  type?: string;
+}): boolean =>
+  Boolean(card.fileName) &&
+  isFileCardType(card.type) &&
+  !isFileUnreadable(card.processingStatus);
 
 export const hasEditableText = (type: string | undefined): boolean =>
   specOf(type)?.editableText === true;

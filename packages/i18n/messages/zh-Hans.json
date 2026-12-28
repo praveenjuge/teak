@@ -1058,7 +1058,8 @@
       "bulkDescription": "{count, plural, other {这将永久删除 # 张卡片及其文件。}}此操作无法撤销。"
     },
     "body": {
-      "emptyNote": "空笔记"
+      "emptyNote": "空笔记",
+      "fileUnreadable": "无法读取此文件。请重新上传。"
     },
     "link": {
       "markedAs": "{verb, select, read {已标为已读} watched {已标为已看} listened {已标为已听} bought {已标为已买} cooked {已标为已做} played {已标为已玩} other {已标为已完成}}"

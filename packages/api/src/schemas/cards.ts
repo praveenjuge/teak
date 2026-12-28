@@ -96,7 +96,7 @@ const cardFields = {
   metadataStatus: text(),
   processingStatus: Schema.NullOr(anyObject()).annotate({
     description:
-      "Per-stage processing state (classify, categorize, metadata, renderables, screenshot, archive, article), or null once nothing is tracked.",
+      "Per-stage processing state (classify, categorize, metadata, renderables, screenshot, archive, article), or null once nothing is tracked. A card made from an uploaded file has no fileUrl until the file is checked and stored, about a second later. A file that can't be read leaves its stages failed with the error file_unreadable.",
   }),
   linkPreviewDescription: text(),
   linkFacts: Schema.Array(

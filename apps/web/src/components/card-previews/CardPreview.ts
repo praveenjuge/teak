@@ -1,3 +1,4 @@
+import { isFileUnreadable } from "@teak/shared/processingStatus";
 import { Schema } from "effect";
 import * as Html from "effect/ui/html/Html";
 import * as UiSchema from "effect/ui/UiSchema";
@@ -80,6 +81,12 @@ export const CardPreview = Html.component({
     const { i18n, linkCheck } = h.reads;
     const readOnly = Boolean(card.isDeleted);
     const preview = () => {
+      if (isFileUnreadable(card.processingStatus)) {
+        return h.p
+          .attr("role", "status")
+          .class("text-muted-foreground self-center text-center text-sm")
+          .children(i18n.t("cards.body")("fileUnreadable"));
+      }
       switch (card.type) {
         case "text":
           return TextPreview(h, {

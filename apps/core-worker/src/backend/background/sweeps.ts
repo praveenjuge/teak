@@ -1,12 +1,12 @@
-import { type Cause, Clock, Cron, Effect, Option, Schema } from "effect";
+import { BACKEND_TICK } from "@teak/shared/cronSchedules";
+import { type Cause, Clock, Cron, Effect, Schedule, Schema } from "effect";
 import { failureOf } from "../../boundary/entry";
-import { consumeMessages, QueueVerdict } from "../../boundary/queue";
 import { sendCronEvents } from "../../coreBackground";
 import { gatedEnv } from "../../deletionGate";
 import { errorMessage } from "../../errors";
 import type { AnalyticsEventItem } from "../../protocol";
 import { sweepStalePendingUploads } from "../../queues/r2Events";
-import { GlobalDatabase, Queues, Vaults } from "../../services";
+import { GlobalDatabase, Vaults } from "../../services";
 import { readSecret, settings } from "../../services/config";
 import { randomUuid, uuidUnsafe } from "../../services/crypto";
 import { asGlobalFailure } from "../../services/globalDatabase";
@@ -23,36 +23,29 @@ import {
   WORKOS_FAILED_EVENTS,
 } from "./workosAuthFailures";
 
-// The Worker's crons (the weekly pending-upload sweep, the dispatch watchdog,
-// WorkOS's failed sign-ins and the per-account sweeps; `CRONS` in
-// @teak/shared/cronSchedules), each a ClusterCron on the schedule below
-// (`CRON_JOBS`, src/cluster/crons.ts) that the Cron Trigger only wakes. Work
-// that spans accounts fans out:
-// each tick that has per-account tasks records a run in D1 `sweep_runs`,
-// queues one `SWEEPS` message per account naming the tasks, and the queue's
-// consumer runs them in that account's vault (src/background/vaultSweeps.ts)
-// and counts it done. Work outside any vault (expired idempotency keys,
-// WorkOS's events) runs in the cron itself.
+// The Worker's timed jobs (`CRON_JOBS`). The one Cron Trigger ticks every
+// 15 minutes (`BACKEND_TICK` in @teak/shared/cronSchedules) and `runCrons`
+// runs the jobs due at that tick. Work each account does for itself (the
+// tasks in `VAULT_SWEEP_SCHEDULE`) runs in its vault: a sweep calls every
+// account's vault with the tasks that are due (src/backend/background/vaultSweeps.ts)
+// and notes how far it got in D1 `sweep_runs`, so a later tick picks up one
+// that was cut short.
 
-export interface SweepMessage {
-  runId: string;
-  tasks: string[];
-  teakUserId: string;
-}
-
-interface Schedule {
+interface JobSchedule {
   readonly cron: string;
   readonly name: string;
 }
 
-const schedule = (name: string, cron: string): Schedule => ({ cron, name });
+const schedule = (name: string, cron: string): JobSchedule => ({ cron, name });
 
+const EVERY_TICK = schedule("every-tick", BACKEND_TICK);
 const HOURLY_30 = schedule("hourly-30", "30 * * * *");
+const HOURLY_45 = schedule("hourly-45", "45 * * * *");
 const EVERY_6H = schedule("every-6h", "0 1,7,13,19 * * *");
 const DAILY_01 = schedule("daily-01", "0 1 * * *");
 const MONDAY_01 = schedule("monday-01", "0 1 * * 1");
 
-export const VAULT_SWEEP_SCHEDULE: Record<string, Schedule> = {
+export const VAULT_SWEEP_SCHEDULE: Record<string, JobSchedule> = {
   aiMetadataBackfill: EVERY_6H,
   [BACKUP_TASK]: DAILY_01,
   cleanupAbandonedImportUploads: EVERY_6H,
@@ -79,7 +72,7 @@ export const cronOf = (expression: string): Cron.Cron => {
   return parsed;
 };
 
-const isDue = (due: Schedule, at: Date) => Cron.match(cronOf(due.cron), at);
+const isDue = (due: JobSchedule, at: Date) => Cron.match(cronOf(due.cron), at);
 
 const tickOf = (scheduledTime: number) =>
   new Date(Math.floor(scheduledTime / (15 * 60_000)) * 15 * 60_000);
@@ -91,30 +84,83 @@ export const dueVaultSweeps = (scheduledTime: number): string[] => {
     .map(([task]) => task);
 };
 
-const SEND_BATCH = 100;
+const SWEEP_PAGE = 100;
+const SWEEP_CONCURRENCY = 10;
+const SWEEP_RETRIES = 2;
+const SWEEP_RETRY_DELAY = "20 seconds";
+const ACCOUNT_SWEEP_TIMEOUT = "4 minutes";
 
-const sweepAccounts = (after: string | null) =>
+const sweepAccounts = (offset: number) =>
   GlobalDatabase.use(({ sql }) =>
     asGlobalFailure(
       sql<{
         teakUserId: string;
-      }>`SELECT teak_user_id AS "teakUserId" FROM users WHERE deleted_at IS NULL${
-        after === null ? sql`` : sql` AND teak_user_id > ${after}`
-      } ORDER BY teak_user_id LIMIT ${SEND_BATCH}`
+      }>`SELECT teak_user_id AS "teakUserId" FROM users WHERE deleted_at IS NULL ORDER BY teak_user_id LIMIT ${SWEEP_PAGE} OFFSET ${offset}`
     )
   );
 
-export const startVaultSweep = Effect.fn("startVaultSweep")(function* (
-  env: Pick<Env, "SWEEPS">,
-  tasks: string[],
-  at?: number
+/** One account's due tasks, in its vault. Whether they all succeeded. */
+const sweepAccount = (tasks: readonly string[], teakUserId: string) =>
+  Vaults.use((vaults) =>
+    vaults.call(teakUserId, (vault) => vault.runSweeps(teakUserId, [...tasks]))
+  ).pipe(
+    Effect.timeout(ACCOUNT_SWEEP_TIMEOUT),
+    Effect.tapError((error) =>
+      Effect.logError("[sweep] account failed").pipe(
+        Effect.annotateLogs({
+          error: errorMessage("cause" in error ? error.cause : error),
+        })
+      )
+    ),
+    // A deploy resets every vault, so a call it cut off gets another try.
+    Effect.retry({
+      schedule: Schedule.spaced(SWEEP_RETRY_DELAY),
+      times: SWEEP_RETRIES,
+    }),
+    Effect.map(({ failed }) => failed.length === 0),
+    Effect.orElseSucceed(() => false)
+  );
+
+/**
+ * Sweeps the accounts from `offset` on, a page at a time in ID order.
+ * `sweep_runs.enqueued` counts the accounts of finished pages, which is also
+ * where a resumed run starts.
+ */
+const sweepFrom = Effect.fn("sweepFrom")(function* (
+  runId: string,
+  tasks: readonly string[],
+  offset: number
 ) {
-  if (tasks.length === 0 || !env.SWEEPS) {
-    return null;
-  }
-  const now = at ?? (yield* Clock.currentTimeMillis);
   const { sql } = yield* GlobalDatabase;
-  const queues = yield* Queues;
+  let swept = offset;
+  while (true) {
+    const accounts: readonly { teakUserId: string }[] =
+      yield* sweepAccounts(swept);
+    const results = yield* Effect.forEach(
+      accounts,
+      ({ teakUserId }) => sweepAccount(tasks, teakUserId),
+      { concurrency: SWEEP_CONCURRENCY }
+    );
+    const done = results.filter(Boolean).length;
+    swept += accounts.length;
+    const last = accounts.length < SWEEP_PAGE;
+    const now = yield* Clock.currentTimeMillis;
+    yield* asGlobalFailure(
+      sql`UPDATE sweep_runs SET enqueued = ${swept}, done = done + ${done}, failed = failed + ${accounts.length - done}, finished_at = ${last ? now : null} WHERE id = ${runId}`
+    );
+    if (last) {
+      return;
+    }
+  }
+});
+
+export const runVaultSweep = Effect.fn("runVaultSweep")(function* (
+  tasks: readonly string[]
+) {
+  if (tasks.length === 0) {
+    return;
+  }
+  const { sql } = yield* GlobalDatabase;
   const runId = yield* randomUuid;
   yield* asGlobalFailure(
     sql`INSERT INTO sweep_runs ${sql.insert({
@@ -122,107 +168,45 @@ export const startVaultSweep = Effect.fn("startVaultSweep")(function* (
       enqueued: 0,
       failed: 0,
       id: runId,
-      started_at: now,
+      started_at: yield* Clock.currentTimeMillis,
       tasks: JSON.stringify(tasks),
     })}`
   );
-  let enqueued = 0;
-  let after: string | null = null;
-  while (true) {
-    const accounts: readonly { teakUserId: string }[] =
-      yield* sweepAccounts(after);
-    if (accounts.length === 0) {
-      break;
-    }
-    yield* queues.sendBatch(
-      "SWEEPS",
-      accounts.map(({ teakUserId }) => ({
-        body: { runId, tasks, teakUserId } satisfies SweepMessage,
-      }))
-    );
-    enqueued += accounts.length;
-    yield* asGlobalFailure(
-      sql`UPDATE sweep_runs SET enqueued = ${enqueued} WHERE id = ${runId}`
-    );
-    after = accounts.at(-1)?.teakUserId ?? null;
-    if (accounts.length < SEND_BATCH) {
-      break;
-    }
-  }
-  if (enqueued === 0) {
-    yield* asGlobalFailure(
-      sql`UPDATE sweep_runs SET finished_at = ${now} WHERE id = ${runId}`
-    );
-  }
-  return runId;
+  yield* sweepFrom(runId, tasks, 0);
 });
 
-const recordSweep = (runId: string, ok: boolean) =>
-  GlobalDatabase.use(({ sql }) =>
-    asGlobalFailure(
-      (ok
-        ? sql`UPDATE sweep_runs SET done = done + 1 WHERE id = ${runId}`
-        : sql`UPDATE sweep_runs SET failed = failed + 1 WHERE id = ${runId}`
-      ).pipe(
-        Effect.andThen(Clock.currentTimeMillis),
-        Effect.flatMap(
-          (now) =>
-            sql`UPDATE sweep_runs SET finished_at = ${now} WHERE id = ${runId} AND finished_at IS NULL AND done + failed >= enqueued`
-        )
-      )
-    )
-  );
+// A Cron Trigger's run ends within 15 minutes, so an unfinished sweep older
+// than that was cut short. The next round does the same work, so one from
+// before it is left alone.
+const SWEEP_CUT_SHORT_MS = 16 * 60 * 1000;
+const SWEEP_TOO_OLD_MS = 5 * 60 * 60 * 1000;
+const decodeTasks = Schema.decodeUnknownEffect(
+  Schema.fromJsonString(Schema.Array(Schema.String))
+);
 
-const SweepMessageBody = Schema.Struct({
-  runId: Schema.String,
-  tasks: Schema.Array(Schema.String),
-  teakUserId: Schema.String,
+/** Carries on a sweep whose run ended before it reached every account. */
+export const resumeVaultSweep = Effect.fn("resumeVaultSweep")(function* () {
+  const { sql } = yield* GlobalDatabase;
+  const now = yield* Clock.currentTimeMillis;
+  const [cutShort] = yield* asGlobalFailure(
+    sql<{
+      enqueued: number;
+      id: string;
+      tasks: string;
+    }>`SELECT id, tasks, enqueued FROM sweep_runs WHERE finished_at IS NULL AND started_at < ${now - SWEEP_CUT_SHORT_MS} AND started_at > ${now - SWEEP_TOO_OLD_MS} ORDER BY started_at DESC LIMIT 1`
+  );
+  if (!cutShort) {
+    return;
+  }
+  yield* Effect.logWarning("[sweep] resuming a sweep that was cut short").pipe(
+    Effect.annotateLogs({ runId: cutShort.id, swept: cutShort.enqueued })
+  );
+  yield* sweepFrom(
+    cutShort.id,
+    yield* decodeTasks(cutShort.tasks),
+    cutShort.enqueued
+  );
 });
-const decodeSweepMessage = Schema.decodeUnknownOption(SweepMessageBody);
-
-const SWEEP_ATTEMPTS = 3;
-
-const SWEEP_CONCURRENCY = 5;
-
-export const handleSweepBatch = (
-  batch: MessageBatch<unknown>
-): Effect.Effect<void, never, GlobalDatabase | Vaults> =>
-  consumeMessages(
-    batch.messages,
-    (message) =>
-      Option.match(decodeSweepMessage(message.body), {
-        onNone: () => Effect.void,
-        onSome: ({ runId, tasks, teakUserId }) =>
-          Vaults.use((vaults) =>
-            vaults.call(teakUserId, (vault) =>
-              vault.runSweeps(teakUserId, [...tasks])
-            )
-          ).pipe(
-            Effect.flatMap(({ failed }) =>
-              recordSweep(runId, failed.length === 0)
-            ),
-            Effect.mapError((error) => ({ error, runId }))
-          ),
-      }),
-    {
-      concurrency: SWEEP_CONCURRENCY,
-      onFailure: ({ error, runId }, message) =>
-        Effect.logError("[sweep] account failed").pipe(
-          Effect.annotateLogs({
-            attempts: message.attempts,
-            error: errorMessage(error.cause),
-          }),
-          Effect.andThen(
-            message.attempts >= SWEEP_ATTEMPTS
-              ? recordSweep(runId, false).pipe(
-                  Effect.ignore,
-                  Effect.as(QueueVerdict.ack)
-                )
-              : Effect.succeed(QueueVerdict.retry(60))
-          )
-        ),
-    }
-  );
 
 const IDEMPOTENCY_BATCH = 500;
 const IDEMPOTENCY_MAX_BATCHES = 20;
@@ -337,22 +321,26 @@ export interface CronJob {
     env: Env & WorkerBackgroundEnv,
     scheduledTime: number,
     deps?: CronDeps
-  ) => Effect.Effect<unknown, unknown, GlobalDatabase | Queues>;
-  readonly schedule: Schedule;
+  ) => Effect.Effect<unknown, unknown, GlobalDatabase | Vaults>;
+  readonly schedule: JobSchedule;
 }
 
-/**
- * Every scheduled job: the per-account sweep (the tasks due at its tick
- * fan out to every account), the weekly pending-upload sweep and
- * WorkOS's failed sign-ins. Each runs as its own `ClusterCron`
- * (src/cluster/crons.ts); `runCrons` runs the ones due at a tick.
- */
+/** Every timed job. `runCrons` runs the ones due at a tick. */
 export const CRON_JOBS: readonly CronJob[] = [
   {
     name: "vault-sweep",
     schedule: EVERY_6H,
-    run: (env, scheduledTime) =>
-      startVaultSweep(env, dueVaultSweeps(scheduledTime)),
+    run: (_env, scheduledTime) => runVaultSweep(dueVaultSweeps(scheduledTime)),
+  },
+  {
+    name: "vault-sweep-resume",
+    schedule: EVERY_TICK,
+    run: () => resumeVaultSweep(),
+  },
+  {
+    name: "idempotency-cleanup",
+    schedule: HOURLY_45,
+    run: () => cleanUpIdempotencyKeys(),
   },
   {
     name: "sweep-stale-pending-uploads",
@@ -376,11 +364,11 @@ export const CRON_JOBS: readonly CronJob[] = [
 ];
 
 /** Logs and reports a failed job; never fails. */
-export const reportCronFailure = (
+const reportCronFailure = (
   env: Env & WorkerBackgroundEnv,
   task: string,
   cause: Cause.Cause<unknown>,
-  waitUntil?: Pick<ExecutionContext, "waitUntil">
+  waitUntil: Pick<ExecutionContext, "waitUntil">
 ) => {
   const failure = failureOf(cause);
   return Effect.logError("[cron] failed").pipe(
@@ -396,17 +384,16 @@ export const reportCronFailure = (
 };
 
 /**
- * The jobs due at the tick `scheduledTime` falls in, one after another. A
- * job that fails is logged and reported, and the rest still run, so this
- * never fails. In the Worker each job is its own ClusterCron
- * (src/cluster/crons.ts); this runs a tick's jobs in one go, for tests.
+ * The jobs due at the tick `scheduledTime` falls in, side by side, so a long
+ * sweep holds up nothing else. A job that fails is logged and reported, and
+ * the rest still run, so this never fails.
  */
 export const runCrons = (
   env: Env & WorkerBackgroundEnv,
   scheduledTime: number,
   ctx: Pick<ExecutionContext, "waitUntil">,
   deps: CronDeps = {}
-): Effect.Effect<void, never, GlobalDatabase | Queues> => {
+): Effect.Effect<void, never, GlobalDatabase | Vaults> => {
   const tick = tickOf(scheduledTime);
   return Effect.forEach(
     CRON_JOBS.filter((job) => isDue(job.schedule, tick)),
@@ -417,6 +404,6 @@ export const runCrons = (
         ),
         Effect.withSpan(`cron ${job.name}`)
       ),
-    { discard: true }
+    { concurrency: "unbounded", discard: true }
   );
 };

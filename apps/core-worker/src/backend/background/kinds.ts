@@ -10,3 +10,4 @@ import "../../workflows/cardProcessing/vault/anchors";
 import "../../workflows/cardProcessing/vault/runs";
 import "./purges";
 import "../writes/tasks";
+import "../uploads/fileCards";

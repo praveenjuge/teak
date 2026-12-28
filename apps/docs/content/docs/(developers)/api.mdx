@@ -111,6 +111,8 @@ A palette's colors change with `addColors` and `removeColors`, each 1 to 12 hex 
   </Step>
   <Step title="Upload the bytes">
     `PUT` the file to the returned presigned URL. Teak makes the card as the file lands and answers its `data.cardId` and `data.appUrl`. If your app stops here, the card is still made.
+
+    The answer doesn't wait for Teak to check the file, so the card has no `fileUrl` for about a second. Poll `GET /v1/cards/:cardId` until it does. If the file can't be read, such as a broken picture, the stages in `processingStatus` fail with the error `file_unreadable`, and you can upload the file again as a new card.
   </Step>
   <Step title="Create the card, if the answer named none">
     Without `card`, or when the answer has no `cardId`, send the returned `fileKey`, the `ETag` response header as `fileEtag`, and file metadata to `POST /v1/cards`. If Teak already made the card, this answers that one, never a second. It also says why a card can't be made, such as `CARD_LIMIT_REACHED`. Add `fileFacts` with what you measured in the file, such as a video's `width` and `height` or a recording's `duration` in seconds and `recordingTimestamp`; Teak reads an image's size itself.

@@ -6,6 +6,8 @@ import {
 } from "@teak/shared/files/cardProcessing";
 import { pageArchiveSkipReason } from "@teak/shared/pageArchive";
 import {
+  FILE_UNREADABLE,
+  isFileUnreadable,
   mergeProcessingStages,
   stagePending,
 } from "@teak/shared/processingStatus";
@@ -92,7 +94,10 @@ const failCardRun = Effect.fnUntraced(function* (
     return;
   }
   const refresh = params.refresh === true;
-  const narrowed = params.archiveOnly === true || params.articleOnly === true;
+  const narrowed =
+    params.archiveOnly === true ||
+    params.articleOnly === true ||
+    params.metadataOnly === true;
   const archiveSeparately =
     !narrowed && pageArchiveSkipReason(card, { refresh }) === null;
   const articleSeparately =
@@ -160,6 +165,10 @@ registerDispatchKind("cardProcessing", {
     const card = yield* ctx.docs.get<CardDoc>(cards, paramsOf(row).cardId);
     if (!card || (card.processingRev ?? 0) !== row.rev) {
       return { skip: card ? "superseded" : "card_missing" };
+    }
+    // Nothing to process, and a run would clear why the card has no file.
+    if (isFileUnreadable(card.processingStatus)) {
+      return { skip: FILE_UNREADABLE };
     }
     if (row.reset) {
       yield* initializeCardProcessingState(ctx, card._id, {

@@ -105,22 +105,6 @@
       {
         "name": "USER_VAULT",
         "class_name": "UserVault"
-      },
-      {
-        "name": "CLUSTER_ENTITY",
-        "class_name": "ClusterEntity"
-      },
-      {
-        "name": "CLUSTER_WORKFLOW",
-        "class_name": "ClusterWorkflow"
-      },
-      {
-        "name": "CLUSTER_QUEUE",
-        "class_name": "ClusterDurableQueue"
-      },
-      {
-        "name": "CLUSTER_SINGLETON",
-        "class_name": "ClusterSingleton"
       }
     ]
   },
@@ -221,10 +205,6 @@
         "queue": "teak-object-deletions"
       },
       {
-        "binding": "SWEEPS",
-        "queue": "teak-api-sweeps"
-      },
-      {
         "binding": "R2_EVENTS",
         "queue": "teak-r2-events"
       }
@@ -248,13 +228,6 @@
         "max_batch_size": 100,
         "max_batch_timeout": 30,
         "max_retries": 5
-      },
-      {
-        "queue": "teak-api-sweeps",
-        "max_batch_size": 10,
-        "max_batch_timeout": 30,
-        "max_retries": 3,
-        "max_concurrency": 2
       }
     ]
   },

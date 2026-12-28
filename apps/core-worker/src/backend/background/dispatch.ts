@@ -351,33 +351,30 @@ const sendItems = Effect.fnUntraced(function* (
   );
 });
 
-const runCalls = Effect.fnUntraced(function* (
+/** Calls made side by side, so one photo of many doesn't wait for the rest. */
+const CALL_CONCURRENCY = 5;
+
+const runCalls = (
   bg: BackgroundContext,
   claimed: Extract<Claimed, { kind: "call" }>[]
-) {
-  for (const { id, row } of claimed) {
-    const spec = dispatchSpecFor(row.kind);
-    yield* Effect.gen(function* () {
-      if (spec?.delivery !== "call") {
-        return yield* Effect.fail(new Error("not_a_call"));
-      }
-      yield* Effect.suspend(() => spec.run(bg, row));
-      yield* bg.writing(
-        Effect.fnUntraced(function* (ctx) {
-          yield* markDelivered(ctx, [id]);
-        })
-      );
-    }).pipe(
-      Effect.catchCause((cause) =>
-        bg.writing(
-          Effect.fnUntraced(function* (ctx) {
-            yield* release(ctx, [id], causeMessage(cause));
-          })
+) =>
+  Effect.forEach(
+    claimed,
+    ({ id, row }) =>
+      Effect.gen(function* () {
+        const spec = dispatchSpecFor(row.kind);
+        if (spec?.delivery !== "call") {
+          return yield* Effect.fail(new Error("not_a_call"));
+        }
+        yield* Effect.suspend(() => spec.run(bg, row));
+        yield* bg.writing((ctx) => markDelivered(ctx, [id]));
+      }).pipe(
+        Effect.catchCause((cause) =>
+          bg.writing((ctx) => release(ctx, [id], causeMessage(cause)))
         )
-      )
-    );
-  }
-});
+      ),
+    { concurrency: CALL_CONCURRENCY, discard: true }
+  );
 
 const reclaimInterruptedCalls = Effect.fnUntraced(function* (
   ctx: WriteContext

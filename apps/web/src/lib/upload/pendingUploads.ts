@@ -2,6 +2,7 @@ import type { CardType } from "@teak/shared/constants";
 import { Clock, Effect } from "effect";
 import * as Atom from "effect/reactivity/Atom";
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
+import { isCardProcessing } from "@/components/cards/cardDisplay";
 import type { ClientCard } from "../cardTypes";
 
 /**
@@ -39,6 +40,19 @@ export const pendingUploadOf = Atom.family((id: string) =>
       get(pendingUploadsAtom).find((entry) => entry.card.id === id) ?? null
   )
 );
+
+/**
+ * Whether the placeholder still shows more than its made card: a picture's
+ * card is made before the picture is stored, so the local preview stays up
+ * until the card has one of its own.
+ */
+export const uploadShowsMore = (
+  upload: PendingUpload,
+  made: ClientCard
+): boolean =>
+  Boolean(upload.card.fileUrl) &&
+  !(made.thumbnailUrl ?? made.compactUrl ?? made.fileUrl) &&
+  isCardProcessing(made);
 
 const cardTypeOf = (file: File): CardType => {
   const kind = file.type.split("/", 1)[0];

@@ -1,7 +1,12 @@
 import { beforeEach, describe, expect, it } from "@teak/effect-test";
 import { Effect } from "effect";
 import { scenario, TEAK_USER, userDoc } from "../test/vaultScenario";
-import { OWNER_TTL_MS, sessionOwner } from "./sessionOwner";
+import { watchedD1 } from "../test/watchedD1";
+import {
+  OWNER_OUTAGE_TTL_MS,
+  OWNER_TTL_MS,
+  sessionOwner,
+} from "./sessionOwner";
 
 // Which Teak user a session acts as, without a D1 read on every call: the
 // isolate cache, and read replicas whose refusals the primary confirms.
@@ -57,6 +62,19 @@ describe("sessionOwner", () => {
         expect(yield* owner(d1, 1000 + OWNER_TTL_MS)).toEqual(ok);
         expect(reads.primary).toBe(2);
       })
+  );
+
+  it.live("keeps a known owner signed in for an hour while D1 is down", () =>
+    Effect.gen(function* () {
+      yield* world.put("users", [userDoc()]);
+      const d1 = watchedD1(world.d1);
+      const ok = yield* owner(d1.binding, 1000);
+      d1.down = true;
+      expect(yield* owner(d1.binding, 1000 + OWNER_TTL_MS)).toEqual(ok);
+      expect(
+        yield* Effect.flip(owner(d1.binding, 1000 + OWNER_OUTAGE_TTL_MS))
+      ).toMatchObject({ _tag: "GlobalDatabaseFailed" });
+    })
   );
 
   it.live("never caches for a session whose email isn't verified", () =>

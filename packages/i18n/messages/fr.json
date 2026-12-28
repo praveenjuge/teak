@@ -1058,7 +1058,8 @@
       "bulkDescription": "{count, plural, one {Cette action supprime définitivement # fiche et ses fichiers.} other {Cette action supprime définitivement # fiches et leurs fichiers.}} Elle est irréversible."
     },
     "body": {
-      "emptyNote": "Note vide"
+      "emptyNote": "Note vide",
+      "fileUnreadable": "Ce fichier n’a pas pu être lu. Importez-le à nouveau."
     },
     "link": {
       "markedAs": "{verb, select, read {Marquée comme lue} watched {Marquée comme vue} listened {Marquée comme écoutée} bought {Marquée comme achetée} cooked {Marquée comme cuisinée} played {Marquée comme jouée} other {Marquée comme terminée}}"

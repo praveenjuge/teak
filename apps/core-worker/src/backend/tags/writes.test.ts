@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "@teak/effect-test";
 import { TAG_OPERATION_STALL_MS } from "@teak/shared/tags";
 import { Effect } from "effect";
+import { markVaultDeleting } from "../account/facts";
 import { insertCard, type NewCard } from "../cards/cardWrites";
 import { createCardForUser } from "../cards/createCard";
 import { callApp, callV1 } from "../test/readCalls";
@@ -393,12 +394,7 @@ describe("tag operations", () => {
     Effect.gen(function* () {
       const id = yield* insert({ tags: ["keep-me", "other"] });
       const { body } = yield* start("rename", "other", "else");
-      yield* world.put("accountDeletionStates", [
-        doc("accountDeletionStates", {
-          userId: TEAK_USER,
-          startedAt: Date.now(),
-        }),
-      ]);
+      yield* markVaultDeleting(world.writeStores.vault, Date.now());
       yield* nextPass();
       expect(operation(body._id)).toMatchObject({ status: "running", pass: 2 });
       expect(yield* start("delete", "keep-me")).toMatchObject({

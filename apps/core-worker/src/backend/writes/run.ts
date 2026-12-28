@@ -1,9 +1,6 @@
 import { Effect } from "effect";
-import {
-  asGlobalFailure,
-  GlobalDatabaseFailed,
-} from "../../services/globalDatabase";
-import { cardEntitlement } from "../account/profile";
+import { GlobalDatabaseFailed } from "../../services/globalDatabase";
+import { vaultIsDeleting, writeAccount } from "../account/facts";
 import type { ReadError } from "../reads/appApi";
 import type { GlobalDb, ReadEnv, VaultDb } from "../reads/context";
 import type { WriteAccount, WriteContext } from "./context";
@@ -11,8 +8,9 @@ import { queueVaultTask } from "./outbox";
 import { VaultDocs } from "./store";
 import { type TransactionSync, transact } from "./transaction";
 
-// How a write runs inside the caller's vault: the facts it needs from D1 are
-// read first, then its work, its follow-ups (`ctx.schedule`) and the tag
+// How a write runs inside the caller's vault: what it needs to know of the
+// account comes first, from the vault's own copy (src/backend/account/facts.ts)
+// unless that is missing or old, then its work, its follow-ups (`ctx.schedule`) and the tag
 // summary rebuild all run in one `transactionSync`, which commits them
 // together or rolls every one back.
 
@@ -29,43 +27,13 @@ export interface PrepareContext {
   teakUserId: string;
 }
 
-/**
- * The account facts a write needs from D1 (`WriteAccount`), read side by side:
- * D1 can be far from the vault, and every write waits for them.
- */
-export const writeAccount = Effect.fn("writeAccount")(function* (
-  prepare: PrepareContext
-) {
-  const { sql } = prepare.global;
-  const [[deletion], [owner], hasPremium] = yield* Effect.all(
-    [
-      asGlobalFailure(
-        sql`SELECT id FROM account_deletion_states WHERE user_id = ${prepare.teakUserId} LIMIT 1`
-      ),
-      asGlobalFailure(
-        sql<{
-          deletedAt: number | null;
-        }>`SELECT deleted_at AS "deletedAt" FROM users WHERE teak_user_id = ${prepare.teakUserId} LIMIT 1`
-      ),
-      cardEntitlement(prepare, prepare.teakUserId),
-    ],
-    { concurrency: "unbounded" }
-  );
-  const deleting = deletion !== undefined;
-  return {
-    deleting,
-    closed: deleting || (owner?.deletedAt ?? null) !== null,
-    hasPremium,
-  } satisfies WriteAccount;
-});
-
 /** The write a caller asks for: its work in the vault, never a wait. */
 export type VaultWork<A, E> = (ctx: WriteContext) => Effect.Effect<A, E>;
 
 /**
- * `work` as one write in the caller's vault: the account facts from D1
- * first (a D1 failure fails with `GlobalDatabaseFailed`), then one
- * transaction. Whatever stops `work` or a follow-up, a refusal or a defect,
+ * `work` as one write in the caller's vault: the account facts first
+ * (`writeAccount`; it fails with `GlobalDatabaseFailed` only when the vault has
+ * none and D1 fails), then one transaction. Whatever stops `work` or a follow-up, a refusal or a defect,
  * rolls the transaction back and is this Effect's own exit.
  */
 export const vaultWrite = <A, E>(
@@ -73,7 +41,7 @@ export const vaultWrite = <A, E>(
   prepare: PrepareContext,
   work: VaultWork<A, E>
 ): Effect.Effect<A, E | GlobalDatabaseFailed | ReadError> =>
-  Effect.flatMap(writeAccount(prepare), (account) =>
+  Effect.flatMap(writeAccount(stores.vault, prepare), (account) =>
     inTransaction(stores, prepare, account, work)
   );
 
@@ -85,34 +53,42 @@ const inTransaction = <A, E>(
 ): Effect.Effect<A, E | ReadError> =>
   Effect.suspend(() => {
     const followUps: Effect.Effect<unknown, ReadError>[] = [];
-    const ctx: WriteContext = {
-      account,
-      docs: new VaultDocs(stores.vault, () => prepare.now),
-      env: prepare.env,
-      now: prepare.now,
-      teakUserId: prepare.teakUserId,
-      vault: stores.vault,
-      schedule: (followUp) =>
-        Effect.sync(() => {
-          followUps.push(followUp);
-        }),
-      later: (delayMs, task, args) =>
-        queueVaultTask(ctx, Math.max(0, delayMs), task, args),
-      savepoint: (nested) =>
-        Effect.suspend(() => {
-          const scheduled = followUps.length;
-          return transact(stores.transactionSync, nested).pipe(
-            Effect.onError(() =>
-              Effect.sync(() => {
-                followUps.length = scheduled;
-              })
-            )
-          );
-        }),
+    const contextFor = (closing: boolean): WriteContext => {
+      const ctx: WriteContext = {
+        account: closing
+          ? { ...account, closed: true, deleting: true }
+          : account,
+        docs: new VaultDocs(stores.vault, () => prepare.now),
+        env: prepare.env,
+        now: prepare.now,
+        teakUserId: prepare.teakUserId,
+        vault: stores.vault,
+        schedule: (followUp) =>
+          Effect.sync(() => {
+            followUps.push(followUp);
+          }),
+        later: (delayMs, task, args) =>
+          queueVaultTask(ctx, Math.max(0, delayMs), task, args),
+        savepoint: (nested) =>
+          Effect.suspend(() => {
+            const scheduled = followUps.length;
+            return transact(stores.transactionSync, nested).pipe(
+              Effect.onError(() =>
+                Effect.sync(() => {
+                  followUps.length = scheduled;
+                })
+              )
+            );
+          }),
+      };
+      return ctx;
     };
     return transact(
       stores.transactionSync,
       Effect.gen(function* () {
+        // Read in the transaction, so no write gets past a deletion that
+        // began while it waited.
+        const ctx = contextFor(yield* vaultIsDeleting(stores.vault));
         const result = yield* work(ctx);
         for (let next = followUps.shift(); next; next = followUps.shift()) {
           yield* next;

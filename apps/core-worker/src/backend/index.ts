@@ -13,7 +13,7 @@ import type { WorkosResource } from "./auth/workosConnectTokens";
 import { runRejectingAsThrown } from "./background/causeMessage";
 import type { Env } from "./env";
 
-export { handleSweepBatch, runCrons } from "./background/sweeps";
+export { runCrons } from "./background/sweeps";
 export { UserVault } from "./vault/userVault";
 
 // The backend half of the Worker (src/index.ts wires it in): the API, MCP

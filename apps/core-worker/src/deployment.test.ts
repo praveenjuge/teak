@@ -178,3 +178,20 @@ test("no app version the backend can't serve gets past the update screen", () =>
     )
   ).toBe(false);
 });
+
+// Background work runs three ways: a vault's own outbox and alarm, Workflows,
+// and Queues for storage events and file deletions only.
+test.each(CONFIGS)(
+  "the %s worker's queues carry storage events and deletions only",
+  (_name, path) => {
+    const { queues } = unstable_readConfig({
+      config: resolve(import.meta.dir, path),
+    });
+    const used = [
+      ...(queues.producers ?? []).map(({ queue }) => queue),
+      ...(queues.consumers ?? []).map(({ queue }) => queue),
+    ];
+    expect(used.length).toBeGreaterThan(0);
+    expect(used.filter((queue) => !/r2-events|delet/.test(queue))).toEqual([]);
+  }
+);

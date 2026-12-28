@@ -7,10 +7,11 @@ import type { VaultDocs } from "./store";
 // What every write runs with. A write runs inside the caller's vault, in one
 // SQLite transaction, so the card and everything kept in step with it
 // (`onCardChanged`: search rows, tag rows and counts, folder rows and counts,
-// card links, the embedding ledger) commit together or not at all. Vault calls never wait; anything a
-// write needs from D1 is read before the transaction opens (`WriteAccount`).
+// card links, the embedding ledger) commit together or not at all. Vault calls never wait; what a
+// write needs to know of its account is read before the transaction opens
+// (`WriteAccount`).
 
-/** Facts from D1 a write needs, read before its transaction. */
+/** What a write knows of its account (src/backend/account/facts.ts). */
 export interface WriteAccount {
   closed: boolean;
   deleting: boolean;
