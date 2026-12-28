@@ -219,7 +219,7 @@ https://example.com/editor
         yield* Effect.promise(() =>
           expect(screen.getByRole("dialog")).not.toBeVisible()
         );
-        yield* Effect.promise(() => browser.goto(deepLink));
+        yield* gotoApp(browser, `/?card=${cardId}`);
         yield* Effect.promise(() =>
           expect(screen.getByRole("dialog")).toBeVisible()
         );

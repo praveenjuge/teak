@@ -81,9 +81,10 @@ const main = Effect.fn("preCommitChecks")(function* () {
       yield* runTasks(["typecheck"], ["apps/docs"]);
     }
   }
+  // The other workspaces' tests take longer, so they wait for CI.
   yield* runTasks(
-    workspaces.includes("scripts") ? ["test", "test:repo"] : ["test:repo"],
-    ["scripts"]
+    ["test", "test:repo"],
+    ["e2e", "scripts"].filter((dir) => workspaces.includes(dir))
   );
 });
 

@@ -87,7 +87,7 @@ bun run publish:raycast  # Publish to Raycast store
 
 ## Commit hook and CI
 
-The commit hook (`bun run pre-commit`, which runs `scripts/repo/pre-commit-checks.ts`) checks `bun.lock` against the manifests, lints the staged files and checks their format, then, when a workspace holds a staged file, runs `bun run types` over every workspace and `lint` for the staged ones, and the repo checks in `scripts/repo/` (plus the other `scripts/` tests when `scripts/` is staged). It doesn't run Effect's diagnostics or build anything: CI runs every workspace's checks on every push. To check everything your branch changed before you push, run `bun run verify`.
+The commit hook (`bun run pre-commit`, which runs `scripts/repo/pre-commit-checks.ts`) checks `bun.lock` against the manifests, lints the staged files and checks their format, then, when a workspace holds a staged file, runs `bun run types` over every workspace and `lint` for the staged ones, and the repo checks in `scripts/repo/` (plus the other `scripts/` tests when `scripts/` is staged, and the unit tests in `e2e/`, which check how specs are written, when that is). It doesn't run Effect's diagnostics or build anything: CI runs every workspace's checks on every push. To check everything your branch changed before you push, run `bun run verify`.
 
 Git skips the commit hook for a merge or a rebase, so the push hook (`bun run pre-push`) runs the repo checks in `scripts/repo/` once more, in about 7 seconds.
 
