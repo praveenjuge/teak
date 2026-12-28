@@ -39,9 +39,6 @@ export const GITHUB_SECRETS: Record<string, string> = {
     "Public PostHog project token that release workflows bake into the Apple app and the extension.",
   TEAK_PLUGIN_DEPLOY_KEY:
     "Private half of a write deploy key on praveenjuge/teak-plugin only; Claude Plugin Sync pushes there with it.",
-  TEAK_SMOKE_EMAIL:
-    "Email of the live app's test account; Production smoke signs in with it once the repository variable PRODUCTION_SMOKE is on.",
-  TEAK_SMOKE_PASSWORD: "Password paired with TEAK_SMOKE_EMAIL.",
 };
 
 /**
