@@ -80,18 +80,18 @@ export const CardTile = Html.component({
   update: ($, message) => {
     const { card } = $.props;
     const { picture, strip, useScreenshot } = $.model;
-    const failed = (url: string) => {
-      const screenshot = card.screenshotUrl;
-      return card.type === "link" &&
-        !useScreenshot &&
-        screenshot &&
-        url !== screenshot
+    const canUseScreenshot = (url: string) =>
+      card.type === "link" &&
+      !useScreenshot &&
+      Boolean(card.screenshotUrl) &&
+      url !== card.screenshotUrl;
+    const failed = (url: string) =>
+      canUseScreenshot(url)
         ? $.evolve({
             picture: mediaOf(pictureOf(card, true).src),
             useScreenshot: true,
           })
         : $.evolve({ picture: { ...picture, failed: true } });
-    };
     switch (message._tag) {
       case "SourceChanged":
         return start(card);
@@ -120,7 +120,17 @@ export const CardTile = Html.component({
         const retried = isStrip
           ? $.evolve({ strip: { ...strip, retried: true } })
           : $.evolve({ picture: { ...picture, retried: true } });
-        return retried.run(RefreshMedia.make({ cardId: card.id, url }));
+        return retried.run(
+          RefreshMedia.make({
+            cardId: card.id,
+            // A screenshot too plain to show is no fallback.
+            hasFallback:
+              !isStrip &&
+              canUseScreenshot(url) &&
+              Boolean(pictureOf(card, true).src),
+            url,
+          })
+        );
       }
     }
   },
