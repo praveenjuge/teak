@@ -1,6 +1,11 @@
 import type { FilesScrapeResult } from "./rendering";
 
 export const FILES_LINK_PAGE_MAX_URL_LENGTH = 4096;
+/**
+ * The longest page a link is saved from. Long Wikipedia articles pass 2 MiB;
+ * at 8 MiB, two pages read at once come close to the fetcher's 1 GiB.
+ */
+export const FILES_LINK_PAGE_MAX_BYTES = 4 * 1024 * 1024;
 
 export interface FilesLinkPageParams {
   /** Skip the kept copy and fetch the page again; the new copy is kept. */

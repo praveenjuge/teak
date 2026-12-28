@@ -83,6 +83,7 @@ changelog:
 ## Fixes
 
 - Raycast and the browser extension's address bar search show the same title for a card as the other apps.
+- Long web pages save in full. A page over 2 MB, such as a long Wikipedia article, was saved without a title, picture or article to read. The limit is now 4 MB. For a link you saved before, use **Refresh details**.
 - In a Markdown file, a checklist with blank lines between its items now shows its checkboxes.
 - A tag typed with a `#`, such as `#Reading`, is now the tag `reading`, the one `#reading` finds in search. Before, it became a separate `#reading` tag that search couldn't find and the Tags page listed as "# #reading". This holds on the web, in the iPhone, iPad, Mac and Android apps, and through the API, CLI and MCP. Tags you already saved with a `#`, and tags in files you import, stay as they are. To drop the `#` from one, rename it on the Tags page, or merge it into the tag without `#` if you already have one.
 - `teak cards list --limit 1.5` and the CLI's other `--limit` flags said the limit "must be a positive number", although 1.5 is positive. The error now gives the real rule: a whole number of 1 or more. It reads the same in all eight CLI languages.

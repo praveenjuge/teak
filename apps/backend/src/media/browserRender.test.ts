@@ -7,7 +7,8 @@ import { Effect } from "effect";
 import { failureText } from "../test/effects";
 import { runOp } from "../test/opsHarness";
 import { FakeBucket } from "../test/testsupport";
-import { decodeHtmlParam, MAX_RENDER_HTML_BYTES } from "./browserRender";
+import { FILES_LINK_PAGE_MAX_BYTES } from "../protocol/linkPage";
+import { decodeHtmlParam } from "./browserRender";
 
 const fixture = (name: string) =>
   new Uint8Array(readFileSync(new URL(`../fixtures/${name}`, import.meta.url)));
@@ -24,9 +25,18 @@ describe("decodeHtmlParam", () => {
     })
   );
 
-  it.live("refuses HTML that inflates past the 2 MiB rendering limit", () =>
+  it.live("takes a page as long as the fetcher does", () =>
     Effect.gen(function* () {
-      const bomb = gzipBase64("a".repeat(MAX_RENDER_HTML_BYTES + 1));
+      const page = "a".repeat(3 * 1024 * 1024);
+      expect((yield* decodeHtmlParam(gzipBase64(page))).length).toBe(
+        page.length
+      );
+    })
+  );
+
+  it.live("refuses HTML that inflates past the page limit", () =>
+    Effect.gen(function* () {
+      const bomb = gzipBase64("a".repeat(FILES_LINK_PAGE_MAX_BYTES + 1));
       expect(bomb.length).toBeLessThan(10_000);
       expect(yield* failureText(decodeHtmlParam(bomb))).toContain(
         "source_too_large"

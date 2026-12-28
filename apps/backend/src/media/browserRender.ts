@@ -13,8 +13,8 @@ import {
   type FilesScrapeResult,
   SCREENSHOT_CLEANUP_CSS,
 } from "../protocol";
+import { FILES_LINK_PAGE_MAX_BYTES } from "../protocol/linkPage";
 
-export const MAX_RENDER_HTML_BYTES = 2 * 1024 * 1024;
 const ACTION_TIMEOUT_MS = 30_000;
 const SCRAPE_TIMEOUT_MS = 10_000;
 const MAX_SCRAPE_CHARS = 8 * 1024 * 1024;
@@ -93,7 +93,7 @@ export const decodeHtmlParam = Effect.fnUntraced(function* (
       break;
     }
     total += chunk.byteLength;
-    if (total > MAX_RENDER_HTML_BYTES) {
+    if (total > FILES_LINK_PAGE_MAX_BYTES) {
       yield* Effect.tryPromise(() => reader.cancel()).pipe(Effect.ignore);
       return yield* new OpFailure("source_too_large");
     }

@@ -5,7 +5,8 @@ import { it, runTest } from "../../../../packages/shared/testing/effectTest";
 import { parseLinkPreview } from "../../src/linkPreview/parsing";
 import { SCRAPE_ELEMENTS } from "../../src/linkPreview/selectors";
 import { buildSelectorResultsFromHtml } from "../../src/protocol/staticHtml";
-import { decodeHtml, MAX_PAGE_BYTES } from "./fetchPage";
+import { FILES_LINK_PAGE_MAX_BYTES } from "../../src/protocol/linkPage";
+import { decodeHtml } from "./fetchPage";
 import { makeFetcher } from "./handler";
 import { FETCHER_MAX_IN_FLIGHT, type FetcherPageResponse } from "./protocol";
 
@@ -60,6 +61,19 @@ const PAGES: Record<string, string> = {
     <meta property="article:published_time" content="2026-10-15T09:00:00Z">
   </body></html>`,
 };
+
+it.live("reads a page as long as a long Wikipedia article", () =>
+  Effect.gen(function* () {
+    const page = `<title>Long read</title><p>${"word ".repeat(600_000)}</p>`;
+    const { fetchPage } = setup(() => new Response(page, { headers: html() }));
+    const response = yield* fetchPage({ selectors: SELECTORS, url: PAGE });
+    expect(response.status).toBe(200);
+    const body = (yield* Effect.promise(() =>
+      response.json()
+    )) as FetcherPageResponse;
+    expect(body.html).toHaveLength(page.length);
+  })
+);
 
 describe("page parsing parity with the shared parser", () => {
   test.each(Object.entries(PAGES))(
@@ -147,12 +161,12 @@ describe("fetching", () => {
       { contentType: "application/pdf", reason: "unsupported_type" },
     ],
     [
-      "a body over 2 MiB without a length",
+      "a body over the limit without a length",
       () =>
         new Response(
           new ReadableStream({
             start(controller) {
-              controller.enqueue(new Uint8Array(MAX_PAGE_BYTES + 1));
+              controller.enqueue(new Uint8Array(FILES_LINK_PAGE_MAX_BYTES + 1));
               controller.close();
             },
           }),

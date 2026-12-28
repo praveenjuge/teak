@@ -9,6 +9,7 @@ import {
   safeFetchEffect,
 } from "../../src/http/safeFetch";
 import {
+  FILES_LINK_PAGE_MAX_BYTES,
   FILES_LINK_PAGE_MAX_URL_LENGTH,
   type FilesLinkPageFailureReason,
 } from "../../src/protocol/linkPage";
@@ -18,7 +19,6 @@ import { discardBody, type FetchAssetDeps } from "./fetchAsset";
 import type { FetcherPageRequest, FetcherPageResponse } from "./protocol";
 import { browserUserAgent } from "./userAgent";
 
-export const MAX_PAGE_BYTES = 2 * 1024 * 1024;
 const MAX_CONTENT_TYPE_LENGTH = 255;
 
 const UNCACHEABLE = /(?:^|[\s,])(?:no-store|private)(?:$|[\s,=])/i;
@@ -174,13 +174,16 @@ export const fetchLinkPage = Effect.fn("fetchLinkPage")(function* (
   }
 
   const contentLength = Number(response.headers.get("content-length"));
-  if (Number.isFinite(contentLength) && contentLength > MAX_PAGE_BYTES) {
+  if (
+    Number.isFinite(contentLength) &&
+    contentLength > FILES_LINK_PAGE_MAX_BYTES
+  ) {
     yield* discardBody(response);
     return fail("too_large");
   }
 
   const read = yield* Effect.result(
-    readBodyWithLimitEffect(response, MAX_PAGE_BYTES)
+    readBodyWithLimitEffect(response, FILES_LINK_PAGE_MAX_BYTES)
   );
   if (Result.isFailure(read)) {
     const error = read.failure;
