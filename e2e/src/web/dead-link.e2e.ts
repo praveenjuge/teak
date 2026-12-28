@@ -282,6 +282,10 @@ describe("Opening a link card", () => {
           expect.poll(() => [...left]).toEqual([url])
         );
         check.send();
+        // The blocked page's own error page would interrupt the next visit.
+        yield* Effect.promise(() =>
+          expect.poll(() => browser.url()).toContain("chrome-error:")
+        );
 
         yield* refuse(browser, "POST", `/v1/cards/${id}/link-check`, 400);
         yield* gotoApp(browser, `/open/${id}`);

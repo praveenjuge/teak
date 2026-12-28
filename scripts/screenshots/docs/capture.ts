@@ -4,6 +4,7 @@ import type { BrowserContext, Locator, Page } from "playwright-core";
 import { runScript } from "../../lib/runtime.ts";
 import { currentStack } from "../../lib/stack-state.ts";
 import {
+  DOCS_ARTICLE,
   DOCS_FOLDER as FOLDER,
   DOCS_LINKS_NOTE as LINKS_NOTE,
   DOCS_TABLE_NOTE as TABLE_NOTE,
@@ -210,6 +211,72 @@ const showSampleSettings = Effect.fnUntraced(function* (
     /* eslint-enable teak/no-promise-code */
   );
 });
+
+/**
+ * What Teak writes about the cards that are shown open. On a stack without
+ * Workers AI these are fakes, which say nothing about the card.
+ */
+const SAMPLE_TEXT: Record<string, { aiSummary: string; aiTags: string[] }> = {
+  "Fallingwater.jpg": {
+    aiSummary:
+      "A modern house built into a rocky hillside, with a waterfall running directly beneath it and forest on every side.",
+    aiTags: ["waterfall", "forest", "modernism"],
+  },
+  [DOCS_ARTICLE]: {
+    aiSummary:
+      "How Frank Lloyd Wright designed Fallingwater over a waterfall in Pennsylvania, how it was built, and how it became a museum.",
+    aiTags: ["frank lloyd wright", "house museum"],
+  },
+  [LINKS_NOTE]: {
+    aiSummary:
+      "A direction for the Halden lobby that takes stone, water and warm timber from Fallingwater and keeps the light low.",
+    aiTags: ["lobby", "interior", "timber"],
+  },
+  [TABLE_NOTE]: {
+    aiSummary:
+      "A type scale for the Halden rebrand, from display to caption, with sizes, line heights and tracking.",
+    aiTags: ["type scale", "rebrand"],
+  },
+};
+
+const sampleTextOf = (card: Record<string, unknown>) =>
+  [card.fileName, card.url, card.title]
+    .map((name) => SAMPLE_TEXT[String(name)])
+    .find(Boolean);
+
+const withSampleText = (value: unknown): unknown => {
+  if (Array.isArray(value)) {
+    return value.map(withSampleText);
+  }
+  if (typeof value !== "object" || value === null) {
+    return value;
+  }
+  const entries = Object.entries(value).map(([key, inner]) => [
+    key,
+    withSampleText(inner),
+  ]);
+  return {
+    ...Object.fromEntries(entries),
+    ...("aiTags" in value ? sampleTextOf(value) : undefined),
+  };
+};
+
+const showSampleText = (context: BrowserContext) =>
+  step(
+    () =>
+      /* eslint-disable teak/no-promise-code -- Playwright's own handler. */
+      context.route(/\/v1\/(cards|search|me)\b/, async (route) => {
+        if (route.request().method() !== "GET") {
+          return route.continue();
+        }
+        const response = await route.fetch();
+        const json = await response.json().catch(() => undefined);
+        await route.fulfill(
+          json ? { json: withSampleText(json), response } : { response }
+        );
+      })
+    /* eslint-enable teak/no-promise-code */
+  );
 
 const settle = (page: Page) =>
   Effect.gen(function* () {
@@ -688,6 +755,7 @@ const captureAll = Effect.fn("captureDocsShots")(function* (wanted: string[]) {
     })
   );
   yield* showSampleSettings(context);
+  yield* showSampleText(context);
   yield* signIn(context, account).pipe(
     Effect.mapError((error) => failed(`signing in: ${error.message}`))
   );
