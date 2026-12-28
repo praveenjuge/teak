@@ -1,21 +1,16 @@
 import { bindings, defineConfig } from "cf/config";
 
 // teakvault.com: the web app at /app and the site (apps/docs, copied into the
-// static assets by `bun run build`) everywhere else. The backend's routes
-// (/api, /mcp, two /.well-known files) run before this Worker's custom
-// domain. Workers Builds builds it from main (`bun run build`, which builds
-// the site, then runs Vite with the Cloudflare plugin) and deploys the Build
-// Output in .cloudflare/output with `bun run deploy` (`cf deploy --prebuilt
-// --force`: this file is the source of truth, and without --force any
-// dashboard difference, even a renamed binding, aborts the unattended deploy).
+// static assets) everywhere else. The backend's routes run before this Worker's
+// custom domain. Workers Builds deploys main with `cf deploy --prebuilt
+// --force`: without --force any dashboard difference, even a renamed binding,
+// aborts the unattended deploy.
 //
 // The mode picks the backend that `BACKEND` binds to:
-// - `production` (`vite build`): the deployed `teak-backend`.
-// - `development` (`vite dev`, and the E2E stack's `vite build --mode
-//   development`): the local stack's backend, `teak-backend-local`, found in
-//   this checkout's dev registry (CLOUDFLARE_DEV_REGISTRY_PATH).
-// - `self-host` (`vite build --mode self-host`): `teak-backend`
-//   (apps/backend/self-host).
+//
+// - `production` and `self-host`: the deployed `teak-backend`.
+// - `development` (`vite dev` and the E2E stack's build): `teak-backend-local`,
+//   found in this checkout's dev registry (CLOUDFLARE_DEV_REGISTRY_PATH).
 const BACKEND_WORKERS: Record<string, string> = {
   development: "teak-backend-local",
   "self-host": "teak-backend",
@@ -51,12 +46,11 @@ export default defineConfig(({ mode }) => ({
     workersDev: false,
     // Off; `cf deploy --force` applies this over the dashboard setting.
     previewUrls: false,
-    // The Worker runs first for the app, but not on its own static files.
-    // /app/assets does go through it, so a file this deploy doesn't have is a
-    // 404 no browser keeps (src/server/missingAsset.ts). The site is served
-    // without the Worker. Zone rules (.agents/runbooks/operations.md "Rules
-    // set outside the repository") send a page asked for as Markdown to
-    // /__markdown (src/server/site) and redirect the old app.teakvault.com.
+    // /app/assets goes through the Worker, so a file this deploy doesn't have
+    // is a 404 no browser keeps (src/server/missingAsset.ts). The site is
+    // served without it. Zone rules (.agents/runbooks/operations.md "Rules set
+    // outside the repository") send a page asked for as Markdown to /__markdown
+    // and redirect the old app.teakvault.com.
     assets: {
       htmlHandling: "drop-trailing-slash",
       notFoundHandling: "404-page",
@@ -86,12 +80,9 @@ export default defineConfig(({ mode }) => ({
       VITE_PUBLIC_WORKOS_REDIRECT_URI: bindings.secret(),
       WORKOS_CLIENT_ID: bindings.secret(),
       WORKOS_COOKIE_PASSWORD: bindings.secret(),
-      // A page's server render reads the app API (`/v1`) as the visitor over
-      // this binding to the backend, which serves the API's public URL
-      // (VITE_PUBLIC_API_URL) without the request leaving Cloudflare.
-      // Browsers still call that URL themselves.
-      // Its `WebReads` entrypoint takes a page's `/v1` reads straight to the
-      // backend, without the public edge's per-request work.
+      // A page's server render reads `/v1` as the visitor over this binding,
+      // without the request leaving Cloudflare. Its `WebReads` entrypoint skips
+      // the public edge's per-request work. Browsers still call the public URL.
       BACKEND: bindings.worker({
         worker: BACKEND_WORKERS[mode ?? ""] ?? "teak-backend",
         exportName: "WebReads",

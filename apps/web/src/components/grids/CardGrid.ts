@@ -57,15 +57,13 @@ const navigable = (cards: readonly CardWithUrls[], visible: number) =>
 const ACTIONS: CardActionId[] = [...GRID_CARD_ACTIONS];
 
 /**
- * A masonry grid of cards that renders only those near the screen. Each goes
- * under the shortest column, at the height it measured when it last rendered;
- * one that hasn't rendered yet counts as square until it does. The grid keeps
- * its full height, so the page scrolls as if every card were there, and the
- * card that has the focus stays rendered wherever it is.
+ * A masonry grid that renders only the cards near the screen, each under the
+ * shortest column at the height it last measured (square until then). The grid
+ * keeps its full height, and the card that has the focus stays rendered
+ * wherever it is.
  *
- * Before the page has a width (the server render and the first paint) the
- * cards flow in plain grid rows, all of them, as a page without script would
- * show them.
+ * Before the page has a width (the server render and the first paint) all the
+ * cards flow in plain grid rows.
  */
 export const CardGrid = Html.component({
   name: "CardGrid",

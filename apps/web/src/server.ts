@@ -21,12 +21,9 @@ const clientFiles = clientFilesOf(clientBuild, pageModules);
 readV1ThroughBackendWorker();
 
 /**
- * One request to the web Worker, in a `web.request` span: a site page asked
- * for as Markdown, or under /app a built file, the PostHog proxy, or the app
- * itself, each with Teak's security headers.
- * A failure is reported once (unless the browser went away). A page that
- * failed answers with one that says so; anything else is rethrown as thrown,
- * so Workers logs it.
+ * One request to the web Worker, with Teak's security headers on its answer. A
+ * failure is reported once (unless the browser went away). A page that failed
+ * answers with one that says so; anything else is rethrown, so Workers logs it.
  */
 const serve = Effect.fn("web.request")(
   function* (request: Request) {

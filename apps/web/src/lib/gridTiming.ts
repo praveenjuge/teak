@@ -1,13 +1,10 @@
 /**
- * Time to the first grid page: how long after the browser started loading
- * the page a visitor first sees their cards (or the empty library). Sent once
- * per page load as `grid_first_page_shown`, next to PostHog's own web vitals
- * (`$web_vitals`: LCP, INP, CLS, FCP), so the dashboards can split it by
- * country and device the same way, and as the `teak.web.grid_first_page`
- * OTLP histogram (`gridMetrics.ts`, loaded only after the grid paints).
+ * Time to the first grid page: how long after the browser started loading a
+ * visitor first sees their cards (or the empty library). Sent once per page
+ * load.
  *
- * It only counts a load that opened on the grid. A visit that started on
- * Settings and clicked over to the library would time the visitor, not the app.
+ * It only counts a load that opened on the grid: a visit that started on
+ * Settings would time the visitor, not the app.
  */
 import { captureEvent } from "@teak/shared/telemetry/analytics";
 import { Effect } from "effect";

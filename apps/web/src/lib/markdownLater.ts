@@ -2,10 +2,9 @@ import type { CardTileText } from "@teak/shared/cards/cardTileText";
 import { Effect } from "effect";
 
 /**
- * The Markdown tools (`markdownTools.ts`), loaded on their own once the page
- * is idle so the parser stays out of the first load. Until they arrive the
- * grid draws a card that came without the server's tile text from a rough
- * reading of its Markdown (`roughTileText`), and the composer waits for them
+ * The Markdown tools, loaded once the page is idle so the parser stays out of
+ * the first load. Until then the grid draws a card without the server's tile
+ * text from a rough reading (`roughTileText`), and the composer waits for them
  * before it saves.
  */
 export type MarkdownTools = typeof import("./markdownTools");

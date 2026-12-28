@@ -1,11 +1,8 @@
 /**
- * The first-grid-page timing as an OpenTelemetry metric, in a chunk of its
- * own that loads only after the grid has painted. Each page load records one
- * value in an Effect `Metric.histogram` and exports it once with
- * `OtlpMetrics` (delta temporality: this load's value only) to the backend's
- * OTLP proxy, `POST /api/otlp/v1/metrics`, which adds PostHog's
- * project token (PostHog metrics, open alpha). The `grid_first_page_shown`
- * event carries the same timing with country and device added by PostHog.
+ * The first-grid-page timing as an OpenTelemetry metric, in a chunk that loads
+ * only after the grid has painted. Each page load records one value and exports
+ * it once through the backend's OTLP proxy. The `grid_first_page_shown` event
+ * carries the same timing with country and device.
  */
 import { Effect, Layer, Metric } from "effect";
 import { FetchHttpClient } from "effect/http";

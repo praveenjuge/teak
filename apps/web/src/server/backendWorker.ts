@@ -5,12 +5,9 @@ import { currentSession } from "./requestSession";
 import { timed } from "./serverTiming";
 
 /**
- * Points the app API (`lib/appApi.ts`) at the backend for this Worker's
- * server renders: each read goes over the `BACKEND` service binding,
- * which serves the API's public URL without leaving Cloudflare, and is
- * signed in with the visitor's session (`server.ts` opened it, with
- * an expired token already renewed). Each read adds an `api`
- * entry to the page's `Server-Timing`.
+ * Points the app API at the backend for this Worker's server renders: each read
+ * goes over the `BACKEND` service binding, signed in with the visitor's
+ * session, and adds an `api` entry to the page's `Server-Timing`.
  */
 export const readV1ThroughBackendWorker = () =>
   setWorkerTransport({

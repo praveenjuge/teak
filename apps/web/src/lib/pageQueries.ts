@@ -43,11 +43,10 @@ export const prefetchPageQueries = (
   });
 
 /**
- * Starts a signed-in page's first queries. It runs when someone heads for a
- * link and as they navigate (`lib/approachPage.ts`), so the page's data is
- * already on its way. On a page load the server waits for them (within
- * `FIRST_LOAD_BUDGET_MS`) and hands the answers to the browser with the page
- * (`server/renderPage.ts`), so the first paint shows real content.
+ * Starts a signed-in page's first queries, when someone heads for a link and as
+ * they navigate. On a page load the server waits for them (within
+ * `FIRST_LOAD_BUDGET_MS`) and sends the answers with the page, so the first
+ * paint shows real content.
  */
 export const pageQueriesLoad = (
   store: AppStore,
@@ -126,12 +125,10 @@ const settle = (
   );
 
 /**
- * A library page's reads with a streamed screen. On the server the page's
- * HTML waits only for the shell's reads (within `FIRST_LOAD_BUDGET_MS`); the
- * library screen's reads (its cards, pins and folder) keep going, and
- * `screen` hands their answers to the browser when they land, so the
- * sidebar and a skeleton paint at once and a slow or cold backend no longer
- * holds up the whole page. In the browser it is `pageQueriesLoad`.
+ * A library page's reads with a streamed screen. On the server the HTML waits
+ * only for the shell's reads; `screen` hands the library's answers to the
+ * browser when they land, so a slow or cold backend doesn't hold up the whole
+ * page. In the browser it is `pageQueriesLoad`.
  */
 export const streamedPageLoad = (
   store: AppStore,

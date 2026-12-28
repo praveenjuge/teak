@@ -12,11 +12,9 @@ import { listen } from "./scoped";
 import { type PageSession, sessionAtom } from "./sessionAtom";
 
 /**
- * Keeps the page's access token fresh. WorkOS tokens last minutes, so the
- * page asks the Worker for a new one (`server/sessionToken.ts`, which renews
- * the session cookie) shortly before the old one ends, when the person comes
- * back to the tab, and when the backend refuses the one it has. The app API
- * takes its tokens from here (`setAppApiTokenSource`).
+ * Keeps the page's access token fresh. WorkOS tokens last minutes, so the page
+ * asks the Worker for a new one shortly before the old one ends, when the
+ * person comes back to the tab, and when the backend refuses the one it has.
  */
 
 /** No new token: the network failed, or the server answered without one. */

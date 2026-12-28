@@ -21,14 +21,10 @@ import { readNewCard } from "./newCard";
 
 /**
  * Keeps the screens right after a card changes without reading every list
- * again. The card is patched where it shows; a read runs again only when
- * Teak can't tell its answer from here: a list the card now enters, a list
- * whose order the change moves, a text search (the server decides what
- * matches). The reads beside the card's own that a write touches, such as
- * the tag list, read again through their `Reactivity` keys (`readKeys.ts`).
- *
- * Both the app's own writes (`lib/appQueryClient.ts`) and the live socket's
- * changes (`lib/liveLibrary.ts`) use it.
+ * again. The card is patched where it shows; a read runs again only when Teak
+ * can't tell its answer from here: a list the card now enters, one whose order
+ * the change moves, a text search. The app's own writes and the live socket's
+ * changes both use it.
  */
 
 const APP = "app";
@@ -422,12 +418,10 @@ export const showNewCard = (
 };
 
 /**
- * The refresh for a write that makes a card. Once the write is done (so
- * later writes don't wait on it), the new card is read by itself and takes
- * its placeholder's place, or the top of the newest-first lists; only the
- * lists it enters out of order, or a text search, read again. Without a new
- * card (it went to Trash, it was saved already) or when the read fails,
- * every read of cards' state runs again, as before.
+ * The refresh for a write that makes a card. Once the write is done (so later
+ * writes don't wait on it), the new card is read by itself and takes its
+ * placeholder's place. Without a new card, or when that read fails, every read
+ * of cards' state runs again.
  */
 export const cardCreated = <Variables, Result>(
   describe: (variables: Variables, result?: Result) => CardCreatedChange

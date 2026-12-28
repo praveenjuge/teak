@@ -31,24 +31,17 @@ import {
 } from "./sharedContent";
 
 /**
- * The service worker's source, served at `/app/sw.js`. It has three jobs:
+ * The service worker's source, served at `/app/sw.js`:
  *
- * - Shares: take a POST from the system share sheet to `/app/share`, keep
- *   its files in Cache Storage, and send the app to the library with the
- *   text in the URL.
- * - The app's code: files under `/app/assets` are fingerprinted and never
- *   change, so it answers them from its own cache first and keeps what the
- *   network sends; a page also posts the files it loaded before the worker
- *   ran (lib/pageServices.ts). Repeat visits then read the app's
- *   code from disk, which outlasts the browser's HTTP cache, and older
- *   files stay there for a tab still running the previous deploy.
- *
- * - Library pages: it keeps the last few the server sent, without their access
- *   token, and shows one at once on the next visit while it asks the server for
- *   the page again. The app then takes the server's answers and its token from
- *   that same response (lib/savedPage.ts). A reload always waits for the
- *   server, as does any other page. Signing in or out, and a page the server
- *   answers with a redirect, delete all of them.
+ * - Shares: takes a POST from the system share sheet, keeps its files in Cache
+ *   Storage, and opens the library with the text in the URL.
+ * - The app's code: files under `/app/assets` are fingerprinted, so it answers
+ *   them from its own cache first. That outlasts the browser's HTTP cache, and
+ *   older files stay for a tab still running the previous deploy.
+ * - Library pages: it keeps the last few, without their access token, and shows
+ *   one at once while it asks the server for the page again (lib/savedPage.ts).
+ *   A reload always waits for the server. Signing in or out, and a page the
+ *   server answers with a redirect, delete all of them.
  */
 export const shareWorkerSource = `"use strict";
 const CACHE = ${JSON.stringify(SHARE_CACHE)};

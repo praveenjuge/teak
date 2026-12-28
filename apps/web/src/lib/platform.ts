@@ -21,10 +21,8 @@ export function isApplePlatform(
 
 /**
  * Whether the shortcut key ("Mod") is held: ⌘ on Apple platforms and Ctrl
- * elsewhere, with the other one up. Every Mod shortcut reads this, so what
- * a key does always matches the ⌘ or Ctrl its hint and
- * `aria-keyshortcuts` name; Ctrl on a Mac or the Windows key elsewhere is
- * not the shortcut key.
+ * elsewhere, with the other one up. Every Mod shortcut reads this, so what a
+ * key does always matches the hint and `aria-keyshortcuts`.
  */
 export function isModKey(
   event: { ctrlKey: boolean; metaKey: boolean },

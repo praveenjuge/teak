@@ -26,14 +26,11 @@ import { refusalOf, type V1Refusal } from "./v1Errors";
 import { withWaitingNotes } from "./waitingNotes";
 
 /**
- * Read and write options over the public API (`lib/appApi.ts`), for the
- * app store's hooks (`lib/appStore/`, on Effect Atoms). `lib/queries/` names a factory for each read;
- * this module is the one place that knows the transport, so swapping it
- * changes nothing on a screen.
+ * Read and write options over the public API, for the app store's hooks. This
+ * module is the one place that knows the transport.
  *
- * A read's key is `["app", <operation ID>, <input>]`; a list read a page at
- * a time keeps its pages under `["app", <operation ID>, <input>, "pages",
- * <page size>]`.
+ * A read's key is `["app", <operation ID>, <input>]`; a list read a page at a
+ * time adds `"pages", <page size>`.
  */
 
 export const PAGE_FRESH_MS = 5000;
@@ -103,15 +100,12 @@ export const fetchKey = (
 };
 
 /**
- * Reads one key, keeping what's cached when a write overtook the read: an
- * answer that left before a write landed may predate it, and would undo the
- * write's optimistic update until the refresh after it. A first answer (no
- * cache yet) is kept; that refresh corrects it too.
+ * Reads one key, keeping what's cached when a write overtook the read: that
+ * answer may predate the write and would undo its optimistic update.
  *
- * A read never takes the query's abort signal. With it, the store would cancel a
- * read whose last reader unmounts and puts the query back as it was when the
- * read began, dropping anything set since: a server render's answers, an
- * optimistic update. Without it, the read finishes and fills the cache.
+ * A read never takes the query's abort signal. With it, the store would cancel
+ * a read whose last reader unmounts and put the query back as it was when the
+ * read began, dropping anything set since.
  */
 const readKey = (
   client: AppStore,

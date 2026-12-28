@@ -12,11 +12,10 @@ import { Cookies } from "effect/http";
 import { currentRequest } from "./requestContext";
 
 /**
- * The signed-in session of one request, over WorkOS's framework-free
- * `@workos/authkit-session`. `server.ts` opens it before the app runs and
- * puts it on the request's context; whatever the app does with it (a renewed
- * token, a sign-in it starts, signing out) leaves `Set-Cookie` headers in
- * `cookies`, which `server.ts` sends with the response.
+ * The signed-in session of one request, over WorkOS's
+ * `@workos/authkit-session`. `server.ts` opens it before the app runs; whatever
+ * the app does with it leaves `Set-Cookie` headers in `cookies`, which
+ * `server.ts` sends with the response.
  */
 
 const cookiesOf = (request: Request) =>

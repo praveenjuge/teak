@@ -18,11 +18,10 @@ import {
 import { configuredWorkos } from "./workos";
 
 /**
- * Ends the session and answers WorkOS's logout URL, which comes back to the
- * home page (an allowed logout URL in WorkOS). The browser follows the URL
- * itself, since a fetch can't; the session's cookies are cleared on this
- * response, with the session hint (`withSession`): the home page is the site,
- * which would otherwise still show "Open Teak".
+ * Ends the session and answers WorkOS's logout URL, which the browser follows
+ * itself, since a fetch can't. The session's cookies are cleared on this
+ * response, with the session hint: the home page would otherwise still show
+ * "Open Teak".
  */
 const signOut = (request: Request, session: RequestSession) =>
   fromOwnPage(

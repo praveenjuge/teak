@@ -2,16 +2,13 @@ import { Clock, Effect } from "effect";
 import { currentRequest } from "./requestContext";
 
 /**
- * The `Server-Timing` header of an app page: how long the Worker spent on
- * each part before the page's headers left (AuthKit, the session, the
- * page's first queries and each `/v1` read they made, the router's loaders
- * and the page's first render). DevTools shows it under Network > Timing, and
- * the browser hands it to `PerformanceNavigationTiming.serverTiming`, which
- * the grid's first-page event sends to PostHog.
+ * The `Server-Timing` header of an app page: how long the Worker spent on each
+ * part before the headers left. The grid's first-page event sends it to
+ * PostHog.
  *
- * A Worker's clock only moves when it waits on I/O, so a part that is pure
- * CPU (most of a render) reads near 0 here; Cloudflare's own
- * `cfWorker` entry on the same header has the wall time.
+ * A Worker's clock only moves when it waits on I/O, so a part that is pure CPU
+ * (most of a render) reads near 0 here; Cloudflare's own `cfWorker` entry has
+ * the wall time.
  */
 export class ServerTimings {
   readonly #entries: { name: string; dur: number; desc?: string }[] = [];

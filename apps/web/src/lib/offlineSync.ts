@@ -2,11 +2,10 @@ import type { SyncEvent } from "@teak/api/sync";
 import { Effect } from "effect";
 import { V1Failed } from "./v1Errors";
 
-// Offline saves and edits (`@teak/api/sync`): a card write that can't reach
-// Teak goes to the journal on this device instead of failing, and syncs to
-// the vault once the app is back online (`./offlineJournal.ts`, loaded on
-// its own by `OfflineSync`). This part is what the writes need: it holds
-// none of the journal's code.
+// Offline saves and edits: a card write that can't reach Teak goes to the
+// journal on this device, and syncs once the app is back online. This part is
+// what the writes need: it holds none of the journal's code
+// (`./offlineJournal.ts`), which loads on its own.
 
 export interface OfflineJournal {
   /** The cards the library gains when what's waiting here syncs. */
@@ -60,11 +59,10 @@ export const neverReached = (error: unknown): boolean =>
   error instanceof V1Failed && error.status === undefined;
 
 /**
- * `send`, or, when Teak can't be reached, `event` (each of them, for a write
- * to several cards) journaled to sync later, answering `queued`. Without a journal (signed out, storage blocked) the
- * write fails as it would have. `whenUnreachable` is false for a write
- * that mustn't be journaled after an attempt, such as a save that may have
- * landed: it is journaled only when the browser is offline before sending.
+ * `send`, or, when Teak can't be reached, `event` journaled to sync later,
+ * answering `queued`. Without a journal (signed out, storage blocked) the write
+ * fails. `whenUnreachable` is false for a write that may have landed, such as a
+ * save: it is journaled only when the browser is offline before sending.
  */
 export const offlineCapable = <A, E>(
   event: SyncEvent | readonly SyncEvent[] | null,

@@ -18,11 +18,10 @@ export const TilePicture = Schema.Struct({
 export type TilePicture = typeof TilePicture.Type;
 
 /**
- * Reports the URL that failed, which `srcset` picks, and marks a loaded
- * picture `data-loaded` so it fades in. The mark goes straight on the
- * element: a grid of loading pictures shouldn't draw every tile again. One
- * that failed is marked `data-broken`, which hides the browser's broken
- * picture until a fresh URL loads.
+ * Reports the URL that failed, which `srcset` picks, and marks a loaded picture
+ * `data-loaded` so it fades in. The mark goes straight on the element: a grid
+ * of loading pictures shouldn't draw every tile again. `data-broken` hides the
+ * browser's broken picture until a fresh URL loads.
  */
 const watchPicture = Mount.makeStream(
   "WatchPicture",

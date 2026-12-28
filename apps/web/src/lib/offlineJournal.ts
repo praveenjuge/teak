@@ -12,11 +12,10 @@ import type { OfflineJournal } from "./offlineSync";
 import { listen, resource } from "./scoped";
 import type { StoredKey } from "./storage";
 
-// The device's journal of offline saves and edits (`./offlineSync.ts`), in
-// IndexedDB, one database per signed-in WorkOS user so one person's entries
-// never sync to another's vault. It syncs when the app opens with entries
-// unsent, when the browser comes back online, and after each new entry.
-// Loaded on its own; it takes what it needs from the app as arguments.
+// The device's journal of offline saves and edits, one IndexedDB database per
+// signed-in WorkOS user so one person's entries never sync to another's vault.
+// It syncs when the app opens with entries unsent, when the browser comes back
+// online, and after each new entry.
 
 export interface OfflineJournalOptions {
   /** The API base, such as `https://teakvault.com/api`. */

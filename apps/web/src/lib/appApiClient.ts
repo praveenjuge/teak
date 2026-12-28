@@ -24,11 +24,9 @@ import { appApiBase } from "./public-env";
 import { V1Failed, type V1Failure, V1Refusal } from "./v1Errors";
 
 /**
- * `AppApi` itself: each call goes through the typed client made from the
- * API's contract (`@teak/api/client`, Effect's `HttpApiClient`). It is its
- * own chunk, loaded by `AppApi.layer` (`appApi.ts`), because the contract's
- * schemas are a large part of the app's JavaScript and the first page
- * renders from the server's answers without them.
+ * `AppApi` itself, a chunk of its own: the contract's schemas are a large part
+ * of the app's JavaScript, and the first page renders from the server's answers
+ * without them.
  */
 
 const workerFetch = (transport: WorkerTransport): typeof fetch =>

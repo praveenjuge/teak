@@ -14,16 +14,15 @@ import { holdsWorkInProgress, refreshWhenWorkSettles } from "./workInProgress";
 export const APP_QUERY_ROOT = "app";
 
 /**
- * What a write changes on screen, which `settled` below reads again
- * once it settles:
- * - `"all"` (the default): every query on screen reads again, and reads
- *   that raced it can't overwrite its optimistic update.
- * - `"none"`: nothing reads again (a signed link, an upload's parts).
+ * What a write reads again once it settles:
+ *
+ * - `"all"` (the default): every query on screen; reads that raced it can't
+ *   overwrite its optimistic update.
+ * - `"none"`: nothing (a signed link, an upload's parts).
  * - `"card-state"`: card lists and details after a favorite or pin changes.
- * - a list of keys: only those queries read again (a search ranking).
- * - a `CardWriteRefresh` (`lib/cardRefresh.ts`): the cards a write changed
- *   are patched where they show, and only the reads that can't be patched
- *   read again.
+ * - a list of keys: only those queries.
+ * - a `CardWriteRefresh`: the changed cards are patched where they show, and
+ *   only reads that can't be patched read again.
  */
 export type Invalidates =
   "all" | "none" | "card-state" | readonly QueryKey[] | CardWriteRefresh;

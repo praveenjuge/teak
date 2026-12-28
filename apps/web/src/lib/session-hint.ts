@@ -34,12 +34,10 @@ export function sessionHintCookie(
 }
 
 /**
- * The cookies that bring the hint in line with the session. Signing out
- * clears both copies a browser may hold: the one set without a Domain on
- * this host, and the one shared with the parent domain (app.teakvault.com
- * set `Domain=teakvault.com` before the app moved to teakvault.com/app).
- * A browser keeps those two as separate cookies, so clearing one leaves
- * the other showing "Open Teak".
+ * The cookies that bring the hint in line with the session. Signing out clears
+ * both copies a browser may hold: the one without a Domain, and the one
+ * app.teakvault.com set on the parent domain. A browser keeps them as separate
+ * cookies, so clearing one leaves the other showing "Open Teak".
  */
 export function sessionHintCookies(
   origin: string,

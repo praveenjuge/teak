@@ -113,11 +113,11 @@ export const isNoiseException = (entries: ExceptionEntry[]): boolean =>
       isExternalDomMutation(entry)
   );
 
-// The library search lives in `?q=`, and text from the system share sheet
-// rides in `?title=`, `?text=` and `?url=` (`SHARE_TEXT_FIELDS`) until the
-// composer takes it. Analytics see that a search or share happened, never
-// what it was: the SDK masks these in `$current_url` and replays, and
-// `maskSearchText` covers the referrer properties the SDK leaves alone.
+// The library search lives in `?q=`, and shared text rides in
+// `SHARE_TEXT_FIELDS` until the composer takes it. Analytics see that a search
+// or share happened, never what it was: the SDK masks these in `$current_url`
+// and replays, and `maskSearchText` covers the referrer properties the SDK
+// leaves alone.
 export const MASKED_URL_PARAMS = ["q", "title", "text", "url"];
 const MASKED_SEARCH = "<MASKED>";
 const URL_PROPERTIES = [
@@ -211,13 +211,10 @@ export const filterPostHogEvent = (
 };
 
 /**
- * PostHog's feedback tab hangs from the middle of the right edge, right under
- * an open card's Next button. This hangs it near the bottom instead, clear of
- * that button. Only the right-edge tab has `right` in its inline style, so
- * the other tab positions are left alone. Below the phone breakpoint
- * (`MOBILE_BREAKPOINT` in `hooks/useIsMobile.ts`) cards and an open card's
- * reader fill the width, so the tab would cover their text wherever it
- * hangs: it's hidden there, and feedback goes through Settings' footer.
+ * PostHog's feedback tab hangs from the middle of the right edge, under an open
+ * card's Next button; this hangs it near the bottom instead. Only the
+ * right-edge tab has `right` in its inline style. Below the phone breakpoint it
+ * would cover a card's text wherever it hangs, so it's hidden there.
  */
 export const FEEDBACK_TAB_CSS =
   '.ph-survey-widget-tab[style*="right"]{top:calc(100% - 11rem)!important}@media (max-width:767px){.ph-survey-widget-tab{display:none!important}}';

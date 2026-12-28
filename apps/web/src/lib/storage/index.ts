@@ -2,11 +2,10 @@ import { Effect, Option, Schema, SchemaTransformation } from "effect";
 import * as KeyValueStore from "effect/persistence/KeyValueStore";
 
 /**
- * This browser's localStorage and sessionStorage as Effect KeyValueStores,
- * with each key read through a Schema. Storage can be missing or refused (a
- * private window, blocked site data, a full quota): opening it then gives a
- * store whose every call fails with a KeyValueStoreError, reads come back
- * empty, and the caller decides what a refused write means.
+ * This browser's localStorage and sessionStorage as Effect KeyValueStores.
+ * Storage can be missing or refused (a private window, blocked site data, a
+ * full quota): reads then come back empty, writes fail with a
+ * KeyValueStoreError, and the caller decides what that means.
  */
 
 export type BrowserStorageArea = "local" | "session";

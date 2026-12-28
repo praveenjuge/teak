@@ -22,24 +22,18 @@ import { listen } from "../scoped";
 import { replaceEqualDeep } from "./replaceEqualDeep";
 
 /**
- * The app's data store, on Effect Atoms. Every read the screens make (a
- * `/v1` operation and its input, `lib/appQueries.ts`) is an entry keyed by
- * its key, `["app", <operation ID>, <input>, ...]`, whose state is an
- * `AsyncResult` in a writable Atom of the store's `AtomRegistry`: screens
- * read it through `lib/appStore/ui.ts`, so a change redraws exactly the ones
- * that show it.
+ * The app's data store, on Effect Atoms. Every read the screens make is an
+ * entry keyed by its operation and input, whose state is an `AsyncResult` in a
+ * writable Atom, so a change redraws exactly the screens that show it.
  *
- * The store decides when an entry reads again: when a screen starts
- * showing it, when the window regains focus, while its answer shows work
- * in progress (`refetchInterval`) and when a write it depends on settles
- * (`invalidate`). Writes run in call order per scope (`runMutation`).
- * A read is an Effect: it retries on a `Schedule` unless the API refused
- * it, and one that a newer read or a cancel overtook is dropped.
+ * An entry reads again when a screen starts showing it, when the window regains
+ * focus, while its answer shows work in progress (`refetchInterval`) and when a
+ * write it depends on settles. Writes run in call order per scope. A read
+ * retries unless the API refused it, and one that a newer read overtook is
+ * dropped.
  *
- * `AppStore.make` opens a store in a Scope, which holds every fiber it
- * starts: the reads, the polls and the clean-up of entries nobody shows.
- * Looking at and changing what it holds is plain and immediate, as on the
- * `AtomRegistry` below it, so an optimistic update is one step.
+ * `AppStore.make` opens a store in a Scope, which holds every fiber it starts.
+ * Changing what it holds is immediate, so an optimistic update is one step.
  */
 
 export type QueryKey = readonly unknown[];
@@ -874,11 +868,10 @@ export class AppStore {
   }
 
   /**
-   * As `hydrate`, for a page this browser kept: nothing reads its answers
-   * again until the server's page is here. That page's answers then take their
-   * place through the function this gives, and what a person changed
-   * meanwhile, or the page lacks, is read again. No page (`null`) reads all of
-   * them again.
+   * As `hydrate`, for a page this browser kept: nothing reads its answers again
+   * until the server's page is here. That page's answers then take their place,
+   * and what a person changed meanwhile, or the page lacks, is read again. No
+   * page (`null`) reads all of them again.
    */
   hydrateKept(
     entries: readonly DehydratedEntry[]

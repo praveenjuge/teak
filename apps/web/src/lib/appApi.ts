@@ -15,17 +15,12 @@ export {
 } from "./v1Errors";
 
 /**
- * The web app's one way to the backend: a public API (`/v1`) operation by
- * its ID (`packages/shared/publicApiContract.ts`), sent through the typed
- * client made from the API's contract (`@teak/api/client`, Effect's
- * `HttpApiClient`), typed for screens from the same schemas
- * (`packages/api/src/operations.ts`) and signed in with the AuthKit
- * session.
+ * The web app's one way to the backend: a public API (`/v1`) operation by its
+ * ID, through the typed client, signed in with the AuthKit session.
  *
- * `v1(operationId, input)` is the call as an Effect on the `AppApi`
- * service; it fails with typed errors screens tell apart with `catchTag`:
- * `V1Refusal` (the API refused, with its `code`) or `V1Failed` (no usable
- * answer). `appCall` is the same with the app's own `AppApi` and tracing.
+ * `v1(operationId, input)` is the call as an Effect; it fails with `V1Refusal`
+ * (the API refused, with its `code`) or `V1Failed` (no usable answer).
+ * `appCall` is the same with the app's own `AppApi` and tracing.
  */
 
 export {
@@ -64,11 +59,9 @@ type TracingLayer = Layer.Layer<never, never, HttpClient.HttpClient>;
 let tracing: Effect.Effect<TracingLayer> | undefined;
 
 /**
- * Exports the runtime's spans (`v1 <operation>` and anything run in it) and
- * carries each sampled trace on to the API in `traceparent`. Called once by
- * the browser's telemetry entry before the first call, with the exporter
- * loaded on its own (`lib/clientTracing.ts`); a load that fails traces
- * nothing.
+ * Exports the runtime's spans and carries each sampled trace on to the API in
+ * `traceparent`. The browser's telemetry entry calls it once, before the first
+ * call. An exporter that fails to load traces nothing.
  */
 export const traceAppApi = (load: Effect.Effect<TracingLayer, unknown>) => {
   tracing ??= load.pipe(Effect.orElseSucceed(() => Layer.empty));

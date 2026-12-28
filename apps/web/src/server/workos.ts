@@ -5,11 +5,10 @@ import { type WorkosWebConfig, workosWebConfig } from "@/lib/workos-config";
 let configured: WorkosWebConfig | undefined;
 
 /**
- * Checks Teak's sign-in settings and hands them to AuthKit, once. AuthKit
- * reads its other settings (`WORKOS_CLIENT_ID`, `WORKOS_COOKIE_PASSWORD`, and
- * the emulator's `WORKOS_API_*` on the end-to-end stack) from the Worker's
- * env; the callback comes from `VITE_PUBLIC_WORKOS_REDIRECT_URI`, already
- * checked here. Fails when sign-in isn't configured.
+ * Checks Teak's sign-in settings and hands them to AuthKit, once. AuthKit reads
+ * its other settings from the Worker's env; the callback comes from
+ * `VITE_PUBLIC_WORKOS_REDIRECT_URI`, already checked here. Fails when sign-in
+ * isn't configured.
  */
 export const configureWorkos = Effect.suspend(() =>
   configured

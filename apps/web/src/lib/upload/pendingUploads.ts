@@ -7,11 +7,9 @@ import type { ClientCard } from "../cardTypes";
 
 /**
  * Files on their way up, shown in the grid at once as cards of their own
- * (`isOptimisticCard`: a random UUID id) with a local preview and their
- * progress. A finished upload's card takes the placeholder's place; a
- * failed one stays, marked, with Retry and Remove, until the page reloads.
- * The upload queue (`uploads.ts`) drives it; the library
- * screen and the cards read it.
+ * (`isOptimisticCard`) with a local preview and their progress. A finished
+ * upload's card takes the placeholder's place; a failed one stays, with Retry
+ * and Remove, until the page reloads.
  */
 
 export interface PendingUpload {

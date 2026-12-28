@@ -17,11 +17,10 @@ import { localLibraryChanged, readsLocally } from "./localLibrary/reader";
 import { READ_KEYS, ReadKey } from "./readKeys";
 import { refusalOf } from "./v1Errors";
 
-// Live library updates: the account's vault says over a WebSocket which
-// cards and tables a write changed (`@teak/api/live`), and the store reads
-// again only what shows them. Loaded on its own once someone is signed in;
-// it takes what it needs from the app as arguments, so its chunk holds only
-// the socket and doesn't split the app's own modules into more chunks.
+// Live library updates: the vault says over a WebSocket which cards and tables
+// a write changed, and the store reads again only what shows them. It takes
+// what it needs from the app as arguments, so its chunk doesn't split the app's
+// own modules into more chunks.
 
 const APP_QUERY_ROOT = "app";
 
@@ -197,11 +196,10 @@ const broughtCards = (
 };
 
 /**
- * Brings the cards a change names up to date where they show: each comes with
- * the change (`brought`), or else is read by itself, and is patched in, and only the reads `staleAfter` picks (a
- * list it now enters, a list its move reorders, a text search) read again.
- * An echo of this tab's own write finds the card as it already shows, and
- * reads nothing more. A card that can't be read reads everything again.
+ * Patches the cards a change names where they show, from the change itself
+ * (`brought`) or a read of each; only the reads `staleAfter` picks read again.
+ * An echo of this tab's own write finds the card as it already shows. A card
+ * that can't be read reads everything again.
  */
 export const patchLiveCards = (
   store: AppStore,
@@ -261,12 +259,10 @@ export const patchLiveCards = (
   });
 
 /**
- * What one live change reads again: everything after a resync or a table
- * Teak doesn't know, the reads keyed by each table it does know (and the
- * lists for folder changes), and the cards it names through
- * `patchLiveCards`. A card change that arrives while this tab's own card
- * write runs waits for it, and is then read: the write's answer would race
- * it, and the card it brought may be from before the write.
+ * What one live change reads again: everything after a resync or a table Teak
+ * doesn't know, else the reads keyed by its tables and the cards it names. A
+ * card change that arrives while this tab's own card write runs waits for it,
+ * and is then read: the card it brought may be from before the write.
  */
 export const applyLiveChange = (
   store: AppStore,

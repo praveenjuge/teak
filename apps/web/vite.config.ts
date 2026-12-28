@@ -13,12 +13,10 @@ import { stripApiDocsPlugin } from "./scripts/stripApiDocsPlugin.ts";
 import { resolvePostHogToken } from "./src/lib/analyticsGate.ts";
 
 /**
- * `bun run dev` with TEAK_DEV_PUBLIC_URL (an https origin forwarding to this
- * port, such as an Amp orb portal): the browser reaches the whole local
- * stack on that one origin, so this server forwards the backend's API
- * and files and the WorkOS emulator's sign-in to this machine. The API
- * answers on `localhost` and the files on `127.0.0.1`
- * (scripts/dev/local-stack/config.ts).
+ * `bun run dev` with TEAK_DEV_PUBLIC_URL, an https origin forwarding to this
+ * port: the browser reaches the whole local stack on that one origin, so this
+ * server forwards the backend's API and files and the WorkOS emulator's
+ * sign-in. The API answers on `localhost` and the files on `127.0.0.1`.
  */
 const publicOriginServer = (env: Record<string, string | undefined>) => {
   const publicUrl = env.TEAK_DEV_PUBLIC_URL;
@@ -49,11 +47,10 @@ const publicOriginServer = (env: Record<string, string | undefined>) => {
 };
 
 /**
- * The browser's first load as a few chunks instead of ~100 small ones:
- * fewer requests, and each compresses better. Only modules every page
- * loads (`$initial`) are grouped; lazy screens and dialogs keep their own
- * chunks. Libraries that change rarely get their own files, so a deploy
- * that changes only the app's code leaves them cached.
+ * The browser's first load as a few chunks instead of ~100 small ones. Only
+ * modules every page loads (`$initial`) are grouped; lazy screens keep their
+ * own chunks. Libraries that change rarely get their own files, so an app-only
+ * deploy leaves them cached.
  */
 const initialGroup = (name: string, test: RegExp, priority: number) => ({
   name,

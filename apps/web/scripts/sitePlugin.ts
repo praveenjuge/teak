@@ -3,11 +3,9 @@ import path from "node:path";
 import { Data, Effect } from "effect";
 import type { Plugin } from "vite";
 
-// The site on teakvault.com (apps/docs, built by Blume into apps/docs/dist),
-// copied into the production build's static assets, so one Worker serves the
-// site and the app at /app. Both write a Cloudflare `_headers` file: the
-// site's rules come first, then the app's, which only match /app/*. Other
-// modes (local development, end-to-end tests, self-hosting) leave it out.
+// Copies the site (apps/docs/dist) into the production build's static assets,
+// so one Worker serves the site and the app. Both write a Cloudflare `_headers`
+// file: the site's rules come first, then the app's, which only match /app/*.
 const SITE_DIST = path.resolve(import.meta.dirname, "../../docs/dist");
 const HEADERS = "_headers";
 

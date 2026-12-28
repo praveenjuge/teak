@@ -7,10 +7,9 @@ const RELOADED_AT_KEY = "teak:stale-chunk-reload";
 // so the page stays and shows its error instead of reloading in a loop.
 const RELOAD_COOLDOWN_MS = 10_000;
 // Leaving a page cancels the files it was still loading, and Safari reports
-// each one as a failed chunk. Reloading then would cut off the page the
-// person is going to, so failures this soon after `beforeunload` are left
-// alone. The window ends on its own, as a leave the person cancels (the
-// unsaved-draft prompt) has no event of its own.
+// each as a failed chunk. Reloading then would cut off the page the person is
+// going to, so failures this soon after `beforeunload` are left alone. A leave
+// the person cancels has no event of its own, so the window ends by time.
 const LEAVING_MS = 5000;
 // On Back and Forward, Safari reports those files a few milliseconds before
 // `beforeunload`, so a reload waits this long to hear that the page is going.

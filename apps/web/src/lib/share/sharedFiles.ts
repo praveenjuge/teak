@@ -22,11 +22,10 @@ const sharedRequests = (storage: CacheStorage | undefined, id: string) =>
   });
 
 /**
- * Reads the files the service worker kept for share `id` from Cache Storage,
- * in the order they were shared, and deletes them unless `keep` is set (the
- * library keeps them while it asks whether to save them, so a reload asks
- * again). Null when they're gone: expired, shared on another device, or
- * never kept.
+ * Reads the files the service worker kept for share `id`, in the order they
+ * were shared, and deletes them unless `keep` is set (the library keeps them
+ * while it asks whether to save them, so a reload asks again). Null when
+ * they're gone.
  */
 export const takeSharedFiles = (
   storage: CacheStorage | undefined,

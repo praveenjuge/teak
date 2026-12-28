@@ -20,15 +20,11 @@ import {
   setLocalLibrary,
 } from "./reader";
 
-// The local card library: every card outside Trash, in the grid's shape,
-// kept in IndexedDB and in memory, so library lists, filters, sorts and the
-// first matches of a search come from the browser in a few milliseconds.
-// It reads the whole library once (`GET /v1/cards/changes?since=0`), then
-// only what changed: the cards the live socket brings, or a read of the
-// changes when it doesn't bring them all, after this app's own writes, and
-// every so often while it's in use. Loaded on its own
-// once someone is signed in; it takes what it needs from the app as
-// arguments, so its chunk doesn't split the app's own modules.
+// The local card library: every card outside Trash in the grid's shape, in
+// IndexedDB and in memory, so lists, filters, sorts and a search's first
+// matches take a few milliseconds. It reads the whole library once, then only
+// what changed. It takes what it needs from the app as arguments, so its chunk
+// doesn't split the app's own modules.
 
 /** Raise to start every copy over, after the stored card shape changes. */
 const SHAPE = 1;

@@ -81,11 +81,9 @@ export function cardModalKeyAction(
 const OTHER_OVERLAYS = OPEN_OVERLAYS.join(", ");
 
 /**
- * Whether Escape should close the card dialog although a tooltip is open. A
- * tooltip (one keyboard focus opened on an action button, say) sits above the
- * dialog and would take the first Escape for itself, so closing the card
- * took two presses. Only when nothing else (a menu, a dialog over the card)
- * is open: those keep their own Escape.
+ * Whether Escape should close the card dialog although a tooltip is open: the
+ * tooltip would take the first Escape for itself, so closing the card took two
+ * presses. A menu or a dialog over the card keeps its own Escape.
  */
 export function escapeClosesOverTooltip(
   dialog: Element | null,

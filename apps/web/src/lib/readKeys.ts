@@ -1,13 +1,10 @@
 import type { QueryKey } from "./appStore/store";
 
 /**
- * What each read shows, as `Reactivity` keys (`effect/reactivity`): a write
- * or a live change invalidates the keys it touched, and only the reads that
- * show one of them read again (`AppStore.invalidateKeys`).
- *
- * A vault table's name is a key, so a live change's `tables` invalidate
- * the reads built on them as they come. The other keys are things a card
- * write changes beyond the card itself.
+ * What each read shows, as `Reactivity` keys: a write or a live change
+ * invalidates the keys it touched, and only the reads that show one of them
+ * read again. A vault table's name is a key, so a live change's `tables` work
+ * as they come.
  */
 export const ReadKey = {
   /** Cards outside Trash, and whether one more can be saved (`getMe`). */

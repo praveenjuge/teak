@@ -30,13 +30,10 @@ const removeSourceMaps = (directory: string) =>
   });
 
 /**
- * After `vite build`: tags each browser chunk with a PostHog chunk ID,
- * uploads the browser source maps under this release, then deletes them so
- * source is never served. The Worker's own maps stay: `cf deploy` uploads them
- * to Cloudflare for Workers Issues, and they are never served. It runs only
- * for builds that report
- * to PostHog with CLI credentials (vite.config.ts writes hidden maps then).
- * Uploading is best effort; a PostHog outage must never fail a deploy.
+ * After `vite build`: tags each browser chunk with a PostHog chunk ID, uploads
+ * the browser source maps, then deletes them so source is never served. The
+ * Worker's own maps stay for `cf deploy`. Uploading is best effort; a PostHog
+ * outage must never fail a deploy.
  */
 const main = Effect.gen(function* () {
   const env = { ...loadEnv("production", appRoot, ""), ...process.env };

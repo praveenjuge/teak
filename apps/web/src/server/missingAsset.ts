@@ -5,15 +5,14 @@ import { withSecurityHeaders } from "./securityHeaders";
 const ASSETS_PREFIX = "/app/assets/";
 
 /**
- * The app's own built files. The Worker runs before the static assets for
- * them (cloudflare.config.ts `runWorkerFirst`) only to answer a miss: served
- * directly, a missing file is the site's 404 page with public/_headers'
+ * The Worker runs before the static assets for the app's built files only to
+ * answer a miss: served directly, a missing file is the site's 404 page with a
  * year-long immutable `Cache-Control`, and a browser that keeps it never asks
- * for the file again, not even on a reload.
+ * again, not even on a reload.
  *
- * A file is missing when an open tab asks for one an older deploy had, or
- * when a new deploy's page reaches a Cloudflare location that doesn't have
- * that deploy yet. A 404 that's never cached lets the next load ask again.
+ * A file is missing when an open tab asks for one an older deploy had, or when
+ * a new deploy's page reaches a Cloudflare location that doesn't have that
+ * deploy yet.
  */
 export const appAssetResponse = Effect.fn("web.asset")(function* (
   request: Request

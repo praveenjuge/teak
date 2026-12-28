@@ -30,11 +30,9 @@ const registerShareWorker = Effect.tryPromise(() =>
 );
 
 /**
- * Registers `/app/sw.js`, which receives shares from the system share sheet
- * once the web app is installed and keeps the app's fingerprinted files on
- * disk (lib/share/shareWorker.ts). It runs on every page, so the worker is
- * in place before the first share, and hands it the files this page loaded
- * before the worker was there to see them.
+ * Registers `/app/sw.js` (lib/share/shareWorker.ts). It runs on every page, so
+ * the worker is in place before the first share, and hands it the files this
+ * page loaded before the worker was there to see them.
  */
 export const keepShareWorker = Effect.suspend(() => {
   if (!("serviceWorker" in navigator)) {
