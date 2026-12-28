@@ -1,6 +1,6 @@
 import { Effect } from "effect";
 import { runSpec } from "../effect/suite";
-import { noteEditor } from "../helpers/app";
+import { noteEditor, noteWindow } from "../helpers/app";
 import { blockAndRecordRequests } from "../helpers/page-hooks";
 import { describe } from "../helpers/test";
 import { NOTE_EDITOR, pasteMarkdown } from "./editor-library";
@@ -74,6 +74,37 @@ describe("Markdown editor: links, paste and themes", () => {
           )
         ).toBe(true);
         yield* Effect.promise(() => app.screenshot("narrow-dark-editor"));
+      })
+    ));
+
+  test("the formatting bar stays with the text it is for as the note scrolls", ({
+    browser,
+    library,
+  }) =>
+    runSpec(
+      Effect.gen(function* () {
+        const id = yield* library.create(
+          Array.from({ length: 80 }, (_, line) => `Line ${line}`).join("\n\n")
+        );
+        yield* library.edit(id);
+        const line = noteWindow(browser).getByText("Line 20", { exact: true });
+        yield* Effect.promise(() => line.dblclick());
+        const gap = () =>
+          browser.evaluate(() => {
+            const bar = document
+              .querySelector("[data-note-window] .teak-editor-formatting")
+              ?.getBoundingClientRect();
+            const text = getSelection()?.getRangeAt(0).getBoundingClientRect();
+            return bar && text ? Math.round(text.top - bar.bottom) : null;
+          });
+        yield* Effect.promise(() => expect.poll(gap).toBe(8));
+        yield* Effect.promise(() =>
+          browser.evaluate(() => {
+            document.querySelector(".note-window-page")?.scrollBy(0, -150);
+            return null;
+          })
+        );
+        yield* Effect.promise(() => expect.poll(gap).toBe(8));
       })
     ));
 });

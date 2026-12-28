@@ -153,17 +153,10 @@ test("Edit writes a saved note over its card: it saves itself, Done goes back, a
       yield* Effect.promise(() =>
         expect.poll(() => runSpec(library.read(id))).toBe(`${marker} written`)
       );
-      // Its details are beside it, and can be changed there.
-      const tag = window.getByRole("textbox", "Add a tag");
-      yield* Effect.promise(() => tag.fill("from-window"));
-      yield* Effect.promise(() => tag.press("Enter"));
+      // Only the note is there: its details stay with the card.
       yield* Effect.promise(() =>
-        expect
-          .poll(() => library.client.cards.get(id).then(({ tags }) => tags))
-          .toEqual(["from-window"])
+        expect(window.getByRole("textbox")).toHaveCount(1)
       );
-      yield* Effect.promise(() => noteEditor(browser).focus());
-      yield* goToEnd(browser, NOTE_EDITOR);
       yield* Effect.promise(() => browser.keyboard.type(" at once"));
       yield* Effect.promise(() => window.getByRole("button", "Done").click());
       yield* Effect.promise(() => expect(window).toHaveCount(0));

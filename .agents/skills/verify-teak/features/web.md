@@ -192,7 +192,7 @@ Preconditions: signed in on `/`, grid loaded, no card with this run's marker.
 - **Link inside a sentence.** `Read verify-<run-id> (https://example.com/?verify-<run-id>-s).` opens without the bracket; the card reads "Read verify-<run-id>.".
 - **Quote.** `"verify-<run-id> quote"` is a quote at once; `> verify-<run-id> a quote` may become one, without the `>`.
 - **Palette.** `#2050D0 #F4A261 verify-<run-id>`: "Palette: …" within 30 s. One code beside words stays text.
-- **Note window.** Escape, X and a click outside save; "Discard" doesn't, and its message has "Undo". On a note's panel "Edit" (Ctrl+E) opens the same window with details beside it; "Done" goes back, and no tile moves.
+- **Note window.** Escape, X and a click outside save; "Discard" doesn't, and its message has "Undo". On a note's panel "Edit" (Ctrl+E) opens the same window; "Done" goes back, and no tile moves.
 - **Paste on the library.** A link: "Link saved" with "Undo". Other text: the window.
 - **Draft.** Reload keeps it, on the first card (localStorage `teak:composer-draft:<user id>`); saving clears it.
 - **Phones and narrow windows.** 740 × 900: "u" opens the chooser, "r" the recorder. `devices['iPhone 13']`: header "Search", "View", "New", no key letters. `/?q=design`: no composer.

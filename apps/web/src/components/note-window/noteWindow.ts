@@ -19,8 +19,6 @@ interface NoteWindowOptions<M, R> {
   readonly actions?: View.Children<M, R>[number];
   readonly canFinish: boolean;
   readonly editor: View.Children<M, R>[number];
-  /** What the note is filed under, in a column of its own. */
-  readonly details?: View.Children<M, R>[number];
   readonly finishLabel: string;
   readonly i18n: Translations;
   readonly onClose: (reason: DialogDismissReason) => M;
@@ -38,7 +36,6 @@ export const noteWindow = <M, R = never>(
   {
     actions,
     canFinish,
-    details,
     editor,
     finishLabel,
     i18n,
@@ -110,12 +107,7 @@ export const noteWindow = <M, R = never>(
                       )
                     )
                 ),
-              h.div
-                .class("note-window-body")
-                .children(
-                  h.div.class("note-window-page").children(editor),
-                  details
-                )
+              h.div.class("note-window-page").children(editor)
             )
         )
       ),

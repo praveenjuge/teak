@@ -3,13 +3,7 @@ import { Schema } from "effect";
 import * as Component from "effect/ui/Component";
 import * as Html from "effect/ui/html/Html";
 import * as UiSchema from "effect/ui/UiSchema";
-import {
-  CardPanel,
-  panelEvents,
-  panelProps,
-} from "@/components/card-modal/CardPanel";
 import { saveStateLabel } from "@/components/card-modal/cardModalText";
-import { highlightLayer } from "@/components/card-previews/highlightCommands";
 import {
   EditorCardLinks,
   textEvents,
@@ -19,15 +13,9 @@ import { I18n } from "@/lib/i18n";
 import { ShowError } from "@/lib/toastCommand";
 import { noteWindow } from "./noteWindow";
 
-// Only a link has a picture to replace.
-const { ClickedReplaceImage, ...ofNotes } = panelEvents;
-const events = { ...ofNotes, ...textEvents, DoneEditing: {} };
+const events = { ...textEvents, DoneEditing: {} };
 const Events = UiSchema.TaggedEnum(events);
-const Message = UiSchema.TaggedEnum({
-  ...events,
-  ClickedReplaceImage,
-  HitLimit: {},
-});
+const Message = UiSchema.TaggedEnum({ ...events, HitLimit: {} });
 
 /** The window a saved note is edited in, over its card. */
 export const EditNoteWindow = Html.component({
@@ -37,7 +25,6 @@ export const EditNoteWindow = Html.component({
     /** The note with any edits not saved yet. */
     content: Schema.String,
     open: Schema.Boolean,
-    panel: Schema.Struct(panelProps),
     saveStatus: Schema.NullOr(Schema.Literals(["error", "saved", "saving"])),
   }),
   model: Schema.Null,
@@ -47,22 +34,16 @@ export const EditNoteWindow = Html.component({
 })
   .make({
     init: () => null,
-    update: ($, event) => {
-      switch (event._tag) {
-        case "HitLimit":
-          return $.run(
+    update: ($, event) =>
+      event._tag === "HitLimit"
+        ? $.run(
             ShowError.make({
               message: $.reads.i18n.t("textEditor")("note.tooLarge"),
             })
-          );
-        case "ClickedReplaceImage":
-          return $.model;
-        default:
-          return $.emit(event);
-      }
-    },
+          )
+        : $.emit(event),
     view: (h) => {
-      const { cardLinks, content, open, panel, saveStatus } = h.props;
+      const { cardLinks, content, open, saveStatus } = h.props;
       const { i18n } = h.reads;
       return noteWindow(h, {
         actions: h.p
@@ -81,16 +62,6 @@ export const EditNoteWindow = Html.component({
               : ""
           ),
         canFinish: true,
-        details: h.aside
-          .attr("aria-label", i18n.t("cardModal.header")("detailsLabel"))
-          .class("note-window-details")
-          .children(
-            CardPanel(h, {
-              key: "panel",
-              onEmit: (event) => event,
-              props: panel,
-            })
-          ),
         editor: MarkdownEditor(h, {
           key: "editor",
           onEmit: {
@@ -124,4 +95,4 @@ export const EditNoteWindow = Html.component({
       });
     },
   })
-  .pipe(Component.provide(highlightLayer), Component.provide(ShowError.layer));
+  .pipe(Component.provide(ShowError.layer));

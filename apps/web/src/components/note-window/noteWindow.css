@@ -85,29 +85,12 @@
     line-height: var(--leading-xs);
   }
 
-  .note-window-body {
+  .note-window-page {
     display: flex;
     min-height: 0;
     flex: 1;
-
-    @media (width < 48rem) {
-      flex-direction: column;
-      overflow-y: auto;
-      overscroll-behavior: contain;
-    }
-  }
-
-  .note-window-page {
-    display: flex;
-    min-width: 0;
-    flex: 1;
     overflow-y: auto;
     overscroll-behavior: contain;
-
-    @media (width < 48rem) {
-      flex: 1 0 auto;
-      overflow: visible;
-    }
   }
 
   /* The space around the text belongs to the editor, so a click there writes. */
@@ -135,30 +118,6 @@
     & .editor-stand-in,
     & .block-editor-content .note-editor {
       flex: 1;
-    }
-  }
-
-  .note-window-details {
-    width: 18rem;
-    flex-shrink: 0;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    border-left: 1px solid var(--border);
-
-    @media (width >= 90rem) {
-      width: 21rem;
-    }
-
-    @media (width < 48rem) {
-      width: auto;
-      overflow: visible;
-      border-top: 1px solid var(--border);
-      border-left-width: 0;
-    }
-
-    /* The editor has the keys here, so T types a t. */
-    & .card-tag-keys {
-      display: none;
     }
   }
 }

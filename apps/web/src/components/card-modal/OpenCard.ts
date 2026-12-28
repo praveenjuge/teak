@@ -964,11 +964,6 @@ export const OpenCard = Html.component({
                 cardLinks: shown.stage.cardLinks,
                 content,
                 open: open && model.editing !== null,
-                panel: {
-                  ...shown.panel,
-                  canPickType: shown.canPickType,
-                  card: shown.card,
-                },
                 saveStatus: saveStatus(),
               },
             }),

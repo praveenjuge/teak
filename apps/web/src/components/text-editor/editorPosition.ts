@@ -17,7 +17,10 @@ export interface EditorAnchor {
 function editorPosition(element: HTMLElement, anchor: EditorAnchor) {
   const { placement } = anchor;
   const measure = () => {
-    const rect = anchor.clientRect?.() ?? anchor.dom.getBoundingClientRect();
+    const box = anchor.clientRect?.() ?? anchor.dom.getBoundingClientRect();
+    // Plain numbers: two DOMRects count as equal wherever they are, and the
+    // element would stay where it was first put.
+    const rect = { x: box.x, y: box.y, width: box.width, height: box.height };
     if (placement === "selection") {
       return Positioning.trackArgs(
         {
@@ -62,7 +65,7 @@ function editorPosition(element: HTMLElement, anchor: EditorAnchor) {
             positionMethod: "fixed",
             align: "start",
             sideOffset: 4,
-            collisionBoundary: placement?.(rect, anchor.dom) ?? {
+            collisionBoundary: placement?.(box, anchor.dom) ?? {
               x: 0,
               y: 0,
               width: window.innerWidth,
@@ -94,6 +97,12 @@ function editorPosition(element: HTMLElement, anchor: EditorAnchor) {
     [
       resized,
       Stream.fromEventListener(window, "resize"),
+      // A window that slides in carries the note along as it opens.
+      Stream.fromEventListener<Event>(window, "transitionend", {
+        capture: true,
+      }).pipe(
+        Stream.filter(({ target }) => (target as Node).contains(anchor.dom))
+      ),
       Stream.fromEventListener<Event>(window, "scroll", {
         capture: true,
         passive: true,
