@@ -1,6 +1,5 @@
 import { nearestRemainingCardIds } from "@/lib/cardNeighbors";
 import { cardElement } from "../cards/cardElement";
-import { focusCard } from "./gridTracker";
 
 export const GRID_SELECTOR = "[data-slot='card-grid']";
 
@@ -47,7 +46,8 @@ export const makeGridFocus = () => {
       if (!element) {
         return false;
       }
-      focusCard(element);
+      // Its tile stayed in view, unless the person scrolled on from it.
+      element.focus({ preventScroll: true });
       return true;
     },
   };

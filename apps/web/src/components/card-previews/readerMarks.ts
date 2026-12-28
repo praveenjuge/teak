@@ -4,6 +4,7 @@ import * as Mount from "effect/ui/Mount";
 import * as UiSchema from "effect/ui/UiSchema";
 import { toast } from "@/components/ui/toast";
 import type { CardHighlight } from "@/lib/cardHighlights";
+import { prefersReducedMotion } from "@/lib/reducedMotion";
 import {
   after,
   inNextFrame,
@@ -83,9 +84,6 @@ const HighlightRows = Schema.declare<readonly CardHighlight[]>(Array.isArray);
 
 // Said once per page: the browser lists highlights but can't paint them.
 let unsupportedNoticeShown = false;
-
-const prefersReducedMotion = () =>
-  window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
 
 /**
  * The reader's highlights in the page. It indexes the body's text, paints the

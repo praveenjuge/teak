@@ -10,27 +10,42 @@ import {
   observeResize,
 } from "@/lib/scoped";
 import { cardElement, cardElements, cardIdOf } from "../cards/cardElement";
+import { columnsForWidth, GRID_GUTTER } from "./gridColumns";
+import { KEY_ATTRIBUTE, makeGridGlide } from "./gridGlide";
 import { rememberedGrid, rememberGrid } from "./gridMemory";
-import { windowAround } from "./masonryWindow";
-
-export const KEY_ATTRIBUTE = "data-masonry-key";
+import { columnWidthOf, windowAround } from "./masonryWindow";
 
 /** The grid's size, and the part of it to render, in its own pixels. */
 export const Frame = Schema.Struct({
+  /**
+   * In a new width, the card that stays at this height on the screen: the
+   * part to render is the one around its new place.
+   */
+  anchor: Schema.NullOr(
+    Schema.Struct({
+      key: Schema.String,
+      top: Schema.Number,
+      viewport: Schema.Number,
+    })
+  ),
   from: Schema.Number,
   rtl: Schema.Boolean,
   to: Schema.Number,
   width: Schema.Number,
 });
 
-/** Cards' measured heights, for the column width they were measured at. */
+/**
+ * Cards' heights at this column width. One not rendered since the width
+ * changed keeps its old height, which is close, until it's measured.
+ */
 export const Heights = Schema.Struct({
   byKey: Schema.ReadonlyMap(Schema.String, Schema.Number),
   width: Schema.Number,
 });
 
 export const GridReport = UiSchema.TaggedEnum({
-  Framed: { frame: Frame },
+  /** With the heights that go with a new width, so both change in one render. */
+  Framed: { frame: Frame, heights: Schema.NullOr(Heights) },
   Measured: { heights: Heights },
   Focused: { cardId: Schema.String },
   /** The last card is on screen, or a key went past it. */
@@ -40,6 +55,7 @@ export const GridReport = UiSchema.TaggedEnum({
 const frameOf = (grid: HTMLElement): typeof Frame.Type => {
   const box = grid.getBoundingClientRect();
   return {
+    anchor: null,
     ...windowAround(-box.top, window.innerHeight),
     rtl: getComputedStyle(grid).direction === "rtl",
     width: grid.clientWidth,
@@ -51,6 +67,19 @@ const sameFrame = (a: typeof Frame.Type | null, b: typeof Frame.Type) =>
 
 /** How long the grid takes to settle in a new width. */
 const REFLOW_MS = 600;
+/** Column widths whose heights are kept: closing a card goes back to one. */
+const KEPT_WIDTHS = 3;
+
+/**
+ * A cell's height in the browser's own 64ths of a pixel. While the cell
+ * glides it reads as a hair more or less, enough to send cards to other
+ * columns.
+ */
+const heightOf = (cell: Element) =>
+  Math.round(cell.getBoundingClientRect().height * 64) / 64;
+
+const columnWidthIn = (width: number) =>
+  columnWidthOf(width, columnsForWidth(width), GRID_GUTTER);
 
 /** Moves the focus to a card, and the page only as far as it must. */
 export const focusCard = (element: HTMLElement) => {
@@ -70,6 +99,8 @@ export const TrackGrid = Mount.makeStream(
       /** The card that takes the focus if the focused one goes. */
       active: Schema.NullOr(Schema.String),
       columnWidth: Schema.Number,
+      /** The width of the grid that `columnWidth` is for. */
+      gridWidth: Schema.Number,
       /** The list the grid shows, to find it again as it was. */
       listKey: Schema.String,
       /** The card open beside the library, which stays in view. */
@@ -85,52 +116,119 @@ export const TrackGrid = Mount.makeStream(
           Queue.offerUnsafe(queue, report);
         };
 
+        const glide = makeGridGlide(grid);
         let frame: typeof Frame.Type | null = null;
-        const follow = () => {
-          if (grid.clientWidth === 0) {
-            return;
-          }
-          const next = frameOf(grid);
-          if (!sameFrame(frame, next)) {
-            frame = next;
-            send(GridReport.Framed({ frame: next }));
-          }
-        };
-
         let heights: typeof Heights.Type = rememberedGrid(args.listKey)
           ?.heights ?? { byKey: new Map(), width: 0 };
-        // A new column width wraps text anew, so every card counts again.
-        const measure = (cells: Iterable<Element>, width: number) => {
-          const held = heights.width === width ? heights.byKey : null;
+        const keptHeights = new Map<number, typeof Heights.Type>();
+        /** The width the grid went to, until it renders in it. */
+        let resizing: { hold: string | null; width: number } | null = null;
+
+        let { openId: open } = args;
+        let { listKey, visible } = args;
+        /** The card that was open last, whose tile stays put as it closes. */
+        let lastOpen = args.openId;
+        let focused: string | null = null;
+
+        const changedHeights = (measured: Iterable<Element>) => {
           let next: Map<string, number> | null = null;
-          for (const cell of cells) {
+          for (const cell of measured) {
             const key = cell.getAttribute(KEY_ATTRIBUTE);
-            const { height } = cell.getBoundingClientRect();
+            const height = heightOf(cell);
             if (
               key !== null &&
               height > 0 &&
-              (next ?? held)?.get(key) !== height
+              (next ?? heights.byKey).get(key) !== height
             ) {
-              next ??= new Map(held);
+              next ??= new Map(heights.byKey);
               next.set(key, height);
             }
           }
+          return next && { byKey: next, width: heights.width };
+        };
+        const measure = (measured: Iterable<Element>) => {
+          const next = changedHeights(measured);
           if (next) {
-            heights = { byKey: next, width };
+            heights = next;
             send(GridReport.Measured({ heights }));
           }
         };
+
+        /** The heights in another column width, tried out on the cards here. */
+        const heightsAt = (columnWidth: number) => {
+          keptHeights.delete(heights.width);
+          keptHeights.set(heights.width, heights);
+          const [oldest] = keptHeights.keys();
+          if (keptHeights.size > KEPT_WIDTHS && oldest !== undefined) {
+            keptHeights.delete(oldest);
+          }
+          heights = {
+            byKey: new Map([
+              ...heights.byKey,
+              ...(keptHeights.get(columnWidth)?.byKey ?? []),
+            ]),
+            width: columnWidth,
+          };
+          const placed = [...grid.children].filter(
+            (cell): cell is HTMLElement =>
+              cell instanceof HTMLElement && cell.style.width !== ""
+          );
+          const before = placed.map((cell) => cell.style.width);
+          for (const cell of placed) {
+            cell.style.width = `${columnWidth}px`;
+          }
+          heights = changedHeights(placed) ?? heights;
+          placed.forEach((cell, index) => {
+            cell.style.width = before[index] ?? "";
+          });
+        };
+
+        /** The card to keep in place: the open one if it shows. */
+        const cardToHold = () =>
+          [open, lastOpen, focused].find(
+            (key) => key !== null && glide.topOf(key) !== null
+          ) ?? glide.firstSeen();
+
+        const follow = () => {
+          const width = grid.clientWidth;
+          if (width === 0 || width === resizing?.width) {
+            return;
+          }
+          const next = frameOf(grid);
+          if (width !== frame?.width) {
+            const columnWidth = columnWidthIn(width);
+            if (columnWidth !== heights.width) {
+              heightsAt(columnWidth);
+            }
+            const hold = frame && cardToHold();
+            const top = hold === null ? null : glide.topOf(hold);
+            resizing = frame && { hold, width };
+            frame = {
+              ...next,
+              anchor:
+                hold === null || top === null
+                  ? null
+                  : { key: hold, top, viewport: window.innerHeight },
+            };
+            send(GridReport.Framed({ frame, heights }));
+            return;
+          }
+          if (!resizing) {
+            glide.see();
+          }
+          if (!sameFrame(frame, next)) {
+            frame = next;
+            send(GridReport.Framed({ frame, heights: null }));
+          }
+        };
+
         const cells = new ResizeObserver((entries) => {
-          if (heights.width > 0) {
-            measure(
-              entries.map((entry) => entry.target),
-              heights.width
-            );
+          if (heights.width > 0 && !resizing) {
+            measure(entries.map((entry) => entry.target));
           }
         });
         yield* Effect.addFinalizer(() => Effect.sync(() => cells.disconnect()));
 
-        let { listKey, visible } = args;
         yield* Effect.addFinalizer(() =>
           Effect.sync(() => {
             if (frame) {
@@ -139,25 +237,46 @@ export const TrackGrid = Mount.makeStream(
           })
         );
 
-        // The grid changes its columns as a card opens beside it and closes, and
-        // settles over a few renders. Keep that card in view through them.
-        let followed = args.openId;
-        let open = args.openId;
-        let openWidth = args.columnWidth;
-        let followUntil = open === null ? 0 : performance.now() + REFLOW_MS;
-        const keepInView = (openId: string | null, columnWidth: number) => {
-          if (openId !== open || (open && columnWidth !== openWidth)) {
-            followed = openId ?? followed;
-            followUntil = performance.now() + REFLOW_MS;
+        // The grid settles in a new width over a few renders, and pictures can
+        // still change a card's height. The held card stays put through them,
+        // unless the person scrolls.
+        let held: string | null = null;
+        let heldUntil = 0;
+        const letGo = () => {
+          heldUntil = 0;
+        };
+        // Stepping to another card brings its tile into view.
+        let showUntil = open === null ? 0 : performance.now() + REFLOW_MS;
+        const showOpenCard = (openId: string | null) => {
+          if (openId !== null && open !== null && openId !== open) {
+            showUntil = performance.now() + REFLOW_MS;
           }
           open = openId;
-          openWidth = columnWidth;
-          if (followed !== null && performance.now() < followUntil) {
-            cardElement(grid, followed)?.scrollIntoView({ block: "nearest" });
+          lastOpen = openId ?? lastOpen;
+          if (open !== null && performance.now() < showUntil) {
+            cardElement(grid, open)?.scrollIntoView({ block: "nearest" });
           }
         };
+        const settle = (gridWidth: number, sameList: boolean) => {
+          if (resizing && resizing.width !== gridWidth) {
+            return;
+          }
+          const moved = resizing !== null;
+          if (resizing) {
+            held = resizing.hold;
+            heldUntil = performance.now() + REFLOW_MS;
+            resizing = null;
+          }
+          if (!sameList) {
+            glide.reset();
+          }
+          glide.settle({
+            animate: sameList,
+            hold: performance.now() < heldUntil ? held : null,
+            moved,
+          });
+        };
 
-        let focused: string | null = null;
         let holdsFocus = false;
         const onFocusIn = ({ target }: FocusEvent) => {
           holdsFocus = target instanceof Node && grid.contains(target);
@@ -169,6 +288,10 @@ export const TrackGrid = Mount.makeStream(
         };
         const onPointerDown = ({ target }: PointerEvent) => {
           holdsFocus &&= target instanceof Node && grid.contains(target);
+          // What is pressed may open a card, so this is what stays put.
+          if (!resizing) {
+            glide.see();
+          }
         };
         const onKeyDown = (event: KeyboardEvent) => {
           const direction = gridDirection(event);
@@ -195,6 +318,8 @@ export const TrackGrid = Mount.makeStream(
         const inFrame = yield* inNextFrame(follow);
         yield* listen(window, "scroll", inFrame, { passive: true });
         yield* listen(window, "resize", inFrame);
+        yield* listen(window, "wheel", letGo, { passive: true });
+        yield* listen(window, "touchmove", letGo, { passive: true });
         yield* observeResize(grid, inFrame);
         yield* listen(document, "focusin", onFocusIn);
         yield* listen(document, "pointerdown", onPointerDown);
@@ -203,16 +328,20 @@ export const TrackGrid = Mount.makeStream(
 
         yield* Stream.runForEach(
           changes,
-          ({ active, columnWidth, openId, ...list }) =>
+          ({ active, columnWidth, gridWidth, openId, ...list }) =>
             Effect.sync(() => {
+              const sameList = list.listKey === listKey;
               ({ listKey, visible } = list);
               if (columnWidth > 0) {
                 for (const cell of grid.children) {
                   cells.observe(cell);
                 }
-                measure(grid.children, columnWidth);
+                settle(gridWidth, sameList);
+                if (columnWidth === heights.width && !resizing) {
+                  measure(grid.children);
+                }
               }
-              keepInView(openId, columnWidth);
+              showOpenCard(openId);
               if (active !== null && active !== focused) {
                 focused = active;
                 const left =

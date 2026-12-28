@@ -15,17 +15,16 @@ import {
   GRID_COLUMNS_TEMPLATE,
   GRID_GUTTER,
 } from "./gridColumns";
+import { KEY_ATTRIBUTE } from "./gridGlide";
 import { rememberedGrid } from "./gridMemory";
 import { priorityCardIds } from "./gridPriority";
+import { Frame, GridReport, Heights, NearEnd, TrackGrid } from "./gridTracker";
 import {
-  Frame,
-  GridReport,
-  Heights,
-  KEY_ATTRIBUTE,
-  NearEnd,
-  TrackGrid,
-} from "./gridTracker";
-import { columnWidthOf, keysInWindow, planMasonry } from "./masonryWindow";
+  columnWidthOf,
+  keysInWindow,
+  planMasonry,
+  windowAround,
+} from "./masonryWindow";
 
 /** The cell kept for the composer, which the page draws over it. */
 export const COMPOSER_KEY = "add-form";
@@ -129,7 +128,10 @@ export const CardGrid = Html.component({
     };
     switch (message._tag) {
       case "Framed":
-        return $.evolve({ frame: message.frame });
+        return $.evolve({
+          frame: message.frame,
+          heights: message.heights ?? $.model.heights,
+        });
       case "Measured":
         return $.evolve({ heights: message.heights });
       case "Focused": {
@@ -214,15 +216,21 @@ export const CardGrid = Html.component({
         rtl: frame.rtl,
         width: frame.width,
       });
+    const anchor = frame?.anchor;
+    const anchored = anchor && plan?.placements.get(anchor.key);
+    const near =
+      anchor && anchored
+        ? windowAround(anchored.top - anchor.top, anchor.viewport)
+        : frame;
     // The composer and the tab stop stay, so Tab always has them to land on,
     // and so does the open card, for the page to scroll to.
     const shown =
-      plan && frame
+      plan && near
         ? keysInWindow(
             plan,
             keys,
-            frame.from,
-            frame.to,
+            near.from,
+            near.to,
             new Set([
               COMPOSER_KEY,
               tabStop ?? COMPOSER_KEY,
@@ -296,6 +304,7 @@ export const CardGrid = Html.component({
           TrackGrid({
             active: active?.cardId ?? null,
             columnWidth,
+            gridWidth: frame?.width ?? 0,
             listKey: resetKey,
             openId,
             shown,

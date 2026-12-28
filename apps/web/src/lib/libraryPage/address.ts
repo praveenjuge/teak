@@ -44,6 +44,7 @@ import {
   sharedDraft,
   withoutShareParams,
 } from "@/lib/share/sharedContent";
+import { makeCardScroll } from "./cardScroll";
 import type { LibraryInput } from "./index";
 
 /** The library page an address belongs to: a view, or one folder. */
@@ -123,6 +124,7 @@ export const makeLibraryAddress = (
 
   // The history entry this page pushed for a card, with the list behind it.
   let cardEntry: string | null = null;
+  const cardScroll = makeCardScroll();
   const showCard = (cardId: string | null, replace: boolean) => {
     choose(cardId);
     go(
@@ -155,6 +157,7 @@ export const makeLibraryAddress = (
     if (entry === null || entry !== now?.location().url) {
       return false;
     }
+    cardScroll.closing();
     fire(now.back);
     return true;
   };
@@ -254,6 +257,7 @@ export const makeLibraryAddress = (
       if (registry.get(cardAtom) !== null) {
         switchCard(cardId);
       } else if (cardId.trim()) {
+        cardScroll.opened();
         cardEntry = showCard(cardId.trim(), false);
       }
     },
