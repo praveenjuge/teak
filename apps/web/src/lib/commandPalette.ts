@@ -1,7 +1,7 @@
-import type { TeakTranslator } from "@teak/i18n";
+import type { TeakTranslator } from "@teak/shared/i18n";
 import type { CardType } from "@teak/shared/constants";
 import { urlHostForDisplay } from "@teak/shared/utils/urlHost";
-import { CARD_PARAM, SETTINGS_PATHS } from "@teak/shared/webRoutes";
+import { CARD_PARAM, SETTINGS_PATHS } from "@teak/shared/web/webRoutes";
 import { APP_ACTION_IDS, APP_ACTIONS, appActionKey } from "./appCommands";
 import { cardTitle } from "./cardTypes";
 import { folderIdForPath } from "./folders";

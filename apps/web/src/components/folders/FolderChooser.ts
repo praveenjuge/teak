@@ -1,4 +1,4 @@
-import { MAX_FOLDERS_PER_CARD } from "@teak/shared/folders";
+import { MAX_FOLDERS_PER_CARD } from "@teak/shared/cards/folders";
 import { Schema } from "effect";
 import * as Component from "effect/ui/Component";
 import * as Html from "effect/ui/html/Html";

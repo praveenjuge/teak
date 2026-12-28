@@ -2,7 +2,7 @@ import { expect, mock, test } from "bun:test";
 import { it } from "@teak/shared/testing/effectTest";
 import { Effect } from "effect";
 
-mock.module("@teak/shared/clientTelemetry", () => ({
+mock.module("@teak/shared/telemetry/clientTelemetry", () => ({
   captureClientException: mock(),
 }));
 const { deleteAccountAndLeave, LEAVE_AFTER_DELETION_URL } =

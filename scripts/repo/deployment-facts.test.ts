@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { DEFAULT_TEAK_DEV_APP_URL } from "@teak/shared/devUrls";
+import { DEFAULT_TEAK_DEV_APP_URL } from "@teak/shared/web/devUrls";
 import { MAIN_PORTS, MAIN_SITE_URL } from "../dev/worktree-env.ts";
 
 const ROOT = join(import.meta.dir, "../..");

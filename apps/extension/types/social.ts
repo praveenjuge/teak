@@ -1,4 +1,4 @@
-import type { PagePatternPlatform } from "@teak/shared/pagePatterns";
+import type { PagePatternPlatform } from "@teak/shared/service/pagePatterns";
 
 export type Platform = PagePatternPlatform;
 

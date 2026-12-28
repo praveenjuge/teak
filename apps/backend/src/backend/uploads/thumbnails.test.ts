@@ -5,7 +5,7 @@ import {
   expect,
   it,
 } from "@teak/shared/testing/effectTest";
-import { THUMBNAIL_UNDO_WINDOW_MS } from "@teak/shared/thumbnails";
+import { THUMBNAIL_UNDO_WINDOW_MS } from "@teak/shared/files/thumbnails";
 import { Effect } from "effect";
 import { fakeCore } from "../test/fakeCore";
 import { session } from "../test/readCalls";

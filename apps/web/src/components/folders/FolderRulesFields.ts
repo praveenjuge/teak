@@ -1,4 +1,4 @@
-import { MAX_SMART_FOLDER_QUERY_LENGTH } from "@teak/shared/folders";
+import { MAX_SMART_FOLDER_QUERY_LENGTH } from "@teak/shared/cards/folders";
 import { Effect, Schema } from "effect";
 import * as Component from "effect/ui/Component";
 import * as Html from "effect/ui/html/Html";

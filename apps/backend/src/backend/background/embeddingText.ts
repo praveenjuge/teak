@@ -1,5 +1,5 @@
-import { ARTICLE_EMBEDDING_OPENING_CHARS } from "@teak/shared/article";
-import { cardLinkTokensToText } from "@teak/shared/cardLinks";
+import { ARTICLE_EMBEDDING_OPENING_CHARS } from "@teak/shared/text/article";
+import { cardLinkTokensToText } from "@teak/shared/cards/cardLinks";
 import { CARD_EMBEDDING_VERSION } from "@teak/shared/files/embeddings";
 import type { WithTranscript } from "@teak/shared/types";
 import type { Effect } from "effect";

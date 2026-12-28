@@ -1,7 +1,7 @@
 import {
   MAX_FOLDERS_PER_CARD,
   MAX_FOLDERS_PER_USER,
-} from "@teak/shared/folders";
+} from "@teak/shared/cards/folders";
 import {
   Folder,
   FolderCardsResult,

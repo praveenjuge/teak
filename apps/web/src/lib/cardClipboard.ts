@@ -1,4 +1,4 @@
-import type { TeakTranslator } from "@teak/i18n";
+import type { TeakTranslator } from "@teak/shared/i18n";
 import { Data, Effect } from "effect";
 import { FetchHttpClient, HttpClient } from "effect/http";
 import { isOptimisticCard } from "@/components/cards/types";

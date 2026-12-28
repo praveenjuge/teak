@@ -3,7 +3,7 @@
  * them. Tools decode with `onExcessProperty: "error"`, so an argument a tool
  * doesn't declare is refused.
  */
-import { MAX_SOURCE_URL_LENGTH } from "@teak/shared/cardSource";
+import { MAX_SOURCE_URL_LENGTH } from "@teak/shared/cards/cardSource";
 import {
   COLOR_HUE_BUCKETS,
   VISUAL_STYLE_TAXONOMY,

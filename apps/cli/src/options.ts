@@ -4,7 +4,7 @@ import {
   MAX_SHUFFLE_SEED,
   SEARCH_QUERY_HELP,
 } from "@teak/api/contract";
-import { htmlLang } from "@teak/i18n/locales";
+import { htmlLang } from "@teak/shared/i18n/locales";
 import { formatSearchQualifier } from "@teak/shared/search/qualifiers";
 import { parseShuffleSeed } from "@teak/shared/search/shuffle";
 import { parsePaletteHex } from "@teak/shared/utils/colorUtils";

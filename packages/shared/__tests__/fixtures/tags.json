@@ -1,5 +1,5 @@
 {
-  "$comment": "Tag rules every app runs on the device. `hidden`: whether a card with these tags is hidden (isHiddenTagList in packages/shared/tags.ts, HiddenTags on Apple, Tags.isHiddenList on Android). `hint`: whether adding `added` to a card with `before` hides a card that was showing (addTagToCard in apps/web/src/lib/cardTags.ts, HiddenTags.addedHint, Tags.hiddenHintText). `names`: why a tag can't be renamed to `name`, by the backend's error code (tagNameProblem in packages/shared/tags.ts, TagOperations.invalidName, Tags.invalidNameText); lengths count UTF-16 units, as JavaScript does.",
+  "$comment": "Tag rules every app runs on the device. `hidden`: whether a card with these tags is hidden (isHiddenTagList in packages/shared/cards/tags.ts, HiddenTags on Apple, Tags.isHiddenList on Android). `hint`: whether adding `added` to a card with `before` hides a card that was showing (addTagToCard in apps/web/src/lib/cardTags.ts, HiddenTags.addedHint, Tags.hiddenHintText). `names`: why a tag can't be renamed to `name`, by the backend's error code (tagNameProblem in packages/shared/cards/tags.ts, TagOperations.invalidName, Tags.invalidNameText); lengths count UTF-16 units, as JavaScript does.",
   "hidden": [
     {
       "tags": [],

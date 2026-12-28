@@ -1,5 +1,5 @@
 import type { V1Result } from "@teak/api/operations";
-import type { TeakTranslator } from "@teak/i18n";
+import type { TeakTranslator } from "@teak/shared/i18n";
 import { Effect, Layer, Schema } from "effect";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Command from "effect/ui/Command";

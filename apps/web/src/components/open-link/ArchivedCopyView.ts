@@ -1,4 +1,4 @@
-import { APP_BASE_PATH } from "@teak/shared/webRoutes";
+import { APP_BASE_PATH } from "@teak/shared/web/webRoutes";
 import { Effect, Schema } from "effect";
 import { FetchHttpClient, HttpClient } from "effect/http";
 import * as Command from "effect/ui/Command";

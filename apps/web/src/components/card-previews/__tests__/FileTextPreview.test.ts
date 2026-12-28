@@ -1,6 +1,6 @@
 import { describe, expect, mock, test } from "bun:test";
-import { prepareMarkdown } from "@teak/shared/preparedMarkdown";
-import type { PreparedText } from "@teak/shared/preparedText";
+import { prepareMarkdown } from "@teak/shared/text/preparedMarkdown";
+import type { PreparedText } from "@teak/shared/text/preparedText";
 import { it } from "@teak/shared/testing/effectTest";
 import { Effect } from "effect";
 

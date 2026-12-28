@@ -1,7 +1,7 @@
-import type { TeakTranslator } from "@teak/i18n";
+import type { TeakTranslator } from "@teak/shared/i18n";
 import { isCardType } from "@teak/shared/constants";
-import type { FolderColor } from "@teak/shared/folders";
-import { isCardHidden } from "@teak/shared/tags";
+import type { FolderColor } from "@teak/shared/cards/folders";
+import { isCardHidden } from "@teak/shared/cards/tags";
 import { normalizeHexColor } from "@teak/shared/utils/colorUtils";
 import { sanitizeExternalUrl } from "@teak/shared/utils/safeUrl";
 import {

@@ -1,4 +1,4 @@
-import { cardLinkTokensToText } from "../cardLinks";
+import { cardLinkTokensToText } from "../cards/cardLinks";
 
 export const CARD_SEARCH_TEXT_FIELDS = [
   "content",

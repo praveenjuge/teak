@@ -1,4 +1,4 @@
-import { htmlLang, isSupportedLocale } from "@teak/i18n";
+import { htmlLang, isSupportedLocale } from "@teak/shared/i18n";
 import { Layer, Schema } from "effect";
 import * as Component from "effect/ui/Component";
 import * as Html from "effect/ui/html/Html";

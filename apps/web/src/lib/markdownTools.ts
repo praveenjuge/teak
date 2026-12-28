@@ -3,7 +3,7 @@
 // (`markdownLater.ts`). Grid pages bring their tiles' text worked out by the
 // server, so the first load needs none of it.
 
-export { cardTileText, contentTitle } from "@teak/shared/cardTileText";
+export { cardTileText, contentTitle } from "@teak/shared/cards/cardTileText";
 export {
   extractLinkList,
   noteCaptureSavedMessage,

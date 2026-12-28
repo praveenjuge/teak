@@ -8,7 +8,7 @@ import {
   articlePlainText,
   articleSkipReason,
   articleTextObjectKey,
-} from "@teak/shared/article";
+} from "@teak/shared/text/article";
 import { filesCardKeyPrefix } from "@teak/shared/files/storage";
 import { Effect } from "effect";
 import { withAiUsage } from "../../ai/aiUsage";

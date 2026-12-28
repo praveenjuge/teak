@@ -1,12 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
-import { SUPPORTED_LOCALES } from "../../../packages/i18n/src/locales";
+import { SUPPORTED_LOCALES } from "../../../packages/shared/i18n/locales";
 import {
   checkTranslationCall,
   findTranslationCalls,
   loadNativeCatalogs,
-} from "../../../packages/i18n/src/native";
+} from "../../../packages/shared/i18n/native";
 import { renderAndroidResources } from "../scripts/i18n";
 
 const ANDROID = resolve(import.meta.dir, "..");
@@ -23,7 +23,7 @@ const kotlinFiles = (dir: string): string[] =>
   });
 
 describe("Android string resources", () => {
-  test("match packages/i18n", async () => {
+  test("match packages/shared/i18n", async () => {
     const drifted: string[] = [];
     for (const [path, contents] of await renderAndroidResources()) {
       const committed = await Bun.file(join(ANDROID, path))
@@ -72,7 +72,7 @@ describe("Android string resources", () => {
 
   test("every tr and UiText.of call names a key with the values its message takes", async () => {
     const { arguments: args } = await loadNativeCatalogs(
-      resolve(ANDROID, "../../packages/i18n/messages"),
+      resolve(ANDROID, "../../packages/shared/i18n/messages"),
       "android"
     );
     const problems = kotlinFiles(ANDROID).flatMap((file) =>

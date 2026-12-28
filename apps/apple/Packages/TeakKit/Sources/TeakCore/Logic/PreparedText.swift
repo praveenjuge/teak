@@ -1,6 +1,6 @@
 import Foundation
 
-/// A text file as the server prepares it (`packages/shared/preparedText.ts`): Markdown already parsed and code
+/// A text file as the server prepares it (`packages/shared/text/preparedText.ts`): Markdown already parsed and code
 /// already coloured, so the app only draws. Notes keep `MarkdownBlocks`, since they are written offline.
 public enum PreparedText: Equatable, Sendable {
     case document([PreparedBlock])

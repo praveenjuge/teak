@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { englishMessages } from "@teak/i18n";
-import { MAX_FILE_SIZE } from "@teak/shared/fileFormats";
+import { englishMessages } from "@teak/shared/i18n";
+import { MAX_FILE_SIZE } from "@teak/shared/files/fileFormats";
 import { HtmlFiles } from "effect/ui/html";
 import { Story } from "effect/ui/testing";
 import {

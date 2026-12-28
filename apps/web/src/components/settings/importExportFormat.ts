@@ -1,4 +1,4 @@
-import type { TeakTranslator } from "@teak/i18n";
+import type { TeakTranslator } from "@teak/shared/i18n";
 
 export type FormatTranslator = TeakTranslator<"settings.format">;
 

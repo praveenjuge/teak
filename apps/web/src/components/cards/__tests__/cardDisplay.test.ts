@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { splitNotePreview } from "@teak/shared/cardTileText";
+import { splitNotePreview } from "@teak/shared/cards/cardTileText";
 import {
   formatDuration,
   getFileFormatBadge,

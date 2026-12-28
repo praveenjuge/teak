@@ -1,4 +1,4 @@
-import { captureEvent } from "@teak/shared/analytics";
+import { captureEvent } from "@teak/shared/telemetry/analytics";
 import { Effect, Queue, Schema, Stream } from "effect";
 import * as Mount from "effect/ui/Mount";
 import * as UiSchema from "effect/ui/UiSchema";

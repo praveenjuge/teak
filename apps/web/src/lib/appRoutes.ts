@@ -1,4 +1,4 @@
-import { CHECKOUT_DONE_PARAM } from "@teak/shared/polarPlans";
+import { CHECKOUT_DONE_PARAM } from "@teak/shared/account/polarPlans";
 import {
   APP_BASE_PATH,
   CARD_PARAM,
@@ -6,7 +6,7 @@ import {
   SIGN_IN_PATH,
   SIGN_UP_PATH,
   TAGS_PATH,
-} from "@teak/shared/webRoutes";
+} from "@teak/shared/web/webRoutes";
 import { Schema } from "effect";
 import * as Route from "effect/ui/Route";
 import { ADD_TO_FOLDER_PARAM } from "./libraryUrl";

@@ -1,8 +1,8 @@
-import type { TeakTranslator } from "@teak/i18n";
-import type { CardTileText } from "@teak/shared/cardTileText";
+import type { TeakTranslator } from "@teak/shared/i18n";
+import type { CardTileText } from "@teak/shared/cards/cardTileText";
 import { gridImageSrcSet } from "@teak/shared/files/images";
-import { formatLinkPrice } from "@teak/shared/price";
-import { isFileUnreadable } from "@teak/shared/processingStatus";
+import { formatLinkPrice } from "@teak/shared/cards/price";
+import { isFileUnreadable } from "@teak/shared/cards/processingStatus";
 import {
   hostForDisplay,
   normalizeUrlHost,

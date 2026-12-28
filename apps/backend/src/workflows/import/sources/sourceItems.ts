@@ -2,14 +2,14 @@ import { MAX_IMPORT_CARDS } from "@teak/shared/files/limits";
 import {
   MAX_FOLDER_NAME_LENGTH,
   MAX_FOLDERS_PER_CARD,
-} from "@teak/shared/folders";
+} from "@teak/shared/cards/folders";
 import {
   highlightLength,
   MAX_HIGHLIGHT_NOTE_CHARS,
   MAX_HIGHLIGHT_QUOTE_CHARS,
   MAX_HIGHLIGHTS_PER_CARD,
 } from "@teak/shared/highlights/constants";
-import { MAX_TAG_NAME_LENGTH } from "@teak/shared/tags";
+import { MAX_TAG_NAME_LENGTH } from "@teak/shared/cards/tags";
 import { groupedDigits } from "@teak/shared/utils/groupedDigits";
 import { sanitizeExternalUrl } from "@teak/shared/utils/safeUrl";
 import { Data, Result } from "effect";

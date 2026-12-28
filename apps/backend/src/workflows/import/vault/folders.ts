@@ -4,7 +4,7 @@ import {
   MAX_FOLDERS_PER_CARD,
   MAX_FOLDERS_PER_USER,
   normalizeFolderName,
-} from "@teak/shared/folders";
+} from "@teak/shared/cards/folders";
 import { Effect } from "effect";
 import type { Doc } from "../../../backend/documents/model";
 import { insertFolder } from "../../../backend/folders/folders";

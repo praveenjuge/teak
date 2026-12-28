@@ -1,8 +1,8 @@
-import type { TeakTranslator } from "@teak/i18n";
+import type { TeakTranslator } from "@teak/shared/i18n";
 import {
   type BulkCardAction,
   MAX_BULK_CARD_IDS,
-} from "@teak/shared/bulkCardActions";
+} from "@teak/shared/cards/bulkCardActions";
 import { Effect } from "effect";
 import type { ClientCard } from "@/lib/cardTypes";
 import { clipFolderName } from "./clipFolderName";

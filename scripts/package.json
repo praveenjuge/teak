@@ -14,7 +14,6 @@
   "dependencies": {
     "@effect/platform-bun": "catalog:",
     "@teak/api": "workspace:*",
-    "@teak/i18n": "workspace:*",
     "@teak/shared": "workspace:*",
     "@workos-inc/node": "catalog:",
     "@workos/authkit-session": "catalog:",

@@ -4,18 +4,18 @@
  * API operation it calls and how it words the answer. Plain TypeScript, so
  * the backend answers `tools/list` from it at the edge.
  */
-import { MAX_FOLDER_CARD_IDS } from "@teak/shared/folders";
+import { MAX_FOLDER_CARD_IDS } from "@teak/shared/cards/folders";
 import {
   MAX_HIGHLIGHT_NOTE_CHARS,
   MAX_HIGHLIGHT_QUOTE_CHARS,
   MAX_HIGHLIGHTS_PER_CARD,
 } from "@teak/shared/highlights/constants";
 import { TEAK_APP_TOOL_META } from "@teak/shared/mcp/appResource";
-import { MAX_PINNED_CARDS } from "@teak/shared/pins";
+import { MAX_PINNED_CARDS } from "@teak/shared/cards/pins";
 import {
   THUMBNAIL_MAX_BYTES,
   THUMBNAIL_MIME_TYPES,
-} from "@teak/shared/thumbnails";
+} from "@teak/shared/files/thumbnails";
 import { formatBytes } from "@teak/shared/utils/formatBytes";
 import { Schema } from "effect";
 import {

@@ -9,7 +9,7 @@ import {
   importContentType,
   importFileMatches,
   importMaxBytes,
-} from "@teak/shared/importSources";
+} from "@teak/shared/files/importSources";
 import { Effect } from "effect";
 import { type AccountContext, owner } from "../../../backend/account/context";
 import {

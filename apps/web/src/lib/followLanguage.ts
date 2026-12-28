@@ -3,7 +3,7 @@ import {
   loadMessages,
   PSEUDO_LOCALE,
   type UiLocale,
-} from "@teak/i18n";
+} from "@teak/shared/i18n";
 import { Data, Effect, Stream } from "effect";
 import * as Atom from "effect/reactivity/Atom";
 import { dataOf } from "./appStore/store";

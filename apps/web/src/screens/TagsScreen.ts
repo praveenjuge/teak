@@ -1,4 +1,4 @@
-import { tagKey } from "@teak/shared/tags";
+import { tagKey } from "@teak/shared/cards/tags";
 import { Cause, Effect, Schema, Stream } from "effect";
 import * as Atom from "effect/reactivity/Atom";
 import * as AtomRegistry from "effect/reactivity/AtomRegistry";

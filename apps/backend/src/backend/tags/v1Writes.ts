@@ -1,5 +1,5 @@
 import type { PublicApiOperationId } from "@teak/api/contract";
-import type { TagOperationKind } from "@teak/shared/tags";
+import type { TagOperationKind } from "@teak/shared/cards/tags";
 import { Effect } from "effect";
 import {
   inVault,

@@ -1,5 +1,8 @@
 import { VECTOR_DELETE_MAX_IDS } from "@teak/shared/files/embeddings";
-import { POSTHOG_UI_HOST, posthogProjectId } from "@teak/shared/posthog";
+import {
+  POSTHOG_UI_HOST,
+  posthogProjectId,
+} from "@teak/shared/telemetry/posthog";
 import { Data, Effect, Schema } from "effect";
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
 import { discardBody, vendorHttpClient } from "../../http/safeHttpClient";

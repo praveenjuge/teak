@@ -1,7 +1,7 @@
 import {
   MARKDOWN_CONTENT_TOO_LARGE_MESSAGE,
   MARKDOWN_INVALID_UTF8_MESSAGE,
-} from "./markdownMessages";
+} from "./text/markdownMessages";
 
 export const SIGNUPS_PAUSED_MESSAGE =
   "New sign-ups are paused right now. Please try again later.";
@@ -297,7 +297,7 @@ export const TRASH_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 
 export const TRASH_COUNT_LIMIT = 500;
 
-export { MAX_FILE_SIZE } from "./fileKinds";
+export { MAX_FILE_SIZE } from "./files/fileKinds";
 
 export const MAX_FILES_PER_UPLOAD = 20;
 
@@ -348,6 +348,6 @@ export function isCardType(value: unknown): value is CardType {
   return typeof value === "string" && cardTypes.includes(value as CardType);
 }
 
-export { TEAK_FILES_ORIGIN } from "./filesOrigins";
+export { TEAK_FILES_ORIGIN } from "./files/filesOrigins";
 
-export { HIDDEN_TAG_KEYS, isCardHidden, isHiddenTagList } from "./tags";
+export { HIDDEN_TAG_KEYS, isCardHidden, isHiddenTagList } from "./cards/tags";

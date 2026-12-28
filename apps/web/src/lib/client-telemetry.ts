@@ -1,7 +1,7 @@
 // Starts PostHog and routes analytics and client errors to it. The client
 // entry imports this before the app hydrates.
-import { configureAnalytics } from "@teak/shared/analytics";
-import { configureClientTelemetry } from "@teak/shared/clientTelemetry";
+import { configureAnalytics } from "@teak/shared/telemetry/analytics";
+import { configureClientTelemetry } from "@teak/shared/telemetry/clientTelemetry";
 import { Effect } from "effect";
 import { traceAppApi } from "./appApi";
 import { watchPageLoad } from "./gridTiming";

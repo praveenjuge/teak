@@ -1,4 +1,4 @@
-import { RATE_LIMIT_CONFIG } from "@teak/shared/rateLimits";
+import { RATE_LIMIT_CONFIG } from "@teak/shared/service/rateLimits";
 import { Effect } from "effect";
 import { effectTest, runSpec } from "../effect/suite";
 import { apiFetch } from "../helpers/api";

@@ -2,7 +2,7 @@ import {
   LINK_CATEGORIES,
   type LinkCategory,
   MASTODON_HOSTS,
-} from "@teak/shared/linkCategories";
+} from "@teak/shared/cards/linkCategories";
 
 export type LinkCategoryResolutionReason =
   "domain_rule" | "path_rule" | "provider_mapping" | "heuristic" | "fallback";

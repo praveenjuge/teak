@@ -1,7 +1,7 @@
 import path from "node:path";
 import { cloudflare } from "@cloudflare/vite-plugin";
 import tailwindcss from "@tailwindcss/vite";
-import { APP_BASE_PATH } from "@teak/shared/webRoutes";
+import { APP_BASE_PATH } from "@teak/shared/web/webRoutes";
 import { defineConfig, loadEnv } from "vite";
 import packageJson from "./package.json" with { type: "json" };
 import { resolveCommitSha } from "./scripts/build-env.ts";

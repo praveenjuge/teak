@@ -1,5 +1,5 @@
 import type { CardType } from "../constants";
-import { isHiddenTagList } from "../tags";
+import { isHiddenTagList } from "../cards/tags";
 import { SEARCH_TOKEN_TRIM_CHARACTERS } from "./constants";
 import {
   matchesDoneState,

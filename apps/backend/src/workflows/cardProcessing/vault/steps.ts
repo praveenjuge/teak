@@ -1,18 +1,18 @@
-import { resolveSizeBucket } from "@teak/shared/analytics";
+import { resolveSizeBucket } from "@teak/shared/telemetry/analytics";
 import { cardTypeStages } from "@teak/shared/files/cardProcessing";
-import type { LinkCategoryMetadata } from "@teak/shared/linkCategories";
+import type { LinkCategoryMetadata } from "@teak/shared/cards/linkCategories";
 import {
   type PAGE_ARCHIVE_FAILURE_REASONS,
   pageArchiveFailureFor,
   pageArchiveSkipReason,
-} from "@teak/shared/pageArchive";
+} from "@teak/shared/cards/pageArchive";
 import {
   mergeProcessingStages,
   stageCompleted,
   stageFailed,
   stageInProgress,
   stagePending,
-} from "@teak/shared/processingStatus";
+} from "@teak/shared/cards/processingStatus";
 import { Effect } from "effect";
 import { type CardPatch, patchCard } from "../../../backend/cards/cardWrites";
 import { normalizeQuoteContent } from "../../../backend/cards/quoteFormatting";

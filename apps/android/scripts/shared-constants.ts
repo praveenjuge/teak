@@ -144,7 +144,7 @@ const declarations = (constants: NativeConstants) =>
       : [declaration(key, value)]
   );
 
-const FILE_FORMAT_SPEC = `/** One entry of the backend's file format registry (\`FILE_FORMATS\` in packages/shared/fileFormats.ts). */
+const FILE_FORMAT_SPEC = `/** One entry of the backend's file format registry (\`FILE_FORMATS\` in packages/shared/files/fileFormats.ts). */
 data class FileFormatSpec(
     val id: String,
     val cardType: String,

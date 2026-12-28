@@ -2,7 +2,7 @@ import type { CardListInclude } from "@teak/api/contract";
 import {
   PUBLIC_API_DEFAULT_LIMIT,
   PUBLIC_API_MAX_LIMIT,
-} from "@teak/shared/publicApiLimits";
+} from "@teak/shared/service/publicApiLimits";
 import {
   combineSearchQueries,
   parseSearchQuery,

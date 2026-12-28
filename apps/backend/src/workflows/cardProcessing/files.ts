@@ -1,4 +1,7 @@
-import type { FileFormat, FilePreviewFacts } from "@teak/shared/fileFormats";
+import type {
+  FileFormat,
+  FilePreviewFacts,
+} from "@teak/shared/files/fileFormats";
 import { filesCardKeyPrefix } from "@teak/shared/files/storage";
 import { Data, Effect } from "effect";
 import { errorMessage } from "../../errors";

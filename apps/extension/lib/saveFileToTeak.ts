@@ -1,5 +1,5 @@
 import { readResponseBlobWithinLimit } from "@teak/api/boundedResponse";
-import { MAX_FILE_SIZE } from "@teak/shared/fileFormats";
+import { MAX_FILE_SIZE } from "@teak/shared/files/fileFormats";
 import { assertUrlStructureSafe } from "@teak/shared/files/ssrf";
 import { Cause, Data, Effect, identity, Option } from "effect";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";

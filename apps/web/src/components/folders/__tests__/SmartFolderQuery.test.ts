@@ -12,7 +12,7 @@ const { act, openPage, renderHtml, draw } =
 const { SmartQueryChips } = await import("../SmartQueryChips");
 const { smartQueryProps } = await import("../smartQueryProps");
 const { makeTranslations } = await import("@/lib/i18n");
-const { englishMessages } = await import("@teak/i18n");
+const { englishMessages } = await import("@teak/shared/i18n");
 const { t } = makeTranslations({ locale: "en", messages: englishMessages });
 
 it.live(

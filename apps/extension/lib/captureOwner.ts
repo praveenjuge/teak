@@ -1,4 +1,4 @@
-import { validateOAuthUrl } from "@teak/shared/oauthUrl";
+import { validateOAuthUrl } from "@teak/shared/account/oauthUrl";
 import { Effect } from "effect";
 import { browser } from "wxt/browser";
 import { readStored } from "./browserCall";

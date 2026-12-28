@@ -3,7 +3,7 @@ import {
   colorRuns,
   type PreparedText,
   parsePreparedTextPath,
-} from "@teak/shared/preparedText";
+} from "@teak/shared/text/preparedText";
 import { describe, expect, it, runTest } from "@teak/shared/testing/effectTest";
 import { Effect } from "effect";
 import fixture from "../../../../packages/shared/__tests__/fixtures/preparedText.json";

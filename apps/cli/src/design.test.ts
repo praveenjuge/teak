@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { bulkItemProblem } from "@teak/shared/bulkItems";
+import { bulkItemProblem } from "@teak/shared/cards/bulkItems";
 import { it } from "@teak/shared/testing/effectTest";
 import { Effect, Result, Stream } from "effect";
 import { TeakApiError } from "teak-sdk";

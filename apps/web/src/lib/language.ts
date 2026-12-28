@@ -4,8 +4,8 @@ import {
   SUPPORTED_LOCALES,
   type UiLocale,
   withEnglishFallback,
-} from "@teak/i18n";
-import { captureEvent } from "@teak/shared/analytics";
+} from "@teak/shared/i18n";
+import { captureEvent } from "@teak/shared/telemetry/analytics";
 import { Effect, Schema } from "effect";
 import * as Atom from "effect/reactivity/Atom";
 import * as AtomRegistry from "effect/reactivity/AtomRegistry";

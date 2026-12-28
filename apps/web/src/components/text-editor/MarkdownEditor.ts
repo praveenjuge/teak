@@ -1,7 +1,7 @@
 import {
   MARKDOWN_CONTENT_MAX_BYTES,
   markdownContentByteLength,
-} from "@teak/shared/markdown";
+} from "@teak/shared/text/markdown";
 import { Effect, Schema, Stream } from "effect";
 import * as Command from "effect/ui/Command";
 import * as Component from "effect/ui/Component";

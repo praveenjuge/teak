@@ -1,4 +1,4 @@
-import type { TeakTranslator } from "@teak/i18n";
+import type { TeakTranslator } from "@teak/shared/i18n";
 import type { UploadMultipleFilesResultItem } from "@teak/shared";
 import { CARD_ERROR_CODES } from "@teak/shared/constants";
 import {
@@ -6,7 +6,7 @@ import {
   FILE_VALIDATION_MESSAGES,
   GENERIC_MIME_TYPES,
   MAX_FILE_SIZE,
-} from "@teak/shared/fileFormats";
+} from "@teak/shared/files/fileFormats";
 import { CARD_DRAG_TYPE } from "../folders";
 
 export interface ExtractFilesResult {

@@ -1,6 +1,6 @@
 import type { CardType } from "../constants";
 import { normalizeHueFilters, normalizeVisualStyleFilters } from "../constants";
-import { isCardHidden, isHiddenTagList, tagKey } from "../tags";
+import { isCardHidden, isHiddenTagList, tagKey } from "../cards/tags";
 import { normalizeHexFilters } from "../utils/colorUtils";
 import type { CreatedAtRange } from "../utils/timeSearch";
 import { cardSiteHost } from "../utils/urlHost";

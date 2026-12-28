@@ -8,7 +8,7 @@ apps/backend/fetcher/src/**/*.test.ts
 !packages/shared/files/storage.ts
 !packages/shared/files/pageArchive.ts
 !packages/shared/files/limits.ts
-!packages/shared/article.ts
+!packages/shared/text/article.ts
 !apps/backend/src/protocol/remoteAsset.ts
 !apps/backend/src/protocol/linkPage.ts
 !apps/backend/src/protocol/rendering.ts

@@ -1,4 +1,8 @@
-import { MAX_TAG_NAME_LENGTH, tagKey, typedTagName } from "@teak/shared/tags";
+import {
+  MAX_TAG_NAME_LENGTH,
+  tagKey,
+  typedTagName,
+} from "@teak/shared/cards/tags";
 import { Effect, Schema } from "effect";
 import * as Command from "effect/ui/Command";
 import * as Component from "effect/ui/Component";

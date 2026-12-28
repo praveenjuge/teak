@@ -1,10 +1,13 @@
 import { BACK_ARROW, FOOTNOTES_LABEL } from "@teak/shared/highlights/constants";
-import type { PreparedElement, PreparedNode } from "@teak/shared/preparedText";
+import type {
+  PreparedElement,
+  PreparedNode,
+} from "@teak/shared/text/preparedText";
 import type * as Html from "effect/ui/html/Html";
 import type * as View from "effect/ui/View";
 
 /**
- * Markdown the server parsed (`@teak/shared/preparedMarkdown`) as Effect UI
+ * Markdown the server parsed (`@teak/shared/text/preparedMarkdown`) as Effect UI
  * nodes. Nothing is set as HTML. Highlights anchor to the text shown, so
  * every string is drawn, in order, and nothing is added.
  */

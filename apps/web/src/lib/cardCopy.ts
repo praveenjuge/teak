@@ -1,4 +1,4 @@
-import { cardLinkTokensToText } from "@teak/shared/cardLinks";
+import { cardLinkTokensToText } from "@teak/shared/cards/cardLinks";
 import { Effect } from "effect";
 import { hasEditableText } from "./cardTypes";
 

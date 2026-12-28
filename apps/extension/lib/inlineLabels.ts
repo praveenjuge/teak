@@ -1,7 +1,7 @@
-import type { TeakTranslator } from "@teak/i18n";
+import type { TeakTranslator } from "@teak/shared/i18n";
 // Only the extension's English, not the whole catalog: content scripts run
 // on every page, so they take the translated labels from the background.
-import { extension } from "@teak/i18n/messages/en.json";
+import { extension } from "@teak/shared/i18n/messages/en.json";
 
 export type InlineLabels = Record<keyof typeof extension.inline, string>;
 

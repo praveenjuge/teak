@@ -3,7 +3,7 @@ import {
   englishMessages,
   type TeakNamespace,
   type TeakTranslator,
-} from "@teak/i18n";
+} from "@teak/shared/i18n";
 import type { ErrorsTranslator } from "./serverErrors";
 
 export const englishTranslator = <const N extends TeakNamespace>(

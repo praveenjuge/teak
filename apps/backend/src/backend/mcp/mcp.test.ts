@@ -6,7 +6,7 @@ import {
   StreamableHTTPClientTransport,
   type VersionNegotiationMode,
 } from "@modelcontextprotocol/client";
-import { clientLists } from "@teak/shared/clientLists";
+import { clientLists } from "@teak/shared/service/clientLists";
 import { TEAK_APP_RESOURCE_URI } from "@teak/shared/mcp/appResource";
 import {
   afterAll,

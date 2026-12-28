@@ -1,5 +1,5 @@
 import "./sourceCodePreview.css";
-import { type CodeColors, colorRuns } from "@teak/shared/preparedText";
+import { type CodeColors, colorRuns } from "@teak/shared/text/preparedText";
 import type * as Html from "effect/ui/html/Html";
 
 /** Code as inert text, in the colours the server gave it. */

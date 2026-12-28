@@ -5,7 +5,7 @@ import {
   checkTranslationCall,
   findTranslationCalls,
   loadNativeCatalogs,
-} from "../../../packages/i18n/src/native";
+} from "../../../packages/shared/i18n/native";
 import { renderAppleCatalogs } from "../scripts/i18n";
 
 const APPLE = resolve(import.meta.dir, "..");
@@ -22,7 +22,7 @@ const swiftFiles = (dir: string): string[] =>
   });
 
 describe("Apple string catalogs", () => {
-  test("match packages/i18n", async () => {
+  test("match packages/shared/i18n", async () => {
     const drifted: string[] = [];
     for (const [path, contents] of await renderAppleCatalogs()) {
       const committed = await Bun.file(join(APPLE, path))
@@ -37,7 +37,7 @@ describe("Apple string catalogs", () => {
 
   test("Siri phrases and Shortcuts summaries match the intent's source", async () => {
     const { messages } = await loadNativeCatalogs(
-      resolve(APPLE, "../../packages/i18n/messages"),
+      resolve(APPLE, "../../packages/shared/i18n/messages"),
       "apple"
     );
     const source = swiftFiles(join(APPLE, "Teak/Intents"))
@@ -91,7 +91,7 @@ describe("Apple string catalogs", () => {
 
   test("every tr call names a key with the values its message takes", async () => {
     const { arguments: args } = await loadNativeCatalogs(
-      resolve(APPLE, "../../packages/i18n/messages"),
+      resolve(APPLE, "../../packages/shared/i18n/messages"),
       "apple"
     );
     const problems = swiftFiles(APPLE).flatMap((file) =>

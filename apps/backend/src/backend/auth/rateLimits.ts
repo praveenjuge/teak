@@ -1,4 +1,4 @@
-import { RATE_LIMIT_CONFIG } from "@teak/shared/rateLimits";
+import { RATE_LIMIT_CONFIG } from "@teak/shared/service/rateLimits";
 import { Clock, Effect, Schema } from "effect";
 import { Vaults } from "../../services";
 import type { Env } from "../env";

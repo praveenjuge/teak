@@ -1,11 +1,11 @@
-import { inferFileFormat } from "@teak/shared/fileFormats";
+import { inferFileFormat } from "@teak/shared/files/fileFormats";
 import {
   buildCardObjectKey,
   filesCardKeyPrefix,
   parseFilesKeyPrefix,
 } from "@teak/shared/files/storage";
-import type { FolderColor } from "@teak/shared/folders";
-import { folderNameKey } from "@teak/shared/folders";
+import type { FolderColor } from "@teak/shared/cards/folders";
+import { folderNameKey } from "@teak/shared/cards/folders";
 import { parseSearchQuery } from "@teak/shared/search/qualifiers";
 import { codePointLength } from "@teak/shared/utils/codePoints";
 import { Effect, Schema } from "effect";

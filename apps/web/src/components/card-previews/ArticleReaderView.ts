@@ -1,5 +1,8 @@
-import { parseArticleImageToken } from "@teak/shared/article";
-import { type PreparedMarkdown, withoutTitle } from "@teak/shared/preparedText";
+import { parseArticleImageToken } from "@teak/shared/text/article";
+import {
+  type PreparedMarkdown,
+  withoutTitle,
+} from "@teak/shared/text/preparedText";
 import type * as Html from "effect/ui/html/Html";
 import { Favicon } from "@/components/media/Favicon";
 import { MediaImage } from "@/components/media/MediaImage";

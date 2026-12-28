@@ -13,7 +13,7 @@
 import { join } from "node:path";
 import { Effect } from "effect";
 import { FetchHttpClient, HttpClient } from "effect/http";
-import { appUrlOn } from "../../../../packages/shared/webRoutes.ts";
+import { appUrlOn } from "../../../../packages/shared/web/webRoutes.ts";
 import { backendWorkerOrigin } from "../../../../scripts/dev/local-stack/config.ts";
 import { startsSignIn } from "../../../../scripts/dev/smoke-web-session.ts";
 import { currentStack } from "../../../../scripts/lib/stack-state.ts";

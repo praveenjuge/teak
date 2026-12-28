@@ -3,7 +3,7 @@ import {
   PREPARED_MAX_BYTES,
   type PreparedView,
   parsePreparedTextPath,
-} from "@teak/shared/preparedText";
+} from "@teak/shared/text/preparedText";
 import { Effect, Result } from "effect";
 import { fromPromise } from "../boundary/entry";
 import { type DeletionGateEnv, objectIsFrozen } from "../deletionGate";
@@ -31,7 +31,7 @@ const refused = (status: 404 | 413) =>
 
 /**
  * A stored article, Markdown file or code file, parsed and coloured
- * (`@teak/shared/preparedText`). A stored text never changes under its key,
+ * (`@teak/shared/text/preparedText`). A stored text never changes under its key,
  * so the answer is cached, and purged, as the file is.
  */
 export const readPreparedText = Effect.fnUntraced(function* (

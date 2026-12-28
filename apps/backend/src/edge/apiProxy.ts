@@ -1,6 +1,6 @@
 import { WELL_KNOWN_PATHS } from "@teak/api/contract";
-import { CLIENT_LISTS_PATH } from "@teak/shared/clientListsPath";
-import { PUBLIC_API_CORS_HEADERS } from "@teak/shared/publicApiHeaders";
+import { CLIENT_LISTS_PATH } from "@teak/shared/service/clientListsPath";
+import { PUBLIC_API_CORS_HEADERS } from "@teak/shared/service/publicApiHeaders";
 import { Effect, Result } from "effect";
 import { parseBearer } from "../backend/auth/bearer";
 import type { EdgeHandoff } from "../backend/auth/edgeHandoff";

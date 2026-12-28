@@ -1,4 +1,4 @@
-import { MAX_BULK_TAGS, MAX_TAG_NAME_LENGTH } from "@teak/shared/tags";
+import { MAX_BULK_TAGS, MAX_TAG_NAME_LENGTH } from "@teak/shared/cards/tags";
 import { Schema } from "effect";
 import * as Html from "effect/ui/html/Html";
 import * as UiSchema from "effect/ui/UiSchema";

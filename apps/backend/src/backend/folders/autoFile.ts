@@ -1,4 +1,7 @@
-import { MAX_FOLDER_RULES, MAX_FOLDERS_PER_CARD } from "@teak/shared/folders";
+import {
+  MAX_FOLDER_RULES,
+  MAX_FOLDERS_PER_CARD,
+} from "@teak/shared/cards/folders";
 import { Effect } from "effect";
 import { patchCard } from "../cards/cardWrites";
 import {

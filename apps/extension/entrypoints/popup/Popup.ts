@@ -1,4 +1,4 @@
-import { PSEUDO_LOCALE } from "@teak/i18n";
+import { PSEUDO_LOCALE } from "@teak/shared/i18n";
 import { Effect, Layer, Schema, Stream } from "effect";
 import { Command, Component, Subscription, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";

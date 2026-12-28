@@ -1,7 +1,7 @@
 import type {
   LinkCategory,
   LinkCategoryDetail,
-} from "@teak/shared/linkCategories";
+} from "@teak/shared/cards/linkCategories";
 import type { RawSelectorMap } from "./providers/common";
 
 export type RemoteSource =

@@ -1,4 +1,4 @@
-import type { TeakTranslator } from "@teak/i18n";
+import type { TeakTranslator } from "@teak/shared/i18n";
 import { Option } from "effect";
 
 const RESTRICTED_PREFIXES = [

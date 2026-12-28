@@ -1,9 +1,12 @@
 import type { CardListInclude } from "@teak/api/contract";
-import { parseCardLinkIds } from "@teak/shared/cardLinks";
-import { cardDisplayTitle, cardPreviewText } from "@teak/shared/cardTitle";
-import { isLinkPrice } from "@teak/shared/price";
-import { isCardHidden } from "@teak/shared/tags";
-import { cardAppUrl } from "@teak/shared/webRoutes";
+import { parseCardLinkIds } from "@teak/shared/cards/cardLinks";
+import {
+  cardDisplayTitle,
+  cardPreviewText,
+} from "@teak/shared/cards/cardTitle";
+import { isLinkPrice } from "@teak/shared/cards/price";
+import { isCardHidden } from "@teak/shared/cards/tags";
+import { cardAppUrl } from "@teak/shared/web/webRoutes";
 import { Effect } from "effect";
 import type { Doc } from "../../documents/model";
 import { appBaseUrl } from "../../reads/appUrl";

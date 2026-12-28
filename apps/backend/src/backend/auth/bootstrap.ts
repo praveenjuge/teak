@@ -1,7 +1,7 @@
 import {
   SIGNUP_PLATFORMS,
   signupMethodFromWorkos,
-} from "@teak/shared/analytics";
+} from "@teak/shared/telemetry/analytics";
 import { Clock, Data, Effect, Schema } from "effect";
 import { type GlobalDatabaseFailed, globalDb, Vaults } from "../../services";
 import { readSetting, settings } from "../../services/config";

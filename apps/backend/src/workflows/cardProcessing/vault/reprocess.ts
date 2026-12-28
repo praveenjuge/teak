@@ -1,5 +1,5 @@
 import type { FilesImageRendition } from "@teak/shared/files/images";
-import { isFileUnreadable } from "@teak/shared/processingStatus";
+import { isFileUnreadable } from "@teak/shared/cards/processingStatus";
 import { Effect } from "effect";
 import {
   type AccountContext,

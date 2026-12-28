@@ -1,4 +1,4 @@
-import { TEAK_FILES_ORIGIN } from "@teak/shared/filesOrigins";
+import { TEAK_FILES_ORIGIN } from "@teak/shared/files/filesOrigins";
 
 export type PublicEnvironment = "development" | "production" | "test";
 

@@ -1,7 +1,7 @@
 import {
   FOLDER_ERROR_MESSAGES,
   MAX_FOLDERS_PER_USER,
-} from "@teak/shared/folders";
+} from "@teak/shared/cards/folders";
 import { Effect } from "effect";
 import type { Doc } from "../documents/model";
 import { ReadError } from "../reads/appApi";

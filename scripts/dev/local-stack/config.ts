@@ -1,4 +1,4 @@
-import { appUrlOn } from "@teak/shared/webRoutes";
+import { appUrlOn } from "@teak/shared/web/webRoutes";
 import { Data, Result } from "effect";
 import type { StackUrls } from "../../lib/stack-state.ts";
 import type { WorktreePorts } from "../worktree-env.ts";

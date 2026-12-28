@@ -3,7 +3,7 @@ import {
   FOLDER_ERROR_MESSAGES,
   MAX_FOLDER_NAME_LENGTH,
   MAX_FOLDERS_PER_USER,
-} from "@teak/shared/folders";
+} from "@teak/shared/cards/folders";
 import { englishTranslator } from "../englishTranslators";
 import {
   buildSmartFolderQuery,

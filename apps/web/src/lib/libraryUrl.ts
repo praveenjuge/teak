@@ -1,4 +1,4 @@
-import { CARD_PARAM } from "@teak/shared/webRoutes";
+import { CARD_PARAM } from "@teak/shared/web/webRoutes";
 
 export const ADD_TO_FOLDER_PARAM = "addTo";
 

@@ -1,4 +1,4 @@
-import { APP_BASE_PATH } from "@teak/shared/webRoutes";
+import { APP_BASE_PATH } from "@teak/shared/web/webRoutes";
 import { APP_BACKGROUND_COLOR } from "./appTheme";
 import {
   SHARE_ACTION_PATH,

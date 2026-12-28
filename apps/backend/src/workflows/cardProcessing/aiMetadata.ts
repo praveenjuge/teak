@@ -1,6 +1,6 @@
 import { isVisualStyle, type VisualStyle } from "@teak/shared/constants";
 import { readVisualStylesDecision } from "@teak/shared/files/decisions";
-import { HIDDEN_TAG_KEYS } from "@teak/shared/tags";
+import { HIDDEN_TAG_KEYS } from "@teak/shared/cards/tags";
 import { Effect } from "effect";
 import { errorMessage } from "../../errors";
 import {

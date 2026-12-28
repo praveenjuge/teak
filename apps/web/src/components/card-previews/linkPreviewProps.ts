@@ -1,4 +1,4 @@
-import { linkNoteText } from "@teak/shared/markdownPlainText";
+import { linkNoteText } from "@teak/shared/text/markdownPlainText";
 import { sanitizeExternalUrl } from "@teak/shared/utils/safeUrl";
 import type { ClientCard } from "@/lib/cardTypes";
 import type { Translations } from "@/lib/i18n";

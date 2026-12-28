@@ -1,5 +1,5 @@
 import { withExportableAttributes } from "@teak/api/tracing";
-import { POSTHOG_INGEST_HOST } from "@teak/shared/posthog";
+import { POSTHOG_INGEST_HOST } from "@teak/shared/telemetry/posthog";
 import {
   Context,
   Effect,

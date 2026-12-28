@@ -1,7 +1,7 @@
 import {
   extensionForMimeType,
   normalizeMimeType,
-} from "@teak/shared/fileFormats";
+} from "@teak/shared/files/fileFormats";
 import { Result } from "effect";
 import type { Attachment, Email } from "postal-mime";
 

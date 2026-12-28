@@ -1,7 +1,8 @@
 import compile from "icu-minify/compile";
 import type { Plugin } from "vite";
 
-const CATALOG = /[\\/]packages[\\/]i18n[\\/]messages[\\/][^\\/]+\.json$/;
+const CATALOG =
+  /[\\/]packages[\\/]shared[\\/]i18n[\\/]messages[\\/][^\\/]+\.json$/;
 
 interface Catalog {
   [key: string]: string | Catalog;

@@ -1,4 +1,4 @@
-import { ARTICLE_SUMMARY_MIN_WORDS } from "@teak/shared/article";
+import { ARTICLE_SUMMARY_MIN_WORDS } from "@teak/shared/text/article";
 import {
   type CardProcessingParams,
   cardTypeStages,

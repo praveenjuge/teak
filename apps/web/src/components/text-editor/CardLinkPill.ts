@@ -1,6 +1,6 @@
-import type { TeakTranslator } from "@teak/i18n";
+import type { TeakTranslator } from "@teak/shared/i18n";
 import { cardTypes } from "@teak/shared/constants";
-import { APP_BASE_PATH } from "@teak/shared/webRoutes";
+import { APP_BASE_PATH } from "@teak/shared/web/webRoutes";
 import { NodeView, type NodeViewRendererProps } from "@tiptap/core";
 import { Effect, Schema } from "effect";
 import * as BrowserHost from "effect/ui/html/BrowserHost";

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { isWorkosIssuer } from "@teak/shared/oauthUrl";
+import { isWorkosIssuer } from "@teak/shared/account/oauthUrl";
 import {
   bearerCredentialKind,
   looksLikeAccessToken,

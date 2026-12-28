@@ -1,6 +1,6 @@
-import { MAX_FILE_SIZE } from "@teak/shared/fileFormats";
+import { MAX_FILE_SIZE } from "@teak/shared/files/fileFormats";
 import { filesCardKeyPrefix } from "@teak/shared/files/storage";
-import { MARKDOWN_CONTENT_MAX_BYTES } from "@teak/shared/markdown";
+import { MARKDOWN_CONTENT_MAX_BYTES } from "@teak/shared/text/markdown";
 import {
   beforeEach,
   describe,

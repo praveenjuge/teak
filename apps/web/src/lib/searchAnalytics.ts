@@ -3,7 +3,7 @@ import {
   searchExpressionQualifiers,
   searchOperatorsUsed,
 } from "@teak/shared";
-import { captureEvent } from "@teak/shared/analytics";
+import { captureEvent } from "@teak/shared/telemetry/analytics";
 
 /** Reports a finished search by the kinds of filter it used, never its words. */
 export const reportSearch = (

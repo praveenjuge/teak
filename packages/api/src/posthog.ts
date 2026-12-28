@@ -6,11 +6,11 @@ import {
   type PostHogExceptionInput,
   type PostHogProperties,
   type StackPlatform,
-} from "@teak/shared/posthog";
+} from "@teak/shared/telemetry/posthog";
 import {
   ignoreTelemetryError,
   scrubTelemetryValue,
-} from "@teak/shared/telemetry";
+} from "@teak/shared/telemetry/telemetry";
 import { Effect } from "effect";
 
 const DEFAULT_TIMEOUT_MS = 2000;

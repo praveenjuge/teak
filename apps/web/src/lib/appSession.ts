@@ -1,4 +1,4 @@
-import { englishMessages } from "@teak/i18n";
+import { englishMessages } from "@teak/shared/i18n";
 import type { AppStore } from "./appStore/store";
 import { localeAtom } from "./localeAtom";
 import type { AppSession } from "./pageData";

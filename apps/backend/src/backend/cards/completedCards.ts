@@ -2,7 +2,7 @@ import {
   buildInitialProcessingStatus,
   type ProcessingStatus,
   stageCompleted,
-} from "@teak/shared/processingStatus";
+} from "@teak/shared/cards/processingStatus";
 import { buildColorFacets } from "@teak/shared/utils/colorUtils";
 import { Effect } from "effect";
 import { storeCardTranscript } from "../../workflows/cardProcessing/vault/textContents";

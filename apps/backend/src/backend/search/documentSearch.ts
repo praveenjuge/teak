@@ -3,7 +3,7 @@ import {
   SEMANTIC_FALLBACK_MIN_SCORE,
   SEMANTIC_MIN_SCORE,
 } from "@teak/shared/search/semantic";
-import { isCardHidden } from "@teak/shared/tags";
+import { isCardHidden } from "@teak/shared/cards/tags";
 import { cardSiteHost } from "@teak/shared/utils/urlHost";
 import { Effect } from "effect";
 import { SEARCH_PREFIX_MAX_BYTES } from "../../storage/documentText";

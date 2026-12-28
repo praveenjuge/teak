@@ -18,19 +18,19 @@ import {
   MAX_FOLDER_NAME_LENGTH,
   MAX_FOLDER_RULES,
   MAX_SMART_FOLDER_QUERY_LENGTH,
-} from "@teak/shared/folders";
-import { PAGE_SNAPSHOT_MAX_BYTES } from "@teak/shared/pageArchive";
-import { MAX_PINNED_CARDS } from "@teak/shared/pins";
+} from "@teak/shared/cards/folders";
+import { PAGE_SNAPSHOT_MAX_BYTES } from "@teak/shared/cards/pageArchive";
+import { MAX_PINNED_CARDS } from "@teak/shared/cards/pins";
 import {
   explainInvalidTagName,
   explainInvalidTagSource,
   MAX_TAG_KEY_LENGTH,
   MAX_TAG_NAME_LENGTH,
-} from "@teak/shared/tags";
+} from "@teak/shared/cards/tags";
 import {
   THUMBNAIL_MAX_BYTES,
   THUMBNAIL_MIME_TYPES,
-} from "@teak/shared/thumbnails";
+} from "@teak/shared/files/thumbnails";
 import { Exit, Schema, type SchemaIssue, SchemaTransformation } from "effect";
 import type { PublicApiOperationId } from "./contract";
 import { explainFirstIssue, leafMessage, leaves } from "./issues";

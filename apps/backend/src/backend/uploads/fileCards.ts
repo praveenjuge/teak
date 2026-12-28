@@ -1,8 +1,8 @@
-import type { CardCreationSource } from "@teak/shared/analytics";
+import type { CardCreationSource } from "@teak/shared/telemetry/analytics";
 import type { CardType } from "@teak/shared/constants";
 import { CARD_RUN_STAGES } from "@teak/shared/files/cardProcessing";
-import { isMarkdownFileName } from "@teak/shared/markdown";
-import { FILE_UNREADABLE } from "@teak/shared/processingStatus";
+import { isMarkdownFileName } from "@teak/shared/text/markdown";
+import { FILE_UNREADABLE } from "@teak/shared/cards/processingStatus";
 import { Effect } from "effect";
 import { markUnfinishedCardStagesFailed } from "../../workflows/cardProcessing/vault/lifecycle";
 import { thrownBy } from "../background/causeMessage";

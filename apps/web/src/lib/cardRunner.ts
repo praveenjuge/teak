@@ -1,8 +1,11 @@
-import { type CardPinSource, captureEvent } from "@teak/shared/analytics";
-import type { BulkCardAction } from "@teak/shared/bulkCardActions";
-import { captureClientException } from "@teak/shared/clientTelemetry";
-import { doneActionLabel } from "@teak/shared/linkCategories";
-import { MAX_PINNED_CARDS } from "@teak/shared/pins";
+import {
+  type CardPinSource,
+  captureEvent,
+} from "@teak/shared/telemetry/analytics";
+import type { BulkCardAction } from "@teak/shared/cards/bulkCardActions";
+import { captureClientException } from "@teak/shared/telemetry/clientTelemetry";
+import { doneActionLabel } from "@teak/shared/cards/linkCategories";
+import { MAX_PINNED_CARDS } from "@teak/shared/cards/pins";
 import { Context, Effect, Layer } from "effect";
 import { toast } from "@/components/ui/toast";
 import {

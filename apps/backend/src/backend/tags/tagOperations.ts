@@ -11,7 +11,7 @@ import {
   tagExistsMessage,
   tagKey,
   typedTagName,
-} from "@teak/shared/tags";
+} from "@teak/shared/cards/tags";
 import { Effect, Result } from "effect";
 import { patchCard } from "../cards/cardWrites";
 import type { Doc } from "../documents/model";

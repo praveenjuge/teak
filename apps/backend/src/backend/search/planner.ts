@@ -19,7 +19,7 @@ import {
 } from "@teak/shared/search/qualifiers";
 import { buildCardSearchText } from "@teak/shared/search/searchText";
 import { tokenizeSearchInput } from "@teak/shared/search/tokenization";
-import { isCardHidden, isHiddenTagList, tagKey } from "@teak/shared/tags";
+import { isCardHidden, isHiddenTagList, tagKey } from "@teak/shared/cards/tags";
 import { cardUrlHost } from "@teak/shared/utils/urlHost";
 import { Effect } from "effect";
 import { SEARCH_PREFIX_MAX_BYTES } from "../../storage/documentText";

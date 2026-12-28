@@ -1,4 +1,4 @@
-import { TEAK_CLIENT_HEADER } from "@teak/shared/publicApiHeaders";
+import { TEAK_CLIENT_HEADER } from "@teak/shared/service/publicApiHeaders";
 import {
   afterEach,
   beforeEach,

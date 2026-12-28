@@ -1,4 +1,4 @@
-import { articleTextObjectKey } from "@teak/shared/article";
+import { articleTextObjectKey } from "@teak/shared/text/article";
 import { sha256Hex } from "@teak/shared/files/hash";
 import { filesCardKeyPrefix } from "@teak/shared/files/storage";
 import {

@@ -1,4 +1,4 @@
-import { PIN_ERROR_CODES } from "@teak/shared/pins";
+import { PIN_ERROR_CODES } from "@teak/shared/cards/pins";
 import type { CardsSearchQueryArgs } from "./cardsSearchState";
 import type { LibraryView } from "./libraryViews";
 import { appErrorData } from "./serverErrors";

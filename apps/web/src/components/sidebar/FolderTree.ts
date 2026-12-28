@@ -1,6 +1,6 @@
-import { captureClientException } from "@teak/shared/clientTelemetry";
-import { FOLDER_COLORS } from "@teak/shared/folders";
-import { APP_BASE_PATH } from "@teak/shared/webRoutes";
+import { captureClientException } from "@teak/shared/telemetry/clientTelemetry";
+import { FOLDER_COLORS } from "@teak/shared/cards/folders";
+import { APP_BASE_PATH } from "@teak/shared/web/webRoutes";
 import { Effect, Layer, Schema } from "effect";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Command from "effect/ui/Command";

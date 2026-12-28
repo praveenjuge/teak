@@ -10,7 +10,7 @@ const { act, openPage, renderHtml, draw } =
   await import("@/__tests__/helpers/page");
 const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
 const transport = await createAppTransport();
-const { loadMessages } = await import("@teak/i18n");
+const { loadMessages } = await import("@teak/shared/i18n");
 const { localeAtom } = await import("@/lib/localeAtom");
 const { accountQueries } = await import("@/lib/queries/account");
 const { EmailSection } = await import("../EmailSection");

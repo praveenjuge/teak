@@ -1,7 +1,7 @@
 import {
   MARKDOWN_CONTENT_MAX_BYTES,
   markdownContentByteLength,
-} from "@teak/shared/markdown";
+} from "@teak/shared/text/markdown";
 import { isSafeExternalUrl } from "@teak/shared/utils/safeUrl";
 import {
   decodeHtmlEntities,

@@ -1,10 +1,13 @@
 import type { V1Input, V1Result } from "@teak/api/operations";
-import type { TeakTranslator } from "@teak/i18n";
-import { captureEvent, resolveSizeBucket } from "@teak/shared/analytics";
-import { captureClientException } from "@teak/shared/clientTelemetry";
+import type { TeakTranslator } from "@teak/shared/i18n";
+import {
+  captureEvent,
+  resolveSizeBucket,
+} from "@teak/shared/telemetry/analytics";
+import { captureClientException } from "@teak/shared/telemetry/clientTelemetry";
 import type { CardErrorCode } from "@teak/shared/constants";
 import { CARD_ERROR_CODES } from "@teak/shared/constants";
-import { normalizeErrorClass } from "@teak/shared/telemetry";
+import { normalizeErrorClass } from "@teak/shared/telemetry/telemetry";
 import type {
   UploadFileResult,
   UploadMultipleFilesResultItem,

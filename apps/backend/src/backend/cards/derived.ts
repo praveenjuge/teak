@@ -1,4 +1,4 @@
-import { isHiddenTagList } from "@teak/shared/tags";
+import { isHiddenTagList } from "@teak/shared/cards/tags";
 import { cardSiteHost } from "@teak/shared/utils/urlHost";
 import { urlKey } from "@teak/shared/utils/urlKey";
 import type { Doc } from "../documents/model";

@@ -1,4 +1,4 @@
-import type { TeakTranslator } from "@teak/i18n";
+import type { TeakTranslator } from "@teak/shared/i18n";
 import type { ClientCard } from "@/lib/cardTypes";
 import { englishTranslator } from "@/lib/englishTranslators";
 import { hasEditableText } from "../../lib/cardTypes";

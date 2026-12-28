@@ -1,6 +1,6 @@
 /// <reference types="bun" />
 
-import { englishMessages } from "@teak/i18n";
+import { englishMessages } from "@teak/shared/i18n";
 import {
   describe,
   expect,

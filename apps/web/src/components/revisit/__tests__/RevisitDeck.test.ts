@@ -10,7 +10,7 @@ if (!GlobalRegistrator.isRegistered) {
 
 const { act, openPage, draw } = await import("@/__tests__/helpers/page");
 const { configureAnalytics, resetAnalytics } =
-  await import("@teak/shared/analytics");
+  await import("@teak/shared/telemetry/analytics");
 const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
 const transport = await createAppTransport();
 const Component = await import("effect/ui/Component");

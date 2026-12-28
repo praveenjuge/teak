@@ -7,7 +7,7 @@ import {
   articlePlainText,
   countWords,
   isArticleLength,
-} from "../../../../packages/shared/article";
+} from "../../../../packages/shared/text/article";
 import { FILES_EXTRACTED_TEXT_MAX_CHARACTERS } from "../../../../packages/shared/files/limits";
 import { resolveHttpUrl } from "./css";
 import { createRewriter, htmlResponse } from "./html";

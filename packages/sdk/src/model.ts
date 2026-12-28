@@ -8,8 +8,8 @@ import {
   PUBLIC_API_MAX_LIMIT,
 } from "@teak/api/contract";
 import { type CardType, cardTypes } from "@teak/shared/constants";
-import type { FileKind, FilePreviewFacts } from "@teak/shared/fileKinds";
-import type { FOLDER_COLORS } from "@teak/shared/folders";
+import type { FileKind, FilePreviewFacts } from "@teak/shared/files/fileKinds";
+import type { FOLDER_COLORS } from "@teak/shared/cards/folders";
 
 export const CARD_TYPES = cardTypes;
 /** @deprecated Read `CARD_LIST_PARAMS.sort.values`; this stays for older callers. */

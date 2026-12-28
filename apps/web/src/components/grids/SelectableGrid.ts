@@ -1,4 +1,4 @@
-import type { BulkCardAction } from "@teak/shared/bulkCardActions";
+import type { BulkCardAction } from "@teak/shared/cards/bulkCardActions";
 import { Schema } from "effect";
 import * as Component from "effect/ui/Component";
 import * as Html from "effect/ui/html/Html";

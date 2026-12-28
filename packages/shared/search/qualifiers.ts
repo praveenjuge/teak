@@ -1,6 +1,6 @@
 import { type CardType, cardTypes } from "../constants";
-import { ACTIONABLE_LINK_CATEGORIES } from "../linkCategories";
-import { MAX_TAG_KEY_LENGTH, tagKey } from "../tags";
+import { ACTIONABLE_LINK_CATEGORIES } from "../cards/linkCategories";
+import { MAX_TAG_KEY_LENGTH, tagKey } from "../cards/tags";
 import { normalizeHexColor } from "../utils/colorUtils";
 import { hostForDisplay, normalizeUrlHost } from "../utils/urlHost";
 import { SEARCH_TOKEN_TRIM_CHARACTERS } from "./constants";

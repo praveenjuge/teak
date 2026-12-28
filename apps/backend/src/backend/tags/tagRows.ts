@@ -1,4 +1,4 @@
-import { tagKey } from "@teak/shared/tags";
+import { tagKey } from "@teak/shared/cards/tags";
 import { Effect } from "effect";
 import type { Doc } from "../documents/model";
 import { writeMeta } from "../vault/meta";

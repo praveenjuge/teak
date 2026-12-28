@@ -1,5 +1,5 @@
 import { sanitizeExternalUrl } from "@teak/shared/utils/safeUrl";
-import { appUrlOn } from "@teak/shared/webRoutes";
+import { appUrlOn } from "@teak/shared/web/webRoutes";
 
 export const OPEN_CARD_PATH = "/open";
 

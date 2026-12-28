@@ -1,11 +1,11 @@
 import type { V1Result, V1Schema } from "@teak/api/operations";
-import type { TeakTranslator } from "@teak/i18n";
+import type { TeakTranslator } from "@teak/shared/i18n";
 import {
   TAG_OPERATION_STALL_MS,
   tagKey,
   tagNameProblem,
   typedTagName,
-} from "@teak/shared/tags";
+} from "@teak/shared/cards/tags";
 import { type ErrorsTranslator, translateErrorKey } from "./serverErrors";
 
 export type TagSummaryItem = NonNullable<

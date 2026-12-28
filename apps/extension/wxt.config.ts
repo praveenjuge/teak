@@ -31,7 +31,7 @@ export default defineConfig({
   // string), and declares the data it sends for its install prompt.
   manifest: ({ browser }) => ({
     // From `public/_locales/<locale>/messages.json`, in the browser's language,
-    // generated from packages/i18n by `bun run generate`.
+    // generated from packages/shared/i18n by `bun run generate`.
     name: "__MSG_extName__",
     description: "__MSG_extDescription__",
     default_locale: "en",
@@ -100,7 +100,6 @@ export default defineConfig({
       "scripts/package.json",
       "apps/extension/**",
       "packages/shared/**",
-      "packages/i18n/**",
       "packages/sdk/**",
     ],
     excludeSources: [

@@ -1,5 +1,5 @@
-import { opensOnRead } from "@teak/shared/article";
-import { parseCardLinkIds } from "@teak/shared/cardLinks";
+import { opensOnRead } from "@teak/shared/text/article";
+import { parseCardLinkIds } from "@teak/shared/cards/cardLinks";
 import { sanitizeExternalUrl } from "@teak/shared/utils/safeUrl";
 import { Effect, Queue, Schema, Stream } from "effect";
 import * as Command from "effect/ui/Command";

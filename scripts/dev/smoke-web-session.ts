@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 import { join } from "node:path";
-import { appUrlOn } from "@teak/shared/webRoutes";
+import { appUrlOn } from "@teak/shared/web/webRoutes";
 import { Console, Effect, Layer } from "effect";
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
 import { runScript, ScriptFailure } from "../lib/runtime.ts";

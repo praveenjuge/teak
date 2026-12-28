@@ -1,4 +1,4 @@
-import { MAX_FILE_SIZE } from "@teak/shared/fileFormats";
+import { MAX_FILE_SIZE } from "@teak/shared/files/fileFormats";
 import {
   buildCardObjectKey,
   FILES_PENDING_CARD_SEGMENT,
@@ -7,12 +7,12 @@ import {
 import {
   isMarkdownFileName,
   MARKDOWN_CONTENT_MAX_BYTES,
-} from "@teak/shared/markdown";
+} from "@teak/shared/text/markdown";
 import {
   PAGE_SNAPSHOT_MAX_BYTES,
   PAGE_SNAPSHOT_ROLE,
-} from "@teak/shared/pageArchive";
-import { RATE_LIMIT_CONFIG } from "@teak/shared/rateLimits";
+} from "@teak/shared/cards/pageArchive";
+import { RATE_LIMIT_CONFIG } from "@teak/shared/service/rateLimits";
 import { Effect } from "effect";
 import { uploadUrl } from "../background/core";
 import type { CreateFileCardPayload } from "../cards/v1/payloads";

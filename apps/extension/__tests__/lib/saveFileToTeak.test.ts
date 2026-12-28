@@ -1,5 +1,5 @@
 import { describe, expect, mock, test } from "bun:test";
-import { MAX_FILE_SIZE } from "@teak/shared/fileFormats";
+import { MAX_FILE_SIZE } from "@teak/shared/files/fileFormats";
 import { Effect } from "effect";
 import type { TeakEffectClient } from "teak-sdk/effect";
 import {

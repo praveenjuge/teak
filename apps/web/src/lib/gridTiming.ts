@@ -9,7 +9,7 @@
  * It only counts a load that opened on the grid. A visit that started on
  * Settings and clicked over to the library would time the visitor, not the app.
  */
-import { captureEvent } from "@teak/shared/analytics";
+import { captureEvent } from "@teak/shared/telemetry/analytics";
 import { Effect } from "effect";
 import { MOBILE_BREAKPOINT } from "@/lib/breakpoints";
 import { afterPaint, heard } from "./scoped";

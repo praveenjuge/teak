@@ -1,4 +1,4 @@
-import { IMPORT_PICKER_MODES } from "@teak/shared/importSources";
+import { IMPORT_PICKER_MODES } from "@teak/shared/files/importSources";
 import { Schema } from "effect";
 import * as Html from "effect/ui/html/Html";
 import * as HtmlCommand from "effect/ui/html/HtmlCommand";

@@ -2,7 +2,7 @@ import {
   MAX_CARD_LINKS,
   mayHaveCardLinks,
   parseCardLinkIds,
-} from "@teak/shared/cardLinks";
+} from "@teak/shared/cards/cardLinks";
 import { Effect } from "effect";
 import type { Doc } from "../documents/model";
 import { isDocumentId } from "../reads/appApi";

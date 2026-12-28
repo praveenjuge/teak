@@ -1,4 +1,7 @@
-import type { PreparedText, PreparedView } from "@teak/shared/preparedText";
+import type {
+  PreparedText,
+  PreparedView,
+} from "@teak/shared/text/preparedText";
 import { Effect, Schema } from "effect";
 import * as Command from "effect/ui/Command";
 import { rememberedText, requestPreparedText } from "./preparedTextCache";

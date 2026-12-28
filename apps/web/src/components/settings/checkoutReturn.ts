@@ -1,5 +1,5 @@
-import { CHECKOUT_DONE_PARAM } from "@teak/shared/polarPlans";
-import { SETTINGS_PATHS } from "@teak/shared/webRoutes";
+import { CHECKOUT_DONE_PARAM } from "@teak/shared/account/polarPlans";
+import { SETTINGS_PATHS } from "@teak/shared/web/webRoutes";
 import { Effect, Schedule, Stream } from "effect";
 import * as Atom from "effect/reactivity/Atom";
 import * as AtomRegistry from "effect/reactivity/AtomRegistry";

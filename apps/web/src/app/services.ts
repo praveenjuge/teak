@@ -1,4 +1,4 @@
-import { APP_BASE_PATH } from "@teak/shared/webRoutes";
+import { APP_BASE_PATH } from "@teak/shared/web/webRoutes";
 import { Effect, Stream } from "effect";
 import * as Atom from "effect/reactivity/Atom";
 import type * as Router from "effect/ui/Router";

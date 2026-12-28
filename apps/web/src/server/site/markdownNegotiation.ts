@@ -5,7 +5,7 @@
  * static assets.
  */
 
-import { SITE_HEADERS } from "@teak/shared/siteHeaders";
+import { SITE_HEADERS } from "@teak/shared/web/siteHeaders";
 import { Context, Effect, Option } from "effect";
 
 const MARKDOWN = "text/markdown";

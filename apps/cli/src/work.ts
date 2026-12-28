@@ -3,8 +3,8 @@ import {
   BULK_CARD_OPERATIONS,
   PUBLIC_API_MAX_BULK_ITEMS,
 } from "@teak/api/contract";
-import { bulkItemProblem } from "@teak/shared/bulkItems";
-import { FOLDER_ERROR_MESSAGES } from "@teak/shared/folders";
+import { bulkItemProblem } from "@teak/shared/cards/bulkItems";
+import { FOLDER_ERROR_MESSAGES } from "@teak/shared/cards/folders";
 import { randomShuffleSeed } from "@teak/shared/search/shuffle";
 import { Effect, FileSystem } from "effect";
 import {

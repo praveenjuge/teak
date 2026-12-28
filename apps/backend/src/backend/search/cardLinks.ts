@@ -1,6 +1,9 @@
-import { MAX_CARD_LINKS, parseCardLinkIds } from "@teak/shared/cardLinks";
-import { cardDisplayTitle, cardPreviewText } from "@teak/shared/cardTitle";
-import { isCardHidden, isHiddenTagList, tagKey } from "@teak/shared/tags";
+import { MAX_CARD_LINKS, parseCardLinkIds } from "@teak/shared/cards/cardLinks";
+import {
+  cardDisplayTitle,
+  cardPreviewText,
+} from "@teak/shared/cards/cardTitle";
+import { isCardHidden, isHiddenTagList, tagKey } from "@teak/shared/cards/tags";
 import { Effect } from "effect";
 import type { CardDoc } from "../cards/finish";
 import type { InvalidCursorError } from "../reads/appApi";

@@ -1,7 +1,7 @@
 import { combineSearchQueries, filterLocalCards } from "@teak/shared";
-import type { BulkCardAction } from "@teak/shared/bulkCardActions";
+import type { BulkCardAction } from "@teak/shared/cards/bulkCardActions";
 import type { ColorHueBucket, VisualStyle } from "@teak/shared/constants";
-import { isHiddenTagList, normalizeTagList } from "@teak/shared/tags";
+import { isHiddenTagList, normalizeTagList } from "@teak/shared/cards/tags";
 import { extractUrlFromContent } from "@teak/shared/utils/linkDetection";
 import { urlKey } from "@teak/shared/utils/urlKey";
 import type { AppStore, InfiniteData } from "@/lib/appStore";

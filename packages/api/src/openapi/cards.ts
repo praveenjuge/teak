@@ -1,5 +1,5 @@
-import { MAX_PINNED_CARDS } from "@teak/shared/pins";
-import { PUBLIC_API_MAX_LIMIT } from "@teak/shared/publicApiLimits";
+import { MAX_PINNED_CARDS } from "@teak/shared/cards/pins";
+import { PUBLIC_API_MAX_LIMIT } from "@teak/shared/service/publicApiLimits";
 import { isSafeExternalUrl } from "@teak/shared/utils/safeUrl";
 import { Schema } from "effect";
 import { THUMBNAIL_TYPES_DESCRIPTION } from "../bodies";

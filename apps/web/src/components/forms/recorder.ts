@@ -1,5 +1,5 @@
-import { captureEvent } from "@teak/shared/analytics";
-import { captureClientException } from "@teak/shared/clientTelemetry";
+import { captureEvent } from "@teak/shared/telemetry/analytics";
+import { captureClientException } from "@teak/shared/telemetry/clientTelemetry";
 import { Clock, Effect, Fiber, Option, Stream } from "effect";
 import * as Atom from "effect/reactivity/Atom";
 import { toast } from "@/components/ui/toast";

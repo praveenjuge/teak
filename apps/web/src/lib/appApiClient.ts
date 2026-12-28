@@ -10,7 +10,7 @@ import {
 import type { PublicApiOperationId } from "@teak/api/contract";
 import { v1ReadsBody } from "@teak/api/httpApi";
 import type { V1Input, V1Result } from "@teak/api/operations";
-import { TEAK_CLIENT_HEADER } from "@teak/shared/publicApiHeaders";
+import { TEAK_CLIENT_HEADER } from "@teak/shared/service/publicApiHeaders";
 import { Effect, Layer, Option, Schema } from "effect";
 import { FetchHttpClient } from "effect/http";
 import {

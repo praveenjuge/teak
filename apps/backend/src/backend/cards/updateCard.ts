@@ -1,22 +1,22 @@
-import type { CardChangeSource } from "@teak/shared/analytics";
-import { parseCardTitle } from "@teak/shared/cardTitle";
+import type { CardChangeSource } from "@teak/shared/telemetry/analytics";
+import { parseCardTitle } from "@teak/shared/cards/cardTitle";
 import { CARD_ERROR_CODES, CARD_ERROR_MESSAGES } from "@teak/shared/constants";
 import {
   MarkdownContentError,
   validateMarkdownContent,
-} from "@teak/shared/markdown";
+} from "@teak/shared/text/markdown";
 import {
   buildInitialProcessingStatus,
   type ProcessingStatus,
   stagePending,
   withStageStatus,
-} from "@teak/shared/processingStatus";
-import { RATE_LIMIT_CONFIG } from "@teak/shared/rateLimits";
+} from "@teak/shared/cards/processingStatus";
+import { RATE_LIMIT_CONFIG } from "@teak/shared/service/rateLimits";
 import {
   explainInvalidCardTags,
   normalizeTagList,
   tagKey,
-} from "@teak/shared/tags";
+} from "@teak/shared/cards/tags";
 import {
   buildColorFacets,
   MAX_PALETTE_COLORS,

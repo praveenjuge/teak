@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import type {
   LinkCategory,
   LinkCategoryMetadata,
-} from "@teak/shared/linkCategories";
+} from "@teak/shared/cards/linkCategories";
 import type { JsonLdEntity } from "./enrichment";
 import {
   applyLinkCategoryDecision,

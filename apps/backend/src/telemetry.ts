@@ -1,6 +1,6 @@
 import { createPostHogBatch } from "@teak/api/posthog";
 import { parseCardObjectKey } from "@teak/shared/files/storage";
-import { BACKEND_POSTHOG_LIB } from "@teak/shared/posthog";
+import { BACKEND_POSTHOG_LIB } from "@teak/shared/telemetry/posthog";
 import { Effect } from "effect";
 import type { AnalyticsEventItem } from "./protocol";
 import { readSecret, settings } from "./services/config";

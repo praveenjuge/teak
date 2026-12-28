@@ -1,4 +1,4 @@
-import { cardDisplayTitle } from "@teak/shared/cardTitle";
+import { cardDisplayTitle } from "@teak/shared/cards/cardTitle";
 import {
   type CardOrderSort,
   compareCardsByOrder,

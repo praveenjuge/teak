@@ -261,7 +261,7 @@ files = [
   "packages/shared/files/ssrf.ts",
   "packages/shared/utils/colorUtils.ts",
   "packages/shared/search/shuffle.ts",
-  "packages/shared/audioWave.ts",
+  "packages/shared/files/audioWave.ts",
 ]
 rules = { no-bitwise = "off" }
 
@@ -303,7 +303,7 @@ files = [
   "packages/shared/files/ssrf.ts",
   "apps/backend/src/storage/documentText.ts",
   "apps/backend/src/backend/mcp/protocol.ts",
-  "packages/shared/posthog.ts",
+  "packages/shared/telemetry/posthog.ts",
 ]
 [lint.overrides.rules]
 no-restricted-imports = [
@@ -419,7 +419,6 @@ files = [
   "apps/raycast/**",
   "apps/web/**",
   "packages/api/**",
-  "packages/i18n/**",
   "packages/sdk/**",
   "packages/shared/**",
   "e2e/**",

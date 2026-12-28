@@ -1,4 +1,4 @@
-import { appPageUrl, SETTINGS_PATHS } from "@teak/shared/webRoutes";
+import { appPageUrl, SETTINGS_PATHS } from "@teak/shared/web/webRoutes";
 import { Effect } from "effect";
 import { causeMessage } from "../background/causeMessage";
 import {

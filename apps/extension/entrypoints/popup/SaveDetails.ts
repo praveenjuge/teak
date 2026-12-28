@@ -1,4 +1,4 @@
-import { MAX_TAG_NAME_LENGTH } from "@teak/shared/tags";
+import { MAX_TAG_NAME_LENGTH } from "@teak/shared/cards/tags";
 import { Context, Effect, Layer, Schema, Stream } from "effect";
 import { Command, Component, Subscription, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";

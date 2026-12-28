@@ -1,4 +1,4 @@
-import { APP_BASE_PATH } from "@teak/shared/webRoutes";
+import { APP_BASE_PATH } from "@teak/shared/web/webRoutes";
 import { Context, Effect, Layer, Scope } from "effect";
 import * as Router from "effect/ui/Router";
 import { PageRoute, ROUTES_BASE } from "@/lib/appRoutes";

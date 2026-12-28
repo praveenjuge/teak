@@ -1,4 +1,8 @@
-import { LOCALE_COOKIE, resolveUiLocale, type UiLocale } from "@teak/i18n";
+import {
+  LOCALE_COOKIE,
+  resolveUiLocale,
+  type UiLocale,
+} from "@teak/shared/i18n";
 
 const LOCALE_COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
 

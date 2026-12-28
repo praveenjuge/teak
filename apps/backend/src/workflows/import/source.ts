@@ -3,12 +3,12 @@ import {
   MAX_IMPORT_FILE_BYTES,
 } from "@teak/shared/files/limits";
 import { isValidObjectKey } from "@teak/shared/files/storage";
-import { IMPORT_FAILURE, isImportMode } from "@teak/shared/importSources";
+import { IMPORT_FAILURE, isImportMode } from "@teak/shared/files/importSources";
 import {
   checkMarkdownUtf8,
   MARKDOWN_CONTENT_MAX_BYTES,
   MarkdownContentError,
-} from "@teak/shared/markdown";
+} from "@teak/shared/text/markdown";
 import { Effect, Result } from "effect";
 import { tryCall } from "../../boundary/call";
 import { InvalidOpInput, OpFailure, opError } from "../../opFailure";

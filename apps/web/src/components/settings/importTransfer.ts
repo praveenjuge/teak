@@ -1,8 +1,11 @@
 import type { V1Result } from "@teak/api/operations";
-import { captureEvent, resolveSizeBucket } from "@teak/shared/analytics";
-import { captureClientException } from "@teak/shared/clientTelemetry";
-import { IMPORT_MODES } from "@teak/shared/importSources";
-import { normalizeErrorClass } from "@teak/shared/telemetry";
+import {
+  captureEvent,
+  resolveSizeBucket,
+} from "@teak/shared/telemetry/analytics";
+import { captureClientException } from "@teak/shared/telemetry/clientTelemetry";
+import { IMPORT_MODES } from "@teak/shared/files/importSources";
+import { normalizeErrorClass } from "@teak/shared/telemetry/telemetry";
 import { Data, Effect, Fiber, Layer, Schema, Stream } from "effect";
 import { FetchHttpClient, HttpClient } from "effect/http";
 import * as Atom from "effect/reactivity/Atom";

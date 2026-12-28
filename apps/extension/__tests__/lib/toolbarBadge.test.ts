@@ -1,6 +1,10 @@
 /// <reference types="bun" />
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { englishMessages, loadMessages, withEnglishFallback } from "@teak/i18n";
+import {
+  englishMessages,
+  loadMessages,
+  withEnglishFallback,
+} from "@teak/shared/i18n";
 import { Effect } from "effect";
 import { backgroundStrings } from "../../lib/locale";
 import {

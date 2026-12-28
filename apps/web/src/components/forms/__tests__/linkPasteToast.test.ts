@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { createTeakTranslator, englishMessages } from "@teak/i18n";
+import { createTeakTranslator, englishMessages } from "@teak/shared/i18n";
 import { type LinkPasteProgress, linkPasteToast } from "../linkPasteToast";
 
 const t = createTeakTranslator("en", englishMessages, "forms.pasteLinks");

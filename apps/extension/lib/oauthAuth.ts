@@ -1,4 +1,4 @@
-import { resolveTeakDevAppUrl } from "@teak/shared/devUrls";
+import { resolveTeakDevAppUrl } from "@teak/shared/web/devUrls";
 import { Cause, Clock, Data, Deferred, Effect } from "effect";
 import {
   createOAuthSession,

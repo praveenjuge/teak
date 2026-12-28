@@ -1,9 +1,9 @@
-import type { CardChangeSource } from "@teak/shared/analytics";
+import type { CardChangeSource } from "@teak/shared/telemetry/analytics";
 import {
   TEAK_CLIENT_HEADER,
   TEAK_CLIENT_SOURCES,
   type TeakClientSource,
-} from "@teak/shared/publicApiHeaders";
+} from "@teak/shared/service/publicApiHeaders";
 import { Clock, Effect } from "effect";
 import { GlobalDatabase, type GlobalDatabaseFailed } from "../../services";
 import type { Env } from "../env";

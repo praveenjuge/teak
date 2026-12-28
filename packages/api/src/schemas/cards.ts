@@ -1,16 +1,16 @@
 import {
   MAX_SOURCE_TITLE_LENGTH,
   MAX_SOURCE_URL_LENGTH,
-} from "@teak/shared/cardSource";
+} from "@teak/shared/cards/cardSource";
 import { MAX_CARD_TITLE_LENGTH } from "@teak/shared/constants";
-import { MAX_FOLDERS_PER_CARD } from "@teak/shared/folders";
+import { MAX_FOLDERS_PER_CARD } from "@teak/shared/cards/folders";
 import { MAX_HIGHLIGHTS_PER_CARD } from "@teak/shared/highlights/constants";
-import { MAX_PINNED_CARDS } from "@teak/shared/pins";
-import { PUBLIC_API_MAX_BULK_ITEMS } from "@teak/shared/publicApiLimits";
+import { MAX_PINNED_CARDS } from "@teak/shared/cards/pins";
+import { PUBLIC_API_MAX_BULK_ITEMS } from "@teak/shared/service/publicApiLimits";
 import {
   CARD_TAG_ERROR_MESSAGES,
   MAX_TAG_NAME_LENGTH,
-} from "@teak/shared/tags";
+} from "@teak/shared/cards/tags";
 import { MAX_PALETTE_COLORS } from "@teak/shared/utils/colorUtils";
 import { isSafeExternalUrl } from "@teak/shared/utils/safeUrl";
 import { Schema } from "effect";

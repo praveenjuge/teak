@@ -1,4 +1,4 @@
-import type { CodeGrammar } from "@teak/shared/preparedText";
+import type { CodeGrammar } from "@teak/shared/text/preparedText";
 
 export type HighlightNode =
   | {

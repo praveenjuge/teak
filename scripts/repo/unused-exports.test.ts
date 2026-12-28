@@ -6,7 +6,7 @@ import { join } from "node:path";
 // and its own file doesn't use either.
 
 const ROOT = join(import.meta.dir, "../..");
-const PACKAGES = /^packages\/(?:shared|api\/src|i18n\/src)\//;
+const PACKAGES = /^packages\/(?:shared|api\/src)\//;
 const CODE = /\.(?:[cm]?[jt]sx?|astro|mdx)$/;
 const TEST =
   /(?:^|\/)(?:__tests__|tests?|e2e)\/|\.(?:test|e2e|test-utils)\.[jt]sx?$/;

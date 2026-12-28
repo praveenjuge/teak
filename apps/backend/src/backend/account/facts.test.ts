@@ -1,5 +1,5 @@
 import { FREE_TIER_LIMIT } from "@teak/shared/constants";
-import { POLAR_PLAN_IDS } from "@teak/shared/polarPlans";
+import { POLAR_PLAN_IDS } from "@teak/shared/account/polarPlans";
 import {
   beforeEach,
   describe,

@@ -4,7 +4,7 @@ import {
   englishMessages,
   loadMessages,
   withEnglishFallback,
-} from "@teak/i18n";
+} from "@teak/shared/i18n";
 import {
   getPopupStatus,
   type PopupStatusInput,

@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { workosResourcesFor } from "@teak/shared/workosResources";
+import { workosResourcesFor } from "@teak/shared/account/workosResources";
 import { Effect } from "effect";
 import type { AuthDiscovery } from "teak-sdk";
 import { runPage } from "../effect/page";

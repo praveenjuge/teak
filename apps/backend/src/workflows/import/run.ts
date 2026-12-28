@@ -1,5 +1,5 @@
 import { CARD_ERROR_MESSAGES } from "@teak/shared/constants";
-import { isMarkdownFileName } from "@teak/shared/markdown";
+import { isMarkdownFileName } from "@teak/shared/text/markdown";
 import { urlKey } from "@teak/shared/utils/urlKey";
 import { Clock, Effect, Result } from "effect";
 import type { Id } from "../../backend/documents/model";

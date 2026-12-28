@@ -1,7 +1,7 @@
 import {
   mergeProcessingStages,
   type ProcessingStatus,
-} from "@teak/shared/processingStatus";
+} from "@teak/shared/cards/processingStatus";
 import { buildColorFacets } from "@teak/shared/utils/colorUtils";
 import { Effect } from "effect";
 import { type CardPatch, patchCard } from "../../../backend/cards/cardWrites";

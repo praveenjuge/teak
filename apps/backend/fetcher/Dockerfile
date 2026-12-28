@@ -2,7 +2,7 @@ FROM --platform=linux/amd64 oven/bun:1.5.0-alpine AS build
 WORKDIR /build
 COPY apps/backend/fetcher/package.json apps/backend/fetcher/bun.lock ./
 RUN bun install --frozen-lockfile --production
-COPY packages/shared/article.ts packages/shared/
+COPY packages/shared/text/article.ts packages/shared/text/
 COPY packages/shared/files/ssrf.ts packages/shared/files/mediaTypes.ts packages/shared/files/storage.ts packages/shared/files/pageArchive.ts packages/shared/files/limits.ts packages/shared/files/
 COPY apps/backend/src/protocol/remoteAsset.ts apps/backend/src/protocol/linkPage.ts apps/backend/src/protocol/rendering.ts apps/backend/src/protocol/staticHtml.ts apps/backend/src/protocol/
 COPY apps/backend/src/http/safeFetch.ts apps/backend/src/http/

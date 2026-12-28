@@ -2,7 +2,7 @@ import {
   APP_BASE_PATH,
   SIGN_IN_PATH,
   SIGN_UP_PATH,
-} from "@teak/shared/webRoutes";
+} from "@teak/shared/web/webRoutes";
 
 export const SIGN_IN_ROUTES: ReadonlySet<string> = new Set([
   SIGN_IN_PATH,

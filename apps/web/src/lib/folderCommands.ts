@@ -1,5 +1,5 @@
-import type { FolderColor } from "@teak/shared/folders";
-import { FOLDER_COLORS } from "@teak/shared/folders";
+import type { FolderColor } from "@teak/shared/cards/folders";
+import { FOLDER_COLORS } from "@teak/shared/cards/folders";
 import { Effect, Layer, Schema } from "effect";
 import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import * as Command from "effect/ui/Command";

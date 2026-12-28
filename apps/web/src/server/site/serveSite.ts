@@ -1,4 +1,4 @@
-import { APP_BASE_PATH } from "@teak/shared/webRoutes";
+import { APP_BASE_PATH } from "@teak/shared/web/webRoutes";
 import { Effect } from "effect";
 import { WorkerPlatform } from "../runtime";
 import { SiteAssets, serveSite, siteAssetsFrom } from "./markdownNegotiation";

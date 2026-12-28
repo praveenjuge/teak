@@ -344,7 +344,7 @@ const noUiString = rule((context) => {
   const report = (node: Node) =>
     context.report({
       message:
-        "Text people read comes from the @teak/i18n catalog: use t() (see teakvault.com/docs/translating). For dates and numbers, pass the app's own locale to Intl instead of a fixed locale.",
+        "Text people read comes from the @teak/shared/i18n catalog: use t() (see teakvault.com/docs/translating). For dates and numbers, pass the app's own locale to Intl instead of a fixed locale.",
       node,
     });
   const holdsWords = (value: unknown): boolean =>

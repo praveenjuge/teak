@@ -2,7 +2,7 @@ import {
   type EmailAttachmentSkipReason,
   type EmailReceivedOutcome,
   resolveSizeBucket,
-} from "@teak/shared/analytics";
+} from "@teak/shared/telemetry/analytics";
 import { Effect } from "effect";
 import type { Doc } from "../backend/documents/model";
 import type { ReadError } from "../backend/reads/appApi";

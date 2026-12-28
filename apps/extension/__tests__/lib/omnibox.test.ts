@@ -1,6 +1,6 @@
 /// <reference types="bun" />
 import { describe, expect, mock, test } from "bun:test";
-import { createTeakTranslator, englishMessages } from "@teak/i18n";
+import { createTeakTranslator, englishMessages } from "@teak/shared/i18n";
 import { Effect } from "effect";
 import {
   buildSuggestions,

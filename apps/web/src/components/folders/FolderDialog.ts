@@ -1,11 +1,11 @@
-import type { TeakTranslator } from "@teak/i18n";
+import type { TeakTranslator } from "@teak/shared/i18n";
 import { parseSearchQuery } from "@teak/shared";
 import {
   explainInvalidSmartFolderQuery,
   FOLDER_COLORS,
   FOLDER_ERROR_MESSAGES,
   MAX_SMART_FOLDER_QUERY_LENGTH,
-} from "@teak/shared/folders";
+} from "@teak/shared/cards/folders";
 import { Effect, Layer, Schema } from "effect";
 import * as Command from "effect/ui/Command";
 import * as Component from "effect/ui/Component";

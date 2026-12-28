@@ -33,7 +33,7 @@ Effect spans go to PostHog tracing (beta, OTLP `https://us.i.posthog.com/i/v1/tr
 
 ## Event catalog
 
-`packages/shared/analytics.ts` holds every event and its typed properties; add events there first. Rules:
+`packages/shared/telemetry/analytics.ts` holds every event and its typed properties; add events there first. Rules:
 
 - Keep properties low-cardinality. Never send card content, URLs, file names, search text, prompts or outputs; send qualifier keys, short reason codes and size buckets instead.
 - Search (`?q=`) and shared text (`?title=`, `?text=`, `?url=`) are masked by `MASKED_URL_PARAMS` in `posthog-config.ts`. Keep such text out of other URL parameters, or add the parameter there.
@@ -53,7 +53,7 @@ Not obvious from the names:
 - `$ai_generation` (Backend) uses PostHog's `$ai_*` properties; cost comes from `apps/backend/src/ai/aiPricing.ts`. Never prompts or outputs.
 - `api_request` (each `/v1` or `/mcp` request) and `mcp_tool_called` (each tool call in one) cover every caller, sampled at 20% and named to no one (`apps/backend/src/requestTiming.ts`): count each as `1 / sample_rate`. Requests that started a new isolate are always sent, marked `cold_start` (the Worker) or `vault_start = isolate` (the vault); `vault_start = object` is a sleeping vault waking. `duration_ms` can't include the Worker's own start, because its clock stands still while it loads; the answer's `Server-Timing: worker;desc=start` lets a probe from outside time that.
 
-`$exception` events are built and scrubbed in `packages/shared/posthog.ts`. PostHog stores one whose frames name an unknown `platform` but never files it as an issue; its `$cymbal_errors` property then says why. Retryable backend errors aren't reported.
+`$exception` events are built and scrubbed in `packages/shared/telemetry/posthog.ts`. PostHog stores one whose frames name an unknown `platform` but never files it as an issue; its `$cymbal_errors` property then says why. Retryable backend errors aren't reported.
 
 ## Performance rules
 

@@ -1,4 +1,4 @@
-import { PUBLIC_API_MAX_LIMIT } from "@teak/shared/publicApiLimits";
+import { PUBLIC_API_MAX_LIMIT } from "@teak/shared/service/publicApiLimits";
 import { Schema } from "effect";
 import {
   ApiKeyList,

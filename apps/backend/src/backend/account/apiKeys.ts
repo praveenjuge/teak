@@ -1,4 +1,4 @@
-import { API_KEY_NAME_MAX_LENGTH } from "@teak/shared/apiKeyName";
+import { API_KEY_NAME_MAX_LENGTH } from "@teak/shared/account/apiKeyName";
 import { Effect } from "effect";
 import {
   API_KEY_ACCESS,

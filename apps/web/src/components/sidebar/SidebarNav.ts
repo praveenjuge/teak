@@ -1,4 +1,4 @@
-import { APP_BASE_PATH, TAGS_PATH } from "@teak/shared/webRoutes";
+import { APP_BASE_PATH, TAGS_PATH } from "@teak/shared/web/webRoutes";
 import { Effect, Layer, Schema } from "effect";
 import * as Command from "effect/ui/Command";
 import * as Component from "effect/ui/Component";

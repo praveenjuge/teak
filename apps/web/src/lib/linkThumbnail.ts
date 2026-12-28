@@ -1,9 +1,9 @@
-import type { TeakTranslator } from "@teak/i18n";
+import type { TeakTranslator } from "@teak/shared/i18n";
 import {
   THUMBNAIL_MAX_BYTES,
   THUMBNAIL_MIME_TYPES,
   toThumbnailMimeType,
-} from "@teak/shared/thumbnails";
+} from "@teak/shared/files/thumbnails";
 import {
   appErrorData,
   type ErrorsTranslator,

@@ -3,7 +3,7 @@ import {
   ARTICLE_IMAGE_MAX_WIDTH,
   ARTICLE_IMAGES_MAX_TOTAL_BYTES,
   articleImageToken,
-} from "@teak/shared/article";
+} from "@teak/shared/text/article";
 import { PAGE_ARCHIVE_ROLE } from "@teak/shared/files/pageArchive";
 import { parseCardObjectKey } from "@teak/shared/files/storage";
 import { type Cause, Effect, Result, Schema } from "effect";

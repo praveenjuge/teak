@@ -1,12 +1,12 @@
 import type { V1Result } from "@teak/api/operations";
 import { parseSearchQuery } from "@teak/shared";
-import { MAX_FOLDER_AUTO_TAGS } from "@teak/shared/folders";
+import { MAX_FOLDER_AUTO_TAGS } from "@teak/shared/cards/folders";
 import {
   explainInvalidTagName,
   HIDDEN_TAG_KEYS,
   tagKey,
   typedTagName,
-} from "@teak/shared/tags";
+} from "@teak/shared/cards/tags";
 import { Schema } from "effect";
 import type { Translations } from "@/lib/i18n";
 import { translateServerMessage } from "@/lib/serverErrors";

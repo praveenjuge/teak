@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { TAG_OPERATION_STALL_MS } from "@teak/shared/tags";
+import { TAG_OPERATION_STALL_MS } from "@teak/shared/cards/tags";
 import { it, runTest } from "@teak/shared/testing/effectTest";
 import { Effect, identity, Stream } from "effect";
 import {

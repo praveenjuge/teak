@@ -2,12 +2,12 @@ import {
   FileFormatValidationError,
   fileUploadErrorCode,
   validateUploadFile,
-} from "@teak/shared/fileFormats";
+} from "@teak/shared/files/fileFormats";
 import {
   isMarkdownFileName,
   MarkdownContentError,
   validateMarkdownByteLength,
-} from "@teak/shared/markdown";
+} from "@teak/shared/text/markdown";
 import type { ReadError } from "../reads/appApi";
 import { checked, refuse } from "../writes/context";
 

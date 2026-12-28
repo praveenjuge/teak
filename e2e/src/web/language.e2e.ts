@@ -1,6 +1,6 @@
 import { Effect } from "effect";
-import deCatalog from "../../../packages/i18n/messages/de.json";
-import en from "../../../packages/i18n/messages/en.json";
+import deCatalog from "../../../packages/shared/i18n/messages/de.json";
+import en from "../../../packages/shared/i18n/messages/en.json";
 import { runSpec } from "../effect/suite";
 import { gotoApp, reloadApp } from "../helpers/app";
 import { expect, test } from "./fixtures";

@@ -2,15 +2,15 @@ import type { PublicApiOperationId } from "@teak/api/contract";
 import {
   explainInvalidCardSource,
   normalizeCardSource,
-} from "@teak/shared/cardSource";
+} from "@teak/shared/cards/cardSource";
 import {
   FILES_PENDING_CARD_SEGMENT,
   filesCardKeyPrefix,
   parseFilesKeyPrefix,
 } from "@teak/shared/files/storage";
-import { PAGE_SNAPSHOT_ROLE } from "@teak/shared/pageArchive";
-import { isCardHidden } from "@teak/shared/tags";
-import { cardAppUrl } from "@teak/shared/webRoutes";
+import { PAGE_SNAPSHOT_ROLE } from "@teak/shared/cards/pageArchive";
+import { isCardHidden } from "@teak/shared/cards/tags";
+import { cardAppUrl } from "@teak/shared/web/webRoutes";
 import { Clock, Effect } from "effect";
 import { asGlobalFailure } from "../../../services/globalDatabase";
 import { reprocessCardForUser } from "../../../workflows/cardProcessing/vault/reprocess";

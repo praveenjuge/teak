@@ -5,16 +5,19 @@ import { Exit, Schema } from "effect";
 import {
   flattenCatalog,
   messageSignature,
-} from "../../packages/i18n/src/catalog";
-import { catalogSchema } from "../../packages/i18n/src/effect";
-import { SUPPORTED_LOCALES } from "../../packages/i18n/src/locales";
+} from "../../packages/shared/i18n/catalog";
+import { catalogSchema } from "../../packages/shared/i18n/effect";
+import { SUPPORTED_LOCALES } from "../../packages/shared/i18n/locales";
 import {
   parseNativeMessage,
   SHARED_WEB_NAMESPACES,
-} from "../../packages/i18n/src/native";
-import { pseudoLocalize } from "../../packages/i18n/src/pseudo";
+} from "../../packages/shared/i18n/native";
+import { pseudoLocalize } from "../../packages/shared/i18n/pseudo";
 
-const MESSAGES_DIR = join(import.meta.dir, "../../packages/i18n/messages");
+const MESSAGES_DIR = join(
+  import.meta.dir,
+  "../../packages/shared/i18n/messages"
+);
 const NATIVE_DIR = join(MESSAGES_DIR, "native");
 const CLI_DIR = join(MESSAGES_DIR, "cli");
 

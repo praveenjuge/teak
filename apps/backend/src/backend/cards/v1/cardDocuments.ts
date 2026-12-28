@@ -1,5 +1,5 @@
 import { buildCardSearchText } from "@teak/shared/search/searchText";
-import { isCardHidden } from "@teak/shared/tags";
+import { isCardHidden } from "@teak/shared/cards/tags";
 import { cardSiteHost } from "@teak/shared/utils/urlHost";
 import { Effect } from "effect";
 import { SEARCH_PREFIX_MAX_BYTES } from "../../../storage/documentText";

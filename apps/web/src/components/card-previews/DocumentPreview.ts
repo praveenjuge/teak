@@ -1,9 +1,9 @@
-import type { TeakTranslator } from "@teak/i18n";
+import type { TeakTranslator } from "@teak/shared/i18n";
 import {
   type FileFormat,
   type FileKind,
   inferFileFormat,
-} from "@teak/shared/fileFormats";
+} from "@teak/shared/files/fileFormats";
 import { Schema } from "effect";
 import * as Html from "effect/ui/html/Html";
 import { Archive, Code, ExternalLink, File, FileText } from "vadivam";

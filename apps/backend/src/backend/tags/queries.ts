@@ -1,4 +1,4 @@
-import { RECENT_TAG_LIMIT } from "@teak/shared/tags";
+import { RECENT_TAG_LIMIT } from "@teak/shared/cards/tags";
 import { Effect } from "effect";
 import type { Doc } from "../documents/model";
 import type { ReadContext } from "../reads/context";

@@ -1,12 +1,12 @@
 import { cardTypeStages } from "@teak/shared/files/cardProcessing";
-import { pageArchiveSkipReason } from "@teak/shared/pageArchive";
+import { pageArchiveSkipReason } from "@teak/shared/cards/pageArchive";
 import {
   buildInitialProcessingStatus,
   type ProcessingStageKey,
   type ProcessingStatus,
   stageFailed,
   stagePending,
-} from "@teak/shared/processingStatus";
+} from "@teak/shared/cards/processingStatus";
 import { Effect } from "effect";
 import { patchCard } from "../../../backend/cards/cardWrites";
 import type { Doc } from "../../../backend/documents/model";

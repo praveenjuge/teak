@@ -32,7 +32,7 @@ const resolveDevUrl = (
   return normalizeBaseUrl(label, resolved || fallback, keepPath);
 };
 
-// The web app lives at /app on its origin (packages/shared/webRoutes.ts).
+// The web app lives at /app on its origin (packages/shared/web/webRoutes.ts).
 export const TEAK_APP_URL = "https://teakvault.com/app";
 export const TEAK_DEV_APP_URL = `${resolveDevUrl(
   process.env.TEAK_DEV_APP_URL,

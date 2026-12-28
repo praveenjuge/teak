@@ -1,4 +1,4 @@
-import { formatLinkPrice } from "@teak/shared/price";
+import { formatLinkPrice } from "@teak/shared/cards/price";
 import { formatBytes } from "@teak/shared/utils/formatBytes";
 import type { Card, CardLinkRef, CardLinks } from "teak-sdk";
 import { text as message } from "./i18n";

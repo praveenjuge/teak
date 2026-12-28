@@ -1,4 +1,4 @@
-import { captureClientException } from "@teak/shared/clientTelemetry";
+import { captureClientException } from "@teak/shared/telemetry/clientTelemetry";
 import { Context, Effect, Layer, Option } from "effect";
 import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import * as BrowserRouter from "effect/ui/html/BrowserRouter";

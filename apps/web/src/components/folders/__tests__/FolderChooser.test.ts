@@ -172,7 +172,7 @@ it.live(
 it.live("a card in as many folders as it can be takes no more", () =>
   Effect.gen(function* () {
     const { MAX_FOLDERS_PER_CARD } = yield* Effect.promise(
-      () => import("@teak/shared/folders")
+      () => import("@teak/shared/cards/folders")
     );
     yield* show(
       cardFolders(

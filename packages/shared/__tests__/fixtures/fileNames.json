@@ -1,5 +1,5 @@
 {
-  "$comment": "validateFileName rows (packages/shared/fileFormats.ts): names the backend takes for an upload, and ones it refuses. Apple checks them before uploading; Android renames a file so it's always taken.",
+  "$comment": "validateFileName rows (packages/shared/files/fileFormats.ts): names the backend takes for an upload, and ones it refuses. Apple checks them before uploading; Android renames a file so it's always taken.",
   "valid": [
     "photo.jpg",
     "  notes.md  ",

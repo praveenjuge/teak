@@ -5,7 +5,7 @@ import type { SearchIsValue, SearchQualifierKey } from "./qualifiers";
  * suggestions from these, and `apps/{apple,android}/scripts/shared-constants.ts`
  * generate them into the native apps. Qualifier keys, inserts and `OR` are
  * search syntax and stay English; `messageKey` names the catalog message
- * (in `packages/i18n`) that says what each one does.
+ * (in `packages/shared/i18n`) that says what each one does.
  */
 export type SearchSuggestionGroup =
   | "Combine"

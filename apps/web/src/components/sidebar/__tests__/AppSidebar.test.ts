@@ -9,7 +9,7 @@ if (!GlobalRegistrator.isRegistered) {
 }
 
 const captured: unknown[][] = [];
-mock.module("@teak/shared/clientTelemetry", () => ({
+mock.module("@teak/shared/telemetry/clientTelemetry", () => ({
   captureClientException: (...args: unknown[]) => captured.push(args),
 }));
 

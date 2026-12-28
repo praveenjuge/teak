@@ -1,4 +1,4 @@
-import { isSupportedLocale } from "@teak/i18n/locales";
+import { isSupportedLocale } from "@teak/shared/i18n/locales";
 import { Effect } from "effect";
 import { writeLocale } from "../vault/locale";
 import { refuse, type WriteContext } from "../writes/context";

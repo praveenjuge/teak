@@ -3,13 +3,13 @@ import {
   createTeakTranslator,
   englishMessages,
   withEnglishFallback,
-} from "@teak/i18n";
-import german from "@teak/i18n/messages/de.json";
+} from "@teak/shared/i18n";
+import german from "@teak/shared/i18n/messages/de.json";
 import * as constants from "@teak/shared/constants";
-import * as folders from "@teak/shared/folders";
-import * as pins from "@teak/shared/pins";
-import * as tags from "@teak/shared/tags";
-import * as thumbnails from "@teak/shared/thumbnails";
+import * as folders from "@teak/shared/cards/folders";
+import * as pins from "@teak/shared/cards/pins";
+import * as tags from "@teak/shared/cards/tags";
+import * as thumbnails from "@teak/shared/files/thumbnails";
 import { refused } from "@/__tests__/helpers/v1Refusal";
 import {
   appErrorData,

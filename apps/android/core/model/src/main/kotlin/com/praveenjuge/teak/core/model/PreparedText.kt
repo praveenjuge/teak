@@ -16,7 +16,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
 /**
- * A text file as the server prepares it (packages/shared/preparedText.ts): Markdown already parsed and code already
+ * A text file as the server prepares it (packages/shared/text/preparedText.ts): Markdown already parsed and code already
  * coloured, so the app only draws. Notes keep [MarkdownBlocks], since they are written offline.
  */
 sealed interface PreparedText {

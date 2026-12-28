@@ -255,7 +255,7 @@ Preconditions: no seed makes the `email-in` and `email-attachments` packs ("Befo
 - Over the limits, mail is dropped silently.
 - Email Routing takes up to 25 MiB, about 18 MB of attachments.
 - The address comes from `inboundEmailDomain` in `apps/backend/src/email/inboundEmail.ts` (`in.teakvault.com` when unset).
-- An unnamed attachment of a known type becomes `attachment-<n>.<extension>` (`packages/shared/fileFormats.ts`); `bun test apps/backend/src/email/attachments.test.ts`.
+- An unnamed attachment of a known type becomes `attachment-<n>.<extension>` (`packages/shared/files/fileFormats.ts`); `bun test apps/backend/src/email/attachments.test.ts`.
 
 ## Self-hosting
 
@@ -282,7 +282,7 @@ Steps:
 - **Boot.** `bunx wrangler dev --config self-host/wrangler.jsonc --local --port 8799 --enable-containers=false --var FILES_BASE:http://localhost:8799 --var API_PUBLIC_HOST:localhost`, plus `--var <NAME>:test` for each required secret and `--var` for each other required `.env` key. `curl localhost:8799/__health`: `{"ok":true}`. `bunx wrangler d1 migrations apply GLOBAL_DB --local --config self-host/wrangler.jsonc` first, then `curl localhost:8799/api/v1/healthz`: 200 with `global`, `vault` and `core` ok. Stop with `pkill -f "wrangler dev --config self-host"`.
 - **Web telemetry, build.** In `apps/web`, `env -u POSTHOG_CLI_API_KEY VITE_PUBLIC_POSTHOG_PROJECT_TOKEN=phc_selfhosted_example TEAK_ANALYTICS_ENABLED=true bunx vite build`: `grep -rl phc_selfhosted_example .cloudflare/output/v1/workers/default/assets` and `.cloudflare/output/v1/workers/default/bundle/index.js` match; without `TEAK_ANALYTICS_ENABLED` nothing in `.cloudflare/output` matches.
 - **Web telemetry, runtime.** `resolvePostHogToken({ analyticsEnabled: "true", token: "phc_selfhosted_example" })` (`src/lib/analyticsGate.ts`) returns the token; `undefined`, `"false"` or `"1"` return `undefined`.
-- **Own project for deletions.** `bun test packages/shared/__tests__/posthog.test.ts`: `posthogProjectId("12345")` is `12345`, unset is `660923`; `deleteAnalyticsPerson` (`apps/backend/src/backend/background/purges.ts`) posts to `/api/projects/<that id>/persons/bulk_delete/`. `bun test scripts/repo/teak-posthog-token.test.ts` passes (Teak's token only in the production config, its types and `.agents/runbooks/analytics.md`).
+- **Own project for deletions.** `bun test packages/shared/__tests__/telemetry/posthog.test.ts`: `posthogProjectId("12345")` is `12345`, unset is `660923`; `deleteAnalyticsPerson` (`apps/backend/src/backend/background/purges.ts`) posts to `/api/projects/<that id>/persons/bulk_delete/`. `bun test scripts/repo/teak-posthog-token.test.ts` passes (Teak's token only in the production config, its types and `.agents/runbooks/analytics.md`).
 - **Billing off (local stack).** First `/settings` lists "Plan" and "<n> of 200 cards", and `GET <apiOrigin>/v1/me` has `plan` `"free"`, `cardLimit` 200. Add `"BILLING_DISABLED": "true"` to `vars` in `.agents/.state/backend/dev/wrangler.json`: no "Plan" in nav or palette, badge "Pro", "<n> cards saved, with no limit.", `/settings/plan` lands on `/settings`, `/v1/me` has `plan` `"pro"`, `cardLimit` `null`. Remove the var after.
 - **(account) First deploy.** After creating the guide's queues and Vectorize index, `bun run deploy:self-host -- --with-secrets` provisions the bucket and KV; a second deploy provisions nothing.
 - **(account) Gateway.** Save a link on a deployment using this Worker: AI Gateway `default` lists requests for its tags and summary, with no prompt or reply body.

@@ -1,8 +1,8 @@
 import {
   billingReturnUrls,
   isApprovedPolarProductId,
-} from "@teak/shared/polarPlans";
-import { normalizeErrorClass } from "@teak/shared/telemetry";
+} from "@teak/shared/account/polarPlans";
+import { normalizeErrorClass } from "@teak/shared/telemetry/telemetry";
 import { Cause, Effect } from "effect";
 import { readSetting, settings } from "../../services/config";
 import { asGlobalFailure } from "../../services/globalDatabase";

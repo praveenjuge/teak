@@ -1,10 +1,10 @@
 import type { BulkCardOperation } from "@teak/api/contract";
-import type { BulkCardAction } from "@teak/shared/bulkCardActions";
-import { bulkItemProblem } from "@teak/shared/bulkItems";
+import type { BulkCardAction } from "@teak/shared/cards/bulkCardActions";
+import { bulkItemProblem } from "@teak/shared/cards/bulkItems";
 import {
   explainInvalidCardSource,
   normalizeCardSource,
-} from "@teak/shared/cardSource";
+} from "@teak/shared/cards/cardSource";
 import {
   CARD_ERROR_CODES,
   type CardType,

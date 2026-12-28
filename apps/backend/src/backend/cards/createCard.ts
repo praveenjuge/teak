@@ -1,6 +1,6 @@
-import type { CardCreationSource } from "@teak/shared/analytics";
-import { normalizeCardSource } from "@teak/shared/cardSource";
-import { truncateCardTitle } from "@teak/shared/cardTitle";
+import type { CardCreationSource } from "@teak/shared/telemetry/analytics";
+import { normalizeCardSource } from "@teak/shared/cards/cardSource";
+import { truncateCardTitle } from "@teak/shared/cards/cardTitle";
 import {
   CARD_ERROR_CODES,
   CARD_ERROR_MESSAGES,
@@ -10,13 +10,13 @@ import {
   filesCardKeyPrefix,
   parseFilesKeyPrefix,
 } from "@teak/shared/files/storage";
-import { pageArchiveSkipReason } from "@teak/shared/pageArchive";
+import { pageArchiveSkipReason } from "@teak/shared/cards/pageArchive";
 import {
   buildInitialProcessingStatus,
   mergeProcessingStages,
   stageCompleted,
   stagePending,
-} from "@teak/shared/processingStatus";
+} from "@teak/shared/cards/processingStatus";
 import {
   buildColorFacets,
   extractPaletteColors,

@@ -11,7 +11,7 @@ import { platform } from "node:os";
 import path from "node:path";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { traceExport } from "@teak/api/tracing";
-import { isLocalDevelopmentHostname } from "@teak/shared/localHosts";
+import { isLocalDevelopmentHostname } from "@teak/shared/web/localHosts";
 import {
   Data,
   Duration,

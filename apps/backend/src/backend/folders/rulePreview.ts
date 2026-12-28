@@ -3,7 +3,7 @@ import {
   explainInvalidSmartFolderQuery,
   FOLDER_ERROR_MESSAGES,
   folderNameKey,
-} from "@teak/shared/folders";
+} from "@teak/shared/cards/folders";
 import { resolveQuickSearchCommand } from "@teak/shared/search/constants";
 import {
   expressionFolderNames,
@@ -21,7 +21,7 @@ import {
 } from "@teak/shared/search/qualifiers";
 import { buildCardSearchText } from "@teak/shared/search/searchText";
 import { tokenizeSearchInput } from "@teak/shared/search/tokenization";
-import { isCardHidden, isHiddenTagList, tagKey } from "@teak/shared/tags";
+import { isCardHidden, isHiddenTagList, tagKey } from "@teak/shared/cards/tags";
 import { cardUrlHost } from "@teak/shared/utils/urlHost";
 import { Effect, Result } from "effect";
 import type { CardDoc } from "../cards/finish";

@@ -1,4 +1,4 @@
-import { MAX_TAG_NAME_LENGTH } from "@teak/shared/tags";
+import { MAX_TAG_NAME_LENGTH } from "@teak/shared/cards/tags";
 import { Schema } from "effect";
 import type { PatchCardPayload } from "../types/messages";
 

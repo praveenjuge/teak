@@ -4,7 +4,7 @@ import {
   htmlLang,
   type Messages,
   type UiLocale,
-} from "@teak/i18n";
+} from "@teak/shared/i18n";
 import {
   Context,
   Data,

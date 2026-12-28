@@ -4,7 +4,10 @@ import {
   MAX_FILE_SIZE,
   MULTIPART_UPLOAD_THRESHOLD,
 } from "@teak/shared/constants";
-import { inferFileFormat, mimeTypeForFormat } from "@teak/shared/fileFormats";
+import {
+  inferFileFormat,
+  mimeTypeForFormat,
+} from "@teak/shared/files/fileFormats";
 import { Cause, Data, Effect, Exit, Option } from "effect";
 import { FetchHttpClient } from "effect/http";
 import {

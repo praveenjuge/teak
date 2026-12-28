@@ -1,4 +1,4 @@
-import { clientLists } from "@teak/shared/clientLists";
+import { clientLists } from "@teak/shared/service/clientLists";
 import { Effect } from "effect";
 import { sha256Hex } from "../../services/crypto";
 

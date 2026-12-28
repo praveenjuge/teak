@@ -1,4 +1,4 @@
-import { captureClientException } from "@teak/shared/clientTelemetry";
+import { captureClientException } from "@teak/shared/telemetry/clientTelemetry";
 import { Effect, Layer, Schema } from "effect";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Command from "effect/ui/Command";

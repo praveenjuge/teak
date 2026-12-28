@@ -1,12 +1,12 @@
-import type { TeakTranslator } from "@teak/i18n";
-import { captureEvent } from "@teak/shared/analytics";
-import { captureClientException } from "@teak/shared/clientTelemetry";
+import type { TeakTranslator } from "@teak/shared/i18n";
+import { captureEvent } from "@teak/shared/telemetry/analytics";
+import { captureClientException } from "@teak/shared/telemetry/clientTelemetry";
 import {
   FREE_TIER_LIMIT,
   PRO_MONTHLY_PRICE_CENTS,
   PRO_YEARLY_PRICE_CENTS,
 } from "@teak/shared/constants";
-import { getPolarPlanIds } from "@teak/shared/polarPlans";
+import { getPolarPlanIds } from "@teak/shared/account/polarPlans";
 import { Cause, Effect, Layer, Schema } from "effect";
 import * as Command from "effect/ui/Command";
 import * as Component from "effect/ui/Component";

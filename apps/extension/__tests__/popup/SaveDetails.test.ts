@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { englishMessages } from "@teak/i18n";
+import { englishMessages } from "@teak/shared/i18n";
 import { Story } from "effect/ui/testing";
 import {
   LoadDetails,

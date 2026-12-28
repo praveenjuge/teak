@@ -1,4 +1,4 @@
-import { stageFailed } from "@teak/shared/processingStatus";
+import { stageFailed } from "@teak/shared/cards/processingStatus";
 import { Effect } from "effect";
 import type { BackgroundContext } from "../../../backend/background/context";
 import { patchCard } from "../../../backend/cards/cardWrites";

@@ -3,7 +3,7 @@ package com.praveenjuge.teak.core.model
 import kotlinx.serialization.Serializable
 
 /**
- * The word lists the backend serves (`clientLists` in packages/shared/clientLists.ts), so changing one needs a
+ * The word lists the backend serves (`clientLists` in packages/shared/service/clientLists.ts), so changing one needs a
  * deploy and no Play Store release. The copy built into the app stands in until one has been read, and whenever what
  * was served can't be. Apple's `ServedLists` is the same port, with the file types Android leaves to the backend.
  */

@@ -1,4 +1,4 @@
-import type { TeakTranslator } from "@teak/i18n";
+import type { TeakTranslator } from "@teak/shared/i18n";
 import {
   CARD_TYPE_ALIASES,
   describePriceBound,
@@ -24,7 +24,7 @@ import {
   SEARCH_SUGGESTION_GROUP_MESSAGE_KEYS,
   type SearchSuggestionGroup,
 } from "@teak/shared/search/suggestionHints";
-import { isHiddenTagList } from "@teak/shared/tags";
+import { isHiddenTagList } from "@teak/shared/cards/tags";
 import type { CardTypesTranslator } from "../cards/cardTypeLabel";
 
 type SearchTranslator = TeakTranslator<"search">;

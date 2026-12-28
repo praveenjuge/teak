@@ -30,9 +30,13 @@ test("use AGENTS.md for agent instructions so both clients read the same rules",
 const shared = "packages/shared/";
 /** Packages that run the same in a browser, a Worker and the CLI. */
 const PORTABLE = new Set([
+  "@formatjs/icu-messageformat-parser",
+  "@formatjs/icu-messageformat-parser/printer.js",
   "decode-named-character-reference",
   "effect",
   "marked",
+  "use-intl/core",
+  "use-intl/format-message",
 ]);
 const externalImports = (path: string, source: string) =>
   preProcessFile(source, true, true)

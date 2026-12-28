@@ -11,7 +11,7 @@ import {
   type StackState,
   type StackUrls,
 } from "@teak/scripts/lib/stack-state";
-import { appUrlOn } from "@teak/shared/webRoutes";
+import { appUrlOn } from "@teak/shared/web/webRoutes";
 
 type E2eUrls = StackUrls;
 

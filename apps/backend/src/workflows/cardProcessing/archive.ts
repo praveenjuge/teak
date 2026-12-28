@@ -3,7 +3,7 @@ import {
   type PageArchiveFailureReason,
   type PageArchiveSkip,
   pageArchiveSkipReason,
-} from "@teak/shared/pageArchive";
+} from "@teak/shared/cards/pageArchive";
 import { Clock, Effect } from "effect";
 import { normalizeUrl } from "../../linkPreview/url";
 import { isSuperseded } from "../errors";

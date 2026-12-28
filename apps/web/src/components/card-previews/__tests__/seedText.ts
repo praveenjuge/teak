@@ -1,5 +1,5 @@
-import { prepareMarkdown } from "@teak/shared/preparedMarkdown";
-import type { PreparedText } from "@teak/shared/preparedText";
+import { prepareMarkdown } from "@teak/shared/text/preparedMarkdown";
+import type { PreparedText } from "@teak/shared/text/preparedText";
 import { requestPreparedText } from "../preparedTextCache";
 
 /** Puts a text in the readers' memory, as the server would have sent it. */

@@ -1,6 +1,6 @@
-import type { EmailAttachmentSkipReason } from "@teak/shared/analytics";
+import type { EmailAttachmentSkipReason } from "@teak/shared/telemetry/analytics";
 import { CARD_ERROR_CODES } from "@teak/shared/constants";
-import { inferFileFormat } from "@teak/shared/fileFormats";
+import { inferFileFormat } from "@teak/shared/files/fileFormats";
 import { Effect, Result } from "effect";
 import { thrownBy } from "../backend/background/causeMessage";
 import type { BackgroundContext } from "../backend/background/context";

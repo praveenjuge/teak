@@ -3,7 +3,7 @@ import {
   articlePlainText,
   articleTextObjectKey,
   countWords,
-} from "@teak/shared/article";
+} from "@teak/shared/text/article";
 import { PAGE_ARCHIVE_ROLE } from "@teak/shared/files/pageArchive";
 import {
   filesCardKeyPrefix,
@@ -13,7 +13,7 @@ import {
   stageCompleted,
   stageFailed,
   stagePending,
-} from "@teak/shared/processingStatus";
+} from "@teak/shared/cards/processingStatus";
 import { codePointLength } from "@teak/shared/utils/codePoints";
 import { Effect } from "effect";
 import { sha256Hex } from "../../services/crypto";

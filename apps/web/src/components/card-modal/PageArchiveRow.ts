@@ -1,7 +1,7 @@
 import {
   type PageArchiveFailureReason,
   toPageArchiveFailureReason,
-} from "@teak/shared/pageArchive";
+} from "@teak/shared/cards/pageArchive";
 import { formatBytes } from "@teak/shared/utils/formatBytes";
 import { Schema } from "effect";
 import * as Html from "effect/ui/html/Html";

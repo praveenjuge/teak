@@ -1,4 +1,4 @@
-import { SESSION_HINT_COOKIE } from "@teak/shared/sessionHint";
+import { SESSION_HINT_COOKIE } from "@teak/shared/account/sessionHint";
 
 const SIGNED_IN_ONLY = "data-signed-in-only";
 const SIGNED_OUT_ONLY = "data-signed-out-only";

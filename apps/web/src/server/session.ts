@@ -1,4 +1,4 @@
-import { SESSION_HINT_COOKIE } from "@teak/shared/sessionHint";
+import { SESSION_HINT_COOKIE } from "@teak/shared/account/sessionHint";
 import { Effect, Result } from "effect";
 import { Cookies } from "effect/http";
 import { serializeCookie } from "@/lib/cookie";

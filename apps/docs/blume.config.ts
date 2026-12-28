@@ -1,5 +1,5 @@
 import openApi from "@teak/api/openapi.json";
-import { resolveTeakDevApiUrl } from "@teak/shared/devUrls";
+import { resolveTeakDevApiUrl } from "@teak/shared/web/devUrls";
 import { defineConfig } from "blume";
 import { openapi } from "blume/reference";
 import { ORGANIZATION_LOGO, ORGANIZATION_SAME_AS } from "./lib/organization";

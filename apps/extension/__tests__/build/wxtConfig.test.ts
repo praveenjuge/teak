@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { extensionLocaleDir, SUPPORTED_LOCALES } from "@teak/i18n";
+import { extensionLocaleDir, SUPPORTED_LOCALES } from "@teak/shared/i18n";
 import config from "../../wxt.config";
 
 const NAME = "VITE_PUBLIC_API_URL";

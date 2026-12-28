@@ -1,4 +1,4 @@
-import { isCardHidden } from "@teak/shared/tags";
+import { isCardHidden } from "@teak/shared/cards/tags";
 import { Effect } from "effect";
 import type { ReadContext } from "../reads/context";
 import { cards, folderCards, folders } from "../vault/schema";

@@ -1,6 +1,6 @@
 import type { SearchMode } from "@teak/api/contract";
 import type { CardType } from "@teak/shared/constants";
-import { clampPublicApiLimit } from "@teak/shared/publicApiLimits";
+import { clampPublicApiLimit } from "@teak/shared/service/publicApiLimits";
 import {
   expressionFolderNames,
   expressionRevealTags,
@@ -13,7 +13,7 @@ import {
 } from "@teak/shared/search/qualifiers";
 import { savedAtOf } from "@teak/shared/search/sort";
 import { matchesVisualFilters } from "@teak/shared/search/visualFilters";
-import { isHiddenTagList, tagKey } from "@teak/shared/tags";
+import { isHiddenTagList, tagKey } from "@teak/shared/cards/tags";
 import { Effect } from "effect";
 import type { ReadError } from "../../reads/appApi";
 import type { ReadContext } from "../../reads/context";

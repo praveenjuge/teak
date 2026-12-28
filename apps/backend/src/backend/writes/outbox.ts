@@ -1,7 +1,7 @@
 import type {
   ServerEventCatalog,
   ServerEventName,
-} from "@teak/shared/analytics";
+} from "@teak/shared/telemetry/analytics";
 import { Effect } from "effect";
 import {
   cardProcessingInstanceId,

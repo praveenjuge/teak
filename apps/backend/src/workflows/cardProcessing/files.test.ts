@@ -1,4 +1,4 @@
-import { inferFileFormat } from "@teak/shared/fileFormats";
+import { inferFileFormat } from "@teak/shared/files/fileFormats";
 import { sha256Hex } from "@teak/shared/files/hash";
 import { filesCardKeyPrefix } from "@teak/shared/files/storage";
 import { describe, expect, it } from "@teak/shared/testing/effectTest";

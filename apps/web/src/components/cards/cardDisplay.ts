@@ -1,4 +1,4 @@
-import { inferFileFormat } from "@teak/shared/fileFormats";
+import { inferFileFormat } from "@teak/shared/files/fileFormats";
 import { hexToRgb } from "@teak/shared/utils/colorUtils";
 import { processingStage } from "@/lib/cardTypes";
 import { formatClockTime } from "@/lib/clockTime";

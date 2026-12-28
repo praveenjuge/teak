@@ -15,7 +15,7 @@ import {
 import {
   PUBLIC_API_DEFAULT_LIMIT,
   PUBLIC_API_MAX_LIMIT,
-} from "@teak/shared/publicApiLimits";
+} from "@teak/shared/service/publicApiLimits";
 import { SEARCH_MAX_VISUAL_FILTERS_PER_DIMENSION } from "@teak/shared/search/constants";
 import { SEARCH_MODES } from "@teak/shared/search/semantic";
 import { MAX_SHUFFLE_SEED } from "@teak/shared/search/shuffle";
@@ -25,12 +25,12 @@ import { Data, Result } from "effect";
 export {
   BULK_CARD_OPERATIONS,
   type BulkCardOperation,
-} from "@teak/shared/bulkItems";
+} from "@teak/shared/cards/bulkItems";
 export {
   PUBLIC_API_DEFAULT_LIMIT,
   PUBLIC_API_MAX_BULK_ITEMS,
   PUBLIC_API_MAX_LIMIT,
-} from "@teak/shared/publicApiLimits";
+} from "@teak/shared/service/publicApiLimits";
 export { SEARCH_MAX_VISUAL_FILTERS_PER_DIMENSION as MAX_VISUAL_FILTERS } from "@teak/shared/search/constants";
 export { SEARCH_MODES, type SearchMode } from "@teak/shared/search/semantic";
 export { MAX_SHUFFLE_SEED } from "@teak/shared/search/shuffle";

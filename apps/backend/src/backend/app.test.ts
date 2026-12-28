@@ -1,4 +1,4 @@
-import { isAppVersionBelow } from "@teak/shared/appVersions";
+import { isAppVersionBelow } from "@teak/shared/service/appVersions";
 import { describe, expect, it } from "@teak/shared/testing/effectTest";
 import { Effect } from "effect";
 import { FilesOpError } from "../protocol";

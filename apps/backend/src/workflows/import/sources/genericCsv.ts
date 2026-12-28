@@ -1,4 +1,4 @@
-import { IMPORT_FAILURE } from "@teak/shared/importSources";
+import { IMPORT_FAILURE } from "@teak/shared/files/importSources";
 import { Result } from "effect";
 import type { ParsedBookmarkItem } from "./bookmarks";
 import { type CsvRowProblem, detectCsvDelimiter, parseCsvRecords } from "./csv";

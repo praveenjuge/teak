@@ -1,5 +1,5 @@
 {
-  "$comment": "validateUploadFile rows (packages/shared/fileFormats.ts): the format and type a file is kept under for the type its system gave it, or null when it's refused. The odd types are what Android, Linux and macOS call these files.",
+  "$comment": "validateUploadFile rows (packages/shared/files/fileFormats.ts): the format and type a file is kept under for the type its system gave it, or null when it's refused. The odd types are what Android, Linux and macOS call these files.",
   "rows": [
     {
       "fileName": "design.fig",

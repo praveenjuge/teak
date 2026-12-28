@@ -1,7 +1,7 @@
 import type { CardType } from "@teak/shared/constants";
 import { fuseRankings } from "@teak/shared/search/semantic";
 import { tokenizeSearchInput } from "@teak/shared/search/tokenization";
-import { isCardHidden, isHiddenTagList, tagKey } from "@teak/shared/tags";
+import { isCardHidden, isHiddenTagList, tagKey } from "@teak/shared/cards/tags";
 import { Effect } from "effect";
 import type { ReadContext } from "../../reads/context";
 import type { V1Error } from "../../reads/v1/envelope";

@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import { readResponseTextWithinLimit } from "@teak/api/boundedResponse";
-import { workosResourcesFor } from "@teak/shared/workosResources";
+import { workosResourcesFor } from "@teak/shared/account/workosResources";
 import { Cause, Effect } from "effect";
 import { type AuthDiscovery, validateOAuthUrl } from "teak-sdk";
 import { apiFetch, requestWeb } from "./api";

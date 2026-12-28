@@ -1,5 +1,5 @@
-import { PUBLIC_API_MAX_LIMIT } from "@teak/shared/publicApiLimits";
-import { REVISIT_DECK_SIZE } from "@teak/shared/revisit";
+import { PUBLIC_API_MAX_LIMIT } from "@teak/shared/service/publicApiLimits";
+import { REVISIT_DECK_SIZE } from "@teak/shared/cards/revisit";
 import { CARD_LIST_SORTS } from "@teak/shared/search/sort";
 import { Schema } from "effect";
 import { PUBLIC_API_CARD_TYPES, SEARCH_MODES } from "../contract";

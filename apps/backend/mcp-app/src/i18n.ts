@@ -1,12 +1,12 @@
-import { makeTranslator } from "@teak/i18n/format";
+import { makeTranslator } from "@teak/shared/i18n/format";
 import {
   DEFAULT_LOCALE,
   isSupportedLocale,
   type Locale,
   SUPPORTED_LOCALES,
-} from "@teak/i18n/locales";
+} from "@teak/shared/i18n/locales";
 import * as Schema from "effect/Schema";
-import type en from "../../../../packages/i18n/messages/en.json";
+import type en from "../../../../packages/shared/i18n/messages/en.json";
 
 export type AppMessages = Pick<typeof en, "mcpApp"> & {
   cards: Pick<(typeof en)["cards"], "types">;

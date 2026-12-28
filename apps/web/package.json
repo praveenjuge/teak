@@ -19,7 +19,6 @@
     "@effect/platform-browser": "catalog:",
     "@effect/platform-cloudflare": "catalog:",
     "@teak/api": "workspace:*",
-    "@teak/i18n": "workspace:*",
     "@teak/shared": "workspace:*",
     "@tiptap/core": "3.35.2",
     "@tiptap/extension-bubble-menu": "3.35.2",

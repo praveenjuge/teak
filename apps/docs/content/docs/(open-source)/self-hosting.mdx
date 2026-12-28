@@ -158,7 +158,7 @@ Copy `apps/backend/self-host/example.env` to `self-host/.env` and fill it in; ea
 
 **Upgrading from `teak-core-worker` and `teak-app`.** The Workers used to be called `teak-core-worker` and `teak-app`. Before you deploy this version, rename yours in the Cloudflare dashboard (the Worker's **Settings → General → Name**) to `teak-backend` and `teak-frontend`. A rename keeps the vaults, queues, Workflows, containers and domains. Deploying without it creates new, empty Workers next to the old ones. Email Routing rules name their Worker and don't follow a rename, so if you use Save by email, point its rule at `teak-backend` afterwards.
 
-`triggers.crons` must be the one 15-minute trigger (`BACKEND_TICK` in `packages/shared/cronSchedules.ts`, tested): it runs the timed jobs due at each tick. The `teak-api-sweeps` queue older versions used can be deleted.
+`triggers.crons` must be the one 15-minute trigger (`BACKEND_TICK` in `packages/shared/service/cronSchedules.ts`, tested): it runs the timed jobs due at each tick. The `teak-api-sweeps` queue older versions used can be deleted.
 
 Put the secrets `self-host/wrangler.jsonc` lists under `secrets.required` in `self-host/.env.secrets`, and run the first deploy with `bun run deploy:self-host -- --with-secrets`. Generate `FILES_SIGNING_SECRET` with `openssl rand -hex 32`, copy `WORKOS_API_KEY` from WorkOS, and delete the file after the deploy. To change one, run `bunx wrangler secret put <NAME> --config self-host/wrangler.jsonc` from `apps/backend`.
 

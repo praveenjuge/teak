@@ -1,4 +1,4 @@
-import { parseCardLinkIds } from "@teak/shared/cardLinks";
+import { parseCardLinkIds } from "@teak/shared/cards/cardLinks";
 import { Effect, Option } from "effect";
 import * as Atom from "effect/reactivity/Atom";
 import * as UiAtom from "effect/ui/UiAtom";

@@ -1,6 +1,6 @@
 import "@/styles/typeset.css";
-import { captureEvent } from "@teak/shared/analytics";
-import { articleWordsBucket } from "@teak/shared/article";
+import { captureEvent } from "@teak/shared/telemetry/analytics";
+import { articleWordsBucket } from "@teak/shared/text/article";
 import {
   HIGHLIGHT_NOTE_COUNTER_FROM,
   highlightLength,

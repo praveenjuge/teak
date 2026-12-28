@@ -1,10 +1,10 @@
 import { PAGE_ARCHIVE_ROLE } from "@teak/shared/files/pageArchive";
-import type { PageArchiveFailureReason } from "@teak/shared/pageArchive";
+import type { PageArchiveFailureReason } from "@teak/shared/cards/pageArchive";
 import {
   stageCompleted,
   stageFailed,
   stageInProgress,
-} from "@teak/shared/processingStatus";
+} from "@teak/shared/cards/processingStatus";
 import { Effect } from "effect";
 import { formatDate } from "../../linkCategory/providers/common";
 import { formatVideoLength } from "../../linkCategory/providers/youtube";

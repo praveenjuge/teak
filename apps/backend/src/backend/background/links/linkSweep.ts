@@ -1,4 +1,4 @@
-import { pageArchiveSkipReason } from "@teak/shared/pageArchive";
+import { pageArchiveSkipReason } from "@teak/shared/cards/pageArchive";
 import { sanitizeExternalUrl } from "@teak/shared/utils/safeUrl";
 import { Effect, Random } from "effect";
 import type { Doc } from "../../documents/model";

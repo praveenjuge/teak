@@ -2,7 +2,7 @@ import {
   FILES_IMAGE_PATH,
   FILES_IMAGE_SOURCE_PATH,
 } from "@teak/shared/files/images";
-import { FILES_PREPARED_PATH } from "@teak/shared/preparedText";
+import { FILES_PREPARED_PATH } from "@teak/shared/text/preparedText";
 import { Effect } from "effect";
 import { isLocalDevWorker } from "../backend/devSeed/packs";
 import { fromPromise } from "../boundary/entry";

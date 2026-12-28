@@ -3,12 +3,14 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 // The backend used to be called the Core Worker, in `apps/core-worker`, and
-// the end-to-end suite lived in `packages/tests`. Those names stay only where
+// the end-to-end suite lived in `packages/tests`. The translations lived in
+// `packages/i18n` before `packages/shared/i18n`. Those names stay only where
 // they are history, or where Cloudflare or a self-hosted Teak still uses them.
 
 const ROOT = join(import.meta.dir, "../..");
 const SELF = "scripts/repo/old-names.test.ts";
-const OLD_NAME = /core[-_ ]?worker|packages\/tests|@teak\/tests/i;
+const OLD_NAME =
+  /core[-_ ]?worker|packages\/(?:tests|i18n)|@teak\/(?:tests|i18n)/i;
 
 /** Lines that may keep an old name, by file. */
 const KEPT: Record<string, RegExp> = {
@@ -51,7 +53,7 @@ test("the old names stay only where they are kept on purpose", () => {
     "grep",
     "--untracked",
     "-lIiE",
-    "core[-_ ]?worker|packages/tests|@teak/tests",
+    "core[-_ ]?worker|packages/(tests|i18n)|@teak/(tests|i18n)",
   ]).filter((path) => path !== SELF);
   const found = files.flatMap((path) =>
     readFileSync(join(ROOT, path), "utf8")

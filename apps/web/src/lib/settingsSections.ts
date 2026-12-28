@@ -1,7 +1,10 @@
-import { SETTINGS_PATHS, type SettingsSectionId } from "@teak/shared/webRoutes";
+import {
+  SETTINGS_PATHS,
+  type SettingsSectionId,
+} from "@teak/shared/web/webRoutes";
 import { trimTrailingSlashes } from "./routePath";
 
-export type { SettingsSectionId } from "@teak/shared/webRoutes";
+export type { SettingsSectionId } from "@teak/shared/web/webRoutes";
 
 export interface SettingsSection {
   href: string;

@@ -24,7 +24,7 @@ import {
 import {
   LINK_CATEGORIES,
   type LinkCategory,
-} from "@teak/shared/linkCategories";
+} from "@teak/shared/cards/linkCategories";
 import { Effect, Option, Schema } from "effect";
 import { imageForAi } from "../images/imageMetadata";
 import type { CoreEnv as Env } from "../index";

@@ -1,4 +1,4 @@
-import type { PagePatterns } from "@teak/shared/pagePatterns";
+import type { PagePatterns } from "@teak/shared/service/pagePatterns";
 import type { InlineLabels } from "../lib/inlineLabels";
 import type { Platform } from "./social";
 

@@ -1,6 +1,6 @@
 import { CARD_LIST_INCLUDES } from "@teak/api/contract";
 import type { RevisitDeckRequest } from "@teak/api/schemas/cardHelpers";
-import { REVISIT_DECK_SIZE } from "@teak/shared/revisit";
+import { REVISIT_DECK_SIZE } from "@teak/shared/cards/revisit";
 import { SEARCH_MAX_PAGE_SIZE } from "@teak/shared/search/constants";
 import { Effect } from "effect";
 import { v1Json } from "../../reads/v1/envelope";

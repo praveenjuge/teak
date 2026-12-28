@@ -1,4 +1,4 @@
-import type { TeakTranslator } from "@teak/i18n";
+import type { TeakTranslator } from "@teak/shared/i18n";
 import { formatBytes } from "@teak/shared/utils/formatBytes";
 import { urlHostForDisplay } from "@teak/shared/utils/urlHost";
 import { US_ENGLISH_LOCALE } from "../../lib/englishTranslators";

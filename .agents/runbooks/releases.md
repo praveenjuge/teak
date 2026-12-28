@@ -227,7 +227,7 @@ Done by hand; the slug is `teak` (`https://addons.mozilla.org/firefox/addon/teak
 
 #### AMO reviewer notes
 
-> Teak is a monorepo. The sources zip holds the root manifests, `bun.lock`, the extension (`apps/extension`) and the workspace packages it imports (`packages/shared`, `packages/i18n`, `packages/sdk`).
+> Teak is a monorepo. The sources zip holds the root manifests, `bun.lock`, the extension (`apps/extension`) and the workspace packages it imports (`packages/shared`, `packages/sdk`).
 >
 > To build: install the Bun and Node versions pinned in the root `package.json` (`packageManager` and `engines.node`), then from the zip's root run
 > `bun install --frozen-lockfile`, then

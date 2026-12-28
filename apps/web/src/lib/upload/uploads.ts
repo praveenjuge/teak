@@ -3,9 +3,9 @@ import {
   MAX_FILES_PER_UPLOAD,
   type UploadMultipleFilesResultItem,
 } from "@teak/shared";
-import { captureEvent } from "@teak/shared/analytics";
-import { captureClientException } from "@teak/shared/clientTelemetry";
-import { inferFileFormat } from "@teak/shared/fileFormats";
+import { captureEvent } from "@teak/shared/telemetry/analytics";
+import { captureClientException } from "@teak/shared/telemetry/clientTelemetry";
+import { inferFileFormat } from "@teak/shared/files/fileFormats";
 import { Effect, Stream } from "effect";
 import * as Atom from "effect/reactivity/Atom";
 import * as AtomRegistry from "effect/reactivity/AtomRegistry";

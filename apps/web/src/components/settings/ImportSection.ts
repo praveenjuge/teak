@@ -1,4 +1,4 @@
-import type { englishMessages, TeakTranslator } from "@teak/i18n";
+import type { englishMessages, TeakTranslator } from "@teak/shared/i18n";
 import {
   IMPORT_FAILURE,
   IMPORT_MODES,
@@ -7,7 +7,7 @@ import {
   type ImportMode,
   importFileMatches,
   importMaxBytes,
-} from "@teak/shared/importSources";
+} from "@teak/shared/files/importSources";
 import { formatBytes } from "@teak/shared/utils/formatBytes";
 import { Layer, Schema } from "effect";
 import * as AsyncResult from "effect/reactivity/AsyncResult";

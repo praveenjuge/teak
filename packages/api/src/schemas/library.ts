@@ -1,4 +1,7 @@
-import { FOLDER_COLORS, MAX_FOLDERS_PER_CARD } from "@teak/shared/folders";
+import {
+  FOLDER_COLORS,
+  MAX_FOLDERS_PER_CARD,
+} from "@teak/shared/cards/folders";
 import {
   HIGHLIGHT_SOURCES,
   highlightLength,
@@ -7,7 +10,10 @@ import {
   NOTE_TOO_LONG_MESSAGE,
   QUOTE_TOO_LONG_MESSAGE,
 } from "@teak/shared/highlights/constants";
-import { RECENT_TAG_LIMIT, TAG_OPERATION_COUNT_LIMIT } from "@teak/shared/tags";
+import {
+  RECENT_TAG_LIMIT,
+  TAG_OPERATION_COUNT_LIMIT,
+} from "@teak/shared/cards/tags";
 import { groupedDigits } from "@teak/shared/utils/groupedDigits";
 import { Schema } from "effect";
 import { intersect, isProcessing } from "../schema";

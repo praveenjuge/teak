@@ -1,5 +1,5 @@
 {
-  "$comment": "Card link rows for packages/shared/cardLinks.ts and its ports: Apple's CardLinks, Android's CardLinks and Raycast's generated copy.",
+  "$comment": "Card link rows for packages/shared/cards/cardLinks.ts and its ports: Apple's CardLinks, Android's CardLinks and Raycast's generated copy.",
   "parseIds": [
     {
       "name": "one link",

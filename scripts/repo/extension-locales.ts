@@ -1,14 +1,14 @@
 // Builds the browser extension's manifest strings
 // (apps/extension/public/_locales/<locale>/messages.json) from the
-// `extension.manifest` messages in packages/i18n, as apps/apple/scripts/i18n.ts
+// `extension.manifest` messages in packages/shared/i18n, as apps/apple/scripts/i18n.ts
 // does for the Safari extension. scripts/repo/generated-copies.ts writes them.
 import { join } from "node:path";
 import { Data, Effect } from "effect";
-import { flattenCatalog } from "../../packages/i18n/src/catalog";
+import { flattenCatalog } from "../../packages/shared/i18n/catalog";
 import {
   extensionLocaleDir,
   SUPPORTED_LOCALES,
-} from "../../packages/i18n/src/locales";
+} from "../../packages/shared/i18n/locales";
 import { readJsonc } from "./files.ts";
 
 const ROOT = join(import.meta.dir, "../..");
@@ -57,7 +57,7 @@ export const renderExtensionLocales = Effect.fn("renderExtensionLocales")(
     for (const locale of SUPPORTED_LOCALES) {
       const catalog = flattenCatalog(
         (yield* readJsonc(
-          join(ROOT, `packages/i18n/messages/${locale}.json`)
+          join(ROOT, `packages/shared/i18n/messages/${locale}.json`)
         )) as Parameters<typeof flattenCatalog>[0]
       );
       const messages: Record<string, { description: string; message: string }> =

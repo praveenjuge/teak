@@ -1,7 +1,7 @@
 import Foundation
 import os
 
-/// The word lists and file types the backend serves (`clientLists` in `packages/shared/clientLists.ts`), so
+/// The word lists and file types the backend serves (`clientLists` in `packages/shared/service/clientLists.ts`), so
 /// changing one needs a deploy and no App Store release. The copy built into the app stands in until one has
 /// been read, and whenever what was served can't be. Android's `ServedLists` is the same port.
 public struct ServedLists: Decodable, Sendable {

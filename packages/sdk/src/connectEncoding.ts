@@ -1,4 +1,4 @@
-import { workosResourcesFor } from "@teak/shared/workosResources";
+import { workosResourcesFor } from "@teak/shared/account/workosResources";
 import type { AuthDiscovery } from "./authDiscovery";
 
 /** Base64url without padding, as PKCE and OAuth state use it. */

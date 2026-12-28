@@ -18,7 +18,7 @@ const schemaEntry = resolve(sourceRoot, "schema.ts");
  * An entry of the declarations only. Bun leaves an import of `@teak/shared` in
  * a declaration as it is written unless a file of that package is an entry.
  */
-const sharedEntry = resolve(packagesRoot, "shared/fileKinds.ts");
+const sharedEntry = resolve(packagesRoot, "shared/files/fileKinds.ts");
 const output = resolve(here, "dist");
 const typesOutput = resolve(output, "types");
 

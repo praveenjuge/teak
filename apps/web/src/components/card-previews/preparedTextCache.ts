@@ -1,10 +1,10 @@
-import type { FileFormat } from "@teak/shared/fileFormats";
+import type { FileFormat } from "@teak/shared/files/fileFormats";
 import {
   type PreparedText,
   type PreparedView,
   preparedFileView,
   preparedTextUrl,
-} from "@teak/shared/preparedText";
+} from "@teak/shared/text/preparedText";
 import { type Cause, Effect, Fiber } from "effect";
 
 /**

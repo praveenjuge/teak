@@ -1,4 +1,7 @@
-import type { SignupMethod, SignupPlatform } from "@teak/shared/analytics";
+import type {
+  SignupMethod,
+  SignupPlatform,
+} from "@teak/shared/telemetry/analytics";
 import { Effect } from "effect";
 import { readSetting, settings } from "../../services/config";
 import type { NewAccount } from "../auth/bootstrap";

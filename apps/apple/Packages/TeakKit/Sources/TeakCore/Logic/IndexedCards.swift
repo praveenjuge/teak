@@ -30,7 +30,7 @@ public struct IndexedCard: Hashable, Sendable {
         createdAt = summary.createdAt
     }
 
-    /// A card read whole, with the title Teak gives it (`cardDisplayTitle` in `packages/shared/cardTitle.ts`).
+    /// A card read whole, with the title Teak gives it (`cardDisplayTitle` in `packages/shared/cards/cardTitle.ts`).
     public init?(_ card: Card, includeArchived: Bool = false) {
         guard !card.deleted, includeArchived || !card.archived, !HiddenTags.isHiddenTagList(card.tags) else { return nil }
         let text = card.type == .audio ? card.aiTranscript : CardLinks.tokensToText(card.content)

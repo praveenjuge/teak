@@ -1,6 +1,9 @@
 import { afterEach, beforeEach, describe, expect, mock } from "bun:test";
-import { configureAnalytics, resetAnalytics } from "@teak/shared/analytics";
-import { configureClientTelemetry } from "@teak/shared/clientTelemetry";
+import {
+  configureAnalytics,
+  resetAnalytics,
+} from "@teak/shared/telemetry/analytics";
+import { configureClientTelemetry } from "@teak/shared/telemetry/clientTelemetry";
 import {
   CARD_ERROR_CODES,
   CARD_ERROR_MESSAGES,

@@ -1,4 +1,4 @@
-import type { englishMessages, TeakTranslator } from "@teak/i18n";
+import type { englishMessages, TeakTranslator } from "@teak/shared/i18n";
 import type { ShortcutRow } from "@/lib/keyboardShortcuts";
 
 type ShortcutsTranslator = TeakTranslator<"modals.shortcuts">;

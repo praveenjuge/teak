@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { MAX_IMPORT_CARDS } from "@teak/shared/files/limits";
-import { importMaxBytes } from "@teak/shared/importSources";
+import { importMaxBytes } from "@teak/shared/files/importSources";
 import { Result } from "effect";
 import { validateImportCard } from "../validate";
 import type { ParsedBookmarkItem } from "./bookmarks";

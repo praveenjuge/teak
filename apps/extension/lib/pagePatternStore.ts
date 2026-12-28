@@ -1,5 +1,8 @@
-import { CLIENT_LISTS_PATH } from "@teak/shared/clientListsPath";
-import { type PagePatterns, readPagePatterns } from "@teak/shared/pagePatterns";
+import { CLIENT_LISTS_PATH } from "@teak/shared/service/clientListsPath";
+import {
+  type PagePatterns,
+  readPagePatterns,
+} from "@teak/shared/service/pagePatterns";
 import {
   Clock,
   Context,

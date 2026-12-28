@@ -1,4 +1,4 @@
-import { cardAppUrl } from "@teak/shared/webRoutes";
+import { cardAppUrl } from "@teak/shared/web/webRoutes";
 import {
   type BackgroundContext,
   backgroundContext,

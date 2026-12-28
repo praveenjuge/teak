@@ -1,15 +1,15 @@
-import { articleSkipReason } from "@teak/shared/article";
+import { articleSkipReason } from "@teak/shared/text/article";
 import {
   CARD_RUN_STAGES,
   type CardProcessingParams,
 } from "@teak/shared/files/cardProcessing";
-import { pageArchiveSkipReason } from "@teak/shared/pageArchive";
+import { pageArchiveSkipReason } from "@teak/shared/cards/pageArchive";
 import {
   FILE_UNREADABLE,
   isFileUnreadable,
   mergeProcessingStages,
   stagePending,
-} from "@teak/shared/processingStatus";
+} from "@teak/shared/cards/processingStatus";
 import { Effect } from "effect";
 import {
   type DispatchRow,

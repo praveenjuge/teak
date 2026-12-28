@@ -1,6 +1,6 @@
 import { spyOn } from "bun:test";
 import { createHmac } from "node:crypto";
-import { POLAR_PLAN_IDS } from "@teak/shared/polarPlans";
+import { POLAR_PLAN_IDS } from "@teak/shared/account/polarPlans";
 import {
   beforeEach,
   describe,

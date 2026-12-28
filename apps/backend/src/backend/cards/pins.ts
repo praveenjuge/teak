@@ -2,8 +2,8 @@ import {
   MAX_PINNED_CARDS,
   PIN_ERROR_CODES,
   PIN_ERROR_MESSAGES,
-} from "@teak/shared/pins";
-import { isCardHidden } from "@teak/shared/tags";
+} from "@teak/shared/cards/pins";
+import { isCardHidden } from "@teak/shared/cards/tags";
 import { Effect } from "effect";
 import type { Doc } from "../documents/model";
 import type { ReadError } from "../reads/appApi";

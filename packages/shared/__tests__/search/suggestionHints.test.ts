@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { flattenCatalog } from "../../../i18n/src/catalog";
-import { SHARED_WEB_NAMESPACES } from "../../../i18n/src/native";
+import { flattenCatalog } from "../../i18n/catalog";
+import { SHARED_WEB_NAMESPACES } from "../../i18n/native";
 import { SEARCH_QUALIFIER_KEYS } from "../../search/qualifiers";
 import {
   SEARCH_EXCLUDE_HINTS,
@@ -23,9 +23,7 @@ const messageKeys = [
 ];
 
 const english = flattenCatalog(
-  await Bun.file(
-    new URL("../../../i18n/messages/en.json", import.meta.url)
-  ).json()
+  await Bun.file(new URL("../../i18n/messages/en.json", import.meta.url)).json()
 );
 describe("search suggestion hints", () => {
   test("every label is an English message the native apps can read", () => {

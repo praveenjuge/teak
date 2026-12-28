@@ -1,4 +1,4 @@
-import { isFileUnreadable } from "@teak/shared/processingStatus";
+import { isFileUnreadable } from "@teak/shared/cards/processingStatus";
 import { Schema } from "effect";
 import * as Html from "effect/ui/html/Html";
 import * as UiSchema from "effect/ui/UiSchema";

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { prepareMarkdown } from "@teak/shared/preparedMarkdown";
-import { withoutTitle } from "@teak/shared/preparedText";
+import { prepareMarkdown } from "@teak/shared/text/preparedMarkdown";
+import { withoutTitle } from "@teak/shared/text/preparedText";
 import { drawMarkdown, type MarkdownRenderOptions } from "../PreparedMarkdown";
 import { markupOf } from "./markup";
 

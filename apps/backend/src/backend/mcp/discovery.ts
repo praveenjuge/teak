@@ -5,10 +5,10 @@ import {
   publicApiEndpointLabel,
   TEAK_OAUTH_CLIENTS_PATH,
 } from "@teak/api/contract";
-import { CLIENT_LISTS_PATH } from "@teak/shared/clientListsPath";
-import { isLocalDevelopmentHostname } from "@teak/shared/localHosts";
-import { OAUTH_SURFACES } from "@teak/shared/oauthSurfaces";
-import { PUBLIC_API_CORS_HEADERS } from "@teak/shared/publicApiHeaders";
+import { CLIENT_LISTS_PATH } from "@teak/shared/service/clientListsPath";
+import { isLocalDevelopmentHostname } from "@teak/shared/web/localHosts";
+import { OAUTH_SURFACES } from "@teak/shared/account/oauthSurfaces";
+import { PUBLIC_API_CORS_HEADERS } from "@teak/shared/service/publicApiHeaders";
 import { Data, Effect, Result } from "effect";
 import { type RouteHandler, route } from "../../boundary/router";
 import { uuidUnsafe } from "../../services/crypto";
@@ -299,7 +299,7 @@ export const discoveryRoutes = () => [
   ),
 
   // The lists the apps and the extension read instead of waiting for a store
-  // release (`@teak/shared/clientLists`).
+  // release (`@teak/shared/service/clientLists`).
   route("OPTIONS", CLIENT_LISTS_PATH, preflight(v1Preflight)),
   route("GET", CLIENT_LISTS_PATH, () =>
     Effect.map(clientListsDocument, ({ body, etag }) =>

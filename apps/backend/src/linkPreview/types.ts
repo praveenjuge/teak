@@ -1,4 +1,4 @@
-import type { LinkCategory } from "@teak/shared/linkCategories";
+import type { LinkCategory } from "@teak/shared/cards/linkCategories";
 import type { FilesScrapeSelectorResult } from "../protocol";
 
 export interface ScrapeResponse {

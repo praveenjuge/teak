@@ -3,7 +3,7 @@ import {
   type PagePattern,
   type PagePatterns,
   readPagePatterns,
-} from "@teak/shared/pagePatterns";
+} from "@teak/shared/service/pagePatterns";
 import {
   BookmarkCheck,
   Check,

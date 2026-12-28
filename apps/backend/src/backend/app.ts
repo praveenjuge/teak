@@ -1,4 +1,4 @@
-import { CLIENT_LISTS_PATH } from "@teak/shared/clientListsPath";
+import { CLIENT_LISTS_PATH } from "@teak/shared/service/clientListsPath";
 import { Effect } from "effect";
 import { fromPromise, runEntryPoint } from "../boundary/entry";
 import { makeRouter, route } from "../boundary/router";

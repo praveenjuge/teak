@@ -6,7 +6,7 @@ import {
   normalizeTagList,
   tagKey,
   typedTagName,
-} from "@teak/shared/tags";
+} from "@teak/shared/cards/tags";
 
 /**
  * Every tag edit in the web app goes through here. A typed tag is trimmed,

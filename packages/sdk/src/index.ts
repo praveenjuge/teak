@@ -30,19 +30,19 @@ export {
   parseCardLinkIds,
   /** Rewrites each `[[Title|teak:id]]` outside code; tokens in code stay. */
   replaceCardLinkTokens,
-} from "@teak/shared/cardLinks";
+} from "@teak/shared/cards/cardLinks";
 export type { CardType } from "@teak/shared/constants";
 export {
   /** What a link's done state is called by its category: read, watched, done. */
   doneActionLabel,
   type LinkDoneVerb,
-} from "@teak/shared/linkCategories";
+} from "@teak/shared/cards/linkCategories";
 export {
   /** Tags that keep a card out of lists until a search names one. */
   HIDDEN_TAG_KEYS,
   /** How long a tag change may go without progress before Teak gives up on it. */
   TAG_OPERATION_STALL_MS,
-} from "@teak/shared/tags";
+} from "@teak/shared/cards/tags";
 export { formatBytes } from "@teak/shared/utils/formatBytes";
 export {
   type AuthDiscovery,

@@ -4,7 +4,7 @@ import {
   mergeProcessingStages,
   type ProcessingStatus,
   stageInProgress,
-} from "@teak/shared/processingStatus";
+} from "@teak/shared/cards/processingStatus";
 import { Effect } from "effect";
 import { type CardPatch, patchCard } from "../../../backend/cards/cardWrites";
 import type { Doc } from "../../../backend/documents/model";

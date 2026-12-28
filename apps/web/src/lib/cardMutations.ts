@@ -1,7 +1,7 @@
 import type { V1Input, V1Result } from "@teak/api/operations";
 import type { SyncEvent } from "@teak/api/sync";
 import type { CardType } from "@teak/shared/constants";
-import { MAX_PINNED_CARDS } from "@teak/shared/pins";
+import { MAX_PINNED_CARDS } from "@teak/shared/cards/pins";
 import { Effect } from "effect";
 import { isOptimisticCard } from "@/components/cards/types";
 import { sendV1Write, v1Mutation, v1Write } from "@/lib/appQueries";

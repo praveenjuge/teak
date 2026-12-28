@@ -4,8 +4,8 @@ import {
   MAX_FILE_SIZE,
   mimeTypeForFileName,
   mimeTypeForFormat,
-} from "@teak/shared/fileFormats";
-import { TAG_OPERATION_STALL_MS } from "@teak/shared/tags";
+} from "@teak/shared/files/fileFormats";
+import { TAG_OPERATION_STALL_MS } from "@teak/shared/cards/tags";
 import { Effect, Option, Stream } from "effect";
 import { isObject, TeakApiError } from "./errors";
 import type {

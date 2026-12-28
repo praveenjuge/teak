@@ -1,5 +1,8 @@
-import { inferFileFormat } from "@teak/shared/fileFormats";
-import { stageCompleted, stageFailed } from "@teak/shared/processingStatus";
+import { inferFileFormat } from "@teak/shared/files/fileFormats";
+import {
+  stageCompleted,
+  stageFailed,
+} from "@teak/shared/cards/processingStatus";
 import { Clock, Effect } from "effect";
 import { errorMessage } from "../../errors";
 import type { FilesOp, FilesOpParams, FilesOpResult } from "../../ops";

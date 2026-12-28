@@ -1,5 +1,5 @@
 import type { CardType } from "@teak/shared/constants";
-import { isCardHidden } from "@teak/shared/tags";
+import { isCardHidden } from "@teak/shared/cards/tags";
 import { cards, folderCards } from "../vault/schema";
 import {
   and,

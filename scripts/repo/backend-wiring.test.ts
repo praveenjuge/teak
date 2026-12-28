@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { BACKEND_TICK } from "@teak/shared/cronSchedules";
+import { BACKEND_TICK } from "@teak/shared/service/cronSchedules";
 
 // Checks that the backend's own definitions match files in other workspaces:
 // the backend's Wrangler configs. They live here,

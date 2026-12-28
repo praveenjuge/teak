@@ -1,6 +1,6 @@
 import { CARD_LIST_INCLUDES, type CardListInclude } from "@teak/api/contract";
 import type { LibrarySearch } from "@teak/api/schemas/cardHelpers";
-import { cardTileText } from "@teak/shared/cardTileText";
+import { cardTileText } from "@teak/shared/cards/cardTileText";
 import { parseSearchQuery } from "@teak/shared/search/qualifiers";
 import { Clock, Effect, Option } from "effect";
 import type { V1Reads } from "../../reads/v1/envelope";

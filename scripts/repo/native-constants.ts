@@ -8,13 +8,13 @@
 import {
   BULK_CARD_ACTIONS,
   MAX_BULK_CARD_IDS,
-} from "@teak/shared/bulkCardActions";
+} from "@teak/shared/cards/bulkCardActions";
 import {
   CARD_LINK_PATTERN,
   CARD_LINK_TITLE_MAX_LENGTH,
   MAX_CARD_LINKS,
-} from "@teak/shared/cardLinks";
-import { appLists } from "@teak/shared/clientLists";
+} from "@teak/shared/cards/cardLinks";
+import { appLists } from "@teak/shared/service/clientLists";
 import {
   CARD_ERROR_MESSAGES,
   COLOR_HUE_BUCKETS,
@@ -27,11 +27,14 @@ import {
   VISUAL_STYLE_LABELS,
   VISUAL_STYLE_TAXONOMY,
 } from "@teak/shared/constants";
-import { MAX_FILE_NAME_LENGTH, MAX_FILE_SIZE } from "@teak/shared/fileFormats";
-import { FOLDER_ERROR_MESSAGES } from "@teak/shared/folders";
-import { ACTIONABLE_LINK_CATEGORIES } from "@teak/shared/linkCategories";
-import { MARKDOWN_CONTENT_MAX_BYTES } from "@teak/shared/markdown";
-import { MAX_PINNED_CARDS } from "@teak/shared/pins";
+import {
+  MAX_FILE_NAME_LENGTH,
+  MAX_FILE_SIZE,
+} from "@teak/shared/files/fileFormats";
+import { FOLDER_ERROR_MESSAGES } from "@teak/shared/cards/folders";
+import { ACTIONABLE_LINK_CATEGORIES } from "@teak/shared/cards/linkCategories";
+import { MARKDOWN_CONTENT_MAX_BYTES } from "@teak/shared/text/markdown";
+import { MAX_PINNED_CARDS } from "@teak/shared/cards/pins";
 import { SEARCH_TOKEN_TRIM_CHARACTERS } from "@teak/shared/search/constants";
 import { SEARCH_QUALIFIER_KEYS } from "@teak/shared/search/qualifiers";
 import {
@@ -47,11 +50,11 @@ import {
   MAX_TAG_KEY_LENGTH,
   MAX_TAG_NAME_LENGTH,
   TAG_ERROR_MESSAGES,
-} from "@teak/shared/tags";
+} from "@teak/shared/cards/tags";
 import {
   LOCALE_NAMES,
   SUPPORTED_LOCALES,
-} from "../../packages/i18n/src/locales";
+} from "../../packages/shared/i18n/locales";
 import { VECTOR_QUERY_MAX_CHARS } from "../../packages/shared/files/embeddings";
 
 export const COLOR_HUE_SWATCHES: Record<ColorHueBucket, string> = {

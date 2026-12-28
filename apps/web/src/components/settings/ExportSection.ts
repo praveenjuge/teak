@@ -1,7 +1,7 @@
 import type { V1Result } from "@teak/api/operations";
-import { captureEvent } from "@teak/shared/analytics";
-import { captureClientException } from "@teak/shared/clientTelemetry";
-import { normalizeErrorClass } from "@teak/shared/telemetry";
+import { captureEvent } from "@teak/shared/telemetry/analytics";
+import { captureClientException } from "@teak/shared/telemetry/clientTelemetry";
+import { normalizeErrorClass } from "@teak/shared/telemetry/telemetry";
 import { formatBytes } from "@teak/shared/utils/formatBytes";
 import { Data, Effect, Layer, Schema } from "effect";
 import * as Command from "effect/ui/Command";

@@ -2,7 +2,7 @@ import {
   type PartialMessages,
   PSEUDO_LOCALE,
   SUPPORTED_LOCALES,
-} from "@teak/i18n";
+} from "@teak/shared/i18n";
 import { Option, Predicate, Schema } from "effect";
 import type { Rendered } from "effect/ui/html/HtmlServer";
 import type { DehydratedEntry } from "@/lib/appStore/store";

@@ -1,4 +1,4 @@
-import { BACKEND_TICK } from "@teak/shared/cronSchedules";
+import { BACKEND_TICK } from "@teak/shared/service/cronSchedules";
 import { type Cause, Clock, Cron, Effect, Schedule, Schema } from "effect";
 import { failureOf } from "../../boundary/entry";
 import { sendCronEvents } from "../../coreBackground";
@@ -24,7 +24,7 @@ import {
 } from "./workosAuthFailures";
 
 // The Worker's timed jobs (`CRON_JOBS`). The one Cron Trigger ticks every
-// 15 minutes (`BACKEND_TICK` in @teak/shared/cronSchedules) and `runCrons`
+// 15 minutes (`BACKEND_TICK` in @teak/shared/service/cronSchedules) and `runCrons`
 // runs the jobs due at that tick. Work each account does for itself (the
 // tasks in `VAULT_SWEEP_SCHEDULE`) runs in its vault: a sweep calls every
 // account's vault with the tasks that are due (src/backend/background/vaultSweeps.ts)

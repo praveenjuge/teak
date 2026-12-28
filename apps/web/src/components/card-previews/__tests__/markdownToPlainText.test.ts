@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import {
   linkNoteText,
   markdownToPlainText,
-} from "@teak/shared/markdownPlainText";
+} from "@teak/shared/text/markdownPlainText";
 
 describe("markdownToPlainText", () => {
   test.each([

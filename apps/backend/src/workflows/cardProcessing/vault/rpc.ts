@@ -1,6 +1,6 @@
 import { RpcTarget } from "cloudflare:workers";
 import type { CardRunStage } from "@teak/shared/files/cardProcessing";
-import { stageCompleted } from "@teak/shared/processingStatus";
+import { stageCompleted } from "@teak/shared/cards/processingStatus";
 import { Effect } from "effect";
 import {
   guarded,

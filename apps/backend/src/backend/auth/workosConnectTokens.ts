@@ -2,7 +2,7 @@
 // with every claim Teak requires, so the backend's routes and its edge
 // (both in apps/backend) check them alike.
 
-import { isWorkosIssuer } from "@teak/shared/oauthUrl";
+import { isWorkosIssuer } from "@teak/shared/account/oauthUrl";
 import { Duration, Effect } from "effect";
 import type { JoseError, Jwt } from "effect/jose";
 import { nowInSeconds } from "../../protocol/signing";

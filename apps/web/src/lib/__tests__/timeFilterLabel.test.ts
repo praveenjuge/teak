@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { createTeakTranslator, withEnglishFallback } from "@teak/i18n";
-import de from "@teak/i18n/messages/de.json";
+import { createTeakTranslator, withEnglishFallback } from "@teak/shared/i18n";
+import de from "@teak/shared/i18n/messages/de.json";
 import { formatBytes } from "@teak/shared/utils/formatBytes";
 import { parseTimeSearchQuery } from "@teak/shared/utils/timeSearch";
 import { timeFilterLabel } from "../timeFilterLabel";

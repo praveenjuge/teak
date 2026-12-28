@@ -1,4 +1,4 @@
-import { stageFailed } from "@teak/shared/processingStatus";
+import { stageFailed } from "@teak/shared/cards/processingStatus";
 import { Clock, Effect } from "effect";
 import { errorMessage } from "../../errors";
 import { isSuperseded } from "../errors";

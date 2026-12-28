@@ -28,10 +28,9 @@ Teak is a monorepo of Bun workspaces. Every account lives on the [backend](/docs
 
 | Path | What it is |
 | --- | --- |
-| `packages/shared` | `@teak/shared`: TypeScript shared by the apps and Workers (constants, search, Markdown, the public API contract, the MCP catalog, and in `files/` the storage keys, upload limits, media types, processing stages and SSRF rules), and the workflow RPC contract |
-| `packages/api` | `@teak/api`: the `/v1` contract in Effect Schema, moving here from `packages/shared` (request bodies so far) |
+| `packages/shared` | `@teak/shared`: TypeScript shared by the apps and Workers, in [folders by subject](/docs/workspaces#shared-code-packagesshared), and the message catalogs in `i18n/` ([Translating](/docs/translating)) |
+| `packages/api` | `@teak/api`: the `/v1` contract in Effect Schema, and the MCP tools |
 | `packages/sdk` | `teak-sdk`, the public TypeScript client ([SDK](/docs/sdk)). The CLI and the browser extension build it from source; Raycast pins the published version |
-| `packages/i18n` | The message catalogs ([Translating](/docs/translating)) |
 
 The end-to-end suite is in `e2e` at the root ([Testing](/docs/testing#end-to-end-suite)).
 
@@ -53,7 +52,7 @@ Every write a run makes carries the card's processing revision. Editing a card b
 - **Files** live in a private R2 bucket. The backend mints signed URLs, checks them and streams the object. Every byte and AI call goes through the Worker.
 - **Media** runs in two Containers: a renderer (ffmpeg and poppler) and a link fetcher under the Worker's SSRF rules (`packages/shared/files/ssrf.ts`); the backend never fetches a user-supplied URL. Screenshots run on Browser Run.
 - **Search by meaning** uses Workers AI embeddings stored in Vectorize, one namespace per user, beside keyword search.
-- **Scheduled work** runs on Cron Triggers. Every schedule is in `packages/shared/cronSchedules.ts`; the backend's tasks run from one 15-minute trigger (`apps/backend/src/backend/background/sweeps.ts`).
+- **Scheduled work** runs on Cron Triggers. Every schedule is in `packages/shared/service/cronSchedules.ts`; the backend's tasks run from one 15-minute trigger (`apps/backend/src/backend/background/sweeps.ts`).
 
 <Visibility for="agents">
 
@@ -87,7 +86,7 @@ Teak has eight card types: text, link, image, video, audio, document, palette an
 - Card processing keeps its workflow retries, the processing-revision guard on every write, and a consistent `processingStatus`.
 - Workflow step names are durable history: never rename a step, and add new ones after the existing ones.
 - New code is written as Effects, except in `apps/docs`, `apps/apple` and `apps/android`, which stay plain TypeScript: nothing there imports `effect`, and nothing the site is built from reaches it through another workspace (`scripts/repo/effect-free-apps.test.ts`). In every other workspace, CI counts the Promise-style code left (`async`, `new Promise`, `Promise.all` and friends, `.then`, `try`/`catch`, the global `fetch`) and fails if any count rises above `scripts/ci/effect-gate.json`; a workspace with none left is held at zero by the lint rule `teak/no-promise-code` (`scripts/lint/plugin.ts`). `bun run effect-gate` prints the counts, `--files <workspace>` lists the files behind them, and `--update` lowers the baseline after you remove some. A boundary that has to stay a Promise (a callback a browser page runs, a handler a platform calls) says why with `// eslint-disable-next-line teak/no-promise-code -- <why>`.
-- The web app ships no React. Its build stops when a package brings React in (`apps/web/scripts/noReactPlugin.ts`), so `@teak/i18n` formats with its own translator (`packages/i18n/src/createTranslator.ts`).
+- The web app ships no React. Its build stops when a package brings React in (`apps/web/scripts/noReactPlugin.ts`), so `@teak/shared/i18n` formats with its own translator (`packages/shared/i18n/createTranslator.ts`).
 - Sizes only go down. CI's build job fails when the web app's first-load JS, CSS or upright Latin font, or the backend Worker's gzip upload, grows past `scripts/ci/size-budget.json`. `bun run size-budget` measures them (build the web app first; `--only web` or `--only backend` picks one), and `--update` lowers the limits after a win. If growth is worth it, raise the limit and say why in the commit.
 - Everything that ships moves in lockstep: one version across every release manifest (the root, the CLI, SDK, extension, Raycast, web app and backend, the Safari, MCP Registry and Claude plugin manifests, and the Apple project) for each release. Internal workspaces carry no version.
 

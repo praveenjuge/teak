@@ -1,4 +1,4 @@
-import { MAX_FILE_NAME_LENGTH } from "@teak/shared/fileFormats";
+import { MAX_FILE_NAME_LENGTH } from "@teak/shared/files/fileFormats";
 
 export const DEFAULT_INBOUND_EMAIL_DOMAIN = "in.teakvault.com";
 

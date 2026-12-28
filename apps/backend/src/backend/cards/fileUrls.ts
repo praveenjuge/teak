@@ -1,4 +1,4 @@
-import { inferFileFormat } from "@teak/shared/fileFormats";
+import { inferFileFormat } from "@teak/shared/files/fileFormats";
 import {
   FILES_IMAGE_PATH,
   type FilesImageRendition,

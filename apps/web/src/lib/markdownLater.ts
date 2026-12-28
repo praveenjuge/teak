@@ -1,4 +1,4 @@
-import type { CardTileText } from "@teak/shared/cardTileText";
+import type { CardTileText } from "@teak/shared/cards/cardTileText";
 import { Effect } from "effect";
 
 /**

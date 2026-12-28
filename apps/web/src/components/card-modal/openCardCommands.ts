@@ -1,7 +1,7 @@
 import type { V1Body } from "@teak/api/operations";
-import { captureEvent } from "@teak/shared/analytics";
-import { captureClientException } from "@teak/shared/clientTelemetry";
-import { toThumbnailMimeType } from "@teak/shared/thumbnails";
+import { captureEvent } from "@teak/shared/telemetry/analytics";
+import { captureClientException } from "@teak/shared/telemetry/clientTelemetry";
+import { toThumbnailMimeType } from "@teak/shared/files/thumbnails";
 import { Clock, Data, Effect, Layer, Schema, Stream } from "effect";
 import { FetchHttpClient } from "effect/http";
 import * as AtomRegistry from "effect/reactivity/AtomRegistry";

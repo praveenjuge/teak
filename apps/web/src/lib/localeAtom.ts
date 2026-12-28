@@ -2,7 +2,7 @@ import {
   englishMessages,
   type PartialMessages,
   type UiLocale,
-} from "@teak/i18n";
+} from "@teak/shared/i18n";
 import * as Atom from "effect/reactivity/Atom";
 
 export interface LocaleState {

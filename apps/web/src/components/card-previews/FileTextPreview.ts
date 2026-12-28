@@ -1,5 +1,5 @@
 import "@/styles/typeset.css";
-import type { PreparedNode } from "@teak/shared/preparedText";
+import type { PreparedNode } from "@teak/shared/text/preparedText";
 import { Schema } from "effect";
 import * as Html from "effect/ui/html/Html";
 import { skeleton } from "@/components/ui/parts";

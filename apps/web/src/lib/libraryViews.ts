@@ -1,4 +1,4 @@
-import type { TeakTranslator } from "@teak/i18n";
+import type { TeakTranslator } from "@teak/shared/i18n";
 import { trimTrailingSlashes } from "./routePath";
 
 export type LibraryView = "all" | "favorites" | "archive" | "trash";

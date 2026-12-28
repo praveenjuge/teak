@@ -1,4 +1,4 @@
-import { htmlLang } from "@teak/i18n";
+import { htmlLang } from "@teak/shared/i18n";
 import { Schema } from "effect";
 import type * as Component from "effect/ui/Component";
 import * as Head from "effect/ui/Head";

@@ -1,4 +1,4 @@
-import { BULK_CARD_ACTIONS } from "@teak/shared/bulkCardActions";
+import { BULK_CARD_ACTIONS } from "@teak/shared/cards/bulkCardActions";
 import { Schema } from "effect";
 import * as Html from "effect/ui/html/Html";
 import { Menu } from "effect/ui/kit/Menu";

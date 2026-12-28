@@ -1,5 +1,5 @@
 import type { V1Result } from "@teak/api/operations";
-import { captureEvent } from "@teak/shared/analytics";
+import { captureEvent } from "@teak/shared/telemetry/analytics";
 import { sanitizeExternalUrl } from "@teak/shared/utils/safeUrl";
 import { urlHostForDisplay } from "@teak/shared/utils/urlHost";
 import { Effect, Schema, Stream } from "effect";

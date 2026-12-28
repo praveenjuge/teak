@@ -2,7 +2,7 @@ import { matchPublicApiOperation } from "@teak/api/contract";
 import type {
   ServerEventCatalog,
   ServerEventName,
-} from "@teak/shared/analytics";
+} from "@teak/shared/telemetry/analytics";
 import { Clock, Effect, Random } from "effect";
 import { type ApiCardSource, clientSource } from "./backend/auth/v1Caller";
 import { isMcpPathname, upstreamPathFor } from "./edge/apiProxy";

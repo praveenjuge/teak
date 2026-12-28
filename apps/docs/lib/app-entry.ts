@@ -1,9 +1,9 @@
-import { SESSION_HINT_COOKIE } from "@teak/shared/sessionHint";
+import { SESSION_HINT_COOKIE } from "@teak/shared/account/sessionHint";
 import {
   APP_BASE_PATH,
   SIGN_IN_PATH,
   SIGN_UP_PATH,
-} from "@teak/shared/webRoutes";
+} from "@teak/shared/web/webRoutes";
 
 // The app shares the site's origin (teakvault.com/app), so links stay
 // relative.

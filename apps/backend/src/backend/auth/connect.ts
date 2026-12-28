@@ -1,9 +1,12 @@
-import { isWorkosIssuer, validateOAuthUrl } from "@teak/shared/oauthUrl";
+import {
+  isWorkosIssuer,
+  validateOAuthUrl,
+} from "@teak/shared/account/oauthUrl";
 import {
   PRODUCTION_WORKOS_RESOURCES,
   type WorkosResources,
   workosResourcesFor,
-} from "@teak/shared/workosResources";
+} from "@teak/shared/account/workosResources";
 import { Clock, Effect, Result } from "effect";
 import type { GlobalDatabaseFailed } from "../../services";
 import { asGlobalFailure } from "../../services/globalDatabase";

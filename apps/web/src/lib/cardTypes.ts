@@ -1,8 +1,11 @@
 import type { V1Schema } from "@teak/api/operations";
-import type { CardTileText } from "@teak/shared/cardTileText";
+import type { CardTileText } from "@teak/shared/cards/cardTileText";
 import type { CardType } from "@teak/shared/constants";
-import { type FileFormat, inferFileFormat } from "@teak/shared/fileFormats";
-import { isFileUnreadable } from "@teak/shared/processingStatus";
+import {
+  type FileFormat,
+  inferFileFormat,
+} from "@teak/shared/files/fileFormats";
+import { isFileUnreadable } from "@teak/shared/cards/processingStatus";
 import type { IconNode } from "vadivam";
 import { cardTypeIcons } from "./cardTypeIcons";
 import { type LinkTitleTranslator, resolveLinkTitle } from "./linkTitle";

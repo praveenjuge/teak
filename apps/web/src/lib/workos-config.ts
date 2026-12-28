@@ -1,5 +1,5 @@
-import { isLocalDevelopmentHostname } from "@teak/shared/localHosts";
-import { APP_BASE_PATH } from "@teak/shared/webRoutes";
+import { isLocalDevelopmentHostname } from "@teak/shared/web/localHosts";
+import { APP_BASE_PATH } from "@teak/shared/web/webRoutes";
 import { Config, Effect, Option, Redacted, Schema } from "effect";
 
 export class SignInNotConfigured extends Schema.TaggedError<SignInNotConfigured>()(

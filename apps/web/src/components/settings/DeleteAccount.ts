@@ -1,4 +1,4 @@
-import { captureClientException } from "@teak/shared/clientTelemetry";
+import { captureClientException } from "@teak/shared/telemetry/clientTelemetry";
 import { Effect, Schema } from "effect";
 import * as Command from "effect/ui/Command";
 import * as Component from "effect/ui/Component";

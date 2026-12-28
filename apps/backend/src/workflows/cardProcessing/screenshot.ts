@@ -2,7 +2,7 @@ import {
   type ProcessingStageStatus,
   stageCompleted,
   stageFailed,
-} from "@teak/shared/processingStatus";
+} from "@teak/shared/cards/processingStatus";
 import { Clock, Effect, Result } from "effect";
 import { errorMessage } from "../../errors";
 import { normalizeUrl } from "../../linkPreview/url";

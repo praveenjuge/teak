@@ -8,13 +8,13 @@ import {
   articleWordsBucket,
   isArticleObjectKey,
   readingMinutes,
-} from "@teak/shared/article";
+} from "@teak/shared/text/article";
 import {
   mergeProcessingStages,
   stageCompleted,
   stageFailed,
   stageInProgress,
-} from "@teak/shared/processingStatus";
+} from "@teak/shared/cards/processingStatus";
 import { Effect } from "effect";
 import { deleteArticleTextRow } from "../../../backend/cards/cardRows";
 import { patchCard } from "../../../backend/cards/cardWrites";

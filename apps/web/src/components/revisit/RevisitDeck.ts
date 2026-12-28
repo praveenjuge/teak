@@ -1,4 +1,4 @@
-import { REVISIT_DECK_SIZE } from "@teak/shared/revisit";
+import { REVISIT_DECK_SIZE } from "@teak/shared/cards/revisit";
 import { Effect, Equal, Predicate, Schema } from "effect";
 import * as Command from "effect/ui/Command";
 import * as Html from "effect/ui/html/Html";

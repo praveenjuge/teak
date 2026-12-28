@@ -1,4 +1,4 @@
-import { captureEvent } from "@teak/shared/analytics";
+import { captureEvent } from "@teak/shared/telemetry/analytics";
 import { Effect, Stream } from "effect";
 import * as Atom from "effect/reactivity/Atom";
 import * as AtomRegistry from "effect/reactivity/AtomRegistry";

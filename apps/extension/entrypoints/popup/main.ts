@@ -1,8 +1,8 @@
 import {
   type ClientEventName,
   configureAnalytics,
-} from "@teak/shared/analytics";
-import { configureClientTelemetry } from "@teak/shared/clientTelemetry";
+} from "@teak/shared/telemetry/analytics";
+import { configureClientTelemetry } from "@teak/shared/telemetry/clientTelemetry";
 import { Effect, Layer } from "effect";
 import { BrowserHost } from "effect/ui/html";
 import {

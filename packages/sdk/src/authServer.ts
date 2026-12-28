@@ -1,10 +1,13 @@
-import { isLoopbackHostname as loopback } from "@teak/shared/oauthHosts";
-import { OAUTH_SURFACES, type OAuthSurface } from "@teak/shared/oauthSurfaces";
-import { checkOAuthUrl } from "@teak/shared/oauthUrlCheck";
+import { isLoopbackHostname as loopback } from "@teak/shared/account/oauthHosts";
+import {
+  OAUTH_SURFACES,
+  type OAuthSurface,
+} from "@teak/shared/account/oauthSurfaces";
+import { checkOAuthUrl } from "@teak/shared/account/oauthUrlCheck";
 import {
   PRODUCTION_WORKOS_RESOURCES,
   workosResourcesFor,
-} from "@teak/shared/workosResources";
+} from "@teak/shared/account/workosResources";
 import { Effect, Exit, Fiber } from "effect";
 import type { AuthDiscovery, DiscoveryOptions } from "./authDiscovery";
 import {

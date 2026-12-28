@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 import { closeSync, openSync } from "node:fs";
 import { join } from "node:path";
-import { appUrlOn } from "@teak/shared/webRoutes";
+import { appUrlOn } from "@teak/shared/web/webRoutes";
 import { Console, Effect, FileSystem, Option, Result } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { runScript, ScriptFailure } from "../lib/runtime.ts";

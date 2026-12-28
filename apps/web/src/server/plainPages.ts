@@ -1,6 +1,6 @@
-import { htmlLang, LOCALE_COOKIE, type UiLocale } from "@teak/i18n";
-import { Translator } from "@teak/i18n/effect";
-import { APP_BASE_PATH } from "@teak/shared/webRoutes";
+import { htmlLang, LOCALE_COOKIE, type UiLocale } from "@teak/shared/i18n";
+import { Translator } from "@teak/shared/i18n/effect";
+import { APP_BASE_PATH } from "@teak/shared/web/webRoutes";
 import { Effect, Schema } from "effect";
 import { Cookies } from "effect/http";
 import * as Head from "effect/ui/Head";

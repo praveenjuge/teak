@@ -1,4 +1,4 @@
-import { checkOAuthUrl } from "@teak/shared/oauthUrlCheck";
+import { checkOAuthUrl } from "@teak/shared/account/oauthUrlCheck";
 import { Effect } from "effect";
 import type { AuthDiscovery } from "./authDiscovery";
 import { apiResource, base64Url } from "./connectEncoding";

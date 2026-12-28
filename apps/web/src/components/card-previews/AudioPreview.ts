@@ -1,4 +1,4 @@
-import type { TeakTranslator } from "@teak/i18n";
+import type { TeakTranslator } from "@teak/shared/i18n";
 import { Effect, Option, Queue, Schema, Stream } from "effect";
 import * as Command from "effect/ui/Command";
 import * as Component from "effect/ui/Component";

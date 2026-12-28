@@ -1,4 +1,4 @@
-import { TEAK_APP_URL } from "@teak/shared/webRoutes";
+import { TEAK_APP_URL } from "@teak/shared/web/webRoutes";
 import * as HtmlServer from "effect/ui/html/HtmlServer";
 import type { DehydratedEntry } from "@/lib/appStore/store";
 import { APP_BACKGROUND_COLOR } from "@/lib/appTheme";

@@ -1,6 +1,6 @@
 import "./editor.css";
-import type { TeakTranslator } from "@teak/i18n";
-import { cardLinkTokenTitle } from "@teak/shared/cardLinks";
+import type { TeakTranslator } from "@teak/shared/i18n";
+import { cardLinkTokenTitle } from "@teak/shared/cards/cardLinks";
 import { isSafeExternalUrl } from "@teak/shared/utils/safeUrl";
 import { Editor, Extension } from "@tiptap/core";
 import Placeholder from "@tiptap/extension-placeholder";

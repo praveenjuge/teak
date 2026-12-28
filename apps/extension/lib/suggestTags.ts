@@ -1,4 +1,4 @@
-import { tagKey } from "@teak/shared/tags";
+import { tagKey } from "@teak/shared/cards/tags";
 
 export const MAX_TAG_SUGGESTIONS = 8;
 

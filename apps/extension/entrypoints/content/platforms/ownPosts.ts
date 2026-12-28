@@ -1,4 +1,7 @@
-import { type PagePattern, postIdFromPath } from "@teak/shared/pagePatterns";
+import {
+  type PagePattern,
+  postIdFromPath,
+} from "@teak/shared/service/pagePatterns";
 import {
   type ExtractedPost,
   isPlatformInlineSaveHost,

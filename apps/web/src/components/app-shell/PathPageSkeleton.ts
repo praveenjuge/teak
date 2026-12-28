@@ -1,4 +1,4 @@
-import { TAGS_PATH } from "@teak/shared/webRoutes";
+import { TAGS_PATH } from "@teak/shared/web/webRoutes";
 import { Schema } from "effect";
 import * as Html from "effect/ui/html/Html";
 import { Search } from "vadivam";

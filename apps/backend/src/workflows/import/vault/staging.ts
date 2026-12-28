@@ -1,5 +1,5 @@
 import type { CardType } from "@teak/shared/constants";
-import { MAX_PINNED_CARDS } from "@teak/shared/pins";
+import { MAX_PINNED_CARDS } from "@teak/shared/cards/pins";
 import { Effect, Result } from "effect";
 import {
   createCardForUser,

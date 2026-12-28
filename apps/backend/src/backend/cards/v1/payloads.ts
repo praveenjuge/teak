@@ -5,18 +5,18 @@ import type {
 import {
   explainInvalidCardSource,
   normalizeCardSource,
-} from "@teak/shared/cardSource";
-import { parseCardTitle } from "@teak/shared/cardTitle";
+} from "@teak/shared/cards/cardSource";
+import { parseCardTitle } from "@teak/shared/cards/cardTitle";
 import type { CardType } from "@teak/shared/constants";
 import {
   MARKDOWN_CONTENT_MAX_BYTES,
   MARKDOWN_CONTENT_TOO_LARGE_MESSAGE,
   markdownContentByteLength,
-} from "@teak/shared/markdown";
+} from "@teak/shared/text/markdown";
 import {
   CARD_TAG_ERROR_MESSAGES,
   MAX_TAG_NAME_LENGTH,
-} from "@teak/shared/tags";
+} from "@teak/shared/cards/tags";
 import { extractPaletteColors } from "@teak/shared/utils/colorUtils";
 import { isSafeExternalUrl } from "@teak/shared/utils/safeUrl";
 

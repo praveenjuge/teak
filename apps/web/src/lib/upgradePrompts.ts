@@ -1,6 +1,9 @@
-import type { TeakTranslator } from "@teak/i18n";
-import { captureEvent, type UpgradePlacement } from "@teak/shared/analytics";
-import { SETTINGS_PATHS } from "@teak/shared/webRoutes";
+import type { TeakTranslator } from "@teak/shared/i18n";
+import {
+  captureEvent,
+  type UpgradePlacement,
+} from "@teak/shared/telemetry/analytics";
+import { SETTINGS_PATHS } from "@teak/shared/web/webRoutes";
 import { type ToastOptions, toast } from "@/components/ui/toast";
 import { MANUAL_CLOSE_TOAST_OPTIONS, TOAST_IDS } from "@/constants/toast";
 import { isCardLimitError, isRateLimitError } from "@/lib/cardErrors";

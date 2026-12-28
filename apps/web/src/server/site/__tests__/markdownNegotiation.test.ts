@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { SITE_HEADERS } from "@teak/shared/siteHeaders";
+import { SITE_HEADERS } from "@teak/shared/web/siteHeaders";
 import { it } from "@teak/shared/testing/effectTest";
 import { Effect, Option } from "effect";
 import {

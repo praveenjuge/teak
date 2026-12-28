@@ -1,6 +1,6 @@
 /// <reference types="bun" />
 
-import { PAGE_PATTERNS } from "@teak/shared/pagePatterns";
+import { PAGE_PATTERNS } from "@teak/shared/service/pagePatterns";
 import {
   afterEach,
   beforeEach,

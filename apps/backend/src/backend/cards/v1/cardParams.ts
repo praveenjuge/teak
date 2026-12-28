@@ -13,7 +13,7 @@ import {
   normalizeVisualStyle,
   VISUAL_STYLE_TAXONOMY,
 } from "@teak/shared/constants";
-import { PUBLIC_API_DEFAULT_LIMIT } from "@teak/shared/publicApiLimits";
+import { PUBLIC_API_DEFAULT_LIMIT } from "@teak/shared/service/publicApiLimits";
 import { SEARCH_MAX_VISUAL_FILTERS_PER_DIMENSION } from "@teak/shared/search/constants";
 import { expressionWantsArchived } from "@teak/shared/search/expression";
 import {
@@ -28,7 +28,7 @@ import {
   type SemanticRequest,
   semanticRequestFor,
 } from "@teak/shared/search/semantic";
-import { tagKey } from "@teak/shared/tags";
+import { tagKey } from "@teak/shared/cards/tags";
 import { Effect } from "effect";
 import { V1Error } from "../../reads/v1/envelope";
 import {

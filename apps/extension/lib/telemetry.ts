@@ -2,7 +2,7 @@ import { createPostHogBatch } from "@teak/api/posthog";
 import type {
   ClientEventCatalog,
   ClientEventName,
-} from "@teak/shared/analytics";
+} from "@teak/shared/telemetry/analytics";
 import { Effect } from "effect";
 import { browser } from "wxt/browser";
 import { captureOwner } from "./captureOwner";

@@ -1,13 +1,13 @@
-import type { CardChangeSource } from "@teak/shared/analytics";
+import type { CardChangeSource } from "@teak/shared/telemetry/analytics";
 import {
   type BulkCardAction,
   MAX_BULK_CARD_IDS,
-} from "@teak/shared/bulkCardActions";
+} from "@teak/shared/cards/bulkCardActions";
 import {
   explainInvalidCardTags,
   MAX_BULK_TAGS,
   normalizeTagList,
-} from "@teak/shared/tags";
+} from "@teak/shared/cards/tags";
 import { Effect, Result } from "effect";
 import { log } from "../../services/logging";
 import type { Doc } from "../documents/model";

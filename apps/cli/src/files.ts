@@ -5,12 +5,12 @@ import {
   isGenericMimeType,
   MAX_FILE_SIZE,
   mimeTypeForFileName,
-} from "@teak/shared/fileFormats";
+} from "@teak/shared/files/fileFormats";
 import {
   isMarkdownFileName,
   MARKDOWN_CONTENT_MAX_BYTES,
   MARKDOWN_CONTENT_TOO_LARGE_MESSAGE,
-} from "@teak/shared/markdown";
+} from "@teak/shared/text/markdown";
 import {
   Effect,
   FileSystem,

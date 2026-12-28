@@ -1,6 +1,9 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
-import { configureAnalytics, resetAnalytics } from "@teak/shared/analytics";
+import {
+  configureAnalytics,
+  resetAnalytics,
+} from "@teak/shared/telemetry/analytics";
 import { it } from "@teak/shared/testing/effectTest";
 import { Effect } from "effect";
 import {

@@ -17,7 +17,7 @@ const signOut = Effect.callback<void, Error>((resume) => {
 mock.module("@/lib/sign-out-client", () => ({ signOut }));
 const toastError = mock();
 mock.module("@/components/ui/toast", () => ({ toast: { error: toastError } }));
-mock.module("@teak/shared/clientTelemetry", () => ({
+mock.module("@teak/shared/telemetry/clientTelemetry", () => ({
   captureClientException: mock(),
 }));
 

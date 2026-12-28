@@ -1,5 +1,5 @@
 import type { V1Schema } from "@teak/api/operations";
-import type { TeakTranslator } from "@teak/i18n";
+import type { TeakTranslator } from "@teak/shared/i18n";
 import {
   combineSearchQueries,
   describePriceBound,
@@ -16,7 +16,7 @@ import {
   folderNameKey,
   MAX_FOLDER_NAME_LENGTH,
   MAX_FOLDERS_PER_USER,
-} from "@teak/shared/folders";
+} from "@teak/shared/cards/folders";
 import { Result } from "effect";
 
 export type FoldersTranslator = TeakTranslator<"lib.folders">;

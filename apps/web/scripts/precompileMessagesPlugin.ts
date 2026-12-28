@@ -2,15 +2,16 @@ import compile from "icu-minify/compile";
 import type { Plugin } from "vite";
 
 /**
- * The web app's message catalogs (packages/i18n/messages/*.json),
+ * The web app's message catalogs (packages/shared/i18n/messages/*.json),
  * compiled from ICU text into icu-minify's small array form as they are
  * bundled. use-intl then formats them with its format-only build
  * (vite.config.ts aliases `use-intl/format-message`), so
  * `intl-messageformat` and the ICU parser (~10 KB gz) leave the first
  * load. The pseudo-locale works on compiled messages too
- * (packages/i18n/src/pseudo.ts).
+ * (packages/shared/i18n/pseudo.ts).
  */
-const CATALOG = /[\\/]packages[\\/]i18n[\\/]messages[\\/][^\\/]+\.json$/;
+const CATALOG =
+  /[\\/]packages[\\/]shared[\\/]i18n[\\/]messages[\\/][^\\/]+\.json$/;
 
 interface Catalog {
   [key: string]: unknown;

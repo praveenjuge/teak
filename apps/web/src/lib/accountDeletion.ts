@@ -1,4 +1,4 @@
-import { captureClientException } from "@teak/shared/clientTelemetry";
+import { captureClientException } from "@teak/shared/telemetry/clientTelemetry";
 import { Effect } from "effect";
 import { signInPath } from "./authUrls";
 

@@ -1,4 +1,4 @@
-import { truncateCardTitle } from "@teak/shared/cardTitle";
+import { truncateCardTitle } from "@teak/shared/cards/cardTitle";
 import {
   MAX_IMPORT_CARDS,
   MAX_IMPORT_FILE_BYTES,
@@ -7,18 +7,18 @@ import {
   explainInvalidFolderName,
   MAX_FOLDERS_PER_CARD,
   normalizeFolderName,
-} from "@teak/shared/folders";
+} from "@teak/shared/cards/folders";
 import {
   highlightLength,
   MAX_HIGHLIGHT_NOTE_CHARS,
   MAX_HIGHLIGHT_QUOTE_CHARS,
   MAX_HIGHLIGHTS_PER_CARD,
 } from "@teak/shared/highlights/constants";
-import { IMPORT_SOURCES } from "@teak/shared/importSources";
+import { IMPORT_SOURCES } from "@teak/shared/files/importSources";
 import {
   checkMarkdownContent,
   type MarkdownContentError,
-} from "@teak/shared/markdown";
+} from "@teak/shared/text/markdown";
 import { sanitizeExternalUrl } from "@teak/shared/utils/safeUrl";
 import { Data, Result } from "effect";
 import type { ImportMode } from "./constants";

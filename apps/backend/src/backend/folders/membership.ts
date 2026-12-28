@@ -1,4 +1,4 @@
-import { MAX_FOLDER_CARD_IDS } from "@teak/shared/folders";
+import { MAX_FOLDER_CARD_IDS } from "@teak/shared/cards/folders";
 import { Effect, Result } from "effect";
 import {
   applyFolderMembership,

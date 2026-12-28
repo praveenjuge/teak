@@ -1,4 +1,4 @@
-import type { PagePattern } from "@teak/shared/pagePatterns";
+import type { PagePattern } from "@teak/shared/service/pagePatterns";
 import type { ExtractedPost } from "../../../types/social";
 import { findListedPosts } from "./shared";
 

@@ -1,9 +1,9 @@
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { SITE_HEADERS } from "@teak/shared/siteHeaders";
+import { SITE_HEADERS } from "@teak/shared/web/siteHeaders";
 import { htmlFiles, runScript } from "./run-script";
 
-export { SITE_HEADERS } from "@teak/shared/siteHeaders";
+export { SITE_HEADERS } from "@teak/shared/web/siteHeaders";
 
 const ATTRIBUTES = {
   as: /\sas="([^"]*)"/,

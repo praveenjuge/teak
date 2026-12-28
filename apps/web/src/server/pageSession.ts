@@ -1,4 +1,4 @@
-import { LOCALE_COOKIE, loadMessages } from "@teak/i18n";
+import { LOCALE_COOKIE, loadMessages } from "@teak/shared/i18n";
 import { Effect } from "effect";
 import { Cookies } from "effect/http";
 import { appReturnPath } from "@/lib/authUrls";

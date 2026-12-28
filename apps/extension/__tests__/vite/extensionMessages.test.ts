@@ -55,17 +55,21 @@ describe("extension message catalogs", () => {
   });
 
   test("applies to the web catalogs only, not the CLI's or native apps'", () => {
-    expect(isMessageCatalog("/repo/packages/i18n/messages/de.json")).toBe(true);
     expect(
-      isMessageCatalog("/repo/packages/i18n/messages/pt-BR.json?import")
+      isMessageCatalog("/repo/packages/shared/i18n/messages/de.json")
     ).toBe(true);
-    expect(isMessageCatalog("/repo/packages/i18n/messages/cli/de.json")).toBe(
+    expect(
+      isMessageCatalog("/repo/packages/shared/i18n/messages/pt-BR.json?import")
+    ).toBe(true);
+    expect(
+      isMessageCatalog("/repo/packages/shared/i18n/messages/cli/de.json")
+    ).toBe(false);
+    expect(
+      isMessageCatalog("/repo/packages/shared/i18n/messages/native/en.json")
+    ).toBe(false);
+    expect(isMessageCatalog("/repo/packages/shared/i18n/messages.ts")).toBe(
       false
     );
-    expect(
-      isMessageCatalog("/repo/packages/i18n/messages/native/en.json")
-    ).toBe(false);
-    expect(isMessageCatalog("/repo/packages/i18n/src/messages.ts")).toBe(false);
   });
 
   test("the extension only reads the namespaces the build keeps", () => {

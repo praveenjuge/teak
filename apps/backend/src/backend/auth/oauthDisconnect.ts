@@ -1,4 +1,4 @@
-import { PUBLIC_API_CORS_HEADERS } from "@teak/shared/publicApiHeaders";
+import { PUBLIC_API_CORS_HEADERS } from "@teak/shared/service/publicApiHeaders";
 import { Effect } from "effect";
 import { GlobalDatabase, Vaults } from "../../services";
 import { consentCheck } from "../account/workos";

@@ -1,5 +1,5 @@
 {
-  "$comment": "isAppVersionBelow rows (packages/shared/appVersions.ts) for Apple's and Android's update check. `below` is true when the app must update.",
+  "$comment": "isAppVersionBelow rows (packages/shared/service/appVersions.ts) for Apple's and Android's update check. `below` is true when the app must update.",
   "below": [
     { "current": "1.0.97", "minimum": "1.0.97", "below": false },
     { "current": "1.0.96", "minimum": "1.0.97", "below": true },

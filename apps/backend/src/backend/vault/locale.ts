@@ -1,4 +1,4 @@
-import { DEFAULT_LOCALE, isSupportedLocale } from "@teak/i18n/locales";
+import { DEFAULT_LOCALE, isSupportedLocale } from "@teak/shared/i18n/locales";
 import { Effect } from "effect";
 import type { VaultDb } from "../reads/context";
 import { deleteMeta, readMeta, writeMeta } from "./meta";

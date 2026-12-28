@@ -101,7 +101,7 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: apps/web/.cloudflare/output
-          key: e2e-web-v3-${{ hashFiles('apps/web/**', '!apps/web/.cloudflare/**', '!apps/web/node_modules/**', 'packages/shared/**', 'packages/i18n/**', 'bun.lock', 'scripts/dev/local-stack/**') }}
+          key: e2e-web-v3-${{ hashFiles('apps/web/**', '!apps/web/.cloudflare/**', '!apps/web/node_modules/**', 'packages/shared/**', 'bun.lock', 'scripts/dev/local-stack/**') }}
       - uses: ./.github/actions/e2e-suite
         with:
           args: --config e2e.config.ts --retries 1

@@ -5,13 +5,13 @@ import {
   filesCardKeyPrefix,
   parseFilesKeyPrefix,
 } from "@teak/shared/files/storage";
-import { RATE_LIMIT_CONFIG } from "@teak/shared/rateLimits";
+import { RATE_LIMIT_CONFIG } from "@teak/shared/service/rateLimits";
 import {
   THUMBNAIL_ERROR_MESSAGES,
   THUMBNAIL_MAX_BYTES,
   THUMBNAIL_UNDO_WINDOW_MS,
   toThumbnailMimeType,
-} from "@teak/shared/thumbnails";
+} from "@teak/shared/files/thumbnails";
 import { Effect } from "effect";
 import type { FilesFinalizeImageResult } from "../../protocol";
 import { uuidUnsafe } from "../../services/crypto";

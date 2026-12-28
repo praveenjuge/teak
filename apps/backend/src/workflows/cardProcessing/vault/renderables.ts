@@ -1,7 +1,7 @@
 import {
   mergeProcessingStages,
   stageFailed,
-} from "@teak/shared/processingStatus";
+} from "@teak/shared/cards/processingStatus";
 import { Effect } from "effect";
 import { patchCard } from "../../../backend/cards/cardWrites";
 import type { Doc } from "../../../backend/documents/model";

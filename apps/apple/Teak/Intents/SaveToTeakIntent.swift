@@ -2,7 +2,7 @@ import AppIntents
 import TeakCore
 
 // The system reads an intent's title, description and parameter names from the
-// `AppIntents` string table in the app's bundle (generated from packages/i18n), in
+// `AppIntents` string table in the app's bundle (generated from packages/shared/i18n), in
 // the system's language. What `perform()` says comes from `tr`, in Teak's language.
 struct SaveToTeakIntent: AppIntent {
     static let title = LocalizedStringResource("intents.saveTitle", table: "AppIntents")

@@ -6,7 +6,7 @@ import {
   folderNameKey,
   MAX_FOLDERS_PER_USER,
   normalizeFolderName,
-} from "@teak/shared/folders";
+} from "@teak/shared/cards/folders";
 import {
   parseSearchQuery,
   renameFolderInSearchQuery,

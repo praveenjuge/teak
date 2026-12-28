@@ -1,4 +1,4 @@
-import { FOLDER_COLORS } from "@teak/shared/folders";
+import { FOLDER_COLORS } from "@teak/shared/cards/folders";
 import { Schema } from "effect";
 import * as Html from "effect/ui/html/Html";
 import { Menu } from "effect/ui/kit/Menu";

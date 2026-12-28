@@ -1,4 +1,4 @@
-import { doneActionLabel } from "@teak/shared/linkCategories";
+import { doneActionLabel } from "@teak/shared/cards/linkCategories";
 import { Schema } from "effect";
 import * as Html from "effect/ui/html/Html";
 import { RotateCcw, Trash } from "vadivam";

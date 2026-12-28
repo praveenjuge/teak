@@ -4,7 +4,7 @@ import {
   parseFilesImagePath,
 } from "@teak/shared/files/images";
 import { FILES_CACHE_MAX_AGE_SECONDS } from "@teak/shared/files/storage";
-import { FILES_PREPARED_PATH } from "@teak/shared/preparedText";
+import { FILES_PREPARED_PATH } from "@teak/shared/text/preparedText";
 import { Effect } from "effect";
 import { fromPromise, runEntryPoint } from "../boundary/entry";
 import { gatedEnv } from "../deletionGate";

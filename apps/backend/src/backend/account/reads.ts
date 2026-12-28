@@ -1,9 +1,9 @@
 import {
   DEFAULT_MINIMUM_APP_VERSIONS,
   parseAppVersion,
-} from "@teak/shared/appVersions";
-import { OAUTH_SURFACES } from "@teak/shared/oauthSurfaces";
-import { subscriptionStatusOf } from "@teak/shared/polarPlans";
+} from "@teak/shared/service/appVersions";
+import { OAUTH_SURFACES } from "@teak/shared/account/oauthSurfaces";
+import { subscriptionStatusOf } from "@teak/shared/account/polarPlans";
 import { Effect } from "effect";
 import {
   inboundEmailDomain,

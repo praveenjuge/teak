@@ -24,7 +24,7 @@ internal const val TEXT_PREVIEW_LIMIT = 512 * 1024
 private val markdownExtensions = setOf("md", "mdx", "markdown")
 private val textExtensions = setOf("json", "yaml", "yml", "toml", "csv", "xml", "txt")
 
-/** The server's view of a text file (packages/shared/preparedText.ts), or null for a file that isn't shown as text. */
+/** The server's view of a text file (packages/shared/text/preparedText.ts), or null for a file that isn't shown as text. */
 internal fun preparedView(card: Card): String? {
     val file = card.fileMetadata ?: return null
     if ((file.fileSize ?: 0.0) > TEXT_PREVIEW_LIMIT) return null

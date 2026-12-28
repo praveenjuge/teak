@@ -1,4 +1,4 @@
-import { PUBLIC_API_CORS_HEADERS } from "@teak/shared/publicApiHeaders";
+import { PUBLIC_API_CORS_HEADERS } from "@teak/shared/service/publicApiHeaders";
 import { Clock, Effect, Result } from "effect";
 import type { EdgeHandoff } from "../backend/auth/edgeHandoff";
 import type { V1Caller, V1Refusal } from "../backend/auth/v1Caller";

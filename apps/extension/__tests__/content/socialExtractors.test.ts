@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { PAGE_PATTERNS } from "@teak/shared/pagePatterns";
+import { PAGE_PATTERNS } from "@teak/shared/service/pagePatterns";
 import { extractHackerNewsPost } from "../../entrypoints/content/platforms/hackernews";
 import { extractHeyDesignerPost } from "../../entrypoints/content/platforms/heydesigner";
 import { extractOwnPost } from "../../entrypoints/content/platforms/ownPosts";

@@ -1,5 +1,5 @@
 import type { PostHogBatch } from "@teak/api/posthog";
-import type { ServerEventCatalog } from "@teak/shared/analytics";
+import type { ServerEventCatalog } from "@teak/shared/telemetry/analytics";
 import { Clock, Context, Effect, Fiber } from "effect";
 import { estimateWorkersAiCostUsd } from "../ai/aiPricing";
 import { AiUsage } from "../ai/aiUsage";

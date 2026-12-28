@@ -1,7 +1,7 @@
 import {
   articleObjectDigest,
   replaceArticleImageTokens,
-} from "@teak/shared/article";
+} from "@teak/shared/text/article";
 import { FILES_EXTRACTED_TEXT_MAX_CHARACTERS } from "@teak/shared/files/limits";
 import { codePointLength } from "@teak/shared/utils/codePoints";
 import { Data, Effect } from "effect";

@@ -1,4 +1,4 @@
-import type { TeakTranslator } from "@teak/i18n";
+import type { TeakTranslator } from "@teak/shared/i18n";
 import { truncateCodePoints } from "@teak/shared/utils/codePoints";
 import { cardSiteHost, hostForDisplay } from "@teak/shared/utils/urlHost";
 import { Effect, Fiber, Option, Schema } from "effect";

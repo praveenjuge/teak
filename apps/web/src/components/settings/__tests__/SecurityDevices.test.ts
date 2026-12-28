@@ -1,13 +1,13 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
-import de from "@teak/i18n/messages/de.json";
+import de from "@teak/shared/i18n/messages/de.json";
 import { Effect } from "effect";
 
 if (!GlobalRegistrator.isRegistered) {
   GlobalRegistrator.register({ url: "http://localhost:3000" });
 }
 
-const { createTeakTranslator } = await import("@teak/i18n");
+const { createTeakTranslator } = await import("@teak/shared/i18n");
 const { deviceName } = await import("../SecurityConnections");
 
 afterAll(() =>

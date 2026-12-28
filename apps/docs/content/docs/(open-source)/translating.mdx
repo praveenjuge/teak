@@ -7,7 +7,7 @@ related:
   - /docs/testing
 ---
 
-The web app, browser extension, MCP card view (`apps/backend/mcp-app`), Apple and Android apps, and what the CLI prints for people are translated into seven languages from the catalogs in `packages/i18n` (`@teak/i18n`). Raycast, these docs and emails are English only. People choose a language as in [Language](/docs/features#language).
+The web app, browser extension, MCP card view (`apps/backend/mcp-app`), Apple and Android apps, and what the CLI prints for people are translated into seven languages from the catalogs in `packages/shared/i18n` (`@teak/shared/i18n`). Raycast, these docs and emails are English only. People choose a language as in [Language](/docs/features#language).
 
 ![Settings → Appearance with the language menu open, listing Teak's eight languages](../images/language.webp)
 
@@ -15,16 +15,16 @@ The web app, browser extension, MCP card view (`apps/backend/mcp-app`), Apple an
 
 | What | Where |
 |---|---|
-| Locales, cookie name, `intlLocale` | `packages/i18n/src/locales.ts` |
-| The English catalog (the source) | `packages/i18n/messages/en.json` |
-| One catalog per language | `packages/i18n/messages/<locale>.json` |
+| Locales, cookie name, `intlLocale` | `packages/shared/i18n/locales.ts` |
+| The English catalog (the source) | `packages/shared/i18n/messages/en.json` |
+| One catalog per language | `packages/shared/i18n/messages/<locale>.json` |
 | Text in a web app component: the `I18n` read | `apps/web/src/lib/i18n.ts` |
-| A translator in plain code | `createTeakTranslator` from `@teak/i18n` |
-| A translator in Effect code: the `Translator` service, `Translator.layer(locale)` and `yield* translate("common.save")` | `@teak/i18n/effect` |
-| The Schema a translation must fit (`catalogSchema`: English's keys, valid ICU, its placeholders, plurals and tags) | `@teak/i18n/effect`, used by `scripts/repo/i18n-catalog.test.ts` |
+| A translator in plain code | `createTeakTranslator` from `@teak/shared/i18n` |
+| A translator in Effect code: the `Translator` service, `Translator.layer(locale)` and `yield* translate("common.save")` | `@teak/shared/i18n/effect` |
+| The Schema a translation must fit (`catalogSchema`: English's keys, valid ICU, its placeholders, plurals and tags) | `@teak/shared/i18n/effect`, used by `scripts/repo/i18n-catalog.test.ts` |
 | Server error messages | `errors.*` keys, `apps/web/src/lib/serverErrors.ts` |
-| The native apps' catalogs (the `native`, `apple` and `android` namespaces) | `packages/i18n/messages/native/<locale>.json` |
-| The CLI's catalogs, read by `text("key")` from `apps/cli/src/i18n.ts` | `packages/i18n/messages/cli/<locale>.json` |
+| The native apps' catalogs (the `native`, `apple` and `android` namespaces) | `packages/shared/i18n/messages/native/<locale>.json` |
+| The CLI's catalogs, read by `text("key")` from `apps/cli/src/i18n.ts` | `packages/shared/i18n/messages/cli/<locale>.json` |
 | Generated native files | Apple: `TeakCore/Resources/Localizable.xcstrings`, `Teak/Resources/InfoPlist.xcstrings`, the Safari extension's `_locales`. Android: `core/i18n/src/main/res/values*/strings.xml`, `locales_config.xml` |
 | The extension's manifest text | `extension.manifest.*` keys, generated into the git-ignored `apps/extension/public/_locales` by the extension's `generate` task, which its build, typecheck and tests run first |
 
@@ -39,9 +39,9 @@ The signed-in web app reads its locale from the `teak-locale` cookie (`server/pa
 
 ## Native apps
 
-The Apple and Android apps read the same catalogs, converted to each platform's format. Native-only text lives in `packages/i18n/messages/native/<locale>.json`, so the web never downloads it.
+The Apple and Android apps read the same catalogs, converted to each platform's format. Native-only text lives in `packages/shared/i18n/messages/native/<locale>.json`, so the web never downloads it.
 
-- **Namespaces.** `native.*` is text both apps show. `apple.*` and `android.*` hold platform-only text, such as Mac menu commands (Title Case). The apps can also read the web namespaces in `SHARED_WEB_NAMESPACES` (`packages/i18n/src/native.ts`).
+- **Namespaces.** `native.*` is text both apps show. `apple.*` and `android.*` hold platform-only text, such as Mac menu commands (Title Case). The apps can also read the web namespaces in `SHARED_WEB_NAMESPACES` (`packages/shared/i18n/native.ts`).
 - **Messages.** Placeholders and at most one plural per message; no `select`, tags or number formats. For text that varies by a value, use one key per value (`native.done.markAs.read`, `native.done.markAs.watched`…). `scripts/repo/i18n-catalog.test.ts` enforces this.
 - **Reading text.** Swift: `tr("native.library.title")`, `tr("native.common.cardCount", count: n)`. Kotlin: `tr(...)` in a composable, or `UiText.of(...)` in a ViewModel or `core:model`. The plural count goes in `count`; other values are strings, in the order the English message uses them.
 - **After changing a catalog,** regenerate both apps' files:
@@ -55,7 +55,7 @@ The Apple and Android apps read the same catalogs, converted to each platform's 
 
 ## CLI
 
-The CLI reads its own catalog, `packages/i18n/messages/cli/<locale>.json`, through `text("key", values)` in `apps/cli/src/i18n.ts`, a translator from `makeTranslator` in `@teak/i18n/format` (no catalogs of its own, so the CLI bundles only its own) with English filling any gap. It picks the language in this order: English for `--json`; `TEAK_LANG`; English for agents, CI and tests; the account's language, saved in `~/.config/teak/language` (or under `$XDG_CONFIG_HOME`) when `teak whoami` or `teak auth status` sees it; then `LC_ALL`, `LC_MESSAGES` and `LANG`; then English.
+The CLI reads its own catalog, `packages/shared/i18n/messages/cli/<locale>.json`, through `text("key", values)` in `apps/cli/src/i18n.ts`, a translator from `makeTranslator` in `@teak/shared/i18n/format` (no catalogs of its own, so the CLI bundles only its own) with English filling any gap. It picks the language in this order: English for `--json`; `TEAK_LANG`; English for agents, CI and tests; the account's language, saved in `~/.config/teak/language` (or under `$XDG_CONFIG_HOME`) when `teak whoami` or `teak auth status` sees it; then `LC_ALL`, `LC_MESSAGES` and `LANG`; then English.
 
 Only what people read is translated: help, messages, errors and table headings. `--json` output, ids, command and flag names, and search syntax stay as they are, so scripts and agents never see a change. Effect's own help scaffolding (`USAGE`, `DESCRIPTION`) stays English.
 

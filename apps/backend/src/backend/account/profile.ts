@@ -1,5 +1,5 @@
 import { FREE_TIER_LIMIT } from "@teak/shared/constants";
-import { isApprovedActiveSubscription } from "@teak/shared/polarPlans";
+import { isApprovedActiveSubscription } from "@teak/shared/account/polarPlans";
 import { Effect } from "effect";
 import { readSetting, settings } from "../../services/config";
 import {

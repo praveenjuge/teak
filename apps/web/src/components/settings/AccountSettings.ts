@@ -1,9 +1,9 @@
 import type { V1Result } from "@teak/api/operations";
-import { LOCALE_NAMES } from "@teak/i18n";
-import { captureEvent } from "@teak/shared/analytics";
-import { captureClientException } from "@teak/shared/clientTelemetry";
+import { LOCALE_NAMES } from "@teak/shared/i18n";
+import { captureEvent } from "@teak/shared/telemetry/analytics";
+import { captureClientException } from "@teak/shared/telemetry/clientTelemetry";
 import { FREE_TIER_LIMIT } from "@teak/shared/constants";
-import { SETTINGS_PATHS } from "@teak/shared/webRoutes";
+import { SETTINGS_PATHS } from "@teak/shared/web/webRoutes";
 import { Cause, Effect, Layer, Schema } from "effect";
 import * as Command from "effect/ui/Command";
 import * as Component from "effect/ui/Component";

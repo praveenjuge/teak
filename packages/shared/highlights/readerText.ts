@@ -1,6 +1,6 @@
-import { parseArticleImageToken } from "../article";
-import { prepareMarkdown } from "../preparedMarkdown";
-import { type PreparedNode, withoutTitle } from "../preparedText";
+import { parseArticleImageToken } from "../text/article";
+import { prepareMarkdown } from "../text/preparedMarkdown";
+import { type PreparedNode, withoutTitle } from "../text/preparedText";
 import { normalizeReaderText } from "./anchor";
 import { BACK_ARROW, FOOTNOTES_LABEL } from "./constants";
 

@@ -1,5 +1,5 @@
-import { isLocalDevelopmentHostname } from "@teak/shared/localHosts";
-import { appUrlOn, TEAK_APP_URL } from "@teak/shared/webRoutes";
+import { isLocalDevelopmentHostname } from "@teak/shared/web/localHosts";
+import { appUrlOn, TEAK_APP_URL } from "@teak/shared/web/webRoutes";
 import { Result } from "effect";
 import type { ReadEnv } from "./context";
 

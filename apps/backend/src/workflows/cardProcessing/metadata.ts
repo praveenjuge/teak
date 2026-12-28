@@ -1,10 +1,13 @@
-import { cardLinkTokensToText } from "@teak/shared/cardLinks";
+import { cardLinkTokensToText } from "@teak/shared/cards/cardLinks";
 import {
   extractVisualStylesFromTags,
   isVisualStyleCardType,
 } from "@teak/shared/constants";
-import { inferFileFormat } from "@teak/shared/fileFormats";
-import { stageCompleted, stagePending } from "@teak/shared/processingStatus";
+import { inferFileFormat } from "@teak/shared/files/fileFormats";
+import {
+  stageCompleted,
+  stagePending,
+} from "@teak/shared/cards/processingStatus";
 import { Clock, Effect, Result } from "effect";
 import { withAiUsage } from "../../ai/aiUsage";
 import { errorMessage } from "../../errors";

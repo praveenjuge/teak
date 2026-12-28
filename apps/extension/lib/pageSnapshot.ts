@@ -1,4 +1,4 @@
-import { PAGE_SNAPSHOT_MAX_BYTES } from "@teak/shared/pageArchive";
+import { PAGE_SNAPSHOT_MAX_BYTES } from "@teak/shared/cards/pageArchive";
 import { Data, Effect } from "effect";
 import type { TeakEffectClient } from "teak-sdk/effect";
 import { browser } from "wxt/browser";

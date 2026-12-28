@@ -1,4 +1,8 @@
-import { LOCALE_NAMES, type Locale, SUPPORTED_LOCALES } from "@teak/i18n";
+import {
+  LOCALE_NAMES,
+  type Locale,
+  SUPPORTED_LOCALES,
+} from "@teak/shared/i18n";
 import { Result, Schema } from "effect";
 import { makeSettingsSelect } from "./SettingsSelect";
 

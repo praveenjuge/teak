@@ -12,7 +12,7 @@ if (!GlobalRegistrator.isRegistered) {
 }
 const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
 const { configureClientTelemetry, resetClientTelemetry } =
-  await import("@teak/shared/clientTelemetry");
+  await import("@teak/shared/telemetry/clientTelemetry");
 const { EMPTY_SEARCH_URL_STATE } = await import("@/lib/searchUrlState");
 const { makeLibraryPage } = await import("..");
 afterAll(() => GlobalRegistrator.unregister());

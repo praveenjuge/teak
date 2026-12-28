@@ -3,7 +3,7 @@ import {
   intlLocale,
   type TeakNamespace,
   type TeakTranslator,
-} from "@teak/i18n";
+} from "@teak/shared/i18n";
 import { Option, Schema } from "effect";
 import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";

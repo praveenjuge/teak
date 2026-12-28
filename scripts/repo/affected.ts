@@ -76,13 +76,12 @@ export const READS: Readonly<Record<string, readonly string[]>> = {
     "apps/backend/src",
     "apps/backend/wrangler.jsonc",
   ],
-  "packages/shared": ["packages/i18n"],
   e2e: [
     ".agents/skills",
     "apps/cli/src",
     "apps/backend/src/email",
     "apps/extension",
-    "packages/i18n",
+    "packages/shared",
   ],
   // Its tests cover the workflows, the native apps' scripts and the tools that
   // read the other workspaces.

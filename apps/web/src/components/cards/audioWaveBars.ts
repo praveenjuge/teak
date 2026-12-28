@@ -1,4 +1,7 @@
-import { AUDIO_WAVE_BARS, getAudioWaveHeight } from "@teak/shared/audioWave";
+import {
+  AUDIO_WAVE_BARS,
+  getAudioWaveHeight,
+} from "@teak/shared/files/audioWave";
 
 export const AUDIO_WAVE_BAR_WIDTH_PX = 2;
 

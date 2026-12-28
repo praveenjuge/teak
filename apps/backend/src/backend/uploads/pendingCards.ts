@@ -1,7 +1,7 @@
 import { decodeRequest } from "@teak/api/issues";
 import { CreateCardRequest } from "@teak/api/schemas/cards";
-import type { CardCreationSource } from "@teak/shared/analytics";
-import { isMarkdownFileName } from "@teak/shared/markdown";
+import type { CardCreationSource } from "@teak/shared/telemetry/analytics";
+import { isMarkdownFileName } from "@teak/shared/text/markdown";
 import { Effect } from "effect";
 import type { BackgroundContext } from "../background/context";
 import {

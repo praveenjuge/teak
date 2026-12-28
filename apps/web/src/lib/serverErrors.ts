@@ -1,4 +1,4 @@
-import { englishMessages, type TeakTranslator } from "@teak/i18n";
+import { englishMessages, type TeakTranslator } from "@teak/shared/i18n";
 import { MAX_FILES_PER_UPLOAD } from "@teak/shared/constants";
 import {
   MAX_FOLDER_AUTO_TAGS,
@@ -7,8 +7,8 @@ import {
   MAX_FOLDERS_PER_CARD,
   MAX_FOLDERS_PER_USER,
   MAX_SMART_FOLDER_QUERY_LENGTH,
-} from "@teak/shared/folders";
-import { MAX_CARD_TAGS, MAX_TAG_NAME_LENGTH } from "@teak/shared/tags";
+} from "@teak/shared/cards/folders";
+import { MAX_CARD_TAGS, MAX_TAG_NAME_LENGTH } from "@teak/shared/cards/tags";
 import { englishTranslator } from "@/lib/englishTranslators";
 import { refusalOf } from "@/lib/v1Errors";
 

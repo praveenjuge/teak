@@ -5,22 +5,22 @@ import {
   makeTranslator,
   type TranslatorShape,
   withFallback,
-} from "@teak/i18n/format";
+} from "@teak/shared/i18n/format";
 import {
   DEFAULT_LOCALE,
   htmlLang,
   isSupportedLocale,
   type Locale,
   SUPPORTED_LOCALES,
-} from "@teak/i18n/locales";
-import de from "@teak/i18n/messages/cli/de.json";
-import en from "@teak/i18n/messages/cli/en.json";
-import es from "@teak/i18n/messages/cli/es.json";
-import fr from "@teak/i18n/messages/cli/fr.json";
-import ja from "@teak/i18n/messages/cli/ja.json";
-import ko from "@teak/i18n/messages/cli/ko.json";
-import ptBR from "@teak/i18n/messages/cli/pt-BR.json";
-import zhHans from "@teak/i18n/messages/cli/zh-Hans.json";
+} from "@teak/shared/i18n/locales";
+import de from "@teak/shared/i18n/messages/cli/de.json";
+import en from "@teak/shared/i18n/messages/cli/en.json";
+import es from "@teak/shared/i18n/messages/cli/es.json";
+import fr from "@teak/shared/i18n/messages/cli/fr.json";
+import ja from "@teak/shared/i18n/messages/cli/ja.json";
+import ko from "@teak/shared/i18n/messages/cli/ko.json";
+import ptBR from "@teak/shared/i18n/messages/cli/pt-BR.json";
+import zhHans from "@teak/shared/i18n/messages/cli/zh-Hans.json";
 import { Effect } from "effect";
 import { configDir } from "./configDir";
 import { isAgent, isCI } from "./mode";

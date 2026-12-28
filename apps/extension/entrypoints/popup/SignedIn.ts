@@ -1,5 +1,5 @@
-import { MAX_FILE_SIZE } from "@teak/shared/fileFormats";
-import { SETTINGS_PATHS } from "@teak/shared/webRoutes";
+import { MAX_FILE_SIZE } from "@teak/shared/files/fileFormats";
+import { SETTINGS_PATHS } from "@teak/shared/web/webRoutes";
 import { Effect, Layer, Schema, Stream } from "effect";
 import { Command, Component, Subscription, UiSchema } from "effect/ui";
 import { Html, HtmlFiles } from "effect/ui/html";

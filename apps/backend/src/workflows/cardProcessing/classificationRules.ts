@@ -1,5 +1,5 @@
 import type { CardType } from "@teak/shared/constants";
-import { inferFileFormat } from "@teak/shared/fileFormats";
+import { inferFileFormat } from "@teak/shared/files/fileFormats";
 import {
   type Color,
   extractPaletteColors,

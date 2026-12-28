@@ -1,4 +1,4 @@
-import type { CardCreationSource } from "@teak/shared/analytics";
+import type { CardCreationSource } from "@teak/shared/telemetry/analytics";
 import type { CardType } from "@teak/shared/constants";
 import {
   extensionForMimeType,
@@ -11,7 +11,7 @@ import {
   mimeTypeForFormat,
   validateFileFormat,
   validateFileName,
-} from "@teak/shared/fileFormats";
+} from "@teak/shared/files/fileFormats";
 import {
   buildCardObjectKey,
   filesCardKeyPrefix,
@@ -20,12 +20,12 @@ import {
 import {
   isMarkdownFileName,
   MARKDOWN_CONTENT_MAX_BYTES,
-} from "@teak/shared/markdown";
+} from "@teak/shared/text/markdown";
 import {
   buildInitialProcessingStatus,
   isFileUnreadable,
   stageCompleted,
-} from "@teak/shared/processingStatus";
+} from "@teak/shared/cards/processingStatus";
 import { Effect } from "effect";
 import {
   checkEmailAttachmentClaim,

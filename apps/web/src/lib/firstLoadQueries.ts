@@ -1,4 +1,4 @@
-import { TAGS_PATH } from "@teak/shared/webRoutes";
+import { TAGS_PATH } from "@teak/shared/web/webRoutes";
 import type { QueryKey } from "@/lib/appStore";
 import { initialCardsSearchQueryArgs } from "./cardsSearchState";
 import { type FolderSummary, folderIdForPath } from "./folders";

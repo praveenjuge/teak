@@ -1,11 +1,11 @@
-import { prepareMarkdown } from "@teak/shared/preparedMarkdown";
+import { prepareMarkdown } from "@teak/shared/text/preparedMarkdown";
 import {
   type CodeColors,
   type CodeGrammar,
   grammarFor,
   type PreparedText,
   type PreparedView,
-} from "@teak/shared/preparedText";
+} from "@teak/shared/text/preparedText";
 import { Effect } from "effect";
 
 // The grammars run only when a text with code is first asked for, not when

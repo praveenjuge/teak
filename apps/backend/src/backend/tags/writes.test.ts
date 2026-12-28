@@ -1,4 +1,4 @@
-import { TAG_OPERATION_STALL_MS } from "@teak/shared/tags";
+import { TAG_OPERATION_STALL_MS } from "@teak/shared/cards/tags";
 import {
   beforeEach,
   describe,

@@ -12,7 +12,7 @@ import {
   mcpToolOutcome,
   runTeakV1Tool,
 } from "@teak/api/mcp/tools";
-import { TEAK_FILES_ORIGIN } from "@teak/shared/filesOrigins";
+import { TEAK_FILES_ORIGIN } from "@teak/shared/files/filesOrigins";
 import {
   buildAppResourceContents,
   TEAK_APP_RESOURCE,

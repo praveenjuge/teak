@@ -1,4 +1,4 @@
-import { captureEvent } from "@teak/shared/analytics";
+import { captureEvent } from "@teak/shared/telemetry/analytics";
 import {
   CARD_ERROR_CODES,
   CARD_ERROR_MESSAGES,

@@ -1,5 +1,5 @@
 import { test } from "bun:test";
-import { SUPPORTED_LOCALES } from "@teak/i18n";
+import { SUPPORTED_LOCALES } from "@teak/shared/i18n";
 import { describe, expect, it, runTest } from "@teak/shared/testing/effectTest";
 import { Effect } from "effect";
 import { HtmlServer } from "effect/ui/html";
@@ -11,7 +11,7 @@ import { linkCard, noteCard, paletteCard } from "./fixtures";
 
 const catalog = Effect.fnUntraced(function* (locale: string) {
   const messages = (yield* Effect.promise(
-    () => import(`../../../../../packages/i18n/messages/${locale}.json`)
+    () => import(`../../../../../packages/shared/i18n/messages/${locale}.json`)
   )).default as AppMessages;
   return { cards: { types: messages.cards.types }, mcpApp: messages.mcpApp };
 });

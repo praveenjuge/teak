@@ -1,5 +1,5 @@
 import { resolve } from "node:path";
-import { RATE_LIMIT_CONFIG } from "@teak/shared/rateLimits";
+import { RATE_LIMIT_CONFIG } from "@teak/shared/service/rateLimits";
 import { describe, expect, it } from "@teak/shared/testing/effectTest";
 import { Effect } from "effect";
 import { unstable_readConfig } from "wrangler";

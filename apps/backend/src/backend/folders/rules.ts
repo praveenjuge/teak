@@ -4,7 +4,7 @@ import {
   MAX_FOLDER_AUTO_TAGS,
   MAX_FOLDER_RULES,
   MAX_FOLDERS_PER_CARD,
-} from "@teak/shared/folders";
+} from "@teak/shared/cards/folders";
 import { parseSearchQuery } from "@teak/shared/search/qualifiers";
 import { buildCardSearchText } from "@teak/shared/search/searchText";
 import {
@@ -12,7 +12,7 @@ import {
   normalizeTagList,
   tagKey,
   typedTagName,
-} from "@teak/shared/tags";
+} from "@teak/shared/cards/tags";
 import { Effect } from "effect";
 import { patchCard } from "../cards/cardWrites";
 import {

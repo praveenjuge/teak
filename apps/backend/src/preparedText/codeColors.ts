@@ -3,7 +3,7 @@ import {
   type CodeColor,
   type CodeColors,
   type CodeGrammar,
-} from "@teak/shared/preparedText";
+} from "@teak/shared/text/preparedText";
 import { type HighlightNode, highlight } from "./highlighter.js";
 
 const CLASS_COLORS: Record<string, CodeColor> = {

@@ -2,7 +2,7 @@ import type { Plugin } from "vite";
 
 /**
  * The top-level message namespaces the extension reads. Every other part of
- * packages/i18n's catalogs is the web app's (about 95% of each file), so the
+ * packages/shared/i18n's catalogs is the web app's (about 95% of each file), so the
  * build leaves it out of the popup and background bundles.
  * __tests__/vite/extensionMessages.test.ts checks the extension's code only
  * asks for these.
@@ -10,7 +10,8 @@ import type { Plugin } from "vite";
 export const EXTENSION_NAMESPACES: readonly string[] = ["extension"];
 
 // The web app's catalogs, one per language; not messages/cli or messages/native.
-const CATALOG = /[/\\]packages[/\\]i18n[/\\]messages[/\\][^/\\]+\.json$/;
+const CATALOG =
+  /[/\\]packages[/\\]shared[/\\]i18n[/\\]messages[/\\][^/\\]+\.json$/;
 
 export const isMessageCatalog = (id: string) =>
   CATALOG.test(id.split("?")[0] ?? id);

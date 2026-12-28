@@ -3,19 +3,19 @@ import {
   extensionLocaleDir,
   type Locale,
   SUPPORTED_LOCALES,
-} from "../../../packages/i18n/src/locales";
+} from "../../../packages/shared/i18n/locales";
 import {
   type Arguments,
   loadNativeCatalogs,
   parseNativeMessage,
   position,
   type Segment,
-} from "../../../packages/i18n/src/native";
+} from "../../../packages/shared/i18n/native";
 
 const APPLE = resolve(import.meta.dir, "..");
 const MESSAGES_DIR = resolve(
   import.meta.dir,
-  "../../../packages/i18n/messages"
+  "../../../packages/shared/i18n/messages"
 );
 
 const INFO_PLIST = "apple.infoPlist.";

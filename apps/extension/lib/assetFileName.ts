@@ -1,7 +1,7 @@
 import {
   inferFileFormat,
   MAX_FILE_NAME_LENGTH,
-} from "@teak/shared/fileFormats";
+} from "@teak/shared/files/fileFormats";
 import { Option } from "effect";
 
 const FALLBACK_NAME = "download";

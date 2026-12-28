@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { checkFileFormat } from "@teak/shared/fileFormats";
+import { checkFileFormat } from "@teak/shared/files/fileFormats";
 import { assetFileName } from "../../lib/assetFileName";
 
 const nameOf = (

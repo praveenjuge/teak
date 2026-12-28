@@ -1,4 +1,4 @@
-import { SETTINGS_PATHS } from "@teak/shared/webRoutes";
+import { SETTINGS_PATHS } from "@teak/shared/web/webRoutes";
 import {
   Context,
   Effect,

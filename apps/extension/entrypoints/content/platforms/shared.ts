@@ -1,4 +1,4 @@
-import type { PagePattern } from "@teak/shared/pagePatterns";
+import type { PagePattern } from "@teak/shared/service/pagePatterns";
 
 /** Every post on the page, for the sites that list links to others. */
 export const findListedPosts = (

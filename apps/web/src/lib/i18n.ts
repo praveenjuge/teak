@@ -5,7 +5,7 @@ import {
   type TeakTranslator,
   type UiLocale,
   withEnglishFallback,
-} from "@teak/i18n";
+} from "@teak/shared/i18n";
 import { Effect } from "effect";
 import * as Atom from "effect/reactivity/Atom";
 import * as AtomRegistry from "effect/reactivity/AtomRegistry";

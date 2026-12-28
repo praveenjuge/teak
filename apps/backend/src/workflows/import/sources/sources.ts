@@ -1,4 +1,4 @@
-import type { ImportMode } from "@teak/shared/importSources";
+import type { ImportMode } from "@teak/shared/files/importSources";
 import type { Result } from "effect";
 import { type ParsedBookmarkItem, parseBookmarksHtml } from "./bookmarks";
 import { parseGenericCsv } from "./genericCsv";

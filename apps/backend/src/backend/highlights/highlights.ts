@@ -14,7 +14,7 @@ import {
   NOTE_TOO_LONG_MESSAGE,
   QUOTE_TOO_LONG_MESSAGE,
 } from "@teak/shared/highlights/constants";
-import { RATE_LIMIT_CONFIG } from "@teak/shared/rateLimits";
+import { RATE_LIMIT_CONFIG } from "@teak/shared/service/rateLimits";
 import { Effect } from "effect";
 import { patchCard } from "../cards/cardWrites";
 import { onCardChanged } from "../cards/onCardChanged";

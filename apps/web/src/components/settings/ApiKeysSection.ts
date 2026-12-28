@@ -1,6 +1,6 @@
 import type { V1Result } from "@teak/api/operations";
-import type { TeakTranslator } from "@teak/i18n";
-import { API_KEY_NAME_MAX_LENGTH } from "@teak/shared/apiKeyName";
+import type { TeakTranslator } from "@teak/shared/i18n";
+import { API_KEY_NAME_MAX_LENGTH } from "@teak/shared/account/apiKeyName";
 import { Context, Data, Effect, Layer, Redacted, Schema } from "effect";
 import * as Atom from "effect/reactivity/Atom";
 import * as AtomRegistry from "effect/reactivity/AtomRegistry";

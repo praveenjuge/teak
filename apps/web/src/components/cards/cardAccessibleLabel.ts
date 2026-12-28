@@ -1,4 +1,4 @@
-import type { TeakTranslator } from "@teak/i18n";
+import type { TeakTranslator } from "@teak/shared/i18n";
 import { cardTitle } from "../../lib/cardTypes";
 import type { LinkTitleTranslator } from "../../lib/linkTitle";
 import type { CardWithUrls } from "./types";

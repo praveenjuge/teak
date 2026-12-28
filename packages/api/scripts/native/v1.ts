@@ -1,5 +1,5 @@
 import { cardTypes } from "@teak/shared/constants";
-import { FOLDER_COLORS } from "@teak/shared/folders";
+import { FOLDER_COLORS } from "@teak/shared/cards/folders";
 import { Array as Arr, SchemaAST } from "effect";
 import { PUBLIC_API_CARD_SORTS, publicApiPathParams } from "../../src/contract";
 import {

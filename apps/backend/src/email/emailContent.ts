@@ -1,4 +1,4 @@
-import { MARKDOWN_CONTENT_MAX_BYTES } from "@teak/shared/markdown";
+import { MARKDOWN_CONTENT_MAX_BYTES } from "@teak/shared/text/markdown";
 import { parseDocument } from "htmlparser2";
 
 export type EmailCardPlan =
