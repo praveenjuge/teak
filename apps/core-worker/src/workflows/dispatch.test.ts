@@ -1,6 +1,6 @@
 import { afterEach, describe, expect } from "bun:test";
 import { it } from "@teak/effect-test";
-import { Effect } from "effect";
+import { Deferred, Effect, Fiber } from "effect";
 import { dispatchItems, parseDispatchItems } from "./dispatch";
 
 const VAULT = { vault: "teak_user_1" };
@@ -105,6 +105,40 @@ describe("dispatchItems analytics events", () => {
           body: { batch: [{ distinct_id: "teak_u1", uuid: signedUp.uuid }] },
           url: "https://us.i.posthog.com/batch/",
         },
+      ]);
+    })
+  );
+
+  it.live("starts a card's run while PostHog has yet to answer", () =>
+    Effect.gen(function* () {
+      const answered = yield* Deferred.make<void>();
+      globalThis.fetch = (() =>
+        Effect.runPromise(
+          Deferred.await(answered).pipe(Effect.as(new Response("{}")))
+        )) as unknown as typeof fetch;
+      const cards = fakeWorkflow();
+      const sending = yield* Effect.forkChild(
+        dispatchItems(
+          { CARD_PROCESSING: cards.binding, POSTHOG_PROJECT_TOKEN: "phc_test" },
+          yield* parseDispatchItems([
+            signedUp,
+            {
+              id: "card-abc-1",
+              params: { cardId: "abc", rev: 1 },
+              type: "workflow",
+              workflow: "card-processing",
+            },
+          ]),
+          VAULT
+        )
+      );
+      yield* Effect.sleep("20 millis");
+      expect(cards.created.map(({ id }) => id)).toEqual(["card-abc-1"]);
+
+      yield* Deferred.succeed(answered, undefined);
+      expect((yield* Fiber.join(sending)).results).toEqual([
+        { index: 0, ok: true },
+        { index: 1, ok: true },
       ]);
     })
   );

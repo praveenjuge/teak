@@ -1,5 +1,5 @@
 import { isValidObjectKey } from "@teak/shared/files/storage";
-import { Effect, Result, Schema } from "effect";
+import { Effect, Fiber, Result, Schema } from "effect";
 import type { InvalidOpInput } from "../opFailure";
 import { opInput } from "../opParams";
 import {
@@ -181,9 +181,9 @@ export const dispatchItems = (
       results[index] = { index, ok: true };
       return [item];
     });
-    if (events.length > 0) {
-      yield* sendBackendEvents(env, events);
-    }
+    // Sent beside the runs, never before them: a card shouldn't wait for
+    // PostHog to answer before its processing starts.
+    const sending = yield* Effect.forkChild(sendBackendEvents(env, events));
 
     const deletions = items.flatMap((item, index) =>
       item?.type === "delete-objects" ? [{ index, keys: item.keys }] : []
@@ -268,5 +268,6 @@ export const dispatchItems = (
         }
       }
     }
+    yield* Fiber.join(sending);
     return { results };
   });
