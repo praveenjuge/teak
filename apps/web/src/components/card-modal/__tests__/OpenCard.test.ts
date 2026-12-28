@@ -751,10 +751,13 @@ for (const [notesAre, saves] of [
       Effect.gen(function* () {
         const card = cardOf();
         yield* transport.reply("getCard", card);
+        // Either write can go first, and a refused one reads the card again:
+        // that read has to know the notes that were saved.
+        const saved = { ...card, notes: "New note" };
         answer = (_path, { body }: { body: { content?: string } }) =>
           body.content || !saves
             ? refuse()
-            : Promise.resolve({ ...card, notes: "New note" });
+            : transport.reply("getCard", saved).pipe(Effect.as(saved));
         yield* quietly(() =>
           Effect.gen(function* () {
             yield* show({ card: null, cardId: card.id, signedIn: true });
