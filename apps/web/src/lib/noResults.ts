@@ -1,9 +1,4 @@
 import { parseSearchQuery, type SearchExpression } from "@teak/shared";
-import type { V1Page } from "./appQueries";
-import { APP_QUERY_ROOT } from "./appQueryClient";
-import type { AppStore, InfiniteData } from "./appStore";
-import type { ClientCard } from "./cardTypes";
-import { buildSearchVocabulary, suggestSearchSpelling } from "./didYouMean";
 
 /** What a search that found nothing can offer instead. */
 
@@ -71,25 +66,3 @@ export const searchNoteText = (
   }
   return words;
 };
-
-const seenCards = (client: AppStore): ClientCard[] =>
-  client
-    .getQueriesData<InfiniteData<V1Page<ClientCard>>>({
-      queryKey: [APP_QUERY_ROOT, "listLibraryCards"],
-    })
-    .flatMap(([, data]) => data?.pages.flatMap((page) => page.items) ?? []);
-
-/** The search someone may have meant, from the tags, folders and cards seen so far. */
-export const spellingFor = (
-  searchTerms: string,
-  store: AppStore,
-  names: { folders?: readonly string[]; tags?: readonly { name: string }[] }
-): string | null =>
-  suggestSearchSpelling(
-    searchTerms,
-    buildSearchVocabulary([
-      ...(names.tags ?? []).map(({ name }) => name),
-      ...(names.folders ?? []),
-      ...seenCards(store).map((card) => card.metadataTitle ?? card.content),
-    ])
-  );

@@ -147,6 +147,8 @@ public enum V1Wire {
         public static let listTopSites = Operation<V1Wire.Empty, V1Wire.ListTopSitesAnswer>(id: "listTopSites", method: "GET", path: "/v1/cards/top-sites")
         public static let getHiddenCards = Operation<V1Wire.Empty, V1Wire.GetHiddenCardsAnswer>(id: "getHiddenCards", method: "GET", path: "/v1/cards/hidden")
         public static let listLibraryCards = Operation<V1Wire.Empty, V1Wire.CardsPageResponse>(id: "listLibraryCards", method: "GET", path: "/v1/cards/library")
+        public static let recordCardRevisited = Operation<V1Wire.RecordCardRevisitedBody, V1Wire.Empty>(id: "recordCardRevisited", method: "POST", path: "/v1/cards/{cardId}/revisited")
+        public static let dealRevisitDeck = Operation<V1Wire.DealRevisitDeckBody, V1Wire.DealRevisitDeckAnswer>(id: "dealRevisitDeck", method: "POST", path: "/v1/cards/revisit")
         public static let requestLibraryMeaning = Operation<V1Wire.RequestLibraryMeaningBody, V1Wire.RequestLibraryMeaningAnswer>(id: "requestLibraryMeaning", method: "POST", path: "/v1/cards/library/meaning")
         public static let requestLibraryRelevance = Operation<V1Wire.RequestLibraryRelevanceBody, V1Wire.RequestLibraryRelevanceAnswer>(id: "requestLibraryRelevance", method: "POST", path: "/v1/cards/library/relevance")
         public static let listCardLinkSuggestions = Operation<V1Wire.Empty, V1Wire.ListCardLinkSuggestionsAnswer>(id: "listCardLinkSuggestions", method: "GET", path: "/v1/cards/link-suggestions")
@@ -254,6 +256,8 @@ public enum V1Wire {
             listTopSites,
             getHiddenCards,
             listLibraryCards,
+            recordCardRevisited,
+            dealRevisitDeck,
             requestLibraryMeaning,
             requestLibraryRelevance,
             listCardLinkSuggestions,
@@ -639,6 +643,14 @@ public enum V1Wire {
 
         public static func listLibraryCards(query: V1Wire.ListLibraryCardsQuery = .init()) -> Request<V1Wire.Empty, V1Wire.CardsPageResponse> {
             Request(operation: Operations.listLibraryCards, parameters: [:], query: query.items, body: nil)
+        }
+
+        public static func recordCardRevisited(cardId: String, body: V1Wire.RecordCardRevisitedBody) -> Request<V1Wire.RecordCardRevisitedBody, V1Wire.Empty> {
+            Request(operation: Operations.recordCardRevisited, parameters: ["cardId": cardId], query: [], body: body)
+        }
+
+        public static func dealRevisitDeck(body: V1Wire.DealRevisitDeckBody) -> Request<V1Wire.DealRevisitDeckBody, V1Wire.DealRevisitDeckAnswer> {
+            Request(operation: Operations.dealRevisitDeck, parameters: [:], query: [], body: body)
         }
 
         public static func requestLibraryMeaning(body: V1Wire.RequestLibraryMeaningBody) -> Request<V1Wire.RequestLibraryMeaningBody, V1Wire.RequestLibraryMeaningAnswer> {
@@ -1167,6 +1179,8 @@ extension V1Wire {
         /// Archived cards are hidden from the library and listings unless you ask for them with `archived`.
         public var isArchived: Bool
         public var isFavorited: Bool
+        /// True while Teak is still working on this, so reading it again can bring something new.
+        public var isProcessing: Bool?
         /// True while the card is pinned to the top of the library, at most 12 cards. Archiving or trashing a card unpins it.
         public var isPinned: Bool?
         /// True when one of the card's tags is `secret` or `hidden` (any case). Hidden cards are left out of every list and search unless the search names one of those tags, as `q=#secret`, `q=tag:hidden` or `tag=secret`. Getting the card by id, `/v1/cards/changes` and exports still include it. Read-only: change the tags to change it.
@@ -1212,7 +1226,7 @@ extension V1Wire {
         /// True when more than 100 cards link to this card.
         public var backlinksTruncated: Bool?
 
-        public init(aiSummary: String? = nil, aiTags: [String], aiTranscript: String? = nil, appUrl: String, archive: V1Wire.Archive? = nil, article: V1Wire.Article? = nil, aspectRatio: Double? = nil, compactUrl: String? = nil, content: String, highlightCount: Double? = nil, isDeleted: Bool? = nil, metadataStatus: String? = nil, processingStatus: JSONValue? = nil, linkPreviewDescription: String? = nil, linkFacts: [V1Wire.LinkFact]? = nil, linkPreviewTitle: String? = nil, linkPreviewStatus: String? = nil, linkPreviewImageSize: V1Wire.Size? = nil, linkPdfUrl: String? = nil, screenshotSize: V1Wire.Size? = nil, screenshotLowDetail: Bool? = nil, visualStyles: [String]? = nil, colorHues: [String]? = nil, colorHexes: [String]? = nil, hasFileText: Bool? = nil, fileTextLength: Double? = nil, hasOcrText: Bool? = nil, hasTranscript: Bool? = nil, linkCategory: String? = nil, linkPrice: V1Wire.LinkPrice? = nil, linkFaviconUrl: String? = nil, fileWidth: Double? = nil, fileHeight: Double? = nil, audioWaveform: V1Wire.AudioWaveform? = nil, videoScrub: V1Wire.VideoScrub? = nil, colors: [V1Wire.Color]? = nil, createdAt: Double, detailUrl: String? = nil, fileDuration: Double? = nil, fileExtension: String? = nil, fileKind: String? = nil, fileLanguage: String? = nil, fileName: String? = nil, filePreview: JSONValue? = nil, fileSize: Double? = nil, fileUrl: String? = nil, id: String, imageExif: V1Wire.ImageExif? = nil, archivedAt: Double? = nil, completedAt: Double? = nil, goneAt: Double? = nil, folderIds: [String]? = nil, isArchived: Bool, isFavorited: Bool, isPinned: Bool? = nil, isHidden: Bool? = nil, linkPreviewImageUrl: String? = nil, linkPreviewMedia: [V1Wire.LinkPreviewMedia]? = nil, linkSiteName: String? = nil, linkAuthor: String? = nil, linkPublisher: String? = nil, linkPublishedAt: String? = nil, metadataDescription: String? = nil, metadataTitle: String? = nil, metadataTitleEdited: Bool? = nil, mimeType: String? = nil, notes: String? = nil, placeholderUrl: String? = nil, previewText: String? = nil, savedAt: Double? = nil, screenshotUrl: String? = nil, sourceTitle: String? = nil, sourceUrl: String? = nil, tags: [String], thumbnailOverridden: Bool? = nil, thumbnailUrl: String? = nil, title: String, type: String, updatedAt: Double, url: String? = nil, links: [V1Wire.CardLinkRef]? = nil, linksTruncated: Bool? = nil, backlinks: [V1Wire.CardLinkRef]? = nil, backlinksTruncated: Bool? = nil) {
+        public init(aiSummary: String? = nil, aiTags: [String], aiTranscript: String? = nil, appUrl: String, archive: V1Wire.Archive? = nil, article: V1Wire.Article? = nil, aspectRatio: Double? = nil, compactUrl: String? = nil, content: String, highlightCount: Double? = nil, isDeleted: Bool? = nil, metadataStatus: String? = nil, processingStatus: JSONValue? = nil, linkPreviewDescription: String? = nil, linkFacts: [V1Wire.LinkFact]? = nil, linkPreviewTitle: String? = nil, linkPreviewStatus: String? = nil, linkPreviewImageSize: V1Wire.Size? = nil, linkPdfUrl: String? = nil, screenshotSize: V1Wire.Size? = nil, screenshotLowDetail: Bool? = nil, visualStyles: [String]? = nil, colorHues: [String]? = nil, colorHexes: [String]? = nil, hasFileText: Bool? = nil, fileTextLength: Double? = nil, hasOcrText: Bool? = nil, hasTranscript: Bool? = nil, linkCategory: String? = nil, linkPrice: V1Wire.LinkPrice? = nil, linkFaviconUrl: String? = nil, fileWidth: Double? = nil, fileHeight: Double? = nil, audioWaveform: V1Wire.AudioWaveform? = nil, videoScrub: V1Wire.VideoScrub? = nil, colors: [V1Wire.Color]? = nil, createdAt: Double, detailUrl: String? = nil, fileDuration: Double? = nil, fileExtension: String? = nil, fileKind: String? = nil, fileLanguage: String? = nil, fileName: String? = nil, filePreview: JSONValue? = nil, fileSize: Double? = nil, fileUrl: String? = nil, id: String, imageExif: V1Wire.ImageExif? = nil, archivedAt: Double? = nil, completedAt: Double? = nil, goneAt: Double? = nil, folderIds: [String]? = nil, isArchived: Bool, isFavorited: Bool, isProcessing: Bool? = nil, isPinned: Bool? = nil, isHidden: Bool? = nil, linkPreviewImageUrl: String? = nil, linkPreviewMedia: [V1Wire.LinkPreviewMedia]? = nil, linkSiteName: String? = nil, linkAuthor: String? = nil, linkPublisher: String? = nil, linkPublishedAt: String? = nil, metadataDescription: String? = nil, metadataTitle: String? = nil, metadataTitleEdited: Bool? = nil, mimeType: String? = nil, notes: String? = nil, placeholderUrl: String? = nil, previewText: String? = nil, savedAt: Double? = nil, screenshotUrl: String? = nil, sourceTitle: String? = nil, sourceUrl: String? = nil, tags: [String], thumbnailOverridden: Bool? = nil, thumbnailUrl: String? = nil, title: String, type: String, updatedAt: Double, url: String? = nil, links: [V1Wire.CardLinkRef]? = nil, linksTruncated: Bool? = nil, backlinks: [V1Wire.CardLinkRef]? = nil, backlinksTruncated: Bool? = nil) {
             self.aiSummary = aiSummary
             self.aiTags = aiTags
             self.aiTranscript = aiTranscript
@@ -1267,6 +1281,7 @@ extension V1Wire {
             self.folderIds = folderIds
             self.isArchived = isArchived
             self.isFavorited = isFavorited
+            self.isProcessing = isProcessing
             self.isPinned = isPinned
             self.isHidden = isHidden
             self.linkPreviewImageUrl = linkPreviewImageUrl
@@ -1425,6 +1440,8 @@ extension V1Wire {
         public var isFavorited: Bool
         /// True while the card is pinned to the top of the library, at most 12 cards. Archiving or trashing a card unpins it.
         public var isPinned: Bool?
+        /// True while Teak is still working on this, so reading it again can bring something new.
+        public var isProcessing: Bool?
         /// True when one of the card's tags is `secret` or `hidden` (any case). Hidden cards are left out of every list and search unless the search names one of those tags, as `q=#secret`, `q=tag:hidden` or `tag=secret`. Getting the card by id, `/v1/cards/changes` and exports still include it. Read-only: change the tags to change it.
         public var isHidden: Bool?
         public var linkPreviewImageUrl: String?
@@ -1487,12 +1504,12 @@ extension V1Wire {
         public var visualStyles: [String]?
         /// The grid preview holds only the beginning of this card's content.
         public var contentIsExcerpt: Bool?
-        /// True on a search's card that matched by meaning only, not by its words. Only the Teak apps' library list (`GET /v1/cards/library`) sets it.
+        /// True on a search's card that matched by meaning only, not by its words. Left out on every other card.
         public var matchedByMeaning: Bool?
         /// On a keyword search's card, the first highlight whose passage (or else note) holds one of the search's words: an excerpt of about 160 characters around the word, with `…` where it was cut, and the word's UTF-16 offsets in it. Left out when no highlight matched.
         public var highlightMatch: V1Wire.CardListItem.HighlightMatch?
 
-        public init(aiSummary: String? = nil, aiTags: [String], aiTranscript: String? = nil, appUrl: String, archive: V1Wire.Archive? = nil, article: V1Wire.Article? = nil, aspectRatio: Double? = nil, highlightCount: Double? = nil, compactUrl: String? = nil, content: String? = nil, colors: [V1Wire.Color]? = nil, createdAt: Double, detailUrl: String? = nil, fileDuration: Double? = nil, fileName: String? = nil, fileSize: Double? = nil, fileTextLength: Double? = nil, hasFileText: Bool? = nil, hasOcrText: Bool? = nil, hasTranscript: Bool? = nil, mimeType: String? = nil, fileExtension: String? = nil, fileKind: String? = nil, fileLanguage: String? = nil, filePreview: JSONValue? = nil, fileHeight: Double? = nil, fileWidth: Double? = nil, audioWaveform: V1Wire.AudioWaveform? = nil, videoScrub: V1Wire.VideoScrub? = nil, fileUrl: String? = nil, id: String, isDeleted: Bool? = nil, isArchived: Bool, completedAt: Double? = nil, goneAt: Double? = nil, folderIds: [String]? = nil, isFavorited: Bool, isPinned: Bool? = nil, isHidden: Bool? = nil, linkPreviewImageUrl: String? = nil, linkPreviewImageSize: V1Wire.Size? = nil, linkPreviewDescription: String? = nil, linkFacts: [V1Wire.LinkFact]? = nil, linkFaviconUrl: String? = nil, linkPdfUrl: String? = nil, linkPreviewStatus: String? = nil, linkPreviewTitle: String? = nil, linkCategory: String? = nil, linkPrice: V1Wire.LinkPrice? = nil, linkPreviewMedia: [V1Wire.LinkPreviewMedia]? = nil, linkSiteName: String? = nil, linkAuthor: String? = nil, linkPublisher: String? = nil, linkPublishedAt: String? = nil, metadataDescription: String? = nil, metadataTitle: String? = nil, metadataTitleEdited: Bool? = nil, notes: String? = nil, placeholderUrl: String? = nil, previewText: String? = nil, metadataStatus: String? = nil, processingStatus: JSONValue? = nil, savedAt: Double? = nil, screenshotLowDetail: Bool? = nil, screenshotSize: V1Wire.Size? = nil, screenshotUrl: String? = nil, sourceTitle: String? = nil, sourceUrl: String? = nil, tags: [String], thumbnailOverridden: Bool? = nil, thumbnailUrl: String? = nil, title: String, type: String, updatedAt: Double, url: String? = nil, colorHexes: [String]? = nil, colorHues: [String]? = nil, visualStyles: [String]? = nil, contentIsExcerpt: Bool? = nil, matchedByMeaning: Bool? = nil, highlightMatch: V1Wire.CardListItem.HighlightMatch? = nil) {
+        public init(aiSummary: String? = nil, aiTags: [String], aiTranscript: String? = nil, appUrl: String, archive: V1Wire.Archive? = nil, article: V1Wire.Article? = nil, aspectRatio: Double? = nil, highlightCount: Double? = nil, compactUrl: String? = nil, content: String? = nil, colors: [V1Wire.Color]? = nil, createdAt: Double, detailUrl: String? = nil, fileDuration: Double? = nil, fileName: String? = nil, fileSize: Double? = nil, fileTextLength: Double? = nil, hasFileText: Bool? = nil, hasOcrText: Bool? = nil, hasTranscript: Bool? = nil, mimeType: String? = nil, fileExtension: String? = nil, fileKind: String? = nil, fileLanguage: String? = nil, filePreview: JSONValue? = nil, fileHeight: Double? = nil, fileWidth: Double? = nil, audioWaveform: V1Wire.AudioWaveform? = nil, videoScrub: V1Wire.VideoScrub? = nil, fileUrl: String? = nil, id: String, isDeleted: Bool? = nil, isArchived: Bool, completedAt: Double? = nil, goneAt: Double? = nil, folderIds: [String]? = nil, isFavorited: Bool, isPinned: Bool? = nil, isProcessing: Bool? = nil, isHidden: Bool? = nil, linkPreviewImageUrl: String? = nil, linkPreviewImageSize: V1Wire.Size? = nil, linkPreviewDescription: String? = nil, linkFacts: [V1Wire.LinkFact]? = nil, linkFaviconUrl: String? = nil, linkPdfUrl: String? = nil, linkPreviewStatus: String? = nil, linkPreviewTitle: String? = nil, linkCategory: String? = nil, linkPrice: V1Wire.LinkPrice? = nil, linkPreviewMedia: [V1Wire.LinkPreviewMedia]? = nil, linkSiteName: String? = nil, linkAuthor: String? = nil, linkPublisher: String? = nil, linkPublishedAt: String? = nil, metadataDescription: String? = nil, metadataTitle: String? = nil, metadataTitleEdited: Bool? = nil, notes: String? = nil, placeholderUrl: String? = nil, previewText: String? = nil, metadataStatus: String? = nil, processingStatus: JSONValue? = nil, savedAt: Double? = nil, screenshotLowDetail: Bool? = nil, screenshotSize: V1Wire.Size? = nil, screenshotUrl: String? = nil, sourceTitle: String? = nil, sourceUrl: String? = nil, tags: [String], thumbnailOverridden: Bool? = nil, thumbnailUrl: String? = nil, title: String, type: String, updatedAt: Double, url: String? = nil, colorHexes: [String]? = nil, colorHues: [String]? = nil, visualStyles: [String]? = nil, contentIsExcerpt: Bool? = nil, matchedByMeaning: Bool? = nil, highlightMatch: V1Wire.CardListItem.HighlightMatch? = nil) {
             self.aiSummary = aiSummary
             self.aiTags = aiTags
             self.aiTranscript = aiTranscript
@@ -1531,6 +1548,7 @@ extension V1Wire {
             self.folderIds = folderIds
             self.isFavorited = isFavorited
             self.isPinned = isPinned
+            self.isProcessing = isProcessing
             self.isHidden = isHidden
             self.linkPreviewImageUrl = linkPreviewImageUrl
             self.linkPreviewImageSize = linkPreviewImageSize
@@ -1741,13 +1759,18 @@ extension V1Wire {
         public var searchMode: V1Wire.SearchMode?
         /// With `q` and `sort=relevance`: whether the search's top results are ordered by how well they match. `false` when scoring was slow, failed, rate-limited, or AI is turned off for the account; the results then keep the search order.
         public var relevanceRanked: Bool?
+        public var understood: V1Wire.SearchUnderstood?
+        /// On a search's first page, when no card holds all its words: the same search with misspelled words corrected from the person's own library. Only a search that finds cards is suggested.
+        public var didYouMean: String?
 
-        public init(items: [V1Wire.CardListItem], pageInfo: V1Wire.CardPageInfo, similarity: V1Wire.SimilarityStatus? = nil, searchMode: V1Wire.SearchMode? = nil, relevanceRanked: Bool? = nil) {
+        public init(items: [V1Wire.CardListItem], pageInfo: V1Wire.CardPageInfo, similarity: V1Wire.SimilarityStatus? = nil, searchMode: V1Wire.SearchMode? = nil, relevanceRanked: Bool? = nil, understood: V1Wire.SearchUnderstood? = nil, didYouMean: String? = nil) {
             self.items = items
             self.pageInfo = pageInfo
             self.similarity = similarity
             self.searchMode = searchMode
             self.relevanceRanked = relevanceRanked
+            self.understood = understood
+            self.didYouMean = didYouMean
         }
     }
 }
@@ -2207,6 +2230,70 @@ extension V1Wire {
 }
 
 extension V1Wire {
+    public struct DealRevisitDeckAnswer: Codable, Sendable, Hashable {
+        public var items: [V1Wire.CardListItem]
+        /// Whether the view has cards left to deal after these
+        public var hasMore: Bool
+
+        public init(items: [V1Wire.CardListItem], hasMore: Bool) {
+            self.items = items
+            self.hasMore = hasMore
+        }
+    }
+}
+
+extension V1Wire {
+    public struct DealRevisitDeckBody: Codable, Sendable, Hashable {
+        /// The search box: words, `#tags`, qualifiers like `is:pinned`, and the commands Teak's search box understands
+        public var q: String?
+        /// Card types to match; any of them
+        public var type: [V1Wire.CardType]?
+        /// Only favorites when true
+        public var favorited: Bool?
+        /// Visual styles; any of them
+        public var style: [String]?
+        /// Color hues; any of them
+        public var hue: [String]?
+        /// Colors by hex; any of them
+        public var hex: [String]?
+        public var savedFrom: Double?
+        public var savedTo: Double?
+        /// A folder ID: only its cards
+        public var folder: String?
+        /// With a smart `folder`: the folder's search as the grid has it, combined with `q`
+        public var folderQuery: String?
+        /// Only cards with this tag
+        public var tag: String?
+        /// How `q` finds cards, as on `listCards`
+        public var mode: V1Wire.SearchMode?
+        /// The person's time zone, such as `Asia/Kolkata`: a new deck starts at their midnight. UTC when left out or unknown.
+        public var timeZone: String?
+        /// Card IDs this app has shown already, so a keep still on its way isn't dealt again
+        public var seen: [String]?
+        /// Deal the view again from the start, kept cards included
+        public var startOver: Bool?
+
+        public init(q: String? = nil, type: [V1Wire.CardType]? = nil, favorited: Bool? = nil, style: [String]? = nil, hue: [String]? = nil, hex: [String]? = nil, savedFrom: Double? = nil, savedTo: Double? = nil, folder: String? = nil, folderQuery: String? = nil, tag: String? = nil, mode: V1Wire.SearchMode? = nil, timeZone: String? = nil, seen: [String]? = nil, startOver: Bool? = nil) {
+            self.q = q
+            self.type = type
+            self.favorited = favorited
+            self.style = style
+            self.hue = hue
+            self.hex = hex
+            self.savedFrom = savedFrom
+            self.savedTo = savedTo
+            self.folder = folder
+            self.folderQuery = folderQuery
+            self.tag = tag
+            self.mode = mode
+            self.timeZone = timeZone
+            self.seen = seen
+            self.startOver = startOver
+        }
+    }
+}
+
+extension V1Wire {
     public struct DeleteCardQuery: Codable, Sendable, Hashable {
         /// Permanently remove a card that is already in Trash, and its files, when true; otherwise move the card to Trash.
         public var permanent: Bool?
@@ -2399,6 +2486,8 @@ extension V1Wire {
     public struct ExportJob: Codable, Sendable, Hashable {
         public var id: String
         public var status: V1Wire.ExportJob.Status
+        /// True while Teak is still working on this, so reading it again can bring something new.
+        public var isProcessing: Bool?
         public var stage: V1Wire.ExportJob.Stage?
         public var processedCount: Double?
         public var cardCount: Double?
@@ -2413,9 +2502,10 @@ extension V1Wire {
         /// Short-lived signed URL for the ZIP, present while the export is ready and not expired.
         public var downloadUrl: String?
 
-        public init(id: String, status: V1Wire.ExportJob.Status, stage: V1Wire.ExportJob.Stage? = nil, processedCount: Double? = nil, cardCount: Double? = nil, filesIncluded: Double? = nil, filesOmitted: Double? = nil, sizeBytes: Double? = nil, failureClass: String? = nil, createdAt: Double, updatedAt: Double, completedAt: Double? = nil, expiresAt: Double? = nil, downloadUrl: String? = nil) {
+        public init(id: String, status: V1Wire.ExportJob.Status, isProcessing: Bool? = nil, stage: V1Wire.ExportJob.Stage? = nil, processedCount: Double? = nil, cardCount: Double? = nil, filesIncluded: Double? = nil, filesOmitted: Double? = nil, sizeBytes: Double? = nil, failureClass: String? = nil, createdAt: Double, updatedAt: Double, completedAt: Double? = nil, expiresAt: Double? = nil, downloadUrl: String? = nil) {
             self.id = id
             self.status = status
+            self.isProcessing = isProcessing
             self.stage = stage
             self.processedCount = processedCount
             self.cardCount = cardCount
@@ -2721,6 +2811,8 @@ extension V1Wire {
         public var id: String
         public var folderId: String
         public var status: V1Wire.FolderRuleRun.Status
+        /// True while Teak is still working on this, so reading it again can bring something new.
+        public var isProcessing: Bool?
         public var filedCount: Double
         public var taggedCount: Double
         public var changedCount: Double
@@ -2728,10 +2820,11 @@ extension V1Wire {
         public var createdAt: Double
         public var completedAt: Double?
 
-        public init(id: String, folderId: String, status: V1Wire.FolderRuleRun.Status, filedCount: Double, taggedCount: Double, changedCount: Double, canUndo: Bool, createdAt: Double, completedAt: Double? = nil) {
+        public init(id: String, folderId: String, status: V1Wire.FolderRuleRun.Status, isProcessing: Bool? = nil, filedCount: Double, taggedCount: Double, changedCount: Double, canUndo: Bool, createdAt: Double, completedAt: Double? = nil) {
             self.id = id
             self.folderId = folderId
             self.status = status
+            self.isProcessing = isProcessing
             self.filedCount = filedCount
             self.taggedCount = taggedCount
             self.changedCount = changedCount
@@ -2978,10 +3071,13 @@ extension V1Wire {
 extension V1Wire {
     public struct GetCardSimilarSummaryAnswer: Codable, Sendable, Hashable {
         public var status: V1Wire.SimilarityStatus
+        /// True while Teak is still working on this, so reading it again can bring something new.
+        public var isProcessing: Bool?
         public var title: String?
 
-        public init(status: V1Wire.SimilarityStatus, title: String? = nil) {
+        public init(status: V1Wire.SimilarityStatus, isProcessing: Bool? = nil, title: String? = nil) {
             self.status = status
+            self.isProcessing = isProcessing
             self.title = title
         }
     }
@@ -3119,6 +3215,8 @@ extension V1Wire.GetLatestImportAnswer {
         public var id: String
         public var mode: V1Wire.ImportMode
         public var status: V1Wire.GetLatestImportAnswer.Import.Status
+        /// True while Teak is still working on this, so reading it again can bring something new.
+        public var isProcessing: Bool?
         public var phase: String
         public var fileName: String
         public var fileSize: Double
@@ -3136,10 +3234,11 @@ extension V1Wire.GetLatestImportAnswer {
         public var updatedAt: Double
         public var completedAt: Double?
 
-        public init(id: String, mode: V1Wire.ImportMode, status: V1Wire.GetLatestImportAnswer.Import.Status, phase: String, fileName: String, fileSize: Double, fileLastModified: Double, parsedCount: Int, processedCount: Int, createdCount: Int, skippedCount: Int, failedCount: Int, failureClass: String? = nil, reportAvailable: Bool, createdAt: Double, updatedAt: Double, completedAt: Double? = nil) {
+        public init(id: String, mode: V1Wire.ImportMode, status: V1Wire.GetLatestImportAnswer.Import.Status, isProcessing: Bool? = nil, phase: String, fileName: String, fileSize: Double, fileLastModified: Double, parsedCount: Int, processedCount: Int, createdCount: Int, skippedCount: Int, failedCount: Int, failureClass: String? = nil, reportAvailable: Bool, createdAt: Double, updatedAt: Double, completedAt: Double? = nil) {
             self.id = id
             self.mode = mode
             self.status = status
+            self.isProcessing = isProcessing
             self.phase = phase
             self.fileName = fileName
             self.fileSize = fileSize
@@ -3204,6 +3303,8 @@ extension V1Wire.GetLatestImportAnswer.Import {
 extension V1Wire {
     public struct GetLinkPasteAnswer: Codable, Sendable, Hashable {
         public var status: V1Wire.GetLinkPasteAnswer.Status
+        /// True while Teak is still working on this, so reading it again can bring something new.
+        public var isProcessing: Bool?
         public var total: Int
         public var processed: Int
         public var created: Int
@@ -3212,8 +3313,9 @@ extension V1Wire {
         public var omittedOverLimit: Int
         public var omittedRepeats: Int
 
-        public init(status: V1Wire.GetLinkPasteAnswer.Status, total: Int, processed: Int, created: Int, resaved: Int, failed: Int, omittedOverLimit: Int, omittedRepeats: Int) {
+        public init(status: V1Wire.GetLinkPasteAnswer.Status, isProcessing: Bool? = nil, total: Int, processed: Int, created: Int, resaved: Int, failed: Int, omittedOverLimit: Int, omittedRepeats: Int) {
             self.status = status
+            self.isProcessing = isProcessing
             self.total = total
             self.processed = processed
             self.created = created
@@ -3389,11 +3491,14 @@ extension V1Wire {
     public struct GetVaultSetupAnswer: Codable, Sendable, Hashable {
         /// `running` while a new account's sample cards are added
         public var status: V1Wire.GetVaultSetupAnswer.Status
+        /// True while Teak is still working on this, so reading it again can bring something new.
+        public var isProcessing: Bool?
         /// When the setup started (Unix ms); null once it's ready
         public var startedAt: Double?
 
-        public init(status: V1Wire.GetVaultSetupAnswer.Status, startedAt: Double? = nil) {
+        public init(status: V1Wire.GetVaultSetupAnswer.Status, isProcessing: Bool? = nil, startedAt: Double? = nil) {
             self.status = status
+            self.isProcessing = isProcessing
             self.startedAt = startedAt
         }
     }
@@ -4076,10 +4181,14 @@ extension V1Wire {
         public var hex: [String]?
         public var createdAfter: Double?
         public var createdBefore: Double?
+        /// When cards were saved, in English words: `today`, `yesterday`, `last week`, `monday`, `this month`, `june 2024`, `2024`, `2024-06-05`, or two of them with `to` between. Read by the calendar of `timeZone`; weeks start on Sunday. `createdAfter` or `createdBefore` sent too replaces its start or end. Words Teak can't read return `400 INVALID_INPUT`.
+        public var date: String?
+        /// The caller's IANA time zone, such as `Europe/Paris`, for the words in `date`; UTC without it. Sent without a date, it also lets `q` hold one at its start or end: `figma last week` finds `figma` among cards saved last week. The answer's `understood` says what was read as a date.
+        public var timeZone: String?
         /// Comma-separated values: content, metadata, processing
         public var include: String?
 
-        public init(q: String? = nil, similarTo: String? = nil, mode: V1Wire.SearchMode? = nil, id: [String]? = nil, limit: Int? = nil, cursor: String? = nil, sort: V1Wire.CardSort? = nil, shuffleSeed: Int? = nil, type: [V1Wire.CardType]? = nil, tag: String? = nil, favorited: Bool? = nil, pinned: Bool? = nil, trashed: Bool? = nil, folder: String? = nil, archived: V1Wire.ListCardsQuery.Archived? = nil, style: [String]? = nil, hue: [String]? = nil, hex: [String]? = nil, createdAfter: Double? = nil, createdBefore: Double? = nil, include: String? = nil) {
+        public init(q: String? = nil, similarTo: String? = nil, mode: V1Wire.SearchMode? = nil, id: [String]? = nil, limit: Int? = nil, cursor: String? = nil, sort: V1Wire.CardSort? = nil, shuffleSeed: Int? = nil, type: [V1Wire.CardType]? = nil, tag: String? = nil, favorited: Bool? = nil, pinned: Bool? = nil, trashed: Bool? = nil, folder: String? = nil, archived: V1Wire.ListCardsQuery.Archived? = nil, style: [String]? = nil, hue: [String]? = nil, hex: [String]? = nil, createdAfter: Double? = nil, createdBefore: Double? = nil, date: String? = nil, timeZone: String? = nil, include: String? = nil) {
             self.q = q
             self.similarTo = similarTo
             self.mode = mode
@@ -4100,6 +4209,8 @@ extension V1Wire {
             self.hex = hex
             self.createdAfter = createdAfter
             self.createdBefore = createdBefore
+            self.date = date
+            self.timeZone = timeZone
             self.include = include
         }
     }
@@ -4611,6 +4722,17 @@ extension V1Wire {
 }
 
 extension V1Wire {
+    public struct RecordCardRevisitedBody: Codable, Sendable, Hashable {
+        /// False takes back a keep, for Undo
+        public var kept: Bool
+
+        public init(kept: Bool) {
+            self.kept = kept
+        }
+    }
+}
+
+extension V1Wire {
     public struct RecordImportPartBody: Codable, Sendable, Hashable {
         public var partNumber: Int
         public var etag: String
@@ -4942,6 +5064,62 @@ extension V1Wire {
 }
 
 extension V1Wire {
+    /// With `q` or `date`: how Teak read the search, ready to show as filters.
+    public struct SearchUnderstood: Codable, Sendable, Hashable {
+        /// The words left to search for
+        public var words: [String]
+        /// The quoted phrases, without their quotes
+        public var phrases: [String]
+        public var filters: [V1Wire.SearchUnderstood.Filter]
+        public var date: V1Wire.SearchUnderstood.Date?
+
+        public init(words: [String], phrases: [String], filters: [V1Wire.SearchUnderstood.Filter], date: V1Wire.SearchUnderstood.Date? = nil) {
+            self.words = words
+            self.phrases = phrases
+            self.filters = filters
+            self.date = date
+        }
+    }
+}
+
+extension V1Wire.SearchUnderstood {
+    public struct Date: Codable, Sendable, Hashable {
+        /// The words it was read from, such as `last week`
+        public var words: String
+        /// The date in English, such as `Last Week` or `Jun 2024`
+        public var label: String
+        public var start: Double
+        public var end: Double
+
+        public init(words: String, label: String, start: Double, end: Double) {
+            self.words = words
+            self.label = label
+            self.start = start
+            self.end = end
+        }
+    }
+}
+
+extension V1Wire.SearchUnderstood {
+    public struct Filter: Codable, Sendable, Hashable {
+        /// What it filters by: a qualifier (`tag`, `type`, `is`, `site`, `folder`, `price`, `text`, `like`, `mood`), `words` for words left out, or `any` for a group such as `a OR b`. More may be added.
+        public var key: String
+        public var value: String
+        /// The filter as `q` writes it, such as `-tag:old`
+        public var query: String
+        /// The filter leaves these cards out
+        public var excluded: Bool?
+
+        public init(key: String, value: String, query: String, excluded: Bool? = nil) {
+            self.key = key
+            self.value = value
+            self.query = query
+            self.excluded = excluded
+        }
+    }
+}
+
+extension V1Wire {
     public struct SetCardFoldersAnswer: Codable, Sendable, Hashable {
         public var folderIds: [String]
 
@@ -5084,6 +5262,8 @@ extension V1Wire {
         /// The new name (rename) or the tag merged into (merge).
         public var to: String?
         public var status: V1Wire.TagOperationStatus
+        /// True while Teak is still working on this, so reading it again can bring something new.
+        public var isProcessing: Bool?
         public var total: Double
         public var processed: Double
         public var changed: Double
@@ -5092,12 +5272,13 @@ extension V1Wire {
         public var updatedAt: Double
         public var completedAt: Double?
 
-        public init(id: String, kind: V1Wire.TagOperationKind, from: String, to: String? = nil, status: V1Wire.TagOperationStatus, total: Double, processed: Double, changed: Double, error: String? = nil, createdAt: Double, updatedAt: Double, completedAt: Double? = nil) {
+        public init(id: String, kind: V1Wire.TagOperationKind, from: String, to: String? = nil, status: V1Wire.TagOperationStatus, isProcessing: Bool? = nil, total: Double, processed: Double, changed: Double, error: String? = nil, createdAt: Double, updatedAt: Double, completedAt: Double? = nil) {
             self.id = id
             self.kind = kind
             self.from = from
             self.to = to
             self.status = status
+            self.isProcessing = isProcessing
             self.total = total
             self.processed = processed
             self.changed = changed
@@ -5149,6 +5330,8 @@ extension V1Wire {
         /// The new name (rename) or the tag merged into (merge).
         public var to: String?
         public var status: V1Wire.TagOperationStatus
+        /// True while Teak is still working on this, so reading it again can bring something new.
+        public var isProcessing: Bool?
         public var total: Double
         public var processed: Double
         public var changed: Double
@@ -5159,12 +5342,13 @@ extension V1Wire {
         /// Poll GET /v1/tags/operations/{operationId}.
         public var operationId: String
 
-        public init(id: String, kind: V1Wire.TagOperationKind, from: String, to: String? = nil, status: V1Wire.TagOperationStatus, total: Double, processed: Double, changed: Double, error: String? = nil, createdAt: Double, updatedAt: Double, completedAt: Double? = nil, operationId: String) {
+        public init(id: String, kind: V1Wire.TagOperationKind, from: String, to: String? = nil, status: V1Wire.TagOperationStatus, isProcessing: Bool? = nil, total: Double, processed: Double, changed: Double, error: String? = nil, createdAt: Double, updatedAt: Double, completedAt: Double? = nil, operationId: String) {
             self.id = id
             self.kind = kind
             self.from = from
             self.to = to
             self.status = status
+            self.isProcessing = isProcessing
             self.total = total
             self.processed = processed
             self.changed = changed
@@ -5226,10 +5410,13 @@ extension V1Wire {
         public var isComplete: Bool
         /// Lowercase tag names on cards outside Trash and Archive, including tags Teak added, with the number of cards that have each. Any name works as the `tag` filter on GET /v1/cards.
         public var items: [V1Wire.TagSummary]
+        /// The tags you put on cards last, newest first and as you typed them, at most 20. Tags Teak added are left out until you keep them.
+        public var recent: [String]?
 
-        public init(isComplete: Bool, items: [V1Wire.TagSummary]) {
+        public init(isComplete: Bool, items: [V1Wire.TagSummary], recent: [String]? = nil) {
             self.isComplete = isComplete
             self.items = items
+            self.recent = recent
         }
     }
 }
@@ -5319,6 +5506,8 @@ extension V1Wire {
         /// Archived cards are hidden from the library and listings unless you ask for them with `archived`.
         public var isArchived: Bool
         public var isFavorited: Bool
+        /// True while Teak is still working on this, so reading it again can bring something new.
+        public var isProcessing: Bool?
         /// True while the card is pinned to the top of the library, at most 12 cards. Archiving or trashing a card unpins it.
         public var isPinned: Bool?
         /// True when one of the card's tags is `secret` or `hidden` (any case). Hidden cards are left out of every list and search unless the search names one of those tags, as `q=#secret`, `q=tag:hidden` or `tag=secret`. Getting the card by id, `/v1/cards/changes` and exports still include it. Read-only: change the tags to change it.
@@ -5366,7 +5555,7 @@ extension V1Wire {
         /// The image change, for Teak's apps to undo with POST /v1/cards/{cardId}/thumbnail/undo until `undoUntil`; null when nothing changed.
         public var thumbnailChange: V1Wire.ThumbnailChanged.ThumbnailChange?
 
-        public init(aiSummary: String? = nil, aiTags: [String], aiTranscript: String? = nil, appUrl: String, archive: V1Wire.Archive? = nil, article: V1Wire.Article? = nil, aspectRatio: Double? = nil, compactUrl: String? = nil, content: String, highlightCount: Double? = nil, isDeleted: Bool? = nil, metadataStatus: String? = nil, processingStatus: JSONValue? = nil, linkPreviewDescription: String? = nil, linkFacts: [V1Wire.LinkFact]? = nil, linkPreviewTitle: String? = nil, linkPreviewStatus: String? = nil, linkPreviewImageSize: V1Wire.Size? = nil, linkPdfUrl: String? = nil, screenshotSize: V1Wire.Size? = nil, screenshotLowDetail: Bool? = nil, visualStyles: [String]? = nil, colorHues: [String]? = nil, colorHexes: [String]? = nil, hasFileText: Bool? = nil, fileTextLength: Double? = nil, hasOcrText: Bool? = nil, hasTranscript: Bool? = nil, linkCategory: String? = nil, linkPrice: V1Wire.LinkPrice? = nil, linkFaviconUrl: String? = nil, fileWidth: Double? = nil, fileHeight: Double? = nil, audioWaveform: V1Wire.AudioWaveform? = nil, videoScrub: V1Wire.VideoScrub? = nil, colors: [V1Wire.Color]? = nil, createdAt: Double, detailUrl: String? = nil, fileDuration: Double? = nil, fileExtension: String? = nil, fileKind: String? = nil, fileLanguage: String? = nil, fileName: String? = nil, filePreview: JSONValue? = nil, fileSize: Double? = nil, fileUrl: String? = nil, id: String, imageExif: V1Wire.ImageExif? = nil, archivedAt: Double? = nil, completedAt: Double? = nil, goneAt: Double? = nil, folderIds: [String]? = nil, isArchived: Bool, isFavorited: Bool, isPinned: Bool? = nil, isHidden: Bool? = nil, linkPreviewImageUrl: String? = nil, linkPreviewMedia: [V1Wire.LinkPreviewMedia]? = nil, linkSiteName: String? = nil, linkAuthor: String? = nil, linkPublisher: String? = nil, linkPublishedAt: String? = nil, metadataDescription: String? = nil, metadataTitle: String? = nil, metadataTitleEdited: Bool? = nil, mimeType: String? = nil, notes: String? = nil, placeholderUrl: String? = nil, previewText: String? = nil, savedAt: Double? = nil, screenshotUrl: String? = nil, sourceTitle: String? = nil, sourceUrl: String? = nil, tags: [String], thumbnailOverridden: Bool? = nil, thumbnailUrl: String? = nil, title: String, type: String, updatedAt: Double, url: String? = nil, links: [V1Wire.CardLinkRef]? = nil, linksTruncated: Bool? = nil, backlinks: [V1Wire.CardLinkRef]? = nil, backlinksTruncated: Bool? = nil, thumbnailChange: V1Wire.ThumbnailChanged.ThumbnailChange? = nil) {
+        public init(aiSummary: String? = nil, aiTags: [String], aiTranscript: String? = nil, appUrl: String, archive: V1Wire.Archive? = nil, article: V1Wire.Article? = nil, aspectRatio: Double? = nil, compactUrl: String? = nil, content: String, highlightCount: Double? = nil, isDeleted: Bool? = nil, metadataStatus: String? = nil, processingStatus: JSONValue? = nil, linkPreviewDescription: String? = nil, linkFacts: [V1Wire.LinkFact]? = nil, linkPreviewTitle: String? = nil, linkPreviewStatus: String? = nil, linkPreviewImageSize: V1Wire.Size? = nil, linkPdfUrl: String? = nil, screenshotSize: V1Wire.Size? = nil, screenshotLowDetail: Bool? = nil, visualStyles: [String]? = nil, colorHues: [String]? = nil, colorHexes: [String]? = nil, hasFileText: Bool? = nil, fileTextLength: Double? = nil, hasOcrText: Bool? = nil, hasTranscript: Bool? = nil, linkCategory: String? = nil, linkPrice: V1Wire.LinkPrice? = nil, linkFaviconUrl: String? = nil, fileWidth: Double? = nil, fileHeight: Double? = nil, audioWaveform: V1Wire.AudioWaveform? = nil, videoScrub: V1Wire.VideoScrub? = nil, colors: [V1Wire.Color]? = nil, createdAt: Double, detailUrl: String? = nil, fileDuration: Double? = nil, fileExtension: String? = nil, fileKind: String? = nil, fileLanguage: String? = nil, fileName: String? = nil, filePreview: JSONValue? = nil, fileSize: Double? = nil, fileUrl: String? = nil, id: String, imageExif: V1Wire.ImageExif? = nil, archivedAt: Double? = nil, completedAt: Double? = nil, goneAt: Double? = nil, folderIds: [String]? = nil, isArchived: Bool, isFavorited: Bool, isProcessing: Bool? = nil, isPinned: Bool? = nil, isHidden: Bool? = nil, linkPreviewImageUrl: String? = nil, linkPreviewMedia: [V1Wire.LinkPreviewMedia]? = nil, linkSiteName: String? = nil, linkAuthor: String? = nil, linkPublisher: String? = nil, linkPublishedAt: String? = nil, metadataDescription: String? = nil, metadataTitle: String? = nil, metadataTitleEdited: Bool? = nil, mimeType: String? = nil, notes: String? = nil, placeholderUrl: String? = nil, previewText: String? = nil, savedAt: Double? = nil, screenshotUrl: String? = nil, sourceTitle: String? = nil, sourceUrl: String? = nil, tags: [String], thumbnailOverridden: Bool? = nil, thumbnailUrl: String? = nil, title: String, type: String, updatedAt: Double, url: String? = nil, links: [V1Wire.CardLinkRef]? = nil, linksTruncated: Bool? = nil, backlinks: [V1Wire.CardLinkRef]? = nil, backlinksTruncated: Bool? = nil, thumbnailChange: V1Wire.ThumbnailChanged.ThumbnailChange? = nil) {
             self.aiSummary = aiSummary
             self.aiTags = aiTags
             self.aiTranscript = aiTranscript
@@ -5421,6 +5610,7 @@ extension V1Wire {
             self.folderIds = folderIds
             self.isArchived = isArchived
             self.isFavorited = isFavorited
+            self.isProcessing = isProcessing
             self.isPinned = isPinned
             self.isHidden = isHidden
             self.linkPreviewImageUrl = linkPreviewImageUrl
@@ -5682,6 +5872,8 @@ extension V1Wire.ListCardsQuery: V1Wire.Query {
         if let value = self.hex { items += value.map { QueryItem("hex", $0) } }
         if let value = self.createdAfter { items.append(QueryItem("createdAfter", V1Wire.queryNumber(value))) }
         if let value = self.createdBefore { items.append(QueryItem("createdBefore", V1Wire.queryNumber(value))) }
+        if let value = self.date { items.append(QueryItem("date", value)) }
+        if let value = self.timeZone { items.append(QueryItem("timeZone", value)) }
         if let value = self.include { items.append(QueryItem("include", value)) }
         return items
     }

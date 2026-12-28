@@ -226,60 +226,54 @@
   "queries": [
    {
     "sent": {
-     "sort": "shuffle",
-     "shuffleSeed": 6,
-     "favorited": false
+     "shuffleSeed": 2139936221,
+     "folder": "",
+     "archived": "exclude"
     },
     "items": [
      [
-      "sort",
-      "shuffle"
-     ],
-     [
       "shuffleSeed",
-      "6"
+      "2139936221"
      ],
      [
-      "favorited",
-      "false"
+      "folder",
+      ""
+     ],
+     [
+      "archived",
+      "exclude"
      ]
     ]
    },
    {
     "sent": {
-     "shuffleSeed": 6,
-     "favorited": false,
-     "sort": "shuffle"
+     "similarTo": "",
+     "archived": "only",
+     "timeZone": "$>"
     },
     "items": [
      [
-      "sort",
-      "shuffle"
+      "similarTo",
+      ""
      ],
      [
-      "shuffleSeed",
-      "6"
+      "archived",
+      "only"
      ],
      [
-      "favorited",
-      "false"
+      "timeZone",
+      "$>"
      ]
     ]
    },
    {
     "sent": {
-     "createdBefore": 0,
-     "limit": 7,
-     "hex": []
+     "mode": "hybrid"
     },
     "items": [
      [
-      "limit",
-      "7"
-     ],
-     [
-      "createdBefore",
-      "0"
+      "mode",
+      "hybrid"
      ]
     ]
    }
@@ -2326,71 +2320,47 @@
   "answers": [
    {
     "sent": {
-     "isComplete": false,
+     "isComplete": true,
      "items": [
       {
-       "count": 0,
+       "count": 1000000000000000,
        "name": "😀"
-      },
-      {
-       "count": 0,
-       "name": "E{}"
-      },
-      {
-       "count": -1000000000000000,
-       "name": "lAm"
       }
      ]
     },
     "kept": {
-     "isComplete": false,
+     "isComplete": true,
      "items": [
       {
-       "count": 0,
+       "count": 1000000000000000,
        "name": "😀"
-      },
-      {
-       "count": 0,
-       "name": "E{}"
-      },
-      {
-       "count": -1000000000000000,
-       "name": "lAm"
       }
      ]
     }
    },
    {
     "sent": {
-     "isComplete": false,
+     "isComplete": true,
      "items": [
       {
-       "count": 0,
-       "name": "}Qs"
-      },
-      {
-       "count": 0,
-       "name": "+"
-      },
-      {
        "count": 1000000000000000,
+       "name": "\t"
+      },
+      {
+       "count": 0,
        "name": ""
       }
      ]
     },
     "kept": {
-     "isComplete": false,
+     "isComplete": true,
      "items": [
       {
-       "count": 0,
-       "name": "}Qs"
-      },
-      {
-       "count": 0,
-       "name": "+"
-      },
-      {
        "count": 1000000000000000,
+       "name": "\t"
+      },
+      {
+       "count": 0,
        "name": ""
       }
      ]
@@ -5078,30 +5048,31 @@
   "answers": [
    {
     "sent": {
-     "status": "running",
+     "status": "ready",
      "startedAt": null
     },
     "kept": {
-     "status": "running"
-    }
-   },
-   {
-    "sent": {
-     "status": "ready",
-     "startedAt": 1000000000000000
-    },
-    "kept": {
-     "status": "ready",
-     "startedAt": 1000000000000000
+     "status": "ready"
     }
    },
    {
     "sent": {
      "status": "running",
+     "isProcessing": false,
      "startedAt": null
     },
     "kept": {
-     "status": "running"
+     "status": "running",
+     "isProcessing": false
+    }
+   },
+   {
+    "sent": {
+     "status": "ready",
+     "startedAt": null
+    },
+    "kept": {
+     "status": "ready"
     }
    }
   ]
@@ -5417,17 +5388,65 @@
      "items": [],
      "pageInfo": {
       "hasMore": true,
-      "nextCursor": ""
+      "nextCursor": "\n"
      },
-     "relevanceRanked": false
+     "understood": {
+      "words": [
+       "",
+       "y(L",
+       ""
+      ],
+      "phrases": [],
+      "filters": [
+       {
+        "key": "0",
+        "value": "\u0000",
+        "query": "Jxb"
+       },
+       {
+        "key": "G",
+        "value": "",
+        "query": ""
+       },
+       {
+        "key": "\n",
+        "value": "mrH",
+        "query": "Fz"
+       }
+      ]
+     }
     },
     "kept": {
      "items": [],
      "pageInfo": {
       "hasMore": true,
-      "nextCursor": ""
+      "nextCursor": "\n"
      },
-     "relevanceRanked": false
+     "understood": {
+      "words": [
+       "",
+       "y(L",
+       ""
+      ],
+      "phrases": [],
+      "filters": [
+       {
+        "key": "0",
+        "value": "\u0000",
+        "query": "Jxb"
+       },
+       {
+        "key": "G",
+        "value": "",
+        "query": ""
+       },
+       {
+        "key": "\n",
+        "value": "mrH",
+        "query": "Fz"
+       }
+      ]
+     }
     }
    },
    {
@@ -5436,13 +5455,15 @@
      "pageInfo": {
       "hasMore": true,
       "nextCursor": null
-     }
+     },
+     "similarity": "ok"
     },
     "kept": {
      "items": [],
      "pageInfo": {
       "hasMore": true
-     }
+     },
+     "similarity": "ok"
     }
    }
   ],
@@ -5488,6 +5509,112 @@
       "false"
      ]
     ]
+   }
+  ]
+ },
+ "recordCardRevisited": {
+  "bodies": [
+   {
+    "sent": {
+     "kept": false
+    },
+    "kept": {
+     "kept": false
+    }
+   },
+   {
+    "sent": {
+     "kept": false
+    },
+    "kept": {
+     "kept": false
+    }
+   },
+   {
+    "sent": {
+     "kept": true
+    },
+    "kept": {
+     "kept": true
+    }
+   }
+  ]
+ },
+ "dealRevisitDeck": {
+  "answers": [
+   {
+    "sent": {
+     "items": [],
+     "hasMore": false
+    },
+    "kept": {
+     "items": [],
+     "hasMore": false
+    }
+   },
+   {
+    "sent": {
+     "items": [],
+     "hasMore": false
+    },
+    "kept": {
+     "items": [],
+     "hasMore": false
+    }
+   },
+   {
+    "sent": {
+     "items": [],
+     "hasMore": false
+    },
+    "kept": {
+     "items": [],
+     "hasMore": false
+    }
+   }
+  ],
+  "bodies": [
+   {
+    "sent": {
+     "timeZone": ""
+    },
+    "kept": {
+     "timeZone": ""
+    }
+   },
+   {
+    "sent": {
+     "type": [
+      "video",
+      "quote",
+      "link"
+     ],
+     "folderQuery": "\u0000"
+    },
+    "kept": {
+     "type": [
+      "video",
+      "quote",
+      "link"
+     ],
+     "folderQuery": "\u0000"
+    }
+   },
+   {
+    "sent": {
+     "style": [
+      "WA}",
+      "4"
+     ],
+     "hex": []
+    },
+    "kept": {
+     "style": [
+      "WA}",
+      "4"
+     ],
+     "hex": []
+    }
    }
   ]
  },
@@ -5897,21 +6024,23 @@
    {
     "sent": {
      "status": "ok",
-     "title": "\n"
+     "title": "�"
     },
     "kept": {
      "status": "ok",
-     "title": "\n"
+     "title": "�"
     }
    },
    {
     "sent": {
-     "status": "pending",
-     "title": "-="
+     "status": "unavailable",
+     "isProcessing": true,
+     "title": ""
     },
     "kept": {
-     "status": "pending",
-     "title": "-="
+     "status": "unavailable",
+     "isProcessing": true,
+     "title": ""
     }
    }
   ]

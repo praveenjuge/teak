@@ -5,24 +5,16 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
-import kotlinx.serialization.json.contentOrNull
 
+/** Whether an answer holds a card or job Teak is still working on: the server says so with `isProcessing`. */
 internal object WorkInProgress {
-    private val runningStatuses = setOf("importing", "in_progress", "parsing", "pending", "queued", "running", "undoing", "uploading")
-    private val runningStages = setOf("pending", "in_progress")
-    private val nested = listOf("items", "summary", "job")
+    private val nested = listOf("items", "job")
 
     fun holds(value: JsonElement, depth: Int = 0): Boolean {
         if (depth > 4) return false
         if (value is JsonArray) return value.any { holds(it, depth + 1) }
         val record = value as? JsonObject ?: return false
-        record["processingStatus"]?.let { stages ->
-            return (stages as? JsonObject)?.values?.any { stage ->
-                ((stage as? JsonObject)?.get("status") as? JsonPrimitive)?.contentOrNull in runningStages
-            } ?: false
-        }
-        if (record.flag("isRefreshing") || record.flag("isProcessing")) return true
-        if ((record["status"] as? JsonPrimitive)?.contentOrNull in runningStatuses) return true
+        if (record.flag("isProcessing")) return true
         return nested.any { key -> record[key]?.let { holds(it, depth + 1) } ?: false }
     }
 

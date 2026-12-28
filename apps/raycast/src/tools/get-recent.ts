@@ -60,7 +60,7 @@ const recent = Effect.fn("tools.getRecent")(function* (raw: unknown) {
     createdAt: card.createdAt,
     isFavorited: card.isFavorited,
     tags: card.tags,
-    title: card.metadataTitle ?? (card.content.slice(0, 80) || "Untitled"),
+    title: card.title,
     type: card.type,
     url: card.url,
   }));

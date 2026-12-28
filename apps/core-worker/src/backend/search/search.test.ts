@@ -5,6 +5,7 @@ import { relevanceSearchKey } from "@teak/shared/search/relevance";
 import { Effect } from "effect";
 import { appReadAnswer } from "../reads/appApi";
 import type { ReadContext } from "../reads/context";
+import { callV1 } from "../test/readCalls";
 import { doc, type Scenario, scenario, TEAK_USER } from "../test/vaultScenario";
 import { ftsQuery } from "./fts";
 import { SEARCH_READS } from "./reads";
@@ -357,6 +358,42 @@ describe("meaning matches", () => {
     })
   );
 
+  it.live("`GET /v1/cards` marks them the same way", () =>
+    Effect.gen(function* () {
+      const { body } = yield* callV1(
+        world,
+        "listCards",
+        {},
+        "https://api.teakvault.com/v1/cards?q=cold%20soup",
+        {
+          env: {
+            CORE: {
+              vectorQuery: () =>
+                Promise.resolve({
+                  matches: [
+                    { id: meaningOnly._id, score: 0.8 },
+                    { id: soup._id, score: 0.7 },
+                  ],
+                }),
+            } as never,
+            FILES_BASE: "https://files.test",
+            FILES_SIGNING_SECRET: "secret",
+          },
+        }
+      );
+      expect(
+        (body.items as { id: string; matchedByMeaning?: boolean }[])
+          .map(({ id, matchedByMeaning }) => [id, matchedByMeaning])
+          .sort()
+      ).toEqual(
+        [
+          [soup._id, undefined],
+          [meaningOnly._id, true],
+        ].sort()
+      );
+    })
+  );
+
   it.live("nonsense that only scores like every other card finds nothing", () =>
     Effect.gen(function* () {
       expect((yield* search({ searchQuery: "zxqvbnm" })).page).toEqual([]);
@@ -379,7 +416,7 @@ describe("similar cards", () => {
       Effect.gen(function* () {
         const page = yield* search({ searchQuery: `like:${soup._id}` });
         expect(ids(page)).toEqual(sorted(tomatoes, meaningOnly));
-        expect(page.page.every((entry) => entry.matchedByMeaning)).toBe(true);
+        expect(page.page.some((entry) => entry.matchedByMeaning)).toBe(false);
       })
   );
 

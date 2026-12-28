@@ -245,6 +245,7 @@
       "trash": "ゴミ箱は空です。",
       "cards": "カードはありません。"
     },
+    "didYouMean": "もしかして: {suggestion}",
     "stoppedAt": "{count, plural, other {# 件のカード}}で止めました。一覧にはまだ続きがあります。",
     "similar": {
       "pending": "このカードをまだ学習中です。少ししてからもう一度お試しください。",
@@ -317,8 +318,10 @@
       "invalid": "パレットの色は #FF5500 のような 16 進コードにしてください"
     },
     "date": {
-      "invalid": "日付は \"today\"、\"last week\"、\"march 2026\"、\"2026-01-01 to 2026-02-01\" のような表現にしてください",
       "help": "作成された期間（\"last week\" や \"march 2026\" など）"
+    },
+    "timeZone": {
+      "help": "日付を読み取る IANA タイムゾーン（例: Europe/Paris。デフォルトはこのコンピュータのもの）"
     },
     "mustBe": "{name} は {values} にしてください",
     "seed": {

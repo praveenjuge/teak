@@ -52,6 +52,7 @@ const card = {
   screenshotUrl: null,
   linkPreviewImageUrl: null,
   metadataTitle: "A post",
+  title: "A post",
   metadataDescription: null,
 };
 

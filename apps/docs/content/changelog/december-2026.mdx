@@ -16,7 +16,9 @@ changelog:
 ## Find, sort and pin
 
 - Search now finds words in your highlights and their notes. A matching link shows the passage under **Matched highlight** or **Matched note**, on the web and in the iPhone, iPad, Mac and Android apps.
+- **Did you mean** now looks through your whole library, in every app, and only suggests a search that finds something.
 - Sort your library by **Title A–Z**, **Site**, **Recently updated** or **Recently opened**, next to Newest, Oldest, Shuffle and Revisit, in every app.
+- **Revisit** now deals one deck a day, the same on every device, and starts with cards you haven't looked at in a month. Cards you keep are remembered, so you can start on the web and finish on your phone. The iPhone, iPad, Mac and Android apps get this with their next update. See [Sort and share a search](/docs/features#sort-and-share-a-search).
 - A link with an article shows its **Reading time** in Details.
 - The iPhone, iPad, Mac and Android apps pin cards: **Pin to top** in a card's menu, with the same **Pinned** row as the web above Home.
 
@@ -46,6 +48,7 @@ changelog:
 - Self-hosted Workers are now named `teak-backend` (was `teak-core-worker`) and `teak-frontend` (was `teak-app`). Rename yours in the Cloudflare dashboard before your next deploy so the vaults and everything else stay attached. See [Self-hosting](/docs/self-hosting#core-worker).
 - `GET /v1/cards` takes `sort=title`, `site`, `updated` and `opened`, as do MCP, the SDK and `teak search --sort`. A keyword search's card whose highlight matched carries `highlightMatch`. See [Search and favorites](/docs/api#search-and-favorites).
 
+- `GET /v1/cards` reads dates in words: `date=last week` with your `timeZone`, or `q=figma last week`. The answer says how it read the search (`understood`), which cards only its meaning found (`matchedByMeaning`), and a corrected spelling when no card has the words (`didYouMean`). MCP, the SDK and the CLI (`--date`, `--time-zone`) have them too. See [Search and favorites](/docs/api#search-and-favorites).
 - The API's `/v1/me` now says whether the account can save another card (`canCreateCard`) and when its vault started setting up (`setupStartedAt`).
 - Teak's own apps are moving onto the public API. They call it with their sign-in instead of an API key, and account settings such as API keys, signed-in devices, billing and Save by email now have `/v1` endpoints only those apps can use. Your API keys and OAuth apps work as before. See [Teak's apps](/docs/api#teaks-apps).
 - Every card now carries the `title` Teak shows for it, the start of its text (`previewText`) and its image's shape (`aspectRatio`), in lists too. A single card also has an audio or video file's length (`fileDuration`) and an image's camera details (`imageExif`). Cards also say whether their title was typed by hand (`metadataTitleEdited`), and `GET /v1/cards/:cardId?includeTrashed=true` reads a card that's in Trash.
@@ -54,6 +57,8 @@ changelog:
 - `GET /v1/imports/latest` now documents every field of an import: its source, status, counts and whether a report of failed items is ready.
 - Links whose page is gone from the web carry `goneAt`, and `is:gone` in `q` finds them. See [Search qualifiers](/docs/api#search-qualifiers).
 - `POST /v1/cards/bulk` can add cards to a folder, take them out, or move them between folders (`addToFolder`, `removeFromFolder`, `moveToFolder`). `POST /v1/cards` takes `trashedDuplicate`, so a link already in Trash can be reported or brought back instead of saved twice. Cards now say what the apps draw and filter on: the link preview's state and image sizes, the styles and colors the visual filters match, and whether Teak read text from a card's file or image. A link's `article` adds its title, byline and language, and the `key` a highlight's `articleKey` points to. Lists include `fileDuration` too. An uploaded file's card takes `fileFacts`: a video's size, and a recording's length and time. For Teak's apps, the library grid has its own list, `GET /v1/cards/library`, beside meaning search and Best match. See [Teak's apps](/docs/api#teaks-apps).
+- One field now says whether Teak is still working: `isProcessing`, on cards, folder rule runs, tag changes, exports and imports. Read again until it is `false`; `processingStatus` and `status` stay as they are.
+- `GET /v1/tags` also lists `recent`, the last 20 tags you added to cards yourself, newest first. The browser extension suggests from it, so your recent tags are the same in every browser.
 - Highlights now say where they sit in the article (`articleKey`, `start`, `end`, `prefix` and `suffix`), and `POST /v1/cards/:cardId/highlights` takes `articleKey`, `start` and `end` to highlight an exact span. Its answer says whether the passage merged with others (`merged`).
 - Setting or resetting a link's image now also answers `thumbnailChange`, the change Teak's apps can undo. For Teak's apps, `GET /v1/vault-setup` says whether a new account's sample cards are still going in, and link checks and link pastes document every field they answer.
 - A link's `linkPublishedAt` is now always an ISO time. Teak leaves it out (`null`) when the page gives a date it can't read, one before 1990, or one more than 36 hours ahead, so you can show it as it comes.
@@ -63,6 +68,7 @@ changelog:
 
 ## Fixes
 
+- Raycast and the browser extension's address bar search show the same title for a card as the other apps.
 - In a Markdown file, a checklist with blank lines between its items now shows its checkboxes.
 - A tag typed with a `#`, such as `#Reading`, is now the tag `reading`, the one `#reading` finds in search. Before, it became a separate `#reading` tag that search couldn't find and the Tags page listed as "# #reading". This holds on the web, in the iPhone, iPad, Mac and Android apps, and through the API, CLI and MCP. Tags you already saved with a `#`, and tags in files you import, stay as they are. To drop the `#` from one, rename it on the Tags page, or merge it into the tag without `#` if you already have one.
 - `teak cards list --limit 1.5` and the CLI's other `--limit` flags said the limit "must be a positive number", although 1.5 is positive. The error now gives the real rule: a whole number of 1 or more. It reads the same in all eight CLI languages.

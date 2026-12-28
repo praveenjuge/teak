@@ -404,6 +404,7 @@ describe("public surface parity", () => {
         createdAfter: 1,
         createdBefore: 2,
         cursor: "c",
+        date: "last week",
         favorited: true,
         folder: "f",
         hex: "#112233",
@@ -418,6 +419,7 @@ describe("public surface parity", () => {
         sort: "shuffle",
         style: "minimal",
         tag: "t",
+        timeZone: "UTC",
         trashed: true,
         type: "link",
       })

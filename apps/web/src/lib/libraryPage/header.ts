@@ -35,7 +35,6 @@ import { folderQueries } from "@/lib/queries/folders";
 import { tagQueries } from "@/lib/queries/tags";
 import type { LibrarySort } from "@/lib/searchUrlState";
 import { sidebarAtom } from "@/lib/sidebarAtom";
-import { requestTagSummaryAtom } from "@/lib/tagSummaryRequest";
 import type { ShownSearch } from "./results";
 
 /** The page, as its header needs it. */
@@ -122,11 +121,6 @@ export const makeHeader = (
       return {};
     }
     const summary = dataOf(get(tagsAtom));
-    // Someone who never opened Tags has no summary yet: ask for it, as Tags
-    // does, and the reads that follow a write pick it up once it's built.
-    if (summary === null) {
-      get(requestTagSummaryAtom);
-    }
     const folders = dataOf(get(foldersAtom));
     return {
       folders: folders && manualFolders(folders),

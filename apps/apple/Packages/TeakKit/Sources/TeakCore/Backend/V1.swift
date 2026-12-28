@@ -78,6 +78,29 @@ public enum V1 {
         return request
     }
 
+    /// What is left of today's Revisit deck, or the next one once none is. Teak picks the cards, so every device
+    /// shows the same ones. `seen` are the cards shown here already; `startOver` deals the whole view again.
+    /// It changes no card, so no view reads again.
+    public static func revisitDeck(_ query: LibraryQuery, seen: [String] = [], startOver: Bool = false,
+                                   now: Date = Date(), timeZone: TimeZone = .current) -> APIRequest<RevisitDeck> {
+        var body = query.revisitView(now: now, timeZone: timeZone)
+        body.timeZone = timeZone.identifier
+        body.seen = seen
+        body.startOver = startOver
+        var request = call(Req.dealRevisitDeck(body: body)).map { answer in
+            RevisitDeck(cards: answer.items.compactMap { CardSummary($0) }, hasMore: answer.hasMore)
+        }
+        request.refreshesViews = false
+        return request
+    }
+
+    /// Remembers that a card was kept in Revisit, or with `kept` false takes that back.
+    public static func recordRevisited(_ id: String, kept: Bool) -> APIRequest<NoContent> {
+        var request = write(Req.recordCardRevisited(cardId: id, body: V1Wire.RecordCardRevisitedBody(kept: kept)))
+        request.refreshesViews = false
+        return request
+    }
+
     public static func setArchived(_ id: String, _ archived: Bool) -> APIRequest<NoContent> {
         updateCard(id, V1Wire.UpdateCardRequest(isArchived: archived))
     }
@@ -164,7 +187,6 @@ public enum V1 {
 
 
     public static let tagSummary = call(Req.getTagSummary()).map { $0.summary.map { TagSummary($0) } }
-    public static let requestTagSummary = write(Req.requestTagSummary())
     /// Every tag in the library with its card count, read right away (unlike the summary).
     public static let tags = call(Req.listTags()).map { $0.items.map { TagSummary.Item(name: $0.name, count: $0.count) } }
 

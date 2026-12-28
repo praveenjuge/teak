@@ -430,6 +430,22 @@ public struct LibraryQuery: Hashable, Sendable {
         searchParts(now: now, timeZone: timeZone).words
     }
 
+    /// The typed text and tokens with the words the API's `suggestion` corrected.
+    public func respelled(_ suggestion: String) -> (text: String, tokens: [SearchToken]) {
+        let sent = (searchText() ?? "").split(whereSeparator: \.isWhitespace).map(String.init)
+        let corrected = suggestion.split(whereSeparator: \.isWhitespace).map(String.init)
+        guard sent.count == corrected.count else { return (text, tokens) }
+        let swaps = Dictionary(zip(sent, corrected), uniquingKeysWith: { first, _ in first })
+        func respell(_ words: String) -> String {
+            words.split(separator: " ", omittingEmptySubsequences: false)
+                .map { swaps[String($0)] ?? String($0) }.joined(separator: " ")
+        }
+        return (respell(text), tokens.map { token in
+            guard token.kind == .keyword else { return token }
+            return SearchToken(kind: .keyword, value: respell(token.value), label: respell(token.label))
+        })
+    }
+
     private var parsedSearch: ParsedSearchQuery { SearchQualifiers.parse(searchText() ?? "") }
 
     public var revealsHiddenCards: Bool { parsedSearch.tags.contains(where: HiddenTags.isHidden) }
@@ -497,6 +513,20 @@ public struct LibraryQuery: Hashable, Sendable {
         }
         if let words { args["q"] = words }
         return args
+    }
+
+    /// The view a Revisit deck is dealt from: the same search as `searchArgs`, without its order.
+    func revisitView(now: Date, timeZone: TimeZone) -> V1Wire.DealRevisitDeckBody {
+        let args = searchArgs(now: now, timeZone: timeZone)
+        func all(_ name: String) -> [String]? {
+            let values = args[all: name]
+            return values.isEmpty ? nil : values
+        }
+        let range = searchParts(now: now, timeZone: timeZone).1
+        return V1Wire.DealRevisitDeckBody(
+            q: args["q"], type: all("type")?.compactMap { V1Wire.CardType(rawValue: $0) },
+            favorited: args["favorited"] == nil ? nil : true, style: all("style"), hue: all("hue"), hex: all("hex"),
+            savedFrom: range?.lowerBound, savedTo: range?.upperBound, folder: args["folder"])
     }
 
     private static func milliseconds(_ value: Double) -> String {

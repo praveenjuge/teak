@@ -77,8 +77,8 @@ class DiskOfflineCopiesTest {
 
         val before = copies.changes.value
         copies.update(pdf("/files/b.pdf", signature = "three"))
-        eventually { copies.file("c1")?.readText() == "%PDF-1.7 new" }
-        kotlin.test.assertTrue(copies.changes.value > before)
+        // The file is swapped just before the change is counted.
+        eventually { copies.file("c1")?.readText() == "%PDF-1.7 new" && copies.changes.value > before }
     }
 
     @Test

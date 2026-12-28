@@ -171,6 +171,11 @@ export interface Card {
    * it out.
    */
   isPinned?: boolean;
+  /**
+   * True while Teak is still working on the card, so reading it again can
+   * bring something new. Servers that predate it leave it out.
+   */
+  isProcessing?: boolean;
   linkAuthor: string | null;
   /**
    * What a link is (`article`, `movie`, `product`…), or null. A plain
@@ -321,7 +326,21 @@ export interface PageInfo {
   hasMore: boolean;
   nextCursor: string | null;
 }
+/** How Teak read a search, ready to show as filters. */
+export interface SearchUnderstood {
+  /** The date read from `date`, or from `query` with a `timeZone`. */
+  date?: { end: number; label: string; start: number; words: string };
+  /** `key` is a qualifier's name, `words` for words left out, or `any` for a group. */
+  filters: { excluded?: true; key: string; query: string; value: string }[];
+  phrases: string[];
+  words: string[];
+}
 export interface CardsPage {
+  /**
+   * On a search's first page, when no card holds all its words: the same
+   * search with its spelling corrected, if that finds cards.
+   */
+  didYouMean?: string;
   items: CardListItem[];
   pageInfo: PageInfo;
   /** With a query and `sort: "relevance"`: whether the top results were scored. */
@@ -333,6 +352,8 @@ export interface CardsPage {
    * `unavailable` for a card in Trash or not found.
    */
   similarity?: "ok" | "pending" | "unavailable";
+  /** With a query or `date`: how Teak read the search. */
+  understood?: SearchUnderstood;
 }
 export interface CardChangesResponse {
   deletedIds: string[];
@@ -342,6 +363,14 @@ export interface CardChangesResponse {
 export interface TagSummary {
   count: number;
   name: string;
+}
+export interface TagList {
+  items: TagSummary[];
+  /**
+   * The tags you put on cards last, newest first, as you typed them. Empty
+   * on servers that predate it.
+   */
+  recent: string[];
 }
 export type FolderColor = (typeof FOLDER_COLORS)[number];
 export interface Folder {
@@ -402,6 +431,8 @@ export interface FolderRuleRun {
   filedCount: number;
   folderId: string;
   id: string;
+  /** The run or its undo is still going; missing from an older server. */
+  isProcessing?: boolean;
   status: FolderRuleRunStatus;
   /** Cards the run added tags to. */
   taggedCount: number;
@@ -418,6 +449,8 @@ export interface TagOperation {
   /** The tag being changed, lowercased. */
   from: string;
   id: string;
+  /** The change is still going; missing from an older server. */
+  isProcessing?: boolean;
   kind: TagOperationKind;
   /** Cards looked at so far. */
   processed: number;
@@ -797,6 +830,11 @@ export interface CardListInput {
   createdAfter?: number;
   createdBefore?: number;
   cursor?: string;
+  /**
+   * When cards were saved, in English words: `last week`, `june 2024`,
+   * `2024-06-05 to 2024-07-01`. Read by the calendar of `timeZone`.
+   */
+  date?: string;
   favorited?: boolean;
   /** Only cards in this folder id. */
   folder?: string;
@@ -825,6 +863,11 @@ export interface CardListInput {
   sort?: CardSort;
   style?: string | readonly string[];
   tag?: string;
+  /**
+   * Your IANA time zone, such as `Europe/Paris`, for `date`; UTC without it.
+   * Without a date, it also reads one at the start or end of `query`.
+   */
+  timeZone?: string;
   trashed?: boolean;
   type?: CardType | string | readonly (CardType | string)[];
 }

@@ -189,6 +189,13 @@ final class LibraryModel {
         tokens = next
     }
 
+    func useSuggestion(_ suggestion: String) {
+        let next = query.respelled(suggestion)
+        text = next.text
+        debouncedText = next.text
+        tokens = next.tokens
+    }
+
     func filterByTag(_ tag: String) {
         var next = tokens.filter { $0.kind != .tag }
         next.append(SearchTokens.tag(tag))

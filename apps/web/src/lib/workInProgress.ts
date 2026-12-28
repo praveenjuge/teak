@@ -1,31 +1,10 @@
 import { Effect, PubSub } from "effect";
 import { type AppStore, hashKey, type Query } from "./appStore/store";
 
-const RUNNING_STATUSES = new Set([
-  "importing",
-  "in_progress",
-  "parsing",
-  "pending",
-  "queued",
-  "running",
-  "undoing",
-  "uploading",
-]);
-
-const STAGE_RUNNING = new Set(["pending", "in_progress"]);
-
 /**
- * Whether any processing stage is still running, the saved copy of a link
- * (`archive`) included: it never holds up a spinner (`isCardProcessing`),
- * but what it brings, such as the reader's article, can still arrive.
+ * Whether an answer holds a card or job Teak is still working on: the server
+ * says so with `isProcessing`, on the card or job itself.
  */
-const cardStillChanging = (processingStatus: unknown): boolean =>
-  Object.values(
-    (processingStatus ?? {}) as Record<string, { status?: string } | undefined>
-  ).some(
-    (stage) => stage?.status !== undefined && STAGE_RUNNING.has(stage.status)
-  );
-
 export const holdsWorkInProgress = (value: unknown, depth = 0): boolean => {
   if (depth > 4 || !value || typeof value !== "object") {
     return false;
@@ -34,17 +13,11 @@ export const holdsWorkInProgress = (value: unknown, depth = 0): boolean => {
     return value.some((item) => holdsWorkInProgress(item, depth + 1));
   }
   const record = value as Record<string, unknown>;
-  if ("processingStatus" in record) {
-    return cardStillChanging(record.processingStatus);
-  }
-  if (
-    record.isRefreshing === true ||
-    (typeof record.status === "string" && RUNNING_STATUSES.has(record.status))
-  ) {
-    return true;
-  }
-  return [record.items, record.page, record.pages, record.job].some((nested) =>
-    holdsWorkInProgress(nested, depth + 1)
+  return (
+    record.isProcessing === true ||
+    [record.items, record.page, record.pages, record.job].some((nested) =>
+      holdsWorkInProgress(nested, depth + 1)
+    )
   );
 };
 

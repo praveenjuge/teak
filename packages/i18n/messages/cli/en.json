@@ -245,6 +245,7 @@
       "trash": "Trash is empty.",
       "cards": "No cards."
     },
+    "didYouMean": "Did you mean: {suggestion}",
     "stoppedAt": "Stopped at {count, plural, one {# card} other {# cards}}; the listing goes on.",
     "similar": {
       "pending": "Still learning about this card. Try again in a moment.",
@@ -317,8 +318,10 @@
       "invalid": "a palette color must be a hex code such as #FF5500"
     },
     "date": {
-      "invalid": "date must be a phrase such as \"today\", \"last week\", \"march 2026\", or \"2026-01-01 to 2026-02-01\"",
       "help": "created in a range, such as \"last week\" or \"march 2026\""
+    },
+    "timeZone": {
+      "help": "IANA time zone to read dates in, such as Europe/Paris (default: this computer's)"
     },
     "mustBe": "{name} must be {values}",
     "seed": {

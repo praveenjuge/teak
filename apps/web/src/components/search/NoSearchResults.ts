@@ -14,6 +14,7 @@ import { buttonVariants } from "@/components/ui/buttonVariants";
 import { Icon } from "@/components/ui/Icon";
 import { detached, withApp } from "@/lib/appStore/ui";
 import { I18n } from "@/lib/i18n";
+import { DidYouMean } from "./DidYouMean";
 
 export const NoResults = Schema.Struct({
   /** The whole library can be searched instead of this page. */
@@ -104,14 +105,6 @@ export const NoSearchResults = Html.component({
       } else if (query) {
         message = t("noMatchesFor", { query });
       }
-      // Split the translated template before inserting the user's text so a
-      // suggestion containing markup or the placeholder stays plain text.
-      const [before, after = ""] = t
-        .markup("didYouMean", {
-          suggestion: "{suggestion}",
-          link: (text) => text,
-        })
-        .split("{suggestion}");
 
       return h.div.class("space-y-4 py-12 text-center").children(
         h.p
@@ -119,21 +112,11 @@ export const NoSearchResults = Html.component({
           .class("text-muted-foreground break-words")
           .children(message),
         suggestion &&
-          h.p.class("text-sm").children(
-            before,
-            button(h)
-              .attr("dir", "auto")
-              .class(
-                buttonVariants({ variant: "link" }),
-                "h-auto p-0 font-medium"
-              )
-              .on(
-                "click",
-                NoResultsEvent.UsedSuggestion({ search: suggestion })
-              )
-              .children(suggestion),
-            after
-          ),
+          DidYouMean(h, {
+            key: "suggestion",
+            props: { suggestion },
+            onEmit: (event) => event,
+          }),
         chips.length > 1 &&
           h.div.class("space-y-2").children(
             h.p

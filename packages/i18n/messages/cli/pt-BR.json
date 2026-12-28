@@ -245,6 +245,7 @@
       "trash": "A Lixeira está vazia.",
       "cards": "Nenhum card."
     },
+    "didYouMean": "Você quis dizer: {suggestion}",
     "stoppedAt": "Parou em {count, plural, one {# card} other {# cards}}; a lista continua.",
     "similar": {
       "pending": "Ainda aprendendo sobre este card. Tente de novo em um momento.",
@@ -317,8 +318,10 @@
       "invalid": "uma cor de paleta deve ser um código hex como #FF5500"
     },
     "date": {
-      "invalid": "a data deve ser uma expressão como \"today\", \"last week\", \"march 2026\" ou \"2026-01-01 to 2026-02-01\"",
       "help": "criado em um período, como \"last week\" ou \"march 2026\""
+    },
+    "timeZone": {
+      "help": "fuso horário IANA para ler as datas, como Europe/Paris (padrão: o deste computador)"
     },
     "mustBe": "{name} deve ser {values}",
     "seed": {

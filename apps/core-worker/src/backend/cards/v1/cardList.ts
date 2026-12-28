@@ -22,6 +22,7 @@ import {
   tagCardRange,
   takeRange,
 } from "../../search/lists";
+import type { MaybeMeaning } from "../../search/meaning";
 import { type KeyedRange, pageKeyed } from "../../search/paging";
 import { cards, folderCards } from "../../vault/schema";
 import { and, eq, type Fragment, gte, isNull, lte } from "../../vault/sqlExpr";
@@ -334,13 +335,20 @@ export const pinnedCards = (
   );
 
 export interface CardsPage {
-  items: CardDoc[];
+  items: MaybeMeaning[];
   pageInfo: { hasMore: boolean; nextCursor: string | null };
+  /** On a search with words: whether any card holds them all. */
+  wordsMatched?: boolean;
 }
 
-const page = (items: CardDoc[], nextCursor: string | null): CardsPage => ({
+const page = (
+  items: MaybeMeaning[],
+  nextCursor: string | null,
+  wordsMatched?: boolean
+): CardsPage => ({
   items,
   pageInfo: { nextCursor, hasMore: nextCursor !== null },
+  ...(wordsMatched === undefined ? {} : { wordsMatched }),
 });
 
 const relevancePage = Effect.fnUntraced(function* (
@@ -378,7 +386,8 @@ const relevancePage = Effect.fnUntraced(function* (
     ordered.slice(offset, offset + args.limit),
     hasMore
       ? encodeCursor({ mode: "relevance", offset: offset + args.limit, ranked })
-      : null
+      : null,
+    result.wordsMatched
   );
 });
 
@@ -409,8 +418,9 @@ export const searchPage = Effect.fnUntraced(function* (
     });
   }
   const anchor = cursor.mode === "match" ? cursor.anchor : undefined;
-  let items: CardDoc[];
+  let items: MaybeMeaning[];
   let hasMore: boolean;
+  let wordsMatched: boolean | undefined;
   if (options.searchQuery || options.ocrTexts || options.similarity) {
     const result = yield* searchCardsByQuery(ctx, options);
     const remaining = anchor
@@ -418,6 +428,7 @@ export const searchPage = Effect.fnUntraced(function* (
       : result.cards;
     items = remaining.slice(0, limit);
     hasMore = remaining.length > limit;
+    wordsMatched = result.wordsMatched;
     if (!(hasMore || args.hasCursor) && result.hitScanBudget) {
       return yield* Effect.fail(searchTooBroad());
     }
@@ -431,7 +442,8 @@ export const searchPage = Effect.fnUntraced(function* (
     items,
     hasMore && last
       ? encodeCursor({ mode: "match", anchor: matchAnchorOf(last) })
-      : null
+      : null,
+    wordsMatched
   );
 });
 
@@ -456,15 +468,17 @@ export const shufflePage = Effect.fnUntraced(function* (
   const cursor = yield* decodeShuffleCursor(seed, rawCursor);
   const respond = (
     items: CardDoc[],
-    next: Exclude<ShuffleApiCursor, { mode: "start" }> | null
-  ) => page(items, next ? encodeShuffleCursor(seed, next) : null);
+    next: Exclude<ShuffleApiCursor, { mode: "start" }> | null,
+    wordsMatched?: boolean
+  ) => page(items, next ? encodeShuffleCursor(seed, next) : null, wordsMatched);
   const afterAnchor = (ids: string[]) =>
     cursor.mode === "after"
       ? ids.filter((id) => isAfterShuffleAnchor(seed, id, cursor))
       : ids;
   const setPage = Effect.fnUntraced(function* (
     ids: readonly string[],
-    loaded?: Map<string, CardDoc>
+    loaded?: Map<string, CardDoc>,
+    wordsMatched?: boolean
   ) {
     if (cursor.mode === "walk") {
       return yield* Effect.fail(invalidCursor());
@@ -495,17 +509,19 @@ export const shufflePage = Effect.fnUntraced(function* (
       items,
       examined < remaining.length && lastId
         ? { mode: "after", rank: shuffleRank(seed, lastId), id: lastId }
-        : null
+        : null,
+      wordsMatched
     );
   });
   const savedAt = { gte: options.createdAfter, lte: options.createdBefore };
   const scope = cardListScope(options.archived, options.showTrashOnly);
   const types = options.type ? [options.type] : options.types;
   if (options.searchQuery || options.ocrTexts || options.similarity) {
-    const found = (yield* searchCardsByQuery(ctx, options)).cards;
+    const { cards, wordsMatched } = yield* searchCardsByQuery(ctx, options);
     return yield* setPage(
-      found.map((card) => card._id),
-      new Map(found.map((card) => [card._id, card]))
+      cards.map((card) => card._id),
+      new Map(cards.map((card) => [card._id, card])),
+      wordsMatched
     );
   }
   const tag = normalizeTag(options.tag);

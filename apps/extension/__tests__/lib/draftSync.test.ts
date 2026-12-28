@@ -8,10 +8,9 @@ import {
 const base = { notes: "", tags: ["a"] };
 
 describe("draftSync", () => {
-  test("a change carries only what moved, with the tags it added", () => {
+  test("a change carries only what moved", () => {
     expect(changeBetween("c", base, base)).toBeNull();
     expect(changeBetween("c", { notes: "", tags: ["a", "B"] }, base)).toEqual({
-      addedTags: ["B"],
       cardId: "c",
       tags: ["a", "B"],
     });

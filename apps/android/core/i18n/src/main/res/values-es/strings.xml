@@ -552,6 +552,7 @@
     <string name="native_filters_empty_archiveMessage">Archive una tarjeta para sacarla de su biblioteca.</string>
     <string name="native_filters_empty_archiveTitle">No hay nada archivado</string>
     <string name="native_filters_empty_checkSpelling">Revise la ortografía o pruebe con otra búsqueda.</string>
+    <string name="native_filters_empty_didYouMean">¿Quiso decir «%1$s»?</string>
     <string name="native_filters_empty_filtersMessage">Pruebe con otros filtros.</string>
     <string name="native_filters_empty_folderMessage">Aún no hay tarjetas en esta carpeta.</string>
     <string name="native_filters_empty_folderTitle">Carpeta vacía</string>

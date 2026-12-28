@@ -1620,8 +1620,7 @@
       "noMatches": "No matching cards",
       "unreachable": "Couldn't reach Teak",
       "rateLimited": "Too many searches, slow down",
-      "cardType": "{type, select, text {text} link {link} image {image} video {video} audio {audio} document {document} palette {palette} quote {quote} other {{type}}}",
-      "untitled": "{type, select, text {Untitled text} link {Untitled link} image {Untitled image} video {Untitled video} audio {Untitled audio} document {Untitled document} palette {Untitled palette} quote {Untitled quote} other {Untitled {type}}}"
+      "cardType": "{type, select, text {text} link {link} image {image} video {video} audio {audio} document {document} palette {palette} quote {quote} other {{type}}}"
     },
     "inline": {
       "idle": "Save to Teak",
@@ -1704,7 +1703,6 @@
       "title": "Tags",
       "findTag": "Find a tag",
       "loading": "Loading tags",
-      "loadFailed": "Couldn't load your tags.",
       "noTags": "No tags yet",
       "noTagsDescription": "Tags you add to cards, and the ones Teak suggests, show up here.",
       "noMatches": "No tags match “{query}”.",

@@ -768,6 +768,10 @@
           "isFavorited": {
             "type": "boolean"
           },
+          "isProcessing": {
+            "type": "boolean",
+            "description": "True while Teak is still working on this, so reading it again can bring something new."
+          },
           "isPinned": {
             "type": "boolean",
             "description": "True while the card is pinned to the top of the library, at most 12 cards. Archiving or trashing a card unpins it."
@@ -1493,6 +1497,10 @@
             "type": "boolean",
             "description": "True while the card is pinned to the top of the library, at most 12 cards. Archiving or trashing a card unpins it."
           },
+          "isProcessing": {
+            "type": "boolean",
+            "description": "True while Teak is still working on this, so reading it again can bring something new."
+          },
           "isHidden": {
             "type": "boolean",
             "description": "True when one of the card's tags is `secret` or `hidden` (any case). Hidden cards are left out of every list and search unless the search names one of those tags, as `q=#secret`, `q=tag:hidden` or `tag=secret`. Getting the card by id, `/v1/cards/changes` and exports still include it. Read-only: change the tags to change it."
@@ -1940,7 +1948,7 @@
           },
           "matchedByMeaning": {
             "type": "boolean",
-            "description": "True on a search's card that matched by meaning only, not by its words. Only the Teak apps' library list (`GET /v1/cards/library`) sets it."
+            "description": "True on a search's card that matched by meaning only, not by its words. Left out on every other card."
           },
           "highlightMatch": {
             "type": "object",
@@ -2457,6 +2465,13 @@
           "relevanceRanked": {
             "type": "boolean",
             "description": "With `q` and `sort=relevance`: whether the search's top results are ordered by how well they match. `false` when scoring was slow, failed, rate-limited, or AI is turned off for the account; the results then keep the search order."
+          },
+          "understood": {
+            "$ref": "#/components/schemas/SearchUnderstood"
+          },
+          "didYouMean": {
+            "type": "string",
+            "description": "On a search's first page, when no card holds all its words: the same search with misspelled words corrected from the person's own library. Only a search that finds cards is suggested."
           }
         },
         "required": [
@@ -2464,6 +2479,92 @@
           "pageInfo"
         ],
         "additionalProperties": true
+      },
+      "SearchUnderstood": {
+        "type": "object",
+        "properties": {
+          "words": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The words left to search for"
+          },
+          "phrases": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The quoted phrases, without their quotes"
+          },
+          "filters": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "description": "What it filters by: a qualifier (`tag`, `type`, `is`, `site`, `folder`, `price`, `text`, `like`, `mood`), `words` for words left out, or `any` for a group such as `a OR b`. More may be added."
+                },
+                "value": {
+                  "type": "string"
+                },
+                "query": {
+                  "type": "string",
+                  "description": "The filter as `q` writes it, such as `-tag:old`"
+                },
+                "excluded": {
+                  "type": "boolean",
+                  "enum": [
+                    true
+                  ],
+                  "description": "The filter leaves these cards out"
+                }
+              },
+              "required": [
+                "key",
+                "value",
+                "query"
+              ],
+              "additionalProperties": true
+            }
+          },
+          "date": {
+            "type": "object",
+            "properties": {
+              "words": {
+                "type": "string",
+                "description": "The words it was read from, such as `last week`"
+              },
+              "label": {
+                "type": "string",
+                "description": "The date in English, such as `Last Week` or `Jun 2024`"
+              },
+              "start": {
+                "type": "number",
+                "description": "Cards saved at or after this (Unix ms)"
+              },
+              "end": {
+                "type": "number",
+                "description": "Cards saved before this (Unix ms)"
+              }
+            },
+            "required": [
+              "words",
+              "label",
+              "start",
+              "end"
+            ],
+            "additionalProperties": true
+          }
+        },
+        "required": [
+          "words",
+          "phrases",
+          "filters"
+        ],
+        "additionalProperties": true,
+        "description": "With `q` or `date`: how Teak read the search, ready to show as filters."
       },
       "CardChangesResponse": {
         "type": "object",
@@ -2528,6 +2629,10 @@
               "completed",
               "failed"
             ]
+          },
+          "isProcessing": {
+            "type": "boolean",
+            "description": "True while Teak is still working on this, so reading it again can bring something new."
           },
           "total": {
             "type": "number",
@@ -2621,6 +2726,10 @@
               "completed",
               "failed"
             ]
+          },
+          "isProcessing": {
+            "type": "boolean",
+            "description": "True while Teak is still working on this, so reading it again can bring something new."
           },
           "total": {
             "type": "number",
@@ -3158,6 +3267,10 @@
               "superseded"
             ]
           },
+          "isProcessing": {
+            "type": "boolean",
+            "description": "True while Teak is still working on this, so reading it again can bring something new."
+          },
           "filedCount": {
             "type": "number",
             "description": "Cards the run filed into the folder."
@@ -3477,6 +3590,10 @@
               "canceled",
               "expired"
             ]
+          },
+          "isProcessing": {
+            "type": "boolean",
+            "description": "True while Teak is still working on this, so reading it again can bring something new."
           },
           "stage": {
             "anyOf": [
@@ -4344,6 +4461,10 @@
           "isFavorited": {
             "type": "boolean"
           },
+          "isProcessing": {
+            "type": "boolean",
+            "description": "True while Teak is still working on this, so reading it again can bring something new."
+          },
           "isPinned": {
             "type": "boolean",
             "description": "True while the card is pinned to the top of the library, at most 12 cards. Archiving or trashing a card unpins it."
@@ -4702,6 +4823,13 @@
               "$ref": "#/components/schemas/TagSummary"
             },
             "description": "Lowercase tag names on cards outside Trash and Archive, including tags Teak added, with the number of cards that have each. Any name works as the `tag` filter on GET /v1/cards."
+          },
+          "recent": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The tags you put on cards last, newest first and as you typed them, at most 20. Tags Teak added are left out until you keep them."
           }
         },
         "required": [
@@ -5339,6 +5467,24 @@
             "description": "Only cards saved at or before this time (Unix ms), by `savedAt`.",
             "schema": {
               "type": "number"
+            }
+          },
+          {
+            "in": "query",
+            "name": "date",
+            "required": false,
+            "description": "When cards were saved, in English words: `today`, `yesterday`, `last week`, `monday`, `this month`, `june 2024`, `2024`, `2024-06-05`, or two of them with `to` between. Read by the calendar of `timeZone`; weeks start on Sunday. `createdAfter` or `createdBefore` sent too replaces its start or end. Words Teak can't read return `400 INVALID_INPUT`.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "timeZone",
+            "required": false,
+            "description": "The caller's IANA time zone, such as `Europe/Paris`, for the words in `date`; UTC without it. Sent without a date, it also lets `q` hold one at its start or end: `figma last week` finds `figma` among cards saved last week. The answer's `understood` says what was read as a date.",
+            "schema": {
+              "type": "string"
             }
           },
           {
@@ -9273,6 +9419,10 @@
                       ],
                       "description": "`running` while a new account's sample cards are added"
                     },
+                    "isProcessing": {
+                      "type": "boolean",
+                      "description": "True while Teak is still working on this, so reading it again can bring something new."
+                    },
                     "startedAt": {
                       "anyOf": [
                         {
@@ -9882,6 +10032,237 @@
               }
             },
             "description": "NOT_FOUND: no such card"
+          }
+        }
+      }
+    },
+    "/v1/cards/{cardId}/revisited": {
+      "post": {
+        "operationId": "recordCardRevisited",
+        "summary": "Record that a card was kept in Revisit",
+        "description": "Takes the card off today's Revisit deck on every device and ranks it behind cards nobody has looked at lately. It moves neither `updatedAt` nor `sort=opened`. Cards in Trash return 404.",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "cardId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "kept": {
+                    "type": "boolean",
+                    "description": "False takes back a keep, for Undo"
+                  }
+                },
+                "required": [
+                  "kept"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Recorded"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "SESSION_REQUIRED: only a person signed in to a Teak app may do this, not an API key or connected app"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "NOT_FOUND: no such card"
+          }
+        }
+      }
+    },
+    "/v1/cards/revisit": {
+      "post": {
+        "operationId": "dealRevisitDeck",
+        "summary": "Today's Revisit deck",
+        "description": "Up to 20 cards from the view to keep or archive, the same on every device until midnight. Teak picks at random among cards not saved, opened or kept in the last 30 days, then the ones seen longest ago. Asking again answers what is left of the deck; once nothing is left, the next 20 are dealt.",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "q": {
+                    "type": "string",
+                    "description": "The search box: words, `#tags`, qualifiers like `is:pinned`, and the commands Teak's search box understands"
+                  },
+                  "type": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "text",
+                        "link",
+                        "image",
+                        "video",
+                        "audio",
+                        "document",
+                        "palette",
+                        "quote"
+                      ]
+                    },
+                    "description": "Card types to match; any of them"
+                  },
+                  "favorited": {
+                    "type": "boolean",
+                    "description": "Only favorites when true"
+                  },
+                  "style": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Visual styles; any of them"
+                  },
+                  "hue": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Color hues; any of them"
+                  },
+                  "hex": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Colors by hex; any of them"
+                  },
+                  "savedFrom": {
+                    "type": "number",
+                    "description": "With `savedTo`: only cards saved at or after this (Unix ms)"
+                  },
+                  "savedTo": {
+                    "type": "number",
+                    "description": "With `savedFrom`: only cards saved before this (Unix ms)"
+                  },
+                  "folder": {
+                    "type": "string",
+                    "description": "A folder ID: only its cards"
+                  },
+                  "folderQuery": {
+                    "type": "string",
+                    "description": "With a smart `folder`: the folder's search as the grid has it, combined with `q`"
+                  },
+                  "tag": {
+                    "type": "string",
+                    "description": "Only cards with this tag"
+                  },
+                  "mode": {
+                    "type": "string",
+                    "enum": [
+                      "hybrid",
+                      "keyword",
+                      "semantic"
+                    ],
+                    "description": "How `q` finds cards, as on `listCards`"
+                  },
+                  "timeZone": {
+                    "type": "string",
+                    "description": "The person's time zone, such as `Asia/Kolkata`: a new deck starts at their midnight. UTC when left out or unknown."
+                  },
+                  "seen": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Card IDs this app has shown already, so a keep still on its way isn't dealt again"
+                  },
+                  "startOver": {
+                    "type": "boolean",
+                    "description": "Deal the view again from the start, kept cards included"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/CardListItem"
+                      }
+                    },
+                    "hasMore": {
+                      "type": "boolean",
+                      "description": "Whether the view has cards left to deal after these"
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "hasMore"
+                  ],
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "INVALID_INPUT: a field is not valid"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "SESSION_REQUIRED: only a person signed in to a Teak app may do this, not an API key or connected app"
           }
         }
       }
@@ -10521,6 +10902,10 @@
                         "unavailable"
                       ]
                     },
+                    "isProcessing": {
+                      "type": "boolean",
+                      "description": "True while Teak is still working on this, so reading it again can bring something new."
+                    },
                     "title": {
                       "type": "string"
                     }
@@ -11047,6 +11432,10 @@
                         "stopped_at_limit"
                       ]
                     },
+                    "isProcessing": {
+                      "type": "boolean",
+                      "description": "True while Teak is still working on this, so reading it again can bring something new."
+                    },
                     "total": {
                       "type": "integer"
                     },
@@ -11418,6 +11807,10 @@
                                 "failed",
                                 "canceled"
                               ]
+                            },
+                            "isProcessing": {
+                              "type": "boolean",
+                              "description": "True while Teak is still working on this, so reading it again can bring something new."
                             },
                             "phase": {
                               "type": "string"
@@ -12432,7 +12825,7 @@
       },
       "post": {
         "operationId": "requestTagSummary",
-        "summary": "Ask Teak to count the tags again",
+        "summary": "Does nothing: older apps call it, and tags are always counted",
         "security": [
           {
             "session": []

@@ -1620,8 +1620,7 @@
       "noMatches": "Keine passenden Karten",
       "unreachable": "Teak ist nicht erreichbar",
       "rateLimited": "Zu viele Suchen, bitte etwas langsamer",
-      "cardType": "{type, select, text {Text} link {Link} image {Bild} video {Video} audio {Audio} document {Dokument} palette {Palette} quote {Zitat} other {{type}}}",
-      "untitled": "{type, select, text {Text ohne Titel} link {Link ohne Titel} image {Bild ohne Titel} video {Video ohne Titel} audio {Audio ohne Titel} document {Dokument ohne Titel} palette {Palette ohne Titel} quote {Zitat ohne Titel} other {{type} ohne Titel}}"
+      "cardType": "{type, select, text {Text} link {Link} image {Bild} video {Video} audio {Audio} document {Dokument} palette {Palette} quote {Zitat} other {{type}}}"
     },
     "inline": {
       "idle": "In Teak speichern",
@@ -1704,7 +1703,6 @@
       "title": "Tags",
       "findTag": "Tag suchen",
       "loading": "Tags werden geladen",
-      "loadFailed": "Ihre Tags konnten nicht geladen werden.",
       "noTags": "Noch keine Tags",
       "noTagsDescription": "Tags, die Sie Karten hinzufügen, und die Vorschläge von Teak erscheinen hier.",
       "noMatches": "Keine Tags passen zu „{query}“.",

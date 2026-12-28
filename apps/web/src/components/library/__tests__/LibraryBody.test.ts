@@ -44,6 +44,7 @@ const plain = {
   settingUp: false,
   showsComposer: false,
   smartQuery: null,
+  suggestion: null as string | null,
   trash: false,
 };
 const noResults = (change: Record<string, unknown> = {}): Empty => ({
@@ -158,6 +159,23 @@ it.live(
         { _tag: "ClearedSearch" },
       ]);
     })
+);
+
+it.live("related cards keep the better spelling above them", () =>
+  Effect.gen(function* () {
+    yield* hydrate({
+      grid: { ...plain.grid, cards: [card("related")] },
+      related: true,
+      suggestion: "sourdough",
+    });
+    const text = container.textContent ?? "";
+    expect(text).toContain("Did you mean sourdough?");
+    expect(text.indexOf("Did you mean")).toBeLessThan(
+      text.indexOf("Hide related")
+    );
+    yield* act(() => button("sourdough").click());
+    expect(events()).toEqual([{ _tag: "UsedSuggestion", search: "sourdough" }]);
+  })
 );
 
 it.live(

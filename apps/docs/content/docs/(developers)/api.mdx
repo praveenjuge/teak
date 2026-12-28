@@ -179,6 +179,8 @@ Search and favorites are filtered listings. `GET /v1/cards` takes:
 | `sort` | `newest` (default) or `oldest`, by `savedAt`; `shuffle`, ordered by `shuffleSeed`; `relevance` with `q` ([Best match](#best-match)), which is `newest` without `q`; `title`, A–Z by the title Teak shows (case and accents ignored, numbers in order); `site`, websites A–Z, cards without one last; `updated`, last edited first; or `opened`, last opened in a Teak app first, then the rest newest saved |
 | `shuffleSeed` | Required with `sort=shuffle`: a whole number from `0` to `2147483647`. The same seed gives the same order on every page. A `cursor` only continues its own seed |
 | `createdAfter`, `createdBefore` | Cards saved at or after, or at or before, this time (Unix ms), by `savedAt`: creation, or the latest [save again](#saving-a-link-again) |
+| `date` | When cards were saved, in English words: `today`, `last week`, `june 2024`, `2024-06-05` or `june 2024 to august 2024`. Sent with `createdAfter` or `createdBefore`, those replace its start or end |
+| `timeZone` | Your IANA time zone, such as `Europe/Paris`, for the days in `date` (UTC without it). Without a date parameter, it also reads a date at the start or end of `q`: `figma last week` |
 | `limit` | Page size, 1 to 100, default 50 |
 | `cursor` | `pageInfo.nextCursor` from the previous page |
 | `favorited`, `pinned`, `trashed` | `true` lists favorites, pinned cards (with no search, first to last, as one page), or Trash |
@@ -187,11 +189,11 @@ Search and favorites are filtered listings. `GET /v1/cards` takes:
 | `style`, `hue`, `hex` | Visual style (`minimal`), color family (`blue`) or exact color (`%23112233`); each repeatable ([Visual filters](#visual-filters)) |
 | `include` | Extra field sets: `content`, `metadata`, `processing` |
 
-An invalid `mode`, `limit` or `shuffleSeed`, or a `cursor` from another seed or listing, returns `400 INVALID_INPUT`.
+An invalid `mode`, `limit`, `shuffleSeed`, `date` or `timeZone`, or a `cursor` from another seed or listing, returns `400 INVALID_INPUT`.
 
 For example, `GET /v1/cards?q=site:github.com%20tag:design&include=content,metadata` or `GET /v1/cards?type=image&type=link`.
 
-`GET /v1/tags` lists the lowercase tags on cards outside Trash, Teak's included, with how many cards have each. A library with more than 500 tags is listed from a summary that catches up within about 15 seconds and holds the 3,000 most-used; `isComplete` is `false` when some were left out.
+`GET /v1/tags` lists the lowercase tags on cards outside Trash, Teak's included, with how many cards have each. A library with more than 500 tags is listed from a summary that catches up within about 15 seconds and holds the 3,000 most-used; `isComplete` is `false` when some were left out. `recent` holds the last 20 tags you added to cards yourself, newest first.
 
 Lists are paginated (`items` plus `pageInfo`). For the next page, keep the filters and pass `pageInfo.nextCursor` as `cursor`; changes while you page cause no repeats or gaps. A search (`q`) pages through its 400 best matches by date, then ends; add a type or date filter to see more.
 
@@ -199,7 +201,27 @@ A keyword search's card whose highlight or highlight note holds one of its words
 
 A search's `searchMode` is the mode that ran: `keyword` with `mode=keyword`, when `q` has only qualifiers, or when meaning search was slow, unavailable or over 60 new searches a minute.
 
-`include=metadata` adds palette `colors`, `linkPreviewMedia` (temporary URLs), the link's site name, author, publisher and publish date, `audioWaveform`, `videoScrub`, and `linkPrice` (`{ "amount": 24.99, "currency": "USD" }`, `currency` ISO 4217 or `null`). `include=processing` adds `aiTranscript`, `metadataStatus` and `processingStatus`. A single card includes all of these without `include`.
+With `q` or `date`, the answer's `understood` says how Teak read the search, ready to show as filters, so your app needs no parser:
+
+```json
+{
+  "understood": {
+    "words": ["figma"],
+    "phrases": [],
+    "filters": [
+      { "key": "tag", "value": "design", "query": "tag:design" },
+      { "key": "type", "value": "link", "query": "-type:link", "excluded": true }
+    ],
+    "date": { "words": "last week", "label": "Last Week", "start": 1717286400000, "end": 1717891200000 }
+  }
+}
+```
+
+A filter's `key` is a [qualifier](#search-qualifiers), `words` for words left out, or `any` for a group such as `(tag:a OR tag:b)`. `query` is the filter as `q` writes it.
+
+When no card holds all of a search's words, its first page may carry `didYouMean`: the same search with misspelled words corrected from your own library. It is only sent when that search finds a card. A card found by meaning, without every word, has `matchedByMeaning: true`.
+
+`include=metadata` adds palette `colors`, `linkPreviewMedia` (temporary URLs), the link's site name, author, publisher and publish date, `audioWaveform`, `videoScrub`, and `linkPrice` (`{ "amount": 24.99, "currency": "USD" }`, `currency` ISO 4217 or `null`). `include=processing` adds `aiTranscript`, `metadataStatus` and `processingStatus`. A single card includes all of these without `include`. With them comes `isProcessing`, `true` while Teak is still working on the card: read it again until it is `false`, instead of checking each stage in `processingStatus`.
 
 - `audioWaveform`: `grid` has 45 bar heights and `detail` 200, each 0 to 100.
 - `videoScrub`: `url` is one JPEG of `frames` frames side by side, each `frameWidth` by `frameHeight`; frame `n` is at `n * frameWidth` pixels.
@@ -312,7 +334,7 @@ The text is Markdown (headings, lists, tables, code and quotes) with up to 20 im
 
 ## Refresh a card's details
 
-`POST /v1/cards/:cardId/refresh` clears the summary, Teak's tags and transcript, and processes the card again, link preview included; your tags and notes stay, and a link with [highlights](#highlights) keeps its saved copy. It returns `202` with `{ "cardId": "...", "status": "queued", "requestedAt": 1760284800000 }`; watch `processingStatus` on `GET /v1/cards/:cardId`.
+`POST /v1/cards/:cardId/refresh` clears the summary, Teak's tags and transcript, and processes the card again, link preview included; your tags and notes stay, and a link with [highlights](#highlights) keeps its saved copy. It returns `202` with `{ "cardId": "...", "status": "queued", "requestedAt": 1760284800000 }`; read `GET /v1/cards/:cardId` until `isProcessing` is `false`.
 
 You can refresh a card once a minute and six cards a minute.
 
@@ -426,7 +448,7 @@ These change a tag on every card (yours and Teak's, Trash and Archive included),
 
 Renames and merges rewrite the tag in `autoTags` and folder searches; a delete removes it from `autoTags`. A new name is 1 to 64 characters. A tag no card has is `404 NOT_FOUND`, and one change runs at a time (`409 TAG_OPERATION_RUNNING`).
 
-Poll `GET /v1/tags/operations/:operationId` for `status` (`running`, `completed`, or `failed`), `total`, `processed`, and `changed`.
+Poll `GET /v1/tags/operations/:operationId` for `status` (`running`, `completed`, or `failed`), `total`, `processed`, and `changed`. `isProcessing` is `true` until it's over, as it is on folder rule runs and exports.
 
 ## Bulk actions
 

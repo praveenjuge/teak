@@ -8,7 +8,11 @@ export const markProcessing = (value: unknown, id: string): unknown => {
   }
   const record = value as Record<string, unknown>;
   if (record.id === id) {
-    return { ...record, processingStatus: { metadata: { status: "pending" } } };
+    return {
+      ...record,
+      isProcessing: true,
+      processingStatus: { metadata: { status: "pending" } },
+    };
   }
   return Object.fromEntries(
     Object.entries(record).map(([key, nested]) => [

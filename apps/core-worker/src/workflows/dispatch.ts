@@ -1,5 +1,5 @@
 import { isValidObjectKey } from "@teak/shared/files/storage";
-import { Effect, Result, Schema } from "effect";
+import { Effect, Fiber, Result, Schema } from "effect";
 import type { InvalidOpInput } from "../opFailure";
 import { opInput } from "../opParams";
 import {
@@ -181,10 +181,24 @@ export const dispatchItems = (
       results[index] = { index, ok: true };
       return [item];
     });
-    if (events.length > 0) {
-      yield* sendBackendEvents(env, events);
-    }
+    // Sent beside the runs, never before them: a card shouldn't wait for
+    // PostHog to answer before its processing starts. Whatever happens to the
+    // rest, the events are waited for: their outbox rows are already gone.
+    const sending = yield* Effect.forkChild(sendBackendEvents(env, events));
+    yield* deliver(env, items, origin, results).pipe(
+      Effect.ensuring(Fiber.await(sending))
+    );
+    return { results };
+  });
 
+/** Queues the deletions and starts the runs, noting each item's outcome. */
+const deliver = (
+  env: WorkflowBindingsEnv,
+  items: (DispatchItem | null)[],
+  origin: WorkflowOriginParams,
+  results: DispatchItemResult[]
+): Effect.Effect<void> =>
+  Effect.gen(function* () {
     const deletions = items.flatMap((item, index) =>
       item?.type === "delete-objects" ? [{ index, keys: item.keys }] : []
     );
@@ -268,5 +282,4 @@ export const dispatchItems = (
         }
       }
     }
-    return { results };
   });

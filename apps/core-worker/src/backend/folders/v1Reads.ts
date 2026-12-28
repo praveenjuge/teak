@@ -1,5 +1,6 @@
 import { Effect } from "effect";
 import { type V1Reads, v1Json } from "../reads/v1/envelope";
+import { isJobProcessing } from "../reads/v1/isProcessing";
 import {
   type FolderRuleRunSummary,
   type FolderSummary,
@@ -35,6 +36,7 @@ export const serializeFolderRuleRun = (run: FolderRuleRunSummary) => ({
   id: run._id,
   folderId: run.folderId,
   status: run.status,
+  isProcessing: isJobProcessing(run.status),
   filedCount: run.filedCount,
   taggedCount: run.taggedCount,
   changedCount: run.changedCount,

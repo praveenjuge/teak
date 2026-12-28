@@ -256,8 +256,28 @@ describe("tags", () => {
             { name: "ai-only", count: 1 },
           ],
           isComplete: true,
+          recent: ["Design"],
         });
       })
+  );
+
+  it.live("recent tags are the last a person added, newest first", () =>
+    Effect.gen(function* () {
+      const local = yield* scenario();
+      yield* local.put("cardSearchTags", [
+        tagRow("later", { label: "Later", _creationTime: 1 }),
+        tagRow("design", { label: "design", _creationTime: 2 }),
+        tagRow("ai-only", { _creationTime: 9 }),
+        tagRow("trashed", { label: "x", _creationTime: 9, isDeleted: true }),
+        tagRow("later", { label: "LATER", _creationTime: 3 }),
+        ...Array.from({ length: 25 }, (_, index) =>
+          tagRow(`old${index}`, { label: `old${index}`, _creationTime: 0 })
+        ),
+      ]);
+      const { recent } = yield* listTags(local.stores);
+      expect(recent.slice(0, 2)).toEqual(["LATER", "design"]);
+      expect(recent).toHaveLength(20);
+    })
   );
 
   it.live("every tag is listed, however many", () =>

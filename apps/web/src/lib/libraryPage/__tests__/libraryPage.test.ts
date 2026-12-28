@@ -246,6 +246,29 @@ it.live("hides a card the server ranked for only some of the words", () =>
   })
 );
 
+it.live("offers a better spelling above cards found by meaning", () =>
+  Effect.gen(function* () {
+    yield* open();
+    yield* type("sourdugh");
+    yield* pass(200);
+    expect(view().body.suggestion).toBeNull();
+    yield* transport.reply(
+      "listLibraryCards",
+      {
+        didYouMean: "sourdough",
+        items: [{ ...card("bread", "Rye loaf"), matchedByMeaning: true }],
+        pageInfo: { hasMore: false, nextCursor: null },
+      },
+      (args) => queryOf(args).q === "sourdugh"
+    );
+    yield* settle();
+    expect(ids()).toEqual(["bread"]);
+    expect(view().body.suggestion).toBe("sourdough");
+    yield* type("rye");
+    expect(view().body.suggestion).toBeNull();
+  })
+);
+
 it.live("reads pages until a card shows, then only when asked", () =>
   Effect.gen(function* () {
     yield* open();

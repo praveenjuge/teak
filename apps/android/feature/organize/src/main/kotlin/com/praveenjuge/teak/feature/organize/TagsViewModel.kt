@@ -79,7 +79,6 @@ class TagsViewModel @Inject constructor(
     val state: StateFlow<TagsUiState> = _state.asStateFlow()
     private var following: Job? = null
     private var loading: Job? = null
-    private var requested = false
 
     init {
         load()
@@ -95,19 +94,11 @@ class TagsViewModel @Inject constructor(
         loading = repository.summary.onEach { result ->
             val summary = result.getOrNull()
             if (result.isFailure) {
-                requested = false
                 _state.update { it.copy(isLoading = false, failed = it.tags.isEmpty()) }
                 return@onEach
             }
             if (summary == null) {
                 _state.update { it.copy(isLoading = true, failed = false) }
-                if (!requested) {
-                    requested = true
-                    catchingFailures { repository.requestSummary() }.onFailure { _ ->
-                        requested = false
-                        _state.update { it.copy(isLoading = false, failed = it.tags.isEmpty()) }
-                    }
-                }
                 return@onEach
             }
             _state.update {
@@ -190,7 +181,6 @@ class TagsViewModel @Inject constructor(
             .onEach { result ->
                 val op = result.getOrNull() ?: return@onEach
                 _state.update { it.copy(operation = op) }
-                if (op.status == TagOperationStatus.Completed) catchingFailures { repository.requestSummary() }
             }
             .launchIn(viewModelScope)
     }

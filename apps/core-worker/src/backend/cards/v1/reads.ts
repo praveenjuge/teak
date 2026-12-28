@@ -2,7 +2,10 @@ import type { Doc } from "@teak/api/appApi/model";
 import { CARD_CONTENT_KINDS, type CardListInclude } from "@teak/api/contract";
 import { PUBLIC_API_MAX_LIMIT } from "@teak/shared/publicApiLimits";
 import { applyQuoteFormattingToList } from "@teak/shared/quoteFormatting";
-import { combineSearchQueries } from "@teak/shared/search/qualifiers";
+import {
+  combineSearchQueries,
+  parseSearchQuery,
+} from "@teak/shared/search/qualifiers";
 import {
   RELEVANCE_CANDIDATE_LIMIT,
   type RelevanceScore,
@@ -10,7 +13,7 @@ import {
 import { type CardOrderSort, isCardOrderSort } from "@teak/shared/search/sort";
 import { isSafeExternalUrl } from "@teak/shared/utils/safeUrl";
 import { urlKey } from "@teak/shared/utils/urlKey";
-import { Clock, Effect } from "effect";
+import { Clock, Effect, Option } from "effect";
 import type { InvalidCursorError } from "../../reads/appApi";
 import type { ReadContext } from "../../reads/context";
 import { decodePageCursor, encodePageCursor } from "../../reads/pagination";
@@ -22,6 +25,7 @@ import {
 } from "../../reads/v1/envelope";
 import { loadCards } from "../../search/common";
 import { ORDERED_SORT_CARD_LIMIT, orderCards } from "../../search/ordered";
+import { suggestSpelling } from "../../search/spelling";
 import { cards, cardTombstones, folders } from "../../vault/schema";
 import {
   and,
@@ -80,6 +84,7 @@ import {
   withTranscripts,
 } from "./cardSerialize";
 import { matchHighlights } from "./highlightMatches";
+import { readSearchDates, understoodSearch } from "./searchUnderstood";
 
 const MAX_SHUFFLE_READS = 4;
 
@@ -303,6 +308,7 @@ const shuffledPage = Effect.fnUntraced(function* (
   const items: CardDoc[] = [];
   let cursor = args.options.cursor;
   let hasMore = true;
+  let wordsMatched: boolean | undefined;
   for (
     let read = 0;
     read < MAX_SHUFFLE_READS && items.length < args.options.limit && hasMore;
@@ -323,11 +329,13 @@ const shuffledPage = Effect.fnUntraced(function* (
       cursor
     );
     items.push(...page.items);
+    wordsMatched ??= page.wordsMatched;
     cursor = page.pageInfo.nextCursor ?? undefined;
     hasMore = page.pageInfo.hasMore;
   }
   return {
     items,
+    ...(wordsMatched === undefined ? {} : { wordsMatched }),
     pageInfo: { hasMore, nextCursor: hasMore ? (cursor ?? null) : null },
   };
 });
@@ -365,6 +373,7 @@ const orderedPage = Effect.fnUntraced(function* (
   } else if (position) {
     offset = position.offset;
   }
+  let wordsMatched: boolean | undefined;
   const order = Effect.fnUntraced(function* (): Effect.fn.Return<
     CardDoc[],
     InvalidCursorError | V1Error
@@ -392,6 +401,7 @@ const orderedPage = Effect.fnUntraced(function* (
               limit: PUBLIC_API_MAX_LIMIT,
             })
           : yield* scannedPage(ctx, pageArgs);
+        wordsMatched ??= read.wordsMatched;
         for (const card of read.items) {
           found.set(card._id, card);
         }
@@ -427,6 +437,7 @@ const orderedPage = Effect.fnUntraced(function* (
   const hasMore = offset + limit < total;
   return {
     items,
+    ...(wordsMatched === undefined ? {} : { wordsMatched }),
     pageInfo: {
       hasMore,
       nextCursor: hasMore
@@ -561,7 +572,28 @@ const cardsById = Effect.fn("v1.listCardsById")(function* (
   });
 });
 
-const listCards = Effect.fn("v1.listCards")(function* (
+/** Whether the same search with `q` instead finds a card with all its words. */
+const findsWords = Effect.fnUntraced(
+  function* (ctx: ReadContext, call: V1Call, q: string) {
+    const query = new URLSearchParams(call.query);
+    query.set("q", q);
+    query.set("mode", "keyword");
+    query.delete("sort");
+    const resolved = yield* resolveFolder(
+      ctx,
+      { ...call, query },
+      yield* parseCardsQueryOptions(query)
+    );
+    if (!resolved || resolved.options.matchesNothing) {
+      return false;
+    }
+    const page = yield* searchCardsPage(ctx, resolved, { limit: 1 });
+    return page.wordsMatched === true;
+  },
+  Effect.orElseSucceed(() => false)
+);
+
+const searchedCards = Effect.fnUntraced(function* (
   ctx: ReadContext,
   call: V1Call
 ) {
@@ -658,6 +690,13 @@ const listCards = Effect.fn("v1.listCards")(function* (
     options.searchQuery ?? "",
     ...(options.qualifiers?.phrases ?? []),
   ]);
+  const typed = call.query.get("q") ?? "";
+  const didYouMean =
+    page.wordsMatched === false && !options.cursor
+      ? yield* suggestSpelling(ctx, typed, (suggestion) =>
+          findsWords(ctx, call, suggestion)
+        )
+      : Option.none<string>();
   const now = yield* Clock.currentTimeMillis;
   return v1Json(200, {
     items: items.map((card) => {
@@ -671,6 +710,31 @@ const listCards = Effect.fn("v1.listCards")(function* (
       ? { searchMode: args.semanticRanking ? options.mode : "keyword" }
       : {}),
     ...(relevanceRanked === undefined ? {} : { relevanceRanked }),
+    ...Option.match(didYouMean, {
+      onNone: () => ({}),
+      onSome: (suggestion) => ({ didYouMean: suggestion }),
+    }),
+  });
+});
+
+const listCards = Effect.fn("v1.listCards")(function* (
+  ctx: ReadContext,
+  call: V1Call
+) {
+  if (call.query.has("id")) {
+    return yield* searchedCards(ctx, call);
+  }
+  const { date, query, restore } = yield* readSearchDates(call.query, ctx.now);
+  const answer = yield* searchedCards(ctx, { ...call, query });
+  const parsed = parseSearchQuery(query.get("q") ?? "");
+  if (!parsed.canonical && Option.isNone(date)) {
+    return answer;
+  }
+  const body = answer.body as { didYouMean?: string };
+  return v1Json(answer.status, {
+    ...body,
+    ...(body.didYouMean ? { didYouMean: restore(body.didYouMean) } : {}),
+    understood: understoodSearch(parsed, date),
   });
 });
 

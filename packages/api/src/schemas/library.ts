@@ -7,9 +7,9 @@ import {
   NOTE_TOO_LONG_MESSAGE,
   QUOTE_TOO_LONG_MESSAGE,
 } from "@teak/shared/highlights/constants";
-import { TAG_OPERATION_COUNT_LIMIT } from "@teak/shared/tags";
+import { RECENT_TAG_LIMIT, TAG_OPERATION_COUNT_LIMIT } from "@teak/shared/tags";
 import { Schema } from "effect";
-import { intersect } from "../schema";
+import { intersect, isProcessing } from "../schema";
 
 export const TagOperation = Schema.Struct({
   id: Schema.String,
@@ -21,6 +21,7 @@ export const TagOperation = Schema.Struct({
     description: "The new name (rename) or the tag merged into (merge).",
   }),
   status: Schema.Literals(["running", "completed", "failed"]),
+  isProcessing: Schema.optionalKey(isProcessing),
   total: Schema.Finite.annotate({
     description: `Cards carrying the tag when the change started (counted up to ${TAG_OPERATION_COUNT_LIMIT}).`,
   }),
@@ -66,6 +67,11 @@ export const TagsResponse = Schema.Struct({
     description:
       "Lowercase tag names on cards outside Trash and Archive, including tags Teak added, with the number of cards that have each. Any name works as the `tag` filter on GET /v1/cards.",
   }),
+  recent: Schema.optionalKey(
+    Schema.Array(Schema.String).annotate({
+      description: `The tags you put on cards last, newest first and as you typed them, at most ${RECENT_TAG_LIMIT}. Tags Teak added are left out until you keep them.`,
+    })
+  ),
 }).annotate({ identifier: "TagsResponse" });
 
 export const Highlight = Schema.Struct({
@@ -282,6 +288,7 @@ export const FolderRuleRun = Schema.Struct({
     "undone",
     "superseded",
   ]),
+  isProcessing: Schema.optionalKey(isProcessing),
   filedCount: Schema.Finite.annotate({
     description: "Cards the run filed into the folder.",
   }),
@@ -323,6 +330,7 @@ export const ExportJob = Schema.Struct({
     "canceled",
     "expired",
   ]),
+  isProcessing: Schema.optionalKey(isProcessing),
   stage: Schema.optionalKey(
     Schema.NullOr(Schema.Literals(["snapshotting", "archiving"]))
   ),

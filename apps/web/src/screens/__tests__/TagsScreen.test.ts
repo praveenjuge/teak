@@ -1,11 +1,4 @@
-import {
-  afterEach,
-  beforeEach,
-  expect,
-  jest,
-  mock,
-  setSystemTime,
-} from "bun:test";
+import { afterEach, beforeEach, expect, mock, setSystemTime } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import { it } from "@teak/effect-test";
 import { Effect } from "effect";
@@ -20,9 +13,7 @@ interface Summary {
   items: { count: number; label?: string; name: string }[];
 }
 let summary: Summary | null | undefined;
-const requestSummary = mock(
-  (): Effect.Effect<unknown, Error> => Effect.succeed(null)
-);
+const write = mock((): Effect.Effect<unknown, Error> => Effect.succeed(null));
 
 const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
 const transport = await createAppTransport();
@@ -115,10 +106,10 @@ const press = Effect.fnUntraced(function* (name: string, within = "button") {
 
 beforeEach(() => {
   transport.reset();
-  transport.onCall(() => requestSummary());
+  transport.onCall(() => write());
   transport.seed("getLatestTagOperation", { operation: null });
   summary = undefined;
-  requestSummary.mockClear();
+  write.mockClear();
   for (const said of Object.values(toast)) {
     said.mockClear();
   }
@@ -133,86 +124,6 @@ afterEach(() =>
       document.body.innerHTML = "";
     })
   )
-);
-
-it.live("asks for the first snapshot when there is none", () =>
-  Effect.gen(function* () {
-    summary = null;
-    yield* render();
-    expect(requestSummary).toHaveBeenCalledTimes(1);
-    expect(
-      document.querySelector('[aria-label="Loading tags"]')
-    ).not.toBeNull();
-  })
-);
-
-const errorText = () =>
-  document.querySelector('[role="alert"]')?.textContent ?? null;
-const advance = (ms: number) =>
-  act(() =>
-    Effect.gen(function* () {
-      jest.advanceTimersByTime(ms);
-      yield* Effect.promise(() => Promise.resolve());
-    })
-  );
-
-it.live(
-  "says the tags couldn't load once asking for them keeps failing, and Try again asks again",
-  () =>
-    Effect.gen(function* () {
-      jest.useFakeTimers();
-      summary = null;
-      requestSummary.mockImplementation(() => Effect.fail(new Error("down")));
-      yield* render();
-      yield* advance(0);
-      expect(requestSummary).toHaveBeenCalledTimes(1);
-      expect(errorText()).toBeNull();
-
-      yield* advance(5000);
-      expect(requestSummary).toHaveBeenCalledTimes(2);
-      expect(errorText()).toBe("Couldn't load your tags.Try again");
-      expect(document.querySelector('[aria-label="Loading tags"]')).toBeNull();
-
-      // No more silent retries; Try again asks once more.
-      yield* advance(60_000);
-      expect(requestSummary).toHaveBeenCalledTimes(2);
-      const retry = [...document.querySelectorAll("button")].find(
-        (button) => button.textContent === "Try again"
-      );
-      yield* act(() => Effect.sync(() => retry?.click()));
-      expect(requestSummary).toHaveBeenCalledTimes(3);
-    }).pipe(
-      Effect.ensuring(
-        Effect.gen(function* () {
-          requestSummary.mockImplementation(() => Effect.succeed(null));
-          yield* act(settle);
-          jest.useRealTimers();
-        })
-      )
-    )
-);
-
-it.live("a request that never brings the tags stops the skeleton too", () =>
-  Effect.gen(function* () {
-    jest.useFakeTimers();
-    yield* Effect.gen(function* () {
-      summary = null;
-      yield* render();
-      yield* advance(45_000);
-      expect(requestSummary).toHaveBeenCalledTimes(1);
-      yield* advance(5000);
-      expect(requestSummary).toHaveBeenCalledTimes(2);
-      expect(errorText()).toBeNull();
-      yield* advance(45_000);
-      expect(errorText()).toBe("Couldn't load your tags.Try again");
-    }).pipe(
-      Effect.ensuring(
-        Effect.sync(() => {
-          jest.useRealTimers();
-        })
-      )
-    );
-  })
 );
 
 it.live(
@@ -341,7 +252,7 @@ it.live(
         document.querySelector<HTMLElement>("[role=option]")?.click()
       );
       const merging = operation({ kind: "merge", to: "web" });
-      requestSummary.mockImplementationOnce(() => Effect.succeed(merging));
+      write.mockImplementationOnce(() => Effect.succeed(merging));
       transport.seed("getTagOperation", merging);
       yield* act(() =>
         Effect.gen(function* () {
@@ -375,9 +286,7 @@ it.live("a change the server refuses says why in the dialog", () =>
     yield* render();
     yield* press("More for design");
     yield* press("Delete…", "[role=menuitem]");
-    requestSummary.mockImplementationOnce(() =>
-      Effect.fail(new Error("offline"))
-    );
+    write.mockImplementationOnce(() => Effect.fail(new Error("offline")));
     yield* press("Delete tag");
     expect(
       document.querySelector("[role=dialog] [role=alert]")?.textContent
@@ -426,10 +335,10 @@ it.live(
         "getTagOperation",
         operation({ id: "op-part", status: "failed" })
       );
-      requestSummary.mockImplementationOnce(() =>
+      write.mockImplementationOnce(() =>
         Effect.fail(refused({ code: "TAG_EXISTS", message: "exists" }))
       );
-      requestSummary.mockImplementationOnce(() =>
+      write.mockImplementationOnce(() =>
         Effect.succeed(operation({ id: "op2", kind: "merge" }))
       );
       yield* render();

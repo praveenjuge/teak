@@ -9,6 +9,7 @@ import {
 import type { ReadContext } from "../reads/context";
 import { appBackedRead, pageAnswer, pageArgs } from "../reads/v1/appBacked";
 import { type V1Reads, v1Json } from "../reads/v1/envelope";
+import { isJobProcessing } from "../reads/v1/isProcessing";
 import { vaultSetupStartedAt } from "../vault/setup";
 import {
   appBaseUrl,
@@ -68,6 +69,7 @@ export const serializeExport = (
 ) => ({
   id: job.id,
   status: job.status,
+  isProcessing: isJobProcessing(job.status),
   stage: job.stage ?? null,
   processedCount: job.processedCount ?? null,
   cardCount: job.cardCount ?? null,

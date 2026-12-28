@@ -75,6 +75,7 @@ export const cards = sqliteTable(
     updatedAt: whole("updated_at").notNull(),
     openedAt: whole("opened_at"),
     goneAt: whole("gone_at"),
+    revisitedAt: whole("revisited_at"),
   },
   (t) => [
     index("cards_created").on(t.createdAt),

@@ -28,6 +28,7 @@ import com.praveenjuge.teak.core.model.LibraryFilters
 import com.praveenjuge.teak.core.model.MAX_PINNED_CARDS
 import com.praveenjuge.teak.core.model.QualifierChip
 import com.praveenjuge.teak.core.model.QualifierChips
+import com.praveenjuge.teak.core.model.SearchFacets
 import com.praveenjuge.teak.core.model.SearchIsValue
 import com.praveenjuge.teak.core.model.SearchQualifier
 import com.praveenjuge.teak.core.model.SearchQuery
@@ -88,6 +89,8 @@ internal fun LibraryView?.baseFilters(): LibraryFilters = when (this) {
     LibraryView.All, null -> LibraryFilters.Empty
 }
 
+private val WHITESPACE = Regex("\\s+")
+
 data class LibraryUiState(
     val fixedView: LibraryView? = null,
     val filters: LibraryFilters = fixedView.baseFilters(),
@@ -143,6 +146,15 @@ data class LibraryUiState(
         QualifierChips.of(search, anchorTitle ?: unavailableCard.takeIf { anchorUnavailable }).filterNot {
             it.qualifier == SearchQualifier.Is(SearchIsValue.Done) || it.qualifier == SearchQualifier.Is(SearchIsValue.Todo)
         }
+
+    /** The typed search with the words the API's [suggestion] corrected; it saw only the words, without a date or color. */
+    fun respelled(suggestion: String): String {
+        val sent = SearchFacets.split(if (timeFilter != null) searchWithoutDate else search).text.split(WHITESPACE)
+        val corrected = suggestion.split(WHITESPACE)
+        if (sent.size != corrected.size) return search
+        val swaps = sent.zip(corrected).toMap()
+        return search.split(WHITESPACE).joinToString(" ") { swaps[it] ?: it }
+    }
 
     val manualFolders: List<Folder> get() = folders.filterNot(Folder::isSmart)
 

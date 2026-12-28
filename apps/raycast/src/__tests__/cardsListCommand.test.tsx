@@ -36,6 +36,7 @@ const linkCard = {
   linkPreviewImageUrl: null,
   metadataDescription: null,
   metadataTitle: "A long read",
+  title: "A long read",
   notes: null,
   screenshotUrl: null,
   tags: [],
@@ -203,12 +204,14 @@ test("Undo after Move to Trash puts the card back where it was", async () => {
     createdAt: 1_700_000_000_000,
     id: "k17olderolderol1234567890olderolder",
     metadataTitle: "Older card",
+    title: "Older card",
   };
   const newer = {
     ...linkCard,
     createdAt: 1_800_000_000_000,
     id: "k17newernewerne1234567890newernewer",
     metadataTitle: "Newer card",
+    title: "Newer card",
   };
   serve(() => [older, newer]);
   await render();
@@ -233,12 +236,14 @@ test("Undo after the list reloads places the card by the new order", async () =>
     createdAt: 1_700_000_000_000,
     id: "k17olderolderol1234567890olderolder",
     metadataTitle: "Older card",
+    title: "Older card",
   };
   const newer = {
     ...linkCard,
     createdAt: 1_800_000_000_000,
     id: "k17newernewerne1234567890newernewer",
     metadataTitle: "Newer card",
+    title: "Newer card",
   };
   serve((url) =>
     url.searchParams.get("sort") === "shuffle" ? [newer] : [older, newer],

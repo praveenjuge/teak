@@ -19,6 +19,7 @@ data class PagedCards(
     val isDone: Boolean = false,
     val error: Throwable? = null,
     val similarity: String? = null,
+    val didYouMean: String? = null,
 )
 
 class CardPager(
@@ -138,6 +139,7 @@ class CardPager(
             isDone = last?.page?.isDone == true,
             error = slots.firstNotNullOfOrNull { it.error },
             similarity = first?.page?.similarity,
+            didYouMean = first?.page?.didYouMean,
         )
     }
 

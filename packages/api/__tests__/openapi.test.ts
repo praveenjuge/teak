@@ -38,6 +38,15 @@ describe("the OpenAPI document", () => {
     expect(text).not.toContain("#/$defs/");
   });
 
+  test("defines every schema it refers to", () => {
+    const text = openApiJson();
+    const { schemas } = JSON.parse(text).components;
+    const missing = [
+      ...text.matchAll(/"#\/components\/schemas\/([^"/]+)"/g),
+    ].filter(([, name]) => !(name && name in schemas));
+    expect(missing.map(([, name]) => name)).toEqual([]);
+  });
+
   test("openapi.json is current (run `bun run generate`)", () => {
     // Compared as JSON: Biome formats the committed file its own way.
     expect(JSON.parse(readFileSync(OPENAPI_PATH, "utf-8"))).toEqual(

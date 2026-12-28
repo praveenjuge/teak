@@ -186,7 +186,6 @@ const Row = Schema.Struct({
   id: Schema.String,
 });
 const Event = UiSchema.TaggedEnum({
-  Retry: {},
   Clear: {},
   More: {},
   Manage: {
@@ -196,7 +195,6 @@ const Event = UiSchema.TaggedEnum({
 });
 const Action = UiSchema.TaggedEnum({
   ...linkMessages,
-  Retry: {},
   Clear: {},
   More: {},
   Menu: { id: Schema.NullOr(Schema.String) },
@@ -207,11 +205,8 @@ const Action = UiSchema.TaggedEnum({
 });
 const Props = Schema.Struct({
   rows: Schema.Array(Row),
-  failed: Schema.Boolean,
   loading: Schema.Boolean,
   empty: Schema.Boolean,
-  loadFailed: Schema.String,
-  retry: Schema.String,
   loadingLabel: Schema.String,
   noTags: Schema.String,
   noTagsDescription: Schema.String,
@@ -376,19 +371,16 @@ function fallback(h: H, p: Data) {
       );
   }
   return h.div
-    .attr("role", p.failed ? "alert" : undefined)
     .class(
       "bg-card flex flex-col items-center gap-4 rounded-xl border px-6 py-12 text-center"
     )
     .children(
-      h.p
-        .class("text-muted-foreground text-sm")
-        .children(p.failed ? p.loadFailed : p.noMatches),
+      h.p.class("text-muted-foreground text-sm").children(p.noMatches),
       h.button
         .attr("type", "button")
         .class(buttonVariants({ variant: "outline" }))
-        .on("click", p.failed ? Action.Retry() : Action.Clear())
-        .children(p.failed ? p.retry : p.clear)
+        .on("click", Action.Clear())
+        .children(p.clear)
     );
 }
 
@@ -413,7 +405,6 @@ export const TagList = Html.component({
       Manage: ($, event) => $.emit(event),
       Menu: ($, { id }) => $.evolve({ id }),
       More: ($, event) => $.emit(event),
-      Retry: ($, event) => $.emit(event),
     },
     view: (h, { id }) =>
       h.div.children(

@@ -526,6 +526,7 @@
     <string name="native_filters_empty_archiveMessage">归档卡片可将其移出你的资料库。</string>
     <string name="native_filters_empty_archiveTitle">没有已归档的内容</string>
     <string name="native_filters_empty_checkSpelling">请检查拼写或尝试新的搜索。</string>
+    <string name="native_filters_empty_didYouMean">您是不是要找“%1$s”？</string>
     <string name="native_filters_empty_filtersMessage">试试其他筛选条件。</string>
     <string name="native_filters_empty_folderMessage">此文件夹中还没有卡片。</string>
     <string name="native_filters_empty_folderTitle">空文件夹</string>

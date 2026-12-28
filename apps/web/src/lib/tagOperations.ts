@@ -1,4 +1,4 @@
-import { Effect, Schedule, Schema, Stream } from "effect";
+import { Effect, Schema, Stream } from "effect";
 import * as Atom from "effect/reactivity/Atom";
 import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import * as Subscription from "effect/ui/Subscription";
@@ -76,7 +76,7 @@ const followedOperationAtom = Atom.readable((get) => {
   return operation ? unstalled(get, operation) : null;
 });
 
-/** Every tag and its count; null while the server has yet to count them. */
+/** Every tag and its count. */
 export const TagSummary = UiAtom.share(summaryAtom, { name: "TagSummary" });
 
 /** The tags as they are once the last change is through. */
@@ -205,51 +205,3 @@ export const tagOperationNews = Subscription.make(
     })
   )
 );
-
-const SUMMARY_RETRY = "5 seconds";
-// A request that never brings a summary counts as failed after this long.
-const SUMMARY_WAIT = "45 seconds";
-
-/**
- * Asks the server to count the tags when it hasn't yet, up to `attempts`
- * times. Sends `failed` once none of them brought a summary.
- */
-export const firstSummary = <M>(attempts: number, failed: M) =>
-  Stream.unwrap(
-    Effect.gen(function* () {
-      const registry = yield* AtomRegistry.AtomRegistry;
-      const ask = yield* writer(v1Mutation("requestTagSummary"));
-      const summary = AtomRegistry.toStream(registry, summaryAtom).pipe(
-        Stream.map((result) => dataOf(result))
-      );
-      const missing = summary.pipe(
-        Stream.filter((value) => value === null),
-        Stream.take(1),
-        Stream.runDrain
-      );
-      const arrived = summary.pipe(
-        Stream.filter((value) => Boolean(value)),
-        Stream.take(1),
-        Stream.runDrain
-      );
-      // An answered request only means the server is counting.
-      const gaveUp = ask({}).pipe(
-        Effect.andThen(Effect.never),
-        Effect.timeout(SUMMARY_WAIT),
-        Effect.retry({
-          schedule: Schedule.spaced(SUMMARY_RETRY),
-          times: attempts - 1,
-        }),
-        Effect.ignore
-      );
-      return Stream.fromEffect(
-        missing.pipe(
-          Effect.andThen(
-            Effect.raceFirst(Effect.as(gaveUp, true), Effect.as(arrived, false))
-          )
-        )
-      ).pipe(
-        Stream.flatMap((lost) => (lost ? Stream.succeed(failed) : Stream.empty))
-      );
-    })
-  );

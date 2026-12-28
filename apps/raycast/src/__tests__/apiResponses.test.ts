@@ -44,6 +44,7 @@ const sampleCard = {
   screenshotUrl: null,
   linkPreviewImageUrl: null,
   metadataTitle: "Teak",
+  title: "Teak",
   metadataDescription: "Personal knowledge hub",
 };
 
@@ -164,6 +165,14 @@ describe("newer card fields", () => {
         [field]: value,
       } as unknown as Parameters<typeof parseRaycastCard>[0]),
     ).toThrow(RaycastApiError);
+  });
+
+  test("keeps the spelling the API suggests", () => {
+    const page = { items: [], pageInfo: { hasMore: false, nextCursor: null } };
+    expect(
+      parseCardsPageResponse({ ...page, didYouMean: "kestrel" }).didYouMean,
+    ).toBe("kestrel");
+    expect(parseCardsPageResponse(page).didYouMean).toBeUndefined();
   });
 
   test("keeps the similarity status of a page of similar cards", () => {
