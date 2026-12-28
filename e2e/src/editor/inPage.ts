@@ -265,6 +265,62 @@ export const open = ([note, cardLinks]: [string, boolean]) => {
   return null;
 };
 
+/** Types a word at the end of a line's text and leaves it underlined. */
+export const underline = (word: string) => {
+  const editor = document.querySelector<HTMLElement>('[role="textbox"]');
+  const selection = document.getSelection();
+  const text = selection?.anchorNode;
+  if (!(editor && text instanceof Text)) {
+    throw new Error("The caret isn't in text");
+  }
+  const start = selection?.anchorOffset ?? 0;
+  const input = {
+    bubbles: true,
+    data: word,
+    inputType: "insertCompositionText",
+    isComposing: true,
+  };
+  editor.dispatchEvent(new CompositionEvent("compositionstart", { data: "" }));
+  editor.dispatchEvent(new InputEvent("beforeinput", input));
+  editor.dispatchEvent(
+    new CompositionEvent("compositionupdate", { data: word })
+  );
+  text.insertData(start, word);
+  selection?.collapse(text, start + word.length);
+  editor.dispatchEvent(new InputEvent("input", input));
+  return null;
+};
+
+/**
+ * Gboard after a tap on another word: its underline moves there with no
+ * `compositionend`, and the next key changes that word.
+ */
+export const rewrite = ([before, after]: [string, string]) => {
+  const editor = document.querySelector<HTMLElement>('[role="textbox"]');
+  const selection = document.getSelection();
+  const text = selection?.anchorNode;
+  if (!(editor && text instanceof Text)) {
+    throw new Error("The caret isn't in text");
+  }
+  const start = text.data.indexOf(before);
+  const input = {
+    bubbles: true,
+    data: after,
+    inputType: "insertCompositionText",
+    isComposing: true,
+  };
+  const update = (data: string) =>
+    editor.dispatchEvent(new CompositionEvent("compositionupdate", { data }));
+  update(before);
+  editor.dispatchEvent(new InputEvent("beforeinput", input));
+  update(after);
+  text.replaceData(start, before.length, after);
+  selection?.collapse(text, start + after.length);
+  editor.dispatchEvent(new InputEvent("input", input));
+  editor.dispatchEvent(new CompositionEvent("compositionend", { data: after }));
+  return null;
+};
+
 /** The editor itself, and not the textarea that stands in for it. */
 export const isOpen = () =>
   document.querySelector('[role="textbox"]') !== null &&

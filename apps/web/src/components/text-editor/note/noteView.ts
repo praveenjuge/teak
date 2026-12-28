@@ -313,8 +313,10 @@ export const makeNoteView = (root: HTMLElement, options: NoteViewOptions) => {
     } else if (block.type === "item" && block.checked !== undefined) {
       const checkbox = create("input");
       checkbox.type = "checkbox";
+      // Only the box itself: a caret that slides on to a label that can't be
+      // edited closes the keyboard on Android.
+      checkbox.contentEditable = "false";
       const label = create("label", checkbox, create("span"));
-      label.contentEditable = "false";
       content = create("div");
       element = create("li", label, content);
       element.dataset.type = "taskItem";

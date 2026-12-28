@@ -17,7 +17,8 @@ import {
 import { type Edit, isCollapsed, type NoteState } from "./note/edits";
 import { headLeaf, spliceLeaf } from "./note/edits";
 import { type Blocks, sliceInline, textOf } from "./note/note";
-import type { EditorKey, NoteEditor } from "./note/noteEditor";
+import type { EditorKey } from "./note/keys";
+import type { NoteEditor } from "./note/noteEditor";
 
 /**
  * The list that opens at the caret as you type `/` or `[[`. Each opening is one mounted Effect UI tree in
