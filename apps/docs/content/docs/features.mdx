@@ -24,7 +24,7 @@ Teak has eight card types, each processed after you save it.
 | **Palette** | Color swatches | Hex value per color |
 | **Quote** | Highlighted passages | Source context |
 
-A quotation with its speaker becomes a quote even without quote marks, and a list of colors becomes a palette. A palette holds 1 to 12 colors: **Add color** takes one from the picker or a hex code, a swatch's **×** removes it with **Undo**, and clicking a swatch copies its hex.
+A quotation with its speaker becomes a quote, and a list of colors becomes a palette. A palette holds 1 to 12 colors: **Add color** adds one, a swatch's **×** removes it, and clicking a swatch copies its hex.
 
 :::note[Upload limits]
 Files can be up to 100 MB. `.md` and `.markdown` files become editable notes, up to 512 KiB of UTF-8 text. A picture whose name has the wrong ending, such as a WebP called `photo.jpg`, is saved under the right one. [Teak archive imports](/docs/import#limits) have their own limits.
@@ -73,12 +73,11 @@ Teak keeps a private copy of every saved page: one file of text, styles, fonts a
 
 ### Pages gone from the web
 
-Teak checks your saved links in the background, up to 40 a day and about once a month each, those left longest first.
+Teak checks your saved links in the background, about once a month each.
 
 - A page that answers "not found", or whose domain is gone, on two checks at least a day apart is marked **Gone from the web**. On the web app its card shows the mark, and opening it goes to Teak's copy if there is one.
 - `is:gone` finds these links in every app. Save it as a [smart folder](#smart-folders) to keep a list.
-- Teak looks at a gone page again every week, and takes the mark off if the page comes back.
-- Links with no saved copy get one while their page is still up.
+- Teak looks again every week, and takes the mark off if the page comes back.
 - A page that refuses Teak, is slow or shows an error isn't counted as gone.
 
 ### Read
@@ -88,9 +87,8 @@ On the web, a link whose saved copy holds an article shows **Preview · Read** (
 ![A saved Wikipedia article open on Read in the panel beside the library, its text in one calm column](./images/reader.webp)
 
 - Articles, news and research open on **Read**; other links on **Preview**.
-- An article needs at least 120 words of main text (300 on pages that don't look like articles, such as shops).
-- **Read** says **Preparing the article…** until ready; on failure, **Try again** refreshes the card.
-- A link with an article shows **Reading time** in its **Details** (at 230 words a minute), on the web and in the apps.
+- An article needs at least 120 words of main text, or 300 on other pages, such as shops.
+- A link with an article shows **Reading time** in its **Details**, on the web and in the apps.
 - Search covers the article's words. The API, MCP, SDK and CLI return it as Markdown ([Read a card's text](/docs/api#read-a-cards-text)).
 
 ### Highlights
@@ -121,11 +119,11 @@ Drag the sidebar's edge to resize it, or collapse it to icons (`⌘B`, `Ctrl+B` 
 
 ### Grid
 
-The masonry grid has two columns on a phone and up to five on wide screens. A heart marks favorites and a check [done](#read-watch-and-buy) links. Hover a card for its link, favorite and **More** (`⋯`, always shown on touch screens).
+The masonry grid has two columns on a phone and up to five on wide screens. A heart marks favorites and a check [done](#read-watch-and-buy) links. Hover a card for its link, favorite and **More** (`⋯`).
 
-Click a card to open it in a panel beside your library, which stays usable: click another card to switch to it, or keep searching and scrolling. In a narrow window the panel covers part of the library, and on a phone the card is a sheet. Click an image, a GIF or a video in the card to see it full screen, and press `Esc` to go back.
+Click a card to open it in a panel beside your library, which stays usable. In a narrow window the panel covers part of the library, and on a phone the card is a sheet. Click an image, a GIF or a video in the card to see it full screen, and press `Esc` to go back.
 
-The panel's top bar has the card's actions; **More** (`⋯`) holds Save PDF, More like this, Refresh details, Pin to top, Archive and Move to Trash. Notes, folders, tags, summary and colors edit in place, and notes save as you type. **Details**, at the bottom, has the card's type, address, author and dates. Teak's suggested tags follow yours in the same row, dashed, to **Keep** or **Remove**. Trashed cards show **Restore** and **Delete forever**.
+The panel's top bar has the card's actions; **More** (`⋯`) holds the rest. Notes, folders, tags, summary and colors edit in place, and notes save as you type. **Details**, at the bottom, has the card's type, address, author and dates. Teak's suggested tags follow yours in the same row, dashed, to **Keep** or **Remove**. Trashed cards show **Restore** and **Delete forever**.
 
 To select cards, click the circle in a card's corner (or right-click → **Select**). Archive, Unarchive and Move to Trash offer **Undo**, and failed cards stay selected with **Retry**.
 
@@ -152,7 +150,6 @@ Type `[[` in a note on the web to pick from up to 8 matching cards. Cards tagged
 - The link is a pill with the card's type and current title; click it, or select it and press `Enter`, to open the card.
 - Links to trashed, deleted or others' cards show **Missing card**; restoring a trashed card brings its links back. Links inside code stay plain text.
 - A linked card's details show **Linked from** with up to 50 notes, leaving out notes in Trash or tagged `secret` or `hidden`.
-- Search finds a note by a linked card's title as of linking.
 - On Mac, iPhone and iPad, and in exports, the API, MCP and CLI, a link is written `[[Title|teak:<card-id>]]`.
 
 ### Tables in notes
@@ -211,7 +208,7 @@ The search box suggests filters, tags, folders and sites; picks become pills. Wi
 
 #### Find similar
 
-**More like this** in a card's **⋯** menu shows the cards closest to it in meaning, as a **Similar to** pill you can filter or save as a smart folder. A just-saved card may take a few seconds.
+**More like this** in a card's **⋯** menu shows the cards closest to it in meaning, as a **Similar to** pill you can filter or save as a smart folder.
 
 #### Search images by mood
 
@@ -291,7 +288,7 @@ On the web, `?` lists every shortcut, and menus and tooltips show them. On Windo
 
 ### Command palette
 
-Press `⌘K` anywhere, type to filter, then `Enter` to go to any page or folder, find a card (after two characters; filters work), or run an action such as New note, Import or Export.
+Press `⌘K` anywhere and type to go to any page or folder, find a card, or run an action such as New note, Import or Export.
 
 ![The command palette, with Navigate, Actions and their keyboard shortcuts](./images/command-palette.webp)
 
@@ -317,7 +314,7 @@ Summaries and tags use the language of what you save; items with no text get Eng
 
 ### Replace a link's image
 
-Drop or paste (`⌘V`) an image on a link, or click **Replace** beside **Image** in **Details**: JPEG, PNG, WebP, GIF or AVIF under 20 MB. It survives refreshes; **Reset** returns to Teak's.
+Drop or paste (`⌘V`) an image under 20 MB on a link, or click **Replace** beside **Image** in **Details**. **Reset** returns to Teak's.
 
 ### Edit a link
 
@@ -356,6 +353,6 @@ Teak's web app, extension and apps are in English, Español, Português (Brasil)
 
 ### Install the web app
 
-In Chrome or Edge, choose **Install Teak** from the address bar or browser menu. In Safari, choose **File → Add to Dock** on a Mac, or **Share → Add to Home Screen** on iPhone and iPad. It still needs a connection.
+In Chrome or Edge, choose **Install Teak** from the address bar or browser menu. In Safari, choose **File → Add to Dock** on a Mac, or **Share → Add to Home Screen** on iPhone and iPad.
 
 Installed via Chrome on Android or ChromeOS, Teak joins the share sheet: shared links and text open a note ready to save; shared photos, videos and files upload.

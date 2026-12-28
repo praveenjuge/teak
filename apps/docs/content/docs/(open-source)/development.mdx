@@ -87,28 +87,25 @@ bun run publish:raycast  # Publish to Raycast store
 
 ## Commit hook and CI
 
-The commit hook (`bun run pre-commit`, which runs `scripts/repo/pre-commit-checks.ts`) checks `bun.lock` against the manifests, lints the staged files and checks their format, then, when a workspace holds a staged file, runs `bun run types` over every workspace and `lint` for the staged ones, and the repo checks in `scripts/repo/` (plus the other `scripts/` tests when `scripts/` is staged, and the unit tests in `e2e/`, which check how specs are written, when that is). It doesn't run Effect's diagnostics or build anything: CI runs every workspace's checks on every push. To check everything your branch changed before you push, run `bun run verify`.
+The commit hook (`bun run pre-commit`) checks `bun.lock` against the manifests and lints and checks the format of the staged files. When a workspace holds a staged file, it also runs `bun run types` over every workspace, `lint` for the staged ones and the repo checks in `scripts/repo/`. CI runs everything on every push; to check what your branch changed before you push, run `bun run verify`.
 
-Git skips the commit hook for a merge or a rebase, so the push hook (`bun run pre-push`) runs the repo checks in `scripts/repo/` once more, and the E2E suite's own unit tests, in about 7 seconds.
+Git skips the commit hook for a merge or a rebase, so the push hook (`bun run pre-push`) runs the repo checks and the E2E suite's own unit tests once more, in about 7 seconds.
 
-`bun run check:backend` (`scripts/repo/check-backend.ts`) is the quick check while you change `apps/backend` or a package it uses. It compares with `origin/main`, including files you haven't committed, and runs types, lint and format on the changed files, and the backend tests whose imports reach them, all at once. It prints one line per check and the output of what failed. It leaves out `src/rendering.test.ts`, which starts a browser, unless you changed rendering, and runs every test when you change a file that no import reaches, such as `wrangler.jsonc`.
+`bun run check:backend` is the quick check while you change `apps/backend` or a package it uses. It compares with `origin/main`, uncommitted files included, and runs types, lint and format on the changed files and the backend tests whose imports reach them. It leaves out `src/rendering.test.ts`, which starts a browser, unless you changed rendering, and runs every test when you change a file that no import reaches, such as `wrangler.jsonc`.
 
-Two checks run in the hook only when a file of theirs is staged:
+Two checks run in the hook only when a file of theirs is staged: the docs typecheck (about 20 seconds) and the scripts' own tests. A change to `packages/shared` or the SDK that breaks the docs' pages shows in CI.
 
-- The docs typecheck (it regenerates the OpenAPI and skills pages, then runs `blume check` and `blume validate`, about 20 seconds) runs only when `apps/docs` changed. A change to `packages/shared` or the SDK that breaks the docs' pages shows in CI's `test` and `build` jobs.
-- The `scripts/` tests are two tasks. `test` runs the scripts' own tests, only when `scripts/` is staged. `test:repo` runs the repo-wide checks in `scripts/repo/` (committed generated copies, parity, guide paths) on every commit.
-
-The root `typecheck`, `lint`, `test` and `build` scripts run the workspaces' scripts of the same name through `scripts/repo/run-tasks.ts`: it writes the git-ignored generated files, then runs as many tasks at once as the machine has cores and prints the output of what failed. Nothing is cached, so `bun run verify` stays quick by leaving out what the branch can't have broken. `scripts/repo/affected.ts` compares with where the branch left `origin/main`, uncommitted files included, and picks the workspaces that hold a changed file, depend on one that does, or read a changed file elsewhere. That last list is `READS` in the same file; when a workspace starts reading another's files, `scripts/repo/affected.test.ts` fails until it is added. A changed root file such as `package.json` or `bun.lock` picks every workspace.
+The root `typecheck`, `lint`, `test` and `build` scripts run the workspaces' scripts of the same name through `scripts/repo/run-tasks.ts`, as many at once as the machine has cores. Nothing is cached, so `bun run verify` stays quick by leaving out what the branch can't have broken: `scripts/repo/affected.ts` picks the workspaces that hold a changed file, depend on one that does, or read a changed file elsewhere. That last list is `READS` in the same file; when a workspace starts reading another's files, `scripts/repo/affected.test.ts` fails until it is added. A changed root file picks every workspace.
 
 While you edit, `bun test --changed=origin/main` in a workspace, with the flags of its `test` script, runs only the test files whose imports reach a changed file.
 
-`bun run types` runs `bun check` (`scripts/repo/check-types.ts`) on every project the `typecheck` scripts name. It finds the errors tsc does, but ignores tsconfig plugins, so the workspaces' `typecheck` scripts, which CI and `bun run verify` run, use `effect-tsgo tsc` for TypeScript 7 with Effect diagnostics. Raycast uses plain TypeScript 6 because it also builds outside the monorepo. Tools that import the TypeScript JavaScript API, including the SDK declaration build and Blume, use the catalog's `typescript` alias for `@typescript/typescript6`.
+`bun run types` finds the errors tsc does but ignores tsconfig plugins, so the `typecheck` scripts, which CI and `bun run verify` run, use `effect-tsgo tsc` for TypeScript 7 with Effect diagnostics. Raycast uses plain TypeScript 6 because it also builds outside the monorepo. Tools that import the TypeScript JavaScript API use the catalog's `typescript` alias for `@typescript/typescript6`.
 
 Each test in `scripts/` has Bun's 5-second limit, and the hook runs them while other work loads the machine, so keep them well under a second: fake a CLI with a small `sh` script rather than a `bun` one, and do several git steps in one shell. A check that needs real seconds (building and installing a package, say) runs only in CI: wrap it in `test.skipIf(!process.env.CI)`, as `scripts/repo/sdk-package.test.ts` does.
 
 On every pull request and push to `main`:
 
-- **`Unit Tests`** (`.github/workflows/unit-tests.yml`) runs lint and format, the env audit, the generated Worker types, and typecheck and unit tests in every workspace; production builds of every workspace, with the docs site as part of the web app; and the Firefox extension build with `web-ext lint`, in the same job. The `android`, `renderer` and `rendering` jobs run only when their own paths change (the `changes` job lists them). Otherwise they report skipped, which a required check counts as passing. The `android` job lints and tests a debug build; the shrunk (R8) release build runs once a day in **`Daily`** (`.github/workflows/daily.yml`) and in every release. Its unit tests run offline: Gradle fetches the Android systems Robolectric needs first (`robolectricAndroid` in `apps/android/build.gradle.kts`), so a test that names a new `@Config(sdk)` fails until its version is added to `gradle/libs.versions.toml`.
+- **`Unit Tests`** (`.github/workflows/unit-tests.yml`) runs lint and format, the env audit, the generated Worker types, and typecheck, unit tests and production builds in every workspace, and the Firefox extension build with `web-ext lint`. The `android`, `renderer` and `rendering` jobs run only when their own paths change (the `changes` job lists them). The `android` job lints and tests a debug build; the shrunk (R8) release build runs once a day in **`Daily`** (`.github/workflows/daily.yml`) and in every release. Its unit tests run offline: Gradle fetches the Android systems Robolectric needs first (`robolectricAndroid` in `apps/android/build.gradle.kts`), so a test that names a new `@Config(sdk)` fails until its version is added to `gradle/libs.versions.toml`.
 - **`Apple`** (`.github/workflows/apple.yml`) checks the Xcode project and runs the TeakKit tests when the Apple app or the shared fixtures change, and once a day. It's a workflow of its own because the wait for a free Mac would hold the other checks queued on `main`; `scripts/repo/main-queue.test.ts` keeps Macs and long jobs out of those.
 - **`E2E`** runs the end-to-end suites ([CI jobs](/docs/testing#end-to-end-suite)).
 
@@ -154,7 +151,7 @@ WorkOS Connect (browser sign-in for the CLI, Raycast, the extensions and MCP) an
 
 ### Effect DevTools
 
-`bun run dev` streams every Effect span from the backend and the web app to the Effect DevTools panel of the Effect VS Code extension while the panel is open; open it at any time and spans start showing. A small relay in the stack (`scripts/dev/local-stack/devtools.ts`) sits between the apps and the panel and drops spans while the panel is closed, so nothing piles up. The backend can't hold a socket between requests, so it posts each request's spans to the relay when the request ends. `TEAK_DEVTOOLS=0 bun run dev` turns it off. Deployed Workers and production builds never stream.
+`bun run dev` streams every Effect span from the backend and the web app to the Effect DevTools panel of the Effect VS Code extension while the panel is open; open it at any time and spans start showing. `TEAK_DEVTOOLS=0 bun run dev` turns it off. Deployed Workers and production builds never stream.
 
 ### Worktrees
 
@@ -188,7 +185,7 @@ To open the app from your own browser, set `TEAK_DEV_PUBLIC_URL` to an https ori
 
 **Cloud sessions in detail**
 
-What runs in a Claude Code on the web session (and similar Linux VMs). Last verified on a cloud VM 2026-10-25; the local-stack lines were rewritten 2026-12-06 without a cloud run. To re-check, on a fresh `main` session run `bun run doctor`, `bun run dev --detach` and sign in, `bun test src/workflows/cardProcessing/engine.test.ts` in `apps/backend`, and `TEAK_DEV_CONTAINERS=1 bun run dev --detach` until both Containers build; update the date in the same PR.
+What runs in a Claude Code on the web session (and similar Linux VMs).
 
 **Environment settings**
 
