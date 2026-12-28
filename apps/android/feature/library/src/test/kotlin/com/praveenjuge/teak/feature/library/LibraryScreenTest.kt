@@ -1,5 +1,19 @@
 package com.praveenjuge.teak.feature.library
 
+import android.view.View
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.core.graphics.Insets
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -87,6 +101,68 @@ class LibraryScreenTest {
         composeRule.onNodeWithText("Did you mean “kestrel”?").performClick()
 
         assertEquals("kestrel", used)
+    }
+
+    /** An empty search above an 80 dp tab bar, and a way to put a keyboard this tall over the bottom of the window. */
+    private fun showEmptySearch(actions: LibraryActions = LibraryActions()): (keyboard: Dp) -> Unit {
+        lateinit var view: View
+        composeRule.setContent {
+            view = LocalView.current
+            TeakTheme {
+                Box(Modifier.fillMaxSize().padding(bottom = 80.dp)) {
+                    LibraryScreen(
+                        state = LibraryUiState(search = "kestral", paged = PagedCards(isLoading = false, didYouMean = "kestrel")),
+                        searchState = TextFieldState("kestral"),
+                        selectedCardId = null,
+                        actions = actions,
+                    )
+                }
+            }
+        }
+        return { keyboard ->
+            composeRule.runOnIdle {
+                val height = with(composeRule.density) { keyboard.roundToPx() }
+                val insets = WindowInsetsCompat.Builder()
+                    .setInsets(WindowInsetsCompat.Type.ime(), Insets.of(0, 0, 0, height))
+                    .setVisible(WindowInsetsCompat.Type.ime(), height > 0)
+                    .build()
+                ViewCompat.dispatchApplyWindowInsets(view.rootView, insets)
+            }
+            composeRule.waitForIdle()
+        }
+    }
+
+    private fun suggestion() = composeRule.onNodeWithText("Did you mean “kestrel”?")
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp-port")
+    fun `the suggested spelling stays above the keyboard, and returns to the middle without it`() {
+        var used: String? = null
+        val setKeyboard = showEmptySearch(LibraryActions(onUseSuggestion = { used = it }))
+        val window = composeRule.onRoot().getBoundsInRoot()
+        val before = suggestion().getBoundsInRoot()
+
+        setKeyboard(420.dp)
+        val above = suggestion().getBoundsInRoot()
+        assertTrue(above.bottom <= window.bottom - 420.dp, "The button ends at ${above.bottom}")
+        assertTrue(above.top < before.top)
+        suggestion().performClick()
+        assertEquals("kestrel", used)
+
+        setKeyboard(0.dp)
+        assertEquals(before, suggestion().getBoundsInRoot())
+    }
+
+    @Test
+    @Config(qualifiers = "w891dp-h411dp-land")
+    fun `the suggested spelling can be scrolled to above the keyboard on its side`() {
+        val setKeyboard = showEmptySearch()
+        val window = composeRule.onRoot().getBoundsInRoot()
+
+        setKeyboard(200.dp)
+        suggestion().performScrollTo()
+
+        assertTrue(suggestion().getBoundsInRoot().bottom <= window.bottom - 200.dp)
     }
 
     @Test
