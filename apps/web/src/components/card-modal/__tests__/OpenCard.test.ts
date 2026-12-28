@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, mock } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
-import { it } from "@teak/effect-test";
-import { Effect } from "effect";
+import { it, TestClock } from "@teak/effect-test";
+import { Clock, Effect } from "effect";
 import type { Page } from "@/__tests__/helpers/page";
 import type { ClientCard } from "@/lib/cardTypes";
 
@@ -63,12 +63,16 @@ const writes: { args: unknown; path: string }[] = [];
 let answer: (path: string, args: never) => unknown;
 
 const settle = () => act(transport.settle);
-const wait = (ms: number) => act(() => Effect.sleep(ms));
+/** Moves the card's clock on; no real time passes. */
+const wait = (ms: number) => act(() => TestClock.adjust(ms));
 
 /** Waits for work of several steps, such as a write behind a slower one. */
 const until = Effect.fnUntraced(function* (done: () => boolean) {
-  for (let turn = 0; turn < 50 && !done(); turn += 1) {
-    yield* wait(10);
+  for (let turn = 0; turn < 200 && !done(); turn += 1) {
+    yield* settle();
+  }
+  if (!done()) {
+    throw new Error(`Still waiting for ${done}`);
   }
 });
 
@@ -79,7 +83,9 @@ const show = Effect.fnUntraced(function* (next: Partial<Props> = {}) {
   }
   root ??= openPage(
     document.body.appendChild(document.createElement("div")),
-    transport.client
+    transport.client,
+    undefined,
+    yield* Clock.Clock
   );
   yield* act(() => {
     root?.show(draw(OpenCard, props, (event) => events.push(event)));
@@ -193,7 +199,7 @@ const quietly = Effect.fnUntraced(function* (
   );
 });
 
-it.live("a note in Trash can be read but not edited", () =>
+it.effect("a note in Trash can be read but not edited", () =>
   Effect.gen(function* () {
     yield* show({ card: cardOf({ isDeleted: true }) });
     const editor = field("Markdown content");
@@ -203,7 +209,7 @@ it.live("a note in Trash can be read but not edited", () =>
   })
 );
 
-it.live("a quote in Trash can be read but not edited", () =>
+it.effect("a quote in Trash can be read but not edited", () =>
   Effect.gen(function* () {
     yield* show({
       card: cardOf({ content: "Be curious.", isDeleted: true, type: "quote" }),
@@ -215,7 +221,7 @@ it.live("a quote in Trash can be read but not edited", () =>
   })
 );
 
-it.live("an edit saves itself once typing stops", () =>
+it.effect("an edit saves itself once typing stops", () =>
   Effect.gen(function* () {
     yield* show({ card: cardOf() });
     yield* type(notes(), "New");
@@ -227,7 +233,7 @@ it.live("an edit saves itself once typing stops", () =>
   })
 );
 
-it.live(
+it.effect(
   "a note saved from its editor says so, and one that saves itself doesn't",
   () =>
     Effect.gen(function* () {
@@ -254,7 +260,7 @@ it.live(
     })
 );
 
-it.live("a saved text gives way to a later change from elsewhere", () =>
+it.effect("a saved text gives way to a later change from elsewhere", () =>
   Effect.gen(function* () {
     const finish = saveLater();
     yield* show({ card: cardOf() });
@@ -268,7 +274,7 @@ it.live("a saved text gives way to a later change from elsewhere", () =>
   })
 );
 
-it.live(
+it.effect(
   "a refused edit stays, and the card's other details don't send it again",
   () =>
     Effect.gen(function* () {
@@ -290,7 +296,7 @@ it.live(
     })
 );
 
-it.live("moving to another card sends each edit it hadn't saved yet", () =>
+it.effect("moving to another card sends each edit it hadn't saved yet", () =>
   Effect.gen(function* () {
     yield* show({ card: cardOf({ type: "quote" }) });
     const quote = Array.from(document.querySelectorAll("textarea")).find(
@@ -309,7 +315,7 @@ it.live("moving to another card sends each edit it hadn't saved yet", () =>
   })
 );
 
-it.live("the dialog going with its page sends what is left", () =>
+it.effect("the dialog going with its page sends what is left", () =>
   Effect.gen(function* () {
     yield* show({ card: cardOf() });
     yield* type(notes(), "New note");
@@ -320,7 +326,7 @@ it.live("the dialog going with its page sends what is left", () =>
   })
 );
 
-it.live("closing the tab mid-edit asks first and sends the latest text", () =>
+it.effect("closing the tab mid-edit asks first and sends the latest text", () =>
   Effect.gen(function* () {
     yield* show({ card: cardOf() });
     for (const text of ["N", "New", "New note"]) {
@@ -336,30 +342,27 @@ it.live("closing the tab mid-edit asks first and sends the latest text", () =>
   })
 );
 
-it.live(
-  "a second save keeps 'Saved' up for its own full time",
-  () =>
-    Effect.gen(function* () {
-      yield* show({ card: cardOf() });
-      const save = Effect.fnUntraced(function* (text: string) {
-        yield* act(() => notes().focus());
-        yield* type(notes(), text);
-        yield* act(() => notes().blur());
-        yield* settle();
-      });
-      yield* save("One");
-      expect(status()).toBe("Saved");
-      yield* wait(1500);
-      yield* save("Two");
-      yield* wait(800);
-      expect(status()).toBe("Saved");
-      yield* wait(1400);
-      expect(status()).toBeFalsy();
-    }),
-  10_000
+it.effect("a second save keeps 'Saved' up for its own full time", () =>
+  Effect.gen(function* () {
+    yield* show({ card: cardOf() });
+    const save = Effect.fnUntraced(function* (text: string) {
+      yield* act(() => notes().focus());
+      yield* type(notes(), text);
+      yield* act(() => notes().blur());
+      yield* settle();
+    });
+    yield* save("One");
+    expect(status()).toBe("Saved");
+    yield* wait(1500);
+    yield* save("Two");
+    yield* wait(800);
+    expect(status()).toBe("Saved");
+    yield* wait(1400);
+    expect(status()).toBeFalsy();
+  })
 );
 
-it.live("Escape saves first, and stays on a card that won't save, once", () =>
+it.effect("Escape saves first, and stays on a card that won't save, once", () =>
   Effect.gen(function* () {
     answer = refuse;
     yield* show({ card: cardOf() });
@@ -381,7 +384,7 @@ it.live("Escape saves first, and stays on a card that won't save, once", () =>
   })
 );
 
-it.live("Escape closes the card before its dialog is on the page", () =>
+it.effect("Escape closes the card before its dialog is on the page", () =>
   Effect.gen(function* () {
     yield* show({ card: cardOf(), id: "elsewhere" });
     document.getElementById("elsewhere")?.removeAttribute("id");
@@ -406,7 +409,7 @@ const saveLater = () => {
 const steps = () =>
   events.flatMap((event) => (event._tag === "Step" ? [event.direction] : []));
 
-it.live("quick presses each move a card", () =>
+it.effect("quick presses each move a card", () =>
   Effect.gen(function* () {
     yield* show({ card: cardOf() });
     yield* act(() => {
@@ -421,7 +424,7 @@ it.live("quick presses each move a card", () =>
   })
 );
 
-it.live("presses while the card saves add up, and go once it has", () =>
+it.effect("presses while the card saves add up, and go once it has", () =>
   Effect.gen(function* () {
     const finish = saveLater();
     yield* show({ card: cardOf() });
@@ -442,7 +445,7 @@ it.live("presses while the card saves add up, and go once it has", () =>
   })
 );
 
-it.live("a save that fails keeps the card and drops the presses", () =>
+it.effect("a save that fails keeps the card and drops the presses", () =>
   Effect.gen(function* () {
     const finish = saveLater();
     yield* show({ card: cardOf() });
@@ -457,7 +460,7 @@ it.live("a save that fails keeps the card and drops the presses", () =>
   })
 );
 
-it.live("a card closed while it saves doesn't step on", () =>
+it.effect("a card closed while it saves doesn't step on", () =>
   Effect.gen(function* () {
     const finish = saveLater();
     yield* show({ card: cardOf() });
@@ -469,7 +472,7 @@ it.live("a card closed while it saves doesn't step on", () =>
   })
 );
 
-it.live(
+it.effect(
   "a card left while it saves doesn't stop the next one from stepping on",
   () =>
     Effect.gen(function* () {
@@ -486,7 +489,7 @@ it.live(
     })
 );
 
-it.live(
+it.effect(
   "a card reopened while its last save runs waits for its own save to step on",
   () =>
     Effect.gen(function* () {
@@ -512,7 +515,7 @@ it.live(
     })
 );
 
-it.live(
+it.effect(
   "a newer edit is never overtaken by one sent as the card was left",
   () =>
     Effect.gen(function* () {
@@ -541,7 +544,7 @@ it.live(
     })
 );
 
-it.live("Linked from saves unsaved edits before switching cards", () =>
+it.effect("Linked from saves unsaved edits before switching cards", () =>
   Effect.gen(function* () {
     yield* transport.reply("getCard", cardOf());
     yield* transport.reply("listCardBacklinks", {
@@ -569,7 +572,7 @@ it.live("Linked from saves unsaved edits before switching cards", () =>
   })
 );
 
-it.live("an address that names no card says so", () =>
+it.effect("an address that names no card says so", () =>
   Effect.gen(function* () {
     yield* transport.reply("getCard", null);
     yield* show({ card: null, cardId: "card_gone" });
@@ -580,7 +583,7 @@ it.live("an address that names no card says so", () =>
   })
 );
 
-it.live("archiving an emptied note says it keeps its last text", () =>
+it.effect("archiving an emptied note says it keeps its last text", () =>
   Effect.gen(function* () {
     yield* show({ card: cardOf() });
     yield* type(field("Markdown content"), "");
@@ -596,7 +599,7 @@ it.live("archiving an emptied note says it keeps its last text", () =>
 const link = (extra: Partial<ClientCard> = {}) =>
   cardOf({ type: "link", url: "https://example.com", ...extra });
 
-it.live(
+it.effect(
   "the title folds pasted lines and saves on Enter outside composition",
   () =>
     Effect.gen(function* () {
@@ -630,7 +633,7 @@ it.live(
     })
 );
 
-it.live("leaving a blank title brings back the page's own", () =>
+it.effect("leaving a blank title brings back the page's own", () =>
   Effect.gen(function* () {
     yield* show({
       card: link({
@@ -663,7 +666,7 @@ const menuItem = Effect.fnUntraced(function* (name: string) {
   yield* settle();
 });
 
-it.live("two links save their PDFs at once, each asked for once", () =>
+it.effect("two links save their PDFs at once, each asked for once", () =>
   Effect.gen(function* () {
     const finish = new Map<string, (value: unknown) => void>();
     const opened: string[] = [];
@@ -698,7 +701,7 @@ it.live("two links save their PDFs at once, each asked for once", () =>
   })
 );
 
-it.live("a PDF saved after its page was left still says so", () =>
+it.effect("a PDF saved after its page was left still says so", () =>
   Effect.gen(function* () {
     let finish: (value: unknown) => void = () => undefined;
     answer = () =>
@@ -722,7 +725,7 @@ for (const [notesAre, saves] of [
   ["saved", true],
   ["refused too", false],
 ] as const) {
-  it.live(
+  it.effect(
     `a refused text is gone from the card once closed, its notes ${notesAre}`,
     () =>
       Effect.gen(function* () {
@@ -751,7 +754,7 @@ for (const [notesAre, saves] of [
   );
 }
 
-it.live("a picture copied after its page was left still says so", () =>
+it.effect("a picture copied after its page was left still says so", () =>
   Effect.gen(function* () {
     const { clipboard } = navigator;
     const { ClipboardItem: realItem } = globalThis;
@@ -790,7 +793,7 @@ it.live("a picture copied after its page was left still says so", () =>
   })
 );
 
-it.live("a refused picture upload says so and frees the controls", () =>
+it.effect("a refused picture upload says so and frees the controls", () =>
   Effect.gen(function* () {
     const realFetch = globalThis.fetch;
     let puts = 0;
@@ -815,10 +818,10 @@ it.live("a refused picture upload says so and frees the controls", () =>
           configurable: true,
           value: [file],
         });
+        const before = said.length;
         yield* act(() => {
           input?.dispatchEvent(new window.Event("change", { bubbles: true }));
         });
-        const before = said.length;
         yield* until(() => said.length > before);
       });
       yield* quietly(pick);
@@ -836,7 +839,7 @@ it.live("a refused picture upload says so and frees the controls", () =>
   })
 );
 
-it.live(
+it.effect(
   "a card opens beside the library, and over a Revisit deck it waits",
   () =>
     Effect.gen(function* () {
@@ -855,7 +858,7 @@ it.live(
     })
 );
 
-it.live("a PDF in the panel has no tools of the browser's", () =>
+it.effect("a PDF in the panel has no tools of the browser's", () =>
   Effect.gen(function* () {
     const fileUrl = "https://files.test/plan.pdf";
     yield* show({
@@ -872,7 +875,7 @@ it.live("a PDF in the panel has no tools of the browser's", () =>
   })
 );
 
-it.live(
+it.effect(
   "the Focus shortcut reaches an open note while nothing has the focus",
   () =>
     Effect.gen(function* () {

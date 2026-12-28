@@ -1,5 +1,5 @@
 import { setImmediate as later } from "node:timers";
-import { Context, Effect, type Scope } from "effect";
+import { Clock, Context, Effect, type Scope } from "effect";
 import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import type * as Component from "effect/ui/Component";
 import * as BrowserHost from "effect/ui/html/BrowserHost";
@@ -144,14 +144,18 @@ export interface Page {
 
 /**
  * A page in `container` for the test's views. It takes over HTML that
- * `renderHtml` left there.
+ * `renderHtml` left there. Its waits run on `clock`: give it an `it.effect`
+ * test's own (`yield* Clock.Clock`), and time passes when the test says so.
  */
 export const openPage = (
   container: Element,
   store?: AppStore,
-  first?: Shown
+  first?: Shown,
+  clock?: Clock.Clock
 ): Page => {
-  const services = servicesOf(store);
+  const services = clock
+    ? Context.add(servicesOf(store), Clock.Clock, clock)
+    : servicesOf(store);
   const running: (() => void)[] = [];
   let slots: {
     readonly host: HTMLElement;
