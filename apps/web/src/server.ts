@@ -1,7 +1,7 @@
 import clientBuild from "virtual:teak-client";
 import { Clock, Effect, Option } from "effect";
 import { pageModules } from "./app/pages";
-import { isAppPath } from "./lib/appPath";
+import { isAppPath, oldAddressRedirect } from "./lib/appPath";
 import { analyticsProxy } from "./server/analyticsProxy";
 import { readV1ThroughBackendWorker } from "./server/backendWorker";
 import { clientFilesOf } from "./server/clientFiles";
@@ -31,6 +31,10 @@ readV1ThroughBackendWorker();
 const serve = Effect.fn("web.request")(
   function* (request: Request) {
     const url = new URL(request.url);
+    const moved = oldAddressRedirect(request);
+    if (moved) {
+      return withSecurityHeaders(moved);
+    }
     // Everything outside /app is the site (apps/docs).
     if (!isAppPath(url.pathname)) {
       return yield* siteResponse(request);

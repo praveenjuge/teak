@@ -205,6 +205,8 @@ export const legacyAppRedirects = (): Redirect[] =>
       ["/settings/plan", "/app/settings/plan"],
       ["/?card=example", "/app/?card=example"],
       ["/sign-in", "/app/sign-in"],
+      ["/app", "/app"],
+      ["/app/tags?x=1", "/app/tags?x=1"],
     ] as const
   ).map(([from, to]) => ({
     from: `${LEGACY_APP_ORIGIN}${from}`,
