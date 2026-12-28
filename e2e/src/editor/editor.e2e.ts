@@ -102,6 +102,9 @@ const take = async (
     await browser.evaluate(inPage.correctWord, [...step.correct]);
   } else if ("click" in step) {
     await browser.locator(step.click).first().click();
+  } else if ("slideTo" in step) {
+    await browser.evaluate(inPage.slideCaret, step.slideTo);
+    await browser.evaluate(inPage.nextFrame);
   } else {
     await browser.evaluate((next: string) => {
       window.teakEditor.sync(next);
