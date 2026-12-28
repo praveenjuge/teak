@@ -199,7 +199,7 @@ describe("card processing", () => {
     () =>
       Effect.gen(function* () {
         const originalFetch = globalThis.fetch;
-        const answered = yield* Deferred.make<void>();
+        const answered = yield* Deferred.make<Response>();
         const sent: string[] = [];
         yield* Effect.addFinalizer(() =>
           Effect.sync(() => {
@@ -212,7 +212,7 @@ describe("card processing", () => {
           };
           sent.push(...batch.map(({ event }) => event));
           return Effect.runPromise(
-            Deferred.await(answered).pipe(Effect.as(new Response("{}")))
+            Effect.map(Deferred.await(answered), (answer) => answer.clone())
           );
         }) as unknown as typeof fetch;
         const card = makeCard({ content: "Notes about typography" });
@@ -233,7 +233,7 @@ describe("card processing", () => {
         ]);
         expect(running.pollUnsafe()).toBeUndefined();
 
-        yield* Deferred.succeed(answered, undefined);
+        yield* Deferred.succeed(answered, new Response("{}"));
         expect(yield* Fiber.join(running)).toMatchObject({ mode: "completed" });
       })
   );

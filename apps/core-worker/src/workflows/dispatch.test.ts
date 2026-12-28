@@ -112,11 +112,9 @@ describe("dispatchItems analytics events", () => {
 
   it.live("starts a card's run while PostHog has yet to answer", () =>
     Effect.gen(function* () {
-      const answered = yield* Deferred.make<void>();
+      const answered = yield* Deferred.make<Response>();
       globalThis.fetch = (() =>
-        Effect.runPromise(
-          Deferred.await(answered).pipe(Effect.as(new Response("{}")))
-        )) as unknown as typeof fetch;
+        Effect.runPromise(Deferred.await(answered))) as unknown as typeof fetch;
       const cards = fakeWorkflow();
       const sending = yield* Effect.forkChild(
         dispatchItems(
@@ -136,7 +134,7 @@ describe("dispatchItems analytics events", () => {
       yield* until(() => cards.created.length > 0);
       expect(cards.created.map(({ id }) => id)).toEqual(["card-abc-1"]);
 
-      yield* Deferred.succeed(answered, undefined);
+      yield* Deferred.succeed(answered, new Response("{}"));
       expect((yield* Fiber.join(sending)).results).toEqual([
         { index: 0, ok: true },
         { index: 1, ok: true },
@@ -146,14 +144,13 @@ describe("dispatchItems analytics events", () => {
 
   it.live("still delivers the events when starting the runs blows up", () =>
     Effect.gen(function* () {
-      const answered = yield* Deferred.make<void>();
+      const answered = yield* Deferred.make<Response>();
       let delivered = false;
       globalThis.fetch = (() =>
         Effect.runPromise(
           Deferred.await(answered).pipe(
-            Effect.map(() => {
+            Effect.tap(() => {
               delivered = true;
-              return new Response("{}");
             })
           )
         )) as unknown as typeof fetch;
@@ -183,7 +180,7 @@ describe("dispatchItems analytics events", () => {
       );
       yield* until(() => tried);
       expect(sending.pollUnsafe()).toBeUndefined();
-      yield* Deferred.succeed(answered, undefined);
+      yield* Deferred.succeed(answered, new Response("{}"));
       expect(Exit.isFailure(yield* Fiber.join(sending))).toBe(true);
       expect(delivered).toBe(true);
     })
