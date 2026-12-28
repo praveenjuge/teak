@@ -171,6 +171,28 @@ export const correctWord = ([wrong, right]: [string, string]) => {
 };
 
 /**
+ * Backspace from Gboard with the caret inside a word: Chrome deletes at the
+ * place it had in mind and says so, even when `beforeinput` was prevented.
+ */
+export const deleteAnyway = () => {
+  const editor = document.querySelector<HTMLElement>('[role="textbox"]');
+  const selection = document.getSelection();
+  const { anchorNode, anchorOffset } = selection ?? {};
+  if (!(editor && anchorNode?.parentElement && anchorOffset)) {
+    throw new Error("No letter before the caret");
+  }
+  const block = anchorNode.parentElement;
+  const input = { bubbles: true, inputType: "deleteContentBackward" };
+  editor.dispatchEvent(
+    new InputEvent("beforeinput", { ...input, cancelable: true })
+  );
+  const text = [...block.childNodes].find((node) => node instanceof Text);
+  text?.deleteData(anchorOffset - 1, 1);
+  editor.dispatchEvent(new InputEvent("input", input));
+  return null;
+};
+
+/**
  * Typing through an input method where the browser can't be told to: the
  * events and page changes Safari and Firefox make, in their order.
  */

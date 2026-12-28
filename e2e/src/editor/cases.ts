@@ -16,6 +16,8 @@ export type Step =
   | { readonly compose: readonly string[]; readonly final: string }
   /** A phone keyboard replaces the word before the caret. */
   | { readonly correct: readonly [string, string] }
+  /** Backspace on Android, where Chrome deletes although it was told not to. */
+  | { readonly deleteAnyway: number }
   | { readonly click: string }
   /** The caret slid from a line's start on to something that isn't text. */
   | { readonly slideTo: string }
@@ -252,6 +254,7 @@ export const editorCases = [
       steps: [
         { at: "See the |docs now", to: "See the docs| now" },
         { press: "Mod+k" },
+        { click: ".editor-link input" },
         { press: "End Shift+Home" },
         { type: "https://a.example/new" },
         { click: ".editor-link button" },
@@ -833,6 +836,42 @@ export const editorCases = [
       note: "a **teh** b",
       steps: [{ at: "teh|" }, { correct: ["teh", "the"] }],
       saves: "a **the** b",
+    },
+    {
+      name: "Return right after a word, sent as part of it, starts a line",
+      note: "",
+      steps: [
+        { at: "|" },
+        { compose: ["o", "on", "one"], final: "One\n" },
+        { type: "Two" },
+      ],
+      saves: "One\n\nTwo",
+      caret: "Two|",
+    },
+    {
+      name: "Return right after a word in a to-do starts the next one",
+      note: "- [ ] Buy",
+      steps: [
+        { at: "Buy|" },
+        { type: " " },
+        { compose: ["m", "milk"], final: "milk\n" },
+        { type: "Eggs" },
+      ],
+      saves: "- [ ] Buy milk\n- [ ] Eggs",
+    },
+    {
+      name: "Backspace inside a word takes one letter each time",
+      note: "Hello brave world",
+      steps: [{ at: "bra|ve" }, { deleteAnyway: 2 }],
+      saves: "Hello bve world",
+      caret: "Hello b|ve world",
+    },
+    {
+      name: "Backspace takes a letter typed inside a word",
+      note: "- [ ] Hello brave world",
+      steps: [{ at: "bra|ve" }, { type: "zy" }, { deleteAnyway: 1 }],
+      saves: "- [ ] Hello brazve world",
+      caret: "Hello braz|ve world",
     },
   ]),
   list("card links", [

@@ -58,6 +58,7 @@ import {
 } from "./note";
 import { isWithinMarkdownLimit, noteMarkdown } from "./noteMarkdown";
 import { makeNoteView, type NoteViewOptions } from "./noteView";
+import { slideFrom } from "./taskSlide";
 import { applyTypingRules, fenceOnEnter } from "./typingRules";
 
 /**
@@ -87,7 +88,6 @@ export interface EditorKey {
   readonly shift: boolean;
 }
 
-const TASK_SLIDE_MS = 220;
 const SCROLL_MARGIN = 8;
 
 const isMac = () => /Mac|iP(?:hone|ad|od)/u.test(navigator.platform);
@@ -168,6 +168,10 @@ export const makeNoteEditor = Effect.fnUntraced(function* (
   let beforeRule: NoteState | null = null;
   /** An edit the browser made anyway: done again once it has. */
   let uncancelled: Edit | null = null;
+  let prevented: string | null = null;
+  let composed = "";
+  /** The word an Android keyboard sent together with Return. */
+  let returned: string | null = null;
   let isTripleClick = false;
   let isMovingBack = false;
   const listeners = new Set<() => void>();
@@ -736,11 +740,17 @@ export const makeNoteEditor = Effect.fnUntraced(function* (
     }
     const { inputType } = event;
     const edit = editFor(event);
+    prevented = null;
     if (composing || event.isComposing) {
       // The browser writes; only what reaches past the line is done again.
       const target = targetOf(event);
       uncancelled =
         edit && !(target && inputType.startsWith("delete")) ? edit : null;
+      const written = event.data ?? "";
+      returned =
+        inputType === "insertCompositionText" && written.endsWith("\n")
+          ? written.slice(0, -1)
+          : null;
       return;
     }
     readCaret();
@@ -760,6 +770,7 @@ export const makeNoteEditor = Effect.fnUntraced(function* (
       return;
     }
     event.preventDefault();
+    prevented = inputType;
     if (inputType === "insertParagraph" && handled(plainKey("Enter", event))) {
       return;
     }
@@ -798,10 +809,41 @@ export const makeNoteEditor = Effect.fnUntraced(function* (
       run(edit);
       return;
     }
+    if (prevented && (event as InputEvent).inputType === prevented) {
+      // Chrome on Android deletes a letter although it was told not to.
+      prevented = null;
+      view.redraw(state.blocks);
+      draw();
+      return;
+    }
+    if (composing && returned !== null) {
+      return;
+    }
+    composed = (event as InputEvent).data ?? "";
     readText();
   };
 
+  /** Ends a word that came with Return: the word first, then a new line. */
+  const endWithReturn = (word: string, event: Event) => {
+    composing = null;
+    view.redraw(state.blocks);
+    draw();
+    const { leaf, offset } = state.head;
+    const start = offset - composed.length;
+    const before = textOf(headLeaf(state).inline).slice(0, offset);
+    if (word !== composed && before.endsWith(composed)) {
+      select({ leaf, offset: start }, state.head);
+      commit(insertText(state, word), "compose");
+    }
+    applyRules();
+    if (!handled(plainKey("Enter", event))) {
+      run(enter);
+    }
+  };
+
   const onCompositionStart = () => {
+    composed = "";
+    returned = null;
     readCaret();
     const { from, to } = rangeOf(state);
     const marks = typingMarks(state);
@@ -813,8 +855,14 @@ export const makeNoteEditor = Effect.fnUntraced(function* (
     history = { ...history, open: null };
   };
 
-  const onCompositionEnd = () => {
+  const onCompositionEnd = (event: Event) => {
     if (!composing) {
+      return;
+    }
+    if (returned !== null) {
+      const word = returned;
+      returned = null;
+      endWithReturn(word, event);
       return;
     }
     readText();
@@ -830,22 +878,6 @@ export const makeNoteEditor = Effect.fnUntraced(function* (
   };
 
   // To-dos
-
-  /** Slides the to-dos that moved from where they were. */
-  const slideFrom = (tops: ReadonlyMap<HTMLElement, number>) => {
-    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
-      return;
-    }
-    for (const [item, top] of tops) {
-      const by = top - item.getBoundingClientRect().top;
-      if (Math.abs(by) >= 0.5 && typeof item.animate === "function") {
-        item.animate(
-          [{ transform: `translateY(${by}px)` }, { transform: "none" }],
-          { duration: TASK_SLIDE_MS, easing: "cubic-bezier(0.2, 0, 0, 1)" }
-        );
-      }
-    }
-  };
 
   const onChange = (event: Event) => {
     const checkbox = event.target;
