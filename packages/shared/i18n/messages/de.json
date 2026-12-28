@@ -1533,6 +1533,7 @@
       "byState": "Favoriten, archiviert, erledigt oder offen",
       "pin": "Anheften oder lösen",
       "movePinned": "Angeheftete Karte nach links oder rechts verschieben",
+      "tickTask": "Aufgabe in einer Notiz abhaken oder wieder öffnen",
       "revisitArchive": "Archivieren",
       "revisitKeep": "Behalten",
       "revisitDetails": "Details öffnen",

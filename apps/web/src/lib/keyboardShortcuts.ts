@@ -57,6 +57,7 @@ const SHORTCUT_GROUPS: {
       { id: "moveBetweenCards", keys: ["←", "↑", "→", "↓"] },
       { id: "nextOrPreviousCard", keys: ["J", "K"] },
       { id: "openCard", keys: ["Enter"] },
+      { id: "tickTask", keys: ["1–9"] },
       { id: "favorite", keys: cardKey("favorite") },
       { id: "pin", keys: cardKey("pin") },
       { id: "movePinned", keys: ["Alt ←", "Alt →"] },

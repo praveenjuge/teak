@@ -1533,6 +1533,7 @@
       "byState": "즐겨찾기, 보관됨, 완료 또는 할 일",
       "pin": "고정 또는 고정 해제",
       "movePinned": "고정한 카드를 왼쪽이나 오른쪽으로 이동",
+      "tickTask": "메모의 할 일 체크 또는 체크 해제",
       "revisitArchive": "보관",
       "revisitKeep": "유지",
       "revisitDetails": "세부 정보 열기",

@@ -1533,6 +1533,7 @@
       "byState": "Favoritas, archivadas, hechas o pendientes",
       "pin": "Fijar o dejar de fijar",
       "movePinned": "Mover una tarjeta fijada a la izquierda o la derecha",
+      "tickTask": "Marcar o desmarcar una tarea de una nota",
       "revisitArchive": "Archivar",
       "revisitKeep": "Conservar",
       "revisitDetails": "Abrir detalles",

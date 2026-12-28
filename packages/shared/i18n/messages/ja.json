@@ -1533,6 +1533,7 @@
       "byState": "お気に入り・アーカイブ済み・完了・未完了",
       "pin": "ピン留めまたはピン留めを外す",
       "movePinned": "ピン留めしたカードを左右に移動",
+      "tickTask": "メモのタスクにチェックを付ける・外す",
       "revisitArchive": "アーカイブ",
       "revisitKeep": "残す",
       "revisitDetails": "詳細を開く",

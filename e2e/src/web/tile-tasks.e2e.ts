@@ -54,6 +54,16 @@ test("a note's tasks are ticked from its tile, without opening the note", ({
           .toBe(`${marker}\n\n- [ ] Rye bread\n- [ ] Oat milk\n- [x] Lemons`)
       );
 
+      // From the keyboard: each number is a task's place on the tile.
+      yield* Effect.promise(() =>
+        browser.locator(`[data-card-id="${id}"]`).press("2")
+      );
+      yield* Effect.promise(() =>
+        expect
+          .poll(() => runSpec(library.read(id)), { timeout: 15_000 })
+          .toBe(`${marker}\n\n- [ ] Rye bread\n- [x] Oat milk\n- [x] Lemons`)
+      );
+
       yield* Effect.promise(() => tile.getByText("Rye bread").click());
       yield* Effect.promise(() =>
         expect(screen.getByRole("dialog")).toBeVisible()

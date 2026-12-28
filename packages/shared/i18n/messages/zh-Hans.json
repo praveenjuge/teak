@@ -1533,6 +1533,7 @@
       "byState": "收藏、已归档、已完成或待办",
       "pin": "置顶或取消置顶",
       "movePinned": "向左或向右移动置顶卡片",
+      "tickTask": "勾选或取消勾选笔记中的任务",
       "revisitArchive": "归档",
       "revisitKeep": "保留",
       "revisitDetails": "打开详情",

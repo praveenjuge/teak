@@ -1,7 +1,7 @@
 import { afterEach, expect } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import { it } from "@teak/shared/testing/effectTest";
-import { Effect } from "effect";
+import { Deferred, Effect } from "effect";
 import type { Page } from "@/__tests__/helpers/page";
 import type { ClientCard } from "@/lib/cardTypes";
 
@@ -40,6 +40,13 @@ afterEach(() =>
   )
 );
 
+/** The note is on a page the app has read. */
+const listed = () =>
+  transport.client.setQueryData(cardQueries.search({}).queryKey, {
+    pageParams: [{ cursor: null, numItems: 20 }],
+    pages: [{ items: [note], pageInfo: { hasMore: false, nextCursor: null } }],
+  } as never);
+
 const show = Effect.fnUntraced(function* (props = {}) {
   const container = document.createElement("div");
   document.body.append(container);
@@ -63,23 +70,35 @@ const show = Effect.fnUntraced(function* (props = {}) {
         yield* Effect.sleep(20);
       })
     );
-  return { boxes, opened, press };
+  const card = () => container.querySelector<HTMLElement>("[data-slot=card]");
+  const key = (name: string, init: KeyboardEventInit = {}) =>
+    act(() =>
+      Effect.gen(function* () {
+        card()?.dispatchEvent(
+          new KeyboardEvent("keydown", {
+            bubbles: true,
+            cancelable: true,
+            key: name,
+            ...init,
+          })
+        );
+        yield* transport.settle();
+        yield* Effect.sleep(20);
+      })
+    );
+  return { boxes, card, key, opened, press };
 });
 
 it.live("a press on a task's box ticks it where the note shows", () =>
   Effect.gen(function* () {
     const { client } = transport;
-    client.setQueryData(cardQueries.search({}).queryKey, {
-      pageParams: [{ cursor: null, numItems: 20 }],
-      pages: [
-        { items: [note], pageInfo: { hasMore: false, nextCursor: null } },
-      ],
-    } as never);
+    listed();
     client.setQueryData(cardQueries.pinned().queryKey, {
       items: [note],
     } as never);
     // The server hasn't answered yet.
-    transport.onCall(() => Effect.never);
+    const answer = yield* Deferred.make<ClientCard>();
+    transport.onCall(() => Deferred.await(answer));
     const { boxes, opened, press } = yield* show();
     expect(
       boxes().map((box) => [
@@ -114,6 +133,29 @@ it.live("a press on a task's box ticks it where the note shows", () =>
     };
     expect(cachedCard(client, "note_1")).toMatchObject(ticked);
     expect(cachedPins(client)).toMatchObject([ticked]);
+    // Later changes wait for this one.
+    yield* Deferred.succeed(answer, { ...note, content: ticked.content });
+    yield* transport.settle();
+  })
+);
+
+it.live("a focused card's number keys tick its tasks", () =>
+  Effect.gen(function* () {
+    listed();
+    transport.onCall(() => Effect.never);
+    const { card, key, opened } = yield* show();
+    expect(card()?.getAttribute("aria-description")).toBe("1 Oat milk, 2 Eggs");
+    expect(card()?.getAttribute("aria-keyshortcuts")).toEndWith(" 1 2");
+
+    yield* key("3");
+    yield* key("2", { ctrlKey: true });
+    expect(transport.calls).toEqual([]);
+    yield* key("2");
+
+    expect(opened).toEqual([]);
+    expect(transport.calls).toMatchObject([
+      { args: { body: { tasks: [{ checked: true, line: 3, text: "Eggs" }] } } },
+    ]);
   })
 );
 
@@ -123,6 +165,7 @@ it.live(
     Effect.gen(function* () {
       const selecting = yield* show({ isSelectionMode: true });
       yield* selecting.press(0);
+      yield* selecting.key("1");
       expect(selecting.opened).toEqual(["note_1"]);
       yield* act(() => root?.close());
 

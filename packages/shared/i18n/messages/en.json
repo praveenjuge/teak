@@ -1533,6 +1533,7 @@
       "byState": "Favorites, archived, done or to-do",
       "pin": "Pin or unpin",
       "movePinned": "Move a pinned card left or right",
+      "tickTask": "Tick or untick a task in a note",
       "revisitArchive": "Archive",
       "revisitKeep": "Keep",
       "revisitDetails": "Open details",

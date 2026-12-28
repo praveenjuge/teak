@@ -134,6 +134,8 @@ const sourceLine = (h: H, source: string | null) =>
     .class("text-muted-foreground truncate pt-1.5 text-xs")
     .children(source);
 
+const MAX_TASK_KEY = 9;
+
 const HEADING =
   "text-[17px] leading-snug font-semibold tracking-[-0.01em] break-words";
 const SHORT_NOTE = 80;
@@ -146,9 +148,9 @@ const noteHeading = (h: H, heading: string | null) =>
 
 /**
  * A task with its box. The box takes no focus, like the tile's other
- * buttons: the card is one stop, and a keyboard ticks tasks in the open note.
+ * buttons: the card is one stop, and its number is the key that ticks it.
  */
-const taskRow = (h: H, task: TileTask, tickable: boolean) => {
+const taskRow = (h: H, task: TileTask, tickable: boolean, number: number) => {
   const { checked, depth = 0, line, name, text } = task;
   const box = h.span
     .attrs({
@@ -170,7 +172,16 @@ const taskRow = (h: H, task: TileTask, tickable: boolean) => {
             : "border-muted-foreground/65 group-hover/box:border-primary bg-background"
         )
         .children(
-          checked && Icon(h, Check, { class: "size-2.5", strokeWidth: 3.5 })
+          checked
+            ? Icon(h, Check, { class: "size-2.5", strokeWidth: 3.5 })
+            : tickable &&
+                number <= MAX_TASK_KEY &&
+                h.span
+                  .attr("aria-hidden", "true")
+                  .class(
+                    "text-muted-foreground hidden text-[10px] leading-none font-medium group-has-[[data-slot=card]:focus-visible]/card:block"
+                  )
+                  .children(`${number}`)
         )
     );
   return h.div
@@ -202,9 +213,15 @@ const note = (
     return words(h).children(
       h.div.class(NOTE_TEXT).children(
         noteHeading(h, heading),
-        rows.map((row) =>
+        rows.map((row, index) =>
           "line" in row
-            ? taskRow(h, row, tickable)
+            ? taskRow(
+                h,
+                row,
+                tickable,
+                rows.slice(0, index + 1).filter((other) => "line" in other)
+                  .length
+              )
             : h.p
                 .attr("dir", "auto")
                 .class(

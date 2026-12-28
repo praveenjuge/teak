@@ -1,9 +1,10 @@
+import type { CardTileText, TileTask } from "@teak/shared/cards/cardTileText";
 import { doneActionLabel } from "@teak/shared/cards/linkCategories";
 import { Schema } from "effect";
 import * as Html from "effect/ui/html/Html";
 import { linkCardTitle } from "@/lib/cardTypes";
 import { I18n } from "@/lib/i18n";
-import { roughTileText } from "@/lib/markdownLater";
+import { type MarkdownTools, roughTileText } from "@/lib/markdownLater";
 import { MarkdownReader } from "@/lib/markdownReader";
 import {
   Media,
@@ -41,6 +42,20 @@ const start = (card: CardWithUrls) => ({
   strip: mediaOf(tileStrip(card)?.url),
   useScreenshot: false,
 });
+
+/** A card's words, worked out here when it came without them. */
+const tileWords = (
+  { content, tileText, type }: CardWithUrls,
+  markdown: MarkdownTools | null
+): CardTileText =>
+  tileText ??
+  (markdown
+    ? (markdown.cardTileText({ content, type }) ?? {})
+    : roughTileText({ content, type }));
+
+/** The tasks a card's tile shows. The keys 1 to 9 tick the first nine. */
+export const tileTasks = (...args: Parameters<typeof tileWords>): TileTask[] =>
+  tileWords(...args).rows?.filter((row) => "line" in row) ?? [];
 
 /**
  * What a card shows, wherever its tile stands. A picture that won't load
@@ -143,12 +158,7 @@ export const CardTile = Html.component({
     const { card, isPriority, marked, sizes, tickable = false } = h.props;
     const { t } = h.reads.i18n;
     const source = pictureOf(card, useScreenshot);
-    const { content, tileText, type } = card;
-    const words =
-      tileText ??
-      (h.reads.markdown
-        ? (h.reads.markdown.cardTileText({ content, type }) ?? {})
-        : roughTileText({ content, type }));
+    const words = tileWords(card, h.reads.markdown);
     const body = tileBody({
       card,
       isPriority,

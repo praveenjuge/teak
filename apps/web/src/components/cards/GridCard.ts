@@ -20,8 +20,9 @@ import {
 import { CARD_DRAG_TYPE } from "@/lib/folders";
 import { I18n } from "@/lib/i18n";
 import { loadPart } from "@/lib/loadPart";
+import { MarkdownReader } from "@/lib/markdownReader";
 import { UploadReader } from "@/lib/upload/uploadReader";
-import { CardTile, TileCard } from "./CardTile";
+import { CardTile, TileCard, tileTasks } from "./CardTile";
 import { getCardAccessibleLabel } from "./cardAccessibleLabel";
 import { cardActionIconClass } from "./cardActionIcons";
 import {
@@ -160,6 +161,10 @@ export const GridCard = Html.component({
   events: GridCardEvent,
   reads: {
     i18n: I18n,
+    markdown: {
+      provider: MarkdownReader,
+      select: (_model, { card }) => !card.tileText,
+    },
     upload: {
       provider: UploadReader,
       select: (_model, { card }) => card.id,
@@ -301,6 +306,10 @@ export const GridCard = Html.component({
           ? Message.OpenedMenu({ at: null, method: "keyboard" })
           : undefined;
 
+      const tickable = !(pending || selecting || card.isDeleted);
+      const tasks = tickable
+        ? tileTasks(card, h.reads.markdown).slice(0, 9)
+        : [];
       const tile = CardTile(h, {
         onEmit: ({ checked, line, text }) =>
           Message.Ticked({ checked, line, text }),
@@ -309,7 +318,7 @@ export const GridCard = Html.component({
           isPriority,
           marked: !pending,
           sizes,
-          tickable: !(pending || selecting || card.isDeleted),
+          tickable,
         },
       });
       let button = h.div
@@ -319,10 +328,20 @@ export const GridCard = Html.component({
           "aria-disabled": pending ? "true" : undefined,
           "aria-keyshortcuts": pending
             ? undefined
-            : cardAriaKeyShortcuts(card, new Set(actions), {
-                apple,
-                selecting,
-              }),
+            : [
+                cardAriaKeyShortcuts(card, new Set(actions), {
+                  apple,
+                  selecting,
+                }),
+                ...tasks.map((_, index) => index + 1),
+              ].join(" "),
+          "aria-description":
+            tasks
+              .map(
+                ({ checked, text }, index) =>
+                  `${index + 1} ${text}${checked ? " ✓" : ""}`
+              )
+              .join(", ") || undefined,
           "aria-label": getCardAccessibleLabel(
             card,
             translations("cards.accessibleLabel"),
@@ -349,6 +368,17 @@ export const GridCard = Html.component({
             const { alt, ctrl, key, meta, repeat, shift } = event;
             if (key === "Enter" || key === " ") {
               return Message.Pressed();
+            }
+            const task =
+              alt || ctrl || meta || repeat
+                ? undefined
+                : tasks[Number(key) - 1];
+            if (task) {
+              return Message.Ticked({
+                checked: !task.checked,
+                line: task.line,
+                text: task.name ?? task.text,
+              });
             }
             const copies =
               offers("copy") &&

@@ -1533,6 +1533,7 @@
       "byState": "Favoris, archivées, terminées ou à faire",
       "pin": "Épingler ou désépingler",
       "movePinned": "Déplacer une fiche épinglée à gauche ou à droite",
+      "tickTask": "Cocher ou décocher une tâche d’une note",
       "revisitArchive": "Archiver",
       "revisitKeep": "Conserver",
       "revisitDetails": "Ouvrir les détails",

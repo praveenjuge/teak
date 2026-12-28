@@ -1533,6 +1533,7 @@
       "byState": "Favoritos, arquivados, concluídos ou pendentes",
       "pin": "Fixar ou desafixar",
       "movePinned": "Mover um card fixado para a esquerda ou para a direita",
+      "tickTask": "Marcar ou desmarcar uma tarefa de uma nota",
       "revisitArchive": "Arquivar",
       "revisitKeep": "Manter",
       "revisitDetails": "Abrir detalhes",
