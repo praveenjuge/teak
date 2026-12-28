@@ -234,24 +234,14 @@ export const cleanUpIdempotencyKeys = Effect.fn("cleanUpIdempotencyKeys")(
     const { sql } = yield* GlobalDatabase;
     let deleted = 0;
     for (let batch = 0; batch < IDEMPOTENCY_MAX_BATCHES; batch += 1) {
-      const expired = yield* asGlobalFailure(
+      // One statement: a key renewed by a new request meanwhile is kept.
+      const gone = yield* asGlobalFailure(
         sql<{
           id: string;
-        }>`SELECT id FROM api_idempotency_keys WHERE expires_at < ${now} LIMIT ${IDEMPOTENCY_BATCH}`
+        }>`DELETE FROM api_idempotency_keys WHERE id IN (SELECT id FROM api_idempotency_keys WHERE expires_at < ${now} LIMIT ${IDEMPOTENCY_BATCH}) RETURNING id`
       );
-      if (expired.length === 0) {
-        break;
-      }
-      yield* Effect.forEach(
-        expired,
-        ({ id }) =>
-          asGlobalFailure(
-            sql`DELETE FROM api_idempotency_keys WHERE id = ${id}`
-          ),
-        { discard: true }
-      );
-      deleted += expired.length;
-      if (expired.length < IDEMPOTENCY_BATCH) {
+      deleted += gone.length;
+      if (gone.length < IDEMPOTENCY_BATCH) {
         break;
       }
     }

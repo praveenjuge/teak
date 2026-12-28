@@ -9,6 +9,7 @@ import { failed, until } from "../../test/effects";
 import type { Env } from "../env";
 import { capturePostHog, fakeCoreBindings } from "../test/coreBindings";
 import { coreOps } from "../test/coreOps";
+import { fakeD1, migratedGlobalDb } from "../test/storage";
 import {
   doc,
   type Scenario,
@@ -30,7 +31,12 @@ import { nextAlarmJobAt } from "./alarm";
 import { type BackgroundEnv, backgroundContext } from "./context";
 import { nextDispatchAt, outboxFlush, staleRunsReconcile } from "./dispatch";
 import { EMBEDDING_ALARM_JOB } from "./embeddings";
-import { dueVaultSweeps, runCrons, startVaultSweep } from "./sweeps";
+import {
+  cleanUpIdempotencyKeys,
+  dueVaultSweeps,
+  runCrons,
+  startVaultSweep,
+} from "./sweeps";
 import { guarded } from "./vaultCall";
 import { vaultSweeps } from "./vaultSweeps";
 
@@ -704,6 +710,38 @@ describe("sweeps", () => {
       expect(
         documents(world, vault.semanticSearchResults).map((row) => row.key)
       ).toEqual(["b"]);
+    })
+  );
+});
+
+describe("the expired idempotency key clean-up", () => {
+  it.live("deletes each batch with one statement and keeps live keys", () =>
+    Effect.gen(function* () {
+      const sqlite = migratedGlobalDb();
+      const add = sqlite.prepare(
+        "INSERT INTO api_idempotency_keys (id, creation_time, user_id, key_hash, method, path, request_hash, state, response_status, response_body, expires_at, created_at, updated_at) VALUES (?1, 1, 'u', ?1, 'POST', '/v1/cards', 'r', 'completed', 200, 'null', ?2, 1, 1)"
+      );
+      sqlite.transaction(() => {
+        for (let index = 0; index < 1200; index += 1) {
+          add.run(`expired-${index}`, 1);
+        }
+        add.run("live", Date.now() + 60_000);
+      })();
+      // The fake runs `query` once per statement executed.
+      let executed = 0;
+      const query = sqlite.query.bind(sqlite);
+      sqlite.query = ((text: string) => {
+        executed += 1;
+        return query(text);
+      }) as typeof sqlite.query;
+      const deleted = yield* cleanUpIdempotencyKeys().pipe(
+        Effect.provide(GlobalDatabase.layer(fakeD1(sqlite)))
+      );
+      expect(deleted).toBe(1200);
+      expect(executed).toBe(3);
+      expect(sqlite.query("SELECT id FROM api_idempotency_keys").all()).toEqual(
+        [{ id: "live" }]
+      );
     })
   );
 });
