@@ -112,7 +112,11 @@ For imports, keep the optional `importJobs.sourceEtag` field in the schema while
 
 Each account's data lives in its vault, one SQLite Durable Object on the
 backend (`apps/backend/src/backend/vault/userVault.ts`). Two ways get one account's vault
-back:
+back. **Use point-in-time recovery first**: both reach back 30 days, but it can pick
+the second before the mistake, loses nothing after the last backup and needs no file.
+Use a backup only when PITR can't help: the vault's own storage is lost or
+damaged (a deleted Durable Object class or namespace takes its PITR history
+with it), or PITR answers an error.
 
 - **Point-in-time recovery (PITR)**: any second in the last 30 days, always on.
 - **Nightly backup**: at 01:00 UTC the sweep runs `backupVault` in every vault
@@ -167,7 +171,7 @@ and tell him what you will restore to.
    Then set `ORIGIN=https://teakvault.com/api` and
    `AUTH="Authorization: Bearer $(cat <file>)"` in your shell.
 
-2. Restore it one of two ways.
+2. Restore it, with PITR unless it can't help (above).
 
    **To a time in the last 30 days (PITR).** `at` is an ISO time or ms:
 
@@ -180,7 +184,7 @@ and tell him what you will restore to.
    didn't restart means the restore is still set for its next start: send the
    same request again.
 
-   **From a nightly backup.** List them, then restore one by its key:
+   **From a nightly backup, when PITR can't.** List them, then restore one by its key:
 
    ```bash
    curl -sS "$ORIGIN/internal/accounts/<teakUserId>/backups" -H "$AUTH"
