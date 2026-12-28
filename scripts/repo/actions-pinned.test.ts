@@ -123,6 +123,34 @@ describe("tool versions", () => {
   });
 });
 
+/** Tools named with only a major or minor version, such as `web-ext@8`. */
+export const floatingTools = (content: string): string[] =>
+  [
+    ...content.matchAll(
+      /(?:^|["'`\s])(@?[a-z][\w./-]*@\d+(?:\.\d+)?)(?=["'`\s]|$)/gm
+    ),
+  ].map((match) => match[1] ?? "");
+
+describe("tools run on demand", () => {
+  test("a major version alone floats, an exact one doesn't", () => {
+    expect(
+      floatingTools('run: npx -y web-ext@8 lint\nbunx "web-ext@8.10.0" x@3.1')
+    ).toEqual(["web-ext@8", "x@3.1"]);
+  });
+
+  test("CI names an exact version of every tool it downloads", () => {
+    const scripts = [
+      ...new Bun.Glob("scripts/{ci,release}/**/*.ts").scanSync(ROOT),
+    ].filter((file) => !file.endsWith(".test.ts"));
+    const floating = [...actionFiles(), ...scripts].flatMap((file) =>
+      floatingTools(readFileSync(join(ROOT, file), "utf-8")).map(
+        (tool) => `${file}: ${tool}`
+      )
+    );
+    expect(floating).toEqual([]);
+  });
+});
+
 describe("actions pinned", () => {
   test("every third-party action pins a full commit SHA", () => {
     const uses = listThirdPartyUses();

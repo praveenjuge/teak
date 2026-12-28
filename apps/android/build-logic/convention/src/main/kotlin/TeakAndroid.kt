@@ -32,10 +32,16 @@ internal fun Project.configureAndroidCommon(extension: CommonExtension) {
                 "--add-opens=java.base/java.io=ALL-UNNAMED",
                 "--add-exports=java.base/jdk.internal.access=ALL-UNNAMED",
             )
+            // The root build.gradle.kts collects these; a test that would download one fails instead.
+            it.dependsOn(":robolectricAndroid")
+            it.systemProperty("robolectric.offline", "true")
+            it.systemProperty(
+                "robolectric.dependency.dir",
+                rootProject.layout.buildDirectory.dir("robolectric").get().asFile.path,
+            )
         }
         lint.abortOnError = true
         lint.warningsAsErrors = false
-        lint.checkDependencies = false
     }
     extensions.configure<KotlinAndroidProjectExtension> {
         compilerOptions {

@@ -33,6 +33,10 @@ androidxTestRunner = "1.7.0"
 # Compose UI tests pull in an older Espresso that calls InputManager.getInstance, removed in Android 17.
 espresso = "3.7.0"
 robolectric = "4.17"
+# The Android systems the tests' @Config(sdk) name, as this Robolectric version wants them. A missing or
+# outdated one fails the tests with the file name to put here, because they never download anything.
+robolectricAndroid12L = "12.1-robolectric-8229987-i7"
+robolectricAndroid16 = "16-robolectric-13921718-i7"
 turbine = "1.2.1"
 
 [libraries]
@@ -94,6 +98,8 @@ posthog-android = { group = "com.posthog", name = "posthog-android", version.ref
 junit4 = { group = "junit", name = "junit", version.ref = "junit4" }
 kotlin-test = { group = "org.jetbrains.kotlin", name = "kotlin-test", version.ref = "kotlin" }
 robolectric = { group = "org.robolectric", name = "robolectric", version.ref = "robolectric" }
+robolectric-android12L = { group = "org.robolectric", name = "android-all-instrumented", version.ref = "robolectricAndroid12L" }
+robolectric-android16 = { group = "org.robolectric", name = "android-all-instrumented", version.ref = "robolectricAndroid16" }
 turbine = { group = "app.cash.turbine", name = "turbine", version.ref = "turbine" }
 
 android-gradle-plugin = { group = "com.android.tools.build", name = "gradle", version.ref = "agp" }

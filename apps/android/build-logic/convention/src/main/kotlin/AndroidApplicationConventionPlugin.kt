@@ -10,6 +10,8 @@ class AndroidApplicationConventionPlugin : Plugin<Project> {
             extensions.configure<ApplicationExtension> {
                 configureAndroidCommon(this)
                 defaultConfig.targetSdk = TEAK_COMPILE_SDK
+                // One pass over the app and every module it uses, so `:app:lintDebug` is the whole lint.
+                lint.checkDependencies = true
             }
         }
     }

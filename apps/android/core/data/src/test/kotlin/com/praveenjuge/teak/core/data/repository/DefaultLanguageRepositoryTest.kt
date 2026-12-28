@@ -23,7 +23,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
+@Config(sdk = [36])
 class DefaultLanguageRepositoryTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val api = FakeTeakApi()

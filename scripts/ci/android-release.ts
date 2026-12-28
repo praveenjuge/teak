@@ -140,7 +140,7 @@ const gradle = Effect.fn("androidRelease.gradle")(function* () {
     [
       "./gradlew",
       "clean",
-      "lint",
+      ":app:lintDebug",
       "testDebugUnitTest",
       ":app:bundleRelease",
       "--console=plain",

@@ -50,6 +50,17 @@ runs:
       run: |
         find packages/tests/.e2e -mindepth 2 -maxdepth 2 -name summary.md \
           -newer "$RUNNER_TEMP/e2e-suite-started" -exec cat {} + >> "$GITHUB_STEP_SUMMARY" || true
+    # A retry hides a flaky test in a green run, so each one also shows as a
+    # warning at the top of the run's page, all shards together.
+    - name: Name the tests that needed a retry
+      if: ${{ !cancelled() }}
+      shell: bash
+      run: |
+        find packages/tests/.e2e -mindepth 2 -maxdepth 2 -name report.json \
+          -newer "$RUNNER_TEMP/e2e-suite-started" -exec jq -r '
+            .run.results[] | select(.status == "flaky")
+            | "::warning file=packages/tests/\(.source.file),line=\(.source.line),title=Flaky E2E test::Passed on attempt \(.attempts | length): \(.titlePath | join(" > "))"
+          ' {} + || true
     - if: ${{ !cancelled() }}
       uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
       with:

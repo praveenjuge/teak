@@ -70,8 +70,12 @@ jobs:
           }
           fixtures=packages/shared/__tests__/fixtures
           changed apple "$fixtures" apps/apple
+          changed android "$fixtures" apps/android .github/actions/setup-android-sdk
           # The Android app's version comes from the root package.json.
-          changed android "$fixtures" apps/android .github/actions/setup-android-sdk package.json
+          version() { git show "$1:package.json" | jq -er .version; }
+          if [ "$(version "$BASE")" != "$(version HEAD)" ]; then
+            echo "android=true" | tee -a "$GITHUB_OUTPUT"
+          fi
           changed renderer apps/core-worker/container scripts/ci/renderer.ts .github/actions/setup-bun
           # A new Wrangler brings its own browser simulation. BROWSER_CODE in
           # scripts/repo/check-backend.ts lists the same paths.
@@ -142,6 +146,15 @@ jobs:
         env:
           VITE_PUBLIC_API_URL: https://teakvault.com/api
         run: bun x turbo run build --filter='!@teak/docs'
+      - name: Build and lint the Firefox extension (web-ext)
+        working-directory: apps/extension
+        env:
+          VITE_PUBLIC_API_URL: https://teakvault.com/api
+          # Not WEB_EXT_*: web-ext reads those as its own options.
+          MOZILLA_WEB_EXT_VERSION: "8.10.0"
+        run: |
+          bun run build:firefox
+          bunx "web-ext@$MOZILLA_WEB_EXT_VERSION" lint --source-dir .output/firefox-mv3
       # Fails when the web app's first-load JS, CSS or font, or the backend
       # Worker, grows past scripts/ci/size-budget.json, or the Worker takes
       # longer to start than it allows. After a size win,
@@ -174,23 +187,6 @@ jobs:
         working-directory: apps/docs
         run: bun run build
 
-  extension-firefox:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: ./.github/actions/setup-bun
-        with:
-          node: "true"
-          install: "true"
-      - name: Build the Firefox extension
-        working-directory: apps/extension
-        env:
-          VITE_PUBLIC_API_URL: https://teakvault.com/api
-        run: bun run build:firefox
-      - name: Lint the Firefox build (web-ext)
-        run: npx -y web-ext@8 lint --source-dir apps/extension/.output/firefox-mv3
-
   android:
     needs: changes
     if: needs.changes.outputs.android == 'true'
@@ -208,8 +204,9 @@ jobs:
       - uses: gradle/actions/setup-gradle@9c971963bec38e04b3d30dcc455b5382be2fdbfb # v6.3.0
       - name: Install the Android SDK
         uses: ./.github/actions/setup-android-sdk
-      - name: Lint, unit tests and a release build
-        run: ./gradlew lint testDebugUnitTest :app:assembleRelease --console=plain
+      # The shrunk release build runs daily (daily.yml) and in each release.
+      - name: Lint and unit tests
+        run: ./gradlew :app:lintDebug testDebugUnitTest --console=plain
 
   apple:
     needs: changes

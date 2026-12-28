@@ -315,7 +315,7 @@ Each store's first upload is manual; automation (`web-ext sign --channel=listed 
    bun run --cwd apps/extension zip:firefox
    ```
 
-2. `npx web-ext@8 lint --source-dir apps/extension/.output/firefox-mv3` must show no errors (two `innerHTML` warnings come from React DOM).
+2. `bunx web-ext@8.10.0 lint --source-dir apps/extension/.output/firefox-mv3` must show no errors (two `innerHTML` warnings come from React DOM).
 3. Submit a new listed add-on ("On this site") with the Firefox zip, then the sources zip.
 4. Listing: name, summary, description, categories, support `https://teakvault.com/docs/support`, privacy `https://teakvault.com/docs/privacy-policy`, the Chrome popup screenshots, slug `teak` (`https://addons.mozilla.org/firefox/addon/teak/`; if different, update `extension.mdx`, `AppsGrid.astro` and the AMO probe).
 5. Paste the notes below into "Notes to Reviewer" with a production test account's email and password, kept only there and in the password manager.

@@ -163,7 +163,7 @@ const chromePublish = Effect.fn("extensionRelease.chromePublish")(function* (
   zip: string
 ) {
   const id = yield* env("EXTENSION_ID");
-  const cli = ["npx", "-y", "chrome-webstore-upload-cli@3"];
+  const cli = ["npx", "-y", "chrome-webstore-upload-cli@3.5.0"];
   yield* exec([...cli, "upload", "--source", zip, "--extension-id", id], {
     cwd: ROOT,
     echo: true,
@@ -184,7 +184,7 @@ const amoSubmit = Effect.fn("extensionRelease.amoSubmit")(function* (
     [
       "npx",
       "-y",
-      "web-ext@8",
+      `web-ext@${yield* env("MOZILLA_WEB_EXT_VERSION")}`,
       "sign",
       "--channel=listed",
       "--source-dir",

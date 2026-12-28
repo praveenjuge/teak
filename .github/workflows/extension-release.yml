@@ -13,6 +13,10 @@ concurrency:
 permissions:
   contents: write
 
+env:
+  # Not WEB_EXT_*: web-ext reads those as its own options.
+  MOZILLA_WEB_EXT_VERSION: "8.10.0"
+
 jobs:
   build-and-publish:
     runs-on: ubuntu-latest
@@ -130,7 +134,7 @@ jobs:
 
       - name: Lint the Firefox build (web-ext)
         if: steps.check.outputs.should_run == 'true'
-        run: npx -y web-ext@8 lint --source-dir apps/extension/.output/firefox-mv3
+        run: bunx "web-ext@$MOZILLA_WEB_EXT_VERSION" lint --source-dir apps/extension/.output/firefox-mv3
 
       - name: Verify AMO credentials
         if: steps.check.outputs.should_run == 'true'
