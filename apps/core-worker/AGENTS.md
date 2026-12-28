@@ -48,6 +48,7 @@ The request and answer schemas live in `packages/api`, not here.
 
 ## Read next
 
+- A new `/v1` operation: `bun run new:operation` adds it to every file that names one
 - A new field, operation, index or sweep: `apps/docs/content/docs/(open-source)/adding-a-feature.mdx`
 - How one part works: "Core Worker" in `apps/docs/content/docs/(open-source)/workspaces.mdx`
 - Proving it on a running stack: `.agents/skills/verify-teak/features/backend.md`

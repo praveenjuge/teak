@@ -13,12 +13,18 @@ Read this before adding a field, table, index, API operation or background step.
 
 ## One feature, every surface
 
-A public API feature ships on MCP, the SDK and the CLI in the same pull request, in this order:
+A public API feature ships on MCP, the SDK and the CLI in the same pull request. Start with the command that adds the operation to every file:
+
+```sh
+bun run new:operation getTagStats GET "/v1/tags/{tag}/stats" --area tags --sdk tags.stats
+```
+
+Add `--body` when it reads JSON, and `--apps` when only Teak's own apps may call it, which leaves out MCP, the SDK and the CLI. It leaves a `TODO` wherever a person has to decide, and `bun run test` fails until each is written. These are the places, in order:
 
 1. The operation in `PUBLIC_API_OPERATIONS` (`packages/api/src/contract.ts`): its `operationId`, method and path. Routes and OpenAPI paths come from it; whether it reads a JSON body and who may call it come from its Schemas (step 3; `security` in its `src/openapi/` entry, `session` for the apps' own).
 2. Its handler in the backend: a read in `V1_READS` (`apps/core-worker/src/backend/reads/v1/reads.ts`), a write in `servesV1Write` (`apps/core-worker/src/backend/writes/v1/serve.ts`), each in its domain's folder (`v1Reads.ts`, `v1Writes.ts`; cards in `cards/v1/`). An operation with neither answers `501`.
 3. What it takes and answers, as Effect Schema in `packages/api`. A JSON body the backend parses with a schema goes in `PUBLIC_API_BODIES` (`src/bodies.ts`); everything else (summary, query parameters, answer, errors) goes in the operation's entry in `src/openapi/`, keyed by `operationId`, with answer schemas in `src/schemas/`. The OpenAPI document, its types and the docs tables are written from these; path parameters come from the path. TypeScript fails until every operation has an entry, and building the document fails when a body is missing or declared twice. Then run `bun run generate` in `packages/api` to refresh the committed `openapi.json`.
-4. The tool in `packages/api/src/mcp/catalog.ts`: its Effect Schema arguments, the operation it calls and its summary.
+4. The tool in `packages/api/src/mcp/catalog.ts`. `operationTool` works out its name, arguments and call from the operation, so it needs only words; use `tool` to write one by hand where the arguments or the call differ.
 5. The method in `packages/sdk/src/index.ts`, which calls the operation by `operationId`.
 6. The command in `apps/cli/src/index.ts` and `library.ts`.
 7. An entry in `scripts/repo/public-parity.ts`, only for the Raycast AI tool that uses the operation or why a client omits it. The other columns come from `packages/sdk/src/operations.ts` and `apps/cli/src/operations.ts`.

@@ -264,10 +264,6 @@ export const bodyOf = (
   );
 };
 
-export const folderRuleRunSchema = Schema.Struct({
-  folderId: idSchema,
-  runId: idSchema,
-});
 export const paletteColorsSchema = Schema.Array(nonEmptyString).check(
   Schema.isMinLength(1, { message: "must name at least one color" }),
   Schema.isMaxLength(MAX_PALETTE_COLORS, {

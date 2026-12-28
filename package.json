@@ -20,6 +20,7 @@
     "generate": "turbo run generate",
     "postinstall": "bun --no-env-file run scripts/repo/prune-stale-packages.ts && bun --no-env-file run scripts/repo/postinstall-generate.ts",
     "lint": "turbo run lint",
+    "new:operation": "bun --no-env-file run scripts/repo/new-operation.ts",
     "plugin:openai": "bun --no-env-file run scripts/repo/openai-plugin.ts",
     "pre-commit": "bun --no-env-file run scripts/repo/check-lockfile.ts && biome check --staged --no-errors-on-unmatched && bun --no-env-file run scripts/repo/pre-commit-checks.ts",
     "prepare": "[ -f .git ] || git config core.hooksPath .githooks || exit 0",
