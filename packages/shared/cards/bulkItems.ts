@@ -1,9 +1,7 @@
 /**
- * What a bulk card item lacks for its operation, in the API's words. The
- * CLI checks items with this before sending them (`cards bulk --dry-run`),
- * and the API's bulk handler gives the same answers; the API still has the
- * last word on what only it can check (a card that doesn't exist, a URL it
- * won't fetch, tag rules).
+ * What a bulk card item lacks for its operation, in the API's words. The CLI
+ * checks items with this before sending them; the API gives the same answers
+ * and has the last word on what only it can check.
  */
 export const BULK_CARD_OPERATIONS = [
   "create",

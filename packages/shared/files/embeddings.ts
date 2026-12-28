@@ -17,12 +17,10 @@ const OTHER_TOKEN_COST = 1.2;
 const EMBEDDING_TOKEN_BUDGET = 480;
 
 /**
- * Cut text to what EmbeddingGemma reads, by a conservative token estimate:
- * a third of a token per ASCII character (code is the densest, at about 3
- * characters a token) and 1.2 per other code point (emoji are the densest).
- * Measured on English, CJK, Arabic, Hindi, emoji and code, the cut text stays
- * under 470 tokens with the prompt; plain English keeps about 1,450
- * characters.
+ * Cuts text to what EmbeddingGemma reads, by a conservative estimate: a third
+ * of a token per ASCII character (code is the densest) and 1.2 per other code
+ * point (emoji are). Measured on English, CJK, Arabic, Hindi, emoji and code,
+ * the cut text stays under 470 tokens with the prompt.
  */
 export const truncateForEmbedding = (text: string): string => {
   let cost = 0;

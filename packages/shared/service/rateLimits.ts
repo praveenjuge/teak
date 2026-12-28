@@ -100,11 +100,10 @@ export const RATE_LIMIT_CONFIG = {
     period: MINUTE,
     capacity: 10,
   },
-  // The WorkOS API, which these actions reach with the deployment's one key:
-  // past a limit, one account can't spend the quota every account shares.
-  // Settings → Devices, one token per WorkOS request: a list page, a page of
-  // the ownership check before a revoke, a revoke (sign-out included).
-  // Opening Settings, loading more and revoking a few devices take a handful.
+  // These actions reach the WorkOS API with the deployment's one key, so past a
+  // limit one account can't spend the quota every account shares. Settings →
+  // Devices spends one token per WorkOS request; opening Settings and revoking
+  // a few devices take a handful.
   workosSessionRequests: {
     kind: "token bucket",
     rate: 30,

@@ -1,10 +1,8 @@
 /**
- * Where the extension finds posts on the sites it adds a save button to: CSS
- * selectors, path shapes and button positions, as plain data. The backend
- * serves these (`clientLists.ts`), so a site that changes its page is fixed
- * with a deploy, and the extension falls back to this copy. What to do with a
- * match, and which sites get buttons at all, stays in the extension's code:
- * the browser stores allow remote data, not remote logic.
+ * Where the extension finds posts on the sites it adds a save button to, as
+ * plain data the backend serves, so a site that changes its page is fixed with
+ * a deploy. What to do with a match, and which sites get buttons, stays in the
+ * extension's code: the browser stores allow remote data, not remote logic.
  *
  * Content scripts run on every page, so this file imports nothing.
  */

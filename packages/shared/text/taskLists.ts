@@ -2,11 +2,10 @@ import type { Token, Tokens } from "marked";
 import { lexMarkdown, plainText } from "./markdownTokens";
 
 /**
- * The tasks in a note's Markdown, and ticking one as the web's editor does:
- * flip that one line, then move the item within its own list, below the open
- * items when ticked or to the end of them when unticked. Children move with
- * their item, and every other line stays as written. Apple and Android run
- * the same rows (`__tests__/fixtures/taskLists.json`).
+ * The tasks in a note's Markdown. Ticking one moves it, with its children,
+ * below the open items of its own list, and unticking to the end of them; every
+ * other line stays as written. Apple and Android run the same rows
+ * (`__tests__/fixtures/taskLists.json`).
  */
 
 /** How much of a task's text names it, so a cut note can still name one. */

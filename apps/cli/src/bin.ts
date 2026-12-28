@@ -1,16 +1,12 @@
 #!/usr/bin/env node
-// The `teak` command. Kept tiny and separate from the CLI bundle (dist/cli.js)
-// so two startup costs can be skipped before that bundle loads:
+// The `teak` command, kept apart from the CLI bundle (dist/cli.js) to skip two
+// startup costs before that bundle loads:
 //
-// - Node's compile cache keeps V8's compiled code for dist/cli.js on disk
-//   (in the OS temp folder), so later runs skip parsing and compiling 1 MB of
-//   JavaScript. It only covers modules loaded after it is turned on, which is
-//   why the bundle is a separate file. Node 22.1+; older Node just skips it,
-//   and NODE_DISABLE_COMPILE_CACHE=1 turns it off.
+// - Node's compile cache keeps compiled code on disk for modules loaded after
+//   it is turned on, which is why the bundle is a separate file. Node 22.1+;
+//   NODE_DISABLE_COMPILE_CACHE=1 turns it off.
 // - `Effect.fn` captures a stack trace for every function it defines unless
-//   `Error.stackTraceLimit` is 0. The CLI defines hundreds at module load, so
-//   the limit is 0 while the bundle loads and back before any command runs,
-//   as the backend does (apps/backend/src/startup/quietDefinitions.ts).
+//   `Error.stackTraceLimit` is 0, so it is 0 while the bundle loads.
 import nodeModule from "node:module";
 
 nodeModule.enableCompileCache?.();

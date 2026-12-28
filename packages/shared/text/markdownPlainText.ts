@@ -107,11 +107,10 @@ const withoutLoneHighSurrogate = (text: string): string => {
 };
 
 /**
- * A note's Markdown as one line of plain text, cut to `maxLength`: the words
- * of its blocks from Teak's one Markdown parse (`./markdownTokens.ts`),
- * with images as their alt text and tables as cells. The source is read in a
- * window that grows until its text is well past `maxLength`, so markup the
- * window's end splits never shows.
+ * A note's Markdown as one line of plain text, cut to `maxLength`, with images
+ * as their alt text and tables as cells. The source is read in a window that
+ * grows until its text is well past `maxLength`, so markup the window's end
+ * splits never shows.
  */
 export function markdownToPlainText(
   input?: string | null,

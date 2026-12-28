@@ -1,11 +1,7 @@
 /**
- * Clef decision models on Workers AI, shared by the backend and its Workflows.
- *
- * Clef reads a state and up to 64 typed questions and returns a probability
- * for every allowed answer, never free text. The backend owns the
- * prompts, the model calls and the thresholds; the backend sends the inputs it
- * already has and stores the decision, or keeps its rules' answer when the
- * decision is `null`.
+ * Clef decision models on Workers AI. Clef reads a state and up to 64 typed
+ * questions and returns a probability for every allowed answer, never free
+ * text. The rules' own answer stands when a decision is `null`.
  */
 export const CLEF_MODEL_ID = "@cf/cloudflare/clef" as const;
 export const CLEF_FLASH_MODEL_ID = "@cf/cloudflare/clef-flash" as const;

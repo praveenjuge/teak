@@ -1,13 +1,12 @@
 /**
- * Finding a highlight in an article's text again, after the W3C Web
- * Annotation selectors: a TextQuote (the quote, with up to 32 characters of
- * context on each side) and a TextPosition hint (offsets into the text).
+ * Finding a highlight in an article's text again, after the W3C Web Annotation
+ * selectors: a quote with up to 32 characters of context on each side, and
+ * offsets as a hint.
  *
- * The text is the article as the reader shows it, with each run of
- * whitespace collapsed to one space (`normalizeReaderText`). Offsets are
- * UTF-16 indices into it, as JavaScript strings count them. The server
- * (from the Markdown) and the web app (from the rendered reader) share
- * this code, so a highlight made in one is found in the other.
+ * The text is the article as the reader shows it, whitespace collapsed
+ * (`normalizeReaderText`), and offsets are UTF-16 indices into it. The server
+ * and the web app share this code, so a highlight made in one is found in the
+ * other.
  */
 
 import { HIGHLIGHT_CONTEXT_CHARS } from "./constants";
@@ -160,11 +159,10 @@ const choose = (
 };
 
 /**
- * Where `selector.quote` is in `text` (normalized reader text), or null.
- * An exact match comes first; otherwise one that ignores whitespace, curly
- * quotes, dash styles and case. Between repeats, the one whose prefix and
- * suffix agree most wins, then the one nearest `selector.start`, then the
- * first. The answer carries the context found around it.
+ * Where `selector.quote` is in `text` (normalized reader text), or null. An
+ * exact match comes first, then one that ignores whitespace, curly quotes, dash
+ * styles and case. Between repeats, the best agreeing prefix and suffix wins,
+ * then the nearest to `selector.start`.
  */
 export const anchorQuote = (
   text: string,

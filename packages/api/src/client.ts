@@ -28,16 +28,13 @@ import {
   withWebOnlyFields,
 } from "./webOnly";
 
-// A typed `/v1` client made from `TeakApi` with `HttpApiClient`: the web
-// app, the SDK and the CLI send every call through it. The contract builds
-// each request (path, query and body encoded by the operation's schemas)
-// and decodes each answer with the operation's success schema.
+// A typed `/v1` client made from `TeakApi`; the web app, the SDK and the CLI
+// send every call through it.
 //
-// What the client leaves to the API: it encodes without the contract's
-// checks (`disableChecks`), so an input the API refuses is refused by the
-// API, in the API's words; and an answer the contract doesn't describe
-// (a newer API, say) is still returned as sent, and reported through
-// `V1AnswerDrift`, rather than failing the call.
+// It encodes without the contract's checks (`disableChecks`), so an input the
+// API refuses is refused in the API's words. An answer the contract doesn't
+// describe (a newer API) is returned as sent and reported through
+// `V1AnswerDrift`, not failed.
 
 /** The bearer credential sent with the calls in this scope. */
 export const V1Bearer = Context.Reference<string | undefined>(

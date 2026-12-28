@@ -17,13 +17,10 @@ export interface TileTask {
 export type TileRow = TileTask | { text: string };
 
 /**
- * A card's words as its grid tile shows them, in plain text: `title` (the
- * first line, for its name and screen-reader label), `heading` and `body`
- * (a note's first line and the rest; any other card's whole text in
- * `body`). A note with tasks near its top also has `rows`: what's under the
- * heading, line by line, so each task can be ticked. The backend sends it with grid pages so the web app can draw
- * tiles without its Markdown parser; the app works it out itself for a card
- * that came without it.
+ * A card's words as its grid tile shows them, in plain text: `title` is its
+ * name and screen-reader label. A note with tasks near its top also has `rows`,
+ * so each task can be ticked. The backend sends it with grid pages, so the web
+ * app can draw tiles without its Markdown parser.
  */
 export interface CardTileText {
   body?: string;

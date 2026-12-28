@@ -1,15 +1,11 @@
 /**
- * The native apps' models, read from Effect Schemas.
- *
- * `SchemaRepresentation` lowers each schema's encoded side (what travels as
- * JSON) to a structural document. This file turns that document into the
- * declarations both emitters (`swift.ts`, `kotlin.ts`) print: structs, string
- * enums, and the types their fields hold.
+ * The declarations both emitters (`swift.ts`, `kotlin.ts`) print, read from
+ * each schema's encoded side (what travels as JSON).
  *
  * A schema's `identifier` becomes a top-level type. An anonymous object or
- * literal union becomes a type nested in the struct whose field holds it,
- * unless the same shape turns up in more than one place: then it becomes one
- * top-level type every place shares.
+ * literal union is nested in the struct whose field holds it, unless the same
+ * shape turns up in more than one place: then every place shares one top-level
+ * type.
  */
 import {
   Array as Arr,

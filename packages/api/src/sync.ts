@@ -2,12 +2,11 @@ import { Schema } from "effect";
 import { EventGroup, EventLog } from "effect/eventlog";
 import type { PublicApiOperationId } from "./contract";
 
-// Offline saves and edits: an app that can't reach Teak writes the change to
-// an effect/eventlog journal on the device (IndexedDB) instead of failing.
-// When it's back online the journal syncs over one WebSocket to the
-// account's vault, which keeps its own copy of the journal and applies each
-// new entry once, as the `/v1` write it stands for. An entry's id is that
-// write's idempotency key, so a retried sync never writes twice.
+// Offline saves and edits: an app that can't reach Teak writes the change to an
+// effect/eventlog journal on the device, which later syncs to the account's
+// vault. The vault applies each new entry once, as the `/v1` write it stands
+// for: an entry's id is that write's idempotency key, so a retried sync never
+// writes twice.
 
 /** A `/v1` request body, as the API reads it; the vault checks it. */
 const Body = Schema.Record(Schema.String, Schema.Unknown);

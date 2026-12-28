@@ -222,10 +222,8 @@ const crossFieldIssues = (
 
 /**
  * A tool whose arguments are an operation's path parameters and its body's
- * fields, as the API declares them (`PUBLIC_API_BODIES`): the body's own
- * checks, such as a smart folder needing its query, run on the tool's
- * arguments too. `extra` adds arguments (path parameters, `confirm`), or
- * narrows a field the tool checks before it calls the API.
+ * fields, checked as the API checks them. `extra` adds arguments, or narrows a
+ * field the tool checks before it calls the API.
  */
 export const bodyToolSchema = <
   Id extends PublicApiBodyOperationId,

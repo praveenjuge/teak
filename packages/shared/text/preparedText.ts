@@ -1,10 +1,7 @@
 /**
- * Articles and text files as the backend prepares them: Markdown already
- * parsed and code already coloured, so the apps only draw. Kept free of the
- * parser and the grammars, which only the backend loads
- * (`preparedMarkdown.ts`, `apps/backend/src/preparedText`).
- *
- * A change old clients can't draw needs a new version in the path.
+ * Articles and text files as the backend prepares them, so the apps only draw.
+ * Kept free of the parser and the grammars, which only the backend loads. A
+ * change old clients can't draw needs a new version in the path.
  */
 
 export const FILES_PREPARED_PATH = "/__prepared/v1" as const;

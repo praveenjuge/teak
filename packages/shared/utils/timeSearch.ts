@@ -398,11 +398,10 @@ export function parseTimeSearchQuery(
 const MAX_TIME_PHRASE_WORDS = 9;
 
 /**
- * Finds a date phrase at the start or end of a longer search, such as
- * `kestrel last week` or `yesterday design notes`, and returns its filter
- * with the words left over. A lone month name, year or number beside other
- * words stays a word (`things i may need`, `iphone 2024`), and words with
- * quotes, parentheses, `-` or a qualifier are never part of a date.
+ * Finds a date phrase at the start or end of a longer search (`kestrel last
+ * week`) and returns its filter with the words left over. A lone month name,
+ * year or number beside other words stays a word (`things i may need`, `iphone
+ * 2024`), as do words with quotes, parentheses, `-` or a qualifier.
  */
 export function splitTimePhrase(
   query: string,

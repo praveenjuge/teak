@@ -1,14 +1,11 @@
 /**
- * The JSON bodies public API operations read, declared once in Effect Schema
- * beside `PUBLIC_API_OPERATIONS` (`@teak/api/contract`). The REST
- * handlers decode with them (`parsePublicApiBody`), and the OpenAPI document
- * and MCP tools are written from them. Descriptions are `description`
- * annotations, so they reach both.
+ * The JSON bodies public API operations read. The REST handlers decode with
+ * them, and the OpenAPI document and MCP tools are written from them,
+ * `description` annotations included.
  *
- * A schema accepts exactly what the API accepts. Rules a schema can't state
- * as JSON Schema (a folder name's length in characters, a tag's) run as
- * filters with the API's own words, and declare their limits to the JSON
- * Schema compiler.
+ * A schema accepts exactly what the API accepts. Rules JSON Schema can't state
+ * (a name's length in characters) run as filters with the API's own words, and
+ * declare their limits to the JSON Schema compiler.
  */
 import {
   explainInvalidFolderName,

@@ -1,8 +1,7 @@
-// Two ways for a test to run `teak`. `teakHere` runs a command inside the test
-// process, which takes a few milliseconds; use it for what a command asks,
-// prints and answers. `startTeak` starts the CLI as people install it, about
-// 0.1 s each time; use it for what needs a process: stdin, signals, a time
-// zone, prompts, and two commands at once.
+// `teakHere` runs a command inside the test process in a few milliseconds.
+// `startTeak` starts the CLI as people install it, about 0.1 s each time: use
+// it for what needs a process (stdin, signals, a time zone, prompts, two
+// commands at once).
 import { renameSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";

@@ -524,11 +524,10 @@ const joinExpressions = (
 };
 
 /**
- * Reads tokens into an expression: `OR` binds loosest, then a space, then
- * `-`; parentheses group. It never throws: a lone `-` or `OR`, a stray `)`
- * and an unclosed `(` are forgiven, `like:` and `mood:` count only outside
- * groups and exclusions, and past the depth and leaf caps the rest is read
- * as plain words.
+ * Reads tokens into an expression: `OR` binds loosest, then a space, then `-`;
+ * parentheses group. It never throws: stray operators and parentheses are
+ * forgiven, `like:` and `mood:` count only outside groups and exclusions, and
+ * past the depth and leaf caps the rest is read as plain words.
  */
 const parseSearchTree = (input: string): SearchExpression | null => {
   const tokens = tokenize(input).filter(
@@ -787,11 +786,10 @@ const buildParsedQuery = (root: SearchExpression | null): ParsedSearchQuery => {
   }
 
   const expression = joinExpressions("and", residual) ?? undefined;
-  // The search index finds cards with any of the words it gets. Top-level
-  // words find every match, as they do without operators, so only a query
-  // without them sends the words of its groups, and only when every match
-  // has one: a card can match `is:archived OR notes` with neither. A
-  // `like:` or `mood:` search reads no index, and its words must all match.
+  // Top-level words find every match in the index, so only a query without them
+  // sends the words of its groups, and only when every match has one: a card
+  // can match `is:archived OR notes` with neither. A `like:` or `mood:` search
+  // reads no index, so its words must all match.
   const indexed =
     !similarity &&
     terms.length === 0 &&

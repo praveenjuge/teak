@@ -1,11 +1,9 @@
 /**
- * Writes the native apps' `/v1` models from the Effect Schemas in this
- * package: Swift `Codable` types for apps/apple and Kotlin `@Serializable`
- * ones for apps/android, plus every operation's method, path, answer and
- * body. `__tests__/nativeModels.test.ts` fails when a committed copy is out
- * of date.
+ * Writes the native apps' `/v1` models (Swift and Kotlin) from this package's
+ * Effect Schemas. `__tests__/nativeModels.test.ts` fails when a committed copy
+ * is out of date.
  *
- *   bun --no-env-file run packages/api/scripts/generate-native.ts
+ * `bun --no-env-file run packages/api/scripts/generate-native.ts`
  */
 import { BunRuntime, BunServices } from "@effect/platform-bun";
 import { Console, Effect, FileSystem } from "effect";

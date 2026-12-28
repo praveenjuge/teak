@@ -154,14 +154,11 @@ export interface ClientEventCatalog {
     size_bucket?: SizeBucket;
   };
   /**
-   * The web app's first grid page of a page load painted, `duration_ms`
-   * after navigation start (`server_ms` until the first response byte, the
-   * 103 Early Hints when sent; `html_ms` until the HTML had arrived). Sent
-   * only for loads that opened on the grid; `hidden` loads went to the
-   * background first, so leave them out of timing insights. The
-   * `server_<part>_ms` properties are the page's `Server-Timing` parts
-   * (apps/web/src/server/serverTiming.ts; `server_cfworker_ms` is
-   * Cloudflare's wall time for the Worker).
+   * The web app's first grid page of a page load painted, `duration_ms` after
+   * navigation start. Sent only for loads that opened on the grid; `hidden`
+   * loads went to the background first, so leave them out of timing insights.
+   * The `server_<part>_ms` properties are the page's `Server-Timing` parts
+   * (apps/web/src/server/serverTiming.ts).
    */
   grid_first_page_shown: {
     card_count: number;
@@ -210,11 +207,10 @@ export interface ServerEventCatalog {
     $ai_trace_id?: string;
   };
   /**
-   * One `/v1` or `/mcp` request, sampled (`apps/backend/src/telemetry/requestTiming.ts`).
-   * `route` is the operation id, or `mcp`, never the path; `error_code` is the
-   * API's error code for a 4xx or 5xx. `cold_start` and `vault_start` mark a
-   * request that waited for a new Worker or vault to load: `duration_ms` can't
-   * include the Worker's own start.
+   * One `/v1` or `/mcp` request, sampled. `route` is the operation id, or
+   * `mcp`, never the path. `cold_start` and `vault_start` mark a request that
+   * waited for a new Worker or vault to load: `duration_ms` can't include the
+   * Worker's own start.
    */
   api_request: {
     caller_source: string;

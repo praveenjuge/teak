@@ -9,17 +9,14 @@ import type { ParsedSearchQuery, SearchSimilarity } from "./qualifiers";
 export const SEARCH_MODES = ["hybrid", "keyword", "semantic"] as const;
 export type SearchMode = (typeof SEARCH_MODES)[number];
 
-// EmbeddingGemma 2 scores every card against every search between about 0.5
-// and 0.85, so these floors sit high. Measured on Dec 6 2026 over the starter
-// cards, the sample seed and test cards (60 cards, 37 searches): unrelated
-// cards cluster at 0.58 to 0.67, and nonsense ("zxqvbnm", "added today") stayed
-// under 0.68 on any card with real text, but reached 0.73 on short cards (a
-// bare URL, a one-line note), which sit close to every search. Real meaning
-// matches scored 0.69 to 0.87 ("less is more" for a Dieter Rams quote 0.70,
-// "lilies" for a lily photo 0.72, "trees" for a forest photo 0.78). The
-// ranges overlap, so no floor separates them.
-// A meaning match beside cards that hold the words only adds to them, so it
-// has to be strong.
+// EmbeddingGemma 2 scores every card against every search between about 0.5 and
+// 0.85, so these floors sit high. Measured on Dec 6 2026 (60 cards, 37
+// searches): unrelated cards cluster at 0.58 to 0.67, nonsense reached 0.73 on
+// short cards, and real meaning matches scored 0.69 to 0.87. The ranges
+// overlap, so no floor separates them.
+//
+// A match beside cards that hold the words only adds to them, so it has to be
+// strong.
 export const SEMANTIC_MIN_SCORE = 0.75;
 // When a search's words match nothing and no card clears SEMANTIC_MIN_SCORE,
 // meaning matches down to this floor show instead of an empty result. It

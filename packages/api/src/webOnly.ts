@@ -1,10 +1,9 @@
 import type { PublicApiOperationId } from "./contract";
 
 // Keys the API adds to some answers for Teak's web app alone. They aren't in
-// the contract, so the API guide, the OpenAPI document and the native apps'
-// generated models never show them, and they may change without notice.
-// The typed client takes them off before it decodes an answer and puts them
-// back after; the answer check doesn't count them as drift.
+// the contract, so no document or generated model shows them, and they may
+// change without notice. The typed client takes them off before it decodes an
+// answer and puts them back after.
 
 /** `listLibraryCards` with `gridPreview`: each word tile's plain text. */
 export const WEB_ONLY_ITEM_FIELDS = ["tileText"] as const;

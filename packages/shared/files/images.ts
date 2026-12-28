@@ -14,11 +14,10 @@ export const FILES_IMAGE_RENDITIONS = [
 export type FilesImageRendition = (typeof FILES_IMAGE_RENDITIONS)[number];
 
 /**
- * Narrower widths a `grid` image URL also serves, picked with `?w=`: grid
- * tiles show about 180 px wide (360 on a 2x screen), and the grid
- * rendition is 512. The URL's signature covers the rendition, so the app
- * asks for these from the same signed link, and only these widths are
- * served, so the number of different transformations stays small.
+ * Narrower widths a `grid` image URL also serves, picked with `?w=`: tiles show
+ * about 180 px wide (360 on a 2x screen), and the grid rendition is 512. The
+ * signature covers the rendition, so these come from the same signed link, and
+ * only these, which keeps the number of transformations small.
  */
 export const GRID_IMAGE_WIDTHS = [256, 384] as const;
 export const GRID_IMAGE_EDGE = 512;

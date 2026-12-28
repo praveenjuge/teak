@@ -5,10 +5,9 @@ import { isPlatformError } from "effect/PlatformError";
 import { text } from "./i18n";
 
 // One process at a time may change the stored sign-in. The lock is a private
-// directory holding owner.json ({pid, nonce}); a contender waits while its
-// owner lives, reclaims it only once the owner's process is gone, and fails
-// closed on anything it can't be sure of: a link, loose permissions, another
-// user's entry, or metadata it can't read.
+// directory holding owner.json; a contender reclaims it only once the owner's
+// process is gone, and fails closed on anything it can't be sure of: a link,
+// loose permissions, another user's entry, or metadata it can't read.
 
 interface Owner {
   nonce: string;

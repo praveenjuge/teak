@@ -1,14 +1,11 @@
 /**
- * Sample answers and bodies for every `/v1` operation, made from the same
- * Effect Schemas by `Arbitrary` with a fixed seed. The native apps' tests read
- * each sample into its generated model, write it back, and expect `kept`: the
- * sample with what the model leaves out removed (keys the schema doesn't
- * declare, and nulls it reads as absent).
+ * Sample answers and bodies for every `/v1` operation, made by `Arbitrary` with
+ * a fixed seed. The native apps' tests read each into its generated model,
+ * write it back, and expect `kept`: the sample without keys the schema doesn't
+ * declare and nulls it reads as absent.
  *
- * Each query sample is a query struct as JSON (`sent`) and the query items
- * the API reads it from (`items`, as `[name, value]` pairs in order), written
- * by the endpoint's own string-tree codec. The native query structs must
- * write the same items.
+ * A query sample is a query struct as JSON (`sent`) and the ordered query items
+ * the API reads it from (`items`), which the native struct must write.
  */
 import { Arbitrary, Effect, Match, Schema, type SchemaAST } from "effect";
 import {

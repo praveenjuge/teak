@@ -9,17 +9,13 @@ import { V1TracePropagation } from "./tracePropagation";
 
 export { V1TracePropagation } from "./tracePropagation";
 
-// One trace from a click to the vault: the apps export their Effect spans
-// over OTLP, and every `/v1` call they make carries the trace on in a
-// `traceparent` header, so the backend's spans join the same trace.
-// Spans go to Teak's PostHog project through the backend's OTLP proxy
-// (`/otlp/v1/traces`), which adds the project token, so no client holds it.
+// One trace from a click to the vault: every `/v1` call carries the app's trace
+// on in `traceparent`. Spans go to PostHog through the backend's OTLP proxy,
+// which adds the project token, so no client holds it.
 //
-// What a span may carry is an allow-list: methods, statuses, routes, hosts,
-// error types and Teak's own `teak.*` keys. URLs, queries, headers and
-// anything else a library records are dropped before export, since they
-// can hold what people saved or searched for
-// (`.agents/runbooks/analytics.md`: never URLs, search text or content).
+// What a span may carry is an allow-list. URLs, queries, headers and anything
+// else a library records are dropped before export: they can hold what people
+// saved or searched for (`.agents/runbooks/analytics.md`).
 
 const KEPT_KEYS = new Set([
   "error.type",

@@ -19,10 +19,8 @@ import {
 } from "./preparedText";
 
 /**
- * Markdown as nodes the apps draw (`PreparedNode`). Raw HTML is dropped (its
- * inner text stays), and a link is only kept over http, https, mailto or a
- * relative address.
- *
+ * Markdown as nodes the apps draw. Raw HTML is dropped (its inner text stays),
+ * and a link is only kept over http, https, mailto or a relative address.
  * Highlights anchor to the text of these nodes, so what they say, and where
  * lines break between them, can't change under saved articles.
  */

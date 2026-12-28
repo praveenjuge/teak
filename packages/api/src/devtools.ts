@@ -2,13 +2,11 @@ import { Effect, Layer, Schema, Tracer } from "effect";
 import { DevTools, DevToolsClient, DevToolsSchema } from "effect/devtools";
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
 
-// Effect DevTools in `bun run dev`: every Effect span shows in the Effect
-// DevTools panel (the Effect VS Code extension, which listens on
-// ws://localhost:34437). The apps never talk to the panel themselves: the
-// local stack runs a relay (scripts/dev/local-stack/devtools.ts) that is
-// always there while dev runs and forwards to the panel only when it is
+// Effect DevTools in `bun run dev`: every span shows in the Effect VS Code
+// extension's panel. The apps talk to a relay
+// (scripts/dev/local-stack/devtools.ts) that forwards only while the panel is
 // open, so nothing queues up or logs connection errors without it.
-// `TEAK_DEVTOOLS=0 bun run dev` starts no relay, and nothing here runs.
+// `TEAK_DEVTOOLS=0 bun run dev` starts no relay.
 
 /** Where the relay takes a run's spans as NDJSON (`devToolsBatch`). */
 export const DEVTOOLS_SPANS_PATH = "/spans";
@@ -57,10 +55,9 @@ const send = (url: string, body: string) =>
 
 /**
  * Mirrors the current tracer's spans for a runtime that can't keep a socket
- * between requests (a Worker invocation): the run's span starts, events and
- * ends are kept and posted to the relay as NDJSON when the layer closes,
- * with `waitUntil` keeping the post alive past the answer. Provide the
- * tracer to mirror to this layer.
+ * between requests (a Worker invocation): they are posted to the relay as
+ * NDJSON when the layer closes, with `waitUntil` keeping the post alive past
+ * the answer.
  */
 export const devToolsBatch = (
   origin: string,

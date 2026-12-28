@@ -2,11 +2,10 @@ import { Effect, Layer, Schedule, Schema, Stream } from "effect";
 import { Rpc, RpcClient, RpcGroup, RpcSerialization } from "effect/rpc";
 import { Socket } from "effect/socket";
 
-// Live library updates: the account's vault tells every open app, over one
-// WebSocket, which cards changed the moment a write commits, so a screen
-// reads again at once instead of polling while cards process. The socket
-// speaks effect/rpc's JSON wire format; the vault answers it without
-// RpcServer so its sockets can hibernate between changes.
+// Live library updates: the account's vault tells every open app over one
+// WebSocket which cards changed, so a screen needn't poll while cards process.
+// The vault answers effect/rpc's JSON wire format without RpcServer, so its
+// sockets can hibernate.
 
 /** What the vault says after writes commit: what to read again. */
 export class LibraryChange extends Schema.Class<LibraryChange>("LibraryChange")(
