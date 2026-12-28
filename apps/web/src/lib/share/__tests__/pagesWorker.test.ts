@@ -48,10 +48,13 @@ const makeWorker = () => {
           Promise.resolve([...store.keys()].map((url) => new Request(url))),
         match: (key: Request | string) =>
           Promise.resolve(store.get(href(key))?.clone()),
-        put: (key: Request | string, response: Response) =>
-          writing.then(() => {
+        // As browsers do: the old copy goes before the new one is written.
+        put: (key: Request | string, response: Response) => {
+          store.delete(href(key));
+          return writing.then(() => {
             store.set(href(key), response);
-          }),
+          });
+        },
       });
     },
   };
@@ -159,7 +162,7 @@ it.live(
     })
 );
 
-it.live("still has the kept page while the new one is being written", () =>
+it.live("opens from the browser while the kept page is being replaced", () =>
   Effect.gen(function* () {
     const worker = makeWorker();
     yield* worker.visit();
@@ -169,11 +172,13 @@ it.live("still has the kept page while the new one is being written", () =>
       worker.post({ path: "/app/", type: KEEP_PAGE_MESSAGE })
     );
     yield* Effect.sleep("20 millis");
-    const kept = worker.stores.get(APP_PAGES_CACHE);
-    expect([...(kept?.keys() ?? [])]).toEqual([`${ORIGIN}/app`]);
+    const visit = yield* Effect.forkChild(worker.visit());
+    yield* Effect.sleep("20 millis");
     write();
     yield* Fiber.join(keeping);
-    expect((yield* worker.visit()).text).toContain("two");
+    const { text } = yield* Fiber.join(visit);
+    expect(text).toContain("two");
+    expect(text).not.toContain(SECRET);
   })
 );
 

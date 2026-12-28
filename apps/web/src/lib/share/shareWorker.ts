@@ -151,9 +151,25 @@ const trim = async (cache, limit) => {
   }
 };
 
-const keepAsset = async (cache, request, response) => {
+// A cache deletes the old copy before it writes the new one, so writes to one
+// address take turns and a visit waits for its page's (keptPage).
+const writes = new Map();
+const inTurn = (href, write) => {
+  const turn = (writes.get(href) ?? Promise.resolve()).catch(() => undefined).then(write);
+  const done = () => {
+    if (writes.get(href) === turn) writes.delete(href);
+  };
+  writes.set(href, turn);
+  turn.then(done, done);
+  return turn;
+};
+
+// A file's name changes with its content, so a kept one is never written again.
+const keepAsset = async (cache, href, response) => {
   if (!response.ok || response.type !== "basic") return;
-  await cache.put(request, response);
+  await inTurn(href, async () => {
+    if (!(await cache.match(href))) await cache.put(href, response);
+  });
   await trim(cache, ASSETS_LIMIT);
 };
 
@@ -167,7 +183,7 @@ const asset = async (request) => {
   if (response.status === 404 && request.cache !== "reload") {
     response = await fetch(request, { cache: "reload" });
   }
-  keepAsset(cache, request, response.clone()).catch(() => undefined);
+  keepAsset(cache, request.url, response.clone()).catch(() => undefined);
   return response;
 };
 
@@ -211,13 +227,16 @@ const keepPage = async (url, response, html, epoch) => {
   headers.delete("content-length");
   headers.set(KEPT_AT, String(Date.now()));
   const cache = await caches.open(PAGES);
-  if (epoch !== pagesEpoch) return;
-  await cache.put(pageKey(url), new Response(html.slice(0, token) + html.slice(end), { headers }));
+  await inTurn(pageKey(url), async () => {
+    if (epoch !== pagesEpoch) return;
+    await cache.put(pageKey(url), new Response(html.slice(0, token) + html.slice(end), { headers }));
+  });
   await trim(cache, PAGES_LIMIT);
 };
 
 // The page this browser kept, if it can open with no help from the network.
 const keptPage = async (url) => {
+  await writes.get(pageKey(url))?.catch(() => undefined);
   const page = await (await caches.open(PAGES)).match(pageKey(url));
   if (!page || !(Date.now() - Number(page.headers.get(KEPT_AT)) < PAGES_MAX_AGE)) return;
   const assets = await caches.open(ASSETS);

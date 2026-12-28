@@ -10,6 +10,7 @@ const ORIGIN = "https://teak.test";
 const startWorker = (stale = false, claimRefused = false) => {
   const listeners = new Map<string, Listener>();
   const caches = new Map<string, Map<string, Response>>();
+  const written: string[] = [];
   const cacheOf = (name: string) => {
     const entries = caches.get(name) ?? new Map<string, Response>();
     caches.set(name, entries);
@@ -23,6 +24,7 @@ const startWorker = (stale = false, claimRefused = false) => {
       delete: (request: Request | string) =>
         Promise.resolve(entries.delete(key(request))),
       put: (request: Request | string, response: Response) => {
+        written.push(new URL(key(request)).pathname);
         entries.set(key(request), response);
         return Promise.resolve();
       },
@@ -89,7 +91,7 @@ const startWorker = (stale = false, claimRefused = false) => {
     [...(caches.get("teak-app-assets-v1")?.keys() ?? [])].map(
       (url) => new URL(url).pathname
     );
-  return { claims: () => claims, fetched, kept, post, request };
+  return { claims: () => claims, fetched, kept, post, request, written };
 };
 
 const settle = () => Effect.sleep(1);
@@ -113,6 +115,21 @@ describe("the app's files in the service worker", () => {
       );
       expect(worker.fetched).toEqual(["/app/assets/index-A1.js"]);
     })
+  );
+
+  it.live(
+    "are written once, though a page and the worker both fetch them",
+    () =>
+      Effect.gen(function* () {
+        const worker = startWorker();
+        const path = "/app/assets/index-A1.js";
+        const asked = worker.request(path);
+        yield* worker.post({ type: APP_ASSETS_MESSAGE, urls: [path] });
+        yield* Effect.promise(() => Promise.resolve(asked));
+        yield* settle();
+        expect(worker.fetched).toEqual([path, path]);
+        expect(worker.written).toEqual([path]);
+      })
   );
 
   it.live(
