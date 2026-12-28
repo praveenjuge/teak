@@ -706,6 +706,7 @@ describe("sweeps", () => {
       "cleanupExpiredFolderRuleRuns",
       "cleanupExpiredUploadSessions",
       "cleanupSemanticSearchCache",
+      "retryFailedLinks",
       "sweepSavedLinks",
       "workflowDispatchWatchdog",
     ]);
@@ -719,7 +720,7 @@ describe("sweeps", () => {
       tasks: dueVaultSweeps(Date.UTC(2026, 11, 7, 0, quarter * 15)),
     })).filter(({ tasks }) => tasks.length > 0);
     expect(rounds.map(({ at }) => at / 60)).toEqual([1, 7, 13, 19]);
-    expect(rounds[0]?.tasks.length).toBe(15);
+    expect(rounds[0]?.tasks.length).toBe(16);
   });
 
   const sweepRuns = () =>

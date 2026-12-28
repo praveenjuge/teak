@@ -38,6 +38,7 @@ import { causeMessage } from "./causeMessage";
 import type { BackgroundContext } from "./context";
 import { sweepSavedLinks } from "./links/linkSweep";
 import { sweepFinishedLinkPastes } from "./links/pasteLinks";
+import { retryFailedLinks } from "./links/retryLinks";
 
 // The periodic work each vault does for its own account: a sweep
 // (src/backend/background/sweeps.ts) calls the vault with the tasks due. Each task pages through its rows a write at a
@@ -336,6 +337,7 @@ export const VAULT_SWEEPS: Record<string, VaultSweep> = {
     ),
   cleanupOldDeletedCards: cleanUpTrash,
   cleanupSemanticSearchCache: cleanUpSearchCaches,
+  retryFailedLinks: (bg) => Effect.asVoid(bg.writing(retryFailedLinks)),
   sweepOrphanedObjects,
   sweepVectorLedger,
   workflowDispatchWatchdog: watchOutbox,

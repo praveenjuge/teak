@@ -46,6 +46,8 @@ const DAILY_01 = schedule("daily-01", "0 1 * * *");
 const MONDAY_01 = schedule("monday-01", "0 1 * * 1");
 
 export const VAULT_SWEEP_SCHEDULE: Record<string, JobSchedule> = {
+  // First: its runs do the AI steps too, so the AI backfill skips those cards.
+  retryFailedLinks: EVERY_6H,
   aiMetadataBackfill: EVERY_6H,
   [BACKUP_TASK]: DAILY_01,
   cleanupAbandonedImportUploads: EVERY_6H,
