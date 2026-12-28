@@ -1,0 +1,2 @@
+[test]
+preload = ["../shared/testing/offline.ts"]

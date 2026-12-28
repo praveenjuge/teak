@@ -404,3 +404,6 @@ files = [
 ]
 excludeFiles = ["**/__tests__/**", "*.test.*", "*.e2e.ts"]
 rules = { "teak/no-promise-code" = "error" }
+
+[test]
+preload = ["./packages/shared/testing/offline.ts"]

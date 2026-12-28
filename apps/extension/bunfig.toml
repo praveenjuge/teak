@@ -4,4 +4,4 @@
 "import.meta.env.DEV" = "process.env.DEV"
 
 [test]
-preload = ["./__tests__/helpers/wxtBrowser.ts"]
+preload = ["../../packages/shared/testing/offline.ts", "./__tests__/helpers/wxtBrowser.ts"]

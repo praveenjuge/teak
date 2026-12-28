@@ -81,6 +81,14 @@ it.live(
       const open = mock((_url: string) => null);
       const browserOpen = window.open;
       window.open = open as never;
+      let intercepted: boolean | undefined;
+      // The last to hear a click, which would open the page the app leaves to
+      // the browser.
+      const instead = (event: Event) => {
+        intercepted = event.defaultPrevented;
+        event.preventDefault();
+      };
+      window.addEventListener("click", instead);
       const { container, unmount } = yield* hydrate(
         Reader({
           card: {
@@ -118,7 +126,7 @@ it.live(
           yield* act(() => {
             anchor.dispatchEvent(event);
           });
-          expect(event.defaultPrevented).toBe(
+          expect(intercepted).toBe(
             !(
               "shiftKey" in modifiers ||
               "altKey" in modifiers ||
@@ -131,6 +139,7 @@ it.live(
       }).pipe(
         Effect.ensuring(
           Effect.gen(function* () {
+            window.removeEventListener("click", instead);
             window.open = browserOpen;
             yield* unmount();
           })

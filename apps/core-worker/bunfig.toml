@@ -3,4 +3,4 @@
 ".md" = "text"
 
 [test]
-preload = ["./src/test/workersRuntime.ts", "./src/test/v1Answers.ts"]
+preload = ["../../packages/shared/testing/offline.ts", "./src/test/workersRuntime.ts", "./src/test/v1Answers.ts"]

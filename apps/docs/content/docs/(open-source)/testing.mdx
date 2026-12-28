@@ -52,6 +52,8 @@ Turbo replays a cached pass until the workspace's files change. A test that read
 
 **Never test the source text.** Don't `readFileSync` a source file and `toContain` a string; extract the logic and call it. If a regression truly can't be reached otherwise, keep at most one such assertion and name the bug.
 
+**Never reach the internet.** Each workspace's `bunfig.toml` preloads `packages/shared/testing/offline.ts`, which refuses a request to anywhere but this machine and fails the test that sent it, even if the code swallows the error. Answer the request in the test, or serve it from `localhost`. It doesn't cover processes a test starts.
+
 **Mock only boundaries you don't own:** network, AI providers, R2, Polar, email, time, and native modules. Never mock the module under test or its siblings.
 
 **Never re-implement the code in the test.** Export the function and call it (see `apps/extension/lib/restrictedUrl.ts`).

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, relative, resolve } from "node:path";
 import bunfig from "../../bunfig.toml";
 import { workspaceDirectories } from "./workspaces";
 
@@ -66,7 +66,29 @@ const dependencies = (): Dependency[] =>
       );
     });
 
+const testPreloads = (directory: string): string[] => {
+  const config = join(ROOT, directory, "bunfig.toml");
+  const { test: options } = existsSync(config)
+    ? (Bun.TOML.parse(readFileSync(config, "utf-8")) as {
+        test?: { preload?: string[] };
+      })
+    : {};
+  return (options?.preload ?? []).map((path) =>
+    relative(ROOT, resolve(ROOT, directory, path))
+  );
+};
+
 describe("repo hygiene", () => {
+  test.each([".", ...workspaces()])(
+    "unit tests in %s can't reach the internet",
+    (directory) => {
+      // First, so whatever a later preload imports finds it in place.
+      expect(testPreloads(directory)[0]).toBe(
+        "packages/shared/testing/offline.ts"
+      );
+    }
+  );
+
   test("every file bunfig.toml's lint rules name exists", () => {
     const paths = lintPaths(bunfig.lint as LintConfig);
     expect(paths.length).toBeGreaterThan(0);
