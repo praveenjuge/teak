@@ -5,7 +5,7 @@ import {
   publicApiPath,
 } from "@teak/api/contract";
 import { v1ReadsBody } from "@teak/api/httpApi";
-import { TEAK_V1_TOOLS } from "@teak/api/mcp/catalog";
+import { teakV1Tools } from "@teak/api/mcp/catalog";
 import {
   isTeakV1Tool,
   type McpToolResult,
@@ -233,13 +233,13 @@ interface ListedTool {
   readonly name: string;
 }
 
-const LISTED_TOOLS = TEAK_V1_TOOLS as unknown as readonly ListedTool[];
+const listedTools = () => teakV1Tools() as unknown as readonly ListedTool[];
 
-const CONFIRMED_TOOLS: ReadonlyMap<string, ListedTool> = new Map(
-  LISTED_TOOLS.filter(
-    (tool) => tool.inputSchema.properties?.confirm !== undefined
-  ).map((tool) => [tool.name, tool])
-);
+const asksToConfirm = (tool: ListedTool) =>
+  tool.inputSchema.properties?.confirm !== undefined;
+
+const confirmedTool = (name: string) =>
+  listedTools().find((tool) => tool.name === name && asksToConfirm(tool));
 
 const canAskToConfirm = Effect.map(
   Effect.serviceOption(McpSchema.McpRequestContext),
@@ -253,8 +253,8 @@ const listTools = Effect.map(
   canAskToConfirm,
   (askable) =>
     (askable
-      ? LISTED_TOOLS.map((tool) =>
-          CONFIRMED_TOOLS.has(tool.name)
+      ? listedTools().map((tool) =>
+          asksToConfirm(tool)
             ? {
                 ...tool,
                 description: `${tool.description ?? ""} Without \`confirm\`, Teak asks the person to confirm first.`,
@@ -267,14 +267,14 @@ const listTools = Effect.map(
               }
             : tool
         )
-      : LISTED_TOOLS) as unknown as McpSchema.Tool[]
+      : listedTools()) as unknown as McpSchema.Tool[]
 );
 
 const needsConfirmation = (
   name: string,
   input: Readonly<Record<string, unknown>>
 ) =>
-  CONFIRMED_TOOLS.has(name) &&
+  confirmedTool(name) !== undefined &&
   input.confirm !== true &&
   (name !== "teak_v1_bulk_cards" || input.operation === "delete");
 
@@ -282,7 +282,7 @@ const confirmationMessage = (
   name: string,
   input: Readonly<Record<string, unknown>>
 ) => {
-  const tool = CONFIRMED_TOOLS.get(name);
+  const tool = confirmedTool(name);
   const items = Array.isArray(input.items) ? input.items.length : 0;
   return name === "teak_v1_bulk_cards"
     ? `Move ${items} ${items === 1 ? "card" : "cards"} to Trash?`

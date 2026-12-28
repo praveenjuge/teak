@@ -14,6 +14,7 @@ import {
   parseImportedTimestamp,
 } from "@teak/shared/import/validate";
 import { MAX_TAG_NAME_LENGTH } from "@teak/shared/tags";
+import { groupedDigits } from "@teak/shared/utils/groupedDigits";
 import { sanitizeExternalUrl } from "@teak/shared/utils/safeUrl";
 import { Data, Result } from "effect";
 import type { ParsedBookmarkItem } from "./bookmarks";
@@ -229,7 +230,7 @@ export function linkItem(source: string, link: SourceLink): ParsedBookmarkItem {
   };
 }
 
-export const IMPORT_LIMIT_TEXT = MAX_IMPORT_CARDS.toLocaleString("en-US");
+export const IMPORT_LIMIT_TEXT = groupedDigits(MAX_IMPORT_CARDS);
 
 /** The file holds more items than one import takes. */
 export class ImportLimitExceeded extends Data.TaggedError(

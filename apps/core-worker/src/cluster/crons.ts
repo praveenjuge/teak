@@ -24,19 +24,20 @@ export class ClusterCronEnv extends Context.Service<
 /** Expired idempotency keys, deleted at :45 every hour. */
 const IDEMPOTENCY_CLEANUP = "idempotency-cleanup";
 
-const idempotencyCleanup = ClusterCron.make({
-  name: IDEMPOTENCY_CLEANUP,
-  cron: cronOf("45 * * * *"),
-  execute: cleanUpIdempotencyKeys().pipe(
-    Effect.tap((deleted) =>
-      Effect.log("[cluster] idempotency keys cleaned up").pipe(
-        Effect.annotateLogs({ deleted })
-      )
+const idempotencyCleanup = () =>
+  ClusterCron.make({
+    name: IDEMPOTENCY_CLEANUP,
+    cron: cronOf("45 * * * *"),
+    execute: cleanUpIdempotencyKeys().pipe(
+      Effect.tap((deleted) =>
+        Effect.log("[cluster] idempotency keys cleaned up").pipe(
+          Effect.annotateLogs({ deleted })
+        )
+      ),
+      Effect.asVoid,
+      Effect.withSpan(`cron ${IDEMPOTENCY_CLEANUP}`)
     ),
-    Effect.asVoid,
-    Effect.withSpan(`cron ${IDEMPOTENCY_CLEANUP}`)
-  ),
-});
+  });
 
 const clusterCronOf = (job: CronJob) =>
   ClusterCron.make({
@@ -64,7 +65,9 @@ export const CLUSTER_CRONS: readonly string[] = [
   ...CRON_JOBS.map((job) => job.name),
 ];
 
-export const clusterCronsLayer = Layer.mergeAll(
-  idempotencyCleanup,
-  ...CRON_JOBS.map(clusterCronOf)
-);
+/**
+ * Built when the cluster starts: reading a schedule loads the time zone
+ * rules, about 10 ms that every Worker start would pay.
+ */
+export const clusterCronsLayer = () =>
+  Layer.mergeAll(idempotencyCleanup(), ...CRON_JOBS.map(clusterCronOf));

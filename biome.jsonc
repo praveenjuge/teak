@@ -78,6 +78,7 @@
   "javascript": {
     "globals": [
       "Bun",
+      "TEAK_DEPLOYED",
       "chrome",
       "defineBackground",
       "defineContentScript",

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { TEAK_V1_TOOLS } from "@teak/api/mcp/catalog";
+import { teakV1Tools } from "@teak/api/mcp/catalog";
 
 const root = join(import.meta.dir, "../..");
 const plugin = join(root, "plugins/teak");
@@ -17,7 +17,7 @@ const pluginTexts = () => {
 
 describe("Claude plugin (plugins/teak)", () => {
   test("names only tools the MCP server has", () => {
-    const tools = new Set<string>(TEAK_V1_TOOLS.map((tool) => tool.name));
+    const tools = new Set<string>(teakV1Tools().map((tool) => tool.name));
     for (const { file, text } of pluginTexts()) {
       for (const [name] of text.matchAll(/teak_v1_[a-z_]+/gu)) {
         expect({ file, name, known: tools.has(name) }).toEqual({
@@ -41,7 +41,9 @@ describe("Claude plugin (plugins/teak)", () => {
       )
     );
     expect([...named].sort()).toEqual(
-      TEAK_V1_TOOLS.map((tool) => tool.name).sort()
+      teakV1Tools()
+        .map((tool) => tool.name)
+        .sort()
     );
   });
 

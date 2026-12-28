@@ -1,3 +1,4 @@
+/// <reference path="../startup/deployed.d.ts" />
 import { devToolsBatch } from "@teak/api/devtools";
 import { Effect, Layer } from "effect";
 import { configProviderLayer, TeakConfig } from "./config";
@@ -43,7 +44,7 @@ const devToolsTracer = (
     "TEAK_DEVTOOLS_URL" in env && typeof env.TEAK_DEVTOOLS_URL === "string"
       ? env.TEAK_DEVTOOLS_URL
       : undefined;
-  if (relay && waitUntil) {
+  if (typeof TEAK_DEPLOYED === "undefined" && relay && waitUntil) {
     return Layer.merge(
       devToolsBatch(relay, waitUntil).pipe(
         Layer.provide(tracerLayer(undefined, 1))

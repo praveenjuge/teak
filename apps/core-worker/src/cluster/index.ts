@@ -33,7 +33,7 @@ export type ClusterEnv = Env &
 const ENTITIES = [AiBackfillLane] as const;
 
 export const clusterLayer = (env: ClusterEnv) =>
-  Layer.mergeAll(clusterCronsLayer, aiBackfillLayer).pipe(
+  Layer.mergeAll(clusterCronsLayer(), aiBackfillLayer).pipe(
     Layer.provide(Layer.succeed(ClusterWorkerEnv, env)),
     Layer.provide(Layer.succeed(ClusterCronEnv, env)),
     Layer.provideMerge(

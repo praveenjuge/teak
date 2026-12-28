@@ -971,10 +971,22 @@ export const toolInputSchema = (schema: Schema.Top): JsonObject => {
   return { ...generated, required: generated.required ?? [] };
 };
 
-export const TEAK_V1_TOOLS = TEAK_TOOLS.map((entry) => ({
-  name: entry.name,
-  description: entry.description,
-  ...(entry.view ? { _meta: TEAK_APP_TOOL_META } : {}),
-  annotations: { title: entry.title, ...entry.annotations },
-  inputSchema: toolInputSchema(entry.schema),
-}));
+const listTools = () =>
+  TEAK_TOOLS.map((entry) => ({
+    name: entry.name,
+    description: entry.description,
+    ...(entry.view ? { _meta: TEAK_APP_TOOL_META } : {}),
+    annotations: { title: entry.title, ...entry.annotations },
+    inputSchema: toolInputSchema(entry.schema),
+  }));
+
+let listedTools: ReturnType<typeof listTools> | undefined;
+
+/**
+ * Every tool as `tools/list` sends it. Worked out on the first call: writing
+ * the JSON Schemas would slow the start of every Worker, MCP or not.
+ */
+export const teakV1Tools = () => {
+  listedTools ??= listTools();
+  return listedTools;
+};

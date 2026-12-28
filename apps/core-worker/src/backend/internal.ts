@@ -256,6 +256,8 @@ export const internalRoutes = () =>
         })
       ),
 
-      ...prefixed("/dev", devSeedRoutes()),
+      ...(typeof TEAK_DEPLOYED === "undefined"
+        ? prefixed("/dev", devSeedRoutes())
+        : []),
     ])
   );

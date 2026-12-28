@@ -60,10 +60,16 @@ export interface OrderedCard extends SavedCard {
   urlHost?: string;
 }
 
-const collator = new Intl.Collator("en", {
-  numeric: true,
-  sensitivity: "base",
-});
+/** Made on the first name comparison, so it doesn't slow every start. */
+let collator: Intl.Collator | undefined;
+
+const compareNames = (left: string, right: string): number => {
+  collator ??= new Intl.Collator("en", {
+    numeric: true,
+    sensitivity: "base",
+  });
+  return collator.compare(left, right);
+};
 
 /** Newest saved first, then ID: every order's last word, so pages never shuffle. */
 const newestFirst = (left: OrderedCard, right: OrderedCard): number =>
@@ -95,10 +101,10 @@ export const compareCardsByOrder = (
 ): number => {
   let order = 0;
   if (sort === "title") {
-    order = collator.compare(left.title.trim(), right.title.trim());
+    order = compareNames(left.title.trim(), right.title.trim());
   } else if (sort === "site") {
     if (left.urlHost && right.urlHost) {
-      order = collator.compare(left.urlHost, right.urlHost);
+      order = compareNames(left.urlHost, right.urlHost);
     } else if (left.urlHost || right.urlHost) {
       order = left.urlHost ? -1 : 1;
     }

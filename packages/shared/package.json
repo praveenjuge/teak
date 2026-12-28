@@ -1,6 +1,7 @@
 {
   "name": "@teak/shared",
   "private": true,
+  "sideEffects": false,
   "type": "module",
   "exports": {
     ".": "./index.ts",

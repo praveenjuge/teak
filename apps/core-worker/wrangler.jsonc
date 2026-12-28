@@ -8,6 +8,9 @@
   // parses less before it answers. Wrangler keeps function names, so stack
   // traces and Effect spans still read.
   "minify": true,
+  // Local-only code asks for this (src/startup/deployed.d.ts), so the upload
+  // leaves out the dev seed packs and the Effect DevTools mirror.
+  "define": { "TEAK_DEPLOYED": "true" },
   "rules": [
     { "type": "Text", "globs": ["**/*.sql", "**/*.md"], "fallthrough": true }
   ],

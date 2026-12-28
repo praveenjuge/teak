@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { PublicApiOperationCall } from "@teak/api/contract";
-import { TEAK_V1_TOOLS } from "@teak/api/mcp/catalog";
+import { teakV1Tools } from "@teak/api/mcp/catalog";
 import { it } from "@teak/effect-test";
 import { Effect, Result } from "effect";
 import {
@@ -62,7 +62,7 @@ describe("webmcp tools from the MCP catalog", () => {
           ...WEBMCP_TOOL_NAMES,
         ]);
         for (const name of WEBMCP_CATALOG_TOOL_NAMES) {
-          const catalog = TEAK_V1_TOOLS.find((entry) => entry.name === name);
+          const catalog = teakV1Tools().find((entry) => entry.name === name);
           const tool = registered.find((entry) => entry.name === name);
           expect(tool?.title).toBe(catalog?.annotations.title);
           expect(tool?.description).toBe(catalog?.description);

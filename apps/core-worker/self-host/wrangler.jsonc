@@ -22,6 +22,9 @@
   "compatibility_date": "2026-08-01",
   "compatibility_flags": ["nodejs_compat"],
   "minify": true,
+  "define": {
+    "TEAK_DEPLOYED": "true"
+  },
   "rules": [
     {
       "type": "Text",

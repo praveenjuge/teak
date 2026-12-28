@@ -1,6 +1,7 @@
 {
   "name": "@teak/api",
   "private": true,
+  "sideEffects": false,
   "type": "module",
   "exports": {
     "./openapi.json": "./openapi.json",

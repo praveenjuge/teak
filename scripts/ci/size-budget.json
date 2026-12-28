@@ -2,5 +2,6 @@
   "webJs": 415744,
   "webCss": 23552,
   "font": 148480,
-  "backend": 1159168
+  "backend": 1159168,
+  "backendStartupMs": 300
 }

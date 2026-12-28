@@ -86,12 +86,18 @@ export const toIsoDate = (
   return Number.isNaN(date.getTime()) ? undefined : date.toISOString();
 };
 
-const BYLINE_DATE_FORMAT = new Intl.DateTimeFormat("en-US", {
-  month: "long",
-  day: "numeric",
-  year: "numeric",
-  timeZone: "UTC",
-});
+/** Made on the first byline, so it doesn't slow the Worker's start. */
+let bylineDateFormat: Intl.DateTimeFormat | undefined;
+
+const bylineDate = (date: Date): string => {
+  bylineDateFormat ??= new Intl.DateTimeFormat("en-US", {
+    month: "long",
+    day: "numeric",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+  return bylineDateFormat.format(date);
+};
 
 export const formatSocialByline = ({
   authorName,
@@ -113,9 +119,7 @@ export const formatSocialByline = ({
   }
   const date = publishedAt ? new Date(publishedAt) : undefined;
   const dateLabel =
-    date && !Number.isNaN(date.getTime())
-      ? BYLINE_DATE_FORMAT.format(date)
-      : undefined;
+    date && !Number.isNaN(date.getTime()) ? bylineDate(date) : undefined;
   if (!(author || dateLabel)) {
     return;
   }

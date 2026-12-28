@@ -12,7 +12,7 @@ import {
 } from "@teak/api/contract";
 import {
   TEAK_TOOLS,
-  TEAK_V1_TOOLS,
+  teakV1Tools,
   toolInputSchema,
 } from "@teak/api/mcp/catalog";
 import { runTeakV1Tool } from "@teak/api/mcp/tools";
@@ -365,7 +365,9 @@ describe("public surface parity", () => {
       []
     );
     expect(
-      TEAK_V1_TOOLS.map((tool) => tool.name).filter((name) => setter.test(name))
+      teakV1Tools()
+        .map((tool) => tool.name)
+        .filter((name) => setter.test(name))
     ).toEqual([]);
     expect(sdkMembers().filter((member) => setter.test(member))).toEqual([]);
     expect(commandPaths(program).filter((name) => setter.test(name))).toEqual(
@@ -389,7 +391,7 @@ describe("public surface parity", () => {
 
   test("the card list filters match on the API, MCP, SDK and CLI", () => {
     const params = Object.keys(CARD_LIST_PARAMS) as CardListParam[];
-    const mcpList = TEAK_V1_TOOLS.find(
+    const mcpList = teakV1Tools().find(
       (tool) => tool.name === "teak_v1_list_cards"
     );
     if (!mcpList) {

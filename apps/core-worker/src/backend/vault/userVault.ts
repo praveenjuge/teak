@@ -343,18 +343,18 @@ export class UserVault extends DurableObject<Env> {
     return this.run(
       Effect.gen({ self: this }, function* () {
         const env = yield* VaultEnv;
-        if (!isLocalDevWorker(env)) {
-          return yield* Effect.die(
-            new Error("Dev seeding runs only on a local stack")
+        if (typeof TEAK_DEPLOYED === "undefined" && isLocalDevWorker(env)) {
+          return yield* vault.asOwner(
+            teakUserId,
+            Effect.flatMap(vault.background(teakUserId), (bg) =>
+              devSeed(bg, input).pipe(
+                Effect.catch((error) => Effect.die(thrownBy(Cause.fail(error))))
+              )
+            )
           );
         }
-        return yield* vault.asOwner(
-          teakUserId,
-          Effect.flatMap(vault.background(teakUserId), (bg) =>
-            devSeed(bg, input).pipe(
-              Effect.catch((error) => Effect.die(thrownBy(Cause.fail(error))))
-            )
-          )
+        return yield* Effect.die(
+          new Error("Dev seeding runs only on a local stack")
         );
       })
     );

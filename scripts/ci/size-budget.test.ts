@@ -8,8 +8,10 @@ import {
   lowered,
   overBudget,
   rows,
+  slowStart,
   uprightLatinFonts,
   wranglerGzipBytes,
+  wranglerStartupMs,
 } from "./size-budget.ts";
 
 const BUILT = {
@@ -74,8 +76,38 @@ describe("wranglerGzipBytes", () => {
   });
 });
 
+describe("the Worker's start", () => {
+  test("reads the active time of wrangler's startup profile", () => {
+    expect(
+      Result.getOrThrow(
+        wranglerStartupMs(
+          "│   Sampled time: 275.5 ms\n│   Active: 165.5 ms (including 13.6 ms garbage collection)\n│   Idle: 110.0 ms\n"
+        )
+      )
+    ).toBe(165.5);
+  });
+
+  test("throws when wrangler changes its output", () => {
+    expect(() =>
+      Result.getOrThrow(wranglerStartupMs("Startup phase analysed"))
+    ).toThrow("no Active line");
+  });
+
+  test("fails only a start over its limit", () => {
+    expect(slowStart(300, 300)).toBeUndefined();
+    expect(slowStart(301, undefined)).toBeUndefined();
+    expect(slowStart(512.4, 300)).toContain("512 ms to start, limit 300 ms");
+  });
+});
+
 describe("the budget", () => {
-  const budget = { webJs: 100_000, webCss: 10_000, font: 50_000, backend: 1 };
+  const budget = {
+    webJs: 100_000,
+    webCss: 10_000,
+    font: 50_000,
+    backend: 1,
+    backendStartupMs: 300,
+  };
 
   test("fails only what grew past its limit", () => {
     const all = rows({ webJs: 100_001, webCss: 10_000 }, budget);
@@ -97,6 +129,7 @@ describe("the budget", () => {
       webCss: 10_000,
       font: 11_264,
       backend: 1,
+      backendStartupMs: 300,
     });
   });
 });

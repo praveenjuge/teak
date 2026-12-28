@@ -8,6 +8,7 @@ import {
   QUOTE_TOO_LONG_MESSAGE,
 } from "@teak/shared/highlights/constants";
 import { RECENT_TAG_LIMIT, TAG_OPERATION_COUNT_LIMIT } from "@teak/shared/tags";
+import { groupedDigits } from "@teak/shared/utils/groupedDigits";
 import { Schema } from "effect";
 import { intersect, isProcessing } from "../schema";
 
@@ -161,7 +162,7 @@ const offset = (description: string) =>
 
 export const HighlightCreateRequest = Schema.Struct({
   quote: Schema.String.annotate({
-    description: `Text from the card's article, at most ${MAX_HIGHLIGHT_QUOTE_CHARS.toLocaleString("en")} characters. Whitespace, curly quotes, dash styles and case don't need to match.`,
+    description: `Text from the card's article, at most ${groupedDigits(MAX_HIGHLIGHT_QUOTE_CHARS)} characters. Whitespace, curly quotes, dash styles and case don't need to match.`,
   })
     .check(
       Schema.makeFilter((quote) =>
@@ -178,7 +179,7 @@ export const HighlightCreateRequest = Schema.Struct({
     }),
   note: optionalText(
     "note",
-    `At most ${MAX_HIGHLIGHT_NOTE_CHARS.toLocaleString("en")} characters.`,
+    `At most ${groupedDigits(MAX_HIGHLIGHT_NOTE_CHARS)} characters.`,
     noteLength
   ),
   prefix: optionalText(
@@ -217,7 +218,7 @@ export const HighlightCreateRequest = Schema.Struct({
 export const HighlightUpdateRequest = Schema.Struct({
   note: Schema.NullOr(Schema.String)
     .annotate({
-      description: `The new note, at most ${MAX_HIGHLIGHT_NOTE_CHARS.toLocaleString("en")} characters, or null to clear it.`,
+      description: `The new note, at most ${groupedDigits(MAX_HIGHLIGHT_NOTE_CHARS)} characters, or null to clear it.`,
     })
     .check(
       Schema.makeFilter((note) =>

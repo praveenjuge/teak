@@ -63,17 +63,17 @@ const Segmenter = (
   globalThis.Intl as unknown as { Segmenter?: WordSegmenterConstructor }
 ).Segmenter;
 
-const segmenter = Segmenter
-  ? new Segmenter(undefined, { granularity: "word" })
-  : null;
+/** Made on the first count: loading the word rules would slow every start. */
+let segmenter: WordSegmenter | undefined;
 
 export const countWords = (text: string): number => {
   if (!text.trim()) {
     return 0;
   }
-  if (!segmenter) {
+  if (!Segmenter) {
     return text.split(/\s+/u).filter(Boolean).length;
   }
+  segmenter ??= new Segmenter(undefined, { granularity: "word" });
   let count = 0;
   for (const segment of segmenter.segment(text)) {
     if (segment.isWordLike) {

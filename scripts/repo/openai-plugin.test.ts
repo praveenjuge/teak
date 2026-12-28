@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { TEAK_V1_TOOLS } from "@teak/api/mcp/catalog";
+import { teakV1Tools } from "@teak/api/mcp/catalog";
 import plugin from "../../plugins/teak/.claude-plugin/plugin.json";
 import { openAIPluginZip } from "./openai-plugin";
 
@@ -33,7 +33,7 @@ test("the directory review exercises real Teak tools within listing limits", () 
   const cases = manifest.extensions["com.openai"].review.test_cases;
   expect(cases.positive).toHaveLength(5);
   expect(cases.negative).toHaveLength(3);
-  const tools = new Set(TEAK_V1_TOOLS.map((tool) => tool.name));
+  const tools = new Set(teakV1Tools().map((tool) => tool.name));
   for (const item of cases.positive) {
     for (const name of item.tools_triggered.split(", ")) {
       expect(tools.has(name)).toBe(true);

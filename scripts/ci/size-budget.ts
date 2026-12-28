@@ -18,6 +18,9 @@
  *   covers "A"). Italic faces and other scripts load only when a page uses them.
  * - backend: the gzip upload size `wrangler deploy --dry-run` reports for
  *   apps/core-worker, the number Cloudflare's Worker size limit counts.
+ * - backendStartupMs: the CPU time apps/core-worker takes to load, from
+ *   `wrangler check startup`: the best of a few runs. Every cold start pays it.
+ *   Machines differ, so the limit has plenty of room and `--update` leaves it.
  */
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
@@ -58,6 +61,7 @@ const Budget = Schema.Struct({
   webCss: Schema.Number,
   font: Schema.Number,
   backend: Schema.Number,
+  backendStartupMs: Schema.Number,
 });
 export type Budget = typeof Budget.Type;
 
@@ -144,6 +148,31 @@ export const wranglerGzipBytes = (
       new ScriptFailure({ message: "wrangler printed no Total Upload line." })
   ).pipe(Result.map(([, kib]) => Math.round(Number(kib) * 1024)));
 
+const STARTUP_RUNS = 3;
+
+/** The milliseconds from wrangler's "Active: … ms" startup profile line. */
+export const wranglerStartupMs = (
+  output: string
+): Result.Result<number, ScriptFailure> =>
+  Result.fromNullishOr(
+    /Active:\s*([\d.]+)\s*ms/u.exec(output),
+    () => new ScriptFailure({ message: "wrangler printed no Active line." })
+  ).pipe(Result.map(([, ms]) => Number(ms)));
+
+/** What to say when the start takes longer than its limit, if it does. */
+export const slowStart = (
+  ms: number,
+  limit: number | undefined
+): string | undefined =>
+  limit !== undefined && ms > limit
+    ? [
+        "",
+        `The backend Worker takes ${ms.toFixed(0)} ms to start, limit ${limit} ms. Every cold start pays this.`,
+        "Find what grew: cd apps/core-worker && bunx wrangler check startup --args=--containers-rollout=none",
+        "Then make it on first use instead of while the module loads.",
+      ].join("\n")
+    : undefined;
+
 const measureWeb = Effect.fn("sizeBudget.web")(function* (root: string) {
   const fs = yield* FileSystem.FileSystem;
   const output = join(root, WEB_OUTPUT);
@@ -229,6 +258,37 @@ const measureBackend = Effect.fn("sizeBudget.backend")(function* (
   return { sizes: { backend } };
 }, Effect.scoped);
 
+const measureStartup = Effect.fn("sizeBudget.startup")(function* (
+  root: string
+) {
+  const fs = yield* FileSystem.FileSystem;
+  const outdir = yield* fs.makeTempDirectoryScoped({
+    prefix: "teak-startup-budget-",
+  });
+  let best = Number.POSITIVE_INFINITY;
+  // One at a time: runs side by side would slow each other down.
+  for (let run = 0; run < STARTUP_RUNS; run += 1) {
+    const stdout = yield* exec(
+      [
+        "bun",
+        "x",
+        "wrangler",
+        "check",
+        "startup",
+        "--args=--containers-rollout=none",
+        "--outfile",
+        join(outdir, "startup.cpuprofile"),
+      ],
+      {
+        cwd: join(root, CORE_WORKER),
+        env: { WRANGLER_SEND_METRICS: "false" },
+      }
+    );
+    best = Math.min(best, yield* Effect.fromResult(wranglerStartupMs(stdout)));
+  }
+  return best;
+}, Effect.scoped);
+
 export interface Row {
   readonly limit: number | undefined;
   readonly metric: Metric;
@@ -260,7 +320,7 @@ export const limitFor = (size: number): number =>
  * metrics this run didn't measure keep their limit.
  */
 export const lowered = (budget: Budget | undefined, sizes: Sizes): Budget => {
-  const next = { ...(budget ?? {}) } as Record<Metric, number>;
+  const next = { ...(budget ?? {}) } as Record<keyof Budget, number>;
   for (const metric of METRICS) {
     const size = sizes[metric];
     if (size === undefined) {
@@ -328,6 +388,7 @@ export const main = Effect.fn("sizeBudget")(function* (
   if (wantBackend) {
     Object.assign(sizes, (yield* measureBackend(root)).sizes);
   }
+  const startupMs = wantBackend ? yield* measureStartup(root) : undefined;
 
   const budget = yield* readBudget(root).pipe(
     Effect.catchTag("PlatformError", () => Effect.succeed(undefined))
@@ -335,6 +396,11 @@ export const main = Effect.fn("sizeBudget")(function* (
   const all = rows(sizes, budget);
   yield* Console.log(`\n${table(all)}`);
   yield* summary(markdown(all));
+  if (startupMs !== undefined) {
+    const line = `Backend Worker start: ${startupMs.toFixed(0)} ms, limit ${budget?.backendStartupMs ?? "-"} ms`;
+    yield* Console.log(line);
+    yield* summary(`${line}\n`);
+  }
 
   if (args.includes("--update")) {
     const next = lowered(budget, sizes);
@@ -361,6 +427,13 @@ export const main = Effect.fn("sizeBudget")(function* (
         `raise that limit in ${BUDGET_PATH} and say why in the commit.`,
       ].join("\n"),
     });
+  }
+  const slow =
+    startupMs === undefined
+      ? undefined
+      : slowStart(startupMs, budget?.backendStartupMs);
+  if (slow) {
+    return yield* new ScriptFailure({ message: slow });
   }
   const wins = lockable(all);
   if (wins.length > 0) {
