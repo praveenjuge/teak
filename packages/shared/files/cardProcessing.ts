@@ -23,13 +23,6 @@ export const CARD_RUN_STAGES = [
 ] as const satisfies readonly ProcessingStageKey[];
 export type CardRunStage = (typeof CARD_RUN_STAGES)[number];
 
-export const AI_PIPELINE_STAGES = [
-  "classify",
-  "categorize",
-  "metadata",
-  "renderables",
-] as const satisfies readonly ProcessingStageKey[];
-
 export const PROCESSING_STAGE_STATUSES = [
   "pending",
   "in_progress",

@@ -579,8 +579,6 @@ export const FILE_FORMATS = [
   }),
 ] as const satisfies readonly FileFormatDefinition[];
 
-export type FileFormatId = (typeof FILE_FORMATS)[number]["id"];
-
 export const FILE_VALIDATION_MESSAGES = {
   INVALID_FILE_SIZE: "fileSize must be a positive number",
   MIME_MISMATCH: "File extension does not match the provided MIME type",

@@ -14,7 +14,8 @@ public struct TextCardInput: Hashable, Sendable {
     }
 }
 
-/// Port of `resolveTextCardInput` (`packages/shared/utils/linkDetection.ts`).
+/// Finds the link in typed text, as `extractUrlFromContent`
+/// (`packages/shared/utils/linkDetection.ts`) does.
 public enum LinkDetection {
     private static let entities = ["amp": "&", "lt": "<", "gt": ">"]
 

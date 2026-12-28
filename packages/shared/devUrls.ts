@@ -1,10 +1,7 @@
 export const DEFAULT_TEAK_DEV_APP_URL = "http://localhost:3000";
-export const DEFAULT_TEAK_DEV_DOCS_URL = "http://localhost:3001";
-
 export interface DevUrlEnv {
   TEAK_DEV_API_URL?: unknown;
   TEAK_DEV_APP_URL?: unknown;
-  TEAK_DEV_DOCS_URL?: unknown;
   [key: string]: unknown;
 }
 
@@ -57,10 +54,3 @@ export const resolveTeakDevApiUrl = (
         keepPath: true,
       })
     : undefined;
-
-export const resolveTeakDevDocsUrl = (env: DevUrlEnv = {}): string =>
-  resolveDevUrl(
-    env.TEAK_DEV_DOCS_URL,
-    DEFAULT_TEAK_DEV_DOCS_URL,
-    "TEAK_DEV_DOCS_URL"
-  );

@@ -213,12 +213,6 @@ export const checkImportHighlights = (
   return Result.succeed(highlights.length ? highlights : undefined);
 };
 
-/** `checkImportHighlights` for code that isn't an Effect: throws the refusal. */
-export const importHighlights = (
-  raw: unknown
-): ImportHighlightInput[] | undefined =>
-  Result.getOrThrow(checkImportHighlights(raw));
-
 function importTitle(raw: unknown): string | undefined {
   if (typeof raw !== "string") {
     return;

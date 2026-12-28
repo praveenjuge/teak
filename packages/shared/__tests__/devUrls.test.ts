@@ -1,21 +1,15 @@
 import { describe, expect, test } from "bun:test";
 import {
   DEFAULT_TEAK_DEV_APP_URL,
-  DEFAULT_TEAK_DEV_DOCS_URL,
   resolveTeakDevApiUrl,
   resolveTeakDevAppUrl,
-  resolveTeakDevDocsUrl,
 } from "../devUrls";
-import {
-  isLocalDevelopmentHostname,
-  isLocalDevelopmentUrl,
-} from "../localHosts";
+import { isLocalDevelopmentHostname } from "../localHosts";
 
 describe("dev URL config", () => {
   test("uses the canonical Teak local defaults", () => {
     expect(resolveTeakDevAppUrl()).toBe(DEFAULT_TEAK_DEV_APP_URL);
     expect(resolveTeakDevApiUrl()).toBeUndefined();
-    expect(resolveTeakDevDocsUrl()).toBe(DEFAULT_TEAK_DEV_DOCS_URL);
   });
 
   test("normalizes overridden environment URLs", () => {
@@ -36,7 +30,5 @@ describe("dev URL config", () => {
     expect(isLocalDevelopmentHostname("127.0.0.1")).toBe(true);
     expect(isLocalDevelopmentHostname("app.teak.localhost")).toBe(true);
     expect(isLocalDevelopmentHostname("app.teakvault.com")).toBe(false);
-    expect(isLocalDevelopmentUrl("http://localhost:3000")).toBe(true);
-    expect(isLocalDevelopmentUrl("https://app.teakvault.com")).toBe(false);
   });
 });

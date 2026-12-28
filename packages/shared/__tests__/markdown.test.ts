@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
+import { Result } from "effect";
 import {
-  decodeMarkdownUtf8,
+  checkMarkdownUtf8,
   isMarkdownFileName,
   MARKDOWN_CONTENT_MAX_BYTES,
   markdownContentByteLength,
@@ -39,7 +40,9 @@ describe("Markdown text-card contract", () => {
       "<span>HTML-like text</span>  ",
     ].join("");
     expect(validateMarkdownContent(source)).toBe(source);
-    expect(decodeMarkdownUtf8(new TextEncoder().encode(source))).toBe(source);
+    expect(
+      Result.getOrThrow(checkMarkdownUtf8(new TextEncoder().encode(source)))
+    ).toBe(source);
   });
 
   test("enforces the exact UTF-8 byte boundary for multibyte content", () => {
@@ -52,8 +55,7 @@ describe("Markdown text-card contract", () => {
   });
 
   test("strictly rejects invalid UTF-8 without replacement decoding", () => {
-    expect(() => decodeMarkdownUtf8(new Uint8Array([0xc3, 0x28]))).toThrow(
-      "valid UTF-8"
-    );
+    const refused = checkMarkdownUtf8(new Uint8Array([0xc3, 0x28]));
+    expect(() => Result.getOrThrow(refused)).toThrow("valid UTF-8");
   });
 });

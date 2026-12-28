@@ -1,10 +1,7 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import {
-  DEFAULT_TEAK_DEV_APP_URL,
-  DEFAULT_TEAK_DEV_DOCS_URL,
-} from "@teak/shared/devUrls";
+import { DEFAULT_TEAK_DEV_APP_URL } from "@teak/shared/devUrls";
 import { MAIN_PORTS, MAIN_SITE_URL } from "../dev/worktree-env.ts";
 
 const ROOT = join(import.meta.dir, "../..");
@@ -17,7 +14,6 @@ const read = (file: string): string => readFileSync(join(ROOT, file), "utf8");
 
 test("the shared development defaults match the facts file", () => {
   expect(DEFAULT_TEAK_DEV_APP_URL).toBe(MAIN_SITE_URL);
-  expect(DEFAULT_TEAK_DEV_DOCS_URL).toBe(`http://localhost:${MAIN_PORTS.docs}`);
 });
 
 test("the docs site and extension default to the main checkout's ports", () => {

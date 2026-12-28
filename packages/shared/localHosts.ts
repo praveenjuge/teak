@@ -6,10 +6,3 @@ export const isLocalDevelopmentHostname = (hostname: string): boolean => {
     normalizedHostname.endsWith(".localhost")
   );
 };
-
-export const isLocalDevelopmentUrl = (value: string): boolean => {
-  if (!URL.canParse(value)) {
-    return false;
-  }
-  return isLocalDevelopmentHostname(new URL(value).hostname);
-};

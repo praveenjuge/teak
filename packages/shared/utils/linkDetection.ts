@@ -4,12 +4,6 @@ export interface LinkExtractionResult {
   url?: string;
 }
 
-export interface TextCardResolution {
-  content: string;
-  type: "text" | "link";
-  url?: string;
-}
-
 const URL_ONLY_PATTERN = /^https?:\/\/[^\s]+$/;
 const URL_INLINE_PATTERN = /(https?:\/\/[^\s]+)/;
 
@@ -86,37 +80,4 @@ export function extractUrlFromContent(content: string): LinkExtractionResult {
   }
 
   return { cleanedContent: trimmedContent };
-}
-
-export function resolveTextCardInput(args: {
-  content: string;
-  url?: string | null;
-}): TextCardResolution {
-  const { content, url } = args;
-  const trimmedUrl = url?.trim();
-
-  if (trimmedUrl) {
-    const extracted = extractUrlFromContent(trimmedUrl);
-    if (extracted.url) {
-      return {
-        type: "link",
-        url: extracted.url,
-        content,
-      };
-    }
-  }
-
-  const extractedFromContent = extractUrlFromContent(content);
-  if (extractedFromContent.url) {
-    return {
-      type: "link",
-      url: extractedFromContent.url,
-      content: extractedFromContent.cleanedContent,
-    };
-  }
-
-  return {
-    type: "text",
-    content,
-  };
 }

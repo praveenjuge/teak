@@ -1,5 +1,4 @@
 import { cardLinkTokensToText } from "../cardLinks";
-import { tagKey } from "../tags";
 
 export const CARD_SEARCH_TEXT_FIELDS = [
   "content",
@@ -57,10 +56,3 @@ export const buildCardSearchText = (
     )
     .join("\n");
 };
-
-export const buildCardSearchTags = (card: TaggedCard): string[] =>
-  Array.from(
-    new Set(
-      [...(card.tags ?? []), ...(card.aiTags ?? [])].map(tagKey).filter(Boolean)
-    )
-  ).sort();

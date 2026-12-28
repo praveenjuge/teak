@@ -1,71 +1,6 @@
 const ATTRIBUTE_STRING_LIMIT = 256;
 const ATTRIBUTE_KEY_LIMIT = 64;
 
-export const TELEMETRY_ENVIRONMENTS = [
-  "production",
-  "preview",
-  "development",
-  "test",
-] as const;
-
-export type TelemetryEnvironment = (typeof TELEMETRY_ENVIRONMENTS)[number];
-
-export const TELEMETRY_SURFACES = ["web", "mobile", "backend"] as const;
-
-export type TelemetrySurface = (typeof TELEMETRY_SURFACES)[number];
-
-export const TELEMETRY_OPERATIONS = {
-  auth: "auth",
-  billing: "billing",
-  cardCreate: "teak.card.create",
-  export: "export",
-  genAiGenerate: "gen_ai.generate",
-  import: "import",
-  storageRender: "storage.render",
-  storageUpload: "storage.upload",
-  workflow: "teak.workflow",
-  workflowStep: "teak.workflow.step",
-} as const;
-
-export type TelemetryOperation =
-  (typeof TELEMETRY_OPERATIONS)[keyof typeof TELEMETRY_OPERATIONS];
-
-export const TELEMETRY_STAGES = [
-  "creation",
-  "upload",
-  "classification",
-  "link_metadata",
-  "categorization",
-  "ai_metadata",
-  "transcript",
-  "palette",
-  "renderables",
-  "persistence",
-  "retry",
-  "completion",
-  "auth_bootstrap",
-  "sign_in",
-  "session_refresh",
-  "checkout",
-  "portal",
-  "import",
-  "export",
-  "cron",
-] as const;
-
-export type TelemetryStage = (typeof TELEMETRY_STAGES)[number];
-
-export const TELEMETRY_OUTCOMES = [
-  "attempt",
-  "success",
-  "failure",
-  "cancelled",
-  "skipped",
-  "retry",
-] as const;
-
-export type TelemetryOutcome = (typeof TELEMETRY_OUTCOMES)[number];
-
 export const TELEMETRY_ERROR_CLASSES = [
   "AbortError",
   "AuthError",
@@ -89,41 +24,6 @@ export type TelemetryAttributeValue =
   | undefined;
 
 export type TelemetryAttributes = Record<string, TelemetryAttributeValue>;
-
-export interface EnvironmentInput {
-  explicit?: string;
-  nodeEnvironment?: string;
-  vercelEnvironment?: string;
-}
-
-const normalizeEnvironment = (
-  value: string | undefined
-): TelemetryEnvironment | undefined => {
-  const normalized = value?.trim().toLowerCase();
-  if (!normalized) {
-    return;
-  }
-  if (["prod", "production", "vercel-production"].includes(normalized)) {
-    return "production";
-  }
-  if (["preview", "staging", "vercel-preview"].includes(normalized)) {
-    return "preview";
-  }
-  if (["test", "testing"].includes(normalized)) {
-    return "test";
-  }
-  return "development";
-};
-
-export const resolveTelemetryEnvironment = ({
-  explicit,
-  nodeEnvironment,
-  vercelEnvironment,
-}: EnvironmentInput): TelemetryEnvironment =>
-  normalizeEnvironment(explicit) ??
-  normalizeEnvironment(vercelEnvironment) ??
-  normalizeEnvironment(nodeEnvironment) ??
-  "development";
 
 const normalizeAttributeKey = (key: string): string | undefined => {
   const normalized = key.trim().slice(0, ATTRIBUTE_KEY_LIMIT);
@@ -162,9 +62,6 @@ export const normalizeErrorClass = (error: unknown): TelemetryErrorClass => {
   const value =
     error instanceof Error ? `${error.name} ${error.message}` : String(error);
   const normalized = value.toLowerCase();
-  if (error instanceof Error && error.name === "ClientRequestError") {
-    return "NetworkError";
-  }
   if (/abort|cancel/u.test(normalized)) {
     return "AbortError";
   }

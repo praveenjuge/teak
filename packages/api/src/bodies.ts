@@ -375,10 +375,6 @@ export const PUBLIC_API_BODIES = {
 export type PublicApiBodyOperationId = keyof typeof PUBLIC_API_BODIES;
 export type PublicApiBody<Id extends PublicApiBodyOperationId> =
   (typeof PUBLIC_API_BODIES)[Id]["Type"];
-/** A body as the caller sends it, before trimming and de-duplication. */
-export type PublicApiBodyInput<Id extends PublicApiBodyOperationId> =
-  (typeof PUBLIC_API_BODIES)[Id]["Encoded"];
-
 /** The field names a body takes. */
 export const publicApiBodyFields = (
   operationId: PublicApiBodyOperationId

@@ -1,20 +1,11 @@
 import { describe, expect, test } from "bun:test";
-import {
-  EXPORT_QUOTA_WINDOW_MS,
-  EXPORT_RETENTION_MS,
-  MAX_EXPORT_BYTES,
-  MAX_EXPORT_CARDS,
-} from "../../export/constants";
+import { EXPORT_RETENTION_MS } from "../../export/constants";
 import {
   buildFilePath,
   buildManifest,
-  checkExportCaps,
   computeExpiry,
-  estimateArtifactSize,
   isActiveCard,
   isExpired,
-  isWithinQuota,
-  quotaResetInMs,
   sanitizeFilename,
   serializeCard,
   toDualTimestamp,
@@ -337,58 +328,6 @@ describe("buildManifest", () => {
     });
     expect(manifest.createdAt.epochMs).toBe(1000);
     expect(manifest.expiresAt.epochMs).toBe(2000);
-  });
-});
-
-describe("estimateArtifactSize", () => {
-  test("sums file sizes plus per-card allowance", () => {
-    const size = estimateArtifactSize([
-      { fileMetadata: { fileSize: 1000 } },
-      { fileMetadata: { fileSize: 2000 } },
-      {},
-    ]);
-    expect(size).toBe(3000 + 3 * 2048);
-  });
-});
-
-describe("checkExportCaps", () => {
-  test("passes for a small library", () => {
-    const result = checkExportCaps([{ fileMetadata: { fileSize: 10 } }]);
-    expect(result.ok).toBe(true);
-    expect(result.cardCount).toBe(1);
-  });
-
-  test("fails when exceeding the card cap", () => {
-    const cards = Array.from({ length: MAX_EXPORT_CARDS + 1 }, () => ({}));
-    const result = checkExportCaps(cards);
-    expect(result.ok).toBe(false);
-    expect(result.reason).toBe("too_many_cards");
-  });
-
-  test("fails when exceeding the byte cap", () => {
-    const result = checkExportCaps([
-      { fileMetadata: { fileSize: MAX_EXPORT_BYTES + 1 } },
-    ]);
-    expect(result.ok).toBe(false);
-    expect(result.reason).toBe("too_large");
-  });
-});
-
-describe("weekly quota", () => {
-  test("allows when no prior successful export", () => {
-    expect(isWithinQuota(undefined, Date.now())).toBe(true);
-  });
-  test("blocks within the rolling window", () => {
-    const now = 1_000_000_000_000;
-    const last = now - (EXPORT_QUOTA_WINDOW_MS - 1000);
-    expect(isWithinQuota(last, now)).toBe(false);
-    expect(quotaResetInMs(last, now)).toBe(1000);
-  });
-  test("allows after the window elapses", () => {
-    const now = 1_000_000_000_000;
-    const last = now - EXPORT_QUOTA_WINDOW_MS;
-    expect(isWithinQuota(last, now)).toBe(true);
-    expect(quotaResetInMs(last, now)).toBe(0);
   });
 });
 

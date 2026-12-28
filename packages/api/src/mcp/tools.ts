@@ -31,13 +31,6 @@ export type PublicApiToolExecutor<E = never, R = never> = (
   call: PublicApiOperationCall
 ) => Effect.Effect<Response, E, R>;
 
-export interface JsonRpcRequest {
-  id?: null | number | string;
-  jsonrpc?: string;
-  method?: string;
-  params?: unknown;
-}
-
 export interface McpToolResult {
   content: Array<{ text: string; type: "text" }>;
   isError?: boolean;

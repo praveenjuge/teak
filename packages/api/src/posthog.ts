@@ -125,9 +125,3 @@ export const createPostHogBatch = (
     },
   };
 };
-
-/** For Promise telemetry consumers, absorb synchronous throws and rejections alike. */
-export const ignoreTelemetryErrorAsync = (
-  record: () => Promise<unknown>
-): Promise<boolean> =>
-  Effect.runPromise(Effect.isSuccess(Effect.tryPromise(() => record())));

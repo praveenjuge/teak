@@ -5,9 +5,6 @@ import {
   classifySearchToken,
   filterLocalCards,
   type LocalSearchCard,
-  mergeCardsIntoLocalSearchCache,
-  mergeLocalAndRemoteSearchResults,
-  pruneCardsMissingFromRemote,
   resolveQuickSearchCommand,
   tokenizeSearchQuery,
 } from "../../search";
@@ -62,11 +59,19 @@ describe("shared search helpers", () => {
       filterLocalCards([...cards], { sort }).map((card): string => card.id);
     expect(ids("newest")).toEqual(["resaved", "recent", "legacy"]);
     expect(ids("oldest")).toEqual(["legacy", "recent", "resaved"]);
+  });
+
+  it("keeps the server's shuffled order", () => {
+    const cards = [
+      makeCard({ id: "b", createdAt: 1000 }),
+      makeCard({ id: "c", createdAt: 3000 }),
+      makeCard({ id: "a", createdAt: 2000 }),
+    ];
     expect(
-      mergeLocalAndRemoteSearchResults(cards, [], false, "newest").map(
+      filterLocalCards(cards, { sort: "shuffle" }).map(
         (card): string => card.id
       )
-    ).toEqual(["resaved", "recent", "legacy"]);
+    ).toEqual(["b", "c", "a"]);
   });
 
   it("finds a card first saved last year but saved again yesterday by a date word", () => {
@@ -92,79 +97,6 @@ describe("shared search helpers", () => {
         (card): string => card.id
       )
     ).toEqual(["resaved", "legacy-recent"]);
-  });
-
-  it("keeps the most recently saved cards when the cache is trimmed", () => {
-    const cached = [
-      makeCard({ id: "new", createdAt: 5000, updatedAt: 5000 }),
-      makeCard({ id: "old", createdAt: 1000, updatedAt: 1000 }),
-    ];
-    const resaved = makeCard({
-      id: "resaved",
-      createdAt: 500,
-      savedAt: 9000,
-      updatedAt: 9000,
-    });
-    expect(
-      mergeCardsIntoLocalSearchCache(cached, [resaved], 2)
-        .map((card): string => card.id)
-        .sort()
-    ).toEqual(["new", "resaved"]);
-  });
-
-  it("merges local and remote hits in saved-date order", () => {
-    const local = [
-      makeCard({ id: "cached-old", createdAt: 1000 }),
-      makeCard({ id: "both", createdAt: 2000 }),
-    ];
-    const remote = [
-      makeCard({ id: "remote-new", createdAt: 3000 }),
-      makeCard({ id: "both", createdAt: 2000 }),
-    ];
-    const ids = (sort: "newest" | "oldest") =>
-      mergeLocalAndRemoteSearchResults(remote, local, true, sort).map(
-        (card): string => card.id
-      );
-    expect(ids("newest")).toEqual(["remote-new", "both", "cached-old"]);
-    expect(ids("oldest")).toEqual(["cached-old", "both", "remote-new"]);
-  });
-
-  it("keeps the server's shuffled order and adds local hits after it", () => {
-    const remote = [
-      makeCard({ id: "b", createdAt: 1000 }),
-      makeCard({ id: "c", createdAt: 3000 }),
-      makeCard({ id: "a", createdAt: 2000 }),
-    ];
-    const local = [
-      makeCard({ id: "cached", createdAt: 4000 }),
-      makeCard({ id: "a", createdAt: 2000 }),
-    ];
-    const ids = (hasActiveSearch: boolean) =>
-      mergeLocalAndRemoteSearchResults(
-        remote,
-        local,
-        hasActiveSearch,
-        "shuffle"
-      ).map((card): string => card.id);
-    expect(ids(true)).toEqual(["b", "c", "a", "cached"]);
-    expect(ids(false)).toEqual(["b", "c", "a"]);
-    expect(
-      filterLocalCards(remote, { searchTerms: "", sort: "shuffle" }).map(
-        (card): string => card.id
-      )
-    ).toEqual(["b", "c", "a"]);
-  });
-
-  it("reorders the shown library at once when the sort changes", () => {
-    const shown = [
-      makeCard({ id: "new", createdAt: 3000 }),
-      makeCard({ id: "old", createdAt: 1000 }),
-    ];
-    expect(
-      mergeLocalAndRemoteSearchResults(shown, [], false, "oldest").map(
-        (card): string => card.id
-      )
-    ).toEqual(["old", "new"]);
   });
 
   it("tokenizes and normalizes search terms", () => {
@@ -444,72 +376,6 @@ describe("shared search helpers", () => {
       showTrashOnly: true,
     });
     expect(results.map((card): string => card.id)).toEqual(["trashed-link"]);
-  });
-
-  it("updates local cache by id+updatedAt and enforces max size", () => {
-    const current = [
-      makeCard({
-        id: "1",
-        createdAt: 3,
-        updatedAt: 3,
-      }),
-      makeCard({
-        id: "2",
-        createdAt: 2,
-        updatedAt: 2,
-      }),
-    ];
-    const incoming = [
-      makeCard({
-        id: "2",
-        createdAt: 2,
-        updatedAt: 4,
-      }),
-      makeCard({
-        id: "3",
-        createdAt: 1,
-        updatedAt: 1,
-      }),
-    ];
-
-    const next = mergeCardsIntoLocalSearchCache(current, incoming, 2);
-    expect(next.map((card): string => card.id)).toEqual(["1", "2"]);
-    expect(next.find((card) => card.id === "2")?.updatedAt).toBe(4);
-  });
-
-  it("drops cached cards that the same remote query stopped returning", () => {
-    const cache = [
-      makeCard({ id: "kept", content: "design" }),
-      makeCard({ id: "deleted", content: "design" }),
-      makeCard({ id: "other-query", content: "design" }),
-    ];
-    const previousRemoteIds = new Set(["kept", "deleted"]);
-    const nextRemote = [makeCard({ id: "kept", content: "design" })];
-
-    const next = pruneCardsMissingFromRemote(
-      cache,
-      previousRemoteIds,
-      nextRemote
-    );
-
-    expect(next.map((card): string => card.id)).toEqual([
-      "kept",
-      "other-query",
-    ]);
-    expect(
-      filterLocalCards(next, { searchTerms: "design" }).map(
-        (card): string => card.id
-      )
-    ).not.toContain("deleted");
-  });
-
-  it("keeps the cache untouched when no remote card went missing", () => {
-    const cache = [makeCard({ id: "a" }), makeCard({ id: "b" })];
-    const next = pruneCardsMissingFromRemote(cache, new Set(["a"]), [
-      makeCard({ id: "a" }),
-      makeCard({ id: "c" }),
-    ]);
-    expect(next).toBe(cache);
   });
 });
 

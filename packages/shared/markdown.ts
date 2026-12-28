@@ -71,6 +71,3 @@ export const validateMarkdownByteLength = (byteLength: number): number =>
 
 export const validateMarkdownContent = (content: string): string =>
   Result.getOrThrow(checkMarkdownContent(content));
-
-export const decodeMarkdownUtf8 = (bytes: Uint8Array): string =>
-  Result.getOrThrow(checkMarkdownUtf8(bytes));

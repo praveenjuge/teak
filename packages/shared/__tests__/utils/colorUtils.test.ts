@@ -1,12 +1,9 @@
 import { describe, expect, it } from "bun:test";
 import {
   buildColorFacets,
-  type Color,
   classifyHueForHex,
   extractPaletteColors,
-  formatPaletteForCopy,
   getColorName,
-  getContrastRatio,
   hexToRgb,
   normalizeHexColor,
   normalizeHexFilters,
@@ -435,61 +432,6 @@ describe("getColorName", () => {
   });
 });
 
-describe("getContrastRatio", () => {
-  it("should calculate contrast between black and white", () => {
-    const black: Color = { hex: "#000000", rgb: { r: 0, g: 0, b: 0 } };
-    const white: Color = { hex: "#FFFFFF", rgb: { r: 255, g: 255, b: 255 } };
-    const ratio = getContrastRatio(black, white);
-    expect(ratio).toBeCloseTo(21, 0);
-  });
-
-  it("should return 0 for colors without RGB", () => {
-    const color1: Color = { hex: "#000000" };
-    const color2: Color = { hex: "#FFFFFF" };
-    expect(getContrastRatio(color1, color2)).toBe(0);
-  });
-
-  it("should calculate lower contrast for similar colors", () => {
-    const color1: Color = {
-      hex: "#FF0000",
-      rgb: { r: 255, g: 0, b: 0 },
-    };
-    const color2: Color = {
-      hex: "#CC0000",
-      rgb: { r: 204, g: 0, b: 0 },
-    };
-    const ratio = getContrastRatio(color1, color2);
-    expect(ratio).toBeLessThan(3);
-  });
-
-  it("should calculate contrast for dark gray and white", () => {
-    const darkGray: Color = {
-      hex: "#333333",
-      rgb: { r: 51, g: 51, b: 51 },
-    };
-    const white: Color = {
-      hex: "#FFFFFF",
-      rgb: { r: 255, g: 255, b: 255 },
-    };
-    const ratio = getContrastRatio(darkGray, white);
-    expect(ratio).toBeGreaterThan(10);
-  });
-
-  it("should be symmetric", () => {
-    const color1: Color = {
-      hex: "#123456",
-      rgb: { r: 18, g: 52, b: 86 },
-    };
-    const color2: Color = {
-      hex: "#ABCDEF",
-      rgb: { r: 171, g: 205, b: 239 },
-    };
-    const ratio1 = getContrastRatio(color1, color2);
-    const ratio2 = getContrastRatio(color2, color1);
-    expect(ratio1).toBeCloseTo(ratio2, 5);
-  });
-});
-
 describe("facet normalization", () => {
   it("normalizes hex values to canonical uppercase #RRGGBB", () => {
     expect(normalizeHexColor("  #ff5733  ")).toBe("#FF5733");
@@ -522,31 +464,6 @@ describe("facet normalization", () => {
 
     expect(facets.colorHexes).toEqual(["#FF0000", "#00FF00"]);
     expect(facets.colorHues).toEqual(["red", "green"]);
-  });
-});
-
-describe("palette copy formatters", () => {
-  const colors: Color[] = [
-    { hex: "#ff0000", name: "Primary" },
-    { hex: "#00ff00", name: "Accent Green" },
-  ];
-
-  it("formats comma-separated palette output", () => {
-    expect(formatPaletteForCopy(colors, "comma-separated")).toBe(
-      "#FF0000, #00FF00"
-    );
-  });
-
-  it("formats newline-separated palette output", () => {
-    expect(formatPaletteForCopy(colors, "newline-separated")).toBe(
-      "#FF0000\n#00FF00"
-    );
-  });
-
-  it("formats css variables palette output", () => {
-    expect(formatPaletteForCopy(colors, "css-variables")).toBe(
-      ":root {\n  --primary: #FF0000;\n  --accent-green: #00FF00;\n}"
-    );
   });
 });
 

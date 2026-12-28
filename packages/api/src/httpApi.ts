@@ -332,7 +332,6 @@ export const V1_GROUP_OF = Object.fromEntries(
   )
 ) as Record<PublicApiOperationId, Area>;
 
-export type V1Area = Area;
 export const V1_AREAS = Object.keys(AREAS) as readonly Area[];
 /** The operations in an area. */
 export const v1OperationsIn = (area: Area) =>

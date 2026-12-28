@@ -115,31 +115,6 @@ export const IMPORT_FAILURE = {
   MISSING_URL_COLUMN: "missing_url_column",
 } as const;
 
-export const describeImportFailure = (
-  mode: ImportMode,
-  failureClass: string | undefined
-): string => {
-  const source = IMPORT_SOURCES[mode];
-  if (failureClass === IMPORT_FAILURE.INVALID_SOURCE) {
-    if (mode === "links") {
-      return "This file has no links. Put one link on each line.";
-    }
-    return mode === "archive"
-      ? "This doesn't look like a Teak archive. Choose a ZIP from Export your data."
-      : `This doesn't look like ${/^[aeiou]/i.test(source.name) ? "an" : "a"} ${source.name} export. Check the source and choose the file it describes.`;
-  }
-  if (failureClass === IMPORT_FAILURE.TOO_MANY_ITEMS) {
-    return "This file has more than 10,000 items. Split it and import each part.";
-  }
-  if (failureClass === IMPORT_FAILURE.MISSING_URL_COLUMN) {
-    return "This CSV has no url column. Add a header row with a url (or link) column.";
-  }
-  if (failureClass && /\s/.test(failureClass)) {
-    return failureClass;
-  }
-  return "Import failed. Please try again.";
-};
-
 export const isImportMode = (value: unknown): value is ImportMode =>
   typeof value === "string" &&
   (FILES_IMPORT_MODES as readonly string[]).includes(value);

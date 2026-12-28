@@ -2,30 +2,9 @@ import { describe, expect, test } from "bun:test";
 import {
   normalizeErrorClass,
   normalizeTelemetryAttributes,
-  resolveTelemetryEnvironment,
   scrubTelemetryString,
   scrubTelemetryValue,
 } from "../telemetry";
-
-describe("telemetry environment", () => {
-  test("normalizes deployment environments to the locked vocabulary", () => {
-    expect(resolveTelemetryEnvironment({ explicit: "vercel-production" })).toBe(
-      "production"
-    );
-    expect(resolveTelemetryEnvironment({ explicit: "prod" })).toBe(
-      "production"
-    );
-    expect(resolveTelemetryEnvironment({ vercelEnvironment: "preview" })).toBe(
-      "preview"
-    );
-    expect(resolveTelemetryEnvironment({ nodeEnvironment: "test" })).toBe(
-      "test"
-    );
-    expect(resolveTelemetryEnvironment({ nodeEnvironment: "local" })).toBe(
-      "development"
-    );
-  });
-});
 
 describe("telemetry privacy and bounds", () => {
   test("scrubs credentials, emails, binary data, and signed urls", () => {

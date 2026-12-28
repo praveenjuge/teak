@@ -524,26 +524,6 @@ export const matchPublicApiOperation = (
     : null;
 };
 
-const METHOD_ORDER: readonly PublicApiMethod[] = [
-  "GET",
-  "POST",
-  "PATCH",
-  "PUT",
-  "DELETE",
-];
-
-/**
- * The methods the API serves on the path a request names, or none when it
- * isn't one of its endpoints: 405 against 404 for a request no operation
- * takes.
- */
-export const publicApiMethodsFor = (pathname: string): PublicApiMethod[] => {
-  const operations = resolvePath(pathname)?.path.operations;
-  return operations
-    ? METHOD_ORDER.filter((method) => operations.has(method))
-    : [];
-};
-
 export const PUBLIC_API_CARD_TYPES = cardTypes;
 export const PUBLIC_API_CARD_SORTS = CARD_LIST_SORTS;
 export const ARCHIVED_FILTERS = ["exclude", "only", "include"] as const;
@@ -747,8 +727,6 @@ export const PUBLIC_API_ERROR_CODES = [
   "UNAUTHORIZED",
   "UNSUPPORTED_TYPE",
 ] as const;
-export type PublicApiErrorCode = (typeof PUBLIC_API_ERROR_CODES)[number];
-
 /**
  * Card error codes the API never returns: the web app's limit on files in
  * one drop. The API saves one file per card.

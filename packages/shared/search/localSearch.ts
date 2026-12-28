@@ -4,7 +4,6 @@ import { isCardHidden, isHiddenTagList, tagKey } from "../tags";
 import { normalizeHexFilters } from "../utils/colorUtils";
 import type { CreatedAtRange } from "../utils/timeSearch";
 import { cardSiteHost } from "../utils/urlHost";
-import { SEARCH_LOCAL_SEARCH_CACHE_LIMIT } from "./constants";
 import {
   type ExpressionCard,
   expressionFolderNames,
@@ -337,99 +336,3 @@ export const filterLocalCards = <Card extends LocalSearchCard>(
       keepsServerOrder(sort) ? 0 : compareBySavedAt(a, b, sort)
     );
 };
-
-export function mergeCardsIntoLocalSearchCache<Card extends LocalSearchCard>(
-  previousCards: Card[],
-  incomingCards: Card[],
-  cacheLimit = SEARCH_LOCAL_SEARCH_CACHE_LIMIT
-) {
-  if (incomingCards.length === 0) {
-    return previousCards;
-  }
-
-  const cacheById = new Map(previousCards.map((card) => [card.id, card]));
-  let changed = false;
-
-  for (const card of incomingCards) {
-    const existing = cacheById.get(card.id);
-    if (!existing || existing.updatedAt !== card.updatedAt) {
-      cacheById.set(card.id, card);
-      changed = true;
-    }
-  }
-
-  if (!changed) {
-    return previousCards;
-  }
-
-  const merged = Array.from(cacheById.values());
-  if (merged.length <= cacheLimit) {
-    return merged;
-  }
-
-  return merged
-    .sort((a, b) => savedAtOf(b) - savedAtOf(a))
-    .slice(0, cacheLimit);
-}
-
-export function pruneCardsMissingFromRemote<Card extends LocalSearchCard>(
-  cachedCards: Card[],
-  previousRemoteIds: ReadonlySet<string>,
-  nextRemoteCards: Card[]
-) {
-  if (previousRemoteIds.size === 0 || cachedCards.length === 0) {
-    return cachedCards;
-  }
-
-  const nextRemoteIds = new Set<string>(nextRemoteCards.map((card) => card.id));
-  const pruned = cachedCards.filter(
-    (card) => !previousRemoteIds.has(card.id) || nextRemoteIds.has(card.id)
-  );
-
-  return pruned.length === cachedCards.length ? cachedCards : pruned;
-}
-
-export function mergeLocalAndRemoteSearchResults<Card extends LocalSearchCard>(
-  remoteCards: Card[],
-  localSearchResults: Card[],
-  hasActiveSearch: boolean,
-  sort?: CardListSort
-) {
-  if (keepsServerOrder(sort)) {
-    if (!hasActiveSearch || localSearchResults.length === 0) {
-      return remoteCards;
-    }
-    const remoteIds = new Set(remoteCards.map((card) => card.id));
-    return [
-      ...remoteCards,
-      ...localSearchResults.filter((card) => !remoteIds.has(card.id)),
-    ];
-  }
-  const ordered = (cards: Card[]) =>
-    sort
-      ? [...cards].sort((left, right) => compareBySavedAt(left, right, sort))
-      : cards;
-
-  if (!hasActiveSearch) {
-    return ordered(remoteCards);
-  }
-
-  if (remoteCards.length === 0) {
-    return ordered(localSearchResults);
-  }
-
-  if (localSearchResults.length === 0) {
-    return ordered(remoteCards);
-  }
-
-  const localIds = new Set(localSearchResults.map((card) => card.id));
-  const merged = [...localSearchResults];
-
-  for (const card of remoteCards) {
-    if (!localIds.has(card.id)) {
-      merged.push(card);
-    }
-  }
-
-  return ordered(merged);
-}

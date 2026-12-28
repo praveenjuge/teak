@@ -9,9 +9,6 @@ import type { ParsedSearchQuery, SearchSimilarity } from "./qualifiers";
 export const SEARCH_MODES = ["hybrid", "keyword", "semantic"] as const;
 export type SearchMode = (typeof SEARCH_MODES)[number];
 
-export const isSearchMode = (value: unknown): value is SearchMode =>
-  (SEARCH_MODES as readonly unknown[]).includes(value);
-
 // EmbeddingGemma 2 scores every card against every search between about 0.5
 // and 0.85, so these floors sit high. Measured on Dec 6 2026 over the starter
 // cards, the sample seed and test cards (60 cards, 37 searches): unrelated

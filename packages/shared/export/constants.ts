@@ -20,8 +20,6 @@ export const MAX_EXPORT_CARDS = 10_000;
 
 export const EXPORT_RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
 
-export const EXPORT_QUOTA_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
-
 export const DOWNLOAD_URL_TTL_SECONDS = 15 * 60;
 
 export const MISSING_FILE_MAX_ATTEMPTS = 2;

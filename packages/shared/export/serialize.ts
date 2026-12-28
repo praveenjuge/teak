@@ -1,12 +1,9 @@
 import { isHiddenTagList } from "../tags";
 import {
   APP_NAME,
-  EXPORT_QUOTA_WINDOW_MS,
   EXPORT_RETENTION_MS,
   EXPORT_VERSION,
   FILES_DIR,
-  MAX_EXPORT_BYTES,
-  MAX_EXPORT_CARDS,
   SCHEMA_VERSION,
 } from "./constants";
 
@@ -308,59 +305,6 @@ export function buildManifest(args: {
       filesOmitted: args.filesOmitted,
     },
   };
-}
-
-export interface CapCheckResult {
-  cardCount: number;
-  estimatedBytes: number;
-  ok: boolean;
-  reason?: "too_many_cards" | "too_large";
-}
-
-export function estimateArtifactSize(
-  cards: Array<{ fileMetadata?: { fileSize?: number } }>
-): number {
-  const PER_CARD_JSON_BYTES = 2 * 1024;
-  return cards.reduce((total, card) => {
-    const fileSize = card.fileMetadata?.fileSize ?? 0;
-    return total + fileSize + PER_CARD_JSON_BYTES;
-  }, 0);
-}
-
-export function checkExportCaps(
-  cards: Array<{ fileMetadata?: { fileSize?: number } }>
-): CapCheckResult {
-  const cardCount = cards.length;
-  const estimatedBytes = estimateArtifactSize(cards);
-
-  if (cardCount > MAX_EXPORT_CARDS) {
-    return { ok: false, reason: "too_many_cards", cardCount, estimatedBytes };
-  }
-  if (estimatedBytes > MAX_EXPORT_BYTES) {
-    return { ok: false, reason: "too_large", cardCount, estimatedBytes };
-  }
-  return { ok: true, cardCount, estimatedBytes };
-}
-
-export function isWithinQuota(
-  lastSuccessfulAtMs: number | undefined,
-  nowMs: number
-): boolean {
-  if (lastSuccessfulAtMs === undefined) {
-    return true;
-  }
-  return nowMs - lastSuccessfulAtMs >= EXPORT_QUOTA_WINDOW_MS;
-}
-
-export function quotaResetInMs(
-  lastSuccessfulAtMs: number | undefined,
-  nowMs: number
-): number {
-  if (lastSuccessfulAtMs === undefined) {
-    return 0;
-  }
-  const remaining = lastSuccessfulAtMs + EXPORT_QUOTA_WINDOW_MS - nowMs;
-  return Math.max(remaining, 0);
 }
 
 export function computeExpiry(completedAtMs: number): number {

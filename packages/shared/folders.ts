@@ -25,10 +25,6 @@ export const FOLDER_COLORS = [
 
 export type FolderColor = (typeof FOLDER_COLORS)[number];
 
-export const isFolderColor = (value: unknown): value is FolderColor =>
-  typeof value === "string" &&
-  (FOLDER_COLORS as readonly string[]).includes(value);
-
 export const FOLDER_ERROR_MESSAGES = {
   DUPLICATE_NAME: "A folder with this name already exists",
   EMPTY_NAME: "Name the folder",

@@ -2,7 +2,6 @@ import { describe, expect, test } from "bun:test";
 import { parseSearchQuery } from "../../search/qualifiers";
 import {
   fuseRankings,
-  isSearchMode,
   SEMANTIC_MIN_SCORE,
   semanticQueryText,
 } from "../../search/semantic";
@@ -120,10 +119,4 @@ describe("fuseRankings", () => {
       )
     ).toEqual(["a", "x"]);
   });
-});
-
-test("isSearchMode accepts only the three modes", () => {
-  expect(["hybrid", "keyword", "semantic"].every(isSearchMode)).toBe(true);
-  expect(isSearchMode("bogus")).toBe(false);
-  expect(isSearchMode(undefined)).toBe(false);
 });

@@ -478,60 +478,6 @@ export function buildColorFacets(colors?: Color[]): {
   };
 }
 
-export type PaletteCopyFormat =
-  | "comma-separated"
-  | "newline-separated"
-  | "css-variables";
-
-const MAX_REGEX_INPUT_LENGTH = 100;
-
-const toCssVariableName = (color: Color, index: number): string => {
-  const name =
-    color.name?.trim().toLowerCase().slice(0, MAX_REGEX_INPUT_LENGTH) || "";
-  const base =
-    name.replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") ||
-    `color-${index + 1}`;
-  return base;
-};
-
-export function formatPaletteForCopy(
-  colors: Color[],
-  format: PaletteCopyFormat
-): string {
-  if (!colors.length) {
-    return "";
-  }
-
-  const deduped: Color[] = [];
-  const seen = new Set<string>();
-
-  for (const color of colors) {
-    const hex = normalizeHexColor(color.hex);
-    if (!hex || seen.has(hex)) {
-      continue;
-    }
-    seen.add(hex);
-    deduped.push({ ...color, hex });
-  }
-
-  if (!deduped.length) {
-    return "";
-  }
-
-  if (format === "comma-separated") {
-    return deduped.map((color) => color.hex).join(", ");
-  }
-
-  if (format === "newline-separated") {
-    return deduped.map((color) => color.hex).join("\n");
-  }
-
-  const cssLines = deduped.map(
-    (color, index) => `  --${toCssVariableName(color, index)}: ${color.hex};`
-  );
-  return [":root {", ...cssLines, "}"].join("\n");
-}
-
 export function parseColorString(colorText: string): Color | null {
   const text = colorText.trim().toLowerCase();
 
@@ -787,27 +733,4 @@ export function getColorName(hex: string): string | undefined {
     }
   }
   return undefined;
-}
-
-export function getContrastRatio(color1: Color, color2: Color): number {
-  if (!(color1.rgb && color2.rgb)) {
-    return 0;
-  }
-
-  const getLuminance = (rgb: { r: number; g: number; b: number }): number => {
-    const [red, green, blue] = [rgb.r, rgb.g, rgb.b].map((c) => {
-      const cNorm = c / 255;
-      return cNorm <= 0.039_28
-        ? cNorm / 12.92
-        : ((cNorm + 0.055) / 1.055) ** 2.4;
-    });
-    return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
-  };
-
-  const lum1 = getLuminance(color1.rgb);
-  const lum2 = getLuminance(color2.rgb);
-  const brightest = Math.max(lum1, lum2);
-  const darkest = Math.min(lum1, lum2);
-
-  return (brightest + 0.05) / (darkest + 0.05);
 }
