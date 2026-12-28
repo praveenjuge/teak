@@ -1,6 +1,9 @@
 import { describe, expect, test } from "bun:test";
-import type { LinkCategory, LinkCategoryMetadata } from "../../linkCategories";
-import type { JsonLdEntity } from "../../linkCategory/enrichment";
+import type {
+  LinkCategory,
+  LinkCategoryMetadata,
+} from "@teak/shared/linkCategories";
+import type { JsonLdEntity } from "./enrichment";
 import {
   applyLinkCategoryDecision,
   type CategorizationContextCard,
@@ -11,7 +14,7 @@ import {
   linkCategoryDecisionParams,
   projectCategorizationSnapshot,
   readLinkCategoryReply,
-} from "../../linkCategory/rules";
+} from "./rules";
 
 const linkCard = (
   fields: Partial<CategorizationContextCard>

@@ -1,9 +1,9 @@
-import { isJsonLdEntity } from "@teak/shared/linkCategory/enrichment";
+import { isJsonLdEntity } from "../../../linkCategory/enrichment";
 import {
   formatDate,
   getRawAttribute,
   type RawSelectorMap,
-} from "@teak/shared/linkCategory/providers/common";
+} from "../../../linkCategory/providers/common";
 import {
   buildFacts,
   factValue,

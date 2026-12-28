@@ -1,9 +1,6 @@
 import { expect, test } from "bun:test";
-import { detectProvider } from "../../linkCategory/enrichment";
-import {
-  providerForHostname,
-  resolveLinkCategory,
-} from "../../utils/linkCategoryResolver";
+import { detectProvider } from "./enrichment";
+import { providerForHostname, resolveLinkCategory } from "./resolver";
 
 test.each([
   ["https://github.com/microsoft/vscode", "github"],

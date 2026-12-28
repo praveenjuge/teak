@@ -1,7 +1,5 @@
 import type { Doc } from "@teak/api/appApi/model";
 import { PAGE_ARCHIVE_ROLE } from "@teak/shared/files/pageArchive";
-import { formatDate } from "@teak/shared/linkCategory/providers/common";
-import { formatVideoLength } from "@teak/shared/linkCategory/providers/youtube";
 import type { PageArchiveFailureReason } from "@teak/shared/pageArchive";
 import {
   stageCompleted,
@@ -9,6 +7,8 @@ import {
   stageInProgress,
 } from "@teak/shared/processingStatus";
 import { Effect } from "effect";
+import { formatDate } from "../../linkCategory/providers/common";
+import { formatVideoLength } from "../../linkCategory/providers/youtube";
 import { patchCard } from "../cards/cardWrites";
 import {
   type CompletedCardDef,

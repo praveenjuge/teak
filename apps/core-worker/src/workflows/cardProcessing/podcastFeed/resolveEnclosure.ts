@@ -1,9 +1,9 @@
+import { Cause, Effect, Option, Result, Schema } from "effect";
+import { errorMessage } from "../../../errors";
 import {
   getRawAttribute,
   type RawSelectorMap,
-} from "@teak/shared/linkCategory/providers/common";
-import { Cause, Effect, Option, Result, Schema } from "effect";
-import { errorMessage } from "../../../errors";
+} from "../../../linkCategory/providers/common";
 import {
   jsonLdNodes,
   looseField,

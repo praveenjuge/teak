@@ -7,7 +7,7 @@ import {
   getRawText,
   normalizeWhitespace,
   type RawSelectorMap,
-} from "../../../linkCategory/providers/common";
+} from "./common";
 
 describe("normalizeWhitespace", () => {
   it("should return undefined for undefined input", () => {

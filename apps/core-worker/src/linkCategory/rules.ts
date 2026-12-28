@@ -1,19 +1,18 @@
 import {
-  DECISION_TEXT_LIMITS,
-  type FilesLinkCategoryDecisionParams,
-  type FilesLinkCategoryDecisionResult,
-  readLinkCategoryDecision,
-} from "../files/decisions";
-import {
   isLinkCategory,
   type LinkCategory,
   type LinkCategoryDetail,
   type LinkCategoryMetadata,
   type LinkPrice,
   parseStructuredPrice,
-  resolveLinkCategory,
-} from "../index";
-import { platformValue } from "../utils/platformValue";
+} from "@teak/shared";
+import {
+  DECISION_TEXT_LIMITS,
+  type FilesLinkCategoryDecisionParams,
+  type FilesLinkCategoryDecisionResult,
+  readLinkCategoryDecision,
+} from "@teak/shared/files/decisions";
+import { platformValue } from "@teak/shared/utils/platformValue";
 import {
   buildRawSelectorMap,
   detectProvider,
@@ -33,6 +32,7 @@ import {
   type RemoteDetails,
   type RemoteLookupInput,
 } from "./remoteDetails";
+import { resolveLinkCategory } from "./resolver";
 
 const PREVIEW_HINT_CONFIDENCE = 0.95;
 const PAGE_AUDIO_CONFIDENCE = 0.8;

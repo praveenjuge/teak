@@ -1,7 +1,7 @@
-import { buildRawSelectorMap } from "@teak/shared/linkCategory/enrichment";
 import { Effect } from "effect";
 import { withAiUsage } from "../../ai/aiUsage";
 import { errorMessage } from "../../errors";
+import { buildRawSelectorMap } from "../../linkCategory/enrichment";
 import { call } from "../step";
 import type { WorkflowTelemetry } from "../telemetry";
 import {

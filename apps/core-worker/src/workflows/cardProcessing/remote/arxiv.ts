@@ -1,8 +1,8 @@
-import { formatDate } from "@teak/shared/linkCategory/providers/common";
 import { arxivPdfUrl, parseArxivId } from "@teak/shared/utils/arxiv";
 import { Effect } from "effect";
 import type { Xml } from "effect/encoding";
 import { Parser } from "htmlparser2";
+import { formatDate } from "../../../linkCategory/providers/common";
 import {
   childElements,
   nameOf,

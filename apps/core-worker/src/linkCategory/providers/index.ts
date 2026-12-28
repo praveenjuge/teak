@@ -1,4 +1,4 @@
-import type { LinkCategory } from "../../index";
+import type { LinkCategory } from "@teak/shared";
 import { enrichAmazon } from "./amazon";
 import type { ProviderEnrichmentResult, RawSelectorMap } from "./common";
 import { enrichDribbble } from "./dribbble";

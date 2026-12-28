@@ -1,4 +1,4 @@
-import type { LinkCategoryDetail } from "../../index";
+import type { LinkCategoryDetail } from "@teak/shared";
 import type { ProviderEnrichmentResult, RawSelectorMap } from "./common";
 import { formatCountString, getRawText, normalizeWhitespace } from "./common";
 

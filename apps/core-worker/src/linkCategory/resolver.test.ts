@@ -1,5 +1,5 @@
 import { describe, expect, it, test } from "bun:test";
-import { resolveLinkCategory } from "../../utils/linkCategoryResolver";
+import { resolveLinkCategory } from "./resolver";
 
 describe("resolveLinkCategory", () => {
   describe("domain-based resolution", () => {

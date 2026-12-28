@@ -2,8 +2,8 @@ import { test } from "bun:test";
 import { describe, expect, it } from "@teak/effect-test";
 import type { LinkCategoryMetadata } from "@teak/shared";
 import { sha256Hex } from "@teak/shared/files/hash";
-import { parseStructuredData } from "@teak/shared/linkCategory/rules";
 import { Effect, Result } from "effect";
+import { parseStructuredData } from "../../linkCategory/rules";
 import type { FilesOp } from "../../ops";
 import {
   CARD_ID,

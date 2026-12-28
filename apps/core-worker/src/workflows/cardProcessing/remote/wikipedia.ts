@@ -1,5 +1,5 @@
-import { formatDate } from "@teak/shared/linkCategory/providers/common";
 import { Effect, Result, Schema } from "effect";
+import { formatDate } from "../../../linkCategory/providers/common";
 import {
   buildFacts,
   factValue,

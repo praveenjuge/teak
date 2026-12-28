@@ -2,6 +2,7 @@ import {
   LINK_CATEGORY_DEFAULT_CONFIDENCE,
   type LinkCategoryMetadata,
 } from "@teak/shared";
+import { Clock, Effect } from "effect";
 import {
   applyLinkCategoryDecision,
   type CategorizationContextCard,
@@ -15,8 +16,7 @@ import {
   readLinkCategoryReply,
   remoteLookupInput,
   type StructuredDataResult,
-} from "@teak/shared/linkCategory/rules";
-import { Clock, Effect } from "effect";
+} from "../../linkCategory/rules";
 import { StepFailed } from "../step";
 import {
   type CardJob,

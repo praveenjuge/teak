@@ -1,4 +1,7 @@
-import type { LinkCategory, LinkCategoryDetail } from "../linkCategories";
+import type {
+  LinkCategory,
+  LinkCategoryDetail,
+} from "@teak/shared/linkCategories";
 import type { RawSelectorMap } from "./providers/common";
 
 export type RemoteSource =

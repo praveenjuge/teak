@@ -365,4 +365,4 @@ export const jsonLdNodes = (entities: unknown[]): unknown[] =>
 export type {
   RemoteDetails,
   RemoteSource,
-} from "@teak/shared/linkCategory/remoteDetails";
+} from "../../../linkCategory/remoteDetails";

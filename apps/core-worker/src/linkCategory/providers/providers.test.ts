@@ -1,15 +1,12 @@
 import { describe, expect, it } from "bun:test";
-import { enrichAmazon } from "../../../linkCategory/providers/amazon";
-import type { RawSelectorMap } from "../../../linkCategory/providers/common";
-import { enrichDribbble } from "../../../linkCategory/providers/dribbble";
-import { enrichGithub } from "../../../linkCategory/providers/github";
-import { enrichGoodreads } from "../../../linkCategory/providers/goodreads";
-import { enrichImdb } from "../../../linkCategory/providers/imdb";
-import { enrichProvider } from "../../../linkCategory/providers/index";
-import {
-  enrichYoutube,
-  formatVideoLength,
-} from "../../../linkCategory/providers/youtube";
+import { enrichAmazon } from "./amazon";
+import type { RawSelectorMap } from "./common";
+import { enrichDribbble } from "./dribbble";
+import { enrichGithub } from "./github";
+import { enrichGoodreads } from "./goodreads";
+import { enrichImdb } from "./imdb";
+import { enrichProvider } from "./index";
+import { enrichYoutube, formatVideoLength } from "./youtube";
 
 const createMap = (
   entries: [

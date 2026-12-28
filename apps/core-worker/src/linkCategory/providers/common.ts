@@ -1,4 +1,4 @@
-import type { LinkCategoryDetail, LinkPrice } from "../../index";
+import type { LinkCategoryDetail, LinkPrice } from "@teak/shared";
 
 export interface ProviderEnrichmentResult {
   facts?: LinkCategoryDetail[];

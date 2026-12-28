@@ -1,13 +1,13 @@
 import { spyOn, test } from "bun:test";
 import { describe, expect, it } from "@teak/effect-test";
-import { buildRawSelectorMap } from "@teak/shared/linkCategory/enrichment";
+import { Effect } from "effect";
+import { buildRawSelectorMap } from "../../../linkCategory/enrichment";
 import {
   type CategorizationContextCard,
   classifyLinkCategory,
   enrichLinkCategory,
   remoteLookupInput,
-} from "@teak/shared/linkCategory/rules";
-import { Effect } from "effect";
+} from "../../../linkCategory/rules";
 import { socialFetch } from "../../../test/socialFetch";
 import { type RemoteDetails, remoteDetails, remoteSourceFor } from "./index";
 

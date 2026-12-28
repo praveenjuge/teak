@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { it, runTest } from "@teak/effect-test";
-import { buildRawSelectorMap } from "@teak/shared/linkCategory/enrichment";
 import { Effect } from "effect";
+import { buildRawSelectorMap } from "../../../linkCategory/enrichment";
 import { richSiteJson } from "../../../test/richSites";
 import { jsonResponse, socialFetch } from "../../../test/socialFetch";
 import { parseSpotifyUrl, spotifyDetails, spotifyTitle } from "./spotify";

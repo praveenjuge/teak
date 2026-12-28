@@ -1,8 +1,8 @@
+import { Effect, Result, Schema } from "effect";
 import {
   getRawAttribute,
   type RawSelectorMap,
-} from "@teak/shared/linkCategory/providers/common";
-import { Effect, Result, Schema } from "effect";
+} from "../../../linkCategory/providers/common";
 import {
   buildFacts,
   factValue,

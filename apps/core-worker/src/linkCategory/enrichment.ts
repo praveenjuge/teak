@@ -4,14 +4,14 @@ import {
   type LinkCategoryDetail,
   type LinkPrice,
   parseStructuredPrice,
-} from "../index";
-import { providerForHostname } from "../utils/linkCategoryResolver";
+} from "@teak/shared";
 import {
   formatDate,
   type ProviderEnrichmentResult,
   type RawSelectorEntry,
   type RawSelectorMap,
 } from "./providers/common";
+import { providerForHostname } from "./resolver";
 
 const MAX_STORED_VARIANTS = 50;
 

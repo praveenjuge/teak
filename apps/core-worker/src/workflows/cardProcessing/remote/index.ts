@@ -1,6 +1,6 @@
-import type { RemoteLookupInput } from "@teak/shared/linkCategory/remoteDetails";
 import { Cause, Effect } from "effect";
 import { errorMessage } from "../../../errors";
+import type { RemoteLookupInput } from "../../../linkCategory/remoteDetails";
 import { readAppleMusicDetails } from "./appleMusic";
 import { arxivDetails } from "./arxiv";
 import type { RemoteDetails, RemoteFetchDeps, RemoteSource } from "./common";
@@ -8,7 +8,7 @@ import { findIsbn, openLibraryDetails } from "./openLibrary";
 import { spotifyDetails } from "./spotify";
 import { wikipediaDetails } from "./wikipedia";
 
-export type { RemoteLookupInput } from "@teak/shared/linkCategory/remoteDetails";
+export type { RemoteLookupInput } from "../../../linkCategory/remoteDetails";
 export type { RemoteDetails, RemoteFetchDeps, RemoteSource } from "./common";
 
 export const remoteSourceFor = (
