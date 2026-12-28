@@ -18,7 +18,7 @@ export default suiteConfig("chromium", {
   tests: shardTests(CHROMIUM_TESTS),
   retries: 0,
   // The stack serves a prebuilt web app, so browsers no longer queue behind
-  // Vite. Two cores stay with the backend and the server: GitHub's 4-core
-  // runner gets 2 workers, a 10-core laptop 6. --workers overrides it.
-  workers: Math.min(6, Math.max(1, availableParallelism() - 2)),
+  // Vite. One core stays with the backend and the server: GitHub's 4-core
+  // runner gets 3 workers, a 10-core laptop 6. --workers overrides it.
+  workers: Math.min(6, Math.max(1, availableParallelism() - 1)),
 });

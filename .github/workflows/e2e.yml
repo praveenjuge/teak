@@ -89,17 +89,17 @@ jobs:
   pull-request:
     needs: changes
     if: ${{ !cancelled() && (needs.changes.result == 'failure' || needs.changes.outputs.e2e == 'true') }}
-    name: Chromium ${{ matrix.shard }}/8
+    name: Chromium ${{ matrix.shard }}/6
     runs-on: ubuntu-latest
-    # Takes about 3 minutes. A stuck part holds every push queued on main.
+    # Takes about 2 minutes. A stuck part holds every push queued on main.
     timeout-minutes: 15
     env:
-      E2E_SHARD: ${{ matrix.shard }}/8
+      E2E_SHARD: ${{ matrix.shard }}/6
       E2E_TIMINGS: ${{ needs.changes.outputs.timings }}
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+        shard: [1, 2, 3, 4, 5, 6]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -191,6 +191,18 @@ jobs:
             args: --config e2e.webkit.config.ts
             artifact: e2e-results
             timeout: 40
+          # The specs that failed on GitHub now and then, 50 times each. Drop
+          # one once it has passed here for a week.
+          - name: Repeat flaky browser specs
+            args: --config e2e.config.ts --repeat-each 50 src/web/focus-mode.e2e.ts src/web/card-menu.e2e.ts src/web/grid-layout-stability.e2e.ts src/web/data-layer.e2e.ts src/web/offline.e2e.ts
+            filter: "@teak/e2e @teak/web @teak/backend @teak/scripts teak-cli"
+            artifact: e2e-repeat-browser
+            timeout: 60
+          - name: Repeat flaky journeys
+            args: --config e2e.config.ts --repeat-each 50 src/journey/23-seed-demo.e2e.ts src/journey/23-seed-showcase.e2e.ts src/journey/09-web-bulk-actions.e2e.ts src/web/install.e2e.ts src/web/search-url.e2e.ts
+            filter: "@teak/e2e @teak/web @teak/backend @teak/scripts teak-cli"
+            artifact: e2e-repeat-journeys
+            timeout: 60
           - name: Docs and production
             filter: "@teak/e2e"
             script: e2e:docs
@@ -209,5 +221,5 @@ jobs:
         with:
           browsers: ${{ matrix.browsers || 'chromium-headless-shell' }}
           script: ${{ matrix.script || 'e2e' }}
-          args: ${{ matrix.full && (inputs.e2e_args || matrix.args) || '' }}
+          args: ${{ matrix.full && inputs.e2e_args || matrix.args || '' }}
           artifact: ${{ matrix.artifact }}

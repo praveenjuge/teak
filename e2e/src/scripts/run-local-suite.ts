@@ -4,8 +4,8 @@ import { dirname, join } from "node:path";
 import { localStack } from "@teak/scripts/dev/local-stack/run";
 import { runScript } from "@teak/scripts/lib/runtime";
 // `bun run e2e`: starts this checkout's local stack (scripts/dev/local-stack),
-// warms it up while it builds the browser extension, runs the Chromium,
-// extension and WebKit suites (or the e2e arguments given), and stops it.
+// builds the browser extension, runs the Chromium, extension and WebKit suites
+// (or the e2e arguments given), and stops it.
 // `bun run e2e:stack` (`stack`) only runs the stack.
 import { Console, Effect } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
@@ -71,11 +71,7 @@ const suite = Effect.fn("suite")(function* (env: NodeJS.ProcessEnv) {
         Effect.catch((error) => Console.error(error).pipe(Effect.as(1)))
       )
     : Effect.succeed(0);
-  const [warmup, build] = yield* Effect.all(
-    [e2e(["run", "--config", "e2e.warmup.config.ts"], env), extensionBuild],
-    { concurrency: 2 }
-  );
-  let exitCode = warmup || build;
+  let exitCode = yield* extensionBuild;
   if (exitCode === 0) {
     for (const args of runs) {
       const code = yield* e2e(args, env);

@@ -182,7 +182,7 @@ User docs: [Features → Card types](../../../../apps/docs/content/docs/features
 - Sidebar "New" ("+" when collapsed); phones: the header's "+" "New" (not on Trash).
 - Ctrl+K: "New note", "Upload files".
 
-**Proved by** `bunx e2e run src/web/markdown-editor-blocks.e2e.ts src/web/focus-mode.e2e.ts src/web/paste-links.e2e.ts src/web/upload-files.e2e.ts src/web/markdown-editor-drafts.e2e.ts src/web/record-audio.e2e.ts src/web/audio-preview.e2e.ts src/web/keyboard.e2e.ts` from `e2e` (Text, Link, Focus editor, Draft, Upload, Record audio, Audio preview, New menu keys).
+**Proved by** `bunx e2e run src/web/markdown-editor-blocks.e2e.ts src/web/focus-mode.e2e.ts src/web/paste-links.e2e.ts src/web/upload-files.e2e.ts src/web/markdown-editor-drafts.e2e.ts src/web/markdown-editor-early-typing.e2e.ts src/web/record-audio.e2e.ts src/web/audio-preview.e2e.ts src/web/keyboard.e2e.ts` from `e2e` (Text, Link, Focus editor, Draft, Upload, Record audio, Audio preview, New menu keys).
 
 Preconditions: signed in on `/`, grid loaded, no card with this run's marker.
 
@@ -462,7 +462,7 @@ User docs: [Features → Grid](../../../../apps/docs/content/docs/features.mdx#g
 - `tap` a card ("Text: …", "Link: …", "Quote: …", "Palette: …", "Image: …"), Enter, or `/?card=<id>`; hover buttons or `right_click`; `/archive`, `/trash`.
 - Card keys `f`, `e`, `t`, `x`, Delete; dialog keys `o` (⌘↵), `c`, `d`, `n`, `t`.
 
-**Proved by** `bunx e2e run src/web/data-layer.e2e.ts src/web/done-states.e2e.ts src/web/file-code-preview.e2e.ts src/web/trash-delete-forever.e2e.ts src/journey/09-web-product-surfaces.e2e.ts src/journey/17-empty-trash.e2e.ts src/web/side-panel.e2e.ts src/web/card-menu.e2e.ts src/web/edit-link.e2e.ts src/web/keyboard.e2e.ts` from `e2e` (Source file preview, Favorite, Restore, Delete forever, Empty Trash, Bulk, Done caption, Side panel, Card menu and keys, Link title, Edit link).
+**Proved by** `bunx e2e run src/web/data-layer.e2e.ts src/web/done-states.e2e.ts src/web/file-code-preview.e2e.ts src/web/trash-delete-forever.e2e.ts src/journey/09-web-product-surfaces.e2e.ts src/journey/09-web-bulk-actions.e2e.ts src/journey/17-empty-trash.e2e.ts src/web/side-panel.e2e.ts src/web/card-menu.e2e.ts src/web/edit-link.e2e.ts src/web/keyboard.e2e.ts` from `e2e` (Source file preview, Favorite, Restore, Delete forever, Empty Trash, Bulk, Done caption, Side panel, Card menu and keys, Link title, Edit link).
 
 Preconditions: signed in, a marked text card ([capture](./web.md#capture), [find](./web.md#find)). Undo anything done to seeded cards.
 
