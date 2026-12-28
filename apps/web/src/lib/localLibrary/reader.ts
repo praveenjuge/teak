@@ -15,11 +15,17 @@ export interface LocalPageParam {
   readonly numItems: number;
 }
 
+/** Cards as they are now, by id: `null` for one deleted for good. */
+export type BroughtCards = ReadonlyMap<string, ClientCard | null>;
+
 export interface LocalLibrary {
   /** Whether the copy answers this read whole, so it, not the server, reads it again after a change. */
   readonly answers: (query: LibraryQuery) => boolean;
-  /** Something changed on the server (the live socket): read the changes. */
-  readonly changed: () => void;
+  /**
+   * Something changed on the server (the live socket): take the cards that
+   * came along, or read the changes when some of them didn't.
+   */
+  readonly changed: (brought?: BroughtCards) => void;
   /** The copy's matches for a search with words, shown while the server's load. */
   readonly matches: (query: LibraryQuery) => readonly ClientCard[] | undefined;
   /** A page from the copy, or undefined when the server must answer. */
@@ -73,8 +79,9 @@ export const localMatches = (
   return query === undefined ? undefined : current?.matches(query);
 };
 
-/** Tells the copy that the server changed something. */
-export const localLibraryChanged = () => current?.changed();
+/** Tells the copy that the server changed something, and what, if known. */
+export const localLibraryChanged = (brought?: BroughtCards) =>
+  current?.changed(brought);
 
 /** Deletes every local card library in this browser (sign-out). */
 export const deleteLocalLibraries: Effect.Effect<void> = Effect.suspend(() =>

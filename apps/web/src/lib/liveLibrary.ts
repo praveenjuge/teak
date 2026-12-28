@@ -12,6 +12,7 @@ import {
   staleAfter,
 } from "./cardRefresh";
 import type { ClientCard } from "./cardTypes";
+import { showLiveCounts } from "./liveCounts";
 import { localLibraryChanged, readsLocally } from "./localLibrary/reader";
 import { READ_KEYS, ReadKey } from "./readKeys";
 import { refusalOf } from "./v1Errors";
@@ -123,11 +124,12 @@ const LIST_TABLES: ReadonlySet<string> = new Set([
   ReadKey.folderCards,
 ]);
 
-/** What a change to a card can touch besides the card, unknown here. */
+/**
+ * What a change to a card can touch besides the card, unknown here. The card
+ * count and the folders come with the change (`liveCounts.ts`).
+ */
 const CARD_KEYS = [
-  ReadKey.cardCount,
   ReadKey.cardLinks,
-  ReadKey.folderCards,
   ReadKey.hidden,
   ReadKey.tags,
   ReadKey.topSites,
@@ -272,16 +274,22 @@ export const applyLiveChange = (
   waiting: Set<string>
 ) =>
   Effect.gen(function* () {
-    localLibraryChanged();
     const unknownTable = change.tables.some(
       (table) => table !== "card_opens" && !KEYED_TABLES.has(table)
+    );
+    const brought = broughtCards(change);
+    localLibraryChanged(
+      !(change.resync || unknownTable) &&
+        change.cardIds.every((id) => brought.has(id))
+        ? brought
+        : undefined
     );
     if (change.resync || unknownTable) {
       yield* refreshServerReads(store, showsChange(change));
       return;
     }
+    yield* store.invalidateKeys(showLiveCounts(store, change));
     if (change.tables.length > 0) {
-      yield* store.invalidateKeys(change.tables);
       const lists = change.tables.some((table) => LIST_TABLES.has(table));
       const opened = change.tables.includes("card_opens");
       yield* refreshServerReads(
@@ -303,7 +311,7 @@ export const applyLiveChange = (
       }
       return;
     }
-    yield* patchLiveCards(store, change.cardIds, broughtCards(change));
+    yield* patchLiveCards(store, change.cardIds, brought);
   });
 
 export const followLibrary = (

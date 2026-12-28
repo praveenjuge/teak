@@ -71,6 +71,7 @@
     "@workos-inc/node": "12.4.2",
     "@workos/authkit-session": "0.9.3",
     "effect": "4.2.1",
+    "fake-indexeddb": "^6.2.5",
     "@effect/platform-bun": "4.2.1",
     "fflate": "^0.8.4",
     "fontkitten": "1.0.3",

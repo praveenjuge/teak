@@ -577,4 +577,24 @@ describe("cards in live changes", () => {
       expect(answer).toEqual({});
     })
   );
+
+  it.live("one says what the changes feed says of it, for the app's copy", () =>
+    Effect.gen(function* () {
+      const feed = yield* v1("/v1/cards/changes?since=0&limit=100");
+      const items = feed.body.items as { id: string }[];
+      const { cards } = yield* read(items.slice(0, 5).map(({ id }) => id));
+      const brought = JSON.parse(JSON.stringify(cards)) as { id: string }[];
+      expect(brought.length).toBeGreaterThan(1);
+      for (const card of brought) {
+        const {
+          backlinks: _backlinks,
+          backlinksTruncated: _backlinksTruncated,
+          links: _links,
+          linksTruncated: _linksTruncated,
+          ...rest
+        } = card as Record<string, unknown>;
+        expect(rest).toEqual(items.find(({ id }) => id === card.id));
+      }
+    })
+  );
 });

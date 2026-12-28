@@ -1,6 +1,11 @@
 import { describe, expect, it } from "@teak/shared/testing/effectTest";
 import { Effect } from "effect";
-import { closeLiveSessions, liveFeed, liveMessage } from "./live";
+import {
+  closeLiveSessions,
+  type LiveReads,
+  liveFeed,
+  liveMessage,
+} from "./live";
 
 class FakeSocket {
   sent: unknown[] = [];
@@ -39,7 +44,9 @@ const appSocket = (session = "session_1") =>
     watches: [],
   });
 
-const noCards = () => Effect.die(new Error("nobody asked for cards"));
+const nothing = () => Effect.die(new Error("nobody asked for cards"));
+const noCards: LiveReads = { cards: nothing, counts: nothing };
+const noCounts = () => Effect.succeed({});
 
 const stateWith = (sockets: FakeSocket[]) =>
   ({ getWebSockets: () => sockets }) as unknown as DurableObjectState;
@@ -122,14 +129,23 @@ describe("live library socket", () => {
         ws.sent = [];
       }
       const reads: unknown[] = [];
-      const feed = liveFeed(stateWith(all), (cardIds, url) => {
-        reads.push([cardIds, url]);
-        return Effect.succeed({ cards: [{ id: "a" }], deletedIds: ["b"] });
+      const feed = liveFeed(stateWith(all), {
+        cards: (cardIds, url) => {
+          reads.push([cardIds, url]);
+          return Effect.succeed({ cards: [{ id: "a" }], deletedIds: ["b"] });
+        },
+        counts: (changed) => {
+          reads.push(changed);
+          return Effect.succeed({ cardCount: 1 });
+        },
       });
       feed.note("cards", "a");
       feed.note("cards", "b");
       yield* settle();
-      expect(reads).toEqual([[["a", "b"], URL_OPENED]]);
+      expect(reads).toEqual([
+        [["a", "b"], URL_OPENED],
+        { cards: true, folders: false },
+      ]);
       // Exactly the message apps got before cards came along.
       const ids = { cardIds: ["a", "b"], tables: [], resync: false };
       const said = (change: unknown) => [
@@ -138,17 +154,29 @@ describe("live library socket", () => {
       expect(older.sent).toEqual(said(ids));
       expect(key.sent).toEqual(said(ids));
       expect(asked.sent).toEqual(
-        said({ ...ids, cards: [{ id: "a" }], deletedIds: ["b"] })
+        said({
+          ...ids,
+          cards: [{ id: "a" }],
+          cardCount: 1,
+          deletedIds: ["b"],
+        })
       );
     })
   );
 
-  it.live("a change to many cards, or to none, reads no card", () =>
+  it.live("a change to many cards, or to none, brings its counts alone", () =>
     Effect.gen(function* () {
       const ws = appSocket();
       watchCards(ws, 1);
       ws.sent = [];
-      const feed = liveFeed(stateWith([ws]), noCards);
+      const asked: unknown[] = [];
+      const feed = liveFeed(stateWith([ws]), {
+        cards: nothing,
+        counts: (changed) => {
+          asked.push(changed);
+          return Effect.succeed({});
+        },
+      });
       feed.note("folders", "f");
       yield* settle();
       for (let card = 0; card < 26; card++) {
@@ -156,6 +184,10 @@ describe("live library socket", () => {
       }
       yield* settle();
       expect(ws.sent).toHaveLength(2);
+      expect(asked).toEqual([
+        { cards: false, folders: true },
+        { cards: true, folders: false },
+      ]);
       expect(JSON.stringify(ws.sent)).not.toContain("deletedIds");
     })
   );
@@ -166,12 +198,15 @@ describe("live library socket", () => {
       watchCards(ws, 1);
       ws.sent = [];
       let reads = 0;
-      const feed = liveFeed(stateWith([ws]), () => {
-        reads += 1;
-        const cards = [{ version: reads }];
-        return Effect.succeed({ cards }).pipe(
-          Effect.delay(reads === 1 ? 150 : 0)
-        );
+      const feed = liveFeed(stateWith([ws]), {
+        cards: () => {
+          reads += 1;
+          const cards = [{ version: reads }];
+          return Effect.succeed({ cards }).pipe(
+            Effect.delay(reads === 1 ? 150 : 0)
+          );
+        },
+        counts: noCounts,
       });
       feed.note("cards", "a");
       yield* settle();

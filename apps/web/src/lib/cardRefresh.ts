@@ -3,6 +3,7 @@ import { Effect } from "effect";
 import type { PageParam, V1Page } from "./appQueries";
 import {
   type CardWriteRefresh,
+  invalidateAfterWrite,
   readsCardState,
   refreshLiveQueries,
   writeState,
@@ -366,7 +367,7 @@ export const cardWrite = <Variables, Result>(
         patchCards(store, new Map([[answer.id, answer]]));
       }
       if (keys?.length) {
-        yield* store.invalidateKeys(keys);
+        yield* invalidateAfterWrite(store, keys);
       }
       return staleAfter({ after, before: was, cardIds });
     }),
@@ -442,7 +443,7 @@ export const cardCreated = <Variables, Result>(
       return () => false;
     }
     if (keys?.length) {
-      yield* store.invalidateKeys(keys);
+      yield* invalidateAfterWrite(store, keys);
     }
     const dropPlaceholder = () => {
       if (replaces) {

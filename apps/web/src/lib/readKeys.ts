@@ -16,6 +16,8 @@ export const ReadKey = {
   cardLinks: "card_links",
   folders: "folders",
   folderCards: "folder_cards",
+  /** What a folder's rules pick, which follows the folders. */
+  folderRules: "folder_rules",
   /** Whether a view holds hidden cards. */
   hidden: "hidden",
   /** The tags on cards and the tag list built from them. */
@@ -49,7 +51,7 @@ export const READ_KEYS: Readonly<Record<string, readonly string[]>> = {
   listHighlights: ["highlights"],
   listImportFailures: ["import_jobs"],
   listTopSites: [K.topSites],
-  previewFolderRule: [K.folders, "folder_rule_runs"],
+  previewFolderRule: [K.folders, K.folderRules, "folder_rule_runs"],
 };
 
 export const readKeysOf = (

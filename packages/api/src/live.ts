@@ -20,8 +20,20 @@ export class LibraryChange extends Schema.Class<LibraryChange>("LibraryChange")(
      * neither this nor `deletedIds` is to be read.
      */
     cards: Schema.optionalKey(Schema.Array(Schema.Unknown)),
+    /**
+     * How many cards are outside Trash now, as `getMe` counts them: sent
+     * where `cards` can be, whenever a card changed. A server that sends it
+     * also names `folder_cards` whenever a folder's count changed.
+     */
+    cardCount: Schema.optionalKey(Schema.Number),
     /** Those of them deleted for good, sent with `cards`. */
     deletedIds: Schema.optionalKey(Schema.Array(Schema.String)),
+    /**
+     * Every folder now, as `listFolders` answers them: sent where `cards`
+     * can be, when a folder or the cards in one changed. Read the folders
+     * when it's missing.
+     */
+    folders: Schema.optionalKey(Schema.Array(Schema.Unknown)),
     /** Other tables written, by name (`folders`, `jobs`, `card_tags`, …). */
     tables: Schema.Array(Schema.String),
     /**

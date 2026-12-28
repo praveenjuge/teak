@@ -7,7 +7,7 @@ import {
   type QueryKey,
   type WriteOutcome,
 } from "./appStore/store";
-import { readKeysOf } from "./readKeys";
+import { ReadKey, readKeysOf } from "./readKeys";
 import { refusalOf } from "./v1Errors";
 import { holdsWorkInProgress, refreshWhenWorkSettles } from "./workInProgress";
 
@@ -68,6 +68,28 @@ const liveAtom = Atom.make(false).pipe(Atom.keepAlive);
 
 export const setLiveLibrary = (store: AppStore, up: boolean) =>
   store.registry.set(liveAtom, up);
+
+/**
+ * What a card write needn't read itself while the vault tells the app of its
+ * changes: word of the write brings these along (`liveCounts.ts`).
+ */
+const TOLD_LIVE: ReadonlySet<string> = new Set([
+  ReadKey.cardCount,
+  ReadKey.folderCards,
+]);
+
+/** Reads again what shows `keys`, less what the vault is about to tell. */
+export const invalidateAfterWrite = (
+  store: AppStore,
+  keys: readonly string[]
+): Effect.Effect<void> =>
+  Effect.suspend(() =>
+    store.invalidateKeys(
+      store.registry.get(liveAtom)
+        ? keys.filter((key) => !TOLD_LIVE.has(key))
+        : keys
+    )
+  );
 
 export interface WriteState {
   /** Moves on as a write starts and as it settles. */

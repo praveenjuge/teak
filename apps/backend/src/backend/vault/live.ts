@@ -71,6 +71,9 @@ const SHOWN_TABLES: ReadonlySet<string> = new Set([
   "tag_operations",
 ]);
 
+/** The tables the folder list is built from. */
+const FOLDER_TABLES = ["folder_cards", "folders"];
+
 const encodeChange = Schema.encodeSync(LibraryChange);
 
 const RequestId = Schema.Union([Schema.String, Schema.Number]);
@@ -226,6 +229,17 @@ export type ReadLiveCards = (
   url: string
 ) => Effect.Effect<Pick<LibraryChange, "cards" | "deletedIds">>;
 
+/** The card count and folders a change brings, for the parts it touched. */
+export type ReadLiveCounts = (changed: {
+  readonly cards: boolean;
+  readonly folders: boolean;
+}) => Effect.Effect<Pick<LibraryChange, "cardCount" | "folders">>;
+
+export interface LiveReads {
+  readonly cards: ReadLiveCards;
+  readonly counts: ReadLiveCounts;
+}
+
 /** Closes the sockets of signed-out sessions: `signedOut` picks them. */
 export const closeLiveSessions = (
   state: DurableObjectState,
@@ -244,7 +258,7 @@ export const closeLiveSessions = (
 
 const pushChange = (
   state: DurableObjectState,
-  readCards: ReadLiveCards,
+  reads: LiveReads,
   { cardIds, tables }: PendingChange
 ) =>
   Effect.gen(function* () {
@@ -264,15 +278,19 @@ const pushChange = (
         attachment.watches.length > 0 &&
         now - attachment.openedAt <= LIVE_MAX_AGE_MS
     )?.attachment.url;
+    const fits =
+      change.cardIds.length > 0 && change.cardIds.length <= MAX_LIVE_CARDS;
     const withCards =
-      asking !== undefined &&
-      change.cardIds.length > 0 &&
-      change.cardIds.length <= MAX_LIVE_CARDS
-        ? new LibraryChange({
+      asking === undefined
+        ? change
+        : new LibraryChange({
             ...change,
-            ...(yield* readCards(change.cardIds, asking)),
-          })
-        : change;
+            ...(fits ? yield* reads.cards(change.cardIds, asking) : {}),
+            ...(yield* reads.counts({
+              cards: cardIds.size > 0,
+              folders: FOLDER_TABLES.some((table) => tables.has(table)),
+            })),
+          });
     for (const { attachment, ws } of sockets) {
       if (now - attachment.openedAt > LIVE_MAX_AGE_MS) {
         yield* close(ws, 4001, "Reconnect with a fresh credential");
@@ -295,7 +313,7 @@ const pushChange = (
  */
 export const liveFeed = (
   state: DurableObjectState,
-  readCards: ReadLiveCards
+  reads: LiveReads
 ): LiveFeed => {
   const pending = MutableRef.make(Option.none<PendingChange>());
 
@@ -308,7 +326,7 @@ export const liveFeed = (
     MutableRef.set(pending, Option.none());
     return Option.match(change, {
       onNone: () => Effect.void,
-      onSome: (noted) => pushChange(state, readCards, noted),
+      onSome: (noted) => pushChange(state, reads, noted),
     });
   }).pipe(oneAtATime.withPermits(1), Effect.delay(FLUSH_DELAY));
 

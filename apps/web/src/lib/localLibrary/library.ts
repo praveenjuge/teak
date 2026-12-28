@@ -6,6 +6,7 @@ import { resource } from "../scoped";
 import { holdsWorkInProgress } from "../workInProgress";
 import { type CardRow, LibraryDb, libraryDatabaseLayer } from "./database";
 import {
+  broughtChanges,
   gridCardOf,
   keepSignedLinks,
   localAnswer,
@@ -13,14 +14,19 @@ import {
   matchLocal,
   pageOf,
 } from "./query";
-import { type LocalPageParam, setLocalLibrary } from "./reader";
+import {
+  type BroughtCards,
+  type LocalPageParam,
+  setLocalLibrary,
+} from "./reader";
 
 // The local card library: every card outside Trash, in the grid's shape,
 // kept in IndexedDB and in memory, so library lists, filters, sorts and the
 // first matches of a search come from the browser in a few milliseconds.
 // It reads the whole library once (`GET /v1/cards/changes?since=0`), then
-// only what changed: after the live socket says something did, after this
-// app's own writes, and every so often while it's in use. Loaded on its own
+// only what changed: the cards the live socket brings, or a read of the
+// changes when it doesn't bring them all, after this app's own writes, and
+// every so often while it's in use. Loaded on its own
 // once someone is signed in; it takes what it needs from the app as
 // arguments, so its chunk doesn't split the app's own modules.
 
@@ -108,8 +114,16 @@ export const followLocalLibrary = Effect.fnUntraced(function* (
       .upsert({ key: "sync", watermark, completeAt, shape: SHAPE });
   });
 
-  /** Keeps `items` and drops `gone`, in memory and in IndexedDB. */
-  const apply = (items: readonly ClientCard[], gone: readonly string[]) =>
+  /**
+   * Keeps `items` and drops `gone`, in memory and in IndexedDB. Only the
+   * feed moves the watermark: cards that came another way say nothing of
+   * the changes before them.
+   */
+  const apply = (
+    items: readonly ClientCard[],
+    gone: readonly string[],
+    fromFeed = false
+  ) =>
     Effect.gen(function* () {
       if (items.length === 0 && gone.length === 0) {
         return false;
@@ -135,10 +149,12 @@ export const followLocalLibrary = Effect.fnUntraced(function* (
         });
         // Never past this device's clock: a card stamped ahead of it would
         // otherwise hide changes made before that time.
-        watermark = Math.max(
-          watermark,
-          Math.min((row.card as ClientCard).updatedAt, now)
-        );
+        if (fromFeed) {
+          watermark = Math.max(
+            watermark,
+            Math.min((row.card as ClientCard).updatedAt, now)
+          );
+        }
       }
       for (const id of gone) {
         kept.delete(id);
@@ -166,7 +182,8 @@ export const followLocalLibrary = Effect.fnUntraced(function* (
         changed =
           (yield* apply(
             page.items as unknown as ClientCard[],
-            page.deletedIds
+            page.deletedIds,
+            true
           )) || changed;
         cursor = page.pageInfo.hasMore
           ? (page.pageInfo.nextCursor ?? undefined)
@@ -188,20 +205,55 @@ export const followLocalLibrary = Effect.fnUntraced(function* (
     })
   );
 
+  /** Takes the cards live changes brought, in place of reading them. */
+  const take = (brought: BroughtCards) =>
+    oneAtATime.withPermits(1)(
+      Effect.gen(function* () {
+        const { gone, items } = broughtChanges(
+          (id) => kept.get(id)?.card,
+          brought
+        );
+        const changed = yield* apply(items, gone);
+        caughtUpAt = yield* Clock.currentTimeMillis;
+        return changed;
+      })
+    );
+
   const kicks = yield* Queue.sliding<void>(1);
+  let mustRead = false;
+  let waiting = new Map<string, ClientCard | null>();
   const kick = () => {
+    mustRead = true;
     Queue.offerUnsafe(kicks, undefined);
+  };
+  const changed = (brought?: BroughtCards) => {
+    // After this app's own write its changes are read whole: a list that
+    // reads next waits for them.
+    if (!brought || options.writeEpoch() !== caughtUpEpoch) {
+      kick();
+      return;
+    }
+    if (brought.size > 0) {
+      for (const [id, card] of brought) {
+        waiting.set(id, card);
+      }
+      Queue.offerUnsafe(kicks, undefined);
+    }
   };
 
   /** Catch-ups behind reads and live changes, then the reads again. */
   const follow = Effect.forever(
     Effect.gen(function* () {
       yield* Queue.take(kicks);
-      const changed = yield* catchUp.pipe(
+      const brought = waiting;
+      const reads = mustRead;
+      waiting = new Map();
+      mustRead = false;
+      const news = yield* (reads ? catchUp : take(brought)).pipe(
         Effect.retry({ schedule: Schedule.exponential("2 seconds"), times: 3 }),
         Effect.orElseSucceed(() => false)
       );
-      if (changed) {
+      if (news) {
         yield* options.refresh;
       }
     })
@@ -280,7 +332,7 @@ export const followLocalLibrary = Effect.fnUntraced(function* (
 
   // Once: an opening that fails after this and runs again keeps its place.
   const register = yield* Effect.cached(
-    resource(() => setLocalLibrary({ answers, changed: kick, matches, page }))
+    resource(() => setLocalLibrary({ answers, changed, matches, page }))
   );
 
   /** Opens the copy, or reads the whole library into a new one. */

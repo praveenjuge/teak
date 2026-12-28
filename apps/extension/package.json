@@ -28,7 +28,7 @@
   },
   "devDependencies": {
     "@happy-dom/global-registrator": "catalog:",
-    "fake-indexeddb": "^6.2.5",
+    "fake-indexeddb": "catalog:",
     "vite": "catalog:",
     "wxt": "^0.21.5"
   }

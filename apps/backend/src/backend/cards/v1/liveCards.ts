@@ -1,6 +1,9 @@
 import { Effect } from "effect";
+import { readFreeCardAllowance } from "../../account/profile";
+import { listFolders } from "../../folders/queries";
+import { serializeFolder } from "../../folders/v1Reads";
 import type { ReadContext } from "../../reads/context";
-import type { ReadLiveCards } from "../../vault/live";
+import type { ReadLiveCards, ReadLiveCounts } from "../../vault/live";
 import { cards } from "../../vault/schema";
 import { vaultDocument } from "../../vault/vaultSql";
 import type { CardDoc } from "../finish";
@@ -46,6 +49,37 @@ export const liveCards =
       Effect.catchCause((cause) =>
         Effect.as(
           Effect.logWarning("[live] cards left out of a change", cause),
+          {}
+        )
+      )
+    );
+
+/** The most characters of folders one live message holds. */
+export const MAX_LIVE_FOLDERS_LENGTH = 64 * 1024;
+
+/**
+ * The card count and the folders a live message brings along, as `getMe` and
+ * `listFolders` answer them. What fails or doesn't fit is left for the app to
+ * read.
+ */
+export const liveCounts =
+  (ctx: Pick<ReadContext, "vault">): ReadLiveCounts =>
+  (changed) =>
+    Effect.gen(function* () {
+      const count = changed.cards
+        ? { cardCount: (yield* readFreeCardAllowance(ctx)).cardCount }
+        : {};
+      if (!changed.folders) {
+        return count;
+      }
+      const folders = (yield* listFolders(ctx)).map(serializeFolder);
+      return JSON.stringify(folders).length > MAX_LIVE_FOLDERS_LENGTH
+        ? count
+        : { ...count, folders };
+    }).pipe(
+      Effect.catchCause((cause) =>
+        Effect.as(
+          Effect.logWarning("[live] counts left out of a change", cause),
           {}
         )
       )

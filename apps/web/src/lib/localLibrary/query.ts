@@ -14,6 +14,7 @@ import {
 import { cardSiteHost } from "@teak/shared/utils/urlHost";
 import type { ClientCard } from "../cardTypes";
 import type { LibraryQuery } from "../librarySearch";
+import type { BroughtCards } from "./reader";
 
 // What the local card library answers, and how: the same filters and
 // search grammar as `GET /v1/cards/library` (`filterLocalCards` in
@@ -61,6 +62,31 @@ export const gridCardOf = (card: ClientCard): ClientCard => {
     tile.contentIsExcerpt = true;
   }
   return tile as ClientCard;
+};
+
+/**
+ * What the cards of a live change do to the copy: the ones to keep, and the
+ * held ones to drop (in Trash or deleted). A card older than the one held
+ * changes nothing.
+ */
+export const broughtChanges = (
+  held: (id: string) => ClientCard | undefined,
+  brought: BroughtCards
+): { gone: string[]; items: ClientCard[] } => {
+  const gone: string[] = [];
+  const items: ClientCard[] = [];
+  for (const [id, card] of brought) {
+    const was = held(id);
+    if (card && was && card.updatedAt < was.updatedAt) {
+      continue;
+    }
+    if (card && !card.isDeleted) {
+      items.push(card);
+    } else if (was) {
+      gone.push(id);
+    }
+  }
+  return { gone, items };
 };
 
 const LOCAL_SORTS: ReadonlySet<CardListSort> = new Set<CardListSort>([

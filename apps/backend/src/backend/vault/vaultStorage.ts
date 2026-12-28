@@ -18,7 +18,7 @@ import type { TeakConfig } from "../../services/config";
 import type { CryptoServices } from "../../services/crypto";
 import { globalHandle } from "../../services/globalDatabase";
 import { observabilityLayer } from "../../services/observability";
-import { liveCards } from "../cards/v1/liveCards";
+import { liveCards, liveCounts } from "../cards/v1/liveCards";
 import type { Env } from "../env";
 import type { VaultDb } from "../reads/context";
 import { makeVaultReadCache } from "../search/readCache";
@@ -120,7 +120,10 @@ export class VaultStorage extends Context.Service<
       },
       readCache,
     };
-    const live = liveFeed(state, liveCards({ env, vault }));
+    const live = liveFeed(state, {
+      cards: liveCards({ env, vault }),
+      counts: liveCounts({ vault }),
+    });
     const stores = (): WriteStores => ({
       global: globalHandle(env.GLOBAL_DB),
       transactionSync: (fn) => storage.transactionSync(fn),

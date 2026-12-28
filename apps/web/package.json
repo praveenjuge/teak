@@ -46,6 +46,7 @@
     "@tailwindcss/vite": "catalog:",
     "@types/node": "catalog:",
     "cf": "1.0.0",
+    "fake-indexeddb": "catalog:",
     "icu-minify": "catalog:",
     "tailwindcss": "catalog:",
     "vite": "catalog:"

@@ -24,6 +24,11 @@ const favorites = [
   { query: { favorited: true } },
   50,
 ];
+const me = ["app", "getMe", {}];
+const folders = ["app", "listFolders", {}];
+const openFolder = ["app", "getFolder", { params: { folderId: "f1" } }];
+const recipes = { cardCount: 1, id: "f1", kind: "manual", name: "Recipes" };
+const COUNT_READS = ["getMe", "listFolders", "getFolder"];
 const pages = (...items: unknown[]) => ({
   pageParams: [{ cursor: null, numItems: 50 }],
   pages: [{ items, pageInfo: { hasMore: false, nextCursor: null } }],
@@ -39,13 +44,17 @@ const setup = Effect.fnUntraced(function* () {
     () => import("../appStore/store")
   );
   const reads: string[] = [];
+  const answers = { afterMs: 0 };
   const watch = (queryKey: unknown[], data: unknown) => {
     const name = `${queryKey[1]}${JSON.stringify(queryKey[2])}`;
     const options = {
       ...queryOptions({
         queryKey,
         queryFn: () =>
-          Effect.sync(() => reads.push(name)).pipe(Effect.as(data)),
+          Effect.sync(() => reads.push(name)).pipe(
+            Effect.andThen(Effect.sleep(answers.afterMs)),
+            Effect.as(data)
+          ),
       }),
       staleTimeMs: 60_000,
     };
@@ -56,6 +65,9 @@ const setup = Effect.fnUntraced(function* () {
     watch(grid, pages(row)),
     watch(favorites, pages()),
     watch(["app", "getTagSummary", {}], { summary: [] }),
+    watch(me, { data: { canCreateCard: true, cardCount: 1, cardLimit: 2 } }),
+    watch(folders, { items: [recipes] }),
+    watch(openFolder, recipes),
   ];
   const apply = (fields: Partial<LibraryChange>) =>
     applyLiveChange(
@@ -73,6 +85,7 @@ const setup = Effect.fnUntraced(function* () {
       ? transport.requests.filter((request) => request.path === path).length
       : reads.filter((name) => name.startsWith(path)).length;
   return {
+    answers,
     reads,
     apply,
     client,
@@ -181,12 +194,66 @@ it.live("an older copy than the one on screen changes nothing", () =>
     const { apply, client, reads, stop } = yield* setup();
     yield* apply({
       cardIds: ["a"],
+      cardCount: 1,
       cards: [{ ...row, title: "Old", updatedAt: 0 }],
       deletedIds: [],
     });
     const held = client.getQueryData(grid) as ReturnType<typeof pages>;
     expect((held.pages[0].items[0] as typeof row).title).toBe("A");
     expect(reads).toEqual([]);
+    stop();
+  })
+);
+
+it.live("the counts a change brings show without a read", () =>
+  Effect.gen(function* () {
+    const { apply, client, readsOf, stop } = yield* setup();
+    const now = { ...recipes, cardCount: 2, name: "Dinner" };
+    yield* apply({
+      cardCount: 2,
+      cardIds: ["a"],
+      cards: [{ ...row, title: "B", updatedAt: 2 }],
+      deletedIds: [],
+      folders: [now],
+      tables: ["folder_cards", "folders"],
+    });
+    expect(client.getQueryData(me)).toEqual({
+      data: { canCreateCard: false, cardCount: 2, cardLimit: 2 },
+    });
+    expect(client.getQueryData(folders)).toEqual({ items: [now] });
+    expect(client.getQueryData(openFolder)).toEqual(now);
+    expect(COUNT_READS.map(readsOf)).toEqual([0, 0, 0]);
+    stop();
+  })
+);
+
+it.live("counts a change didn't bring are read, also for an echo", () =>
+  Effect.gen(function* () {
+    const { apply, readsOf, stop } = yield* setup();
+    yield* apply({ cardIds: ["a"], cards: [row], deletedIds: [] });
+    expect(COUNT_READS.map(readsOf)).toEqual([1, 1, 1]);
+    yield* apply({ tables: ["folders"] });
+    expect(COUNT_READS.map(readsOf)).toEqual([1, 2, 2]);
+    stop();
+  })
+);
+
+it.live("an open folder that is gone from the folders is read", () =>
+  Effect.gen(function* () {
+    const { apply, readsOf, stop } = yield* setup();
+    yield* apply({ folders: [], tables: ["folders"] });
+    expect(readsOf("getFolder")).toBe(1);
+    stop();
+  })
+);
+
+it.live("a count never replaces what a read under way will answer", () =>
+  Effect.gen(function* () {
+    const { answers, apply, client, readsOf, stop } = yield* setup();
+    answers.afterMs = 50;
+    yield* client.refresh({ queryKey: me });
+    yield* apply({ cardCount: 2, cardIds: ["a"], cards: [row] });
+    expect(readsOf("getMe")).toBe(2);
     stop();
   })
 );

@@ -214,6 +214,21 @@ test("a card still processing reads again until it settles, then stops", ({
       yield* Effect.promise(() =>
         browser.route("**/v1/cards/changes?**", answerAsProcessing)
       );
+      // Live changes bring the card itself, which no route can answer for: ask
+      // for its id alone.
+      yield* Effect.promise(() =>
+        browser.addInitScript(() => {
+          const { send } = WebSocket.prototype;
+          WebSocket.prototype.send = function (data) {
+            send.call(
+              this,
+              typeof data === "string"
+                ? data.replace('"cards":true', '"cards":false')
+                : data
+            );
+          };
+        })
+      );
 
       yield* gotoApp(browser, "/");
       yield* Effect.promise(() =>
@@ -277,5 +292,55 @@ test("the first page load comes with the library already in it", ({
       yield* Effect.promise(() =>
         expect.poll(serverRendered, { timeout: 30_000 }).toBe(true)
       );
+    })
+  ));
+
+test("a change made elsewhere shows without reading the account, folders or changes", ({
+  browser,
+  screen,
+  library,
+}) =>
+  runSpec(
+    Effect.gen(function* () {
+      const run = Date.now();
+      const after = `Told live after ${run}`;
+      const id = yield* library.create(`Told live before ${run}`);
+      yield* library.waitForProcessing([id]);
+      const { id: folderId } = yield* Effect.promise(() =>
+        library.client.folders.create({ name: `Live ${run}` })
+      );
+      yield* gotoApp(browser, `/f/${folderId}`);
+      yield* Effect.promise(() =>
+        expect(screen.getByRole("link", `Live ${run}`)).toBeVisible({
+          timeout: 30_000,
+        })
+      );
+      // Past the page's own first reads and the copy of the library.
+      yield* Effect.sleep(3000);
+
+      const reads: string[] = [];
+      for (const path of ["me", "folders", "folders/*", "cards/changes?**"]) {
+        yield* Effect.promise(() =>
+          browser.route(`**/v1/${path}`, (route: WebRoute) => {
+            reads.push(route.request.url);
+            return route.continue();
+          })
+        );
+      }
+      yield* Effect.promise(() =>
+        library.client.folders.addCards(folderId, [id])
+      );
+      yield* Effect.promise(() =>
+        expect(screen.getByText("1 card")).toBeVisible({ timeout: 15_000 })
+      );
+      yield* Effect.promise(() =>
+        library.client.cards.update(id, { content: after })
+      );
+      yield* Effect.promise(() =>
+        expect(cardNamed(screen, after)).toBeVisible({ timeout: 15_000 })
+      );
+      yield* library.waitForProcessing([id]);
+      yield* Effect.sleep(1000);
+      expect(reads).toEqual([]);
     })
   ));
