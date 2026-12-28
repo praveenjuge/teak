@@ -47,6 +47,11 @@ public struct PreparedCode: Equatable, Sendable, Decodable {
 
     public init(code: String, colors: [Int]?) { (self.code, self.colors) = (code, colors) }
 
+    /// Without the line break a file ends in, which would leave a blank row.
+    public var withoutLastLineBreak: PreparedCode {
+        code.last?.isNewline == true ? PreparedCode(code: String(code.dropLast()), colors: colors) : self
+    }
+
     public struct Run: Equatable, Sendable {
         public var text: String
         public let color: CodeColor

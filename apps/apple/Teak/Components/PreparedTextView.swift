@@ -8,7 +8,7 @@ struct PreparedTextView: View {
 
     var body: some View {
         switch text {
-        case let .code(code): CodePanel(code: code)
+        case let .code(code): CodePanel(code: code.withoutLastLineBreak)
         case let .document(blocks): PreparedBlocks(blocks: blocks).textSelection(.enabled)
         }
     }
@@ -16,12 +16,13 @@ struct PreparedTextView: View {
 
 private struct PreparedBlocks: View {
     let blocks: [PreparedBlock]
+    var spacing: CGFloat = 12
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private static let style = Font.TextStyle.callout
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: spacing) {
             ForEach(Array(blocks.enumerated()), id: \.offset) { _, block in view(for: block) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -59,7 +60,7 @@ private struct PreparedBlocks: View {
             } else {
                 Text(item.marker).foregroundStyle(.secondary).monospacedDigit()
             }
-            PreparedBlocks(blocks: item.blocks)
+            PreparedBlocks(blocks: item.blocks, spacing: 6)
         }
         .font(.allo(Self.style))
     }
@@ -156,7 +157,7 @@ private struct CodePanel: View {
     }
 
     private static func color(_ color: CodeColor) -> Color? {
-        Color(hex: switch color {
+        let hex = switch color {
         case .plain: "#9CDCFE"
         case .comment: "#6A9955"
         case .keyword: "#569CD6"
@@ -165,6 +166,7 @@ private struct CodePanel: View {
         case .title: "#DCDCAA"
         case .type: "#4EC9B0"
         case .selector: "#D7BA7D"
-        })
+        }
+        return Color(hex: hex)
     }
 }

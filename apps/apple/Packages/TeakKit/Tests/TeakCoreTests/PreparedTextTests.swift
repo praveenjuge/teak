@@ -118,7 +118,7 @@ struct PreparedTextRows: Decodable, Sendable {
     }
 }
 
-@Suite struct PreparedTextTests {
+@Suite(.english) struct PreparedTextTests {
     @Test(arguments: PreparedTextRows.shared.links)
     func asksForThePreparedVersionWithTheFilesOwnLink(_ row: PreparedTextRows.Link) throws {
         #expect(PreparedText.url(try #require(URL(string: row.signed)), view: row.view)?.absoluteString == row.url)
@@ -147,6 +147,14 @@ struct PreparedTextRows: Decodable, Sendable {
             [.init("c\nd", .keyword)],
         ])
         #expect(PreparedCode(code: "a\nb", colors: nil).groups(lines: 200) == [[.init("a\nb", .plain)]])
+    }
+
+    @Test func leavesNoBlankRowUnderAFile() {
+        let code = PreparedCode(code: "a\nb\n", colors: [4, 1])
+        #expect(code.withoutLastLineBreak.runs == [.init("a\nb", .comment)])
+        #expect(PreparedCode(code: "a\r\n", colors: nil).withoutLastLineBreak.code == "a")
+        #expect(PreparedCode(code: "a\n\n", colors: nil).withoutLastLineBreak.code == "a\n")
+        #expect(PreparedCode(code: "a", colors: nil).withoutLastLineBreak.code == "a")
     }
 
     @Test func refusesAKindItDoesNotKnow() {
