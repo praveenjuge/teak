@@ -286,9 +286,7 @@ const lastImport = (
 };
 
 const idleStage = (
-  job: ImportJob | null | undefined,
   source: (typeof IMPORT_PICKER_MODES)[number],
-  now: number | null,
   i18n: Translations
 ) => {
   const t = i18n.t("settings.import");
@@ -307,33 +305,18 @@ const idleStage = (
       uiLocale: i18n.intl ?? "en",
       label: t("importFrom"),
     },
-    file: t("file"),
     orDrop: t("orDrop"),
     hint: `${t(`sources.${source}.hint`)} ${t("upTo", { size: formatBytes(IMPORT_SOURCES[source].maxBytes, i18n.intl) })}`,
     example: source === "csv" ? t("csvExample") : null,
-    loading: job === undefined,
-    lastText: lastImport(job, now, i18n),
-    // Holds its place until the browser's clock is known.
-    lastHidden: Boolean(job) && now === null,
-    lastFile: job?.fileName
-      ? t("lastImportFile", {
-          file: job.fileName,
-          source: t(`sources.${job.mode}.title`),
-        })
-      : null,
   });
 };
 
 const stageOf = (
   state: ImportState,
   {
-    job,
-    now,
     percent,
     source,
   }: {
-    job: ImportJob | null | undefined;
-    now: number | null;
     percent: number | null;
     source: (typeof IMPORT_PICKER_MODES)[number];
   },
@@ -360,7 +343,7 @@ const stageOf = (
     case "running":
       return runningStage(state.job, percent, t);
     default:
-      return idleStage(job, source, now, i18n);
+      return idleStage(source, i18n);
   }
 };
 
@@ -460,9 +443,16 @@ export const ImportSection = Html.component({
       const ended = !running && job && !isActive(job.status) ? job : null;
       return ImportView(h, {
         props: {
-          title: i18n.t("settings.data")("importTitle"),
+          region: i18n.t("settings.data")("importTitle"),
+          title: t("title"),
+          summary:
+            lastImport(job, now, i18n) ??
+            i18n.t("settings.data")("importDescription"),
+          summaryHidden: Boolean(job) && now === null,
+          start: t("startImport"),
+          close: i18n.t("common")("close"),
           loading: i18n.t("ui")("loading"),
-          stage: stageOf(state, { job, now, percent, source }, i18n),
+          stage: stageOf(state, { percent, source }, i18n),
           accept: interrupted ? ALL_EXTENSIONS : acceptFor(source),
           fileLabel: interrupted
             ? t("chooseResumeFile")

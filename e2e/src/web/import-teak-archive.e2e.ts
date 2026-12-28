@@ -4,7 +4,12 @@ import { join } from "node:path";
 import { Effect } from "effect";
 import { runSpec } from "../effect/suite";
 import { apiFetch } from "../helpers/api";
-import { clientFor, createApiAccount, gotoApp } from "../helpers/app";
+import {
+  clientFor,
+  createApiAccount,
+  gotoApp,
+  pickImportSource,
+} from "../helpers/app";
 import { retry } from "../helpers/test";
 import { expect, test } from "./fixtures";
 
@@ -58,15 +63,10 @@ test(
         yield* Effect.promise(() =>
           expect(panel).toBeVisible({ timeout: 30_000 })
         );
-        yield* Effect.promise(() =>
-          panel.getByRole("combobox", "Import from").click()
-        );
-        yield* Effect.promise(() =>
-          screen.getByRole("option", "Teak archive").click()
-        );
+        const dialog = yield* pickImportSource(screen, "Teak archive");
         yield* Effect.promise(() =>
           expect(
-            panel.getByText("A ZIP from Export your data in Teak.", {
+            dialog.getByText("A ZIP from Export your data in Teak.", {
               exact: false,
             })
           ).toBeVisible()
@@ -77,15 +77,15 @@ test(
             .setInputFiles(archivePath)
         );
         yield* Effect.promise(() =>
-          expect(panel.getByText("vault.zip")).toBeVisible()
+          expect(dialog.getByText("vault.zip")).toBeVisible()
         );
         yield* Effect.promise(() =>
           expect(
-            panel.getByText("Teak archive ·", { exact: false })
+            dialog.getByText("Teak archive ·", { exact: false })
           ).toBeVisible()
         );
         yield* Effect.promise(() =>
-          panel.getByRole("button", "Start import").click()
+          dialog.getByRole("button", "Start import").click()
         );
         yield* Effect.promise(() =>
           expect(panel.getByText(/^Last import: \d+ created/)).toBeVisible({

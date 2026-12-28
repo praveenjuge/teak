@@ -1,5 +1,6 @@
 import "./settings.css";
 import type * as Html from "effect/ui/html/Html";
+import type * as View from "effect/ui/View";
 import { ArrowUpRight } from "vadivam";
 import type { Translations } from "@/lib/i18n";
 import { Icon } from "../ui/Icon";
@@ -21,7 +22,8 @@ const HELP_LINKS = [
 /** Help links, the version and how to reach Teak, under the Account page. */
 export function settingsFooter<M>(
   h: Html.H<M>,
-  { t: translations }: Translations
+  { t: translations }: Translations,
+  shortcuts: View.Input<M>
 ) {
   const t = translations("settings.footer");
   const links = HELP_LINKS.map(({ href, id }) =>
@@ -39,9 +41,9 @@ export function settingsFooter<M>(
     VERSION &&
     h.div
       .attr("data-slot", "settings-row")
-      .class("settings-footer-row")
+      .class("settings-row")
       .children(
-        h.span.children(t("versionLabel")),
+        h.span.class("settings-label").children(t("versionLabel")),
         h.span.class("settings-version").children(VERSION)
       );
   const feedback = t
@@ -94,7 +96,7 @@ export function settingsFooter<M>(
           h.div
             .attr("data-slot", "settings-group")
             .class("settings-group")
-            .children(links, version)
+            .children(links, shortcuts, version)
         ),
       h.div
         .class("settings-footer")

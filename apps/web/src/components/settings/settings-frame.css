@@ -123,8 +123,8 @@
     border-radius: var(--radius-xl);
     border-width: 1px;
 
-    :where(& > :not(:last-child)) {
-      border-bottom-width: 1px;
+    :where(& > :not(:first-child)) {
+      border-top-width: 1px;
     }
   }
 
@@ -153,7 +153,7 @@
   }
 
   .settings-content {
-    max-width: 42rem;
+    max-width: 38rem;
     min-width: 0;
     flex: 1;
   }

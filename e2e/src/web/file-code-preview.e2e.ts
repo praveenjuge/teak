@@ -153,18 +153,18 @@ describe("File code previews and native labels", () => {
         yield* gotoApp(browser, "/settings/integrations");
         const panel = screen.getByRole("region", "API keys");
         const create = panel.getByRole("button", "Create key");
-        const label = panel.getByText("Name for a new key (optional)");
-        const name = panel.getByRole(
-          "textbox",
-          "Name for a new key (optional)"
+        const dialog = screen.getByRole("dialog", "Create key");
+        const label = dialog.getByText("Name (optional)");
+        const name = dialog.getByRole("textbox", "Name (optional)");
+        yield* Effect.promise(() => create.click());
+        yield* Effect.promise(() =>
+          dialog.getByRole("button", "Cancel").focus()
         );
-        yield* Effect.promise(() => expect(create).toBeEnabled());
-        yield* Effect.promise(() => create.focus());
         yield* Effect.promise(() => label.click());
         yield* Effect.promise(() => expect(name).toBeFocused());
         yield* Effect.promise(() => expect(name).toHaveValue(""));
         yield* Effect.promise(() =>
-          expect(panel.getByRole("textbox", "New API key")).toHaveCount(0)
+          expect(screen.getByRole("textbox", "New API key")).toHaveCount(0)
         );
       })
     ));

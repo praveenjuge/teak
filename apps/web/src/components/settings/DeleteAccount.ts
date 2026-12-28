@@ -4,9 +4,8 @@ import { Effect, Schema } from "effect";
 import * as Command from "effect/ui/Command";
 import * as Component from "effect/ui/Component";
 import * as Html from "effect/ui/html/Html";
-import { Dialog } from "effect/ui/kit/Dialog";
 import * as UiSchema from "effect/ui/UiSchema";
-import { CircleExclamationPoint, Trash, X } from "vadivam";
+import { CircleExclamationPoint } from "vadivam";
 import {
   deleteAccountAndLeave,
   LEAVE_AFTER_DELETION_URL,
@@ -17,15 +16,11 @@ import { currentTranslations, I18n, type Translations } from "@/lib/i18n";
 import { serverErrorMessage } from "@/lib/serverErrors";
 import { signOut } from "@/lib/sign-out-client";
 import { buttonVariants } from "../ui/buttonVariants";
-import {
-  dialogBackdrop,
-  dialogPopup,
-  dialogViewport,
-} from "../ui/dialogStyles";
 import { Icon } from "../ui/Icon";
 import { inputClass } from "../ui/partStyles";
 import { spinner } from "../ui/parts";
 import { toast } from "../ui/toast";
+import { type InitialFocus, settingsDialog } from "./settingsDialog";
 import { dataRow, settingsCard } from "./settingsView";
 import "@/lib/settingsEnglish";
 
@@ -108,13 +103,14 @@ function errorAlert(h: H, title: string, error: string) {
 function confirmation(
   h: H,
   { failure, value }: Model,
-  { t: translations }: Translations
+  { t: translations }: Translations,
+  initialFocus: InitialFocus
 ) {
   const t = translations("settings.deleteAccount");
   const [before, after = ""] = t
     .markup("confirmPrompt", { phrase: "{phrase}", strong: (text) => text })
     .split("{phrase}");
-  return h.div.class("delete-account-form").children(
+  return h.div.class("settings-dialog-body").children(
     failure &&
       errorAlert(h, translations("settings.errorAlert")("title"), failure),
     h.form
@@ -132,12 +128,13 @@ function confirmation(
               after
             )
           ),
-        h.input
-          .attrs({
+        initialFocus(
+          h.input.attrs({
             id: "deleteConfirm",
             "data-slot": "input",
             autocomplete: "off",
           })
+        )
           .class(inputClass)
           .value(value)
           .on("input", ({ value }) => Message.Typed({ value }))
@@ -148,94 +145,33 @@ function confirmation(
 function dialog(h: H, model: Model, i18n: Translations) {
   const t = i18n.t("settings.deleteAccount");
   const common = i18n.t("common");
-  return Dialog(h, {
-    props: { open: model.open, modal: true },
-    onEmit: {
-      RequestedOpen: () => undefined,
-      RequestedClose: () => Message.Closed(),
-      Settled: () => undefined,
+  return settingsDialog(
+    h,
+    {
+      open: model.open,
+      title: t("title"),
+      description: t("description"),
+      closeLabel: common("close"),
     },
-    view: (dialog) => {
-      const header = h.div
-        .class("delete-account-header")
-        .children(
-          h.span
-            .class("delete-account-icon")
-            .children(Icon(h, Trash, { class: "icon-md" })),
-          h.div
-            .class("delete-account-heading")
-            .children(
-              dialog
-                .title(
-                  h.h2
-                    .attr("data-slot", "dialog-title")
-                    .class("delete-account-title")
-                )
-                .children(t("title")),
-              dialog
-                .description(
-                  h.p
-                    .attr("data-slot", "dialog-description")
-                    .class("delete-account-description")
-                )
-                .children(t("description"))
-            )
-        );
-      const footer = h.div.class("delete-account-footer").children(
-        dialog
-          .close(h.button.class(buttonVariants({ variant: "outline" })))
+    { close: () => Message.Closed() },
+    (initialFocus) => [
+      confirmation(h, model, i18n, initialFocus),
+      h.div.class("settings-dialog-footer").children(
+        h.button
+          .attrs({ type: "button", "data-slot": "button" })
+          .class(buttonVariants({ size: "sm", variant: "outline" }))
+          .on("click", Message.Closed())
           .children(common("cancel")),
         h.button
-          .attrs({
-            type: "submit",
-            form: FORM_ID,
-            "data-slot": "button",
-          })
+          .attrs({ type: "submit", form: FORM_ID, "data-slot": "button" })
           .disabled(!canSubmit(model, t("confirmPhrase")))
-          .class(buttonVariants({ variant: "destructive" }))
+          .class(buttonVariants({ size: "sm", variant: "destructive" }))
           .children(
             model.deleting ? spinner(h, i18n.t("ui")("loading")) : t("submit")
           )
-      );
-      const close = dialog
-        .close(
-          h.button.attr("data-slot", "dialog-close").class("dialog-close-round")
-        )
-        .children(
-          Icon(h, X, { class: "icon-md" }),
-          h.span.class("visually-hidden").children(common("close"))
-        );
-      return h.div
-        .class("no-box")
-        .children(
-          dialog
-            .portal(h.div)
-            ?.children(
-              dialog.backdrop(
-                h.div
-                  .attr("data-slot", "dialog-overlay")
-                  .class(dialogBackdrop, "delete-account-backdrop")
-              ),
-              dialog
-                .viewport(h.div.class(dialogViewport))
-                .children(
-                  dialog
-                    .popup(
-                      h.div
-                        .attr("data-slot", "dialog-content")
-                        .class(dialogPopup, "delete-account-dialog")
-                    )
-                    .children(
-                      header,
-                      confirmation(h, model, i18n),
-                      footer,
-                      close
-                    )
-                )
-            )
-        );
-    },
-  });
+      ),
+    ]
+  );
 }
 
 /** Deletes the account, once its phrase is typed out. */
@@ -271,16 +207,20 @@ export const DeleteAccount = Html.component({
         h,
         "danger-zone",
         dataRow(h, {
-          label: h.span.class("danger").children(t("title")),
+          label: t("title"),
           labelId: "danger-zone-title",
           action: h.button
-            .attrs({ type: "button", "data-slot": "button" })
+            .attrs({
+              "aria-label": t("action"),
+              type: "button",
+              "data-slot": "button",
+            })
             .class(
               buttonVariants({ size: "sm", variant: "outline" }),
               "delete-account-open"
             )
             .on("click", Message.Opened())
-            .children(t("action")),
+            .children(i18n.t("common")("delete")),
         }),
         dialog(h, model, i18n)
       );

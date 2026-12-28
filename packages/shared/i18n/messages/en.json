@@ -101,7 +101,7 @@
       "deviceUnknown": "Unknown device",
       "deviceBrowser": "Browser",
       "deviceOn": "{browser} on {os}",
-      "signedInLastActive": "Signed in {date} · Last active {active}",
+      "lastActive": "Last active {date}",
       "signOutOthers": "Sign out other devices",
       "signOutOthersTitle": "Sign out all other devices?",
       "signOutOthersDescription": "Every other browser and device signed in to your account is signed out of Teak and needs to sign in again. This device stays signed in.",
@@ -138,7 +138,7 @@
       "createKey": "Create key",
       "loading": "Loading API keys…",
       "revokeAll": "Revoke all keys",
-      "nameLabel": "Name for a new key (optional)",
+      "nameLabel": "Name (optional)",
       "namePlaceholder": "For example, CLI on my laptop",
       "empty": "No API keys yet. Create one to use the API, the CLI or an MCP client.",
       "listLabel": "API keys"
@@ -328,8 +328,7 @@
         }
       },
       "orDrop": "or drop it here",
-      "lastImportFile": "{file} · {source}",
-      "file": "File"
+      "title": "Import cards"
     },
     "format": {
       "justNow": "just now",
@@ -415,8 +414,6 @@
       "unlimited": "{count, plural, one {# card saved} other {# cards saved}}, with no limit.",
       "manageDescription": "Change or cancel your plan, and see your invoices.",
       "includedTitle": "Included in your plan",
-      "proEyebrow": "Teak Pro",
-      "proTitle": "Everything, unlimited.",
       "proThanks": "Thanks for supporting Teak.",
       "billingTitle": "Billing",
       "endsOn": "Ends on {date}",

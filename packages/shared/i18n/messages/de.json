@@ -101,7 +101,7 @@
       "deviceUnknown": "Unbekanntes Gerät",
       "deviceBrowser": "Browser",
       "deviceOn": "{browser} unter {os}",
-      "signedInLastActive": "Angemeldet: {date} · Zuletzt aktiv: {active}",
+      "lastActive": "Zuletzt aktiv: {date}",
       "signOutOthers": "Andere Geräte abmelden",
       "signOutOthersTitle": "Alle anderen Geräte abmelden?",
       "signOutOthersDescription": "Alle anderen Browser und Geräte, die bei Ihrem Konto angemeldet sind, werden von Teak abgemeldet und müssen sich erneut anmelden. Dieses Gerät bleibt angemeldet.",
@@ -138,7 +138,7 @@
       "createKey": "Schlüssel erstellen",
       "loading": "API-Schlüssel werden geladen…",
       "revokeAll": "Alle Schlüssel widerrufen",
-      "nameLabel": "Name für einen neuen Schlüssel (optional)",
+      "nameLabel": "Name (optional)",
       "namePlaceholder": "Zum Beispiel: CLI auf meinem Laptop",
       "empty": "Noch keine API-Schlüssel. Erstellen Sie einen, um die API, die CLI oder einen MCP-Client zu verwenden.",
       "listLabel": "API-Schlüssel"
@@ -328,8 +328,7 @@
         }
       },
       "orDrop": "oder hier ablegen",
-      "lastImportFile": "{file} · {source}",
-      "file": "Datei"
+      "title": "Karten importieren"
     },
     "format": {
       "justNow": "gerade eben",
@@ -415,8 +414,6 @@
       "unlimited": "{count, plural, one {# Karte gespeichert} other {# Karten gespeichert}}, ohne Limit.",
       "manageDescription": "Ändern oder kündigen Sie Ihren Tarif und sehen Sie Ihre Rechnungen ein.",
       "includedTitle": "In Ihrem Tarif enthalten",
-      "proEyebrow": "Teak Pro",
-      "proTitle": "Alles, unbegrenzt.",
       "proThanks": "Danke, dass Sie Teak unterstützen.",
       "billingTitle": "Abrechnung",
       "endsOn": "Endet am {date}",

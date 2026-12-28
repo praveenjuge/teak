@@ -145,7 +145,7 @@ function row(
   const heading = labelId ? h.h3.attr("id", labelId) : h.div;
   return h.div
     .attr("data-slot", "settings-row")
-    .class("account-row")
+    .class("settings-row")
     .children(
       h.div
         .class("settings-row-main")
@@ -154,7 +154,8 @@ function row(
             .class("grows")
             .children(
               heading.class(LABEL).children(label),
-              description && h.div.class("pro-hero-text").children(description)
+              description &&
+                h.div.class("settings-detail").children(description)
             )
         ),
       h.div.class("settings-row-action").children(action)
@@ -229,7 +230,7 @@ function linkRow(
               h.span.class("account-link-name").children(label),
               summary !== undefined &&
                 h.span
-                  .class("account-link-summary")
+                  .class("account-link-summary settings-detail")
                   .children(
                     summary ?? skeleton(h, "account-link-summary-skeleton")
                   )
@@ -305,23 +306,17 @@ function shortcuts(h: H, props: Data) {
       type: "button",
       "data-slot": "button",
     })
-    .class(buttonVariants({ size: "sm", variant: "ghost" }))
+    .class(
+      buttonVariants({ size: "sm", variant: "ghost" }),
+      "settings-end-button"
+    )
     .ref(shortcutsButton)
     .on("click", Message.ClickedShortcuts())
     .children(kbd(h, "?"));
-  return h.section
-    .attrs({
-      id: "shortcuts",
-      "aria-labelledby": "shortcuts-title",
-      "data-slot": "settings-section",
-    })
-    .class("account-shortcuts")
-    .children(
-      h.div
-        .attr("data-slot", "settings-group")
-        .class(GROUP)
-        .children(row(h, props.shortcuts, button, null, "shortcuts-title"))
-    );
+  return h.div
+    .attrs({ id: "shortcuts", "data-slot": "settings-row" })
+    .class("settings-row account-shortcuts")
+    .children(h.div.class("settings-label").children(props.shortcuts), button);
 }
 
 const exportSummary = (
@@ -533,8 +528,7 @@ export const AccountSettings = Html.component({
                 )
               )
           ),
-        shortcuts(h, data),
-        settingsFooter(h, i18n)
+        settingsFooter(h, i18n, shortcuts(h, data))
       );
     },
     subscriptions: () => [clock(() => Message.Ticked())],

@@ -2,7 +2,7 @@ import { Effect } from "effect";
 import { until } from "../effect";
 import { runSpec } from "../effect/suite";
 import { answer, hold, pretend, refuse } from "../helpers/answers";
-import { gotoApp } from "../helpers/app";
+import { gotoApp, pickImportSource } from "../helpers/app";
 import { type Browser, describe, type Screen } from "../helpers/test";
 import { expect, test } from "./fixtures";
 
@@ -24,12 +24,12 @@ const openImport = Effect.fnUntraced(function* (
   yield* gotoApp(browser, "/settings/data");
   const panel = screen.getByRole("region", "Import");
   const button = (name: string) => panel.getByRole("button", name);
-  yield* Effect.promise(() =>
-    panel.getByRole("combobox", "Import from").click()
-  );
-  yield* Effect.promise(() => screen.getByRole("option", "CSV file").click());
+  const dialog = yield* pickImportSource(screen, "CSV file");
   return {
     button,
+    /** What the import dialog asks once a file is chosen. */
+    confirm: (name: string) => dialog.getByRole("button", name),
+    dialog,
     choose: (picked: typeof chosen | string) =>
       Effect.promise(() =>
         browser.locator('input[type="file"]').setInputFiles(picked)
@@ -189,7 +189,7 @@ describe("Settings: import and export", () => {
   }) =>
     runSpec(
       Effect.gen(function* () {
-        const { button, choose, panel } = yield* openImport(browser, screen);
+        const { choose, confirm, dialog } = yield* openImport(browser, screen);
         yield* choose(file("photo.png", "x"));
         yield* Effect.promise(() =>
           expect(
@@ -197,19 +197,20 @@ describe("Settings: import and export", () => {
           ).toBeVisible()
         );
         yield* Effect.promise(() =>
-          expect(button("Start import")).toHaveCount(0)
+          expect(confirm("Start import")).toHaveCount(0)
         );
         // The same file can be chosen again after Cancel.
         for (const _attempt of [1, 2]) {
           yield* choose(chosen);
           yield* Effect.promise(() =>
-            expect(panel.getByText("links.csv")).toBeVisible()
+            expect(dialog.getByText("links.csv")).toBeVisible()
           );
-          yield* Effect.promise(() => button("Cancel").click());
+          yield* Effect.promise(() => confirm("Cancel").click());
           yield* Effect.promise(() =>
-            expect(panel.getByText("links.csv")).toHaveCount(0)
+            expect(dialog.getByText("links.csv")).toHaveCount(0)
           );
         }
+        yield* pickImportSource(screen, "CSV file");
         yield* Effect.promise(() =>
           browser.evaluate((text) => {
             const dataTransfer = new DataTransfer();
@@ -230,10 +231,10 @@ describe("Settings: import and export", () => {
           }, CSV)
         );
         yield* Effect.promise(() =>
-          expect(panel.getByText("dropped.csv")).toBeVisible()
+          expect(dialog.getByText("dropped.csv")).toBeVisible()
         );
         yield* Effect.promise(() =>
-          expect(button("Start import")).toBeVisible()
+          expect(confirm("Start import")).toBeVisible()
         );
       })
     ));
@@ -250,7 +251,7 @@ describe("Settings: import and export", () => {
         }));
         const parts = yield* hold(browser, "PUT", "/**");
         const created = yield* hold(browser, "POST", "/v1/imports");
-        const { button, choose } = yield* openImport(browser, screen);
+        const { button, choose, confirm } = yield* openImport(browser, screen);
         const cancel = Effect.fnUntraced(function* (meanwhile: () => void) {
           const cancelled = browser.waitForResponse("**/v1/imports/*/cancel");
           yield* Effect.promise(() => button("Cancel import").click());
@@ -258,12 +259,12 @@ describe("Settings: import and export", () => {
           const response = yield* Effect.promise(() => cancelled);
           expect(response.status).toBe(200);
           yield* Effect.promise(() =>
-            expect(button("Choose file")).toBeVisible()
+            expect(button("Start import")).toBeVisible()
           );
         });
         const start = Effect.gen(function* () {
           yield* choose(chosen);
-          yield* Effect.promise(() => button("Start import").click());
+          yield* Effect.promise(() => confirm("Start import").click());
           yield* Effect.promise(() =>
             expect.poll(() => created.waiting.length).toBe(1)
           );
@@ -290,10 +291,13 @@ describe("Settings: import and export", () => {
     runSpec(
       Effect.gen(function* () {
         const { send, waiting } = yield* hold(browser, "PUT", "/**");
-        const { button, choose, panel } = yield* openImport(browser, screen);
+        const { button, choose, confirm, panel } = yield* openImport(
+          browser,
+          screen
+        );
         const start = Effect.gen(function* () {
           yield* choose(FOUR_LINKS);
-          yield* Effect.promise(() => button("Start import").click());
+          yield* Effect.promise(() => confirm("Start import").click());
           yield* Effect.promise(() =>
             expect.poll(() => waiting.length).toBe(1)
           );
@@ -303,7 +307,7 @@ describe("Settings: import and export", () => {
         yield* Effect.promise(() => button("Cancel import").click());
         yield* Effect.promise(() => cancelled);
         yield* Effect.promise(() =>
-          expect(button("Choose file")).toBeVisible()
+          expect(button("Start import")).toBeVisible()
         );
         send();
 
@@ -339,7 +343,7 @@ describe("Settings: import and export", () => {
           ).toBeVisible()
         );
         yield* choose(FOUR_LINKS);
-        yield* Effect.promise(() => button("Resume upload").click());
+        yield* Effect.promise(() => confirm("Resume upload").click());
         yield* Effect.promise(() => expect.poll(() => waiting.length).toBe(1));
         send();
         yield* Effect.promise(() =>

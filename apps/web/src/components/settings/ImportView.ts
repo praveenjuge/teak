@@ -5,15 +5,17 @@ import * as Html from "effect/ui/html/Html";
 import * as HtmlCommand from "effect/ui/html/HtmlCommand";
 import { Collapsible } from "effect/ui/kit/Collapsible";
 import * as UiSchema from "effect/ui/UiSchema";
-import { ChevronRight, Copy, Download, FileText, Upload, X } from "vadivam";
+import { ChevronRight, Copy, Download, Upload, X } from "vadivam";
 import { buttonVariants } from "@/components/ui/buttonVariants";
 import { Icon } from "@/components/ui/Icon";
 import { spinner } from "../ui/parts";
 import { makeSettingsSelect } from "./SettingsSelect";
+import { type InitialFocus, settingsDialog } from "./settingsDialog";
 import { dataRow } from "./settingsView";
 
 const SourcePicker = makeSettingsSelect("SourcePicker", IMPORT_PICKER_MODES);
 const fileInput = Html.ref("ImportFile", "input");
+const confirmButton = Html.ref("ConfirmImport", "button");
 const CSV_EXAMPLE = [
   "url,title,tags,folder,note,created",
   'https://example.com,Example,"design, type",Work/Design,A note,2024-05-01',
@@ -23,14 +25,9 @@ const optionalText = Schema.NullOr(Schema.String);
 const Stage = UiSchema.TaggedEnum({
   Idle: {
     source: SourcePicker.props,
-    file: Schema.String,
     hint: Schema.String,
     example: optionalText,
     orDrop: Schema.String,
-    loading: Schema.Boolean,
-    lastText: optionalText,
-    lastHidden: Schema.Boolean,
-    lastFile: optionalText,
   },
   Interrupted: { title: Schema.String, hint: Schema.String },
   Confirming: {
@@ -50,7 +47,14 @@ const Stage = UiSchema.TaggedEnum({
   },
 });
 const Props = Schema.Struct({
+  region: Schema.String,
   title: Schema.String,
+  /** The last import, or what importing is for. */
+  summary: Schema.String,
+  /** Holds its place until the browser's clock is known. */
+  summaryHidden: Schema.Boolean,
+  start: Schema.String,
+  close: Schema.String,
   loading: Schema.String,
   stage: Stage,
   accept: Schema.String,
@@ -81,24 +85,30 @@ export const ImportAction = UiSchema.TaggedEnum(actions);
 const Message = UiSchema.TaggedEnum({
   ...actions,
   Choose: {},
-  PickerShown: {},
+  Open: {},
+  Close: {},
+  Moved: {},
   Drag: { active: Schema.Boolean },
   Example: { open: Schema.Boolean },
-  Reset: {},
+  Reset: { left: Schema.NullOr(Stage.cases.Confirming) },
 });
 const Model = Schema.Struct({
   dragging: Schema.Boolean,
   example: Schema.Boolean,
+  /** The file just started or put back, shown while the dialog closes. */
+  left: Schema.NullOr(Stage.cases.Confirming),
+  open: Schema.Boolean,
 });
 type H = Html.H<typeof Message.Type>;
 type P = typeof Props.Type;
 type State = typeof Model.Type;
 type Idle = Extract<typeof Stage.Type, { _tag: "Idle" }>;
+type Confirming = Extract<typeof Stage.Type, { _tag: "Confirming" }>;
 
 function sourceHint(h: H, stage: Idle, open: boolean) {
   const { example } = stage;
   return h.div.children(
-    h.p.class("connection-detail").children(stage.hint),
+    h.p.class("settings-detail").children(stage.hint),
     example &&
       Collapsible(h, {
         props: { open },
@@ -131,76 +141,107 @@ const button = (h: H, variant: "outline" | "default" | "ghost" = "outline") =>
 const choose = (h: H, label: string) =>
   button(h).on("click", Message.Choose()).children(Icon(h, Upload), label);
 
-function idle(h: H, p: P, stage: Idle, model: State) {
-  const picker = SourcePicker.component(h, {
-    props: stage.source,
-    onEmit: ({ value }) => Message.Source({ value }),
-  });
-  return h.div
-    .class("import-idle", model.dragging && "import-idle-drop")
+/** Takes files dropped anywhere on it. */
+const dropZone = (h: H) =>
+  h.div
     .attr("data-no-drop", "")
     .dropTarget({ accepts: ["Files"], dropEffect: "copy" })
     .on("dragenter", Message.Drag({ active: true }))
     .on("dragleave", Message.Drag({ active: false }))
     .on("drop", ({ files: [file] }) =>
       file ? Message.Selected({ file }) : Message.Drag({ active: false })
-    )
-    .children(
-      dataRow(h, { label: stage.source.label, action: picker }),
-      dataRow(h, {
-        label: stage.file,
-        description: sourceHint(h, stage, model.example),
-        action: h.div
-          .class("no-box")
-          .children(
-            h.span.class("import-drop-hint").children(stage.orDrop),
-            choose(h, p.choose)
-          ),
-      }),
-      stage.lastText !== null &&
-        h.div
-          .class("import-notes")
-          .children(
-            stage.loading && spinner(h, p.loading),
-            h.span
-              .class("settings-nav-label")
-              .children(
-                h.span
-                  .class(stage.lastHidden && "unseen")
-                  .children(stage.lastText),
-                stage.lastFile &&
-                  h.span.class("import-note-text").children(stage.lastFile)
-              )
-          )
     );
+
+function picking(
+  h: H,
+  p: P,
+  stage: Idle,
+  model: State,
+  initialFocus: InitialFocus
+) {
+  return h.div.class("settings-dialog-body").children(
+    h.div.class("row-apart").children(
+      h.span.class("settings-field-label").children(stage.source.label),
+      SourcePicker.component(h, {
+        props: stage.source,
+        onEmit: ({ value }) => Message.Source({ value }),
+      })
+    ),
+    sourceHint(h, stage, model.example),
+    dropZone(h)
+      .class("import-drop", model.dragging && "import-drop-over")
+      .children(
+        initialFocus(button(h).on("click", Message.Choose())).children(
+          Icon(h, Upload),
+          p.choose
+        ),
+        h.span.class("import-drop-hint").children(stage.orDrop)
+      )
+  );
 }
 
-function stageView(h: H, p: P, model: State) {
+function confirming(h: H, stage: Confirming, initialFocus: InitialFocus) {
+  return [
+    h.div
+      .class("settings-dialog-body")
+      .children(
+        h.div
+          .class("import-file")
+          .children(
+            h.p.class("import-stage-label").children(stage.name),
+            h.p.class("settings-detail").children(stage.description)
+          )
+      ),
+    h.div
+      .class("settings-dialog-footer")
+      .children(
+        button(h).on("click", Message.Discard()).children(stage.cancel),
+        initialFocus(button(h, "default").ref(confirmButton))
+          .on("click", Message.Confirm())
+          .children(stage.confirm)
+      ),
+  ];
+}
+
+function importDialog(h: H, p: P, model: State) {
+  const { stage } = p;
+  const asked = stage._tag === "Confirming" ? stage : model.left;
+  return settingsDialog(
+    h,
+    {
+      open: model.open || stage._tag === "Confirming",
+      title: p.title,
+      closeLabel: p.close,
+    },
+    { close: () => Message.Close() },
+    (initialFocus) => {
+      if (asked) {
+        return confirming(h, asked, initialFocus);
+      }
+      return stage._tag === "Idle" && picking(h, p, stage, model, initialFocus);
+    }
+  );
+}
+
+function stageView(h: H, p: P) {
   const { stage } = p;
   switch (stage._tag) {
     case "Idle":
-      return idle(h, p, stage, model);
+    case "Confirming":
+      return dropZone(h).children(
+        dataRow(h, {
+          label: p.title,
+          description: h.span
+            .class(p.summaryHidden && "unseen")
+            .children(p.summary),
+          action: button(h).on("click", Message.Open()).children(p.start),
+        })
+      );
     case "Interrupted":
       return dataRow(h, {
         label: stage.title,
         description: stage.hint,
         action: choose(h, p.choose),
-      });
-    case "Confirming":
-      return dataRow(h, {
-        icon: h.span
-          .class("import-stage-icon")
-          .children(Icon(h, FileText, { class: "icon-md" })),
-        label: h.span.class("import-stage-label").children(stage.name),
-        description: stage.description,
-        action: h.div
-          .class("no-box")
-          .children(
-            button(h).on("click", Message.Discard()).children(stage.cancel),
-            button(h, "default")
-              .on("click", Message.Confirm())
-              .children(stage.confirm)
-          ),
       });
     case "Running":
       return h.div.class("import-stage").children(
@@ -263,7 +304,7 @@ function failures(h: H, p: P) {
   );
 }
 
-const initial = { dragging: false, example: false };
+const initial = { dragging: false, example: false, left: null, open: false };
 export const ImportView = Html.component({
   name: "ImportView",
   props: Props,
@@ -273,23 +314,36 @@ export const ImportView = Html.component({
 }).make({
   init: () => initial,
   onPropsChange: (next, previous) =>
-    next.stage._tag === previous.stage._tag ? undefined : Message.Reset(),
+    next.stage._tag === previous.stage._tag
+      ? undefined
+      : Message.Reset({
+          left: previous.stage._tag === "Confirming" ? previous.stage : null,
+        }),
   update: ($, message) => {
     switch (message._tag) {
-      case "Reset":
-        return initial;
+      case "Reset": {
+        const reset = $.set({ ...initial, left: message.left });
+        // "Choose file" had the focus, and is gone.
+        return $.props.stage._tag === "Confirming"
+          ? reset.run(HtmlCommand.focus(confirmButton, () => Message.Moved()))
+          : reset;
+      }
+      case "Open":
+        return $.set({ ...initial, open: true });
+      case "Close":
+        return $.props.stage._tag === "Confirming"
+          ? $.emit(ImportAction.Discard())
+          : $.evolve({ open: false });
       case "Choose":
-        return $.run(
-          HtmlCommand.showPicker(fileInput, () => Message.PickerShown())
-        );
-      case "PickerShown":
+        return $.run(HtmlCommand.showPicker(fileInput, () => Message.Moved()));
+      case "Moved":
         return $.model;
       case "Drag":
         return $.evolve({ dragging: message.active });
       case "Example":
         return $.evolve({ example: message.open });
       case "Source":
-        return $.set(initial).emit(message);
+        return $.evolve({ example: false }).emit(message);
       case "Selected":
         return $.evolve({ dragging: false }).emit(message);
       default:
@@ -310,55 +364,42 @@ export const ImportView = Html.component({
       .attrs({
         id: "import",
         "data-slot": "settings-section",
-        "aria-labelledby": "import-title",
+        "aria-label": p.region,
       })
-      .class("plan-upgrade")
+      .class("settings-section settings-lines")
       .children(
-        h.div
-          .class("plan-caption")
-          .children(
-            h.h3
-              .attr("id", "import-title")
-              .class("plan-caption-title")
-              .children(p.title)
-          ),
-        h.div
-          .attr("data-slot", "settings-group")
-          .class("settings-group")
-          .children(
-            stageView(h, p, model),
-            (p.stage._tag === "Idle" || p.stage._tag === "Interrupted") &&
-              input,
-            p.cancel &&
-              h.div
-                .class("import-again")
-                .children(
-                  button(h, "ghost")
-                    .on("click", Message.Cancel())
-                    .children(p.cancel)
-                ),
-            p.failure &&
-              h.div
-                .class("import-error")
-                .children(
-                  h.div.class("medium").children(p.stopped),
-                  h.p.class("import-error-text").children(p.failure)
-                ),
-            failures(h, p),
-            p.report &&
-              h.div
-                .class("import-actions")
-                .children(
-                  button(h)
-                    .class("can-shrink")
-                    .on("click", Message.CopyReport())
-                    .children(Icon(h, Copy), p.copy),
-                  button(h)
-                    .class("can-shrink")
-                    .on("click", Message.DownloadReport())
-                    .children(Icon(h, Download), p.download)
-                )
-          )
+        stageView(h, p),
+        (p.stage._tag === "Idle" || p.stage._tag === "Interrupted") && input,
+        p.cancel &&
+          h.div
+            .class("import-again")
+            .children(
+              button(h, "ghost")
+                .on("click", Message.Cancel())
+                .children(p.cancel)
+            ),
+        p.failure &&
+          h.div
+            .class("import-error")
+            .children(
+              h.div.class("medium").children(p.stopped),
+              h.p.class("import-error-text").children(p.failure)
+            ),
+        failures(h, p),
+        importDialog(h, p, model),
+        p.report &&
+          h.div
+            .class("import-actions")
+            .children(
+              button(h)
+                .class("can-shrink")
+                .on("click", Message.CopyReport())
+                .children(Icon(h, Copy), p.copy),
+              button(h)
+                .class("can-shrink")
+                .on("click", Message.DownloadReport())
+                .children(Icon(h, Download), p.download)
+            )
       );
   },
 });

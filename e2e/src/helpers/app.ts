@@ -343,18 +343,46 @@ export const openSecurity = Effect.fn("openSecurity")(function* (
   return settingsContentOf(browser);
 });
 
+/** Opens the import dialog and picks what the file comes from. */
+export const pickImportSource = Effect.fn("pickImportSource")(function* (
+  screen: Screen,
+  source: string
+) {
+  yield* Effect.promise(() =>
+    screen
+      .getByRole("region", "Import")
+      .getByRole("button", "Start import")
+      .click()
+  );
+  const dialog = screen.getByRole("dialog", "Import cards");
+  yield* Effect.promise(() =>
+    dialog.getByRole("combobox", "Import from").click()
+  );
+  yield* Effect.promise(() => screen.getByRole("option", source).click());
+  return dialog;
+});
+
 export const generateApiKey = Effect.fn("generateApiKey")(function* (
   surface: Surface
 ) {
   const settings = yield* openSecurity(surface, "API keys");
   yield* clickReplacedNode(settings.getByRole("button", "Create key"));
+  yield* Effect.promise(() =>
+    surface.screen
+      .getByRole("dialog", "Create key")
+      .getByRole("button", "Create key")
+      .click()
+  );
   // Effect UI updates the input's live value property, not necessarily its HTML
   // value attribute, so do not use an attribute-prefix CSS selector here.
-  const input = surface.browser
-    .locator('[data-slot="settings-content"] input[readonly]')
-    .first();
+  const input = surface.screen.getByRole("textbox", "New API key");
   yield* Effect.promise(() => expect(input).toHaveValue(/^teakapi_/));
-  return yield* Effect.promise(() => input.inputValue());
+  const key = yield* Effect.promise(() => input.inputValue());
+  yield* Effect.promise(() =>
+    surface.screen.getByRole("button", "Done").click()
+  );
+  yield* Effect.promise(() => expect(input).toHaveCount(0));
+  return key;
 });
 
 export const apiStatus = Effect.fn("apiStatus")(function* (apiKey: string) {

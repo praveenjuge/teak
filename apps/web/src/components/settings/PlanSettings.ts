@@ -13,7 +13,7 @@ import * as Command from "effect/ui/Command";
 import * as Component from "effect/ui/Component";
 import * as Html from "effect/ui/html/Html";
 import * as UiSchema from "effect/ui/UiSchema";
-import { Check, Sparkles } from "vadivam";
+import { Check } from "vadivam";
 import { yearlySavingsPercent } from "@/constants/billing";
 import { TOAST_IDS } from "@/constants/toast";
 import { v1Mutation } from "@/lib/appQueries";
@@ -171,8 +171,6 @@ interface Data {
   readonly count: number;
   readonly current: string;
   readonly ends: string | null;
-  readonly eyebrow: string;
-  readonly heroTitle: string;
   readonly limitReached: string;
   readonly loading: boolean;
   readonly loadingLabel: string;
@@ -180,27 +178,11 @@ interface Data {
   readonly portal: string;
   readonly pro: boolean;
   readonly remaining: string;
-  readonly thanks: string;
+  readonly thanks: string | null;
   readonly usage: string;
   readonly usageLabel: string;
 }
 const GROUP = "settings-group";
-function hero(h: H, p: Data) {
-  return h.div.class("appear pro-hero").children(
-    h.span
-      .attr("aria-hidden", "true")
-      .class("pro-hero-icon")
-      .children(Icon(h, Sparkles, { class: "icon-lg", strokeWidth: 1.6 })),
-    h.div
-      .class("can-shrink")
-      .children(
-        h.p.class("pro-hero-eyebrow").children(p.eyebrow),
-        h.p.class("pro-hero-title").children(p.heroTitle),
-        h.p.class("pro-hero-text").children(p.thanks)
-      )
-  );
-}
-
 function usage(h: H, p: Data) {
   if (p.loading) {
     return h.span
@@ -240,7 +222,7 @@ function currentPlan(h: H, p: Data) {
           dataRow(h, {
             label: p.current,
             labelId: "current-plan-title",
-            description: p.ends,
+            description: p.ends ?? p.thanks,
             action: badge,
           }),
           dataRow(h, {
@@ -395,8 +377,6 @@ const dataFrom = (
       t("endsOn", {
         date: ending.toLocaleDateString(intl, { dateStyle: "long" }),
       }),
-    eyebrow: t("proEyebrow"),
-    heroTitle: t("proTitle"),
     limitReached: t("limitReached"),
     loading: count === undefined,
     loadingLabel: translations("ui")("loading"),
@@ -407,7 +387,7 @@ const dataFrom = (
       cards >= FREE_TIER_LIMIT
         ? t("limitReachedShort")
         : t("remaining", { count: FREE_TIER_LIMIT - cards }),
-    thanks: t("proThanks"),
+    thanks: pro ? t("proThanks") : null,
     usage: pro
       ? t("unlimited", { count: cards })
       : t("usage", {
@@ -481,7 +461,6 @@ export const PlanSettings = Html.component({
       return settingsPage(
         h,
         i18n.t("settings.pages")("plan.title"),
-        pro && hero(h, data),
         currentPlan(h, data),
         pro &&
           h.section

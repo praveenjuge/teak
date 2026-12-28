@@ -6,7 +6,7 @@ import * as Component from "effect/ui/Component";
 import * as Html from "effect/ui/html/Html";
 import { Switch } from "effect/ui/kit/Switch";
 import * as UiSchema from "effect/ui/UiSchema";
-import { Copy, Mail } from "vadivam";
+import { Copy } from "vadivam";
 import { v1Mutation } from "@/lib/appQueries";
 import { dataOf } from "@/lib/appStore/store";
 import { shareQuery, writer } from "@/lib/appStore/ui";
@@ -19,7 +19,7 @@ import { buttonVariants } from "../ui/buttonVariants";
 import { Icon } from "../ui/Icon";
 import { spinner } from "../ui/parts";
 import { formatRelativeTime } from "./importExportFormat";
-import { dataRow, iconTile, settingsCard } from "./settingsView";
+import { dataRow, settingsCard } from "./settingsView";
 import "@/lib/settingsEnglish";
 
 export const EmailSaving = shareQuery(
@@ -167,47 +167,50 @@ export const EmailSection = Html.component({
                 ),
           });
       const row = dataRow(h, {
-        icon: iconTile(h, Mail, "settings-tile-email"),
         label: title,
         labelId: "save-by-email-title",
-        description: !checked && senderText ? senderLine : t("intro"),
+        description: senderText ? senderLine : t("intro"),
         action: [busy && spinner(h, busy), control],
       });
       const addressRow =
         address &&
         h.div.class("email-address-row").children(
-          h.span
-            .attrs({ "data-slot": "inbound-address", title: address })
-            .class("email-address")
-            .children(
-              h.span
-                .class("truncate-in-row")
-                .children(address.slice(0, middle)),
-              h.span.class("no-shrink").children(address.slice(middle))
-            ),
+          h.div.class("grows").children(
+            h.div
+              .attrs({ "data-slot": "inbound-address", title: address })
+              .class("email-address")
+              .children(
+                h.span
+                  .class("truncate-in-row")
+                  .children(address.slice(0, middle)),
+                h.span.class("no-shrink").children(address.slice(middle))
+              ),
+            // The time is hidden until the browser's clock gives it, so the
+            // page doesn't move.
+            last &&
+              h.div
+                .class("settings-detail", now === null && "unseen")
+                .children(last)
+          ),
           h.button
             .attrs({
               "aria-label": copyLabel,
+              title: copyLabel,
               type: "button",
               "data-slot": "button",
             })
-            .class(buttonVariants({ size: "sm", variant: "outline" }))
+            .class(
+              buttonVariants({ size: "icon", variant: "ghost" }),
+              "settings-end-button"
+            )
             .on("click", Message.ClickedCopy())
-            .children(Icon(h, Copy), translations("common")("copy"))
+            .children(Icon(h, Copy))
         );
       return settingsCard(
         h,
         "save-by-email",
         row,
         addressRow,
-        checked &&
-          h.p.class("email-note").children(
-            senderLine,
-            last &&
-              // On a line of its own, so the page doesn't move when the
-              // browser's clock gives it a longer time.
-              h.span.class(now === null && "unseen").children(last)
-          ),
         failure &&
           h.p.attr("role", "alert").class("email-error").children(t(failure))
       );

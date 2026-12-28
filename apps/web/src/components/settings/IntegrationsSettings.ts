@@ -114,8 +114,8 @@ export const IntegrationsSettings = Html.component({
       h,
       h.reads.i18n.t("settings.pages")("integrations.title"),
       EmailSection(h, {}),
-      apps(h, h.reads.i18n),
-      ApiKeysSection(h, {})
+      ApiKeysSection(h, {}),
+      apps(h, h.reads.i18n)
     );
   },
 });

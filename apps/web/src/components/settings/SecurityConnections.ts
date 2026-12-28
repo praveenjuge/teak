@@ -8,7 +8,7 @@ import * as Component from "effect/ui/Component";
 import * as Html from "effect/ui/html/Html";
 import * as HtmlCommand from "effect/ui/html/HtmlCommand";
 import * as UiSchema from "effect/ui/UiSchema";
-import { AppWindow, Laptop, Smartphone } from "vadivam";
+import { Laptop, Smartphone } from "vadivam";
 import { v1Mutation, v1PageItems } from "@/lib/appQueries";
 import { dataOf } from "@/lib/appStore/store";
 import {
@@ -28,9 +28,9 @@ import { buttonVariants } from "../ui/buttonVariants";
 import { Confirmation } from "../ui/Confirmation";
 import { spinner } from "../ui/parts";
 import {
-  iconTile,
   listSkeleton,
   neighborOf,
+  rowIcon,
   settingsList,
 } from "./settingsView";
 import "@/lib/settingsEnglish";
@@ -238,6 +238,8 @@ class ReadList extends Command.Service<ReadList>()("settings/ReadList", {
 }
 
 const Model = Schema.Struct({
+  /** Every row that is loaded shows, not only the first few. */
+  all: Schema.Boolean,
   /** The row asked about, or `others`. */
   asked: Schema.NullOr(Schema.String),
   asking: Schema.Boolean,
@@ -269,9 +271,15 @@ type ListProps = typeof ListProps.Type;
 type H = Html.H<typeof Message.Type>;
 
 const OTHERS = "others";
+/** A longer list starts with this many rows and "Show more". */
+const FOLDED = 3;
 const rowButton = Html.ref("RemoveRow", "button");
 const button = (h: H) =>
   h.button.attrs({ type: "button", "data-slot": "button" });
+
+const isFolded = (rows: readonly Row[] | null, { all }: Model) =>
+  // One row more costs no more room than the button that hides it.
+  !all && rows !== null && rows.length > FOLDED + 1;
 
 const rowsLeft = ({ rows }: ListProps, { removed }: Model) =>
   rows?.filter(({ id }) => !removed.includes(id)) ?? null;
@@ -300,16 +308,14 @@ function rowView(
   const t = translations("settings.connections");
   const device = row.mobile ? Smartphone : Laptop;
   const detail = h.p
-    .class("connection-detail", row.hidden && "unseen")
+    .class("settings-detail", row.hidden && "unseen")
     .children(row.detail);
   return h.li
     .key(row.id)
     .attr("data-testid", `connection-${row.id}`)
-    .class("settings-skeleton-row")
+    .class("connection-row")
     .children(
-      kind === "devices"
-        ? iconTile(h, device, "settings-tile-email")
-        : iconTile(h, AppWindow, "settings-tile-connection"),
+      kind === "devices" && rowIcon(h, device),
       h.div
         .class("grows")
         .children(
@@ -331,7 +337,7 @@ function rowView(
         .ref(rowButton.at(row.id))
         .class(
           buttonVariants({ size: "sm", variant: "ghost" }),
-          "connection-revoke"
+          "settings-end-button muted"
         )
         .attr("aria-label", row.action)
         .disabled(busy !== null)
@@ -344,42 +350,41 @@ function rowView(
     );
 }
 
-function othersView(
+function signOutOthers(
   h: H,
-  { busy, others }: Model,
-  hasOthers: boolean,
+  busy: string | null,
+  { t: translations }: Translations
+) {
+  return button(h)
+    .class(buttonVariants({ size: "sm", variant: "ghost" }), "caption-button")
+    .disabled(busy !== null)
+    .on("click", Message.ClickedOthers())
+    .children(
+      busy === OTHERS && spinner(h, translations("ui")("loading")),
+      translations("settings.connections")("signOutOthers")
+    );
+}
+
+function othersResult(
+  h: H,
+  { count, result }: NonNullable<Model["others"]>,
   { t: translations }: Translations
 ) {
   const t = translations("settings.connections");
-  const said = (result: NonNullable<typeof others>) => {
-    if (result.result === "failed") {
-      return t("updateFailed");
-    }
-    return result.result === "more"
-      ? t("otherDevicesRemaining", { count: result.count })
-      : t("otherDevicesSignedOut", { count: result.count });
-  };
-  const failed = others?.result === "failed";
-  return h.div.class("connections-others").children(
-    // Goes with the last other device; what was signed out stays said.
-    hasOthers &&
-      button(h)
-        .class(
-          buttonVariants({ size: "sm", variant: "ghost" }),
-          "connections-end-all"
-        )
-        .disabled(busy !== null)
-        .on("click", Message.ClickedOthers())
-        .children(
-          busy === OTHERS && spinner(h, translations("ui")("loading")),
-          t("signOutOthers")
-        ),
-    others &&
-      h.p
-        .class("connections-end-all-error", failed ? "danger" : "muted")
-        .attr("role", failed ? "alert" : "status")
-        .children(said(others))
-  );
+  if (result === "failed") {
+    return h.p
+      .class("settings-note danger")
+      .attr("role", "alert")
+      .children(t("updateFailed"));
+  }
+  return h.p
+    .class("settings-note")
+    .attr("role", "status")
+    .children(
+      t(result === "more" ? "otherDevicesRemaining" : "otherDevicesSignedOut", {
+        count,
+      })
+    );
 }
 
 const ConnectionList = Html.component({
@@ -391,6 +396,7 @@ const ConnectionList = Html.component({
 })
   .make({
     init: () => ({
+      all: false,
       asked: null,
       asking: false,
       busy: null,
@@ -407,10 +413,22 @@ const ConnectionList = Html.component({
         $.model.busy === null
           ? $.evolve({ asked: OTHERS, asking: true })
           : $.model,
-      ClickedMore: ($) =>
-        $.props.loadingMore
+      ClickedMore: ($) => {
+        const rows = rowsLeft($.props, $.model);
+        if (rows && isFolded(rows, $.model)) {
+          // The button can go with the fold: focus the first new row.
+          return $.evolve({ all: true }).run(
+            HtmlCommand.focus(rowButton.at(rows[FOLDED].id), () =>
+              Message.Finished()
+            )
+          );
+        }
+        return $.props.loadingMore
           ? $.model
-          : $.run(ShowMore.make({ kind: $.props.kind, owner: $.props.owner })),
+          : $.evolve({ all: true }).run(
+              ShowMore.make({ kind: $.props.kind, owner: $.props.owner })
+            );
+      },
       ClickedRetry: ($) =>
         $.run(ReadList.make({ kind: $.props.kind, owner: $.props.owner })),
       Cancelled: ($) => $.evolve({ asking: false }),
@@ -471,6 +489,8 @@ const ConnectionList = Html.component({
       const devices = kind === "devices";
       const rows = rowsLeft(h.props, model);
       const { asked, busy } = model;
+      const folded = isFolded(rows, model);
+      const shown = folded ? rows?.slice(0, FOLDED) : rows;
       const hasOthers =
         devices && (rows?.some(({ current }) => !current) ?? false);
       const confirm =
@@ -481,29 +501,37 @@ const ConnectionList = Html.component({
               confirmLabel: t("signOutOthersConfirm"),
             }
           : rows?.find(({ id }) => id === asked)?.confirm;
-      return h.div.class("settings-skeleton-list").children(
+      return settingsList(
+        h,
+        {
+          id: devices ? "devices" : "connected-apps",
+          title: t(devices ? "devicesTitle" : "appsTitle"),
+          // Goes with the last other device; what was signed out stays said.
+          action: hasOthers && signOutOthers(h, busy, i18n),
+        },
         readFailed && readError(h, kind, i18n),
         !(rows || readFailed) &&
           listSkeleton(h, t(devices ? "loadingDevices" : "loadingApps"), 1),
         model.failed &&
           h.p
-            .class("connections-note-error")
+            .class("settings-note danger")
             .attr("role", "alert")
             .children(t("updateFailed")),
-        rows &&
-          rows.length > 0 &&
+        shown &&
+          shown.length > 0 &&
           h.ul
             .attr("aria-label", t(devices ? "devicesTitle" : "appsTitle"))
-            .class("settings-skeleton-list")
-            .children(rows.map((row) => rowView(h, row, { busy, kind }, i18n))),
+            .class("settings-lines")
+            .children(
+              shown.map((row) => rowView(h, row, { busy, kind }, i18n))
+            ),
         rows?.length === 0 &&
           !more &&
           h.p
-            .class("connections-empty")
+            .class("settings-note")
             .children(t(devices ? "noDevices" : "noApps")),
-        (hasOthers || (devices && model.others)) &&
-          othersView(h, model, hasOthers, i18n),
-        more &&
+        devices && model.others && othersResult(h, model.others, i18n),
+        (folded || more) &&
           button(h)
             .class(buttonVariants({ variant: "ghost" }), "connections-more")
             .disabled(loadingMore)
@@ -576,7 +604,7 @@ const deviceRow =
       mobile:
         MOBILE_SYSTEMS.has(session.agent?.os ?? "") || MOBILE_DEVICE.test(name),
       detail: lastActiveAt
-        ? t("signedInLastActive", { date, active: time(lastActiveAt) })
+        ? t("lastActive", { date: time(lastActiveAt) })
         : t("signedIn", { date }),
       action: t(current ? "signOutCurrentLabel" : "signOutLabel", { name }),
       confirm: {
@@ -598,7 +626,6 @@ const appRow =
     name,
   }: V1Result<"listConnections">["items"][number]): Row => {
     const t = translations("settings.connections");
-    const connected = t("connected", { date: formatDate(intl, connectedAt) });
     return {
       id: consentId,
       name,
@@ -606,8 +633,8 @@ const appRow =
       hidden: false,
       mobile: false,
       detail: lastUsedAt
-        ? `${connected} · ${t("lastUsed", { date: formatDate(intl, lastUsedAt) })}`
-        : connected,
+        ? t("lastUsed", { date: formatDate(intl, lastUsedAt) })
+        : t("connected", { date: formatDate(intl, connectedAt) }),
       action: t("disconnectLabel", { name }),
       confirm: {
         title: t("disconnectTitle", { name }),
@@ -645,16 +672,12 @@ export const Devices = Html.component({
       sessions,
       deviceRow(i18n, live)
     );
-    return settingsList(
-      h,
-      { id: "devices", title: i18n.t("settings.connections")("devicesTitle") },
-      ConnectionList(h, {
-        props: {
-          ...props,
-          rows: props.rows?.toSorted((a, b) => +b.current - +a.current) ?? null,
-        },
-      })
-    );
+    return ConnectionList(h, {
+      props: {
+        ...props,
+        rows: props.rows?.toSorted((a, b) => +b.current - +a.current) ?? null,
+      },
+    });
   },
   subscriptions: () => [clock(() => ({ _tag: "Ticked" as const }))],
 });
@@ -674,15 +697,8 @@ export const ConnectedApps = Html.component({
   update: ($) => $.model,
   view: (h) => {
     const { connections, i18n } = h.reads;
-    return settingsList(
-      h,
-      {
-        id: "connected-apps",
-        title: i18n.t("settings.connections")("appsTitle"),
-      },
-      ConnectionList(h, {
-        props: listProps("apps", h.props.owner, connections, appRow(i18n)),
-      })
-    );
+    return ConnectionList(h, {
+      props: listProps("apps", h.props.owner, connections, appRow(i18n)),
+    });
   },
 });

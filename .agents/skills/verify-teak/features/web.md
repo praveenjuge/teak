@@ -42,15 +42,15 @@ Preconditions: `open_session` starts signed out; credentials are `account.email`
 
 - Sidebar "Settings", `G` `S`, or `/settings` (Account), `/plan`, `/appearance`, `/integrations` (API keys), `/security` and `/data` under it; any "Upgrade" lands on `/settings/plan`; Security → "Delete your account".
 
-**Proved by** `bunx e2e run src/web/settings-account.e2e.ts src/web/settings-navigation.e2e.ts src/web/settings-theme.e2e.ts src/web/composer-and-settings.e2e.ts src/web/command-palette.e2e.ts src/web/errors-pages.e2e.ts src/web/library-return.e2e.ts` from `e2e` (Navigate, Theme, Devices, Plan, Delete account (don't), Old links, Not found, Back keeps the library's place, Restored cards).
+**Proved by** `bunx e2e run src/web/settings-account.e2e.ts src/web/settings-navigation.e2e.ts src/web/settings-theme.e2e.ts src/web/settings-look.e2e.ts src/web/composer-and-settings.e2e.ts src/web/command-palette.e2e.ts src/web/errors-pages.e2e.ts src/web/library-return.e2e.ts` from `e2e` (Navigate, Theme, Devices, Plan, Delete account (don't), Old links, Not found, Back keeps the library's place, Restored cards).
 
 Preconditions: signed in ([sign-in](./web.md#sign-in-and-sign-out)); no key named for this run (at most 10 active keys).
 
 - **Card and folder dialogs.** Escape or cancel in Edit link, New folder, and a tag's rename, merge and delete changes nothing and returns the focus to what opened it. The same for Delete forever's confirmation over an open card.
 - **Data per page.** With `injectFaults(page, { observe })` (`.agents/skills/verify-teak/scripts/api-faults.cjs`): Plan and Appearance ask for no sessions, API keys or exports; Integrations, Security and Import & export one of them each.
 - **Devices on first paint.** `/settings/security` comes from the server with the device rows, not "Loading devices…"; its `layout-shift` sum stays under 0.01.
-- **Create a key.** Name it "verify-teak run", Enter: "New API key" and "Copy", shown once, then listed as `teakapi_secret_live_<prefix>_••••••••`. Never copy the key out.
-- **Revoke.** With two new keys shown, revoke the older: the newer reveal stays and the focus goes to the next "Revoke …". "Revoke all keys": Cancel; never confirm on the shared account.
+- **Create a key.** "Create key" opens a dialog. Name it "verify-teak run", Enter: "New API key" and "Copy", shown once; a press outside keeps it open, "Done" closes it. Then it's listed as `teakapi_secret_live_<prefix>_••••••••`. Never copy the key out.
+- **Revoke.** With two new keys, revoke the older: the focus goes to the next "Revoke …". "Revoke all keys": Cancel; never confirm on the shared account.
 - **Revoked key stops.** `bun .agents/skills/verify-teak/scripts/api-key.ts mint` (listed "verify-teak"), `check` → 200; revoke it in the list: `check` → 401 within 15 s; `revoke` clears the file. Revoke every key the run made.
 - **Back from checkout.** `/settings/plan?checkout=success`: free shows "Finishing your upgrade. This takes a few seconds."; Pro shows "Welcome to Pro!" and drops the param. Real checkout needs Polar (not local).
 - **Focus.** Tab on `/settings`: "Skip to content", then Enter and Tab: "Sign out", URL unchanged.
@@ -644,7 +644,7 @@ User docs: [Import](../../../../apps/docs/content/docs/%28data%29/import.mdx).
 
 **Reach it:**
 
-- Settings → "Import & export" (`/settings/data`) → region "Import", or the palette's "Import".
+- Settings → "Import & export" (`/settings/data`) → "Start import" opens the dialog with the source and the file; or the palette's "Import".
 
 **Proved by** `bunx e2e run src/web/import-csv.e2e.ts src/web/import-teak-archive.e2e.ts` from `e2e` (Import a CSV, Missing url column, Teak archive fixture).
 
@@ -654,7 +654,7 @@ Steps:
 
 - **Duplicates and the report.** `variants.csv`: "1 created, 2 skipped"; again: "0 created, 3 skipped". `unsafe-urls.csv`: "1 created", "3 failed", each row with its reason.
 
-- **Teak archive with one bad file.** On a fresh emulator user ([sign-in](./web.md#sign-in-and-sign-out)): "Teak archive", set `broken.zip` on `input[type=file][accept=".zip"]`, "Start import": exactly 1 failed, "<marker>-c.png" ("This file couldn't be imported from the archive. Upload it on its own."); the others import with images.
+- **Teak archive with one bad file.** On a fresh emulator user ([sign-in](./web.md#sign-in-and-sign-out)): "Start import", pick "Teak archive" in the dialog, set `broken.zip` on `input[type=file][accept=".zip"]`, "Start import": exactly 1 failed, "<marker>-c.png" ("This file couldn't be imported from the archive. Upload it on its own."); the others import with images.
 - **Text file of links.** `links.txt`: "3 created, 0 skipped, 1 failed", the third titled "Third | with a pipe"; "not a link line" with "Line 6 isn't a link". A file or CSV with `example.com/<marker>` saves `https://example.com/<marker>`.
 - **Clean up.** Trash imported cards and folders ("Work / Design", "Reading", "Projects / Teak"), delete the fresh account, and delete the marked images forever.
 

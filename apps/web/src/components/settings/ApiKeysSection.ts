@@ -11,7 +11,7 @@ import * as Html from "effect/ui/html/Html";
 import * as HtmlCommand from "effect/ui/html/HtmlCommand";
 import * as UiAtom from "effect/ui/UiAtom";
 import * as UiSchema from "effect/ui/UiSchema";
-import { Copy, KeyRound as KeyIcon, RotateCw, Trash } from "vadivam";
+import { Copy, RotateCw, Trash } from "vadivam";
 import { v1Mutation } from "@/lib/appQueries";
 import { dataOf } from "@/lib/appStore/store";
 import { shareQuery, writer } from "@/lib/appStore/ui";
@@ -24,13 +24,8 @@ import { Confirmation } from "../ui/Confirmation";
 import { Icon } from "../ui/Icon";
 import { inputClass } from "../ui/partStyles";
 import { spinner } from "../ui/parts";
-import {
-  dataRow,
-  iconTile,
-  listSkeleton,
-  neighborOf,
-  settingsCard,
-} from "./settingsView";
+import { type InitialFocus, settingsDialog } from "./settingsDialog";
+import { listSkeleton, neighborOf, settingsList } from "./settingsView";
 import "@/lib/settingsEnglish";
 
 const API_DOCS_URL = "https://teakvault.com/docs/api";
@@ -45,18 +40,16 @@ interface Reveal {
 }
 
 /**
- * New keys' secrets, shown once. They stay out of the Model: the server sends
- * a component's Model to the browser, and history keeps it.
+ * A new key's secret, until its dialog closes. It stays out of the Model: the
+ * server sends a component's Model to the browser, and history keeps it.
  */
-const revealsAtom = Atom.make<readonly Reveal[]>([]);
-const Reveals = UiAtom.share(revealsAtom, { name: "RevealedApiKeys" });
+const revealAtom = Atom.make<Reveal | null>(null);
+const Revealed = UiAtom.share(revealAtom, { name: "RevealedApiKey" });
 
 const Feedback = Schema.Literals([
   "allRevoked",
   "copyFailed",
   "keyCopied",
-  "keyCreated",
-  "keyRegenerated",
   "keyRevoked",
   "revokingRemaining",
   "updateFailed",
@@ -75,14 +68,17 @@ const Asked = UiSchema.TaggedEnum({
 const Message = UiSchema.TaggedEnum({
   UpdatedName: { value: Schema.String },
   SubmittedName: {},
-  FocusedReveal: { id: Schema.String },
-  ClickedCopy: { id: Schema.String },
+  OpenedDialog: {},
+  ClosedDialog: {},
+  DialogGone: {},
+  FocusedReveal: {},
+  ClickedCopy: {},
   Copied: { feedback: Feedback },
   ClickedAsk: { asked: Asked },
   Cancelled: {},
   Confirmed: {},
   Created: {},
-  Rotated: {},
+  Rotated: { id: Schema.String },
   Revoked: { id: Schema.String },
   RevokedAll: { hasMore: Schema.Boolean },
   Failed: {},
@@ -94,30 +90,21 @@ class NoSecret extends Data.TaggedError("NoSecret") {}
 
 class Secrets extends Context.Service<Secrets>()("settings/ApiKeySecrets", {
   make: Effect.map(AtomRegistry.AtomRegistry, (registry) => ({
-    copy: (id: string) =>
-      Effect.gen(function* () {
-        const shown = registry
-          .get(revealsAtom)
-          .find((reveal) => reveal.id === id);
-        if (!shown) {
-          return yield* new NoSecret();
-        }
-        yield* writeClipboardText(Redacted.value(shown.secret));
-      }),
-    hide: (gone: (id: string) => boolean) =>
-      Effect.sync(() =>
-        registry.update(revealsAtom, (shown) =>
-          shown.filter(({ id }) => !gone(id))
-        )
-      ),
-    /** Shows a new key's secret, in place of the key it replaces. */
-    show: (made: { id: string; key: string }, replaced?: string) =>
+    copy: Effect.gen(function* () {
+      const shown = registry.get(revealAtom);
+      if (!shown) {
+        return yield* new NoSecret();
+      }
+      yield* writeClipboardText(Redacted.value(shown.secret));
+    }),
+    hide: Effect.sync(() => registry.set(revealAtom, null)),
+    show: (made: { id: string; key: string }) =>
       made.key
         ? Effect.sync(() =>
-            registry.update(revealsAtom, (shown) => [
-              { id: made.id, secret: Redacted.make(made.key) },
-              ...shown.filter(({ id }) => id !== replaced),
-            ])
+            registry.set(revealAtom, {
+              id: made.id,
+              secret: Redacted.make(made.key),
+            })
           )
         : Effect.fail(new NoSecret()),
   })),
@@ -137,7 +124,7 @@ class CreateKey extends Command.Service<CreateKey>()("settings/CreateKey", {
       const send = yield* writer(v1Mutation("createApiKey"));
       return ({ name }) =>
         send({ body: { name: name.trim() || "Default API key" } }).pipe(
-          Effect.flatMap((made) => secrets.show(made)),
+          Effect.flatMap(secrets.show),
           Effect.match({
             onSuccess: () => Message.Created(),
             onFailure: failed,
@@ -157,9 +144,9 @@ class RotateKey extends Command.Service<RotateKey>()("settings/RotateKey", {
       const send = yield* writer(v1Mutation("rotateApiKey"));
       return ({ id }) =>
         send({ params: { keyId: id } }).pipe(
-          Effect.flatMap((made) => secrets.show(made, id)),
+          Effect.tap(secrets.show),
           Effect.match({
-            onSuccess: () => Message.Rotated(),
+            onSuccess: (made) => Message.Rotated({ id: made.id }),
             onFailure: failed,
           })
         );
@@ -173,11 +160,9 @@ class RevokeKey extends Command.Service<RevokeKey>()("settings/RevokeKey", {
 }) {
   static readonly layer = this.toLayer(
     Effect.gen(function* () {
-      const secrets = yield* Secrets;
       const send = yield* writer(v1Mutation("revokeApiKey"));
       return ({ id }) =>
         send({ params: { keyId: id } }).pipe(
-          Effect.andThen(secrets.hide((key) => key === id)),
           Effect.match({
             onSuccess: () => Message.Revoked({ id }),
             onFailure: failed,
@@ -195,11 +180,9 @@ class RevokeAllKeys extends Command.Service<RevokeAllKeys>()(
 ) {
   static readonly layer = this.toLayer(
     Effect.gen(function* () {
-      const secrets = yield* Secrets;
       const send = yield* writer(v1Mutation("revokeAllApiKeys"));
       return () =>
         send({}).pipe(
-          Effect.tap(() => secrets.hide(() => true)),
           Effect.match({
             onSuccess: ({ hasMore }) => Message.RevokedAll({ hasMore }),
             onFailure: failed,
@@ -210,25 +193,35 @@ class RevokeAllKeys extends Command.Service<RevokeAllKeys>()(
 }
 
 class CopyKey extends Command.Service<CopyKey>()("settings/CopyKey", {
-  args: { id: Schema.String },
   success: Message,
 }) {
   static readonly layer = this.toLayer(
     Effect.map(
       Secrets,
-      (secrets) =>
-        ({ id }) =>
-          secrets.copy(id).pipe(
-            Effect.match({
-              onSuccess: () => Message.Copied({ feedback: "keyCopied" }),
-              onFailure: () => Message.Copied({ feedback: "copyFailed" }),
-            })
-          )
+      (secrets) => () =>
+        secrets.copy.pipe(
+          Effect.match({
+            onSuccess: () => Message.Copied({ feedback: "keyCopied" }),
+            onFailure: () => Message.Copied({ feedback: "copyFailed" }),
+          })
+        )
+    )
+  );
+}
+
+class HideKey extends Command.Service<HideKey>()("settings/HideKey", {
+  success: Message,
+}) {
+  static readonly layer = this.toLayer(
+    Effect.map(
+      Secrets,
+      (secrets) => () => Effect.as(secrets.hide, Message.Moved())
     )
   );
 }
 
 const createButton = Html.ref("CreateKey", "button");
+const rotateButton = Html.ref("RotateKey", "button");
 const revokeButton = Html.ref("RevokeKey", "button");
 const revealField = Html.ref("RevealedKey", "input");
 
@@ -241,6 +234,13 @@ const Model = Schema.Struct({
   /** The server's time zone isn't the browser's: dates wait for the page. */
   live: Schema.Boolean,
   name: Schema.String,
+  /** The dialog that names a key, then shows its secret. */
+  dialog: Schema.Struct({
+    open: Schema.Boolean,
+    /** The key made in place of another; null for a new one. */
+    rotated: Schema.NullOr(Schema.String),
+    step: Schema.Literals(["name", "key"]),
+  }),
   /** The key whose row focus goes to once `busy` is revoked. */
   next: Schema.NullOr(Schema.String),
   /** Revoked here, so gone at once, before the list is read again. */
@@ -285,100 +285,154 @@ const writeOf = Asked.match({
   RevokeAll: () => RevokeAllKeys.make(),
 });
 
-function header(
-  h: H,
-  { busy, loading }: { busy: string | null; loading: boolean },
-  { t: translations }: Translations
-) {
-  const t = translations("settings.integrations");
-  const [before, link = "", after = ""] = t
+const plainButton = (h: H) =>
+  h.button.attrs({ type: "button", "data-slot": "button" });
+
+/** What keys are for, with its link to the API docs. */
+function about(h: H, { t: translations }: Translations) {
+  const [before, link = "", after = ""] = translations("settings.integrations")
     .markup("apiDescription", { link: (text) => `{link}${text}{link}` })
     .split("{link}");
-  return dataRow(h, {
-    icon: iconTile(h, KeyIcon, "settings-tile-keys"),
-    label: t("apiTitle"),
-    labelId: "api-keys-title",
-    description: h.span.children(
-      before,
-      h.a
-        .attrs({ href: API_DOCS_URL, rel: "noopener", target: "_blank" })
-        .class("api-keys-docs")
-        .children(link),
-      after
-    ),
-    action: h.button
-      .ref(createButton)
-      .attrs({ type: "button", "data-slot": "button" })
-      .disabled(loading || busy !== null)
-      .class(buttonVariants({ size: "sm" }))
-      .on("click", Message.SubmittedName())
-      .children(
-        busy === "create" && spinner(h, translations("ui")("loading")),
-        translations("settings.apiKeys")("createKey")
-      ),
-  });
+  return [
+    before,
+    h.a
+      .attrs({ href: API_DOCS_URL, rel: "noopener", target: "_blank" })
+      .class("api-keys-docs")
+      .children(link),
+    after,
+  ];
 }
 
-function nameField(
+function feedbackNote(
   h: H,
-  { name, disabled }: { name: string; disabled: boolean },
+  feedback: typeof Feedback.Type,
   t: TeakTranslator<"settings.apiKeys">
 ) {
-  return h.div.class("api-key-name").children(
-    h.label
-      .attrs({ for: "api-key-name", "data-slot": "label" })
-      .class("api-key-name-label")
-      .children(t("nameLabel")),
-    h.input
-      .attrs({
-        id: "api-key-name",
-        "data-slot": "input",
-        maxlength: String(API_KEY_NAME_MAX_LENGTH),
-        placeholder: t("namePlaceholder"),
-      })
-      .class(inputClass, "api-key-name-input")
-      .disabled(disabled)
-      .value(name)
-      .on("input", ({ value }) => Message.UpdatedName({ value }))
-      .on(
-        "keydown",
-        ({ key, composing }) =>
-          key === "Enter" && !composing ? Message.SubmittedName() : undefined,
-        { preventDefault: true }
-      )
-  );
+  const failure = FAILURES.includes(feedback);
+  return h.p
+    .attr("role", failure ? "alert" : "status")
+    .class(failure && "danger")
+    .children(t(feedback));
 }
 
-function revealed(
+function nameStep(
   h: H,
-  { id, secret }: Reveal,
-  { t: translations }: Translations
+  { busy, feedback, name }: Model,
+  i18n: Translations,
+  initialFocus: InitialFocus
+) {
+  const t = i18n.t("settings.apiKeys");
+  return [
+    h.div.class("settings-dialog-body").children(
+      h.label
+        .attrs({ for: "api-key-name", "data-slot": "label" })
+        .class("settings-field-label")
+        .children(t("nameLabel")),
+      initialFocus(
+        h.input.attrs({
+          id: "api-key-name",
+          "data-slot": "input",
+          autocomplete: "off",
+          maxlength: String(API_KEY_NAME_MAX_LENGTH),
+          placeholder: t("namePlaceholder"),
+        })
+      )
+        .class(inputClass)
+        .value(name)
+        .on("input", ({ value }) => Message.UpdatedName({ value }))
+        .on(
+          "keydown",
+          ({ key, composing }) =>
+            key === "Enter" && !composing ? Message.SubmittedName() : undefined,
+          { preventDefault: true }
+        ),
+      feedback &&
+        h.div.class("settings-detail").children(feedbackNote(h, feedback, t))
+    ),
+    h.div.class("settings-dialog-footer").children(
+      plainButton(h)
+        .class(buttonVariants({ size: "sm", variant: "outline" }))
+        .disabled(busy !== null)
+        .on("click", Message.ClosedDialog())
+        .children(i18n.t("common")("cancel")),
+      plainButton(h)
+        .class(buttonVariants({ size: "sm" }))
+        .disabled(busy !== null)
+        .on("click", Message.SubmittedName())
+        .children(
+          busy === "create" && spinner(h, i18n.t("ui")("loading")),
+          t("createKey")
+        )
+    ),
+  ];
+}
+
+function keyStep(
+  h: H,
+  { secret }: Reveal,
+  { feedback }: Model,
+  { t: translations }: Translations,
+  initialFocus: InitialFocus
 ) {
   const t = translations("settings.apiKeys");
-  return h.div
-    .key(id)
-    .class("api-key-new")
-    .children(
-      h.p.class("plan-option-name").children(t("copyNewKey")),
+  const common = translations("common");
+  return [
+    h.div.class("settings-dialog-body").children(
       h.div.class("row-gap").children(
-        h.input
-          .ref(revealField.at(id))
-          .attrs({
+        initialFocus(
+          h.input.ref(revealField).attrs({
             "aria-label": t("newKeyLabel"),
             "data-slot": "input",
             readonly: "",
             autocomplete: "off",
           })
+        )
           .class(inputClass, "api-key-new-value")
           .value(Redacted.value(secret))
-          .on("focus", Message.FocusedReveal({ id })),
-        h.button
-          .attrs({ type: "button", "data-slot": "button" })
+          .on("focus", Message.FocusedReveal()),
+        plainButton(h)
           .class(buttonVariants({ variant: "outline" }))
-          .on("click", Message.ClickedCopy({ id }))
-          .children(Icon(h, Copy), translations("common")("copy"))
-      )
-    );
+          .on("click", Message.ClickedCopy())
+          .children(Icon(h, Copy), common("copy"))
+      ),
+      feedback &&
+        h.div.class("settings-detail").children(feedbackNote(h, feedback, t))
+    ),
+    h.div.class("settings-dialog-footer").children(
+      plainButton(h)
+        .class(buttonVariants({ size: "sm" }))
+        .on("click", Message.ClosedDialog())
+        .children(common("done"))
+    ),
+  ];
+}
+
+function keyDialog(
+  h: H,
+  model: Model,
+  reveal: Reveal | null,
+  i18n: Translations
+) {
+  const t = i18n.t("settings.apiKeys");
+  const { open, rotated, step } = model.dialog;
+  const naming = step === "name";
+  return settingsDialog(
+    h,
+    {
+      open,
+      title: t(naming ? "createKey" : "copyNewKey"),
+      description: naming
+        ? about(h, i18n)
+        : t(rotated ? "keyRegenerated" : "keyCreated"),
+      closeLabel: i18n.t("common")("close"),
+      keepOpen: !naming,
+    },
+    { close: () => Message.ClosedDialog(), closed: Message.DialogGone() },
+    (initialFocus) =>
+      naming
+        ? nameStep(h, model, i18n, initialFocus)
+        : reveal && keyStep(h, reveal, model, i18n, initialFocus)
+  );
 }
 
 function keyRow(
@@ -409,21 +463,23 @@ function keyRow(
   const summary = h.div
     .class("grows")
     .children(
-      name && h.p.class("row-title").children(name),
-      h.p.class(name ? "api-key-detail" : "api-key-masked").children(maskedKey),
+      h.p.class(name ? "row-title" : "api-key-masked").children(key),
       h.p
-        .class("connection-detail")
-        .children(date ? t("created", { date }) : "\u00a0")
+        .class("settings-detail api-key-detail")
+        .children(
+          name && h.span.class("api-key-masked").children(maskedKey),
+          h.span.children(date ? t("created", { date }) : "\u00a0")
+        )
     );
   return h.li
     .key(id)
     .class("api-key-row")
     .children(
-      iconTile(h, KeyIcon, "settings-tile-muted"),
       summary,
       h.div.class("api-key-actions").children(
         (status === "active" || status === "disabled") &&
           action(t("regenerateLabel", { identity }), t("regenerateKey"))
+            .ref(rotateButton.at(id))
             .on(
               "click",
               Message.ClickedAsk({ asked: Asked.Rotate({ id, key }) })
@@ -441,41 +497,12 @@ function keyRow(
     );
 }
 
-function keyList(
-  h: H,
-  keys: readonly ApiKey[],
-  model: Model,
-  i18n: Translations
-) {
-  const t = i18n.t("settings.apiKeys");
-  return h.div.class("settings-skeleton-list").children(
-    h.ul
-      .attr("aria-label", t("listLabel"))
-      .class("settings-skeleton-list")
-      .children(keys.map((key) => keyRow(h, key, model, i18n))),
-    h.div.class("api-keys-more").children(
-      h.button
-        .attrs({ type: "button", "data-slot": "button" })
-        .class(
-          buttonVariants({ size: "sm", variant: "ghost" }),
-          "connections-end-all"
-        )
-        .disabled(model.busy !== null)
-        .on("click", Message.ClickedAsk({ asked: Asked.RevokeAll() }))
-        .children(
-          model.busy === "all" && spinner(h, i18n.t("ui")("loading")),
-          t("revokeAll")
-        )
-    )
-  );
-}
-
 /** API keys: make one, see its secret once, regenerate or revoke it. */
 export const ApiKeysSection = Html.component({
   name: "ApiKeys",
   model: Model,
   message: Message,
-  reads: { i18n: I18n, keys: ApiKeys, reveals: Reveals },
+  reads: { i18n: I18n, keys: ApiKeys, reveal: Revealed },
 })
   .make({
     init: () => ({
@@ -483,6 +510,7 @@ export const ApiKeysSection = Html.component({
       asked: null,
       asking: false,
       feedback: null,
+      dialog: { open: false, rotated: null, step: "name" },
       live: false,
       name: "",
       next: null,
@@ -496,9 +524,38 @@ export const ApiKeysSection = Html.component({
               CreateKey.make({ name: $.model.name })
             )
           : $.model,
-      FocusedReveal: ($, { id }) =>
-        $.run(HtmlCommand.select(revealField.at(id), () => Message.Moved())),
-      ClickedCopy: ($, { id }) => $.run(CopyKey.make({ id })),
+      OpenedDialog: ($) =>
+        $.model.busy === null && dataOf($.reads.keys)
+          ? $.evolve({
+              dialog: { open: true, rotated: null, step: "name" },
+              feedback: null,
+              name: "",
+            })
+          : $.model,
+      // A key that is being made has to be shown.
+      ClosedDialog: ($) =>
+        $.model.busy === "create"
+          ? $.model
+          : $.evolve({
+              dialog: (dialog) => ({ ...dialog, open: false }),
+              feedback: null,
+            }),
+      DialogGone: ($) => {
+        const { open, rotated } = $.model.dialog;
+        if (open) {
+          return $.model;
+        }
+        const gone = $.run(HideKey.make());
+        // The button that asked went with the key it replaced.
+        return rotated
+          ? gone.run(
+              HtmlCommand.focus(rotateButton.at(rotated), () => Message.Moved())
+            )
+          : gone;
+      },
+      FocusedReveal: ($) =>
+        $.run(HtmlCommand.select(revealField, () => Message.Moved())),
+      ClickedCopy: ($) => $.run(CopyKey.make()),
       Copied: ($, { feedback }) => $.evolve({ feedback }),
       // `asked` outlives `asking`, so the closing dialog keeps its words.
       ClickedAsk: ($, { asked }) =>
@@ -519,8 +576,15 @@ export const ApiKeysSection = Html.component({
         }).run(writeOf(asked));
       },
       Created: ($) =>
-        $.evolve({ busy: null, feedback: "keyCreated", name: "" }),
-      Rotated: ($) => $.evolve({ busy: null, feedback: "keyRegenerated" }),
+        $.evolve({
+          busy: null,
+          dialog: (dialog) => ({ ...dialog, step: "key" as const }),
+        }).run(HtmlCommand.focus(revealField, () => Message.Moved())),
+      Rotated: ($, { id }) =>
+        $.evolve({
+          busy: null,
+          dialog: { open: true, rotated: id, step: "key" },
+        }),
       Revoked: ($, { id }) => {
         // The row takes the focused button with it: go to the row that takes
         // its place, or to Create when none is left.
@@ -549,27 +613,48 @@ export const ApiKeysSection = Html.component({
       const t = i18n.t("settings.apiKeys");
       const keys = keysLeft(dataOf(h.reads.keys), model.revoked);
       const { asked, busy, feedback } = model;
-      const failure = FAILURES.some((name) => name === feedback);
-      const loading = keys === undefined;
-      return settingsCard(
+      const small = (variant: "ghost" | "outline") =>
+        plainButton(h).class(
+          buttonVariants({ size: "sm", variant }),
+          "caption-button"
+        );
+      return settingsList(
         h,
-        "api-keys",
-        header(h, { busy, loading }, i18n),
-        nameField(
-          h,
-          { name: model.name, disabled: loading || busy !== null },
-          t
-        ),
+        {
+          id: "api-keys",
+          title: i18n.t("settings.integrations")("apiTitle"),
+          action: h.div.class("caption-actions").children(
+            keys &&
+              keys.length > 1 &&
+              small("ghost")
+                // Keyed, or it takes over Create's button, and its focus.
+                .key("revoke-all")
+                .disabled(busy !== null)
+                .on("click", Message.ClickedAsk({ asked: Asked.RevokeAll() }))
+                .children(
+                  busy === "all" && spinner(h, i18n.t("ui")("loading")),
+                  t("revokeAll")
+                ),
+            small("outline")
+              .key("create")
+              .ref(createButton)
+              .disabled(keys === undefined || busy !== null)
+              .on("click", Message.OpenedDialog())
+              .children(t("createKey"))
+          ),
+        },
         feedback &&
-          h.p
-            .attr("role", failure ? "alert" : "status")
-            .class("api-keys-note", failure ? "danger" : "muted")
-            .children(t(feedback)),
-        h.reads.reveals.map((reveal) => revealed(h, reveal, i18n)),
-        loading && listSkeleton(h, t("loading")),
-        keys?.length === 0 &&
-          h.p.class("connections-empty").children(t("empty")),
-        keys && keys.length > 0 && keyList(h, keys, model, i18n),
+          !model.dialog.open &&
+          h.div.class("settings-note").children(feedbackNote(h, feedback, t)),
+        !keys && listSkeleton(h, t("loading")),
+        keys?.length === 0 && h.p.class("settings-note").children(t("empty")),
+        keys &&
+          keys.length > 0 &&
+          h.ul
+            .attr("aria-label", t("listLabel"))
+            .class("settings-lines")
+            .children(keys.map((key) => keyRow(h, key, model, i18n))),
+        keyDialog(h, model, h.reads.reveal, i18n),
         asked &&
           Confirmation(h, {
             props: {
@@ -594,7 +679,8 @@ export const ApiKeysSection = Html.component({
         RotateKey.layer,
         RevokeKey.layer,
         RevokeAllKeys.layer,
-        CopyKey.layer
+        CopyKey.layer,
+        HideKey.layer
       ).pipe(Layer.provide(Secrets.layer))
     )
   );

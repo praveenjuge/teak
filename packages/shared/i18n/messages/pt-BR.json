@@ -101,7 +101,7 @@
       "deviceUnknown": "Dispositivo desconhecido",
       "deviceBrowser": "Navegador",
       "deviceOn": "{browser} no {os}",
-      "signedInLastActive": "Entrou em {date} · Última atividade em {active}",
+      "lastActive": "Última atividade em {date}",
       "signOutOthers": "Encerrar sessão em outros dispositivos",
       "signOutOthersTitle": "Encerrar a sessão em todos os outros dispositivos?",
       "signOutOthersDescription": "Todos os outros navegadores e dispositivos conectados à sua conta saem do Teak e precisarão entrar de novo. Este dispositivo continua conectado.",
@@ -138,7 +138,7 @@
       "createKey": "Criar chave",
       "loading": "Carregando chaves de API…",
       "revokeAll": "Revogar todas as chaves",
-      "nameLabel": "Nome de uma nova chave (opcional)",
+      "nameLabel": "Nome (opcional)",
       "namePlaceholder": "Por exemplo, CLI no meu notebook",
       "empty": "Ainda não há chaves de API. Crie uma para usar a API, a CLI ou um cliente MCP.",
       "listLabel": "Chaves de API"
@@ -328,8 +328,7 @@
         }
       },
       "orDrop": "ou solte aqui",
-      "lastImportFile": "{file} · {source}",
-      "file": "Arquivo"
+      "title": "Importar cards"
     },
     "format": {
       "justNow": "agora mesmo",
@@ -415,8 +414,6 @@
       "unlimited": "{count, plural, one {# card salvo} other {# cards salvos}}, sem limite.",
       "manageDescription": "Altere ou cancele seu plano e veja suas faturas.",
       "includedTitle": "Incluído no seu plano",
-      "proEyebrow": "Teak Pro",
-      "proTitle": "Tudo, sem limites.",
       "proThanks": "Obrigado por apoiar o Teak.",
       "billingTitle": "Cobrança",
       "endsOn": "Termina em {date}",

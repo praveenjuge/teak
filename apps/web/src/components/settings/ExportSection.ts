@@ -9,7 +9,6 @@ import * as Command from "effect/ui/Command";
 import * as Component from "effect/ui/Component";
 import * as Html from "effect/ui/html/Html";
 import * as UiSchema from "effect/ui/UiSchema";
-import { Archive, CircleCheck } from "vadivam";
 import { v1Mutation } from "@/lib/appQueries";
 import { dataOf } from "@/lib/appStore/store";
 import { detached, shareQuery, writer } from "@/lib/appStore/ui";
@@ -18,11 +17,10 @@ import { downloadFile } from "@/lib/downloadFile";
 import { currentTranslations, I18n, type Translations } from "@/lib/i18n";
 import { dataQueries } from "@/lib/queries/data";
 import { buttonVariants } from "../ui/buttonVariants";
-import { Icon } from "../ui/Icon";
 import { spinner } from "../ui/parts";
 import { toast } from "../ui/toast";
 import { formatCountdown } from "./importExportFormat";
-import { dataRow, settingsList } from "./settingsView";
+import { dataRow } from "./settingsView";
 import "@/lib/settingsEnglish";
 
 /**
@@ -296,29 +294,27 @@ export const ExportSection = Html.component({
           : (active?.description ?? t(idleCaption(mode, job)));
       };
       const note = latest?.canStartNew ? t("quotaCaption") : available;
-      return settingsList(
-        h,
-        { id: "export", title: i18n.t("settings.data")("exportTitle") },
-        h.div.attr("aria-live", "polite").children(
-          dataRow(h, {
-            icon: h.span
-              .class(
-                "settings-tile",
-                ready && "settings-tile-export",
-                !(ready || active) && "settings-tile-muted"
-              )
-              .children(
-                active
-                  ? spinner(h, loading)
-                  : Icon(h, ready ? CircleCheck : Archive, { class: "icon-md" })
-              ),
-            label: active?.title ?? t(ready ? "ready" : "title"),
-            description: describe(),
-            action: action(),
-          }),
-          ready && note && h.p.class("export-note").children(note)
-        )
-      );
+      return h.section
+        .attrs({
+          id: "export",
+          "aria-label": i18n.t("settings.data")("exportTitle"),
+          "data-slot": "settings-section",
+        })
+        .class("settings-section")
+        .children(
+          h.div
+            .attr("aria-live", "polite")
+            .class("settings-lines")
+            .children(
+              dataRow(h, {
+                icon: active && spinner(h, loading),
+                label: active?.title ?? t(ready ? "ready" : "title"),
+                description: describe(),
+                action: action(),
+              }),
+              ready && note && h.p.class("settings-note").children(note)
+            )
+        );
     },
     subscriptions: () => [clock((now) => Message.Ticked({ now }), 30_000)],
   })

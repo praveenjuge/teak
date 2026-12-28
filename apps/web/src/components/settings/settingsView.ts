@@ -1,7 +1,6 @@
 import "./settings.css";
 import type * as Html from "effect/ui/html/Html";
 import type * as View from "effect/ui/View";
-import { cn } from "@/lib/utils";
 import { Icon } from "../ui/Icon";
 
 /** One line of a Settings card; `labelId` makes its label the card's heading. */
@@ -36,22 +35,19 @@ export function dataRow<M>(
               labelId
                 ? h.h3.attr("id", labelId).class(labelClass).children(label)
                 : h.div.class(labelClass).children(label),
-              description && h.div.class("pro-hero-text").children(description)
+              description &&
+                h.div.class("settings-detail").children(description)
             )
         ),
       h.div.class("settings-row-action").children(action)
     );
 }
 
-/** A row's or section's icon on its colored tile. */
-export function iconTile<M>(
-  h: Html.H<M>,
-  icon: Parameters<typeof Icon>[1],
-  color: string
-) {
+/** A row's icon, plain and muted. */
+export function rowIcon<M>(h: Html.H<M>, icon: Parameters<typeof Icon>[1]) {
   return h.span
     .attr("aria-hidden", "true")
-    .class(cn("settings-tile", color))
+    .class("settings-icon")
     .children(Icon(h, icon, { class: "icon-md" }));
 }
 
@@ -110,9 +106,8 @@ export function listSkeleton<M>(h: Html.H<M>, label: string, rows = 2) {
   const bar = (width: string) => h.span.class("settings-skeleton-bar", width);
   const row = () =>
     h.div
-      .class("settings-skeleton-row")
+      .class("connection-row")
       .children(
-        h.span.class("settings-skeleton-tile"),
         h.span
           .class("settings-skeleton-text")
           .children(
@@ -124,7 +119,7 @@ export function listSkeleton<M>(h: Html.H<M>, label: string, rows = 2) {
     h.span.class("visually-hidden").children(label),
     h.div
       .attr("aria-hidden", "true")
-      .class("settings-skeleton-list")
+      .class("settings-lines")
       .children(Array.from({ length: rows }, row))
   );
 }

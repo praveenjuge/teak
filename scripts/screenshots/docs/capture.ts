@@ -327,7 +327,11 @@ const PREPARE: Record<string, Prepare> = {
   import: (page) =>
     Effect.gen(function* () {
       yield* open(page, "/settings/data", "Import & export");
-      yield* step(() => page.getByRole("combobox").first().click());
+      yield* step(() =>
+        page.getByRole("button", { name: "Start import" }).click()
+      );
+      const dialog = page.getByRole("dialog", { name: "Import cards" });
+      yield* step(() => dialog.getByRole("combobox").click());
       yield* appear(page.getByRole("listbox"));
       yield* pause(page, 300);
     }),

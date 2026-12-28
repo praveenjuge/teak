@@ -80,7 +80,7 @@ describe("Settings: plan and devices", () => {
           expect(first.getByText("This device")).toBeVisible()
         );
         yield* Effect.promise(() =>
-          expect(first.getByText(/^Signed in /)).toBeVisible()
+          expect(first.getByText(/^(Signed in|Last active) /)).toBeVisible()
         );
         yield* Effect.promise(() =>
           expect(

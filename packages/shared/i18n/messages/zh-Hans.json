@@ -101,7 +101,7 @@
       "deviceUnknown": "未知设备",
       "deviceBrowser": "浏览器",
       "deviceOn": "{os} 上的 {browser}",
-      "signedInLastActive": "登录于 {date} · 上次活动于 {active}",
+      "lastActive": "上次活动于 {date}",
       "signOutOthers": "退出其他设备的登录",
       "signOutOthersTitle": "要退出所有其他设备的登录吗？",
       "signOutOthersDescription": "登录你账户的所有其他浏览器和设备都将退出 Teak，需要重新登录。此设备保持登录。",
@@ -138,7 +138,7 @@
       "createKey": "创建密钥",
       "loading": "正在加载 API 密钥…",
       "revokeAll": "吊销所有密钥",
-      "nameLabel": "新密钥的名称（可选）",
+      "nameLabel": "名称（可选）",
       "namePlaceholder": "例如：笔记本电脑上的 CLI",
       "empty": "还没有 API 密钥。创建一个即可使用 API、CLI 或 MCP 客户端。",
       "listLabel": "API 密钥"
@@ -328,8 +328,7 @@
         }
       },
       "orDrop": "或拖放到这里",
-      "lastImportFile": "{file} · {source}",
-      "file": "文件"
+      "title": "导入卡片"
     },
     "format": {
       "justNow": "刚刚",
@@ -415,8 +414,6 @@
       "unlimited": "{count, plural, other {已保存 # 张卡片}}，没有上限。",
       "manageDescription": "更改或取消方案，并查看你的发票。",
       "includedTitle": "你的方案包含",
-      "proEyebrow": "Teak Pro",
-      "proTitle": "一切，无限制。",
       "proThanks": "感谢您支持 Teak。",
       "billingTitle": "账单",
       "endsOn": "将于 {date} 结束",

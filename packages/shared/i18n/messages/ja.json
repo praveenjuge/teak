@@ -101,7 +101,7 @@
       "deviceUnknown": "不明なデバイス",
       "deviceBrowser": "ブラウザ",
       "deviceOn": "{os} の {browser}",
-      "signedInLastActive": "{date} にサインイン · 最終アクティブ {active}",
+      "lastActive": "最終アクティブ {date}",
       "signOutOthers": "ほかのデバイスをサインアウト",
       "signOutOthersTitle": "ほかのすべてのデバイスをサインアウトしますか？",
       "signOutOthersDescription": "アカウントにサインインしているほかのすべてのブラウザとデバイスは Teak からサインアウトされ、もう一度サインインが必要になります。このデバイスはサインインしたままです。",
@@ -138,7 +138,7 @@
       "createKey": "キーを作成",
       "loading": "API キーを読み込み中…",
       "revokeAll": "すべてのキーを無効化",
-      "nameLabel": "新しいキーの名前（任意）",
+      "nameLabel": "名前（任意）",
       "namePlaceholder": "例：ノートパソコンの CLI",
       "empty": "API キーはまだありません。API、CLI、MCP クライアントを使うにはキーを作成してください。",
       "listLabel": "API キー"
@@ -328,8 +328,7 @@
         }
       },
       "orDrop": "またはここにドロップ",
-      "lastImportFile": "{file} · {source}",
-      "file": "ファイル"
+      "title": "カードをインポート"
     },
     "format": {
       "justNow": "たった今",
@@ -415,8 +414,6 @@
       "unlimited": "{count, plural, other {# 件のカードを保存済み}}、上限はありません。",
       "manageDescription": "プランの変更や解約、請求書の確認ができます。",
       "includedTitle": "ご利用のプランに含まれるもの",
-      "proEyebrow": "Teak Pro",
-      "proTitle": "すべて無制限。",
       "proThanks": "Teak をご支援いただきありがとうございます。",
       "billingTitle": "請求",
       "endsOn": "{date} に終了",

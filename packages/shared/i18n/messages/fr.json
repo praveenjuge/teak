@@ -101,7 +101,7 @@
       "deviceUnknown": "Appareil inconnu",
       "deviceBrowser": "Navigateur",
       "deviceOn": "{browser} sur {os}",
-      "signedInLastActive": "Connecté le {date} · Dernière activité : {active}",
+      "lastActive": "Dernière activité : {date}",
       "signOutOthers": "Déconnecter les autres appareils",
       "signOutOthersTitle": "Déconnecter tous les autres appareils ?",
       "signOutOthersDescription": "Tous les autres navigateurs et appareils connectés à votre compte sont déconnectés de Teak et devront se reconnecter. Cet appareil reste connecté.",
@@ -138,7 +138,7 @@
       "createKey": "Créer une clé",
       "loading": "Chargement des clés d’API…",
       "revokeAll": "Révoquer toutes les clés",
-      "nameLabel": "Nom d’une nouvelle clé (facultatif)",
+      "nameLabel": "Nom (facultatif)",
       "namePlaceholder": "Par exemple : CLI sur mon ordinateur portable",
       "empty": "Aucune clé d’API pour l’instant. Créez-en une pour utiliser l’API, la CLI ou un client MCP.",
       "listLabel": "Clés d’API"
@@ -328,8 +328,7 @@
         }
       },
       "orDrop": "ou déposez-le ici",
-      "lastImportFile": "{file} · {source}",
-      "file": "Fichier"
+      "title": "Importer des fiches"
     },
     "format": {
       "justNow": "à l’instant",
@@ -415,8 +414,6 @@
       "unlimited": "{count, plural, one {# fiche enregistrée} other {# fiches enregistrées}}, sans limite.",
       "manageDescription": "Modifiez ou résiliez votre formule, et consultez vos factures.",
       "includedTitle": "Inclus dans votre formule",
-      "proEyebrow": "Teak Pro",
-      "proTitle": "Tout, sans limite.",
       "proThanks": "Merci de soutenir Teak.",
       "billingTitle": "Facturation",
       "endsOn": "Se termine le {date}",

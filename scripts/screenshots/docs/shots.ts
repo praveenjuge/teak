@@ -149,13 +149,13 @@ export const SHOTS: Shot[] = [
     name: "import",
     kind: "web",
     layout: "window",
-    alt: "Settings → Import & export with the import source menu open: browser bookmarks, CSV, a text file of links, Pocket, Raindrop and more",
+    alt: "The Import cards dialog with the source menu open: browser bookmarks, CSV, a text file of links, Pocket, Raindrop and more",
   },
   {
     name: "export",
     kind: "web",
     layout: "window",
-    alt: "Settings → Import & export, with the Start export button in the Export section",
+    alt: "Settings → Import & export, with the Start export button",
   },
   {
     name: "connected-apps",
@@ -167,7 +167,7 @@ export const SHOTS: Shot[] = [
     name: "api-keys",
     kind: "web",
     layout: "window",
-    alt: "Settings → Integrations with Save by email, apps and extensions, and an API key",
+    alt: "Settings → Integrations with Save by email, an API key, and apps and extensions",
   },
   {
     name: "language",

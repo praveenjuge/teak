@@ -1,7 +1,7 @@
 import type { Screen } from "e2e";
 import { Effect } from "effect";
 import { runSpec } from "../effect/suite";
-import { gotoApp } from "../helpers/app";
+import { gotoApp, pickImportSource } from "../helpers/app";
 import { type Browser, describe } from "../helpers/test";
 import { expect, test } from "./fixtures";
 
@@ -15,13 +15,10 @@ const importCsv = Effect.fnUntraced(function* (
   yield* gotoApp(browser, "/settings/data");
   const panel = screen.getByRole("region", "Import");
   yield* Effect.promise(() => expect(panel).toBeVisible({ timeout: 30_000 }));
-  yield* Effect.promise(() =>
-    panel.getByRole("combobox", "Import from").click()
-  );
-  yield* Effect.promise(() => screen.getByRole("option", "CSV file").click());
+  const dialog = yield* pickImportSource(screen, "CSV file");
   yield* Effect.promise(() =>
     expect(
-      panel.getByText(
+      dialog.getByText(
         "A CSV with a header row. Teak reads url, title, tags, folder, note and created columns.",
         { exact: false }
       )
@@ -32,9 +29,9 @@ const importCsv = Effect.fnUntraced(function* (
       .locator('input[type="file"][accept=".csv"]')
       .setInputFiles(`${FIXTURES}/${fileName}`)
   );
-  yield* Effect.promise(() => expect(panel.getByText(fileName)).toBeVisible());
+  yield* Effect.promise(() => expect(dialog.getByText(fileName)).toBeVisible());
   yield* Effect.promise(() =>
-    panel.getByRole("button", "Start import").click()
+    dialog.getByRole("button", "Start import").click()
   );
   return panel;
 });

@@ -125,7 +125,7 @@ it.live(
   () =>
     Effect.gen(function* () {
       const html = yield* open();
-      const detail = html.match(/<p[^>]*>Signed in[^<]*<\/p>/)?.[0] ?? "";
+      const detail = html.match(/<p[^>]*>Last active[^<]*<\/p>/)?.[0] ?? "";
       expect(html).toContain("This device");
       // ICU versions differ on whether they join the date and time with “at” or a comma.
       const utc = new Intl.DateTimeFormat("en-US", {
@@ -133,12 +133,11 @@ it.live(
         timeStyle: "short",
         timeZone: "UTC",
       });
-      expect(detail).toContain(`Signed in ${utc.format(here.signedInAt)}`);
       expect(detail).toContain(`Last active ${utc.format(here.lastActiveAt)}`);
       expect(detail).toContain('aria-hidden="true"');
       expect(detail).toContain("unseen");
       expect(region("devices").textContent).toMatch(
-        /Signed in .*\d{1,2}:\d{2}/
+        /Last active .*\d{1,2}:\d{2}/
       );
       expect(region("devices").querySelector(".unseen")).toBeNull();
     })
