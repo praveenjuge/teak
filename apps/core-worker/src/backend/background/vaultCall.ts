@@ -1,4 +1,4 @@
-import type { Value } from "@teak/api/appApi/wireValue";
+import type { Value } from "@teak/api/appApi/value";
 import { Effect } from "effect";
 import type { WorkflowRpcGuard } from "../../protocol";
 import { GlobalDatabaseFailed } from "../../services/globalDatabase";

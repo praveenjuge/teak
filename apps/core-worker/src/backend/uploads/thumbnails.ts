@@ -1,5 +1,5 @@
 import type { Doc } from "@teak/api/appApi/model";
-import type { Value } from "@teak/api/appApi/wireValue";
+import type { Value } from "@teak/api/appApi/value";
 import { parsePublicApiBody } from "@teak/api/bodies";
 import type { PublicApiOperationId } from "@teak/api/contract";
 import {
@@ -18,7 +18,6 @@ import {
 import { Effect, Schema } from "effect";
 import type { FilesFinalizeImageResult } from "../../protocol";
 import { uuidUnsafe } from "../../services/crypto";
-import { type AccountWrites, accountWrite } from "../account/context";
 import { isTeakApp } from "../auth/v1Caller";
 import { thrownBy } from "../background/causeMessage";
 import type { BackgroundContext } from "../background/context";
@@ -33,7 +32,7 @@ import {
 import { DocumentId, ReadError } from "../reads/appApi";
 import { type V1Answer, V1Error } from "../reads/v1/envelope";
 import { cards } from "../vault/schema";
-import { type AppWrites, appWrite } from "../writes/appWrite";
+import { appWrite } from "../writes/appWrite";
 import {
   appError,
   errorCode,
@@ -44,7 +43,7 @@ import { queueBackendEvent, queueObjectDeletion } from "../writes/outbox";
 import { checkLimit, spendLimit } from "../writes/rateLimits";
 import type { VaultTasks } from "../writes/taskTypes";
 import { pendingUploadRegistered } from "./mint";
-import { ownerBackground, v1Background } from "./owner";
+import { v1Background } from "./owner";
 
 // Replacing a link card's image with one the user uploads, and undoing it
 // (`card/thumbnailOverride.ts`), as the apps do and as `/v1` does
@@ -396,37 +395,10 @@ export const THUMBNAIL_TASKS: VaultTasks = {
   [DELETE_REPLACED_THUMBNAIL_TASK]: deleteReplacedThumbnail,
 };
 
-const uploadArgs = Schema.Struct({
-  cardId: DocumentId,
-  fileSize: Schema.Finite,
-  mimeType: Schema.String,
-});
-
-export const THUMBNAIL_APP_WRITES: AppWrites = {
-  "card/thumbnailOverride:resetLinkThumbnail": appWrite(
-    Schema.Struct({ cardId: DocumentId }),
-    (ctx, { cardId }) => resetThumbnail(ctx, cardId)
-  ),
-  "card/thumbnailOverride:undoThumbnailChange": appWrite(
-    Schema.Struct({ cardId: DocumentId, changeId: Schema.String }),
-    undoThumbnailChange
-  ),
-};
-
-export const THUMBNAIL_ACCOUNT_WRITES: AccountWrites = {
-  "card/thumbnailOverride:createThumbnailUploadUrl": accountWrite(
-    uploadArgs,
-    Effect.fnUntraced(function* (ctx, args) {
-      return yield* createThumbnailUploadUrl(yield* ownerBackground(ctx), args);
-    })
-  ),
-  "card/thumbnailOverride:setLinkThumbnail": accountWrite(
-    Schema.Struct({ cardId: DocumentId, fileKey: Schema.String }),
-    Effect.fnUntraced(function* (ctx, args) {
-      return yield* setThumbnail(yield* ownerBackground(ctx), args);
-    })
-  ),
-};
+export const undoThumbnailChangeWrite = appWrite(
+  Schema.Struct({ cardId: DocumentId, changeId: Schema.String }),
+  undoThumbnailChange
+);
 
 /**
  * `thumbnailErrorResponse`: an image too large answers 413, whether the

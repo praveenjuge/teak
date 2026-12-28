@@ -156,7 +156,7 @@ const ruleRunSummary = (
     now < run.expiresAt,
 });
 
-export const findRuleRun = Effect.fnUntraced(function* (
+const findRuleRun = Effect.fnUntraced(function* (
   ctx: Pick<ReadContext, "now" | "teakUserId" | "vault">,
   folderId: string,
   runId: string

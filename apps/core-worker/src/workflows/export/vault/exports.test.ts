@@ -14,9 +14,9 @@ import {
   userDoc,
 } from "../../../backend/test/vaultScenario";
 import {
+  asUser,
   documents,
   testSession,
-  writeApp,
   writeV1,
 } from "../../../backend/test/writeCalls";
 import * as vault from "../../../backend/vault/schema";
@@ -47,8 +47,8 @@ const jobs = () => documents(world, vault.exportJobs);
 const outbox = () => documents(world, vault.workflowDispatches);
 
 const start = Effect.fnUntraced(function* () {
-  const started = yield* writeApp(world, "dataExport:startExport", {});
-  expect(started.status).toBe(200);
+  const started = yield* asUser(world, "startExport");
+  expect(started.status).toBe(202);
   return started.body;
 });
 
@@ -59,8 +59,8 @@ describe("the export Workflow's calls", () => {
       Effect.gen(function* () {
         yield* start();
         const jobId = jobs()[0]?._id as string;
-        const canceled = yield* writeApp(world, "dataExport:cancelExport", {
-          jobId,
+        const canceled = yield* asUser(world, "cancelExport", {
+          params: { exportId: jobId },
         });
         expect(canceled.body).toEqual({ canceled: true });
         expect(jobs()[0]).toMatchObject({
@@ -87,10 +87,12 @@ describe("the export Workflow's calls", () => {
             .flatMap((row) => row.keys)
         ).toEqual(exportArtifactObjectKeys("exports/abc/late.zip"));
         expect(
-          (yield* writeApp(world, "dataExport:cancelExport", { jobId })).body
+          (yield* asUser(world, "cancelExport", {
+            params: { exportId: jobId },
+          })).body
         ).toEqual({ canceled: false });
-        const missing = yield* writeApp(world, "dataExport:cancelExport", {
-          jobId: "k0000000000000000000000000000zzz",
+        const missing = yield* asUser(world, "cancelExport", {
+          params: { exportId: "k0000000000000000000000000000zzz" },
         });
         expect(missing.status).toBe(500);
       })

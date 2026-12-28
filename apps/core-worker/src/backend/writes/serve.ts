@@ -1,4 +1,3 @@
-import type { AppApiFunctionName } from "@teak/api/appApi/contract";
 import type { PublicApiOperationId } from "@teak/api/contract";
 import { v1ReadsBody } from "@teak/api/httpApi";
 import { Clock, Effect, Result } from "effect";
@@ -8,25 +7,15 @@ import type { ReadResponse } from "../reads/appApi";
 import type { ReadEnv, SessionCaller } from "../reads/context";
 import { seenV1Answer } from "../reads/v1/answerWatch";
 import { gatewayHeaders, respond } from "../reads/v1/envelope";
-import { accountContext, appWriteAnswer } from "./app";
+import { accountContext } from "./accountContext";
 import type { WriteStores } from "./run";
 import { v1WriteAnswer } from "./v1/serve";
 
-// One write, inside the caller's vault (the UserVault Durable Object): an app
-// mutation or a `/v1` write, run in the vault's own transaction
+// One write, inside the caller's vault (the UserVault Durable Object): a
+// `/v1` write, run in the vault's own transaction
 // (src/backend/writes/run.ts).
 
 export type WriteCall =
-  | {
-      body: string;
-      kind: "app";
-      name: AppApiFunctionName;
-      requestUrl: string;
-      /** The verified session; null for a signed-out call. */
-      session: SessionCaller | null;
-      /** The session's owner; null for a signed-out call. */
-      teakUserId: string | null;
-    }
   | {
       body: string;
       cardSource: ApiCardSource;
@@ -74,21 +63,6 @@ export const writeAnswer = Effect.fn("writeAnswer")(function* (
       body: "",
       headers: [...gatewayHeaders(), ["Cache-Control", "no-store"]],
     };
-  }
-  if (call.kind === "app") {
-    return yield* appWriteAnswer(
-      stores,
-      {
-        env,
-        global: stores.global,
-        now,
-        requestUrl: call.requestUrl,
-        session: call.session,
-        teakUserId: call.teakUserId,
-      },
-      call.name,
-      call.body
-    );
   }
   let body: unknown;
   if (v1ReadsBody(call.operationId)) {

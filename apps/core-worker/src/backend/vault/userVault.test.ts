@@ -66,22 +66,19 @@ describe("UserVault", () => {
       );
       const answer = yield* Effect.promise(() =>
         vault.serveRead({
-          kind: "app",
-          name: "cards:getCards",
-          body: "{}",
-          requestUrl: "https://teak-api.test/app/cards/getCards",
-          session: {
-            claims: {},
-            emailVerified: true,
-            owner: { status: "ok", teakUserId: "teak_reader" },
-            sessionId: "session_01X",
-            workosUserId: "user_01X",
-          },
+          kind: "v1",
+          operationId: "listCards",
+          params: {},
+          session: null,
+          teakUserId: "teak_reader",
+          url: "https://teak-api.test/v1/cards?include=content",
         })
       );
       expect(answer.status).toBe(200);
       expect(
-        (JSON.parse(answer.body) as { content: string }[]).map((c) => c.content)
+        (JSON.parse(answer.body).items as { content: string }[]).map(
+          (c) => c.content
+        )
       ).toEqual(["From the vault"]);
     })
   );

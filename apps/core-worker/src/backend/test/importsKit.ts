@@ -1,24 +1,12 @@
-import { beforeEach, expect } from "bun:test";
-import type { AppApiFunctionName } from "@teak/api/appApi/contract";
-import { toWireJson, type Value } from "@teak/api/appApi/wireValue";
+import { beforeEach, expect, setSystemTime } from "bun:test";
+import type { PublicApiOperationId } from "@teak/api/contract";
 import { Cause, Effect } from "effect";
 import { tryCall } from "../../boundary/call";
-import {
-  IMPORT_ACCOUNT_WRITES,
-  IMPORT_APP_WRITES,
-} from "../../workflows/import/vault/app";
 import {
   IMPORT_PART_BYTES,
   importUserKeyPrefix,
 } from "../../workflows/import/vault/constants";
-import type { AccountContext } from "../account/context";
 import { backgroundContext } from "../background/context";
-import {
-  appAnswer,
-  appFailure,
-  appOutcome,
-  parseAppArgs,
-} from "../reads/appApi";
 import type { ReadEnv } from "../reads/context";
 import * as vault from "../vault/schema";
 import { type VaultWork, vaultWrite } from "../writes/run";
@@ -30,14 +18,14 @@ import {
   TEAK_USER,
   userDoc,
 } from "./vaultScenario";
-import { documents, testSession } from "./writeCalls";
+import { asUser, documents } from "./writeCalls";
 import "../../workflows/import/vault/runs";
 import { fakeCoreBindings } from "./coreBindings";
 import { coreOps } from "./coreOps";
 
 // What the import tests (src/workflows/import/vault) share: a vault and D1 with the owner signed in, a
 // fake Core Worker (its ops over `CORE`, its Workflows and queues from
-// test/coreBindings.ts), and the app functions and the import Workflow's vault methods run as the
+// test/coreBindings.ts), and the `/v1` operations and the import Workflow's vault methods run as the
 // routes and the vault run them.
 
 export const NOW = Date.now();
@@ -115,63 +103,17 @@ const prepare = (now: number) => ({
   teakUserId: TEAK_USER,
 });
 
-const answered = (run: () => unknown) =>
-  appOutcome(run).pipe(
-    Effect.map((result) =>
-      appAnswer(200, toWireJson((result ?? null) as Value))
-    ),
-    Effect.catch((error) => appFailure(error, "write"))
+/** A Teak app's `/v1` call at `now`. */
+export const action = (
+  operationId: PublicApiOperationId,
+  call: Parameters<typeof asUser>[2] = {},
+  now = NOW
+) => {
+  setSystemTime(new Date(now));
+  return asUser(kit.world, operationId, { env: env(), ...call }).pipe(
+    Effect.ensuring(Effect.sync(() => setSystemTime()))
   );
-
-const asResponse = (response: ReturnType<typeof appAnswer>) => ({
-  status: response.status,
-  body: JSON.parse(response.body) as any,
-});
-
-export const action = (name: AppApiFunctionName, args: unknown, now = NOW) =>
-  Effect.gen(function* () {
-    const write = IMPORT_ACCOUNT_WRITES[name];
-    if (!write) {
-      throw new Error(`no action ${name}`);
-    }
-    const parsed = parseAppArgs(write.args, JSON.stringify(args));
-    if ("answer" in parsed) {
-      return asResponse(parsed.answer);
-    }
-    const read = {
-      env: env(),
-      global: kit.world.writeStores.global,
-      now,
-      requestUrl: "https://api.teakvault.com/app",
-      session: testSession(TEAK_USER),
-      teakUserId: TEAK_USER,
-    };
-    const ctx: AccountContext = {
-      ...read,
-      read: { ...read, vault: kit.world.writeStores.vault },
-      writing: (work) => vaultWrite(kit.world.writeStores, prepare(now), work),
-    };
-    return asResponse(yield* answered(() => write.run(ctx, parsed.args)));
-  });
-
-export const recordPart = (args: unknown, now = NOW) =>
-  Effect.gen(function* () {
-    const write = IMPORT_APP_WRITES["dataImport:recordImportPart"];
-    if (!write) {
-      throw new Error("no recordImportPart");
-    }
-    const parsed = parseAppArgs(write.args, JSON.stringify(args));
-    if ("answer" in parsed) {
-      return asResponse(parsed.answer);
-    }
-    return asResponse(
-      yield* answered(() =>
-        vaultWrite(kit.world.writeStores, prepare(now), (ctx) =>
-          write.run(ctx, parsed.args)
-        )
-      )
-    );
-  });
+};
 
 export const background = (now = NOW) =>
   backgroundContext(kit.world.writeStores, env(), TEAK_USER, () => now);
@@ -208,23 +150,21 @@ export const ARCHIVE = {
   fileLastModified: 1_700_000_000_000,
 };
 
-export const startUpload = () =>
-  action("importUpload:createImportUpload", ARCHIVE);
+export const startUpload = () => action("createImport", { body: ARCHIVE });
 
-export const recordBothParts = (jobId: string) =>
+export const recordPart = (
+  importId: string,
+  part: { etag: string; partNumber: number; size: number }
+) => action("recordImportPart", { params: { importId }, body: part });
+
+export const recordBothParts = (importId: string) =>
   Effect.gen(function* () {
-    expect(
-      yield* recordPart({
-        jobId,
-        partNumber: 1,
-        etag: '"first"',
-        size: IMPORT_PART_BYTES,
-      })
-    ).toEqual({ status: 200, body: null });
-    expect(
-      (yield* recordPart({ jobId, partNumber: 2, etag: "second", size: 10 }))
-        .status
-    ).toBe(200);
+    for (const part of [
+      { partNumber: 1, etag: '"first"', size: IMPORT_PART_BYTES },
+      { partNumber: 2, etag: "second", size: 10 },
+    ]) {
+      expect((yield* recordPart(importId, part)).status).toBe(204);
+    }
   });
 
 export const stagedJob = (fields: Record<string, unknown> = {}) =>

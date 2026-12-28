@@ -1,5 +1,5 @@
 import type { Doc } from "@teak/api/appApi/model";
-import type { Value } from "@teak/api/appApi/wireValue";
+import type { Value } from "@teak/api/appApi/value";
 import type { PublicApiOperationId } from "@teak/api/contract";
 import {
   buildCardObjectKey,
@@ -7,16 +7,15 @@ import {
 } from "@teak/shared/files/storage";
 import { RATE_LIMIT_CONFIG } from "@teak/shared/rateLimits";
 import { isArxivPdfUrl, parseArxivId } from "@teak/shared/utils/arxiv";
-import { Effect, Schema } from "effect";
+import { Effect } from "effect";
 import type { FilesLinkedPdfResult } from "../../protocol";
 import { uuidUnsafe } from "../../services/crypto";
-import { type AccountWrites, accountWrite } from "../account/context";
 import { isTeakApp } from "../auth/v1Caller";
 import { thrownBy } from "../background/causeMessage";
 import type { BackgroundContext } from "../background/context";
 import { coreOp, isCoreConfigured } from "../background/core";
 import { loadCard, type V1Write } from "../cards/v1/writes";
-import { DocumentId, isDocumentId, ReadError } from "../reads/appApi";
+import { isDocumentId, ReadError } from "../reads/appApi";
 import { V1Error } from "../reads/v1/envelope";
 import { cards, linkedPdfs } from "../vault/schema";
 import {
@@ -29,7 +28,7 @@ import { queueBackendEvent, queueObjectDeletion } from "../writes/outbox";
 import { spendLimit } from "../writes/rateLimits";
 import { createUploadedCard } from "./finalize";
 import { ensureCardQuotaAvailable, pendingUploadRegistered } from "./mint";
-import { ownerBackground, v1Background } from "./owner";
+import { v1Background } from "./owner";
 
 // Save PDF: an arXiv link's paper, downloaded by the Core Worker and saved
 // as its own document card (`card/saveLinkedPdf.ts`, `card/linkedPdfs.ts`),
@@ -310,15 +309,6 @@ export const saveLinkedPdf = Effect.fn("uploads.saveLinkedPdf")(function* (
     )
   );
 });
-
-export const LINKED_PDF_WRITES: AccountWrites = {
-  "card/saveLinkedPdf:saveLinkedPdf": accountWrite(
-    Schema.Struct({ cardId: DocumentId }),
-    Effect.fnUntraced(function* (ctx, { cardId }) {
-      return yield* saveLinkedPdf(yield* ownerBackground(ctx), cardId, "web");
-    })
-  ),
-};
 
 /** `SAVE_PDF_ERROR_STATUS`: the save's refusals `/v1` answers past 400. */
 const SAVE_PDF_ERROR_STATUS: Partial<Record<string, number>> = {

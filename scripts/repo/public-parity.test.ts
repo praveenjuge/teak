@@ -1,6 +1,5 @@
 import { describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
-import { APP_API_FUNCTIONS } from "@teak/api/appApi/contract";
 import {
   APP_ONLY_CARD_ERROR_CODES,
   CARD_LIST_PARAMS,
@@ -34,7 +33,6 @@ import {
 } from "../../packages/sdk/src/index";
 import { SDK_OPERATIONS } from "../../packages/sdk/src/operations";
 import {
-  APP_ONLY_CHANGES,
   cliOperations,
   cliSurface,
   mcpSurface,
@@ -349,13 +347,6 @@ describe("public surface parity", () => {
           expect((surface as { none: string }).none.length).toBeGreaterThan(10);
         }
       }
-    }
-  });
-
-  test("an app-only change names its app API function, why, and what reads it", () => {
-    for (const change of APP_ONLY_CHANGES) {
-      expect(change.reason.length).toBeGreaterThan(10);
-      expect(Object.keys(APP_API_FUNCTIONS)).toContain(change.appFunction);
     }
   });
 

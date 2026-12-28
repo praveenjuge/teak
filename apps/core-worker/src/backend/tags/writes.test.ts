@@ -4,7 +4,7 @@ import { Effect } from "effect";
 import { markVaultDeleting } from "../account/facts";
 import { insertCard, type NewCard } from "../cards/cardWrites";
 import { createCardForUser } from "../cards/createCard";
-import { callApp, callV1 } from "../test/readCalls";
+import { callV1 } from "../test/readCalls";
 import {
   doc,
   type Scenario,
@@ -12,7 +12,7 @@ import {
   TEAK_USER,
   userDoc,
 } from "../test/vaultScenario";
-import { documents, queuedTasks, runTasks, writeApp } from "../test/writeCalls";
+import { asUser, documents, queuedTasks, runTasks } from "../test/writeCalls";
 import * as vault from "../vault/schema";
 import { vaultWrite } from "../writes/run";
 import { VaultDocs } from "../writes/store";
@@ -56,12 +56,14 @@ const start = (
   kind: "rename" | "merge" | "delete",
   from: string,
   to?: string
-) =>
-  writeApp(world, "tags:startTagOperation", {
-    kind,
-    from,
-    ...(to === undefined ? {} : { to }),
-  });
+) => {
+  if (kind === "delete") {
+    return asUser(world, "deleteTag", { body: { tag: from } });
+  }
+  return kind === "merge"
+    ? asUser(world, "mergeTags", { body: { from, into: to } })
+    : asUser(world, "renameTag", { body: { from, to } });
+};
 
 const nextPass = () => runTasks(world, Date.now() + 60_000);
 
@@ -83,10 +85,9 @@ it.live("a suggested tag someone keeps is their newest tag", () =>
     yield* insert({ tags: ["alpha"] });
     expect((yield* listTags(world.stores)).recent).toEqual(["alpha"]);
     yield* Effect.sleep(5);
-    yield* writeApp(world, "cards:updateCardField", {
-      cardId: id,
-      field: "tags",
-      value: ["zeta"],
+    yield* asUser(world, "updateCard", {
+      params: { cardId: id },
+      body: { tags: ["zeta"] },
     });
     expect((yield* listTags(world.stores)).recent).toEqual(["zeta", "alpha"]);
   })
@@ -98,16 +99,16 @@ describe("tags saved with a leading #", () => {
     () =>
       Effect.gen(function* () {
         const id = yield* insert({ tags: ["#x", "old"] });
-        yield* writeApp(world, "cards:updateCardField", {
-          cardId: id,
-          field: "tags",
-          value: ["#x", "old", "#new"],
+        yield* asUser(world, "updateCard", {
+          params: { cardId: id },
+          body: { tags: ["#x", "old", "#new"] },
         });
         expect(card(id)?.tags).toEqual(["#x", "old", "new"]);
-        yield* writeApp(world, "cards:bulkUpdateCards", {
-          cardIds: [id],
-          action: "removeTags",
-          tags: ["#x"],
+        yield* asUser(world, "bulkCards", {
+          body: {
+            operation: "removeTags",
+            items: [{ cardId: id, tags: ["#x"] }],
+          },
         });
         expect(card(id)?.tags).toEqual(["old", "new"]);
         yield* start("rename", "old", "#Fresh");
@@ -164,7 +165,7 @@ describe("tag operations", () => {
 
         const { body: started } = yield* start("delete", "BULK");
         expect(started).toMatchObject({ from: "bulk", total: count });
-        expect(operation(started._id)).toMatchObject({
+        expect(operation(started.id)).toMatchObject({
           status: "running",
           total: count,
           processed: count,
@@ -172,16 +173,16 @@ describe("tag operations", () => {
           pass: 2,
           passChanged: 0,
         });
-        expect(operation(started._id)?.cursor).toBeUndefined();
+        expect(operation(started.id)?.cursor).toBeUndefined();
         expect(
           (yield* callV1(world, "getTagOperation", {
-            operationId: started._id,
+            operationId: started.id,
           })).body
         ).toMatchObject({ isProcessing: true, status: "running" });
         expect(queuedTasks(world)).toMatchObject([
           {
             name: "tags.runTagOperationBatch",
-            args: { operationId: started._id },
+            args: { operationId: started.id },
           },
         ]);
         expect(tagCounts()).toEqual({ unrelated: 1 });
@@ -189,11 +190,11 @@ describe("tag operations", () => {
 
         yield* nextPass();
         expect(queuedTasks(world)).toEqual([]);
-        const done = yield* callApp(world, "tags:getTagOperation", {
-          operationId: started._id,
+        const done = yield* asUser(world, "getTagOperation", {
+          params: { operationId: started.id },
         });
         expect(done.body).toMatchObject({
-          _id: started._id,
+          id: started.id,
           status: "completed",
           total: count,
           processed: count,
@@ -201,14 +202,14 @@ describe("tag operations", () => {
           completedAt: expect.any(Number),
         });
         expect(
-          (yield* callApp(world, "tags:getLatestTagOperation", {})).body
-        ).toMatchObject({ _id: started._id, status: "completed" });
+          (yield* asUser(world, "getLatestTagOperation")).body.operation
+        ).toMatchObject({ id: started.id, status: "completed" });
         expect(
-          yield* callV1(world, "getTagOperation", { operationId: started._id })
+          yield* callV1(world, "getTagOperation", { operationId: started.id })
         ).toMatchObject({
           status: 200,
           body: {
-            id: started._id,
+            id: started.id,
             kind: "delete",
             to: null,
             status: "completed",
@@ -324,9 +325,9 @@ describe("tag operations", () => {
           { name: "design", count: 1, label: "Design" },
           { name: "web", count: 1, label: "Web" },
         ]);
-        expect(operation(body._id)).toMatchObject({ pass: 2, changed: 1 });
+        expect(operation(body.id)).toMatchObject({ pass: 2, changed: 1 });
         yield* nextPass();
-        expect(operation(body._id)).toMatchObject({
+        expect(operation(body.id)).toMatchObject({
           status: "completed",
           processed: 1,
           changed: 1,
@@ -343,23 +344,11 @@ describe("tag operations", () => {
       });
       expect(yield* start("rename", "real", "   ")).toMatchObject({
         status: 400,
-        body: { code: "INVALID_INPUT", error: "Name the tag" },
+        body: { code: "INVALID_INPUT", error: "`to`: Name the tag" },
       });
       expect(
         (yield* start("rename", "real", "x".repeat(65))).body.error
       ).toContain("64 characters");
-      expect(
-        (yield* writeApp(world, "tags:startTagOperation", { kind: "copy" }))
-          .status
-      ).toBe(400);
-      expect(
-        yield* writeApp(
-          world,
-          "tags:startTagOperation",
-          { kind: "delete", from: "real" },
-          { teakUserId: null }
-        )
-      ).toMatchObject({ status: 401, body: { code: "UNAUTHENTICATED" } });
       expect(documents(world, vault.tagOperations)).toEqual([]);
     })
   );
@@ -377,12 +366,12 @@ describe("tag operations", () => {
       });
       yield* new VaultDocs(world.writeStores.vault).patch(
         vault.tagOperations,
-        first._id,
+        first.id,
         { updatedAt: Date.now() - TAG_OPERATION_STALL_MS - 1 }
       );
       const second = yield* start("delete", "b");
       expect(second.body.status).toBe("running");
-      expect(operation(first._id)).toMatchObject({
+      expect(operation(first.id)).toMatchObject({
         status: "failed",
         error: "Stopped before it finished",
         completedAt: expect.any(Number),
@@ -396,7 +385,7 @@ describe("tag operations", () => {
       const { body } = yield* start("rename", "other", "else");
       yield* markVaultDeleting(world.writeStores.vault, Date.now());
       yield* nextPass();
-      expect(operation(body._id)).toMatchObject({ status: "running", pass: 2 });
+      expect(operation(body.id)).toMatchObject({ status: "running", pass: 2 });
       expect(yield* start("delete", "keep-me")).toMatchObject({
         status: 409,
         body: { code: "CONFLICT", error: "This account is being deleted" },

@@ -32,29 +32,27 @@ const kit = setUpImportWorld();
 describe("upload", () => {
   it.live("resume signs the parts still missing, for the same file only", () =>
     Effect.gen(function* () {
-      const { jobId } = (yield* startUpload()).body;
-      yield* recordPart({ jobId, partNumber: 2, etag: "second", size: 10 });
+      const { id: jobId } = (yield* startUpload()).body;
+      yield* recordPart(jobId, { partNumber: 2, etag: "second", size: 10 });
       const { fileName, fileSize, fileLastModified } = ARCHIVE;
-      const resumed = yield* action("importUpload:resumeImportUpload", {
-        fileName,
-        fileSize,
-        fileLastModified,
+      const resumed = yield* action("resumeImport", {
+        body: { fileName, fileSize, fileLastModified },
       });
       expect(resumed.body).toEqual({
-        jobId,
+        id: jobId,
         partSize: IMPORT_PART_BYTES,
         uploadedParts: [2],
         parts: [{ partNumber: 1, url: expect.any(String) }],
       });
-      const other = yield* action("importUpload:resumeImportUpload", {
-        fileName,
-        fileSize: fileSize + 1,
-        fileLastModified,
+      const other = yield* action("resumeImport", {
+        body: { fileName, fileSize: fileSize + 1, fileLastModified },
       });
       expect(other.body).toMatchObject({ code: "FILE_MISMATCH" });
       const late = yield* action(
-        "importUpload:resumeImportUpload",
-        { fileName, fileSize, fileLastModified },
+        "resumeImport",
+        {
+          body: { fileName, fileSize, fileLastModified },
+        },
         NOW + 25 * 60 * 60 * 1000
       );
       expect(late.body).toMatchObject({
@@ -66,9 +64,8 @@ describe("upload", () => {
 
   it.live("refuses a file the source doesn't take", () =>
     Effect.gen(function* () {
-      const wrong = yield* action("importUpload:createImportUpload", {
-        ...ARCHIVE,
-        mode: "pocket",
+      const wrong = yield* action("createImport", {
+        body: { ...ARCHIVE, mode: "pocket" },
       });
       expect(wrong).toMatchObject({
         status: 400,
@@ -77,10 +74,8 @@ describe("upload", () => {
           error: "Choose a .csv or .html or .htm file from Pocket",
         },
       });
-      const big = yield* action("importUpload:createImportUpload", {
-        ...ARCHIVE,
-        mode: "pocket",
-        fileName: "pocket.csv",
+      const big = yield* action("createImport", {
+        body: { ...ARCHIVE, mode: "pocket", fileName: "pocket.csv" },
       });
       expect(big.body).toMatchObject({
         code: "FILE_TOO_LARGE",
@@ -122,8 +117,10 @@ describe("upload", () => {
 
   it.live("cancel aborts the upload in flight and ends the job", () =>
     Effect.gen(function* () {
-      const { jobId } = (yield* startUpload()).body;
-      const canceled = yield* action("importUpload:cancelImport", { jobId });
+      const { id: jobId } = (yield* startUpload()).body;
+      const canceled = yield* action("cancelImport", {
+        params: { importId: jobId },
+      });
       expect(canceled.body).toEqual({ canceled: true });
       expect(kit.coreCalls.at(-1)).toEqual({
         op: "abort-multipart",
@@ -135,22 +132,24 @@ describe("upload", () => {
         cancelRequested: true,
       });
       expect(sessions()).toEqual([]);
-      const again = yield* action("importUpload:cancelImport", { jobId });
+      const again = yield* action("cancelImport", {
+        params: { importId: jobId },
+      });
       expect(again.body).toEqual({ canceled: false });
     })
   );
 
   it.live("a failed completion queues the source for deletion", () =>
     Effect.gen(function* () {
-      const { jobId } = (yield* startUpload()).body;
+      const { id: jobId } = (yield* startUpload()).body;
       yield* recordBothParts(jobId);
       kit.coreAnswers["complete-multipart"] = ({ key }) => ({
         etag: "joined",
         key,
         size: 1,
       });
-      const completed = yield* action("importUpload:completeImportUpload", {
-        jobId,
+      const completed = yield* action("completeImport", {
+        params: { importId: jobId },
       });
       expect(completed.body).toMatchObject({
         code: "INVALID_UPLOAD",
@@ -164,9 +163,9 @@ describe("upload", () => {
 
   it.live("a finished job is cleaned up once the next import starts", () =>
     Effect.gen(function* () {
-      const first = (yield* startUpload()).body.jobId as string;
+      const first = (yield* startUpload()).body.id as string;
       yield* recordBothParts(first);
-      yield* action("importUpload:completeImportUpload", { jobId: first });
+      yield* action("completeImport", { params: { importId: first } });
       const failedItem = doc("importJobItems", {
         jobId: first,
         sourceIndex: 0,
@@ -182,7 +181,7 @@ describe("upload", () => {
         jobId: first,
         status: "completed",
       });
-      const second = (yield* startUpload()).body.jobId as string;
+      const second = (yield* startUpload()).body.id as string;
       expect(outbox().filter((row) => row.kind === "cleanupImport")).toEqual([
         expect.objectContaining({
           key: `importCleanup:${first}`,
@@ -204,7 +203,7 @@ describe("upload", () => {
 
   it.live("the hourly sweep expires an upload nobody finished", () =>
     Effect.gen(function* () {
-      const { jobId } = (yield* startUpload()).body;
+      const { id: jobId } = (yield* startUpload()).body;
       const later = NOW + 25 * 60 * 60 * 1000;
       expect(yield* expireAbandonedImportUploads(background(later))).toBe(1);
       expect(kit.coreCalls.at(-1)).toMatchObject({ op: "abort-multipart" });

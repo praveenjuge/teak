@@ -1,7 +1,6 @@
 import { beforeAll, describe, expect, it } from "@teak/effect-test";
 import { Effect } from "effect";
 import { failureText } from "../../test/effects";
-import { callApp } from "../test/readCalls";
 import {
   doc,
   type Scenario,
@@ -9,6 +8,7 @@ import {
   TEAK_USER,
   userDoc,
 } from "../test/vaultScenario";
+import { asUser } from "../test/writeCalls";
 import { exportDownloadLink } from "./exports";
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -99,14 +99,10 @@ describe("exports", () => {
 describe("imports", () => {
   it.live("its failed items, in source order, named by what they held", () =>
     Effect.gen(function* () {
-      const { body } = yield* callApp(
-        world,
-        "dataImport:getImportFailureSamples",
-        {
-          jobId: importJob._id,
-        }
-      );
-      expect(body).toEqual([
+      const { body } = yield* asUser(world, "listImportFailures", {
+        params: { importId: importJob._id },
+      });
+      expect(body.items).toEqual([
         {
           sourceIndex: 1,
           item: "https://broken.example",
@@ -114,19 +110,6 @@ describe("imports", () => {
         },
         { sourceIndex: 4, item: "photo.png", reason: "Too big" },
       ]);
-    })
-  );
-
-  it.live("failure samples need a session", () =>
-    Effect.gen(function* () {
-      const answer = yield* callApp(
-        world,
-        "dataImport:getImportFailureSamples",
-        { jobId: importJob._id },
-        { caller: null }
-      );
-      expect(answer.status).toBe(401);
-      expect(answer.body.code).toBe("UNAUTHENTICATED");
     })
   );
 });

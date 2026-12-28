@@ -3,7 +3,7 @@ import { Effect } from "effect";
 import { filesSuccessEnvelope } from "../../protocol";
 import { coreOps } from "../test/coreOps";
 import { type Scenario, scenario, userDoc } from "../test/vaultScenario";
-import { documents, writeApp } from "../test/writeCalls";
+import { asUser, documents } from "../test/writeCalls";
 import * as vault from "../vault/schema";
 
 let world: Scenario;
@@ -33,18 +33,15 @@ const core = (matches: { id: string; score: number }[]) => {
 describe("requestSemanticResults", () => {
   it.live("stores the ranking its card query reads, then answers from it", () =>
     Effect.gen(function* () {
-      const cardId = (yield* writeApp(world, "cards:createCard", {
-        content: "Hello",
-        type: "text",
-      })).body as string;
+      const cardId = (yield* asUser(world, "createCard", {
+        body: { content: "Hello" },
+      })).body.cardId as string;
       const vectors = core([{ id: cardId, score: 0.8 }]);
       const ask = () =>
-        writeApp(
-          world,
-          "search/semanticActions:requestSemanticResults",
-          { searchQuery: "greetings" },
-          { env: { CORE: vectors.fetcher } }
-        );
+        asUser(world, "requestLibraryMeaning", {
+          body: { q: "greetings" },
+          env: { CORE: vectors.fetcher },
+        });
       expect((yield* ask()).body).toEqual({ outcome: "ok" });
       expect(documents(world, vault.semanticSearchResults)).toMatchObject([
         { ranking: [{ cardId, score: 0.8 }] },
@@ -61,11 +58,9 @@ describe("requestSemanticResults", () => {
 
   it.live("skips a search with nothing to mean", () =>
     Effect.gen(function* () {
-      const answer = yield* writeApp(
-        world,
-        "search/semanticActions:requestSemanticResults",
-        { searchQuery: "" }
-      );
+      const answer = yield* asUser(world, "requestLibraryMeaning", {
+        body: { q: "" },
+      });
       expect(answer.body).toEqual({ outcome: "skipped" });
     })
   );

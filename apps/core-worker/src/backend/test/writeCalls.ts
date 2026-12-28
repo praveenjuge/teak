@@ -1,4 +1,3 @@
-import type { AppApiFunctionName } from "@teak/api/appApi/contract";
 import type { PublicApiOperationId } from "@teak/api/contract";
 import { Effect } from "effect";
 import { backgroundContext } from "../background/context";
@@ -10,7 +9,9 @@ import { workflowDispatches } from "../vault/schema";
 import { vaultRows } from "../vault/vaultSql";
 import { writeAnswer } from "../writes/serve";
 import { VaultDocs } from "../writes/store";
+import { servesV1Write } from "../writes/v1/serve";
 import { SESSION_ID, USER_ID } from "./authKit";
+import { callV1 } from "./readCalls";
 import { type Scenario, TEAK_USER } from "./vaultScenario";
 
 export const testSession = (teakUserId: string): SessionCaller => ({
@@ -20,40 +21,6 @@ export const testSession = (teakUserId: string): SessionCaller => ({
   sessionId: SESSION_ID,
   workosUserId: USER_ID,
 });
-
-export const writeApp = (
-  world: Scenario,
-  name: AppApiFunctionName,
-  args: unknown = {},
-  {
-    teakUserId = TEAK_USER,
-    env = {},
-    session = teakUserId ? testSession(teakUserId) : null,
-  }: {
-    teakUserId?: string | null;
-    env?: Partial<ReadEnv> & object;
-    session?: SessionCaller | null;
-  } = {}
-) =>
-  Effect.gen(function* () {
-    const response = yield* writeAnswer(
-      world.writeStores,
-      { ...world.env, ...env },
-      {
-        kind: "app",
-        name,
-        body: JSON.stringify(args),
-        requestUrl: "https://api.teakvault.com/app",
-        session,
-        teakUserId,
-      }
-    );
-    return {
-      status: response.status,
-      headers: new Headers(response.headers as [string, string][]),
-      body: JSON.parse(response.body) as any,
-    };
-  });
 
 export const writeV1 = (
   world: Scenario,
@@ -96,6 +63,33 @@ export const writeV1 = (
       body: response.body ? (JSON.parse(response.body) as any) : null,
     };
   });
+
+/** A Teak app's `/v1` call, signed in as the vault's owner. */
+export const asUser = (
+  world: Scenario,
+  operationId: PublicApiOperationId,
+  {
+    body,
+    env,
+    params,
+    query = {},
+    session = testSession(TEAK_USER),
+  }: {
+    body?: unknown;
+    env?: Partial<ReadEnv> & object;
+    params?: Record<string, string>;
+    query?: Record<string, string>;
+    session?: SessionCaller;
+  } = {}
+): ReturnType<typeof writeV1> => {
+  const url = `https://api.teakvault.com/v1?${new URLSearchParams(query)}`;
+  return servesV1Write(operationId)
+    ? writeV1(world, operationId, { body, env, params, session, url })
+    : Effect.map(
+        callV1(world, operationId, params, url, { caller: session, env }),
+        (answer) => ({ ...answer, headers: new Headers() })
+      );
+};
 
 export const documents = <D = Record<string, any>>(
   world: Scenario,

@@ -17,6 +17,13 @@ import {
   ownerRow,
   readAccountLocale,
 } from "./profile";
+import {
+  getBillingStatus,
+  getConnections,
+  getEmailSaving,
+  getSubscriptionStatus,
+  listUserApiKeys,
+} from "./reads";
 
 // `/v1/me` and `/v1/exports/latest`, as `publicApi/http/me.ts` and
 // `publicApi/http/exports.ts` answer them.
@@ -85,7 +92,7 @@ export const serializeExport = (
 });
 
 export const ACCOUNT_V1_READS: V1Reads = {
-  listApiKeys: appBackedRead("apiKeys:listUserApiKeys", {
+  listApiKeys: appBackedRead(listUserApiKeys, {
     output: (keys) =>
       v1Json(200, {
         items: (keys as Record<string, unknown>[]).map((key) => ({
@@ -95,24 +102,21 @@ export const ACCOUNT_V1_READS: V1Reads = {
       }),
   }),
 
-  listConnections: appBackedRead("workosConsents:listConnections", {
+  listConnections: appBackedRead(getConnections, {
     input: (call) => pageArgs("listConnections", call.query),
     output: pageAnswer,
   }),
 
   getBilling: Effect.fn("v1.getBilling")(function* (ctx, call) {
-    const enabled = yield* appBackedRead("billing:getBillingStatus")(ctx, call);
-    const subscription = yield* appBackedRead("billing:getSubscriptionStatus")(
-      ctx,
-      call
-    );
+    const enabled = yield* appBackedRead(getBillingStatus)(ctx, call);
+    const subscription = yield* appBackedRead(getSubscriptionStatus)(ctx, call);
     return v1Json(200, {
       enabled: (enabled.body as { enabled: boolean }).enabled,
       subscription: subscription.body,
     });
   }),
 
-  getEmailSaving: appBackedRead("inbound/settings:getMine", {
+  getEmailSaving: appBackedRead(getEmailSaving, {
     output: (settings) =>
       settings
         ? v1Json(200, settings)

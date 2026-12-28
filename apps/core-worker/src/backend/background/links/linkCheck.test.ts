@@ -1,4 +1,3 @@
-import { toWireJson, type Value } from "@teak/api/appApi/wireValue";
 import { beforeEach, describe, expect, it } from "@teak/effect-test";
 import { Effect } from "effect";
 import {
@@ -6,13 +5,6 @@ import {
   filesErrorEnvelope,
   filesSuccessEnvelope,
 } from "../../../protocol";
-import { type AccountContext, accountWriteRun } from "../../account/context";
-import {
-  appAnswer,
-  appFailure,
-  appOutcome,
-  parseAppArgs,
-} from "../../reads/appApi";
 import type { ReadEnv } from "../../reads/context";
 import { coreOps } from "../../test/coreOps";
 import {
@@ -25,14 +17,15 @@ import {
 import { documents, testSession } from "../../test/writeCalls";
 import * as vault from "../../vault/schema";
 import { vaultRun } from "../../vault/vaultSql";
-import { refuse } from "../../writes/context";
+import { accountContext } from "../../writes/accountContext";
 import { vaultWrite } from "../../writes/run";
 import { backgroundContext } from "../context";
 import {
   LINK_CHECK_ALIVE_TTL_MS,
   LINK_CHECK_DEAD_TTL_MS,
   type LinkCheckDeps,
-  linkCheckWrites,
+  type LinkOpenTarget,
+  linkCheckForOpen,
 } from "./linkCheck";
 import {
   LINK_SWEEP_BATCH,
@@ -94,55 +87,18 @@ const deps: LinkCheckDeps = {
     ),
 };
 
-const accountContext = (env: ReadEnv, signedIn: boolean): AccountContext => {
-  const teakUserId = signedIn ? TEAK_USER : null;
-  const session = signedIn ? testSession(TEAK_USER) : null;
-  const shared = {
-    env,
-    global: world.writeStores.global,
-    now: clock,
-    requestUrl: "https://api.teakvault.com/app",
-    session,
-    teakUserId,
-  };
-  return {
-    ...shared,
-    read: { ...shared, vault: world.writeStores.vault },
-    writing: (work) =>
-      teakUserId
-        ? vaultWrite(
-            world.writeStores,
-            { env, global: world.writeStores.global, now: clock, teakUserId },
-            work
-          )
-        : Effect.fail(refuse("UNAUTHENTICATED", "User must be authenticated")),
-  };
-};
-
-const open = Effect.fnUntraced(function* (
-  cardId: unknown,
-  { env = world.env, signedIn = true } = {}
-) {
-  const write = linkCheckWrites(deps)["card/linkCheck:checkCardLinkForOpen"];
-  if (!write) {
-    throw new Error("missing write");
-  }
-  const parsed = parseAppArgs(write.args, JSON.stringify({ cardId }));
-  let response: ReturnType<typeof appAnswer>;
-  if ("answer" in parsed) {
-    response = parsed.answer;
-  } else {
-    response = yield* appOutcome(() =>
-      accountWriteRun(write, accountContext(env, signedIn), parsed.args)
-    ).pipe(
-      Effect.map((result) =>
-        appAnswer(200, toWireJson((result ?? null) as Value))
-      ),
-      Effect.catch((error) => appFailure(error, "write"))
-    );
-  }
-  return { status: response.status, body: JSON.parse(response.body) as any };
-});
+const open = (cardId: string, env: ReadEnv = world.env) =>
+  linkCheckForOpen(deps).run(
+    accountContext(world.writeStores, {
+      env,
+      global: world.writeStores.global,
+      now: clock,
+      requestUrl: "https://api.teakvault.com/v1",
+      session: testSession(TEAK_USER),
+      teakUserId: TEAK_USER,
+    }),
+    { cardId }
+  ) as Effect.Effect<LinkOpenTarget>;
 
 const linkCard = Effect.fnUntraced(function* (
   fields: Record<string, unknown> = {}
@@ -185,10 +141,7 @@ describe("where opening a link goes", () => {
       const trashed = yield* linkCard({ isDeleted: true, deletedAt: 1 });
       const unsafe = yield* linkCard({ url: "javascript:alert(1)" });
       for (const cardId of [note, trashed, unsafe, "not-a-card"]) {
-        expect(yield* open(cardId)).toEqual({
-          status: 200,
-          body: { target: "unavailable" },
-        });
+        expect(yield* open(cardId)).toEqual({ target: "unavailable" });
       }
       expect(workerCalls).toEqual([]);
     })
@@ -205,7 +158,7 @@ describe("where opening a link goes", () => {
           httpStatus: 200,
           checkedAt: NOW - LINK_CHECK_ALIVE_TTL_MS + 1000,
         });
-        expect((yield* open(alive)).body).toEqual({
+        expect(yield* open(alive)).toEqual({
           target: "original",
           url: URL,
           outcome: "cached_alive",
@@ -218,7 +171,7 @@ describe("where opening a link goes", () => {
           httpStatus: 404,
           checkedAt: NOW - LINK_CHECK_DEAD_TTL_MS + 1000,
         });
-        expect((yield* open(dead)).body).toEqual({
+        expect(yield* open(dead)).toEqual({
           target: "archive",
           url: URL,
           archiveUrl: signedArchive,
@@ -238,7 +191,7 @@ describe("where opening a link goes", () => {
       Effect.gen(function* () {
         const cardId = yield* linkCard();
         workerAnswer = () => new Response("nope", { status: 502 });
-        expect((yield* open(cardId)).body).toEqual({
+        expect(yield* open(cardId)).toEqual({
           target: "original",
           url: URL,
           outcome: "unsure",
@@ -254,7 +207,7 @@ describe("where opening a link goes", () => {
             }),
             { status: 404 }
           );
-        expect((yield* open(cardId)).body).toEqual({
+        expect(yield* open(cardId)).toEqual({
           target: "original",
           url: URL,
           outcome: "unsure",
@@ -276,7 +229,7 @@ describe("where opening a link goes", () => {
         });
         workerAnswer = () =>
           workerSays({ outcome: "unsure", reason: "timeout" });
-        expect((yield* open(cardId)).body).toMatchObject({
+        expect(yield* open(cardId)).toMatchObject({
           target: "original",
           outcome: "unsure",
           reason: "timeout",
@@ -291,9 +244,7 @@ describe("where opening a link goes", () => {
   it.live("without the Core Worker it opens the original, unsure", () =>
     Effect.gen(function* () {
       const cardId = yield* linkCard();
-      expect(
-        (yield* open(cardId, { env: { ...world.env, CORE: undefined } })).body
-      ).toEqual({
+      expect(yield* open(cardId, { ...world.env, CORE: undefined })).toEqual({
         target: "original",
         url: URL,
         outcome: "unsure",
@@ -312,9 +263,9 @@ describe("where opening a link goes", () => {
           cards.push(yield* linkCard());
         }
         for (const cardId of cards.slice(0, 30)) {
-          expect((yield* open(cardId)).body.outcome).toBe("alive");
+          expect((yield* open(cardId)).outcome).toBe("alive");
         }
-        expect((yield* open(cards[30])).body).toEqual({
+        expect(yield* open(cards[30])).toEqual({
           target: "original",
           url: URL,
           outcome: "unsure",
@@ -354,7 +305,7 @@ describe("where opening a link goes", () => {
           })
         );
       const waiting = Effect.runPromise(open(cardId));
-      expect((yield* Effect.promise(() => waiting)).body).toMatchObject({
+      expect(yield* Effect.promise(() => waiting)).toMatchObject({
         target: "archive",
         outcome: "cached_dead",
         reason: "http_404",
@@ -370,7 +321,7 @@ describe("where opening a link goes", () => {
       Effect.gen(function* () {
         const cardId = yield* linkCard();
         yield* checkRow(cardId, { checkingUntil: NOW + 60_000 });
-        expect((yield* open(cardId)).body).toEqual({
+        expect(yield* open(cardId)).toEqual({
           target: "original",
           url: URL,
           outcome: "unsure",
@@ -409,7 +360,7 @@ describe("where opening a link goes", () => {
             });
           })
         );
-      expect((yield* open(cardId)).body).toMatchObject({
+      expect(yield* open(cardId)).toMatchObject({
         target: "archive",
         outcome: "dead",
       });
@@ -442,17 +393,6 @@ describe("where opening a link goes", () => {
         );
       yield* open(cardId);
       expect(rows()).toEqual([]);
-    })
-  );
-
-  it.live("refuses a signed-out caller, and checks its arguments", () =>
-    Effect.gen(function* () {
-      const cardId = yield* linkCard();
-      expect(yield* open(cardId, { signedIn: false })).toMatchObject({
-        status: 401,
-        body: { code: "UNAUTHENTICATED" },
-      });
-      expect((yield* open(42)).status).toBe(400);
     })
   );
 });
@@ -494,7 +434,7 @@ describe("the background sweep", () => {
       // Opening it days later goes straight to the copy.
       clock += 5 * DAY;
       workerCalls = [];
-      expect((yield* open(cardId)).body).toMatchObject({
+      expect(yield* open(cardId)).toMatchObject({
         target: "archive",
         outcome: "cached_dead",
       });

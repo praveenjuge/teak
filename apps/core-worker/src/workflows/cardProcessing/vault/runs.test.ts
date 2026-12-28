@@ -15,7 +15,7 @@ import {
   TEAK_USER,
   userDoc,
 } from "../../../backend/test/vaultScenario";
-import { documents, writeApp } from "../../../backend/test/writeCalls";
+import { asUser, documents } from "../../../backend/test/writeCalls";
 import * as vault from "../../../backend/vault/schema";
 import { queueAiBackfill, runAiBackfill } from "./backfill";
 
@@ -62,21 +62,23 @@ const mutate = Effect.fnUntraced(function* (
   return answer.value;
 });
 
-const app = (name: string, args: Record<string, unknown>) =>
-  writeApp(world, name as never, args);
+const app = (
+  name: Parameters<typeof asUser>[1],
+  call?: Parameters<typeof asUser>[2]
+) => asUser(world, name, call);
 
 const createCard = Effect.fnUntraced(function* (args: Record<string, unknown>) {
-  const answer = yield* app("cards:createCard", args);
+  const answer = yield* app("createCard", { body: args });
   expect(answer.status).toBe(200);
-  return answer.body as string;
+  return answer.body.cardId as string;
 });
 
 const createFolder = Effect.fnUntraced(function* (
   args: Record<string, unknown>
 ) {
-  const answer = yield* app("folders:createFolder", args);
-  expect(answer.status).toBe(200);
-  return answer.body._id as string;
+  const answer = yield* app("createFolder", { body: args });
+  expect(answer.status).toBe(201);
+  return answer.body.id as string;
 });
 
 const card = (id: string): Record<string, any> | undefined =>
@@ -142,12 +144,8 @@ describe("a card's run", () => {
         ];
         yield* world.put("cards", [row]);
         const id = row._id;
-        const refresh = yield* app("cards:reprocessCard", { cardId: id });
-        expect(refresh.body).toEqual({
-          status: "queued",
-          cardId: id,
-          requestedAt: expect.any(Number),
-        });
+        const refresh = yield* app("refreshCard", { params: { cardId: id } });
+        expect(refresh.body).toMatchObject({ cardId: id });
         expect(runs(id)).toMatchObject([
           { params: { cardId: id, rev: 2, refresh: true }, reset: true },
         ]);
@@ -173,17 +171,16 @@ describe("a card's run", () => {
         expect(runs(id)[0]?.state).toBe("sent");
         expect(runs(id)[0]?.reset).toBeUndefined();
 
-        const again = yield* app("cards:reprocessCard", { cardId: id });
+        const again = yield* app("refreshCard", { params: { cardId: id } });
         expect(again.body).toMatchObject({
-          status: "refused",
           code: "RATE_LIMITED",
-          message: "This card is already refreshing. Try again in a minute.",
+          error: "This card is already refreshing. Try again in a minute.",
           retryAt: expect.any(Number),
         });
-        yield* app("cards:updateCardField", { cardId: id, field: "delete" });
+        yield* app("deleteCard", { params: { cardId: id } });
         expect(
-          (yield* app("cards:reprocessCard", { cardId: id })).body
-        ).toMatchObject({ status: "refused", code: "CONFLICT" });
+          (yield* app("refreshCard", { params: { cardId: id } })).body
+        ).toMatchObject({ code: "CONFLICT" });
       })
   );
 
@@ -193,7 +190,7 @@ describe("a card's run", () => {
       Effect.gen(function* () {
         const id = yield* createCard({
           content: "https://example.com/post",
-          type: "link",
+          cardType: "link",
         });
         yield* endRun(id, "errored", "boom");
         expect(card(id)).toMatchObject({
@@ -219,7 +216,7 @@ describe("a card's run", () => {
       Effect.gen(function* () {
         const id = yield* createCard({
           content: "https://example.com/post",
-          type: "link",
+          cardType: "link",
         });
         yield* outboxFlush(bg());
         yield* bg().writing((ctx) =>
@@ -247,7 +244,10 @@ describe("filing by folder rules", () => {
           autoFileQuery: "tag:recipes",
           autoTags: ["kitchen"],
         });
-        const id = yield* createCard({ content: "Lemon curd", type: "text" });
+        const id = yield* createCard({
+          content: "Lemon curd",
+          cardType: "text",
+        });
         const guard = { cardId: id, rev: 1 };
         yield* mutate(
           "updateCardAI",
@@ -262,7 +262,10 @@ describe("filing by folder rules", () => {
         expect(documents(world, vault.folderRuleApplications)).toMatchObject([
           { cardId: id, folderId, filed: true },
         ]);
-        yield* app("folders:setCardFolders", { cardId: id, folderIds: [] });
+        yield* app("setCardFolders", {
+          params: { cardId: id },
+          body: { folderIds: [] },
+        });
         yield* mutate(
           "updateCardAI",
           { cardId: id, aiTags: ["recipes", "lemon"] },
@@ -313,10 +316,9 @@ describe("Refresh details' media links", () => {
         });
         yield* world.put("cards", [own]);
         const refresh = (cardId: string, key: string, rendition?: string) =>
-          app("cards:refreshCardMediaUrl", {
-            cardId,
-            key,
-            ...(rendition ? { rendition } : {}),
+          app("refreshCardMediaUrl", {
+            params: { cardId },
+            body: { key, ...(rendition ? { rendition } : {}) },
           });
         const signed = yield* refresh(own._id, thumbnail);
         expect(signed.status).toBe(200);

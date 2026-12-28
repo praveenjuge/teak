@@ -1,4 +1,3 @@
-import type { AppApiFunctionName } from "@teak/api/appApi/contract";
 import { Effect } from "effect";
 import type { GlobalDatabaseFailed } from "../../services/globalDatabase";
 import type { BackgroundContext } from "../background/context";
@@ -75,8 +74,6 @@ export const accountWriteRun = <A>(
   ctx: AccountContext,
   args: A
 ): Effect.Effect<unknown, unknown> => appOutcome(() => write.run(ctx, args));
-
-export type AccountWrites = Partial<Record<AppApiFunctionName, AccountWrite>>;
 
 /** The signed-in owner (`requireSessionUser`); refuses a call with none. */
 export const owner = (

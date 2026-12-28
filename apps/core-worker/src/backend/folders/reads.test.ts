@@ -1,12 +1,13 @@
-import { documentSize, type Value } from "@teak/api/appApi/wireValue";
+import { documentSize, type Value } from "@teak/api/appApi/value";
 import { beforeAll, describe, expect, it } from "@teak/effect-test";
 import { Effect } from "effect";
 import { listTags } from "../tags/queries";
-import { callApp, callV1 } from "../test/readCalls";
+import { callV1 } from "../test/readCalls";
 import { doc, type Scenario, scenario, userDoc } from "../test/vaultScenario";
+import { asUser } from "../test/writeCalls";
 
 // Folder and tag reads against one seeded vault: what each answers, and
-// its signed-out and not-found answers.
+// its not-found answers.
 
 let world: Scenario;
 const HOUR = 60 * 60 * 1000;
@@ -113,29 +114,8 @@ beforeAll(() =>
 );
 
 describe("folders", () => {
-  it.live("answers no one's folders when signed out", () =>
+  it.live("a folder being deleted reads as missing", () =>
     Effect.gen(function* () {
-      expect(
-        (yield* callApp(world, "folders:listFolders", {}, { caller: null }))
-          .body
-      ).toEqual([]);
-      expect(
-        (yield* callApp(
-          world,
-          "folders:getFolder",
-          { folderId: reading._id },
-          { caller: null }
-        )).body
-      ).toBeNull();
-    })
-  );
-
-  it.live("a folder being deleted reads as missing, in the app and /v1", () =>
-    Effect.gen(function* () {
-      expect(
-        (yield* callApp(world, "folders:getFolder", { folderId: leaving._id }))
-          .body
-      ).toBeNull();
       const answer = yield* callV1(world, "getFolder", {
         folderId: leaving._id,
       });
@@ -147,9 +127,10 @@ describe("folders", () => {
   );
 });
 
-describe("folders:previewFolderRule", () => {
+describe("the rule preview", () => {
   const preview = Effect.fnUntraced(function* (query: string) {
-    return (yield* callApp(world, "folders:previewFolderRule", { query })).body;
+    return (yield* asUser(world, "previewFolderRule", { query: { q: query } }))
+      .body;
   });
 
   it.live(
@@ -181,8 +162,8 @@ describe("folders:previewFolderRule", () => {
       yield* large.put("cards", big);
       const size = documentSize(big[0] as Record<string, Value>);
       expect(
-        (yield* callApp(large, "folders:previewFolderRule", {
-          query: "citrus",
+        (yield* asUser(large, "previewFolderRule", {
+          query: { q: "citrus" },
         })).body
       ).toEqual({ matches: Math.ceil((4 * 1024 * 1024) / size), capped: true });
 
@@ -194,8 +175,9 @@ describe("folders:previewFolderRule", () => {
         )
       );
       expect(
-        (yield* callApp(many, "folders:previewFolderRule", { query: "citrus" }))
-          .body
+        (yield* asUser(many, "previewFolderRule", {
+          query: { q: "citrus" },
+        })).body
       ).toEqual({ matches: 500, capped: true });
     })
   );
@@ -219,7 +201,7 @@ describe("tags", () => {
     () =>
       Effect.gen(function* () {
         expect(
-          (yield* callApp(world, "tags:listTagSummary")).body
+          (yield* asUser(world, "getTagSummary")).body.summary
         ).toMatchObject({
           isComplete: true,
           isRefreshing: false,
@@ -241,7 +223,7 @@ describe("tags", () => {
           tagRow("ai-only"),
           tagRow("gone", { isDeleted: true }),
         ]);
-        expect((yield* callApp(local, "tags:listTagSummary")).body).toEqual({
+        expect((yield* asUser(local, "getTagSummary")).body.summary).toEqual({
           items: [
             { name: "design", count: 2, label: "Design" },
             { name: "ai-only", count: 1 },
@@ -313,8 +295,9 @@ describe("tags", () => {
       const older = operation({ createdAt: 1, to: "b" });
       const newer = operation({ createdAt: 2, kind: "delete" });
       yield* local.put("tagOperations", [older, newer]);
-      const latest = (yield* callApp(local, "tags:getLatestTagOperation")).body;
-      expect(latest._id).toBe(newer._id);
+      const latest = (yield* asUser(local, "getLatestTagOperation")).body
+        .operation;
+      expect(latest.id).toBe(newer._id);
       const v1 = yield* callV1(local, "getTagOperation", {
         operationId: older._id,
       });

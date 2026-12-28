@@ -4,7 +4,7 @@ import { isCardHidden, isHiddenTagList, tagKey } from "@teak/shared/tags";
 import { Effect, Schema } from "effect";
 import type { CardDoc } from "../cards/finish";
 import type { InvalidCursorError } from "../reads/appApi";
-import { type AppReads, appRead, DocumentId } from "../reads/appApi";
+import { appRead, DocumentId } from "../reads/appApi";
 import type { ReadContext } from "../reads/context";
 import { vaultRows } from "../vault/vaultSql";
 import { loadCard, loadCards } from "./common";
@@ -146,81 +146,79 @@ const loadBacklinks = Effect.fnUntraced(function* (
   };
 });
 
-export const CARD_LINK_READS: AppReads = {
-  "cards:getCardLinkTargets": appRead(
-    Schema.Struct({ cardIds: Schema.mutable(Schema.Array(Schema.String)) }),
-    Effect.fnUntraced(function* (ctx, { cardIds }) {
-      const userId = ctx.teakUserId;
-      if (!userId) {
-        return [];
-      }
-      const lookup = titleLookup(ctx);
-      return yield* Effect.forEach(
-        Array.from(new Set(cardIds)).slice(0, MAX_CARD_LINKS),
-        Effect.fnUntraced(function* (rawId) {
-          const card = yield* loadCard(ctx, rawId);
-          if (!card || card.isDeleted) {
-            return { id: rawId, missing: true, title: null, type: null };
-          }
-          return { ...(yield* linkedCard(card, lookup)), missing: false };
-        })
-      );
-    })
-  ),
+export const getCardLinkTargets = appRead(
+  Schema.Struct({ cardIds: Schema.mutable(Schema.Array(Schema.String)) }),
+  Effect.fnUntraced(function* (ctx, { cardIds }) {
+    const userId = ctx.teakUserId;
+    if (!userId) {
+      return [];
+    }
+    const lookup = titleLookup(ctx);
+    return yield* Effect.forEach(
+      Array.from(new Set(cardIds)).slice(0, MAX_CARD_LINKS),
+      Effect.fnUntraced(function* (rawId) {
+        const card = yield* loadCard(ctx, rawId);
+        if (!card || card.isDeleted) {
+          return { id: rawId, missing: true, title: null, type: null };
+        }
+        return { ...(yield* linkedCard(card, lookup)), missing: false };
+      })
+    );
+  })
+);
 
-  "cards:searchCardLinkSuggestions": appRead(
-    Schema.Struct({
-      excludeCardId: Schema.optional(Schema.String),
-      query: Schema.String,
-    }),
-    Effect.fnUntraced(function* (ctx, args) {
-      const userId = ctx.teakUserId;
-      if (!userId) {
-        return [];
-      }
-      const words = args.query.trim().split(/\s+/).filter(Boolean);
-      const tags = words
-        .filter((word) => word.startsWith(HASH_TAG_PREFIX))
-        .map((word) => tagKey(word.slice(1)));
-      const includeHidden = isHiddenTagList(tags);
-      const text = words
-        .filter((word) => !word.startsWith(HASH_TAG_PREFIX))
-        .join(" ")
-        .slice(0, 200);
-      const lookup = titleLookup(ctx);
-      const candidates = (yield* suggestionCandidates(
-        ctx,
-        userId,
-        text,
-        includeHidden
-      )).filter(
-        (card) =>
-          card._id !== args.excludeCardId &&
-          !card.isDeleted &&
-          (includeHidden || !isCardHidden(card))
-      );
-      const results = yield* Effect.forEach(candidates, (card) =>
-        linkedCard(card, lookup)
-      );
-      return rankCardLinkSuggestions(results, text).slice(0, SUGGESTION_LIMIT);
-    })
-  ),
+export const searchCardLinkSuggestions = appRead(
+  Schema.Struct({
+    excludeCardId: Schema.optional(Schema.String),
+    query: Schema.String,
+  }),
+  Effect.fnUntraced(function* (ctx, args) {
+    const userId = ctx.teakUserId;
+    if (!userId) {
+      return [];
+    }
+    const words = args.query.trim().split(/\s+/).filter(Boolean);
+    const tags = words
+      .filter((word) => word.startsWith(HASH_TAG_PREFIX))
+      .map((word) => tagKey(word.slice(1)));
+    const includeHidden = isHiddenTagList(tags);
+    const text = words
+      .filter((word) => !word.startsWith(HASH_TAG_PREFIX))
+      .join(" ")
+      .slice(0, 200);
+    const lookup = titleLookup(ctx);
+    const candidates = (yield* suggestionCandidates(
+      ctx,
+      userId,
+      text,
+      includeHidden
+    )).filter(
+      (card) =>
+        card._id !== args.excludeCardId &&
+        !card.isDeleted &&
+        (includeHidden || !isCardHidden(card))
+    );
+    const results = yield* Effect.forEach(candidates, (card) =>
+      linkedCard(card, lookup)
+    );
+    return rankCardLinkSuggestions(results, text).slice(0, SUGGESTION_LIMIT);
+  })
+);
 
-  "cards:getCardBacklinks": appRead(
-    Schema.Struct({ cardId: DocumentId }),
-    Effect.fnUntraced(function* (ctx, args) {
-      const userId = ctx.teakUserId;
-      const card = userId ? yield* loadCard(ctx, args.cardId) : null;
-      if (!(userId && card)) {
-        return { backlinks: [], hasMore: false };
-      }
-      const { backlinks, truncated } = yield* loadBacklinks(
-        ctx,
-        card._id,
-        BACKLINK_PANEL_LIMIT,
-        titleLookup(ctx)
-      );
-      return { backlinks, hasMore: truncated };
-    })
-  ),
-};
+export const getCardBacklinks = appRead(
+  Schema.Struct({ cardId: DocumentId }),
+  Effect.fnUntraced(function* (ctx, args) {
+    const userId = ctx.teakUserId;
+    const card = userId ? yield* loadCard(ctx, args.cardId) : null;
+    if (!(userId && card)) {
+      return { backlinks: [], hasMore: false };
+    }
+    const { backlinks, truncated } = yield* loadBacklinks(
+      ctx,
+      card._id,
+      BACKLINK_PANEL_LIMIT,
+      titleLookup(ctx)
+    );
+    return { backlinks, hasMore: truncated };
+  })
+);

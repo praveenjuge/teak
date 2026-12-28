@@ -12,7 +12,7 @@ import {
   userDoc,
 } from "../test/vaultScenario";
 import { type WatchedD1, watchedD1 } from "../test/watchedD1";
-import { writeApp } from "../test/writeCalls";
+import { asUser } from "../test/writeCalls";
 import { eq } from "../vault/sqlExpr";
 import type { WriteAccount } from "../writes/context";
 import { vaultWrite } from "../writes/run";
@@ -209,11 +209,11 @@ describe("a deletion", () => {
   it.live("closes the account to every later write, D1 up or down", () =>
     Effect.gen(function* () {
       yield* accountAt(NOW);
-      yield* writeApp(world, "accountDeletion:deleteMyAccount");
+      yield* asUser(world, "deleteMe");
       expect(yield* accountAt(Date.now())).toMatchObject({ deleting: true });
       d1.down = true;
-      const saved = yield* writeApp(world, "cards:createCard", {
-        content: "Too late",
+      const saved = yield* asUser(world, "createCard", {
+        body: { content: "Too late" },
       });
       expect(saved.status).not.toBe(200);
     })
@@ -222,11 +222,11 @@ describe("a deletion", () => {
   it.live("asked for again reaches a vault the first request missed", () =>
     Effect.gen(function* () {
       const { vault } = world.writeStores;
-      yield* writeApp(world, "accountDeletion:deleteMyAccount");
+      yield* asUser(world, "deleteMe");
       // As if the first request stopped right after D1 took it.
       yield* vault.sql`DELETE FROM vault_meta WHERE key = 'account_deletion'`;
       expect(yield* vaultIsDeleting(vault)).toBe(false);
-      yield* writeApp(world, "accountDeletion:deleteMyAccount");
+      yield* asUser(world, "deleteMe");
       expect(yield* vaultIsDeleting(vault)).toBe(true);
     })
   );

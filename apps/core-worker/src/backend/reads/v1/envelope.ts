@@ -3,7 +3,6 @@ import { PUBLIC_API_CORS_HEADERS } from "@teak/shared/publicApiHeaders";
 import { Effect } from "effect";
 import { uuidUnsafe } from "../../../services/crypto";
 import {
-  APP_ERROR_STATUS,
   appOutcome,
   InvalidCursorError,
   ReadError,
@@ -54,6 +53,26 @@ export class V1Error extends Error {
   }
 }
 
+/** The status of each error code the API answers with other than 400. */
+export const ERROR_STATUS = new Map<string, number>([
+  ["BILLING_DISABLED", 409],
+  ["CONFLICT", 409],
+  ["FOLDER_LIMIT", 409],
+  ["HIGHLIGHT_LIMIT", 409],
+  ["NO_ARTICLE", 409],
+  ["QUOTE_NOT_FOUND", 422],
+  ["LIMIT_REACHED", 409],
+  ["NOT_FOUND", 404],
+  ["NOT_IN_TRASH", 409],
+  ["PAGE_SNAPSHOT_TOO_LARGE", 413],
+  ["RULE_LIMIT", 409],
+  ["SMART_FOLDER", 409],
+  ["TAG_EXISTS", 409],
+  ["TAG_OPERATION_RUNNING", 409],
+  ["RATE_LIMITED", 429],
+  ["UNAUTHENTICATED", 401],
+]);
+
 export const v1Json = (status: number, body: unknown): V1Answer => ({
   status,
   body,
@@ -88,12 +107,12 @@ const v1ReadFailure = (error: unknown): Effect.Effect<ReadResponse> => {
     );
   }
   if (error instanceof ReadError) {
-    // An AppError: its code and the status `APP_ERROR_STATUS` gives it.
+    // Its code, and the status `ERROR_STATUS` gives it.
     const data = (error.data ?? {}) as { code?: unknown };
     const code = typeof data.code === "string" ? data.code : "BAD_REQUEST";
     return Effect.succeed(
       respond(
-        v1Json(APP_ERROR_STATUS.get(code) ?? 400, {
+        v1Json(ERROR_STATUS.get(code) ?? 400, {
           code,
           error: error.message,
         })

@@ -4,12 +4,10 @@ import { type AnyTable, tableConfig } from "../schema/table";
 // A document and the row that stores it, both ways, read from the table
 // definitions alone (src/schema/columns.ts has the conventions).
 //
-// Documents are in the app's wire format (`toWireJson`), as the workflow RPC
-// gateway sends them, so a float JSON has no number for (NaN, ±Infinity, -0)
-// arrives as `{ "$float": ... }`: inside a JSON column it is kept as it came,
-// and a number column can't store it, so encoding reports it.
+// A JSON column keeps its value as it came. A number column holds only plain
+// numbers, so encoding reports anything else sent to one.
 
-/** A document in the app's wire format. */
+/** A document as the backend reads it. */
 export type StoredDocument = Record<string, unknown>;
 
 export type SqlValue = number | string | null;

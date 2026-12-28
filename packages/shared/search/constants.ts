@@ -1,25 +1,9 @@
 export const SEARCH_DEFAULT_CARD_LIMIT = 30;
 export const SEARCH_LOCAL_SEARCH_CACHE_LIMIT = 1000;
 
-export const SEARCH_DEFAULT_LIMIT = 50;
-export const SEARCH_MAX_CARD_LIMIT = 200;
 export const SEARCH_MAX_PAGE_SIZE = 100;
 export const SEARCH_MAX_OFFSET = 1000;
 export const SEARCH_MAX_VISUAL_FILTERS_PER_DIMENSION = 24;
-
-export function clampSearchLimit(
-  limit: number | undefined,
-  fallback = SEARCH_DEFAULT_LIMIT
-): number {
-  if (limit === undefined || !Number.isFinite(limit)) {
-    return fallback;
-  }
-  const floored = Math.floor(limit);
-  if (floored < 1) {
-    return 1;
-  }
-  return Math.min(floored, SEARCH_MAX_CARD_LIMIT);
-}
 
 export function clampPageSize(numItems: number): number {
   if (!Number.isFinite(numItems)) {

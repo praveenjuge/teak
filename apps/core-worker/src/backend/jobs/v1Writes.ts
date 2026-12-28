@@ -5,10 +5,27 @@ import {
   ResumeImportRequest,
 } from "@teak/api/schemas/transfers";
 import { Effect } from "effect";
+import {
+  cancelExport,
+  getExportDownloadUrl,
+} from "../../workflows/export/vault/app";
+import {
+  cancelImportWrite,
+  completeImportUploadWrite,
+  createImportUploadWrite,
+  getImportReportUrlWrite,
+  recordImportPartWrite,
+  resumeImportUploadWrite,
+} from "../../workflows/import/vault/app";
 import type { V1Write, V1WriteCall } from "../cards/v1/writes";
 import { decodeInput } from "../reads/v1/appBacked";
 import { v1Json } from "../reads/v1/envelope";
-import { appBackedWrite, noContent } from "../writes/v1/appBacked";
+import { recordMultipartPartWrite } from "../uploads/multipart";
+import {
+  appBackedAccountWrite,
+  appBackedWrite,
+  noContent,
+} from "../writes/v1/appBacked";
 
 const importUpload = (result: unknown) => {
   const { jobId, ...rest } = result as { jobId: string };
@@ -22,7 +39,7 @@ const jobOf = (call: V1WriteCall, name: string) => ({
 export const TRANSFER_V1_WRITES: Partial<
   Record<PublicApiOperationId, V1Write>
 > = {
-  recordMultipartPart: appBackedWrite("fileUploads:recordMultipartPart", {
+  recordMultipartPart: appBackedWrite(recordMultipartPartWrite, {
     input: (call) =>
       Effect.map(decodeInput(RecordPartRequest, call.body), (part) => ({
         ...part,
@@ -30,15 +47,15 @@ export const TRANSFER_V1_WRITES: Partial<
       })),
     output: noContent,
   }),
-  createImport: appBackedWrite("importUpload:createImportUpload", {
+  createImport: appBackedAccountWrite(createImportUploadWrite, {
     input: (call) => decodeInput(CreateImportRequest, call.body),
     output: importUpload,
   }),
-  resumeImport: appBackedWrite("importUpload:resumeImportUpload", {
+  resumeImport: appBackedAccountWrite(resumeImportUploadWrite, {
     input: (call) => decodeInput(ResumeImportRequest, call.body),
     output: importUpload,
   }),
-  recordImportPart: appBackedWrite("dataImport:recordImportPart", {
+  recordImportPart: appBackedWrite(recordImportPartWrite, {
     input: (call) =>
       Effect.map(decodeInput(RecordPartRequest, call.body), (part) => ({
         ...part,
@@ -46,21 +63,21 @@ export const TRANSFER_V1_WRITES: Partial<
       })),
     output: noContent,
   }),
-  completeImport: appBackedWrite("importUpload:completeImportUpload", {
+  completeImport: appBackedAccountWrite(completeImportUploadWrite, {
     input: (call) => jobOf(call, "importId"),
     output: noContent,
   }),
-  cancelImport: appBackedWrite("importUpload:cancelImport", {
+  cancelImport: appBackedAccountWrite(cancelImportWrite, {
     input: (call) => jobOf(call, "importId"),
   }),
-  getImportReportUrl: appBackedWrite("importUpload:getImportReportUrl", {
+  getImportReportUrl: appBackedAccountWrite(getImportReportUrlWrite, {
     input: (call) => jobOf(call, "importId"),
     output: (url) => v1Json(200, { url }),
   }),
-  cancelExport: appBackedWrite("dataExport:cancelExport", {
+  cancelExport: appBackedWrite(cancelExport, {
     input: (call) => jobOf(call, "exportId"),
   }),
-  getExportDownloadUrl: appBackedWrite("dataExport:getExportDownloadUrl", {
+  getExportDownloadUrl: appBackedAccountWrite(getExportDownloadUrl, {
     input: (call) => jobOf(call, "exportId"),
     output: (link) => {
       if (link === null) {

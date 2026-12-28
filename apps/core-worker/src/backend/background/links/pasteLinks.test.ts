@@ -1,14 +1,7 @@
-import type { AppApiFunctionName } from "@teak/api/appApi/contract";
-import { toWireJson, type Value } from "@teak/api/appApi/wireValue";
+import { setSystemTime } from "bun:test";
 import { beforeEach, describe, expect, it } from "@teak/effect-test";
 import { FREE_TIER_LIMIT } from "@teak/shared/constants";
 import { Effect } from "effect";
-import {
-  appAnswer,
-  appFailure,
-  appOutcome,
-  parseAppArgs,
-} from "../../reads/appApi";
 import {
   doc,
   putActiveCards,
@@ -17,12 +10,16 @@ import {
   TEAK_USER,
   userDoc,
 } from "../../test/vaultScenario";
-import { documents, queuedTasks, runTasks } from "../../test/writeCalls";
+import {
+  asUser,
+  documents,
+  queuedTasks,
+  runTasks,
+} from "../../test/writeCalls";
 import * as vault from "../../vault/schema";
 import { vaultRun } from "../../vault/vaultSql";
 import { vaultWrite } from "../../writes/run";
 import {
-  LINK_PASTE_APP_WRITES,
   LINK_PASTE_RETENTION_MS,
   LINK_PASTE_TASK,
   sweepFinishedLinkPastes,
@@ -47,36 +44,12 @@ const prepare = (now: number) => ({
   teakUserId: TEAK_USER,
 });
 
-const callApp = Effect.fnUntraced(function* (
-  name: AppApiFunctionName,
-  args: unknown,
-  now = NOW
-) {
-  const write = LINK_PASTE_APP_WRITES[name];
-  if (!write) {
-    throw new Error(`no write ${name}`);
-  }
-  const parsed = parseAppArgs(write.args, JSON.stringify(args));
-  let response: ReturnType<typeof appAnswer>;
-  if ("answer" in parsed) {
-    response = parsed.answer;
-  } else {
-    response = yield* appOutcome(() =>
-      vaultWrite(world.writeStores, prepare(now), (ctx) =>
-        write.run(ctx, parsed.args)
-      )
-    ).pipe(
-      Effect.map((result) =>
-        appAnswer(200, toWireJson((result ?? null) as Value))
-      ),
-      Effect.catch((error) => appFailure(error, "write"))
-    );
-  }
-  return { status: response.status, body: JSON.parse(response.body) as any };
-});
-
-const paste = (urls: string[], now = NOW) =>
-  callApp("card/pasteLinks:startLinkPaste", { urls }, now);
+const paste = (urls: string[]) => {
+  setSystemTime(new Date(NOW));
+  return asUser(world, "startLinkPaste", { body: { urls } }).pipe(
+    Effect.ensuring(Effect.sync(() => setSystemTime()))
+  );
+};
 
 const tasks = () => queuedTasks(world);
 const jobs = () => documents(world, vault.linkPasteJobs);
@@ -110,11 +83,11 @@ describe("starting a paste", () => {
           "https://a.example.com/one",
           " https://b.example.com/two ",
         ]);
-        expect(started.status).toBe(200);
-        expect(started.body).toEqual({ jobId: expect.any(String) });
+        expect(started.status).toBe(202);
+        expect(started.body).toEqual({ id: expect.any(String) });
         expect(jobs()).toMatchObject([
           {
-            _id: started.body.jobId,
+            _id: started.body.id,
             urls: ["https://a.example.com/one", "https://b.example.com/two"],
             total: 2,
             omittedOverLimit: 0,
@@ -154,7 +127,7 @@ describe("starting a paste", () => {
   it.live("keeps at most 100 links and counts the rest", () =>
     Effect.gen(function* () {
       const started = yield* paste(links(105));
-      expect(started.status).toBe(200);
+      expect(started.status).toBe(202);
       expect(jobs()[0]).toMatchObject({
         total: 100,
         omittedOverLimit: 5,
@@ -187,10 +160,6 @@ describe("starting a paste", () => {
       expect(refused.body).toMatchObject({
         code: "PASTE_ACTIVE",
         error: "Your last pasted links are still being saved",
-        data: {
-          code: "PASTE_ACTIVE",
-          message: "Your last pasted links are still being saved",
-        },
       });
       expect(jobs()).toHaveLength(1);
     })
@@ -243,7 +212,7 @@ describe("saving batches", () => {
         {
           name: LINK_PASTE_TASK,
           runAt: NOW + 2000,
-          args: { jobId: started.body.jobId },
+          args: { jobId: started.body.id },
         },
       ]);
       yield* runTasks(world, NOW + 60_000);

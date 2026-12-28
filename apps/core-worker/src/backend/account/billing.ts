@@ -16,11 +16,7 @@ import {
 import { appBaseUrl } from "../reads/appUrl";
 import { appError, refuse } from "../writes/context";
 import { queueBackendEvent } from "../writes/outbox";
-import {
-  type AccountContext,
-  type AccountWrites,
-  accountWrite,
-} from "./context";
+import { type AccountContext, accountWrite } from "./context";
 import { billingDisabled, currentSubscription, profileOf } from "./profile";
 
 // Plan checkout and the billing portal (`billing.ts`): Polar links for the
@@ -129,59 +125,58 @@ const ensurePolarCustomer = Effect.fn("billing.ensureCustomer")(function* (
   return stored.id;
 });
 
-export const BILLING_WRITES: AccountWrites = {
-  "billing:createCheckoutLink": accountWrite(
-    Schema.Struct({ productId: Schema.String }),
-    Effect.fn("billing.checkoutLink")(function* (ctx, { productId }) {
-      yield* billingEnabled(ctx);
-      const user = yield* billingUser(ctx);
-      return yield* Effect.gen(function* () {
-        if (!isApprovedPolarProductId(productId)) {
-          return yield* Effect.fail(appError("Invalid product"));
-        }
-        const customerId = yield* ensurePolarCustomer(ctx, user);
-        return yield* createPolarCheckout(ctx.env, {
-          products: [productId],
-          allow_discount_codes: true,
-          customer_id: customerId,
-          ...planReturnUrls(ctx),
-        });
-      }).pipe(
-        Effect.tapCause((cause) =>
-          ctx.writing((w) =>
-            queueBackendEvent(w, "checkout_failed", user.teakUserId, {
-              error_class: normalizeErrorClass(thrownBy(cause)),
-            })
-          )
-        )
-      );
-    })
-  ),
-  "billing:createCustomerPortal": accountWrite(
-    Schema.Struct({}),
-    Effect.fn("billing.customerPortal")(function* (ctx) {
-      yield* billingEnabled(ctx);
-      const user = yield* billingUser(ctx);
-      return yield* Effect.gen(function* () {
-        const subscription = yield* currentSubscription(ctx, user.teakUserId);
-        if (!subscription?.customerId) {
-          return yield* Effect.fail(appError("No active subscription found"));
-        }
-        const portalUrl = yield* createPolarPortal(ctx.env, {
-          customer_id: subscription.customerId,
-          return_url: planReturnUrls(ctx).return_url,
-        });
-        yield* ctx.writing((w) =>
-          queueBackendEvent(w, "billing_portal_opened", user.teakUserId, {})
-        );
-        return portalUrl;
-      }).pipe(
-        Effect.tapCause((cause) =>
-          Effect.logError("[billing] portal failed", {
-            error: causeMessage(cause),
+export const createCheckoutLink = accountWrite(
+  Schema.Struct({ productId: Schema.String }),
+  Effect.fn("billing.checkoutLink")(function* (ctx, { productId }) {
+    yield* billingEnabled(ctx);
+    const user = yield* billingUser(ctx);
+    return yield* Effect.gen(function* () {
+      if (!isApprovedPolarProductId(productId)) {
+        return yield* Effect.fail(appError("Invalid product"));
+      }
+      const customerId = yield* ensurePolarCustomer(ctx, user);
+      return yield* createPolarCheckout(ctx.env, {
+        products: [productId],
+        allow_discount_codes: true,
+        customer_id: customerId,
+        ...planReturnUrls(ctx),
+      });
+    }).pipe(
+      Effect.tapCause((cause) =>
+        ctx.writing((w) =>
+          queueBackendEvent(w, "checkout_failed", user.teakUserId, {
+            error_class: normalizeErrorClass(thrownBy(cause)),
           })
         )
+      )
+    );
+  })
+);
+
+export const createCustomerPortal = accountWrite(
+  Schema.Struct({}),
+  Effect.fn("billing.customerPortal")(function* (ctx) {
+    yield* billingEnabled(ctx);
+    const user = yield* billingUser(ctx);
+    return yield* Effect.gen(function* () {
+      const subscription = yield* currentSubscription(ctx, user.teakUserId);
+      if (!subscription?.customerId) {
+        return yield* Effect.fail(appError("No active subscription found"));
+      }
+      const portalUrl = yield* createPolarPortal(ctx.env, {
+        customer_id: subscription.customerId,
+        return_url: planReturnUrls(ctx).return_url,
+      });
+      yield* ctx.writing((w) =>
+        queueBackendEvent(w, "billing_portal_opened", user.teakUserId, {})
       );
-    })
-  ),
-};
+      return portalUrl;
+    }).pipe(
+      Effect.tapCause((cause) =>
+        Effect.logError("[billing] portal failed", {
+          error: causeMessage(cause),
+        })
+      )
+    );
+  })
+);

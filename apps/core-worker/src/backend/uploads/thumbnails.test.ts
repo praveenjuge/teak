@@ -11,7 +11,7 @@ import {
   TEAK_USER,
   userDoc,
 } from "../test/vaultScenario";
-import { documents, runTasks, writeApp, writeV1 } from "../test/writeCalls";
+import { asUser, documents, runTasks, writeV1 } from "../test/writeCalls";
 import * as vault from "../vault/schema";
 
 let world: Scenario;
@@ -80,20 +80,15 @@ const events = () =>
     .map((row) => (row.params as { event: string }).event);
 
 const replaceImage = Effect.fnUntraced(function* () {
-  const upload = yield* writeApp(
-    world,
-    "card/thumbnailOverride:createThumbnailUploadUrl",
-    { cardId: link._id, fileSize: 1000, mimeType: "image/png" }
-  );
-  const set = yield* writeApp(
-    world,
-    "card/thumbnailOverride:setLinkThumbnail",
-    {
-      cardId: link._id,
-      fileKey: upload.body.fileKey,
-    }
-  );
-  return { upload: upload.body, set: set.body };
+  const upload = yield* asUser(world, "createThumbnailUpload", {
+    params: { cardId: link._id },
+    body: { fileSize: 1000, mimeType: "image/png" },
+  });
+  const set = yield* asUser(world, "setCardThumbnail", {
+    params: { cardId: link._id },
+    body: { fileKey: upload.body.fileKey },
+  });
+  return { upload: upload.body, set: set.body.thumbnailChange };
 });
 
 describe("a link's own image", () => {
@@ -144,11 +139,10 @@ describe("a link's own image", () => {
       const second = yield* replaceImage();
       const secondKey = card(link._id)?.thumbnailOverride.storageKey;
       expect(first.set.changeId).not.toBe(second.set.changeId);
-      const undone = yield* writeApp(
-        world,
-        "card/thumbnailOverride:undoThumbnailChange",
-        { cardId: link._id, changeId: second.set.changeId }
-      );
+      const undone = yield* asUser(world, "undoCardThumbnail", {
+        params: { cardId: link._id },
+        body: { changeId: second.set.changeId },
+      });
       expect(undone.body).toEqual({ status: "restored" });
       expect(card(link._id)?.thumbnailOverride.storageKey).toBe(firstKey);
       expect(card(link._id)).not.toHaveProperty("previousThumbnailOverride");
@@ -156,11 +150,10 @@ describe("a link's own image", () => {
       expect(deletedKeys()).toContain(secondKey);
       expect(deletedKeys()).not.toContain(firstKey);
 
-      const again = yield* writeApp(
-        world,
-        "card/thumbnailOverride:undoThumbnailChange",
-        { cardId: link._id, changeId: second.set.changeId }
-      );
+      const again = yield* asUser(world, "undoCardThumbnail", {
+        params: { cardId: link._id },
+        body: { changeId: second.set.changeId },
+      });
       expect(again.body).toEqual({ status: "expired", code: "UNDO_EXPIRED" });
     })
   );
@@ -169,19 +162,15 @@ describe("a link's own image", () => {
     "reset goes back to the page's image; with none set it changes nothing",
     () =>
       Effect.gen(function* () {
-        const none = yield* writeApp(
-          world,
-          "card/thumbnailOverride:resetLinkThumbnail",
-          { cardId: link._id }
-        );
-        expect(none.body).toEqual({ changeId: null, undoUntil: null });
+        const none = yield* asUser(world, "resetCardThumbnail", {
+          params: { cardId: link._id },
+        });
+        expect(none.body.thumbnailChange).toBeNull();
         yield* replaceImage();
-        const reset = yield* writeApp(
-          world,
-          "card/thumbnailOverride:resetLinkThumbnail",
-          { cardId: link._id }
-        );
-        expect(reset.body).toEqual({
+        const reset = yield* asUser(world, "resetCardThumbnail", {
+          params: { cardId: link._id },
+        });
+        expect(reset.body.thumbnailChange).toEqual({
           changeId: expect.any(String),
           undoUntil: expect.any(Number),
         });
@@ -193,26 +182,23 @@ describe("a link's own image", () => {
     "refuses another kind of card, an unsupported type, and a foreign upload",
     () =>
       Effect.gen(function* () {
-        const text = yield* writeApp(
-          world,
-          "card/thumbnailOverride:createThumbnailUploadUrl",
-          { cardId: note._id, fileSize: 10, mimeType: "image/png" }
-        );
+        const text = yield* asUser(world, "createThumbnailUpload", {
+          params: { cardId: note._id },
+          body: { fileSize: 10, mimeType: "image/png" },
+        });
         expect(text.body).toMatchObject({
           code: "TYPE_MISMATCH",
           error: "Only link cards have an image to replace",
         });
-        const tiff = yield* writeApp(
-          world,
-          "card/thumbnailOverride:createThumbnailUploadUrl",
-          { cardId: link._id, fileSize: 10, mimeType: "image/tiff" }
-        );
+        const tiff = yield* asUser(world, "createThumbnailUpload", {
+          params: { cardId: link._id },
+          body: { fileSize: 10, mimeType: "image/tiff" },
+        });
         expect(tiff.body.code).toBe("UNSUPPORTED_TYPE");
-        const foreign = yield* writeApp(
-          world,
-          "card/thumbnailOverride:setLinkThumbnail",
-          { cardId: link._id, fileKey: `${PREFIX}upload-pending-v2/file/x.png` }
-        );
+        const foreign = yield* asUser(world, "setCardThumbnail", {
+          params: { cardId: link._id },
+          body: { fileKey: `${PREFIX}upload-pending-v2/file/x.png` },
+        });
         expect(foreign.status).toBe(404);
         expect(foreign.body).toMatchObject({
           code: "NOT_FOUND",
@@ -302,13 +288,9 @@ describe("Save PDF", () => {
     "saves the paper as a document card once; again answers that card",
     () =>
       Effect.gen(function* () {
-        const saved = yield* writeApp(
-          world,
-          "card/saveLinkedPdf:saveLinkedPdf",
-          {
-            cardId: link._id,
-          }
-        );
+        const saved = yield* asUser(world, "saveCardPdf", {
+          params: { cardId: link._id },
+        });
         expect(saved.body).toEqual({
           cardId: expect.any(String),
           created: true,
@@ -328,13 +310,9 @@ describe("Save PDF", () => {
           cardId: saved.body.cardId,
           status: "done",
         });
-        const again = yield* writeApp(
-          world,
-          "card/saveLinkedPdf:saveLinkedPdf",
-          {
-            cardId: link._id,
-          }
-        );
+        const again = yield* asUser(world, "saveCardPdf", {
+          params: { cardId: link._id },
+        });
         expect(again.body).toEqual({
           cardId: saved.body.cardId,
           created: false,
@@ -364,8 +342,8 @@ describe("Save PDF", () => {
   it.live("a failed download frees the claim and answers its reason", () =>
     Effect.gen(function* () {
       core.answers["store-linked-pdf"] = { reason: "too_large", stored: false };
-      const app = yield* writeApp(world, "card/saveLinkedPdf:saveLinkedPdf", {
-        cardId: link._id,
+      const app = yield* asUser(world, "saveCardPdf", {
+        params: { cardId: link._id },
       });
       expect(app.body).toMatchObject({
         code: "FILE_TOO_LARGE",
@@ -380,8 +358,8 @@ describe("Save PDF", () => {
         code: "FILE_TOO_LARGE",
         error: "This PDF is too large. Teak keeps files up to 100 MB.",
       });
-      const noPdf = yield* writeApp(world, "card/saveLinkedPdf:saveLinkedPdf", {
-        cardId: note._id,
+      const noPdf = yield* asUser(world, "saveCardPdf", {
+        params: { cardId: note._id },
       });
       expect(noPdf.body).toMatchObject({
         code: "INVALID_INPUT",

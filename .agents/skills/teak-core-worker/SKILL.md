@@ -1,6 +1,6 @@
 ---
 name: teak-core-worker
-description: Change or debug Teak's Cloudflare Core Worker in apps/core-worker, which is also the backend. Use for the app API, the public API and MCP server, D1 and the per-account vaults, Save by email, Workflows, Queues, Durable Objects, Containers, R2, KV, Workers AI, Vectorize, the API/MCP edge proxy, either Wrangler config, or a card-processing, import, export or deletion run.
+description: Change or debug Teak's Cloudflare Core Worker in apps/core-worker, which is also the backend. Use for the public API and MCP server, D1 and the per-account vaults, Save by email, Workflows, Queues, Durable Objects, Containers, R2, KV, Workers AI, Vectorize, the API/MCP edge proxy, either Wrangler config, or a card-processing, import, export or deletion run.
 ---
 
 # Teak Core Worker

@@ -64,7 +64,7 @@ Preconditions: signed in ([sign-in](./web.md#sign-in-and-sign-out)); no key name
 - **Theme.** Open Appearance, use the keyboard to choose Dark, and check that the selected button keeps focus. Reload, check the dark theme, and restore the previous choice.
 - **Back keeps the library's place.** At 1280×500 on `/`, `window.scrollTo(0, 600)`, open Settings, `back`: `window.scrollY` is 600 once cards load (poll 5 s). Then scroll past 90 cards, open Favorites, `back`: the same cards show.
 - **Restored cards.** Unarchive a card on Archive, or restore one on Trash, wait 2 s, open Everything: it shows without a reload.
-- **Data per page.** With `injectFaults(page, { observe })` (`.agents/skills/verify-teak/scripts/app-api-faults.cjs`): Plan and Appearance call none of `GET /v1/sessions`, `GET /v1/api-keys`, `GET /v1/exports/latest`; Integrations, Security and Import & export one each; Account all three; revisiting Security doesn't ask again.
+- **Data per page.** With `injectFaults(page, { observe })` (`.agents/skills/verify-teak/scripts/api-faults.cjs`): Plan and Appearance call none of `GET /v1/sessions`, `GET /v1/api-keys`, `GET /v1/exports/latest`; Integrations, Security and Import & export one each; Account all three; revisiting Security doesn't ask again.
 - **Devices on first paint.** A page load of `/settings/security` comes from the server with the device rows ("This device"), not "Loading devices…"; a `layout-shift` PerformanceObserver added before navigation sums under 0.01 at 390×844 and 1280×800.
 - **Apps.** "Chrome", "Firefox", "iPhone & Mac", "Android", "Raycast" and "All apps" (teakvault.com/apps).
 - **Create a key.** Empty: "No API keys yet. Create one to use the API, the CLI or an MCP client." Clicking "Name for a new key (optional)" focuses the field; `type` "verify-teak run", Enter: "API key created. Copy it now; it is only shown once.", "New API key" and "Copy", and "verify-teak run" over `teakapi_secret_live_<prefix>_••••••••`. Never copy the key out.
@@ -163,10 +163,10 @@ When a read or save fails or the connection drops, Teak says what happened where
 
 *Driving it with Playwright.*
 
-`scripts/app-api-faults.cjs` fails or rewrites named functions on one page's `POST <apiOrigin>/app/...`; `page.route` fails images. Sign in first and save `storageState`.
+`scripts/api-faults.cjs` fails or rewrites chosen `/v1` requests of one page; `page.route` fails images. Sign in first and save `storageState`.
 
-- **Folders.** `failQuery: (n) => n === "listFolders"`: "Couldn't load your folders." with "Try again".
-- **Recording.** Chromium with `--use-fake-ui-for-media-stream --use-fake-device-for-media-stream`, mic allowed; `failRequest: (n) => n === "uploadAndCreateCard"`. `r`, 2 s, "Stop and Save": "Saving recording…" with "Download" (`recording_<time>.webm` or `.m4a`), then "Couldn't save the recording. Try again, or download it to keep it." with "Discard", "Download", "Try again"; nothing saved.
+- **Folders.** `failQuery: (n) => n === "GET /v1/folders"`: "Couldn't load your folders." with "Try again".
+- **Recording.** Chromium with `--use-fake-ui-for-media-stream --use-fake-device-for-media-stream`, mic allowed; `failRequest: (n) => n === "POST /v1/uploads"`. `r`, 2 s, "Stop and Save": "Saving recording…" with "Download" (`recording_<time>.webm` or `.m4a`), then "Couldn't save the recording. Try again, or download it to keep it." with "Discard", "Download", "Try again"; nothing saved.
 - **Link image.** "Tomato soup" preview (`link-preview-image%2F`) → 404, `failRequest: (n) => n.startsWith("POST /v1/cards/") && n.endsWith("/media-url")`; search `tomato`: screenshot shown, no page error.
 - **Picture after a lost refresh.** "Coral lily"'s grid image → 403 unless `teak_retry`, the first `/media-url` request aborted: `/?q=lily` shows the plain color, then the picture about 1 s later. With every request aborted it stays the plain color, never the browser's broken picture; a 400 answer is asked once.
 - **Dialog image.** "Coral lily"'s first `/detail/` image → 403, `teak_retry` passes: `/?card=<id>` loads from `teak_retry`.
@@ -340,7 +340,7 @@ User docs: [Features → Smart search](../../../../apps/docs/content/docs/featur
 
 Precondition: a card holding this run's marker ([capture](./web.md#capture) or the API).
 
-- **Word match.** `/?q=tag%3Arecipes%20soup` (wait 10 s): "Text: Recipe idea: roasted tomato soup…" and "Link: Tomato soup - Wikipedia"; `injectFaults(page, { observe })` (`.agents/skills/verify-teak/scripts/app-api-faults.cjs`) shows neither `matchedByMeaning: true`. Same for `is:fav soup` and `tag:design bauhaus`.
+- **Word match.** `/?q=tag%3Arecipes%20soup` (wait 10 s): "Text: Recipe idea: roasted tomato soup…" and "Link: Tomato soup - Wikipedia"; `injectFaults(page, { observe })` (`.agents/skills/verify-teak/scripts/api-faults.cjs`) shows neither `matchedByMeaning: true`. Same for `is:fav soup` and `tag:design bauhaus`.
 - **Some of the words.** API cards "<run-id> espresso tamping guide: pull a double shot of espresso with an even tamp" and "<run-id> cappuccino guide: steam the milk and pour a latte art heart over a double shot"; a minute later (an earlier search caches an empty ranking 10 minutes), `/?q=<run-id>%20cappuccino`: espresso `matchedByMeaning: true`, cappuccino not.
 - **Overflow filters.** On desktop, open `/?q=first%20second%20third%20fourth%20fifth`. Open "2 more filters" and choose "Remove fourth". Reopen "1 more filter" and check that only "Remove fifth" remains.
 - **Typed addresses.** `/?type=link,image`, `/?color=red,blue`, `/?q=tag:design` and `/?q=a,b` open (no redirect loop), the address respells to `%2C` and `%3A`, and the console has no hydration error.
@@ -675,7 +675,7 @@ Steps:
 - **Live save.** A long article by snapshot shows "Preparing the article…", then the article without reload; `article.wordCount` appears.
 - **Search.** `lantern137` and `"amber kestrel lantern" type:link` match article text only.
 - **API.** `GET /v1/cards/<id>/content?kind=article` returns `kind: "article"` with `https://…/article-image/…` URLs; without `kind` an article card answers `404 NO_CONTENT`; `?kind=video` is `400 INVALID_INPUT`. `bun apps/cli/src/index.ts cards content <id> --kind article` prints it.
-- **Wiki articles.** Older articles keep their Markdown until **Refresh details**. To test new extraction undeployed, run `parseArticle` (`src/pageArchive/articleParse.ts`) then `settleArticle` locally on the saved copy (`pageArchive.storageKey`) with an `encodeImage` that returns its input, then serve it with `injectFaults(page, { rewriteQuery })` (`.agents/skills/verify-teak/scripts/app-api-faults.cjs`) pointing `articleUrl` and `articleImageUrls` at the files host with a new `textKey` and `imageKeys`, and `page.route` answering with `access-control-allow-origin: *`. "Tomato soup" shows "Food energy (per 100 g serving): 30 kcal (130 kJ)".
+- **Wiki articles.** Older articles keep their Markdown until **Refresh details**. To test new extraction undeployed, run `parseArticle` (`src/pageArchive/articleParse.ts`) then `settleArticle` locally on the saved copy (`pageArchive.storageKey`) with an `encodeImage` that returns its input, then serve it with `injectFaults(page, { rewriteQuery })` (`.agents/skills/verify-teak/scripts/api-faults.cjs`) pointing `articleUrl` and `articleImageUrls` at the files host with a new `textKey` and `imageKeys`, and `page.route` answering with `access-control-allow-origin: *`. "Tomato soup" shows "Food energy (per 100 g serving): 30 kcal (130 kJ)".
 
 **Gotchas:**
 

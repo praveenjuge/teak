@@ -50,7 +50,7 @@ export const LIVE_PROTOCOL = "teak-live";
 /** The subprotocol prefix that carries the caller's credential. */
 export const LIVE_AUTH_PROTOCOL_PREFIX = "teak-auth.";
 
-/** The app API path of the socket, under the API base (`…/api`). */
+/** The path of the socket, under the API base (`…/api`). */
 export const LIVE_PATH = "/app/live";
 
 /** The header the Worker hands a signed-in app's session to the vault in. */
