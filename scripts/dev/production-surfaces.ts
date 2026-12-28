@@ -1,5 +1,5 @@
 // Teak's public production endpoints, in one list.
-// packages/tests/src/docs/extra-prod-surfaces.e2e.ts checks all of them, with
+// e2e/src/docs/extra-prod-surfaces.e2e.ts checks all of them, with
 // their security headers, every 6 hours and in the daily docs suite (e2e.yml).
 
 export const PRODUCTION_SITE_URL = "https://teakvault.com";

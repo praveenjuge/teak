@@ -44,7 +44,7 @@ export const resolveTeakDevAppUrl = (env: DevUrlEnv = {}): string =>
 /**
  * A development API base set in `TEAK_DEV_API_URL`, if any, path included,
  * like `http://localhost:4102/api`. There is no default: each checkout's
- * local Core Worker has its own port.
+ * local backend has its own port.
  */
 export const resolveTeakDevApiUrl = (
   env: DevUrlEnv = {}

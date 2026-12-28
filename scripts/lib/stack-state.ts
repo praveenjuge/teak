@@ -4,7 +4,7 @@
  * (scripts/dev/local-stack) and share them, so each refuses to start on the
  * other's ports and either can be stopped after a crash.
  *
- * The e2e CLI loads this file under Node (packages/tests/src/helpers/env.ts),
+ * The e2e CLI loads this file under Node (e2e/src/helpers/env.ts),
  * so it uses only `node:` modules and Effect, no Bun APIs. The readers stay
  * synchronous for those callers; what can throw goes through `Result.try`.
  */

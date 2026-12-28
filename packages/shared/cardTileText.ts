@@ -4,7 +4,7 @@ import { markdownToPlainText, startsWithTable } from "./markdownPlainText";
  * A card's words as its grid tile shows them, in plain text: `title` (the
  * first line, for its name and screen-reader label), `heading` and `body`
  * (a note's first line and the rest; any other card's whole text in
- * `body`). The Core Worker sends it with grid pages so the web app can draw
+ * `body`). The backend sends it with grid pages so the web app can draw
  * tiles without its Markdown parser; the app works it out itself for a card
  * that came without it.
  */

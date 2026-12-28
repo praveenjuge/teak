@@ -28,8 +28,7 @@ export const checkE2eStack = (
     ? Result.succeed(state)
     : Result.fail(
         new E2eStackMissing({
-          message:
-            "Start the E2E stack first: bun run --cwd packages/tests e2e:stack",
+          message: "Start the E2E stack first: bun run --cwd e2e e2e:stack",
         })
       );
 };

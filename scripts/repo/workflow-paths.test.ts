@@ -137,11 +137,11 @@ test("an uncovered import is reported", () => {
 });
 
 test("a workspace package import resolves to its source", () => {
-  // apps/core-worker/src/backend/account/settings.ts imports @teak/i18n; the
+  // apps/backend/src/backend/account/settings.ts imports @teak/i18n; the
   // closure must follow the workspace link, or an i18n change goes unseen.
   expect(
-    loadedFiles(["apps/core-worker/src/backend/account/settings.ts"]).some(
-      (file) => file.startsWith("packages/i18n/")
+    loadedFiles(["apps/backend/src/backend/account/settings.ts"]).some((file) =>
+      file.startsWith("packages/i18n/")
     )
   ).toBe(true);
 });

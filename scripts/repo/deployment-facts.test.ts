@@ -37,25 +37,25 @@ test("the docs state the main checkout's ports", () => {
     `The main checkout keeps web ${p.web}, docs ${p.docs} and extension ${p.extension}.`
   );
   expect(read("apps/docs/content/docs/(open-source)/testing.mdx")).toContain(
-    `The main checkout uses web ${p.web}, the emulator ${p.emulator}/${p.emulatorUpstream} and the Core Worker ${p.coreWorker} (its inspector on ${p.coreWorkerInspector})`
+    `The main checkout uses web ${p.web}, the emulator ${p.emulator}/${p.emulatorUpstream} and the backend ${p.backendWorker} (its inspector on ${p.backendWorkerInspector})`
   );
 });
 
 test("debug builds default to the main checkout's local stack", () => {
   const p = MAIN_PORTS;
-  const edge = `http://localhost:${p.coreWorker}/api`;
+  const edge = `http://localhost:${p.backendWorker}/api`;
   const emulator = `http://localhost:${p.emulator}`;
   const gradle = read("apps/android/app/build.gradle.kts");
   expect(gradle).toContain(`val localStackApiUrl = "${edge}"`);
   expect(gradle).toContain(`val localStackWorkOsUrl = "${emulator}"`);
   expect(gradle).toContain(
-    `adb reverse tcp:${p.coreWorker} tcp:${p.coreWorker}`
+    `adb reverse tcp:${p.backendWorker} tcp:${p.backendWorker}`
   );
   expect(gradle).toContain(`adb reverse tcp:${p.emulator} tcp:${p.emulator}`);
   const xcode = read("apps/apple/project.yml");
   expect(xcode).toContain(`TEAK_APP_API_URL: ${edge}`);
   expect(xcode).toContain(`TEAK_WORKOS_URL: ${emulator}`);
   expect(read("apps/raycast/src/lib/constants.ts")).toContain(
-    `const DEFAULT_TEAK_DEV_API_URL = "http://127.0.0.1:${p.coreWorker}/api";`
+    `const DEFAULT_TEAK_DEV_API_URL = "http://127.0.0.1:${p.backendWorker}/api";`
   );
 });

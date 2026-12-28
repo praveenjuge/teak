@@ -13,13 +13,13 @@ Prove a change in the running app: launch, doctor, drive the touched features th
 bun run dev --detach
 ```
 
-It starts the Core Worker (backend included) in workerd, the WorkOS emulator and the web app. The first signed-in load can show "Loading cards" for up to a minute.
+It starts the backend in workerd, the WorkOS emulator and the web app. The first signed-in load can show "Loading cards" for up to a minute.
 
 - The account is in `.agents/.state/stack.json` (`account.email`, `account.password`; kept in `.agents/.state/local-dev-account.json`), seeded once with about 30 sample cards.
 - Both Workers reload on save.
 - Don't background plain `bun run dev`: the agent tool stops it after 30 minutes.
 - Without `bunx wrangler login`, Workers AI, Browser Rendering and Vectorize are fakes (no search by meaning). Containers (link fetching, screenshots) run only on x86-64 Docker or with `TEAK_DEV_CONTAINERS=1`; on Apple silicon a saved link gets no title or picture. `--status` says which are real.
-- Data persists. To start over: `bun run dev --stop`, then trash `.agents/.state/core-worker/dev` and `.agents/.state/local-dev-account.json`.
+- Data persists. To start over: `bun run dev --stop`, then trash `.agents/.state/backend/dev` and `.agents/.state/local-dev-account.json`.
 
 ## Doctor
 
@@ -29,23 +29,23 @@ Run before the first drive and after anything surprising:
 bun .agents/skills/verify-teak/scripts/doctor.ts
 ```
 
-Read-only: the stack is alive, anonymous `/` redirects to sign-in, the backend answers `/api/v1/healthz`, the Core Worker `/__health`. Exit 1 means don't drive. If it passes but the UI is stuck ("We couldn't check your session"), reload or sign in again.
+Read-only: the stack is alive, anonymous `/` redirects to sign-in, the backend answers `/api/v1/healthz` and `/__health`. Exit 1 means don't drive. If it passes but the UI is stuck ("We couldn't check your session"), reload or sign in again.
 
 ## Before driving
 
-- Never drive the E2E suite's stack while `bun run --cwd packages/tests e2e` runs.
-- The account's vault holds the onboarding cards (`apps/core-worker/src/backend/background/onboardingCards.ts`) and the `sample` pack (`apps/core-worker/src/backend/devSeed/sample.ts`), with the folder "Start here", the smart folder "Moodboard" and favorites. Never assume the grid is empty or a new card comes first.
+- Never drive the E2E suite's stack while `bun run --cwd e2e e2e` runs.
+- The account's vault holds the onboarding cards (`apps/backend/src/backend/background/onboardingCards.ts`) and the `sample` pack (`apps/backend/src/backend/devSeed/sample.ts`), with the folder "Start here", the smart folder "Moodboard" and favorites. Never assume the grid is empty or a new card comes first.
 - Single-key shortcuts fire only with focus outside a text field: press `Escape` first. Hover-only card buttons ("Favorite", "More actions", "Select", "Open link") need a `hover`, or `right_click` for the same menu.
 - Markers must not be color, style, time or command words ("orange", "minimal", "today", "fav").
-- Seeding a pack: `curl -sS -X POST "$(jq -r .urls.apiOrigin .agents/.state/stack.json)/internal/dev/seed" -H 'Authorization: Bearer teak-local-admin-token-0001' -H 'content-type: application/json' -d '{"workosUserId":"<id>","pack":"<pack>"}'` for an account that has signed in once. The dev account's `<id>` is `jq -r .userId .agents/.state/local-dev-account.json`; an E2E account's is its emulator user's `id`. List packs with `bun -e 'import {unknownPackMessage} from "./apps/core-worker/src/backend/devSeed/packs"; console.log(unknownPackMessage())'`.
+- Seeding a pack: `curl -sS -X POST "$(jq -r .urls.apiOrigin .agents/.state/stack.json)/internal/dev/seed" -H 'Authorization: Bearer teak-local-admin-token-0001' -H 'content-type: application/json' -d '{"workosUserId":"<id>","pack":"<pack>"}'` for an account that has signed in once. The dev account's `<id>` is `jq -r .userId .agents/.state/local-dev-account.json`; an E2E account's is its emulator user's `id`. List packs with `bun -e 'import {unknownPackMessage} from "./apps/backend/src/backend/devSeed/packs"; console.log(unknownPackMessage())'`.
 - Billing needs the Polar sandbox. The Apple and Android apps need a Mac with Xcode or the Android SDK; cloud sessions have neither.
 
 ## Drive
 
-**Web:** the `e2e` MCP server; `open_session` with `config: "packages/tests/e2e.config.ts"`. In a cloud session it attaches to a Chromium with a DevTools port, so a script can drive file choosers ("Cloud sessions in detail" in `development.mdx`).
+**Web:** the `e2e` MCP server; `open_session` with `config: "e2e/e2e.config.ts"`. In a cloud session it attaches to a Chromium with a DevTools port, so a script can drive file choosers ("Cloud sessions in detail" in `development.mdx`).
 
 - `observe` lists nodes by role and accessible name (ids last until the next observation); act with `tap`, `type`, `press`, `right_click`, `hover`, `select`, `upload`, `navigate`. Never use coordinates unless a file says the control has no node.
-- `locate` prints a spec line for a test in `packages/tests`. Sessions start signed out ([sign-in](features/web.md#sign-in-and-sign-out)).
+- `locate` prints a spec line for a test in `e2e`. Sessions start signed out ([sign-in](features/web.md#sign-in-and-sign-out)).
 
 **API, CLI and MCP:** the helper keeps the key in `.agents/.state/verify/api-key.json` and prints only a masked prefix:
 
@@ -56,7 +56,7 @@ bun .agents/skills/verify-teak/scripts/api-key.ts revoke   # in cleanup
 bun .agents/skills/verify-teak/scripts/api-key.ts session  # a 15-minute AuthKit session token, for session-only /v1 calls
 ```
 
-The backend serves `/v1/...` and `/mcp` at `urls.apiOrigin` (the Core Worker's `/api`); run the CLI from this checkout ([API, CLI and MCP](features/backend.md)). Never copy a key off the screen.
+The backend serves `/v1/...` and `/mcp` at `urls.apiOrigin` (its `/api`); run the CLI from this checkout ([API, CLI and MCP](features/backend.md)). Never copy a key off the screen.
 
 **Data:** mark everything a run creates with `verify-<run-id>` (e.g. `verify-20261018-0427`) so cleanup finds exactly this run's data. Change seeded cards only through a recipe that restores them.
 

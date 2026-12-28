@@ -1,9 +1,9 @@
 #!/usr/bin/env bun
 
-// Deploys a self-hosted Core Worker from apps/core-worker/self-host/wrangler.jsonc
+// Deploys a self-hosted backend from apps/backend/self-host/wrangler.jsonc
 // with the deployment's own values from self-host/.env, so a self-hoster
 // never edits a committed config. Run it as `bun run deploy:self-host` from
-// apps/core-worker; arguments after `--` go to `wrangler deploy` (for
+// apps/backend; arguments after `--` go to `wrangler deploy` (for
 // example `-- --dry-run --outdir /tmp/out`), except `--with-secrets`, which
 // uploads self-host/.env.secrets with the deploy.
 
@@ -12,7 +12,7 @@ import { Console, Effect, FileSystem, Result } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { runScript, ScriptFailure } from "../lib/runtime.ts";
 
-const WORKER_DIR = join(import.meta.dir, "../../apps/core-worker");
+const WORKER_DIR = join(import.meta.dir, "../../apps/backend");
 export const SELF_HOST_DIR = join(WORKER_DIR, "self-host");
 export const SELF_HOST_CONFIG = "self-host/wrangler.jsonc";
 // Wrangler writes the IDs of resources it provisions back into the config it
@@ -201,7 +201,7 @@ const main = Effect.fn("selfHostDeploy")(function* (argv: string[]) {
   const fs = yield* FileSystem.FileSystem;
   if (!(yield* fs.exists(VARS_FILE))) {
     return yield* failWith(
-      "Missing apps/core-worker/self-host/.env. Copy self-host/example.env to self-host/.env and fill it in."
+      "Missing apps/backend/self-host/.env. Copy self-host/example.env to self-host/.env and fill it in."
     );
   }
   const vars = yield* fs.readFileString(VARS_FILE);
@@ -215,7 +215,7 @@ const main = Effect.fn("selfHostDeploy")(function* (argv: string[]) {
   const hasSecretsFile = yield* fs.exists(SECRETS_FILE);
   if (withSecrets && !hasSecretsFile) {
     return yield* failWith(
-      `${WITH_SECRETS_FLAG} needs apps/core-worker/self-host/.env.secrets.`
+      `${WITH_SECRETS_FLAG} needs apps/backend/self-host/.env.secrets.`
     );
   }
   if (!withSecrets && hasSecretsFile) {

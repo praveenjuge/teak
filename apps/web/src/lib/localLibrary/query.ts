@@ -25,7 +25,7 @@ export type LocalLibraryQuery = LibraryQuery & { gridPreview?: boolean };
 const GRID_EXCERPT_LENGTH = 1200;
 
 // Fields a grid tile never shows, which the server leaves out of grid pages
-// too (`gridPreviewOf` in the Core Worker's cardLibrary.ts). The open card
+// too (`gridPreviewOf` in the backend's cardLibrary.ts). The open card
 // reads the whole card.
 const LEFT_OUT = [
   "aiTranscript",

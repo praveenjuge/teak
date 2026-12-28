@@ -5,6 +5,7 @@
   "workspaces": [
     "apps/*",
     "packages/*",
+    "e2e",
     "scripts"
   ],
   "scripts": {

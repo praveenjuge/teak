@@ -31,7 +31,7 @@ import { ApiError } from "./schemas/meta";
 /**
  * A key, OAuth token or Teak app session, sent as `Authorization: Bearer`.
  * Every operation but the four that take no credential (or WorkOS Connect's
- * own) needs it; the Core Worker checks it and answers a refusal itself.
+ * own) needs it; the backend checks it and answers a refusal itself.
  */
 export class V1Auth extends HttpApiMiddleware.Service<V1Auth>()(
   "@teak/api/V1Auth",

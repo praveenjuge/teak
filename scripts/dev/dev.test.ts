@@ -162,7 +162,7 @@ describe("statusReport", () => {
     ports,
     startedAt: "2026-10-25T00:00:00.000Z",
     urls: {
-      apiOrigin: `http://localhost:${ports.coreWorker}/api`,
+      apiOrigin: `http://localhost:${ports.backendWorker}/api`,
       appOrigin: `http://localhost:${ports.web}`,
       emulatorOrigin: `http://localhost:${ports.emulator}`,
     },

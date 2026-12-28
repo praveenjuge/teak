@@ -291,7 +291,7 @@ it.live("sends a vault the server opened for another owner to sign-in", () =>
 );
 
 // Opening a linked owner's vault, and bootstrapping a new one once, are
-// end-to-end specs (packages/tests: every web spec, and sign-in-entry's
+// end-to-end specs (e2e: every web spec, and sign-in-entry's
 // "a new person's first visit makes their vault, once").
 
 test.each([

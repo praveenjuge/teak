@@ -5,7 +5,7 @@ import { openapi } from "blume/reference";
 import { ORGANIZATION_LOGO, ORGANIZATION_SAME_AS } from "./lib/organization";
 import { legacyReferenceRedirects } from "./lib/referenceRedirects";
 
-// The checkout's local Core Worker, whose `/api`, `/mcp` and
+// The checkout's local backend, whose `/api`, `/mcp` and
 // `/.well-known` paths answer as teakvault.com's do; `bun run dev` names its
 // API in TEAK_DEV_API_URL.
 const devApi = resolveTeakDevApiUrl(process.env);
@@ -167,7 +167,7 @@ export default defineConfig({
     },
     sitemap: true,
     // public/robots.txt replaces Blume's allow-all file: it also keeps
-    // crawlers off the Core Worker's signed-in API and MCP routes, which the
+    // crawlers off the backend's signed-in API and MCP routes, which the
     // addresses Google reads out of Blume's page data (the playground's
     // `/v1/...` path templates and this file's `./public/fonts/...` paths).
     robots: false,

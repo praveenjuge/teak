@@ -1,0 +1,277 @@
+import { flag, json, systemFields, whole } from "../schema/columns";
+import {
+  index,
+  integer,
+  real,
+  sqliteTable,
+  text,
+  uniqueIndex,
+} from "../schema/table";
+
+// D1 `teak-global`: tables a request reads before it knows whose vault to
+// open, or that a job sweeps across users. Document IDs are opaque text
+// keys. `src/backend/documents/tables.ts` says where each table lives and why.
+
+/** `users`: a Teak user ID and the WorkOS identity behind it. */
+export const users = sqliteTable(
+  "users",
+  {
+    ...systemFields(),
+    teakUserId: text("teak_user_id").notNull(),
+    identityOrigin: text("identity_origin"),
+    email: text("email").notNull(),
+    emailVerified: flag("email_verified").notNull(),
+    workosUserId: text("workos_user_id"),
+    workosDeletedAt: whole("workos_deleted_at"),
+    name: text("name"),
+    deletionStartedAt: whole("deletion_started_at"),
+    deletedAt: whole("deleted_at"),
+  },
+  (t) => [
+    index("users_teak_user_id").on(t.teakUserId),
+    index("users_workos_user_id").on(t.workosUserId),
+    index("users_email").on(t.email),
+  ]
+);
+
+/** `workosConsents`: OAuth clients a user let in, through Connect. */
+export const workosConsents = sqliteTable(
+  "workos_consents",
+  {
+    ...systemFields(),
+    consentId: text("consent_id").notNull(),
+    userId: text("user_id").notNull(),
+    workosUserId: text("workos_user_id").notNull(),
+    clientId: text("client_id").notNull(),
+    firstSeenAt: whole("first_seen_at").notNull(),
+    lastSeenAt: whole("last_seen_at").notNull(),
+    revokedAt: whole("revoked_at"),
+    disconnectCompletedAt: whole("disconnect_completed_at"),
+  },
+  (t) => [
+    index("workos_consents_consent_id").on(t.consentId),
+    index("workos_consents_workos_user_client_disconnected").on(
+      t.workosUserId,
+      t.clientId,
+      t.disconnectCompletedAt
+    ),
+    index("workos_consents_user_first_seen").on(t.userId, t.firstSeenAt),
+  ]
+);
+
+/** `apiIdempotencyKeys`: replayable responses for `Idempotency-Key`. */
+export const apiIdempotencyKeys = sqliteTable(
+  "api_idempotency_keys",
+  {
+    id: text("id").primaryKey(),
+    creationTime: real("creation_time").notNull(),
+    userId: text("user_id").notNull(),
+    keyHash: text("key_hash").notNull(),
+    method: text("method").notNull(),
+    path: text("path").notNull(),
+    requestHash: text("request_hash").notNull(),
+    state: text("state", { enum: ["pending", "completed"] }).notNull(),
+    leaseToken: text("lease_token"),
+    responseStatus: integer("response_status").notNull(),
+    responseBody: text("response_body", { mode: "json" }).notNull(),
+    expiresAt: integer("expires_at").notNull(),
+    createdAt: integer("created_at").notNull(),
+    updatedAt: integer("updated_at").notNull(),
+  },
+  (table) => [
+    uniqueIndex("api_idempotency_keys_user_key_hash").on(
+      table.userId,
+      table.keyHash
+    ),
+    index("api_idempotency_keys_expires_at").on(table.expiresAt),
+  ]
+);
+
+export const accountDeletionStates = sqliteTable(
+  "account_deletion_states",
+  {
+    ...systemFields(),
+    userId: text("user_id").notNull(),
+    startedAt: whole("started_at").notNull(),
+    initiationProvider: text("initiation_provider"),
+    workosUserId: text("workos_user_id"),
+    stage: whole("stage"),
+    localConsentCursor: text("local_consent_cursor"),
+    writerTable: text("writer_table"),
+    writerCursor: text("writer_cursor"),
+    writersPrepared: flag("writers_prepared"),
+    storageProgress: json("storage_progress"),
+    workflowId: text("workflow_id"),
+    generation: whole("generation"),
+    nextAttemptAt: whole("next_attempt_at"),
+    failureCode: text("failure_code"),
+  },
+  (t) => [
+    index("account_deletion_states_user").on(t.userId),
+    index("account_deletion_states_next_attempt").on(t.nextAttemptAt),
+  ]
+);
+
+/**
+ * `accountStorageObjects`: R2 objects an account owns outside its
+ * cards. The Worker asks who owns a key, so it is looked up by key.
+ */
+export const accountStorageObjects = sqliteTable(
+  "account_storage_objects",
+  {
+    ...systemFields(),
+    userId: text("user_id").notNull(),
+    key: text("key").notNull(),
+    exportJobId: text("export_job_id"),
+  },
+  (t) => [
+    index("account_storage_objects_user_key").on(t.userId, t.key),
+    index("account_storage_objects_key").on(t.key),
+  ]
+);
+
+export const inboundEmailSettings = sqliteTable(
+  "inbound_email_settings",
+  {
+    ...systemFields(),
+    userId: text("user_id").notNull(),
+    enabled: flag("enabled").notNull(),
+    createdAt: whole("created_at").notNull(),
+    updatedAt: whole("updated_at").notNull(),
+    lastReceivedAt: whole("last_received_at"),
+  },
+  (t) => [index("inbound_email_settings_user").on(t.userId)]
+);
+
+// Billing: Polar's customers, subscriptions and products. Rows have no
+// `creationTime`, and their IDs are Polar's own. A field
+// Polar sends as optional and nullable is JSON, which keeps the two apart.
+
+/** Polar `customers`: a Teak user's Polar customer. */
+export const billingCustomers = sqliteTable(
+  "billing_customers",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id").notNull(),
+    metadata: json("metadata"),
+  },
+  (t) => [index("billing_customers_user").on(t.userId)]
+);
+
+/** Polar `subscriptions`. */
+export const billingSubscriptions = sqliteTable(
+  "billing_subscriptions",
+  {
+    id: text("id").primaryKey(),
+    customerId: text("customer_id").notNull(),
+    createdAt: text("created_at").notNull(),
+    modifiedAt: text("modified_at"),
+    amount: real("amount"),
+    currency: text("currency"),
+    recurringInterval: text("recurring_interval"),
+    status: text("status").notNull(),
+    currentPeriodStart: text("current_period_start").notNull(),
+    currentPeriodEnd: text("current_period_end"),
+    cancelAtPeriodEnd: flag("cancel_at_period_end").notNull(),
+    startedAt: text("started_at"),
+    endedAt: text("ended_at"),
+    productId: text("product_id").notNull(),
+    priceId: text("price_id"),
+    checkoutId: text("checkout_id"),
+    metadata: json("metadata").notNull(),
+    customerCancellationReason: json("customer_cancellation_reason"),
+    customerCancellationComment: json("customer_cancellation_comment"),
+    discountId: json("discount_id"),
+    canceledAt: json("canceled_at"),
+    endsAt: json("ends_at"),
+    recurringIntervalCount: whole("recurring_interval_count"),
+    trialStart: json("trial_start"),
+    trialEnd: json("trial_end"),
+    seats: json("seats"),
+    customFieldData: json("custom_field_data"),
+  },
+  (t) => [
+    index("billing_subscriptions_customer").on(t.customerId),
+    index("billing_subscriptions_customer_status").on(t.customerId, t.status),
+    index("billing_subscriptions_customer_ended").on(t.customerId, t.endedAt),
+  ]
+);
+
+/**
+ * Polar `products`: Polar's catalog, not anyone's data. Filled
+ * from Polar by the billing port (phase 12).
+ */
+export const billingProducts = sqliteTable(
+  "billing_products",
+  {
+    id: text("id").primaryKey(),
+    createdAt: text("created_at").notNull(),
+    modifiedAt: text("modified_at"),
+    name: text("name").notNull(),
+    description: text("description"),
+    recurringInterval: json("recurring_interval"),
+    isRecurring: flag("is_recurring").notNull(),
+    isArchived: flag("is_archived").notNull(),
+    organizationId: text("organization_id").notNull(),
+    metadata: json("metadata"),
+    prices: json("prices").notNull(),
+    benefits: json("benefits"),
+    medias: json("medias").notNull(),
+    trialInterval: json("trial_interval"),
+    trialIntervalCount: json("trial_interval_count"),
+    recurringIntervalCount: json("recurring_interval_count"),
+  },
+  (t) => [index("billing_products_archived").on(t.isArchived)]
+);
+
+/**
+ * Teak's API keys (src/global/apiKeys.ts): each key's hash, never the key.
+ */
+export const apiKeys = sqliteTable(
+  "api_keys",
+  {
+    ...systemFields(),
+    hash: text("hash").notNull(),
+    lookupPrefix: text("lookup_prefix").notNull(),
+    keyPrefix: text("key_prefix").notNull(),
+    type: text("type").notNull(),
+    env: text("env").notNull(),
+    ownerId: text("owner_id").notNull(),
+    name: text("name").notNull(),
+    scopes: json<string[]>("scopes").notNull(),
+    tags: json<string[]>("tags").notNull(),
+    status: text("status").notNull(),
+    metadata: json("metadata"),
+    remaining: whole("remaining"),
+    expiresAt: whole("expires_at"),
+    gracePeriodEnd: whole("grace_period_end"),
+    rotatedFromId: text("rotated_from_id"),
+    lastUsedAt: whole("last_used_at"),
+    revokedAt: whole("revoked_at"),
+  },
+  (t) => [
+    index("api_keys_lookup_prefix").on(t.lookupPrefix),
+    index("api_keys_owner_status").on(t.ownerId, t.status),
+    index("api_keys_owner_env_status").on(t.ownerId, t.env, t.status),
+    index("api_keys_hash").on(t.hash),
+  ]
+);
+
+/**
+ * One round of the accounts' own periodic work (src/backend/background/sweeps.ts):
+ * which tasks were due, how many accounts it has reached (`enqueued`), and
+ * how many of those succeeded. The backend's own: never copied.
+ */
+export const sweepRuns = sqliteTable(
+  "sweep_runs",
+  {
+    id: text("id").primaryKey(),
+    tasks: text("tasks", { mode: "json" }).$type<string[]>().notNull(),
+    startedAt: whole("started_at").notNull(),
+    enqueued: whole("enqueued").notNull(),
+    done: whole("done").notNull(),
+    failed: whole("failed").notNull(),
+    finishedAt: whole("finished_at"),
+  },
+  (table) => [index("sweep_runs_started").on(table.startedAt)]
+);

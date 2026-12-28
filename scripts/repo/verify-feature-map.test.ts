@@ -11,7 +11,7 @@ import {
   DEV_SEED_PACKS,
   findSeedPack,
   unknownPackMessage,
-} from "../../apps/core-worker/src/backend/devSeed/packs";
+} from "../../apps/backend/src/backend/devSeed/packs";
 
 const ROOT = join(import.meta.dir, "../..");
 const SKILL = join(ROOT, ".agents/skills/verify-teak");
@@ -80,7 +80,7 @@ const seedPacks = (markdown: string): string[] => [
 const repoPaths = (markdown: string): string[] =>
   [
     ...markdown.matchAll(
-      /`((?:apps|packages|scripts|plugins|\.agents|\.github)\/[^`\s]+)`/g
+      /`((?:apps|packages|e2e|scripts|plugins|\.agents|\.github)\/[^`\s]+)`/g
     ),
   ]
     .map((match) => (match[1] ?? "").replace(/:\d+(?:-\d+)?$/, ""))
@@ -213,7 +213,7 @@ describe("verify-teak feature map", () => {
       }
       const [, runner, specs, workspace] = match;
       const e2e = runner === "bunx e2e run";
-      expect(workspace).toBe(e2e ? "packages/tests" : "apps/core-worker");
+      expect(workspace).toBe(e2e ? "e2e" : "apps/backend");
       for (const spec of specs.split(" ")) {
         expect(spec).toMatch(
           e2e ? /^src\/[\w/-]+\.e2e\.ts$/ : /^src\/[\w/-]+\.test\.ts$/

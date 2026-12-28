@@ -16,7 +16,7 @@ configuration") and `apps/docs/content/docs/(open-source)/self-hosting.mdx`.
 | Owner | Values | Examples |
 | --- | --- | --- |
 | Workers Builds (`teak-frontend`, which builds the docs site too) | Web app and docs build values | `VITE_PUBLIC_*`, `POSTHOG_CLI_*` |
-| Wrangler / Cloudflare | Worker vars, secrets, bindings (the Core Worker, `teak-frontend`) | `FILES_SIGNING_SECRET`, `BUCKET` |
+| Wrangler / Cloudflare | Worker vars, secrets, bindings (the backend, `teak-frontend`) | `FILES_SIGNING_SECRET`, `BUCKET` |
 | GitHub variables | Non-secret CI values | release SHAs, origins |
 | GitHub environment secrets | CI credentials | store and registry tokens |
 | Target dotenv file | Local-only values | `apps/web/.env.local` |
@@ -24,11 +24,10 @@ configuration") and `apps/docs/content/docs/(open-source)/self-hosting.mdx`.
 One credential, one writer: a value in several providers names its sync
 direction in its `build-values.ts` note.
 
-### Core Worker
+### Backend
 
-`apps/core-worker/wrangler.jsonc`, deployed by Workers Builds from `main`
-(D1 migrations first). It holds the backend too since Dec 6, 2026, when the
-teak-api Worker merged into it. Vars:
+`apps/backend/wrangler.jsonc`, deployed by Workers Builds from `main`
+(D1 migrations first). The teak-api Worker merged into it on Dec 6, 2026. Vars:
 `FILES_BASE`, `WORKOS_CLIENT_ID`, `WORKOS_AUTHKIT_DOMAIN` (without it every
 Connect token gets a 500), `POSTHOG_PROJECT_TOKEN` and the app minimums.
 Secrets, put with the owner's OK (`secrets.required` lists them):
@@ -48,7 +47,7 @@ stay unset; the defaults are production's.
 
 Manage them with `cf workers secrets update|delete|list <NAME> --worker teak-backend`
 (`delete` needs `--force`; `list` shows names only), or
-`bunx wrangler secret put <NAME>` in `apps/core-worker`.
+`bunx wrangler secret put <NAME>` in `apps/backend`.
 
 Vault backups go to the private R2 bucket `teak-vault-backups`
 (`VAULT_BACKUPS`, 30-day expiry); never give it a public domain or r2.dev
@@ -73,7 +72,7 @@ The old Convex deployment only tells builds before 1.0.98 to update; leave it un
 - `api.teakvault.com/.well-known/agent-skills/index.json` is a Cloudflare 308
   redirect to `teakvault.com/.well-known/agent-skills/index.json`
   (`apps/docs/scripts/generate-skills.ts`). `ai-agents.mdx` lists both and
-  `packages/tests/src/docs/extra-prod-surfaces.e2e.ts` probes both; keep the
+  `e2e/src/docs/extra-prod-surfaces.e2e.ts` probes both; keep the
   rule when changing the zone's redirects.
 
 ### Cloud credentials and OIDC
@@ -97,7 +96,7 @@ The old Convex deployment only tells builds before 1.0.98 to update; leave it un
 
 ### Development resources
 
-The local stack's Core Worker runs in workerd with local R2; with the
+The local stack's backend runs in workerd with local R2; with the
 developer's own `wrangler login` it uses Teak's development Workers AI,
 Browser Rendering, Vectorize index `teak-dev-cards-0` and AI Gateway
 `teak-files-development` as remote bindings, otherwise fakes
@@ -106,14 +105,14 @@ Browser Rendering, Vectorize index `teak-dev-cards-0` and AI Gateway
 
 - Never copy production credentials into development.
 
-## Core Worker
+## Backend
 
-Teak's own deployments of `apps/core-worker`. How it is built is "Core Worker (`apps/core-worker`)" in `apps/docs/content/docs/(open-source)/workspaces.mdx`; self-hosting it is "Core Worker" in `apps/docs/content/docs/(open-source)/self-hosting.mdx`; the rules for changing it are the `teak-core-worker` skill.
+Teak's own deployments of `apps/backend`. How it is built is "Backend (`apps/backend`)" in `apps/docs/content/docs/(open-source)/workspaces.mdx`; self-hosting it is "Backend" in `apps/docs/content/docs/(open-source)/self-hosting.mdx`; the rules for changing it are the `teak-backend` skill.
 
 | Worker | Config | Notes |
 | --- | --- | --- |
-| `teak-backend` (production) | `apps/core-worker/wrangler.jsonc` | Serves `files.teakvault.com` from `teak-files-prod`, and `teakvault.com/api` and `/mcp`. Container apps keep their `teak-files-proxy-*` names; renaming would create new apps. |
-| self-hosted | `apps/core-worker/self-host/wrangler.jsonc` | `bun run deploy:self-host` deploys an ignored copy, `self-host/wrangler.deploy.jsonc`, because Wrangler writes resource IDs back into the config it deployed. |
+| `teak-backend` (production) | `apps/backend/wrangler.jsonc` | Serves `files.teakvault.com` from `teak-files-prod`, and `teakvault.com/api` and `/mcp`. Container apps keep their `teak-files-proxy-*` names; renaming would create new apps. |
+| self-hosted | `apps/backend/self-host/wrangler.jsonc` | `bun run deploy:self-host` deploys an ignored copy, `self-host/wrangler.deploy.jsonc`, because Wrangler writes resource IDs back into the config it deployed. |
 
 The Worker needs Workers Paid: `cpu_ms` 5 minutes and `subrequests` 20,000 let a 10,000-file export run in one request. A named AI gateway must exist before a deploy that names it.
 
@@ -121,7 +120,7 @@ The Worker needs Workers Paid: `cpu_ms` 5 minutes and `subrequests` 20,000 let a
 
 Workers Builds deploys `teak-backend` from `main` with `bun run deploy` (D1 migrations to `teak-global`, then `wrangler deploy`). D1 migrations aren't rolled back, so a rolled-back Worker runs against a database a newer one migrated. The renderer image rolls out after the Worker, so media ops answer `RENDERER_UNAVAILABLE` (and retry) until a renderer is up.
 
-From `apps/core-worker`:
+From `apps/backend`:
 
 ```bash
 bunx wrangler deploy --dry-run --outdir /tmp/out   # bundle size; builds the renderer
@@ -145,11 +144,11 @@ Each config lists its secrets under `secrets.required`: a deploy fails while one
 - `AI_PAUSED=true` pauses every AI step and search's relevance ranking; `LINK_FETCH_PAUSED=true` stops link page fetches. Set with `bunx wrangler secret put <NAME>`; delete the secret to resume. No deploy needed.
 - `POSTHOG_PROJECT_TOKEN` is a plain var in production's `wrangler.jsonc`.
 
-`apps/core-worker/.dev.vars` (ignored) holds per-developer `wrangler dev` overrides.
+`apps/backend/.dev.vars` (ignored) holds per-developer `wrangler dev` overrides.
 
 ### Zone and bucket settings
 
-- **WAF.** `apps/core-worker/waf/rules.ts` holds the zone's custom rules: oversized `/api` and `/mcp` bodies get 403, and so do scanner paths (dotfiles other than `/.well-known/`, `.php`, `/wp-`) on `/api`, `/mcp` and `files.teakvault.com`. `bun run waf` (`scripts/cloudflare/cloudflare-waf.ts`) shows the diff, `--check` exits 1 on drift, `--apply` applies; it only touches rules whose `ref` starts with `teak-api-`. Needs `CLOUDFLARE_API_TOKEN` with Zone: Read and Zone WAF: Edit (Zone WAF: Read for a dry run or `--check`).
+- **WAF.** `apps/backend/waf/rules.ts` holds the zone's custom rules: oversized `/api` and `/mcp` bodies get 403, and so do scanner paths (dotfiles other than `/.well-known/`, `.php`, `/wp-`) on `/api`, `/mcp` and `files.teakvault.com`. `bun run waf` (`scripts/cloudflare/cloudflare-waf.ts`) shows the diff, `--check` exits 1 on drift, `--apply` applies; it only touches rules whose `ref` starts with `teak-api-`. Needs `CLOUDFLARE_API_TOKEN` with Zone: Read and Zone WAF: Edit (Zone WAF: Read for a dry run or `--check`).
 - **R2 lifecycle and events.** `scripts/cloudflare/cloudflare-r2-lifecycle.ts` holds the bucket's lifecycle rules (exports expire after 8 days, a day after the backend deletes them) and event notifications (`users/` and `dev/users/` to `teak-r2-events`). `bun run r2:lifecycle` shows the diff, `--check` exits 1 on drift, `--apply` applies; it only touches rules starting with `teak-` (the hand-made `expire-exports` and `expire-dev-exports` can go once those exist). Needs `CLOUDFLARE_API_TOKEN` with Workers R2 Storage: Edit and Queues: Read (R2 Read for a dry run or `--check`); queues must exist before `--apply`.
 - **AI usage**: requests, tokens and cost are in the AI Gateway's analytics (gateway `AI_GATEWAY_ID`); per-user cost is PostHog `$ai_generation`. The Analytics Engine dataset `teak_ai_usage` stopped getting rows on 2026-12-09 (Analytics Engine keeps three months).
 
@@ -169,13 +168,13 @@ The backend needs `FILES_BASE` and `FILES_SIGNING_SECRET` for ops. For imports, 
 
 ## Vault backups and restores
 
-Each account's data lives in its vault, one SQLite Durable Object on the Core
-Worker (`apps/core-worker/src/backend/vault/userVault.ts`). Two ways get one account's vault
+Each account's data lives in its vault, one SQLite Durable Object on the
+backend (`apps/backend/src/backend/vault/userVault.ts`). Two ways get one account's vault
 back:
 
 - **Point-in-time recovery (PITR)**: any second in the last 30 days, always on.
 - **Nightly backup**: at 01:00 UTC the sweep runs `backupVault` in every vault
-  with a card (`apps/core-worker/src/backend/vault/backup.ts`), writing gzipped NDJSON
+  with a card (`apps/backend/src/backend/vault/backup.ts`), writing gzipped NDJSON
   to the private R2 bucket `teak-vault-backups` at
   `vaults/<teakUserId>/<time>-<random>.ndjson.gz`. A lifecycle rule deletes
   each after 30 days; account deletion deletes the account's backups. A failed
@@ -187,7 +186,7 @@ rebuilt from the vault's embedding ledger.
 
 ### Check that the nightly backup runs
 
-Run these from `apps/core-worker` with Wrangler's login, or with `cf`.
+Run these from `apps/backend` with Wrangler's login, or with `cf`.
 
 1. The newest `backupVault` run has `finished_at` set and `failed` at 0:
 
@@ -217,7 +216,7 @@ A restore replaces the account's whole vault. Only restore with Praveen's OK,
 and tell him what you will restore to.
 
 1. Put an admin token (a random value in a file outside the repository) on
-   the Core Worker:
+   the backend:
 
    ```bash
    cf workers secrets update TEAK_API_ADMIN_TOKEN --worker teak-backend --type secret_text --text "$(cat <file>)"
@@ -290,5 +289,5 @@ locally (an all-zero `bookmark`, a no-op `restore`). To run the nightly
 sweep, send a 01:00 UTC tick:
 
 ```bash
-curl -sS -X POST "http://127.0.0.1:<Core Worker port>/cdn-cgi/local/explorer/api/local/scheduled?worker=teak-backend-local" -H "Content-Type: application/json" --data '{"cron":"*/15 * * * *","scheduled_time":1796605205000}'
+curl -sS -X POST "http://127.0.0.1:<backend port>/cdn-cgi/local/explorer/api/local/scheduled?worker=teak-backend-local" -H "Content-Type: application/json" --data '{"cron":"*/15 * * * *","scheduled_time":1796605205000}'
 ```

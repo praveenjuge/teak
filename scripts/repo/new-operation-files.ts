@@ -25,7 +25,7 @@ interface AreaFiles {
   readonly writes: readonly [file: string, table: string];
 }
 
-const BACKEND = "apps/core-worker/src/backend";
+const BACKEND = "apps/backend/src/backend";
 const API = "packages/api/src";
 const SDK = "packages/sdk/src";
 

@@ -1,7 +1,7 @@
 /**
  * The Effect DevTools relay `bun run dev` runs (TEAK_DEVTOOLS=0 turns it
  * off). The web app and the dev scripts stream their spans to it over a
- * WebSocket, and the Core Worker posts each run's spans to `/spans`
+ * WebSocket, and the backend posts each run's spans to `/spans`
  * (`@teak/api/devtools`). It forwards them to the Effect DevTools panel (the
  * Effect VS Code extension, ws://localhost:34437) while the panel is open,
  * and drops them otherwise, so a dev session without the panel keeps

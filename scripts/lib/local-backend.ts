@@ -4,7 +4,7 @@ import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
 /**
  * The local stacks' token for the backend's `/internal` routes (the dev
  * seeds). A local value only: the deployed Worker has none unless one is
- * put. Kept apart from `dev/local-stack/coreWorker.ts` so E2E specs, which
+ * put. Kept apart from `dev/local-stack/backendWorker.ts` so E2E specs, which
  * load under Node, can read it.
  */
 export const LOCAL_ADMIN_TOKEN = "teak-local-admin-token-0001";

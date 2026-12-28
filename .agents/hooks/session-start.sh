@@ -56,7 +56,7 @@ if [[ "${CLAUDE_CODE_REMOTE:-}" == "true" ]]; then
   if ((${#stray[@]} > 0)); then
     printf 'Warning: this cloud environment exports %s. They override the values bun run dev and the E2E suite set; remove them from the environment settings (bun run dev needs no secrets) or unset them for the command. See "Cloud sessions in detail" in apps/docs/content/docs/(open-source)/development.mdx.\n' "${stray[*]}"
   fi
-  # The image ships Docker without running it; the Core Worker's Containers
+  # The image ships Docker without running it; the backend's Containers
   # need it (development.mdx, "Cloud sessions in detail"). Processes aren't cached with the
   # setup script's snapshot, so start it each session. It never fails the
   # session and says on stdout when Docker didn't start.

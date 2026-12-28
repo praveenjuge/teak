@@ -241,18 +241,18 @@ export const checkTargetReadiness = Effect.fn("checkTargetReadiness")(
       };
     }
     if (target === "core") {
-      if (!(yield* exists("apps/core-worker/wrangler.jsonc"))) {
+      if (!(yield* exists("apps/backend/wrangler.jsonc"))) {
         return {
-          detail: "core worker wrangler.jsonc is missing",
+          detail: "backend wrangler.jsonc is missing",
           id,
           ok: false,
-          remediation: ["Restore apps/core-worker/wrangler.jsonc"],
+          remediation: ["Restore apps/backend/wrangler.jsonc"],
           severity: "error",
         };
       }
       return {
         detail:
-          "core worker config is present (bun run dev runs it on the local stack)",
+          "backend config is present (bun run dev runs it on the local stack)",
         id,
         ok: true,
         severity: "error",

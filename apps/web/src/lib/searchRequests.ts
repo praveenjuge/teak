@@ -20,7 +20,7 @@ const SEARCH_RESULTS = {
 
 /**
  * How long a search that found no words waits for its meaning matches before
- * it shows the empty state: the action gives up on the Core Worker after 5 s
+ * it shows the empty state: the action gives up on the backend after 5 s
  * (`GRID_SEMANTIC_TIMEOUT_MS`), so this only caps an action that never
  * answers. A cold meaning search takes about 2 s; giving up at 1.5 s showed
  * "Nothing found" before its matches landed.

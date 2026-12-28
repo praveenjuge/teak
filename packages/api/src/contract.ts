@@ -1,7 +1,7 @@
 /**
  * The public API's operations (method and path) and the values its inputs
  * take, in one place. The backend, the OpenAPI document, the MCP server, the
- * SDK, the CLI and the Core Worker read them from here. Who may call an
+ * SDK, the CLI and the backend read them from here. Who may call an
  * operation, its JSON body and its answer are declared beside it in Effect
  * Schema (`./openapi/<area>.ts`, `./bodies.ts`); `v1Security` and
  * `v1ReadsBody` in `./httpApi.ts` read them.

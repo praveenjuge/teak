@@ -12,8 +12,8 @@ import deployments from "../deployments.json" with { type: "json" };
 import { runCommand } from "./proc.ts";
 
 export interface WorktreePorts {
-  coreWorker: number;
-  coreWorkerInspector: number;
+  backendWorker: number;
+  backendWorkerInspector: number;
   docs: number;
   emulator: number;
   emulatorUpstream: number;
@@ -43,8 +43,8 @@ export const stackPorts = (ports: WorktreePorts): number[] => [
   ports.extension,
   ports.emulator,
   ports.emulatorUpstream,
-  ports.coreWorker,
-  ports.coreWorkerInspector,
+  ports.backendWorker,
+  ports.backendWorkerInspector,
 ];
 
 // Slots that would reuse a main checkout port, a port macOS keeps open for
@@ -90,8 +90,8 @@ export const slotPorts = (slot: number): WorktreePorts => {
     extension: web + 2,
     emulator: web + 20,
     emulatorUpstream: web + 21,
-    coreWorker: web + 22,
-    coreWorkerInspector: web + 23,
+    backendWorker: web + 22,
+    backendWorkerInspector: web + 23,
     siteUrl: `http://localhost:${web}`,
   };
 };

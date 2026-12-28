@@ -3,7 +3,7 @@ export const SUPPORTED_TARGETS = [
   "docs",
   "cli",
   "extension",
-  "core-worker",
+  "backend",
 ] as const;
 
 export type SupportedTarget = (typeof SUPPORTED_TARGETS)[number];
@@ -18,7 +18,7 @@ export const TARGET_DOTENV_FILES: Record<SupportedTarget, string[]> = {
   docs: [],
   cli: [],
   extension: ["apps/extension/.env.local"],
-  "core-worker": ["apps/core-worker/.dev.vars"],
+  backend: ["apps/backend/.dev.vars"],
 };
 
 export const isSupportedTarget = (value: string): value is SupportedTarget =>

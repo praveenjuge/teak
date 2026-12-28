@@ -121,7 +121,7 @@ describe("files", () => {
     expect(counted("apps/web/src/a.tsx")).toBe(true);
     expect(counted("apps/web/src/a.test.ts")).toBe(false);
     expect(counted("apps/web/src/__tests__/a.ts")).toBe(false);
-    expect(counted("packages/tests/src/web/a.e2e.ts")).toBe(false);
+    expect(counted("e2e/src/web/a.e2e.ts")).toBe(false);
     expect(counted("apps/web/env.d.ts")).toBe(false);
     expect(counted("apps/web/src/_generated/a.ts")).toBe(false);
     expect(counted("apps/web/a.css")).toBe(false);

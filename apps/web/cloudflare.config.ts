@@ -3,7 +3,7 @@ import { SITE_STATIC_PATHS } from "./src/server/site/staticPaths.ts";
 
 // teakvault.com: the web app at /app and the site (apps/docs, copied into the
 // static assets by `bun run build`) everywhere else, plus the old
-// app.teakvault.com (src/lib/legacyHost.ts). The Core Worker's routes
+// app.teakvault.com (src/lib/legacyHost.ts). The backend's routes
 // (/api, /mcp, two /.well-known files) run before this Worker's custom
 // domain. Workers Builds builds it from main (`bun run build`, which builds
 // the site, then runs Vite with the Cloudflare plugin) and deploys the Build
@@ -11,14 +11,14 @@ import { SITE_STATIC_PATHS } from "./src/server/site/staticPaths.ts";
 // --force`: this file is the source of truth, and without --force any
 // dashboard difference, even a renamed binding, aborts the unattended deploy).
 //
-// The mode picks the Core Worker that `BACKEND` binds to:
+// The mode picks the backend that `BACKEND` binds to:
 // - `production` (`vite build`): the deployed `teak-backend`.
 // - `development` (`vite dev`, and the E2E stack's `vite build --mode
-//   development`): the local stack's Core Worker, `teak-backend-local`, found in
+//   development`): the local stack's backend, `teak-backend-local`, found in
 //   this checkout's dev registry (CLOUDFLARE_DEV_REGISTRY_PATH).
 // - `self-host` (`vite build --mode self-host`): `teak-backend`
-//   (apps/core-worker/self-host).
-const CORE_WORKERS: Record<string, string> = {
+//   (apps/backend/self-host).
+const BACKEND_WORKERS: Record<string, string> = {
   development: "teak-backend-local",
   "self-host": "teak-backend",
 };
@@ -89,13 +89,13 @@ export default defineConfig(({ mode }) => ({
       WORKOS_CLIENT_ID: bindings.secret(),
       WORKOS_COOKIE_PASSWORD: bindings.secret(),
       // A page's server render reads the app API (`/v1`) as the visitor over
-      // this binding to the Core Worker, which serves the API's public URL
+      // this binding to the backend, which serves the API's public URL
       // (VITE_PUBLIC_API_URL) without the request leaving Cloudflare.
       // Browsers still call that URL themselves.
       // Its `WebReads` entrypoint takes a page's `/v1` reads straight to the
       // backend, without the public edge's per-request work.
       BACKEND: bindings.worker({
-        worker: CORE_WORKERS[mode ?? ""] ?? "teak-backend",
+        worker: BACKEND_WORKERS[mode ?? ""] ?? "teak-backend",
         exportName: "WebReads",
       }),
       CF_VERSION_METADATA: bindings.versionMetadata(),

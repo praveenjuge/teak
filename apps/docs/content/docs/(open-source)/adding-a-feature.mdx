@@ -22,7 +22,7 @@ bun run new:operation getTagStats GET "/v1/tags/{tag}/stats" --area tags --sdk t
 Add `--body` when it reads JSON, and `--apps` when only Teak's own apps may call it, which leaves out MCP, the SDK and the CLI. It leaves a `TODO` wherever a person has to decide, and `bun run test` fails until each is written. These are the places, in order:
 
 1. The operation in `PUBLIC_API_OPERATIONS` (`packages/api/src/contract.ts`): its `operationId`, method and path. Routes and OpenAPI paths come from it; whether it reads a JSON body and who may call it come from its Schemas (step 3; `security` in its `src/openapi/` entry, `session` for the apps' own).
-2. Its handler in the backend: a read in `V1_READS` (`apps/core-worker/src/backend/reads/v1/reads.ts`), a write in `servesV1Write` (`apps/core-worker/src/backend/writes/v1/serve.ts`), each in its domain's folder (`v1Reads.ts`, `v1Writes.ts`; cards in `cards/v1/`). An operation with neither answers `501`.
+2. Its handler in the backend: a read in `V1_READS` (`apps/backend/src/backend/reads/v1/reads.ts`), a write in `servesV1Write` (`apps/backend/src/backend/writes/v1/serve.ts`), each in its domain's folder (`v1Reads.ts`, `v1Writes.ts`; cards in `cards/v1/`). An operation with neither answers `501`.
 3. What it takes and answers, as Effect Schema in `packages/api`. A JSON body the backend parses with a schema goes in `PUBLIC_API_BODIES` (`src/bodies.ts`); everything else (summary, query parameters, answer, errors) goes in the operation's entry in `src/openapi/`, keyed by `operationId`, with answer schemas in `src/schemas/`. The OpenAPI document, its types and the docs tables are written from these; path parameters come from the path. TypeScript fails until every operation has an entry, and building the document fails when a body is missing or declared twice. Then run `bun run generate` in `packages/api` to refresh the committed `openapi.json`.
 4. The tool in `packages/api/src/mcp/catalog.ts`. `operationTool` works out its name, arguments and call from the operation, so it needs only words; use `tool` to write one by hand where the arguments or the call differ.
 5. The method in `packages/sdk/src/index.ts`, which calls the operation by `operationId`.
@@ -33,12 +33,12 @@ Shared enum values, limits and error codes live in `contract.ts` too (a new erro
 
 ## Data
 
-- Every card write goes through `insertCard` or `patchCard` (`apps/core-worker/src/backend/cards/cardWrites.ts`). They set the derived fields (`urlHost`, `urlKey`, `isHidden`, `aiPending`, in `src/backend/cards/derived.ts`), `savedAt` and `shuffleKey`, and run the change hook (`src/backend/cards/onCardChanged.ts`) that keeps search, tag, folder, link and embedding rows in step; a new field the hook reads goes in its `CARD_CHANGE_FIELDS`.
-- Use the vault for per-user data and D1 for cross-user tables. Describe the field in `apps/core-worker/src/backend/documents/model.ts`; if apps read it, add it to the answer in `packages/api/src/schemas/` too.
+- Every card write goes through `insertCard` or `patchCard` (`apps/backend/src/backend/cards/cardWrites.ts`). They set the derived fields (`urlHost`, `urlKey`, `isHidden`, `aiPending`, in `src/backend/cards/derived.ts`), `savedAt` and `shuffleKey`, and run the change hook (`src/backend/cards/onCardChanged.ts`) that keeps search, tag, folder, link and embedding rows in step; a new field the hook reads goes in its `CARD_CHANGE_FIELDS`.
+- Use the vault for per-user data and D1 for cross-user tables. Describe the field in `apps/backend/src/backend/documents/model.ts`; if apps read it, add it to the answer in `packages/api/src/schemas/` too.
 - A new boolean flag is optional and only ever `true`, never `true | false`, so `false` and missing can't disagree.
 - Stay backward compatible: new arguments are optional, and every client tolerates unknown enum values; native apps update on their own schedule.
 - Account deletion removes every new table, per-card row and R2 key: account deletion (`src/backend/account/deletion.ts`) empties the vault tables it lists and the user's D1 rows, so add a new table there, and card hard delete (`deleteCardForever` in `src/backend/cards/deleteCard.ts`) and `cardStorageObjectKeys` remove a card's rows and objects.
-- Card processing runs in the Core Worker (`apps/core-worker/src/workflows/cardProcessing/run.ts`). Add new steps after the existing ones and never rename one ([Rules every change keeps](/docs/architecture#rules-every-change-keeps)). Every write a step makes passes the run's `guard: { cardId, rev }`, and every vault call is a typed method of `CardProcessingVault` (`apps/core-worker/src/workflows/cardProcessing/vault/rpc.ts`), the `RpcTarget` the vault hands the run (`apps/core-worker/src/workflows/backend.ts`). A step reads the card and marks its stage in one call (`loadAndMark`), and writes that go together are one method, one transaction; `run.test.ts` keeps a budget of calls per card type.
+- Card processing runs in the backend (`apps/backend/src/workflows/cardProcessing/run.ts`). Add new steps after the existing ones and never rename one ([Rules every change keeps](/docs/architecture#rules-every-change-keeps)). Every write a step makes passes the run's `guard: { cardId, rev }`, and every vault call is a typed method of `CardProcessingVault` (`apps/backend/src/workflows/cardProcessing/vault/rpc.ts`), the `RpcTarget` the vault hands the run (`apps/backend/src/workflows/backend.ts`). A step reads the card and marks its stage in one call (`loadAndMark`), and writes that go together are one method, one transaction; `run.test.ts` keeps a budget of calls per card type.
 - Analytics events go in `packages/shared/analytics.ts`, with low-cardinality properties and never card content, URLs, file names, prompts or outputs.
 - Values that are the same in every deployment are typed code with an optional environment override, not new configuration.
 
@@ -49,11 +49,11 @@ Shared enum values, limits and error codes live in `contract.ts` too (a new erro
 
 ## Backfills
 
-The backend has no backfill runner. Change data with SQL in a vault migration when it can, which each vault runs when it next wakes; otherwise as a per-account sweep (`apps/core-worker/src/backend/background/vaultSweeps.ts`) that does one page at a time. Every migration or backfill needs the owner's explicit approval, and production runs are the owner's. Delete a one-off sweep and its tests once it has run.
+The backend has no backfill runner. Change data with SQL in a vault migration when it can, which each vault runs when it next wakes; otherwise as a per-account sweep (`apps/backend/src/backend/background/vaultSweeps.ts`) that does one page at a time. Every migration or backfill needs the owner's explicit approval, and production runs are the owner's. Delete a one-off sweep and its tests once it has run.
 
 ## Deploys
 
-- Workers Builds deploys the Core Worker (D1 migrations first), and the web app (`teak-frontend`, which also serves the docs site) from `main`.
+- Workers Builds deploys the backend (D1 migrations first), and the web app (`teak-frontend`, which also serves the docs site) from `main`.
 
 ## Plans and limits
 
@@ -71,8 +71,8 @@ Use these pages for product documentation.
 
 | When you change | Update |
 | --- | --- |
-| The public API (`packages/api/src/contract.ts`, `packages/api/src/openapi/*.ts`, `apps/core-worker/src/backend/reads/v1`, `apps/core-worker/src/backend/writes/v1`, each domain's `v1Reads.ts` and `v1Writes.ts`, `apps/core-worker/src/backend/cards/v1`) | `content/docs/(developers)/api.mdx` |
-| MCP (`packages/shared/mcp`, `apps/core-worker/src/backend/mcp`) | `content/docs/(developers)/mcp.mdx` |
+| The public API (`packages/api/src/contract.ts`, `packages/api/src/openapi/*.ts`, `apps/backend/src/backend/reads/v1`, `apps/backend/src/backend/writes/v1`, each domain's `v1Reads.ts` and `v1Writes.ts`, `apps/backend/src/backend/cards/v1`) | `content/docs/(developers)/api.mdx` |
+| MCP (`packages/shared/mcp`, `apps/backend/src/backend/mcp`) | `content/docs/(developers)/mcp.mdx` |
 | The SDK (`packages/sdk/src`) | `content/docs/(developers)/sdk.mdx` |
 | The Apple app | `content/docs/(apps)/apple.mdx` |
 | The Android app (`apps/android`) | `content/docs/(apps)/android.mdx` |
@@ -92,6 +92,6 @@ Describe the product as it is now; history belongs in the changelog or the pull 
 
 <Visibility for="agents">
 
-For local fixtures call `seedDevPack` in `scripts/lib/local-backend.ts`. See `DEV_SEED_PACKS` in `apps/core-worker/src/backend/devSeed/packs.ts` for supported scenarios.
+For local fixtures call `seedDevPack` in `scripts/lib/local-backend.ts`. See `DEV_SEED_PACKS` in `apps/backend/src/backend/devSeed/packs.ts` for supported scenarios.
 
 </Visibility>

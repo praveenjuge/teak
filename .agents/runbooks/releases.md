@@ -57,9 +57,9 @@ If the Mac can't wait for iOS review, once its build is uploaded: `asc review su
 
 ### App Store Connect webhook
 
-The Apple app's webhook posts version state changes to `https://teakvault.com/api/app-store-connect/events`. The Core Worker checks Apple's `x-apple-signature` with `APP_STORE_CONNECT_WEBHOOK_SECRET` and starts `Apple Release Status` on `main` (`source=app-store-connect`) with `GITHUB_RELEASE_DISPATCH_TOKEN`, a fine-grained token with Actions: write on this repository only. Without either secret the route answers 404 and only the daily run remains.
+The Apple app's webhook posts version state changes to `https://teakvault.com/api/app-store-connect/events`. The backend checks Apple's `x-apple-signature` with `APP_STORE_CONNECT_WEBHOOK_SECRET` and starts `Apple Release Status` on `main` (`source=app-store-connect`) with `GITHUB_RELEASE_DISPATCH_TOKEN`, a fine-grained token with Actions: write on this repository only. Without either secret the route answers 404 and only the daily run remains.
 
-To set it up or rotate it, put both secrets on the Core Worker ("Environment ownership" in `.agents/runbooks/operations.md`), then create or update the webhook with the same secret and event `APP_STORE_VERSION_APP_VERSION_STATE_UPDATED`, in App Store Connect (Users and Access, Integrations, Webhooks) or the API's `POST /v1/webhooks`. Send a test ping there and check its delivery answered 200.
+To set it up or rotate it, put both secrets on the backend ("Environment ownership" in `.agents/runbooks/operations.md`), then create or update the webhook with the same secret and event `APP_STORE_VERSION_APP_VERSION_STATE_UPDATED`, in App Store Connect (Users and Access, Integrations, Webhooks) or the API's `POST /v1/webhooks`. Send a test ping there and check its delivery answered 200.
 
 ### Apple dry run
 
@@ -383,7 +383,7 @@ change:
 1. Keep what review checked: every tool has a `title` and
    `readOnlyHint`/`destructiveHint` (`packages/api/src/mcp/catalog.ts`),
    deletes need `confirm: true`, names stay under 64 characters, and the card
-   view (`ui://teak/cards.html`, `apps/core-worker/mcp-app`) makes no network requests
+   view (`ui://teak/cards.html`, `apps/backend/mcp-app`) makes no network requests
    and allows images from `files.teakvault.com` only.
 2. Check OAuth discovery still advertises Client ID Metadata Documents,
    `none` token auth, PKCE `S256` and a `registration_endpoint`:
@@ -508,7 +508,7 @@ showcase library and meadow wallpaper (`scripts/screenshots/wallpaper.jpg`). Run
 | --- | --- | --- |
 | `store` | App Store, Play, Raycast, Chrome Web Store and AMO images: a two-line headline over the wallpaper and a real capture of the app | `scripts/screenshots/store/` |
 | `docs` | Every docs image (1600 × 1000 WebP, a window on the wallpaper holding a web app capture or an HTML mock) and the home page's showcase captures | `scripts/screenshots/docs/` |
-| `tour` | The tour video every new account gets, its thumbnail and its hover strip, in `apps/core-worker/assets/onboarding/` | `scripts/screenshots/tour/` |
+| `tour` | The tour video every new account gets, its thumbnail and its hover strip, in `apps/backend/assets/onboarding/` | `scripts/screenshots/tour/` |
 
 ### Shared
 
@@ -530,7 +530,7 @@ showcase library and meadow wallpaper (`scripts/screenshots/wallpaper.jpg`). Run
 `bun run screenshots tour record` films a new account's own library on the
 local stack (`bun run dev --detach`), one frame at a time, and prints the
 length. Put it in `duration` in
-`apps/core-worker/src/backend/background/onboardingCards.ts`, and change the
+`apps/backend/src/backend/background/onboardingCards.ts`, and change the
 card's notes and summary there if the story changed. The library in the film
 shows the tour's own thumbnail, so after a change to the library's look run it
 twice.

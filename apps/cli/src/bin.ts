@@ -10,7 +10,7 @@
 // - `Effect.fn` captures a stack trace for every function it defines unless
 //   `Error.stackTraceLimit` is 0. The CLI defines hundreds at module load, so
 //   the limit is 0 while the bundle loads and back before any command runs,
-//   as the Core Worker does (apps/core-worker/src/startup/quietDefinitions.ts).
+//   as the backend does (apps/backend/src/startup/quietDefinitions.ts).
 import nodeModule from "node:module";
 
 nodeModule.enableCompileCache?.();

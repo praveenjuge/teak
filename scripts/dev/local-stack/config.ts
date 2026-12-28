@@ -5,7 +5,11 @@ import type { WorktreePorts } from "../worktree-env.ts";
 
 export type StackPorts = Pick<
   WorktreePorts,
-  "emulator" | "emulatorUpstream" | "coreWorker" | "coreWorkerInspector" | "web"
+  | "emulator"
+  | "emulatorUpstream"
+  | "backendWorker"
+  | "backendWorkerInspector"
+  | "web"
 >;
 
 export const EMULATOR_CLIENT_ID = "client_01TEAKE2EEMULATOR";
@@ -13,11 +17,11 @@ export const EMULATOR_API_KEY = "sk_test_default";
 export const EMULATOR_COOKIE_PASSWORD =
   "teak-e2e-emulator-cookie-password-0001";
 
-export const coreWorkerOrigin = (ports: Pick<StackPorts, "coreWorker">) =>
-  `http://127.0.0.1:${ports.coreWorker}`;
+export const backendWorkerOrigin = (ports: Pick<StackPorts, "backendWorker">) =>
+  `http://127.0.0.1:${ports.backendWorker}`;
 
-export const edgeApiUrl = (ports: Pick<StackPorts, "coreWorker">) =>
-  `http://localhost:${ports.coreWorker}/api`;
+export const edgeApiUrl = (ports: Pick<StackPorts, "backendWorker">) =>
+  `http://localhost:${ports.backendWorker}/api`;
 
 export class PublicOriginInvalid extends Data.TaggedError(
   "PublicOriginInvalid"
@@ -75,14 +79,14 @@ export const emulatorWebEnv = (ports: StackPorts, publicOrigin?: string) => {
       WORKOS_API_PORT: "443",
       WORKOS_API_HTTPS: "true",
       TEAK_DEV_PUBLIC_URL: publicOrigin,
-      TEAK_DEV_CORE_WORKER_PORT: String(ports.coreWorker),
+      TEAK_DEV_BACKEND_PORT: String(ports.backendWorker),
       TEAK_DEV_EMULATOR_PORT: String(ports.emulator),
     };
   }
   return {
     ...common,
     VITE_PUBLIC_API_URL: urls.apiOrigin,
-    VITE_PUBLIC_FILES_BASE: coreWorkerOrigin(ports),
+    VITE_PUBLIC_FILES_BASE: backendWorkerOrigin(ports),
     WORKOS_API_HOSTNAME: "localhost",
     WORKOS_API_PORT: String(ports.emulator),
     WORKOS_API_HTTPS: "false",

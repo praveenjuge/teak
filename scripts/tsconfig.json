@@ -20,8 +20,8 @@
     "../apps/android/scripts/*.ts",
     "../apps/android/tests/*.ts"
   ],
-  // These import Core Worker modules typed against the Workers runtime,
-  // whose globals clash with Bun's; apps/core-worker's typecheck covers
+  // These import backend modules typed against the Workers runtime,
+  // whose globals clash with Bun's; apps/backend's typecheck covers
   // those modules.
   "exclude": [
     "node_modules",

@@ -3,7 +3,7 @@ import { Data, Result } from "effect";
  * Canonical server-side outbound URL policy (SSRF guard).
  *
  * Every server-side fetch or headless-browser navigation that targets a
- * user-controlled URL MUST use this policy via the Core Worker's
+ * user-controlled URL MUST use this policy via the backend's
  * safeFetchEffect. It enforces the same rules at each call site:
  *
  *   - only `http:` / `https:` schemes are allowed

@@ -1,7 +1,7 @@
 import { environment } from "@raycast/api";
 
 const DEFAULT_TEAK_DEV_APP_URL = "http://localhost:3000";
-// The main checkout's local Core Worker API (scripts/deployments.json);
+// The main checkout's local backend API (scripts/deployments.json);
 // `bun run dev` passes each checkout's own in TEAK_DEV_API_URL.
 const DEFAULT_TEAK_DEV_API_URL = "http://127.0.0.1:4102/api";
 

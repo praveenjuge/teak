@@ -4,7 +4,7 @@ import { dirname, join, normalize } from "node:path";
 
 const ROOT = join(import.meta.dir, "../..");
 
-const ROOTED = /^(?:apps|packages|scripts|\.agents|\.claude|\.github)\//;
+const ROOTED = /^(?:apps|packages|e2e|scripts|\.agents|\.claude|\.github)\//;
 const WORKSPACE_ROOTED = /^(?:src|migrations|container|fetcher)\//;
 const UNCHECKED =
   /[*<>{}…]|\.\.\.|\.agents\/\.state\/|\/(?:\.output|\.e2e|node_modules|dist)(?:\/|$)|\.env|\.dev\.vars/;
@@ -64,7 +64,7 @@ describe("agent guide paths", () => {
   test("finds rooted paths and skips placeholders", () => {
     expect(
       rootedPaths(
-        "Read `apps/web/AGENTS.md`, `.agents/plans/<file>.md`, `src/index.ts`, `packages/tests/.e2e/x` and `packages/sdk/dist`."
+        "Read `apps/web/AGENTS.md`, `.agents/plans/<file>.md`, `src/index.ts`, `e2e/.e2e/x` and `packages/sdk/dist`."
       )
     ).toEqual(["apps/web/AGENTS.md"]);
   });
@@ -113,22 +113,22 @@ describe("agent guide paths", () => {
     );
   });
 
-  test("every path in the backend guide exists in the Core Worker", () => {
-    const worker = join(ROOT, "apps/core-worker");
+  test("every path in the backend guide exists", () => {
+    const worker = join(ROOT, "apps/backend");
     const paths = rootedPaths(
       readFileSync(join(worker, "AGENTS.md"), "utf8"),
       WORKSPACE_ROOTED
     );
     expect(paths.length).toBeGreaterThan(20);
     expect(
-      paths.filter((path) => !isCommitted(join("apps/core-worker", path)))
+      paths.filter((path) => !isCommitted(join("apps/backend", path)))
     ).toEqual([]);
   });
 
   test("the backend guide stays about one page", () => {
     expect(
       Buffer.byteLength(
-        readFileSync(join(ROOT, "apps/core-worker/AGENTS.md"), "utf8")
+        readFileSync(join(ROOT, "apps/backend/AGENTS.md"), "utf8")
       )
     ).toBeLessThanOrEqual(5120);
   });

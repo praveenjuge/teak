@@ -39,7 +39,7 @@ export const DEV_TARGETS: Record<string, string[]> = {
 export const CORE_TARGETS = new Set(["core:local"]);
 
 export const TARGET_ALIASES: Record<string, string> = {
-  "core-worker": "core:local",
+  backend: "core:local",
 };
 
 const resolveTarget = (target: string): string =>
@@ -51,12 +51,12 @@ export const DEV_USAGE =
 export const describeTargets = (): string =>
   [
     "Available dev targets:",
-    "  web (default) — the local stack: the web app on the Core Worker and the WorkOS emulator, with a seeded account",
+    "  web (default) — the local stack: the web app on the backend and the WorkOS emulator, with a seeded account",
     "  docs — Docs site, against the local stack",
     "  extension — Chrome extension, against the local stack",
     "  cli — CLI, against the local stack",
     "  raycast — Raycast extension, against the local stack",
-    "  core:local — core-worker (isolated Miniflare)",
+    "  core:local — the backend alone (isolated Miniflare)",
     "  --all — the local stack and every surface",
   ].join("\n");
 
@@ -157,7 +157,7 @@ export const buildDevCommand = (
     ? ["--ui=stream", "--log-order=stream"]
     : ["--ui=tui"];
   if (target === "core:local") {
-    return ["bun", "run", "--filter", "@teak/core-worker", "dev:local"];
+    return ["bun", "run", "--filter", "@teak/backend", "dev:local"];
   }
   const filters = opts?.all
     ? Object.values(DEV_TARGETS).flat()
@@ -301,13 +301,13 @@ export const describeStatus = (
   running: StackState | null
 ): string =>
   [
-    `Teak dev stack for this checkout (${ports.namespace}): the web app on a local Core Worker and WorkOS emulator.`,
+    `Teak dev stack for this checkout (${ports.namespace}): the web app on a local backend and WorkOS emulator.`,
     ...(running
       ? describeRunning(running)
       : [
           "  Not running. Start it with `bun run dev --detach` (it returns once the app is ready and stays up until `bun run dev --stop`).",
         ]),
-    `  Ports: web ${ports.web}, Core Worker ${ports.coreWorker} (the API at /api), docs ${ports.docs}, extension ${ports.extension}.`,
+    `  Ports: web ${ports.web}, backend ${ports.backendWorker} (the API at /api), docs ${ports.docs}, extension ${ports.extension}.`,
     "  A running stack records its URLs and sign-in in .agents/.state/stack.json and logs to .agents/.state/stack.log.",
   ].join("\n");
 
@@ -394,7 +394,7 @@ const runDetached = Effect.fn("runDetached")(function* () {
 
 const describeCheck = (args: DevArgs): string => {
   if (usesWebStack(args)) {
-    return `Would run the web app on a local Core Worker and WorkOS emulator, with a seeded account${args.detach ? ", in the background" : ""}`;
+    return `Would run the web app on a local backend and WorkOS emulator, with a seeded account${args.detach ? ", in the background" : ""}`;
   }
   const command = buildDevCommand(args.target, {
     all: args.all,

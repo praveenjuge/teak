@@ -11,7 +11,7 @@
 # - Codex cloud: set the environment's setup script to `bash .agents/setup`.
 # - Amp: runs it as the orb setup script; .agents/resume restores the PATH.
 #   In an orb (AMP_ORB=1) it also starts Docker, adds its buildx plugin
-#   (for the Core Worker's Containers) and installs JDK 21, the
+#   (for the backend's Containers) and installs JDK 21, the
 #   Android SDK and Gradle for the Android app's JUnit/Robolectric tests.
 #
 # `--session` runs only the steps that depend on the checkout (dependencies),
@@ -253,7 +253,7 @@ warm_gradle() {
   (cd apps/android && JAVA_HOME="$jdk_dir" ./gradlew --stop --quiet) || true
 }
 
-# Amp orbs only. The Core Worker's two Containers need Docker for `wrangler
+# Amp orbs only. The backend's two Containers need Docker for `wrangler
 # dev`. Systemd owns the daemon, so it runs again in every orb restored from
 # the snapshot.
 start_docker() {
@@ -347,7 +347,7 @@ install_e2e_browsers() {
   [[ -f "$deps_stamp" && "$(cat "$deps_stamp")" == "$(lock_hash)" ]] && with_deps=()
   env -u PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD \
     PLAYWRIGHT_BROWSERS_PATH="$browsers" \
-    bun --cwd=packages/tests x e2e-web install "${with_deps[@]}" chromium webkit
+    bun --cwd=e2e x e2e-web install "${with_deps[@]}" chromium webkit
   mkdir -p "$browsers"
   lock_hash | tr -d '\n' >"$deps_stamp"
 }

@@ -58,7 +58,7 @@ export const APP_BUILD_VALUES: Record<string, string> = {
   VITE_PUBLIC_DEVTOOLS_URL:
     "Set by `bun run dev` only: its Effect DevTools relay on this machine (TEAK_DEVTOOLS=0 leaves it unset). Development builds only.",
   VITE_PUBLIC_FILES_BASE:
-    "The Core Worker's FILES_BASE, for the web CSP. Optional; Teak's own files origin always applies.",
+    "The backend's FILES_BASE, for the web CSP. Optional; Teak's own files origin always applies.",
   VITE_PUBLIC_POSTHOG_PROJECT_TOKEN:
     "Public PostHog project token; vite.config.ts inlines it only when TEAK_ANALYTICS_ENABLED is true.",
   VITE_PUBLIC_WORKOS_REDIRECT_URI:

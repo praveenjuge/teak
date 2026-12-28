@@ -221,7 +221,7 @@ export const SHOTS: Shot[] = [
     name: "architecture",
     kind: "mock",
     mock: "architecture",
-    alt: "Teak's apps talk to the Core Worker, which keeps every account, processes cards, serves files from R2 and handles save by email",
+    alt: "Teak's apps talk to the backend, which keeps every account, processes cards, serves files from R2 and handles save by email",
   },
   {
     name: "adding-a-feature",
@@ -233,7 +233,7 @@ export const SHOTS: Shot[] = [
     name: "self-hosting",
     kind: "mock",
     mock: "self-hosting",
-    alt: "A self-hosted Teak: the web app, WorkOS AuthKit, the Core Worker with its backend, R2 and Workers AI, and optional Polar and save by email",
+    alt: "A self-hosted Teak: the web app, WorkOS AuthKit, the backend, R2 and Workers AI, and optional Polar and save by email",
   },
   {
     name: "development",
@@ -366,7 +366,7 @@ SHOTS.push(
     kind: "mock",
     mock: "blog-self-host",
     out: BLOG_IMAGES,
-    alt: "A terminal cloning Teak, running it locally with bun run dev, then deploying the Core Worker and the web app to Cloudflare",
+    alt: "A terminal cloning Teak, running it locally with bun run dev, then deploying the backend and the web app to Cloudflare",
   },
   {
     name: "building-teak-in-public",

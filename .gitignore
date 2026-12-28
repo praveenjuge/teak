@@ -21,16 +21,16 @@ xcuserdata/
 npm-debug.log*
 
 .env*
-apps/core-worker/.dev.vars
+apps/backend/.dev.vars
 apps/web/.wrangler/
-apps/core-worker/.wrangler/
-apps/core-worker/assets/mcp-app/
-apps/core-worker/development/.dev.vars
-apps/core-worker/development/.wrangler/
-apps/core-worker/src/test/browserRun/.wrangler/
-apps/core-worker/self-host/.wrangler/
-apps/core-worker/self-host/wrangler.deploy.jsonc
-apps/core-worker/worker-configuration.d.ts
+apps/backend/.wrangler/
+apps/backend/assets/mcp-app/
+apps/backend/development/.dev.vars
+apps/backend/development/.wrangler/
+apps/backend/src/test/browserRun/.wrangler/
+apps/backend/self-host/.wrangler/
+apps/backend/self-host/wrangler.deploy.jsonc
+apps/backend/worker-configuration.d.ts
 apps/web/.cloudflare/
 apps/web/src/routeTree.gen.ts
 apps/extension/public/_locales/

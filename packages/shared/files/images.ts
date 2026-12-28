@@ -1,6 +1,6 @@
 import { platformValue } from "../utils/platformValue";
 
-// The image URLs the Core Worker serves, for clients that recover a
+// The image URLs the backend serves, for clients that recover a
 // rendition whose signed URL expired.
 export const FILES_IMAGE_PATH = "/__images/v1" as const;
 export const FILES_IMAGE_SOURCE_PATH = "/__image-source/v1" as const;

@@ -2,7 +2,7 @@
  * Runs one of Teak's MCP tools: checks its arguments against the catalog's
  * schema, calls the public API operation it maps to through the executor
  * the server passes, and words the answer as an MCP tool result. The
- * backend's MCP server (`apps/core-worker/src/backend/mcp`) runs every tool
+ * backend's MCP server (`apps/backend/src/backend/mcp`) runs every tool
  * through it.
  */
 

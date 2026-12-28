@@ -44,8 +44,8 @@ Start the stack with `bun run dev --detach` (it returns once ready and runs unti
 ## Access points
 
 - Web app: http://localhost:3000/app (each git worktree gets its own ports; `bun run dev --status` prints them)
-- The API on the [Core Worker](/docs/workspaces#core-worker-appscore-worker), serving `/v1` and `/mcp`: http://localhost:4102/api/v1/healthz
-- Docs (proxies `/api` and `/mcp` to the local Core Worker): http://localhost:3001
+- The API on the [backend](/docs/workspaces#backend-appsbackend), serving `/v1` and `/mcp`: http://localhost:4102/api/v1/healthz
+- Docs (proxies `/api` and `/mcp` to the local backend): http://localhost:3001
 - iPhone, iPad and Mac app with its Safari extension: Xcode (`apps/apple`)
 - Android app: Gradle (`apps/android`)
 
@@ -75,7 +75,7 @@ bun run lint && bun run typecheck # typecheck adds Effect's diagnostics, as CI d
 bun run test             # Every workspace's tests and repo checks (turbo)
 bun run check:backend    # Types, lint and the backend tests your change reaches
 bun run verify           # typecheck + lint + test for what this branch changed
-bun run --cwd packages/tests e2e # The end-to-end suite, on its own local stack
+bun run --cwd e2e e2e # The end-to-end suite, on its own local stack
 
 bun run check            # Lint and format
 bun run fix              # Auto-fix issues
@@ -92,7 +92,7 @@ The commit hook (`bun run pre-commit`, which runs `scripts/repo/pre-commit-check
 
 Git skips the commit hook for a merge or a rebase, so the push hook (`bun run pre-push`) runs the repo checks in `scripts/repo/` once more, in about 7 seconds.
 
-`bun run check:backend` (`scripts/repo/check-backend.ts`) is the quick check while you change `apps/core-worker` or a package it uses. It compares with `origin/main`, including files you haven't committed, and runs types, lint and format on the changed files, and the Core Worker tests whose imports reach them, all at once. It prints one line per check and the output of what failed. It leaves out `src/rendering.test.ts`, which starts a browser, unless you changed rendering, and runs every test when you change a file that no import reaches, such as `wrangler.jsonc`.
+`bun run check:backend` (`scripts/repo/check-backend.ts`) is the quick check while you change `apps/backend` or a package it uses. It compares with `origin/main`, including files you haven't committed, and runs types, lint and format on the changed files, and the backend tests whose imports reach them, all at once. It prints one line per check and the output of what failed. It leaves out `src/rendering.test.ts`, which starts a browser, unless you changed rendering, and runs every test when you change a file that no import reaches, such as `wrangler.jsonc`.
 
 Two checks run in the hook only when their own inputs change, because Turbo replays a cached pass otherwise:
 
@@ -129,28 +129,28 @@ An override is only for a dependency whose own range keeps out the version we ne
 
 `bun run dev` runs one stack per checkout from `scripts/dev/local-stack/`, the same one the [end-to-end suite](/docs/testing#end-to-end-suite) uses:
 
-- **The Core Worker** in workerd under `wrangler dev`, with its own D1 database and Durable Objects: the backend all clients call at `/api`, card processing, Save by email and files.
+- **The backend** in workerd under `wrangler dev`, with its own D1 database and Durable Objects: the API all clients call at `/api`, card processing, Save by email and files.
 - **The WorkOS emulator**, which signs you in.
 - **The web app** under Vite.
 
-The Worker reloads when you save. Its data lives in `.agents/.state/core-worker/dev`; to start over, run `bun run dev --stop` and trash that folder and `.agents/.state/local-dev-account.json`.
+The Worker reloads when you save. Its data lives in `.agents/.state/backend/dev`; to start over, run `bun run dev --stop` and trash that folder and `.agents/.state/local-dev-account.json`.
 
 ### Signing in
 
-The stack creates `dev+local-<checkout>@example.org` on the emulator, with its password in the ignored `.agents/.state/local-dev-account.json`, and seeds about 30 sample cards once (`apps/core-worker/src/backend/devSeed`); `bun run dev --status` prints both. `bun run smoke:web` signs it in without a browser, and `scripts/lib/workos-test-session.ts` does the same for scripts.
+The stack creates `dev+local-<checkout>@example.org` on the emulator, with its password in the ignored `.agents/.state/local-dev-account.json`, and seeds about 30 sample cards once (`apps/backend/src/backend/devSeed`); `bun run dev --status` prints both. `bun run smoke:web` signs it in without a browser, and `scripts/lib/workos-test-session.ts` does the same for scripts.
 
 WorkOS Connect (browser sign-in for the CLI, Raycast, the extensions and MCP) and billing don't run on the emulator; use an API key from Settings.
 
 ### Workers AI, Vectorize and Containers
 
-- **Workers AI, Browser Rendering and Vectorize:** with a Cloudflare login (`bunx wrangler login`), the Core Worker uses Teak's development resources through [remote bindings](https://developers.cloudflare.com/workers/development-testing/#remote-bindings); without one, fakes give placeholder summaries, tags, transcripts and semantic search.
-- **Containers** (link fetching, screenshots, the renderer) need Docker running `linux/amd64` images. The stack starts them on x86-64 Docker, or with `TEAK_DEV_CONTAINERS=1` (Apple silicon with Rosetta). With colima: `colima start teak-amd64 --vz-rosetta`, then `DOCKER_HOST=unix://$HOME/.colima/teak-amd64/docker.sock TEAK_DEV_CONTAINERS=1 bun run dev --detach` (`docker context use colima` switches back). `TEAK_DEV_CONTAINERS=0` turns them off. If they fail, the Core Worker restarts without them and links save without title and picture.
+- **Workers AI, Browser Rendering and Vectorize:** with a Cloudflare login (`bunx wrangler login`), the backend uses Teak's development resources through [remote bindings](https://developers.cloudflare.com/workers/development-testing/#remote-bindings); without one, fakes give placeholder summaries, tags, transcripts and semantic search.
+- **Containers** (link fetching, screenshots, the renderer) need Docker running `linux/amd64` images. The stack starts them on x86-64 Docker, or with `TEAK_DEV_CONTAINERS=1` (Apple silicon with Rosetta). With colima: `colima start teak-amd64 --vz-rosetta`, then `DOCKER_HOST=unix://$HOME/.colima/teak-amd64/docker.sock TEAK_DEV_CONTAINERS=1 bun run dev --detach` (`docker context use colima` switches back). `TEAK_DEV_CONTAINERS=0` turns them off. If they fail, the backend restarts without them and links save without title and picture.
 
 `bun run dev --status` says which of these are real in your stack.
 
 ### Effect DevTools
 
-`bun run dev` streams every Effect span from the Core Worker and the web app to the Effect DevTools panel of the Effect VS Code extension while the panel is open; open it at any time and spans start showing. A small relay in the stack (`scripts/dev/local-stack/devtools.ts`) sits between the apps and the panel and drops spans while the panel is closed, so nothing piles up. The Core Worker can't hold a socket between requests, so it posts each request's spans to the relay when the request ends. `TEAK_DEVTOOLS=0 bun run dev` turns it off. Deployed Workers and production builds never stream.
+`bun run dev` streams every Effect span from the backend and the web app to the Effect DevTools panel of the Effect VS Code extension while the panel is open; open it at any time and spans start showing. A small relay in the stack (`scripts/dev/local-stack/devtools.ts`) sits between the apps and the panel and drops spans while the panel is closed, so nothing piles up. The backend can't hold a socket between requests, so it posts each request's spans to the relay when the request ends. `TEAK_DEVTOOLS=0 bun run dev` turns it off. Deployed Workers and production builds never stream.
 
 ### Worktrees
 
@@ -164,7 +164,7 @@ Every linked worktree leases its own block of ports on first run (`scripts/dev/w
 | --- | --- | --- |
 | `web`, `docs`, `cli` | Nothing beyond install | None |
 | `extension` | `VITE_PUBLIC_API_URL` in the shell or `apps/extension/.env.local`, for a standalone build | `bun run dev extension` needs nothing |
-| `core-worker` | `bun run sync:cloudflare-dev --isolated` afterwards | Worker secrets are owned by the sync command, not setup |
+| `backend` | `bun run sync:cloudflare-dev --isolated` afterwards | Worker secrets are owned by the sync command, not setup |
 
 iOS simulators, device builds, the Mac app and Xcode need macOS; the Android app needs the Android SDK.
 
@@ -178,13 +178,13 @@ iOS simulators, device builds, the Mac app and Xcode need macOS; the Android app
 
 Then run `bun run dev --detach`. It needs no secrets.
 
-To open the app from your own browser, set `TEAK_DEV_PUBLIC_URL` to an https origin that forwards to the web port, such as an Amp orb portal (`amp orb portal 3000`): `TEAK_DEV_PUBLIC_URL=https://<portal> bun run dev --detach`. The web app, its API, files and sign-in are then all served on that one origin, and Vite forwards the backend paths to the local Core Worker and WorkOS emulator.
+To open the app from your own browser, set `TEAK_DEV_PUBLIC_URL` to an https origin that forwards to the web port, such as an Amp orb portal (`amp orb portal 3000`): `TEAK_DEV_PUBLIC_URL=https://<portal> bun run dev --detach`. The web app, its API, files and sign-in are then all served on that one origin, and Vite forwards the backend paths to the local backend and WorkOS emulator.
 
 <Visibility for="agents">
 
 **Cloud sessions in detail**
 
-What runs in a Claude Code on the web session (and similar Linux VMs). Last verified on a cloud VM 2026-10-25; the local-stack lines were rewritten 2026-12-06 without a cloud run. To re-check, on a fresh `main` session run `bun run doctor`, `bun run dev --detach` and sign in, `bun test src/workflows/cardProcessing/engine.test.ts` in `apps/core-worker`, and `TEAK_DEV_CONTAINERS=1 bun run dev --detach` until both Containers build; update the date in the same PR.
+What runs in a Claude Code on the web session (and similar Linux VMs). Last verified on a cloud VM 2026-10-25; the local-stack lines were rewritten 2026-12-06 without a cloud run. To re-check, on a fresh `main` session run `bun run doctor`, `bun run dev --detach` and sign in, `bun test src/workflows/cardProcessing/engine.test.ts` in `apps/backend`, and `TEAK_DEV_CONTAINERS=1 bun run dev --detach` until both Containers build; update the date in the same PR.
 
 **Environment settings**
 
@@ -194,12 +194,12 @@ What runs in a Claude Code on the web session (and similar Linux VMs). Last veri
 - **Turbo remote cache (optional):** add `TURBO_TOKEN` and `TURBO_TEAM` to the environment's variables.
 - **`NODE_OPTIONS`:** nothing to set; the hook adds `--use-openssl-ca` so Node tasks under Turbo trust the proxy.
 
-**Driving the app.** The app is on the VM's `localhost` with no port forwarding: drive it with headless Chromium through the `e2e` MCP server (`config: "packages/tests/e2e.config.ts"`) and send screenshots. That config attaches over CDP to the image's Chromium while the dev stack runs (`packages/tests/src/config/cloud-chromium.ts`); the hook links the pinned browsers into `/opt/pw-browsers`. For the composer's on-the-fly input or Settings' hidden import input, which e2e's `upload` can't reach, read the port from `/tmp/teak-cloud-chromium-*/DevToolsActivePort`, `chromium.connectOverCDP` with the repo's `playwright-core`, and use `page.on("filechooser")` with `setFiles`, or `setInputFiles` on `input[type=file][accept=".csv"]`. Audio needs `--use-fake-ui-for-media-stream --use-fake-device-for-media-stream`; check video with WebM, since MP4 doesn't play.
+**Driving the app.** The app is on the VM's `localhost` with no port forwarding: drive it with headless Chromium through the `e2e` MCP server (`config: "e2e/e2e.config.ts"`) and send screenshots. That config attaches over CDP to the image's Chromium while the dev stack runs (`e2e/src/config/cloud-chromium.ts`); the hook links the pinned browsers into `/opt/pw-browsers`. For the composer's on-the-fly input or Settings' hidden import input, which e2e's `upload` can't reach, read the port from `/tmp/teak-cloud-chromium-*/DevToolsActivePort`, `chromium.connectOverCDP` with the repo's `playwright-core`, and use `page.on("filechooser")` with `setFiles`, or `setInputFiles` on `input[type=file][accept=".csv"]`. Audio needs `--use-fake-ui-for-media-stream --use-fake-device-for-media-stream`; check video with WebM, since MP4 doesn't play.
 
 **Needs care**
 
-- **Containers:** the hook starts Docker (`.agents/hooks/start-docker.sh`, log in `/tmp/teak-dockerd.log`) and exports `WRANGLER_DOCKER_BIN=scripts/dev/cloud-docker.sh`, which adds the proxy's CA to built images. Build one by hand with `scripts/dev/cloud-docker.sh local-build teak-renderer apps/core-worker/container` (or `teak-fetcher . apps/core-worker/fetcher/Dockerfile`); never deploy what it builds.
-- **End-to-end suite:** run it as in [Run it](/docs/testing#run-it), then `bun run dev --detach` again. Run one Chromium at a time on 4 vCPUs. If a browser is missing, run `env -u PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD bun --cwd=packages/tests x e2e-web install chromium webkit`.
+- **Containers:** the hook starts Docker (`.agents/hooks/start-docker.sh`, log in `/tmp/teak-dockerd.log`) and exports `WRANGLER_DOCKER_BIN=scripts/dev/cloud-docker.sh`, which adds the proxy's CA to built images. Build one by hand with `scripts/dev/cloud-docker.sh local-build teak-renderer apps/backend/container` (or `teak-fetcher . apps/backend/fetcher/Dockerfile`); never deploy what it builds.
+- **End-to-end suite:** run it as in [Run it](/docs/testing#run-it), then `bun run dev --detach` again. Run one Chromium at a time on 4 vCPUs. If a browser is missing, run `env -u PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD bun --cwd=e2e x e2e-web install chromium webkit`.
 
 **Doesn't work**
 
@@ -214,7 +214,7 @@ What runs in a Claude Code on the web session (and similar Linux VMs). Last veri
 
 Values are never committed, printed, or pasted into docs.
 
-- **Workers.** Each Worker's config declares its secrets: `secrets.required` in `apps/core-worker/wrangler.jsonc` (Wrangler), `bindings.secret()` in `apps/web/cloudflare.config.ts` (the `cf` CLI). A deploy fails while one is missing, and the Worker's `Env` type comes from the config (`wrangler types`, or inferred from `cloudflare.config.ts`), so code can't read a secret the config doesn't declare. Vars and bindings live in the same configs.
+- **Workers.** Each Worker's config declares its secrets: `secrets.required` in `apps/backend/wrangler.jsonc` (Wrangler), `bindings.secret()` in `apps/web/cloudflare.config.ts` (the `cf` CLI). A deploy fails while one is missing, and the Worker's `Env` type comes from the config (`wrangler types`, or inferred from `cloudflare.config.ts`), so code can't read a secret the config doesn't declare. Vars and bindings live in the same configs.
 - **GitHub Actions and app builds.** `scripts/env/build-values.ts` lists each GitHub secret the workflows read and each value the web app and extension inline at build time (`VITE_PUBLIC_*`, `WXT_*`), with what it is for. `scripts/env/build-values.test.ts` fails when the repository starts or stops using one that isn't listed.
 
 ### Where values come from
@@ -231,17 +231,17 @@ A standalone web build reads its `VITE_PUBLIC_*` values, such as `VITE_PUBLIC_AP
 
 ### Development overrides
 
-`bun run dev` sets `TEAK_DEV_APP_URL` on the Core Worker (the web app its answers link to) and `TEAK_DEV_API_URL` for the docs site and Raycast (the API URL, such as `http://localhost:4102/api`). Every other variable is in [Self-Hosting](/docs/self-hosting#detailed-environment-reference).
+`bun run dev` sets `TEAK_DEV_APP_URL` on the backend (the web app its answers link to) and `TEAK_DEV_API_URL` for the docs site and Raycast (the API URL, such as `http://localhost:4102/api`). Every other variable is in [Self-Hosting](/docs/self-hosting#detailed-environment-reference).
 
 ## Public API and MCP
 
-The REST API (`/v1`), MCP (`/mcp`), discovery routes and OpenAPI spec are backend routes in the Core Worker (`apps/core-worker/src/backend`: each domain's folder, with routing in `src/backend/reads` and `src/backend/writes`, and `src/backend/mcp`). Call them at the API URL from `bun run dev --status` (such as `http://localhost:4102/api/v1`) with an API key from Settings. `bun run dev docs` proxies `/api`, `/mcp` and the OAuth metadata to it, so local docs use production's paths: `http://localhost:3001/api/v1` and `http://localhost:3001/mcp`.
+The REST API (`/v1`), MCP (`/mcp`), discovery routes and OpenAPI spec are backend routes (`apps/backend/src/backend`: each domain's folder, with routing in `src/backend/reads` and `src/backend/writes`, and `src/backend/mcp`). Call them at the API URL from `bun run dev --status` (such as `http://localhost:4102/api/v1`) with an API key from Settings. `bun run dev docs` proxies `/api`, `/mcp` and the OAuth metadata to it, so local docs use production's paths: `http://localhost:3001/api/v1` and `http://localhost:3001/mcp`.
 
 ## Pull requests
 
 Teak's repository is public, so every pull request title, body, comment and linked image is public. Fill `.github/pull_request_template.md` and follow these rules for anything you post on GitHub.
 
-- **Title:** a conventional commit, `type(scope): outcome`, such as `fix(web): steady grid selection`. The scope is the workspace (`web`, `extension`, `core-worker`, `docs`...).
+- **Title:** a conventional commit, `type(scope): outcome`, such as `fix(web): steady grid selection`. The scope is the workspace (`web`, `extension`, `backend`, `docs`...).
 - **Body:** fill the template's sections in order; delete unused ones and every HTML comment. Lead with the user-visible outcome, then what a reviewer needs. Report verification faithfully: commands and results, what you drove in the running app, and what you couldn't check and why.
 - **Never include** secrets of any kind (name a new env var, never its value); real user data such as emails, card content, IP addresses, analytics IDs or production account IDs (describe counts and patterns instead); names of people, employers, clients or other companies and their internal products (services Teak already integrates with are fine); links a reviewer can't open, internal hostnames or local paths; or raw logs you haven't trimmed and redacted.
 - **Screenshots and video:** capture only the local or development stack, signed in as the seeded account. Check every frame, and recapture when one shows other tabs, bookmarks, notifications, devtools with cookies or headers, env output, or anything above. Cover the states the change touches (empty, loading, populated, error; light and dark; 390px and 1440px). For API, CLI and MCP changes, show output with tokens replaced by `<redacted>`. Don't commit screenshots only for the pull request.

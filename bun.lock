@@ -27,8 +27,8 @@
         "teak-sdk": "workspace:*",
       },
     },
-    "apps/core-worker": {
-      "name": "@teak/core-worker",
+    "apps/backend": {
+      "name": "@teak/backend",
       "version": "1.1.3",
       "dependencies": {
         "@effect/ai-cloudflare": "4.2.1",
@@ -204,8 +204,8 @@
         "@types/bun": "catalog:",
       },
     },
-    "packages/tests": {
-      "name": "@teak/tests",
+    "e2e": {
+      "name": "@teak/e2e",
       "dependencies": {
         "@modelcontextprotocol/client": "catalog:",
         "@teak/api": "workspace:*",
@@ -1090,7 +1090,7 @@
 
     "@teak/api": ["@teak/api@workspace:packages/api"],
 
-    "@teak/core-worker": ["@teak/core-worker@workspace:apps/core-worker"],
+    "@teak/backend": ["@teak/backend@workspace:apps/backend"],
 
     "@teak/docs": ["@teak/docs@workspace:apps/docs"],
 
@@ -1102,7 +1102,7 @@
 
     "@teak/shared": ["@teak/shared@workspace:packages/shared"],
 
-    "@teak/tests": ["@teak/tests@workspace:packages/tests"],
+    "@teak/e2e": ["@teak/e2e@workspace:e2e"],
 
     "@teak/web": ["@teak/web@workspace:apps/web"],
 

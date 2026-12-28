@@ -56,8 +56,8 @@ mock.module("cloudflare:workers", () => ({
   },
 }));
 const { setWorkerTransport } = await import("../lib/appApi");
-const { readV1ThroughCoreWorker } = await import("../server/coreWorker");
-readV1ThroughCoreWorker();
+const { readV1ThroughBackendWorker } = await import("../server/backendWorker");
+readV1ThroughBackendWorker();
 
 const { workerResponse } = await import("../server/workerRoutes");
 

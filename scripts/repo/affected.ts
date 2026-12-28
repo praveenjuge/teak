@@ -60,7 +60,7 @@ export const readWorkspaces = Effect.fn("readWorkspaces")(function* (
  * affected.test.ts finds the imports and paths this misses.
  */
 export const READS: Readonly<Record<string, readonly string[]>> = {
-  "apps/core-worker": ["plugins/teak/skills"],
+  "apps/backend": ["plugins/teak/skills"],
   "apps/docs": [".agents/skills"],
   "apps/extension": [
     "apps/web/src/styles/theme.css",
@@ -74,15 +74,15 @@ export const READS: Readonly<Record<string, readonly string[]>> = {
     "apps/apple/Packages/TeakKit/Sources/TeakCore/Backend/V1Wire.swift",
   ],
   "packages/sdk": [
-    "apps/core-worker/migrations",
-    "apps/core-worker/src",
-    "apps/core-worker/wrangler.jsonc",
+    "apps/backend/migrations",
+    "apps/backend/src",
+    "apps/backend/wrangler.jsonc",
   ],
   "packages/shared": ["packages/i18n"],
-  "packages/tests": [
+  e2e: [
     ".agents/skills",
     "apps/cli/src",
-    "apps/core-worker/src/email",
+    "apps/backend/src/email",
     "apps/extension",
     "packages/i18n",
   ],
@@ -95,7 +95,7 @@ export const READS: Readonly<Record<string, readonly string[]>> = {
     "apps/apple",
     "apps/cli/package.json",
     "apps/cli/src",
-    "apps/core-worker",
+    "apps/backend",
     "apps/docs/components",
     "apps/docs/content",
     "apps/docs/public",

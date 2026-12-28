@@ -1,8 +1,8 @@
 #!/usr/bin/env bun
-// The local stack (the WorkOS emulator, the Core Worker under `wrangler
+// The local stack (the WorkOS emulator, the backend under `wrangler
 // dev`, and the web app), started for this checkout. `bun run dev`
 // runs it with `--dev` (kept between runs, with a seeded dev account);
-// packages/tests runs the E2E suite against a fresh one.
+// e2e runs the E2E suite against a fresh one.
 import { join } from "node:path";
 import { Cause, Console, Effect, Exit, Fiber } from "effect";
 import {
@@ -103,7 +103,7 @@ export const localStack = <E = never, R = never>({
 const SIGNAL_CODES = { SIGINT: 130, SIGTERM: 143 } as const;
 
 /**
- * `localStack` for Promise callers (packages/tests' e2e runner): resolves
+ * `localStack` for Promise callers (e2e' e2e runner): resolves
  * with the exit code. SIGINT or SIGTERM stops the stack first, then resolves
  * with 130 or 143.
  */

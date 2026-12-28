@@ -14,8 +14,8 @@ import { releaseProperties } from "@/lib/posthog-config";
 import packageJson from "../../package.json" with { type: "json" };
 
 // The web Worker's one Effect runtime: every request, server function and
-// error report runs on it. It gives Effect code the same things the Core
-// Worker's boundary does: structured logs Workers Logs indexes, Effect spans
+// error report runs on it. It gives Effect code the same things the backend's
+// boundary does: structured logs Workers Logs indexes, Effect spans
 // as Workers custom spans (so the runtime's own fetch and service-binding
 // spans nest under them), PostHog as the error reporter, and an HttpClient
 // over `fetch`. Settings come from Effect `Config`, which reads

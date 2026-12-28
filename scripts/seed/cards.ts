@@ -7,7 +7,7 @@
 //   (scripts/screenshots). Its files are in `files/`, with sources and
 //   licenses here.
 //
-// The Core Worker's dev seed packs (apps/core-worker/src/backend/devSeed) are
+// The backend's dev seed packs (apps/backend/src/backend/devSeed) are
 // separate: they write finished cards straight into a local vault, in states
 // the API can't make.
 

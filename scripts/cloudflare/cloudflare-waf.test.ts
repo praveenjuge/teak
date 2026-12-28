@@ -5,7 +5,7 @@ import { unstable_readConfig } from "wrangler";
 import {
   API_PROXY_MAX_BODY_BYTES,
   upstreamPathFor,
-} from "../../apps/core-worker/src/edge/apiProxy";
+} from "../../apps/backend/src/edge/apiProxy";
 import {
   declaredLengthOver,
   FILES_HOST,
@@ -14,7 +14,7 @@ import {
   WAF_RULES,
   WAF_ZONE_NAME,
   type WafRule,
-} from "../../apps/core-worker/waf/rules";
+} from "../../apps/backend/waf/rules";
 import {
   type LiveRule,
   planWafChanges,
@@ -158,10 +158,7 @@ describe("the managed rules", () => {
   test("the rules cover exactly the API requests the Worker proxies", () => {
     expect(WAF_ZONE_NAME).toBe(
       unstable_readConfig({
-        config: resolve(
-          import.meta.dir,
-          "../../apps/core-worker/wrangler.jsonc"
-        ),
+        config: resolve(import.meta.dir, "../../apps/backend/wrangler.jsonc"),
       }).vars.API_PUBLIC_HOST as string
     );
     for (const path of ["/api", "/api/v1/cards", "/mcp", "/mcp/x"]) {
@@ -174,7 +171,7 @@ describe("the managed rules", () => {
 
   test("the scanner rule covers the files host the Worker serves", () => {
     const config = unstable_readConfig({
-      config: resolve(import.meta.dir, "../../apps/core-worker/wrangler.jsonc"),
+      config: resolve(import.meta.dir, "../../apps/backend/wrangler.jsonc"),
     });
     const patterns = (config.routes ?? []).map((route) =>
       typeof route === "string" ? route : route.pattern

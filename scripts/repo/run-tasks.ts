@@ -32,7 +32,7 @@ const ALWAYS = new Set(["test:repo"]);
 const SLOWEST = [
   "apps/docs",
   "apps/cli",
-  "apps/core-worker",
+  "apps/backend",
   "apps/web",
   "packages/sdk",
 ];

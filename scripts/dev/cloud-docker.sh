@@ -8,15 +8,15 @@
 # deploy an image it built.
 #
 # The SessionStart hook exports it as WRANGLER_DOCKER_BIN, so `wrangler dev`
-# builds the Core Worker's Containers through it. Wrangler pipes the
+# builds the backend's Containers through it. Wrangler pipes the
 # Dockerfile on stdin (`-f -`), which this reads too. `wrangler deploy` uses
 # the same binary, so only local images are rewritten: `wrangler dev` tags its
 # builds `cloudflare-dev/…`, and `local-build` builds by hand. Any other build,
 # a deploy's included, runs unchanged (and so fails here, as before).
 #
 #   scripts/dev/cloud-docker.sh local-build <tag> <context> [Dockerfile] [-- docker build args]
-#   scripts/dev/cloud-docker.sh local-build teak-renderer apps/core-worker/container
-#   scripts/dev/cloud-docker.sh local-build teak-fetcher . apps/core-worker/fetcher/Dockerfile
+#   scripts/dev/cloud-docker.sh local-build teak-renderer apps/backend/container
+#   scripts/dev/cloud-docker.sh local-build teak-fetcher . apps/backend/fetcher/Dockerfile
 set -euo pipefail
 
 local_tag=""

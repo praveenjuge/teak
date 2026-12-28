@@ -10,7 +10,7 @@ A signed-out visitor to any app route signs in with email and password on Teak's
 
 - Any app URL or `/sign-in` signed out; Settings → "Sign out" or Ctrl+K → "sign out"; teakvault.com's header (locally `bun run --cwd apps/docs build:site`, then `bunx blume preview` in `apps/docs`).
 
-**Proved by** `bunx e2e run src/web/sign-in-entry.e2e.ts src/journey/07-account-lifecycle.e2e.ts src/web/data-layer.e2e.ts` from `packages/tests` (Redirect, Sign in, Deep link, Sign out (Settings), Signed-in entry, First paint).
+**Proved by** `bunx e2e run src/web/sign-in-entry.e2e.ts src/journey/07-account-lifecycle.e2e.ts src/web/data-layer.e2e.ts` from `e2e` (Redirect, Sign in, Deep link, Sign out (Settings), Signed-in entry, First paint).
 
 Preconditions: `open_session` starts signed out; credentials are `account.email` and `account.password` in `.agents/.state/stack.json`.
 
@@ -51,7 +51,7 @@ Settings is pages under `/settings`: **Account** (`/settings`), **Plan** (`/sett
 
 - Sidebar "Settings", `G` `S`, or `/settings`; any "Upgrade" lands on `/settings/plan`; Security → "Delete your account".
 
-**Proved by** `bunx e2e run src/web/settings-account.e2e.ts src/web/settings-navigation.e2e.ts src/web/settings-theme.e2e.ts src/web/composer-and-settings.e2e.ts src/web/command-palette.e2e.ts src/web/errors-pages.e2e.ts` from `packages/tests` (Navigate, Theme, Devices, Plan, Delete account (don't), Old links, Not found).
+**Proved by** `bunx e2e run src/web/settings-account.e2e.ts src/web/settings-navigation.e2e.ts src/web/settings-theme.e2e.ts src/web/composer-and-settings.e2e.ts src/web/command-palette.e2e.ts src/web/errors-pages.e2e.ts` from `e2e` (Navigate, Theme, Devices, Plan, Delete account (don't), Old links, Not found).
 
 Preconditions: signed in ([sign-in](./web.md#sign-in-and-sign-out)); no key named for this run (at most 10 active keys).
 
@@ -96,7 +96,7 @@ User docs: [Features → Language](../../../../apps/docs/content/docs/features.m
 - Settings → Appearance → "Language"; `?__locale=en-XA` in development.
 - Apple: Settings → Language (Mac: General → Language), or the system's per-app language. Android: Settings → Appearance → Language, or system Settings → Apps → Teak Dev → Language.
 
-**Proved by** `bunx e2e run src/web/language.e2e.ts src/web/i18n-pseudo.e2e.ts` from `packages/tests` (Switch, Pseudo-locale).
+**Proved by** `bunx e2e run src/web/language.e2e.ts src/web/i18n-pseudo.e2e.ts` from `e2e` (Switch, Pseudo-locale).
 
 Preconditions: start in English.
 
@@ -133,11 +133,11 @@ User docs: [Features → Install the web app](../../../../apps/docs/content/docs
 
 - Chrome or Edge: **Install Teak**; Safari: **File → Add to Dock**; iPhone: **Share → Add to Home Screen**. Android Chrome or ChromeOS: **Share** → **Teak**.
 
-**Proved by** `bunx e2e run src/web/install.e2e.ts` from `packages/tests`.
+**Proved by** `bunx e2e run src/web/install.e2e.ts` from `e2e`.
 
 *Driving it with the e2e runner and curl.*
 
-- `bunx e2e run src/web/install.e2e.ts` from `packages/tests`: manifest and icons, a text-and-PNG share (composer filled, URL cleaned, reload asks again, "Save", image card saved) and a signed-out share. `--video on` records to `.e2e/chromium/results/`.
+- `bunx e2e run src/web/install.e2e.ts` from `e2e`: manifest and icons, a text-and-PNG share (composer filled, URL cleaned, reload asks again, "Save", image card saved) and a signed-out share. `--video on` records to `.e2e/chromium/results/`.
 - `curl -sI <web>/sw.js` shows the worker's headers; `curl -s -i -X POST -F text=hi -F files=@<png> <web>/share` shows the fallback's 303 to `/?compose=1&text=hi&share=missing`.
 - A real share sheet needs an Android emulator with Chrome and HTTPS.
 
@@ -159,7 +159,7 @@ When a read or save fails or the connection drops, Teak says what happened where
 
 - Any library page, `/tags`, Settings, the sidebar's Folders. "New" → "Record audio" (`R`). Link tiles and media dialogs. `/trash` → "Delete forever". Ctrl+K "Sign out", "Toggle theme". Offline. Settings → Account → "Delete account".
 
-**Proved by** `bunx e2e run src/web/errors-reads.e2e.ts src/web/offline.e2e.ts` from `packages/tests` (Page, Tags summary, Offline).
+**Proved by** `bunx e2e run src/web/errors-reads.e2e.ts src/web/offline.e2e.ts` from `e2e` (Page, Tags summary, Offline).
 
 *Driving it with Playwright.*
 
@@ -193,12 +193,12 @@ User docs: [Features → Card types](../../../../apps/docs/content/docs/features
 - Sidebar "New" ("+" when collapsed); phones: the header's "+" "New" (not on Trash).
 - Ctrl+K: "New note", "Upload files".
 
-**Proved by** `bunx e2e run src/web/markdown-editor-blocks.e2e.ts src/web/focus-mode.e2e.ts src/web/paste-links.e2e.ts src/web/upload-files.e2e.ts src/web/markdown-editor-drafts.e2e.ts src/web/record-audio.e2e.ts` from `packages/tests` (Text, Link, Focus editor).
+**Proved by** `bunx e2e run src/web/markdown-editor-blocks.e2e.ts src/web/focus-mode.e2e.ts src/web/paste-links.e2e.ts src/web/upload-files.e2e.ts src/web/markdown-editor-drafts.e2e.ts src/web/record-audio.e2e.ts` from `e2e` (Text, Link, Focus editor).
 
 Preconditions: signed in on `/` ([sign-in](./web.md#sign-in-and-sign-out)), grid loaded, no card with this run's marker.
 
 - **Save a link again.** Again or `http://www.example.com/?verify-<run-id>&utm_source=x`: "Already in Teak · Moved to the top" with "Open", still one card, first. Archived: "Already in Teak · Moved back from Archive". Trashed: nothing saved, text kept, "This link is in Trash" → "Restore": "Restored from Trash · Moved to the top".
-- **Paste a list of links.** Paste (`ClipboardEvent` `text/plain`, like `pasteMarkdown` in `packages/tests/src/web/editor-library.ts`) `https://example.com/verify-<run-id>/1` … `/12`: "Save 12 links" (101+: "Save first 100 links") → "Saving links · 8 of 12" → "Saved 12 links". One known of three: "Saved 2 links · 1 already in Teak, moved to the top". The network log shows `POST /v1/link-pastes` (202 `{ id }`), then `GET /v1/link-pastes/<id>` every few seconds until `status` isn't `running`. `/a`, `/b`, `/a`: "Save 2 links". During a save: "Still saving your last links. Try again in a moment." Make the `paste-links` pack's 195 cards by hand (no seed makes it) and paste its ten plus five new: "Saved … of … links · You've reached 200 cards" with "Upgrade".
+- **Paste a list of links.** Paste (`ClipboardEvent` `text/plain`, like `pasteMarkdown` in `e2e/src/web/editor-library.ts`) `https://example.com/verify-<run-id>/1` … `/12`: "Save 12 links" (101+: "Save first 100 links") → "Saving links · 8 of 12" → "Saved 12 links". One known of three: "Saved 2 links · 1 already in Teak, moved to the top". The network log shows `POST /v1/link-pastes` (202 `{ id }`), then `GET /v1/link-pastes/<id>` every few seconds until `status` isn't `running`. `/a`, `/b`, `/a`: "Save 2 links". During a save: "Still saving your last links. Try again in a moment." Make the `paste-links` pack's 195 cards by hand (no seed makes it) and paste its ten plus five new: "Saved … of … links · You've reached 200 cards" with "Upgrade".
 - **Link inside a sentence.** `Read verify-<run-id> (https://example.com/?verify-<run-id>-s).`: "Open link" opens `https://example.com/?verify-<run-id>-s`; the card reads "Read verify-<run-id>.".
 - **Characters.** `verify-<run-id> 3 < 5 & 7 > 2 <b>not bold</b>` reads exactly that.
 - **Quote.** `"verify-<run-id> quote"`: "Quote: verify-<run-id> quote", dialog "Quote".
@@ -212,7 +212,7 @@ Preconditions: signed in on `/` ([sign-in](./web.md#sign-in-and-sign-out)), grid
 - **Wrong ending.** Upload a WebP named `verify-<run-id>.jpg`: "File uploaded", and the card is `verify-<run-id>.webp` with a thumbnail. Over the API: `POST /v1/uploads`, `PUT` the bytes to its `uploadUrl`, then `POST /v1/cards` with its `fileKey`.
 - **Odd system types.** `POST /v1/uploads` with `design.fig` as `application/x-xfig`, `rows.csv` as `text/comma-separated-values` or `memo.m4a` as `audio/mpeg` (Linux and Android names): taken by the file name. `photo.png` as `video/mp4`: `400 TYPE_MISMATCH`.
 - **Audio preview.** Upload an eight-second WAV, open the card, press Play and check that time advances. Pause and press End on Seek to reach the last second. Covered by `audio-preview.e2e.ts`.
-- **File links.** Open an uploaded video and audio card and play it: the network log shows the file's `files.<host>/…/stored/file/…` link answer `Range: bytes=0-` with 206 and `Content-Range: bytes 0-<size-1>/<size>`. On that signed link: HEAD gives 200 with `Accept-Ranges`, `Content-Length` and `ETag`; `Range: bytes=10-19` → 206, 10 bytes; `bytes=-5` → the last 5; past the end → 416 `bytes */<size>` (production R2 only; Miniflare answers 206 with the whole file); `If-None-Match: <etag>` → 304, before and after a full GET fills the edge cache. An export's signed ZIP link answers the same. A browser reload doesn't send `If-None-Match` for media, so send it yourself (`packages/tests/src/journey/03-api.e2e.ts` has the local check).
+- **File links.** Open an uploaded video and audio card and play it: the network log shows the file's `files.<host>/…/stored/file/…` link answer `Range: bytes=0-` with 206 and `Content-Range: bytes 0-<size-1>/<size>`. On that signed link: HEAD gives 200 with `Accept-Ranges`, `Content-Length` and `ETag`; `Range: bytes=10-19` → 206, 10 bytes; `bytes=-5` → the last 5; past the end → 416 `bytes */<size>` (production R2 only; Miniflare answers 206 with the whole file); `If-None-Match: <etag>` → 304, before and after a full GET fills the edge cache. An export's signed ZIP link answers the same. A browser reload doesn't send `If-None-Match` for media, so send it yourself (`e2e/src/journey/03-api.e2e.ts` has the local check).
 - **Instant upload card.** In the library's own view, a picked, dropped or pasted file shows a disabled card at once (an `Image: <name>` card with a `blob:` preview for pictures) with a progressbar "Uploading <n>%"; the real card replaces it when the upload ends. Delay the file's `PUT` with a route to see it. Abort the `PUT`: the card stays with "Upload failed", "Retry" and "Remove" (until reload); Retry with the route passing ends in the real card. Hidden in Trash, Archive, Favorites, folders and searches.
 - **The server makes the card.** The network log shows `POST /v1/uploads` with `card` (no `width` or `height`), then the `PUT`, whose answer has `data.cardId`; no `POST /v1/cards`. Close the tab once the `PUT` is sent in full: the card is there on the next open. A file of 8 MB or more goes in parts and its `complete` answers the `cardId`.
 - **Checked just after.** The `PUT` answers before the file is checked and stored, so a picture's local preview stays up until the card has its own, then lies under it until that one loads (delay the stored picture with a route): no empty tile and no change of height between them. Upload `broken.svg` holding `<svg nope`: "File uploaded", then the card reads "This file couldn’t be read. Upload it again." in the grid and when opened, with no Download; "Refresh details" is refused.
@@ -244,13 +244,13 @@ User docs: [Features → Card types](../../../../apps/docs/content/docs/features
 
 - Open a palette card; "Add color" sits under the swatches. Apple and Android: [Apple app](./apps.md#apple-app-iphone-ipad-mac), [Android app](./apps.md#android-app).
 
-**Proved by** `bunx e2e run src/web/palette-colors.e2e.ts` from `packages/tests` (Add, Remove and Undo, Limits).
+**Proved by** `bunx e2e run src/web/palette-colors.e2e.ts` from `e2e` (Add, Remove and Undo, Limits).
 
 *Driving it with the e2e MCP server and the CLI.*
 
 - **Make a palette.** Save `#E63946 #F1FAEE #457B9D verify-<run-id>`; about 30 s later it's "Palette: …". Never edit a seeded palette. Open Add color, type a draft and press Escape. The palette stays open and reopening Add color clears the draft. Right-click a swatch and remove it. Check that only that color disappears, then Undo.
 - **Search.** Remove it again; `#2A9D8F` + Enter shows chip "Remove #2A9D8F" and the palette; `/?color=457b9d` finds nothing.
-- **CLI and API.** With `TEAK_API_URL` (`urls.apiOrigin`) and `TEAK_API_KEY` ([api-cli-mcp](./backend.md#api-cli-and-mcp); on the E2E stack `createApiAccount` from `packages/tests/src/helpers/app.ts`): `bun apps/cli/src/index.ts cards update <id> --add-color 264653 --add-color "#eaac8b" …` until `cards get <id>` lists 12. One more exits 1 "A palette holds up to 12 colors"; `PATCH` `{"removeColors":["#EAAC8B"],"addColors":["#000000"]}` swaps (200). `--add-color teal` exits 2; a text card answers 400 `TYPE_MISMATCH`; removing the last color 400 `INVALID_INPUT` "A palette needs at least one color".
+- **CLI and API.** With `TEAK_API_URL` (`urls.apiOrigin`) and `TEAK_API_KEY` ([api-cli-mcp](./backend.md#api-cli-and-mcp); on the E2E stack `createApiAccount` from `e2e/src/helpers/app.ts`): `bun apps/cli/src/index.ts cards update <id> --add-color 264653 --add-color "#eaac8b" …` until `cards get <id>` lists 12. One more exits 1 "A palette holds up to 12 colors"; `PATCH` `{"removeColors":["#EAAC8B"],"addColors":["#000000"]}` swaps (200). `--add-color teal` exits 2; a text card answers 400 `TYPE_MISMATCH`; removing the last color 400 `INVALID_INPUT` "A palette needs at least one color".
 - **MCP.** `teak_v1_update_card` lists `addColors`/`removeColors`; a `removeColors` call answers "Card updated" with the new `colors`.
 - **Cleanup.** Delete the palette forever; revoke the key.
 
@@ -271,7 +271,7 @@ User docs: [Features → Tables in notes](../../../../apps/docs/content/docs/fea
 - A text card, the composer, or Focus (⌘E) → `/table`.
 - Apple and Android: open a note under `#scenario-note-tables` or `#scenario-checklists`.
 
-**Proved by** `bunx e2e run src/web/note-tables.e2e.ts` from `packages/tests` (Insert and fill, Menu, Save and reopen).
+**Proved by** `bunx e2e run src/web/note-tables.e2e.ts` from `e2e` (Insert and fill, Menu, Save and reopen).
 
 *Driving it with Playwright (or e2e MCP).*
 
@@ -304,7 +304,7 @@ User docs: [Features → Link cards](../../../../apps/docs/content/docs/features
 - Any open card → "Linked from".
 - `teak links <card-id>`, `GET /v1/cards/<card-id>`, `teak_v1_get_card_links`.
 
-**Proved by** `bunx e2e run src/web/card-links.e2e.ts` from `packages/tests` (Insert, Live title, Open).
+**Proved by** `bunx e2e run src/web/card-links.e2e.ts` from `e2e` (Insert, Live title, Open).
 
 Preconditions: no seed makes the `card-links` and `backlinks` packs ("Before driving" in [the skill](../SKILL.md#before-driving)); locally make the cards by hand or report the step unreachable. Pills and "Linked from" update within a second of a save.
 
@@ -336,7 +336,7 @@ User docs: [Features → Smart search](../../../../apps/docs/content/docs/featur
 
 - The header combobox ("Search everything", "Search favorites", …) or `/`; Ctrl+K (⌘K); sidebar links; `g e`, `g f`, `g a`, `g t` (Trash), `g l` (Tags), `g s`.
 
-**Proved by** `bunx e2e run src/web/search-qualifiers.e2e.ts src/web/search-url.e2e.ts src/web/revisit.e2e.ts src/web/sidebar-navigation.e2e.ts src/web/folders.e2e.ts src/web/tags.e2e.ts src/web/offline.e2e.ts` from `packages/tests` (Search, Chips, Search in the URL, Revisit, Sidebar, Folder, Smart folder, Local library offline).
+**Proved by** `bunx e2e run src/web/search-qualifiers.e2e.ts src/web/search-url.e2e.ts src/web/revisit.e2e.ts src/web/sidebar-navigation.e2e.ts src/web/folders.e2e.ts src/web/tags.e2e.ts src/web/offline.e2e.ts` from `e2e` (Search, Chips, Search in the URL, Revisit, Sidebar, Folder, Smart folder, Local library offline).
 
 Precondition: a card holding this run's marker ([capture](./web.md#capture) or the API).
 
@@ -399,7 +399,7 @@ User docs: [Features → Smart search](../../../../apps/docs/content/docs/featur
 - Search box (`/`), the `?` sheet, the pack's smart folders.
 - Apple and Android: `apple-search-operators` in [apple](./apps.md#apple-app-iphone-ipad-mac), `android-search-operators` in [android](./apps.md#android-app). Hints come from `packages/shared/search/suggestionHints.ts`.
 
-**Proved by** `bunx e2e run src/web/search-operators.e2e.ts` from `packages/tests` (Exclude, Suggestions, OR and groups, Smart folders).
+**Proved by** `bunx e2e run src/web/search-operators.e2e.ts` from `e2e` (Exclude, Suggestions, OR and groups, Smart folders).
 
 Preconditions: no seed makes the `search-operators` pack ("Before driving" in [the skill](../SKILL.md#before-driving)): make the cards a counted step reads by hand, or report it unreachable. The counts below assume that pack: 400 cards, folders "Inbox" and "Reading list", three smart folders.
 
@@ -441,7 +441,7 @@ User docs: [Features → Pinned cards](../../../../apps/docs/content/docs/featur
 
 - Right-click or "More actions" on a card → "Pin to top", or `p`. Search `is:pinned`.
 
-**Proved by** `bunx e2e run src/web/pinning.e2e.ts src/journey/03-api.e2e.ts src/journey/04-cli.e2e.ts src/journey/05-mcp.e2e.ts` from `packages/tests` (Pin from the menu, Reorder, Cap, Lifecycle, API, CLI, MCP).
+**Proved by** `bunx e2e run src/web/pinning.e2e.ts src/journey/03-api.e2e.ts src/journey/04-cli.e2e.ts src/journey/05-mcp.e2e.ts` from `e2e` (Pin from the menu, Reorder, Cap, Lifecycle, API, CLI, MCP).
 
 Preconditions: notes `verify-<run-id> one`, `two`, `three`; for the cap, 13 more via `POST /v1/cards/bulk` (`operation: "create"`); a key from `scripts/api-key.ts mint`.
 
@@ -470,7 +470,7 @@ User docs: [Features → Folder rules](../../../../apps/docs/content/docs/featur
 
 - A folder's "Edit folder" (or sidebar "More for <name>" → "Edit…") → "Add a rule".
 
-**Proved by** `bunx e2e run src/web/folder-rules.e2e.ts` from `packages/tests` (Tags and undo, Auto-file, Guards).
+**Proved by** `bunx e2e run src/web/folder-rules.e2e.ts` from `e2e` (Tags and undo, Auto-file, Guards).
 
 Preconditions: a local stack with the fake AI (no `bunx wrangler login`), which tags new text cards. **Auto-file** and **Guards** use the `folder-rules` pack, which no seed makes ("Before driving" in [the skill](../SKILL.md#before-driving)): make the folder by hand with the rules the step reads, or report it unreachable.
 
@@ -498,7 +498,7 @@ The web grid has one layout: a 16 px gap, columns at least 168 px wide and at mo
 
 - Everything, any folder, Favorites, a search, or "Revisit" in the View menu (same tile, unframed). Dark mode follows Settings → Appearance or the system. No density choice.
 
-**Proved by** `bunx e2e run src/web/card-tiles.e2e.ts src/web/grid-layout-stability.e2e.ts` from `packages/tests` (Seeded types, Scroll without shifts).
+**Proved by** `bunx e2e run src/web/card-tiles.e2e.ts src/web/grid-layout-stability.e2e.ts` from `e2e` (Seeded types, Scroll without shifts).
 
 *Driving it with the e2e MCP server and the API.*
 
@@ -526,7 +526,7 @@ User docs: [Features → Grid](../../../../apps/docs/content/docs/features.mdx#g
 - `tap` a card ("Text: …", "Link: …", "Quote: …", "Palette: …", "Image: …"), Enter, or `/?card=<id>`; hover buttons or `right_click`; `/archive`, `/trash`.
 - Card keys `f`, `e`, `t`, `x`, Delete; dialog keys `o` (⌘↵), `c`, `d`, `n`, `t`.
 
-**Proved by** `bunx e2e run src/web/data-layer.e2e.ts src/web/done-states.e2e.ts src/web/file-code-preview.e2e.ts src/web/trash-delete-forever.e2e.ts src/journey/09-web-product-surfaces.e2e.ts src/journey/17-empty-trash.e2e.ts` from `packages/tests` (Source file preview, Favorite, Restore, Delete forever, Empty Trash, Bulk, Done caption).
+**Proved by** `bunx e2e run src/web/data-layer.e2e.ts src/web/done-states.e2e.ts src/web/file-code-preview.e2e.ts src/web/trash-delete-forever.e2e.ts src/journey/09-web-product-surfaces.e2e.ts src/journey/17-empty-trash.e2e.ts` from `e2e` (Source file preview, Favorite, Restore, Delete forever, Empty Trash, Bulk, Done caption).
 
 Preconditions: signed in, a marked text card ([capture](./web.md#capture), [find](./web.md#find)). Undo anything done to seeded cards.
 
@@ -600,7 +600,7 @@ On the web, every way to open a link card's page goes one path. A link with an a
 
 - "Open link" on a card, the dialog's title or image, or `/open/<cardId>`.
 
-**Proved by** `bunx e2e run src/web/dead-link.e2e.ts` from `packages/tests` (Alive or unsure, No copy).
+**Proved by** `bunx e2e run src/web/dead-link.e2e.ts` from `e2e` (Alive or unsure, No copy).
 
 Preconditions: seed `dead-links` ("Before driving" in [the skill](../SKILL.md#before-driving)); its links point at httpbin.org. On the E2E stack the fetcher only reaches a local server: start one that answers `/status/<code>` (e.g. `bun -e 'Bun.serve({port:4590,fetch:(r)=>new Response(null,{status:Number(new URL(r.url).pathname.split("/")[2])||200})})'`) and seed with `"origin":"http://1.1.1.1/teak-e2e-forward/4590"`. Search `#scenario-dead-links`.
 
@@ -630,7 +630,7 @@ User docs: [Features → Saved copies of pages](../../../../apps/docs/content/do
 
 - A link card's **Details**; the extension (⌥⇧S); **More actions** → "Refresh details".
 
-**Proved by** `bunx e2e run src/web/link-states.e2e.ts` from `packages/tests` (States).
+**Proved by** `bunx e2e run src/web/link-states.e2e.ts` from `e2e` (States).
 
 *Driving it with e2e MCP and the API.*
 
@@ -661,7 +661,7 @@ User docs: [Features → Read](../../../../apps/docs/content/docs/features.mdx#r
 - While a test card is open, mark it done and use Undo on the notification. Verify the card stays open and offers Mark as done again.
 - Open a saved article's card; `R` or **Preview** switches. Search a phrase inside an article.
 
-**Proved by** `bunx e2e run src/web/reader.e2e.ts` from `packages/tests` (Toggle).
+**Proved by** `bunx e2e run src/web/reader.e2e.ts` from `e2e` (Toggle).
 
 *Driving it with e2e MCP and the API.*
 
@@ -694,11 +694,11 @@ User docs: [Features → Highlights](../../../../apps/docs/content/docs/features
 - A saved article on **Read** → select → **Highlight** or `H`.
 - Settings → Import & export → Instapaper or Omnivore.
 
-**Proved by** `bunx e2e run src/web/highlights.e2e.ts src/journey/03-api.e2e.ts src/journey/04-cli.e2e.ts` from `packages/tests` (Make one, Note, API and CLI).
+**Proved by** `bunx e2e run src/web/highlights.e2e.ts src/journey/03-api.e2e.ts src/journey/04-cli.e2e.ts` from `e2e` (Make one, Note, API and CLI).
 
 *Driving it with e2e MCP and the API.*
 
-Preconditions: seed `reader-mix` ("Before driving" in [the skill](../SKILL.md#before-driving)) and wait for `article.wordCount` in `GET /v1/cards?q=%23scenario-reader&include=metadata`. No seed makes the `highlights-mix` pack: make highlights by hand or report the step unreachable. Import fixtures: `packages/tests/src/web/import-fixtures/instapaper-highlights.csv` (49 selections) and `omnivore-highlights.zip`.
+Preconditions: seed `reader-mix` ("Before driving" in [the skill](../SKILL.md#before-driving)) and wait for `article.wordCount` in `GET /v1/cards?q=%23scenario-reader&include=metadata`. No seed makes the `highlights-mix` pack: make highlights by hand or report the step unreachable. Import fixtures: `e2e/src/web/import-fixtures/instapaper-highlights.csv` (49 selections) and `omnivore-highlights.zip`.
 
 Steps:
 
@@ -728,7 +728,7 @@ User docs: [Features → AI enrichment](../../../../apps/docs/content/docs/featu
 
 - Save a Vimeo or episode link, then search a phrase from it or open the card; "More" → "Refresh details".
 
-**Proved by** `bunx e2e run src/web/link-states.e2e.ts` from `packages/tests` (Spoken phrase, YouTube facts).
+**Proved by** `bunx e2e run src/web/link-states.e2e.ts` from `e2e` (Spoken phrase, YouTube facts).
 
 Preconditions: seed `link-transcripts` ("Before driving" in [the skill](../SKILL.md#before-driving)) for the seeded steps; search `#scenario-link-transcripts`. Live saves need the link-fetch and media Containers (x86-64 Docker or `TEAK_DEV_CONTAINERS=1` locally); Whisper is fake without `bunx wrangler login`.
 
@@ -755,9 +755,9 @@ User docs: [Import](../../../../apps/docs/content/docs/%28data%29/import.mdx).
 
 - Settings → "Import & export" (`/settings/data`) → region "Import", or the palette's "Import".
 
-**Proved by** `bunx e2e run src/web/import-csv.e2e.ts src/web/import-teak-archive.e2e.ts` from `packages/tests` (Import a CSV, Missing url column, Teak archive fixture).
+**Proved by** `bunx e2e run src/web/import-csv.e2e.ts src/web/import-teak-archive.e2e.ts` from `e2e` (Import a CSV, Missing url column, Teak archive fixture).
 
-Preconditions: no import running. Fixtures in `packages/tests/src/web/import-fixtures/` (upload paths relative to `packages/tests`): `full.csv`, `aliases.csv`, `no-url.csv`, `variants.csv`, `unsafe-urls.csv`, `semicolon.csv`, `unclosed-quote.csv`. Edge-case files, `links.txt` among them, are in `apps/core-worker/src/workflows/import/sources/fixtures/`.
+Preconditions: no import running. Fixtures in `e2e/src/web/import-fixtures/` (upload paths relative to `e2e`): `full.csv`, `aliases.csv`, `no-url.csv`, `variants.csv`, `unsafe-urls.csv`, `semicolon.csv`, `unclosed-quote.csv`. Edge-case files, `links.txt` among them, are in `apps/backend/src/workflows/import/sources/fixtures/`.
 
 Steps:
 
@@ -787,12 +787,12 @@ Steps:
 
 **Gotchas:**
 
-- A new import mode needs the Core Worker deployed: the backend checks the mode and the Workflow parses it.
-- `bun test apps/core-worker/src/workflows/import` runs the parsers and the import Workflow.
+- A new import mode needs the backend deployed: it checks the mode and the Workflow parses it.
+- `bun test apps/backend/src/workflows/import` runs the parsers and the import Workflow.
 - Rows count like a spreadsheet (header is row 1).
 - Free plan stops at 200 cards and slows after 30: use an account with room.
 - Deleting a file from an archive doesn't test `import-archive-partial` ("Missing ZIP entry" is caught before extraction); use the header change.
-- The cause of an extraction failure is in the Core Worker log as `[workflows/import] file extraction failed` with its `failureClass`, locally in `.agents/.state/stack.log`.
+- The cause of an extraction failure is in the backend log as `[workflows/import] file extraction failed` with its `failureClass`, locally in `.agents/.state/stack.log`.
 - Export runs once a week per account: keep the first ZIP.
 
 ## Export
@@ -805,7 +805,7 @@ User docs: [Export](../../../../apps/docs/content/docs/%28data%29/export.mdx).
 
 - Settings → "Import & export" (`/settings/data`) → "Export", or the palette's "Export".
 
-**Proved by** `bunx e2e run src/web/export.e2e.ts src/journey/15-background-work.e2e.ts` from `packages/tests` (Ready).
+**Proved by** `bunx e2e run src/web/export.e2e.ts src/journey/15-background-work.e2e.ts` from `e2e` (Ready).
 
 Precondition: signed in ([sign-in](./web.md#sign-in-and-sign-out)) on a fresh local-stack account; an export uses the account's week.
 
@@ -833,13 +833,13 @@ teakvault.com's docs, built from `apps/docs/content` with Blume. Every page has 
 - Markdown: e.g. `/docs/testing.md`.
 - Built site: `bun run --cwd apps/docs build:site`, then `bunx blume preview` in `apps/docs`.
 
-**Proved by** `bunx e2e run src/docs/crawl.e2e.ts src/docs/pages.e2e.ts src/docs/meta.e2e.ts` from `packages/tests` (Links).
+**Proved by** `bunx e2e run src/docs/crawl.e2e.ts src/docs/pages.e2e.ts src/docs/meta.e2e.ts` from `e2e` (Links).
 
 Precondition: the docs dev server answers `200` at `/docs`.
 
 - **Sidebar.** `<docsOrigin>/docs/architecture`: "Welcome to Teak", "Features", "Support", then "Apps" (iPhone, iPad and Mac, Android, Browser Extensions, Raycast, CLI), "Data" (Import, Export), "Developers" (API, API Quickstart, TypeScript SDK, MCP, WebMCP, AI Agents), "Open Source" (Development, Architecture, Workspaces, Testing, Adding a Feature, Translating, Self-Hosting), "Legal", each with an icon; the current page highlighted, breadcrumb names the group, headings keep full titles ("Mac App", "Command Line").
 - **Page.** Heading = `title`, description shown, "On this page" lists the H2s. Dark (`colorScheme: "dark"`) and 390px: `document.documentElement.scrollWidth` ≤ window width; wide tables scroll in their box.
-- **Images.** `/docs/architecture`: an `img` in `article.prose` under the first paragraph whose alt starts "Teak's apps talk to the Core Worker"; `tap` enlarges it. `/docs/features`: the open card image has markers 1 to 3, and the list names Tags, Summary, Colors.
+- **Images.** `/docs/architecture`: an `img` in `article.prose` under the first paragraph whose alt starts "Teak's apps talk to the backend"; `tap` enlarges it. `/docs/features`: the open card image has markers 1 to 3, and the list names Tags, Summary, Colors.
 - **Agent text.** `/docs/testing` has no "Notes for agents"; `curl -s <docsOrigin>/docs/testing.md | grep "Notes for agents"` finds it.
 - **Header.** `/docs/testing` and `/`: "Login", "Register", no visible "Open Teak". With cookie `teak_session_hint=1`, after reload only "Open Teak". Never all three.
 - **Blog.** `<docsOrigin>/blog`: heading "Blog", **Subscribe with RSS** → `/blog/rss.xml`, cards (cover, "October 27, 2026", title, description) newest first. A post: cover, "<date> · Praveen Juge" above the title, no sidebar or previous/next, two **Related pages**. `curl -s <docsOrigin>/blog/rss.xml` (build or preview) lists posts. 390px: one column. Footers (not the header) link **Blog**.
@@ -853,4 +853,4 @@ Precondition: the docs dev server answers `200` at `/docs`.
 - The dev server doesn't serve `llms.txt` or `llms-full.txt`; use a build (`apps/docs/dist`) or preview.
 - Group folders like `(open-source)` add no URL segment; renaming a file changes its URL, so add a redirect in `blume.config.ts`.
 - `bun run dev` answers `Accept: text/markdown` itself, `blume preview` returns HTML, and neither runs the web Worker's negotiation: check 404 and 406 against a production web build (`vite preview` in `apps/web`).
-- `/api` and `/mcp` on the docs dev server proxy to `TEAK_DEV_API_URL` (the Core Worker's `/api`; [api-cli-mcp](./backend.md#api-cli-and-mcp)).
+- `/api` and `/mcp` on the docs dev server proxy to `TEAK_DEV_API_URL` (the backend's `/api`; [api-cli-mcp](./backend.md#api-cli-and-mcp)).

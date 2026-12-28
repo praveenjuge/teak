@@ -63,8 +63,8 @@ export const setAppApiSessionRejectedHandler = (handler: () => void) => {
 
 /**
  * How the Worker reaches `/v1` while it renders a page: as the visitor
- * (`token`, from the request's session) and over its own `fetch` (the Core
- * Worker's service binding). Set once by the Worker entry (`server.ts`); the
+ * (`token`, from the request's session) and over its own `fetch` (the backend's
+ * service binding). Set once by the Worker entry (`server.ts`); the
  * browser never sets it.
  */
 export interface WorkerTransport {

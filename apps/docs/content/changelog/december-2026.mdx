@@ -46,7 +46,7 @@ changelog:
 ## For developers
 
 - `POST /v1/uploads` takes `card`, with what the card should hold. Teak then makes the card as the file lands, and the `PUT` answers its `cardId`, so `POST /v1/cards` isn't needed. Its `saveId` makes the whole upload safe to try again. The SDK's `cards.createFromFile`, the CLI and MCP use it too. Uploads without `card` work as before. See [Upload files](/docs/api#upload-files).
-- Self-hosted Workers are now named `teak-backend` (was `teak-core-worker`) and `teak-frontend` (was `teak-app`). Rename yours in the Cloudflare dashboard before your next deploy so the vaults and everything else stay attached. See [Self-hosting](/docs/self-hosting#core-worker).
+- Self-hosted Workers are now named `teak-backend` (was `teak-core-worker`) and `teak-frontend` (was `teak-app`). Rename yours in the Cloudflare dashboard before your next deploy so the vaults and everything else stay attached. See [Self-hosting](/docs/self-hosting#backend).
 - `GET /v1/cards` takes `sort=title`, `site`, `updated` and `opened`, as do MCP, the SDK and `teak search --sort`. A keyword search's card whose highlight matched carries `highlightMatch`. See [Search and favorites](/docs/api#search-and-favorites).
 
 - `GET /v1/cards` reads dates in words: `date=last week` with your `timeZone`, or `q=figma last week`. The answer says how it read the search (`understood`), which cards only its meaning found (`matchedByMeaning`), and a corrected spelling when no card has the words (`didYouMean`). MCP, the SDK and the CLI (`--date`, `--time-zone`) have them too. See [Search and favorites](/docs/api#search-and-favorites).

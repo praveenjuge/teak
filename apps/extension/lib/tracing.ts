@@ -5,7 +5,7 @@ import { FetchHttpClient } from "effect/http";
 export const EXTENSION_TRACE_SAMPLE_RATE = 0.1;
 
 /**
- * Exports a share of the background's Effect spans to the Core Worker's
+ * Exports a share of the background's Effect spans to the backend's
  * OTLP proxy as service `teak-extension`, only where the extension's
  * telemetry is on (a PostHog token is built in). Elsewhere it adds nothing.
  */

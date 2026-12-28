@@ -1,8 +1,8 @@
 /**
- * Articles and text files as the Core Worker prepares them: Markdown already
+ * Articles and text files as the backend prepares them: Markdown already
  * parsed and code already coloured, so the apps only draw. Kept free of the
  * parser and the grammars, which only the backend loads
- * (`preparedMarkdown.ts`, `apps/core-worker/src/preparedText`).
+ * (`preparedMarkdown.ts`, `apps/backend/src/preparedText`).
  *
  * A change old clients can't draw needs a new version in the path.
  */

@@ -18,10 +18,10 @@ A test earns its place only if it fails when the behavior it names breaks. If br
 | What changed | Test with | Where it lives | Run it |
 | --- | --- | --- | --- |
 | Pure function (parsers, formatters, URL rules) | `bun test` | the workspace's test directory ([table below](#where-files-go)) | `bun test <path>` |
-| Backend reads, writes, the outbox, sweeps and the workflow gateway | `bun test` on a `bun:sqlite` vault and D1, with the helpers in `apps/core-worker/src/backend/test/` | beside the code in `apps/core-worker/src/backend/**` | `bun run --cwd apps/core-worker test` |
-| Core Worker Workflow behavior only the real engine decides (retries, `NonRetryableError`, what reaches `run()` after a failed step) | `bun test` with Wrangler's `createTestHarness` and a local server standing in for the workflow gateway | `apps/core-worker/src/**`, like `src/workflows/cardProcessing/engine.test.ts` | `bun test <path>` in `apps/core-worker` |
+| Backend reads, writes, the outbox, sweeps and the workflow gateway | `bun test` on a `bun:sqlite` vault and D1, with the helpers in `apps/backend/src/backend/test/` | beside the code in `apps/backend/src/backend/**` | `bun run --cwd apps/backend test` |
+| Backend Workflow behavior only the real engine decides (retries, `NonRetryableError`, what reaches `run()` after a failed step) | `bun test` with Wrangler's `createTestHarness` and a local server standing in for the workflow gateway | `apps/backend/src/**`, like `src/workflows/cardProcessing/engine.test.ts` | `bun test <path>` in `apps/backend` |
 | Web UI (components, screens, lib) | `bun test` + happy-dom, with `draw` and `openPage` from `src/__tests__/helpers/page.ts` | beside the component | `bun run --cwd apps/web test` |
-| A browser test or a workflow that spans the web app, API, CLI or MCP | [e2e](https://e2e.com/docs) against the local stack and the WorkOS emulator | `packages/tests/src/web/` for browser tests, `packages/tests/src/journey/` for journeys | `bun run --cwd packages/tests e2e` ([End-to-end suite](#end-to-end-suite)) |
+| A browser test or a workflow that spans the web app, API, CLI or MCP | [e2e](https://e2e.com/docs) against the local stack and the WorkOS emulator | `e2e/src/web/` for browser tests, `e2e/src/journey/` for journeys | `bun run --cwd e2e e2e` ([End-to-end suite](#end-to-end-suite)) |
 
 Use the lowest layer that can observe the behavior.
 
@@ -31,8 +31,8 @@ Use the lowest layer that can observe the behavior.
 | --- | --- |
 | `packages/shared` | `__tests__/**/*.test.ts`, mirroring the source folders (`search/x.ts` → `__tests__/search/x.test.ts`) |
 | `apps/web` | `src/**/*.test.ts` (Bun with happy-dom, `--parallel`), beside the code. Use `src/__tests__` for route and wiring tests. Server route logic lives in plain functions (`src/lib/share/shareActionRoute.ts`, `src/server/`) that tests call. |
-| `packages/tests` | `src/**/*.e2e.ts` (e2e; each `e2e*.config.ts` names the directories it runs), `src/**/*.test.ts` (Bun) |
-| `apps/core-worker` | `src/**/*.test.ts` beside the code (the backend's in `src/backend`), `container/src`, `fetcher/src` and `mcp-app/src/__tests__` |
+| `e2e` | `src/**/*.e2e.ts` (e2e; each `e2e*.config.ts` names the directories it runs), `src/**/*.test.ts` (Bun) |
+| `apps/backend` | `src/**/*.test.ts` beside the code (the backend's in `src/backend`), `container/src`, `fetcher/src` and `mcp-app/src/__tests__` |
 | `apps/cli`, `packages/sdk` | `src/**`. The CLI's tests run commands inside the test process with `teakHere` (`apps/cli/src/test/teak.ts`), and start the built CLI with `startTeak` only for stdin, signals, prompts and commands that run side by side. |
 | `apps/raycast` | `src/__tests__/**` |
 | `apps/extension` | `__tests__/**` |
@@ -42,7 +42,7 @@ Use the lowest layer that can observe the behavior.
 | `apps/android` | `tests/*.test.ts` (run by the `@teak/scripts` test task) and JUnit in each module's `src/test`; `core:model` reads the same shared fixtures |
 | repo scripts | `scripts/**/*.test.ts`, the `@teak/scripts` workspace's test task |
 
-`bun run test` runs every workspace's `test` task through Turbo, as the `Unit Tests` workflow does; `bun run verify` runs `typecheck`, `lint` and `test` for what this branch changed. For the backend alone, `bun run check:backend` is quicker ([Commit hook and CI](/docs/development#commit-hook-and-ci)). The Core Worker's test files run in two processes and share globals within each, so a test puts back any global it changes. Two leaves room for the other workspaces' tests, which Turbo runs beside them: some of the CLI's start real `teak` processes and time out when every core is busy.
+`bun run test` runs every workspace's `test` task through Turbo, as the `Unit Tests` workflow does; `bun run verify` runs `typecheck`, `lint` and `test` for what this branch changed. For the backend alone, `bun run check:backend` is quicker ([Commit hook and CI](/docs/development#commit-hook-and-ci)). The backend's test files run in two processes and share globals within each, so a test puts back any global it changes. Two leaves room for the other workspaces' tests, which Turbo runs beside them: some of the CLI's start real `teak` processes and time out when every core is busy.
 
 Turbo replays a cached pass until the workspace's files change. A test that reads another workspace's file lists it under `test.inputs` in its `turbo.json` with a `$TURBO_ROOT$/` path (as `packages/sdk/turbo.json` does), writing `*` for a directory name with parentheses such as `(developers)` (`scripts/repo/turbo-affected.test.ts` checks). The repo checks in `scripts/` read the whole tree.
 
@@ -68,18 +68,18 @@ Turbo replays a cached pass until the workspace's files change. A test that read
 - Use `getByRole` and `getByLabel` locators and web-first `expect` assertions. Names match exactly and case-sensitively; pass `{ exact: false }` only when a fragment is the point.
 
 **Data against real backends:**
-- Use unique markers per run (`generateTestContent` in `packages/tests/src/web/fixtures.ts`).
-- Each spec file makes its own emulator accounts (`withAccount` or `makeAccount` in `packages/tests/src/effect/`, `createAccount` or `createApiAccount` in `packages/tests/src/helpers/app.ts`; web specs get one per test from `packages/tests/src/web/fixtures.ts`).
-- Cards a spec saves are deleted for good when it ends, pass or fail: make them with `scopedCard`, or hand one made another way to `cleanUpCard` (`packages/tests/src/effect/cards.ts`).
-- Seed and read an account through `/v1`, as the apps do: the `library` fixture's `client` is the SDK signed in with the account's session (`packages/tests/src/web/editor-library.ts`), and `createMany` saves many cards in bulk calls.
+- Use unique markers per run (`generateTestContent` in `e2e/src/web/fixtures.ts`).
+- Each spec file makes its own emulator accounts (`withAccount` or `makeAccount` in `e2e/src/effect/`, `createAccount` or `createApiAccount` in `e2e/src/helpers/app.ts`; web specs get one per test from `e2e/src/web/fixtures.ts`).
+- Cards a spec saves are deleted for good when it ends, pass or fail: make them with `scopedCard`, or hand one made another way to `cleanUpCard` (`e2e/src/effect/cards.ts`).
+- Seed and read an account through `/v1`, as the apps do: the `library` fixture's `client` is the SDK signed in with the account's session (`e2e/src/web/editor-library.ts`), and `createMany` saves many cards in bulk calls.
 - Never point a test at production or staging accounts.
 
 ## Reuse before you write
 
-- **Backend:** `apps/core-worker/src/backend/test/` has `vaultScenario.ts` (an account's vault and D1 rows), `authKit.ts` and `connectTokens.ts` (signed session and Connect tokens), `fakeCore.ts` (the Core Worker), `readCalls.ts` and `writeCalls.ts` (`/v1` calls: `asUser` as a Teak app, `callV1` and `writeV1` as an API key). Save cards through the write path (`src/backend/writes`); write a row directly only when it can't build it, say why, and spread `deriveCardFields` from `src/backend/cards/derived.ts` into it.
-- **Browser Run:** `src/rendering.test.ts` in `apps/core-worker` (`bun run test:browser`) isn't part of the workspace's `test`: Unit Tests runs it when the rendering code or the locked Wrangler changes, and Daily runs it once a day. It renders pages through Quick Actions as `wrangler dev` simulates them, on a Chrome that Wrangler downloads once, and checks that a page can't reach the network. After changing a render's options, run it on Cloudflare's own browsers too, signed in to Wrangler: `TEAK_TEST_BROWSER_RUN_ORIGIN=<address> bun test src/rendering.test.ts`, with a public https address whose requests are passed on to port 8917. Browser Run is refused by `trycloudflare.com` addresses.
+- **Backend:** `apps/backend/src/backend/test/` has `vaultScenario.ts` (an account's vault and D1 rows), `authKit.ts` and `connectTokens.ts` (signed session and Connect tokens), `fakeCore.ts` (the backend), `readCalls.ts` and `writeCalls.ts` (`/v1` calls: `asUser` as a Teak app, `callV1` and `writeV1` as an API key). Save cards through the write path (`src/backend/writes`); write a row directly only when it can't build it, say why, and spread `deriveCardFields` from `src/backend/cards/derived.ts` into it.
+- **Browser Run:** `src/rendering.test.ts` in `apps/backend` (`bun run test:browser`) isn't part of the workspace's `test`: Unit Tests runs it when the rendering code or the locked Wrangler changes, and Daily runs it once a day. It renders pages through Quick Actions as `wrangler dev` simulates them, on a Chrome that Wrangler downloads once, and checks that a page can't reach the network. After changing a render's options, run it on Cloudflare's own browsers too, signed in to Wrangler: `TEAK_TEST_BROWSER_RUN_ORIGIN=<address> bun test src/rendering.test.ts`, with a public https address whose requests are passed on to port 8917. Browser Run is refused by `trycloudflare.com` addresses.
 - **Effect code:** `@teak/shared/testing/effectTest` runs Effects under `bun test`: `it.effect` (scoped, with `TestClock` and `TestConsole`), `it.live`, and `layer(...)` blocks that share a Layer.
-- **End-to-end:** write specs as Effects using the helpers in `packages/tests/src/effect/` (see [Effect specs](#effect-specs)). `packages/tests/src/helpers/` has `app.ts` (sign-up, sign-in, API keys, deletion), `backend.ts` (the `/v1` client and session-only calls), `emulator.ts` (WorkOS users, codes, tokens), `page-hooks.ts` (page errors, toasts, blocked requests), `test.ts` (`retry`, `firstVisible`), `api.ts` (raw `/v1` requests held to the contract), `cli.ts` and `mcp.ts`; every helper that waits on something returns an Effect, so `yield*` it; headless WorkOS sessions come from `scripts/lib/workos-test-session.ts`.
+- **End-to-end:** write specs as Effects using the helpers in `e2e/src/effect/` (see [Effect specs](#effect-specs)). `e2e/src/helpers/` has `app.ts` (sign-up, sign-in, API keys, deletion), `backend.ts` (the `/v1` client and session-only calls), `emulator.ts` (WorkOS users, codes, tokens), `page-hooks.ts` (page errors, toasts, blocked requests), `test.ts` (`retry`, `firstVisible`), `api.ts` (raw `/v1` requests held to the contract), `cli.ts` and `mcp.ts`; every helper that waits on something returns an Effect, so `yield*` it; headless WorkOS sessions come from `scripts/lib/workos-test-session.ts`.
 - **Raycast:** `createRaycastApiMock` in `apps/raycast/src/__tests__/raycastApiMock.ts`.
 
 ## Before you finish
@@ -91,13 +91,13 @@ Turbo replays a cached pass until the workspace's files change. A test that read
 
 ## End-to-end suite
 
-`packages/tests` holds [e2e](https://e2e.com/docs) journeys across the web app, REST API, CLI and MCP server. They run against the local stack in `scripts/dev/local-stack/`, the one `bun run dev` uses ([The local stack](/docs/development#the-local-stack)), started with empty data every run:
+`e2e` holds [e2e](https://e2e.com/docs) journeys across the web app, REST API, CLI and MCP server. They run against the local stack in `scripts/dev/local-stack/`, the one `bun run dev` uses ([The local stack](/docs/development#the-local-stack)), started with empty data every run:
 
 - the official WorkOS emulator ([`@workos/emulate`](https://www.npmjs.com/package/@workos/emulate)), standing in for hosted AuthKit,
-- the [Core Worker](/docs/workspaces#core-worker-appscore-worker), the only backend, under `wrangler dev` in local mode (`scripts/dev/local-stack/coreWorker.ts`, with the Workflows, queues and Cron Triggers of `apps/core-worker/wrangler.jsonc`), on Miniflare's D1, Durable Objects, Workflows, Queues, R2, KV and Analytics Engine,
+- the [backend](/docs/workspaces#backend-appsbackend) under `wrangler dev` in local mode (`scripts/dev/local-stack/backendWorker.ts`, with the Workflows, queues and Cron Triggers of `apps/backend/wrangler.jsonc`), on Miniflare's D1, Durable Objects, Workflows, Queues, R2, KV and Analytics Engine,
 - the web app, built once in development mode and served by `vite preview`, so parallel browsers never wait on Vite compiling a route.
 
-It needs no secrets, model or API key: every WorkOS value and the Core Worker's signing secret are test-only constants in `scripts/dev/local-stack/config.ts`, and the emulator keeps everything in memory. The main checkout uses web 3000, the emulator 4100/4101 and the Core Worker 4102 (its inspector on 4103); each linked worktree uses its own ports.
+It needs no secrets, model or API key: every WorkOS value and the backend's signing secret are test-only constants in `scripts/dev/local-stack/config.ts`, and the emulator keeps everything in memory. The main checkout uses web 3000, the emulator 4100/4101 and the backend 4102 (its inspector on 4103); each linked worktree uses its own ports.
 
 ### Run it
 
@@ -105,19 +105,19 @@ From the repo root, with this checkout's dev stack stopped (`bun run dev --stop`
 
 ```bash
 bun install
-(cd packages/tests && bunx e2e-web install chromium webkit)   # once
-bun run --cwd packages/tests e2e
+(cd e2e && bunx e2e-web install chromium webkit)   # once
+bun run --cwd e2e e2e
 ```
 
-`e2e` checks the pinned runtimes and packages, starts the stack, warms it up (`e2e.warmup.config.ts`), builds the browser extension against the stack, runs the Chromium suite (`e2e.config.ts`), the extension suite (`e2e.extension.config.ts`) and the WebKit half of the matrix (`e2e.webkit.config.ts`), and stops everything. Pass `e2e run` arguments to narrow it, such as `bun run --cwd packages/tests e2e src/journey/03-api.e2e.ts` or `bun run --cwd packages/tests e2e --grep editor` (with no `--` before the flags).
+`e2e` checks the pinned runtimes and packages, starts the stack, warms it up (`e2e.warmup.config.ts`), builds the browser extension against the stack, runs the Chromium suite (`e2e.config.ts`), the extension suite (`e2e.extension.config.ts`) and the WebKit half of the matrix (`e2e.webkit.config.ts`), and stops everything. Pass `e2e run` arguments to narrow it, such as `bun run --cwd e2e e2e src/journey/03-api.e2e.ts` or `bun run --cwd e2e e2e --grep editor` (with no `--` before the flags).
 
-Save by email's spec goes through the local Core Worker's email handler (wrangler's `/cdn-cgi/local/email`). `seedScenario` (`src/helpers/seed.ts`) fills an account's vault through the backend's local-only `/internal/dev/seed` route.
+Save by email's spec goes through the local backend's email handler (wrangler's `/cdn-cgi/local/email`). `seedScenario` (`src/helpers/seed.ts`) fills an account's vault through the backend's local-only `/internal/dev/seed` route.
 
 To iterate, keep the stack up in one terminal and run e2e in another:
 
 ```bash
-bun run --cwd packages/tests e2e:stack
-cd packages/tests && E2E_TELEMETRY_DISABLED=1 bunx e2e run src/web/markdown-editor-blocks.e2e.ts:42
+bun run --cwd e2e e2e:stack
+cd e2e && E2E_TELEMETRY_DISABLED=1 bunx e2e run src/web/markdown-editor-blocks.e2e.ts:42
 ```
 
 Specs that only need a signed-in account also run against the `bun run dev` stack. A running stack records its URLs in `.agents/.state/stack.json`, which the configs and helpers read, and logs to `.agents/.state/stack.log`. A failed test prints the path of its trace page (`.e2e/<suite>/results/<test>/trace.md`): every step, the app's console errors and failed requests, and the screen at the failure; read it before re-running. `--headed` watches a run, `--video on` records every attempt, `--trace on` keeps traces for passing tests, and `--last-failed`, `--repeat-each=<n>`, `--grep`, `--max-failures` and `path:line` work too.
@@ -132,10 +132,10 @@ Each config runs its own directories and writes to its own `.e2e/<suite>/`:
 | --- | --- | --- |
 | `e2e.warmup.config.ts` | `src/warmup/`: compiles the signed-in routes and loads the backend modules once | the local stack |
 | `e2e.config.ts` | `src/journey/`, `src/web/`, `src/matrix/` in Chromium | the local stack |
-| `e2e.extension.config.ts` | `src/extension-live/`: the extension's development build loaded into Chromium, saving through the popup (`bun run --cwd packages/tests e2e:extension-build` builds it for a running stack) | the local stack |
+| `e2e.extension.config.ts` | `src/extension-live/`: the extension's development build loaded into Chromium, saving through the popup (`bun run --cwd e2e e2e:extension-build` builds it for a running stack) | the local stack |
 | `e2e.webkit.config.ts` | `src/matrix/` in WebKit, at desktop size and at a phone's (390×844) | the local stack |
-| `e2e.docs.config.ts` | `src/docs/`: read-only checks of the published site and Teak's public production endpoints (`bun run --cwd packages/tests e2e:docs`); the `E2E` workflow runs it daily | production, no stack |
-| `e2e.hermetic.config.ts` | `src/auth-runtime/` and `src/extension/`: the WorkOS consent flow and the extension's OAuth module, with every request answered by fixtures (`bun run --cwd packages/tests e2e:hermetic`) | nothing; `TEAK_E2E_HERMETIC=1` |
+| `e2e.docs.config.ts` | `src/docs/`: read-only checks of the published site and Teak's public production endpoints (`bun run --cwd e2e e2e:docs`); the `E2E` workflow runs it daily | production, no stack |
+| `e2e.hermetic.config.ts` | `src/auth-runtime/` and `src/extension/`: the WorkOS consent flow and the extension's OAuth module, with every request answered by fixtures (`bun run --cwd e2e e2e:hermetic`) | nothing; `TEAK_E2E_HERMETIC=1` |
 
 Files in a suite run in parallel and share nothing. Tests inside a file run in order on one worker, and a `describe(..., { serial: true })` group shares one browser and its module state, for flows such as sign-up and account deletion.
 
@@ -147,7 +147,7 @@ Files in a suite run in parallel and share nothing. Tests inside a file run in o
 
 ### How the stack is wired
 
-`scripts/dev/local-stack/coreWorker.ts` writes the Core Worker's local config from `apps/core-worker/wrangler.jsonc`, with the emulator's `WORKOS_CLIENT_ID`, `WORKOS_API_KEY` and `WORKOS_API_BASE_URL`, and applies the local D1 migrations before the Worker starts. The web app gets its emulator settings (no API key: it's a public client) from the stack's process environment, which wins over `apps/web/.env.local`; in development mode (`vite dev`, and the E2E build's `vite build --mode development`) `apps/web/cloudflare.config.ts` also binds `WORKOS_API_HOSTNAME`, `WORKOS_API_PORT` and `WORKOS_API_HTTPS` and the local Core Worker.
+`scripts/dev/local-stack/backendWorker.ts` writes the backend's local config from `apps/backend/wrangler.jsonc`, with the emulator's `WORKOS_CLIENT_ID`, `WORKOS_API_KEY` and `WORKOS_API_BASE_URL`, and applies the local D1 migrations before the Worker starts. The web app gets its emulator settings (no API key: it's a public client) from the stack's process environment, which wins over `apps/web/.env.local`; in development mode (`vite dev`, and the E2E build's `vite build --mode development`) `apps/web/cloudflare.config.ts` also binds `WORKOS_API_HOSTNAME`, `WORKOS_API_PORT` and `WORKOS_API_HTTPS` and the local backend.
 
 The emulator runs with:
 
@@ -163,7 +163,7 @@ Accounts are real WorkOS users in the emulator, and their first sign-in gives th
 
 ### Effect specs
 
-`packages/tests/src/effect/` provides Layers for tests written as Effects. `TeakStack` reads the running stack's URLs, `Emulator` drives the WorkOS emulator, and `V1` calls `/v1`: `call` through the typed client made from the contract (`@teak/api/client`, Effect's `HttpApiClient`, the one the web app, SDK and CLI use), `send` as a raw request for specs that assert a status or header. Every answer either one gets is held to the contract: a body that doesn't decode with the operation's Effect Schema, or a success status the operation doesn't document, fails the spec with `ContractDrift`. The credential is the scope's: `as(key)` runs an Effect as that key or session token.
+`e2e/src/effect/` provides Layers for tests written as Effects. `TeakStack` reads the running stack's URLs, `Emulator` drives the WorkOS emulator, and `V1` calls `/v1`: `call` through the typed client made from the contract (`@teak/api/client`, Effect's `HttpApiClient`, the one the web app, SDK and CLI use), `send` as a raw request for specs that assert a status or header. Every answer either one gets is held to the contract: a body that doesn't decode with the operation's Effect Schema, or a success status the operation doesn't document, fails the spec with `ContractDrift`. The credential is the scope's: `as(key)` runs an Effect as that key or session token.
 
 A spec file that shares one account calls `withAccount(label)` and registers its tests with its `test`; the account is made when the first test needs it, and its tests run as its API key. `effectTest` registers a test with no shared account, and `makeAccount` makes one inside a test. Each body runs in its own Scope, so what it acquires is released when it ends, pass or fail: `scopedCard` saves a card that is moved to Trash and deleted for good then. A body that is an Effect starts no browser; one that is a function of `{ browser, screen }` gets the page. Waits are Schedules with a deadline: `eventually(label, effect)` retries until the attempt passes (a thrown `expect` counts as a failed attempt), `until(label, effect, done)` reads until `done` holds, and both fail with the last attempt's error named after what they waited for. `03-api` and `22-tag-counts` are written this way.
 
@@ -181,8 +181,8 @@ A spec on another set of fixtures (`library`, `webAccount`) registers with that 
 
 ### What the local stack doesn't cover
 
-- **Workers AI, Browser Run, Vectorize and the two Containers.** The `AI` binding is a deterministic fake (`apps/core-worker/e2e/fakeAi.ts`), so text and image cards get tags and summaries; link fetching, screenshots, video and PDF rendering, transcripts and embeddings fail as they do when those services are down, ending their stages `failed`. Uploads, image analysis, exports, imports and account deletion run for real.
-- **WorkOS Connect OAuth** for the CLI, extensions, Raycast and MCP: the emulator's Connect flow has no PKCE or refresh tokens. The API, CLI and MCP journeys use API keys, and the browser OAuth flows have hermetic checks (`bun run --cwd packages/tests e2e:hermetic` and the `Extension OAuth Runtime` workflow).
+- **Workers AI, Browser Run, Vectorize and the two Containers.** The `AI` binding is a deterministic fake (`apps/backend/e2e/fakeAi.ts`), so text and image cards get tags and summaries; link fetching, screenshots, video and PDF rendering, transcripts and embeddings fail as they do when those services are down, ending their stages `failed`. Uploads, image analysis, exports, imports and account deletion run for real.
+- **WorkOS Connect OAuth** for the CLI, extensions, Raycast and MCP: the emulator's Connect flow has no PKCE or refresh tokens. The API, CLI and MCP journeys use API keys, and the browser OAuth flows have hermetic checks (`bun run --cwd e2e e2e:hermetic` and the `Extension OAuth Runtime` workflow).
 - **Billing.** Polar checkout needs Polar credentials.
 - **The extension's sign-in.** The extension suite writes the sign-in into the extension's storage, with an API key as its access token, since the emulator has no Connect flow. e2e only opens http(s) pages, so `src/config/extension.ts` opens `chrome-extension://` pages and serves stand-in sites over its own CDP connection.
 
@@ -201,6 +201,6 @@ A spec on another set of fixtures (`library`, `webAccount`) registers with that 
 - `bun test` prints failures only when it detects an agent (`CLAUDECODE=1` or `AGENT=1`).
 - The `e2e` agent skill, which `bun run setup` installs, covers writing and running specs; the full docs ship in `node_modules/e2e/docs`.
 - Never run `e2e feedback`, even though the skill suggests it: it reports to the e2e maintainers. Tell the person instead. Keep `E2E_TELEMETRY_DISABLED=1` set, as the package scripts and `.mcp.json` do.
-- The `e2e` MCP server in `.mcp.json` opens live browser sessions on the running app. Pass `packages/tests/e2e.config.ts` as `open_session`'s `config` (cloud sessions: [Development](/docs/development#cloud-agents)). Its `locate` tool checks a `screen.getBy…` locator and returns the line for a spec. Run specs as in [Run it](#run-it).
+- The `e2e` MCP server in `.mcp.json` opens live browser sessions on the running app. Pass `e2e/e2e.config.ts` as `open_session`'s `config` (cloud sessions: [Development](/docs/development#cloud-agents)). Its `locate` tool checks a `screen.getBy…` locator and returns the line for a spec. Run specs as in [Run it](#run-it).
 
 </Visibility>

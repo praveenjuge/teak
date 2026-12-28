@@ -3,8 +3,8 @@ import { Clock, Effect, Option } from "effect";
 import { pageModules } from "./app/pages";
 import { isAppPath, legacyHostRedirect } from "./lib/legacyHost";
 import { analyticsProxy } from "./server/analyticsProxy";
+import { readV1ThroughBackendWorker } from "./server/backendWorker";
 import { clientFilesOf } from "./server/clientFiles";
-import { readV1ThroughCoreWorker } from "./server/coreWorker";
 import { reportRequestFailure, requestAnnotations } from "./server/errorReport";
 import { appAssetResponse } from "./server/missingAsset";
 import { failedPage, localeOf } from "./server/plainPages";
@@ -18,7 +18,7 @@ import { siteResponse } from "./server/site/serveSite";
 import { workerResponse } from "./server/workerRoutes";
 
 const clientFiles = clientFilesOf(clientBuild, pageModules);
-readV1ThroughCoreWorker();
+readV1ThroughBackendWorker();
 
 /**
  * One request to the web Worker, in a `web.request` span: the old

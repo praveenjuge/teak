@@ -10,12 +10,12 @@ const ROOT = join(import.meta.dir, "../..");
 // Every other surface reads its token from its own deployment's env.
 const ALLOWED = [
   ".agents/runbooks/analytics.md",
-  "apps/core-worker/wrangler.jsonc",
+  "apps/backend/wrangler.jsonc",
 ];
 
 const teakToken = (): string => {
   const config = Bun.JSONC.parse(
-    readFileSync(join(ROOT, "apps/core-worker/wrangler.jsonc"), "utf8")
+    readFileSync(join(ROOT, "apps/backend/wrangler.jsonc"), "utf8")
   ) as { vars: { POSTHOG_PROJECT_TOKEN?: string } };
   const token = config.vars.POSTHOG_PROJECT_TOKEN ?? "";
   expect(token).toStartWith("phc_");

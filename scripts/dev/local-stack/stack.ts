@@ -22,21 +22,21 @@ import {
 import { runCommand } from "../proc.ts";
 import { isPortInUse, type WorktreePorts } from "../worktree-env.ts";
 import {
+  type BackendOptions,
+  type BackendWorkerOptions,
+  E2E_BACKEND_WORKER_OPTIONS,
+  localWranglerEnv,
+  type RunningBackendWorker,
+  startBackendWorker,
+  WRANGLER_REGISTRY,
+} from "./backendWorker.ts";
+import {
   devPublicOrigin,
   EMULATOR_API_KEY,
   EMULATOR_CLIENT_ID,
   emulatorWebEnv,
   stackUrls,
 } from "./config.ts";
-import {
-  type BackendOptions,
-  type CoreWorkerOptions,
-  E2E_CORE_WORKER_OPTIONS,
-  localWranglerEnv,
-  type RunningCoreWorker,
-  startCoreWorker,
-  WRANGLER_REGISTRY,
-} from "./coreWorker.ts";
 import type { emulatorDevIdentity } from "./devAccount.ts";
 import { devToolsRelay } from "./devtools.ts";
 import { startEmulator } from "./emulator.ts";
@@ -101,9 +101,9 @@ const runsContainers = Effect.fnUntraced(function* (
   );
 });
 
-export const devCoreWorkerOptions = Effect.fn("devCoreWorkerOptions")(
+export const devBackendWorkerOptions = Effect.fn("devBackendWorkerOptions")(
   function* (env: Env) {
-    const workerDir = join(ROOT, "apps/core-worker");
+    const workerDir = join(ROOT, "apps/backend");
     const [containers, remote] = yield* Effect.all(
       [
         runsContainers(workerDir, env),
@@ -115,12 +115,12 @@ export const devCoreWorkerOptions = Effect.fn("devCoreWorkerOptions")(
       ],
       { concurrency: "unbounded" }
     );
-    return { containers, kind: "dev", remote } satisfies CoreWorkerOptions;
+    return { containers, kind: "dev", remote } satisfies BackendWorkerOptions;
   }
 );
 
 const servicesNote = (
-  { containers, remote }: CoreWorkerOptions,
+  { containers, remote }: BackendWorkerOptions,
   containersFailed: boolean
 ) => {
   let containerNote =
@@ -261,15 +261,15 @@ const busyPorts = (ports: WorktreePorts) =>
       ports.web,
       ports.emulator,
       ports.emulatorUpstream,
-      ports.coreWorker,
-      ports.coreWorkerInspector,
+      ports.backendWorker,
+      ports.backendWorkerInspector,
     ],
     isPortInUse,
     { concurrency: "unbounded" }
   );
 
 /**
- * Starts the stack (the WorkOS emulator, the Core Worker and the web app)
+ * Starts the stack (the WorkOS emulator, the backend and the web app)
  * and records it in .agents/.state/stack.json. It runs until the scope closes,
  * which stops every member and removes the record.
  */
@@ -296,10 +296,10 @@ export const startStack = Effect.fn("startStack")(function* <E, R>(
   yield* Effect.addFinalizer(() =>
     fs.remove(STATE_PATH, { force: true }).pipe(Effect.ignore)
   );
-  const coreWorkerOptions: CoreWorkerOptions =
+  const backendWorkerOptions: BackendWorkerOptions =
     options.kind === "dev"
-      ? yield* devCoreWorkerOptions(env)
-      : { ...E2E_CORE_WORKER_OPTIONS };
+      ? yield* devBackendWorkerOptions(env)
+      : { ...E2E_BACKEND_WORKER_OPTIONS };
   const webBuild = yield* (
     options.kind === "e2e" ? buildWebForE2e(ports, env) : Effect.void
   ).pipe(Effect.forkScoped);
@@ -366,9 +366,9 @@ export const startStack = Effect.fn("startStack")(function* <E, R>(
   const scope = yield* Effect.scope;
   const startWorker = Effect.fnUntraced(function* () {
     const workerScope = yield* Scope.fork(scope, "sequential");
-    const started = yield* startCoreWorker(
+    const started = yield* startBackendWorker(
       ports,
-      coreWorkerOptions,
+      backendWorkerOptions,
       backend,
       env
     ).pipe(Scope.provide(workerScope), Effect.provideContext(logContext));
@@ -378,31 +378,35 @@ export const startStack = Effect.fn("startStack")(function* <E, R>(
   });
 
   let containersFailed = false;
-  let coreWorker: RunningCoreWorker & { scope: Scope.Closeable } =
+  let backendWorker: RunningBackendWorker & { scope: Scope.Closeable } =
     yield* startWorker();
   // A first dev run with Docker builds both Container images first. Where
   // they don't build in time (a Docker that can't run linux/amd64 images,
-  // say), the Core Worker runs again without them.
+  // say), the backend runs again without them.
   const firstHealth = yield* waitFor(
-    `${coreWorker.origin}/__health`,
-    coreWorker.handle,
-    coreWorkerOptions.containers ? 600_000 : 180_000
+    `${backendWorker.origin}/__health`,
+    backendWorker.handle,
+    backendWorkerOptions.containers ? 600_000 : 180_000
   ).pipe(Effect.exit);
   if (Exit.isFailure(firstHealth)) {
-    if (!coreWorkerOptions.containers) {
+    if (!backendWorkerOptions.containers) {
       return yield* Effect.failCause(firstHealth.cause);
     }
     // A build that crashed can leave Docker waiting; stop it either way.
-    yield* Scope.close(coreWorker.scope, Exit.void);
+    yield* Scope.close(backendWorker.scope, Exit.void);
     yield* log.write(
-      "\nThe Containers didn't build; starting the Core Worker without them.\n"
+      "\nThe Containers didn't build; starting the backend without them.\n"
     );
-    coreWorkerOptions.containers = false;
+    backendWorkerOptions.containers = false;
     containersFailed = true;
-    coreWorker = yield* startWorker();
-    yield* waitFor(`${coreWorker.origin}/__health`, coreWorker.handle, 180_000);
+    backendWorker = yield* startWorker();
+    yield* waitFor(
+      `${backendWorker.origin}/__health`,
+      backendWorker.handle,
+      180_000
+    );
   }
-  yield* waitFor(`${urls.apiOrigin}/v1/healthz`, coreWorker.handle, 180_000);
+  yield* waitFor(`${urls.apiOrigin}/v1/healthz`, backendWorker.handle, 180_000);
   yield* waitFor(urls.appOrigin, web, 180_000);
   const ready = options.beforeReady
     ? yield* options.beforeReady(urls)
@@ -411,7 +415,7 @@ export const startStack = Effect.fn("startStack")(function* <E, R>(
     notes: [
       ...(ready?.notes ?? []),
       ...(options.kind === "dev"
-        ? [servicesNote(coreWorkerOptions, containersFailed)]
+        ? [servicesNote(backendWorkerOptions, containersFailed)]
         : []),
       ...(devTools
         ? [
@@ -425,7 +429,7 @@ export const startStack = Effect.fn("startStack")(function* <E, R>(
   return {
     exited: Effect.raceFirst(
       Effect.ignore(web.exitCode),
-      Effect.ignore(coreWorker.handle.exitCode)
+      Effect.ignore(backendWorker.handle.exitCode)
     ),
     urls: state.urls,
   } satisfies RunningStack;

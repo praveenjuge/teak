@@ -4,7 +4,7 @@ import { Layer } from "effect";
 
 /**
  * The browser's span exporter (`traceExport` from `@teak/api/tracing`), in a
- * chunk of its own: a share of traces goes to the Core Worker's OTLP proxy
+ * chunk of its own: a share of traces goes to the backend's OTLP proxy
  * as service `teak-web`, so one trace runs from a click to the vault.
  */
 

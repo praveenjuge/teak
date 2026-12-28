@@ -96,6 +96,8 @@ export default defineConfig({
       "LICENSE",
       "apps/*/package.json",
       "packages/*/package.json",
+      "e2e/package.json",
+      "scripts/package.json",
       "apps/extension/**",
       "packages/shared/**",
       "packages/i18n/**",

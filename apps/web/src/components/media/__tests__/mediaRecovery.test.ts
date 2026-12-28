@@ -74,7 +74,7 @@ describe("media recovery", () => {
       "https://files.example.com/__images/v1/grid/user/card/file.jpg?exp=1&sig=x",
     ],
     [
-      "the local stack's Core Worker",
+      "the local stack's backend",
       {
         VITE_PUBLIC_FILES_BASE: "http://127.0.0.1:8789",
       },

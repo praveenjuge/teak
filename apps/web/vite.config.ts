@@ -15,14 +15,14 @@ import { resolvePostHogToken } from "./src/lib/analyticsGate.ts";
 /**
  * `bun run dev` with TEAK_DEV_PUBLIC_URL (an https origin forwarding to this
  * port, such as an Amp orb portal): the browser reaches the whole local
- * stack on that one origin, so this server forwards the Core Worker's API
+ * stack on that one origin, so this server forwards the backend's API
  * and files and the WorkOS emulator's sign-in to this machine. The API
  * answers on `localhost` and the files on `127.0.0.1`
  * (scripts/dev/local-stack/config.ts).
  */
 const publicOriginServer = (env: Record<string, string | undefined>) => {
   const publicUrl = env.TEAK_DEV_PUBLIC_URL;
-  const workerPort = env.TEAK_DEV_CORE_WORKER_PORT;
+  const workerPort = env.TEAK_DEV_BACKEND_PORT;
   const emulatorPort = env.TEAK_DEV_EMULATOR_PORT;
   if (!(publicUrl && workerPort && emulatorPort)) {
     return {};

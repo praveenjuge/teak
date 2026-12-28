@@ -226,7 +226,7 @@ describe("raycast request handling", () => {
     }
   });
 
-  test("uses the local Core Worker for development requests", async () => {
+  test("uses the local backend for development requests", async () => {
     mockRaycastApi(true);
     const dev = await import(`../lib/api?dev-fallback=${crypto.randomUUID()}`);
     const searchCardsInDev = (input: { limit: number }) =>

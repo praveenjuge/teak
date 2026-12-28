@@ -15,7 +15,7 @@ const withoutBrowser = `--path-ignore-patterns=${BROWSER_TEST}`;
 describe("which backend tests a change runs", () => {
   test("follows imports from an ordinary change, without the browser test", () => {
     const { args } = testPlan(
-      ["apps/core-worker/src/retry.ts", "packages/shared/files/ssrf.ts"],
+      ["apps/backend/src/retry.ts", "packages/shared/files/ssrf.ts"],
       "abc"
     );
     expect(args).toContain(follows);
@@ -24,7 +24,7 @@ describe("which backend tests a change runs", () => {
 
   test("keeps the browser test for the code it renders with", () => {
     const { args } = testPlan(
-      ["apps/core-worker/src/media/browserRender.ts"],
+      ["apps/backend/src/media/browserRender.ts"],
       "abc"
     );
     expect(args).toContain(follows);
@@ -32,8 +32,8 @@ describe("which backend tests a change runs", () => {
   });
 
   test.each([
-    "apps/core-worker/wrangler.jsonc",
-    "apps/core-worker/src/test/v1Answers.ts",
+    "apps/backend/wrangler.jsonc",
+    "apps/backend/src/test/v1Answers.ts",
     "bun.lock",
   ])("runs every test when %s changes, which no import reaches", (path) => {
     const { args } = testPlan([path], "abc");
@@ -43,7 +43,7 @@ describe("which backend tests a change runs", () => {
 
   test("the browser test it leaves out exists", () => {
     expect(
-      existsSync(join(import.meta.dir, "../../apps/core-worker", BROWSER_TEST))
+      existsSync(join(import.meta.dir, "../../apps/backend", BROWSER_TEST))
     ).toBe(true);
   });
 

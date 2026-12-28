@@ -47,7 +47,7 @@ export interface SetupReport {
 }
 
 export const SETUP_USAGE =
-  "Usage: bun run setup [--target web|docs|cli|extension|core-worker] [--check] [--json]";
+  "Usage: bun run setup [--target web|docs|cli|extension|backend] [--check] [--json]";
 
 /** `--help`, or an argument setup doesn't take. */
 export class SetupUsage extends Data.TaggedError("SetupUsage")<{

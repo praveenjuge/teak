@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 /**
- * Applies the WAF custom rules in `apps/core-worker/waf/rules.ts` to the
+ * Applies the WAF custom rules in `apps/backend/waf/rules.ts` to the
  * teakvault.com zone through the Cloudflare Rulesets API.
  *
  * Only rules whose `ref` starts with WAF_RULE_REF_PREFIX are created,
@@ -20,7 +20,7 @@ import {
   WAF_RULES,
   WAF_ZONE_NAME,
   type WafRule,
-} from "../../apps/core-worker/waf/rules";
+} from "../../apps/backend/waf/rules";
 import { runScript, ScriptFailure } from "../lib/runtime.ts";
 import {
   AnyResult,

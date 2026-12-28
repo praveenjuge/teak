@@ -49,7 +49,7 @@ jobs:
         with:
           node: "true"
           install: "true"
-          filter: "@teak/core-worker"
+          filter: "@teak/backend"
       - name: Render pages in a real browser
-        working-directory: apps/core-worker
+        working-directory: apps/backend
         run: bun run test:browser

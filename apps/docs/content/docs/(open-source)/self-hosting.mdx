@@ -9,7 +9,7 @@ related:
   - /docs/architecture
 ---
 
-![A self-hosted Teak: the web app, WorkOS AuthKit, the Core Worker with its backend, R2 and Workers AI, and optional Polar and save by email](../images/self-hosting.webp)
+![A self-hosted Teak: the web app, WorkOS AuthKit, the backend, R2 and Workers AI, and optional Polar and save by email](../images/self-hosting.webp)
 
 ## What you'll need
 
@@ -19,17 +19,17 @@ related:
 - Optionally, [Polar](https://polar.sh/) to sell plans; otherwise turn billing off ([Billing](#billing-optional))
 
 :::warning[Beta]
-You own uptime, secrets and billing. A self-host from before the backend moved into the Core Worker (a separate `teak-api` Worker) keeps running as it is; moving its vaults into the Core Worker needs a Durable Object transfer (`transferred` and `expecting-transfer` in Wrangler's `exports`), which the repository doesn't script.
+You own uptime, secrets and billing. A self-host from before December 6, 2026, with a separate `teak-api` Worker, keeps running as it is; moving its vaults into `teak-backend` needs a Durable Object transfer (`transferred` and `expecting-transfer` in Wrangler's `exports`), which the repository doesn't script.
 :::
 
 A self-hosted Teak is two Cloudflare Workers and a WorkOS environment ([Architecture](/docs/architecture)):
 
-- **The Core Worker** (`apps/core-worker`): the backend, the public API and MCP server, files in R2, card processing, imports, exports and Save by email. Each account's data lives in its own SQLite Durable Object, and cross-user tables in a D1 database.
+- **The backend** (`apps/backend`): the public API and MCP server, files in R2, card processing, imports, exports and Save by email. Each account's data lives in its own SQLite Durable Object, and cross-user tables in a D1 database.
 - **The web app** (`apps/web`).
 
 ## Try it locally
 
-`bun run dev` runs the whole stack on your machine: the Core Worker in workerd, a WorkOS emulator and the web app, with a seeded account. It needs no accounts or credentials ([Development](/docs/development)).
+`bun run dev` runs the whole stack on your machine: the backend in workerd, a WorkOS emulator and the web app, with a seeded account. It needs no accounts or credentials ([Development](/docs/development)).
 
 ## Set up WorkOS
 
@@ -61,24 +61,24 @@ These clients sign in through WorkOS Connect:
 
 1. Turn on Client ID Metadata Document (CIMD) support, and dynamic client registration for MCP clients without CIMD.
 2. Add the resource indicators `<origin>/api` and `<origin>/mcp`, the only token audiences Teak accepts, where `<origin>` is `WORKOS_RESOURCE_ORIGIN`: an HTTPS origin with no path (default `https://teakvault.com`), normally your `PUBLIC_ORIGIN`.
-3. Create one public OAuth application for each Teak client, and set its client ID on the Core Worker ([Backend values](#backend-values)):
+3. Create one public OAuth application for each Teak client, and set its client ID on the backend ([Backend values](#backend-values)):
 
-   | Client | Core Worker variable | Redirect URIs |
+   | Client | Backend variable | Redirect URIs |
    | --- | --- | --- |
    | CLI | `WORKOS_CONNECT_CLI_CLIENT_ID` | `http://127.0.0.1:14210/oauth/callback`, `http://127.0.0.1:24210/oauth/callback` |
    | Raycast | `WORKOS_CONNECT_RAYCAST_CLIENT_ID` | `https://raycast.com/redirect?packageName=Extension` |
    | Chrome extension | `WORKOS_CONNECT_CHROME_CLIENT_ID` | `https://<extension-id>.chromiumapp.org/oauth/callback` |
    | Firefox extension | `WORKOS_CONNECT_FIREFOX_CLIENT_ID` | `https://<hash>.extensions.allizom.org/oauth/callback`, from `browser.identity.getRedirectURL()` for the add-on ID |
 
-4. Set `WORKOS_AUTHKIT_DOMAIN` in `apps/core-worker/self-host/.env` to the environment's AuthKit domain, an HTTPS origin such as `https://your-domain.authkit.app` with no path or port. Without it, the backend refuses every Connect token.
+4. Set `WORKOS_AUTHKIT_DOMAIN` in `apps/backend/self-host/.env` to the environment's AuthKit domain, an HTTPS origin such as `https://your-domain.authkit.app` with no path or port. Without it, the backend refuses every Connect token.
 
 Set all four client IDs even if you use one: if any is missing, none of these clients can sign in.
 
 ## Production basics
 
 <Steps>
-  <Step title="Deploy the Core Worker">
-    Create its queues and vector index, write your values to `apps/core-worker/self-host/.env` and its secrets to `self-host/.env.secrets`, then deploy from `apps/core-worker` and apply the D1 migrations ([Core Worker](#core-worker)):
+  <Step title="Deploy the backend">
+    Create its queues and vector index, write your values to `apps/backend/self-host/.env` and its secrets to `self-host/.env.secrets`, then deploy from `apps/backend` and apply the D1 migrations ([Backend](#backend)):
 
     ```bash
     bun run deploy:self-host -- --with-secrets
@@ -88,7 +88,7 @@ Set all four client IDs even if you use one: if any is missing, none of these cl
     Later deploys are `bun run deploy:self-host`, then the same migrations command. Each account's vault migrates itself when it next wakes. Then set the [backend values](#backend-values).
   </Step>
   <Step title="Pause sign-ups">
-    Sign up your own account first, then pause sign-ups from `apps/core-worker` with `bunx wrangler secret put SIGNUPS_PAUSED --config self-host/wrangler.jsonc` and the value `true`.
+    Sign up your own account first, then pause sign-ups from `apps/backend` with `bunx wrangler secret put SIGNUPS_PAUSED --config self-host/wrangler.jsonc` and the value `true`.
 
     New people see a "sign-ups are paused" screen and get no Teak account; existing accounts sign in as usual. Delete the secret to reopen sign-ups.
   </Step>
@@ -102,27 +102,27 @@ Set all four client IDs even if you use one: if any is missing, none of these cl
     bunx cf deploy --prebuilt --force --secrets-file .env.secrets
     ```
 
-    The `self-host` mode binds the Worker to your Core Worker, `teak-backend`, which serves its page loads' API reads. Later deploys are the same two commands without `--secrets-file`.
+    The `self-host` mode binds the Worker to your backend, `teak-backend`, which serves its page loads' API reads. Later deploys are the same two commands without `--secrets-file`.
 
     Attach your domain in the Cloudflare dashboard: the `teak-frontend` Worker's **Settings → Domains & Routes → Add → Custom Domain**, with `app.yourdomain.com` (its zone must be on Cloudflare).
   </Step>
   <Step title="Turn billing off, or add it">
-    Set `BILLING_DISABLED=true` on the Core Worker to give every account Pro, or set the `POLAR_*` values to sell plans. See [Billing](#billing-optional).
+    Set `BILLING_DISABLED=true` on the backend to give every account Pro, or set the `POLAR_*` values to sell plans. See [Billing](#billing-optional).
   </Step>
 </Steps>
 
 ## Detailed Environment Reference
 
-### Core Worker
+### backend
 
-The Core Worker is the backend and handles every file byte, AI call and background job ([Architecture](/docs/architecture#files-ai-and-search)), binding D1, Durable Objects, R2, Cloudflare Images, Workers AI, Browser Run and two Containers. Deploy `apps/core-worker/self-host/wrangler.jsonc`, which you never edit: it's generated from Teak's own `apps/core-worker/wrangler.jsonc`, without anything that names Teak's deployment.
+The backend serves the API and handles every file byte, AI call and background job ([Architecture](/docs/architecture#files-ai-and-search)), binding D1, Durable Objects, R2, Cloudflare Images, Workers AI, Browser Run and two Containers. Deploy `apps/backend/self-host/wrangler.jsonc`, which you never edit: it's generated from Teak's own `apps/backend/wrangler.jsonc`, without anything that names Teak's deployment.
 
-`bun run deploy:self-host`, from `apps/core-worker`, reads `self-host/.env` and deploys a git-ignored copy of that config (`self-host/wrangler.deploy.jsonc`). Arguments after `--` go to Wrangler: `bun run deploy:self-host -- --dry-run` checks your values and the bundle.
+`bun run deploy:self-host`, from `apps/backend`, reads `self-host/.env` and deploys a git-ignored copy of that config (`self-host/wrangler.deploy.jsonc`). Arguments after `--` go to Wrangler: `bun run deploy:self-host -- --dry-run` checks your values and the bundle.
 
 It needs Workers Paid, for the raised `cpu_ms` and `subrequests` limits exports need, Browser Run and Containers.
 
-- **Media renderer:** ffmpeg and poppler in a Container from `apps/core-worker/container/Dockerfile`, for video and PDF thumbnails, waveforms, PDF text and transcription audio. The deploying machine needs Docker. It runs on `basic` instances (1/4 vCPU, 1 GiB), up to 4 (`max_instances`; keep `MEDIA_RENDERER_INSTANCES` in `vars` equal), one job each, with no internet access.
-- **Link fetcher:** a second Container from `apps/core-worker/fetcher/Dockerfile`, which downloads remote preview images and media under Teak's SSRF rules and builds links' saved copies and reader articles. Without it, links get no saved copy or article.
+- **Media renderer:** ffmpeg and poppler in a Container from `apps/backend/container/Dockerfile`, for video and PDF thumbnails, waveforms, PDF text and transcription audio. The deploying machine needs Docker. It runs on `basic` instances (1/4 vCPU, 1 GiB), up to 4 (`max_instances`; keep `MEDIA_RENDERER_INSTANCES` in `vars` equal), one job each, with no internet access.
+- **Link fetcher:** a second Container from `apps/backend/fetcher/Dockerfile`, which downloads remote preview images and media under Teak's SSRF rules and builds links' saved copies and reader articles. Without it, links get no saved copy or article.
 - **Observability:** Workers Logs and traces are kept seven days ([pricing](https://developers.cloudflare.com/observability/pricing/)).
 
 #### Resources to create
@@ -152,7 +152,7 @@ bunx wrangler r2 bucket notification create teak-files --event-type object-creat
 
 #### Vars and secrets
 
-Copy `apps/core-worker/self-host/example.env` to `self-host/.env` and fill it in; each key is explained there, and the deploy refuses unknown keys. Set `FILES_BASE` to the Worker's public origin: a custom domain such as `https://files.yourdomain.com` (attached on deploy; its zone must be on Cloudflare), or `https://teak-backend.<subdomain>.workers.dev`. Set `API_PUBLIC_HOST` too ([Public API and MCP](#public-api-and-mcp)): the apps reach the backend only through it.
+Copy `apps/backend/self-host/example.env` to `self-host/.env` and fill it in; each key is explained there, and the deploy refuses unknown keys. Set `FILES_BASE` to the Worker's public origin: a custom domain such as `https://files.yourdomain.com` (attached on deploy; its zone must be on Cloudflare), or `https://teak-backend.<subdomain>.workers.dev`. Set `API_PUBLIC_HOST` too ([Public API and MCP](#public-api-and-mcp)): the apps reach the backend only through it.
 
 `self-host/wrangler.jsonc` binds `CORE` to the Worker itself by its name, `teak-backend`; keep that name. Card processing runs its file and AI work over that binding, so under another name cards save but never process.
 
@@ -160,13 +160,13 @@ Copy `apps/core-worker/self-host/example.env` to `self-host/.env` and fill it in
 
 `triggers.crons` must be the one 15-minute trigger (`BACKEND_TICK` in `packages/shared/cronSchedules.ts`, tested): it runs the timed jobs due at each tick. The `teak-api-sweeps` queue older versions used can be deleted.
 
-Put the secrets `self-host/wrangler.jsonc` lists under `secrets.required` in `self-host/.env.secrets`, and run the first deploy with `bun run deploy:self-host -- --with-secrets`. Generate `FILES_SIGNING_SECRET` with `openssl rand -hex 32`, copy `WORKOS_API_KEY` from WorkOS, and delete the file after the deploy. To change one, run `bunx wrangler secret put <NAME> --config self-host/wrangler.jsonc` from `apps/core-worker`.
+Put the secrets `self-host/wrangler.jsonc` lists under `secrets.required` in `self-host/.env.secrets`, and run the first deploy with `bun run deploy:self-host -- --with-secrets`. Generate `FILES_SIGNING_SECRET` with `openssl rand -hex 32`, copy `WORKOS_API_KEY` from WorkOS, and delete the file after the deploy. To change one, run `bunx wrangler secret put <NAME> --config self-host/wrangler.jsonc` from `apps/backend`.
 
 The same sets the kill switches: `AI_PAUSED=true` pauses every AI step and search's relevance ranking, and `LINK_FETCH_PAUSED=true` stops link fetches. Delete the secret to resume.
 
 #### Backend values
 
-The backend reads more values than `self-host/.env` takes. Set each with `bunx wrangler secret put <NAME> --config self-host/wrangler.jsonc` from `apps/core-worker` (a secret works for any string value), or add them to `self-host/.env.secrets` before a `--with-secrets` deploy:
+The backend reads more values than `self-host/.env` takes. Set each with `bunx wrangler secret put <NAME> --config self-host/wrangler.jsonc` from `apps/backend` (a secret works for any string value), or add them to `self-host/.env.secrets` before a `--with-secrets` deploy:
 
 ```bash
 WORKOS_CLIENT_ID=client_...
@@ -187,20 +187,20 @@ Leave `R2_KEY_PREFIX` unset.
 
 Save by email needs Cloudflare Email Routing on a subdomain such as `in.yourdomain.com`.
 
-1. Set `INBOUND_EMAIL_DOMAIN` to your subdomain in `apps/core-worker/self-host/.env`, and run `bun run deploy:self-host`.
-2. In Email Routing, add the subdomain under **Settings → Subdomains**, add a rule for `save@<subdomain>` with **Send to a Worker** and your Core Worker (catch-all works only on the apex), and turn on **Subaddressing** so `save+anything@` reaches it.
+1. Set `INBOUND_EMAIL_DOMAIN` to your subdomain in `apps/backend/self-host/.env`, and run `bun run deploy:self-host`.
+2. In Email Routing, add the subdomain under **Settings → Subdomains**, add a rule for `save@<subdomain>` with **Send to a Worker** and your backend (catch-all works only on the apex), and turn on **Subaddressing** so `save+anything@` reaches it.
 
 ### Web (`apps/web/.env.local`)
 
 ```bash
-VITE_PUBLIC_API_URL=https://yourdomain.com/api # The API, on the Core Worker's edge proxy
-WORKOS_CLIENT_ID=client_...                  # Same as the Core Worker
+VITE_PUBLIC_API_URL=https://yourdomain.com/api # The API, on the backend's edge proxy
+WORKOS_CLIENT_ID=client_...                  # Same as the backend
 WORKOS_COOKIE_PASSWORD=...                   # At least 32 random characters: openssl rand -base64 32
 VITE_PUBLIC_WORKOS_REDIRECT_URI=http://localhost:3000/app/callback
 VITE_PUBLIC_FILES_BASE=https://files.yourdomain.com # Same as FILES_BASE, for the Content-Security-Policy
 ```
 
-A page's server render reads the API over the `BACKEND` service binding to your Core Worker, `teak-backend`, which `apps/web/cloudflare.config.ts` names in the `self-host` mode; the build picks it from `--mode self-host`. Builds inline `VITE_PUBLIC_*`, so changing one means rebuilding; the Worker reads `WORKOS_CLIENT_ID`, `WORKOS_COOKIE_PASSWORD` and `VITE_PUBLIC_WORKOS_REDIRECT_URI` from its secrets ([Production basics](#production-basics)).
+A page's server render reads the API over the `BACKEND` service binding to your backend, `teak-backend`, which `apps/web/cloudflare.config.ts` names in the `self-host` mode; the build picks it from `--mode self-host`. Builds inline `VITE_PUBLIC_*`, so changing one means rebuilding; the Worker reads `WORKOS_CLIENT_ID`, `WORKOS_COOKIE_PASSWORD` and `VITE_PUBLIC_WORKOS_REDIRECT_URI` from its secrets ([Production basics](#production-basics)).
 
 ### Browser Extension (`apps/extension`)
 
@@ -210,13 +210,13 @@ VITE_PUBLIC_API_URL=https://yourdomain.com/api
 
 ### Public API and MCP
 
-Set `PUBLIC_ORIGIN` on the Core Worker to your public origin (`https://yourdomain.com`) to serve `/api` and `/mcp` yourself; unset, Teak's production URLs are advertised.
+Set `PUBLIC_ORIGIN` on the backend to your public origin (`https://yourdomain.com`) to serve `/api` and `/mcp` yourself; unset, Teak's production URLs are advertised.
 
-The backend serves the REST API, MCP, `/healthz`, the OpenAPI spec and the OAuth protected-resource metadata (with your `WORKOS_AUTHKIT_DOMAIN` as issuer) through the Core Worker's rate-limiting edge proxy ([Architecture](/docs/architecture#public-api-and-mcp)). Set `API_PUBLIC_HOST` and `WORKOS_AUTHKIT_DOMAIN` in `self-host/.env`; without `API_PUBLIC_HOST` the Worker serves no API, so no app can reach the backend. The deploy adds routes for `/api*`, `/mcp*`, `/.well-known/oauth-protected-resource*` and `/.well-known/teak-oauth-clients.json*`.
+The backend serves the REST API, MCP, `/healthz`, the OpenAPI spec and the OAuth protected-resource metadata (with your `WORKOS_AUTHKIT_DOMAIN` as issuer) through its rate-limiting edge proxy ([Architecture](/docs/architecture#public-api-and-mcp)). Set `API_PUBLIC_HOST` and `WORKOS_AUTHKIT_DOMAIN` in `self-host/.env`; without `API_PUBLIC_HOST` the Worker serves no API, so no app can reach the backend. The deploy adds routes for `/api*`, `/mcp*`, `/.well-known/oauth-protected-resource*` and `/.well-known/teak-oauth-clients.json*`.
 
 ### Billing (optional)
 
-Teak's free plan stops at 200 cards, and Pro is sold through [Polar](https://polar.sh/). To sell nothing, set `BILLING_DISABLED=true` on the Core Worker.
+Teak's free plan stops at 200 cards, and Pro is sold through [Polar](https://polar.sh/). To sell nothing, set `BILLING_DISABLED=true` on the backend.
 
 Every account then has Pro with no card limit (`GET /v1/me` reports `plan: "pro"`), Settings hides **Plan**, and no Polar keys are needed. To sell plans, leave it unset and set the `POLAR_*` variables; Polar's webhooks go to `https://<API_PUBLIC_HOST>/api/polar/events`.
 
@@ -226,8 +226,8 @@ A self-hosted Teak sends no analytics or error reports until you give it your ow
 
 | Part | Set | Where |
 | --- | --- | --- |
-| Core Worker | `POSTHOG_PROJECT_TOKEN` | `self-host/.env` |
-| Core Worker, deleting analytics | `POSTHOG_PROJECT_ID` (the project's numeric ID, from its settings) and `POSTHOG_PERSON_DELETION_API_KEY` (a personal API key with `person:write` on that project), so deleting an account also deletes its analytics. Without the key, an account's analytics deletion fails and retries until it's set | Secrets ([Backend values](#backend-values)) |
+| Backend | `POSTHOG_PROJECT_TOKEN` | `self-host/.env` |
+| Backend, deleting analytics | `POSTHOG_PROJECT_ID` (the project's numeric ID, from its settings) and `POSTHOG_PERSON_DELETION_API_KEY` (a personal API key with `person:write` on that project), so deleting an account also deletes its analytics. Without the key, an account's analytics deletion fails and retries until it's set | Secrets ([Backend values](#backend-values)) |
 | Web app | `VITE_PUBLIC_POSTHOG_PROJECT_TOKEN` and `TEAK_ANALYTICS_ENABLED=true` | Both in the build environment |
 
 The web app's values are fixed at build time.

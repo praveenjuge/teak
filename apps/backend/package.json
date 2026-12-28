@@ -1,0 +1,45 @@
+{
+  "name": "@teak/backend",
+  "version": "1.1.3",
+  "private": true,
+  "scripts": {
+    "build:mcp-app": "bun --bun vite build --config mcp-app/vite.config.mts",
+    "deploy": "bun run build:mcp-app && wrangler d1 migrations apply teak-global --remote && wrangler deploy",
+    "deploy:dry-run": "bun run build:mcp-app && wrangler deploy --dry-run",
+    "deploy:self-host": "bun run build:mcp-app && bun --no-env-file run ../../scripts/repo/generated-copies.ts self-host && bun --no-env-file run ../../scripts/cloudflare/self-host-deploy.ts",
+    "dev:local": "wrangler dev --var POSTHOG_PROJECT_TOKEN:",
+    "generate": "wrangler types",
+    "test": "bun test --parallel=2 --no-isolate --path-ignore-patterns=src/rendering.test.ts src container/src fetcher/src mcp-app/src",
+    "test:browser": "bun test src/rendering.test.ts",
+    "typecheck": "effect-tsgo tsc --noEmit && effect-tsgo tsc -p container --noEmit && effect-tsgo tsc -p fetcher --noEmit && effect-tsgo tsc -p mcp-app --noEmit"
+  },
+  "dependencies": {
+    "@effect/ai-cloudflare": "4.2.1",
+    "@effect/sql-d1": "4.2.1",
+    "@effect/sql-sqlite-do": "4.2.1",
+    "@mozilla/readability": "^0.6.0",
+    "@teak/api": "workspace:*",
+    "@teak/i18n": "workspace:*",
+    "@teak/shared": "workspace:*",
+    "effect": "catalog:",
+    "fflate": "catalog:",
+    "highlight.js": "11.11.2",
+    "htmlparser2": "catalog:",
+    "linkedom": "^0.18.15",
+    "lowlight": "3.3.0",
+    "postal-mime": "4.2.1",
+    "turndown": "^7.2.5"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/client": "catalog:",
+    "@modelcontextprotocol/ext-apps": "2.0.4",
+    "@resvg/resvg-wasm": "catalog:",
+    "@types/bun": "catalog:",
+    "@types/turndown": "^5.0.6",
+    "icu-minify": "catalog:",
+    "teak-sdk": "workspace:*",
+    "use-intl": "catalog:",
+    "vite": "catalog:",
+    "wrangler": "catalog:"
+  }
+}

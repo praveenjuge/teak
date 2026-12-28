@@ -2,7 +2,7 @@
  * Teak's MCP tools, one entry each: the arguments it validates (their JSON
  * Schema in `tools/list` is generated from the same Effect Schema), the public
  * API operation it calls and how it words the answer. Plain TypeScript, so
- * the Core Worker answers `tools/list` from it at the edge.
+ * the backend answers `tools/list` from it at the edge.
  */
 import { MAX_FOLDER_CARD_IDS } from "@teak/shared/folders";
 import {

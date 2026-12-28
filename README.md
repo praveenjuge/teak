@@ -35,12 +35,12 @@ teak/
 │   ├── raycast/       # Raycast extension
 │   ├── cli/           # npm command line client
 │   ├── docs/          # Website and documentation (Blume)
-│   └── core-worker/   # The Cloudflare Worker: the backend, public API and MCP server, files, card processing and Save by email
+│   └── backend/       # The Cloudflare Worker behind every app: public API and MCP server, files, card processing and Save by email
 ├── packages/
 │   ├── shared/        # Shared TypeScript and the app API contract
 │   ├── sdk/           # teak-sdk, the public TypeScript client
-│   ├── i18n/          # Message catalogs for the web app and extension
-│   └── tests/         # End-to-end suite
+│   └── i18n/          # Message catalogs for the web app and extension
+├── e2e/               # End-to-end suite
 └── .agents/           # Guides and skills for coding agents
 ```
 

@@ -11,8 +11,8 @@ export { V1TracePropagation } from "./tracePropagation";
 
 // One trace from a click to the vault: the apps export their Effect spans
 // over OTLP, and every `/v1` call they make carries the trace on in a
-// `traceparent` header, so the Core Worker's spans join the same trace.
-// Spans go to Teak's PostHog project through the Core Worker's OTLP proxy
+// `traceparent` header, so the backend's spans join the same trace.
+// Spans go to Teak's PostHog project through the backend's OTLP proxy
 // (`/otlp/v1/traces`), which adds the project token, so no client holds it.
 //
 // What a span may carry is an allow-list: methods, statuses, routes, hosts,

@@ -1,5 +1,5 @@
 {
-  "$comment": "Text files as the Core Worker prepares them and the blocks the native apps draw: PreparedText on Apple and Android. `prepared` is what prepareText answers (apps/core-worker/src/preparedText/prepare.test.ts checks it), and a link's `url` is its prepared version. The web draws `prepared` itself. A block has only its kind's fields, and a style is there only when it is on.",
+  "$comment": "Text files as the backend prepares them and the blocks the native apps draw: PreparedText on Apple and Android. `prepared` is what prepareText answers (apps/backend/src/preparedText/prepare.test.ts checks it), and a link's `url` is its prepared version. The web draws `prepared` itself. A block has only its kind's fields, and a style is there only when it is on.",
   "links": [
     {
       "signed": "https://files.example.com/users/a/b%20c.md?exp=1&sig=2",

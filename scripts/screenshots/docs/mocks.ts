@@ -189,11 +189,11 @@ const development = () =>
     "teak — zsh",
     `«r:~/teak» bun run dev --detach
 Starting the local stack in the background…
-Teak dev stack for this checkout (main): the web app on a local Core Worker and
-WorkOS emulator.
+Teak dev stack for this checkout (main): the web app on a local backend and WorkOS
+emulator.
   Running at «f:http://localhost:3000». Stop it with «p:bun run dev --stop».
   Sign in as «p:dev+you@example.org» (WorkOS emulator); its vault is seeded with sample cards.
-  Ports: web 3000, Core Worker 4102 (the API at /api), docs 3001, extension 3003.
+  Ports: web 3000, backend 4102 (the API at /api), docs 3001, extension 3003.
 
 «r:~/teak» bun run doctor
   «g:✓» node-version: Node matches the pinned version
@@ -413,7 +413,7 @@ const connector = (label: string) =>
 const architecture = () => `
   <div class="diagram">
     <h2>How Teak fits together</h2>
-    <p>Every app talks to the Core Worker: its backend keeps each account, and the same Worker handles files, background work and email.</p>
+    <p>Every app talks to one backend, a Cloudflare Worker that keeps each account and handles files, background work and email.</p>
     <div class="body">
     <div style="display:grid;grid-template-columns:repeat(6,1fr);gap:12px">
       ${[
@@ -430,19 +430,19 @@ const architecture = () => `
         )
         .join("")}
     </div>
-    ${connector("App API · REST API and MCP")}
+    ${connector("REST API · MCP · live updates")}
     <div style="display:grid;grid-template-columns:280px 1fr 280px;gap:20px;align-items:stretch">
       ${node("key", "WorkOS AuthKit", "Sign-in for every surface, in every environment")}
       <div class="node accent" style="padding:24px 26px">
         <div class="ic">${icon("database", 24)}</div>
-        <div><strong>Core Worker · backend</strong><span>Hono, Drizzle and a SQLite Durable Object per account with D1 for shared tables: the app API, the REST API and MCP server, the workflow dispatch outbox and keyword search</span></div>
+        <div><strong>Backend</strong><span>Effect, a SQLite Durable Object per account and D1 for shared tables: the REST API and MCP server, the outbox and keyword search</span></div>
       </div>
-      ${node("mail", "Email Routing", "Save by email: mail to save@ reaches the Core Worker")}
+      ${node("mail", "Email Routing", "Save by email: mail to save@ reaches the backend")}
     </div>
-    ${connector("Workflow dispatch · the vault's workflow gateway")}
+    ${connector("The vault's outbox starts each job")}
     <div class="node" style="padding:22px 26px;border-color:oklch(0.75 0.12 60 / 0.6);background:oklch(0.8 0.12 70 / 0.06)">
       <div class="ic" style="background:oklch(0.8 0.12 70 / 0.18)">${icon("cloud", 24)}</div>
-      <div style="flex:1"><strong>Core Worker · background work</strong><span>Card-processing Workflows, uploads, imports, exports, save by email and the API edge proxy</span>
+      <div style="flex:1"><strong>Backend · background work</strong><span>Card-processing Workflows, uploads, imports, exports, save by email and the API edge proxy</span>
         <div style="display:flex;gap:10px;margin-top:14px;flex-wrap:wrap">${[
           "R2 files",
           "Workers AI",
@@ -462,7 +462,7 @@ const architecture = () => `
 
 const STEPS = [
   ["Operation", "packages/api/src/contract.ts"],
-  ["Backend handler", "apps/core-worker/src/backend/reads/v1 · writes/v1"],
+  ["Backend handler", "apps/backend/src/backend/reads/v1 · writes/v1"],
   ["OpenAPI operation", "packages/api/src/openapi/"],
   ["MCP tool", "packages/api/src/mcp/catalog.ts"],
   ["SDK method", "packages/sdk/src/index.ts"],
@@ -499,7 +499,7 @@ const selfHosting = () => `
     <div class="body">
     <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:20px">
       ${node("globe", "Web app", "<code>apps/web</code> on Cloudflare Workers<br><i class='tag req'>Required</i>")}
-      ${node("database", "Core Worker", "Your data, the app API, REST API and MCP<br><i class='tag req'>Required</i>", "accent")}
+      ${node("database", "Backend", "Your data, the REST API and MCP<br><i class='tag req'>Required</i>", "accent")}
       ${node("key", "WorkOS AuthKit", "Email and password, plus Google or Apple<br><i class='tag req'>Required</i>")}
     </div>
     ${connector("In the same Worker")}
@@ -511,7 +511,7 @@ const selfHosting = () => `
     </div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:24px">
       ${node("credit", "Polar", "Billing and the Pro plan<br><i class='tag'>Optional</i>")}
-      ${node("mail", "Email Routing", "Save by email, handled by the Core Worker<br><i class='tag'>Optional</i>")}
+      ${node("mail", "Email Routing", "Save by email, handled by the backend<br><i class='tag'>Optional</i>")}
     </div>
     </div>
   </div>`;
@@ -520,22 +520,18 @@ const LAYERS = [
   [
     "A real browser flow or a journey",
     "e2e against the local stack and the WorkOS emulator",
-    "packages/tests",
+    "e2e",
   ],
+  ["Web UI", "bun test + happy-dom", "apps/web/src"],
   [
-    "Web React UI",
-    "bun test + renderToStaticMarkup",
-    "apps/web/src/**/__tests__",
-  ],
-  [
-    "Core Worker Workflow engine behavior",
+    "Backend Workflow engine behavior",
     "bun test + Wrangler createTestHarness",
-    "apps/core-worker/src",
+    "apps/backend/src",
   ],
   [
     "Backend reads, writes and the workflow gateway",
     "bun test on a bun:sqlite vault and D1",
-    "apps/core-worker/src/backend",
+    "apps/backend/src/backend",
   ],
   ["Pure functions", "bun test", "beside the code"],
 ];
@@ -655,7 +651,7 @@ const MONOREPO_APPS = [
   ["puzzle", "Extension", "WXT", "Chrome, Firefox"],
   ["command", "Raycast", "Raycast API", "Raycast Store"],
   ["terminal", "CLI", "Bun, TypeScript", "npm"],
-  ["cloud", "Core Worker", "Cloudflare Workers", "Cloudflare"],
+  ["cloud", "Files and AI", "Cloudflare Workers", "Cloudflare"],
   ["mail", "Email Worker", "Email Workers", "Cloudflare"],
   ["file", "Docs and this blog", "Blume", "Vercel"],
 ] as const;
@@ -677,6 +673,7 @@ const monorepo = () => `
         ["convex", "Backend, REST API, MCP"],
         ["sdk", "teak-sdk on npm"],
         ["i18n", "Eight languages"],
+        ["files-protocol", "Worker contracts"],
         ["tests", "End-to-end journeys"],
       ]
         .map(
@@ -763,10 +760,10 @@ const selfHost = () =>
 «r:~/teak» bun run dev
   «f:http://localhost:3000»
 
-«c:# Your own Core Worker, on your Cloudflare account»
-«r:~/teak» cd apps/core-worker
-«r:~/teak/apps/core-worker» cp self-host/example.env self-host/.env
-«r:~/teak/apps/core-worker» bun run deploy:self-host -- --with-secrets
+«c:# Your own backend, on your Cloudflare account»
+«r:~/teak» cd apps/backend
+«r:~/teak/apps/backend» cp self-host/example.env self-host/.env
+«r:~/teak/apps/backend» bun run deploy:self-host -- --with-secrets
 
 «c:# Then the web app»
 «r:~/teak» bun run --cwd apps/web deploy

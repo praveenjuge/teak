@@ -9,7 +9,7 @@ export const DEBUG_PACKAGE = "com.praveenjuge.teak.debug";
 const LAUNCH_PATH = "files/e2e/launch.json";
 
 export const reversePorts = (ports: Record<string, unknown>): number[] =>
-  ["teakApi", "emulator", "coreWorker", "web"]
+  ["teakApi", "emulator", "backendWorker", "web"]
     .map((key) => ports[key])
     .filter((port): port is number => typeof port === "number");
 

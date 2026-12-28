@@ -17,8 +17,8 @@
  *   `@font-face` with no `font-style: italic`, whose `unicode-range`, if any,
  *   covers "A"). Italic faces and other scripts load only when a page uses them.
  * - backend: the gzip upload size `wrangler deploy --dry-run` reports for
- *   apps/core-worker, the number Cloudflare's Worker size limit counts.
- * - backendStartup: how long apps/core-worker takes to load, from `wrangler
+ *   apps/backend, the number Cloudflare's Worker size limit counts.
+ * - backendStartup: how long apps/backend takes to load, from `wrangler
  *   check startup`, as a multiple of a fixed small Worker's load on the same
  *   machine (`STARTUP_REFERENCE`). Every cold start pays it. Milliseconds alone
  *   say more about the machine: CI's runners took 115 to 207 ms for nearly the
@@ -34,7 +34,7 @@ const ROOT = join(import.meta.dir, "../..");
 export const BUDGET_PATH = "scripts/ci/size-budget.json";
 const WEB_OUTPUT = "apps/web/.cloudflare/output";
 const WEB_ASSETS = "v1/workers/default/assets";
-const CORE_WORKER = "apps/core-worker";
+const BACKEND_WORKER = "apps/backend";
 
 /** The app's start and the library page: a signed-in first visit's code. */
 export const FIRST_LOAD_MODULES = [
@@ -208,7 +208,7 @@ export const slowStart = (
     ? [
         "",
         `${startupLine(startup, limit)}. Every cold start pays this.`,
-        "Find what grew: cd apps/core-worker && bunx wrangler check startup --args=--containers-rollout=none",
+        "Find what grew: cd apps/backend && bunx wrangler check startup --args=--containers-rollout=none",
         "Then make it on first use instead of while the module loads.",
       ].join("\n")
     : undefined;
@@ -290,7 +290,7 @@ const measureBackend = Effect.fn("sizeBudget.backend")(function* (
       outdir,
     ],
     {
-      cwd: join(root, CORE_WORKER),
+      cwd: join(root, BACKEND_WORKER),
       env: { WRANGLER_SEND_METRICS: "false" },
     }
   );
@@ -328,7 +328,7 @@ const measureStartup = Effect.fn("sizeBudget.startup")(function* (
         join(outdir, "startup.cpuprofile"),
       ],
       {
-        cwd: join(root, CORE_WORKER),
+        cwd: join(root, BACKEND_WORKER),
         env: { WRANGLER_SEND_METRICS: "false" },
       }
     );

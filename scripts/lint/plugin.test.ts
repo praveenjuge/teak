@@ -15,7 +15,7 @@ const ROOT = join(import.meta.dir, "../..");
 const SAMPLES: Record<string, { code: string; file: string }[]> = {
   "no-bare-app-reload": [
     {
-      file: "packages/tests/src/web/sample.e2e.ts",
+      file: "e2e/src/web/sample.e2e.ts",
       code: `
         yield* page.reload(); // bad
         yield* reloadApp(browser);
@@ -25,7 +25,7 @@ const SAMPLES: Record<string, { code: string; file: string }[]> = {
   ],
   "no-e2e-agent": [
     {
-      file: "packages/tests/src/web/sample.e2e.ts",
+      file: "e2e/src/web/sample.e2e.ts",
       code: `
         agent.act("open the card"); // bad
         agent.assert("the card is open"); // bad
@@ -36,7 +36,7 @@ const SAMPLES: Record<string, { code: string; file: string }[]> = {
   ],
   "no-e2e-guesswork": [
     {
-      file: "packages/tests/src/web/sample.e2e.ts",
+      file: "e2e/src/web/sample.e2e.ts",
       code: `
         page.waitForTimeout(500); // bad
         setTimeout(done, 500); // bad

@@ -6,7 +6,7 @@ import { SITE_STATIC_PATHS } from "../staticPaths";
 const SITE_PUBLIC = path.resolve(import.meta.dir, "../../../../../docs/public");
 
 // Kept on the Worker: the app's stand-in, .well-known (files without an
-// extension, some answered by the Core Worker), and robots.txt, which
+// extension, some answered by the backend), and robots.txt, which
 // crawlers read beside the pages.
 const THROUGH_WORKER = new Set([".well-known", "app", "robots.txt"]);
 

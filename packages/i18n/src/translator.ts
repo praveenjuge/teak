@@ -12,7 +12,7 @@ export type TeakNamespace = NamespaceKeys<Messages, NestedKeyOf<Messages>>;
 // A message is ICU text, or, in the builds of the web app and the MCP card
 // view, icu-minify's compiled form (an array;
 // apps/web/scripts/precompileMessagesPlugin.ts,
-// apps/core-worker/mcp-app/messagesPlugin.mts).
+// apps/backend/mcp-app/messagesPlugin.mts).
 type Message = string | readonly unknown[];
 
 interface Catalog {

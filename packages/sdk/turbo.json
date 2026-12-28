@@ -5,24 +5,24 @@
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/shared/**"]
     },
     "test": {
-      "dependsOn": ["transit", "@teak/core-worker#generate"],
+      "dependsOn": ["transit", "@teak/backend#generate"],
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/tsconfig.effect.json",
         "$TURBO_ROOT$/packages/shared/**",
-        "$TURBO_ROOT$/apps/core-worker/src/**",
-        "$TURBO_ROOT$/apps/core-worker/migrations/**",
-        "$TURBO_ROOT$/apps/core-worker/wrangler.jsonc"
+        "$TURBO_ROOT$/apps/backend/src/**",
+        "$TURBO_ROOT$/apps/backend/migrations/**",
+        "$TURBO_ROOT$/apps/backend/wrangler.jsonc"
       ]
     },
     "typecheck": {
-      "dependsOn": ["transit", "@teak/core-worker#generate"],
+      "dependsOn": ["transit", "@teak/backend#generate"],
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/packages/shared/**",
-        "$TURBO_ROOT$/apps/core-worker/src/**",
-        "$TURBO_ROOT$/apps/core-worker/migrations/**",
-        "$TURBO_ROOT$/apps/core-worker/wrangler.jsonc"
+        "$TURBO_ROOT$/apps/backend/src/**",
+        "$TURBO_ROOT$/apps/backend/migrations/**",
+        "$TURBO_ROOT$/apps/backend/wrangler.jsonc"
       ]
     }
   }

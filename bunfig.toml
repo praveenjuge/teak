@@ -232,8 +232,8 @@ rules = { "@typescript-eslint/no-explicit-any" = "off", "@typescript-eslint/no-f
 
 [[lint.overrides]]
 # This folder's package.json only says its files have no side effects, so the
-# deployed bundle can drop them. Its dependencies are core-worker's.
-files = ["apps/core-worker/src/backend/devSeed/**"]
+# deployed bundle can drop them. Its dependencies are the backend's.
+files = ["apps/backend/src/backend/devSeed/**"]
 rules = { "import/no-extraneous-dependencies" = "off" }
 
 [[lint.overrides]]
@@ -284,13 +284,13 @@ no-restricted-imports = ["error", { patterns = [
 
 [[lint.overrides]]
 files = [
-  "apps/core-worker/src/workflows/export/bookmarks.ts",
-  "apps/core-worker/src/workflows/export/constants.ts",
-  "apps/core-worker/src/workflows/export/csv.ts",
-  "apps/core-worker/src/workflows/export/serialize.ts",
+  "apps/backend/src/workflows/export/bookmarks.ts",
+  "apps/backend/src/workflows/export/constants.ts",
+  "apps/backend/src/workflows/export/csv.ts",
+  "apps/backend/src/workflows/export/serialize.ts",
   "packages/shared/files/ssrf.ts",
-  "apps/core-worker/src/storage/documentText.ts",
-  "apps/core-worker/src/backend/mcp/protocol.ts",
+  "apps/backend/src/storage/documentText.ts",
+  "apps/backend/src/backend/mcp/protocol.ts",
   "packages/shared/posthog.ts",
 ]
 [lint.overrides.rules]
@@ -300,13 +300,13 @@ no-restricted-imports = ["error", { patterns = [
 
 [[lint.overrides]]
 files = [
-  "apps/core-worker/src/linkPreview/**",
-  "apps/core-worker/src/protocol/staticHtml.ts",
-  "apps/core-worker/src/workflows/cardProcessing/social/**",
+  "apps/backend/src/linkPreview/**",
+  "apps/backend/src/protocol/staticHtml.ts",
+  "apps/backend/src/workflows/cardProcessing/social/**",
 ]
 excludeFiles = [
-  "apps/core-worker/src/workflows/cardProcessing/social/x.ts",
-  "apps/core-worker/src/workflows/cardProcessing/social/*.test.ts",
+  "apps/backend/src/workflows/cardProcessing/social/x.ts",
+  "apps/backend/src/workflows/cardProcessing/social/*.test.ts",
 ]
 [lint.overrides.rules]
 no-restricted-globals = ["error", { name = "fetch", message = "Fetch user-controlled URLs with safeFetch from @teak/shared/files/ssrf." }]
@@ -363,25 +363,25 @@ rules = { "teak/no-translucent-icon-color" = "error" }
 files = [
   "apps/web/src/**/*.ts",
   "apps/extension/entrypoints/**/*.ts",
-  "apps/core-worker/mcp-app/src/**/*.ts",
+  "apps/backend/mcp-app/src/**/*.ts",
 ]
 excludeFiles = ["**/__tests__/**", "*.test.*", "apps/web/src/components/ui/**"]
 rules = { "teak/no-ui-string" = "error" }
 
 [[lint.overrides]]
-files = ["packages/tests/src/**"]
+files = ["e2e/src/**"]
 rules = { "teak/no-e2e-agent" = "error" }
 
 [[lint.overrides]]
-files = ["packages/tests/src/**"]
-excludeFiles = ["packages/tests/src/helpers/test.ts"]
+files = ["e2e/src/**"]
+excludeFiles = ["e2e/src/helpers/test.ts"]
 rules = { "teak/no-e2e-guesswork" = "error" }
 
 [[lint.overrides]]
 files = [
-  "packages/tests/src/web/**",
-  "packages/tests/src/journey/**",
-  "packages/tests/src/matrix/**",
+  "e2e/src/web/**",
+  "e2e/src/journey/**",
+  "e2e/src/matrix/**",
 ]
 rules = { "teak/no-bare-app-reload" = "error" }
 
@@ -391,7 +391,7 @@ rules = { "teak/no-bare-app-reload" = "error" }
 files = [
   ".agents/**",
   "apps/cli/**",
-  "apps/core-worker/**",
+  "apps/backend/**",
   "apps/extension/**",
   "apps/raycast/**",
   "apps/web/**",
@@ -399,7 +399,7 @@ files = [
   "packages/i18n/**",
   "packages/sdk/**",
   "packages/shared/**",
-  "packages/tests/**",
+  "e2e/**",
   "scripts/**",
 ]
 excludeFiles = ["**/__tests__/**", "*.test.*", "*.e2e.ts"]

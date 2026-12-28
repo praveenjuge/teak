@@ -2,7 +2,7 @@
 /**
  * Read-only health check for verify-teak: is this checkout's running stack
  * worth driving? It checks the recorded stack is alive and ready, the web app
- * sends visitors to sign-in, and the backend and the Core Worker answer. It
+ * sends visitors to sign-in, and the backend's API and health check answer. It
  * never starts, stops or writes anything, and prints the account email but
  * never its password.
  *
@@ -14,7 +14,7 @@ import { join } from "node:path";
 import { Effect } from "effect";
 import { FetchHttpClient, HttpClient } from "effect/http";
 import { appUrlOn } from "../../../../packages/shared/webRoutes.ts";
-import { coreWorkerOrigin } from "../../../../scripts/dev/local-stack/config.ts";
+import { backendWorkerOrigin } from "../../../../scripts/dev/local-stack/config.ts";
 import { startsSignIn } from "../../../../scripts/dev/smoke-web-session.ts";
 import { currentStack } from "../../../../scripts/lib/stack-state.ts";
 
@@ -110,8 +110,8 @@ const main = Effect.gen(function* () {
   yield* checkWeb(appUrlOn(state.urls.appOrigin), state.urls.emulatorOrigin);
   yield* checkWorker("backend", `${state.urls.apiOrigin}/v1/healthz`);
   yield* checkWorker(
-    "core worker",
-    `${coreWorkerOrigin(state.ports)}/__health`
+    "backend health",
+    `${backendWorkerOrigin(state.ports)}/__health`
   );
 });
 

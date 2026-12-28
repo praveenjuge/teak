@@ -38,7 +38,7 @@ jobs:
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
-          if ! git diff --exit-code --name-status --no-renames --diff-filter=MDT "$BASE" HEAD -- 'apps/core-worker/migrations/**/*.sql'; then
+          if ! git diff --exit-code --name-status --no-renames --diff-filter=MDT "$BASE" HEAD -- 'apps/backend/migrations/**/*.sql'; then
             echo "::error::Add a new numbered SQL migration instead of changing one on main."
             exit 1
           fi
@@ -76,13 +76,13 @@ jobs:
           if [ "$(version "$BASE")" != "$(version HEAD)" ]; then
             echo "android=true" | tee -a "$GITHUB_OUTPUT"
           fi
-          changed renderer apps/core-worker/container scripts/ci/renderer.ts .github/actions/setup-bun
+          changed renderer apps/backend/container scripts/ci/renderer.ts .github/actions/setup-bun
           # A new Wrangler brings its own browser simulation. BROWSER_CODE in
           # scripts/repo/check-backend.ts lists the same paths.
           if git diff "$BASE" HEAD -- bun.lock | grep -qE '^[+-] +"(wrangler|miniflare)":'; then
             echo "rendering=true" | tee -a "$GITHUB_OUTPUT"
           else
-            changed rendering apps/core-worker/src/media apps/core-worker/src/pageArchive apps/core-worker/src/rendering.test.ts apps/core-worker/src/test/localBrowserRun.ts
+            changed rendering apps/backend/src/media apps/backend/src/pageArchive apps/backend/src/rendering.test.ts apps/backend/src/test/localBrowserRun.ts
           fi
           changed docs apps/docs packages/shared packages/sdk .agents/skills package.json bun.lock .github/actions/setup-bun
 
@@ -234,7 +234,7 @@ jobs:
     timeout-minutes: 30
     defaults:
       run:
-        working-directory: apps/core-worker
+        working-directory: apps/backend
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup-bun
@@ -247,7 +247,7 @@ jobs:
         working-directory: .
         run: bun --no-env-file scripts/ci/renderer.ts start teak-renderer
       - name: Run the renderer integration tests
-        working-directory: apps/core-worker/container
+        working-directory: apps/backend/container
         env:
           RENDERER_URL: http://localhost:8080
           RENDERER_TIMEOUT_URL: http://localhost:8081
@@ -271,7 +271,7 @@ jobs:
         with:
           node: "true"
           install: "true"
-          filter: "@teak/core-worker"
+          filter: "@teak/backend"
       - name: Render pages in a real browser
-        working-directory: apps/core-worker
+        working-directory: apps/backend
         run: bun run test:browser

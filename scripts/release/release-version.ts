@@ -66,7 +66,7 @@ export const releasedPackageFiles = [
   "package.json",
   // teak-cli on npm.
   "apps/cli/package.json",
-  "apps/core-worker/package.json",
+  "apps/backend/package.json",
   // Chrome Web Store and Firefox Add-ons (WXT reads it).
   "apps/extension/package.json",
   // The Raycast Store.

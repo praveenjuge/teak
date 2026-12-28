@@ -28,7 +28,7 @@ import {
  * after a change to the library's look, run it twice.
  */
 
-const ASSETS = path.join(ROOT, "apps/core-worker/assets/onboarding");
+const ASSETS = path.join(ROOT, "apps/backend/assets/onboarding");
 const FRAMES = path.join(import.meta.dir, ".cache");
 const FPS = 30;
 const VIEW = { width: 1280, height: 800 };

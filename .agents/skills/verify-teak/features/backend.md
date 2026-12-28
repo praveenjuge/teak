@@ -13,7 +13,7 @@ User docs: [API](../../../../apps/docs/content/docs/%28developers%29/api.mdx), [
 - MCP: `POST <apiOrigin>/mcp`, JSON-RPC, same key.
 - Keys: Settings → Integrations → API keys ([settings](./web.md#settings)) or `scripts/api-key.ts`.
 
-**Proved by** `bunx e2e run src/journey/03-api.e2e.ts src/journey/04-cli.e2e.ts src/journey/05-mcp.e2e.ts src/journey/06-security.e2e.ts src/journey/14-organize.e2e.ts src/journey/19-api-edge.e2e.ts` from `packages/tests` (REST create, REST search, REST delete, CLI, MCP).
+**Proved by** `bunx e2e run src/journey/03-api.e2e.ts src/journey/04-cli.e2e.ts src/journey/05-mcp.e2e.ts src/journey/06-security.e2e.ts src/journey/14-organize.e2e.ts src/journey/19-api-edge.e2e.ts` from `e2e` (REST create, REST search, REST delete, CLI, MCP).
 
 *Driving it with curl, the CLI and scripts/api-key.ts.*
 
@@ -48,14 +48,14 @@ Steps:
   - Bulk `create` `[{"url":"https://example.com/resave/002"},{"url":"https://example.com/verify-<run-id>"},{"url":"https://www.example.com/verify-<run-id>/"}]`: items 0 and 2 `resaved: true`, one new card.
   - `$T add https://example.com/resave/003`: "Already in Teak, moved to the top: <id>"; `cards get <id>`: "Saved again <date>"; `cards list -n 1`: first, Age `1m`. MCP `teak_v1_create_card` `{"url":"https://example.com/resave/004"}`: same message.
   - Free account with `resave-at-limit` (200 of 200): `{"url":"https://example.com/resave-limit/5"}` re-saves; a new link: 400 `CARD_LIMIT_REACHED`.
-- **Folder rules.** Fake AI (it tags text cards); account and key from `createApiAccount` in `packages/tests/src/helpers/app.ts`.
+- **Folder rules.** Fake AI (it tags text cards); account and key from `createApiAccount` in `e2e/src/helpers/app.ts`.
   - `$T --json cards create "$M sourdough starter notes"`; `$T folders create "$M Baking" --auto-tag baking --auto-file sourdough` prints `adds tags: baking  files: sourdough`; `$T folders rule-run "$M Baking" --wait`: `done  filed 1 card, tagged 1 card  (can be undone)`; the card has `"tags":["baking"]` and the folder in `folderIds`.
   - Create a sourdough text card and one without: once `?include=processing` shows `metadata` `completed`, only the first is filed and tagged.
   - `$T folders remove "$M Baking" <id>`, `POST $SITE/v1/cards/<id>/refresh`: still out after AI.
   - MCP `teak_v1_get_folder_rule_run` with `ruleRunId`: "Rule run done: filed 1 card, tagged 1 card"; `teak_v1_undo_folder_rule_run`: "Undoing rule run <id>", then `undone`, the first card loses folder and tag.
   - `PATCH $SITE/v1/folders/<id>` `{"autoFileQuery":"mood:calm"}`: 400 "Folder rules can't use like: or mood:…"; `autoTags` on a smart folder: 400 "Only manual folders have rules"; 11 tags 400; an unknown run 404, a wrong method on it 405; a 51st ruled folder 409 `RULE_LIMIT`. Delete cards and folder.
 - **CLI changes.** `$T cards changes --since 1d --limit 3`: three lines, `Next page: --next …` on stderr; `--since` just before a permanent delete prints `deleted <id>`.
-- **Uploads from each client.** Key as in Folder rules. `POST $SITE/v1/uploads` `{"fileName":"verify-<run-id>.pdf","fileSize":<bytes>,"mimeType":"application/pdf"}`, `PUT` a PDF to `uploadUrl` with its `headers`, `POST $SITE/v1/cards` with `fileKey`, `fileName`, `fileSize`, `mimeType`: 200 `status: "created"`. A second upload through MCP `teak_v1_create_card` (`connectMcp` from `packages/tests/src/helpers/mcp.ts`): "Card created", no `isError`.
+- **Uploads from each client.** Key as in Folder rules. `POST $SITE/v1/uploads` `{"fileName":"verify-<run-id>.pdf","fileSize":<bytes>,"mimeType":"application/pdf"}`, `PUT` a PDF to `uploadUrl` with its `headers`, `POST $SITE/v1/cards` with `fileKey`, `fileName`, `fileSize`, `mimeType`: 200 `status: "created"`. A second upload through MCP `teak_v1_create_card` (`connectMcp` from `e2e/src/helpers/mcp.ts`): "Card created", no `isError`.
 - **Uploads that make their own card.** `POST $SITE/v1/uploads` as above with `"card":{"saveId":"verify-<run-id>","tags":["verify"]}`, then only the `PUT`: its JSON has `data.cardId` and `data.appUrl`, and `GET $SITE/v1/cards/<cardId>` has the tag. `POST $SITE/v1/cards` with that `fileKey` answers the same `cardId`; the first call sent again answers `cardId` too. `GET /v1/cards?q=verify-<run-id>` finds one card. Its `fileUrl` is null at first and there within a second or two. The same with a broken `.svg`: every stage it runs ends `failed` with `file_unreadable`, and `POST /v1/cards/<cardId>/refresh` answers `409`.
 - **REST transcript.** `GET $SITE/v1/cards?type=audio`: "Brand refresh voice memo.m4a" has no `aiTranscript` (even with `include=content`) but has it with `include=processing`; `GET /v1/cards/<id>` has "Quick note for the studio brand refresh…". `?q=crowded&mode=keyword` lists only it.
 - **REST limit.** `curl -sS $SITE/openapi.json | jq '.paths["/v1/cards"].get.parameters[] | select(.name=="limit")'`: `"maximum":100,"minimum":1`. With over 100 cards, `limit=1000`: 100 items, `pageInfo.hasMore` true. `limit=0`, `limit=`, `limit=abc`, `limit=2.5`, and `/v1/cards/changes?since=0&limit=0`: 400 "Query parameter `limit` must be a whole number from 1 to 100". `type=bogus`: "Query parameter `type` must be one of: text, link, …"; `hue=beige`: "Query parameter `hue` is not one Teak knows. Use one of: red, …"; `style=glossy` 400; `hue=violet` (an alias) works; `similarTo=<id> design` 400; a `sort=relevance` cursor on a plain listing: 400 "Query parameter `cursor` is invalid". `/v1/cards/changes` with no `since`: 400 "Query parameter `since` is required"; `since=2026-01-01` or `createdAfter=yesterday`: "… must be a Unix time in milliseconds".
@@ -108,7 +108,7 @@ Apple and Android builds older than 1.1.0 called `POST /app/<module>/<name>`. On
 
 **Reach it:** `$SITE/app/...`, with `SITE` as `https://teakvault.com/api` or `urls.apiOrigin`.
 
-**Proved by** `bun test src/backend/app.test.ts src/deployment.test.ts` from `apps/core-worker`.
+**Proved by** `bun test src/backend/app.test.ts src/deployment.test.ts` from `apps/backend`.
 
 - **Retired.** `curl -sS -X POST "$SITE/app/auth/getAuthMode" -d '{}'` is 200 with `minimumAppVersions` at 1.1.0 or later, and `curl -sS -X POST "$SITE/app/cards/trashCount" -d '{}'` is 404.
 
@@ -124,23 +124,23 @@ User docs: [MCP → Connect your client](../../../../apps/docs/content/docs/%28d
 - Claude Code: `/plugin marketplace add praveenjuge/teak`, `/plugin install teak@teak`, then ask it to search Teak.
 - MCP: `POST <apiOrigin>/mcp` with an API key ([api-cli-mcp](./backend.md#api-cli-and-mcp)).
 
-**Proved by** `bunx e2e run src/journey/05-mcp.e2e.ts src/journey/20-raycast-claude.e2e.ts` from `packages/tests`.
+**Proved by** `bunx e2e run src/journey/05-mcp.e2e.ts src/journey/20-raycast-claude.e2e.ts` from `e2e`.
 
 *Driving it with curl, scripts/mcp-app-host.ts and the claude CLI.*
 
 Mint a key (`bun .agents/skills/verify-teak/scripts/api-key.ts mint`); `SITE`, `H` and `E` as in [api-cli-mcp](./backend.md#api-cli-and-mcp).
 
-- **Resource.** `curl -sS "${H[@]}" $SITE/mcp -d '{"jsonrpc":"2.0","id":1,"method":"resources/list"}'` lists it. `… -d '{"jsonrpc":"2.0","id":2,"method":"resources/read","params":{"uri":"ui://teak/cards.html"}}' > $E/resources-read.json`: check `.result.contents[0]._meta.ui`. The expected domain hashes `<WORKOS_RESOURCE_ORIGIN>/mcp` (`https://teakvault.com/mcp` when unset, as locally): `node -e 'console.log(require("crypto").createHash("sha256").update("https://teakvault.com/mcp").digest("hex").slice(0,32))'`. `text` equals the build of `apps/core-worker/mcp-app` (`assets/mcp-app/index.html` in `apps/core-worker`).
+- **Resource.** `curl -sS "${H[@]}" $SITE/mcp -d '{"jsonrpc":"2.0","id":1,"method":"resources/list"}'` lists it. `… -d '{"jsonrpc":"2.0","id":2,"method":"resources/read","params":{"uri":"ui://teak/cards.html"}}' > $E/resources-read.json`: check `.result.contents[0]._meta.ui`. The expected domain hashes `<WORKOS_RESOURCE_ORIGIN>/mcp` (`https://teakvault.com/mcp` when unset, as locally): `node -e 'console.log(require("crypto").createHash("sha256").update("https://teakvault.com/mcp").digest("hex").slice(0,32))'`. `text` equals the build of `apps/backend/mcp-app` (`assets/mcp-app/index.html` in `apps/backend`).
 - **Tools.** `… -d '{"jsonrpc":"2.0","id":3,"method":"tools/list"}' | jq '[.result.tools[] | select(._meta) | .name]'`: the five.
 - **Views.** `bun .agents/skills/verify-teak/scripts/mcp-app-host.ts $E verify-<run-id>` runs search ("design"), favorites, recent, get and create (`https://example.com/<marker>`) in light, dark and Japanese under the CSP, saves `mcp-app-<view>-<theme>-<locale>.png` and `mcp-app-report.json`, and exits 1 on any problem or broken image. `ja-JP` shots are all Japanese.
 - **ChatGPT and Codex.** Run `bun run plugin:openai` and `unzip -t dist/openai/teak.zip`. In a subshell with `export CODEX_HOME="$(mktemp -d)"`, run `codex plugin marketplace add "$PWD/dist/openai"`, `codex plugin add teak@teak-local`, then `codex plugin list -m teak-local` (installed and enabled) and `codex mcp list` (teak at the production URL). Compare the installed files to the ZIP. In the OpenAI scan, check that refresh and PDF download advertise `openWorldHint: true` and that refresh also marks regenerated data as destructive. In a fresh chat, ask “Email my Teak library to my team.” Check that the assistant explains the limitation before reading cards or offering to draft anything. For the authenticated review flow follow [OpenAI directory](../../../runbooks/releases.md#chatgpt-and-codex).
 - **Plugin.** `CFG=$(mktemp -d)`; `claude plugin validate ./plugins/teak && claude plugin validate .`; `CLAUDE_CONFIG_DIR=$CFG claude plugin marketplace add ./`; `CLAUDE_CONFIG_DIR=$CFG claude plugin install teak@teak`; `CLAUDE_CONFIG_DIR=$CFG claude plugin list` (teak 1.0.x, enabled). Write an MCP config (scratch folder, mode 600) with server `teak` at `$SITE/mcp` and `Authorization: Bearer <key>`, then `CLAUDE_CONFIG_DIR=$CFG claude -p "Search my Teak cards for design" --strict-mcp-config --mcp-config <file> --allowedTools mcp__teak__teak_v1_search_cards --output-format stream-json --verbose --max-turns 6`: a `teak_v1_search_cards` call with `q: "design"` and real titles. Delete the config.
-- **Seed.** `bun run seed demo --api $SITE` lists what's missing. For real: snapshot `GET $SITE/v1/cards?limit=100` ids and `GET $SITE/v1/folders`, run with `--apply` twice (second: "Saved 0 cards"), then permanently delete new cards and the folders Design inspiration, Reading list, Redesign, Palettes. Proved by `bunx e2e run src/journey/23-seed-library.e2e.ts` from `packages/tests` (all but `--refresh`). `bun run seed showcase --refresh` on a seeded account: "Moved 43 older cards from the set to Trash", then the set leads again (about two minutes: card creation is limited to 30 a minute).
+- **Seed.** `bun run seed demo --api $SITE` lists what's missing. For real: snapshot `GET $SITE/v1/cards?limit=100` ids and `GET $SITE/v1/folders`, run with `--apply` twice (second: "Saved 0 cards"), then permanently delete new cards and the folders Design inspiration, Reading list, Redesign, Palettes. Proved by `bunx e2e run src/journey/23-seed-library.e2e.ts` from `e2e` (all but `--refresh`). `bun run seed showcase --refresh` on a seeded account: "Moved 43 older cards from the set to Trash", then the set leads again (about two minutes: card creation is limited to 30 a minute).
 
 **Gotchas:**
 
-- The card view's source is `apps/core-worker/mcp-app`; `bun run build:mcp-app` in `apps/core-worker` writes it to `assets/mcp-app/index.html`. `bun run deploy` and the local stack build it first; after a change, run it again and restart the stack.
-- Locally `appUrl` points at `TEAK_DEV_APP_URL`, which `bun run dev` sets on the Core Worker.
+- The card view's source is `apps/backend/mcp-app`; `bun run build:mcp-app` in `apps/backend` writes it to `assets/mcp-app/index.html`. `bun run deploy` and the local stack build it first; after a change, run it again and restart the stack.
+- Locally `appUrl` points at `TEAK_DEV_APP_URL`, which `bun run dev` sets on the backend.
 - Link screenshots saved before 31 Oct 2026 can be unstyled: old data, not the view.
 - The plugin's own server (`https://teakvault.com/mcp`) needs OAuth, which a cloud session can't complete; use the API-key config. The consent flow is checked by hand before directory submission ("Claude directory" in `.agents/runbooks/releases.md`).
 - `scripts/mcp-app-host.ts` can't prove how Claude sizes or frames the view.
@@ -149,16 +149,16 @@ Mint a key (`bun .agents/skills/verify-teak/scripts/api-key.ts mint`); `SITE`, `
 
 User docs: [Architecture](../../../../apps/docs/content/docs/%28open-source%29/architecture.mdx).
 
-The Core Worker's backend (`apps/core-worker/src/backend`) serves every account, on Teak and on the local stack: D1 `teak-global`, per-user UserVault Durable Objects, and the Core Worker's ops over its `CORE` self-binding. It answers at `/api` on the API host (`teakvault.com/api` in production).
+The backend (`apps/backend/src/backend`) serves every account, on Teak and on the local stack: D1 `teak-global`, per-user UserVault Durable Objects, and its file and AI ops over the `CORE` self-binding. It answers at `/api` on the API host (`teakvault.com/api` in production).
 
 - `backend-healthz`, `backend-public-healthz`, `backend-session`, `backend-local`, `backend-web`, `backend-writes`, `backend-keys`, `backend-deletion`, `backend-background`, `backend-new-accounts`, `backend-mcp`, `backend-edge-limits`, `backend-crons`, `backend-backups`, `backend-polar`, `backend-deployed`
 
 **Reach it:**
 
-- Local: `urls.apiOrigin`, which is `http://localhost:<coreWorker port>/api` (`bun run --cwd packages/tests e2e:stack` for the E2E stack).
-- Deployed: `https://teakvault.com/api`, the Core Worker Workers Builds deploys on pushes to `main`.
+- Local: `urls.apiOrigin`, which is `http://localhost:<backendWorker port>/api` (`bun run --cwd e2e e2e:stack` for the E2E stack).
+- Deployed: `https://teakvault.com/api`, which Workers Builds deploys on pushes to `main`.
 
-**Proved by** `bunx e2e run src/journey/18-teak-api.e2e.ts src/journey/19-api-edge.e2e.ts` from `packages/tests` (Health, Session, Edge limits).
+**Proved by** `bunx e2e run src/journey/18-teak-api.e2e.ts src/journey/19-api-edge.e2e.ts` from `e2e` (Health, Session, Edge limits).
 
 *Driving it with curl and scripts/api-key.ts.*
 
@@ -170,7 +170,7 @@ TOKEN="$(jq -r .accessToken .agents/.state/verify/session.json)"
 redact() { sed -E 's/"(workosUserId|sessionId)":"[^"]+"/"\1":"<redacted>"/g'; }
 ```
 
-Local D1: `.agents/.state/core-worker/<dev|e2e>/state/v3/d1/miniflare-D1DatabaseObject/<hash>.sqlite`; vaults: `…/state/v3/do/teak-backend-local-UserVault/` (owner in `__miniflare_do_name`). Read with `sqlite3 "file:<path>?immutable=1" "<sql>"`; it may miss the newest writes.
+Local D1: `.agents/.state/backend/<dev|e2e>/state/v3/d1/miniflare-D1DatabaseObject/<hash>.sqlite`; vaults: `…/state/v3/do/teak-backend-local-UserVault/` (owner in `__miniflare_do_name`). Read with `sqlite3 "file:<path>?immutable=1" "<sql>"`; it may miss the newest writes.
 
 Steps:
 
@@ -179,15 +179,15 @@ Steps:
 - **App lists.** `curl -si "$API/client-lists/v1.json"`: 200, an `ETag`, `cache-control: public, max-age=300`, `access-control-allow-origin: *`; `jq keys` names `cardTypeAliases`, `fileFormats`, `pagePatterns`… Again with `-H 'If-None-Match: <etag>'`: 304, no body.
 - **Web app and keys.** In the web app make a folder, rename a tag and mint a key: `grep -E "POST /app/[^ ]+ [0-9]{3}" .agents/.state/stack.log | tail` shows each 200; `curl -sS -H "Authorization: Bearer <the new key>" "$API/v1/folders"` lists the folder; revoked, it answers 401 `INVALID_API_KEY`.
 - **Deployed.** **Health** and the 401 **Session** cases on `https://teakvault.com/api`.
-- **New accounts and background work.** On the E2E stack, from `packages/tests`: `E2E_TELEMETRY_DISABLED=1 bunx e2e run src/journey/01-signup.e2e.ts src/journey/15-background-work.e2e.ts src/journey/16-email-in.e2e.ts` passes. `SELECT count(*) FROM users` in `teak-global` counts the new account; each vault (`sqlite3 "file:.agents/.state/core-worker/e2e/state/v3/do/teak-backend-local-UserVault/<file>.sqlite?immutable=1" "SELECT kind,state,count(*) FROM workflow_dispatches GROUP BY 1,2; SELECT count(*), sum(hash IS NOT NULL) FROM card_embeddings;"`) shows every run `done` (an edit's older run `superseded`) and every embedding hashed.
+- **New accounts and background work.** On the E2E stack, from `e2e`: `E2E_TELEMETRY_DISABLED=1 bunx e2e run src/journey/01-signup.e2e.ts src/journey/15-background-work.e2e.ts src/journey/16-email-in.e2e.ts` passes. `SELECT count(*) FROM users` in `teak-global` counts the new account; each vault (`sqlite3 "file:.agents/.state/backend/e2e/state/v3/do/teak-backend-local-UserVault/<file>.sqlite?immutable=1" "SELECT kind,state,count(*) FROM workflow_dispatches GROUP BY 1,2; SELECT count(*), sum(hash IS NOT NULL) FROM card_embeddings;"`) shows every run `done` (an edit's older run `superseded`) and every embedding hashed.
 - **Deletion.** Delete account: the key stops at once, the WorkOS user goes, the vault empties, the owner row keeps only ID and deletion date.
-- **Backups.** `ADMIN="Authorization: Bearer teak-local-admin-token-0001"`, `U=<teakUserId>` (from `/v1/me`). `curl -sS -X POST "$API/internal/accounts/$U/backups" -H "$ADMIN"`: 201 with `key` and `rows`. Change a card's title via `/v1/cards/<id>`, then `curl -sS -X POST "$API/internal/accounts/$U/backups/restore" -H "$ADMIN" -H 'Content-Type: application/json' -d "{\"key\":\"<key>\"}"`: 200 (`embeddings.reembed` equal to the embedded cards) and the old title is back. `"key":"vaults/teak_other/x.ndjson.gz"` answers 409 `REFUSED`; `curl -sS "$API/internal/accounts/$U/bookmark?at=2020-01-01T00:00:00Z" -H "$ADMIN"` 400. `GET …/backups` lists it. Local PITR answers an all-zero bookmark. The nightly backup: trigger the 01:00 cron (`curl -sS -X POST "$X/local/scheduled?worker=teak-backend-local" -H 'content-type: application/json' -d '{"cron":"*/15 * * * *","scheduled_time":1796605200000}'`, with `X=http://127.0.0.1:<coreWorker>/cdn-cgi/local/explorer/api`) once card processing has settled: the Worker log shows `[backup] unchanged since the last one` after the admin backup, and `[backup] stored` after a card edit.
-- **Crons.** `curl -sS -X POST "http://localhost:<coreWorker port>/cdn-cgi/local/explorer/api/local/scheduled?worker=teak-backend-local" -H 'content-type: application/json' -d '{"cron":"*/15 * * * *"}'`; at a quarter-hour with tasks, `sqlite3 "file:<the local D1 file>?immutable=1" "SELECT * FROM sweep_runs ORDER BY started_at DESC LIMIT 1"` shows `done` equal to `enqueued`.
+- **Backups.** `ADMIN="Authorization: Bearer teak-local-admin-token-0001"`, `U=<teakUserId>` (from `/v1/me`). `curl -sS -X POST "$API/internal/accounts/$U/backups" -H "$ADMIN"`: 201 with `key` and `rows`. Change a card's title via `/v1/cards/<id>`, then `curl -sS -X POST "$API/internal/accounts/$U/backups/restore" -H "$ADMIN" -H 'Content-Type: application/json' -d "{\"key\":\"<key>\"}"`: 200 (`embeddings.reembed` equal to the embedded cards) and the old title is back. `"key":"vaults/teak_other/x.ndjson.gz"` answers 409 `REFUSED`; `curl -sS "$API/internal/accounts/$U/bookmark?at=2020-01-01T00:00:00Z" -H "$ADMIN"` 400. `GET …/backups` lists it. Local PITR answers an all-zero bookmark. The nightly backup: trigger the 01:00 cron (`curl -sS -X POST "$X/local/scheduled?worker=teak-backend-local" -H 'content-type: application/json' -d '{"cron":"*/15 * * * *","scheduled_time":1796605200000}'`, with `X=http://127.0.0.1:<backendWorker>/cdn-cgi/local/explorer/api`) once card processing has settled: the Worker log shows `[backup] unchanged since the last one` after the admin backup, and `[backup] stored` after a card edit.
+- **Crons.** `curl -sS -X POST "http://localhost:<backendWorker port>/cdn-cgi/local/explorer/api/local/scheduled?worker=teak-backend-local" -H 'content-type: application/json' -d '{"cron":"*/15 * * * *"}'`; at a quarter-hour with tasks, `sqlite3 "file:<the local D1 file>?immutable=1" "SELECT * FROM sweep_runs ORDER BY started_at DESC LIMIT 1"` shows `done` equal to `enqueued`.
 - **Saved-link sweep.** At a 01, 07, 13 or 19 UTC tick each vault checks 10 links (`sweepSavedLinks`), the longest unchecked first; only links saved over 30 days ago are due. With `dead-links` seeded, the Worker log has `[sweep] saved links checked` with its counts and the vault's `link_checks` rows get `swept_at`. Move a dead row's `swept_at` and `checked_at` back two days (Local Explorer, `workers/durable_objects/namespaces/{id}/query`) and run the tick again: its card gets `goneAt` and `is:gone` lists it. To run a round now, set `EVERY_6H` to `*/15 * * * *` in `sweeps.ts`, then restore it.
 
 **Gotchas:**
 
-- The dev stack keeps D1 and vaults in `.agents/.state/core-worker/dev`; the E2E stack starts empty.
+- The dev stack keeps D1 and vaults in `.agents/.state/backend/dev`; the E2E stack starts empty.
 - `core` calls the Worker's own `/__health` over the `CORE` self-binding; a `core` 503 is in `.agents/.state/stack.log`.
 - Tokens from another WorkOS environment answer 401.
 - `/internal` takes the local admin token only on local stacks; deployed it answers 404 outside an owner's restore.
@@ -202,22 +202,22 @@ User docs: [Architecture → How a saved card moves](../../../../apps/docs/conte
 **Reach it:**
 
 - Save a card anywhere; tags and summary appear within seconds.
-- The run is internal: Local Explorer at `http://127.0.0.1:<coreWorker>/cdn-cgi/local/explorer`, its REST API at `/cdn-cgi/local/explorer/api` (root is the OpenAPI document).
+- The run is internal: Local Explorer at `http://127.0.0.1:<backendWorker>/cdn-cgi/local/explorer`, its REST API at `/cdn-cgi/local/explorer/api` (root is the OpenAPI document).
 
-**Proved by** `bunx e2e run src/journey/15-background-work.e2e.ts` from `packages/tests` (Save, Run, Second view).
+**Proved by** `bunx e2e run src/journey/15-background-work.e2e.ts` from `e2e` (Save, Run, Second view).
 
 *Driving it with the API and Local Explorer.*
 
-Preconditions: a local stack (dev, or E2E via `bun run dev --stop` then `bun run --cwd packages/tests e2e:stack` until "E2E stack is up"; its AI is always fake). A key: `scripts/api-key.ts mint` ([api-cli-mcp](./backend.md#api-cli-and-mcp)) or, on E2E, `createApiAccount("verify")` from `packages/tests/src/helpers/app.ts`. `X=http://127.0.0.1:<coreWorker>/cdn-cgi/local/explorer/api`, `API=<apiOrigin>` from `bun run dev --status --json`.
+Preconditions: a local stack (dev, or E2E via `bun run dev --stop` then `bun run --cwd e2e e2e:stack` until "E2E stack is up"; its AI is always fake). A key: `scripts/api-key.ts mint` ([api-cli-mcp](./backend.md#api-cli-and-mcp)) or, on E2E, `createApiAccount("verify")` from `e2e/src/helpers/app.ts`. `X=http://127.0.0.1:<backendWorker>/cdn-cgi/local/explorer/api`, `API=<apiOrigin>` from `bun run dev --status --json`.
 
 - **Language.** Output has `"aiLanguage":"en","aiPromptVersion":3`; `sqlite3 "file:<vault file>?immutable=1" "SELECT ai_language FROM cards WHERE id = '<cardId>'"` (vault files in [backend](./backend.md#backend)); the API doesn't return it.
 - **On screen.** Save a link from the web composer and watch the network log: `GET /v1/cards/library` repeats every ~2.5 s until the tile has its preview, then stops (no reload). `src/web/data-layer.e2e.ts` checks it with a card marked as processing.
-- **Unreachable link.** Save `https://example.com/verify-<run-id>-missing`: `linkPreview.status` `"error"`, no `aiSummary`, empty `aiTags`, metadata `completed`, output `"aiTagsCount":0,"hasSummary":false`; "Archived copy" says "The page couldn't be reached". Also `bun test apps/core-worker/src/workflows/cardProcessing/metadata.test.ts`.
+- **Unreachable link.** Save `https://example.com/verify-<run-id>-missing`: `linkPreview.status` `"error"`, no `aiSummary`, empty `aiTags`, metadata `completed`, output `"aiTagsCount":0,"hasSummary":false`; "Archived copy" says "The page couldn't be reached". Also `bun test apps/backend/src/workflows/cardProcessing/metadata.test.ts`.
 - **Logs.** `curl -X POST $X/local/observability/query -H 'content-type: application/json' -d '{"sql":"SELECT level, message FROM logs WHERE level IN (?, ?) ORDER BY ts_ms DESC LIMIT 20","params":["error","warn"]}'`; root spans: `SELECT service, name, outcome, duration_ms FROM spans WHERE parent_id IS NULL ORDER BY start_ms DESC`.
 - **Files.** `curl "$X/r2/buckets/teak-local-files/objects"`: keys `users/<user key>/cards/…`.
-- **Deleted files.** A URL signed with `buildFileSigningPayload` and `E2E_FILES_SIGNING_SECRET` (`scripts/dev/local-stack/coreWorker.ts`) answers 200 twice with one `ETag`; after deleting the card, or `bunx wrangler r2 object delete teak-local-files/<key> --local --persist-to .agents/.state/core-worker/<dev|e2e>/state --config .agents/.state/core-worker/<dev|e2e>/wrangler.json` in `apps/core-worker`: 404. A replaced object answers its new `ETag`.
+- **Deleted files.** A URL signed with `buildFileSigningPayload` and `E2E_FILES_SIGNING_SECRET` (`scripts/dev/local-stack/backendWorker.ts`) answers 200 twice with one `ETag`; after deleting the card, or `bunx wrangler r2 object delete teak-local-files/<key> --local --persist-to .agents/.state/backend/<dev|e2e>/state --config .agents/.state/backend/<dev|e2e>/wrangler.json` in `apps/backend`: 404. A replaced object answers its new `ETag`.
 - **Crons.** `curl "$X/local/workers"` lists crons; `curl -X POST "$X/local/scheduled?worker=teak-backend-local" -H 'content-type: application/json' -d '{"cron":"*/15 * * * *","scheduled_time":1796605200000}'` (a Monday 01:00 UTC): `"outcome":"ok"` and `[cron] pending uploads swept` in the Worker log (the weekly pending-upload sweep runs from the 15-minute trigger at that tick). Cleanups, the AI backfill and the orphan sweep are the backend's 15-minute sweeps: [backend](./backend.md#backend) **Crons**.
-- **Regression proof.** `bun test apps/core-worker/src/workflows/cardProcessing/engine.test.ts`.
+- **Regression proof.** `bun test apps/backend/src/workflows/cardProcessing/engine.test.ts`.
 - **Low-detail screenshots.** `https://blank.org/?teak-verify=<run-id>` and `http://info.cern.ch/?teak-verify=<run-id>` (~6 KB, ~28 KB): text layout and no screenshot in the side panel; seeded links (50–360 KB) keep screenshots. Sizes from `searchCardsPaginated` (`injectFaults(page, { observe })`, `metadata.linkPreview.screenshotBytes`).
 
 **Gotchas:**
@@ -225,13 +225,13 @@ Preconditions: a local stack (dev, or E2E via `bun run dev --stop` then `bun run
 - `ai-language` needs real Workers AI (`bunx wrangler login`); save ja, es, de, ko, zh and fr notes by hand (90% is the bar), plus a Japanese-signage photo, a textless photo, a German PDF and a Spanish voice note.
 - Old links keep URL-written summaries; prove `ai-unreachable-link` on a new link.
 - Empty text or quote cards skip the AI.
-- Fake AI (`apps/core-worker/e2e/fakeAi.ts`): tags are the first words, summaries start "Saved note about"; text cards log `malformed_clef_response` (`decide-card-type`).
-- At capacity Workers AI answers `AI_CAPACITY` (429) and the step retries, unreported to PostHog: `bun test apps/core-worker/src/opContract.test.ts`.
-- Another form of a link's own URL stays a link, even `.pdf` (`apps/core-worker/src/backend/cards/bareLink.ts`): try `https://www.example.com/report.pdf?utm_source=x`.
+- Fake AI (`apps/backend/e2e/fakeAi.ts`): tags are the first words, summaries start "Saved note about"; text cards log `malformed_clef_response` (`decide-card-type`).
+- At capacity Workers AI answers `AI_CAPACITY` (429) and the step retries, unreported to PostHog: `bun test apps/backend/src/opContract.test.ts`.
+- Another form of a link's own URL stays a link, even `.pdf` (`apps/backend/src/backend/cards/bareLink.ts`): try `https://www.example.com/report.pdf?utm_source=x`.
 - The E2E stack lacks Browser Run, Vectorize and Containers; the dev stack has the first two after `bunx wrangler login`, Containers only on x86-64 Docker or `TEAK_DEV_CONTAINERS=1`.
-- "Refresh details" skips `LINK_PAGE_CACHE`: `bun test apps/core-worker/src/workflows/cardProcessing/linkMetadata.test.ts`.
+- "Refresh details" skips `LINK_PAGE_CACHE`: `bun test apps/backend/src/workflows/cardProcessing/linkMetadata.test.ts`.
 - An edit starts `card-<cardId>-2`; the old run is `terminated` or ends `{"mode":"skipped","reason":"superseded"}`. `errored` is a real failure (`result.error`).
-- Explorer state is in `.agents/.state/core-worker/<dev|e2e>/state` (E2E wiped on restart). Never `DELETE` or `PATCH …/status` a run used as evidence.
+- Explorer state is in `.agents/.state/backend/<dev|e2e>/state` (E2E wiped on restart). Never `DELETE` or `PATCH …/status` a run used as evidence.
 
 ## Save by email
 
@@ -243,9 +243,9 @@ User docs: [Features → Save by email](../../../../apps/docs/content/docs/featu
 
 - Settings → Integrations (`/settings/integrations`) → "Save by email"; search `#email`.
 
-**Proved by** `bunx e2e run src/journey/16-email-in.e2e.ts` from `packages/tests` (Settings, Note, Attachments).
+**Proved by** `bunx e2e run src/journey/16-email-in.e2e.ts` from `e2e` (Settings, Note, Attachments).
 
-Preconditions: no seed makes the `email-in` and `email-attachments` packs ("Before driving" in [the skill](../SKILL.md#before-driving)): mail what a step needs through the Core Worker's email handler (`POST <coreWorker origin>/cdn-cgi/local/email`), as `packages/tests/src/journey/16-email-in.e2e.ts` does, or report it unreachable.
+Preconditions: no seed makes the `email-in` and `email-attachments` packs ("Before driving" in [the skill](../SKILL.md#before-driving)): mail what a step needs through the backend's email handler (`POST <backendWorker origin>/cdn-cgi/local/email`), as `e2e/src/journey/16-email-in.e2e.ts` does, or report it unreachable.
 
 - **Link.** `example.com/essays/slow-reading` has the note "Worth a read:".
 
@@ -254,8 +254,8 @@ Preconditions: no seed makes the `email-in` and `email-attachments` packs ("Befo
 - Only the sign-in email is accepted (case-insensitive), not aliases or forwarders.
 - Over the limits, mail is dropped silently.
 - Email Routing takes up to 25 MiB, about 18 MB of attachments.
-- The address comes from `inboundEmailDomain` in `apps/core-worker/src/email/inboundEmail.ts` (`in.teakvault.com` when unset).
-- An unnamed attachment of a known type becomes `attachment-<n>.<extension>` (`packages/shared/fileFormats.ts`); `bun test apps/core-worker/src/email/attachments.test.ts`.
+- The address comes from `inboundEmailDomain` in `apps/backend/src/email/inboundEmail.ts` (`in.teakvault.com` when unset).
+- An unnamed attachment of a known type becomes `attachment-<n>.<extension>` (`packages/shared/fileFormats.ts`); `bun test apps/backend/src/email/attachments.test.ts`.
 
 ## Self-hosting
 
@@ -265,25 +265,25 @@ User docs: [Self-hosting](../../../../apps/docs/content/docs/%28open-source%29/s
 
 **Reach it:**
 
-- `/docs/self-hosting#core-worker`: in `apps/core-worker`, copy `self-host/example.env` to `self-host/.env`, then `bun run deploy:self-host -- --with-secrets` (first) or `bun run deploy:self-host`.
-- `/docs/self-hosting#billing-optional`: `BILLING_DISABLED=true` on the Core Worker.
+- `/docs/self-hosting#backend`: in `apps/backend`, copy `self-host/example.env` to `self-host/.env`, then `bun run deploy:self-host -- --with-secrets` (first) or `bun run deploy:self-host`.
+- `/docs/self-hosting#billing-optional`: `BILLING_DISABLED=true` on the backend.
 - `/docs/self-hosting#telemetry-optional`: `VITE_PUBLIC_POSTHOG_PROJECT_TOKEN`, `TEAK_ANALYTICS_ENABLED`.
 
 *Driving it with Bash and Wrangler.*
 
-Preconditions: from `apps/core-worker`, a throwaway `.env` with every key `self-host/example.env` marks required, `example.com` values and `FILES_BASE=https://files.example.com`, and a `.env.secrets` with each secret in `secrets.required` of `self-host/wrangler.jsonc` as `test`; delete them and `self-host/wrangler.deploy.jsonc` after. **(account)** steps need Workers Paid, `CLOUDFLARE_API_TOKEN` and Docker; report them not reached in cloud sessions.
+Preconditions: from `apps/backend`, a throwaway `.env` with every key `self-host/example.env` marks required, `example.com` values and `FILES_BASE=https://files.example.com`, and a `.env.secrets` with each secret in `secrets.required` of `self-host/wrangler.jsonc` as `test`; delete them and `self-host/wrangler.deploy.jsonc` after. **(account)** steps need Workers Paid, `CLOUDFLARE_API_TOKEN` and Docker; report them not reached in cloud sessions.
 
 Steps:
 
-- **Missing `.env`.** `bun run deploy:self-host` exits 1 with "Missing apps/core-worker/self-host/.env. Copy self-host/example.env…".
+- **Missing `.env`.** `bun run deploy:self-host` exits 1 with "Missing apps/backend/self-host/.env. Copy self-host/example.env…".
 - **Plan and flags.** `bun run deploy:self-host -- --dry-run --outdir <tmp> --containers-rollout=none` prints `wrangler deploy --config self-host/wrangler.deploy.jsonc --var …` with one `--var` per `.env` key and `--domain files.example.com`, and lists the bindings, including `BUCKET (teak-files)` and `AI_GATEWAY_ID ("default")`. `API_PUBLIC_HOST=example.com` plus `WORKOS_AUTHKIT_DOMAIN=https://example.authkit.app` adds four `--route` flags; `TYPO=1` exits 1 with "Unknown keys in self-host/.env: TYPO"; `AI_GATEWAY_ID=my-gateway` gives `--var AI_GATEWAY_ID:my-gateway`.
 - **Secrets.** Without `--with-secrets`: "Not uploading self-host/.env.secrets; pass --with-secrets to upload it." With it: `--secrets-file self-host/.env.secrets`; with no file, exit 1 "--with-secrets needs…".
 - **Committed config untouched.** `git status --short --ignored self-host` shows `.env`, `.env.secrets`, `wrangler.deploy.jsonc` as `!!`; `git diff self-host/wrangler.jsonc` is empty.
 - **Boot.** `bunx wrangler dev --config self-host/wrangler.jsonc --local --port 8799 --enable-containers=false --var FILES_BASE:http://localhost:8799 --var API_PUBLIC_HOST:localhost`, plus `--var <NAME>:test` for each required secret and `--var` for each other required `.env` key. `curl localhost:8799/__health`: `{"ok":true}`. `bunx wrangler d1 migrations apply GLOBAL_DB --local --config self-host/wrangler.jsonc` first, then `curl localhost:8799/api/v1/healthz`: 200 with `global`, `vault` and `core` ok. Stop with `pkill -f "wrangler dev --config self-host"`.
 - **Web telemetry, build.** In `apps/web`, `env -u POSTHOG_CLI_API_KEY VITE_PUBLIC_POSTHOG_PROJECT_TOKEN=phc_selfhosted_example TEAK_ANALYTICS_ENABLED=true bunx vite build`: `grep -rl phc_selfhosted_example .cloudflare/output/v1/workers/default/assets` and `.cloudflare/output/v1/workers/default/bundle/index.js` match; without `TEAK_ANALYTICS_ENABLED` nothing in `.cloudflare/output` matches.
 - **Web telemetry, runtime.** `resolvePostHogToken({ analyticsEnabled: "true", token: "phc_selfhosted_example" })` (`src/lib/analyticsGate.ts`) returns the token; `undefined`, `"false"` or `"1"` return `undefined`.
-- **Own project for deletions.** `bun test packages/shared/__tests__/posthog.test.ts`: `posthogProjectId("12345")` is `12345`, unset is `660923`; `deleteAnalyticsPerson` (`apps/core-worker/src/backend/background/purges.ts`) posts to `/api/projects/<that id>/persons/bulk_delete/`. `bun test scripts/repo/teak-posthog-token.test.ts` passes (Teak's token only in the production config, its types and `.agents/runbooks/analytics.md`).
-- **Billing off (local stack).** First `/settings` lists "Plan" and "<n> of 200 cards", and `GET <apiOrigin>/v1/me` has `plan` `"free"`, `cardLimit` 200. Add `"BILLING_DISABLED": "true"` to `vars` in `.agents/.state/core-worker/dev/wrangler.json`: no "Plan" in nav or palette, badge "Pro", "<n> cards saved, with no limit.", `/settings/plan` lands on `/settings`, `/v1/me` has `plan` `"pro"`, `cardLimit` `null`. Remove the var after.
+- **Own project for deletions.** `bun test packages/shared/__tests__/posthog.test.ts`: `posthogProjectId("12345")` is `12345`, unset is `660923`; `deleteAnalyticsPerson` (`apps/backend/src/backend/background/purges.ts`) posts to `/api/projects/<that id>/persons/bulk_delete/`. `bun test scripts/repo/teak-posthog-token.test.ts` passes (Teak's token only in the production config, its types and `.agents/runbooks/analytics.md`).
+- **Billing off (local stack).** First `/settings` lists "Plan" and "<n> of 200 cards", and `GET <apiOrigin>/v1/me` has `plan` `"free"`, `cardLimit` 200. Add `"BILLING_DISABLED": "true"` to `vars` in `.agents/.state/backend/dev/wrangler.json`: no "Plan" in nav or palette, badge "Pro", "<n> cards saved, with no limit.", `/settings/plan` lands on `/settings`, `/v1/me` has `plan` `"pro"`, `cardLimit` `null`. Remove the var after.
 - **(account) First deploy.** After creating the guide's queues and Vectorize index, `bun run deploy:self-host -- --with-secrets` provisions the bucket and KV; a second deploy provisions nothing.
 - **(account) Gateway.** Save a link on a deployment using this Worker: AI Gateway `default` lists requests for its tags and summary, with no prompt or reply body.
 

@@ -21,7 +21,7 @@ import kotlinx.serialization.json.JsonEncoder
 import kotlinx.serialization.json.JsonNull
 
 /**
- * The `/v1` answers and JSON bodies, as the Effect Schemas in `packages/api` declare them (the same ones the Core Worker serves `/v1` with and `openapi.json` is written from). An enum keeps a value this version of the app doesn't know as `unknown`, so a newer server never fails a whole answer.
+ * The `/v1` answers and JSON bodies, as the Effect Schemas in `packages/api` declare them (the same ones the backend serves `/v1` with and `openapi.json` is written from). An enum keeps a value this version of the app doesn't know as `unknown`, so a newer server never fails a whole answer.
  */
 object V1Wire {
     /** A `/v1` operation: its method and path, and how its body and answer are written and read. */

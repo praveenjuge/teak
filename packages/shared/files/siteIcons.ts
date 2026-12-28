@@ -1,7 +1,7 @@
 /**
  * Site icons (favicons) for link cards, served from the files host so the
- * app never asks a third party about the sites a person saved. The Core
- * Worker fetches each icon once and keeps it in R2.
+ * app never asks a third party about the sites a person saved. The backend
+ * fetches each icon once and keeps it in R2.
  */
 export const FILES_SITE_ICON_PATH = "/__site-icons/v1" as const;
 

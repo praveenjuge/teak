@@ -10,7 +10,7 @@ import {
 } from "../gridMetrics";
 
 describe("exportGridFirstPage", () => {
-  it.live("sends this load's one value to the Core Worker's OTLP proxy", () =>
+  it.live("sends this load's one value to the backend's OTLP proxy", () =>
     Effect.gen(function* () {
       const sent: { body: string; url: string }[] = [];
       const fakeFetch = asFetch((input, init) =>
