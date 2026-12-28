@@ -2,7 +2,7 @@
 
 Use Bun. Read relevant pages from `apps/docs/content/docs/(open-source)/` in this checkout, including agent-only notes.
 
-- Before editing, read "Rules every change keeps" in `architecture.mdx` and the relevant section of `workspaces.mdx`. For Raycast also read `apps/raycast/AGENTS.md`.
+- Before editing, read "Rules every change keeps" in `architecture.mdx` and the relevant section of `workspaces.mdx`. For Raycast also read `apps/raycast/AGENTS.md`. For the backend read `apps/core-worker/AGENTS.md` first, and run `bun run check:backend` as you work.
 - For worktrees, local setup, backend pushes and PRs, see `development.mdx`. Never bind production credentials locally or bypass Git hooks.
 - For fields, indexes, API operations, backfills, workflows and docs, see `adding-a-feature.mdx`. Get owner approval for migrations and backfills. For Workflow replay and stale writes, use `.agents/skills/teak-core-worker/SKILL.md`.
 - For web or extension copy, see `translating.mdx`. For bindings, see `self-hosting.mdx`.
