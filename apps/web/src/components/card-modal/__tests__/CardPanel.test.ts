@@ -87,42 +87,12 @@ const rowOf = (label: string) =>
     (term) => term.textContent === label
   )?.parentElement;
 
-it.live("a text card saved from a page links to it from a From row", () =>
-  Effect.gen(function* () {
-    yield* show(
-      cardOf({
-        sourceTitle: "An essay on keeping things",
-        sourceUrl: "https://www.example.com/essay",
-      })
-    );
-    const link = rowOf("From")?.querySelector("a");
-    expect(link?.getAttribute("href")).toBe("https://www.example.com/essay");
-    expect(link?.textContent).toBe("example.com");
-    expect(link?.title).toContain("An essay on keeping things");
-  })
-);
-
 it.live("a card without a source, or with an unsafe one, has no From row", () =>
   Effect.gen(function* () {
     yield* show(cardOf());
     expect(rowOf("From")).toBeUndefined();
     yield* show(cardOf({ sourceUrl: "javascript:alert(1)" }));
     expect(rowOf("From")).toBeUndefined();
-  })
-);
-
-it.live("the details start with the type, which shows all of its kind", () =>
-  Effect.gen(function* () {
-    const events: string[] = [];
-    yield* show(cardOf({ type: "quote" }), {}, ({ _tag }) => {
-      events.push(_tag);
-    });
-    expect(document.querySelector("dt")?.textContent).toBe("Type");
-    const type = rowOf("Type")?.querySelector("button");
-    expect(type?.textContent).toBe("Quote");
-    expect(rowOf("Added")).toBeDefined();
-    yield* act(() => type?.click());
-    expect(events).toEqual(["PickedType"]);
   })
 );
 

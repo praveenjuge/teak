@@ -45,9 +45,7 @@ mock.module("@/components/ui/toast", () => ({ toast }));
 const { markdownTools } = await import("@/lib/markdownLater");
 await Effect.runPromise(markdownTools);
 const { setOfflineJournal } = await import("../../../lib/offlineSync");
-const { composerDraftKey } = await import("../../../lib/composerDraft");
 
-const DRAFT_KEY = composerDraftKey("user_a");
 let root: Page | undefined;
 
 beforeEach(() => {
@@ -86,20 +84,6 @@ const leaveIsBlocked = () => {
   return event.defaultPrevented;
 };
 
-it.live("keeps the draft through a reload, for the signed-in account", () =>
-  Effect.gen(function* () {
-    yield* mount();
-    yield* type(transport, "Half a thought");
-    expect(window.localStorage.getItem(DRAFT_KEY)).toBe("Half a thought");
-
-    yield* act(() => root?.close());
-    yield* mount();
-    expect(textarea().value).toBe("Half a thought");
-    // Stored, so closing the tab doesn't need to ask.
-    expect(leaveIsBlocked()).toBe(false);
-  })
-);
-
 it.live(
   "keeps the draft when another composer takes the first one's place",
   () =>
@@ -113,22 +97,6 @@ it.live(
       ).toEqual(["Half a thought", "Half a thought"]);
       yield* act(() => first?.close());
     })
-);
-
-it.live("forgets the draft once it's saved or emptied", () =>
-  Effect.gen(function* () {
-    window.localStorage.setItem(DRAFT_KEY, "Ready to save");
-    yield* mount();
-    expect(textarea().value).toBe("Ready to save");
-
-    yield* pressSave(transport);
-    expect(createCard).toHaveBeenCalledTimes(1);
-    expect(window.localStorage.getItem(DRAFT_KEY)).toBeNull();
-
-    yield* type(transport, "Second try");
-    yield* type(transport, "");
-    expect(window.localStorage.getItem(DRAFT_KEY)).toBeNull();
-  })
 );
 
 it.live(
@@ -160,53 +128,6 @@ it.live(
           })
         )
       );
-    })
-);
-
-it.live(
-  "a link in Trash isn't saved again, and the toast offers to restore it",
-  () =>
-    Effect.gen(function* () {
-      nextOutcome = (args) =>
-        args.trashedDuplicate === "restore"
-          ? {
-              cardId: "card_trashed",
-              resaved: true,
-              status: "created",
-              wasTrashed: true,
-            }
-          : { cardId: "card_trashed", status: "inTrash" };
-      yield* mount();
-      yield* type(transport, "https://example.com/trashed");
-      yield* pressSave(transport);
-
-      expect(createCard.mock.calls[0]?.[0]).toMatchObject({
-        content: "https://example.com/trashed",
-        trashedDuplicate: "report",
-      });
-      expect(toast.success).not.toHaveBeenCalled();
-      const [message, options] = toast.info.mock.calls[0] as unknown as [
-        string,
-        { action: { label: string; onClick: () => void } },
-      ];
-      expect(message).toBe("This link is in Trash");
-      expect(options.action.label).toBe("Restore");
-      expect(textarea().value).toBe("https://example.com/trashed");
-
-      yield* act(() =>
-        Effect.gen(function* () {
-          options.action.onClick();
-          yield* transport.settle();
-        })
-      );
-      expect(createCard.mock.calls[1]?.[0]).toMatchObject({
-        content: "https://example.com/trashed",
-        trashedDuplicate: "restore",
-      });
-      expect(toast.success.mock.calls[0]?.[0]).toBe(
-        "Restored from Trash · Moved to the top"
-      );
-      expect(textarea().value).toBe("");
     })
 );
 

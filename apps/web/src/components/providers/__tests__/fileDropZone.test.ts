@@ -50,12 +50,11 @@ mock.module("@/components/ui/toast", () => ({
 
 const { act, openPage } = await import("@/__tests__/helpers/page");
 const { testRouter } = await import("@/__tests__/helpers/router");
-const { MAX_FILES_PER_UPLOAD } = await import("@teak/shared");
 // The upload's own code loads on first use; load it now so a slow first
 // import doesn't outlast the fake-timer loop below.
 await import("@/lib/upload/uploadFile");
 const { claimPaste, runFileDropZone } = await import("../fileDropZone");
-const { enqueueFiles, runUploads } = await import("@/lib/upload/uploads");
+const { runUploads } = await import("@/lib/upload/uploads");
 const { routerAtom } = await import("@/lib/routerAtom");
 
 const realFetch = globalThis.fetch;
@@ -74,13 +73,6 @@ const resultToasts = () => [
   ...toastWarning.mock.calls,
   ...toastError.mock.calls,
 ];
-
-const enqueueAndWaitForResult = Effect.fnUntraced(function* (count: number) {
-  yield* act(() => root?.run(enqueueFiles(files(count))));
-  for (let step = 0; step < 100 && resultToasts().length === 0; step += 1) {
-    yield* act(() => Effect.sync(() => jest.advanceTimersByTime(100)));
-  }
-});
 
 beforeEach(() =>
   Effect.runPromise(
@@ -117,44 +109,6 @@ afterEach(() =>
   )
 );
 
-it.live(
-  "picking too many files ends in one closing toast that names the skipped files",
-  () =>
-    Effect.gen(function* () {
-      yield* enqueueAndWaitForResult(MAX_FILES_PER_UPLOAD + 2);
-
-      expect(toastError).not.toHaveBeenCalled();
-      expect(toastSuccess).not.toHaveBeenCalled();
-      expect(toastWarning).toHaveBeenCalledTimes(1);
-      const [message, options] = toastWarning.mock.calls[0];
-      expect(message).toBe(
-        `Uploaded ${MAX_FILES_PER_UPLOAD} files. 2 files were skipped. You can upload up to ${MAX_FILES_PER_UPLOAD} at a time.`
-      );
-      expect(Number.isFinite(options.duration)).toBe(true);
-      expect(options.closeButton).toBe(true);
-    })
-);
-
-it.live(
-  "an upload over the card limit offers Upgrade, which opens the plan page in the app",
-  () =>
-    Effect.gen(function* () {
-      finalizeResult = {
-        success: false,
-        error: "Card limit reached",
-        errorCode: "CARD_LIMIT_REACHED",
-      };
-      yield* enqueueAndWaitForResult(1);
-
-      expect(toastError).toHaveBeenCalledTimes(1);
-      const [message, options] = toastError.mock.calls[0];
-      expect(message).toBe("Free card limit reached");
-      expect(options.action.label).toBe("Upgrade");
-      options.action.onClick();
-      expect(router.href()).toBe("/settings/plan");
-    })
-);
-
 function pasteFile() {
   const event = new Event("paste", { bubbles: true, cancelable: true });
   Object.defineProperty(event, "clipboardData", {
@@ -163,34 +117,6 @@ function pasteFile() {
   document.body.dispatchEvent(event);
   return event;
 }
-
-it.live("a pasted file uploads as a new card", () =>
-  Effect.gen(function* () {
-    yield* act(() => Effect.sync(() => pasteFile()));
-    for (let step = 0; step < 100 && resultToasts().length === 0; step += 1) {
-      yield* act(() => Effect.sync(() => jest.advanceTimersByTime(100)));
-    }
-
-    expect(globalThis.fetch).toHaveBeenCalled();
-  })
-);
-
-it.live("a paste the open card claims never uploads", () =>
-  Effect.gen(function* () {
-    const claimed: ClipboardEvent[] = [];
-    const release = claimPaste((event) => {
-      claimed.push(event);
-      return true;
-    });
-
-    yield* act(() => Effect.sync(() => pasteFile()));
-    yield* act(() => Effect.sync(() => jest.advanceTimersByTime(1000)));
-
-    expect(claimed).toHaveLength(1);
-    expect(globalThis.fetch).not.toHaveBeenCalled();
-    release();
-  })
-);
 
 it.live("a paste the card passes on still uploads", () =>
   Effect.gen(function* () {

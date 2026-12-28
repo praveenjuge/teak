@@ -2,6 +2,7 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { Effect } from "effect";
 import { runSpec } from "../effect/suite";
+import { hold, refuse } from "../helpers/answers";
 import { appHref, appPath, gotoApp } from "../helpers/app";
 import { blockAndRecordRequests } from "../helpers/page-hooks";
 import { seedScenario } from "../helpers/seed";
@@ -243,6 +244,49 @@ describe("Opening a link card", () => {
               yield* site.stop;
             })
           )
+        );
+      })
+    ));
+
+  test("a slow check offers the original, then goes there by itself, as a failed one does at once", ({
+    browser,
+    library,
+    screen,
+    webAccount: _signedIn,
+  }) =>
+    runSpec(
+      Effect.gen(function* () {
+        const url = "https://example.com/checked-slowly";
+        const id = yield* library.create(url, { cardType: "link", url });
+        const left = yield* blockAndRecordRequests(browser, /checked-slowly$/u);
+        const check = yield* hold(
+          browser,
+          "POST",
+          `/v1/cards/${id}/link-check`
+        );
+        yield* Effect.promise(() => browser.clock.install());
+        yield* gotoApp(browser, `/open/${id}`);
+        yield* Effect.promise(() =>
+          expect.poll(() => check.waiting.length).toBe(1)
+        );
+        yield* Effect.promise(() =>
+          expect(screen.getByText("Opening example.com…")).toBeVisible()
+        );
+        const now = screen.getByRole("link", "Open the original now");
+        yield* Effect.promise(() => expect(now).toBeHidden());
+        yield* Effect.promise(() => browser.clock.runFor(1500));
+        yield* Effect.promise(() => expect(now).toHaveAttribute("href", url));
+        expect([...left]).toEqual([]);
+        yield* Effect.promise(() => browser.clock.runFor(2500));
+        yield* Effect.promise(() =>
+          expect.poll(() => [...left]).toEqual([url])
+        );
+        check.send();
+
+        yield* refuse(browser, "POST", `/v1/cards/${id}/link-check`, 400);
+        yield* gotoApp(browser, `/open/${id}`);
+        yield* Effect.promise(() =>
+          expect.poll(() => [...left]).toEqual([url, url])
         );
       })
     ));

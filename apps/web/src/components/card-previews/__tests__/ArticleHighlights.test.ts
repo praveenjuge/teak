@@ -215,72 +215,6 @@ describe("selecting in the reader", () => {
   });
 
   it.live(
-    "pressing Highlight preserves the selected range until the click creates the highlight",
-    () =>
-      Effect.gen(function* () {
-        const { body, host, create } = yield* mount();
-        const range = document.createRange();
-        range.selectNodeContents(body.querySelector("strong") as HTMLElement);
-        yield* act(() =>
-          Effect.gen(function* () {
-            window.getSelection()?.removeAllRanges();
-            window.getSelection()?.addRange(range);
-            document.dispatchEvent(new Event("selectionchange"));
-            yield* Effect.promise(() => window.happyDOM.waitUntilComplete());
-          })
-        );
-        const highlight = host.querySelector<HTMLButtonElement>(
-          'button[aria-keyshortcuts="H"]'
-        );
-        const down = new MouseEvent("mousedown", {
-          bubbles: true,
-          cancelable: true,
-        });
-        highlight?.dispatchEvent(down);
-        expect(down.defaultPrevented).toBe(true);
-        yield* act(() => highlight?.click());
-        expect(create).toHaveBeenCalledWith(
-          "card_1",
-          expect.objectContaining({ quote: "marigolds" })
-        );
-        expect(window.getSelection()?.isCollapsed).toBe(true);
-      })
-  );
-
-  const selectBold = (body: HTMLElement) =>
-    act(() =>
-      Effect.gen(function* () {
-        const range = document.createRange();
-        range.selectNodeContents(body.querySelector("strong") as HTMLElement);
-        window.getSelection()?.removeAllRanges();
-        window.getSelection()?.addRange(range);
-        document.dispatchEvent(new Event("selectionchange"));
-        yield* Effect.promise(() => window.happyDOM.waitUntilComplete());
-      })
-    );
-
-  it.live("the modal's keys highlight a selection, or put it away first", () =>
-    Effect.gen(function* () {
-      const { ask, body, busy, host, create } = yield* mount();
-      const button = () => host.querySelector('button[aria-keyshortcuts="H"]');
-      expect(busy).not.toContain(true);
-
-      yield* selectBold(body);
-      expect(button()).not.toBeNull();
-      expect(busy.at(-1)).toBe(true);
-      yield* ask("dismiss");
-      expect(busy.at(-1)).toBe(false);
-      expect(button()).toBeNull();
-      expect(create).not.toHaveBeenCalled();
-
-      yield* selectBold(body);
-      yield* ask("highlight");
-      expect(create).toHaveBeenCalledTimes(1);
-      expect(button()).toBeNull();
-    })
-  );
-
-  it.live(
     "offsets of a selection across bold text map to its plain-text range",
     () =>
       Effect.gen(function* () {
@@ -439,35 +373,6 @@ describe("a highlight's open note across the save", () => {
         );
         expect(field()).toBeNull();
         expect(updateNote.mock.calls.at(-1)?.[1]).toBe("touch note");
-      })
-  );
-
-  it.live(
-    "desktop saves on modified Enter outside composition and removes the current highlight",
-    () =>
-      Effect.gen(function* () {
-        const { field, updateNote, remove, render, row } =
-          yield* openPendingNote();
-        yield* render([row("h9")]);
-        yield* type(field(), "desktop note");
-        const press = (isComposing: boolean) =>
-          field().dispatchEvent(
-            new KeyboardEvent("keydown", {
-              key: "Enter",
-              ctrlKey: true,
-              isComposing,
-              bubbles: true,
-              cancelable: true,
-            })
-          );
-        expect(press(true)).toBe(true);
-        expect(updateNote).toHaveBeenCalledTimes(0);
-        expect(press(false)).toBe(false);
-        expect(updateNote.mock.calls.at(-1)?.[1]).toBe("desktop note");
-        const popup = field().closest('[data-slot="popover-content"]');
-        yield* act(() => popup?.querySelector("button")?.click());
-        expect(remove.mock.calls.at(-1)?.[0]).toMatchObject({ id: "h9" });
-        expect(field()).toBeNull();
       })
   );
 

@@ -114,26 +114,6 @@ describe("opening a link card's page", () => {
       })
   );
 
-  it.live(
-    "an unavailable card links back to the library and updates the tab title",
-    () =>
-      Effect.gen(function* () {
-        cardAnswer = null;
-        const router = yield* open(() =>
-          Promise.resolve({ target: "unavailable" })
-        );
-        expect(document.title).toContain("Card not available");
-        expect(container.querySelector("h1")?.textContent).toBe(
-          "This card isn’t available."
-        );
-        const back = container.querySelector("a");
-        expect(back?.getAttribute("href")).toBe("/app/");
-        yield* act(() => back?.click());
-        expect(router.pathname()).toBe("/");
-        expect(replaced).toEqual([]);
-      })
-  );
-
   it.live("an address that isn't safe to open is never opened", () =>
     Effect.gen(function* () {
       const unsafe = { target: "original", url: "javascript:alert(1)" };
@@ -152,39 +132,9 @@ describe("opening a link card's page", () => {
       expect(replaced).toEqual([]);
     })
   );
-
-  it.live("goes on to the original when the check fails", () =>
-    Effect.gen(function* () {
-      yield* open(() => Promise.reject(new Error("network")));
-      expect(replaced).toEqual([ORIGINAL]);
-    })
-  );
 });
 
 describe("a slow check", () => {
-  it.live(
-    "shows the site, then a way to the original, then opens it at the limit",
-    () =>
-      Effect.gen(function* () {
-        jest.useFakeTimers();
-        yield* open(() => new Promise(() => undefined));
-        expect(container.textContent).toContain("Opening example.com…");
-        expect(container.textContent).not.toContain("Open the original now");
-
-        yield* act(() => jest.advanceTimersByTime(OPEN_LINK_SLOW_MS));
-        const now = [...container.querySelectorAll("a")].find(
-          (anchor) => anchor.textContent === "Open the original now"
-        );
-        expect(now?.getAttribute("href")).toBe(ORIGINAL);
-        expect(replaced).toEqual([]);
-
-        yield* act(() =>
-          jest.advanceTimersByTime(OPEN_LINK_LIMIT_MS - OPEN_LINK_SLOW_MS)
-        );
-        expect(replaced).toEqual([ORIGINAL]);
-      })
-  );
-
   it.live(
     "opens the original immediately on click and only once at the timeout",
     () =>

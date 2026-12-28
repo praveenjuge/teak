@@ -135,7 +135,11 @@ export const recordCopies = (browser: Browser) =>
  * picks a word, and checks that the page leaves it alone. Playwright can't
  * type with such a keyboard.
  */
-export const pressWhileComposing = (browser: Browser, key: string) =>
+export const pressWhileComposing = (
+  browser: Browser,
+  key: string,
+  { ctrlKey = false } = {}
+) =>
   Effect.promise(() =>
     browser.evaluate(
       (pressed) =>
@@ -144,9 +148,9 @@ export const pressWhileComposing = (browser: Browser, key: string) =>
             bubbles: true,
             cancelable: true,
             isComposing: true,
-            key: pressed,
+            ...pressed,
           })
         ) ?? null,
-      key
+      { ctrlKey, key }
     )
   ).pipe(Effect.map((untouched) => expect(untouched).toBe(true)));

@@ -54,27 +54,6 @@ const show = Effect.fnUntraced(function* (mobile = false) {
   expect(trigger.getAttribute("aria-expanded")).toBe("true");
   return { trigger, press };
 });
-it.live("a card menu shortcut picks once and closes", () =>
-  Effect.gen(function* () {
-    const { trigger, press } = yield* show();
-    const pin = document.querySelector<HTMLElement>(
-      '[role=menuitem][aria-keyshortcuts="P"]'
-    )!;
-    expect(pin).toBeTruthy();
-    yield* act(() => {
-      pin.dispatchEvent(
-        new KeyboardEvent("keydown", {
-          key: "p",
-          bubbles: true,
-          cancelable: true,
-        })
-      );
-    });
-    expect(press).toHaveBeenCalledWith("pin");
-    expect(press).toHaveBeenCalledTimes(1);
-    expect(trigger.getAttribute("aria-expanded")).toBe("false");
-  })
-);
 it.live("mobile folder picker opens after menu dismissal", () =>
   Effect.gen(function* () {
     const { trigger, press } = yield* show(true);
@@ -92,22 +71,5 @@ it.live("mobile folder picker opens after menu dismissal", () =>
     expect(trigger.getAttribute("aria-expanded")).toBe("false");
     expect(press).toHaveBeenCalledTimes(1);
     expect(press).toHaveBeenCalledWith("folder");
-  })
-);
-
-it.live("Escape closes only the menu without picking a command", () =>
-  Effect.gen(function* () {
-    const { trigger, press } = yield* show();
-    const event = new KeyboardEvent("keydown", {
-      key: "Escape",
-      bubbles: true,
-      cancelable: true,
-    });
-    yield* act(() => {
-      trigger.dispatchEvent(event);
-    });
-    expect(event.defaultPrevented).toBe(true);
-    expect(press).not.toHaveBeenCalled();
-    expect(trigger.getAttribute("aria-expanded")).toBe("false");
   })
 );

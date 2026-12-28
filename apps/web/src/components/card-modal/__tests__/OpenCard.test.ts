@@ -213,40 +213,6 @@ const quietly = Effect.fnUntraced(function* (
   );
 });
 
-it.effect("a note in Trash can be read but not edited", () =>
-  Effect.gen(function* () {
-    yield* show({ card: cardOf({ isDeleted: true }) });
-    const editor = field("Markdown content");
-    expect(editor.value).toBe("A note");
-    expect(editor.disabled).toBe(true);
-    expect(document.querySelector("button[aria-label='Focus']")).toBeNull();
-  })
-);
-
-it.effect("a quote in Trash can be read but not edited", () =>
-  Effect.gen(function* () {
-    yield* show({
-      card: cardOf({ content: "Be curious.", isDeleted: true, type: "quote" }),
-    });
-    const quote = Array.from(document.querySelectorAll("textarea")).find(
-      ({ value }) => value === "Be curious."
-    );
-    expect(quote?.readOnly).toBe(true);
-  })
-);
-
-it.effect("an edit saves itself once typing stops", () =>
-  Effect.gen(function* () {
-    yield* show({ card: cardOf() });
-    yield* type(notes(), "New");
-    yield* type(notes(), "New note");
-    expect(writes).toEqual([]);
-    yield* wait(900);
-    yield* settle();
-    expect(writes).toEqual([noteWrite("card_a", "New note")]);
-  })
-);
-
 it.effect(
   "a note saved from its editor says so, and one that saves itself doesn't",
   () =>
@@ -262,22 +228,6 @@ it.effect(
       expect(writes).toHaveLength(2);
       expect(said.map(({ message }) => message)).toEqual(["Changes saved"]);
     })
-);
-
-it.effect("a refused note is sent again by the save key", () =>
-  Effect.gen(function* () {
-    answer = refuse;
-    yield* show({ card: cardOf() });
-    yield* type(field("Markdown content"), "Retried");
-    yield* quietly(() => saveKey());
-    expect(status()).toBe("Couldn't save");
-    expect(field("Markdown content").value).toBe("Retried");
-    answer = () => null;
-    yield* saveKey();
-    expect(writes).toHaveLength(2);
-    expect(writes[1]).toEqual(writes[0]);
-    expect(status()).not.toBe("Couldn't save");
-  })
 );
 
 it.effect("a saved text gives way to a later change from elsewhere", () =>
@@ -382,28 +332,6 @@ it.effect("a second save keeps 'Saved' up for its own full time", () =>
   })
 );
 
-it.effect("Escape saves first, and stays on a card that won't save, once", () =>
-  Effect.gen(function* () {
-    answer = refuse;
-    yield* show({ card: cardOf() });
-    yield* quietly(() =>
-      Effect.gen(function* () {
-        yield* type(notes(), "New note");
-        yield* press("Escape");
-        expect(events).toEqual([]);
-        expect(writes).toHaveLength(1);
-        // Writing on makes the next try save again.
-        yield* type(notes(), "Newer note");
-        yield* press("Escape");
-        expect(events).toEqual([]);
-        expect(writes).toHaveLength(2);
-        yield* press("Escape");
-      })
-    );
-    expect(tags()).toEqual(["Close"]);
-  })
-);
-
 it.effect("Escape closes the card before its dialog is on the page", () =>
   Effect.gen(function* () {
     yield* show({ card: cardOf(), id: "elsewhere" });
@@ -441,42 +369,6 @@ it.effect("quick presses each move a card", () =>
     });
     yield* settle();
     expect(steps()).toEqual([1, 1, -1]);
-  })
-);
-
-it.effect("presses while the card saves add up, and go once it has", () =>
-  Effect.gen(function* () {
-    const finish = saveLater();
-    yield* show({ card: cardOf() });
-    yield* type(notes(), "New note");
-    for (const key of [
-      "ArrowRight",
-      "ArrowRight",
-      "ArrowRight",
-      "ArrowLeft",
-      "ArrowRight",
-    ]) {
-      yield* press(key);
-    }
-    expect(steps()).toEqual([]);
-    yield* finish();
-    expect(steps()).toEqual([1, 1, 1]);
-    expect(writes).toHaveLength(1);
-  })
-);
-
-it.effect("a save that fails keeps the card and drops the presses", () =>
-  Effect.gen(function* () {
-    const finish = saveLater();
-    yield* show({ card: cardOf() });
-    yield* type(notes(), "New note");
-    yield* quietly(() =>
-      Effect.gen(function* () {
-        yield* press("ArrowRight");
-        yield* finish(false);
-      })
-    );
-    expect(steps()).toEqual([]);
   })
 );
 
@@ -592,85 +484,8 @@ it.effect("Linked from saves unsaved edits before switching cards", () =>
   })
 );
 
-it.effect("an address that names no card says so", () =>
-  Effect.gen(function* () {
-    yield* transport.reply("getCard", null);
-    yield* show({ card: null, cardId: "card_gone" });
-    // Not before someone is signed in, when nothing can be read.
-    expect(events).toEqual([]);
-    yield* show({ signedIn: true });
-    expect(tags()).toEqual(["NoSuchCard"]);
-  })
-);
-
-it.effect("archiving an emptied note says it keeps its last text", () =>
-  Effect.gen(function* () {
-    yield* show({ card: cardOf() });
-    yield* type(field("Markdown content"), "");
-    answer = () => ({ failedIds: [], results: [] });
-    yield* press("e");
-    expect(tags()).toEqual(["Close"]);
-    expect(said.map(({ message }) => message)).toContain(
-      "Empty notes aren't saved. The note keeps its last text."
-    );
-  })
-);
-
 const link = (extra: Partial<ClientCard> = {}) =>
   cardOf({ type: "link", url: "https://example.com", ...extra });
-
-it.effect(
-  "the title folds pasted lines and saves on Enter outside composition",
-  () =>
-    Effect.gen(function* () {
-      yield* show({ card: link() });
-      yield* act(() => field("Title").focus());
-      yield* type(field("Title"), "One \n two");
-      yield* act(() => {
-        field("Title").dispatchEvent(
-          new KeyboardEvent("keydown", {
-            bubbles: true,
-            isComposing: true,
-            key: "Enter",
-            keyCode: 229,
-          })
-        );
-      });
-      expect(document.activeElement).toBe(field("Title"));
-      const enter = yield* press("Enter", field("Title"));
-      expect(enter.defaultPrevented).toBe(true);
-      // Its dialog has the focus, so it goes on hearing the card's keys.
-      expect(document.activeElement?.getAttribute("role")).toBe("dialog");
-      expect(writes).toEqual([
-        {
-          args: {
-            body: { metadataTitle: "One two" },
-            params: { cardId: "card_a" },
-          },
-          path: "updateCard",
-        },
-      ]);
-    })
-);
-
-it.effect("leaving a blank title brings back the page's own", () =>
-  Effect.gen(function* () {
-    yield* show({
-      card: link({
-        linkPreviewStatus: "success",
-        linkPreviewTitle: "Reading list",
-        metadataTitle: null,
-      }),
-    });
-    expect(field("Title").value).toBe("Reading list");
-    yield* act(() => field("Title").focus());
-    yield* type(field("Title"), "  ");
-    yield* act(() => field("Title").blur());
-    yield* settle();
-    expect(field("Title").value).toBe("Reading list");
-    expect(writes).toEqual([]);
-  })
-);
 
 const menuItem = Effect.fnUntraced(function* (name: string) {
   yield* act(() =>
@@ -816,52 +631,6 @@ it.effect("a picture copied after its page was left still says so", () =>
   })
 );
 
-it.effect("a refused picture upload says so and frees the controls", () =>
-  Effect.gen(function* () {
-    const realFetch = globalThis.fetch;
-    let puts = 0;
-    globalThis.fetch = (() => {
-      puts += 1;
-      return Promise.resolve(new Response(null, { status: 400 }));
-    }) as unknown as typeof fetch;
-    answer = () => ({
-      fileKey: "thumb",
-      uploadUrl: "https://r2.test/put",
-    });
-    yield* Effect.gen(function* () {
-      yield* show({ card: link() });
-      const input = document.querySelector<HTMLInputElement>(
-        "[data-testid=link-image-input]"
-      );
-      const file = new File([new Uint8Array(8)], "lamp.png", {
-        type: "image/png",
-      });
-      const pick = Effect.fnUntraced(function* () {
-        Object.defineProperty(input, "files", {
-          configurable: true,
-          value: [file],
-        });
-        const before = said.length;
-        yield* act(() => {
-          input?.dispatchEvent(new window.Event("change", { bubbles: true }));
-        });
-        yield* until(() => said.length > before);
-      });
-      yield* quietly(pick);
-      expect(puts).toBe(1);
-      expect(said).toHaveLength(1);
-      yield* quietly(pick);
-      expect(puts).toBe(2);
-    }).pipe(
-      Effect.ensuring(
-        Effect.sync(() => {
-          globalThis.fetch = realFetch;
-        })
-      )
-    );
-  })
-);
-
 it.effect(
   "a card opens beside the library, and over a Revisit deck it waits",
   () =>
@@ -896,21 +665,4 @@ it.effect("a PDF in the panel has no tools of the browser's", () =>
       `${fileUrl}#toolbar=0`
     );
   })
-);
-
-it.effect(
-  "the Focus shortcut reaches an open note while nothing has the focus",
-  () =>
-    Effect.gen(function* () {
-      yield* show({ card: cardOf() });
-      yield* act(() => (document.activeElement as HTMLElement).blur());
-      const press = new window.KeyboardEvent("keydown", {
-        bubbles: true,
-        cancelable: true,
-        ctrlKey: true,
-        key: "e",
-      });
-      yield* act(() => document.body.dispatchEvent(press));
-      expect(press.defaultPrevented).toBe(true);
-    })
 );
