@@ -43,6 +43,12 @@ test("replay and surveys load only once someone uses the page", () =>
       yield* passTime;
       expect(calls).toEqual(["init replay=false surveys=false"]);
 
+      // A missing site icon isn't someone using the page.
+      const icon = document.body.appendChild(document.createElement("img"));
+      icon.dispatchEvent(new Event("error"));
+      yield* passTime;
+      expect(calls).toHaveLength(1);
+
       window.dispatchEvent(new Event("pointerdown"));
       yield* passTime;
       expect(calls.slice(1)).toEqual([

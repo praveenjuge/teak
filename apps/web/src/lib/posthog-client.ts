@@ -109,7 +109,12 @@ const USE_EVENTS = [
  */
 const pageUsed = Effect.callback<void>((resume) => {
   const options = { capture: true, passive: true };
-  const done = () => resume(Effect.void);
+  const done = ({ target, type }: Event) => {
+    // A picture that didn't load is an "error" too, but nobody did anything.
+    if (type !== "error" || target === window) {
+      resume(Effect.void);
+    }
+  };
   for (const type of USE_EVENTS) {
     window.addEventListener(type, done, options);
   }
