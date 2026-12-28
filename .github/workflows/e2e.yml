@@ -209,22 +209,3 @@ jobs:
           script: ${{ matrix.script || 'e2e' }}
           args: ${{ matrix.full && (inputs.e2e_args || matrix.args) || '' }}
           artifact: ${{ matrix.artifact }}
-
-  # Unit Tests runs these only when the rendering code changes.
-  rendering:
-    if: github.event.schedule == '23 4 * * *' || github.event_name == 'workflow_dispatch'
-    name: Browser rendering
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: ./.github/actions/setup-bun
-        with:
-          node: "true"
-          install: "true"
-          filter: "@teak/core-worker"
-      - name: Render pages in a real browser
-        working-directory: apps/core-worker
-        run: bun run test:browser

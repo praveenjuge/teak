@@ -18,7 +18,7 @@ const TEST_DIRS = ["src", "container/src", "fetcher/src", "mcp-app/src"];
 export const BROWSER_TEST = "src/rendering.test.ts";
 /**
  * What the browser test proves. Unit Tests runs it when these change, or the
- * locked Wrangler, whose browser it is; E2E runs it daily.
+ * locked Wrangler, whose browser it is; Daily runs it once a day.
  */
 export const BROWSER_CODE = [
   "src/media",
