@@ -128,7 +128,7 @@ const AttachEditor = Mount.make(
       if (standIn) {
         // Shown and focused in this turn, before the stand-in goes, so no
         // keystroke lands on the page between the two.
-        node.parentElement?.classList.remove("hidden");
+        node.parentElement?.classList.remove("not-shown");
         editor.focusAt(standIn.value, standIn.selectionEnd);
       }
       tell("editor-ready");
@@ -270,9 +270,7 @@ export const MarkdownEditor = Html.component({
           placeholder: props.placeholder ?? t("note.placeholder"),
           spellcheck: "true",
         })
-        .class(
-          "placeholder:text-muted-foreground block h-full min-h-[var(--teak-editor-min-height,8rem)] w-full resize-none bg-transparent p-1 font-sans leading-[1.65] text-[length:var(--teak-editor-font-size,1rem)] outline-none disabled:cursor-default"
-        )
+        .class("editor-stand-in")
         .disabled(props.disabled)
         .value(model.text)
         .on("input", ({ value }) => Message.Typed({ text: value }))
@@ -312,11 +310,11 @@ export const MarkdownEditor = Html.component({
     const editor = () =>
       h.div
         .key("editor")
-        .class("block-editor relative w-full", covered && "hidden")
+        .class("block-editor", covered && "not-shown")
         .children(
           EditorElement(h)
             .attr("data-preset", "block")
-            .class("block-editor-content editorcn-content block")
+            .class("block-editor-content")
             .on("editor-changed", (detail) =>
               report(EditorEvents.Changed(detail))
             )
@@ -370,11 +368,7 @@ export const MarkdownEditor = Html.component({
         "aria-label": t("note.editorLabel", { label }),
         "data-editor-variant": props.variant,
       })
-      .class(
-        "teak-markdown-editor w-full min-w-0",
-        props.variant === "modal" && "h-full",
-        props.className
-      )
+      .class("teak-markdown-editor", props.className)
       .style({ "--teak-editor-min-height": props.minHeight })
       .children(covered && standIn(), wanted && editor());
   },

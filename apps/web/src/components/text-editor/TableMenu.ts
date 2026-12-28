@@ -1,3 +1,4 @@
+import "./editor.css";
 import type { TeakTranslator } from "@teak/shared/i18n";
 import { Effect, Schema } from "effect";
 import * as BrowserHost from "effect/ui/html/BrowserHost";
@@ -45,7 +46,7 @@ const Options = Html.component({
   view: (h) => {
     const { anchor, open, label, items } = h.props;
     if (!anchor) {
-      return h.div.class("hidden");
+      return h.div.class("not-shown");
     }
     return Menu(h, {
       props: {
@@ -76,7 +77,7 @@ const Options = Html.component({
               .attr("data-slot", "button")
               .class(
                 buttonVariants({ variant: "outline", size: "icon" }),
-                "bg-background/90 text-muted-foreground hover:text-foreground size-7 rounded-md shadow-xs backdrop-blur-sm"
+                "table-options"
               )
               .on("focus", Action.Focus({ active: true }))
               .on("blur", Action.Focus({ active: false }))
@@ -89,49 +90,36 @@ const Options = Html.component({
           const separator =
             destructive || value === "addColumnBefore" || value === "deleteRow";
           return [
-            separator && m.separator(h.div.class("bg-border -mx-1 my-1 h-px")),
+            separator && m.separator(h.div.class("menu-separator")),
             m
               .item({
                 value,
                 element: h.div.class(
-                  "relative flex cursor-default select-none items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-hidden data-disabled:pointer-events-none data-disabled:opacity-50",
-                  destructive
-                    ? "text-destructive data-highlighted:bg-destructive/10 dark:data-highlighted:bg-destructive/20"
-                    : "data-highlighted:bg-accent data-highlighted:text-accent-foreground"
+                  "menu-item menu-item-md",
+                  destructive ? "menu-item-danger" : "highlightable"
                 ),
               })
               .children(
                 h.span
-                  .class("flex flex-col")
+                  .class("column")
                   .children(
                     h.span.children(label),
-                    reason &&
-                      h.span
-                        .class("text-muted-foreground text-xs")
-                        .children(reason)
+                    reason && h.span.class("fine-print").children(reason)
                   )
               ),
           ];
         });
         const menu = m
-          .popup(
-            h.div.class(
-              "bg-popover text-popover-foreground max-h-(--available-height) w-52 overflow-y-auto rounded-xl border p-1 shadow-md outline-none"
-            )
-          )
+          .popup(h.div.class("menu menu-md popup-scroll"))
           .children(rows);
         return h.div
-          .class("contents")
+          .class("no-box")
           .children(
             h.div
-              .class("absolute z-20")
+              .class("table-options-place")
               .onMount(FollowEditor({ anchor }))
               .children(trigger),
-            m
-              .positioner(
-                h.div.class("m-0 overflow-visible border-0 bg-transparent p-0")
-              )
-              .children(menu)
+            m.positioner(h.div.class("positioner")).children(menu)
           );
       },
     });
@@ -148,7 +136,7 @@ export const tableMenu = Effect.fnUntraced(function* (
 ) {
   const { dom } = editor;
   const element = dom.ownerDocument.createElement("div");
-  element.className = "contents";
+  element.className = "no-box";
   yield* resource(() => {
     dom.parentElement?.append(element);
     return () => element.remove();

@@ -1,0 +1,41 @@
+/* What shows before the editor's own code arrives. The editor's other styles
+ * come with its code (editor.css). */
+.teak-markdown-editor {
+  width: 100%;
+  min-width: 0;
+
+  &[data-editor-variant="modal"] {
+    height: 100%;
+  }
+}
+
+.block-editor {
+  position: relative;
+  width: 100%;
+}
+
+.block-editor-content {
+  display: block;
+}
+
+.editor-stand-in {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: var(--teak-editor-min-height, 8rem);
+  padding: 0.25rem;
+  font-family: var(--font-sans);
+  font-size: var(--teak-editor-font-size, 1rem);
+  line-height: 1.65;
+  resize: none;
+  background-color: transparent;
+  outline-style: none;
+
+  &::placeholder {
+    color: var(--muted-foreground);
+  }
+
+  &:disabled {
+    cursor: default;
+  }
+}

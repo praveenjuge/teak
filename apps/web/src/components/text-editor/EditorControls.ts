@@ -1,3 +1,4 @@
+import "./editor.css";
 import type { TeakTranslator } from "@teak/shared/i18n";
 import { isSafeExternalUrl } from "@teak/shared/utils/safeUrl";
 import { Effect, Schema } from "effect";
@@ -8,6 +9,13 @@ import * as UiSchema from "effect/ui/UiSchema";
 import { Code, Italic, LetterB, Link, Strikethrough } from "vadivam";
 import { buttonVariants } from "@/components/ui/buttonVariants";
 import { Icon } from "@/components/ui/Icon";
+import { kbdGroup } from "@/components/ui/parts";
+import { inputClass } from "@/components/ui/partStyles";
+import {
+  tooltipArrow,
+  tooltipPopup,
+  tooltipPositioner,
+} from "@/components/ui/tooltipStyles";
 import { ariaKeyShortcut, platformKey } from "@/lib/keyboardShortcuts";
 import { inNextFrame, listen, resource } from "@/lib/scoped";
 import { EditorAnchorSchema, FollowEditor } from "./editorPosition";
@@ -102,44 +110,18 @@ function control(
         .on("click", Message.Run({ tool: id }));
       const hint =
         keys.length > 0 &&
-        h.span
-          .attr("aria-hidden", "true")
-          .class("inline-flex items-center gap-1")
-          .children(
-            keys.map((key) =>
-              h.kbd
-                .class(
-                  "bg-background/20 text-background dark:bg-background/10 pointer-events-none inline-flex h-5 w-fit min-w-5 items-center justify-center rounded-sm border border-transparent px-1 font-sans text-[11px] leading-none font-medium select-none"
-                )
-                .children(platformKey(key))
-            )
-          );
-      const popup = tip
-        .popup(
-          h.div
-            .attr("data-slot", "tooltip-content")
-            .class(
-              "bg-foreground text-background flex w-fit origin-(--transform-origin) items-center gap-2 rounded-md px-3 py-1.5 text-xs text-balance transition-[opacity,scale] data-starting-style:scale-95 data-starting-style:opacity-0 data-ending-style:scale-95 data-ending-style:opacity-0"
-            )
-        )
-        .children(
-          p[id],
-          hint,
-          tip.arrow(
-            h.div.class(
-              "bg-foreground z-50 size-2.5 rotate-45 rounded-[2px] data-[side=bottom]:-top-1 data-[side=left]:-right-1 data-[side=right]:-left-1 data-[side=top]:-bottom-1"
-            )
-          )
+        kbdGroup(
+          h,
+          keys.map((key) => platformKey(key))
         );
+      const popup = tip
+        .popup(h.div.attr("data-slot", "tooltip-content").class(tooltipPopup))
+        .children(p[id], hint, tip.arrow(h.div.class(tooltipArrow)));
       return h.div
-        .class("contents")
+        .class("no-box")
         .children(
-          tip.trigger(button).children(Icon(h, icon, { class: "size-4" })),
-          tip
-            .positioner(
-              h.div.class("m-0 overflow-visible border-0 bg-transparent p-0")
-            )
-            .children(popup)
+          tip.trigger(button).children(Icon(h, icon)),
+          tip.positioner(h.div.class(tooltipPositioner)).children(popup)
         );
     },
   });
@@ -148,7 +130,7 @@ function linkEditor(h: H, p: Data, state: State) {
   if (state.url === null) {
     return;
   }
-  return h.div.class("flex flex-wrap items-center gap-1").children(
+  return h.div.class("editor-link").children(
     h.input
       .attrs({
         "aria-invalid": state.invalid ? "true" : "false",
@@ -156,9 +138,7 @@ function linkEditor(h: H, p: Data, state: State) {
         "data-slot": "input",
         placeholder: "https://…",
       })
-      .class(
-        "border-input selection:bg-primary selection:text-primary-foreground placeholder:text-muted-foreground dark:bg-input/30 h-9 min-w-0 rounded-full border bg-transparent px-3 text-base md:text-sm flex w-full py-1 transition-[color,box-shadow] outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40"
-      )
+      .class(inputClass)
       .value(state.url)
       .on("input", ({ value }) => Message.Link({ url: value })),
     h.button
@@ -167,10 +147,7 @@ function linkEditor(h: H, p: Data, state: State) {
       .on("click", Message.Apply())
       .children(p.apply),
     state.invalid &&
-      h.span
-        .attr("role", "alert")
-        .class("text-destructive text-sm")
-        .children(p.invalidUrl)
+      h.span.attr("role", "alert").class("error-text").children(p.invalidUrl)
   );
 }
 
@@ -207,7 +184,7 @@ const Toolbar = Html.component({
   view: (h, state) => {
     const { anchor } = h.props;
     if (!anchor) {
-      return h.div.class("hidden");
+      return h.div.class("not-shown");
     }
     return (
       h.div
@@ -215,9 +192,7 @@ const Toolbar = Html.component({
         // The top layer, so a narrow composer doesn't cut the bar off.
         .popover("manual", true)
         .onMount(FollowEditor({ anchor }))
-        .class(
-          "teak-editor-formatting max-w-[calc(100dvw-1rem)] bg-popover text-popover-foreground flex flex-wrap items-center gap-1 rounded-xl border p-1 shadow-md"
-        )
+        .class("menu teak-editor-formatting")
         .children(
           formats.map((tool) => control(h, h.props, state, tool)),
           linkEditor(h, h.props, state)
@@ -239,7 +214,7 @@ export const editorFormatting = Effect.fnUntraced(function* (
 ) {
   const { dom } = editor;
   const element = dom.ownerDocument.createElement("div");
-  element.className = "contents";
+  element.className = "no-box";
   yield* resource(() => {
     dom.parentElement?.append(element);
     return () => element.remove();

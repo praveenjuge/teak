@@ -1,3 +1,4 @@
+import "./editor.css";
 import type { TeakTranslator } from "@teak/shared/i18n";
 import { cardTypes } from "@teak/shared/constants";
 import { APP_BASE_PATH } from "@teak/shared/web/webRoutes";
@@ -20,12 +21,6 @@ interface CardLinkView {
 }
 
 const englishEditor = englishTranslator("textEditor");
-
-const PILL_CLASS =
-  "mx-px inline-flex max-w-[min(40ch,100%)] items-center gap-1 rounded-full border px-2 align-baseline font-medium text-[0.9em] leading-normal no-underline transition-colors";
-const OPEN_PILL_CLASS =
-  "cursor-pointer bg-secondary text-secondary-foreground hover:bg-secondary/80";
-const MISSING_PILL_CLASS = "cursor-default border-dashed text-muted-foreground";
 
 export function cardLinkPillState(
   cardId: string,
@@ -73,15 +68,15 @@ const Pill = Html.component({
     return element
       .attrs({ title: hint, contenteditable: "false" })
       .class(
-        PILL_CLASS,
-        selected && "ring-ring/50 ring-2",
-        missing ? MISSING_PILL_CLASS : OPEN_PILL_CLASS
+        "card-pill",
+        selected && "card-pill-selected",
+        missing && "card-pill-missing"
       )
       .children(
         Icon(h, missing ? LinkBroken : cardTypeIcons[type], {
-          class: "size-3 shrink-0",
+          class: "icon-xs no-shrink",
         }),
-        h.span.attr("dir", "auto").class("truncate").children(title)
+        h.span.attr("dir", "auto").class("one-line").children(title)
       );
   },
 });

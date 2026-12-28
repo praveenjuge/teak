@@ -22,6 +22,7 @@
 @import "../components/search/search.css";
 @import "../components/settings/settings-frame.css";
 @import "../components/sidebar/sidebar.css";
+@import "../components/text-editor/editorFrame.css";
 
 @layer base {
   html {
@@ -36,9 +37,3 @@
 /* An open card's layout: `panel` is the side panel. Without it the card is in a
    phone's sheet. */
 @custom-variant panel (:where([data-card-layout="panel"]) &);
-
-/* The note editor's table button is still on Tailwind, whose shadow would hide
-   the focus ring of `.button`. */
-.button.shadow-xs:focus-visible {
-  box-shadow: 0 0 0 3px var(--focus-ring);
-}
