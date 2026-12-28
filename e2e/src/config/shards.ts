@@ -1,8 +1,7 @@
-import { globSync, readFileSync } from "node:fs";
+import { globSync } from "node:fs";
 import { join } from "node:path";
 
 const TESTS_ROOT = join(import.meta.dirname, "../..");
-const TIMINGS_PATH = join(import.meta.dirname, "shard-timings.json");
 
 export const CHROMIUM_TESTS = [
   "src/journey/**/*.e2e.ts",
@@ -12,8 +11,9 @@ export const CHROMIUM_TESTS = [
 
 export type Timings = Record<string, number>;
 
+/** What scripts/ci/spec-timings.ts measured; empty outside CI. */
 export const readTimings = (): Timings =>
-  JSON.parse(readFileSync(TIMINGS_PATH, "utf8")) as Timings;
+  JSON.parse(process.env.E2E_TIMINGS || "{}") as Timings;
 
 export const specFiles = (patterns: readonly string[]): string[] =>
   [

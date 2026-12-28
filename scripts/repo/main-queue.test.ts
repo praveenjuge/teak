@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, layer, test } from "@teak/shared/testing/effectTest";
 import { Effect, Schema } from "effect";
@@ -81,4 +82,11 @@ describe("queueProblems", () => {
       "test may run for over 20 minutes",
     ]);
   });
+});
+
+test("E2E starts every shard it splits the specs into", () => {
+  const e2e = readFileSync(join(WORKFLOWS, "e2e.yml"), "utf8");
+  const total = Number(/E2E_SHARD: .+\/(\d+)$/m.exec(e2e)?.[1]);
+  const started = /shard: \[(.+)\]/.exec(e2e)?.[1]?.split(", ").map(Number);
+  expect(started).toEqual(Array.from({ length: total }, (_, i) => i + 1));
 });

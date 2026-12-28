@@ -143,40 +143,17 @@ const LOCAL_WEB_WORKER_ENV = {
   CLOUDFLARE_DEV_REGISTRY_PATH: WRANGLER_REGISTRY,
 };
 
-const WEB_BUILD_OUTPUT = join(WEB_DIR, ".cloudflare/output");
-
-const E2E_BUILD_STAMP = join(WEB_BUILD_OUTPUT, ".e2e-build.json");
-
-export const isReusableE2eBuild = (
-  vars: Record<string, string>,
-  env: Env,
-  stamp: string | null
-): boolean =>
-  env.TEAK_E2E_WEB_PREBUILT === "1" && stamp === JSON.stringify(vars);
-
-const readE2eBuildStamp = FileSystem.FileSystem.pipe(
-  Effect.flatMap((fs) => fs.readFileString(E2E_BUILD_STAMP)),
-  Effect.option,
-  Effect.map(Option.getOrNull)
-);
-
 export const buildWebForE2e = Effect.fn("buildWebForE2e")(function* (
   ports: WorktreePorts,
   env: Env
 ) {
-  const fs = yield* FileSystem.FileSystem;
-  const buildVars = emulatorWebEnv(ports);
-  if (isReusableE2eBuild(buildVars, env, yield* readE2eBuildStamp)) {
-    return;
-  }
-  yield* fs.remove(E2E_BUILD_STAMP, { force: true });
   const build = yield* runCommand(
     ["bunx", "vite", "build", "--mode", "development"],
     {
       cwd: WEB_DIR,
       env: {
         ...env,
-        ...buildVars,
+        ...emulatorWebEnv(ports),
         ...LOCAL_WEB_WORKER_ENV,
         NODE_ENV: "development",
       },
@@ -188,7 +165,6 @@ export const buildWebForE2e = Effect.fn("buildWebForE2e")(function* (
       message: `The web app's build failed:\n${build.stderr || build.stdout}`,
     });
   }
-  yield* fs.writeFileString(E2E_BUILD_STAMP, JSON.stringify(buildVars));
 });
 
 class NotUpYet extends Data.TaggedError("NotUpYet") {}

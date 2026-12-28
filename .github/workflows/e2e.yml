@@ -38,13 +38,15 @@ jobs:
       contents: read
     outputs:
       e2e: ${{ steps.filter.outputs.e2e }}
+      timings: ${{ steps.timings.outputs.timings }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # Every commit, but only this one's files: the comparison needs no more.
           fetch-depth: ${{ github.event_name == 'push' && '0' || '2' }}
+          filter: blob:none
       - uses: ./.github/actions/setup-bun
-        if: github.event_name == 'push'
         with:
           install: "true"
           filter: "@teak/scripts"
@@ -73,21 +75,31 @@ jobs:
           else
             echo "e2e=true" >> "$GITHUB_OUTPUT"
           fi
+      # Read once here, because every shard must split by the same numbers.
+      # Without them the shards still cover every spec, less evenly.
+      - name: Read how long each spec took on main lately
+        id: timings
+        if: steps.filter.outputs.e2e == 'true'
+        continue-on-error: true
+        timeout-minutes: 1
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bun --no-env-file scripts/ci/spec-timings.ts
 
   pull-request:
     needs: changes
     if: ${{ !cancelled() && (needs.changes.result == 'failure' || needs.changes.outputs.e2e == 'true') }}
-    name: Chromium ${{ matrix.shard }}/6
+    name: Chromium ${{ matrix.shard }}/8
     runs-on: ubuntu-latest
-    # Takes 3 to 6 minutes. A stuck part holds every push queued on main.
+    # Takes about 3 minutes. A stuck part holds every push queued on main.
     timeout-minutes: 15
     env:
-      E2E_SHARD: ${{ matrix.shard }}/6
-      TEAK_E2E_WEB_PREBUILT: "1"
+      E2E_SHARD: ${{ matrix.shard }}/8
+      E2E_TIMINGS: ${{ needs.changes.outputs.timings }}
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -96,22 +108,12 @@ jobs:
         with:
           node: "true"
           install: "true"
-      - name: Restore the E2E web build
-        id: web-build
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: apps/web/.cloudflare/output
-          key: e2e-web-v3-${{ hashFiles('apps/web/**', '!apps/web/.cloudflare/**', '!apps/web/node_modules/**', 'packages/shared/**', 'bun.lock', 'scripts/dev/local-stack/**') }}
+          # Only what the stack and the specs use, a quarter of the packages.
+          filter: "@teak/e2e @teak/web @teak/backend @teak/scripts teak-cli"
       - uses: ./.github/actions/e2e-suite
         with:
           args: --config e2e.config.ts --retries 1
           artifact: e2e-pr-shard-${{ matrix.shard }}
-      - name: Save the E2E web build
-        if: ${{ !cancelled() && matrix.shard == 1 && steps.web-build.outputs.cache-hit != 'true' && hashFiles('apps/web/.cloudflare/output/.e2e-build.json') != '' }}
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: apps/web/.cloudflare/output
-          key: ${{ steps.web-build.outputs.cache-primary-key }}
 
   extension-and-smoke:
     needs: changes
@@ -150,6 +152,7 @@ jobs:
         if: ${{ !cancelled() }}
         uses: ./.github/actions/e2e-suite
         with:
+          browsers: chromium
           args: --config e2e.extension.config.ts --retries 1
           artifact: e2e-pr-extension
 
@@ -204,7 +207,7 @@ jobs:
           filter: ${{ matrix.filter }}
       - uses: ./.github/actions/e2e-suite
         with:
-          browsers: ${{ matrix.browsers || 'chromium' }}
+          browsers: ${{ matrix.browsers || 'chromium-headless-shell' }}
           script: ${{ matrix.script || 'e2e' }}
           args: ${{ matrix.full && (inputs.e2e_args || matrix.args) || '' }}
           artifact: ${{ matrix.artifact }}

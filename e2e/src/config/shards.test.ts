@@ -4,7 +4,7 @@ import { CHROMIUM_TESTS, shardFiles, shardTests, specFiles } from "./shards";
 describe("Chromium shards", () => {
   const files = specFiles(CHROMIUM_TESTS);
 
-  test.each([1, 2, 4, 5, 6])(
+  test.each([1, 2, 6, 8])(
     "%i shards run every spec file exactly once",
     (total) => {
       const shards = Array.from({ length: total }, (_, index) =>

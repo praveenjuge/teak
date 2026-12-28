@@ -36,7 +36,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # Every commit, but only this one's files: the comparison needs no more.
           fetch-depth: ${{ github.event_name == 'push' && '0' || '2' }}
+          filter: blob:none
       - name: Protect applied migrations
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
@@ -86,7 +88,7 @@ jobs:
             changed rendering apps/backend/src/media apps/backend/src/pageArchive apps/backend/src/rendering.test.ts apps/backend/src/test/localBrowserRun.ts
           fi
 
-  test:
+  check:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -95,6 +97,9 @@ jobs:
         with:
           node: "true"
           install: "true"
+      # First, because they take seconds and a broken one is the likeliest failure.
+      - name: Repo and E2E spec rules
+        run: bun run pre-push
       - name: Format and lint
         run: bun run check
       # Counts the Promise-style code left in each workspace (async, new
@@ -104,8 +109,19 @@ jobs:
         run: bun --no-env-file scripts/ci/effect-gate.ts
       - name: Typecheck every workspace
         run: bun run typecheck
+
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup-bun
+        with:
+          node: "true"
+          install: "true"
+      # `bun run test` without test:repo, which the check job runs.
       - name: Run unit tests
-        run: bun run test
+        run: bun --no-env-file scripts/repo/run-tasks.ts test
 
   build:
     runs-on: ubuntu-latest

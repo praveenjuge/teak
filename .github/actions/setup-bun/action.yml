@@ -10,7 +10,7 @@ inputs:
     required: false
     default: "false"
   filter:
-    description: With install, install only this workspace (bun install --filter).
+    description: With install, install only these workspaces, separated by spaces (bun install --filter).
     required: false
     default: ""
 runs:
@@ -28,8 +28,8 @@ runs:
       env:
         FILTER: ${{ inputs.filter }}
       run: |
-        if [ -z "$FILTER" ]; then
-          bun install --frozen-lockfile
-        else
-          bun install --frozen-lockfile --filter "$FILTER"
-        fi
+        filters=()
+        for name in $FILTER; do
+          filters+=(--filter "$name")
+        done
+        bun install --frozen-lockfile "${filters[@]}"
