@@ -14,10 +14,14 @@ import { resolveSessionOwner } from "../reads/session";
 //   can trail the primary by a moment, so any refusal it gives (a user who
 //   just signed up, say) is read again from the primary before it stands.
 //
+// While D1 can't be read at all, a mapping up to OWNER_OUTAGE_TTL_MS old still
+// stands, so signed-in people can go on.
+//
 // A deleted or deleting account can keep acting for up to OWNER_TTL_MS in an
 // isolate that cached it; account deletion fences the vault itself.
 
 export const OWNER_TTL_MS = 30_000;
+export const OWNER_OUTAGE_TTL_MS = 60 * 60 * 1000;
 const MAX_CACHED_OWNERS = 1000;
 
 interface CachedOwner {
@@ -59,6 +63,26 @@ export const sessionOwner = Effect.fnUntraced(function* (
   if (cached && now - cached.at < OWNER_TTL_MS) {
     return { status: "ok", teakUserId: cached.teakUserId };
   }
+  return yield* ownerFromD1(d1, workosUserId, emailVerified, now).pipe(
+    Effect.catch((failed) =>
+      cached && now - cached.at < OWNER_OUTAGE_TTL_MS
+        ? Effect.as(
+            Effect.logWarning("[auth] D1 unavailable, using a known owner", {
+              error: failed.cause,
+            }),
+            { status: "ok", teakUserId: cached.teakUserId } as const
+          )
+        : Effect.fail(failed)
+    )
+  );
+});
+
+const ownerFromD1 = Effect.fnUntraced(function* (
+  d1: D1Database,
+  workosUserId: string,
+  emailVerified: boolean,
+  now: number
+): Effect.fn.Return<ResolvedOwner, GlobalDatabaseFailed> {
   const replica = replicaOf(d1);
   const fromReplica = replica
     ? yield* resolveSessionOwner(

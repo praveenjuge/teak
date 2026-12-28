@@ -139,16 +139,17 @@ export const currentSubscription = Effect.fn("profile.currentSubscription")(
   }
 );
 
+export const isProAccount = (
+  ctx: Pick<ReadContext, "global" | "now">,
+  userId: string
+): Effect.Effect<boolean, GlobalDatabaseFailed> =>
+  Effect.map(currentSubscription(ctx, userId), isApprovedActiveSubscription);
+
 export const cardEntitlement = (
   ctx: Pick<ReadContext, "env" | "global" | "now">,
   userId: string
 ): Effect.Effect<boolean, GlobalDatabaseFailed> =>
-  billingDisabled(ctx)
-    ? Effect.succeed(true)
-    : Effect.map(
-        currentSubscription(ctx, userId),
-        isApprovedActiveSubscription
-      );
+  billingDisabled(ctx) ? Effect.succeed(true) : isProAccount(ctx, userId);
 
 export const readFreeCardAllowance = Effect.fnUntraced(function* (
   ctx: Pick<ReadContext, "vault">

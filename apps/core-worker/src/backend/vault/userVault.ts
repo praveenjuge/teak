@@ -232,6 +232,16 @@ export class UserVault extends DurableObject<Env> {
     );
   }
 
+  /** The account's plan changed in D1: what the vault kept of it is old. */
+  accountPlanChanged(teakUserId: string): Promise<void> {
+    return this.run(
+      Effect.gen(function* () {
+        yield* vault.rememberOwner(teakUserId);
+        yield* vault.refreshAccount(teakUserId);
+      })
+    );
+  }
+
   /** Signing a device out ends its live sockets, which would get cards. */
   private endSignedOut(call: WriteCall, answer: ReadResponse) {
     return Effect.gen({ self: this }, function* () {

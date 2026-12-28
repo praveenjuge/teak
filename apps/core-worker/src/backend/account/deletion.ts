@@ -16,7 +16,7 @@ import type { GlobalDb } from "../reads/context";
 import { deleteAccountBackups } from "../vault/backup";
 import { BackupBucket } from "../vault/backupBucket";
 import { clearLocale } from "../vault/locale";
-import { addMeta, deleteMeta, readMeta } from "../vault/meta";
+import { deleteMeta } from "../vault/meta";
 import { cards, importJobs, rateLimits } from "../vault/schema";
 import { claimVaultSetup } from "../vault/setup";
 import { sql } from "../vault/sqlExpr";
@@ -32,6 +32,7 @@ import {
   type AccountWrites,
   accountWrite,
 } from "./context";
+import { DELETING_KEY, markVaultDeleting } from "./facts";
 
 // Account deletion. The deletion lives with the account: it marks the owner so
 // sign-in stops, and the owner's vault runs the stages on its alarm, one after
@@ -74,8 +75,6 @@ const RETRY_MAX_MS = 6 * 60 * 60 * 1000;
 export const retryDelayMs = (failures: number) =>
   Math.min(RETRY_MAX_MS, RETRY_BASE_MS * 2 ** Math.max(0, failures - 1));
 
-const DELETING_KEY = "account_deletion";
-
 const readState = (db: GlobalDb, userId: string) =>
   asGlobalFailure(
     db.sql<StateRow>`SELECT id, user_id AS "userId", workos_user_id AS "workosUserId", stage, failure_code AS "failureCode", next_attempt_at AS "nextAttemptAt" FROM account_deletion_states WHERE user_id = ${userId} LIMIT 2`
@@ -96,15 +95,6 @@ const ownerRows = (
     db.sql<UserRow>`SELECT id, teak_user_id AS "teakUserId", workos_user_id AS "workosUserId", identity_origin AS "identityOrigin", deleted_at AS "deletedAt" FROM users WHERE ${db.sql(column === "teakUserId" ? "teak_user_id" : "workos_user_id")} = ${value} LIMIT 2`
   );
 
-export const vaultIsDeleting = Effect.fnUntraced(function* (
-  stores: Pick<WriteStores, "vault">
-) {
-  return (yield* readMeta(stores.vault, DELETING_KEY)) !== undefined;
-});
-
-const markVaultDeleting = (ctx: WriteContext) =>
-  addMeta(ctx.vault, DELETING_KEY, String(ctx.now));
-
 const initiate = Effect.fn("accountDeletion.initiate")(function* (
   ctx: AccountContext,
   owner: UserRow
@@ -114,6 +104,9 @@ const initiate = Effect.fn("accountDeletion.initiate")(function* (
     if (existing.workosUserId !== owner.workosUserId) {
       return yield* Effect.fail(appError("Account binding unavailable"));
     }
+    // An earlier request may have stopped before it reached the vault, and
+    // nothing is deleted until the vault knows.
+    yield* ctx.writing((w) => markVaultDeleting(w.vault, w.now));
     return null;
   }
   const startedAt = ctx.now;
@@ -134,7 +127,7 @@ const initiate = Effect.fn("accountDeletion.initiate")(function* (
       d1`UPDATE users SET deletion_started_at = ${startedAt} WHERE teak_user_id = ${owner.teakUserId} AND deletion_started_at IS NULL`,
     ])
   );
-  yield* ctx.writing(markVaultDeleting);
+  yield* ctx.writing((w) => markVaultDeleting(w.vault, w.now));
   return null;
 });
 
