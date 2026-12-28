@@ -17,13 +17,10 @@ import { Context, Effect, Layer } from "effect";
 import { HttpClient, HttpClientRequest } from "effect/http";
 import { TeakStack } from "./stack";
 
-// `/v1` as the specs call it. `call` goes through the typed client made
-// from the contract (`@teak/api/client`, Effect's `HttpApiClient`), the one
-// the web app, SDK and CLI use; `send` is a raw request for specs that
-// assert statuses and headers. Both hold every answer to the contract: an
-// answer the contract doesn't describe, or a success status it doesn't
-// list, fails the spec with `ContractDrift`. The credential is the scope's
-// `V1Bearer` (see `as`).
+// `/v1` as the specs call it. `call` goes through the typed client the web app,
+// SDK and CLI use; `send` is a raw request for specs that assert statuses and
+// headers. An answer or success status the contract doesn't describe fails the
+// spec with `ContractDrift`.
 
 /** An answer that doesn't fit the contract: a defect, so the spec fails. */
 export class ContractDrift extends Error {

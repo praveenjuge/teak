@@ -15,11 +15,10 @@ import { appUrlOn } from "@teak/shared/web/webRoutes";
 
 type E2eUrls = StackUrls;
 
-// Hermetic suites (auth-runtime) route every request themselves. They opt in
-// with TEAK_E2E_HERMETIC=1 and get origins on a reserved TLD that no real
-// server answers, so they never reach a running stack. They are HTTPS because
-// e2e opens plain HTTP only on loopback hosts; routes answer every request,
-// so no TLS handshake ever happens.
+// Hermetic suites (TEAK_E2E_HERMETIC=1) route every request themselves. Their
+// origins are on a reserved TLD that no real server answers, so they never
+// reach a running stack, and are HTTPS because e2e opens plain HTTP only on
+// loopback hosts.
 export const FIXTURE_URLS: E2eUrls = {
   appOrigin: "https://app.teak-fixture.test",
   apiOrigin: "https://api.teak-fixture.test",

@@ -9,12 +9,10 @@ import {
 import { contractProblems } from "../effect/v1";
 import { env } from "./env";
 
-// Every answer `apiFetch` gets from a `/v1` operation is held to the
-// contract (`packages/api`): a JSON answer must decode with the
-// operation's Effect Schema for its status, as the typed client
-// (`HttpApiClient`) decodes it, and a success must be a status the
-// operation documents. The OpenAPI document is written from the same
-// schemas, so the API specs prove the two agree.
+// Every answer `apiFetch` gets from a `/v1` operation is held to the contract
+// (`packages/api`): its JSON must decode for its status, and a success must be
+// a status the operation documents. The OpenAPI document is written from the
+// same schemas, so the API specs prove the two agree.
 
 const isV1 = (path: string) => /^\/v1(\/|$|\?)/.test(path);
 

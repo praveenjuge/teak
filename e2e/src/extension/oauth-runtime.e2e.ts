@@ -44,9 +44,8 @@ export const getCaptureOwner = () => Effect.runPromise(captureOwner);
 /**
  * Starts the page's clock at `time` and lets it run, like Playwright's
  * `clock.install({ time })`. The module and the SDK read time only through
- * `Date.now`, so that is the clock this controls. The offset lives in
- * sessionStorage so time keeps flowing across reloads, as it does under
- * Playwright's clock.
+ * `Date.now`, so that is all it controls. The offset lives in sessionStorage so
+ * time keeps flowing across reloads.
  */
 const installClock = (browser: Browser, time: number) =>
   Effect.promise(() =>

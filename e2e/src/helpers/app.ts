@@ -179,12 +179,11 @@ export const expectVault = Effect.fn("expectVault")(function* ({
 });
 
 /**
- * Opens the account's Teak vault the way the web app's first sign-in does
- * and waits until its sample cards are saved (`openVault` in the Effect
- * harness), then answers a `/v1` client and the session token it signs in
- * with. A vault still being set up holds the web app on its setup screen
- * for at least five seconds (`VAULT_SETUP_MIN_MS`), so a browser opened
- * after this goes straight to the library.
+ * Opens the account's vault as the web app's first sign-in does, waits until
+ * its sample cards are saved, then answers a `/v1` client and its session
+ * token. A vault still being set up holds the web app on its setup screen for
+ * at least five seconds (`VAULT_SETUP_MIN_MS`); a browser opened after this
+ * goes straight to the library.
  */
 export const waitForAccount = Effect.fn("waitForAccount")(function* (
   email: string,

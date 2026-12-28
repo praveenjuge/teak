@@ -22,10 +22,9 @@ test(
         );
 
         // "Cancel export" takes the button's place, so a double-click's second
-        // click must not cancel the export the first one started. A small export
-        // can be ready before "Cancel export" is ever drawn, so the button isn't
-        // checked here (`settings-data` does); the end of the test checks
-        // that nothing was canceled.
+        // click must not cancel the export the first one started. A small
+        // export can be ready before that button is ever drawn, so it isn't
+        // checked here; the end of the test checks that nothing was canceled.
         yield* Effect.promise(() =>
           panel.getByRole("button", "Start export").dblclick()
         );

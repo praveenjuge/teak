@@ -7,15 +7,10 @@ import { Data, Effect } from "effect";
 
 /**
  * In a cloud session, against the dev stack, e2e attaches over CDP to a
- * Chromium this module starts instead of launching its own, so agents can
- * attach to the same browser too: the "Upload files" button and the Settings
- * import create or hide their file inputs where e2e's `upload` tool can't
- * reach them, and a script drives the file chooser through this browser's
- * DevTools port (`DevToolsActivePort` in its `/tmp/teak-cloud-chromium-`
- * profile, `development.mdx`, "Cloud sessions in detail"). It runs the image's Chromium, which is always there:
- * MCP servers start before the SessionStart hook, so e2e's own browsers may
- * not be linked in yet. The E2E stack is all on localhost and never needs
- * this.
+ * Chromium this module starts, so a script can drive the same browser's file
+ * choosers, which e2e's `upload` tool can't reach (`development.mdx`, "Cloud
+ * sessions in detail"). It runs the image's Chromium: MCP servers start before
+ * the SessionStart hook, so e2e's own browsers may not be linked in yet.
  */
 
 class ChromiumLaunchFailed extends Data.TaggedError("ChromiumLaunchFailed")<{

@@ -227,10 +227,9 @@ test("on a phone the sidebar is a drawer that closes after navigating", ({
       const drawer = browser.locator('[data-mobile="true"]');
       const toggle = screen.getByRole("button", "Toggle sidebar");
       // Cards arrive server-rendered, so they cannot prove hydration. The
-      // toggle's aria-expanded mirrors the desktop sidebar (default open)
-      // until the isMobile effect flips it to the closed mobile drawer; the
-      // flip proves the provider state the click reads, not that the whole
-      // page finished hydrating.
+      // toggle's aria-expanded mirrors the desktop sidebar until the isMobile
+      // effect flips it to the closed drawer; the flip proves the provider
+      // state the click reads.
       yield* Effect.promise(() =>
         expect(toggle).toHaveAttribute("aria-expanded", "false", {
           timeout: 30_000,

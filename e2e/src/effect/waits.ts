@@ -1,11 +1,9 @@
 import { Cause, Duration, Effect, Schedule, Schema } from "effect";
 
-// Waiting for the stack to catch up: a card to finish processing, a rename
-// to complete, a cold Worker to answer. A wait is a Schedule (backoff from
-// 250 ms up to one try a second) bounded by a deadline, around an attempt
-// that fails until it's done; an `expect` that throws inside it counts as a
-// failed attempt too. When the deadline passes, the wait fails with the
-// last attempt's error, named after what it waited for.
+// Waiting for the stack to catch up: a Schedule (backoff from 250 ms up to one
+// try a second) bounded by a deadline, around an attempt that fails until it's
+// done, a throwing `expect` included. Past the deadline it fails with the last
+// attempt's error, named after what it waited for.
 
 export interface WaitOptions {
   readonly maxInterval?: Duration.Input;

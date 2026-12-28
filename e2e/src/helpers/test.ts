@@ -13,12 +13,10 @@ export interface Surface {
 }
 
 /**
- * Re-runs a block of steps and assertions until it passes or the deadline
- * ends, then throws with its last error; the counterpart of Playwright's
- * `expect(fn).toPass()`, run as the Effect harness's `eventually` (a
- * Schedule from 250 ms up to the longest of `intervals`). Use it only where
- * the whole block must be retried together; a single assertion already
- * waits on its own.
+ * Re-runs a block of steps and assertions until it passes or the deadline ends,
+ * then throws with its last error; the counterpart of Playwright's
+ * `expect(fn).toPass()`. Use it only where the whole block must be retried
+ * together; a single assertion already waits on its own.
  */
 export const retry = <E, R>(
   block: Effect.Effect<unknown, E, R>,

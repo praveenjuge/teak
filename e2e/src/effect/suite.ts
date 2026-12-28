@@ -8,11 +8,10 @@ import { specFailure } from "./failure";
 import { StackLayer, type TeakStack } from "./stack";
 import { as as asKey, V1 } from "./v1";
 
-// Running Effect specs under the e2e runner. Every spec body is an Effect
-// run in its own Scope, so what it acquires (cards, accounts, browsers'
-// side effects) is released when it ends, pass or fail. The harness
-// (stack, emulator, `/v1` client) is built once per worker process; a
-// suite's shared account once per spec file, and released after it.
+// Running Effect specs under the e2e runner. Every spec body runs in its own
+// Scope, so what it acquires is released when it ends, pass or fail. The
+// harness is built once per worker process; a suite's shared account once per
+// spec file.
 
 export type Harness = TeakStack | HttpClient.HttpClient | Emulator | V1;
 
