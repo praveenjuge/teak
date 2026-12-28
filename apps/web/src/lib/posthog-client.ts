@@ -1,4 +1,4 @@
-import { Data, Effect, Option, Result } from "effect";
+import { Data, Effect, Fiber, Option, Result } from "effect";
 import { readNow, removeNow, storedKey, Text, writeNow } from "@/lib/storage";
 import { idle } from "./idle";
 import { buildPostHogOptions, pageError } from "./posthog-config";
@@ -93,9 +93,47 @@ const reportPageErrors = Effect.gen(function* () {
   );
 });
 
+/** What shows that someone uses the page, or that a replay would help. */
+const USE_EVENTS = [
+  "pointerdown",
+  "keydown",
+  "wheel",
+  "touchstart",
+  "error",
+  "unhandledrejection",
+];
+
 /**
- * PostHog, its config call, the session recorder and the surveys script
- * (about 270 KB gz together) start only once the page has loaded and the
+ * Waits for the first use of the page. The window hears it before anything
+ * on the page can stop it.
+ */
+const pageUsed = Effect.callback<void>((resume) => {
+  const options = { capture: true, passive: true };
+  const done = () => resume(Effect.void);
+  for (const type of USE_EVENTS) {
+    window.addEventListener(type, done, options);
+  }
+  return Effect.sync(() => {
+    for (const type of USE_EVENTS) {
+      window.removeEventListener(type, done, options);
+    }
+  });
+});
+
+/**
+ * Turns on session replay and surveys, whose scripts (about 135 KB gz) a
+ * page nobody touches never downloads.
+ */
+const startReplayAndSurveys: PostHogCall = (posthog) => {
+  posthog.startSessionRecording();
+  // Surveys ignored PostHog's answer on whether the project has any while
+  // they were off, so this asks for them outright.
+  posthog.set_config({ advanced_enable_surveys: true, disable_surveys: false });
+  posthog.surveys?.loadIfEnabled();
+};
+
+/**
+ * PostHog and its config call start only once the page has loaded and the
  * grid has painted, so none of it competes with the grid's images. Early
  * calls wait, and web vitals are read from the browser's buffered entries,
  * so nothing is lost by starting late.
@@ -109,6 +147,7 @@ export const startPostHog = Effect.fnUntraced(function* (
   }
   const calls: PostHogCall[] = [];
   analytics = Analytics.Starting({ calls });
+  const used = yield* Effect.forkDetach(pageUsed, { startImmediately: true });
   yield* Effect.gen(function* () {
     yield* reportPageErrors;
     yield* pageShown;
@@ -136,6 +175,9 @@ export const startPostHog = Effect.fnUntraced(function* (
       })
     )
   );
+  yield* Fiber.join(used);
+  yield* idle(IDLE_TIMEOUT_MS);
+  withPostHog(startReplayAndSurveys);
 });
 
 const sentIdentity = storedKey("local", "teak_posthog_identity", Text);

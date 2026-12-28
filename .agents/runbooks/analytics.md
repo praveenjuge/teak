@@ -61,6 +61,7 @@ Not obvious from the names:
 - Real-user speed: `$web_vitals` plus `grid_first_page_shown` (`src/lib/gridTiming.ts`): ms from navigation start to the first painted grid page, once per load that opened on the grid, with the page's `Server-Timing` parts as `server_*_ms`. A Worker's clock stops during CPU work, so CPU-heavy parts read low and `server_cfworker_ms` holds the wall time. Exclude `hidden = true`; split by `$geoip_country_code` and `$device_type`. The same timing goes to PostHog metrics (open alpha) as `teak.web.grid_first_page` (`src/lib/gridMetrics.ts`). CI's size budget is in `scripts/ci/size-budget.json`.
 - Everything loads through the same-origin `/ingest` proxy (`src/server/analyticsProxy.ts`), so CSP needs no third-party hosts.
 - Keep the feedback tab on the right; `lowerFeedbackTab` only works there.
+- Replay and surveys load on the first click, key or scroll (`posthog-client.ts`), so a visit without one has no replay.
 - No click autocapture, heatmaps, dead clicks, console logs or network capture. No feature flags, but `/flags` loads for survey targeting.
 - Server-side capture sends one `/batch/` per unit of work (`createPostHogBatch`). The backend's events reach PostHog through the vault outbox (`apps/backend/src/backend/background/dispatch.ts`), best effort.
 - Native SDKs flush in the background (`flushAt` 20, every 30 s); screen views, replay and flag preloading off.
