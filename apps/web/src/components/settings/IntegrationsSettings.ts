@@ -7,7 +7,7 @@ import { failedRead, LoadFailed } from "../feedback/LoadFailed";
 import { Icon } from "../ui/Icon";
 import { ApiKeys, ApiKeysSection } from "./ApiKeysSection";
 import { EmailSaving, EmailSection } from "./EmailSection";
-import { settingsList, settingsPage } from "./settingsView";
+import { logoTile, settingsList, settingsPage } from "./settingsView";
 import "@/lib/settingsEnglish";
 
 const ALL_APPS_URL = "https://teakvault.com/apps";
@@ -70,22 +70,12 @@ function apps(h: Html.H<never>, { t: translations }: Translations) {
         })
         .class("app-row")
         .children(
-          h.span.class("app-row-main").children(
-            h.span
-              .attr("aria-hidden", "true")
-              .class("app-row-tile")
-              .children(
-                h.img
-                  .attrs({
-                    src: logo,
-                    alt: "",
-                    width: "18",
-                    height: "18",
-                  })
-                  .class("app-row-logo")
-              ),
-            h.span.class("app-row-name").children(name)
-          ),
+          h.span
+            .class("app-row-main")
+            .children(
+              logoTile(h, logo),
+              h.span.class("app-row-name").children(name)
+            ),
           " ",
           h.span
             .class("app-row-action")

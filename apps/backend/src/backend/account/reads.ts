@@ -2,6 +2,7 @@ import {
   DEFAULT_MINIMUM_APP_VERSIONS,
   parseAppVersion,
 } from "@teak/shared/service/appVersions";
+import { connectedAppName } from "@teak/shared/account/connectedApps";
 import { OAUTH_SURFACES } from "@teak/shared/account/oauthSurfaces";
 import { subscriptionStatusOf } from "@teak/shared/account/polarPlans";
 import { Effect } from "effect";
@@ -56,13 +57,6 @@ const connectClients = Effect.fnUntraced(function* ({
   });
 });
 
-const CONNECTION_NAMES: Record<string, string> = {
-  cli: "Teak CLI",
-  raycast: "Raycast",
-  chrome: "Chrome extension",
-  firefox: "Firefox extension",
-};
-
 type ConsentPosition = [firstSeenAt: number, creationTime: number, id: string];
 
 export const listConnections = Effect.fn("account.listConnections")(function* (
@@ -76,10 +70,10 @@ export const listConnections = Effect.fn("account.listConnections")(function* (
   if (!Number.isInteger(numItems) || numItems < 1 || numItems > 100) {
     return yield* Effect.fail(new Error("Invalid page size"));
   }
-  const labels = new Map(
+  const surfaces = new Map(
     (yield* connectClients(ctx)).map(([surface, clientId]) => [
       clientId,
-      CONNECTION_NAMES[surface],
+      surface,
     ])
   );
   const start = yield* decodePageCursor<ConsentPosition>(cursor);
@@ -109,7 +103,7 @@ export const listConnections = Effect.fn("account.listConnections")(function* (
     .map((row) => ({
       consentId: row.consentId,
       clientId: row.clientId,
-      name: labels.get(row.clientId) ?? "External app",
+      name: connectedAppName(row.clientId, surfaces.get(row.clientId)),
       connectedAt: row.firstSeenAt,
       lastUsedAt: row.lastSeenAt,
     }));

@@ -1,6 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 
+const SRC = new URL("../..", import.meta.url).pathname;
+// A 4px ring under a 2px gap shows 2px of it, and an inset one covers no more.
+const THICK_RING = /(?<!inset )0 0 0 (?:3|[5-9])px var\(--focus-ring\)/;
+
 const css = readFileSync(new URL("../theme.css", import.meta.url), "utf8");
 
 const block = (selector: string) => {
@@ -56,12 +60,24 @@ const contrast = (x: [number, number, number], y: [number, number, number]) => {
 };
 
 describe("keyboard focus ring", () => {
-  test("is at least 3:1 against the page and Teak red, in light and dark", () => {
+  test("is at least 3:1 against the page and cards, in light and dark", () => {
     for (const scope of [":root", ".dark"]) {
       const ring = token(scope, "focus-ring");
       expect(contrast(ring, token(scope, "background"))).toBeGreaterThan(3);
-      expect(contrast(ring, token(scope, "primary"))).toBeGreaterThan(3);
+      expect(contrast(ring, token(scope, "card"))).toBeGreaterThan(3);
     }
+  });
+
+  test("no control draws a thick solid ring", () => {
+    const sheets = [...new Bun.Glob("**/*.css").scanSync(SRC)];
+    expect(sheets.length).toBeGreaterThan(5);
+    const thick = sheets.flatMap((sheet) =>
+      readFileSync(`${SRC}/${sheet}`, "utf8")
+        .split("\n")
+        .filter((line) => THICK_RING.test(line))
+        .map((line) => `${sheet}: ${line.trim()}`)
+    );
+    expect(thick).toEqual([]);
   });
 });
 

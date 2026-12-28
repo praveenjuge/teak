@@ -29,6 +29,7 @@ import { Confirmation } from "../ui/Confirmation";
 import { spinner } from "../ui/parts";
 import {
   listSkeleton,
+  logoTile,
   neighborOf,
   rowIcon,
   settingsList,
@@ -49,6 +50,17 @@ const SYSTEM_NAMES: Record<string, string> = {
   macos: "macOS",
   windows: "Windows",
 };
+/** By the name the backend gives the app; any other connects over MCP. */
+const APP_LOGOS: Record<string, string> = {
+  ChatGPT: "/app/platform-icons/chatgpt.svg",
+  "Chrome extension": "/app/platform-icons/chrome.svg",
+  Claude: "/app/platform-icons/claude.svg",
+  "Claude Code": "/app/platform-icons/claude.svg",
+  "Firefox extension": "/app/platform-icons/firefox.svg",
+  Raycast: "/app/platform-icons/raycast.svg",
+  "Teak CLI": "/app/icon.svg",
+};
+const OTHER_LOGO = "/app/platform-icons/mcp.svg";
 const MOBILE_SYSTEMS = new Set(["android", "ios", "ipados"]);
 const MOBILE_DEVICE = /iphone|ipad|android|ios|mobile/i;
 
@@ -315,7 +327,9 @@ function rowView(
     .attr("data-testid", `connection-${row.id}`)
     .class("connection-row")
     .children(
-      kind === "devices" && rowIcon(h, device),
+      kind === "devices"
+        ? rowIcon(h, device)
+        : logoTile(h, APP_LOGOS[row.name] ?? OTHER_LOGO),
       h.div
         .class("grows")
         .children(

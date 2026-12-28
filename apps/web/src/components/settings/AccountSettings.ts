@@ -300,23 +300,20 @@ function usage(h: H, props: Data) {
 }
 
 function shortcuts(h: H, props: Data) {
-  const button = h.button
+  return h.button
     .attrs({
       "aria-label": props.shortcuts,
+      "data-slot": "settings-row",
+      id: "shortcuts",
       type: "button",
-      "data-slot": "button",
     })
-    .class(
-      buttonVariants({ size: "sm", variant: "ghost" }),
-      "settings-end-button"
-    )
+    .class("app-row account-shortcuts")
     .ref(shortcutsButton)
     .on("click", Message.ClickedShortcuts())
-    .children(kbd(h, "?"));
-  return h.div
-    .attrs({ id: "shortcuts", "data-slot": "settings-row" })
-    .class("settings-row account-shortcuts")
-    .children(h.div.class("settings-label").children(props.shortcuts), button);
+    .children(
+      h.span.class("app-row-name").children(props.shortcuts),
+      kbd(h, "?")
+    );
 }
 
 const exportSummary = (

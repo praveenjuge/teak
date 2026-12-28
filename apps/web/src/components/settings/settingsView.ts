@@ -102,6 +102,17 @@ export function settingsList<M, R = never>(
     );
 }
 
+/** An app's own logo on a white tile, so it reads in dark mode too. */
+export const logoTile = <M>(h: Html.H<M>, src: string) =>
+  h.span
+    .attr("aria-hidden", "true")
+    .class("app-row-tile")
+    .children(
+      h.img
+        .attrs({ src, alt: "", width: "18", height: "18" })
+        .class("app-row-logo")
+    );
+
 export function listSkeleton<M>(h: Html.H<M>, label: string, rows = 2) {
   const bar = (width: string) => h.span.class("settings-skeleton-bar", width);
   const row = () =>

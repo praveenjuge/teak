@@ -79,7 +79,7 @@ describe("Settings when the backend says no", () => {
         expect(outage.sent).toHaveLength(1);
 
         // Closing the shortcuts gives the focus back to what opened them.
-        const shortcuts = browser.locator("#shortcuts button");
+        const shortcuts = browser.locator("#shortcuts");
         yield* Effect.promise(() => shortcuts.click());
         yield* Effect.promise(() =>
           expect(screen.getByRole("dialog", "Keyboard shortcuts")).toBeVisible()

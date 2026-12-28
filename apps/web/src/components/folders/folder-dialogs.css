@@ -230,8 +230,8 @@
     }
 
     &:focus-visible {
-      border-color: var(--ring);
-      box-shadow: 0 0 0 3px var(--focus-ring);
+      border-color: var(--focus-ring);
+      box-shadow: 0 0 0 3px var(--focus-halo);
       transition-property: var(--focus-transition);
     }
 
@@ -287,8 +287,8 @@
     }
 
     &:focus-visible {
-      border-color: var(--ring);
-      box-shadow: 0 0 0 3px var(--focus-ring);
+      border-color: var(--focus-ring);
+      box-shadow: 0 0 0 3px var(--focus-halo);
       transition-property: var(--focus-transition);
     }
 
@@ -345,7 +345,7 @@
 
       &:focus-visible {
         box-shadow:
-          0 0 0 3px var(--focus-ring),
+          0 0 0 2px var(--focus-ring),
           0 1px 2px 0 rgb(0 0 0 / 0.05);
       }
     }
@@ -431,7 +431,7 @@
     &:focus-visible {
       border-color: var(--ring);
       box-shadow:
-        0 0 0 3px var(--focus-ring),
+        0 0 0 2px var(--focus-ring),
         0 1px 2px 0 rgb(0 0 0 / 0.05);
       transition-property: var(--focus-transition);
     }

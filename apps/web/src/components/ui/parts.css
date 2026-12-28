@@ -85,8 +85,8 @@
     }
 
     &:focus-visible {
-      border-color: var(--ring);
-      box-shadow: 0 0 0 3px var(--focus-ring);
+      border-color: var(--focus-ring);
+      box-shadow: 0 0 0 3px var(--focus-halo);
       transition-property: var(--focus-transition);
     }
 
@@ -134,8 +134,8 @@
     transition: all 150ms var(--ease);
 
     &:focus-visible {
-      border-color: var(--ring);
-      box-shadow: 0 0 0 3px var(--focus-ring);
+      outline: 2px solid var(--focus-ring);
+      outline-offset: 1px;
       transition-property: var(--focus-transition);
     }
 
@@ -408,9 +408,8 @@
       box-shadow 150ms var(--ease);
 
     &:focus-visible {
-      border-color: var(--ring);
-      box-shadow: 0 0 0 3px var(--focus-ring);
-      outline-style: none;
+      outline: 2px solid var(--focus-ring);
+      outline-offset: 1px;
       transition-property: var(--focus-transition);
     }
 
@@ -516,7 +515,8 @@
     width: fit-content;
     max-width: 100%;
     transform-origin: bottom;
-    border-radius: var(--radius-full);
+    /* A pill while the text is one line, a rounded card once it wraps. */
+    border-radius: 1.375rem;
     border-width: 1px;
     border-color: var(--teak-toast-border);
     background-color: var(--teak-toast-bg);
@@ -530,13 +530,9 @@
 
     &:focus-visible {
       box-shadow:
-        0 0 0 3px var(--focus-ring),
+        0 0 0 2px var(--focus-ring),
         0 8px 24px -6px rgb(0 0 0/0.3),
         0 2px 6px -2px rgb(0 0 0/0.15);
-    }
-
-    &:has([data-slot="toast-description"]) {
-      border-radius: 1.25rem;
     }
   }
 
@@ -638,6 +634,7 @@
     font-size: 0.875rem;
     line-height: 1.25rem;
     font-weight: 500;
+    text-wrap: balance;
     transition: opacity 250ms var(--ease);
 
     &[data-behind] {
@@ -686,7 +683,8 @@
     }
 
     &:focus-visible {
-      box-shadow: 0 0 0 3px var(--focus-ring);
+      outline: 2px solid var(--focus-ring);
+      outline-offset: 1px;
     }
   }
 
@@ -713,7 +711,8 @@
     }
 
     &:focus-visible {
-      box-shadow: 0 0 0 3px var(--focus-ring);
+      outline: 2px solid var(--focus-ring);
+      outline-offset: 1px;
     }
   }
 
@@ -725,7 +724,7 @@
     left: var(--teak-toaster-center);
     z-index: 1000;
     margin: 0;
-    width: min(28rem, calc(100vw - 2rem));
+    width: min(40rem, calc(100vw - 2rem));
     translate: -50% 0;
     overflow: visible;
     border-width: 0;
@@ -1315,7 +1314,8 @@
     }
 
     &:focus-visible {
-      box-shadow: 0 0 0 3px var(--focus-ring);
+      outline: 2px solid var(--focus-ring);
+      outline-offset: 1px;
     }
   }
 

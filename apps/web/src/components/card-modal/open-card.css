@@ -1057,8 +1057,8 @@
 
     &:focus-visible {
       z-index: 10;
-      border-color: var(--ring);
-      box-shadow: 0 0 0 3px var(--focus-ring);
+      outline: 2px solid var(--focus-ring);
+      outline-offset: 1px;
       transition-property: var(--focus-transition);
     }
 

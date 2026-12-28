@@ -123,8 +123,11 @@
   --border: oklch(0.928 0.006 264.531);
   --input: oklch(0.928 0.006 264.531);
   --ring: oklch(0.707 0.022 261.325);
-  /* The keyboard focus ring: at least 3:1 against the page and Teak red. */
-  --focus-ring: oklch(0.28 0.13 262);
+  /* The keyboard focus ring: a quiet gray, at least 3:1 against the page and
+     cards. A control in Teak red keeps a gap between itself and the ring. */
+  --focus-ring: oklch(0.64 0.024 262);
+  /* Around a text field, whose border takes the ring's color. */
+  --focus-halo: color-mix(in oklab, var(--focus-ring) 18%, transparent);
   --chart-1: oklch(0.646 0.222 41.116);
   --chart-2: oklch(0.6 0.118 184.704);
   --chart-3: oklch(0.398 0.07 227.392);
@@ -160,7 +163,8 @@
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 15%);
   --ring: oklch(0.551 0.027 264.364);
-  --focus-ring: oklch(0.88 0.09 255);
+  --focus-ring: oklch(0.62 0.025 263);
+  --focus-halo: color-mix(in oklab, var(--focus-ring) 25%, transparent);
   --chart-1: oklch(0.488 0.243 264.376);
   --chart-2: oklch(0.696 0.17 162.48);
   --chart-3: oklch(0.769 0.188 70.08);

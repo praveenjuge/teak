@@ -51,6 +51,39 @@ const flaws = (browser: Browser) =>
     return { cards: cards.length, found };
   });
 
+/** How wide the solid ring and the faint halo around the focus are, in px. */
+const focusOf = (browser: Browser) =>
+  browser.evaluate(() => {
+    const style = getComputedStyle(document.activeElement ?? document.body);
+    const outline =
+      style.outlineStyle === "solid"
+        ? Number.parseFloat(style.outlineWidth)
+        : 0;
+    let band = outline;
+    let halo = 0;
+    for (const [, color = "", width = "0"] of style.boxShadow.matchAll(
+      /((?:oklab|oklch|rgba?|color)\([^)]*\)) 0px 0px 0px ([\d.]+)px/g
+    )) {
+      const faint = /[/,] ?0?\.\d+\)$/.test(color);
+      if (faint) {
+        halo = Math.max(halo, Number(width));
+      } else {
+        band = Math.max(band, Number(width));
+      }
+    }
+    return { band, halo };
+  });
+
+const pressAt = Effect.fnUntraced(function* (
+  browser: Browser,
+  x: number,
+  y: number
+) {
+  yield* Effect.promise(() => browser.mouse.move(x, y));
+  yield* Effect.promise(() => browser.mouse.down());
+  yield* Effect.promise(() => browser.mouse.up());
+});
+
 describe("Settings: how it looks", () => {
   for (const width of [1280, 390]) {
     test(`no page has a shadow or a double line at a card's edge at ${width} px`, ({
@@ -80,6 +113,126 @@ describe("Settings: how it looks", () => {
         })
       ));
   }
+
+  test("focus is a thin, quiet ring on fields and buttons", ({
+    browser,
+    screen,
+    webAccount: _signedIn,
+  }) =>
+    runSpec(
+      Effect.gen(function* () {
+        yield* openSecurity({ browser, screen });
+        const remove = screen.getByRole("button", "Delete your account");
+        yield* Effect.promise(() => remove.click());
+        const field = screen.getByRole("textbox");
+        yield* Effect.promise(() => expect(field).toBeFocused());
+        // A field keeps its border and gets a faint halo, never a solid band.
+        yield* Effect.promise(() =>
+          expect.poll(() => focusOf(browser)).toEqual({ band: 0, halo: 3 })
+        );
+        yield* Effect.promise(() => browser.keyboard.press("Tab"));
+        yield* Effect.promise(() =>
+          expect(screen.getByRole("button", "Cancel")).toBeFocused()
+        );
+        yield* Effect.promise(() =>
+          expect.poll(() => focusOf(browser)).toEqual({ band: 2, halo: 0 })
+        );
+      })
+    ));
+
+  test("a toast is one line where there is room, and a whole row or area is its button", ({
+    browser,
+    screen,
+    webAccount: _signedIn,
+  }) =>
+    runSpec(
+      Effect.gen(function* () {
+        yield* gotoApp(browser, "/settings");
+        const row = browser.locator("#shortcuts");
+        yield* Effect.promise(() => expect(row).toBeVisible());
+        const at = yield* Effect.promise(() => row.boundingBox());
+        // The words, not the key at the row's other end.
+        yield* pressAt(browser, (at?.x ?? 0) + 30, (at?.y ?? 0) + 10);
+        yield* Effect.promise(() =>
+          expect(screen.getByRole("dialog", "Keyboard shortcuts")).toBeVisible()
+        );
+
+        yield* gotoApp(browser, "/settings/data");
+        const start = screen.getByRole("button", "Start export");
+        yield* Effect.promise(() => start.click());
+        const words = screen.getByText(
+          "Export started. We'll prepare your archive in the background."
+        );
+        yield* Effect.promise(() => expect(words).toBeVisible());
+        const said = yield* Effect.promise(() => words.boundingBox());
+        expect(said?.height ?? 0).toBeLessThan(25);
+
+        yield* Effect.promise(() =>
+          screen.getByRole("button", "Start import").click()
+        );
+        const dialog = screen.getByRole("dialog", "Import cards");
+        const hint = dialog.getByText("Up to 20 MB.", { exact: false });
+        yield* Effect.promise(() => expect(hint).toBeVisible());
+        const box = yield* Effect.promise(() => hint.boundingBox());
+        const under = yield* Effect.promise(() =>
+          browser.evaluate(
+            ({ x, y }) => document.elementFromPoint(x, y)?.textContent ?? null,
+            { x: (box?.x ?? 0) + 4, y: (box?.y ?? 0) + 4 }
+          )
+        );
+        expect(under).toBe("Choose file");
+      })
+    ));
+
+  test("every connected app shows its own logo", ({
+    browser,
+    screen,
+    webAccount: _signedIn,
+  }) =>
+    runSpec(
+      Effect.gen(function* () {
+        const logos = {
+          ChatGPT: "chatgpt.svg",
+          "Chrome extension": "chrome.svg",
+          Claude: "claude.svg",
+          "External app": "mcp.svg",
+        };
+        yield* pretend(browser, "GET", "/v1/connections*", {
+          json: {
+            items: Object.keys(logos).map((name) => ({
+              clientId: name,
+              connectedAt: 1,
+              consentId: name,
+              lastUsedAt: 1,
+              name,
+            })),
+            pageInfo: { hasMore: false, nextCursor: null },
+          },
+        });
+        yield* openSecurity({ browser, screen });
+        const apps = screen.getByRole("region", "Connected apps");
+        yield* Effect.promise(() =>
+          expect(apps.getByRole("listitem")).toHaveCount(4)
+        );
+        yield* Effect.promise(() =>
+          expect
+            .poll(() =>
+              browser.evaluate(() =>
+                [...document.querySelectorAll("#connected-apps li")].map(
+                  (row) => {
+                    const image = row.querySelector("img");
+                    // A file that is missing draws nothing.
+                    return image && image.naturalWidth > 0
+                      ? (image.src.split("/").at(-1) ?? null)
+                      : null;
+                  }
+                )
+              )
+            )
+            .toEqual(Object.values(logos))
+        );
+      })
+    ));
 
   test("API keys come before the apps, and a long device list starts folded", ({
     browser,

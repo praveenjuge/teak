@@ -105,32 +105,32 @@ type State = typeof Model.Type;
 type Idle = Extract<typeof Stage.Type, { _tag: "Idle" }>;
 type Confirming = Extract<typeof Stage.Type, { _tag: "Confirming" }>;
 
-function sourceHint(h: H, stage: Idle, open: boolean) {
-  const { example } = stage;
-  return h.div.children(
-    h.p.class("settings-detail").children(stage.hint),
+function csvExample(h: H, { example }: Idle, open: boolean) {
+  return (
     example &&
-      Collapsible(h, {
-        props: { open },
-        onEmit: {
-          Toggled: ({ open: next }) => Message.Example({ open: next }),
-          Settled: () => undefined,
-        },
-        view: (c) =>
-          c.root(h.div).children(
-            c.trigger(h.button.class("import-hint")).children(
-              Icon(h, ChevronRight, {
-                class: "import-hint-icon",
-              }),
-              example
-            ),
+    Collapsible(h, {
+      props: { open },
+      onEmit: {
+        Toggled: ({ open: next }) => Message.Example({ open: next }),
+        Settled: () => undefined,
+      },
+      view: (c) =>
+        c
+          .root(h.div)
+          .children(
+            c
+              .trigger(h.button.class("import-hint"))
+              .children(
+                Icon(h, ChevronRight, { class: "import-hint-icon" }),
+                example
+              ),
             c
               .panel(h.div)
               ?.children(
                 h.pre.class("import-hint-sample").children(CSV_EXAMPLE)
               )
           ),
-      })
+    })
   );
 }
 
@@ -159,24 +159,34 @@ function picking(
   model: State,
   initialFocus: InitialFocus
 ) {
-  return h.div.class("settings-dialog-body").children(
-    h.div.class("row-apart").children(
+  return h.div.class("import-pick").children(
+    h.div.class("import-source").children(
       h.span.class("settings-field-label").children(stage.source.label),
       SourcePicker.component(h, {
         props: stage.source,
         onEmit: ({ value }) => Message.Source({ value }),
       })
     ),
-    sourceHint(h, stage, model.example),
     dropZone(h)
       .class("import-drop", model.dragging && "import-drop-over")
       .children(
-        initialFocus(button(h).on("click", Message.Choose())).children(
-          Icon(h, Upload),
-          p.choose
-        ),
-        h.span.class("import-drop-hint").children(stage.orDrop)
-      )
+        h.span
+          .attr("aria-hidden", "true")
+          .class("import-drop-icon")
+          .children(Icon(h, Upload, { class: "icon-md" })),
+        h.p
+          .class("import-drop-title")
+          .children(
+            initialFocus(h.button.attr("type", "button"))
+              .class("import-choose")
+              .on("click", Message.Choose())
+              .children(p.choose),
+            " ",
+            h.span.class("import-drop-or").children(stage.orDrop)
+          ),
+        h.p.class("settings-detail import-drop-hint").children(stage.hint)
+      ),
+    csvExample(h, stage, model.example)
   );
 }
 
