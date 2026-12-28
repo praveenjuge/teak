@@ -1,6 +1,6 @@
 /**
  * Reading the repository's own config files as data: YAML (workflows,
- * skill frontmatter), JSONC (bun.lock, tsconfig, turbo.json, Wrangler),
+ * skill frontmatter), JSONC (bun.lock, tsconfig, Wrangler),
  * TOML (bunfig), each through Bun's own parsers and, given a Schema, decoded
  * to a checked shape. A file that doesn't parse or decode fails with
  * `ConfigFileInvalid`, naming the file.

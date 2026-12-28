@@ -72,7 +72,7 @@ bun run build            # Production build (all)
 
 bun run types            # Type errors in every workspace, in seconds (bun check)
 bun run lint && bun run typecheck # typecheck adds Effect's diagnostics, as CI does
-bun run test             # Every workspace's tests and repo checks (turbo)
+bun run test             # Every workspace's tests and repo checks
 bun run check:backend    # Types, lint and the backend tests your change reaches
 bun run verify           # typecheck + lint + test for what this branch changed
 bun run --cwd e2e e2e # The end-to-end suite, on its own local stack
@@ -83,7 +83,6 @@ bun run generate         # Write generated files: git-ignored Worker types and e
 
 bun run pre-commit       # The commit hook: lockfile, lint and format on staged files, staged workspaces' checks
 bun run publish:raycast  # Publish to Raycast store
-bun run clean            # Clear Turborepo caches
 ```
 
 ## Commit hook and CI
@@ -94,10 +93,14 @@ Git skips the commit hook for a merge or a rebase, so the push hook (`bun run pr
 
 `bun run check:backend` (`scripts/repo/check-backend.ts`) is the quick check while you change `apps/backend` or a package it uses. It compares with `origin/main`, including files you haven't committed, and runs types, lint and format on the changed files, and the backend tests whose imports reach them, all at once. It prints one line per check and the output of what failed. It leaves out `src/rendering.test.ts`, which starts a browser, unless you changed rendering, and runs every test when you change a file that no import reaches, such as `wrangler.jsonc`.
 
-Two checks run in the hook only when their own inputs change, because Turbo replays a cached pass otherwise:
+Two checks run in the hook only when a file of theirs is staged:
 
 - The docs typecheck (it regenerates the OpenAPI and skills pages, then runs `blume check` and `blume validate`, about 20 seconds) runs only when `apps/docs` changed. A change to `packages/shared` or the SDK that breaks the docs' pages shows in CI's Unit Tests and docs-site jobs.
-- The `scripts/` tests are two Turbo tasks. `test` runs the scripts' own tests and lists in `scripts/turbo.json` the files outside `scripts/` they read; a test that starts reading another file adds it there (`scripts/repo/turbo-affected.test.ts` checks the imports). `test:repo` runs the repo-wide checks in `scripts/repo/` (committed generated copies, parity, guide paths) with the whole repo as input.
+- The `scripts/` tests are two tasks. `test` runs the scripts' own tests, only when `scripts/` is staged. `test:repo` runs the repo-wide checks in `scripts/repo/` (committed generated copies, parity, guide paths) on every commit.
+
+The root `typecheck`, `lint`, `test` and `build` scripts run the workspaces' scripts of the same name through `scripts/repo/run-tasks.ts`: it writes the git-ignored generated files, then runs as many tasks at once as the machine has cores and prints the output of what failed. Nothing is cached, so `bun run verify` stays quick by leaving out what the branch can't have broken. `scripts/repo/affected.ts` compares with where the branch left `origin/main`, uncommitted files included, and picks the workspaces that hold a changed file, depend on one that does, or read a changed file elsewhere. That last list is `READS` in the same file; when a workspace starts reading another's files, `scripts/repo/affected.test.ts` fails until it is added. A changed root file such as `package.json` or `bun.lock` picks every workspace.
+
+While you edit, `bun test --changed=origin/main` in a workspace, with the flags of its `test` script, runs only the test files whose imports reach a changed file.
 
 `bun run types` runs `bun check` (`scripts/repo/check-types.ts`) on every project the `typecheck` scripts name. It finds the errors tsc does, but ignores tsconfig plugins, so the workspaces' `typecheck` scripts, which CI and `bun run verify` run, use `effect-tsgo tsc` for TypeScript 7 with Effect diagnostics. Raycast uses plain TypeScript 6 because it also builds outside the monorepo. Tools that import the TypeScript JavaScript API, including the SDK declaration build and Blume, use the catalog's `typescript` alias for `@typescript/typescript6`.
 
@@ -108,7 +111,7 @@ On every pull request and push to `main`:
 - **`Unit Tests`** (`.github/workflows/unit-tests.yml`) runs lint and format, the env audit, the generated Worker types, and typecheck and unit tests in every workspace; production builds of every workspace except the docs; and the Firefox extension build with `web-ext lint`, in the same job. The `apple`, `android`, `renderer` and `docs-site` jobs run only when their own paths change (the `changes` job lists them). Otherwise they report skipped, which a required check counts as passing. The `android` job lints and tests a debug build; the shrunk (R8) release build runs once a day in **`Daily`** (`.github/workflows/daily.yml`) and in every release. Its unit tests run offline: Gradle fetches the Android systems Robolectric needs first (`robolectricAndroid` in `apps/android/build.gradle.kts`), so a test that names a new `@Config(sdk)` fails until its version is added to `gradle/libs.versions.toml`.
 - **`E2E`** runs the end-to-end suites ([CI jobs](/docs/testing#end-to-end-suite)).
 
-`.github/actions/setup-bun` installs the pinned Bun and, with `install: "true"`, the dependencies from Bun's download cache, keyed on `bun.lock`. `.github/actions/e2e-suite` caches Playwright's browsers the same way. Typecheck, tests and builds restore Turbo's cache, so a workspace whose inputs haven't changed replays its last pass, as it does locally. A new push to a pull request cancels its older run. On `main` the running check finishes and only the newest push waits, so its path filters compare it with the last commit whose run of that workflow passed (`scripts/ci/last-passing-commit.ts`).
+`.github/actions/setup-bun` installs the pinned Bun and, with `install: "true"`, the dependencies from Bun's download cache, keyed on `bun.lock`. `.github/actions/e2e-suite` caches Playwright's browsers the same way. A new push to a pull request cancels its older run. On `main` the running check finishes and only the newest push waits, so its path filters compare it with the last commit whose run of that workflow passed (`scripts/ci/last-passing-commit.ts`).
 
 ## Dependencies
 
@@ -172,7 +175,7 @@ iOS simulators, device builds, the Mac app and Xcode need macOS; the Android app
 
 `.agents/setup` prepares a fresh Linux VM: the pinned Node and Bun, packages and the end-to-end suite's browsers.
 
-- **Claude Code on the web:** set the setup script to `bash .agents/setup` (cached). The SessionStart hook in `.claude/settings.json` finishes each session: it runs `.agents/setup` on an unready VM, reinstalls when `bun.lock` moved, warms the Turbo cache once per VM, and prints `bun run dev --status`.
+- **Claude Code on the web:** set the setup script to `bash .agents/setup` (cached). The SessionStart hook in `.claude/settings.json` finishes each session: it runs `.agents/setup` on an unready VM, reinstalls when `bun.lock` moved, and prints `bun run dev --status`.
 - **Codex cloud:** set the setup script to `bash .agents/setup`.
 - **Amp:** runs `.agents/setup` as the orb setup script and `.agents/resume` on resume. In an orb, setup also starts Docker with its buildx plugin (which the Containers' builds need) and installs JDK 21, the Android SDK and Gradle, for Android lint and JUnit/Robolectric tests (no emulator). The full end-to-end suite runs out of memory on an 8 GB orb; use a larger orb or one directory at a time.
 
@@ -189,10 +192,8 @@ What runs in a Claude Code on the web session (and similar Linux VMs). Last veri
 **Environment settings**
 
 - **Secrets:** none. Exported variables win ([Where values come from](#where-values-come-from)); the hook warns when `WORKOS_*` or `VITE_PUBLIC_*` are exported, so prefix commands with `env -u NAME`.
-- **Setup script:** `bash .agents/setup` takes about 90 seconds. The hook's `.agents/setup --session` (about 15 seconds) reinstalls when `bun.lock` moved past `node_modules/.teak-install` and logs to `.agents/.state/session-setup.log`; `.agents/setup --warm` logs to `.turbo/teak-warm.log`.
+- **Setup script:** `bash .agents/setup` takes about 90 seconds. The hook's `.agents/setup --session` (about 15 seconds) reinstalls when `bun.lock` moved past `node_modules/.teak-install` and logs to `.agents/.state/session-setup.log`.
 - **Network:** "Full", or "Custom" with the default list plus `*.posthog.com`, `nodejs.org`, GitHub release downloads, Playwright's download hosts, `dl-cdn.alpinelinux.org` (Container builds), `fonts.gstatic.com` (docs), `www.raycast.com` (`ray lint`) and `docs.mcp.cloudflare.com`. The proxy names a refused host.
-- **Turbo remote cache (optional):** add `TURBO_TOKEN` and `TURBO_TEAM` to the environment's variables.
-- **`NODE_OPTIONS`:** nothing to set; the hook adds `--use-openssl-ca` so Node tasks under Turbo trust the proxy.
 
 **Driving the app.** The app is on the VM's `localhost` with no port forwarding: drive it with headless Chromium through the `e2e` MCP server (`config: "e2e/e2e.config.ts"`) and send screenshots. That config attaches over CDP to the image's Chromium while the dev stack runs (`e2e/src/config/cloud-chromium.ts`); the hook links the pinned browsers into `/opt/pw-browsers`. For the composer's on-the-fly input or Settings' hidden import input, which e2e's `upload` can't reach, read the port from `/tmp/teak-cloud-chromium-*/DevToolsActivePort`, `chromium.connectOverCDP` with the repo's `playwright-core`, and use `page.on("filechooser")` with `setFiles`, or `setInputFiles` on `input[type=file][accept=".csv"]`. Audio needs `--use-fake-ui-for-media-stream --use-fake-device-for-media-stream`; check video with WebM, since MP4 doesn't play.
 

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { Result } from "effect";
 import { DEV_TARGETS, parseDevArgs, statusReport } from "./dev.ts";
@@ -52,52 +52,13 @@ describe("parseDevArgs", () => {
   });
 });
 
-describe("dev target filters", () => {
-  const manifests = new Map<string, string>();
-  for (const dir of ["apps", "packages"]) {
-    for (const entry of readdirSync(join(ROOT, dir), {
-      withFileTypes: true,
-    })) {
-      if (!entry.isDirectory()) {
-        continue;
-      }
-      const manifest = join(ROOT, dir, entry.name, "package.json");
-      if (!existsSync(manifest)) {
-        continue;
-      }
-      const pkg = JSON.parse(readFileSync(manifest, "utf-8")) as {
-        name?: string;
-      };
-      if (pkg.name) {
-        manifests.set(pkg.name, manifest);
-      }
-    }
-  }
-
-  const manifestFor = (filter: string): string => {
-    if (filter.startsWith(".")) {
-      return join(ROOT, filter, "package.json");
-    }
-    const manifest = manifests.get(filter);
-    if (!manifest) {
-      throw new Error(`No workspace found for dev filter "${filter}"`);
-    }
-    return manifest;
-  };
-
-  test("every dev target filter has a dev script", () => {
-    for (const [target, filters] of Object.entries(DEV_TARGETS)) {
-      for (const filter of filters) {
-        const manifest = manifestFor(filter);
-        expect(existsSync(manifest)).toBe(true);
-        const pkg = JSON.parse(readFileSync(manifest, "utf-8")) as {
-          scripts?: Record<string, string>;
-        };
-        expect(
-          pkg.scripts?.dev,
-          `${target} filter ${filter} must have a dev script`
-        ).toBeDefined();
-      }
+describe("dev target folders", () => {
+  test("every dev target has a dev script", () => {
+    for (const [target, dir] of Object.entries(DEV_TARGETS)) {
+      const pkg = JSON.parse(
+        readFileSync(join(ROOT, dir, "package.json"), "utf-8")
+      ) as { scripts?: Record<string, string> };
+      expect(pkg.scripts?.dev, `${target} needs a dev script`).toBeDefined();
     }
   });
 });

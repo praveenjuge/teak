@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { Console, Effect, FileSystem, Schema } from "effect";
 import { runCommand } from "../dev/proc.ts";
 import { runScript, ScriptFailure } from "../lib/runtime.ts";
+import { generate } from "./run-tasks.ts";
 import { workspaceDirectories } from "./workspaces.ts";
 
 const ROOT = join(import.meta.dir, "../..");
@@ -50,6 +51,7 @@ const check = Effect.fnUntraced(function* (project: string) {
 });
 
 const main = Effect.fn("checkTypes")(function* () {
+  yield* generate();
   // Bun already uses every core for one project.
   const passed = yield* Effect.forEach(yield* projects, check);
   const failed = passed.filter((ok) => !ok).length;

@@ -4,9 +4,9 @@
  * groups are committed and checked by generated-copies.test.ts: Raycast's
  * done verbs and card link reader (Raycast ships outside the monorepo and
  * pins a published teak-sdk) and the self-host Wrangler config self-hosters
- * deploy. The rest are git-ignored and written by each workspace's
- * `generate` Turbo task, which typecheck, lint and test run first, and by
- * `bun install`: the extension's theme tokens and manifest strings.
+ * deploy. The rest are git-ignored, written by `bun install` and before
+ * every typecheck, test and build (run-tasks.ts): the extension's theme tokens
+ * and manifest strings.
  *
  *   bun run generate                  # write every group
  *   bun run generate -- --check       # list stale committed copies, exit 1 if any

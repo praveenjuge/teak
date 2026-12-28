@@ -11,6 +11,7 @@ import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { runCommand } from "../dev/proc.ts";
 import { runScript, ScriptFailure } from "../lib/runtime.ts";
 import { GitFailed } from "./check-lockfile.ts";
+import { runTasks } from "./run-tasks.ts";
 import { workspaceDirectories } from "./workspaces.ts";
 
 const ROOT = join(import.meta.dir, "../..");
@@ -67,9 +68,6 @@ const run = Effect.fnUntraced(function* (file: string, args: string[]) {
   }
 });
 
-const turbo = (args: string[]) =>
-  run("sh", [join(ROOT, "scripts/repo/turbo-affected.sh"), ...args]);
-
 const main = Effect.fn("preCommitChecks")(function* () {
   const workspaces = stagedWorkspaces(
     yield* stagedPaths,
@@ -78,19 +76,15 @@ const main = Effect.fn("preCommitChecks")(function* () {
   if (workspaces.length > 0) {
     yield* Console.log(`Checking staged workspaces: ${workspaces.join(", ")}`);
     yield* run(process.execPath, ["run", "types"]);
-    yield* turbo([
-      "run",
-      "lint",
-      ...workspaces.map((dir) => `--filter=./${dir}`),
-    ]);
+    yield* runTasks(["lint"], workspaces);
     if (workspaces.includes("apps/docs")) {
-      yield* turbo(["run", "typecheck", "--filter=./apps/docs"]);
+      yield* runTasks(["typecheck"], ["apps/docs"]);
     }
   }
-  const tasks = workspaces.includes("scripts")
-    ? ["test", "test:repo"]
-    : ["test:repo"];
-  yield* turbo(["run", ...tasks, "--filter=@teak/scripts"]);
+  yield* runTasks(
+    workspaces.includes("scripts") ? ["test", "test:repo"] : ["test:repo"],
+    ["scripts"]
+  );
 });
 
 if (import.meta.main) {

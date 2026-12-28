@@ -19,21 +19,21 @@ import { resolveWorktree, type WorktreePorts } from "./worktree-env.ts";
  * `bun run dev`. scripts/lib/launch.ts installs the packages first when
  * they're missing, then runs this: the local stack
  * (scripts/dev/local-stack/run.ts) in the foreground or the background, and
- * the other surfaces against it under turbo.
+ * the other surfaces against it.
  */
 
 const ROOT = join(import.meta.dir, "../..");
 const LOCAL_STACK = join(ROOT, "scripts/dev/local-stack/run.ts");
 
 /**
- * The surfaces `bun run dev <target>` runs beside the local stack, by turbo
- * filter. The web app is the stack's own (`web`, the default).
+ * The surfaces `bun run dev <target>` runs beside the local stack, by
+ * workspace folder. The web app is the stack's own (`web`, the default).
  */
-export const DEV_TARGETS: Record<string, string[]> = {
-  docs: ["@teak/docs"],
-  extension: ["@teak/extension"],
-  cli: ["teak-cli"],
-  raycast: ["./apps/raycast"],
+export const DEV_TARGETS: Record<string, string> = {
+  docs: "apps/docs",
+  extension: "apps/extension",
+  cli: "apps/cli",
+  raycast: "apps/raycast",
 };
 
 export const CORE_TARGETS = new Set(["core:local"]);
@@ -145,29 +145,27 @@ export const usesWebStack = (args: DevArgs): boolean =>
 export const needsStack = (args: DevArgs): boolean =>
   args.all || Boolean(DEV_TARGETS[args.target]);
 
+/**
+ * One surface runs in this terminal, so its own keys work. `--all` runs them
+ * side by side, each line under its name; one that stops leaves the others up.
+ */
 export const buildDevCommand = (
   target: string,
-  opts?: { all?: boolean; headless?: boolean }
+  opts?: { all?: boolean }
 ): string[] => {
-  // Dev tasks are persistent but never interactive (no stdin), so stream
-  // mode runs the same servers headlessly for agents and CI. Turbo's `auto`
-  // log order groups output on GitHub Actions, which holds persistent task
-  // logs until exit, so headless output pins `stream`.
-  const ui = opts?.headless
-    ? ["--ui=stream", "--log-order=stream"]
-    : ["--ui=tui"];
   if (target === "core:local") {
     return ["bun", "run", "--filter", "@teak/backend", "dev:local"];
   }
-  const filters = opts?.all
-    ? Object.values(DEV_TARGETS).flat()
-    : (DEV_TARGETS[target] ?? []);
+  if (!opts?.all) {
+    return ["bun", "run", "--cwd", DEV_TARGETS[target] ?? ".", "dev"];
+  }
   return [
-    "turbo",
-    "watch",
+    "bun",
+    "run",
+    "--parallel",
+    "--no-exit-on-error",
+    ...Object.values(DEV_TARGETS).flatMap((dir) => ["--filter", `./${dir}`]),
     "dev",
-    ...ui,
-    ...filters.flatMap((filter) => ["--filter", filter]),
   ];
 };
 
@@ -396,11 +394,8 @@ const describeCheck = (args: DevArgs): string => {
   if (usesWebStack(args)) {
     return `Would run the web app on a local backend and WorkOS emulator, with a seeded account${args.detach ? ", in the background" : ""}`;
   }
-  const command = buildDevCommand(args.target, {
-    all: args.all,
-    headless: args.headless,
-  });
-  return `Would ${needsStack(args) ? "start the local stack in the background if it isn't running, then " : ""}run${args.headless ? " (headless, TURBO_UI=false)" : ""}: ${command.join(" ")}`;
+  const command = buildDevCommand(args.target, { all: args.all });
+  return `Would ${needsStack(args) ? "start the local stack in the background if it isn't running, then " : ""}run${args.headless ? " (headless)" : ""}: ${command.join(" ")}`;
 };
 
 const runStackInForeground = Effect.fn("runStackInForeground")(function* () {
@@ -413,7 +408,7 @@ const runStackInForeground = Effect.fn("runStackInForeground")(function* () {
   return yield* localStack({ dev: true });
 });
 
-// The surfaces `bun run dev <target>` and `--all` run, under turbo, against
+// The surfaces `bun run dev <target>` and `--all` run, against
 // the local stack: each finds its API through the override it already reads.
 const surfaceEnv = Effect.fn("surfaceEnv")(function* () {
   const ports = yield* resolveWorktree(ROOT);
@@ -440,20 +435,16 @@ const runSurfaces = Effect.fn("runSurfaces")(function* (args: DevArgs) {
       "dev --headless: streaming output, no interactive input."
     );
   }
-  const [command = "turbo", ...commandArgs] = buildDevCommand(args.target, {
+  const [command = "bun", ...commandArgs] = buildDevCommand(args.target, {
     all: args.all,
-    headless: args.headless,
   });
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
-  // In this process group, so the terminal's Ctrl-C reaches turbo too.
+  // In this process group, so the terminal's Ctrl-C reaches them too.
   const surfaces = yield* spawner.spawn(
     ChildProcess.make(command, commandArgs, {
       cwd: ROOT,
       detached: false,
-      env: {
-        ...(yield* surfaceEnv()),
-        ...(args.headless ? { TURBO_UI: "false" } : {}),
-      },
+      env: yield* surfaceEnv(),
       extendEnv: true,
       stdin: args.headless ? "ignore" : "inherit",
       stdout: "inherit",

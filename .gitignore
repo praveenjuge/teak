@@ -41,6 +41,7 @@ apps/web/dist/
 
 .vercel
 
+# Left in checkouts older than the move off Turbo.
 .turbo
 .tmp/
 

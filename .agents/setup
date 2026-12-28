@@ -15,9 +15,7 @@
 #   Android SDK and Gradle for the Android app's JUnit/Robolectric tests.
 #
 # `--session` runs only the steps that depend on the checkout (dependencies),
-# for a VM whose toolchain and browsers are already in place. `--warm` fills
-# the Turbo cache with a full typecheck, once per VM; the SessionStart hook
-# runs it in the background.
+# for a VM whose toolchain and browsers are already in place.
 #
 # Start the stack afterwards with `bun run dev --detach`.
 set -euo pipefail
@@ -370,33 +368,12 @@ link_image_browsers() {
   done
 }
 
-turbo_warm_marker=.turbo/teak-warm
-
-warm_turbo_cache() {
-  mkdir -p .turbo
-  exec 9>.turbo/teak-warm.lock
-  if ! flock -n 9; then
-    printf 'Another warm-up is already running.\n'
-    return
-  fi
-  [[ -f "$turbo_warm_marker" ]] && return
-  local started=$SECONDS
-  TURBO_UI=false bun x turbo run typecheck --output-logs=errors-only || true
-  date -u +%FT%TZ >"$turbo_warm_marker"
-  printf 'Warmed the Turbo cache in %ss.\n' "$((SECONDS - started))"
-}
-
 session_only=false
 case "${1:-}" in
   "") ;;
   --session) session_only=true ;;
-  --warm)
-    export PATH="$HOME/.local/bin:$PATH"
-    warm_turbo_cache
-    exit 0
-    ;;
   *)
-    printf 'Usage: .agents/setup [--session | --warm]\n' >&2
+    printf 'Usage: .agents/setup [--session]\n' >&2
     exit 2
     ;;
 esac

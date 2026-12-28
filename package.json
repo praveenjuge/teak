@@ -9,18 +9,17 @@
     "scripts"
   ],
   "scripts": {
-    "build": "turbo run build",
-    "build:cli": "turbo run build --filter=teak-cli",
+    "build": "bun --no-env-file run scripts/repo/run-tasks.ts build",
+    "build:cli": "bun run --cwd apps/cli build",
     "check": "bun lint --no-script && bun fmt --no-script --check",
     "check:backend": "bun --no-env-file run scripts/repo/check-backend.ts",
-    "clean": "test ! -d .turbo/daemon || turbo daemon clean && rm -rf node_modules/.cache && find . \\( -name node_modules -o -name .git \\) -prune -o -name .turbo -type d -prune -exec rm -rf {} +",
     "dev": "bun --no-env-file run scripts/lib/launch.ts dev/dev.ts",
     "doctor": "bun --no-env-file run scripts/lib/launch.ts --no-install setup/doctor.ts",
     "effect-gate": "bun --no-env-file run scripts/ci/effect-gate.ts",
     "fix": "bun lint --no-script --fix && bun fmt --no-script",
-    "generate": "turbo run generate",
+    "generate": "bun run --filter '*' generate",
     "postinstall": "bun --no-env-file run scripts/repo/prune-stale-packages.ts && bun --no-env-file run scripts/repo/postinstall-generate.ts",
-    "lint": "turbo run lint",
+    "lint": "bun --no-env-file run scripts/repo/run-tasks.ts lint",
     "new:operation": "bun --no-env-file run scripts/repo/new-operation.ts",
     "plugin:openai": "bun --no-env-file run scripts/repo/openai-plugin.ts",
     "pre-commit": "bun --no-env-file run scripts/repo/check-lockfile.ts && bun lint --no-script --staged && bun fmt --no-script --check --staged && bun --no-env-file run scripts/repo/pre-commit-checks.ts",
@@ -34,10 +33,10 @@
     "setup": "bun --no-env-file run scripts/lib/launch.ts setup/setup.ts",
     "size-budget": "bun --no-env-file run scripts/ci/size-budget.ts",
     "smoke:web": "bun --no-env-file run scripts/dev/smoke-web-session.ts",
-    "test": "turbo run test test:repo",
-    "typecheck": "turbo run typecheck",
-    "types": "turbo run generate --output-logs=errors-only && bun --no-env-file run scripts/repo/check-types.ts",
-    "verify": "turbo run typecheck lint test test:repo --affected",
+    "test": "bun --no-env-file run scripts/repo/run-tasks.ts test test:repo",
+    "typecheck": "bun --no-env-file run scripts/repo/run-tasks.ts typecheck",
+    "types": "bun --no-env-file run scripts/repo/check-types.ts",
+    "verify": "bun --no-env-file run scripts/repo/run-tasks.ts --affected typecheck lint test test:repo",
     "waf": "bun --no-env-file run scripts/cloudflare/cloudflare-waf.ts"
   },
   "overrides": {
@@ -54,8 +53,7 @@
   },
   "devDependencies": {
     "@effect/tsgo": "0.76.2",
-    "effect": "catalog:",
-    "turbo": "^2.11.14"
+    "effect": "catalog:"
   },
   "packageManager": "bun@1.5.0",
   "engines": {

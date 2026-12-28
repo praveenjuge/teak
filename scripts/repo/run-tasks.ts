@@ -4,7 +4,7 @@
  *
  *   bun scripts/repo/run-tasks.ts [--affected] <task>...
  *
- * The git-ignored generated files are written first, because typecheck, tests
+ * The git-ignored generated files are written first, because type checks, tests
  * and builds read them. Then as many tasks run at once as there are cores, all
  * of them even after one fails, each printing one line, and the output of what
  * failed. `--affected` keeps to the workspaces this branch's changes reach
@@ -101,10 +101,23 @@ const runJob = Effect.fnUntraced(function* ({ dir, name, task }: Job) {
   return ok ? [] : [`${name} ${task}`];
 });
 
+/**
+ * Whose `generate` writes committed files. A check that rewrote those would
+ * hide a stale one from the test that looks for it.
+ */
+const WRITES_COMMITTED = ["@teak/api", "@teak/scripts"];
+
 /** Writes the git-ignored files that the other tasks read. */
 export const generate = Effect.fn("generate")(function* () {
   const { exitCode, stderr, stdout } = yield* runCommand(
-    [process.execPath, "run", "--filter", "*", "generate"],
+    [
+      process.execPath,
+      "run",
+      ...["*", ...WRITES_COMMITTED.map((name) => `!${name}`)].flatMap(
+        (filter) => ["--filter", filter]
+      ),
+      "generate",
+    ],
     { cwd: ROOT, timeoutMs: 120_000 }
   );
   if (exitCode !== 0) {
@@ -119,10 +132,6 @@ export const runTasks = Effect.fn("runTasks")(function* (
   only?: readonly string[]
 ) {
   const jobs = planJobs(tasks, yield* readWorkspaces(ROOT), only);
-  if (jobs.length === 0) {
-    return;
-  }
-  yield* generate();
   const failed = (yield* Effect.forEach(jobs, runJob, {
     concurrency: availableParallelism(),
   })).flat();
@@ -150,6 +159,7 @@ const main = Effect.fn("main")(function* (argv: string[]) {
     });
   }
   if (flags.length === 0) {
+    yield* generate();
     return yield* runTasks(tasks);
   }
   const { base, files } = yield* changedFiles(ROOT);
@@ -157,6 +167,7 @@ const main = Effect.fn("main")(function* (argv: string[]) {
   yield* Console.log(
     `${files.length} files changed since ${base.slice(0, 9)}, reaching ${only.length} of ${workspaces.length} workspaces${only.length > 0 ? `: ${only.join(", ")}` : ""}`
   );
+  yield* generate();
   return yield* runTasks(tasks, only);
 });
 
