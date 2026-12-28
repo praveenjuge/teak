@@ -56,7 +56,11 @@ const makeWorker = () => {
   };
   let pageOf: (path: string) => Response = () => new Response(html("one"));
   let clock = 1_000_000;
+  let online = true;
   const network = (input: Request | string) => {
+    if (!online) {
+      return Promise.reject(new TypeError("Failed to fetch"));
+    }
     const { pathname } = new URL(href(input));
     return Promise.resolve(
       pathname.startsWith("/app/assets/")
@@ -107,6 +111,9 @@ const makeWorker = () => {
   return {
     pass: (millis: number) => {
       clock += millis;
+    },
+    cutNetwork: () => {
+      online = false;
     },
     stores,
     post: (data: object) => send("message", { data }),
@@ -161,6 +168,21 @@ it.live("asks the server for a reload, an old page and a missing file", () =>
     worker.serve(() => new Response(html("four")));
     worker.stores.get("teak-app-assets-v1")?.clear();
     expect((yield* worker.visit()).text).toContain("four");
+  })
+);
+
+it.live("keeps opening the page with no network, reloads too", () =>
+  Effect.gen(function* () {
+    const worker = makeWorker();
+    yield* worker.visit();
+    worker.cutNetwork();
+    expect((yield* worker.visit()).text).toContain("one");
+    expect(
+      (yield* worker.visit("/app/", { cache: "no-cache" })).text
+    ).toContain("one");
+    expect((yield* worker.visit()).text).toContain("one");
+    // The files it needs come from the browser as well.
+    expect((yield* worker.visit(JS, { mode: "no-cors" })).text).toBe("code");
   })
 );
 
