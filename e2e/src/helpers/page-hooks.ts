@@ -100,3 +100,32 @@ export const blockAndRecordRequests = (browser: Browser, pattern: RegExp) =>
     );
     return urls;
   });
+
+/**
+ * What the app copies: a headless browser refuses the real clipboard. Takes
+ * effect from the next navigation on.
+ */
+export const recordCopies = (browser: Browser) =>
+  Effect.gen(function* () {
+    yield* Effect.promise(() =>
+      browser.addInitScript(() => {
+        const copied: string[] = [];
+        Object.assign(globalThis, { __teakCopied: copied });
+        Object.defineProperty(navigator, "clipboard", {
+          value: {
+            writeText: (text: string) => {
+              copied.push(text);
+              // eslint-disable-next-line teak/no-promise-code -- Serialized into the browser page without access to the Effect runtime.
+              return Promise.resolve();
+            },
+          },
+        });
+      })
+    );
+    const copies = Effect.promise(() =>
+      browser.evaluate(
+        () => (globalThis as unknown as { __teakCopied: string[] }).__teakCopied
+      )
+    );
+    return { copies };
+  });

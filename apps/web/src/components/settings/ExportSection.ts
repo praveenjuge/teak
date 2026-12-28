@@ -29,7 +29,7 @@ import "@/lib/settingsEnglish";
  * "Cancel export" takes "Start export"'s place, so the second click of a
  * double-click would cancel the export it just started.
  */
-export const CANCEL_AFTER_START_GUARD_MS = 1000;
+const CANCEL_AFTER_START_GUARD_MS = 1000;
 
 export const LatestExport = shareQuery(
   "LatestExport",

@@ -30,6 +30,7 @@ test("a theme picked in Appearance stays after a reload and on every page", ({
       yield* Effect.promise(() =>
         expect(dark).toHaveAttribute("aria-pressed", "true")
       );
+      yield* Effect.promise(() => expect(dark).toBeFocused());
       yield* Effect.promise(() =>
         expect
           .poll(() => documentTheme(browser))

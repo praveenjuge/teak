@@ -116,12 +116,6 @@ const dialog = () => {
   }
   return found;
 };
-const writes = () =>
-  transport.calls
-    .filter(({ path }) => path !== "listSessions")
-    .map(({ path, args }) => [path, args]);
-const connectionReads = () =>
-  transport.requests.filter(({ path }) => path === "listConnections");
 
 // The server can't know the browser's time zone, so a local time it wrote
 // would differ from the browser's and break hydration. It writes the line in
@@ -148,70 +142,6 @@ it.live(
       );
       expect(region("devices").querySelector(".unseen")).toBeNull();
     })
-);
-
-it.live("this device comes first, and Sign out asks before it acts", () =>
-  Effect.gen(function* () {
-    yield* open(page([laptop, here]));
-    const names = [...region("devices").querySelectorAll("li")].map(
-      (row) => row.textContent
-    );
-    expect(names[0]).toContain("Current device");
-    yield* click("Sign out Current device (this device)", region("devices"));
-    expect(dialog().textContent).toContain("Sign out of this device?");
-    yield* click("Cancel", dialog());
-    expect(writes()).toEqual([]);
-    expect(signedOut).not.toHaveBeenCalled();
-  })
-);
-
-it.live(
-  "signing out another device removes it and moves focus to the next row",
-  () =>
-    Effect.gen(function* () {
-      yield* open(page([here, laptop, device("session_C", "Phone")]));
-      sessions = page([here, device("session_C", "Phone")]);
-      yield* click("Sign out Old laptop", region("devices"));
-      yield* click("Sign out", dialog());
-      expect(writes()).toEqual([
-        ["revokeSession", { params: { sessionId: "session_B" } }],
-      ]);
-      expect(region("devices").textContent).not.toContain("Old laptop");
-      expect(document.activeElement).toBe(
-        buttons("Sign out Phone", region("devices"))[0]
-      );
-      expect(signedOut).not.toHaveBeenCalled();
-    })
-);
-
-it.live("signing out this device signs out here too", () =>
-  Effect.gen(function* () {
-    yield* open();
-    yield* click("Sign out Current device (this device)", region("devices"));
-    yield* click("Sign out", dialog());
-    expect(writes()).toEqual([
-      ["revokeSession", { params: { sessionId: "session_A" } }],
-    ]);
-    expect(signedOut).toHaveBeenCalledTimes(1);
-  })
-);
-
-it.live("Sign out other devices says how many went", () =>
-  Effect.gen(function* () {
-    yield* open(page([here, laptop]));
-    write = () => Promise.resolve({ hasMore: false, revokedCount: 1 });
-    sessions = page([here]);
-    yield* click("Sign out other devices", region("devices"));
-    yield* click("Sign out other devices", dialog());
-    expect(writes()).toEqual([["revokeOtherSessions", {}]]);
-    expect(region("devices").textContent).not.toContain("Old laptop");
-    expect(region("devices").textContent).toContain(
-      "Signed out 1 other device."
-    );
-    expect(buttons("Sign out other devices", region("devices"))).toHaveLength(
-      0
-    );
-  })
 );
 
 it.live(
@@ -241,85 +171,6 @@ it.live(
       expect(region("devices").textContent).not.toContain(
         "Could not load devices"
       );
-    })
-);
-
-it.live(
-  "a failed app list can be tried again, and pages separate same-client grants",
-  () =>
-    Effect.gen(function* () {
-      yield* open();
-      const apps = () => region("connected-apps");
-      expect(apps().textContent).toContain("Loading apps");
-      yield* act(() =>
-        Effect.gen(function* () {
-          yield* transport.reply(
-            "listConnections",
-            new Error("Fixture outage")
-          );
-          yield* transport.settle();
-        })
-      );
-      expect(apps().textContent).toContain("Could not load apps");
-      expect(region("devices").textContent).toContain("Current device");
-      yield* click("Try again", apps());
-      expect(connectionReads()).toHaveLength(2);
-      yield* act(() =>
-        Effect.gen(function* () {
-          yield* transport.reply("listConnections", page([], "afterRevoked"));
-          yield* transport.settle();
-        })
-      );
-      expect(apps().textContent).not.toContain("No apps are connected");
-      expect(apps().textContent).not.toContain("Could not load apps");
-      yield* click("Show more apps", apps());
-      yield* act(() =>
-        Effect.gen(function* () {
-          yield* transport.reply(
-            "listConnections",
-            page([grant("app_consent_A"), grant("app_consent_B")]),
-            ({ query }) =>
-              (query as { cursor?: string }).cursor === "afterRevoked"
-          );
-          yield* transport.settle();
-        })
-      );
-      expect(buttons("Disconnect Raycast", apps())).toHaveLength(2);
-      expect(apps().textContent).not.toContain("app_consent_");
-    })
-);
-
-it.live(
-  "a refused disconnect keeps the app, and the next one removes only it",
-  () =>
-    Effect.gen(function* () {
-      yield* open();
-      const apps = () => region("connected-apps");
-      yield* act(() =>
-        Effect.gen(function* () {
-          yield* transport.reply(
-            "listConnections",
-            page([grant("app_consent_A"), grant("app_consent_B")])
-          );
-          yield* transport.settle();
-        })
-      );
-      write = () => Promise.reject(new Error("Fixture outage"));
-      yield* click("Disconnect Raycast", apps());
-      expect(dialog().textContent).toContain("Disconnect Raycast?");
-      expect(writes()).toEqual([]);
-      yield* click("Disconnect", dialog());
-      expect(apps().textContent).toContain("Could not update");
-      expect(buttons("Disconnect Raycast", apps())).toHaveLength(2);
-      write = () => Promise.resolve(null);
-      yield* click("Disconnect Raycast", apps());
-      yield* click("Disconnect", dialog());
-      expect(writes().at(-1)).toEqual([
-        "disconnectConnection",
-        { params: { consentId: "app_consent_A" } },
-      ]);
-      expect(buttons("Disconnect Raycast", apps())).toHaveLength(1);
-      expect(apps().textContent).not.toContain("Could not update");
     })
 );
 

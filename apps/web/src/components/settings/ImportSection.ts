@@ -354,7 +354,7 @@ const stageOf = (
       return Stage.Interrupted({
         title: t("uploadInterrupted"),
         hint: t("resumeHint", {
-          source: t(`sources.${state.job.mode}.title`),
+          source: t(`sources.${state.job.mode}.name`),
         }),
       });
     case "running":

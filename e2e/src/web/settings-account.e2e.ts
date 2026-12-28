@@ -110,6 +110,11 @@ describe("Settings: plan and devices", () => {
         );
         yield* Effect.promise(() =>
           expect(
+            screen.getByText(/^Signed out \d+ other devices?\.$/)
+          ).toBeVisible()
+        );
+        yield* Effect.promise(() =>
+          expect(
             screen.getByRole("button", "Sign out other devices")
           ).toHaveCount(0)
         );

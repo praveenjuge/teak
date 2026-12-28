@@ -14,7 +14,7 @@ import { goTo, locationAtom } from "@/lib/routerAtom";
 import { toast } from "../ui/toast";
 
 const POLL_MS = 2000;
-export const GIVE_UP_MS = 120_000;
+const GIVE_UP_MS = 120_000;
 
 const accountAtom = queryAtom(accountQueries.me());
 const billingAtom = queryAtom(accountQueries.billing());
