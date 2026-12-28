@@ -1,8 +1,12 @@
 import type { Doc } from "@teak/api/appApi/model";
 import type { FilesImageRendition } from "@teak/shared/files/images";
 import { isFileUnreadable } from "@teak/shared/processingStatus";
-import { Effect, Schema } from "effect";
-import { accountWrite, failure, owner } from "../../../backend/account/context";
+import { Effect } from "effect";
+import {
+  type AccountContext,
+  failure,
+  owner,
+} from "../../../backend/account/context";
 import { imageUrl, objectUrl } from "../../../backend/cards/fileUrls";
 import { readOwnCard } from "../../../backend/cards/reads";
 import {
@@ -10,7 +14,7 @@ import {
   loadOwnedCard,
   type ReprocessLimitName,
 } from "../../../backend/cards/updateCard";
-import { DocumentId, type ReadError } from "../../../backend/reads/appApi";
+import type { ReadError } from "../../../backend/reads/appApi";
 import { refuse, type WriteContext } from "../../../backend/writes/context";
 import { queueCardProcessing } from "../../../backend/writes/outbox";
 import { checkLimit, spendLimit } from "../../../backend/writes/rateLimits";
@@ -100,40 +104,36 @@ const cardOwnsMediaKey = (card: CardDoc, key: string): boolean => {
 };
 
 /** `refreshCardMediaUrl`: a fresh signed link to one of a card's objects. */
-export const refreshCardMediaUrl = accountWrite(
-  Schema.Struct({
-    key: Schema.String,
-    cardId: DocumentId,
-    rendition: Schema.Literals(["tiny", "compact", "grid", "detail"]).pipe(
-      Schema.optional
-    ),
-  }),
-  (ctx, args) =>
-    Effect.gen(function* () {
-      yield* owner(ctx);
-      const card = yield* readOwnCard(ctx.read, args.cardId);
-      if (!card) {
-        return yield* Effect.fail(failure("Unauthorized media refresh"));
-      }
-      if (!cardOwnsMediaKey(card, args.key)) {
-        return yield* Effect.fail(
-          failure("File does not belong to the specified card")
-        );
-      }
-      const fileName =
-        card.fileKey === args.key
-          ? (card.fileMetadata?.fileName ?? null)
-          : null;
-      const url = args.rendition
-        ? yield* imageUrl(
-            ctx.env,
-            args.key,
-            args.rendition as FilesImageRendition
-          )
-        : yield* objectUrl(ctx.env, args.key, fileName);
-      if (!url) {
-        return yield* Effect.fail(failure("Media URL unavailable"));
-      }
-      return { url };
-    })
-);
+export const refreshCardMediaUrl = (
+  ctx: AccountContext,
+  args: {
+    cardId: string;
+    key: string;
+    rendition?: "compact" | "detail" | "grid" | "tiny";
+  }
+) =>
+  Effect.gen(function* () {
+    yield* owner(ctx);
+    const card = yield* readOwnCard(ctx.read, args.cardId);
+    if (!card) {
+      return yield* Effect.fail(refuse("NOT_FOUND", "Card not found"));
+    }
+    if (!cardOwnsMediaKey(card, args.key)) {
+      return yield* Effect.fail(
+        refuse("NOT_FOUND", "This card has no such file")
+      );
+    }
+    const fileName =
+      card.fileKey === args.key ? (card.fileMetadata?.fileName ?? null) : null;
+    const url = args.rendition
+      ? yield* imageUrl(
+          ctx.env,
+          args.key,
+          args.rendition as FilesImageRendition
+        )
+      : yield* objectUrl(ctx.env, args.key, fileName);
+    if (!url) {
+      return yield* Effect.fail(failure("Media URL unavailable"));
+    }
+    return { url };
+  });

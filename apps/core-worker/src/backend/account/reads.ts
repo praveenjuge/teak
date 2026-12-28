@@ -10,12 +10,12 @@ import {
 import { OAUTH_SURFACES } from "@teak/shared/oauthSurfaces";
 import { subscriptionStatusOf } from "@teak/shared/polarPlans";
 import { CONNECT_CONSENT_ID, WORKOS_CLIENT_ID } from "@teak/shared/workosIds";
-import { Effect, Schema } from "effect";
+import { Effect } from "effect";
 import { readSetting, settings } from "../../services/config";
 import { asGlobalFailure } from "../../services/globalDatabase";
 import { listApiKeys } from "../global/apiKeys";
 import { workosConsents } from "../global/schema";
-import { appRead, paginationOpts } from "../reads/appApi";
+import type { PageRequest } from "../reads/appApi";
 import type { ReadContext } from "../reads/context";
 import { documentsOfRows } from "../reads/documents";
 import { decodePageCursor, lastPage, nextPage } from "../reads/pagination";
@@ -65,9 +65,9 @@ const CONNECTION_NAMES: Record<string, string> = {
 
 type ConsentPosition = [firstSeenAt: number, creationTime: number, id: string];
 
-const listConnections = Effect.fn("account.listConnections")(function* (
+export const listConnections = Effect.fn("account.listConnections")(function* (
   ctx: ReadContext,
-  { numItems, cursor }: { cursor: string | null; numItems: number }
+  { numItems, cursor }: PageRequest
 ) {
   const { session, teakUserId } = ctx;
   if (!(session && teakUserId)) {
@@ -176,40 +176,26 @@ export const authConfig = (ctx: Pick<ReadContext, "env">) => {
   };
 };
 
-export const listUserApiKeys = appRead(Schema.Struct({}), (ctx) => {
+export const listUserApiKeys = (ctx: ReadContext) => {
   const { teakUserId } = ctx;
   return teakUserId ? listApiKeys(ctx.global, teakUserId) : Effect.succeed([]);
-});
+};
 
-export const getBillingStatus = appRead(Schema.Struct({}), (ctx) =>
-  Effect.succeed({ enabled: !billingDisabled(ctx) })
-);
+export const getBillingStatus = (ctx: ReadContext) =>
+  Effect.succeed({ enabled: !billingDisabled(ctx) });
 
-export const getSubscriptionStatus = appRead(Schema.Struct({}), (ctx) =>
+export const getSubscriptionStatus = (ctx: ReadContext) =>
   ctx.teakUserId && !billingDisabled(ctx)
     ? Effect.map(currentSubscription(ctx, ctx.teakUserId), subscriptionStatusOf)
-    : Effect.succeed(null)
-);
+    : Effect.succeed(null);
 
-export const getEmailSaving = appRead(Schema.Struct({}), (ctx) =>
-  ctx.teakUserId ? inboundSettings(ctx, ctx.teakUserId) : Effect.succeed(null)
-);
+export const getEmailSaving = (ctx: ReadContext) =>
+  ctx.teakUserId ? inboundSettings(ctx, ctx.teakUserId) : Effect.succeed(null);
 
-export const getConnections = appRead(
-  Schema.Struct({
-    paginationOpts,
-    retryKey: Schema.optional(Schema.String),
-  }),
-  (ctx, args) => listConnections(ctx, args.paginationOpts)
-);
-
-export const getVaultSetup = appRead(
-  Schema.Struct({}),
-  Effect.fnUntraced(function* (ctx) {
-    if (!ctx.teakUserId) {
-      return null;
-    }
-    const startedAt = yield* vaultSetupStartedAt(ctx.vault);
-    return startedAt === null ? null : { startedAt, status: "running" };
-  })
-);
+export const getVaultSetup = Effect.fnUntraced(function* (ctx: ReadContext) {
+  if (!ctx.teakUserId) {
+    return null;
+  }
+  const startedAt = yield* vaultSetupStartedAt(ctx.vault);
+  return startedAt === null ? null : { startedAt, status: "running" };
+});

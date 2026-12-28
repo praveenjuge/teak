@@ -14,9 +14,9 @@ import {
 import { DateTime, Effect, Option } from "effect";
 import type { V1Error } from "../../reads/v1/envelope";
 import {
+  type CardsQuery,
   invalidInput,
   parseOptionalString,
-  parseTimestampQuery,
 } from "./cardParams";
 
 // What a card search understood: `date` and `timeZone` read as a range of
@@ -121,28 +121,27 @@ const dateInSearch = (
  * a caller that sends its time zone and no other date.
  */
 export const readSearchDates = Effect.fnUntraced(function* (
-  query: URLSearchParams,
+  query: CardsQuery,
   now: number
 ): Effect.fn.Return<
   {
     date: Option.Option<UnderstoodDate>;
-    query: URLSearchParams;
+    query: CardsQuery;
     restore: Restore;
   },
   V1Error
 > {
-  const zoneName = parseOptionalString(query.get("timeZone"));
-  const words = parseOptionalString(query.get("date"));
+  const zoneName = parseOptionalString(query.timeZone);
+  const words = parseOptionalString(query.date);
   if (!(zoneName || words)) {
     return { date: Option.none(), query, restore: unchanged };
   }
   const timeZone = yield* Effect.fromOption(
     DateTime.zoneFromString(zoneName ?? "UTC")
   ).pipe(Effect.mapError(() => invalidInput(TIME_ZONE_HELP)));
-  const read = new URLSearchParams(query);
-  read.delete("date");
-  read.delete("timeZone");
-  const dated = query.get("createdAfter") || query.get("createdBefore");
+  const { date: _date, timeZone: _timeZone, ...rest } = query;
+  let read: CardsQuery = rest;
+  const { createdAfter, createdBefore } = query;
   let date = Option.none<UnderstoodDate>();
   let restore = unchanged;
   if (words) {
@@ -152,28 +151,27 @@ export const readSearchDates = Effect.fnUntraced(function* (
       )
     ).pipe(Effect.mapError(() => invalidInput(DATE_HELP)));
     date = Option.some({ ...found, words });
-  } else if (!dated) {
-    const found = dateInSearch(query.get("q") ?? "", now, timeZone);
+  } else if (createdAfter === undefined && createdBefore === undefined) {
+    const found = dateInSearch(query.q ?? "", now, timeZone);
     if (Option.isSome(found)) {
       date = Option.some(found.value.date);
       ({ restore } = found.value);
-      read.set("q", found.value.q);
+      read = { ...read, q: found.value.q };
     }
   }
   if (Option.isSome(date)) {
     const { end, start } = date.value.range;
-    if (!read.get("createdAfter")) {
-      read.set("createdAfter", String(start));
-    }
-    if (!read.get("createdBefore")) {
-      // A range ends before its last moment; `createdBefore` includes it.
-      read.set("createdBefore", String(end - 1));
-    }
+    // A range ends before its last moment; `createdBefore` includes it.
+    read = {
+      ...read,
+      createdAfter: createdAfter ?? start,
+      createdBefore: createdBefore ?? end - 1,
+    };
     date = Option.some({
       ...date.value,
       range: {
-        end: (parseTimestampQuery(read.get("createdBefore")) ?? end - 1) + 1,
-        start: parseTimestampQuery(read.get("createdAfter")) ?? start,
+        end: (createdBefore ?? end - 1) + 1,
+        start: createdAfter ?? start,
       },
     });
   }

@@ -21,11 +21,11 @@ import { accountContext } from "../../writes/accountContext";
 import { vaultWrite } from "../../writes/run";
 import { backgroundContext } from "../context";
 import {
+  checkCardLinkForOpen,
   LINK_CHECK_ALIVE_TTL_MS,
   LINK_CHECK_DEAD_TTL_MS,
   type LinkCheckDeps,
   type LinkOpenTarget,
-  linkCheckForOpen,
 } from "./linkCheck";
 import {
   LINK_SWEEP_BATCH,
@@ -88,7 +88,7 @@ const deps: LinkCheckDeps = {
 };
 
 const open = (cardId: string, env: ReadEnv = world.env) =>
-  linkCheckForOpen(deps).run(
+  checkCardLinkForOpen(
     accountContext(world.writeStores, {
       env,
       global: world.writeStores.global,
@@ -97,7 +97,8 @@ const open = (cardId: string, env: ReadEnv = world.env) =>
       session: testSession(TEAK_USER),
       teakUserId: TEAK_USER,
     }),
-    { cardId }
+    { cardId },
+    deps
   ) as Effect.Effect<LinkOpenTarget>;
 
 const linkCard = Effect.fnUntraced(function* (

@@ -413,7 +413,7 @@ export function classifyHueForHex(hex: string): ColorHueBucket | null {
   );
 }
 
-export function normalizeHexFilters(values?: string[]): {
+export function normalizeHexFilters(values?: readonly string[]): {
   normalized: string[];
   invalid: string[];
 } {

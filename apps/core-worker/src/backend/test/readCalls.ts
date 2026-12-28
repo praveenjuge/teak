@@ -1,4 +1,5 @@
 import type { PublicApiOperationId } from "@teak/api/contract";
+import { decodeV1Request } from "@teak/api/requestCheck";
 import { Effect } from "effect";
 import type { JwtClaims } from "../auth/jwksCache";
 import type { ReadEnv, SessionCaller } from "../reads/context";
@@ -28,13 +29,22 @@ export const callV1 = (
   }: { caller?: SessionCaller | null; env?: Partial<ReadEnv> & object } = {}
 ) =>
   Effect.gen(function* () {
+    const decoded = decodeV1Request(operationId, {
+      body: "",
+      params,
+      query: new URL(url).searchParams,
+    });
+    if ("refusal" in decoded) {
+      return { status: 400, body: decoded.refusal as any };
+    }
     const response = yield* readAnswer(
       world.stores,
       { ...world.env, ...env },
       {
         kind: "v1",
-        operationId,
+        input: decoded.input,
         params,
+        operationId,
         session: caller,
         teakUserId: TEAK_USER,
         url,

@@ -1,7 +1,7 @@
 import { Effect } from "effect";
 import type { GlobalDatabaseFailed } from "../../services/globalDatabase";
 import type { BackgroundContext } from "../background/context";
-import { type AppArgs, appOutcome, type ReadError } from "../reads/appApi";
+import type { ReadError } from "../reads/appApi";
 import type {
   GlobalDb,
   ReadContext,
@@ -52,28 +52,6 @@ export interface AccountContext {
     work: VaultWork<A, E>
   ) => Effect.Effect<A, E | ReadError | GlobalDatabaseFailed>;
 }
-
-export type AccountOutcome = Effect.Effect<unknown, unknown>;
-
-export interface AccountWrite<A = unknown> {
-  args: AppArgs<A>;
-  run: (ctx: AccountContext, args: A) => AccountOutcome;
-}
-
-export const accountWrite = <S extends AppArgs<unknown>>(
-  args: S,
-  run: (ctx: AccountContext, args: S["Type"]) => AccountOutcome
-): AccountWrite => ({ args, run: run as AccountWrite["run"] });
-
-/**
- * An account write's handler run as an Effect: its result, or what it
- * failed with or threw, D1's own error standing for `GlobalDatabaseFailed`.
- */
-export const accountWriteRun = <A>(
-  write: AccountWrite<A>,
-  ctx: AccountContext,
-  args: A
-): Effect.Effect<unknown, unknown> => appOutcome(() => write.run(ctx, args));
 
 /** The signed-in owner (`requireSessionUser`); refuses a call with none. */
 export const owner = (

@@ -1,12 +1,14 @@
 import type { Doc } from "@teak/api/appApi/model";
+import { decodeRequest } from "@teak/api/issues";
+import { CreateCardRequest } from "@teak/api/schemas/cards";
 import type { CardCreationSource } from "@teak/shared/analytics";
 import { isMarkdownFileName } from "@teak/shared/markdown";
 import { Effect } from "effect";
 import type { BackgroundContext } from "../background/context";
 import {
   type CreateFileCardPayload,
+  createCardPayload,
   explainInvalidTags,
-  parseCreatePayload,
 } from "../cards/v1/payloads";
 import type { ReadError } from "../reads/appApi";
 import { V1Error } from "../reads/v1/envelope";
@@ -56,12 +58,16 @@ export const uploadCardPlan = Effect.fnUntraced(function* (
   source: CardCreationSource
 ): Effect.fn.Return<UploadCardPlan, ReadError | V1Error> {
   const { saveId, ...fields } = card;
-  const parsed = parseCreatePayload({
+  const decoded = decodeRequest(CreateCardRequest, {
     ...fields,
     ...file,
     fileKey: "upload",
     mimeType: file.mimeType || "application/octet-stream",
   });
+  if ("error" in decoded) {
+    return yield* Effect.fail(invalid(decoded.error));
+  }
+  const parsed = createCardPayload(decoded.value);
   if ("error" in parsed) {
     return yield* Effect.fail(
       invalid(parsed.error, parsed.code ?? "INVALID_INPUT")

@@ -14,8 +14,7 @@ export type OperationSecurity =
 
 export interface ApiOperation {
   /**
-   * The JSON body, for the operations the Core Worker still parses by hand
-   * or with a schema of its own. Every other body is `PUBLIC_API_BODIES`'.
+   * The JSON body, for the operations `PUBLIC_API_BODIES` doesn't hold.
    */
   body?: Schema.Top;
   description?: string;

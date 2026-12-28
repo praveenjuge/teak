@@ -1,6 +1,4 @@
 import type { Doc } from "@teak/api/appApi/model";
-import type { PublicApiOperationId } from "@teak/api/contract";
-import { PrepareMultipartUploadRequest } from "@teak/api/schemas/transfers";
 import { MULTIPART_UPLOAD_THRESHOLD } from "@teak/shared/constants";
 import {
   buildCardObjectKey,
@@ -16,13 +14,10 @@ import {
   isCoreConfigured,
   multipartPartUrl,
 } from "../background/core";
-import type { V1Write, V1WriteCall } from "../cards/v1/writes";
-import { DocumentId } from "../reads/appApi";
-import { decodeInput } from "../reads/v1/appBacked";
 import { v1Json } from "../reads/v1/envelope";
 import { fileUploadSessions } from "../vault/schema";
-import { appWrite } from "../writes/appWrite";
 import { refuse, type WriteContext } from "../writes/context";
+import type { V1Write, V1WriteScope, V1Writes } from "../writes/v1/call";
 import { validateUploadRequest } from "./fileChecks";
 import { finishPendingUpload } from "./finishUpload";
 import { ensureCardQuotaAvailable, pendingUploadRegistered } from "./mint";
@@ -272,7 +267,7 @@ export const recordSessionPart = Effect.fnUntraced(function* (
   });
 });
 
-const recordMultipartPart = Effect.fnUntraced(function* (
+export const recordMultipartPart = Effect.fnUntraced(function* (
   ctx: WriteContext,
   args: { etag: string; partNumber: number; sessionId: string; size: number }
 ) {
@@ -343,73 +338,50 @@ const completeMultipartUpload = Effect.fn("uploads.completeMultipart")(
   }
 );
 
-export const recordMultipartPartWrite = appWrite(
-  Schema.Struct({
-    sessionId: DocumentId,
-    partNumber: Schema.Finite,
-    etag: Schema.String,
-    size: Schema.Finite,
-  }),
-  recordMultipartPart
-);
-
 /** The Teak app's own background; these calls take only a signed-in person. */
-const signedInBackground = (call: V1WriteCall) =>
+const signedInBackground = (call: V1WriteScope) =>
   call.read.session
     ? Effect.succeed(v1Background(call))
     : Effect.fail(refuse("UNAUTHENTICATED", "User must be authenticated"));
 
 /** POST /v1/uploads/multipart: with `card`, Teak makes the card at the end. */
-const prepareMultipartForV1: V1Write = Effect.fn("v1.prepareMultipartUpload")(
-  function* (call) {
-    const { card, ...file } = yield* decodeInput(
-      PrepareMultipartUploadRequest,
-      call.body
-    );
-    const bg = yield* signedInBackground(call);
-    const plan =
-      card &&
-      (yield* uploadCardPlan(
-        {
-          fileName: file.fileName,
-          fileSize: file.fileSize,
-          mimeType: file.fileType,
-        },
-        card,
-        call.cardSource
-      ));
-    const { cardId, ...session } = yield* prepareMultipartUpload(
-      bg,
-      file,
-      plan
-    );
-    return v1Json(200, {
-      ...session,
-      ...madeCardFields(call.read.env, call.url, cardId),
-    });
-  }
-);
+const prepareMultipartForV1: V1Write<"prepareMultipartUpload"> = Effect.fn(
+  "v1.prepareMultipartUpload"
+)(function* (call) {
+  const { card, ...file } = call.body;
+  const bg = yield* signedInBackground(call);
+  const plan =
+    card &&
+    (yield* uploadCardPlan(
+      {
+        fileName: file.fileName,
+        fileSize: file.fileSize,
+        mimeType: file.fileType,
+      },
+      card,
+      call.cardSource
+    ));
+  const { cardId, ...session } = yield* prepareMultipartUpload(bg, file, plan);
+  return v1Json(200, {
+    ...session,
+    ...madeCardFields(call.read.env, call.url, cardId),
+  });
+});
 
 /** POST /v1/uploads/multipart/{sessionId}/complete, and the file's card. */
-const completeMultipartForV1: V1Write = Effect.fn("v1.completeMultipartUpload")(
-  function* (call) {
-    const { sessionId } = yield* decodeInput(
-      Schema.Struct({ sessionId: DocumentId }),
-      { sessionId: call.params.sessionId }
-    );
-    const bg = yield* signedInBackground(call);
-    const completed = yield* completeMultipartUpload(bg, sessionId);
-    const finished = yield* finishPendingUpload(bg, completed.uploadKey);
-    return v1Json(200, {
-      ...completed,
-      ...madeCardFields(call.read.env, call.url, finished.cardId),
-    });
-  }
-);
+const completeMultipartForV1: V1Write<"completeMultipartUpload"> = Effect.fn(
+  "v1.completeMultipartUpload"
+)(function* (call) {
+  const bg = yield* signedInBackground(call);
+  const completed = yield* completeMultipartUpload(bg, call.params.sessionId);
+  const finished = yield* finishPendingUpload(bg, completed.uploadKey);
+  return v1Json(200, {
+    ...completed,
+    ...madeCardFields(call.read.env, call.url, finished.cardId),
+  });
+});
 
-export const MULTIPART_V1_WRITES: Partial<
-  Record<PublicApiOperationId, V1Write>
-> = {
+export const MULTIPART_V1_WRITES: V1Writes = {
   prepareMultipartUpload: prepareMultipartForV1,
   completeMultipartUpload: completeMultipartForV1,
 };

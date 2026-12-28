@@ -7,9 +7,9 @@ import {
   readLatestExport,
 } from "../jobs/exports";
 import type { ReadContext } from "../reads/context";
-import { appBackedRead, pageAnswer, pageArgs } from "../reads/v1/appBacked";
 import { type V1Reads, v1Json } from "../reads/v1/envelope";
 import { isJobProcessing } from "../reads/v1/isProcessing";
+import { ok, pageAnswer, pageOf } from "../reads/v1/shape";
 import { vaultSetupStartedAt } from "../vault/setup";
 import {
   appBaseUrl,
@@ -19,9 +19,9 @@ import {
 } from "./profile";
 import {
   getBillingStatus,
-  getConnections,
   getEmailSaving,
   getSubscriptionStatus,
+  listConnections,
   listUserApiKeys,
 } from "./reads";
 
@@ -91,37 +91,33 @@ export const serializeExport = (
   downloadUrl,
 });
 
+export const emailSavingAnswer = (ctx: ReadContext) =>
+  Effect.map(getEmailSaving(ctx), (settings) =>
+    settings
+      ? ok(settings)
+      : v1Json(404, { code: "NOT_FOUND", error: "No account" })
+  );
+
 export const ACCOUNT_V1_READS: V1Reads = {
-  listApiKeys: appBackedRead(listUserApiKeys, {
-    output: (keys) =>
-      v1Json(200, {
-        items: (keys as Record<string, unknown>[]).map((key) => ({
+  listApiKeys: (ctx) =>
+    Effect.map(listUserApiKeys(ctx), (keys) =>
+      ok({
+        items: keys.map((key) => ({
           ...key,
           lastUsedAt: key.lastUsedAt ?? null,
         })),
-      }),
+      })
+    ),
+
+  listConnections: (ctx, call) =>
+    Effect.map(listConnections(ctx, pageOf(call.query)), pageAnswer),
+
+  getBilling: Effect.fn("v1.getBilling")(function* (ctx) {
+    const { enabled } = yield* getBillingStatus(ctx);
+    return ok({ enabled, subscription: yield* getSubscriptionStatus(ctx) });
   }),
 
-  listConnections: appBackedRead(getConnections, {
-    input: (call) => pageArgs("listConnections", call.query),
-    output: pageAnswer,
-  }),
-
-  getBilling: Effect.fn("v1.getBilling")(function* (ctx, call) {
-    const enabled = yield* appBackedRead(getBillingStatus)(ctx, call);
-    const subscription = yield* appBackedRead(getSubscriptionStatus)(ctx, call);
-    return v1Json(200, {
-      enabled: (enabled.body as { enabled: boolean }).enabled,
-      subscription: subscription.body,
-    });
-  }),
-
-  getEmailSaving: appBackedRead(getEmailSaving, {
-    output: (settings) =>
-      settings
-        ? v1Json(200, settings)
-        : v1Json(404, { code: "NOT_FOUND", error: "No account" }),
-  }),
+  getEmailSaving: emailSavingAnswer,
 
   getMe: (ctx, call) =>
     Effect.gen(function* () {

@@ -1,6 +1,6 @@
 import type { PublicApiOperationId } from "@teak/api/contract";
-import type { V1Write } from "../cards/v1/writes";
 import type { VaultTasks } from "../writes/taskTypes";
+import type { V1Writes } from "../writes/v1/call";
 import { UPLOAD_CARD_V1_WRITES } from "./cards";
 import {
   LINKED_PDF_V1_FAILURE_MESSAGES,
@@ -13,13 +13,12 @@ import {
   THUMBNAIL_V1_WRITES,
 } from "./thumbnails";
 
-export const UPLOAD_V1_WRITES: Partial<Record<PublicApiOperationId, V1Write>> =
-  {
-    ...UPLOAD_CARD_V1_WRITES,
-    ...MULTIPART_V1_WRITES,
-    ...THUMBNAIL_V1_WRITES,
-    ...LINKED_PDF_V1_WRITES,
-  };
+export const UPLOAD_V1_WRITES: V1Writes = {
+  ...UPLOAD_CARD_V1_WRITES,
+  ...MULTIPART_V1_WRITES,
+  ...THUMBNAIL_V1_WRITES,
+  ...LINKED_PDF_V1_WRITES,
+};
 
 export const UPLOAD_V1_FAILURE_MESSAGES: Partial<
   Record<PublicApiOperationId, string>

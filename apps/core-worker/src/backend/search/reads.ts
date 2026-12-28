@@ -1,11 +1,11 @@
 import { documentSize, type Value } from "@teak/api/appApi/value";
 import { TRASH_COUNT_LIMIT } from "@teak/shared/constants";
 import { cardUrlHost, hostForDisplay } from "@teak/shared/utils/urlHost";
-import { Effect, Schema } from "effect";
+import { Effect } from "effect";
 import { downloadUrl } from "../cards/fileUrls";
 import type { CardDoc } from "../cards/finish";
 import { keepVisible } from "../cards/list";
-import { appRead, DocumentId, ReadError } from "../reads/appApi";
+import { ReadError } from "../reads/appApi";
 import type { ReadContext } from "../reads/context";
 import { cards } from "../vault/schema";
 import { eq } from "../vault/sqlExpr";
@@ -18,37 +18,37 @@ const TOP_SITES_TEXT_SCAN_LIMIT = 200;
 const TOP_SITES_DEFAULT_LIMIT = 8;
 const TOP_SITES_MAX_LIMIT = 20;
 
-export const listTopSites = appRead(
-  Schema.Struct({ limit: Schema.optional(Schema.Finite) }),
-  Effect.fnUntraced(function* (ctx, args) {
-    if (!ctx.teakUserId) {
-      return [];
+export const listTopSites = Effect.fnUntraced(function* (
+  ctx: ReadContext,
+  args: { limit?: number }
+) {
+  if (!ctx.teakUserId) {
+    return [];
+  }
+  const limit = Math.min(
+    TOP_SITES_MAX_LIMIT,
+    Math.max(1, Math.floor(args.limit ?? TOP_SITES_DEFAULT_LIMIT))
+  );
+  const ofType = (type: "link" | "text", count: number) =>
+    takeRange(ctx, cardListRange({ types: [type] }, "desc"), count);
+  const counts = new Map<string, number>();
+  for (const card of keepVisible([
+    ...(yield* ofType("link", TOP_SITES_SCAN_LIMIT)),
+    ...(yield* ofType("text", TOP_SITES_TEXT_SCAN_LIMIT)),
+  ])) {
+    const host = cardUrlHost(card);
+    if (host) {
+      counts.set(host, (counts.get(host) ?? 0) + 1);
     }
-    const limit = Math.min(
-      TOP_SITES_MAX_LIMIT,
-      Math.max(1, Math.floor(args.limit ?? TOP_SITES_DEFAULT_LIMIT))
-    );
-    const ofType = (type: "link" | "text", count: number) =>
-      takeRange(ctx, cardListRange({ types: [type] }, "desc"), count);
-    const counts = new Map<string, number>();
-    for (const card of keepVisible([
-      ...(yield* ofType("link", TOP_SITES_SCAN_LIMIT)),
-      ...(yield* ofType("text", TOP_SITES_TEXT_SCAN_LIMIT)),
-    ])) {
-      const host = cardUrlHost(card);
-      if (host) {
-        counts.set(host, (counts.get(host) ?? 0) + 1);
-      }
-    }
-    return Array.from(counts, ([host, count]) => ({
-      host,
-      label: hostForDisplay(host),
-      count,
-    }))
-      .sort((a, b) => b.count - a.count || a.host.localeCompare(b.host))
-      .slice(0, limit);
-  })
-);
+  }
+  return Array.from(counts, ([host, count]) => ({
+    host,
+    label: hostForDisplay(host),
+    count,
+  }))
+    .sort((a, b) => b.count - a.count || a.host.localeCompare(b.host))
+    .slice(0, limit);
+});
 
 const TRASH_COUNT_BYTES = 8 * 1024 * 1024;
 const TRASH_COUNT_BATCH = 50;
@@ -91,35 +91,32 @@ export const countTrashedCards = Effect.fnUntraced(function* (
   }
 });
 
-export const trashCount = appRead(
-  Schema.Struct({}),
-  Effect.fnUntraced(function* (ctx) {
-    return ctx.teakUserId
-      ? yield* countTrashedCards(ctx)
-      : { count: 0, more: false };
-  })
-);
+export const trashCount = Effect.fnUntraced(function* (ctx: ReadContext) {
+  return ctx.teakUserId
+    ? yield* countTrashedCards(ctx)
+    : { count: 0, more: false };
+});
 
 const UNAUTHENTICATED_ERROR = {
   code: "UNAUTHENTICATED",
   message: "User must be authenticated",
 };
 
-export const getFileDownloadUrl = appRead(
-  Schema.Struct({ cardId: DocumentId }),
-  Effect.fn("search.getFileDownloadUrl")(function* (ctx: ReadContext, args) {
+export const getFileDownloadUrl = Effect.fn("search.getFileDownloadUrl")(
+  function* (ctx: ReadContext, args: { cardId: string }) {
     if (!ctx.teakUserId) {
       return yield* Effect.fail(new ReadError(UNAUTHENTICATED_ERROR));
     }
     const card = yield* loadCard(ctx, args.cardId);
     if (!card) {
-      // A plain error, answered as a 500.
-      return yield* Effect.fail(new Error("Card not found"));
+      return yield* Effect.fail(
+        new ReadError({ code: "NOT_FOUND", message: "Card not found" })
+      );
     }
     const fileName = card.fileMetadata?.fileName;
     if (!(card.fileKey && fileName)) {
       return null;
     }
     return yield* downloadUrl(ctx.env, card.fileKey, fileName);
-  })
+  }
 );

@@ -14,7 +14,7 @@ import { isTeakApp } from "../auth/v1Caller";
 import { thrownBy } from "../background/causeMessage";
 import type { BackgroundContext } from "../background/context";
 import { coreOp, isCoreConfigured } from "../background/core";
-import { loadCard, type V1Write } from "../cards/v1/writes";
+import { loadCard } from "../cards/v1/writes";
 import { isDocumentId, ReadError } from "../reads/appApi";
 import { V1Error } from "../reads/v1/envelope";
 import { cards, linkedPdfs } from "../vault/schema";
@@ -26,6 +26,7 @@ import {
 } from "../writes/context";
 import { queueBackendEvent, queueObjectDeletion } from "../writes/outbox";
 import { spendLimit } from "../writes/rateLimits";
+import type { V1Write, V1Writes } from "../writes/v1/call";
 import { createUploadedCard } from "./finalize";
 import { ensureCardQuotaAvailable, pendingUploadRegistered } from "./mint";
 import { v1Background } from "./owner";
@@ -322,39 +323,39 @@ const SAVE_PDF_ERROR_STATUS: Partial<Record<string, number>> = {
  * POST /v1/cards/{cardId}/save-pdf (`handleSavePdfRequest`). A Teak app's
  * save makes a `web` card and sends its own analytics event.
  */
-const saveCardPdf: V1Write = Effect.fn("v1.saveCardPdf")(function* (call) {
-  const card = yield* loadCard(call, { includeDeleted: true });
-  const bg = v1Background(call);
-  const fromApp = isTeakApp(call.cardSource);
-  const result = yield* saveLinkedPdf(
-    bg,
-    card._id,
-    fromApp ? "web" : "api"
-  ).pipe(
-    Effect.catchCause((cause) => {
-      const error = thrownBy(cause);
-      const code = errorCode(error);
-      const status = code ? SAVE_PDF_ERROR_STATUS[code] : undefined;
-      if (code && status && error instanceof ReadError) {
-        const { message } = error.data as { message?: unknown };
-        return Effect.fail(new V1Error(status, code, String(message)));
-      }
-      return Effect.failCause(cause);
-    })
-  );
-  if (result.created && !fromApp) {
-    yield* bg.writing((ctx) =>
-      queueBackendEvent(ctx, "link_pdf_saved", ctx.teakUserId, {
-        source: "api",
+const saveCardPdf: V1Write<"saveCardPdf"> = Effect.fn("v1.saveCardPdf")(
+  function* (call) {
+    const card = yield* loadCard(call, { includeDeleted: true });
+    const bg = v1Background(call);
+    const fromApp = isTeakApp(call.cardSource);
+    const result = yield* saveLinkedPdf(
+      bg,
+      card._id,
+      fromApp ? "web" : "api"
+    ).pipe(
+      Effect.catchCause((cause) => {
+        const error = thrownBy(cause);
+        const code = errorCode(error);
+        const status = code ? SAVE_PDF_ERROR_STATUS[code] : undefined;
+        if (code && status && error instanceof ReadError) {
+          const { message } = error.data as { message?: unknown };
+          return Effect.fail(new V1Error(status, code, String(message)));
+        }
+        return Effect.failCause(cause);
       })
     );
+    if (result.created && !fromApp) {
+      yield* bg.writing((ctx) =>
+        queueBackendEvent(ctx, "link_pdf_saved", ctx.teakUserId, {
+          source: "api",
+        })
+      );
+    }
+    return { status: result.created ? 201 : 200, body: result };
   }
-  return { status: result.created ? 201 : 200, body: result };
-});
+);
 
-export const LINKED_PDF_V1_WRITES: Partial<
-  Record<PublicApiOperationId, V1Write>
-> = { saveCardPdf };
+export const LINKED_PDF_V1_WRITES: V1Writes = { saveCardPdf };
 
 export const LINKED_PDF_V1_FAILURE_MESSAGES: Partial<
   Record<PublicApiOperationId, string>

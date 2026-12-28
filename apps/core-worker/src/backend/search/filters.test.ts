@@ -8,7 +8,7 @@ describe("normalizeVisualFilterArgs", () => {
     Effect.gen(function* () {
       expect(() =>
         Effect.runSync(normalizeVisualFilterArgs({ hexFilters: ["#zzz"] }))
-      ).toThrow("Invalid hexFilters");
+      ).toThrow("A color must be a hex color");
       const hexes = Array.from(
         { length: 30 },
         (_, index) => `#${index.toString(16).padStart(6, "0")}`

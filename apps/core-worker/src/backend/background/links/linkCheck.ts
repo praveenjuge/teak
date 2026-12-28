@@ -1,16 +1,12 @@
 import type { Doc } from "@teak/api/appApi/model";
 import { sanitizeExternalUrl } from "@teak/shared/utils/safeUrl";
 import { urlHostForDisplay } from "@teak/shared/utils/urlHost";
-import { Effect, Schema } from "effect";
+import { Effect } from "effect";
 import type {
   FilesLinkCheckOutcome,
   FilesLinkCheckResult,
 } from "../../../protocol";
-import {
-  type AccountContext,
-  accountWrite,
-  owner,
-} from "../../account/context";
+import { type AccountContext, owner } from "../../account/context";
 import { patchCard } from "../../cards/cardWrites";
 import { objectUrl } from "../../cards/fileUrls";
 import type { ReadEnv } from "../../reads/context";
@@ -451,11 +447,11 @@ export const checkCardLinkFor = Effect.fn("links.checkCardLink")(function* (
     : original(result.outcome, result.reason);
 });
 
-export const linkCheckForOpen = (deps: LinkCheckDeps = defaultDeps) =>
-  accountWrite(Schema.Struct({ cardId: Schema.String }), (ctx, { cardId }) =>
-    Effect.flatMap(owner(ctx), ({ teakUserId }) =>
-      checkCardLinkFor(ctx, teakUserId, cardId, deps)
-    )
+export const checkCardLinkForOpen = (
+  ctx: AccountContext,
+  { cardId }: { cardId: string },
+  deps: LinkCheckDeps = defaultDeps
+) =>
+  Effect.flatMap(owner(ctx), ({ teakUserId }) =>
+    checkCardLinkFor(ctx, teakUserId, cardId, deps)
   );
-
-export const checkCardLinkForOpen = linkCheckForOpen();

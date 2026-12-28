@@ -15,6 +15,7 @@ import { savedAtOf } from "@teak/shared/search/sort";
 import { matchesVisualFilters } from "@teak/shared/search/visualFilters";
 import { isHiddenTagList, tagKey } from "@teak/shared/tags";
 import { Effect } from "effect";
+import type { ReadError } from "../../reads/appApi";
 import type { ReadContext } from "../../reads/context";
 import type { V1Error } from "../../reads/v1/envelope";
 import type { SemanticRanking } from "../../search/caches";
@@ -130,7 +131,7 @@ export const normalizeCardsQueryOptions = Effect.fnUntraced(function* (
     SearchOptions,
     "includeHidden" | "revealTags" | "keepSearchOrder" | "semantic"
   >
-): Effect.fn.Return<SearchOptions, V1Error> {
+): Effect.fn.Return<SearchOptions, ReadError | V1Error> {
   const tags = [
     ...new Set((args.tags ?? []).map(normalizeTag).filter(Boolean)),
   ] as string[];

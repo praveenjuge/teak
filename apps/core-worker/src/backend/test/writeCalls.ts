@@ -1,4 +1,5 @@
 import type { PublicApiOperationId } from "@teak/api/contract";
+import { decodeV1Request } from "@teak/api/requestCheck";
 import { Effect } from "effect";
 import { backgroundContext } from "../background/context";
 import { dispatchSpecFor, runTask } from "../background/dispatch";
@@ -42,16 +43,28 @@ export const writeV1 = (
   } = {}
 ) =>
   Effect.gen(function* () {
+    const decoded = decodeV1Request(operationId, {
+      body: body === undefined ? "" : JSON.stringify(body),
+      params,
+      query: new URL(url).searchParams,
+    });
+    if ("refusal" in decoded) {
+      return {
+        status: 400,
+        headers: new Headers(),
+        body: decoded.refusal as any,
+      };
+    }
     const response = yield* writeAnswer(
       world.writeStores,
       { ...world.env, ...env },
       {
         kind: "v1",
-        body: body === undefined ? "" : JSON.stringify(body),
+        input: decoded.input,
+        params,
         cardSource: session ? "web" : "api",
         idempotencyKey,
         operationId,
-        params,
         session,
         teakUserId: TEAK_USER,
         url,

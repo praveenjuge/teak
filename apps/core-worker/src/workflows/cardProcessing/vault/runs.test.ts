@@ -329,7 +329,7 @@ describe("Refresh details' media links", () => {
         expect(grid.body.url).toContain("/grid/");
         expect(
           (yield* refresh(own._id, `${PREFIX}/k1/other.webp`)).status
-        ).toBe(500);
+        ).toBe(404);
       })
   );
 });

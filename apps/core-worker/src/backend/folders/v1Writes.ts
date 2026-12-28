@@ -1,15 +1,10 @@
-import { parsePublicApiBody } from "@teak/api/bodies";
 import type { PublicApiOperationId } from "@teak/api/contract";
-import { SetCardFoldersRequest } from "@teak/api/schemas/organizing";
 import { Effect } from "effect";
 import {
   requireFolderForUser,
   setCardFolders,
 } from "../cards/folderMembership";
-import type { V1Write, V1WriteCall } from "../cards/v1/writes";
-import { decodeInput } from "../reads/v1/appBacked";
-import { V1Error } from "../reads/v1/envelope";
-import { vaultWrite } from "../writes/run";
+import { inVault, type V1Write, type V1Writes } from "../writes/v1/call";
 import {
   createFolder,
   deleteFolder,
@@ -24,110 +19,92 @@ import { serializeFolder, serializeFolderRuleRun } from "./v1Reads";
 // mutations in `publicApi/folders.ts`).
 // None takes an Idempotency-Key.
 
-const invalid = (message: string) => new V1Error(400, "INVALID_INPUT", message);
-
-const folderIdOf = (call: V1WriteCall) => call.params.folderId;
-
 /** POST /v1/folders. */
-const createFolderV1: V1Write = Effect.fn("v1.createFolder")(function* (call) {
-  const parsed = parsePublicApiBody("createFolder", call.body);
-  if ("error" in parsed) {
-    return yield* Effect.fail(invalid(parsed.error));
+const createFolderV1: V1Write<"createFolder"> = Effect.fn("v1.createFolder")(
+  function* (call) {
+    const folder = yield* inVault(call, (ctx) => createFolder(ctx, call.body));
+    return { status: 201, body: serializeFolder(folder) };
   }
-  const folder = yield* vaultWrite(call.stores, call.prepare, (ctx) =>
-    createFolder(ctx, parsed.body)
-  );
-  return { status: 201, body: serializeFolder(folder) };
-});
+);
 
 /** PATCH /v1/folders/{folderId}. */
-const updateFolderV1: V1Write = Effect.fn("v1.updateFolder")(function* (call) {
-  const parsed = parsePublicApiBody("updateFolder", call.body);
-  if ("error" in parsed) {
-    return yield* Effect.fail(invalid(parsed.error));
+const updateFolderV1: V1Write<"updateFolder"> = Effect.fn("v1.updateFolder")(
+  function* (call) {
+    const folder = yield* inVault(call, (ctx) =>
+      updateFolder(ctx, { folderId: call.params.folderId, ...call.body })
+    );
+    return { status: 200, body: serializeFolder(folder) };
   }
-  const folder = yield* vaultWrite(call.stores, call.prepare, (ctx) =>
-    updateFolder(ctx, { folderId: folderIdOf(call), ...parsed.body })
-  );
-  return { status: 200, body: serializeFolder(folder) };
-});
+);
 
 /** DELETE /v1/folders/{folderId}. */
-const deleteFolderV1: V1Write = Effect.fn("v1.deleteFolder")(function* (call) {
-  yield* vaultWrite(call.stores, call.prepare, (ctx) =>
-    deleteFolder(ctx, folderIdOf(call))
-  );
-  return { status: 204, body: null };
-});
+const deleteFolderV1: V1Write<"deleteFolder"> = Effect.fn("v1.deleteFolder")(
+  function* (call) {
+    yield* inVault(call, (ctx) => deleteFolder(ctx, call.params.folderId));
+    return { status: 204, body: null };
+  }
+);
 
 /** POST and DELETE /v1/folders/{folderId}/cards. */
-const changeCards = (action: "add" | "remove"): V1Write =>
+const changeCards = (
+  action: "add" | "remove"
+): V1Write<"addCardsToFolder" | "removeCardsFromFolder"> =>
   Effect.fn("v1.changeFolderCards")(function* (call) {
-    const parsed = parsePublicApiBody(
-      action === "add" ? "addCardsToFolder" : "removeCardsFromFolder",
-      call.body
-    );
-    if ("error" in parsed) {
-      return yield* Effect.fail(invalid(parsed.error));
-    }
-    const result = yield* vaultWrite(call.stores, call.prepare, (ctx) =>
+    const result = yield* inVault(call, (ctx) =>
       changeFolderCards(ctx, {
         action,
-        cardIds: [...parsed.body.cardIds],
-        folderId: folderIdOf(call),
+        cardIds: [...call.body.cardIds],
+        folderId: call.params.folderId,
       })
     );
     return { status: 200, body: result };
   });
 
 /** POST /v1/folders/{folderId}/rule-runs/{runId}/undo. */
-const undoFolderRuleRunV1: V1Write = Effect.fn("v1.undoFolderRuleRun")(
-  function* (call) {
-    const run = yield* vaultWrite(
-      call.stores,
-      call.prepare,
-      Effect.fnUntraced(function* (ctx) {
-        const folderId = folderIdOf(call);
-        yield* requireFolderForUser(ctx, folderId);
-        return yield* undoFolderRuleRun(ctx, folderId, call.params.runId);
-      })
-    );
-    return { status: 200, body: serializeFolderRuleRun(run) };
-  }
-);
+const undoFolderRuleRunV1: V1Write<"undoFolderRuleRun"> = Effect.fn(
+  "v1.undoFolderRuleRun"
+)(function* (call) {
+  const run = yield* inVault(
+    call,
+    Effect.fnUntraced(function* (ctx) {
+      const folderId = call.params.folderId;
+      yield* requireFolderForUser(ctx, folderId);
+      return yield* undoFolderRuleRun(ctx, folderId, call.params.runId);
+    })
+  );
+  return { status: 200, body: serializeFolderRuleRun(run) };
+});
 
 /** POST /v1/folders/{folderId}/restore (a Teak app's session only). */
-const restoreFolderV1: V1Write = Effect.fn("v1.restoreFolder")(
+const restoreFolderV1: V1Write<"restoreFolder"> = Effect.fn("v1.restoreFolder")(
   function* (call) {
-    const folder = yield* vaultWrite(call.stores, call.prepare, (ctx) =>
-      restoreFolder(ctx, folderIdOf(call))
+    const folder = yield* inVault(call, (ctx) =>
+      restoreFolder(ctx, call.params.folderId)
     );
     return { status: 200, body: serializeFolder(folder) };
   }
 );
 
 /** PUT /v1/cards/{cardId}/folders (a Teak app's session only). */
-const setCardFoldersV1: V1Write = Effect.fn("v1.setCardFolders")(
-  function* (call) {
-    const { folderIds } = yield* decodeInput(SetCardFoldersRequest, call.body);
-    const next = yield* vaultWrite(call.stores, call.prepare, (ctx) =>
-      setCardFolders(ctx, call.params.cardId, folderIds)
-    );
-    return { status: 200, body: { folderIds: next } };
-  }
-);
+const setCardFoldersV1: V1Write<"setCardFolders"> = Effect.fn(
+  "v1.setCardFolders"
+)(function* (call) {
+  const next = yield* inVault(call, (ctx) =>
+    setCardFolders(ctx, call.params.cardId, call.body.folderIds)
+  );
+  return { status: 200, body: { folderIds: next } };
+});
 
-export const FOLDER_V1_WRITES: Partial<Record<PublicApiOperationId, V1Write>> =
-  {
-    createFolder: createFolderV1,
-    updateFolder: updateFolderV1,
-    deleteFolder: deleteFolderV1,
-    addCardsToFolder: changeCards("add"),
-    removeCardsFromFolder: changeCards("remove"),
-    undoFolderRuleRun: undoFolderRuleRunV1,
-    restoreFolder: restoreFolderV1,
-    setCardFolders: setCardFoldersV1,
-  };
+export const FOLDER_V1_WRITES: V1Writes = {
+  createFolder: createFolderV1,
+  updateFolder: updateFolderV1,
+  deleteFolder: deleteFolderV1,
+  addCardsToFolder: changeCards("add"),
+  removeCardsFromFolder: changeCards("remove"),
+  undoFolderRuleRun: undoFolderRuleRunV1,
+  restoreFolder: restoreFolderV1,
+  setCardFolders: setCardFoldersV1,
+};
 
 /**
  * Each operation's message for an unexpected failure (its JSON 500). The

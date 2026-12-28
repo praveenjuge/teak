@@ -1,6 +1,4 @@
 import type { Value } from "@teak/api/appApi/value";
-import { parsePublicApiBody } from "@teak/api/bodies";
-import type { PublicApiOperationId } from "@teak/api/contract";
 import { MAX_FILE_SIZE } from "@teak/shared/fileFormats";
 import {
   buildCardObjectKey,
@@ -19,10 +17,10 @@ import { RATE_LIMIT_CONFIG } from "@teak/shared/rateLimits";
 import { Effect } from "effect";
 import { uploadUrl } from "../background/core";
 import type { CreateFileCardPayload } from "../cards/v1/payloads";
-import type { V1Write, V1WriteCall } from "../cards/v1/writes";
 import { V1Error } from "../reads/v1/envelope";
 import { appError, refuse } from "../writes/context";
 import { spendLimit } from "../writes/rateLimits";
+import type { V1Write, V1WriteScope, V1Writes } from "../writes/v1/call";
 import { finalizeUpload, type OnCardMade } from "./finalize";
 import { mintPendingUpload, pendingUploadRegistered } from "./mint";
 import { madeCardFields, v1Background } from "./owner";
@@ -39,44 +37,36 @@ import { uploadCardPlan } from "./pendingCards";
 const PAGE_SNAPSHOT_CONTENT_TYPE = "application/gzip";
 const SNAPSHOT_URL_EXPIRES_IN_SECONDS = 60 * 10;
 
-const invalid = (message: string) => new V1Error(400, "INVALID_INPUT", message);
-
 /** POST /v1/uploads (`generateUploadUrlForUser`). */
-const createUpload: V1Write = Effect.fn("v1.createUpload")(function* (call) {
-  const parsed = parsePublicApiBody("createUpload", call.body);
-  if ("error" in parsed) {
-    return yield* Effect.fail(invalid(parsed.error));
+const createUpload: V1Write<"createUpload"> = Effect.fn("v1.createUpload")(
+  function* (call) {
+    const { card, ...file } = call.body;
+    const minted = yield* mintPendingUpload(
+      v1Background(call),
+      file,
+      card && (yield* uploadCardPlan(file, card, call.cardSource))
+    );
+    return {
+      status: 200,
+      body: {
+        expiresIn: minted.expiresIn,
+        fileKey: minted.fileKey,
+        maxFileSize: isMarkdownFileName(minted.fileName)
+          ? MARKDOWN_CONTENT_MAX_BYTES
+          : MAX_FILE_SIZE,
+        method: "PUT",
+        uploadUrl: minted.uploadUrl,
+        ...madeCardFields(call.read.env, call.url, minted.cardId),
+      },
+    };
   }
-  const { card, ...file } = parsed.body;
-  const minted = yield* mintPendingUpload(
-    v1Background(call),
-    file,
-    card && (yield* uploadCardPlan(file, card, call.cardSource))
-  );
-  return {
-    status: 200,
-    body: {
-      expiresIn: minted.expiresIn,
-      fileKey: minted.fileKey,
-      maxFileSize: isMarkdownFileName(minted.fileName)
-        ? MARKDOWN_CONTENT_MAX_BYTES
-        : MAX_FILE_SIZE,
-      method: "PUT",
-      uploadUrl: minted.uploadUrl,
-      ...madeCardFields(call.read.env, call.url, minted.cardId),
-    },
-  };
-});
+);
 
 /** POST /v1/page-snapshots/upload (`createPageSnapshotUpload`). */
-const createPageSnapshotUpload: V1Write = Effect.fn(
+const createPageSnapshotUpload: V1Write<"createPageSnapshotUpload"> = Effect.fn(
   "v1.createPageSnapshotUpload"
 )(function* (call) {
-  const parsed = parsePublicApiBody("createPageSnapshotUpload", call.body);
-  if ("error" in parsed) {
-    return yield* Effect.fail(invalid(parsed.error));
-  }
-  const { bytes } = parsed.body;
+  const { bytes } = call.body;
   if (bytes > PAGE_SNAPSHOT_MAX_BYTES) {
     return yield* Effect.fail(
       new V1Error(
@@ -141,7 +131,7 @@ const createPageSnapshotUpload: V1Write = Effect.fn(
  * no `card`.
  */
 export const createUploadedCardForV1 = (
-  call: V1WriteCall,
+  call: V1WriteScope,
   payload: CreateFileCardPayload,
   onMade: OnCardMade
 ) =>
@@ -163,6 +153,7 @@ export const createUploadedCardForV1 = (
     onMade
   ).pipe(Effect.map((uploaded) => uploaded.cardId));
 
-export const UPLOAD_CARD_V1_WRITES: Partial<
-  Record<PublicApiOperationId, V1Write>
-> = { createUpload, createPageSnapshotUpload };
+export const UPLOAD_CARD_V1_WRITES: V1Writes = {
+  createUpload,
+  createPageSnapshotUpload,
+};

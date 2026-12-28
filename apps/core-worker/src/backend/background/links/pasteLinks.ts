@@ -10,12 +10,11 @@ import {
   UnsafeUrlError,
 } from "@teak/shared/utils/safeUrl";
 import { urlKey } from "@teak/shared/utils/urlKey";
-import { Effect, Result, Schema } from "effect";
+import { Effect, Result } from "effect";
 import { createCardForUser } from "../../cards/createCard";
 import { ReadError } from "../../reads/appApi";
 import { linkPasteJobs } from "../../vault/schema";
 import { outcomeOf, vaultRows, vaultRun } from "../../vault/vaultSql";
-import { appWrite } from "../../writes/appWrite";
 import { errorCode, refuse, type WriteContext } from "../../writes/context";
 import { queueBackendEvent } from "../../writes/outbox";
 import type { VaultTasks } from "../../writes/taskTypes";
@@ -45,7 +44,9 @@ export interface NormalizedLinkPaste {
   urls: string[];
 }
 
-export const normalizePastedUrls = (lines: string[]): NormalizedLinkPaste => {
+export const normalizePastedUrls = (
+  lines: readonly string[]
+): NormalizedLinkPaste => {
   const seen = new Set<string>();
   const kept: string[] = [];
   let omittedRepeats = 0;
@@ -208,7 +209,7 @@ export const runLinkPasteBatch = Effect.fnUntraced(function* (
 
 export const startLinkPaste = Effect.fnUntraced(function* (
   ctx: WriteContext,
-  urls: string[]
+  urls: readonly string[]
 ): Effect.fn.Return<{ jobId: string }, ReadError> {
   if (urls.length > LINK_PASTE_MAX_INPUT) {
     return yield* Effect.fail(
@@ -272,11 +273,6 @@ export const sweepFinishedLinkPastes = Effect.fnUntraced(function* (
   }
   return { deleted, more };
 });
-
-export const startLinkPasteWrite = appWrite(
-  Schema.Struct({ urls: Schema.mutable(Schema.Array(Schema.String)) }),
-  (ctx, { urls }) => startLinkPaste(ctx, urls)
-);
 
 export const LINK_TASKS: VaultTasks = {
   [LINK_PASTE_TASK]: Effect.fnUntraced(function* (

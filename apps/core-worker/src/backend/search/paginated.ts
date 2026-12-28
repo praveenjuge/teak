@@ -1,5 +1,5 @@
-import { SEARCH_MODES } from "@teak/api/contract";
-import { cardTypes } from "@teak/shared/constants";
+import type { SearchMode } from "@teak/api/contract";
+import type { CardType } from "@teak/shared/constants";
 import {
   clampPageSize,
   clampSearchOffset,
@@ -13,7 +13,6 @@ import {
 import { similarityRequest } from "@teak/shared/search/semantic";
 import { isShuffleSeed, shuffleBySeed } from "@teak/shared/search/shuffle";
 import {
-  CARD_LIST_SORTS,
   type CardListSort,
   type CardOrderSort,
   compareCardsBySavedAt,
@@ -21,7 +20,7 @@ import {
   normalizeCardListSort,
 } from "@teak/shared/search/sort";
 import { matchesVisualFilters } from "@teak/shared/search/visualFilters";
-import { Effect, Schema } from "effect";
+import { Effect } from "effect";
 import type { FilesNotConfigured } from "../cards/fileUrls";
 import {
   type AttachCardUrls,
@@ -31,9 +30,8 @@ import {
 } from "../cards/finish";
 import { keepVisible } from "../cards/list";
 import {
-  DocumentId,
   InvalidCursorError,
-  paginationOpts,
+  type PageRequest,
   type ReadError,
 } from "../reads/appApi";
 import type { ReadContext } from "../reads/context";
@@ -80,38 +78,27 @@ import { loadSimilarCards } from "./similar";
 // page through an index range. There is no per-page row budget, so a
 // filtered page is never cut short by one.
 
-export const createdAtRange = Schema.Struct({
-  start: Schema.Finite,
-  end: Schema.Finite,
-});
-
-export const searchCardsPaginatedArgs = Schema.Struct({
-  paginationOpts,
-  searchQuery: Schema.optional(Schema.String),
-  types: Schema.mutable(Schema.Array(Schema.Literals(cardTypes))).pipe(
-    Schema.optional
-  ),
-  favoritesOnly: Schema.optional(Schema.Boolean),
-  showTrashOnly: Schema.optional(Schema.Boolean),
-  showArchivedOnly: Schema.optional(Schema.Boolean),
-  styleFilters: Schema.mutable(Schema.Array(Schema.String)).pipe(
-    Schema.optional
-  ),
-  hueFilters: Schema.mutable(Schema.Array(Schema.String)).pipe(Schema.optional),
-  hexFilters: Schema.mutable(Schema.Array(Schema.String)).pipe(Schema.optional),
-  createdAtRange: createdAtRange.pipe(Schema.optional),
-  sort: Schema.Literals(CARD_LIST_SORTS).pipe(Schema.optional),
-  shuffleSeed: Schema.optional(Schema.Finite),
-  folderId: Schema.optional(DocumentId),
-  folderQuery: Schema.optional(Schema.String),
-  tag: Schema.optional(Schema.String),
-  mode: Schema.Literals(SEARCH_MODES).pipe(Schema.optional),
-  useRelevanceScores: Schema.optional(Schema.Boolean),
-  excludePinned: Schema.optional(Schema.Boolean),
-  retryKey: Schema.optional(Schema.String),
-});
-
-export type SearchCardsPaginatedArgs = typeof searchCardsPaginatedArgs.Type;
+/** One page of a card search: the library's filters, sort and place. */
+export interface SearchCardsPaginatedArgs {
+  createdAtRange?: { end: number; start: number };
+  excludePinned?: boolean;
+  favoritesOnly?: boolean;
+  folderId?: string;
+  folderQuery?: string;
+  hexFilters?: readonly string[];
+  hueFilters?: readonly string[];
+  mode?: SearchMode;
+  paginationOpts: PageRequest & { endCursor?: string | null };
+  searchQuery?: string;
+  showArchivedOnly?: boolean;
+  showTrashOnly?: boolean;
+  shuffleSeed?: number;
+  sort?: CardListSort;
+  styleFilters?: readonly string[];
+  tag?: string;
+  types?: readonly CardType[];
+  useRelevanceScores?: boolean;
+}
 
 /** Why a search has no page: a refused argument, a bad cursor, no file signing. */
 export type SearchFailure = FilesNotConfigured | InvalidCursorError | ReadError;
@@ -222,7 +209,6 @@ const orderingKey = (
 ) => {
   const {
     paginationOpts: _page,
-    retryKey: _retry,
     useRelevanceScores: _relevance,
     ...filters
   } = args;

@@ -130,6 +130,21 @@ type SuccessOf<Id extends PublicApiOperationId> =
     ? Response
     : HttpApiSchema.NoContent;
 
+type DecodedOf<S> = [S] extends [never]
+  ? undefined
+  : S extends Schema.Top
+    ? S["Type"]
+    : never;
+
+/** An operation's request as its schemas decode it (`decodeV1Request`). */
+export interface V1Input<Id extends PublicApiOperationId> {
+  readonly body: DecodedOf<PayloadOf<Id>>;
+  readonly params: Readonly<Record<PathNames<Spec<Id>["path"]>, string>>;
+  readonly query: [QueryOf<Id>] extends [never]
+    ? Readonly<Record<never, never>>
+    : DecodedOf<QueryOf<Id>>;
+}
+
 /** The middleware an operation goes through, if any. */
 type SecurityOf<Id extends PublicApiOperationId> =
   Operation<Id> extends { security: "none" }

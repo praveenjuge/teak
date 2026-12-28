@@ -12,6 +12,7 @@ import { matchesVisualFilters } from "@teak/shared/search/visualFilters";
 import { normalizeHexFilters } from "@teak/shared/utils/colorUtils";
 import { Effect } from "effect";
 import type { CardDoc } from "../cards/finish";
+import { ReadError } from "../reads/appApi";
 import { type CreatedAtRange, cardSavedAt, isSavedAtInRange } from "./common";
 
 export interface VisualFilterState {
@@ -27,9 +28,9 @@ const capped = <T>(values: T[]): T[] | undefined => {
 };
 
 interface VisualFilterArgs {
-  hexFilters?: string[];
-  hueFilters?: string[];
-  styleFilters?: string[];
+  hexFilters?: readonly string[];
+  hueFilters?: readonly string[];
+  styleFilters?: readonly string[];
 }
 
 /** The filters Teak knows, and whether a colour isn't one. */
@@ -51,10 +52,15 @@ export const readVisualFilters = (
 
 export const normalizeVisualFilterArgs = (
   args: VisualFilterArgs
-): Effect.Effect<VisualFilterState> => {
+): Effect.Effect<VisualFilterState, ReadError> => {
   const { hasInvalidHex, ...filters } = readVisualFilters(args);
   return hasInvalidHex
-    ? Effect.die(new Error("Invalid hexFilters"))
+    ? Effect.fail(
+        new ReadError({
+          code: "INVALID_INPUT",
+          message: "A color must be a hex color, such as `#1a2b3c`",
+        })
+      )
     : Effect.succeed(filters);
 };
 

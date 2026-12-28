@@ -3,6 +3,7 @@ import { savedAtOf } from "@teak/shared/search/sort";
 import { Effect } from "effect";
 import type { CardDoc } from "../cards/finish";
 import type { CardListScope } from "../cards/list";
+import { ReadError } from "../reads/appApi";
 import type { ReadContext } from "../reads/context";
 import type { Column } from "../schema/table";
 import { cards } from "../vault/schema";
@@ -34,12 +35,16 @@ export const isSavedAtInRange = (
   range?: CreatedAtRange
 ): boolean => !range || (savedAt >= range.start && savedAt < range.end);
 
-/** `ensureValidRange`: a plain error, answered as a 500. */
 export const ensureValidRange = Effect.fnUntraced(function* (
   range?: CreatedAtRange
 ) {
   if (range && range.start >= range.end) {
-    return yield* Effect.die(new Error("Invalid createdAtRange"));
+    return yield* Effect.fail(
+      new ReadError({
+        code: "INVALID_INPUT",
+        message: "The saved dates must start before they end",
+      })
+    );
   }
 });
 

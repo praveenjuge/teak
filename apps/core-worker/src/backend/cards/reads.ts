@@ -1,6 +1,5 @@
 import { isCardHidden } from "@teak/shared/tags";
-import { Effect, Schema } from "effect";
-import { appRead, DocumentId } from "../reads/appApi";
+import { Effect } from "effect";
 import type { ReadContext } from "../reads/context";
 import { cards, folderCards, folders } from "../vault/schema";
 import { orderBy, sql, whereClause } from "../vault/sqlExpr";
@@ -38,44 +37,42 @@ const viewScope = (
   return view === "archive" ? "archive" : "library";
 };
 
-export const viewHasHiddenCards = appRead(
-  Schema.Struct({
-    view: Schema.Literals(["all", "favorites", "archive", "trash"]).pipe(
-      Schema.optional
-    ),
-    folderId: Schema.optional(DocumentId),
-  }),
-  Effect.fnUntraced(function* (ctx, args) {
-    if (!ctx.teakUserId) {
+export const viewHasHiddenCards = Effect.fnUntraced(function* (
+  ctx: ReadContext,
+  args: {
+    folderId?: string;
+    view?: "all" | "archive" | "favorites" | "trash";
+  }
+) {
+  if (!ctx.teakUserId) {
+    return false;
+  }
+  if (args.folderId) {
+    const folder = yield* vaultDocument<{ userId: string }>(
+      ctx.vault,
+      folders,
+      ctx.vault.sql`WHERE id = ${args.folderId} LIMIT 1`
+    );
+    if (!folder || folder.userId !== ctx.teakUserId) {
       return false;
     }
-    if (args.folderId) {
-      const folder = yield* vaultDocument<{ userId: string }>(
-        ctx.vault,
-        folders,
-        ctx.vault.sql`WHERE id = ${args.folderId} LIMIT 1`
-      );
-      if (!folder || folder.userId !== ctx.teakUserId) {
-        return false;
-      }
-      const [row] = yield* vaultQuery<{ cardId: string }>(
-        ctx.vault,
-        sql`SELECT card_id AS "cardId" FROM ${folderCards} ${whereClause(folderCardRowsWhere(args.folderId, {}))} ${orderBy(...folderCardRowsOrder("desc"))} LIMIT ${1}`
-      );
-      const card = row ? yield* readOwnCard(ctx, row.cardId) : null;
-      return card !== null && isCardHidden(card);
-    }
-    const card = yield* vaultDocument<CardDoc>(
+    const [row] = yield* vaultQuery<{ cardId: string }>(
       ctx.vault,
-      cards,
-      sql`${whereClause(
-        cardListWhere({
-          includeHidden: true,
-          favoritesOnly: args.view === "favorites",
-          scope: viewScope(args.view),
-        })
-      )} ${orderBy(...cardListOrder("desc"))} LIMIT ${1}`
+      sql`SELECT card_id AS "cardId" FROM ${folderCards} ${whereClause(folderCardRowsWhere(args.folderId, {}))} ${orderBy(...folderCardRowsOrder("desc"))} LIMIT ${1}`
     );
+    const card = row ? yield* readOwnCard(ctx, row.cardId) : null;
     return card !== null && isCardHidden(card);
-  })
-);
+  }
+  const card = yield* vaultDocument<CardDoc>(
+    ctx.vault,
+    cards,
+    sql`${whereClause(
+      cardListWhere({
+        includeHidden: true,
+        favoritesOnly: args.view === "favorites",
+        scope: viewScope(args.view),
+      })
+    )} ${orderBy(...cardListOrder("desc"))} LIMIT ${1}`
+  );
+  return card !== null && isCardHidden(card);
+});

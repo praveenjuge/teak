@@ -45,17 +45,9 @@ export const serializeFolderRuleRun = (run: FolderRuleRunSummary) => ({
   completedAt: run.completedAt ?? null,
 });
 
-const param = (
-  call: { params: Readonly<Record<string, string>> },
-  name: string
-) => call.params[name] ?? "";
-
 export const FOLDER_V1_READS: V1Reads = {
   previewFolderRule: Effect.fnUntraced(function* (ctx, call) {
-    return v1Json(
-      200,
-      yield* previewFolderRule(ctx, call.query.get("q") ?? "")
-    );
+    return v1Json(200, yield* previewFolderRule(ctx, call.query.q ?? ""));
   }),
 
   listFolders: Effect.fnUntraced(function* (ctx) {
@@ -65,19 +57,19 @@ export const FOLDER_V1_READS: V1Reads = {
   }),
 
   getFolder: Effect.fnUntraced(function* (ctx, call) {
-    const folder = yield* getOwnFolder(ctx, param(call, "folderId"));
+    const folder = yield* getOwnFolder(ctx, call.params.folderId);
     return folder
       ? v1Json(200, serializeFolder(yield* folderSummary(ctx, folder)))
       : v1Json(404, { code: "NOT_FOUND", error: "Folder not found" });
   }),
 
   getFolderRuleRun: Effect.fnUntraced(function* (ctx, call) {
-    const folderId = param(call, "folderId");
+    const folderId = call.params.folderId;
     yield* requireOwnFolder(ctx, folderId);
     return v1Json(
       200,
       serializeFolderRuleRun(
-        yield* requireRuleRun(ctx, folderId, param(call, "runId"))
+        yield* requireRuleRun(ctx, folderId, call.params.runId)
       )
     );
   }),

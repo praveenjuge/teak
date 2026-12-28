@@ -6,9 +6,9 @@ import {
   getLinkCheck,
   getLinkPaste,
 } from "../../jobs/reads";
-import { appBackedRead, contractQuery } from "../../reads/v1/appBacked";
 import { type V1Reads, v1Json } from "../../reads/v1/envelope";
 import { isJobProcessing } from "../../reads/v1/isProcessing";
+import { ok } from "../../reads/v1/shape";
 import {
   getCardBacklinks,
   getCardLinkTargets,
@@ -24,103 +24,81 @@ import { viewHasHiddenCards } from "../reads";
 
 const notFound = (error: string) => v1Json(404, { code: "NOT_FOUND", error });
 
-const withIsProcessing = (job: unknown) => ({
-  ...(job as object),
-  isProcessing: isJobProcessing((job as { status: string }).status),
+const withIsProcessing = <Job extends { status: string }>(job: Job) => ({
+  ...job,
+  isProcessing: isJobProcessing(job.status),
 });
 
 export const CARD_HELPER_V1_READS: V1Reads = {
-  getVaultSetup: appBackedRead(getVaultSetup, {
-    output: (setup) =>
-      v1Json(
-        200,
+  getVaultSetup: (ctx) =>
+    Effect.map(getVaultSetup(ctx), (setup) =>
+      ok(
         setup === null
           ? { status: "ready", isProcessing: false, startedAt: null }
           : {
               status: "running",
               isProcessing: true,
-              startedAt: (setup as { startedAt: number }).startedAt,
+              startedAt: setup.startedAt,
             }
-      ),
-  }),
+      )
+    ),
 
-  getTrashCount: appBackedRead(trashCount),
+  getTrashCount: (ctx) => Effect.map(trashCount(ctx), ok),
 
-  listTopSites: appBackedRead(listTopSites, {
-    input: (call) => contractQuery("listTopSites", call.query),
-    output: (items) => v1Json(200, { items }),
-  }),
+  listTopSites: (ctx, { query }) =>
+    Effect.map(listTopSites(ctx, query), (items) => ok({ items })),
 
-  getHiddenCards: appBackedRead(viewHasHiddenCards, {
-    input: Effect.fnUntraced(function* (call) {
-      const { view, folder } = yield* contractQuery(
-        "getHiddenCards",
-        call.query
-      );
-      return {
-        ...(view === undefined ? {} : { view }),
-        ...(folder === undefined ? {} : { folderId: folder }),
-      };
-    }),
-    output: (hidden) => v1Json(200, { hidden }),
-  }),
+  getHiddenCards: (ctx, { query }) =>
+    Effect.map(
+      viewHasHiddenCards(ctx, { folderId: query.folder, view: query.view }),
+      (hidden) => ok({ hidden })
+    ),
 
-  listCardLinkSuggestions: appBackedRead(searchCardLinkSuggestions, {
-    input: (call) => ({
-      query: call.query.get("q") ?? "",
-      ...(call.query.has("exclude")
-        ? { excludeCardId: call.query.get("exclude") }
-        : {}),
-    }),
-    output: (items) => v1Json(200, { items }),
-  }),
+  listCardLinkSuggestions: (ctx, { query }) =>
+    Effect.map(
+      searchCardLinkSuggestions(ctx, {
+        excludeCardId: query.exclude,
+        query: query.q ?? "",
+      }),
+      (items) => ok({ items })
+    ),
 
-  listCardLinkTargets: appBackedRead(getCardLinkTargets, {
-    input: (call) => ({ cardIds: call.query.getAll("id") }),
-    output: (items) => v1Json(200, { items }),
-  }),
+  listCardLinkTargets: (ctx, { query }) =>
+    Effect.map(getCardLinkTargets(ctx, { cardIds: query.id ?? [] }), (items) =>
+      ok({ items })
+    ),
 
-  getCardFileUrl: appBackedRead(getFileDownloadUrl, {
-    input: (call) => ({ cardId: call.params.cardId }),
-    output: (url) => v1Json(200, { url }),
-  }),
+  getCardFileUrl: (ctx, { params }) =>
+    Effect.map(getFileDownloadUrl(ctx, params), (url) => ok({ url })),
 
-  getCardSimilarSummary: appBackedRead(similarAnchorSummary, {
-    input: (call) => ({ cardId: call.params.cardId }),
-    output: (summary) => v1Json(200, withIsProcessing(summary)),
-  }),
+  getCardSimilarSummary: (ctx, { params }) =>
+    Effect.map(similarAnchorSummary(ctx, params), (summary) =>
+      ok(withIsProcessing(summary))
+    ),
 
-  listCardBacklinks: appBackedRead(getCardBacklinks, {
-    input: (call) => ({ cardId: call.params.cardId }),
-    output: (result) => {
-      const { backlinks, hasMore } = result as {
-        backlinks: unknown[];
-        hasMore: boolean;
-      };
-      return v1Json(200, { items: backlinks, hasMore });
-    },
-  }),
+  listCardBacklinks: (ctx, { params }) =>
+    Effect.map(getCardBacklinks(ctx, params), ({ backlinks, hasMore }) =>
+      ok({ items: backlinks, hasMore })
+    ),
 
-  getCardLinkCheck: appBackedRead(getLinkCheck, {
-    input: (call) => ({ cardId: call.params.cardId }),
-    output: (check) => v1Json(200, { check }),
-  }),
+  getCardLinkCheck: (ctx, { params }) =>
+    Effect.map(getLinkCheck(ctx, params), (check) => ok({ check })),
 
-  getLatestImport: appBackedRead(getLatestImport, {
-    output: (latest) =>
-      v1Json(200, { import: latest && withIsProcessing(latest) }),
-  }),
+  getLatestImport: (ctx) =>
+    Effect.map(getLatestImport(ctx), (latest) =>
+      ok({ import: latest && withIsProcessing(latest) })
+    ),
 
-  listImportFailures: appBackedRead(getImportFailureSamples, {
-    input: (call) => ({ jobId: call.params.importId }),
-    output: (items) => v1Json(200, { items }),
-  }),
+  listImportFailures: (ctx, { params }) =>
+    Effect.map(
+      getImportFailureSamples(ctx, { jobId: params.importId }),
+      (items) => ok({ items })
+    ),
 
-  getLinkPaste: appBackedRead(getLinkPaste, {
-    input: (call) => ({ jobId: call.params.pasteId }),
-    output: (paste) =>
+  getLinkPaste: (ctx, { params }) =>
+    Effect.map(getLinkPaste(ctx, { jobId: params.pasteId }), (paste) =>
       paste === null
         ? notFound("Link paste not found")
-        : v1Json(200, withIsProcessing(paste)),
-  }),
+        : ok(withIsProcessing(paste))
+    ),
 };

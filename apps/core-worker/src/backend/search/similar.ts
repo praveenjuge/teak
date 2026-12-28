@@ -6,9 +6,8 @@ import {
   SIMILAR_MIN_SCORE,
 } from "@teak/shared/search/semantic";
 import { tokenizeSearchInput } from "@teak/shared/search/tokenization";
-import { Effect, Schema } from "effect";
+import { Effect } from "effect";
 import type { CardDoc } from "../cards/finish";
-import { appRead } from "../reads/appApi";
 import type { ReadContext } from "../reads/context";
 import { vaultRows } from "../vault/vaultSql";
 import type { SemanticRanking } from "./caches";
@@ -97,24 +96,24 @@ const anchorTitle = (card: CardDoc): string =>
     "Untitled card"
   ).slice(0, ANCHOR_TITLE_MAX);
 
-export const similarAnchorSummary = appRead(
-  Schema.Struct({ cardId: Schema.String }),
-  Effect.fnUntraced(function* (ctx, { cardId }) {
-    const card = ctx.teakUserId ? yield* loadCard(ctx, cardId) : null;
-    if (!card || card.isDeleted) {
-      return { status: "unavailable" as const };
-    }
-    const [embedding] = yield* vaultRows<{ hash: string | null }>(
-      ctx.vault.sql<{
-        hash: string | null;
-      }>`SELECT hash FROM card_embeddings WHERE card_id = ${card._id} LIMIT 1`
-    );
-    return {
-      status:
-        embedding?.hash === null || embedding?.hash === undefined
-          ? "pending"
-          : "ok",
-      title: anchorTitle(card),
-    };
-  })
-);
+export const similarAnchorSummary = Effect.fnUntraced(function* (
+  ctx: ReadContext,
+  { cardId }: { cardId: string }
+) {
+  const card = ctx.teakUserId ? yield* loadCard(ctx, cardId) : null;
+  if (!card || card.isDeleted) {
+    return { status: "unavailable" as const };
+  }
+  const [embedding] = yield* vaultRows<{ hash: string | null }>(
+    ctx.vault.sql<{
+      hash: string | null;
+    }>`SELECT hash FROM card_embeddings WHERE card_id = ${card._id} LIMIT 1`
+  );
+  return {
+    status:
+      embedding?.hash === null || embedding?.hash === undefined
+        ? "pending"
+        : "ok",
+    title: anchorTitle(card),
+  };
+});

@@ -1,103 +1,45 @@
 import { checkV1Answer } from "@teak/api/answerCheck";
 import type { PublicApiOperationId } from "@teak/api/contract";
-import {
-  TeakApi,
-  V1_AREAS,
-  V1Auth,
-  V1Connect,
-  V1Session,
-  v1OperationsIn,
-} from "@teak/api/httpApi";
-import { decodeRequest } from "@teak/api/issues";
-import {
-  checkV1Body,
-  checkV1Query,
-  type V1Refusal,
-} from "@teak/api/requestCheck";
-import { BootstrapAccountRequest } from "@teak/api/schemas/account";
-import {
-  Cause,
-  Context,
-  Data,
-  Effect,
-  Layer,
-  Option,
-  Random,
-  Scope,
-} from "effect";
-import {
-  HttpRouter,
-  HttpServer,
-  HttpServerRequest,
-  HttpServerResponse,
-} from "effect/http";
-import { HttpApiBuilder, HttpApiError } from "effect/http-api";
+import { decodeV1Request } from "@teak/api/requestCheck";
+import { Data, Effect, Random } from "effect";
 import { failureOf, fromPromise } from "../../../boundary/entry";
 import { errorMessage } from "../../../errors";
-import type { Bindings, TeakConfig } from "../../../services";
 import { authConfig } from "../../account/reads";
 import { bootstrap } from "../../auth/bootstrap";
 import { edgeHandoffFor, handedOffCaller } from "../../auth/edgeHandoff";
 import type { KeySet } from "../../auth/jwksCache";
 import { oauthDisconnect } from "../../auth/oauthDisconnect";
 import { invalidAuthLimit } from "../../auth/rateLimits";
-import { authorizedCaller, type V1Caller } from "../../auth/v1Caller";
+import { authorizedCaller } from "../../auth/v1Caller";
 import { bearerToken, checkSessionToken } from "../../auth/workosSession";
 import type { Env } from "../../env";
 import { notServedBody } from "../serve";
 import {
-  chargedAnswer,
   limitedAnswer,
   servesV1Operation,
-  type V1OperationCall,
   v1Answer,
   v1Operation,
 } from "./operation";
 
-// `/v1` served from `TeakApi` (packages/api) with `HttpApiBuilder`. The
-// contract routes each request to its operation, `V1Auth` checks the
-// credential, and the contract decodes the query and the JSON body. The
-// vault still answers every operation from the raw request, as it always
-// has, so answers don't change; where the contract and the vault disagree
-// on an input, the vault's answer stands and the disagreement is logged
-// (`[v1] contract drift`), so the contract can take over the parsing.
+// One `/v1` request over HTTP: its credential is checked first, then
+// `v1Operation` decodes it with the contract and runs it in the caller's
+// vault. A few operations need no caller, or check their own.
 
-interface V1RequestState {
-  caller?: V1Caller;
+interface V1Request {
   readonly env: Env;
-  failure?: Cause.Cause<unknown>;
   readonly keySet: KeySet;
   readonly operationId: PublicApiOperationId;
   readonly params: Readonly<Record<string, string>>;
   readonly request: Request;
 }
 
-class V1Request extends Context.Service<V1Request, V1RequestState>()(
-  "teak/V1Request"
-) {}
-
-const currentRequest = Effect.serviceOption(V1Request).pipe(
-  Effect.map(Option.getOrThrow)
-);
-
-const perRequest = <A, E>(
-  effect: Effect.Effect<A, E, Bindings | TeakConfig>
-): Effect.Effect<A, E> => effect as Effect.Effect<A, E>;
-
-const NO_CALLER = new Set<PublicApiOperationId>([
-  "bootstrapAccount",
-  "disconnectOAuthConsent",
-  "getAuthConfig",
-]);
-
 /**
  * The credential, checked as the edge or `authorizedCaller` checks it: the
  * caller, or the refusal. The call that runs the operation charges the
  * caller's request limit (./operation.ts).
  */
-const authorize = (state: V1RequestState) =>
+const authorize = ({ env, keySet, request }: V1Request) =>
   Effect.gen(function* () {
-    const { env, keySet, request } = state;
     // The edge proxy checked the credential already, unless it was a
     // Teak app's session (or the request didn't come through it).
     const handoff = edgeHandoffFor(request);
@@ -106,148 +48,16 @@ const authorize = (state: V1RequestState) =>
       (yield* authorizedCaller(env, request, "api", { keySet }).pipe(
         Effect.orDie
       ));
-    if (!("teakUserId" in caller)) {
-      // A credential that didn't check out spends the shared limit.
-      const limited =
-        caller.status === 401
-          ? yield* invalidAuthLimit(env, handoff).pipe(Effect.orDie)
-          : null;
-      const refusal = limited ?? caller;
-      return v1Answer(refusal.status, refusal.body, refusal.headers);
+    if ("teakUserId" in caller) {
+      return caller;
     }
-    state.caller = caller;
-    return caller;
-  });
-
-const checkCaller = <E, R>(
-  httpEffect: Effect.Effect<HttpServerResponse.HttpServerResponse, E, R>
-) =>
-  Effect.gen(function* () {
-    const state = yield* currentRequest;
-    if (NO_CALLER.has(state.operationId)) {
-      return yield* httpEffect;
-    }
-    // An operation the backend doesn't serve says so to anyone.
-    if (
-      !servesV1Operation({
-        method: state.request.method,
-        operationId: state.operationId,
-      })
-    ) {
-      return HttpServerResponse.fromWeb(
-        v1Answer(501, notServedBody(state.operationId))
-      );
-    }
-    const caller = yield* perRequest(authorize(state));
-    if (caller instanceof Response) {
-      return HttpServerResponse.fromWeb(caller);
-    }
-    return yield* httpEffect;
-  });
-
-/**
- * Every credential is checked the same way, whichever scheme the
- * operation names: `authorize` tells keys, Connect tokens and Teak app
- * sessions apart, and refuses one an operation doesn't take.
- */
-const V1AuthLive = Layer.mergeAll(
-  Layer.succeed(V1Auth, { bearerAuth: checkCaller }),
-  Layer.succeed(V1Session, { session: checkCaller }),
-  Layer.succeed(V1Connect, { connectRevocation: checkCaller })
-);
-
-/**
- * The operations whose query and body the contract decodes: a request it
- * refuses is answered here, as the vault would answer it, without reaching
- * the vault. `contractParity.test.ts` holds each to the vault's answers.
- * Every other operation's input is still judged by the vault, and the
- * contract's view is only logged where the two disagree.
- */
-export const CONTRACT_DECODES: ReadonlySet<PublicApiOperationId> = new Set([
-  "addCardsToFolder",
-  "bulkCards",
-  "createApiKey",
-  "createCheckout",
-  "createCard",
-  "createFolder",
-  "createHighlight",
-  "createImport",
-  "createPageSnapshotUpload",
-  "createThumbnailUpload",
-  "createUpload",
-  "deleteCard",
-  "deleteTag",
-  "findDuplicateCard",
-  "getCard",
-  "getCardContent",
-  "getHiddenCards",
-  "listCardChanges",
-  "listCardLinkSuggestions",
-  "listCardLinkTargets",
-  "listCards",
-  "listConnections",
-  "listLibraryCards",
-  "listSessions",
-  "listTopSites",
-  "mergeTags",
-  "prepareMultipartUpload",
-  "previewFolderRule",
-  "recordImportPart",
-  "recordMultipartPart",
-  "refreshCardMediaUrl",
-  "removeCardsFromFolder",
-  "renameTag",
-  "reorderPinnedCards",
-  "requestLibraryMeaning",
-  "requestLibraryRelevance",
-  "resumeImport",
-  "setCardFavorite",
-  "setCardFolders",
-  "setCardPinned",
-  "setCardThumbnail",
-  "setEmailSaving",
-  "startLinkPaste",
-  "undoCardThumbnail",
-  "updateCard",
-  "updateFolder",
-  "updateHighlight",
-  "updateMe",
-]);
-
-const noteDrift = (
-  operationId: PublicApiOperationId,
-  refusal: V1Refusal | null,
-  response: Response
-) =>
-  Effect.gen(function* () {
-    if (refusal !== null && response.status < 400) {
-      yield* Effect.logWarning("[v1] contract drift").pipe(
-        Effect.annotateLogs({
-          operationId,
-          contract: refusal.error,
-          vault: response.status,
-        })
-      );
-      return;
-    }
-    if (refusal === null && response.status === 400) {
-      const body = yield* Effect.promise(() =>
-        response
-          .clone()
-          .json()
-          .catch(() => null)
-      );
-      const code = (body as { code?: unknown } | null)?.code;
-      if (code === "INVALID_INPUT" || code === "BAD_REQUEST") {
-        yield* Effect.logWarning("[v1] contract drift").pipe(
-          Effect.annotateLogs({
-            operationId,
-            contract: "accepted",
-            vault: String((body as { error?: unknown }).error),
-          })
-        );
-      }
-    }
+    // A credential that didn't check out spends the shared limit.
+    const limited =
+      caller.status === 401
+        ? yield* invalidAuthLimit(env, handoff).pipe(Effect.orDie)
+        : null;
+    const refusal = limited ?? caller;
+    return v1Answer(refusal.status, refusal.body, refusal.headers);
   });
 
 const ANSWER_CHECK_RATE = 0.05;
@@ -286,141 +96,44 @@ const noteAnswerDrift = (
     }
   });
 
-/**
- * One operation: refused by the contract where it decodes the operation's
- * input, otherwise answered by the vault from the raw request.
- */
-const serveOperation = (state: V1RequestState) =>
+const callerOperation = (options: V1Request) =>
   Effect.gen(function* () {
-    const { env, keySet, operationId, request } = state;
-    switch (operationId) {
-      case "disconnectOAuthConsent":
-        return yield* oauthDisconnect(env, request).pipe(Effect.orDie);
-      // Sign-in's settings need no credential and no vault.
-      case "getAuthConfig":
-        return v1Answer(200, authConfig({ env }));
-      case "bootstrapAccount":
-        return yield* v1Bootstrap(env, request, keySet);
-      default:
-        break;
-    }
-    const call: V1OperationCall = {
-      body:
-        request.method === "GET"
-          ? ""
-          : yield* fromPromise(() => request.text()),
-      idempotencyKey: request.headers.get("Idempotency-Key"),
-      method: request.method,
-      operationId,
-      params: { ...state.params },
-      url: request.url,
-    };
-    if (!servesV1Operation(call)) {
+    const { operationId, params, request } = options;
+    const { method } = request;
+    // An operation the backend doesn't serve says so to anyone.
+    if (!servesV1Operation({ method, operationId })) {
       return v1Answer(501, notServedBody(operationId));
     }
-    const caller = state.caller ?? (yield* authorize(state));
+    const caller = yield* authorize(options);
     if (caller instanceof Response) {
       return caller;
     }
-    const refusal =
-      checkV1Query(operationId, new URL(request.url)) ??
-      (call.method === "GET" ? null : checkV1Body(operationId, call.body));
-    if (refusal && CONTRACT_DECODES.has(operationId)) {
-      return yield* chargedAnswer(caller, v1Answer(400, refusal));
-    }
-    const response = yield* v1Operation(caller, call);
-    yield* noteDrift(operationId, refusal, response);
+    const response = yield* v1Operation(caller, {
+      body: method === "GET" ? "" : yield* fromPromise(() => request.text()),
+      idempotencyKey: request.headers.get("Idempotency-Key"),
+      method,
+      operationId,
+      params: { ...params },
+      url: request.url,
+    });
     yield* noteAnswerDrift(operationId, response);
     return response;
   }).pipe(Effect.catchTag("ApiRequestLimited", limitedAnswer));
 
-const handler = () =>
-  Effect.gen(function* () {
-    const state = yield* currentRequest;
-    const exit = yield* Effect.exit(perRequest(serveOperation(state)));
-    if (exit._tag === "Failure") {
-      state.failure = exit.cause;
-      return HttpServerResponse.empty({ status: 500 });
-    }
-    return HttpServerResponse.fromWeb(exit.value);
-  });
-
-const GroupsLive = V1_AREAS.map(
-  (area) =>
-    HttpApiBuilder.group(TeakApi, area, (handlers) => {
-      let served = handlers as unknown as {
-        handleRaw: (id: string, run: () => unknown) => typeof served;
-      };
-      for (const id of v1OperationsIn(area)) {
-        served = served.handleRaw(id, handler);
-      }
-      return served as never;
-    }) as Layer.Layer<never>
-).reduce((all, group) => Layer.merge(all, group));
-
-const V1ApiLive = HttpApiBuilder.layer(TeakApi).pipe(
-  Layer.provide(GroupsLive),
-  Layer.provide(V1AuthLive),
-  Layer.provide(HttpServer.layerServices)
-);
-
-type V1App = Effect.Effect<
-  HttpServerResponse.HttpServerResponse,
-  unknown,
-  HttpServerRequest.HttpServerRequest | Scope.Scope
->;
-
-let built: V1App | undefined;
-
-const v1App = (): V1App => {
-  built ??= Effect.runSync(
-    HttpRouter.toHttpEffect(V1ApiLive as Layer.Layer<never>).pipe(
-      Effect.provideService(Scope.Scope, Scope.makeUnsafe())
-    )
-  ) as V1App;
-  return built;
+export const serveV1 = (options: V1Request) => {
+  const { env, keySet, operationId, request } = options;
+  switch (operationId) {
+    case "disconnectOAuthConsent":
+      return oauthDisconnect(env, request).pipe(Effect.orDie);
+    // Sign-in's settings need no credential and no vault.
+    case "getAuthConfig":
+      return Effect.succeed(v1Answer(200, authConfig({ env })));
+    case "bootstrapAccount":
+      return v1Bootstrap(env, request, keySet);
+    default:
+      return callerOperation(options);
+  }
 };
-
-const refusedByContract = (cause: Cause.Cause<unknown>) =>
-  cause.reasons.some(
-    (reason) =>
-      (Cause.isDieReason(reason) &&
-        HttpApiError.HttpApiSchemaError.is(reason.defect)) ||
-      (Cause.isFailReason(reason) &&
-        HttpApiError.HttpApiSchemaError.is(reason.error))
-  );
-
-export const serveV1 = (options: {
-  env: Env;
-  keySet: KeySet;
-  operationId: PublicApiOperationId;
-  params: Readonly<Record<string, string>>;
-  request: Request;
-}) =>
-  Effect.gen(function* () {
-    const state: V1RequestState = { ...options };
-    const exit = yield* v1App().pipe(
-      Effect.provideService(
-        HttpServerRequest.HttpServerRequest,
-        HttpServerRequest.fromWeb(options.request)
-      ),
-      Effect.provideService(V1Request, state),
-      Effect.scoped,
-      Effect.exit
-    );
-    if (state.failure) {
-      return yield* Effect.failCause(state.failure);
-    }
-    if (exit._tag === "Success") {
-      return HttpServerResponse.toWeb(exit.value);
-    }
-    if (!refusedByContract(exit.cause)) {
-      return yield* Effect.failCause(exit.cause);
-    }
-    return yield* serveOperation(state);
-  });
-
-class InvalidJsonBody extends Data.TaggedError("InvalidJsonBody") {}
 
 class BootstrapFailed extends Data.TaggedError("BootstrapFailed")<{
   cause: unknown;
@@ -444,17 +157,16 @@ const v1Bootstrap = (env: Env, request: Request, keys: KeySet) =>
       });
     }
     const text = yield* fromPromise(() => request.text());
-    const body: unknown = text.trim()
-      ? yield* Effect.try({
-          try: () => JSON.parse(text) as unknown,
-          catch: () => new InvalidJsonBody(),
-        })
-      : {};
-    const args = decodeRequest(BootstrapAccountRequest, body);
-    if ("error" in args) {
-      return v1Answer(400, { code: "INVALID_INPUT", error: args.error });
+    const decoded = decodeV1Request("bootstrapAccount", {
+      body: text.trim() ? text : "{}",
+      params: {},
+      query: new URLSearchParams(),
+    });
+    if ("refusal" in decoded) {
+      return v1Answer(400, decoded.refusal);
     }
-    const result = yield* bootstrap(env, verified.claims, args.value).pipe(
+    const { body } = decoded.input;
+    const result = yield* bootstrap(env, verified.claims, body).pipe(
       Effect.catchCause((cause) =>
         Effect.fail(new BootstrapFailed({ cause: failureOf(cause) }))
       )
@@ -462,10 +174,6 @@ const v1Bootstrap = (env: Env, request: Request, keys: KeySet) =>
     return v1Answer(200, result);
   }).pipe(
     Effect.catchTags({
-      InvalidJsonBody: () =>
-        Effect.succeed(
-          v1Answer(400, { code: "BAD_REQUEST", error: "Invalid JSON body" })
-        ),
       SessionCheckUnavailable: ({ cause }) =>
         Effect.logError("[auth] AuthKit keys unavailable", cause).pipe(
           Effect.as(
