@@ -45,17 +45,21 @@ layer(ScriptServices, { excludeTestServices: true })("CI scripts", (it) => {
       const { dir, first } = yield* repo;
       const run = (sha: string) => {
         const outputs: Record<string, string> = {};
-        return lastPassingCommit(dir).pipe(
+        return lastPassingCommit(dir, "e2e.yml").pipe(
           Effect.provide(
             Layer.merge(
               Actions.memory({ outputs, summary: [] }),
               Layer.succeed(Gh, {
-                run: () =>
+                run: (args) =>
                   Effect.succeed({
                     status: 0,
                     stderr: "",
                     stdout: JSON.stringify({
-                      workflow_runs: [{ head_sha: sha }],
+                      workflow_runs: args.some((arg) =>
+                        arg.includes("/workflows/e2e.yml/runs?branch=main")
+                      )
+                        ? [{ head_sha: sha }]
+                        : [],
                     }),
                   }),
               })

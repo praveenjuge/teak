@@ -16,28 +16,49 @@ on:
 
 concurrency:
   group: e2e-${{ github.event_name }}-${{ github.ref }}
-  cancel-in-progress: true
+  # On main a run finishes and the newest push waits its turn, so a burst of
+  # pushes still gets answers.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
 
 jobs:
   changes:
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' || github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
     outputs:
       e2e: ${{ steps.filter.outputs.e2e }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          fetch-depth: 2
-      # The checkout is the pull request merged into its base, so the first
-      # parent is the base. A diff that fails counts as a change.
+          fetch-depth: ${{ github.event_name == 'push' && '0' || '2' }}
+      - uses: ./.github/actions/setup-bun
+        if: github.event_name == 'push'
+        with:
+          install: "true"
+          filter: "@teak/scripts"
+      # Not the previous commit: its run may have failed or never started, and
+      # a docs push must not leave that commit's change untested.
+      - name: Find the last commit that passed E2E on main
+        id: base
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bun --no-env-file scripts/ci/last-passing-commit.ts e2e.yml
+      # A pull request's checkout is it merged into its base, so the first
+      # parent is the base. No known base, or a diff that fails, counts as a
+      # change.
       - id: filter
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || steps.base.outputs.sha }}
         run: |
-          if git diff --quiet HEAD^1 HEAD -- . \
+          if [ -n "$BASE" ] && git diff --quiet "$BASE" HEAD -- . \
             ':(exclude)apps/docs/content' \
             ':(exclude).agents' \
             ':(exclude,glob)**/*.md' \
@@ -50,7 +71,7 @@ jobs:
 
   pull-request:
     needs: changes
-    if: ${{ !cancelled() && (github.event_name == 'push' || (github.event_name == 'pull_request' && (needs.changes.result == 'failure' || needs.changes.outputs.e2e == 'true'))) }}
+    if: ${{ !cancelled() && (needs.changes.result == 'failure' || needs.changes.outputs.e2e == 'true') }}
     name: Chromium ${{ matrix.shard }}/6
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -89,7 +110,7 @@ jobs:
 
   extension-and-smoke:
     needs: changes
-    if: ${{ !cancelled() && (github.event_name == 'push' || (github.event_name == 'pull_request' && (needs.changes.result == 'failure' || needs.changes.outputs.e2e == 'true'))) }}
+    if: ${{ !cancelled() && (needs.changes.result == 'failure' || needs.changes.outputs.e2e == 'true') }}
     name: Extension, OAuth runtime and clean smoke
     runs-on: ubuntu-latest
     timeout-minutes: 40

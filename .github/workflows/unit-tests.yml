@@ -7,7 +7,9 @@ on:
 
 concurrency:
   group: unit-tests-${{ github.ref }}
-  cancel-in-progress: true
+  # On main a run finishes and the newest push waits its turn, so a burst of
+  # pushes still gets answers.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -49,7 +51,7 @@ jobs:
         if: github.event_name == 'push'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: bun --no-env-file scripts/ci/last-passing-commit.ts
+        run: bun --no-env-file scripts/ci/last-passing-commit.ts unit-tests.yml
       # A pull request's checkout is it merged into its base, so the first
       # parent is the base. A diff that fails counts as a change.
       - id: filter
