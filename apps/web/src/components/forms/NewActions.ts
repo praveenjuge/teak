@@ -147,7 +147,7 @@ export const NewActions = Html.component({
             h.div
               .attr("data-slot", "dropdown-menu-content")
               .onMount(runShortcuts())
-              .class("menu popup-motion popup-scroll menu-md")
+              .class("menu popup-scroll menu-md")
           )
           .children(
             items.map(({ value, key, label }) =>

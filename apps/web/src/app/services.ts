@@ -3,6 +3,7 @@ import { Effect, Stream } from "effect";
 import * as Atom from "effect/reactivity/Atom";
 import type * as Router from "effect/ui/Router";
 import { addCardServices } from "@/components/forms/addCardServices";
+import { preloadMenus } from "@/components/menus";
 import { shortcutServices } from "@/components/shortcuts";
 import { keepSession } from "@/lib/accessToken";
 import { approachPage } from "@/lib/approachPage";
@@ -12,6 +13,7 @@ import { followSidebar } from "@/lib/followSidebar";
 import type { AppSession } from "@/lib/pageData";
 import { locationAtom } from "@/lib/routerAtom";
 import { keepPageKept } from "@/lib/savedPage";
+import { whenIdle } from "@/lib/scoped";
 import { keepShareWorker } from "@/lib/share/registerShareWorker";
 import { followTheme } from "@/lib/themePreference";
 
@@ -54,7 +56,14 @@ export const appServices = (
       keepShareWorker,
       keepPageKept,
       during(frameOpenAtom, (open) =>
-        open ? Effect.andThen(addCardServices, shortcutServices) : Effect.void
+        open
+          ? Effect.all(
+              [addCardServices, shortcutServices, whenIdle(preloadMenus)],
+              {
+                discard: true,
+              }
+            )
+          : Effect.void
       ),
     ],
     { discard: true }

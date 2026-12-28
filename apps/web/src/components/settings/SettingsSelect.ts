@@ -99,7 +99,7 @@ export function makeSettingsSelect<
               h.div
                 .attr("aria-label", label)
                 .attr("data-slot", "select-content")
-                .class("popup-motion popup-scroll select-popup")
+                .class("popup-scroll select-popup")
             )
             .children(
               select

@@ -779,23 +779,10 @@
       0 4px 6px -1px rgb(0 0 0 / 0.1),
       0 2px 4px -2px rgb(0 0 0 / 0.1);
     outline-style: none;
-    transition:
-      opacity 150ms var(--ease),
-      scale 150ms var(--ease);
 
     @media (forced-colors: active) {
       outline: 2px solid transparent;
       outline-offset: 2px;
-    }
-
-    &[data-ending-style] {
-      scale: 95%;
-      opacity: 0;
-    }
-
-    &[data-starting-style] {
-      scale: 95%;
-      opacity: 0;
     }
   }
 

@@ -113,7 +113,7 @@ export const ViewMenu = Html.component({
           .popup(
             h.div
               .attr("data-slot", "dropdown-menu-content")
-              .class("menu popup-motion popup-scroll menu-md")
+              .class("menu popup-scroll menu-md")
           )
           .children(
             p.types.length > 0 && h.div.class(heading).children(p.show),

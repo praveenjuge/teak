@@ -17,7 +17,7 @@ import { sidebarMenuActionClass } from "@/components/ui/sidebarStyles";
 import { FOLDER_DOT_CLASSES, folderColorLabel } from "@/lib/folders";
 import { I18n } from "@/lib/i18n";
 
-const popup = "menu popup-motion popup-scroll";
+const popup = "menu popup-scroll";
 const positioner = "positioner";
 const row = "menu-item folder-menu-item";
 const normal = "highlightable menu-item-plain";

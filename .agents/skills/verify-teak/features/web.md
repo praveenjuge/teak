@@ -139,8 +139,9 @@ A card grows out of its tile and goes back (`apps/web/src/styles/viewTransitions
 
 **Reach it:** open `<web>/`, click a card, and press Escape.
 
-**Proved by** `bunx e2e run src/web/card-move.e2e.ts src/web/click-speed.e2e.ts` from `e2e`.
+**Proved by** `bunx e2e run src/web/card-move.e2e.ts src/web/click-speed.e2e.ts src/web/dropdowns.e2e.ts` from `e2e`.
 
+- Menus and selects open with no animation, and their code arrives while the page is idle (`apps/web/src/components/menus.ts`).
 - To see a move halfway, pause `document.getAnimations()` once the transition is ready.
 - Two elements named `open-card` at once cancel the move. A closing card still shows for a moment, so it gives the name up.
 

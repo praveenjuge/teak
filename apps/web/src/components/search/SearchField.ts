@@ -9,10 +9,10 @@ import {
   SmartQueryChips,
   SmartQueryProps,
 } from "@/components/folders/SmartQueryChips";
+import { FilterMenu } from "@/components/menus";
 import { Icon } from "@/components/ui/Icon";
 import { kbd } from "@/components/ui/parts";
 import { LIBRARY_SEARCH_ATTRIBUTE } from "@/lib/keyboardShortcuts";
-import { loadPart } from "@/lib/loadPart";
 import { MAX_URL_SEARCH_LENGTH } from "@/lib/searchUrlState";
 import { filterIcons, moreFiltersClass, suggestionIcons } from "./filterChips";
 import { searchFieldClassName } from "./searchFieldClass";
@@ -75,13 +75,6 @@ const Message = UiSchema.TaggedEnum({
 type H = Html.H<typeof Message.Type> & {
   readonly props: typeof SearchFieldProps.Type;
 };
-
-const FilterMenu = Component.lazy("FilterMenu", () =>
-  loadPart(
-    () => import("./FilterMenu"),
-    (module) => module.FilterMenu
-  )
-);
 
 const searchInput = Html.ref("LibrarySearch", "input");
 

@@ -214,13 +214,6 @@ export const CardActionsMenu = Html.component({
       return h.div.class("no-box").children();
     }
     const label = t("moreActions");
-    // "Press <kbd>?</kbd> for all shortcuts", in pieces: every second one is
-    // a key.
-    const hint = controls.mobile
-      ? []
-      : t
-          .markup("shortcutsHint", { kbd: (key) => `<kbd>${key}</kbd>` })
-          .split(/<\/?kbd>/);
     const menu = Menu(h, {
       props: {
         open,
@@ -331,19 +324,7 @@ export const CardActionsMenu = Html.component({
               .attr("data-slot", "dropdown-menu-content")
               .class("menu card-actions-menu")
           )
-          .children(
-            rows,
-            hint.length > 0 &&
-              h.div
-                .class("card-actions-facts")
-                .children(
-                  hint.map((part, i) =>
-                    i % 2
-                      ? h.kbd.class("card-actions-key").children(part)
-                      : part
-                  )
-                )
-          );
+          .children(rows);
         return h.div
           .class("no-box")
           .children(

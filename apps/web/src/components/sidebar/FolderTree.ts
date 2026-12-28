@@ -10,6 +10,7 @@ import * as HtmlCommand from "effect/ui/html/HtmlCommand";
 import * as Mount from "effect/ui/Mount";
 import * as UiSchema from "effect/ui/UiSchema";
 import { Ellipsis, Folder, FolderPlus, FolderSearch, Plus } from "vadivam";
+import { FolderMenu } from "@/components/menus";
 import { Icon } from "@/components/ui/Icon";
 import {
   sidebarGroup,
@@ -95,13 +96,6 @@ const report = Mount.make(
       captureClientException(error, { "ui.boundary": "sidebar-folders" });
       return Component.noop;
     })
-);
-
-const FolderMenu = Component.lazy("FolderMenu", () =>
-  loadPart(
-    () => import("./FolderMenu"),
-    (module) => module.FolderMenu
-  )
 );
 
 const Tip = Component.lazy("SidebarTip", () =>

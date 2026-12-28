@@ -801,7 +801,6 @@
       "resetImage": "Reset to original image",
       "savePdf": "Save PDF",
       "savingPdf": "Saving PDF…",
-      "shortcutsHint": "Press <kbd>?</kbd> for all shortcuts",
       "editLink": "Edit link…"
     },
     "toasts": {

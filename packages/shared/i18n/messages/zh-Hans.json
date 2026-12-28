@@ -801,7 +801,6 @@
       "resetImage": "恢复为原始图片",
       "savePdf": "保存 PDF",
       "savingPdf": "正在保存 PDF…",
-      "shortcutsHint": "按 <kbd>?</kbd> 查看所有快捷键",
       "editLink": "编辑链接…"
     },
     "toasts": {

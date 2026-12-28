@@ -11,23 +11,6 @@
     outline-style: none;
   }
 
-  .popup-motion {
-    transform-origin: var(--transform-origin);
-    transition:
-      opacity 150ms var(--ease),
-      scale 150ms var(--ease);
-
-    &[data-ending-style] {
-      scale: 95%;
-      opacity: 0;
-    }
-
-    &[data-starting-style] {
-      scale: 95%;
-      opacity: 0;
-    }
-  }
-
   .popup-scroll {
     max-height: var(--available-height);
     overflow-x: hidden;

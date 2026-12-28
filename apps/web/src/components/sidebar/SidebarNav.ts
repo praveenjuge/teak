@@ -8,6 +8,7 @@ import * as UiSchema from "effect/ui/UiSchema";
 import type * as View from "effect/ui/View";
 import { type IconNode, PanelLeft, Plus } from "vadivam";
 import { LogoMark } from "@/components/ui/brand";
+import { NewActions } from "@/components/menus";
 import { Icon } from "@/components/ui/Icon";
 import {
   sidebarGroup,
@@ -47,12 +48,6 @@ const PRIMARY_VIEWS = ["all", "favorites"] as const;
 const SECONDARY_VIEWS = ["archive", "trash"] as const;
 const TIP_DELAY_MS = 300;
 
-const NewActions = Component.lazy("NewMenu", () =>
-  loadPart(
-    () => import("../forms/NewActions"),
-    (module) => module.NewActions
-  )
-);
 const TipPopup = Component.lazy("SidebarTip", () =>
   loadPart(
     () => import("../shortcuts/shortcutTipView"),

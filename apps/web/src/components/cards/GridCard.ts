@@ -6,6 +6,7 @@ import * as HtmlCommand from "effect/ui/html/HtmlCommand";
 import * as Mount from "effect/ui/Mount";
 import * as UiSchema from "effect/ui/UiSchema";
 import { ArrowUpRight, Check, Ellipsis, Heart } from "vadivam";
+import { CardMenu } from "@/components/menus";
 import { Icon } from "@/components/ui/Icon";
 import { onApple } from "@/lib/applePlatform";
 import {
@@ -40,12 +41,6 @@ import { type CardMenuPick, cardMenuEntries } from "./cardMenuEntries";
 import { pendingMark, uploadFailure } from "./pendingUpload";
 import { isOptimisticCard } from "./types";
 
-const CardMenu = Component.lazy("GridCardActions", () =>
-  loadPart(
-    () => import("./CardMenu"),
-    (module) => module.CardMenu
-  )
-);
 const CardTip = Component.lazy("ShortcutTip", () =>
   loadPart(
     () => import("../shortcuts/shortcutTipView"),

@@ -11,6 +11,7 @@ import { expect, test } from "./fixtures";
  */
 const LIMITS = {
   openCard: 250,
+  openMenu: 100,
   search: 150,
   switchFolder: 150,
   tick: 100,
@@ -74,7 +75,7 @@ const took = (browser: Browser) =>
     return (await read()) as number;
   });
 
-test("opening a card, switching folder, searching and ticking stay fast", ({
+test("opening a card or a menu, switching folder, searching and ticking stay fast", ({
   browser,
   library,
   screen,
@@ -125,6 +126,15 @@ test("opening a card, switching folder, searching and ticking stay fast", ({
 
       yield* gotoApp(browser, "/");
       yield* shows(tile(task));
+
+      const openMenu = '[role="menu"][data-open]';
+      yield* time(
+        "openMenu",
+        "click",
+        openMenu,
+        click(".view-menu-trigger"),
+        Effect.andThen(press("Escape"), gone(openMenu))
+      );
 
       const openTask = `[role="dialog"] input[type="checkbox"]`;
       yield* time(

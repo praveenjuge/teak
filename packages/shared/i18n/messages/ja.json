@@ -801,7 +801,6 @@
       "resetImage": "元の画像に戻す",
       "savePdf": "PDF を保存",
       "savingPdf": "PDF を保存中…",
-      "shortcutsHint": "<kbd>?</kbd> ですべてのショートカットを表示",
       "editLink": "リンクを編集…"
     },
     "toasts": {

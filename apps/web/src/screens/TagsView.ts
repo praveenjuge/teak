@@ -26,7 +26,7 @@ import {
   navigationCommands,
 } from "@/lib/navigation";
 
-const popup = "menu popup-motion popup-scroll tag-menu";
+const popup = "menu popup-scroll tag-menu";
 const positioner = "positioner";
 const itemClass = "menu-item highlightable";
 const grid = "tag-grid";

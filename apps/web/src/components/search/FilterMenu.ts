@@ -51,7 +51,7 @@ export const FilterMenu = Html.component({
           .popup(
             h.div
               .attr("data-slot", "dropdown-menu-content")
-              .class("menu popup-motion popup-scroll filter-menu")
+              .class("menu popup-scroll filter-menu")
           )
           .children(
             items.map((chip) =>

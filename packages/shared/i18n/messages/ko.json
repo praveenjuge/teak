@@ -801,7 +801,6 @@
       "resetImage": "원본 이미지로 재설정",
       "savePdf": "PDF 저장",
       "savingPdf": "PDF 저장 중…",
-      "shortcutsHint": "<kbd>?</kbd>를 누르면 모든 단축키를 볼 수 있습니다",
       "editLink": "링크 편집…"
     },
     "toasts": {

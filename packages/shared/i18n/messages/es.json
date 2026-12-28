@@ -801,7 +801,6 @@
       "resetImage": "Volver a la imagen original",
       "savePdf": "Guardar PDF",
       "savingPdf": "Guardando PDF…",
-      "shortcutsHint": "Pulse <kbd>?</kbd> para ver todos los atajos",
       "editLink": "Editar enlace…"
     },
     "toasts": {
