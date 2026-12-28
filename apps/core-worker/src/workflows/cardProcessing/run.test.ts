@@ -223,7 +223,7 @@ describe("card processing", () => {
         );
 
         const running = yield* Effect.forkChild(Effect.promise(() => run()));
-        yield* until(() => reported(backend).length > 0);
+        yield* until(() => reported(backend).length > 0 && sent.length === 3);
         expect(card.aiTags).toEqual(["type"]);
         expect(reported(backend)).toEqual(["complete"]);
         expect(sent).toEqual([
