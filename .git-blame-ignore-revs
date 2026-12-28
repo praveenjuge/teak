@@ -1,0 +1,5 @@
+# Commits git blame skips. GitHub reads this file; locally, run
+# git config blame.ignoreRevsFile .git-blame-ignore-revs
+
+# Format the repository with bun fmt
+3a35b6e00ecdee44c66ea9e7e3b69e099f7147c4

@@ -116,7 +116,7 @@ const READ_ONLY_BY_READERS = [
   /^apps\/(?:android|apple)\//,
   /^plugins\//,
   /^[^/]+\.md$/,
-  /^(?:\.codacy\.yml|\.gitignore|LICENSE|server\.json|skills-lock\.json)$/,
+  /^(?:\.codacy\.yml|\.git-blame-ignore-revs|\.gitignore|LICENSE|server\.json|skills-lock\.json)$/,
 ];
 
 const isUnder = (path: string, folder: string): boolean =>
