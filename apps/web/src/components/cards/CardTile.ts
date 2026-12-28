@@ -123,7 +123,11 @@ export const CardTile = Html.component({
         return retried.run(
           RefreshMedia.make({
             cardId: card.id,
-            hasFallback: !isStrip && canUseScreenshot(url),
+            // A screenshot too plain to show is no fallback.
+            hasFallback:
+              !isStrip &&
+              canUseScreenshot(url) &&
+              Boolean(pictureOf(card, true).src),
             url,
           })
         );

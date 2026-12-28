@@ -10,8 +10,9 @@ if (!GlobalRegistrator.isRegistered) {
 }
 
 const FRESH = "https://files.teakvault.com/__images/v1/grid/u/c/a.jpg?sig=new";
-const refresh = mock((_args: Record<string, unknown>) =>
-  Promise.resolve({ url: FRESH })
+const refresh = mock(
+  (_args: Record<string, unknown>): Effect.Effect<{ url: string }, unknown> =>
+    Effect.succeed({ url: FRESH })
 );
 const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
 const transport = await createAppTransport();
@@ -95,7 +96,7 @@ it.live(
   () =>
     Effect.gen(function* () {
       refresh.mockImplementationOnce(() =>
-        Promise.reject(
+        Effect.fail(
           new V1Failed({
             cause: new TypeError("Failed to fetch"),
             message: "Failed to fetch",
@@ -125,7 +126,7 @@ it.live(
 it.live("an image Teak refuses a fresh URL for goes blank at once", () =>
   Effect.gen(function* () {
     refresh.mockImplementationOnce(() =>
-      Promise.reject(
+      Effect.fail(
         new V1Refusal({
           code: "INVALID_INPUT",
           details: {},

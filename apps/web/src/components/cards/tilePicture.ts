@@ -36,6 +36,7 @@ const watchPicture = Mount.makeStream(
         };
         yield* listen(image, "load", loaded);
         yield* listen(image, "error", () => {
+          delete image.dataset.loaded;
           image.dataset.broken = "";
           Queue.offerUnsafe(failures, image.currentSrc || image.src);
         });
