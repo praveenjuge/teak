@@ -7,7 +7,7 @@ import { Data, Effect, Result, Schema } from "effect";
 import { tryCall } from "../../boundary/call";
 import type { CoreBackgroundEnv } from "../../coreBackground";
 import { type DeletionGateEnv, gatedEnv } from "../../deletionGate";
-import type { CoreOps as CoreOpsEntrypoint } from "../../index";
+import type { CoreOpMethods } from "../../ops/entrypoint";
 import {
   type FilesErrorCode,
   type FilesOpOutcome,
@@ -26,11 +26,8 @@ import type { ReadEnv } from "../reads/context";
 // the AI backfill are plain calls (src/coreBackground.ts) on this Worker's
 // own bindings.
 
-/**
- * The `CoreOps` entrypoint (src/index.ts) over the `CORE` self-binding: one
- * typed method per op, answering its result or throwing a `FilesOpError`.
- */
-export type CoreOps = Omit<CoreOpsEntrypoint, "ctx" | "env" | "fetch">;
+/** The `CoreOps` entrypoint over the `CORE` self-binding, one method per op. */
+export type CoreOps = CoreOpMethods;
 
 export const CORE_OP_TIMEOUT_MS = 120_000;
 

@@ -128,6 +128,16 @@
       }
     },
     {
+      // This folder's package.json only says its files have no side effects,
+      // so the deployed bundle can drop them. Its dependencies are core-worker's.
+      "includes": ["apps/core-worker/src/backend/devSeed/**"],
+      "linter": {
+        "rules": {
+          "correctness": { "noUndeclaredDependencies": "off" }
+        }
+      }
+    },
+    {
       // Raycast's Detail.Metadata.Label and Form components aren't DOM labels.
       "includes": ["apps/raycast/**"],
       "linter": {
