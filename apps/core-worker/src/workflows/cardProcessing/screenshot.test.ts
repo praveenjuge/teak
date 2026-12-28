@@ -58,8 +58,7 @@ const setup = (
       .filter((write) => write.stage === "screenshot")
       .map((write) => write.status);
   return {
-    capture: (attempt = 1, options?: { lastAttempt?: boolean }) =>
-      runStep(captureScreenshotStep(job, attempt, options)),
+    capture: (attempt = 1) => runStep(captureScreenshotStep(job, attempt)),
     card,
     backend,
     fakes,

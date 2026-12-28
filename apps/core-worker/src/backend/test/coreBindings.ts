@@ -1,5 +1,7 @@
 import { Effect } from "effect";
+import type { CoreOps } from "../../index";
 import type { WorkflowName } from "../../protocol";
+import type { QuickCardRun } from "../../workflows/dispatch";
 
 // The Worker's own bindings the backend's background work reaches
 // (src/coreBackground.ts): the three Workflows, the object-deletion queue, and PostHog over `fetch`. Each records what it was handed.
@@ -32,6 +34,7 @@ const queue = <Body>(into: Body[]) => ({
 
 export const fakeCoreBindings = (options: CoreBindingsOptions = {}) => {
   const runs: FakeRun[] = [];
+  const quickRuns: QuickCardRun[] = [];
   const deletions: { keys: string[] }[] = [];
   const statuses = new Map(Object.entries(options.statuses ?? {}));
   const workflow = (name: WorkflowName) =>
@@ -88,6 +91,13 @@ export const fakeCoreBindings = (options: CoreBindingsOptions = {}) => {
         keys: string[];
       }>,
     },
+    /** Takes text cards at once, as `CoreOps.runCard` does. */
+    quickCore: {
+      runCard: (run: QuickCardRun) => {
+        quickRuns.push(run);
+      },
+    } as unknown as CoreOps,
+    quickRuns,
     runs,
     statuses,
   };

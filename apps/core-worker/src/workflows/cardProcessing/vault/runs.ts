@@ -177,6 +177,16 @@ registerDispatchKind("cardProcessing", {
     }
     return { terminate: yield* previousSentInstances(ctx, row) };
   }),
+  quick: Effect.fnUntraced(function* (ctx, row) {
+    const { archiveOnly, articleOnly, metadataOnly, refresh } = paramsOf(row);
+    const card = yield* cardOf(ctx, row);
+    return (
+      !(archiveOnly || articleOnly || metadataOnly || refresh) &&
+      card !== null &&
+      (card.type === "text" || card.type === "quote") &&
+      !(card.url || card.fileKey)
+    );
+  }),
   staleAfterMs: 60 * 60 * 1000,
   workflow: "card-processing",
 });

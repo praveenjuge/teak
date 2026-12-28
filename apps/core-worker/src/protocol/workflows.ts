@@ -83,6 +83,8 @@ export type DispatchItem =
   | {
       id: string;
       params: Record<string, unknown>;
+      /** Short enough to run at once, without a Workflow (`CoreOps.runCard`). */
+      quick?: true;
       terminate?: string[];
       type: "workflow";
       workflow: WorkflowName;
