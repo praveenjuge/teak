@@ -1,5 +1,6 @@
 import type { Doc } from "@teak/api/appApi/model";
 import type { FilesImageRendition } from "@teak/shared/files/images";
+import { isFileUnreadable } from "@teak/shared/processingStatus";
 import { Effect, Schema } from "effect";
 import {
   type AccountWrites,
@@ -70,6 +71,14 @@ export const reprocessCardForUser = Effect.fnUntraced(function* (
   if (card.isDeleted) {
     return yield* Effect.fail(
       refuse("CONFLICT", "Restore this card from Trash before refreshing it")
+    );
+  }
+  if (isFileUnreadable(card.processingStatus)) {
+    return yield* Effect.fail(
+      refuse(
+        "CONFLICT",
+        "This card's file couldn't be read. Upload the file again"
+      )
     );
   }
   yield* spendCardReprocessLimits(ctx, cardId);

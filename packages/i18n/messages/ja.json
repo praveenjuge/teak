@@ -1058,7 +1058,8 @@
       "bulkDescription": "{count, plural, other {#件のカードとそのファイルが完全に削除されます。}}この操作は元に戻せません。"
     },
     "body": {
-      "emptyNote": "空のメモ"
+      "emptyNote": "空のメモ",
+      "fileUnreadable": "このファイルを読み込めませんでした。もう一度アップロードしてください。"
     },
     "link": {
       "markedAs": "{verb, select, read {既読} watched {視聴済み} listened {聴取済み} bought {購入済み} cooked {調理済み} played {プレイ済み} other {完了}}"

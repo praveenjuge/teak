@@ -1,3 +1,4 @@
+import type { Doc } from "@teak/api/appApi/model";
 import type { CardCreationSource } from "@teak/shared/analytics";
 import type { CardType } from "@teak/shared/constants";
 import {
@@ -23,6 +24,7 @@ import {
 } from "@teak/shared/markdown";
 import {
   buildInitialProcessingStatus,
+  isFileUnreadable,
   stageCompleted,
 } from "@teak/shared/processingStatus";
 import { Effect } from "effect";
@@ -40,6 +42,7 @@ import { insertCard, type NewCard } from "../cards/cardWrites";
 import { authorizeCardSave } from "../cards/createCard";
 import { assertCardCapacity } from "../cards/usage";
 import type { ReadError } from "../reads/appApi";
+import { cards } from "../vault/schema";
 import { vaultRun } from "../vault/vaultSql";
 import {
   checked,
@@ -212,7 +215,8 @@ export interface UploadedCardArgs {
   additionalMetadata?: unknown;
   cardType?: CardType;
   content?: string;
-  fileKey: string;
+  /** None while the backend still has the file to check and store. */
+  fileKey?: string;
   fileName: string;
   fileSize?: number;
   fileType?: string;
@@ -224,20 +228,13 @@ export interface UploadedCardArgs {
   tags?: string[];
 }
 
-export const createUploadedCard = Effect.fnUntraced(function* (
-  ctx: WriteContext,
+/** The type and file facts a card gets from its file, checked again. */
+export const uploadedFileFields = Effect.fnUntraced(function* (
   args: UploadedCardArgs
-): Effect.fn.Return<string, ReadError> {
-  const { hasPremium } = yield* authorizeCardSave(ctx);
-  yield* assertCardCapacity(ctx, hasPremium);
-  if (!args.fileKey.startsWith(userPrefix(ctx.env, ctx.teakUserId))) {
-    return yield* Effect.fail(
-      refuse(
-        "INVALID_STORAGE_KEY",
-        "Uploaded file key does not belong to the current user"
-      )
-    );
-  }
+): Effect.fn.Return<
+  { cardType: CardType; fileMetadata: Record<string, unknown> },
+  ReadError
+> {
   const fileType = args.fileType?.trim().toLowerCase();
   const storedFileType = args.storedFileType?.trim().toLowerCase();
   if (
@@ -304,10 +301,31 @@ export const createUploadedCard = Effect.fnUntraced(function* (
       ...(yield* readUploadFileFacts(args.additionalMetadata)),
     }).filter(([, value]) => value !== undefined)
   );
+  return { cardType, fileMetadata };
+});
+
+export const createUploadedCard = Effect.fnUntraced(function* (
+  ctx: WriteContext,
+  args: UploadedCardArgs
+): Effect.fn.Return<string, ReadError> {
+  const { hasPremium } = yield* authorizeCardSave(ctx);
+  yield* assertCardCapacity(ctx, hasPremium);
+  if (
+    args.fileKey !== undefined &&
+    !args.fileKey.startsWith(userPrefix(ctx.env, ctx.teakUserId))
+  ) {
+    return yield* Effect.fail(
+      refuse(
+        "INVALID_STORAGE_KEY",
+        "Uploaded file key does not belong to the current user"
+      )
+    );
+  }
+  const { cardType, fileMetadata } = yield* uploadedFileFields(args);
   const card = {
     content: args.content || "",
     type: cardType,
-    fileKey: args.fileKey,
+    ...(args.fileKey === undefined ? {} : { fileKey: args.fileKey }),
     fileMetadata,
     metadataTitle: args.fileName,
     ...(args.notes === null || args.notes === undefined
@@ -326,7 +344,9 @@ export const createUploadedCard = Effect.fnUntraced(function* (
     updatedAt: ctx.now,
   } as unknown as NewCard;
   const cardId = yield* insertCard(ctx, card, { hasPremium });
-  yield* queueCardProcessing(ctx, cardId, { reset: true });
+  if (args.fileKey !== undefined) {
+    yield* queueCardProcessing(ctx, cardId, { reset: true });
+  }
   yield* queueCardOutcome(ctx, {
     cardId,
     cardType,
@@ -363,7 +383,11 @@ export const finalizeUploadedCard = Effect.fnUntraced(function* (
   return { cardId, status: "created" };
 });
 
-const consumeUploadSession = Effect.fnUntraced(function* (
+/** A card made as its file landed, before the file is checked and stored. */
+export const awaitsFile = (card: Doc<"cards">): boolean =>
+  !(card.fileKey || isFileUnreadable(card.processingStatus));
+
+export const consumeUploadSession = Effect.fnUntraced(function* (
   ctx: WriteContext,
   sourceKey: string
 ) {
@@ -374,10 +398,15 @@ const consumeUploadSession = Effect.fnUntraced(function* (
   yield* queueObjectDeletion(ctx, sourceKey);
 });
 
-const deleteObject = (bg: BackgroundContext, key: string) =>
+export const deleteStoredObject = (bg: BackgroundContext, key: string) =>
   coreOp(bg.env, (core) => core.deleteObject({ key })).pipe(Effect.ignore);
 
-const makeUploadedCard = Effect.fn("uploads.makeCard")(function* (
+/**
+ * Checks a landed file and copies it to a key only the backend writes to:
+ * what a card needs to hold it. Refuses a file that can't be a card's; any
+ * other failure may pass, so it is worth another try.
+ */
+export const storeUploadedFile = Effect.fn("uploads.storeFile")(function* (
   bg: BackgroundContext,
   args: FinalizeArgs
 ) {
@@ -469,7 +498,7 @@ const makeUploadedCard = Effect.fn("uploads.makeCard")(function* (
           "Uploaded file type does not match the stored object"
         )
     ),
-    Effect.tapCause(() => deleteObject(bg, destinationKey))
+    Effect.tapCause(() => deleteStoredObject(bg, destinationKey))
   );
   // The client told the type from the name, so a new name decides it again.
   const claimedCardType = renamed ? undefined : args.cardType;
@@ -479,6 +508,31 @@ const makeUploadedCard = Effect.fn("uploads.makeCard")(function* (
     !Array.isArray(args.additionalMetadata)
       ? { ...(args.additionalMetadata as Record<string, unknown>) }
       : {};
+  return {
+    additionalMetadata: {
+      ...(isImageUpload
+        ? dropClientImageDimensions(additionalMetadata)
+        : additionalMetadata),
+      ...(trustedImageFacts?.width && trustedImageFacts.height
+        ? { height: trustedImageFacts.height, width: trustedImageFacts.width }
+        : {}),
+    },
+    cardType: validated.markdown ? "text" : claimedCardType,
+    content: validated.markdown ? outcome.data.content : args.content,
+    fileKey: destinationKey,
+    fileName,
+    fileSize: args.fileSize,
+    fileType: verifiedMimeType ?? args.fileType,
+    storedFileSize: outcome.data.storedFileSize,
+    storedFileType: storedMimeType,
+  } satisfies UploadedCardArgs;
+});
+
+const makeUploadedCard = Effect.fn("uploads.makeCard")(function* (
+  bg: BackgroundContext,
+  args: FinalizeArgs
+) {
+  const stored = yield* storeUploadedFile(bg, args);
   const result = yield* bg
     .writing(
       Effect.fnUntraced(function* (ctx) {
@@ -487,30 +541,12 @@ const makeUploadedCard = Effect.fn("uploads.makeCard")(function* (
           return { cardId: pending.cardId as string, copyUsed: false };
         }
         const { cardId } = yield* finalizeUploadedCard(ctx, {
-          additionalMetadata: {
-            ...(isImageUpload
-              ? dropClientImageDimensions(additionalMetadata)
-              : additionalMetadata),
-            ...(trustedImageFacts?.width && trustedImageFacts?.height
-              ? {
-                  height: trustedImageFacts.height,
-                  width: trustedImageFacts.width,
-                }
-              : {}),
-          },
-          cardType: validated.markdown ? "text" : claimedCardType,
-          content: validated.markdown ? outcome.data.content : args.content,
+          ...stored,
           ...(args.emailAttachment
             ? { emailAttachment: args.emailAttachment }
             : {}),
-          fileKey: destinationKey,
-          fileName,
-          fileSize: args.fileSize,
-          fileType: verifiedMimeType ?? args.fileType,
           notes: args.notes ?? undefined,
           source: args.source,
-          storedFileSize: outcome.data.storedFileSize,
-          storedFileType: storedMimeType,
           tags: args.tags,
         });
         if (pending) {
@@ -527,11 +563,11 @@ const makeUploadedCard = Effect.fn("uploads.makeCard")(function* (
       Effect.tapCause((cause) =>
         errorCode(thrownBy(cause)) === "IN_PROGRESS"
           ? Effect.void
-          : deleteObject(bg, destinationKey)
+          : deleteStoredObject(bg, stored.fileKey)
       )
     );
   if (!result.copyUsed) {
-    yield* deleteObject(bg, destinationKey);
+    yield* deleteStoredObject(bg, stored.fileKey);
   }
   return result.cardId;
 });
@@ -553,9 +589,17 @@ export const finalizeUpload = Effect.fn("uploads.finalize")(function* (
 ) {
   const made = yield* cardMadeFrom(bg, args.fileKey);
   if (made) {
-    // The file may have been sent again since.
+    // The file may have been sent again since, unless it is still waiting to
+    // be stored (`fileCards.ts`).
     yield* bg
-      .writing((ctx) => consumeUploadSession(ctx, args.fileKey))
+      .writing(
+        Effect.fnUntraced(function* (ctx) {
+          const card = yield* ctx.docs.get<Doc<"cards">>(cards, made);
+          if (!(card && awaitsFile(card))) {
+            yield* consumeUploadSession(ctx, args.fileKey);
+          }
+        })
+      )
       .pipe(Effect.ignoreCause);
     return { success: true as const, cardId: made };
   }

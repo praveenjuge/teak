@@ -3,6 +3,7 @@ import { it, TestClock } from "@teak/effect-test";
 import { Effect } from "effect";
 import * as Atom from "effect/reactivity/Atom";
 import * as AtomRegistry from "effect/reactivity/AtomRegistry";
+import type { ClientCard } from "../../cardTypes";
 import {
   forgetUpload,
   pendingUploadOf,
@@ -10,6 +11,7 @@ import {
   uploadFails,
   uploadLands,
   uploadMoves,
+  uploadShowsMore,
   uploadStarts,
 } from "../pendingUploads";
 
@@ -77,4 +79,32 @@ it.effect(
       yield* TestClock.adjust("10 seconds");
       expect(yield* shown(id)).toBeNull();
     }).pipe(Effect.provide(AtomRegistry.layer))
+);
+
+it.effect("a picture's placeholder stays until its card has a picture", () =>
+  Effect.gen(function* () {
+    const photo = file("photo.png");
+    const id = yield* started(photo);
+    yield* uploadLands(photo, "card_photo");
+    const upload = yield* shown(id);
+    if (!upload) {
+      throw new Error("no placeholder");
+    }
+    const made = {
+      ...upload.card,
+      fileUrl: null,
+      id: "card_photo",
+      processingStatus: { renderables: { status: "pending" } },
+      thumbnailUrl: null,
+    } as unknown as ClientCard;
+    expect(uploadShowsMore(upload, made)).toBe(true);
+    expect(uploadShowsMore(upload, { ...made, thumbnailUrl: "/p.webp" })).toBe(
+      false
+    );
+    // A file that couldn't be read never gets one.
+    const failed = { renderables: { status: "failed" } };
+    expect(uploadShowsMore(upload, { ...made, processingStatus: failed })).toBe(
+      false
+    );
+  }).pipe(Effect.provide(AtomRegistry.layer))
 );

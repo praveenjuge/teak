@@ -1,9 +1,8 @@
-import type { CardCreationSource } from "@teak/shared/analytics";
-import type { CardType } from "@teak/shared/constants";
 import { Effect } from "effect";
 import { errorMessage } from "../../errors";
 import { thrownBy } from "../background/causeMessage";
 import type { BackgroundContext } from "../background/context";
+import { finalizeArgsOf, isMadeAtOnce, makeCardAtOnce } from "./fileCards";
 import { finalizeUpload } from "./finalize";
 import { pendingCardNow } from "./pendingCards";
 
@@ -20,7 +19,7 @@ export interface FinishedUpload {
 
 /**
  * Makes the card of a file that has landed at `sourceKey`, from what its
- * upload said it becomes. Safe to call again, and beside the app's own
+ * upload said it becomes. The file is checked and stored just after. Safe to call again, and beside the app's own
  * POST /v1/cards.
  */
 export const finishPendingUpload = Effect.fn("uploads.finishPending")(
@@ -29,19 +28,10 @@ export const finishPendingUpload = Effect.fn("uploads.finishPending")(
     if (!pending) {
       return { outcome: "none" } as FinishedUpload;
     }
-    const { card } = pending;
-    const { cardId } = yield* finalizeUpload(bg, {
-      additionalMetadata: card.fileFacts,
-      cardType: card.cardType as CardType | undefined,
-      content: card.content,
-      fileKey: sourceKey,
-      fileName: pending.fileName,
-      fileSize: pending.fileSize,
-      fileType: pending.fileType,
-      notes: card.notes,
-      source: pending.source as CardCreationSource,
-      tags: card.tags ? [...card.tags] : undefined,
-    });
+    const cardId =
+      !pending.cardId && isMadeAtOnce(pending.fileName)
+        ? yield* makeCardAtOnce(bg, sourceKey)
+        : (yield* finalizeUpload(bg, finalizeArgsOf(pending))).cardId;
     return { cardId, outcome: "made" } as FinishedUpload;
   },
   Effect.catchCause((cause) =>

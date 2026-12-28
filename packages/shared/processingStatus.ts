@@ -89,3 +89,20 @@ export const buildInitialProcessingStatus = ({
         : {})),
   };
 };
+
+/**
+ * The error on a card's stages when the file it was made from can't be read:
+ * a broken picture, or not the type its name says. The card has no file.
+ */
+export const FILE_UNREADABLE = "file_unreadable";
+
+export const isFileUnreadable = (
+  status: ProcessingStatus | Record<string, unknown> | null | undefined
+): boolean =>
+  Object.values(status ?? {}).some(
+    (stage) =>
+      typeof stage === "object" &&
+      stage !== null &&
+      "error" in stage &&
+      stage.error === FILE_UNREADABLE
+  );

@@ -27,7 +27,7 @@ import { cardActionAvailable } from "@/lib/cardActions";
 import { cardCopyKind, cardCopyText } from "@/lib/cardCopy";
 import type { RunnableCardActionId } from "@/lib/cardRunner";
 import { OpenedCard } from "@/lib/cardSchema";
-import { type ClientCard, isFileCardType } from "@/lib/cardTypes";
+import { type ClientCard, hasFile } from "@/lib/cardTypes";
 import { CopyText } from "@/lib/clipboardCommand";
 import { I18n } from "@/lib/i18n";
 import { isBesidePage } from "@/lib/keyboardShortcuts";
@@ -604,7 +604,7 @@ export const OpenCard = Html.component({
             );
       };
       const download = () =>
-        card?.fileName && isFileCardType(card.type) && !$.model.downloading
+        card && hasFile(card) && !$.model.downloading
           ? $.evolve({ downloading: true }).run(
               Download.make({ cardId: card.id })
             )
@@ -889,7 +889,7 @@ export const OpenCard = Html.component({
         }
         return {
           canCopy: kind === "image" || cardCopyText(shown, content) !== "",
-          canDownload: Boolean(shown.fileName && isFileCardType(shown.type)),
+          canDownload: hasFile(shown),
           canFindSimilar: h.props.canFindSimilar,
           downloading: model.downloading,
           mobile: phone,

@@ -867,7 +867,7 @@ object V1Wire {
         val isDeleted: Boolean? = null,
         val metadataStatus: String? = null,
         /**
-         * Per-stage processing state (classify, categorize, metadata, renderables, screenshot, archive, article), or null once nothing is tracked.
+         * Per-stage processing state (classify, categorize, metadata, renderables, screenshot, archive, article), or null once nothing is tracked. A card made from an uploaded file has no fileUrl until the file is checked and stored, about a second later. A file that can't be read leaves its stages failed with the error file_unreadable.
          */
         val processingStatus: JsonElement? = null,
         val linkPreviewDescription: String? = null,
@@ -1249,7 +1249,7 @@ object V1Wire {
         val previewText: String? = null,
         val metadataStatus: String? = null,
         /**
-         * Per-stage processing state (classify, categorize, metadata, renderables, screenshot, archive, article), or null once nothing is tracked.
+         * Per-stage processing state (classify, categorize, metadata, renderables, screenshot, archive, article), or null once nothing is tracked. A card made from an uploaded file has no fileUrl until the file is checked and stored, about a second later. A file that can't be read leaves its stages failed with the error file_unreadable.
          */
         val processingStatus: JsonElement? = null,
         val savedAt: Double? = null,
@@ -3870,7 +3870,7 @@ object V1Wire {
         val isDeleted: Boolean? = null,
         val metadataStatus: String? = null,
         /**
-         * Per-stage processing state (classify, categorize, metadata, renderables, screenshot, archive, article), or null once nothing is tracked.
+         * Per-stage processing state (classify, categorize, metadata, renderables, screenshot, archive, article), or null once nothing is tracked. A card made from an uploaded file has no fileUrl until the file is checked and stored, about a second later. A file that can't be read leaves its stages failed with the error file_unreadable.
          */
         val processingStatus: JsonElement? = null,
         val linkPreviewDescription: String? = null,

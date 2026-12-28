@@ -1058,7 +1058,8 @@
       "bulkDescription": "{count, plural, one {Dadurch werden # Karte und ihre Dateien dauerhaft gelöscht.} other {Dadurch werden # Karten und ihre Dateien dauerhaft gelöscht.}} Dies kann nicht rückgängig gemacht werden."
     },
     "body": {
-      "emptyNote": "Leere Notiz"
+      "emptyNote": "Leere Notiz",
+      "fileUnreadable": "Diese Datei konnte nicht gelesen werden. Lade sie erneut hoch."
     },
     "link": {
       "markedAs": "{verb, select, read {Als gelesen markiert} watched {Als gesehen markiert} listened {Als gehört markiert} bought {Als gekauft markiert} cooked {Als gekocht markiert} played {Als gespielt markiert} other {Als erledigt markiert}}"
