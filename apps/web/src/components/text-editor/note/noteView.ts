@@ -1,3 +1,4 @@
+import "../editor.css";
 import { isCollapsed, type NoteState, rangeOf, selectedCells } from "./edits";
 import {
   type Block,

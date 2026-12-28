@@ -1,3 +1,4 @@
+import "./focusEditor.css";
 import { Schema, Stream } from "effect";
 import * as Html from "effect/ui/html/Html";
 import { Dialog } from "effect/ui/kit/Dialog";
@@ -145,11 +146,7 @@ export const FocusEditorView = Html.component({
             "data-editor-avoid": "",
             "data-focus-chrome": model.isTyping ? "hidden" : "visible",
           })
-          .class(
-            "bg-background/90 absolute inset-x-0 top-0 z-20 flex items-center justify-between px-4 py-2 backdrop-blur transition-opacity duration-200 ease-out sm:px-6",
-            model.isTyping &&
-              "pointer-events-none opacity-0 [&_button]:pointer-events-auto"
-          )
+          .class("focus-bar", model.isTyping && "focus-bar-faded")
           .children(
             d
               .close(
@@ -159,7 +156,7 @@ export const FocusEditorView = Html.component({
               )
               .children(
                 tc("close"),
-                kbdGroup(h, keys(["Esc"]), { class: "max-sm:hidden" })
+                kbdGroup(h, keys(["Esc"]), { class: "wide-only" })
               ),
             button
               .attr("aria-keyshortcuts", ariaKeyShortcut(SAVE_NOTE_KEYS))
@@ -169,8 +166,8 @@ export const FocusEditorView = Html.component({
               .children(
                 props.saveLabel ?? tc("save"),
                 kbdGroup(h, keys(SAVE_NOTE_KEYS), {
-                  class: "max-sm:hidden",
-                  key: "border-transparent bg-primary-foreground/20 text-primary-foreground",
+                  class: "wide-only",
+                  key: "focus-save-key",
                 })
               )
           );
@@ -180,8 +177,7 @@ export const FocusEditorView = Html.component({
             autoFocus: true,
             blurOnEscape: false,
             cardLinks: props.cardLinks,
-            className:
-              "mx-auto h-full w-full max-w-3xl overflow-y-auto px-4 pt-14 pb-16 sm:px-6",
+            className: "focus-note",
             disabled: props.disabled,
             minHeight: "60vh",
             placeholder: props.placeholder,
@@ -205,18 +201,13 @@ export const FocusEditorView = Html.component({
             "aria-live": "off",
             "data-word-count": model.isCountShown ? "shown" : "hidden",
           })
-          .class(
-            "text-muted-foreground pointer-events-none absolute right-4 bottom-3 text-xs tabular-nums transition-opacity duration-200 ease-out sm:right-6",
-            model.isCountShown ? "opacity-100" : "opacity-0"
-          )
+          .class("focus-count", !model.isCountShown && "focus-count-faded")
           .children(formatWordCount(model.words, t));
         const popup = d
           .popup(
             h.div
               .attrs({ "data-focus-editor": "", "data-slot": "dialog-content" })
-              .class(
-                "bg-background fixed inset-0 h-dvh w-dvw overscroll-contain outline-none transition-[opacity,scale] duration-200 data-starting-style:scale-95 data-starting-style:opacity-0 data-ending-style:scale-95 data-ending-style:opacity-0 motion-reduce:transition-none"
-              )
+              .class("focus-editor")
           )
           .on("pointermove", () =>
             model.isTyping ? Message.MovedOff() : undefined
@@ -242,17 +233,13 @@ export const FocusEditorView = Html.component({
             { preventDefault: false }
           )
           .children(
-            d.title(h.h2.class("sr-only")).children(props.title),
+            d.title(h.h2.class("visually-hidden")).children(props.title),
             d
-              .description(h.p.class("sr-only"))
+              .description(h.p.class("visually-hidden"))
               .children(t("focus.description")),
-            h.div
-              .class("relative flex h-dvh w-full flex-col")
-              .children(chrome, editor, words)
+            h.div.class("focus-page").children(chrome, editor, words)
           );
-        return h.div
-          .class("contents")
-          .children(d.portal(h.div)?.children(popup));
+        return h.div.class("no-box").children(d.portal(h.div)?.children(popup));
       },
     });
   },

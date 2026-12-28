@@ -95,7 +95,7 @@ const suggestions = Effect.fnUntraced(function* (
 ) {
   const commands = yield* suggestionMenu<SlashCommandSuggestionItem>(editor, {
     allow: isInText,
-    class: "max-h-64 w-64",
+    class: "editor-menu-commands",
     edit: ({ edit }) => edit,
     items: (query) => matchingCommands(query, options().t),
     label: () => options().t("slashMenu.label"),
@@ -112,7 +112,7 @@ const suggestions = Effect.fnUntraced(function* (
       Boolean(options().cardLinks) &&
       isInText(state) &&
       !typingMarks(state).code,
-    class: "max-h-[clamp(80px,var(--available-height,256px),256px)] w-72",
+    class: "editor-menu-cards",
     edit:
       ({ id, title }) =>
       (state) =>

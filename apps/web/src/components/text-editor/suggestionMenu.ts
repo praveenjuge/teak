@@ -1,3 +1,4 @@
+import "./editor.css";
 import { Effect, Schema, Stream } from "effect";
 import { Component, Mount } from "effect/ui";
 import * as BrowserHost from "effect/ui/html/BrowserHost";
@@ -86,7 +87,7 @@ const Suggestions = Html.component({
   view: (h) => {
     const { anchor, id, label, note, options, selected, slot } = h.props;
     if (!(options.length || note)) {
-      return h.div.class("hidden");
+      return h.div.class("not-shown");
     }
     const rows = options.map((option, index) => {
       const active = index === selected;
@@ -102,18 +103,18 @@ const Suggestions = Html.component({
         })
         .class(
           buttonVariants({ variant: active ? "secondary" : "ghost" }),
-          "w-full justify-start"
+          "editor-menu-row"
         )
         .on("mousedown", () => undefined, { preventDefault: "always" })
         .on("click", Choose.Choose({ index }))
         .children(
           Icon(h, option.icon, {
-            class: option.written ? "text-muted-foreground" : undefined,
+            class: option.written ? "muted" : undefined,
           }),
           option.written
             ? h.span
                 .attr("dir", "auto")
-                .class("min-w-0 truncate")
+                .class("truncate-in-row")
                 .children(option.label)
             : option.label
         );
@@ -121,10 +122,7 @@ const Suggestions = Html.component({
     return (
       h.div
         .attr("data-slot", slot)
-        .class(
-          "bg-popover text-popover-foreground fixed inset-auto m-0 max-w-[calc(100vw-2rem)] overflow-auto rounded-md border p-1 shadow-md",
-          h.props.class
-        )
+        .class("menu editor-menu", h.props.class)
         // The top layer: a grid tile with a transform would keep the menu under
         // the cards after it.
         .popover("manual", true)
@@ -142,17 +140,17 @@ const Suggestions = Html.component({
           note?.kind === "loading" &&
             h.div
               .attr("aria-busy", "true")
-              .class("flex items-center gap-2 px-2 py-2")
+              .class("editor-menu-loading")
               .children(
-                h.span.class("bg-muted size-4 animate-pulse rounded"),
-                h.span.class("bg-muted h-3 w-40 animate-pulse rounded-full"),
-                h.span.class("sr-only").children(note.text)
+                h.span.class("skeleton icon-md"),
+                h.span.class("skeleton editor-menu-loading-title"),
+                h.span.class("visually-hidden").children(note.text)
               ),
           note &&
             note.kind !== "loading" &&
             h.p
               .attr("role", note.kind === "error" ? "alert" : "status")
-              .class("text-muted-foreground px-2 py-1.5 text-sm")
+              .class("editor-menu-note")
               .children(note.text)
         )
     );
@@ -286,7 +284,7 @@ export const suggestionMenu = <Item>(
     const open = (at: Trigger) =>
       Effect.gen(function* () {
         const element = dom.ownerDocument.createElement("div");
-        element.className = "contents";
+        element.className = "no-box";
         yield* resource(() => {
           dom.parentElement?.append(element);
           return () => {
