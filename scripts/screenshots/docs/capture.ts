@@ -1,4 +1,5 @@
 import path from "node:path";
+import { FILES_SITE_ICON_PATH } from "@teak/shared/files/siteIcons";
 import { Console, Effect, FileSystem, Schedule } from "effect";
 import type { BrowserContext, Locator, Page } from "playwright-core";
 import { runScript } from "../../lib/runtime.ts";
@@ -269,11 +270,40 @@ const showSampleText = (context: BrowserContext) =>
         if (route.request().method() !== "GET") {
           return route.continue();
         }
-        const response = await route.fetch();
+        // A page closing with a request on its way ends it here.
+        const response = await route.fetch().catch(() => undefined);
+        if (!response) {
+          return route.abort().catch(() => undefined);
+        }
         const json = await response.json().catch(() => undefined);
-        await route.fulfill(
-          json ? { json: withSampleText(json), response } : { response }
-        );
+        await route
+          .fulfill(
+            json ? { json: withSampleText(json), response } : { response }
+          )
+          .catch(() => undefined);
+      })
+    /* eslint-enable teak/no-promise-code */
+  );
+
+/**
+ * Site icons, fetched here: the stack can't in a cloud session, where every
+ * link would show the plain globe.
+ */
+const showSiteIcons = (context: BrowserContext) =>
+  step(
+    () =>
+      /* eslint-disable teak/no-promise-code -- Playwright's own handler. */
+      context.route(`**${FILES_SITE_ICON_PATH}/*`, async (route) => {
+        const host = path.basename(new URL(route.request().url()).pathname);
+        const icon = await fetch(
+          `https://www.google.com/s2/favicons?domain=${host}&sz=64`
+        ).catch(() => undefined);
+        return icon?.ok
+          ? route.fulfill({
+              body: Buffer.from(await icon.arrayBuffer()),
+              contentType: icon.headers.get("content-type") ?? "image/png",
+            })
+          : route.abort();
       })
     /* eslint-enable teak/no-promise-code */
   );
@@ -526,12 +556,19 @@ const PREPARE: Record<string, Prepare> = {
   reader: (page) =>
     Effect.gen(function* () {
       const dialog = yield* fallingwater(page);
-      yield* appear(
-        dialog
-          .locator("article p")
-          .filter({ hasText: "is a house museum" })
-          .first()
+      const intro = dialog
+        .locator("article p")
+        .filter({ hasText: "is a house museum" })
+        .first();
+      yield* appear(intro);
+      yield* step(() =>
+        intro.evaluate((text) => {
+          // Just under the Preview and Read switch.
+          text.style.scrollMarginTop = "4.5rem";
+          text.scrollIntoView({ block: "start" });
+        })
       );
+      yield* settle(page);
     }),
   highlights: (page) =>
     Effect.gen(function* () {
@@ -763,6 +800,7 @@ const captureAll = Effect.fn("captureDocsShots")(function* (wanted: string[]) {
   );
   yield* showSampleSettings(context);
   yield* showSampleText(context);
+  yield* showSiteIcons(context);
   yield* signIn(context, account).pipe(
     Effect.mapError((error) => failed(`signing in: ${error.message}`))
   );
