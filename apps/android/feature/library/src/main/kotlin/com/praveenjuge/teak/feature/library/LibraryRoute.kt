@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fitInside
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -60,6 +61,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.WindowInsetsRulers
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.vectorResource
@@ -419,7 +421,8 @@ private fun LibraryContent(state: LibraryUiState, selectedCardId: String?, actio
             modifier = Modifier.fillMaxSize(),
         ) {
             if (paged.cards.isEmpty()) {
-                BoxWithConstraints(Modifier.fillMaxSize()) {
+                // Above the keyboard by where it is on screen: it covers the tab bar, which imePadding would count twice.
+                BoxWithConstraints(Modifier.fillMaxSize().fitInside(WindowInsetsRulers.Ime.current)) {
                     Column(
                         Modifier.verticalScroll(rememberScrollState()).fillMaxWidth().heightIn(min = maxHeight),
                         verticalArrangement = Arrangement.Center,
