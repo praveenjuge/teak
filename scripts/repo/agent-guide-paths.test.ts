@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, normalize } from "node:path";
 
 const ROOT = join(import.meta.dir, "../..");
 
@@ -16,6 +16,28 @@ const trackedFiles = (pattern: string): string[] => {
   }
   return git.stdout.toString().split("\0").filter(Boolean);
 };
+
+/**
+ * Every tracked or staged file and its folders. A file that exists only in
+ * this checkout (ignored, or not added yet) is missing from everyone else's.
+ */
+export const committedPaths = (files: readonly string[]): Set<string> => {
+  const paths = new Set<string>();
+  for (const file of files) {
+    for (let path = file; path !== "."; path = dirname(path)) {
+      paths.add(path);
+    }
+  }
+  return paths;
+};
+/** Ignored on purpose: every install writes them (repo/postinstall-generate.ts). */
+const GENERATED = [
+  "apps/extension/theme.css",
+  "apps/extension/public/_locales",
+];
+const COMMITTED = committedPaths([...trackedFiles("."), ...GENERATED]);
+const isCommitted = (path: string): boolean =>
+  COMMITTED.has(normalize(path).replace(/\/$/, ""));
 
 const guideFiles = (): string[] =>
   [
@@ -45,6 +67,12 @@ describe("agent guide paths", () => {
         "Read `apps/web/AGENTS.md`, `.agents/plans/<file>.md`, `src/index.ts`, `packages/tests/.e2e/x` and `packages/sdk/dist`."
       )
     ).toEqual(["apps/web/AGENTS.md"]);
+  });
+
+  test("a folder counts as committed, a file only this checkout has doesn't", () => {
+    const paths = committedPaths(["apps/web/src/a.ts"]);
+    expect(paths.has("apps/web/src")).toBe(true);
+    expect(paths.has("apps/web/local.md")).toBe(false);
   });
 
   test("the root guide fits in 4.5 KiB and resolves its docs pointers", () => {
@@ -92,7 +120,9 @@ describe("agent guide paths", () => {
       WORKSPACE_ROOTED
     );
     expect(paths.length).toBeGreaterThan(20);
-    expect(paths.filter((path) => !existsSync(join(worker, path)))).toEqual([]);
+    expect(
+      paths.filter((path) => !isCommitted(join("apps/core-worker", path)))
+    ).toEqual([]);
   });
 
   test("the backend guide stays about one page", () => {
@@ -105,11 +135,7 @@ describe("agent guide paths", () => {
 
   test.each(guideFiles())("every repository path in %s exists", (file) => {
     const missing = rootedPaths(readFileSync(join(ROOT, file), "utf-8")).filter(
-      (path) =>
-        !(
-          existsSync(join(ROOT, path)) ||
-          existsSync(join(ROOT, dirname(file), path))
-        )
+      (path) => !(isCommitted(path) || isCommitted(join(dirname(file), path)))
     );
     expect(missing, `${file} points at missing paths`).toEqual([]);
   });

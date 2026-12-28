@@ -1,5 +1,6 @@
 import { join } from "node:path";
 import { Effect, FileSystem, Schema } from "effect";
+import web from "../../../apps/web/package.json";
 import { ScriptFailure } from "../../lib/runtime.ts";
 import { Asc } from "../../release/apple-latest-review.ts";
 import { Gh } from "../../release/gh.ts";
@@ -24,7 +25,8 @@ export const MINIMUM_BUILD_NUMBER = 90;
 export const PROJECT_PATH = "apps/apple/Teak.xcodeproj";
 export const SCHEME_NAME = "Teak";
 export const EXPECTED_APP_API_URL = "https://teakvault.com/api";
-export const POSTHOG_CLI_VERSION = "0.18.10";
+/** The web app pins the one posthog-cli version every release uses. */
+export const POSTHOG_CLI_VERSION = web.devDependencies["@posthog/cli"];
 export const POSTHOG_CLI_HOST = "https://us.posthog.com";
 export const SETUP =
   'See "Apple one-time setup" in .agents/runbooks/releases.md.';

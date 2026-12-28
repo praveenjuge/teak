@@ -30,7 +30,6 @@ permissions:
   issues: write
 
 env:
-  POSTHOG_CLI_VERSION: "0.18.10"
   POSTHOG_CLI_HOST: https://us.posthog.com
 
 jobs:
@@ -124,7 +123,8 @@ jobs:
 
       - name: Install posthog-cli
         if: steps.check.outputs.should_run == 'true'
-        run: npm install --global "@posthog/cli@${POSTHOG_CLI_VERSION}"
+        # The version the web app pins; Apple's dSYM upload reads the same one.
+        run: npm install --global "@posthog/cli@$(jq -er '.devDependencies["@posthog/cli"]' apps/web/package.json)"
 
       - name: Restore the upload key
         if: steps.check.outputs.should_run == 'true'

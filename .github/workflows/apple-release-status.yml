@@ -34,7 +34,7 @@ env:
   ASC_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER }}
   ASC_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
   ASC_NO_UPDATE: "1"
-  ASC_VERSION: "3.6.1"
+  ASC_VERSION: "5.14.0"
   IOS_APP_ID: "6756574989"
   # The native app's Mac version lives on the same listing as iOS (Teak for
   # Mac, 6770003409, is off sale). Apple's public lookup reports one version

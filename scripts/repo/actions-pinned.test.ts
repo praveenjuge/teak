@@ -74,6 +74,55 @@ describe("workflows and actions", () => {
   });
 });
 
+/** The tool versions each workflow sets, such as `ASC_VERSION: "5.14.0"`. */
+export const toolVersions = (
+  files: readonly { content: string; file: string }[]
+): Map<string, Map<string, string[]>> => {
+  const tools = new Map<string, Map<string, string[]>>();
+  for (const { content, file } of files) {
+    for (const [, name = "", version = ""] of content.matchAll(
+      /^\s+([A-Z][A-Z_]*_VERSION):\s*"([^"$]+)"/gm
+    )) {
+      const versions = tools.get(name) ?? new Map<string, string[]>();
+      versions.set(version, [...(versions.get(version) ?? []), file]);
+      tools.set(name, versions);
+    }
+  }
+  return tools;
+};
+
+const mixedTools = (tools: Map<string, Map<string, string[]>>): string[] =>
+  [...tools]
+    .filter(([, versions]) => versions.size > 1)
+    .map(
+      ([name, versions]) =>
+        `${name}: ${[...versions].map(([version, files]) => `${version} in ${files.join(", ")}`).join("; ")}`
+    );
+
+describe("tool versions", () => {
+  test("a tool runs one version across all workflows", () => {
+    const tools = toolVersions(
+      actionFiles().map((file) => ({
+        content: readFileSync(join(ROOT, file), "utf-8"),
+        file,
+      }))
+    );
+    expect(tools.has("ASC_VERSION")).toBe(true);
+    expect(mixedTools(tools)).toEqual([]);
+  });
+
+  test("two versions of one tool are reported with their files", () => {
+    expect(
+      mixedTools(
+        toolVersions([
+          { content: 'env:\n  ASC_VERSION: "3.6.1"\n', file: "a.yml" },
+          { content: 'env:\n  ASC_VERSION: "5.14.0"\n', file: "b.yml" },
+        ])
+      )
+    ).toEqual(["ASC_VERSION: 3.6.1 in a.yml; 5.14.0 in b.yml"]);
+  });
+});
+
 describe("actions pinned", () => {
   test("every third-party action pins a full commit SHA", () => {
     const uses = listThirdPartyUses();

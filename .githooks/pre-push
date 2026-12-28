@@ -1,0 +1,3 @@
+#!/bin/sh
+# Merges and rebases skip the commit hook, so the repo-wide checks run again here.
+bun run pre-push
