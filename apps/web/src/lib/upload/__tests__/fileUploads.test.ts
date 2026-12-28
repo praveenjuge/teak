@@ -338,6 +338,8 @@ describe("makeFileUploads", () => {
           { size: 100, name: "1.png", type: "image/png" },
           { size: 100, name: "2.png", type: "image/png" },
           { size: 100, name: "3.png", type: "image/png" },
+          { size: 100, name: "4.png", type: "image/png" },
+          { size: 100, name: "5.png", type: "image/png" },
         ] as any;
         mockUploadAndCreateCard.mockResolvedValue({
           success: false,
@@ -347,12 +349,15 @@ describe("makeFileUploads", () => {
 
         const results = yield* uploads.uploadFiles(files);
 
-        expect(mockUploadAndCreateCard).toHaveBeenCalledTimes(1);
+        // Only the three already on their way.
+        expect(mockUploadAndCreateCard).toHaveBeenCalledTimes(3);
         expect(mockFetch).not.toHaveBeenCalled();
         expect(results.map((result) => result.file)).toEqual([
           "1.png",
           "2.png",
           "3.png",
+          "4.png",
+          "5.png",
         ]);
         for (const result of results) {
           expect(result).toMatchObject({
@@ -368,6 +373,8 @@ describe("makeFileUploads", () => {
         const files = [
           { size: 100, name: "1.png", type: "image/png" },
           { size: 100, name: "2.png", type: "image/png" },
+          { size: 100, name: "3.png", type: "image/png" },
+          { size: 100, name: "4.png", type: "image/png" },
         ] as any;
         mockUploadAndCreateCard.mockResolvedValue({
           success: true,
@@ -396,11 +403,49 @@ describe("makeFileUploads", () => {
         yield* Effect.sleep(50);
         yield* Fiber.interrupt(upload);
 
-        expect(mockUploadAndCreateCard).toHaveBeenCalledTimes(1);
-        expect(ended).toEqual([
-          { file: "1.png", success: false, error: "Upload cancelled" },
-          { file: "2.png", success: false, error: "Upload cancelled" },
-        ]);
+        expect(mockUploadAndCreateCard).toHaveBeenCalledTimes(3);
+        expect(ended).toEqual(
+          ["1.png", "2.png", "3.png", "4.png"].map((name) => ({
+            error: "Upload cancelled",
+            file: name,
+            success: false,
+          }))
+        );
+      })
+    );
+
+    it.live("sends three files at a time and answers in their order", () =>
+      Effect.gen(function* () {
+        const files = ["1", "2", "3", "4", "5"].map((name) => ({
+          name: `${name}.png`,
+          size: 100,
+          type: "image/png",
+        })) as any;
+        let sending = 0;
+        let most = 0;
+        mockUploadAndCreateCard.mockImplementation(
+          async ({ fileName }: { fileName: string }) => {
+            sending += 1;
+            most = Math.max(most, sending);
+            // The first takes longest, so the others end before it.
+            await Bun.sleep(fileName === "1.png" ? 40 : 5);
+            sending -= 1;
+            return { success: false, error: fileName };
+          }
+        );
+
+        const ended: string[] = [];
+        const results = yield* uploads.uploadFiles(files, {
+          ended: ({ name }) => Effect.sync(() => ended.push(name)),
+          progress: () => Effect.void,
+        });
+
+        expect(most).toBe(3);
+        expect(ended.at(0)).not.toBe("1.png");
+        expect(ended.toSorted()).toEqual(files.map((file: File) => file.name));
+        expect(results.map((result) => result.file)).toEqual(
+          files.map((file: File) => file.name)
+        );
       })
     );
 

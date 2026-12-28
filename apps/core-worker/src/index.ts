@@ -34,12 +34,6 @@ export { LinkFetcher, MediaRenderer } from "./media/mediaRenderer";
 export { ObjectDeletionGate } from "./objectDeletionGate";
 export { CoreOps } from "./ops/entrypoint";
 export {
-  ClusterDurableQueue,
-  ClusterEntity,
-  ClusterSingleton,
-  ClusterWorkflow,
-} from "./retiredCluster";
-export {
   CardProcessingWorkflow,
   ExportWorkflow,
   ImportWorkflow,

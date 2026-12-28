@@ -113,6 +113,9 @@ const isFileRefusal = (code?: string) =>
   code === CARD_ERROR_CODES.FILE_TOO_LARGE ||
   code === CARD_ERROR_CODES.UNSUPPORTED_TYPE;
 
+/** More would only share the same connection, and hold more in memory. */
+const FILES_AT_ONCE = 3;
+
 /** Once one file meets these, every later one would only be refused too. */
 const stopsTheRest = (result: UploadFileResult) =>
   !result.success &&
@@ -190,44 +193,47 @@ export const makeFileUploads = (
     );
   };
 
-  /** One file after another. */
+  /** A few files at a time; what came of each, in the files' own order. */
   const uploadFiles = (
     files: readonly File[],
     { ended, progress }: EachUpload = TELL_NOBODY
   ): Effect.Effect<UploadMultipleFilesResultItem[]> =>
     Effect.suspend(() => {
-      const results: UploadMultipleFilesResultItem[] = [];
-      const end = (file: File, result: UploadFileResult) =>
-        Effect.andThen(
-          ended(file, result),
-          Effect.sync(() => {
-            results.push({ file: file.name, ...result });
-          })
-        );
-      const endRest = (result: UploadFileResult) =>
-        Effect.forEach(
-          files.slice(results.length),
-          (file) => end(file, result),
-          { discard: true }
-        );
-      return Effect.gen(function* () {
-        for (const file of files) {
-          const result = yield* uploadFile(file, {
-            onProgress: (percent) => progress(file, percent),
-          });
-          yield* end(file, result);
+      const results = new Map<number, UploadMultipleFilesResultItem>();
+      let refusedAll: UploadFileResult | undefined;
+      const end = (file: File, index: number, result: UploadFileResult) =>
+        Effect.suspend(() => {
+          results.set(index, { file: file.name, ...result });
+          return ended(file, result);
+        });
+      const send = (file: File, index: number) =>
+        Effect.gen(function* () {
+          const result =
+            refusedAll ??
+            (yield* uploadFile(file, {
+              onProgress: (percent) => progress(file, percent),
+            }));
           if (stopsTheRest(result)) {
-            yield* endRest(result);
-            break;
+            refusedAll ??= result;
           }
-        }
-        return results;
-      }).pipe(
-        Effect.onInterrupt(() =>
+          yield* end(file, index, result);
+        });
+      const cancelRest = Effect.forEach(
+        files,
+        (file, index) =>
           Effect.suspend(() =>
-            endRest({ success: false, error: t("cancelled") })
-          )
-        )
+            results.has(index)
+              ? Effect.void
+              : end(file, index, { success: false, error: t("cancelled") })
+          ),
+        { discard: true }
+      );
+      return Effect.forEach(files, send, {
+        concurrency: FILES_AT_ONCE,
+        discard: true,
+      }).pipe(
+        Effect.map(() => files.flatMap((_, index) => results.get(index) ?? [])),
+        Effect.onInterrupt(() => cancelRest)
       );
     });
 
