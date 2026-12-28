@@ -1,3 +1,4 @@
+import { decodeV1Request } from "@teak/api/requestCheck";
 import {
   CardWrites,
   SYNC_PROTOCOL,
@@ -124,18 +125,31 @@ const handlersFor = <R>(
     Effect.gen(function* () {
       const { cardSource, teakUserId } = yield* caller;
       const write = syncWriteOf(event);
+      const url = `https://sync.invalid${write.path}`;
+      const refused = (status: number) =>
+        Effect.logInfo("Sync entry refused", {
+          operationId: write.operationId,
+          status,
+        });
+      const decoded = decodeV1Request(write.operationId, {
+        body: write.body,
+        params: write.params,
+        query: new URL(url).searchParams,
+      });
+      if ("refusal" in decoded) {
+        return yield* refused(400);
+      }
       // A dropped socket interrupts the batch between writes, not inside one.
       const answer = yield* Effect.uninterruptible(
         apply({
           kind: "v1",
-          body: write.body,
           cardSource,
           idempotencyKey: `sync:${entryId}`,
+          input: decoded.input,
           operationId: write.operationId,
-          params: write.params,
           session: null,
           teakUserId,
-          url: `https://sync.invalid${write.path}`,
+          url,
         })
       );
       if (retriesLater(answer)) {
@@ -144,10 +158,7 @@ const handlersFor = <R>(
         );
       }
       if (answer.status >= 400) {
-        yield* Effect.logInfo("Sync entry refused", {
-          operationId: write.operationId,
-          status: answer.status,
-        });
+        yield* refused(answer.status);
       }
     }).pipe(
       Effect.withSpan("sync.apply", {

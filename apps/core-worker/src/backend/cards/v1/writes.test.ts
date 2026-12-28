@@ -5,12 +5,10 @@ import {
   putActiveCards,
   type Scenario,
   scenario,
-  TEAK_USER,
   userDoc,
 } from "../../test/vaultScenario";
 import { documents, writeV1 } from "../../test/writeCalls";
 import * as vault from "../../vault/schema";
-import { serveWrite } from "../../writes/serve";
 
 let world: Scenario;
 
@@ -74,28 +72,6 @@ describe("POST /v1/cards", () => {
       });
       expect(reused.status).toBe(409);
       expect(reused.body.code).toBe("CONFLICT");
-    })
-  );
-
-  it.live("answers a body that isn't JSON with a 400", () =>
-    Effect.gen(function* () {
-      const answer = yield* Effect.promise(() =>
-        serveWrite(world.writeStores, world.env, {
-          kind: "v1",
-          body: "{not json",
-          cardSource: "api",
-          idempotencyKey: null,
-          operationId: "createCard",
-          params: {},
-          teakUserId: TEAK_USER,
-          url: "https://api.teakvault.com/v1/cards",
-        })
-      );
-      expect(answer.status).toBe(400);
-      expect(JSON.parse(answer.body)).toEqual({
-        code: "BAD_REQUEST",
-        error: "Invalid JSON body",
-      });
     })
   );
 });

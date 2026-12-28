@@ -55,8 +55,9 @@ export const endsSession = (signOut: SignOut, id: string): boolean =>
 export const signOutOf = (
   call: Extract<WriteCall, { kind: "v1" }>
 ): SignOut | null => {
-  if (call.operationId === "revokeSession" && call.params.sessionId) {
-    return { id: call.params.sessionId, others: false };
+  const { sessionId } = call.input.params;
+  if (call.operationId === "revokeSession" && sessionId) {
+    return { id: sessionId, others: false };
   }
   return call.operationId === "revokeOtherSessions" && call.session
     ? { id: call.session.sessionId, others: true }

@@ -61,7 +61,6 @@ export const writeV1 = (
       {
         kind: "v1",
         input: decoded.input,
-        params,
         cardSource: session ? "web" : "api",
         idempotencyKey,
         operationId,

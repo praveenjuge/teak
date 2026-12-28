@@ -2,8 +2,8 @@ import { createHash } from "node:crypto";
 import { beforeAll, describe, expect, it } from "@teak/effect-test";
 import { Effect } from "effect";
 import type { ReadEnv } from "../../reads/context";
-import { serveRead } from "../../reads/serve";
 import { bucketServing } from "../../test/coreOps";
+import { callV1 } from "../../test/readCalls";
 import {
   doc,
   type Scenario,
@@ -129,19 +129,13 @@ const v1 = Effect.fnUntraced(function* (
     operationId = rest === "content" ? "getCardContent" : "getCard";
   }
   expect(resource).toBe("cards");
-  const answer = yield* Effect.promise(() =>
-    serveRead(world.stores, env, {
-      kind: "v1",
-      operationId: operationId as "listCards",
-      params: cardId ? { cardId } : {},
-      teakUserId: TEAK_USER,
-      url,
-    })
+  return yield* callV1(
+    world,
+    operationId as "listCards",
+    cardId ? { cardId } : {},
+    url,
+    { env }
   );
-  return {
-    status: answer.status,
-    body: JSON.parse(answer.body) as any,
-  };
 });
 
 const ids = (body: { items: { id: string }[] }) =>

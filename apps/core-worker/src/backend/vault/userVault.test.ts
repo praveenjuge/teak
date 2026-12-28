@@ -67,8 +67,8 @@ describe("UserVault", () => {
       const answer = yield* Effect.promise(() =>
         vault.serveRead({
           kind: "v1",
+          input: { body: undefined, params: {}, query: { include: "content" } },
           operationId: "listCards",
-          params: {},
           session: null,
           teakUserId: "teak_reader",
           url: "https://teak-api.test/v1/cards?include=content",

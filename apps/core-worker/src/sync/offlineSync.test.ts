@@ -142,18 +142,18 @@ const syncingNotes = Effect.fnUntraced(function* (options: {
 
 const everyNote = Array.from({ length: SAVES }, (_, i) => `note ${i + 1}`);
 
-const contentOf = (body: string): string =>
-  (JSON.parse(body) as { content: string }).content;
+const contentOf = (body: unknown): string =>
+  (body as { content: string }).content;
 
 describe("offline saves reaching the vault", () => {
   it.live("arrive when the connection drops again while they sync", () =>
     Effect.gen(function* () {
       const saved: string[] = [];
       yield* syncingNotes({
-        apply: ({ body }) =>
+        apply: ({ input }) =>
           Effect.gen(function* () {
             yield* Effect.sleep("30 millis");
-            const content = contentOf(body);
+            const content = contentOf(input.body);
             // The write's idempotency key makes a repeat answer as the first.
             if (!saved.includes(content)) {
               saved.push(content);
@@ -180,9 +180,9 @@ describe("offline saves reaching the vault", () => {
       ];
       const saved: string[] = [];
       yield* syncingNotes({
-        apply: ({ body }) =>
+        apply: ({ input }) =>
           Effect.sync(() => {
-            const content = contentOf(body);
+            const content = contentOf(input.body);
             if (content === "note 7") {
               const answer = answers.shift();
               if (answer) {

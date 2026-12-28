@@ -1,12 +1,7 @@
 import { beforeAll, describe, expect, it } from "@teak/effect-test";
 import { Effect } from "effect";
-import { serveRead } from "../../reads/serve";
-import {
-  doc,
-  type Scenario,
-  scenario,
-  TEAK_USER,
-} from "../../test/vaultScenario";
+import { callV1 } from "../../test/readCalls";
+import { doc, type Scenario, scenario } from "../../test/vaultScenario";
 
 // The limits a large account reaches on `/v1/cards`: a listing reads at
 // most 100 rows a scan, so filters the index doesn't cover can come back
@@ -98,18 +93,15 @@ beforeAll(() =>
 );
 
 const listCards = Effect.fnUntraced(function* (query: string) {
-  const answer = yield* Effect.promise(() =>
-    serveRead(world.stores, world.env, {
-      kind: "v1",
-      operationId: "listCards",
-      params: {},
-      teakUserId: TEAK_USER,
-      url: `https://api.teak.test/v1/cards?${query}`,
-    })
+  const answer = yield* callV1(
+    world,
+    "listCards",
+    {},
+    `https://api.teak.test/v1/cards?${query}`
   );
   return {
     status: answer.status,
-    body: JSON.parse(answer.body) as {
+    body: answer.body as {
       code?: string;
       error?: string;
       items: { id: string }[];
@@ -245,16 +237,13 @@ describe("a listing's words read file text", () => {
           searchableText: `${entry.content} about tomato`,
         }))
       );
-      const answer = yield* Effect.promise(() =>
-        serveRead(own.stores, own.env, {
-          kind: "v1",
-          operationId: "listCards",
-          params: {},
-          teakUserId: TEAK_USER,
-          url: "https://api.teak.test/v1/cards?q=-tomato&limit=100",
-        })
+      const answer = yield* callV1(
+        own,
+        "listCards",
+        {},
+        "https://api.teak.test/v1/cards?q=-tomato&limit=100"
       );
-      const found = ids(JSON.parse(answer.body).items);
+      const found = ids(answer.body.items);
       expect(found).toHaveLength(100);
       expect(found).not.toContain(first._id);
       expect(found).not.toContain(second._id);

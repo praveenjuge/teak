@@ -43,7 +43,6 @@ export const callV1 = (
       {
         kind: "v1",
         input: decoded.input,
-        params,
         operationId,
         session: caller,
         teakUserId: TEAK_USER,
