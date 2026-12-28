@@ -1,6 +1,7 @@
 import type { WebRoute } from "@e2e-dev/web";
 import { Effect } from "effect";
 import { runSpec } from "../effect/suite";
+import { eventually, until } from "../effect/waits";
 import { gotoApp } from "../helpers/app";
 import { markProcessing } from "../helpers/processing";
 import { type Browser, pageIdle, type Screen } from "../helpers/test";
@@ -47,6 +48,19 @@ const holdWrites = Effect.fnUntraced(function* (browser: Browser) {
   );
   return held;
 });
+
+/** Waits until the page starts no read and waits for none. */
+const readsEnd = (browser: Browser, counts: () => number[]) =>
+  eventually(
+    "the reads to end",
+    Effect.gen(function* () {
+      const from = counts();
+      yield* pageIdle(browser);
+      yield* pageIdle(browser);
+      expect(counts()).toEqual(from);
+      expect(new Set(from).size).toBe(1);
+    })
+  );
 
 const cardNamed = (screen: Screen, title: string) =>
   screen.getByRole("button", `Text: ${title}`, { exact: false });
@@ -186,6 +200,7 @@ test("a card still processing reads again until it settles, then stops", ({
       // test says it's done.
       const card: { processing: boolean } = { processing: true };
       let reads = 0;
+      let answered = 0;
       const answerAsProcessing = (route: WebRoute) =>
         runSpec(
           Effect.gen(function* () {
@@ -212,6 +227,7 @@ test("a card still processing reads again until it settles, then stops", ({
             Effect.gen(function* () {
               reads += 1;
               yield* Effect.promise(() => answerAsProcessing(route));
+              answered += 1;
             })
           )
         )
@@ -263,13 +279,16 @@ test("a card still processing reads again until it settles, then stops", ({
         expect(cardNamed(screen, `Settled ${run}`)).toHaveCount(0)
       );
 
+      // The archive's own reads aren't the polling this looks for.
+      const counts = () => [reads, answered];
+      yield* readsEnd(browser, counts);
       card.processing = false;
       const settledFrom = reads;
       yield* Effect.promise(() => browser.clock.runFor(POLL_MS));
       yield* Effect.promise(() =>
         expect.poll(() => reads).toBeGreaterThan(settledFrom)
       );
-      yield* pageIdle(browser);
+      yield* readsEnd(browser, counts);
       const quietFrom = reads;
       yield* Effect.promise(() => browser.clock.runFor(POLL_MS));
       yield* pageIdle(browser);
@@ -325,15 +344,6 @@ test("a change made elsewhere shows without reading the account, folders or chan
       const { id: folderId } = yield* Effect.promise(() =>
         library.client.folders.create({ name: `Live ${run}` })
       );
-      yield* gotoApp(browser, `/f/${folderId}`);
-      yield* Effect.promise(() =>
-        expect(screen.getByRole("link", `Live ${run}`)).toBeVisible({
-          timeout: 30_000,
-        })
-      );
-      // Past the page's own first reads and the copy of the library.
-      yield* Effect.sleep(3000);
-
       const reads: string[] = [];
       for (const path of ["me", "folders", "folders/*", "cards/changes?**"]) {
         yield* Effect.promise(() =>
@@ -343,6 +353,20 @@ test("a change made elsewhere shows without reading the account, folders or chan
           })
         );
       }
+      yield* gotoApp(browser, `/f/${folderId}`);
+      yield* Effect.promise(() =>
+        expect(screen.getByRole("link", `Live ${run}`)).toBeVisible({
+          timeout: 30_000,
+        })
+      );
+      // The page's own first reads end with its copy of the library.
+      yield* until(
+        "the copy of the library",
+        Effect.sync(() => reads.length),
+        () => reads.some((url) => url.includes("/cards/changes"))
+      );
+      yield* readsEnd(browser, () => [reads.length]);
+      reads.length = 0;
       yield* Effect.promise(() =>
         library.client.folders.addCards(folderId, [id])
       );
@@ -356,7 +380,7 @@ test("a change made elsewhere shows without reading the account, folders or chan
         expect(cardNamed(screen, after)).toBeVisible({ timeout: 15_000 })
       );
       yield* library.waitForProcessing([id]);
-      yield* Effect.sleep(1000);
+      yield* readsEnd(browser, () => [reads.length]);
       expect(reads).toEqual([]);
     })
   ));

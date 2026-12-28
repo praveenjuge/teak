@@ -4,7 +4,7 @@ import { appHref, appPath, gotoApp, reloadApp } from "../helpers/app";
 import { E2E_PASSWORD } from "../helpers/env";
 import { type Browser, describe } from "../helpers/test";
 import type { EditorLibrary } from "./editor-library";
-import { expect, test } from "./fixtures";
+import { expect, serviceWorkerTest as test } from "./fixtures";
 
 const PNG_BASE64 =
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==";

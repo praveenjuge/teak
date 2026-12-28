@@ -2,7 +2,11 @@ import { Effect } from "effect";
 import { runSpec } from "../effect/suite";
 import { appPath, gotoApp, onScreenText } from "../helpers/app";
 import type { Browser } from "../helpers/test";
-import { expect, generateTestContent, test } from "./fixtures";
+import {
+  expect,
+  generateTestContent,
+  serviceWorkerTest as test,
+} from "./fixtures";
 
 const PAGES_CACHE = "teak-app-pages-v1";
 
