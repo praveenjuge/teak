@@ -359,11 +359,15 @@ test("a change made elsewhere shows without reading the account, folders or chan
           timeout: 30_000,
         })
       );
-      // The page's own first reads end with its copy of the library.
+      // The page's own first reads end with its copy of the library, and with
+      // the account, read again once the live connection is up.
       yield* until(
-        "the copy of the library",
+        "the copy of the library and the live connection",
         Effect.sync(() => reads.length),
-        () => reads.some((url) => url.includes("/cards/changes"))
+        () =>
+          ["/cards/changes", "/v1/me"].every((path) =>
+            reads.some((url) => url.includes(path))
+          )
       );
       yield* readsEnd(browser, () => [reads.length]);
       reads.length = 0;
