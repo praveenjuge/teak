@@ -81,6 +81,40 @@ for (const { from, to } of legacyAppRedirects()) {
     ));
 }
 
+// A Cloudflare rule or a config change can stop pages reaching the code that
+// picks Markdown or HTML, which no local test sees.
+for (const { accept, path, status, type } of [
+  { accept: "text/markdown", path: "/docs", status: 200, type: /markdown/ },
+  { accept: "text/markdown", path: "/", status: 200, type: /markdown/ },
+  { accept: "text/markdown", path: "/nope", status: 404, type: /markdown/ },
+  { accept: "text/markdown", path: "/pricing", status: 406, type: /text/ },
+  {
+    accept: "text/markdown, text/html;q=0.9",
+    path: "/pricing",
+    status: 200,
+    type: contentType.html,
+  },
+  { accept: "text/html", path: "/docs", status: 200, type: contentType.html },
+  { accept: "text/html", path: "/nope", status: 404, type: contentType.html },
+]) {
+  test(`extra ${path} answers ${status} to Accept: ${accept}`, () =>
+    runPage(
+      Effect.gen(function* () {
+        const response = yield* Effect.promise(() =>
+          fetch(`${published.siteUrl}${path}`, { headers: { Accept: accept } })
+        );
+        expect(response.status).toBe(status);
+        expect(response.headers.get("content-type") ?? "").toMatch(type);
+        if (status === 200) {
+          expect(
+            response.headers.get("vary") ?? "",
+            "a cache keeps the two versions apart"
+          ).toMatch(/accept(,|$)/i);
+        }
+      })
+    ));
+}
+
 test("extra MCP challenges an unauthenticated request", () =>
   runPage(
     Effect.gen(function* () {
