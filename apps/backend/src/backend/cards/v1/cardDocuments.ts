@@ -20,12 +20,10 @@ import type { CardDoc } from "../finish";
 import { scopeArchivedMatch } from "./cardFilters";
 import { invalidInput } from "./cardParams";
 
-// Keyword and image-text search for `/v1/cards` with read budgets: a search
-// reads at most 4,096 search documents across its type groups, each read at
-// most 1,024 (the search result cap), and a read that fills its cap without enough matches can't prove it
-// saw them all, so it answers "too broad". App search leaves the budgets
-// out; the public API's answers depend on them, so they are kept here, on
-// app search's FTS5 reads (src/backend/search/fts.ts).
+// Keyword and image-text search for `/v1/cards` with read budgets. A read that
+// fills its cap without enough matches can't prove it saw them all, so it
+// answers "too broad". App search leaves the budgets out; the public API's
+// answers depend on them.
 
 export const searchTooBroad = () =>
   invalidInput("Search is too broad. Add a type or date filter.");

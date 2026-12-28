@@ -26,11 +26,9 @@ import type { WriteStores } from "../writes/run";
 import { BackupBucket } from "./backupBucket";
 import { liveFeed } from "./live";
 
-// The vault Durable Object's own state as Effect services: its SQLite (raw
-// SQL and Effect SQL), transactions, alarm, point-in-time recovery bookmarks
-// and input gate. `UserVault` builds one runtime from `vaultLayer` when it
-// wakes and runs every RPC method on it; tests build the layer over a fake
-// state (`fakeState` in src/backend/test/storage.ts).
+// The vault Durable Object's own state as Effect services. `UserVault` builds
+// one runtime from `vaultLayer` when it wakes and runs every RPC method on it;
+// tests build the layer over `fakeState` (src/backend/test/storage.ts).
 
 export class VaultStorageFailed extends Schema.TaggedError<VaultStorageFailed>()(
   "VaultStorageFailed",

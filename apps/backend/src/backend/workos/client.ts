@@ -10,12 +10,10 @@ import { readSecret, settings } from "../../services/config";
 import { WORKOS_SESSION_ID } from "./ids";
 import { checkWorkosApiBase } from "./workosApi";
 
-// The WorkOS Management API calls Teak makes: Settings' signed-in devices and
-// connected apps, account deletion, the hourly failed sign-in report. The
-// origin is fixed (production, or a loopback emulator), every ID is encoded
-// into its path and a redirect is refused, so neither an ID nor a cursor can
-// send the key anywhere else. Nothing is retried here: each caller has its own
-// way (the deletion stage backs off, Settings asks the person to try again).
+// Teak's WorkOS Management API calls. The origin is fixed (production, or a
+// loopback emulator), every ID is encoded into its path and a redirect is
+// refused, so neither an ID nor a cursor can send the key anywhere else.
+// Nothing is retried here: each caller has its own way.
 
 export interface WorkosEnv {
   WORKOS_API_BASE_URL?: string;

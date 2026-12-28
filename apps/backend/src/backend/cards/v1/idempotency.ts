@@ -14,12 +14,10 @@ import {
 } from "../../writes/run";
 import { parseOptionalString } from "./payloads";
 
-// `Idempotency-Key` on POST /v1/cards and /v1/cards/bulk. A key is kept in
-// the vault (`vault_meta`) by the transaction that saves its cards, so the two
-// are there together or not at all: a repeat of a finished request replays its
-// answer, and a request that saved nothing leaves its key free. One still
-// running answers 409 IN_PROGRESS, and a key reused for another request
-// answers 409 CONFLICT.
+// `Idempotency-Key` on POST /v1/cards and /v1/cards/bulk. The transaction that
+// saves the cards keeps the key, so the two are there together or not at all: a
+// repeat replays its answer, and a request that saved nothing leaves its key
+// free.
 
 /** The paths keys were first stored under; they never change. */
 const IDEMPOTENCY_NAMESPACES = {

@@ -228,11 +228,10 @@ export const keyRefusal = (
 };
 
 /**
- * The component's `validate`: the stored key whose hash matches the token,
- * when it is still usable. Like the component, it marks a key whose time ran
- * out `expired`, counts down `remaining`, and stamps `lastUsedAt` at most
- * once a minute. Its usage counter has no home here. Answers null for a
- * token D1 holds no key for, and false for a key it won't accept.
+ * The stored key whose hash matches the token, null for a token D1 holds no key
+ * for, false for a key it won't accept. Marks a key whose time ran out
+ * `expired`, counts down `remaining`, and stamps `lastUsedAt` at most once a
+ * minute.
  */
 export const validateKey = Effect.fn("apiKeys.validate")(function* (
   db: GlobalDb,

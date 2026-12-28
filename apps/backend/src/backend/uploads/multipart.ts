@@ -30,14 +30,10 @@ import {
   uploadCardPlan,
 } from "./pendingCards";
 
-// A large file's upload in parts (`fileUploads.ts`): the app asks for a
-// session and a signed URL per part, records each part it PUT, and
-// completes the upload, which `CORE` joins into one object the
-// app then finalizes into a card (`cards:finalizeUploadedCard`). A session
-// lasts a day; the hourly sweep deletes expired ones
-// (`expiredUploadSessionsCleanup`). An import's source uploads through a
-// session too, one that names its job (`importJobId`); the import's own
-// code (src/workflows/import/vault) starts, completes and expires it.
+// A large file's upload in parts, which `CORE` joins into one object the app
+// then finalizes into a card. A session lasts a day; the hourly sweep deletes
+// expired ones. An import's source has a session too, handled by
+// src/workflows/import/vault.
 
 export type SessionDoc = Doc<"fileUploadSessions">;
 

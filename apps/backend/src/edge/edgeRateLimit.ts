@@ -6,14 +6,11 @@ import type { WorkosResource } from "../backend/auth/workosConnectTokens";
 import { uuidUnsafe } from "../services/crypto";
 import { type ApiProxyEnv, isMcpPathname, upstreamPathFor } from "./apiProxy";
 
-// The edge's request limits on the API and MCP. A request with a credential
-// is checked once, here, by the backend's own `authorizeV1`; a caller it
-// finds is charged to their limit, by Teak user, and one it refuses to the
-// unknown-credential limit, by address. A request without one is charged by
-// address. The caller and the charge go to the backend with the request
-// (`EdgeHandoff`), so it neither checks the credential nor charges a limit
-// twice. Teak's apps, signed in with a session, skip these limits
-// (src/edge/apiProxy.ts).
+// The edge's request limits on the API and MCP. A credential is checked once,
+// here, by the backend's own `authorizeV1`: a caller it finds is charged by
+// Teak user, anyone else by address. The answer goes along in `EdgeHandoff`, so
+// nothing is checked or charged twice. Teak's apps, signed in with a session,
+// skip these limits (src/edge/apiProxy.ts).
 
 export interface RateLimiter {
   limit: (options: { key: string }) => Promise<{ success: boolean }>;

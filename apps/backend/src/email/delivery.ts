@@ -2,11 +2,10 @@ import { Data, Effect } from "effect";
 import type { InboundEmailPayload } from "./inboundEmail";
 import type { BackendInbound, Deps, InboundAnswer } from "./types";
 
-// Calls to the backend's `InboundEmail` entrypoint over the `BACKEND_INBOUND`
-// service binding. A message is retried a few times here; when the backend still
-// can't take it, the handler fails so the sending server tries again later
-// (Email Routing tells it to). The backend keeps a receipt per message, so a
-// retry never saves it twice.
+// Calls to the backend's `InboundEmail` entrypoint. A message is retried a few
+// times here; if the backend still can't take it, the handler fails so the
+// sending server tries again later. A receipt per message keeps a retry from
+// saving it twice.
 
 export const INGEST_RETRY_DELAYS_MS = [1000, 3000];
 export const FINALIZE_RETRY_DELAYS_MS = [1000];

@@ -30,11 +30,9 @@ import {
 } from "./paginated";
 import { expandFolderSearch } from "./planner";
 
-// The app's search actions (`search/semanticActions.ts`,
-// `search/relevanceActions.ts`): the web, Apple and Android apps call them
-// beside their card query, and each fills the cache that query reads (the
-// meaning ranking, the best-match scores) from `CORE`, spending the
-// caller's `semanticSearch` token, the exact per-user quota, in their vault.
+// The search actions the apps call beside their card query. Each fills the
+// cache that query reads (the meaning ranking, the best-match scores) from
+// `CORE`, spending the caller's exact `semanticSearch` quota.
 
 const SEMANTIC_CACHE_TTL_MS = 10 * 60 * 1000;
 const SEMANTIC_PENDING_TTL_MS = 15 * 1000;

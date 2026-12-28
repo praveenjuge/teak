@@ -217,14 +217,11 @@ const LastBackup = Schema.Struct({
 export type LastBackup = typeof LastBackup.Type;
 
 /**
- * What would change in a backup, summed up by SQLite itself: each table's
- * row count and last rowid, the total length of each column, and the totals
- * of its `*_at` columns (whole milliseconds, so an edit that stamps one moves
- * its total). No row reaches JavaScript, so it costs far less than writing
- * the backup. An edit that moves none of these (a value swapped in place for
- * one as long, with no timestamp) goes unseen until the next change or the
- * weekly backup (BACKUP_MAX_AGE_MS). `vault_meta` is left out: restores keep
- * the vault's own, and the last backup is noted there.
+ * What would change in a backup, summed up by SQLite itself: row counts, last
+ * rowids, column lengths and the totals of `*_at` columns. No row reaches
+ * JavaScript, so it costs far less than writing the backup. An edit that moves
+ * none of these goes unseen until the next change or the weekly backup
+ * (BACKUP_MAX_AGE_MS). `vault_meta` is left out: it notes the last backup.
  */
 export const backupFingerprint = (sql: Sql): string => {
   const withoutRowid = new Set(

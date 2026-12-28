@@ -5,11 +5,10 @@ import type { RemoteFetchDeps } from "../remote/common";
 import type { VideoCaptions } from "./types";
 import { parseVimeoUrl, vimeoCaptions } from "./vimeo";
 
-// Captions for a video link, as its transcript. Only Vimeo: YouTube's
-// caption files need a proof-of-origin token servers don't have, so its
-// videos get facts but no transcript (owner decision). Two requests at most,
-// each with the lookups' 10 s timeout. Never throws: a miss logs its reason
-// and the card goes on without a transcript.
+// Captions for a video link, as its transcript. Only Vimeo: YouTube's caption
+// files need a proof-of-origin token servers don't have, so its videos get
+// facts but no transcript (owner decision). Never throws: a miss logs its
+// reason and the card goes on without.
 
 export type { VideoCaptions } from "./types";
 

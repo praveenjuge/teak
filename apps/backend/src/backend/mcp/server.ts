@@ -59,20 +59,13 @@ import {
 import { skillRegistrations } from "./skills";
 import { serveMcpMessages } from "./transport";
 
-// Teak's MCP server at `/mcp`: stateless, served by Effect's `McpServer`
-// (effect/ai), which owns the protocol (2026-07-28 per-request messages and
-// the 2025 Streamable HTTP revisions, version negotiation, JSON-RPC). A fresh
-// server runs inside each request (`transport.ts`), which also gives older,
-// sessionful clients a session that lives for that one request. The bearer
-// (an API key or a Connect token for the MCP resource) is checked first, by
-// the same `authorizedCaller` as `/v1`, or taken from the edge proxy, which
-// checked it already. Each tool call runs the public API operation its
-// catalog entry names (`@teak/api/mcp/tools`) through `v1Operation`, the
-// `/v1` routes' own reads and writes, so its answer is the API's. The
-// vault call that runs an operation charges the caller's own, exact limit and
-// refuses it once that is spent. A lone message over the limit is a 429 like
-// the edge's; in a batch, each tool call is charged and refused on its own.
-// Each call is timed for `mcp_tool_called` (src/telemetry/requestTiming.ts).
+// Teak's MCP server at `/mcp`: stateless, on Effect's `McpServer`, with a fresh
+// server inside each request (`transport.ts`). The bearer is checked first, or
+// taken from the edge proxy. Each tool call runs its public API operation
+// through `v1Operation`, so its answer is the API's.
+//
+// The vault call charges the caller's exact limit. A lone message over it is a
+// 429 like the edge's; in a batch, each call is refused on its own.
 
 /** Operations answered on their own routes, never as a tool. */
 const STANDALONE_OPERATIONS = new Set<PublicApiOperationId>([
@@ -223,11 +216,9 @@ const callTool = (
       )
     : Effect.fail(new Cause.NoSuchElementError(`Unknown tool: ${name}`));
 
-// Destructive tools take `confirm: true`. A client that can ask its person
-// (the 2026-07-28 revision, with form elicitation) sees `confirm` as
-// optional; a call without it answers `input_required` with a yes/no form,
-// and the client's next call carries the answer. Every other client still
-// has to pass `confirm: true` itself.
+// Destructive tools take `confirm: true`. A client that can ask its person (the
+// 2026-07-28 revision, with form elicitation) may leave it out and gets
+// `input_required` with a yes/no form; every other client has to pass it.
 
 const CONFIRM_INPUT = "confirm";
 

@@ -48,12 +48,11 @@ export interface AutoFileResult {
 }
 
 /**
- * `autoFileCard`: files a card into every folder whose auto-file search it
- * matches, then adds those folders' tags. One pass: tags added here don't
- * file the card anywhere else. A folder the rule filed the card into once is
- * never filled again, so a card taken out by hand stays out. `card` is the
- * card as it will be after the caller's own patch; the caller writes the
- * result with it.
+ * Files a card into every folder whose auto-file search it matches, then adds
+ * those folders' tags, which don't file it anywhere else. A folder the rule
+ * filled once is never filled again, so a card taken out by hand stays out.
+ * `card` is the card after the caller's own patch; the caller writes the
+ * result.
  */
 export const autoFileCard = Effect.fnUntraced(function* (
   ctx: WriteContext,

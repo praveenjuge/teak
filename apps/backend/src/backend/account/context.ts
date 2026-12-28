@@ -11,14 +11,11 @@ import type {
 import { refuse } from "../writes/context";
 import type { VaultWork } from "../writes/run";
 
-// App functions whose truth is in D1 or another service, not the vault: API
-// keys, Save by email's switch, billing links, signed-in devices, connected
-// apps and account deletion. Each runs inside the owner's vault Durable Object,
-// as card writes do, but outside its transaction: it reads and writes D1 and calls
-// WorkOS or Polar itself, and reaches the vault only through `writing()`, a write
-// of its own for what is kept per user (rate-limit buckets, the outbox). A D1
-// statement and a vault write commit separately, so each handler orders them so
-// a failure leaves nothing half done that a retry can't finish.
+// App functions whose truth is in D1 or another service, not the vault. Each
+// runs in the owner's vault but outside its transaction, and reaches it only
+// through `writing()`. A D1 statement and a vault write commit separately, so
+// each handler orders them so a failure leaves nothing half done that a retry
+// can't finish.
 
 export interface AccountEnv extends ReadEnv {
   POLAR_ACCESS_TOKEN?: string;

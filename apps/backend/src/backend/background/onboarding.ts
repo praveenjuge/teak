@@ -42,14 +42,10 @@ import {
   planOnboardingFiles,
 } from "./onboardingCards";
 
-// A new account's getting-started cards, added by the `addOnboardingCards`
-// outbox row a new vault records (src/backend/account/signup.ts). The vault
-// registers the files' keys as its own, `CORE` copies them from its
-// assets (`store-onboarding-files`), and one write adds the folders and cards,
-// finished as if processed. A card whose files didn't store is left out (a link
-// is kept, to be processed); with no `CORE`, or when storing or adding
-// fails, the cards that need no files are added instead. A document card's text
-// is read afterwards (`extractDocumentText`), so it is found by what it says.
+// A new account's getting-started cards. The vault registers the files' keys as
+// its own, `CORE` copies them from its assets, and one write adds the folders
+// and cards, finished as if processed. A card whose files didn't store is left
+// out; without `CORE`, only the cards that need no files are added.
 
 type CardDoc = Doc<"cards">;
 

@@ -6,12 +6,10 @@ import { OpFailure } from "../ops/opFailure";
 import { FILES_TRANSCRIPT_MAX_BYTES } from "../protocol";
 import { isAudioDecodeError } from "./transcript";
 
-// Whisper on Workers AI behind effect/ai's `TranscriptionModel`. The call
-// goes straight to the AI binding with the audio as a stream (no AI Gateway:
-// a retried call couldn't replay the stream), as it always has.
-//
-// A recording is bytes, or a file in Teak's bucket named by `bucketRecording`,
-// streamed from R2 so a long recording never sits whole in memory.
+// Whisper on Workers AI behind effect/ai's `TranscriptionModel`. The audio goes
+// straight to the AI binding as a stream, without the AI Gateway: a retried
+// call couldn't replay it. A file in Teak's bucket is streamed from R2, so a
+// long recording never sits whole in memory.
 
 export type OpenRecording = (
   key: string

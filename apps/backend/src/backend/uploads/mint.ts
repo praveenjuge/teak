@@ -18,13 +18,9 @@ import {
   type UploadCardPlan,
 } from "./pendingCards";
 
-// A signed URL a client (or the Worker, for an email's attachment) PUTs
-// a file to before its card exists: `mintPendingUpload` and
-// `signPendingUpload` (`publicApi/uploads.ts`), with the free plan's check
-// `ensureCardQuotaAvailable` (`card/quota.ts`). The file is checked and its
-// pending key named inside the vault's write (`planPendingUpload`); the key
-// is registered as the owner's in D1 and signed once that write is done,
-// since both await. `mintPendingUpload` does all three for one file.
+// A signed URL to PUT a file to before its card exists. `planPendingUpload`
+// checks the file and names its key inside the vault's write; the key is
+// registered as the owner's in D1 and signed after it, since both await.
 
 export const UPLOAD_URL_EXPIRES_IN_SECONDS = 60 * 10;
 

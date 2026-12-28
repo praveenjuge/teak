@@ -8,11 +8,10 @@ import { queueVaultTask } from "./outbox";
 import { VaultDocs } from "./store";
 import { type TransactionSync, transact } from "./transaction";
 
-// How a write runs inside the caller's vault: what it needs to know of the
-// account comes first, from the vault's own copy (src/backend/account/facts.ts)
-// unless that is missing or old, then its work, its follow-ups (`ctx.schedule`) and the tag
-// summary rebuild all run in one `transactionSync`, which commits them
-// together or rolls every one back.
+// How a write runs: what it needs to know of the account comes first
+// (src/backend/account/facts.ts), then its work, its follow-ups
+// (`ctx.schedule`) and the tag summary rebuild commit in one `transactionSync`,
+// or roll back together.
 
 export interface WriteStores {
   global: GlobalDb;

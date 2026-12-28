@@ -1,16 +1,10 @@
 import { Cache, Context, Duration, Effect } from "effect";
 import { Reactivity } from "effect/reactivity";
 
-// The vault's in-memory cache of library reads, in one Effect `Cache`:
-// - Orderings. Sorting by title, site, updated or opened reads up to
-//   `ORDERED_SORT_CARD_LIMIT` cards and orders them in memory, so the vault
-//   keeps each ordering's card IDs, keyed by the read's filters, and a later
-//   page only loads its own cards.
-// - The grid's first page, the answer most app opens and refreshes ask for.
-// - The library's words, which "did you mean" picks from (`spelling.ts`).
-// Every write the vault reports (`VaultDb.changed`) invalidates the
-// `library` key in an Effect `Reactivity`, which drops them all, except
-// writes to tables no list depends on.
+// The vault's in-memory cache of library reads: each ordering's card IDs
+// (sorting reads up to `ORDERED_SORT_CARD_LIMIT` cards), the grid's first page,
+// and the library's words for "did you mean". Every write the vault reports
+// drops them all, except writes to tables no list depends on.
 
 /** Tables whose writes never change which cards a list shows, or in what order. */
 const UNLISTED_TABLES: ReadonlySet<string> = new Set([

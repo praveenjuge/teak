@@ -12,17 +12,10 @@ import {
   POSTHOG_TRACES_URL,
 } from "../../services/clientTraces";
 
-// `POST /otlp/v1/traces`: the apps' OpenTelemetry spans (`traceExport` in
-// `@teak/api/tracing`), and `POST /otlp/v1/metrics`: the web app's real-user
-// timings (`apps/web/src/lib/gridMetrics.ts`), passed on to PostHog's OTLP
-// endpoints by
-// effect/observability's OtlpProxy with the project token added here, so no
-// app holds it. OtlpProxy takes only OTLP JSON or protobuf (415 otherwise),
-// refuses bodies over 512 KB (413), forwards the body as sent, and answers
-// with PostHog's status and Retry-After. The apps drop every span attribute
-// that could hold someone's content before they export, and metrics carry
-// only low-cardinality labels. A deployment without a PostHog token takes
-// the exports and sends nothing.
+// The apps' OpenTelemetry spans and the web app's timings, passed on to PostHog
+// with the project token added here, so no app holds it. The apps drop every
+// span attribute that could hold someone's content before they export. Without
+// a PostHog token the exports are taken and nothing is sent.
 
 export const OTLP_TRACES_PATH = "/otlp/v1/traces";
 export const OTLP_METRICS_PATH = "/otlp/v1/metrics";

@@ -22,15 +22,10 @@ import { sessionOwner } from "./sessionOwner";
 import type { WorkosResource } from "./workosConnectTokens";
 import { checkSessionToken } from "./workosSession";
 
-// Who a `/v1` or `/mcp` request is for (`publicApi/http/auth.ts`). An API
-// key is checked against the hashes in D1 `api_keys` (src/global/apiKeys.ts):
-// a key that is live, a live secret key with full access, of an owner who is
-// live. A WorkOS Connect (OAuth) token is checked for the resource it was
-// asked for, `api` or `mcp` (src/auth/connect.ts). A Teak app's AuthKit
-// session token (src/auth/workosSession.ts) works on `api` too: it is the
-// one credential the session-only operations take. The per-owner and
-// invalid-credential rate limits are charged by the caller. The edge proxy
-// runs this once per request and hands the answer on (`EdgeHandoff`).
+// Who a `/v1` or `/mcp` request is for: an API key, a WorkOS Connect token for
+// the resource it was asked for, or, on `api`, a Teak app's AuthKit session
+// token, the one credential session-only operations take. The caller charges
+// the rate limits.
 
 export type ApiCardSource =
   "api" | "mcp" | "cli" | "raycast" | "extension" | TeakClientSource;

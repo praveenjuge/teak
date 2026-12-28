@@ -13,11 +13,10 @@ import type { VaultDb } from "../reads/context";
 import type { AnyTable, FieldOf } from "../schema/table";
 import { vaultRows, vaultRun } from "../vault/vaultSql";
 
-// Document writes on a vault's SQLite: insert, patch, replace and delete whole
-// documents. Rows are encoded with the table codec (src/backend/documents/codec.ts), so a
-// written row reads back as the document it was, and a patch writes only the
-// columns it changes (the FTS5 triggers re-index a search row only when its
-// text changes). No call waits: writes run inside the vault's transaction.
+// Document writes on a vault's SQLite, encoded with the table codec, so a
+// written row reads back as the document it was. A patch writes only the
+// columns it changes (FTS5 re-indexes only changed text). No call waits: writes
+// run in a transaction.
 
 const CODECS = new Map<AnyTable, TableCodec>();
 

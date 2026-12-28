@@ -4,13 +4,10 @@ import { HttpClient, HttpClientRequest } from "effect/http";
 import { discardBody, vendorHttpClientLayer } from "../../http/safeHttpClient";
 import { CardProcessingVault } from "./vault/rpc";
 
-// A stand-in vault for engine.test.ts: `cardProcessing` hands out a target
-// with every method the real `CardProcessingVault` has, and each call goes
-// to the test's recorder, which answers as a real vault would. A refusal is
-// thrown as the real vault throws it (a `VaultCallError`,
-// src/backend/background/vaultCall.ts), so the run sees it after it crosses
-// Workers RPC. A recorder that answers with an error status stands for the
-// vault not answering at all.
+// A stand-in vault for engine.test.ts: every method the real
+// `CardProcessingVault` has, each call sent to the test's recorder. A refusal
+// is thrown as the real vault throws it, so the run sees it after it crosses
+// Workers RPC. An error status stands for the vault not answering at all.
 
 interface RecorderEnv {
   RECORDER_URL: string;

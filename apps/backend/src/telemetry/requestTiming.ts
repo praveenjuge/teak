@@ -16,12 +16,10 @@ import {
 } from "../startup/isolate";
 import { sendBackendEvents, type TelemetryEnvVars } from "./telemetry";
 
-// How long API and MCP requests take, for every caller. The apps time their
-// own calls, but the CLI, MCP clients and API keys report nothing, so the
-// Worker sends a sample itself: `api_request` for a `/v1` or `/mcp` request
-// and `mcp_tool_called` for each tool call in it. Every request that started
-// a new isolate, here or in the vault, is sent; `sample_rate` weighs the rest.
-// The events name no one.
+// How long API and MCP requests take. The CLI, MCP clients and API keys report
+// nothing themselves, so the Worker sends a sample: `api_request`, and
+// `mcp_tool_called` for each tool call. Every request that started a new
+// isolate is sent; `sample_rate` weighs the rest. The events name no one.
 
 type Ctx = Pick<ExecutionContext, "waitUntil">;
 

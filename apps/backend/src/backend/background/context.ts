@@ -5,11 +5,9 @@ import type { ReadEnv } from "../reads/context";
 import { type VaultWork, vaultWrite, type WriteStores } from "../writes/run";
 import type { CoreEnv } from "./core";
 
-// What background work runs with in a vault: a Workflow's call, the
-// alarm's jobs (the outbox flush, embeddings, reconcile) and a sweep a cron
-// fans out. Unlike a write, it may await: it reaches `CORE`, D1 and
-// other services, and changes the vault only through `writing`, each call one
-// transaction.
+// What background work runs with in a vault. Unlike a write, it may await: it
+// reaches `CORE`, D1 and other services, and changes the vault only through
+// `writing`, each call one transaction.
 
 export interface BackgroundEnv extends ReadEnv, CoreEnv {
   /**

@@ -2,14 +2,11 @@ import { Context, Effect, Layer, Option, Scope } from "effect";
 import { Digest, Mac, SecureRandom, Signature } from "effect/crypto";
 import { Hex } from "effect/encoding";
 
-// Teak's hashing, HMAC signing and randomness, on effect/crypto.
-// `cryptoLayer` is in every Worker and vault runtime. Hashes and
-// HMACs are deterministic, so their Effects carry the WebCrypto services
-// themselves (one context built synchronously at module load: a resolved
-// value, safe to share between requests on Workers) and need nothing.
-// Randomness uses a provided SecureRandom when there is one, so tests can
-// seed it, and WebCrypto's otherwise. Code that is not on Effect yet runs
-// through `runCryptoSync`.
+// Teak's hashing, HMAC signing and randomness, on effect/crypto. Hashes and
+// HMACs carry the WebCrypto services themselves: one context built at module
+// load, a resolved value that requests can share on Workers. Randomness uses a
+// provided SecureRandom when there is one, so tests can seed it. Code not on
+// Effect goes through `runCryptoSync`.
 
 export type CryptoServices =
   Digest.Digest | Mac.Mac | SecureRandom.SecureRandom | Signature.Signature;

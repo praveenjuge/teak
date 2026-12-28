@@ -24,11 +24,9 @@ import {
   seedObjectKey,
 } from "./cards";
 
-// Two packs of link cards in states a local stack can't reach, since it has
-// no link-fetch or media Containers:
-// `page-archive-mix`: every state of the Details "Archived copy" row.
-// `link-transcripts`: Vimeo captions and podcast transcripts to search, an
-// episode with none, and a YouTube video's facts.
+// Link cards in states a local stack can't reach without the link-fetch and
+// media Containers: every "Archived copy" state (`page-archive-mix`), and
+// captions, podcast transcripts and video facts (`link-transcripts`).
 
 type CardDoc = Doc<"cards">;
 

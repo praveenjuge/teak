@@ -15,14 +15,11 @@ import { rendererUnavailable } from "../src/media/mediaRenderer";
 import { parseArticleEffect } from "../src/pageArchive/articleParse";
 import { pageArchive } from "../src/pageArchive/inline";
 
-// The link fetcher Container on the E2E stack, which has no Containers. It
-// answers like the missing Container (busy, `container_missing`) except for a
-// hop to `http://<any address>/teak-e2e-forward/<port>/<path>`, which it
-// makes to `http://127.0.0.1:<port>/<path>`: a server the spec runs. The
-// Worker's own checks (the URL's structure, its address, redirects) run as
-// deployed; only the Container's network request is stood in for. Its jobs
-// (`/archive-page`, `/extract-article`) run the same builders the Container
-// does, here, without fetching a page's assets.
+// The link fetcher Container on the E2E stack, which has none. It answers like
+// the missing Container except for `http://<any
+// address>/teak-e2e-forward/<port>/<path>`, which it fetches from a server the
+// spec runs on that loopback port. The Worker's own checks (URL, address,
+// redirects) run as deployed; only the network request is stood in for.
 
 export const E2E_FORWARD_SEGMENT = "teak-e2e-forward";
 

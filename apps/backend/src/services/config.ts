@@ -8,11 +8,9 @@ import {
   Redacted,
 } from "effect";
 
-// The Worker's settings as typed Effect `Config`. Cloudflare hands a Worker its
-// vars and secrets on `env` with its bindings, so the provider reads the
-// string-valued entries of the request's `env` (an empty string counts as
-// unset). Secrets load as `Redacted`, so a log line or error report shows
-// `<redacted>`; read one with `Redacted.value` where it is sent.
+// The Worker's settings as typed Effect `Config`, read from the string entries
+// of the request's `env` (an empty string counts as unset). Secrets load as
+// `Redacted`, so a log line or error report shows `<redacted>`.
 
 const flag = (name: string): Config.Config<boolean> =>
   Config.String(name).pipe(

@@ -72,12 +72,10 @@ const serve = Effect.fnUntraced(function* (
 });
 
 /**
- * The web app's server renders (apps/web `BACKEND`): a page's `/v1`
- * reads go straight to the backend in this Worker, which checks the
- * visitor's session token as it checks any other. The public edge's work
- * (body limits, the documents cache, security headers for browsers) is for
- * the internet; only teak-frontend reaches this entrypoint. Anything else it is
- * sent goes through the public path as before.
+ * The web app's server renders: a page's `/v1` reads go straight to the backend
+ * in this Worker, which checks the session token as any other. The public
+ * edge's work (body limits, the documents cache, security headers) is for the
+ * internet; only teak-frontend reaches this entrypoint.
  */
 export class WebReads extends WorkerEntrypoint<Env> {
   override fetch(request: Request): Promise<Response> {

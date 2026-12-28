@@ -8,11 +8,10 @@ import * as schema from "./schema";
 import { asOwner, owner } from "./vaultPrograms";
 import { VaultStorage } from "./vaultStorage";
 
-// The weekly restore practice. A vault that belongs to nobody gets sample
-// cards, is backed up, damaged and restored, both ways a person's vault can
-// be (.agents/runbooks/operations.md): from its backup file and to a moment.
-// Every row must come back. The sample cards queue no work, so nothing of the
-// practice reaches the AI, search by meaning or anyone's library.
+// The weekly restore practice: a vault that belongs to nobody is backed up,
+// damaged and restored, from its backup file and to a moment
+// (.agents/runbooks/operations.md). Its sample cards queue no work, so nothing
+// reaches the AI or anyone's library.
 
 /** No Teak user can have this ID: theirs are lowercase alphanumerics. */
 export const RESTORE_DRILL_VAULT = "__restore_drill__";

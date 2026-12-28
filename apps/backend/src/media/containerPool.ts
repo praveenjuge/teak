@@ -52,11 +52,10 @@ export const containerPoolSize = (instances: string | undefined): number => {
 export const WARM_START_WINDOW_MS = 5 * 60 * 1000;
 
 /**
- * Where to start in `containerInstanceOrder` so calls close together land on
- * one instance. An idle Container sleeps after 90 seconds and takes seconds
- * to start, so a link's page, picture and saved copy shouldn't each wake a
- * different one. A busy instance still passes its caller on. The start moves
- * every window, so an instance that hangs can't hold up every call for long.
+ * Where to start in `containerInstanceOrder`, so calls close together land on
+ * one instance: an idle Container sleeps after 90 seconds and takes seconds to
+ * start. A busy instance still passes its caller on. The start moves every
+ * window, so an instance that hangs can't hold up every call for long.
  */
 export const warmStart = (size: number): Effect.Effect<number> =>
   Effect.map(

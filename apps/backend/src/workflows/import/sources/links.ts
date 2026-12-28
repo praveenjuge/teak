@@ -13,11 +13,10 @@ import {
 const MAX_LINE_LABEL = 200;
 
 /**
- * A text file of links: one `URL` or `URL | Title` line per link, as
- * OneTab's "Export URLs" writes them, with blank lines between groups. The URL
- * may leave out `https://`. A line
- * that isn't a link goes to the report with its line number; a file with no
- * links at all is not an export.
+ * A text file of links: one `URL` or `URL | Title` per line, as OneTab's
+ * "Export URLs" writes them. The URL may leave out `https://`. A line that
+ * isn't a link goes to the report with its number; a file with no links at all
+ * is not an export.
  */
 export function parseLinksText(
   text: string

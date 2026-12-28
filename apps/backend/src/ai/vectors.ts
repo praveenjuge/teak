@@ -306,14 +306,12 @@ const toMatches = (matches: VectorizeMatch[]) =>
   matches.map((match) => ({ id: match.id, score: match.score }));
 
 /**
- * The cards closest to a search query. With `type`, only cards of that type,
- * so notes and links can't crowd a few images out of the top matches.
- * Vectors written before they carried a type never match the filter, so an
- * unfiltered query runs beside it and adds the untyped ones among its
- * matches; once every vector carries a type it adds nothing. An index without
- * the `type` metadata index may reject the filter, and none of its matches
- * read as typed: then the search runs as it did before types. A filter that
- * fails where vectors do carry types is a real failure.
+ * The cards closest to a search query. `type` keeps notes and links from
+ * crowding a few images out of the top matches. Vectors written before they
+ * carried a type never match that filter, so an unfiltered query runs beside it
+ * and adds the untyped ones. If an index rejects the filter and no match is
+ * typed, the search runs without it; where vectors do carry types, that is a
+ * real failure.
  */
 export const vectorQuery = (
   env: FilesOpsEnv,

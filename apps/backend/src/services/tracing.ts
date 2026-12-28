@@ -11,16 +11,12 @@ import {
   Tracer,
 } from "effect";
 
-// Effect spans as Workers custom spans. With `observability.traces` on, every
-// `Effect.withSpan` / `Effect.fn("name")` shows in the invocation's trace in
-// the Cloudflare dashboard, and the Workers runtime's own spans (fetch, R2, D1,
-// KV, Durable Object calls) nest under the Effect span that made them: the
-// tracer runs each step of a fiber with its current span made active.
+// Effect spans as Workers custom spans. The tracer runs each step of a fiber
+// with its current span made active, so the runtime's own spans (fetch, R2, D1,
+// Durable Object calls) nest under the Effect span that made them.
 //
-// That costs CPU on every step, so only TRACE_SAMPLE_RATE of the Worker's
-// runs get the tracer. The rest run with tracing off: their spans are no-ops
-// and no step goes through the tracer. The runtime's own spans and Workers
-// Logs (which carry the invocation's trace ID) cover every run either way.
+// That costs CPU on every step, so only TRACE_SAMPLE_RATE of runs get the
+// tracer. The runtime's own spans and Workers Logs cover every run either way.
 
 type CfTracing = Pick<Tracing, "startSpan"> &
   Partial<Pick<Tracing, "withActiveSpan">>;
@@ -173,10 +169,9 @@ export const makeCloudflareTracer = (api: CfTracing): Tracer.Tracer => {
 };
 
 // The settled answer only, never the pending import: a promise made in one
-// request can't settle in another (handle_cross_request_promise_resolution),
-// so a shared pending import left by a request that ended early (a client
-// that went away mid-import) failed every later request in the isolate in
-// ~3 ms. Each request until the first settles waits on its own import.
+// request can't settle in another, so a shared pending import left by a request
+// that ended early failed every later request in the isolate. Each request
+// until the first settles waits on its own import.
 let runtimeTracing: { readonly api: CfTracing | undefined } | undefined;
 
 // A dynamic import, so the module loads outside the Workers runtime (Bun

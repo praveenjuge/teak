@@ -18,14 +18,13 @@ import m0013 from "../../../migrations/vault/0013_pending_file_cards.sql";
 import m0014 from "../../../migrations/vault/0014_links_gone_from_the_web.sql";
 import m0015 from "../../../migrations/vault/0015_card_revisited_at.sql";
 
-// The vault's schema, migrated by Effect's Migrator (`effect_sql_migrations`).
-// Each migration is a SQL file in migrations/vault, written by hand; add the
-// next one at the end of `VAULT_MIGRATION_FILES` with the next number.
-// Statements in a file are split at `--> statement-breakpoint`.
+// The vault's migrations: hand-written SQL files in migrations/vault, split at
+// `--> statement-breakpoint`. Add the next one at the end of
+// `VAULT_MIGRATION_FILES`.
 //
-// Vaults Drizzle migrated keep their ledger in `__drizzle_migrations`: the
-// first wake under Effect copies it over (`adoptDrizzleLedger`), since Drizzle
-// applied its migrations in order, so its count names the ones done.
+// Vaults Drizzle migrated keep their ledger in `__drizzle_migrations`; the
+// first wake copies it over (`adoptDrizzleLedger`). Drizzle applied its
+// migrations in order, so its count names the ones done.
 
 export const VAULT_MIGRATION_FILES: readonly (readonly [
   name: string,

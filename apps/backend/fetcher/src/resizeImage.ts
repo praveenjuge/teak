@@ -16,12 +16,10 @@ const oneAtATime = Semaphore.makeUnsafe(1);
 
 /**
  * Scales a wide image down to `width` with Bun's own codecs. They are native
- * code, not a WebAssembly sandbox: what contains an image from a stranger is
- * this Container (an unprivileged user, no secrets, no bindings) and the pixel
- * cap, which Bun checks against the image's own header. A JPEG comes out as
- * JPEG, upright; a PNG or WebP as WebP, which keeps transparency. Null keeps
- * the original: an image Bun can't read, one too big to decode, or a result
- * no smaller.
+ * code, not a sandbox: what contains an image from a stranger is this Container
+ * (an unprivileged user, no secrets, no bindings) and the pixel cap, which Bun
+ * checks against the image's own header. Null keeps the original: unreadable,
+ * too big to decode, or no smaller after.
  */
 export const resizeImage: ResizeImage = Effect.fn("resizeImage")(function* (
   asset: FetchedAsset,

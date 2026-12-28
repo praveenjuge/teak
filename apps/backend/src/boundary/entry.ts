@@ -39,12 +39,10 @@ export interface Invocation {
 }
 
 /**
- * Runs an entry point's Effect as the Promise the Workers runtime awaits,
- * with the invocation's binding services and observability (logger,
- * tracer, config, and the error reporter, whose sends the invocation waits
- * for). A failure or defect is reported once (`withErrorReporting`), and
- * the Promise rejects with the error it squashes to, so Workers logs it and
- * retries what it retries.
+ * Runs an entry point's Effect as the Promise the Workers runtime awaits, with
+ * the invocation's services and observability. A failure or defect is reported
+ * once, and the Promise rejects with it, so Workers logs it and retries what it
+ * retries.
  */
 export const runEntryPoint = <A, E>(
   { ctx, env }: Invocation,

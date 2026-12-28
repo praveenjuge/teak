@@ -23,11 +23,9 @@ import {
 } from "./highlights";
 import { serializeHighlight } from "./v1Reads";
 
-// The `/v1` highlights writes in the backend (`publicApi/http/highlights.ts`).
-// A new highlight is found by its quote in the card's article as the reader
-// shows it, read from storage before the write starts, unless it comes with
-// the offsets the reader measured. Teak's own apps make highlights in the
-// reader; every other caller through the API.
+// The `/v1` highlights writes. A new highlight is found by its quote in the
+// article as the reader shows it, read from storage before the write starts,
+// unless it comes with the offsets Teak's reader measured.
 
 const sourceOf = (call: V1WriteScope) =>
   isTeakApp(call.cardSource) ? "reader" : "api";
@@ -61,11 +59,10 @@ const highlightArticle = Effect.fnUntraced(function* (
 });
 
 /**
- * POST /v1/cards/{cardId}/highlights: finds the quote in the card's saved
- * article (the first match, unless `prefix` or `suffix` points at another)
- * and highlights it, or highlights the span `articleKey`, `start` and `end`
- * name. 201 for a new highlight; 200 when the passage was highlighted
- * already, or the new one merged into one it overlapped.
+ * Highlights a quote's first match in the card's article (unless `prefix` or
+ * `suffix` points at another), or the span `articleKey`, `start` and `end`
+ * name. 201 for a new highlight; 200 when it was there already or merged into
+ * one it overlapped.
  */
 const createCardHighlight: V1Write<"createHighlight"> = Effect.fn(
   "v1.createHighlight"

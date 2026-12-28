@@ -14,11 +14,10 @@ import type { BackgroundContext } from "../context";
 import { isCoreConfigured } from "../core";
 import { askWorker, finishLinkCheck } from "./linkCheck";
 
-// The background link check: four times a day each vault looks at a few of
-// its saved links, the longest unchecked first, so a dead page is known
-// before anyone opens it. Two dead answers at least a day apart mark the card
-// gone (`goneAt`, `is:gone`); a live one takes the mark off, and queues a
-// saved copy for a link that has none while its page can still be had.
+// Four times a day each vault checks a few saved links, the longest unchecked
+// first. Two dead answers at least a day apart mark the card gone (`is:gone`);
+// a live one takes the mark off, and queues a saved copy for a link that has
+// none.
 
 type CardDoc = Doc<"cards">;
 

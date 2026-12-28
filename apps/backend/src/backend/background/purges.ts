@@ -11,12 +11,8 @@ import type { BackgroundEnv } from "./context";
 import { coreOp } from "./core";
 import { type DispatchRow, registerDispatchKind } from "./dispatch";
 
-// The outbox kinds only the backend records, which the vault sends itself when
-// they come due (`call` delivery), retried with the outbox's backoff:
-// - `purgeUserVectors`: a deleted account's vectors, by ID and shard
-//   (`vector-delete`).
-// - `deleteAnalyticsPerson`: a deleted account's PostHog person, events and
-//   recordings (`accountDeletion/analytics.ts`).
+// Outbox kinds the vault sends itself when due (`call` delivery): a deleted
+// account's vectors, and its PostHog person, events and recordings.
 
 export interface PurgeEnv extends BackgroundEnv {
   POSTHOG_PERSON_DELETION_API_KEY?: string;

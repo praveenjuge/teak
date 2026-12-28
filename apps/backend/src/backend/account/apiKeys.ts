@@ -11,12 +11,9 @@ import {
 import { checkLimit, spendLimit } from "../writes/rateLimits";
 import { type AccountContext, failure, owner } from "./context";
 
-// Settings' API keys (`apiKeys.ts`): mint, list, revoke, revoke all and
-// regenerate, on D1 `api_keys` (src/global/apiKeys.ts). Minting spends the
-// owner's `apiKeyCreation` limit in their vault. There is no validation
-// cache: the backend reads each key's hash in one indexed D1 read, and only the
-// edge's own identity cache has to forget a revoked key: that purge waits in
-// the vault's outbox.
+// Settings' API keys on D1 `api_keys`. Minting spends the owner's
+// `apiKeyCreation` limit in their vault. Only the edge caches a key's identity:
+// its purge for a revoked key waits in the vault's outbox.
 
 const API_KEY_NAME_DEFAULT = "Default API key";
 const MAX_ACTIVE_KEYS_PER_OWNER = 10;

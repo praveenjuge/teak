@@ -16,13 +16,11 @@ import {
   Semaphore,
 } from "effect";
 
-// Live library updates from the vault (`@teak/api/live`): open apps hold a
-// hibernatable WebSocket to their account's vault, which pushes a
-// `LibraryChange` to every subscriber shortly after writes commit. The socket
-// speaks effect/rpc's JSON wire format, answered here frame by frame, not by
-// RpcServer, whose fibers would keep the object awake: between changes the
-// object hibernates, and the keep-alive pings are answered by the runtime
-// itself (`setWebSocketAutoResponse`) without waking it.
+// Live library updates: open apps hold a hibernatable WebSocket to their vault,
+// which pushes a `LibraryChange` shortly after writes commit. It speaks
+// effect/rpc's JSON wire format, answered here frame by frame: RpcServer's
+// fibers would keep the object awake. The runtime answers keep-alive pings
+// without waking it.
 
 interface LiveAttachment {
   /** Whether it asked for the changed cards themselves. */

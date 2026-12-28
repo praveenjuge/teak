@@ -30,13 +30,10 @@ import { newDocumentId } from "../writes/store";
 import type { AccountContext, AccountEnv } from "./context";
 import { DELETING_KEY, markVaultDeleting } from "./facts";
 
-// Account deletion. The deletion lives with the account: it marks the owner so
-// sign-in stops, and the owner's vault runs the stages on its alarm, one after
-// another, with the state's `stage`, `failureCode` and `nextAttemptAt` in D1
-// `account_deletion_states`, backing off after a failure. Nothing crosses
-// users, so it needs no queue. What leaves the backend (the stored objects, the
-// account's vectors, its PostHog person) is queued in the vault's outbox, which
-// sends it; WorkOS and Polar are called directly.
+// Account deletion marks the owner so sign-in stops, then the owner's vault
+// runs the stages on its alarm, backing off after a failure, with their state
+// in D1 `account_deletion_states`. Stored objects, vectors and the PostHog
+// person go through the vault's outbox; WorkOS and Polar are called directly.
 
 interface StateRow {
   failureCode: string | null;

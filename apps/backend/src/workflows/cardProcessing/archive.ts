@@ -74,11 +74,10 @@ export const markArchiveFailed = Effect.fn("cardProcessing.markArchiveFailed")(
 );
 
 /**
- * The "archive page" step: a link's saved copy, from the page the extension
- * sent or the one Teak fetches. The output key carries the run's revision,
- * so a retry rewrites the same object and an older run's object is never the
- * newer one's. It is registered to the account before it is written, and
- * deleted again when the card moved on before the copy was recorded.
+ * The "archive page" step. The output key carries the run's revision, so a
+ * retry rewrites the same object and an older run's object is never the newer
+ * one's. It is registered to the account before it is written, and deleted
+ * again when the card moved on before the copy was recorded.
  */
 export const archivePage = Effect.fn("cardProcessing.archivePage")(function* (
   job: CardJob,

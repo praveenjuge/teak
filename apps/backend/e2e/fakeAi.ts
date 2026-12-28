@@ -156,11 +156,9 @@ const cosine = (left: number[], right: number[]): number => {
 };
 
 /**
- * Stands in for a Vectorize index (`CARD_VECTORS_0`) in the local E2E stack,
- * which Wrangler can only reach remotely: the binding is a service binding to
- * this entrypoint, and the backend's `upsert`, `query`, `getByIds` and
- * `deleteByIds` calls reach it over RPC. Vectors live in memory and queries
- * rank by cosine similarity within a namespace.
+ * Stands in for a Vectorize index (`CARD_VECTORS_0`), which Wrangler can only
+ * reach remotely: the binding is a service binding to this entrypoint. Vectors
+ * live in memory and queries rank by cosine similarity within a namespace.
  */
 export class FakeVectorize extends WorkerEntrypoint {
   upsert(items: StoredVector[]) {

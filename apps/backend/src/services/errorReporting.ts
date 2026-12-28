@@ -16,11 +16,10 @@ import {
 import { envConfigProvider, settings } from "./config";
 import { loggable } from "./logging";
 
-// Effect's own ErrorReporter, sending to PostHog error tracking. A failure
-// reaches it from `Effect.withErrorReporting` at an entry point's boundary or
-// from `ErrorReporter.report`. Attach PostHog properties to an error with
-// `ErrorReporter.attributes` (or `withReportAttributes`); the fiber's log
-// annotations and its span's trace id ride along too.
+// Effect's own ErrorReporter, sending to PostHog error tracking. Attach PostHog
+// properties to an error with `ErrorReporter.attributes` (or
+// `withReportAttributes`); the fiber's log annotations and its span's trace id
+// ride along.
 
 type Properties = Record<string, unknown>;
 

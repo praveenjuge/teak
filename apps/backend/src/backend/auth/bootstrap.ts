@@ -21,13 +21,10 @@ import {
 import { newDocumentId } from "../writes/store";
 import type { JwtClaims } from "./jwksCache";
 
-// Sign-in's `workosBootstrap:ensureUser` and `ensureUserWithSignup`
-// (`workosBootstrap.ts`, `workos/users.ts`): link the signed-in WorkOS user
-// to the Teak owner that carries its ID, or make a new owner while sign-ups
-// are open, then answer whether the session may use it. The owner is a D1
-// `users` row; a new account's vault starts its setup (`startVaultSetup`)
-// and queues its `user_signed_up` event and its onboarding cards, which
-// `CORE` stores files for (src/background/onboarding.ts).
+// Sign-in: links the WorkOS user to the Teak owner that carries its ID, or
+// makes a new owner while sign-ups are open, then answers whether the session
+// may use it. A new account's vault queues its `user_signed_up` event and
+// onboarding cards.
 
 export type BootstrapResult =
   | { status: "ok"; teakUserId: string }

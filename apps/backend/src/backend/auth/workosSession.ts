@@ -59,13 +59,10 @@ interface SessionCheckOptions {
 }
 
 /**
- * The caller of an AuthKit session token and every claim of it, or null
- * when the token isn't one: a bad signature, another issuer, expired or
- * without an expiry, or without a WorkOS user and session. The rules:
- * RS256 signed by the client's keys, issued by
- * `https://api.workos.com/user_management/<client>`, and no audience check.
- * Fails with `SessionCheckUnavailable` when WorkOS's keys can't be read
- * (its cause a `KeySetUnavailable`), which is not the caller's fault.
+ * The caller of an AuthKit session token and its claims, or null when the token
+ * isn't one. RS256, signed and issued by WorkOS for this client; the audience
+ * isn't checked. Fails with `SessionCheckUnavailable` when WorkOS's keys can't
+ * be read, which is not the caller's fault.
  */
 export const checkSessionToken = Effect.fn("auth.checkSessionToken")(function* (
   token: string,

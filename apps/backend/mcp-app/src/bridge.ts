@@ -3,10 +3,9 @@ import * as Effect from "effect/Effect";
 /**
  * The view's side of the MCP Apps protocol (SEP-1865,
  * https://github.com/modelcontextprotocol/ext-apps): JSON-RPC over
- * `postMessage` with the host window. It covers only what a read-only view
- * needs — the handshake, tool input and results, host context, opening links
- * and size reports — so the view ships without the SDK's MCP client and
- * schemas. Messages match `App` in `@modelcontextprotocol/ext-apps`.
+ * `postMessage`. It covers only what a read-only view needs, so the view ships
+ * without the SDK's MCP client and schemas. Messages match `App` in
+ * `@modelcontextprotocol/ext-apps`.
  */
 
 export const MCP_APPS_PROTOCOL_VERSION = "2026-01-26";

@@ -14,11 +14,9 @@ class Undo extends Error {
 }
 
 /**
- * `work` in one transaction (nested in one: a savepoint). It commits only if
- * `work` succeeds: a failure, a defect or an interruption undoes every write
- * and is this Effect's own exit. Work that waits for something outside the
- * vault can't finish inside the transaction: it is stopped, undone, and dies
- * with `AsyncFiberError`.
+ * `work` in one transaction (nested in one: a savepoint). Any failure, defect
+ * or interruption undoes every write. Work that waits for something outside the
+ * vault is stopped, undone, and dies with `AsyncFiberError`.
  */
 export const transact = <A, E>(
   transactionSync: TransactionSync,

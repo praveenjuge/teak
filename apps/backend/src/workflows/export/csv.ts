@@ -1,12 +1,8 @@
 /**
- * `cards.csv` for the export ZIP: one row per card (RFC 4180), safe to open
- * in Excel, Numbers and Google Sheets.
- *
- * Every cell is quoted, rows end in CRLF, and the file starts with a UTF-8
- * byte order mark so Excel reads emoji, RTL and CJK text correctly. A cell a
- * spreadsheet would run as a formula gets a leading apostrophe. List cells
- * (tags, folders) are joined with ", ", and highlights' quotes with a blank
- * line; `cards.json` keeps the exact values.
+ * `cards.csv` for the export ZIP: one row per card (RFC 4180). It starts with a
+ * UTF-8 byte order mark so Excel reads emoji, RTL and CJK text correctly, and a
+ * cell a spreadsheet would run as a formula gets a leading apostrophe.
+ * `cards.json` keeps the exact values.
  */
 
 import type { SerializedCard } from "./serialize";

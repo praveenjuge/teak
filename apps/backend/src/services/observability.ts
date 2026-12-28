@@ -8,13 +8,11 @@ import { loggerLayer } from "./logging";
 import { TraceEveryRun, tracerLayer } from "./tracing";
 
 /**
- * What every Effect run in the Worker gets: `env`'s vars and secrets as the
- * `ConfigProvider` and as `TeakConfig`, the Workers Logs logger, Effect spans
- * as Workers custom spans, and PostHog as the error reporter. Pass the
- * invocation's `waitUntil` so error reports outlive the response. A runtime
- * built once for many runs (the vault's) passes "per-call" and samples each
- * run with `sampleRun`. Hashing,
- * HMACs and randomness (effect/crypto) come with it.
+ * What every Effect run in the Worker gets: config, the Workers Logs logger,
+ * spans, crypto, and PostHog as the error reporter. Pass the invocation's
+ * `waitUntil` so error reports outlive the response. A runtime built once for
+ * many runs (the vault's) passes "per-call" and samples each run with
+ * `sampleRun`.
  */
 export const observabilityLayer = (
   env: object,

@@ -24,13 +24,10 @@ import {
   WORKOS_FAILED_EVENTS,
 } from "./workosAuthFailures";
 
-// The Worker's timed jobs (`CRON_JOBS`). The one Cron Trigger ticks every
-// 15 minutes (`BACKEND_TICK` in @teak/shared/service/cronSchedules) and `runCrons`
-// runs the jobs due at that tick. Work each account does for itself (the
-// tasks in `VAULT_SWEEP_SCHEDULE`) runs in its vault: a sweep calls every
-// account's vault with the tasks that are due (src/backend/background/vaultSweeps.ts)
-// and notes how far it got in D1 `sweep_runs`, so a later tick picks up one
-// that was cut short.
+// The Worker's timed jobs: one Cron Trigger ticks every 15 minutes and
+// `runCrons` runs the jobs due. A sweep calls every account's vault with the
+// tasks that are due and notes how far it got in D1 `sweep_runs`, so a later
+// tick picks up one that was cut short.
 
 interface JobSchedule {
   readonly cron: string;

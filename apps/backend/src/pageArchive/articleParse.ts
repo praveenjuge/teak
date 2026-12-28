@@ -38,11 +38,10 @@ const DROPPED_ELEMENTS =
 const DROPPED_CONTROLS =
   '[role="button"], .mw-editsection, a[href*="action=edit"], a[href*="veaction=edit"]';
 /**
- * A MediaWiki page's chrome: "From Wikipedia, the free encyclopedia"
- * (`#siteSub`), the skip link, and inside the article body its screen-only
- * lines (`.noprint`), the short description it hides with CSS and its
- * navigation boxes. Readability can't see CSS, so it would keep them as the
- * article's first lines. Other sites' `noprint` or `navbox` content stays.
+ * A MediaWiki page's chrome: the tagline, skip link, screen-only lines, hidden
+ * short description and navigation boxes. Readability can't see CSS, so it
+ * would keep them as the article's first lines. Other sites' `noprint` or
+ * `navbox` content stays.
  */
 const DROPPED_WIKI_CHROME =
   "#siteSub, .mw-jump-link, .mw-parser-output .noprint, .mw-parser-output .shortdescription, .mw-parser-output .navbox";

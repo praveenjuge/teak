@@ -2,17 +2,13 @@ import { Effect, type Layer, type Scope } from "effect";
 import { McpProtocol, McpServer } from "effect/ai";
 import { HttpEffect, HttpRouter, type HttpServerRequest } from "effect/http";
 
-// Serves one MCP request with Effect's `McpServer` (effect/ai). A fresh
-// server runs inside the request and ends with it: Workers spread requests
-// over isolates, so nothing may outlive the request that made it.
+// Serves one MCP request. The server ends with it: Workers spread requests over
+// isolates, so nothing may outlive the request that made it.
 //
-// The 2026-07-28 revision is sessionless, so its messages go straight to
-// the server. The 2025 revisions are sessionful, and Effect keeps their
-// sessions in memory, which another isolate never sees. Teak has always
-// served them without a session, so for those a session is opened inside
-// the request (a synthetic `initialize`), the client's messages run in it,
-// and the session id never leaves the request. A batch runs each message on
-// its own in that session and answers them as one JSON array, as before.
+// The 2025 revisions are sessionful, and Effect keeps sessions in memory
+// another isolate never sees, so a synthetic `initialize` opens one inside the
+// request and its id never leaves. A batch runs each message on its own in that
+// session and answers them as one JSON array.
 
 const PROTOCOLS = [
   McpProtocol.v2026_07_28,

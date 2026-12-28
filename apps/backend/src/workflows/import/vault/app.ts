@@ -38,12 +38,10 @@ import {
   uploadingImport,
 } from "./jobs";
 
-// An import's upload, as the apps run it (`importUpload.ts`, and
-// `recordImportPart` in `dataImport.ts`): the source goes to R2 in 64 MiB
-// parts the client PUTs to signed URLs, each recorded in the job's upload
-// session (src/backend/uploads/multipart.ts) as it lands; the
+// An import's upload: the source goes to R2 in 64 MiB parts the client PUTs to
+// signed URLs, each recorded in the job's upload session as it lands, so the
 // upload can be resumed, completed (which queues the import Workflow) or
-// canceled, and a finished import's report downloaded.
+// canceled.
 
 const URL_TTL_SECONDS = 24 * 60 * 60;
 

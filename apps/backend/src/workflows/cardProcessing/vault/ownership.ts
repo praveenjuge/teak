@@ -5,11 +5,10 @@ import { inVault, type VaultCall } from "../../../backend/background/vaultCall";
 import { newDocumentId } from "../../../backend/writes/store";
 import { asGlobalFailure } from "../../../services/globalDatabase";
 
-// The stored objects an account owns (`storage/ownership.ts`): a run
-// registers each key before it uploads, so an account being deleted refuses
-// them and its deletion finds every one. Ownership lives in D1
-// (`account_storage_objects`), so it is registered before the vault's
-// transaction opens (`prepare`); the transaction answers.
+// The stored objects an account owns. A run registers each key before it
+// uploads, so an account being deleted refuses them and its deletion finds
+// every one. Ownership lives in D1, so it is registered (`prepare`) before the
+// vault's transaction opens.
 
 export class StorageOwnerConflict extends Schema.TaggedError<StorageOwnerConflict>()(
   "StorageOwnerConflict",

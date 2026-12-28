@@ -1,13 +1,11 @@
 /**
- * `POST /app-store-connect/events`: App Store Connect's webhook for the Apple
- * app. A version state change (in review, ready for distribution, rejected)
- * starts the Apple Release Status workflow on GitHub, which updates the
- * release issue and starts the Mac release once iOS is live. Other events
- * and Apple's pings are only acknowledged.
+ * `POST /app-store-connect/events`: App Store Connect's webhook. A version
+ * state change starts the Apple Release Status workflow on GitHub; other events
+ * are only acknowledged.
  *
- * Apple signs each body with the webhook's secret: `x-apple-signature:
- * hmacsha256=<hex>`. Without the secret or the GitHub token the route
- * answers 404, as on a self-hosted deployment.
+ * Apple signs each body: `x-apple-signature: hmacsha256=<hex>`. Without the
+ * secret or the GitHub token the route answers 404, as on a self-hosted
+ * deployment.
  */
 import { Effect, Result } from "effect";
 import { Hex } from "effect/encoding";

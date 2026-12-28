@@ -16,11 +16,9 @@ import {
   storeSeedObjects,
 } from "./cards";
 
-// `dead-links`: link cards with archived copies whose pages answer 404, 410, 403, 500, slowly or not at all, for the
-// dead-link fallback (`/open`). By default they point at public test
-// endpoints; an end-to-end run passes its own `origin`, a local server that
-// answers the same paths. The copies are small pages stored through `CORE`
-// once the cards are in.
+// `dead-links`: link cards with archived copies whose pages are gone, failing
+// or slow, for `/open`. They point at public test endpoints unless an
+// end-to-end run passes its own `origin`.
 
 export const DEAD_LINKS_TAG = "scenario-dead-links";
 export const DEAD_LINKS_PUBLIC_ORIGIN = "https://httpbin.org";

@@ -7,13 +7,11 @@ import { observabilityLayer, type TeakConfig } from "../services";
 import { withCurrentNames } from "./oldNames";
 import type { StepConfig, StepContext, Steps } from "./runtime";
 
-// A workflow step's boundary. `effectSteps` runs every step body as an
-// Effect inside `step.do` on the run's services and turns its outcome into
-// what Workflows keeps: the value, or a thrown Error. Only an error's
-// message crosses a step, so a failure rejects with the error a binding or
-// Promise threw (`failureOf`), whose message the run's code reads
-// (`supersededReason`, `decodeStepError`), and `StepNonRetryable` becomes
-// Cloudflare's `NonRetryableError`, which ends the step without retries.
+// A workflow step's boundary: every step body runs as an Effect inside
+// `step.do`. Only an error's message crosses a step, so a failure rejects with
+// the error a binding or Promise threw, whose message the run's code reads
+// (`supersededReason`, `decodeStepError`). `StepNonRetryable` becomes
+// Cloudflare's `NonRetryableError`.
 
 /** The step can never succeed: Workflows stops retrying it. */
 export class StepNonRetryable extends Data.TaggedError("StepNonRetryable")<{

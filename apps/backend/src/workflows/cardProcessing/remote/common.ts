@@ -225,8 +225,7 @@ export const remoteJson = <T>(
   );
 
 /**
- * JSON from another site, decoded with `schema`: an answer that isn't JSON
- * fails as `RemoteBadJson`, one that isn't the shape the schema describes as
+ * JSON from another site, decoded with `schema`: fails as `RemoteBadJson` or
  * `RemoteBadShape`. Sites change their answers without notice, so schemas here
  * mark most fields `looseField` and only fail on what the reader can't do
  * without.

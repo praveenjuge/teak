@@ -19,12 +19,10 @@ import type {
   InboundMessage,
 } from "./types";
 
-// Save by email. Mail to save@<INBOUND_EMAIL_DOMAIN> from a Teak account's
-// sign-in address, proven by DMARC, becomes cards: the backend (over the
-// in-process `BACKEND_INBOUND`) plans the body card and hands back a key
-// for each attachment, which this handler writes to the bucket. Anything that can't be saved is refused while the
-// sender's server is still connected; this Worker never sends mail. Logs carry
-// outcomes and counts only, never addresses, subjects, bodies or file names.
+// Save by email: mail from a Teak account's sign-in address, proven by DMARC,
+// becomes cards. Anything that can't be saved is refused while the sender's
+// server is still connected; this Worker never sends mail. Logs carry outcomes
+// and counts only, never addresses, subjects, bodies or file names.
 
 export const REJECT_UNKNOWN_ADDRESS = "550 5.1.1 Unknown address";
 export const REJECT_CANT_SAVE = "550 5.7.1 This address can't save to Teak";
@@ -91,11 +89,10 @@ export const isIncomplete = (counts: Record<string, number>): boolean =>
   Object.keys(counts).some((outcome) => INCOMPLETE_OUTCOME_REGEX.test(outcome));
 
 /**
- * Stores each attachment the backend asked for (two at a time), then asks the
- * backend to turn it into a card. A part the bucket refuses is skipped and its
- * pending object swept later; one that failed for a passing reason makes the
- * delivery fail once the rest are done, so the sender retries and the backend
- * re-signs only what isn't saved yet.
+ * Stores each attachment the backend asked for, then has it made into a card. A
+ * part the bucket refuses is skipped and swept later; one that failed for a
+ * passing reason fails the delivery once the rest are done, so the sender
+ * retries and only what isn't saved is signed again.
  */
 export const uploadAttachments = Effect.fn("email.uploadAttachments")(
   function* (

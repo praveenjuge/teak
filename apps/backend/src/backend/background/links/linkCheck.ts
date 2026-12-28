@@ -16,12 +16,9 @@ import { spendLimit } from "../../writes/rateLimits";
 import { VaultDocs } from "../../writes/store";
 import { coreOp, isCoreConfigured } from "../core";
 
-// The dead-link fallback (`card/linkCheck.ts`). Opening a link card that has
-// an archived copy asks `checkCardLinkForOpen` whether the original page is
-// still there: a fresh answer is reused, else one check claims the card,
-// asks `CORE` (`check-link`) and records what it found. An answer
-// Teak isn't sure of always opens the original. Each step that reads or
-// writes the vault is its own transaction.
+// Opening a link card with an archived copy asks whether the original page is
+// still there: a fresh answer is reused, else one check claims the card and
+// asks `CORE`. An answer Teak isn't sure of always opens the original.
 
 type CardDoc = Doc<"cards">;
 type LinkCheckDoc = Doc<"linkChecks">;

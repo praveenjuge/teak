@@ -11,11 +11,9 @@ import {
 import type { WriteContext } from "../../../backend/writes/context";
 import { insertDispatch } from "../../../backend/writes/outbox";
 
-// Imported highlights arrive as quotes alone. Once a card's article is saved
-// (`saveArticleText`), this finds each in the article's text as the reader
-// shows it and records where it is (`highlight/anchorPending.ts`), as an outbox
-// call the vault's alarm makes, retried with the outbox's backoff when the
-// article can't be read.
+// Imported highlights arrive as quotes alone. Once a card's article is saved,
+// this finds each in its text as the reader shows it, as an outbox call the
+// vault's alarm makes, retried when the article can't be read.
 
 const ANCHOR_KIND = "anchorPendingHighlights";
 

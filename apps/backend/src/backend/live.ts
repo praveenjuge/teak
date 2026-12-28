@@ -8,12 +8,10 @@ import { authorizedCaller } from "./auth/v1Caller";
 import type { Env } from "./env";
 import { liveSessionOf } from "./vault/liveSessions";
 
-// `GET /app/live`: the live library socket (`@teak/api/live`). A browser
-// can't set headers on a WebSocket, so the caller's credential comes as a
-// `teak-auth.<token>` subprotocol; it is checked as `/v1` checks a bearer,
-// then the upgrade goes to the caller's vault (`vault/live.ts`), which holds
-// the socket. A Teak app's session goes along in `LIVE_SESSION_HEADER`, which
-// only this route sets: such a socket may get cards, not only their ids.
+// `GET /app/live`: the live library socket. A browser can't set headers on a
+// WebSocket, so the credential comes as a `teak-auth.<token>` subprotocol. Only
+// this route sets `LIVE_SESSION_HEADER`: a Teak app's socket may get cards, not
+// only their ids.
 
 const errorBody = (code: string, error: string) => ({ code, error });
 

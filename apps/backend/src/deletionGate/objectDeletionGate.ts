@@ -20,13 +20,12 @@ import { isMissingMultipartUpload } from "../storage/missingMultipartUpload";
 export const WRITE_LEASE_MS = 24 * 60 * 60 * 1000;
 
 /**
- * Durable state of one object key's gate. `active` holds the token of the
- * admitted multipart create, complete or abort, which run one at a time, and
- * `activeSince` when it was admitted. Leases written before `activeSince`
- * existed get it from the first freeze that sees them. `leases` holds one
- * lease per put or multipart part in flight (token to start time): an
- * upload's parts go up side by side, and a put that failed must not refuse
- * its own retry. Only a freeze waits for them.
+ * Durable state of one object key's gate. `active` is the token of the one
+ * admitted multipart create, complete or abort. `leases` holds one lease per
+ * put or part in flight: an upload's parts go up side by side, and a put that
+ * failed must not refuse its own retry. Only a freeze waits for them. Leases
+ * from before `activeSince` existed get it from the first freeze that sees
+ * them.
  */
 interface GateState {
   active: string;

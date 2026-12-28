@@ -1,9 +1,7 @@
 /**
- * A page screenshot this light for its size is mostly blank: a JPEG of a
- * near-empty page compresses to almost nothing. Teak's renderer takes
- * 1280×720 screenshots at quality 80, where a blank page is about 6 KB, a
- * one-line page 9 KB, a small form 12 KB, a short text page ~24 KB and an
- * ordinary page 95–125 KB, so the line sits at 32 KB for that size.
+ * A page screenshot this light for its size is mostly blank. At 1280×720 and
+ * quality 80 a blank page is about 6 KB, a small form 12 KB, a short text page
+ * 24 KB and an ordinary page 95–125 KB, so the line sits at 32 KB.
  */
 export const LOW_DETAIL_SCREENSHOT_BYTES_PER_PIXEL = (32 * 1024) / (1280 * 720);
 

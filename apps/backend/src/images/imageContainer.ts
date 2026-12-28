@@ -186,11 +186,10 @@ const positiveInteger = (value: unknown): number | null =>
     : null;
 
 /**
- * Decode a complete, bounded image in the media renderer (ffmpeg) when
- * Cloudflare's two decoders reject a compatible edge case. Container parsing
- * identifies the format, but dimensions are trusted only after the renderer
- * decoded a frame. A file it can't decode is `null`; an unreachable renderer
- * fails, so the run retries.
+ * Decodes an image in the media renderer (ffmpeg) when Cloudflare's two
+ * decoders reject it. Dimensions are trusted only after the renderer decoded a
+ * frame. A file it can't decode is `null`; an unreachable renderer fails, so
+ * the run retries.
  */
 export const inspectImageContainer = (
   env: RendererEnv,

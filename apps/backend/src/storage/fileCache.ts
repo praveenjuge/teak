@@ -2,13 +2,11 @@ import { Effect } from "effect";
 import { errorMessage } from "../errors";
 import { sha256Hex } from "../services/crypto";
 
-// Signed file and thumbnail reads go through the `FileReads` entrypoint,
-// which has Workers Cache on (wrangler.jsonc `exports`): a hit is answered by
-// Cloudflare's tiered cache without running the Worker. Each cached response
-// carries a `Cache-Tag` for its R2 object; freezing or deleting the object
-// purges that tag, so a deleted file leaves the cache within seconds. Purges
-// only reach the cache of the entrypoint that asks, so they go through
-// `FileReads.purge`.
+// Signed file and thumbnail reads go through the `FileReads` entrypoint, which
+// has Workers Cache on: a hit never runs the Worker. Freezing or deleting an
+// object purges its `Cache-Tag`, so a deleted file leaves the cache within
+// seconds. Purges only reach the cache of the entrypoint that asks, so they go
+// through `FileReads.purge`.
 
 const TAG_PREFIX = "teak-file-";
 

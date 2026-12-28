@@ -97,11 +97,9 @@ export const profileOf = Effect.fn("profile.session")(function* (
 });
 
 /**
- * Polar's `getCurrentSubscription`: the customer's one subscription that
- * hasn't ended, or null. Polar throws where a lookup finds two rows or the
- * subscription's product is missing; this answers null there, which every
- * caller treats as none. Products come from the account copy and Polar's
- * product webhooks (src/billing/polar.ts).
+ * The customer's one subscription that hasn't ended, or null, also where two
+ * are found or the subscription's product is missing. Products come from the
+ * account copy and Polar's product webhooks (src/billing/polar.ts).
  */
 export const currentSubscription = Effect.fn("profile.currentSubscription")(
   function* (ctx: Pick<ReadContext, "global" | "now">, userId: string) {

@@ -7,11 +7,9 @@ import { RENDERER_JOBS } from "../container/src/protocol";
 import { drawSvg, type ResvgModule } from "../container/src/svgDraw";
 import { rendererUnavailable } from "../src/media/mediaRenderer";
 
-// The media renderer Container on the local stacks without Docker. It
-// answers like the missing Container (busy, `container_missing`) except for
-// `/svg`, which it draws here with the Container's own `drawSvg`, so SVG
-// cards keep their tiles and palettes in local dev. Dev only: the deployed
-// backend never loads this WASM.
+// The media renderer Container on local stacks without Docker. It answers like
+// the missing Container except for `/svg`, drawn here with the Container's own
+// `drawSvg`. Dev only: the deployed backend never loads this WASM.
 
 let loaded: ResvgModule | undefined;
 

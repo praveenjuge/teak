@@ -10,12 +10,10 @@ import { flushingBesideSteps } from "../telemetry";
 import type { CardProcessingDeps } from "./context";
 import { cardJob, processCard } from "./run";
 
-// Text cards without a Workflow. A Workflow writes down each step so a long
-// run can pick up where it stopped, which takes longer than a short text
-// card's own work. Such a card gets one try here, straight after its vault
-// sends it. One this can't finish (AI was busy, time ran out) goes back in the
-// vault's outbox, whose next try is a Workflow; a run lost with its isolate is
-// found there by the clock.
+// Text cards without a Workflow, whose step records take longer than a short
+// text card's own work. Such a card gets one try here. One this can't finish
+// goes back in the vault's outbox, whose next try is a Workflow; a run lost
+// with its isolate is found there by the clock.
 
 /** Below the 30 seconds a Worker keeps running after it has answered. */
 const QUICK_TIMEOUT_MS = 20_000;

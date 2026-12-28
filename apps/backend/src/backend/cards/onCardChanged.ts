@@ -34,12 +34,9 @@ import {
   scheduleDeletedCardLinkCleanup,
 } from "./links";
 
-// `card/onCardChanged.ts`: the hook every card write runs once the card has
-// changed (or is gone). It keeps the card's search row (and its FTS5 index,
-// through the table's triggers), tag rows, folder rows, card links and
-// embedding ledger in step with it, in the same
-// transaction. `previousCard` is the card before the write; with it the hook
-// skips the work the write couldn't have changed.
+// The hook every card write runs, in the same transaction, to keep the card's
+// search row, tag rows, folder rows, card links and embedding ledger in step.
+// With `previousCard` it skips the work the write couldn't have changed.
 
 type CardDoc = Doc<"cards">;
 type SearchDoc = Doc<"cardSearchDocuments">;

@@ -39,12 +39,10 @@ import { cards, semanticSearchResults } from "../../vault/schema";
 import { vaultDocument } from "../../vault/vaultSql";
 import type { CardDoc } from "../finish";
 
-// Search by meaning and best-match scores: a signed op on `CORE`
-// (Vectorize, or Workers AI for relevance), reached over the `CORE` service
-// binding. Each answer reads the account's cache (`semanticSearchResults`,
-// `searchRelevanceResults`) first. A read never writes, so it doesn't add to
-// those caches or spend the `semanticSearch` rate limit; the app's search
-// actions do both (`SearchCacheWriter`).
+// Search by meaning and best-match scores from `CORE`, the account's cache
+// first. A read never writes, so it doesn't add to those caches or spend the
+// `semanticSearch` limit; the app's search actions do both
+// (`SearchCacheWriter`).
 
 const API_SEARCH_TIMEOUT_MS = 1500;
 

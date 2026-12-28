@@ -33,13 +33,11 @@ export const coreOpMethod = (op: string): string =>
   op.replace(/-([a-z])/gu, (_dash, letter: string) => letter.toUpperCase());
 
 /**
- * The backend's file and AI ops (src/backend/background/core.ts), over the
- * `CORE` self-binding: a fresh invocation, so heavy work never runs on a
- * vault Durable Object's thread. Never on the internet. A failure throws
- * `FilesOpError`, whose code, retryable flag and AI facts cross RPC.
- *
- * Its op methods are made from `RPC_OPS`, on the prototype because RPC only
- * reaches methods there.
+ * The backend's file and AI ops, over the `CORE` self-binding: a fresh
+ * invocation, so heavy work never runs on a vault's thread. Never on the
+ * internet. A failure throws `FilesOpError`, whose code, retryable flag and AI
+ * facts cross RPC. The op methods are on the prototype because RPC only reaches
+ * methods there.
  */
 export class CoreOps extends WorkerEntrypoint<Env> {
   static {

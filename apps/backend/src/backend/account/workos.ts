@@ -19,13 +19,10 @@ import { spendLimit } from "../writes/rateLimits";
 import { newDocumentId } from "../writes/store";
 import { type AccountContext, failure } from "./context";
 
-// Settings' signed-in devices (`securitySessions.ts`,
-// `workos/sessionDevices.ts`) and connected apps' disconnect
-// (`workosConsents.ts`, `workos/applicationDisconnect.ts`): WorkOS calls for
-// the signed-in owner, each charged to their `workosSessionRequests` or
-// `workosDisconnects` limit in the vault. A disconnect records the consent's
-// revocation in D1 `workos_consents`; the edge's purge of the user's MCP
-// identity goes through the outbox.
+// WorkOS calls for Settings' signed-in devices and connected apps, each charged
+// to a limit in the owner's vault. A disconnect is recorded in D1
+// `workos_consents`; the edge's purge of the user's MCP identity goes through
+// the outbox.
 
 type AgentKind = "browser" | "extension" | "unknown";
 type AgentBrowser = "edge" | "firefox" | "chrome" | "safari";

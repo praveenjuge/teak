@@ -237,12 +237,9 @@ export const handleApiProxyRequest = (
         return tooLarge();
       }
 
-      // Rate-limit first, so a refused caller never makes the Worker buffer a body.
-      // The apps sign in with an AuthKit session, which these limits can't tell
-      // from a made-up token; the backend
-      // keeps their limits as it does when the apps call it directly, and limits
-      // a token that isn't a session as any other. A request without one is
-      // limited like any other.
+      // Rate-limit first, so a refused caller never makes the Worker buffer a
+      // body. These limits can't tell an app's AuthKit session from a made-up
+      // token, so the backend keeps the limits of both.
       const bearer = parseBearer(incoming.headers.get("authorization"));
       const isAppSession =
         bearer !== null &&

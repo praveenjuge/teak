@@ -19,12 +19,9 @@ import {
   parseReceiptKey,
 } from "./ingest";
 
-// Save by email's way into the backend: the Worker's email handler
-// (apps/backend/src/email) hands over an email or a stored attachment
-// through the `BACKEND_INBOUND` service binding (the `InboundEmail`
-// entrypoint, src/index.ts) and gets an HTTP status and body back. The email
-// is checked here, its sender found in D1, and the rest runs in the sender's
-// vault.
+// Save by email's way into the backend, over the `BACKEND_INBOUND` service
+// binding. The email is checked here, its sender found in D1, and the rest runs
+// in the sender's vault.
 
 const MAX_ATTACHMENT_REQUEST_BYTES = 8 * 1024;
 const MAX_RECEIPT_KEY_LENGTH = 256;

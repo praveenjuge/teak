@@ -71,12 +71,10 @@ import {
 } from "./planner";
 import { loadSimilarCards } from "./similar";
 
-// `cards:searchCardsPaginated` and the mobile summaries built on it: one
-// handler that lists,
-// filters, searches by keyword and by meaning, and shuffles, a page at a
-// time. Ranked searches page by offset into their ordered matches; lists
-// page through an index range. There is no per-page row budget, so a
-// filtered page is never cut short by one.
+// Lists, filters, searches and shuffles cards, a page at a time. Ranked
+// searches page by offset into their ordered matches; lists page through an
+// index range. There is no per-page row budget, so a filtered page is never cut
+// short by one.
 
 /** One page of a card search: the library's filters, sort and place. */
 export interface SearchCardsPaginatedArgs {

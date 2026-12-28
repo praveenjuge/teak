@@ -49,12 +49,11 @@ const decode = (bytes: Uint8Array) =>
   new TextDecoder("utf-8", { fatal: false, ignoreBOM: false }).decode(bytes);
 
 /**
- * Pages through an Omnivore export ZIP. Omnivore names each metadata file by
- * the items it holds, `metadata_<start>_to_<end>.json` (end exclusive), so a
- * page reads only the files it overlaps; when the names don't chain from 0
- * every file is read to place the items. Each item's
- * `highlights/<slug>.md`, beside its metadata file (the ZIP may wrap the
- * export in a folder), becomes its highlights: `omnivoreItem` splits it.
+ * Pages through an Omnivore export ZIP. Metadata files are named by the items
+ * they hold, `metadata_<start>_to_<end>.json` (end exclusive), so a page reads
+ * only the files it overlaps; when the names don't chain from 0, every file is
+ * read to place the items. An item's highlights are in `highlights/<slug>.md`
+ * beside its metadata file.
  */
 export const indexOmnivoreZip = Effect.fn("indexOmnivoreZip")(function* (
   bucket: R2Bucket,

@@ -224,14 +224,12 @@ function scanCsv(
 
 /**
  * `parseCsvRows`, plus each row's record number as a spreadsheet shows it:
- * blank records are skipped but still counted, and a quoted cell spanning
- * several lines stays one record.
+ * blank records are skipped but still counted.
  *
- * Lenient where RFC 4180 is strict, and every such row is listed in
- * `problems`: a quote only opens at the start of a cell (`5" screen` keeps
- * its quote), text after a closing quote stays in the cell, and a quote still
- * open at the end of the file ends with its own line instead of swallowing
- * every row after it.
+ * Lenient where RFC 4180 is strict, with every such row in `problems`: a quote
+ * only opens at the start of a cell (`5" screen` keeps its quote), text after a
+ * closing quote stays, and a quote still open at the end of the file ends with
+ * its own line instead of swallowing every row after it.
  */
 export function parseCsvRecords(
   input: string,

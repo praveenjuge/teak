@@ -39,13 +39,9 @@ import type { V1Write, V1WriteScope, V1Writes } from "../writes/v1/call";
 import { pendingUploadRegistered } from "./mint";
 import { v1Background } from "./owner";
 
-// Replacing a link card's image with one the user uploads, and undoing it
-// (`card/thumbnailOverride.ts`), as the apps do and as `/v1` does
-// (`POST|PUT|DELETE /v1/cards/{cardId}/thumbnail[/upload]`). The replaced
-// image stays two minutes for Undo; a vault task then deletes it.
-//
-// A vault task can't be canceled, so Undo doesn't cancel the deletion: the
-// task finds the image back in use and leaves it.
+// Replacing a link card's image, and undoing it. The replaced image stays two
+// minutes for Undo; a vault task then deletes it. A vault task can't be
+// canceled, so after an Undo it finds the image back in use and leaves it.
 
 type CardDoc = Doc<"cards">;
 type ThumbnailOverride = NonNullable<CardDoc["thumbnailOverride"]>;

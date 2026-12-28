@@ -4,21 +4,15 @@ import { globalHandle } from "../../services/globalDatabase";
 import type { ResolvedOwner } from "../reads/context";
 import { resolveSessionOwner } from "../reads/session";
 
-// Which Teak user a signed-in app session acts as, read on every `/v1` call
-// an app makes. Two shortcuts keep that read off the D1 primary (APAC):
+// Which Teak user a signed-in app session acts as, kept off the D1 primary:
 //
-// - An isolate keeps each verified mapping for OWNER_TTL_MS, so a busy user
-//   reads D1 about twice a minute per isolate instead of on every call.
-//   Only live, verified owners are kept; a refusal is always read fresh.
-// - The read goes to the nearest D1 read replica (Sessions API). A replica
-//   can trail the primary by a moment, so any refusal it gives (a user who
-//   just signed up, say) is read again from the primary before it stands.
+// - An isolate keeps each live, verified mapping for OWNER_TTL_MS, or up to
+//   OWNER_OUTAGE_TTL_MS while D1 can't be read. A refusal is never kept.
+// - The read goes to the nearest D1 replica, which can trail the primary, so a
+//   refusal it gives is read again from the primary before it stands.
 //
-// While D1 can't be read at all, a mapping up to OWNER_OUTAGE_TTL_MS old still
-// stands, so signed-in people can go on.
-//
-// A deleted or deleting account can keep acting for up to OWNER_TTL_MS in an
-// isolate that cached it; account deletion fences the vault itself.
+// A deleted account can keep acting for up to OWNER_TTL_MS in an isolate that
+// cached it; account deletion fences the vault itself.
 
 export const OWNER_TTL_MS = 30_000;
 export const OWNER_OUTAGE_TTL_MS = 60 * 60 * 1000;

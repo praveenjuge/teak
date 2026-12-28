@@ -31,11 +31,9 @@ import { createUploadedCard } from "./finalize";
 import { ensureCardQuotaAvailable, pendingUploadRegistered } from "./mint";
 import { v1Background } from "./owner";
 
-// Save PDF: an arXiv link's paper, downloaded by `CORE` and saved
-// as its own document card (`card/saveLinkedPdf.ts`, `card/linkedPdfs.ts`),
-// as the apps do (`card/saveLinkedPdf:saveLinkedPdf`) and as `/v1` does
-// (`POST /v1/cards/{cardId}/save-pdf`). A `linkedPdfs` row claims the save,
-// so two at once make one card and a saved paper answers its card.
+// Save PDF: an arXiv link's paper, downloaded by `CORE` and saved as its own
+// document card. A `linkedPdfs` row claims the save, so two at once make one
+// card and a saved paper answers its card.
 
 type CardDoc = Doc<"cards">;
 type LinkedPdfDoc = Doc<"linkedPdfs">;

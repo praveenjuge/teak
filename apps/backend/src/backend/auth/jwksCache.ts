@@ -1,19 +1,11 @@
 /**
- * WorkOS's signing keys and JWT checks, on effect/jose. A key set is read
- * once per JWKS URL and kept for the isolate's life: ten minutes, or until
- * a token names a key the set doesn't have (after a 30-second cooldown, so
- * a forged `kid` can't make Teak refetch on every request). A failed read
- * is not cached.
+ * WorkOS's signing keys, read once per JWKS URL and kept for ten minutes, or
+ * until a token names a key the set doesn't have (after a 30-second cooldown,
+ * so a forged `kid` can't make Teak refetch on every request).
  *
- * Only read key sets are shared between requests, never a read in flight:
- * a Worker can't finish one request's fetch from another, so requests that
- * miss together each read the set themselves.
- *
- * The cache is Teak's own rather than `Jwks.makeRemote`: that one only
- * takes HTTPS, and a local run reads the WorkOS emulator over loopback HTTP.
- *
- * Both token checks use it: AuthKit sessions (`workosSession.ts`) and WorkOS
- * Connect access tokens (`workosConnectTokens.ts`).
+ * Only read key sets are shared, never a read in flight: a Worker can't finish
+ * one request's fetch from another. `Jwks.makeRemote` only takes HTTPS, and a
+ * local run reads the WorkOS emulator over loopback HTTP.
  */
 import { Clock, Context, Data, Duration, Effect, Schema } from "effect";
 import { Signature } from "effect/crypto";

@@ -31,11 +31,10 @@ import { queueHighlightAnchoring } from "./anchors";
 import { ownerKeyPrefix } from "./linkMetadata";
 import { textRowOf, writeTextRow } from "./textContents";
 
-// A link's article, taken from its saved copy (`card/articleText.ts`): the
-// single write path for a ready `cards.article`, its search text row, and
+// The single write path for a ready `cards.article`, its search text row and
 // the article stage. Article objects are named by their content, so an
-// unchanged article keeps its keys and only the old ones the new article
-// doesn't use are deleted.
+// unchanged article keeps its keys and only the ones the new article doesn't
+// use are deleted.
 
 type CardDoc = Doc<"cards">;
 type ReadyArticle = Extract<

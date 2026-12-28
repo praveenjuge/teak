@@ -9,11 +9,10 @@ import { answerJson } from "../boundary/route";
 import { Vaults } from "../services";
 import type { SyncCaller } from "./vaultSync";
 
-// `GET /app/sync`: the offline sync socket (`@teak/api/sync`). Its
-// credential comes as a `teak-auth.<token>` subprotocol, as the live
-// socket's does, and is checked as `/v1` checks a bearer. The upgrade then
-// goes to the caller's vault (`./vaultSync.ts`) with the checked caller in
-// `SYNC_CALLER_HEADER`, which only this route sets.
+// `GET /app/sync`: the offline sync socket. Its credential comes as a
+// `teak-auth.<token>` subprotocol and is checked as `/v1` checks a bearer. The
+// checked caller goes to the vault in `SYNC_CALLER_HEADER`, which only this
+// route sets.
 
 const errorBody = (code: string, error: string) => ({ code, error });
 

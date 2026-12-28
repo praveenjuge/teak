@@ -70,11 +70,10 @@ const fromBase64 = (base64: string): Uint8Array =>
   Uint8Array.fromBase64(base64);
 
 /**
- * The "extract article" step: the article in the link's saved copy, as
- * Markdown and WebP images under keys named by their content, so extracting
- * the same copy again writes and keeps the same objects. Each object is
- * registered to the account before it is written; `saveArticleText` then
- * records them and queues the old article's objects it no longer uses.
+ * The "extract article" step: Markdown and WebP images under keys named by
+ * their content, so extracting the same copy again keeps the same objects. Each
+ * is registered to the account before it is written; `saveArticleText` records
+ * them and queues the old article's for deletion.
  */
 export const extractArticle = Effect.fn("cardProcessing.extractArticle")(
   function* (job: CardJob) {

@@ -35,14 +35,12 @@ import {
 } from "../backend/vault/vaultStorage";
 import type { WriteCall } from "../backend/writes/serve";
 
-// The vault's end of offline sync (`@teak/api/sync`). The vault keeps the
-// account's journal in its own SQLite (effect/eventlog's SQL storage, in
-// `sync_journal_*` tables) and serves it over effect/rpc to every sync socket
-// the Worker hands it (`./route.ts`). A new entry is applied as the `/v1`
-// write it stands for before it joins the journal, so each one runs once.
+// The vault's end of offline sync. It keeps the account's journal in its own
+// SQLite (`sync_journal_*`) and applies a new entry as the `/v1` write it
+// stands for before the entry joins the journal, so each one runs once.
 //
-// Sync sockets are accepted, not hibernated: an app opens one only while it
-// has entries to send, and closes it once they're acknowledged.
+// Sync sockets are accepted, not hibernated: an app opens one only while it has
+// entries to send.
 
 export interface SyncCaller {
   readonly cardSource: ApiCardSource;

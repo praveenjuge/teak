@@ -30,11 +30,10 @@ import {
 } from "./folders";
 import { assertAccountNotDeleting, type ImportJobDoc } from "./jobs";
 
-// The import Workflow's staging (`import/staging.ts`, `import/items.ts`):
-// it keeps the items it reads in R2 and tells the vault each source page it
-// counted, the items that failed, and each batch of staged items to make
-// cards from. The job keeps the counts and the position; a failed item
-// keeps a row, which the failure samples and the report read.
+// The import Workflow's staging: it keeps the items it reads in R2 and tells
+// the vault each page it counted, the items that failed, and each batch to make
+// cards from. A failed item keeps a row, which the failure samples and the
+// report read.
 
 type ImportItemDoc = Doc<"importJobItems">;
 type Color = NonNullable<ImportItemDoc["colors"]>[number];

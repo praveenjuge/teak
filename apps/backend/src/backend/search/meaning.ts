@@ -9,11 +9,10 @@ import { vaultQuery } from "../vault/vaultSql";
 export type MaybeMeaning = CardDoc & { matchedByMeaning?: true };
 
 /**
- * Marks a page's cards that only the search's meaning found: `candidates`
- * are the ones meaning brought in, and one whose whole search text holds
- * every word anyway (`chair` in `armchair`, which the index's terms miss) is
- * a word match. The text is the index's own, so it has the transcript, image
- * text and highlights no client holds in full.
+ * Marks a page's cards that only the search's meaning found. A candidate whose
+ * whole search text holds every word anyway (`chair` in `armchair`, which the
+ * index's terms miss) is a word match. The text is the index's own: no client
+ * holds it all.
  */
 export const markMeaning = Effect.fnUntraced(function* (
   ctx: Pick<ReadContext, "vault">,

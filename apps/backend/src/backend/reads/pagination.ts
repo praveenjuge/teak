@@ -1,11 +1,9 @@
 import { Effect } from "effect";
 import { InvalidCursorError } from "./appApi";
 
-// The backend's pagination cursors: `tk1.` and base64 JSON of where the page
-// stopped, usually the last row's sort key, so the next page starts after it
-// even when rows were added or removed in between. Any other cursor is
-// refused as invalid, and the app starts the list again. A paginated read
-// answers `{ page, isDone, continueCursor }`.
+// Pagination cursors: `tk1.` and base64 JSON of the last row's sort key, so the
+// next page starts after it even when rows were added or removed in between.
+// Any other cursor is refused, and the app starts the list again.
 
 const PREFIX = "tk1.";
 

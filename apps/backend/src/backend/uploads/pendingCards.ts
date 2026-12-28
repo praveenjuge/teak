@@ -18,11 +18,10 @@ import { refuse, type WriteContext } from "../writes/context";
 import { VaultDocs } from "../writes/store";
 import { validateUploadRequest } from "./fileChecks";
 
-// The card a file on its way up becomes. An upload that sends `card` leaves a
-// row here, so the backend makes the card once the file lands
-// (`finishUpload.ts`) however the app ends. The row then keeps the card it
-// became, written in the transaction that made it, so the app, the upload's
-// own answer and R2's event can all ask for the card and only one is made.
+// The card a file on its way up becomes, so the backend makes it once the file
+// lands, however the app ends. The transaction that makes the card writes it
+// here: the app, the upload's answer and R2's event can all ask, and only one
+// is made.
 
 export type PendingCardDoc = Doc<"pendingFileCards">;
 

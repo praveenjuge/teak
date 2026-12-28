@@ -11,11 +11,9 @@ import { cards, folderRuleApplications, folders } from "../vault/schema";
 import { refuse, type WriteContext } from "../writes/context";
 import { patchCard } from "./cardWrites";
 
-// Which folders a card is in, as card writes change it: a bulk folder action
-// and PATCH /v1/cards' `folderIds` (`folder/membership.ts`,
-// `folder/lookup.ts`). A rule folder the card joins adds its auto-tags
-// (`autoTagsForJoinedFolders` in `folder/rules.ts`). The folder's own
-// writes and its rule runs are in src/backend/folders.
+// Which folders a card is in, as card writes change it. A rule folder the card
+// joins adds its auto-tags. The folder's own writes and its rule runs are in
+// src/backend/folders.
 
 type CardDoc = Doc<"cards">;
 type FolderDoc = Doc<"folders">;

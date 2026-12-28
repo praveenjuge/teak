@@ -13,23 +13,17 @@ import type { Doc } from "../documents/model";
 import { cards, workflowDispatches } from "../vault/schema";
 import type { WriteContext } from "./context";
 
-// The work a write starts outside the vault, recorded in the vault's outbox
-// in the same transaction (`workflowDispatch/outbox.ts`,
-// `card/processingRuns.ts`, `storage/objectDeletion.ts`,
-// `telemetry/schedule.ts`): card-processing runs, stored objects to delete
-// and backend analytics events. The vault's alarm hands due rows to
-// background jobs (src/background/dispatch.ts).
+// The work a write starts outside the vault, recorded in its outbox in the same
+// transaction. The vault's alarm hands due rows to background jobs
+// (src/background/dispatch.ts).
 
 type CardDoc = Doc<"cards">;
 type DispatchDoc = Doc<"workflowDispatches">;
 
 /**
- * Outside work a write records for later: a deleted account's vectors and
- * its PostHog person, and a new
- * account's onboarding cards, whose files `CORE` stores, and the
- * file of a card made as it landed (`uploads/fileCards.ts`). The vault
- * does these itself when they come due (`call` kinds in
- * src/background/dispatch.ts).
+ * Outside work the vault does itself when it comes due (`call` kinds in
+ * src/background/dispatch.ts): a deleted account's vectors and PostHog person,
+ * onboarding cards, and the file of a card made as it landed.
  */
 export type CallDispatchKind =
   | "purgeUserVectors"

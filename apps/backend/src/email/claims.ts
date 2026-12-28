@@ -14,11 +14,9 @@ import {
 } from "../backend/writes/outbox";
 import { uuidUnsafe } from "../services/crypto";
 
-// Save by email's attachments in the vault: `inbound/attachmentClaims.ts`
-// and the claim mutations of `inbound/ingest.ts`. Each attachment on a
-// receipt is claimed by one finalize at a time; its card is recorded on the
-// receipt in the write that creates it, so a retry never makes a second
-// card. Also `queueInboundEmailEvent`'s events.
+// Save by email's attachments in the vault. Each is claimed by one finalize at
+// a time, and its card is recorded on the receipt in the write that creates it,
+// so a retry never makes a second card.
 
 export const ATTACHMENT_CLAIM_TTL_MS = 2 * 60 * 1000;
 

@@ -1,10 +1,8 @@
 import { sqliteTable, text } from "../schema/table";
 
-// One user's vault (the UserVault Durable Object's SQLite): every table
-// whose rows belong to one user. `src/backend/documents/tables.ts` says where each table
-// lives and why. Keyword search is FTS5 over `card_search_documents` and
-// `card_text_contents` (migrations/vault/0002_card_search_fts.sql), which
-// the table definitions don't model.
+// One user's vault (the UserVault Durable Object's SQLite).
+// `src/backend/documents/tables.ts` says where each table lives and why. The
+// FTS5 tables (migrations/vault/0002_card_search_fts.sql) aren't modelled here.
 
 export * from "./schema/cards";
 export * from "./schema/jobs";

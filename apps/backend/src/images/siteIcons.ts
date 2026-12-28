@@ -1,9 +1,7 @@
 /**
- * `GET /__site-icons/v1/<host>` on the files host: a site's icon for link
- * cards. Google's favicon service is asked once, server-side, and the icon
- * is kept in R2 and the edge cache, so a browser never tells a third party
- * which sites a person saved. A site with no icon answers 404 and the app
- * shows its globe.
+ * `GET /__site-icons/v1/<host>`: a site's icon for link cards. Google's favicon
+ * service is asked once, server-side, and the icon kept in R2 and the edge
+ * cache, so a browser never tells a third party which sites a person saved.
  */
 import {
   FILES_SITE_ICON_PATH,

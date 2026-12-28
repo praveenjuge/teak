@@ -17,14 +17,10 @@ import { coreOp, isCoreConfigured } from "./core";
 import { buildEmbeddingText, embeddingHash } from "./embeddingText";
 
 // Search by meaning's ledger, kept up by the vault's alarm. A card write marks
-// its ledger row due 30 s out (`markCardForEmbedding`) or tombstones it
-// (`tombstoneCardEmbedding`); when the alarm fires, this job claims the due
-// rows (64 at most, leased for 10 minutes), embeds their text 32 to an
-// `embed-upsert` on `CORE`, and records each result only if the row is
-// still due at the time it read, so an older job never marks a newer edit done.
-// Unchanged text (the same hash) settles without a call. Failures back off (30
-// s doubling) five times, then keep `attempts` and `lastError` for the
-// backfill. Tombstoned vectors are deleted, retried the same way.
+// its row due 30 s out or tombstones it; this job leases the due rows, embeds
+// them, and records a result only if the row is still due at the time it read,
+// so an older job never marks a newer edit done. After five failures a row
+// waits for the backfill.
 
 type EmbeddingRow = Doc<"cardEmbeddings">;
 type CardDoc = Doc<"cards">;

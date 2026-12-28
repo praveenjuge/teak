@@ -69,11 +69,10 @@ export type ImageAnalysisError =
   ContainerError | ImageFetchFailed | ImageSampleFailed | StoredSvgError;
 
 /**
- * The colours of the 64 px sample: read in plain JavaScript when it is a PNG
- * the Worker decodes, which is most of them. Image Resizing can answer in
- * another format (a JPEG or WebP), so anything else goes to the media
- * renderer (ffmpeg). A sample even that can't read has no colours; an
- * unreachable renderer fails, so the run retries.
+ * The colours of the 64 px sample. Image Resizing can answer in another format
+ * than PNG, so anything the Worker can't decode goes to the media renderer. A
+ * sample even that can't read has no colours; an unreachable renderer fails, so
+ * the run retries.
  */
 const samplePalette = (env: Env, bytes: Uint8Array) =>
   paletteFromPng(bytes).pipe(

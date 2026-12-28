@@ -20,12 +20,10 @@ import {
 import { readSecret, settings, TeakConfig } from "./config";
 import type { WaitUntil } from "./errorReporting";
 
-// One trace from a click to the vault, on the Worker's side. An app that
-// exports its spans (`traceExport` in `@teak/api/tracing`) sends a sampled
-// `traceparent` with each `/v1` call. For that request the Worker's Effect
-// spans join the app's trace and go to PostHog over OTLP, with the same
-// attribute allow-list the apps use. Every other request keeps the usual
-// Workers custom spans, so only traces an app chose to sample are exported.
+// One trace from a click to the vault. When an app sends a sampled
+// `traceparent` with a `/v1` call, the Worker's Effect spans join it and go to
+// PostHog over OTLP, with the attribute allow-list the apps use. Every other
+// request keeps the usual Workers custom spans.
 
 /** PostHog's OTLP endpoint for traces. */
 export const POSTHOG_TRACES_URL = `${POSTHOG_INGEST_HOST}/i/v1/traces`;

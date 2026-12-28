@@ -192,9 +192,8 @@ const buildInFetcher = (
 
 /**
  * `archive-page`: a link's saved copy, built by the link fetcher from the
- * extension's snapshot or from the page Teak fetches (the 24-hour copy
- * unless `fresh`), and written to `destinationKey`. The Worker only moves
- * bytes. A page that can't be had answers `stored: false`; a busy fetcher
+ * extension's snapshot or the page Teak fetches (the 24-hour copy unless
+ * `fresh`). A page that can't be had answers `stored: false`; a busy fetcher
  * fails with RENDERER_UNAVAILABLE, so the step retries.
  */
 export const archivePage = (

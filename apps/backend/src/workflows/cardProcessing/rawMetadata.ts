@@ -98,13 +98,11 @@ const withoutUndefined = (value: unknown): unknown => {
 };
 
 /**
- * Moves a part's raw provider payload to R2 before the part reaches the backend,
- * so the card stores only the reference and the backend never schedules its own
- * archive. Same rules as `storage/rawMetadataMaintenance:archiveCard`: tiny or
- * non-lossless JSON stays inline, and the object is read back and its hash
- * and JSON checked first. A superseded run (a `NonRetryableError` from the
- * guarded ownership write) ends the step; any other failure keeps the payload
- * inline, which the backend then archives as before.
+ * Moves a part's raw provider payload to R2 before the part reaches the
+ * backend, so the card stores only the reference. Tiny or non-lossless JSON
+ * stays inline, and the object is read back and checked first. A superseded run
+ * ends the step; any other failure keeps the payload inline, which the backend
+ * then archives.
  */
 export const archiveRawMetadata = <T extends ArchivablePart>(
   job: CardJob,

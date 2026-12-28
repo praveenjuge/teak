@@ -18,12 +18,9 @@ import type { Env } from "../env";
 import { WORKOS_CLIENT_ID } from "../workos/ids";
 import { MCP_CORS_HEADERS } from "./protocol";
 
-// OAuth discovery and the API's index: `/.well-known/oauth-protected-resource` (and `/mcp` under it) for
-// MCP clients, `/.well-known/teak-oauth-clients.json` for Teak's own
-// clients and the SDK, `GET /v1`, and the public API's `GET /healthz` (a
-// liveness answer; `GET /v1/healthz` in app.ts checks what the backend depends
-// on). None takes a credential. A deployment
-// missing its Connect issuer, resources or clients answers 500.
+// OAuth discovery, the API's index and `GET /healthz`, a liveness answer (`GET
+// /v1/healthz` checks what the backend depends on). None takes a credential. A
+// deployment missing its Connect issuer, resources or clients answers 500.
 
 export const API_VERSION = "v1";
 

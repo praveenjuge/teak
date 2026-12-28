@@ -9,12 +9,10 @@ import { changedDerivedFields, deriveCardFields } from "./derived";
 import { CARD_CHANGE_FIELDS, onCardChanged } from "./onCardChanged";
 import { assertCardCapacity } from "./usage";
 
-// `card/cardWrites.ts`: every write to a card that changes what it shows or
-// where it's found goes through `insertCard` or `patchCard`, which keep its
-// derived fields, `savedAt` and `shuffleKey` set and run `onCardChanged` in
-// the same transaction. Moving a card to or out of Trash and deleting it for
-// good keep the free plan's count themselves (`updateCard.ts`,
-// `deleteCard.ts`).
+// Every write that changes what a card shows or where it's found goes through
+// `insertCard` or `patchCard`, which keep its derived fields and run
+// `onCardChanged` in the same transaction. Moving a card to or out of Trash and
+// deleting it for good keep the free plan's count themselves.
 
 type CardDoc = Doc<"cards">;
 

@@ -23,15 +23,10 @@ import {
   type WorkosResource,
 } from "./workosConnectTokens";
 
-// WorkOS Connect (OAuth) access tokens on `/v1` and `/mcp`: the Connect
-// branch of `publicApi/http/auth.ts`, the issuer and audiences `env.ts`
-// reads, and `workosConsents.ts`'s consent check, against D1
-// `workos_consents` and `users`. A token is verified against the issuer's
-// keys for the resource it was asked for (`shared/workosConnectTokens.ts`),
-// then its consent: the owner its WorkOS user maps to, with a verified
-// address, and a consent that isn't revoked or bound to someone else. A
-// consent seen for the first time is recorded, and one not seen for five
-// minutes is touched. Rate limits stay with the caller.
+// WorkOS Connect (OAuth) access tokens on `/v1` and `/mcp`. A token is verified
+// for the resource it was asked for, then its consent in D1: an owner with a
+// verified address, and a consent that isn't revoked or bound to someone else.
+// Rate limits stay with the caller.
 
 export interface ConnectEnv {
   WORKOS_AUTHKIT_DOMAIN?: string;

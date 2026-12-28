@@ -9,14 +9,10 @@ import {
 import { join } from "node:path";
 import { createTestHarness } from "wrangler";
 
-// Card processing on Cloudflare's real Workflows engine (Miniflare, through
-// Wrangler's test harness), not the fake step runner the other tests use. It
-// proves what only the engine decides: that step retry configs are accepted
-// and retried, that a NonRetryableError ends a step at once, and that a run
-// reports back to its vault. A second Worker's stand-in `UserVault`
-// (engine.integration-entry.ts) answers `USER_VAULT`, and hands each call to
-// a local server here that records it. The run reaches the vault as it does
-// in production: a pipelined call on the `RpcTarget` the vault hands out.
+// Card processing on Cloudflare's real Workflows engine (Miniflare), to prove
+// what only the engine decides: that step retry configs are accepted and
+// retried, that a NonRetryableError ends a step at once, and that a run reports
+// back to its vault (engine.integration-entry.ts) over a pipelined RPC call.
 
 const WORKER_DIR = join(import.meta.dir, "../../..");
 const VAULT = "teak_engine_vault";

@@ -15,14 +15,10 @@ import type { FilesAiGenerationFacts } from "../protocol";
 import type { AiUsageContext } from "./aiUsage";
 import { WorkersAi, type WorkersAiError } from "./workersAi";
 
-// Workers AI behind Effect's provider-neutral AI services (effect/ai):
-// `LanguageModel` for Gemma's chat and vision calls and `EmbeddingModel`
-// for EmbeddingGemma. Each runs through the `WorkersAi` service, so the AI
-// Gateway, its retries, usage metadata and spans stay as they were.
-//
-// A failed call fails with an `AiError`. Its reason keeps the `WorkersAi`
-// failure it came from (`workersAiFailureOf`), so ops still answer busy or
-// broken as AI_CAPACITY and anything else as Workers AI threw it.
+// Workers AI behind effect/ai's `LanguageModel` and `EmbeddingModel`, through
+// the `WorkersAi` service. An `AiError`'s reason keeps the `WorkersAi` failure
+// it came from (`workersAiFailureOf`), so ops still answer busy or broken as
+// AI_CAPACITY.
 
 export interface WorkersAiCallOptions {
   /** The facts an AI_CAPACITY failure carries (validation retries, usage). */

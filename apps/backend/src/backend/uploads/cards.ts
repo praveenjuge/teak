@@ -26,12 +26,8 @@ import { mintPendingUpload, pendingUploadRegistered } from "./mint";
 import { madeCardFields, v1Background } from "./owner";
 import { uploadCardPlan } from "./pendingCards";
 
-// Uploading a file into a card, as the apps do (`cards:uploadAndCreateCard`
-// in `card/uploadCard.ts`, `cards:finalizeUploadedCard` in
-// `card/uploadCardAction.ts`) and as `/v1` does (`POST /v1/uploads`, a file
-// card from `POST /v1/cards`, `POST /v1/page-snapshots/upload` in
-// `publicApi/uploads.ts` and `publicApi/pageSnapshots.ts`). The checks, the
-// pending key's ownership and the finalize itself are the shared upload core
+// Uploading a file into a card, for the apps and `/v1`. The checks, the pending
+// key's ownership and the finalize are the shared upload core
 // (src/backend/uploads).
 
 const PAGE_SNAPSHOT_CONTENT_TYPE = "application/gzip";

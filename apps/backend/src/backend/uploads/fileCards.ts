@@ -29,11 +29,10 @@ import {
   readPendingCard,
 } from "./pendingCards";
 
-// A landed file's card is made at once, without its file, so an upload is
-// answered without waiting for a copy and a decode (about a second). The
-// vault then checks and stores the file from its outbox, which retries, and
-// the card gets it with its size and starts processing. A file that can't be
-// read leaves the card marked failed (`FILE_UNREADABLE`).
+// A landed file's card is made at once, without its file, so an upload isn't
+// kept waiting for a copy and a decode (about a second). The vault then checks
+// and stores the file from its outbox, which retries; one that can't be read
+// marks the card failed (`FILE_UNREADABLE`).
 
 type CardDoc = Doc<"cards">;
 

@@ -1,11 +1,9 @@
 import * as Statement from "effect/sql/Statement";
 import { type Column, isTable, tableName } from "../schema/table";
 
-// SQL conditions and orderings as Effect SQL fragments, for queries whose
-// parts are built apart from the statement that runs them (search ranges,
-// cursors, list filters). A column renders as its qualified name, a value
-// as a bound parameter, and a boolean as 1 or 0, as SQLite stores flags.
-// Fragments go into any vault statement: sql`SELECT … WHERE ${where}`.
+// SQL conditions and orderings as Effect SQL fragments, for queries whose parts
+// are built apart from the statement that runs them. Values are bound
+// parameters, a boolean 1 or 0: sql`SELECT … WHERE ${where}`.
 
 export type Fragment = Statement.Fragment;
 

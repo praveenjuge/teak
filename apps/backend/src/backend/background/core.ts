@@ -22,12 +22,10 @@ import {
 } from "../../protocol";
 import type { ReadEnv } from "../reads/context";
 
-// The backend's two ways into this Worker's file and AI half. Ops
-// (R2, Workers AI, Vectorize, Containers) go to its `CoreOps` entrypoint over
-// the `CORE` self-binding, a fresh invocation, so heavy work never runs on a
-// vault's thread. Starting Workflows, looking up how runs ended and queueing
-// the AI backfill are plain calls (src/ops/coreBackground.ts) on this Worker's
-// own bindings.
+// The backend's two ways into this Worker's file and AI half. Ops go to
+// `CoreOps` over the `CORE` self-binding, a fresh invocation, so heavy work
+// never runs on a vault's thread. Starting Workflows and queueing are plain
+// calls (src/ops/coreBackground.ts).
 
 /** The `CoreOps` entrypoint over the `CORE` self-binding, one method per op. */
 export type CoreOps = CoreOpMethods;

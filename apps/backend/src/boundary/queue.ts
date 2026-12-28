@@ -1,10 +1,8 @@
 import { Cause, Effect, Exit } from "effect";
 
-// A queue consumer's boundary. Each message (or group of messages settled
-// together) runs as one Effect, and its Exit decides the platform's answer:
-// success acks, a typed failure asks the consumer what to do, and a defect
-// retries on the queue's own schedule (and its dead-letter queue after the
-// last try). No consumer calls `ack` or `retry` itself.
+// A queue consumer's boundary. Each message's Exit decides the answer: success
+// acks, a typed failure asks the consumer what to do, and a defect retries on
+// the queue's own schedule. No consumer calls `ack` or `retry` itself.
 
 export type QueueVerdict =
   | { readonly _tag: "Ack" }

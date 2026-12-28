@@ -1,12 +1,8 @@
-// src/index.ts imports this first, for its side effect, so it runs before
-// any other module.
-//
-// `Effect.fn` captures a stack trace where each function is defined, to name
-// the definition in its spans, unless `Error.stackTraceLimit` is 0. The
-// Worker defines over a thousand at module load, and capturing those stacks
-// was about 40% of its startup CPU (`wrangler check startup`: about 500 ms
-// down to 290 ms on a laptop). `restoreStackTraces` puts the limit back once
-// every module has loaded, so errors and functions made later keep their stacks.
+// src/index.ts imports this first, so it runs before any other module.
+// `Effect.fn` captures a stack trace where each function is defined unless
+// `Error.stackTraceLimit` is 0, and for the Worker's thousand-odd definitions
+// that was about 40% of its startup CPU. `restoreStackTraces` puts the limit
+// back once every module has loaded.
 
 const startupStackTraceLimit = Error.stackTraceLimit;
 

@@ -1,9 +1,7 @@
 /**
- * The Worker's signed HTTP boundary: upload, multipart part and file
- * link URLs browsers use, and signed requests to its own routes. Each kind
- * has a sign function and a verify function, so the route, headers, limits
- * and expiry rules live once. HMACs run on effect/crypto's Mac over WebCrypto,
- * in Workers and Bun alike.
+ * The Worker's signed HTTP boundary: upload, multipart part and file link URLs,
+ * and signed requests to its own routes. Each kind has a sign and a verify
+ * function, so the route, headers, limits and expiry rules live once.
  */
 
 import { isValidObjectKey } from "@teak/shared/files/storage";

@@ -10,11 +10,9 @@ import type { Bindings, TeakConfig } from "../services";
 import { inClientTrace } from "../services/clientTraces";
 import { HttpAnswer } from "./route";
 
-// The backend's routes on effect/http's HttpRouter. One request is one
-// Effect run under `runEntryPoint` (src/boundary/entry.ts): a route answers
-// a web Response, ends early with `answer(...)` (HttpAnswer), or fails, and
-// the app turns a failure into its 500. The router is built once, when the
-// app is created.
+// The backend's routes on effect/http's HttpRouter, built once with the app. A
+// route answers a web Response, ends early with `answer(...)`, or fails, which
+// the app turns into its 500.
 
 export class WorkerRequest extends Context.Service<
   WorkerRequest,

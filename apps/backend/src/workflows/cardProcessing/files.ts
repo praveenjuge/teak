@@ -163,14 +163,11 @@ const noTranscript = (job: CardJob, reason: string) =>
   ).pipe(Effect.as({ text: null as string | null }));
 
 /**
- * Process an audio card in one pass (`process-audio`): record its duration
- * and waveform, and return its transcript, or null when the audio has no
- * speech or could not be transcribed. Audio the renderer cannot decode
- * leaves the card unchanged. A busy or unavailable renderer throws, so the
- * metadata step retries.
- *
- * A video's soundtrack goes through the same pass; pass `recordFacts: false`
- * to keep its waveform and duration off the card.
+ * Records an audio card's duration and waveform and returns its transcript, or
+ * null when there is no speech or it could not be transcribed. Audio the
+ * renderer cannot decode leaves the card unchanged; a busy renderer throws, so
+ * the step retries. For a video's soundtrack, `recordFacts: false` keeps both
+ * off the card.
  */
 export const processAudioCard = Effect.fn("cardProcessing.processAudioCard")(
   function* (

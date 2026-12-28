@@ -195,10 +195,8 @@ export class WorkersAi extends Context.Service<WorkersAi, WorkersAiShape>()(
 
 /**
  * The thrown form of a `workersAi` failure that op code answers with. Busy or
- * broken is the `ai_capacity` op failure (AI_CAPACITY), carrying `aiFacts`
- * when the caller has them, so the caller's step backs off and then defers
- * instead of losing the card; any other error comes back as Workers AI threw
- * it.
+ * broken is AI_CAPACITY, so the caller's step backs off and then defers instead
+ * of losing the card; anything else comes back as Workers AI threw it.
  */
 export const workersAiThrown = (
   error: WorkersAiError,

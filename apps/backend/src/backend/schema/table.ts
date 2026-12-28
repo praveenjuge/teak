@@ -1,9 +1,6 @@
-// Table definitions for the vault's SQLite and D1 `teak-global`: each
-// column's SQL name, what it holds and whether it may be NULL, and each
-// table's indexes. The document codec (src/backend/documents/codec.ts)
-// reads them to turn documents into rows and back, conditions
-// (src/backend/vault/sqlExpr.ts) name their columns, and the migration tests
-// check every migrated table against them. Migrations are hand-written SQL
+// Table definitions for the vault's SQLite and D1 `teak-global`. The document
+// codec and the SQL conditions read them, and the migration tests check every
+// migrated table against them. Migrations are hand-written SQL
 // (migrations/global, migrations/vault).
 
 export type ColumnKind = "boolean" | "json" | "number" | "string";

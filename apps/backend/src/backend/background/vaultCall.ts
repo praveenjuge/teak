@@ -8,11 +8,9 @@ import type { WriteContext } from "../writes/context";
 import { thrownBy } from "./causeMessage";
 import type { BackgroundContext } from "./context";
 
-// What a Workflow's call into its account's vault runs with. Each pipeline
-// keeps its vault methods in an `RpcTarget` beside its workflow
-// (src/workflows/*/vault/rpc.ts), which `UserVault` hands out per run; each
-// method is one typed Durable Object RPC call and one vault transaction,
-// the run's guard checked first.
+// What a Workflow's call into its account's vault runs with. Each method of a
+// pipeline's `RpcTarget` (src/workflows/*/vault/rpc.ts) is one Durable Object
+// call and one vault transaction, the run's guard checked first.
 
 export interface VaultCall {
   bg: BackgroundContext;

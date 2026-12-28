@@ -26,12 +26,10 @@ import {
   searchTextContents,
 } from "./fts";
 
-// Keyword and meaning reads behind search: search documents found by their
-// text, cards found by their
-// file's or article's text, and cards a cached meaning ranking names.
-// A search reads up to the index's 1,024 results; when it reads them all and
-// fewer cards than it wants pass its filters, it can't tell whether more
-// would, and fails "too broad".
+// Cards found by their text, their file's or article's text, or a cached
+// meaning ranking. A search that reads all 1,024 results the index gives and
+// still lacks matches can't tell whether more would pass, and fails "too
+// broad".
 
 const SEARCH_TOO_BROAD = "search_too_broad";
 

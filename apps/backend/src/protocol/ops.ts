@@ -129,16 +129,11 @@ export const buildImageSigningPayload = ({
   );
 
 /**
- * Signing payload for single-file PUT uploads. Binds the HTTP method, object
- * key, expiry, content type, and expected size into one HMAC. Size is bound
- * only when known ahead of time; server-generated media (screenshots,
- * thumbnails) signs with an empty size and relies on the worker's hard cap.
- * An empty contentType (no `ct` param) leaves the content type unbound: the
- * worker stores the request's validated Content-Type but the signature does
- * not cover it — used when the encoding is decided at generation time
- * (e.g. WebP-vs-JPEG video frames).
- * `cardFor` names the account whose vault makes the file's card once it is
- * in; without one the payload is as it always was.
+ * Signing payload for single-file PUT uploads. Size is bound only when known
+ * ahead of time; server-generated media signs an empty size and relies on the
+ * worker's hard cap. An empty contentType leaves the type unbound, for an
+ * encoding decided at generation time (WebP-vs-JPEG video frames). `cardFor`
+ * names the account whose vault makes the file's card once it is in.
  */
 export const buildUploadSigningPayload = ({
   cardFor,

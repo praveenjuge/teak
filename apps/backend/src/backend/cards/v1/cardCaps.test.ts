@@ -8,11 +8,9 @@ import { Effect } from "effect";
 import { callV1 } from "../../test/readCalls";
 import { doc, type Scenario, scenario } from "../../test/vaultScenario";
 
-// The limits a large account reaches on `/v1/cards`: a listing reads at
-// most 100 rows a scan, so filters the index doesn't cover can come back
-// empty with a cursor; a keyword search whose read fills the 1,024-result
-// cap without enough matches, and a tag past 4,096 rows, are "too broad";
-// and a shuffle cursor the backend didn't write is refused.
+// The limits a large account reaches on `/v1/cards`: a page that can come back
+// empty with a cursor, searches and tags that are "too broad", and a shuffle
+// cursor the backend didn't write.
 
 let world: Scenario;
 let saved = 1_000_000;

@@ -14,11 +14,10 @@ import {
 import { isSuperseded } from "./errors";
 import { causeOf, StepNonRetryable } from "./step";
 
-// PostHog events from workflow steps and queue consumers. One isolate runs
-// many steps at once, so nothing here lives at module level: each step makes
-// its own batch. In a workflow run the flush goes on beside the next step and
-// the run waits for it at its end (`flushingBesideSteps`); anywhere else the
-// batch is flushed before its work returns.
+// PostHog events from workflow steps and queue consumers. One isolate runs many
+// steps at once, so nothing here lives at module level: each step makes its own
+// batch. In a workflow run the flush goes on beside the next step
+// (`flushingBesideSteps`); anywhere else it is awaited.
 
 export const WORKERS_AI_PROVIDER = "cloudflare";
 

@@ -87,10 +87,9 @@ const EXPORT_KEY_ROOTS = FILES_KEY_PREFIXES.map(filesExportKeyRoot);
 
 /**
  * Whole-file, unconditional GETs of card files. Exports are large and read
- * once; ranges, conditional GETs and HEADs stay on the direct path, which
- * answers them from R2 itself (206, 304, 412). `FileReads` drops those
- * headers, so on a Workers Cache miss, or where Workers Cache is off (local
- * dev), it would answer a revalidation with the whole file.
+ * once. Ranges, conditional GETs and HEADs stay on the direct path: `FileReads`
+ * drops those headers, so on a cache miss it would answer a revalidation with
+ * the whole file.
  */
 export const isCachedObjectRead = (request: Request, key: string): boolean =>
   request.method.toUpperCase() === "GET" &&
@@ -108,11 +107,10 @@ export const serveObject = Effect.fnUntraced(function* (
   const isHead = requestMethod === "HEAD";
   const ranged = !isHead && request.headers.has("range");
 
-  // The edge copy is keyed by path, so it outlives a deleted or replaced
-  // object while a signed link is still valid. A head (one class B read,
-  // no body) checks it still holds the stored object, asked together with
-  // the deletion gate. The Cache API answers the request's Range and
-  // If-None-Match itself (206, 304).
+  // The edge copy is keyed by path, so it outlives a deleted or replaced object
+  // while a signed link is still valid. A head (one class B read) checks it
+  // still holds the stored object. The Cache API answers Range and
+  // If-None-Match itself.
   if (!isHead) {
     const cacheKey = buildCacheKey(request);
     const cached = yield* fromPromise(() =>

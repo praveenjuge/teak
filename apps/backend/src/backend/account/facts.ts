@@ -16,14 +16,11 @@ import {
 } from "./profile";
 
 // What a write must know about its account, kept in the vault so the write
-// doesn't wait for D1: a live account's plan (`account_facts`) and that the
-// account is being deleted (`account_deletion`). D1 stays the truth. Whatever
-// changes it there tells the vault afterwards (`forgetAccountFacts`): Polar's
-// webhook, account deletion and point-in-time recovery. The vault also reads
-// D1 again every few hours, so a change it never heard of can't last.
+// doesn't wait for D1. D1 stays the truth: whatever changes it there calls
+// `forgetAccountFacts`, and the vault reads D1 again every few hours, so a
+// change it never heard of can't last.
 //
-// Only a live account's facts are kept: one that is closing or closed is read
-// from D1 on every write, as is one D1 has no user for.
+// Only a live account's facts are kept; any other is read from D1 every time.
 
 const FACTS_KEY = "account_facts";
 /** The deletion's mark in the vault, which account deletion clears. */

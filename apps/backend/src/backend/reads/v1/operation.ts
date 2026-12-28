@@ -75,13 +75,10 @@ const chargedAnswer = (
     : Effect.as(chargeRequest(caller), answer);
 
 /**
- * Runs one `/v1` operation for a caller already authorized, in its vault:
- * the `/v1` routes' and the MCP server's tool calls' (src/mcp) way in. The
- * contract decodes the request here, once: a request it refuses never
- * reaches the vault, and one it takes arrives there as checked values. The
- * same call charges a key's or Connect client's request limit, and does
- * nothing once that is spent. A Teak app's own calls are limited as the app
- * API's are, by the vault's write limits.
+ * Runs one `/v1` operation in an authorized caller's vault, for the `/v1`
+ * routes and MCP's tool calls. The contract decodes the request here, once, so
+ * a refused one never reaches the vault. The same call charges a key's or
+ * Connect client's limit and does nothing once that is spent.
  */
 export const v1Operation = (
   caller: V1Caller,

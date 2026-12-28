@@ -6,11 +6,10 @@ import { spendLimit } from "./rateLimits";
 import { isGlobalDatabaseFailed, vaultWrite, type WriteStores } from "./run";
 import type { WriteCall } from "./serve";
 
-// A key's or Connect client's own request limit (`publicApiRequests`), spent
-// in the vault. An operation's call names the bucket (`chargeTo`), and the
-// vault spends it and does the work in that one call: in a transaction of its
-// own first, so a request over the limit does nothing, and one whose work
-// fails still counts.
+// A key's or Connect client's own request limit. An operation's call names the
+// bucket (`chargeTo`), and the vault spends it first, in a transaction of its
+// own: a request over the limit does nothing, and one whose work fails still
+// counts.
 
 /** When a spent bucket has room again; null when the request was charged. */
 export const spendApiRequest = Effect.fnUntraced(function* (

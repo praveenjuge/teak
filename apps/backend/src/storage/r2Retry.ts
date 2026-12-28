@@ -1,11 +1,10 @@
 import { Effect } from "effect";
 import { retrying } from "../http/retry";
 
-// R2 occasionally fails a read with an error Cloudflare documents as safe to
-// retry: 10001 (internal error), 10043 (service unavailable) and 10058 (too
-// many requests). The binding surfaces them as `<method>: <message> (<code>)`.
-// Reads are idempotent, so they are retried briefly here instead of failing
-// the request; writes go through the deletion gate and are never retried.
+// R2 read errors Cloudflare documents as safe to retry: 10001 (internal error),
+// 10043 (service unavailable) and 10058 (too many requests), surfaced as
+// `<method>: <message> (<code>)`. Reads are retried briefly; writes go through
+// the deletion gate and are never retried.
 
 const TRANSIENT_R2_ERROR = /\((?:10001|10043|10058)\)$/u;
 const RETRIED_METHODS = new Set<PropertyKey>(["get", "head"]);

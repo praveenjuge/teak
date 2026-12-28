@@ -4,12 +4,10 @@ import { ReadError } from "../reads/appApi";
 import type { GlobalDb, ReadEnv, VaultDb } from "../reads/context";
 import type { VaultDocs } from "./store";
 
-// What every write runs with. A write runs inside the caller's vault, in one
-// SQLite transaction, so the card and everything kept in step with it
-// (`onCardChanged`: search rows, tag rows and counts, folder rows and counts,
-// card links, the embedding ledger) commit together or not at all. Vault calls never wait; what a
-// write needs to know of its account is read before the transaction opens
-// (`WriteAccount`).
+// What every write runs with. A write is one SQLite transaction in the caller's
+// vault, so the card and everything `onCardChanged` keeps in step commit
+// together or not at all. It never waits: what it needs to know of its account
+// is read first (`WriteAccount`).
 
 /** What a write knows of its account (src/backend/account/facts.ts). */
 export interface WriteAccount {

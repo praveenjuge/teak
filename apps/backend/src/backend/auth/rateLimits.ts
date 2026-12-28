@@ -4,17 +4,13 @@ import { Vaults } from "../../services";
 import type { Env } from "../env";
 import type { EdgeHandoff } from "./edgeHandoff";
 
-// The public API's request limits in the backend. Each caller's own limit
-// (`publicApiRequests`, per API key or Connect client) is exact: a token
-// bucket in the caller's vault, charged for every request. The call that does
-// an operation's work charges it too (`requestBucket`, ../writes/
-// requestLimit.ts); a request the Worker answers itself is charged alone
-// (`chargeRequest`). The edge proxy's limits come first and are only coarse: the
-// Workers Rate Limiting binding counts per location, so a burst can pass it.
-// Credentials that don't check out share one coarse limit, `invalidApiAuth`,
-// kept by the binding `INVALID_AUTH_LIMITER` instead of one bucket every
-// request would contend on; any charge the edge made covers it
-// (`EdgeHandoff`), so it isn't charged twice.
+// The public API's request limits. Each caller's own limit is an exact token
+// bucket in their vault, charged by the call that does the work, or alone
+// (`chargeRequest`) when the Worker answers itself. The edge's limits come
+// first and are coarse: its binding counts per location.
+//
+// Bad credentials share one coarse limit kept by a binding, since every request
+// would contend on one bucket; any charge the edge made covers it.
 
 export interface RateLimitRefusal {
   body: unknown;

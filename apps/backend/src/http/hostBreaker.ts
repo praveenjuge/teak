@@ -2,14 +2,11 @@ import { Cause, Context, Effect, Exit, Layer, Scope } from "effect";
 import { CircuitBreaker } from "effect/persistence";
 
 /**
- * One circuit per host for the sites card processing reads (social posts,
- * Vimeo, podcast feeds, site details). After `HOST_FAILURES_TO_OPEN` calls in
- * a row that a host didn't answer, calls to it fail at once for
- * `HOST_OPEN_FOR`, then one call probes it again.
- *
- * The circuits live in this isolate's memory, so each isolate learns on its
- * own. The breaker is built once at module load: its state is plain data, so
- * any request can use it.
+ * One circuit per host for the sites card processing reads. After
+ * `HOST_FAILURES_TO_OPEN` unanswered calls in a row, calls fail at once for
+ * `HOST_OPEN_FOR`, then one probes the host again. Circuits are plain data in
+ * the isolate's memory, so any request can use them and each isolate learns on
+ * its own.
  */
 export const HOST_FAILURES_TO_OPEN = 5;
 export const HOST_OPEN_FOR = "1 minute";

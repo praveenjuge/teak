@@ -81,12 +81,10 @@ const streamOf = (body: BodyInit | null | undefined): ReadableStream | null => {
   return body instanceof ReadableStream ? body : new Response(body).body;
 };
 
-// A gate can fail a call while Cloudflare restarts or moves its Durable Object
-// ("Connection closed: this Durable Object instance is no longer active",
-// "Durable Object storage is no longer accessible"). Cloudflare marks those
-// errors `retryable`, never together with `overloaded`, and documents retrying
-// idempotent calls with a new stub. Freezing and the status check are
-// idempotent; writes carry a body and are never retried.
+// A gate can fail a call while Cloudflare restarts or moves its Durable Object.
+// Cloudflare marks those errors `retryable`, never together with `overloaded`,
+// and documents retrying idempotent calls with a new stub. Freezing and the
+// status check are idempotent; writes carry a body and are never retried.
 const GATE_ATTEMPTS = 3;
 const GATE_RETRY_DELAY_MS = 50;
 
@@ -131,11 +129,9 @@ export const objectIsFrozen = (env: DeletionGateEnv, key: string) =>
 const gatedBuckets = new WeakSet<R2Bucket>();
 
 /**
- * The env every request, run, queue batch and cron runs with: reads retried
- * on R2's transient errors and writes fenced by the deletion gate. The
- * Worker's entry points (`index.ts`, `workflows/entrypoints.ts`) gate it
- * once, so no caller wraps the bucket itself; gating it again changes
- * nothing. Without OBJECT_GATES (some tests) writes go unfenced.
+ * The env every entry point runs with: reads retried on R2's transient errors,
+ * writes fenced by the deletion gate. Gating it again changes nothing. Without
+ * OBJECT_GATES (some tests) writes go unfenced.
  */
 export const gatedEnv = <Env extends DeletionGateEnv>(env: Env): Env => {
   if (!env.BUCKET || gatedBuckets.has(env.BUCKET)) {
