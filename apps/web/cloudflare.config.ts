@@ -1,9 +1,7 @@
 import { bindings, defineConfig } from "cf/config";
-import { SITE_STATIC_PATHS } from "./src/server/site/staticPaths.ts";
 
 // teakvault.com: the web app at /app and the site (apps/docs, copied into the
-// static assets by `bun run build`) everywhere else, plus the old
-// app.teakvault.com (src/lib/legacyHost.ts). The backend's routes
+// static assets by `bun run build`) everywhere else. The backend's routes
 // (/api, /mcp, two /.well-known files) run before this Worker's custom
 // domain. Workers Builds builds it from main (`bun run build`, which builds
 // the site, then runs Vite with the Cloudflare plugin) and deploys the Build
@@ -53,18 +51,19 @@ export default defineConfig(({ mode }) => ({
     workersDev: false,
     // Off; `cf deploy --force` applies this over the dashboard setting.
     previewUrls: false,
-    // The Worker runs first everywhere but on the app's own static files and
-    // the site's (SITE_STATIC_PATHS): site pages answer `Accept:
-    // text/markdown` with their Markdown twin (src/server/site), and the old
-    // app.teakvault.com redirects. /app/assets goes through it too, so a file
-    // this deploy doesn't have is a 404 no browser keeps
-    // (src/server/missingAsset.ts). Site pages keep their trailing-slash
-    // handling and 404 page.
+    // The Worker runs first for the app, but not on its own static files.
+    // /app/assets does go through it, so a file this deploy doesn't have is a
+    // 404 no browser keeps (src/server/missingAsset.ts). The site is served
+    // without the Worker. Zone rules (.agents/runbooks/operations.md "Rules
+    // set outside the repository") send a page asked for as Markdown to
+    // /__markdown (src/server/site) and redirect the old app.teakvault.com.
     assets: {
       htmlHandling: "drop-trailing-slash",
       notFoundHandling: "404-page",
       runWorkerFirst: [
-        "/*",
+        "/app",
+        "/app/*",
+        "/__markdown/*",
         "!/app/icons/*",
         "!/app/platform-icons/*",
         "!/app/sw.js",
@@ -73,7 +72,6 @@ export default defineConfig(({ mode }) => ({
         "!/app/icon.svg",
         "!/app/apple-icon.png",
         "!/app/opengraph-image.png",
-        ...SITE_STATIC_PATHS.map((pattern) => `!${pattern}`),
       ],
     },
     // Logs, traces and Issues for every request the Worker handles; static

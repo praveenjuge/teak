@@ -34,12 +34,16 @@ The old Convex deployment only tells builds before 1.0.98 to update; leave it un
 
 ### Rules set outside the repository
 
-- `api.teakvault.com/.well-known/agent-skills/index.json` is a Cloudflare 308
-  redirect to `teakvault.com/.well-known/agent-skills/index.json`
-  (`apps/docs/scripts/generate-skills.ts`). `ai-agents.mdx` lists both and
-  `e2e/src/docs/extra-prod-surfaces.e2e.ts` probes both; keep the
-  rule when changing the zone's redirects.
+- `api.teakvault.com/.well-known/agent-skills/index.json` 308s to the same
+  path on `teakvault.com`.
+- "Old app address" (Redirect Rule): `app.teakvault.com` 308s to
+  `teakvault.com/app`. All 10 of the zone's redirect rules are used.
+- "Markdown pages" (URL rewrite rule): a site page asked for with
+  `Accept: text/markdown` goes to `/__markdown<path>`, which runs the web
+  Worker (`apps/web/src/server/site/`). It skips `/app`,
+  `/api`, `/mcp`, `/.well-known`, `/cdn-cgi` and paths with an extension.
 
+`e2e/src/docs/extra-prod-surfaces.e2e.ts` probes them.
 
 ### WorkOS agent tooling
 

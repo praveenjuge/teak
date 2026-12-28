@@ -694,7 +694,7 @@ Precondition: the docs dev server answers `200` at `/docs`.
 - **Header.** `/docs/testing` and `/`: "Login", "Register", no visible "Open Teak". With cookie `teak_session_hint=1`, after reload only "Open Teak". Never all three.
 - **Blog.** `<docsOrigin>/blog`: cards newest first. A post: cover and byline above the title, no sidebar, two **Related pages**. `/blog/rss.xml` (build or preview) lists posts. 390px: one column.
 - **Hosting.** After a deploy: `/docs/api` 200 with `strict-transport-security`, `x-frame-options: DENY` and `access-control-allow-origin: *` once each; `/docs/api/` 307 to `/docs/api`; `https://www.teakvault.com/pricing` 308 to the apex; `/docs/skills` 301 to `/docs/ai-agents`.
-- **Markdown negotiation.** On a production web build (`bun run build`, then `bunx vite preview` in `apps/web`), with `Accept: text/markdown`: `/docs/testing` 200 as `text/markdown`, `vary: accept`; `/no-such-page` 404 with Markdown; `/pricing` 406. Without the header: HTML.
+- **Markdown negotiation.** On a production web build (`bun run build`, then `bunx vite preview` in `apps/web`), with `Accept: text/markdown`: `/__markdown/docs/testing` 200 as `text/markdown`, `vary: accept`; `/__markdown/no-such-page` 404 with Markdown; `/__markdown/pricing` 406. `/docs/testing`: HTML. On production a Cloudflare rule adds the prefix, so ask for `/docs/testing`.
 
 **Gotchas:**
 

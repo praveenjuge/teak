@@ -1,7 +1,7 @@
 import clientBuild from "virtual:teak-client";
 import { Clock, Effect, Option } from "effect";
 import { pageModules } from "./app/pages";
-import { isAppPath, legacyHostRedirect } from "./lib/legacyHost";
+import { isAppPath } from "./lib/appPath";
 import { analyticsProxy } from "./server/analyticsProxy";
 import { readV1ThroughBackendWorker } from "./server/backendWorker";
 import { clientFilesOf } from "./server/clientFiles";
@@ -21,10 +21,9 @@ const clientFiles = clientFilesOf(clientBuild, pageModules);
 readV1ThroughBackendWorker();
 
 /**
- * One request to the web Worker, in a `web.request` span: the old
- * app.teakvault.com's redirects, the site on teakvault.com, or under /app a
- * built file, the PostHog proxy, or the app itself, each with Teak's
- * security headers.
+ * One request to the web Worker, in a `web.request` span: a site page asked
+ * for as Markdown, or under /app a built file, the PostHog proxy, or the app
+ * itself, each with Teak's security headers.
  * A failure is reported once (unless the browser went away). A page that
  * failed answers with one that says so; anything else is rethrown as thrown,
  * so Workers logs it.
@@ -32,10 +31,6 @@ readV1ThroughBackendWorker();
 const serve = Effect.fn("web.request")(
   function* (request: Request) {
     const url = new URL(request.url);
-    const legacy = legacyHostRedirect(request);
-    if (legacy) {
-      return withSecurityHeaders(legacy);
-    }
     // Everything outside /app is the site (apps/docs).
     if (!isAppPath(url.pathname)) {
       return yield* siteResponse(request);

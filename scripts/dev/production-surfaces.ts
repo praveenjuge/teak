@@ -194,9 +194,9 @@ export const legacyApiRedirects = (): Redirect[] =>
   }));
 
 /**
- * The web app lived at app.teakvault.com; a visitor without a session is
- * permanently redirected (308) to the same page under /app
- * (apps/web/src/lib/legacyHost.ts).
+ * The web app lived at app.teakvault.com; a Cloudflare rule redirects every
+ * visitor permanently (308) to the same page under /app
+ * (.agents/runbooks/operations.md "Rules set outside the repository").
  */
 export const legacyAppRedirects = (): Redirect[] =>
   (
