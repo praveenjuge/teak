@@ -11,28 +11,20 @@
     border-radius: var(--radius-full);
   }
 
-  .settings-skeleton-link {
+  .settings-skeleton-row {
     display: flex;
     align-items: center;
-    gap: 0.875rem;
-    padding: 0.875rem 1rem;
+    padding: 0.625rem 0.875rem;
   }
 
-  .settings-skeleton-link-icon {
-    width: 18px;
-    height: 18px;
-    flex-shrink: 0;
-    border-radius: 0.25rem;
-  }
-
-  .settings-skeleton-link-name {
-    height: 0.875rem;
+  .settings-skeleton-row-name {
+    height: 0.75rem;
     width: 6rem;
   }
 
-  .settings-skeleton-link-detail {
-    height: 0.75rem;
-    width: 10rem;
+  .settings-skeleton-row-detail {
+    height: 0.625rem;
+    width: 12rem;
   }
 
   .settings-skeleton-page {
@@ -74,52 +66,14 @@
     width: 7rem;
   }
 
-  .settings-skeleton-intro {
-    padding-bottom: 1.5rem;
-
-    :where(& > :not(:last-child)) {
-      margin-block-end: 0.625rem;
-    }
-  }
-
   .settings-skeleton-heading {
-    height: 1.25rem;
+    margin-block: 0.25rem 1.25rem;
+    height: 1.125rem;
     width: 6rem;
   }
 
-  .settings-skeleton-intro-text {
-    height: 1rem;
-    width: 16rem;
-    max-width: 100%;
-  }
-
-  .settings-skeleton-section {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 1rem;
-    border-top-width: 1px;
-    padding-block: 1.5rem;
-  }
-
-  .settings-skeleton-section-name {
-    height: 1rem;
-    width: 6rem;
-  }
-
-  .settings-skeleton-section-detail {
-    height: 0.875rem;
-    width: 14rem;
-  }
-
-  .settings-skeleton-button {
-    height: 2rem;
-    width: 6rem;
-    border-radius: var(--radius-full);
-    border-width: 1px;
-  }
-
-  .settings-skeleton-links {
+  .settings-skeleton-card {
+    margin-bottom: 1.5rem;
     border-radius: var(--radius-xl);
     border-width: 1px;
 

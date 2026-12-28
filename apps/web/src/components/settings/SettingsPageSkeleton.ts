@@ -15,23 +15,24 @@ import {
 import { settingsTitle } from "./settingsTitle";
 
 const NAV_ROWS = 6;
-const TILES = 5;
 type H = Html.H<never>;
 
 const bar = (h: H, size: string) => skeleton(h, `settings-bar ${size}`);
 
-const tile = (h: H) =>
+const row = (h: H) =>
   h.div
-    .class("settings-skeleton-link")
+    .class("settings-skeleton-row")
     .children(
-      skeleton(h, "settings-skeleton-link-icon"),
       h.div
         .class("settings-skeleton-text")
         .children(
-          bar(h, "settings-skeleton-link-name"),
-          bar(h, "settings-skeleton-link-detail")
+          bar(h, "settings-skeleton-row-name"),
+          bar(h, "settings-skeleton-row-detail")
         )
     );
+
+const card = (h: H) =>
+  h.div.class("settings-skeleton-card").children(row(h), row(h));
 
 export const SettingsPageSkeleton = Html.component({
   name: "SettingsPageSkeleton",
@@ -78,28 +79,7 @@ export const SettingsPageSkeleton = Html.component({
               .children(i18n.t("settings.skeleton")("loading")),
             h.div
               .attr("aria-hidden", "true")
-              .children(
-                h.div
-                  .class("settings-skeleton-intro")
-                  .children(
-                    bar(h, "settings-skeleton-heading"),
-                    bar(h, "settings-skeleton-intro-text")
-                  ),
-                h.div
-                  .class("settings-skeleton-section")
-                  .children(
-                    h.div
-                      .class("stack")
-                      .children(
-                        bar(h, "settings-skeleton-section-name"),
-                        bar(h, "settings-skeleton-section-detail")
-                      ),
-                    h.span.class("settings-skeleton-button")
-                  ),
-                h.div
-                  .class("settings-skeleton-links")
-                  .children(Array.from({ length: TILES }, () => tile(h)))
-              )
+              .children(bar(h, "settings-skeleton-heading"), card(h), card(h))
           )
       )
     );
