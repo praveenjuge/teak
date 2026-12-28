@@ -23,6 +23,11 @@ concurrency:
 permissions:
   contents: read
 
+env:
+  # Give up on a stalled download after 30 seconds; checkout then tries again.
+  GIT_HTTP_LOW_SPEED_LIMIT: "1000"
+  GIT_HTTP_LOW_SPEED_TIME: "30"
+
 jobs:
   changes:
     if: github.event_name == 'pull_request' || github.event_name == 'push'
@@ -74,7 +79,8 @@ jobs:
     if: ${{ !cancelled() && (needs.changes.result == 'failure' || needs.changes.outputs.e2e == 'true') }}
     name: Chromium ${{ matrix.shard }}/6
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # Takes 3 to 6 minutes. A stuck part holds every push queued on main.
+    timeout-minutes: 15
     env:
       E2E_SHARD: ${{ matrix.shard }}/6
       TEAK_E2E_WEB_PREBUILT: "1"
@@ -112,7 +118,7 @@ jobs:
     if: ${{ !cancelled() && (needs.changes.result == 'failure' || needs.changes.outputs.e2e == 'true') }}
     name: Extension, OAuth runtime and clean smoke
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

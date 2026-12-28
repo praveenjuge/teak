@@ -54,12 +54,22 @@ const start = Effect.fn("renderer.start")(function* (image: string) {
   );
 });
 
+/**
+ * What to show after a failed test. A test that timed out leaves its job
+ * running, so the processes tell a stuck ffmpeg from a stuck server.
+ */
+const diagnostics = (name: string): string[][] => [
+  ["docker", "top", name, "-eo", "pid,ppid,stat,wchan:24,etime,time,args"],
+  ["docker", "stats", "--no-stream", name],
+  ["docker", "logs", name],
+];
+
 const logs = Effect.forEach(
-  RENDERERS,
-  (renderer) =>
-    runCommand(["docker", "logs", renderer.name]).pipe(
+  RENDERERS.flatMap((renderer) => diagnostics(renderer.name)),
+  (command) =>
+    runCommand(command).pipe(
       Effect.flatMap(({ stderr, stdout }) =>
-        Console.log(`--- ${renderer.name}\n${stdout}${stderr}`)
+        Console.log(`--- ${command.join(" ")}\n${stdout}${stderr}`)
       ),
       Effect.ignore
     ),

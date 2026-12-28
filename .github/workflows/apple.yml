@@ -1,0 +1,64 @@
+name: Apple
+
+# Apart from Unit Tests, because GitHub can take many minutes to find a free
+# Mac, and that wait would hold every other check queued on main. When it finds
+# none in 15 minutes it cancels the job; the daily run catches what that missed.
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/apple.yml"
+      - "apps/apple/**"
+      - "packages/shared/__tests__/fixtures/**"
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/apple.yml"
+      - "apps/apple/**"
+      - "packages/shared/__tests__/fixtures/**"
+  schedule:
+    - cron: "17 5 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: apple-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  # Give up on a stalled download after 30 seconds; checkout then tries again.
+  GIT_HTTP_LOW_SPEED_LIMIT: "1000"
+  GIT_HTTP_LOW_SPEED_TIME: "30"
+
+jobs:
+  apple:
+    runs-on: xcode-27
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: apps/apple
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Select Xcode 27
+        run: scripts/select-xcode.sh
+      - name: Check the Xcode project matches project.yml
+        run: |
+          command -v xcodegen >/dev/null || brew install xcodegen
+          scripts/generate-project.sh --check
+      # Swift rebuilds a file when its time changed, and a checkout makes every
+      # file new. A time taken from the file's content keeps the cached build
+      # for unchanged files, and only for those.
+      - name: Date the sources by their content
+        run: |
+          git ls-files -s Packages/TeakKit | perl -ne '
+            /^\d+ (\w{7})\w* \d+\t(.*)$/ and utime((hex $1) x 2, $2) or die "Not dated: $_"'
+      - name: Restore the last build
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: apps/apple/Packages/TeakKit/.build
+          key: teakkit-${{ hashFiles('apps/apple/scripts/select-xcode.sh') }}-${{ hashFiles('apps/apple/Packages/TeakKit/**') }}
+          restore-keys: teakkit-${{ hashFiles('apps/apple/scripts/select-xcode.sh') }}-
+      - name: TeakKit tests
+        run: swift test --package-path Packages/TeakKit

@@ -14,6 +14,11 @@ concurrency:
 permissions:
   contents: read
 
+env:
+  # Give up on a stalled download after 30 seconds; checkout then tries again.
+  GIT_HTTP_LOW_SPEED_LIMIT: "1000"
+  GIT_HTTP_LOW_SPEED_TIME: "30"
+
 jobs:
   # Which of the platform jobs this change needs. A job it skips reports
   # "skipped", which a required check counts as passing.
@@ -24,11 +29,9 @@ jobs:
       actions: read
       contents: read
     outputs:
-      apple: ${{ steps.filter.outputs.apple }}
       android: ${{ steps.filter.outputs.android }}
       renderer: ${{ steps.filter.outputs.renderer }}
       rendering: ${{ steps.filter.outputs.rendering }}
-      docs: ${{ steps.filter.outputs.docs }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -68,9 +71,7 @@ jobs:
               echo "$job=true"
             fi | tee -a "$GITHUB_OUTPUT"
           }
-          fixtures=packages/shared/__tests__/fixtures
-          changed apple "$fixtures" apps/apple
-          changed android "$fixtures" apps/android .github/actions/setup-android-sdk
+          changed android packages/shared/__tests__/fixtures apps/android .github/actions/setup-android-sdk
           # The Android app's version comes from the root package.json.
           version() { git show "$1:package.json" | jq -er .version; }
           if [ "$(version "$BASE")" != "$(version HEAD)" ]; then
@@ -84,11 +85,10 @@ jobs:
           else
             changed rendering apps/backend/src/media apps/backend/src/pageArchive apps/backend/src/rendering.test.ts apps/backend/src/test/localBrowserRun.ts
           fi
-          changed docs apps/docs packages/shared packages/sdk .agents/skills package.json bun.lock .github/actions/setup-bun
 
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup-bun
@@ -116,7 +116,7 @@ jobs:
         with:
           node: "true"
           install: "true"
-      - name: Build the web app, MCP app, extension, Raycast, CLI and SDK
+      - name: Build the web app with the docs site, MCP app, extension, Raycast, CLI and SDK
         env:
           VITE_PUBLIC_API_URL: https://teakvault.com/api
         run: bun run build
@@ -136,27 +136,11 @@ jobs:
       - name: Size budget (web first load and backend Worker)
         run: bun --no-env-file scripts/ci/size-budget.ts
 
-  docs-site:
-    needs: changes
-    if: needs.changes.outputs.docs == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: ./.github/actions/setup-bun
-        with:
-          node: "true"
-          install: "true"
-      # The web app's Worker serves the built site (apps/web/scripts/sitePlugin.ts).
-      - name: Build the docs site
-        working-directory: apps/docs
-        run: bun run build
-
   android:
     needs: changes
     if: needs.changes.outputs.android == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: apps/android
@@ -173,30 +157,11 @@ jobs:
       - name: Lint and unit tests
         run: ./gradlew :app:lintDebug testDebugUnitTest --console=plain
 
-  apple:
-    needs: changes
-    if: needs.changes.outputs.apple == 'true'
-    runs-on: xcode-27
-    timeout-minutes: 45
-    defaults:
-      run:
-        working-directory: apps/apple
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Select Xcode 27
-        run: scripts/select-xcode.sh
-      - name: Check the Xcode project matches project.yml
-        run: |
-          command -v xcodegen >/dev/null || brew install xcodegen
-          scripts/generate-project.sh --check
-      - name: TeakKit tests
-        run: swift test --package-path Packages/TeakKit
-
   renderer:
     needs: changes
     if: needs.changes.outputs.renderer == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: apps/backend

@@ -84,6 +84,8 @@ const uncovered = (files: string[], paths: string[]): string[] =>
  * never ships. Workflows that trigger on data rather than code say why.
  */
 const CODE_ENTRIES: Record<string, (() => string[]) | string> = {
+  "apple.yml":
+    "builds and tests the Swift app; the native code reads shared fixtures only",
   "claude-plugin-sync.yml":
     "mirrors plugins/teak as files; it runs no repository code",
   "version-tag.yml":
