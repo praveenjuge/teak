@@ -18,8 +18,9 @@ const {
   textIn,
   type,
 } = await import("./attachEditor");
-const { selectAll } = await import("../note/edits");
-const { isLiteral } = await import("../note/noteMarkdown");
+const { deleteBackward, selectAll } = await import("../note/edits");
+const { blocksText } = await import("../note/fragments");
+const { isLiteral, openNote } = await import("../note/noteMarkdown");
 closeAfterEach();
 afterAll(() => GlobalRegistrator.unregister());
 
@@ -157,3 +158,54 @@ it.live("every formatting command shows an icon", () =>
     );
   })
 );
+
+// Whatever is typed, the saved Markdown opens as the note that was on screen.
+test("notes made of random keys save and open as they were", () => {
+  const keys = [
+    ...'ab1 .-*_`#>[]()|~\\<&!+="é日',
+    "**",
+    "- ",
+    "# ",
+    "1. ",
+    "[ ] ",
+    "> ",
+    "https://a.b/c_d ",
+    "Enter",
+    "Enter",
+    "Backspace",
+    "Tab",
+    "Bold",
+  ];
+  let seed = 7;
+  const next = (below: number) => {
+    seed = (seed * 1_664_525 + 1_013_904_223) % 2 ** 32;
+    return Math.floor((seed / 2 ** 32) * below);
+  };
+  const words = (blocks: Parameters<typeof blocksText>[0]) =>
+    blocksText(blocks).replace(/\s+/gu, " ").trim();
+  for (let note = 0; note < 60; note += 1) {
+    const { close, editor } = attach();
+    const pressed: string[] = [];
+    for (let count = next(40); count >= 0; count -= 1) {
+      const key = keys[next(keys.length)];
+      pressed.push(key);
+      if (key === "Enter") {
+        enter(editor);
+      } else if (key === "Bold") {
+        press(editor.dom, "b", { ctrlKey: true });
+      } else if (key === "Backspace") {
+        editor.run(deleteBackward);
+      } else if (key === "Tab") {
+        press(editor.dom, key);
+      } else {
+        type(editor, key);
+      }
+      const { blocks } = editor.state();
+      expect({ pressed, text: words(openNote(editor.markdown())) }).toEqual({
+        pressed,
+        text: words(blocks),
+      });
+    }
+    close();
+  }
+});

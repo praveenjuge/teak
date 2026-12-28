@@ -2,7 +2,7 @@ import { Effect } from "effect";
 import { onlineRetry } from "@/lib/onlineRetry";
 
 /**
- * The rich editor (`richEditor.ts`), loaded on its own so Tiptap stays out of
+ * The rich editor (`richEditor.ts`), loaded on its own so it stays out of
  * the first load. A plain textarea stands in for it until it arrives.
  */
 type RichEditorCode = typeof import("./richEditor");
