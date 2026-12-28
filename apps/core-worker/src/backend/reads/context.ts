@@ -77,7 +77,7 @@ export interface ReadContext {
   global: GlobalDb;
   now: number;
   requestUrl: string;
-  /** The app API's caller; null for `/v1` and signed-out calls. */
+  /** A Teak app's signed-in caller; null for a key or Connect token. */
   session: SessionCaller | null;
   teakUserId: string | null;
   vault: VaultDb;

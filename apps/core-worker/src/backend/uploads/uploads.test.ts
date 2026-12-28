@@ -14,7 +14,7 @@ import {
   TEAK_USER,
   userDoc,
 } from "../test/vaultScenario";
-import { documents, testSession, writeApp, writeV1 } from "../test/writeCalls";
+import { asUser, documents, testSession, writeV1 } from "../test/writeCalls";
 import * as vault from "../vault/schema";
 import { storeCardFile } from "./fileCards";
 import { finishPendingUpload } from "./finishUpload";
@@ -66,6 +66,12 @@ const owned = Effect.fnUntraced(function* () {
   )).map((row) => row.key);
 });
 
+const saveUpload = ({ fileType, ...file }: Record<string, unknown>) =>
+  asUser(world, "createCard", { body: { ...file, mimeType: fileType } });
+
+const signUpload = ({ fileType, ...file }: Record<string, unknown>) =>
+  asUser(world, "createUpload", { body: { ...file, mimeType: fileType } });
+
 const outbox = () => documents(world, vault.workflowDispatches);
 const deletedKeys = () =>
   outbox()
@@ -73,74 +79,48 @@ const deletedKeys = () =>
     .flatMap((row) => row.keys as string[]);
 
 describe("a direct upload", () => {
-  it.live("uploadAndCreateCard signs a pending key the owner owns", () =>
+  it.live("signs a pending key the owner owns", () =>
     Effect.gen(function* () {
-      const answer = yield* writeApp(world, "cards:uploadAndCreateCard", {
+      const answer = yield* signUpload({
         fileName: "paper.pdf",
         fileType: "application/pdf",
         fileSize: 2048,
       });
       expect(answer.status).toBe(200);
-      expect(answer.body).toEqual({
-        success: true,
-        uploadKey: expect.stringMatching(/-paper\.pdf$/u),
+      expect(answer.body).toMatchObject({
+        fileKey: expect.stringMatching(/-paper\.pdf$/u),
         uploadUrl: expect.stringContaining("https://files.example.test/"),
       });
-      expect(answer.body.uploadKey).toStartWith(`${PENDING}file/`);
-      expect(yield* owned()).toEqual([answer.body.uploadKey]);
+      expect(answer.body.fileKey).toStartWith(`${PENDING}file/`);
+      expect(yield* owned()).toEqual([answer.body.fileKey]);
     })
   );
 
-  it.live("uploadAndCreateCard answers each refusal with its code", () =>
+  it.live("answers a file too large with its code", () =>
     Effect.gen(function* () {
-      const mismatch = yield* writeApp(world, "cards:uploadAndCreateCard", {
-        fileName: "paper.pdf",
-        fileType: "application/pdf",
-        fileSize: 2048,
-        cardType: "image",
-      });
-      expect(mismatch.body).toEqual({
-        success: false,
-        errorCode: "TYPE_MISMATCH",
-        error: "Uploaded file does not match expected image type",
-      });
-      const tooLarge = yield* writeApp(world, "cards:uploadAndCreateCard", {
+      const tooLarge = yield* signUpload({
         fileName: "big.pdf",
         fileType: "application/pdf",
         fileSize: MAX_FILE_SIZE + 1,
       });
-      expect(tooLarge.body).toMatchObject({
-        success: false,
-        errorCode: "FILE_TOO_LARGE",
-      });
-      const signedOut = yield* writeApp(
-        world,
-        "cards:uploadAndCreateCard",
-        { fileName: "a.pdf", fileType: "application/pdf", fileSize: 1 },
-        { teakUserId: null }
-      );
-      expect(signedOut.body).toEqual({
-        success: false,
-        error: "User must be authenticated",
-      });
+      expect(tooLarge.body).toMatchObject({ code: "FILE_TOO_LARGE" });
       expect(yield* owned()).toEqual([]);
     })
   );
 
-  it.live("finalizeUploadedCard makes the card from the stored file", () =>
+  it.live("makes the card from the stored file", () =>
     Effect.gen(function* () {
       const pending = `${PENDING}file/abc-paper.pdf`;
-      const answer = yield* writeApp(world, "cards:finalizeUploadedCard", {
+      const answer = yield* saveUpload({
         fileKey: pending,
         fileName: "paper.pdf",
         fileSize: 2048,
         fileType: "application/pdf",
         tags: ["reading"],
-        source: "web",
       });
-      expect(answer.body).toEqual({
-        success: true,
+      expect(answer.body).toMatchObject({
         cardId: expect.any(String),
+        status: "created",
       });
       const [card] = documents(world, vault.cards);
       expect(card).toMatchObject({
@@ -173,8 +153,8 @@ describe("a direct upload", () => {
         fileSize: 2048,
         fileType: "audio/vnd.wave",
       };
-      const signed = yield* writeApp(world, "cards:uploadAndCreateCard", file);
-      expect(signed.body).toMatchObject({ success: true });
+      const signed = yield* signUpload(file);
+      expect(signed.status).toBe(200);
       core.answers["finalize-upload"] = ({ destinationKey }) => ({
         destinationKey,
         sourceEtag: "source",
@@ -182,11 +162,11 @@ describe("a direct upload", () => {
         storedFileSize: file.fileSize,
         storedMimeType: file.fileType,
       });
-      const saved = yield* writeApp(world, "cards:finalizeUploadedCard", {
+      const saved = yield* saveUpload({
         ...file,
-        fileKey: signed.body.uploadKey,
+        fileKey: signed.body.fileKey,
       });
-      expect(saved.body).toMatchObject({ success: true });
+      expect(saved.status).toBe(200);
       expect(documents(world, vault.cards)).toEqual([
         expect.objectContaining({ type: "audio" }),
       ]);
@@ -201,8 +181,8 @@ describe("a direct upload", () => {
         fileSize: 2048,
         fileType: "application/x-xfig",
       };
-      const signed = yield* writeApp(world, "cards:uploadAndCreateCard", file);
-      expect(signed.body).toMatchObject({ success: true });
+      const signed = yield* signUpload(file);
+      expect(signed.status).toBe(200);
       core.answers["finalize-upload"] = ({ destinationKey }) => ({
         destinationKey,
         sourceEtag: "source",
@@ -210,11 +190,11 @@ describe("a direct upload", () => {
         storedFileSize: file.fileSize,
         storedMimeType: file.fileType,
       });
-      const saved = yield* writeApp(world, "cards:finalizeUploadedCard", {
+      const saved = yield* saveUpload({
         ...file,
-        fileKey: signed.body.uploadKey,
+        fileKey: signed.body.fileKey,
       });
-      expect(saved.body).toMatchObject({ success: true });
+      expect(saved.status).toBe(200);
       expect(documents(world, vault.cards)).toEqual([
         expect.objectContaining({
           fileMetadata: expect.objectContaining({
@@ -237,7 +217,7 @@ describe("a direct upload", () => {
       storedMimeType: decoded,
       width: 640,
     });
-    return writeApp(world, "cards:finalizeUploadedCard", {
+    return saveUpload({
       cardType: "image",
       fileKey: `${PENDING}file/abc-${fileName}`,
       fileName,
@@ -273,7 +253,7 @@ describe("a direct upload", () => {
     ([fileName, fileType, decoded, kept, type]) =>
       Effect.gen(function* () {
         const saved = yield* picture(fileName, fileType, decoded);
-        expect(saved.body).toMatchObject({ success: true });
+        expect(saved.status).toBe(200);
         expect(documents(world, vault.cards)).toEqual([
           expect.objectContaining({
             fileMetadata: expect.objectContaining({
@@ -293,42 +273,37 @@ describe("a direct upload", () => {
     Effect.gen(function* () {
       const saved = yield* picture("photo.jpg", "image/jpeg", "image/jxl");
       expect(saved.body).toMatchObject({
-        success: false,
-        errorCode: "TYPE_MISMATCH",
+        code: "TYPE_MISMATCH",
       });
       expect(documents(world, vault.cards)).toEqual([]);
     })
   );
 
-  it.live(
-    "finalizeUploadedCard refuses another account's key and a missing file",
-    () =>
-      Effect.gen(function* () {
-        const foreign = yield* writeApp(world, "cards:finalizeUploadedCard", {
-          fileKey: "users/someone/cards/upload-pending-v2/file/x.pdf",
-          fileName: "x.pdf",
-          fileSize: 10,
-          fileType: "application/pdf",
-        });
-        expect(foreign.body).toEqual({
-          success: false,
-          errorCode: "INVALID_STORAGE_KEY",
-          error: "Uploaded file key does not belong to the current user",
-        });
-        core.answers["finalize-upload"] = { fail: "NOT_FOUND" };
-        const missing = yield* writeApp(world, "cards:finalizeUploadedCard", {
-          fileKey: `${PENDING}file/gone.pdf`,
-          fileName: "gone.pdf",
-          fileSize: 10,
-          fileType: "application/pdf",
-        });
-        expect(missing.body).toEqual({
-          success: false,
-          errorCode: "INVALID_INPUT",
-          error: "Uploaded file was not found",
-        });
-        expect(documents(world, vault.cards)).toEqual([]);
-      })
+  it.live("refuses another account's key and a missing file", () =>
+    Effect.gen(function* () {
+      const foreign = yield* saveUpload({
+        fileKey: "users/someone/cards/upload-pending-v2/file/x.pdf",
+        fileName: "x.pdf",
+        fileSize: 10,
+        fileType: "application/pdf",
+      });
+      expect(foreign.body).toEqual({
+        code: "INVALID_STORAGE_KEY",
+        error: "Uploaded file key does not belong to the current user",
+      });
+      core.answers["finalize-upload"] = { fail: "NOT_FOUND" };
+      const missing = yield* saveUpload({
+        fileKey: `${PENDING}file/gone.pdf`,
+        fileName: "gone.pdf",
+        fileSize: 10,
+        fileType: "application/pdf",
+      });
+      expect(missing.body).toEqual({
+        code: "INVALID_INPUT",
+        error: "Uploaded file was not found",
+      });
+      expect(documents(world, vault.cards)).toEqual([]);
+    })
   );
 });
 
@@ -342,11 +317,9 @@ describe("an upload in parts", () => {
 
   it.live("prepare, record each part, complete, then finalize", () =>
     Effect.gen(function* () {
-      const prepared = yield* writeApp(
-        world,
-        "fileUploads:prepareMultipartUpload",
-        FILE
-      );
+      const prepared = yield* asUser(world, "prepareMultipartUpload", {
+        body: FILE,
+      });
       expect(prepared.status).toBe(200);
       const { sessionId, uploadKey } = prepared.body;
       expect(prepared.body).toEqual({
@@ -371,35 +344,27 @@ describe("an upload in parts", () => {
         size: number,
         etag = `"e${partNumber}"`
       ) =>
-        writeApp(world, "fileUploads:recordMultipartPart", {
-          sessionId,
-          partNumber,
-          etag,
-          size,
+        asUser(world, "recordMultipartPart", {
+          params: { sessionId },
+          body: { partNumber, etag, size },
         });
       expect((yield* record(1, 10)).body).toMatchObject({
         code: "INVALID_INPUT",
         error: "Uploaded part metadata is invalid",
       });
       expect((yield* record(1, MULTIPART_PART_SIZE)).body).toBeNull();
-      const early = yield* writeApp(
-        world,
-        "fileUploads:completeMultipartUpload",
-        {
-          sessionId,
-        }
-      );
+      const early = yield* asUser(world, "completeMultipartUpload", {
+        params: { sessionId },
+      });
       expect(early.status).toBe(409);
       expect(early.body).toMatchObject({
         code: "CONFLICT",
         error: "Upload has incomplete parts",
       });
 
-      const resumed = yield* writeApp(
-        world,
-        "fileUploads:prepareMultipartUpload",
-        FILE
-      );
+      const resumed = yield* asUser(world, "prepareMultipartUpload", {
+        body: FILE,
+      });
       expect(resumed.body).toMatchObject({
         sessionId,
         uploadKey,
@@ -413,11 +378,9 @@ describe("an upload in parts", () => {
 
       yield* record(2, MULTIPART_PART_SIZE);
       yield* record(3, 100);
-      const completed = yield* writeApp(
-        world,
-        "fileUploads:completeMultipartUpload",
-        { sessionId }
-      );
+      const completed = yield* asUser(world, "completeMultipartUpload", {
+        params: { sessionId },
+      });
       expect(completed.body).toEqual({
         uploadKey,
         etag: "joined",
@@ -429,13 +392,9 @@ describe("an upload in parts", () => {
         completedSize: FILE.fileSize,
       });
       const calls = core.calls.length;
-      const again = yield* writeApp(
-        world,
-        "fileUploads:completeMultipartUpload",
-        {
-          sessionId,
-        }
-      );
+      const again = yield* asUser(world, "completeMultipartUpload", {
+        params: { sessionId },
+      });
       expect(again.body).toEqual(completed.body);
       expect(core.calls.length).toBe(calls);
 
@@ -446,16 +405,16 @@ describe("an upload in parts", () => {
         storedFileSize: FILE.fileSize,
         storedMimeType: "video/mp4",
       });
-      const finalized = yield* writeApp(world, "cards:finalizeUploadedCard", {
+      const finalized = yield* saveUpload({
         fileKey: uploadKey,
         fileName: FILE.fileName,
         fileSize: FILE.fileSize,
         fileType: FILE.fileType,
         fileEtag: "joined",
       });
-      expect(finalized.body).toEqual({
-        success: true,
+      expect(finalized.body).toMatchObject({
         cardId: expect.any(String),
+        status: "created",
       });
       expect(documents(world, vault.fileUploadSessions)).toEqual([]);
       expect(deletedKeys()).toEqual([uploadKey]);
@@ -466,40 +425,22 @@ describe("an upload in parts", () => {
     "refuses a small file, and a part for a session not the caller's",
     () =>
       Effect.gen(function* () {
-        const small = yield* writeApp(
-          world,
-          "fileUploads:prepareMultipartUpload",
-          {
-            ...FILE,
-            fileSize: 1024,
-          }
-        );
+        const small = yield* asUser(world, "prepareMultipartUpload", {
+          body: { ...FILE, fileSize: 1024 },
+        });
         expect(small.body).toMatchObject({
           code: "INVALID_INPUT",
           error: "Multipart upload is reserved for large files",
         });
-        const missing = yield* writeApp(
-          world,
-          "fileUploads:recordMultipartPart",
-          {
-            sessionId: "k0000000000000000000000000000zzz",
-            partNumber: 1,
-            etag: "e",
-            size: 1,
-          }
-        );
+        const missing = yield* asUser(world, "recordMultipartPart", {
+          params: { sessionId: "k0000000000000000000000000000zzz" },
+          body: { partNumber: 1, etag: "e", size: 1 },
+        });
         expect(missing.status).toBe(404);
         expect(missing.body).toMatchObject({
           code: "NOT_FOUND",
           error: "Upload expired",
         });
-        const signedOut = yield* writeApp(
-          world,
-          "fileUploads:prepareMultipartUpload",
-          FILE,
-          { teakUserId: null }
-        );
-        expect(signedOut.status).toBe(401);
       })
   );
 

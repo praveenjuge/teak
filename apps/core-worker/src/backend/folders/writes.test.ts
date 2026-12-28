@@ -8,9 +8,8 @@ import {
   MAX_FOLDERS_PER_USER,
 } from "@teak/shared/folders";
 import { Effect } from "effect";
-import { callApp } from "../test/readCalls";
 import { doc, type Scenario, scenario, userDoc } from "../test/vaultScenario";
-import { documents, queuedTasks, runTasks, writeApp } from "../test/writeCalls";
+import { asUser, documents, queuedTasks, runTasks } from "../test/writeCalls";
 import * as vault from "../vault/schema";
 import { FOLDER_DELETE_UNDO_MS } from "./folders";
 import { FOLDER_RULE_BATCH_SIZE } from "./rules";
@@ -30,14 +29,16 @@ afterEach(() => {
   setSystemTime();
 });
 
-const app = (name: Parameters<typeof writeApp>[1], args: unknown = {}) =>
-  writeApp(world, name, args);
+const app = (
+  name: Parameters<typeof asUser>[1],
+  call?: Parameters<typeof asUser>[2]
+) => asUser(world, name, call);
 
 const createFolder = Effect.fnUntraced(function* (
   args: Record<string, unknown>
 ) {
-  const answer = yield* app("folders:createFolder", args);
-  expect(answer.status).toBe(200);
+  const answer = yield* app("createFolder", { body: args });
+  expect(answer.status).toBe(201);
   return answer.body;
 });
 
@@ -89,15 +90,14 @@ const activeCount = (folderId: string) =>
   ).length;
 
 const listed = Effect.fnUntraced(function* () {
-  return (yield* callApp(world, "folders:listFolders")).body.map(
+  return (yield* asUser(world, "listFolders")).body.items.map(
     (folder: { name: string }) => folder.name
   );
 });
 
 const ruleRun = Effect.fnUntraced(function* (folderId: string, runId: string) {
-  return (yield* callApp(world, "folders:getFolderRuleRun", {
-    folderId,
-    runId,
+  return (yield* asUser(world, "getFolderRuleRun", {
+    params: { folderId, runId },
   })).body;
 });
 
@@ -107,25 +107,21 @@ describe("creating and editing a folder", () => {
     () =>
       Effect.gen(function* () {
         yield* createFolder({ name: "Reading" });
-        const taken = yield* app("folders:createFolder", { name: "READING" });
+        const taken = yield* app("createFolder", { body: { name: "READING" } });
         expect(taken.status).toBe(409);
         expect(taken.body).toMatchObject({
           code: "CONFLICT",
           error: FOLDER_ERROR_MESSAGES.DUPLICATE_NAME,
         });
-        const empty = yield* app("folders:createFolder", { name: "   " });
+        const empty = yield* app("createFolder", { body: { name: "   " } });
         expect(empty.body).toMatchObject({
           code: "INVALID_INPUT",
           error: FOLDER_ERROR_MESSAGES.EMPTY_NAME,
         });
-        const query = yield* app("folders:createFolder", {
-          name: "Links",
-          kind: "manual",
-          query: "type:link",
+        const query = yield* app("createFolder", {
+          body: { name: "Links", kind: "manual", query: "type:link" },
         });
-        expect(query.body.error).toBe(
-          FOLDER_ERROR_MESSAGES.QUERY_ON_MANUAL_FOLDER
-        );
+        expect(query.body.error).toBe('`query` needs `kind: "smart"`');
         expect(documents(world, vault.folders)).toHaveLength(1);
       })
   );
@@ -133,7 +129,9 @@ describe("creating and editing a folder", () => {
   it.live(`an account can have up to ${MAX_FOLDERS_PER_USER} folders`, () =>
     Effect.gen(function* () {
       yield* putFolders(MAX_FOLDERS_PER_USER);
-      const refused = yield* app("folders:createFolder", { name: "One more" });
+      const refused = yield* app("createFolder", {
+        body: { name: "One more" },
+      });
       expect(refused.status).toBe(409);
       expect(refused.body).toMatchObject({
         code: "LIMIT_REACHED",
@@ -149,31 +147,31 @@ describe("creating and editing a folder", () => {
         const reading = yield* createFolder({ name: "Reading", color: "red" });
         const smart = yield* createFolder({
           name: "Unread",
+          kind: "smart",
           query: "folder:Reading",
         });
         const inbox = yield* createFolder({
           name: "Inbox",
           autoFileQuery: "folder:Reading tag:later",
         });
-        const renamed = yield* app("folders:updateFolder", {
-          folderId: reading._id,
-          name: "Books",
-          color: null,
+        const renamed = yield* app("updateFolder", {
+          params: { folderId: reading.id },
+          body: { name: "Books", color: null },
         });
         expect(renamed.body).toMatchObject({ name: "Books" });
-        expect(renamed.body.color).toBeUndefined();
-        expect(folderRow(reading._id)).toMatchObject({ nameKey: "books" });
-        expect(folderRow(smart._id)?.query).toContain("folder:Books");
-        expect(folderRow(smart._id)?.query).not.toContain("Reading");
-        expect(folderRow(inbox._id)?.autoFileQuery).toContain("folder:Books");
-        const same = yield* app("folders:updateFolder", {
-          folderId: reading._id,
-          name: "Books",
+        expect(renamed.body.color).toBeNull();
+        expect(folderRow(reading.id)).toMatchObject({ nameKey: "books" });
+        expect(folderRow(smart.id)?.query).toContain("folder:Books");
+        expect(folderRow(smart.id)?.query).not.toContain("Reading");
+        expect(folderRow(inbox.id)?.autoFileQuery).toContain("folder:Books");
+        const same = yield* app("updateFolder", {
+          params: { folderId: reading.id },
+          body: { name: "Books" },
         });
         expect(same.body.updatedAt).toBe(renamed.body.updatedAt);
-        const missing = yield* app("folders:updateFolder", {
-          folderId: "nope",
-          name: "x",
+        const missing = yield* app("updateFolder", {
+          params: { folderId: "nope" },
+          body: { name: "x" },
         });
         expect(missing.status).toBe(404);
         expect(missing.body.error).toBe(FOLDER_ERROR_MESSAGES.NOT_FOUND);
@@ -184,17 +182,21 @@ describe("creating and editing a folder", () => {
 describe("cards in a folder", () => {
   it.live("never puts a card in a smart folder", () =>
     Effect.gen(function* () {
-      const smart = yield* createFolder({ name: "Links", query: "type:link" });
+      const smart = yield* createFolder({
+        name: "Links",
+        kind: "smart",
+        query: "type:link",
+      });
       const [id] = yield* putCards({});
-      const added = yield* app("folders:addCardsToFolder", {
-        folderId: smart._id,
-        cardIds: [id],
+      const added = yield* app("addCardsToFolder", {
+        params: { folderId: smart.id },
+        body: { cardIds: [id] },
       });
       expect(added.status).toBe(409);
       expect(added.body.code).toBe("SMART_FOLDER");
-      const set = yield* app("folders:setCardFolders", {
-        cardId: id,
-        folderIds: [smart._id],
+      const set = yield* app("setCardFolders", {
+        params: { cardId: id },
+        body: { folderIds: [smart.id] },
       });
       expect(set.body.code).toBe("SMART_FOLDER");
     })
@@ -205,26 +207,26 @@ describe("cards in a folder", () => {
       const folderIds = yield* putFolders(MAX_FOLDERS_PER_CARD + 1);
       const [id] = yield* putCards({});
       const full = folderIds.slice(0, MAX_FOLDERS_PER_CARD);
-      const set = yield* app("folders:setCardFolders", {
-        cardId: id,
-        folderIds: [...full, full[0]],
+      const set = yield* app("setCardFolders", {
+        params: { cardId: id },
+        body: { folderIds: [...full, full[0]] },
       });
-      expect(set.body).toEqual(full);
+      expect(set.body).toEqual({ folderIds: full });
       expect(cardOf(id)?.folderIds).toEqual(full);
-      const added = yield* app("folders:addCardsToFolder", {
-        folderId: folderIds.at(-1),
-        cardIds: [id],
+      const added = yield* app("addCardsToFolder", {
+        params: { folderId: folderIds.at(-1) },
+        body: { cardIds: [id] },
       });
       expect(added.body).toEqual({
         updatedIds: [],
         failedIds: [id],
         folderLimitIds: [id],
       });
-      const cleared = yield* app("folders:setCardFolders", {
-        cardId: id,
-        folderIds: [],
+      const cleared = yield* app("setCardFolders", {
+        params: { cardId: id },
+        body: { folderIds: [] },
       });
-      expect(cleared.body).toEqual([]);
+      expect(cleared.body).toEqual({ folderIds: [] });
       expect(cardOf(id)?.folderIds).toBeUndefined();
       expect(documents(world, vault.folderCards)).toEqual([]);
     })
@@ -244,15 +246,15 @@ describe("folder rules", () => {
         autoFileQuery: "tag:fonts",
       });
       expect(folder.ruleRunId).toEqual(expect.any(String));
-      expect(yield* ruleRun(folder._id, folder.ruleRunId)).toMatchObject({
+      expect(yield* ruleRun(folder.id, folder.ruleRunId)).toMatchObject({
         status: "done",
         filedCount: ids.length,
         taggedCount: 0,
       });
       for (const id of ids) {
-        expect(cardOf(id)?.folderIds).toEqual([folder._id]);
+        expect(cardOf(id)?.folderIds).toEqual([folder.id]);
       }
-      expect(activeCount(folder._id)).toBe(ids.length);
+      expect(activeCount(folder.id)).toBe(ids.length);
     })
   );
 
@@ -265,24 +267,22 @@ describe("folder rules", () => {
           { aiTags: ["fonts"] },
           { aiTags: ["fonts"] }
         );
-        const saved = yield* app("folders:updateFolder", {
-          folderId: folder._id,
-          autoTags: ["type"],
-          autoFileQuery: "tag:fonts",
+        const saved = yield* app("updateFolder", {
+          params: { folderId: folder.id },
+          body: { autoTags: ["type"], autoFileQuery: "tag:fonts" },
         });
         const runId = saved.body.ruleRunId as string;
-        yield* app("cards:updateCardField", {
-          cardId: retagged,
-          field: "tags",
-          value: ["mine"],
+        yield* app("updateCard", {
+          params: { cardId: retagged },
+          body: { tags: ["mine"] },
         });
         const undo = () =>
-          app("folders:undoFolderRuleRun", { folderId: folder._id, runId });
+          app("undoFolderRuleRun", { params: { folderId: folder.id, runId } });
         expect((yield* undo()).body).toMatchObject({
           status: "undoing",
           canUndo: false,
         });
-        expect(yield* ruleRun(folder._id, runId)).toMatchObject({
+        expect(yield* ruleRun(folder.id, runId)).toMatchObject({
           status: "undone",
           canUndo: false,
         });
@@ -295,24 +295,24 @@ describe("folder rules", () => {
           [undefined, ["mine"]],
         ]);
         expect(documents(world, vault.folderRuleRunChanges)).toEqual([]);
-        expect(activeCount(folder._id)).toBe(0);
+        expect(activeCount(folder.id)).toBe(0);
         expect((yield* undo()).body.status).toBe("undone");
 
-        yield* app("folders:updateFolder", {
-          folderId: folder._id,
-          autoFileEnabled: false,
+        yield* app("updateFolder", {
+          params: { folderId: folder.id },
+          body: { autoFileEnabled: false },
         });
-        const resumed = yield* app("folders:updateFolder", {
-          folderId: folder._id,
-          autoFileEnabled: true,
+        const resumed = yield* app("updateFolder", {
+          params: { folderId: folder.id },
+          body: { autoFileEnabled: true },
         });
         expect(resumed.body.ruleRunId).not.toBe(runId);
-        expect(
-          yield* ruleRun(folder._id, resumed.body.ruleRunId)
-        ).toMatchObject({
-          status: "done",
-          filedCount: 0,
-        });
+        expect(yield* ruleRun(folder.id, resumed.body.ruleRunId)).toMatchObject(
+          {
+            status: "done",
+            filedCount: 0,
+          }
+        );
         expect(cardOf(kept)?.folderIds).toBeUndefined();
       })
   );
@@ -327,21 +327,19 @@ describe("folder rules", () => {
           autoFileQuery: "tag:fonts",
         });
         setSystemTime(new Date(Date.now() + FOLDER_RULE_RUN_UNDO_MS + 1));
-        expect((yield* ruleRun(folder._id, folder.ruleRunId)).canUndo).toBe(
+        expect((yield* ruleRun(folder.id, folder.ruleRunId)).canUndo).toBe(
           false
         );
-        const late = yield* app("folders:undoFolderRuleRun", {
-          folderId: folder._id,
-          runId: folder.ruleRunId,
+        const late = yield* app("undoFolderRuleRun", {
+          params: { folderId: folder.id, runId: folder.ruleRunId },
         });
         expect(late.status).toBe(409);
         expect(late.body).toMatchObject({
           code: "CONFLICT",
           error: FOLDER_ERROR_MESSAGES.RULE_RUN_EXPIRED,
         });
-        const unknown = yield* app("folders:undoFolderRuleRun", {
-          folderId: folder._id,
-          runId: "r".repeat(32),
+        const unknown = yield* app("undoFolderRuleRun", {
+          params: { folderId: folder.id, runId: "r".repeat(32) },
         });
         expect(unknown.status).toBe(404);
         expect(unknown.body.error).toBe(
@@ -355,18 +353,22 @@ describe("folder rules", () => {
     () =>
       Effect.gen(function* () {
         const folder = yield* createFolder({ name: "Mood" });
-        const like = yield* app("folders:updateFolder", {
-          folderId: folder._id,
-          autoFileQuery: "mood:calm",
+        const like = yield* app("updateFolder", {
+          params: { folderId: folder.id },
+          body: { autoFileQuery: "mood:calm" },
         });
         expect(like.body.error).toBe(
           FOLDER_ERROR_MESSAGES.RULE_QUERY_SIMILARITY
         );
-        const tags = yield* app("folders:updateFolder", {
-          folderId: folder._id,
-          autoTags: Array.from({ length: 11 }, (_, index) => `t${index}`),
+        const tags = yield* app("updateFolder", {
+          params: { folderId: folder.id },
+          body: {
+            autoTags: Array.from({ length: 11 }, (_, index) => `t${index}`),
+          },
         });
-        expect(tags.body.error).toBe(FOLDER_ERROR_MESSAGES.TOO_MANY_AUTO_TAGS);
+        expect(tags.body.error).toBe(
+          "`autoTags` must be an array of at most 10 tags"
+        );
         yield* putFolders(MAX_FOLDER_RULES - 1, {
           hasRules: true,
           autoTags: ["x"],
@@ -375,19 +377,21 @@ describe("folder rules", () => {
           name: "Fonts",
           autoTags: ["type"],
         });
-        const calm = { folderId: folder._id, autoTags: ["calm"] };
-        const limited = yield* app("folders:updateFolder", calm);
+        const calm = {
+          params: { folderId: folder.id },
+          body: { autoTags: ["calm"] },
+        };
+        const limited = yield* app("updateFolder", calm);
         expect(limited.status).toBe(409);
         expect(limited.body.code).toBe("RULE_LIMIT");
-        expect(folderRow(folder._id)?.hasRules).toBeUndefined();
-        yield* app("folders:updateFolder", {
-          folderId: fonts._id,
-          autoTags: [],
-          autoFileQuery: null,
+        expect(folderRow(folder.id)?.hasRules).toBeUndefined();
+        yield* app("updateFolder", {
+          params: { folderId: fonts.id },
+          body: { autoTags: [], autoFileQuery: null },
         });
-        expect(folderRow(fonts._id)?.hasRules).toBeUndefined();
-        expect(folderRow(fonts._id)?.autoTags).toBeUndefined();
-        expect((yield* app("folders:updateFolder", calm)).body.rules).toEqual({
+        expect(folderRow(fonts.id)?.hasRules).toBeUndefined();
+        expect(folderRow(fonts.id)?.autoTags).toBeUndefined();
+        expect((yield* app("updateFolder", calm)).body.rules).toEqual({
           autoTags: ["calm"],
           autoFile: null,
         });
@@ -404,19 +408,19 @@ describe("folder auto-tags with a #", () => {
           name: "Reads",
           autoTags: ["#Later"],
         });
-        expect(folderRow(created._id)?.autoTags).toEqual(["Later"]);
+        expect(folderRow(created.id)?.autoTags).toEqual(["Later"]);
         const [saved] = yield* putFolders(1, {
           hasRules: true,
           autoTags: ["#reading"],
         });
-        yield* app("folders:updateFolder", {
-          folderId: saved,
-          autoTags: ["#reading", "#web"],
+        yield* app("updateFolder", {
+          params: { folderId: saved },
+          body: { autoTags: ["#reading", "#web"] },
         });
         expect(folderRow(saved)?.autoTags).toEqual(["#reading", "web"]);
-        yield* app("folders:updateFolder", {
-          folderId: saved,
-          autoTags: ["#Reading", "web"],
+        yield* app("updateFolder", {
+          params: { folderId: saved },
+          body: { autoTags: ["#Reading", "web"] },
         });
         expect(folderRow(saved)?.autoTags).toEqual(["#Reading", "web"]);
       })
@@ -430,30 +434,30 @@ describe("deleting a folder", () => {
       Effect.gen(function* () {
         const folder = yield* createFolder({ name: "Trip" });
         const [id] = yield* putCards({});
-        yield* app("folders:addCardsToFolder", {
-          folderId: folder._id,
-          cardIds: [id],
+        yield* app("addCardsToFolder", {
+          params: { folderId: folder.id },
+          body: { cardIds: [id] },
         });
-        const deleted = yield* app("folders:deleteFolder", {
-          folderId: folder._id,
+        const deleted = yield* app("deleteFolder", {
+          params: { folderId: folder.id },
         });
-        expect(deleted.body).toBe(folder._id);
+        expect(deleted.status).toBe(204);
         expect(yield* listed()).toEqual([]);
-        expect(cardOf(id)?.folderIds).toEqual([folder._id]);
+        expect(cardOf(id)?.folderIds).toEqual([folder.id]);
         expect(queuedTasks(world)).toMatchObject([
-          { name: "folders.deleteFolderBatch", args: { folderId: folder._id } },
+          { name: "folders.deleteFolderBatch", args: { folderId: folder.id } },
         ]);
-        const restored = yield* app("folders:restoreFolder", {
-          folderId: folder._id,
+        const restored = yield* app("restoreFolder", {
+          params: { folderId: folder.id },
         });
         expect(restored.body).toMatchObject({
           name: "Trip",
-          activeCardCount: 1,
+          cardCount: 1,
         });
         expect(yield* listed()).toEqual(["Trip"]);
         yield* runTasks(world, Date.now() + FOLDER_DELETE_UNDO_MS + 1000);
-        expect(folderRow(folder._id)).toBeDefined();
-        expect(cardOf(id)?.folderIds).toEqual([folder._id]);
+        expect(folderRow(folder.id)).toBeDefined();
+        expect(cardOf(id)?.folderIds).toEqual([folder.id]);
       })
   );
 
@@ -463,18 +467,18 @@ describe("deleting a folder", () => {
       Effect.gen(function* () {
         const folder = yield* createFolder({ name: "Big", autoTags: ["big"] });
         const ids = yield* putCards(...Array.from({ length: 55 }, () => ({})));
-        const added = yield* app("folders:addCardsToFolder", {
-          folderId: folder._id,
-          cardIds: ids,
+        const added = yield* app("addCardsToFolder", {
+          params: { folderId: folder.id },
+          body: { cardIds: ids },
         });
         expect(added.body.updatedIds).toHaveLength(55);
         expect(documents(world, vault.folderRuleApplications)).toHaveLength(55);
         const deletedAt = Date.now();
-        yield* app("folders:deleteFolder", { folderId: folder._id });
+        yield* app("deleteFolder", { params: { folderId: folder.id } });
         yield* runTasks(world, deletedAt + FOLDER_DELETE_UNDO_MS - 1000);
-        expect(folderRow(folder._id)).toBeDefined();
+        expect(folderRow(folder.id)).toBeDefined();
         yield* runTasks(world, Date.now() + FOLDER_DELETE_UNDO_MS + 1000);
-        expect(folderRow(folder._id)).toBeUndefined();
+        expect(folderRow(folder.id)).toBeUndefined();
         for (const id of ids) {
           expect(cardOf(id)?.folderIds).toBeUndefined();
         }
@@ -488,16 +492,16 @@ describe("deleting a folder", () => {
     Effect.gen(function* () {
       const folder = yield* createFolder({ name: "Trip" });
       const start = Date.now();
-      yield* app("folders:deleteFolder", { folderId: folder._id });
+      yield* app("deleteFolder", { params: { folderId: folder.id } });
       yield* createFolder({ name: "trip" });
-      const taken = yield* app("folders:restoreFolder", {
-        folderId: folder._id,
+      const taken = yield* app("restoreFolder", {
+        params: { folderId: folder.id },
       });
       expect(taken.status).toBe(409);
       expect(taken.body.error).toBe(FOLDER_ERROR_MESSAGES.DUPLICATE_NAME);
       setSystemTime(new Date(start + FOLDER_DELETE_UNDO_MS + 1000));
-      const late = yield* app("folders:restoreFolder", {
-        folderId: folder._id,
+      const late = yield* app("restoreFolder", {
+        params: { folderId: folder.id },
       });
       expect(late.status).toBe(409);
       expect(late.body.error).toBe("This folder can no longer be restored");
@@ -508,14 +512,14 @@ describe("deleting a folder", () => {
     Effect.gen(function* () {
       const folder = yield* createFolder({ name: "Trip" });
       const first = Date.now();
-      yield* app("folders:deleteFolder", { folderId: folder._id });
-      yield* app("folders:restoreFolder", { folderId: folder._id });
+      yield* app("deleteFolder", { params: { folderId: folder.id } });
+      yield* app("restoreFolder", { params: { folderId: folder.id } });
       setSystemTime(new Date(first + 5000));
-      yield* app("folders:deleteFolder", { folderId: folder._id });
+      yield* app("deleteFolder", { params: { folderId: folder.id } });
       yield* runTasks(world, first + FOLDER_DELETE_UNDO_MS + 1000);
-      expect(folderRow(folder._id)?.deletingAt).toBe(first + 5000);
+      expect(folderRow(folder.id)?.deletingAt).toBe(first + 5000);
       yield* runTasks(world, first + 5000 + FOLDER_DELETE_UNDO_MS + 1000);
-      expect(folderRow(folder._id)).toBeUndefined();
+      expect(folderRow(folder.id)).toBeUndefined();
     })
   );
 });

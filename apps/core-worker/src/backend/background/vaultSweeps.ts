@@ -15,6 +15,7 @@ import {
   cardStorageObjectKeys,
   permanentDeleteCard,
 } from "../cards/deleteCard";
+import { dropExpiredKeys } from "../cards/v1/idempotency";
 import type { ReadError } from "../reads/appApi";
 import { expiredUploadSessionsCleanup } from "../uploads/multipart";
 import {
@@ -324,6 +325,8 @@ export const VAULT_SWEEPS: Record<string, VaultSweep> = {
         return (yield* sweepFinishedLinkPastes(ctx)).more;
       })
     ),
+  cleanupIdempotencyKeys: (bg) =>
+    bg.writing((ctx) => dropExpiredKeys(ctx.vault, ctx.now)),
   cleanupInboundEmailReceipts: (bg) =>
     pages(
       bg,

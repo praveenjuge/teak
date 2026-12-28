@@ -18,7 +18,7 @@ export interface FolderMembershipResult {
   updatedIds: string[];
 }
 
-export const applyFolderMembershipToCards = Effect.fnUntraced(function* (
+const applyFolderMembershipToCards = Effect.fnUntraced(function* (
   ctx: WriteContext,
   args: {
     action: FolderMembershipAction;

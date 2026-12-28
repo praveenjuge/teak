@@ -136,7 +136,7 @@ public final class CardPager {
         task?.cancel()
         task = Task { [weak self, backend, reader] in
             do {
-                for try await listing in backend.subscribe(to: .cards(reader.query), { try await reader.read() }) {
+                for try await listing in backend.subscribe(to: .cards(reader.query), { _ in try await reader.read() }) {
                     guard let self, generation == self.generation else { return }
                     self.isChecking = false
                     self.show(listing)

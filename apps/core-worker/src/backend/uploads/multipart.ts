@@ -9,7 +9,6 @@ import {
 } from "@teak/shared/files/storage";
 import { Effect, Schema } from "effect";
 import { randomUuid } from "../../services/crypto";
-import { type AccountWrites, accountWrite } from "../account/context";
 import type { BackgroundContext } from "../background/context";
 import {
   type CoreEnv,
@@ -22,12 +21,12 @@ import { DocumentId } from "../reads/appApi";
 import { decodeInput } from "../reads/v1/appBacked";
 import { v1Json } from "../reads/v1/envelope";
 import { fileUploadSessions } from "../vault/schema";
-import { type AppWrites, appWrite } from "../writes/appWrite";
+import { appWrite } from "../writes/appWrite";
 import { refuse, type WriteContext } from "../writes/context";
 import { validateUploadRequest } from "./fileChecks";
 import { finishPendingUpload } from "./finishUpload";
 import { ensureCardQuotaAvailable, pendingUploadRegistered } from "./mint";
-import { madeCardFields, ownerBackground, v1Background } from "./owner";
+import { madeCardFields, v1Background } from "./owner";
 import {
   deleteExpiredPendingCards,
   findSavedUpload,
@@ -344,35 +343,15 @@ const completeMultipartUpload = Effect.fn("uploads.completeMultipart")(
   }
 );
 
-export const MULTIPART_APP_WRITES: AppWrites = {
-  "fileUploads:recordMultipartPart": appWrite(
-    Schema.Struct({
-      sessionId: DocumentId,
-      partNumber: Schema.Finite,
-      etag: Schema.String,
-      size: Schema.Finite,
-    }),
-    recordMultipartPart
-  ),
-};
-
-export const MULTIPART_ACCOUNT_WRITES: AccountWrites = {
-  "fileUploads:prepareMultipartUpload": accountWrite(
-    prepareArgs,
-    Effect.fnUntraced(function* (ctx, args) {
-      return yield* prepareMultipartUpload(yield* ownerBackground(ctx), args);
-    })
-  ),
-  "fileUploads:completeMultipartUpload": accountWrite(
-    Schema.Struct({ sessionId: DocumentId }),
-    Effect.fnUntraced(function* (ctx, { sessionId }) {
-      return yield* completeMultipartUpload(
-        yield* ownerBackground(ctx),
-        sessionId
-      );
-    })
-  ),
-};
+export const recordMultipartPartWrite = appWrite(
+  Schema.Struct({
+    sessionId: DocumentId,
+    partNumber: Schema.Finite,
+    etag: Schema.String,
+    size: Schema.Finite,
+  }),
+  recordMultipartPart
+);
 
 /** The Teak app's own background; these calls take only a signed-in person. */
 const signedInBackground = (call: V1WriteCall) =>

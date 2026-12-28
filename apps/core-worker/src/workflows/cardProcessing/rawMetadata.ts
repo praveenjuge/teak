@@ -1,8 +1,3 @@
-import {
-  fromWireJson,
-  toWireJson,
-  type Value,
-} from "@teak/api/appApi/wireValue";
 import { filesCardKeyPrefix } from "@teak/shared/files/storage";
 import {
   archivedRawSummary,
@@ -83,18 +78,23 @@ interface ArchivablePart {
   rawStorageKey?: string;
 }
 
-/**
- * The archivable JSON of `raw` as the backend would store it: the RPC drops
- * undefined fields (a selector result without attributes), so the digest
- * matches the one the backend's own archive would compute.
- */
-const storedRawJson = (raw: unknown): string | null => {
-  if (raw === undefined) {
-    return null;
+/** `value` as JSON keeps it: fields set to undefined left out. */
+const withoutUndefined = (value: unknown): unknown => {
+  if (Array.isArray(value)) {
+    return value.map(withoutUndefined);
   }
-  return Result.try(() =>
-    serializeArchivableRaw(fromWireJson(toWireJson(raw as Value)))
-  ).pipe(Result.getOrElse(() => null));
+  if (
+    value === null ||
+    typeof value !== "object" ||
+    Object.getPrototypeOf(value) !== Object.prototype
+  ) {
+    return value;
+  }
+  return Object.fromEntries(
+    Object.entries(value)
+      .filter(([, field]) => field !== undefined)
+      .map(([key, field]) => [key, withoutUndefined(field)])
+  );
 };
 
 /**
@@ -112,7 +112,7 @@ export const archiveRawMetadata = <T extends ArchivablePart>(
   kind: RawMetadataKind,
   part: T
 ): Effect.Effect<T, StepCallFailed | StepNonRetryable> => {
-  const json = storedRawJson(part.raw);
+  const json = serializeArchivableRaw(withoutUndefined(part.raw));
   if (json === null) {
     return Effect.succeed(part);
   }

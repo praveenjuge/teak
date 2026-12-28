@@ -86,12 +86,8 @@ const asThrown = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
     )
   );
 
-const operationOf = (call: ReadCall | WriteCall): string => {
-  if (call.kind === "v1") {
-    return call.operationId;
-  }
-  return call.kind === "app" ? call.name : call.kind;
-};
+const operationOf = (call: ReadCall | WriteCall): string =>
+  call.kind === "v1" ? call.operationId : call.kind;
 
 export class UserVault extends DurableObject<Env> {
   private readonly runtime: ManagedRuntime.ManagedRuntime<VaultServices, never>;

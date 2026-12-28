@@ -10,6 +10,7 @@ import { causeMessage } from "../background/causeMessage";
 import { deletePolarCustomer } from "../billing/polarApi";
 import { cardStorageObjectKeys } from "../cards/deleteCard";
 import { clearRevisitDecks } from "../cards/revisitDecks";
+import { forgetKeys } from "../cards/v1/idempotency";
 import { DOCUMENT_TABLES } from "../documents/tables";
 import { listKeysByStatus, revokeKey } from "../global/apiKeys";
 import type { GlobalDb } from "../reads/context";
@@ -26,12 +27,7 @@ import { appError, refuse, type WriteContext } from "../writes/context";
 import { insertDispatch, queueObjectDeletion } from "../writes/outbox";
 import { type VaultWork, vaultWrite, type WriteStores } from "../writes/run";
 import { newDocumentId } from "../writes/store";
-import {
-  type AccountContext,
-  type AccountEnv,
-  type AccountWrites,
-  accountWrite,
-} from "./context";
+import { type AccountContext, type AccountEnv, accountWrite } from "./context";
 import { DELETING_KEY, markVaultDeleting } from "./facts";
 
 // Account deletion. The deletion lives with the account: it marks the owner so
@@ -153,28 +149,26 @@ const alreadyDeleting = Effect.fnUntraced(function* (ctx: AccountContext) {
   return Boolean(state && state.workosUserId === session.workosUserId);
 });
 
-export const DELETION_WRITES: AccountWrites = {
-  "accountDeletion:deleteMyAccount": accountWrite(
-    Schema.Struct({}),
-    Effect.fn("accountDeletion.request")(function* (ctx) {
-      const { session, teakUserId } = ctx;
-      if (!(session && teakUserId)) {
-        if (yield* alreadyDeleting(ctx)) {
-          return null;
-        }
-        return yield* Effect.fail(
-          refuse("UNAUTHENTICATED", "User must be authenticated")
-        );
+export const deleteMyAccount = accountWrite(
+  Schema.Struct({}),
+  Effect.fn("accountDeletion.request")(function* (ctx) {
+    const { session, teakUserId } = ctx;
+    if (!(session && teakUserId)) {
+      if (yield* alreadyDeleting(ctx)) {
+        return null;
       }
-      const rows = yield* ownerRows(ctx.global, "teakUserId", teakUserId);
-      const [owner] = rows;
-      if (rows.length !== 1 || !owner || owner.deletedAt !== null) {
-        return yield* Effect.fail(appError("Account binding unavailable"));
-      }
-      return yield* initiate(ctx, owner);
-    })
-  ),
-};
+      return yield* Effect.fail(
+        refuse("UNAUTHENTICATED", "User must be authenticated")
+      );
+    }
+    const rows = yield* ownerRows(ctx.global, "teakUserId", teakUserId);
+    const [owner] = rows;
+    if (rows.length !== 1 || !owner || owner.deletedAt !== null) {
+      return yield* Effect.fail(appError("Account binding unavailable"));
+    }
+    return yield* initiate(ctx, owner);
+  })
+);
 
 export interface DeletionDeps {
   env: AccountEnv;
@@ -352,6 +346,7 @@ const accountData = Effect.fn("accountDeletion.accountData")(function* (
       yield* claimVaultSetup(ctx.vault);
       yield* clearLocale(ctx.vault);
       yield* clearRevisitDecks(ctx.vault);
+      yield* forgetKeys(ctx.vault);
     })
   );
   const { global, teakUserId } = deps;

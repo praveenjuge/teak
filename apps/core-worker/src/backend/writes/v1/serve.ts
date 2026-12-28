@@ -20,6 +20,7 @@ import {
 import { TRANSFER_V1_WRITES } from "../../jobs/v1Writes";
 import { appOutcome, ReadError, type ReadResponse } from "../../reads/appApi";
 import {
+  ERROR_STATUS,
   gatewayHeaders,
   respond,
   type V1Answer,
@@ -32,28 +33,9 @@ import {
 } from "../../uploads/registry";
 
 // How a `/v1` write is answered: a handler's own refusal with its status,
-// an app error (`appError`) by `V1_ERROR_STATUS` (RATE_LIMITED with
+// an app error (`appError`) by `ERROR_STATUS` (RATE_LIMITED with
 // Retry-After), and anything else as the API's JSON 500 with the
 // operation's failure message.
-
-/** `V1_ERROR_STATUS`: the codes the public API answers with more than 400. */
-const V1_ERROR_STATUS: Partial<Record<string, number>> = {
-  CONFLICT: 409,
-  FOLDER_LIMIT: 409,
-  HIGHLIGHT_LIMIT: 409,
-  NO_ARTICLE: 409,
-  QUOTE_NOT_FOUND: 422,
-  LIMIT_REACHED: 409,
-  NOT_FOUND: 404,
-  NOT_IN_TRASH: 409,
-  PAGE_SNAPSHOT_TOO_LARGE: 413,
-  RULE_LIMIT: 409,
-  SMART_FOLDER: 409,
-  TAG_EXISTS: 409,
-  TAG_OPERATION_RUNNING: 409,
-  UNAUTHENTICATED: 401,
-  BILLING_DISABLED: 409,
-};
 
 const rateLimitHeaders = (now: number, retryAt?: number, limit?: number) => {
   if (!(typeof retryAt === "number" && Number.isFinite(retryAt))) {
@@ -108,7 +90,7 @@ const failure = (
       });
     }
     return respond({
-      status: V1_ERROR_STATUS[code] ?? 400,
+      status: ERROR_STATUS.get(code) ?? 400,
       body: { code, error: message },
     });
   }

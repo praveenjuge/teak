@@ -528,9 +528,16 @@ export const storeUploadedFile = Effect.fn("uploads.storeFile")(function* (
   } satisfies UploadedCardArgs;
 });
 
+/** Runs in the transaction that makes a file's card. */
+export type OnCardMade = (
+  ctx: WriteContext,
+  cardId: string
+) => Effect.Effect<void>;
+
 const makeUploadedCard = Effect.fn("uploads.makeCard")(function* (
   bg: BackgroundContext,
-  args: FinalizeArgs
+  args: FinalizeArgs,
+  onMade?: OnCardMade
 ) {
   const stored = yield* storeUploadedFile(bg, args);
   const result = yield* bg
@@ -551,6 +558,9 @@ const makeUploadedCard = Effect.fn("uploads.makeCard")(function* (
         });
         if (pending) {
           yield* markUploadCardMade(ctx, pending, cardId);
+        }
+        if (onMade) {
+          yield* onMade(ctx, cardId);
         }
         // Clearing up must not cost the card, so it is undone on its own.
         yield* ctx
@@ -585,7 +595,8 @@ const cardMadeFrom = (bg: BackgroundContext, sourceKey: string) =>
  */
 export const finalizeUpload = Effect.fn("uploads.finalize")(function* (
   bg: BackgroundContext,
-  args: FinalizeArgs
+  args: FinalizeArgs,
+  onMade?: OnCardMade
 ) {
   const made = yield* cardMadeFrom(bg, args.fileKey);
   if (made) {
@@ -603,7 +614,7 @@ export const finalizeUpload = Effect.fn("uploads.finalize")(function* (
       .pipe(Effect.ignoreCause);
     return { success: true as const, cardId: made };
   }
-  const cardId = yield* makeUploadedCard(bg, args).pipe(
+  const cardId = yield* makeUploadedCard(bg, args, onMade).pipe(
     // Another call may have made the card and cleared the file meanwhile.
     Effect.catchCause((cause) =>
       cardMadeFrom(bg, args.fileKey).pipe(

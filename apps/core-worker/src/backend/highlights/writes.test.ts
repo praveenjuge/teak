@@ -14,7 +14,7 @@ import {
   TEAK_USER,
   userDoc,
 } from "../test/vaultScenario";
-import { documents, writeApp, writeV1 } from "../test/writeCalls";
+import { asUser, documents, writeV1 } from "../test/writeCalls";
 import * as vault from "../vault/schema";
 import { vaultWrite } from "../writes/run";
 
@@ -91,15 +91,17 @@ const create = (
   quote: string,
   extra: { nth?: number; note?: string; articleKey?: string } = {}
 ) =>
-  writeApp(world, "highlight/highlights:create", {
-    cardId,
-    articleKey: extra.articleKey ?? TEXT_KEY,
-    ...span(quote, extra.nth),
-    ...(extra.note === undefined ? {} : { note: extra.note }),
+  asUser(world, "createHighlight", {
+    params: { cardId },
+    body: {
+      articleKey: extra.articleKey ?? TEXT_KEY,
+      ...span(quote, extra.nth),
+      ...(extra.note === undefined ? {} : { note: extra.note }),
+    },
   });
 
 const updateNote = (highlightId: string, note: string | null) =>
-  writeApp(world, "highlight/highlights:updateNote", { highlightId, note });
+  asUser(world, "updateHighlight", { params: { highlightId }, body: { note } });
 
 const card = (id: string) =>
   documents(world, vault.cards).find((row) => row._id === id);
@@ -123,20 +125,18 @@ describe("making highlights", () => {
         const id = yield* Effect.flatMap(insert({}), (id) =>
           Effect.promise(() =>
             Effect.runPromise(create(id, "Mulch keeps")).then(
-              (answer) => answer.body.highlight.cardId
+              (answer) => answer.body.cardId
             )
           )
         );
         const again = yield* create(id, "Mulch keeps");
-        expect(again.body).toMatchObject({ created: false, merged: false });
+        expect(again).toMatchObject({ status: 200, body: { merged: false } });
         expect(rows()).toHaveLength(1);
         expect(
-          (yield* create(id, "Mulch keeps", { note: "  first  " })).body
-            .highlight.note
+          (yield* create(id, "Mulch keeps", { note: "  first  " })).body.note
         ).toBe("first");
         expect(
-          (yield* create(id, "Mulch keeps", { note: "second" })).body.highlight
-            .note
+          (yield* create(id, "Mulch keeps", { note: "second" })).body.note
         ).toBe("first");
         expect(events("highlight_note_saved")).toEqual([
           { surface: "backend", cleared: false, source: "reader" },
@@ -153,10 +153,10 @@ describe("making highlights", () => {
         yield* create(id, "Plant marigolds around", { note: "oldest" });
         yield* create(id, "the tomatoes. Water", { note: "newer" });
         const merged = yield* create(id, "around the tomatoes");
-        expect(merged.body).toMatchObject({
-          created: false,
-          merged: true,
-          highlight: {
+        expect(merged).toMatchObject({
+          status: 200,
+          body: {
+            merged: true,
             quote: "Plant marigolds around the tomatoes. Water",
             start: span("Plant marigolds").start,
             end: span("tomatoes. Water").end,
@@ -198,12 +198,9 @@ describe("making highlights", () => {
           },
         });
         expect(
-          yield* writeApp(world, "highlight/highlights:create", {
-            cardId: id,
-            articleKey: TEXT_KEY,
-            quote: "Mulch",
-            start: 0,
-            end: 3,
+          yield* asUser(world, "createHighlight", {
+            params: { cardId: id },
+            body: { articleKey: TEXT_KEY, quote: "Mulch", start: 0, end: 3 },
           })
         ).toMatchObject({
           status: 400,
@@ -257,13 +254,13 @@ describe("making highlights", () => {
           body: {
             code: "HIGHLIGHT_LIMIT",
             error: "This card has 200 highlights, the most it can hold",
-            data: { limit: 200 },
           },
         });
         const merged = yield* create(id, "marigolds around");
         expect(merged.body).toMatchObject({
           merged: true,
-          highlight: { _id: anchored._id, quote: "Plant marigolds around" },
+          id: anchored._id,
+          quote: "Plant marigolds around",
         });
         expect(rows()).toHaveLength(200);
         expect(card(id)?.highlightCount).toBe(200);
@@ -303,19 +300,19 @@ describe("notes and removal", () => {
   it.live("removing the last highlight clears the card's flag and count", () =>
     Effect.gen(function* () {
       const id = yield* insert({});
-      const first = (yield* create(id, "Mulch keeps")).body.highlight;
-      const second = (yield* create(id, "Plant marigolds")).body.highlight;
-      yield* writeApp(world, "highlight/highlights:remove", {
-        highlightId: first._id,
+      const first = (yield* create(id, "Mulch keeps")).body;
+      const second = (yield* create(id, "Plant marigolds")).body;
+      yield* asUser(world, "deleteHighlight", {
+        params: { highlightId: first.id },
       });
       expect(card(id)).toMatchObject({
         hasHighlights: true,
         highlightCount: 1,
       });
-      const removed = yield* writeApp(world, "highlight/highlights:remove", {
-        highlightId: second._id,
+      const removed = yield* asUser(world, "deleteHighlight", {
+        params: { highlightId: second.id },
       });
-      expect(removed).toMatchObject({ status: 200, body: second });
+      expect(removed).toMatchObject({ status: 204, body: null });
       expect(rows()).toEqual([]);
       expect(card(id)?.hasHighlights).toBeUndefined();
       expect(card(id)?.highlightCount).toBeUndefined();
@@ -334,8 +331,7 @@ describe("notes and removal", () => {
         setSystemTime(new Date(start));
         yield* Effect.gen(function* () {
           const id = yield* insert({});
-          const highlightId = (yield* create(id, "Mulch keeps")).body.highlight
-            ._id;
+          const highlightId = (yield* create(id, "Mulch keeps")).body.id;
           for (let index = 1; index < 120; index += 1) {
             expect(
               (yield* updateNote(highlightId, `note ${index}`)).status
@@ -347,7 +343,6 @@ describe("notes and removal", () => {
             body: {
               code: "RATE_LIMITED",
               error: "Too many changes. Try again in a moment.",
-              data: { limit: 120 },
             },
           });
           expect(refused.headers.get("Retry-After")).toBe("1");
@@ -366,43 +361,34 @@ describe("notes and removal", () => {
       })
   );
 
-  it.live(
-    "signed out is UNAUTHENTICATED; a missing highlight is NOT_FOUND",
-    () =>
-      Effect.gen(function* () {
-        const id = yield* insert({});
-        yield* world.put("highlights", [
-          doc("highlights", {
-            cardId: id,
-            quote: "mine",
-            unanchored: true,
-            source: "reader",
-            createdAt: 1,
-            updatedAt: 1,
-          }),
-        ]);
-        const existing = rows()[0]?._id as string;
-        expect(
-          yield* writeApp(
-            world,
-            "highlight/highlights:remove",
-            { highlightId: existing },
-            { teakUserId: null }
-          )
-        ).toMatchObject({ status: 401, body: { code: "UNAUTHENTICATED" } });
-        for (const highlightId of ["not-an-id"]) {
-          expect(yield* updateNote(highlightId, "mine")).toMatchObject({
-            status: 404,
-            body: { code: "NOT_FOUND", error: "Highlight not found" },
-          });
-        }
-        expect(
-          yield* writeApp(world, "highlight/highlights:updateNote", {
-            highlightId: existing,
-          })
-        ).toMatchObject({ status: 400, body: { code: "INVALID_INPUT" } });
-        expect(rows()).toHaveLength(1);
-      })
+  it.live("a missing highlight is NOT_FOUND, and an edit needs its note", () =>
+    Effect.gen(function* () {
+      const id = yield* insert({});
+      yield* world.put("highlights", [
+        doc("highlights", {
+          cardId: id,
+          quote: "mine",
+          unanchored: true,
+          source: "reader",
+          createdAt: 1,
+          updatedAt: 1,
+        }),
+      ]);
+      const existing = rows()[0]?._id as string;
+      for (const highlightId of ["not-an-id"]) {
+        expect(yield* updateNote(highlightId, "mine")).toMatchObject({
+          status: 404,
+          body: { code: "NOT_FOUND", error: "Highlight not found" },
+        });
+      }
+      expect(
+        yield* asUser(world, "updateHighlight", {
+          params: { highlightId: existing },
+          body: {},
+        })
+      ).toMatchObject({ status: 400, body: { code: "INVALID_INPUT" } });
+      expect(rows()).toHaveLength(1);
+    })
   );
 });
 
@@ -534,20 +520,19 @@ describe("searching highlights", () => {
         });
         expect(yield* search("mulch")).toEqual([]);
 
-        const highlight = (yield* create(id, "Mulch keeps the soil cool")).body
-          .highlight;
+        const highlight = (yield* create(id, "Mulch keeps the soil cool")).body;
         yield* create(other, "Plant marigolds");
         const byQuote = yield* search("MÚLCH");
         expect(byQuote.map((card) => card.id)).toEqual([id]);
         expect(byQuote[0]?.highlightMatch).toEqual({
           field: "quote",
-          highlightId: highlight._id,
+          highlightId: highlight.id,
           matchEnd: 5,
           matchStart: 0,
           text: "Mulch keeps the soil cool",
         });
 
-        yield* updateNote(highlight._id, "Try compost before summer");
+        yield* updateNote(highlight.id, "Try compost before summer");
         const byNote = yield* search("compost");
         expect(byNote.map((card) => card.id)).toEqual([id]);
         expect(byNote[0]?.highlightMatch).toMatchObject({
@@ -560,10 +545,10 @@ describe("searching highlights", () => {
           "highlightMatch"
         );
 
-        yield* updateNote(highlight._id, null);
+        yield* updateNote(highlight.id, null);
         expect(yield* search("compost")).toEqual([]);
-        yield* writeApp(world, "highlight/highlights:remove", {
-          highlightId: highlight._id,
+        yield* asUser(world, "deleteHighlight", {
+          params: { highlightId: highlight.id },
         });
         expect(yield* search("mulch")).toEqual([]);
         expect((yield* search("marigolds")).map((card) => card.id)).toEqual([

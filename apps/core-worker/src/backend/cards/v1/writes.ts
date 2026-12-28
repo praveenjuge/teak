@@ -50,7 +50,7 @@ import {
   serializeCard,
   serializeListCard,
 } from "./cardSerialize";
-import { idempotently } from "./idempotency";
+import { idempotently, type KeepKey } from "./idempotency";
 import {
   explainCardTypeMismatch,
   explainInvalidTags,
@@ -173,6 +173,9 @@ const acceptPageSnapshots = Effect.fn("v1.acceptPageSnapshots")(function* (
   return accepted;
 });
 
+type CreateCardOutcome = Effect.Success<ReturnType<typeof createCardForUser>>;
+type BulkCardsOutcome = Effect.Success<ReturnType<typeof executeBulkCards>>;
+
 const normalizeTags = (tags?: string[]) => {
   if (!Array.isArray(tags)) {
     return;
@@ -198,27 +201,28 @@ const createCard: V1Write = Effect.fn("v1.createCard")(function* (call) {
   const idempotency = {
     idempotencyKey: call.idempotencyKey,
     operation: "createCard" as const,
+    prepare: call.prepare,
     requestBody: payload,
-    userId: call.prepare.teakUserId,
+    stores: call.stores,
   };
   if (payload.fileKey !== undefined) {
     const upload = payload;
-    return yield* idempotently(call.prepare.global, idempotency, (committed) =>
-      Effect.gen(function* () {
-        const cardId = yield* createUploadedCardForV1(call, upload);
-        committed();
-        return {
+    return yield* idempotently(
+      idempotency,
+      (keep) => createUploadedCardForV1(call, upload, keep),
+      (cardId: string) =>
+        Effect.succeed({
           appUrl: cardAppUrl(appBaseUrl(call.read.env, call.url), cardId),
           cardId,
           status: "created" as const,
-        };
-      })
+        })
     );
   }
   const accepted = yield* acceptPageSnapshots(call, [payload.pageSnapshotKey]);
-  return yield* idempotently(call.prepare.global, idempotency, (committed) =>
-    Effect.gen(function* () {
-      const outcome = yield* write(
+  return yield* idempotently(
+    idempotency,
+    (keep: KeepKey<CreateCardOutcome>) =>
+      write(
         call,
         Effect.fnUntraced(function* (ctx) {
           const submittedContent = payload.content;
@@ -255,7 +259,7 @@ const createCard: V1Write = Effect.fn("v1.createCard")(function* (call) {
           if (createError) {
             return yield* Effect.fail(refuse("INVALID_INPUT", createError));
           }
-          return yield* createCardForUser(
+          const outcome = yield* createCardForUser(
             ctx,
             {
               content,
@@ -277,9 +281,11 @@ const createCard: V1Write = Effect.fn("v1.createCard")(function* (call) {
               trashedDuplicate: payload.trashedDuplicate,
             }
           );
+          yield* keep(ctx, outcome);
+          return outcome;
         })
-      );
-      committed();
+      ),
+    Effect.fnUntraced(function* (outcome) {
       const appUrl = cardAppUrl(
         appBaseUrl(call.read.env, call.url),
         outcome.cardId
@@ -333,26 +339,28 @@ const bulkCards: V1Write = Effect.fn("v1.bulkCards")(function* (call) {
         )
       : new Set<string>();
   return yield* idempotently(
-    call.prepare.global,
     {
       idempotencyKey: call.idempotencyKey,
       operation: "bulkCards",
+      prepare: call.prepare,
       requestBody: { items, operation },
-      userId: call.prepare.teakUserId,
+      stores: call.stores,
     },
-    (committed) =>
-      Effect.gen(function* () {
-        const result = yield* write(call, (ctx) =>
-          executeBulkCards(ctx, {
+    (keep: KeepKey<BulkCardsOutcome>) =>
+      write(
+        call,
+        Effect.fnUntraced(function* (ctx) {
+          const result = yield* executeBulkCards(ctx, {
             acceptedSnapshots: accepted,
             cardSource: call.cardSource,
             items: [...items],
             operation,
-          })
-        );
-        committed();
-        return result;
-      })
+          });
+          yield* keep(ctx, result);
+          return result;
+        })
+      ),
+    Effect.succeed
   );
 });
 

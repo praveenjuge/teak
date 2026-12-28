@@ -5,7 +5,6 @@ import { validateKey } from "../global/apiKeys";
 import * as globalSchema from "../global/schema";
 import { USER_ID } from "../test/authKit";
 import { fakeBucket } from "../test/bucket";
-import { callApp } from "../test/readCalls";
 import { selectRows, testGlobal, updateRows } from "../test/storage";
 import {
   doc,
@@ -14,7 +13,7 @@ import {
   TEAK_USER,
   userDoc,
 } from "../test/vaultScenario";
-import { documents, writeApp } from "../test/writeCalls";
+import { asUser, documents } from "../test/writeCalls";
 import { backupKey } from "../vault/backup";
 import * as vault from "../vault/schema";
 import { eq } from "../vault/sqlExpr";
@@ -109,24 +108,23 @@ describe("API keys", () => {
     "mint a key whose hash D1 checks, list it masked, and revoke it",
     () =>
       Effect.gen(function* () {
-        const created = yield* writeApp(world, "apiKeys:createUserApiKey", {
-          name: "  Laptop \n script ",
+        const created = yield* asUser(world, "createApiKey", {
+          body: { name: "  Laptop \n script " },
         });
-        expect(created.status).toBe(200);
+        expect(created.status).toBe(201);
         const { key, id, keyPrefix } = created.body;
         expect(key).toMatch(/^teakapi_secret_live_[0-9a-f]{8}_[0-9a-f]{64}$/);
         expect(created.body).toMatchObject({
           name: "Laptop script",
           access: "full_access",
-          source: "component",
           status: "active",
         });
         const validated = yield* validateKey(global(), key, Date.now());
         expect(validated).toMatchObject({ keyId: id, ownerId: TEAK_USER });
 
-        const listed = yield* callApp(world, "apiKeys:listUserApiKeys");
+        const listed = yield* asUser(world, "listApiKeys");
         expect(listed.status).toBe(200);
-        expect(listed.body).toEqual([
+        expect(listed.body.items).toEqual([
           expect.objectContaining({
             id,
             keyPrefix,
@@ -136,23 +134,21 @@ describe("API keys", () => {
         ]);
 
         expect(
-          (yield* writeApp(world, "apiKeys:revokeUserApiKey", { keyId: id }))
+          (yield* asUser(world, "revokeApiKey", { params: { keyId: id } }))
             .status
-        ).toBe(200);
+        ).toBe(204);
         expect(yield* validateKey(global(), key, Date.now())).toBe(false);
-        expect((yield* callApp(world, "apiKeys:listUserApiKeys")).body).toEqual(
-          []
-        );
+        expect((yield* asUser(world, "listApiKeys")).body.items).toEqual([]);
       })
   );
 
   it.live("regenerating keeps the name and retires the old key", () =>
     Effect.gen(function* () {
-      const first = yield* writeApp(world, "apiKeys:createUserApiKey", {
-        name: "CI",
+      const first = yield* asUser(world, "createApiKey", {
+        body: { name: "CI" },
       });
-      const rotated = yield* writeApp(world, "apiKeys:rotateUserApiKey", {
-        keyId: first.body.id,
+      const rotated = yield* asUser(world, "rotateApiKey", {
+        params: { keyId: first.body.id },
       });
       expect(rotated.status).toBe(200);
       expect(rotated.body.name).toBe("CI");
@@ -163,8 +159,8 @@ describe("API keys", () => {
       expect(
         yield* validateKey(global(), rotated.body.key, Date.now())
       ).toBeTruthy();
-      const missing = yield* writeApp(world, "apiKeys:rotateUserApiKey", {
-        keyId: first.body.id,
+      const missing = yield* asUser(world, "rotateApiKey", {
+        params: { keyId: first.body.id },
       });
       expect(missing.status).toBe(500);
     })
@@ -175,30 +171,15 @@ describe("API keys", () => {
       for (let i = 0; i < 10; i++) {
         yield* vaultRun(world.writeStores.vault.sql`DELETE FROM rate_limits`);
         expect(
-          (yield* writeApp(world, "apiKeys:createUserApiKey", {})).status
-        ).toBe(200);
+          (yield* asUser(world, "createApiKey", { body: {} })).status
+        ).toBe(201);
       }
       yield* vaultRun(world.writeStores.vault.sql`DELETE FROM rate_limits`);
-      const full = yield* writeApp(world, "apiKeys:createUserApiKey", {});
+      const full = yield* asUser(world, "createApiKey", { body: {} });
       expect(full.status).toBe(500);
-      const revoked = yield* writeApp(world, "apiKeys:revokeAllUserApiKeys");
+      const revoked = yield* asUser(world, "revokeAllApiKeys");
       expect(revoked.body).toEqual({ hasMore: false, revokedCount: 10 });
-      expect((yield* callApp(world, "apiKeys:listUserApiKeys")).body).toEqual(
-        []
-      );
-    })
-  );
-
-  it.live("refuse a signed-out caller", () =>
-    Effect.gen(function* () {
-      const answer = yield* writeApp(
-        world,
-        "apiKeys:createUserApiKey",
-        {},
-        { teakUserId: null }
-      );
-      expect(answer.status).toBe(401);
-      expect(answer.body.code).toBe("UNAUTHENTICATED");
+      expect((yield* asUser(world, "listApiKeys")).body.items).toEqual([]);
     })
   );
 });
@@ -212,7 +193,9 @@ describe("Settings", () => {
         { emailVerified: false },
         eq(globalSchema.users.teakUserId, TEAK_USER)
       );
-      const refused = yield* writeApp(world, "inbound/settings:enable");
+      const refused = yield* asUser(world, "setEmailSaving", {
+        body: { enabled: true },
+      });
       expect(refused.body.code).toBe("EMAIL_UNVERIFIED");
     })
   );
@@ -246,15 +229,10 @@ describe("Signed-in devices", () => {
           list_metadata: { after: null },
         })
       );
-      const answer = yield* writeApp(
-        world,
-        "securitySessions:listAuthkitSessions",
-        { paginationOpts: { numItems: 20, cursor: null } },
-        { env: workosEnv }
-      );
+      const answer = yield* asUser(world, "listSessions", { env: workosEnv });
       expect(answer.status).toBe(200);
       expect(answer.body).toEqual({
-        page: [
+        items: [
           {
             id: "session_01CURRENT",
             name: "Safari on macOS",
@@ -264,8 +242,7 @@ describe("Signed-in devices", () => {
             current: false,
           },
         ],
-        isDone: true,
-        continueCursor: "",
+        pageInfo: { hasMore: false, nextCursor: null },
       });
       expect(calls).toEqual([`GET /user_management/users/${USER_ID}/sessions`]);
     })
@@ -284,14 +261,14 @@ describe("Billing", () => {
           "POST /v1/checkouts/": () =>
             json({ url: "https://sandbox.polar.sh/checkout/polar_c_1" }, 201),
         });
-        const first = yield* writeApp(
-          world,
-          "billing:createCheckoutLink",
-          { productId: PRO },
-          { env: polarEnv }
-        );
+        const first = yield* asUser(world, "createCheckout", {
+          body: { productId: PRO },
+          env: polarEnv,
+        });
         expect(first.status).toBe(200);
-        expect(first.body).toBe("https://sandbox.polar.sh/checkout/polar_c_1");
+        expect(first.body).toEqual({
+          url: "https://sandbox.polar.sh/checkout/polar_c_1",
+        });
         const [customer, checkout] = calls;
         expect(calls).toHaveLength(2);
         expect(customer).toMatchObject({
@@ -320,12 +297,10 @@ describe("Billing", () => {
           yield* selectRows(global(), globalSchema.billingCustomers)
         ).toEqual([{ id: "cus_new", userId: TEAK_USER, metadata: null }]);
 
-        yield* writeApp(
-          world,
-          "billing:createCheckoutLink",
-          { productId: PRO },
-          { env: polarEnv }
-        );
+        yield* asUser(world, "createCheckout", {
+          body: { productId: PRO },
+          env: polarEnv,
+        });
         expect(calls.slice(2).map((call) => call.path)).toEqual([
           "/v1/checkouts/",
         ]);
@@ -339,12 +314,10 @@ describe("Billing", () => {
         "POST /v1/checkouts/": () =>
           json({ detail: [{ msg: "bad", type: "value_error" }] }, 422),
       });
-      const refused = yield* writeApp(
-        world,
-        "billing:createCheckoutLink",
-        { productId: PRO },
-        { env: polarEnv }
-      );
+      const refused = yield* asUser(world, "createCheckout", {
+        body: { productId: PRO },
+        env: polarEnv,
+      });
       expect(refused.status).toBe(500);
       expect(JSON.stringify(outbox())).toContain("checkout_failed");
     })
@@ -356,12 +329,10 @@ describe("Billing", () => {
         "POST /v1/customers/": () => json({ id: "cus_new" }, 201),
         "POST /v1/checkouts/": () => json({ id: "chk_1" }, 201),
       });
-      const unread = yield* writeApp(
-        world,
-        "billing:createCheckoutLink",
-        { productId: PRO },
-        { env: polarEnv }
-      );
+      const unread = yield* asUser(world, "createCheckout", {
+        body: { productId: PRO },
+        env: polarEnv,
+      });
       expect(unread.status).toBe(500);
       expect(JSON.stringify(outbox())).toContain("checkout_failed");
     })
@@ -415,14 +386,13 @@ describe("Billing", () => {
               201
             ),
         });
-        const portal = yield* writeApp(
-          world,
-          "billing:createCustomerPortal",
-          {},
-          { env: polarEnv }
-        );
+        const portal = yield* asUser(world, "createBillingPortal", {
+          env: polarEnv,
+        });
         expect(portal.status).toBe(200);
-        expect(portal.body).toBe("https://sandbox.polar.sh/portal/s_1");
+        expect(portal.body).toEqual({
+          url: "https://sandbox.polar.sh/portal/s_1",
+        });
         expect(calls).toEqual([
           {
             method: "POST",
@@ -453,8 +423,8 @@ describe("Account deletion", () => {
 
   it.live("starts: the state, the owner marked, the vault set to run it", () =>
     Effect.gen(function* () {
-      const answer = yield* writeApp(world, "accountDeletion:deleteMyAccount");
-      expect(answer.status).toBe(200);
+      const answer = yield* asUser(world, "deleteMe");
+      expect(answer.status).toBe(204);
       const [state] = yield* selectRows(
         global(),
         globalSchema.accountDeletionStates
@@ -468,9 +438,7 @@ describe("Account deletion", () => {
       const [owner] = yield* selectRows(global(), globalSchema.users);
       expect(owner?.deletionStartedAt).toBe(state?.startedAt ?? -1);
       expect(yield* vaultIsDeleting(world.writeStores.vault)).toBe(true);
-      expect(
-        (yield* writeApp(world, "accountDeletion:deleteMyAccount")).status
-      ).toBe(200);
+      expect((yield* asUser(world, "deleteMe")).status).toBe(204);
     })
   );
 
@@ -478,11 +446,11 @@ describe("Account deletion", () => {
     "runs every stage: keys revoked, vault emptied, WorkOS user deleted, owner kept",
     () =>
       Effect.gen(function* () {
-        const key = yield* writeApp(world, "apiKeys:createUserApiKey", {});
-        yield* writeApp(world, "cards:createCard", {
-          content: "A note to forget",
+        const key = yield* asUser(world, "createApiKey", { body: {} });
+        yield* asUser(world, "createCard", {
+          body: { content: "A note to forget" },
         });
-        yield* writeApp(world, "folders:createFolder", { name: "Reading" });
+        yield* asUser(world, "createFolder", { body: { name: "Reading" } });
         yield* world.put("accountStorageObjects", [
           doc("accountStorageObjects", {
             userId: TEAK_USER,
@@ -508,7 +476,7 @@ describe("Account deletion", () => {
             new Uint8Array(1)
           )
         );
-        yield* writeApp(world, "accountDeletion:deleteMyAccount");
+        yield* asUser(world, "deleteMe");
         const calls = fakeWorkos(() => new Response(null, { status: 202 }));
 
         expect(yield* accountDeletion(deps())).toBeNull();
@@ -554,7 +522,7 @@ describe("Account deletion", () => {
         yield* world.put("polar:customers", [
           { id: "cus_1", userId: TEAK_USER, metadata: {} },
         ]);
-        yield* writeApp(world, "accountDeletion:deleteMyAccount");
+        yield* asUser(world, "deleteMe");
         let polarStatus = 404;
         const calls = fakeWorkos((request) =>
           new URL(request.url).host === "sandbox-api.polar.sh"
@@ -574,7 +542,7 @@ describe("Account deletion", () => {
         yield* world.put("polar:customers", [
           { id: "cus_2", userId: TEAK_USER, metadata: {} },
         ]);
-        yield* writeApp(world, "accountDeletion:deleteMyAccount");
+        yield* asUser(world, "deleteMe");
         polarStatus = 500;
         const retryAt = yield* accountDeletion({
           ...deps(),
@@ -588,7 +556,7 @@ describe("Account deletion", () => {
     "a failed stage is recorded and retried later, where it stopped",
     () =>
       Effect.gen(function* () {
-        yield* writeApp(world, "accountDeletion:deleteMyAccount");
+        yield* asUser(world, "deleteMe");
         fakeWorkos(() => new Response("down", { status: 500 }));
         const retryAt = yield* accountDeletion(deps());
         expect(retryAt).toBeGreaterThan(Date.now());

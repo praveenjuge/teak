@@ -7,12 +7,25 @@ import {
   UndoThumbnailRequest,
 } from "@teak/api/schemas/cardHelpers";
 import { parseFilesImagePath } from "@teak/shared/files/images";
-import { Effect, Result } from "effect";
+import { Effect, Result, Schema } from "effect";
 import { readText, settings } from "../../../services/config";
+import { refreshCardMediaUrl } from "../../../workflows/cardProcessing/vault/reprocess";
+import { checkCardLinkForOpen } from "../../background/links/linkCheck";
+import { startLinkPasteWrite } from "../../background/links/pasteLinks";
 import type { ReadEnv } from "../../reads/context";
 import { decodeInput } from "../../reads/v1/appBacked";
 import { V1Error, v1Json } from "../../reads/v1/envelope";
-import { appBackedWrite } from "../../writes/v1/appBacked";
+import {
+  requestRelevanceScores,
+  requestSemanticResults,
+} from "../../search/actions";
+import { undoThumbnailChangeWrite } from "../../uploads/thumbnails";
+import { appWrite } from "../../writes/appWrite";
+import {
+  appBackedAccountWrite,
+  appBackedWrite,
+} from "../../writes/v1/appBacked";
+import { emptyTrash } from "../deleteCard";
 import { libraryAppArgs } from "./cardLibrary";
 import { dealRevisitDeck, recordCardRevisited } from "./revisit";
 import type { V1Write } from "./writes";
@@ -56,8 +69,8 @@ export const CARD_HELPER_V1_WRITES: Partial<
 > = {
   dealRevisitDeck,
   recordCardRevisited,
-  emptyTrash: appBackedWrite("cards:emptyTrash"),
-  refreshCardMediaUrl: appBackedWrite("cards:refreshCardMediaUrl", {
+  emptyTrash: appBackedWrite(appWrite(Schema.Struct({}), emptyTrash)),
+  refreshCardMediaUrl: appBackedAccountWrite(refreshCardMediaUrl, {
     input: Effect.fnUntraced(function* (call) {
       const { url, ...body } = yield* decodeInput(
         RefreshMediaUrlRequest,
@@ -72,42 +85,33 @@ export const CARD_HELPER_V1_WRITES: Partial<
       };
     }),
   }),
-  requestLibraryMeaning: appBackedWrite(
-    "search/semanticActions:requestSemanticResults",
-    {
-      input: Effect.fnUntraced(function* (call) {
-        const body = yield* decodeInput(LibraryMeaningRequest, call.body);
-        return {
-          searchQuery: body.q,
-          ...(body.folder ? { folderId: body.folder } : {}),
-          ...(body.folderQuery === undefined
-            ? {}
-            : { folderQuery: body.folderQuery }),
-        };
-      }),
-    }
-  ),
-  requestLibraryRelevance: appBackedWrite(
-    "search/relevanceActions:requestRelevanceScores",
-    {
-      input: (call) =>
-        Effect.map(decodeInput(LibrarySearch, call.body), libraryAppArgs),
-    }
-  ),
-  undoCardThumbnail: appBackedWrite(
-    "card/thumbnailOverride:undoThumbnailChange",
-    {
-      input: (call) =>
-        Effect.map(decodeInput(UndoThumbnailRequest, call.body), (body) => ({
-          ...body,
-          cardId: call.params.cardId,
-        })),
-    }
-  ),
-  checkCardLink: appBackedWrite("card/linkCheck:checkCardLinkForOpen", {
+  requestLibraryMeaning: appBackedAccountWrite(requestSemanticResults, {
+    input: Effect.fnUntraced(function* (call) {
+      const body = yield* decodeInput(LibraryMeaningRequest, call.body);
+      return {
+        searchQuery: body.q,
+        ...(body.folder ? { folderId: body.folder } : {}),
+        ...(body.folderQuery === undefined
+          ? {}
+          : { folderQuery: body.folderQuery }),
+      };
+    }),
+  }),
+  requestLibraryRelevance: appBackedAccountWrite(requestRelevanceScores, {
+    input: (call) =>
+      Effect.map(decodeInput(LibrarySearch, call.body), libraryAppArgs),
+  }),
+  undoCardThumbnail: appBackedWrite(undoThumbnailChangeWrite, {
+    input: (call) =>
+      Effect.map(decodeInput(UndoThumbnailRequest, call.body), (body) => ({
+        ...body,
+        cardId: call.params.cardId,
+      })),
+  }),
+  checkCardLink: appBackedAccountWrite(checkCardLinkForOpen, {
     input: (call) => ({ cardId: call.params.cardId }),
   }),
-  startLinkPaste: appBackedWrite("card/pasteLinks:startLinkPaste", {
+  startLinkPaste: appBackedWrite(startLinkPasteWrite, {
     input: (call) => decodeInput(StartLinkPasteRequest, call.body),
     output: (result) =>
       v1Json(202, { id: (result as { jobId: string }).jobId }),

@@ -134,7 +134,7 @@ export const syncWriteOf = (event: SyncEvent): SyncWrite =>
 /** The one journal store each account has. */
 export const SYNC_STORE_ID = "library";
 
-/** The app API path of the sync socket, under the API base (`…/api`). */
+/** The path of the sync socket, under the API base (`…/api`). */
 export const SYNC_PATH = "/app/sync";
 
 /** The subprotocol the vault answers sync sockets with. */

@@ -55,7 +55,7 @@ import { assertCardCapacity } from "./usage";
 
 type CardDoc = Doc<"cards">;
 
-export interface CreateCardArgs {
+interface CreateCardArgs {
   colors?: CardDoc["colors"];
   content: string;
   fileKey?: string;

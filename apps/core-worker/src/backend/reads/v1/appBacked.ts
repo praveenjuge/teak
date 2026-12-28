@@ -1,17 +1,14 @@
-import type { AppApiFunctionName } from "@teak/api/appApi/contract";
 import type { PublicApiOperationId } from "@teak/api/contract";
 import { decodeRequest } from "@teak/api/issues";
 import { decodeV1Query } from "@teak/api/requestCheck";
 import { Effect, type Schema } from "effect";
-import { appOutcome } from "../appApi";
+import { type AppRead, appOutcome } from "../appApi";
 import type { ReadContext } from "../context";
-import { APP_READS } from "../registry";
 import { type V1Answer, type V1Call, V1Error, v1Json } from "./envelope";
 
-// `/v1` operations answered by the same handler as an app function: one
-// implementation, two routes. The app API keeps its old shapes for the
-// native builds already shipped; `/v1` answers the public shape, where a
-// document's `_id` is `id` and `_creationTime` is `createdAt`.
+// `/v1` reads that shape a domain read's answer: `input` turns the request
+// into the read's arguments, and `output` its result into the answer, where
+// a document's `_id` is `id` and `_creationTime` is `createdAt`.
 
 type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
 
@@ -56,7 +53,7 @@ export const decodeInput = <A>(
 type Fields = Record<string, unknown>;
 
 export interface AppBacked<C> {
-  /** The app function's arguments, or the request's refusal. */
+  /** The handler's arguments, or the request's refusal. */
   input?: (call: C) => Fields | Effect.Effect<Fields, V1Error>;
   output?: (result: Json, call: C) => V1Answer;
 }
@@ -70,22 +67,18 @@ const ok = (result: Json): V1Answer => v1Json(200, result);
 
 export const appBackedRead =
   (
-    fn: AppApiFunctionName,
+    read: AppRead,
     { input = () => ({}), output = ok }: AppBacked<V1Call> = {}
   ) =>
   (ctx: ReadContext, call: V1Call): Effect.Effect<V1Answer, unknown> =>
     Effect.gen(function* () {
-      const read = APP_READS[fn];
-      if (!read) {
-        return yield* Effect.die(new Error(`the backend has no read ${fn}`));
-      }
       const args = yield* decodeInput(
         read.args,
         yield* givenInput(input(call))
       );
       const result = yield* appOutcome(() => read.run(ctx, args));
       return output(publicShape(result), call);
-    }).pipe(Effect.withSpan("appBackedRead", { attributes: { fn } }));
+    }).pipe(Effect.withSpan("appBackedRead"));
 
 /**
  * The query as the operation's `@teak/api` schema decodes it, or the API's

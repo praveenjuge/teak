@@ -1,7 +1,6 @@
-import type { AppApiFunctionName } from "@teak/api/appApi/contract";
 import type { PublicApiOperationId } from "@teak/api/contract";
 import { Clock, Effect } from "effect";
-import { appAnswer, appReadAnswer, type ReadResponse } from "./appApi";
+import type { ReadResponse } from "./appApi";
 import type {
   GlobalDb,
   ReadContext,
@@ -9,42 +8,32 @@ import type {
   SessionCaller,
   VaultDb,
 } from "./context";
-import { APP_READS } from "./registry";
-import { sessionTeakUserId } from "./session";
 import { seenV1Answer } from "./v1/answerWatch";
 import { respond, v1Json, v1ReadAnswer } from "./v1/envelope";
 import { V1_READS } from "./v1/reads";
 
 // One read, inside the caller's vault (the UserVault Durable Object): the
-// ported read for an app function or `/v1` operation runs with the vault's
+// read for a `/v1` operation runs with the vault's
 // SQLite in place and D1 for the global tables.
 
-export type ReadCall =
-  | {
-      body: string;
-      kind: "app";
-      name: AppApiFunctionName;
-      requestUrl: string;
-      session: SessionCaller | null;
-    }
-  | {
-      /** The request limit's bucket to spend first (../writes/requestLimit.ts). */
-      chargeTo?: string;
-      kind: "v1";
-      operationId: PublicApiOperationId;
-      params: Record<string, string>;
-      /** A Teak app's signed-in caller; null for a key or Connect token. */
-      session: SessionCaller | null;
-      teakUserId: string;
-      url: string;
-    };
+export interface ReadCall {
+  /** The request limit's bucket to spend first (../writes/requestLimit.ts). */
+  chargeTo?: string;
+  kind: "v1";
+  operationId: PublicApiOperationId;
+  params: Record<string, string>;
+  /** A Teak app's signed-in caller; null for a key or Connect token. */
+  session: SessionCaller | null;
+  teakUserId: string;
+  url: string;
+}
 
 export interface ReadStores {
   global: GlobalDb;
   vault: VaultDb;
 }
 
-/** What the backend answers for an app function or operation it doesn't serve. */
+/** What the backend answers for an operation it doesn't serve. */
 export const notServedBody = (what: string) => ({
   code: "NOT_SERVED",
   error: `the backend doesn't serve ${what} yet`,
@@ -55,26 +44,14 @@ export const readAnswer = Effect.fn("readAnswer")(function* (
   env: ReadEnv,
   call: ReadCall
 ) {
-  const base = { ...stores, env, now: yield* Clock.currentTimeMillis };
-  if (call.kind === "app") {
-    const read = APP_READS[call.name];
-    if (!read) {
-      return appAnswer(501, notServedBody(call.name));
-    }
-    const ctx: ReadContext = {
-      ...base,
-      requestUrl: call.requestUrl,
-      session: call.session,
-      teakUserId: sessionTeakUserId(call.session),
-    };
-    return yield* appReadAnswer(read, ctx, call.body);
-  }
   const read = V1_READS[call.operationId];
   if (!read) {
     return respond(v1Json(501, notServedBody(call.operationId)));
   }
   const ctx: ReadContext = {
-    ...base,
+    ...stores,
+    env,
+    now: yield* Clock.currentTimeMillis,
     requestUrl: call.url,
     session: call.session,
     teakUserId: call.teakUserId,

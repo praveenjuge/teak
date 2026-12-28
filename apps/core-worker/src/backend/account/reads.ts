@@ -15,7 +15,7 @@ import { readSetting, settings } from "../../services/config";
 import { asGlobalFailure } from "../../services/globalDatabase";
 import { listApiKeys } from "../global/apiKeys";
 import { workosConsents } from "../global/schema";
-import { type AppReads, appRead, paginationOpts } from "../reads/appApi";
+import { appRead, paginationOpts } from "../reads/appApi";
 import type { ReadContext } from "../reads/context";
 import { documentsOfRows } from "../reads/documents";
 import { decodePageCursor, lastPage, nextPage } from "../reads/pagination";
@@ -23,13 +23,8 @@ import { vaultSetupStartedAt } from "../vault/setup";
 import {
   accountEnv,
   billingDisabled,
-  cardAllowance,
-  cardEntitlement,
   currentSubscription,
   ownerRow,
-  profileOf,
-  readAccountLocale,
-  readFreeCardAllowance,
 } from "./profile";
 
 // connected through WorkOS Connect (`workosConsents.ts`) and the sample
@@ -181,91 +176,40 @@ export const authConfig = (ctx: Pick<ReadContext, "env">) => {
   };
 };
 
-export const ACCOUNT_READS: AppReads = {
-  "apiKeys:listUserApiKeys": appRead(Schema.Struct({}), (ctx) => {
-    const { teakUserId } = ctx;
-    return teakUserId
-      ? listApiKeys(ctx.global, teakUserId)
-      : Effect.succeed([]);
+export const listUserApiKeys = appRead(Schema.Struct({}), (ctx) => {
+  const { teakUserId } = ctx;
+  return teakUserId ? listApiKeys(ctx.global, teakUserId) : Effect.succeed([]);
+});
+
+export const getBillingStatus = appRead(Schema.Struct({}), (ctx) =>
+  Effect.succeed({ enabled: !billingDisabled(ctx) })
+);
+
+export const getSubscriptionStatus = appRead(Schema.Struct({}), (ctx) =>
+  ctx.teakUserId && !billingDisabled(ctx)
+    ? Effect.map(currentSubscription(ctx, ctx.teakUserId), subscriptionStatusOf)
+    : Effect.succeed(null)
+);
+
+export const getEmailSaving = appRead(Schema.Struct({}), (ctx) =>
+  ctx.teakUserId ? inboundSettings(ctx, ctx.teakUserId) : Effect.succeed(null)
+);
+
+export const getConnections = appRead(
+  Schema.Struct({
+    paginationOpts,
+    retryKey: Schema.optional(Schema.String),
   }),
-  "auth:getAuthMode": appRead(Schema.Struct({}), (ctx) =>
-    Effect.succeed(authConfig(ctx))
-  ),
+  (ctx, args) => listConnections(ctx, args.paginationOpts)
+);
 
-  "auth:getAuthUser": appRead(Schema.Struct({}), (ctx) => profileOf(ctx)),
-
-  "auth:getCurrentUser": appRead(
-    Schema.Struct({}),
-    Effect.fn("account.currentUser")(function* (ctx) {
-      const profile = yield* profileOf(ctx);
-      if (!profile) {
-        return null;
-      }
-      const { canCreateCard, cardCount, hasPremium } = yield* cardAllowance(
-        ctx,
-        profile._id
-      );
-      return { ...profile, hasPremium, cardCount, canCreateCard };
-    })
-  ),
-
-  "auth:getCardCreationStatus": appRead(
-    Schema.Struct({}),
-    Effect.fn("account.cardCreationStatus")(function* (ctx) {
-      const profile = yield* profileOf(ctx);
-      if (!profile) {
-        return null;
-      }
-      if (yield* cardEntitlement(ctx, profile._id)) {
-        return { hasPremium: true, canCreateCard: true };
-      }
-      return {
-        hasPremium: false,
-        canCreateCard: (yield* readFreeCardAllowance(ctx)).canCreateCard,
-      };
-    })
-  ),
-
-  "billing:getBillingStatus": appRead(Schema.Struct({}), (ctx) =>
-    Effect.succeed({ enabled: !billingDisabled(ctx) })
-  ),
-
-  "billing:getSubscriptionStatus": appRead(Schema.Struct({}), (ctx) =>
-    ctx.teakUserId && !billingDisabled(ctx)
-      ? Effect.map(
-          currentSubscription(ctx, ctx.teakUserId),
-          subscriptionStatusOf
-        )
-      : Effect.succeed(null)
-  ),
-
-  "settings/preferences:getPreferences": appRead(
-    Schema.Struct({}),
-    Effect.fnUntraced(function* (ctx) {
-      return ctx.teakUserId ? { locale: yield* readAccountLocale(ctx) } : null;
-    })
-  ),
-
-  "inbound/settings:getMine": appRead(Schema.Struct({}), (ctx) =>
-    ctx.teakUserId ? inboundSettings(ctx, ctx.teakUserId) : Effect.succeed(null)
-  ),
-
-  "workosConsents:listConnections": appRead(
-    Schema.Struct({
-      paginationOpts,
-      retryKey: Schema.optional(Schema.String),
-    }),
-    (ctx, args) => listConnections(ctx, args.paginationOpts)
-  ),
-
-  "card/vaultSetup:getVaultSetup": appRead(
-    Schema.Struct({}),
-    Effect.fnUntraced(function* (ctx) {
-      if (!ctx.teakUserId) {
-        return null;
-      }
-      const startedAt = yield* vaultSetupStartedAt(ctx.vault);
-      return startedAt === null ? null : { startedAt, status: "running" };
-    })
-  ),
-};
+export const getVaultSetup = appRead(
+  Schema.Struct({}),
+  Effect.fnUntraced(function* (ctx) {
+    if (!ctx.teakUserId) {
+      return null;
+    }
+    const startedAt = yield* vaultSetupStartedAt(ctx.vault);
+    return startedAt === null ? null : { startedAt, status: "running" };
+  })
+);

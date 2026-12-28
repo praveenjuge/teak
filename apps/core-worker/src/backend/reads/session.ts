@@ -5,7 +5,7 @@ import {
   type GlobalDatabaseFailed,
 } from "../../services/globalDatabase";
 import { users } from "../global/schema";
-import type { GlobalDb, ResolvedOwner, SessionCaller } from "./context";
+import type { GlobalDb, ResolvedOwner } from "./context";
 import { documentsOfRows } from "./documents";
 
 // Which Teak user a session acts as: `workos/identity.ts`'s owner
@@ -54,8 +54,3 @@ export const resolveSessionOwner = Effect.fnUntraced(function* (
   }
   return checkSessionOwner(row, emailVerified);
 });
-
-export const sessionTeakUserId = (session: SessionCaller | null) =>
-  session?.emailVerified === true && session.owner.status === "ok"
-    ? session.owner.teakUserId
-    : null;

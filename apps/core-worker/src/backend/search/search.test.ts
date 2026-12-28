@@ -3,17 +3,17 @@ import { CARD_EMBEDDING_VERSION } from "@teak/shared/files/embeddings";
 import { sha256Hex } from "@teak/shared/files/hash";
 import { relevanceSearchKey } from "@teak/shared/search/relevance";
 import { Effect } from "effect";
-import { appReadAnswer } from "../reads/appApi";
 import type { ReadContext } from "../reads/context";
 import { callV1 } from "../test/readCalls";
 import { doc, type Scenario, scenario, TEAK_USER } from "../test/vaultScenario";
+import { asUser } from "../test/writeCalls";
 import { ftsQuery } from "./fts";
-import { SEARCH_READS } from "./reads";
+import { type SearchCardsPaginatedArgs, searchPaginated } from "./paginated";
 
 // Search and the card reads around it, on a seeded vault: which cards a
 // keyword search finds (any term, the last as a prefix, file text too),
 // what views and filters leave out, that pages continue where they stopped,
-// meaning matches from the cached ranking, and what a signed-out call gets.
+// and meaning matches from the cached ranking.
 
 let world: Scenario;
 let saved = 10_000;
@@ -246,47 +246,23 @@ beforeAll(() =>
   )
 );
 
-const context = (teakUserId: string | null = TEAK_USER): ReadContext => ({
+const context = (): ReadContext => ({
   ...world.stores,
   env: world.env,
   now: Date.now(),
-  requestUrl: "https://api.example.test/app",
+  requestUrl: "https://api.example.test/v1",
   session: null,
-  teakUserId,
+  teakUserId: TEAK_USER,
 });
 
-const call = Effect.fnUntraced(function* <T>(
-  name: keyof typeof SEARCH_READS,
-  args: unknown,
-  teakUserId: string | null = TEAK_USER
-) {
-  const read = SEARCH_READS[name];
-  if (!read) {
-    throw new Error(`no read ${name}`);
-  }
-  const answer = yield* appReadAnswer(
-    read,
-    context(teakUserId),
-    JSON.stringify(args)
-  );
-  return { status: answer.status, body: JSON.parse(answer.body) as T };
-});
+const search = (
+  args: Omit<SearchCardsPaginatedArgs, "paginationOpts">,
+  numItems = 20,
+  cursor: string | null = null
+) =>
+  searchPaginated(context(), { ...args, paginationOpts: { numItems, cursor } });
 
-interface Page {
-  continueCursor: string | null;
-  isDone: boolean;
-  page: { _id: string; matchedByMeaning?: boolean }[];
-}
-
-const search = Effect.fnUntraced(function* (
-  args: Record<string, unknown>,
-  numItems = 20
-) {
-  return (yield* call<Page>("cards:searchCardsPaginated", {
-    ...args,
-    paginationOpts: { numItems, cursor: null },
-  })).body;
-});
+type PageOf = Effect.Success<ReturnType<typeof search>>;
 
 const ids = (page: { page: { _id: string }[] }) =>
   page.page.map((entry) => entry._id).sort();
@@ -422,7 +398,7 @@ describe("similar cards", () => {
 
   it.live("Best match lists the closest first; newest reorders them", () =>
     Effect.gen(function* () {
-      const order = Effect.fnUntraced(function* (sort: string) {
+      const order = Effect.fnUntraced(function* (sort: "newest" | "relevance") {
         return (yield* search({
           searchQuery: `like:${soup._id}`,
           sort,
@@ -455,9 +431,7 @@ describe("pages", () => {
       let cursor: string | null = null;
       let pages = 0;
       do {
-        const { body } = yield* call<Page>("cards:searchCardsPaginated", {
-          paginationOpts: { numItems: 2, cursor },
-        });
+        const body: PageOf = yield* search({}, 2, cursor);
         seen.push(...body.page.map((entry) => entry._id));
         cursor = body.isDone ? null : body.continueCursor;
         pages += 1;
@@ -473,10 +447,11 @@ describe("pages", () => {
     Effect.gen(function* () {
       const first = yield* search({ searchQuery: "tomato" }, 2);
       expect(first.isDone).toBe(false);
-      const { body: second } = yield* call<Page>("cards:searchCardsPaginated", {
-        searchQuery: "tomato",
-        paginationOpts: { numItems: 2, cursor: first.continueCursor },
-      });
+      const second = yield* search(
+        { searchQuery: "tomato" },
+        2,
+        first.continueCursor
+      );
       expect(second.isDone).toBe(true);
       expect(second.continueCursor).toBeNull();
       expect(
@@ -491,44 +466,17 @@ describe("card links", () => {
     "suggestions rank an exact title, a whole-word start, then a prefix",
     () =>
       Effect.gen(function* () {
-        const { body } = yield* call<{ title: string }[]>(
-          "cards:searchCardLinkSuggestions",
-          { query: "sketch" }
-        );
-        expect(body.map((entry) => entry.title)).toEqual([
+        const { body } = yield* asUser(world, "listCardLinkSuggestions", {
+          query: { q: "sketch" },
+        });
+        expect(
+          body.items.map((entry: { title: string }) => entry.title)
+        ).toEqual([
           "Sketch",
           "Sketch of the porch",
           "Sketchbook ideas",
           "A quick sketch",
         ]);
       })
-  );
-});
-
-describe("the reads around search", () => {
-  it.live("answer a signed-out caller", () =>
-    Effect.gen(function* () {
-      expect(
-        (yield* call(
-          "cards:searchCardsPaginated",
-          {
-            paginationOpts: { numItems: 5, cursor: null },
-          },
-          null
-        )).body
-      ).toEqual({ page: [], isDone: true, continueCursor: null });
-      expect((yield* call("cards:searchCards", {}, null)).body).toEqual([]);
-      expect(
-        (yield* call("cards:similarAnchorSummary", { cardId: soup._id }, null))
-          .body
-      ).toEqual({ status: "unavailable" });
-      const download = yield* call<{ code: string }>(
-        "cards:getFileDownloadUrl",
-        { cardId: pdf._id },
-        null
-      );
-      expect(download.status).toBe(401);
-      expect(download.body.code).toBe("UNAUTHENTICATED");
-    })
   );
 });

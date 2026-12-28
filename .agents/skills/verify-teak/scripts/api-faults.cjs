@@ -1,21 +1,20 @@
 "use strict";
-// Makes chosen app API functions or `/v1` requests fail, or answer something
-// else, in one Playwright page (or context). An app API call is named by its
-// function (`POST <apiOrigin>/app/<module>/<name>` → `<name>`); a `/v1` call
-// by its method and path, ids and all (`GET /v1/api-keys`,
-// `DELETE /v1/cards/abc123`), and its args are its query and JSON body:
+// Makes chosen `/v1` requests fail, or answer something else, in one
+// Playwright page (or context). A call is named by its method and path, ids
+// and all (`GET /v1/api-keys`, `DELETE /v1/cards/abc123`), and its args are
+// its query and JSON body:
 //
-//   const { injectFaults } = require("./app-api-faults.cjs");
+//   const { injectFaults } = require("./api-faults.cjs");
 //   await injectFaults(page, {
-//     failQuery: (name) => name === "listTagSummary",       // read fails
+//     failQuery: (name) => name === "GET /v1/tags/summary", // read fails
 //     rewriteQuery: (name, value) => (name === "x" ? null : undefined), // new value
-//     failRequest: (name, args) => name === "permanentDeleteCard",
+//     failRequest: (name, args) => name === "DELETE /v1/trash",
 //     observe: (name, value) => {},                          // read results
 //   });
 //
 // A failure answers 500 `{"code":"INTERNAL","error":"Server Error"}`, which
 // the web app throws as a plain Error; a failed write never reaches
-// the backend. Values are the app API's JSON (packages/api/src/appApi/wireValue.ts). Only the browser's requests pass here: a page load's server
+// the backend. Only the browser's requests pass here: a page load's server
 // render seeds its reads from the Worker, and the browser reads them again
 // once the page mounts. Call it before the page's first navigation.
 const { Effect, Result } = require("effect");
@@ -29,10 +28,7 @@ const v1PathOf = (url) => {
     : null;
 };
 
-const isAppApi = (url) =>
-  url.pathname.startsWith("/app/") ||
-  url.pathname.startsWith("/api/app/") ||
-  v1PathOf(url) !== null;
+const isApi = (url) => v1PathOf(url) !== null;
 
 const requestOf = (request) => {
   const url = new URL(request.url());
@@ -41,9 +37,6 @@ const requestOf = (request) => {
     Result.try(() => request.postDataJSON() ?? {}),
     () => ({})
   );
-  if (v1Path === null) {
-    return { name: url.pathname.split("/").pop(), args: body };
-  }
   return {
     name: `${request.method()} ${v1Path}`,
     args: { ...Object.fromEntries(url.searchParams), ...body },
@@ -92,7 +85,7 @@ function injectFaults(target, rules) {
   });
   return Effect.runPromise(
     Effect.promise(() =>
-      target.route(isAppApi, (route) => Effect.runPromise(intercept(route)))
+      target.route(isApi, (route) => Effect.runPromise(intercept(route)))
     ).pipe(Effect.as(log))
   );
 }

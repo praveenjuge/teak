@@ -8,20 +8,11 @@ import {
   type VisualStyle,
 } from "@teak/shared/constants";
 import { SEARCH_MAX_VISUAL_FILTERS_PER_DIMENSION } from "@teak/shared/search/constants";
-import {
-  type CardListSort,
-  compareCardsBySavedAt,
-} from "@teak/shared/search/sort";
 import { matchesVisualFilters } from "@teak/shared/search/visualFilters";
-import { isCardHidden } from "@teak/shared/tags";
 import { normalizeHexFilters } from "@teak/shared/utils/colorUtils";
 import { Effect } from "effect";
 import type { CardDoc } from "../cards/finish";
-import type { CardListScope } from "../cards/list";
-import type { InvalidCursorError } from "../reads/appApi";
-import type { ReadContext } from "../reads/context";
 import { type CreatedAtRange, cardSavedAt, isSavedAtInRange } from "./common";
-import { cardListRange, takeRange } from "./lists";
 
 export interface VisualFilterState {
   hasVisualFilters: boolean;
@@ -108,58 +99,3 @@ export const visualFilterTypes = (
   const within = visualTypesWithin(types, visualFilters);
   return within.length > 0 ? within : "none";
 };
-
-const VISUAL_SCAN_LIMIT = 1000;
-
-export const findVisualMatches = Effect.fnUntraced(function* (
-  ctx: Pick<ReadContext, "vault">,
-  options: {
-    createdAtRange?: CreatedAtRange;
-    favoritesOnly?: boolean;
-    limit: number;
-    scope?: CardListScope;
-    sort?: CardListSort;
-    types?: CardType[];
-    visualFilters: VisualFilterState;
-  }
-): Effect.fn.Return<CardDoc[], InvalidCursorError> {
-  if (!options.visualFilters.hasVisualFilters) {
-    return [];
-  }
-  const sort = options.sort ?? "newest";
-  const perType = yield* Effect.forEach(
-    visualTypesWithin(options.types, options.visualFilters),
-    Effect.fnUntraced(function* (type) {
-      const rows = yield* takeRange(
-        ctx,
-        cardListRange(
-          {
-            scope: options.scope,
-            favoritesOnly: options.favoritesOnly,
-            types: [type],
-            includeHidden: true,
-            savedAt: options.createdAtRange
-              ? {
-                  gte: options.createdAtRange.start,
-                  lt: options.createdAtRange.end,
-                }
-              : undefined,
-          },
-          sort === "oldest" ? "asc" : "desc"
-        ),
-        VISUAL_SCAN_LIMIT
-      );
-      return rows
-        .filter(
-          (card) =>
-            !isCardHidden(card) &&
-            matchesVisualFilters(card, options.visualFilters)
-        )
-        .slice(0, options.limit);
-    })
-  );
-  return perType
-    .flat()
-    .sort((a, b) => compareCardsBySavedAt(a, b, sort))
-    .slice(0, options.limit);
-});

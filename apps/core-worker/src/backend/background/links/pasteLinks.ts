@@ -15,7 +15,7 @@ import { createCardForUser } from "../../cards/createCard";
 import { ReadError } from "../../reads/appApi";
 import { linkPasteJobs } from "../../vault/schema";
 import { outcomeOf, vaultRows, vaultRun } from "../../vault/vaultSql";
-import { type AppWrites, appWrite } from "../../writes/appWrite";
+import { appWrite } from "../../writes/appWrite";
 import { errorCode, refuse, type WriteContext } from "../../writes/context";
 import { queueBackendEvent } from "../../writes/outbox";
 import type { VaultTasks } from "../../writes/taskTypes";
@@ -273,12 +273,10 @@ export const sweepFinishedLinkPastes = Effect.fnUntraced(function* (
   return { deleted, more };
 });
 
-export const LINK_PASTE_APP_WRITES: AppWrites = {
-  "card/pasteLinks:startLinkPaste": appWrite(
-    Schema.Struct({ urls: Schema.mutable(Schema.Array(Schema.String)) }),
-    (ctx, { urls }) => startLinkPaste(ctx, urls)
-  ),
-};
+export const startLinkPasteWrite = appWrite(
+  Schema.Struct({ urls: Schema.mutable(Schema.Array(Schema.String)) }),
+  (ctx, { urls }) => startLinkPaste(ctx, urls)
+);
 
 export const LINK_TASKS: VaultTasks = {
   [LINK_PASTE_TASK]: Effect.fnUntraced(function* (

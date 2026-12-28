@@ -17,7 +17,7 @@ import {
   TEAK_USER,
   userDoc,
 } from "../test/vaultScenario";
-import { documents, writeApp } from "../test/writeCalls";
+import { asUser, documents } from "../test/writeCalls";
 import * as vault from "../vault/schema";
 import { vaultRun } from "../vault/vaultSql";
 import type { WriteContext } from "../writes/context";
@@ -120,9 +120,9 @@ const bg = (env: Partial<BackgroundEnv> = {}) =>
   );
 
 const createCard = Effect.fnUntraced(function* (args: Record<string, unknown>) {
-  const answer = yield* writeApp(world, "cards:createCard", args);
+  const answer = yield* asUser(world, "createCard", { body: args });
   expect(answer.status).toBe(200);
-  return answer.body as string;
+  return answer.body.cardId as string;
 });
 
 const outbox = () => documents(world, vault.workflowDispatches);
@@ -141,7 +141,7 @@ describe("a run's calls into the vault", () => {
     "refuses a guarded write without its guard, or on a stale revision, and settles either way",
     () =>
       Effect.gen(function* () {
-        const id = yield* createCard({ content: "Hello", type: "text" });
+        const id = yield* createCard({ content: "Hello", cardType: "text" });
         settledCalls.length = 0;
         const title = (ctx: WriteContext) =>
           Effect.as(
@@ -179,7 +179,7 @@ describe("outbox dispatcher", () => {
     "drops analytics events where capture is off, sends them where on",
     () =>
       Effect.gen(function* () {
-        yield* createCard({ content: "Hello", type: "text" });
+        yield* createCard({ content: "Hello", cardType: "text" });
         const posthog = capturePostHog();
         yield* Effect.gen(function* () {
           yield* outboxFlush(bg(fakeCoreBindings().env));
@@ -187,7 +187,7 @@ describe("outbox dispatcher", () => {
           expect(outbox().some((row) => row.kind === "analyticsEvent")).toBe(
             false
           );
-          yield* createCard({ content: "Again", type: "text" });
+          yield* createCard({ content: "Again", cardType: "text" });
           yield* outboxFlush(
             bg({ ...fakeCoreBindings().env, POSTHOG_PROJECT_TOKEN: "phc_test" })
           );
@@ -213,7 +213,7 @@ describe("outbox dispatcher", () => {
       );
       globalThis.fetch = (() =>
         Effect.runPromise(Deferred.await(answered))) as unknown as typeof fetch;
-      yield* createCard({ content: "Hello", type: "text" });
+      yield* createCard({ content: "Hello", cardType: "text" });
       yield* bg().writing((ctx) =>
         insertDispatch(ctx, {
           key: "deleteObjects",
@@ -248,7 +248,7 @@ describe("outbox dispatcher", () => {
     Effect.gen(function* () {
       const posthog = capturePostHog();
       yield* Effect.addFinalizer(() => Effect.sync(posthog.restore));
-      yield* createCard({ content: "Hello", type: "text" });
+      yield* createCard({ content: "Hello", cardType: "text" });
       const working = bg();
       yield* working.writing((ctx) =>
         insertDispatch(ctx, {
@@ -300,7 +300,7 @@ describe("outbox dispatcher", () => {
 
   it.live("puts a refused run back with a backoff", () =>
     Effect.gen(function* () {
-      yield* createCard({ content: "https://example.com", type: "link" });
+      yield* createCard({ content: "https://example.com", cardType: "link" });
       const core = fakeCoreBindings({ refuse: () => "busy" });
       yield* outboxFlush(bg(core.env));
       const row = outbox().find((entry) => entry.kind === "cardProcessing");
@@ -321,7 +321,7 @@ describe("outbox dispatcher", () => {
     Effect.gen(function* () {
       const id = yield* createCard({
         content: "https://example.com",
-        type: "link",
+        cardType: "link",
       });
       yield* bg().writing(
         Effect.fnUntraced(function* (ctx) {
@@ -342,7 +342,7 @@ describe("outbox dispatcher", () => {
 
   it.live("looks up silent runs, and resends one Workflows lost", () =>
     Effect.gen(function* () {
-      yield* createCard({ content: "https://example.com", type: "link" });
+      yield* createCard({ content: "https://example.com", cardType: "link" });
       yield* outboxFlush(bg(fakeCoreBindings().env));
       const row = outbox().find((entry) => entry.kind === "cardProcessing");
       now += 2 * 60 * 60 * 1000;
@@ -358,7 +358,7 @@ describe("outbox dispatcher", () => {
 
   it.live("runs a text card at once, without a workflow", () =>
     Effect.gen(function* () {
-      const id = yield* createCard({ content: "Hello", type: "text" });
+      const id = yield* createCard({ content: "Hello", cardType: "text" });
       const core = fakeCoreBindings();
       yield* outboxFlush(bg({ ...core.env, CORE: core.quickCore }));
       expect(core.runs).toEqual([]);
@@ -381,7 +381,7 @@ describe("outbox dispatcher", () => {
 
   it.live("starts a workflow for what a quick run gave back", () =>
     Effect.gen(function* () {
-      const id = yield* createCard({ content: "Hello", type: "text" });
+      const id = yield* createCard({ content: "Hello", cardType: "text" });
       const core = fakeCoreBindings();
       const env = { ...core.env, CORE: core.quickCore };
       yield* outboxFlush(bg(env));
@@ -406,7 +406,7 @@ describe("outbox dispatcher", () => {
 
   it.live("finds a quick run that was lost within two minutes", () =>
     Effect.gen(function* () {
-      yield* createCard({ content: "Hello", type: "text" });
+      yield* createCard({ content: "Hello", cardType: "text" });
       const core = fakeCoreBindings();
       const env = { ...core.env, CORE: core.quickCore };
       yield* outboxFlush(bg(env));
@@ -423,7 +423,7 @@ describe("outbox dispatcher", () => {
 
   it.live("starts a workflow when a quick run can't be handed over", () =>
     Effect.gen(function* () {
-      yield* createCard({ content: "Hello", type: "text" });
+      yield* createCard({ content: "Hello", cardType: "text" });
       const core = fakeCoreBindings();
       const refusing = {
         runCard: () => {
@@ -438,9 +438,9 @@ describe("outbox dispatcher", () => {
 
   it.live("keeps links on workflows, and most of a big batch", () =>
     Effect.gen(function* () {
-      yield* createCard({ content: "https://example.com", type: "link" });
+      yield* createCard({ content: "https://example.com", cardType: "link" });
       for (let index = 0; index < 12; index += 1) {
-        yield* createCard({ content: `Note ${index}`, type: "text" });
+        yield* createCard({ content: `Note ${index}`, cardType: "text" });
       }
       const core = fakeCoreBindings();
       yield* outboxFlush(bg({ ...core.env, CORE: core.quickCore }));
@@ -575,7 +575,7 @@ describe("embeddings", () => {
     Effect.gen(function* () {
       const id = yield* createCard({
         content: "Teak keeps ideas",
-        type: "text",
+        cardType: "text",
       });
       const ops = fakeOps(() => ({ upserted: 1 }));
       const env = { CORE: ops.fetcher };
@@ -605,7 +605,7 @@ describe("embeddings", () => {
 
   it.live("backs off a failed embed", () =>
     Effect.gen(function* () {
-      yield* createCard({ content: "Teak keeps ideas", type: "text" });
+      yield* createCard({ content: "Teak keeps ideas", cardType: "text" });
       const failing = coreOps({
         fetch: () =>
           Promise.resolve(
@@ -633,7 +633,10 @@ describe("embeddings", () => {
 
   it.live("deletes a vector written for a card deleted mid-upsert", () =>
     Effect.gen(function* () {
-      const id = yield* createCard({ content: "Short lived", type: "text" });
+      const id = yield* createCard({
+        content: "Short lived",
+        cardType: "text",
+      });
       now += 31_000;
       const ops = fakeOps((op) => {
         if (op === "embed-upsert") {
@@ -711,7 +714,7 @@ describe("sweeps", () => {
       tasks: dueVaultSweeps(Date.UTC(2026, 11, 7, 0, quarter * 15)),
     })).filter(({ tasks }) => tasks.length > 0);
     expect(rounds.map(({ at }) => at / 60)).toEqual([1, 7, 13, 19]);
-    expect(rounds[0]?.tasks.length).toBe(14);
+    expect(rounds[0]?.tasks.length).toBe(15);
   });
 
   const sweepRuns = () =>
@@ -924,8 +927,8 @@ describe("sweeps", () => {
 
   it.live("deletes cards Trash kept past its retention", () =>
     Effect.gen(function* () {
-      const old = yield* createCard({ content: "Old", type: "text" });
-      const recent = yield* createCard({ content: "Recent", type: "text" });
+      const old = yield* createCard({ content: "Old", cardType: "text" });
+      const recent = yield* createCard({ content: "Recent", cardType: "text" });
       yield* bg().writing(
         Effect.fnUntraced(function* (ctx) {
           yield* ctx.docs.patch(vault.cards, old, {

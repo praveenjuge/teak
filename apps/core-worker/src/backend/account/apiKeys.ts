@@ -9,13 +9,7 @@ import {
   revokeKey,
 } from "../global/apiKeys";
 import { checkLimit, spendLimit } from "../writes/rateLimits";
-import {
-  type AccountContext,
-  type AccountWrites,
-  accountWrite,
-  failure,
-  owner,
-} from "./context";
+import { type AccountContext, accountWrite, failure, owner } from "./context";
 
 // Settings' API keys (`apiKeys.ts`): mint, list, revoke, revoke all and
 // regenerate, on D1 `api_keys` (src/global/apiKeys.ts). Minting spends the
@@ -85,69 +79,70 @@ const revoke = (ctx: AccountContext, ownerId: string, keyId: string) =>
 const activeKeys = (ctx: AccountContext, ownerId: string) =>
   listKeysByStatus(ctx.global, ownerId, "active");
 
-export const API_KEY_WRITES: AccountWrites = {
-  "apiKeys:createUserApiKey": accountWrite(
-    Schema.Struct({ name: Schema.optional(Schema.String) }),
-    Effect.fn("apiKeys.create")(function* (ctx, args) {
-      const { teakUserId } = yield* owner(ctx);
-      return yield* mintKey(
-        ctx,
-        teakUserId,
-        cleanApiKeyName(args.name),
-        Effect.gen(function* () {
-          const active = yield* activeKeys(ctx, teakUserId);
-          if (active.length >= MAX_ACTIVE_KEYS_PER_OWNER) {
-            return yield* Effect.fail(
-              failure("Active API key limit reached. Revoke unused keys first.")
-            );
-          }
-        })
-      );
-    })
-  ),
-  "apiKeys:revokeUserApiKey": accountWrite(
-    Schema.Struct({ keyId: Schema.String }),
-    Effect.fn("apiKeys.revoke")(function* (ctx, { keyId }) {
-      const { teakUserId } = yield* owner(ctx);
-      yield* revoke(ctx, teakUserId, keyId);
-      return null;
-    })
-  ),
-  // Revokes every page now, and answers as if for the first page of 100.
-  "apiKeys:revokeAllUserApiKeys": accountWrite(
-    Schema.Struct({}),
-    Effect.fn("apiKeys.revokeAll")(function* (ctx) {
-      const { teakUserId } = yield* owner(ctx);
-      let first: { hasMore: boolean; revokedCount: number } | null = null;
-      while (true) {
-        const keys = yield* activeKeys(ctx, teakUserId);
-        for (const key of keys) {
-          yield* revoke(ctx, teakUserId, key.id);
+export const createUserApiKey = accountWrite(
+  Schema.Struct({ name: Schema.optional(Schema.String) }),
+  Effect.fn("apiKeys.create")(function* (ctx, args) {
+    const { teakUserId } = yield* owner(ctx);
+    return yield* mintKey(
+      ctx,
+      teakUserId,
+      cleanApiKeyName(args.name),
+      Effect.gen(function* () {
+        const active = yield* activeKeys(ctx, teakUserId);
+        if (active.length >= MAX_ACTIVE_KEYS_PER_OWNER) {
+          return yield* Effect.fail(
+            failure("Active API key limit reached. Revoke unused keys first.")
+          );
         }
-        const hasMore = keys.length === API_KEY_LIST_LIMIT;
-        first ??= { hasMore, revokedCount: keys.length };
-        if (!hasMore) {
-          return first;
-        }
+      })
+    );
+  })
+);
+
+export const revokeUserApiKey = accountWrite(
+  Schema.Struct({ keyId: Schema.String }),
+  Effect.fn("apiKeys.revoke")(function* (ctx, { keyId }) {
+    const { teakUserId } = yield* owner(ctx);
+    yield* revoke(ctx, teakUserId, keyId);
+    return null;
+  })
+);
+
+// Revokes every page now, and answers as if for the first page of 100.
+export const revokeAllUserApiKeys = accountWrite(
+  Schema.Struct({}),
+  Effect.fn("apiKeys.revokeAll")(function* (ctx) {
+    const { teakUserId } = yield* owner(ctx);
+    let first: { hasMore: boolean; revokedCount: number } | null = null;
+    while (true) {
+      const keys = yield* activeKeys(ctx, teakUserId);
+      for (const key of keys) {
+        yield* revoke(ctx, teakUserId, key.id);
       }
-    })
-  ),
-  "apiKeys:rotateUserApiKey": accountWrite(
-    Schema.Struct({ keyId: Schema.String }),
-    Effect.fn("apiKeys.rotate")(function* (ctx, { keyId }) {
-      const { teakUserId } = yield* owner(ctx);
-      const existing = (yield* liveKeys(ctx.global, teakUserId)).find(
-        (key) => key.id === keyId
-      );
-      if (!existing) {
-        return yield* Effect.fail(failure("API key not found"));
+      const hasMore = keys.length === API_KEY_LIST_LIMIT;
+      first ??= { hasMore, revokedCount: keys.length };
+      if (!hasMore) {
+        return first;
       }
-      if (!(existing.status === "active" || existing.status === "disabled")) {
-        return yield* Effect.fail(failure("API key cannot be regenerated"));
-      }
-      const created = yield* mintKey(ctx, teakUserId, existing.name);
-      yield* revoke(ctx, teakUserId, keyId);
-      return created;
-    })
-  ),
-};
+    }
+  })
+);
+
+export const rotateUserApiKey = accountWrite(
+  Schema.Struct({ keyId: Schema.String }),
+  Effect.fn("apiKeys.rotate")(function* (ctx, { keyId }) {
+    const { teakUserId } = yield* owner(ctx);
+    const existing = (yield* liveKeys(ctx.global, teakUserId)).find(
+      (key) => key.id === keyId
+    );
+    if (!existing) {
+      return yield* Effect.fail(failure("API key not found"));
+    }
+    if (!(existing.status === "active" || existing.status === "disabled")) {
+      return yield* Effect.fail(failure("API key cannot be regenerated"));
+    }
+    const created = yield* mintKey(ctx, teakUserId, existing.name);
+    yield* revoke(ctx, teakUserId, keyId);
+    return created;
+  })
+);

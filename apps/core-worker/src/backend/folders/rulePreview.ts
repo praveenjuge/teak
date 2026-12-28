@@ -1,4 +1,4 @@
-import { documentSize, type Value } from "@teak/api/appApi/wireValue";
+import { documentSize, type Value } from "@teak/api/appApi/value";
 import type { CardType } from "@teak/shared/constants";
 import {
   explainInvalidSmartFolderQuery,

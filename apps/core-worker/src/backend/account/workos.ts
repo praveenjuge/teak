@@ -17,12 +17,7 @@ import {
 import { refuse } from "../writes/context";
 import { spendLimit } from "../writes/rateLimits";
 import { newDocumentId } from "../writes/store";
-import {
-  type AccountContext,
-  type AccountWrites,
-  accountWrite,
-  failure,
-} from "./context";
+import { type AccountContext, accountWrite, failure } from "./context";
 
 // Settings' signed-in devices (`securitySessions.ts`,
 // `workos/sessionDevices.ts`) and connected apps' disconnect
@@ -414,90 +409,91 @@ export const applicationDisconnect = Effect.fn("workos.disconnectApplication")(
   }
 );
 
-export const WORKOS_WRITES: AccountWrites = {
-  "securitySessions:listAuthkitSessions": accountWrite(
-    Schema.Struct({ paginationOpts }),
-    Effect.fn("workos.listSessions")(function* (
-      ctx,
-      { paginationOpts: { cursor, numItems } }
-    ) {
-      if (cursor && !WORKOS_SESSION_CURSOR.test(cursor)) {
-        return yield* Effect.fail(
-          failure("Invalid device page. Please refresh.")
-        );
-      }
-      const user = yield* deviceUser(ctx);
-      yield* chargeWorkos(ctx, user.teakUserId);
-      const result = yield* sessionsPage(ctx, user.workosUserId, {
-        limit: Math.max(1, Math.min(Math.floor(numItems), 100)),
-        after: cursor || undefined,
-      });
-      const next = result.after ?? "";
-      const now = yield* Clock.currentTimeMillis;
-      return {
-        page: result.sessions
-          .filter((session) => isLiveSession(session, now))
-          .map((session) => displaySession(session, user.sessionId)),
-        isDone: !next,
-        continueCursor: next,
-      };
-    })
-  ),
-  "securitySessions:revokeAuthkitSession": accountWrite(
-    Schema.Struct({ sessionId: Schema.String }),
-    Effect.fn("workos.revokeSession")(function* (ctx, { sessionId }) {
-      yield* deviceUser(ctx);
-      yield* revokeOne(ctx, sessionId);
-      return null;
-    })
-  ),
-  "securitySessions:revokeOtherAuthkitSessions": accountWrite(
-    Schema.Struct({}),
-    revokeOthers
-  ),
-  "workosConsents:disconnectConnection": accountWrite(
-    Schema.Struct({ consentId: Schema.String }),
-    Effect.fn("workos.disconnectConnection")(function* (ctx, { consentId }) {
-      if (
-        !(ctx.session && ctx.teakUserId && CONNECT_CONSENT_ID.test(consentId))
-      ) {
-        return yield* Effect.fail(failure("WorkOS sign-in required"));
-      }
-      const teakUserId = ctx.teakUserId;
-      const workosUserId = ctx.session.workosUserId;
-      const rows = yield* consentRows(ctx, consentId);
-      const [row] = rows;
-      if (
-        !(
-          rows.length === 1 &&
-          row &&
-          row.userId === teakUserId &&
-          row.workosUserId === workosUserId
-        )
-      ) {
-        return yield* Effect.fail(failure("Connection unavailable"));
-      }
-      const allowed = yield* ctx.writing((w) =>
-        spendLimit(w, "workosDisconnects", { key: teakUserId })
+export const listAuthkitSessions = accountWrite(
+  Schema.Struct({ paginationOpts }),
+  Effect.fn("workos.listSessions")(function* (
+    ctx,
+    { paginationOpts: { cursor, numItems } }
+  ) {
+    if (cursor && !WORKOS_SESSION_CURSOR.test(cursor)) {
+      return yield* Effect.fail(
+        failure("Invalid device page. Please refresh.")
       );
-      if (!allowed.ok) {
-        return yield* Effect.fail(
-          refuse("RATE_LIMITED", "Too many requests", {
-            retryAt: ctx.now + allowed.retryAfter,
-          })
-        );
-      }
-      const result = yield* applicationDisconnect(ctx, {
-        workosUserId: row.workosUserId,
-        clientId: row.clientId,
-        consentId,
-      });
-      if (result !== 204) {
-        return yield* Effect.fail(
-          failure("Connection unavailable. Please try again.")
-        );
-      }
-      return null;
-    })
-  ),
-};
+    }
+    const user = yield* deviceUser(ctx);
+    yield* chargeWorkos(ctx, user.teakUserId);
+    const result = yield* sessionsPage(ctx, user.workosUserId, {
+      limit: Math.max(1, Math.min(Math.floor(numItems), 100)),
+      after: cursor || undefined,
+    });
+    const next = result.after ?? "";
+    const now = yield* Clock.currentTimeMillis;
+    return {
+      page: result.sessions
+        .filter((session) => isLiveSession(session, now))
+        .map((session) => displaySession(session, user.sessionId)),
+      isDone: !next,
+      continueCursor: next,
+    };
+  })
+);
+
+export const revokeAuthkitSession = accountWrite(
+  Schema.Struct({ sessionId: Schema.String }),
+  Effect.fn("workos.revokeSession")(function* (ctx, { sessionId }) {
+    yield* deviceUser(ctx);
+    yield* revokeOne(ctx, sessionId);
+    return null;
+  })
+);
+
+export const revokeOtherAuthkitSessions = accountWrite(
+  Schema.Struct({}),
+  revokeOthers
+);
+
+export const disconnectConnection = accountWrite(
+  Schema.Struct({ consentId: Schema.String }),
+  Effect.fn("workos.disconnectConnection")(function* (ctx, { consentId }) {
+    if (
+      !(ctx.session && ctx.teakUserId && CONNECT_CONSENT_ID.test(consentId))
+    ) {
+      return yield* Effect.fail(failure("WorkOS sign-in required"));
+    }
+    const teakUserId = ctx.teakUserId;
+    const workosUserId = ctx.session.workosUserId;
+    const rows = yield* consentRows(ctx, consentId);
+    const [row] = rows;
+    if (
+      !(
+        rows.length === 1 &&
+        row &&
+        row.userId === teakUserId &&
+        row.workosUserId === workosUserId
+      )
+    ) {
+      return yield* Effect.fail(failure("Connection unavailable"));
+    }
+    const allowed = yield* ctx.writing((w) =>
+      spendLimit(w, "workosDisconnects", { key: teakUserId })
+    );
+    if (!allowed.ok) {
+      return yield* Effect.fail(
+        refuse("RATE_LIMITED", "Too many requests", {
+          retryAt: ctx.now + allowed.retryAfter,
+        })
+      );
+    }
+    const result = yield* applicationDisconnect(ctx, {
+      workosUserId: row.workosUserId,
+      clientId: row.clientId,
+      consentId,
+    });
+    if (result !== 204) {
+      return yield* Effect.fail(
+        failure("Connection unavailable. Please try again.")
+      );
+    }
+    return null;
+  })
+);

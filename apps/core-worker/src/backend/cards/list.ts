@@ -1,7 +1,5 @@
 import type { CardType } from "@teak/shared/constants";
 import { isCardHidden } from "@teak/shared/tags";
-import type { Effect } from "effect";
-import type { ReadContext } from "../reads/context";
 import { cards, folderCards } from "../vault/schema";
 import {
   and,
@@ -15,11 +13,7 @@ import {
   lt,
   lte,
   or,
-  orderBy,
-  sql,
-  whereClause,
 } from "../vault/sqlExpr";
-import { vaultDocuments } from "../vault/vaultSql";
 import type { CardDoc } from "./finish";
 
 // Card lists, read with one SQLite query: newest (or oldest) saved first,
@@ -93,18 +87,6 @@ export const cardListOrder = (order: "asc" | "desc") => {
   const by = order === "asc" ? asc : desc;
   return [by(cards.savedAt), by(cards.creationTime), by(cards.id)];
 };
-
-export const takeCardList = (
-  ctx: Pick<ReadContext, "vault">,
-  options: CardListOptions,
-  order: "asc" | "desc",
-  limit: number
-): Effect.Effect<CardDoc[]> =>
-  vaultDocuments<CardDoc>(
-    ctx.vault,
-    cards,
-    sql`${whereClause(cardListWhere(options))} ${orderBy(...cardListOrder(order))} LIMIT ${limit}`
-  );
 
 export const keepVisible = <T extends Pick<CardDoc, "isHidden" | "tags">>(
   list: T[],

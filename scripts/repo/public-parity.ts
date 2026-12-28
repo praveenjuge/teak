@@ -133,15 +133,6 @@ export const PUBLIC_PARITY_ROWS: readonly PublicParityRow[] =
     ...PUBLIC_PARITY[operationId],
   }));
 
-export interface AppOnlyChange {
-  appFunction: string;
-  feature: string;
-  readBy?: PublicApiOperationId;
-  reason: string;
-}
-
-export const APP_ONLY_CHANGES: readonly AppOnlyChange[] = [];
-
 type JsonSchema = Record<string, unknown>;
 
 export const sampleFromSchema = (schema: JsonSchema): unknown => {

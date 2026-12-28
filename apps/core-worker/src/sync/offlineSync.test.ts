@@ -10,7 +10,7 @@ import { Effect, Layer, Queue } from "effect";
 import { EventJournal } from "effect/eventlog";
 import { Socket } from "effect/socket";
 import type { Env } from "../backend/env";
-import { appAnswer } from "../backend/reads/appApi";
+import { respond, v1Json } from "../backend/reads/v1/envelope";
 import { fakeState } from "../backend/test/storage";
 import { vaultLayer } from "../backend/vault/vaultStorage";
 import { type ApplyWrite, syncServerLayer } from "./vaultSync";
@@ -158,7 +158,7 @@ describe("offline saves reaching the vault", () => {
             if (!saved.includes(content)) {
               saved.push(content);
             }
-            return appAnswer(200, {});
+            return respond(v1Json(200, {}));
           }),
         onSocket: (socket, count) =>
           count > 2
@@ -175,8 +175,8 @@ describe("offline saves reaching the vault", () => {
   it.live("are sent again when the vault answers that it can't yet", () =>
     Effect.gen(function* () {
       const answers = [
-        appAnswer(500, { code: "INTERNAL", error: "Failed" }),
-        appAnswer(409, { code: "IN_PROGRESS", error: "Running" }),
+        respond(v1Json(500, { code: "INTERNAL", error: "Failed" })),
+        respond(v1Json(409, { code: "IN_PROGRESS", error: "Running" })),
       ];
       const saved: string[] = [];
       yield* syncingNotes({
@@ -192,7 +192,7 @@ describe("offline saves reaching the vault", () => {
             if (!saved.includes(content)) {
               saved.push(content);
             }
-            return appAnswer(200, {});
+            return respond(v1Json(200, {}));
           }),
       });
       expect(saved).toEqual(everyNote);
@@ -209,7 +209,7 @@ describe("offline saves reaching the vault", () => {
             started += 1;
             yield* Effect.sleep("40 millis");
             finished += 1;
-            return appAnswer(200, {});
+            return respond(v1Json(200, {}));
           }),
         onSocket: (socket, count) =>
           count > 1

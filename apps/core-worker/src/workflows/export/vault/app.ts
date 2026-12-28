@@ -1,10 +1,6 @@
 import type { PublicApiOperationId } from "@teak/api/contract";
 import { Effect, Exit, Schema } from "effect";
-import {
-  type AccountWrites,
-  accountWrite,
-  owner,
-} from "../../../backend/account/context";
+import { accountWrite, owner } from "../../../backend/account/context";
 import { serializeExport } from "../../../backend/account/v1Reads";
 import type { V1Write } from "../../../backend/cards/v1/writes";
 import {
@@ -13,7 +9,7 @@ import {
 } from "../../../backend/jobs/exports";
 import { DocumentId } from "../../../backend/reads/appApi";
 import { v1Json } from "../../../backend/reads/v1/envelope";
-import { type AppWrites, appWrite } from "../../../backend/writes/appWrite";
+import { appWrite } from "../../../backend/writes/appWrite";
 import { vaultWrite } from "../../../backend/writes/run";
 import { cancelExportJob, startExportJob } from "./jobs";
 
@@ -22,30 +18,20 @@ import { cancelExportJob, startExportJob } from "./jobs";
 // `/v1` does (`POST /v1/exports`, `publicApi/http/exports.ts`). The latest
 // export and `GET /v1/exports/latest` are reads (src/backend/jobs/exports.ts).
 
-export const EXPORT_APP_WRITES: AppWrites = {
-  "dataExport:startExport": appWrite(Schema.Struct({}), (ctx) =>
-    startExportJob(ctx)
-  ),
-  "dataExport:cancelExport": appWrite(
-    Schema.Struct({ jobId: DocumentId }),
-    (ctx, { jobId }) => cancelExportJob(ctx, jobId)
-  ),
-};
+export const cancelExport = appWrite(
+  Schema.Struct({ jobId: DocumentId }),
+  (ctx, { jobId }) => cancelExportJob(ctx, jobId)
+);
 
-export const EXPORT_ACCOUNT_WRITES: AccountWrites = {
-  "dataExport:getExportDownloadUrl": accountWrite(
-    Schema.Struct({ jobId: DocumentId }),
-    (ctx, { jobId }) =>
-      Effect.gen(function* () {
-        const { teakUserId } = yield* owner(ctx);
-        const url = yield* exportDownloadLink(
-          { ...ctx.read, teakUserId },
-          jobId
-        );
-        return url ? { url, expiresInSeconds: DOWNLOAD_URL_TTL_SECONDS } : null;
-      })
-  ),
-};
+export const getExportDownloadUrl = accountWrite(
+  Schema.Struct({ jobId: DocumentId }),
+  (ctx, { jobId }) =>
+    Effect.gen(function* () {
+      const { teakUserId } = yield* owner(ctx);
+      const url = yield* exportDownloadLink({ ...ctx.read, teakUserId }, jobId);
+      return url ? { url, expiresInSeconds: DOWNLOAD_URL_TTL_SECONDS } : null;
+    })
+);
 
 /** POST /v1/exports (`handleStartExportRequest`). */
 const startExport: V1Write = Effect.fn("v1.startExport")(function* (call) {

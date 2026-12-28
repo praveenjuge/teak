@@ -91,6 +91,18 @@
   },
   "overrides": [
     {
+      // This folder's package.json only marks it free of side effects, so a deployed bundle can leave it out; its
+      // dependencies are the Core Worker's.
+      "includes": ["apps/core-worker/src/backend/devSeed/**"],
+      "linter": {
+        "rules": {
+          "correctness": {
+            "noUndeclaredDependencies": "off"
+          }
+        }
+      }
+    },
+    {
       "includes": [
         "**/__tests__/**",
         "**/*.test.*",

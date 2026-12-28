@@ -14,7 +14,6 @@ import {
 import { Effect, Schema } from "effect";
 import {
   type AccountContext,
-  type AccountWrites,
   accountWrite,
   owner,
 } from "../../../backend/account/context";
@@ -27,7 +26,7 @@ import {
 import { bucketedSignatureExpiry } from "../../../backend/cards/fileUrls";
 import { DocumentId } from "../../../backend/reads/appApi";
 import type { SessionDoc } from "../../../backend/uploads/multipart";
-import { type AppWrites, appWrite } from "../../../backend/writes/appWrite";
+import { appWrite } from "../../../backend/writes/appWrite";
 import { refuse } from "../../../backend/writes/context";
 import { queueObjectDeletion } from "../../../backend/writes/outbox";
 import { hmacSha256Hex } from "../../../services/crypto";
@@ -379,40 +378,43 @@ const getImportReportUrl = Effect.fn("import.reportUrl")(function* (
 
 const jobArgs = Schema.Struct({ jobId: DocumentId });
 
-export const IMPORT_ACCOUNT_WRITES: AccountWrites = {
-  "importUpload:createImportUpload": accountWrite(
-    Schema.Struct({
-      mode: Schema.Literals(FILES_IMPORT_MODES),
-      fileName: Schema.String,
-      fileSize: Schema.Finite,
-      fileLastModified: Schema.Finite,
-    }),
-    createImportUpload
-  ),
-  "importUpload:resumeImportUpload": accountWrite(
-    Schema.Struct({
-      fileName: Schema.String,
-      fileSize: Schema.Finite,
-      fileLastModified: Schema.Finite,
-    }),
-    resumeImportUpload
-  ),
-  "importUpload:completeImportUpload": accountWrite(
-    jobArgs,
-    completeImportUpload
-  ),
-  "importUpload:cancelImport": accountWrite(jobArgs, cancelImport),
-  "importUpload:getImportReportUrl": accountWrite(jobArgs, getImportReportUrl),
-};
+export const createImportUploadWrite = accountWrite(
+  Schema.Struct({
+    mode: Schema.Literals(FILES_IMPORT_MODES),
+    fileName: Schema.String,
+    fileSize: Schema.Finite,
+    fileLastModified: Schema.Finite,
+  }),
+  createImportUpload
+);
 
-export const IMPORT_APP_WRITES: AppWrites = {
-  "dataImport:recordImportPart": appWrite(
-    Schema.Struct({
-      jobId: DocumentId,
-      partNumber: Schema.Finite,
-      etag: Schema.String,
-      size: Schema.Finite,
-    }),
-    recordImportPart
-  ),
-};
+export const resumeImportUploadWrite = accountWrite(
+  Schema.Struct({
+    fileName: Schema.String,
+    fileSize: Schema.Finite,
+    fileLastModified: Schema.Finite,
+  }),
+  resumeImportUpload
+);
+
+export const completeImportUploadWrite = accountWrite(
+  jobArgs,
+  completeImportUpload
+);
+
+export const cancelImportWrite = accountWrite(jobArgs, cancelImport);
+
+export const getImportReportUrlWrite = accountWrite(
+  jobArgs,
+  getImportReportUrl
+);
+
+export const recordImportPartWrite = appWrite(
+  Schema.Struct({
+    jobId: DocumentId,
+    partNumber: Schema.Finite,
+    etag: Schema.String,
+    size: Schema.Finite,
+  }),
+  recordImportPart
+);

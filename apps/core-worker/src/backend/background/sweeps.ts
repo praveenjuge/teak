@@ -53,6 +53,7 @@ export const VAULT_SWEEP_SCHEDULE: Record<string, JobSchedule> = {
   cleanupExpiredFolderRuleRuns: EVERY_6H,
   cleanupExpiredUploadSessions: EVERY_6H,
   cleanupFinishedLinkPastes: DAILY_01,
+  cleanupIdempotencyKeys: DAILY_01,
   cleanupInboundEmailReceipts: DAILY_01,
   cleanupOldDeletedCards: DAILY_01,
   cleanupSemanticSearchCache: EVERY_6H,
@@ -211,7 +212,10 @@ export const resumeVaultSweep = Effect.fn("resumeVaultSweep")(function* () {
 const IDEMPOTENCY_BATCH = 500;
 const IDEMPOTENCY_MAX_BATCHES = 20;
 
-/** `startIdempotencyCleanup`: expired `/v1` idempotency keys go. */
+/**
+ * `startIdempotencyCleanup`: expired `/v1` idempotency keys go from D1, which
+ * has only those from before vaults kept their own (cards/v1/idempotency.ts).
+ */
 export const cleanUpIdempotencyKeys = Effect.fn("cleanUpIdempotencyKeys")(
   function* () {
     const now = yield* Clock.currentTimeMillis;

@@ -17,14 +17,14 @@ export { runCrons } from "./background/sweeps";
 export { UserVault } from "./vault/userVault";
 
 // The backend half of the Worker (src/index.ts wires it in): the API, MCP
-// and app API app, the caller check the edge limits by, Save by email, and
+// and app socket routes, the caller check the edge limits by, Save by email, and
 // the crons and sweeps.
 
 const app = createApp();
 
 /**
  * The backend as the edge proxy (src/edge/apiProxy.ts) calls it: API, MCP,
- * app API and Polar's webhooks, each with what the edge settled about it,
+ * the app sockets and Polar's webhooks, each with what the edge settled about it,
  * and the caller check (`authorizeV1`) the edge charges its limits by.
  */
 export const backendEdge = (env: Env, ctx: ExecutionContext) => ({

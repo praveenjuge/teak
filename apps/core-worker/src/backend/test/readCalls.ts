@@ -1,4 +1,3 @@
-import type { AppApiFunctionName } from "@teak/api/appApi/contract";
 import type { PublicApiOperationId } from "@teak/api/contract";
 import { Effect } from "effect";
 import type { JwtClaims } from "../auth/jwksCache";
@@ -7,9 +6,8 @@ import { readAnswer } from "../reads/serve";
 import { SESSION_ID, USER_ID } from "./authKit";
 import { type Scenario, TEAK_USER } from "./vaultScenario";
 
-// Runs ported reads in a test vault the way the routes do: an app API
-// query for a signed-in session (or no one), and a `/v1` GET for the vault's
-// owner. Shared by the library, account and jobs tests.
+// Runs a `/v1` GET in a test vault the way the route does, for the vault's
+// owner: an API key's call, or a Teak app's with a session.
 
 export const session = (claims: JwtClaims = {}): SessionCaller => ({
   claims: { email: "reader@example.com", name: "Reader", ...claims },
@@ -18,33 +16,6 @@ export const session = (claims: JwtClaims = {}): SessionCaller => ({
   sessionId: SESSION_ID,
   workosUserId: USER_ID,
 });
-
-export const callApp = (
-  world: Scenario,
-  name: AppApiFunctionName,
-  args: unknown = {},
-  {
-    caller = session(),
-    env = {},
-  }: { caller?: SessionCaller | null; env?: Partial<ReadEnv> & object } = {}
-) =>
-  Effect.gen(function* () {
-    const response = yield* readAnswer(
-      world.stores,
-      { ...world.env, ...env },
-      {
-        kind: "app",
-        name,
-        body: JSON.stringify(args),
-        requestUrl: "https://api.teakvault.com/app",
-        session: caller,
-      }
-    );
-    return {
-      status: response.status,
-      body: JSON.parse(response.body) as any,
-    };
-  });
 
 export const callV1 = (
   world: Scenario,

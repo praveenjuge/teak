@@ -8,7 +8,6 @@ import type {
 } from "../../../protocol";
 import {
   type AccountContext,
-  type AccountWrites,
   accountWrite,
   owner,
 } from "../../account/context";
@@ -452,16 +451,11 @@ export const checkCardLinkFor = Effect.fn("links.checkCardLink")(function* (
     : original(result.outcome, result.reason);
 });
 
-export const linkCheckWrites = (
-  deps: LinkCheckDeps = defaultDeps
-): AccountWrites => ({
-  "card/linkCheck:checkCardLinkForOpen": accountWrite(
-    Schema.Struct({ cardId: Schema.String }),
-    (ctx, { cardId }) =>
-      Effect.flatMap(owner(ctx), ({ teakUserId }) =>
-        checkCardLinkFor(ctx, teakUserId, cardId, deps)
-      )
-  ),
-});
+export const linkCheckForOpen = (deps: LinkCheckDeps = defaultDeps) =>
+  accountWrite(Schema.Struct({ cardId: Schema.String }), (ctx, { cardId }) =>
+    Effect.flatMap(owner(ctx), ({ teakUserId }) =>
+      checkCardLinkFor(ctx, teakUserId, cardId, deps)
+    )
+  );
 
-export const LINK_CHECK_WRITES: AccountWrites = linkCheckWrites();
+export const checkCardLinkForOpen = linkCheckForOpen();

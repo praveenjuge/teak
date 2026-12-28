@@ -1,4 +1,4 @@
-import type { Value } from "@teak/api/appApi/wireValue";
+import type { Value } from "@teak/api/appApi/value";
 import { Effect } from "effect";
 import { ReadError } from "../reads/appApi";
 import type { GlobalDb, ReadEnv, VaultDb } from "../reads/context";
