@@ -342,6 +342,26 @@ it.live("pages that end in one that can't be read offer another try", () =>
   })
 );
 
+it.live("reads the cards beside the open one, once it stays open", () =>
+  Effect.gen(function* () {
+    yield* open({ selectedCardId: "b" });
+    yield* answer(
+      ["a", "b", "c", "d"].map((id) => card(id, id, { type: "link" }))
+    );
+    const read = () =>
+      transport.requests
+        .filter(({ path }) => path === "getCard")
+        .map(({ args }) => (args.params as { cardId: string }).cardId);
+    yield* pass(50);
+    // Rushing on before "b" settles leaves its neighbours alone.
+    yield* move({ selectedCardId: "c" });
+    expect(read()).toEqual([]);
+    yield* pass(250);
+    yield* pass(3000);
+    expect(read()).toEqual(["d", "b"]);
+  })
+);
+
 it.live("steps through the cards, from where the last step is going", () =>
   Effect.gen(function* () {
     yield* open({ selectedCardId: "a" });

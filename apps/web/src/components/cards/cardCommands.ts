@@ -2,26 +2,15 @@ import { Effect, Layer, Schema } from "effect";
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import * as Command from "effect/ui/Command";
 import { StoreService } from "@/lib/appStore/ui";
-import { cardFileFormat } from "@/lib/cardTypes";
-import { prefetchCardModalMedia } from "@/lib/prefetchCardMedia";
-import { cardQueries } from "@/lib/queries/cards";
 import { forgetUpload } from "@/lib/upload/pendingUploads";
 import { retryUpload } from "@/lib/upload/uploads";
-import { preloadOpenCard } from "../card-modal/loadOpenCard";
-import {
-  fileTextProps,
-  requestPreparedText,
-} from "../card-previews/preparedTextCache";
-import { preloadMarkdownTextEditor } from "../text-editor/richEditorLater";
 import { TileCard } from "./CardTile";
 import { CopyCard, OpenCardLink, RefreshCard } from "./cardItemCommands";
+import { warmCard } from "./warmCard";
 
 const card = { card: TileCard };
 
-/**
- * Gets ready for a card to open: its dialog and picture, and with `detail`
- * everything it reads from the server.
- */
+/** `warmCard`, for a card's tile. */
 export class WarmCard extends Command.Service<WarmCard>()("cards/Warm", {
   args: { ...card, detail: Schema.Boolean },
 }) {
@@ -29,30 +18,8 @@ export class WarmCard extends Command.Service<WarmCard>()("cards/Warm", {
     Effect.map(
       StoreService,
       (store) =>
-        ({ card: { fileUrl, ...rest }, detail }) => {
-          const { id, type } = rest;
-          const text =
-            type === "document" &&
-            fileTextProps({
-              cardId: id,
-              fileUrl,
-              format: cardFileFormat(rest),
-            });
-          return Effect.all(
-            [
-              preloadOpenCard,
-              Effect.sync(() => prefetchCardModalMedia({ ...rest, fileUrl })),
-              text ? Effect.ignore(requestPreparedText(text)) : Effect.void,
-              detail
-                ? Effect.ignore(store.prefetch(cardQueries.byUrlId({ id })))
-                : Effect.void,
-              detail && type === "text"
-                ? Effect.ignore(preloadMarkdownTextEditor)
-                : Effect.void,
-            ],
-            { concurrency: "unbounded", discard: true }
-          );
-        }
+        ({ card: warmed, detail }) =>
+          warmCard(store, warmed, detail)
     )
   );
 }

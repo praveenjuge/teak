@@ -6,6 +6,7 @@ import { Effect, Stream } from "effect";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
 import { isOptimisticCard } from "@/components/cards/types";
+import { warmCard } from "@/components/cards/warmCard";
 import { emptyOf } from "@/components/library/emptyState";
 import {
   type AppStore,
@@ -38,6 +39,7 @@ import {
 } from "@/lib/folders";
 import { gridView, reportFirstGridPage } from "@/lib/gridTiming";
 import { translationsAtom } from "@/lib/i18n";
+import { idle } from "@/lib/idle";
 import type { LibraryArgs } from "@/lib/librarySearch";
 import type { LibraryView } from "@/lib/libraryViews";
 import { searchNoteText } from "@/lib/noResults";
@@ -80,6 +82,9 @@ export type LibraryDoors = Pick<
 > & { readonly switchCard: (cardId: string) => void };
 
 type Pages = Parameters<typeof libraryCards>[0];
+
+/** How long a card is open before its neighbours load, so rushing past doesn't load them all. */
+const NEIGHBOURS_AFTER_MS = 250;
 
 // One empty list, so nothing that follows the cards changes while they load.
 const NO_CARDS: readonly ClientCard[] = [];
@@ -539,6 +544,29 @@ export const makeLibraryPage = (
     return { from, next: Boolean(next), previous: Boolean(previous) };
   });
 
+  /** The ids on either side of the open card, the next one first. */
+  const neighboursAtom = steadyAtom((get): readonly string[] => {
+    const { from } = get(stepsAtom);
+    const { next, previous } = from(get(inputAtom).selectedCardId);
+    return [next, previous].filter((id) => id !== undefined);
+  });
+  /** Gets the cards the arrow keys reach ready while one is open. */
+  const warmNeighbours = (ids: readonly string[]) =>
+    Effect.sleep(NEIGHBOURS_AFTER_MS).pipe(
+      Effect.andThen(idle()),
+      Effect.andThen(() => {
+        const shown = [
+          ...registry.get(pinnedCardsAtom),
+          ...registry.get(displayAtom),
+        ];
+        return Effect.forEach(
+          ids.flatMap((id) => shown.find((card) => card.id === id) ?? []),
+          (card) => warmCard(store, card, true),
+          { concurrency: "unbounded", discard: true }
+        );
+      })
+    );
+
   /** Where Revisit can start, if this page has it. */
   const revisitAtom = Atom.make((get): "empty" | "ready" | undefined => {
     const { showArchivedOnly, showTrashOnly } = get(searchAtom).searchState;
@@ -780,6 +808,9 @@ export const makeLibraryPage = (
       yield* Effect.addFinalizer(() => Effect.sync(search.stop));
       yield* seek;
       yield* report;
+      yield* follow(neighboursAtom, (ids) =>
+        ids.length > 0 ? warmNeighbours(ids) : Effect.void
+      );
       yield* follow(tidyAtom, ({ folderQuery, url }) =>
         Effect.sync(() => search.tidy(url, folderQuery))
       );
