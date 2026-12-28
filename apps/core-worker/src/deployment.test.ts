@@ -2,6 +2,10 @@ import { test } from "bun:test";
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { expect, it } from "@teak/effect-test";
+import {
+  DEFAULT_MINIMUM_APP_VERSIONS,
+  isAppVersionBelow,
+} from "@teak/shared/appVersions";
 import { Effect } from "effect";
 import { unstable_readConfig } from "wrangler";
 import rootPackageJson from "../../../package.json";
@@ -157,4 +161,20 @@ it("the production worker names its own public origin", () => {
   expect(readWorkerConfig("../wrangler.jsonc").vars.FILES_BASE).toBe(
     "https://files.teakvault.com"
   );
+});
+
+test("no app version the backend can't serve gets past the update screen", () => {
+  const { vars } = readWorkerConfig("../wrangler.jsonc");
+  expect(
+    isAppVersionBelow(
+      String(vars.MINIMUM_APPLE_APP_VERSION),
+      DEFAULT_MINIMUM_APP_VERSIONS.apple
+    )
+  ).toBe(false);
+  expect(
+    isAppVersionBelow(
+      String(vars.MINIMUM_ANDROID_APP_VERSION),
+      DEFAULT_MINIMUM_APP_VERSIONS.android
+    )
+  ).toBe(false);
 });

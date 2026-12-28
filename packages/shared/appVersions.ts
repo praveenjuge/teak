@@ -1,9 +1,11 @@
 /**
  * The oldest Apple and Android app versions the backend still serves. An app
  * below its minimum shows an "Update Teak" screen instead of signing in or
- * syncing. The apps read these from `auth:getAuthMode`.
+ * syncing. The apps read these from `GET /v1/auth/config`, and builds older than
+ * 1.1.0 from `POST /app/auth/getAuthMode`.
  *
- * The defaults block nothing; raise one with MINIMUM_APPLE_APP_VERSION or
+ * The backend no longer serves what builds older than the defaults call; block
+ * later ones with MINIMUM_APPLE_APP_VERSION or
  * MINIMUM_ANDROID_APP_VERSION on the deployment.
  */
 export interface MinimumAppVersions {
@@ -12,8 +14,8 @@ export interface MinimumAppVersions {
 }
 
 export const DEFAULT_MINIMUM_APP_VERSIONS: MinimumAppVersions = {
-  android: "1.0.0",
-  apple: "1.0.0",
+  android: "1.1.0",
+  apple: "1.1.0",
 };
 
 const VERSION_PART = /^\d{1,6}$/;

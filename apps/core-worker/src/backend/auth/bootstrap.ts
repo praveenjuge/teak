@@ -15,13 +15,6 @@ import { readSetting, settings } from "../../services/config";
 import { asGlobalFailure } from "../../services/globalDatabase";
 import type { Env } from "../env";
 import { users } from "../global/schema";
-import {
-  appAnswer,
-  appFailure,
-  appOutcome,
-  parseAppArgs,
-  type ReadResponse,
-} from "../reads/appApi";
 import type { GlobalDb } from "../reads/context";
 import { documentsOfRows } from "../reads/documents";
 import { resolveSessionOwner } from "../reads/session";
@@ -265,15 +258,6 @@ export const bootstrapUser = Effect.fn("bootstrap.user")(function* <E>(
     : { status: "quarantined", reason: owner.reason };
 });
 
-const BOOTSTRAP_ARGS = {
-  "workosBootstrap:ensureUserWithSignup": signupArgs,
-} as const;
-
-export type BootstrapFunction = keyof typeof BOOTSTRAP_ARGS;
-
-export const isBootstrapFunction = (name: string): name is BootstrapFunction =>
-  Object.hasOwn(BOOTSTRAP_ARGS, name);
-
 export const bootstrap = (
   env: Env,
   claims: JwtClaims | null,
@@ -291,19 +275,3 @@ export const bootstrap = (
         ).pipe(Effect.provide(Vaults.layer(env.USER_VAULT))),
     })
   );
-
-export const bootstrapAnswer = (
-  env: Env,
-  name: BootstrapFunction,
-  claims: JwtClaims | null,
-  body: string
-): Effect.Effect<ReadResponse> => {
-  const parsed = parseAppArgs(BOOTSTRAP_ARGS[name], body);
-  if ("answer" in parsed) {
-    return Effect.succeed(parsed.answer);
-  }
-  return appOutcome(() => bootstrap(env, claims, parsed.args)).pipe(
-    Effect.map((result) => appAnswer(200, result)),
-    Effect.catch((error) => appFailure(error, "write"))
-  );
-};

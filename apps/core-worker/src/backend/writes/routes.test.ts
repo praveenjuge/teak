@@ -54,40 +54,6 @@ const env = (extra: Partial<Env> = {}) =>
 
 const app = createApp({ keySet: () => authKit.keySet });
 
-const appWrite = Effect.fnUntraced(function* (
-  path: string,
-  body: unknown,
-  extra: Partial<Env> = {}
-) {
-  return yield* Effect.flatMap(authKit.sign(), (token) =>
-    Effect.promise(() =>
-      app.fetch(
-        new Request(`https://teak-api.test${path}`, {
-          method: "POST",
-          headers: { Authorization: `Bearer ${token}` },
-          body: JSON.stringify(body),
-        }),
-        env(extra)
-      )
-    )
-  );
-});
-
-describe("POST /app/<mutation>", () => {
-  it.live("runs a card write in the session's vault", () =>
-    Effect.gen(function* () {
-      const response = yield* appWrite("/app/cards/createCard", {
-        content: "Saved through the route",
-      });
-      expect(response.status).toBe(200);
-      expect(vaults).toEqual([TEAK_USER]);
-      expect(documents(world, vault.cards).map((card) => card.content)).toEqual(
-        ["Saved through the route"]
-      );
-    })
-  );
-});
-
 describe("/v1 writes", () => {
   it.live("takes an API key D1 holds", () =>
     Effect.gen(function* () {

@@ -1,17 +1,10 @@
-import {
-  APP_API_FUNCTIONS,
-  appApiFunctionFor,
-} from "@teak/api/appApi/contract";
 import { matchPublicApiOperation } from "@teak/api/contract";
 import { buildPublicApiOpenApi } from "@teak/api/openapi/document";
 import { Effect } from "effect";
-import { fromPromise } from "../../boundary/entry";
-import { type RouteServices, route } from "../../boundary/router";
+import { route } from "../../boundary/router";
 import { IN_WORKER_BACKEND_ORIGIN } from "../../edge/apiProxy";
-import { GlobalDatabase, Vaults } from "../../services";
-import { bootstrapAnswer, isBootstrapFunction } from "../auth/bootstrap";
-import type { JwtClaims, KeySet } from "../auth/jwksCache";
-import type { WorkosSession } from "../auth/workosSession";
+import { authConfig } from "../account/reads";
+import type { KeySet } from "../auth/jwksCache";
 import type { Env } from "../env";
 import {
   forwardMetrics,
@@ -20,54 +13,21 @@ import {
   OTLP_TRACES_PATH,
   otlpCorsHeaders,
 } from "../tracing/otlpProxy";
-import { servesAppWrite } from "../writes/app";
-import { appAnswer, appApiHeaders } from "./appApi";
-import type { SessionCaller } from "./context";
-import { notServedBody } from "./serve";
-import { resolveSessionOwner, sessionTeakUserId } from "./session";
 import { gatewayHeaders } from "./v1/envelope";
 import { serveV1 } from "./v1/http";
-import { fromReadResponse, v1Answer } from "./v1/operation";
+import { v1Answer } from "./v1/operation";
 
-// The app API (`POST /app/<module>/<name>`) and `/v1` routes: every query
-// and GET, and the card writes (src/backend/writes), each answered by its port
-// inside the caller's vault. A function the backend doesn't serve answers 501.
+// The `/v1` routes: every operation runs inside the caller's vault.
 //
 // `/v1` takes API keys, checked against D1, WorkOS Connect tokens and the
 // Teak apps' AuthKit session tokens (src/auth/v1Caller.ts). The MCP server
 // (src/mcp) runs its tool calls through `serveV1Operation`, as its caller.
 
-export type SessionCheck = (
-  request: Request,
-  env: Env
-) => Effect.Effect<
-  { claims: JwtClaims; session: WorkosSession } | null,
-  unknown,
-  RouteServices
->;
-
 /** An empty answer to a CORS preflight. */
 const preflight = (headers: () => HeadersInit) => () =>
   Effect.sync(() => new Response(null, { status: 204, headers: headers() }));
 
-const NO_USER_VAULT = "__no_user__";
-
-const appJson = (status: number, body: unknown) =>
-  fromReadResponse(appAnswer(status, body));
-
-const sessionCaller = (verified: WorkosSession, claims: JwtClaims) =>
-  GlobalDatabase.use(({ db }) =>
-    resolveSessionOwner(db, verified.workosUserId, verified.emailVerified)
-  ).pipe(
-    Effect.map((owner): SessionCaller => ({ ...verified, claims, owner }))
-  );
-
-export const readRoutes = (
-  keySet: (env: Env) => KeySet,
-  checkSession: SessionCheck
-) => [
-  // CORS preflights, answered as `appApi/http.ts` and `v1CorsPreflight` do.
-  route("OPTIONS", "/app/*", preflight(appApiHeaders)),
+export const readRoutes = (keySet: (env: Env) => KeySet) => [
   route("OPTIONS", "/v1/*", preflight(gatewayHeaders)),
 
   // The apps' trace spans, passed on to PostHog (`tracing/otlpProxy.ts`).
@@ -89,61 +49,11 @@ export const readRoutes = (
     })
   ),
 
-  route("POST", "/app/*", ({ env, request }) =>
-    Effect.gen(function* () {
-      const fn = appApiFunctionFor(new URL(request.url).pathname);
-      if (!fn) {
-        return appJson(404, { code: "NOT_FOUND", error: "Not found" });
-      }
-      // Signed out (no token, or one that doesn't verify), a function
-      // runs as no one.
-      const verified = yield* checkSession(request, env);
-      const kind = APP_API_FUNCTIONS[fn.name];
-      // Sign-in's bootstrap may run for a WorkOS user with no Teak owner
-      // yet, so it runs here, not in a vault.
-      const { name } = fn;
-      if (isBootstrapFunction(name)) {
-        const body = yield* fromPromise(() => request.text());
-        return fromReadResponse(
-          yield* bootstrapAnswer(env, name, verified?.claims ?? null, body)
-        );
-      }
-      if (kind !== "query" && !servesAppWrite(fn.name)) {
-        return appJson(501, notServedBody(fn.name));
-      }
-      const session = verified
-        ? yield* sessionCaller(verified.session, verified.claims)
-        : null;
-      const teakUserId = sessionTeakUserId(session);
-      const body = yield* fromPromise(() => request.text());
-      const answer = yield* Vaults.use((vaults) =>
-        vaults.call(teakUserId ?? NO_USER_VAULT, (vault, trace) =>
-          kind === "query"
-            ? vault.serveRead(
-                {
-                  kind: "app",
-                  name: fn.name,
-                  body,
-                  requestUrl: request.url,
-                  session,
-                },
-                trace
-              )
-            : vault.serveWrite(
-                {
-                  kind: "app",
-                  name: fn.name,
-                  body,
-                  requestUrl: request.url,
-                  session,
-                  teakUserId,
-                },
-                trace
-              )
-        )
-      );
-      return fromReadResponse(answer);
-    })
+  // Store builds older than 1.1.0 ask here for the oldest version that still
+  // works, and show "Update Teak". It is all that is left of the API they
+  // called; `/v1/auth/config` answers newer builds the same.
+  route("POST", "/app/auth/getAuthMode", ({ env }) =>
+    Effect.sync(() => v1Answer(200, authConfig({ env })))
   ),
 
   ...(["GET", "POST", "PUT", "PATCH", "DELETE"] as const).map((method) =>

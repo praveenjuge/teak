@@ -193,7 +193,7 @@ Save by email needs Cloudflare Email Routing on a subdomain such as `in.yourdoma
 ### Web (`apps/web/.env.local`)
 
 ```bash
-VITE_PUBLIC_API_URL=https://yourdomain.com/api # The app API, on the Core Worker's edge proxy
+VITE_PUBLIC_API_URL=https://yourdomain.com/api # The API, on the Core Worker's edge proxy
 WORKOS_CLIENT_ID=client_...                  # Same as the Core Worker
 WORKOS_COOKIE_PASSWORD=...                   # At least 32 random characters: openssl rand -base64 32
 VITE_PUBLIC_WORKOS_REDIRECT_URI=http://localhost:3000/app/callback

@@ -1,4 +1,3 @@
-import { APP_API_PATH_PREFIX } from "@teak/api/appApi/contract";
 import { WELL_KNOWN_PATHS } from "@teak/api/contract";
 import { parseBearer } from "@teak/shared/bearer";
 import { CLIENT_LISTS_PATH } from "@teak/shared/clientListsPath";
@@ -239,17 +238,16 @@ export const handleApiProxyRequest = (
       }
 
       // Rate-limit first, so a refused caller never makes the Worker buffer a body.
-      // The apps sign in with an AuthKit session, on their app API routes and on
-      // `/v1`, which these limits can't tell from a made-up token; the backend
+      // The apps sign in with an AuthKit session, which these limits can't tell
+      // from a made-up token; the backend
       // keeps their limits as it does when the apps call it directly, and limits
       // a token that isn't a session as any other. A request without one is
       // limited like any other.
       const bearer = parseBearer(incoming.headers.get("authorization"));
       const isAppSession =
         bearer !== null &&
-        (upstreamPath.startsWith(APP_API_PATH_PREFIX) ||
-          (env.WORKOS_CLIENT_ID !== undefined &&
-            claimsSessionIssuer(bearer, env.WORKOS_CLIENT_ID)));
+        env.WORKOS_CLIENT_ID !== undefined &&
+        claimsSessionIssuer(bearer, env.WORKOS_CLIENT_ID);
       const rateLimit = isAppSession ? undefined : options.rateLimit;
       let handoff: EdgeHandoff | undefined;
       if (rateLimit) {

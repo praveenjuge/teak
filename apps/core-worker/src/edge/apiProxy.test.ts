@@ -467,7 +467,7 @@ describe("every API surface", () => {
           Response.json({ from: "teak-api" })
         );
         const requests = [
-          new Request("https://teakvault.com/api/app/cards/getCards", {
+          new Request("https://teakvault.com/api/v1/cards/bulk", {
             body: "{}",
             headers: { authorization: "Bearer session.jwt.sig" },
             method: "POST",
@@ -501,7 +501,7 @@ describe("every API surface", () => {
             body: "{}",
             forwardedHost: "teakvault.com",
             method: "POST",
-            url: `${IN_WORKER_BACKEND_ORIGIN}/app/cards/getCards`,
+            url: `${IN_WORKER_BACKEND_ORIGIN}/v1/cards/bulk`,
           },
           {
             auth: "Bearer teak_sk_test",

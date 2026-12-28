@@ -210,8 +210,8 @@
     "FILES_BASE": "https://files.teakvault.com",
     "WORKOS_CLIENT_ID": "client_01M46HC8K0DD50SC59QX9DV3MX",
     "WORKOS_AUTHKIT_DOMAIN": "https://teak.authkit.app",
-    "MINIMUM_APPLE_APP_VERSION": "1.0.99",
-    "MINIMUM_ANDROID_APP_VERSION": "1.0.99",
+    "MINIMUM_APPLE_APP_VERSION": "1.1.0",
+    "MINIMUM_ANDROID_APP_VERSION": "1.1.0",
     "INBOUND_EMAIL_DOMAIN": "in.teakvault.com",
     "MAX_BODY_BYTES": "1048576"
   },

@@ -98,45 +98,19 @@ Steps:
 - MCP is stateless JSON-RPC answered as Server-Sent Events (`event: message` / `data: {…}`); it needs `Content-Type: application/json` (415) and an `Accept` with both `application/json` and `text/event-stream` (406). `initialize` with an unknown `protocolVersion` answers Teak's latest, never the one sent.
 - Never paste the key anywhere; write `<redacted>`.
 
-## App API
+## Old app versions
 
 User docs: [Architecture → Public API and MCP](../../../../apps/docs/content/docs/%28open-source%29/architecture.mdx#public-api-and-mcp).
 
-The web, Apple and Android apps call every backend function they use over plain HTTP with their AuthKit session: `POST /app/<module>/<name>` with the function's arguments as the JSON body, answered by the Core Worker's backend in the wire format of `packages/api/src/appApi/wireValue.ts`. Requests arrive at `/api/app/...` on the API host.
+Apple and Android builds older than 1.1.0 called `POST /app/<module>/<name>`. Only the route they read the minimum version from is left, so they show "Update Teak".
 
-- `app-api-parity`, `app-api-writes`, `app-api-signed-out`, `app-api-edge`, `app-api-errors`, `app-api-clients-through-edge`
+- `app-api-retired`
 
-**Reach it:**
+**Reach it:** `$SITE/app/...`, with `SITE` as `https://teakvault.com/api` or `urls.apiOrigin`.
 
-- Only Apple and Android store builds older than 1.1.0 call it. The web app and the 1.1.0 apps call `/v1` ([android](./apps.md#android-app), `android-v1`); it stays until the minimum app versions pass those builds.
-- Directly: `$SITE/app/<module>/<name>` (`urls.apiOrigin`). Through the edge: `https://teakvault.com/api/app/...`, locally `http://localhost:<coreWorker port>/api/app/...`.
+**Proved by** `bun test src/backend/app.test.ts src/deployment.test.ts` from `apps/core-worker`.
 
-**Proved by** `bun test src/backend/app.test.ts src/backend/reads/reads.test.ts src/backend/writes/routes.test.ts` from `apps/core-worker` (Write, Signed out, Errors). No E2E spec calls the app API since Dec 10 2026.
-
-*Driving it with curl and scripts/api-key.ts.*
-
-Preconditions: the stack is up and the doctor passes. Get a 15-minute session token (rerun when calls turn signed out):
-
-```bash
-bun .agents/skills/verify-teak/scripts/api-key.ts session
-export TOKEN="$(jq -r .accessToken .agents/.state/verify/session.json)"
-export SITE="$(jq -r .apiUrl .agents/.state/verify/session.json)"
-E=.agents/.state/verify/<run-id> && mkdir -p "$E"
-app() { curl -sS -w '  [%{http_code}]\n' -X POST "$SITE/app/$1" -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -d "${2:-{\}}"; }
-```
-
-Steps (save each to `$E/app-<step>.txt`):
-
-- **Parity.** `app auth/getCurrentUser`, `app cards/trashCount`, `app folders/listFolders`, `app cards/searchCardsPaginated '{"paginationOpts":{"cursor":null,"numItems":5}}'`: 200 with the account's data (its email, the "Start here" folder).
-- **Edge proxy.** Repeat **Parity** with `SITE=http://localhost:<coreWorker port>/api` (`ports.coreWorker`): same bodies; never 429 with a bearer.
-- **Clients through the edge.** Sign in to the web app: the network log (`read_network_requests`) shows every `/v1/...` and `/app/...` call on `urls.apiOrigin` (cards go through `/v1`, file uploads through `/app/cards/...`); the CSP's `connect-src` lists it. `grep -E "POST /api/app/" .agents/.state/stack.log` shows them, server renders and native E2E launches ([android](./apps.md#android-app), [apple](./apps.md#apple-app-iphone-ipad-mac)) included. Release: `BuildConfig.APP_API_URL` and `TeakAppAPIURL` in `Info.plist` are `https://teakvault.com/api`.
-
-**Gotchas:**
-
-- Locally the routes are this checkout's Core Worker, live on save.
-- Bodies use the wire format (`packages/api/src/appApi/wireValue.ts`): a 64-bit integer is `{"$integer": "<base64>"}`, bytes `{"$bytes": "<base64>"}`; an empty body is `{}`.
-- An expired token is treated as signed out (200 `null`, 401 on writes), not an error.
-- `scripts/repo/app-api.test.ts` fails when an app calls an unlisted function or the committed `openapi.json` is stale; regenerate with `bun --no-env-file run scripts/app-api/openapi.ts`.
+- **Retired.** `curl -sS -X POST "$SITE/app/auth/getAuthMode" -d '{}'` is 200 with `minimumAppVersions` at 1.1.0 or later, and `curl -sS -X POST "$SITE/app/cards/trashCount" -d '{}'` is 404.
 
 ## Teak in Claude
 

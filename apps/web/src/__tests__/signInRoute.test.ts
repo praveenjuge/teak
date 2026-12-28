@@ -193,7 +193,7 @@ const authMode = (signupsDisabled: boolean) =>
         primary: "workos",
         signupsDisabled,
         accountChangesPaused: false,
-        minimumAppVersions: { android: "1.0.0", apple: "1.0.0" },
+        minimumAppVersions: { android: "1.1.0", apple: "1.1.0" },
       })
     );
   }) as typeof fetch;

@@ -69,7 +69,7 @@ Turbo replays a cached pass until the workspace's files change. A test that read
 - Use unique markers per run (`generateTestContent` in `packages/tests/src/web/fixtures.ts`).
 - Each spec file makes its own emulator accounts (`withAccount` or `makeAccount` in `packages/tests/src/effect/`, `createAccount` or `createApiAccount` in `packages/tests/src/helpers/app.ts`; web specs get one per test from `packages/tests/src/web/fixtures.ts`).
 - Cards a spec saves are deleted for good when it ends, pass or fail: make them with `scopedCard`, or hand one made another way to `cleanUpCard` (`packages/tests/src/effect/cards.ts`).
-- Seed and read an account through `/v1`, as the apps do: the `library` fixture's `client` is the SDK signed in with the account's session (`packages/tests/src/web/editor-library.ts`), and `createMany` saves many cards in bulk calls. Specs never call the old app API; the Core Worker's own tests (`src/backend/app.test.ts`, `src/backend/reads/reads.test.ts`, `src/backend/writes/routes.test.ts`) cover it until it is retired.
+- Seed and read an account through `/v1`, as the apps do: the `library` fixture's `client` is the SDK signed in with the account's session (`packages/tests/src/web/editor-library.ts`), and `createMany` saves many cards in bulk calls.
 - Never point a test at production or staging accounts.
 
 ## Reuse before you write

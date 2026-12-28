@@ -1,10 +1,11 @@
 import { describe, expect, it } from "@teak/effect-test";
+import { isAppVersionBelow } from "@teak/shared/appVersions";
 import { Effect } from "effect";
 import { FilesOpError } from "../protocol";
 import { createApp } from "./app";
 import type { Env } from "./env";
 import { GLOBAL_MIGRATIONS } from "./health";
-import { authKit, CLIENT_ID, SESSION_ID, USER_ID } from "./test/authKit";
+import { authKit, CLIENT_ID } from "./test/authKit";
 import { unreadableKeySet } from "./test/jwtKit";
 import { VAULT_MIGRATIONS } from "./vault/userVault";
 
@@ -167,40 +168,41 @@ describe("GET /v1/healthz", () => {
   );
 });
 
-describe("GET /app/session", () => {
-  it.live("answers the caller of a valid AuthKit session token", () =>
-    Effect.gen(function* () {
-      const response = yield* get("/app/session", stubEnv(), {
-        Authorization: `Bearer ${yield* authKit.sign()}`,
-      });
-      expect(response.status).toBe(200);
-      expect(yield* Effect.promise(() => response.json())).toEqual({
-        workosUserId: USER_ID,
-        sessionId: SESSION_ID,
-        emailVerified: true,
-      });
-    })
-  );
+describe("the API builds older than 1.1.0 called", () => {
+  const post = (path: string, env: Env) =>
+    Effect.promise(() =>
+      app.request(path, { body: "{}", method: "POST" }, env)
+    );
 
-  it.live("answers 401 without a valid token", () =>
+  it.live("still tells those builds to update", () =>
     Effect.gen(function* () {
-      const expired = yield* authKit.sign({}, { expiresIn: -1 });
-      for (const headers of [
-        {},
-        { Authorization: "Bearer aaa.bbb.ccc" },
-        { Authorization: `Bearer ${expired}` },
-        { Authorization: `Basic ${btoa("user:pass")}` },
-      ]) {
-        const response = yield* get("/app/session", stubEnv(), headers);
-        expect(response.status).toBe(401);
-        expect(yield* Effect.promise(() => response.json())).toEqual({
-          code: "UNAUTHENTICATED",
-          error: "Sign in to use this route",
-        });
+      const response = yield* post("/app/auth/getAuthMode", stubEnv());
+      expect(response.status).toBe(200);
+      const { minimumAppVersions } = yield* Effect.promise(() =>
+        response.json()
+      );
+      for (const minimum of Object.values(minimumAppVersions)) {
+        expect(isAppVersionBelow("1.0.99", String(minimum))).toBe(true);
       }
     })
   );
 
+  it.live("is gone", () =>
+    Effect.gen(function* () {
+      for (const path of [
+        "/app/auth/getCurrentUser",
+        "/app/cards/createCard",
+        "/app/cards/searchMobileCardSummariesPaginated",
+        "/app/workosBootstrap/ensureUserWithSignup",
+      ]) {
+        expect((yield* post(path, stubEnv())).status).toBe(404);
+      }
+      expect((yield* get("/app/session", stubEnv())).status).toBe(404);
+    })
+  );
+});
+
+describe("POST /v1/me/bootstrap", () => {
   it.live("answers 503 when WorkOS's keys can't be read", () =>
     Effect.gen(function* () {
       const unreachable = createApp({
@@ -209,15 +211,19 @@ describe("GET /app/session", () => {
       const response = yield* Effect.flatMap(authKit.sign(), (token) =>
         Effect.promise(() =>
           unreachable.request(
-            "/app/session",
-            { headers: { Authorization: `Bearer ${token}` } },
+            "/v1/me/bootstrap",
+            {
+              body: "{}",
+              headers: { Authorization: `Bearer ${token}` },
+              method: "POST",
+            },
             stubEnv()
           )
         )
       );
       expect(response.status).toBe(503);
       expect((yield* Effect.promise(() => response.json())).code).toBe(
-        "UNAVAILABLE"
+        "SERVICE_UNAVAILABLE"
       );
     })
   );
@@ -226,13 +232,8 @@ describe("GET /app/session", () => {
 describe("routes", () => {
   it.live("lets no cache keep an answer", () =>
     Effect.gen(function* () {
-      const token = yield* authKit.sign();
-      for (const [path, headers] of [
-        ["/v1/healthz", {}],
-        ["/app/session", { Authorization: `Bearer ${token}` }],
-        ["/app/session", {}],
-      ] as const) {
-        const response = yield* get(path, stubEnv(), headers);
+      for (const path of ["/v1/healthz", "/v1/auth/config", "/v1/cards"]) {
+        const response = yield* get(path, stubEnv());
         expect(response.headers.get("Cache-Control")).toBe("private, no-store");
       }
     })

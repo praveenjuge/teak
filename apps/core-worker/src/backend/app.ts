@@ -1,17 +1,12 @@
 import { CLIENT_LISTS_PATH } from "@teak/shared/clientListsPath";
 import { Effect } from "effect";
 import { fromPromise, runEntryPoint } from "../boundary/entry";
-import { answerJson } from "../boundary/route";
 import { makeRouter, route } from "../boundary/router";
 import { Vaults } from "../services";
 import { log } from "../services/logging";
 import { syncSocket } from "../sync/route";
 import type { KeySet } from "./auth/jwksCache";
-import {
-  bearerToken,
-  checkSessionToken,
-  workosKeySet,
-} from "./auth/workosSession";
+import { workosKeySet } from "./auth/workosSession";
 import { polarWebhook } from "./billing/polar";
 import type { Env } from "./env";
 import { health } from "./health";
@@ -28,35 +23,6 @@ export interface AppOptions {
   /** The AuthKit signing keys; tests pass their own. */
   keySet?: (env: Env) => KeySet;
 }
-
-/**
- * The request's AuthKit session, or null when it has none or it doesn't
- * verify. Answers 503 when the keys can't be read.
- */
-const sessionOf = (
-  authorization: string | undefined,
-  env: Env,
-  keySet: NonNullable<AppOptions["keySet"]>
-) => {
-  const token = bearerToken(authorization);
-  return token
-    ? checkSessionToken(token, {
-        clientId: env.WORKOS_CLIENT_ID,
-        keySet: keySet(env),
-      }).pipe(
-        Effect.catchTag("SessionCheckUnavailable", ({ cause }) =>
-          Effect.logError("[auth] AuthKit keys unavailable", cause).pipe(
-            Effect.andThen(
-              answerJson(
-                errorBody("UNAVAILABLE", "Sign-in can't be checked right now"),
-                503
-              )
-            )
-          )
-        )
-      )
-    : Effect.succeed(null);
-};
 
 const jsonError = (code: string, error: string, status: number) =>
   Response.json(errorBody(code, error), { status });
@@ -107,20 +73,6 @@ export const createApp = ({
       syncSocket(request, env, keySet(env))
     ),
 
-    route("GET", "/app/session", ({ env, request }) =>
-      Effect.map(
-        sessionOf(
-          request.headers.get("Authorization") ?? undefined,
-          env,
-          keySet
-        ),
-        (verified) =>
-          verified
-            ? Response.json(verified.session)
-            : jsonError("UNAUTHENTICATED", "Sign in to use this route", 401)
-      )
-    ),
-
     // Polar's webhooks, verified here (src/billing/polar.ts). An event about
     // an account is also kept in that account's vault.
     route("POST", "/polar/events", ({ env, request }) =>
@@ -148,9 +100,7 @@ export const createApp = ({
       fromPromise(() => handleAppStoreConnectWebhook(request, env))
     ),
 
-    ...readRoutes(keySet, (request, env) =>
-      sessionOf(request.headers.get("Authorization") ?? undefined, env, keySet)
-    ),
+    ...readRoutes(keySet),
   ]);
 
   /** `request`'s answer, from its route: 404 when none takes it. */
