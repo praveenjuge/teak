@@ -321,10 +321,7 @@ export const CardStage = Html.component({
               )
           : h.div
               .key(`preview:${card.id}`)
-              .class(
-                cardStageClass(card),
-                readable && "card-stage-under-toggle"
-              )
+              .class(cardStageClass(card))
               .children(
                 CardPreview(h, {
                   onEmit: (event) => event,

@@ -143,6 +143,25 @@ it.live("every detail shows at once", () =>
   })
 );
 
+it.live("a picture's colors are a row of its details", () =>
+  Effect.gen(function* () {
+    yield* show(
+      cardOf({
+        colors: [{ hex: "#E05A4F" }, { hex: "#e05a4f" }, { hex: "#224466" }],
+        type: "image",
+      } as Partial<ClientCard>)
+    );
+    expect(rowOf("Colors")?.querySelectorAll("button")).toHaveLength(2);
+    yield* show(
+      cardOf({
+        colors: [{ hex: "#224466" }],
+        type: "palette",
+      } as Partial<ClientCard>)
+    );
+    expect(rowOf("Colors")).toBeUndefined();
+  })
+);
+
 it.live(
   "a refreshed archive replaces its focused failure explanation with the new status",
   () =>

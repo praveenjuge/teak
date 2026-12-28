@@ -158,16 +158,6 @@
     }
   }
 
-  .stage-link {
-    padding-inline: 1.25rem;
-    padding-top: 1.25rem;
-
-    :where([data-card-layout="panel"]) & {
-      padding-inline: 1.5rem;
-      padding-top: 1.5rem;
-    }
-  }
-
   .stage-image {
     display: flex;
     justify-content: center;

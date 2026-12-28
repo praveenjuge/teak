@@ -50,7 +50,7 @@ const CARD_TYPE_SPECS = {
     editableText: false,
     file: false,
     pictureTile: false,
-    stage: "stage-link",
+    stage: "",
   },
   image: {
     editableText: false,

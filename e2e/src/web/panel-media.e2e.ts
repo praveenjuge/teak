@@ -59,7 +59,7 @@ const dropFiles = (run: string) => {
   return null;
 };
 
-test("a picture, GIF, video or PDF reaches the panel's edges, and audio lines up with its details", ({
+test("a picture, GIF, video, PDF or link's picture reaches the panel's edges, and audio lines up with its details", ({
   browser,
   library,
   screen,
@@ -84,12 +84,18 @@ test("a picture, GIF, video or PDF reaches the panel's edges, and audio lines up
       yield* Effect.promise(() =>
         expect.poll(uploaded, { timeout: 30_000 }).toBe(5)
       );
+      const url = "https://example.com/no-picture";
+      ids.set("link", yield* library.create(url, { cardType: "link", url }));
       const dialog = screen.getByRole("dialog");
       const open = Effect.fnUntraced(function* (kind: string) {
         yield* gotoApp(browser, `/?card=${ids.get(kind)}`);
         // Every detail shows, with nothing to press first.
         yield* Effect.promise(() =>
-          expect(dialog.getByText("File type")).toBeVisible()
+          expect(
+            dialog.getByText(kind === "link" ? "URL" : "File type", {
+              exact: true,
+            })
+          ).toBeVisible()
         );
       });
 
@@ -98,6 +104,8 @@ test("a picture, GIF, video or PDF reaches the panel's edges, and audio lines up
         ["gif", "img"],
         ["mp4", "video"],
         ["pdf", "iframe"],
+        // Where its picture goes.
+        ["link", "[data-no-drop] > *"],
       ] as const) {
         yield* open(kind);
         const gaps = () =>
@@ -108,12 +116,16 @@ test("a picture, GIF, video or PDF reaches the panel's edges, and audio lines up
               return null;
             }
             const around = stage.getBoundingClientRect();
+            // An article's Preview and Read switch goes first.
+            const start =
+              stage.querySelector(".stage-toggle-bar")?.getBoundingClientRect()
+                .bottom ?? around.top;
             const box = shown.getBoundingClientRect();
             return {
               corners: getComputedStyle(shown).borderRadius,
               left: Math.max(0, Math.round(box.left - around.left)),
               right: Math.max(0, Math.round(around.right - box.right)),
-              top: Math.round(box.top - around.top),
+              top: Math.round(box.top - start),
             };
           }, media);
         yield* Effect.promise(() =>

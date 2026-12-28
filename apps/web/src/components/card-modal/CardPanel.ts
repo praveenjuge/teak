@@ -33,7 +33,7 @@ import { Folders } from "@/lib/folderCommands";
 import { FOLDER_DOT_CLASSES } from "@/lib/folders";
 import { I18n, type Translations } from "@/lib/i18n";
 import { ActionButton } from "./CardActionButton";
-import { Insights } from "./CardInsights";
+import { CardSummary } from "./CardSummary";
 import { CardTagField } from "./CardTagField";
 import { type CardDetailField, getCardDetailSections } from "./cardDetails";
 import { panelFieldAttribute } from "./cardModalKeys";
@@ -238,36 +238,50 @@ function tagSection(
   );
 }
 
-function insights(
+const summarySection = (
   h: H,
   t: TeakTranslator<"cardModal.panel">,
   { card, summary }: Props
-) {
-  const hexes =
-    card.type === "palette"
-      ? []
-      : [
-          ...new Set(
-            (card.colors ?? [])
-              .map((color) => normalizeHexColor(color.hex))
-              .filter((hex): hex is string => Boolean(hex))
-          ),
-        ];
-  if (!(summary || hexes.length)) {
-    return;
-  }
-  return Insights(h, {
-    key: `insights-${card.id}`,
-    onEmit: ({ hex }) => Message.ClickedColor({ hex }),
+) =>
+  summary &&
+  CardSummary(h, {
+    key: `summary-${card.id}`,
     props: {
-      colors: hexes.map((hex) => ({ hex, label: t("copyColor", { hex }) })),
-      colorsLabel: t("colors"),
+      label: t("summary"),
       less: t("showLess"),
       more: t("showMore"),
       summary,
-      summaryLabel: t("summary"),
     },
   });
+
+function colorsRow(h: H, { t }: Translations, card: ClientCard) {
+  const words = t("cardModal.panel");
+  // A palette's own colors are what it shows above.
+  const hexes = new Set(
+    (card.type === "palette" ? [] : (card.colors ?? []))
+      .map((color) => normalizeHexColor(color.hex))
+      .filter((hex): hex is string => Boolean(hex))
+  );
+  if (hexes.size === 0) {
+    return;
+  }
+  return h.div.class("page-archive-row").children(
+    h.dt.class("muted no-shrink").children(words("colors")),
+    h.dd.class("card-details-colors").children(
+      ...[...hexes].map((hex) =>
+        h.button
+          .key(hex)
+          .style({ backgroundColor: hex })
+          .attrs({
+            "aria-label": words("copyColor", { hex }),
+            title: words("copyColor", { hex }),
+            type: "button",
+          })
+          .class("card-details-color")
+          .on("click", Message.ClickedColor({ hex }))
+      )
+    )
+  );
 }
 
 const outsideLink = (h: H, href: string, title: string | undefined) =>
@@ -394,6 +408,7 @@ function detailsSection(h: H, i18n: Translations, props: Props) {
         props: { state: archive },
       }),
     ...detailRows(h, [...sections.details, ...sections.camera]),
+    colorsRow(h, i18n, card),
   ];
   return section(
     h,
@@ -502,7 +517,7 @@ export const CardPanel = Html.component({
         folders.length > 0 &&
           folderSection(h, t, folders, Boolean(card.isDeleted)),
         tagSection(h, t, card),
-        insights(h, t, p),
+        summarySection(h, t, p),
         detailsSection(h, i18n, p),
         p.backlinks &&
           p.backlinks.items.length > 0 &&

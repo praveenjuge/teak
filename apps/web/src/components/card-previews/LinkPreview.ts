@@ -127,8 +127,7 @@ function thumbnail(h: H, p: P, shown: Shown, over: boolean) {
     })
     .class(
       "link-preview-thumbnail",
-      over ? "link-preview-thumbnail-drop" : "link-preview-thumbnail-idle",
-      shown !== null && "link-preview-thumbnail-fit"
+      over ? "link-preview-thumbnail-drop" : "link-preview-thumbnail-idle"
     )
     .dropTarget({ accepts: ["Files"], dropEffect: "copy" })
     .on("dragenter", Local.Drag({ active: true }))
