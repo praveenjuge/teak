@@ -1171,6 +1171,10 @@
         "table": "Table"
       }
     },
+    "task": {
+      "checkbox": "Task item checkbox for {task}",
+      "emptyCheckbox": "Task item checkbox for empty task item"
+    },
     "table": {
       "options": "Table options",
       "headerPlaceholder": "Header",

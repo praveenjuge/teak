@@ -1,4 +1,25 @@
-.block-editor-content .ProseMirror {
+/* Every space typed shows, and the browser writes spaces as they are. */
+.block-editor-content .note-editor {
+  position: relative;
+  font-feature-settings: "liga" 0;
+  font-variant-ligatures: none;
+  white-space: break-spaces;
+  & [contenteditable="false"] {
+    white-space: normal;
+  }
+  & pre {
+    white-space: pre-wrap;
+  }
+  & img.note-filler {
+    display: inline;
+    width: 0;
+    height: 0;
+    margin: 0;
+    border: none;
+  }
+}
+
+.block-editor-content .note-editor {
   & :is(h1, h2, h3) {
     margin: 0.5em 0 0.25em;
     font-weight: 600;
@@ -99,7 +120,7 @@
   }
 }
 
-.teak-markdown-editor .block-editor-content .ProseMirror {
+.teak-markdown-editor .block-editor-content .note-editor {
   min-height: var(--teak-editor-min-height, 8rem);
   padding: 0.25rem;
   overflow: auto hidden;
@@ -115,19 +136,19 @@
   outline: none;
 }
 
-.teak-markdown-editor .block-editor-content .ProseMirror h1 {
+.teak-markdown-editor .block-editor-content .note-editor h1 {
   font-size: 1.5rem;
 }
 
-.teak-markdown-editor .block-editor-content .ProseMirror h2 {
+.teak-markdown-editor .block-editor-content .note-editor h2 {
   font-size: 1.25rem;
 }
 
-.teak-markdown-editor .block-editor-content .ProseMirror h3 {
+.teak-markdown-editor .block-editor-content .note-editor h3 {
   font-size: 1.125rem;
 }
 
-.teak-markdown-editor .block-editor-content .ProseMirror :is(h4, h5, h6) {
+.teak-markdown-editor .block-editor-content .note-editor :is(h4, h5, h6) {
   font-size: 1rem;
 }
 
@@ -142,7 +163,7 @@
 
 .teak-markdown-editor
   .block-editor-content
-  .ProseMirror
+  .note-editor
   ul[data-type="taskList"]
   li
   > label {
@@ -152,7 +173,7 @@
 
 .teak-markdown-editor
   .block-editor-content
-  .ProseMirror
+  .note-editor
   ul[data-type="taskList"]
   li
   > label
@@ -181,7 +202,7 @@
 
 .teak-markdown-editor
   .block-editor-content
-  .ProseMirror
+  .note-editor
   ul[data-type="taskList"]
   li
   > label
@@ -191,7 +212,7 @@
 
 .teak-markdown-editor
   .block-editor-content
-  .ProseMirror
+  .note-editor
   ul[data-type="taskList"]
   li
   > label
@@ -201,22 +222,22 @@
   border-color: var(--primary);
 }
 
-.teak-markdown-editor .block-editor-content .ProseMirror .tableWrapper {
+.teak-markdown-editor .block-editor-content .note-editor .tableWrapper {
   margin: 0.75rem 0;
   overflow-x: auto;
 }
 
 .teak-markdown-editor
   .block-editor-content
-  .ProseMirror[contenteditable="true"]
+  .note-editor[contenteditable="true"]
   .tableWrapper {
   margin-top: 2.25rem;
 }
 
-.teak-markdown-editor .block-editor-content .ProseMirror .is-empty::before,
+.teak-markdown-editor .block-editor-content .note-editor .is-empty::before,
 .teak-markdown-editor
   .block-editor-content
-  .ProseMirror
+  .note-editor
   p.is-editor-empty:first-child::before {
   float: left;
   height: 0;
@@ -225,13 +246,13 @@
   content: attr(data-placeholder) / "";
 }
 
-.teak-markdown-editor .block-editor-content .ProseMirror table {
+.teak-markdown-editor .block-editor-content .note-editor table {
   width: 100%;
   table-layout: auto;
   border-collapse: collapse;
 }
 
-.teak-markdown-editor .block-editor-content .ProseMirror :is(th, td) {
+.teak-markdown-editor .block-editor-content .note-editor :is(th, td) {
   position: relative;
   min-width: 4rem;
   max-width: 40ch;
@@ -242,23 +263,23 @@
   border: 1px solid var(--border);
 }
 
-.teak-markdown-editor .block-editor-content .ProseMirror :is(th, td) > p {
+.teak-markdown-editor .block-editor-content .note-editor :is(th, td) > p {
   margin: 0;
 }
 
-.teak-markdown-editor .block-editor-content .ProseMirror th {
+.teak-markdown-editor .block-editor-content .note-editor th {
   font-weight: 500;
   background: var(--muted);
 }
 
-.teak-markdown-editor .block-editor-content .ProseMirror .selectedCell {
+.teak-markdown-editor .block-editor-content .note-editor .selectedCell {
   outline: 2px solid var(--ring);
   outline-offset: -2px;
 }
 
 .teak-markdown-editor
   .block-editor-content
-  .ProseMirror
+  .note-editor
   :is(th, td):focus-within {
   outline: 1px solid var(--ring);
   outline-offset: -1px;
@@ -266,7 +287,7 @@
 
 .teak-markdown-editor
   .block-editor-content
-  .ProseMirror
+  .note-editor
   ul[data-type="taskList"]
   li
   > label
@@ -277,7 +298,7 @@
 
 .teak-markdown-editor
   .block-editor-content
-  .ProseMirror
+  .note-editor
   ul[data-type="taskList"]
   li
   > label
@@ -287,7 +308,7 @@
 
 .teak-markdown-editor
   .block-editor-content
-  .ProseMirror
+  .note-editor
   ul[data-type="taskList"]
   li
   > label
@@ -298,7 +319,7 @@
 
 .teak-markdown-editor
   .block-editor-content
-  .ProseMirror
+  .note-editor
   ul[data-type="taskList"]
   li
   > div
@@ -312,7 +333,7 @@
 
 .teak-markdown-editor
   .block-editor-content
-  .ProseMirror
+  .note-editor
   ul[data-type="taskList"]
   li[data-checked="true"]
   > div
@@ -324,14 +345,14 @@
 @media (prefers-reduced-motion: reduce) {
   .teak-markdown-editor
     .block-editor-content
-    .ProseMirror
+    .note-editor
     ul[data-type="taskList"]
     li
     > label
     input[type="checkbox"],
   .teak-markdown-editor
     .block-editor-content
-    .ProseMirror
+    .note-editor
     ul[data-type="taskList"]
     li
     > div
@@ -340,8 +361,8 @@
   }
 }
 
-.block-editor-content .ProseMirror [data-card-link-pill] a,
-.block-editor-content .ProseMirror [data-card-link-pill] a:hover {
+.block-editor-content .note-editor [data-card-link-pill] a,
+.block-editor-content .note-editor [data-card-link-pill] a:hover {
   color: var(--secondary-foreground);
   text-decoration: none;
 }

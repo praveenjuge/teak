@@ -7,7 +7,7 @@ const transpilers = {
   tsx: new Bun.Transpiler({ loader: "tsx" }),
 };
 
-function staticTiptapImports(entry: string): string[] {
+function staticEditorImports(entry: string): string[] {
   const seen = new Set<string>();
   const chains: string[] = [];
   const pending: { chain: string[]; file: string }[] = [
@@ -26,17 +26,17 @@ function staticTiptapImports(entry: string): string[] {
       if (kind !== "import-statement") {
         continue;
       }
-      if (path.startsWith("@tiptap/")) {
-        chains.push([...chain, path].join(" -> "));
-        continue;
-      }
       let resolved: string;
       try {
         resolved = Bun.resolveSync(path, dirname(file));
       } catch {
         continue;
       }
-      if (!(resolved.includes("node_modules") || !/\.tsx?$/.test(resolved))) {
+      if (resolved.endsWith("/note/noteEditor.ts")) {
+        chains.push([...chain, resolved].join(" -> "));
+      } else if (!(
+        resolved.includes("node_modules") || !/\.tsx?$/.test(resolved)
+      )) {
         pending.push({ chain: [...chain, resolved], file: resolved });
       }
     }
@@ -51,12 +51,12 @@ describe("the first page load", () => {
     "screens/LibraryScreen.ts",
     "components/text-editor/noteCapture.ts",
   ])("%s reaches the rich editor only through a lazy import", (entry) => {
-    expect(staticTiptapImports(source(entry))).toEqual([]);
+    expect(staticEditorImports(source(entry))).toEqual([]);
   });
 
-  test("the rich editor itself imports Tiptap, so the check can fail", () => {
+  test("the rich editor itself is found, so the check can fail", () => {
     expect(
-      staticTiptapImports(source("components/text-editor/richEditor.ts")).length
+      staticEditorImports(source("components/text-editor/richEditor.ts")).length
     ).toBeGreaterThan(0);
   });
 });

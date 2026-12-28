@@ -1,7 +1,6 @@
 import type { TeakTranslator } from "@teak/shared/i18n";
 import { cardTypes } from "@teak/shared/constants";
 import { APP_BASE_PATH } from "@teak/shared/web/webRoutes";
-import { NodeView, type NodeViewRendererProps } from "@tiptap/core";
 import { Effect, Schema } from "effect";
 import * as BrowserHost from "effect/ui/html/BrowserHost";
 import * as Html from "effect/ui/html/Html";
@@ -11,7 +10,8 @@ import { cardTypeIcons } from "@/lib/cardTypeIcons";
 import { englishTranslator } from "@/lib/englishTranslators";
 import { cardHref } from "@/lib/libraryUrl";
 import { runInScope } from "@/lib/scoped";
-import { CardLinkNode } from "./CardLinkNode";
+import type { CardPill } from "./note/note";
+import type { PillElement } from "./note/noteView";
 import type { CardLinkTarget } from "./types";
 
 interface CardLinkView {
@@ -90,102 +90,61 @@ export interface Links extends CardLinkView {
   t: TeakTranslator<"textEditor">;
 }
 
-class PillView extends NodeView<null> {
-  private readonly element: HTMLSpanElement;
-  private readonly dispose: () => void;
-  private selected = false;
-  private render?: (props: typeof Props.Type) => void;
-
-  private readonly links: Links;
-  private readonly views: Set<PillView>;
-
-  constructor(
-    props: NodeViewRendererProps,
-    links: Links,
-    views: Set<PillView>
-  ) {
-    super(null, props);
-    this.links = links;
-    this.views = views;
-    this.element = props.view.dom.ownerDocument.createElement("span");
-    this.element.className = "card-link-node";
-    this.element.dataset.cardLinkPill = "";
-    views.add(this);
-    this.dispose = runInScope(
-      BrowserHost.mountEffect(Pill, this.read(), this.element, {
+/**
+ * The card links in a note, each a small Effect UI tree. `show` hands them new
+ * titles, a new language or a new opener without editing the note.
+ */
+export const cardLinkPills = (initial: Links) => {
+  let links = initial;
+  const drawn = new Set<() => void>();
+  const makePill = ({ cardId, title }: CardPill): PillElement => {
+    const element = document.createElement("span");
+    element.className = "card-link-node";
+    element.contentEditable = "false";
+    element.dataset.cardLinkPill = "";
+    let selected = false;
+    let render: ((props: typeof Props.Type) => void) | undefined;
+    const read = () => {
+      const { onOpenCard, t, targets } = links;
+      const state = cardLinkPillState(cardId, title, targets, t);
+      element.toggleAttribute("data-missing", state.missing);
+      return {
+        canOpen: !state.missing && Boolean(onOpenCard),
+        cardId,
+        hint: state.missing ? t("cardLink.missingHint") : state.title,
+        missing: state.missing,
+        selected,
+        title: state.title,
+        type: state.type ?? "text",
+      };
+    };
+    const draw = () => render?.(read());
+    drawn.add(draw);
+    const dispose = runInScope(
+      BrowserHost.mountEffect(Pill, read(), element, {
         head: false,
-        onEmit: ({ cardId }) => links.onOpenCard?.(cardId),
+        onEmit: (event) => links.onOpenCard?.(event.cardId),
       }).pipe(
         Effect.tap((root) =>
           Effect.sync(() => {
-            this.render = root.setProps;
+            render = root.setProps;
           })
         )
       )
     );
-  }
-  override get dom() {
-    return this.element;
-  }
-  private read() {
-    const { targets, t, onOpenCard } = this.links;
-    const cardId = String(this.node.attrs.cardId);
-    const { missing, title, type } = cardLinkPillState(
-      cardId,
-      String(this.node.attrs.title),
-      targets,
-      t
-    );
-    this.element.toggleAttribute("data-missing", missing);
     return {
-      cardId,
-      title,
-      missing,
-      type: type ?? "text",
-      hint: missing ? t("cardLink.missingHint") : title,
-      canOpen: !missing && Boolean(onOpenCard),
-      selected: this.selected,
+      close: () => {
+        drawn.delete(draw);
+        dispose();
+      },
+      element,
+      select: (next) => {
+        selected = next;
+        element.toggleAttribute("data-selected", next);
+        draw();
+      },
     };
-  }
-  refresh() {
-    this.render?.(this.read());
-  }
-  update(node: NodeViewRendererProps["node"]) {
-    if (node.type !== this.node.type) {
-      return false;
-    }
-    this.node = node;
-    this.refresh();
-    return true;
-  }
-  selectNode() {
-    this.selected = true;
-    this.element.classList.add("ProseMirror-selectednode");
-    this.refresh();
-  }
-  deselectNode() {
-    this.selected = false;
-    this.element.classList.remove("ProseMirror-selectednode");
-    this.refresh();
-  }
-  destroy() {
-    this.views.delete(this);
-    this.dispose();
-  }
-}
-
-/**
- * The card-link node with its live pills. `show` hands them new titles, a new
- * language or a new opener without editing the saved document.
- */
-export function cardLinkPills(initial: Links) {
-  const views = new Set<PillView>();
-  const links = { ...initial };
-  const node = CardLinkNode.extend({
-    addNodeView() {
-      return (props) => new PillView(props, links, views);
-    },
-  });
+  };
   const show = (next: Links) => {
     if (
       links.t === next.t &&
@@ -194,14 +153,10 @@ export function cardLinkPills(initial: Links) {
     ) {
       return;
     }
-    Object.assign(links, {
-      onOpenCard: next.onOpenCard,
-      targets: next.targets,
-      t: next.t,
-    });
-    for (const view of views) {
-      view.refresh();
+    links = next;
+    for (const draw of drawn) {
+      draw();
     }
   };
-  return { node, show };
-}
+  return { makePill, show };
+};

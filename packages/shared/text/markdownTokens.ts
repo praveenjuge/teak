@@ -5,6 +5,9 @@ import {
   type TokenizerAndRendererExtension,
   type Tokens,
 } from "marked";
+import { CARD_LINK_PATTERN } from "../cards/cardLinks";
+
+export type { Token, Tokens } from "marked";
 
 /**
  * Teak's one Markdown parse: marked with GFM and footnotes. The backend turns
@@ -67,6 +70,41 @@ const withFootnotes = new Marked({
   extensions: footnoteExtensions,
   gfm: true,
 });
+
+const CARD_LINK_AT_START = new RegExp(`^${CARD_LINK_PATTERN.source}`, "u");
+
+export interface CardLinkToken extends Tokens.Generic {
+  cardId: string;
+  title: string;
+  type: "cardLink";
+}
+
+const withCardLinks = new Marked({
+  extensions: [
+    ...footnoteExtensions,
+    {
+      level: "inline",
+      name: "cardLink",
+      start: (src) => src.indexOf("[["),
+      tokenizer(src) {
+        const match = CARD_LINK_AT_START.exec(src);
+        return match
+          ? {
+              cardId: match[2],
+              raw: match[0],
+              title: match[1],
+              type: "cardLink",
+            }
+          : undefined;
+      },
+    },
+  ],
+  gfm: true,
+});
+
+/** A note's tokens for editing: links to cards are tokens of their own. */
+export const lexNote = (source: string): Token[] =>
+  source.includes("|teak:") ? withCardLinks.lexer(source) : lexMarkdown(source);
 
 // Looking for footnotes searches the rest of the text at every paragraph, so
 // a long text without any (1 MB took about 4 s) is spared it.

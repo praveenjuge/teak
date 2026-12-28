@@ -1,5 +1,5 @@
+import { prepareMarkdown } from "@teak/shared/text/preparedMarkdown";
 import { Effect } from "effect";
-import { Marked } from "marked";
 import { runSpec } from "../effect/suite";
 import { gotoApp, reloadApp } from "../helpers/app";
 import { describe } from "../helpers/test";
@@ -61,10 +61,8 @@ describe("Markdown editor: blocks and literal text", () => {
           return yield* Effect.die(new Error("Created note was not persisted"));
         }
         library.ids.push(created.id ?? "");
-        const renderer = new Marked({ gfm: true });
-        expect(renderer.parse(yield* library.read(created.id ?? ""))).toBe(
-          renderer.parse(markdown)
-        );
+        const saved = yield* library.read(created.id ?? "");
+        expect(prepareMarkdown(saved ?? "")).toEqual(prepareMarkdown(markdown));
         yield* reloadApp(browser);
         const dialog = yield* library.open(library.ids[0]!);
         yield* Effect.promise(() =>

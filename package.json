@@ -40,9 +40,6 @@
     "waf": "bun --no-env-file run scripts/cloudflare/cloudflare-waf.ts"
   },
   "overrides": {
-    "@tiptap/markdown": {
-      "marked": "18.4.1"
-    },
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "esbuild": "0.28.2",
@@ -76,7 +73,6 @@
     "fflate": "^0.8.4",
     "fontkitten": "1.0.3",
     "htmlparser2": "^12.0.0",
-    "marked": "18.4.1",
     "playwright-core": "1.65.1",
     "tailwindcss": "^4.3.5",
     "typescript": "npm:@typescript/typescript6@6.0.2",
