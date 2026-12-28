@@ -1,6 +1,6 @@
 import type { PostHogBatch } from "@teak/api/posthog";
 import type { ServerEventCatalog } from "@teak/shared/analytics";
-import { Clock, Effect } from "effect";
+import { Clock, Context, Effect, Fiber } from "effect";
 import { estimateWorkersAiCostUsd } from "../ai/aiPricing";
 import { AiUsage } from "../ai/aiUsage";
 import { errorMessage } from "../errors";
@@ -16,7 +16,9 @@ import { causeOf, StepNonRetryable } from "./step";
 
 // PostHog events from workflow steps and queue consumers. One isolate runs
 // many steps at once, so nothing here lives at module level: each step makes
-// its own batch and flushes it before it returns.
+// its own batch. In a workflow run the flush goes on beside the next step and
+// the run waits for it at its end (`flushingBesideSteps`); anywhere else the
+// batch is flushed before its work returns.
 
 export const WORKERS_AI_PROVIDER = "cloudflare";
 
@@ -46,6 +48,36 @@ export const createWorkflowTelemetry = (
   };
 };
 
+/** The flushes a workflow run has started and waits for at its end. */
+const RunFlushes = Context.Reference<Fiber.Fiber<void>[] | undefined>(
+  "teak/RunFlushes",
+  { defaultValue: () => undefined }
+);
+
+/**
+ * `run` without waiting for PostHog between its steps: each batch is sent as
+ * its step ends, and the run waits for them all once its work is done.
+ */
+export const flushingBesideSteps = <A, E, R>(
+  run: Effect.Effect<A, E, R>
+): Effect.Effect<A, E, R> =>
+  Effect.suspend(() => {
+    const flushes: Fiber.Fiber<void>[] = [];
+    return run.pipe(
+      Effect.provideService(RunFlushes, flushes),
+      Effect.ensuring(Effect.suspend(() => Fiber.awaitAll(flushes)))
+    );
+  });
+
+const flushBatch = (telemetry: WorkflowTelemetry) =>
+  Effect.flatMap(RunFlushes, (flushes) =>
+    flushes
+      ? Effect.map(Effect.forkDetach(telemetry.flush), (fiber) => {
+          flushes.push(fiber);
+        })
+      : telemetry.flush
+  );
+
 /**
  * `use` with a telemetry batch of its own, flushed when it ends, however it
  * ends. A flush that fails is dropped: analytics never fail a step.
@@ -57,7 +89,7 @@ export const withWorkflowTelemetry = <A, E, R>(
   Effect.acquireUseRelease(
     Effect.sync(() => createWorkflowTelemetry(env)),
     use,
-    (telemetry) => telemetry.flush
+    flushBatch
   );
 
 interface TokenUsage {

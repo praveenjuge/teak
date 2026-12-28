@@ -27,6 +27,7 @@ import {
 } from "../step";
 import {
   emitCardProcessingCompleted,
+  flushingBesideSteps,
   reportedStep,
   withWorkflowTelemetry,
 } from "../telemetry";
@@ -137,7 +138,7 @@ export const runCardProcessing = (
     ...(params.refresh === true ? { refresh: true } : {}),
     rev: params.rev,
   };
-  return runReported(
+  const processed = runReported(
     run,
     processCard(job, effectSteps(step), {
       archiveOnly: params.archiveOnly === true,
@@ -156,6 +157,7 @@ export const runCardProcessing = (
     ),
     job.deps.backend
   );
+  return flushingBesideSteps(processed);
 };
 
 const reported =
