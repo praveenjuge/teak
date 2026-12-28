@@ -57,6 +57,7 @@ private struct PreparedBlocks: View {
                 Image(icon: checked ? "square-check-solid" : "square")
                     .foregroundStyle(checked ? Color.accentColor : .secondary)
                     .accessibilityLabel(checked ? tr("native.notes.checked") : tr("native.notes.unchecked"))
+                    .taskBoxBaseline()
             } else {
                 Text(item.marker).foregroundStyle(.secondary).monospacedDigit()
             }
@@ -133,19 +134,49 @@ private struct PreparedTable: View {
 /// Code in the web's colours (`sourceCodePreview.css`), on the same dark panel in both appearances.
 private struct CodePanel: View {
     let code: PreparedCode
-    @State private var groups: [AttributedString] = []
+    @State private var chunks: [PreparedCode.Chunk] = []
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    private static let chunkRows = 25
+    private static let longRows = 200
+    private static let maxColumns = 1000
+    private static let style = Font.TextStyle.footnote
 
     var body: some View {
-        ScrollView(.horizontal) {
-            VStack(alignment: .leading, spacing: 0) {
-                ForEach(Array(groups.enumerated()), id: \.offset) { _, group in Text(group).fixedSize() }
-            }
-            .font(.footnote.monospaced())
+        panel
+            .font(.system(Self.style, design: .monospaced))
             .textSelection(.enabled)
-            .padding(12)
+            .background(Color(red: 0.118, green: 0.118, blue: 0.118))
+            .clipShape(.rect(cornerRadius: 12))
+            .onChange(of: code, initial: true) { chunks = code.chunks(rows: Self.chunkRows, maxColumns: Self.maxColumns) }
+    }
+
+    @ViewBuilder private var panel: some View {
+        if chunks.count * Self.chunkRows <= Self.longRows {
+            ScrollView(.horizontal) {
+                VStack(alignment: .leading, spacing: lineGap) { rows }.padding(12)
+            }
+        } else {
+            // Long code scrolls on its own, as on the web, and only the rows on screen are drawn.
+            ScrollView([.horizontal, .vertical]) {
+                LazyVStack(alignment: .leading, spacing: lineGap) { rows }
+                    .padding(12)
+                    .containerRelativeFrame(.horizontal, alignment: .leading) { width, _ in max(width, codeWidth) }
+            }
+            .defaultScrollAnchor(.topLeading)
+            .containerRelativeFrame(.vertical) { height, _ in height * 0.7 }
         }
-        .background(Color(red: 0.118, green: 0.118, blue: 0.118), in: .rect(cornerRadius: 12))
-        .onChange(of: code, initial: true) { groups = code.groups(lines: 200).map(Self.colored) }
+    }
+
+    private var rows: some View {
+        ForEach(Array(chunks.enumerated()), id: \.offset) { _, chunk in Text(Self.colored(chunk.runs)).fixedSize() }
+    }
+
+    private var lineGap: CGFloat { Allo.lineGap(Self.style, at: dynamicTypeSize) }
+
+    /// Lazy rows can't widen the panel as they appear, so it is as wide as the widest row from the start.
+    private var codeWidth: CGFloat {
+        CGFloat(chunks.map(\.columns).max() ?? 0) * Allo.pointSize(Self.style, at: dynamicTypeSize) * 0.62 + 24
     }
 
     private static func colored(_ runs: [PreparedCode.Run]) -> AttributedString {

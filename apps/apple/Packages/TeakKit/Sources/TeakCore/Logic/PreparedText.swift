@@ -71,28 +71,56 @@ public struct PreparedCode: Equatable, Sendable, Decodable {
         return runs
     }
 
-    /// The runs in groups of whole lines, since one text view can't show a very long file. Drawn one under the
-    /// other, so the line end between two groups is left out.
-    public func groups(lines limit: Int) -> [[Run]] {
-        var groups: [[Run]] = [[]]
-        var lines = 0
+    /// Rows of code to draw together, with their colours, and how many characters wide the widest is.
+    public struct Chunk: Equatable, Sendable {
+        public var runs: [Run] = []
+        public var columns = 0
+
+        public init(_ runs: [Run] = [], columns: Int = 0) { (self.runs, self.columns) = (runs, columns) }
+    }
+
+    /// The code in chunks, so only what is on screen is drawn. They stand one under the other, so the line end
+    /// between two is left out. A row past `maxColumns` goes on in the next one.
+    public func chunks(rows limit: Int, maxColumns: Int) -> [Chunk] {
+        var chunks = [Chunk()]
+        var (row, column) = (1, 0)
         for run in runs {
-            var rest = Substring(run.text)
             var kept = ""
-            while let end = rest.firstIndex(where: \.isNewline) {
-                lines += 1
-                let next = rest.index(after: end)
-                kept += rest[..<(lines == limit ? end : next)]
-                rest = rest[next...]
-                guard lines == limit else { continue }
-                if !kept.isEmpty { groups[groups.count - 1].append(Run(kept, run.color)) }
-                groups.append([])
-                (kept, lines) = ("", 0)
+            func keep() {
+                if !kept.isEmpty { chunks[chunks.count - 1].runs.append(Run(kept, run.color)) }
+                kept = ""
             }
-            kept += rest
-            if !kept.isEmpty { groups[groups.count - 1].append(Run(kept, run.color)) }
+            func endRow() {
+                column = 0
+                if row < limit {
+                    row += 1
+                    kept += "\n"
+                } else {
+                    keep()
+                    chunks.append(Chunk())
+                    row = 1
+                }
+            }
+            for character in run.text {
+                if character.isNewline {
+                    endRow()
+                    continue
+                }
+                let width = Self.columns(character)
+                if column > 0, column + width > maxColumns { endRow() }
+                kept.append(character)
+                column += width
+                chunks[chunks.count - 1].columns = max(chunks[chunks.count - 1].columns, column)
+            }
+            keep()
         }
-        return groups
+        return chunks
+    }
+
+    /// How much room a character takes: a tab goes to the next stop, and Chinese or an emoji is wider than a letter.
+    private static func columns(_ character: Character) -> Int {
+        guard let scalar = character.unicodeScalars.first else { return 0 }
+        return scalar == "\t" ? 4 : scalar.value < 0x1100 ? 1 : 2
     }
 }
 

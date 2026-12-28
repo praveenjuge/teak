@@ -24,14 +24,28 @@ public enum Allo {
 
     /// The system font's size for `style` at `dynamicTypeSize`. Allo sets at the same sizes.
     public static func pointSize(_ style: Font.TextStyle, at dynamicTypeSize: DynamicTypeSize = .large) -> CGFloat {
+        systemFont(style, at: dynamicTypeSize).pointSize
+    }
+
+    /// The room between two lines of system text, which SwiftUI leaves out after a text's last line. The Mac keeps it.
+    public static func lineGap(_ style: Font.TextStyle, at dynamicTypeSize: DynamicTypeSize = .large) -> CGFloat {
         #if os(macOS)
-        NSFont.preferredFont(forTextStyle: style.platform).pointSize
+        0
         #else
-        UIFont.preferredFont(forTextStyle: style.platform,
-                             compatibleWith: UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(dynamicTypeSize)))
-            .pointSize
+        systemFont(style, at: dynamicTypeSize).leading
         #endif
     }
+
+    #if os(macOS)
+    private static func systemFont(_ style: Font.TextStyle, at _: DynamicTypeSize) -> NSFont {
+        NSFont.preferredFont(forTextStyle: style.platform)
+    }
+    #else
+    private static func systemFont(_ style: Font.TextStyle, at dynamicTypeSize: DynamicTypeSize) -> UIFont {
+        UIFont.preferredFont(forTextStyle: style.platform,
+                             compatibleWith: UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(dynamicTypeSize)))
+    }
+    #endif
 
     /// Allo upright at `size`, for UIKit and AppKit text, which doesn't follow Dynamic Type on its own.
     public static func platformFont(size: CGFloat, weight: Double) -> CTFont {

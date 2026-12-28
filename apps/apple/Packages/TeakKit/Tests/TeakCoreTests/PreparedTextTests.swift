@@ -140,13 +140,24 @@ struct PreparedTextRows: Decodable, Sendable {
         #expect(code.runs.contains { $0.color != .plain } == (row.language != nil))
     }
 
-    @Test func groupsALongFileByWholeLines() {
-        let code = PreparedCode(code: "a\nb\nc\nd", colors: [3, 1, 4, 2])
-        #expect(code.groups(lines: 2) == [
-            [.init("a\nb", .comment)],
-            [.init("c\nd", .keyword)],
+    @Test func cutsCodeIntoChunksOfWholeRowsEachWithItsColors() {
+        let code = PreparedCode(code: "a\nbc\nd", colors: [3, 1, 3, 2])
+        #expect(code.chunks(rows: 2, maxColumns: 100) == [
+            .init([.init("a\nb", .comment), .init("c", .keyword)], columns: 2),
+            .init([.init("d", .keyword)], columns: 1),
         ])
-        #expect(PreparedCode(code: "a\nb", colors: nil).groups(lines: 200) == [[.init("a\nb", .plain)]])
+    }
+
+    @Test func goesOnInTheNextRowAfterAVeryLongOneWithoutSplittingAnEmoji() {
+        func rows(_ code: String) -> [String] {
+            PreparedCode(code: code, colors: nil).chunks(rows: 1, maxColumns: 5).map { $0.runs.map(\.text).joined() }
+        }
+        #expect(rows("abcd😀ef\n\ng") == ["abcd", "😀ef", "", "g"])
+        #expect(rows("") == [""])
+    }
+
+    @Test func leavesRoomForTabsAndWideCharacters() {
+        #expect(PreparedCode(code: "\ta\n漢字é", colors: nil).chunks(rows: 25, maxColumns: 100).map(\.columns) == [5])
     }
 
     @Test func leavesNoBlankRowUnderAFile() {

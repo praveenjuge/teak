@@ -82,6 +82,7 @@ struct MarkdownView: View {
             }
             .buttonStyle(.plain)
             .disabled(toggleTask == nil)
+            .taskBoxBaseline()
             inline(item.text, textStyle)
                 .strikethrough(checked)
                 .foregroundStyle(checked ? .secondary : .primary)
@@ -225,6 +226,17 @@ private struct MarkdownTableView: View {
             .frame(minWidth: 48, maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
+    }
+}
+
+extension View {
+    /// Sets a task's box level with its text. An `NSImage` has no baseline, so on the Mac it would stand on the line.
+    @ViewBuilder func taskBoxBaseline() -> some View {
+        #if os(macOS)
+        alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 4 }
+        #else
+        self
+        #endif
     }
 }
 
