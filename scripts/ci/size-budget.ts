@@ -18,9 +18,11 @@
  *   covers "A"). Italic faces and other scripts load only when a page uses them.
  * - backend: the gzip upload size `wrangler deploy --dry-run` reports for
  *   apps/core-worker, the number Cloudflare's Worker size limit counts.
- * - backendStartupMs: the CPU time apps/core-worker takes to load, from
- *   `wrangler check startup`: the best of a few runs. Every cold start pays it.
- *   Machines differ, so the limit has plenty of room and `--update` leaves it.
+ * - backendStartup: how long apps/core-worker takes to load, from `wrangler
+ *   check startup`, as a multiple of a fixed small Worker's load on the same
+ *   machine (`STARTUP_REFERENCE`). Every cold start pays it. Milliseconds alone
+ *   say more about the machine: CI's runners took 115 to 207 ms for nearly the
+ *   same code. `--update` leaves this limit.
  */
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
@@ -61,7 +63,7 @@ const Budget = Schema.Struct({
   webCss: Schema.Number,
   font: Schema.Number,
   backend: Schema.Number,
-  backendStartupMs: Schema.Number,
+  backendStartup: Schema.Number,
 });
 export type Budget = typeof Budget.Type;
 
@@ -150,6 +152,44 @@ export const wranglerGzipBytes = (
 
 const STARTUP_RUNS = 3;
 
+/**
+ * The Worker the backend's start is compared with. It does the same fixed work
+ * while loading (closures, objects, strings, JSON), so it takes longer on a
+ * slower machine, as the backend does. Changing it changes what
+ * `backendStartup` means: set that limit again if you do.
+ */
+export const STARTUP_REFERENCE = `const seen = [];
+for (let round = 0; round < 400; round += 1) {
+  const fields = {};
+  for (let index = 0; index < 250; index += 1) {
+    const name = "field" + round + "_" + index;
+    fields[name] = {
+      name,
+      check: (value) => value === name,
+      parts: name.split("_").map((part) => part.toUpperCase()),
+    };
+  }
+  seen.push(Object.keys(JSON.parse(JSON.stringify(fields))).length);
+}
+export default { fetch: () => new Response(String(seen.length)) };
+`;
+
+/** The load times, in milliseconds on this machine. */
+export interface Startup {
+  readonly backendMs: number;
+  readonly referenceMs: number;
+}
+
+const timesReference = ({ backendMs, referenceMs }: Startup): number =>
+  backendMs / referenceMs;
+
+/** One line about the start, for the log and the job's summary. */
+export const startupLine = (
+  startup: Startup,
+  limit: number | undefined
+): string =>
+  `Backend Worker start: ${startup.backendMs.toFixed(0)} ms, ${timesReference(startup).toFixed(2)} times the reference Worker's ${startup.referenceMs.toFixed(0)} ms, limit ${limit ?? "-"} times`;
+
 /** The milliseconds from wrangler's "Active: … ms" startup profile line. */
 export const wranglerStartupMs = (
   output: string
@@ -161,13 +201,13 @@ export const wranglerStartupMs = (
 
 /** What to say when the start takes longer than its limit, if it does. */
 export const slowStart = (
-  ms: number,
+  startup: Startup,
   limit: number | undefined
 ): string | undefined =>
-  limit !== undefined && ms > limit
+  limit !== undefined && timesReference(startup) > limit
     ? [
         "",
-        `The backend Worker takes ${ms.toFixed(0)} ms to start, limit ${limit} ms. Every cold start pays this.`,
+        `${startupLine(startup, limit)}. Every cold start pays this.`,
         "Find what grew: cd apps/core-worker && bunx wrangler check startup --args=--containers-rollout=none",
         "Then make it on first use instead of while the module loads.",
       ].join("\n")
@@ -265,9 +305,17 @@ const measureStartup = Effect.fn("sizeBudget.startup")(function* (
   const outdir = yield* fs.makeTempDirectoryScoped({
     prefix: "teak-startup-budget-",
   });
-  let best = Number.POSITIVE_INFINITY;
-  // One at a time: runs side by side would slow each other down.
-  for (let run = 0; run < STARTUP_RUNS; run += 1) {
+  const referenceConfig = join(outdir, "wrangler.json");
+  yield* fs.writeFileString(join(outdir, "reference.js"), STARTUP_REFERENCE);
+  yield* fs.writeFileString(
+    referenceConfig,
+    JSON.stringify({
+      name: "startup-reference",
+      main: "reference.js",
+      compatibility_date: "2026-01-01",
+    })
+  );
+  const load = Effect.fn("sizeBudget.load")(function* (deployArgs: string) {
     const stdout = yield* exec(
       [
         "bun",
@@ -275,7 +323,7 @@ const measureStartup = Effect.fn("sizeBudget.startup")(function* (
         "wrangler",
         "check",
         "startup",
-        "--args=--containers-rollout=none",
+        `--args=${deployArgs}`,
         "--outfile",
         join(outdir, "startup.cpuprofile"),
       ],
@@ -284,9 +332,20 @@ const measureStartup = Effect.fn("sizeBudget.startup")(function* (
         env: { WRANGLER_SEND_METRICS: "false" },
       }
     );
-    best = Math.min(best, yield* Effect.fromResult(wranglerStartupMs(stdout)));
+    return yield* Effect.fromResult(wranglerStartupMs(stdout));
+  });
+  let backendMs = Number.POSITIVE_INFINITY;
+  let referenceMs = Number.POSITIVE_INFINITY;
+  // One at a time, in turns: side by side they would slow each other down, and
+  // a machine that is busy for a while slows both.
+  for (let run = 0; run < STARTUP_RUNS; run += 1) {
+    referenceMs = Math.min(
+      referenceMs,
+      yield* load(`--config ${referenceConfig}`)
+    );
+    backendMs = Math.min(backendMs, yield* load("--containers-rollout=none"));
   }
-  return best;
+  return { backendMs, referenceMs } satisfies Startup;
 }, Effect.scoped);
 
 export interface Row {
@@ -388,7 +447,7 @@ export const main = Effect.fn("sizeBudget")(function* (
   if (wantBackend) {
     Object.assign(sizes, (yield* measureBackend(root)).sizes);
   }
-  const startupMs = wantBackend ? yield* measureStartup(root) : undefined;
+  const startup = wantBackend ? yield* measureStartup(root) : undefined;
 
   const budget = yield* readBudget(root).pipe(
     Effect.catchTag("PlatformError", () => Effect.succeed(undefined))
@@ -396,8 +455,8 @@ export const main = Effect.fn("sizeBudget")(function* (
   const all = rows(sizes, budget);
   yield* Console.log(`\n${table(all)}`);
   yield* summary(markdown(all));
-  if (startupMs !== undefined) {
-    const line = `Backend Worker start: ${startupMs.toFixed(0)} ms, limit ${budget?.backendStartupMs ?? "-"} ms`;
+  if (startup) {
+    const line = startupLine(startup, budget?.backendStartup);
     yield* Console.log(line);
     yield* summary(`${line}\n`);
   }
@@ -428,10 +487,7 @@ export const main = Effect.fn("sizeBudget")(function* (
       ].join("\n"),
     });
   }
-  const slow =
-    startupMs === undefined
-      ? undefined
-      : slowStart(startupMs, budget?.backendStartupMs);
+  const slow = startup && slowStart(startup, budget?.backendStartup);
   if (slow) {
     return yield* new ScriptFailure({ message: slow });
   }

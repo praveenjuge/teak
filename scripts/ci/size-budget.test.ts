@@ -93,10 +93,19 @@ describe("the Worker's start", () => {
     ).toThrow("no Active line");
   });
 
-  test("fails only a start over its limit", () => {
-    expect(slowStart(300, 300)).toBeUndefined();
-    expect(slowStart(301, undefined)).toBeUndefined();
-    expect(slowStart(512.4, 300)).toContain("512 ms to start, limit 300 ms");
+  test("fails a start that is slow for its machine, not a slow machine", () => {
+    expect(
+      slowStart({ backendMs: 145, referenceMs: 144 }, 1.5)
+    ).toBeUndefined();
+    expect(
+      slowStart({ backendMs: 290, referenceMs: 288 }, 1.5)
+    ).toBeUndefined();
+    expect(
+      slowStart({ backendMs: 145, referenceMs: 1 }, undefined)
+    ).toBeUndefined();
+    expect(slowStart({ backendMs: 317, referenceMs: 144 }, 1.5)).toContain(
+      "317 ms, 2.20 times the reference Worker's 144 ms, limit 1.5 times"
+    );
   });
 });
 
@@ -106,7 +115,7 @@ describe("the budget", () => {
     webCss: 10_000,
     font: 50_000,
     backend: 1,
-    backendStartupMs: 300,
+    backendStartup: 1.5,
   };
 
   test("fails only what grew past its limit", () => {
@@ -129,7 +138,7 @@ describe("the budget", () => {
       webCss: 10_000,
       font: 11_264,
       backend: 1,
-      backendStartupMs: 300,
+      backendStartup: 1.5,
     });
   });
 });

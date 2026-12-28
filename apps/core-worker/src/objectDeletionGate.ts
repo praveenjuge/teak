@@ -7,7 +7,6 @@ import type {
   StoredObject,
 } from "./deletionGate";
 import { type GateFailure, gateCall, runGate } from "./gateFailure";
-import { optionsOf, serialize } from "./gateWire";
 import { uuidUnsafe } from "./services/crypto";
 import { takeIsolateStart } from "./startup/isolate";
 import { isMissingMultipartUpload } from "./storage/missingMultipartUpload";
@@ -370,82 +369,5 @@ export class ObjectDeletionGate extends DurableObject<DeletionGateEnv> {
       }
       return !busy;
     });
-  }
-
-  /** The hand-built requests of a Worker from before the typed calls. */
-  override fetch(request: Request): Promise<Response> {
-    const key = request.headers.get("x-key") ?? "";
-    const uploadId = request.headers.get("x-upload-id") ?? "";
-    const { body } = request;
-    const written = <A>(
-      call: () => Promise<GateWrite<A>>,
-      wired: (value: A) => unknown = (value) => value
-    ) =>
-      Effect.gen(function* () {
-        const answer = yield* gateCall(call);
-        return answer.blocked
-          ? new Response("object_write_fenced_or_busy", { status: 409 })
-          : new Response(yield* serialize(wired(answer.value)));
-      });
-    const objectOf = (object: GatePut) =>
-      object && {
-        ...object,
-        metadataHeaders: Object.entries(object.metadataHeaders),
-      };
-    const answers: Record<string, () => Effect.Effect<Response, GateFailure>> =
-      {
-        abort: () =>
-          written(
-            () => this.abortUpload(key, uploadId),
-            () => ({ ok: true })
-          ),
-        complete: () =>
-          Effect.flatMap(
-            gateCall(() => request.json<R2UploadedPart[]>()),
-            (parts) =>
-              written(() => this.completeUpload(key, uploadId, parts), objectOf)
-          ),
-        create: () =>
-          Effect.flatMap(optionsOf<R2MultipartOptions>(request), (options) =>
-            written(
-              () => this.createUpload(key, options),
-              (id) => ({ uploadId: id })
-            )
-          ),
-        freeze: () =>
-          Effect.map(
-            gateCall(() => this.freeze()),
-            (frozen) => Response.json({ frozen })
-          ),
-        part: () =>
-          written(() =>
-            this.uploadPart(
-              key,
-              uploadId,
-              Number(request.headers.get("x-part")),
-              body
-            )
-          ),
-        put: () =>
-          Effect.flatMap(optionsOf<R2PutOptions>(request), (options) =>
-            written(() => this.put(key, body, options), objectOf)
-          ),
-        status: () =>
-          Effect.map(
-            gateCall(() => this.isFrozen()),
-            (frozen) => Response.json({ frozen })
-          ),
-      };
-    const answer = answers[new URL(request.url).pathname.slice(1)];
-    return runGate(
-      answer
-        ? answer()
-        : Effect.andThen(
-            cancel(body),
-            Effect.succeed(
-              new Response("invalid_gate_operation", { status: 400 })
-            )
-          )
-    );
   }
 }

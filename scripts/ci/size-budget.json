@@ -3,5 +3,5 @@
   "webCss": 23552,
   "font": 148480,
   "backend": 1159168,
-  "backendStartupMs": 200
+  "backendStartup": 1.5
 }
