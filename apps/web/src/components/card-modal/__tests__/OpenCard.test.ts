@@ -178,6 +178,20 @@ const press = Effect.fnUntraced(function* (
 const dialog = () => document.getElementById("dialog");
 const status = () => dialog()?.querySelector("[role=status]")?.textContent;
 const tags = () => events.map(({ _tag }) => _tag);
+/** Ctrl+Enter in the note. */
+const saveKey = Effect.fnUntraced(function* () {
+  yield* act(() => {
+    field("Markdown content").dispatchEvent(
+      new KeyboardEvent("keydown", {
+        bubbles: true,
+        cancelable: true,
+        ctrlKey: true,
+        key: "Enter",
+      })
+    );
+  });
+  yield* settle();
+});
 const noteWrite = (cardId: string, value: string) => ({
   args: { body: { notes: value }, params: { cardId } },
   path: "updateCard",
@@ -244,20 +258,26 @@ it.effect(
       expect(writes).toHaveLength(1);
       expect(said).toEqual([]);
       yield* type(field("Markdown content"), "Saved by hand");
-      yield* act(() => {
-        field("Markdown content").dispatchEvent(
-          new KeyboardEvent("keydown", {
-            bubbles: true,
-            cancelable: true,
-            ctrlKey: true,
-            key: "Enter",
-          })
-        );
-      });
-      yield* settle();
+      yield* saveKey();
       expect(writes).toHaveLength(2);
       expect(said.map(({ message }) => message)).toEqual(["Changes saved"]);
     })
+);
+
+it.effect("a refused note is sent again by the save key", () =>
+  Effect.gen(function* () {
+    answer = refuse;
+    yield* show({ card: cardOf() });
+    yield* type(field("Markdown content"), "Retried");
+    yield* quietly(() => saveKey());
+    expect(status()).toBe("Couldn't save");
+    expect(field("Markdown content").value).toBe("Retried");
+    answer = () => null;
+    yield* saveKey();
+    expect(writes).toHaveLength(2);
+    expect(writes[1]).toEqual(writes[0]);
+    expect(status()).not.toBe("Couldn't save");
+  })
 );
 
 it.effect("a saved text gives way to a later change from elsewhere", () =>

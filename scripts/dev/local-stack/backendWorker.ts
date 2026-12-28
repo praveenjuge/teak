@@ -263,6 +263,11 @@ export const backendWorkerConfigs = (
       WORKOS_API_KEY: backend.workos.apiKey,
       TEAK_API_ADMIN_TOKEN: LOCAL_ADMIN_TOKEN,
       ...(options.remote ? { AI_GATEWAY_ID: DEV_AI_GATEWAY } : {}),
+      // No Container fetches pages there, and a link's run would wait out 75
+      // seconds of retries before it went on without one.
+      ...(options.kind === "e2e" && !options.containers
+        ? { LINK_FETCH_PAUSED: "true" }
+        : {}),
       ...(backend.devTools ? { TEAK_DEVTOOLS_URL: backend.devTools } : {}),
     } as Record<string, string>,
   };

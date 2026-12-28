@@ -89,10 +89,7 @@ const surfaceContext = () => {
 
 describe("web product surfaces", { serial: true }, () => {
   effectTest(
-    "web editor, deep links, and link metadata stay usable",
-    {
-      timeout: 300_000,
-    },
+    "web editor, deep links, and saved links stay usable",
     ({ browser, screen }) =>
       Effect.gen(function* () {
         const surface = { browser, screen };
@@ -222,7 +219,7 @@ https://example.com/editor
         yield* Effect.promise(() =>
           expect(screen.getByRole("dialog")).not.toBeVisible()
         );
-        yield* gotoApp(browser, `/?card=${cardId}`);
+        yield* Effect.promise(() => browser.goto(deepLink));
         yield* Effect.promise(() =>
           expect(screen.getByRole("dialog")).toBeVisible()
         );
@@ -240,7 +237,7 @@ https://example.com/editor
           searchPayload.items?.filter((card) => card.content?.includes(marker))
         ).toHaveLength(1);
 
-        const link = yield* Effect.promise(() =>
+        yield* Effect.promise(() =>
           api.cards.create({
             content: `${marker} link`,
             source: "e2e",
@@ -248,27 +245,6 @@ https://example.com/editor
           })
         );
         yield* searchForVisibleCard(surface, marker, /^example\.com$/);
-        yield* Effect.promise(() =>
-          expect
-            .poll(
-              () =>
-                runSpec(
-                  Effect.gen(function* () {
-                    const card = yield* Effect.promise(() =>
-                      api.cards.get(link.cardId)
-                    );
-                    const processing = card.processingStatus as {
-                      metadata?: { status?: string };
-                    } | null;
-                    return processing?.metadata?.status;
-                  })
-                ),
-              // Under the API key's 120 requests a minute, which the next test
-              // in this describe also spends.
-              { timeout: 180_000, interval: 1000 }
-            )
-            .toBe("completed")
-        );
       })
   );
 

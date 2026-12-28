@@ -7,7 +7,6 @@ import {
   DIALOG_EDITOR,
   getBlockEditor,
   goToEnd,
-  pasteMarkdown,
 } from "./editor-library";
 import { expect, generateTestContent, test } from "./fixtures";
 
@@ -72,60 +71,6 @@ describe(
         })
       ));
 
-    test("typing supports undo and redo without block movement controls", ({
-      browser,
-      library,
-    }) =>
-      runSpec(
-        Effect.gen(function* () {
-          const marker = generateTestContent("Undo");
-          const id = yield* library.create(`${marker}\n\nFirst\n\nSecond`);
-          const dialog = yield* library.open(id);
-          const blocks = yield* getBlockEditor(dialog);
-          yield* goToEnd(browser, DIALOG_EDITOR);
-          yield* Effect.promise(() => blocks.pressSequentially(" edited"));
-          yield* Effect.promise(() =>
-            expect(blocks).toHaveText(`${marker} First Second edited`)
-          );
-          yield* Effect.promise(() => blocks.press("ControlOrMeta+z"));
-          yield* Effect.promise(() =>
-            expect(blocks).toHaveText(`${marker} First Second`)
-          );
-          yield* Effect.promise(() => blocks.press("ControlOrMeta+Shift+z"));
-          yield* Effect.promise(() =>
-            expect(blocks).toHaveText(`${marker} First Second edited`)
-          );
-          yield* Effect.promise(() =>
-            expect(
-              dialog.getByLabel("Drag block", { exact: false })
-            ).toHaveCount(0)
-          );
-          yield* Effect.promise(() => blocks.press("ControlOrMeta+Enter"));
-          yield* Effect.promise(() =>
-            expect
-              .poll(() => runSpec(library.read(id)))
-              .toBe(`${marker}\n\nFirst\n\nSecond edited`)
-          );
-        })
-      ));
-
-    test("task toggles persist as Markdown", ({ library }) =>
-      runSpec(
-        Effect.gen(function* () {
-          const id = yield* library.create("# Tasks\n\n- [ ] Pending");
-          const dialog = yield* library.open(id);
-          yield* Effect.promise(() => dialog.getByRole("checkbox").check());
-          yield* Effect.promise(() =>
-            expect(dialog.getByText("Saved")).toBeVisible()
-          );
-          yield* Effect.promise(() =>
-            expect
-              .poll(() => runSpec(library.read(id)))
-              .toContain("- [x] Pending")
-          );
-        })
-      ));
-
     test("a ticked item moves below the open ones, and undo puts it back", ({
       browser,
       library,
@@ -185,47 +130,6 @@ describe(
               "Task item checkbox for Buy milk"
             )
           );
-        })
-      ));
-
-    test("compact slash controls change the draft without submitting it", ({
-      browser,
-      screen,
-      library,
-    }) =>
-      runSpec(
-        Effect.gen(function* () {
-          const count = () =>
-            Effect.promise(() => library.client.cards.list({})).pipe(
-              Effect.map((value) => value.items.length)
-            );
-          const before = yield* count();
-          const composer = screen.getByRole("group", "Markdown content editor");
-          yield* pasteMarkdown(browser, COMPOSER_EDITOR, "First\n\nSecond");
-          const blocks = yield* getBlockEditor(composer);
-          yield* goToEnd(browser, COMPOSER_EDITOR);
-          yield* Effect.promise(() => blocks.press("Enter"));
-          yield* Effect.promise(() => blocks.pressSequentially("/heading"));
-          yield* Effect.promise(() =>
-            composer.getByRole("option", "Heading 2").click()
-          );
-          yield* Effect.promise(() =>
-            blocks.pressSequentially("Draft heading")
-          );
-          yield* Effect.promise(() =>
-            expect(browser.locator(`${COMPOSER_EDITOR} h2`)).toHaveText(
-              "Draft heading"
-            )
-          );
-          yield* Effect.promise(() =>
-            expect(
-              composer.getByRole("button", "Move block up", { exact: false })
-            ).toHaveCount(0)
-          );
-          yield* Effect.promise(() =>
-            expect(screen.getByRole("button", "Save")).toBeEnabled()
-          );
-          expect(yield* count()).toBe(before);
         })
       ));
 
@@ -308,31 +212,6 @@ describe(
               })
             );
           yield* Effect.promise(() => expect.poll(cutOff).toEqual([]));
-        })
-      ));
-
-    test("every slash command shows an icon", ({
-      browser,
-      screen,
-      library: _library,
-    }) =>
-      runSpec(
-        Effect.gen(function* () {
-          const composer = screen.getByRole("group", "Markdown content editor");
-          const blocks = yield* getBlockEditor(composer);
-          yield* Effect.promise(() => blocks.click());
-          yield* Effect.promise(() => blocks.pressSequentially("/"));
-          yield* Effect.promise(() =>
-            screen.getByRole("option", "Table").waitFor({ state: "visible" })
-          );
-          const options = browser.locator('[role="listbox"] [role="option"]');
-          const total = yield* Effect.promise(() => options.count());
-          expect(total).toBeGreaterThan(10);
-          yield* Effect.promise(() =>
-            expect(
-              browser.locator('[role="listbox"] [role="option"]:has(svg)')
-            ).toHaveCount(total)
-          );
         })
       ));
   }

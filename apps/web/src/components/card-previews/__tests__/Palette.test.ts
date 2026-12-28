@@ -1,4 +1,4 @@
-import { afterAll, afterEach, beforeEach, expect } from "bun:test";
+import { afterAll, afterEach, beforeEach, expect, spyOn } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import { it } from "@teak/shared/testing/effectTest";
 import { Effect } from "effect";
@@ -12,6 +12,7 @@ if (!GlobalRegistrator.isRegistered) {
 const { act, openPage, draw } = await import("@/__tests__/helpers/page");
 const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
 const transport = await createAppTransport();
+const { toast } = await import("@/components/ui/toast");
 const { Palette } = await import("../Palette");
 
 const paletteOf = (...hexes: string[]) =>
@@ -144,4 +145,53 @@ it.live("a card in Trash can be copied from but not changed", () =>
     expect(labelled("Remove #DEB887")).toBeNull();
     expect(addButton()).toBeUndefined();
   })
+);
+
+it.live("a full palette can't grow, and a palette's last color can't go", () =>
+  Effect.gen(function* () {
+    const twelve = Array.from(
+      { length: 12 },
+      (_, index) => `#0000${index.toString(16).padStart(2, "0").toUpperCase()}`
+    );
+    yield* show(paletteOf(...twelve));
+    expect(addButton()).toBeUndefined();
+    expect(labelled("Remove #00000B")).not.toBeNull();
+    yield* show(paletteOf("#E63946"));
+    expect(addButton()).toBeDefined();
+    expect(labelled("Remove #E63946")).toBeNull();
+  })
+);
+
+it.live("only a hex code can be added", () =>
+  Effect.gen(function* () {
+    yield* show(paletteOf("#DEB887"));
+    yield* step(() => addButton()?.click());
+    yield* type("teal-ish");
+    expect(host.textContent).toContain("Enter a hex code, such as #FF5500");
+    yield* submit();
+    expect(transport.calls).toEqual([]);
+  })
+);
+
+it.live(
+  "a color with alpha goes by its RGB, and Undo sends its alpha back",
+  () =>
+    Effect.gen(function* () {
+      const success = spyOn(toast, "success");
+      yield* Effect.addFinalizer(() =>
+        Effect.sync(() => success.mockRestore())
+      );
+      yield* show(paletteOf("#FF000080", "#00FF00"));
+      yield* step(() => labelled("Remove #FF000080")?.click());
+      expect(transport.calls.map(({ args }) => args)).toEqual([
+        { body: { removeColors: ["#FF0000"] }, params: { cardId: "p1" } },
+      ]);
+      const [message, options] = success.mock.lastCall ?? [];
+      expect(message).toBe("Removed #FF0000");
+      yield* step(() => options?.action?.onClick(new MouseEvent("click")));
+      expect(transport.calls.at(-1)?.args).toEqual({
+        body: { addColors: ["#FF000080"] },
+        params: { cardId: "p1" },
+      });
+    })
 );

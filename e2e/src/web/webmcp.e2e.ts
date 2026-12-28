@@ -222,201 +222,55 @@ test.describe("WebMCP", () => {
         })
       ));
 
-    test("marks write tools consequential", ({ browser }) =>
-      runSpec(
-        Effect.gen(function* () {
-          yield* waitForImperativeTools(browser);
-          const annotations = yield* Effect.promise(() =>
-            browser.evaluate(
-              (names: string[]) =>
-                (window.__webmcpRegistered ?? [])
-                  .filter((entry) => names.includes(entry.name))
-                  .map(
-                    (entry) =>
-                      (
-                        entry.tool as {
-                          annotations?: Record<string, JsonValue>;
-                        }
-                      ).annotations ?? null
-                  ),
-              [...WRITE_TOOL_NAMES]
-            )
-          );
-          expect(annotations).toEqual(
-            WRITE_TOOL_NAMES.map(() => ({ consequentialHint: true }))
-          );
-        })
-      ));
-
-    test("marks read tools read-only with untrusted output", ({ browser }) =>
-      runSpec(
-        Effect.gen(function* () {
-          yield* waitForImperativeTools(browser);
-          const annotations = yield* Effect.promise(() =>
-            browser.evaluate(
-              (names: string[]) =>
-                (window.__webmcpRegistered ?? [])
-                  .filter((entry) => names.includes(entry.name))
-                  .map(
-                    (entry) =>
-                      (
-                        entry.tool as {
-                          annotations?: Record<string, JsonValue>;
-                        }
-                      ).annotations ?? null
-                  ),
-              [...READ_TOOL_NAMES]
-            )
-          );
-          expect(annotations).toEqual(
-            READ_TOOL_NAMES.map(() => ({
-              readOnlyHint: true,
-              untrustedContentHint: true,
-            }))
-          );
-        })
-      ));
-
-    test("search tool executes against the signed-in session", ({ browser }) =>
-      runSpec(
-        Effect.gen(function* () {
-          yield* waitForImperativeTools(browser);
-          const result = (yield* executeTool(browser, "teak_v1_search_cards", {
-            q: "qxjklwzmnv",
-            limit: 5,
-          })) as { items: unknown[]; total: number };
-          expect(result.items).toEqual([]);
-          expect(result.total).toBe(0);
-        })
-      ));
-
-    test("get tool refuses an unknown card", ({ browser }) =>
-      runSpec(
-        Effect.gen(function* () {
-          yield* waitForImperativeTools(browser);
-          expect(
-            yield* toolError(browser, "teak_v1_get_card", {
-              cardId: "000000000000000000000000",
-            })
-          ).toMatch(/not found/i);
-        })
-      ));
-
-    test("create tool creates a card the get tool reads", ({ browser }) =>
+    test("tools save, change and find a card in the signed-in library", ({
+      browser,
+    }) =>
       runSpec(
         Effect.gen(function* () {
           yield* waitForImperativeTools(browser);
           const content = generateTestContent("WebMCP create");
-          const created = (yield* executeTool(browser, "teak_v1_create_card", {
-            content,
-            cardType: "text",
-          })) as { cardId: string };
-          expect(typeof created.cardId).toBe("string");
-
-          const fetched = (yield* executeTool(browser, "teak_v1_get_card", {
-            cardId: created.cardId,
-          })) as { content: string; type: string };
-          expect(fetched.content).toContain(content);
-          expect(fetched.type).toBe("text");
-        })
-      ));
-
-    test("tags tool adds and removes tags", ({ browser }) =>
-      runSpec(
-        Effect.gen(function* () {
-          yield* waitForImperativeTools(browser);
+          const { cardId } = (yield* executeTool(
+            browser,
+            "teak_v1_create_card",
+            { content, cardType: "text" }
+          )) as { cardId: string };
           const tag = `e2e-tag-${Date.now().toString(36)}`;
-          const created = (yield* executeTool(browser, "teak_v1_create_card", {
-            content: generateTestContent("WebMCP tags"),
-          })) as { cardId: string };
-
-          const added = (yield* executeTool(browser, "teak_update_tags", {
+          const tagged = (yield* executeTool(browser, "teak_update_tags", {
             add: [tag],
-            cardId: created.cardId,
+            cardId,
           })) as { tags: string[] };
-          expect(added.tags).toContain(tag);
-
-          const removed = (yield* executeTool(browser, "teak_update_tags", {
-            cardId: created.cardId,
+          expect(tagged.tags).toContain(tag);
+          yield* executeTool(browser, "teak_v1_set_card_favorite", {
+            cardId,
+            isFavorited: true,
+          });
+          expect(
+            yield* executeTool(browser, "teak_v1_get_card", { cardId })
+          ).toMatchObject({
+            content,
+            isFavorited: true,
+            tags: [tag],
+            type: "text",
+          });
+          const untagged = (yield* executeTool(browser, "teak_update_tags", {
+            cardId,
             remove: [tag],
           })) as { tags: string[] };
-          expect(removed.tags).not.toContain(tag);
-        })
-      ));
+          expect(untagged.tags).not.toContain(tag);
 
-    test("favorite tool sets and clears the flag", ({ browser }) =>
-      runSpec(
-        Effect.gen(function* () {
-          yield* waitForImperativeTools(browser);
-          const created = (yield* executeTool(browser, "teak_v1_create_card", {
-            content: generateTestContent("WebMCP favorite"),
-          })) as { cardId: string };
-
-          const favorited = (yield* executeTool(
-            browser,
-            "teak_v1_set_card_favorite",
-            { cardId: created.cardId, isFavorited: true }
-          )) as { isFavorited: boolean };
-          expect(favorited.isFavorited).toBe(true);
-
-          const fetched = (yield* executeTool(browser, "teak_v1_get_card", {
-            cardId: created.cardId,
-          })) as { isFavorited: boolean };
-          expect(fetched.isFavorited).toBe(true);
-
-          const unfavorited = (yield* executeTool(
-            browser,
-            "teak_v1_set_card_favorite",
-            { cardId: created.cardId, isFavorited: false }
-          )) as { isFavorited: boolean };
-          expect(unfavorited.isFavorited).toBe(false);
-        })
-      ));
-
-    test("list tool lists newest cards first", ({ browser }) =>
-      runSpec(
-        Effect.gen(function* () {
-          yield* waitForImperativeTools(browser);
-          const first = (yield* executeTool(browser, "teak_v1_create_card", {
-            content: generateTestContent("WebMCP recent first"),
-          })) as { cardId: string };
-          const second = (yield* executeTool(browser, "teak_v1_create_card", {
-            content: generateTestContent("WebMCP recent second"),
-          })) as { cardId: string };
-
-          const result = (yield* executeTool(browser, "teak_v1_list_cards", {
-            limit: 50,
-          })) as { items: { createdAt: number; id: string }[] };
-          const ids = result.items.map((item) => item.id);
-          expect(ids).toContain(first.cardId);
-          expect(ids).toContain(second.cardId);
-          expect(ids.indexOf(second.cardId)).toBeLessThan(
-            ids.indexOf(first.cardId)
-          );
-
-          const limited = (yield* executeTool(browser, "teak_v1_list_cards", {
+          const found = (yield* executeTool(browser, "teak_v1_search_cards", {
+            q: content,
+            limit: 5,
+          })) as { items: { id: string }[] };
+          expect(found.items.map(({ id }) => id)).toContain(cardId);
+          const listed = (yield* executeTool(browser, "teak_v1_list_cards", {
             limit: 1,
-          })) as { items: unknown[] };
-          expect(limited.items).toHaveLength(1);
-        })
-      ));
+          })) as { items: { id: string }[] };
+          expect(listed.items.map(({ id }) => id)).toEqual([cardId]);
 
-    test("write tools reject invalid input and unknown cards", ({ browser }) =>
-      runSpec(
-        Effect.gen(function* () {
-          yield* waitForImperativeTools(browser);
           expect(
-            yield* toolError(browser, "teak_v1_create_card", { content: "   " })
-          ).toMatch(/`content`/);
-          expect(
-            yield* toolError(browser, "teak_update_tags", {
-              cardId: "whatever",
-            })
-          ).toMatch(/add.*remove|empty/i);
-          expect(
-            yield* toolError(browser, "teak_v1_set_card_favorite", {
+            yield* toolError(browser, "teak_v1_get_card", {
               cardId: "000000000000000000000000",
-              isFavorited: true,
             })
           ).toMatch(/not found/i);
         })

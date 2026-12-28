@@ -156,6 +156,19 @@ describe("backendWorkerConfigs keeps the local Worker local", () => {
   });
 });
 
+test("only a stack with no Container to fetch pages skips fetching them", () => {
+  const paused = (kind: "dev" | "e2e", containers: boolean) =>
+    backendWorkerConfigs(
+      deployed as unknown as DeployedWorker,
+      slotPorts(3),
+      backend,
+      { containers, kind, remote: false }
+    ).worker.vars.LINK_FETCH_PAUSED;
+  expect(paused("e2e", false)).toBe("true");
+  expect(paused("e2e", true)).toBeUndefined();
+  expect(paused("dev", false)).toBeUndefined();
+});
+
 test("local Wrangler runs use no account and this checkout's registry", () => {
   expect(
     localWranglerEnv({ CLOUDFLARE_API_TOKEN: "token", PATH: "/bin" })

@@ -1,67 +1,21 @@
-import { afterAll, afterEach, expect, mock, test } from "bun:test";
+import { afterAll, expect, mock, test } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import { it } from "@teak/shared/testing/effectTest";
 import { Effect } from "effect";
-import type { RichEditor, RichEditorOptions } from "../richEditor";
 
 if (!GlobalRegistrator.isRegistered) {
   GlobalRegistrator.register({ url: "http://localhost:3000" });
 }
-const { englishTranslator } = await import("@/lib/englishTranslators");
-const { runInScope } = await import("@/lib/scoped");
-const { attachRichEditor } = await import("../richEditor");
+const { attach, closeAfterEach, press, settle, t } =
+  await import("./attachEditor");
+closeAfterEach();
 afterAll(() => GlobalRegistrator.unregister());
 
-const t = englishTranslator("textEditor");
-let close: (() => void) | undefined;
-afterEach(() => {
-  close?.();
-  document.body.innerHTML = "";
-});
-
-const attach = (options: Partial<RichEditorOptions> = {}) => {
-  const element = document.body.appendChild(document.createElement("div"));
-  const reports = {
-    changed: mock((_markdown: string) => undefined),
-    fullScreen: mock(() => false),
-    limitExceeded: mock(() => undefined),
-    openCard: mock((_id: string) => undefined),
-    pasteFiles: mock((_files: File[]) => false),
-    save: mock(() => true),
-  };
-  const all = { t, value: "", ...options };
-  let attached: RichEditor | undefined;
-  close = runInScope(
-    attachRichEditor(element, all, reports).pipe(
-      Effect.tap((made) =>
-        Effect.sync(() => {
-          attached = made;
-        })
-      )
-    )
-  );
-  if (!attached) {
-    throw new Error("The editor didn't attach at once");
-  }
-  return { ...attached, element, options: all, reports };
-};
-
-const settle = () => window.happyDOM.waitUntilComplete();
 const options = () => [...document.querySelectorAll('[role="option"]')];
 const names = () => options().map((option) => option.textContent);
 const chosen = () =>
   options().find((option) => option.getAttribute("aria-selected") === "true")
     ?.textContent;
-const press = (dom: HTMLElement, key: string, more: KeyboardEventInit = {}) =>
-  dom.dispatchEvent(
-    new KeyboardEvent("keydown", {
-      bubbles: true,
-      cancelable: true,
-      key,
-      ...more,
-    })
-  );
-
 it.live(
   "typing / filters the formatting commands, and Enter runs the highlighted one",
   () =>

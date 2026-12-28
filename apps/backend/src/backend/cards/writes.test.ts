@@ -354,3 +354,23 @@ describe("bulk actions", () => {
       })
   );
 });
+
+describe("a palette's colors", () => {
+  it.live("a color saved with alpha goes by its RGB and comes back whole", () =>
+    Effect.gen(function* () {
+      const id = yield* create({
+        cardType: "palette",
+        content: "#FF000080 #00FF00",
+      });
+      const hexes = () => card(id)?.colors?.map((color) => color.hex);
+      expect(hexes()).toEqual(["#FF000080", "#00FF00"]);
+      yield* edit(id, { removeColors: ["#FF0000"] });
+      expect(hexes()).toEqual(["#00FF00"]);
+      yield* edit(id, { addColors: ["#FF000080"] });
+      expect(hexes()).toEqual(["#00FF00", "#FF000080"]);
+      // The palette has it already, whatever its alpha.
+      yield* edit(id, { addColors: ["#FF0000"] });
+      expect(hexes()).toEqual(["#00FF00", "#FF000080"]);
+    })
+  );
+});

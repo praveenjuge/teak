@@ -102,6 +102,11 @@ describe("webmcp tools from the MCP catalog", () => {
           tool("teak_v1_create_card").execute({ cardType: "text" }, { signal })
         ).rejects.toThrow("`content`")
       );
+      yield* Effect.promise(() =>
+        expect(
+          tool("teak_v1_create_card").execute({ content: "   " }, { signal })
+        ).rejects.toThrow("`content`")
+      );
       expect(reads).toEqual([]);
       expect(writes).toEqual([]);
     })
