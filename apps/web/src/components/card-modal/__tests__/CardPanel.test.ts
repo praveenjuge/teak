@@ -162,6 +162,31 @@ it.live("a picture's colors are a row of its details", () =>
   })
 );
 
+it.live("a card's folders are a row of its details, which changes them", () =>
+  Effect.gen(function* () {
+    transport.seed("listFolders", {
+      items: [
+        { color: "amber", id: "a", name: "Recipes" },
+        { color: null, id: "b", name: "Work" },
+        { color: null, id: "c", name: "Elsewhere" },
+      ],
+    });
+    const events: string[] = [];
+    yield* show(cardOf({ folderIds: ["a", "b"] }), {}, (event) =>
+      events.push(event._tag)
+    );
+    const change = rowOf("Folders")?.querySelector("button");
+    expect(change?.textContent).toBe("Recipes +1");
+    expect(change?.getAttribute("aria-label")).toBe(
+      "In Recipes, Work. Change folders"
+    );
+    yield* act(() => change?.click());
+    expect(events).toEqual(["ClickedFolders"]);
+    yield* show(cardOf());
+    expect(rowOf("Folders")).toBeUndefined();
+  })
+);
+
 it.live(
   "a refreshed archive replaces its focused failure explanation with the new status",
   () =>

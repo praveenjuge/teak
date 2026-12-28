@@ -411,7 +411,7 @@ const scrollCardTo = (page: Page, last: Locator) =>
         const below =
           node.getBoundingClientRect().bottom -
           (scroller?.getBoundingClientRect().bottom ?? 0);
-        scroller?.scrollBy({ behavior: "instant", top: below + 56 });
+        scroller?.scrollBy({ behavior: "instant", top: below + 24 });
       })
     );
     yield* settle(page);

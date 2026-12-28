@@ -156,54 +156,56 @@ function notesSection(
   );
 }
 
-function folderSection(
+function foldersRow(
   h: H,
-  t: TeakTranslator<"cardModal.panel">,
+  { t }: Translations,
   folders: readonly { color?: FolderColor | null; id: string; name: string }[],
   readOnly: boolean
 ) {
+  const words = t("cardModal.panel");
   const names = folders.map((folder) => folder.name).join(", ");
   const [first] = folders;
-  return section(
+  if (!first) {
+    return;
+  }
+  return row(
     h,
-    { title: t("folders") },
-    h.div.class("card-tags").children(
-      h.button
-        .attrs({
-          "aria-label": t(readOnly ? "inFolders" : "inFoldersChange", {
-            folders: names,
-          }),
-          title: names,
-          type: "button",
-        })
-        .class("card-folder-button")
-        .disabled(readOnly)
-        .on("click", Message.ClickedFolders())
-        .children(
-          h.span.class("card-folder-dots").children(
-            ...folders.slice(0, 3).map(({ color, id }) =>
-              h.span
-                .key(id)
-                .attr("aria-hidden", "true")
-                .class(
-                  "card-folder-dot",
-                  color ? FOLDER_DOT_CLASSES[color] : "dot-empty"
-                )
-            )
-          ),
-          h.span
-            .attr("dir", "auto")
-            .class("one-line")
-            .children(
-              folders.length === 1
-                ? (first?.name ?? "")
-                : t("folderOverflow", {
-                    count: folders.length - 1,
-                    name: first?.name ?? "",
-                  })
-            )
-        )
-    )
+    { label: words("folders") },
+    h.button
+      .attrs({
+        "aria-label": words(readOnly ? "inFolders" : "inFoldersChange", {
+          folders: names,
+        }),
+        title: names,
+        type: "button",
+      })
+      .class(ROW_TEXT_BUTTON_CLASS, "card-details-folder")
+      .disabled(readOnly)
+      .on("click", Message.ClickedFolders())
+      .children(
+        h.span.class("card-folder-dots").children(
+          ...folders.slice(0, 3).map(({ color, id }) =>
+            h.span
+              .key(id)
+              .attr("aria-hidden", "true")
+              .class(
+                "card-folder-dot",
+                color ? FOLDER_DOT_CLASSES[color] : "dot-empty"
+              )
+          )
+        ),
+        h.span
+          .attr("dir", "auto")
+          .class("one-line")
+          .children(
+            folders.length === 1
+              ? first.name
+              : words("folderOverflow", {
+                  count: folders.length - 1,
+                  name: first.name,
+                })
+          )
+      )
   );
 }
 
@@ -373,7 +375,12 @@ function imageRow(
   );
 }
 
-function detailsSection(h: H, i18n: Translations, props: Props) {
+function detailsSection(
+  h: H,
+  i18n: Translations,
+  props: Props,
+  folders: Parameters<typeof foldersRow>[2]
+) {
   const { card, image } = props;
   const t = i18n.t("cardModal.details");
   const sections = getCardDetailSections(card, {
@@ -386,6 +393,7 @@ function detailsSection(h: H, i18n: Translations, props: Props) {
   const archive = pageArchiveRowState(card);
   const rows = [
     typeRow(h, i18n, props),
+    foldersRow(h, i18n, folders, Boolean(card.isDeleted)),
     source &&
       sourceHost &&
       row(
@@ -514,11 +522,9 @@ export const CardPanel = Html.component({
               },
             })
           ),
-        folders.length > 0 &&
-          folderSection(h, t, folders, Boolean(card.isDeleted)),
         tagSection(h, t, card),
         summarySection(h, t, p),
-        detailsSection(h, i18n, p),
+        detailsSection(h, i18n, p, folders),
         p.backlinks &&
           p.backlinks.items.length > 0 &&
           backlinkSection(h, t, p.backlinks)
