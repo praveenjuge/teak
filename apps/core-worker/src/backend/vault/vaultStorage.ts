@@ -18,6 +18,7 @@ import type { TeakConfig } from "../../services/config";
 import type { CryptoServices } from "../../services/crypto";
 import { globalHandle } from "../../services/globalDatabase";
 import { observabilityLayer } from "../../services/observability";
+import { liveCards } from "../cards/v1/liveCards";
 import type { Env } from "../env";
 import type { VaultDb } from "../reads/context";
 import { makeVaultReadCache } from "../search/readCache";
@@ -106,11 +107,10 @@ export class VaultStorage extends Context.Service<
 >()("teak/backend/vault/VaultStorage") {
   static readonly make = (
     state: DurableObjectState,
-    globalDb: D1Database
+    env: Env
   ): VaultStorageShape => {
     const { storage } = state;
     const sqlClient = vaultSqlClient(storage);
-    const live = liveFeed(state);
     const readCache = makeVaultReadCache();
     const vault: VaultDb = {
       sql: sqlClient,
@@ -120,8 +120,9 @@ export class VaultStorage extends Context.Service<
       },
       readCache,
     };
+    const live = liveFeed(state, liveCards({ env, vault }));
     const stores = (): WriteStores => ({
-      global: globalHandle(globalDb),
+      global: globalHandle(env.GLOBAL_DB),
       transactionSync: (fn) => storage.transactionSync(fn),
       vault,
     });
@@ -187,8 +188,8 @@ export class VaultStorage extends Context.Service<
     });
   };
 
-  static readonly layer = (state: DurableObjectState, globalDb: D1Database) =>
-    Layer.sync(VaultStorage, () => VaultStorage.make(state, globalDb));
+  static readonly layer = (state: DurableObjectState, env: Env) =>
+    Layer.sync(VaultStorage, () => VaultStorage.make(state, env));
 }
 
 export class VaultEnv extends Context.Service<VaultEnv, Env>()(
@@ -234,7 +235,7 @@ export const vaultLayer = (
     observabilityLayer(env, (promise) => state.waitUntil(promise), "per-call"),
     BackupBucket.layer(env.VAULT_BACKUPS),
     BackupUploads.layer,
-    VaultStorage.layer(state, env.GLOBAL_DB),
+    VaultStorage.layer(state, env),
     // Statements that wait for nothing run without handing over to another
     // request, so a read sees the vault at one moment.
     Layer.succeed(References.PreventSchedulerYield, true),

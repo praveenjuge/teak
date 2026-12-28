@@ -13,6 +13,15 @@ export class LibraryChange extends Schema.Class<LibraryChange>("LibraryChange")(
   {
     /** Cards written (created, edited, processed, trashed) since the last change. */
     cardIds: Schema.Array(Schema.String),
+    /**
+     * Those cards as they are now, each as `getCard` answers it with
+     * `includeTrashed`. Only a signed-in app that asked for them
+     * (`WatchLibrary`'s `cards`) gets them, and only what fits: a card in
+     * neither this nor `deletedIds` is to be read.
+     */
+    cards: Schema.optionalKey(Schema.Array(Schema.Unknown)),
+    /** Those of them deleted for good, sent with `cards`. */
+    deletedIds: Schema.optionalKey(Schema.Array(Schema.String)),
     /** Other tables written, by name (`folders`, `jobs`, `card_tags`, …). */
     tables: Schema.Array(Schema.String),
     /**
@@ -25,6 +34,10 @@ export class LibraryChange extends Schema.Class<LibraryChange>("LibraryChange")(
 
 /** Streams the account's library changes until the socket closes. */
 export class WatchLibrary extends Rpc.make("WatchLibrary", {
+  payload: {
+    /** Whether changes should bring small sets of changed cards along. */
+    cards: Schema.optionalKey(Schema.Boolean),
+  },
   success: LibraryChange,
   stream: true,
 }) {}
@@ -39,6 +52,9 @@ export const LIVE_AUTH_PROTOCOL_PREFIX = "teak-auth.";
 
 /** The app API path of the socket, under the API base (`…/api`). */
 export const LIVE_PATH = "/app/live";
+
+/** The header the Worker hands a signed-in app's session to the vault in. */
+export const LIVE_SESSION_HEADER = "x-teak-live-session";
 
 /** The exact frames the socket's keep-alive uses (`RpcClient`'s pings). */
 export const LIVE_PING_FRAME = JSON.stringify({ _tag: "Ping" });
@@ -71,6 +87,8 @@ export const liveTokenOf = (header: string | null): string | null => {
 export interface LiveOptions {
   /** The API base, such as `https://api.teakvault.com/api`. */
   readonly apiBase: string;
+  /** Asks for changed cards inside the changes; off unless set. */
+  readonly cards?: boolean;
   /** How long to wait between reconnects; a backoff capped at 30 s by default. */
   readonly retry?: Schedule.Schedule<unknown, unknown>;
   /**
@@ -87,9 +105,11 @@ const defaultRetry = Schedule.min([
 ]);
 
 /** One connection's changes: the socket and its RPC client live as long as the stream. */
-const connection = (url: string, token: string) =>
+const connection = (url: string, token: string, cards: boolean) =>
   Stream.unwrap(
-    Effect.map(RpcClient.make(TeakLive), (client) => client.WatchLibrary())
+    Effect.map(RpcClient.make(TeakLive), (client) =>
+      client.WatchLibrary(cards ? { cards } : {})
+    )
   ).pipe(
     Stream.provide(
       RpcClient.layerProtocolSocket().pipe(
@@ -113,7 +133,9 @@ export const libraryChanges = (
   const url = liveUrl(options.apiBase);
   return Stream.unwrap(
     Effect.map(options.token, (token) =>
-      token === null ? Stream.empty : connection(url, token)
+      token === null
+        ? Stream.empty
+        : connection(url, token, options.cards ?? false)
     )
   ).pipe(
     // A closed or refused socket ends this connection; the next one reads

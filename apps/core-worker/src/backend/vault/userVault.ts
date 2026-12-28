@@ -46,7 +46,19 @@ import type {
   RestoreSummary,
 } from "./backup";
 import { BackupBucketFailed } from "./backupBucket";
-import { acceptLive, answerLivePings, liveMessage } from "./live";
+import {
+  acceptLive,
+  answerLivePings,
+  closeLiveSessions,
+  liveMessage,
+} from "./live";
+import {
+  endsSession,
+  handedSession,
+  isSignedOut,
+  noteSignOut,
+  signOutOf,
+} from "./liveSessions";
 import * as vault from "./vaultPrograms";
 import {
   VaultEnv,
@@ -122,7 +134,19 @@ export class UserVault extends DurableObject<Env> {
         ? this.sync.accept(caller)
         : new Response("Missing sync caller", { status: 400 });
     }
-    return Effect.runSync(acceptLive(this.ctx));
+    return this.runSync(
+      Effect.gen({ self: this }, function* () {
+        const { vault: db } = (yield* VaultStorage).stores();
+        const session = handedSession(request.headers);
+        if (session && (yield* isSignedOut(db, session))) {
+          return new Response("Signed out", { status: 403 });
+        }
+        return yield* acceptLive(this.ctx, {
+          session: session?.id ?? null,
+          url: request.url,
+        });
+      })
+    );
   }
 
   override webSocketMessage(
@@ -201,8 +225,24 @@ export class UserVault extends DurableObject<Env> {
           call.teakUserId,
           this.withStores((stores, env) => writeAnswer(stores, env, call))
         )
-      ).pipe(Effect.map(this.marked))
+      ).pipe(
+        Effect.tap((answer) => this.endSignedOut(call, answer)),
+        Effect.map(this.marked)
+      )
     );
+  }
+
+  /** Signing a device out ends its live sockets, which would get cards. */
+  private endSignedOut(call: WriteCall, answer: ReadResponse) {
+    return Effect.gen({ self: this }, function* () {
+      const signedOut =
+        answer.status < 300 && call.kind === "v1" ? signOutOf(call) : null;
+      if (signedOut) {
+        const { vault: db } = (yield* VaultStorage).stores();
+        yield* noteSignOut(db, signedOut);
+        yield* closeLiveSessions(this.ctx, (id) => endsSession(signedOut, id));
+      }
+    });
   }
 
   recordAccountEvent(event: PolarAccountEvent): Promise<void> {

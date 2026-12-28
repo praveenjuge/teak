@@ -892,6 +892,21 @@ const findDuplicateCard = Effect.fnUntraced(function* (
   return v1Json(200, { cardId: row?.id ?? null });
 });
 
+/** One card as `getCard` answers it. */
+export const cardAnswer = Effect.fnUntraced(function* (
+  ctx: Pick<ReadContext, "env" | "vault">,
+  card: CardDoc,
+  url: string
+) {
+  return serializeCard(
+    ctx.env,
+    yield* finishedCardDetail(ctx, card),
+    url,
+    yield* Clock.currentTimeMillis,
+    yield* loadCardLinks(ctx, card)
+  );
+});
+
 const getCard = Effect.fn("v1.getCard")(function* (
   ctx: ReadContext,
   call: V1Call
@@ -905,16 +920,7 @@ const getCard = Effect.fn("v1.getCard")(function* (
   const card = yield* loadCard(ctx, call, {
     includeTrashed: includeTrashed === "true",
   });
-  return v1Json(
-    200,
-    serializeCard(
-      ctx.env,
-      yield* finishedCardDetail(ctx, card),
-      call.url,
-      yield* Clock.currentTimeMillis,
-      yield* loadCardLinks(ctx, card)
-    )
-  );
+  return v1Json(200, yield* cardAnswer(ctx, card, call.url));
 });
 
 const getCardContent = Effect.fn("v1.getCardContent")(function* (

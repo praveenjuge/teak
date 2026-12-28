@@ -138,3 +138,55 @@ it.live("a card that can't be read reads every list again", () =>
     stop();
   })
 );
+
+it.live("a card the change brings along is patched in without a read", () =>
+  Effect.gen(function* () {
+    const { apply, client, reads, readsOf, stop } = yield* setup();
+    yield* apply({
+      cardIds: ["a"],
+      cards: [{ ...row, isFavorited: true, updatedAt: 2 }],
+      deletedIds: [],
+    });
+    const held = client.getQueryData(grid) as ReturnType<typeof pages>;
+    expect((held.pages[0].items[0] as typeof row).isFavorited).toBe(true);
+    expect(readsOf("getCard")).toBe(0);
+    expect(reads).toContain('listLibraryCards{"query":{"favorited":true}}');
+    stop();
+  })
+);
+
+it.live("a card deleted for good leaves without a read", () =>
+  Effect.gen(function* () {
+    const { apply, client, readsOf, stop } = yield* setup();
+    yield* apply({ cardIds: ["a"], cards: [], deletedIds: ["a"] });
+    const held = client.getQueryData(grid) as ReturnType<typeof pages>;
+    expect(held.pages[0].items).toEqual([]);
+    expect(readsOf("getCard")).toBe(0);
+    stop();
+  })
+);
+
+it.live("a card left out of the change is still read by itself", () =>
+  Effect.gen(function* () {
+    const { apply, readsOf, stop, transport } = yield* setup();
+    transport.seed("getCard", { ...row, id: "b" });
+    yield* apply({ cardIds: ["a", "b"], cards: [row], deletedIds: [] });
+    expect(readsOf("getCard")).toBe(1);
+    stop();
+  })
+);
+
+it.live("an older copy than the one on screen changes nothing", () =>
+  Effect.gen(function* () {
+    const { apply, client, reads, stop } = yield* setup();
+    yield* apply({
+      cardIds: ["a"],
+      cards: [{ ...row, title: "Old", updatedAt: 0 }],
+      deletedIds: [],
+    });
+    const held = client.getQueryData(grid) as ReturnType<typeof pages>;
+    expect((held.pages[0].items[0] as typeof row).title).toBe("A");
+    expect(reads).toEqual([]);
+    stop();
+  })
+);

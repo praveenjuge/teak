@@ -11,6 +11,7 @@ import {
   TEAK_USER,
 } from "../../test/vaultScenario";
 import { plausiblePublishedAt } from "./cardSerialize";
+import { liveCards, MAX_LIVE_CARDS_LENGTH } from "./liveCards";
 
 let world: Scenario;
 let saved = 10_000;
@@ -523,4 +524,58 @@ describe("linkPublishedAt", () => {
     );
     expect(plausiblePublishedAt("2026-12-09T00:01:00Z", now)).toBeNull();
   });
+});
+
+describe("cards in live changes", () => {
+  const read = (cardIds: string[], env: ReadEnv = world.env) =>
+    liveCards({ env, vault: world.stores.vault })(
+      cardIds,
+      "https://api.teak.test/app/live"
+    );
+
+  it.live("each is what getCard answers, trashed ones too", () =>
+    Effect.gen(function* () {
+      const { cards, deletedIds } = yield* read([
+        soup._id,
+        trashed._id,
+        tombstoneId,
+      ]);
+      const soupRead = yield* v1(`/v1/cards/${soup._id}`);
+      const trashedRead = yield* v1(
+        `/v1/cards/${trashed._id}?includeTrashed=true`
+      );
+      expect(JSON.parse(JSON.stringify(cards))).toEqual([
+        soupRead.body,
+        trashedRead.body,
+      ]);
+      expect(soupRead.body.backlinks).toHaveLength(1);
+      expect(deletedIds).toEqual([tombstoneId]);
+    })
+  );
+
+  it.live("one too long for a message is left for the app to read", () =>
+    Effect.gen(function* () {
+      const long = card({ content: "a".repeat(MAX_LIVE_CARDS_LENGTH) });
+      yield* world.put("cards", [long]);
+      const { cards, deletedIds } = yield* read([long._id, bread._id]);
+      expect((cards as { id: string }[]).map(({ id }) => id)).toEqual([
+        bread._id,
+      ]);
+      expect(deletedIds).toEqual([]);
+    })
+  );
+
+  it.live("a failed read leaves the change with its ids alone", () =>
+    Effect.gen(function* () {
+      const file = card({
+        type: "image",
+        content: "",
+        fileKey: `users/${TEAK_USER}/a.png`,
+      });
+      yield* world.put("cards", [file]);
+      const { FILES_SIGNING_SECRET: _secret, ...env } = world.env;
+      const answer = yield* read([file._id], env);
+      expect(answer).toEqual({});
+    })
+  );
 });

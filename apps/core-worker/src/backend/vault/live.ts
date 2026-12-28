@@ -13,6 +13,7 @@ import {
   Option,
   Result,
   Schema,
+  Semaphore,
 } from "effect";
 
 // Live library updates from the vault (`@teak/api/live`): open apps hold a
@@ -24,8 +25,14 @@ import {
 // itself (`setWebSocketAutoResponse`) without waking it.
 
 interface LiveAttachment {
+  /** Whether it asked for the changed cards themselves. */
+  readonly cards?: boolean;
   /** When the socket opened, ms: sockets older than `LIVE_MAX_AGE_MS` close. */
   readonly openedAt: number;
+  /** The Teak app session it opened with; none for a key or connected app. */
+  readonly session?: string;
+  /** The address it opened with, which cards' `appUrl` follows. */
+  readonly url?: string;
   readonly watches: ReadonlyArray<string | number>;
 }
 
@@ -42,6 +49,9 @@ export const LIVE_MAX_SOCKETS = 32;
 const FLUSH_DELAY = Duration.millis(50);
 
 const MAX_CARD_IDS = 200;
+
+/** Changes to more cards than this bring only their ids. */
+const MAX_LIVE_CARDS = 25;
 
 /**
  * The tables whose writes apps show. The rest (search rows, embeddings,
@@ -70,10 +80,13 @@ const ClientFrame = Schema.Union([
     _tag: Schema.tag("Request"),
     id: RequestId,
     tag: Schema.String,
+    payload: Schema.optionalKey(Schema.Unknown),
   }),
   Schema.Struct({ _tag: Schema.tag("Interrupt"), requestId: RequestId }),
   Schema.Struct({ _tag: Schema.tag("Ping") }),
 ]);
+
+const wantsCards = Schema.is(Schema.Struct({ cards: Schema.Literal(true) }));
 
 const decodeFrame = Schema.decodeUnknownOption(ClientFrame);
 
@@ -107,7 +120,8 @@ export const answerLivePings = (state: DurableObjectState) => {
  * refuses past `LIVE_MAX_SOCKETS`.
  */
 export const acceptLive = Effect.fnUntraced(function* (
-  state: DurableObjectState
+  state: DurableObjectState,
+  opening: { readonly session: string | null; readonly url: string }
 ) {
   const open = state.getWebSockets(LIVE_TAG);
   if (open.length >= LIVE_MAX_SOCKETS) {
@@ -117,6 +131,8 @@ export const acceptLive = Effect.fnUntraced(function* (
   state.acceptWebSocket(server, [LIVE_TAG]);
   server.serializeAttachment({
     openedAt: yield* Clock.currentTimeMillis,
+    ...(opening.session === null ? {} : { session: opening.session }),
+    url: opening.url,
     watches: [],
   } satisfies LiveAttachment);
   return new Response(null, {
@@ -175,6 +191,9 @@ const onFrame = (
           const attachment = attachmentOf(ws);
           ws.serializeAttachment({
             ...attachment,
+            // A key or connected app hears which cards changed, no more.
+            cards:
+              attachment.session !== undefined && wantsCards(frame.payload),
             watches: [...attachment.watches, frame.id],
           } satisfies LiveAttachment);
         }),
@@ -201,8 +220,31 @@ interface PendingChange {
   readonly tables: Set<string>;
 }
 
+/** The changed cards as they are now, those that fit, and those deleted. */
+export type ReadLiveCards = (
+  cardIds: readonly string[],
+  url: string
+) => Effect.Effect<Pick<LibraryChange, "cards" | "deletedIds">>;
+
+/** Closes the sockets of signed-out sessions: `signedOut` picks them. */
+export const closeLiveSessions = (
+  state: DurableObjectState,
+  signedOut: (session: string) => boolean
+) =>
+  Effect.forEach(
+    state.getWebSockets(LIVE_TAG),
+    (ws) => {
+      const { session } = attachmentOf(ws);
+      return session !== undefined && signedOut(session)
+        ? close(ws, 4003, "Signed out")
+        : Effect.void;
+    },
+    { discard: true }
+  );
+
 const pushChange = (
   state: DurableObjectState,
+  readCards: ReadLiveCards,
   { cardIds, tables }: PendingChange
 ) =>
   Effect.gen(function* () {
@@ -213,15 +255,33 @@ const pushChange = (
       resync: overflow,
     });
     const now = yield* Clock.currentTimeMillis;
-    for (const ws of state.getWebSockets(LIVE_TAG)) {
-      const attachment = attachmentOf(ws);
+    const sockets = state
+      .getWebSockets(LIVE_TAG)
+      .map((ws) => ({ attachment: attachmentOf(ws), ws }));
+    const asking = sockets.find(
+      ({ attachment }) =>
+        attachment.cards &&
+        attachment.watches.length > 0 &&
+        now - attachment.openedAt <= LIVE_MAX_AGE_MS
+    )?.attachment.url;
+    const withCards =
+      asking !== undefined &&
+      change.cardIds.length > 0 &&
+      change.cardIds.length <= MAX_LIVE_CARDS
+        ? new LibraryChange({
+            ...change,
+            ...(yield* readCards(change.cardIds, asking)),
+          })
+        : change;
+    for (const { attachment, ws } of sockets) {
       if (now - attachment.openedAt > LIVE_MAX_AGE_MS) {
         yield* close(ws, 4001, "Reconnect with a fresh credential");
         continue;
       }
       yield* Effect.forEach(
         attachment.watches,
-        (requestId) => send(ws, chunk(requestId, change)),
+        (requestId) =>
+          send(ws, chunk(requestId, attachment.cards ? withCards : change)),
         { discard: true }
       );
     }
@@ -233,17 +293,24 @@ const pushChange = (
  * starts a fiber that ends with the push, so nothing keeps the object awake
  * between changes.
  */
-export const liveFeed = (state: DurableObjectState): LiveFeed => {
+export const liveFeed = (
+  state: DurableObjectState,
+  readCards: ReadLiveCards
+): LiveFeed => {
   const pending = MutableRef.make(Option.none<PendingChange>());
+
+  // Reading cards signs their file links, which waits: one push at a time
+  // keeps a card's older state from arriving last.
+  const oneAtATime = Semaphore.makeUnsafe(1);
 
   const push = Effect.suspend(() => {
     const change = MutableRef.get(pending);
     MutableRef.set(pending, Option.none());
     return Option.match(change, {
       onNone: () => Effect.void,
-      onSome: (noted) => pushChange(state, noted),
+      onSome: (noted) => pushChange(state, readCards, noted),
     });
-  }).pipe(Effect.delay(FLUSH_DELAY));
+  }).pipe(oneAtATime.withPermits(1), Effect.delay(FLUSH_DELAY));
 
   const noted = (): PendingChange => {
     const open = MutableRef.get(pending);

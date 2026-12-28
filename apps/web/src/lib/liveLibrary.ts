@@ -180,16 +180,31 @@ const readCard = (cardId: string) =>
     Effect.timeout("3 seconds")
   );
 
+/** The cards a change brought along: `null` for one deleted for good. */
+const broughtCards = (
+  change: LibraryChange
+): ReadonlyMap<string, ClientCard | null> => {
+  const brought = new Map<string, ClientCard | null>();
+  for (const card of (change.cards ?? []) as readonly ClientCard[]) {
+    brought.set(card.id, card);
+  }
+  for (const id of change.deletedIds ?? []) {
+    brought.set(id, null);
+  }
+  return brought;
+};
+
 /**
- * Brings the cards a change names up to date where they show: each is read
- * once by itself and patched in, and only the reads `staleAfter` picks (a
+ * Brings the cards a change names up to date where they show: each comes with
+ * the change (`brought`), or else is read by itself, and is patched in, and only the reads `staleAfter` picks (a
  * list it now enters, a list its move reorders, a text search) read again.
  * An echo of this tab's own write finds the card as it already shows, and
  * reads nothing more. A card that can't be read reads everything again.
  */
 export const patchLiveCards = (
   store: AppStore,
-  changedIds: readonly string[]
+  changedIds: readonly string[],
+  brought: ReadonlyMap<string, ClientCard | null> = new Map()
 ) =>
   Effect.gen(function* () {
     // A card this tab just made is being read and put in place already.
@@ -205,9 +220,14 @@ export const patchLiveCards = (
     }
     const before = knownCards(store, cardIds);
     const started = writeState(store, [APP_QUERY_ROOT, "getCard"]);
-    const read = yield* Effect.forEach(cardIds, readCard, {
-      concurrency: 5,
-    }).pipe(Effect.option);
+    const read = yield* Effect.forEach(
+      cardIds,
+      (id) => {
+        const card = brought.get(id);
+        return card === undefined ? readCard(id) : Effect.succeed(card);
+      },
+      { concurrency: 5 }
+    ).pipe(Effect.option);
     const now = writeState(store, [APP_QUERY_ROOT, "getCard"]);
     if (read._tag === "None" || now.epoch !== started.epoch) {
       yield* refreshServerReads(store, fallback);
@@ -243,7 +263,8 @@ export const patchLiveCards = (
  * Teak doesn't know, the reads keyed by each table it does know (and the
  * lists for folder changes), and the cards it names through
  * `patchLiveCards`. A card change that arrives while this tab's own card
- * write runs waits for it: the write's answer would race it.
+ * write runs waits for it, and is then read: the write's answer would race
+ * it, and the card it brought may be from before the write.
  */
 export const applyLiveChange = (
   store: AppStore,
@@ -282,7 +303,7 @@ export const applyLiveChange = (
       }
       return;
     }
-    yield* patchLiveCards(store, change.cardIds);
+    yield* patchLiveCards(store, change.cardIds, broughtCards(change));
   });
 
 export const followLibrary = (
@@ -301,7 +322,7 @@ export const followLibrary = (
       ),
       Effect.forkScoped({ startImmediately: true })
     );
-    yield* libraryChanges({ apiBase, token }).pipe(
+    yield* libraryChanges({ apiBase, cards: true, token }).pipe(
       Stream.runForEach((change) =>
         Effect.gen(function* () {
           if (change.resync) {
