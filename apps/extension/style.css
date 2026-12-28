@@ -1,58 +1,55 @@
-@import "tailwindcss";
+@layer reset, popup;
+@import "./reset.css" layer(reset);
 @import "./theme.css";
 /* Allo, the web app's font, split by unicode-range at weights 400 to 700:
    apps/web/scripts/subset-allo.py writes assets/fonts.css and its files. */
 @import "./assets/fonts.css";
+@import "./entrypoints/popup/popup.css" layer(popup);
 
-/* Test strings are not styles; AMO's rebuild from the sources zip has no tests. */
-@source not "./__tests__";
-
-@custom-variant dark (&:is(.dark *));
-
-@theme inline {
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
+:root {
   --font-sans:
     "Allo", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
     "Helvetica Neue", Arial, sans-serif;
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --color-card: var(--card);
-  --color-card-foreground: var(--card-foreground);
-  --color-popover: var(--popover);
-  --color-popover-foreground: var(--popover-foreground);
-  --color-primary: var(--primary);
-  --text-color-primary: var(--primary-text);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-secondary: var(--secondary);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-muted: var(--muted);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-accent: var(--accent);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-destructive: var(--destructive);
-  --color-border: var(--border);
-  --color-input: var(--input);
-  --color-ring: var(--ring);
+  --amber-400: oklch(82.8% 0.189 84.429);
+  --amber-500: oklch(76.9% 0.188 70.08);
+  --amber-600: oklch(66.6% 0.179 58.318);
+  --emerald-400: oklch(76.5% 0.177 163.223);
+  --emerald-500: oklch(69.6% 0.17 162.48);
+  --emerald-600: oklch(59.6% 0.145 163.225);
 }
 
-@layer base {
+@layer reset {
   * {
-    @apply border-border outline-ring/50;
+    border-color: var(--border);
+    outline-color: color-mix(in oklab, var(--ring) 50%, transparent);
   }
 
-  body {
-    @apply text-foreground bg-gray-50 dark:bg-gray-950;
+  ::selection {
+    background-color: var(--primary);
+    color: var(--primary-foreground);
   }
 }
 
-/* Chrome gives extension pages its own body font in a stylesheet outside any
-   layer, which beats the layered font-sans utility, so set Allo outside one
-   too, with more specificity than Chrome's `body`. */
+/* Outside any layer, and more specific than `body`: Chrome gives extension
+   pages its own body font in a stylesheet that beats every layer. */
 html body {
-  @apply font-sans;
+  width: 22.5rem;
+  background-color: var(--background);
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  font-feature-settings: "ss01";
+  line-height: var(--leading-sm);
+  color: var(--foreground);
+  accent-color: var(--primary);
+  caret-color: var(--primary);
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* The popup opened as a window of its own, to pick a file. */
+html body.upload-window {
+  width: 100%;
 }
 
 /* Chinese, Japanese and Korean: system fonts after Allo, which has no CJK
@@ -83,5 +80,17 @@ html body {
   }
   to {
     transform: translateX(300%);
+  }
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.5;
   }
 }

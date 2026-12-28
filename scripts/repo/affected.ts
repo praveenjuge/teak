@@ -61,6 +61,7 @@ export const READS: Readonly<Record<string, readonly string[]>> = {
   "apps/backend": ["plugins/teak/skills"],
   "apps/docs": [".agents/skills"],
   "apps/extension": [
+    "apps/web/src/styles/reset.css",
     "apps/web/src/styles/theme.css",
     "scripts/repo/extension-locales.ts",
     "scripts/repo/extension-theme.ts",

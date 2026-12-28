@@ -60,12 +60,10 @@ export const translate = <const N extends TeakNamespace>(
 export const MenuTrigger = <M>(h: Html.H<M>, i18n: typeof I18n.Type) =>
   h.button
     .attr("aria-label", translate(i18n, "extension.popup")("menu"))
-    .class(
-      "text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-ring/50 aria-expanded:bg-accent aria-expanded:text-foreground flex size-8 items-center justify-center rounded-full transition-colors outline-none focus-visible:ring-[3px]"
-    );
+    .class("menu-trigger");
 
 export const MenuTriggerIcon = <M>(h: Html.H<M>) =>
-  Icon(h, Ellipsis, { class: "size-4" });
+  Icon(h, Ellipsis, { class: "icon-md" });
 
 export const Icon = <M>(
   h: Html.H<M>,
@@ -88,25 +86,22 @@ export const Icon = <M>(
     .class("vadivam", options.class)
     .children(icon.map(([, attrs]) => h.path.attr("d", String(attrs.d ?? ""))));
 
-const BUTTON_BASE =
-  "focus-visible:border-ring focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 inline-flex shrink-0 items-center justify-center gap-2 rounded-full text-sm font-medium whitespace-nowrap transition-all outline-none focus-visible:ring-[3px] disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4";
+const BUTTON_BASE = "button";
 
 const BUTTON_SIZES = {
-  default: "h-9 px-4 py-2 has-[>svg]:px-3",
-  icon: "size-9 rounded-full",
-  lg: "h-10 rounded-full px-6 has-[>svg]:px-4",
-  sm: "h-8 gap-1.5 rounded-full px-3 has-[>svg]:px-2.5",
+  default: "button-md",
+  icon: "button-icon",
+  lg: "button-lg",
+  sm: "button-sm",
 };
 
 const BUTTON_VARIANTS = {
-  default: "bg-primary text-primary-foreground hover:bg-primary/90",
-  destructive:
-    "bg-destructive hover:bg-destructive/90 focus-visible:ring-destructive/20 dark:bg-destructive/60 dark:focus-visible:ring-destructive/40 text-white",
-  ghost: "hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent/50",
-  link: "text-primary underline-offset-4 hover:underline",
-  outline:
-    "bg-background hover:bg-accent hover:text-accent-foreground dark:border-input dark:bg-input/30 dark:hover:bg-input/50 border",
-  secondary: "bg-secondary text-secondary-foreground hover:bg-secondary/80",
+  default: "button-primary",
+  destructive: "button-destructive",
+  ghost: "button-ghost",
+  link: "button-link",
+  outline: "button-outline",
+  secondary: "button-secondary",
 };
 
 interface ButtonStyle {
@@ -174,34 +169,34 @@ export const TONES: Record<
   { chip: string; icon: IconNode; text: string }
 > = {
   error: {
-    chip: "bg-destructive/10 text-destructive ring-destructive/5",
+    chip: "tone-error",
     icon: X,
-    text: "text-destructive",
+    text: "danger",
   },
   existing: {
-    chip: "bg-emerald-500/10 text-emerald-600 ring-emerald-500/5 dark:text-emerald-400",
+    chip: "tone-existing",
     icon: BookmarkCheck,
-    text: "text-emerald-600 dark:text-emerald-400",
+    text: "existing",
   },
   info: {
-    chip: "bg-muted text-muted-foreground ring-muted/50",
+    chip: "tone-info",
     icon: Info,
-    text: "text-muted-foreground",
+    text: "muted",
   },
   loading: {
-    chip: "bg-primary/10 text-primary ring-primary/5 [&>svg]:animate-spin",
+    chip: "tone-loading",
     icon: LoaderCircle,
-    text: "text-foreground [&>svg]:text-primary",
+    text: "loading",
   },
   success: {
-    chip: "bg-emerald-500/10 text-emerald-600 ring-emerald-500/5 dark:text-emerald-400",
+    chip: "tone-existing",
     icon: Check,
-    text: "text-emerald-600 dark:text-emerald-400",
+    text: "existing",
   },
   upgrade: {
-    chip: "bg-amber-500/10 text-amber-600 ring-amber-500/5 dark:text-amber-400",
+    chip: "tone-upgrade",
     icon: Sparkles,
-    text: "text-amber-600 dark:text-amber-400",
+    text: "upgrade",
   },
 };
 
@@ -209,26 +204,17 @@ export const StatusView = <M>(h: Html.H<M>, status: PopupStatus) => {
   const { chip, icon } = TONES[status.tone];
   return h.div
     .attrs({ "aria-live": "polite", role: "status" })
-    .class("flex flex-col items-center gap-4 text-center")
+    .class("status")
     .children(
       h.div
-        .class(
-          "flex size-12 items-center justify-center rounded-full ring-8",
-          chip
-        )
-        .children(Icon(h, icon, { class: "size-5", strokeWidth: 2.5 })),
+        .class("status-chip", chip)
+        .children(Icon(h, icon, { class: "icon-lg", strokeWidth: 2.5 })),
       h.div
-        .class("space-y-1")
+        .class("stack-xs")
         .children(
-          h.p
-            .class("text-base font-semibold tracking-tight")
-            .children(status.title),
+          h.p.class("status-title").children(status.title),
           status.detail
-            ? h.p
-                .class(
-                  "text-muted-foreground line-clamp-3 max-w-64 text-balance break-words"
-                )
-                .children(status.detail)
+            ? h.p.class("status-detail").children(status.detail)
             : null
         )
     );
@@ -238,17 +224,15 @@ export const StatusLine = <M>(h: Html.H<M>, status: PopupStatus) => {
   const { chip, icon, text } = TONES[status.tone];
   return h.p
     .attrs({ "aria-live": "polite", role: "status" })
-    .class("flex items-center gap-2 px-1 text-sm font-medium", text)
+    .class("status-line", text)
     .children(
       h.span
         .class(
-          "flex size-5 shrink-0 items-center justify-center rounded-full",
+          "status-line-chip",
           chip,
-          status.tone === "loading"
-            ? undefined
-            : "transition-transform duration-300 ease-out starting:scale-50"
+          status.tone === "loading" ? undefined : "status-line-icon"
         )
-        .children(Icon(h, icon, { class: "size-3", strokeWidth: 3 })),
+        .children(Icon(h, icon, { class: "icon-xs", strokeWidth: 3 })),
       status.title
     );
 };
@@ -311,7 +295,7 @@ export const PageThumb = Html.component({
   },
   view: (h, state) =>
     state === "failed" || !h.props.src
-      ? Icon(h, Globe, { class: "text-muted-foreground size-5" })
+      ? Icon(h, Globe, { class: "page-icon-fallback" })
       : h.img
           .attrs({
             alt: "",
@@ -319,10 +303,7 @@ export const PageThumb = Html.component({
             src: h.props.src,
             width: "20",
           })
-          .class(
-            "size-5 rounded-sm transition-opacity starting:opacity-0",
-            state === "loading" && "hidden"
-          )
+          .class("page-icon", state === "loading" && "hidden")
           .on("load", PageThumbMessage.LoadedIcon())
           .on("error", PageThumbMessage.FailedIcon()),
 });
@@ -342,49 +323,35 @@ export const SavedItemCard = <M>(
     item.kind === "page"
       ? hostOf(item.url)
       : fileSize(item.size, intlLocale(i18n.locale));
-  return h.div
-    .class("bg-card overflow-hidden rounded-2xl border text-left")
-    .children(
-      h.div.class("relative flex items-center gap-3 p-3").children(
-        h.div
-          .class(
-            "bg-muted flex size-11 shrink-0 items-center justify-center rounded-xl"
-          )
-          .children(
-            item.kind === "file"
-              ? Icon(h, fileIcon(item.mimeType), {
-                  class: "text-primary size-5",
-                })
-              : PageThumb(h, {
-                  key: item.favIconUrl ?? "none",
-                  props: { src: item.favIconUrl ?? null },
-                })
-          ),
-        h.div
-          .class("min-w-0 flex-1")
-          .children(
-            h.p
-              .attrs({ dir: "auto", title })
-              .class("line-clamp-2 leading-snug font-medium break-words")
-              .children(title),
-            h.p
-              .class("text-muted-foreground mt-0.5 truncate text-xs")
-              .children(caption)
-          ),
-        busy
-          ? h.span
-              .attr("aria-hidden", "true")
-              .class(
-                "bg-primary/10 absolute inset-x-0 bottom-0 h-0.5 overflow-hidden"
-              )
-              .children(
-                h.span.class(
-                  "bg-primary block h-full w-1/3 animate-[teak-progress_1.2s_ease-in-out_infinite] rounded-full"
-                )
-              )
-          : null
-      )
-    );
+  return h.div.class("item-card").children(
+    h.div.class("item-card-page").children(
+      h.div.class("item-card-icon").children(
+        item.kind === "file"
+          ? Icon(h, fileIcon(item.mimeType), {
+              class: "item-card-icon-mark",
+            })
+          : PageThumb(h, {
+              key: item.favIconUrl ?? "none",
+              props: { src: item.favIconUrl ?? null },
+            })
+      ),
+      h.div
+        .class("item-card-text")
+        .children(
+          h.p
+            .attrs({ dir: "auto", title })
+            .class("item-card-title")
+            .children(title),
+          h.p.class("item-card-host").children(caption)
+        ),
+      busy
+        ? h.span
+            .attr("aria-hidden", "true")
+            .class("item-card-progress")
+            .children(h.span.class("item-card-progress-bar"))
+        : null
+    )
+  );
 };
 
 /** The tag and note rows, greyed out, while the page saves (or SaveDetails' code loads), so the card doesn't jump when they arrive. */
@@ -392,9 +359,9 @@ export const DetailsPlaceholder = <M>(h: Html.H<M>, i18n: typeof I18n.Type) => {
   const t = translate(i18n, "extension.popup.details");
   return h.div
     .attr("aria-hidden", "true")
-    .class("text-muted-foreground/60 text-sm")
+    .class("details-placeholder")
     .children(
-      h.p.class("flex min-h-11 items-center px-3").children(t("addTags")),
-      h.p.class("min-h-16 border-t px-3 py-2.5").children(t("addNote"))
+      h.p.class("details-placeholder-tags").children(t("addTags")),
+      h.p.class("details-placeholder-note").children(t("addNote"))
     );
 };

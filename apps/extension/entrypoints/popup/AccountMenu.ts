@@ -12,8 +12,7 @@ import { I18n, Icon, MenuTrigger, MenuTriggerIcon, translate } from "./view";
 
 const MENU_POPUP_ID = "teak-account-menu";
 
-const menuItemClass =
-  "flex h-8 w-full cursor-default items-center gap-2 rounded-lg px-2 text-left text-sm outline-none hover:bg-accent focus-visible:bg-accent data-highlighted:bg-accent disabled:opacity-50 aria-disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted-foreground";
+const menuItemClass = "account-menu-item";
 
 export const AccountMenuEvents = UiSchema.TaggedEnum({
   Picked: { value: Schema.String },
@@ -82,21 +81,13 @@ export const AccountMenu = Html.component({
           menu
             .trigger({ element: MenuTrigger(h, props.i18n) })
             .children(MenuTriggerIcon(h)),
-          menu.positioner(h.div.class("z-20")).children(
+          menu.positioner(h.div.class("account-menu-positioner")).children(
             menu
-              .popup(
-                h.div
-                  .attr("aria-label", t("menu"))
-                  .class(
-                    "bg-popover text-popover-foreground w-60 origin-top-right rounded-xl border p-1 shadow-lg shadow-black/5 outline-none transition-[opacity,scale] duration-150 starting:scale-95 starting:opacity-0"
-                  )
-              )
+              .popup(h.div.attr("aria-label", t("menu")).class("account-menu"))
               .children(
                 h.p
                   .attr("title", props.email)
-                  .class(
-                    "text-muted-foreground truncate px-2 pt-1.5 pb-2 text-xs"
-                  )
+                  .class("account-menu-email")
                   .children(props.email),
                 menu
                   .linkItem({
@@ -116,7 +107,7 @@ export const AccountMenu = Html.component({
                     value: "upload",
                   })
                   .children(Icon(h, Upload), t("uploadFile")),
-                menu.separator(h.div.class("bg-border -mx-1 my-1 h-px")),
+                menu.separator(h.div.class("account-menu-separator")),
                 menu
                   .item({
                     element: h.div.class(menuItemClass),

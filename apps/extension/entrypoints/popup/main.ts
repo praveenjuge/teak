@@ -40,7 +40,7 @@ darkScheme.addEventListener("change", applyTheme);
 
 const uploadWindow = window.location.hash === UPLOAD_HASH;
 if (uploadWindow) {
-  document.body.classList.replace("w-90", "w-full");
+  document.body.classList.add("upload-window");
 }
 
 const main = Effect.gen(function* () {

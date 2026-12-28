@@ -116,6 +116,28 @@
 
 :root {
   --radius: 0.625rem;
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --radius-full: calc(infinity * 1px);
+  --font-mono:
+    ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono",
+    "Courier New", monospace;
+  /* Line heights of the text sizes: 12, 14, 18, 20, 24 and 30 px. */
+  --leading-xs: calc(1 / 0.75);
+  --leading-sm: calc(1.25 / 0.875);
+  --leading-lg: calc(1.75 / 1.125);
+  --leading-xl: calc(1.75 / 1.25);
+  --leading-2xl: calc(2 / 1.5);
+  --leading-3xl: calc(2.25 / 1.875);
+  --ease: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-out: cubic-bezier(0, 0, 0.2, 1);
+  --transition-colors:
+    color 150ms var(--ease), background-color 150ms var(--ease),
+    border-color 150ms var(--ease), outline-color 150ms var(--ease),
+    text-decoration-color 150ms var(--ease), fill 150ms var(--ease),
+    stroke 150ms var(--ease);
   --background: oklch(1 0 0);
   --foreground: oklch(0.13 0.028 261.692);
   --card: oklch(1 0 0);

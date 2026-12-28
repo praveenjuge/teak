@@ -82,9 +82,7 @@
       },
       "devDependencies": {
         "@happy-dom/global-registrator": "catalog:",
-        "@tailwindcss/vite": "catalog:",
         "fake-indexeddb": "^6.2.5",
-        "tailwindcss": "catalog:",
         "vite": "catalog:",
         "wxt": "^0.21.5",
       },

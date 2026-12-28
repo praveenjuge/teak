@@ -22,7 +22,9 @@ import {
 import { runScript, ScriptFailure } from "../lib/runtime.ts";
 import { renderExtensionLocales } from "./extension-locales.ts";
 import {
+  EXTENSION_RESET_PATH,
   EXTENSION_THEME_PATH,
+  renderExtensionReset,
   renderExtensionTheme,
 } from "./extension-theme.ts";
 import {
@@ -70,6 +72,7 @@ const GROUPS = {
   extension: Effect.fnUntraced(function* () {
     const files = yield* renderExtensionLocales();
     files.set(EXTENSION_THEME_PATH, yield* renderExtensionTheme());
+    files.set(EXTENSION_RESET_PATH, yield* renderExtensionReset());
     return files;
   }),
   // Raycast's `ray lint` checks Prettier's formatting; the renderers apply it.

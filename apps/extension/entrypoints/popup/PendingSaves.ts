@@ -79,36 +79,32 @@ export const PendingSaves = Html.component({
     view: (h, model) => {
       const t = translate(h.props.i18n, "extension.popup");
       const busy = h.isRunning(SendPending);
-      return h.div.class("w-full space-y-1.5 text-left").children(
-        h.div
-          .class(
-            "bg-muted/50 flex items-center gap-1 rounded-xl border py-1 pr-1 pl-3 text-xs"
-          )
-          .children(
-            h.span
-              .class("text-muted-foreground flex-1")
-              .children(t("pendingSaves", { count: h.props.count })),
-            Button(h, {
-              class: "h-7 px-2.5 text-xs",
-              size: "sm",
-              variant: "ghost",
-            })
-              .disabled(busy)
-              .on("click", PendingSavesMessage.ClickedDiscard())
-              .children(t("discard")),
-            Button(h, {
-              class: "h-7 px-2.5 text-xs",
-              size: "sm",
-              variant: "outline",
-            })
-              .disabled(busy)
-              .on("click", PendingSavesMessage.ClickedRetry())
-              .children(t("retry"))
-          ),
+      return h.div.class("pending").children(
+        h.div.class("pending-row").children(
+          h.span
+            .class("pending-text")
+            .children(t("pendingSaves", { count: h.props.count })),
+          Button(h, {
+            class: "pending-button",
+            size: "sm",
+            variant: "ghost",
+          })
+            .disabled(busy)
+            .on("click", PendingSavesMessage.ClickedDiscard())
+            .children(t("discard")),
+          Button(h, {
+            class: "pending-button",
+            size: "sm",
+            variant: "outline",
+          })
+            .disabled(busy)
+            .on("click", PendingSavesMessage.ClickedRetry())
+            .children(t("retry"))
+        ),
         model.error
           ? h.p
               .attr("role", "alert")
-              .class("text-destructive px-1 text-xs")
+              .class("pending-error")
               .children(model.error)
           : null
       );
@@ -122,5 +118,5 @@ export const PrivateSessionNotice = <M>(
   className?: string
 ) =>
   h.p
-    .class("text-muted-foreground text-center text-xs text-balance", className)
+    .class("private-notice", className)
     .children(translate(i18n, "extension.popup")("privateSession"));

@@ -1,4 +1,3 @@
-import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "wxt";
 import { FIREFOX_SENDS_TELEMETRY, missingBuildEnvError } from "./lib/env";
 import { OMNIBOX_KEYWORD } from "./lib/omnibox";
@@ -112,6 +111,6 @@ export default defineConfig({
     ],
   },
   vite: () => ({
-    plugins: [tailwindcss(), extensionMessages()],
+    plugins: [extensionMessages()],
   }),
 });

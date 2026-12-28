@@ -660,92 +660,86 @@ export const SignedInNoDeps = SignedInDef.make({
           },
         })
       : showPlaceholder && DetailsPlaceholder(h, props.i18n);
-    return h.div.class("flex min-h-80 flex-col").children(
-      h.header
-        .class("flex items-center justify-between py-2.5 pr-2.5 pl-4")
-        .children(
-          h.a
-            .attrs({
-              href: APP_URL,
-              rel: "noopener noreferrer",
-              target: "_blank",
-            })
-            .children(Wordmark(h, "h-5 w-auto")),
-          AccountMenu(h, {
-            fallback: () =>
-              h.div
-                .class("relative")
-                .children(
-                  MenuTrigger(h, props.i18n)
-                    .attr("aria-haspopup", "menu")
-                    .children(MenuTriggerIcon(h))
-                ),
-            onEmit: {
-              Picked: ({ value }) => SignedInMessage.PickedMenuItem({ value }),
-              Toggled: ({ open }) => SignedInMessage.ToggledMenu({ open }),
-            },
-            props: {
-              email: props.user.email,
-              i18n: props.i18n,
-              open: model.menuOpen,
-              signingOut,
-              uploading: isUploading,
-            },
+    return h.div.class("popup").children(
+      h.header.class("popup-header").children(
+        h.a
+          .attrs({
+            href: APP_URL,
+            rel: "noopener noreferrer",
+            target: "_blank",
           })
-        ),
+          .children(Wordmark(h, "popup-logo")),
+        AccountMenu(h, {
+          fallback: () =>
+            h.div
+              .class("relative")
+              .children(
+                MenuTrigger(h, props.i18n)
+                  .attr("aria-haspopup", "menu")
+                  .children(MenuTriggerIcon(h))
+              ),
+          onEmit: {
+            Picked: ({ value }) => SignedInMessage.PickedMenuItem({ value }),
+            Toggled: ({ open }) => SignedInMessage.ToggledMenu({ open }),
+          },
+          props: {
+            email: props.user.email,
+            i18n: props.i18n,
+            open: model.menuOpen,
+            signingOut,
+            uploading: isUploading,
+          },
+        })
+      ),
       props.pendingCount > 0
-        ? h.div.class("px-4").children(
+        ? h.div.class("popup-pending").children(
             PendingSaves(h, {
               props: { count: props.pendingCount, i18n: props.i18n },
             })
           )
         : null,
-      h.main
-        .class(
-          item
-            ? "flex flex-1 flex-col justify-center gap-3 px-4 pt-1 pb-5"
-            : "flex flex-1 flex-col items-center justify-center gap-5 px-8 py-8"
-        )
-        .children(
-          item && status ? StatusLine(h, status) : null,
-          item && status
-            ? SavedItemCard(h, {
-                busy: status.tone === "loading",
-                i18n: props.i18n,
-                item,
-              }).children(
-                details ? h.div.class("border-t").children(details) : null
-              )
-            : null,
-          status && !item
-            ? StatusView(h, status).children(
-                status.tone === "upgrade"
-                  ? h.a
-                      .attrs({
-                        "data-slot": "button",
-                        href: `${APP_URL}${SETTINGS_PATHS.plan}`,
-                        rel: "noopener noreferrer",
-                        target: "_blank",
-                      })
-                      .class(buttonVariants({ size: "sm" }))
-                      .children(t("upgrade"), Icon(h, ArrowUpRight))
-                  : null,
-                props.uploadWindow && model.fileUpload.state === "idle"
-                  ? Button(h, { size: "sm" })
-                      .on("click", SignedInMessage.ClickedUploadFile())
-                      .children(Icon(h, Upload), t("uploadFile"))
-                  : null
-              )
-            : null
-        ),
+      h.main.class(item ? "popup-main-item" : "popup-main-status").children(
+        item && status ? StatusLine(h, status) : null,
+        item && status
+          ? SavedItemCard(h, {
+              busy: status.tone === "loading",
+              i18n: props.i18n,
+              item,
+            }).children(
+              details
+                ? h.div.class("popup-item-notice").children(details)
+                : null
+            )
+          : null,
+        status && !item
+          ? StatusView(h, status).children(
+              status.tone === "upgrade"
+                ? h.a
+                    .attrs({
+                      "data-slot": "button",
+                      href: `${APP_URL}${SETTINGS_PATHS.plan}`,
+                      rel: "noopener noreferrer",
+                      target: "_blank",
+                    })
+                    .class(buttonVariants({ size: "sm" }))
+                    .children(t("upgrade"), Icon(h, ArrowUpRight))
+                : null,
+              props.uploadWindow && model.fileUpload.state === "idle"
+                ? Button(h, { size: "sm" })
+                    .on("click", SignedInMessage.ClickedUploadFile())
+                    .children(Icon(h, Upload), t("uploadFile"))
+                : null
+            )
+          : null
+      ),
       model.signOutError
         ? h.p
             .attr("role", "alert")
-            .class("text-destructive px-4 pb-2 text-xs")
+            .class("popup-error")
             .children(model.signOutError)
         : null,
       props.privateSession
-        ? PrivateSessionNotice(h, props.i18n, "px-6 pb-3")
+        ? PrivateSessionNotice(h, props.i18n, "popup-private-notice")
         : null
     );
   },

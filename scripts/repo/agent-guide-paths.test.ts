@@ -32,6 +32,7 @@ const committedPaths = (files: readonly string[]): Set<string> => {
 };
 /** Ignored on purpose: every install writes them (repo/postinstall-generate.ts). */
 const GENERATED = [
+  "apps/extension/reset.css",
   "apps/extension/theme.css",
   "apps/extension/public/_locales",
 ];

@@ -35,6 +35,7 @@ apps/web/.cloudflare/
 apps/web/src/routeTree.gen.ts
 apps/extension/public/_locales/
 apps/extension/theme.css
+apps/extension/reset.css
 apps/web/.dev.vars
 apps/web/.output/
 apps/web/dist/

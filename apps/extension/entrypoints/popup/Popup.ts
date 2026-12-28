@@ -231,24 +231,22 @@ export const PopupNoDeps = Html.component({
     const t = translate(i18n, "extension.popup");
     const screen = Session.match(model.session, {
       Failed: ({ message: text }) =>
-        h.div
-          .class("flex min-h-80 flex-col items-center justify-center px-8")
-          .children(
-            StatusView(h, {
-              autoClose: false,
-              detail: text || t("loadAccountFailed"),
-              title: t("somethingWentWrong"),
-              tone: "error",
-            }).children(
-              Button(h, { size: "sm", variant: "outline" })
-                .on("click", PopupMessage.ClickedTryAgain())
-                .children(t("tryAgain"))
-            )
-          ),
+        h.div.class("screen-failed").children(
+          StatusView(h, {
+            autoClose: false,
+            detail: text || t("loadAccountFailed"),
+            title: t("somethingWentWrong"),
+            tone: "error",
+          }).children(
+            Button(h, { size: "sm", variant: "outline" })
+              .on("click", PopupMessage.ClickedTryAgain())
+              .children(t("tryAgain"))
+          )
+        ),
       Loading: () =>
-        h.div.class("flex min-h-80 items-center justify-center").children(
+        h.div.class("screen-loading").children(
           Icon(h, LoaderCircle, {
-            class: "text-primary size-5 animate-spin",
+            class: "loading-spinner",
           }).attrs({
             "aria-hidden": "false",
             "aria-label": t("loading"),
@@ -268,69 +266,54 @@ export const PopupNoDeps = Html.component({
           },
         }),
       SignedOut: ({ finishing, notice }) =>
-        h.div
-          .class(
-            "flex min-h-80 flex-col items-center justify-center gap-6 px-8 py-10 text-center"
-          )
-          .children(
-            Wordmark(h, "h-6 w-auto"),
-            h.div
-              .class("space-y-1.5")
-              .children(
-                h.h1
-                  .class("text-lg font-semibold tracking-tight")
-                  .children(t("headline")),
-                h.p
-                  .class("text-muted-foreground text-balance")
-                  .children(t("signInPrompt"))
-              ),
-            model.pendingCount > 0
-              ? PendingSaves(h, {
-                  props: { count: model.pendingCount, i18n },
-                })
-              : null,
-            model.privateSession ? PrivateSessionNotice(h, i18n) : null,
-            notice
-              ? h.p
-                  .attr("role", "status")
-                  .class("text-muted-foreground")
-                  .children(notice)
-              : null,
-            model.signInError
-              ? h.p
-                  .attr("role", "alert")
-                  .class("text-destructive")
-                  .children(model.signInError)
-              : null,
-            Button(h, { class: "w-full", size: "lg" })
-              .disabled(finishing)
-              .on("click", PopupMessage.ClickedSignIn())
-              .children(
-                ...(finishing
-                  ? [
-                      Icon(h, LoaderCircle, { class: "animate-spin" }),
-                      t("finishingSignIn"),
-                    ]
-                  : [t("signIn")])
-              )
-          ),
+        h.div.class("screen-signed-out").children(
+          Wordmark(h, "signed-out-logo"),
+          h.div
+            .class("stack-sm")
+            .children(
+              h.h1.class("signed-out-title").children(t("headline")),
+              h.p.class("signed-out-text").children(t("signInPrompt"))
+            ),
+          model.pendingCount > 0
+            ? PendingSaves(h, {
+                props: { count: model.pendingCount, i18n },
+              })
+            : null,
+          model.privateSession ? PrivateSessionNotice(h, i18n) : null,
+          notice
+            ? h.p.attr("role", "status").class("muted").children(notice)
+            : null,
+          model.signInError
+            ? h.p
+                .attr("role", "alert")
+                .class("danger")
+                .children(model.signInError)
+            : null,
+          Button(h, { class: "full-width", size: "lg" })
+            .disabled(finishing)
+            .on("click", PopupMessage.ClickedSignIn())
+            .children(
+              ...(finishing
+                ? [
+                    Icon(h, LoaderCircle, { class: "spin" }),
+                    t("finishingSignIn"),
+                  ]
+                : [t("signIn")])
+            )
+        ),
     });
     return h.div.children(
       screen,
       h.props.dev
-        ? h.label
-            .class(
-              "text-muted-foreground flex items-center justify-center gap-2 border-t border-dashed py-1.5 text-xs"
-            )
-            .children(
-              h.input
-                .attr("type", "checkbox")
-                .checked(i18n.locale === PSEUDO_LOCALE)
-                .on("change", ({ checked }) =>
-                  PopupMessage.ToggledPseudoLocale({ on: checked })
-                ),
-              t("pseudoLocale")
-            )
+        ? h.label.class("auto-save").children(
+            h.input
+              .attr("type", "checkbox")
+              .checked(i18n.locale === PSEUDO_LOCALE)
+              .on("change", ({ checked }) =>
+                PopupMessage.ToggledPseudoLocale({ on: checked })
+              ),
+            t("pseudoLocale")
+          )
         : null
     );
   },

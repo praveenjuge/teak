@@ -475,23 +475,21 @@ export const SaveDetailsNoDeps = SaveDetailsDef.make({
     if (model.load === "loading") {
       return h.div
         .attrs({ "aria-busy": "true", role: "status" })
-        .class("w-full space-y-2 p-3")
+        .class("details-loading")
         .children(
           h.span.class("sr-only").children(t("loadingTags")),
-          h.div.class("bg-muted h-6 w-1/2 animate-pulse rounded-md"),
-          h.div.class("bg-muted h-12 w-full animate-pulse rounded-md")
+          h.div.class("details-loading-tags"),
+          h.div.class("details-loading-note")
         );
     }
     if (model.load === "error") {
       return h.div
         .attr("role", "alert")
-        .class(
-          "flex w-full items-center justify-between gap-2 py-1.5 pr-1.5 pl-3 text-left text-xs"
-        )
+        .class("details-retry")
         .children(
-          h.span.class("text-muted-foreground").children(t("loadFailed")),
+          h.span.class("muted").children(t("loadFailed")),
           Button(h, {
-            class: "h-7 px-2.5 text-xs",
+            class: "pending-button",
             size: "sm",
             variant: "ghost",
           })
@@ -501,180 +499,152 @@ export const SaveDetailsNoDeps = SaveDetailsDef.make({
     }
     const tags = model.current.tags;
     const suggestions = suggestionsOf(model);
-    return h.div
-      .class(
-        "w-full text-left transition-opacity duration-150 starting:opacity-0"
-      )
-      .children(
-        h.div
-          .class(
-            "focus-within:bg-muted/40 space-y-2 px-2 py-2 transition-colors"
-          )
-          .children(
-            h.div.class("flex min-h-7 flex-wrap items-center gap-1").children(
-              ...tags.map((tag) =>
-                h.span
-                  .key(tag)
-                  .class(
-                    "bg-secondary text-secondary-foreground inline-flex h-6 max-w-full items-center gap-0.5 rounded-md pr-0.5 pl-2 text-xs"
-                  )
-                  .children(
-                    h.span
-                      .attrs({ dir: "auto", title: tag })
-                      .class("max-w-40 truncate")
-                      .children(tag),
-                    h.button
-                      .attrs({
-                        "aria-label": t("removeTag", { tag }),
-                        type: "button",
-                      })
-                      .class(
-                        "text-muted-foreground hover:bg-foreground/10 hover:text-foreground flex size-5 shrink-0 items-center justify-center rounded-sm"
-                      )
-                      .on("click", SaveDetailsMessage.ClickedRemoveTag({ tag }))
-                      .children(Icon(h, X, { class: "size-3" }))
-                  )
-              ),
-              h.input
-                .attrs({
-                  "aria-activedescendant":
-                    model.highlighted >= 0
-                      ? `teak-tag-option-${model.highlighted}`
-                      : undefined,
-                  "aria-autocomplete": "list",
-                  "aria-controls": "teak-tag-options",
-                  "aria-expanded": suggestions.length > 0 ? "true" : "false",
-                  "aria-invalid": model.tagError ? "true" : undefined,
-                  "aria-label": t("tags"),
-                  enterkeyhint: "done",
-                  placeholder: tags.length ? "" : t("addTags"),
-                  role: "combobox",
-                })
-                .class(
-                  "placeholder:text-muted-foreground h-6 min-w-24 flex-1 bg-transparent px-1 text-sm outline-none"
-                )
-                .value(model.tagInput)
-                .on("input", ({ value }) =>
-                  SaveDetailsMessage.ChangedTagInput({ value })
-                )
-                .on("focus", SaveDetailsMessage.FocusedTags())
-                .on("blur", SaveDetailsMessage.BlurredTags())
-                .on(
-                  "keydown",
-                  ({ composing, key }) => {
-                    if (composing) {
-                      return;
-                    }
-                    if (key === "ArrowDown" || key === "ArrowUp") {
-                      return suggestions.length > 0
-                        ? SaveDetailsMessage.MovedHighlight({
-                            down: key === "ArrowDown",
-                          })
-                        : undefined;
-                    }
-                    if (key === "Enter") {
-                      return SaveDetailsMessage.PressedEnter();
-                    }
-                    if (key === "," && model.tagInput.trim()) {
-                      return SaveDetailsMessage.PressedComma();
-                    }
-                    if (
-                      key === "Backspace" &&
-                      !model.tagInput &&
-                      tags.length > 0
-                    ) {
-                      return SaveDetailsMessage.PressedBackspace();
-                    }
-                  },
-                  { preventDefault: true }
-                )
-            ),
-            suggestions.length > 0
-              ? h.div
-                  .attrs({
-                    "aria-label": t("suggestedTags"),
-                    id: "teak-tag-options",
-                    role: "listbox",
-                  })
-                  .class("flex flex-wrap gap-1")
-                  .children(
-                    ...suggestions.map((tag, index) =>
-                      h.div
-                        .key(tag)
-                        .attrs({
-                          "aria-selected":
-                            index === model.highlighted ? "true" : "false",
-                          dir: "auto",
-                          id: `teak-tag-option-${index}`,
-                          role: "option",
-                          tabindex: "-1",
-                          title: tag,
-                        })
-                        .class(
-                          "text-muted-foreground hover:bg-accent hover:text-foreground aria-selected:bg-accent aria-selected:text-foreground inline-flex h-6 max-w-40 cursor-default items-center rounded-md border border-dashed px-2 text-xs hover:border-solid aria-selected:border-solid"
-                        )
-                        // Keeps focus in the input, so it doesn't blur first.
-                        .on(
-                          "mousedown",
-                          SaveDetailsMessage.PickedSuggestion({ tag }),
-                          { preventDefault: true }
-                        )
-                        .children(h.span.class("truncate").children(tag))
-                    )
-                  )
-              : null,
-            model.tagError
-              ? h.p
-                  .attr("role", "alert")
-                  .class("text-destructive px-1 text-xs")
-                  .children(model.tagError)
-              : null
-          ),
-        h.div
-          .class("focus-within:bg-muted/40 relative border-t transition-colors")
-          .children(
-            h.textarea
-              .attrs({
-                "aria-label": t("note"),
-                dir: "auto",
-                placeholder: t("addNote"),
-              })
-              .class(
-                "placeholder:text-muted-foreground block field-sizing-content max-h-[8.5rem] min-h-16 w-full resize-none overflow-y-auto bg-transparent px-3 py-2.5 text-sm outline-none"
-              )
-              .value(model.current.notes)
-              .on("input", ({ value }) =>
-                SaveDetailsMessage.ChangedNotes({ notes: value })
-              )
-              .on("focus", SaveDetailsMessage.FocusedNotes())
-              .on("blur", SaveDetailsMessage.BlurredNotes()),
-            model.noteSaved
-              ? h.span
-                  .attr("aria-live", "polite")
-                  .class(
-                    "pointer-events-none absolute right-2 bottom-1.5 inline-flex items-center gap-1 text-xs text-emerald-600 dark:text-emerald-400"
-                  )
-                  .children(Icon(h, Check, { class: "size-3" }), t("saved"))
-              : null
-          ),
-        model.saveError
-          ? h.div
-              .attr("role", "alert")
-              .class(
-                "bg-destructive/10 text-destructive flex items-center justify-between gap-2 border-t py-1 pr-1.5 pl-3 text-xs"
-              )
+    return h.div.class("details").children(
+      h.div.class("details-tags").children(
+        h.div.class("details-tag-row").children(
+          ...tags.map((tag) =>
+            h.span
+              .key(tag)
+              .class("details-tag")
               .children(
-                h.span(model.saveError),
-                Button(h, {
-                  class: "h-7 px-2.5 text-xs",
-                  size: "sm",
-                  variant: "ghost",
-                })
-                  .on("click", SaveDetailsMessage.ClickedRetrySave())
-                  .children(t("retry"))
+                h.span
+                  .attrs({ dir: "auto", title: tag })
+                  .class("details-tag-name")
+                  .children(tag),
+                h.button
+                  .attrs({
+                    "aria-label": t("removeTag", { tag }),
+                    type: "button",
+                  })
+                  .class("details-tag-remove")
+                  .on("click", SaveDetailsMessage.ClickedRemoveTag({ tag }))
+                  .children(Icon(h, X, { class: "icon-xs" }))
               )
+          ),
+          h.input
+            .attrs({
+              "aria-activedescendant":
+                model.highlighted >= 0
+                  ? `teak-tag-option-${model.highlighted}`
+                  : undefined,
+              "aria-autocomplete": "list",
+              "aria-controls": "teak-tag-options",
+              "aria-expanded": suggestions.length > 0 ? "true" : "false",
+              "aria-invalid": model.tagError ? "true" : undefined,
+              "aria-label": t("tags"),
+              enterkeyhint: "done",
+              placeholder: tags.length ? "" : t("addTags"),
+              role: "combobox",
+            })
+            .class("details-tag-input")
+            .value(model.tagInput)
+            .on("input", ({ value }) =>
+              SaveDetailsMessage.ChangedTagInput({ value })
+            )
+            .on("focus", SaveDetailsMessage.FocusedTags())
+            .on("blur", SaveDetailsMessage.BlurredTags())
+            .on(
+              "keydown",
+              ({ composing, key }) => {
+                if (composing) {
+                  return;
+                }
+                if (key === "ArrowDown" || key === "ArrowUp") {
+                  return suggestions.length > 0
+                    ? SaveDetailsMessage.MovedHighlight({
+                        down: key === "ArrowDown",
+                      })
+                    : undefined;
+                }
+                if (key === "Enter") {
+                  return SaveDetailsMessage.PressedEnter();
+                }
+                if (key === "," && model.tagInput.trim()) {
+                  return SaveDetailsMessage.PressedComma();
+                }
+                if (key === "Backspace" && !model.tagInput && tags.length > 0) {
+                  return SaveDetailsMessage.PressedBackspace();
+                }
+              },
+              { preventDefault: true }
+            )
+        ),
+        suggestions.length > 0
+          ? h.div
+              .attrs({
+                "aria-label": t("suggestedTags"),
+                id: "teak-tag-options",
+                role: "listbox",
+              })
+              .class("details-suggestions")
+              .children(
+                ...suggestions.map((tag, index) =>
+                  h.div
+                    .key(tag)
+                    .attrs({
+                      "aria-selected":
+                        index === model.highlighted ? "true" : "false",
+                      dir: "auto",
+                      id: `teak-tag-option-${index}`,
+                      role: "option",
+                      tabindex: "-1",
+                      title: tag,
+                    })
+                    .class("details-suggestion")
+                    // Keeps focus in the input, so it doesn't blur first.
+                    .on(
+                      "mousedown",
+                      SaveDetailsMessage.PickedSuggestion({ tag }),
+                      { preventDefault: true }
+                    )
+                    .children(h.span.class("truncate").children(tag))
+                )
+              )
+          : null,
+        model.tagError
+          ? h.p
+              .attr("role", "alert")
+              .class("pending-error")
+              .children(model.tagError)
           : null
-      );
+      ),
+      h.div.class("details-note").children(
+        h.textarea
+          .attrs({
+            "aria-label": t("note"),
+            dir: "auto",
+            placeholder: t("addNote"),
+          })
+          .class("details-note-input")
+          .value(model.current.notes)
+          .on("input", ({ value }) =>
+            SaveDetailsMessage.ChangedNotes({ notes: value })
+          )
+          .on("focus", SaveDetailsMessage.FocusedNotes())
+          .on("blur", SaveDetailsMessage.BlurredNotes()),
+        model.noteSaved
+          ? h.span
+              .attr("aria-live", "polite")
+              .class("details-saved")
+              .children(Icon(h, Check, { class: "icon-xs" }), t("saved"))
+          : null
+      ),
+      model.saveError
+        ? h.div
+            .attr("role", "alert")
+            .class("details-error")
+            .children(
+              h.span(model.saveError),
+              Button(h, {
+                class: "pending-button",
+                size: "sm",
+                variant: "ghost",
+              })
+                .on("click", SaveDetailsMessage.ClickedRetrySave())
+                .children(t("retry"))
+            )
+        : null
+    );
   },
 });
 
