@@ -292,6 +292,11 @@ export const SearchField = Html.component({
                     "max-sm:min-w-10 max-sm:placeholder:text-transparent"
                 )
                 .on("focusin", Message.Focus())
+                // With no list to close, the Autocomplete says nothing, and
+                // suggestions that load later would open over the cards.
+                .on("focusout", () =>
+                  suggestions.length === 0 ? Message.Close() : undefined
+                )
                 // Beside the Autocomplete's own handler, which takes Enter
                 // while a suggestion is highlighted.
                 .on(

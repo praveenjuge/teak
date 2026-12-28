@@ -18,6 +18,7 @@ import {
   clickReplacedNode,
   expect,
   firstVisible,
+  type Locator,
   type Screen,
   type Surface,
 } from "./test";
@@ -106,6 +107,32 @@ export const gotoApp = Effect.fn("gotoApp")(function* (
   yield* Effect.promise(() => browser.goto(appPath(path)));
   yield* expectHydrated(browser);
 });
+
+/**
+ * Starts opening `path` for a test that acts before the app's code arrives:
+ * waits only until the server's HTML shows `drawn`, and returns the load still
+ * under way. A busy server sends its HTML without the library, which the held
+ * code would never fill in, so that one is asked for again.
+ */
+export const gotoServerDrawn = (
+  browser: Browser,
+  path: string,
+  drawn: Locator
+) =>
+  eventually(
+    `the server's own ${path}`,
+    Effect.gen(function* () {
+      yield* Effect.promise(() => browser.goto("about:blank"));
+      const loaded = browser.goto(appPath(path));
+      // The next try cuts this one off.
+      loaded.catch(() => undefined);
+      yield* Effect.tryPromise(() =>
+        expect(drawn).toBeVisible({ timeout: 5000 })
+      );
+      return { loaded };
+    }),
+    { timeout: "45 seconds" }
+  );
 
 export const reloadApp = Effect.fn("reloadApp")(function* (browser: Browser) {
   yield* Effect.promise(() => browser.reload());

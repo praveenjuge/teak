@@ -1,6 +1,7 @@
 import { Deferred, Effect } from "effect";
 import { runSpec } from "../effect/suite";
-import { appPath, gotoApp, reloadApp } from "../helpers/app";
+import { gotoApp, gotoServerDrawn, reloadApp } from "../helpers/app";
+import { pageIdle } from "../helpers/test";
 import { expect, test } from "./fixtures";
 
 const OLDER = "Urlstate kestrel older";
@@ -367,9 +368,9 @@ test("words typed before the search box's code arrives still search", ({
         )
       );
       // Not `gotoApp`: it waits for the code this test holds back.
-      const loaded = browser.goto(appPath("/"));
-      yield* Effect.promise(() => expect.poll(() => holding).toBe(true));
       const search = screen.getByRole("combobox");
+      const { loaded } = yield* gotoServerDrawn(browser, "/", search);
+      yield* Effect.promise(() => expect.poll(() => holding).toBe(true));
       yield* Effect.promise(() => search.fill("avocet"));
       expect(
         yield* Effect.promise(() => paramOf(browser.url(), "q"))
@@ -385,5 +386,37 @@ test("words typed before the search box's code arrives still search", ({
           screen.getByRole("button", "Urlstate dunlin early", { exact: false })
         ).toBeHidden()
       );
+    })
+  ));
+
+test("suggestions that arrive after leaving the search box stay closed", ({
+  browser,
+  screen,
+  library,
+}) =>
+  runSpec(
+    Effect.gen(function* () {
+      const id = yield* library.create("Urlstate late suggestion");
+      yield* gotoApp(browser, "/");
+      const search = screen.getByRole("combobox");
+      // No card has the word, so nothing is suggested until one is tagged.
+      const suggestion = screen.getByRole("option", "zebra", { exact: false });
+      yield* Effect.promise(() => search.fill("zebra"));
+      yield* Effect.promise(() => search.press("Tab"));
+      const told = browser.waitForResponse(async (response) =>
+        response.url.includes("/v1/tags/summary")
+          ? (await response.text()).includes("zebra-tag")
+          : false
+      );
+      yield* Effect.promise(() =>
+        library.client.cards.update(id, { tags: ["zebra-tag"] })
+      );
+      yield* Effect.promise(() => told);
+      yield* pageIdle(browser);
+      yield* Effect.promise(() => expect(suggestion).toHaveCount(0));
+
+      // It did arrive: back in the box, typing on shows it.
+      yield* Effect.promise(() => search.fill("zebra-"));
+      yield* Effect.promise(() => expect(suggestion).toBeVisible());
     })
   ));

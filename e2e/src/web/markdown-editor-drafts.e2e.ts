@@ -1,7 +1,7 @@
 import type { WebRoute } from "@e2e-dev/web";
 import { Effect } from "effect";
 import { runSpec } from "../effect/suite";
-import { gotoApp, appPath, reloadApp } from "../helpers/app";
+import { appPath, gotoApp, gotoServerDrawn, reloadApp } from "../helpers/app";
 import { describe } from "../helpers/test";
 import { DIALOG_EDITOR, getBlockEditor, goToEnd } from "./editor-library";
 import { expect, generateTestContent, test } from "./fixtures";
@@ -70,11 +70,9 @@ describe("Markdown editor: drafts and saving", () => {
         yield* Effect.promise(() =>
           browser.route(/\/assets\/[^?]+\.js/, slowScripts(1500))
         );
-        yield* Effect.promise(() => browser.goto("about:blank"));
-        const loaded = browser.goto(appPath("/"));
-        yield* Effect.promise(() =>
-          browser.locator("[data-editor-fallback]").click()
-        );
+        const drawn = browser.locator("[data-editor-fallback]");
+        const { loaded } = yield* gotoServerDrawn(browser, "/", drawn);
+        yield* Effect.promise(() => drawn.click());
         // Done typing well before any script arrives.
         yield* Effect.promise(() => browser.keyboard.type("typed early"));
         yield* Effect.promise(() => loaded);
@@ -107,13 +105,10 @@ describe("Markdown editor: drafts and saving", () => {
           yield* Effect.promise(() =>
             browser.route(/\/assets\/[^?]+\.js/, slowScripts(delay))
           );
-          // A page to click in before the app's own arrives.
-          yield* Effect.promise(() => browser.goto("about:blank"));
-          const loaded = browser.goto(appPath("/"));
           // Drawn by the server, so it takes keys before any script has run.
-          yield* Effect.promise(() =>
-            browser.locator("[data-editor-fallback]").click()
-          );
+          const drawn = browser.locator("[data-editor-fallback]");
+          const { loaded } = yield* gotoServerDrawn(browser, "/", drawn);
+          yield* Effect.promise(() => drawn.click());
           // Long enough to still be typing when the page takes over.
           const text = new Array(5)
             .fill("each of these keys is a shortcut anywhere else on the page")
