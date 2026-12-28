@@ -1,6 +1,6 @@
 # Analytics and the self-driving run
 
-Last reviewed: 2026-12-23
+Last reviewed: 2026-12-28
 
 Analytics, errors, web replays, feedback and AI cost all go to one PostHog project.
 
@@ -39,9 +39,7 @@ Effect spans go to PostHog tracing (beta, OTLP `https://us.i.posthog.com/i/v1/tr
 - Search (`?q=`) and shared text (`?title=`, `?text=`, `?url=`) are masked by `MASKED_URL_PARAMS` in `posthog-config.ts`. Keep such text out of other URL parameters, or add the parameter there.
 - Backend events carry `surface: backend`, so their own property is `source`, not `surface`.
 
-Client events (`captureEvent`): `card_opened`, `card_limit_reached`, `upgrade_prompt_shown`, `upgrade_clicked`, `card_create_submitted`, `search_performed`, `search_operator_used`, `similar_search_opened`, `revisit_started`, `revisit_finished`, `card_thumbnail_replaced`, `card_thumbnail_reset`, `card_backlink_opened`, `card_done_toggled`, `card_pin_toggled`, `card_pins_reordered`, `link_pdf_saved`, `file_upload_completed`, `file_upload_failed`, `import_started`, `import_completed`, `import_failed`, `export_started`, `export_completed`, `export_failed`, `checkout_started`, `checkout_opened`, `signed_in`, `extension_card_saved`, `extension_omnibox_used`, `extension_save_failed`, `locale_changed`, `dead_link_checked`, `archived_copy_opened`, `reader_opened`, `grid_first_page_shown`.
-
-Server events (`queueBackendEvent`): `user_signed_up`, `auth_failed`, `card_limit_reached`, `card_archived`, `card_deleted`, `card_created`, `card_create_failed`, `card_resaved`, `link_paste_saved`, `card_processing_completed`, `card_processing_failed`, `page_archived`, `page_archive_failed`, `article_extracted`, `highlight_created`, `highlight_note_saved`, `highlight_removed`, `checkout_completed` (sets `plan: pro`), `subscription_ended` (sets `plan: free`), `checkout_failed`, `billing_portal_opened`, `email_save_toggled`, `email_received`, `email_attachment_saved`, `email_attachment_skipped`, and the client card events above with `source: api` (public API, MCP, SDK, CLI).
+Clients send theirs with `captureEvent`, the backend with `queueBackendEvent`; client card events that come through the public API, MCP, SDK or CLI have `source: api`. `checkout_completed` sets `plan: pro` and `subscription_ended` sets `plan: free`.
 
 Not obvious from the names:
 
@@ -60,7 +58,7 @@ Not obvious from the names:
 ## Performance rules
 
 - posthog-js never joins the initial bundle; `src/lib/client-telemetry.ts` loads it when idle.
-- Real-user speed: PostHog's `$web_vitals` (LCP, INP, CLS, FCP) plus `grid_first_page_shown` (`src/lib/gridTiming.ts`): ms from navigation start to the first painted grid page, once per load that opened on the grid, with `server_ms` (first byte, the 103 Early Hints when sent), `html_ms` (HTML arrived), the page's `Server-Timing` parts as `server_auth_ms`, `server_session_ms`, `server_data_ms`, `server_loaders_ms`, `server_render_ms`, `server_app_ms` and Cloudflare's `server_cfworker_ms` (`src/server/serverTiming.ts`; a Worker's clock stops during CPU work, so CPU-heavy parts read low and `cfworker` holds the wall time), `navigation`, `view`, `card_count`, and `hidden` (exclude `hidden = true` from timing insights). Split by `$geoip_country_code` and `$device_type`. The same timing also goes out as the OTLP histogram `teak.web.grid_first_page` (ms; labels `view`, `navigation`, `device`; service `teak-web`) through `POST /api/otlp/v1/metrics` to PostHog metrics (open alpha), only where traces export and never for hidden loads (`src/lib/gridMetrics.ts`). CI's size budget is in `scripts/ci/size-budget.json`.
+- Real-user speed: `$web_vitals` plus `grid_first_page_shown` (`src/lib/gridTiming.ts`): ms from navigation start to the first painted grid page, once per load that opened on the grid, with the page's `Server-Timing` parts as `server_*_ms`. A Worker's clock stops during CPU work, so CPU-heavy parts read low and `server_cfworker_ms` holds the wall time. Exclude `hidden = true`; split by `$geoip_country_code` and `$device_type`. The same timing goes to PostHog metrics (open alpha) as `teak.web.grid_first_page` (`src/lib/gridMetrics.ts`). CI's size budget is in `scripts/ci/size-budget.json`.
 - Everything loads through the same-origin `/ingest` proxy (`src/server/analyticsProxy.ts`), so CSP needs no third-party hosts.
 - Keep the feedback tab on the right; `lowerFeedbackTab` only works there.
 - No click autocapture, heatmaps, dead clicks, console logs or network capture. No feature flags, but `/flags` loads for survey targeting.
@@ -71,16 +69,12 @@ Not obvious from the names:
 
 | Name | Where | Notes |
 | --- | --- | --- |
-| `VITE_PUBLIC_POSTHOG_PROJECT_TOKEN` | `teak-frontend` production build | Inlined only with `TEAK_ANALYTICS_ENABLED=true` (`apps/web/src/lib/analyticsGate.ts`) |
-| `TEAK_ANALYTICS_ENABLED` | `teak-frontend` production build; opted-in self-hosted web builds | Unset, a web build sends nothing |
-| `POSTHOG_PROJECT_TOKEN` | GitHub secret, backend var | Also feeds Apple and extension release builds |
-| `WXT_POSTHOG_PROJECT_TOKEN` | Extension Release workflow | From `POSTHOG_PROJECT_TOKEN` |
+| `VITE_PUBLIC_POSTHOG_PROJECT_TOKEN`, `TEAK_ANALYTICS_ENABLED` | `teak-frontend` production build | Without `TEAK_ANALYTICS_ENABLED=true` a web build sends nothing |
+| `POSTHOG_PROJECT_TOKEN` | GitHub secret, backend var | Also feeds Apple and extension (`WXT_POSTHOG_PROJECT_TOKEN`) release builds |
 | `POSTHOG_ANDROID_TOKEN` | Local Android release env or Gradle property | Release builds only |
 | `POSTHOG_CLI_API_KEY`, `POSTHOG_CLI_PROJECT_ID` | `teak-frontend` build, GitHub secrets, local Android env | Symbol uploads; skipped when unset |
-| `POSTHOG_CLI_HOST` | Workflows | `https://us.posthog.com` |
-| `POSTHOG_PROJECT_ID` | Self-hosted only | Unset is `660923` |
 | `POSTHOG_INTERNAL_ACCOUNTS` | Backend (optional, unset) | Addresses and `@domain`s for `is_internal` |
-| `POSTHOG_PERSON_DELETION_API_KEY` | Backend secret | `person:write` key for account deletion (`apps/backend/src/backend/background/purges.ts`); required wherever the token is set |
+| `POSTHOG_PERSON_DELETION_API_KEY` | Backend secret | `person:write` key for account deletion; required wherever the token is set |
 
 ## Dashboards, alerts and survey
 

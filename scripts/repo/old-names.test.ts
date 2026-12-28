@@ -18,7 +18,6 @@ const KEPT: Record<string, RegExp> = {
   "scripts/cloudflare/self-host-wrangler.ts":
     /renamed from teak-core-worker|CONTAINER_PREFIX = "teak-core-worker"/,
   // History.
-  ".agents/runbooks/operations.md": /`core-worker-dev`/,
   "apps/docs/content/blog/from-link-to-card.mdx": OLD_NAME,
   "apps/docs/content/changelog/december-2026.mdx": /was `teak-core-worker`/,
   "apps/docs/content/docs/(open-source)/self-hosting.mdx":
