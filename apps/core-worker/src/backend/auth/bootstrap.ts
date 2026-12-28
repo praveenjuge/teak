@@ -3,12 +3,6 @@ import {
   SIGNUP_PLATFORMS,
   signupMethodFromWorkos,
 } from "@teak/shared/analytics";
-import {
-  isStorableEmail,
-  normalizeIdentityEmail,
-  WORKOS_USER_ID,
-  workosDisplayName,
-} from "@teak/shared/workosIds";
 import { Clock, Data, Effect, Schema } from "effect";
 import { type GlobalDatabaseFailed, globalDb, Vaults } from "../../services";
 import { readSetting, settings } from "../../services/config";
@@ -18,6 +12,12 @@ import { users } from "../global/schema";
 import type { GlobalDb } from "../reads/context";
 import { documentsOfRows } from "../reads/documents";
 import { resolveSessionOwner } from "../reads/session";
+import {
+  isStorableEmail,
+  normalizeIdentityEmail,
+  WORKOS_USER_ID,
+  workosDisplayName,
+} from "../workos/ids";
 import { newDocumentId } from "../writes/store";
 import type { JwtClaims } from "./jwksCache";
 

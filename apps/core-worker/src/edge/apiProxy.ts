@@ -1,8 +1,8 @@
 import { WELL_KNOWN_PATHS } from "@teak/api/contract";
-import { parseBearer } from "@teak/shared/bearer";
 import { CLIENT_LISTS_PATH } from "@teak/shared/clientListsPath";
 import { PUBLIC_API_CORS_HEADERS } from "@teak/shared/publicApiHeaders";
 import { Effect, Result } from "effect";
+import { parseBearer } from "../backend/auth/bearer";
 import type { EdgeHandoff } from "../backend/auth/edgeHandoff";
 import { claimsSessionIssuer } from "../backend/workos/workosApi";
 import { tryCall } from "../boundary/call";

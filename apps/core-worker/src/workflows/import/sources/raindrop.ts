@@ -1,6 +1,6 @@
-import { parseImportedTimestamp } from "@teak/shared/import/validate";
 import { sanitizeExternalUrl } from "@teak/shared/utils/safeUrl";
 import { Result } from "effect";
+import { parseImportedTimestamp } from "../validate";
 import type { ParsedBookmarkItem } from "./bookmarks";
 import { isEmptyRow, parseCsvRows } from "./csv";
 import { parseRaindropHighlights } from "./highlightText";

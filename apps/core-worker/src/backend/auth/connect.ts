@@ -1,6 +1,5 @@
 import type { Doc } from "@teak/api/appApi/model";
 import { isWorkosIssuer, validateOAuthUrl } from "@teak/shared/oauthUrl";
-import { CONNECT_CONSENT_ID, WORKOS_USER_ID } from "@teak/shared/workosIds";
 import {
   PRODUCTION_WORKOS_RESOURCES,
   type WorkosResources,
@@ -13,6 +12,7 @@ import { users, workosConsents } from "../global/schema";
 import type { GlobalDb } from "../reads/context";
 import { documentsOfRows } from "../reads/documents";
 import { checkSessionOwner } from "../reads/session";
+import { CONNECT_CONSENT_ID, WORKOS_USER_ID } from "../workos/ids";
 import { newDocumentId } from "../writes/store";
 import {
   connectTokenPrincipal,

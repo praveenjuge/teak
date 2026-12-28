@@ -1,12 +1,12 @@
 import { describe, expect, it } from "@teak/effect-test";
 import { CARD_ERROR_MESSAGES } from "@teak/shared/constants";
-import { importStagedPartKey } from "@teak/shared/import/indexItems";
 import { Effect } from "effect";
 import { strToU8, zipSync } from "fflate";
 import { runStep } from "../../test/cardProcessingKit";
 import { createFakeQueue } from "../../test/fakeQueue";
 import { createTestRun, type WrapVault } from "../../test/fakeRun";
 import type { FakeHandler } from "../../test/fakeVault";
+import { importStagedPartKey } from "./importFiles";
 import { runImport } from "./run";
 
 const USER_PREFIX = "users/0000abcd/cards";

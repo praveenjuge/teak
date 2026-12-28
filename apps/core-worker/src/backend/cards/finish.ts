@@ -1,11 +1,11 @@
 import type { Doc } from "@teak/api/appApi/model";
 import type { FilesImageRendition } from "@teak/shared/files/images";
-import { applyQuoteFormattingToList } from "@teak/shared/quoteFormatting";
 import { Effect } from "effect";
 import type { ReadContext, ReadEnv } from "../reads/context";
 import { cardTextContents } from "../vault/schema";
 import { vaultDocuments } from "../vault/vaultSql";
 import { type FilesNotConfigured, imageUrl, objectUrl } from "./fileUrls";
+import { applyQuoteFormattingToList } from "./quoteFormatting";
 
 // The last step of every read that returns cards: sign each card's file links (full, grid or summary
 // renditions), drop what a list doesn't show, and show quote cards without

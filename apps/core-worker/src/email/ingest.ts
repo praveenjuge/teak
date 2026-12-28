@@ -2,8 +2,6 @@ import type { Doc } from "@teak/api/appApi/model";
 import type { EmailAttachmentSkipReason } from "@teak/shared/analytics";
 import { CARD_ERROR_CODES } from "@teak/shared/constants";
 import { inferFileFormat } from "@teak/shared/fileFormats";
-import type { InboundEmail } from "@teak/shared/inboundEmail";
-import { normalizeIdentityEmail } from "@teak/shared/workosIds";
 import { Effect, Result } from "effect";
 import { thrownBy } from "../backend/background/causeMessage";
 import type { BackgroundContext } from "../backend/background/context";
@@ -23,6 +21,7 @@ import {
 } from "../backend/uploads/mint";
 import { inboundEmailReceipts } from "../backend/vault/schema";
 import { vaultRows } from "../backend/vault/vaultSql";
+import { normalizeIdentityEmail } from "../backend/workos/ids";
 import { errorCode, type WriteContext } from "../backend/writes/context";
 import { insertDispatch, queueBackendEvent } from "../backend/writes/outbox";
 import { spendLimit } from "../backend/writes/rateLimits";
@@ -41,6 +40,7 @@ import {
   releaseEmailAttachment,
 } from "./claims";
 import { type EmailCardPlan, planEmailCards } from "./emailContent";
+import type { InboundEmail } from "./inboundEmail";
 
 export const EMAIL_TAG = "email";
 const MAX_ATTACHMENTS = 50;

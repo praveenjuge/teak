@@ -22,7 +22,6 @@ const FOR_TESTS: Record<string, string> = {
   isAppVersionBelow: "writes the rows the native apps' update check is held to",
   resetAnalytics: "puts the module back between tests",
   resetClientTelemetry: "puts the module back between tests",
-  validateImportCard: "checkImportCard, throwing",
 };
 
 const wordsOf = (source: string) => source.match(/[\w$]+/g) ?? [];

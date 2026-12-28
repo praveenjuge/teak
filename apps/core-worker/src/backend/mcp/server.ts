@@ -18,11 +18,6 @@ import {
   TEAK_APP_RESOURCE,
 } from "@teak/shared/mcp/appResource";
 import {
-  MAX_MCP_JSON_RPC_BATCH,
-  MCP_SERVER_INFO,
-  MCP_SERVER_INSTRUCTIONS,
-} from "@teak/shared/mcp/protocol";
-import {
   Cause,
   Clock,
   type Context,
@@ -56,6 +51,11 @@ import {
   protectedResourceUrl,
   withMcpCors,
 } from "./discovery";
+import {
+  MAX_MCP_JSON_RPC_BATCH,
+  MCP_SERVER_INFO,
+  MCP_SERVER_INSTRUCTIONS,
+} from "./protocol";
 import { skillRegistrations } from "./skills";
 import { serveMcpMessages } from "./transport";
 

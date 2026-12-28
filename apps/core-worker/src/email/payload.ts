@@ -1,11 +1,11 @@
+import type { Email } from "postal-mime";
+import type { SelectedAttachment } from "./attachments";
 import {
   cutUtf16,
   INBOUND_EMAIL_FIELD_MAX_CHARS,
   INBOUND_EMAIL_MAX_BODY_BYTES,
   type InboundEmailPayload,
-} from "@teak/shared/inboundEmail";
-import type { Email } from "postal-mime";
-import type { SelectedAttachment } from "./attachments";
+} from "./inboundEmail";
 
 export const DEFAULT_MAX_BODY_BYTES = 1024 * 1024;
 

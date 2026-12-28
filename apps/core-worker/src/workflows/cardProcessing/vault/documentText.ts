@@ -1,10 +1,13 @@
 import type { Doc } from "@teak/api/appApi/model";
-import { documentTextObjectKey, searchPrefix } from "@teak/shared/documentText";
 import { Effect } from "effect";
 import { patchCard } from "../../../backend/cards/cardWrites";
 import { cards } from "../../../backend/vault/schema";
 import type { WriteContext } from "../../../backend/writes/context";
 import { queueObjectDeletion } from "../../../backend/writes/outbox";
+import {
+  documentTextObjectKey,
+  searchPrefix,
+} from "../../../storage/documentText";
 import { ownerKeyPrefix } from "./linkMetadata";
 import { textRowOf, writeTextRow } from "./textContents";
 

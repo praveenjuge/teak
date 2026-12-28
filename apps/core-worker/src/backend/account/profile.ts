@@ -1,7 +1,6 @@
 import type { Doc } from "@teak/api/appApi/model";
 import { FREE_TIER_LIMIT } from "@teak/shared/constants";
 import { isApprovedActiveSubscription } from "@teak/shared/polarPlans";
-import { workosDisplayName } from "@teak/shared/workosIds";
 import { Effect } from "effect";
 import { readSetting, settings } from "../../services/config";
 import {
@@ -14,6 +13,7 @@ import type { ReadContext, ReadEnv } from "../reads/context";
 import { documentsOfRows } from "../reads/documents";
 import { readLocale } from "../vault/locale";
 import { vaultRow } from "../vault/vaultSql";
+import { workosDisplayName } from "../workos/ids";
 
 // Who the caller is and what their plan allows: `securitySessions.ts`'s
 // session profile, `card/quota.ts`'s card allowance, `billing/polar.ts`'s

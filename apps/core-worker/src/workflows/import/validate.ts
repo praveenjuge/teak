@@ -1,20 +1,26 @@
-import { Data, Result } from "effect";
-import { truncateCardTitle } from "../cardTitle";
-import { MAX_IMPORT_CARDS, MAX_IMPORT_FILE_BYTES } from "../files/limits";
+import { truncateCardTitle } from "@teak/shared/cardTitle";
+import {
+  MAX_IMPORT_CARDS,
+  MAX_IMPORT_FILE_BYTES,
+} from "@teak/shared/files/limits";
 import {
   explainInvalidFolderName,
   MAX_FOLDERS_PER_CARD,
   normalizeFolderName,
-} from "../folders";
+} from "@teak/shared/folders";
 import {
   highlightLength,
   MAX_HIGHLIGHT_NOTE_CHARS,
   MAX_HIGHLIGHT_QUOTE_CHARS,
   MAX_HIGHLIGHTS_PER_CARD,
-} from "../highlights/constants";
-import { IMPORT_SOURCES } from "../importSources";
-import { checkMarkdownContent, type MarkdownContentError } from "../markdown";
-import { sanitizeExternalUrl } from "../utils/safeUrl";
+} from "@teak/shared/highlights/constants";
+import { IMPORT_SOURCES } from "@teak/shared/importSources";
+import {
+  checkMarkdownContent,
+  type MarkdownContentError,
+} from "@teak/shared/markdown";
+import { sanitizeExternalUrl } from "@teak/shared/utils/safeUrl";
+import { Data, Result } from "effect";
 import type { ImportMode } from "./constants";
 
 export const IMPORT_CARD_TYPES = [

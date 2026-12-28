@@ -12,7 +12,6 @@ import {
   stagePending,
   withStageStatus,
 } from "@teak/shared/processingStatus";
-import { normalizeQuoteContent } from "@teak/shared/quoteFormatting";
 import { RATE_LIMIT_CONFIG } from "@teak/shared/rateLimits";
 import {
   explainInvalidCardTags,
@@ -44,6 +43,7 @@ import {
 import { checkLimit, type LimitResult, spendLimit } from "../writes/rateLimits";
 import { deleteArticleTextRow, deleteLinkCheckRows } from "./cardRows";
 import { type CardPatch, patchCard } from "./cardWrites";
+import { normalizeQuoteContent } from "./quoteFormatting";
 import { assertCardCapacity } from "./usage";
 
 // `card/updateCard.ts`: one card edit (`updateCardField`), several fields at

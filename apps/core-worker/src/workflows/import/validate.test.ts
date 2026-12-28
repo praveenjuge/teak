@@ -4,7 +4,7 @@ import {
   isSafeArchivePath,
   mimeMatchesType,
   validateImportCard,
-} from "../../import/validate";
+} from "./validate";
 
 describe("Teak archive card validation", () => {
   test("rejects traversal, absolute paths, and remote file URLs", () => {

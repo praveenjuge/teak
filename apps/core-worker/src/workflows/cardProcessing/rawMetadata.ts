@@ -1,10 +1,4 @@
 import { filesCardKeyPrefix } from "@teak/shared/files/storage";
-import {
-  archivedRawSummary,
-  RAW_METADATA_MAX_BYTES,
-  type RawMetadataKind,
-  serializeArchivableRaw,
-} from "@teak/shared/storage/rawMetadataJson";
 import { Cause, Data, Effect, Result } from "effect";
 import { errorMessage } from "../../errors";
 import { sha256Hex } from "../../services/crypto";
@@ -16,6 +10,12 @@ import {
   type StepNonRetryable,
 } from "../step";
 import { type CardJob, ensureObjectOwnership } from "./context";
+import {
+  archivedRawSummary,
+  RAW_METADATA_MAX_BYTES,
+  type RawMetadataKind,
+  serializeArchivableRaw,
+} from "./rawMetadataJson";
 
 /** A raw payload could not be read back as it was stored. */
 export class RawMetadataUnreadable extends Data.TaggedError(

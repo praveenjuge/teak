@@ -3,7 +3,6 @@ import {
   filesCardKeyPrefix,
   parseFilesKeyPrefix,
 } from "@teak/shared/files/storage";
-import { WORKOS_USER_ID } from "@teak/shared/workosIds";
 import { Effect, Schema } from "effect";
 import { asGlobalFailure } from "../../services/globalDatabase";
 import { causeMessage } from "../background/causeMessage";
@@ -23,6 +22,7 @@ import { claimVaultSetup } from "../vault/setup";
 import { sql } from "../vault/sqlExpr";
 import { vaultExec, vaultRows } from "../vault/vaultSql";
 import { deleteWorkosUser } from "../workos/client";
+import { WORKOS_USER_ID } from "../workos/ids";
 import { appError, refuse, type WriteContext } from "../writes/context";
 import { insertDispatch, queueObjectDeletion } from "../writes/outbox";
 import { type VaultWork, vaultWrite, type WriteStores } from "../writes/run";

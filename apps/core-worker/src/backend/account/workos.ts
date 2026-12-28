@@ -1,8 +1,3 @@
-import {
-  CONNECT_CONSENT_ID,
-  WORKOS_SESSION_CURSOR,
-  WORKOS_SESSION_ID,
-} from "@teak/shared/workosIds";
 import { Clock, Effect } from "effect";
 import { asGlobalFailure } from "../../services/globalDatabase";
 import type { PageRequest } from "../reads/appApi";
@@ -14,6 +9,11 @@ import {
   type WorkosSession,
   workosSessions,
 } from "../workos/client";
+import {
+  CONNECT_CONSENT_ID,
+  WORKOS_SESSION_CURSOR,
+  WORKOS_SESSION_ID,
+} from "../workos/ids";
 import { refuse } from "../writes/context";
 import { spendLimit } from "../writes/rateLimits";
 import { newDocumentId } from "../writes/store";

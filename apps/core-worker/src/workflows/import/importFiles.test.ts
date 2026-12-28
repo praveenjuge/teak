@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { importStoredContentType } from "../../import/indexItems";
+import { importStoredContentType } from "./importFiles";
 
 describe("importStoredContentType", () => {
   test("stores browser-active archive files as inert text", () => {

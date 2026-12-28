@@ -1,8 +1,3 @@
-import {
-  documentTextObjectKey,
-  isExtractedTextTruncated,
-  searchPrefix,
-} from "@teak/shared/documentText";
 import type { FileFormat, FilePreviewFacts } from "@teak/shared/fileFormats";
 import { filesCardKeyPrefix } from "@teak/shared/files/storage";
 import { Data, Effect } from "effect";
@@ -18,6 +13,11 @@ import {
   normalizeImageOcrText,
 } from "../../protocol";
 import { sha256Hex } from "../../services/crypto";
+import {
+  documentTextObjectKey,
+  isExtractedTextTruncated,
+  searchPrefix,
+} from "../../storage/documentText";
 import { call, isNonRetryable, StepCallFailed } from "../step";
 import { observeAiGeneration, type WorkflowTelemetry } from "../telemetry";
 import { sanitizeTranscript } from "./aiMetadata";

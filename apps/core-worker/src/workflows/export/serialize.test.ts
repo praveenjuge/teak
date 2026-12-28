@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { validateImportCard } from "@teak/shared/import/validate";
+import { validateImportCard } from "../import/validate";
 import { EXPORT_RETENTION_MS } from "./constants";
 import {
   buildFilePath,

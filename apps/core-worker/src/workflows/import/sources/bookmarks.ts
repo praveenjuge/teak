@@ -1,8 +1,8 @@
 import { MAX_IMPORT_CARDS } from "@teak/shared/files/limits";
-import type { ImportCardInput } from "@teak/shared/import/validate";
 import { sanitizeExternalUrl } from "@teak/shared/utils/safeUrl";
 import { Result } from "effect";
 import { Parser } from "htmlparser2";
+import type { ImportCardInput } from "../validate";
 import {
   cleanTags,
   folderPath,

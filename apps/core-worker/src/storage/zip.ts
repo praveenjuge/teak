@@ -3,12 +3,12 @@ import {
   MAX_IMPORT_FILE_BYTES,
 } from "@teak/shared/files/limits";
 import { isValidObjectKey } from "@teak/shared/files/storage";
-import { isSafeArchivePath } from "@teak/shared/import/validate";
 import { Effect, Stream } from "effect";
 import { Inflate } from "fflate";
 import { tryCall } from "../boundary/call";
 import { InvalidOpInput, OpFailure } from "../opFailure";
 import { R2ReadFailed } from "../services/filesBucket";
+import { isSafeArchivePath } from "../workflows/import/validate";
 import { R2WriteFailed } from "./objectOps";
 
 // A ranged ZIP reader over R2, as Effects: an archive that isn't a ZIP Teak

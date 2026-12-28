@@ -11,5 +11,5 @@ export const ACTIVE_IMPORT_STATUSES = [
   "importing",
 ] as const;
 
-export type { ImportMode } from "../importSources";
-export { IMPORT_FAILURE } from "../importSources";
+export type { ImportMode } from "@teak/shared/importSources";
+export { IMPORT_FAILURE } from "@teak/shared/importSources";

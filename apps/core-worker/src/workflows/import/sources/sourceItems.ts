@@ -9,14 +9,11 @@ import {
   MAX_HIGHLIGHT_QUOTE_CHARS,
   MAX_HIGHLIGHTS_PER_CARD,
 } from "@teak/shared/highlights/constants";
-import {
-  type ImportHighlightInput,
-  parseImportedTimestamp,
-} from "@teak/shared/import/validate";
 import { MAX_TAG_NAME_LENGTH } from "@teak/shared/tags";
 import { groupedDigits } from "@teak/shared/utils/groupedDigits";
 import { sanitizeExternalUrl } from "@teak/shared/utils/safeUrl";
 import { Data, Result } from "effect";
+import { type ImportHighlightInput, parseImportedTimestamp } from "../validate";
 import type { ParsedBookmarkItem } from "./bookmarks";
 
 export interface SourceLink {

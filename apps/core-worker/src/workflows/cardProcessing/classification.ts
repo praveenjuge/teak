@@ -3,9 +3,9 @@ import {
   isCardTypeDecisionType,
   readCardTypeDecision,
 } from "@teak/shared/files/decisions";
-import { normalizeQuoteContent } from "@teak/shared/quoteFormatting";
-import { isBareLinkContent } from "@teak/shared/utils/bareLink";
 import { Effect } from "effect";
+import { isBareLinkContent } from "../../backend/cards/bareLink";
+import { normalizeQuoteContent } from "../../backend/cards/quoteFormatting";
 import {
   buildPaletteAnalysisText,
   colorsMatch,

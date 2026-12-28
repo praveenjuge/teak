@@ -1,5 +1,4 @@
 import type { CardChangeSource } from "@teak/shared/analytics";
-import { bearerCredentialKind, parseBearer } from "@teak/shared/bearer";
 import {
   TEAK_CLIENT_HEADER,
   TEAK_CLIENT_SOURCES,
@@ -16,6 +15,7 @@ import {
 } from "../global/apiKeys";
 import type { GlobalDb, SessionCaller } from "../reads/context";
 import { claimsSessionIssuer } from "../workos/workosApi";
+import { bearerCredentialKind, parseBearer } from "./bearer";
 import { connectCheck } from "./connect";
 import type { KeySet } from "./jwksCache";
 import { sessionOwner } from "./sessionOwner";

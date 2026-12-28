@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it } from "@teak/effect-test";
 import { articleTextObjectKey } from "@teak/shared/article";
-import { documentTextObjectKey } from "@teak/shared/documentText";
 import { sha256Hex } from "@teak/shared/files/hash";
 import { filesCardKeyPrefix } from "@teak/shared/files/storage";
 import { Effect } from "effect";
@@ -24,6 +23,7 @@ import {
 import { documents } from "../../../backend/test/writeCalls";
 import * as vault from "../../../backend/vault/schema";
 import { eq } from "../../../backend/vault/sqlExpr";
+import { documentTextObjectKey } from "../../../storage/documentText";
 
 let world: Scenario;
 let now: number;

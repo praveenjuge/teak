@@ -1,5 +1,4 @@
 import type { Doc } from "@teak/api/appApi/model";
-import { SEARCH_PREFIX_MAX_BYTES } from "@teak/shared/documentText";
 import {
   codePointLength,
   truncateCodePoints,
@@ -7,6 +6,7 @@ import {
 import { Effect } from "effect";
 import { cardTextContents } from "../../../backend/vault/schema";
 import type { WriteContext } from "../../../backend/writes/context";
+import { SEARCH_PREFIX_MAX_BYTES } from "../../../storage/documentText";
 
 type CardDoc = Doc<"cards">;
 export type TextRow = Doc<"cardTextContents">;

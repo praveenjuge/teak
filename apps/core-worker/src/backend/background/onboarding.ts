@@ -1,9 +1,4 @@
 import type { Doc } from "@teak/api/appApi/model";
-import {
-  documentTextObjectKey,
-  isExtractedTextTruncated,
-  searchPrefix,
-} from "@teak/shared/documentText";
 import { inferFileFormat } from "@teak/shared/fileFormats";
 import {
   buildCardObjectKey,
@@ -17,6 +12,11 @@ import { codePointLength } from "@teak/shared/utils/codePoints";
 import { Effect, Schema } from "effect";
 import { extractDocumentFileText } from "../../protocol";
 import { sha256Hex } from "../../services/crypto";
+import {
+  documentTextObjectKey,
+  isExtractedTextTruncated,
+  searchPrefix,
+} from "../../storage/documentText";
 import { saveDocumentText } from "../../workflows/cardProcessing/vault/documentText";
 import { registerOwnedObject } from "../../workflows/cardProcessing/vault/ownership";
 import {

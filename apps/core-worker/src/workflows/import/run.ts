@@ -1,18 +1,5 @@
 import type { Id } from "@teak/api/appApi/model";
 import { CARD_ERROR_MESSAGES } from "@teak/shared/constants";
-import {
-  IMPORT_CARD_BATCH,
-  IMPORT_INDEX_BATCH,
-  type ImportMode,
-} from "@teak/shared/import/constants";
-import {
-  importFileKey,
-  importReportKey,
-  importStagedPartKey,
-  importStagedPartKeys,
-  importStoredContentType,
-} from "@teak/shared/import/indexItems";
-import { assertImportCardCount } from "@teak/shared/import/validate";
 import { isMarkdownFileName } from "@teak/shared/markdown";
 import { urlKey } from "@teak/shared/utils/urlKey";
 import { Clock, Effect, Result } from "effect";
@@ -44,8 +31,21 @@ import {
   StepNonRetryable,
   type WorkflowServices,
 } from "../step";
+import {
+  IMPORT_CARD_BATCH,
+  IMPORT_INDEX_BATCH,
+  type ImportMode,
+} from "./constants";
+import {
+  importFileKey,
+  importReportKey,
+  importStagedPartKey,
+  importStagedPartKeys,
+  importStoredContentType,
+} from "./importFiles";
 import { type ImportIndexItem, normalizeIndexItem } from "./indexItems";
 import { importIndexFailureClass } from "./source";
+import { assertImportCardCount } from "./validate";
 import type { getWorkflowJob } from "./vault/jobs";
 
 export type ImportOutcome = "canceled" | "completed" | "failed";

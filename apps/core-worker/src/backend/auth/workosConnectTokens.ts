@@ -2,16 +2,16 @@
 // with every claim Teak requires, so the backend and the Core Worker's edge
 // (both in apps/core-worker) check them alike.
 
-import { looksLikeAccessToken } from "@teak/shared/bearer";
 import { isWorkosIssuer } from "@teak/shared/oauthUrl";
+import { Duration, Effect } from "effect";
+import type { JoseError, Jwt } from "effect/jose";
+import { nowInSeconds } from "../../protocol/signing";
 import {
   CONNECT_CONSENT_ID,
   WORKOS_CLIENT_ID,
   WORKOS_USER_ID,
-} from "@teak/shared/workosIds";
-import { Duration, Effect } from "effect";
-import type { JoseError, Jwt } from "effect/jose";
-import { nowInSeconds } from "../../protocol/signing";
+} from "../workos/ids";
+import { looksLikeAccessToken } from "./bearer";
 import {
   isKeySetUnavailable,
   isTokenExpired,

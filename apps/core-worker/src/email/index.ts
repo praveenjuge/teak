@@ -1,4 +1,3 @@
-import { inboundEmailDomain, isSaveAddress } from "@teak/shared/inboundEmail";
 import { Data, Effect, Option } from "effect";
 import PostalMime from "postal-mime";
 import { ObjectWriteBlockedError } from "../storage/writeBlocked";
@@ -11,6 +10,7 @@ import {
   type PlannedUpload,
   pause,
 } from "./delivery";
+import { inboundEmailDomain, isSaveAddress } from "./inboundEmail";
 import { buildPayload, maxBodyBytes } from "./payload";
 import type {
   BackendInbound,

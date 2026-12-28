@@ -14,9 +14,9 @@ import {
   stageInProgress,
   stagePending,
 } from "@teak/shared/processingStatus";
-import { normalizeQuoteContent } from "@teak/shared/quoteFormatting";
 import { Effect } from "effect";
 import { type CardPatch, patchCard } from "../../../backend/cards/cardWrites";
+import { normalizeQuoteContent } from "../../../backend/cards/quoteFormatting";
 import type { ReadError } from "../../../backend/reads/appApi";
 import { cards } from "../../../backend/vault/schema";
 import { refuse, type WriteContext } from "../../../backend/writes/context";

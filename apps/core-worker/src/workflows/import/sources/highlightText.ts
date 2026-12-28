@@ -1,4 +1,4 @@
-import type { ImportHighlightInput } from "@teak/shared/import/validate";
+import type { ImportHighlightInput } from "../validate";
 
 const QUOTE_LINE = /^\s{0,3}>\s?(.*)$/u;
 const HIGHLIGHT_LINE = /^\s*highlight\s*:\s?(.*)$/iu;

@@ -1,4 +1,4 @@
-import { inferFileFormat } from "../fileFormats";
+import { inferFileFormat } from "@teak/shared/fileFormats";
 
 const ACTIVE_IMPORT_FORMATS = new Set(["html", "svg"]);
 

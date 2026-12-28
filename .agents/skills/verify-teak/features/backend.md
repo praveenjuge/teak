@@ -227,7 +227,7 @@ Preconditions: a local stack (dev, or E2E via `bun run dev --stop` then `bun run
 - Empty text or quote cards skip the AI.
 - Fake AI (`apps/core-worker/e2e/fakeAi.ts`): tags are the first words, summaries start "Saved note about"; text cards log `malformed_clef_response` (`decide-card-type`).
 - At capacity Workers AI answers `AI_CAPACITY` (429) and the step retries, unreported to PostHog: `bun test apps/core-worker/src/opContract.test.ts`.
-- Another form of a link's own URL stays a link, even `.pdf` (`packages/shared/utils/bareLink.ts`): try `https://www.example.com/report.pdf?utm_source=x`.
+- Another form of a link's own URL stays a link, even `.pdf` (`apps/core-worker/src/backend/cards/bareLink.ts`): try `https://www.example.com/report.pdf?utm_source=x`.
 - The E2E stack lacks Browser Run, Vectorize and Containers; the dev stack has the first two after `bunx wrangler login`, Containers only on x86-64 Docker or `TEAK_DEV_CONTAINERS=1`.
 - "Refresh details" skips `LINK_PAGE_CACHE`: `bun test apps/core-worker/src/workflows/cardProcessing/linkMetadata.test.ts`.
 - An edit starts `card-<cardId>-2`; the old run is `terminated` or ends `{"mode":"skipped","reason":"superseded"}`. `errored` is a real failure (`result.error`).
@@ -254,7 +254,7 @@ Preconditions: no seed makes the `email-in` and `email-attachments` packs ("Befo
 - Only the sign-in email is accepted (case-insensitive), not aliases or forwarders.
 - Over the limits, mail is dropped silently.
 - Email Routing takes up to 25 MiB, about 18 MB of attachments.
-- The address comes from `inboundEmailDomain` in `packages/shared/inboundEmail.ts` (`in.teakvault.com` when unset).
+- The address comes from `inboundEmailDomain` in `apps/core-worker/src/email/inboundEmail.ts` (`in.teakvault.com` when unset).
 - An unnamed attachment of a known type becomes `attachment-<n>.<extension>` (`packages/shared/fileFormats.ts`); `bun test apps/core-worker/src/email/attachments.test.ts`.
 
 ## Self-hosting

@@ -9,12 +9,12 @@ import {
   articleSkipReason,
   articleTextObjectKey,
 } from "@teak/shared/article";
-import { searchPrefix } from "@teak/shared/documentText";
 import { filesCardKeyPrefix } from "@teak/shared/files/storage";
 import { Effect } from "effect";
 import { withAiUsage } from "../../ai/aiUsage";
 import { FilesBucket } from "../../services";
 import { sha256Hex } from "../../services/crypto";
+import { searchPrefix } from "../../storage/documentText";
 import { exponentialStep, type StepConfig } from "../runtime";
 import { call, StepFailed } from "../step";
 import type { WorkflowTelemetry } from "../telemetry";

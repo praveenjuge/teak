@@ -1,5 +1,5 @@
-import { extractUrlFromContent } from "./linkDetection";
-import { urlKey } from "./urlKey";
+import { extractUrlFromContent } from "@teak/shared/utils/linkDetection";
+import { urlKey } from "@teak/shared/utils/urlKey";
 
 export const isBareLinkContent = (content: string, url: string): boolean => {
   const trimmed = content.trim();

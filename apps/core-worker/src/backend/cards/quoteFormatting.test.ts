@@ -2,7 +2,7 @@ import { describe, expect, it, test } from "bun:test";
 import {
   applyQuoteDisplayFormatting,
   normalizeQuoteContent,
-} from "../quoteFormatting";
+} from "./quoteFormatting";
 
 const testDoc = (
   _table: "cards",

@@ -1,11 +1,11 @@
 import { describe, expect, test } from "bun:test";
+import { isWorkosIssuer } from "@teak/shared/oauthUrl";
 import {
   bearerCredentialKind,
   looksLikeAccessToken,
   MAX_BEARER_LENGTH,
   parseBearer,
-} from "../bearer";
-import { isWorkosIssuer } from "../oauthUrl";
+} from "./bearer";
 
 const API_KEY = `teakapi_secret_live_a1b2c3d4_${"f".repeat(64)}`;
 

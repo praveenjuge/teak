@@ -1,6 +1,5 @@
 import type { Doc } from "@teak/api/appApi/model";
 import type { CardType } from "@teak/shared/constants";
-import { SEARCH_PREFIX_MAX_BYTES } from "@teak/shared/documentText";
 import type { SearchQuickCommand } from "@teak/shared/search/constants";
 import {
   expressionFolderNames,
@@ -24,6 +23,7 @@ import { tokenizeSearchInput } from "@teak/shared/search/tokenization";
 import { isCardHidden, isHiddenTagList, tagKey } from "@teak/shared/tags";
 import { cardUrlHost } from "@teak/shared/utils/urlHost";
 import { Effect } from "effect";
+import { SEARCH_PREFIX_MAX_BYTES } from "../../storage/documentText";
 import type { CardDoc } from "../cards/finish";
 import type { CardListScope } from "../cards/list";
 import type { ReadContext } from "../reads/context";

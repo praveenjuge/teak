@@ -18,8 +18,6 @@ import {
   stageCompleted,
   stagePending,
 } from "@teak/shared/processingStatus";
-import { normalizeQuoteContent } from "@teak/shared/quoteFormatting";
-import { isBareLinkContent } from "@teak/shared/utils/bareLink";
 import {
   buildColorFacets,
   extractPaletteColors,
@@ -40,8 +38,10 @@ import {
   queueObjectDeletion,
 } from "../writes/outbox";
 import { spendLimit } from "../writes/rateLimits";
+import { isBareLinkContent } from "./bareLink";
 import { type CardPatch, insertCard, patchCard } from "./cardWrites";
 import { autoTagsForJoinedFolders } from "./folderMembership";
+import { normalizeQuoteContent } from "./quoteFormatting";
 import {
   normalizeCardTags,
   updateCardField,

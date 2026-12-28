@@ -1,15 +1,15 @@
-import {
-  INBOUND_EMAIL_MAX_REQUEST_BYTES,
-  type InboundEmail,
-  isRecord,
-  parseInboundEmail,
-} from "@teak/shared/inboundEmail";
 import { Effect, Layer } from "effect";
 import { runRejectingAsThrown } from "../backend/background/causeMessage";
 import type { BackgroundContext } from "../backend/background/context";
 import type { Env } from "../backend/env";
 import { isVaultName } from "../protocol";
 import { GlobalDatabase, Vaults } from "../services";
+import {
+  INBOUND_EMAIL_MAX_REQUEST_BYTES,
+  type InboundEmail,
+  isRecord,
+  parseInboundEmail,
+} from "./inboundEmail";
 import {
   type FinalizeAttachmentArgs,
   finalizeAttachmentAnswer,

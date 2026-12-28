@@ -1,8 +1,8 @@
-import { SEARCH_PREFIX_MAX_BYTES } from "@teak/shared/documentText";
 import { buildCardSearchText } from "@teak/shared/search/searchText";
 import { isCardHidden } from "@teak/shared/tags";
 import { cardSiteHost } from "@teak/shared/utils/urlHost";
 import { Effect } from "effect";
+import { SEARCH_PREFIX_MAX_BYTES } from "../../../storage/documentText";
 import type { ReadContext } from "../../reads/context";
 import type { V1Error } from "../../reads/v1/envelope";
 import {

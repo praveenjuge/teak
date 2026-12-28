@@ -1,6 +1,5 @@
 import type { CardType } from "@teak/shared/constants";
 import { inferFileFormat } from "@teak/shared/fileFormats";
-import { normalizeQuoteContent } from "@teak/shared/quoteFormatting";
 import {
   type Color,
   extractPaletteColors,
@@ -8,6 +7,7 @@ import {
   parseColorString,
 } from "@teak/shared/utils/colorUtils";
 import { Result } from "effect";
+import { normalizeQuoteContent } from "../../backend/cards/quoteFormatting";
 
 export interface PaletteSource {
   content?: unknown;

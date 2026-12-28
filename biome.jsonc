@@ -321,8 +321,8 @@
         "apps/core-worker/src/workflows/export/csv.ts",
         "apps/core-worker/src/workflows/export/serialize.ts",
         "packages/shared/files/ssrf.ts",
-        "packages/shared/documentText.ts",
-        "packages/shared/mcp/protocol.ts",
+        "apps/core-worker/src/storage/documentText.ts",
+        "apps/core-worker/src/backend/mcp/protocol.ts",
         "packages/shared/posthog.ts"
       ],
       "linter": {

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { isArxivPdfUrl, parseArxivId } from "../../utils/arxiv";
+import { isArxivPdfUrl, parseArxivId } from "./arxiv";
 
 describe("parseArxivId", () => {
   test.each([

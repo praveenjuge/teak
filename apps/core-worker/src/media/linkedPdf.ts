@@ -1,16 +1,11 @@
 import { FILES_UPLOAD_MAX_BYTES } from "@teak/shared/files/storage";
-import {
-  arxivPdfUrl,
-  isArxivHost,
-  isArxivPdfUrl,
-  parseArxivId,
-} from "@teak/shared/utils/arxiv";
 import { type Cause, Effect, Result, Schema } from "effect";
 import { InvalidOpInput, type OpFailure } from "../opFailure";
 import { ObjectKey, opInput } from "../opParams";
 import type { FilesLinkedPdfParams, FilesLinkedPdfResult } from "../protocol";
 import { FilesBucket, type R2ReadFailed } from "../services";
 import { TEAKBOT_USER_AGENT } from "../userAgent";
+import { arxivPdfUrl, isArxivHost, isArxivPdfUrl, parseArxivId } from "./arxiv";
 import { withFixedLength } from "./containerPool";
 import { discardResponse } from "./linkFetcher";
 

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { validateImportCard } from "@teak/shared/import/validate";
 import { Result } from "effect";
+import { validateImportCard } from "../validate";
 import { parseGenericCsv } from "./genericCsv";
 
 const fixture = (name: string) =>

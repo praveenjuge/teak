@@ -1,4 +1,3 @@
-import { WORKOS_SESSION_ID } from "@teak/shared/workosIds";
 import { Effect, Schema } from "effect";
 import {
   FetchHttpClient,
@@ -8,6 +7,7 @@ import {
 } from "effect/http";
 import { discardBody, vendorHttpClient } from "../../http/safeHttpClient";
 import { readSecret, settings } from "../../services/config";
+import { WORKOS_SESSION_ID } from "./ids";
 import { checkWorkosApiBase } from "./workosApi";
 
 // The WorkOS Management API calls Teak makes: Settings' signed-in devices and

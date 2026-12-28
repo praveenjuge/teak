@@ -1,7 +1,7 @@
 import { MAX_IMPORT_FILE_BYTES } from "@teak/shared/files/limits";
-import { checkImportCard } from "@teak/shared/import/validate";
 import { urlKey } from "@teak/shared/utils/urlKey";
 import { Data, Result } from "effect";
+import { checkImportCard } from "./validate";
 
 export type ImportIndexItem = ReturnType<typeof normalizeIndexItem>;
 

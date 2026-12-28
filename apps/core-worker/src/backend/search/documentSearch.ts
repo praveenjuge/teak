@@ -1,4 +1,3 @@
-import { SEARCH_PREFIX_MAX_BYTES } from "@teak/shared/documentText";
 import { buildCardSearchText } from "@teak/shared/search/searchText";
 import {
   SEMANTIC_FALLBACK_MIN_SCORE,
@@ -7,6 +6,7 @@ import {
 import { isCardHidden } from "@teak/shared/tags";
 import { cardSiteHost } from "@teak/shared/utils/urlHost";
 import { Effect } from "effect";
+import { SEARCH_PREFIX_MAX_BYTES } from "../../storage/documentText";
 import { type CardDoc, readCardTranscript } from "../cards/finish";
 import { scopeArchived } from "../cards/list";
 import { ReadError } from "../reads/appApi";

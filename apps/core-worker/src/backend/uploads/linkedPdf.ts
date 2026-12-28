@@ -6,8 +6,8 @@ import {
   parseFilesKeyPrefix,
 } from "@teak/shared/files/storage";
 import { RATE_LIMIT_CONFIG } from "@teak/shared/rateLimits";
-import { isArxivPdfUrl, parseArxivId } from "@teak/shared/utils/arxiv";
 import { Effect } from "effect";
+import { isArxivPdfUrl, parseArxivId } from "../../media/arxiv";
 import type { FilesLinkedPdfResult } from "../../protocol";
 import { uuidUnsafe } from "../../services/crypto";
 import { isTeakApp } from "../auth/v1Caller";

@@ -3,14 +3,13 @@ import {
   DEFAULT_MINIMUM_APP_VERSIONS,
   parseAppVersion,
 } from "@teak/shared/appVersions";
+import { OAUTH_SURFACES } from "@teak/shared/oauthSurfaces";
+import { subscriptionStatusOf } from "@teak/shared/polarPlans";
+import { Effect } from "effect";
 import {
   inboundEmailDomain,
   inboundSaveAddress,
-} from "@teak/shared/inboundEmail";
-import { OAUTH_SURFACES } from "@teak/shared/oauthSurfaces";
-import { subscriptionStatusOf } from "@teak/shared/polarPlans";
-import { CONNECT_CONSENT_ID, WORKOS_CLIENT_ID } from "@teak/shared/workosIds";
-import { Effect } from "effect";
+} from "../../email/inboundEmail";
 import { readSetting, settings } from "../../services/config";
 import { asGlobalFailure } from "../../services/globalDatabase";
 import { listApiKeys } from "../global/apiKeys";
@@ -20,6 +19,7 @@ import type { ReadContext } from "../reads/context";
 import { documentsOfRows } from "../reads/documents";
 import { decodePageCursor, lastPage, nextPage } from "../reads/pagination";
 import { vaultSetupStartedAt } from "../vault/setup";
+import { CONNECT_CONSENT_ID, WORKOS_CLIENT_ID } from "../workos/ids";
 import {
   accountEnv,
   billingDisabled,

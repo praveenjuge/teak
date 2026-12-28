@@ -1,5 +1,5 @@
-import type { InboundEmailPayload } from "@teak/shared/inboundEmail";
 import { Data, Effect } from "effect";
+import type { InboundEmailPayload } from "./inboundEmail";
 import type { BackendInbound, Deps, InboundAnswer } from "./types";
 
 // Calls to the backend's `InboundEmail` entrypoint over the `BACKEND_INBOUND`

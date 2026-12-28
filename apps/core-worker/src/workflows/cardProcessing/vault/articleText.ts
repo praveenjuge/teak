@@ -10,7 +10,6 @@ import {
   isArticleObjectKey,
   readingMinutes,
 } from "@teak/shared/article";
-import { searchPrefix } from "@teak/shared/documentText";
 import {
   mergeProcessingStages,
   stageCompleted,
@@ -27,6 +26,7 @@ import {
   queueBackendEvent,
   queueObjectDeletion,
 } from "../../../backend/writes/outbox";
+import { searchPrefix } from "../../../storage/documentText";
 import { queueHighlightAnchoring } from "./anchors";
 import { ownerKeyPrefix } from "./linkMetadata";
 import { textRowOf, writeTextRow } from "./textContents";

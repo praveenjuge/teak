@@ -7,16 +7,16 @@ import {
 } from "@teak/api/contract";
 import { CLIENT_LISTS_PATH } from "@teak/shared/clientListsPath";
 import { isLocalDevelopmentHostname } from "@teak/shared/localHosts";
-import { MCP_CORS_HEADERS } from "@teak/shared/mcp/protocol";
 import { OAUTH_SURFACES } from "@teak/shared/oauthSurfaces";
 import { PUBLIC_API_CORS_HEADERS } from "@teak/shared/publicApiHeaders";
-import { WORKOS_CLIENT_ID } from "@teak/shared/workosIds";
 import { Data, Effect, Result } from "effect";
 import { type RouteHandler, route } from "../../boundary/router";
 import { uuidUnsafe } from "../../services/crypto";
 import { connectIssuer, connectResources } from "../auth/connect";
 import { clientListsDocument } from "../documents/clientLists";
 import type { Env } from "../env";
+import { WORKOS_CLIENT_ID } from "../workos/ids";
+import { MCP_CORS_HEADERS } from "./protocol";
 
 // OAuth discovery and the API's index: `/.well-known/oauth-protected-resource` (and `/mcp` under it) for
 // MCP clients, `/.well-known/teak-oauth-clients.json` for Teak's own

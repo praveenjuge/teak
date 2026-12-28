@@ -1,9 +1,9 @@
+import { Data, Effect, Result } from "effect";
 import {
   WORKOS_CLIENT_ID,
   WORKOS_SESSION_ID,
   WORKOS_USER_ID,
-} from "@teak/shared/workosIds";
-import { Data, Effect, Result } from "effect";
+} from "../workos/ids";
 import { checkWorkosApiBase, workosIssuer } from "../workos/workosApi";
 import {
   isKeySetUnavailable,

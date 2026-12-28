@@ -4,7 +4,6 @@ import {
   PUBLIC_API_DEFAULT_LIMIT,
   PUBLIC_API_MAX_LIMIT,
 } from "@teak/shared/publicApiLimits";
-import { applyQuoteFormattingToList } from "@teak/shared/quoteFormatting";
 import {
   combineSearchQueries,
   parseSearchQuery,
@@ -45,6 +44,7 @@ import {
 } from "../../vault/sqlExpr";
 import { vaultDocument, vaultDocuments, vaultRows } from "../../vault/vaultSql";
 import { type CardDoc, finishedCardDetail, finishedCards } from "../finish";
+import { applyQuoteFormattingToList } from "../quoteFormatting";
 import { readOwnCard } from "../reads";
 import { cardContent } from "./cardContent";
 import {
