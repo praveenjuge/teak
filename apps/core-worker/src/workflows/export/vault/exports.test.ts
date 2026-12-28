@@ -142,6 +142,7 @@ describe("POST /v1/exports", () => {
         job: {
           id: jobId,
           status: "pending",
+          isProcessing: true,
           stage: null,
           processedCount: null,
           cardCount: null,

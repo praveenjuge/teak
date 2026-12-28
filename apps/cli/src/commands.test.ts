@@ -175,6 +175,43 @@ describe("teak cards", () => {
       expect(requests[0]?.auth).toBe(`Bearer ${API_KEY}`);
     })
   );
+
+  it.live("sends date words with the time zone, for the API to read", () =>
+    Effect.gen(function* () {
+      routes.set("GET /v1/cards", () =>
+        json({ items: [], pageInfo: { hasMore: false, nextCursor: null } })
+      );
+      const zone = ["--time-zone", "Asia/Kolkata"];
+      yield* teak("ls", "--date", "last week", ...zone);
+      yield* teakWithEnv({ TZ: "Europe/Paris" }, "search", "figma last week");
+      yield* teak("ls");
+
+      const sent = requests.map(
+        ({ path }) => new URL(path, "https://api.test").searchParams
+      );
+      expect(sent[0]?.get("date")).toBe("last week");
+      expect(sent[0]?.get("timeZone")).toBe("Asia/Kolkata");
+      expect(sent[1]?.get("q")).toBe("figma last week");
+      expect(sent[1]?.get("timeZone")).toBe("Europe/Paris");
+      expect(sent[2]?.has("timeZone")).toBe(false);
+    })
+  );
+
+  it.live("offers the API's spelling when a search finds nothing", () =>
+    Effect.gen(function* () {
+      routes.set("GET /v1/cards", () =>
+        json({
+          didYouMean: "kestrel",
+          items: [],
+          pageInfo: { hasMore: false, nextCursor: null },
+        })
+      );
+      const result = yield* teak("search", "kestral");
+      expect(result.stderr).toContain("Did you mean: kestrel");
+      const all = yield* teak("search", "kestral", "--all");
+      expect(all.stderr).toContain("Did you mean: kestrel");
+    })
+  );
 });
 
 const noContent = () => new Response(null, { status: 204 });

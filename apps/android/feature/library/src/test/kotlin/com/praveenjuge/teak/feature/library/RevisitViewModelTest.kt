@@ -3,20 +3,18 @@ package com.praveenjuge.teak.feature.library
 import androidx.compose.ui.input.key.Key
 import com.praveenjuge.teak.core.data.repository.CardQuery
 import com.praveenjuge.teak.core.data.repository.CardsRepository
-import com.praveenjuge.teak.core.model.CardSort
 import com.praveenjuge.teak.core.model.CardSummary
-import com.praveenjuge.teak.core.model.CardSummaryPage
 import com.praveenjuge.teak.core.model.CardType
 import com.praveenjuge.teak.core.model.UiText
 import com.praveenjuge.teak.core.testing.FakeCardsRepository
 import com.praveenjuge.teak.core.testing.MainDispatcherRule
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Rule
 import org.junit.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -31,13 +29,12 @@ class RevisitViewModelTest {
     }
 
     @Test
-    fun `deals a shuffled deck from the current view`() = runTest {
+    fun `deals the day's deck of the current view in one read`() = runTest {
         val viewModel = deck("a", "b")
         advanceUntilIdle()
 
-        val query = repository.queries.last()
-        assertEquals("design", query.search)
-        assertEquals(CardSort.Shuffle, query.filters.sort)
+        assertEquals(listOf(FakeCardsRepository.RevisitDeal(CardQuery(search = "design"), emptyList(), false)), repository.revisitDeals)
+        assertEquals(emptyList(), repository.queries)
         assertEquals(UiText.of("native.revisit.position", 1, 2), viewModel.state.value.progress)
     }
 
@@ -117,25 +114,53 @@ class RevisitViewModelTest {
     }
 
     @Test
-    fun `a short shuffled page reads on until the deck is full`() = runTest {
-        val repository = object : CardsRepository by this@RevisitViewModelTest.repository {
-            override fun page(query: CardQuery, cursor: String?, numItems: Int) = flowOf(
-                Result.success(
-                    if (cursor == null) {
-                        CardSummaryPage((1..2).map { summary("a$it") }, isDone = false, continueCursor = "next")
-                    } else {
-                        CardSummaryPage((1..30).map { summary("b$it") }, isDone = false, continueCursor = "more")
-                    },
-                ),
-            )
-        }
-        val viewModel = RevisitViewModel(repository).apply { start(CardQuery()) }
+    fun `a keep and its undo are both remembered`() = runTest {
+        val viewModel = deck("a", "b")
         advanceUntilIdle()
-        assertEquals(UiText.of("native.revisit.position", 1, 20), viewModel.state.value.progress)
-        assertEquals("a1", viewModel.state.value.current?.id)
+        viewModel.keep()
+        viewModel.undo()
+        viewModel.keep()
+        advanceUntilIdle()
+
+        assertEquals(listOf("a" to true, "a" to false, "a" to true), repository.revisited)
+        assertEquals("b", viewModel.state.value.current?.id)
     }
 
-    private fun summary(id: String) = CardSummary(id = id, creationTime = 0.0, type = CardType.Text, title = id)
+    @Test
+    fun `a finished deck asks for the next one, then for the view from its start`() = runTest {
+        repository.revisitHasMore = true
+        val viewModel = deck("a")
+        advanceUntilIdle()
+        viewModel.keep()
+        repository.revisitHasMore = false
+        viewModel.deal()
+        advanceUntilIdle()
+        assertEquals(listOf("a"), repository.revisitDeals.last().seen)
+        assertFalse(repository.revisitDeals.last().startOver)
+
+        viewModel.keep()
+        viewModel.deal()
+        advanceUntilIdle()
+        assertEquals(emptyList(), repository.revisitDeals.last().seen)
+        assertTrue(repository.revisitDeals.last().startOver)
+    }
+
+    @Test
+    fun `retrying a failed deal asks for the same deck`() = runTest {
+        val viewModel = deck("a")
+        advanceUntilIdle()
+        viewModel.keep()
+        repository.revisitError = IllegalStateException("offline")
+        viewModel.deal()
+        advanceUntilIdle()
+        assertTrue(viewModel.state.value.failed)
+
+        repository.revisitError = null
+        viewModel.deal()
+        advanceUntilIdle()
+        assertTrue(repository.revisitDeals.last().startOver)
+        assertEquals("a", viewModel.state.value.current?.id)
+    }
 
     @Test
     fun `an empty view has nothing to revisit`() = runTest {

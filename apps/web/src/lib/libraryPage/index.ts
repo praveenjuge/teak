@@ -41,7 +41,7 @@ import { gridView, reportFirstGridPage } from "@/lib/gridTiming";
 import { translationsAtom } from "@/lib/i18n";
 import type { LibraryArgs } from "@/lib/librarySearch";
 import type { LibraryView } from "@/lib/libraryViews";
-import { searchNoteText, spellingFor } from "@/lib/noResults";
+import { searchNoteText } from "@/lib/noResults";
 import { gridCardsQueryArgs, showsPinnedStrip } from "@/lib/pinnedCards";
 import {
   cardQueries,
@@ -50,7 +50,6 @@ import {
   libraryCards,
 } from "@/lib/queries/cards";
 import { folderQueries } from "@/lib/queries/folders";
-import { tagQueries } from "@/lib/queries/tags";
 import { fire } from "@/lib/scoped";
 import { reportSearch } from "@/lib/searchAnalytics";
 import { meaningAtom, rankingAtom } from "@/lib/searchRequests";
@@ -83,7 +82,6 @@ const NO_CARDS: readonly ClientCard[] = [];
 
 const foldersAtom = queryAtom(folderQueries.list());
 const pinnedAtom = queryAtom(cardQueries.pinned());
-const tagsAtom = queryAtom(tagQueries.summary({}));
 const folderOf = Atom.family((folderId: string) =>
   queryAtom(folderQueries.folder({ folderId }))
 );
@@ -246,6 +244,7 @@ export const makeLibraryPage = (
     return {
       answered: Boolean(data),
       cards: shown ? libraryCards(shown) : NO_CARDS,
+      didYouMean: data?.pages[0]?.didYouMean ?? null,
       failure,
       hasMore: Boolean(
         data && hasPageAfter(options as never, data as InfiniteData<unknown>)
@@ -339,6 +338,15 @@ export const makeLibraryPage = (
   const chipsAtom = Atom.make((get) =>
     searchChips(get(searchAtom), get(translationsAtom))
   );
+  const suggestionAtom = Atom.make((get) => {
+    const pending = get(pendingAtom);
+    return pending.cards ||
+      pending.typing ||
+      pending.meaning ||
+      get(searchAtom).searchTerms === ""
+      ? null
+      : get(listAtom).didYouMean;
+  });
   const noResultsAtom = Atom.make((get) => {
     const { folderId, view } = get(inputAtom);
     const shown = get(searchAtom);
@@ -366,13 +374,7 @@ export const makeLibraryPage = (
           ? searchNoteText(searchTerms, hasFilters)
           : null,
       query: searchTerms,
-      suggestion:
-        foundNothing && searchTerms !== ""
-          ? spellingFor(searchTerms, store, {
-              folders: dataOf(get(foldersAtom))?.map(({ name }) => name),
-              tags: dataOf(get(tagsAtom))?.items,
-            })
-          : null,
+      suggestion: foundNothing ? get(suggestionAtom) : null,
       todo: Boolean(
         parseSearchQuery(query).todo ||
           parseSearchQuery(get(smartQueryAtom) ?? "").todo
@@ -497,6 +499,7 @@ export const makeLibraryPage = (
         query === undefined
           ? null
           : { folderNames: get(folderNamesAtom), query },
+      suggestion: get(displayAtom).length > 0 ? get(suggestionAtom) : null,
       trash: view === "trash" && !folderId,
     };
   });
@@ -614,7 +617,6 @@ export const makeLibraryPage = (
       }
       setSort(previous ?? "newest", { replace: true });
     },
-    startOver: () => search.reshuffle({ replace: true }),
     unarchive: (cardId: string) =>
       succeeded(runner.runBulk("unarchive", [cardId], { silent: true })),
   };

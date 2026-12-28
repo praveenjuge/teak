@@ -550,3 +550,9 @@ export const recordCardOpened = v1Mutation("recordCardOpened", {
   invalidates: "none",
   ordered: false,
 });
+
+/** A card was kept in Revisit, which nothing on screen reads either. */
+export const recordCardRevisited = v1Mutation("recordCardRevisited", {
+  invalidates: "none",
+  ordered: false,
+});

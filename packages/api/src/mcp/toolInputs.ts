@@ -141,6 +141,16 @@ export const cardFiltersShape = {
   ),
   createdAfter: Schema.optionalKey(described(Schema.Finite, "Unix ms")),
   createdBefore: Schema.optionalKey(described(Schema.Finite, "Unix ms")),
+  date: Schema.optionalKey(
+    filledDescribed(
+      'When cards were saved, in English words, instead of createdAfter and createdBefore: "today", "last week", "june 2024", "2024-06-05" or "june 2024 to august 2024". Send timeZone with it'
+    )
+  ),
+  timeZone: Schema.optionalKey(
+    filledDescribed(
+      "The person's IANA time zone, such as Europe/Paris, for date; UTC without it. Without a date, it also reads one at the start or end of q"
+    )
+  ),
   style: Schema.optionalKey(
     Schema.Array(Schema.Literals(VISUAL_STYLE_TAXONOMY)).check(
       Schema.isMaxLength(MAX_VISUAL_FILTERS)

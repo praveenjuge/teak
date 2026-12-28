@@ -2,7 +2,7 @@ import { cardTypes } from "@teak/shared/constants";
 import { CARD_LIST_SORTS } from "@teak/shared/search/sort";
 import { Schema } from "effect";
 import { SEARCH_MODES } from "../contract";
-import { looseStruct, strictStruct } from "../schema";
+import { isProcessing, looseStruct, strictStruct } from "../schema";
 
 const cardType = Schema.Literals(cardTypes);
 
@@ -10,6 +10,7 @@ export const VaultSetup = Schema.Struct({
   status: Schema.Literals(["running", "ready"]).annotate({
     description: "`running` while a new account's sample cards are added",
   }),
+  isProcessing: Schema.optionalKey(isProcessing),
   startedAt: Schema.NullOr(Schema.Finite).annotate({
     description: "When the setup started (Unix ms); null once it's ready",
   }),
@@ -176,6 +177,43 @@ export const LibrarySearch = strictStruct({
   ),
 });
 
+const {
+  excludePinned: _excludePinned,
+  shuffleSeed: _shuffleSeed,
+  sort: _sort,
+  archived: _archived,
+  trashed: _trashed,
+  ...revisitView
+} = LibrarySearch.fields;
+
+/** The view a Revisit deck is dealt from, and what to deal. */
+export const RevisitDeckRequest = strictStruct({
+  ...revisitView,
+  timeZone: Schema.optionalKey(
+    Schema.String.annotate({
+      description:
+        "The person's time zone, such as `Asia/Kolkata`: a new deck starts at their midnight. UTC when left out or unknown.",
+    })
+  ),
+  seen: Schema.optionalKey(
+    Schema.Array(Schema.String).annotate({
+      description:
+        "Card IDs this app has shown already, so a keep still on its way isn't dealt again",
+    })
+  ),
+  startOver: Schema.optionalKey(
+    Schema.Boolean.annotate({
+      description: "Deal the view again from the start, kept cards included",
+    })
+  ),
+});
+
+export const RecordRevisitedRequest = strictStruct({
+  kept: Schema.Boolean.annotate({
+    description: "False takes back a keep, for Undo",
+  }),
+});
+
 export const LibraryMeaningRequest = strictStruct({
   q: Schema.String.annotate({ description: "The search box" }),
   folder: Schema.optionalKey(
@@ -202,6 +240,7 @@ export const LibrarySearchOutcome = Schema.Struct({
 
 export const SimilarSummary = Schema.Struct({
   status: Schema.Literals(["ok", "pending", "unavailable"]),
+  isProcessing: Schema.optionalKey(isProcessing),
   title: Schema.optionalKey(Schema.String),
 });
 
@@ -267,6 +306,7 @@ export const LinkPasteStarted = Schema.Struct({ id: Schema.String });
 
 export const LinkPaste = Schema.Struct({
   status: Schema.Literals(["running", "done", "failed", "stopped_at_limit"]),
+  isProcessing: Schema.optionalKey(isProcessing),
   total: Schema.Finite.check(Schema.isInt()),
   processed: Schema.Finite.check(Schema.isInt()),
   created: Schema.Finite.check(Schema.isInt()),

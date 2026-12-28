@@ -552,6 +552,7 @@
     <string name="native_filters_empty_archiveMessage">Arquive um card para tirá-lo da sua biblioteca.</string>
     <string name="native_filters_empty_archiveTitle">Nada arquivado</string>
     <string name="native_filters_empty_checkSpelling">Verifique a ortografia ou tente outra pesquisa.</string>
+    <string name="native_filters_empty_didYouMean">Você quis dizer “%1$s”?</string>
     <string name="native_filters_empty_filtersMessage">Tente outros filtros.</string>
     <string name="native_filters_empty_folderMessage">Nenhum card nesta pasta ainda.</string>
     <string name="native_filters_empty_folderTitle">Pasta vazia</string>

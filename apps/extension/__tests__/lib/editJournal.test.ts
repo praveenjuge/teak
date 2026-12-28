@@ -32,9 +32,7 @@ describe("edit journal", () => {
   });
 
   test("an edit is the card's own changes, nothing else", () => {
-    expect(
-      editEvent({ addedTags: ["a"], cardId: "c1", tags: ["a", "b"] })
-    ).toEqual({
+    expect(editEvent({ cardId: "c1", tags: ["a", "b"] })).toEqual({
       event: "CardEdited",
       payload: { cardId: "c1", changes: { tags: ["a", "b"] } },
     });

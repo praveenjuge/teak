@@ -1,8 +1,14 @@
 import { Effect } from "effect";
 import { appBackedRead, contractQuery } from "../../reads/v1/appBacked";
 import { type V1Reads, v1Json } from "../../reads/v1/envelope";
+import { isJobProcessing } from "../../reads/v1/isProcessing";
 
 const notFound = (error: string) => v1Json(404, { code: "NOT_FOUND", error });
+
+const withIsProcessing = (job: unknown) => ({
+  ...(job as object),
+  isProcessing: isJobProcessing((job as { status: string }).status),
+});
 
 export const CARD_HELPER_V1_READS: V1Reads = {
   getVaultSetup: appBackedRead("card/vaultSetup:getVaultSetup", {
@@ -10,9 +16,10 @@ export const CARD_HELPER_V1_READS: V1Reads = {
       v1Json(
         200,
         setup === null
-          ? { status: "ready", startedAt: null }
+          ? { status: "ready", isProcessing: false, startedAt: null }
           : {
               status: "running",
+              isProcessing: true,
               startedAt: (setup as { startedAt: number }).startedAt,
             }
       ),
@@ -61,6 +68,7 @@ export const CARD_HELPER_V1_READS: V1Reads = {
 
   getCardSimilarSummary: appBackedRead("cards:similarAnchorSummary", {
     input: (call) => ({ cardId: call.params.cardId }),
+    output: (summary) => v1Json(200, withIsProcessing(summary)),
   }),
 
   listCardBacklinks: appBackedRead("cards:getCardBacklinks", {
@@ -80,7 +88,8 @@ export const CARD_HELPER_V1_READS: V1Reads = {
   }),
 
   getLatestImport: appBackedRead("dataImport:getLatestImport", {
-    output: (latest) => v1Json(200, { import: latest }),
+    output: (latest) =>
+      v1Json(200, { import: latest && withIsProcessing(latest) }),
   }),
 
   listImportFailures: appBackedRead("dataImport:getImportFailureSamples", {
@@ -91,6 +100,8 @@ export const CARD_HELPER_V1_READS: V1Reads = {
   getLinkPaste: appBackedRead("card/pasteLinks:getLinkPaste", {
     input: (call) => ({ jobId: call.params.pasteId }),
     output: (paste) =>
-      paste === null ? notFound("Link paste not found") : v1Json(200, paste),
+      paste === null
+        ? notFound("Link paste not found")
+        : v1Json(200, withIsProcessing(paste)),
   }),
 };

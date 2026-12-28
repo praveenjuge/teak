@@ -41,7 +41,7 @@ export const organizingOperations = {
     response: TagSummary,
   },
   requestTagSummary: {
-    summary: "Ask Teak to count the tags again",
+    summary: "Does nothing: older apps call it, and tags are always counted",
     security: "session",
   },
   getLatestTagOperation: {

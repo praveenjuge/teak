@@ -22,12 +22,7 @@ import { LIBRARY_VIEW_PATHS } from "@/lib/libraryViews";
 import { Navigate, navigationCommands } from "@/lib/navigation";
 import { locationAtom } from "@/lib/routerAtom";
 import { librarySearchHref } from "@/lib/searchUrlState";
-import {
-  firstSummary,
-  TagItems,
-  TagSummary,
-  tagOperationNews,
-} from "@/lib/tagOperations";
+import { TagItems, TagSummary, tagOperationNews } from "@/lib/tagOperations";
 import {
   TAGS_QUERY_PARAM,
   type TagSummaryItem,
@@ -48,10 +43,8 @@ const Message = UiSchema.TaggedEnum({
   ClickedClear: {},
   ClickedManage: { mode: TagManagerMode, name: Schema.String },
   ClickedMore: {},
-  ClickedRetry: {},
   ClosedDialog: {},
   Focused: {},
-  LostSummary: {},
   PickedMergeTarget: { target: Schema.String },
   PickedSort: { value: TagSort },
   Typed: { value: Schema.String },
@@ -73,12 +66,8 @@ const Model = Schema.Struct({
     })
   ),
   limit: Schema.Number,
-  /** The server never brought the first count of the tags. */
-  lost: Schema.Boolean,
   /** What was typed; null shows the URL's. */
   query: Schema.NullOr(Schema.String),
-  /** How many times Try again was pressed. */
-  retries: Schema.Number,
   sort: TagSort,
   /** Queries sent to the URL that it hasn't shown yet. */
   written: Schema.Array(Schema.String),
@@ -156,9 +145,7 @@ export const TagsScreen = Html.component({
     init: () => ({
       dialog: null,
       limit: TAG_PAGE_SIZE,
-      lost: false,
       query: null,
-      retries: 0,
       sort: "count" as const,
       written: [],
     }),
@@ -178,14 +165,11 @@ export const TagsScreen = Html.component({
           : $.model;
       },
       ClickedMore: ($) => $.evolve({ limit: $.model.limit + TAG_PAGE_SIZE }),
-      ClickedRetry: ($) =>
-        $.evolve({ lost: false, retries: $.model.retries + 1 }),
       ClosedDialog: ($) =>
         $.evolve({
           dialog: $.model.dialog && { ...$.model.dialog, open: false },
         }),
       Focused: ($) => $.model,
-      LostSummary: ($) => $.evolve({ lost: true }),
       PickedMergeTarget: ($, { target }) =>
         $.evolve({
           dialog: $.model.dialog && {
@@ -224,7 +208,6 @@ export const TagsScreen = Html.component({
       const query = model.query ?? urlQuery;
       const { filtered, matches, shown = [] } = listFrom(items, query, model);
       const remaining = (matches?.length ?? 0) - shown.length;
-      const lost = model.lost && dataOf(summary) === null;
       const count =
         items &&
         countOf(
@@ -264,10 +247,8 @@ export const TagsScreen = Html.component({
             clear: i18n.t("screens.cards")("clearSearch"),
             delete: t("delete"),
             empty: items?.length === 0,
-            failed: lost,
             list: t("list"),
-            loadFailed: t("loadFailed"),
-            loading: matches === undefined && !lost,
+            loading: matches === undefined,
             loadingLabel: t("loading"),
             merge: t("mergeInto"),
             more:
@@ -278,7 +259,6 @@ export const TagsScreen = Html.component({
             noTags: t("noTags"),
             noTagsDescription: t("noTagsDescription"),
             rename: t("rename"),
-            retry: i18n.t("common")("tryAgain"),
             rows: shown.map((item) => {
               const display = tagDisplayName(item);
               return {
@@ -298,7 +278,6 @@ export const TagsScreen = Html.component({
             Clear: () => Message.ClickedClear(),
             Manage: ({ mode, name }) => Message.ClickedManage({ mode, name }),
             More: () => Message.ClickedMore(),
-            Retry: () => Message.ClickedRetry(),
           },
         }),
         dialog &&
@@ -312,14 +291,7 @@ export const TagsScreen = Html.component({
           })
       );
     },
-    subscriptions: ({ model }) => [
-      tagOperationNews,
-      urlQueryChanges,
-      // Tries once more on its own; after Try again, only that once.
-      Subscription.make("first-summary", model.retries, (retries) =>
-        firstSummary(retries === 0 ? 2 : 1, Message.LostSummary())
-      ),
-    ],
+    subscriptions: () => [tagOperationNews, urlQueryChanges],
   })
   .pipe(Component.provide(navigationCommands));
 

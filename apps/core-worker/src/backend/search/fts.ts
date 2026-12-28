@@ -27,7 +27,7 @@ const utf8 = new TextEncoder();
 // Alphabetic property or a number. Alphabetic covers most combining marks,
 // such as Thai and Devanagari vowel signs, so a word keeps them; a virama
 // isn't Alphabetic and splits it, as there.
-const TERM_SEPARATOR = /[^\p{Alphabetic}\p{N}]+/u;
+export const TERM_SEPARATOR = /[^\p{Alphabetic}\p{N}]+/u;
 
 export const ftsQuery = (column: string, text: string): string | null => {
   const terms = text

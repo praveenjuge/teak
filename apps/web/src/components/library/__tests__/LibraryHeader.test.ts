@@ -213,26 +213,3 @@ it.live(
       expect(button("Search")).not.toBeNull();
     })
 );
-
-it.live(
-  "someone without a tag summary asks for one, again later if it fails, three times at most",
-  () =>
-    Effect.gen(function* () {
-      yield* open();
-      const { transport } = header;
-      transport.seed("getTagSummary", { summary: null });
-      transport.onCall(() => Effect.fail(new Error("Server Error")));
-      jest.useFakeTimers();
-      const asked = () =>
-        transport.calls.filter(({ path }) => path === "requestTagSummary")
-          .length;
-      yield* act(() => input().focus());
-      yield* header.settle();
-      expect(asked()).toBe(1);
-      for (const expected of [2, 3, 3]) {
-        yield* act(() => jest.advanceTimersByTime(30_000));
-        yield* header.settle();
-        expect(asked()).toBe(expected);
-      }
-    })
-);

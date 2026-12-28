@@ -11,7 +11,6 @@ import {
   OMNIBOX_RATE_LIMIT_PAUSE_MS,
   type OmniboxCard,
   type OmniboxOutcome,
-  omniboxCardTitle,
   searchOmnibox,
   searchUrl,
   stillSignedOut,
@@ -57,7 +56,7 @@ const card = (overrides: Partial<OmniboxCard> = {}): OmniboxCard => ({
   appUrl: `${APP}/?card=card_1`,
   type: "link",
   url: "https://example.com/post",
-  metadataTitle: "A post",
+  title: "A post",
   ...overrides,
 });
 
@@ -73,7 +72,7 @@ describe("suggestion text", () => {
   ])(
     "escapes %s for Chromium and leaves Firefox's plain text alone",
     (_label, xml, plain) => {
-      const item = card({ metadataTitle: plain });
+      const item = card({ title: plain });
       expect(buildSuggestions([item], "chromium", t)[0]?.description).toBe(
         `${xml} <dim>link · example.com</dim>`
       );
@@ -86,62 +85,24 @@ describe("suggestion text", () => {
   test("cuts long titles to 80 characters without splitting an emoji", () => {
     const long = `${"a".repeat(78)}🧪🧪🧪`;
     const title = buildSuggestions(
-      [card({ metadataTitle: long })],
+      [card({ title: long })],
       "firefox",
       t
     )[0]?.description.split(" — ")[0];
     expect(Array.from(title ?? "")).toHaveLength(80);
     expect(title).toBe(`${"a".repeat(78)}🧪…`);
     const cut = buildSuggestions(
-      [card({ metadataTitle: "x".repeat(300) })],
+      [card({ title: "x".repeat(300) })],
       "chromium",
       t
     )[0]?.description;
     expect(cut).toStartWith(`${"x".repeat(79)}…`);
   });
 
-  test("names a card by its title, its first words, its site, then its type", () => {
-    expect(omniboxCardTitle(card(), t)).toBe("A post");
-    expect(
-      omniboxCardTitle(
-        card({ metadataTitle: null, content: "  Line one\n\nline two\u0007" }),
-        t
-      )
-    ).toBe("Line one line two");
-    expect(
-      omniboxCardTitle(
-        card({
-          type: "text",
-          metadataTitle: "",
-          content: "",
-          url: null,
-          sourceUrl: "https://xn--bcher-kva.example/page",
-        }),
-        t
-      )
-    ).toBe("bücher.example");
-    expect(
-      omniboxCardTitle({ appUrl: `${APP}/?card=c`, type: "image" }, t)
-    ).toBe("Untitled image");
-    expect(
-      omniboxCardTitle(
-        card({
-          metadataTitle: "",
-          content: "https://www.example.com/post",
-          url: "https://www.example.com/post",
-        }),
-        t
-      )
-    ).toBe("example.com");
-  });
-
   test("a card named by its host doesn't repeat it", () => {
     expect(
-      buildSuggestions(
-        [card({ metadataTitle: null, content: "https://example.com/post" })],
-        "chromium",
-        t
-      )[0]?.description
+      buildSuggestions([card({ title: "example.com" })], "chromium", t)[0]
+        ?.description
     ).toBe("example.com <dim>link</dim>");
   });
 
@@ -153,8 +114,7 @@ describe("suggestion text", () => {
             type: "text",
             url: null,
             sourceUrl: "https://www.example.org/a",
-            metadataTitle: null,
-            content: "A quote",
+            title: "A quote",
           }),
         ],
         "chromium",
@@ -334,7 +294,7 @@ describe("searchOmnibox", () => {
     expect(url.pathname).toBe("/v1/cards");
     expect(url.searchParams.get("q")).toBe("#design");
     expect(url.searchParams.get("limit")).toBe("5");
-    expect(url.searchParams.get("include")).toBe("content");
+    expect(url.searchParams.get("include")).toBeNull();
     expect(url.searchParams.get("mode")).toBe("keyword");
   });
 

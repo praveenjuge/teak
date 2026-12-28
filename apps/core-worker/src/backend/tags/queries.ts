@@ -1,4 +1,5 @@
 import type { Doc } from "@teak/api/appApi/model";
+import { RECENT_TAG_LIMIT } from "@teak/shared/tags";
 import { Effect } from "effect";
 import type { ReadContext } from "../reads/context";
 import { readMeta } from "../vault/meta";
@@ -58,11 +59,23 @@ export const listTagSummary = Effect.fnUntraced(function* (ctx: VaultReader) {
   };
 });
 
+/** The tags someone put on cards last, newest first, as they typed them. */
+const recentTags = Effect.fnUntraced(function* (ctx: VaultReader) {
+  const { sql } = ctx.vault;
+  // Only a person's tags have a label. Beside max(), SQLite takes `label`
+  // from the row that holds the maximum.
+  const rows = yield* vaultRows<{ label: string }>(
+    sql`SELECT label, max(creation_time) AS added_at FROM card_search_tags WHERE label IS NOT NULL AND is_deleted IS NULL AND is_archived IS NULL GROUP BY tag ORDER BY added_at DESC, tag LIMIT ${RECENT_TAG_LIMIT}`
+  );
+  return rows.map(({ label }) => label);
+});
+
 export const listTags = Effect.fnUntraced(function* (ctx: VaultReader) {
   const { items, isComplete } = yield* countTags(ctx);
   return {
     items: items.map(({ name, count: n }) => ({ name, count: n })),
     isComplete,
+    recent: yield* recentTags(ctx),
   };
 });
 

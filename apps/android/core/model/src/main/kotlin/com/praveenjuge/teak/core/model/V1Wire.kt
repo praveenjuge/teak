@@ -115,6 +115,8 @@ object V1Wire {
         val listTopSites = Operation<Unit, V1Wire.ListTopSitesAnswer>("listTopSites", "GET", "/v1/cards/top-sites", Unit.serializer(), V1Wire.ListTopSitesAnswer.serializer())
         val getHiddenCards = Operation<Unit, V1Wire.GetHiddenCardsAnswer>("getHiddenCards", "GET", "/v1/cards/hidden", Unit.serializer(), V1Wire.GetHiddenCardsAnswer.serializer())
         val listLibraryCards = Operation<Unit, V1Wire.CardsPageResponse>("listLibraryCards", "GET", "/v1/cards/library", Unit.serializer(), V1Wire.CardsPageResponse.serializer())
+        val recordCardRevisited = Operation<V1Wire.RecordCardRevisitedBody, Unit>("recordCardRevisited", "POST", "/v1/cards/{cardId}/revisited", V1Wire.RecordCardRevisitedBody.serializer(), Unit.serializer())
+        val dealRevisitDeck = Operation<V1Wire.DealRevisitDeckBody, V1Wire.DealRevisitDeckAnswer>("dealRevisitDeck", "POST", "/v1/cards/revisit", V1Wire.DealRevisitDeckBody.serializer(), V1Wire.DealRevisitDeckAnswer.serializer())
         val requestLibraryMeaning = Operation<V1Wire.RequestLibraryMeaningBody, V1Wire.RequestLibraryMeaningAnswer>("requestLibraryMeaning", "POST", "/v1/cards/library/meaning", V1Wire.RequestLibraryMeaningBody.serializer(), V1Wire.RequestLibraryMeaningAnswer.serializer())
         val requestLibraryRelevance = Operation<V1Wire.RequestLibraryRelevanceBody, V1Wire.RequestLibraryRelevanceAnswer>("requestLibraryRelevance", "POST", "/v1/cards/library/relevance", V1Wire.RequestLibraryRelevanceBody.serializer(), V1Wire.RequestLibraryRelevanceAnswer.serializer())
         val listCardLinkSuggestions = Operation<Unit, V1Wire.ListCardLinkSuggestionsAnswer>("listCardLinkSuggestions", "GET", "/v1/cards/link-suggestions", Unit.serializer(), V1Wire.ListCardLinkSuggestionsAnswer.serializer())
@@ -222,6 +224,8 @@ object V1Wire {
             listTopSites,
             getHiddenCards,
             listLibraryCards,
+            recordCardRevisited,
+            dealRevisitDeck,
             requestLibraryMeaning,
             requestLibraryRelevance,
             listCardLinkSuggestions,
@@ -510,6 +514,12 @@ object V1Wire {
 
         fun listLibraryCards(query: V1Wire.ListLibraryCardsQuery = V1Wire.ListLibraryCardsQuery()): Request<Unit, V1Wire.CardsPageResponse> =
             Request(Operations.listLibraryCards, emptyMap(), query.items, null)
+
+        fun recordCardRevisited(cardId: String, body: V1Wire.RecordCardRevisitedBody): Request<V1Wire.RecordCardRevisitedBody, Unit> =
+            Request(Operations.recordCardRevisited, mapOf("cardId" to cardId), emptyList(), body)
+
+        fun dealRevisitDeck(body: V1Wire.DealRevisitDeckBody): Request<V1Wire.DealRevisitDeckBody, V1Wire.DealRevisitDeckAnswer> =
+            Request(Operations.dealRevisitDeck, emptyMap(), emptyList(), body)
 
         fun requestLibraryMeaning(body: V1Wire.RequestLibraryMeaningBody): Request<V1Wire.RequestLibraryMeaningBody, V1Wire.RequestLibraryMeaningAnswer> =
             Request(Operations.requestLibraryMeaning, emptyMap(), emptyList(), body)
@@ -971,6 +981,10 @@ object V1Wire {
         val isArchived: Boolean,
         val isFavorited: Boolean,
         /**
+         * True while Teak is still working on this, so reading it again can bring something new.
+         */
+        val isProcessing: Boolean? = null,
+        /**
          * True while the card is pinned to the top of the library, at most 12 cards. Archiving or trashing a card unpins it.
          */
         val isPinned: Boolean? = null,
@@ -1178,6 +1192,10 @@ object V1Wire {
          */
         val isPinned: Boolean? = null,
         /**
+         * True while Teak is still working on this, so reading it again can bring something new.
+         */
+        val isProcessing: Boolean? = null,
+        /**
          * True when one of the card's tags is `secret` or `hidden` (any case). Hidden cards are left out of every list and search unless the search names one of those tags, as `q=#secret`, `q=tag:hidden` or `tag=secret`. Getting the card by id, `/v1/cards/changes` and exports still include it. Read-only: change the tags to change it.
          */
         val isHidden: Boolean? = null,
@@ -1282,7 +1300,7 @@ object V1Wire {
          */
         val contentIsExcerpt: Boolean? = null,
         /**
-         * True on a search's card that matched by meaning only, not by its words. Only the Teak apps' library list (`GET /v1/cards/library`) sets it.
+         * True on a search's card that matched by meaning only, not by its words. Left out on every other card.
          */
         val matchedByMeaning: Boolean? = null,
         /**
@@ -1391,6 +1409,11 @@ object V1Wire {
          * With `q` and `sort=relevance`: whether the search's top results are ordered by how well they match. `false` when scoring was slow, failed, rate-limited, or AI is turned off for the account; the results then keep the search order.
          */
         val relevanceRanked: Boolean? = null,
+        val understood: V1Wire.SearchUnderstood? = null,
+        /**
+         * On a search's first page, when no card holds all its words: the same search with misspelled words corrected from the person's own library. Only a search that finds cards is suggested.
+         */
+        val didYouMean: String? = null,
     )
 
     @Serializable
@@ -1660,6 +1683,73 @@ object V1Wire {
     )
 
     @Serializable
+    data class DealRevisitDeckAnswer(
+        val items: List<V1Wire.CardListItem>,
+        /**
+         * Whether the view has cards left to deal after these
+         */
+        val hasMore: Boolean,
+    )
+
+    @Serializable
+    data class DealRevisitDeckBody(
+        /**
+         * The search box: words, `#tags`, qualifiers like `is:pinned`, and the commands Teak's search box understands
+         */
+        val q: String? = null,
+        /**
+         * Card types to match; any of them
+         */
+        val type: List<V1Wire.CardType>? = null,
+        /**
+         * Only favorites when true
+         */
+        val favorited: Boolean? = null,
+        /**
+         * Visual styles; any of them
+         */
+        val style: List<String>? = null,
+        /**
+         * Color hues; any of them
+         */
+        val hue: List<String>? = null,
+        /**
+         * Colors by hex; any of them
+         */
+        val hex: List<String>? = null,
+        val savedFrom: Double? = null,
+        val savedTo: Double? = null,
+        /**
+         * A folder ID: only its cards
+         */
+        val folder: String? = null,
+        /**
+         * With a smart `folder`: the folder's search as the grid has it, combined with `q`
+         */
+        val folderQuery: String? = null,
+        /**
+         * Only cards with this tag
+         */
+        val tag: String? = null,
+        /**
+         * How `q` finds cards, as on `listCards`
+         */
+        val mode: V1Wire.SearchMode? = null,
+        /**
+         * The person's time zone, such as `Asia/Kolkata`: a new deck starts at their midnight. UTC when left out or unknown.
+         */
+        val timeZone: String? = null,
+        /**
+         * Card IDs this app has shown already, so a keep still on its way isn't dealt again
+         */
+        val seen: List<String>? = null,
+        /**
+         * Deal the view again from the start, kept cards included
+         */
+        val startOver: Boolean? = null,
+    )
+
+    @Serializable
     data class DeleteCardQuery(
         /**
          * Permanently remove a card that is already in Trash, and its files, when true; otherwise move the card to Trash.
@@ -1756,6 +1846,10 @@ object V1Wire {
     data class ExportJob(
         val id: String,
         val status: V1Wire.ExportJob.Status,
+        /**
+         * True while Teak is still working on this, so reading it again can bring something new.
+         */
+        val isProcessing: Boolean? = null,
         val stage: V1Wire.ExportJob.Stage? = null,
         val processedCount: Double? = null,
         val cardCount: Double? = null,
@@ -1952,6 +2046,10 @@ object V1Wire {
         val id: String,
         val folderId: String,
         val status: V1Wire.FolderRuleRun.Status,
+        /**
+         * True while Teak is still working on this, so reading it again can bring something new.
+         */
+        val isProcessing: Boolean? = null,
         val filedCount: Double,
         val taggedCount: Double,
         val changedCount: Double,
@@ -2108,6 +2206,10 @@ object V1Wire {
     @Serializable
     data class GetCardSimilarSummaryAnswer(
         val status: V1Wire.SimilarityStatus,
+        /**
+         * True while Teak is still working on this, so reading it again can bring something new.
+         */
+        val isProcessing: Boolean? = null,
         val title: String? = null,
     )
 
@@ -2198,6 +2300,10 @@ object V1Wire {
             val id: String,
             val mode: V1Wire.ImportMode,
             val status: V1Wire.GetLatestImportAnswer.Import.Status,
+            /**
+             * True while Teak is still working on this, so reading it again can bring something new.
+             */
+            val isProcessing: Boolean? = null,
             val phase: String,
             val fileName: String,
             val fileSize: Double,
@@ -2245,6 +2351,10 @@ object V1Wire {
     @Serializable
     data class GetLinkPasteAnswer(
         val status: V1Wire.GetLinkPasteAnswer.Status,
+        /**
+         * True while Teak is still working on this, so reading it again can bring something new.
+         */
+        val isProcessing: Boolean? = null,
         val total: Long,
         val processed: Long,
         val created: Long,
@@ -2363,6 +2473,10 @@ object V1Wire {
          * `running` while a new account's sample cards are added
          */
         val status: V1Wire.GetVaultSetupAnswer.Status,
+        /**
+         * True while Teak is still working on this, so reading it again can bring something new.
+         */
+        val isProcessing: Boolean? = null,
         /**
          * When the setup started (Unix ms); null once it's ready
          */
@@ -2853,6 +2967,14 @@ object V1Wire {
         val createdAfter: Double? = null,
         val createdBefore: Double? = null,
         /**
+         * When cards were saved, in English words: `today`, `yesterday`, `last week`, `monday`, `this month`, `june 2024`, `2024`, `2024-06-05`, or two of them with `to` between. Read by the calendar of `timeZone`; weeks start on Sunday. `createdAfter` or `createdBefore` sent too replaces its start or end. Words Teak can't read return `400 INVALID_INPUT`.
+         */
+        val date: String? = null,
+        /**
+         * The caller's IANA time zone, such as `Europe/Paris`, for the words in `date`; UTC without it. Sent without a date, it also lets `q` hold one at its start or end: `figma last week` finds `figma` among cards saved last week. The answer's `understood` says what was read as a date.
+         */
+        val timeZone: String? = null,
+        /**
          * Comma-separated values: content, metadata, processing
          */
         val include: String? = null,
@@ -2879,6 +3001,8 @@ object V1Wire {
                 hex?.forEach { add("hex" to it) }
                 createdAfter?.let { add("createdAfter" to V1Wire.queryNumber(it)) }
                 createdBefore?.let { add("createdBefore" to V1Wire.queryNumber(it)) }
+                date?.let { add("date" to it) }
+                timeZone?.let { add("timeZone" to it) }
                 include?.let { add("include" to it) }
             }
 
@@ -3245,6 +3369,14 @@ object V1Wire {
     }
 
     @Serializable
+    data class RecordCardRevisitedBody(
+        /**
+         * False takes back a keep, for Undo
+         */
+        val kept: Boolean,
+    )
+
+    @Serializable
     data class RecordImportPartBody(
         val partNumber: Long,
         val etag: String,
@@ -3472,6 +3604,54 @@ object V1Wire {
         }
     }
 
+    /**
+     * With `q` or `date`: how Teak read the search, ready to show as filters.
+     */
+    @Serializable
+    data class SearchUnderstood(
+        /**
+         * The words left to search for
+         */
+        val words: List<String>,
+        /**
+         * The quoted phrases, without their quotes
+         */
+        val phrases: List<String>,
+        val filters: List<V1Wire.SearchUnderstood.Filter>,
+        val date: V1Wire.SearchUnderstood.Date? = null,
+    ) {
+        @Serializable
+        data class Date(
+            /**
+             * The words it was read from, such as `last week`
+             */
+            val words: String,
+            /**
+             * The date in English, such as `Last Week` or `Jun 2024`
+             */
+            val label: String,
+            val start: Double,
+            val end: Double,
+        )
+
+        @Serializable
+        data class Filter(
+            /**
+             * What it filters by: a qualifier (`tag`, `type`, `is`, `site`, `folder`, `price`, `text`, `like`, `mood`), `words` for words left out, or `any` for a group such as `a OR b`. More may be added.
+             */
+            val key: String,
+            val value: String,
+            /**
+             * The filter as `q` writes it, such as `-tag:old`
+             */
+            val query: String,
+            /**
+             * The filter leaves these cards out
+             */
+            val excluded: Boolean? = null,
+        )
+    }
+
     @Serializable
     data class SetCardFoldersAnswer(
         val folderIds: List<String>,
@@ -3561,6 +3741,10 @@ object V1Wire {
          */
         val to: String? = null,
         val status: V1Wire.TagOperationStatus,
+        /**
+         * True while Teak is still working on this, so reading it again can bring something new.
+         */
+        val isProcessing: Boolean? = null,
         val total: Double,
         val processed: Double,
         val changed: Double,
@@ -3600,6 +3784,10 @@ object V1Wire {
          */
         val to: String? = null,
         val status: V1Wire.TagOperationStatus,
+        /**
+         * True while Teak is still working on this, so reading it again can bring something new.
+         */
+        val isProcessing: Boolean? = null,
         val total: Double,
         val processed: Double,
         val changed: Double,
@@ -3646,6 +3834,10 @@ object V1Wire {
          * Lowercase tag names on cards outside Trash and Archive, including tags Teak added, with the number of cards that have each. Any name works as the `tag` filter on GET /v1/cards.
          */
         val items: List<V1Wire.TagSummary>,
+        /**
+         * The tags you put on cards last, newest first and as you typed them, at most 20. Tags Teak added are left out until you keep them.
+         */
+        val recent: List<String>? = null,
     )
 
     @Serializable
@@ -3791,6 +3983,10 @@ object V1Wire {
          */
         val isArchived: Boolean,
         val isFavorited: Boolean,
+        /**
+         * True while Teak is still working on this, so reading it again can bring something new.
+         */
+        val isProcessing: Boolean? = null,
         /**
          * True while the card is pinned to the top of the library, at most 12 cards. Archiving or trashing a card unpins it.
          */

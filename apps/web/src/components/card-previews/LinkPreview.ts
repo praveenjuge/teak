@@ -251,23 +251,19 @@ export const LinkPreview = Html.component({
   update: ($, message) => {
     const { failedImages, media } = $.model;
     const { cardId, images } = $.props;
-    const giveUp = () => {
-      const failed = media.given
-        ? [...failedImages, media.given]
-        : failedImages;
-      return $.evolve({
-        failedImages: failed,
-        media: nextImage(images, failed),
-      });
-    };
+    const failed = media.given ? [...failedImages, media.given] : failedImages;
+    const next = nextImage(images, failed);
+    const giveUp = () => $.evolve({ failedImages: failed, media: next });
     switch (message._tag) {
       case "Drag":
         return $.evolve({ dragging: message.active });
       case "File":
         return $.evolve({ dragging: false }).emit(message);
       case "ImagesChanged": {
-        const next = nextImage(images, failedImages);
-        return next.given === media.given ? $.model : $.evolve({ media: next });
+        const current = nextImage(images, failedImages);
+        return current.given === media.given
+          ? $.model
+          : $.evolve({ media: current });
       }
       case "Failed":
         if (message.src !== media.src) {
@@ -275,12 +271,16 @@ export const LinkPreview = Html.component({
         }
         return refreshable(media, cardId)
           ? $.evolve({ media: { ...media, retried: true } }).run(
-              RefreshMedia.make({ cardId, url: message.src })
+              RefreshMedia.make({
+                cardId,
+                hasFallback: next.src !== null,
+                url: message.src,
+              })
             )
           : giveUp();
       case "Refreshed": {
-        const next = refreshed(media, message);
-        return next.failed ? giveUp() : $.evolve({ media: next });
+        const fresh = refreshed(media, message);
+        return fresh.failed ? giveUp() : $.evolve({ media: fresh });
       }
       default:
         return $.emit(message);

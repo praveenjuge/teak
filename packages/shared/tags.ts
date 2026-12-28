@@ -2,6 +2,9 @@ export const MAX_TAG_NAME_LENGTH = 64;
 
 export const TAG_OPERATION_COUNT_LIMIT = 10_000;
 
+/** How many of the tags someone added last `GET /v1/tags` lists. */
+export const RECENT_TAG_LIMIT = 20;
+
 export const TAG_OPERATION_STALL_MS = 2 * 60_000;
 
 export type TagOperationKind = "rename" | "merge" | "delete";

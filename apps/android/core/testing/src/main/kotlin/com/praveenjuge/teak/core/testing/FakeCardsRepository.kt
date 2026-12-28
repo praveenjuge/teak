@@ -91,6 +91,23 @@ class FakeCardsRepository : CardsRepository {
         opened += id
     }
 
+    data class RevisitDeal(val query: CardQuery, val seen: List<String>, val startOver: Boolean)
+
+    val revisitDeals = mutableListOf<RevisitDeal>()
+    val revisited = mutableListOf<Pair<String, Boolean>>()
+    var revisitHasMore = false
+    var revisitError: Exception? = null
+
+    override suspend fun revisitDeck(query: CardQuery, seen: List<String>, startOver: Boolean): CardSummaryPage {
+        revisitDeals += RevisitDeal(query, seen, startOver)
+        revisitError?.let { throw it }
+        return CardSummaryPage(summaries.value.filterNot { it.archived }, isDone = !revisitHasMore)
+    }
+
+    override suspend fun recordRevisited(id: String, kept: Boolean) {
+        revisited += id to kept
+    }
+
     override suspend fun moveToTrash(id: String) = write("trash:$id", id) { it.copy(isDeleted = true) }
 
     override suspend fun restore(id: String) = write("restore:$id", id) { it.copy(isDeleted = null) }

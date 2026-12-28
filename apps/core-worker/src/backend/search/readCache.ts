@@ -7,6 +7,7 @@ import { Reactivity } from "effect/reactivity";
 //   keeps each ordering's card IDs, keyed by the read's filters, and a later
 //   page only loads its own cards.
 // - The grid's first page, the answer most app opens and refreshes ask for.
+// - The library's words, which "did you mean" picks from (`spelling.ts`).
 // Every write the vault reports (`VaultDb.changed`) invalidates the
 // `library` key in an Effect `Reactivity`, which drops them all, except
 // writes to tables no list depends on.
@@ -45,6 +46,10 @@ export interface VaultReadCache {
     key: string,
     compute: Effect.Effect<readonly string[], E>
   ) => Effect.Effect<readonly string[], E>;
+  /** The library's words, from the cache or by running `compute`. */
+  readonly vocabulary: <A, E>(
+    compute: Effect.Effect<A, E>
+  ) => Effect.Effect<A, E>;
   /** Reports a vault write to `table`. */
   readonly written: (table: string) => void;
 }
@@ -82,6 +87,7 @@ export const makeVaultReadCache = (): VaultReadCache =>
       return {
         firstPage: (key, compute) => cached(`page:${key}`, compute),
         orderedIds: (key, compute) => cached(`order:${key}`, compute),
+        vocabulary: (compute) => cached("vocabulary", compute),
         written: (table) => {
           if (!UNLISTED_TABLES.has(table)) {
             reactivity.invalidateUnsafe([LIBRARY_KEY]);

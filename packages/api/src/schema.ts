@@ -66,3 +66,9 @@ export const lowercased = <S extends Schema.Codec<string, string>>(schema: S) =>
   schema.pipe(
     Schema.decodeTo(Schema.String, SchemaTransformation.toLowerCase())
   );
+
+/** One field that says whether to read a card or job again. */
+export const isProcessing = Schema.Boolean.annotate({
+  description:
+    "True while Teak is still working on this, so reading it again can bring something new.",
+});

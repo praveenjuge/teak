@@ -66,18 +66,11 @@ class FakeTagsRepository : TagsRepository {
     val summaryState = MutableStateFlow<TagSummary?>(null)
     val operations = MutableStateFlow<Map<String, TagOperation>>(emptyMap())
     val started = mutableListOf<Triple<TagOperationKind, String, String?>>()
-    var summaryRequests = 0
     var startError: Exception? = null
     var summaryError: Exception? = null
-    var requestSummaryError: Exception? = null
     var startGate: CompletableDeferred<Unit>? = null
 
     override val summary: Flow<Result<TagSummary?>> = summaryState.map { summary -> summaryError?.let { Result.failure(it) } ?: Result.success(summary) }
-
-    override suspend fun requestSummary() {
-        summaryRequests += 1
-        requestSummaryError?.let { throw it }
-    }
 
     override suspend fun start(kind: TagOperationKind, from: String, to: String?): TagOperation {
         startGate?.await()

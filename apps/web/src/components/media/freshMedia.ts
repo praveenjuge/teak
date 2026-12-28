@@ -1,6 +1,7 @@
 import { Effect, Schema } from "effect";
 import * as Command from "effect/ui/Command";
-import { appCall } from "@/lib/appApi";
+import { appCall, type V1Failure } from "@/lib/appApi";
+import { onlineRetry } from "@/lib/onlineRetry";
 import {
   appendMediaRetryParam,
   canRetryMedia,
@@ -35,10 +36,26 @@ export const Refreshed = Schema.TaggedStruct("Refreshed", {
   url: Schema.NullOr(Schema.String),
 });
 
+/** The request got no answer: the connection dropped, not the media. */
+const unanswered = (error: V1Failure) =>
+  error._tag === "V1Failed" && error.status === undefined;
+
+/**
+ * Asks for a fresh URL in place of `url`. A tab that wakes finds its URLs
+ * expired just as the connection comes back, so a request that gets no
+ * answer is asked again until it does (or the component is gone), unless
+ * `hasFallback` says there is another picture to show instead.
+ */
 export const RefreshMedia = Command.make(
   "RefreshMedia",
-  { args: { cardId: Schema.String, url: Schema.String } },
-  ({ cardId, url }) => {
+  {
+    args: {
+      cardId: Schema.String,
+      hasFallback: Schema.optional(Schema.Boolean),
+      url: Schema.String,
+    },
+  },
+  ({ cardId, hasFallback, url }) => {
     const rendition = getMediaRenditionFromUrl(url);
     return appCall("refreshCardMediaUrl", {
       params: { cardId },
@@ -47,6 +64,12 @@ export const RefreshMedia = Command.make(
       Effect.map((fresh) =>
         fresh.url ? appendMediaRetryParam(fresh.url) : null
       ),
+      // Settled before the retry, whose wait comes before its `while`.
+      Effect.catchIf(
+        (error) => hasFallback === true || !unanswered(error),
+        () => Effect.succeed(null)
+      ),
+      Effect.retry(onlineRetry),
       Effect.orElseSucceed(() => null),
       Effect.map((fresh) => Refreshed.make({ failedUrl: url, url: fresh }))
     );

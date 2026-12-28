@@ -133,7 +133,7 @@ List and search tools take the [`GET /v1/cards`](/docs/api#search-and-favorites)
 **Read cards**
 
 - `teak_v1_list_cards`: `CardFilters` → `{ items: Card[], pageInfo: { hasMore, nextCursor } }`.
-- `teak_v1_search_cards`: `CardFilters` → `{ items: Card[], total, pageInfo, searchMode }`; `total` counts this page.
+- `teak_v1_search_cards`: `CardFilters` → `{ items: Card[], total, pageInfo, searchMode, understood, didYouMean? }`; `total` counts this page. `date` takes words such as `last week`, read in `timeZone`.
 - `teak_v1_find_similar_cards`: `{ cardId, limit?, cursor?, type?, sort?, shuffleSeed?, include? }` → `{ items, total, pageInfo, similarity }`, the cards closest in meaning ([`similarTo`](/docs/api#search-and-favorites)).
 - `teak_v1_list_favorite_cards` and `teak_v1_list_pinned_cards`: `CardFilters`, limited to favorites or to [pinned cards](/docs/api#pinned-cards) (first to last, at most 12) → `{ items, total, pageInfo }`.
 - `teak_v1_get_card`: `{ cardId }` → the full card, including `processingStatus` and its [links](/docs/api#links-between-cards).

@@ -76,7 +76,10 @@ export const loadSaveDetails = (
         Effect.catchIf(
           (error) => !isSignedOut(error),
           () =>
-            Effect.succeed({ items: [] as { count: number; name: string }[] })
+            Effect.succeed({
+              items: [] as { count: number; name: string }[],
+              recent: [] as string[],
+            })
         )
       ),
       alreadySaved ? client.cards.get(cardId) : Effect.succeed(null),
@@ -92,9 +95,10 @@ export const loadSaveDetails = (
         ? {
             status: "ok",
             libraryTags,
+            recentTags: tags.recent,
             card: { notes: card.notes ?? "", tags: card.tags },
           }
-        : { status: "ok", libraryTags };
+        : { status: "ok", libraryTags, recentTags: tags.recent };
     }),
     Effect.catchCause((cause) =>
       Effect.succeed(

@@ -1,3 +1,4 @@
+import { REVISIT_DECK_SIZE } from "@teak/shared/revisit";
 import { Effect, Equal, Predicate, Schema } from "effect";
 import * as Command from "effect/ui/Command";
 import * as Html from "effect/ui/html/Html";
@@ -7,7 +8,13 @@ import * as UiSchema from "effect/ui/UiSchema";
 import { kbdClass } from "@/components/ui/partStyles";
 import { keyName } from "@/lib/appCommands";
 import { dataOf, skipToken } from "@/lib/appStore/store";
-import { detached, StoreService, shareQueries } from "@/lib/appStore/ui";
+import {
+  detached,
+  StoreService,
+  shareQueries,
+  writer,
+} from "@/lib/appStore/ui";
+import { recordCardRevisited } from "@/lib/cardMutations";
 import { makeCardRunner } from "@/lib/cardRunner";
 import type { CardsSearchQueryArgs } from "@/lib/cardsSearchState";
 import { currentTranslations, I18n, type Translations } from "@/lib/i18n";
@@ -29,12 +36,7 @@ import {
 } from "./deckMounts";
 import { REVISIT_DECK_ATTRIBUTE } from "./focusRevisitDeck";
 import { DeckActions, DeckHeader, DeckNotice } from "./RevisitControls";
-import {
-  dealRevisitCards,
-  loadRevisitPage,
-  REVISIT_DECK_SIZE,
-  type RevisitCard,
-} from "./revisitDeal";
+import { dealRevisitCards, type RevisitCard } from "./revisitDeal";
 
 const UNDO_KEY = keyName(REVISIT_KEYS.undo);
 
@@ -70,6 +72,8 @@ const Model = Schema.Struct({
   round: Schema.Number,
   /** Every card dealt from this view, so no round repeats one. */
   seen: Schema.Array(Schema.String),
+  /** This deal starts the view over, and so does its retry. */
+  startOver: Schema.Boolean,
   status: Schema.Literals(["error", "loading", "ready"]),
   /** Undo brought the card on top back, so it enters from where it left. */
   undone: Schema.Boolean,
@@ -102,7 +106,6 @@ type H = Html.H<typeof Message.Type>;
 const DeckEvent = UiSchema.TaggedEnum({
   Exit: {},
   OpenCard: { cardId: Schema.String },
-  StartOver: {},
 });
 
 /** The view the cards come from. */
@@ -117,10 +120,11 @@ const Deal = Command.make(
       query: DeckQuery,
       round: Schema.Number,
       seen: Schema.Array(Schema.String),
+      startOver: Schema.Boolean,
     },
   },
-  ({ query, round, seen }) =>
-    dealRevisitCards(loadRevisitPage(query), new Set(seen)).pipe(
+  ({ query, round, seen, startOver }) =>
+    dealRevisitCards(query, { seen, startOver }).pipe(
       Effect.match({
         onFailure: () => Message.FailedDeal({ round }),
         onSuccess: ({ cards, exhausted }) =>
@@ -128,6 +132,20 @@ const Deal = Command.make(
       })
     )
 );
+
+/** Tells Teak the card was kept, so no device deals it again today. */
+export class TellKept extends Command.Service<TellKept>()("revisit/TellKept", {
+  args: { cardId: Schema.String },
+}) {
+  static readonly layer = this.toLayer(
+    Effect.map(
+      writer(recordCardRevisited),
+      (record) =>
+        ({ cardId }) =>
+          Effect.ignore(record({ body: { kept: true }, params: { cardId } }))
+    )
+  );
+}
 
 /** Archives a card, or brings it back. */
 export class ChangeArchived extends Command.Service<ChangeArchived>()(
@@ -216,10 +234,14 @@ const decided = (
 const dealAgain = (
   query: CardsSearchQueryArgs | null,
   round: number,
-  seen: readonly string[]
+  seen: readonly string[],
+  startOver = false
 ) => ({
-  model: { ...undealt, round: round + 1, seen },
-  runs: query === null ? [] : [Deal.make({ query, round: round + 1, seen })],
+  model: { ...undealt, round: round + 1, seen, startOver },
+  runs:
+    query === null
+      ? []
+      : [Deal.make({ query, round: round + 1, seen, startOver })],
 });
 
 /** Brings back the last card archived, if one was. */
@@ -444,10 +466,10 @@ export const RevisitDeck = Html.component({
 }).make({
   init: ($) => {
     const { query } = $.props;
-    const model = $.set({ ...undealt, round: 0, seen: [] });
+    const model = $.set({ ...undealt, round: 0, seen: [], startOver: false });
     return query === null
       ? model
-      : model.run(Deal.make({ query, round: 0, seen: [] }));
+      : model.run(Deal.make({ query, round: 0, seen: [], startOver: false }));
   },
   onPropsChange: ({ query }, previous) =>
     Equal.equals(query, previous.query) ? undefined : Message.ViewChanged(),
@@ -477,7 +499,7 @@ export const RevisitDeck = Html.component({
       if (action === "keep") {
         return $.evolve(
           decided(model, current(card, dataOf($.reads.live)), "keep")
-        );
+        ).run(TellKept.make({ cardId: card.id }));
       }
       return $.evolve({
         pending: { archived: true, cardId: card.id, thenUndo: false },
@@ -533,15 +555,17 @@ export const RevisitDeck = Html.component({
     RequestedExit: ($) => $.emit(DeckEvent.Exit()),
     RequestedMore: ($) => {
       const { exhausted, round, seen } = $.model;
-      if (exhausted) {
-        return $.emit(DeckEvent.StartOver());
-      }
-      const next = dealAgain($.props.query, round, seen);
+      const next = dealAgain(
+        $.props.query,
+        round,
+        exhausted ? [] : seen,
+        exhausted
+      );
       return $.evolve(next.model).run(...next.runs);
     },
     RequestedRetry: ($) => {
-      const { round, seen } = $.model;
-      const next = dealAgain($.props.query, round, seen);
+      const { round, seen, startOver } = $.model;
+      const next = dealAgain($.props.query, round, seen, startOver);
       return $.evolve(next.model).run(...next.runs);
     },
     ViewChanged: ($) => {

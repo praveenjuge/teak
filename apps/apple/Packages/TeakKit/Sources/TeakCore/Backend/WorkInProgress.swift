@@ -1,11 +1,7 @@
 import Foundation
 
+/// Whether an answer holds a card or job Teak is still working on: the server says so with `isProcessing`.
 enum WorkInProgress {
-    static let runningStatuses: Set<String> = [
-        "importing", "in_progress", "parsing", "pending", "queued", "running", "undoing", "uploading",
-    ]
-    private static let runningStages: Set<String> = ["pending", "in_progress"]
-
     static func holds(_ data: Data) -> Bool {
         guard let value = try? JSONSerialization.jsonObject(with: data, options: [.fragmentsAllowed]) else {
             return false
@@ -19,15 +15,8 @@ enum WorkInProgress {
             return list.contains { holds($0, depth: depth + 1) }
         }
         guard let record = value as? [String: Any] else { return false }
-        if let stages = record["processingStatus"] {
-            guard let stages = stages as? [String: Any] else { return false }
-            return stages.values.contains { stage in
-                ((stage as? [String: Any])?["status"] as? String).map(runningStages.contains) ?? false
-            }
-        }
-        if record["isRefreshing"] as? Bool == true { return true }
-        if let status = record["status"] as? String, runningStatuses.contains(status) { return true }
-        return ["items", "job", "summary"].contains { key in
+        if record["isProcessing"] as? Bool == true { return true }
+        return ["items", "job"].contains { key in
             record[key].map { holds($0, depth: depth + 1) } ?? false
         }
     }

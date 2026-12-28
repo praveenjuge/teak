@@ -770,7 +770,8 @@
         "noMatches": "一致するカードはありません",
         "noResults": "「{query}」の検索結果はありません",
         "noCardsFrom": "その期間のカードはありません。",
-        "checkSpelling": "スペルを確認するか、別のキーワードで検索してください。"
+        "checkSpelling": "スペルを確認するか、別のキーワードで検索してください。",
+        "didYouMean": "もしかして「{suggestion}」ですか？"
       }
     },
     "search": {

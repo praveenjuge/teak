@@ -10,7 +10,6 @@ import type { makeSearch, readSearch } from "@/lib/cardsSearch";
 import type { ClientCard } from "@/lib/cardTypes";
 import type { Translations } from "@/lib/i18n";
 import { keywordChipsFilter, searchHasFilters } from "@/lib/noResults";
-import { relatedOnlyCardIds } from "@/lib/relatedResults";
 import { timeFilterLabel } from "@/lib/timeFilterLabel";
 
 export type ShownSearch = ReturnType<typeof readSearch>;
@@ -23,6 +22,10 @@ export interface SearchResults {
 }
 
 const NONE_RELATED: ReadonlySet<string> = new Set();
+
+/** The server marks the cards that don't hold a search's words. */
+const relatedIds = (cards: readonly ClientCard[]): ReadonlySet<string> =>
+  new Set(cards.flatMap((card) => (card.matchedByMeaning ? [card.id] : [])));
 
 /**
  * The loaded cards a search shows. They narrow as someone types, before the
@@ -81,7 +84,7 @@ export const searchResults = (
   const matched = filterLocalCards([...cards], options);
   return {
     cards: matched,
-    related: current ? relatedOnlyCardIds(matched, options) : NONE_RELATED,
+    related: current ? relatedIds(matched) : NONE_RELATED,
   };
 };
 

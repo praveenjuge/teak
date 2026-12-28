@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@teak/effect-test";
-import { Effect } from "effect";
+import { Deferred, Effect, Fiber } from "effect";
 import { SCRAPE_ELEMENTS } from "../../linkPreview/selectors";
 import type { FilesOp } from "../../ops";
 import { buildSelectorResultsFromHtml } from "../../protocol";
@@ -15,7 +15,7 @@ import {
   testEnv,
   textMetadataAnswer,
 } from "../../test/cardProcessingKit";
-import { failureText } from "../../test/effects";
+import { failureText, until } from "../../test/effects";
 import { createFakeStep } from "../../test/fakeStep";
 import { TEST_VAULT } from "../../test/fakeVault";
 import { opError } from "../../test/opsHarness";
@@ -92,6 +92,7 @@ const setup = (
     articleOnly?: boolean;
     handlers?: Parameters<typeof createCardVault>[1];
     metadataOnly?: boolean;
+    posthog?: boolean;
     refresh?: boolean;
     rev?: number;
     step?: Parameters<typeof createFakeStep>[0];
@@ -105,6 +106,7 @@ const setup = (
       ? { BUCKET: options.bucket as unknown as R2Bucket }
       : {}),
     ...(options.aiPaused ? { AI_PAUSED: "true" } : {}),
+    ...(options.posthog ? { POSTHOG_PROJECT_TOKEN: "phc_test" } : {}),
   });
   const run = () =>
     runStep(
@@ -189,6 +191,50 @@ describe("card processing", () => {
           mode: "completed",
         });
         expect(reported(backend)).toEqual(["complete"]);
+      })
+  );
+
+  it.live(
+    "a run that PostHog is slow to answer finishes the card, then waits for its events",
+    () =>
+      Effect.gen(function* () {
+        const originalFetch = globalThis.fetch;
+        const answered = yield* Deferred.make<Response>();
+        const sent: string[] = [];
+        yield* Effect.addFinalizer(() =>
+          Effect.sync(() => {
+            globalThis.fetch = originalFetch;
+          })
+        );
+        globalThis.fetch = ((_url: string, init: RequestInit) => {
+          const { batch } = JSON.parse(String(init.body)) as {
+            batch: { event: string }[];
+          };
+          sent.push(...batch.map(({ event }) => event));
+          return Effect.runPromise(
+            Effect.map(Deferred.await(answered), (answer) => answer.clone())
+          );
+        }) as unknown as typeof fetch;
+        const card = makeCard({ content: "Notes about typography" });
+        const { backend, run } = setup(
+          card,
+          { "generate-text-metadata": textMetadataAnswer(["type"]) },
+          { posthog: true }
+        );
+
+        const running = yield* Effect.forkChild(Effect.promise(() => run()));
+        yield* until(() => reported(backend).length > 0 && sent.length === 3);
+        expect(card.aiTags).toEqual(["type"]);
+        expect(reported(backend)).toEqual(["complete"]);
+        expect(sent).toEqual([
+          "$ai_generation",
+          "$ai_generation",
+          "card_processing_completed",
+        ]);
+        expect(running.pollUnsafe()).toBeUndefined();
+
+        yield* Deferred.succeed(answered, new Response("{}"));
+        expect(yield* Fiber.join(running)).toMatchObject({ mode: "completed" });
       })
   );
 

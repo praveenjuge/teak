@@ -245,6 +245,7 @@
       "trash": "휴지통이 비어 있습니다.",
       "cards": "카드가 없습니다."
     },
+    "didYouMean": "이것을 찾으셨나요? {suggestion}",
     "stoppedAt": "{count, plural, other {카드 #개}}에서 멈췄습니다. 목록은 더 있습니다.",
     "similar": {
       "pending": "이 카드를 아직 분석하는 중입니다. 잠시 후 다시 시도하세요.",
@@ -317,8 +318,10 @@
       "invalid": "팔레트 색은 #FF5500 같은 16진 코드여야 합니다"
     },
     "date": {
-      "invalid": "날짜는 \"today\", \"last week\", \"march 2026\", \"2026-01-01 to 2026-02-01\" 같은 표현이어야 합니다",
       "help": "생성된 기간(\"last week\"나 \"march 2026\" 등)"
+    },
+    "timeZone": {
+      "help": "날짜를 읽을 IANA 시간대(예: Europe/Paris, 기본값은 이 컴퓨터의 시간대)"
     },
     "mustBe": "{name}은(는) {values}이어야 합니다",
     "seed": {

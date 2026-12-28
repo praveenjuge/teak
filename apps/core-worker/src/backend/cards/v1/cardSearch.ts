@@ -1,5 +1,6 @@
 import type { CardType } from "@teak/shared/constants";
 import { fuseRankings } from "@teak/shared/search/semantic";
+import { tokenizeSearchInput } from "@teak/shared/search/tokenization";
 import { isCardHidden, isHiddenTagList, tagKey } from "@teak/shared/tags";
 import { Effect } from "effect";
 import type { ReadContext } from "../../reads/context";
@@ -10,6 +11,7 @@ import {
   loadCardMap,
 } from "../../search/common";
 import { loadSemanticMatches } from "../../search/documentSearch";
+import { type MaybeMeaning, markMeaning } from "../../search/meaning";
 import { loadSimilarCards } from "../../search/similar";
 import { cardSearchTags } from "../../vault/schema";
 import {
@@ -58,8 +60,10 @@ type Ctx = Pick<ReadContext, "teakUserId" | "vault">;
 export const MAX_QUERY_SCAN = 400;
 
 export interface QueryMatches {
-  cards: CardDoc[];
+  cards: MaybeMeaning[];
   hitScanBudget: boolean;
+  /** On a search with words: whether any card holds them all. */
+  wordsMatched?: boolean;
 }
 
 export const searchCardsByQuery = Effect.fnUntraced(function* (
@@ -103,6 +107,14 @@ export const searchCardsByQuery = Effect.fnUntraced(function* (
     includeHidden: options.includeHidden,
   };
   const { semantic } = options;
+  const words = tokenizeSearchInput(searchQuery ?? "").map((word) =>
+    word.toLowerCase()
+  );
+  const holdsEveryWord = (searchableText: string) => {
+    const text = searchableText.toLowerCase();
+    return words.every((word) => text.includes(word));
+  };
+  const holdingWords = new Set<string>();
   const found: CardDoc[][] = [];
   for (const type of semantic?.mode === "semantic"
     ? []
@@ -113,7 +125,13 @@ export const searchCardsByQuery = Effect.fnUntraced(function* (
       type,
       limit: MAX_QUERY_SCAN,
       scanBudget,
-      resultFilter: keep,
+      resultFilter: (card, searchableText) => {
+        const kept = keep(card, searchableText);
+        if (kept && holdsEveryWord(searchableText)) {
+          holdingWords.add(card._id);
+        }
+        return kept;
+      },
     };
     if (!ocrText) {
       found.push(yield* searchCardsByDocument(ctx, read));
@@ -138,6 +156,7 @@ export const searchCardsByQuery = Effect.fnUntraced(function* (
     ...new Map(found.flat().map((card) => [card._id, card] as const)).values(),
   ];
   const hitScanBudget = scanBudget.hitSearchLimit === true;
+  const wordsMatched = unique.some((card) => holdingWords.has(card._id));
   if (!semantic) {
     return {
       cards: (options.keepSearchOrder ? unique : sortCards(unique, sort)).slice(
@@ -145,6 +164,7 @@ export const searchCardsByQuery = Effect.fnUntraced(function* (
         MAX_QUERY_SCAN
       ),
       hitScanBudget,
+      wordsMatched,
     };
   }
   const keywordOrder: string[] = [];
@@ -177,9 +197,20 @@ export const searchCardsByQuery = Effect.fnUntraced(function* (
     limit: MAX_QUERY_SCAN,
     minScore,
   }).flatMap((cardId) => cardsById.get(cardId) ?? []);
+  const marked = yield* markMeaning(
+    ctx,
+    fused,
+    new Set(
+      matches.flatMap(({ cardId, score }) =>
+        score >= minScore && !holdingWords.has(cardId) ? [cardId] : []
+      )
+    ),
+    holdsEveryWord
+  );
   return {
-    cards: options.keepSearchOrder ? fused : sortCards(fused, sort),
+    cards: options.keepSearchOrder ? marked : sortCards(marked, sort),
     hitScanBudget,
+    wordsMatched,
   };
 });
 

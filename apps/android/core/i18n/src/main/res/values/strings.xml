@@ -552,6 +552,7 @@
     <string name="native_filters_empty_archiveMessage">Archive a card to keep it out of your library.</string>
     <string name="native_filters_empty_archiveTitle">Nothing archived</string>
     <string name="native_filters_empty_checkSpelling">Check the spelling or try a new search.</string>
+    <string name="native_filters_empty_didYouMean">Did you mean “%1$s”?</string>
     <string name="native_filters_empty_filtersMessage">Try other filters.</string>
     <string name="native_filters_empty_folderMessage">No cards in this folder yet.</string>
     <string name="native_filters_empty_folderTitle">Empty folder</string>

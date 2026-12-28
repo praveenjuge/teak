@@ -8,7 +8,6 @@ import { htmlLang } from "@teak/i18n/locales";
 import { formatSearchQualifier } from "@teak/shared/search/qualifiers";
 import { parseShuffleSeed } from "@teak/shared/search/shuffle";
 import { parsePaletteHex } from "@teak/shared/utils/colorUtils";
-import { parseTimeSearchQuery } from "@teak/shared/utils/timeSearch";
 import { Effect, Result } from "effect";
 import type { CardListInput, CardSort, CardType, SearchMode } from "teak-sdk";
 import { parsed, repeated, text, toggle } from "./commandKit";
@@ -131,13 +130,6 @@ export const parsePaletteColor = (value: string): Parsed<string> => {
     : refuse(message("options.paletteColor.invalid"));
 };
 
-export const parseDateRange = (value: string, now?: Date) => {
-  const found = parseTimeSearchQuery(value, { now });
-  return found
-    ? Result.succeed(found.range)
-    : refuse(message("options.date.invalid"));
-};
-
 const listed = (values: readonly string[]) =>
   new Intl.ListFormat(htmlLang(cliLocale()), { type: "disjunction" }).format(
     values
@@ -213,21 +205,28 @@ const tagFilter = (options: Record<string, unknown>) => {
   return { query: query ? `(${query}) ${anyTag}` : anyTag, tag: undefined };
 };
 
+const timeZoneOption = ({ timeZone }: Record<string, unknown>) =>
+  typeof timeZone === "string"
+    ? timeZone
+    : Intl.DateTimeFormat().resolvedOptions().timeZone;
+
 export const queryOptions = (
   options: Record<string, unknown>
 ): CardListInput & { include: string } => {
   const sort = isCardSort(options.sort) ? options.sort : undefined;
-  const range = options.date as { end: number; start: number } | undefined;
+  const date = typeof options.date === "string" ? options.date : undefined;
+  const { query, tag } = tagFilter(options);
   return {
     createdAfter:
       typeof options.createdAfter === "number"
         ? options.createdAfter
-        : range?.start,
+        : undefined,
     createdBefore:
       typeof options.createdBefore === "number"
         ? options.createdBefore
-        : range?.end,
+        : undefined,
     cursor: cursorOption(options),
+    date,
     favorited: options.favorited === true,
     hex: strings(options.hex),
     hue: strings(options.hue),
@@ -240,7 +239,10 @@ export const queryOptions = (
         : undefined,
     similarTo:
       typeof options.similarTo === "string" ? options.similarTo : undefined,
-    ...tagFilter(options),
+    query,
+    tag,
+    // The API reads the date in `--date`, or in the search itself, by this.
+    timeZone: date || query ? timeZoneOption(options) : undefined,
     sort,
     ...(sort === "shuffle" && typeof options.seed === "number"
       ? { shuffleSeed: options.seed }
@@ -331,6 +333,10 @@ const listFlags = () => ({
     parseTimestamp,
     { metavar: "TIME" }
   ),
+  date: text("date", message("options.date.help"), { metavar: "phrase" }),
+  timeZone: text("time-zone", message("options.timeZone.help"), {
+    metavar: "zone",
+  }),
   include: text("include", message("options.include.help"), {
     metavar: "groups",
   }),
@@ -356,6 +362,8 @@ export const CARD_LIST_FLAG_NAMES: Record<CardListParam, string> = {
   shuffleSeed: "--seed",
   createdAfter: "--created-after",
   createdBefore: "--created-before",
+  date: "--date",
+  timeZone: "--time-zone",
   include: "--include",
 };
 
@@ -364,12 +372,6 @@ export const listFlagFor = (param: CardListParam): string =>
 
 export const listOptions = () => ({
   ...listFlags(),
-  date: parsed(
-    "date",
-    message("options.date.help"),
-    (value) => parseDateRange(value),
-    { metavar: "phrase" }
-  ),
   cursor: hiddenCursorFlag(),
   all: toggle("all", message("options.all.help", { count: MAX_ALL_CARDS }), {
     alias: "a",

@@ -29,7 +29,7 @@ extension V1Wire.GetMeAnswer.Data {
 extension CardPage {
     init(_ wire: V1Wire.CardsPageResponse) {
         self.init(items: wire.items.compactMap { CardSummary($0) }, nextCursor: wire.pageInfo.nextCursor,
-                  similarity: wire.similarity?.rawValue)
+                  similarity: wire.similarity?.rawValue, didYouMean: wire.didYouMean)
     }
 }
 

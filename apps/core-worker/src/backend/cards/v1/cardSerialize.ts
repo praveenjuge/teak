@@ -8,6 +8,7 @@ import { cardAppUrl } from "@teak/shared/webRoutes";
 import { Effect } from "effect";
 import { appBaseUrl } from "../../reads/appUrl";
 import type { ReadContext, ReadEnv } from "../../reads/context";
+import { isCardProcessing } from "../../reads/v1/isProcessing";
 import { cardLinks, cards } from "../../vault/schema";
 import { vaultDocument, vaultDocuments } from "../../vault/vaultSql";
 import {
@@ -226,6 +227,7 @@ export const serializeCard = (
   isFavorited: Boolean(card.isFavorited),
   isHidden: isCardHidden(card),
   isPinned: card.pinPosition !== undefined,
+  isProcessing: isCardProcessing(card),
   linkPreviewImageUrl: card.linkPreviewImageUrl ?? null,
   metadataDescription: card.metadataDescription ?? null,
   metadataStatus: card.metadataStatus ?? null,
@@ -304,6 +306,7 @@ export const serializeListCard = (
   ...(include.has("processing")
     ? {
         aiTranscript: card.aiTranscript ?? null,
+        isProcessing: isCardProcessing(card),
         metadataStatus: card.metadataStatus ?? null,
         processingStatus: card.processingStatus ?? null,
       }

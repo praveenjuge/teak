@@ -1,4 +1,3 @@
-import { tagKey } from "@teak/shared/tags";
 import type { PatchCardPayload } from "../types/messages";
 
 export interface CardFields {
@@ -19,11 +18,6 @@ export const changeBetween = (
   const change: PatchCardPayload = { cardId };
   if (!sameTags(next.tags, base.tags)) {
     change.tags = [...next.tags];
-    const before = new Set(base.tags.map(tagKey));
-    const addedTags = next.tags.filter((tag) => !before.has(tagKey(tag)));
-    if (addedTags.length > 0) {
-      change.addedTags = addedTags;
-    }
   }
   if (next.notes !== base.notes) {
     change.notes = next.notes;

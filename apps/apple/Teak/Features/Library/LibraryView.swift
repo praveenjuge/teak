@@ -399,6 +399,10 @@ struct LibraryView: View {
                     if library.hasHiddenCards, !query.hasSearch { Text(HiddenTags.emptyViewHint) }
                 }
             } actions: {
+                if let suggestion = library.pager.didYouMean {
+                    Button(tr("native.filters.empty.didYouMean", suggestion)) { library.useSuggestion(suggestion) }
+                        .buttonStyle(.bordered)
+                }
                 if ["pending", "unavailable", "anchor_unavailable"].contains(library.semanticOutcome) {
                     Button(tr("common.tryAgain")) { library.reload() }.buttonStyle(.bordered)
                 } else if !library.tokens.isEmpty || (library.filters.isActive && library.filters.folder == nil) {

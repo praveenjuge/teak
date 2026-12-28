@@ -1,6 +1,7 @@
 import { afterEach, describe, expect } from "bun:test";
 import { it } from "@teak/effect-test";
-import { Effect } from "effect";
+import { Deferred, Effect, Exit, Fiber } from "effect";
+import { until } from "../test/effects";
 import { dispatchItems, parseDispatchItems } from "./dispatch";
 
 const VAULT = { vault: "teak_user_1" };
@@ -106,6 +107,82 @@ describe("dispatchItems analytics events", () => {
           url: "https://us.i.posthog.com/batch/",
         },
       ]);
+    })
+  );
+
+  it.live("starts a card's run while PostHog has yet to answer", () =>
+    Effect.gen(function* () {
+      const answered = yield* Deferred.make<Response>();
+      globalThis.fetch = (() =>
+        Effect.runPromise(Deferred.await(answered))) as unknown as typeof fetch;
+      const cards = fakeWorkflow();
+      const sending = yield* Effect.forkChild(
+        dispatchItems(
+          { CARD_PROCESSING: cards.binding, POSTHOG_PROJECT_TOKEN: "phc_test" },
+          yield* parseDispatchItems([
+            signedUp,
+            {
+              id: "card-abc-1",
+              params: { cardId: "abc", rev: 1 },
+              type: "workflow",
+              workflow: "card-processing",
+            },
+          ]),
+          VAULT
+        )
+      );
+      yield* until(() => cards.created.length > 0);
+      expect(cards.created.map(({ id }) => id)).toEqual(["card-abc-1"]);
+
+      yield* Deferred.succeed(answered, new Response("{}"));
+      expect((yield* Fiber.join(sending)).results).toEqual([
+        { index: 0, ok: true },
+        { index: 1, ok: true },
+      ]);
+    })
+  );
+
+  it.live("still delivers the events when starting the runs blows up", () =>
+    Effect.gen(function* () {
+      const answered = yield* Deferred.make<Response>();
+      let delivered = false;
+      globalThis.fetch = (() =>
+        Effect.runPromise(
+          Deferred.await(answered).pipe(
+            Effect.tap(() => {
+              delivered = true;
+            })
+          )
+        )) as unknown as typeof fetch;
+      let tried = false;
+      const broken = {
+        createBatch: () => {
+          tried = true;
+          return Promise.resolve(undefined);
+        },
+      } as unknown as Workflow;
+      const sending = yield* Effect.forkChild(
+        Effect.exit(
+          dispatchItems(
+            { CARD_PROCESSING: broken, POSTHOG_PROJECT_TOKEN: "phc_test" },
+            yield* parseDispatchItems([
+              signedUp,
+              {
+                id: "card-abc-1",
+                params: { cardId: "abc", rev: 1 },
+                type: "workflow",
+                workflow: "card-processing",
+              },
+            ]),
+            VAULT
+          )
+        )
+      );
+      yield* until(() => tried);
+      expect(sending.pollUnsafe()).toBeUndefined();
+      yield* Deferred.succeed(answered, new Response("{}"));
+      expect(Exit.isFailure(yield* Fiber.join(sending))).toBe(true);
+      expect(delivered).toBe(true);
     })
   );
 

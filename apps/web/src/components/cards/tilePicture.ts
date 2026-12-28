@@ -20,7 +20,9 @@ export type TilePicture = typeof TilePicture.Type;
 /**
  * Reports the URL that failed, which `srcset` picks, and marks a loaded
  * picture `data-loaded` so it fades in. The mark goes straight on the
- * element: a grid of loading pictures shouldn't draw every tile again.
+ * element: a grid of loading pictures shouldn't draw every tile again. One
+ * that failed is marked `data-broken`, which hides the browser's broken
+ * picture until a fresh URL loads.
  */
 const watchPicture = Mount.makeStream(
   "WatchPicture",
@@ -30,9 +32,12 @@ const watchPicture = Mount.makeStream(
       Effect.gen(function* () {
         const loaded = () => {
           image.dataset.loaded = "";
+          delete image.dataset.broken;
         };
         yield* listen(image, "load", loaded);
         yield* listen(image, "error", () => {
+          delete image.dataset.loaded;
+          image.dataset.broken = "";
           Queue.offerUnsafe(failures, image.currentSrc || image.src);
         });
         // One from the cache, or the server's, can finish before this.
@@ -64,7 +69,7 @@ export const picture = <M>(
           width: String(width),
         })
         .class(
-          "h-full w-full object-cover",
+          "h-full w-full object-cover data-broken:opacity-0",
           fit,
           fade &&
             "opacity-0 transition-opacity duration-200 data-loaded:opacity-100 motion-reduce:transition-none"

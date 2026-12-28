@@ -106,6 +106,8 @@ data class CardSummaryPage(
     val isDone: Boolean,
     val continueCursor: String? = null,
     val similarity: String? = null,
+    /** When no card holds the search's words: the search with its spelling corrected. */
+    val didYouMean: String? = null,
 )
 
 @Serializable

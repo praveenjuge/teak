@@ -770,7 +770,8 @@
         "noMatches": "일치하는 카드가 없습니다",
         "noResults": "“{query}”에 대한 결과가 없습니다",
         "noCardsFrom": "해당 기간의 카드가 없습니다.",
-        "checkSpelling": "철자를 확인하거나 다른 검색어로 검색해 보세요."
+        "checkSpelling": "철자를 확인하거나 다른 검색어로 검색해 보세요.",
+        "didYouMean": "“{suggestion}”을(를) 찾으셨나요?"
       }
     },
     "search": {

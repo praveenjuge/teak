@@ -35,7 +35,6 @@ export { getUploadFileInfo, mimeFor } from "./files";
 export { formatCardLine } from "./format";
 export { completions } from "./help";
 export {
-  parseDateRange,
   parseMode,
   parseSeed,
   parseSort,

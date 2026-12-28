@@ -770,7 +770,8 @@
         "noMatches": "Keine passenden Karten",
         "noResults": "Keine Ergebnisse für „{query}“",
         "noCardsFrom": "Keine Karten aus diesem Zeitraum.",
-        "checkSpelling": "Prüfen Sie die Schreibweise oder versuchen Sie eine andere Suche."
+        "checkSpelling": "Prüfen Sie die Schreibweise oder versuchen Sie eine andere Suche.",
+        "didYouMean": "Meinten Sie „{suggestion}“?"
       }
     },
     "search": {

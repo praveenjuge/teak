@@ -516,6 +516,25 @@ export const toApiQuery = (filters: ParsedSearchFilters): string =>
     .filter(Boolean)
     .join(" ");
 
+/**
+ * The typed search with the words `suggestion` corrected. The API saw only
+ * `sent`, the part of it that isn't a filter of the list.
+ */
+export const applySuggestion = (
+  rawQuery: string,
+  sent: string,
+  suggestion: string,
+): string => {
+  const corrected = suggestion.split(/\s+/);
+  const swaps = new Map(
+    sent.split(/\s+/).map((word, index) => [word, corrected[index] ?? word]),
+  );
+  return rawQuery
+    .split(/(\s+)/)
+    .map((part) => swaps.get(part) ?? part)
+    .join("");
+};
+
 export const toSmartFolderQuery = (
   filters: ParsedSearchFilters,
 ): string | null => {

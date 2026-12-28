@@ -4,6 +4,7 @@ import {
   applyDoneFilter,
   applyHueFilter,
   applySortFilter,
+  applySuggestion,
   applyTagFilter,
   applyTrashedFilter,
   applyTypeFilter,
@@ -292,6 +293,17 @@ describe("sort", () => {
   test("leaves the order to the API unless a sort is given", () => {
     expect(parseSearchFilters("poster").sort).toBeUndefined();
     expect(applySortFilter("poster sort:oldest", "newest")).toBe("poster");
+  });
+});
+
+describe("applySuggestion", () => {
+  test("corrects the misspelled words and keeps the filters around them", () => {
+    const raw = "kestral type:image  nestng after:2026-01";
+    const sent = toApiQuery(parseSearchFilters(raw));
+    expect(sent).toBe("kestral nestng");
+    expect(applySuggestion(raw, sent, "kestrel nesting")).toBe(
+      "kestrel type:image  nesting after:2026-01",
+    );
   });
 });
 

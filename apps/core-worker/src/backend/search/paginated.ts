@@ -52,12 +52,7 @@ import {
   normalizeVisualFilterArgs,
   visualFilterTypes,
 } from "./filters";
-import {
-  type MaybeMeaning,
-  offsetCursor,
-  type SearchPage,
-  searchPage,
-} from "./keywordPage";
+import { offsetCursor, type SearchPage, searchPage } from "./keywordPage";
 import {
   cardListRange,
   folderCardRange,
@@ -67,6 +62,7 @@ import {
   tagCardRange,
   takeRange,
 } from "./lists";
+import type { MaybeMeaning } from "./meaning";
 import { ORDERED_SORT_CARD_LIMIT, orderCards } from "./ordered";
 import { pageKeyed } from "./paging";
 import {
@@ -157,6 +153,7 @@ const orderedSearchPage = Effect.fnUntraced(function* (
   attach: AttachCardUrls
 ) {
   const offset = yield* decodeOffset(args.paginationOpts.cursor);
+  let wordsMatched: boolean | undefined;
   const ordered = Effect.gen(function* () {
     const found = new Map<string, CardWithUrls>();
     let cursor: string | null = null;
@@ -170,6 +167,7 @@ const orderedSearchPage = Effect.fnUntraced(function* (
         },
         unsigned
       );
+      wordsMatched ??= read.wordsMatched;
       for (const card of read.page) {
         found.set(card._id, card);
       }
@@ -203,6 +201,7 @@ const orderedSearchPage = Effect.fnUntraced(function* (
   const isDone = total <= offset + numItems;
   const answer: SearchPage = {
     page: pageCards,
+    ...(wordsMatched === undefined ? {} : { wordsMatched }),
     isDone,
     continueCursor: offsetCursor(isDone, offset + numItems),
   };
@@ -377,11 +376,9 @@ export const searchPaginated: (
     } else if (sort !== "relevance") {
       ordered = similar.sort((a, b) => compareCardsBySavedAt(a, b, sort));
     }
-    return yield* offsetPage(ordered, (cards) =>
-      Effect.succeed(
-        cards.map((card) => ({ ...card, matchedByMeaning: true as const }))
-      )
-    );
+    // Every card here is one the search asked for, words and all, so none is
+    // marked as found by meaning only.
+    return yield* offsetPage(ordered, Effect.succeed);
   }
 
   if (searchQuery || resolved.ocrText) {
