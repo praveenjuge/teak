@@ -1,6 +1,6 @@
 import { Effect } from "effect";
 import { runSpec } from "../effect/suite";
-import { appPathname, gotoApp } from "../helpers/app";
+import { appPathname, gotoApp, noteEditor } from "../helpers/app";
 import type { Browser } from "../helpers/test";
 import { expect, test } from "./fixtures";
 
@@ -181,24 +181,13 @@ test("the library works from the keyboard", ({ browser, screen, library }) =>
       );
 
       yield* press("n");
+      // The note opens over the page that shows.
       yield* Effect.promise(() =>
-        expect.poll(() => runSpec(pathOf(browser))).toBe("/")
+        expect(noteEditor(browser)).toBeFocused({ timeout: 30_000 })
       );
-      yield* Effect.promise(() =>
-        expect(
-          screen.getByRole("textbox", "Markdown content", { exact: false })
-        ).toBeFocused({ timeout: 30_000 })
-      );
-      yield* Effect.promise(() =>
-        expect
-          .poll(() =>
-            browser.evaluate(
-              () =>
-                document.activeElement?.getAttribute("contenteditable") ?? null
-            )
-          )
-          .toBe("true")
-      );
+      expect(yield* pathOf(browser)).toBe("/archive");
+      yield* press("Escape");
+      yield* Effect.promise(() => expect(noteEditor(browser)).toHaveCount(0));
 
       // U opens the file picker, as New > Upload files does. (Last:
       // the picker takes focus from the page.) Headless Chromium dismisses the

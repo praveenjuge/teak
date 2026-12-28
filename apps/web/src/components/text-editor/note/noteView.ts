@@ -34,6 +34,8 @@ export interface PillElement {
 }
 
 export interface NoteViewOptions {
+  /** To-dos can be ticked, also in a note that is only read. */
+  readonly canTick: () => boolean;
   readonly editable: () => boolean;
   readonly headerPlaceholder: () => string;
   readonly makePill: (pill: CardPill) => PillElement;
@@ -276,7 +278,7 @@ export const makeNoteView = (root: HTMLElement, options: NoteViewOptions) => {
     if (checkbox) {
       const line = item.children[0];
       checkbox.checked = Boolean(item.checked);
-      checkbox.disabled = !options.editable();
+      checkbox.disabled = !options.canTick();
       checkbox.ariaLabel = options.taskLabel(
         isLeaf(line) ? textOf(line.inline) : ""
       );

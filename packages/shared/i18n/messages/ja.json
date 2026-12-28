@@ -784,7 +784,8 @@
       "openTooltip": "リンクを開く",
       "previousCard": "前のカード",
       "titleLabel": "タイトル",
-      "titlePlaceholder": "無題のリンク"
+      "titlePlaceholder": "無題のリンク",
+      "editTooltip": "メモを編集"
     },
     "saveState": {
       "error": "保存できませんでした",
@@ -976,7 +977,6 @@
       "placeholder": "引用を入力…"
     },
     "text": {
-      "focus": "集中モード",
       "placeholder": "メモを書く…",
       "tooLarge": "メモは UTF-8 のテキストで 512 KiB までです"
     },
@@ -1132,10 +1132,6 @@
       "dropUnsupported": "このメモにはテキストか Markdown を貼り付けてください。",
       "pasteUnsupported": "プレーンテキストか Markdown を貼り付けてください。"
     },
-    "focus": {
-      "description": "集中モード：メモだけが画面に表示されます。Escape キーで終了します。",
-      "wordCount": "{count, plural, other {# 語}}"
-    },
     "noteCapture": {
       "linkSaved": "リンクを保存しました",
       "saved": "保存しました"
@@ -1200,7 +1196,10 @@
       "upgradePlaceholder": "さらにカードを追加するには Pro にアップグレードしてください…",
       "saveFailed": "メモを保存できませんでした",
       "savingOffline": "オフラインです。このメモは再接続したときに保存されます。",
-      "focus": "集中モード",
+      "newNote": "新規メモ",
+      "draft": "下書き",
+      "discard": "破棄",
+      "discarded": "メモを破棄しました",
       "resaved": "すでに Teak にあります · 一番上に移動しました",
       "resavedFromArchive": "すでに Teak にあります · アーカイブから戻しました",
       "inTrash": "このリンクはゴミ箱にあります",
@@ -1503,7 +1502,7 @@
       "previousOrNextCard": "前または次のカード",
       "addTag": "タグを追加",
       "writeNote": "メモを書く",
-      "focusNote": "メモに集中",
+      "editNote": "メモを編集",
       "openOrDownload": "リンクを開くかファイルをダウンロード",
       "openLink": "リンクを開く",
       "markLinkDone": "リンクを完了にする",

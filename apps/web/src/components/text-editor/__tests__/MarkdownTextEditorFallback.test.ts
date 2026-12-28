@@ -138,14 +138,11 @@ describe("the editor while it loads", () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
-  test("saves and opens full screen from the keyboard", () => {
+  test("saves from the keyboard", () => {
     const onSaveShortcut = mock(() => undefined);
-    const onOpenFullScreen = mock(() => undefined);
-    const { textarea } = renderEditor({ onOpenFullScreen, onSaveShortcut });
+    const { textarea } = renderEditor({ onSaveShortcut });
     expect(press(textarea, { ctrlKey: true, key: "Enter" })).toBe(true);
     expect(onSaveShortcut).toHaveBeenCalledTimes(1);
-    expect(press(textarea, { ctrlKey: true, key: "e" })).toBe(true);
-    expect(onOpenFullScreen).toHaveBeenCalledTimes(1);
     expect(press(textarea, { key: "Enter" })).toBe(false);
   });
 

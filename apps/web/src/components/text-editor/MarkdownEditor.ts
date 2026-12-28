@@ -58,7 +58,6 @@ const EditorElement = Html.customElement({
   properties: {},
   events: {
     "editor-changed": Schema.Struct({ markdown: Schema.String }),
-    "editor-full-screen": Schema.Struct({}),
     "editor-limit-exceeded": Schema.Struct({}),
     "editor-open-card": Schema.Struct({ cardId: Schema.String }),
     "editor-paste-files": Schema.Struct({ files: FilesSchema }),
@@ -73,7 +72,6 @@ const reportsFrom = (node: HTMLElement) => {
     !node.dispatchEvent(new CustomEvent(type, { cancelable: true, detail }));
   const reports: RichEditorReports = {
     changed: (markdown) => tell("editor-changed", { markdown }),
-    fullScreen: () => tell("editor-full-screen"),
     limitExceeded: () => tell("editor-limit-exceeded"),
     openCard: (cardId) => tell("editor-open-card", { cardId }),
     pasteFiles: (files) => tell("editor-paste-files", { files }),
@@ -155,7 +153,6 @@ const WarmMarkdownTools = Command.make("WarmMarkdownTools", {}, () =>
 
 const EditorEvents = UiSchema.TaggedEnum({
   Changed: { markdown: Schema.String },
-  FullScreen: {},
   LimitExceeded: {},
   OpenCard: { cardId: Schema.String },
   PasteFiles: { files: FilesSchema },
@@ -190,8 +187,9 @@ export const MarkdownEditor = Html.component({
     placeholder: Schema.optional(Schema.String),
     /** Which of the editor's requests the owner answers. */
     takesFiles: Schema.Boolean,
-    takesFullScreen: Schema.Boolean,
     takesSave: Schema.Boolean,
+    /** To-dos can be ticked while `disabled`. */
+    ticks: Schema.optional(Schema.Boolean),
     value: Schema.String,
     variant: Schema.Literals(["compact", "document", "modal"]),
   }),
@@ -287,11 +285,8 @@ export const MarkdownEditor = Html.component({
             if (!command || props.disabled) {
               return;
             }
-            if (key === "Enter") {
-              return props.takesSave ? report(EditorEvents.Save()) : undefined;
-            }
-            return key.toLowerCase() === "e" && props.takesFullScreen
-              ? report(EditorEvents.FullScreen())
+            return key === "Enter" && props.takesSave
+              ? report(EditorEvents.Save())
               : undefined;
           },
           taken
@@ -326,14 +321,6 @@ export const MarkdownEditor = Html.component({
             )
             .on("editor-ready", () => Message.Ready())
             .on(
-              "editor-full-screen",
-              () =>
-                props.takesFullScreen
-                  ? report(EditorEvents.FullScreen())
-                  : undefined,
-              taken
-            )
-            .on(
               "editor-paste-files",
               (detail) =>
                 props.takesFiles
@@ -357,6 +344,7 @@ export const MarkdownEditor = Html.component({
                   opensCards: Boolean(props.cardLinks?.onOpenCard),
                   placeholder: props.placeholder,
                   t,
+                  ticks: props.ticks,
                   value: props.value,
                 },
               })

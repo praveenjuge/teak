@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { Effect } from "effect";
 import { effectTest } from "../effect/suite";
-import { createAccount, gotoApp } from "../helpers/app";
+import { composerOf, createAccount, gotoApp } from "../helpers/app";
 import { type Browser, expect, type Screen } from "../helpers/test";
 
 // axe runs inside the page. An init script is added by the driver, not the
@@ -18,9 +18,7 @@ const waitForReadySurface = Effect.fnUntraced(function* (
   screen: Screen
 ) {
   if (path === "/") {
-    const composer = browser
-      .locator('form[data-card-creation-status="ready"]')
-      .getByRole("textbox", "Markdown content");
+    const composer = composerOf(screen);
     yield* Effect.promise(() => expect(composer).toBeVisible());
     yield* Effect.promise(() => expect(composer).toBeEnabled());
   } else {

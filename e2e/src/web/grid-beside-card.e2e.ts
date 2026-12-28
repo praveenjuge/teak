@@ -3,6 +3,7 @@ import { runSpec } from "../effect/suite";
 import { gotoApp } from "../helpers/app";
 import { seedScenario } from "../helpers/seed";
 import { type Browser, pageIdle } from "../helpers/test";
+import { editNote } from "./editor-library";
 import { expect, test } from "./fixtures";
 
 interface Frame {
@@ -229,10 +230,12 @@ test("the grid moves smoothly as a card opens and closes beside it", ({
 
       // An edit changes how tall the tile is.
       yield* open;
-      yield* Effect.promise(() => editor.click());
+      const noteWindow = yield* editNote(browser, panel);
       yield* Effect.promise(() => browser.keyboard.press("Enter"));
       yield* Effect.promise(() => browser.keyboard.type("One more line"));
       yield* Effect.promise(() => expect(tile).toContainText("One more line"));
+      yield* Effect.promise(() => browser.keyboard.press("Escape"));
+      yield* Effect.promise(() => expect(noteWindow).toHaveCount(0));
       yield* still(browser);
       expectSteady(yield* close);
     })

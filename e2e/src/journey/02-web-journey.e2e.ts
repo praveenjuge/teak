@@ -3,6 +3,7 @@ import { effectTest, runSpec } from "../effect/suite";
 import {
   clientFor,
   composerOf,
+  newNote,
   createAccount,
   generateApiKey,
   gotoApp,
@@ -52,7 +53,8 @@ describe("web core journey", { serial: true }, () => {
             screen.getByText(/Welcome to Teak|Let's add your first card/i)
           ).toBeVisible()
         );
-        yield* Effect.promise(() => composer.fill(rawMarkdown));
+        const editor = yield* newNote({ browser, screen });
+        yield* Effect.promise(() => editor.fill(rawMarkdown));
         yield* Effect.promise(() => screen.getByRole("button", "Save").click());
         const savedCard = browser
           .locator("main p")
@@ -138,8 +140,8 @@ describe("web core journey", { serial: true }, () => {
         const hex = "#2050D0";
 
         yield* gotoApp(browser, "/");
-        const composer = composerOf(screen);
-        yield* Effect.promise(() => composer.fill(hex));
+        const editor = yield* newNote({ browser, screen });
+        yield* Effect.promise(() => editor.fill(hex));
         yield* Effect.promise(() => screen.getByRole("button", "Save").click());
         yield* Effect.promise(() =>
           expect(screen.getByRole("main").getByText(hex).first()).toBeVisible()

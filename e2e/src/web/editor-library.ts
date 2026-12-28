@@ -2,7 +2,7 @@ import { Effect } from "effect";
 import type { CreateCardInput } from "teak-sdk";
 import { makeTeakClient, type TeakEffectClient } from "teak-sdk/effect";
 import { until } from "../effect/waits";
-import { gotoApp } from "../helpers/app";
+import { gotoApp, noteEditor, noteWindow } from "../helpers/app";
 import {
   type BackendClient,
   backendClient,
@@ -16,6 +16,20 @@ import {
 } from "../helpers/test";
 
 const BULK_LIMIT = 100;
+
+/** The open card, which stays under its note's window. */
+export const openCard = (browser: Browser) =>
+  browser.locator("[data-card-frame]");
+
+/** Presses Edit in an open card; answers the window its note is written in. */
+export const editNote = Effect.fnUntraced(function* (
+  browser: Browser,
+  dialog: Locator
+) {
+  yield* Effect.promise(() => dialog.getByRole("button", "Edit").click());
+  yield* Effect.promise(() => expect(noteEditor(browser)).toBeFocused());
+  return noteWindow(browser);
+});
 
 /**
  * The test account's library behind the app's back, through `/v1` as the
@@ -75,7 +89,7 @@ export class EditorLibrary {
   open(id: string) {
     return Effect.gen({ self: this }, function* () {
       yield* gotoApp(this.surface.browser, `/?card=${id}`);
-      const dialog = this.surface.screen.getByRole("dialog");
+      const dialog = openCard(this.surface.browser);
       yield* Effect.promise(() =>
         expect(dialog.getByRole("textbox", "Markdown content")).toBeVisible()
       );
@@ -86,6 +100,14 @@ export class EditorLibrary {
         ).toBeVisible()
       );
       return dialog;
+    });
+  }
+
+  /** Opens the card, then the window its note is written in. */
+  edit(id: string) {
+    return Effect.gen({ self: this }, function* () {
+      const dialog = yield* this.open(id);
+      return yield* editNote(this.surface.browser, dialog);
     });
   }
 
@@ -116,41 +138,8 @@ export class EditorLibrary {
   }
 }
 
-export const DIALOG_EDITOR =
-  '[role="dialog"] [role="textbox"][aria-label="Markdown content"]';
-export const COMPOSER_EDITOR =
-  'form[data-card-creation-status] [role="textbox"][aria-label="Markdown content"]';
-
-const COMPOSER_STAND_IN =
-  "form[data-card-creation-status] textarea[data-editor-fallback]";
-
-const activateComposer = (browser: Browser) =>
-  Effect.gen(function* () {
-    const standIn = browser.locator(COMPOSER_STAND_IN);
-    if ((yield* Effect.promise(() => standIn.count())) > 0) {
-      yield* Effect.promise(() => standIn.focus());
-    }
-    yield* Effect.promise(() =>
-      expect(browser.locator(COMPOSER_EDITOR)).toBeVisible()
-    );
-  });
-
-export function getBlockEditor(editor: Locator) {
-  return Effect.gen(function* () {
-    const textbox = editor.getByRole("textbox", "Markdown content");
-    yield* Effect.promise(() => expect(textbox).toBeVisible());
-    if (
-      (yield* Effect.promise(() => textbox.getAttribute("contenteditable"))) !==
-      "true"
-    ) {
-      yield* Effect.promise(() => textbox.focus());
-    }
-    yield* Effect.promise(() =>
-      expect(textbox).toHaveAttribute("contenteditable", "true")
-    );
-    return textbox;
-  });
-}
+export const NOTE_EDITOR =
+  '[data-note-window] [role="textbox"][contenteditable="true"]';
 
 /**
  * Dispatches a paste of `markdown` on the editor that `selector` names: a
@@ -163,9 +152,6 @@ export function pasteMarkdown(
   html?: string
 ) {
   return Effect.gen(function* () {
-    if (selector === COMPOSER_EDITOR) {
-      yield* activateComposer(browser);
-    }
     yield* Effect.promise(() => browser.locator(selector).focus());
     yield* Effect.promise(() =>
       browser.evaluate(
@@ -201,9 +187,6 @@ export function pasteMarkdown(
  */
 export function goToEnd(browser: Browser, selector: string) {
   return Effect.gen(function* () {
-    if (selector === COMPOSER_EDITOR) {
-      yield* activateComposer(browser);
-    }
     yield* Effect.promise(() => browser.locator(selector).focus());
     yield* Effect.promise(() =>
       browser.evaluate((target: string) => {

@@ -1,8 +1,8 @@
 import { Effect } from "effect";
 import { runSpec } from "../effect/suite";
-import { gotoApp } from "../helpers/app";
+import { gotoApp, newNote } from "../helpers/app";
 import { describe } from "../helpers/test";
-import { COMPOSER_EDITOR, pasteMarkdown } from "./editor-library";
+import { NOTE_EDITOR, pasteMarkdown } from "./editor-library";
 import { expect, test } from "./fixtures";
 
 describe("Pasting a list of links", () => {
@@ -26,9 +26,10 @@ describe("Pasting a list of links", () => {
             )
           );
 
+        yield* newNote({ browser, screen });
         yield* pasteMarkdown(
           browser,
-          COMPOSER_EDITOR,
+          NOTE_EDITOR,
           urls.map((url) => `- ${url}`).join("\n")
         );
         const save = screen.getByRole("button", "Save 12 links", {
@@ -86,9 +87,10 @@ describe("Pasting a list of links", () => {
             )
           );
 
+        yield* newNote({ browser, screen });
         yield* pasteMarkdown(
           browser,
-          COMPOSER_EDITOR,
+          NOTE_EDITOR,
           [
             `https://example.com/new/1?${run}`,
             `https://www.example.com/known?${run}&utm_source=newsletter`,

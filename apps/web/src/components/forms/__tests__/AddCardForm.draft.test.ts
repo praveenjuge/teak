@@ -78,25 +78,34 @@ const mount = Effect.fnUntraced(function* () {
   root = yield* mountComposer(transport);
 });
 
+/** Opens the window again, which saving closed. */
+const reopen = Effect.fnUntraced(function* () {
+  const { openNewNote } = yield* Effect.promise(
+    () => import("../composerState")
+  );
+  yield* act(() => root?.run(openNewNote));
+  yield* act(transport.settle);
+});
+
 const leaveIsBlocked = () => {
   const event = new Event("beforeunload", { cancelable: true });
   window.dispatchEvent(event);
   return event.defaultPrevented;
 };
 
-it.live(
-  "keeps the draft when another composer takes the first one's place",
-  () =>
-    Effect.gen(function* () {
-      yield* mount();
-      yield* type(transport, "Half a thought");
-      const first = root;
-      yield* mount();
-      expect(
-        [...document.querySelectorAll("textarea")].map(({ value }) => value)
-      ).toEqual(["Half a thought", "Half a thought"]);
-      yield* act(() => first?.close());
-    })
+it.live("shows the draft on the library's first card too", () =>
+  Effect.gen(function* () {
+    yield* mount();
+    yield* type(transport, "Half a **thought**");
+    const { Composer } = yield* Effect.promise(() => import("../Composer"));
+    const { draw } = yield* Effect.promise(
+      () => import("@/__tests__/helpers/page")
+    );
+    yield* act(() => root?.show(draw(Composer, {})));
+    yield* act(transport.settle);
+    const card = document.querySelector("[data-new-note-composer] button");
+    expect(card?.textContent).toBe("Half a thoughtDraft");
+  })
 );
 
 it.live(
@@ -163,10 +172,12 @@ it.live(
       for (const note of ["First", "Second"]) {
         yield* type(transport, note);
         yield* pressSave(transport);
+        yield* reopen();
         expect(textarea().value).toBe("");
       }
       yield* type(transport, "Third");
       yield* pressSave(transport);
+      yield* reopen();
       expect(written).toHaveLength(2);
       expect(textarea().value).toBe("Third");
       expect(toast.error.mock.calls[0]?.[0]).toContain("limit");

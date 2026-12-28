@@ -1,13 +1,14 @@
 import { Effect } from "effect";
 import { runSpec } from "../effect/suite";
-import { gotoApp, reloadApp } from "../helpers/app";
-import { describe } from "../helpers/test";
 import {
-  COMPOSER_EDITOR,
-  DIALOG_EDITOR,
-  getBlockEditor,
-  goToEnd,
-} from "./editor-library";
+  gotoApp,
+  newNote,
+  noteEditor,
+  noteWindow,
+  reloadApp,
+} from "../helpers/app";
+import { describe } from "../helpers/test";
+import { NOTE_EDITOR, goToEnd } from "./editor-library";
 import { expect, generateTestContent, test } from "./fixtures";
 
 describe("Markdown editor: keyboard and slash commands", () => {
@@ -19,9 +20,9 @@ describe("Markdown editor: keyboard and slash commands", () => {
     runSpec(
       Effect.gen(function* () {
         const id = yield* library.create(generateTestContent("Slash"));
-        const dialog = yield* library.open(id);
-        const blocks = yield* getBlockEditor(dialog);
-        yield* goToEnd(browser, DIALOG_EDITOR);
+        const dialog = yield* library.edit(id);
+        const blocks = noteEditor(browser);
+        yield* goToEnd(browser, NOTE_EDITOR);
         yield* Effect.promise(() => blocks.press("Enter"));
         yield* Effect.promise(() => blocks.pressSequentially("/zzzzz"));
         yield* Effect.promise(() =>
@@ -119,7 +120,7 @@ describe("Markdown editor: keyboard and slash commands", () => {
       })
     ));
 
-  test("the composer's slash menu opens over the cards around it", ({
+  test("a new note's slash menu isn't covered or cut off", ({
     browser,
     screen,
     library,
@@ -133,9 +134,8 @@ describe("Markdown editor: keyboard and slash commands", () => {
           }))
         );
         yield* reloadApp(browser);
-        const composer = screen.getByRole("group", "Markdown content editor");
-        yield* goToEnd(browser, COMPOSER_EDITOR);
-        const blocks = yield* getBlockEditor(composer);
+        const blocks = yield* newNote({ browser, screen });
+        const composer = noteWindow(browser);
         yield* Effect.promise(() => blocks.pressSequentially("/"));
         yield* Effect.promise(() =>
           composer.getByRole("option", "Heading 3").waitFor({
@@ -165,7 +165,7 @@ describe("Markdown editor: keyboard and slash commands", () => {
         );
         yield* Effect.promise(() => blocks.pressSequentially("On top"));
         yield* Effect.promise(() =>
-          expect(browser.locator(`${COMPOSER_EDITOR} h3`)).toHaveText("On top")
+          expect(browser.locator(`${NOTE_EDITOR} h3`)).toHaveText("On top")
         );
 
         yield* Effect.promise(() => browser.keyboard.press("ControlOrMeta+a"));

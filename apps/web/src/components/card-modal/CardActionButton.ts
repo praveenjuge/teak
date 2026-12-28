@@ -10,7 +10,6 @@ import {
   CircleCheck,
   Copy,
   Download,
-  Focus,
   FolderPlus,
   Heart,
   LoaderCircle,
@@ -37,7 +36,7 @@ const icons = {
   folder: FolderPlus,
   editLink: Pencil,
   close: X,
-  focus: Focus,
+  edit: Pencil,
 };
 const Message = UiSchema.TaggedEnum({
   Activate: {},
@@ -55,7 +54,7 @@ const Props = Schema.Struct({
     "folder",
     "editLink",
     "close",
-    "focus",
+    "edit",
   ]),
   label: Schema.String,
   text: Schema.optional(Schema.String),
@@ -121,7 +120,7 @@ export const ActionButton = Html.component({
             .children(
               p.id === "open" && p.text,
               graphic,
-              p.id === "download" && p.text
+              (p.id === "download" || p.id === "edit") && p.text
             ),
           tip.positioner(h.div.class(tooltipPositioner)).children(
             tip

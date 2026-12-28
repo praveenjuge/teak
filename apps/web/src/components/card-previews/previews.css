@@ -783,46 +783,8 @@
     }
   }
 
-  .text-preview-focus {
-    position: absolute;
-    top: 0.5rem;
-    right: 0.5rem;
-    z-index: 10;
-    display: inline-flex;
-    width: 2rem;
-    height: 2rem;
-    align-items: center;
-    justify-content: center;
-    border-radius: var(--radius-md);
-    color: var(--muted-foreground);
-    transition: all 150ms var(--ease);
-    outline-style: none;
-
-    @media (hover: hover) {
-      &:hover {
-        background-color: var(--accent);
-        color: var(--accent-foreground);
-      }
-    }
-
-    &:focus-visible {
-      box-shadow: 0 0 0 3px var(--focus-ring);
-      transition-property: var(--focus-transition);
-    }
-
-    & svg {
-      width: 1rem;
-      height: 1rem;
-    }
-  }
-
   .text-preview-editor {
     height: 100%;
-  }
-
-  .text-preview-editor-with-focus {
-    height: 100%;
-    padding-right: 2.25rem;
   }
 
   .lightbox-fit-width {

@@ -3,6 +3,7 @@ import { runSpec } from "../effect/suite";
 import { refuse } from "../helpers/answers";
 import { gotoApp } from "../helpers/app";
 import { pressWhileComposing } from "../helpers/page-hooks";
+import { openCard, editNote } from "./editor-library";
 import { expect, test } from "./fixtures";
 
 test("the details name the kind and where it came from", ({
@@ -87,7 +88,7 @@ test("a card in Trash can be read but not changed", ({
         expect(dialog.getByRole("button", "Remove tag design")).toHaveCount(0)
       );
       yield* Effect.promise(() =>
-        expect(dialog.getByRole("button", "Focus")).toHaveCount(0)
+        expect(dialog.getByRole("button", "Edit")).toHaveCount(0)
       );
       yield* Effect.promise(() =>
         expect(
@@ -188,7 +189,7 @@ test("the open card's menu runs a letter once, and an emptied note says it keeps
     Effect.gen(function* () {
       const id = yield* library.create("Emptied by mistake");
       yield* gotoApp(browser, `/?card=${id}`);
-      const dialog = screen.getByRole("dialog");
+      const dialog = openCard(browser);
       const pinned = () =>
         library.client.cards.get(id).then((card) => card.isPinned);
       yield* Effect.promise(() =>
@@ -203,13 +204,15 @@ test("the open card's menu runs a letter once, and an emptied note says it keeps
       );
       yield* Effect.promise(() => expect.poll(pinned).toBe(true));
 
-      const content = dialog.getByRole("textbox", "Markdown content");
-      yield* Effect.promise(() => content.click());
+      yield* editNote(browser, dialog);
       yield* Effect.promise(() => browser.keyboard.press("ControlOrMeta+a"));
       yield* Effect.promise(() => browser.keyboard.press("Backspace"));
-      yield* Effect.promise(() => dialog.focus());
-      yield* Effect.promise(() => browser.keyboard.press("e"));
-      yield* Effect.promise(() => expect(dialog).toBeHidden());
+      yield* Effect.promise(() => browser.keyboard.press("Escape"));
+      yield* Effect.promise(() =>
+        expect(dialog.getByRole("textbox", "Markdown content")).toHaveText(
+          "Emptied by mistake"
+        )
+      );
       yield* Effect.promise(() =>
         expect(
           screen.getByText(

@@ -784,7 +784,8 @@
       "openTooltip": "Open the link",
       "previousCard": "Previous card",
       "titleLabel": "Title",
-      "titlePlaceholder": "Untitled link"
+      "titlePlaceholder": "Untitled link",
+      "editTooltip": "Edit the note"
     },
     "saveState": {
       "error": "Couldn't save",
@@ -976,7 +977,6 @@
       "placeholder": "Enter your quote…"
     },
     "text": {
-      "focus": "Focus",
       "placeholder": "Write a note…",
       "tooLarge": "Notes can be up to 512 KiB of UTF-8 text"
     },
@@ -1132,10 +1132,6 @@
       "dropUnsupported": "Paste text or Markdown into this note.",
       "pasteUnsupported": "Paste plain text or Markdown."
     },
-    "focus": {
-      "description": "Focus mode: only the note is on screen. Press Escape to leave.",
-      "wordCount": "{count, plural, one {# word} other {# words}}"
-    },
     "noteCapture": {
       "linkSaved": "Link saved",
       "saved": "Saved"
@@ -1200,7 +1196,10 @@
       "upgradePlaceholder": "Upgrade to Pro to add more cards…",
       "saveFailed": "Failed to save note",
       "savingOffline": "You're offline. This note will save when you reconnect.",
-      "focus": "Focus",
+      "newNote": "New note",
+      "draft": "Draft",
+      "discard": "Discard",
+      "discarded": "Note discarded",
       "resaved": "Already in Teak · Moved to the top",
       "resavedFromArchive": "Already in Teak · Moved back from Archive",
       "inTrash": "This link is in Trash",
@@ -1503,7 +1502,7 @@
       "previousOrNextCard": "Previous or next card",
       "addTag": "Add a tag",
       "writeNote": "Write a note",
-      "focusNote": "Focus on the note",
+      "editNote": "Edit the note",
       "openOrDownload": "Open the link or download the file",
       "openLink": "Open the link",
       "markLinkDone": "Mark a link done",

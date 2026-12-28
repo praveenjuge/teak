@@ -7,6 +7,7 @@ import * as Component from "effect/ui/Component";
 import * as Html from "effect/ui/html/Html";
 import * as Mount from "effect/ui/Mount";
 import * as Subscription from "effect/ui/Subscription";
+import * as UiAtom from "effect/ui/UiAtom";
 import * as UiSchema from "effect/ui/UiSchema";
 import { ReaderRequest } from "@/components/card-previews/ArticleReader";
 import { articleReaderState } from "@/components/card-previews/articleReaderState";
@@ -22,7 +23,6 @@ import { claimPaste } from "@/components/providers/fileDropZone";
 import type { CardLinkOptions } from "@/components/text-editor/types";
 import { Confirmation } from "@/components/ui/Confirmation";
 import { dataOf } from "@/lib/appStore/store";
-import type { AppServices } from "@/lib/appStore/ui";
 import { cardActionAvailable } from "@/lib/cardActions";
 import { cardCopyKind, cardCopyText } from "@/lib/cardCopy";
 import type { RunnableCardActionId } from "@/lib/cardRunner";
@@ -37,13 +37,14 @@ import {
   isTextEntryTarget,
   linkThumbnailFileProblem,
 } from "@/lib/linkThumbnail";
+import { EditNoteWindow } from "@/components/note-window/EditNoteWindow";
 import { OnPhone } from "@/lib/phoneAtom";
 import { focusedElement, giveFocusBack } from "@/lib/returnFocus";
 import { listen, resource } from "@/lib/scoped";
 import { ShowError } from "@/lib/toastCommand";
 import { CardDialog, cardDialogEvents } from "./CardDialog";
 import { StageView } from "./CardStage";
-import type { CardControl, Controls } from "./cardControls";
+import { type CardControl, type Controls, canEditNote } from "./cardControls";
 import {
   CardEdits,
   caughtUp,
@@ -52,10 +53,10 @@ import {
   saveStarted,
   saveStateOf,
   type TextField,
-  TextUpdate,
   textOf,
   unsavedUpdates,
   withEdit,
+  withRefused,
 } from "./cardEdits";
 import { cardModalFrameClass } from "./cardModalFrame";
 import {
@@ -75,11 +76,9 @@ import {
   RunAction,
   SavePdf,
   SendEdits,
-  sendEdits,
   TellBacklinkOpened,
   TellEmptied,
   TellOpened,
-  TellSaved,
 } from "./openCardCommands";
 import {
   LinkedCards,
@@ -87,6 +86,10 @@ import {
   OpenCardDetails,
   searchLinkedCards,
 } from "./openCardReads";
+import { KeepEdits, keepEditsEvents } from "./keepEdits";
+import { refusedEditsAtom } from "./refusedEdits";
+
+const Refused = UiAtom.share(refusedEditsAtom, { name: "RefusedEdits" });
 
 const AUTOSAVE_DELAY_MS = 800;
 const SAVED_CONFIRMATION_MS = 2000;
@@ -121,6 +124,8 @@ const Model = Schema.Struct({
   /** The card shown last, which stays while the dialog closes. */
   card: Schema.NullOr(OpenedCard),
   downloading: Schema.Boolean,
+  /** What the panel shows of the note while its window is open over it. */
+  editing: Schema.NullOr(Schema.String),
   edits: CardEdits,
   /** The link whose picture is being changed. */
   image: Schema.NullOr(
@@ -159,6 +164,7 @@ const NO_REQUEST = { busy: false, request: null };
 /** What starts over with each card. */
 const freshCard = {
   arrived: false,
+  editing: null,
   jump: null,
   landing: false,
   leaving: null,
@@ -203,17 +209,18 @@ export type OpenCardEvent = typeof OpenCardEvent.Type;
 const Message = UiSchema.TaggedEnum({
   ...outcomes,
   ...cardDialogEvents,
+  ...keepEditsEvents,
   AutosaveDue: {},
   /** The card came, or changed. */
   CardArrived: { missing: Schema.Boolean },
   ConfirmedDelete: {},
+  /** The note's window closes, and what is left in it is saved. */
+  DoneEditing: {},
   Escaped: {},
   /** The dialog opened, closed, or shows another card. */
   Moved: {},
   NestedClosed: {},
   NestedGone: {},
-  /** The page is closing, or going to the background. */
-  LeftPage: {},
   LinksArrived: { targets: Targets },
   PastedImage: { file: Schema.instanceOf(File) },
   Refreshed: { cardId: Schema.String },
@@ -267,58 +274,6 @@ const WatchCard = Mount.makeStream(
   (_node: HTMLElement, first, changes) =>
     Stream.map(Stream.concat(Stream.succeed(first), changes), ({ missing }) =>
       Message.CardArrived({ missing })
-    )
-);
-
-/**
- * Asks before the page closes on edits that aren't saved, and sends the ones
- * left when the dialog goes with its page.
- */
-const KeepEdits = Mount.makeStream(
-  "KeepCardEdits",
-  {
-    args: {
-      cardId: Schema.NullOr(Schema.String),
-      saving: Schema.Boolean,
-      updates: Schema.Array(TextUpdate),
-    },
-  },
-  (_node: HTMLElement, first, changes) =>
-    Stream.callback<typeof Message.cases.LeftPage.Type, never, AppServices>(
-      (queue) =>
-        Effect.gen(function* () {
-          const send = yield* sendEdits;
-          let latest = first;
-          yield* Effect.addFinalizer(() =>
-            latest.cardId && latest.updates.length > 0
-              ? Effect.forkDetach(send(latest.cardId, latest.updates))
-              : Effect.void
-          );
-          const leave = () => {
-            const waits = latest.saving || latest.updates.length > 0;
-            if (waits) {
-              Queue.offerUnsafe(queue, Message.LeftPage());
-            }
-            return waits;
-          };
-          yield* listen(window, "beforeunload", (event: BeforeUnloadEvent) => {
-            if (leave()) {
-              event.preventDefault();
-              // Older Chrome and Safari need returnValue set to ask.
-              event.returnValue = "";
-            }
-          });
-          yield* listen(document, "visibilitychange", () => {
-            if (document.visibilityState === "hidden") {
-              leave();
-            }
-          });
-          yield* Stream.runForEach(changes, (next) =>
-            Effect.sync(() => {
-              latest = next;
-            })
-          );
-        })
     )
 );
 
@@ -467,6 +422,7 @@ export const OpenCard = Html.component({
       select: ({ card, edits }) => linkedIds(card, edits),
     },
     phone: OnPhone,
+    refused: Refused,
   },
 })
   .make({
@@ -503,14 +459,13 @@ export const OpenCard = Html.component({
         );
         return notice ? [TellEmptied.make({ message: notice })] : [];
       };
-      const send = (toLeave: Leaving | null, asked = false) =>
+      const send = (toLeave: Leaving | null) =>
         cardId && unsaved.length > 0
           ? $.evolve({
               edits: saveStarted(edits),
               leaving: toLeave ?? leaving,
             }).run(
               SendEdits.make({
-                asked,
                 cardId,
                 leaving: toLeave ? $.model.opening : null,
                 updates: unsaved,
@@ -656,6 +611,23 @@ export const OpenCard = Html.component({
               ReplaceImage.make({ cardId: card.id, file, source })
             );
       };
+      const editNote = () =>
+        card && canEditNote(card)
+          ? $.evolve({ editing: contentOf(card, edits) })
+          : $.model;
+      const doneEditing = () => {
+        // An emptied note keeps the text it last saved, and shows it again.
+        const told = emptied();
+        const saved = send(null);
+        return told.length > 0
+          ? saved
+              .evolve({
+                editing: null,
+                edits: withEdit(saved.model.edits, "content", undefined),
+              })
+              .run(...told)
+          : saved.evolve({ editing: null });
+      };
       const press = (control: CardControl) => {
         switch (control) {
           case "close":
@@ -666,6 +638,8 @@ export const OpenCard = Html.component({
             return ask("delete");
           case "download":
             return download();
+          case "edit":
+            return editNote();
           case "folder":
             return ask("folders");
           case "next":
@@ -713,6 +687,8 @@ export const OpenCard = Html.component({
             return canRead(card)
               ? show(view === "read" ? "preview" : "read")
               : $.model;
+          case "edit":
+            return editNote();
           case "highlight":
             return view === "read" ? askReader("highlight") : $.model;
           case "select":
@@ -738,7 +714,6 @@ export const OpenCard = Html.component({
           return left && updates.length > 0
             ? next.run(
                 SendEdits.make({
-                  asked: false,
                   cardId: left.id,
                   leaving: null,
                   updates,
@@ -753,15 +728,19 @@ export const OpenCard = Html.component({
           if (!(open && card)) {
             return $.model;
           }
-          const same = $.model.arrived && $.model.card?.id === card.id;
-          const next = $.evolve({
+          if ($.model.arrived && $.model.card?.id === card.id) {
+            return $.evolve({ card, edits: caughtUp(card, edits) });
+          }
+          // What couldn't be saved before it closed is back, and tried again.
+          const kept = (!card.isDeleted && $.reads.refused.get(card.id)) || [];
+          return $.evolve({
             arrived: true,
             card,
-            edits: caughtUp(card, edits),
-          });
-          return same
-            ? next
-            : next.run(TellOpened.make({ card }).pipe(Command.asNoop));
+            edits: caughtUp(card, withRefused(edits, kept)),
+          }).run(
+            TellOpened.make({ card }).pipe(Command.asNoop),
+            ...(kept.length > 0 ? [Autosave.make()] : [])
+          );
         },
         LinksArrived: ({ targets }) => $.evolve({ targets }),
 
@@ -773,22 +752,18 @@ export const OpenCard = Html.component({
         LeftNotes: () => send(null),
         LeftTitle: () => send(null),
         LeftPage: () => send(null),
-        // Asked for with everything already saved, it only says so.
-        Saved: () =>
-          card && unsaved.length === 0 && edits.saving === 0
-            ? $.run(TellSaved.make({}).pipe(Command.asNoop))
-            : send(null, true),
+        DoneEditing: doneEditing,
         SentEdits: ({
-          asked,
           cardId: sentFor,
           failed,
           leaving: toLeave,
+          refused,
           sent,
         }) => {
           const current = sentFor === cardId;
           // The same card, reopened since, is not the one to leave.
           const heading = toLeave === $.model.opening ? leaving : null;
-          const ended = saveEnded(edits, { current, failed, sent });
+          const ended = saveEnded(edits, { current, failed, refused, sent });
           const next = $.evolve({
             // The card may have had these edits before the save was answered.
             edits: current && card ? caughtUp(card, ended) : ended,
@@ -800,10 +775,7 @@ export const OpenCard = Html.component({
             return next;
           }
           const confirmed = next.run(HideSaved.make());
-          const told = asked
-            ? confirmed.run(TellSaved.make({}).pipe(Command.asNoop))
-            : confirmed;
-          return heading ? go(told, heading) : told;
+          return heading ? go(confirmed, heading) : confirmed;
         },
         SavedShown: () => $.evolve({ edits: { ...edits, confirmed: false } }),
         SaveSlow: () => $.evolve({ slow: true }),
@@ -930,7 +902,7 @@ export const OpenCard = Html.component({
           notes: textOf(card, edits, "notes") ?? "",
           summary: card.aiSummary ?? null,
         },
-        saveStatus: saveStatus(),
+        saveStatus: model.editing === null ? saveStatus() : null,
         stage: {
           canReplaceImage: editable,
           canRetry: !card.isDeleted,
@@ -939,7 +911,8 @@ export const OpenCard = Html.component({
             card.type === "text"
               ? linksFrom(card.id, onOpenCard !== null, model.targets)
               : undefined,
-          content,
+          // Still under its window, which redraws only itself.
+          content: model.editing ?? content,
           highlights: editable ? highlights : null,
           jump: model.jump,
           request: model.reader.request,
@@ -982,6 +955,23 @@ export const OpenCard = Html.component({
               shown,
             },
           }),
+          shown &&
+            canEditNote(shown.card) &&
+            EditNoteWindow(h, {
+              key: `note:${shown.card.id}`,
+              onEmit: (event) => event,
+              props: {
+                cardLinks: shown.stage.cardLinks,
+                content,
+                open: open && model.editing !== null,
+                panel: {
+                  ...shown.panel,
+                  canPickType: shown.canPickType,
+                  card: shown.card,
+                },
+                saveStatus: saveStatus(),
+              },
+            }),
           Confirmation(h, {
             key: "delete",
             onEmit: {

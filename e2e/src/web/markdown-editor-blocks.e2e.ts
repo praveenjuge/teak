@@ -1,13 +1,9 @@
 import { prepareMarkdown } from "@teak/shared/text/preparedMarkdown";
 import { Effect } from "effect";
 import { runSpec } from "../effect/suite";
-import { gotoApp, reloadApp } from "../helpers/app";
+import { gotoApp, newNote, noteWindow, reloadApp } from "../helpers/app";
 import { describe } from "../helpers/test";
-import {
-  COMPOSER_EDITOR,
-  getBlockEditor,
-  pasteMarkdown,
-} from "./editor-library";
+import { NOTE_EDITOR, pasteMarkdown } from "./editor-library";
 import { expect, generateTestContent, test } from "./fixtures";
 
 describe("Markdown editor: blocks and literal text", () => {
@@ -22,9 +18,9 @@ describe("Markdown editor: blocks and literal text", () => {
         yield* gotoApp(browser, "/");
         const marker = generateTestContent("Editor blocks");
         const markdown = `# ${marker}\n\n## Section\n\n### Detail\n\n**Bold** *italic* ~~strike~~ \`inline\`\n\n[Link](https://example.com)\n\n- Parent\n  - Child\n\n3. Third\n4. Fourth\n\n- [ ] Pending\n- [x] Done\n\n> Quote\n\n\`\`\`ts\nconst value = 1;\n\`\`\`\n\n---`;
-        const composer = screen.getByRole("group", "Markdown content editor");
-        yield* pasteMarkdown(browser, COMPOSER_EDITOR, markdown);
-        yield* getBlockEditor(composer);
+        yield* newNote({ browser, screen });
+        const composer = noteWindow(browser);
+        yield* pasteMarkdown(browser, NOTE_EDITOR, markdown);
         yield* Effect.promise(() =>
           expect(
             composer.getByRole("heading", marker, { exact: false })
@@ -84,10 +80,8 @@ describe("Markdown editor: blocks and literal text", () => {
         yield* gotoApp(browser, "/");
         const run = `run=${Date.now()}`;
         const url = `https://example.com/wiki/Tectona_grandis?${run}&lang=en`;
-        const composer = screen.getByRole("group", "Markdown content editor");
-        yield* getBlockEditor(composer).pipe(
-          Effect.flatMap((value) => Effect.promise(() => value.fill(url)))
-        );
+        const editor = yield* newNote({ browser, screen });
+        yield* Effect.promise(() => editor.fill(url));
         yield* Effect.promise(() => screen.getByRole("button", "Save").click());
         const findCreated = () =>
           Effect.promise(() =>

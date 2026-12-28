@@ -43,7 +43,7 @@ const Message = Schema.Union([
 ]);
 type H = Html.H<typeof Message.Type>;
 
-const OpenCardSchema = Schema.declare(
+export const OpenCardSchema = Schema.declare(
   (value: unknown): value is OpenCard => typeof value === "function"
 );
 const Saving = UiAtom.share(savingSearchAtom, { name: "SavingSearch" });

@@ -5,7 +5,7 @@ import * as UiSchema from "effect/ui/UiSchema";
 import { followShortcuts } from "@/lib/followShortcuts";
 import { observeResize } from "@/lib/scoped";
 import { CARD_ID_ATTRIBUTE } from "../cards/cardElement";
-import { Composer, ComposerProps } from "../forms/Composer";
+import { Composer } from "../forms/Composer";
 import { GRID_COLUMNS_TEMPLATE, GRID_GUTTER } from "./gridColumns";
 import { focusCard } from "./gridTracker";
 import {
@@ -62,7 +62,6 @@ export const LibraryGrid = Html.component({
   name: "LibraryGrid",
   props: Schema.Struct({
     ...SelectableGridProps,
-    onOpenCard: ComposerProps.fields.onOpenCard,
     /** The card open beside the library. */
     openId: Schema.NullOr(Schema.String),
     showsComposer: Schema.Boolean,
@@ -77,7 +76,7 @@ export const LibraryGrid = Html.component({
       ? $.evolve({ composerHeight: message.height })
       : $.emit(message),
   view: (h, { composerHeight }) => {
-    const { onOpenCard, showsComposer, ...grid } = h.props;
+    const { showsComposer, ...grid } = h.props;
     // The composer stays its own element over the cell the grid keeps for
     // it, so nothing the grid does takes its focus or its text.
     return h.div
@@ -97,9 +96,7 @@ export const LibraryGrid = Html.component({
               h.div
                 .class("library-grid-cell")
                 .onMount(FollowHeight())
-                .children(
-                  Composer(h, { props: { autoFocus: false, onOpenCard } })
-                )
+                .children(Composer(h, {}))
             ),
         SelectableGrid(h, {
           key: "cards",

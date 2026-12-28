@@ -9,7 +9,6 @@ import {
 } from "./appCommands";
 import { type CardActionId, cardActionKeyName } from "./cardActions";
 import { dialogKeyName, OPEN_CARD_LINK_KEYS } from "./cardDialogKeys";
-import type { GoToViewOptions, LibraryView } from "./libraryViews";
 import { isApplePlatform, isModKey } from "./platform";
 
 type ShortcutsTranslator = TeakTranslator<"shortcuts">;
@@ -36,7 +35,7 @@ type ShortcutRowDefinition = Omit<ShortcutRow, "id" | "label"> & {
 };
 
 export const SAVE_NOTE_KEYS = ["Mod", "Enter"] as const;
-export const FOCUS_NOTE_KEYS = ["Mod", "E"] as const;
+export const EDIT_NOTE_KEYS = ["Mod", "E"] as const;
 
 export const REVISIT_KEYS = { archive: "a", keep: "k", undo: "z" } as const;
 
@@ -77,7 +76,7 @@ const SHORTCUT_GROUPS: {
       { id: "pin", keys: cardKey("pin") },
       { id: "addTag", keys: cardKey("addTags") },
       { id: "writeNote", keys: [dialogKeyName("focusNotes")] },
-      { id: "focusNote", keys: [...FOCUS_NOTE_KEYS], combo: true },
+      { id: "editNote", keys: [...EDIT_NOTE_KEYS], combo: true },
       { id: "openOrDownload", keys: [dialogKeyName("open")] },
       { id: "openLink", keys: [...OPEN_CARD_LINK_KEYS], combo: true },
       { id: "markLinkDone", keys: cardKey("done") },
@@ -190,7 +189,7 @@ export function ariaKeyShortcut(
     .join("+");
 }
 
-export function isFocusNoteKey(
+export function isEditNoteKey(
   event: Pick<
     KeyboardEvent,
     "altKey" | "ctrlKey" | "key" | "metaKey" | "shiftKey"
@@ -220,6 +219,10 @@ const TYPING_ROLES = new Set([
 
 export function isTypingTarget(target: EventTarget | null): boolean {
   if (!(target instanceof Element)) {
+    return false;
+  }
+  // A note shown to read, and the to-dos in it.
+  if (target.closest("[role='textbox'][aria-readonly='true']")) {
     return false;
   }
   const tag = target.tagName;
@@ -275,28 +278,6 @@ export function focusLibrarySearch(): boolean {
   input.focus();
   input.select();
   return true;
-}
-
-export function focusNewNoteComposer(): boolean {
-  const editor = Array.from(
-    document.querySelectorAll<HTMLElement>(
-      `[${NEW_NOTE_COMPOSER_ATTRIBUTE}] :is([contenteditable='true'], textarea)`
-    )
-  ).find(visible);
-  if (!editor) {
-    return false;
-  }
-  editor.focus();
-  editor.scrollIntoView({ block: "nearest" });
-  return true;
-}
-
-export function startNewNote(
-  goToView: (view: LibraryView, options?: GoToViewOptions) => void
-) {
-  if (!focusNewNoteComposer()) {
-    goToView("all", { focusComposer: true });
-  }
 }
 
 /**

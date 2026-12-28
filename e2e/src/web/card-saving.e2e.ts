@@ -4,17 +4,14 @@ import { hold, refuse } from "../helpers/answers";
 import { gotoApp } from "../helpers/app";
 import { pressWhileComposing } from "../helpers/page-hooks";
 import type { Browser } from "../helpers/test";
+import { openCard, editNote } from "./editor-library";
 import { expect, test } from "./fixtures";
 
 const NOTES = "[data-panel-field=notes]";
 const shownCard = (browser: Browser) =>
   browser.url().then((url) => new URL(url).searchParams.get("card"));
 
-test("an open card saves by itself, and says so when asked to save", ({
-  browser,
-  screen,
-  library,
-}) =>
+test("an open card and its note save by themselves", ({ browser, library }) =>
   runSpec(
     Effect.gen(function* () {
       const id = yield* library.create("Saved as you type", {
@@ -22,9 +19,8 @@ test("an open card saves by itself, and says so when asked to save", ({
       });
       const saved = () => library.client.cards.get(id);
       yield* gotoApp(browser, `/?card=${id}`);
-      const dialog = screen.getByRole("dialog");
+      const dialog = openCard(browser);
       const notes = browser.locator(NOTES);
-      const toast = browser.locator('[data-slot="toast"]');
       yield* Effect.promise(() => notes.fill("New note"));
       yield* Effect.promise(() =>
         expect.poll(() => saved().then((card) => card.notes)).toBe("New note")
@@ -38,15 +34,13 @@ test("an open card saves by itself, and says so when asked to save", ({
       yield* Effect.promise(() => expect(notes).toBeFocused());
 
       const content = dialog.getByRole("textbox", "Markdown content");
-      yield* Effect.promise(() => content.click());
+      yield* editNote(browser, dialog);
       yield* Effect.promise(() => browser.keyboard.press("ControlOrMeta+a"));
       yield* Effect.promise(() => browser.keyboard.type("Saved by hand"));
       yield* Effect.promise(() =>
         browser.keyboard.press("ControlOrMeta+Enter")
       );
-      yield* Effect.promise(() =>
-        expect(toast.filter({ hasText: "Changes saved" })).toBeVisible()
-      );
+      yield* Effect.promise(() => expect(content).toHaveText("Saved by hand"));
       yield* Effect.promise(() =>
         expect
           .poll(() => saved().then((card) => card.content))
@@ -55,7 +49,7 @@ test("an open card saves by itself, and says so when asked to save", ({
     })
   ));
 
-test("a refused edit stays: the save key sends it again, and Escape leaves on the second press", ({
+test("a refused edit stays: Done sends it again, Escape leaves on the second press, and the card has it when it opens again", ({
   browser,
   screen,
   library,
@@ -64,14 +58,14 @@ test("a refused edit stays: the save key sends it again, and Escape leaves on th
     Effect.gen(function* () {
       const id = yield* library.create("Refused edits", { notes: "Old note" });
       yield* gotoApp(browser, `/?card=${id}`);
-      const dialog = screen.getByRole("dialog");
+      const dialog = openCard(browser);
       const notes = browser.locator(NOTES);
       const failed = dialog
         .getByRole("status")
         .filter({ hasText: "Couldn't save" });
       const outage = yield* refuse(browser, "PATCH", `/v1/cards/${id}`, 400);
       const content = dialog.getByRole("textbox", "Markdown content");
-      yield* Effect.promise(() => content.click());
+      yield* editNote(browser, dialog);
       yield* Effect.promise(() => browser.keyboard.press("ControlOrMeta+a"));
       yield* Effect.promise(() => browser.keyboard.type("Sent twice"));
       yield* Effect.promise(() =>
@@ -80,6 +74,7 @@ test("a refused edit stays: the save key sends it again, and Escape leaves on th
       yield* Effect.promise(() => expect(failed).toBeVisible());
       yield* Effect.promise(() => expect(content).toHaveText("Sent twice"));
       yield* outage.works;
+      yield* editNote(browser, dialog);
       yield* Effect.promise(() =>
         browser.keyboard.press("ControlOrMeta+Enter")
       );
@@ -99,11 +94,17 @@ test("a refused edit stays: the save key sends it again, and Escape leaves on th
       yield* Effect.promise(() => browser.keyboard.press("Escape"));
       yield* Effect.promise(() => expect(dialog).toBeHidden());
 
-      // What was refused is gone from the card.
+      // What was refused is back with the card, and saves once it can.
+      yield* again.works;
       yield* Effect.promise(() =>
         screen.getByRole("button", "Text: Sent twice").click()
       );
-      yield* Effect.promise(() => expect(notes).toHaveValue("Old note"));
+      yield* Effect.promise(() => expect(notes).toHaveValue("Never saved"));
+      yield* Effect.promise(() =>
+        expect
+          .poll(() => library.client.cards.get(id).then((card) => card.notes))
+          .toBe("Never saved")
+      );
     })
   ));
 

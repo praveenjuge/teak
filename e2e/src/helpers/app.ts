@@ -158,14 +158,32 @@ export const reloadApp = Effect.fn("reloadApp")(function* (browser: Browser) {
 export const onScreenText = (screen: Screen, text: string) =>
   screen.getByText(text, { exact: false, visible: true });
 
+/** The library's first card, which a new note is started from. */
 export const composerOf = (screen: Screen) =>
-  screen.getByRole("textbox", "Markdown content", { visible: true });
+  screen.getByRole("button", "New note", { visible: true });
+
+/** The window a note is written in. */
+export const noteWindow = (browser: Browser) =>
+  browser.locator("[data-note-window]");
+export const noteEditor = (browser: Browser) =>
+  browser.locator(
+    '[data-note-window] [role="textbox"][contenteditable="true"]'
+  );
+
+/** Opens a new note from the first card; answers the box it is written in. */
+export const newNote = Effect.fn("newNote")(function* ({
+  browser,
+  screen,
+}: Surface) {
+  const editor = noteEditor(browser);
+  yield* Effect.promise(() => composerOf(screen).click());
+  yield* Effect.promise(() => expect(editor).toBeFocused());
+  return editor;
+});
 
 export const fillAndSubmitTextCard = Effect.fn("fillAndSubmitTextCard")(
-  function* ({ browser }: Surface, content: string) {
-    const editor = browser
-      .locator('form[data-card-creation-status="ready"]')
-      .getByRole("textbox", "Markdown content");
+  function* (surface: Surface, content: string) {
+    const editor = yield* newNote(surface);
     yield* eventually(
       "composer accepts the text",
       Effect.gen(function* () {
@@ -177,9 +195,7 @@ export const fillAndSubmitTextCard = Effect.fn("fillAndSubmitTextCard")(
       { timeout: "30 seconds" }
     );
     yield* clickReplacedNode(
-      browser
-        .locator("form[data-card-creation-status]")
-        .getByRole("button", "Save")
+      noteWindow(surface.browser).getByRole("button", "Save")
     );
   }
 );

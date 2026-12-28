@@ -15,7 +15,6 @@ export function MarkdownTextEditor(props: MarkdownTextEditorProps) {
       minHeight: props.minHeight,
       placeholder: props.placeholder,
       takesFiles: Boolean(props.onPasteFiles),
-      takesFullScreen: Boolean(props.onOpenFullScreen),
       takesSave: Boolean(props.onSaveShortcut),
       value: props.value,
       variant: props.variant ?? "document",
@@ -24,9 +23,6 @@ export function MarkdownTextEditor(props: MarkdownTextEditorProps) {
       switch (event._tag) {
         case "Changed":
           props.onChange(event.markdown);
-          break;
-        case "FullScreen":
-          props.onOpenFullScreen?.();
           break;
         case "LimitExceeded":
           props.onLimitExceeded?.();

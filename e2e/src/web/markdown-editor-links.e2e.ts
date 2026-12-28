@@ -1,8 +1,9 @@
 import { Effect } from "effect";
 import { runSpec } from "../effect/suite";
+import { noteEditor } from "../helpers/app";
 import { blockAndRecordRequests } from "../helpers/page-hooks";
 import { describe } from "../helpers/test";
-import { DIALOG_EDITOR, getBlockEditor, pasteMarkdown } from "./editor-library";
+import { NOTE_EDITOR, pasteMarkdown } from "./editor-library";
 import { expect, generateTestContent, test } from "./fixtures";
 
 describe("Markdown editor: links, paste and themes", () => {
@@ -10,20 +11,20 @@ describe("Markdown editor: links, paste and themes", () => {
     runSpec(
       Effect.gen(function* () {
         const id = yield* library.create(generateTestContent("Safe paste"));
-        const dialog = yield* library.open(id);
-        const blocks = yield* getBlockEditor(dialog);
+        yield* library.edit(id);
+        const blocks = noteEditor(browser);
         const requests = yield* blockAndRecordRequests(
           browser,
           /private\.example/
         );
         const unsafe =
           '<img src="https://private.example/image.png" onerror="window.__editorInjected=true">[link](javascript:alert(1))';
-        yield* pasteMarkdown(browser, DIALOG_EDITOR, unsafe, unsafe);
+        yield* pasteMarkdown(browser, NOTE_EDITOR, unsafe, unsafe);
         yield* Effect.promise(() => expect(blocks).toContainText(unsafe));
         yield* Effect.promise(() =>
           expect(
             browser.locator(
-              `${DIALOG_EDITOR} img, ${DIALOG_EDITOR} script, ${DIALOG_EDITOR} a[href^='javascript:']`
+              `${NOTE_EDITOR} img, ${NOTE_EDITOR} script, ${NOTE_EDITOR} a[href^='javascript:']`
             )
           ).toHaveCount(0)
         );
@@ -48,18 +49,18 @@ describe("Markdown editor: links, paste and themes", () => {
           browser.setViewport({ width: 390, height: 844 })
         );
         const id = yield* library.create(generateTestContent("Formatting"));
-        const dialog = yield* library.open(id);
+        yield* library.edit(id);
         yield* Effect.promise(() =>
           browser.evaluate(() => {
             document.documentElement.classList.add("dark");
             return null;
           })
         );
-        const blocks = yield* getBlockEditor(dialog);
+        const blocks = noteEditor(browser);
         yield* Effect.promise(() => blocks.press("ControlOrMeta+a"));
         yield* Effect.promise(() => screen.getByRole("button", "Bold").click());
         yield* Effect.promise(() =>
-          expect(browser.locator(`${DIALOG_EDITOR} strong`)).toBeVisible()
+          expect(browser.locator(`${NOTE_EDITOR} strong`)).toBeVisible()
         );
         yield* Effect.promise(() => blocks.press("ControlOrMeta+Enter"));
         yield* Effect.promise(() =>

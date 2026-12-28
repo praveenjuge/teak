@@ -3,13 +3,15 @@ import * as Atom from "effect/reactivity/Atom";
 import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { cardElement } from "@/components/cards/cardElement";
 import { isOptimisticCard } from "@/components/cards/types";
-import { addSharedText, requestFocus } from "@/components/forms/composerState";
+import { addSharedText, openNewNote } from "@/components/forms/composerState";
+import { savePasted } from "@/components/forms/saveNote";
 import { makeGridFocus } from "@/components/grids/gridFocus";
 import { focusRevisitDeck } from "@/components/revisit/focusRevisitDeck";
 import { type AppStore, appStoreAtom } from "@/lib/appStore/store";
-import { StoreService } from "@/lib/appStore/ui";
-import { isTypingTarget } from "@/lib/keyboardShortcuts";
+import { type AppServices, StoreService } from "@/lib/appStore/ui";
+import { isOverlayOpen, isTypingTarget } from "@/lib/keyboardShortcuts";
 import { focusedElement, giveFocusBack } from "@/lib/returnFocus";
+import { fire, listen } from "@/lib/scoped";
 import { takeSharedFilesFor } from "@/lib/share/offerSharedFiles";
 import { steadyAtom } from "@/lib/steadyAtom";
 import { type LibraryPlace, makeLibraryAddress } from "./address";
@@ -77,6 +79,27 @@ const makeScreen = (
   const cardIdAtom = Atom.make(
     (read) => read(address.inputAtom).selectedCardId
   );
+  /**
+   * Text pasted on the page, where nothing is being written, is saved or
+   * opens in a new note. Files are the drop zone's.
+   */
+  const takePastes = Effect.gen(function* () {
+    const services = yield* Effect.context<AppServices>();
+    yield* listen(document, "paste", (event: ClipboardEvent) => {
+      const text = event.clipboardData?.getData("text/plain") ?? "";
+      if (
+        event.defaultPrevented ||
+        !text.trim() ||
+        event.clipboardData?.files.length ||
+        isTypingTarget(event.target) ||
+        isOverlayOpen()
+      ) {
+        return;
+      }
+      event.preventDefault();
+      fire(Effect.provideContext(savePasted(text), services));
+    });
+  });
   let closing: string | null = null;
   /**
    * Gives the focus back after a card. Its dialog or the outline before it
@@ -129,15 +152,14 @@ const makeScreen = (
         ),
         follow(gridIdsAtom, (ids) => Effect.sync(() => gridFocus.shows(ids))),
         address.draft ? addSharedText(address.draft) : Effect.void,
-        // Before the composer's focus, which takes the share out of the URL.
+        // Before the new note opens, which takes the share out of the URL.
         follow(address.sharedFilesAtom, takeSharedFilesFor),
-        // Clearing the request can redraw the composer, so the focus goes
-        // there once the URL has changed.
         follow(address.focusComposerAtom, (asked) =>
           asked
-            ? Effect.andThen(address.focusedComposer, requestFocus)
+            ? Effect.andThen(address.focusedComposer, openNewNote)
             : Effect.void
         ),
+        place.view === "trash" ? Effect.void : takePastes,
       ],
       { discard: true }
     ).pipe(

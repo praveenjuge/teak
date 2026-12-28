@@ -215,7 +215,7 @@ jobs:
           # The specs that failed on GitHub now and then, 50 times each. Drop
           # one once it has passed here for a week.
           - name: Repeat flaky browser specs
-            args: --config e2e.config.ts --repeat-each 50 src/web/focus-mode.e2e.ts src/web/card-menu.e2e.ts src/web/grid-layout-stability.e2e.ts src/web/data-layer.e2e.ts src/web/offline.e2e.ts
+            args: --config e2e.config.ts --repeat-each 50 src/web/note-window.e2e.ts src/web/card-menu.e2e.ts src/web/grid-layout-stability.e2e.ts src/web/data-layer.e2e.ts src/web/offline.e2e.ts
             filter: "@teak/e2e @teak/web @teak/backend @teak/scripts teak-cli"
             artifact: e2e-repeat-browser
             timeout: 60

@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, mock } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import { it, TestClock } from "@teak/shared/testing/effectTest";
 import { Clock, Effect } from "effect";
+import * as Atom from "effect/reactivity/Atom";
 import type { Page } from "@/__tests__/helpers/page";
 import type { ClientCard } from "@/lib/cardTypes";
 
@@ -38,6 +39,7 @@ const { act, openPage, draw } = await import("@/__tests__/helpers/page");
 const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
 const transport = await createAppTransport();
 const { OpenCard } = await import("../OpenCard");
+const { refusedEditsAtom } = await import("../refusedEdits");
 
 type Props = typeof OpenCard.Props.Type;
 type Event = import("../OpenCard").OpenCardEvent;
@@ -120,7 +122,10 @@ beforeEach(() => {
 afterEach(() =>
   Effect.runPromise(
     Effect.gen(function* () {
-      yield* act(() => root?.close());
+      yield* act(() => {
+        root?.run(Atom.set(refusedEditsAtom, new Map()));
+        root?.close();
+      });
       root = undefined;
       yield* settle();
       transport.reset();
@@ -178,10 +183,24 @@ const press = Effect.fnUntraced(function* (
 const dialog = () => document.getElementById("dialog");
 const status = () => dialog()?.querySelector("[role=status]")?.textContent;
 const tags = () => events.map(({ _tag }) => _tag);
-/** Ctrl+Enter in the note. */
+const written = () =>
+  document.querySelector<HTMLTextAreaElement>("[data-note-window] textarea");
+/** The note's box in the window it is written in. */
+const editor = Effect.fnUntraced(function* () {
+  yield* until(() => written() !== null);
+  return written() as HTMLTextAreaElement;
+});
+/** Opens the note's window with its button. */
+const edit = Effect.fnUntraced(function* () {
+  yield* act(() => {
+    dialog()?.querySelector<HTMLElement>("[aria-keyshortcuts$='+E']")?.click();
+  });
+  yield* settle();
+});
+/** Ctrl+Enter in the note's window. */
 const saveKey = Effect.fnUntraced(function* () {
   yield* act(() => {
-    field("Markdown content").dispatchEvent(
+    written()?.dispatchEvent(
       new KeyboardEvent("keydown", {
         bubbles: true,
         cancelable: true,
@@ -213,21 +232,40 @@ const quietly = Effect.fnUntraced(function* (
   );
 });
 
-it.effect(
-  "a note saved from its editor says so, and one that saves itself doesn't",
-  () =>
-    Effect.gen(function* () {
-      yield* show({ card: cardOf() });
-      yield* type(field("Markdown content"), "Saved by itself");
-      yield* wait(900);
-      yield* settle();
-      expect(writes).toHaveLength(1);
-      expect(said).toEqual([]);
-      yield* type(field("Markdown content"), "Saved by hand");
-      yield* saveKey();
-      expect(writes).toHaveLength(2);
-      expect(said.map(({ message }) => message)).toEqual(["Changes saved"]);
-    })
+it.effect("a note is read in the card and written in a window over it", () =>
+  Effect.gen(function* () {
+    yield* show({ card: cardOf() });
+    expect(field("Markdown content").disabled).toBe(true);
+    expect(written()).toBeNull();
+    yield* edit();
+    yield* type(yield* editor(), "Saved by itself");
+    // The card under the window waits, and shows the text once it closes.
+    expect(field("Markdown content").value).toBe("A note");
+    yield* wait(900);
+    yield* settle();
+    expect(writes).toHaveLength(1);
+    yield* type(yield* editor(), "Saved by hand");
+    yield* saveKey();
+    expect(writes).toHaveLength(2);
+    yield* until(() => written() === null);
+    expect(field("Markdown content").value).toBe("Saved by hand");
+    expect(tags()).toEqual([]);
+  })
+);
+
+it.effect("a note emptied in its window keeps the text it last saved", () =>
+  Effect.gen(function* () {
+    yield* show({ card: cardOf() });
+    yield* edit();
+    yield* type(yield* editor(), "");
+    yield* saveKey();
+    yield* until(() => written() === null);
+    expect(writes).toEqual([]);
+    expect(field("Markdown content").value).toBe("A note");
+    expect(said.map(({ message }) => message)).toEqual([
+      "Empty notes aren't saved. The note keeps its last text.",
+    ]);
+  })
 );
 
 it.effect("a saved text gives way to a later change from elsewhere", () =>
@@ -561,7 +599,7 @@ for (const [notesAre, saves] of [
   ["refused too", false],
 ] as const) {
   it.effect(
-    `a refused text is gone from the card once closed, its notes ${notesAre}`,
+    `a refused text is back when its card opens again, its notes ${notesAre}`,
     () =>
       Effect.gen(function* () {
         const card = cardOf();
@@ -576,18 +614,26 @@ for (const [notesAre, saves] of [
         yield* quietly(() =>
           Effect.gen(function* () {
             yield* show({ card: null, cardId: card.id, signedIn: true });
-            yield* type(field("Markdown content"), "Refused");
             yield* type(notes(), "New note");
+            yield* edit();
+            yield* type(yield* editor(), "Refused");
             yield* show({ cardId: null, open: false });
             yield* until(() => writes.length > 1);
             yield* settle();
           })
         );
+        // The notification leads back to the card, now that it has closed.
+        expect(said.at(-1)?.press).toBeDefined();
         yield* show({ cardId: card.id, open: true });
-        const kept = saves ? "New note" : "Old note";
-        yield* until(() => notes().value === kept);
-        expect(field("Markdown content").value).toBe("A note");
-        expect(notes().value).toBe(kept);
+        yield* until(() => notes().value === "New note");
+        expect(field("Markdown content").value).toBe("Refused");
+        expect(status()).toBe("Couldn't save");
+        // It is tried again, and once saved it isn't kept any longer.
+        writes.length = 0;
+        answer = () => null;
+        yield* wait(900);
+        yield* until(() => writes.length === (saves ? 1 : 2));
+        yield* until(() => status() === "Saved");
       })
   );
 }

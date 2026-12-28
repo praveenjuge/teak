@@ -784,7 +784,8 @@
       "openTooltip": "Abrir o link",
       "previousCard": "Card anterior",
       "titleLabel": "Título",
-      "titlePlaceholder": "Link sem título"
+      "titlePlaceholder": "Link sem título",
+      "editTooltip": "Editar a nota"
     },
     "saveState": {
       "error": "Não foi possível salvar",
@@ -976,7 +977,6 @@
       "placeholder": "Digite sua citação…"
     },
     "text": {
-      "focus": "Foco",
       "placeholder": "Escreva uma nota…",
       "tooLarge": "As notas podem ter até 512 KiB de texto UTF-8"
     },
@@ -1132,10 +1132,6 @@
       "dropUnsupported": "Cole texto ou Markdown nesta nota.",
       "pasteUnsupported": "Cole texto simples ou Markdown."
     },
-    "focus": {
-      "description": "Modo foco: só a nota fica na tela. Pressione Esc para sair.",
-      "wordCount": "{count, plural, one {# palavra} other {# palavras}}"
-    },
     "noteCapture": {
       "linkSaved": "Link salvo",
       "saved": "Salvo"
@@ -1200,7 +1196,10 @@
       "upgradePlaceholder": "Faça upgrade para o Pro para adicionar mais cards…",
       "saveFailed": "Não foi possível salvar a nota",
       "savingOffline": "Você está offline. Esta nota será salva quando você se reconectar.",
-      "focus": "Foco",
+      "newNote": "Nova nota",
+      "draft": "Rascunho",
+      "discard": "Descartar",
+      "discarded": "Nota descartada",
       "resaved": "Já está no Teak · Movido para o topo",
       "resavedFromArchive": "Já está no Teak · Tirado do Arquivo",
       "inTrash": "Este link está na lixeira",
@@ -1503,7 +1502,7 @@
       "previousOrNextCard": "Card anterior ou próximo",
       "addTag": "Adicionar uma tag",
       "writeNote": "Escrever uma nota",
-      "focusNote": "Focar na nota",
+      "editNote": "Editar a nota",
       "openOrDownload": "Abrir o link ou baixar o arquivo",
       "openLink": "Abrir o link",
       "markLinkDone": "Marcar um link como concluído",

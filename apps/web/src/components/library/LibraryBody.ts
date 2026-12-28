@@ -10,7 +10,7 @@ import { CardsGrid } from "../feedback/CardSkeleton";
 import { VaultSetupState } from "../feedback/VaultSetupState";
 import { SmartQueryChips } from "../folders/SmartQueryChips";
 import { smartQueryProps } from "../folders/smartQueryProps";
-import { ComposerProps } from "../forms/Composer";
+import { OpenCardSchema } from "../search/NoSearchResults";
 import { LibraryGrid } from "../grids/LibraryGrid";
 import { SelectableGridProps } from "../grids/SelectableGrid";
 import { PinnedStrip } from "../pinned";
@@ -61,7 +61,7 @@ export const LibraryBody = Html.component({
     /** What shows instead of the grid when it has no cards. */
     empty: EmptySchema,
     grid: Schema.Struct(SelectableGridProps),
-    onOpenCard: ComposerProps.fields.onOpenCard,
+    onOpenCard: Schema.optional(OpenCardSchema),
     /** The card open beside the library. */
     openId: Schema.NullOr(Schema.String),
     pinned: Schema.Array(TileCard),
@@ -106,7 +106,7 @@ export const LibraryBody = Html.component({
       if (grid.cards.length > 0) {
         return LibraryGrid(h, {
           key: "grid",
-          props: { ...grid, onOpenCard, openId, showsComposer },
+          props: { ...grid, openId, showsComposer },
           onEmit: {
             EditedTags: ({ card }) => Own.EditedTags({ card }),
             LeftFolder: ({ added }) => Own.LeftFolder({ added }),

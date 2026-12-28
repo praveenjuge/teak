@@ -9,6 +9,7 @@ import {
   saveStateOf,
   unsavedUpdates,
   withEdit,
+  withRefused,
 } from "../cardEdits";
 import { emptiedContentNotice } from "../cardModalText";
 
@@ -67,6 +68,7 @@ test("a save says so until the card read again has its value", () => {
   const saved = saveEnded(sending, {
     current: true,
     failed: false,
+    refused: [],
     sent: [{ field: "notes", value: "New" }],
   });
   expect(saveStateOf(cardOf(), saved)).toBe("saved");
@@ -92,6 +94,7 @@ test("a save that fails for the open card keeps the text to send again", () => {
   const ended = saveEnded(saveStarted(written), {
     current: true,
     failed: true,
+    refused: [{ field: "notes", value: "New" }],
     sent: [],
   });
   expect(saveStateOf(cardOf(), ended)).toBe("error");
@@ -102,9 +105,26 @@ test("a save that fails for the open card keeps the text to send again", () => {
 
 test("a save that fails for a card left behind leaves the open one alone", () => {
   const sending = saveStarted(saveStarted(NO_EDITS));
-  const ended = saveEnded(sending, { current: false, failed: true, sent: [] });
+  const ended = saveEnded(sending, {
+    current: false,
+    failed: true,
+    refused: [{ field: "notes", value: "Left" }],
+    sent: [],
+  });
   expect(ended.failed).toBe(false);
   expect(saveStateOf(cardOf(), ended)).toBe("saving");
+});
+
+test("a refused text goes under what was written since", () => {
+  const refused = [
+    { field: "notes", value: "Refused" },
+    { field: "content", value: "Kept" },
+  ] as const;
+  const { pending } = withRefused(
+    withEdit(NO_EDITS, "notes", "Newer"),
+    refused
+  );
+  expect(pending).toEqual({ content: "Kept", notes: "Newer" });
 });
 
 test.each([

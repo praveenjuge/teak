@@ -1,9 +1,16 @@
 import type { WebRoute } from "@e2e-dev/web";
 import { Effect } from "effect";
 import { runSpec } from "../effect/suite";
-import { appPath, gotoApp, gotoServerDrawn, reloadApp } from "../helpers/app";
+import {
+  appPath,
+  gotoApp,
+  gotoServerDrawn,
+  newNote,
+  noteEditor,
+  noteWindow,
+  reloadApp,
+} from "../helpers/app";
 import { describe } from "../helpers/test";
-import { getBlockEditor } from "./editor-library";
 import { expect, generateTestContent, test } from "./fixtures";
 
 describe("Markdown editor: typing before the page is live", () => {
@@ -24,12 +31,8 @@ describe("Markdown editor: typing before the page is live", () => {
     runSpec(
       Effect.gen(function* () {
         yield* gotoApp(browser, "/");
-        const composer = screen.getByRole("group", "Markdown content editor");
-        yield* getBlockEditor(composer).pipe(
-          Effect.flatMap((value) =>
-            Effect.promise(() => value.fill("kept from before"))
-          )
-        );
+        const editor = yield* newNote({ browser, screen });
+        yield* Effect.promise(() => editor.fill("kept from before"));
         yield* Effect.promise(() =>
           browser.route(/\/assets\/[^?]+\.js/, slowScripts(1500))
         );
@@ -40,24 +43,46 @@ describe("Markdown editor: typing before the page is live", () => {
         yield* Effect.promise(() => browser.keyboard.type("typed early"));
         yield* Effect.promise(() => loaded);
         const both = /^kept from before\s*typed early$/;
-        yield* getBlockEditor(composer).pipe(
-          Effect.flatMap((value) =>
-            Effect.promise(() => expect(value).toHaveText(both))
-          )
-        );
+        yield* Effect.promise(() => expect(editor).toHaveText(both));
 
         yield* Effect.promise(() => browser.unroute(/\/assets\/[^?]+\.js/));
         yield* reloadApp(browser);
-        yield* getBlockEditor(composer).pipe(
-          Effect.flatMap((value) =>
-            Effect.promise(() => expect(value).toHaveText(both))
-          )
+        yield* newNote({ browser, screen });
+        yield* Effect.promise(() => expect(editor).toHaveText(both));
+      })
+    ));
+
+  test("what is typed while a new note's window loads is in it", ({
+    browser,
+    webAccount: _signedIn,
+  }) =>
+    runSpec(
+      Effect.gen(function* () {
+        yield* Effect.promise(() =>
+          browser.route(/\/assets\/NewNoteWindow[^?]+\.js/, slowScripts(2500))
+        );
+        yield* gotoApp(browser, "/tags");
+        yield* Effect.promise(() => browser.keyboard.press("n"));
+        // Each of these letters is a shortcut on the page.
+        const text = "read, a new line and gl";
+        for (const character of text) {
+          yield* Effect.promise(() => browser.keyboard.type(character));
+        }
+        yield* Effect.promise(() => browser.keyboard.press("Backspace"));
+        expect(yield* Effect.promise(() => noteWindow(browser).count())).toBe(
+          0
+        );
+        const editor = noteEditor(browser);
+        yield* Effect.promise(() => expect(editor).toBeFocused());
+        yield* Effect.promise(() => browser.keyboard.type("o on"));
+        yield* Effect.promise(() =>
+          expect(editor).toHaveText("read, a new line and go on")
         );
       })
     ));
 
   for (const delay of [100, 900]) {
-    test(`typing while the page loads stays in the composer (scripts ${delay} ms late)`, ({
+    test(`typing while the page loads goes on in the note (scripts ${delay} ms late)`, ({
       browser,
       library,
       screen,
@@ -68,8 +93,11 @@ describe("Markdown editor: typing before the page is live", () => {
           yield* Effect.promise(() =>
             browser.route(/\/assets\/[^?]+\.js/, slowScripts(delay))
           );
-          // Drawn by the server, so it takes keys before any script has run.
-          const drawn = browser.locator("[data-editor-fallback]");
+          // The box the server drew takes keys before any script has run. Once
+          // the page is live, the first card is a button in its place.
+          const drawn = browser.locator(
+            "[data-new-note-composer] :is(textarea, button)"
+          );
           const { loaded } = yield* gotoServerDrawn(browser, "/", drawn);
           yield* Effect.promise(() => drawn.click());
           // Long enough to still be typing when the page takes over.
@@ -81,8 +109,8 @@ describe("Markdown editor: typing before the page is live", () => {
           }
           yield* Effect.promise(() => loaded);
           const more = text.replaceAll("these", "those");
-          const composer = screen.getByRole("group", "Markdown content editor");
-          const editor = yield* getBlockEditor(composer);
+          // The note's window takes over what is being written.
+          const editor = noteEditor(browser);
           yield* Effect.promise(() => expect(editor).toHaveText(text));
           yield* Effect.promise(() => expect(editor).toBeFocused());
           expect(
@@ -92,13 +120,7 @@ describe("Markdown editor: typing before the page is live", () => {
           // Again, now that the browser holds a draft the server knows nothing of.
           yield* Effect.promise(() => browser.goto("about:blank"));
           const reloaded = browser.goto(appPath("/"));
-          yield* Effect.promise(() =>
-            browser
-              .locator(
-                "[data-new-note-composer] :is(textarea, [contenteditable=true])"
-              )
-              .click()
-          );
+          yield* Effect.promise(() => drawn.click());
           for (const character of more) {
             yield* Effect.promise(() => browser.keyboard.type(character));
           }
@@ -123,7 +145,7 @@ describe("Markdown editor: typing before the page is live", () => {
 
           yield* Effect.promise(() => browser.unroute(/\/assets\/[^?]+\.js/));
           yield* reloadApp(browser);
-          yield* getBlockEditor(composer);
+          yield* newNote({ browser, screen });
           yield* Effect.promise(() => expect.poll(around).toBe(text));
         })
       ));

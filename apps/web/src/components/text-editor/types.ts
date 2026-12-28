@@ -32,7 +32,6 @@ export interface MarkdownTextEditorProps {
   minHeight?: string;
   onChange: (content: string) => void;
   onLimitExceeded?: () => void;
-  onOpenFullScreen?: () => void;
   onPasteFiles?: (files: File[]) => void;
   onSaveShortcut?: () => void;
   placeholder?: string;

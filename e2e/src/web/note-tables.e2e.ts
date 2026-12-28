@@ -2,13 +2,8 @@ import { lexMarkdown } from "@teak/shared/text/markdownTokens";
 import { Effect } from "effect";
 import { runSpec } from "../effect/suite";
 import { describe } from "../helpers/test";
-import {
-  COMPOSER_EDITOR,
-  DIALOG_EDITOR,
-  getBlockEditor,
-  goToEnd,
-  pasteMarkdown,
-} from "./editor-library";
+import { NOTE_EDITOR, goToEnd, pasteMarkdown } from "./editor-library";
+import { newNote, noteEditor, noteWindow } from "../helpers/app";
 import { expect, generateTestContent, test } from "./fixtures";
 
 const tableCells = (markdown: string) => {
@@ -38,9 +33,9 @@ describe("Tables in notes", () => {
       Effect.gen(function* () {
         const marker = generateTestContent("Tables");
         const id = yield* library.create(marker);
-        const dialog = yield* library.open(id);
-        const editor = yield* getBlockEditor(dialog);
-        yield* goToEnd(browser, DIALOG_EDITOR);
+        const dialog = yield* library.edit(id);
+        const editor = noteEditor(browser);
+        yield* goToEnd(browser, NOTE_EDITOR);
         yield* Effect.promise(() => editor.press("Enter"));
         yield* Effect.promise(() => editor.pressSequentially("/table"));
         yield* Effect.promise(() =>
@@ -171,10 +166,11 @@ describe("Tables in notes", () => {
           ).toBeVisible()
         );
 
-        const composer = screen.getByRole("group", "Markdown content editor");
+        yield* newNote({ browser, screen });
+        const composer = noteWindow(browser);
         yield* pasteMarkdown(
           browser,
-          COMPOSER_EDITOR,
+          NOTE_EDITOR,
           "| One | Two |\n| --- | --- |\n| 1 | 2 |"
         );
         yield* Effect.promise(() =>

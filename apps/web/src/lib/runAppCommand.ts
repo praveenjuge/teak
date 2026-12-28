@@ -9,9 +9,9 @@ import {
   paletteShuffleHref,
   settingsDataHref,
 } from "./commandPalette";
-import { focusLibrarySearch, startNewNote } from "./keyboardShortcuts";
+import { openNewNote } from "@/components/forms/composerState";
+import { focusLibrarySearch } from "./keyboardShortcuts";
 import { runLibraryCommand } from "./libraryCommands";
-import { libraryViewHref } from "./libraryViews";
 import { goTo, locationNow } from "./routerAtom";
 import {
   type AppCommand,
@@ -39,14 +39,6 @@ const open = (href: string) =>
 const searchNow = (registry: AtomRegistry.AtomRegistry) =>
   appSearchParams(locationNow(registry).search).toString();
 
-const newNote = Effect.suspend(() => {
-  let href: string | undefined;
-  startNewNote((view, options) => {
-    href = libraryViewHref(view, options);
-  });
-  return href === undefined ? Effect.void : open(href);
-});
-
 /**
  * Flips light and dark. Flipping back to what the system uses goes back to
  * following the system, so one toggle never turns "System" off for good.
@@ -68,7 +60,7 @@ const actions: Record<
   export: open(settingsDataHref("export")),
   import: open(settingsDataHref("import")),
   keyboardShortcuts: openOverlay("shortcuts"),
-  newNote,
+  newNote: openNewNote,
   recordAudio: runLibraryCommand("recordAudio"),
   search: Effect.sync(focusLibrarySearch),
   shuffle: Effect.flatMap(AtomRegistry.AtomRegistry, (registry) =>

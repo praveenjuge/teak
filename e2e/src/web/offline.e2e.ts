@@ -1,6 +1,12 @@
 import { Effect } from "effect";
 import { runSpec } from "../effect/suite";
-import { appPath, composerOf, gotoApp } from "../helpers/app";
+import {
+  appPath,
+  composerOf,
+  gotoApp,
+  newNote,
+  noteWindow,
+} from "../helpers/app";
 import { markProcessing } from "../helpers/processing";
 import type { Browser } from "../helpers/test";
 import { expect, test } from "./fixtures";
@@ -206,14 +212,12 @@ test("a note saved while offline shows at once, stays across pages, and arrives 
       );
 
       yield* setOnline(browser, false);
-      yield* Effect.promise(() => composerOf(screen).click());
+      yield* newNote({ browser, screen });
       yield* Effect.promise(() => browser.keyboard.type(text));
       yield* Effect.promise(() =>
         browser.keyboard.press("ControlOrMeta+Enter")
       );
-      yield* Effect.promise(() =>
-        expect(composerOf(screen)).not.toContainText(text)
-      );
+      yield* Effect.promise(() => expect(noteWindow(browser)).toHaveCount(0));
       yield* Effect.promise(() => expect(note).toBeVisible());
       yield* Effect.promise(() => menu.getByRole("link", "Favorites").click());
       yield* Effect.promise(() => expect(note).toHaveCount(0));

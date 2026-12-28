@@ -13,12 +13,14 @@ export const keepPlainEditor = () =>
 
 type Transport = Awaited<ReturnType<typeof createAppTransport>>;
 
-/** The composer on a page of its own, once its first reads are here. */
+/** The new note's window on a page of its own, once its first reads are here. */
 export const mountComposer = Effect.fnUntraced(function* (
   transport: Transport
 ) {
-  const { Composer } = yield* Effect.promise(() => import("../Composer"));
-  const { runComposer } = yield* Effect.promise(
+  const { NewNoteWindow } = yield* Effect.promise(
+    () => import("@/components/note-window/NewNoteWindow")
+  );
+  const { openNewNote, runComposer } = yield* Effect.promise(
     () => import("../composerState")
   );
   const container = document.createElement("div");
@@ -26,9 +28,8 @@ export const mountComposer = Effect.fnUntraced(function* (
   const root = openPage(container, transport.client);
   yield* act(() => {
     root.run(runComposer);
-    root.show(
-      draw(Composer, { autoFocus: false, onOpenCard: () => undefined })
-    );
+    root.show(draw(NewNoteWindow, {}));
+    root.run(openNewNote);
   });
   yield* act(transport.settle);
   return root;
@@ -39,7 +40,7 @@ export const textarea = () => {
     'textarea[aria-label="Markdown content"]'
   );
   if (!found) {
-    throw new Error("The composer isn't on the page");
+    throw new Error("The new note's window isn't open");
   }
   return found;
 };

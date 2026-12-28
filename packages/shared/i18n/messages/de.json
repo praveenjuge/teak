@@ -784,7 +784,8 @@
       "openTooltip": "Link öffnen",
       "previousCard": "Vorherige Karte",
       "titleLabel": "Titel",
-      "titlePlaceholder": "Link ohne Titel"
+      "titlePlaceholder": "Link ohne Titel",
+      "editTooltip": "Notiz bearbeiten"
     },
     "saveState": {
       "error": "Speichern fehlgeschlagen",
@@ -976,7 +977,6 @@
       "placeholder": "Zitat eingeben…"
     },
     "text": {
-      "focus": "Fokus",
       "placeholder": "Notiz schreiben…",
       "tooLarge": "Notizen können bis zu 512 KiB UTF-8-Text enthalten"
     },
@@ -1132,10 +1132,6 @@
       "dropUnsupported": "Fügen Sie Text oder Markdown in diese Notiz ein.",
       "pasteUnsupported": "Fügen Sie reinen Text oder Markdown ein."
     },
-    "focus": {
-      "description": "Fokusmodus: Nur die Notiz ist auf dem Bildschirm. Drücken Sie Esc, um ihn zu verlassen.",
-      "wordCount": "{count, plural, one {# Wort} other {# Wörter}}"
-    },
     "noteCapture": {
       "linkSaved": "Link gespeichert",
       "saved": "Gespeichert"
@@ -1200,7 +1196,10 @@
       "upgradePlaceholder": "Upgraden Sie auf Pro, um weitere Karten hinzuzufügen…",
       "saveFailed": "Die Notiz konnte nicht gespeichert werden",
       "savingOffline": "Sie sind offline. Diese Notiz wird gespeichert, sobald Sie wieder verbunden sind.",
-      "focus": "Fokus",
+      "newNote": "Neue Notiz",
+      "draft": "Entwurf",
+      "discard": "Verwerfen",
+      "discarded": "Notiz verworfen",
       "resaved": "Bereits in Teak · Nach oben verschoben",
       "resavedFromArchive": "Bereits in Teak · Aus dem Archiv zurückgeholt",
       "inTrash": "Dieser Link liegt im Papierkorb",
@@ -1503,7 +1502,7 @@
       "previousOrNextCard": "Vorherige oder nächste Karte",
       "addTag": "Tag hinzufügen",
       "writeNote": "Notiz schreiben",
-      "focusNote": "Notiz fokussieren",
+      "editNote": "Notiz bearbeiten",
       "openOrDownload": "Link öffnen oder Datei herunterladen",
       "openLink": "Link öffnen",
       "markLinkDone": "Link als erledigt markieren",

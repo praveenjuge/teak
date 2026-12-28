@@ -1,6 +1,12 @@
 import { Effect } from "effect";
 import { runSpec } from "../effect/suite";
-import { appHref, appPath, gotoApp, reloadApp } from "../helpers/app";
+import {
+  appHref,
+  appPath,
+  gotoApp,
+  noteEditor,
+  reloadApp,
+} from "../helpers/app";
 import { E2E_PASSWORD } from "../helpers/env";
 import { type Browser, describe } from "../helpers/test";
 import type { EditorLibrary } from "./editor-library";
@@ -67,9 +73,7 @@ const expectSharedDraft = Effect.fnUntraced(function* (
   browser: Browser,
   marker: string
 ) {
-  const composer = browser
-    .locator('form[data-card-creation-status="ready"]')
-    .getByRole("textbox", "Markdown content", { exact: false });
+  const composer = noteEditor(browser);
   yield* Effect.promise(() =>
     expect(composer).toContainText(`Notes on ${marker}`, {
       timeout: 30_000,

@@ -1,6 +1,6 @@
 import { Effect } from "effect";
 import { runSpec } from "../effect/suite";
-import { appPathname, gotoApp } from "../helpers/app";
+import { appPathname, gotoApp, noteEditor } from "../helpers/app";
 import { expect, generateTestContent, test } from "./fixtures";
 
 const pathOf = (url: Promise<string>) =>
@@ -110,9 +110,7 @@ test("the command palette goes to folders and cards, and leaves the editor its â
         })
       );
       yield* press("n");
-      const composer = screen.getByRole("textbox", "Markdown content", {
-        exact: false,
-      });
+      const composer = noteEditor(browser);
       yield* Effect.promise(() =>
         expect(composer).toBeFocused({ timeout: 30_000 })
       );

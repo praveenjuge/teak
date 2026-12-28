@@ -2,14 +2,17 @@ import type { V1Body } from "@teak/api/operations";
 import { captureEvent } from "@teak/shared/telemetry/analytics";
 import { captureClientException } from "@teak/shared/telemetry/clientTelemetry";
 import { toThumbnailMimeType } from "@teak/shared/files/thumbnails";
+import { CARD_PARAM } from "@teak/shared/web/webRoutes";
 import { Clock, Data, Effect, Layer, Schema, Stream } from "effect";
 import { FetchHttpClient } from "effect/http";
 import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import * as Command from "effect/ui/Command";
 import * as UiSchema from "effect/ui/UiSchema";
 import { toast } from "@/components/ui/toast";
+import { MANUAL_CLOSE_TOAST_OPTIONS } from "@/constants/toast";
 import { appCall } from "@/lib/appApi";
 import { v1Mutation } from "@/lib/appQueries";
+import { appSearchParams } from "@/lib/appSearch";
 import { detached, writer } from "@/lib/appStore/ui";
 import { isCardLimitError } from "@/lib/cardErrors";
 import { recordCardOpened, updateCardField } from "@/lib/cardMutations";
@@ -18,7 +21,8 @@ import { OpenedCard } from "@/lib/cardSchema";
 import { CopyText } from "@/lib/clipboardCommand";
 import { currentTranslations } from "@/lib/i18n";
 import { linkThumbnailErrorMessage } from "@/lib/linkThumbnail";
-import { openerIn } from "@/lib/routerAtom";
+import { locationNow, openerIn } from "@/lib/routerAtom";
+import { runAppCommand } from "@/lib/runAppCommand";
 import { fire } from "@/lib/scoped";
 import { translateErrorKey } from "@/lib/serverErrors";
 import { ShowError } from "@/lib/toastCommand";
@@ -27,6 +31,7 @@ import { putUpload } from "@/lib/upload/pipeline";
 import { refusalOf } from "@/lib/v1Errors";
 import { CopyCard, OpenCardLink, RefreshCard } from "../cards/cardItemCommands";
 import { TextUpdate } from "./cardEdits";
+import { saveAnswered } from "./refusedEdits";
 
 export const RunnableAction = Schema.Literals([
   "archive",
@@ -54,8 +59,8 @@ export const outcomes = {
     failed: Schema.Boolean,
     /** The opening that is left once they are saved, if one is. */
     leaving: Schema.NullOr(Schema.Finite),
-    /** Someone asked to save, so a notification says that it worked. */
-    asked: Schema.Boolean,
+    /** What the server didn't take, which is still to be saved. */
+    refused: Schema.Array(TextUpdate),
     sent: Schema.Array(TextUpdate),
   },
 };
@@ -72,14 +77,25 @@ const withCardId = { cardId: Schema.String };
 /**
  * Sends a card's edits, each on its own, so one refused keeps the others. They
  * join the queue of writes together: one held back for the answer to another
- * could land after a newer edit, and undo it.
+ * could land after a newer edit, and undo it. What is refused is kept, and
+ * once its card has closed the notification leads back to it.
  */
 export const sendEdits = Effect.gen(function* () {
   const save = yield* writer(updateCardField);
   const words = yield* currentTranslations;
+  const registry = yield* AtomRegistry.AtomRegistry;
+  const openCard = (cardId: string) =>
+    fire(
+      Effect.provideService(
+        runAppCommand({ cardId, kind: "card" }),
+        AtomRegistry.AtomRegistry,
+        registry
+      )
+    );
   return (cardId: string, updates: readonly TextUpdate[]) =>
     Effect.gen(function* () {
       const sent: TextUpdate[] = [];
+      const refused: TextUpdate[] = [];
       const errors: unknown[] = [];
       yield* Effect.forEach(
         updates,
@@ -87,6 +103,10 @@ export const sendEdits = Effect.gen(function* () {
           Effect.match(save({ cardId, ...update }), {
             onFailure: (error) => {
               errors.push(error);
+              // A card deleted for good has nowhere to keep it.
+              if (refusalOf(error)?.status !== 404) {
+                refused.push(update);
+              }
             },
             onSuccess: () => {
               sent.push(update);
@@ -94,20 +114,38 @@ export const sendEdits = Effect.gen(function* () {
           }),
         { concurrency: "unbounded", discard: true }
       );
+      yield* Effect.provideService(
+        saveAnswered(cardId, updates, refused),
+        AtomRegistry.AtomRegistry,
+        registry
+      );
       if (errors.length > 0) {
         for (const error of errors) {
           captureClientException(error, { operation: "card.update" });
         }
-        toast.error(words().t("hooks.cardActions")("failed.saveChanges"));
+        const { t } = words();
+        const closed =
+          appSearchParams(locationNow(registry).search).get(CARD_PARAM) !==
+          cardId;
+        toast.error(t("hooks.cardActions")("failed.saveChanges"), {
+          ...(closed && refused.length > 0
+            ? {
+                ...MANUAL_CLOSE_TOAST_OPTIONS,
+                action: {
+                  label: t("forms.addCard")("open"),
+                  onClick: () => openCard(cardId),
+                },
+              }
+            : {}),
+        });
       }
-      return { failed: errors.length > 0, sent };
+      return { failed: errors.length > 0, refused, sent };
     }).pipe(detached);
 });
 
 export class SendEdits extends Command.Service<SendEdits>()("card/SendEdits", {
   args: {
     ...withCardId,
-    asked: Schema.Boolean,
     leaving: Schema.NullOr(Schema.Finite),
     updates: Schema.Array(TextUpdate),
   },
@@ -117,9 +155,9 @@ export class SendEdits extends Command.Service<SendEdits>()("card/SendEdits", {
     Effect.map(
       sendEdits,
       (send) =>
-        ({ asked, cardId, leaving, updates }) =>
+        ({ cardId, leaving, updates }) =>
           Effect.map(send(cardId, updates), (result) =>
-            Outcome.SentEdits({ asked, cardId, leaving, ...result })
+            Outcome.SentEdits({ cardId, leaving, ...result })
           )
     )
   );
@@ -414,21 +452,6 @@ export class TellEmptied extends Command.Service<TellEmptied>()(
   );
 }
 
-/** Says that the edits someone asked to save are saved. */
-export class TellSaved extends Command.Service<TellSaved>()("card/TellSaved", {
-  args: {},
-}) {
-  static readonly layer = this.toLayer(
-    Effect.map(
-      currentTranslations,
-      (words) => () =>
-        Effect.sync(() => {
-          toast.success(words().t("hooks.cardActions")("changesSaved"));
-        })
-    )
-  );
-}
-
 export const openCardCommands = Layer.mergeAll(
   CopyCard.layer,
   CopyText.layer,
@@ -443,6 +466,5 @@ export const openCardCommands = Layer.mergeAll(
   ShowError.layer,
   TellBacklinkOpened.layer,
   TellEmptied.layer,
-  TellOpened.layer,
-  TellSaved.layer
+  TellOpened.layer
 );

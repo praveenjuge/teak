@@ -784,7 +784,8 @@
       "openTooltip": "打开链接",
       "previousCard": "上一张卡片",
       "titleLabel": "标题",
-      "titlePlaceholder": "无标题链接"
+      "titlePlaceholder": "无标题链接",
+      "editTooltip": "编辑笔记"
     },
     "saveState": {
       "error": "无法保存",
@@ -976,7 +977,6 @@
       "placeholder": "输入引用内容…"
     },
     "text": {
-      "focus": "专注",
       "placeholder": "写笔记…",
       "tooLarge": "笔记最多可包含 512 KiB 的 UTF-8 文本"
     },
@@ -1132,10 +1132,6 @@
       "dropUnsupported": "请将文本或 Markdown 粘贴到此笔记中。",
       "pasteUnsupported": "请粘贴纯文本或 Markdown。"
     },
-    "focus": {
-      "description": "专注模式：屏幕上只显示笔记。按 Escape 退出。",
-      "wordCount": "{count, plural, other {# 个字}}"
-    },
     "noteCapture": {
       "linkSaved": "链接已保存",
       "saved": "已保存"
@@ -1200,7 +1196,10 @@
       "upgradePlaceholder": "升级到 Pro 以添加更多卡片…",
       "saveFailed": "无法保存笔记",
       "savingOffline": "你已离线。重新联网后会保存这条笔记。",
-      "focus": "专注",
+      "newNote": "新建笔记",
+      "draft": "草稿",
+      "discard": "丢弃",
+      "discarded": "笔记已丢弃",
       "resaved": "已在 Teak 中 · 已移到最前",
       "resavedFromArchive": "已在 Teak 中 · 已从归档中移回",
       "inTrash": "此链接在废纸篓中",
@@ -1503,7 +1502,7 @@
       "previousOrNextCard": "上一张或下一张卡片",
       "addTag": "添加标签",
       "writeNote": "写笔记",
-      "focusNote": "专注于笔记",
+      "editNote": "编辑笔记",
       "openOrDownload": "打开链接或下载文件",
       "openLink": "打开链接",
       "markLinkDone": "将链接标为已完成",

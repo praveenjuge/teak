@@ -6,16 +6,23 @@ import {
   LINK_PASTE_LIMIT,
   LINK_PASTE_MAX_INPUT,
 } from "@teak/shared/constants";
+import { isSafeExternalUrl } from "@teak/shared/utils/safeUrl";
 import { Effect } from "effect";
 import * as Atom from "effect/reactivity/Atom";
 import { toast } from "@/components/ui/toast";
-import { MANUAL_CLOSE_TOAST_OPTIONS } from "@/constants/toast";
+import {
+  MANUAL_CLOSE_TOAST_OPTIONS,
+  UNDO_TOAST_DURATION_MS,
+} from "@/constants/toast";
 import { v1Mutation } from "@/lib/appQueries";
 import { dataOf } from "@/lib/appStore/store";
-import { type AppServices, writer } from "@/lib/appStore/ui";
+import { type AppServices, StoreService, writer } from "@/lib/appStore/ui";
 import { createNote, type NoteToSave } from "@/lib/cardMutations";
+import { makeCardRunner } from "@/lib/cardRunner";
+import { currentTranslations } from "@/lib/i18n";
 import { markdownTools } from "@/lib/markdownLater";
 import { fullOffline } from "@/lib/offlineSync";
+import { runAppCommand } from "@/lib/runAppCommand";
 import { fire } from "@/lib/scoped";
 import { serverErrorMessage } from "@/lib/serverErrors";
 import { isRefusedWith, V1Refusal } from "@/lib/v1Errors";
@@ -23,6 +30,7 @@ import {
   accountAtom,
   addPasteJob,
   draftAtom,
+  openNewNoteWith,
   restoreDraft,
   savePrompts,
   setDraft,
@@ -32,11 +40,13 @@ import {
 export type OpenCard = (cardId: string) => void;
 
 export interface SaveNoteOptions {
+  /** Offers to take the new card back, for a save made without asking. */
+  readonly offersUndo?: boolean;
   readonly onNotSaved?: Effect.Effect<void, never, AppServices>;
   /** Opens a card the note was already in, from its notification. */
   readonly onOpenCard?: OpenCard;
   readonly onRestored?: Effect.Effect<void, never, AppServices>;
-  readonly via?: "text_form" | "empty_search";
+  readonly via?: "text_form" | "empty_search" | "link_paste";
 }
 
 /**
@@ -119,7 +129,12 @@ export const saveNote = (
   options: SaveNoteOptions = {}
 ): Effect.Effect<boolean, never, AppServices> =>
   Effect.gen(function* () {
-    const { onNotSaved = Effect.void, onOpenCard, via = "text_form" } = options;
+    const {
+      offersUndo = false,
+      onNotSaved = Effect.void,
+      onOpenCard,
+      via = "text_form",
+    } = options;
     const { t: words } = yield* savePrompts;
     const services = yield* Effect.context<AppServices>();
     const t = words("forms.addCard");
@@ -127,7 +142,7 @@ export const saveNote = (
       navigator.onLine ? words("common")("saving") : t("savingOffline")
     );
     captureEvent("card_create_submitted", {
-      card_type: "text",
+      card_type: via === "link_paste" ? "link" : "text",
       source: "web",
       via,
     });
@@ -135,6 +150,10 @@ export const saveNote = (
       yield* markdownTools;
     const capture = prepareNoteCapture(text);
     const create = yield* noteWriter;
+    const { moveToTrash: trash } = makeCardRunner(
+      yield* StoreService,
+      yield* currentTranslations
+    );
     return yield* Effect.matchEffect(
       create({ ...capture, trashedDuplicate: "report" }),
       {
@@ -176,7 +195,19 @@ export const saveNote = (
           } else {
             toast.success(
               noteCaptureSavedMessage(capture, words("textEditor")),
-              { id: toastId }
+              {
+                id: toastId,
+                ...(offersUndo && {
+                  action: {
+                    label: words("common")("undo"),
+                    onClick: () =>
+                      fire(
+                        Effect.provideContext(trash([saved.cardId]), services)
+                      ),
+                  },
+                  duration: UNDO_TOAST_DURATION_MS,
+                }),
+              }
             );
           }
           return Effect.succeed(true);
@@ -246,30 +277,74 @@ const saveLinks = (submitted: string, links: readonly string[]) =>
  * Saves the draft. It is read once the Markdown tools are here, and cleared
  * in the same turn, so saving again while they load finds nothing left.
  */
-export const submitDraft = (onOpenCard?: OpenCard) =>
+export const submitDraft = Effect.gen(function* () {
+  const tools = yield* markdownTools;
+  const submitted = yield* Atom.get(draftAtom);
+  if (!submitted.trim()) {
+    yield* setDraft("");
+    return;
+  }
+  const links = tools.extractLinkList(submitted);
+  const account = dataOf(yield* Atom.get(accountAtom));
+  if (!links && account?.canCreateCard === false) {
+    const { showUpgradeToast } = yield* savePrompts;
+    showUpgradeToast();
+    return;
+  }
+  yield* setDraft("");
+  yield* whileSaving(saveText(submitted, links));
+});
+
+/** Saves a note or a list of links, which becomes the draft if it can't. */
+const saveText = (
+  text: string,
+  links: readonly string[] | null,
+  options: SaveNoteOptions = {}
+) =>
   Effect.gen(function* () {
-    const tools = yield* markdownTools;
-    const submitted = yield* Atom.get(draftAtom);
-    if (!submitted.trim()) {
+    if (links) {
+      return yield* saveLinks(text, links);
+    }
+    const services = yield* Effect.context<AppServices>();
+    yield* saveNote(text, {
+      ...options,
+      onNotSaved: restoreDraft(text),
+      onOpenCard: (cardId) =>
+        fire(
+          Effect.provideContext(
+            runAppCommand({ cardId, kind: "card" }),
+            services
+          )
+        ),
+      onRestored: Effect.flatMap(Atom.get(draftAtom), (now) =>
+        now.trim() === text.trim() ? setDraft("") : Effect.void
+      ),
+    });
+  });
+
+const LINK = /^https?:\/\/\S+$/i;
+
+/**
+ * Text pasted on the library, where nothing is being written: a link saves at
+ * once, a list of links too, and anything else opens in a new note.
+ */
+export const savePasted = (pasted: string) =>
+  Effect.gen(function* () {
+    const text = pasted.trim();
+    if (!text) {
       return;
     }
-    const links = tools.extractLinkList(submitted);
+    const { extractLinkList } = yield* markdownTools;
+    const links = extractLinkList(text);
+    if (!(links || (LINK.test(text) && isSafeExternalUrl(text)))) {
+      return yield* openNewNoteWith(text);
+    }
     const account = dataOf(yield* Atom.get(accountAtom));
     if (!links && account?.canCreateCard === false) {
-      const { showUpgradeToast } = yield* savePrompts;
-      showUpgradeToast();
+      (yield* savePrompts).showUpgradeToast();
       return;
     }
-    yield* setDraft("");
     yield* whileSaving(
-      links
-        ? saveLinks(submitted, links)
-        : saveNote(submitted, {
-            onNotSaved: restoreDraft(submitted),
-            onOpenCard,
-            onRestored: Effect.flatMap(Atom.get(draftAtom), (now) =>
-              now.trim() === submitted.trim() ? setDraft("") : Effect.void
-            ),
-          })
+      saveText(text, links, { offersUndo: true, via: "link_paste" })
     );
   });

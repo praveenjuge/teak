@@ -6,13 +6,14 @@ import {
   OPEN_CARD_LINK_KEYS,
 } from "../../lib/cardDialogKeys";
 import {
+  isEditNoteKey,
   isTypingTarget,
   LIGHTBOX_ATTRIBUTE,
   OPEN_OVERLAYS,
 } from "../../lib/keyboardShortcuts";
 import { isApplePlatform, isModKey } from "../../lib/platform";
 
-export type CardModalKeyAction = DialogKeyAction | CardActionId;
+export type CardModalKeyAction = DialogKeyAction | CardActionId | "edit";
 export const DialogKey = Schema.declare(
   (value: unknown): value is CardModalKeyAction => typeof value === "string"
 );
@@ -47,6 +48,9 @@ export function cardModalKeyAction(
 ): CardModalKeyAction | null {
   if (event.isComposing || isTypingTarget(event.target)) {
     return null;
+  }
+  if (isEditNoteKey(event, apple) && !event.repeat) {
+    return "edit";
   }
   if (
     event.key === OPEN_CARD_LINK_KEYS[1] &&

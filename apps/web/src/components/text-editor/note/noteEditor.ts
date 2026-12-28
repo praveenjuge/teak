@@ -68,9 +68,17 @@ import { applyTypingRules, fenceOnEnter } from "./typingRules";
  * pressed or composed, changes the note, and draws it.
  */
 
-export interface NoteEditorOptions extends Omit<NoteViewOptions, "editable"> {
+/** The kind of edit a note that is only read still takes. */
+const TICK = "tick";
+
+export interface NoteEditorOptions extends Omit<
+  NoteViewOptions,
+  "canTick" | "editable"
+> {
   readonly blocks: Blocks;
   readonly editable: boolean;
+  /** Lets to-dos be ticked while the note isn't editable. */
+  readonly ticks: () => boolean;
   readonly element: HTMLElement;
   readonly maxTableRows: number;
   /** An edit, in the same turn as the key that made it. */
@@ -95,6 +103,7 @@ export const makeNoteEditor = Effect.fnUntraced(function* (
   const id = `note-${lastInstance}`;
 
   let editable = options.editable;
+  const canTick = () => editable || options.ticks();
   let isClosed = false;
   let history: History = NO_HISTORY;
   let state: NoteState = stateAt(
@@ -117,7 +126,11 @@ export const makeNoteEditor = Effect.fnUntraced(function* (
   const listeners = new Set<() => void>();
   const keyHandlers: KeyHandler[] = [];
 
-  const view = makeNoteView(dom, { ...options, editable: () => editable });
+  const view = makeNoteView(dom, {
+    ...options,
+    canTick,
+    editable: () => editable,
+  });
   const isFocused = () => dom.contains(document.activeElement);
   const hasCaret = () => document.activeElement === dom;
 
@@ -174,8 +187,9 @@ export const makeNoteEditor = Effect.fnUntraced(function* (
       return true;
     }
     const written = noteMarkdown(tidy.blocks);
-    if (!(editable && isWithinMarkdownLimit(written))) {
-      if (editable) {
+    const allowed = editable || (kind === TICK && canTick());
+    if (!(allowed && isWithinMarkdownLimit(written))) {
+      if (allowed) {
         queueMicrotask(options.onLimitExceeded);
       }
       view.redraw(state.blocks);
@@ -226,12 +240,13 @@ export const makeNoteEditor = Effect.fnUntraced(function* (
   };
 
   const step = (back: boolean) => {
-    const next = editable ? stepped(history, state, back) : null;
+    // A note that only takes ticks has only those to step through.
+    const next = canTick() ? stepped(history, state, back) : null;
     if (!next) {
       return;
     }
     const [steps, earlier] = next;
-    commit(earlier);
+    commit(earlier, TICK);
     history = steps;
     showCaret();
   };
@@ -837,7 +852,7 @@ export const makeNoteEditor = Effect.fnUntraced(function* (
     }
     const item = checkbox.closest("li");
     const task = item ? view.idOf(item) : undefined;
-    if (task === undefined || !editable) {
+    if (task === undefined || !canTick()) {
       return;
     }
     const tops = new Map(
@@ -846,7 +861,7 @@ export const makeNoteEditor = Effect.fnUntraced(function* (
         one.getBoundingClientRect().top,
       ])
     );
-    commit(toggleTask(task)(state) ?? state);
+    commit(toggleTask(task)(state) ?? state, TICK);
     slideFrom(tops);
     checkbox.focus({ preventScroll: true });
   };

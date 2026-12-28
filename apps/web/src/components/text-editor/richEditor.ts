@@ -54,17 +54,18 @@ export interface RichEditorOptions {
   opensCards?: boolean;
   placeholder?: string;
   t: TeakTranslator<"textEditor">;
+  /** To-dos can be ticked while `disabled`. */
+  ticks?: boolean;
   value: string;
 }
 
 /**
  * What the editor tells its owner, at once: an edit has reached the owner
- * before the key that made it is done. `save`, `fullScreen` and `pasteFiles`
+ * before the key that made it is done. `save` and `pasteFiles`
  * answer whether the owner took them.
  */
 export interface RichEditorReports {
   changed: (markdown: string) => void;
-  fullScreen: () => boolean;
   limitExceeded: () => void;
   openCard: (cardId: string) => void;
   pasteFiles: (files: File[]) => boolean;
@@ -264,6 +265,7 @@ export const attachRichEditor = Effect.fnUntraced(function* (
     },
     onLimitExceeded: reports.limitExceeded,
     placeholder,
+    ticks: () => Boolean(current.ticks),
     taskLabel: (task) =>
       task
         ? current.t("task.checkbox", { task })
@@ -291,9 +293,7 @@ export const attachRichEditor = Effect.fnUntraced(function* (
         if (!mod || current.disabled) {
           return false;
         }
-        return key === "Enter"
-          ? reports.save()
-          : key.toLowerCase() === "e" && reports.fullScreen();
+        return key === "Enter" && reports.save();
       })
     ),
     (remove) => Effect.sync(remove)
@@ -339,6 +339,8 @@ export const attachRichEditor = Effect.fnUntraced(function* (
     }
   };
   if (initial.autoFocus) {
+    // A dialog that isn't on the page yet gives this the focus as it opens.
+    editor.dom.autofocus = true;
     goToEnd();
     editor.focus();
   }

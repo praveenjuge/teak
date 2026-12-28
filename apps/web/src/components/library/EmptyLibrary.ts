@@ -11,10 +11,11 @@ import {
   Plus,
   Trash,
 } from "vadivam";
-import { ComposerProps, FirstNote } from "@/components/forms/Composer";
+import { FirstNote } from "@/components/forms/Composer";
 import {
   NoResultsEvent,
   NoSearchResults,
+  OpenCardSchema,
 } from "@/components/search/NoSearchResults";
 import { buttonVariants } from "@/components/ui/buttonVariants";
 import { Icon } from "@/components/ui/Icon";
@@ -79,7 +80,7 @@ export const EmptyLibrary = Html.component({
   name: "EmptyLibrary",
   props: Schema.Struct({
     empty: EmptySchema,
-    onOpenCard: ComposerProps.fields.onOpenCard,
+    onOpenCard: Schema.optional(OpenCardSchema),
   }),
   model: Schema.Null,
   message: EmptyLibraryEvent,
@@ -146,7 +147,7 @@ export const EmptyLibrary = Html.component({
         return h.div
           .class("no-box")
           .children(
-            FirstNote(h, { props: { autoFocus: true, onOpenCard } }),
+            FirstNote(h, {}),
             hint && h.p.class("library-notice-hint").children(hint)
           );
       case "Similar": {

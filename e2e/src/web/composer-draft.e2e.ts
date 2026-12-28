@@ -1,9 +1,9 @@
 import { Effect } from "effect";
 import { runSpec } from "../effect/suite";
 import { hold, pretend } from "../helpers/answers";
-import { gotoApp, reloadApp } from "../helpers/app";
+import { gotoApp, newNote, noteEditor, reloadApp } from "../helpers/app";
 import { pageIdle } from "../helpers/test";
-import { type EditorLibrary, getBlockEditor } from "./editor-library";
+import { type EditorLibrary } from "./editor-library";
 import { expect, test } from "./fixtures";
 
 const SAVE = "ControlOrMeta+Enter";
@@ -25,18 +25,15 @@ test("a draft outlives a reload, and is forgotten once saved or emptied", ({
   runSpec(
     Effect.gen(function* () {
       yield* gotoApp(browser, "/");
-      const composer = getBlockEditor(
-        screen.getByRole("group", "Markdown content editor")
-      );
       const type = Effect.fnUntraced(function* (text: string) {
-        const editor = yield* composer;
-        yield* Effect.promise(() => editor.fill(text));
+        yield* Effect.promise(() => noteEditor(browser).fill(text));
       });
       const shows = Effect.fnUntraced(function* (text: string) {
         yield* reloadApp(browser);
-        const editor = yield* composer;
+        const editor = yield* newNote({ browser, screen });
         yield* Effect.promise(() => expect(editor).toHaveText(text));
       });
+      yield* newNote({ browser, screen });
       yield* type("Half a thought");
       yield* shows("Half a thought");
       yield* type("");
@@ -70,14 +67,12 @@ test("notes saved one after another wait their turn, and a held save key saves o
     Effect.gen(function* () {
       yield* gotoApp(browser, "/");
       const slow = yield* hold(browser, "POST", "/v1/cards");
-      const editor = yield* getBlockEditor(
-        screen.getByRole("group", "Markdown content editor")
-      );
       const save = Effect.fnUntraced(function* (text: string) {
+        const editor = yield* newNote({ browser, screen });
         yield* Effect.promise(() => editor.fill(text));
         yield* Effect.promise(() => browser.keyboard.press(SAVE));
         yield* Effect.promise(() => browser.keyboard.press(SAVE));
-        yield* Effect.promise(() => expect(editor).toHaveText(""));
+        yield* Effect.promise(() => expect(editor).toHaveCount(0));
       });
       yield* save("First of two");
       yield* Effect.promise(() =>
@@ -107,15 +102,15 @@ test("a link in Trash isn't saved again: the notification offers to restore it",
       const id = yield* library.create(url, { cardType: "link", url });
       yield* Effect.promise(() => library.client.cards.delete(id));
       yield* gotoApp(browser, "/");
-      const editor = yield* getBlockEditor(
-        screen.getByRole("group", "Markdown content editor")
-      );
+      const editor = yield* newNote({ browser, screen });
       yield* Effect.promise(() => editor.fill(url));
       yield* Effect.promise(() => browser.keyboard.press(SAVE));
       const toast = browser.locator('[data-slot="toast"]');
       const inTrash = toast.filter({ hasText: "This link is in Trash" });
       yield* Effect.promise(() => expect(inTrash).toBeVisible());
-      yield* Effect.promise(() => expect(editor).toHaveText(url));
+      // It waits on the first card meanwhile.
+      const draft = browser.locator("[data-new-note-composer] .composer-text");
+      yield* Effect.promise(() => expect(draft).toHaveText(url));
       yield* Effect.promise(() =>
         inTrash.getByRole("button", "Restore").click()
       );
@@ -124,13 +119,13 @@ test("a link in Trash isn't saved again: the notification offers to restore it",
           toast.filter({ hasText: "Restored from Trash · Moved to the top" })
         ).toBeVisible()
       );
-      yield* Effect.promise(() => expect(editor).toHaveText(""));
+      yield* Effect.promise(() => expect(draft).toHaveText("Write a note…"));
       const card = yield* Effect.promise(() => library.client.cards.get(id));
       expect(card.url).toBe(url);
     })
   ));
 
-test("New runs its letters: U picks files and N opens the composer", ({
+test("New runs its letters: U picks files and N opens a new note", ({
   browser,
   screen,
   webAccount: _signedIn,
@@ -170,13 +165,7 @@ test("New runs its letters: U picks files and N opens the composer", ({
       yield* open;
       yield* Effect.promise(() => browser.keyboard.press("n"));
       yield* Effect.promise(() => expect(menu).toBeHidden());
-      yield* Effect.promise(() =>
-        expect(
-          screen
-            .getByRole("group", "Markdown content editor")
-            .getByRole("textbox", "Markdown content")
-        ).toBeFocused()
-      );
+      yield* Effect.promise(() => expect(noteEditor(browser)).toBeFocused());
     })
   ));
 

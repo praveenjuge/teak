@@ -1,6 +1,6 @@
 import { Effect } from "effect";
 import { runSpec } from "../effect/suite";
-import { appHref, appPath, gotoApp } from "../helpers/app";
+import { appHref, appPath, composerOf, gotoApp } from "../helpers/app";
 import { describe } from "../helpers/test";
 import { expect, test } from "./fixtures";
 
@@ -26,9 +26,7 @@ describe("Pages that can't be shown", () => {
         );
         yield* Effect.promise(() => expect(browser).toHaveURL(appPath("/")));
         yield* Effect.promise(() =>
-          expect(
-            screen.getByRole("textbox", "Markdown content", { visible: true })
-          ).toBeVisible({ timeout: 30_000 })
+          expect(composerOf(screen)).toBeVisible({ timeout: 30_000 })
         );
       })
     ));

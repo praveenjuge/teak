@@ -1,6 +1,13 @@
 import { Effect } from "effect";
 import { runSpec } from "../effect/suite";
-import { appHref, appPathname, expectVault, gotoApp } from "../helpers/app";
+import {
+  appHref,
+  appPathname,
+  expectVault,
+  gotoApp,
+  newNote,
+  reloadApp,
+} from "../helpers/app";
 import { expect, test } from "./fixtures";
 import { observeNavigation } from "./navigation-observer";
 
@@ -13,10 +20,14 @@ test("keeps home's draft, search and scroll through settings round trips from si
   runSpec(
     Effect.gen(function* () {
       yield* gotoApp(browser, "/");
-      const draft = browser
-        .locator('form[data-card-creation-status="ready"]')
-        .getByRole("textbox", "Markdown content", { exact: false });
-      yield* Effect.promise(() => draft.fill("Navigation draft — do not save"));
+      // A note on its way when the page closed waits on the first card.
+      yield* newNote({ browser, screen }).pipe(
+        Effect.flatMap((editor) =>
+          Effect.promise(() => editor.fill("Navigation draft — do not save"))
+        )
+      );
+      yield* reloadApp(browser);
+      const draft = browser.locator("[data-new-note-composer] .composer-text");
       yield* Effect.promise(() =>
         expect(draft).toHaveText("Navigation draft — do not save")
       );

@@ -13,6 +13,7 @@ import {
 } from "@/lib/cardActions";
 import type { ClientCard } from "@/lib/cardTypes";
 import type { Translations } from "@/lib/i18n";
+import { EDIT_NOTE_KEYS } from "@/lib/keyboardShortcuts";
 import { ActionButton } from "./CardActionButton";
 
 /** What a button or menu item in the card dialog does. */
@@ -23,6 +24,7 @@ export const CardControl = Schema.Literals([
   "deleteForever",
   "done",
   "download",
+  "edit",
   "favorite",
   "folder",
   "moveToTrash",
@@ -49,6 +51,10 @@ export const Controls = Schema.Struct({
   refreshing: Schema.Boolean,
 });
 export type Controls = typeof Controls.Type;
+
+/** Whether the card is a note, which is written in a window of its own. */
+export const canEditNote = (card: ClientCard) =>
+  card.type === "text" && !card.isDeleted;
 
 export const HEADER_ICON_CLASS = "card-header-icon";
 
@@ -82,7 +88,7 @@ export const actionLabel = (
   return label ? i18n.t("cards.menu")(label) : "";
 };
 
-/** The card's main button: opens a link, or downloads a file. */
+/** The card's main button: opens a link, edits a note, or downloads a file. */
 export function primaryButton<M>(
   h: Html.H<M>,
   { card, controls, i18n }: Shown,
@@ -103,6 +109,22 @@ export function primaryButton<M>(
         label: t("openTooltip"),
         shortcut: "O",
         text: t("open"),
+      },
+    });
+  }
+  if (canEditNote(card)) {
+    return ActionButton(h, {
+      key: `primary-${style}`,
+      onEmit: () => press("edit"),
+      props: {
+        className: buttonVariants({
+          className: PRIMARY_CLASS[style],
+          size: "sm",
+        }),
+        id: "edit",
+        label: t("editTooltip"),
+        shortcut: EDIT_NOTE_KEYS,
+        text: i18n.t("common")("edit"),
       },
     });
   }

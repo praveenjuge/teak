@@ -1,10 +1,16 @@
 import { Effect } from "effect";
 import { effectTest, runSpec } from "../effect/suite";
 import { apiFetch } from "../helpers/api";
-import { clientFor, createAccount, gotoApp, reloadApp } from "../helpers/app";
+import {
+  clientFor,
+  createAccount,
+  gotoApp,
+  noteEditor,
+  reloadApp,
+} from "../helpers/app";
 import { markerFor, searchForVisibleCard } from "../helpers/library-search";
 import { expect } from "../helpers/test";
-import { DIALOG_EDITOR, goToEnd } from "../web/editor-library";
+import { editNote, goToEnd, NOTE_EDITOR } from "../web/editor-library";
 
 effectTest(
   "web editor, deep links, and saved links stay usable",
@@ -35,9 +41,6 @@ https://example.com/editor
       );
       yield* gotoApp(browser, `/?card=${created.cardId}`);
       const dialog = screen.getByRole("dialog");
-      const editor = dialog.getByRole("textbox", "Markdown content", {
-        exact: false,
-      });
       yield* Effect.promise(() =>
         expect(
           dialog.getByRole("heading", `${marker} updated`, { exact: false })
@@ -49,7 +52,9 @@ https://example.com/editor
       )) {
         yield* Effect.promise(() => expect(checkbox).toBeChecked());
       }
-      yield* goToEnd(browser, DIALOG_EDITOR);
+      const window = yield* editNote(browser, dialog);
+      const editor = noteEditor(browser);
+      yield* goToEnd(browser, NOTE_EDITOR);
       yield* Effect.promise(() => editor.press("Enter"));
       yield* Effect.promise(() => editor.pressSequentially("continued task"));
       yield* Effect.promise(() => editor.press("Enter"));
@@ -59,12 +64,12 @@ https://example.com/editor
         yield* Effect.promise(() => editor.press("Shift+ArrowLeft"));
       }
       yield* Effect.promise(() =>
-        dialog.getByRole("button", "Strikethrough", { exact: false }).click()
+        window.getByRole("button", "Strikethrough", { exact: false }).click()
       );
       yield* Effect.promise(() =>
-        expect(browser.locator(`${DIALOG_EDITOR} s`)).toHaveCount(2)
+        expect(browser.locator(`${NOTE_EDITOR} s`)).toHaveCount(2)
       );
-      const documentLink = dialog.getByRole("link", "Teak docs");
+      const documentLink = window.getByRole("link", "Teak docs");
       yield* Effect.promise(() =>
         expect(documentLink).toHaveAttribute(
           "href",
@@ -81,12 +86,12 @@ https://example.com/editor
         )
       );
       yield* Effect.promise(() => browser.keyboard.press("ControlOrMeta+k"));
-      const url = dialog.getByRole("textbox", "Link URL", { exact: false });
+      const url = window.getByRole("textbox", "Link URL", { exact: false });
       yield* Effect.promise(() =>
         expect(url).toHaveValue("https://teakvault.com/docs")
       );
       yield* Effect.promise(() => url.fill("https://example.com/edited"));
-      yield* Effect.promise(() => dialog.getByRole("button", "Apply").click());
+      yield* Effect.promise(() => window.getByRole("button", "Apply").click());
       yield* Effect.promise(() =>
         expect(documentLink).toHaveAttribute(
           "href",
@@ -94,7 +99,7 @@ https://example.com/editor
         )
       );
       yield* Effect.promise(() => editor.press("ControlOrMeta+Enter"));
-      yield* Effect.promise(() => expect(editor).toContainText("updated"));
+      yield* Effect.promise(() => expect(window).toHaveCount(0));
       yield* Effect.promise(() => expect(browser).toHaveURL(/[?&]card=[^&]+/));
       const deepLink = yield* Effect.promise(() => browser.url());
       const cardId = new URL(deepLink).searchParams.get("card") ?? "";

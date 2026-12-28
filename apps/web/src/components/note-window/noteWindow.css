@@ -1,0 +1,164 @@
+@layer components {
+  .note-window-overlay {
+    position: fixed;
+    inset: 0;
+    background-color: color-mix(in oklab, black 50%, transparent);
+    transition: opacity 150ms var(--ease);
+
+    &[data-starting-style],
+    &[data-ending-style] {
+      opacity: 0;
+    }
+
+    .dark & {
+      background-color: color-mix(in oklab, black 80%, transparent);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      transition: none;
+    }
+  }
+
+  /* Three quarters of the page, and more of a small one, where that is too
+     little to write in. */
+  .note-window {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    width: max(75vw, min(94vw, 52rem));
+    height: max(75dvh, min(94dvh, 36rem));
+    flex-direction: column;
+    margin: auto;
+    overflow: hidden;
+    background-color: var(--background);
+    border: 1px solid var(--border);
+    border-radius: 1rem;
+    outline-style: none;
+    box-shadow: 0 25px 50px -12px rgb(0 0 0 / 0.25);
+    transition:
+      opacity 150ms var(--ease),
+      scale 150ms var(--ease),
+      translate 150ms var(--ease);
+
+    &[data-starting-style],
+    &[data-ending-style] {
+      opacity: 0;
+      scale: 0.98;
+    }
+
+    @media (width < 48rem) {
+      inset: auto 0 0;
+      width: 100%;
+      height: 94dvh;
+      border-width: 1px 0 0;
+      border-bottom-right-radius: 0;
+      border-bottom-left-radius: 0;
+
+      &[data-starting-style],
+      &[data-ending-style] {
+        scale: none;
+        translate: 0 100%;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      transition: none;
+    }
+  }
+
+  .note-window-bar {
+    display: flex;
+    flex-shrink: 0;
+    gap: 0.5rem;
+    align-items: center;
+    padding: 0.75rem;
+  }
+
+  .note-window-close {
+    width: 2rem;
+    padding-inline: 0;
+    color: var(--muted-foreground);
+  }
+
+  .note-window-status {
+    font-size: 0.75rem;
+    line-height: var(--leading-xs);
+  }
+
+  .note-window-body {
+    display: flex;
+    min-height: 0;
+    flex: 1;
+
+    @media (width < 48rem) {
+      flex-direction: column;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+    }
+  }
+
+  .note-window-page {
+    display: flex;
+    min-width: 0;
+    flex: 1;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+
+    @media (width < 48rem) {
+      flex: 1 0 auto;
+      overflow: visible;
+    }
+  }
+
+  /* The space around the text belongs to the editor, so a click there writes. */
+  .note-window-editor {
+    --teak-editor-min-height: 100%;
+
+    display: flex;
+    max-width: 48rem;
+    min-height: 100%;
+    flex-direction: column;
+    padding: 0.5rem 1.25rem 2rem;
+    margin-inline: auto;
+
+    @media (width >= 48rem) {
+      padding: 1rem 2.5rem 3rem;
+    }
+
+    & > .block-editor:not(.not-shown),
+    & .block-editor-content {
+      display: flex;
+      flex: 1;
+      flex-direction: column;
+    }
+
+    & .editor-stand-in,
+    & .block-editor-content .note-editor {
+      flex: 1;
+    }
+  }
+
+  .note-window-details {
+    width: 18rem;
+    flex-shrink: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border-left: 1px solid var(--border);
+
+    @media (width >= 90rem) {
+      width: 21rem;
+    }
+
+    @media (width < 48rem) {
+      width: auto;
+      overflow: visible;
+      border-top: 1px solid var(--border);
+      border-left-width: 0;
+    }
+
+    /* The editor has the keys here, so T types a t. */
+    & .card-tag-keys {
+      display: none;
+    }
+  }
+}

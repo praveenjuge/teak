@@ -175,15 +175,15 @@ User docs: [Features → Saving while offline or when a save fails](../../../../
 
 User docs: [Features → Card types](../../../../apps/docs/content/docs/features.mdx#card-types), [Saving](../../../../apps/docs/content/docs/features.mdx#saving).
 
-- `capture-text`, `capture-link`, `capture-quote`, `capture-palette`, `capture-resave`, `capture-paste-links`, `capture-focus`, `capture-upload`, `capture-audio`, `capture-draft`, `capture-new-menu`, `capture-narrow`, `capture-composer-focus`, `capture-composer-search`
+- `capture-text`, `capture-link`, `capture-quote`, `capture-palette`, `capture-resave`, `capture-paste-links`, `capture-note-window`, `capture-upload`, `capture-audio`, `capture-draft`, `capture-new-menu`, `capture-narrow`, `capture-composer-focus`, `capture-composer-search`
 
 **Reach it:**
 
-- Textbox "Markdown content" at the top of `/`; `N` focuses it (elsewhere `/?compose=1`), `U` uploads, `R` records.
+- The first card, button "New note", or `N` on any page (`/?compose=1` too) → window `[data-note-window]`, textbox "Markdown content", `U` uploads, `R` records.
 - Sidebar "New" ("+" when collapsed); phones: the header's "+" "New" (not on Trash).
 - Ctrl+K: "New note", "Upload files".
 
-**Proved by** `bunx e2e run src/web/markdown-editor-blocks.e2e.ts src/web/focus-mode.e2e.ts src/web/paste-links.e2e.ts src/web/upload-files.e2e.ts src/web/markdown-editor-drafts.e2e.ts src/web/markdown-editor-early-typing.e2e.ts src/web/record-audio.e2e.ts src/web/audio-preview.e2e.ts src/web/keyboard.e2e.ts` from `e2e` (Text, Link, Focus editor, Draft, Upload, Record audio, Audio preview, New menu keys).
+**Proved by** `bunx e2e run src/web/markdown-editor-blocks.e2e.ts src/web/note-window.e2e.ts src/web/paste-links.e2e.ts src/web/upload-files.e2e.ts src/web/markdown-editor-drafts.e2e.ts src/web/markdown-editor-early-typing.e2e.ts src/web/record-audio.e2e.ts src/web/audio-preview.e2e.ts src/web/keyboard.e2e.ts` from `e2e` (Text, Link, Note window, Draft, Upload, Record audio, Audio preview, New menu keys).
 
 Preconditions: signed in on `/`, grid loaded, no card with this run's marker.
 
@@ -192,7 +192,9 @@ Preconditions: signed in on `/`, grid loaded, no card with this run's marker.
 - **Link inside a sentence.** `Read verify-<run-id> (https://example.com/?verify-<run-id>-s).` opens without the bracket; the card reads "Read verify-<run-id>.".
 - **Quote.** `"verify-<run-id> quote"` is a quote at once; `> verify-<run-id> a quote` may become one, without the `>`.
 - **Palette.** `#2050D0 #F4A261 verify-<run-id>`: "Palette: …" within 30 s. One code beside words stays text.
-- **Draft.** Reload keeps it (localStorage `teak:composer-draft:<user id>`); saving clears it.
+- **Note window.** Escape, X and a click outside save; "Discard" doesn't, and its message has "Undo". On a note's panel "Edit" (Ctrl+E) opens the same window with details beside it; "Done" goes back, and no tile moves.
+- **Paste on the library.** A link: "Link saved" with "Undo". Other text: the window.
+- **Draft.** Reload keeps it, on the first card (localStorage `teak:composer-draft:<user id>`); saving clears it.
 - **Phones and narrow windows.** 740 × 900: "u" opens the chooser, "r" the recorder. `devices['iPhone 13']`: header "Search", "View", "New", no key letters. `/?q=design`: no composer.
 - **Upload.** Drive the chooser over CDP ("Cloud sessions in detail", `apps/docs/content/docs/(open-source)/development.mdx`); `e2e` `upload` finds no input. Three good files, an empty one and a `.exe`: "Uploaded 3 of 5 files." with a reason for each of the others.
 - **Odd system types.** `POST /v1/uploads` with `rows.csv` as `text/comma-separated-values` or `memo.m4a` as `audio/mpeg` is taken by the file name. `photo.png` as `video/mp4`: `400 TYPE_MISMATCH`.
@@ -203,7 +205,7 @@ Preconditions: signed in on `/`, grid loaded, no card with this run's marker.
 
 **Gotchas:**
 
-- "Save" and "Focus" appear only with content; scope "Save" to the composer.
+- "Save" and "Discard" appear only with content.
 - A leading `# `, `- `, `> ` or `/` always saves as text.
 - Text with a URL becomes a link card that keeps its text; trailing punctuation isn't part of the link, brackets the URL opens (`…/wiki/Teak_(wood)`) are.
 - Paste jobs save 10 links, then ~30 a minute (100 take 3–4 minutes), one per account on the server; closing the tab drops only the toast.
@@ -246,7 +248,7 @@ User docs: [Features → Tables in notes](../../../../apps/docs/content/docs/fea
 
 **Reach it:**
 
-- A text card, the composer, or Focus (⌘E) → `/table`.
+- A new note, or Edit (⌘E) on a text card → `/table`.
 - Apple and Android: open a note under `#scenario-note-tables` or `#scenario-checklists`.
 
 **Proved by** `bunx e2e run src/web/note-tables.e2e.ts` from `e2e` (Insert and fill, Menu, Save and reopen).
@@ -275,7 +277,7 @@ User docs: [Features → Link cards](../../../../apps/docs/content/docs/features
 
 **Reach it:**
 
-- A note, the composer, or Focus (native: Edit) → `[[` → "Link a card" ([apple](./apps.md#apple-app-iphone-ipad-mac) `apple-card-link-picker`, [android](./apps.md#android-app) `android-card-link-picker`).
+- A new note, or Edit on a note → `[[` → "Link a card" ([apple](./apps.md#apple-app-iphone-ipad-mac) `apple-card-link-picker`, [android](./apps.md#android-app) `android-card-link-picker`).
 - Any open card → "Linked from".
 - `teak links <card-id>`, `GET /v1/cards/<card-id>`, `teak_v1_get_card_links`.
 

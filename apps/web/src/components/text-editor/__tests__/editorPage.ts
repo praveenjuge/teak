@@ -54,7 +54,6 @@ const open = (note: string, { cardLinks, disabled }: OpenOptions = {}) => {
       : undefined,
     disabled: disabled ?? false,
     takesFiles: true,
-    takesFullScreen: true,
     takesSave: true,
     value,
     variant: "document" as const,

@@ -2,18 +2,22 @@ import { captureEvent } from "@teak/shared/telemetry/analytics";
 import { Effect, Stream } from "effect";
 import * as Atom from "effect/reactivity/Atom";
 import * as AtomRegistry from "effect/reactivity/AtomRegistry";
+import { refusedEditsAtom } from "@/components/card-modal/refusedEdits";
 import { toast } from "@/components/ui/toast";
-import { MANUAL_CLOSE_TOAST_OPTIONS } from "@/constants/toast";
+import {
+  MANUAL_CLOSE_TOAST_OPTIONS,
+  UNDO_TOAST_DURATION_MS,
+} from "@/constants/toast";
 import { dataOf } from "@/lib/appStore/store";
 import { queryAtom } from "@/lib/appStore/ui";
 import { readComposerDraft, storeComposerDraft } from "@/lib/composerDraft";
 import { currentTranslations } from "@/lib/i18n";
-import { focusNewNoteComposer } from "@/lib/keyboardShortcuts";
 import { accountQueries } from "@/lib/queries/account";
 import { cardQueries } from "@/lib/queries/cards";
 import { openerIn } from "@/lib/routerAtom";
-import { listen } from "@/lib/scoped";
+import { fire, listen } from "@/lib/scoped";
 import { upgradePrompts } from "@/lib/upgradePrompts";
+import { catchEarlyKeys } from "./earlyKeys";
 import { linkPasteToast } from "./linkPasteToast";
 
 /** A pasted list of links the server is saving, and the toast that says so. */
@@ -27,22 +31,22 @@ export interface ComposerState {
   readonly content: string;
   /** False once the browser refused to keep the draft. */
   readonly draftStored: boolean;
-  /** Someone asked to write before a composer was on the page. */
-  readonly focusPending: boolean;
+  /** The window a new note is written in is open. */
+  readonly open: boolean;
   /** Whose draft this is, once the account is known. */
   readonly owner: string | null;
   readonly pasteJobs: readonly PasteJob[];
   readonly pasteReachedLimit: boolean;
   /** Saves on their way, which closing the tab would stop. */
   readonly saving: number;
-  /** A composer has been on the page, so what was typed as it loaded is here. */
+  /** The first card or the window has been on the page, so what was typed as it loaded is here. */
   readonly shown: boolean;
 }
 
 export const EMPTY_COMPOSER: ComposerState = {
   content: "",
   draftStored: true,
-  focusPending: false,
+  open: false,
   owner: null,
   pasteJobs: [],
   pasteReachedLimit: false,
@@ -51,8 +55,8 @@ export const EMPTY_COMPOSER: ComposerState = {
 };
 
 /**
- * The composer's state, shared by every composer the library draws (in the
- * grid, or alone in an empty library), so a draft outlives any of them.
+ * The new note's state, shared by the library's first card and the window the
+ * note is written in, so a draft outlives either of them.
  */
 export const composerAtom = Atom.make(EMPTY_COMPOSER).pipe(Atom.keepAlive);
 
@@ -96,13 +100,6 @@ export const addSharedText = (text: string) =>
       ? setDraft(appendText(current, text))
       : Effect.void
   );
-
-/** Starts writing now, or as soon as a composer is on the page. */
-export const requestFocus = Effect.suspend(() =>
-  focusNewNoteComposer() ? Effect.void : change(() => ({ focusPending: true }))
-);
-
-export const focusHandled = change(() => ({ focusPending: false }));
 
 export const addPasteJob = (job: PasteJob) =>
   change(({ pasteJobs }) => ({
@@ -150,6 +147,55 @@ export const composerShown = Effect.andThen(
   change(() => ({ shown: true })),
   claimDraft
 );
+
+/** Opens the window a new note is written in, over whatever page shows. */
+export const openNewNote = Effect.gen(function* () {
+  const registry = yield* AtomRegistry.AtomRegistry;
+  yield* change(() => ({ open: true, shown: true }));
+  yield* Effect.forkDetach(
+    catchEarlyKeys(
+      () => registry.get(composerAtom).open,
+      (edit) => registry.set(draftAtom, edit(registry.get(draftAtom)))
+    ),
+    { startImmediately: true }
+  );
+  yield* claimDraft;
+});
+
+export const closeNewNote = change(() => ({ open: false }));
+
+/** Text pasted on the library, in a new note. */
+export const openNewNoteWith = (text: string) =>
+  Effect.andThen(
+    openNewNote,
+    Effect.flatMap(Atom.get(draftAtom), (draft) =>
+      setDraft(appendText(draft, text))
+    )
+  );
+
+/** Closes the window without saving, and offers the note back for a moment. */
+export const discardDraft = Effect.gen(function* () {
+  const registry = yield* AtomRegistry.AtomRegistry;
+  const discarded = yield* Atom.get(draftAtom);
+  const { t } = (yield* currentTranslations)();
+  yield* closeNewNote;
+  yield* setDraft("");
+  if (!discarded.trim()) {
+    return;
+  }
+  toast.info(t("forms.addCard")("discarded"), {
+    action: {
+      label: t("common")("undo"),
+      onClick: () =>
+        fire(
+          Effect.andThen(restoreDraft(discarded), openNewNote).pipe(
+            Effect.provideService(AtomRegistry.AtomRegistry, registry)
+          )
+        ),
+    },
+    duration: UNDO_TOAST_DURATION_MS,
+  });
+});
 
 const followAccount = Atom.toStream(accountAtom).pipe(
   Stream.runForEach((result) => {
@@ -230,13 +276,16 @@ const followPastes = Effect.gen(function* () {
   );
 });
 
-const wouldLose = Atom.map(
-  composerAtom,
-  ({ content, draftStored, saving }) =>
-    saving > 0 || (content.trim() !== "" && !draftStored)
-);
+const wouldLose = Atom.make((get) => {
+  const { content, draftStored, saving } = get(composerAtom);
+  return (
+    saving > 0 ||
+    (content.trim() !== "" && !draftStored) ||
+    get(refusedEditsAtom).size > 0
+  );
+});
 
-/** Asks before the tab closes on a note that would be lost with it. */
+/** Asks before the tab closes on text that would be lost with it. */
 const warnBeforeLeaving = Atom.toStream(wouldLose).pipe(
   Stream.changes,
   Stream.switchMap((active) =>
@@ -255,7 +304,12 @@ const warnBeforeLeaving = Atom.toStream(wouldLose).pipe(
 
 /** Keeps the composer's state for as long as the signed-in app is open. */
 export const runComposer = Effect.gen(function* () {
-  yield* Effect.addFinalizer(() => Atom.set(composerAtom, EMPTY_COMPOSER));
+  yield* Effect.addFinalizer(() =>
+    Effect.andThen(
+      Atom.set(composerAtom, EMPTY_COMPOSER),
+      Atom.set(refusedEditsAtom, new Map())
+    )
+  );
   yield* Effect.forEach(
     [followAccount, followPastes, warnBeforeLeaving],
     (follow) => Effect.forkScoped(follow),

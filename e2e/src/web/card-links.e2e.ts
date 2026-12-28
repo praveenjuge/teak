@@ -1,7 +1,7 @@
 import { Effect } from "effect";
 import { runSpec } from "../effect/suite";
 import type { Locator } from "../helpers/test";
-import { DIALOG_EDITOR, getBlockEditor, goToEnd } from "./editor-library";
+import { goToEnd, NOTE_EDITOR } from "./editor-library";
 import { expect, generateTestContent, test } from "./fixtures";
 
 const pill = (dialog: Locator, name: string) => dialog.getByRole("link", name);
@@ -20,9 +20,8 @@ test("[[ links a card: the pill follows a rename, opens the card, shows Missing 
       );
       const noteId = yield* library.create(generateTestContent("Linking note"));
 
-      const note = yield* library.open(noteId);
-      yield* getBlockEditor(note);
-      yield* goToEnd(browser, DIALOG_EDITOR);
+      const note = yield* library.edit(noteId);
+      yield* goToEnd(browser, NOTE_EDITOR);
       yield* Effect.promise(() => browser.keyboard.type(` see [[${stamp}`));
       const menu = screen.getByRole("listbox", "Link a card");
       yield* Effect.promise(() =>
@@ -103,9 +102,8 @@ test("[[ with no matching card: Enter types a new line and closes the list", ({
       const noteId = yield* library.create(
         generateTestContent("No match note")
       );
-      const note = yield* library.open(noteId);
-      yield* getBlockEditor(note);
-      yield* goToEnd(browser, DIALOG_EDITOR);
+      yield* library.edit(noteId);
+      yield* goToEnd(browser, NOTE_EDITOR);
       yield* Effect.promise(() => browser.keyboard.type(" [[zzqx-nomatch"));
       const menu = screen.getByRole("listbox", "Link a card");
       yield* Effect.promise(() =>

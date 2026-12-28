@@ -1,18 +1,16 @@
 import { Effect } from "effect";
 import { runSpec } from "../effect/suite";
-import { gotoApp } from "../helpers/app";
+import { composerOf, gotoApp, newNote } from "../helpers/app";
 import { describe } from "../helpers/test";
 import { expect, generateTestContent, test } from "./fixtures";
 
 describe("Composer and settings", () => {
-  test("the save shortcut stores the composer note", ({ browser, library }) =>
+  test("the save shortcut stores a new note", ({ browser, library, screen }) =>
     runSpec(
       Effect.gen(function* () {
         yield* gotoApp(browser, "/");
         const content = generateTestContent("Shortcut");
-        const composer = browser
-          .locator('form[data-card-creation-status="ready"]')
-          .getByRole("textbox", "Markdown content", { exact: false });
+        const composer = yield* newNote({ browser, screen });
         yield* Effect.promise(() => composer.fill(content));
         yield* Effect.promise(() => composer.press("ControlOrMeta+Enter"));
         yield* Effect.promise(() =>
@@ -20,7 +18,7 @@ describe("Composer and settings", () => {
             browser.locator("main p").filter({ hasText: content })
           ).toBeVisible()
         );
-        yield* Effect.promise(() => expect(composer).toHaveText(""));
+        yield* Effect.promise(() => expect(composer).toHaveCount(0));
         yield* Effect.promise(() =>
           expect
             .poll(() =>
@@ -76,11 +74,7 @@ describe("Composer and settings", () => {
         );
         yield* Effect.promise(() => expect(dialog).toBeHidden());
         yield* gotoApp(browser, "/");
-        yield* Effect.promise(() =>
-          expect(
-            screen.getByRole("textbox", "Markdown content", { exact: false })
-          ).toBeVisible()
-        );
+        yield* Effect.promise(() => expect(composerOf(screen)).toBeVisible());
       })
     ));
 });

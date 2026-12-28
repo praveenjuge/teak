@@ -1,49 +1,12 @@
 import { Effect } from "effect";
 import { runSpec } from "../effect/suite";
-import { gotoApp } from "../helpers/app";
+import { gotoApp, newNote } from "../helpers/app";
 import { describe } from "../helpers/test";
-import { DIALOG_EDITOR, getBlockEditor, goToEnd } from "./editor-library";
+import { goToEnd, NOTE_EDITOR } from "./editor-library";
 import { expect, generateTestContent, test } from "./fixtures";
 
 describe("Markdown editor: drafts and saving", () => {
-  test("fullscreen transitions preserve drafts without saving", ({
-    browser,
-    screen,
-    library,
-  }) =>
-    runSpec(
-      Effect.gen(function* () {
-        yield* gotoApp(browser, "/");
-        const marker = generateTestContent("Fullscreen draft");
-        const composer = screen.getByRole("group", "Markdown content editor");
-        const count = () =>
-          Effect.promise(() => library.client.cards.list({})).pipe(
-            Effect.map((value) => value.items.length)
-          );
-        const before = yield* count();
-        const blocks = yield* getBlockEditor(composer);
-        yield* Effect.promise(() => blocks.fill(marker));
-        yield* Effect.promise(() => blocks.press("ControlOrMeta+e"));
-        const dialog = screen.getByRole("dialog");
-        const fullscreen = yield* getBlockEditor(dialog);
-        yield* goToEnd(browser, DIALOG_EDITOR);
-        yield* Effect.promise(() => fullscreen.pressSequentially(" continued"));
-        yield* Effect.promise(() =>
-          dialog.getByRole("button", "Close").click()
-        );
-        yield* Effect.promise(() => expect(dialog).toBeHidden());
-        yield* getBlockEditor(composer).pipe(
-          Effect.flatMap((value) =>
-            Effect.promise(() =>
-              expect(value).toHaveText(`${marker} continued`)
-            )
-          )
-        );
-        expect(yield* count()).toBe(before);
-      })
-    ));
-
-  test("text typed right before Escape is saved as the card closes", ({
+  test("text typed right before Escape is saved as the window closes", ({
     browser,
     library,
   }) =>
@@ -51,9 +14,8 @@ describe("Markdown editor: drafts and saving", () => {
       Effect.gen(function* () {
         const original = generateTestContent("Quick close");
         const id = yield* library.create(original);
-        const dialog = yield* library.open(id);
-        yield* getBlockEditor(dialog);
-        yield* goToEnd(browser, DIALOG_EDITOR);
+        const window = yield* library.edit(id);
+        yield* goToEnd(browser, NOTE_EDITOR);
         // Escape in the same task as the edit, faster than any two calls from here.
         yield* Effect.promise(() =>
           browser.evaluate(() => {
@@ -70,14 +32,14 @@ describe("Markdown editor: drafts and saving", () => {
             return null;
           })
         );
-        yield* Effect.promise(() => expect(dialog).toBeHidden());
+        yield* Effect.promise(() => expect(window).toHaveCount(0));
         yield* Effect.promise(() =>
           expect.poll(() => runSpec(library.read(id))).toBe(`${original} last`)
         );
       })
     ));
 
-  test("a failed save puts the draft back in the composer", ({
+  test("a failed save puts the note back on the first card", ({
     browser,
     screen,
     webAccount: _signedIn,
@@ -131,8 +93,10 @@ describe("Markdown editor: drafts and saving", () => {
           )
         );
         yield* gotoApp(browser, "/");
-        const composer = screen.getByRole("group", "Markdown content editor");
-        const editor = yield* getBlockEditor(composer);
+        const draft = browser.locator(
+          "[data-new-note-composer] .composer-text"
+        );
+        const editor = yield* newNote({ browser, screen });
         yield* Effect.promise(() => editor.fill(marker));
         yield* Effect.promise(() => screen.getByRole("button", "Save").click());
         yield* Effect.promise(() =>
@@ -140,9 +104,9 @@ describe("Markdown editor: drafts and saving", () => {
             .poll(() => held !== undefined, { message: "Hold the card save" })
             .toBe(true)
         );
-        yield* Effect.promise(() => expect(editor).toHaveText(""));
+        yield* Effect.promise(() => expect(draft).toHaveText("Write a note…"));
         held?.();
-        yield* Effect.promise(() => expect(editor).toHaveText(marker));
+        yield* Effect.promise(() => expect(draft).toHaveText(marker));
       })
     ));
 });

@@ -106,14 +106,35 @@ export const saveStarted = (edits: CardEdits): CardEdits => ({
   saving: edits.saving + 1,
 });
 
-/** `sent` is what the server took; `current` that the card is still open. */
+/** Puts back what couldn't be saved, under anything written since. */
+export const withRefused = (
+  edits: CardEdits,
+  refused: readonly TextUpdate[]
+): CardEdits => {
+  const pending = { ...edits.pending };
+  for (const { field, value } of refused) {
+    pending[field] ??= value;
+  }
+  return { ...edits, failed: edits.failed || refused.length > 0, pending };
+};
+
+/**
+ * `sent` is what the server took and `refused` what it didn't; `current` that
+ * the card is still open.
+ */
 export const saveEnded = (
   edits: CardEdits,
   {
     current,
     failed,
+    refused,
     sent,
-  }: { current: boolean; failed: boolean; sent: readonly TextUpdate[] }
+  }: {
+    current: boolean;
+    failed: boolean;
+    refused: readonly TextUpdate[];
+    sent: readonly TextUpdate[];
+  }
 ): CardEdits => {
   const ended = { ...edits, saving: edits.saving - 1 };
   if (!current) {
@@ -123,7 +144,7 @@ export const saveEnded = (
   for (const { field, value } of sent) {
     saved[field] = value;
   }
-  return { ...ended, confirmed: !failed, failed, saved };
+  return withRefused({ ...ended, confirmed: !failed, failed, saved }, refused);
 };
 
 export const saveStateOf = (

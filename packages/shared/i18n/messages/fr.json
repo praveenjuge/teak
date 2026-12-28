@@ -784,7 +784,8 @@
       "openTooltip": "Ouvrir le lien",
       "previousCard": "Fiche précédente",
       "titleLabel": "Titre",
-      "titlePlaceholder": "Lien sans titre"
+      "titlePlaceholder": "Lien sans titre",
+      "editTooltip": "Modifier la note"
     },
     "saveState": {
       "error": "Échec de l’enregistrement",
@@ -976,7 +977,6 @@
       "placeholder": "Saisissez votre citation…"
     },
     "text": {
-      "focus": "Concentration",
       "placeholder": "Écrivez une note…",
       "tooLarge": "Les notes peuvent contenir jusqu’à 512 Kio de texte UTF-8"
     },
@@ -1132,10 +1132,6 @@
       "dropUnsupported": "Collez du texte ou du Markdown dans cette note.",
       "pasteUnsupported": "Collez du texte brut ou du Markdown."
     },
-    "focus": {
-      "description": "Mode concentration : seule la note est à l’écran. Appuyez sur Échap pour quitter.",
-      "wordCount": "{count, plural, one {# mot} other {# mots}}"
-    },
     "noteCapture": {
       "linkSaved": "Lien enregistré",
       "saved": "Enregistrée"
@@ -1200,7 +1196,10 @@
       "upgradePlaceholder": "Passez à Pro pour ajouter d’autres fiches…",
       "saveFailed": "Impossible d’enregistrer la note",
       "savingOffline": "Vous êtes hors ligne. Cette note sera enregistrée à la reconnexion.",
-      "focus": "Concentration",
+      "newNote": "Nouvelle note",
+      "draft": "Brouillon",
+      "discard": "Abandonner",
+      "discarded": "Note abandonnée",
       "resaved": "Déjà dans Teak · Remonté en haut",
       "resavedFromArchive": "Déjà dans Teak · Sorti des Archives",
       "inTrash": "Ce lien est dans la corbeille",
@@ -1503,7 +1502,7 @@
       "previousOrNextCard": "Fiche précédente ou suivante",
       "addTag": "Ajouter un tag",
       "writeNote": "Écrire une note",
-      "focusNote": "Se concentrer sur la note",
+      "editNote": "Modifier la note",
       "openOrDownload": "Ouvrir le lien ou télécharger le fichier",
       "openLink": "Ouvrir le lien",
       "markLinkDone": "Marquer un lien comme terminé",
