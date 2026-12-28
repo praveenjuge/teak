@@ -15,7 +15,8 @@ import { type Browser, describe, expect, type Screen } from "../helpers/test";
 // exists; this workspace has no types for it.
 declare const chrome: any;
 
-const openPopup = () => openExtensionPage("popup.html");
+const openPopup = (browser: Browser) =>
+  openExtensionPage(browser, "popup.html");
 
 const signInExtension = Effect.fnUntraced(function* (
   browser: Browser,
@@ -30,7 +31,7 @@ const signInExtension = Effect.fnUntraced(function* (
   };
   const userId = me.data?.id ?? me.id ?? "";
   expect(userId, "the account's id from /v1/me").toBeTruthy();
-  yield* openPopup();
+  yield* openPopup(browser);
   yield* Effect.promise(() =>
     browser.evaluate(
       async ({ apiKey: accessToken, site, issuer, userId: owner }) => {
@@ -129,7 +130,7 @@ describe("browser extension popup", () => {
     "signed out, it asks to sign in, set in Allo",
     ({ browser, screen }) =>
       Effect.gen(function* () {
-        yield* openPopup();
+        yield* openPopup(browser);
         yield* Effect.promise(() =>
           expect(
             screen.getByRole("heading", "Save anything, anywhere")

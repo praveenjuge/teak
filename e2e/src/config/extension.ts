@@ -5,6 +5,7 @@ import type { WebConnectOptions } from "@e2e-dev/web";
 import { runCommand } from "@teak/scripts/dev/proc";
 import { Data, Effect, FileSystem } from "effect";
 import { type BrowserContext, chromium } from "playwright-core";
+import type { Browser } from "../helpers/test.ts";
 import { type LaunchedChromium, launchChromium } from "./cloud-chromium.ts";
 
 const EXTENSION_ROOT = fileURLToPath(
@@ -92,8 +93,10 @@ const extensionContext = Effect.suspend(
     Effect.die(new Error("No extension browser is running in this worker"))
 );
 
-export const openExtensionPage = (page: string) =>
+export const openExtensionPage = (browser: Browser, page: string) =>
   Effect.gen(function* () {
+    // Until its own first navigation, e2e says that no page is open.
+    yield* Effect.promise(() => browser.goto("about:blank"));
     const [tab] = (yield* extensionContext).pages();
     if (!tab) {
       return yield* Effect.die(

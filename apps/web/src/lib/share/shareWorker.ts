@@ -212,7 +212,6 @@ const keepPage = async (url, response, html, epoch) => {
   headers.set(KEPT_AT, String(Date.now()));
   const cache = await caches.open(PAGES);
   if (epoch !== pagesEpoch) return;
-  await cache.delete(pageKey(url));
   await cache.put(pageKey(url), new Response(html.slice(0, token) + html.slice(end), { headers }));
   await trim(cache, PAGES_LIMIT);
 };

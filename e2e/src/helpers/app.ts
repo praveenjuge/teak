@@ -109,6 +109,22 @@ export const gotoApp = Effect.fn("gotoApp")(function* (
 });
 
 /**
+ * Runs `open`, then waits for the page's live connection. The page reads
+ * everything again once that is up, which can undo a fixture's failure before
+ * the test presses "Try again".
+ */
+export const untilLive = <A, E, R>(
+  browser: Browser,
+  open: Effect.Effect<A, E, R>
+) =>
+  Effect.gen(function* () {
+    const readAgain = browser.waitForResponse("**/v1/me");
+    readAgain.catch(() => undefined);
+    yield* open;
+    yield* Effect.promise(() => readAgain);
+  });
+
+/**
  * Starts opening `path` for a test that acts before the app's code arrives:
  * waits only until the server's HTML shows `drawn`, and returns the load still
  * under way. A busy server sends its HTML without the library, which the held

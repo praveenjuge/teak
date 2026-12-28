@@ -1,7 +1,7 @@
 import { Effect } from "effect";
 import { runSpec } from "../effect/suite";
 import { answer, hold, refuse } from "../helpers/answers";
-import { appPathname, gotoApp } from "../helpers/app";
+import { appPathname, gotoApp, untilLive } from "../helpers/app";
 import { describe } from "../helpers/test";
 import { expect, test } from "./fixtures";
 
@@ -105,7 +105,7 @@ describe("Settings when the backend says no", () => {
     runSpec(
       Effect.gen(function* () {
         const outage = yield* refuse(browser, "GET", "/v1/api-keys", 400);
-        yield* gotoApp(browser, "/");
+        yield* untilLive(browser, gotoApp(browser, "/"));
         // Opened from the library, so the browser reads it, not the server.
         yield* Effect.promise(() =>
           screen.getByRole("link", "Settings").click()

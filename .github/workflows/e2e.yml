@@ -147,7 +147,7 @@ jobs:
         uses: ./.github/actions/e2e-suite
         with:
           browsers: chromium
-          args: --config e2e.extension.config.ts --retries 1
+          args: --config e2e.extension.config.ts
           artifact: e2e-pr-extension
 
   note-editor:

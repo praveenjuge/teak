@@ -1,7 +1,7 @@
 import { Effect } from "effect";
 import { runSpec } from "../effect/suite";
 import { answer, hold, pretend } from "../helpers/answers";
-import { appPathname, gotoApp } from "../helpers/app";
+import { appPathname, gotoApp, untilLive } from "../helpers/app";
 import { expect, test } from "./fixtures";
 
 test("a folder says its cards are hidden, and a deleted one shows the way out", ({
@@ -60,7 +60,7 @@ test("more like this can be tried again, until there were too many searches", ({
       yield* pretend(browser, "POST", "/v1/cards/library/meaning", {
         json: { outcome: "unavailable" },
       });
-      yield* gotoApp(browser, `/?q=like:${id}`);
+      yield* untilLive(browser, gotoApp(browser, `/?q=like:${id}`));
       yield* Effect.promise(() =>
         expect(
           screen.getByText("Couldn't search by meaning right now.")

@@ -1,6 +1,6 @@
 import { expect } from "bun:test";
 import { it } from "@teak/shared/testing/effectTest";
-import { Effect } from "effect";
+import { Effect, Fiber } from "effect";
 import {
   APP_PAGES_CACHE,
   APP_PAGES_MAX_AGE_MS,
@@ -33,6 +33,7 @@ const redirect = () => typed(new Response(null), "opaqueredirect");
 const makeWorker = () => {
   const listeners = new Map<string, (event: object) => void>();
   const stores = new Map<string, Map<string, Response>>();
+  let writing = Promise.resolve();
   const href = (request: Request | string) =>
     new URL(typeof request === "string" ? request : request.url, ORIGIN).href;
   const caches = {
@@ -47,10 +48,10 @@ const makeWorker = () => {
           Promise.resolve([...store.keys()].map((url) => new Request(url))),
         match: (key: Request | string) =>
           Promise.resolve(store.get(href(key))?.clone()),
-        put: (key: Request | string, response: Response) => {
-          store.set(href(key), response);
-          return Promise.resolve();
-        },
+        put: (key: Request | string, response: Response) =>
+          writing.then(() => {
+            store.set(href(key), response);
+          }),
       });
     },
   };
@@ -115,6 +116,12 @@ const makeWorker = () => {
     cutNetwork: () => {
       online = false;
     },
+    /** Holds every write to the caches until the function it gives runs. */
+    holdWrites: () => {
+      const { promise, resolve } = Promise.withResolvers<void>();
+      writing = promise;
+      return resolve;
+    },
     stores,
     post: (data: object) => send("message", { data }),
     serve: (page: typeof pageOf) => {
@@ -150,6 +157,24 @@ it.live(
       // The new one is what the next visit shows.
       expect((yield* worker.visit()).text).toContain("two");
     })
+);
+
+it.live("still has the kept page while the new one is being written", () =>
+  Effect.gen(function* () {
+    const worker = makeWorker();
+    yield* worker.visit();
+    worker.serve(() => new Response(html("two")));
+    const write = worker.holdWrites();
+    const keeping = yield* Effect.forkChild(
+      worker.post({ path: "/app/", type: KEEP_PAGE_MESSAGE })
+    );
+    yield* Effect.sleep("20 millis");
+    const kept = worker.stores.get(APP_PAGES_CACHE);
+    expect([...(kept?.keys() ?? [])]).toEqual([`${ORIGIN}/app`]);
+    write();
+    yield* Fiber.join(keeping);
+    expect((yield* worker.visit()).text).toContain("two");
+  })
 );
 
 it.live("asks the server for a reload, an old page and a missing file", () =>
