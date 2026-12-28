@@ -131,6 +131,19 @@ The service worker shows the library page it kept at once, then takes the server
 - The first visit only starts the worker, so open the library twice before looking for a kept page.
 - Offline, the library must still show its cards. Signing out must leave no `teak-app-pages-v1` in `caches.keys()`.
 
+## Moves and click speed
+
+A card grows out of its tile and goes back (`apps/web/src/styles/viewTransitions.css`).
+
+- `web-card-move`, `web-click-speed`
+
+**Reach it:** open `<web>/`, click a card, and press Escape.
+
+**Proved by** `bunx e2e run src/web/card-move.e2e.ts src/web/click-speed.e2e.ts` from `e2e`.
+
+- To see a move halfway, pause `document.getAnimations()` once the transition is ready.
+- Two elements named `open-card` at once cancel the move. A closing card still shows for a moment, so it gives the name up.
+
 ## Errors and resilience
 
 User docs: [Features → Saving while offline or when a save fails](../../../../apps/docs/content/docs/features.mdx#saving-while-offline-or-when-a-save-fails).

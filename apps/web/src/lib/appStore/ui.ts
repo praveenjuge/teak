@@ -194,11 +194,17 @@ export const readAgain = (options: {
     store.invalidateQueries({ queryKey: options.queryKey })
   );
 
-/** Finishes `effect` even if the Command that runs it stops first. */
+/**
+ * Finishes `effect` even if the Command that runs it stops first. It starts at
+ * once, so a write shows before the next one works out what to change.
+ */
 export const detached = <A, E, R>(
   effect: Effect.Effect<A, E, R>
 ): Effect.Effect<A, E, R> =>
-  effect.pipe(Effect.forkDetach, Effect.flatMap(Fiber.join));
+  effect.pipe(
+    Effect.forkDetach({ startImmediately: true }),
+    Effect.flatMap(Fiber.join)
+  );
 
 /** As `writer`, for code that already has the store. */
 export const writeTo =

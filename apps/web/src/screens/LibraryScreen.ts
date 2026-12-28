@@ -9,7 +9,7 @@ import * as UiSchema from "effect/ui/UiSchema";
 import { CardEscape } from "@/components/card-modal/CardEscape";
 import { cardModalFrameClass } from "@/components/card-modal/cardModalFrame";
 import {
-  openCardLoaded,
+  OpenCard as CardDialog,
   preloadOpenCard,
 } from "@/components/card-modal/loadOpenCard";
 import type { OpenCardEvent } from "@/components/card-modal/OpenCard";
@@ -41,7 +41,6 @@ import { OnPhone } from "@/lib/phoneAtom";
 import { cardQueries } from "@/lib/queries/cards";
 import { sessionAtom } from "@/lib/sessionAtom";
 
-const CardDialog = Component.lazy("OpenCard", openCardLoaded);
 const FolderDialog = Component.lazy("FolderDialog", () =>
   loadPart(
     () => import("@/components/folders/FolderDialog"),
@@ -178,7 +177,7 @@ const onBody = (
 };
 
 const onCard = (
-  { address, page }: Screen,
+  { address, focusTile, page }: Screen,
   event: OpenCardEvent,
   notFound: () => string
 ) => {
@@ -187,6 +186,8 @@ const onCard = (
   const closeForSearch = () => address.closeCard({ replace: true });
   switch (event._tag) {
     case "Close":
+      // The card moves back into the tile that has the focus.
+      focusTile();
       return address.closeCard();
     case "FindSimilar":
       closeForSearch();
@@ -340,6 +341,8 @@ export const LibraryScreen = Html.component({
     view: Schema.Literals(["all", "favorites", "archive", "trash"]),
   }),
   model: Schema.Struct({
+    /** Goes up as a card opens or closes, so that change is drawn as a move. */
+    cardMoves: Schema.Finite,
     /** What the folder dialog shows, which stays while it closes. */
     form: Schema.NullOr(FolderForm),
     formOpen: Schema.Boolean,
@@ -358,6 +361,7 @@ export const LibraryScreen = Html.component({
 })
   .make({
     init: () => ({
+      cardMoves: 0,
       form: null,
       formOpen: false,
       tagCard: null,
@@ -365,6 +369,11 @@ export const LibraryScreen = Html.component({
     }),
     update: ($, message) => {
       const act = Act.make({ message, place: placeOf($.props) });
+      // The card grows out of its tile, and goes back (viewTransitions.css).
+      const move = () =>
+        $.evolve({ cardMoves: $.model.cardMoves + 1 })
+          .run(act)
+          .viewTransition();
       switch (message._tag) {
         case "Asked":
           return $.evolve({ form: message.form, formOpen: true });
@@ -389,8 +398,12 @@ export const LibraryScreen = Html.component({
             const form = editForm($.reads.shown?.folder);
             return form ? $.evolve({ form, formOpen: true }) : $.model;
           }
-          return $.run(act);
+          return event._tag === "Opened" && $.reads.shown?.cardId === null
+            ? move()
+            : $.run(act);
         }
+        case "Card":
+          return message.event._tag === "Close" ? move() : $.run(act);
         default:
           return $.run(act);
       }

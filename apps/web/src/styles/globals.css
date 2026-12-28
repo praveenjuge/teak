@@ -2,6 +2,7 @@
 @import "./animations.css";
 @import "./theme.css";
 @import "./fonts.css";
+@import "./viewTransitions.css";
 
 @layer base {
   html {

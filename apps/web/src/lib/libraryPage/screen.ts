@@ -109,6 +109,12 @@ const makeScreen = (
 
   return {
     address,
+    /** Moves the focus from the open card to its tile, before it closes. */
+    focusTile: () => {
+      if (openCardId && document.activeElement?.closest(CARD_FRAME)) {
+        cardElement(document, openCardId)?.focus({ preventScroll: true });
+      }
+    },
     gridFocus,
     page,
     /** What follows from the page while it's open. */

@@ -1,0 +1,36 @@
+/* Opening a card moves its tile into the panel, and closing it moves it back:
+   the open card has the name, and once it closes the focused tile does. The
+   rest of the page changes at once, and takes clicks meanwhile. */
+[data-card-frame]:not([data-ending-style]) .card-view,
+[data-slot="card"]:focus:not([aria-current="true"])
+  > [data-slot="card-content"] {
+  view-transition-name: open-card;
+}
+
+::view-transition {
+  pointer-events: none;
+}
+
+::view-transition-group(root) {
+  animation: none;
+}
+
+::view-transition-old(root) {
+  display: none;
+}
+
+::view-transition-new(root) {
+  animation: none;
+}
+
+::view-transition-group(open-card) {
+  animation-duration: 180ms;
+  animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
+}
+
+::view-transition-old(open-card),
+::view-transition-new(open-card) {
+  height: 100%;
+  animation-duration: 180ms;
+  object-fit: cover;
+}

@@ -289,7 +289,7 @@ export const CardStage = Html.component({
         role: layout === "panel" ? "region" : undefined,
       })
       .class(
-        "relative min-w-0 shrink-0",
+        "card-view relative min-w-0 shrink-0",
         card.type === "image" && "bg-muted/40",
         card.type === "video" && "bg-black"
       )
