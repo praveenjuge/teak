@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 // Installs the upstream agent skills pinned in skills-lock.json into
-// them. `bun run setup`, .agents/setup and the SessionStart hook run it; it
+// .agents/skills. `bun run setup`, .agents/setup and the SessionStart hook run it; it
 // skips the network once the installed set matches the lock.
 import { Console, Effect, FileSystem, Option, Path, Schema } from "effect";
 import { Digest } from "effect/crypto";
@@ -11,6 +11,8 @@ const ROOT = new URL("../..", import.meta.url).pathname.replace(/\/$/, "");
 
 export const SKILLS_CLI = "skills@1.10.1";
 const STAMP = ".agents/.state/skills-lock.sha256";
+/** Once in the lock; the installer never removes a skill, so setup does. */
+const RETIRED_SKILLS = ["shadcn"];
 
 export interface AgentSkillsResult {
   detail: string;
@@ -101,6 +103,12 @@ export const installAgentSkills = Effect.fn("installAgentSkills")(function* (
       ok: false,
       detail: `npx ${SKILLS_CLI} install failed: ${output.at(-1) || "unknown error"}`,
     } satisfies AgentSkillsResult;
+  }
+  for (const name of RETIRED_SKILLS) {
+    yield* fs.remove(path.join(root, ".agents/skills", name), {
+      force: true,
+      recursive: true,
+    });
   }
   yield* fs.makeDirectory(path.join(root, ".agents/.state"), {
     recursive: true,

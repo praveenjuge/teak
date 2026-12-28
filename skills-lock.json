@@ -14,13 +14,6 @@
       "source": "tester-army/e2e",
       "sourceType": "github"
     },
-    "shadcn": {
-      "commit": "e4734c7c1a09272e5fad0713cee2b35979eedad4",
-      "computedHash": "4dee4ec2edcaf15a52f1a9288e35695376dfebc601a942277a96fa4eb40f1ef9",
-      "skillPath": "skills/shadcn/SKILL.md",
-      "source": "shadcn/ui",
-      "sourceType": "github"
-    },
     "workers-best-practices": {
       "commit": "47dfc2ce969bf62acf8bc231198ade4bb02712e0",
       "computedHash": "7f941bbc549454872a4c7c261bf75a1ef7aaa69666bc85cec91e97cf40c11cc6",
