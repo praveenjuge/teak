@@ -5,7 +5,7 @@ import { errorMessage } from "../../errors";
 import { thrownBy } from "../background/causeMessage";
 import type { BackgroundContext } from "../background/context";
 import { finalizeUpload } from "./finalize";
-import { readPendingCard } from "./pendingCards";
+import { pendingCardNow } from "./pendingCards";
 
 /**
  * What came of making the card of a file that has landed. `made`: its card,
@@ -25,7 +25,7 @@ export interface FinishedUpload {
  */
 export const finishPendingUpload = Effect.fn("uploads.finishPending")(
   function* (bg: BackgroundContext, sourceKey: string) {
-    const pending = yield* bg.writing((ctx) => readPendingCard(ctx, sourceKey));
+    const pending = yield* pendingCardNow(bg, sourceKey);
     if (!pending) {
       return { outcome: "none" } as FinishedUpload;
     }

@@ -13,6 +13,7 @@ import { V1Error } from "../reads/v1/envelope";
 import { pendingFileCards } from "../vault/schema";
 import { vaultRun } from "../vault/vaultSql";
 import { refuse, type WriteContext } from "../writes/context";
+import { VaultDocs } from "../writes/store";
 import { validateUploadRequest } from "./fileChecks";
 
 // The card a file on its way up becomes. An upload that sends `card` leaves a
@@ -108,6 +109,10 @@ export const readPendingCard = Effect.fnUntraced(function* (
   );
   return row ?? null;
 });
+
+/** `readPendingCard` outside a write: a look in the vault alone, no D1. */
+export const pendingCardNow = (bg: BackgroundContext, sourceKey: string) =>
+  readPendingCard({ docs: new VaultDocs(bg.stores.vault, bg.now) }, sourceKey);
 
 /**
  * The upload an earlier try of the same save (`saveId`) made: one whose card
