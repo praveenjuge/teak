@@ -13,6 +13,7 @@ import {
   uploadMoves,
   uploadShowsMore,
   uploadStarts,
+  withLocalPreview,
 } from "../pendingUploads";
 
 const file = (name: string, type = "image/png") =>
@@ -101,6 +102,11 @@ it.effect("a picture's placeholder stays until its card has a picture", () =>
     expect(uploadShowsMore(upload, { ...made, thumbnailUrl: "/p.webp" })).toBe(
       false
     );
+    // Its tile keeps the local one under it while that loads.
+    expect(withLocalPreview(made, upload)).toMatchObject({
+      id: "card_photo",
+      localPreviewUrl: upload.card.fileUrl,
+    });
     // A file that couldn't be read never gets one.
     const failed = { renderables: { status: "failed" } };
     expect(uploadShowsMore(upload, { ...made, processingStatus: failed })).toBe(

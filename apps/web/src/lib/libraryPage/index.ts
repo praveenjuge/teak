@@ -56,8 +56,10 @@ import { meaningAtom, rankingAtom } from "@/lib/searchRequests";
 import type { LibrarySort, SearchUrlState } from "@/lib/searchUrlState";
 import { steadyAtom } from "@/lib/steadyAtom";
 import {
+  type PendingUpload,
   pendingUploadsAtom,
   uploadShowsMore,
+  withLocalPreview,
 } from "@/lib/upload/pendingUploads";
 import { makeHeader } from "./header";
 import { narrowsBeyondWords, searchChips, searchResults } from "./results";
@@ -409,17 +411,26 @@ export const makeLibraryPage = (
     // A made card replaces its placeholder as soon as it has all that shows.
     const shown = new Map(cards.map((card) => [card.id as string, card]));
     const held = new Set<string>();
+    const landed = new Map<string, PendingUpload>();
     const waiting = uploads.filter((upload) => {
       const made = upload.cardId ? shown.get(upload.cardId) : undefined;
       if (made && uploadShowsMore(upload, made)) {
         held.add(made.id);
         return true;
       }
+      if (made) {
+        landed.set(made.id, upload);
+      }
       return !made;
     });
     return [
       ...waiting.map(({ card }) => card),
-      ...cards.filter(({ id }) => !held.has(id)),
+      ...cards
+        .filter(({ id }) => !held.has(id))
+        .map((card) => {
+          const upload = landed.get(card.id);
+          return upload ? withLocalPreview(card, upload) : card;
+        }),
     ];
   });
 

@@ -144,6 +144,7 @@ export const tileBody = (input: TileInput): TileBody => {
           width,
         }),
         ratio: mediaAspectRatio(width, height, 4 / 3),
+        under: card.localPreviewUrl ?? null,
       };
     case "video": {
       const isGif = isGifCard(card) && Boolean(card.fileUrl);
@@ -168,6 +169,8 @@ export const tileBody = (input: TileInput): TileBody => {
             })
           : picture(t.previews("videoThumbnail")),
         ratio: mediaAspectRatio(width, height, 16 / 9),
+        // Only a GIF's local copy is a picture.
+        under: (isGif && card.localPreviewUrl) || null,
       };
     }
     case "audio":

@@ -1,5 +1,5 @@
 import type { CardType } from "@teak/shared/constants";
-import { Clock, Effect } from "effect";
+import { Clock, Effect, Option } from "effect";
 import * as Atom from "effect/reactivity/Atom";
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { isCardProcessing } from "@/components/cards/cardDisplay";
@@ -53,6 +53,13 @@ export const uploadShowsMore = (
   Boolean(upload.card.fileUrl) &&
   !(made.thumbnailUrl ?? made.compactUrl ?? made.fileUrl) &&
   isCardProcessing(made);
+
+/** The made card, over the local preview until its own picture has loaded. */
+export const withLocalPreview = (
+  made: ClientCard,
+  { card }: PendingUpload
+): ClientCard =>
+  card.fileUrl ? { ...made, localPreviewUrl: card.fileUrl } : made;
 
 const cardTypeOf = (file: File): CardType => {
   const kind = file.type.split("/", 1)[0];
@@ -117,6 +124,23 @@ export const forgetUpload = Effect.fnUntraced(function* (id: string) {
   }
 });
 
+/** The size a picture is drawn at, for its tile to keep the right shape. */
+const pictureSize = (url: string) =>
+  Effect.callback<{ fileHeight: number; fileWidth: number }>((resume) => {
+    const image = new Image();
+    image.onload = () =>
+      resume(
+        Effect.succeed({
+          fileHeight: image.naturalHeight,
+          fileWidth: image.naturalWidth,
+        })
+      );
+    image.src = url;
+    return Effect.sync(() => {
+      image.onload = null;
+    });
+  }).pipe(Effect.timeoutOption("10 seconds"));
+
 /** Shows a card for a file about to upload, or resets a retried one. */
 export const uploadStarts = Effect.fnUntraced(function* (file: File) {
   const entries = yield* Atom.get(pendingUploadsAtom);
@@ -130,6 +154,19 @@ export const uploadStarts = Effect.fnUntraced(function* (file: File) {
     { card, file, progress: 0 },
     ...entries,
   ]);
+  if (card.fileUrl && typeof Image === "function") {
+    yield* pictureSize(card.fileUrl).pipe(
+      Effect.flatMap((size) =>
+        Option.isSome(size) && size.value.fileWidth > 0
+          ? change(file, (entry) => ({
+              ...entry,
+              card: { ...entry.card, ...size.value },
+            }))
+          : Effect.void
+      ),
+      Effect.forkDetach
+    );
+  }
 });
 
 export const uploadMoves = (file: File, progress: number) =>
