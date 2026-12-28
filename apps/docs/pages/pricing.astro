@@ -1,5 +1,4 @@
 ---
-import { SITE_URL } from "@teak/shared/organization";
 import Accordion from "blume/components/content/Accordion.astro";
 import AccordionItem from "blume/components/content/AccordionItem.astro";
 import Icon from "blume/components/Icon.astro";
@@ -8,6 +7,7 @@ import PricingToggle from "../components/PricingToggle.astro";
 import MarketingLayout from "../layouts/MarketingLayout.astro";
 import { SIGN_UP_URL, WEB_APP_URL } from "../lib/app-entry";
 import { buildPageSchemas, buildProductSchema } from "../lib/jsonld";
+import { SITE_URL } from "../lib/organization";
 import {
   FREE_CARD_LIMIT,
   formatUsd,

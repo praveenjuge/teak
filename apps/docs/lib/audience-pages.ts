@@ -1,5 +1,5 @@
-import { SITE_URL } from "@teak/shared/organization";
 import { buildPageSchemas } from "./jsonld";
+import { SITE_URL } from "./organization";
 import { FREE_CARD_LIMIT } from "./pricing";
 
 export const AUDIENCE_SLUGS = [

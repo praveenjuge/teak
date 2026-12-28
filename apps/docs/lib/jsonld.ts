@@ -4,7 +4,7 @@ import {
   ORGANIZATION_SAME_AS,
   SITE_NAME,
   SITE_URL,
-} from "@teak/shared/organization";
+} from "./organization";
 
 export const SITE_DESCRIPTION =
   "Teak syncs your private library across the web, desktop and mobile apps. You can also search your cards with an AI agent.";
@@ -102,3 +102,17 @@ export function buildProductSchema(
     })),
   };
 }
+
+/** One JSON-LD script's text: several schemas become one graph. */
+export const serializeJsonLd = (schema: object | readonly object[]): string =>
+  JSON.stringify(
+    Array.isArray(schema)
+      ? {
+          "@context": "https://schema.org",
+          "@graph": schema.map((item: object) => {
+            const { "@context": _, ...rest } = item as Record<string, unknown>;
+            return rest;
+          }),
+        }
+      : schema
+  ).replace(/</g, "\\u003c");
