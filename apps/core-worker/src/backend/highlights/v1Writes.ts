@@ -1,19 +1,18 @@
 import type { PublicApiOperationId } from "@teak/api/contract";
-import {
-  HighlightCreateRequest,
-  HighlightUpdateRequest,
-} from "@teak/api/schemas/library";
 import { anchorQuote } from "@teak/shared/highlights/anchor";
 import { markdownToReaderText } from "@teak/shared/highlights/readerText";
 import { Effect } from "effect";
 import { isTeakApp } from "../auth/v1Caller";
 import { readOwnCard } from "../cards/reads";
 import { storedText } from "../cards/v1/cardContent";
-import type { V1Write, V1WriteCall } from "../cards/v1/writes";
-import { decodeInput } from "../reads/v1/appBacked";
 import { V1Error } from "../reads/v1/envelope";
 import { refuse } from "../writes/context";
-import { vaultWrite } from "../writes/run";
+import {
+  inVault,
+  type V1Write,
+  type V1WriteScope,
+  type V1Writes,
+} from "../writes/v1/call";
 import {
   type CreateHighlightResult,
   createHighlight,
@@ -30,7 +29,7 @@ import { serializeHighlight } from "./v1Reads";
 // the offsets the reader measured. Teak's own apps make highlights in the
 // reader; every other caller through the API.
 
-const sourceOf = (call: V1WriteCall) =>
+const sourceOf = (call: V1WriteScope) =>
   isTeakApp(call.cardSource) ? "reader" : "api";
 
 const createdAnswer = (result: CreateHighlightResult) => ({
@@ -39,7 +38,7 @@ const createdAnswer = (result: CreateHighlightResult) => ({
 });
 
 const highlightArticle = Effect.fnUntraced(function* (
-  call: V1WriteCall,
+  call: V1WriteScope,
   cardId: string
 ) {
   const card = yield* readOwnCard(call.read, cardId);
@@ -68,118 +67,110 @@ const highlightArticle = Effect.fnUntraced(function* (
  * name. 201 for a new highlight; 200 when the passage was highlighted
  * already, or the new one merged into one it overlapped.
  */
-const createCardHighlight: V1Write = Effect.fn("v1.createHighlight")(
-  function* (call) {
-    const { articleKey, end, note, prefix, quote, start, suffix } =
-      yield* decodeInput(HighlightCreateRequest, call.body);
-    const span =
-      articleKey === undefined || start === undefined || end === undefined
-        ? null
-        : { articleKey, end, start };
-    if (span) {
-      return createdAnswer(
-        yield* vaultWrite(call.stores, call.prepare, (ctx) =>
-          createHighlight(
-            ctx,
-            {
-              cardId: call.params.cardId ?? "",
-              ...span,
-              quote,
-              ...(prefix === undefined ? {} : { prefix }),
-              ...(suffix === undefined ? {} : { suffix }),
-              ...(note?.trim() ? { note } : {}),
-            },
-            sourceOf(call)
-          )
+const createCardHighlight: V1Write<"createHighlight"> = Effect.fn(
+  "v1.createHighlight"
+)(function* (call) {
+  const { articleKey, end, note, prefix, quote, start, suffix } = call.body;
+  const span =
+    articleKey === undefined || start === undefined || end === undefined
+      ? null
+      : { articleKey, end, start };
+  if (span) {
+    return createdAnswer(
+      yield* inVault(call, (ctx) =>
+        createHighlight(
+          ctx,
+          {
+            cardId: call.params.cardId,
+            ...span,
+            quote,
+            ...(prefix === undefined ? {} : { prefix }),
+            ...(suffix === undefined ? {} : { suffix }),
+            ...(note?.trim() ? { note } : {}),
+          },
+          sourceOf(call)
         )
-      );
-    }
-    const source = yield* highlightArticle(call, call.params.cardId ?? "");
-    const text = yield* storedText(call.read.env, source.textKey).pipe(
-      Effect.flatMap((stored) =>
-        Effect.try(() =>
-          markdownToReaderText(stored, {
-            imageCount: source.imageCount,
-            title: source.title,
-          })
-        )
-      ),
-      Effect.catch((error) =>
-        Effect.logWarning("[publicApi] article text unreadable", {
-          cardId: source.cardId,
-          message: error instanceof Error ? error.message : String(error),
-        }).pipe(
-          Effect.andThen(
-            Effect.fail(
-              new V1Error(
-                503,
-                "SERVICE_UNAVAILABLE",
-                "The saved article couldn't be read. Try again."
-              )
+      )
+    );
+  }
+  const source = yield* highlightArticle(call, call.params.cardId);
+  const text = yield* storedText(call.read.env, source.textKey).pipe(
+    Effect.flatMap((stored) =>
+      Effect.try(() =>
+        markdownToReaderText(stored, {
+          imageCount: source.imageCount,
+          title: source.title,
+        })
+      )
+    ),
+    Effect.catch((error) =>
+      Effect.logWarning("[publicApi] article text unreadable", {
+        cardId: source.cardId,
+        message: error instanceof Error ? error.message : String(error),
+      }).pipe(
+        Effect.andThen(
+          Effect.fail(
+            new V1Error(
+              503,
+              "SERVICE_UNAVAILABLE",
+              "The saved article couldn't be read. Try again."
             )
           )
         )
       )
-    );
-    const anchor = anchorQuote(text, { quote, prefix, suffix });
-    if (!anchor) {
-      return yield* Effect.fail(
-        new V1Error(
-          422,
-          "QUOTE_NOT_FOUND",
-          HIGHLIGHT_ERROR_MESSAGES.QUOTE_NOT_FOUND
-        )
-      );
-    }
-    const result = yield* vaultWrite(call.stores, call.prepare, (ctx) =>
-      createHighlight(
-        ctx,
-        {
-          cardId: source.cardId,
-          articleKey: source.textKey,
-          quote: text.slice(anchor.start, anchor.end),
-          prefix: anchor.prefix,
-          suffix: anchor.suffix,
-          start: anchor.start,
-          end: anchor.end,
-          ...(note?.trim() ? { note } : {}),
-        },
-        sourceOf(call)
+    )
+  );
+  const anchor = anchorQuote(text, { quote, prefix, suffix });
+  if (!anchor) {
+    return yield* Effect.fail(
+      new V1Error(
+        422,
+        "QUOTE_NOT_FOUND",
+        HIGHLIGHT_ERROR_MESSAGES.QUOTE_NOT_FOUND
       )
     );
-    return createdAnswer(result);
   }
-);
+  const result = yield* inVault(call, (ctx) =>
+    createHighlight(
+      ctx,
+      {
+        cardId: source.cardId,
+        articleKey: source.textKey,
+        quote: text.slice(anchor.start, anchor.end),
+        prefix: anchor.prefix,
+        suffix: anchor.suffix,
+        start: anchor.start,
+        end: anchor.end,
+        ...(note?.trim() ? { note } : {}),
+      },
+      sourceOf(call)
+    )
+  );
+  return createdAnswer(result);
+});
 
 /** PATCH /v1/highlights/{highlightId}: a note, or null to clear it. */
-const updateHighlight: V1Write = Effect.fn("v1.updateHighlight")(
-  function* (call) {
-    const { note } = yield* decodeInput(HighlightUpdateRequest, call.body);
-    const highlight = yield* vaultWrite(call.stores, call.prepare, (ctx) =>
-      updateHighlightNote(
-        ctx,
-        call.params.highlightId ?? "",
-        note,
-        sourceOf(call)
-      )
-    );
-    return { status: 200, body: serializeHighlight(highlight) };
-  }
-);
+const updateHighlight: V1Write<"updateHighlight"> = Effect.fn(
+  "v1.updateHighlight"
+)(function* (call) {
+  const { note } = call.body;
+  const highlight = yield* inVault(call, (ctx) =>
+    updateHighlightNote(ctx, call.params.highlightId, note, sourceOf(call))
+  );
+  return { status: 200, body: serializeHighlight(highlight) };
+});
 
 /** DELETE /v1/highlights/{highlightId}. */
-const deleteHighlight: V1Write = Effect.fn("v1.deleteHighlight")(
-  function* (call) {
-    yield* vaultWrite(call.stores, call.prepare, (ctx) =>
-      removeHighlight(ctx, call.params.highlightId ?? "", sourceOf(call))
-    );
-    return { status: 204, body: null };
-  }
-);
+const deleteHighlight: V1Write<"deleteHighlight"> = Effect.fn(
+  "v1.deleteHighlight"
+)(function* (call) {
+  yield* inVault(call, (ctx) =>
+    removeHighlight(ctx, call.params.highlightId, sourceOf(call))
+  );
+  return { status: 204, body: null };
+});
 
-export const HIGHLIGHT_V1_WRITES: Partial<
-  Record<PublicApiOperationId, V1Write>
-> = {
+export const HIGHLIGHT_V1_WRITES: V1Writes = {
   createHighlight: createCardHighlight,
   updateHighlight,
   deleteHighlight,

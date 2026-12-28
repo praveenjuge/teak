@@ -1,4 +1,5 @@
 import type { PublicApiOperationId } from "@teak/api/contract";
+import type { V1Input } from "@teak/api/httpApi";
 import { PUBLIC_API_CORS_HEADERS } from "@teak/shared/publicApiHeaders";
 import { Effect } from "effect";
 import { uuidUnsafe } from "../../../services/crypto";
@@ -15,11 +16,23 @@ import type { ReadContext } from "../context";
 // the API's JSON 500. Every answer carries the gateway's CORS headers and a
 // request ID (`withPublicApiGatewayHeaders`).
 
-export interface V1Call {
-  params: Readonly<Record<string, string>>;
-  query: URLSearchParams;
-  url: string;
+/** One operation's request, as the contract decoded it. */
+export type V1Call<Id extends PublicApiOperationId> = V1Input<Id> & {
+  readonly url: string;
+};
+
+/** Any operation's request, where the operation isn't known. */
+export interface AnyV1Call {
+  readonly body: unknown;
+  readonly params: Readonly<Record<string, string>>;
+  readonly query: unknown;
+  readonly url: string;
 }
+
+export type AnyV1Read = (
+  ctx: ReadContext,
+  call: AnyV1Call
+) => Effect.Effect<V1Answer, unknown>;
 
 export interface V1Answer {
   body: unknown;
@@ -27,12 +40,14 @@ export interface V1Answer {
   status: number;
 }
 
-export type V1Read = (
+export type V1Read<Id extends PublicApiOperationId> = (
   ctx: ReadContext,
-  call: V1Call
-) => Promise<V1Answer> | V1Answer | Effect.Effect<V1Answer, unknown>;
+  call: V1Call<Id>
+) => Effect.Effect<V1Answer, unknown>;
 
-export type V1Reads = Partial<Record<PublicApiOperationId, V1Read>>;
+export type V1Reads = {
+  readonly [Id in PublicApiOperationId]?: V1Read<Id>;
+};
 
 export class V1Error extends Error {
   readonly code: string;
@@ -140,9 +155,9 @@ const v1ReadFailure = (error: unknown): Effect.Effect<ReadResponse> => {
 };
 
 export const v1ReadAnswer = Effect.fn("v1ReadAnswer")(function* (
-  read: V1Read,
+  read: AnyV1Read,
   ctx: ReadContext,
-  call: V1Call
+  call: AnyV1Call
 ) {
   return yield* appOutcome(() => read(ctx, call)).pipe(
     Effect.map((answer) => respond(answer as V1Answer)),

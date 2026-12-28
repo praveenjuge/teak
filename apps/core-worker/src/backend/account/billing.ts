@@ -3,7 +3,7 @@ import {
   isApprovedPolarProductId,
 } from "@teak/shared/polarPlans";
 import { normalizeErrorClass } from "@teak/shared/telemetry";
-import { Cause, Effect, Schema } from "effect";
+import { Cause, Effect } from "effect";
 import { readSetting, settings } from "../../services/config";
 import { asGlobalFailure } from "../../services/globalDatabase";
 import { causeMessage, thrownBy } from "../background/causeMessage";
@@ -16,7 +16,7 @@ import {
 import { appBaseUrl } from "../reads/appUrl";
 import { appError, refuse } from "../writes/context";
 import { queueBackendEvent } from "../writes/outbox";
-import { type AccountContext, accountWrite } from "./context";
+import type { AccountContext } from "./context";
 import { billingDisabled, currentSubscription, profileOf } from "./profile";
 
 // Plan checkout and the billing portal (`billing.ts`): Polar links for the
@@ -125,37 +125,36 @@ const ensurePolarCustomer = Effect.fn("billing.ensureCustomer")(function* (
   return stored.id;
 });
 
-export const createCheckoutLink = accountWrite(
-  Schema.Struct({ productId: Schema.String }),
-  Effect.fn("billing.checkoutLink")(function* (ctx, { productId }) {
-    yield* billingEnabled(ctx);
-    const user = yield* billingUser(ctx);
-    return yield* Effect.gen(function* () {
-      if (!isApprovedPolarProductId(productId)) {
-        return yield* Effect.fail(appError("Invalid product"));
-      }
-      const customerId = yield* ensurePolarCustomer(ctx, user);
-      return yield* createPolarCheckout(ctx.env, {
-        products: [productId],
-        allow_discount_codes: true,
-        customer_id: customerId,
-        ...planReturnUrls(ctx),
-      });
-    }).pipe(
-      Effect.tapCause((cause) =>
-        ctx.writing((w) =>
-          queueBackendEvent(w, "checkout_failed", user.teakUserId, {
-            error_class: normalizeErrorClass(thrownBy(cause)),
-          })
-        )
+export const createCheckoutLink = Effect.fn("billing.checkoutLink")(function* (
+  ctx: AccountContext,
+  { productId }: { productId: string }
+) {
+  yield* billingEnabled(ctx);
+  const user = yield* billingUser(ctx);
+  return yield* Effect.gen(function* () {
+    if (!isApprovedPolarProductId(productId)) {
+      return yield* Effect.fail(appError("Invalid product"));
+    }
+    const customerId = yield* ensurePolarCustomer(ctx, user);
+    return yield* createPolarCheckout(ctx.env, {
+      products: [productId],
+      allow_discount_codes: true,
+      customer_id: customerId,
+      ...planReturnUrls(ctx),
+    });
+  }).pipe(
+    Effect.tapCause((cause) =>
+      ctx.writing((w) =>
+        queueBackendEvent(w, "checkout_failed", user.teakUserId, {
+          error_class: normalizeErrorClass(thrownBy(cause)),
+        })
       )
-    );
-  })
-);
+    )
+  );
+});
 
-export const createCustomerPortal = accountWrite(
-  Schema.Struct({}),
-  Effect.fn("billing.customerPortal")(function* (ctx) {
+export const createCustomerPortal = Effect.fn("billing.customerPortal")(
+  function* (ctx: AccountContext) {
     yield* billingEnabled(ctx);
     const user = yield* billingUser(ctx);
     return yield* Effect.gen(function* () {
@@ -178,5 +177,5 @@ export const createCustomerPortal = accountWrite(
         })
       )
     );
-  })
+  }
 );

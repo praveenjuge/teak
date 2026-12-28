@@ -1,4 +1,3 @@
-import { FILES_IMPORT_MODES } from "@teak/shared/files/limits";
 import {
   buildCardObjectKey,
   buildFileSigningPayload,
@@ -11,12 +10,8 @@ import {
   importFileMatches,
   importMaxBytes,
 } from "@teak/shared/importSources";
-import { Effect, Schema } from "effect";
-import {
-  type AccountContext,
-  accountWrite,
-  owner,
-} from "../../../backend/account/context";
+import { Effect } from "effect";
+import { type AccountContext, owner } from "../../../backend/account/context";
 import {
   type CoreEnv,
   checkKeyInNamespace,
@@ -24,9 +19,7 @@ import {
   multipartPartUrl,
 } from "../../../backend/background/core";
 import { bucketedSignatureExpiry } from "../../../backend/cards/fileUrls";
-import { DocumentId } from "../../../backend/reads/appApi";
 import type { SessionDoc } from "../../../backend/uploads/multipart";
-import { appWrite } from "../../../backend/writes/appWrite";
 import { refuse } from "../../../backend/writes/context";
 import { queueObjectDeletion } from "../../../backend/writes/outbox";
 import { hmacSha256Hex } from "../../../services/crypto";
@@ -40,7 +33,6 @@ import {
   markCancelRequested,
   markQueued,
   readImportJob,
-  recordImportPart,
   releaseCompletionClaim,
   reserveJob,
   uploadingImport,
@@ -135,7 +127,7 @@ const readJob = (ctx: AccountContext, jobId: string) =>
  * `createImportUpload`: R2 starts the multipart upload, then the job and
  * its session are made together; a job refused there aborts the upload.
  */
-const createImportUpload = Effect.fn("import.createUpload")(function* (
+export const createImportUpload = Effect.fn("import.createUpload")(function* (
   ctx: AccountContext,
   args: {
     fileLastModified: number;
@@ -185,7 +177,7 @@ const createImportUpload = Effect.fn("import.createUpload")(function* (
   } satisfies UploadResult;
 });
 
-const resumeImportUpload = Effect.fn("import.resumeUpload")(function* (
+export const resumeImportUpload = Effect.fn("import.resumeUpload")(function* (
   ctx: AccountContext,
   args: { fileLastModified: number; fileName: string; fileSize: number }
 ) {
@@ -263,54 +255,53 @@ const completeParts = Effect.fnUntraced(function* (session: SessionDoc) {
  * `completeImportUpload`: R2 joins the parts, and the job is queued for
  * its Workflow, under a claim so a second call can't do either twice.
  */
-const completeImportUpload = Effect.fn("import.completeUpload")(function* (
-  ctx: AccountContext,
-  { jobId }: { jobId: string }
-) {
-  yield* owner(ctx);
-  const upload = yield* ctx.writing((write) => uploadingImport(write, jobId));
-  if (!upload) {
-    return yield* Effect.fail(new Error("Import upload not found"));
-  }
-  const { job, session } = upload;
-  const parts = yield* completeParts(session);
-  const { uploadId } = session;
-  const claim = yield* ctx.writing((write) =>
-    claimCompletion(write, { jobId, uploadId })
-  );
-  yield* Effect.gen(function* () {
-    const completion = yield* coreOp(ctx.env, (core) =>
-      core.completeMultipart({
-        key: job.sourceKey,
-        uploadId,
-        expectedSize: job.fileSize,
-        parts: parts.map(({ partNumber, etag }) => ({ partNumber, etag })),
-      })
+export const completeImportUpload = Effect.fn("import.completeUpload")(
+  function* (ctx: AccountContext, { jobId }: { jobId: string }) {
+    yield* owner(ctx);
+    const upload = yield* ctx.writing((write) => uploadingImport(write, jobId));
+    if (!upload) {
+      return yield* Effect.fail(new Error("Import upload not found"));
+    }
+    const { job, session } = upload;
+    const parts = yield* completeParts(session);
+    const { uploadId } = session;
+    const claim = yield* ctx.writing((write) =>
+      claimCompletion(write, { jobId, uploadId })
     );
-    if (completion.kind !== "ok" || completion.data.size !== job.fileSize) {
-      yield* ctx.writing(
-        Effect.fnUntraced(function* (write) {
-          if (yield* holdsCompletionClaim(write, jobId, claim)) {
-            yield* queueObjectDeletion(write, [job.sourceKey]);
-          }
+    yield* Effect.gen(function* () {
+      const completion = yield* coreOp(ctx.env, (core) =>
+        core.completeMultipart({
+          key: job.sourceKey,
+          uploadId,
+          expectedSize: job.fileSize,
+          parts: parts.map(({ partNumber, etag }) => ({ partNumber, etag })),
         })
       );
-      return yield* Effect.fail(
-        refuse("INVALID_UPLOAD", "Completed upload size is invalid")
-      );
-    }
-    yield* ctx.writing((write) => markQueued(write, jobId, claim));
-  }).pipe(
-    Effect.ensuring(
-      ctx
-        .writing((write) => releaseCompletionClaim(write, jobId, claim))
-        .pipe(Effect.orDie)
-    )
-  );
-  return null;
-});
+      if (completion.kind !== "ok" || completion.data.size !== job.fileSize) {
+        yield* ctx.writing(
+          Effect.fnUntraced(function* (write) {
+            if (yield* holdsCompletionClaim(write, jobId, claim)) {
+              yield* queueObjectDeletion(write, [job.sourceKey]);
+            }
+          })
+        );
+        return yield* Effect.fail(
+          refuse("INVALID_UPLOAD", "Completed upload size is invalid")
+        );
+      }
+      yield* ctx.writing((write) => markQueued(write, jobId, claim));
+    }).pipe(
+      Effect.ensuring(
+        ctx
+          .writing((write) => releaseCompletionClaim(write, jobId, claim))
+          .pipe(Effect.orDie)
+      )
+    );
+    return null;
+  }
+);
 
-const cancelImport = Effect.fn("import.cancel")(function* (
+export const cancelImport = Effect.fn("import.cancel")(function* (
   ctx: AccountContext,
   { jobId }: { jobId: string }
 ) {
@@ -364,7 +355,7 @@ const signReportUrl = Effect.fnUntraced(function* (
   return `${base.replace(/\/+$/, "")}/${key}?${params.toString()}`;
 });
 
-const getImportReportUrl = Effect.fn("import.reportUrl")(function* (
+export const getImportReportUrl = Effect.fn("import.reportUrl")(function* (
   ctx: AccountContext,
   { jobId }: { jobId: string }
 ) {
@@ -375,46 +366,3 @@ const getImportReportUrl = Effect.fn("import.reportUrl")(function* (
   }
   return yield* signReportUrl(ctx, job.reportKey);
 });
-
-const jobArgs = Schema.Struct({ jobId: DocumentId });
-
-export const createImportUploadWrite = accountWrite(
-  Schema.Struct({
-    mode: Schema.Literals(FILES_IMPORT_MODES),
-    fileName: Schema.String,
-    fileSize: Schema.Finite,
-    fileLastModified: Schema.Finite,
-  }),
-  createImportUpload
-);
-
-export const resumeImportUploadWrite = accountWrite(
-  Schema.Struct({
-    fileName: Schema.String,
-    fileSize: Schema.Finite,
-    fileLastModified: Schema.Finite,
-  }),
-  resumeImportUpload
-);
-
-export const completeImportUploadWrite = accountWrite(
-  jobArgs,
-  completeImportUpload
-);
-
-export const cancelImportWrite = accountWrite(jobArgs, cancelImport);
-
-export const getImportReportUrlWrite = accountWrite(
-  jobArgs,
-  getImportReportUrl
-);
-
-export const recordImportPartWrite = appWrite(
-  Schema.Struct({
-    jobId: DocumentId,
-    partNumber: Schema.Finite,
-    etag: Schema.String,
-    size: Schema.Finite,
-  }),
-  recordImportPart
-);

@@ -1,6 +1,5 @@
 import type { Doc } from "@teak/api/appApi/model";
 import type { Value } from "@teak/api/appApi/value";
-import { parsePublicApiBody } from "@teak/api/bodies";
 import type { PublicApiOperationId } from "@teak/api/contract";
 import {
   buildCardObjectKey,
@@ -15,7 +14,7 @@ import {
   THUMBNAIL_UNDO_WINDOW_MS,
   toThumbnailMimeType,
 } from "@teak/shared/thumbnails";
-import { Effect, Schema } from "effect";
+import { Effect } from "effect";
 import type { FilesFinalizeImageResult } from "../../protocol";
 import { uuidUnsafe } from "../../services/crypto";
 import { isTeakApp } from "../auth/v1Caller";
@@ -23,16 +22,10 @@ import { thrownBy } from "../background/causeMessage";
 import type { BackgroundContext } from "../background/context";
 import { coreOp, isCoreConfigured, uploadUrl } from "../background/core";
 import { patchCard } from "../cards/cardWrites";
-import {
-  cardAnswer,
-  loadCard,
-  type V1Write,
-  type V1WriteCall,
-} from "../cards/v1/writes";
-import { DocumentId, ReadError } from "../reads/appApi";
+import { cardAnswer, loadCard } from "../cards/v1/writes";
+import { ReadError } from "../reads/appApi";
 import { type V1Answer, V1Error } from "../reads/v1/envelope";
 import { cards } from "../vault/schema";
-import { appWrite } from "../writes/appWrite";
 import {
   appError,
   errorCode,
@@ -42,6 +35,7 @@ import {
 import { queueBackendEvent, queueObjectDeletion } from "../writes/outbox";
 import { checkLimit, spendLimit } from "../writes/rateLimits";
 import type { VaultTasks } from "../writes/taskTypes";
+import type { V1Write, V1WriteScope, V1Writes } from "../writes/v1/call";
 import { pendingUploadRegistered } from "./mint";
 import { v1Background } from "./owner";
 
@@ -333,7 +327,7 @@ const resetThumbnail = Effect.fnUntraced(function* (
     : { changeId: null, undoUntil: null };
 });
 
-const undoThumbnailChange = Effect.fnUntraced(function* (
+export const undoThumbnailChange = Effect.fnUntraced(function* (
   ctx: WriteContext,
   { cardId, changeId }: { cardId: string; changeId: string }
 ) {
@@ -395,11 +389,6 @@ export const THUMBNAIL_TASKS: VaultTasks = {
   [DELETE_REPLACED_THUMBNAIL_TASK]: deleteReplacedThumbnail,
 };
 
-export const undoThumbnailChangeWrite = appWrite(
-  Schema.Struct({ cardId: DocumentId, changeId: Schema.String }),
-  undoThumbnailChange
-);
-
 /**
  * `thumbnailErrorResponse`: an image too large answers 413, whether the
  * refusal failed the program or was thrown inside a vault write.
@@ -418,28 +407,22 @@ const thumbnailAnswer = <A, E>(
     })
   );
 
-const invalid = (message: string) => new V1Error(400, "INVALID_INPUT", message);
-
 /** POST /v1/cards/{cardId}/thumbnail/upload. */
-const createThumbnailUpload: V1Write = Effect.fn("v1.createThumbnailUpload")(
-  function* (call) {
-    const card = yield* loadCard(call, { includeDeleted: true });
-    const parsed = parsePublicApiBody("createThumbnailUpload", call.body);
-    if ("error" in parsed) {
-      return yield* Effect.fail(invalid(parsed.error));
-    }
-    const upload = parsed.body;
-    return {
-      status: 200,
-      body: yield* thumbnailAnswer(
-        createThumbnailUploadUrl(v1Background(call), {
-          ...upload,
-          cardId: card._id,
-        })
-      ),
-    };
-  }
-);
+const createThumbnailUpload: V1Write<"createThumbnailUpload"> = Effect.fn(
+  "v1.createThumbnailUpload"
+)(function* (call) {
+  const card = yield* loadCard(call, { includeDeleted: true });
+  const upload = call.body;
+  return {
+    status: 200,
+    body: yield* thumbnailAnswer(
+      createThumbnailUploadUrl(v1Background(call), {
+        ...upload,
+        cardId: card._id,
+      })
+    ),
+  };
+});
 
 /**
  * `thumbnailCardResponse`: the card, Trash included, with the change to
@@ -447,7 +430,7 @@ const createThumbnailUpload: V1Write = Effect.fn("v1.createThumbnailUpload")(
  * changed.
  */
 const changedCardAnswer = (
-  call: V1WriteCall,
+  call: V1WriteScope,
   cardId: string,
   change: { changeId: string | null; undoUntil: number | null }
 ) =>
@@ -469,56 +452,54 @@ const changedCardAnswer = (
  * PUT /v1/cards/{cardId}/thumbnail. Teak's apps send their own analytics
  * events; the backend's are for API callers.
  */
-const setCardThumbnail: V1Write = Effect.fn("v1.setCardThumbnail")(
-  function* (call) {
-    const card = yield* loadCard(call, { includeDeleted: true });
-    const parsed = parsePublicApiBody("setCardThumbnail", call.body);
-    if ("error" in parsed) {
-      return yield* Effect.fail(invalid(parsed.error));
-    }
-    const bg = v1Background(call);
-    const change = yield* thumbnailAnswer(
-      setThumbnail(bg, { cardId: card._id, fileKey: parsed.body.fileKey })
+const setCardThumbnail: V1Write<"setCardThumbnail"> = Effect.fn(
+  "v1.setCardThumbnail"
+)(function* (call) {
+  const card = yield* loadCard(call, { includeDeleted: true });
+  const bg = v1Background(call);
+  const change = yield* thumbnailAnswer(
+    setThumbnail(bg, { cardId: card._id, fileKey: call.body.fileKey })
+  );
+  if (!isTeakApp(call.cardSource)) {
+    yield* bg.writing((ctx) =>
+      queueBackendEvent(ctx, "card_thumbnail_replaced", ctx.teakUserId, {
+        source: "api",
+      })
     );
-    if (!isTeakApp(call.cardSource)) {
-      yield* bg.writing((ctx) =>
-        queueBackendEvent(ctx, "card_thumbnail_replaced", ctx.teakUserId, {
-          source: "api",
-        })
-      );
-    }
-    return yield* changedCardAnswer(call, card._id, change);
   }
-);
+  return yield* changedCardAnswer(call, card._id, change);
+});
 
 /** DELETE /v1/cards/{cardId}/thumbnail. */
-const resetCardThumbnail: V1Write = Effect.fn("v1.resetCardThumbnail")(
-  function* (call) {
-    const card = yield* loadCard(call, { includeDeleted: true });
-    const bg = v1Background(call);
-    const change = yield* thumbnailAnswer(
-      bg.writing(
-        Effect.fnUntraced(function* (ctx) {
-          const result = yield* resetThumbnail(ctx, card._id);
-          if (result.changeId && !isTeakApp(call.cardSource)) {
-            yield* queueBackendEvent(
-              ctx,
-              "card_thumbnail_reset",
-              ctx.teakUserId,
-              {}
-            );
-          }
-          return result;
-        })
-      )
-    );
-    return yield* changedCardAnswer(call, card._id, change);
-  }
-);
+const resetCardThumbnail: V1Write<"resetCardThumbnail"> = Effect.fn(
+  "v1.resetCardThumbnail"
+)(function* (call) {
+  const card = yield* loadCard(call, { includeDeleted: true });
+  const bg = v1Background(call);
+  const change = yield* thumbnailAnswer(
+    bg.writing(
+      Effect.fnUntraced(function* (ctx) {
+        const result = yield* resetThumbnail(ctx, card._id);
+        if (result.changeId && !isTeakApp(call.cardSource)) {
+          yield* queueBackendEvent(
+            ctx,
+            "card_thumbnail_reset",
+            ctx.teakUserId,
+            {}
+          );
+        }
+        return result;
+      })
+    )
+  );
+  return yield* changedCardAnswer(call, card._id, change);
+});
 
-export const THUMBNAIL_V1_WRITES: Partial<
-  Record<PublicApiOperationId, V1Write>
-> = { createThumbnailUpload, setCardThumbnail, resetCardThumbnail };
+export const THUMBNAIL_V1_WRITES: V1Writes = {
+  createThumbnailUpload,
+  setCardThumbnail,
+  resetCardThumbnail,
+};
 
 export const THUMBNAIL_V1_FAILURE_MESSAGES: Partial<
   Record<PublicApiOperationId, string>

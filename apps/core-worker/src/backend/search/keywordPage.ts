@@ -31,7 +31,7 @@ import {
 import type { VisualFilterState } from "./filters";
 import { type CardSearchDocument, SEARCH_INDEX_RESULT_LIMIT } from "./fts";
 import { type MaybeMeaning, markMeaning } from "./meaning";
-import type { searchCardsPaginatedArgs } from "./paginated";
+import type { SearchCardsPaginatedArgs } from "./paginated";
 import type { ResolvedSearch } from "./planner";
 
 // A keyword search, with meaning matches fused in when a ranking is cached,
@@ -52,7 +52,7 @@ export const offsetCursor = (isDone: boolean, next: number) =>
   isDone ? null : encodePageCursor({ offset: next });
 
 export interface SearchPageInput {
-  args: typeof searchCardsPaginatedArgs.Type;
+  args: SearchCardsPaginatedArgs;
   finishPage: (
     cards: MaybeMeaning[]
   ) => Effect.Effect<CardWithUrls[], FilesNotConfigured>;

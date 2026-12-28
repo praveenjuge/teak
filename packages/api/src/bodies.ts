@@ -9,9 +9,6 @@
  * as JSON Schema (a folder name's length in characters, a tag's) run as
  * filters with the API's own words, and declare their limits to the JSON
  * Schema compiler.
- *
- * `createCard`, `updateCard` and `bulkCards` still parse by hand in the Core
- * Worker.
  */
 import {
   explainInvalidFolderName,

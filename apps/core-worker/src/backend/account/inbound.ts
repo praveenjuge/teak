@@ -1,10 +1,10 @@
-import { Effect, Schema } from "effect";
+import { Effect } from "effect";
 import { asGlobalFailure } from "../../services/globalDatabase";
 import { refuse } from "../writes/context";
 import { queueBackendEvent } from "../writes/outbox";
 import { checkLimit, spendLimit } from "../writes/rateLimits";
 import { newDocumentId } from "../writes/store";
-import { type AccountContext, accountWrite, owner } from "./context";
+import { type AccountContext, owner } from "./context";
 
 // Save by email's switch (`inbound/settings.ts`): D1
 // `inbound_email_settings`, which the inbound mail path reads before it opens
@@ -111,10 +111,7 @@ const setEnabled = Effect.fn("inbound.setEnabled")(function* (
   return null;
 });
 
-export const enableEmailSaving = accountWrite(Schema.Struct({}), (ctx) =>
-  setEnabled(ctx, true)
-);
+export const enableEmailSaving = (ctx: AccountContext) => setEnabled(ctx, true);
 
-export const disableEmailSaving = accountWrite(Schema.Struct({}), (ctx) =>
-  setEnabled(ctx, false)
-);
+export const disableEmailSaving = (ctx: AccountContext) =>
+  setEnabled(ctx, false);

@@ -2,22 +2,9 @@ import type { Value } from "@teak/api/appApi/value";
 import { Cause, Effect, Schema } from "effect";
 import { tryCall } from "../../boundary/call";
 import { thrownBy } from "../background/causeMessage";
-import type { ReadContext } from "./context";
 
-// What the backend's reads and writes share: a read with a strict schema
-// for its arguments, the errors they fail with, and a document ID's shape.
-
-export type AppArgs<A = unknown> = Schema.Decoder<A>;
-
-export interface AppRead<A = unknown> {
-  args: AppArgs<A>;
-  run: (ctx: ReadContext, args: A) => Effect.Effect<unknown, unknown>;
-}
-
-export const appRead = <S extends AppArgs<unknown>>(
-  args: S,
-  run: (ctx: ReadContext, args: S["Type"]) => Effect.Effect<unknown, unknown>
-): AppRead => ({ args, run: run as AppRead["run"] });
+// What the backend's reads and writes share: the errors they fail with, a
+// page to read, and a document ID's shape.
 
 export class ReadError extends Error {
   readonly data: Value;
@@ -78,11 +65,8 @@ export const DocumentId = Schema.String.check(
 
 export const isDocumentId = Schema.is(DocumentId);
 
-export const paginationOpts = Schema.Struct({
-  numItems: Schema.Finite,
-  cursor: Schema.NullOr(Schema.String),
-  endCursor: Schema.optional(Schema.NullOr(Schema.String)),
-  id: Schema.optional(Schema.Finite),
-  maximumRowsRead: Schema.optional(Schema.Finite),
-  maximumBytesRead: Schema.optional(Schema.Finite),
-});
+/** The page a read answers: how many, and after which place. */
+export interface PageRequest {
+  cursor: string | null;
+  numItems: number;
+}

@@ -1,23 +1,21 @@
 import { describe, expect, it } from "@teak/effect-test";
 import { parseSearchQuery } from "@teak/shared/search/qualifiers";
 import { Effect, Option } from "effect";
+import type { CardsQuery } from "./cardParams";
 import { readSearchDates, understoodSearch } from "./searchUnderstood";
 
 // Tuesday, 02:00 in Paris; still Monday evening in New York.
 const NOW = Date.UTC(2024, 5, 11, 0, 0);
 
-const read = (params: Record<string, string>) =>
-  Effect.map(
-    readSearchDates(new URLSearchParams(params), NOW),
-    ({ date, query, restore }) => ({
-      after: Number(query.get("createdAfter")),
-      before: Number(query.get("createdBefore")),
-      date: Option.getOrNull(date),
-      q: query.get("q"),
-      query,
-      restore,
-    })
-  );
+const read = (params: CardsQuery) =>
+  Effect.map(readSearchDates(params, NOW), ({ date, query, restore }) => ({
+    after: query.createdAfter,
+    before: query.createdBefore,
+    date: Option.getOrNull(date),
+    q: query.q,
+    query,
+    restore,
+  }));
 
 describe("readSearchDates", () => {
   it.live("reads date words by the caller's calendar", () =>
@@ -33,7 +31,7 @@ describe("readSearchDates", () => {
       const utc = yield* read({ date: "June 2024" });
       expect(utc.after).toBe(Date.UTC(2024, 5, 1));
       expect(utc.before).toBe(Date.UTC(2024, 6, 1) - 1);
-      expect(utc.query.has("date")).toBe(false);
+      expect(utc.query).not.toHaveProperty("date");
     })
   );
 
@@ -64,7 +62,7 @@ describe("readSearchDates", () => {
       expect((yield* read({ q: "last week", timeZone: "UTC" })).q).toBe("");
       expect((yield* read({ q: "figma last week" })).q).toBe("figma last week");
       const dated = yield* read({
-        createdAfter: "5",
+        createdAfter: 5,
         q: "figma last week",
         timeZone: "UTC",
       });
@@ -78,7 +76,7 @@ describe("readSearchDates", () => {
 
   it.live("createdAfter and createdBefore win over the words", () =>
     Effect.gen(function* () {
-      const found = yield* read({ createdAfter: "5", date: "today" });
+      const found = yield* read({ createdAfter: 5, date: "today" });
       expect(found.after).toBe(5);
       expect(found.before).toBe(Date.UTC(2024, 5, 12) - 1);
       expect(found.date?.range).toEqual({

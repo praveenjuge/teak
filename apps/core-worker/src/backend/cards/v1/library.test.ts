@@ -201,7 +201,21 @@ describe("the library grid", () => {
       const refused = yield* library("?archived=sometimes");
       expect(refused.status).toBe(400);
       expect(refused.body.code).toBe("INVALID_INPUT");
-      expect((yield* library("?folder=nope")).status).toBe(400);
+    })
+  );
+
+  it.live("a folder there isn't holds no cards", () =>
+    Effect.gen(function* () {
+      yield* world.put("cards", [
+        doc("cards", {
+          type: "text",
+          content: "A note",
+          createdAt: 1,
+          updatedAt: 1,
+        }),
+      ]);
+      expect((yield* library("")).body.items).toHaveLength(1);
+      expect((yield* library("?folder=nope")).body.items).toEqual([]);
     })
   );
 
@@ -290,7 +304,7 @@ describe("media links", () => {
         (yield* refresh(cardId, {
           url: `${world.env.FILES_BASE}/${prefix}/k1/other.webp`,
         })).status
-      ).toBe(500);
+      ).toBe(404);
       expect((yield* refresh(cardId, {})).status).toBe(400);
       expect(
         (yield* refresh(cardId, { key: thumbnail, url: thumbnail })).status

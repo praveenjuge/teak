@@ -1,24 +1,12 @@
-import type { PublicApiOperationId } from "@teak/api/contract";
-import {
-  CheckoutRequest,
-  CreateApiKeyRequest,
-  SetEmailSavingRequest,
-  UpdateMeRequest,
-} from "@teak/api/schemas/account";
 import { Effect } from "effect";
-import type { V1Write, V1WriteCall } from "../cards/v1/writes";
-import {
-  appBackedRead,
-  decodeInput,
-  pageAnswer,
-  pageArgs,
-} from "../reads/v1/appBacked";
 import { v1Json } from "../reads/v1/envelope";
+import { ok, pageAnswer, pageOf } from "../reads/v1/shape";
 import {
-  appBackedAccountWrite,
-  appBackedWrite,
+  accountOf,
+  inVault,
   noContent,
-} from "../writes/v1/appBacked";
+  type V1Writes,
+} from "../writes/v1/call";
 import {
   createUserApiKey,
   revokeAllUserApiKeys,
@@ -28,8 +16,8 @@ import {
 import { createCheckoutLink, createCustomerPortal } from "./billing";
 import { deleteMyAccount } from "./deletion";
 import { disableEmailSaving, enableEmailSaving } from "./inbound";
-import { getEmailSaving } from "./reads";
 import { setLocale } from "./settings";
+import { emailSavingAnswer } from "./v1Reads";
 import {
   disconnectConnection,
   listAuthkitSessions,
@@ -37,63 +25,57 @@ import {
   revokeOtherAuthkitSessions,
 } from "./workos";
 
-// The account's `/v1` writes, each run by its app function's handler
-// (src/backend/writes/v1/appBacked.ts). Every one is `access: "session"`: a Teak
-// app's signed-in person, never an API key or connected app.
+// The account's `/v1` writes. Every one is `access: "session"`: a Teak app's
+// signed-in person, never an API key or connected app.
 
-const withoutSource = (key: unknown) => {
-  const { source: _source, ...rest } = key as Record<string, unknown>;
-  return rest;
+const keyAnswer = (status: number, created: { source?: unknown }) => {
+  const { source: _source, ...key } = created;
+  return { ...ok(key), status };
 };
 
-const param = (call: V1WriteCall, name: string) => call.params[name] ?? "";
-
-export const ACCOUNT_V1_WRITES: Partial<Record<PublicApiOperationId, V1Write>> =
-  {
-    updateMe: appBackedWrite(setLocale, {
-      input: (call) => decodeInput(UpdateMeRequest, call.body),
-    }),
-    deleteMe: appBackedAccountWrite(deleteMyAccount, {
-      output: noContent,
-    }),
-    createApiKey: appBackedAccountWrite(createUserApiKey, {
-      input: (call) => decodeInput(CreateApiKeyRequest, call.body),
-      output: (key) => v1Json(201, withoutSource(key)),
-    }),
-    revokeAllApiKeys: appBackedAccountWrite(revokeAllUserApiKeys),
-    rotateApiKey: appBackedAccountWrite(rotateUserApiKey, {
-      input: (call) => ({ keyId: param(call, "keyId") }),
-      output: (key) => v1Json(200, withoutSource(key)),
-    }),
-    revokeApiKey: appBackedAccountWrite(revokeUserApiKey, {
-      input: (call) => ({ keyId: param(call, "keyId") }),
-      output: noContent,
-    }),
-    listSessions: appBackedAccountWrite(listAuthkitSessions, {
-      input: (call) => pageArgs("listSessions", call.query, 10),
-      output: pageAnswer,
-    }),
-    revokeOtherSessions: appBackedAccountWrite(revokeOtherAuthkitSessions),
-    revokeSession: appBackedAccountWrite(revokeAuthkitSession, {
-      input: (call) => ({ sessionId: param(call, "sessionId") }),
-      output: noContent,
-    }),
-    disconnectConnection: appBackedAccountWrite(disconnectConnection, {
-      input: (call) => ({ consentId: param(call, "consentId") }),
-      output: noContent,
-    }),
-    createCheckout: appBackedAccountWrite(createCheckoutLink, {
-      input: (call) => decodeInput(CheckoutRequest, call.body),
-      output: (url) => v1Json(200, { url }),
-    }),
-    createBillingPortal: appBackedAccountWrite(createCustomerPortal, {
-      output: (url) => v1Json(200, { url }),
-    }),
-    setEmailSaving: Effect.fn("v1.setEmailSaving")(function* (call) {
-      const { enabled } = yield* decodeInput(SetEmailSavingRequest, call.body);
-      yield* appBackedAccountWrite(
-        enabled ? enableEmailSaving : disableEmailSaving
-      )(call);
-      return yield* appBackedRead(getEmailSaving)(call.read, call);
-    }),
-  };
+export const ACCOUNT_V1_WRITES: V1Writes = {
+  updateMe: (call) =>
+    Effect.map(
+      inVault(call, (ctx) => setLocale(ctx, call.body)),
+      ok
+    ),
+  deleteMe: (call) => Effect.map(deleteMyAccount(accountOf(call)), noContent),
+  createApiKey: (call) =>
+    Effect.map(createUserApiKey(accountOf(call), call.body), (key) =>
+      keyAnswer(201, key)
+    ),
+  revokeAllApiKeys: (call) =>
+    Effect.map(revokeAllUserApiKeys(accountOf(call)), ok),
+  rotateApiKey: (call) =>
+    Effect.map(rotateUserApiKey(accountOf(call), call.params), (key) =>
+      keyAnswer(200, key)
+    ),
+  revokeApiKey: (call) =>
+    Effect.map(revokeUserApiKey(accountOf(call), call.params), noContent),
+  listSessions: (call) =>
+    Effect.map(
+      listAuthkitSessions(accountOf(call), pageOf(call.query, 10)),
+      pageAnswer
+    ),
+  revokeOtherSessions: (call) =>
+    Effect.map(revokeOtherAuthkitSessions(accountOf(call)), ok),
+  revokeSession: (call) =>
+    Effect.map(revokeAuthkitSession(accountOf(call), call.params), noContent),
+  disconnectConnection: (call) =>
+    Effect.map(disconnectConnection(accountOf(call), call.params), noContent),
+  createCheckout: (call) =>
+    Effect.map(createCheckoutLink(accountOf(call), call.body), (url) =>
+      v1Json(200, { url })
+    ),
+  createBillingPortal: (call) =>
+    Effect.map(createCustomerPortal(accountOf(call)), (url) =>
+      v1Json(200, { url })
+    ),
+  setEmailSaving: Effect.fn("v1.setEmailSaving")(function* (call) {
+    const account = accountOf(call);
+    yield* call.body.enabled
+      ? enableEmailSaving(account)
+      : disableEmailSaving(account);
+    return yield* emailSavingAnswer(call.read);
+  }),
+};

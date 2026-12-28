@@ -3,12 +3,11 @@ import type { LibrarySearch } from "@teak/api/schemas/cardHelpers";
 import { cardTileText } from "@teak/shared/cardTileText";
 import { parseSearchQuery } from "@teak/shared/search/qualifiers";
 import { Clock, Effect, Option } from "effect";
-import { contractQuery, decodeInput } from "../../reads/v1/appBacked";
 import type { V1Reads } from "../../reads/v1/envelope";
 import { v1Json } from "../../reads/v1/envelope";
+import { pageOf } from "../../reads/v1/shape";
 import {
   type SearchCardsPaginatedArgs,
-  searchCardsPaginatedArgs,
   searchPaginated,
   unsigned,
 } from "../../search/paginated";
@@ -87,20 +86,12 @@ export const libraryAppArgs = (
 export const CARD_LIBRARY_V1_READS: V1Reads = {
   listLibraryCards: Effect.fn("v1.listLibraryCards")(function* (ctx, call) {
     const { cachedRelevance, cursor, gridPreview, limit, ...search } =
-      (yield* contractQuery(
-        "listLibraryCards",
-        call.query
-      )) as LibrarySearchInput & {
-        cachedRelevance?: boolean;
-        cursor?: string;
-        gridPreview?: boolean;
-        limit?: number;
-      };
-    const args = yield* decodeInput(searchCardsPaginatedArgs, {
+      call.query;
+    const args: SearchCardsPaginatedArgs = {
       ...libraryAppArgs(search),
-      paginationOpts: { cursor: cursor ?? null, numItems: limit ?? 50 },
+      paginationOpts: pageOf({ cursor, limit }),
       ...(cachedRelevance ? { useRelevanceScores: true } : {}),
-    });
+    };
     const answer = Effect.gen(function* () {
       const page = yield* searchPaginated(ctx, args, attachGridFileUrls);
       const parsed = parseSearchQuery(search.q ?? "");
@@ -163,7 +154,7 @@ export const CARD_LIBRARY_V1_READS: V1Reads = {
         ctx.teakUserId ?? null,
         new URL(call.url).origin,
         yield* signatureExpiry,
-        call.query.toString(),
+        call.query,
       ]);
       return yield* Effect.flatten(
         readCache.firstPage(key, Effect.exit(answer))

@@ -27,8 +27,8 @@ The request and answer schemas live in `packages/api`, not here.
 ## The life of a `/v1` request
 
 1. `src/edge/apiProxy.ts` identifies the caller and applies the coarse limits.
-2. `src/backend/reads/v1/http.ts` matches the request to the contract and checks its credential.
-3. `src/backend/reads/v1/operation.ts` calls the caller's vault, `src/backend/vault/userVault.ts`. For an API key or connected app, that call also charges its request limit.
+2. `src/backend/reads/v1/http.ts` checks the request's credential.
+3. `src/backend/reads/v1/operation.ts` decodes the parameters, query and body once, by the contract (`packages/api/src/requestCheck.ts`), and answers a bad request itself. It then calls the caller's vault, `src/backend/vault/userVault.ts`. For an API key or connected app, that call also charges its request limit.
 4. In the vault, a read is found in `src/backend/reads/v1/reads.ts` and a write in `src/backend/writes/v1/serve.ts`. Each names its domain's handler.
 5. A write runs in one transaction (`src/backend/writes/run.ts`). Work for outside the vault is saved as an outbox row in that transaction, and the vault's alarm sends it (`src/backend/background/dispatch.ts`).
 6. Once the write commits, `src/backend/vault/live.ts` tells open apps what changed.

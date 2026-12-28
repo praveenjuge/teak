@@ -3,9 +3,9 @@ import {
   WORKOS_SESSION_CURSOR,
   WORKOS_SESSION_ID,
 } from "@teak/shared/workosIds";
-import { Clock, Effect, Schema } from "effect";
+import { Clock, Effect } from "effect";
 import { asGlobalFailure } from "../../services/globalDatabase";
-import { paginationOpts } from "../reads/appApi";
+import type { PageRequest } from "../reads/appApi";
 import {
   authorizedAppFor,
   deleteAuthorizedApp,
@@ -17,7 +17,7 @@ import {
 import { refuse } from "../writes/context";
 import { spendLimit } from "../writes/rateLimits";
 import { newDocumentId } from "../writes/store";
-import { type AccountContext, accountWrite, failure } from "./context";
+import { type AccountContext, failure } from "./context";
 
 // Settings' signed-in devices (`securitySessions.ts`,
 // `workos/sessionDevices.ts`) and connected apps' disconnect
@@ -201,48 +201,48 @@ const revokeOne = Effect.fn("workos.revokeOne")(function* (
   );
 });
 
-const revokeOthers = Effect.fn("workos.revokeOthers")(function* (
-  ctx: AccountContext
-) {
-  const user = yield* deviceUser(ctx);
-  const others: string[] = [];
-  let after: string | undefined;
-  const seen = new Set<string>();
-  for (let page = 0; page < MAX_SESSION_PAGES; page++) {
-    yield* chargeWorkos(ctx, user.teakUserId);
-    const result = yield* sessionsPage(ctx, user.workosUserId, {
-      limit: 100,
-      after,
-    });
-    const now = yield* Clock.currentTimeMillis;
-    for (const session of result.sessions) {
-      if (isLiveSession(session, now) && session.id !== user.sessionId) {
-        others.push(session.id);
+export const revokeOtherAuthkitSessions = Effect.fn("workos.revokeOthers")(
+  function* (ctx: AccountContext) {
+    const user = yield* deviceUser(ctx);
+    const others: string[] = [];
+    let after: string | undefined;
+    const seen = new Set<string>();
+    for (let page = 0; page < MAX_SESSION_PAGES; page++) {
+      yield* chargeWorkos(ctx, user.teakUserId);
+      const result = yield* sessionsPage(ctx, user.workosUserId, {
+        limit: 100,
+        after,
+      });
+      const now = yield* Clock.currentTimeMillis;
+      for (const session of result.sessions) {
+        if (isLiveSession(session, now) && session.id !== user.sessionId) {
+          others.push(session.id);
+        }
       }
+      const next = result.after;
+      if (!next) {
+        break;
+      }
+      if (seen.has(next)) {
+        return yield* Effect.fail(
+          failure("Device service returned an invalid page.")
+        );
+      }
+      seen.add(next);
+      after = next;
     }
-    const next = result.after;
-    if (!next) {
-      break;
+    let revokedCount = 0;
+    for (const sessionId of others.slice(0, MAX_OTHER_SESSION_REVOKES)) {
+      yield* chargeWorkos(ctx, user.teakUserId);
+      yield* revokeWorkosSession(ctx.env, sessionId);
+      revokedCount += 1;
     }
-    if (seen.has(next)) {
-      return yield* Effect.fail(
-        failure("Device service returned an invalid page.")
-      );
-    }
-    seen.add(next);
-    after = next;
+    return {
+      revokedCount,
+      hasMore: others.length > MAX_OTHER_SESSION_REVOKES,
+    };
   }
-  let revokedCount = 0;
-  for (const sessionId of others.slice(0, MAX_OTHER_SESSION_REVOKES)) {
-    yield* chargeWorkos(ctx, user.teakUserId);
-    yield* revokeWorkosSession(ctx.env, sessionId);
-    revokedCount += 1;
-  }
-  return {
-    revokedCount,
-    hasMore: others.length > MAX_OTHER_SESSION_REVOKES,
-  };
-});
+);
 
 interface ConsentRow {
   clientId: string;
@@ -409,52 +409,40 @@ export const applicationDisconnect = Effect.fn("workos.disconnectApplication")(
   }
 );
 
-export const listAuthkitSessions = accountWrite(
-  Schema.Struct({ paginationOpts }),
-  Effect.fn("workos.listSessions")(function* (
-    ctx,
-    { paginationOpts: { cursor, numItems } }
-  ) {
-    if (cursor && !WORKOS_SESSION_CURSOR.test(cursor)) {
-      return yield* Effect.fail(
-        failure("Invalid device page. Please refresh.")
-      );
-    }
-    const user = yield* deviceUser(ctx);
-    yield* chargeWorkos(ctx, user.teakUserId);
-    const result = yield* sessionsPage(ctx, user.workosUserId, {
-      limit: Math.max(1, Math.min(Math.floor(numItems), 100)),
-      after: cursor || undefined,
-    });
-    const next = result.after ?? "";
-    const now = yield* Clock.currentTimeMillis;
-    return {
-      page: result.sessions
-        .filter((session) => isLiveSession(session, now))
-        .map((session) => displaySession(session, user.sessionId)),
-      isDone: !next,
-      continueCursor: next,
-    };
-  })
-);
+export const listAuthkitSessions = Effect.fn("workos.listSessions")(function* (
+  ctx: AccountContext,
+  { cursor, numItems }: PageRequest
+) {
+  if (cursor && !WORKOS_SESSION_CURSOR.test(cursor)) {
+    return yield* Effect.fail(failure("Invalid device page. Please refresh."));
+  }
+  const user = yield* deviceUser(ctx);
+  yield* chargeWorkos(ctx, user.teakUserId);
+  const result = yield* sessionsPage(ctx, user.workosUserId, {
+    limit: Math.max(1, Math.min(Math.floor(numItems), 100)),
+    after: cursor || undefined,
+  });
+  const next = result.after ?? "";
+  const now = yield* Clock.currentTimeMillis;
+  return {
+    page: result.sessions
+      .filter((session) => isLiveSession(session, now))
+      .map((session) => displaySession(session, user.sessionId)),
+    isDone: !next,
+    continueCursor: next,
+  };
+});
 
-export const revokeAuthkitSession = accountWrite(
-  Schema.Struct({ sessionId: Schema.String }),
-  Effect.fn("workos.revokeSession")(function* (ctx, { sessionId }) {
+export const revokeAuthkitSession = Effect.fn("workos.revokeSession")(
+  function* (ctx: AccountContext, { sessionId }: { sessionId: string }) {
     yield* deviceUser(ctx);
     yield* revokeOne(ctx, sessionId);
     return null;
-  })
+  }
 );
 
-export const revokeOtherAuthkitSessions = accountWrite(
-  Schema.Struct({}),
-  revokeOthers
-);
-
-export const disconnectConnection = accountWrite(
-  Schema.Struct({ consentId: Schema.String }),
-  Effect.fn("workos.disconnectConnection")(function* (ctx, { consentId }) {
+export const disconnectConnection = Effect.fn("workos.disconnectConnection")(
+  function* (ctx: AccountContext, { consentId }: { consentId: string }) {
     if (
       !(ctx.session && ctx.teakUserId && CONNECT_CONSENT_ID.test(consentId))
     ) {
@@ -495,5 +483,5 @@ export const disconnectConnection = accountWrite(
       );
     }
     return null;
-  })
+  }
 );

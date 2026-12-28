@@ -1,7 +1,5 @@
 import type { Doc } from "@teak/api/appApi/model";
-import { parsePublicApiBody } from "@teak/api/bodies";
 import type { PublicApiOperationId } from "@teak/api/contract";
-import { BulkCardsRequest } from "@teak/api/schemas/cards";
 import {
   explainInvalidCardSource,
   normalizeCardSource,
@@ -17,22 +15,20 @@ import { cardAppUrl } from "@teak/shared/webRoutes";
 import { Clock, Effect } from "effect";
 import { asGlobalFailure } from "../../../services/globalDatabase";
 import { reprocessCardForUser } from "../../../workflows/cardProcessing/vault/reprocess";
-import { type ApiCardSource, changeSourceFor } from "../../auth/v1Caller";
+import { changeSourceFor } from "../../auth/v1Caller";
 import { isDocumentId } from "../../reads/appApi";
 import { appBaseUrl } from "../../reads/appUrl";
-import type { ReadContext } from "../../reads/context";
-import { decodeInput } from "../../reads/v1/appBacked";
-import { type V1Answer, V1Error } from "../../reads/v1/envelope";
+import { V1Error } from "../../reads/v1/envelope";
 import { createUploadedCardForV1 } from "../../uploads/cards";
 import { cards } from "../../vault/schema";
 import { refuse } from "../../writes/context";
 import { queueBackendEvent } from "../../writes/outbox";
 import {
-  type PrepareContext,
-  type VaultWork,
-  vaultWrite,
-  type WriteStores,
-} from "../../writes/run";
+  inVault,
+  type V1Write,
+  type V1WriteScope,
+  type V1Writes,
+} from "../../writes/v1/call";
 import { createCardForUser } from "../createCard";
 import { permanentDeleteCard } from "../deleteCard";
 import { type CardDoc, finishedCardDetail } from "../finish";
@@ -52,56 +48,40 @@ import {
 } from "./cardSerialize";
 import { idempotently } from "./idempotency";
 import {
+  createCardPayload,
   explainCardTypeMismatch,
   explainInvalidTags,
-  parseCreatePayload,
-  parsePatchPayload,
+  patchCardPayload,
 } from "./payloads";
 
 // The `/v1` card writes (`publicApi/http/cards.ts`, `pins.ts` and the
 // mutations in `publicApi/cardsForUser.ts` and `publicApi/cards.ts`). A card
 // in an answer is read once the write has committed.
 
-export interface V1WriteCall {
-  body: unknown;
-  cardSource: ApiCardSource;
-  idempotencyKey: string | null;
-  params: Readonly<Record<string, string>>;
-  prepare: PrepareContext;
-  query: URLSearchParams;
-  read: ReadContext;
-  stores: WriteStores;
-  url: string;
-}
-
-export type V1Write = (call: V1WriteCall) => Effect.Effect<V1Answer, unknown>;
-
 const notFound = () => new V1Error(404, "NOT_FOUND", "Card not found");
 const invalid = (message: string, code = "INVALID_INPUT") =>
   new V1Error(400, code, message);
 
-const recordsChangeEvents = (call: V1WriteCall) => call.cardSource !== "web";
+/** A write to one card. */
+export type CardCall = V1WriteScope & {
+  readonly params: { readonly cardId: string };
+};
 
-const write = <A, E>(call: V1WriteCall, work: VaultWork<A, E>) =>
-  vaultWrite(call.stores, call.prepare, work);
+const recordsChangeEvents = (call: V1WriteScope) => call.cardSource !== "web";
 
 /**
  * `loadCard`: the caller's card for `{cardId}`, or the API's 404. Most
  * operations see only cards outside Trash.
  */
 export const loadCard = Effect.fnUntraced(function* (
-  call: V1WriteCall,
+  call: CardCall,
   options: {
     includeDeleted?: boolean;
-    precheck?: () => Effect.Effect<void, V1Error>;
   } = {}
 ): Effect.fn.Return<CardDoc, V1Error> {
   const { cardId } = call.params;
-  if (!(cardId && isDocumentId(cardId))) {
+  if (!isDocumentId(cardId)) {
     return yield* Effect.fail(notFound());
-  }
-  if (options.precheck) {
-    yield* options.precheck();
   }
   const card = yield* readOwnCard(call.read, cardId);
   if (!card || (card.isDeleted && !options.includeDeleted)) {
@@ -111,7 +91,7 @@ export const loadCard = Effect.fnUntraced(function* (
 });
 
 const serializedCard = Effect.fn("v1.serializedCard")(function* (
-  call: V1WriteCall,
+  call: V1WriteScope,
   cardId: string
 ) {
   const card = yield* readOwnCard(call.read, cardId);
@@ -128,7 +108,7 @@ const serializedCard = Effect.fn("v1.serializedCard")(function* (
 });
 
 export const cardAnswer = Effect.fn("v1.cardAnswer")(function* (
-  call: V1WriteCall,
+  call: V1WriteScope,
   cardId: string
 ) {
   const body = yield* serializedCard(call, cardId);
@@ -144,7 +124,7 @@ export const cardAnswer = Effect.fn("v1.cardAnswer")(function* (
  * ignored, so a bad snapshot never loses a save.
  */
 const acceptPageSnapshots = Effect.fn("v1.acceptPageSnapshots")(function* (
-  call: V1WriteCall,
+  call: V1WriteScope,
   keys: readonly (string | undefined)[]
 ) {
   const prefix = `${filesCardKeyPrefix(
@@ -187,343 +167,337 @@ const normalizeTags = (tags?: string[]) => {
  * POST /v1/cards (`quickSaveForUser`, or `finalizeUploadedCardForUser` for
  * an uploaded file, whose answer carries no `card`).
  */
-const createCard: V1Write = Effect.fn("v1.createCard")(function* (call) {
-  const parsed = parseCreatePayload(call.body);
-  if ("error" in parsed) {
-    return yield* Effect.fail(
-      invalid(parsed.error, parsed.code ?? "INVALID_INPUT")
-    );
-  }
-  const payload = parsed.payload;
-  const idempotency = {
-    idempotencyKey: call.idempotencyKey,
-    operation: "createCard" as const,
-    requestBody: payload,
-    userId: call.prepare.teakUserId,
-  };
-  if (payload.fileKey !== undefined) {
-    const upload = payload;
+const createCard: V1Write<"createCard"> = Effect.fn("v1.createCard")(
+  function* (call) {
+    const parsed = createCardPayload(call.body);
+    if ("error" in parsed) {
+      return yield* Effect.fail(
+        invalid(parsed.error, parsed.code ?? "INVALID_INPUT")
+      );
+    }
+    const payload = parsed.payload;
+    const idempotency = {
+      idempotencyKey: call.idempotencyKey,
+      operation: "createCard" as const,
+      requestBody: payload,
+      userId: call.prepare.teakUserId,
+    };
+    if (payload.fileKey !== undefined) {
+      const upload = payload;
+      return yield* idempotently(
+        call.prepare.global,
+        idempotency,
+        (committed) =>
+          Effect.gen(function* () {
+            const cardId = yield* createUploadedCardForV1(call, upload);
+            committed();
+            return {
+              appUrl: cardAppUrl(appBaseUrl(call.read.env, call.url), cardId),
+              cardId,
+              status: "created" as const,
+            };
+          })
+      );
+    }
+    const accepted = yield* acceptPageSnapshots(call, [
+      payload.pageSnapshotKey,
+    ]);
     return yield* idempotently(call.prepare.global, idempotency, (committed) =>
       Effect.gen(function* () {
-        const cardId = yield* createUploadedCardForV1(call, upload);
+        const outcome = yield* inVault(
+          call,
+          Effect.fnUntraced(function* (ctx) {
+            const submittedContent = payload.content;
+            const normalizedUrl = payload.url?.trim();
+            const normalizedNotes =
+              typeof payload.notes === "string"
+                ? payload.notes.trim() || undefined
+                : undefined;
+            const normalizedTags = normalizeTags(payload.tags);
+            const normalizedSource = payload.source?.trim() || undefined;
+            const content = submittedContent ?? (normalizedUrl || undefined);
+            if (
+              content === undefined ||
+              (payload.cardType !== "text" &&
+                !normalizedUrl &&
+                !submittedContent?.trim())
+            ) {
+              return yield* Effect.fail(
+                refuse(
+                  "INVALID_INPUT",
+                  "Provide `content` or `url` to create a card"
+                )
+              );
+            }
+            const createError =
+              explainInvalidTags(normalizedTags) ??
+              explainInvalidCardSource(payload) ??
+              explainCardTypeMismatch({
+                cardType: payload.cardType,
+                content: submittedContent,
+                notes: normalizedNotes,
+                tags: normalizedTags,
+              });
+            if (createError) {
+              return yield* Effect.fail(refuse("INVALID_INPUT", createError));
+            }
+            return yield* createCardForUser(
+              ctx,
+              {
+                content,
+                metadata: normalizedSource
+                  ? { source: normalizedSource }
+                  : undefined,
+                notes: normalizedNotes,
+                ...(payload.pageSnapshotKey &&
+                accepted.has(payload.pageSnapshotKey)
+                  ? { pageSnapshotKey: payload.pageSnapshotKey }
+                  : {}),
+                ...normalizeCardSource(payload),
+                tags: normalizedTags,
+                type: payload.cardType ?? (normalizedUrl ? "link" : undefined),
+                url: normalizedUrl,
+              },
+              {
+                source: call.cardSource,
+                trashedDuplicate: payload.trashedDuplicate,
+              }
+            );
+          })
+        );
         committed();
+        const appUrl = cardAppUrl(
+          appBaseUrl(call.read.env, call.url),
+          outcome.cardId
+        );
+        if (outcome.outcome === "inTrash") {
+          return { appUrl, cardId: outcome.cardId, status: "inTrash" as const };
+        }
         return {
-          appUrl: cardAppUrl(appBaseUrl(call.read.env, call.url), cardId),
-          cardId,
+          appUrl,
+          card: (yield* serializedCard(call, outcome.cardId)) ?? undefined,
+          cardId: outcome.cardId,
           status: "created" as const,
+          ...(outcome.outcome === "resaved" ? { resaved: true as const } : {}),
+          ...(outcome.wasArchived ? { wasArchived: true as const } : {}),
+          ...(outcome.wasTrashed ? { wasTrashed: true as const } : {}),
         };
       })
     );
   }
-  const accepted = yield* acceptPageSnapshots(call, [payload.pageSnapshotKey]);
-  return yield* idempotently(call.prepare.global, idempotency, (committed) =>
-    Effect.gen(function* () {
-      const outcome = yield* write(
-        call,
-        Effect.fnUntraced(function* (ctx) {
-          const submittedContent = payload.content;
-          const normalizedUrl = payload.url?.trim();
-          const normalizedNotes =
-            typeof payload.notes === "string"
-              ? payload.notes.trim() || undefined
-              : undefined;
-          const normalizedTags = normalizeTags(payload.tags);
-          const normalizedSource = payload.source?.trim() || undefined;
-          const content = submittedContent ?? (normalizedUrl || undefined);
-          if (
-            content === undefined ||
-            (payload.cardType !== "text" &&
-              !normalizedUrl &&
-              !submittedContent?.trim())
-          ) {
-            return yield* Effect.fail(
-              refuse(
-                "INVALID_INPUT",
-                "Provide `content` or `url` to create a card"
-              )
-            );
-          }
-          const createError =
-            explainInvalidTags(normalizedTags) ??
-            explainInvalidCardSource(payload) ??
-            explainCardTypeMismatch({
-              cardType: payload.cardType,
-              content: submittedContent,
-              notes: normalizedNotes,
-              tags: normalizedTags,
-            });
-          if (createError) {
-            return yield* Effect.fail(refuse("INVALID_INPUT", createError));
-          }
-          return yield* createCardForUser(
-            ctx,
-            {
-              content,
-              metadata: normalizedSource
-                ? { source: normalizedSource }
-                : undefined,
-              notes: normalizedNotes,
-              ...(payload.pageSnapshotKey &&
-              accepted.has(payload.pageSnapshotKey)
-                ? { pageSnapshotKey: payload.pageSnapshotKey }
-                : {}),
-              ...normalizeCardSource(payload),
-              tags: normalizedTags,
-              type: payload.cardType ?? (normalizedUrl ? "link" : undefined),
-              url: normalizedUrl,
-            },
-            {
-              source: call.cardSource,
-              trashedDuplicate: payload.trashedDuplicate,
-            }
-          );
-        })
-      );
-      committed();
-      const appUrl = cardAppUrl(
-        appBaseUrl(call.read.env, call.url),
-        outcome.cardId
-      );
-      if (outcome.outcome === "inTrash") {
-        return { appUrl, cardId: outcome.cardId, status: "inTrash" as const };
-      }
-      return {
-        appUrl,
-        card: (yield* serializedCard(call, outcome.cardId)) ?? undefined,
-        cardId: outcome.cardId,
-        status: "created" as const,
-        ...(outcome.outcome === "resaved" ? { resaved: true as const } : {}),
-        ...(outcome.wasArchived ? { wasArchived: true as const } : {}),
-        ...(outcome.wasTrashed ? { wasTrashed: true as const } : {}),
-      };
-    })
-  );
-});
+);
 
 /** POST /v1/cards/bulk. */
-const bulkCards: V1Write = Effect.fn("v1.bulkCards")(function* (call) {
-  const { items, operation } = yield* decodeInput(BulkCardsRequest, call.body);
-  const source = call.body as Record<string, unknown>;
-  const hasPermanentFlag =
-    "permanent" in source ||
-    items.some(
-      (item) =>
-        item !== null &&
-        typeof item === "object" &&
-        "permanent" in (item as Record<string, unknown>)
+const bulkCards: V1Write<"bulkCards"> = Effect.fn("v1.bulkCards")(
+  function* (call) {
+    const { items, operation } = call.body;
+    const hasPermanentFlag = items.some(
+      (item) => item !== null && typeof item === "object" && "permanent" in item
     );
-  if (hasPermanentFlag) {
-    return yield* Effect.fail(
-      invalid(
-        "Bulk operations do not support `permanent`. Use DELETE /v1/cards/:cardId?permanent=true for each card in Trash."
-      )
+    if (hasPermanentFlag) {
+      return yield* Effect.fail(
+        invalid(
+          "Bulk operations do not support `permanent`. Use DELETE /v1/cards/:cardId?permanent=true for each card in Trash."
+        )
+      );
+    }
+    const accepted =
+      operation === "create"
+        ? yield* acceptPageSnapshots(
+            call,
+            items.map((item) =>
+              item && typeof item === "object"
+                ? ((item as Record<string, unknown>).pageSnapshotKey as
+                    | string
+                    | undefined)
+                : undefined
+            )
+          )
+        : new Set<string>();
+    return yield* idempotently(
+      call.prepare.global,
+      {
+        idempotencyKey: call.idempotencyKey,
+        operation: "bulkCards",
+        requestBody: { items, operation },
+        userId: call.prepare.teakUserId,
+      },
+      (committed) =>
+        Effect.gen(function* () {
+          const result = yield* inVault(call, (ctx) =>
+            executeBulkCards(ctx, {
+              acceptedSnapshots: accepted,
+              cardSource: call.cardSource,
+              items: [...items],
+              operation,
+            })
+          );
+          committed();
+          return result;
+        })
     );
   }
-  const accepted =
-    operation === "create"
-      ? yield* acceptPageSnapshots(
-          call,
-          items.map((item) =>
-            item && typeof item === "object"
-              ? ((item as Record<string, unknown>).pageSnapshotKey as
-                  | string
-                  | undefined)
-              : undefined
-          )
-        )
-      : new Set<string>();
-  return yield* idempotently(
-    call.prepare.global,
-    {
-      idempotencyKey: call.idempotencyKey,
-      operation: "bulkCards",
-      requestBody: { items, operation },
-      userId: call.prepare.teakUserId,
-    },
-    (committed) =>
-      Effect.gen(function* () {
-        const result = yield* write(call, (ctx) =>
-          executeBulkCards(ctx, {
-            acceptedSnapshots: accepted,
-            cardSource: call.cardSource,
-            items: [...items],
-            operation,
-          })
-        );
-        committed();
-        return result;
-      })
-  );
-});
+);
 
 /** PUT /v1/cards/pinned/order. */
-const reorderPins: V1Write = Effect.fn("v1.reorderPins")(function* (call) {
-  const parsed = parsePublicApiBody("reorderPinnedCards", call.body);
-  if ("error" in parsed) {
-    return yield* Effect.fail(invalid(parsed.error));
-  }
-  const { cardIds } = parsed.body;
-  const pins = yield* write(
-    call,
-    Effect.fnUntraced(function* (ctx) {
-      yield* reorderPinnedCards(ctx, cardIds);
-      const named = new Set<string>(cardIds);
-      const kept = (yield* readPinnedCards(ctx)).filter(
-        (card) => !isCardHidden(card) || named.has(card._id)
-      );
-      if (recordsChangeEvents(call)) {
-        yield* queueBackendEvent(ctx, "card_pins_reordered", ctx.teakUserId, {
-          count: kept.length,
-          source: "api",
-        });
-      }
-      return kept;
-    })
-  );
-  const items: ReturnType<typeof serializeListCard>[] = [];
-  for (const card of pins) {
-    items.push(
-      serializeListCard(
-        call.read.env,
-        yield* finishedCardDetail(call.read, card),
-        call.url,
-        yield* Clock.currentTimeMillis,
-        new Set()
-      )
+const reorderPins: V1Write<"reorderPinnedCards"> = Effect.fn("v1.reorderPins")(
+  function* (call) {
+    const { cardIds } = call.body;
+    const pins = yield* inVault(
+      call,
+      Effect.fnUntraced(function* (ctx) {
+        yield* reorderPinnedCards(ctx, cardIds);
+        const named = new Set<string>(cardIds);
+        const kept = (yield* readPinnedCards(ctx)).filter(
+          (card) => !isCardHidden(card) || named.has(card._id)
+        );
+        if (recordsChangeEvents(call)) {
+          yield* queueBackendEvent(ctx, "card_pins_reordered", ctx.teakUserId, {
+            count: kept.length,
+            source: "api",
+          });
+        }
+        return kept;
+      })
     );
+    const items: ReturnType<typeof serializeListCard>[] = [];
+    for (const card of pins) {
+      items.push(
+        serializeListCard(
+          call.read.env,
+          yield* finishedCardDetail(call.read, card),
+          call.url,
+          yield* Clock.currentTimeMillis,
+          new Set()
+        )
+      );
+    }
+    return { status: 200, body: { items } };
   }
-  return { status: 200, body: { items } };
-});
+);
 
 /** PATCH /v1/cards/{cardId} (`patchCardForUser`). */
-const updateCard: V1Write = Effect.fn("v1.updateCard")(function* (call) {
-  const card = yield* loadCard(call);
-  const parsed = parsePatchPayload(call.body);
-  if ("error" in parsed) {
-    return yield* Effect.fail(
-      invalid(parsed.error, parsed.code ?? "INVALID_INPUT")
-    );
-  }
-  const patch = parsed.payload;
-  if (
-    patch.content !== undefined &&
-    card.type !== "text" &&
-    !patch.content.trim()
-  ) {
-    return yield* Effect.fail(
-      invalid("Text content cannot be empty for this card type")
-    );
-  }
-  yield* write(
-    call,
-    Effect.fnUntraced(function* (ctx) {
-      const edits: CardFieldEdit[] = (patch.removeAiTags ?? []).map(
-        (tagToRemove) => ({ field: "removeAiTag" as const, tagToRemove })
+const updateCard: V1Write<"updateCard"> = Effect.fn("v1.updateCard")(
+  function* (call) {
+    const card = yield* loadCard(call);
+    const parsed = patchCardPayload(call.body);
+    if ("error" in parsed) {
+      return yield* Effect.fail(
+        invalid(parsed.error, parsed.code ?? "INVALID_INPUT")
       );
-      for (const value of patch.removeColors ?? []) {
-        edits.push({ field: "removeColor", value });
-      }
-      for (const value of patch.addColors ?? []) {
-        edits.push({ field: "addColor", value });
-      }
-      if (patch.content !== undefined) {
-        edits.push({ field: "content", value: patch.content });
-      }
-      if (patch.url !== undefined) {
-        edits.push({ field: "url", value: patch.url });
-      }
-      if (patch.metadataTitle !== undefined) {
-        edits.push({ field: "metadataTitle", value: patch.metadataTitle });
-      }
-      if (patch.notes !== undefined) {
-        edits.push({ field: "notes", value: patch.notes });
-      }
-      if (patch.tags !== undefined) {
-        edits.push({ field: "tags", value: patch.tags });
-      }
-      if (edits.length > 0) {
-        yield* updateCardFields(ctx, card._id, edits);
-      }
-      if (patch.isArchived !== undefined) {
-        yield* updateCardField(
-          ctx,
-          {
-            cardId: card._id,
-            field: patch.isArchived ? "archive" : "unarchive",
-          },
-          { source: changeSourceFor(call.cardSource) }
+    }
+    const patch = parsed.payload;
+    if (
+      patch.content !== undefined &&
+      card.type !== "text" &&
+      !patch.content.trim()
+    ) {
+      return yield* Effect.fail(
+        invalid("Text content cannot be empty for this card type")
+      );
+    }
+    yield* inVault(
+      call,
+      Effect.fnUntraced(function* (ctx) {
+        const edits: CardFieldEdit[] = (patch.removeAiTags ?? []).map(
+          (tagToRemove) => ({ field: "removeAiTag" as const, tagToRemove })
         );
-      }
-      if (patch.folderIds !== undefined) {
-        yield* setCardFolders(ctx, card._id, patch.folderIds);
-      }
-    })
-  );
-  return yield* cardAnswer(call, card._id);
-});
+        for (const value of patch.removeColors ?? []) {
+          edits.push({ field: "removeColor", value });
+        }
+        for (const value of patch.addColors ?? []) {
+          edits.push({ field: "addColor", value });
+        }
+        if (patch.content !== undefined) {
+          edits.push({ field: "content", value: patch.content });
+        }
+        if (patch.url !== undefined) {
+          edits.push({ field: "url", value: patch.url });
+        }
+        if (patch.metadataTitle !== undefined) {
+          edits.push({ field: "metadataTitle", value: patch.metadataTitle });
+        }
+        if (patch.notes !== undefined) {
+          edits.push({ field: "notes", value: patch.notes });
+        }
+        if (patch.tags !== undefined) {
+          edits.push({ field: "tags", value: patch.tags });
+        }
+        if (edits.length > 0) {
+          yield* updateCardFields(ctx, card._id, edits);
+        }
+        if (patch.isArchived !== undefined) {
+          yield* updateCardField(
+            ctx,
+            {
+              cardId: card._id,
+              field: patch.isArchived ? "archive" : "unarchive",
+            },
+            { source: changeSourceFor(call.cardSource) }
+          );
+        }
+        if (patch.folderIds !== undefined) {
+          yield* setCardFolders(ctx, card._id, patch.folderIds);
+        }
+      })
+    );
+    return yield* cardAnswer(call, card._id);
+  }
+);
 
 /** DELETE /v1/cards/{cardId}: to Trash, or for good with `permanent=true`. */
-const deleteCard: V1Write = Effect.fn("v1.deleteCard")(function* (call) {
-  const permanentParam = call.query.get("permanent");
-  const permanent = permanentParam === "true";
-  const card = yield* loadCard(call, {
-    includeDeleted: permanent,
-    precheck: Effect.fnUntraced(function* () {
-      if (
-        permanentParam !== null &&
-        !["true", "false"].includes(permanentParam)
-      ) {
-        return yield* Effect.fail(
-          invalid("Query parameter `permanent` must be `true` or `false`")
-        );
-      }
-    }),
-  });
-  if (permanent && !card.isDeleted) {
-    return yield* Effect.fail(
-      new V1Error(
-        409,
-        "NOT_IN_TRASH",
-        "Move the card to Trash before deleting it permanently"
-      )
+const deleteCard: V1Write<"deleteCard"> = Effect.fn("v1.deleteCard")(
+  function* (call) {
+    const { permanent = false } = call.query;
+    const card = yield* loadCard(call, { includeDeleted: permanent });
+    if (permanent && !card.isDeleted) {
+      return yield* Effect.fail(
+        new V1Error(
+          409,
+          "NOT_IN_TRASH",
+          "Move the card to Trash before deleting it permanently"
+        )
+      );
+    }
+    yield* inVault(
+      call,
+      Effect.fnUntraced(function* (ctx) {
+        if (permanent) {
+          yield* permanentDeleteCard(ctx, card._id, { requireTrashed: true });
+        } else {
+          yield* updateCardField(
+            ctx,
+            { cardId: card._id, field: "delete" },
+            { source: changeSourceFor(call.cardSource) }
+          );
+        }
+      })
     );
+    return { status: 204, body: null };
   }
-  yield* write(
-    call,
-    Effect.fnUntraced(function* (ctx) {
-      if (permanent) {
-        yield* permanentDeleteCard(ctx, card._id, { requireTrashed: true });
-      } else {
-        yield* updateCardField(
-          ctx,
-          { cardId: card._id, field: "delete" },
-          { source: changeSourceFor(call.cardSource) }
-        );
-      }
-    })
-  );
-  return { status: 204, body: null };
-});
+);
 
 /** POST /v1/cards/{cardId}/restore (`restoreCardForUser`). */
-const restoreCard: V1Write = Effect.fn("v1.restoreCard")(function* (call) {
-  const card = yield* loadCard(call, { includeDeleted: true });
-  yield* write(
-    call,
-    Effect.fnUntraced(function* (ctx) {
-      if (card.isDeleted) {
-        yield* updateCardField(ctx, { cardId: card._id, field: "restore" });
-      }
-    })
-  );
-  return { status: 204, body: null };
-});
+const restoreCard: V1Write<"restoreCard"> = Effect.fn("v1.restoreCard")(
+  function* (call) {
+    const card = yield* loadCard(call, { includeDeleted: true });
+    yield* inVault(
+      call,
+      Effect.fnUntraced(function* (ctx) {
+        if (card.isDeleted) {
+          yield* updateCardField(ctx, { cardId: card._id, field: "restore" });
+        }
+      })
+    );
+    return { status: 204, body: null };
+  }
+);
 
 /** POST and DELETE /v1/cards/{cardId}/done (`setCardDoneForUser`). */
-const setDone = (done: boolean): V1Write =>
-  Effect.fn("v1.setDone")(function* (call) {
+const setDone = (done: boolean) =>
+  Effect.fn("v1.setDone")(function* (call: CardCall) {
     const card = yield* loadCard(call, { includeDeleted: true });
-    yield* write(
+    yield* inVault(
       call,
       Effect.fnUntraced(function* (ctx) {
         yield* updateCardField(ctx, {
@@ -552,79 +526,77 @@ const setDone = (done: boolean): V1Write =>
   });
 
 /** PATCH /v1/cards/{cardId}/favorite. */
-const setFavorite: V1Write = Effect.fn("v1.setFavorite")(function* (call) {
-  const card = yield* loadCard(call);
-  const parsed = parsePublicApiBody("setCardFavorite", call.body);
-  if ("error" in parsed) {
-    return yield* Effect.fail(invalid(parsed.error));
+const setFavorite: V1Write<"setCardFavorite"> = Effect.fn("v1.setFavorite")(
+  function* (call) {
+    const card = yield* loadCard(call);
+    yield* inVault(
+      call,
+      Effect.fnUntraced(function* (ctx) {
+        yield* updateCardField(ctx, {
+          cardId: card._id,
+          field: "isFavorited",
+          value: call.body.isFavorited,
+        });
+      })
+    );
+    return yield* cardAnswer(call, card._id);
   }
-  yield* write(
-    call,
-    Effect.fnUntraced(function* (ctx) {
-      yield* updateCardField(ctx, {
-        cardId: card._id,
-        field: "isFavorited",
-        value: parsed.body.isFavorited,
-      });
-    })
-  );
-  return yield* cardAnswer(call, card._id);
-});
+);
 
 /** PATCH /v1/cards/{cardId}/pin. */
-const setPinned: V1Write = Effect.fn("v1.setPinned")(function* (call) {
-  const card = yield* loadCard(call);
-  const parsed = parsePublicApiBody("setCardPinned", call.body);
-  if ("error" in parsed) {
-    return yield* Effect.fail(invalid(parsed.error));
+const setPinned: V1Write<"setCardPinned"> = Effect.fn("v1.setPinned")(
+  function* (call) {
+    const card = yield* loadCard(call);
+    yield* inVault(
+      call,
+      Effect.fnUntraced(function* (ctx) {
+        const { changed } = yield* setCardPinned(
+          ctx,
+          card._id,
+          call.body.isPinned
+        );
+        if (changed && recordsChangeEvents(call)) {
+          yield* queueBackendEvent(ctx, "card_pin_toggled", ctx.teakUserId, {
+            pinned: call.body.isPinned,
+            source: "api",
+          });
+        }
+      })
+    );
+    return yield* cardAnswer(call, card._id);
   }
-  yield* write(
-    call,
-    Effect.fnUntraced(function* (ctx) {
-      const { changed } = yield* setCardPinned(
-        ctx,
-        card._id,
-        parsed.body.isPinned
-      );
-      if (changed && recordsChangeEvents(call)) {
-        yield* queueBackendEvent(ctx, "card_pin_toggled", ctx.teakUserId, {
-          pinned: parsed.body.isPinned,
-          source: "api",
-        });
-      }
-    })
-  );
-  return yield* cardAnswer(call, card._id);
-});
+);
 
 /** POST /v1/cards/{cardId}/refresh: Refresh details (`reprocessCardForUser`). */
-const refreshCard: V1Write = Effect.fn("v1.refreshCard")(function* (call) {
-  const card = yield* loadCard(call, { includeDeleted: true });
-  const result = yield* write(call, (ctx) =>
-    reprocessCardForUser(ctx, card._id)
-  );
-  return { status: 202, body: { ...result, status: "queued" } };
-});
+const refreshCard: V1Write<"refreshCard"> = Effect.fn("v1.refreshCard")(
+  function* (call) {
+    const card = yield* loadCard(call, { includeDeleted: true });
+    const result = yield* inVault(call, (ctx) =>
+      reprocessCardForUser(ctx, card._id)
+    );
+    return { status: 202, body: { ...result, status: "queued" } };
+  }
+);
 
 /**
  * POST /v1/cards/{cardId}/opened: a Teak app opened the card, for
  * `sort=opened`. It moves no `updatedAt`, so `sort=updated` and the changes
  * feed don't count looking as editing.
  */
-const recordCardOpened: V1Write = Effect.fn("v1.recordCardOpened")(
-  function* (call) {
-    const card = yield* loadCard(call);
-    yield* write(
-      call,
-      Effect.fnUntraced(function* (ctx) {
-        yield* ctx.docs.patch(cards, card._id, { openedAt: ctx.now });
-      })
-    );
-    return { status: 204, body: null };
-  }
-);
+const recordCardOpened: V1Write<"recordCardOpened"> = Effect.fn(
+  "v1.recordCardOpened"
+)(function* (call) {
+  const card = yield* loadCard(call);
+  yield* inVault(
+    call,
+    Effect.fnUntraced(function* (ctx) {
+      yield* ctx.docs.patch(cards, card._id, { openedAt: ctx.now });
+    })
+  );
+  return { status: 204, body: null };
+});
 
-export const CARD_V1_WRITES: Partial<Record<PublicApiOperationId, V1Write>> = {
+export const CARD_V1_WRITES: V1Writes = {
   createCard,
   bulkCards,
   refreshCard,

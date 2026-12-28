@@ -1,5 +1,7 @@
-import { decodeRequest } from "@teak/api/issues";
-import { CreateCardRequest, UpdateCardRequest } from "@teak/api/schemas/cards";
+import type {
+  CreateCardRequest,
+  UpdateCardRequest,
+} from "@teak/api/schemas/cards";
 import {
   explainInvalidCardSource,
   normalizeCardSource,
@@ -161,16 +163,12 @@ export type CreateCardPayload =
 
 type Parsed<T> = { code?: "CONTENT_TOO_LARGE"; error: string } | { payload: T };
 
-/** `parseCreatePayload`: POST /v1/cards. */
-export const parseCreatePayload = (
-  payload: unknown
+/** What POST /v1/cards saves, or what is wrong with the request. */
+export const createCardPayload = (
+  request: typeof CreateCardRequest.Type
 ): Parsed<CreateCardPayload> => {
-  const decoded = decodeRequest(CreateCardRequest, payload);
-  if ("error" in decoded) {
-    return decoded;
-  }
-  const source = decoded.value as Record<string, unknown>;
-  const trashedDuplicate = decoded.value.trashedDuplicate;
+  const source = request as Record<string, unknown>;
+  const { trashedDuplicate } = request;
 
   const content =
     typeof source.content === "string" ? source.content : undefined;
@@ -291,19 +289,10 @@ export interface PatchCardPayload {
 const parsePaletteColorList = (colors: readonly string[]) =>
   parseStringArray(colors) ?? [];
 
-/**
- * `parsePatchPayload`: PATCH /v1/cards/{cardId}, decoded with the `/v1`
- * contract's `UpdateCardRequest` (which words every refusal as this route
- * always has), then cleaned: text trimmed, lists trimmed and deduplicated.
- */
-export const parsePatchPayload = (
-  payload: unknown
+/** PATCH /v1/cards/{cardId}'s edits: text trimmed, lists without repeats. */
+export const patchCardPayload = (
+  source: typeof UpdateCardRequest.Type
 ): Parsed<PatchCardPayload> => {
-  const decoded = decodeRequest(UpdateCardRequest, payload);
-  if ("error" in decoded) {
-    return decoded;
-  }
-  const source = decoded.value;
   const next: PatchCardPayload = {};
   if (source.content !== undefined) {
     next.content = source.content;

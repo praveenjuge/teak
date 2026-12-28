@@ -1,7 +1,7 @@
 import type { Doc } from "@teak/api/appApi/model";
-import { Effect, Schema } from "effect";
+import { Effect } from "effect";
 import { readOwnCard } from "../cards/reads";
-import { appRead, DocumentId, ReadError } from "../reads/appApi";
+import { ReadError } from "../reads/appApi";
 import type { ReadContext } from "../reads/context";
 import { importJobItems, importJobs, linkPasteJobs } from "../vault/schema";
 import { vaultDocument, vaultDocuments, vaultRows } from "../vault/vaultSql";
@@ -117,37 +117,33 @@ const linkPaste = Effect.fnUntraced(function* (
   };
 });
 
-export const getLatestImport = appRead(
-  Schema.Struct({}),
-  Effect.fnUntraced(function* (ctx) {
-    if (!ctx.teakUserId) {
-      return null;
-    }
-    const job = yield* vaultDocument<ImportJobDoc>(
-      ctx.vault,
-      importJobs,
-      ctx.vault
-        .sql`ORDER BY created_at DESC, creation_time DESC, id DESC LIMIT 1`
-    );
-    return job ? importSummary(job) : null;
-  })
-);
+export const getLatestImport = Effect.fnUntraced(function* (ctx: ReadContext) {
+  if (!ctx.teakUserId) {
+    return null;
+  }
+  const job = yield* vaultDocument<ImportJobDoc>(
+    ctx.vault,
+    importJobs,
+    ctx.vault.sql`ORDER BY created_at DESC, creation_time DESC, id DESC LIMIT 1`
+  );
+  return job ? importSummary(job) : null;
+});
 
-export const getImportFailureSamples = appRead(
-  Schema.Struct({ jobId: DocumentId }),
-  (ctx, { jobId }) => importFailureSamples(ctx, jobId)
-);
+export const getImportFailureSamples = (
+  ctx: ReadContext,
+  { jobId }: { jobId: string }
+) => importFailureSamples(ctx, jobId);
 
-export const getLinkCheck = appRead(
-  Schema.Struct({ cardId: DocumentId }),
-  Effect.fnUntraced(function* (ctx, { cardId }) {
-    return ctx.teakUserId ? yield* linkCheck(ctx, cardId) : null;
-  })
-);
+export const getLinkCheck = Effect.fnUntraced(function* (
+  ctx: ReadContext,
+  { cardId }: { cardId: string }
+) {
+  return ctx.teakUserId ? yield* linkCheck(ctx, cardId) : null;
+});
 
-export const getLinkPaste = appRead(
-  Schema.Struct({ jobId: DocumentId }),
-  Effect.fnUntraced(function* (ctx, { jobId }) {
-    return ctx.teakUserId ? yield* linkPaste(ctx, jobId) : null;
-  })
-);
+export const getLinkPaste = Effect.fnUntraced(function* (
+  ctx: ReadContext,
+  { jobId }: { jobId: string }
+) {
+  return ctx.teakUserId ? yield* linkPaste(ctx, jobId) : null;
+});

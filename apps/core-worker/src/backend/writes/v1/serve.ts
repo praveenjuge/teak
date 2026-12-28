@@ -3,12 +3,7 @@ import { Clock, Effect } from "effect";
 import { EXPORT_V1_WRITES } from "../../../workflows/export/vault/app";
 import { ACCOUNT_V1_WRITES } from "../../account/v1Writes";
 import { CARD_HELPER_V1_WRITES } from "../../cards/v1/helperWrites";
-import {
-  CARD_V1_WRITES,
-  V1_FAILURE_MESSAGES,
-  type V1Write,
-  type V1WriteCall,
-} from "../../cards/v1/writes";
+import { CARD_V1_WRITES, V1_FAILURE_MESSAGES } from "../../cards/v1/writes";
 import {
   FOLDER_V1_FAILURE_MESSAGES,
   FOLDER_V1_WRITES,
@@ -20,6 +15,7 @@ import {
 import { TRANSFER_V1_WRITES } from "../../jobs/v1Writes";
 import { appOutcome, ReadError, type ReadResponse } from "../../reads/appApi";
 import {
+  type AnyV1Call,
   ERROR_STATUS,
   gatewayHeaders,
   respond,
@@ -31,6 +27,10 @@ import {
   UPLOAD_V1_FAILURE_MESSAGES,
   UPLOAD_V1_WRITES,
 } from "../../uploads/registry";
+import type { V1WriteScope } from "./call";
+
+type AnyV1WriteCall = V1WriteScope & AnyV1Call;
+type AnyV1Write = (call: AnyV1WriteCall) => Effect.Effect<V1Answer, unknown>;
 
 // How a `/v1` write is answered: a handler's own refusal with its status,
 // an app error (`appError`) by `ERROR_STATUS` (RATE_LIMITED with
@@ -116,7 +116,7 @@ const V1_WRITES = new Map(
     ...ACCOUNT_V1_WRITES,
     ...CARD_HELPER_V1_WRITES,
     ...TRANSFER_V1_WRITES,
-  }) as [PublicApiOperationId, V1Write][]
+  }) as [PublicApiOperationId, AnyV1Write][]
 );
 
 const FAILURE_MESSAGES: Partial<Record<PublicApiOperationId, string>> = {
@@ -132,7 +132,7 @@ export const servesV1Write = (operationId: PublicApiOperationId) =>
 
 export const v1WriteAnswer = Effect.fn("v1WriteAnswer")(function* (
   operationId: PublicApiOperationId,
-  call: V1WriteCall
+  call: AnyV1WriteCall
 ) {
   const handler = V1_WRITES.get(operationId);
   if (!handler) {

@@ -5,7 +5,7 @@ import {
   parsePublicApiBody,
 } from "./bodies";
 import type { PublicApiOperationId } from "./contract";
-import { v1Endpoint } from "./httpApi";
+import { type V1Input, v1Endpoint } from "./httpApi";
 import { decodeRequest, leafMessage, leaves } from "./issues";
 import { API_OPERATIONS } from "./openapi/document";
 
@@ -104,7 +104,7 @@ const takes = (schema: Schema.Top, value: string) =>
  * The query parameters as the operation's schema decodes them, read as the
  * vault reads them, or the refusal the API answers with.
  */
-export const decodeV1Query = (
+const decodeV1Query = (
   id: PublicApiOperationId,
   params: URLSearchParams
 ): { value: Record<string, unknown> } | { refusal: V1Refusal } => {
@@ -126,15 +126,6 @@ export const decodeV1Query = (
           : "Invalid input",
     },
   };
-};
-
-/** The query parameters, refused or not. */
-export const checkV1Query = (
-  id: PublicApiOperationId,
-  url: URL
-): V1Refusal | null => {
-  const decoded = decodeV1Query(id, url.searchParams);
-  return "refusal" in decoded ? decoded.refusal : null;
 };
 
 /**
@@ -183,30 +174,67 @@ const parseJson = Schema.decodeUnknownOption(
 );
 
 /**
- * The JSON body, refused or not, read as the vault reads it: strict JSON,
- * and a `PUBLIC_API_BODIES` body through `parsePublicApiBody`.
+ * The JSON body as the operation's schema decodes it, or the refusal the
+ * API answers with: strict JSON, and a `PUBLIC_API_BODIES` body through
+ * `parsePublicApiBody`.
  */
-export const checkV1Body = (
+export const decodeV1Body = (
   id: PublicApiOperationId,
   text: string
-): V1Refusal | null => {
+): { value: unknown } | { refusal: V1Refusal } => {
   const schema = bodySchemaOf(id);
   if (!schema) {
-    return null;
+    return { value: undefined };
   }
   const parsed = parseJson(text);
   if (Option.isNone(parsed)) {
-    return { code: "BAD_REQUEST", error: "Invalid JSON body" };
+    return { refusal: { code: "BAD_REQUEST", error: "Invalid JSON body" } };
   }
-  const value = parsed.value;
-  if (id in PUBLIC_API_BODIES) {
-    const body = parsePublicApiBody(id as PublicApiBodyOperationId, value);
-    return "error" in body
-      ? { code: "INVALID_INPUT", error: body.error }
-      : null;
-  }
-  const decoded = decodeRequest(schema as Schema.Decoder<unknown>, value);
+  const decoded = decodeJsonBody(id, schema, parsed.value);
   return "error" in decoded
-    ? { code: "INVALID_INPUT", error: decoded.error }
-    : null;
+    ? { refusal: { code: "INVALID_INPUT", error: decoded.error } }
+    : decoded;
+};
+
+const decodeJsonBody = (
+  id: PublicApiOperationId,
+  schema: Schema.Top,
+  value: unknown
+): { value: unknown } | { error: string } => {
+  if (id in PUBLIC_API_BODIES) {
+    const parsed = parsePublicApiBody(id as PublicApiBodyOperationId, value);
+    return "error" in parsed ? parsed : { value: parsed.body };
+  }
+  return decodeRequest(schema as Schema.Decoder<unknown>, value);
+};
+
+/**
+ * One `/v1` request, read once: its path parameters, query and body as the
+ * operation's schemas decode them, or the 400 the API answers with. The
+ * decoded values are plain, so they cross into the caller's vault as they
+ * are.
+ */
+export const decodeV1Request = <Id extends PublicApiOperationId>(
+  id: Id,
+  request: {
+    readonly body: string;
+    readonly params: Readonly<Record<string, string>>;
+    readonly query: URLSearchParams;
+  }
+): { input: V1Input<Id> } | { refusal: V1Refusal } => {
+  const query = decodeV1Query(id, request.query);
+  if ("refusal" in query) {
+    return query;
+  }
+  const body = decodeV1Body(id, request.body);
+  if ("refusal" in body) {
+    return body;
+  }
+  return {
+    input: {
+      body: body.value,
+      params: { ...request.params },
+      query: query.value,
+    } as V1Input<Id>,
+  };
 };

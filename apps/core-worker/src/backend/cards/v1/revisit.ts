@@ -1,18 +1,14 @@
 import { CARD_LIST_INCLUDES } from "@teak/api/contract";
-import {
-  RecordRevisitedRequest,
-  RevisitDeckRequest,
-} from "@teak/api/schemas/cardHelpers";
+import type { RevisitDeckRequest } from "@teak/api/schemas/cardHelpers";
 import { REVISIT_DECK_SIZE } from "@teak/shared/revisit";
 import { SEARCH_MAX_PAGE_SIZE } from "@teak/shared/search/constants";
 import { Effect } from "effect";
-import { decodeInput } from "../../reads/v1/appBacked";
 import { v1Json } from "../../reads/v1/envelope";
 import { loadCards } from "../../search/common";
 import type { SearchPage } from "../../search/keywordPage";
 import { searchPaginated, unsigned } from "../../search/paginated";
 import { cards } from "../../vault/schema";
-import { vaultWrite } from "../../writes/run";
+import { inVault, type V1Write, type V1WriteScope } from "../../writes/v1/call";
 import { attachGridFileUrls, type CardDoc, finishedCards } from "../finish";
 import {
   type DayDeck,
@@ -26,7 +22,7 @@ import {
 } from "../revisitDecks";
 import { libraryAppArgs } from "./cardLibrary";
 import { serializeListCard } from "./cardSerialize";
-import { loadCard, type V1Write, type V1WriteCall } from "./writes";
+import { loadCard } from "./writes";
 
 // Revisit: one deck a day for each view, dealt here so every device shows the
 // same cards and one kept on a phone is gone from the laptop too.
@@ -66,7 +62,7 @@ const viewKey = ({
  * due a visit, and only when it runs out takes the rest, longest unseen first.
  */
 const pickCards = Effect.fn("revisit.pickCards")(function* (
-  call: V1WriteCall,
+  call: V1WriteScope,
   view: RevisitView,
   day: string,
   dealt: ReadonlySet<string>
@@ -117,7 +113,7 @@ const pickCards = Effect.fn("revisit.pickCards")(function* (
 
 /** The dealt cards nobody has kept, archived or trashed since. */
 const cardsLeft = Effect.fnUntraced(function* (
-  call: V1WriteCall,
+  call: V1WriteScope,
   view: RevisitView,
   deck: DayDeck,
   seen: ReadonlySet<string>
@@ -142,7 +138,7 @@ interface Deal {
 }
 
 const deal = Effect.fn("revisit.deal")(function* (
-  call: V1WriteCall,
+  call: V1WriteScope,
   { seen = [], startOver, timeZone, ...view }: typeof RevisitDeckRequest.Type
 ) {
   const { now } = call.prepare;
@@ -174,9 +170,8 @@ const deal = Effect.fn("revisit.deal")(function* (
     if (next.ids.length === 0) {
       return dealt;
     }
-    const kept = yield* vaultWrite(
-      call.stores,
-      call.prepare,
+    const kept = yield* inVault(
+      call,
       Effect.fnUntraced(function* (ctx) {
         if ((yield* readRevisitDecks(ctx.vault)) !== stored) {
           return false;
@@ -198,32 +193,31 @@ const deal = Effect.fn("revisit.deal")(function* (
 });
 
 /** POST /v1/cards/revisit: what is left of today's deck, or the next one. */
-export const dealRevisitDeck: V1Write = Effect.fn("v1.dealRevisitDeck")(
-  function* (call) {
-    const request = yield* decodeInput(RevisitDeckRequest, call.body);
-    const { cards: dealt, hasMore } = yield* deal(call, request);
-    const { env } = call.read;
-    const finished = yield* finishedCards(call.read, dealt, attachGridFileUrls);
-    const includes = new Set(CARD_LIST_INCLUDES);
-    return v1Json(200, {
-      items: finished.map((card) =>
-        serializeListCard(env, card, call.url, call.prepare.now, includes)
-      ),
-      hasMore,
-    });
-  }
-);
+export const dealRevisitDeck: V1Write<"dealRevisitDeck"> = Effect.fn(
+  "v1.dealRevisitDeck"
+)(function* (call) {
+  const { cards: dealt, hasMore } = yield* deal(call, call.body);
+  const { env } = call.read;
+  const finished = yield* finishedCards(call.read, dealt, attachGridFileUrls);
+  const includes = new Set(CARD_LIST_INCLUDES);
+  return v1Json(200, {
+    items: finished.map((card) =>
+      serializeListCard(env, card, call.url, call.prepare.now, includes)
+    ),
+    hasMore,
+  });
+});
 
 /** POST /v1/cards/{cardId}/revisited: a card kept in Revisit, or un-kept. */
-export const recordCardRevisited: V1Write = Effect.fn("v1.recordCardRevisited")(
-  function* (call) {
-    const { kept } = yield* decodeInput(RecordRevisitedRequest, call.body);
-    const card = yield* loadCard(call);
-    yield* vaultWrite(call.stores, call.prepare, (ctx) =>
-      ctx.docs.patch(cards, card._id, {
-        revisitedAt: kept ? ctx.now : undefined,
-      })
-    );
-    return { status: 204, body: null };
-  }
-);
+export const recordCardRevisited: V1Write<"recordCardRevisited"> = Effect.fn(
+  "v1.recordCardRevisited"
+)(function* (call) {
+  const { kept } = call.body;
+  const card = yield* loadCard(call);
+  yield* inVault(call, (ctx) =>
+    ctx.docs.patch(cards, card._id, {
+      revisitedAt: kept ? ctx.now : undefined,
+    })
+  );
+  return { status: 204, body: null };
+});

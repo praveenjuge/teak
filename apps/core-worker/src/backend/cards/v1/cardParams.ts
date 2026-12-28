@@ -1,11 +1,11 @@
 import {
-  ARCHIVED_FILTERS,
+  type ARCHIVED_FILTERS,
   CARD_LIST_INCLUDES,
   type CardListInclude,
-  PUBLIC_API_CARD_SORTS,
-  PUBLIC_API_CARD_TYPES,
+  type PUBLIC_API_CARD_SORTS,
   type SearchMode,
 } from "@teak/api/contract";
+import type { V1Input } from "@teak/api/httpApi";
 import type { CardType } from "@teak/shared/constants";
 import {
   COLOR_HUE_BUCKETS,
@@ -13,10 +13,7 @@ import {
   normalizeVisualStyle,
   VISUAL_STYLE_TAXONOMY,
 } from "@teak/shared/constants";
-import {
-  PUBLIC_API_DEFAULT_LIMIT,
-  PUBLIC_API_MAX_LIMIT,
-} from "@teak/shared/publicApiLimits";
+import { PUBLIC_API_DEFAULT_LIMIT } from "@teak/shared/publicApiLimits";
 import { SEARCH_MAX_VISUAL_FILTERS_PER_DIMENSION } from "@teak/shared/search/constants";
 import { expressionWantsArchived } from "@teak/shared/search/expression";
 import {
@@ -28,11 +25,9 @@ import {
   type SearchSimilarity,
 } from "@teak/shared/search/qualifiers";
 import {
-  isSearchMode,
   type SemanticRequest,
   semanticRequestFor,
 } from "@teak/shared/search/semantic";
-import { parseShuffleSeed } from "@teak/shared/search/shuffle";
 import { tagKey } from "@teak/shared/tags";
 import { Effect } from "effect";
 import { V1Error } from "../../reads/v1/envelope";
@@ -42,8 +37,11 @@ import {
 } from "../../search/filters";
 import { narrowTypesForQuery } from "../../search/planner";
 
-// `GET /v1/cards`'s query parameters: each checked in a fixed order and
-// refused with its own message.
+// `GET /v1/cards`'s query as the read's options. The contract has decoded
+// it; what is checked here needs more than one parameter, or a list only the
+// search knows.
+
+export type CardsQuery = V1Input<"listCards">["query"];
 
 export type ArchivedFilter = (typeof ARCHIVED_FILTERS)[number];
 
@@ -58,50 +56,8 @@ export const parseOptionalString = (value: unknown): string | undefined => {
   return trimmed ? trimmed : undefined;
 };
 
-export const parseLimit = Effect.fnUntraced(function* (
-  raw: string | null
-): Effect.fn.Return<number, V1Error> {
-  if (raw === null) {
-    return PUBLIC_API_DEFAULT_LIMIT;
-  }
-  const trimmed = raw.trim();
-  const parsed = /^\d+$/.test(trimmed) ? Number(trimmed) : 0;
-  if (parsed < 1) {
-    return yield* Effect.fail(
-      invalidInput(
-        `Query parameter \`limit\` must be a whole number from 1 to ${PUBLIC_API_MAX_LIMIT}`
-      )
-    );
-  }
-  return Math.min(parsed, PUBLIC_API_MAX_LIMIT);
-});
-
-export const parseBooleanQuery = (
-  value: string | null
-): boolean | undefined => {
-  if (value === "true") {
-    return true;
-  }
-  if (value === "false") {
-    return false;
-  }
-};
-
-export const parseTimestampQuery = (
-  value: string | null
-): number | undefined => {
-  if (!value) {
-    return;
-  }
-  if (value.trim().length === 0) {
-    return Number.NaN;
-  }
-  const parsed = Number(value);
-  return Number.isFinite(parsed) ? parsed : Number.NaN;
-};
-
 export const parseIncludeSet = (
-  value: string | null
+  value: string | undefined
 ): Set<CardListInclude> | null => {
   const requested = new Set<CardListInclude>();
   if (!value) {
@@ -163,16 +119,16 @@ export interface CardsQueryOptions {
   types?: CardType[];
 }
 
-const isOneOf = (values: readonly string[], value: string) =>
-  values.includes(value);
-
 const checkVisualFilters = Effect.fnUntraced(function* (
-  params: URLSearchParams
+  query: CardsQuery
 ): Effect.fn.Return<VisualFilterState, V1Error> {
-  for (const dimension of ["style", "hue", "hex"]) {
-    if (
-      params.getAll(dimension).length > SEARCH_MAX_VISUAL_FILTERS_PER_DIMENSION
-    ) {
+  const { hex = [], hue = [], style = [] } = query;
+  for (const [dimension, values] of [
+    ["style", style],
+    ["hue", hue],
+    ["hex", hex],
+  ] as const) {
+    if (values.length > SEARCH_MAX_VISUAL_FILTERS_PER_DIMENSION) {
       return yield* Effect.fail(
         invalidInput(
           `Query parameter \`${dimension}\` accepts at most ${SEARCH_MAX_VISUAL_FILTERS_PER_DIMENSION} filters`
@@ -181,18 +137,18 @@ const checkVisualFilters = Effect.fnUntraced(function* (
     }
   }
   const { hasInvalidHex, ...visual } = readVisualFilters({
-    styleFilters: params.getAll("style"),
-    hueFilters: params.getAll("hue"),
-    hexFilters: params.getAll("hex"),
+    styleFilters: style,
+    hueFilters: hue,
+    hexFilters: hex,
   });
   if (hasInvalidHex) {
     return yield* Effect.fail(invalidInput("Query parameter `hex` is invalid"));
   }
-  for (const [name, normalize, accepted] of [
-    ["style", normalizeVisualStyle, VISUAL_STYLE_TAXONOMY],
-    ["hue", normalizeColorHueBucket, COLOR_HUE_BUCKETS],
+  for (const [name, values, normalize, accepted] of [
+    ["style", style, normalizeVisualStyle, VISUAL_STYLE_TAXONOMY],
+    ["hue", hue, normalizeColorHueBucket, COLOR_HUE_BUCKETS],
   ] as const) {
-    if (params.getAll(name).some((value) => !normalize(value))) {
+    if (values.some((value) => !normalize(value))) {
       return yield* Effect.fail(
         invalidInput(
           `Query parameter \`${name}\` is not one Teak knows. Use one of: ${accepted.join(", ")}`
@@ -203,33 +159,38 @@ const checkVisualFilters = Effect.fnUntraced(function* (
   return visual;
 });
 
-const checkFlag = Effect.fnUntraced(function* (
-  params: URLSearchParams,
-  name: string
-) {
-  const value = parseBooleanQuery(params.get(name));
-  if (params.has(name) && value === undefined) {
+/** A card search's query as the read's options, or what is wrong with it. */
+export const cardsQueryOptions = Effect.fnUntraced(function* (
+  params: CardsQuery
+): Effect.fn.Return<CardsQueryOptions, V1Error> {
+  const { archived, createdAfter, createdBefore, shuffleSeed, sort, trashed } =
+    params;
+  const similarTo = parseOptionalString(params.similarTo);
+  const similarity = similarTo
+    ? parseSearchQuery(`like:${similarTo}`).similarity
+    : null;
+  if (
+    params.similarTo !== undefined &&
+    !(similarity?.kind === "like" && similarity.cardId === similarTo)
+  ) {
     return yield* Effect.fail(
-      invalidInput(`Query parameter \`${name}\` must be \`true\` or \`false\``)
+      invalidInput("Query parameter `similarTo` must be a card id")
     );
   }
-  return value;
-});
-
-const checkDates = Effect.fnUntraced(function* (params: URLSearchParams) {
-  const createdAfter = parseTimestampQuery(params.get("createdAfter"));
-  const createdBefore = parseTimestampQuery(params.get("createdBefore"));
-  for (const [name, value] of [
-    ["createdAfter", createdAfter],
-    ["createdBefore", createdBefore],
-  ] as const) {
-    if (value !== undefined && Number.isNaN(value)) {
-      return yield* Effect.fail(
-        invalidInput(
-          `Query parameter \`${name}\` must be a Unix time in milliseconds`
-        )
-      );
-    }
+  const typedQuery = parseOptionalString(params.q);
+  const combinedQuery = similarTo
+    ? combineSearchQueries(`like:${similarTo}`, typedQuery ?? "")
+    : typedQuery;
+  const query = combinedQuery ?? undefined;
+  const uniqueTypes = [...new Set(params.type)];
+  const tag = parseOptionalString(params.tag);
+  const visual = yield* checkVisualFilters(params);
+  if (sort === "shuffle" && shuffleSeed === undefined) {
+    return yield* Effect.fail(
+      invalidInput(
+        "Query parameter `shuffleSeed` is required with `sort=shuffle` and must be a whole number from 0 to 2147483647"
+      )
+    );
   }
   if (
     createdAfter !== undefined &&
@@ -242,101 +203,21 @@ const checkDates = Effect.fnUntraced(function* (params: URLSearchParams) {
       )
     );
   }
-  return { createdAfter, createdBefore };
-});
-
-export const parseCardsQueryOptions = Effect.fnUntraced(function* (
-  params: URLSearchParams
-): Effect.fn.Return<CardsQueryOptions, V1Error> {
-  const similarTo = parseOptionalString(params.get("similarTo"));
-  const similarity = similarTo
-    ? parseSearchQuery(`like:${similarTo}`).similarity
-    : null;
-  if (
-    params.has("similarTo") &&
-    !(similarity?.kind === "like" && similarity.cardId === similarTo)
-  ) {
-    return yield* Effect.fail(
-      invalidInput("Query parameter `similarTo` must be a card id")
-    );
-  }
-  const typedQuery = parseOptionalString(params.get("q"));
-  const combinedQuery = similarTo
-    ? combineSearchQueries(`like:${similarTo}`, typedQuery ?? "")
-    : typedQuery;
-  const query = combinedQuery ?? undefined;
-  const uniqueTypes = [
-    ...new Set(
-      params
-        .getAll("type")
-        .map((value) => value.trim())
-        .filter(Boolean)
-    ),
-  ];
-  const tag = parseOptionalString(params.get("tag"));
-  const sort = parseOptionalString(params.get("sort"));
-  const trashed = yield* checkFlag(params, "trashed");
-  const archived = parseOptionalString(params.get("archived"));
-  if (
-    params.has("archived") &&
-    !(archived && isOneOf(ARCHIVED_FILTERS, archived))
-  ) {
-    return yield* Effect.fail(
-      invalidInput(
-        "Query parameter `archived` must be `exclude`, `only` or `include`"
-      )
-    );
-  }
-  const visual = yield* checkVisualFilters(params);
-  if (uniqueTypes.some((type) => !isOneOf(PUBLIC_API_CARD_TYPES, type))) {
-    return yield* Effect.fail(
-      invalidInput(
-        `Query parameter \`type\` must be one of: ${PUBLIC_API_CARD_TYPES.join(", ")}`
-      )
-    );
-  }
-  if (sort && !isOneOf(PUBLIC_API_CARD_SORTS, sort)) {
-    return yield* Effect.fail(
-      invalidInput(
-        `Query parameter \`sort\` must be one of: ${PUBLIC_API_CARD_SORTS.join(", ")}`
-      )
-    );
-  }
-  const mode = parseOptionalString(params.get("mode")) ?? "hybrid";
-  if (!isSearchMode(mode)) {
-    return yield* Effect.fail(
-      invalidInput(
-        "Query parameter `mode` must be `hybrid`, `keyword` or `semantic`"
-      )
-    );
-  }
-  const shuffleSeed = parseShuffleSeed(params.get("shuffleSeed"));
-  if (sort === "shuffle" && shuffleSeed === undefined) {
-    return yield* Effect.fail(
-      invalidInput(
-        "Query parameter `shuffleSeed` is required with `sort=shuffle` and must be a whole number from 0 to 2147483647"
-      )
-    );
-  }
-  const { createdAfter, createdBefore } = yield* checkDates(params);
-  const favorited = yield* checkFlag(params, "favorited");
-  const pinned = yield* checkFlag(params, "pinned");
-  const limit = yield* parseLimit(params.get("limit"));
-  const folder = parseOptionalString(params.get("folder"));
-  if (params.has("folder") && !(folder && folder.length <= 64)) {
+  const folder = parseOptionalString(params.folder);
+  if (params.folder !== undefined && !(folder && folder.length <= 64)) {
     return yield* Effect.fail(
       invalidInput("Query parameter `folder` must be a folder id")
     );
   }
 
   const parsed = parseSearchQuery(query ?? "");
-  const narrowedTypes = narrowTypesForQuery(parsed, uniqueTypes as CardType[]);
+  const narrowedTypes = narrowTypesForQuery(parsed, uniqueTypes);
   const resolvedTypes = narrowedTypes ?? [];
   const matchesNothing =
     narrowedTypes === null ||
     combinedQuery === null ||
     (parsed.archived && trashed !== true && archived === "exclude");
-  let resolvedArchived = archived as ArchivedFilter | undefined;
+  let resolvedArchived = archived;
   if (parsed.archived && trashed !== true) {
     resolvedArchived = "only";
   } else if (
@@ -361,11 +242,11 @@ export const parseCardsQueryOptions = Effect.fnUntraced(function* (
   return {
     createdAfter,
     createdBefore,
-    cursor: parseOptionalString(params.get("cursor")),
+    cursor: parseOptionalString(params.cursor),
     archived: resolvedArchived,
     folder,
-    favoritesOnly: favorited === true || parsed.favorite,
-    pinnedOnly: pinned === true || parsed.pinned,
+    favoritesOnly: params.favorited === true || parsed.favorite,
+    pinnedOnly: params.pinned === true || parsed.pinned,
     ...(matchesNothing ? { matchesNothing } : {}),
     ...(hasQualifiers
       ? {
@@ -392,13 +273,13 @@ export const parseCardsQueryOptions = Effect.fnUntraced(function* (
     styleFilters: visual.styleFilters,
     hueFilters: visual.hueFilters,
     hexFilters: visual.hexFilters,
-    limit,
+    limit: params.limit ?? PUBLIC_API_DEFAULT_LIMIT,
     hasQuery: Boolean(query),
-    mode,
+    mode: params.mode ?? "hybrid",
     searchQuery: parsed.text || undefined,
     semantic: semanticRequestFor(parsed),
     similarity: parsed.similarity ?? null,
-    sort: sort as CardsQueryOptions["sort"],
+    sort,
     ...(sort === "shuffle" ? { shuffleSeed } : {}),
     tag: tags[0],
     type: resolvedTypes.length === 1 ? resolvedTypes[0] : undefined,

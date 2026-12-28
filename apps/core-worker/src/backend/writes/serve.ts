@@ -1,10 +1,10 @@
 import type { PublicApiOperationId } from "@teak/api/contract";
-import { v1ReadsBody } from "@teak/api/httpApi";
-import { Clock, Effect, Result } from "effect";
+import { Clock, Effect } from "effect";
 import { applicationDisconnect } from "../account/workos";
 import type { ApiCardSource } from "../auth/v1Caller";
 import type { ReadResponse } from "../reads/appApi";
 import type { ReadEnv, SessionCaller } from "../reads/context";
+import { type DecodedInput, decodedInput } from "../reads/serve";
 import { seenV1Answer } from "../reads/v1/answerWatch";
 import { gatewayHeaders, respond } from "../reads/v1/envelope";
 import { accountContext } from "./accountContext";
@@ -17,11 +17,14 @@ import { v1WriteAnswer } from "./v1/serve";
 
 export type WriteCall =
   | {
-      body: string;
+      /** As sent, for a vault of the release before. */
+      body?: string;
       cardSource: ApiCardSource;
       /** The request limit's bucket to spend first (./requestLimit.ts). */
       chargeTo?: string;
       idempotencyKey: string | null;
+      /** The request, as the contract decoded it. */
+      input?: DecodedInput;
       kind: "v1";
       operationId: PublicApiOperationId;
       params: Record<string, string>;
@@ -64,16 +67,9 @@ export const writeAnswer = Effect.fn("writeAnswer")(function* (
       headers: [...gatewayHeaders(), ["Cache-Control", "no-store"]],
     };
   }
-  let body: unknown;
-  if (v1ReadsBody(call.operationId)) {
-    const bodyResult = Result.try(() => JSON.parse(call.body));
-    if (Result.isFailure(bodyResult)) {
-      return respond({
-        status: 400,
-        body: { code: "BAD_REQUEST", error: "Invalid JSON body" },
-      });
-    }
-    body = bodyResult.success;
+  const input = decodedInput(call);
+  if ("refusal" in input) {
+    return respond({ status: 400, body: input.refusal });
   }
   const prepare = {
     env,
@@ -82,12 +78,10 @@ export const writeAnswer = Effect.fn("writeAnswer")(function* (
     teakUserId: call.teakUserId,
   };
   const answer = yield* v1WriteAnswer(call.operationId, {
-    body,
+    ...input.input,
     cardSource: call.cardSource,
     idempotencyKey: call.idempotencyKey,
-    params: call.params,
     prepare,
-    query: new URL(call.url).searchParams,
     read: {
       ...prepare,
       requestUrl: call.url,

@@ -6,15 +6,14 @@ import {
   SEMANTIC_TOP_K,
   semanticRequestFor,
 } from "@teak/shared/search/semantic";
-import { Effect, Schema } from "effect";
-import { type AccountContext, accountWrite } from "../account/context";
+import { Effect } from "effect";
+import type { AccountContext } from "../account/context";
 import type { CardDoc } from "../cards/finish";
 import {
   relevanceScores,
   type SearchCacheWriter,
   semanticRanking,
 } from "../cards/v1/cardSemantic";
-import { DocumentId } from "../reads/appApi";
 import type { AnyTable } from "../schema/table";
 import {
   cards,
@@ -25,7 +24,7 @@ import { asc, eq, orderBy, sql, whereClause } from "../vault/sqlExpr";
 import type { WriteContext } from "../writes/context";
 import { spendLimit } from "../writes/rateLimits";
 import {
-  searchCardsPaginatedArgs,
+  type SearchCardsPaginatedArgs,
   searchPaginated,
   unsigned,
 } from "./paginated";
@@ -163,68 +162,65 @@ const semanticSearchFor = Effect.fnUntraced(function* (
     : null;
 });
 
-const { paginationOpts: _paginationOpts, ...gridSearchFields } =
-  searchCardsPaginatedArgs.fields;
+export const requestSemanticResults = Effect.fn(
+  "search.requestSemanticResults"
+)(function* (
+  ctx: AccountContext,
+  args: { folderId?: string; folderQuery?: string; searchQuery: string }
+) {
+  const search = yield* semanticSearchFor(ctx, args);
+  if (!search) {
+    return { outcome: "skipped" };
+  }
+  const { outcome } = yield* semanticRanking(ctx.read, search.request, {
+    cache: cacheWriter(ctx),
+    timeoutMs: GRID_SEMANTIC_TIMEOUT_MS,
+  });
+  return { outcome };
+});
 
-export const requestSemanticResults = accountWrite(
-  Schema.Struct({
-    searchQuery: Schema.String,
-    folderId: Schema.optional(DocumentId),
-    folderQuery: Schema.optional(Schema.String),
-  }),
-  Effect.fn("search.requestSemanticResults")(function* (ctx, args) {
-    const search = yield* semanticSearchFor(ctx, args);
-    if (!search) {
-      return { outcome: "skipped" };
-    }
-    const { outcome } = yield* semanticRanking(ctx.read, search.request, {
-      cache: cacheWriter(ctx),
-      timeoutMs: GRID_SEMANTIC_TIMEOUT_MS,
-    });
-    return { outcome };
-  })
-);
-
-export const requestRelevanceScores = accountWrite(
-  Schema.Struct(gridSearchFields),
-  Effect.fn("search.requestRelevanceScores")(function* (ctx, args) {
-    const search = yield* semanticSearchFor(ctx, {
-      searchQuery: args.searchQuery ?? "",
-      ...(args.folderId ? { folderId: args.folderId } : {}),
-      ...(args.folderQuery === undefined
-        ? {}
-        : { folderQuery: args.folderQuery }),
-    });
-    if (search?.request?.kind !== "text") {
-      return { outcome: "skipped" };
-    }
-    const cache = cacheWriter(ctx);
-    const semantic =
-      args.mode === "keyword"
-        ? null
-        : yield* semanticRanking(ctx.read, search.request, {
-            cache,
-            timeoutMs: GRID_SEMANTIC_TIMEOUT_MS,
-          });
-    const page = yield* searchPaginated(
-      ctx.read,
-      {
-        ...args,
-        sort: "relevance",
-        useRelevanceScores: false,
-        shuffleSeed: undefined,
-        paginationOpts: { numItems: RELEVANCE_CANDIDATE_LIMIT, cursor: null },
-      },
-      // Candidates need no signed links.
-      unsigned
-    );
-    const { outcome } = yield* relevanceScores(ctx.read, {
-      cache,
-      candidates: page.page as unknown as CardDoc[],
-      spentToken: semantic?.spentToken === true,
-      text: search.request.text,
-      timeoutMs: GRID_RELEVANCE_TIMEOUT_MS,
-    });
-    return { outcome };
-  })
-);
+export const requestRelevanceScores = Effect.fn(
+  "search.requestRelevanceScores"
+)(function* (
+  ctx: AccountContext,
+  args: Omit<SearchCardsPaginatedArgs, "paginationOpts">
+) {
+  const search = yield* semanticSearchFor(ctx, {
+    searchQuery: args.searchQuery ?? "",
+    ...(args.folderId ? { folderId: args.folderId } : {}),
+    ...(args.folderQuery === undefined
+      ? {}
+      : { folderQuery: args.folderQuery }),
+  });
+  if (search?.request?.kind !== "text") {
+    return { outcome: "skipped" };
+  }
+  const cache = cacheWriter(ctx);
+  const semantic =
+    args.mode === "keyword"
+      ? null
+      : yield* semanticRanking(ctx.read, search.request, {
+          cache,
+          timeoutMs: GRID_SEMANTIC_TIMEOUT_MS,
+        });
+  const page = yield* searchPaginated(
+    ctx.read,
+    {
+      ...args,
+      sort: "relevance",
+      useRelevanceScores: false,
+      shuffleSeed: undefined,
+      paginationOpts: { numItems: RELEVANCE_CANDIDATE_LIMIT, cursor: null },
+    },
+    // Candidates need no signed links.
+    unsigned
+  );
+  const { outcome } = yield* relevanceScores(ctx.read, {
+    cache,
+    candidates: page.page as unknown as CardDoc[],
+    spentToken: semantic?.spentToken === true,
+    text: search.request.text,
+    timeoutMs: GRID_RELEVANCE_TIMEOUT_MS,
+  });
+  return { outcome };
+});

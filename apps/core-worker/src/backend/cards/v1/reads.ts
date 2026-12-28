@@ -1,6 +1,9 @@
 import type { Doc } from "@teak/api/appApi/model";
-import { CARD_CONTENT_KINDS, type CardListInclude } from "@teak/api/contract";
-import { PUBLIC_API_MAX_LIMIT } from "@teak/shared/publicApiLimits";
+import type { CardListInclude } from "@teak/api/contract";
+import {
+  PUBLIC_API_DEFAULT_LIMIT,
+  PUBLIC_API_MAX_LIMIT,
+} from "@teak/shared/publicApiLimits";
 import { applyQuoteFormattingToList } from "@teak/shared/quoteFormatting";
 import {
   combineSearchQueries,
@@ -14,7 +17,7 @@ import { type CardOrderSort, isCardOrderSort } from "@teak/shared/search/sort";
 import { isSafeExternalUrl } from "@teak/shared/utils/safeUrl";
 import { urlKey } from "@teak/shared/utils/urlKey";
 import { Clock, Effect, Option } from "effect";
-import type { InvalidCursorError } from "../../reads/appApi";
+import type { InvalidCursorError, ReadError } from "../../reads/appApi";
 import type { ReadContext } from "../../reads/context";
 import { decodePageCursor, encodePageCursor } from "../../reads/pagination";
 import {
@@ -43,7 +46,7 @@ import {
 import { vaultDocument, vaultDocuments, vaultRows } from "../../vault/vaultSql";
 import { type CardDoc, finishedCardDetail, finishedCards } from "../finish";
 import { readOwnCard } from "../reads";
-import { CARD_TEXT_KINDS, type CardTextKind, cardContent } from "./cardContent";
+import { cardContent } from "./cardContent";
 import {
   decodeChangesCursor,
   decodeCursor,
@@ -67,13 +70,12 @@ import {
   shufflePage,
 } from "./cardList";
 import {
+  type CardsQuery,
   type CardsQueryOptions,
+  cardsQueryOptions,
   invalidInput,
-  parseCardsQueryOptions,
   parseIncludeSet,
-  parseLimit,
   parseOptionalString,
-  parseTimestampQuery,
 } from "./cardParams";
 import { MAX_QUERY_SCAN } from "./cardSearch";
 import { relevanceScores, semanticRanking } from "./cardSemantic";
@@ -99,7 +101,7 @@ const emptyList = (extras: Record<string, unknown> = {}) =>
 
 const loadCard = Effect.fnUntraced(function* (
   ctx: ReadContext,
-  call: V1Call,
+  call: { params: { cardId: string } },
   { includeTrashed = false } = {}
 ): Effect.fn.Return<CardDoc, V1Error> {
   const card = yield* readOwnCard(ctx, call.params.cardId);
@@ -119,7 +121,7 @@ const searchOptions = Effect.fnUntraced(function* (
   ctx: ReadContext,
   { folderId, options, semanticRanking }: ListArgs,
   extra: { folderIds: string[]; limit?: number; sort?: "newest" | "oldest" }
-): Effect.fn.Return<SearchOptions, V1Error> {
+): Effect.fn.Return<SearchOptions, ReadError | V1Error> {
   const qualifiers = options.qualifiers ?? {};
   const normalized = yield* normalizeCardsQueryOptions({
     archived: options.archived,
@@ -174,7 +176,7 @@ const searchCardsPage = Effect.fnUntraced(function* (
     limit: number;
     relevance?: { scores?: RelevanceScore[] };
   }
-): Effect.fn.Return<CardsPage, V1Error> {
+): Effect.fn.Return<CardsPage, ReadError | V1Error> {
   const folderIds = yield* resolveFolderNames(
     ctx,
     args.options.qualifiers?.folderNames ?? []
@@ -227,7 +229,7 @@ const relevanceForPage = Effect.fn("v1.relevanceForPage")(function* (
 const scannedPage = Effect.fnUntraced(function* (
   ctx: ReadContext,
   args: ListArgs
-): Effect.fn.Return<CardsPage, InvalidCursorError | V1Error> {
+): Effect.fn.Return<CardsPage, InvalidCursorError | ReadError | V1Error> {
   const named = yield* resolveFolderNames(
     ctx,
     args.options.qualifiers?.folderNames ?? []
@@ -300,7 +302,7 @@ const shuffledPage = Effect.fnUntraced(function* (
   ctx: ReadContext,
   args: ListArgs,
   seed: number
-): Effect.fn.Return<CardsPage, InvalidCursorError | V1Error> {
+): Effect.fn.Return<CardsPage, InvalidCursorError | ReadError | V1Error> {
   const folderIds = yield* resolveFolderNames(
     ctx,
     args.options.qualifiers?.folderNames ?? []
@@ -359,7 +361,7 @@ const orderedPage = Effect.fnUntraced(function* (
   args: ListArgs,
   sort: CardOrderSort,
   searches: boolean
-): Effect.fn.Return<CardsPage, InvalidCursorError | V1Error> {
+): Effect.fn.Return<CardsPage, InvalidCursorError | ReadError | V1Error> {
   const position = yield* decodePageCursor(
     args.options.cursor,
     isOrderedPosition
@@ -376,7 +378,7 @@ const orderedPage = Effect.fnUntraced(function* (
   let wordsMatched: boolean | undefined;
   const order = Effect.fnUntraced(function* (): Effect.fn.Return<
     CardDoc[],
-    InvalidCursorError | V1Error
+    InvalidCursorError | ReadError | V1Error
   > {
     const found = new Map<string, CardDoc>();
     if (args.options.pinnedOnly && !searches) {
@@ -450,7 +452,7 @@ const orderedPage = Effect.fnUntraced(function* (
 const pinnedPage = Effect.fnUntraced(function* (
   ctx: ReadContext,
   args: ListArgs
-): Effect.fn.Return<CardsPage, V1Error> {
+): Effect.fn.Return<CardsPage, ReadError | V1Error> {
   const empty = { items: [], pageInfo: { nextCursor: null, hasMore: false } };
   if (args.options.showTrashOnly || args.options.archived === "only") {
     return empty;
@@ -471,7 +473,7 @@ const pinnedPage = Effect.fnUntraced(function* (
 
 const resolveFolder = Effect.fnUntraced(function* (
   ctx: ReadContext,
-  call: V1Call,
+  call: V1Call<"listCards">,
   options: CardsQueryOptions
 ): Effect.fn.Return<
   { folderId?: string; options: CardsQueryOptions } | null,
@@ -493,17 +495,12 @@ const resolveFolder = Effect.fnUntraced(function* (
   if (folder.kind !== "smart") {
     return { folderId: folder._id, options };
   }
-  const combined = combineSearchQueries(
-    folder.query ?? "",
-    call.query.get("q") ?? ""
-  );
+  const { folder: _folder, ...query } = call.query;
+  const combined = combineSearchQueries(folder.query ?? "", query.q ?? "");
   if (combined === null) {
     return null;
   }
-  const params = new URLSearchParams(call.query);
-  params.set("q", combined);
-  params.delete("folder");
-  return { options: yield* parseCardsQueryOptions(params) };
+  return { options: yield* cardsQueryOptions({ ...query, q: combined }) };
 });
 
 /** The most cards `GET /v1/cards?id=` answers in one call. */
@@ -519,10 +516,10 @@ const ID_LOOKUP_ONLY = new Set(["id", "include"]);
  */
 const cardsById = Effect.fn("v1.listCardsById")(function* (
   ctx: ReadContext,
-  call: V1Call,
+  call: V1Call<"listCards">,
   include: Set<CardListInclude>
 ) {
-  const extra = [...new Set(call.query.keys())].filter(
+  const extra = Object.keys(call.query).filter(
     (key) => !ID_LOOKUP_ONLY.has(key)
   );
   if (extra.length > 0) {
@@ -533,12 +530,7 @@ const cardsById = Effect.fn("v1.listCardsById")(function* (
     );
   }
   const ids = [
-    ...new Set(
-      call.query
-        .getAll("id")
-        .map((id) => id.trim())
-        .filter(Boolean)
-    ),
+    ...new Set((call.query.id ?? []).map((id) => id.trim()).filter(Boolean)),
   ];
   if (ids.length > MAX_CARD_IDS) {
     return yield* Effect.fail(
@@ -574,15 +566,13 @@ const cardsById = Effect.fn("v1.listCardsById")(function* (
 
 /** Whether the same search with `q` instead finds a card with all its words. */
 const findsWords = Effect.fnUntraced(
-  function* (ctx: ReadContext, call: V1Call, q: string) {
-    const query = new URLSearchParams(call.query);
-    query.set("q", q);
-    query.set("mode", "keyword");
-    query.delete("sort");
+  function* (ctx: ReadContext, call: V1Call<"listCards">, q: string) {
+    const { sort: _sort, ...rest } = call.query;
+    const query: CardsQuery = { ...rest, mode: "keyword", q };
     const resolved = yield* resolveFolder(
       ctx,
       { ...call, query },
-      yield* parseCardsQueryOptions(query)
+      yield* cardsQueryOptions(query)
     );
     if (!resolved || resolved.options.matchesNothing) {
       return false;
@@ -595,9 +585,9 @@ const findsWords = Effect.fnUntraced(
 
 const searchedCards = Effect.fnUntraced(function* (
   ctx: ReadContext,
-  call: V1Call
+  call: V1Call<"listCards">
 ) {
-  const include = parseIncludeSet(call.query.get("include"));
+  const include = parseIncludeSet(call.query.include);
   if (include === null) {
     return yield* Effect.fail(
       invalidInput(
@@ -605,10 +595,10 @@ const searchedCards = Effect.fnUntraced(function* (
       )
     );
   }
-  if (call.query.has("id")) {
+  if (call.query.id) {
     return yield* cardsById(ctx, call, include);
   }
-  const parsed = yield* parseCardsQueryOptions(call.query);
+  const parsed = yield* cardsQueryOptions(call.query);
   const resolved = yield* resolveFolder(ctx, call, parsed);
   if (!resolved) {
     return emptyList();
@@ -690,7 +680,7 @@ const searchedCards = Effect.fnUntraced(function* (
     options.searchQuery ?? "",
     ...(options.qualifiers?.phrases ?? []),
   ]);
-  const typed = call.query.get("q") ?? "";
+  const typed = call.query.q ?? "";
   const didYouMean =
     page.wordsMatched === false && !options.cursor
       ? yield* suggestSpelling(ctx, typed, (suggestion) =>
@@ -719,14 +709,14 @@ const searchedCards = Effect.fnUntraced(function* (
 
 const listCards = Effect.fn("v1.listCards")(function* (
   ctx: ReadContext,
-  call: V1Call
+  call: V1Call<"listCards">
 ) {
-  if (call.query.has("id")) {
+  if (call.query.id) {
     return yield* searchedCards(ctx, call);
   }
   const { date, query, restore } = yield* readSearchDates(call.query, ctx.now);
   const answer = yield* searchedCards(ctx, { ...call, query });
-  const parsed = parseSearchQuery(query.get("q") ?? "");
+  const parsed = parseSearchQuery(query.q ?? "");
   if (!parsed.canonical && Option.isNone(date)) {
     return answer;
   }
@@ -749,25 +739,10 @@ const isChangesPosition = (value: unknown): value is ChangesPosition =>
 
 const listCardChanges = Effect.fn("v1.listCardChanges")(function* (
   ctx: ReadContext,
-  call: V1Call
+  call: V1Call<"listCardChanges">
 ) {
-  if (!call.query.has("since")) {
-    return yield* Effect.fail(
-      invalidInput("Query parameter `since` is required")
-    );
-  }
-  const since = parseTimestampQuery(call.query.get("since"));
-  if (!(typeof since === "number" && Number.isFinite(since))) {
-    return yield* Effect.fail(
-      invalidInput(
-        "Query parameter `since` must be a Unix time in milliseconds"
-      )
-    );
-  }
-  const limit = yield* parseLimit(call.query.get("limit"));
-  const decoded = yield* decodeChangesCursor(
-    parseOptionalString(call.query.get("cursor"))
-  );
+  const { cursor, limit = PUBLIC_API_DEFAULT_LIMIT, since } = call.query;
+  const decoded = yield* decodeChangesCursor(parseOptionalString(cursor));
   const active: CardDoc[] = [];
   const deletedIds: string[] = [];
   let tombstoneAfter: TombstoneCursor | undefined;
@@ -875,9 +850,9 @@ const changesAfter = ([updatedAt, creationTime, id]: ChangesPosition) =>
 
 const findDuplicateCard = Effect.fnUntraced(function* (
   ctx: ReadContext,
-  call: V1Call
+  call: V1Call<"findDuplicateCard">
 ) {
-  const url = call.query.get("url")?.trim();
+  const url = call.query.url.trim();
   if (!url || url.length > 8192 || !isSafeExternalUrl(url)) {
     return yield* Effect.fail(invalidInput("Provide an HTTP or HTTPS URL"));
   }
@@ -909,41 +884,20 @@ export const cardAnswer = Effect.fnUntraced(function* (
 
 const getCard = Effect.fn("v1.getCard")(function* (
   ctx: ReadContext,
-  call: V1Call
+  call: V1Call<"getCard">
 ) {
-  const includeTrashed = call.query.get("includeTrashed");
-  if (includeTrashed !== null && !["true", "false"].includes(includeTrashed)) {
-    return yield* Effect.fail(
-      invalidInput("Query parameter `includeTrashed` must be `true` or `false`")
-    );
-  }
   const card = yield* loadCard(ctx, call, {
-    includeTrashed: includeTrashed === "true",
+    includeTrashed: call.query.includeTrashed,
   });
   return v1Json(200, yield* cardAnswer(ctx, card, call.url));
 });
 
 const getCardContent = Effect.fn("v1.getCardContent")(function* (
   ctx: ReadContext,
-  call: V1Call
+  call: V1Call<"getCardContent">
 ) {
-  const kind = call.query.get("kind");
-  if (kind !== null && !(CARD_TEXT_KINDS as readonly string[]).includes(kind)) {
-    return yield* Effect.fail(
-      invalidInput(
-        `Query parameter \`kind\` must be one of: ${CARD_CONTENT_KINDS.join(", ")}`
-      )
-    );
-  }
   const card = yield* loadCard(ctx, call);
-  return v1Json(
-    200,
-    yield* cardContent(
-      ctx,
-      card,
-      (kind ?? undefined) as CardTextKind | undefined
-    )
-  );
+  return v1Json(200, yield* cardContent(ctx, card, call.query.kind));
 });
 
 export const CARD_V1_READS: V1Reads = {

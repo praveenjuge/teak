@@ -154,7 +154,9 @@ export function normalizeVisualStyle(value: string): VisualStyle | null {
   return VISUAL_STYLE_ALIAS_MAP[aliasKey] ?? null;
 }
 
-export function normalizeVisualStyleFilters(values?: string[]): VisualStyle[] {
+export function normalizeVisualStyleFilters(
+  values?: readonly string[]
+): VisualStyle[] {
   if (!values?.length) {
     return [];
   }
@@ -257,7 +259,9 @@ export function normalizeColorHueBucket(value: string): ColorHueBucket | null {
   return COLOR_HUE_ALIAS_MAP[normalized] ?? null;
 }
 
-export function normalizeHueFilters(values?: string[]): ColorHueBucket[] {
+export function normalizeHueFilters(
+  values?: readonly string[]
+): ColorHueBucket[] {
   if (!values?.length) {
     return [];
   }

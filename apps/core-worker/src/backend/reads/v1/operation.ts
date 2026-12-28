@@ -1,5 +1,6 @@
 import type { PublicApiOperationId } from "@teak/api/contract";
 import { v1Security } from "@teak/api/httpApi";
+import { decodeV1Request } from "@teak/api/requestCheck";
 import { Clock, Effect } from "effect";
 import {
   runThrowingCause,
@@ -65,7 +66,7 @@ const runsAsWrite = (call: V1OperationCall): boolean =>
  * An answer the Worker gives without the vault. It counts towards the
  * caller's request limit like any other, and gives way to it.
  */
-export const chargedAnswer = (
+const chargedAnswer = (
   caller: V1Caller,
   answer: Response
 ): Effect.Effect<Response, ApiRequestLimited | VaultCallFailed, Vaults> =>
@@ -76,6 +77,8 @@ export const chargedAnswer = (
 /**
  * Runs one `/v1` operation for a caller already authorized, in its vault:
  * the `/v1` routes' and the MCP server's tool calls' (src/mcp) way in. The
+ * contract decodes the request here, once: a request it refuses never
+ * reaches the vault, and one it takes arrives there as checked values. The
  * same call charges a key's or Connect client's request limit, and does
  * nothing once that is spent. A Teak app's own calls are limited as the app
  * API's are, by the vault's write limits.
@@ -100,6 +103,15 @@ export const v1Operation = (
       })
     );
   }
+  const decoded = decodeV1Request(call.operationId, {
+    body: call.body,
+    params: call.params,
+    query: new URL(call.url).searchParams,
+  });
+  if ("refusal" in decoded) {
+    return chargedAnswer(caller, v1Answer(400, decoded.refusal));
+  }
+  const { input } = decoded;
   const { teakUserId } = caller;
   const charge = caller.session ? {} : { chargeTo: requestBucket(caller) };
   return Vaults.use((vaults) =>
@@ -112,6 +124,7 @@ export const v1Operation = (
               body: call.body,
               cardSource: caller.cardSource,
               idempotencyKey: call.idempotencyKey,
+              input,
               operationId: call.operationId,
               params: call.params,
               session: caller.session,
@@ -124,6 +137,7 @@ export const v1Operation = (
             {
               ...charge,
               kind: "v1",
+              input,
               operationId: call.operationId,
               params: call.params,
               session: caller.session,
