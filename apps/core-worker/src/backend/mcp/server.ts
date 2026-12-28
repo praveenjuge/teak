@@ -42,7 +42,11 @@ import type { Bindings, TeakConfig } from "../../services";
 import { readText, settings } from "../../services/config";
 import { sha256Hex } from "../../services/crypto";
 import { edgeHandoffFor, handedOffCaller } from "../auth/edgeHandoff";
-import { apiRequestLimit, invalidAuthLimit } from "../auth/rateLimits";
+import {
+  type ApiRequestLimited,
+  chargeRequest,
+  invalidAuthLimit,
+} from "../auth/rateLimits";
 import { authorizedCaller, type V1Caller } from "../auth/v1Caller";
 import type { Env } from "../env";
 import { v1Operation } from "../reads/v1/operation";
@@ -65,9 +69,9 @@ import { serveMcpMessages } from "./transport";
 // checked it already. Each tool call runs the public API operation its
 // catalog entry names (`@teak/api/mcp/tools`) through `v1Operation`, the
 // `/v1` routes' own reads and writes, so its answer is the API's. The
-// caller's own, exact limit is charged once for a lone message, before it
-// runs, which a burst meets as a 429 like the edge's; in a batch, each tool
-// call is charged and refused on its own.
+// vault call that runs an operation charges the caller's own, exact limit and
+// refuses it once that is spent. A lone message over the limit is a 429 like
+// the edge's; in a batch, each tool call is charged and refused on its own.
 // Each call is timed for `mcp_tool_called` (src/requestTiming.ts).
 
 /** Operations answered on their own routes, never as a tool. */
@@ -79,7 +83,8 @@ const STANDALONE_OPERATIONS = new Set<PublicApiOperationId>([
 
 interface McpCall {
   caller: V1Caller;
-  charged: boolean;
+  /** The lone message's charge, once its operation made it. */
+  charge: { limited?: ApiRequestLimited; made: boolean };
   ctx: object;
   env: Env;
   origin: string;
@@ -129,7 +134,7 @@ const readCardView = Effect.fn("mcp.readCardView")(function* (env: Env) {
 });
 
 const executeOperation = (
-  { caller, charged, ctx, origin }: McpCall,
+  { caller, charge, ctx, origin }: McpCall,
   call: PublicApiOperationCall
 ) =>
   Effect.gen(function* () {
@@ -147,12 +152,7 @@ const executeOperation = (
         url.searchParams.set(key, String(value));
       }
     }
-    const limited = charged
-      ? null
-      : yield* apiRequestLimit(caller).pipe(Effect.orDie);
-    if (limited) {
-      return apiJson(limited.status, limited.body, limited.headers);
-    }
+    charge.made = true;
     const response = yield* v1Operation(caller, {
       body:
         v1ReadsBody(call.operationId) && call.body !== undefined
@@ -163,7 +163,15 @@ const executeOperation = (
       operationId: call.operationId,
       params: { ...(call.params ?? {}) },
       url: url.href,
-    });
+    }).pipe(
+      Effect.catchTag("ApiRequestLimited", (limited) =>
+        Effect.map(Clock.currentTimeMillis, (now) => {
+          charge.limited = limited;
+          const { body, headers, status } = limited.refusal(now);
+          return apiJson(status, body, headers);
+        })
+      )
+    );
     noteVaultStart(ctx, response);
     return response;
   });
@@ -410,6 +418,12 @@ const registrations = (call: McpCall) =>
     })
   );
 
+const isToolCall = (message: unknown): boolean =>
+  typeof message === "object" &&
+  message !== null &&
+  "method" in message &&
+  message.method === "tools/call";
+
 const readMessages = (request: Request) =>
   Effect.promise(() => request.text()).pipe(
     Effect.map((text) =>
@@ -418,6 +432,55 @@ const readMessages = (request: Request) =>
       )
     )
   );
+
+/** Runs the request's messages, charging a lone one to its caller. */
+const chargedMessages = (
+  env: Env,
+  request: Request,
+  ctx: object,
+  caller: V1Caller,
+  { body, lone, text }: { body: unknown; lone: boolean; text: string }
+) =>
+  Effect.gen(function* () {
+    const charge: McpCall["charge"] = { made: false };
+    // Only a tool call reaches the vault, which charges it there; anything
+    // else is charged before it runs.
+    if (lone && !isToolCall(Array.isArray(body) ? body[0] : body)) {
+      yield* chargeRequest(caller);
+      charge.made = true;
+    }
+    const call: McpCall = {
+      caller,
+      charge,
+      ctx,
+      env,
+      origin: new URL(request.url).origin,
+      services: yield* Effect.context<Bindings | TeakConfig>(),
+    };
+    // Bearer tokens, not cookies, so any page may call it, as any client
+    // may: no host or origin check, and every answer carries the MCP CORS
+    // headers.
+    const answer = yield* serveMcpMessages(request, text, body, {
+      maxBodyBytes: API_PROXY_MAX_BODY_BYTES,
+      registrations: registrations(call),
+      server: {
+        ...MCP_SERVER_INFO,
+        icons: MCP_SERVER_INFO.icons,
+        instructions: MCP_SERVER_INSTRUCTIONS,
+      },
+    });
+    if (lone) {
+      if (charge.limited) {
+        return yield* charge.limited;
+      }
+      if (!charge.made) {
+        // The tool call was answered without its operation: bad arguments,
+        // say, or a question for the person first.
+        yield* chargeRequest(caller);
+      }
+    }
+    return answer;
+  });
 
 export const mcpRequest = (env: Env, request: Request, ctx: object) =>
   Effect.gen(function* () {
@@ -481,40 +544,22 @@ export const mcpRequest = (env: Env, request: Request, ctx: object) =>
         })
       );
     }
-    const batch = messages > 1;
-    if (!batch) {
-      const limited = yield* apiRequestLimit(caller).pipe(Effect.orDie);
-      if (limited) {
-        return withMcpCors(
+    return yield* chargedMessages(env, request, ctx, caller, {
+      body,
+      lone: messages <= 1,
+      text,
+    }).pipe(
+      Effect.catchTag("ApiRequestLimited", (limited) =>
+        Effect.map(Clock.currentTimeMillis, (now) =>
           jsonRpcRateLimited(
             body,
-            limited.headers,
-            limited.retryAt ?? (yield* Clock.currentTimeMillis)
+            limited.refusal(now).headers,
+            limited.retryAt ?? now
           )
-        );
-      }
-    }
-    const call: McpCall = {
-      caller,
-      charged: !batch,
-      ctx,
-      env,
-      origin: new URL(request.url).origin,
-      services: yield* Effect.context<Bindings | TeakConfig>(),
-    };
-    // Bearer tokens, not cookies, so any page may call it, as any client
-    // may: no host or origin check, and every answer carries the MCP CORS
-    // headers.
-    return withMcpCors(
-      yield* serveMcpMessages(request, text, body, {
-        maxBodyBytes: API_PROXY_MAX_BODY_BYTES,
-        registrations: registrations(call),
-        server: {
-          ...MCP_SERVER_INFO,
-          icons: MCP_SERVER_INFO.icons,
-          instructions: MCP_SERVER_INSTRUCTIONS,
-        },
-      })
+        )
+      ),
+      Effect.orDie,
+      Effect.map(withMcpCors)
     );
   });
 

@@ -40,12 +40,14 @@ import { bootstrap } from "../../auth/bootstrap";
 import { edgeHandoffFor, handedOffCaller } from "../../auth/edgeHandoff";
 import type { KeySet } from "../../auth/jwksCache";
 import { oauthDisconnect } from "../../auth/oauthDisconnect";
-import { apiRequestLimit, invalidAuthLimit } from "../../auth/rateLimits";
+import { invalidAuthLimit } from "../../auth/rateLimits";
 import { authorizedCaller, type V1Caller } from "../../auth/v1Caller";
 import { bearerToken, checkSessionToken } from "../../auth/workosSession";
 import type { Env } from "../../env";
 import { notServedBody } from "../serve";
 import {
+  chargedAnswer,
+  limitedAnswer,
   servesV1Operation,
   type V1OperationCall,
   v1Answer,
@@ -89,8 +91,9 @@ const NO_CALLER = new Set<PublicApiOperationId>([
 ]);
 
 /**
- * The credential, checked as the edge or `authorizedCaller` checks it, and the
- * request limit for keys and Connect clients: the caller, or the refusal.
+ * The credential, checked as the edge or `authorizedCaller` checks it: the
+ * caller, or the refusal. The call that runs the operation charges the
+ * caller's request limit (./operation.ts).
  */
 const authorize = (state: V1RequestState) =>
   Effect.gen(function* () {
@@ -111,15 +114,6 @@ const authorize = (state: V1RequestState) =>
           : null;
       const refusal = limited ?? caller;
       return v1Answer(refusal.status, refusal.body, refusal.headers);
-    }
-    // A Teak app's own calls are limited as the app API's are, by the
-    // vault's write limits; the per-credential request limit is for keys
-    // and Connect clients.
-    if (!caller.session) {
-      const limited = yield* apiRequestLimit(caller).pipe(Effect.orDie);
-      if (limited) {
-        return v1Answer(limited.status, limited.body, limited.headers);
-      }
     }
     state.caller = caller;
     return caller;
@@ -332,13 +326,13 @@ const serveOperation = (state: V1RequestState) =>
       checkV1Query(operationId, new URL(request.url)) ??
       (call.method === "GET" ? null : checkV1Body(operationId, call.body));
     if (refusal && CONTRACT_DECODES.has(operationId)) {
-      return v1Answer(400, refusal);
+      return yield* chargedAnswer(caller, v1Answer(400, refusal));
     }
     const response = yield* v1Operation(caller, call);
     yield* noteDrift(operationId, refusal, response);
     yield* noteAnswerDrift(operationId, response);
     return response;
-  });
+  }).pipe(Effect.catchTag("ApiRequestLimited", limitedAnswer));
 
 const handler = () =>
   Effect.gen(function* () {

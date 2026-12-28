@@ -37,7 +37,7 @@ export interface CoreEnv
       "CORE" | "FILES_BASE" | "FILES_SIGNING_SECRET" | "R2_KEY_PREFIX"
     >,
     Partial<DeletionGateEnv>,
-    CoreBackgroundEnv {}
+    Omit<CoreBackgroundEnv, "CORE"> {}
 
 /** A file's key is outside this deployment's part of the bucket. */
 export class StorageKeyError extends Data.TaggedError("StorageKeyError")<{

@@ -36,6 +36,11 @@ export type DispatchKindSpec = {
         ctx: WriteContext,
         row: DispatchRow
       ) => Effect.Effect<{ skip: string } | { terminate: string[] }, ReadError>;
+      /** The run is short enough to try at once, without a Workflow. */
+      quick?: (
+        ctx: WriteContext,
+        row: DispatchRow
+      ) => Effect.Effect<boolean, ReadError>;
       staleAfterMs: number;
       workflow: WorkflowName;
     }
@@ -95,6 +100,10 @@ export const DISPATCH_RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
 export const MAX_DISPATCH_ATTEMPTS = 20;
 const FLUSH_ROUNDS = 10;
 const CALL_LEASE_MS = 10 * 60 * 1000;
+/** A quick run is over well within this; one still open was lost. */
+const QUICK_STALE_MS = 90_000;
+/** Quick runs one flush starts; the rest of a big batch goes to Workflows. */
+const MAX_QUICK_RUNS = 10;
 const RECONCILE_EVERY_MS = 60 * 60 * 1000;
 
 const retryDelayMs = (attempts: number) =>
@@ -137,6 +146,12 @@ export const runTask = Effect.fnUntraced(function* (
   }
 });
 
+const paramsOf = (row: DispatchRow) =>
+  (row.params as Record<string, unknown> | undefined) ?? {};
+
+const staleAfterMs = (row: DispatchRow, spec: { staleAfterMs: number }) =>
+  paramsOf(row).quick === true ? QUICK_STALE_MS : spec.staleAfterMs;
+
 type Claimed =
   | { id: string; item: DispatchItem; kind: "item" }
   | { id: string; kind: "call"; row: DispatchRow };
@@ -144,7 +159,8 @@ type Claimed =
 const claimRow = Effect.fnUntraced(function* (
   ctx: WriteContext,
   row: DispatchRow,
-  captureEvents: boolean
+  captureEvents: boolean,
+  quickAllowed: boolean
 ): Effect.fn.Return<Claimed | null, ReadError> {
   const spec = dispatchSpecFor(row.kind);
   if (!spec) {
@@ -200,9 +216,21 @@ const claimRow = Effect.fnUntraced(function* (
     });
     return null;
   }
+  // Only a run's first try is quick, and only with no earlier run to stop:
+  // whatever it can't finish goes back in the outbox and gets a Workflow.
+  const { quick: _wasQuick, ...params } = paramsOf(row);
+  const quick =
+    quickAllowed &&
+    (row.attempts ?? 0) === 0 &&
+    prepared.terminate.length === 0 &&
+    spec.quick !== undefined &&
+    (yield* spec.quick(ctx, row));
   yield* patchRow(ctx, row._id, {
     attempts: (row.attempts ?? 0) + 1,
     lastReconciledAt: undefined,
+    params: (quick
+      ? { ...params, quick: true }
+      : params) as DispatchRow["params"],
     ...(row.reset ? { reset: undefined } : {}),
     sentAt: ctx.now,
     state: "sent",
@@ -211,7 +239,8 @@ const claimRow = Effect.fnUntraced(function* (
     id: row._id,
     item: {
       id: row.instanceId as string,
-      params: (row.params as Record<string, unknown> | undefined) ?? {},
+      params,
+      ...(quick ? { quick: true as const } : {}),
       ...(prepared.terminate.length > 0
         ? { terminate: prepared.terminate }
         : {}),
@@ -231,16 +260,28 @@ const claim = Effect.fnUntraced(function* (
     ctx.docs.sql`state = ${"pending"} AND not_before <= ${ctx.now}`,
     MAX_DISPATCH_ITEMS
   );
-  return yield* Effect.map(
-    Effect.forEach(
-      rows,
-      Effect.fnUntraced(function* (row) {
-        const claimed = yield* claimRow(ctx, row, captureEvents);
-        return claimed ? [claimed] : [];
-      })
-    ),
-    (found) => found.flat()
-  );
+  const found: Claimed[] = [];
+  let quickRuns = 0;
+  for (const row of rows) {
+    const claimed = yield* claimRow(
+      ctx,
+      row,
+      captureEvents,
+      quickRuns < MAX_QUICK_RUNS
+    );
+    if (!claimed) {
+      continue;
+    }
+    if (
+      claimed.kind === "item" &&
+      claimed.item.type === "workflow" &&
+      claimed.item.quick
+    ) {
+      quickRuns += 1;
+    }
+    found.push(claimed);
+  }
+  return found;
 });
 
 const handleRunFailure = Effect.fnUntraced(function* (
@@ -490,7 +531,8 @@ const staleRuns = Effect.fnUntraced(function* (
   )).filter((row) => {
     const spec = workflowSpec(row);
     return (
-      spec !== null && (row.sentAt ?? ctx.now) < ctx.now - spec.staleAfterMs
+      spec !== null &&
+      (row.sentAt ?? ctx.now) < ctx.now - staleAfterMs(row, spec)
     );
   });
 });
@@ -567,7 +609,7 @@ export const nextDispatchAt = Effect.fnUntraced(function* (
     }
     return [
       Math.max(
-        (row.sentAt ?? 0) + spec.staleAfterMs,
+        (row.sentAt ?? 0) + staleAfterMs(row, spec),
         (row.lastReconciledAt ?? 0) + RECONCILE_EVERY_MS
       ),
     ];

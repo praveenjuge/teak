@@ -9,7 +9,7 @@ const coreOps = (env: object) =>
 describe("CoreOps", () => {
   test("has one method per op on its prototype, where RPC looks", () => {
     const methods = Object.getOwnPropertyNames(CoreOps.prototype).filter(
-      (name) => name !== "constructor"
+      (name) => name !== "constructor" && name !== "runCard"
     );
     expect(methods.sort()).toEqual([
       "abortMultipart",

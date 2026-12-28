@@ -4,9 +4,8 @@ import { createApp } from "../app";
 import type { Env } from "../env";
 import { insertKey } from "../global/apiKeys";
 import * as globalSchema from "../global/schema";
-import type { ReadCall } from "../reads/serve";
-import { serveRead } from "../reads/serve";
 import { authKit, CLIENT_ID } from "../test/authKit";
+import { fakeVault } from "../test/fakeVault";
 import { selectRows, testGlobal, updateRows } from "../test/storage";
 import {
   type Scenario,
@@ -17,7 +16,6 @@ import {
 import { documents } from "../test/writeCalls";
 import * as vault from "../vault/schema";
 import { eq } from "../vault/sqlExpr";
-import { serveWrite, type WriteCall } from "./serve";
 
 let world: Scenario;
 const vaults: string[] = [];
@@ -39,14 +37,7 @@ const env = (extra: Partial<Env> = {}) =>
     USER_VAULT: {
       getByName: (name: string) => {
         vaults.push(name);
-        return {
-          serveRead: (call: ReadCall) =>
-            serveRead(world.stores, world.env, call),
-          serveWrite: (call: WriteCall) =>
-            serveWrite(world.writeStores, world.env, call),
-          // The caller's own `/v1` limit, never spent in these tests.
-          chargeApiRequest: () => Promise.resolve({ ok: true }),
-        };
+        return fakeVault(world);
       },
     },
     ...extra,

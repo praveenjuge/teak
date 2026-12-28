@@ -120,7 +120,6 @@ export const isNonRetryable = (failure: unknown): boolean => {
 };
 
 export interface EffectSteps {
-  readonly once?: true;
   /**
    * One durable step named `name` (durable history: never renamed). Its
    * value, or a `StepCallFailed` carrying what Workflows threw after the
@@ -157,13 +156,14 @@ export const effectSteps = (step: Steps): EffectSteps => ({
     ),
 });
 
+/** Runs each step once, in place: a failed one fails the run (`runQuickCard`). */
 export const onceEffectSteps: EffectSteps = {
-  once: true,
   run: (name, _config, body) =>
     body({ attempt: 1 }).pipe(
       Effect.catchCause((cause) =>
         Effect.fail(new StepCallFailed({ cause: stepThrown(cause) }))
       ),
+      Effect.annotateLogs({ "workflow.step": name }),
       Effect.withSpan(`step ${name}`)
     ),
 };

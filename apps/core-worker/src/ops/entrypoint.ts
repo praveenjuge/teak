@@ -5,6 +5,10 @@ import { type FilesOpParams, type FilesOpResult, runOp } from "../ops";
 import type { FilesAiUsageAttribution } from "../protocol";
 import { readText, settings } from "../services/config";
 import { takeIsolateStart } from "../startup/isolate";
+import { runQuickCard } from "../workflows/cardProcessing/quick";
+import type { QuickCardRun } from "../workflows/dispatch";
+import type { BackgroundEnv } from "../workflows/runtime";
+import { runInWorkflow } from "../workflows/step";
 import { RPC_OPS } from "./rpcOps";
 
 type RpcOp = keyof typeof RPC_OPS;
@@ -22,7 +26,7 @@ export type CoreOpMethods = {
   [Op in RpcOp as CamelCase<Op>]: (
     params: FilesOpParams<Op> & FilesAiUsageAttribution
   ) => Promise<FilesOpResult<Op>>;
-};
+} & Pick<CoreOps, "runCard">;
 
 /** "embed-upsert" to "embedUpsert". */
 export const coreOpMethod = (op: string): string =>
@@ -34,7 +38,7 @@ export const coreOpMethod = (op: string): string =>
  * vault Durable Object's thread. Never on the internet. A failure throws
  * `FilesOpError`, whose code, retryable flag and AI facts cross RPC.
  *
- * Its methods are made from `RPC_OPS`, on the prototype because RPC only
+ * Its op methods are made from `RPC_OPS`, on the prototype because RPC only
  * reaches methods there.
  */
 export class CoreOps extends WorkerEntrypoint<Env> {
@@ -46,6 +50,13 @@ export class CoreOps extends WorkerEntrypoint<Env> {
         },
       });
     }
+  }
+
+  /** Answers at once; the run goes on in this invocation. */
+  runCard(run: QuickCardRun): void {
+    takeIsolateStart();
+    const env = gatedEnv(this.env) as unknown as BackgroundEnv;
+    this.ctx.waitUntil(runInWorkflow(env, runQuickCard(env, run)));
   }
 
   #run<Op extends RpcOp>(

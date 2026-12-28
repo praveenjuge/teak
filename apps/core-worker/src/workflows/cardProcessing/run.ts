@@ -126,19 +126,24 @@ export type CardProcessingResult =
   | { mode: "article_only"; article: string }
   | { mode: "skipped"; reason: "card_missing" | "superseded" };
 
+export const cardJob = (
+  { env, params }: Pick<WorkflowRun<CardProcessingParams>, "env" | "params">,
+  overrides: Partial<CardProcessingDeps> = {}
+): CardJob => ({
+  cardId: params.cardId as Id<"cards">,
+  deps: createCardProcessingDeps(env, workflowOrigin(params), overrides),
+  env,
+  origin: workflowOrigin(params),
+  ...(params.refresh === true ? { refresh: true } : {}),
+  rev: params.rev,
+});
+
 export const runCardProcessing = (
   run: WorkflowRun<CardProcessingParams>,
   overrides: Partial<CardProcessingDeps> = {}
 ): Effect.Effect<CardProcessingResult, unknown, WorkflowServices> => {
-  const { env, params, step } = run;
-  const job: CardJob = {
-    cardId: params.cardId as Id<"cards">,
-    deps: createCardProcessingDeps(env, workflowOrigin(params), overrides),
-    env,
-    origin: workflowOrigin(params),
-    ...(params.refresh === true ? { refresh: true } : {}),
-    rev: params.rev,
-  };
+  const { params, step } = run;
+  const job = cardJob(run, overrides);
   const processed = runReported(
     run,
     processCard(job, effectSteps(step), {
@@ -175,14 +180,18 @@ const reported =
       body
     );
 
-const processCard = Effect.fn("cardProcessing.run")(function* (
+export const processCard = Effect.fn("cardProcessing.run")(function* (
   job: CardJob,
   steps: EffectSteps,
   {
     archiveOnly,
     articleOnly,
     metadataOnly,
-  }: { archiveOnly: boolean; articleOnly: boolean; metadataOnly: boolean }
+  }: {
+    archiveOnly?: boolean;
+    articleOnly?: boolean;
+    metadataOnly?: boolean;
+  }
 ) {
   const report = reported(job);
   const skipped = (

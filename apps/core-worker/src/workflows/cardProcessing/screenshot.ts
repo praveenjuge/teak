@@ -225,11 +225,7 @@ const capture = Effect.fn(function* (
 });
 
 export const captureScreenshotStep = Effect.fn("cardProcessing.screenshot")(
-  function* (
-    job: CardJob,
-    attempt: number,
-    options: { lastAttempt?: boolean } = {}
-  ) {
+  function* (job: CardJob, attempt: number) {
     const reads = yield* markAndRead(job);
     const captured = yield* Effect.result(capture(job, attempt, reads));
     if (Result.isFailure(captured)) {
@@ -244,10 +240,7 @@ export const captureScreenshotStep = Effect.fn("cardProcessing.screenshot")(
         }
         return yield* Effect.fail(error);
       }
-      if (
-        !options.lastAttempt &&
-        attempt <= SCREENSHOT_RETRY_POLICY[retry.type].maxRetries
-      ) {
+      if (attempt <= SCREENSHOT_RETRY_POLICY[retry.type].maxRetries) {
         return yield* Effect.fail(error);
       }
       yield* Effect.logWarning("[screenshot] Failed", {

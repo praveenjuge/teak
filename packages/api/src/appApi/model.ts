@@ -1200,6 +1200,7 @@ const workflowDispatches = Schema.Struct({
         archiveOnly: Schema.optional(Schema.Literal(true)),
         articleOnly: Schema.optional(Schema.Literal(true)),
         metadataOnly: Schema.optional(Schema.Literal(true)),
+        quick: Schema.optional(Schema.Literal(true)),
         refresh: Schema.optional(Schema.Literal(true)),
         cardId: IdOf("cards"),
         rev: Schema.Number,
