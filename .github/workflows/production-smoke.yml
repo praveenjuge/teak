@@ -1,0 +1,59 @@
+name: Production smoke
+
+# After each deploy: signs in to the live app with a test account, saves a
+# note, finds it, ticks its task and deletes it (e2e/src/production). The log
+# is public, so nothing is uploaded and the run keeps no trace or video.
+
+on:
+  # Cloudflare's builds report as check runs on the commit they deployed.
+  check_run:
+    types: [completed]
+  workflow_dispatch:
+
+concurrency:
+  group: production-smoke
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    name: Sign in, save, search, tick, delete
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.check_run.app.slug == 'cloudflare-workers-and-pages' &&
+      github.event.check_run.conclusion == 'success' &&
+      github.event.check_run.check_suite.head_branch == 'main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      TEAK_SMOKE_EMAIL: ${{ secrets.TEAK_SMOKE_EMAIL }}
+      TEAK_SMOKE_PASSWORD: ${{ secrets.TEAK_SMOKE_PASSWORD }}
+    steps:
+      - name: Look for the test account
+        id: account
+        run: |
+          if [ -n "$TEAK_SMOKE_EMAIL" ] && [ -n "$TEAK_SMOKE_PASSWORD" ]; then
+            echo "set=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Set the TEAK_SMOKE_EMAIL and TEAK_SMOKE_PASSWORD secrets to check production here."
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.account.outputs.set == 'true'
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-bun
+        if: steps.account.outputs.set == 'true'
+        with:
+          node: "true"
+          install: "true"
+          filter: "@teak/e2e"
+      - name: Check production
+        if: steps.account.outputs.set == 'true'
+        working-directory: e2e
+        env:
+          E2E_TELEMETRY_DISABLED: "1"
+        run: |
+          bunx playwright-core install --no-progress chromium-headless-shell
+          bunx e2e run --config e2e.production.config.ts

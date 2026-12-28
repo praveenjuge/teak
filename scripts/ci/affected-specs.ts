@@ -88,7 +88,7 @@ const leaf: Reach = () => false;
 
 /** The first rule that matches a path decides. */
 const RULES: readonly (readonly [RegExp, Reach])[] = [
-  [/^e2e\/src\/(docs)\//, "nothing"],
+  [/^e2e\/(src\/(docs|production)\/|e2e\.(docs|production)\.)/, "nothing"],
   [/^e2e\/src\/(auth-runtime|extension|extension-live)\//, leaf],
   [/^e2e\//, "all"],
   [/\.mdx?$|^\.agents\/|^apps\/(android|apple)\//, "nothing"],
