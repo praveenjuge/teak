@@ -6,7 +6,6 @@ import {
   pageTitle,
   Scrolled,
 } from "@/components/app-shell/effectPageHeader";
-import { EmptyTrashButton } from "@/components/cards/TrashControls";
 import { FolderTitle, TitleFolder } from "@/components/folders/FolderTitle";
 import { NewButton } from "@/components/forms/NewButton";
 import { SearchActions } from "@/components/search/SearchActions";
@@ -103,20 +102,19 @@ export const LibraryHeader = Html.component({
             Reshuffle: () => Message.Reshuffled(),
           },
         }),
-        h.div
-          .key("own")
-          .class(aside)
-          .children(
-            trash
-              ? EmptyTrashButton(h, { key: "trash", props: {} })
-              : NewButton(h, {
-                  key: "new",
-                  props: {},
-                  onEmit: {
-                    Picked: ({ value }) => Message.PickedNew({ value }),
-                  },
-                })
-          ),
+        !trash &&
+          h.div
+            .key("own")
+            .class(aside)
+            .children(
+              NewButton(h, {
+                key: "new",
+                props: {},
+                onEmit: {
+                  Picked: ({ value }) => Message.PickedNew({ value }),
+                },
+              })
+            ),
       ],
       leading: h.div.class(aside).children(
         SidebarToggleButton(h, {

@@ -110,3 +110,43 @@ test("cards selected in Trash are deleted forever after a confirmation", ({
       }
     })
   ));
+
+test("Empty Trash sits to the right of how long Trash keeps cards", ({
+  browser,
+  screen,
+  library,
+}) =>
+  runSpec(
+    Effect.gen(function* () {
+      yield* library.create("Kept out of Trash");
+      yield* gotoApp(browser, "/trash");
+      const main = screen.getByRole("main");
+      const note = main.getByText(
+        "Cards in Trash are deleted forever after 30 days."
+      );
+      const button = main.getByRole("button", "Empty Trash");
+      for (const viewport of [
+        { width: 1440, height: 900 },
+        { width: 390, height: 844 },
+      ]) {
+        yield* Effect.promise(() => browser.setViewport(viewport));
+        yield* Effect.promise(() =>
+          expect
+            .poll(async () => {
+              const [text, action] = await Promise.all([
+                note.boundingBox(),
+                button.boundingBox(),
+              ]);
+              return (
+                text !== null &&
+                action !== null &&
+                action.x >= text.x + text.width &&
+                action.y < text.y + text.height &&
+                text.y < action.y + action.height
+              );
+            })
+            .toBe(true)
+        );
+      }
+    })
+  ));

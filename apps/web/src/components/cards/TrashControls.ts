@@ -6,7 +6,7 @@ import * as Component from "effect/ui/Component";
 import * as Html from "effect/ui/html/Html";
 import * as Subscription from "effect/ui/Subscription";
 import * as UiSchema from "effect/ui/UiSchema";
-import { Trash } from "vadivam";
+import { Info, Trash } from "vadivam";
 import { buttonVariants } from "@/components/ui/buttonVariants";
 import { Icon } from "@/components/ui/Icon";
 import { toast } from "@/components/ui/toast";
@@ -72,7 +72,7 @@ class SayEmpty extends Command.Service<SayEmpty>()("cards/SayTrashEmpty", {
 }
 
 /** Deletes everything in Trash, once asked and answered. */
-export const EmptyTrashButton = Html.component({
+const EmptyTrashButton = Html.component({
   name: "EmptyTrashButton",
   model: Schema.Struct({ asking: Schema.Boolean, used: Schema.Boolean }),
   message: Message,
@@ -110,17 +110,14 @@ export const EmptyTrashButton = Html.component({
       const count = trash?.count ?? 0;
       return h.div.class("no-box").children(
         h.button
-          .attrs({ "data-slot": "button", title: t("button"), type: "button" })
+          .attrs({ "data-slot": "button", type: "button" })
           .class(
-            buttonVariants({ size: "sm", variant: "ghost" }),
-            "muted no-shrink"
+            buttonVariants({ size: "sm", variant: "outline" }),
+            "no-shrink"
           )
           .disabled(count === 0)
           .on("click", Message.Asked())
-          .children(
-            Icon(h, Trash),
-            h.span.class("sr-only-phone").children(t("button"))
-          ),
+          .children(Icon(h, Trash), t("button")),
         used &&
           LazyConfirmation(h, {
             props: {
@@ -143,9 +140,9 @@ export const EmptyTrashButton = Html.component({
   })
   .pipe(Component.provide(EmptyTrash.layer), Component.provide(SayEmpty.layer));
 
-/** How long Trash keeps a card. */
-export const TrashRetentionNote = Html.component({
-  name: "TrashRetentionNote",
+/** Says how long Trash keeps a card, beside the button that empties it now. */
+export const TrashAlert = Html.component({
+  name: "TrashAlert",
   model: Schema.Null,
   message: Schema.Never,
   reads: { i18n: I18n },
@@ -153,9 +150,15 @@ export const TrashRetentionNote = Html.component({
   init: () => null,
   update: ($) => $.model,
   view: (h) =>
-    h.p
-      .class("trash-note")
+    h.div
+      .class("trash-alert")
       .children(
-        h.reads.i18n.t("cards.trash")("retention", { days: RETENTION_DAYS })
+        Icon(h, Info),
+        h.p
+          .class("trash-alert-text")
+          .children(
+            h.reads.i18n.t("cards.trash")("retention", { days: RETENTION_DAYS })
+          ),
+        EmptyTrashButton(h, { key: "empty", props: {} })
       ),
 });

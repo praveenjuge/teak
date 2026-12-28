@@ -5,7 +5,7 @@ import * as UiSchema from "effect/ui/UiSchema";
 import { I18n } from "@/lib/i18n";
 import { loadPart } from "@/lib/loadPart";
 import { TileCard } from "../cards/CardTile";
-import { TrashRetentionNote } from "../cards/TrashControls";
+import { TrashAlert } from "../cards/TrashControls";
 import { CardsGrid } from "../feedback/CardSkeleton";
 import { VaultSetupState } from "../feedback/VaultSetupState";
 import { SmartQueryChips } from "../folders/SmartQueryChips";
@@ -133,7 +133,7 @@ export const LibraryBody = Html.component({
             h.reads.i18n.t
           ),
         }),
-      trash && !settingUp && TrashRetentionNote(h, { key: "retention" }),
+      trash && !settingUp && TrashAlert(h, { key: "trash" }),
       settingUp && VaultSetupState(h, { key: "setup" }),
       suggestion !== null &&
         !settingUp &&
