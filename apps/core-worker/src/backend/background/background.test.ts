@@ -358,7 +358,7 @@ describe("outbox dispatcher", () => {
 
   it.live("runs a text card at once, without a workflow", () =>
     Effect.gen(function* () {
-      const id = yield* createCard({ content: "Hello", type: "text" });
+      const id = yield* createCard({ content: "Hello", cardType: "text" });
       const core = fakeCoreBindings();
       yield* outboxFlush(bg({ ...core.env, CORE: core.quickCore }));
       expect(core.runs).toEqual([]);
@@ -381,7 +381,7 @@ describe("outbox dispatcher", () => {
 
   it.live("starts a workflow for what a quick run gave back", () =>
     Effect.gen(function* () {
-      const id = yield* createCard({ content: "Hello", type: "text" });
+      const id = yield* createCard({ content: "Hello", cardType: "text" });
       const core = fakeCoreBindings();
       const env = { ...core.env, CORE: core.quickCore };
       yield* outboxFlush(bg(env));
@@ -406,7 +406,7 @@ describe("outbox dispatcher", () => {
 
   it.live("finds a quick run that was lost within two minutes", () =>
     Effect.gen(function* () {
-      yield* createCard({ content: "Hello", type: "text" });
+      yield* createCard({ content: "Hello", cardType: "text" });
       const core = fakeCoreBindings();
       const env = { ...core.env, CORE: core.quickCore };
       yield* outboxFlush(bg(env));
@@ -423,7 +423,7 @@ describe("outbox dispatcher", () => {
 
   it.live("starts a workflow when a quick run can't be handed over", () =>
     Effect.gen(function* () {
-      yield* createCard({ content: "Hello", type: "text" });
+      yield* createCard({ content: "Hello", cardType: "text" });
       const core = fakeCoreBindings();
       const refusing = {
         runCard: () => {
@@ -438,9 +438,9 @@ describe("outbox dispatcher", () => {
 
   it.live("keeps links on workflows, and most of a big batch", () =>
     Effect.gen(function* () {
-      yield* createCard({ content: "https://example.com", type: "link" });
+      yield* createCard({ content: "https://example.com", cardType: "link" });
       for (let index = 0; index < 12; index += 1) {
-        yield* createCard({ content: `Note ${index}`, type: "text" });
+        yield* createCard({ content: `Note ${index}`, cardType: "text" });
       }
       const core = fakeCoreBindings();
       yield* outboxFlush(bg({ ...core.env, CORE: core.quickCore }));
