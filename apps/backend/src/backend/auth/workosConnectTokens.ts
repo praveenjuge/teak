@@ -108,10 +108,14 @@ const verifyExpired = (
   if (!(typeof expiry === "number" && Number.isFinite(expiry))) {
     return Effect.fail("expired_without_expiry");
   }
+  // `verifyJwt` reads the clock again, later: the tolerance covers the time
+  // between, or a second ticking over there would refuse the token.
   return Effect.flatMap(nowInSeconds, (now) =>
     verifyJwt(token, keys, {
       ...options,
-      clockTolerance: Duration.seconds(Math.max(0, now - expiry + 1)),
+      clockTolerance: Duration.seconds(
+        Math.max(0, now - expiry) + CLOCK_TOLERANCE_SECONDS
+      ),
     })
   );
 };

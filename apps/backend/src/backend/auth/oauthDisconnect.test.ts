@@ -1,3 +1,4 @@
+import { spyOn } from "bun:test";
 import {
   afterEach,
   beforeEach,
@@ -138,6 +139,23 @@ describe("POST /v1/oauth/disconnect", () => {
       workos.length = 0;
       expect((yield* disconnect(yield* issuer.sign())).status).toBe(204);
       expect(workos).toEqual([]);
+    })
+  );
+
+  it.live("an expired token still disconnects as the seconds tick over", () =>
+    Effect.gen(function* () {
+      const past = Math.floor(Date.now() / 1000) - 3600;
+      const token = yield* issuer.sign({ exp: past, iat: past - 300 });
+      // Every look at the clock finds it a second later.
+      let time = Date.now();
+      const clock = spyOn(Date, "now").mockImplementation(() => {
+        time += 1000;
+        return time;
+      });
+      const response = yield* disconnect(token).pipe(
+        Effect.ensuring(Effect.sync(() => clock.mockRestore()))
+      );
+      expect(response.status).toBe(204);
     })
   );
 
