@@ -158,13 +158,11 @@ export const writeAccount = Effect.fn("writeAccount")(function* (
     Effect.tap(({ isPro, live }) =>
       live ? keepFacts(vault, held, { checkedAt: ctx.now, isPro }) : Effect.void
     ),
-    Effect.map(
-      ({ closed, deleting, isPro }): WriteAccount => ({
-        closed,
-        deleting,
-        hasPremium: entitled(isPro),
-      })
-    )
+    Effect.map(({ closed, deleting, isPro }): WriteAccount => ({
+      closed,
+      deleting,
+      hasPremium: entitled(isPro),
+    }))
   );
   if (!kept) {
     return yield* fromD1;

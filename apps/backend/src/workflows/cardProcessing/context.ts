@@ -67,10 +67,7 @@ export interface CardJob {
 
 export type CardDoc = Doc<"cards">;
 
-export type {
-  HeldWrite,
-  LoadedCard,
-} from "./vault/rpc";
+export type { HeldWrite, LoadedCard } from "./vault/rpc";
 
 export const guardOf = (job: CardJob) => ({
   guard: { cardId: job.cardId, rev: job.rev },

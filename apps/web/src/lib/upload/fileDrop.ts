@@ -175,11 +175,7 @@ export function summarizeBatchResults(
 export type UploadMessagesTranslator = TeakTranslator<"lib.upload">;
 
 export type UploadFailureKind =
-  | "empty"
-  | "mismatch"
-  | "other"
-  | "tooLarge"
-  | "unsupported";
+  "empty" | "mismatch" | "other" | "tooLarge" | "unsupported";
 
 export function uploadFailureKind(failure: {
   error?: string;

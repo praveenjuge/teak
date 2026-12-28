@@ -29,9 +29,8 @@ process.env.VITE_PUBLIC_WORKOS_REDIRECT_URI =
   "http://localhost:3142/app/callback";
 process.env.NODE_ENV = "development";
 process.env.VITE_PUBLIC_API_URL = "https://callback-tests.example/api";
-const { authkit, RequestSession, setCookiesIn } = await import(
-  "../server/requestSession"
-);
+const { authkit, RequestSession, setCookiesIn } =
+  await import("../server/requestSession");
 const { configureWorkos } = await import("../server/workos");
 const { workerResponse } = await import("../server/workerRoutes");
 

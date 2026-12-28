@@ -236,17 +236,15 @@ export const makeLibraryAddress = (
     focusComposerAtom: Atom.make(
       (get) => textParam(get(searchAtom), FOCUS_COMPOSER_PARAM) === "1"
     ),
-    inputAtom: Atom.make(
-      (get): LibraryInput => ({
-        addToFolderId: folderId
-          ? undefined
-          : textParam(get(searchAtom), ADD_TO_FOLDER_PARAM),
-        folderId,
-        selectedCardId: get(cardAtom),
-        url: get(searchStateAtom),
-        view,
-      })
-    ),
+    inputAtom: Atom.make((get): LibraryInput => ({
+      addToFolderId: folderId
+        ? undefined
+        : textParam(get(searchAtom), ADD_TO_FOLDER_PARAM),
+      folderId,
+      selectedCardId: get(cardAtom),
+      url: get(searchStateAtom),
+      view,
+    })),
     navigateView: (next: LibraryView) => {
       writeUrl((current) => ({ ...current, q: "" }), { replace: true });
       go(LIBRARY_VIEW_PATHS[next]);

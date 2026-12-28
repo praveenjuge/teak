@@ -37,9 +37,7 @@ export interface EmptySource {
   readonly failed: boolean;
   /** Undefined while it loads, null when it's gone or the page has none. */
   readonly folder:
-    | { readonly id: string; readonly kind: string }
-    | null
-    | undefined;
+    { readonly id: string; readonly kind: string } | null | undefined;
   readonly hasNoFilters: boolean;
   readonly hasNoSearchFilters: boolean;
   /** Cards here are out of sight, for their hidden tags. */

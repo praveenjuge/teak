@@ -57,8 +57,7 @@ export interface FilesTextMetadataResult {
   tags: string[];
 }
 export interface FilesTextMetadataOpResult
-  extends FilesTextMetadataResult,
-    FilesAiGenerationFacts {}
+  extends FilesTextMetadataResult, FilesAiGenerationFacts {}
 export const boundAiMetadataInput = (content: string): string => {
   if (content.length <= MAX_AI_METADATA_INPUT_CHARS) {
     return content;

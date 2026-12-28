@@ -157,9 +157,8 @@ const backendWorker = {
   queue: (batch, env, ctx) =>
     runEntryPoint(
       { ctx, env },
-      Effect.suspend(
-        (): Effect.Effect<void, never, Bindings | TeakConfig> =>
-          handleQueueBatch(batch, gatedEnv(env), ctx)
+      Effect.suspend((): Effect.Effect<void, never, Bindings | TeakConfig> =>
+        handleQueueBatch(batch, gatedEnv(env), ctx)
       ).pipe(
         Effect.annotateLogs({ queue: batch.queue }),
         Effect.withSpan("queue")

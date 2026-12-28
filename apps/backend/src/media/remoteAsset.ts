@@ -119,11 +119,9 @@ export const remoteAsset = (
       );
     }
     const contentType = response.headers.get(FETCHER_HEADERS.contentType);
-    if (
-      !(
-        contentType && isRemoteAssetContentTypeAllowed(params.kind, contentType)
-      )
-    ) {
+    if (!(
+      contentType && isRemoteAssetContentTypeAllowed(params.kind, contentType)
+    )) {
       yield* discard(response);
       return yield* new RendererUnavailable("fetcher_bad_response");
     }

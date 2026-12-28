@@ -90,10 +90,11 @@ export const teakHere = (where: Where, args: readonly string[]) =>
       };
     }),
     ({ stderr, stdout }) =>
-      Effect.map(
-        runTeak(args),
-        (code): Run => ({ code, stderr: stderr.text(), stdout: stdout.text() })
-      ),
+      Effect.map(runTeak(args), (code): Run => ({
+        code,
+        stderr: stderr.text(),
+        stdout: stdout.text(),
+      })),
     ({ restore }) => Effect.sync(restore)
   );
 

@@ -97,8 +97,8 @@ export default defineConfig(({ mode }) => {
   });
   const uploadSourceMaps = Boolean(
     posthogToken &&
-      env.POSTHOG_CLI_API_KEY?.trim() &&
-      env.POSTHOG_CLI_PROJECT_ID?.trim()
+    env.POSTHOG_CLI_API_KEY?.trim() &&
+    env.POSTHOG_CLI_PROJECT_ID?.trim()
   );
   // Vite inlines the VITE_PUBLIC_* values from the env files and the build's
   // environment by itself. These three are worked out here: the release, and

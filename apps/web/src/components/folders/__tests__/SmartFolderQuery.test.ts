@@ -7,9 +7,8 @@ import type { Page } from "@/__tests__/helpers/page";
 if (!GlobalRegistrator.isRegistered) {
   GlobalRegistrator.register({ url: "http://localhost:3000" });
 }
-const { act, openPage, renderHtml, draw } = await import(
-  "@/__tests__/helpers/page"
-);
+const { act, openPage, renderHtml, draw } =
+  await import("@/__tests__/helpers/page");
 const { SmartQueryChips } = await import("../SmartQueryChips");
 const { smartQueryProps } = await import("../smartQueryProps");
 const { makeTranslations } = await import("@/lib/i18n");

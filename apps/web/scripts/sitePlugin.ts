@@ -12,8 +12,7 @@ const SITE_DIST = path.resolve(import.meta.dirname, "../../docs/dist");
 const HEADERS = "_headers";
 
 class SiteNotBuilt extends Data.TaggedError("SiteNotBuilt") {
-  override readonly message =
-    `The site isn't built: ${SITE_DIST} has no index.html. Run \`bun run build\` in apps/docs first.`;
+  override readonly message = `The site isn't built: ${SITE_DIST} has no index.html. Run \`bun run build\` in apps/docs first.`;
 }
 
 class NoOutputDirectory extends Data.TaggedError("NoOutputDirectory") {

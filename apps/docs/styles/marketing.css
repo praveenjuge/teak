@@ -135,7 +135,7 @@
   }
 
   body {
-    @apply bg-white text-foreground dark:bg-gray-950;
+    @apply text-foreground bg-white dark:bg-gray-950;
   }
 }
 

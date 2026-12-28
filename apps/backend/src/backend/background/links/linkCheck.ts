@@ -337,11 +337,10 @@ export const askWorker = (
   coreOp(env, (core) => core.checkLink({ url }), {
     timeoutMs: LINK_CHECK_WORKER_TIMEOUT_MS,
   }).pipe(
-    Effect.map(
-      (answer): CheckAnswer =>
-        answer.kind === "ok" && OUTCOMES.has(answer.data.outcome)
-          ? answer.data
-          : { outcome: "unsure", reason: "worker_declined" }
+    Effect.map((answer): CheckAnswer =>
+      answer.kind === "ok" && OUTCOMES.has(answer.data.outcome)
+        ? answer.data
+        : { outcome: "unsure", reason: "worker_declined" }
     ),
     Effect.catchCause(() =>
       Effect.succeed<CheckAnswer>({ outcome: "unsure", reason: "worker_error" })
@@ -378,18 +377,16 @@ export const checkCardLinkFor = Effect.fn("links.checkCardLink")(function* (
   });
   const archived = (outcome: OpenOutcome, reason?: string) =>
     signedArchiveUrl(ctx.env, archive.storageKey).pipe(
-      Effect.map(
-        (archiveUrl): LinkOpenTarget => ({
-          target: "archive",
-          url,
-          ...(archiveUrl ? { archiveUrl } : {}),
-          capturedAt: archive.capturedAt,
-          kind: archive.kind,
-          ...(archive.sourceHost ? { sourceHost: archive.sourceHost } : {}),
-          outcome,
-          ...(reason ? { reason } : {}),
-        })
-      )
+      Effect.map((archiveUrl): LinkOpenTarget => ({
+        target: "archive",
+        url,
+        ...(archiveUrl ? { archiveUrl } : {}),
+        capturedAt: archive.capturedAt,
+        kind: archive.kind,
+        ...(archive.sourceHost ? { sourceHost: archive.sourceHost } : {}),
+        outcome,
+        ...(reason ? { reason } : {}),
+      }))
     );
   const cached = (answer: CachedAnswer) =>
     answer.outcome === "dead"

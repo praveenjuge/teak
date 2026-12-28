@@ -295,7 +295,9 @@ describe("keyword search", () => {
       expect(ids(yield* search({ searchQuery: "दुनिया" }))).toEqual(
         sorted(hindi)
       );
-      expect(ftsQuery("text", "สวัสดี ครับ")).toBe('{text} : ("สวัสดี" OR "ครับ"*)');
+      expect(ftsQuery("text", "สวัสดี ครับ")).toBe(
+        '{text} : ("สวัสดี" OR "ครับ"*)'
+      );
       // A virama isn't Alphabetic, so the word splits there.
       expect(ftsQuery("text", "नमस्ते")).toBe('{text} : ("नमस" OR "ते"*)');
     })

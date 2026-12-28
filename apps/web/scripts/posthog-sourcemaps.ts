@@ -45,13 +45,11 @@ const main = Effect.gen(function* () {
     // Read from the environment, not a hard-coded token.
     token: env.VITE_PUBLIC_POSTHOG_PROJECT_TOKEN,
   });
-  if (
-    !(
-      reports &&
-      env.POSTHOG_CLI_API_KEY?.trim() &&
-      env.POSTHOG_CLI_PROJECT_ID?.trim()
-    )
-  ) {
+  if (!(
+    reports &&
+    env.POSTHOG_CLI_API_KEY?.trim() &&
+    env.POSTHOG_CLI_PROJECT_ID?.trim()
+  )) {
     return;
   }
   const sha = resolveCommitSha(env);

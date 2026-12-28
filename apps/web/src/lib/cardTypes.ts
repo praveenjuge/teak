@@ -25,8 +25,7 @@ export type ClientCard = Omit<
 };
 
 type StagePadding =
-  | string
-  | ((card: FileCard & { fileUrl?: string | null }) => string);
+  string | ((card: FileCard & { fileUrl?: string | null }) => string);
 
 interface CardTypeSpec {
   editableText: boolean;

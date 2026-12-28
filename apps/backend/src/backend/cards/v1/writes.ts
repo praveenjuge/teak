@@ -311,8 +311,7 @@ const bulkCards: V1Write<"bulkCards"> = Effect.fn("v1.bulkCards")(
             items.map((item) =>
               item && typeof item === "object"
                 ? ((item as Record<string, unknown>).pageSnapshotKey as
-                    | string
-                    | undefined)
+                    string | undefined)
                 : undefined
             )
           )
@@ -518,8 +517,7 @@ const setDone = (done: boolean) =>
             category:
               (
                 after?.metadata as
-                  | { linkCategory?: { category?: string } }
-                  | undefined
+                  { linkCategory?: { category?: string } } | undefined
               )?.linkCategory?.category ?? "none",
             done,
             source: "api",

@@ -459,15 +459,13 @@ function answer(
     const popupOnly = saveError(
       "This action is only available in the Teak popup."
     );
-    if (
-      !(
-        trustedPopup ||
-        (ownPage &&
-          (message.type === MESSAGE_TYPES.SAVE_POST ||
-            message.type === MESSAGE_TYPES.GET_AUTH_STATE ||
-            message.type === MESSAGE_TYPES.GET_INLINE_LABELS))
-      )
-    ) {
+    if (!(
+      trustedPopup ||
+      (ownPage &&
+        (message.type === MESSAGE_TYPES.SAVE_POST ||
+          message.type === MESSAGE_TYPES.GET_AUTH_STATE ||
+          message.type === MESSAGE_TYPES.GET_INLINE_LABELS))
+    )) {
       return popupOnly;
     }
     if (message.type === MESSAGE_TYPES.GET_INLINE_LABELS) {
@@ -785,8 +783,7 @@ export default defineBackground(() => {
     const flavor: OmniboxFlavor =
       import.meta.env.BROWSER === "firefox" ? "firefox" : "chromium";
     let suggest:
-      | ((suggestions: Browser.omnibox.SuggestResult[]) => void)
-      | undefined;
+      ((suggestions: Browser.omnibox.SuggestResult[]) => void) | undefined;
     let signedOut = false;
     let strings = ENGLISH_STRINGS;
     const showDefault = (outcome: OmniboxOutcome) =>

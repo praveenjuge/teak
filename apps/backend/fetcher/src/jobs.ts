@@ -41,8 +41,7 @@ export interface JobDeps extends FetchAssetDeps {
 }
 
 export type JobOutcome<T> =
-  | { ok: true; value: T }
-  | { ok: false; reason: FetcherJobFailureReason };
+  { ok: true; value: T } | { ok: false; reason: FetcherJobFailureReason };
 
 const isPageUrl = (value: unknown): value is string =>
   typeof value === "string" &&
@@ -87,13 +86,11 @@ export const parseArticleJob = (value: unknown): FetcherArticleJob | null => {
     return null;
   }
   const { maxMarkdownChars, pageUrl } = value as Record<string, unknown>;
-  if (
-    !(
-      isPageUrl(pageUrl) &&
-      (maxMarkdownChars === undefined ||
-        isPositiveInteger(maxMarkdownChars, MAX_MARKDOWN_CHARS))
-    )
-  ) {
+  if (!(
+    isPageUrl(pageUrl) &&
+    (maxMarkdownChars === undefined ||
+      isPositiveInteger(maxMarkdownChars, MAX_MARKDOWN_CHARS))
+  )) {
     return null;
   }
   return {

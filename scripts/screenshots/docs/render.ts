@@ -64,8 +64,7 @@ const base = () => `<!doctype html><meta charset="utf-8"><style>
 const markers = (
   meta: {
     readonly markers?:
-      | CaptureMeta["markers"]
-      | readonly { n: number; x: number; y: number }[];
+      CaptureMeta["markers"] | readonly { n: number; x: number; y: number }[];
   },
   left: number,
   top: number,

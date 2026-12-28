@@ -25,13 +25,7 @@ export const WORKOS_EVENTS_MAX_PAGES = 20;
 const MAX_MESSAGE_LENGTH = 120;
 
 export type DeviceOs =
-  | "ios"
-  | "android"
-  | "macos"
-  | "windows"
-  | "linux"
-  | "other"
-  | "none";
+  "ios" | "android" | "macos" | "windows" | "linux" | "other" | "none";
 
 export interface AuthFailure {
   createdAt: string;

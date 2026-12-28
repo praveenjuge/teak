@@ -24,9 +24,8 @@ const transport = await createAppTransport();
 
 const { act, openPage, draw } = await import("@/__tests__/helpers/page");
 const { testRouter } = await import("@/__tests__/helpers/router");
-const { OpenLinkScreen, OPEN_LINK_LIMIT_MS, OPEN_LINK_SLOW_MS } = await import(
-  "../OpenLinkScreen"
-);
+const { OpenLinkScreen, OPEN_LINK_LIMIT_MS, OPEN_LINK_SLOW_MS } =
+  await import("../OpenLinkScreen");
 
 const { routerAtom } = await import("@/lib/routerAtom");
 

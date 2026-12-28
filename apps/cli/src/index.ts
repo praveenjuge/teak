@@ -34,12 +34,7 @@ import { updateNotice } from "./update";
 export { getUploadFileInfo, mimeFor } from "./files";
 export { formatCardLine } from "./format";
 export { completions } from "./help";
-export {
-  parseMode,
-  parseSeed,
-  parseSort,
-  queryOptions,
-} from "./options";
+export { parseMode, parseSeed, parseSort, queryOptions } from "./options";
 export { changesData, SHORTCUTS } from "./program";
 export { bulkItems, formatBulkResult, listingJson } from "./work";
 

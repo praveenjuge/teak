@@ -275,12 +275,10 @@ export const credentialLock = <A, E, R>(
       Effect.gen(function* () {
         const acquired = yield* acquire(path, owner, deadline, restore(pause));
         const release = Effect.gen(function* () {
-          if (
-            !(
-              sameDirectory(acquired, yield* inspect(path, true)) &&
-              sameOwner(owner, yield* ownerAt(path))
-            )
-          ) {
+          if (!(
+            sameDirectory(acquired, yield* inspect(path, true)) &&
+            sameOwner(owner, yield* ownerAt(path))
+          )) {
             return yield* uncertain();
           }
           yield* fs.remove(join(path, "owner.json"));

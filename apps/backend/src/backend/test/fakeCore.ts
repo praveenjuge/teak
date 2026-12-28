@@ -20,9 +20,7 @@ import type { Scenario } from "./vaultScenario";
 import { TEAK_USER } from "./vaultScenario";
 
 export type CoreAnswer =
-  | unknown
-  | { fail: string }
-  | ((params: Record<string, any>) => unknown);
+  unknown | { fail: string } | ((params: Record<string, any>) => unknown);
 
 export interface FakeCore {
   answers: Record<string, CoreAnswer>;

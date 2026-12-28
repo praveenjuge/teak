@@ -77,11 +77,7 @@ export {
   refreshAndSave,
 } from "./oauthSession";
 export { buildCardsSearchParams } from "./requestParts";
-export {
-  DEFAULT_WAIT_TIMEOUT_MS,
-  type WaitOptions,
-  waitFor,
-} from "./waitFor";
+export { DEFAULT_WAIT_TIMEOUT_MS, type WaitOptions, waitFor } from "./waitFor";
 export {
   type ConnectTokenResult,
   type ConnectTokens,

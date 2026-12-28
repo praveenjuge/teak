@@ -510,13 +510,11 @@ export const linkCategoryDecisionParams = (
   sourceUrl: string,
   structuredEntities: unknown
 ): FilesLinkCategoryDecisionParams | null => {
-  if (
-    !(
-      classification.reason &&
-      CLEF_REVIEWED_REASONS.has(classification.reason) &&
-      sourceUrl
-    )
-  ) {
+  if (!(
+    classification.reason &&
+    CLEF_REVIEWED_REASONS.has(classification.reason) &&
+    sourceUrl
+  )) {
     return null;
   }
   const preview =

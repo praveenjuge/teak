@@ -12,9 +12,7 @@ import { type Backend, createBackend, type VaultCallsEnv } from "./backend";
 import { call, causeOf, effectSteps, type WorkflowServices } from "./step";
 
 export interface BackgroundEnv
-  extends FilesOpsEnv,
-    VaultCallsEnv,
-    TelemetryEnvVars {
+  extends FilesOpsEnv, VaultCallsEnv, TelemetryEnvVars {
   R2_EVENTS?: Queue<unknown>;
 }
 

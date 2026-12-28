@@ -49,8 +49,7 @@ const waitForImperativeTools = (browser: Browser) =>
   );
 
 type ToolOutcome =
-  | { ok: true; result: JsonValue }
-  | { error: string; ok: false };
+  { ok: true; result: JsonValue } | { error: string; ok: false };
 
 const settleTool = (browser: Browser, name: string, input: JsonValue) =>
   Effect.promise(() =>

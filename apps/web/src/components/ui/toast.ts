@@ -5,12 +5,7 @@ import { onlineRetry } from "@/lib/onlineRetry";
 import type { ToastStack } from "./ToastStack";
 
 type ToastType =
-  | "default"
-  | "error"
-  | "info"
-  | "loading"
-  | "success"
-  | "warning";
+  "default" | "error" | "info" | "loading" | "success" | "warning";
 
 export interface ToastOptions {
   /** Runs, then closes the toast unless it calls `preventDefault()`. */

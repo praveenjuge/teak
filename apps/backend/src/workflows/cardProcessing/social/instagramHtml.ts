@@ -306,8 +306,7 @@ export const extractInstagramMediaFromHtml = (
   let scriptChunks: string[] | undefined;
   let scriptChars = 0;
   let video:
-    | { attributes: Record<string, string>; sourceUrl?: string }
-    | undefined;
+    { attributes: Record<string, string>; sourceUrl?: string } | undefined;
   let best: DomCandidate | undefined;
 
   const consider = (candidate: DomCandidate | undefined) => {

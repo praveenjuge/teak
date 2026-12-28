@@ -6,12 +6,7 @@ export interface GridRect {
 }
 
 export type GridDirection =
-  | "up"
-  | "down"
-  | "left"
-  | "right"
-  | "next"
-  | "previous";
+  "up" | "down" | "left" | "right" | "next" | "previous";
 
 const EPSILON = 2;
 

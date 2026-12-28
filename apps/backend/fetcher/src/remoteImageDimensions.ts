@@ -194,8 +194,7 @@ const readSvg: Reader = (view) => {
     Math.min(view.byteLength, SVG_HEADER_BYTES)
   );
   let root:
-    | { attributes: Partial<Record<string, string>>; name: string }
-    | undefined;
+    { attributes: Partial<Record<string, string>>; name: string } | undefined;
   const parser = new Parser(
     {
       onopentag: (name, attributes) => {

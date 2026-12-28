@@ -134,15 +134,15 @@ export function buildCardsSearchQueryArgs(
 export function getHasActiveSearch(state: CardsSearchState): boolean {
   return Boolean(
     buildCardsSearchTerms(state) ||
-      state.filterTags.length > 0 ||
-      state.styleFilters.length > 0 ||
-      state.hueFilters.length > 0 ||
-      state.hexFilters.length > 0 ||
-      state.showFavoritesOnly ||
-      state.showTrashOnly ||
-      state.showArchivedOnly ||
-      state.tagFilter ||
-      state.timeFilter
+    state.filterTags.length > 0 ||
+    state.styleFilters.length > 0 ||
+    state.hueFilters.length > 0 ||
+    state.hexFilters.length > 0 ||
+    state.showFavoritesOnly ||
+    state.showTrashOnly ||
+    state.showArchivedOnly ||
+    state.tagFilter ||
+    state.timeFilter
   );
 }
 
@@ -362,55 +362,47 @@ export function applyEnterToCardsSearchState(
     }
 
     if (classified.kind === "style") {
-      if (
-        !(
-          state.styleFilters.includes(classified.value) ||
-          styleAdditions.includes(classified.value)
-        )
-      ) {
+      if (!(
+        state.styleFilters.includes(classified.value) ||
+        styleAdditions.includes(classified.value)
+      )) {
         styleAdditions.push(classified.value);
       }
       continue;
     }
 
     if (classified.kind === "hue") {
-      if (
-        !(
-          state.hueFilters.includes(classified.value) ||
-          hueAdditions.includes(classified.value)
-        )
-      ) {
+      if (!(
+        state.hueFilters.includes(classified.value) ||
+        hueAdditions.includes(classified.value)
+      )) {
         hueAdditions.push(classified.value);
       }
       continue;
     }
 
     if (classified.kind === "hex") {
-      if (
-        !(
-          state.hexFilters.includes(classified.value) ||
-          hexAdditions.includes(classified.value)
-        )
-      ) {
+      if (!(
+        state.hexFilters.includes(classified.value) ||
+        hexAdditions.includes(classified.value)
+      )) {
         hexAdditions.push(classified.value);
       }
       continue;
     }
 
-    if (
-      !(
-        state.keywordTags.includes(classified.value) ||
-        keywordAdditions.includes(classified.value)
-      )
-    ) {
+    if (!(
+      state.keywordTags.includes(classified.value) ||
+      keywordAdditions.includes(classified.value)
+    )) {
       keywordAdditions.push(classified.value);
     }
   }
 
   for (const chip of operators.keywordTags) {
-    if (
-      !(state.keywordTags.includes(chip) || keywordAdditions.includes(chip))
-    ) {
+    if (!(
+      state.keywordTags.includes(chip) || keywordAdditions.includes(chip)
+    )) {
       keywordAdditions.push(chip);
     }
   }

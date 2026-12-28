@@ -56,10 +56,7 @@ const messageOf = (
   { t }: Translations,
   error: unknown,
   fallback:
-    | "cancelFailed"
-    | "reportCopyFailed"
-    | "reportDownloadFailed"
-    | "startFailed"
+    "cancelFailed" | "reportCopyFailed" | "reportDownloadFailed" | "startFailed"
 ) =>
   serverErrorMessage(
     t("errors"),

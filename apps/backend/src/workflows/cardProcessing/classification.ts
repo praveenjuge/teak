@@ -25,8 +25,7 @@ export interface CompletedClassification {
 }
 
 export type ClassificationResult =
-  | CompletedClassification
-  | { mode: "skipped" };
+  CompletedClassification | { mode: "skipped" };
 
 const reviewTextCardType = Effect.fn(function* (
   job: CardJob,

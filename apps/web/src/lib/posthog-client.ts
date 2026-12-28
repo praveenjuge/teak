@@ -4,7 +4,7 @@ import { idle } from "./idle";
 import { buildPostHogOptions, pageError } from "./posthog-config";
 import { heard, listen } from "./scoped";
 
-type PostHog = typeof import("./posthogSlim")["default"];
+type PostHog = (typeof import("./posthogSlim"))["default"];
 type PostHogCall = (posthog: PostHog) => void;
 
 type Analytics = Data.TaggedEnum<{

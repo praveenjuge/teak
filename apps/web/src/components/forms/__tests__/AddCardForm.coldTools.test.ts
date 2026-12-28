@@ -7,9 +7,8 @@ import type { Page } from "@/__tests__/helpers/page";
 GlobalRegistrator.register({ url: "http://localhost:3000" });
 
 const { act } = await import("@/__tests__/helpers/page");
-const { keepPlainEditor, mountComposer, pressSave } = await import(
-  "./composerHarness"
-);
+const { keepPlainEditor, mountComposer, pressSave } =
+  await import("./composerHarness");
 keepPlainEditor();
 const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
 const transport = await createAppTransport();

@@ -21,11 +21,10 @@ interface ReleaseContext {
   workflow?: string;
 }
 
-export interface ReleaseManifest
-  extends Omit<
-    ReleaseProof,
-    "buildId" | "buildNumber" | "submissionId" | "submissionState"
-  > {
+export interface ReleaseManifest extends Omit<
+  ReleaseProof,
+  "buildId" | "buildNumber" | "submissionId" | "submissionState"
+> {
   appId: string;
   artifact: { name: string; sha256: string };
   ascVersion: string;

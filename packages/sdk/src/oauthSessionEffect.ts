@@ -33,10 +33,7 @@ import { createConnectAuthorizeUrl, randomBase64Url } from "./workosConnect";
 
 /** What a session's Effects fail with besides its own `OAuthSessionError`. */
 export type OAuthSessionFailure =
-  | AuthDiscoveryError
-  | ConnectRequestError
-  | OAuthSessionError
-  | OAuthInvalid;
+  AuthDiscoveryError | ConnectRequestError | OAuthSessionError | OAuthInvalid;
 
 /** Where an Effect client keeps its sign-in; `null` clears it. */
 export interface OAuthCredentialEffectStore {
@@ -45,8 +42,10 @@ export interface OAuthCredentialEffectStore {
 }
 
 /** {@link OAuthSessionOptions}, whose store and lock may be Effects. */
-export interface OAuthSessionEffectOptions
-  extends Omit<OAuthSessionOptions, "store"> {
+export interface OAuthSessionEffectOptions extends Omit<
+  OAuthSessionOptions,
+  "store"
+> {
   store: OAuthCredentialEffectStore;
   /**
    * `lock` as an Effect: runs `work` while no other credential work runs.

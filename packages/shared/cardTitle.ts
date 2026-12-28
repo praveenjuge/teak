@@ -26,9 +26,7 @@ export const truncateCardTitle = (value: string): string => {
 };
 
 export type ParsedCardTitle =
-  | { kind: "title"; title: string }
-  | { kind: "clear" }
-  | { kind: "invalid" };
+  { kind: "title"; title: string } | { kind: "clear" } | { kind: "invalid" };
 
 export const parseCardTitle = (value: unknown): ParsedCardTitle => {
   if (value === null) {

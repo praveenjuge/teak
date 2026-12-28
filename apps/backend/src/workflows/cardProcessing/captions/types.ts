@@ -5,11 +5,7 @@ export interface VideoCaptions {
 }
 
 export type CaptionMissReason =
-  | "blocked"
-  | "no_captions"
-  | "parse_error"
-  | "unreachable";
+  "blocked" | "no_captions" | "parse_error" | "unreachable";
 
 export type CaptionOutcome =
-  | { captions: VideoCaptions }
-  | { reason: CaptionMissReason };
+  { captions: VideoCaptions } | { reason: CaptionMissReason };

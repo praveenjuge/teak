@@ -17,9 +17,7 @@ import type { ConnectTokenResult } from "./workosConnect";
 
 /** Why a Connect request couldn't be sent or read. */
 export type ConnectRequestError =
-  | OAuthForeignFailure
-  | OAuthInvalid
-  | OAuthTimedOut;
+  OAuthForeignFailure | OAuthInvalid | OAuthTimedOut;
 
 const MAX_RESPONSE_BYTES = 64 * 1024;
 const MAX_TOKEN_LIFETIME_SECONDS = 365 * 24 * 3600;

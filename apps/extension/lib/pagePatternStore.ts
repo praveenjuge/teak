@@ -40,10 +40,9 @@ const readKept: Effect.Effect<Kept> = Effect.suspend(() =>
   readStored(browser.storage.local, pagePatternsKey())
 ).pipe(
   Effect.map((value) =>
-    Option.getOrElse(
-      Schema.decodeUnknownOption(Kept)(value),
-      (): Kept => ({ nextCheckAt: 0 })
-    )
+    Option.getOrElse(Schema.decodeUnknownOption(Kept)(value), (): Kept => ({
+      nextCheckAt: 0,
+    }))
   ),
   Effect.orElseSucceed((): Kept => ({ nextCheckAt: 0 }))
 );

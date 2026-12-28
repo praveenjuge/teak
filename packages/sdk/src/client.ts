@@ -143,8 +143,10 @@ export interface TokenEffectProvider {
 }
 
 /** How an Effect client reaches Teak. */
-export interface TeakClientEffectOptions
-  extends Omit<TeakClientOptions, "tokenProvider"> {
+export interface TeakClientEffectOptions extends Omit<
+  TeakClientOptions,
+  "tokenProvider"
+> {
   tokenProvider: TokenEffectProvider;
 }
 
@@ -443,15 +445,12 @@ export const makeTeakClient = (options: TeakClientEffectOptions) => {
         call("reorderPinnedCards", { body: { cardIds } }, asPinnedCards),
       /** Cards this card links to with `[[…]]`, and cards linking to it. */
       links: (id: string) =>
-        Effect.map(
-          call("getCard", card(id), asCard),
-          (found): CardLinks => ({
-            backlinks: found.backlinks ?? [],
-            backlinksTruncated: found.backlinksTruncated === true,
-            links: found.links ?? [],
-            linksTruncated: found.linksTruncated === true,
-          })
-        ),
+        Effect.map(call("getCard", card(id), asCard), (found): CardLinks => ({
+          backlinks: found.backlinks ?? [],
+          backlinksTruncated: found.backlinksTruncated === true,
+          links: found.links ?? [],
+          linksTruncated: found.linksTruncated === true,
+        })),
       list: listCards,
       pages,
       /**
@@ -682,9 +681,8 @@ export const makeTeakClient = (options: TeakClientEffectOptions) => {
           running: (current) =>
             current.status === "running" && !stalled(current),
         }).pipe(
-          Effect.map(
-            (last): TagOperation =>
-              last.status === "running" ? { ...last, status: "failed" } : last
+          Effect.map((last): TagOperation =>
+            last.status === "running" ? { ...last, status: "failed" } : last
           )
         );
       },

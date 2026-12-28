@@ -45,14 +45,11 @@ const targetsAtom = Atom.readable(
 
 /** The composer's `[[` search and its pills' titles. */
 export const DraftLinks = UiAtom.share(
-  Atom.map(
-    targetsAtom,
-    (targets): CardLinkOptions => ({
-      // The editor reports the card to open; this says that it may.
-      onOpenCard: () => undefined,
-      search,
-      targets,
-    })
-  ),
+  Atom.map(targetsAtom, (targets): CardLinkOptions => ({
+    // The editor reports the card to open; this says that it may.
+    onOpenCard: () => undefined,
+    search,
+    targets,
+  })),
   { name: "DraftLinks" }
 );

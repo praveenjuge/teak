@@ -246,9 +246,7 @@ export class ImportUrlColumnMissing extends Data.TaggedError(
 
 /** Why a source's file is refused whole. */
 export type ImportSourceError =
-  | ImportLimitExceeded
-  | ImportSourceInvalid
-  | ImportUrlColumnMissing;
+  ImportLimitExceeded | ImportSourceInvalid | ImportUrlColumnMissing;
 
 export const overLimit = (message: string) =>
   Result.fail(new ImportLimitExceeded({ message }));

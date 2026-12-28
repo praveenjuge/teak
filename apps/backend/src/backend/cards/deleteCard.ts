@@ -85,14 +85,11 @@ export const cardStorageObjectKeys = (card: CardDoc): string[] => {
     | undefined;
   const linkPreview = metadata?.linkPreview;
   const article = card.article as
-    | { imageKeys?: string[]; textKey?: string }
-    | undefined;
+    { imageKeys?: string[]; textKey?: string } | undefined;
   const thumbnailOverride = card.thumbnailOverride as
-    | { storageKey?: string }
-    | undefined;
+    { storageKey?: string } | undefined;
   const previous = card.previousThumbnailOverride as
-    | { override?: { storageKey?: string } | null }
-    | undefined;
+    { override?: { storageKey?: string } | null } | undefined;
   return [
     card.fileKey,
     card.thumbnailKey,

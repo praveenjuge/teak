@@ -35,8 +35,7 @@ export interface QuickCardRun {
 }
 
 export interface WorkflowBindingsEnv
-  extends TelemetryEnvVars,
-    Partial<Record<WorkflowBindingName, Workflow>> {
+  extends TelemetryEnvVars, Partial<Record<WorkflowBindingName, Workflow>> {
   CORE?: Pick<CoreOps, "runCard">;
   OBJECT_DELETIONS?: Queue<ObjectDeletionMessage>;
 }

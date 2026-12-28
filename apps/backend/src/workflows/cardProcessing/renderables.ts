@@ -25,8 +25,7 @@ import { buildFilePreviewFactsForKey, recordMediaFacts } from "./files";
 import { hasKnownTinyImageDimensions } from "./imageAnalysisKey";
 
 type RenderingOutcome<T> =
-  | { data: T; kind: "ok" }
-  | { kind: "declined"; reason: string };
+  { data: T; kind: "ok" } | { kind: "declined"; reason: string };
 
 type RenderingOp = Extract<
   FilesOp,
@@ -42,14 +41,13 @@ const runRendering = <Op extends RenderingOp>(
   params: FilesOpParams<Op>
 ) =>
   job.deps.filesOp({ op, params }).pipe(
-    Effect.map(
-      (outcome): RenderingOutcome<FilesOpResult<Op>> =>
-        outcome.kind === "ok"
-          ? outcome
-          : {
-              kind: "declined",
-              reason: `${outcome.code.toLowerCase()}:${outcome.message}`,
-            }
+    Effect.map((outcome): RenderingOutcome<FilesOpResult<Op>> =>
+      outcome.kind === "ok"
+        ? outcome
+        : {
+            kind: "declined",
+            reason: `${outcome.code.toLowerCase()}:${outcome.message}`,
+          }
     )
   );
 

@@ -163,14 +163,12 @@ const contentKey = (
   digest: string,
   extension: string
 ): string => {
-  if (
-    !(
-      DIGEST.test(digest) &&
-      CARD_ID.test(cardId) &&
-      Number.isSafeInteger(rev) &&
-      rev > 0
-    )
-  ) {
+  if (!(
+    DIGEST.test(digest) &&
+    CARD_ID.test(cardId) &&
+    Number.isSafeInteger(rev) &&
+    rev > 0
+  )) {
     throw new Error("article_invalid_key");
   }
   return `${userKeyPrefix}/${cardId}/${role}/r${rev}-${digest}.${extension}`;
@@ -221,11 +219,7 @@ export const isArticleObjectKey = (
 };
 
 export type ArticleSkip =
-  | "already_extracted"
-  | "frozen"
-  | "no_archive"
-  | "not_link"
-  | "trashed";
+  "already_extracted" | "frozen" | "no_archive" | "not_link" | "trashed";
 
 export interface ArticleCandidate {
   article?: { extractedAt: number; status?: string };

@@ -434,19 +434,16 @@ const changedCardAnswer = (
   cardId: string,
   change: { changeId: string | null; undoUntil: number | null }
 ) =>
-  Effect.map(
-    cardAnswer(call, cardId),
-    (answer): V1Answer => ({
-      ...answer,
-      body: {
-        ...answer.body,
-        thumbnailChange:
-          change.changeId === null || change.undoUntil === null
-            ? null
-            : { changeId: change.changeId, undoUntil: change.undoUntil },
-      },
-    })
-  );
+  Effect.map(cardAnswer(call, cardId), (answer): V1Answer => ({
+    ...answer,
+    body: {
+      ...answer.body,
+      thumbnailChange:
+        change.changeId === null || change.undoUntil === null
+          ? null
+          : { changeId: change.changeId, undoUntil: change.undoUntil },
+    },
+  }));
 
 /**
  * PUT /v1/cards/{cardId}/thumbnail. Teak's apps send their own analytics

@@ -67,8 +67,7 @@ interface ExtractEntry {
 }
 
 type Outcome<T = object> =
-  | ({ ok: true } & T)
-  | { failureClass: string; ok: false };
+  ({ ok: true } & T) | { failureClass: string; ok: false };
 
 type BatchOutcome =
   | { kind: "canceled" }

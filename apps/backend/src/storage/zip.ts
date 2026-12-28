@@ -188,7 +188,7 @@ export const zipCentralDirectory = Effect.fnUntraced(function* (
       flags,
     };
     let disk = u16(bytes, offset + 34);
-    for (let x = offset + 46 + nl; x < offset + 46 + nl + el; ) {
+    for (let x = offset + 46 + nl; x < offset + 46 + nl + el;) {
       if (x + 4 > offset + 46 + nl + el) {
         return yield* parseFailed();
       }

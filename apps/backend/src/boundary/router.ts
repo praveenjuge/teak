@@ -26,10 +26,7 @@ export class WorkerRequest extends Context.Service<
 >()("teak/WorkerRequest") {}
 
 export type RouteServices =
-  | Bindings
-  | HttpRouter.RouteContext
-  | TeakConfig
-  | WorkerRequest;
+  Bindings | HttpRouter.RouteContext | TeakConfig | WorkerRequest;
 
 export type RouteHandler = (
   request: WorkerRequest["Service"]

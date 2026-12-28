@@ -235,12 +235,10 @@ export const filterLocalCards = <Card extends LocalSearchCard>(
       if (parsed.types.length > 0 && !parsed.types.includes(card.type)) {
         return false;
       }
-      if (
-        !(
-          (textMatchedByServer && lacksOcrText(card)) ||
-          matchesImageText(undefined, parsed.ocrTexts)
-        )
-      ) {
+      if (!(
+        (textMatchedByServer && lacksOcrText(card)) ||
+        matchesImageText(undefined, parsed.ocrTexts)
+      )) {
         return false;
       }
       const expressionCard = expressionCardOf(card);

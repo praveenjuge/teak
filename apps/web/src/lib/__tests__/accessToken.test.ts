@@ -6,9 +6,8 @@ import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 
 GlobalRegistrator.register({ url: "http://localhost:3000/" });
 const { keepSession, persistently } = await import("@/lib/accessToken");
-const { appAccessToken, renewAppSession, setAppApiTokenSource } = await import(
-  "@/lib/appApi"
-);
+const { appAccessToken, renewAppSession, setAppApiTokenSource } =
+  await import("@/lib/appApi");
 const { sessionAtom } = await import("@/lib/sessionAtom");
 
 const realFetch = globalThis.fetch;

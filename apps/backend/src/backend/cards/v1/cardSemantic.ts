@@ -71,8 +71,8 @@ export const isSimilarAnchorAvailable = Effect.fnUntraced(function* (
 const isCoreConfigured = (env: ReadEnv) =>
   Boolean(
     env.CORE &&
-      readText(env, settings.filesBase) &&
-      readSecret(env, settings.filesSigningSecret)
+    readText(env, settings.filesBase) &&
+    readSecret(env, settings.filesSigningSecret)
   );
 
 type SearchCacheFailed = GlobalDatabaseFailed | ReadError;

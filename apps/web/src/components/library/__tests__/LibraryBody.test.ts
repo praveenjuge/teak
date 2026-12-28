@@ -9,9 +9,8 @@ import type { LibraryBodyEvent } from "../LibraryBody";
 if (!GlobalRegistrator.isRegistered) {
   GlobalRegistrator.register({ url: "http://localhost:3000" });
 }
-const { act, openPage, renderHtml, draw } = await import(
-  "@/__tests__/helpers/page"
-);
+const { act, openPage, renderHtml, draw } =
+  await import("@/__tests__/helpers/page");
 const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
 const { markdownTools } = await import("@/lib/markdownLater");
 // A save waits for these; loaded here so a slow import can't outlast settle().

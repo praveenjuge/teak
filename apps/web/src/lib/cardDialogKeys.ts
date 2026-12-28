@@ -1,10 +1,5 @@
 export type DialogKeyAction =
-  | "previous"
-  | "next"
-  | "focusNotes"
-  | "open"
-  | "toggleReader"
-  | "highlight";
+  "previous" | "next" | "focusNotes" | "open" | "toggleReader" | "highlight";
 
 export const DIALOG_KEYS: Readonly<Record<string, DialogKeyAction>> = {
   ArrowLeft: "previous",

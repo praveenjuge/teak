@@ -5,9 +5,8 @@ import { Effect } from "effect";
 mock.module("@teak/shared/clientTelemetry", () => ({
   captureClientException: mock(),
 }));
-const { deleteAccountAndLeave, LEAVE_AFTER_DELETION_URL } = await import(
-  "../accountDeletion"
-);
+const { deleteAccountAndLeave, LEAVE_AFTER_DELETION_URL } =
+  await import("../accountDeletion");
 const { workosEntryRedirect } = await import("../auth-entry");
 
 it.live(

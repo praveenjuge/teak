@@ -19,12 +19,7 @@ export const SEARCH_QUALIFIER_KEYS = [
 export type SearchQualifierKey = (typeof SEARCH_QUALIFIER_KEYS)[number];
 
 export type SearchIsValue =
-  | "fav"
-  | "archived"
-  | "done"
-  | "todo"
-  | "pinned"
-  | "gone";
+  "fav" | "archived" | "done" | "todo" | "pinned" | "gone";
 
 export type PriceComparison = "<" | ">" | "<=" | ">=" | "=";
 
@@ -45,8 +40,7 @@ export type SearchQualifier =
   | { key: "text"; value: string };
 
 export type SearchSimilarity =
-  | { kind: "like"; cardId: string }
-  | { kind: "mood"; text: string };
+  { kind: "like"; cardId: string } | { kind: "mood"; text: string };
 
 const MAX_MOOD_LENGTH = 200;
 const MAX_OCR_TEXT_LENGTH = 200;

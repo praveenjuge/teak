@@ -52,8 +52,7 @@ describe("Cloudflare image transformations", () => {
         const request = yield* signedImageRequest("grid");
         let capturedUrl = "";
         let capturedInit:
-          | (RequestInit & { cf?: Record<string, unknown> })
-          | null = null;
+          (RequestInit & { cf?: Record<string, unknown> }) | null = null;
         const response = yield* Effect.promise(() =>
           handleImageRequest(
             request,
@@ -88,8 +87,8 @@ describe("Cloudflare image transformations", () => {
       Effect.gen(function* () {
         const grid = yield* signedImageRequest("grid");
         let capturedInit:
-          | (RequestInit & { cf?: { image?: Record<string, unknown> } })
-          | null = null;
+          (RequestInit & { cf?: { image?: Record<string, unknown> } }) | null =
+          null;
         const fetchImage = (_input: RequestInfo | URL, init?: RequestInit) => {
           capturedInit = init ?? null;
           return Promise.resolve(

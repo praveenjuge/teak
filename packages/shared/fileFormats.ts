@@ -608,9 +608,7 @@ const refuse = (code: FileFormatValidationError["code"], message: string) =>
   Result.fail(new FileFormatValidationError(code, message));
 
 export type FileUploadErrorCode =
-  | "FILE_TOO_LARGE"
-  | "INVALID_INPUT"
-  | "TYPE_MISMATCH";
+  "FILE_TOO_LARGE" | "INVALID_INPUT" | "TYPE_MISMATCH";
 
 export const fileUploadErrorCode = (
   error: FileFormatValidationError

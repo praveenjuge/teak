@@ -95,8 +95,7 @@ const URL_ONLY = /^https?:\/\/\S+$/i;
 const MARKDOWN_ESCAPE = /\\([!-/:-@[-`{-~])/g;
 
 type LinePart =
-  | { kind: "text"; value: string }
-  | { kind: "url"; value: string };
+  { kind: "text"; value: string } | { kind: "url"; value: string };
 
 function lineUrl(parts: LinePart[]): string | null {
   const urls = parts.filter((part) => part.kind === "url");

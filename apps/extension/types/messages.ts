@@ -149,9 +149,7 @@ export type TeakSaveResponse =
   | SaveErrorResponse;
 
 export type CardPatchResponse =
-  | { status: "updated" }
-  | SaveUnauthenticatedResponse
-  | SaveErrorResponse;
+  { status: "updated" } | SaveUnauthenticatedResponse | SaveErrorResponse;
 
 export type SaveDetailsResponse =
   | {

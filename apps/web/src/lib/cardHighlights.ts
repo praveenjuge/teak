@@ -99,11 +99,7 @@ export const withNewHighlight = (
 };
 
 export type HighlightProblem =
-  | "failed"
-  | "limit"
-  | "noArticle"
-  | "rateLimited"
-  | "tooLong";
+  "failed" | "limit" | "noArticle" | "rateLimited" | "tooLong";
 
 export const highlightProblem = (error: unknown): HighlightProblem => {
   const { code, message } = appErrorData(error);

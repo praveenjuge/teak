@@ -92,8 +92,7 @@ export const makeSavedPageCheck = ({
       url: string
     ) {
       const entry = (yield* readStored(storage, cacheKey(account, url))) as
-        | { at?: unknown; saved?: unknown }
-        | undefined;
+        { at?: unknown; saved?: unknown } | undefined;
       const now = yield* Clock.currentTimeMillis;
       if (typeof entry?.at !== "number" || now - entry.at >= SAVED_CACHE_MS) {
         return;

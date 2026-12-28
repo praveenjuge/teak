@@ -30,7 +30,7 @@ function darkPixels(bytes: Uint8Array): number {
   const width = view.getUint32(16);
   const channels = bytes[25] === 6 ? 4 : 3;
   const chunks: Uint8Array[] = [];
-  for (let offset = 8; offset < bytes.length; ) {
+  for (let offset = 8; offset < bytes.length;) {
     const length = view.getUint32(offset);
     const type = new TextDecoder().decode(
       bytes.subarray(offset + 4, offset + 8)
@@ -44,7 +44,7 @@ function darkPixels(bytes: Uint8Array): number {
   const rowBytes = width * channels;
   let previous = new Uint8Array(rowBytes);
   let dark = 0;
-  for (let start = 0; start + 1 + rowBytes <= raw.length; ) {
+  for (let start = 0; start + 1 + rowBytes <= raw.length;) {
     const filter = raw[start] as number;
     const row = new Uint8Array(raw.subarray(start + 1, start + 1 + rowBytes));
     for (let index = 0; index < rowBytes; index++) {

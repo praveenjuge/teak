@@ -195,7 +195,7 @@
   }
 
   body {
-    @apply bg-gray-50 text-foreground dark:bg-gray-950;
+    @apply text-foreground bg-gray-50 dark:bg-gray-950;
   }
 }
 
@@ -219,9 +219,7 @@
   --teak-content-right: 0px;
   --teak-card-panel-width: 460px;
   --teak-toaster-center: calc(
-    50% +
-    (var(--teak-content-left) - var(--teak-content-right)) /
-    2
+    50% + (var(--teak-content-left) - var(--teak-content-right)) / 2
   );
 }
 

@@ -77,10 +77,7 @@ const rasterFacts = (
 };
 
 export type FinalizeImageError =
-  | ContainerError
-  | ImageFetchFailed
-  | MediaStoreFailed
-  | StoredSvgError;
+  ContainerError | ImageFetchFailed | MediaStoreFailed | StoredSvgError;
 
 const svgFacts = (
   env: Env,

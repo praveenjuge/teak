@@ -8,9 +8,7 @@ import type { VaultCallsEnv } from "../workflows/backend";
 import type { WorkflowBindingsEnv } from "../workflows/dispatch";
 
 export interface FilesOpsEnv
-  extends AiGatewayEnv,
-    VaultCallsEnv,
-    WorkflowBindingsEnv {
+  extends AiGatewayEnv, VaultCallsEnv, WorkflowBindingsEnv {
   AI?: WorkersAiBinding;
   /** `true` pauses every AI step (see `ai/aiGate.ts`). A secret. */
   AI_PAUSED?: string;

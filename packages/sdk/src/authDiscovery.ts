@@ -2,10 +2,7 @@ import type { OAuthSurface } from "@teak/shared/oauthSurfaces";
 import { authServer } from "./authServer";
 import { runOAuth } from "./oauthHttp";
 
-export {
-  OAUTH_SURFACES,
-  type OAuthSurface,
-} from "@teak/shared/oauthSurfaces";
+export { OAUTH_SURFACES, type OAuthSurface } from "@teak/shared/oauthSurfaces";
 export { validateOAuthUrl } from "@teak/shared/oauthUrl";
 
 export interface AuthDiscovery {

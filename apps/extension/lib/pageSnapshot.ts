@@ -137,9 +137,9 @@ const isSerializedPage = (
 ): value is { html: string; url: string } =>
   Boolean(
     value &&
-      typeof value === "object" &&
-      typeof (value as { html?: unknown }).html === "string" &&
-      typeof (value as { url?: unknown }).url === "string"
+    typeof value === "object" &&
+    typeof (value as { html?: unknown }).html === "string" &&
+    typeof (value as { url?: unknown }).url === "string"
   );
 
 /**

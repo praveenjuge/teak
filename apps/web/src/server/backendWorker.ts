@@ -16,8 +16,8 @@ export const readV1ThroughBackendWorker = () =>
   setWorkerTransport({
     fetch: (request) =>
       Effect.runPromise(
-        Effect.promise(
-          (): Promise<Response> => env.BACKEND.fetch(request)
+        Effect.promise((): Promise<Response> =>
+          env.BACKEND.fetch(request)
         ).pipe(timed("api", new URL(request.url).pathname))
       ),
     token: () =>

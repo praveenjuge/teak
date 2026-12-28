@@ -152,9 +152,9 @@ export const fetchRemoteAsset = Effect.fn("fetchRemoteAsset")(function* (
     request.url,
     request.fallbackContentType
   );
-  if (
-    !(contentType && isRemoteAssetContentTypeAllowed(request.kind, contentType))
-  ) {
+  if (!(
+    contentType && isRemoteAssetContentTypeAllowed(request.kind, contentType)
+  )) {
     yield* discardBody(response);
     return skip("unsupported_type");
   }

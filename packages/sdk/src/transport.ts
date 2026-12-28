@@ -236,12 +236,10 @@ export const createTransport = (options: TransportOptions) => {
     );
 
   const token = (from: () => MaybeToken) =>
-    Effect.flatMap(
-      ask(from),
-      (value): Effect.Effect<string, TeakApiError> =>
-        value
-          ? Effect.succeed(value)
-          : Effect.fail(new TeakApiError("AUTH_REQUIRED"))
+    Effect.flatMap(ask(from), (value): Effect.Effect<string, TeakApiError> =>
+      value
+        ? Effect.succeed(value)
+        : Effect.fail(new TeakApiError("AUTH_REQUIRED"))
     );
 
   /**

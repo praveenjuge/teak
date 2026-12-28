@@ -20,10 +20,7 @@ import type { CardDoc } from "./finish";
 // then by creation time and ID to break ties.
 
 export type CardListScope =
-  | "library"
-  | "archive"
-  | "libraryAndArchive"
-  | "trash";
+  "library" | "archive" | "libraryAndArchive" | "trash";
 
 export interface SavedAtBounds {
   gte?: number;

@@ -234,9 +234,9 @@ const scanFolderCards = Effect.fnUntraced(function* (
       continue;
     }
     const card = yield* loadCard(ctx, row.cardId);
-    if (
-      !(card && (yield* matchesStructuredFiltersWithText(ctx, card, options)))
-    ) {
+    if (!(
+      card && (yield* matchesStructuredFiltersWithText(ctx, card, options))
+    )) {
       continue;
     }
     matches.push(card);

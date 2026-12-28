@@ -32,14 +32,13 @@ export const unlessSuperseded =
     effect: Effect.Effect<A, E, R>
   ): Effect.Effect<A | B, E | E2, R | R2> =>
     effect.pipe(
-      Effect.catch(
-        (error): Effect.Effect<B, E | E2, R2> =>
-          isSuperseded(error)
-            ? Effect.fail(error)
-            : (level === "error" ? Effect.logError : Effect.logWarning)(label, {
-                cardId: job.cardId,
-                error: errorMessage(error),
-              }).pipe(Effect.andThen(orElse))
+      Effect.catch((error): Effect.Effect<B, E | E2, R2> =>
+        isSuperseded(error)
+          ? Effect.fail(error)
+          : (level === "error" ? Effect.logError : Effect.logWarning)(label, {
+              cardId: job.cardId,
+              error: errorMessage(error),
+            }).pipe(Effect.andThen(orElse))
       )
     );
 

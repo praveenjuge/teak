@@ -276,8 +276,7 @@ export const mcpToolOutcome = (
     return { outcome: "ok" };
   }
   const structured = result.structuredContent as
-    | { status?: unknown }
-    | undefined;
+    { status?: unknown } | undefined;
   const status =
     typeof structured?.status === "number" ? structured.status : undefined;
   return { outcome: status === 401 ? "unauthorized" : "error", status };

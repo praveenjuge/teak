@@ -212,8 +212,7 @@ export interface PreparedMarkdown {
 }
 
 export type PreparedText =
-  | PreparedMarkdown
-  | { code: string; colors: CodeColors; kind: "code" };
+  PreparedMarkdown | { code: string; colors: CodeColors; kind: "code" };
 
 const normalizeTitle = (text: string) =>
   text.replace(/\s+/gu, " ").trim().toLocaleLowerCase();

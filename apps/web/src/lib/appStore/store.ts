@@ -83,8 +83,7 @@ export interface InfiniteQueryOptions<Page, Param> {
 }
 
 type AnyQueryOptions =
-  | QueryOptions<unknown>
-  | InfiniteQueryOptions<unknown, unknown>;
+  QueryOptions<unknown> | InfiniteQueryOptions<unknown, unknown>;
 
 const isInfinite = (
   options: AnyQueryOptions
@@ -543,8 +542,7 @@ export class AppStore {
     return Effect.suspend(() => {
       const options = entry.options;
       const data = dataOf(entry.state.result) as
-        | InfiniteData<unknown>
-        | undefined;
+        InfiniteData<unknown> | undefined;
       if (
         !(options && isInfinite(options) && data) ||
         options.queryFn === skipToken
@@ -557,8 +555,7 @@ export class AppStore {
           ? pending
           : Effect.andThen(pending, () => {
               const refreshed = dataOf(entry.state.result) as
-                | InfiniteData<unknown>
-                | undefined;
+                InfiniteData<unknown> | undefined;
               return refreshed && refreshed.pages.length === data.pages.length
                 ? this.fetchNextPage(entry)
                 : Effect.void;
@@ -570,12 +567,10 @@ export class AppStore {
       }
       const queryFn = options.queryFn;
       const read = this.readOnce(entry, queryFn, next).pipe(
-        Effect.map(
-          (page): InfiniteData<unknown> => ({
-            pageParams: [...data.pageParams, next],
-            pages: [...data.pages, page],
-          })
-        )
+        Effect.map((page): InfiniteData<unknown> => ({
+          pageParams: [...data.pageParams, next],
+          pages: [...data.pages, page],
+        }))
       );
       return joined(this.run(entry, read, { fetchingNextPage: true }));
     });
@@ -617,8 +612,7 @@ export class AppStore {
   ): Effect.Effect<InfiniteData<unknown>, unknown> {
     const queryFn = options.queryFn as QueryFunction<unknown, unknown>;
     const held = dataOf(entry.state.result) as
-      | InfiniteData<unknown>
-      | undefined;
+      InfiniteData<unknown> | undefined;
     const count = Math.max(1, held?.pages.length ?? 0);
     const self = this;
     return Effect.gen(function* () {
@@ -896,9 +890,9 @@ export const hasPageAfter = (
 ): boolean =>
   Boolean(
     options &&
-      isInfinite(options) &&
-      data &&
-      nextParamOf(options, data as InfiniteData<unknown>) !== undefined
+    isInfinite(options) &&
+    data &&
+    nextParamOf(options, data as InfiniteData<unknown>) !== undefined
   );
 
 const nextParamOf = (

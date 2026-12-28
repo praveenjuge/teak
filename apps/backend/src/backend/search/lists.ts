@@ -218,16 +218,14 @@ const decodeWalk = Effect.fnUntraced(function* (
   }>(cursor);
   const walk =
     position === null || position === "end" ? undefined : position.walk;
-  if (
-    !(
-      walk &&
-      walk.seed === seed &&
-      Number.isInteger(walk.segment) &&
-      walk.segment >= 0 &&
-      walk.segment < 4 &&
-      (walk.after === null || typeof walk.after === "string")
-    )
-  ) {
+  if (!(
+    walk &&
+    walk.seed === seed &&
+    Number.isInteger(walk.segment) &&
+    walk.segment >= 0 &&
+    walk.segment < 4 &&
+    (walk.after === null || typeof walk.after === "string")
+  )) {
     return start;
   }
   return { segment: walk.segment, after: walk.after };

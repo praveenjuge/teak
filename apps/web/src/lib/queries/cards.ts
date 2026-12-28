@@ -112,8 +112,7 @@ const oneCard = (input: { id: string } | SkipToken) => ({
 });
 
 export type HiddenCardsView =
-  | { folderId: string }
-  | { view: "all" | "favorites" | "archive" | "trash" };
+  { folderId: string } | { view: "all" | "favorites" | "archive" | "trash" };
 
 export const cardQueries = {
   search: (args: LibraryArgs | SkipToken, numItems = LIBRARY_PAGE_SIZE) => ({

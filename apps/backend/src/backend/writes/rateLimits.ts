@@ -18,8 +18,7 @@ interface LimitArgs {
 }
 
 export type LimitResult =
-  | { ok: true; retryAfter?: number }
-  | { ok: false; retryAfter: number };
+  { ok: true; retryAfter?: number } | { ok: false; retryAfter: number };
 
 interface BucketRow {
   id: string;

@@ -544,8 +544,7 @@ export const updateCardFields = Effect.fnUntraced(function* (
     : null;
   if (reservation === "skipped") {
     state.processingStatus = card.processingStatus as
-      | ProcessingStatus
-      | undefined;
+      ProcessingStatus | undefined;
   }
   const pipelineDelayMs = reservation === "skipped" ? null : reservation;
 

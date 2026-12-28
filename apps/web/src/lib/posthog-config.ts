@@ -87,7 +87,7 @@ const framesOf = (entry: ExceptionEntry) => entry.stacktrace?.frames ?? [];
 const isExtensionFrame = ({ filename }: ExceptionFrame) =>
   Boolean(
     filename &&
-      INJECTED_FRAME_PREFIXES.some((prefix) => filename.startsWith(prefix))
+    INJECTED_FRAME_PREFIXES.some((prefix) => filename.startsWith(prefix))
   );
 
 const isBundledFrame = ({ filename }: ExceptionFrame) =>

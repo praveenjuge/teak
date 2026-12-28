@@ -443,23 +443,23 @@ export const revokeAuthkitSession = Effect.fn("workos.revokeSession")(
 
 export const disconnectConnection = Effect.fn("workos.disconnectConnection")(
   function* (ctx: AccountContext, { consentId }: { consentId: string }) {
-    if (
-      !(ctx.session && ctx.teakUserId && CONNECT_CONSENT_ID.test(consentId))
-    ) {
+    if (!(
+      ctx.session &&
+      ctx.teakUserId &&
+      CONNECT_CONSENT_ID.test(consentId)
+    )) {
       return yield* Effect.fail(failure("WorkOS sign-in required"));
     }
     const teakUserId = ctx.teakUserId;
     const workosUserId = ctx.session.workosUserId;
     const rows = yield* consentRows(ctx, consentId);
     const [row] = rows;
-    if (
-      !(
-        rows.length === 1 &&
-        row &&
-        row.userId === teakUserId &&
-        row.workosUserId === workosUserId
-      )
-    ) {
+    if (!(
+      rows.length === 1 &&
+      row &&
+      row.userId === teakUserId &&
+      row.workosUserId === workosUserId
+    )) {
       return yield* Effect.fail(failure("Connection unavailable"));
     }
     const allowed = yield* ctx.writing((w) =>

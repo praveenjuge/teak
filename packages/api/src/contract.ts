@@ -364,11 +364,7 @@ export const PUBLIC_API_OPERATION_IDS = Object.keys(
 ) as PublicApiOperationId[];
 
 export type PublicApiQueryValue =
-  | boolean
-  | number
-  | string
-  | readonly string[]
-  | undefined;
+  boolean | number | string | readonly string[] | undefined;
 
 /** One call to an operation by id, with its inputs as values. */
 export interface PublicApiOperationCall {
@@ -550,11 +546,7 @@ export const SEARCH_QUERY_HELP =
 
 /** How a card list parameter's value is written. */
 export type CardListParamKind =
-  | "boolean"
-  | "enum"
-  | "integer"
-  | "text"
-  | "timestamp";
+  "boolean" | "enum" | "integer" | "text" | "timestamp";
 
 export interface CardListParamSpec {
   /**

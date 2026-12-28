@@ -17,11 +17,7 @@ export const TELEMETRY_ERROR_CLASSES = [
 export type TelemetryErrorClass = (typeof TELEMETRY_ERROR_CLASSES)[number];
 
 export type TelemetryAttributeValue =
-  | string
-  | number
-  | boolean
-  | null
-  | undefined;
+  string | number | boolean | null | undefined;
 
 export type TelemetryAttributes = Record<string, TelemetryAttributeValue>;
 

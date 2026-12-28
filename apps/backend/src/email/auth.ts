@@ -28,8 +28,7 @@ export type SenderRejection =
   | "no_from";
 
 export type SenderVerdict =
-  | { from: string; ok: true }
-  | { ok: false; reason: SenderRejection };
+  { from: string; ok: true } | { ok: false; reason: SenderRejection };
 
 interface ResultInfo {
   method: string;

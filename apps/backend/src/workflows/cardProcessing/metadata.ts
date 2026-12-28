@@ -139,8 +139,7 @@ const linkSiteSummary = (job: CardJob, loaded: LoadedCard) => {
   ).pipe(
     Effect.map((hydrated): string | undefined => {
       const raw = hydrated.metadata.linkCategory?.raw as
-        | { remote?: { sourceUrl?: unknown; summary?: unknown } }
-        | undefined;
+        { remote?: { sourceUrl?: unknown; summary?: unknown } } | undefined;
       if (raw?.remote?.sourceUrl !== (card.url || linkCategory.sourceUrl)) {
         return undefined;
       }

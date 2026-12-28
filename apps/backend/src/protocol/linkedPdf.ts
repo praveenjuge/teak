@@ -5,10 +5,7 @@ export interface FilesLinkedPdfParams {
 
 /** Why the PDF was not stored; nothing was written to R2. */
 export type FilesLinkedPdfSkipReason =
-  | "fetch_failed"
-  | "http_error"
-  | "too_large"
-  | "unsupported_type";
+  "fetch_failed" | "http_error" | "too_large" | "unsupported_type";
 
 export type FilesLinkedPdfResult =
   | {

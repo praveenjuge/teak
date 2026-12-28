@@ -60,8 +60,7 @@ export const connectResources = (
 const LAST_SEEN_INTERVAL_MS = 5 * 60 * 1000;
 
 export type ConsentAuthorization =
-  | { status: "ok"; teakUserId: string }
-  | { reason: string; status: "denied" };
+  { status: "ok"; teakUserId: string } | { reason: string; status: "denied" };
 
 type ConsentDoc = Doc<"workosConsents">;
 

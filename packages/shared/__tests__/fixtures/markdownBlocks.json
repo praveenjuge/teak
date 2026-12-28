@@ -87,7 +87,10 @@
         {
           "type": "table",
           "header": ["Plan", "Price"],
-          "rows": [["Free", "$0"], ["Pro", "**$8**"]]
+          "rows": [
+            ["Free", "$0"],
+            ["Pro", "**$8**"]
+          ]
         }
       ]
     },

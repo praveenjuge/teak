@@ -78,8 +78,7 @@ export const gridView = (grid: {
 
 const navigationEntry = (): PerformanceNavigationTiming | undefined =>
   performance.getEntriesByType("navigation")[0] as
-    | PerformanceNavigationTiming
-    | undefined;
+    PerformanceNavigationTiming | undefined;
 
 /** The app page's parts the Worker timed (server/serverTiming.ts). */
 const SERVER_PARTS = [

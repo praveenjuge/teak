@@ -67,18 +67,16 @@ export const inboundAttachment = Effect.fn("email.inboundAttachment")(
     if (byteLength(body) > MAX_ATTACHMENT_REQUEST_BYTES) {
       return json(413, { error: "too_large" });
     }
-    if (
-      !(
-        isRecord(body) &&
-        body.v === 1 &&
-        typeof body.receiptKey === "string" &&
-        body.receiptKey.length <= MAX_RECEIPT_KEY_LENGTH &&
-        Number.isSafeInteger(body.index) &&
-        typeof body.fileKey === "string" &&
-        body.fileKey.length <= 1024 &&
-        (body.size === undefined || Number.isSafeInteger(body.size))
-      )
-    ) {
+    if (!(
+      isRecord(body) &&
+      body.v === 1 &&
+      typeof body.receiptKey === "string" &&
+      body.receiptKey.length <= MAX_RECEIPT_KEY_LENGTH &&
+      Number.isSafeInteger(body.index) &&
+      typeof body.fileKey === "string" &&
+      body.fileKey.length <= 1024 &&
+      (body.size === undefined || Number.isSafeInteger(body.size))
+    )) {
       return json(400, { error: "invalid_payload" });
     }
     const receipt = parseReceiptKey(body.receiptKey);

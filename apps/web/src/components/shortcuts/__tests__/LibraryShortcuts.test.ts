@@ -18,9 +18,8 @@ const { isApplePlatform } = await import("@/lib/platform");
 const { testRouter } = await import("@/__tests__/helpers/router");
 const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
 const { routerAtom } = await import("@/lib/routerAtom");
-const { LibraryShortcuts, shortcutServices } = await import(
-  "../LibraryShortcuts"
-);
+const { LibraryShortcuts, shortcutServices } =
+  await import("../LibraryShortcuts");
 await import("../ShortcutsSheet");
 
 let root: Page | undefined;

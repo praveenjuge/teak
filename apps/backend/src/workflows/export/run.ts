@@ -229,15 +229,13 @@ export const runExport = (
         numItems: SNAPSHOT_PAGE_SIZE,
       })
     ).pipe(
-      Effect.map(
-        (page): Omit<SnapshotPage, "canceled"> => ({
-          addedBytes: page.addedBytes,
-          addedCount: page.cardIds.length,
-          cardIds: page.cardIds,
-          cursor: page.cursor,
-          isDone: page.isDone,
-        })
-      )
+      Effect.map((page): Omit<SnapshotPage, "canceled"> => ({
+        addedBytes: page.addedBytes,
+        addedCount: page.cardIds.length,
+        cardIds: page.cardIds,
+        cursor: page.cursor,
+        isDone: page.isDone,
+      }))
     );
 
   // Set once the run reaches "build archive": from then on a failed or

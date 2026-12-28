@@ -6,9 +6,8 @@ GlobalRegistrator.register({ url: "http://localhost:3000" });
 const { Editor } = await import("@tiptap/core");
 const { Markdown } = await import("@tiptap/markdown");
 const { TextSelection } = await import("@tiptap/pm/state");
-const { documentExtensions, prepareMarkdownDocument } = await import(
-  "../markdownDocument"
-);
+const { documentExtensions, prepareMarkdownDocument } =
+  await import("../markdownDocument");
 const {
   MAX_TABLE_COLUMNS,
   MAX_TABLE_ROWS,

@@ -57,11 +57,7 @@ export const ONBOARDING_SMART_FOLDER = {
 } as const;
 
 export type OnboardingSlot =
-  | "file"
-  | "linkImage"
-  | "screenshot"
-  | "scrub"
-  | "thumbnail";
+  "file" | "linkImage" | "screenshot" | "scrub" | "thumbnail";
 
 export interface OnboardingUpload {
   mimeType: string;

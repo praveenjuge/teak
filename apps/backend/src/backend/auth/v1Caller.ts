@@ -33,12 +33,7 @@ import { checkSessionToken } from "./workosSession";
 // runs this once per request and hands the answer on (`EdgeHandoff`).
 
 export type ApiCardSource =
-  | "api"
-  | "mcp"
-  | "cli"
-  | "raycast"
-  | "extension"
-  | TeakClientSource;
+  "api" | "mcp" | "cli" | "raycast" | "extension" | TeakClientSource;
 
 export const isTeakApp = (source: ApiCardSource): source is TeakClientSource =>
   (TEAK_CLIENT_SOURCES as readonly string[]).includes(source);

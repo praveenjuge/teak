@@ -415,11 +415,7 @@ export interface FolderRulesInput {
   autoTags?: string[];
 }
 export type FolderRuleRunStatus =
-  | "running"
-  | "done"
-  | "undoing"
-  | "undone"
-  | "superseded";
+  "running" | "done" | "undoing" | "undone" | "superseded";
 /** A pass of a folder's rules over the library; it can be undone for a day. */
 export interface FolderRuleRun {
   canUndo: boolean;
@@ -642,17 +638,16 @@ export interface UploadedFile {
   fileKey: string;
 }
 /** A file to save as a card with `cards.createFromFile`. */
-export interface CreateCardFromFileInput
-  extends Omit<
-    CreateCardInput,
-    | "fileEtag"
-    | "fileKey"
-    | "fileName"
-    | "fileSize"
-    | "mimeType"
-    | "pageSnapshotKey"
-    | "url"
-  > {
+export interface CreateCardFromFileInput extends Omit<
+  CreateCardInput,
+  | "fileEtag"
+  | "fileKey"
+  | "fileName"
+  | "fileSize"
+  | "mimeType"
+  | "pageSnapshotKey"
+  | "url"
+> {
   bytes: Blob | ArrayBuffer | ArrayBufferView;
   fileName: string;
   /** Its MIME type; read from a Blob or the file name when left out. */
@@ -663,8 +658,10 @@ export interface CreateCardFromFileInput
   uploaded?: UploadedFile;
 }
 /** The card an upload becomes, sent before its file. */
-export interface UploadCardInput
-  extends Pick<CreateCardInput, "cardType" | "content" | "notes" | "tags"> {
+export interface UploadCardInput extends Pick<
+  CreateCardInput,
+  "cardType" | "content" | "notes" | "tags"
+> {
   /**
    * Your own ID for this save, at most 100 characters: trying the whole
    * upload again with it never makes a second card.

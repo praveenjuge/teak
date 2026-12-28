@@ -16,9 +16,7 @@ import {
 } from "./oauthHttp";
 
 export type AuthDiscoveryError =
-  | OAuthForeignFailure
-  | OAuthInvalid
-  | OAuthTimedOut;
+  OAuthForeignFailure | OAuthInvalid | OAuthTimedOut;
 
 const caches = new WeakMap<
   typeof fetch,
@@ -101,12 +99,9 @@ const readAuthServer = Effect.fn("teak.oauth.discovery")(function* (
   );
   const tokenEndpoint = yield* issuerEndpoint(document.token_endpoint);
   const codeChallengeMethods = document.code_challenge_methods_supported;
-  if (
-    !(
-      Array.isArray(codeChallengeMethods) &&
-      codeChallengeMethods.includes("S256")
-    )
-  ) {
+  if (!(
+    Array.isArray(codeChallengeMethods) && codeChallengeMethods.includes("S256")
+  )) {
     return yield* invalid("OAuth server does not support S256 PKCE");
   }
   const clients = yield* object(document.clients);

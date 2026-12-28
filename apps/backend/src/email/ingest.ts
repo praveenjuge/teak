@@ -497,9 +497,8 @@ export const finalizeAttachment = Effect.fn("email.finalizeAttachment")(
       );
       return { cardId, status: "saved" } as FinalizeOutcome;
     }).pipe(
-      Effect.catchCause(
-        (cause): Effect.Effect<FinalizeOutcome, unknown> =>
-          failedFinalize(bg, args, claim.claimToken, held, thrownBy(cause))
+      Effect.catchCause((cause): Effect.Effect<FinalizeOutcome, unknown> =>
+        failedFinalize(bg, args, claim.claimToken, held, thrownBy(cause))
       )
     );
   }

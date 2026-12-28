@@ -7,8 +7,7 @@ export interface EditorAnchor {
   dom: HTMLElement;
   /** "table" sits over the top right corner; a function gives the room a menu at the caret may use. */
   placement?:
-    | "table"
-    | ((caret: DOMRect, editor: HTMLElement) => Positioning.Rect);
+    "table" | ((caret: DOMRect, editor: HTMLElement) => Positioning.Rect);
 }
 
 // Tiptap's virtual caret moves when a surrounding scroller moves, even

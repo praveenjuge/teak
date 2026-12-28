@@ -57,34 +57,27 @@ const apiKeyRows = (
     query.pipe(
       Effect.flatMap(decodeKeyRows),
       Effect.map((rows) =>
-        rows.map(
-          (row): ApiKeyRow => ({
-            creationTime: row.creation_time,
-            env: row.env,
-            expiresAt: row.expires_at,
-            gracePeriodEnd: row.grace_period_end,
-            hash: row.hash,
-            id: row.id,
-            lastUsedAt: row.last_used_at,
-            lookupPrefix: row.lookup_prefix,
-            name: row.name,
-            ownerId: row.owner_id,
-            remaining: row.remaining,
-            scopes: [...row.scopes],
-            status: row.status,
-            type: row.type,
-          })
-        )
+        rows.map((row): ApiKeyRow => ({
+          creationTime: row.creation_time,
+          env: row.env,
+          expiresAt: row.expires_at,
+          gracePeriodEnd: row.grace_period_end,
+          hash: row.hash,
+          id: row.id,
+          lastUsedAt: row.last_used_at,
+          lookupPrefix: row.lookup_prefix,
+          name: row.name,
+          ownerId: row.owner_id,
+          remaining: row.remaining,
+          scopes: [...row.scopes],
+          status: row.status,
+          type: row.type,
+        }))
       )
     )
   );
 export type ApiKeyStatus =
-  | "active"
-  | "disabled"
-  | "revoked"
-  | "rotating"
-  | "expired"
-  | "exhausted";
+  "active" | "disabled" | "revoked" | "rotating" | "expired" | "exhausted";
 
 export const API_KEY_LIST_LIMIT = 100;
 
@@ -303,10 +296,10 @@ export const storedOwnerIsLive = Effect.fnUntraced(function* (
   );
   return Boolean(
     row?.workosUserId &&
-      row.deletedAt === null &&
-      row.workosDeletedAt === null &&
-      row.deletionStartedAt === null &&
-      row.emailVerified !== 0
+    row.deletedAt === null &&
+    row.workosDeletedAt === null &&
+    row.deletionStartedAt === null &&
+    row.emailVerified !== 0
   );
 });
 

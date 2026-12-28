@@ -69,9 +69,8 @@ const seedLinks = (
       })
     )
     .pipe(
-      Effect.map(
-        (seeded): SeedResult =>
-          seeded ? { status: "seeded", cards: defs.length } : ALREADY_SEEDED
+      Effect.map((seeded): SeedResult =>
+        seeded ? { status: "seeded", cards: defs.length } : ALREADY_SEEDED
       )
     );
 

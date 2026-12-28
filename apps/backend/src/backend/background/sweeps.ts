@@ -279,12 +279,10 @@ const listAuthFailures = Effect.fnUntraced(function* (
  */
 export const reportAuthFailures = Effect.fn("crons.reportAuthFailures")(
   function* (env: Env, scheduledTime: number) {
-    if (
-      !(
-        readSecret(env, settings.workosApiKey) &&
-        readSecret(env, settings.posthogProjectToken)?.trim()
-      )
-    ) {
+    if (!(
+      readSecret(env, settings.workosApiKey) &&
+      readSecret(env, settings.posthogProjectToken)?.trim()
+    )) {
       return 0;
     }
     const end = new Date(Math.floor(scheduledTime / HOUR_MS) * HOUR_MS);

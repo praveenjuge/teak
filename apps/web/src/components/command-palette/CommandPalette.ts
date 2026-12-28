@@ -51,15 +51,13 @@ interface Places {
 
 /** The rows that don't depend on a search: folders and Settings pages. */
 const PalettePlaces = UiAtom.share(
-  Atom.make(
-    (get): Places => ({
-      folders: dataOf(get(foldersAtom)),
-      // Plan stays listed while loading, as in Settings itself.
-      settingsSections: visibleSettingsSections(
-        dataOf(get(billingAtom))?.enabled ?? true
-      ),
-    })
-  ),
+  Atom.make((get): Places => ({
+    folders: dataOf(get(foldersAtom)),
+    // Plan stays listed while loading, as in Settings itself.
+    settingsSections: visibleSettingsSections(
+      dataOf(get(billingAtom))?.enabled ?? true
+    ),
+  })),
   { name: "PalettePlaces" }
 );
 

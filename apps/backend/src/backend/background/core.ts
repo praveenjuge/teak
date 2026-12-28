@@ -32,7 +32,8 @@ export type CoreOps = CoreOpMethods;
 export const CORE_OP_TIMEOUT_MS = 120_000;
 
 export interface CoreEnv
-  extends Pick<
+  extends
+    Pick<
       ReadEnv,
       "CORE" | "FILES_BASE" | "FILES_SIGNING_SECRET" | "R2_KEY_PREFIX"
     >,

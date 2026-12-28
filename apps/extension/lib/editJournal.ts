@@ -72,8 +72,7 @@ export const makeEditJournal = (options: EditJournalOptions) => {
   const identityKey = (owner: string) => `teakSyncIdentity:${owner}`;
   const unsentKey = (owner: string) => `teakSyncUnsent:${owner}`;
   let open:
-    | { readonly owner: string; readonly runtime: JournalRuntime }
-    | undefined;
+    { readonly owner: string; readonly runtime: JournalRuntime } | undefined;
   let syncing: Fiber.Fiber<unknown, unknown> | undefined;
 
   const identity = (owner: string) =>

@@ -30,13 +30,7 @@ export const isLinkCategory = (value: string): value is LinkCategory =>
   (LINK_CATEGORIES as readonly string[]).includes(value);
 
 export type LinkDoneVerb =
-  | "read"
-  | "watched"
-  | "listened"
-  | "bought"
-  | "cooked"
-  | "played"
-  | "done";
+  "read" | "watched" | "listened" | "bought" | "cooked" | "played" | "done";
 
 export const LINK_CATEGORY_DONE_VERB: Record<LinkCategory, LinkDoneVerb> = {
   book: "read",

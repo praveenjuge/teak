@@ -85,8 +85,7 @@ export function effectTest(
  */
 export const withAccount = (label: string, options?: AccountOptions) => {
   let runtime:
-    | ManagedRuntime.ManagedRuntime<Harness | TestAccount, never>
-    | undefined;
+    ManagedRuntime.ManagedRuntime<Harness | TestAccount, never> | undefined;
   const current = () => {
     runtime ??= ManagedRuntime.make(
       TestAccount.layer(label, options).pipe(Layer.provideMerge(HarnessLayer))

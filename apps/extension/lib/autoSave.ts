@@ -1,10 +1,5 @@
 export type AutoSaveState =
-  | "idle"
-  | "loading"
-  | "success"
-  | "error"
-  | "invalid-url"
-  | "duplicate";
+  "idle" | "loading" | "success" | "error" | "invalid-url" | "duplicate";
 
 export const TAB_READ_DELAY_MS = 300;
 

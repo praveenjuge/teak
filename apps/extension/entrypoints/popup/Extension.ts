@@ -105,9 +105,10 @@ const loadLocale = Effect.gen(function* () {
   const locale = yield* readUiLocale();
   return { locale, messages: yield* localeMessages(locale) } as PopupLocale;
 }).pipe(
-  Effect.orElseSucceed(
-    (): PopupLocale => ({ locale: DEFAULT_LOCALE, messages: englishMessages })
-  ),
+  Effect.orElseSucceed((): PopupLocale => ({
+    locale: DEFAULT_LOCALE,
+    messages: englishMessages,
+  })),
   Effect.tap((loaded) =>
     Effect.sync(() => {
       document.documentElement.lang = htmlLang(loaded.locale);

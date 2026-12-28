@@ -64,8 +64,7 @@ export interface FilesVideoFrameResult {
  * HTML gzip-compressed and base64-encoded so 2 MiB pages fit in 1 MiB.
  */
 export type FilesCaptureScreenshotParams = { destinationKey: string } & (
-  | { archiveKey: string }
-  | { htmlGzipBase64: string }
+  { archiveKey: string } | { htmlGzipBase64: string }
 );
 
 export interface FilesCaptureScreenshotResult {

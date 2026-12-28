@@ -9,15 +9,13 @@ if (!GlobalRegistrator.isRegistered) {
 }
 
 const { act, openPage, draw } = await import("@/__tests__/helpers/page");
-const { configureAnalytics, resetAnalytics } = await import(
-  "@teak/shared/analytics"
-);
+const { configureAnalytics, resetAnalytics } =
+  await import("@teak/shared/analytics");
 const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
 const transport = await createAppTransport();
 const Component = await import("effect/ui/Component");
-const { ChangeArchived, RevisitDeck, TellKept } = await import(
-  "../RevisitDeck"
-);
+const { ChangeArchived, RevisitDeck, TellKept } =
+  await import("../RevisitDeck");
 
 const Deck = RevisitDeck.pipe(
   Component.provide(

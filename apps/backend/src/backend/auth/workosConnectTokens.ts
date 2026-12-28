@@ -134,13 +134,11 @@ function connectTokenCheck(
   ConnectTokenCheck<WorkosConnectPrincipal | WorkosRevocationPrincipal>
 > {
   return Effect.gen(function* () {
-    if (
-      !(
-        isWorkosIssuer(config.issuer) &&
-        config.audience &&
-        looksLikeAccessToken(token)
-      )
-    ) {
+    if (!(
+      isWorkosIssuer(config.issuer) &&
+      config.audience &&
+      looksLikeAccessToken(token)
+    )) {
       return null;
     }
     const keys = remoteKeySet(new URL("/oauth2/jwks", config.issuer).href);

@@ -325,15 +325,13 @@ export const createHighlight = Effect.fnUntraced(function* (
   yield* assertQuote(args.quote);
   const note = cleanHighlightNote(args.note);
   yield* assertNote(note);
-  if (
-    !(
-      Number.isSafeInteger(args.start) &&
-      Number.isSafeInteger(args.end) &&
-      args.start >= 0 &&
-      args.end > args.start &&
-      args.end - args.start === args.quote.length
-    )
-  ) {
+  if (!(
+    Number.isSafeInteger(args.start) &&
+    Number.isSafeInteger(args.end) &&
+    args.start >= 0 &&
+    args.end > args.start &&
+    args.end - args.start === args.quote.length
+  )) {
     return yield* fail(
       "INVALID_INPUT",
       HIGHLIGHT_ERROR_MESSAGES.INVALID_OFFSETS

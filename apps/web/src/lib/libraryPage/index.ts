@@ -243,8 +243,7 @@ export const makeLibraryPage = (
       (failure
         ? undefined
         : (keepSamePage(options.queryKey)(last?.data, last) as
-            | Pages
-            | undefined));
+            Pages | undefined));
     return {
       answered: Boolean(data),
       cards: shown ? libraryCards(shown) : NO_CARDS,
@@ -381,7 +380,7 @@ export const makeLibraryPage = (
       suggestion: foundNothing ? get(suggestionAtom) : null,
       todo: Boolean(
         parseSearchQuery(query).todo ||
-          parseSearchQuery(get(smartQueryAtom) ?? "").todo
+        parseSearchQuery(get(smartQueryAtom) ?? "").todo
       ),
     };
   });

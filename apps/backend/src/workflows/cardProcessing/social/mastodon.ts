@@ -133,9 +133,11 @@ export const mastodonStatus = (
       `${ref.origin}/api/v1/statuses/${ref.id}`,
       deps
     );
-    if (
-      !(status?.url && status.id === ref.id && sameSocialUrl(status.url, url))
-    ) {
+    if (!(
+      status?.url &&
+      status.id === ref.id &&
+      sameSocialUrl(status.url, url)
+    )) {
       return null;
     }
 

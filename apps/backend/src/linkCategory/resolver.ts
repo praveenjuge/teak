@@ -5,11 +5,7 @@ import {
 } from "@teak/shared/linkCategories";
 
 export type LinkCategoryResolutionReason =
-  | "domain_rule"
-  | "path_rule"
-  | "provider_mapping"
-  | "heuristic"
-  | "fallback";
+  "domain_rule" | "path_rule" | "provider_mapping" | "heuristic" | "fallback";
 
 export interface LinkCategoryResolution {
   category: LinkCategory;
@@ -159,15 +155,13 @@ const DOMAIN_RULES: DomainRule[] = [
     category: "social_post",
     pathIncludes: [SUBSTACK_NOTE_PATH],
   },
-  ...MASTODON_HOSTS.map(
-    (domain): DomainRule => ({
-      domain,
-      category: "social_post",
-      exactHost: true,
-      pathIncludes: [MASTODON_STATUS_PATH],
-      description: `${domain} status`,
-    })
-  ),
+  ...MASTODON_HOSTS.map((domain): DomainRule => ({
+    domain,
+    category: "social_post",
+    exactHost: true,
+    pathIncludes: [MASTODON_STATUS_PATH],
+    description: `${domain} status`,
+  })),
   { domain: "apps.apple.com", category: "app", pathIncludes: [/\/app\//i] },
   {
     domain: "play.google.com",

@@ -10,9 +10,8 @@ const signedOut = mock(() => undefined);
 mock.module("@/lib/sign-out-client", () => ({
   signOut: Effect.sync(signedOut),
 }));
-const { act, openPage, renderHtml, draw } = await import(
-  "@/__tests__/helpers/page"
-);
+const { act, openPage, renderHtml, draw } =
+  await import("@/__tests__/helpers/page");
 const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
 const transport = await createAppTransport();
 const { accountQueries } = await import("@/lib/queries/account");

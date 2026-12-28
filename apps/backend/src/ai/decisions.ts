@@ -189,11 +189,9 @@ const readAnswer = (
       ? { type: "noul", noul: answer.noul }
       : null;
   }
-  if (
-    !(
-      isProbability(answer.confidence) && isProbabilityMap(answer.probabilities)
-    )
-  ) {
+  if (!(
+    isProbability(answer.confidence) && isProbabilityMap(answer.probabilities)
+  )) {
     return null;
   }
   if (question.type === "choice") {

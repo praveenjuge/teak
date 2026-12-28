@@ -111,8 +111,7 @@ export const isProcessAlive = (pid: number): boolean =>
 // is never mistaken for the stack. Null when `ps` can't run (an image
 // without procps), which proves nothing either way.
 const commands = ():
-  | { command: string; pgid: number; pid: number }[]
-  | null => {
+  { command: string; pgid: number; pid: number }[] | null => {
   const output = Result.try(() =>
     execFileSync("ps", ["-axo", "pid=,pgid=,command="], { encoding: "utf-8" })
   );

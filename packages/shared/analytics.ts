@@ -65,10 +65,7 @@ export type ThumbnailReplaceSource = "drop" | "paste" | "pick" | "api";
 type NoProperties = Record<string, never>;
 
 export type UpgradePlacement =
-  | "save_toast"
-  | "composer_toast"
-  | "paste_toast"
-  | "settings";
+  "save_toast" | "composer_toast" | "paste_toast" | "settings";
 
 /**
  * Who archived or deleted a card: `app` for the signed-in web and native apps
@@ -76,12 +73,7 @@ export type UpgradePlacement =
  * (`publicApi/http/callerSource.ts`).
  */
 export type CardChangeSource =
-  | "app"
-  | "api"
-  | "cli"
-  | "raycast"
-  | "extension"
-  | "mcp";
+  "app" | "api" | "cli" | "raycast" | "extension" | "mcp";
 
 export const SIGNUP_PLATFORMS = ["web", "apple", "android"] as const;
 export type SignupPlatform = (typeof SIGNUP_PLATFORMS)[number] | "unknown";
@@ -117,11 +109,7 @@ export const signupMethodFromWorkos = (
   method ? (WORKOS_METHODS[method] ?? "other") : undefined;
 
 export type DeadLinkCheckOutcome =
-  | "alive"
-  | "dead"
-  | "unsure"
-  | "cached_alive"
-  | "cached_dead";
+  "alive" | "dead" | "unsure" | "cached_alive" | "cached_dead";
 
 export interface ClientEventCatalog {
   archived_copy_opened: { surface: "open_page" };

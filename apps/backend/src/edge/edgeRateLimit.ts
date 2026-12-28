@@ -41,8 +41,7 @@ export const EDGE_RATE_LIMIT_PERIOD_SECONDS = 60;
 export const MCP_EDGE_RATE_LIMITED_CODE = -31_429;
 
 export type EdgeRateLimitOutcome =
-  | { response: Response }
-  | { handoff: EdgeHandoff };
+  { response: Response } | { handoff: EdgeHandoff };
 
 const IPV4_MAPPED_REGEX = /^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/u;
 const HEXTET_REGEX = /^[0-9a-f]{1,4}$/u;

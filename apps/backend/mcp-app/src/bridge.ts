@@ -105,9 +105,8 @@ export class HostBridge {
         protocolVersion: MCP_APPS_PROTOCOL_VERSION,
       }).pipe(
         Effect.map((result) => {
-          this.context = (
-            result as { hostContext?: HostContext } | undefined
-          )?.hostContext;
+          this.context = (result as { hostContext?: HostContext } | undefined)
+            ?.hostContext;
           this.notify("ui/notifications/initialized", {});
           return this.context;
         }),

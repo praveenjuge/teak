@@ -126,7 +126,10 @@
         "fNumber": 8,
         "focalLength": 23.99
       },
-      "fields": [["aperture", "f/8"], ["focalLength", "24 mm"]]
+      "fields": [
+        ["aperture", "f/8"],
+        ["focalLength", "24 mm"]
+      ]
     },
     {
       "name": "rounds ISO",

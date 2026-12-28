@@ -19,9 +19,9 @@ const survivesJsonRoundTrip = (value: unknown): boolean => {
   }
   return Boolean(
     value &&
-      typeof value === "object" &&
-      Object.getPrototypeOf(value) === Object.prototype &&
-      Object.values(value).every(survivesJsonRoundTrip)
+    typeof value === "object" &&
+    Object.getPrototypeOf(value) === Object.prototype &&
+    Object.values(value).every(survivesJsonRoundTrip)
   );
 };
 

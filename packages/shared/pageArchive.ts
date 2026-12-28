@@ -49,11 +49,7 @@ export const pageArchiveFailureFor = (
 };
 
 export type PageArchiveSkip =
-  | "already_archived"
-  | "frozen"
-  | "no_url"
-  | "not_link"
-  | "trashed";
+  "already_archived" | "frozen" | "no_url" | "not_link" | "trashed";
 
 export interface PageArchiveCandidate {
   hasHighlights?: boolean;

@@ -12,8 +12,8 @@ const transport = await createAppTransport();
 transport.seed("getMe", {
   data: { id: "user_a", email: "a@example.com", canCreateCard: true },
 });
-const uploadFile = mock(
-  (): Effect.Effect<unknown> => Effect.succeed({ success: true })
+const uploadFile = mock((): Effect.Effect<unknown> =>
+  Effect.succeed({ success: true })
 );
 mock.module("@/lib/upload/fileUploads", () => ({
   fileUploads: Effect.succeed({ uploadFile }),

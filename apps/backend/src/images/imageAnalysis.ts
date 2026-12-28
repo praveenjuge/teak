@@ -66,10 +66,7 @@ export class ImageSampleFailed extends Data.TaggedError("ImageSampleFailed")<{
 }> {}
 
 export type ImageAnalysisError =
-  | ContainerError
-  | ImageFetchFailed
-  | ImageSampleFailed
-  | StoredSvgError;
+  ContainerError | ImageFetchFailed | ImageSampleFailed | StoredSvgError;
 
 /**
  * The colours of the 64 px sample: read in plain JavaScript when it is a PNG

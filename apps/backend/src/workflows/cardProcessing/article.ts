@@ -194,8 +194,7 @@ export const extractArticle = Effect.fn("cardProcessing.extractArticle")(
 );
 
 export type SummaryOutcome =
-  | { status: "skipped"; reason: string }
-  | { status: "summarized" };
+  { status: "skipped"; reason: string } | { status: "summarized" };
 
 /**
  * "summarize article": the link's summary written again from its article's

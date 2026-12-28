@@ -55,12 +55,9 @@ export const pendingUploadOf = (
       ? { key: message.key, uploadedAt: message.uploadedAt }
       : null;
   }
-  if (
-    !(
-      isPendingUploadKey(message.object.key) &&
-      CREATE_ACTIONS.has(message.action)
-    )
-  ) {
+  if (!(
+    isPendingUploadKey(message.object.key) && CREATE_ACTIONS.has(message.action)
+  )) {
     return null;
   }
   const uploadedAt = Date.parse(String(message.eventTime));

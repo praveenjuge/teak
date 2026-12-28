@@ -67,8 +67,7 @@ export interface FinalizeUploadedCardResult {
   success: boolean;
 }
 
-export interface FileUploadDependencies
-  extends Partial<MultipartUploadDependencies> {
+export interface FileUploadDependencies extends Partial<MultipartUploadDependencies> {
   /** Told of a card Teak made as the file landed. */
   cardMade: (cardId: string) => Effect.Effect<unknown, unknown>;
   /** Asks for the card of a file whose upload named none. */

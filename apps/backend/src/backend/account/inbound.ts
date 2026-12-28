@@ -31,9 +31,9 @@ const senderVerified = Effect.fn("inbound.senderVerified")(function* (
   const [user] = rows;
   return Boolean(
     user &&
-      user.deletedAt === null &&
-      user.workosDeletedAt === null &&
-      user.emailVerified === 1
+    user.deletedAt === null &&
+    user.workosDeletedAt === null &&
+    user.emailVerified === 1
   );
 });
 

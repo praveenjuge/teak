@@ -38,8 +38,7 @@ export type GatePut = StoredObject | null;
 
 /** A write's answer, or that the gate refused it. */
 export type GateWrite<A> =
-  | { readonly blocked: false; readonly value: A }
-  | { readonly blocked: true };
+  { readonly blocked: false; readonly value: A } | { readonly blocked: true };
 
 const gateFailed = (message: string) =>
   new GateFailure({ cause: new Error(message) });

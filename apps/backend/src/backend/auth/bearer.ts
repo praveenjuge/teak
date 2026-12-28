@@ -13,10 +13,7 @@ export const looksLikeAccessToken = (token: string): boolean =>
   token.length <= MAX_BEARER_LENGTH && token.split(".").length === 3;
 
 export type BearerCredentialKind =
-  | "missing"
-  | "api_key"
-  | "workos_connect"
-  | "malformed";
+  "missing" | "api_key" | "workos_connect" | "malformed";
 
 export const bearerCredentialKind = (
   token: string | null

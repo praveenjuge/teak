@@ -201,14 +201,11 @@ export const inspectImageContainer = (
     inspectGif(bytes) ??
     inspectJpeg(bytes) ??
     inspectWebp(bytes);
-  if (
-    !(
-      containerFacts?.width &&
-      containerFacts.height &&
-      containerFacts.width * containerFacts.height <=
-        MAX_CONTAINER_DECODE_PIXELS
-    )
-  ) {
+  if (!(
+    containerFacts?.width &&
+    containerFacts.height &&
+    containerFacts.width * containerFacts.height <= MAX_CONTAINER_DECODE_PIXELS
+  )) {
     return Effect.succeed(null);
   }
   return renderer(env, {

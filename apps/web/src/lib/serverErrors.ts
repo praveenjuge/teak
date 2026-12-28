@@ -15,7 +15,9 @@ import { refusalOf } from "@/lib/v1Errors";
 type ErrorsTranslator = TeakTranslator<"errors">;
 type ErrorGroup = keyof typeof englishMessages.errors;
 type ErrorKey = {
-  [G in ErrorGroup]: `${G}.${keyof (typeof englishMessages.errors)[G] & string}`;
+  [
+    G in ErrorGroup
+  ]: `${G}.${keyof (typeof englishMessages.errors)[G] & string}`;
 }[ErrorGroup];
 
 const LIMITS: Partial<Record<ErrorKey, number>> = {

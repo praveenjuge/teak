@@ -8,9 +8,8 @@ const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
 const transport = await createAppTransport();
 const { renderHtml, draw } = await import("@/__tests__/helpers/page");
 const { FileTextPreview } = await import("../FileTextPreview");
-const { fileTextProps, requestPreparedText } = await import(
-  "../preparedTextCache"
-);
+const { fileTextProps, requestPreparedText } =
+  await import("../preparedTextCache");
 const { seedText } = await import("./seedText");
 
 const markupOf = Effect.fnUntraced(function* (

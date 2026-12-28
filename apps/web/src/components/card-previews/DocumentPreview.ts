@@ -80,9 +80,7 @@ const NAMES_FORMAT = new Set<string>([
  */
 export const documentKindLabel = (
   format:
-    | Pick<FileFormat, "extension" | "kind" | "language">
-    | null
-    | undefined,
+    Pick<FileFormat, "extension" | "kind" | "language"> | null | undefined,
   storedKind: string | undefined,
   t: TeakTranslator<"cardPreviews.document.kinds">
 ): string | undefined => {

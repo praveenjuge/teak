@@ -5,11 +5,7 @@ import type {
 import type { RawSelectorMap } from "./providers/common";
 
 export type RemoteSource =
-  | "apple_music"
-  | "arxiv"
-  | "open_library"
-  | "spotify"
-  | "wikipedia";
+  "apple_music" | "arxiv" | "open_library" | "spotify" | "wikipedia";
 
 export interface RemoteDetails {
   facts?: LinkCategoryDetail[];

@@ -53,8 +53,8 @@ export const isAutomated = (message: InboundMessage): boolean => {
   const precedence = message.headers.get("precedence")?.trim().toLowerCase();
   return Boolean(
     precedence &&
-      AUTO_PRECEDENCE.has(precedence) &&
-      message.headers.has("list-id")
+    AUTO_PRECEDENCE.has(precedence) &&
+    message.headers.has("list-id")
   );
 };
 

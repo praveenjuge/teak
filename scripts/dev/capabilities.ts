@@ -158,9 +158,8 @@ const versionCheck = (
 
 export const checkBunVersion = (root: string = ROOT) =>
   readPinnedVersions(root).pipe(
-    Effect.map(
-      (pinned): RuntimeVersionCheck =>
-        versionCheck("bun-version", "Bun", Bun.version, pinned.bun)
+    Effect.map((pinned): RuntimeVersionCheck =>
+      versionCheck("bun-version", "Bun", Bun.version, pinned.bun)
     ),
     Effect.catchTag("PinnedVersionsInvalid", () =>
       Effect.succeed<RuntimeVersionCheck>({

@@ -125,9 +125,9 @@ const deletePostHogPerson = Effect.fn("PostHog.deletePerson")(function* (
 export const analyticsPersonDeletion = Effect.fn("purges.analyticsPerson")(
   function* (env: PurgeEnv, row: DispatchRow, fetcher?: typeof fetch) {
     const { distinctId } = (row.params ?? {}) as { distinctId?: string };
-    if (
-      !(distinctId && readSecret(env, settings.posthogProjectToken)?.trim())
-    ) {
+    if (!(
+      distinctId && readSecret(env, settings.posthogProjectToken)?.trim()
+    )) {
       return;
     }
     const apiKey = readSecret(

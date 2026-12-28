@@ -236,16 +236,11 @@ export const buildRuleMatcher = Effect.fnUntraced(function* (
         return false;
       }
     }
-    if (
-      !(
-        matchesPriceBounds(
-          card.metadata?.linkCategory?.price?.amount,
-          prices
-        ) &&
-        matchesImageText(card.aiOcrText, ocrTexts) &&
-        matchesDoneState(card, parsed)
-      )
-    ) {
+    if (!(
+      matchesPriceBounds(card.metadata?.linkCategory?.price?.amount, prices) &&
+      matchesImageText(card.aiOcrText, ocrTexts) &&
+      matchesDoneState(card, parsed)
+    )) {
       return false;
     }
     if (parsed.gone && card.goneAt === undefined) {
@@ -322,8 +317,7 @@ const newestCards = Effect.fnUntraced(function* (
 });
 
 export type RulePreview =
-  | { capped: boolean; matches: number }
-  | { error: string };
+  { capped: boolean; matches: number } | { error: string };
 
 /** `previewFolderRule`, for a signed-in caller. */
 export const previewFolderRule = Effect.fnUntraced(function* (

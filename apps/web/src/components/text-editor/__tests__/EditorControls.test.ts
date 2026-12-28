@@ -5,9 +5,8 @@ import { Effect } from "effect";
 
 GlobalRegistrator.register({ url: "http://localhost:3000" });
 const { Editor } = await import("@tiptap/core");
-const { documentExtensions, prepareMarkdownDocument } = await import(
-  "../markdownDocument"
-);
+const { documentExtensions, prepareMarkdownDocument } =
+  await import("../markdownDocument");
 const { englishTranslator } = await import("@/lib/englishTranslators");
 const { runInScope } = await import("@/lib/scoped");
 const { editorFormatting } = await import("../EditorControls");

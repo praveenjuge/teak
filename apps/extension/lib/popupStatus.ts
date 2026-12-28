@@ -7,19 +7,10 @@ import type { AutoSaveState } from "./autoSave";
 import { parseUrl } from "./restrictedUrl";
 
 export type FileUploadState =
-  | "duplicate"
-  | "error"
-  | "idle"
-  | "saving"
-  | "success";
+  "duplicate" | "error" | "idle" | "saving" | "success";
 
 export type PopupTone =
-  | "error"
-  | "existing"
-  | "info"
-  | "loading"
-  | "success"
-  | "upgrade";
+  "error" | "existing" | "info" | "loading" | "success" | "upgrade";
 
 export interface PopupStatus {
   autoClose: boolean;

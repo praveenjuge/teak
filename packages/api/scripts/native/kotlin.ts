@@ -260,8 +260,7 @@ export interface KotlinRequest {
   readonly id: string;
   readonly parameters: readonly string[];
   readonly query:
-    | { readonly type: string; readonly required: boolean }
-    | undefined;
+    { readonly type: string; readonly required: boolean } | undefined;
 }
 
 export const kotlinRequestFunction = (request: KotlinRequest): string => {

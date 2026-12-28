@@ -202,8 +202,7 @@ export const createCardVault = (
     updateCardMetadata: write("updateCardMetadata", (args) => {
       const previous = (
         (card as FakeCard).metadata as
-          | { linkPreview?: { status?: string } }
-          | undefined
+          { linkPreview?: { status?: string } } | undefined
       )?.linkPreview;
       if (
         args.refresh === true &&
@@ -224,8 +223,7 @@ export const createCardVault = (
     }),
     updateCardScreenshot: write("updateCardScreenshot", (args) => {
       const metadata = (card as FakeCard).metadata as
-        | { linkPreview?: object }
-        | undefined;
+        { linkPreview?: object } | undefined;
       Object.assign(card as FakeCard, {
         metadata: {
           ...metadata,

@@ -12,10 +12,7 @@ import { Hex } from "effect/encoding";
 // through `runCryptoSync`.
 
 export type CryptoServices =
-  | Digest.Digest
-  | Mac.Mac
-  | SecureRandom.SecureRandom
-  | Signature.Signature;
+  Digest.Digest | Mac.Mac | SecureRandom.SecureRandom | Signature.Signature;
 
 export const cryptoLayer: Layer.Layer<CryptoServices> = Layer.mergeAll(
   Digest.layerWebCrypto,

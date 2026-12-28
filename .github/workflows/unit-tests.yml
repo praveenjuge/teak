@@ -3,7 +3,7 @@ name: Unit Tests
 on:
   pull_request:
   push:
-    branches: [ main ]
+    branches: [main]
 
 concurrency:
   group: unit-tests-${{ github.ref }}

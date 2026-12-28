@@ -115,9 +115,7 @@ const chatMessages = (prompt: Prompt.Prompt): ChatMessage[] => {
     }
     const parts: ChatPart[] = [];
     for (const part of message.content as readonly (
-      | Prompt.TextPart
-      | Prompt.FilePart
-      | { readonly type: string }
+      Prompt.TextPart | Prompt.FilePart | { readonly type: string }
     )[]) {
       if (part.type === "text") {
         parts.push({ text: (part as Prompt.TextPart).text, type: "text" });

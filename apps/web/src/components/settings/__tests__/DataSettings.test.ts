@@ -15,9 +15,8 @@ const toast = {
 };
 mock.module("@/components/ui/toast", () => ({ toast }));
 
-const { act, openPage, renderHtml, draw } = await import(
-  "@/__tests__/helpers/page"
-);
+const { act, openPage, renderHtml, draw } =
+  await import("@/__tests__/helpers/page");
 const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
 const transport = await createAppTransport();
 const { dataQueries } = await import("@/lib/queries/data");

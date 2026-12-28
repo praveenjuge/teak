@@ -103,8 +103,7 @@ const categorize = (
     );
   const saved = () =>
     backend.callsTo("updateCategorization").at(-1)?.args.metadata as
-      | LinkCategoryMetadata
-      | undefined;
+      LinkCategoryMetadata | undefined;
   return { card, backend, fakes, run, saved, siteRequests };
 };
 
@@ -209,8 +208,7 @@ describe("categorization", () => {
           expect((yield* Effect.promise(() => run())).category).toBe("repo");
           expect(fakes.opsCalled()).toEqual(["fetch-link-page"]);
           const structuredMeta = saved()?.raw?.structuredMeta as
-            | { fetchedAt?: number }
-            | undefined;
+            { fetchedAt?: number } | undefined;
           expect(structuredMeta?.fetchedAt).toBeGreaterThan(fetchedAt);
         })
     );

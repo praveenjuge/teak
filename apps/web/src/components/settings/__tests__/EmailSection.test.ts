@@ -6,9 +6,8 @@ import type { Page } from "@/__tests__/helpers/page";
 
 GlobalRegistrator.register({ url: "http://localhost:3000" });
 
-const { act, openPage, renderHtml, draw } = await import(
-  "@/__tests__/helpers/page"
-);
+const { act, openPage, renderHtml, draw } =
+  await import("@/__tests__/helpers/page");
 const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
 const transport = await createAppTransport();
 const { loadMessages } = await import("@teak/i18n");

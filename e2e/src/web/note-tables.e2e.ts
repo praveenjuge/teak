@@ -14,7 +14,9 @@ import { expect, generateTestContent, test } from "./fixtures";
 const lexer = new Marked({ gfm: true });
 
 const tableCells = (markdown: string) => {
-  const table = lexer.lexer(markdown).find((token) => token.type === "table") as
+  const table = lexer
+    .lexer(markdown)
+    .find((token) => token.type === "table") as
     | {
         header: { text: string }[];
         rows: { text: string }[][];

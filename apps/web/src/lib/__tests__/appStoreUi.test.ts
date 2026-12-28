@@ -8,9 +8,8 @@ if (!GlobalRegistrator.isRegistered) {
   GlobalRegistrator.register({ url: "http://localhost:3000" });
 }
 const { AppStore, dataOf, skipToken } = await import("../appStore/store");
-const { fetchNextPage, pagesAtom, queryAtom, StoreService } = await import(
-  "../appStore/ui"
-);
+const { fetchNextPage, pagesAtom, queryAtom, StoreService } =
+  await import("../appStore/ui");
 afterAll(() => GlobalRegistrator.unregister());
 
 const makeStore = () =>

@@ -5,8 +5,7 @@ import { call } from "../step";
 import { type CardJob, cardWrites, loadCard } from "./context";
 
 export type LinkTextOutcome =
-  | { status: "read"; hasText: boolean }
-  | { status: "skipped" };
+  { status: "read"; hasText: boolean } | { status: "skipped" };
 
 export const readLinkImageText = Effect.fn("cardProcessing.readLinkImageText")(
   function* (job: CardJob) {

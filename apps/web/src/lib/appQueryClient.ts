@@ -26,11 +26,7 @@ export const APP_QUERY_ROOT = "app";
  *   read again.
  */
 export type Invalidates =
-  | "all"
-  | "none"
-  | "card-state"
-  | readonly QueryKey[]
-  | CardWriteRefresh;
+  "all" | "none" | "card-state" | readonly QueryKey[] | CardWriteRefresh;
 
 /** A card write's own refresh: see `cardWrite` in `lib/cardRefresh.ts`. */
 export interface CardWriteRefresh {

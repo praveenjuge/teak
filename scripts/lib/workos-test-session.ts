@@ -130,19 +130,17 @@ const sealCookie = (
       { password: options.cookiePassword, ttl: 0 }
     )
   ).pipe(
-    Effect.map(
-      (value): WorkosTestSessionCookie => ({
-        name: WORKOS_SESSION_COOKIE_NAME,
-        value,
-        options: {
-          httpOnly: true,
-          maxAge: COOKIE_MAX_AGE_SECONDS,
-          path: "/",
-          sameSite: "lax",
-          secure: new URL(options.redirectUri).protocol === "https:",
-        },
-      })
-    )
+    Effect.map((value): WorkosTestSessionCookie => ({
+      name: WORKOS_SESSION_COOKIE_NAME,
+      value,
+      options: {
+        httpOnly: true,
+        maxAge: COOKIE_MAX_AGE_SECONDS,
+        path: "/",
+        sameSite: "lax",
+        secure: new URL(options.redirectUri).protocol === "https:",
+      },
+    }))
   );
 
 export const sealSessionCookie = (

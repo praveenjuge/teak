@@ -84,9 +84,9 @@ const parseOptionalNullableString = (
   value === null ? null : parseOptionalString(value);
 
 export const parseStringArray = (value: unknown): string[] | undefined => {
-  if (
-    !(Array.isArray(value) && value.every((entry) => typeof entry === "string"))
-  ) {
+  if (!(
+    Array.isArray(value) && value.every((entry) => typeof entry === "string")
+  )) {
     return;
   }
   const normalized = Array.from(
@@ -158,8 +158,7 @@ export interface CreateContentCardPayload extends CreateCardFields {
 }
 
 export type CreateCardPayload =
-  | CreateFileCardPayload
-  | CreateContentCardPayload;
+  CreateFileCardPayload | CreateContentCardPayload;
 
 type Parsed<T> = { code?: "CONTENT_TOO_LARGE"; error: string } | { payload: T };
 

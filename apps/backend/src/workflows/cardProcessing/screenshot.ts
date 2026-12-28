@@ -59,8 +59,7 @@ export const SCREENSHOT_STEP = computedBackoff(
 );
 
 export type ScreenshotOutcome =
-  | { status: "captured" | "skipped" }
-  | { reason: string; status: "failed" };
+  { status: "captured" | "skipped" } | { reason: string; status: "failed" };
 
 const recordStage = (job: CardJob, screenshot: ProcessingStageStatus) =>
   cardWrites(job).updateCardProcessing({

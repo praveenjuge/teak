@@ -115,10 +115,7 @@ export class WorkersAiRejected extends Data.TaggedError("WorkersAiRejected")<{
 export class WorkersAiMissing extends Data.TaggedError("WorkersAiMissing") {}
 
 export type WorkersAiError =
-  | WorkersAiBroken
-  | WorkersAiBusy
-  | WorkersAiMissing
-  | WorkersAiRejected;
+  WorkersAiBroken | WorkersAiBusy | WorkersAiMissing | WorkersAiRejected;
 
 export interface WorkersAiCall {
   aiFacts?: FilesAiGenerationFacts;

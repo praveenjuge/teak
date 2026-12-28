@@ -126,12 +126,10 @@ export const exportDownloadLink = Effect.fn("jobs.exportDownloadLink")(
     const base = readText(ctx.env, settings.filesBase);
     const secret = readSecret(ctx.env, settings.filesSigningSecret);
     const prefix = parseFilesKeyPrefix(ctx.env.R2_KEY_PREFIX);
-    if (
-      !(
-        key.startsWith(filesUserKeyRoot(prefix)) ||
-        key.startsWith(filesExportKeyRoot(prefix))
-      )
-    ) {
+    if (!(
+      key.startsWith(filesUserKeyRoot(prefix)) ||
+      key.startsWith(filesExportKeyRoot(prefix))
+    )) {
       return yield* Effect.fail(new Error("invalid_storage_key_namespace"));
     }
     if (!(base && secret)) {

@@ -204,16 +204,13 @@ export const archivePage = (
   Effect.gen(function* () {
     const deadline = (yield* Clock.currentTimeMillis) + ARCHIVE_DEADLINE_MS;
     const jobFor = (pageUrl: string, source: FetcherArchiveJob["source"]) =>
-      Effect.map(
-        Clock.currentTimeMillis,
-        (now): FetcherArchiveJob => ({
-          capturedAt: params.capturedAt,
-          pageUrl,
-          source,
-          timeoutMs: Math.max(ARCHIVE_MIN_TIMEOUT_MS, deadline - now),
-          ...(params.lean ? { lean: true } : {}),
-        })
-      );
+      Effect.map(Clock.currentTimeMillis, (now): FetcherArchiveJob => ({
+        capturedAt: params.capturedAt,
+        pageUrl,
+        source,
+        timeoutMs: Math.max(ARCHIVE_MIN_TIMEOUT_MS, deadline - now),
+        ...(params.lean ? { lean: true } : {}),
+      }));
     let archive: FetcherArchive | null = null;
     let source: FetcherArchiveJob["source"] = "extension";
     const snapshot = params.snapshotKey

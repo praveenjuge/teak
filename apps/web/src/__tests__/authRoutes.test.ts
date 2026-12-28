@@ -23,9 +23,8 @@ process.env.VITE_PUBLIC_WORKOS_REDIRECT_URI =
 process.env.NODE_ENV = "development";
 const { sessionHintHeaders, signInGuard } = await import("../server/session");
 const { analyticsProxy } = await import("../server/analyticsProxy");
-const { createNonce, withSecurityHeaders } = await import(
-  "../server/securityHeaders"
-);
+const { createNonce, withSecurityHeaders } =
+  await import("../server/securityHeaders");
 
 afterEach(() => {
   globalThis.fetch = originalFetch;

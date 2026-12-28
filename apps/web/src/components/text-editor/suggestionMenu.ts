@@ -38,8 +38,7 @@ export interface SuggestionOption {
 
 /** What the list says when it has no options to show. */
 export type SuggestionNote =
-  | { kind: "error" | "loading" | "none"; text: string }
-  | undefined;
+  { kind: "error" | "loading" | "none"; text: string } | undefined;
 
 const IconSchema = Schema.declare((value: unknown): value is IconNode =>
   Array.isArray(value)
@@ -165,8 +164,7 @@ const Suggestions = Html.component({
 });
 
 type Found<Item> =
-  | { status: "error" | "loading" }
-  | { items: readonly Item[]; status: "ready" };
+  { status: "error" | "loading" } | { items: readonly Item[]; status: "ready" };
 
 export interface SuggestionSource<Item> {
   class: string;

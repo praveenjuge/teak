@@ -96,8 +96,7 @@ export class EditorLibrary {
       const isProcessing = Effect.fnUntraced(function* (id: string) {
         const card = yield* cards.get(id);
         const stages = Object.values(card.processingStatus ?? {}) as (
-          | { status?: string }
-          | undefined
+          { status?: string } | undefined
         )[];
         return stages.some(
           (stage) =>

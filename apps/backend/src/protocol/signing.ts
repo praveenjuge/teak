@@ -340,12 +340,9 @@ export const uploadUrlCheck = (
     } else {
       key = keyResult.success;
     }
-    if (
-      !(
-        url.pathname.startsWith(`${FILES_UPLOAD_PATH}/`) &&
-        isValidObjectKey(key)
-      )
-    ) {
+    if (!(
+      url.pathname.startsWith(`${FILES_UPLOAD_PATH}/`) && isValidObjectKey(key)
+    )) {
       return {
         code: "INVALID_INPUT",
         message: "Invalid object key",

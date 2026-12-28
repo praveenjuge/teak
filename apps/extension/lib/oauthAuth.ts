@@ -254,8 +254,7 @@ const credentialStore = (): CredentialStore => {
 const readCredentials = Effect.gen(function* () {
   yield* initializeAuth;
   const record = (yield* credentialStore().read) as
-    | Partial<Credentials>
-    | undefined;
+    Partial<Credentials> | undefined;
   return record &&
     typeof record.accessToken === "string" &&
     record.accessToken.length > 0 &&

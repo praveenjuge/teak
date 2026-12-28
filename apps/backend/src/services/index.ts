@@ -19,10 +19,7 @@ export { reportError, withReportAttributes } from "./errorReporting";
 export { FilesBucket, R2ReadFailed } from "./filesBucket";
 export { GlobalDatabase, GlobalDatabaseFailed } from "./globalDatabase";
 export { log } from "./logging";
-export {
-  baseObservabilityLayer,
-  observabilityLayer,
-} from "./observability";
+export { baseObservabilityLayer, observabilityLayer } from "./observability";
 export { type QueueName, QueueSendFailed, Queues } from "./queues";
 export { VaultCallFailed, type VaultStub, Vaults } from "./vaults";
 export { VectorIndexes } from "./vectorIndexes";

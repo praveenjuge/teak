@@ -38,8 +38,7 @@ export type PodcastMissReason =
   | "worker_declined";
 
 export type PodcastOutcome =
-  | { reason: PodcastMissReason; transcribed: false }
-  | { transcribed: true };
+  { reason: PodcastMissReason; transcribed: false } | { transcribed: true };
 
 const miss = (reason: PodcastMissReason): PodcastOutcome => ({
   reason,
@@ -78,8 +77,7 @@ const pageData = Effect.fn(function* (job: CardJob, loaded: LoadedCard) {
         })
       : undefined;
   const linkCategory = hydrated.metadata.linkCategory as
-    | { raw?: { structured?: unknown }; sourceUrl?: string }
-    | undefined;
+    { raw?: { structured?: unknown }; sourceUrl?: string } | undefined;
   const structured =
     linkCategory?.sourceUrl === card.url
       ? linkCategory?.raw?.structured
@@ -106,14 +104,12 @@ const loadEligibleCard = Effect.fn(function* (
 ) {
   const loaded = yield* loadCard(job);
   const card = loaded?.card;
-  if (
-    !(
-      loaded &&
-      card?.url &&
-      !card.isDeleted &&
-      isPodcastLink(card.type, card.metadata?.linkCategory?.category)
-    )
-  ) {
+  if (!(
+    loaded &&
+    card?.url &&
+    !card.isDeleted &&
+    isPodcastLink(card.type, card.metadata?.linkCategory?.category)
+  )) {
     return miss("not_podcast") as EligibleCard | PodcastOutcome;
   }
   if (options.keepTranscript && card.aiTranscriptCharCount) {
