@@ -171,6 +171,28 @@ export const correctWord = ([wrong, right]: [string, string]) => {
 };
 
 /**
+ * Backspace from Gboard with the caret inside a word: Chrome deletes at the
+ * place it had in mind and says so, even when `beforeinput` was prevented.
+ */
+export const deleteAnyway = () => {
+  const editor = document.querySelector<HTMLElement>('[role="textbox"]');
+  const selection = document.getSelection();
+  const { anchorNode, anchorOffset } = selection ?? {};
+  if (!(editor && anchorNode?.parentElement && anchorOffset)) {
+    throw new Error("No letter before the caret");
+  }
+  const block = anchorNode.parentElement;
+  const input = { bubbles: true, inputType: "deleteContentBackward" };
+  editor.dispatchEvent(
+    new InputEvent("beforeinput", { ...input, cancelable: true })
+  );
+  const text = [...block.childNodes].find((node) => node instanceof Text);
+  text?.deleteData(anchorOffset - 1, 1);
+  editor.dispatchEvent(new InputEvent("input", input));
+  return null;
+};
+
+/**
  * Typing through an input method where the browser can't be told to: the
  * events and page changes Safari and Firefox make, in their order.
  */
@@ -240,6 +262,62 @@ export const compose = ([steps, final]: [string[], string]) => {
 
 export const open = ([note, cardLinks]: [string, boolean]) => {
   window.teakEditor.open(note, { cardLinks });
+  return null;
+};
+
+/** Types a word at the end of a line's text and leaves it underlined. */
+export const underline = (word: string) => {
+  const editor = document.querySelector<HTMLElement>('[role="textbox"]');
+  const selection = document.getSelection();
+  const text = selection?.anchorNode;
+  if (!(editor && text instanceof Text)) {
+    throw new Error("The caret isn't in text");
+  }
+  const start = selection?.anchorOffset ?? 0;
+  const input = {
+    bubbles: true,
+    data: word,
+    inputType: "insertCompositionText",
+    isComposing: true,
+  };
+  editor.dispatchEvent(new CompositionEvent("compositionstart", { data: "" }));
+  editor.dispatchEvent(new InputEvent("beforeinput", input));
+  editor.dispatchEvent(
+    new CompositionEvent("compositionupdate", { data: word })
+  );
+  text.insertData(start, word);
+  selection?.collapse(text, start + word.length);
+  editor.dispatchEvent(new InputEvent("input", input));
+  return null;
+};
+
+/**
+ * Gboard after a tap on another word: its underline moves there with no
+ * `compositionend`, and the next key changes that word.
+ */
+export const rewrite = ([before, after]: [string, string]) => {
+  const editor = document.querySelector<HTMLElement>('[role="textbox"]');
+  const selection = document.getSelection();
+  const text = selection?.anchorNode;
+  if (!(editor && text instanceof Text)) {
+    throw new Error("The caret isn't in text");
+  }
+  const start = text.data.indexOf(before);
+  const input = {
+    bubbles: true,
+    data: after,
+    inputType: "insertCompositionText",
+    isComposing: true,
+  };
+  const update = (data: string) =>
+    editor.dispatchEvent(new CompositionEvent("compositionupdate", { data }));
+  update(before);
+  editor.dispatchEvent(new InputEvent("beforeinput", input));
+  update(after);
+  text.replaceData(start, before.length, after);
+  selection?.collapse(text, start + after.length);
+  editor.dispatchEvent(new InputEvent("input", input));
+  editor.dispatchEvent(new CompositionEvent("compositionend", { data: after }));
   return null;
 };
 

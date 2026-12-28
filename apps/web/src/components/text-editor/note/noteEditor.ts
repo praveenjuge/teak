@@ -1,6 +1,6 @@
 import { Effect, type Scope } from "effect";
 import { listen, resource } from "@/lib/scoped";
-import { setBlock, toggleList, toggleQuote, toggleTask } from "./blockEdits";
+import { toggleTask } from "./blockEdits";
 import {
   breakLine,
   cellAt,
@@ -35,6 +35,7 @@ import {
   recorded,
   stepped,
 } from "./history";
+import { type EditorKey, editForKey } from "./keys";
 import { mergeBlocks, movedPoint, settled } from "./merge";
 import {
   type Block,
@@ -58,6 +59,8 @@ import {
 } from "./note";
 import { isWithinMarkdownLimit, noteMarkdown } from "./noteMarkdown";
 import { makeNoteView, type NoteViewOptions } from "./noteView";
+import { scrollTo } from "./scrollTo";
+import { slideFrom } from "./taskSlide";
 import { applyTypingRules, fenceOnEnter } from "./typingRules";
 
 /**
@@ -78,70 +81,7 @@ export interface NoteEditorOptions extends Omit<NoteViewOptions, "editable"> {
 /** What to do with a key before the editor does; true once it has done it. */
 export type KeyHandler = (key: EditorKey) => boolean;
 
-export interface EditorKey {
-  readonly alt: boolean;
-  readonly event: Event;
-  readonly key: string;
-  /** Cmd on a Mac, Ctrl elsewhere. */
-  readonly mod: boolean;
-  readonly shift: boolean;
-}
-
-const TASK_SLIDE_MS = 220;
-const SCROLL_MARGIN = 8;
-
 const isMac = () => /Mac|iP(?:hone|ad|od)/u.test(navigator.platform);
-
-const HEADING_KEY = /^Digit([1-6])$/u;
-
-/** The edit a key with Mod held makes. */
-const editForKey = (
-  { alt, key, shift }: EditorKey,
-  code: string
-): Edit | null => {
-  if (alt) {
-    const level = HEADING_KEY.exec(code)?.[1] ?? /^[1-6]$/u.exec(key)?.[0];
-    if (level) {
-      return setBlock({ level: Number(level), type: "heading" }, true);
-    }
-    if (code === "Digit0" || key === "0") {
-      return setBlock({ type: "paragraph" });
-    }
-    return code === "KeyC" || key === "c"
-      ? setBlock({ language: null, type: "code" }, true)
-      : null;
-  }
-  if (shift) {
-    switch (code || key) {
-      case "Digit7":
-      case "7":
-        return toggleList("orderedList");
-      case "Digit8":
-      case "8":
-        return toggleList("bulletList");
-      case "Digit9":
-      case "9":
-        return toggleList("taskList");
-      default:
-    }
-    switch (key.toLowerCase()) {
-      case "b":
-        return toggleQuote;
-      case "s":
-        return toggleMark("strike");
-      default:
-        return null;
-    }
-  }
-  switch (key.toLowerCase()) {
-    case "b":
-      return toggleMark("bold");
-    case "i":
-      return toggleMark("italic");
-    default:
-      return null;
-  }
-};
 
 let lastInstance = 0;
 
@@ -168,6 +108,10 @@ export const makeNoteEditor = Effect.fnUntraced(function* (
   let beforeRule: NoteState | null = null;
   /** An edit the browser made anyway: done again once it has. */
   let uncancelled: Edit | null = null;
+  let prevented: string | null = null;
+  let composed = "";
+  /** The word an Android keyboard sent together with Return. */
+  let returned: string | null = null;
   let isTripleClick = false;
   let isMovingBack = false;
   const listeners = new Set<() => void>();
@@ -307,37 +251,36 @@ export const makeNoteEditor = Effect.fnUntraced(function* (
     if (!caret || (caret.height === 0 && caret.top === 0)) {
       return;
     }
-    let { bottom, top } = caret;
-    for (
-      let holder: HTMLElement | null = dom.parentElement;
-      holder;
-      holder = holder.parentElement
+    scrollTo(dom, caret);
+  };
+
+  /**
+   * A tap on another word leaves an Android keyboard composing, now there.
+   * While the page still reads as the note does, only the caret has moved.
+   */
+  const followComposing = () => {
+    const read = view.readSelection();
+    const leaf = read && leafAt(state.blocks, read.head.leaf);
+    if (
+      leaf &&
+      (read.head.leaf !== state.head.leaf ||
+        read.head.offset !== state.head.offset) &&
+      view.textOnPage(leaf.id)?.text === textOf(leaf.inline)
     ) {
-      const isPage = holder === document.documentElement;
-      if (!isPage && holder.scrollHeight <= holder.clientHeight) {
-        continue;
-      }
-      const { overflowY } = getComputedStyle(holder);
-      if (!isPage && overflowY !== "auto" && overflowY !== "scroll") {
-        continue;
-      }
-      const room = isPage
-        ? { bottom: window.innerHeight, top: 0 }
-        : holder.getBoundingClientRect();
-      const above = room.top + SCROLL_MARGIN - top;
-      const below = bottom + SCROLL_MARGIN - room.bottom;
-      const by = above > 0 ? -above : Math.max(0, below);
-      if (by !== 0) {
-        holder.scrollBy({ behavior: "instant", top: by });
-        top -= by;
-        bottom -= by;
-      }
+      state = { ...state, ...read, marks: null };
+      composing = { leaf: leaf.id, marks: typingMarks(state) };
+      history = { ...history, open: null };
+      composed = "";
     }
   };
 
   /** Takes the caret from the page, where a click or an arrow key moved it. */
   const readCaret = () => {
-    if (composing || !hasCaret()) {
+    if (!hasCaret()) {
+      return;
+    }
+    if (composing) {
+      followComposing();
       return;
     }
     const read = view.readSelection();
@@ -736,11 +679,17 @@ export const makeNoteEditor = Effect.fnUntraced(function* (
     }
     const { inputType } = event;
     const edit = editFor(event);
+    prevented = null;
     if (composing || event.isComposing) {
       // The browser writes; only what reaches past the line is done again.
       const target = targetOf(event);
       uncancelled =
         edit && !(target && inputType.startsWith("delete")) ? edit : null;
+      const written = event.data ?? "";
+      returned =
+        inputType === "insertCompositionText" && written.endsWith("\n")
+          ? written.slice(0, -1)
+          : null;
       return;
     }
     readCaret();
@@ -760,6 +709,7 @@ export const makeNoteEditor = Effect.fnUntraced(function* (
       return;
     }
     event.preventDefault();
+    prevented = inputType;
     if (inputType === "insertParagraph" && handled(plainKey("Enter", event))) {
       return;
     }
@@ -798,10 +748,47 @@ export const makeNoteEditor = Effect.fnUntraced(function* (
       run(edit);
       return;
     }
+    if (prevented && (event as InputEvent).inputType === prevented) {
+      // Chrome on Android deletes a letter although it was told not to.
+      prevented = null;
+      view.redraw(state.blocks);
+      draw();
+      // It then puts the caret where its own deletion would have left it.
+      const held = state;
+      setTimeout(() => {
+        if (state.blocks === held.blocks && !composing && hasCaret()) {
+          select(held.head);
+        }
+      }, 0);
+      return;
+    }
+    if (composing && returned !== null) {
+      return;
+    }
     readText();
   };
 
+  /** Ends a word that came with Return: the word first, then a new line. */
+  const endWithReturn = (word: string, event: Event) => {
+    composing = null;
+    view.redraw(state.blocks);
+    draw();
+    const { leaf, offset } = state.head;
+    const start = offset - composed.length;
+    const before = textOf(headLeaf(state).inline).slice(0, offset);
+    if (word !== composed && before.endsWith(composed)) {
+      select({ leaf, offset: start }, state.head);
+      commit(insertText(state, word), "compose");
+    }
+    applyRules();
+    if (!handled(plainKey("Enter", event))) {
+      run(enter);
+    }
+  };
+
   const onCompositionStart = () => {
+    composed = "";
+    returned = null;
     readCaret();
     const { from, to } = rangeOf(state);
     const marks = typingMarks(state);
@@ -813,8 +800,20 @@ export const makeNoteEditor = Effect.fnUntraced(function* (
     history = { ...history, open: null };
   };
 
-  const onCompositionEnd = () => {
+  const onCompositionUpdate = ({ data }: CompositionEvent) => {
+    if (!data.endsWith("\n")) {
+      composed = data;
+    }
+  };
+
+  const onCompositionEnd = (event: Event) => {
     if (!composing) {
+      return;
+    }
+    if (returned !== null) {
+      const word = returned;
+      returned = null;
+      endWithReturn(word, event);
       return;
     }
     readText();
@@ -830,22 +829,6 @@ export const makeNoteEditor = Effect.fnUntraced(function* (
   };
 
   // To-dos
-
-  /** Slides the to-dos that moved from where they were. */
-  const slideFrom = (tops: ReadonlyMap<HTMLElement, number>) => {
-    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
-      return;
-    }
-    for (const [item, top] of tops) {
-      const by = top - item.getBoundingClientRect().top;
-      if (Math.abs(by) >= 0.5 && typeof item.animate === "function") {
-        item.animate(
-          [{ transform: `translateY(${by}px)` }, { transform: "none" }],
-          { duration: TASK_SLIDE_MS, easing: "cubic-bezier(0.2, 0, 0, 1)" }
-        );
-      }
-    }
-  };
 
   const onChange = (event: Event) => {
     const checkbox = event.target;
@@ -930,6 +913,7 @@ export const makeNoteEditor = Effect.fnUntraced(function* (
   yield* listen(dom, "beforeinput", onBeforeInput);
   yield* listen(dom, "input", onInput);
   yield* listen(dom, "compositionstart", onCompositionStart);
+  yield* listen(dom, "compositionupdate", onCompositionUpdate);
   yield* listen(dom, "compositionend", onCompositionEnd);
   yield* listen(dom, "change", onChange);
   yield* listen(dom, "mousedown", onMouseDown);
