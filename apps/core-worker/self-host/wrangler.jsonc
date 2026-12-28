@@ -127,19 +127,19 @@
     },
     "ClusterEntity": {
       "type": "durable-object",
-      "storage": "sqlite"
+      "state": "deleted"
     },
     "ClusterWorkflow": {
       "type": "durable-object",
-      "storage": "sqlite"
+      "state": "deleted"
     },
     "ClusterDurableQueue": {
       "type": "durable-object",
-      "storage": "sqlite"
+      "state": "deleted"
     },
     "ClusterSingleton": {
       "type": "durable-object",
-      "storage": "sqlite"
+      "state": "deleted"
     },
     "FileReads": {
       "type": "worker",
