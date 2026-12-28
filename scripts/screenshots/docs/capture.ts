@@ -345,7 +345,13 @@ const union = (a: Box, b: Box): Box => {
 
 const SEARCH_QUERY = "architecture";
 
-const settingsColumn = (page: Page, heading: string, last: Locator) =>
+/** `below` is the space kept under `last`: less than the gap to what follows. */
+const settingsColumn = (
+  page: Page,
+  heading: string,
+  last: Locator,
+  below = 32
+) =>
   Effect.gen(function* () {
     const top = yield* boxOf(
       page.getByRole("heading", { name: heading, exact: true, level: 2 })
@@ -360,7 +366,7 @@ const settingsColumn = (page: Page, heading: string, last: Locator) =>
       x,
       y,
       width: card.width + 64,
-      height: bottom.y + bottom.height + 32 - y,
+      height: bottom.y + bottom.height + below - y,
     };
   });
 
@@ -499,7 +505,8 @@ const PREPARE: Record<string, Prepare> = {
         clip: yield* settingsColumn(
           page,
           "Security",
-          page.getByRole("region", { name: "Connected apps" })
+          page.getByRole("region", { name: "Connected apps" }),
+          20
         ),
       };
     }),
