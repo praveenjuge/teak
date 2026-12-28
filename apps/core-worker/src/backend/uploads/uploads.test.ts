@@ -17,6 +17,7 @@ import { documents, testSession, writeApp, writeV1 } from "../test/writeCalls";
 import * as vault from "../vault/schema";
 import { finishPendingUpload } from "./finishUpload";
 import { expiredUploadSessionsCleanup, MULTIPART_PART_SIZE } from "./multipart";
+import { pendingCardNow } from "./pendingCards";
 
 // Files into cards in the backend: a direct upload (`cards:uploadAndCreateCard`
 // then `cards:finalizeUploadedCard`), one in parts (`fileUploads:*`), the
@@ -816,6 +817,26 @@ describe("an upload that says what card it becomes", () => {
       core.answers["finalize-upload"] = { fail: "NOT_FOUND" };
       expect(yield* finish(body.fileKey)).toEqual({ outcome: "failed" });
       expect(cards()).toEqual([]);
+    })
+  );
+
+  it.live("looks for the upload's card in the vault alone, never in D1", () =>
+    Effect.gen(function* () {
+      const { body } = yield* start({});
+      const { cardId } = yield* finish(body.fileKey);
+      const bg = backgroundFor(world, core);
+      const global = new Proxy(bg.stores.global, {
+        get: () => {
+          throw new Error("D1 was read");
+        },
+      });
+      const vaultOnly = { ...bg, stores: { ...bg.stores, global } };
+      expect(yield* finishPendingUpload(vaultOnly, "no-such-upload")).toEqual({
+        outcome: "none",
+      });
+      expect(
+        (yield* pendingCardNow(vaultOnly, body.fileKey))?.cardId as string
+      ).toBe(cardId as string);
     })
   );
 

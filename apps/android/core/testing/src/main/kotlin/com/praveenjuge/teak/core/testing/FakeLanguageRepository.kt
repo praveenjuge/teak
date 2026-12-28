@@ -1,6 +1,8 @@
 package com.praveenjuge.teak.core.testing
 
+import com.praveenjuge.teak.core.data.auth.SessionState
 import com.praveenjuge.teak.core.data.repository.LanguageRepository
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 
 class FakeLanguageRepository(initial: String = "en") : LanguageRepository {
@@ -18,5 +20,5 @@ class FakeLanguageRepository(initial: String = "en") : LanguageRepository {
         saved += code
     }
 
-    override suspend fun follow() = Unit
+    override suspend fun follow(session: Flow<SessionState>) = Unit
 }

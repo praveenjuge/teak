@@ -23,18 +23,20 @@ const accountClosedOrClosing = Effect.fnUntraced(function* (
   bg: BackgroundContext
 ) {
   const { sql } = bg.stores.global;
-  const [deletion] = yield* asGlobalFailure(
-    sql`SELECT id FROM account_deletion_states WHERE user_id = ${bg.teakUserId} LIMIT 1`
+  const [[deletion], [owner]] = yield* Effect.all(
+    [
+      asGlobalFailure(
+        sql`SELECT id FROM account_deletion_states WHERE user_id = ${bg.teakUserId} LIMIT 1`
+      ),
+      asGlobalFailure(
+        sql<{
+          deletedAt: number | null;
+        }>`SELECT deleted_at AS "deletedAt" FROM users WHERE teak_user_id = ${bg.teakUserId} LIMIT 1`
+      ),
+    ],
+    { concurrency: "unbounded" }
   );
-  if (deletion) {
-    return true;
-  }
-  const [owner] = yield* asGlobalFailure(
-    sql<{
-      deletedAt: number | null;
-    }>`SELECT deleted_at AS "deletedAt" FROM users WHERE teak_user_id = ${bg.teakUserId} LIMIT 1`
-  );
-  return (owner?.deletedAt ?? null) !== null;
+  return deletion !== undefined || (owner?.deletedAt ?? null) !== null;
 });
 
 export const registerOwnedObject = Effect.fn("storage.registerOwnedObject")(
@@ -50,15 +52,21 @@ export const registerOwnedObject = Effect.fn("storage.registerOwnedObject")(
     if (userId !== bg.teakUserId) {
       return yield* ownerConflict();
     }
-    if (yield* accountClosedOrClosing(bg)) {
+    const { sql } = bg.stores.global;
+    const [closed, matches] = yield* Effect.all(
+      [
+        accountClosedOrClosing(bg),
+        asGlobalFailure(
+          sql<{
+            userId: string;
+          }>`SELECT user_id AS "userId" FROM account_storage_objects WHERE key = ${key} LIMIT 2`
+        ),
+      ],
+      { concurrency: "unbounded" }
+    );
+    if (closed) {
       return false;
     }
-    const { sql } = bg.stores.global;
-    const matches = yield* asGlobalFailure(
-      sql<{
-        userId: string;
-      }>`SELECT user_id AS "userId" FROM account_storage_objects WHERE key = ${key} LIMIT 2`
-    );
     if (matches.some((row) => row.userId !== userId) || matches.length > 1) {
       return yield* ownerConflict();
     }

@@ -29,24 +29,33 @@ export interface PrepareContext {
   teakUserId: string;
 }
 
-/** The account facts a write needs from D1 (`WriteAccount`). */
+/**
+ * The account facts a write needs from D1 (`WriteAccount`), read side by side:
+ * D1 can be far from the vault, and every write waits for them.
+ */
 export const writeAccount = Effect.fn("writeAccount")(function* (
   prepare: PrepareContext
 ) {
   const { sql } = prepare.global;
-  const [deletion] = yield* asGlobalFailure(
-    sql`SELECT id FROM account_deletion_states WHERE user_id = ${prepare.teakUserId} LIMIT 1`
-  );
-  const [owner] = yield* asGlobalFailure(
-    sql<{
-      deletedAt: number | null;
-    }>`SELECT deleted_at AS "deletedAt" FROM users WHERE teak_user_id = ${prepare.teakUserId} LIMIT 1`
+  const [[deletion], [owner], hasPremium] = yield* Effect.all(
+    [
+      asGlobalFailure(
+        sql`SELECT id FROM account_deletion_states WHERE user_id = ${prepare.teakUserId} LIMIT 1`
+      ),
+      asGlobalFailure(
+        sql<{
+          deletedAt: number | null;
+        }>`SELECT deleted_at AS "deletedAt" FROM users WHERE teak_user_id = ${prepare.teakUserId} LIMIT 1`
+      ),
+      cardEntitlement(prepare, prepare.teakUserId),
+    ],
+    { concurrency: "unbounded" }
   );
   const deleting = deletion !== undefined;
   return {
     deleting,
     closed: deleting || (owner?.deletedAt ?? null) !== null,
-    hasPremium: yield* cardEntitlement(prepare, prepare.teakUserId),
+    hasPremium,
   } satisfies WriteAccount;
 });
 

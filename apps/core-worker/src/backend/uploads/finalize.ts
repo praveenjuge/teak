@@ -53,7 +53,11 @@ import {
   queueObjectDeletion,
 } from "../writes/outbox";
 import { fileRefusal } from "./fileChecks";
-import { markUploadCardMade, readPendingCard } from "./pendingCards";
+import {
+  markUploadCardMade,
+  pendingCardNow,
+  readPendingCard,
+} from "./pendingCards";
 
 export interface FinalizeArgs {
   additionalMetadata?: unknown;
@@ -512,6 +516,10 @@ const makeUploadedCard = Effect.fn("uploads.makeCard")(function* (
         if (pending) {
           yield* markUploadCardMade(ctx, pending, cardId);
         }
+        // Clearing up must not cost the card, so it is undone on its own.
+        yield* ctx
+          .savepoint(consumeUploadSession(ctx, args.fileKey))
+          .pipe(Effect.ignoreCause);
         return { cardId, copyUsed: true };
       })
     )
@@ -530,9 +538,9 @@ const makeUploadedCard = Effect.fn("uploads.makeCard")(function* (
 
 /** The card already made from an upload, by whichever call got there first. */
 const cardMadeFrom = (bg: BackgroundContext, sourceKey: string) =>
-  bg
-    .writing((ctx) => readPendingCard(ctx, sourceKey))
-    .pipe(Effect.map((pending) => pending?.cardId as string | undefined));
+  pendingCardNow(bg, sourceKey).pipe(
+    Effect.map((pending) => pending?.cardId as string | undefined)
+  );
 
 /**
  * The card of an uploaded file. The app and the backend may both ask, at the
@@ -543,20 +551,23 @@ export const finalizeUpload = Effect.fn("uploads.finalize")(function* (
   bg: BackgroundContext,
   args: FinalizeArgs
 ) {
-  const cardId =
-    (yield* cardMadeFrom(bg, args.fileKey)) ??
-    (yield* makeUploadedCard(bg, args).pipe(
-      // Another call may have made the card and cleared the file meanwhile.
-      Effect.catchCause((cause) =>
-        cardMadeFrom(bg, args.fileKey).pipe(
-          Effect.flatMap((made) =>
-            made ? Effect.succeed(made) : Effect.failCause(cause)
-          )
+  const made = yield* cardMadeFrom(bg, args.fileKey);
+  if (made) {
+    // The file may have been sent again since.
+    yield* bg
+      .writing((ctx) => consumeUploadSession(ctx, args.fileKey))
+      .pipe(Effect.ignoreCause);
+    return { success: true as const, cardId: made };
+  }
+  const cardId = yield* makeUploadedCard(bg, args).pipe(
+    // Another call may have made the card and cleared the file meanwhile.
+    Effect.catchCause((cause) =>
+      cardMadeFrom(bg, args.fileKey).pipe(
+        Effect.flatMap((other) =>
+          other ? Effect.succeed(other) : Effect.failCause(cause)
         )
       )
-    ));
-  yield* bg
-    .writing((ctx) => consumeUploadSession(ctx, args.fileKey))
-    .pipe(Effect.ignoreCause);
+    )
+  );
   return { success: true as const, cardId };
 });

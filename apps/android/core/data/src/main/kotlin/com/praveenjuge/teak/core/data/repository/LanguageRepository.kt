@@ -1,16 +1,21 @@
 package com.praveenjuge.teak.core.data.repository
 
 import android.content.Context
-import com.praveenjuge.teak.core.data.catchingFailures
 import com.praveenjuge.teak.core.data.api.TeakApi
 import com.praveenjuge.teak.core.data.api.V1
 import com.praveenjuge.teak.core.data.api.send
 import com.praveenjuge.teak.core.data.api.subscribe
+import com.praveenjuge.teak.core.data.auth.SessionState
+import com.praveenjuge.teak.core.data.catchingFailures
 import com.praveenjuge.teak.core.i18n.AppLanguage
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -19,7 +24,7 @@ interface LanguageRepository {
 
     suspend fun choose(code: String)
 
-    suspend fun follow()
+    suspend fun follow(session: Flow<SessionState>)
 }
 
 @Singleton
@@ -44,8 +49,15 @@ class DefaultLanguageRepository @Inject constructor(
         }
     }
 
-    override suspend fun follow() {
+    override suspend fun follow(session: Flow<SessionState>) {
         AppLanguage.systemChoice(context)?.let { _current.value = it }
+        // Asking before the stored session is read, or signed out, would only be refused.
+        session.map { (it as? SessionState.SignedIn)?.user?.id }.distinctUntilChanged().collectLatest { userId ->
+            if (userId != null) followAccount()
+        }
+    }
+
+    private suspend fun followAccount() {
         api.subscribe(V1.getMe()).collect { result ->
             val code = result.getOrNull()?.locale?.takeIf { it in AppLanguage.codes } ?: return@collect
             AppLanguage.systemChoice(context)?.let { picked ->

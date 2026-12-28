@@ -59,7 +59,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         if (savedInstanceState == null) handle(intent)
         lifecycleScope.launch {
-            repeatOnLifecycle(Lifecycle.State.STARTED) { language.follow() }
+            repeatOnLifecycle(Lifecycle.State.STARTED) { language.follow(account.session) }
         }
         // Android keeps the app's own night mode, so the window and the splash screen match Teak's theme too.
         lifecycleScope.launch {
