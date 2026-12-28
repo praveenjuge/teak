@@ -3,6 +3,10 @@ name: Production smoke
 # After each deploy: signs in to the live app with a test account, saves a
 # note, finds it, ticks its task and deletes it (e2e/src/production). The log
 # is public, so nothing is uploaded and the run keeps no trace or video.
+#
+# Off, the run shows as skipped, not as passed. To turn it on, set the secrets
+# TEAK_SMOKE_EMAIL and TEAK_SMOKE_PASSWORD and the variable
+# PRODUCTION_SMOKE=on.
 
 on:
   # Cloudflare's builds report as check runs on the commit they deployed.
@@ -22,7 +26,8 @@ jobs:
     name: Sign in, save, search, tick, delete
     if: >-
       github.event_name == 'workflow_dispatch' ||
-      (github.event.check_run.app.slug == 'cloudflare-workers-and-pages' &&
+      (vars.PRODUCTION_SMOKE == 'on' &&
+      github.event.check_run.app.slug == 'cloudflare-workers-and-pages' &&
       github.event.check_run.conclusion == 'success' &&
       github.event.check_run.check_suite.head_branch == 'main')
     runs-on: ubuntu-latest
@@ -31,26 +36,21 @@ jobs:
       TEAK_SMOKE_EMAIL: ${{ secrets.TEAK_SMOKE_EMAIL }}
       TEAK_SMOKE_PASSWORD: ${{ secrets.TEAK_SMOKE_PASSWORD }}
     steps:
-      - name: Look for the test account
-        id: account
+      - name: Require the test account
         run: |
-          if [ -n "$TEAK_SMOKE_EMAIL" ] && [ -n "$TEAK_SMOKE_PASSWORD" ]; then
-            echo "set=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "::notice::Set the TEAK_SMOKE_EMAIL and TEAK_SMOKE_PASSWORD secrets to check production here."
+          if [ -z "$TEAK_SMOKE_EMAIL" ] || [ -z "$TEAK_SMOKE_PASSWORD" ]; then
+            echo "::error::Not set up: the secrets TEAK_SMOKE_EMAIL and TEAK_SMOKE_PASSWORD are missing, so production was not checked."
+            exit 1
           fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: steps.account.outputs.set == 'true'
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-bun
-        if: steps.account.outputs.set == 'true'
         with:
           node: "true"
           install: "true"
           filter: "@teak/e2e"
       - name: Check production
-        if: steps.account.outputs.set == 'true'
         working-directory: e2e
         env:
           E2E_TELEMETRY_DISABLED: "1"
