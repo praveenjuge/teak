@@ -84,6 +84,8 @@ export const APP_ERROR_STATUS = new Map<string, number>([
 export interface ReadResponse {
   body: string;
   headers: string[][];
+  /** Set when the caller's request limit is spent: when it has room again. */
+  limitedUntil?: number;
   status: number;
 }
 

@@ -30,6 +30,8 @@ export type WriteCall =
   | {
       body: string;
       cardSource: ApiCardSource;
+      /** The request limit's bucket to spend first (./requestLimit.ts). */
+      chargeTo?: string;
       idempotencyKey: string | null;
       kind: "v1";
       operationId: PublicApiOperationId;
