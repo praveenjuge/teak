@@ -42,9 +42,9 @@ Use the lowest layer that can observe the behavior.
 | `apps/android` | `tests/*.test.ts` (run by the `@teak/scripts` test task) and JUnit in each module's `src/test`; `core:model` reads the same shared fixtures |
 | repo scripts | `scripts/**/*.test.ts`, the `@teak/scripts` workspace's test task |
 
-`bun run test` runs every workspace's `test` task through Turbo, as the `Unit Tests` workflow does; `bun run verify` runs `typecheck`, `lint` and `test` for what this branch changed. For the backend alone, `bun run check:backend` is quicker ([Commit hook and CI](/docs/development#commit-hook-and-ci)). The backend's test files run in two processes and share globals within each, so a test puts back any global it changes. Two leaves room for the other workspaces' tests, which Turbo runs beside them: some of the CLI's start real `teak` processes and time out when every core is busy.
+`bun run test` runs every workspace's `test` script, as the `Unit Tests` workflow does; `bun run verify` runs `typecheck`, `lint` and `test` for what this branch changed. For the backend alone, `bun run check:backend` is quicker ([Commit hook and CI](/docs/development#commit-hook-and-ci)). The backend's test files run in two processes and share globals within each, so a test puts back any global it changes. Two leaves room for the other workspaces' tests, which run beside them: some of the CLI's start real `teak` processes and time out when every core is busy.
 
-Turbo replays a cached pass until the workspace's files change. A test that reads another workspace's file lists it under `test.inputs` in its `turbo.json` with a `$TURBO_ROOT$/` path (as `packages/sdk/turbo.json` does), writing `*` for a directory name with parentheses such as `(developers)` (`scripts/repo/turbo-affected.test.ts` checks). The repo checks in `scripts/` read the whole tree.
+A test that reads another workspace's file lists it in `READS` in `scripts/repo/affected.ts`, so `bun run verify` runs that test when the file changes (`scripts/repo/affected.test.ts` checks). Tasks don't see `TEAK_`, `VITE_PUBLIC_`, `WORKOS_`, `POSTHOG_` and `WXT_` variables from your shell; only builds do.
 
 ## Rules
 

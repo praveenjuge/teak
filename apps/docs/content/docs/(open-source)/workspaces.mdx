@@ -58,7 +58,7 @@ Keep helpers that multiple apps use in `@teak/shared`. Keep single-app code in t
 
 ## Apple app (`apps/apple`)
 
-- Xcode 27 (Swift 6.4). The project is generated: edit `project.yml`, run `apps/apple/scripts/generate-project.sh`, and commit `Teak.xcodeproj` with it (CI checks). There's no `package.json`, so Turbo and `bun run dev` don't see it; `@teak/scripts` checks its TypeScript in `scripts/` and `tests/`. CI and releases use GitHub's `xcode-27` image, pinned by `apps/apple/scripts/select-xcode.sh`.
+- Xcode 27 (Swift 6.4). The project is generated: edit `project.yml`, run `apps/apple/scripts/generate-project.sh`, and commit `Teak.xcodeproj` with it (CI checks). There's no `package.json`, so `bun run test` and `bun run dev` don't see it; `@teak/scripts` checks its TypeScript in `scripts/` and `tests/`. CI and releases use GitHub's `xcode-27` image, pinned by `apps/apple/scripts/select-xcode.sh`.
 - Debug uses WorkOS staging; Release uses production. Mac and Simulator builds are arm64 only.
 - Layout: `Packages/TeakKit` (`TeakCore`: models, ported logic, session, the `/v1` client, uploads; `TeakUI`), `Teak/` (the app), `ShareExtension/` and `SafariExtension/`.
 - Backend calls go to the public API, `/v1`, through `TeakAPI` with a request from `V1` (`V1.swift`), which binds each operation to its result type. `TeakAPI` sends the AuthKit token as `Bearer` and `Teak-Client: apple` (`share_intent` from the Share extension), and runs `POST /v1/me/bootstrap` once when a new account answers `ACCOUNT_UNAVAILABLE` (`missing_mapping`). It's a small hand-written client rather than swift-openapi-generator, so TeakKit keeps no dependencies. The base is the required `TeakAppAPIURL` Info.plist key, from the `TEAK_APP_API_URL` build setting in `project.yml` (`https://teakvault.com/api` in Release; Debug builds take theirs from the same setting), or a `TeakAppAPIURL` launch override in debug builds; `TeakConfig.trustedAPIURL` checks it.
@@ -121,7 +121,7 @@ The backend is an effect/http router (`src/backend/app.ts`, routes in `src/bound
 - **Health.** `GET /v1/healthz` checks D1, a vault and the file ops over `CORE` (the `capabilities` op); the public `GET /healthz` answers `"status":"ok"` without them.
 - **Running it.** `bun run dev` and the end-to-end stack run the Worker in workerd on local D1 and vaults ([The local stack](/docs/development#the-local-stack)); `scripts/dev/local-stack/backendWorker.ts` writes its local config from `wrangler.jsonc`. `urls.apiOrigin` in `.agents/.state/stack.json` is its `/api` URL. `POST /internal/dev/seed` (`src/backend/devSeed`, `/api/internal/dev/seed` through the edge) seeds sample cards, only against the WorkOS emulator (`WORKOS_API_BASE_URL`).
 - **Onboarding.** New accounts get one card of each type (`ONBOARDING_CARDS` in `src/backend/background/onboardingCards.ts`), already processed (`onboardingProcessed.ts` holds dimensions, transcript, colors, summaries and tags), so sign-up runs no AI or rendering work. Their files ship as static assets in `assets/onboarding`, read through `env.ASSETS` and never served publicly, and the `store-onboarding-files` op (`src/storage/onboardingFiles.ts`) copies them into the new account. Every file a card names must exist there. To change one, save the original as a card on a local stack, read the processed card through the API, and copy its derivatives and facts back. The flower photo is Jesse Bauer's on Unsplash and the voice memo is Piper text to speech. Keep the set small (about 3.6 MB per account, each file under 25 MiB), and keep the word "serif" in the voice memo's transcript: its card asks people to search for it.
-- **Checks.** `bun run check:backend` while you work, `bun run verify` before a push; `worker-configuration.d.ts` is git-ignored and Turbo's `generate` task rewrites it from `wrangler.jsonc` before typecheck (`bun run generate` writes it by hand). Then drive the change on `bun run dev` and run the end-to-end specs that cover it.
+- **Checks.** `bun run check:backend` while you work, `bun run verify` before a push; `worker-configuration.d.ts` is git-ignored and rewritten from `wrangler.jsonc` before every typecheck (`bun run generate` writes it by hand). Then drive the change on `bun run dev` and run the end-to-end specs that cover it.
 <Visibility for="agents">
 
 **Backend traps**
@@ -138,6 +138,6 @@ The backend is an effect/http router (`src/backend/app.ts`, routes in `src/bound
 
 ## Repository scripts (`scripts`)
 
-- `scripts/` is the `@teak/scripts` workspace: dev, setup, env, release and Cloudflare tooling, and the repo checks that compare workspaces (`scripts/repo`). Turbo runs its `typecheck`, `lint` and `test` with the rest.
+- `scripts/` is the `@teak/scripts` workspace: dev, setup, env, release and Cloudflare tooling, and the repo checks that compare workspaces (`scripts/repo`). Its `typecheck` and `test` run with the rest.
 - Other workspaces import it as `@teak/scripts/<path>` and list it as a dependency.
 - Release scripts run on plain Node before Bun is installed: only erasable TypeScript, `.ts` import extensions, no dependencies.

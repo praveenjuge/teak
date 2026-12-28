@@ -10,7 +10,6 @@
       "!!**/dist",
       "!!**/build",
       "!!**/out",
-      "!!**/.turbo",
       "!!**/.wrangler",
       "!!**/.wrangler-dry-run",
       "!!**/.cache",

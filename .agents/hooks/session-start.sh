@@ -21,11 +21,6 @@ if [[ "${CLAUDE_CODE_REMOTE:-}" == "true" ]]; then
       printf 'Warning: .agents/setup --session failed, so packages may be stale; see %s and run it again before bun run dev.\n' "$setup_log"
     fi
   fi
-  if [[ ! -f .turbo/teak-warm ]] && command -v bun >/dev/null 2>&1; then
-    mkdir -p .turbo
-    setsid nohup nice -n 19 .agents/setup --warm \
-      >>.turbo/teak-warm.log 2>&1 </dev/null &
-  fi
   if [[ -d "$browsers" && -n "${CLAUDE_ENV_FILE:-}" ]]; then
     printf 'export PLAYWRIGHT_BROWSERS_PATH="%s"\n' "$browsers" >>"$CLAUDE_ENV_FILE"
   fi
@@ -40,13 +35,6 @@ if [[ "${CLAUDE_CODE_REMOTE:-}" == "true" ]]; then
       build="${build%/}"
       [[ -e "/opt/pw-browsers/${build##*/}" ]] || ln -s "$build" "/opt/pw-browsers/${build##*/}"
     done
-  fi
-  # Turbo's strict env mode drops NODE_EXTRA_CA_CERTS, so Node tasks under it
-  # (ray lint, Google Fonts) reject the HTTPS proxy's certificate. Turbo passes
-  # NODE_OPTIONS through, and the system store already trusts the proxy CA.
-  # The line re-checks when sourced, so a resumed session doesn't add it twice.
-  if [[ -n "${CLAUDE_ENV_FILE:-}" && " ${NODE_OPTIONS:-} " != *" --use-openssl-ca "* ]]; then
-    printf '%s\n' 'case " $NODE_OPTIONS " in *" --use-openssl-ca "*) ;; *) export NODE_OPTIONS="${NODE_OPTIONS:+$NODE_OPTIONS }--use-openssl-ca" ;; esac' >>"$CLAUDE_ENV_FILE"
   fi
   stray=()
   for name in WORKOS_CLIENT_ID WORKOS_API_KEY WORKOS_COOKIE_PASSWORD \

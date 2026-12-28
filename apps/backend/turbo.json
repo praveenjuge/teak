@@ -1,9 +1,0 @@
-{
-  "extends": ["//"],
-  "tasks": {
-    "generate": {
-      "inputs": ["wrangler.jsonc"],
-      "outputs": ["worker-configuration.d.ts"]
-    }
-  }
-}

@@ -89,63 +89,37 @@ jobs:
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    env:
-      TURBO_UI: "false"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup-bun
         with:
           node: "true"
           install: "true"
-      - name: Restore the Turbo cache
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: .turbo/cache
-          key: turbo-test-${{ runner.os }}-${{ github.sha }}
-          restore-keys: turbo-test-${{ runner.os }}-
       - name: Format and lint
         run: bun run check
       # Counts the Promise-style code left in each workspace (async, new
       # Promise, .then, try/catch, raw fetch) and fails if a count rises above
-      # scripts/ci/effect-gate.json. Not a Turbo task: a change anywhere can
-      # move a count, and Turbo would replay a cached pass.
+      # scripts/ci/effect-gate.json.
       - name: Promise code only goes down (100% Effect gate)
         run: bun --no-env-file scripts/ci/effect-gate.ts
       - name: Typecheck every workspace
         run: bun run typecheck
       - name: Run unit tests
         run: bun run test
-      - name: Prune the Turbo cache
-        if: ${{ !cancelled() }}
-        run: find .turbo/cache -type f -mtime +7 -delete 2>/dev/null || true
-      - name: Save the Turbo cache
-        if: ${{ !cancelled() }}
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: .turbo/cache
-          key: turbo-test-${{ runner.os }}-${{ github.sha }}
 
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    env:
-      TURBO_UI: "false"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup-bun
         with:
           node: "true"
           install: "true"
-      - name: Restore the Turbo cache
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: .turbo/cache
-          key: turbo-build-${{ runner.os }}-${{ github.sha }}
-          restore-keys: turbo-build-${{ runner.os }}-
       - name: Build the web app, MCP app, extension, Raycast, CLI and SDK
         env:
           VITE_PUBLIC_API_URL: https://teakvault.com/api
-        run: bun x turbo run build --filter='!@teak/docs'
+        run: bun run build
       - name: Build and lint the Firefox extension (web-ext)
         working-directory: apps/extension
         env:
@@ -161,15 +135,6 @@ jobs:
       # lock it in with `bun run size-budget --update`.
       - name: Size budget (web first load and backend Worker)
         run: bun --no-env-file scripts/ci/size-budget.ts
-      - name: Prune the Turbo cache
-        if: ${{ !cancelled() }}
-        run: find .turbo/cache -type f -mtime +7 -delete 2>/dev/null || true
-      - name: Save the Turbo cache
-        if: ${{ !cancelled() }}
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: .turbo/cache
-          key: turbo-build-${{ runner.os }}-${{ github.sha }}
 
   docs-site:
     needs: changes
