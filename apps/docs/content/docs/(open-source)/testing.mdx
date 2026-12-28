@@ -23,7 +23,9 @@ A test earns its place only if it fails when the behavior it names breaks. If br
 | Web UI (components, screens, lib) | `bun test` + happy-dom, with `draw` and `openPage` from `src/__tests__/helpers/page.ts` | beside the component | `bun run --cwd apps/web test` |
 | A browser test or a workflow that spans the web app, API, CLI or MCP | [e2e](https://e2e.com/docs) against the local stack and the WorkOS emulator | `e2e/src/web/` for browser tests, `e2e/src/journey/` for journeys | `bun run --cwd e2e e2e` ([End-to-end suite](#end-to-end-suite)) |
 
-Use the lowest layer that can observe the behavior.
+- **Anything a person can see or do gets an end-to-end test**: a page, a button, a shortcut, what a card shows, what a `teak` command or an MCP tool answers. One test follows a whole promise, such as "rename a tag and see it everywhere".
+- **Unit tests are for the rest**: calculations, parsing, limits, permissions, and failures and timings a browser can't cause.
+- **Don't test one promise twice.** When an end-to-end test covers it, delete the happy-dom test that pretends to. First break the feature and watch the end-to-end test fail.
 
 ## Where files go
 
@@ -65,6 +67,8 @@ A test that reads another workspace's file lists it in `READS` in `scripts/repo/
 
 **Browser tests:**
 - Use `getByRole` and `getByLabel` locators and web-first `expect` assertions. Names match exactly and case-sensitively; pass `{ exact: false }` only when a fragment is the point.
+
+- Wait for something, never for a fixed time (`spec-rules.test.ts` refuses it): an `expect` that retries, `eventually` or `until`, `browser.clock` to move the page's timers on, and `pageIdle` before checking that something did *not* happen. Live news arrives in order, so once a later change shows, the page has heard of the earlier ones.
 
 **Data against real backends:**
 - Use unique markers per run (`generateTestContent` in `e2e/src/web/fixtures.ts`).
@@ -110,7 +114,7 @@ bun run --cwd e2e e2e
 
 `e2e` checks the pinned runtimes and packages, starts the stack, warms it up (`e2e.warmup.config.ts`), builds the browser extension against the stack, runs the Chromium suite (`e2e.config.ts`), the extension suite (`e2e.extension.config.ts`) and the WebKit half of the matrix (`e2e.webkit.config.ts`), and stops everything. Pass `e2e run` arguments to narrow it, such as `bun run --cwd e2e e2e src/journey/03-api.e2e.ts` or `bun run --cwd e2e e2e --grep editor` (with no `--` before the flags).
 
-Save by email's spec goes through the local backend's email handler (wrangler's `/cdn-cgi/local/email`). `seedScenario` (`src/helpers/seed.ts`) fills an account's vault through the backend's local-only `/internal/dev/seed` route.
+Save by email's spec goes through the local backend's email handler (wrangler's `/cdn-cgi/local/email`). `seedScenario` (`src/helpers/seed.ts`) fills an account's vault through the backend's local-only `/internal/dev/seed` route; its `no-rate-limits` pack adds no cards and lifts the account's limits.
 
 To iterate, keep the stack up in one terminal and run e2e in another:
 
@@ -119,7 +123,7 @@ bun run --cwd e2e e2e:stack
 cd e2e && E2E_TELEMETRY_DISABLED=1 bunx e2e run src/web/markdown-editor-blocks.e2e.ts:42
 ```
 
-Specs that only need a signed-in account also run against the `bun run dev` stack. A running stack records its URLs in `.agents/.state/stack.json`, which the configs and helpers read, and logs to `.agents/.state/stack.log`. A failed test prints the path of its trace page (`.e2e/<suite>/results/<test>/trace.md`): every step, the app's console errors and failed requests, and the screen at the failure; read it before re-running. `--headed` watches a run, `--video on` records every attempt, `--trace on` keeps traces for passing tests, and `--last-failed`, `--repeat-each=<n>`, `--grep`, `--max-failures` and `path:line` work too.
+Specs that only need a signed-in account also run against the `bun run dev` stack. A running stack records its URLs in `.agents/.state/stack.json`, which the configs and helpers read, and logs to `.agents/.state/stack.log`. A failed test prints the path of its trace page (`.e2e/<suite>/results/<test>/trace.md`): every step, the app's console errors and failed requests, and the screen at the failure; read it before re-running. `--headed` watches a run, `--video on` records every attempt (CI records only retries, because recording took a third of the run), `--trace on` keeps traces for passing tests, and `--last-failed`, `--repeat-each=<n>`, `--grep`, `--max-failures` and `path:line` work too.
 
 One workflow, `E2E` (`.github/workflows/e2e.yml`), runs every suite in CI through `.github/actions/e2e-suite`. On every pull request, and every push to `main`, that changes more than the docs site's pages, `.agents`, Markdown or the native apps, it runs the Chromium suite in eight shards, each with its own stack. `E2E_SHARD=1/8`… picks each shard's spec files so they take about as long (`src/config/shards.ts`), from the seconds each file took in the last three passing runs on `main`, which `scripts/ci/spec-timings.ts` reads once per run. A new file counts as an average one, so moving or adding specs needs no upkeep. The same seconds seed e2e's timings history, so each shard's two workers start its slowest files first. One more job runs three short suites in turn on one runner and install, and still finishes before the shards: a clean-container smoke (from a clean checkout with no dotenv files and `bun run setup --check` passing without secrets, `src/matrix` in Chromium), the hermetic suite, then the extension suite. Each starts its own stack or none, and each runs even when the one before it failed. The shards and the extension suite retry a failed test once, so a test must fail twice to block; the report marks one that passed on retry as flaky. Daily and on demand it runs the WebKit matrix (`e2e_args` runs other specs instead) and the docs suite. Every suite adds its report to the run's summary page and uploads `.e2e/` and the stack log.
 
@@ -158,7 +162,7 @@ A small proxy in front of the emulator adds hosted AuthKit's 30-second refresh-t
 
 ### Accounts
 
-Accounts are real WorkOS users in the emulator, and their first sign-in gives them a Teak vault: helpers open it with `POST /v1/me/bootstrap` and the account's session token, retried on a Schedule until it answers (`openVault` in `src/effect/account.ts`, `waitForAccount` in `src/helpers/app.ts`). Browser specs don't sign in through the hosted pages: `signUp` seals the account's session into the `wos-session` cookie, as the web app's callback does, and opens the library (`signInWithCookie`). Only the specs about signing in use the hosted login page (`signIn`, or `hostedSignIn: true`): `01-signup`, `07-account-lifecycle`, `sign-in-entry` and the matrix journey in each engine; the sign-up journey's account starts unverified, so it goes through the emailed code. The emulator sends no email: codes and reset tokens come from its `/events` API (`src/helpers/emulator.ts`). API keys come from `POST /v1/api-keys` with the account's session; `01-signup` makes its key in Settings (`keyFromSettings`). Each test makes its own account and session rather than reuse saved cookies, so tests never share a library. e2e sets a fixture up only when a test names it, so a test that needs a signed-in page names `webAccount` (or `library`) even when it doesn't use it: `webAccount: _signedIn`.
+Accounts are real WorkOS users in the emulator, and their first sign-in gives them a Teak vault: helpers open it with `POST /v1/me/bootstrap` and the account's session token, retried on a Schedule until it answers (`openVault` in `src/effect/account.ts`, `waitForAccount` in `src/helpers/app.ts`). Browser specs don't sign in through the hosted pages: the account's session is sealed into the `wos-session` cookie, as the web app's callback does. In `src/web/`, `webAccount` and `library` do this without opening a page, so a test starts with `gotoApp`; in the journeys, `signUp` also opens the library. Only the specs about signing in use the hosted login page (`signIn`, or `hostedSignIn: true`): `01-signup`, `07-account-lifecycle`, `sign-in-entry` and the matrix journey in each engine; the sign-up journey's account starts unverified, so it goes through the emailed code. The emulator sends no email: codes and reset tokens come from its `/events` API (`src/helpers/emulator.ts`). API keys come from `POST /v1/api-keys` with the account's session; `01-signup` makes its key in Settings (`keyFromSettings`). Each test has an account of its own, so tests never share a library: emptying a used one would take as long as a new one (0.3 s). Each worker makes its next account while a test runs (`src/helpers/accounts.ts`). e2e sets a fixture up only when a test names it, so a test that needs a signed-in page names `webAccount` (or `library`) even when it doesn't use it: `webAccount: _signedIn`.
 
 ### Effect specs
 

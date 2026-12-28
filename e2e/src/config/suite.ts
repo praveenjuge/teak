@@ -9,7 +9,9 @@ export const suiteConfig = (
   assertionTimeout: 15_000,
   timeout: 120_000,
   trace: "retain-on-failure",
-  video: "retain-on-failure",
+  // Recording every test took a third of the run's time. A failed one has its
+  // trace, and a retry records.
+  video: "on-first-retry",
   output: `.e2e/${suite}`,
   reporters: ["list", "junit", "markdown"],
   ...overrides,

@@ -1,47 +1,38 @@
 import { Effect } from "effect";
-import { purgeCard } from "../effect/cards";
-import { Emulator } from "../effect/emulator";
 import { runSpec } from "../effect/suite";
-import { as } from "../effect/v1";
-import { signUp } from "../helpers/app";
-import { E2E_PASSWORD } from "../helpers/env";
-import { test as base } from "../helpers/test";
+import { readyAccount } from "../helpers/accounts";
+import { setSessionCookie } from "../helpers/app";
+import { type Surface, test as base } from "../helpers/test";
 import { EditorLibrary } from "./editor-library";
 
 export { expect } from "../helpers/test";
 
+const signedIn = ({ browser }: Surface) =>
+  Effect.gen(function* () {
+    const account = yield* readyAccount;
+    yield* setSessionCookie(browser, account.cookie);
+    return account;
+  });
+
+/**
+ * A browser signed in to an account of its own, with no page open yet: the
+ * test opens the one it wants (`gotoApp`), so no test loads the library
+ * only to leave it. `webAccount` is the account's email; `library` also
+ * reads and writes its cards.
+ */
 export const test = base
-  .extend<{ webAccount: string }>({
-    webAccount: ({ browser, screen }, use) =>
+  .extend<{ account: { email: string; session: string } }>({
+    account: ({ browser, screen }, use) =>
       runSpec(
-        signUp({ browser, screen }, "web").pipe(
-          Effect.flatMap((email) => Effect.promise(() => use(email)))
+        signedIn({ browser, screen }).pipe(
+          Effect.flatMap((account) => Effect.promise(() => use(account)))
         )
       ),
   })
-  .extend<{ library: EditorLibrary }>({
-    library: ({ browser, screen, webAccount }, use) =>
-      runSpec(
-        Effect.gen(function* () {
-          const emulator = yield* Emulator;
-          const token = yield* emulator.sessionToken(webAccount, E2E_PASSWORD);
-          const library = new EditorLibrary({ browser, screen }, token);
-          yield* Effect.addFinalizer(() =>
-            Effect.forEach(
-              new Set(library.ids),
-              (id) =>
-                purgeCard(id).pipe(
-                  as(token),
-                  Effect.catchCause((cause) =>
-                    Effect.logWarning(`cleaning up card ${id} failed`, cause)
-                  )
-                ),
-              { concurrency: 4, discard: true }
-            )
-          );
-          yield* Effect.promise(() => use(library));
-        })
-      ),
+  .extend<{ library: EditorLibrary; webAccount: string }>({
+    webAccount: ({ account }, use) => use(account.email),
+    library: ({ account, browser, screen }, use) =>
+      use(new EditorLibrary({ browser, screen }, account.session)),
   });
 
 export const generateTestContent = (prefix = "Test") =>

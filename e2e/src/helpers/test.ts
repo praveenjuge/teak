@@ -29,6 +29,25 @@ export const retry = <E, R>(
     timeout: Duration.millis(options.timeout ?? 15_000),
   });
 
+/**
+ * Answers once the page has drawn and gone idle, and has heard everything it
+ * sent before that: for a check that something did not happen.
+ */
+export const pageIdle = (browser: Browser) =>
+  Effect.promise(() =>
+    browser.evaluate(
+      () =>
+        // eslint-disable-next-line teak/no-promise-code -- This runs in the page, which has no Effect runtime.
+        new Promise<null>((resolve) => {
+          requestAnimationFrame(() =>
+            requestAnimationFrame(() =>
+              requestIdleCallback(() => resolve(null), { timeout: 1000 })
+            )
+          );
+        })
+    )
+  );
+
 export const firstVisible = (
   locators: readonly Locator[],
   options: { timeout?: number } = {}

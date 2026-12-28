@@ -1,10 +1,6 @@
 import { Effect } from "effect";
 import { runSpec } from "../effect/suite";
-import {
-  expectVault,
-  fillAndSubmitTextCard,
-  type gotoApp,
-} from "../helpers/app";
+import { expectVault, fillAndSubmitTextCard, gotoApp } from "../helpers/app";
 import { expect, test } from "./fixtures";
 
 const toast = (browser: Parameters<typeof gotoApp>[0], text: string | RegExp) =>
@@ -17,8 +13,7 @@ test("folder rules tag a folder's cards with Undo, and file new matching cards",
 }) =>
   runSpec(
     Effect.gen(function* () {
-      // Signing up lands on the library; reloading it here can briefly show two
-      // composers while the page swaps.
+      yield* gotoApp(browser, "/");
       yield* expectVault({ browser, screen });
 
       yield* Effect.promise(() =>

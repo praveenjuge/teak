@@ -1,7 +1,7 @@
 import type { JsonValue } from "e2e";
 import { Effect } from "effect";
 import { runSpec } from "../effect/suite";
-import { appPath, gotoApp, reloadApp } from "../helpers/app";
+import { appPath, gotoApp } from "../helpers/app";
 import type { Browser } from "../helpers/test";
 import { expect, generateTestContent, test } from "./fixtures";
 
@@ -168,7 +168,7 @@ test.describe("WebMCP", () => {
               };
             })
           );
-          yield* reloadApp(browser);
+          yield* gotoApp(browser, "/");
           yield* Effect.promise(() =>
             expect(
               screen.getByRole("textbox", "Markdown content", { exact: false })

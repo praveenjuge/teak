@@ -325,18 +325,17 @@ export const revokeVisibleKey = Effect.fn("revokeVisibleKey")(function* (
   yield* waitForRevocation(rawKey);
 });
 
+interface SessionCookie {
+  readonly name: string;
+  readonly value: string;
+}
+
 /**
- * Signs the browser in without the hosted pages: seals the account's
- * AuthKit session into the `wos-session` cookie the web app reads, as its
- * own callback would, then opens the library. The sign-up and sign-in specs
- * go through the hosted pages instead (`signIn`).
+ * The account's AuthKit session sealed into the `wos-session` cookie the
+ * web app reads, as its own callback would.
  */
-export const signInWithCookie = Effect.fn("signInWithCookie")(function* (
-  surface: Surface,
-  email: string,
-  password = E2E_PASSWORD
-) {
-  const session = yield* Effect.promise(() =>
+export const sealedSession = (email: string, password = E2E_PASSWORD) =>
+  Effect.promise(() =>
     createWorkosTestSession({
       account: { email, password },
       apiKey: EMULATOR_API_KEY,
@@ -345,17 +344,34 @@ export const signInWithCookie = Effect.fn("signInWithCookie")(function* (
       cookiePassword: EMULATOR_COOKIE_PASSWORD,
       redirectUri: appPath("/callback"),
     })
-  );
-  yield* Effect.promise(() =>
-    surface.browser.setCookies([
+  ).pipe(Effect.map(({ cookie }): SessionCookie => cookie));
+
+export const setSessionCookie = (browser: Browser, cookie: SessionCookie) =>
+  Effect.promise(() =>
+    browser.setCookies([
       {
         url: env.appUrl,
-        name: session.cookie.name,
-        value: session.cookie.value,
+        name: cookie.name,
+        value: cookie.value,
         httpOnly: true,
         sameSite: "Lax",
       },
     ])
+  );
+
+/**
+ * Signs the browser in without the hosted pages, then opens the library.
+ * The sign-up and sign-in specs go through the hosted pages instead
+ * (`signIn`).
+ */
+export const signInWithCookie = Effect.fn("signInWithCookie")(function* (
+  surface: Surface,
+  email: string,
+  password = E2E_PASSWORD
+) {
+  yield* setSessionCookie(
+    surface.browser,
+    yield* sealedSession(email, password)
   );
   yield* gotoApp(surface.browser, "/");
   yield* expectVault(surface);

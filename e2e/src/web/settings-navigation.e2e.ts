@@ -12,6 +12,7 @@ test("keeps home's draft, search and scroll through settings round trips from si
 }) =>
   runSpec(
     Effect.gen(function* () {
+      yield* gotoApp(browser, "/");
       const draft = browser
         .locator('form[data-card-creation-status="ready"]')
         .getByRole("textbox", "Markdown content", { exact: false });

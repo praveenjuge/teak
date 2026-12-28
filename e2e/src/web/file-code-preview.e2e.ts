@@ -70,6 +70,7 @@ describe("File code previews and native labels", () => {
     ({ browser, library }) =>
       runSpec(
         Effect.gen(function* () {
+          yield* gotoApp(browser, "/");
           yield* Effect.promise(() =>
             browser.evaluate((source: string) => {
               const dataTransfer = new DataTransfer();

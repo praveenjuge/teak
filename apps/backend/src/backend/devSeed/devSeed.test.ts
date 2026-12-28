@@ -20,6 +20,7 @@ import {
 } from "../test/vaultScenario";
 import { documents } from "../test/writeCalls";
 import * as vault from "../vault/schema";
+import { spendLimit } from "../writes/rateLimits";
 import { type DevSeedInput, devSeed, isLocalDevWorker } from "./packs";
 import { DEV_SEED_CARDS } from "./sample";
 
@@ -181,6 +182,28 @@ describe("sample", () => {
         cards: 0,
       });
       expect(cards()).toHaveLength(onboarding + DEV_SEED_CARDS.length);
+    })
+  );
+});
+
+describe("no-rate-limits", () => {
+  const saves = (count: number) =>
+    backgroundContext(world.writeStores, localEnv(), TEAK_USER).writing(
+      Effect.fnUntraced(function* (ctx) {
+        let allowed = 0;
+        for (let save = 0; save < count; save += 1) {
+          allowed += (yield* spendLimit(ctx, "cardCreation")).ok ? 1 : 0;
+        }
+        return allowed;
+      })
+    );
+
+  it.live("lifts limits already spent, and adds no cards", () =>
+    Effect.gen(function* () {
+      expect(yield* saves(40)).toBe(30);
+      yield* seed({ pack: "no-rate-limits", page: 0 });
+      expect(yield* saves(100)).toBe(100);
+      expect(cards()).toEqual([]);
     })
   );
 });

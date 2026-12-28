@@ -1,5 +1,6 @@
 import { Effect } from "effect";
 import { runSpec } from "../effect/suite";
+import { gotoApp } from "../helpers/app";
 import { describe } from "../helpers/test";
 import { COMPOSER_EDITOR, pasteMarkdown } from "./editor-library";
 import { expect, test } from "./fixtures";
@@ -12,6 +13,7 @@ describe("Pasting a list of links", () => {
   }) =>
     runSpec(
       Effect.gen(function* () {
+        yield* gotoApp(browser, "/");
         const run = `run=${Date.now()}`;
         const urls = Array.from(
           { length: 12 },
@@ -69,6 +71,7 @@ describe("Pasting a list of links", () => {
   }) =>
     runSpec(
       Effect.gen(function* () {
+        yield* gotoApp(browser, "/");
         const run = `run=${Date.now()}`;
         const known = `https://example.com/known?${run}`;
         const { cardId: existing } = yield* Effect.promise(() =>

@@ -5,6 +5,7 @@ import type { TeakClient } from "teak-sdk";
 import { effectTest } from "../effect/suite";
 import { clientFor, createApiAccount } from "../helpers/app";
 import { env } from "../helpers/env";
+import { seedScenario } from "../helpers/seed";
 import { expect } from "../helpers/test";
 
 // `bun run seed <set>` from the repository root, as a person runs it.
@@ -54,7 +55,8 @@ const allCards = Effect.fnUntraced(function* (teak: TeakClient) {
 effectTest(
   "the demo set fills an account once, with folders and favorites",
   Effect.gen(function* () {
-    const { apiKey } = yield* createApiAccount("seed-demo");
+    const { apiKey, email } = yield* createApiAccount("seed-demo");
+    yield* seedScenario(email, "no-rate-limits");
     const teak = clientFor(apiKey);
     const demo = SEED_SETS.demo;
     const before = (yield* allCards(teak)).length;
@@ -115,12 +117,11 @@ effectTest(
   })
 );
 
-// `--refresh` saves the set a second time, two more minutes at the card
-// creation limit, so it is driven by hand (verify-teak api-cli-mcp, Seed).
 effectTest(
   "the showcase set leads the library, its first card newest",
   Effect.gen(function* () {
-    const { apiKey } = yield* createApiAccount("seed-showcase");
+    const { apiKey, email } = yield* createApiAccount("seed-showcase");
+    yield* seedScenario(email, "no-rate-limits");
     const teak = clientFor(apiKey);
     const showcase = SEED_SETS.showcase;
 
@@ -142,5 +143,13 @@ effectTest(
     expect(yield* runSeed(["showcase"], apiKey)).toContain(
       `${showcase.cards.length} of ${showcase.cards.length} cards found; the newest ${showcase.cards.length} cards are all from the set`
     );
+
+    // Saved after the set, so the set no longer leads.
+    yield* Effect.promise(() => teak.cards.create({ content: "Newer card" }));
+    yield* runSeed(["showcase", "--refresh"], apiKey);
+    const refreshed = yield* allCards(teak);
+    expect(refreshed).toHaveLength(first.length + 1);
+    expect(refreshed[0].fileName).toBe(newest[0].fileName);
+    expect(refreshed[0].id).not.toBe(newest[0].id);
   })
 );

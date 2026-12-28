@@ -1,5 +1,6 @@
 import { Effect } from "effect";
 import { runSpec } from "../effect/suite";
+import { gotoApp } from "../helpers/app";
 import { getBlockEditor, goToEnd } from "./editor-library";
 import { expect, generateTestContent, test } from "./fixtures";
 
@@ -107,6 +108,7 @@ test("the composer's Focus is the same Focus, and Save creates the card", ({
 }) =>
   runSpec(
     Effect.gen(function* () {
+      yield* gotoApp(browser, "/");
       const marker = generateTestContent("Focus composer");
       const composer = screen.getByRole("group", "Markdown content editor");
       const listCards = () =>

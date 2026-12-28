@@ -30,7 +30,7 @@ const tableCells = (markdown: string) => {
     : null;
 };
 
-describe("Tables in notes", { trace: "on", video: "retain-on-failure" }, () => {
+describe("Tables in notes", () => {
   test("/table makes a table you fill with Tab, grow and trim from ⋯, and it reopens", ({
     browser,
     screen,

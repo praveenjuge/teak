@@ -3,7 +3,7 @@ import type { Card } from "teak-sdk";
 import { runSpec } from "../effect/suite";
 import { gotoApp } from "../helpers/app";
 import { seedScenario } from "../helpers/seed";
-import { describe, retry } from "../helpers/test";
+import { describe, pageIdle, retry } from "../helpers/test";
 import { expect, test } from "./fixtures";
 
 const LONG_READ = "The patient garden: a long read";
@@ -131,7 +131,7 @@ describe("Reading a saved article", () => {
             return null;
           })
         );
-        yield* Effect.sleep(500);
+        yield* pageIdle(browser);
         yield* Effect.promise(() =>
           expect.poll(offPlace).toBeLessThanOrEqual(2)
         );

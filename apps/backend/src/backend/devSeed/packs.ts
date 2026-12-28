@@ -4,6 +4,7 @@ import { checkWorkosApiBase, isWorkosProductionApi } from "../workos/workosApi";
 import type { SeedOptions, SeedPack, SeedResult } from "./cards";
 import { deadLinksPack } from "./deadLinks";
 import { linkTranscriptsPack, pageArchiveMixPack } from "./linkStates";
+import { noRateLimitsPack } from "./noRateLimits";
 import { orderingPack } from "./ordering";
 import { readerMixPack } from "./readerMix";
 import { samplePack } from "./sample";
@@ -15,6 +16,7 @@ export const DEV_SEED_PACKS: readonly SeedPack[] = [
   deadLinksPack,
   pageArchiveMixPack,
   linkTranscriptsPack,
+  noRateLimitsPack,
 ];
 
 export const findSeedPack = (name: string): SeedPack | undefined =>

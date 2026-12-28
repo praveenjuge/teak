@@ -8,6 +8,7 @@ describe("Composer and settings", () => {
   test("the save shortcut stores the composer note", ({ browser, library }) =>
     runSpec(
       Effect.gen(function* () {
+        yield* gotoApp(browser, "/");
         const content = generateTestContent("Shortcut");
         const composer = browser
           .locator('form[data-card-creation-status="ready"]')

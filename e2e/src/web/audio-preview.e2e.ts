@@ -10,6 +10,7 @@ test("uploaded audio plays, pauses and seeks in the card", ({
 }) =>
   runSpec(
     Effect.gen(function* () {
+      yield* gotoApp(browser, "/");
       const name = `recording-${Date.now()}.wav`;
       yield* Effect.promise(() =>
         browser.evaluate((fileName: string) => {

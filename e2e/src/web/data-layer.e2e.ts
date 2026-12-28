@@ -3,7 +3,7 @@ import { Effect } from "effect";
 import { runSpec } from "../effect/suite";
 import { gotoApp } from "../helpers/app";
 import { markProcessing } from "../helpers/processing";
-import type { Browser, Screen } from "../helpers/test";
+import { type Browser, pageIdle, type Screen } from "../helpers/test";
 import { expect, test } from "./fixtures";
 
 // How the web app's data layer (apps/web/src/lib/appQueries.ts) behaves on
@@ -12,6 +12,8 @@ import { expect, test } from "./fixtures";
 // card still processing is read again until it settles.
 
 const BULK = "**/v1/cards/bulk";
+/** Longer than the app waits between reads of a card still processing. */
+const POLL_MS = 16_000;
 const SEARCH = "**/v1/cards/library?**";
 
 interface HeldWrite {
@@ -56,13 +58,10 @@ const expectFavoritedOnScreen = Effect.fnUntraced(function* (
 ) {
   yield* Effect.promise(() => cardNamed(screen, title).secondaryTap());
   yield* Effect.promise(() => expect(screen.getByRole("menu")).toBeVisible());
-  const unfavorite = screen.getByRole("menuitem", "Unfavorite", {
-    exact: false,
-  });
+  const favorite = screen.getByRole("menuitem", /^Favorite/u);
+  const unfavorite = screen.getByRole("menuitem", /^Unfavorite/u);
   yield* Effect.promise(() =>
-    favorited
-      ? expect(unfavorite).toBeVisible()
-      : expect(unfavorite).toHaveCount(0)
+    expect(favorited ? unfavorite : favorite).toBeVisible()
   );
   yield* Effect.promise(() => browser.keyboard.press("Escape"));
 });
@@ -140,9 +139,12 @@ test("writes reach the server one at a time, in the order they were made", ({
       yield* Effect.promise(() => card.focus());
       yield* Effect.promise(() => browser.keyboard.press("f"));
       yield* Effect.promise(() => expect.poll(() => sent.length).toBe(1));
+      // Pressed before the first shows, the second would favorite it again.
+      yield* expectFavoritedOnScreen({ browser, screen }, title, true);
+      yield* Effect.promise(() => card.focus());
       yield* Effect.promise(() => browser.keyboard.press("f"));
       yield* expectFavoritedOnScreen({ browser, screen }, title, false);
-      yield* Effect.sleep(1500);
+      yield* pageIdle(browser);
       expect(sent.length).toBe(1);
 
       sent[0]?.send();
@@ -154,7 +156,13 @@ test("writes reach the server one at a time, in the order they were made", ({
         expect.poll(favoritedOnServer, { timeout: 15_000 }).toBe(false)
       );
 
-      yield* Effect.sleep(3000);
+      // Live news comes in order: once a later card shows, the page has heard
+      // of both writes.
+      const later = `Saved later ${Date.now()}`;
+      yield* library.create(later);
+      yield* Effect.promise(() =>
+        expect(cardNamed(screen, later)).toBeVisible()
+      );
       yield* expectFavoritedOnScreen({ browser, screen }, title, false);
       expect(yield* Effect.promise(() => favoritedOnServer())).toBe(false);
     })
@@ -171,7 +179,8 @@ test("a card still processing reads again until it settles, then stops", ({
       const before = `Processing before ${run}`;
       const after = `Processing after ${run}`;
       const id = yield* library.create(before);
-      yield* library.waitForProcessing([id]);
+      const other = yield* library.create(`Settled ${run}`);
+      yield* library.waitForProcessing([id, other]);
 
       // The browser's grid reads see the card as still processing until the
       // test says it's done.
@@ -230,6 +239,7 @@ test("a card still processing reads again until it settles, then stops", ({
         })
       );
 
+      yield* Effect.promise(() => browser.clock.install());
       yield* gotoApp(browser, "/");
       yield* Effect.promise(() =>
         expect(cardNamed(screen, before)).toBeVisible({ timeout: 30_000 })
@@ -244,19 +254,25 @@ test("a card still processing reads again until it settles, then stops", ({
 
       // Until the edit's own processing is over and heard of: news of a settled
       // card would end the work by itself, with nothing left to read again.
+      // It has heard once it hears of a later change.
       yield* library.waitForProcessing([id]);
-      yield* Effect.sleep(3000);
+      yield* Effect.promise(() =>
+        library.client.cards.setArchived(other, true)
+      );
+      yield* Effect.promise(() =>
+        expect(cardNamed(screen, `Settled ${run}`)).toHaveCount(0)
+      );
 
       card.processing = false;
       const settledFrom = reads;
+      yield* Effect.promise(() => browser.clock.runFor(POLL_MS));
       yield* Effect.promise(() =>
-        expect
-          .poll(() => reads, { timeout: 35_000 })
-          .toBeGreaterThan(settledFrom)
+        expect.poll(() => reads).toBeGreaterThan(settledFrom)
       );
-      yield* Effect.sleep(2000);
+      yield* pageIdle(browser);
       const quietFrom = reads;
-      yield* Effect.sleep(8000);
+      yield* Effect.promise(() => browser.clock.runFor(POLL_MS));
+      yield* pageIdle(browser);
       expect(reads - quietFrom).toBe(0);
     })
   ));

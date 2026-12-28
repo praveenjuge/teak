@@ -2,7 +2,11 @@ import { Effect } from "effect";
 import { runSpec } from "../effect/suite";
 import { gotoApp } from "../helpers/app";
 import { seedScenario } from "../helpers/seed";
+import { pageIdle } from "../helpers/test";
 import { expect, generateTestContent, test } from "./fixtures";
+
+/** How late a read of the card itself comes. */
+const LATE_MS = 500;
 
 test("a card brought back from Archive or Trash shows in Everything", ({
   browser,
@@ -14,12 +18,15 @@ test("a card brought back from Archive or Trash shows in Everything", ({
       const text = generateTestContent("Brought back");
       const id = yield* library.create(text);
       const card = browser.locator(`main [data-card-id="${id}"]`);
+      let held = 0;
       yield* Effect.promise(() =>
         browser.route(`**/v1/cards/${id}?**`, (route) =>
           runSpec(
             Effect.gen(function* () {
-              yield* Effect.sleep(1000);
+              held += 1;
+              yield* Effect.sleep(LATE_MS);
               yield* Effect.promise(() => route.continue());
+              held -= 1;
             })
           )
         )
@@ -28,9 +35,19 @@ test("a card brought back from Archive or Trash shows in Everything", ({
       yield* gotoApp(browser, "/");
       yield* Effect.promise(() => expect(card).toBeVisible());
 
-      for (const { away, back, page } of [
-        { away: "Archive", back: "Unarchive", page: "Archive" },
-        { away: "Move to Trash", back: "Restore", page: "Trash" },
+      for (const { away, back, page, put } of [
+        {
+          away: "Archive",
+          back: "Unarchive",
+          page: "Archive",
+          put: (other: string) => library.client.cards.setArchived(other, true),
+        },
+        {
+          away: "Move to Trash",
+          back: "Restore",
+          page: "Trash",
+          put: (other: string) => library.client.cards.delete(other),
+        },
       ]) {
         yield* Effect.promise(() => card.secondaryTap());
         yield* Effect.promise(() =>
@@ -44,8 +61,16 @@ test("a card brought back from Archive or Trash shows in Everything", ({
           screen.getByRole("menuitem", back, { exact: false }).click()
         );
         yield* Effect.promise(() => expect(card).toBeHidden());
-        // The live echo of the change, held back above, comes in between.
-        yield* Effect.sleep(2000);
+        // The live echo of the change, held back above, comes in between: it is
+        // over once a later change shows here and no read is held.
+        const later = yield* library.create(`Later in ${page}`);
+        yield* Effect.promise(() => put(later));
+        yield* Effect.promise(() =>
+          expect(
+            browser.locator(`main [data-card-id="${later}"]`)
+          ).toBeVisible()
+        );
+        yield* Effect.promise(() => expect.poll(() => held).toBe(0));
         yield* Effect.promise(() => everything.click());
         yield* Effect.promise(() => expect(card).toBeVisible());
       }
@@ -86,7 +111,7 @@ test("Back returns to the same place far down the library", ({
           return null;
         })
       );
-      yield* Effect.sleep(500);
+      yield* pageIdle(browser);
       const place = yield* Effect.promise(() => scrollY());
       const cards = () =>
         browser.evaluate(() =>
