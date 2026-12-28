@@ -178,7 +178,7 @@ describe("outbox dispatcher", () => {
       yield* bg().writing((ctx) =>
         insertDispatch(ctx, {
           key: "deleteObjects",
-          keys: ["prod/users/teak_u1/cards/c1/original/a.png"],
+          keys: ["users/teak_u1/cards/c1/a.png"],
           kind: "deleteObjects",
         })
       );
@@ -197,7 +197,65 @@ describe("outbox dispatcher", () => {
 
       yield* Deferred.succeed(answered, new Response("{}"));
       yield* Fiber.join(flushing);
-      expect(deletion()).toMatchObject({ attempts: 1, state: "pending" });
+      expect(deletion()).toMatchObject({
+        attempts: 1,
+        error: "queue_missing",
+        state: "pending",
+      });
+    })
+  );
+
+  it.live("records a refused deletion though the vault failed meanwhile", () =>
+    Effect.gen(function* () {
+      const posthog = capturePostHog();
+      yield* Effect.addFinalizer(() => Effect.sync(posthog.restore));
+      yield* createCard({ content: "Hello", type: "text" });
+      const working = bg();
+      yield* working.writing((ctx) =>
+        insertDispatch(ctx, {
+          key: "deleteObjects",
+          keys: ["users/teak_u1/cards/c1/a.png"],
+          kind: "deleteObjects",
+        })
+      );
+      const refusal = yield* Deferred.make<never, Error>();
+      let asked = false;
+      let down = true;
+      const refuse = () => {
+        asked = true;
+        return Effect.runPromise(Deferred.await(refusal));
+      };
+      const context = bg({
+        ...fakeCoreBindings().env,
+        OBJECT_DELETIONS: {
+          send: refuse,
+          sendBatch: refuse,
+        } as unknown as Queue<{ keys: string[] }>,
+        POSTHOG_PROJECT_TOKEN: "phc_test",
+      });
+      const flushing = yield* Effect.forkChild(
+        outboxFlush({
+          ...context,
+          writing: (work) =>
+            asked && down
+              ? Effect.die(new Error("the vault is down"))
+              : context.writing(work),
+        })
+      );
+      yield* until(() => asked && posthog.events.length > 0);
+      yield* Effect.sleep("20 millis");
+      expect(flushing.pollUnsafe()).toBeUndefined();
+
+      down = false;
+      yield* Deferred.fail(refusal, new Error("queue is down"));
+      yield* Fiber.join(flushing);
+      expect(
+        outbox().find((entry) => entry.kind === "deleteObjects")
+      ).toMatchObject({
+        attempts: 1,
+        error: "queue is down",
+        state: "pending",
+      });
     })
   );
 

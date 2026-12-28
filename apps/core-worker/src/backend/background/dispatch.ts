@@ -338,6 +338,11 @@ const sendItems = Effect.fnUntraced(function* (
     failed = retryable();
     error = errorText(sent.failure);
   }
+  // Nothing to write down for events, and a write that fails here would
+  // stop the send beside this one.
+  if (delivered.length === 0 && failed.length === 0) {
+    return;
+  }
   yield* bg.writing(
     Effect.fnUntraced(function* (ctx) {
       yield* markDelivered(ctx, delivered);
