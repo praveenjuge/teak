@@ -1,5 +1,4 @@
 import type { TeakTranslator } from "@teak/shared/i18n";
-import type { Editor } from "@tiptap/core";
 import { Effect, Schema } from "effect";
 import * as BrowserHost from "effect/ui/html/BrowserHost";
 import * as Html from "effect/ui/html/Html";
@@ -10,17 +9,10 @@ import { buttonVariants } from "@/components/ui/buttonVariants";
 import { Icon } from "@/components/ui/Icon";
 import { listen, resource } from "@/lib/scoped";
 import { EditorAnchorSchema, FollowEditor } from "./editorPosition";
-import {
-  cursorIntoTableElement,
-  tableActions,
-  tableAt,
-  withTableAction,
-} from "./tableEditing";
-
-const tableElement = (editor: Editor, pos: number): HTMLElement | null => {
-  const dom = editor.view.nodeDOM(pos);
-  return dom instanceof HTMLElement ? dom : null;
-};
+import { cellAt, startOf } from "./note/edits";
+import { isGroup, leavesOf, pathTo } from "./note/note";
+import type { NoteEditor } from "./note/noteEditor";
+import { tableActions, tableEdits } from "./tableEditing";
 
 const Action = UiSchema.TaggedEnum({
   Toggle: { open: Schema.Boolean },
@@ -151,13 +143,10 @@ const Options = Html.component({
  * long as the Scope lives.
  */
 export const tableMenu = Effect.fnUntraced(function* (
-  editor: Editor,
+  editor: NoteEditor,
   t: TeakTranslator<"textEditor">
 ) {
-  if (editor.isDestroyed) {
-    return;
-  }
-  const { dom } = editor.view;
+  const { dom } = editor;
   const element = dom.ownerDocument.createElement("div");
   element.className = "contents";
   yield* resource(() => {
@@ -173,8 +162,12 @@ export const tableMenu = Effect.fnUntraced(function* (
   let open = false;
   let shown: HTMLElement | null = null;
 
+  const caretCell = () => {
+    const { blocks, head } = editor.state();
+    return cellAt(blocks, head.leaf);
+  };
   const actions = () => {
-    const table = tableAt(editor.state);
+    const table = caretCell();
     return table ? tableActions(table, t) : [];
   };
   const read = () => {
@@ -182,7 +175,7 @@ export const tableMenu = Effect.fnUntraced(function* (
     last = current ?? last;
     const table =
       current ?? (open || overButton || buttonFocused ? last : null);
-    shown = table?.isConnected && editor.isEditable ? table : null;
+    shown = table?.isConnected && editor.isEditable() ? table : null;
     return {
       anchor: shown && { dom: shown, placement: "table" as const },
       open,
@@ -196,13 +189,19 @@ export const tableMenu = Effect.fnUntraced(function* (
         : [],
     };
   };
+  /** The options change the table the caret is in, so it goes there first. */
   const cursorIntoTable = () => {
-    if (shown) {
-      cursorIntoTableElement(editor, shown);
+    const id = shown ? editor.view.idOf(shown) : undefined;
+    if (id === undefined || caretCell()?.table.id === id) {
+      return;
+    }
+    const table = pathTo(editor.state().blocks, id).at(-1);
+    if (table && isGroup(table)) {
+      editor.select(startOf(leavesOf(table.children)[0]));
     }
   };
   const handle = (event: typeof Action.Type) => {
-    if (editor.isDestroyed) {
+    if (editor.isClosed()) {
       return;
     }
     switch (event._tag) {
@@ -216,7 +215,7 @@ export const tableMenu = Effect.fnUntraced(function* (
         if (event.open) {
           cursorIntoTable();
         } else {
-          editor.view.focus();
+          editor.focus();
         }
         open = event.open;
         break;
@@ -224,7 +223,8 @@ export const tableMenu = Effect.fnUntraced(function* (
         const item = actions().find(({ action }) => action === event.value);
         if (item && !item.disabled) {
           cursorIntoTable();
-          withTableAction(editor.chain().focus(), item.action).run();
+          editor.focus();
+          editor.run(tableEdits[item.action]);
         }
         break;
       }
@@ -235,7 +235,7 @@ export const tableMenu = Effect.fnUntraced(function* (
   };
   const root = yield* BrowserHost.mountEffect(Options, read(), element, {
     head: false,
-    key: `${editor.instanceId}-table`,
+    key: `${editor.id}-table`,
     onEmit: handle,
   });
   function draw() {
@@ -248,27 +248,18 @@ export const tableMenu = Effect.fnUntraced(function* (
 
   yield* resource(() => {
     const update = () => {
-      const table = tableAt(editor.state);
-      focused =
-        table && editor.isFocused ? tableElement(editor, table.pos) : null;
+      const cell = editor.isFocused() ? caretCell() : null;
+      focused = (cell && editor.view.elementOf(cell.table.id)) ?? null;
       draw();
     };
-    const events = ["selectionUpdate", "transaction", "focus", "blur"] as const;
-    for (const event of events) {
-      editor.on(event, update);
-    }
     update();
-    return () => {
-      for (const event of events) {
-        editor.off(event, update);
-      }
-    };
+    return editor.onChange(update);
   });
   yield* listen(dom, "pointerover", (event: PointerEvent) => {
     const { target } = event;
     hovered =
       target instanceof Element
-        ? target.closest<HTMLElement>(".tableWrapper, table")
+        ? target.closest<HTMLElement>(".tableWrapper")
         : null;
     draw();
   });
@@ -277,7 +268,7 @@ export const tableMenu = Effect.fnUntraced(function* (
     draw();
   });
   yield* listen(dom, "keydown", (event: KeyboardEvent) => {
-    if (event.altKey && event.key === "F10" && tableAt(editor.state)) {
+    if (event.altKey && event.key === "F10" && caretCell()) {
       event.preventDefault();
       element.querySelector("button")?.focus();
     }

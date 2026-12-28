@@ -1,7 +1,6 @@
 import { afterAll, afterEach, describe, expect, mock, test } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import { it } from "@teak/shared/testing/effectTest";
-import type { Editor } from "@tiptap/core";
 import { Effect } from "effect";
 import type { Page } from "@/__tests__/helpers/page";
 
@@ -25,10 +24,20 @@ afterEach(() =>
 afterAll(() => GlobalRegistrator.unregister());
 
 const settle = () => act(() => window.happyDOM.waitUntilComplete());
-/** Tiptap leaves the editor on the element it edits. */
 const editorIn = (container: Element) =>
-  (container.querySelector(".ProseMirror") as { editor?: Editor } | null)
-    ?.editor;
+  container.querySelector<HTMLElement>(".note-editor");
+/** What the browser asks for when someone types. */
+const typeIn = (editor: HTMLElement | null, data: string) => {
+  editor?.focus();
+  editor?.dispatchEvent(
+    new InputEvent("beforeinput", {
+      bubbles: true,
+      cancelable: true,
+      data,
+      inputType: "insertText",
+    })
+  );
+};
 
 const shown = (container: HTMLElement) => {
   if (container.querySelector("textarea")) {
@@ -60,9 +69,9 @@ it.live(
       yield* settle();
       expect(shown(container)).toBe("editor");
       const editor = editorIn(container);
-      expect(document.activeElement).toBe(editor?.view.dom ?? null);
+      expect(document.activeElement).toBe(editor);
 
-      editor?.commands.insertContent(" more");
+      typeIn(editor, " more");
       expect(change).toHaveBeenCalledWith("Draft more");
     })
 );
@@ -90,9 +99,7 @@ describe("the editor once its code is here", () => {
       container.querySelector("textarea")?.focus();
       yield* settle();
       expect(shown(container)).toBe("editor");
-      expect(document.activeElement).toBe(
-        editorIn(container)?.view.dom ?? null
-      );
+      expect(document.activeElement).toBe(editorIn(container));
     })
   );
 });
@@ -116,7 +123,7 @@ it.live(
       );
       root = openPage(container);
       root?.show(owner());
-      editorIn(container)?.commands.insertContent("Last ");
+      typeIn(editorIn(container), "Last ");
       expect(note).toBe("Last Draft");
     })
 );
@@ -143,13 +150,13 @@ it.live(
       if (!first) {
         throw new Error("Missing mounted editor");
       }
-      expect(first.getText()).toBe("First");
+      expect(first.textContent).toBe("First");
       yield* act(() => root?.show(view("Second", true)));
-      expect(first.getText()).toBe("Second");
-      expect(first.isEditable).toBe(false);
+      expect(first.textContent).toBe("Second");
+      expect(first.contentEditable).toBe("false");
       expect(editorIn(container)).toBe(first);
       yield* act(() => root?.show());
-      expect(first.isDestroyed).toBe(true);
+      expect(first.isConnected).toBe(false);
       yield* act(() => root?.show(view("Updated elsewhere")));
       yield* settle();
       const revealed = editorIn(container);
@@ -157,16 +164,16 @@ it.live(
         throw new Error("Missing revealed editor");
       }
       expect(revealed).not.toBe(first);
-      expect(revealed.getText()).toBe("Updated elsewhere");
-      expect(container.querySelectorAll(".ProseMirror")).toHaveLength(1);
+      expect(revealed.textContent).toBe("Updated elsewhere");
+      expect(container.querySelectorAll(".note-editor")).toHaveLength(1);
       expect(change).not.toHaveBeenCalled();
       yield* act(() => {
-        revealed.commands.insertContent("New ");
+        typeIn(revealed, "New ");
       });
       expect(change).toHaveBeenCalledTimes(1);
       expect(change).toHaveBeenCalledWith("New Updated elsewhere");
       yield* act(() => root?.close());
       root = undefined;
-      expect(revealed.isDestroyed).toBe(true);
+      expect(revealed.isConnected).toBe(false);
     })
 );

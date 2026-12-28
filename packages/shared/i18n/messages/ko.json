@@ -1171,6 +1171,10 @@
         "table": "표"
       }
     },
+    "task": {
+      "checkbox": "할 일 {task}의 체크박스",
+      "emptyCheckbox": "빈 할 일의 체크박스"
+    },
     "table": {
       "options": "표 옵션",
       "headerPlaceholder": "머리글",
