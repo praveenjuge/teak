@@ -5,9 +5,14 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -19,6 +24,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -30,6 +37,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.BaselineShift
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
@@ -153,14 +161,35 @@ internal fun coloredCode(code: String, colors: List<Int>?): AnnotatedString = bu
     }
 }
 
+private const val CHUNK_ROWS = 25
+private const val LONG_CODE_ROWS = 200
+private const val MAX_COLUMNS = 1000
+
 @Composable
 private fun CodeView(code: String, colors: List<Int>?, style: TextStyle) {
-    Box(Modifier.fillMaxWidth().background(CodeBackground, CodeShape).horizontalScroll(rememberScrollState())) {
-        Text(
-            text = remember(code, colors) { coloredCode(code, colors) },
-            style = style.copy(fontFamily = FontFamily.Monospace, color = colorOf(CodeColor.Plain)),
-            softWrap = false,
-            modifier = Modifier.padding(14.dp),
-        )
+    val chunks = remember(code, colors) { PreparedText.Code(code, colors).chunks(CHUNK_ROWS, MAX_COLUMNS) }
+    val textStyle = style.copy(fontFamily = FontFamily.Monospace, color = colorOf(CodeColor.Plain))
+    val panel = Modifier.fillMaxWidth().background(CodeBackground, CodeShape).horizontalScroll(rememberScrollState())
+    if (chunks.size * CHUNK_ROWS <= LONG_CODE_ROWS) {
+        Column(panel.padding(14.dp)) { chunks.forEach { ChunkView(it, textStyle) } }
+        return
     }
+    // Long code scrolls on its own, as on the web, and only the rows on screen are drawn.
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val width = remember(chunks, textStyle, density) {
+        with(density) { (measurer.measure("0".repeat(100), textStyle).size.width / 100f * chunks.maxOf { it.columns }).toDp() }
+    }
+    val height = with(density) { LocalWindowInfo.current.containerSize.height.toDp() } * 0.7f
+    // Its own element, or the sideways scroll hides this one from screen readers.
+    Box(panel) {
+        LazyColumn(Modifier.height(height).width(width + 28.dp), contentPadding = PaddingValues(14.dp)) {
+            items(chunks) { ChunkView(it, textStyle) }
+        }
+    }
+}
+
+@Composable
+private fun ChunkView(chunk: PreparedText.Code.Chunk, style: TextStyle) {
+    Text(remember(chunk) { coloredCode(chunk.text, chunk.colors) }, style = style, softWrap = false)
 }

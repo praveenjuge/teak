@@ -4,13 +4,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -61,6 +57,9 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
@@ -171,15 +170,13 @@ internal fun headingStyle(style: TextStyle, level: Int): TextStyle = style.copy(
 
 @Composable
 internal fun QuoteFrame(content: @Composable () -> Unit) {
-    Row(Modifier.height(IntrinsicSize.Min)) {
-        Box(
-            Modifier
-                .width(3.dp)
-                .fillMaxHeight()
-                .background(MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(2.dp)),
-        )
-        Box(Modifier.padding(start = 11.dp)) { content() }
-    }
+    val color = MaterialTheme.colorScheme.outlineVariant
+    // Drawn, not laid out: a quote may hold a long code block, which can't say its height ahead.
+    Box(
+        Modifier
+            .drawBehind { drawRoundRect(color, size = Size(3.dp.toPx(), size.height), cornerRadius = CornerRadius(2.dp.toPx())) }
+            .padding(start = 14.dp),
+    ) { content() }
 }
 
 /** A table that scrolls sideways; its first row is the header, whose cells get a weight. */

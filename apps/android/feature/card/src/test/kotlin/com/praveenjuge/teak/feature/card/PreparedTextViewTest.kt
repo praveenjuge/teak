@@ -1,14 +1,17 @@
 package com.praveenjuge.teak.feature.card
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performSemanticsAction
 import com.praveenjuge.teak.core.model.Card
 import com.praveenjuge.teak.core.model.CardType
 import com.praveenjuge.teak.core.model.FileMetadata
@@ -56,6 +59,19 @@ class PreparedTextViewTest {
         for (cell in listOf("Plan", "Price", "Free", "$0")) compose.onNodeWithText(cell).assertIsDisplayed()
         compose.onNodeWithText("let a").assertIsDisplayed()
         compose.onAllNodesWithText("**", substring = true).assertCountEquals(0)
+    }
+
+    @Test
+    fun `draws only the rows on screen of a long code file, and scrolls to its end`() {
+        val code = (1..3000).joinToString("\n") { "row $it;" }
+        compose.setContent { PreparedTextView(PreparedText.Code(code, null)) }
+
+        compose.onNodeWithText("row 1;", substring = true).assertIsDisplayed()
+        compose.onAllNodesWithText("row 3000;", substring = true).assertCountEquals(0)
+
+        compose.onNode(hasScrollToIndexAction()).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 1_000_000f) }
+        compose.onNodeWithText("row 3000;", substring = true).assertIsDisplayed()
+        compose.onAllNodesWithText("row 1;", substring = true).assertCountEquals(0)
     }
 
     @Test

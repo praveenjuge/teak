@@ -51,4 +51,25 @@ class PreparedTextTest {
     fun `refuses a kind it doesn't know`() {
         assertFailsWith<IllegalArgumentException> { PreparedText.parse("""{"kind":"slides"}""") }
     }
+
+    @Test
+    fun `cuts code into chunks of whole rows, each with its colors`() {
+        val code = PreparedText.Code("a\nbc\nd", listOf(3, 1, 3, 2))
+
+        assertEquals(
+            listOf(
+                PreparedText.Code.Chunk("a\nbc", listOf(1, 1, 1, 0, 1, 1, 1, 2), columns = 2),
+                PreparedText.Code.Chunk("d", listOf(1, 2), columns = 1),
+            ),
+            code.chunks(rows = 2, maxColumns = 100),
+        )
+    }
+
+    @Test
+    fun `goes on in the next row after a very long one, without splitting an emoji`() {
+        val rows = PreparedText.Code("abcd😀ef\n\ng", null).chunks(rows = 1, maxColumns = 5).map { it.text }
+
+        assertEquals(listOf("abcd", "😀ef", "", "g"), rows)
+        assertEquals(listOf(""), PreparedText.Code("", null).chunks(rows = 1, maxColumns = 5).map { it.text })
+    }
 }

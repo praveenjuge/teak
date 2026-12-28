@@ -22,7 +22,13 @@ import kotlinx.serialization.json.jsonPrimitive
 sealed interface PreparedText {
     data class Document(val blocks: List<PreparedBlock>) : PreparedText
 
-    data class Code(val text: String, val colors: List<Int>?) : PreparedText
+    data class Code(val text: String, val colors: List<Int>?) : PreparedText {
+        /** Rows of code to draw together, with their colors, and how many characters wide the widest is. */
+        data class Chunk(val text: String, val colors: List<Int>, val columns: Int)
+
+        /** The code in chunks, so only what is on screen is drawn. A row past [maxColumns] goes on in the next one. */
+        fun chunks(rows: Int, maxColumns: Int): List<Chunk> = CodeChunker(rows, maxColumns).also { it.add(this) }.finish()
+    }
 
     companion object {
         private const val PATH = "/__prepared/v1/"
@@ -42,6 +48,64 @@ sealed interface PreparedText {
                 else -> throw IllegalArgumentException("Unknown prepared text: $kind")
             }
         }
+    }
+}
+
+private class CodeChunker(private val rowsPerChunk: Int, private val maxColumns: Int) {
+    private val chunks = mutableListOf<PreparedText.Code.Chunk>()
+    private val text = StringBuilder()
+    private val colors = mutableListOf<Int>()
+    private var rows = 0
+    private var column = 0
+    private var widest = 0
+
+    fun add(code: PreparedText.Code) {
+        val runs = code.colors ?: listOf(code.text.length, 0)
+        var start = 0
+        for (index in 0 until runs.size - 1 step 2) {
+            val end = (start + runs[index]).coerceAtMost(code.text.length)
+            while (start < end) {
+                val lineEnd = code.text.indexOf('\n', start).takeIf { it in start until end } ?: end
+                var cut = minOf(lineEnd, start + maxColumns - column)
+                // An emoji's two halves stay together.
+                if (cut < lineEnd && cut > start && code.text[cut - 1].isHighSurrogate()) cut -= 1
+                append(code.text.substring(start, cut), runs[index + 1])
+                start = cut
+                if (cut == lineEnd && lineEnd < end) {
+                    start += 1
+                    endRow()
+                } else if (cut < lineEnd) {
+                    endRow()
+                }
+            }
+        }
+    }
+
+    private fun append(piece: String, color: Int) {
+        if (piece.isEmpty()) return
+        text.append(piece)
+        colors += listOf(piece.length, color)
+        column += piece.length
+        widest = maxOf(widest, column)
+    }
+
+    private fun endRow() {
+        rows += 1
+        column = 0
+        if (rows == rowsPerChunk) flush() else append("\n", 0).also { column = 0 }
+    }
+
+    private fun flush() {
+        chunks += PreparedText.Code.Chunk(text.toString(), colors.toList(), widest)
+        text.clear()
+        colors.clear()
+        rows = 0
+        widest = 0
+    }
+
+    fun finish(): List<PreparedText.Code.Chunk> {
+        if (text.isNotEmpty() || chunks.isEmpty()) flush()
+        return chunks
     }
 }
 
