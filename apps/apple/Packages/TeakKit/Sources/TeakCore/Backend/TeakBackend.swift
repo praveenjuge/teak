@@ -121,26 +121,37 @@ public final class TeakBackend: TeakCaller, @unchecked Sendable {
     /// A live view: the current result, then each change. A first read that fails, or a signed-out read, ends
     /// it with that error; a later failure (a dropped connection) keeps what it showed and reads again.
     public func subscribe<T>(_ request: APIRequest<T>) -> AsyncThrowingStream<T, any Error> {
-        subscribe(to: LiveScope(path: request.path, query: request.query)) { [api] in
-            let data = try await api.raw(request)
-            return LiveRead(key: data, working: WorkInProgress.holds(data)) { try request.decode(data) }
+        let scope = LiveScope(path: request.path, query: request.query)
+        return subscribe(to: scope) { [api] brought in
+            let data = if let brought { try brought.jsonData() } else { try await api.raw(request) }
+            let updatedAt = scope.isOneCard ? (try? JSONDecoder().decode(CardTime.self, from: data))?.updatedAt : nil
+            return LiveRead(key: data, working: WorkInProgress.holds(data), updatedAt: updatedAt) { try request.decode(data) }
         }
     }
 
-    func subscribe<Key, T>(to scope: LiveScope, _ read: @escaping @Sendable () async throws -> LiveRead<Key, T>)
+    /// `read` is handed the view's answer when the vault's latest change brought it along and nothing else asks
+    /// for a read.
+    func subscribe<Key, T>(to scope: LiveScope,
+                           _ read: @escaping @Sendable (_ brought: JSONValue?) async throws -> LiveRead<Key, T>)
         -> AsyncThrowingStream<T, any Error> {
         AsyncThrowingStream { continuation in
             let task = Task { [signal, writes, pollInterval] in
                 let view = signal.add(scope)
                 defer { signal.remove(view) }
                 var last: Key?
+                var seen: RefreshSignal.Seen?
+                var updatedAt: Double?
                 while !Task.isCancelled {
-                    let seen = signal.seen(by: view)
+                    let told = signal.told(view)
+                    let brought = told.answer(since: seen, updatedAt: updatedAt)
+                    let now = told.seen
+                    seen = now
                     let started = ContinuousClock.now
                     var working = false
                     do {
-                        let answer = try await read()
+                        let answer = try await read(brought)
                         working = answer.working
+                        updatedAt = answer.updatedAt
                         if answer.key != last {
                             continuation.yield(try answer.value())
                             last = answer.key
@@ -156,10 +167,11 @@ public final class TeakBackend: TeakCaller, @unchecked Sendable {
                     } else {
                         await writes.endedWithin(Self.afterWriteWindow) || working ? pollInterval : nil
                     }
-                    await signal.wait(view, since: seen, for: .anything, atMost: limit)
-                    guard signal.isLive, !Task.isCancelled else { continue }
+                    await signal.wait(view, since: now, for: .anything, atMost: limit)
+                    guard signal.isLive, !Task.isCancelled,
+                          signal.told(view).answer(since: now, updatedAt: updatedAt) == nil else { continue }
                     let early = scope.pace - started.duration(to: .now)
-                    if early > .zero { await signal.wait(view, since: seen, for: .asking, atMost: early) }
+                    if early > .zero { await signal.wait(view, since: now, for: .asking, atMost: early) }
                     try? await Task.sleep(for: Self.settleTime)
                 }
                 continuation.finish()
@@ -191,7 +203,13 @@ public final class TeakBackend: TeakCaller, @unchecked Sendable {
 struct LiveRead<Key: Equatable & Sendable, Value: Sendable>: Sendable {
     let key: Key
     let working: Bool
+    /// When the one card it shows last changed.
+    var updatedAt: Double?
     let value: @Sendable () throws -> Value
+}
+
+private struct CardTime: Decodable {
+    let updatedAt: Double?
 }
 
 /// Tells live views when to read again: all of them when asked, or those that show what a library change wrote.
@@ -202,13 +220,28 @@ final class RefreshSignal: Sendable {
         var changes = 0
     }
 
+    /// What a view was told so far, and the answer the latest change brought along, if any.
+    struct Told {
+        var seen = Seen()
+        var brought: JSONValue?
+
+        /// The vault's own answer, when its latest change is all that's new since `earlier` and it isn't older
+        /// than the card shown.
+        func answer(since earlier: Seen?, updatedAt: Double?) -> JSONValue? {
+            guard let earlier, seen.asks == earlier.asks, seen.changes != earlier.changes,
+                  case .object(let card)? = brought else { return nil }
+            if let updatedAt, case .number(let time)? = card["updatedAt"], time < updatedAt { return nil }
+            return brought
+        }
+    }
+
     enum Cause {
         case asking, anything
     }
 
     private struct View {
         let scope: LiveScope
-        var seen = Seen()
+        var told = Told()
         var waiter: (id: UUID, cause: Cause, continuation: CheckedContinuation<Void, Never>)?
     }
 
@@ -236,7 +269,7 @@ final class RefreshSignal: Sendable {
 
     func remove(_ view: UUID) { state.withLock { _ = $0.views.removeValue(forKey: view) } }
 
-    func seen(by view: UUID) -> Seen { state.withLock { $0.views[view]?.seen ?? Seen() } }
+    func told(_ view: UUID) -> Told { state.withLock { $0.views[view]?.told ?? Told() } }
 
     /// What was read so far may be old, though there's nothing new to read yet.
     func invalidate() { state.withLock { $0.version += 1 } }
@@ -252,7 +285,12 @@ final class RefreshSignal: Sendable {
             }
             var woken: [CheckedContinuation<Void, Never>] = []
             for (id, var view) in state.views where change.map(view.scope.shows) ?? true {
-                if change == nil { view.seen.asks += 1 } else { view.seen.changes += 1 }
+                if let change {
+                    view.told.seen.changes += 1
+                    view.told.brought = view.scope.answer(in: change)
+                } else {
+                    view.told.seen.asks += 1
+                }
                 if let waiter = view.waiter, change == nil || waiter.cause == .anything {
                     woken.append(waiter.continuation)
                     view.waiter = nil
@@ -272,7 +310,7 @@ final class RefreshSignal: Sendable {
         await withTaskCancellationHandler {
             await withCheckedContinuation { (waiter: CheckedContinuation<Void, Never>) in
                 let waits = state.withLock { state in
-                    guard let now = state.views[view]?.seen, !Task.isCancelled,
+                    guard let now = state.views[view]?.told.seen, !Task.isCancelled,
                           cause == .asking ? now.asks == seen.asks : now == seen else { return false }
                     state.views[view]?.waiter = (id, cause, waiter)
                     return true

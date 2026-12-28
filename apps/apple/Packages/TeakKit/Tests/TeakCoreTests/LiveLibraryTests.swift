@@ -59,6 +59,11 @@ private struct Work: Decodable, Equatable {
     let status: String
 }
 
+private struct Titled: Decodable {
+    let title: String
+}
+
+private let titledCard = APIRequest<Titled>("GET", "v1/cards/a")
 private let firstCard = APIRequest<Count>("GET", "v1/cards/a")
 
 private func eventually(_ condition: @Sendable () -> Bool) async {
@@ -120,6 +125,35 @@ private func followedBackend(_ transport: ScriptedTransport, _ sockets: Scripted
         socket.say(#"{"cardIds":["a"],"tables":[],"resync":false}"#)
         #expect(try await view.next() == Count(count: 1))
         #expect(transport.count == 2)
+    }
+
+    @Test func aCardTheChangeBringsShowsWithoutARead() async throws {
+        let transport = ScriptedTransport { _, _ in (200, ["id": "a", "title": "Read", "updatedAt": 5] as [String: Any]) }
+        let sockets = ScriptedSockets()
+        let (backend, following) = try await followedBackend(transport, sockets)
+        defer { following.cancel() }
+        var view = backend.subscribe(titledCard).makeAsyncIterator()
+        #expect(try await view.next()?.title == "Read")
+        await eventually { sockets.opened.first?.socket.sent.isEmpty == false }
+        let socket = try #require(sockets.opened.first?.socket)
+        #expect(socket.sent.contains { $0.contains(#""payload":{"cards":true}"#) })
+
+        socket.say(#"{"cardIds":["b","a"],"cards":[{"id":"b","title":"Other"},{"id":"a","title":"Brought","updatedAt":6}],"deletedIds":[]}"#)
+        #expect(try await view.next()?.title == "Brought")
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(transport.count == 1)
+
+        // Older than what's shown, left out, or asked for by the app: read.
+        socket.say(#"{"cardIds":["a"],"cards":[{"id":"a","title":"Old","updatedAt":1}]}"#)
+        #expect(try await view.next()?.title == "Read")
+        socket.say(#"{"cardIds":["a"],"cards":[{"id":"a","title":"Brought again","updatedAt":7}]}"#)
+        #expect(try await view.next()?.title == "Brought again")
+        socket.say(#"{"cardIds":["a"],"cards":[],"deletedIds":[]}"#)
+        #expect(try await view.next()?.title == "Read")
+        #expect(transport.count == 3)
+        backend.refresh()
+        await eventually { transport.count == 4 }
+        #expect(transport.count == 4)
     }
 
     @Test func withTheSocketUpWorkInProgressIsWatchedNotPolled() async throws {

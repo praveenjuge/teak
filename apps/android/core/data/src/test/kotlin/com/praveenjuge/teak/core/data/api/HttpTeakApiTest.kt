@@ -480,6 +480,35 @@ class HttpTeakApiTest {
     }
 
     @Test
+    fun `a card the vault's change brings shows without a read`() = runBlocking {
+        val reads = AtomicInteger()
+        val vault = Vault()
+        val api = liveApi(vault) { reads.incrementAndGet(); json("""{"id":"a","title":"Read","updatedAt":5}""") }
+        val socket = withTimeout(5_000) { vault.opened.receive() }
+        waitFor { vault.heard.any { """"payload":{"cards":true}""" in it } }
+        val view = api.subscribe(V1.getCard("a").request).produceIn(scope)
+        suspend fun title() = withTimeout(5_000) { view.receive() }.getOrThrow().jsonObject.getValue("title").jsonPrimitive.content
+        assertEquals("Read", title())
+
+        socket.say("""{"cardIds":["b","a"],"resync":false,"cards":[{"id":"b","title":"Other"},{"id":"a","title":"Brought","updatedAt":6}],"deletedIds":[]}""")
+        assertEquals("Brought", title())
+        delay(300)
+        assertEquals(1, reads.get())
+
+        // Older than what's shown, left out, or asked for by the app: read.
+        socket.say("""{"cardIds":["a"],"cards":[{"id":"a","title":"Old","updatedAt":1}],"deletedIds":[]}""")
+        assertEquals("Read", title())
+        socket.say("""{"cardIds":["a"],"cards":[{"id":"a","title":"Brought again","updatedAt":7}]}""")
+        assertEquals("Brought again", title())
+        socket.say("""{"cardIds":["a"],"cards":[],"deletedIds":[]}""")
+        assertEquals("Read", title())
+        assertEquals(3, reads.get())
+        api.refresh()
+        waitFor { reads.get() == 4 }
+        view.cancel()
+    }
+
+    @Test
     fun `with the socket up, work in progress is watched, not polled`() = runBlocking {
         val reads = AtomicInteger()
         val vault = Vault()

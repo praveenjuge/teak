@@ -8,11 +8,14 @@ struct LibraryChange: Codable, Equatable, Sendable {
     var tables: [String] = []
     /// Anything may have changed: the first change of every connection.
     var resync = false
+    /// The changed cards as `getCard` answers them, those that fit: a card left out is to be read.
+    var cards: [JSONValue] = []
 
-    init(cardIds: [String] = [], tables: [String] = [], resync: Bool = false) {
+    init(cardIds: [String] = [], tables: [String] = [], resync: Bool = false, cards: [JSONValue] = []) {
         self.cardIds = cardIds
         self.tables = tables
         self.resync = resync
+        self.cards = cards
     }
 
     init(from decoder: any Decoder) throws {
@@ -20,6 +23,7 @@ struct LibraryChange: Codable, Equatable, Sendable {
         cardIds = try values.decodeIfPresent([String].self, forKey: .cardIds) ?? []
         tables = try values.decodeIfPresent([String].self, forKey: .tables) ?? []
         resync = try values.decodeIfPresent(Bool.self, forKey: .resync) ?? false
+        cards = try values.decodeIfPresent([JSONValue].self, forKey: .cards) ?? []
     }
 }
 
@@ -57,6 +61,17 @@ struct LiveScope: Sendable {
     func shows(_ change: LibraryChange) -> Bool {
         if root == "auth" { return false }
         return change.resync || change.tables.contains(where: shows(table:)) || shows(cards: change.cardIds)
+    }
+
+    /// Whether the view shows one whole card, as `getCard` answers it.
+    var isOneCard: Bool { cardId != nil && parts.count == 2 }
+
+    /// The answer to the view's read that `change` already brings.
+    func answer(in change: LibraryChange) -> JSONValue? {
+        guard isOneCard, let cardId else { return nil }
+        return change.cards.first {
+            if case .object(let card) = $0 { card["id"] == .string(cardId) } else { false }
+        }
     }
 
     private func shows(table: String) -> Bool {
@@ -113,7 +128,7 @@ final class URLSessionLiveConnection: LiveConnection {
 struct LiveLibrary: Sendable {
     /// The vault's runtime answers this exact text without waking the vault.
     static let ping = #"{"_tag":"Ping"}"#
-    private static let watch = #"{"_tag":"Request","id":"1","tag":"WatchLibrary","payload":null,"headers":[]}"#
+    private static let watch = #"{"_tag":"Request","id":"1","tag":"WatchLibrary","payload":{"cards":true},"headers":[]}"#
 
     let apiURL: URL
     var pingEvery: Duration = .seconds(25)
