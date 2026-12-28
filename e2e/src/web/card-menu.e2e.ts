@@ -12,7 +12,7 @@ test("a card's menu opens from More and Shift+F10, runs its letter shortcuts, an
     Effect.gen(function* () {
       const text = generateTestContent("Card menu");
       const id = yield* library.create(text);
-      yield* Effect.promise(() => browser.goto("/"));
+      yield* gotoApp(browser, "/");
       const card = browser.locator(`[data-card-id="${id}"]`);
       const shell = browser.locator(
         `[data-card-shell]:has([data-card-id="${id}"])`

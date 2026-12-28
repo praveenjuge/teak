@@ -67,12 +67,34 @@ describe("Reading a saved article", () => {
             () =>
               document.querySelector("[data-card-scroller]")?.scrollTop ?? -1
           );
+        // Where the heading stands on screen: images above it change the
+        // scroll offset as they load, not the line being read.
+        const headingTop = () =>
+          browser.evaluate(() =>
+            Math.round(
+              [...document.querySelectorAll("article h2")]
+                .find((heading) => heading.textContent === "Planting calendar")
+                ?.getBoundingClientRect().top ?? -1
+            )
+          );
         yield* Effect.promise(() =>
           reader.getByText("Planting calendar").hover()
         );
         yield* Effect.promise(() => expect.poll(scrolled).toBeGreaterThan(0));
-        const place = yield* Effect.promise(() => scrolled());
-
+        yield* Effect.promise(() =>
+          expect
+            .poll(() =>
+              browser.evaluate(() =>
+                [...document.querySelectorAll("article img")].some(
+                  (image) => image instanceof HTMLImageElement && image.complete
+                )
+              )
+            )
+            .toBe(true)
+        );
+        const place = yield* Effect.promise(() => headingTop());
+        const offPlace = () =>
+          headingTop().then((top) => Math.abs(top - place));
         yield* Effect.promise(() => browser.keyboard.press("r"));
         yield* Effect.promise(() =>
           expect(preview).toHaveAttribute("aria-pressed", "true")
@@ -81,6 +103,17 @@ describe("Reading a saved article", () => {
           expect(screen.getByText("Planting calendar")).toBeHidden()
         );
 
+        // The article comes back before its images do: until then each is a square.
+        yield* Effect.promise(() =>
+          browser.evaluate(() => {
+            const style = document.createElement("style");
+            style.id = "unloaded-images";
+            style.textContent =
+              "article img { aspect-ratio: 1 !important; height: auto !important; }";
+            document.head.append(style);
+            return null;
+          })
+        );
         yield* Effect.promise(() => browser.keyboard.press("r"));
         yield* Effect.promise(() =>
           expect(read).toHaveAttribute("aria-pressed", "true")
@@ -89,7 +122,19 @@ describe("Reading a saved article", () => {
           expect(reader.getByRole("heading", LONG_READ)).toBeVisible()
         );
         // Each view comes back where it was left.
-        yield* Effect.promise(() => expect.poll(scrolled).toBe(place));
+        yield* Effect.promise(() =>
+          expect.poll(offPlace).toBeLessThanOrEqual(2)
+        );
+        yield* Effect.promise(() =>
+          browser.evaluate(() => {
+            document.getElementById("unloaded-images")?.remove();
+            return null;
+          })
+        );
+        yield* Effect.sleep(500);
+        yield* Effect.promise(() =>
+          expect.poll(offPlace).toBeLessThanOrEqual(2)
+        );
       })
     ));
 });

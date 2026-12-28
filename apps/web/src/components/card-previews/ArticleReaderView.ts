@@ -139,6 +139,7 @@ export const articleBody = <M>(
   };
   return h.div
     .class("contents")
+    .attr("data-article-blocks", "")
     .children(drawMarkdown(h, withoutTitle(text, title), options));
 };
 

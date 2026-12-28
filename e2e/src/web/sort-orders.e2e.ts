@@ -1,6 +1,6 @@
 import { Effect } from "effect";
 import { runSpec } from "../effect/suite";
-import { appPath, gotoApp } from "../helpers/app";
+import { gotoApp } from "../helpers/app";
 import { expect, test } from "./fixtures";
 
 test("View sorts by title, last edit and last opened, by link and by menu", ({
@@ -51,7 +51,7 @@ test("View sorts by title, last edit and last opened, by link and by menu", ({
       yield* Effect.promise(() => expect.poll(order).toMatch(/^banana,/));
 
       yield* library.open(ids.cherry as string);
-      yield* Effect.promise(() => browser.goto(appPath("/?sort=opened")));
+      yield* gotoApp(browser, "/?sort=opened");
       yield* Effect.promise(() => expect.poll(order).toMatch(/^cherry,/));
     })
   ));

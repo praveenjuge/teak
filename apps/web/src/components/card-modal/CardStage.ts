@@ -167,12 +167,37 @@ export const StageViewToggle = Html.component({
   },
 });
 
-type Place = readonly [main: number, scroller: number];
-const TOP: Place = [0, 0];
+/** Where a view was left: its scroll offsets, and the article block at the top. */
+interface Place {
+  readonly block: { readonly index: number; readonly top: number } | null;
+  readonly main: number;
+  readonly scroller: number;
+}
+const TOP: Place = { block: null, main: 0, scroller: 0 };
+
+/** The article's block at the top edge of what scrolls, and how far above it starts. */
+const blockAtTop = (
+  blocks: HTMLCollection | undefined,
+  edge: number
+): Place["block"] => {
+  let [low, high] = [0, blocks?.length ?? 0];
+  while (low < high) {
+    const middle = Math.floor((low + high) / 2);
+    const top = blocks?.[middle]?.getBoundingClientRect().top ?? 0;
+    [low, high] = top <= edge ? [middle + 1, high] : [low, middle];
+  }
+  const block = blocks?.[low - 1];
+  return block
+    ? { index: low - 1, top: block.getBoundingClientRect().top - edge }
+    : null;
+};
 
 /**
  * Brings each view of a card back to where it was scrolled to when the other
  * view was chosen. On a phone it is the whole card that scrolls.
+ *
+ * An article comes back by its block, not its offset: until its images load
+ * again they hold a square, so the same offset is an earlier line.
  */
 const KeepScroll = Mount.makeStream(
   "KeepScroll",
@@ -184,11 +209,22 @@ const KeepScroll = Mount.makeStream(
         const places = new Map<string, Place>();
         let shown = first;
         let now = TOP;
+        const blocks = () =>
+          main.querySelector("[data-article-blocks]")?.children;
+        const edge = () =>
+          (main.scrollTop > 0
+            ? main
+            : (scroller ?? main)
+          ).getBoundingClientRect().top;
         yield* listen(
           scroller ?? main,
           "scroll",
           () => {
-            now = [main.scrollTop, scroller?.scrollTop ?? 0];
+            now = {
+              block: blockAtTop(blocks(), edge()),
+              main: main.scrollTop,
+              scroller: scroller?.scrollTop ?? 0,
+            };
           },
           { capture: true, passive: true }
         );
@@ -199,9 +235,16 @@ const KeepScroll = Mount.makeStream(
             }
             shown = next;
             now = places.get(`${next.cardId}:${next.view}`) ?? TOP;
-            [main.scrollTop] = now;
+            main.scrollTop = now.main;
             if (scroller) {
-              [, scroller.scrollTop] = now;
+              scroller.scrollTop = now.scroller;
+            }
+            const block = now.block && blocks()?.[now.block.index];
+            if (now.block && block) {
+              const moved =
+                block.getBoundingClientRect().top - edge() - now.block.top;
+              (main.scrollTop > 0 ? main : (scroller ?? main)).scrollTop +=
+                moved;
             }
           })
         );
