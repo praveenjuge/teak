@@ -63,7 +63,7 @@ Every feature is free on every plan. The free plan's 200-card cap is the only li
 
 Use the shared parts in `apps/web/src/components/ui` and [Vadivam](https://vadivam.praveenjuge.com) icons from `vadivam`, drawn with `Icon`.
 
-The web app and the browser extension are styled with named classes in plain CSS; only the note editor still uses Tailwind. A view sets `.class("menu-trigger")`, and a stylesheet in its folder says what that looks like, with states read from attributes such as `[aria-expanded="true"]`. `apps/web/src/styles/globals.css` lists the stylesheets every page gets. Keep it small: a view that loads later imports its own stylesheet. `scripts/repo/plain-css.test.ts` refuses a Tailwind class, and a class none of a view's stylesheets has.
+The web app and the browser extension are styled with named classes in plain CSS. A view sets `.class("menu-trigger")`, and a stylesheet in its folder says what that looks like, with states read from attributes such as `[aria-expanded="true"]`. `apps/web/src/styles/globals.css` lists the stylesheets every page gets. Keep it small: a view that loads later imports its own stylesheet. `scripts/repo/plain-css.test.ts` refuses a Tailwind class, and a class none of a view's stylesheets has.
 
 Give each screen one primary action. Put secondary actions in menus. Use skeletons for loading lists, sentence-case copy, and undo toasts for destructive or bulk actions. Check every state (empty, loading, one item, many, very long names, error) in light and dark at 390, 768 and 1440 px.
 

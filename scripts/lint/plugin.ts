@@ -253,72 +253,6 @@ const noRemoveChild = rule((context) => ({
   },
 }));
 
-const SEE_THROUGH =
-  /(?:^|[\s"':])(?:text|fill|stroke)-[a-z][a-z0-9-]*\/(?:[0-9]+|\[)/;
-const SOLID_SVG = /svg[^\s]*\]:text-[a-z][a-z0-9-]*(?:\s|"|$)/;
-const SEE_THROUGH_SVG =
-  /svg[^\s]*\]:(?:text|fill|stroke)-[a-z][a-z0-9-]*\/(?:[0-9]+|\[)/;
-
-const noTranslucentIconColor = rule((context) => {
-  const report = (node: Node) =>
-    context.report({
-      message:
-        "Icons need a solid color: overlapping strokes in a see-through color (text-x/55) show brighter spots. Use a solid color and fade the svg with opacity, e.g. [&>svg]:text-x [&>svg]:opacity-55.",
-      node,
-    });
-  const isIcon = (opening: Fields) =>
-    /^[A-Z]/.test(context.sourceCode.getText(opening.name as Fields));
-  const hasSeeThroughClass = (opening: Fields) =>
-    children(context, opening).some((attribute) => {
-      if (
-        attribute.type !== "JSXAttribute" ||
-        (attribute.name as Fields).name !== "className" ||
-        !isNode(attribute.value)
-      ) {
-        return false;
-      }
-      const classes = context.sourceCode.getText(attribute.value);
-      return (
-        SEE_THROUGH.test(classes) &&
-        !classes.includes("placeholder:text-") &&
-        !SOLID_SVG.test(classes)
-      );
-    });
-  return {
-    JSXElement(node) {
-      if (!hasSeeThroughClass(node.openingElement)) {
-        return;
-      }
-      const holdsIcon = contains(
-        context,
-        node,
-        (inner) =>
-          inner.type === "JSXOpeningElement" &&
-          "selfClosing" in inner &&
-          inner.selfClosing === true &&
-          isIcon(inner)
-      );
-      if (holdsIcon) {
-        report(node);
-      }
-    },
-    Literal(node) {
-      if (!isString(node)) {
-        return;
-      }
-      const text = String(node.value);
-      if (
-        SEE_THROUGH_SVG.test(text) ||
-        (text.includes("svg") &&
-          SEE_THROUGH.test(text) &&
-          !SOLID_SVG.test(text))
-      ) {
-        report(node);
-      }
-    },
-  };
-});
-
 /** Attributes people see or hear. */
 const READ_ALOUD = [
   "alt",
@@ -408,7 +342,6 @@ export default {
     "no-floating-assertion": noFloatingAssertion,
     "no-promise-code": noPromiseCode,
     "no-remove-child": noRemoveChild,
-    "no-translucent-icon-color": noTranslucentIconColor,
     "no-ui-string": noUiString,
   },
 };

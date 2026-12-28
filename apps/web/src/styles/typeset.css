@@ -14,7 +14,7 @@
     font-family: var(--typeset-font-body);
     font-size: calc(var(--typeset-size) * 1.125);
     line-height: var(--typeset-leading);
-    color: var(--color-foreground, currentColor);
+    color: currentColor;
     overflow-wrap: break-word;
     margin-trim: block-start;
 
@@ -22,14 +22,8 @@
       font-size: var(--typeset-size);
     }
 
-    --typeset-muted: var(
-      --color-muted-foreground,
-      color-mix(in oklab, currentColor 60%, transparent)
-    );
-    --typeset-rule: var(
-      --color-border,
-      color-mix(in oklab, currentColor 20%, transparent)
-    );
+    --typeset-muted: color-mix(in oklab, currentColor 60%, transparent);
+    --typeset-rule: color-mix(in oklab, currentColor 20%, transparent);
   }
 
   .typeset
@@ -50,7 +44,7 @@
       margin-block-end: 0;
       font-family: var(--typeset-font-heading);
       font-weight: 600;
-      color: var(--color-foreground, currentColor);
+      color: currentColor;
     }
     &:where(h1) {
       margin-block-start: var(--typeset-flow);
@@ -109,7 +103,7 @@
       text-decoration-color: currentColor;
     }
     &:where(a:focus-visible) {
-      outline: 2px solid var(--color-ring, currentColor);
+      outline: 2px solid currentColor;
       outline-offset: 2px;
       border-radius: 0.125em;
     }
@@ -210,7 +204,7 @@
     &:where(li.task-list-item > input[type="checkbox"]) {
       margin-inline-end: 0.5em;
       vertical-align: -0.1em;
-      accent-color: var(--color-primary, currentColor);
+      accent-color: currentColor;
     }
 
     &:where(details) {
@@ -257,10 +251,7 @@
       padding: 0.125em 0.3em;
       font-family: var(--typeset-font-mono);
       font-size: 0.85em;
-      background-color: var(
-        --color-muted,
-        color-mix(in oklab, currentColor 8%, transparent)
-      );
+      background-color: color-mix(in oklab, currentColor 8%, transparent);
       border-radius: min(calc(var(--radius, 0.5em) * 0.6), 0.35em);
     }
 
@@ -273,10 +264,7 @@
       font-size: 0.875em;
       line-height: 1.5;
       tab-size: 2;
-      background-color: var(
-        --color-muted,
-        color-mix(in oklab, currentColor 8%, transparent)
-      );
+      background-color: color-mix(in oklab, currentColor 8%, transparent);
       border-radius: var(--radius, 0.5em);
       direction: ltr;
     }

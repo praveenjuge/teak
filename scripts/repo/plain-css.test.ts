@@ -14,8 +14,6 @@ interface App {
   hooks: readonly string[];
   /** The stylesheet every page has, with all it imports. */
   sheet: string;
-  /** Views still on Tailwind. Take a line out as each one moves. */
-  todo: readonly string[];
   views: string;
 }
 
@@ -23,7 +21,6 @@ const APPS: Record<string, App> = {
   "apps/extension": {
     hooks: ["vadivam"],
     sheet: "apps/extension/style.css",
-    todo: [],
     views: "apps/extension/entrypoints",
   },
   "apps/web": {
@@ -38,7 +35,6 @@ const APPS: Record<string, App> = {
       "task-list-item",
     ],
     sheet: "apps/web/src/styles/globals.css",
-    todo: [],
     views: "apps/web/src",
   },
 };
@@ -149,17 +145,26 @@ const sheetsOf = (path: string, app: string): string[] =>
 const classesIn = (css: string): string[] =>
   [...css.matchAll(/\.([a-z][\w-]*)/gi)].map(([, name = ""]) => name);
 
-for (const [app, { hooks, sheet, todo, views }] of Object.entries(APPS)) {
+for (const [app, { hooks, sheet, views }] of Object.entries(APPS)) {
   describe(app, () => {
     const files = tracked(views).filter(
-      (path) =>
-        /\.tsx?$/.test(path) &&
-        !path.includes("__tests__") &&
-        !todo.some((start) => path.startsWith(start))
+      (path) => /\.tsx?$/.test(path) && !path.includes("__tests__")
     );
     const strings = files.map(
       (path) => [path, stringsOf(path, read(path))] as const
     );
+
+    test("doesn't load Tailwind", () => {
+      const css = tracked(app).filter((path) => path.endsWith(".css"));
+      expect(read(`${app}/package.json`)).not.toContain("tailwind");
+      expect(
+        css.filter((path) =>
+          /@(?:apply|custom-variant|theme|utility)\b|tailwindcss|--tw-/.test(
+            read(path)
+          )
+        )
+      ).toEqual([]);
+    });
 
     test("its views use no Tailwind class", () => {
       expect(
@@ -189,7 +194,3 @@ for (const [app, { hooks, sheet, todo, views }] of Object.entries(APPS)) {
     });
   });
 }
-
-test("the browser extension doesn't depend on Tailwind", () => {
-  expect(read("apps/extension/package.json")).not.toContain("tailwind");
-});

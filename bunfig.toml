@@ -383,10 +383,6 @@ files = ["apps/web/src/**"]
 rules = { "teak/no-remove-child" = "error" }
 
 [[lint.overrides]]
-files = ["*.tsx", "apps/web/src/**/*.ts", "apps/extension/entrypoints/**/*.ts"]
-rules = { "teak/no-translucent-icon-color" = "error" }
-
-[[lint.overrides]]
 files = [
   "apps/web/src/**/*.ts",
   "apps/extension/entrypoints/**/*.ts",

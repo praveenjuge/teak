@@ -1,13 +1,13 @@
-@import "tailwindcss";
+@layer base, components;
+
+@import "./reset.css" layer(base);
 @import "./animations.css";
 @import "./theme.css";
 @import "./fonts.css";
 @import "./viewTransitions.css";
 
-/* Named classes, moving here from Tailwind a folder at a time. These are the
-   ones the library needs to draw itself; the other stylesheets load with the
-   views that import them. Tailwind's own utilities come in a later layer, so a
-   class not moved yet still wins. */
+/* Named classes: the ones the library needs to draw itself. The other
+   stylesheets load with the views that import them. */
 @import "../components/ui/parts.css";
 @import "./helpers.css";
 @import "../components/app-shell/app-shell.css";
@@ -29,11 +29,3 @@
     min-height: 100%;
   }
 }
-
-/* Wrapper defaults yield to the caller's utilities regardless of source order.
-   Keep this prefix first so hover, focus and data selectors keep their weight. */
-@custom-variant fallback (:where(&));
-
-/* An open card's layout: `panel` is the side panel. Without it the card is in a
-   phone's sheet. */
-@custom-variant panel (:where([data-card-layout="panel"]) &);

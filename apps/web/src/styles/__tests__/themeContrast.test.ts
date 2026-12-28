@@ -73,8 +73,4 @@ describe("Teak red as text", () => {
       expect(contrast(text, token(scope, "card"))).toBeGreaterThan(4.5);
     }
   });
-
-  test("is what text-primary uses", () => {
-    expect(css).toContain("--text-color-primary: var(--primary-text);");
-  });
 });

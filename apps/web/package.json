@@ -32,12 +32,10 @@
     "@happy-dom/global-registrator": "catalog:",
     "@posthog/cli": "0.20.2",
     "@resvg/resvg-wasm": "catalog:",
-    "@tailwindcss/vite": "catalog:",
     "@types/node": "catalog:",
     "cf": "1.0.0",
     "fake-indexeddb": "catalog:",
     "icu-minify": "catalog:",
-    "tailwindcss": "catalog:",
     "vite": "catalog:"
   }
 }

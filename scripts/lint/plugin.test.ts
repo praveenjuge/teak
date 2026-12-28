@@ -96,25 +96,6 @@ const SAMPLES: Record<string, { code: string; file: string }[]> = {
       `,
     },
   ],
-  "no-translucent-icon-color": [
-    {
-      file: "apps/web/src/sample.ts",
-      code: `
-        h.div.class("[&>svg]:text-primary/55"); // bad
-        h.div.class("svg text-primary/55"); // bad
-        h.div.class("[&>svg]:text-primary [&>svg]:opacity-55");
-        h.p.class("text-primary/55");
-      `,
-    },
-    {
-      file: "apps/docs/sample.tsx",
-      code: `
-        const a = <p className="text-primary/55"><Icon /></p>; // bad
-        const b = <p className="text-primary/55">Words</p>;
-        const c = <p className="text-primary opacity-55"><Icon /></p>;
-      `,
-    },
-  ],
   "no-ui-string": [
     {
       file: "apps/web/src/sample.ts",

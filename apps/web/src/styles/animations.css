@@ -1,7 +1,5 @@
-/* Entrance and exit animations. `animate-in` plays from the state its other
-   utilities set (`fade-in`, `zoom-in-95`, `slide-in-from-bottom-2`) and
-   `animate-out` plays to it. Time them with Tailwind's `duration-*` and
-   `ease-*`. Slides take spacing steps, or the element's full size with none. */
+/* Entrance and exit animations. `enter` plays from the state a class sets
+   (`--enter-opacity`, `--enter-translate-y`) and `exit` plays to it. */
 
 /* Not inherited, so an animated parent doesn't change an animated child. */
 @property --enter-opacity {
@@ -33,11 +31,6 @@
   syntax: "*";
   inherits: false;
   initial-value: 0;
-}
-
-@theme inline {
-  --animate-in: enter var(--tw-duration, 150ms) var(--tw-ease, ease);
-  --animate-out: exit var(--tw-duration, 150ms) var(--tw-ease, ease);
 }
 
 @keyframes enter {
@@ -78,37 +71,4 @@
   to {
     transform: translateX(250%);
   }
-}
-
-@utility fade-in {
-  --enter-opacity: 0;
-}
-@utility fade-out {
-  --exit-opacity: 0;
-}
-@utility zoom-in-* {
-  --enter-scale: calc(--value(integer) / 100);
-  --enter-scale: --value([number]);
-}
-@utility slide-in-from-top-* {
-  --enter-translate-y: calc(--value(integer) * var(--spacing) * -1);
-}
-@utility slide-in-from-bottom {
-  --enter-translate-y: 100%;
-}
-@utility slide-in-from-bottom-* {
-  --enter-translate-y: calc(--value(integer) * var(--spacing));
-}
-@utility slide-in-from-left-* {
-  --enter-translate-x: calc(--value(integer) * var(--spacing) * -1);
-}
-@utility slide-out-to-left-* {
-  --exit-translate-x: calc(--value(integer) * var(--spacing) * -1);
-}
-@utility slide-out-to-right-* {
-  --exit-translate-x: calc(--value(integer) * var(--spacing));
-}
-/* An exit keeps its last frame until the element leaves the page. */
-@utility fill-mode-forwards {
-  animation-fill-mode: forwards;
 }
