@@ -12,7 +12,7 @@ import type { ReadContext } from "../reads/context";
 import { callV1 } from "../test/readCalls";
 import { doc, type Scenario, scenario, TEAK_USER } from "../test/vaultScenario";
 import { asUser } from "../test/writeCalls";
-import { ftsQuery } from "./fts";
+import { ftsQuery, searchDocuments } from "./fts";
 import { type SearchCardsPaginatedArgs, searchPaginated } from "./paginated";
 
 // Search and the card reads around it, on a seeded vault: which cards a
@@ -112,6 +112,8 @@ const longWord = card({ content: "Supercalifragilisticexpialidocious tune" });
 const japanese = card({ content: "週末に行く東京タワーのメモ" });
 const chinese = card({ content: "明天去超市买牛奶" });
 const thai = card({ content: "สูตรแกงเขียวหวาน" });
+const thaiWater = card({ content: "ดื่มน้ำเยอะๆ" });
+const cafe = card({ content: "東京CAFÉ" });
 const korean = card({ content: "주간회의를 정리한 노트" });
 const momsPie = card({ content: "Mom\u2019s rhubarb pie" });
 const spareKeys = card({ content: "Spare keys, somewhere safe" });
@@ -136,6 +138,8 @@ const all = [
   japanese,
   chinese,
   thai,
+  thaiWater,
+  cafe,
   korean,
   momsPie,
   spareKeys,
@@ -328,7 +332,13 @@ describe("keyword search", () => {
       yield* finds("東京タワー", japanese);
       yield* finds("牛奶", chinese);
       yield* finds("เขียวหวาน", thai);
+      // Its tone mark isn't a letter; "น" and "ำ" apart are in every Thai note.
+      yield* finds("น้ำ", thaiWater);
       yield* finds("회의", korean);
+      yield* finds("'メモ'", japanese);
+      yield* finds("\u2019牛奶\u2019", chinese);
+      // SQLite's own lowercase only knows ASCII letters.
+      yield* finds("東京café", cafe);
       // Longer than the index's 31 bytes.
       yield* finds("週末に行く東京タワーのメモ", japanese);
       // A file's text too.
@@ -338,6 +348,23 @@ describe("keyword search", () => {
       yield* finds("メモ 牛奶", japanese, chinese);
       yield* finds("sourdou 牛奶", chinese);
       yield* finds("牛奶 sourdou", bread, chinese);
+    })
+  );
+
+  it.live("ranks a card by how many of the words it holds", () =>
+    Effect.gen(function* () {
+      const found = yield* searchDocuments(
+        context(),
+        "searchableText",
+        "牛奶 sourdough bread",
+        { archived: "any", userId: TEAK_USER },
+        10
+      );
+      // The Chinese note is newer but holds one of the three.
+      expect(found.map((document) => document.cardId)).toEqual([
+        bread.id,
+        chinese.id,
+      ]);
     })
   );
 
@@ -362,10 +389,10 @@ describe("keyword search", () => {
         sorted(momsPie)
       );
       expect(ftsQuery("text", "mom's pie")).toBe(
-        '{text} : ("mom s" OR "mom" OR "pie"*)'
+        `{text} : ("mom's" OR "mom" OR "pie"*)`
       );
-      expect(ftsQuery("text", "it's")).toBe('{text} : ("it s"*)');
-      expect(ftsQuery("text", "l'été")).toBe('{text} : ("l été"* OR "été"*)');
+      expect(ftsQuery("text", "it's")).toBe(`{text} : ("it's"*)`);
+      expect(ftsQuery("text", "l'été")).toBe(`{text} : ("l'été"* OR "été"*)`);
       expect(ftsQuery("text", "'quoted'")).toBe('{text} : ("quoted"*)');
     })
   );

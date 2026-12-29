@@ -39,24 +39,27 @@ export const TERM_SEPARATOR = /[^\p{Alphabetic}\p{N}]+/u;
 const UNSPACED_SCRIPT =
   /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}]/u;
 
-const WORD_SEPARATOR = /[^\p{Alphabetic}\p{N}'\u2019]+/u;
+/** Keeps a word's marks and apostrophes, such as the tone mark in "น้ำ". */
+const WORD_SEPARATOR = /[^\p{Alphabetic}\p{N}\p{M}'\u2019]+/u;
+const EDGE_APOSTROPHES = /^['\u2019]+|['\u2019]+$/g;
+const INDEXED_WORD_SEPARATOR = /[^\p{Alphabetic}\p{N}'\u2019]+/u;
 
 /** The shortest part of a word like "mom's" that is searched by itself. */
 const MIN_WORD_PART = 3;
 
-interface SearchTerms {
-  /** Terms found anywhere in the text, by substring. */
-  anywhere: string[];
-  /** Terms the index finds, as FTS5 phrases. */
-  indexed: string[];
+interface SearchWord {
+  /** Look for the word anywhere in the text too, not only in the index. */
+  anywhere: boolean;
+  /** What the index may hold for it, each an FTS5 phrase. */
+  forms: string[];
+  word: string;
 }
 
 const fitsIndex = (term: string) => utf8.encode(term).length < MAX_TERM_BYTES;
 
 /**
- * An FTS5 phrase for each way a word is searched. The index splits a word at
- * its apostrophe, so "mom's" is the phrase "mom s", or "mom" alone: a bare
- * "s" as a prefix would find nearly every card.
+ * The index splits a word at its apostrophe, so "mom's" is that phrase, or
+ * "mom" alone: a bare "s" as a prefix would find nearly every card.
  */
 const indexedForms = (word: string): string[] => {
   const parts = word.split(TERM_SEPARATOR).filter(Boolean);
@@ -64,37 +67,48 @@ const indexedForms = (word: string): string[] => {
     return parts.filter(fitsIndex);
   }
   return [
-    ...(parts.every(fitsIndex) ? [parts.join(" ")] : []),
+    ...(parts.every(fitsIndex) ? [word] : []),
     ...parts.filter((part) => part.length >= MIN_WORD_PART && fitsIndex(part)),
   ];
 };
 
-const searchTerms = (text: string): SearchTerms => {
-  const terms: SearchTerms = { anywhere: [], indexed: [] };
-  const words = text
+const searchWords = (text: string): SearchWord[] =>
+  text
     .toLowerCase()
     .split(WORD_SEPARATOR)
-    .map((word) => ({
-      forms: UNSPACED_SCRIPT.test(word) ? [] : indexedForms(word),
-      word,
-    }))
-    .filter(({ forms, word }) => forms.length > 0 || UNSPACED_SCRIPT.test(word))
+    .map((word) => word.replace(EDGE_APOSTROPHES, ""))
+    .flatMap((word): SearchWord[] =>
+      UNSPACED_SCRIPT.test(word)
+        ? // The index also folds letters SQLite's `lower` leaves, as in "東京CAFÉ".
+          [{ anywhere: true, forms: [word], word }]
+        : word
+            .split(INDEXED_WORD_SEPARATOR)
+            .map((part) => part.replace(EDGE_APOSTROPHES, ""))
+            .map((part) => ({
+              anywhere: false,
+              forms: indexedForms(part),
+              word: part,
+            }))
+    )
+    .filter(({ forms }) => forms.length > 0)
     .slice(0, MAX_TERMS);
-  for (const [index, { forms, word }] of words.entries()) {
-    if (forms.length === 0) {
-      terms.anywhere.push(word);
-    }
-    const prefix = index === words.length - 1 ? "*" : "";
-    terms.indexed.push(...forms.map((form) => `"${form}"${prefix}`));
-  }
-  return terms;
+
+/** An FTS5 query for any of `words`, the search's last word as a prefix. */
+const matchOf = (
+  column: string,
+  words: readonly SearchWord[],
+  last: SearchWord | undefined
+): string =>
+  `{${column}} : (${words
+    .flatMap((word) =>
+      word.forms.map((form) => `"${form}"${word === last ? "*" : ""}`)
+    )
+    .join(" OR ")})`;
+
+export const ftsQuery = (column: string, text: string): string | null => {
+  const words = searchWords(text);
+  return words.length === 0 ? null : matchOf(column, words, words.at(-1));
 };
-
-const matchOf = (column: string, { indexed }: SearchTerms): string | null =>
-  indexed.length === 0 ? null : `{${column}} : (${indexed.join(" OR ")})`;
-
-export const ftsQuery = (column: string, text: string): string | null =>
-  matchOf(column, searchTerms(text));
 
 const matching = Effect.fnUntraced(function* <T>(
   ctx: Pick<ReadContext, "vault">,
@@ -110,15 +124,16 @@ const matching = Effect.fnUntraced(function* <T>(
   }
 ): Effect.fn.Return<T[]> {
   const { column, content, creationTime, seq } = options;
-  const terms = searchTerms(options.text);
-  const match = matchOf(column.name, terms);
+  const words = searchWords(options.text);
+  const last = words.at(-1);
   const limit = Math.min(options.limit, SEARCH_INDEX_RESULT_LIMIT);
-  if (limit <= 0 || !(match || terms.anywhere.length > 0)) {
+  if (limit <= 0 || words.length === 0) {
     return [];
   }
   const fts = raw(options.fts);
   const where = options.where ?? sql`1`;
-  if (terms.anywhere.length === 0) {
+  if (!words.some(({ anywhere }) => anywhere)) {
+    const match = matchOf(column.name, words, last);
     return documentsOfRows<T>(
       content,
       yield* vaultQuery(
@@ -127,24 +142,21 @@ const matching = Effect.fnUntraced(function* <T>(
       )
     );
   }
-  // How many of the terms a document holds stands in for BM25, which only
+  // How many of the words a document holds stands in for BM25, which only
   // ranks what the index matched.
-  const holds = [
-    ...terms.anywhere.map(
-      (term) => sql`(instr(lower(${column}), ${term}) > 0)`
-    ),
-    ...(match
-      ? [
-          sql`(${seq} IN (SELECT rowid FROM ${fts} WHERE ${fts} MATCH ${match}))`,
-        ]
-      : []),
-  ];
-  const held = holds.reduce((sum, term) => sql`${sum} + ${term}`);
+  const held = words
+    .map((word) => {
+      const indexed = sql`${seq} IN (SELECT rowid FROM ${fts} WHERE ${fts} MATCH ${matchOf(column.name, [word], last)})`;
+      return word.anywhere
+        ? sql`(instr(lower(${column}), ${word.word}) > 0 OR ${indexed})`
+        : sql`(${indexed})`;
+    })
+    .reduce((sum, word) => sql`${sum} + ${word}`);
   return documentsOfRows<T>(
     content,
     yield* vaultQuery(
       ctx.vault,
-      sql`SELECT * FROM (SELECT ${content}.*, ${held} AS terms_held FROM ${content} WHERE ${where}) WHERE terms_held > 0 ORDER BY terms_held DESC, creation_time DESC LIMIT ${limit}`
+      sql`SELECT * FROM (SELECT ${content}.*, ${held} AS words_held, ${creationTime} AS made_at FROM ${content} WHERE ${where}) WHERE words_held > 0 ORDER BY words_held DESC, made_at DESC LIMIT ${limit}`
     )
   );
 });
