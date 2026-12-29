@@ -74,6 +74,12 @@ const watchFrames = (browser: Browser) =>
 /** Each cell was drawn once, where it stays. */
 const expectSettledAtOnce = (browser: Browser) =>
   Effect.gen(function* () {
+    // The page can be idle while it still waits for the cards.
+    yield* Effect.promise(() =>
+      expect(
+        browser.locator("[data-slot='card-grid'] [data-card-id]").first()
+      ).toBeVisible()
+    );
     yield* pageIdle(browser);
     const seen = JSON.parse(
       yield* Effect.promise(() =>
