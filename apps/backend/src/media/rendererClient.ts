@@ -288,17 +288,3 @@ export const rendererHealth = (
       rendererProtocol: protocol,
     };
   }).pipe(Effect.provide(Containers.layer(env)));
-
-/**
- * Starts the renderer while a video is still on its way in: a cold one takes
- * seconds, and the video's still waits for it.
- */
-export const wakeRendererFor = (
-  contentType: string | null | undefined,
-  env: RendererEnv,
-  ctx: Pick<ExecutionContext, "waitUntil">
-): void => {
-  if (contentType?.startsWith("video/") && env.MEDIA_RENDERER) {
-    ctx.waitUntil(Effect.runPromise(rendererHealth(env)));
-  }
-};

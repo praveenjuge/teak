@@ -97,7 +97,7 @@ export const serveFiles = Effect.fnUntraced(function* (
     if (requestMethod !== "PUT") {
       return methodNotAllowed(request, "PUT");
     }
-    return yield* handleMultipartPart(request, env, url, ctx);
+    return yield* handleMultipartPart(request, env, url);
   }
 
   if (url.pathname.startsWith(`${FILES_UPLOAD_PATH}/`)) {
