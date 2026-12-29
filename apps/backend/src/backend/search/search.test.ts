@@ -120,6 +120,7 @@ const spareKeys = card({ content: "Spare keys, somewhere safe" });
 const itsRaining = card({ content: "It\u2019s raining" });
 const itShould = card({ content: "It should clear up" });
 const obrien = card({ content: "Call O\u2019Brien back" });
+const istanbul = card({ content: "İstanbul travel guide" });
 const all = [
   soup,
   bread,
@@ -149,6 +150,7 @@ const all = [
   itsRaining,
   itShould,
   obrien,
+  istanbul,
 ];
 
 beforeAll(() =>
@@ -407,6 +409,14 @@ describe("keyword search", () => {
       expect(ftsQuery("text", "it's")).toBe(`{text} : ("it's")`);
       expect(ftsQuery("text", "l'été")).toBe(`{text} : ("l'été"* OR "été"*)`);
       expect(ftsQuery("text", "'quoted'")).toBe('{text} : ("quoted"*)');
+    })
+  );
+
+  it.live("keeps a capital dotted İ in its word", () =>
+    Effect.gen(function* () {
+      for (const searchQuery of ["İstanbul", "istanbul", "İstan"]) {
+        expect(ids(yield* search({ searchQuery }))).toEqual(sorted(istanbul));
+      }
     })
   );
 

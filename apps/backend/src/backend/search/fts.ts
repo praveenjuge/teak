@@ -75,9 +75,9 @@ const indexedForms = (word: string): string[] => {
   ];
 };
 
+// Words are split before they are lowercased, which gives "İ" a separate dot.
 const searchWords = (text: string): SearchWord[] =>
   text
-    .toLowerCase()
     .split(WORD_SEPARATOR)
     .map((word) => word.replace(EDGE_APOSTROPHES, ""))
     .flatMap((word): SearchWord[] =>
@@ -94,10 +94,15 @@ const searchWords = (text: string): SearchWord[] =>
             }))
     )
     .filter(({ forms }) => forms.length > 0)
-    .slice(0, MAX_TERMS);
+    .slice(0, MAX_TERMS)
+    .map(({ anywhere, forms, word }) => ({
+      anywhere,
+      forms: forms.map((form) => form.toLowerCase()),
+      word: word.toLowerCase(),
+    }));
 
 const isWordStart = (form: string): boolean => {
-  const parts = form.split(TERM_SEPARATOR).filter(Boolean);
+  const parts = form.split(/['\u2019]/);
   return parts.length < 2 || (parts.at(-1)?.length ?? 0) >= MIN_WORD_PART;
 };
 
