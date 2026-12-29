@@ -164,18 +164,14 @@ const browserCards: AppCard[] = [
 
 const developerCards: DeveloperCard[] = [
   {
-    name: "MCP",
-    logo: {
-      src: "/platform-icons/mcp.svg",
-      alt: "Model Context Protocol logo",
-      class: "dark:invert",
-    },
-    copy: "Let AI assistants search, save, and manage your cards.",
-    meta: "Remote server",
+    name: "ChatGPT Plugin",
+    logo: { src: "/platform-icons/chatgpt.svg", alt: "ChatGPT logo" },
+    copy: "Save, search, and revisit cards from ChatGPT and Codex.",
+    meta: "ChatGPT and Codex directory",
     shell: false,
-    snippet: "https://teakvault.com/mcp",
-    href: MCP_DOCS_URL,
-    docsLabel: "Docs",
+    snippet: CHATGPT_PLUGIN_URL,
+    href: CHATGPT_PLUGIN_URL,
+    docsLabel: "View",
   },
   {
     name: "Claude Plugin",
@@ -188,14 +184,18 @@ const developerCards: DeveloperCard[] = [
     docsLabel: "View",
   },
   {
-    name: "ChatGPT Plugin",
-    logo: { src: "/platform-icons/chatgpt.svg", alt: "ChatGPT logo" },
-    copy: "Save, search, and revisit cards from ChatGPT and Codex.",
-    meta: "ChatGPT and Codex directory",
+    name: "MCP",
+    logo: {
+      src: "/platform-icons/mcp.svg",
+      alt: "Model Context Protocol logo",
+      class: "dark:invert",
+    },
+    copy: "Let AI assistants search, save, and manage your cards.",
+    meta: "Remote server",
     shell: false,
-    snippet: CHATGPT_PLUGIN_URL,
-    href: CHATGPT_PLUGIN_URL,
-    docsLabel: "View",
+    snippet: "https://teakvault.com/mcp",
+    href: MCP_DOCS_URL,
+    docsLabel: "Docs",
   },
   {
     name: "REST API",
