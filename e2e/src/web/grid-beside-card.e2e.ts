@@ -91,14 +91,17 @@ const watched = (browser: Browser) =>
     return JSON.parse(frames) as Frame[];
   });
 
-/** The card stayed at one height on the screen, and the grid resized once. */
+/**
+ * The card stayed at one height on the screen, and the grid resized once, then
+ * at most once more: cards far off the screen are measured a frame later.
+ */
 const expectSteady = (frames: Frame[]) => {
   const tops = frames.map(({ top }) => Math.round(top ?? Number.NaN));
   expect(Math.max(...tops) - Math.min(...tops)).toBeLessThanOrEqual(2);
   const heights = frames
     .map(({ height }) => Math.round(height))
     .filter((height, index, all) => height !== all[index - 1]);
-  expect(heights.length).toBeLessThanOrEqual(2);
+  expect(heights.length).toBeLessThanOrEqual(3);
 };
 
 /** Cards were drawn on their way, not only where they began and ended. */
@@ -138,24 +141,22 @@ test("the grid moves smoothly as a card opens and closes beside it", ({
           }, by)
         );
       const scrolled = () => browser.evaluate(() => Math.round(window.scrollY));
-      const pick = Effect.promise(() =>
-        browser.evaluate((mine) => {
-          const middle = [
-            ...document.querySelectorAll<HTMLElement>(
-              "[data-slot='card-grid'] [data-card-id]"
-            ),
-          ].find((card) => {
-            const { bottom, top } = card.getBoundingClientRect();
-            return (
-              top > 200 &&
-              bottom < innerHeight - 50 &&
-              mine.includes(card.dataset.cardId ?? "")
-            );
-          });
-          return middle?.dataset.cardId ?? "";
-        }, ids)
+      // The account's sample cards come above or below these, so the page is
+      // scrolled to the card, not by a fixed distance.
+      const id = ids[5] ?? "";
+      const tile = browser.locator(
+        `[data-slot='card-grid'] [data-card-id="${id}"]`
       );
-      yield* scrollBy(700);
+      yield* Effect.promise(() => expect(tile).toBeVisible());
+      yield* Effect.promise(() =>
+        browser.evaluate((picked) => {
+          const card = document.querySelector(
+            `[data-slot='card-grid'] [data-card-id="${picked}"]`
+          );
+          window.scrollBy(0, (card?.getBoundingClientRect().top ?? 0) - 300);
+          return null;
+        }, id)
+      );
       // Near the end, the grid shows its next cards.
       yield* Effect.promise(() =>
         expect
@@ -173,10 +174,6 @@ test("the grid moves smoothly as a card opens and closes beside it", ({
       yield* still(browser);
       const start = yield* Effect.promise(scrolled);
       expect(start).toBeGreaterThan(300);
-      const id = yield* pick;
-      const tile = browser.locator(
-        `[data-slot='card-grid'] [data-card-id="${id}"]`
-      );
       const panel = screen.getByRole("dialog");
       const editor = panel.getByRole("textbox", "Markdown content");
       const open = Effect.gen(function* () {

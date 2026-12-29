@@ -111,20 +111,16 @@ export const gotoApp = Effect.fn("gotoApp")(function* (
 });
 
 /**
- * Runs `open`, then waits for the page's live connection. The page reads
- * everything again once that is up, which can undo a fixture's failure before
- * the test presses "Try again".
+ * Opens the next pages without their live connection. A page reads everything
+ * again once that is up, which can undo a fixture's failure before the test
+ * presses "Try again".
  */
-export const untilLive = <A, E, R>(
-  browser: Browser,
-  open: Effect.Effect<A, E, R>
-) =>
-  Effect.gen(function* () {
-    const readAgain = browser.waitForResponse("**/v1/me");
-    readAgain.catch(() => undefined);
-    yield* open;
-    yield* Effect.promise(() => readAgain);
-  });
+export const withoutLive = (browser: Browser) =>
+  Effect.promise(() =>
+    browser.addInitScript(() => {
+      Reflect.deleteProperty(window, "WebSocket");
+    })
+  );
 
 /**
  * Starts opening `path` for a test that acts before the app's code arrives:

@@ -1,7 +1,7 @@
 import { Effect } from "effect";
 import { runSpec } from "../effect/suite";
 import { pretend, refuse } from "../helpers/answers";
-import { expectHostedSignIn, openSecurity, untilLive } from "../helpers/app";
+import { expectHostedSignIn, openSecurity, withoutLive } from "../helpers/app";
 import { describe } from "../helpers/test";
 import { expect, test } from "./fixtures";
 
@@ -74,7 +74,8 @@ describe("Settings: devices and connected apps", () => {
       Effect.gen(function* () {
         // A 5xx is read again by itself, so this is one the person retries.
         const outage = yield* refuse(browser, "GET", "/v1/connections*", 400);
-        yield* untilLive(browser, openSecurity({ browser, screen }));
+        yield* withoutLive(browser);
+        yield* openSecurity({ browser, screen });
         const apps = screen.getByRole("region", "Connected apps");
         yield* Effect.promise(() =>
           expect(
