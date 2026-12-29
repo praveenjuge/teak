@@ -45,7 +45,9 @@ describe("Pages that can't be shown", () => {
           library.client.cards.delete(id, { permanent: true })
         );
 
-        yield* gotoApp(browser, `/?card=${id}`);
+        // The message goes by itself, so it is looked for from the start, not
+        // once every picture has loaded.
+        yield* gotoApp(browser, `/?card=${id}`, "domcontentloaded");
         yield* Effect.promise(() =>
           expect(screen.getByText("Card not found")).toBeVisible({
             timeout: 30_000,

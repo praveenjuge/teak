@@ -102,9 +102,11 @@ export const expectHydrated = Effect.fn("expectHydrated")(function* (
 
 export const gotoApp = Effect.fn("gotoApp")(function* (
   browser: Browser,
-  path: string
+  path: string,
+  /** `domcontentloaded` doesn't wait for the page's pictures. */
+  waitUntil: "domcontentloaded" | "load" = "load"
 ) {
-  yield* Effect.promise(() => browser.goto(appPath(path)));
+  yield* Effect.promise(() => browser.goto(appPath(path), { waitUntil }));
   yield* expectHydrated(browser);
 });
 
