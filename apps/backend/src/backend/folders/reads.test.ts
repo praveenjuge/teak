@@ -47,7 +47,7 @@ const card = (fields: Record<string, unknown>) =>
     ...fields,
   });
 
-const citrus = card({ content: "Citrus tart recipe", savedAt: 3000 });
+const citrus = card({ content: "Citrus crème recipe", savedAt: 3000 });
 const linked = card({
   content: "https://example.com/citrus",
   type: "link",
@@ -143,6 +143,7 @@ describe("the rule preview", () => {
     () =>
       Effect.gen(function* () {
         expect(yield* preview("citrus")).toEqual({ matches: 3, capped: false });
+        expect(yield* preview("creme")).toEqual({ matches: 1, capped: false });
         expect(yield* preview("citrus is:fav")).toEqual({
           matches: 1,
           capped: false,

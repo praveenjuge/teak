@@ -222,6 +222,7 @@ describe("shared search helpers", () => {
       makeCard({ id: "plain", content: "creme de la creme" }),
       makeCard({ id: "kana", content: "がっこう" }),
       makeCard({ id: "hindi", content: "किताब" }),
+      makeCard({ id: "math", content: "a ≠ b" }),
     ];
     const ids = (searchTerms: string) =>
       filterLocalCards([...cards], { searchTerms })
@@ -234,7 +235,9 @@ describe("shared search helpers", () => {
     expect(ids("it's zoe's")).toEqual(["dessert"]);
     expect(ids('"creme brulee"')).toEqual(["dessert"]);
     expect(ids("brulee OR nothing")).toEqual(["dessert"]);
-    // Marks that make another letter still count.
+    expect(ids("-creme")).toEqual(["hindi", "kana", "math"]);
+    // Marks that make another letter or sign still count.
+    expect(ids('"a = b"')).toEqual([]);
     expect(ids("かっこう")).toEqual([]);
     expect(ids("がっこう")).toEqual(["kana"]);
     expect(ids("कताब")).toEqual([]);
@@ -246,6 +249,7 @@ describe("shared search helpers", () => {
       makeCard({ id: "typed", content: "Set foo\\_bar\\[0\\] to 5\\*3" }),
       makeCard({ id: "pasted", content: "Set foo_bar[0] to 5*3" }),
       makeCard({ id: "path", content: "C:\\temp\\_old" }),
+      makeCard({ id: "share", content: "at share\\\\_x" }),
     ];
     const ids = (searchTerms: string) =>
       filterLocalCards([...cards], { searchTerms })
@@ -256,6 +260,10 @@ describe("shared search helpers", () => {
     expect(ids("5*3")).toEqual(["pasted", "typed"]);
     expect(ids('"foo_bar[0] to"')).toEqual(["pasted", "typed"]);
     expect(ids("temp\\_old")).toEqual(["path"]);
+    expect(ids("nothing OR foo_bar")).toEqual(["pasted", "typed"]);
+    // Doubled backslashes match themselves, in an expression too.
+    expect(ids('"share\\\\_x"')).toEqual(["share"]);
+    expect(ids('nothing OR "share\\\\_x"')).toEqual(["share"]);
   });
 
   it("respects type, favorites, and trash filters", () => {

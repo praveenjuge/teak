@@ -1,22 +1,23 @@
 const NON_ASCII = /[^\0-\u007f]/;
-// Accents on Latin, Greek and Cyrillic letters. Other scripts' marks change
-// the letter (が is not か), so they stay.
-const ACCENTS = /[\u0300-\u036f]/g;
+// Only on Latin letters, as the backend's index has it. Elsewhere a mark can
+// make another letter or sign: й is not и, が is not か, ≠ is not =.
+const LATIN_ACCENTS = /(\p{Script=Latin})[\u0300-\u036f]+/gu;
 const CURLY_APOSTROPHES = /[\u2018\u2019\u02bc]/g;
-// The note editor writes `foo_bar` as `foo\_bar`, as Markdown does.
-const MARKDOWN_ESCAPES = /\\([!-/:-@[-`{-~])/g;
+// The note editor writes `foo_bar` as `foo\_bar`, as Markdown does. A run of
+// backslashes goes at once, so folding twice changes nothing.
+const MARKDOWN_ESCAPES = /\\+([!-/:-@[\]^_`{-~])/g;
 
 /**
- * Text as search compares it: lowercase, without accents or
- * Markdown's escapes, and with straight apostrophes, so `creme` finds "Crème"
- * and `it's` finds "it’s". The backend's index ignores them too.
+ * Text as search compares it: lowercase, without accents or Markdown's
+ * escapes, and with straight apostrophes, so `creme` finds "Crème" and `it's`
+ * finds "it’s". The backend's index ignores them too.
  */
 export const foldSearchText = (text: string): string => {
   const lower = text.toLowerCase().replace(MARKDOWN_ESCAPES, "$1");
   return NON_ASCII.test(lower)
     ? lower
         .normalize("NFD")
-        .replace(ACCENTS, "")
+        .replace(LATIN_ACCENTS, "$1")
         .normalize("NFC")
         .replace(CURLY_APOSTROPHES, "'")
     : lower;

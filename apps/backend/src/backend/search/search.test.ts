@@ -67,7 +67,7 @@ const bread = card({
   tags: ["recipes"],
   isFavorited: true,
 });
-const tomatoes = card({ content: "Growing tomatoes on a balcony" });
+const tomatoes = card({ content: "Growing tomatoes on a balcôny\\_1" });
 const secret = card({
   content: "Tomato secret recipe",
   tags: ["secret"],
@@ -548,6 +548,9 @@ describe("similar cards", () => {
     Effect.gen(function* () {
       expect(
         ids(yield* search({ searchQuery: `like:${soup.id} growing balcony` }))
+      ).toEqual(sorted(tomatoes));
+      expect(
+        ids(yield* search({ searchQuery: `like:${soup.id} balcony_1` }))
       ).toEqual(sorted(tomatoes));
       expect(
         ids(yield* search({ searchQuery: `like:${soup.id} balcony gazpacho` }))
