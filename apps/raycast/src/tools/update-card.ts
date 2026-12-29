@@ -69,15 +69,13 @@ const update = Effect.fn("tools.updateCard")(function* (raw: unknown) {
   const changesColors =
     colorsToAdd.hexes.length + colorsToAdd.invalid.length > 0 ||
     colorsToRemove.hexes.length + colorsToRemove.invalid.length > 0;
-  if (
-    !(
-      changesTagsOrNotes ||
-      changesColors ||
-      input.done !== undefined ||
-      input.archived !== undefined ||
-      input.addToFolder?.trim()
-    )
-  ) {
+  const changesAnything =
+    changesTagsOrNotes ||
+    changesColors ||
+    input.done !== undefined ||
+    input.archived !== undefined ||
+    input.addToFolder?.trim();
+  if (!changesAnything) {
     return yield* refuse(
       "Provide tags to add or remove, new notes, colors, done, archived, or a folder",
     );

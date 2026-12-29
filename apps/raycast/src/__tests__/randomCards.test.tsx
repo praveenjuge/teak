@@ -2,7 +2,7 @@ import { afterAll, afterEach, beforeEach, expect, test } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import { act, createElement } from "react";
 import { isolatedRoot } from "./atomRoot";
-import { mockRaycastUi, shownToasts } from "./raycastUiMock";
+import { mockRaycastUi, shownToasts, type Undo } from "./raycastUiMock";
 
 const transportGlobals = {
   Response,
@@ -143,9 +143,7 @@ test("Undo after Archive deals the card back", async () => {
   expect(container.textContent).not.toContain("First card");
 
   const archived = shownToasts.at(-1);
-  const undo = archived?.primaryAction as
-    | { onAction: (toast: unknown) => Promise<void> }
-    | undefined;
+  const undo = archived?.primaryAction as Undo | undefined;
   await act(async () => undo?.onAction(archived));
   await settle();
   expect(container.textContent).toContain("First card");
