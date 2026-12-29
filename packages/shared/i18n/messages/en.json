@@ -437,7 +437,8 @@
         "firefox": "Firefox",
         "apple": "iPhone & Mac",
         "android": "Android",
-        "raycast": "Raycast"
+        "raycast": "Raycast",
+        "chatgpt": "ChatGPT"
       },
       "allApps": "All apps",
       "get": "Get"

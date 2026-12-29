@@ -32,6 +32,19 @@ questions:
       - It connects Teak's MCP server and adds a Teak skill
     routes: /docs/mcp
 
+  - id: chatgpt-plugin
+    question: How do I use Teak in ChatGPT?
+    expected:
+      - Open Teak in ChatGPT's plugin directory, select Connect and sign in to Teak
+    routes: /docs/mcp
+
+  - id: codex-plugin
+    question: How do I connect Codex to my Teak library?
+    expected:
+      - Find Teak under Plugins in the ChatGPT desktop app and select Connect, or run codex mcp add teak --url https://teakvault.com/mcp
+      - Sign in to Teak when prompted
+    routes: /docs/mcp
+
   - id: reconnect-after-sign-in-change
     question: My MCP client's browser sign-in to Teak stopped working. How do I fix it?
     expected:

@@ -437,7 +437,8 @@
         "firefox": "Firefox",
         "apple": "iPhone 和 Mac",
         "android": "Android",
-        "raycast": "Raycast"
+        "raycast": "Raycast",
+        "chatgpt": "ChatGPT"
       },
       "allApps": "所有应用",
       "get": "获取"

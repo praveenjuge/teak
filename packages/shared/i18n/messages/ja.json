@@ -437,7 +437,8 @@
         "firefox": "Firefox",
         "apple": "iPhone と Mac",
         "android": "Android",
-        "raycast": "Raycast"
+        "raycast": "Raycast",
+        "chatgpt": "ChatGPT"
       },
       "allApps": "すべてのアプリ",
       "get": "入手"

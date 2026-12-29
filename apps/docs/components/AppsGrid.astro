@@ -3,6 +3,7 @@ import { APP_BASE_PATH } from "@teak/shared/web/webRoutes";
 import Icon from "blume/components/Icon.astro";
 import {
   APP_STORE_URL,
+  CHATGPT_PLUGIN_URL,
   CHROME_STORE_URL,
   FIREFOX_ADDONS_URL,
   MAC_APP_STORE_URL,
@@ -184,6 +185,16 @@ const developerCards: DeveloperCard[] = [
     shell: false,
     snippet: CLAUDE_PLUGIN_URL,
     href: CLAUDE_PLUGIN_URL,
+    docsLabel: "View",
+  },
+  {
+    name: "ChatGPT Plugin",
+    logo: { src: "/platform-icons/chatgpt.svg", alt: "ChatGPT logo" },
+    copy: "Save, search, and revisit cards from ChatGPT and Codex.",
+    meta: "ChatGPT and Codex directory",
+    shell: false,
+    snippet: CHATGPT_PLUGIN_URL,
+    href: CHATGPT_PLUGIN_URL,
     docsLabel: "View",
   },
   {

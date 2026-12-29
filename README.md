@@ -19,6 +19,8 @@ Teak is a private library for links, notes, images, recordings, videos, document
 | Android | Share files with Teak and upload them in the background | [Google Play](https://play.google.com/store/apps/details?id=com.praveenjuge.teak) |
 | Browser | Save the current page in one click | [Chrome](https://chromewebstore.google.com/detail/teak/negnmfifahnnagnbnfppmlgfajngdpob) |
 | Raycast | Save and search from your keyboard | [Install](https://www.raycast.com/praveenjuge/teak-raycast) |
+| ChatGPT & Codex | Save and search cards from a conversation | [Plugin](https://chatgpt.com/plugins/plugin_asdk_app_6b1fe9bdbc248191a5f72b53e1801136) |
+| Claude | Save and search cards from a conversation | [Plugin](https://claude.ai/directory/teak) |
 | CLI | Save, search, and manage cards from your terminal | `npm i -g teak-cli` |
 | Agent skill | Give agents instructions for the CLI, API, MCP and SDK | [Skills.sh](https://skills.sh/praveenjuge/teak) · `npx skills add praveenjuge/teak --skill teak` |
 | API & MCP | Connect scripts and AI clients to your library | [API docs](https://teakvault.com/docs/api) |

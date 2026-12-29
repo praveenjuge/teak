@@ -11,3 +11,6 @@ export const FIREFOX_ADDONS_URL =
   "https://addons.mozilla.org/firefox/addon/teak/";
 export const RAYCAST_STORE_URL =
   "https://www.raycast.com/praveenjuge/teak-raycast";
+/** Teak in the plugin directory that ChatGPT and Codex share. */
+export const CHATGPT_PLUGIN_URL =
+  "https://chatgpt.com/plugins/plugin_asdk_app_6b1fe9bdbc248191a5f72b53e1801136";

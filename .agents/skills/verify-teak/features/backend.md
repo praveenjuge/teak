@@ -88,6 +88,7 @@ User docs: [MCP → Connect your client](../../../../apps/docs/content/docs/%28d
 **Reach it:**
 
 - Claude: Settings → Connectors → Teak (or a custom connector with the MCP URL). A cloud session can't drive Claude; use `scripts/mcp-app-host.ts`.
+- ChatGPT and Codex: Teak in the plugin directory (`CHATGPT_PLUGIN_URL` in `apps/docs/lib/app-links.ts`). A cloud session can't drive either.
 - Claude Code: `/plugin marketplace add praveenjuge/teak`, `/plugin install teak@teak`, then ask it to search Teak.
 - MCP: `POST <apiOrigin>/mcp` with an API key ([api-cli-mcp](./backend.md#api-cli-and-mcp)).
 

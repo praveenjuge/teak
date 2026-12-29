@@ -437,7 +437,8 @@
         "firefox": "Firefox",
         "apple": "iPhone 및 Mac",
         "android": "Android",
-        "raycast": "Raycast"
+        "raycast": "Raycast",
+        "chatgpt": "ChatGPT"
       },
       "allApps": "모든 앱",
       "get": "받기"

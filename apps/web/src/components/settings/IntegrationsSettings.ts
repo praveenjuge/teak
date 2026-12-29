@@ -12,7 +12,8 @@ import "@/lib/settingsEnglish";
 
 const ALL_APPS_URL = "https://teakvault.com/apps";
 
-type AppLinkId = "chrome" | "firefox" | "apple" | "android" | "raycast";
+type AppLinkId =
+  "chrome" | "firefox" | "apple" | "android" | "raycast" | "chatgpt";
 
 const APP_LINKS: readonly {
   href: string;
@@ -43,6 +44,11 @@ const APP_LINKS: readonly {
     id: "raycast",
     logo: "/app/platform-icons/raycast.svg",
     href: "https://www.raycast.com/praveenjuge/teak-raycast",
+  },
+  {
+    id: "chatgpt",
+    logo: "/app/platform-icons/chatgpt.svg",
+    href: "https://chatgpt.com/plugins/plugin_asdk_app_6b1fe9bdbc248191a5f72b53e1801136",
   },
 ];
 
