@@ -24,7 +24,7 @@ Work in a fresh branch from `origin/main`. Never `--auto` merge (`main` has no r
 
 ## 3. The tag workflows
 
-`gh run list --commit <merge sha>`: Version Tag starts each product's workflow on the tag and finishes; its summary links each run. Follow those runs, not Version Tag.
+`gh run list --commit <merge sha>`: Version Tag starts each product's workflow on the tag and finishes; its summary links each run. Follow those runs, not Version Tag. Check that the tag exists; if not, `gh workflow run version-tag.yml --ref main`. `Build iOS` cancelled after 15 minutes means GitHub had no Mac free: rerun its failed jobs.
 
 - **npm (SDK, CLI, MCP Registry):** each job skips what's already published, so `gh run rerun <id> --failed` retries only what's missing. A 404 or ENEEDAUTH on publish means npm trust no longer names `npm-release.yml` (runbook, "CLI and SDK").
 - **Apple:** iOS waits for review; the Mac starts once App Store Connect's webhook reports iOS Ready for Distribution (within a day if a webhook is missed).
@@ -38,7 +38,7 @@ Read "Raycast extension" in `apps/docs/content/docs/(open-source)/workspaces.mdx
 - Once npm has the new `teak-sdk`, set `teak-sdk` in `apps/raycast/package.json` to it, regenerate `apps/raycast/package-lock.json` (`npm install --package-lock-only --ignore-scripts --workspaces=false`), run section 2's step 4 checks outside the monorepo, and push that to `main` before `ray publish`: Raycast imports `teak-sdk/effect` and `teak-sdk/schema`, which only the new release publishes.
 - `ray publish` refuses `-I` and stalls under a script's pseudo-terminal: run `npx --no-install ray publish` from `apps/raycast` in a Terminal-panel tab. It takes about 15 minutes.
 - "getting fork" 422 about the `workflow` scope: `gh repo sync praveenjuge/raycast-extensions --branch main`, then retry.
-- "some contributions are available": run `npx --no-install ray pull-contributions` (not `@raycast/api@latest`), keep ours for code and the changelog and theirs for the PNGs, restore anything outside `apps/raycast` to `HEAD`, commit, publish again, and land the screenshots on `main` in a PR.
+- "some contributions are available": run `npx --no-install ray pull-contributions` (not `@raycast/api@latest`), keep ours for code and the changelog and theirs for the PNGs, restore anything outside `apps/raycast` to `HEAD`, commit, publish again, and land the screenshots on `main` in a PR. If its commit fails in the pre-commit hook (an old Bun pin), the pull is still recorded: when the store has nothing `main` lacks, just publish again.
 - Retitle the draft PR `Update Teak: <changelog title>`, fill Description, Screencast and Checklist (with step 2's validation), then `gh pr ready <n> --repo raycast/extensions`.
 - Fix review-bot comments in `apps/raycast` on a Teak PR first, `ray publish` again, then reply and resolve each thread.
 
