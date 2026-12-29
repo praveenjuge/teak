@@ -8,6 +8,7 @@ import {
   resolveQuickSearchCommand,
   tokenizeSearchQuery,
 } from "../../search";
+import { foldSearchText } from "../../search/foldText";
 import { CARD_SEARCH_TEXT_FIELDS } from "../../search/searchText";
 
 type CardOverrides = Partial<LocalSearchCard> & { aiOcrText?: string };
@@ -211,6 +212,69 @@ describe("shared search helpers", () => {
 
     const results = filterLocalCards(cards, { searchTerms: "beta" });
     expect(results.map((card): string => card.id)).toEqual(["1"]);
+  });
+
+  it("matches words with or without their accents and curly apostrophes", () => {
+    const cards = [
+      makeCard({
+        id: "dessert",
+        content: "Crème brûlée, it\u2019s Zoë\u2019s",
+      }),
+      makeCard({ id: "plain", content: "creme de la creme" }),
+      makeCard({ id: "kana", content: "がっこう" }),
+      makeCard({ id: "hindi", content: "किताब" }),
+      makeCard({ id: "math", content: "a ≠ b" }),
+    ];
+    const ids = (searchTerms: string) =>
+      filterLocalCards([...cards], { searchTerms })
+        .map((card): string => card.id)
+        .sort();
+
+    expect(ids("creme")).toEqual(["dessert", "plain"]);
+    expect(ids("CRÈME")).toEqual(["dessert", "plain"]);
+    expect(ids("cre\u0300me brulee")).toEqual(["dessert"]);
+    expect(ids("it's zoe's")).toEqual(["dessert"]);
+    expect(ids('"creme brulee"')).toEqual(["dessert"]);
+    expect(ids("brulee OR nothing")).toEqual(["dessert"]);
+    expect(ids("-creme")).toEqual(["hindi", "kana", "math"]);
+    // Marks that make another letter or sign still count.
+    expect(ids('"a = b"')).toEqual([]);
+    expect(ids("かっこう")).toEqual([]);
+    expect(ids("がっこう")).toEqual(["kana"]);
+    expect(ids("कताब")).toEqual([]);
+    expect(ids("किताब")).toEqual(["hindi"]);
+  });
+
+  it("finds what the note editor escapes", () => {
+    const cards = [
+      makeCard({ id: "typed", content: "Set foo\\_bar\\[0\\] to 5\\*3" }),
+      makeCard({ id: "pasted", content: "Set foo_bar[0] to 5*3" }),
+      makeCard({ id: "path", content: "C:\\temp\\_old" }),
+      makeCard({ id: "share", content: "at share\\\\_x" }),
+    ];
+    const ids = (searchTerms: string) =>
+      filterLocalCards([...cards], { searchTerms })
+        .map((card): string => card.id)
+        .sort();
+
+    expect(ids("foo_bar")).toEqual(["pasted", "typed"]);
+    expect(ids("5*3")).toEqual(["pasted", "typed"]);
+    expect(ids('"foo_bar[0] to"')).toEqual(["pasted", "typed"]);
+    expect(ids("temp\\_old")).toEqual(["path"]);
+    expect(ids("nothing OR foo_bar")).toEqual(["pasted", "typed"]);
+    // Doubled backslashes match themselves, in an expression too.
+    expect(ids('"share\\\\_x"')).toEqual(["share"]);
+    expect(ids('nothing OR "share\\\\_x"')).toEqual(["share"]);
+  });
+
+  it("folds a long run of backslashes once", () => {
+    // Read again from each backslash, this takes about half a minute.
+    const run = `${"\\".repeat(256 * 1024)}n`;
+    expect(foldSearchText(run)).toBe("\\n");
+    for (const text of ["\\\\_x", "a\\\\\\b", "end\\", "Cr\\è"]) {
+      const folded = foldSearchText(text);
+      expect(foldSearchText(folded)).toBe(folded);
+    }
   });
 
   it("respects type, favorites, and trash filters", () => {

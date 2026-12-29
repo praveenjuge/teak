@@ -1,6 +1,7 @@
 import type { CardType } from "../constants";
 import { isHiddenTagList } from "../cards/tags";
 import { SEARCH_TOKEN_TRIM_CHARACTERS } from "./constants";
+import { foldSearchText } from "./foldText";
 import {
   matchesDoneState,
   matchesImageText,
@@ -46,7 +47,7 @@ const trimWord = (value: string) => {
   ) {
     end -= 1;
   }
-  return value.slice(start, end).toLowerCase();
+  return foldSearchText(value.slice(start, end));
 };
 
 export const cardMatchesQualifier = (
@@ -106,7 +107,7 @@ export const matchesExpression = (
    */
   hiddenCard = false
 ): boolean => {
-  const text = searchableText.toLowerCase();
+  const text = foldSearchText(searchableText);
   const evaluate = (node: SearchExpression): boolean => {
     switch (node.op) {
       case "term": {

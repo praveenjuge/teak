@@ -4,6 +4,7 @@ import { MAX_TAG_KEY_LENGTH, tagKey } from "../cards/tags";
 import { normalizeHexColor } from "../utils/colorUtils";
 import { hostForDisplay, normalizeUrlHost } from "../utils/urlHost";
 import { SEARCH_TOKEN_TRIM_CHARACTERS } from "./constants";
+import { foldSearchText } from "./foldText";
 
 export const SEARCH_QUALIFIER_KEYS = [
   "tag",
@@ -1002,8 +1003,8 @@ export const matchesSearchPhrases = (
   if (phrases.length === 0) {
     return true;
   }
-  const text = searchableText.toLowerCase();
-  return phrases.every((phrase) => text.includes(phrase.toLowerCase()));
+  const text = foldSearchText(searchableText);
+  return phrases.every((phrase) => text.includes(foldSearchText(phrase)));
 };
 
 const WHITESPACE_RUNS = /\s+/g;
@@ -1046,8 +1047,8 @@ export const matchesImageText = (
   if (!imageText) {
     return false;
   }
-  const text = imageText.replace(WHITESPACE_RUNS, " ").toLowerCase();
+  const text = foldSearchText(imageText.replace(WHITESPACE_RUNS, " "));
   return values.every((value) =>
-    text.includes(value.replace(WHITESPACE_RUNS, " ").toLowerCase())
+    text.includes(foldSearchText(value.replace(WHITESPACE_RUNS, " ")))
   );
 };

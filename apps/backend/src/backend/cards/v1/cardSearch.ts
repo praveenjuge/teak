@@ -1,4 +1,5 @@
 import type { CardType } from "@teak/shared/constants";
+import { foldSearchText } from "@teak/shared/search/foldText";
 import { fuseRankings } from "@teak/shared/search/semantic";
 import { tokenizeSearchInput } from "@teak/shared/search/tokenization";
 import { isCardHidden, isHiddenTagList, tagKey } from "@teak/shared/cards/tags";
@@ -105,11 +106,9 @@ export const searchCardsByQuery = Effect.fnUntraced(function* (
     includeHidden: options.includeHidden,
   };
   const { semantic } = options;
-  const words = tokenizeSearchInput(searchQuery ?? "").map((word) =>
-    word.toLowerCase()
-  );
+  const words = tokenizeSearchInput(searchQuery ?? "").map(foldSearchText);
   const holdsEveryWord = (searchableText: string) => {
-    const text = searchableText.toLowerCase();
+    const text = foldSearchText(searchableText);
     return words.every((word) => text.includes(word));
   };
   const holdingWords = new Set<string>();

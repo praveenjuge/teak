@@ -10,6 +10,7 @@ import {
   expressionRevealTags,
   matchesExpression,
 } from "@teak/shared/search/expression";
+import { foldSearchText } from "@teak/shared/search/foldText";
 import {
   matchesDoneState,
   matchesImageText,
@@ -205,9 +206,7 @@ export const buildRuleMatcher = Effect.fnUntraced(function* (
   const revealedByTags = isHiddenTagList(tags);
   const revealTags = revealedByTags ? [] : expressionRevealTags(expression);
   const favoritesOnly = parsed.favorite;
-  const words = tokenizeSearchInput(parsed.terms.join(" ")).map((word) =>
-    word.toLowerCase()
-  );
+  const words = tokenizeSearchInput(parsed.terms.join(" ")).map(foldSearchText);
 
   const matchesCard = (card: CardDoc, text: string): boolean => {
     const hidden = isCardHidden(card);
@@ -275,7 +274,7 @@ export const buildRuleMatcher = Effect.fnUntraced(function* (
   };
 
   const matchesWords = (searchableText: string) => {
-    const text = searchableText.toLowerCase();
+    const text = foldSearchText(searchableText);
     return (
       words.every((word) => text.includes(word)) &&
       matchesSearchPhrases(text, phrases)

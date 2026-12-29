@@ -67,7 +67,7 @@ const bread = card({
   tags: ["recipes"],
   isFavorited: true,
 });
-const tomatoes = card({ content: "Growing tomatoes on a balcony" });
+const tomatoes = card({ content: "Growing tomatoes on a balcôny\\_1" });
 const secret = card({
   content: "Tomato secret recipe",
   tags: ["secret"],
@@ -121,6 +121,7 @@ const itsRaining = card({ content: "It\u2019s raining" });
 const itShould = card({ content: "It should clear up" });
 const obrien = card({ content: "Call O\u2019Brien back" });
 const istanbul = card({ content: "İstanbul travel guide" });
+const cremeBrulee = card({ content: "Crème brûlée torch" });
 const all = [
   soup,
   bread,
@@ -151,6 +152,7 @@ const all = [
   itShould,
   obrien,
   istanbul,
+  cremeBrulee,
 ];
 
 beforeAll(() =>
@@ -423,6 +425,14 @@ describe("keyword search", () => {
     })
   );
 
+  it.live("counts a word without its accents as held", () =>
+    Effect.gen(function* () {
+      const page = yield* search({ searchQuery: "creme brulee" });
+      expect(ids(page)).toEqual(sorted(cremeBrulee));
+      expect(page.wordsMatched).toBe(true);
+    })
+  );
+
   it.live("drops a term of 32 bytes or more", () =>
     Effect.gen(function* () {
       expect(
@@ -538,6 +548,9 @@ describe("similar cards", () => {
     Effect.gen(function* () {
       expect(
         ids(yield* search({ searchQuery: `like:${soup.id} growing balcony` }))
+      ).toEqual(sorted(tomatoes));
+      expect(
+        ids(yield* search({ searchQuery: `like:${soup.id} balcony_1` }))
       ).toEqual(sorted(tomatoes));
       expect(
         ids(yield* search({ searchQuery: `like:${soup.id} balcony gazpacho` }))
