@@ -57,12 +57,18 @@ export const pretend = (
 export const hold = (browser: Browser, method: string, path: string) =>
   Effect.gen(function* () {
     const waiting: (() => void)[] = [];
+    let holding = true;
     yield* Effect.promise(() =>
       browser.route({ method, url: `**${path}` }, (route) =>
         runSpec(
           Effect.gen(function* () {
             yield* Effect.callback<void>((resume) => {
-              waiting.push(() => resume(Effect.void));
+              const go = () => resume(Effect.void);
+              if (holding) {
+                waiting.push(go);
+              } else {
+                go();
+              }
             });
             // The page may have given up on it meanwhile.
             yield* Effect.ignore(Effect.tryPromise(() => route.fallback()));
@@ -70,12 +76,18 @@ export const hold = (browser: Browser, method: string, path: string) =>
         )
       )
     );
+    const send = () => {
+      for (const go of waiting.splice(0)) {
+        go();
+      }
+    };
     return {
       waiting,
-      send: () => {
-        for (const go of waiting.splice(0)) {
-          go();
-        }
+      send,
+      /** Sends them, and holds none that come later. */
+      stop: () => {
+        holding = false;
+        send();
       },
     };
   });

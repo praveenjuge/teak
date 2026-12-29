@@ -203,10 +203,7 @@ describe("Settings: API keys", () => {
           expect(button("Regenerate", "One")).toBeFocused()
         );
         yield* Effect.promise(() => expect(keys.row("One")).toHaveCount(1));
-        list.send();
-        yield* Effect.promise(() =>
-          browser.unroute({ method: "GET", url: "**/v1/api-keys" })
-        );
+        list.stop();
 
         // The new key's row comes first once the list is read again.
         yield* Effect.promise(() =>

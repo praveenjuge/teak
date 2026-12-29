@@ -264,11 +264,14 @@ describe("Opening a link card", () => {
           "POST",
           `/v1/cards/${id}/link-check`
         );
-        yield* Effect.promise(() => browser.clock.install());
+        // Stopped before the page opens: a clock that runs on reaches the
+        // limit by itself on a slow machine.
+        yield* Effect.promise(() => browser.clock.pauseAt(Date.now()));
         yield* gotoApp(browser, `/open/${id}`);
         yield* Effect.promise(() =>
           expect.poll(() => check.waiting.length).toBe(1)
         );
+        yield* Effect.promise(() => browser.clock.runFor(200));
         yield* Effect.promise(() =>
           expect(screen.getByText("Opening example.com…")).toBeVisible()
         );
@@ -287,6 +290,7 @@ describe("Opening a link card", () => {
           expect.poll(() => browser.url()).toContain("chrome-error:")
         );
 
+        yield* Effect.promise(() => browser.clock.resume());
         yield* refuse(browser, "POST", `/v1/cards/${id}/link-check`, 400);
         yield* gotoApp(browser, `/open/${id}`);
         yield* Effect.promise(() =>

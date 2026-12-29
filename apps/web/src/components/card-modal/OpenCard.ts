@@ -352,14 +352,17 @@ const viewOf = (card: ClientCard | null, picked: StageView | null) => {
 const detailsOf = ({ cardId, open, signedIn }: Props) =>
   (open && signedIn && cardId) || "";
 
-/** The open card: the server's answer, or till then the library's. */
+/**
+ * The open card: the server's answer, or till then the library's. A card that
+ * leaves the library before that answer, such as to Trash, stays as it was.
+ */
 const shownCard = (
   { card, open }: Pick<Props, "card" | "open">,
   details: { readonly card?: ClientCard | null },
-  last: ClientCard | null
+  { arrived, card: last }: Pick<Model, "arrived" | "card">
 ) => {
   const now = details.card ?? (card?.contentIsExcerpt ? null : card) ?? null;
-  return open ? now : (now ?? last);
+  return now ?? (open && !arrived ? null : last);
 };
 
 const contentOf = (card: ClientCard | null, edits: CardEdits) =>
@@ -447,7 +450,7 @@ export const OpenCard = Html.component({
       const { cardId, id, onOpenCard, open } = $.props;
       const { edits, leaving, reader } = $.model;
       const { t } = $.reads.i18n;
-      const card = shownCard($.props, $.reads.details, $.model.card);
+      const card = shownCard($.props, $.reads.details, $.model);
       const unsaved = unsavedUpdates(card, edits);
       const view = viewOf(card, $.model.view);
 
@@ -848,7 +851,7 @@ export const OpenCard = Html.component({
       const { edits, image, nested } = model;
       const { details, i18n, phone } = h.reads;
       const layout = phone ? "sheet" : "panel";
-      const card = shownCard(h.props, details, model.card);
+      const card = shownCard(h.props, details, model);
       const isLink = card?.type === "link";
       const editable = hasPicture(card);
       const highlights = (isLink && details.highlights) || NO_HIGHLIGHTS;

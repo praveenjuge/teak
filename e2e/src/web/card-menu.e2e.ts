@@ -1,5 +1,6 @@
 import { Effect } from "effect";
 import { runSpec } from "../effect/suite";
+import { hold } from "../helpers/answers";
 import { gotoApp } from "../helpers/app";
 import { expect, generateTestContent, test } from "./fixtures";
 
@@ -109,5 +110,37 @@ test("an open card's More menu sits under its button the first time it opens", (
         })
       );
       expect(gap).toEqual({ below: 4, right: 0 });
+    })
+  ));
+
+test("a card moved to Trash closes, also before the server has sent all of it", ({
+  browser,
+  screen,
+  library,
+}) =>
+  runSpec(
+    Effect.gen(function* () {
+      const text = generateTestContent("Trashed early");
+      const id = yield* library.create(text);
+      yield* gotoApp(browser, "/");
+      const details = yield* hold(browser, "GET", `/v1/cards/${id}?*`);
+      const card = browser.locator(`[data-card-id="${id}"]`);
+      yield* Effect.promise(() => card.click());
+      const dialog = screen.getByRole("dialog");
+      yield* Effect.promise(() => expect(dialog).toContainText(text));
+      yield* Effect.promise(() =>
+        expect.poll(() => details.waiting.length).toBeGreaterThan(0)
+      );
+
+      yield* Effect.promise(() =>
+        dialog.getByRole("button", "More actions").click()
+      );
+      yield* Effect.promise(() =>
+        screen.getByRole("menuitem", "Move to Trash").click()
+      );
+      yield* Effect.promise(() => expect(dialog).toBeHidden());
+      details.stop();
+      yield* Effect.promise(() => expect(card).toHaveCount(0));
+      yield* Effect.promise(() => expect(dialog).toBeHidden());
     })
   ));
